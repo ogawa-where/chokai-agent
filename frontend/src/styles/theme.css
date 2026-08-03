@@ -1,0 +1,315 @@
+@custom-variant dark (&:is(.dark *));
+
+/**
+ * デザイントークン（oc2026 frontend/src/styles/theme.css から移植。値は据え置き）。
+ * クリーム地＋インク＋コーラルのトリニティ。コーラルは主要アクション限定で使い、
+ * 文字色には使わない（AA を満たさないため。test/contrast.aa.test.ts が固定）。
+ */
+:root {
+  --font-size: 16px;
+
+  /* --- Surface（クリーム地の3段階＋濃色） --- */
+  --background: #faf9f5; /* canvas: 既定の地 */
+  --surface-soft: #f5f0e8; /* surface-soft: 帯・区切り */
+  --card: #efe9de; /* surface-card: コンテンツカード */
+  --surface-cream-strong: #e8e0d2; /* surface-cream-strong: 選択タブ等 */
+  --surface-dark: #181715; /* surface-dark: 濃色面 */
+  --surface-dark-elevated: #252320; /* surface-dark-elevated */
+  --surface-dark-soft: #1f1e1b; /* surface-dark-soft */
+  --popover: #faf9f5;
+  --user-bubble: #ece9e3; /* ユーザー発話の淡色バブル（1.3） */
+
+  /* --- Text（インク階調） --- */
+  --foreground: #141413; /* ink */
+  --body-strong: #252523; /* body-strong */
+  --body: #3d3d3a; /* body */
+  --card-foreground: #141413;
+  --popover-foreground: #141413;
+  --muted-foreground: #6c6a64; /* muted */
+  --muted-soft: #8e8b82; /* muted-soft */
+  --on-dark: #faf9f5; /* on-dark */
+  --on-dark-soft: #a09d96; /* on-dark-soft */
+
+  /* --- Brand / Accent（コーラルは主要アクション限定で使う） --- */
+  --primary: #cc785c; /* primary: コーラル */
+  --primary-active: #a9583e; /* primary-active */
+  --primary-disabled: #e6dfd8; /* primary-disabled */
+  --primary-foreground: #ffffff; /* on-primary */
+  --accent-teal: #5db8a6;
+  --accent-amber: #e8a55a;
+
+  /* --- 補助面（コーラルを塗り広げないための淡色面） --- */
+  --secondary: #f5f0e8; /* surface-soft */
+  --secondary-foreground: #141413;
+  --muted: #f5f0e8;
+  --accent: #e8e0d2; /* surface-cream-strong */
+  --accent-foreground: #141413;
+
+  /* --- Semantic --- */
+  --destructive: #c64545; /* error */
+  --destructive-foreground: #ffffff;
+  --success: #5db872;
+  --warning: #d4a017;
+
+  /* --- Line / Input --- */
+  --border: #e6dfd8; /* hairline */
+  --border-soft: #ebe6df; /* hairline-soft */
+  --input: transparent;
+  --input-background: #faf9f5; /* text-input は canvas 地 */
+  --switch-background: #e6dfd8;
+  --ring: #cc785c;
+
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+
+  /* --- Typography: 見出しセリフ / 本文サンス（1.2） --- */
+  --font-serif:
+    "Cormorant Garamond", "Noto Serif JP", "EB Garamond", Garamond, "Times New Roman",
+    serif;
+  --font-sans:
+    Inter, "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius: 12px; /* rounded.lg: カードの既定 */
+}
+
+/**
+ * 濃色面（surface-dark ファミリ）。
+ * NOTE: ダークトグルは未配線で、現状このブロックは適用されない（Stage 1 の任意項目）。
+ */
+.dark {
+  --background: #181715; /* surface-dark */
+  --foreground: #faf9f5; /* on-dark */
+  --card: #252320; /* surface-dark-elevated */
+  --card-foreground: #faf9f5;
+  --popover: #252320;
+  --popover-foreground: #faf9f5;
+  --user-bubble: #252320;
+  --primary: #cc785c;
+  --primary-foreground: #ffffff;
+  --secondary: #1f1e1b; /* surface-dark-soft */
+  --secondary-foreground: #faf9f5;
+  --muted: #1f1e1b;
+  --muted-foreground: #a09d96; /* on-dark-soft */
+  --accent: #252320;
+  --accent-foreground: #faf9f5;
+  --destructive: #c64545;
+  --destructive-foreground: #ffffff;
+  --border: #252320;
+  --border-soft: #1f1e1b;
+  --input: #252320;
+  --input-background: #1f1e1b;
+  --switch-background: #252320;
+  --ring: #cc785c;
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-body: var(--body);
+  --color-body-strong: var(--body-strong);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-active: var(--primary-active);
+  --color-primary-disabled: var(--primary-disabled);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted-soft: var(--muted-soft);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-teal: var(--accent-teal);
+  --color-accent-amber: var(--accent-amber);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-border-soft: var(--border-soft);
+  --color-input: var(--input);
+  --color-input-background: var(--input-background);
+  --color-switch-background: var(--switch-background);
+  --color-ring: var(--ring);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-cream-strong: var(--surface-cream-strong);
+  --color-surface-dark: var(--surface-dark);
+  --color-surface-dark-elevated: var(--surface-dark-elevated);
+  --color-surface-dark-soft: var(--surface-dark-soft);
+  --color-on-dark: var(--on-dark);
+  --color-on-dark-soft: var(--on-dark-soft);
+  --color-user-bubble: var(--user-bubble);
+
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
+
+  /* DESIGN.md rounded スケール（calc 由来の中間値ではなく実値で持つ） */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* DESIGN.md spacing スケール（基底 4px）。数値系ユーティリティとは併存する */
+  --spacing-xxs: 4px;
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
+  --spacing-section: 96px;
+}
+
+/**
+ * 共通表示規約。丸い入力バーと会話の表示規約（ユーザー=淡色角丸バブル、
+ * アシスタント=地の文）。ChatScreen / ToolTrace / Citations はここを使う。
+ */
+@layer components {
+  .input-pill {
+    width: 100%;
+    border-radius: 9999px;
+    background: var(--input-background);
+    border: 1px solid var(--border);
+    padding: 12px 20px;
+    color: var(--foreground);
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .input-pill:focus {
+    border-color: var(--primary);
+  }
+  .input-pill::placeholder {
+    color: var(--muted-foreground);
+  }
+
+  .bubble-user {
+    background: var(--user-bubble);
+    color: var(--foreground);
+    border-radius: 16px;
+    border-bottom-right-radius: 4px;
+    padding: 10px 14px;
+    max-width: 80%;
+    align-self: flex-end;
+  }
+  .bubble-assistant {
+    background: transparent;
+    color: var(--foreground);
+  }
+
+  /* チャットの入力欄（Claude モバイルの composer）。丸角の面の中にテキスト行と
+     操作行を積む。入力そのものは枠を持たず、面の側が枠になる。 */
+  .composer {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 12px 12px 8px;
+  }
+  .composer-input {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    outline: none;
+    resize: none;
+    color: var(--foreground);
+    padding: 2px 6px;
+    max-height: 120px;
+  }
+  .composer-input::placeholder {
+    color: var(--muted-foreground);
+  }
+  /* composer 内の小さな円形ボタン（＋ / 送信）。44px の外側タップ目標を保ちつつ
+     見た目は 36px に収める。 */
+  .composer-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+  }
+
+  /**
+  * 見出しはセリフ。DESIGN.md の Principles に従い weight 400・負のトラッキング
+  * （セリフ表示の要件。太字にしない）。
+  */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-serif);
+    font-weight: var(--font-weight-normal);
+    letter-spacing: -0.02em;
+  }
+
+  .font-serif {
+    font-family: var(--font-serif);
+  }
+
+  /**
+  * Default typography styles for HTML elements (h1-h4, p, label, button, input).
+  * These are in @layer base, so Tailwind utility classes (like text-sm, text-lg) automatically override them.
+  */
+
+  html {
+    font-size: var(--font-size);
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+    line-height: 1.2;
+  }
+
+  h2 {
+    font-size: var(--text-xl);
+    line-height: 1.25;
+  }
+
+  h3 {
+    font-size: var(--text-lg);
+    line-height: 1.3;
+  }
+
+  h4 {
+    font-size: var(--text-base);
+    line-height: 1.4;
+  }
+
+  label {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  button {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  input {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-normal);
+    line-height: 1.5;
+  }
+}

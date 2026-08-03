@@ -1,0 +1,523 @@
+// チャット画面（oc2026 frontend/src/app/components/ChatScreen.tsx の移植・06編 §5 Step 6）。
+//
+// 残したもの: メッセージ列・composer（日本語 IME 対策込み）・タイプライター・
+// スクロールアンカリング＆末尾スペーサー・最下部ボタン・思考中表示・
+// エラーの会話内表示・空状態の挨拶とスターター。
+// 落としたもの: 認証（publicId）・スレッド／履歴復元・推薦カード・プラン案・
+// 初期嗜好パネル・縮退帯（oc2026 固有。06編 §2.4）。
+// 足したもの: ツール実行トレース（FR-1.4）・出典リスト・履歴の全量送信。
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
+
+import {
+  calculateChatTailSpacerHeight,
+  isFarFromChatBottom,
+  takeTypewriterStep,
+} from "../lib/chat-layout";
+import type {
+  ChatMessageWire,
+  ChatStreamHandlers,
+  Citation,
+  DonePayload,
+  FinishReason,
+} from "../lib/chat-stream";
+import { useIsDesktop } from "../lib/useIsDesktop";
+import { Citations } from "./Citations";
+import { Md } from "./Md";
+import { ToolTrace, type ToolTraceEntry } from "./ToolTrace";
+
+export const APP_NAME = "鳥海国定公園 体験ガイドAI";
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  text: string;
+  /** そのターンのツール実行トレース（表示専用。LLM へは送らない）。 */
+  toolTrace?: ToolTraceEntry[];
+  /** done.citations（04編 §4.5-4）。本文の出典表記の補助。 */
+  citations?: Citation[];
+  finishReason?: FinishReason;
+  /** 通信・サーバ側の失敗を会話の中に置いたバブル（履歴としては送らない）。 */
+  failed?: boolean;
+}
+
+interface ChatScreenProps {
+  /**
+   * 1ターン送信する。`history` は**今回の発話を含まない**これまでの会話で、
+   * 呼び出し側が末尾に今回の user を足して送る（Stage 1 はクライアントが全量送信）。
+   */
+  onSend: (
+    text: string,
+    history: ChatMessageWire[],
+    handlers: ChatStreamHandlers,
+  ) => Promise<DonePayload>;
+}
+
+// 最初の一言のきっかけ。押すとそのまま送信する（自由文入力の代替であって、
+// 選択肢ではない ＝ 会話の主役は入力バー）。44問評価セットの型A/型B/型D から採り、
+// 手動確認の入口も兼ねる。
+const STARTERS = [
+  "丸池様ってどんなところ？",
+  "祓川ヒュッテは予約が要りますか？",
+  "8月に子どもと歩ける湿原はありますか？",
+  "鳥海山の登山口はどこにありますか？",
+];
+
+/** 固定ヘッダー（56px）の下へ発話をアンカーするための上端余白。 */
+const TOP_OFFSET = 68;
+
+const ERROR_FALLBACK = "通信エラーが発生しました。もう一度お試しください。";
+const EMPTY_ANSWER = "回答を取得できませんでした。もう一度お試しください。";
+const BUDGET_NOTE = "検索の上限に達したため、ここまでに確認できた範囲で回答しています。";
+
+export function ChatScreen({ onSend }: ChatScreenProps) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [pending, setPending] = useState(false);
+  const [streamingText, setStreamingText] = useState<string | null>(null);
+  const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
+  const desktop = useIsDesktop();
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [tailSpacerHeight, setTailSpacerHeight] = useState(0);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const latestUserRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const shouldAnchorUserRef = useRef(false);
+  const hasSubmittedRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const streamBufferRef = useRef("");
+  const answerRef = useRef("");
+  const toolTraceRef = useRef<ToolTraceEntry[]>([]);
+  const typewriterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const finalizingRef = useRef(false);
+  const drainedRef = useRef<(() => void) | null>(null);
+  const mountedRef = useRef(true);
+  // 末尾スペーサーの再調整回数（送信サイクルごとにリセット）。コンテナが内容
+  // 高さで伸びるレイアウトではスペーサー追加→clientHeight増→スペーサー再拡大…と
+  // 収束せず Maximum update depth に達する実測があるため、1サイクルの調整を
+  // 有限回で打ち切る発散ガード。
+  const spacerAdjustRunsRef = useRef(0);
+
+  const ensureTypewriter = () => {
+    if (typewriterTimerRef.current !== null) return;
+    typewriterTimerRef.current = setInterval(() => {
+      const [next, rest] = takeTypewriterStep(
+        streamBufferRef.current,
+        finalizingRef.current,
+      );
+      streamBufferRef.current = rest;
+      if (next) setStreamingText((current) => `${current ?? ""}${next}`);
+      if (!rest) {
+        clearInterval(typewriterTimerRef.current!);
+        typewriterTimerRef.current = null;
+        drainedRef.current?.();
+        drainedRef.current = null;
+      }
+    }, 16);
+  };
+
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+      if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
+      drainedRef.current?.();
+      drainedRef.current = null;
+    },
+    [],
+  );
+
+  // 入力欄は打った分だけ伸びる（composer-input の max-height で頭打ち）。
+  // 高さは中身にしか依存しないので、描画前に測って詰める。
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [input]);
+
+  // 最終ターンの下にスクロール余地を作ってから、送信した発話をヘッダー下へ
+  // アンカーする。応答追加ではフィラーだけ縮め、スクロール位置は変更しない。
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    const latestUser = latestUserRef.current;
+    const tail = bottomRef.current;
+    if (!hasSubmittedRef.current || !container || !latestUser || !tail) return;
+
+    const nextSpacerHeight = calculateChatTailSpacerHeight(
+      container.clientHeight,
+      TOP_OFFSET,
+      Math.max(0, tail.offsetTop - latestUser.offsetTop),
+    );
+    if (
+      Math.abs(nextSpacerHeight - tailSpacerHeight) > 1 &&
+      spacerAdjustRunsRef.current < 3
+    ) {
+      spacerAdjustRunsRef.current += 1;
+      setTailSpacerHeight(nextSpacerHeight);
+      return;
+    }
+    spacerAdjustRunsRef.current = 0;
+
+    if (!shouldAnchorUserRef.current) return;
+    shouldAnchorUserRef.current = false;
+    container.scrollTo?.({
+      top: Math.max(0, latestUser.offsetTop - TOP_OFFSET),
+      behavior: "smooth",
+    });
+  }, [messages, pending, streamingText, tailSpacerHeight, toolTrace]);
+
+  const submit = async (raw: string) => {
+    const text = raw.trim();
+    if (!text || pending) return;
+    hasSubmittedRef.current = true;
+    shouldAnchorUserRef.current = true;
+    spacerAdjustRunsRef.current = 0;
+    // 失敗バブルは表示専用。LLM に「自分がそう言った」ことにしない（Stage 1 は
+    // クライアントが履歴を全量送るので、ここで混ぜると次ターンを汚す）。
+    const history: ChatMessageWire[] = messages
+      .filter((m) => !m.failed)
+      .map((m) => ({ role: m.role, content: m.text }));
+    setMessages((m) => [...m, { role: "user", text }]);
+    setInput("");
+    setPending(true);
+    setStreamingText(null);
+    setToolTrace([]);
+    toolTraceRef.current = [];
+    streamBufferRef.current = "";
+    answerRef.current = "";
+    finalizingRef.current = false;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const done = await onSend(text, history, {
+        signal: controller.signal,
+        onToken: (token) => {
+          answerRef.current += token;
+          setStreamingText((current) => current ?? "");
+          streamBufferRef.current += token;
+          ensureTypewriter();
+        },
+        onToolStart: (payload) => {
+          // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので
+          // 対応付けは id（= run_id）で行う（04編 §4.5-2）。
+          toolTraceRef.current = [
+            ...toolTraceRef.current,
+            { ...payload, status: "running" },
+          ];
+          setToolTrace(toolTraceRef.current);
+        },
+        onToolEnd: (payload) => {
+          toolTraceRef.current = toolTraceRef.current.map((entry) =>
+            entry.id === payload.id
+              ? { ...entry, status: "done", result: payload }
+              : entry,
+          );
+          setToolTrace(toolTraceRef.current);
+        },
+      });
+      finalizingRef.current = true;
+      // 吐き切りを待ってから確定バブルへ差し替える。これが無いと done の瞬間に
+      // 未表示分が飛ぶ。
+      if (streamBufferRef.current || typewriterTimerRef.current !== null) {
+        ensureTypewriter();
+        await new Promise<void>((resolve) => {
+          drainedRef.current = resolve;
+        });
+      }
+      if (!mountedRef.current) return;
+      setStreamingText(null);
+      setMessages((m) => [
+        ...m,
+        {
+          role: "assistant",
+          text: answerRef.current || EMPTY_ANSWER,
+          toolTrace: toolTraceRef.current,
+          citations: done.citations ?? [],
+          finishReason: done.finish_reason,
+        },
+      ]);
+    } catch (e) {
+      if (!mountedRef.current || (e instanceof Error && e.name === "AbortError")) return;
+      // 通信失敗は会話の中に置く（トーストで流さない）。再送は入力バーから。
+      setStreamingText(null);
+      setMessages((m) => [
+        ...m,
+        {
+          role: "assistant",
+          text: e instanceof Error && e.message ? e.message : ERROR_FALLBACK,
+          toolTrace: toolTraceRef.current,
+          failed: true,
+        },
+      ]);
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      if (mountedRef.current) {
+        setPending(false);
+        setToolTrace([]);
+      }
+    }
+  };
+
+  const started = messages.some((m) => m.role === "user");
+  const empty = !started && !pending;
+
+  const composerBox = (
+    <div className="composer">
+      <textarea
+        ref={inputRef}
+        rows={1}
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.shiftKey) return;
+          // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
+          // かな（「まるいけ」等）がそのまま飛ぶ。
+          if (e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          void submit(input);
+        }}
+        disabled={pending}
+        placeholder="鳥海国定公園について質問する"
+        aria-label="鳥海国定公園について質問する"
+        data-testid="chat-input"
+        className="composer-input disabled:opacity-60"
+        style={{ fontSize: "15px", lineHeight: 1.6 }}
+      />
+      <div className="flex items-center gap-2 pt-1.5">
+        <span className="flex-1" />
+        <button
+          onClick={() => void submit(input)}
+          disabled={pending || input.trim().length === 0}
+          aria-label="送信"
+          data-testid="chat-send"
+          className="composer-button bg-surface-dark text-on-dark disabled:opacity-30"
+        >
+          <ArrowUp size={18} />
+        </button>
+      </div>
+    </div>
+  );
+
+  const greetingBlock = (
+    <>
+      <h1 className="text-foreground" style={{ fontSize: "26px" }}>
+        {APP_NAME}
+      </h1>
+      <p
+        className="mt-3 text-muted-foreground leading-relaxed"
+        style={{ fontSize: "14px" }}
+      >
+        鳥海国定公園の見どころ・登山・湿原・湧水・アクセスについて
+        <br />
+        ナレッジをもとにお答えします
+      </p>
+    </>
+  );
+
+  const startersBlock = (
+    <div className="mt-8 flex flex-col gap-2 w-full">
+      {STARTERS.map((s) => (
+        <button
+          key={s}
+          onClick={() => void submit(s)}
+          className="rounded-full border border-border bg-card text-foreground px-4 py-3"
+          style={{ fontSize: "14px" }}
+        >
+          {s}
+        </button>
+      ))}
+    </div>
+  );
+
+  // デスクトップの空状態は挨拶＋composer を画面の縦中央に in-flow で置く。
+  // 会話が始まったら／モバイルでは従来どおり bottom 固定（下の分岐）。
+  const desktopEmptyLayout = empty && desktop;
+
+  // スクロールイベントは表示状態の判定だけを行う。passive で登録し、読み進める
+  // 操作を妨げない。空状態から会話表示へ切り替わる際は要素へ登録し直す。
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const update = () => {
+      setShowScrollBottom(
+        isFarFromChatBottom(
+          container.scrollHeight,
+          container.clientHeight,
+          container.scrollTop,
+        ),
+      );
+    };
+    update();
+    container.addEventListener("scroll", update, { passive: true });
+    return () => container.removeEventListener("scroll", update);
+  }, [desktopEmptyLayout]);
+
+  // メッセージ追加で scrollHeight が変わっても、スクロールイベント無しでボタンを
+  // 更新する。応答時に行うのは判定だけで、スクロール位置自体は変更しない。
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    setShowScrollBottom(
+      isFarFromChatBottom(
+        container.scrollHeight,
+        container.clientHeight,
+        container.scrollTop,
+      ),
+    );
+  }, [desktopEmptyLayout, messages, pending, tailSpacerHeight]);
+
+  return (
+    <div className="min-h-full flex flex-col bg-background" data-testid="chat-screen">
+      <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center bg-background/95 backdrop-blur">
+        <span className="text-foreground" style={{ fontSize: "14px" }}>
+          {APP_NAME}
+        </span>
+      </header>
+
+      {desktopEmptyLayout ? (
+        <div className="flex-1 flex items-center justify-center px-5">
+          <div className="w-full max-w-[560px] flex flex-col items-center text-center">
+            {greetingBlock}
+            <div className="mt-8 w-full">{composerBox}</div>
+            {startersBlock}
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* 上余白はヘッダー（56px）を、下余白は composer（約 108px）を避ける。 */}
+          <div
+            ref={scrollContainerRef}
+            data-testid="chat-scroll-container"
+            className="flex-1 overflow-y-auto px-5 pb-32 pt-20"
+          >
+            {/* デスクトップでは本文を中央の読み幅カラムへ寄せる。モバイルは全幅。 */}
+            <div className="w-full lg:max-w-[720px] lg:mx-auto">
+              {empty && (
+                <div className="flex flex-col items-center text-center mt-16">
+                  {greetingBlock}
+                  {startersBlock}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-4">
+                {messages.map((m, i) => (
+                  <div key={i} className="contents">
+                    {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
+                    {m.role === "assistant" && (m.toolTrace?.length ?? 0) > 0 && (
+                      <ToolTrace entries={m.toolTrace!} collapsed />
+                    )}
+                    <div
+                      ref={m.role === "user" ? latestUserRef : undefined}
+                      data-testid={`chat-message-${m.role}`}
+                      className={m.role === "user" ? "bubble-user" : "bubble-assistant"}
+                      style={{
+                        fontSize: "15px",
+                        lineHeight: 1.7,
+                        scrollMarginTop: `${TOP_OFFSET}px`,
+                      }}
+                    >
+                      {/* アシスタントのみ Markdown 描画。ユーザー発話はプレーンのまま
+                          ——本人の入力を勝手に解釈・装飾しない。 */}
+                      {m.role === "assistant" ? <Md>{m.text}</Md> : m.text}
+                    </div>
+                    {m.finishReason === "budget" && (
+                      <p
+                        data-testid="chat-budget-note"
+                        className="text-muted-foreground"
+                        style={{ fontSize: "12px" }}
+                      >
+                        {BUDGET_NOTE}
+                      </p>
+                    )}
+                    {m.citations && m.citations.length > 0 && (
+                      <Citations citations={m.citations} />
+                    )}
+                  </div>
+                ))}
+
+                {/* 進行中のツールトレース（FR-1.4）。本文が来ても消さず、上に残す。 */}
+                {pending && toolTrace.length > 0 && <ToolTrace entries={toolTrace} />}
+
+                {pending && streamingText !== null && (
+                  <div
+                    className="bubble-assistant"
+                    style={{ fontSize: "15px", lineHeight: 1.7 }}
+                    data-testid="chat-streaming"
+                  >
+                    <Md>{streamingText}</Md>
+                  </div>
+                )}
+                {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}
+                {pending && streamingText === null && (
+                  <div
+                    className="bubble-assistant flex items-center gap-2 text-muted-foreground"
+                    style={{ fontSize: "14px" }}
+                    data-testid="chat-thinking"
+                  >
+                    <ThinkingDots />
+                    考えています…
+                  </div>
+                )}
+                <div ref={bottomRef} data-testid="chat-tail-marker">
+                  {hasSubmittedRef.current && (
+                    <div
+                      data-testid="chat-tail-spacer"
+                      style={{ height: `${tailSpacerHeight}px` }}
+                      aria-hidden
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 下部の入力欄（画面の下辺はここの領分＝下部ナビは置かない） */}
+          <div className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background/95 backdrop-blur">
+            {showScrollBottom && (
+              <button
+                type="button"
+                onClick={() =>
+                  scrollContainerRef.current?.scrollTo({
+                    top: scrollContainerRef.current.scrollHeight,
+                    behavior: "smooth",
+                  })
+                }
+                aria-label="最下部へ移動"
+                data-testid="chat-scroll-bottom"
+                className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md"
+              >
+                <ArrowDown size={18} />
+              </button>
+            )}
+            <div className="w-full lg:max-w-[720px] lg:mx-auto">
+              {started && (
+                <p
+                  className="text-muted-foreground text-center pb-1.5"
+                  style={{ fontSize: "11px" }}
+                >
+                  この回答はナレッジベースに基づく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。
+                </p>
+              )}
+              {composerBox}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ThinkingDots() {
+  return (
+    <span className="flex items-center gap-1">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"
+          style={{ animationDelay: `${i * 0.15}s` }}
+        />
+      ))}
+    </span>
+  );
+}
