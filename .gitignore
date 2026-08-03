@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv-*/
+
+# 埋め込みキャッシュ（数十MB・再生成可能: spike/run_eval.py が自動生成）
+spike/cache/
+
+# 環境変数
+.env
