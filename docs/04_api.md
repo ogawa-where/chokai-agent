@@ -93,6 +93,14 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 | `CONTEXT_CHAR_BUDGET` | `12000` | R9 |
 | `KNOWLEDGE_DIR` / `CACHE_DIR` | リポジトリ相対 | |
 
+## 4.5 06編（フロント調査）からの確認事項への回答（2026-08-03 確定）
+
+1. **履歴上限**: §2.1 のとおり40件/30,000字で413。クライアント側でも直近20往復に切ってから送る（06編 Step 6 に反映済みの前提でよい）
+2. **`tool_start`/`tool_end` の `id`**: LangGraph `astream_events` の `run_id` をそのまま使う（一意性・start/end の対応付けに十分）
+3. **`tool_end` のフィールド確定**: `{id, tool, hit_count, no_hit, top_score, docs（ヒットdocの重複排除リスト）, total_matches（grepのみ）, expanded_from（grepのみ）, elapsed_ms}`
+4. **`done.citations` は「LLM が引用した分」ではなく全ヒットに近い側へ倒さない**——**そのターンでツールが返し、かつ応答本文が出典表記（編名）で言及した doc** を送出する。実装は「ツール結果の doc 集合 ∩ 本文中の編名マッチ」の機械抽出（Stage 1 の簡易実装として十分。E4で出典100%は本文側で担保）
+5. **SSEヘッダ**: `Cache-Control: no-cache` / `X-Accel-Buffering: no` / `Connection: keep-alive` を必須とする
+
 ## 5. エラー方針
 
 - vLLM 不達: SSE を開いてから `error`（recoverable: false）。ヘルスは 503
