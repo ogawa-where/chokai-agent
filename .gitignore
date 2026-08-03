@@ -22,3 +22,8 @@ frontend/playwright-report/
 
 # E2E評価の生成物（レポートに要約を残す）
 eval/e2e_results/
+
+# vLLM実行環境とログ
+llm/.venv-vllm/
+llm/*.log
+spike/cache_gpu/

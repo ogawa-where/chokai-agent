@@ -1,15 +1,20 @@
-"""チャンク分割 C1〜C4。
+"""チャンク分割 C1〜C5。
 
 - C1: h2(##) 単位。oc2026 相当のベースライン
 - C2: h3(###) 単位（h2 直下の前文は独立チャンク）
 - C3: C2 + 長いチャンクを行境界で約800字に再分割（表ブロックは極力壊さない）
 - C4: C3 + 見出しパンくずを埋め込みテキストに前置
+- C5: C4 + LLM生成の文脈文を前置（Contextual Retrieval 完全版。パンくずも残す）
+- C5N: C3 + LLM生成の文脈文のみを前置（パンくずを文脈文で置換した版）
+
+C4/C5/C5N は分割が同一なのでチャンク index も一致する（文脈文は index で引く）。
 
 すべての分割は行境界で行う。評価アンカーは改行を含まない一意な部分文字列なので、
 行を跨いで切らない限りアンカーがチャンク間で分断されることはない。
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +25,8 @@ CORPUS_FILES = sorted(
     p for p in KNOWLEDGE_DIR.glob("*.md")
     if re.match(r"^(0[1-9]|1[0-2])_", p.name)
 )
+
+CONTEXT_FILE = Path(__file__).resolve().parent / "context_c5.json"  # C5用（gen_context.py が生成）
 
 TARGET_CHARS = 800   # C3の目標チャンク長
 HARD_CHARS = 1600    # これを超えるブロックは行境界で強制分割
@@ -32,8 +39,9 @@ class Chunk:
     h2: str | None
     h3: str | None
     text: str         # 原文そのまま（アンカー照合はここに対して行う）
-    embed_text: str = ""  # 埋め込み対象テキスト（C4はパンくず付き）
+    embed_text: str = ""  # 埋め込み対象テキスト（C4はパンくず付き、C5は+文脈文）
     idx: int = 0
+    context: str = ""  # C5: LLM生成の文脈文
 
     @property
     def breadcrumb(self) -> str:
@@ -125,8 +133,16 @@ def _split_section(lines: list[str]) -> list[str]:
     return [t for t in out if t.strip()]
 
 
+def _load_contexts() -> dict[int, str]:
+    if not CONTEXT_FILE.exists():
+        raise FileNotFoundError(
+            f"{CONTEXT_FILE} がありません。先に `python gen_context.py` を実行してください。")
+    data = json.loads(CONTEXT_FILE.read_text(encoding="utf-8"))
+    return {int(k): v for k, v in data["contexts"].items()}
+
+
 def build_chunks(mode: str) -> list[Chunk]:
-    assert mode in {"C1", "C2", "C3", "C4"}
+    assert mode in {"C1", "C2", "C3", "C4", "C5", "C5N"}
     level = 2 if mode == "C1" else 3
     chunks: list[Chunk] = []
     for path in CORPUS_FILES:
@@ -137,14 +153,24 @@ def build_chunks(mode: str) -> list[Chunk]:
                 t = t.strip()
                 if t:
                     chunks.append(Chunk(path.name, sec.h2, sec.h3, t))
+    ctxs = _load_contexts() if mode in {"C5", "C5N"} else {}
     for i, c in enumerate(chunks):
         c.idx = i
-        c.embed_text = f"{c.breadcrumb}\n{c.text}" if mode == "C4" else c.text
+        c.context = ctxs.get(i, "")
+        if mode == "C4":
+            c.embed_text = f"{c.breadcrumb}\n{c.text}"
+        elif mode == "C5":
+            c.embed_text = f"{c.breadcrumb}\n{c.context}\n{c.text}"
+        elif mode == "C5N":
+            c.embed_text = f"{c.context}\n{c.text}"
+        else:
+            c.embed_text = c.text
     return chunks
 
 
 if __name__ == "__main__":
-    for mode in ["C1", "C2", "C3", "C4"]:
+    modes = ["C1", "C2", "C3", "C4"] + (["C5", "C5N"] if CONTEXT_FILE.exists() else [])
+    for mode in modes:
         cs = build_chunks(mode)
         lens = sorted(len(c.text) for c in cs)
         n = len(cs)

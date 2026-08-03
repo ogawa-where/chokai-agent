@@ -1,7 +1,15 @@
-"""埋め込みモデルのアダプタ。encode_queries / encode_docs は L2 正規化済み ndarray を返す。"""
+"""埋め込みモデルのアダプタ。encode_queries / encode_docs は L2 正規化済み ndarray を返す。
+
+デバイスは環境変数 SPIKE_DEVICE で切り替える（既定 cuda）。vLLM が VRAM を占有している間は
+SPIKE_DEVICE=cpu で埋め込み・再ランクを CPU に逃がせる。
+"""
 from __future__ import annotations
 
+import os
+
 import numpy as np
+
+DEVICE = os.environ.get("SPIKE_DEVICE", "cuda")
 
 MODELS = {
     "ruri": "cl-nagoya/ruri-v3-310m",
@@ -56,7 +64,7 @@ class STEmbedder:
             # モデルカード指定の retrieval 用プレフィックス
             self.query_prompt = "query: "
             self.doc_prompt = "passage: "
-        self.model = SentenceTransformer(name, device="cuda", **kwargs)
+        self.model = SentenceTransformer(name, device=DEVICE, **kwargs)
 
     def _encode_adaptive(self, texts: list[str], batch: int, **kw) -> np.ndarray:
         """OOM時にバッチを半減して再試行（C1の巨大チャンク対策）。"""
@@ -95,7 +103,7 @@ class BgeM3Embedder:
     def __init__(self):
         from FlagEmbedding import BGEM3FlagModel
 
-        self.model = BGEM3FlagModel(MODELS["bge"], use_fp16=True, device="cuda")
+        self.model = BGEM3FlagModel(MODELS["bge"], use_fp16=(DEVICE != "cpu"), devices=DEVICE)
 
     def _encode(self, texts: list[str], sparse: bool):
         out = self.model.encode(texts, batch_size=32, max_length=2048,
@@ -126,7 +134,7 @@ class PlamoEmbedder:
         self.tokenizer = AutoTokenizer.from_pretrained(name, trust_remote_code=True)
         self.model = AutoModel.from_pretrained(
             name, trust_remote_code=True, torch_dtype=torch.bfloat16  # fp16はNaNを出す
-        ).to("cuda").eval()
+        ).to(DEVICE).eval()
         # plamoのremote codeはconfig.max_lengthを参照するが、新しいtransformersの
         # PretrainedConfigはこの属性を持たない（生成系パラメータの分離による）。補完する。
         if not hasattr(self.model.config, "max_length"):
@@ -170,7 +178,7 @@ class Reranker:
     def __init__(self, key: str):
         from sentence_transformers import CrossEncoder
 
-        self.model = CrossEncoder(RERANKERS[key], device="cuda", max_length=1024)
+        self.model = CrossEncoder(RERANKERS[key], device=DEVICE, max_length=1024)
 
     def score(self, query: str, texts: list[str]) -> np.ndarray:
         return np.asarray(
@@ -192,7 +200,7 @@ class QwenReranker:
         self.torch = torch
         self.tok = AutoTokenizer.from_pretrained(name, padding_side="left")
         self.model = AutoModelForCausalLM.from_pretrained(
-            name, torch_dtype=torch.float16).to("cuda").eval()
+            name, torch_dtype=torch.float16).to(DEVICE).eval()
         self.yes = self.tok.convert_tokens_to_ids("yes")
         self.no = self.tok.convert_tokens_to_ids("no")
         prefix = ('<|im_start|>system\nJudge whether the Document meets the requirements '
@@ -212,7 +220,7 @@ class QwenReranker:
                 body = f"<Instruct>: {self.INSTRUCT}\n<Query>: {query}\n<Document>: {doc}"
                 ids = self.tok.encode(body, truncation=True, max_length=1400)
                 inputs.append(self.prefix_ids + ids + self.suffix_ids)
-            pad = self.tok.pad({"input_ids": inputs}, padding=True, return_tensors="pt").to("cuda")
+            pad = self.tok.pad({"input_ids": inputs}, padding=True, return_tensors="pt").to(DEVICE)
             with self.torch.inference_mode():
                 logits = self.model(**pad).logits[:, -1, :]
                 pair = self.torch.stack([logits[:, self.no], logits[:, self.yes]], dim=1)
