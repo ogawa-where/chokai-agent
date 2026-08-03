@@ -1,7 +1,8 @@
-"""LLM に渡す2ツールの実装（usecases層 / 03編 §2）。
+"""LLM に渡すツールの実装（usecases層 / 03編 §2）。
 
 - `search_knowledge`: 意味検索（密＋疎ハイブリッド）
 - `grep_knowledge`: 完全一致検索
+- `scope_note`: 検索しないことの申告（実体なし。05編 §7.1 の tool_choice 強制の逃げ道）
 
 **この2つの docstring は本システムで最も重要なテキスト**である。LLM のツール選択と
 引数生成はここだけを読んで行われる（03編 §2.1.1「規約の各条項の根拠」および
@@ -170,7 +171,7 @@ class SearchKnowledgeArgs(BaseModel):
         )
     )
     top_k: int | None = Field(
-        default=None, description="返すヒット数。既定5、最大10。省略推奨"
+        default=None, description="返すヒット数。既定5、最大10。**省略する**（既定より小さい値は無視される）"
     )
 
 
@@ -179,7 +180,14 @@ class GrepKnowledgeArgs(BaseModel):
         description="ナレッジ本文にそのまま現れるはずの文字列（固有名詞・法令名・番号など）。正規表現は不可"
     )
     max_matches: int | None = Field(
-        default=None, description="返すマッチ行数。既定8、最大20。省略推奨"
+        default=None,
+        description="返すマッチ行数。既定8、最大20。**省略する**（既定より小さい値は無視される）",
+    )
+
+
+class ScopeNoteArgs(BaseModel):
+    reason: str = Field(
+        description="検索しない理由を一言で（例:「挨拶」「鳥海国定公園と無関係な話題」）"
     )
 
 
@@ -234,8 +242,11 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
     ctx = current_context()
     settings = ctx.settings
     default_k = settings.top_k_retry if ctx.is_retry else settings.top_k_default
+    # 既定より小さい値は無視する（モデルが top_k=1 のような値を入れて必要なヒットを
+    # 落とすことがある。上限側は crud 層が丸める）
+    top_k = max(top_k, default_k) if top_k else default_k
     try:
-        result = ctx.get_store().search(list(queries), top_k=top_k or default_k)
+        result = ctx.get_store().search(list(queries), top_k=top_k)
     except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("search_knowledge が失敗した")
         ctx.errors.append("search_knowledge")
@@ -312,6 +323,10 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
     concept 的な問い（「なぜ」「どんな」「おすすめ」）にこのツールを使ってはいけない。
     """
     ctx = current_context()
+    # 既定より小さい値は無視する。実測で max_matches=1 を渡して 187件中1件しか読まず、
+    # 「記載がありません」と誤答した例があった（05編 §7 のプロンプト反復で観測）
+    default_matches = ctx.settings.grep_max_matches_default
+    max_matches = max(max_matches, default_matches) if max_matches else default_matches
     try:
         result = ctx.get_store().grep(pattern, max_matches=max_matches)
     except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
@@ -341,5 +356,31 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
     return _finalize(payload, "matches", ctx)
 
 
-TOOLS = [search_knowledge, grep_knowledge]
+SCOPE_NOTE_INSTRUCTION = (
+    "検索は実行していません。ナレッジを参照していない以上、鳥海国定公園に関する事実"
+    "（数値・日付・料金・電話番号・施設名・出典）を書いてはいけません。"
+    "挨拶・雑談なら簡潔に応じ、答えられる範囲（鳥海国定公園のナレッジに基づく案内）を伝えてください。"
+    "鳥海国定公園に関わる可能性のある質問だった場合は、ここで答えず search_knowledge を呼び直してください。"
+)
+
+
+@tool("scope_note", args_schema=ScopeNoteArgs)
+def scope_note(reason: str) -> str:
+    """**検索が要らない**と判断したときの申告。ナレッジは一切参照しない。
+
+    使う場面は次だけ: 挨拶・お礼・雑談／鳥海国定公園と**明らかに**無関係な話題。
+    公園の地名・施設・体験・交通・自然に少しでも関わる質問には**使ってはいけない**。
+    鳥海山・飛島・遊佐町・酒田市・にかほ市・由利本荘市の周辺に関わりうる名前は、
+    聞いたことがなくても `search_knowledge` でナレッジに無いことを確かめてから答える。
+
+    引数:
+      reason: 検索しない理由を一言で。
+    """
+    return _encode({"searched": False, "reason": reason,
+                    "instruction": SCOPE_NOTE_INSTRUCTION})
+
+
+TOOLS = [search_knowledge, grep_knowledge, scope_note]
 TOOLS_BY_NAME = {t.name: t for t in TOOLS}
+# 検索を伴うツール（ループ側が「まだ一度も検索していない」を判定するのに使う）
+SEARCH_TOOL_NAMES = frozenset({"search_knowledge", "grep_knowledge"})
