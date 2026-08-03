@@ -29,6 +29,7 @@ class ScriptedChatModel(BaseChatModel):
 
     script: list[dict] = Field(default_factory=list)
     seen_tools: list[Any] = Field(default_factory=list)
+    seen_tool_choice: list[Any] = Field(default_factory=list)
     seen_messages: list[list[BaseMessage]] = Field(default_factory=list)
     _cursor: int = PrivateAttr(default=0)
 
@@ -37,11 +38,12 @@ class ScriptedChatModel(BaseChatModel):
         return "scripted"
 
     def bind_tools(self, tools, **kwargs):
-        return self.bind(tools=[convert_to_openai_tool(t) for t in tools])
+        return self.bind(tools=[convert_to_openai_tool(t) for t in tools], **kwargs)
 
     def _next(self, messages: list[BaseMessage], kwargs: dict) -> dict:
         self.seen_messages.append(list(messages))
         self.seen_tools.append(kwargs.get("tools"))
+        self.seen_tool_choice.append(kwargs.get("tool_choice"))
         step = self.script[min(self._cursor, len(self.script) - 1)]
         self._cursor += 1
         return step
@@ -170,10 +172,41 @@ async def test_tool_call_then_answer(store):
 async def test_no_tool_call_for_out_of_scope(store):
     llm = ScriptedChatModel(script=[{"content": "私は鳥海国定公園のご案内が専門です。"}])
     events = await collect(messages=[{"role": "user", "content": "今日の献立は？"}],
-                           llm=llm, store=store)
+                           llm=llm, settings=Settings(force_first_tool_call=False),
+                           store=store)
     assert kinds(events) == ["token", "done"]
     assert store.search_calls == []
     assert only(events, "done")[0]["tool_calls"] == 0
+
+
+@pytest.mark.asyncio
+async def test_first_llm_call_forces_a_tool_call(store):
+    """05編 §7.1-1: ターン最初の生成だけ tool_choice=required（未検索回答の構造的防止）。"""
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
+    await collect(messages=[{"role": "user", "content": "丸池様はなぜ青いの？"}],
+                  llm=llm, store=store)
+    assert llm.seen_tool_choice == ["required", None]  # 2回目以降は auto に戻す
+
+
+@pytest.mark.asyncio
+async def test_force_first_tool_call_can_be_disabled(store):
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
+    await collect(messages=[{"role": "user", "content": "丸池様はなぜ青いの？"}],
+                  llm=llm, settings=Settings(force_first_tool_call=False), store=store)
+    assert llm.seen_tool_choice == [None, None]
+
+
+@pytest.mark.asyncio
+async def test_scope_note_reports_out_of_scope_without_searching(store):
+    """挨拶・範囲外は scope_note で抜ける（検索は走らない）。"""
+    step = {"tool_calls": [{"name": "scope_note", "args": {"reason": "挨拶"}, "id": "c1"}]}
+    llm = ScriptedChatModel(script=[step, {"content": "こんにちは。鳥海国定公園のご案内をします。"}])
+    events = await collect(messages=[{"role": "user", "content": "こんにちは"}],
+                           llm=llm, store=store)
+    (start,) = only(events, "tool_start")
+    assert start["tool"] == "scope_note" and start["label"] == "ナレッジの範囲を確認中"
+    assert store.search_calls == [] and store.grep_calls == []
+    assert only(events, "done")[0]["citations"] == []
 
 
 @pytest.mark.asyncio
@@ -233,6 +266,24 @@ def test_streamer_drops_thinking_and_tool_runs():
     assert streamer.feed("r2", AIMessageChunk(content="調べ")) == []  # 猶予窓に保留中
     assert streamer.feed("r2", tool_run) == []
     assert streamer.close("r2") == []  # 破棄される
+
+
+def test_streamer_drops_tool_call_json_leaked_into_the_body():
+    """05編 §2.2.1: `<tool_call>` 開始タグを欠いた生成は本文として流さない。"""
+    streamer = AnswerStreamer(grace_chars=48)
+    out: list[str] = []
+    for piece in [' slugg\n{"name": "grep_knowledge", ', '"arguments": {"pattern": "滝の小屋"}}\n</tool_call>']:
+        out += streamer.feed("r1", AIMessageChunk(content=piece))
+    out += streamer.close("r1")
+    assert out == []
+
+    short = AnswerStreamer(grace_chars=48)  # 猶予窓に届かないまま終わる場合も落とす
+    short.feed("r2", AIMessageChunk(content='{"name": "search_knowledge"}'))
+    assert short.close("r2") == []
+
+    normal = AnswerStreamer(grace_chars=8)  # 通常の本文は素通し
+    text = "".join(normal.feed("r3", AIMessageChunk(content="滝の小屋の定員は20名です。")))
+    assert text.startswith("滝の小屋")
 
 
 def test_streamer_ignores_reasoning_content():

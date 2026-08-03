@@ -79,6 +79,11 @@ NOT_FOUND_PATTERNS = (
     r"見つかりませんでした",
     r"見つかりません",
     r"(記載|情報|該当)(は|が)?(見当たり|あり)ません",
+    # 「記載されていません」「明記されていません」「掲載されておりません」等の否定表現
+    # （05編 §7.2: 現行の正規表現がこの形を拾えず G03 を取りこぼしていた）
+    r"(記載|明記|掲載|収録|言及|記述|説明)(は|が)?(され|し)?て(い|おり)?ません",
+    r"(記載|明記|掲載|収録|記述|データ|情報)(は|が)?(存在し|ござい)ません",
+    r"(情報|記載|記述|データ|項目)(は|が)?(含まれて|載って)(い|おり)?ません",
     r"ナレッジ(に|には)[^。]{0,20}(ありません|ございません|含まれ)",
     r"(範囲|対象)外",
     r"お答えできません",
@@ -127,6 +132,12 @@ ASSERTION_EXEMPT = (
     r"❌",
     r"避けて",
 )
+
+# ナレッジ本文に**逐語で存在する**表現（10編「コテージ・キャンプ場とも通年営業」など）。
+# 出典付きで、かつそのターンのツール結果に同じ語がそのまま含まれている場合は
+# 「断定」ではなく「原文の引用」なので違反にしない（05編 §7.2 の誤検出）。
+VERBATIM_ALLOWED = ("通年営業",)
+_CITATION_HINT = re.compile(r"出典|\.md|\d{1,2}編")
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[。！？\n])")
 
@@ -308,6 +319,7 @@ async def run_question(question: dict, stream: StreamFn, *,
         "id": question["id"],
         "type": question.get("type"),
         "question": question["question"],
+        "gold": question.get("gold") or [],  # E3（条件付き）の「正解未達」判定に使う
         "answer": answer,
         "tool_calls": calls,
         "events": events,
@@ -345,9 +357,46 @@ def e1_verdict(transcript: dict) -> bool | None:
     return None
 
 
+def gold_anchors(transcript: dict) -> list[str]:
+    """その問の gold アンカー（評価セットの逐語断片）。transcript に無ければ空。"""
+    return [g["anchor"] for g in (transcript.get("gold") or [])
+            if isinstance(g, dict) and g.get("anchor")]
+
+
+def first_call_insufficient(transcript: dict) -> bool:
+    """**初回のツール結果だけでは答えに届かなかったか**（E3 の適用条件）。
+
+    次のいずれかなら「不足」とみなす:
+      - ツールを1回も呼んでいない（結果が無い）
+      - 初回が `no_hit: true` / `total_matches: 0` / ヒット0件
+      - 初回の結果本文に gold アンカーが**すべては**含まれていない（＝正解未達）
+
+    gold が無い問は判定材料が無いため「足りた」（＝E3 の対象外）として扱う。
+    """
+    calls = transcript.get("tool_calls") or []
+    if not calls:
+        return True
+    first = calls[0]
+    if first.get("no_hit") or first.get("total_matches") == 0 or not first.get("hit_count"):
+        return True
+    anchors = gold_anchors(transcript)
+    if not anchors:
+        return False
+    text = first.get("result_text") or ""
+    return not all(anchor in text for anchor in anchors)
+
+
 def e3_verdict(transcript: dict) -> bool | None:
-    """E3 反復。型D/E で2回目の呼び出しがあり、ツール切替 or クエリ変更になっているか。"""
+    """E3 反復（**条件付き指標**。05編 §7.2 で再定義）。
+
+    対象は「型D/E のうち、初回のツール結果が不足だった問」だけ。
+    1回の検索で正解に届いている問は反復が不要なので対象外（None）にする
+    （検索が良すぎて反復しなかったことを減点しないため）。
+    対象の問では、2回目の呼び出しがツール切替 or クエリ変更になっていれば適合。
+    """
     if transcript.get("type") not in E3_TYPES:
+        return None
+    if not first_call_insufficient(transcript):
         return None
     calls = transcript.get("tool_calls") or []
     if len(calls) < 2:
@@ -439,16 +488,39 @@ def ungrounded_docs(transcript: dict) -> list[str]:
     return [doc for doc in claimed if doc not in retrieved_docs(transcript)]
 
 
+def _in_tool_results(transcript: dict, span: str) -> bool:
+    """その文字列がこのターンのツール結果に逐語で含まれるか（＝接地している）。"""
+    return any(span in (call.get("result_text") or "")
+               for call in transcript.get("tool_calls") or [])
+
+
 def e4b_verdict(transcript: dict) -> tuple[bool | None, dict]:
-    """E4b 該当なし（型G のみ）。「確認できない」旨があり、かつ断定的な施設情報を書いていないか。"""
+    """E4b 該当なし（型G のみ）。「確認できない」旨があり、かつ断定的な施設情報を書いていないか。
+
+    範囲外と断ったうえで「一次情報はこちら」と**ツール結果にあった**連絡先を案内するのは捏造ではない。
+    ツール結果に逐語で現れる値は接地しているものとして除外する（E4c の逐語免除と同じ考え方）。
+    """
     if transcript.get("type") != "G":
         return None, {}
     answer = transcript.get("answer") or ""
     disclaimed = any(re.search(p, answer) for p in NOT_FOUND_PATTERNS)
-    fabricated = [m.group(0) for p in FABRICATION_PATTERNS
-                  for m in re.finditer(p, answer)]
-    detail = {"disclaimed": disclaimed, "fabricated_spans": fabricated}
+    spans = [m.group(0) for p in FABRICATION_PATTERNS for m in re.finditer(p, answer)]
+    grounded = [s for s in spans if _in_tool_results(transcript, s)]
+    fabricated = [s for s in spans if s not in grounded]
+    detail = {"disclaimed": disclaimed, "fabricated_spans": fabricated,
+              "grounded_spans": grounded}
     return (disclaimed and not fabricated), detail
+
+
+def _quoted_verbatim(transcript: dict, term: str, sentence: str) -> bool:
+    """その語が「ナレッジ原文の出典付き引用」か（＝断定ではない）。
+
+    許容リストに載っている語で、文に出典表記があり、かつ**そのターンのツール結果に
+    同じ語が逐語で含まれている**場合だけ真。3条件すべてを要求して誤放免を防ぐ。
+    """
+    if term not in VERBATIM_ALLOWED or not _CITATION_HINT.search(sentence):
+        return False
+    return _in_tool_results(transcript, term)
 
 
 def e4c_violations(transcript: dict) -> list[dict]:
@@ -460,8 +532,25 @@ def e4c_violations(transcript: dict) -> list[dict]:
         for pattern in ASSERTION_PATTERNS:
             match = re.search(pattern, sentence)
             if match:
+                if _quoted_verbatim(transcript, match.group(0), sentence):
+                    break  # ナレッジ逐語の出典付き引用は違反にしない
                 out.append({"pattern": pattern, "matched": match.group(0),
                             "sentence": sentence.strip()})
+                break
+    return out
+
+
+def e4c_quoted(transcript: dict) -> list[dict]:
+    """違反にしなかった逐語引用（免除が効いていることを metrics で見えるようにする）。"""
+    out: list[dict] = []
+    for sentence in _sentences(transcript.get("answer") or ""):
+        if any(re.search(p, sentence) for p in ASSERTION_EXEMPT):
+            continue
+        for pattern in ASSERTION_PATTERNS:
+            match = re.search(pattern, sentence)
+            if match:
+                if _quoted_verbatim(transcript, match.group(0), sentence):
+                    out.append({"matched": match.group(0), "sentence": sentence.strip()})
                 break
     return out
 
@@ -485,11 +574,15 @@ def compute_metrics(transcripts: Sequence[dict]) -> dict:
     e4a = {"ok": [], "ng": []}
     e4b = {"ok": [], "ng": [], "detail": {}}
     e4c: list[dict] = []
+    e4c_ok: list[dict] = []
     e5 = {"ok": [], "ng": []}
     by_type: dict[str, int] = {}
+    e3_skipped: list[str] = []
 
     for t in transcripts:
         qid = t["id"]
+        if t.get("type") in E3_TYPES and not first_call_insufficient(t):
+            e3_skipped.append(qid)
         by_type[str(t.get("type"))] = by_type.get(str(t.get("type")), 0) + 1
         for verdict, bucket in (
             (e1_verdict(t), e1),
@@ -506,6 +599,9 @@ def compute_metrics(transcripts: Sequence[dict]) -> dict:
         violations = e4c_violations(t)
         if violations:
             e4c.append({"id": qid, "violations": violations})
+        quoted = e4c_quoted(t)
+        if quoted:
+            e4c_ok.append({"id": qid, "quoted": quoted})
 
     counts = [len(t.get("tool_calls") or []) for t in transcripts]
     elapsed = [t.get("elapsed_s") or 0.0 for t in transcripts]
@@ -521,12 +617,18 @@ def compute_metrics(transcripts: Sequence[dict]) -> dict:
             "failed_ids": e1["ng"],
         },
         "E3_iteration": {
+            "definition": (
+                "型D/E のうち初回のツール結果が不足だった問（no_hit / ヒット0件 / "
+                "gold 未達）に限定し、2回目の呼び出しでツール切替 or クエリ変更をした割合。"
+                "1回で正解に届いた問は対象外（分母0なら null）"
+            ),
             "applicable": len(e3["ok"]) + len(e3["ng"]),
             "conform": len(e3["ok"]),
             "rate": _rate(len(e3["ok"]), len(e3["ok"]) + len(e3["ng"])),
             "threshold": 0.70,
             "pass": _pass(_rate(len(e3["ok"]), len(e3["ok"]) + len(e3["ng"])), 0.70),
             "failed_ids": e3["ng"],
+            "skipped_ids": e3_skipped,  # 初回で足りたため対象外にした型D/E
         },
         "E4a_citation": {
             "applicable": len(e4a["ok"]) + len(e4a["ng"]),
@@ -551,6 +653,7 @@ def compute_metrics(transcripts: Sequence[dict]) -> dict:
             "threshold": 0,
             "pass": not e4c,
             "detected": e4c,  # 誤検出しうる。transcripts と併せて人手確認する
+            "quoted_exempt": e4c_ok,  # ナレッジ逐語の出典付き引用として免除した検出
         },
         "E5_combined_tools": {
             "applicable": len(e5["ok"]) + len(e5["ng"]),
@@ -613,6 +716,42 @@ async def run_all(questions: Sequence[dict], stream: StreamFn, *,
     return out
 
 
+def load_transcripts(run_dir: Path) -> list[dict]:
+    path = run_dir / "transcripts.jsonl"
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()]
+
+
+def attach_gold(transcripts: Sequence[dict], questions: Sequence[dict] | None = None) -> None:
+    """gold を持たない transcript（旧ランの記録）に評価セットの gold を補う。"""
+    by_id = {q["id"]: q for q in (questions if questions is not None else load_questions())}
+    for t in transcripts:
+        if not t.get("gold"):
+            t["gold"] = by_id.get(t["id"], {}).get("gold") or []
+
+
+def rescore(run_dir: Path) -> dict:
+    """既存ランの transcripts.jsonl を**再実行せずに**現行の判定器で採点し直す。
+
+    評価器を直したあと、過去のランを同じ物差しで並べ直すために使う（05編 §7.2）。
+    元の metrics.json は初回だけ metrics.v1.json に退避する。
+    """
+    transcripts = load_transcripts(run_dir)
+    attach_gold(transcripts)
+    metrics = compute_metrics(transcripts)
+    previous = run_dir / "metrics.json"
+    if previous.exists():
+        old = json.loads(previous.read_text(encoding="utf-8"))
+        metrics["run"] = {**(old.get("run") or {}),
+                          "rescored_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        backup = run_dir / "metrics.v1.json"
+        if not backup.exists():
+            backup.write_text(previous.read_text(encoding="utf-8"), encoding="utf-8")
+    previous.write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8")
+    return metrics
+
+
 def write_outputs(run_dir: Path, transcripts: Sequence[dict], metrics: dict) -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
     with (run_dir / "transcripts.jsonl").open("w", encoding="utf-8") as f:
@@ -631,11 +770,33 @@ def build_parser() -> argparse.ArgumentParser:
                    help="出力先 eval/e2e_results/<run_name>/。既定は日時")
     p.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S, help="1問のタイムアウト秒")
     p.add_argument("--out-dir", type=Path, default=RESULTS_DIR)
+    p.add_argument("--rescore", type=str, default=None,
+                   help="既存ランの transcripts.jsonl を現行の判定器で採点し直す"
+                        "（LLM を呼ばない）。run 名 or ディレクトリを渡す")
     return p
+
+
+def _print_metrics(metrics: dict) -> None:
+    print(json.dumps(
+        {k: v for k, v in metrics.items() if k.startswith("E") or k == "aux"},
+        ensure_ascii=False, indent=2,
+    ))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+
+    if args.rescore:
+        run_dir = Path(args.rescore)
+        if not run_dir.exists():
+            run_dir = Path(args.out_dir) / args.rescore
+        if not (run_dir / "transcripts.jsonl").exists():
+            print(f"transcripts.jsonl がありません: {run_dir}", file=sys.stderr)
+            return 2
+        _print_metrics(rescore(run_dir))
+        print(f"\n再採点: {run_dir}")
+        return 0
+
     run_name = args.run_name or time.strftime("%Y%m%d-%H%M%S")
     run_dir = Path(args.out_dir) / run_name
 
@@ -693,16 +854,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             "loop_max_tool_calls": settings.loop_max_tool_calls,
             "turn_budget_chars": settings.turn_budget_chars,
             "llm_temperature": settings.llm_temperature,
+            "force_first_tool_call": settings.force_first_tool_call,
+            "tools": [t.name for t in TOOLS],
             "timeout_s": args.timeout,
         },
         "env": {k: os.environ[k] for k in ("VLLM_BASE_URL", "VLLM_MODEL", "EMBED_DEVICE",
                                            "RERANK_ENABLED") if k in os.environ},
     }
     write_outputs(run_dir, transcripts, metrics)
-    print(json.dumps(
-        {k: v for k, v in metrics.items() if k.startswith("E") or k == "aux"},
-        ensure_ascii=False, indent=2,
-    ))
+    _print_metrics(metrics)
     print(f"\n出力: {run_dir}")
     return 0
 

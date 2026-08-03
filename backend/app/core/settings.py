@@ -64,8 +64,16 @@ class Settings(BaseSettings):
 
     # --- エージェントループの予算（03編 §3。usecases 層が参照する） ---
     loop_max_tool_calls: int = 6
+    # 05編 §7.1-1: 未検索のまま事前知識で答え、それらしい出典を書く失敗への構造的対策。
+    # ターン最初の LLM 呼び出しだけ tool_choice="required" にし、ツールを1回も呼ばずに
+    # 本文を書き始められなくする。挨拶・範囲外の逃げ道として scope_note を用意する
+    force_first_tool_call: bool = True
     tool_result_max_chars: int = 6000
-    turn_context_budget_chars: int = 12000
+    # 03編 §3 は 12000 字だが、それは system プロンプト約2,000トークン想定の値だった。
+    # 実測ではプロンプト3.4k＋ツール定義2.1k＝5.5kトークンを常に積むため、
+    # 12000字（≈8.9kトークン）＋出力枠1536 で 16384 をわずかに超える組み合わせがある
+    # （v4 の46問ランで E04・H02 が HTTP 400 = 16385/16384 で落ちた）。11000字で約500トークンの余裕を残す
+    turn_context_budget_chars: int = 11000
     # 04編 §4 の別名。CONTEXT_CHAR_BUDGET でも上書きできるようにする
     context_char_budget: int | None = None
 

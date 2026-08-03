@@ -118,7 +118,7 @@ def test_grep_returns_line_context_and_expansion():
         expanded_from={"入力": "滝ノ小屋", "展開": "滝の小屋"},
     ))
     out = run_grep(ToolContext(store=store), pattern="滝ノ小屋")
-    assert store.grep_calls == [("滝ノ小屋", None)]
+    assert store.grep_calls == [("滝ノ小屋", 8)]  # 省略時は既定8で呼ぶ
     assert out["total_matches"] == 12
     assert out["expanded_from"]["展開"] == "滝の小屋"
     assert out["matches"][0]["match_count_in_doc"] == 3
@@ -162,6 +162,15 @@ def test_explicit_top_k_wins():
     store = FakeStore(SearchResult(hits=[hit()]))
     run_search(ToolContext(store=store, tool_call_count=2), queries=["丸池様"], top_k=8)
     assert store.search_calls[0][1] == 8
+
+
+def test_too_small_top_k_and_max_matches_are_ignored():
+    """モデルが top_k=1 / max_matches=1 を渡して必要なヒットを落とす事故を防ぐ。"""
+    store = FakeStore(SearchResult(hits=[hit()]), GrepResult(matches=[], total_matches=187))
+    run_search(ToolContext(store=store), queries=["丸池様"], top_k=1)
+    run_grep(ToolContext(store=store), pattern="遊佐鳥海観光協会", max_matches=1)
+    assert store.search_calls[0][1] == 5  # 既定より小さい値は無視する
+    assert store.grep_calls[0][1] == 8
 
 
 def test_budget_remaining_decreases_and_bounds_the_result():

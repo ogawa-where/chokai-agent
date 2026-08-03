@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Annotated, Any, AsyncIterator, Iterable, Sequence, TypedDict
@@ -133,11 +134,25 @@ def build_graph(
     tools_by_name = {t.name: t for t in tools} if tools is not None else TOOLS_BY_NAME
     llm = llm if llm is not None else build_llm(settings)
     bound = llm.bind_tools(tools) if tools else llm
+    # ターン最初の1回だけツール呼び出しを強制する（05編 §7.1-1）。
+    # 「検索せずに事前知識で答え、それらしい出典を書く」失敗をプロンプトでは塞げなかったため、
+    # 構造で塞ぐ。挨拶・範囲外は scope_note を選べるので不自然にはならない。
+    forced_first = (
+        llm.bind_tools(tools, tool_choice="required")
+        if tools and settings.force_first_tool_call
+        else bound
+    )
+
+    def _model_for(state: TurnState):
+        if state.get("forced"):  # 予算枯渇後はツール無しで書かせる
+            return llm
+        if not state.get("tool_call_count", 0):
+            return forced_first
+        return bound
 
     async def agent(state: TurnState, config: RunnableConfig) -> dict:
-        model = llm if state.get("forced") else bound
         messages = [SystemMessage(content=system_prompt), *state["messages"]]
-        reply = await model.ainvoke(messages, config)
+        reply = await _model_for(state).ainvoke(messages, config)
         return {"messages": [reply]}
 
     def route_agent(state: TurnState) -> str:
@@ -259,6 +274,9 @@ def initial_state(messages: Iterable[Any]) -> TurnState:
 
 _THINK_OPEN = "<think>"
 _THINK_CLOSE = "</think>"
+# 05編 §2.2.1: モデルが `<tool_call>` 開始タグを欠いた出力をすると、vLLM の hermes パーサーが
+# 拾えず tool_call の JSON が本文として流れる（50ターンに1回未満）。猶予窓の中で見つけて捨てる
+_TOOL_CALL_LEAK = re.compile(r'\{\s*"name"\s*:|</tool_call>')
 
 
 def _split_partial_tag(text: str, tag: str) -> tuple[str, str]:
@@ -309,6 +327,10 @@ class AnswerStreamer:
         if run.committed:
             return [text]
         run.buffer += text
+        if _TOOL_CALL_LEAK.search(run.buffer):  # 本文へ漏れた tool_call は送らない
+            run.suppressed = True
+            run.buffer = run.pending = ""
+            return []
         if len(run.buffer) >= self.grace_chars:
             run.committed, out, run.buffer = True, run.buffer, ""
             return [out]
@@ -319,6 +341,8 @@ class AnswerStreamer:
         if run is None or run.suppressed:
             return []
         tail = run.buffer + ("" if run.in_think else run.pending)
+        if tail and not run.committed and _TOOL_CALL_LEAK.search(tail):
+            return []
         return [tail] if tail else []
 
     def _strip_think(self, run: _RunStream, text: str) -> str:
@@ -456,6 +480,8 @@ def _tool_start_event(run_id: str, tool: str, args: Any) -> ToolStartEvent:
         label = "ナレッジを検索中: " + " / ".join(str(q) for q in queries)
     elif pattern:
         label = f"表記で検索中: {pattern}"
+    elif tool == "scope_note":
+        label = "ナレッジの範囲を確認中"
     else:
         label = "検索中"
     return ToolStartEvent(

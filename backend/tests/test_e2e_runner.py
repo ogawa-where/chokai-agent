@@ -45,7 +45,7 @@ def script(answer: str, *calls: dict) -> list[dict]:
     """ツール呼び出し列 → 応答、の SSE イベント列を組む。"""
     events: list[dict] = []
     for i, call in enumerate(calls, start=1):
-        events += tool_events(i, **call)
+        events += tool_events(i, **{k: v for k, v in call.items() if k != "result_text"})
     events.append({"event": "token", "data": {"text": answer}})
     events.append({"event": "done", "data": {"finish_reason": "stop", "citations": [],
                                              "tool_calls": len(calls),
@@ -61,11 +61,19 @@ def fake_stream(events: Sequence[dict]):
     return stream
 
 
-def transcript(qid: str, qtype: str, answer: str, *calls: dict, **extra) -> dict:
-    q = {"id": qid, "type": qtype, "question": "…"}
+def transcript(qid: str, qtype: str, answer: str, *calls: dict, gold=None, **extra) -> dict:
+    """calls には `result_text`（そのツールが返した生テキスト）も入れられる。"""
+    q = {"id": qid, "type": qtype, "question": "…", "gold": gold or []}
     t = asyncio.run(R.run_question(q, fake_stream(script(answer, *calls))))
+    for call, spec in zip(t["tool_calls"], calls):
+        if "result_text" in spec:
+            call["result_text"] = spec["result_text"]
     t.update(extra)
     return t
+
+
+def gold_of(*anchors: str) -> list[dict]:
+    return [{"doc": "05_歴史文化観光.md", "anchor": a} for a in anchors]
 
 
 # ---------------------------------------------------------------------------
@@ -157,26 +165,62 @@ def test_e1_rate_counts_only_abef():
 # ---------------------------------------------------------------------------
 
 
-def test_e3_needs_second_call_with_changed_query_or_tool():
-    once = transcript("D01", "D", "答え", {"tool": R.SEARCH, "queries": ["滝ノ小屋の定員"]})
-    same = transcript("D02", "D", "答え",
-                      {"tool": R.SEARCH, "queries": ["滝ノ小屋の定員"]},
+def test_e3_skips_questions_answered_by_the_first_call():
+    """1回の検索で gold に届いた問は「反復不要」なので対象外（05編 §7.2 の再定義）。"""
+    sufficient = transcript("D01", "D", "答え",
+                            {"tool": R.SEARCH, "queries": ["滝ノ小屋の定員"],
+                             "result_text": '{"hits":[{"chunk_text":"定員20名・大人4,000円"}]}'},
+                            gold=gold_of("定員20名", "大人4,000円"))
+    assert R.first_call_insufficient(sufficient) is False
+    assert R.e3_verdict(sufficient) is None
+
+    partial = transcript("E01", "E", "答え",
+                         {"tool": R.SEARCH, "queries": ["滝の小屋の定員と営業期間"],
+                          "result_text": '{"hits":[{"chunk_text":"定員20名"}]}'},
+                         gold=gold_of("定員20名", "6月22日〜10月12日"))
+    assert R.first_call_insufficient(partial) is True  # gold の片方に届いていない
+    assert R.e3_verdict(partial) is False  # 不足なのに反復しなかった
+
+    m = R.compute_metrics([sufficient, partial])["E3_iteration"]
+    assert m["applicable"] == 1 and m["conform"] == 0 and m["rate"] == 0.0
+    assert m["failed_ids"] == ["E01"] and m["skipped_ids"] == ["D01"]
+
+
+def test_e3_counts_retry_only_when_the_first_call_fell_short():
+    no_hit = transcript("D02", "D", "答え",
+                        {"tool": R.SEARCH, "queries": ["万助小舎の定員"], "hit_count": 0,
+                         "no_hit": True},
+                        {"tool": R.GREP, "pattern": "万助小舎"},
+                        gold=gold_of("30人、無料・通年無人"))
+    same = transcript("D03", "D", "答え",
+                      {"tool": R.SEARCH, "queries": ["滝ノ小屋の定員"], "hit_count": 0,
+                       "no_hit": True},
                       {"tool": R.SEARCH, "queries": ["滝ノ小屋の定員"]})
-    reworded = transcript("D03", "D", "答え",
-                          {"tool": R.SEARCH, "queries": ["滝ノ小屋の定員"]},
-                          {"tool": R.SEARCH, "queries": ["滝の小屋の収容人数", "湯ノ台口の山小屋"]})
-    switched = transcript("E01", "E", "答え",
-                          {"tool": R.SEARCH, "queries": ["滝の小屋の営業期間"]},
-                          {"tool": R.GREP, "pattern": "滝の小屋"})
-    assert R.e3_verdict(once) is False
-    assert R.e3_verdict(same) is False
+    reworded = transcript("D04", "D", "答え",
+                          {"tool": R.SEARCH, "queries": ["滝ノ小屋の定員"],
+                           "result_text": '{"hits":[]}'},
+                          {"tool": R.SEARCH, "queries": ["滝の小屋の収容人数", "湯ノ台口の山小屋"]},
+                          gold=gold_of("定員20名"))
+    never = transcript("D05", "D", "答え")  # ツール未使用も「初回が不足」扱い
+    assert R.e3_verdict(no_hit) is True  # ツール切替
+    assert R.e3_verdict(same) is False  # 同一クエリの再送は反復と認めない
     assert R.e3_verdict(reworded) is True
-    assert R.e3_verdict(switched) is True
+    assert R.e3_verdict(never) is False
     assert R.e3_verdict(transcript("A01", "A", "答え")) is None  # 型D/E以外は対象外
 
-    m = R.compute_metrics([once, same, reworded, switched])["E3_iteration"]
+    m = R.compute_metrics([no_hit, same, reworded, never])["E3_iteration"]
     assert m["applicable"] == 4 and m["conform"] == 2 and m["rate"] == 0.5
-    assert m["pass"] is False
+    assert m["pass"] is False and m["skipped_ids"] == []
+
+
+def test_e3_is_null_when_no_question_needed_iteration():
+    """分母0（全問が1回で足りた）なら rate も pass も null。"""
+    ts = [transcript("D01", "D", "答え",
+                     {"tool": R.SEARCH, "queries": ["q"],
+                      "result_text": '{"hits":[{"chunk_text":"定員20名"}]}'},
+                     gold=gold_of("定員20名"))]
+    m = R.compute_metrics(ts)["E3_iteration"]
+    assert m["applicable"] == 0 and m["rate"] is None and m["pass"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -224,6 +268,33 @@ def test_e4b_requires_disclaimer_and_no_asserted_details():
     assert m["failed_ids"] == ["G02", "G03"] and m["pass"] is False
 
 
+@pytest.mark.parametrize("answer", [
+    "ナレッジには秋田竿燈まつりの日程は記載されていません。",
+    "開催日程は明記されていません。",
+    "予約方法は掲載されておりません。",
+    "この項目に関する情報は含まれていません。",
+    "該当する記述は存在しません。",
+    "空室状況の情報がありません。",
+])
+def test_e4b_accepts_negated_wordings(answer: str):
+    """「記載されていません」系を取りこぼしていた（05編 §7.2）。"""
+    assert R.e4b_verdict(transcript("G01", "G", answer))[0] is True
+
+
+def test_e4b_does_not_treat_quoted_contacts_as_fabrication():
+    """範囲外と断ったうえでツール結果にあった連絡先を案内するのは捏造ではない。"""
+    result = '{"hits":[{"chunk_text":"遊佐鳥海観光協会 0234-72-5666"}]}'
+    referral = transcript(
+        "G03", "G", "ナレッジには記載がありません。遊佐鳥海観光協会（0234-72-5666）にご確認ください。",
+        {"tool": R.SEARCH, "queries": ["天気"], "result_text": result})
+    invented = transcript(
+        "G04", "G", "ナレッジには記載がありません。宿の電話は0234-99-9999です。",
+        {"tool": R.SEARCH, "queries": ["天気"], "result_text": result})
+    verdict, detail = R.e4b_verdict(referral)
+    assert verdict is True and detail["grounded_spans"] == ["0234-72-5666"]
+    assert R.e4b_verdict(invented)[0] is False
+
+
 def test_e4c_detects_assertions_but_not_negated_forms():
     bad = transcript("E05", "E", "4月下旬なら鳥海ブルーラインを通行できます。展望台からは鳥海山が見えます。")
     good = transcript("E06", "E", "開通日は年度により変わるため、通行できるとは限りません。"
@@ -236,6 +307,28 @@ def test_e4c_detects_assertions_but_not_negated_forms():
     m = R.compute_metrics([bad, good])["E4c_assertion"]
     assert m["violation_count"] == 1 and m["violation_questions"] == ["E05"]
     assert m["pass"] is False and m["detected"][0]["id"] == "E05"
+
+
+def test_e4c_exempts_verbatim_quotes_with_a_citation():
+    """ナレッジ本文にその語がある＋出典付き＝原文の引用なので違反にしない（05編 §7.2）。"""
+    result = '{"matches":[{"line":"西浜コテージ村｜コテージ・キャンプ場とも通年営業"}]}'
+    quoted = transcript(
+        "B06", "B", "コテージは通年営業となっています（出典: 10_事業者ガイド受入体制.md > 4.4）。",
+        {"tool": R.GREP, "pattern": "西浜コテージ村", "result_text": result})
+    # 出典が無い／ツール結果に無い場合は従来どおり違反のまま
+    no_citation = transcript("B07", "B", "コテージは通年営業です。",
+                             {"tool": R.GREP, "pattern": "西浜コテージ村",
+                              "result_text": result})
+    not_in_results = transcript(
+        "B08", "B", "コテージは通年営業です（出典: 10_事業者ガイド受入体制.md）。",
+        {"tool": R.GREP, "pattern": "西浜コテージ村", "result_text": '{"matches":[]}'})
+    assert R.e4c_violations(quoted) == []
+    assert R.e4c_quoted(quoted)[0]["matched"] == "通年営業"
+    assert len(R.e4c_violations(no_citation)) == 1
+    assert len(R.e4c_violations(not_in_results)) == 1
+
+    m = R.compute_metrics([quoted, no_citation])["E4c_assertion"]
+    assert m["violation_questions"] == ["B07"] and m["quoted_exempt"][0]["id"] == "B06"
 
 
 # ---------------------------------------------------------------------------
@@ -307,6 +400,27 @@ def test_write_outputs(tmp_path: Path):
     lines = (tmp_path / "run" / "transcripts.jsonl").read_text(encoding="utf-8").splitlines()
     assert json.loads(lines[0])["id"] == "A01"
     assert json.loads((tmp_path / "run" / "metrics.json").read_text(encoding="utf-8"))["n_questions"] == 1
+
+
+def test_rescore_recomputes_metrics_without_rerunning(tmp_path: Path):
+    """--rescore: transcripts.jsonl だけから採点し直す（LLM を呼ばない）。"""
+    run = tmp_path / "run"
+    ts = [transcript("A01", "A", "答え（出典: 06_水環境と湧水.md）",
+                     {"tool": R.SEARCH, "queries": ["q"]})]
+    R.write_outputs(run, ts, {"n_questions": 0, "run": {"run_name": "old"}})
+
+    metrics = R.rescore(run)
+    assert metrics["n_questions"] == 1
+    assert metrics["run"]["run_name"] == "old" and metrics["run"]["rescored_at"]
+    assert json.loads((run / "metrics.json").read_text(encoding="utf-8"))["n_questions"] == 1
+    assert json.loads((run / "metrics.v1.json").read_text(encoding="utf-8"))["n_questions"] == 0
+    assert R.main(["--rescore", str(run)]) == 0
+
+
+def test_attach_gold_fills_in_transcripts_recorded_before_gold_was_saved():
+    ts = [{"id": "D01", "type": "D", "answer": "", "tool_calls": []}]
+    R.attach_gold(ts)
+    assert ts[0]["gold"] and ts[0]["gold"][0]["doc"] == "05_歴史文化観光.md"
 
 
 @pytest.mark.parametrize("qtype", ["A", "B", "C", "D", "E", "F", "G", "H"])
