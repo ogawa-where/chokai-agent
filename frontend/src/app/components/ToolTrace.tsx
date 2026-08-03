@@ -1,0 +1,120 @@
+// ツール実行トレース（FR-1.4「何を調べているか」の可視化。06編 §4.3 / F5）。
+//
+// oc2026 は「1行のステータス文字列を上書き」だったが、本システムは同一ターンで
+// 最大6回ツールを呼ぶ（R9 適応的停止＋戦略ラダー）。1行では「3回検索して2回外れ、
+// grep に切り替えた」という試行錯誤そのものが見えないので、**行を消さずに積む**
+// 累積型にする。進行中は開いたまま、ターン確定後は <details> で畳んで残す。
+//
+// ツール名→日本語ラベルの変換はここ（フロント）で行う。バックエンドが送るのは
+// name と引数という事実だけ、表示文言は UI の関心事（06編 F6）。
+import type { ToolEndPayload, ToolStartPayload } from "../lib/chat-stream";
+
+export interface ToolTraceEntry extends ToolStartPayload {
+  status: "running" | "done";
+  /** tool_end の要約（04編 §4.5-3）。running のあいだは未定義。 */
+  result?: ToolEndPayload;
+}
+
+interface ToolTraceProps {
+  entries: ToolTraceEntry[];
+  /** ターン確定後は畳む（会話ログが検索ログで埋まらないように）。 */
+  collapsed?: boolean;
+}
+
+/** ツールごとの見出し（アイコン＋何を調べているか）。未知のツールは事実だけ出す。 */
+function describeEntry(entry: ToolTraceEntry): { icon: string; text: string } {
+  if (entry.tool === "search_knowledge") {
+    const queries = entry.queries?.filter(Boolean) ?? [];
+    const label = queries.length > 0 ? queries.join(" / ") : stripLabel(entry.label);
+    return { icon: "🔍", text: `ナレッジを検索中: ${label}` };
+  }
+  if (entry.tool === "grep_knowledge") {
+    const pattern = entry.pattern || stripLabel(entry.label);
+    return { icon: "📖", text: `原文を確認中: ${pattern}` };
+  }
+  return { icon: "🛠", text: entry.label || "調べています" };
+}
+
+/** バックエンドの label は「ナレッジを検索中: …」の完成形。前置きだけ剥がして再利用する。 */
+function stripLabel(label: string): string {
+  const i = label.indexOf(": ");
+  return i >= 0 ? label.slice(i + 2) : label;
+}
+
+/** 結果要約（右端の小さな注記）。件数だけを出し、生の検索結果は見せない。 */
+function summarizeResult(entry: ToolTraceEntry): string | null {
+  const r = entry.result;
+  if (!r) return null;
+  if (r.no_hit) return "該当なし";
+  const count = entry.tool === "grep_knowledge" ? (r.total_matches ?? r.hit_count) : r.hit_count;
+  return `${count}件`;
+}
+
+/** grep のエイリアス展開（例: 別称「滝ノ小屋」→「滝の小屋」で再検索）。 */
+function expansionNote(entry: ToolTraceEntry): string | null {
+  const expanded = entry.result?.expanded_from;
+  if (!expanded) return null;
+  const from = expanded["入力"] ?? Object.values(expanded)[0];
+  const to = expanded["展開"] ?? Object.values(expanded)[1];
+  if (!from || !to) return null;
+  return `別称「${from}」→「${to}」で再検索`;
+}
+
+function ToolTraceRow({ entry }: { entry: ToolTraceEntry }) {
+  const { icon, text } = describeEntry(entry);
+  const result = summarizeResult(entry);
+  const note = expansionNote(entry);
+  return (
+    <li
+      data-testid="tool-trace-entry"
+      data-tool={entry.tool}
+      data-status={entry.status}
+      className="flex items-start gap-2 py-0.5"
+    >
+      <span aria-hidden className="shrink-0 leading-6">
+        {entry.status === "done" ? "✓" : icon}
+      </span>
+      <span className="min-w-0 flex-1 break-words">
+        {text}
+        {note && <span className="ml-1 text-muted-soft">（{note}）</span>}
+      </span>
+      {result && (
+        <span data-testid="tool-trace-result" className="shrink-0 text-muted-soft">
+          {result}
+        </span>
+      )}
+    </li>
+  );
+}
+
+export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
+  if (entries.length === 0) return null;
+
+  const rows = (
+    <ul className="flex flex-col">
+      {entries.map((entry) => (
+        <ToolTraceRow key={entry.id} entry={entry} />
+      ))}
+    </ul>
+  );
+
+  const className =
+    "rounded-2xl border border-border bg-card px-3 py-2 text-muted-foreground";
+  const style = { fontSize: "13px", lineHeight: 1.6 } as const;
+
+  if (!collapsed) {
+    return (
+      <div data-testid="chat-tool-trace" className={className} style={style}>
+        {rows}
+      </div>
+    );
+  }
+  return (
+    <details data-testid="chat-tool-trace" className={className} style={style}>
+      <summary className="cursor-pointer select-none">
+        {entries.length}回調べました
+      </summary>
+      <div className="mt-1">{rows}</div>
+    </details>
+  );
+}

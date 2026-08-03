@@ -1,0 +1,44 @@
+// アシスタント本文用の制限付き Markdown レンダラ（「もっとリッチに」要望対応）。
+// なぜ制限するか: 自由文で来る返答をそのまま HTML 化する経路なので、許可する
+// 要素を地の文の装飾（段落・強調・箇条書き・引用）だけに絞る。リンクは外部誘導を
+// 作れてしまうため、見出し・表・画像・コードと同じく「その要素だけ剥がしてテキ
+// ストは残す」（unwrapDisallowed）扱いにし、飾りの作り込みや逸脱の余地を増やさ
+// ない（安全方針: 企画情報はエンジンの推薦データのみ、LLM は自由生成しない）。
+import type { ReactNode } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+// 許可する要素だけを列挙する（それ以外は unwrapDisallowed によりテキストだけ残す）。
+const ALLOWED_ELEMENTS = ["p", "strong", "em", "ul", "ol", "li", "br", "blockquote"];
+
+interface MdProps {
+  children: string;
+}
+
+/** アシスタント発話の本文を Markdown として整形描画する。ユーザー発話には使わない。 */
+export function Md({ children }: MdProps): ReactNode {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      allowedElements={ALLOWED_ELEMENTS}
+      unwrapDisallowed
+      components={{
+        p: ({ children: c }) => <p className="my-1 first:mt-0 last:mb-0">{c}</p>,
+        strong: ({ children: c }) => <strong className="font-semibold">{c}</strong>,
+        em: ({ children: c }) => <em className="italic">{c}</em>,
+        ul: ({ children: c }) => <ul className="my-1 pl-4 list-disc space-y-0.5">{c}</ul>,
+        ol: ({ children: c }) => (
+          <ol className="my-1 pl-4 list-decimal space-y-0.5">{c}</ol>
+        ),
+        li: ({ children: c }) => <li>{c}</li>,
+        blockquote: ({ children: c }) => (
+          <blockquote className="my-1 pl-3 border-l-2 border-muted-foreground/40 text-muted-foreground">
+            {c}
+          </blockquote>
+        ),
+      }}
+    >
+      {children}
+    </ReactMarkdown>
+  );
+}

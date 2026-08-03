@@ -1,0 +1,59 @@
+// Md（アシスタント本文用の制限付き Markdown レンダラ）の単体テスト。
+// 「もっとリッチに」対応: 太字・箇条書きは実際に対応する要素で描画され、
+// リンク・見出しは外部誘導や装飾の余地を残さずプレーン文字へ剥がれることを
+// 固定する。
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { Md } from "../src/app/components/Md";
+
+describe("Md", () => {
+  it("**強調**は <strong> で描画される", () => {
+    render(<Md>{"これは**大事**な話です"}</Md>);
+    const strong = screen.getByText("大事");
+    expect(strong.tagName).toBe("STRONG");
+  });
+
+  it("箇条書きは <li> で描画される", () => {
+    render(<Md>{"- ひとつめ\n- ふたつめ"}</Md>);
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("ひとつめ");
+    expect(items[1]).toHaveTextContent("ふたつめ");
+  });
+
+  it("番号付き箇条書きは <ol><li> で描画される", () => {
+    const { container } = render(<Md>{"1. ひとつめ\n2. ふたつめ"}</Md>);
+    expect(container.querySelector("ol")).not.toBeNull();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("リンクは無害化され、テキストだけが残り <a> は出ない", () => {
+    const { container } = render(
+      <Md>{"[こちら](https://example.com/evil)を見てください"}</Md>,
+    );
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.textContent).toContain("こちら");
+    expect(container.textContent).not.toContain("example.com");
+  });
+
+  it("見出し記号はプレーン文字化され、見出し要素にはならない", () => {
+    const { container } = render(<Md>{"# 大見出し\n本文です"}</Md>);
+    expect(container.querySelector("h1")).toBeNull();
+    expect(container.textContent).toContain("大見出し");
+  });
+
+  it("画像・コード・表は要素として残らずテキストへ剥がれる", () => {
+    const { container } = render(
+      <Md>
+        {
+          "![alt](https://example.com/x.png) と `code` と\n\n| a | b |\n|---|---|\n| 1 | 2 |"
+        }
+      </Md>,
+    );
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("code")).toBeNull();
+    expect(container.querySelector("table")).toBeNull();
+    expect(container.textContent).toContain("code");
+  });
+});
