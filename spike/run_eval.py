@@ -251,7 +251,7 @@ def evaluate(run_name: str, chunk_mode: str, model_key: str,
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--chunk", required=True, choices=["C1", "C2", "C3", "C4"])
+    ap.add_argument("--chunk", required=True, choices=["C1", "C2", "C3", "C4", "C5", "C5N"])
     ap.add_argument("--model", required=True,
                     choices=["ruri", "bge", "qwen06", "qwen4", "qwen8", "plamo",
                              "e5inst", "arctic", "glucose"])

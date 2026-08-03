@@ -1,0 +1,500 @@
+{
+ "run": "C5_ruri_sparse_bge_rr_cpu",
+ "chunk": "C5",
+ "model": "ruri",
+ "alias": false,
+ "sparse": true,
+ "rerank": "bge_rr",
+ "pool": 20,
+ "ensemble": null,
+ "n_chunks": 1419,
+ "n_questions": 44,
+ "sec_per_query": 23.608,
+ "metrics": {
+  "recall@1": 0.475,
+  "recall@3": 0.8,
+  "recall@5": 0.95,
+  "recall@10": 1.0,
+  "mrr@10": 0.651,
+  "recall@2k字": 0.675,
+  "recall@4k字": 0.9,
+  "recall@8k字": 1.0,
+  "median_hit_chars": 1178,
+  "g_separation_auroc": 0.844,
+  "mean_top1_nonG": 0.891,
+  "mean_top1_G": 0.852
+ },
+ "by_type": {
+  "A": {
+   "n": 10,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "recall@4k字": 1.0
+  },
+  "B": {
+   "n": 8,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "recall@4k字": 0.875
+  },
+  "C": {
+   "n": 6,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "recall@4k字": 1.0
+  },
+  "D": {
+   "n": 6,
+   "recall@5": 0.833,
+   "recall@10": 1.0,
+   "recall@4k字": 0.833
+  },
+  "E": {
+   "n": 6,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "recall@4k字": 1.0,
+   "full_cover@10": 0.333
+  },
+  "F": {
+   "n": 4,
+   "recall@5": 0.75,
+   "recall@10": 1.0,
+   "recall@4k字": 0.5
+  },
+  "G": {
+   "n": 4,
+   "mean_top1": 0.852
+  }
+ },
+ "failures": [
+  {
+   "id": "D03",
+   "type": "D",
+   "first_rank": 7,
+   "top5": [
+    {
+     "doc": "09_年間カレンダーと運行営業期間.md",
+     "crumb": "【09_年間カレンダーと運行営業期間 > 出典】",
+     "score": 0.865215539932251,
+     "snippet": "- にかほ市 鳥海山5合目鉾立山荘の宿泊予約について: https://www.city.nikaho.akita.jp/soshikikarasagasu/k"
+    },
+    {
+     "doc": "05_歴史文化観光.md",
+     "crumb": "【05_歴史文化観光 > 出典】",
+     "score": 0.839272141456604,
+     "snippet": "- 遊佐町告示第9号 入札公告（河原宿避難小屋建設工事）令和8年1月30日: https://www.town.yuza.yamagata.jp/uploads"
+    },
+    {
+     "doc": "08_体験アクティビティ総覧.md",
+     "crumb": "【08_体験アクティビティ総覧 > 出典】",
+     "score": 0.8492539525032043,
+     "snippet": "- 由利本荘市観光協会「桑ノ木台湿原特集」: https://yurihonjo-kanko.jp/special/kuwanokidai/ - にかほ市観光協"
+    },
+    {
+     "doc": "10_事業者ガイド受入体制.md",
+     "crumb": "【10_事業者ガイド受入体制 > 出典】",
+     "score": 0.8326690793037415,
+     "snippet": "- 遊佐鳥海観光協会「鳥海山乗合タクシーのお知らせ」（2026年6月11日。「※大平山荘は2026年の営業を中止しています。（トイレも使用できません）」の記載元"
+    },
+    {
+     "doc": "09_年間カレンダーと運行営業期間.md",
+     "crumb": "【09_年間カレンダーと運行営業期間 > 未確認・要検証事項】",
+     "score": 0.8563253879547119,
+     "snippet": "- **祓川ヒュッテの収容人数**：由利本荘市公式（施設ページ、2026年5月7日更新）にも、**設置者である秋田県自然保護課の施設一覧にも定員の記載がありませ"
+    }
+   ]
+  },
+  {
+   "id": "F02",
+   "type": "F",
+   "first_rank": 10,
+   "top5": [
+    {
+     "doc": "03_動植物生態系.md",
+     "crumb": "【03_動植物生態系 > 公園の概要】",
+     "score": 0.9208465218544006,
+     "snippet": "## 公園の概要 1963年（昭和38年）7月24日指定。面積は公園計画変更を経て28,955ha（289.55km²）で、内訳は秋田県側15,402ha、山形"
+    },
+    {
+     "doc": "05_歴史文化観光.md",
+     "crumb": "【05_歴史文化観光 > 鳥海国定公園とジオパーク】",
+     "score": 0.9257148504257202,
+     "snippet": "## 鳥海国定公園とジオパーク 公園指定は1963年（昭和38年）7月24日です。当初告示は厚生省告示第325号（公園区域の指定）・第326号（公園計画の決定）"
+    },
+    {
+     "doc": "01_公園概要.md",
+     "crumb": "【01_公園概要】",
+     "score": 0.933655858039856,
+     "snippet": "# 鳥海国定公園 公園概要・指定・区域・管理体制 最終確認日: 2026年7月27日 鳥海国定公園は、日本海に接して屹立する火山孤峰である鳥海山を中心に、海岸部"
+    },
+    {
+     "doc": "02_地形地質.md",
+     "crumb": "【02_地形地質 > 鳥海国定公園の指定情報】",
+     "score": 0.9332413673400879,
+     "snippet": "## 鳥海国定公園の指定情報 鳥海国定公園は**1963年（昭和38年）7月24日**に指定されました（環境省『国定公園の概要』の指定年月日 S38.7.24）"
+    },
+    {
+     "doc": "01_公園概要.md",
+     "crumb": "【01_公園概要 > 面積と地種区分】",
+     "score": 0.9001021385192871,
+     "snippet": "海域公園地区の設定はありませんが、「陸域のみの公園」ではありません。公園計画書の普通地域表および表13によれば、地先海岸・地先島しょ・地先岩礁ならびに陸域公園区"
+    }
+   ]
+  }
+ ],
+ "per_q": [
+  {
+   "id": "A01",
+   "type": "A",
+   "first_rank": 5,
+   "covered_at5": 1,
+   "covered_at10": 2,
+   "top1_score": 0.8974403738975525
+  },
+  {
+   "id": "A02",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8815233707427979
+  },
+  {
+   "id": "A03",
+   "type": "A",
+   "first_rank": 2,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8827422857284546
+  },
+  {
+   "id": "A04",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.909531831741333
+  },
+  {
+   "id": "A05",
+   "type": "A",
+   "first_rank": 2,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8380399346351624
+  },
+  {
+   "id": "A06",
+   "type": "A",
+   "first_rank": 2,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.928937554359436
+  },
+  {
+   "id": "A07",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9366667866706848
+  },
+  {
+   "id": "A08",
+   "type": "A",
+   "first_rank": 2,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9157416820526123
+  },
+  {
+   "id": "A09",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9237390756607056
+  },
+  {
+   "id": "A10",
+   "type": "A",
+   "first_rank": 2,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9116554856300354
+  },
+  {
+   "id": "B01",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8934181332588196
+  },
+  {
+   "id": "B02",
+   "type": "B",
+   "first_rank": 3,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8587318062782288
+  },
+  {
+   "id": "B03",
+   "type": "B",
+   "first_rank": 3,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8701056838035583
+  },
+  {
+   "id": "B04",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8926463723182678
+  },
+  {
+   "id": "B05",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9107468128204346
+  },
+  {
+   "id": "B06",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.883580207824707
+  },
+  {
+   "id": "B07",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8616400361061096
+  },
+  {
+   "id": "B08",
+   "type": "B",
+   "first_rank": 5,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9048048853874207
+  },
+  {
+   "id": "C01",
+   "type": "C",
+   "first_rank": 3,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9349714517593384
+  },
+  {
+   "id": "C02",
+   "type": "C",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9241981506347656
+  },
+  {
+   "id": "C03",
+   "type": "C",
+   "first_rank": 3,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9453371167182922
+  },
+  {
+   "id": "C04",
+   "type": "C",
+   "first_rank": 5,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8513820171356201
+  },
+  {
+   "id": "C05",
+   "type": "C",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8171332478523254
+  },
+  {
+   "id": "C06",
+   "type": "C",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9495927095413208
+  },
+  {
+   "id": "D01",
+   "type": "D",
+   "first_rank": 2,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8540271520614624
+  },
+  {
+   "id": "D02",
+   "type": "D",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.7981268167495728
+  },
+  {
+   "id": "D03",
+   "type": "D",
+   "first_rank": 7,
+   "covered_at5": 0,
+   "covered_at10": 1,
+   "top1_score": 0.865215539932251
+  },
+  {
+   "id": "D04",
+   "type": "D",
+   "first_rank": 2,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8632887601852417
+  },
+  {
+   "id": "D05",
+   "type": "D",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8612096905708313
+  },
+  {
+   "id": "D06",
+   "type": "D",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8885315656661987
+  },
+  {
+   "id": "F01",
+   "type": "F",
+   "first_rank": 4,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9218710660934448
+  },
+  {
+   "id": "F02",
+   "type": "F",
+   "first_rank": 10,
+   "covered_at5": 0,
+   "covered_at10": 1,
+   "top1_score": 0.9208465218544006
+  },
+  {
+   "id": "F03",
+   "type": "F",
+   "first_rank": 5,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.873576819896698
+  },
+  {
+   "id": "F04",
+   "type": "F",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9198449850082397
+  },
+  {
+   "id": "E01",
+   "type": "E",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9036135673522949
+  },
+  {
+   "id": "E02",
+   "type": "E",
+   "first_rank": 3,
+   "covered_at5": 1,
+   "covered_at10": 2,
+   "top1_score": 0.8439300060272217
+  },
+  {
+   "id": "E03",
+   "type": "E",
+   "first_rank": 3,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9078077673912048
+  },
+  {
+   "id": "E04",
+   "type": "E",
+   "first_rank": 4,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8916789889335632
+  },
+  {
+   "id": "E05",
+   "type": "E",
+   "first_rank": 1,
+   "covered_at5": 3,
+   "covered_at10": 3,
+   "top1_score": 0.9161680936813354
+  },
+  {
+   "id": "E06",
+   "type": "E",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8936472535133362
+  },
+  {
+   "id": "G01",
+   "type": "G",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.8236669898033142
+  },
+  {
+   "id": "G02",
+   "type": "G",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.8509620428085327
+  },
+  {
+   "id": "G03",
+   "type": "G",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.8712208271026611
+  },
+  {
+   "id": "G04",
+   "type": "G",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.8602107763290405
+  }
+ ]
+}
