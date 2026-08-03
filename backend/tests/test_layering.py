@@ -7,6 +7,12 @@ from pathlib import Path
 APP = Path(__file__).resolve().parents[1] / "app"
 
 FORBIDDEN_IN_CRUD = ("langchain", "langgraph", "openai", "app.usecases", "app.routers", "fastapi")
+# usecases は LLM を持つが Web フレームワークは知らない（03編 §5）
+FORBIDDEN_IN_USECASES = ("fastapi", "starlette", "app.routers")
+# routers は薄く保つ。crud への直接アクセスは usecases を飛ばすことになる
+FORBIDDEN_IN_ROUTERS = ("langchain", "langgraph", "openai", "app.crud")
+# core は横断だが上位層は知らない
+FORBIDDEN_IN_CORE = ("langchain", "langgraph", "openai", "app.usecases", "app.routers", "fastapi")
 
 
 def _imports(path: Path) -> list[str]:
@@ -24,6 +30,35 @@ def test_crud_knows_nothing_about_llm_or_upper_layers():
     for path in (APP / "crud").rglob("*.py"):
         for mod in _imports(path):
             assert not mod.startswith(FORBIDDEN_IN_CRUD), f"{path.name}: {mod}"
+
+
+def _assert_layer(layer: str, forbidden: tuple[str, ...]):
+    for path in (APP / layer).rglob("*.py"):
+        for mod in _imports(path):
+            assert not mod.startswith(forbidden), f"{layer}/{path.name}: {mod}"
+
+
+def test_usecases_does_not_know_the_web_layer():
+    _assert_layer("usecases", FORBIDDEN_IN_USECASES)
+
+
+def test_routers_go_through_usecases():
+    _assert_layer("routers", FORBIDDEN_IN_ROUTERS)
+
+
+def test_core_does_not_know_upper_layers():
+    _assert_layer("core", FORBIDDEN_IN_CORE)
+
+
+def test_llm_client_lives_only_in_usecases():
+    """langchain-openai を保持するのは usecases 層だけ（03編 §5 の依存規則）。"""
+    holders = {
+        path.relative_to(APP).parts[0]
+        for path in APP.rglob("*.py")
+        for mod in _imports(path)
+        if mod.startswith(("langchain", "langgraph"))
+    }
+    assert holders == {"usecases"}
 
 
 def test_schemas_is_the_end_of_dependencies():

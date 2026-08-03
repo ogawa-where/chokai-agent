@@ -66,6 +66,30 @@ class Settings(BaseSettings):
     loop_max_tool_calls: int = 6
     tool_result_max_chars: int = 6000
     turn_context_budget_chars: int = 12000
+    # 04編 §4 の別名。CONTEXT_CHAR_BUDGET でも上書きできるようにする
+    context_char_budget: int | None = None
+
+    # --- LLM（04編 §4。usecases 層のみが使う。crud 層は LLM を知らない） ---
+    vllm_base_url: str = "http://localhost:8000/v1"
+    vllm_model: str = "Qwen/Qwen3-32B-AWQ"
+    vllm_api_key: str = "EMPTY"  # vLLM は認証なし。OpenAI クライアントが必須にするためのダミー
+    llm_temperature: float = 0.2
+    llm_max_tokens: int = 1536
+    llm_timeout_s: float = 120.0
+    # 応答トークンの猶予窓（04編 §2.2: ツール引数生成中のトークンは流さない）。
+    # モデル1回の生成の先頭がこの字数に達するまでは送出を保留し、
+    # その間に tool_call が現れた場合は本文を1文字も流さずに破棄する。
+    stream_token_grace_chars: int = 48
+
+    # --- API（04編 §1・06編） ---
+    max_request_messages: int = 40
+    max_request_chars: int = 30000
+    cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
+
+    @property
+    def turn_budget_chars(self) -> int:
+        """同一ターンのツール結果の累積上限（03編 §3 / 04編 §4 CONTEXT_CHAR_BUDGET）。"""
+        return self.context_char_budget or self.turn_context_budget_chars
 
 
 @lru_cache(maxsize=1)

@@ -1,0 +1,79 @@
+"""チャットAPIの入出力スキーマ（docs/04_api.md §2）。
+
+依存の終点。全層から参照可、この層は何も import しない（R11）。
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+# --- SSE イベント種別（04編 §2.2） ---
+SSEEventType = Literal["tool_start", "tool_end", "token", "done", "error"]
+FinishReason = Literal["stop", "budget", "error"]
+
+
+class ChatMessage(BaseModel):
+    """クライアントが送る1メッセージ。system はサーバー側で付与するため受け付けない。"""
+
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatRequest(BaseModel):
+    """POST /chat のリクエスト（04編 §2.1）。サーバーは会話状態を持たない。"""
+
+    messages: list[ChatMessage] = Field(min_length=1)
+
+
+class Citation(BaseModel):
+    """done イベントの出典（04編 §4.5-4）。"""
+
+    doc: str
+    heading_path: list[str] = Field(default_factory=list)
+
+
+class ToolStartEvent(BaseModel):
+    """event: tool_start（04編 §2.2）。id は astream_events の run_id（§4.5-2）。"""
+
+    id: str
+    tool: str
+    label: str
+    queries: list[str] | None = None
+    pattern: str | None = None
+
+
+class ToolEndEvent(BaseModel):
+    """event: tool_end（フィールドは 04編 §4.5-3 で確定）。"""
+
+    id: str
+    tool: str
+    hit_count: int = 0
+    no_hit: bool = False
+    top_score: float | None = None
+    docs: list[str] = Field(default_factory=list)
+    total_matches: int | None = None  # grep のみ
+    expanded_from: dict[str, str] | None = None  # grep のみ
+    elapsed_ms: int = 0
+
+
+class TokenEvent(BaseModel):
+    """event: token（最終応答のみ。ツール引数生成中・thinking は流さない）。"""
+
+    text: str
+
+
+class DoneEvent(BaseModel):
+    """event: done（04編 §2.2）。"""
+
+    finish_reason: FinishReason = "stop"
+    citations: list[Citation] = Field(default_factory=list)
+    tool_calls: int = 0
+    context_chars_used: int = 0
+
+
+class ErrorEvent(BaseModel):
+    """event: error（04編 §5）。"""
+
+    message: str
+    recoverable: bool = False

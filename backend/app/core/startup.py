@@ -48,6 +48,11 @@ def get_knowledge_store() -> KnowledgeStore:
     return _store
 
 
+def is_knowledge_store_ready() -> bool:
+    """初期化済みかを、初期化を起こさずに調べる（/health 用）。"""
+    return _store is not None
+
+
 def reset_knowledge_store() -> None:
     """テスト用。プロセス内シングルトンを破棄する。"""
     global _store
