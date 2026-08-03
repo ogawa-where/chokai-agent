@@ -11,13 +11,19 @@ dependencies = [
     "numpy>=1.26",
     "sentence-transformers>=3.0",
     "FlagEmbedding>=1.3",
+    "langgraph>=1.2.10",
+    "langchain-core>=1.5.3",
+    "langchain-openai>=1.4.1",
 ]
 
-# LangGraph / langchain 系は後続タスク（usecases 層）が追加する。crud 層は LLM を知らない（R11）
+# LangGraph / langchain 系は usecases 層だけが使う（R10）。crud 層は LLM を知らない（R11。
+# tests/test_layering.py が機械的に検証している）
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "pytest>=8.0",
+    "pytest-asyncio>=1.4.0",
 ]
 
 [tool.uv]

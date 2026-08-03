@@ -1,0 +1,345 @@
+"""LLM に渡す2ツールの実装（usecases層 / 03編 §2）。
+
+- `search_knowledge`: 意味検索（密＋疎ハイブリッド）
+- `grep_knowledge`: 完全一致検索
+
+**この2つの docstring は本システムで最も重要なテキスト**である。LLM のツール選択と
+引数生成はここだけを読んで行われる（03編 §2.1.1「規約の各条項の根拠」および
+「ツール定義文の推敲が最も効率的な改善手段」）。文面を変える場合は 03編 §2.1.1 の
+実文と同期させること。
+
+ターン状態（既出チャンク・呼び出し回数・残り予算）は `ToolContext` を
+contextvar で渡す。crud 層はターンを知らず（ステートレス）、LangGraph の
+ノードがコンテキストを張る（03編 §3）。
+"""
+from __future__ import annotations
+
+import contextvars
+import hashlib
+import json
+import logging
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Any, Iterator
+
+from langchain_core.tools import tool
+from pydantic import BaseModel, Field
+
+from app.core.settings import Settings, get_settings
+from app.schemas.knowledge import SearchHit
+
+logger = logging.getLogger(__name__)
+
+TOOL_ERROR_MESSAGE = "検索が一時的に失敗しました。別のツールや別の言い換えを試してください。"
+
+# ---------------------------------------------------------------------------
+# ツールコンテキスト（同一ターンの状態。03編 §3）
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class ToolContext:
+    """1ユーザーターンのあいだ共有される状態。
+
+    - `seen_chunk_ids`: 既出チャンクの重複排除（本文を再送せず参照に置換）
+    - `tool_call_count`: 実行中の呼び出しが同一ターンの何回目か（1始まり）。
+      2回目以降は top_k 既定を縮小する（03編 §3）
+    - `context_chars_used`: ツール結果として既に LLM へ渡した累積文字数
+    """
+
+    settings: Settings = field(default_factory=get_settings)
+    store: Any | None = None  # KnowledgeStore（テストで差し替え可能にするため型は緩く持つ）
+    seen_chunk_ids: set[str] = field(default_factory=set)
+    tool_call_count: int = 0
+    context_chars_used: int = 0
+    errors: list[str] = field(default_factory=list)  # 例外を出したツール名（ループ側が連続失敗を見る）
+
+    @property
+    def budget_remaining(self) -> int:
+        return max(0, self.settings.turn_budget_chars - self.context_chars_used)
+
+    @property
+    def is_retry(self) -> bool:
+        """同一ターン2回目以降のツール呼び出しか（top_k 縮小の判定）。"""
+        return self.tool_call_count > 1
+
+    def get_store(self):
+        if self.store is None:
+            from app.core.startup import get_knowledge_store
+
+            self.store = get_knowledge_store()
+        return self.store
+
+
+_context: contextvars.ContextVar[ToolContext | None] = contextvars.ContextVar(
+    "chokai_tool_context", default=None
+)
+
+
+@contextmanager
+def use_tool_context(ctx: ToolContext) -> Iterator[ToolContext]:
+    """ツール実行のあいだ、ターン状態を有効にする。"""
+    token = _context.set(ctx)
+    try:
+        yield ctx
+    finally:
+        _context.reset(token)
+
+
+def current_context() -> ToolContext:
+    """有効なコンテキストを返す。無ければ使い捨てのコンテキストを作る（単体実行・テスト用）。"""
+    ctx = _context.get()
+    if ctx is None:
+        ctx = ToolContext()
+        _context.set(ctx)
+    return ctx
+
+
+# ---------------------------------------------------------------------------
+# 整形ヘルパ
+# ---------------------------------------------------------------------------
+
+
+def chunk_id(hit: SearchHit) -> str:
+    """チャンクの同一性キー（既出判定用）。crud 層は id を持たないのでここで導出する。"""
+    raw = f"{hit.doc}|{'>'.join(hit.heading_path)}|{hit.chunk_text}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def source_label(doc: str, heading_path: list[str]) -> str:
+    """出典表示（編 > 見出し）。"""
+    return " > ".join([doc, *heading_path])
+
+
+def _encode(payload: dict) -> str:
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _fit(payload: dict, items_key: str, limit: int) -> str:
+    """戻り値を上限内に収める（03編 §3「1回の戻り値は最大約6,000字」）。
+
+    削る順序: ①末尾の項目から長い補助テキストを短縮 → ②それでも超えたら末尾の項目を落とす。
+    上位ヒットの本文は最後まで残す（中間位置の劣化を避けるため、先頭を優先して守る）。
+    """
+    text = _encode(payload)
+    if len(text) <= limit:
+        return text
+    items: list[dict] = payload.get(items_key) or []
+    for key, keep in (("section_context", 400), ("context", 300), ("section_context", 0)):
+        for item in reversed(items):
+            value = item.get(key)
+            if not value:
+                continue
+            item[key] = (value[:keep] + "…") if keep else None
+            if item[key] is None:
+                item.pop(key, None)
+            text = _encode(payload)
+            if len(text) <= limit:
+                return text
+    while len(items) > 1 and len(text) > limit:
+        items.pop()
+        payload["truncated_by_budget"] = True
+        text = _encode(payload)
+    return text if len(text) <= limit else text[:limit]
+
+
+def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
+    """上限に収めたうえで budget_remaining を実値に差し替える（03編 §3）。"""
+    limit = max(600, min(ctx.settings.tool_result_max_chars, ctx.budget_remaining))
+    payload["budget_remaining"] = 0
+    text = _fit(payload, items_key, limit - 16)  # 残量の桁が増えるぶんを空けておく
+    for _ in range(3):  # budget_remaining は自分自身の長さに影響するので数回で収束させる
+        remaining = max(0, ctx.budget_remaining - len(text))
+        if payload["budget_remaining"] == remaining:
+            break
+        payload["budget_remaining"] = remaining
+        text = _encode(payload)
+    return text
+
+
+# ---------------------------------------------------------------------------
+# 引数スキーマ
+# ---------------------------------------------------------------------------
+
+
+class SearchKnowledgeArgs(BaseModel):
+    queries: list[str] = Field(
+        description=(
+            "検索クエリ。1〜3本。通常は1本。直前の検索が外れたときだけ、"
+            "語彙を変えた言い換えを2〜3本入れる（配列内は融合されるので同じ論点の言い換えのみ）"
+        )
+    )
+    top_k: int | None = Field(
+        default=None, description="返すヒット数。既定5、最大10。省略推奨"
+    )
+
+
+class GrepKnowledgeArgs(BaseModel):
+    pattern: str = Field(
+        description="ナレッジ本文にそのまま現れるはずの文字列（固有名詞・法令名・番号など）。正規表現は不可"
+    )
+    max_matches: int | None = Field(
+        default=None, description="返すマッチ行数。既定8、最大20。省略推奨"
+    )
+
+
+# ---------------------------------------------------------------------------
+# ツール本体
+# ---------------------------------------------------------------------------
+
+
+@tool("search_knowledge", args_schema=SearchKnowledgeArgs)
+def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
+    """鳥海国定公園ナレッジ（01〜12編）を意味検索する。概念・理由・説明・言い換えを含む問いに使う。
+
+    自然文の意味で探すため、ナレッジと表現が違っていても引ける。逆に、電話番号・正式名称・
+    法令名など「その表記どおりに書かれているはず」のものは grep_knowledge の方が確実。
+
+    **queries の書き方:**
+
+    1. **自立させる。** 会話の代名詞・省略を解決し、この文だけで検索が成立する形にする
+       （「そこの営業時間は？」→「元滝伏流水の営業時間・見学可能時間」）。
+    2. **1回目は1本だけ、自立した簡潔な自然文で書く。キーワードの羅列にしない。**
+       「〜を教えてください」等の依頼表現・挨拶は含めない。
+    3. **固有名詞はユーザーの表記のまま残す。** 勝手に修正・正規化しない。
+    4. **論点が複数ある質問は、1論点1クエリで別々のツール呼び出しに分ける。**
+       queries 配列に複数入れてよいのは「同じ論点の言い換え」だけ
+       （配列内は融合されるため、別論点を混ぜると両方薄まる）。
+    5. **直前の検索が外れたときだけ**、語彙を変えた言い換えを2〜3本まとめて渡す。
+       失敗したクエリの再送は禁止。言い換えは (a) 同義語・別表現（山小屋↔ヒュッテ↔宿泊施設）、
+       (b) 上位概念化（丸池様→青く澄んだ湧水の池）、(c) 具体化・関連語の追加、の異なる方向で作る。
+       このときも各言い換えは自然文を基本とし、キーワード列は3本のうち1本まで。
+
+    例:
+    - ユーザー「子どもと8月に行くんだけど、あそこの湿原って歩ける？」（文脈: 獅子ヶ鼻湿原の話題中）
+      → 1回目: ["獅子ヶ鼻湿原は夏に子ども連れで散策できるか"]
+      → 外れたら: ["中島台レクリエーションの森の遊歩道は家族向けか",
+                   "獅子ヶ鼻湿原の木道と所要時間", "獅子ヶ鼻湿原 夏 子ども 散策"]
+
+    引数:
+      queries: 上記の規約に従った検索クエリ 1〜3本。
+      top_k: 返すヒット数（既定5・最大10）。通常は省略する。
+
+    戻り値（JSON文字列）:
+      hits[]: doc（編のファイル名）、heading_path（見出しパス。**出典表示にそのまま使う**）、
+              chunk_text（ヒット本文）、section_context（所属セクション全文。表の続きや前提条件が
+              ここに入っていることが多い）、truncated、score（密コサイン。1.0に近いほど確か）。
+      no_hit: true なら閾値以上の一致なし（hits は空）。suggestion の指示に従うか、
+              「ナレッジでは確認できない」と回答すること。推測で補わない。
+      budget_remaining: このターンで残り何文字ぶん検索できるか。0 に近づいたら検索をやめて回答する。
+
+    同一ターンで既に返したチャンクは本文を再送せず「(既出: 編 > 見出し)」に置換される。
+    それは失敗ではなく、既に手元にある情報なので、前の結果を読み直すこと。
+    """
+    ctx = current_context()
+    settings = ctx.settings
+    default_k = settings.top_k_retry if ctx.is_retry else settings.top_k_default
+    try:
+        result = ctx.get_store().search(list(queries), top_k=top_k or default_k)
+    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+        logger.exception("search_knowledge が失敗した")
+        ctx.errors.append("search_knowledge")
+        return _finalize(
+            {"queries": list(queries), "hits": [], "no_hit": True, "error": TOOL_ERROR_MESSAGE},
+            "hits",
+            ctx,
+        )
+
+    hits: list[dict] = []
+    for hit in result.hits:
+        cid = chunk_id(hit)
+        label = source_label(hit.doc, hit.heading_path)
+        if cid in ctx.seen_chunk_ids:
+            hits.append(
+                {
+                    "doc": hit.doc,
+                    "heading_path": hit.heading_path,
+                    "score": round(hit.score, 4),
+                    "chunk_text": f"(既出: {label})",
+                }
+            )
+            continue
+        ctx.seen_chunk_ids.add(cid)
+        item: dict[str, Any] = {
+            "doc": hit.doc,
+            "heading_path": hit.heading_path,
+            "score": round(hit.score, 4),
+            "chunk_text": hit.chunk_text,
+        }
+        if hit.section_context:
+            item["section_context"] = hit.section_context
+            item["truncated"] = hit.truncated
+        hits.append(item)
+
+    payload: dict[str, Any] = {
+        "queries": list(queries),
+        "hits": hits,
+        "no_hit": result.no_hit,
+        "suggestion": result.suggestion,
+    }
+    return _finalize(payload, "hits", ctx)
+
+
+@tool("grep_knowledge", args_schema=GrepKnowledgeArgs)
+def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
+    """鳥海国定公園ナレッジ（01〜12編）を**文字列の完全一致**で走査し、一致した行とその前後を返す。
+
+    表記どおりに書かれているはずのものに使う: 固有名詞（祓川ヒュッテ、丸池様）、施設名、
+    電話番号、法令名（自然公園法）、ID（GATE-VOL-2、BIZ-07）、年号や数値、統制語彙。
+    表の1行を丸ごと取りたいときにも有効。
+
+    **pattern の書き方:**
+
+    - **リテラル文字列を1つだけ**渡す。正規表現・ワイルドカード・複数語のOR は使えない。
+    - **短く、確実に本文に現れる形にする。**「祓川ヒュッテの予約」ではなく「祓川ヒュッテ」。
+      文や助詞を含めると0件になる。
+    - 表記ゆれ（滝ノ小屋↔滝の小屋 など）は0件時に内部のエイリアス辞書で自動展開され、
+      発火した場合は expanded_from に出る。
+    - 0件だったら、同じ語で粘らずに search_knowledge へ切り替える（意味で探せば当たることが多い）。
+
+    引数:
+      pattern: 探すリテラル文字列。
+      max_matches: 返すマッチ行数（既定8・最大20）。通常は省略する。
+
+    戻り値（JSON文字列）:
+      matches[]: doc、heading_path（**出典表示にそのまま使う**）、line（マッチした行そのもの。
+                 表の行ならセル区切りのまま）、context（同一ブロック内の前後。表なら見出し行を含む）、
+                 match_count_in_doc。
+      total_matches: 全編での一致行数（max_matches で切る前）。0 なら該当なし。
+      expanded_from: エイリアス展開が発火した場合、入力と展開後の表記。**回答では正式表記を使う。**
+      budget_remaining: このターンで残り何文字ぶん検索できるか。
+
+    concept 的な問い（「なぜ」「どんな」「おすすめ」）にこのツールを使ってはいけない。
+    """
+    ctx = current_context()
+    try:
+        result = ctx.get_store().grep(pattern, max_matches=max_matches)
+    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+        logger.exception("grep_knowledge が失敗した")
+        ctx.errors.append("grep_knowledge")
+        return _finalize(
+            {"pattern": pattern, "matches": [], "total_matches": 0, "error": TOOL_ERROR_MESSAGE},
+            "matches",
+            ctx,
+        )
+    matches = [
+        {
+            "doc": m.doc,
+            "heading_path": m.heading_path,
+            "line": m.line,
+            "context": m.context,
+            "match_count_in_doc": m.match_count_in_doc,
+        }
+        for m in result.matches
+    ]
+    payload: dict[str, Any] = {
+        "pattern": pattern,
+        "matches": matches,
+        "total_matches": result.total_matches,
+        "expanded_from": result.expanded_from,
+    }
+    return _finalize(payload, "matches", ctx)
+
+
+TOOLS = [search_knowledge, grep_knowledge]
+TOOLS_BY_NAME = {t.name: t for t in TOOLS}

@@ -1,0 +1,577 @@
+"""LangGraph によるエージェントループと SSE イベントへの変換（usecases層 / 03編 §3・04編 §2.2）。
+
+グラフ:
+
+    agent ─(tool_calls あり)→ budget_check ─(予算内)→ tools ─→ agent
+      │                            └──(枯渇)→ force_answer ─→ agent（ツール無しで回答）
+      └─(tool_calls なし)→ END
+
+二重予算（03編 §3）: 同一ターンのツール呼び出し **6回** または ツール結果の累積 **12,000字**。
+どちらかが尽きたら force_answer で「ここまでの情報で回答」を強制する。
+残量は各ツール結果に `budget_remaining` として併記する（tools.py）。
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from dataclasses import dataclass, field
+from typing import Annotated, Any, AsyncIterator, Iterable, Sequence, TypedDict
+
+from langchain_core.messages import (
+    AIMessage,
+    AnyMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
+
+from app.core.settings import Settings, get_settings
+from app.schemas.chat import (
+    Citation,
+    DoneEvent,
+    ErrorEvent,
+    TokenEvent,
+    ToolEndEvent,
+    ToolStartEvent,
+)
+from app.usecases.prompts import SYSTEM_PROMPT
+from app.usecases.tools import (
+    TOOL_ERROR_MESSAGE,
+    TOOLS,
+    TOOLS_BY_NAME,
+    ToolContext,
+    use_tool_context,
+)
+
+logger = logging.getLogger(__name__)
+
+BUDGET_TOOL_MESSAGE = (
+    "検索の上限に達したため、この呼び出しは実行されませんでした。追加の検索はできません。"
+)
+BUDGET_INSTRUCTION = (
+    "これ以上の検索はできません。ここまでのツール結果だけを根拠に、出典（編・見出し）を添えて"
+    "回答してください。確認できなかった点は「ナレッジでは確認できませんでした」と述べ、"
+    "推測で補わないでください。"
+)
+ERROR_UNREACHABLE = "AIサーバーに接続できませんでした。しばらくしてからお試しください。"
+ERROR_GENERIC = "エラーが発生しました。もう一度お試しください。"
+
+
+class TurnState(TypedDict, total=False):
+    """1ユーザーターンの状態（R10 で確定した4項目＋制御用フラグ）。"""
+
+    messages: Annotated[list[AnyMessage], add_messages]
+    tool_call_count: int
+    context_chars_used: int
+    seen_chunk_ids: list[str]
+    forced: bool  # 予算枯渇で「ここまでの情報で回答」を注入済み
+    error_tool: str | None  # 直前に例外を出したツール名
+    error_streak: int  # 同一ツールの連続例外回数（2でループ打ち切り）
+
+
+class ToolFailure(RuntimeError):
+    """同一ツールが2回連続で例外（04編 §5: error で打ち切り）。"""
+
+
+# ---------------------------------------------------------------------------
+# メッセージ変換
+# ---------------------------------------------------------------------------
+
+
+def to_lc_messages(messages: Iterable[Any]) -> list[BaseMessage]:
+    """API の {role, content} 列を LangChain メッセージへ（system は受け付けない）。"""
+    out: list[BaseMessage] = []
+    for m in messages:
+        role = m["role"] if isinstance(m, dict) else m.role
+        content = m["content"] if isinstance(m, dict) else m.content
+        if role == "user":
+            out.append(HumanMessage(content=content))
+        elif role == "assistant":
+            out.append(AIMessage(content=content))
+        else:  # pragma: no cover - routers 層で 422 にしている
+            raise ValueError(f"未対応の role: {role}")
+    return out
+
+
+def build_llm(settings: Settings):
+    """vLLM（OpenAI互換）へ接続する ChatModel。LLM を知るのは usecases 層だけ（R11）。"""
+    from langchain_openai import ChatOpenAI
+
+    return ChatOpenAI(
+        base_url=settings.vllm_base_url,
+        api_key=settings.vllm_api_key,
+        model=settings.vllm_model,
+        temperature=settings.llm_temperature,
+        max_tokens=settings.llm_max_tokens,
+        timeout=settings.llm_timeout_s,
+        streaming=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# グラフ
+# ---------------------------------------------------------------------------
+
+
+def build_graph(
+    llm=None,
+    *,
+    settings: Settings | None = None,
+    tools: Sequence[Any] | None = None,
+    store: Any | None = None,
+    system_prompt: str = SYSTEM_PROMPT,
+):
+    """エージェントループを組み立てる（llm を渡せばテストでモックに差し替えられる）。"""
+    settings = settings or get_settings()
+    tools = list(tools if tools is not None else TOOLS)
+    tools_by_name = {t.name: t for t in tools} if tools is not None else TOOLS_BY_NAME
+    llm = llm if llm is not None else build_llm(settings)
+    bound = llm.bind_tools(tools) if tools else llm
+
+    async def agent(state: TurnState, config: RunnableConfig) -> dict:
+        model = llm if state.get("forced") else bound
+        messages = [SystemMessage(content=system_prompt), *state["messages"]]
+        reply = await model.ainvoke(messages, config)
+        return {"messages": [reply]}
+
+    def route_agent(state: TurnState) -> str:
+        last = state["messages"][-1]
+        return "budget_check" if getattr(last, "tool_calls", None) else END
+
+    async def budget_check(state: TurnState) -> dict:
+        return {}
+
+    def route_budget(state: TurnState) -> str:
+        """二重予算（03編 §3）。呼び出し回数・累積文字数のどちらかが尽きたら強制回答へ。"""
+        if state.get("tool_call_count", 0) >= settings.loop_max_tool_calls:
+            return "force_answer"
+        if state.get("context_chars_used", 0) >= settings.turn_budget_chars:
+            return "force_answer"
+        return "tools"
+
+    async def force_answer(state: TurnState) -> dict:
+        """予算枯渇。保留中のツール呼び出しを未実行として閉じ、回答を指示する。"""
+        last = state["messages"][-1]
+        out: list[BaseMessage] = [
+            ToolMessage(
+                content=BUDGET_TOOL_MESSAGE, tool_call_id=call["id"], name=call["name"]
+            )
+            for call in getattr(last, "tool_calls", [])
+        ]
+        out.append(HumanMessage(content=BUDGET_INSTRUCTION))
+        return {"messages": out, "forced": True}
+
+    async def run_tools(state: TurnState, config: RunnableConfig) -> dict:
+        last = state["messages"][-1]
+        ctx = ToolContext(
+            settings=settings,
+            store=store,
+            seen_chunk_ids=set(state.get("seen_chunk_ids") or []),
+            tool_call_count=state.get("tool_call_count", 0),
+            context_chars_used=state.get("context_chars_used", 0),
+        )
+        error_tool = state.get("error_tool")
+        error_streak = state.get("error_streak", 0)
+        out: list[BaseMessage] = []
+        with use_tool_context(ctx):
+            for call in last.tool_calls:
+                ctx.tool_call_count += 1  # 2回目以降は top_k を縮小（03編 §3）
+                tool = tools_by_name.get(call["name"])
+                if tool is None:
+                    out.append(
+                        ToolMessage(
+                            content=f"未知のツールです: {call['name']}",
+                            tool_call_id=call["id"],
+                            name=call["name"],
+                            status="error",
+                        )
+                    )
+                    continue
+                failures = len(ctx.errors)
+                try:
+                    message = await tool.ainvoke(call, config)
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001 - ツール側で拾えなかった異常（04編 §5）
+                    logger.exception("ツール実行に失敗: %s", call["name"])
+                    ctx.errors.append(call["name"])
+                    message = ToolMessage(
+                        content=TOOL_ERROR_MESSAGE,
+                        tool_call_id=call["id"],
+                        name=call["name"],
+                        status="error",
+                    )
+                ctx.context_chars_used += len(str(message.content))
+                out.append(message)
+                if len(ctx.errors) > failures:
+                    # 同一ツールが2連続で失敗したらターンを打ち切る（04編 §5）
+                    error_streak = error_streak + 1 if error_tool == call["name"] else 1
+                    error_tool = call["name"]
+                    if error_streak >= 2:
+                        raise ToolFailure(call["name"])
+                else:
+                    error_tool, error_streak = None, 0
+        return {
+            "messages": out,
+            "tool_call_count": ctx.tool_call_count,
+            "context_chars_used": ctx.context_chars_used,
+            "seen_chunk_ids": sorted(ctx.seen_chunk_ids),
+            "error_tool": error_tool,
+            "error_streak": error_streak,
+        }
+
+    graph = StateGraph(TurnState)
+    graph.add_node("agent", agent)
+    graph.add_node("budget_check", budget_check)
+    graph.add_node("tools", run_tools)
+    graph.add_node("force_answer", force_answer)
+    graph.add_edge(START, "agent")
+    graph.add_conditional_edges("agent", route_agent, {"budget_check": "budget_check", END: END})
+    graph.add_conditional_edges(
+        "budget_check", route_budget, {"tools": "tools", "force_answer": "force_answer"}
+    )
+    graph.add_edge("tools", "agent")
+    graph.add_edge("force_answer", "agent")
+    return graph.compile()
+
+
+def initial_state(messages: Iterable[Any]) -> TurnState:
+    return {
+        "messages": to_lc_messages(messages),
+        "tool_call_count": 0,
+        "context_chars_used": 0,
+        "seen_chunk_ids": [],
+        "forced": False,
+        "error_tool": None,
+        "error_streak": 0,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 応答トークンの取り出し（04編 §2.2: 最終応答のみを流す）
+# ---------------------------------------------------------------------------
+
+_THINK_OPEN = "<think>"
+_THINK_CLOSE = "</think>"
+
+
+def _split_partial_tag(text: str, tag: str) -> tuple[str, str]:
+    """末尾がタグの前半かもしれない場合、その分を保留に回す。"""
+    for keep in range(min(len(tag) - 1, len(text)), 0, -1):
+        if text.endswith(tag[:keep]):
+            return text[:-keep], text[-keep:]
+    return text, ""
+
+
+@dataclass
+class _RunStream:
+    """モデル1回の生成の状態。"""
+
+    buffer: str = ""  # 猶予窓に溜めている本文
+    pending: str = ""  # thinking タグの途中かもしれない未確定文字列
+    committed: bool = False  # 猶予窓を抜け、逐次送出に移った
+    suppressed: bool = False  # ツール引数生成だった → 本文を流さない
+    in_think: bool = False
+
+
+class AnswerStreamer:
+    """`on_chat_model_stream` から「最終応答の本文だけ」を取り出す。
+
+    ツール呼び出しの生成では本文を1文字も流さないため、生成の先頭 `grace_chars` 字は
+    保留する。その間に tool_call が現れたらその生成は丸ごと破棄する（04編 §2.2）。
+    `reasoning_content` は `chunk.text` に含まれないため自然に無視され、
+    `<think>…</think>` が本文に混ざる構成向けにタグ内も落とす。
+    """
+
+    def __init__(self, grace_chars: int = 48):
+        self.grace_chars = grace_chars
+        self._runs: dict[str, _RunStream] = {}
+
+    def _run(self, run_id: str) -> _RunStream:
+        return self._runs.setdefault(run_id, _RunStream())
+
+    def feed(self, run_id: str, chunk: Any) -> list[str]:
+        run = self._run(run_id)
+        if getattr(chunk, "tool_call_chunks", None) or getattr(chunk, "tool_calls", None):
+            run.suppressed = True
+            run.buffer = run.pending = ""
+        if run.suppressed:
+            return []
+        text = self._strip_think(run, getattr(chunk, "text", "") or "")
+        if not text:
+            return []
+        if run.committed:
+            return [text]
+        run.buffer += text
+        if len(run.buffer) >= self.grace_chars:
+            run.committed, out, run.buffer = True, run.buffer, ""
+            return [out]
+        return []
+
+    def close(self, run_id: str) -> list[str]:
+        run = self._runs.pop(run_id, None)
+        if run is None or run.suppressed:
+            return []
+        tail = run.buffer + ("" if run.in_think else run.pending)
+        return [tail] if tail else []
+
+    def _strip_think(self, run: _RunStream, text: str) -> str:
+        run.pending += text
+        out = ""
+        while run.pending:
+            if run.in_think:
+                i = run.pending.find(_THINK_CLOSE)
+                if i < 0:
+                    _, run.pending = _split_partial_tag(run.pending, _THINK_CLOSE)
+                    break
+                run.pending = run.pending[i + len(_THINK_CLOSE):]
+                run.in_think = False
+                continue
+            i = run.pending.find(_THINK_OPEN)
+            if i < 0:
+                safe, run.pending = _split_partial_tag(run.pending, _THINK_OPEN)
+                out += safe
+                break
+            out += run.pending[:i]
+            run.pending = run.pending[i + len(_THINK_OPEN):]
+            run.in_think = True
+        return out
+
+
+# ---------------------------------------------------------------------------
+# ツール結果 → tool_end / citations
+# ---------------------------------------------------------------------------
+
+
+def _tool_output_text(output: Any) -> str:
+    if isinstance(output, ToolMessage):
+        return str(output.content)
+    if isinstance(output, str):
+        return output
+    return ""
+
+
+@dataclass
+class _ToolTrace:
+    """ターン内でツールが返した出典（citations の材料）。"""
+
+    pairs: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
+
+    def add(self, doc: str, heading_path: Sequence[str]) -> None:
+        key = (doc, tuple(heading_path))
+        if key not in self.pairs:
+            self.pairs.append(key)
+
+
+def summarize_tool_output(tool: str, run_id: str, output: Any, elapsed_ms: int,
+                          trace: _ToolTrace | None = None) -> ToolEndEvent:
+    """ツール戻り値（JSON文字列）から tool_end のフィールドを作る（04編 §4.5-3）。"""
+    event = ToolEndEvent(id=run_id, tool=tool, elapsed_ms=elapsed_ms)
+    try:
+        payload = json.loads(_tool_output_text(output))
+    except (json.JSONDecodeError, TypeError):
+        event.no_hit = True
+        return event
+    if not isinstance(payload, dict):
+        event.no_hit = True
+        return event
+
+    items = payload.get("hits")
+    if items is None:
+        items = payload.get("matches") or []
+        event.total_matches = payload.get("total_matches", 0)
+        event.expanded_from = payload.get("expanded_from")
+        event.no_hit = not items
+    else:
+        event.no_hit = bool(payload.get("no_hit")) or not items
+        scores = [h["score"] for h in items if isinstance(h.get("score"), (int, float))]
+        event.top_score = max(scores) if scores else None
+    event.hit_count = len(items)
+    docs: list[str] = []
+    for item in items:
+        doc = item.get("doc")
+        if not doc:
+            continue
+        if doc not in docs:
+            docs.append(doc)
+        if trace is not None:
+            trace.add(doc, item.get("heading_path") or [])
+    event.docs = docs
+    return event
+
+
+def _doc_mentioned(answer: str, doc: str) -> bool:
+    """応答本文がその編に言及しているか（ファイル名・編名・「NN編」のいずれか）。"""
+    if doc in answer:
+        return True
+    stem = doc.removesuffix(".md")
+    number, _, title = stem.partition("_")
+    if title and title in answer:
+        return True
+    if number.isdigit():
+        forms = {f"{number}編", f"第{number}編", f"{int(number)}編", f"第{int(number)}編"}
+        return any(f in answer for f in forms)
+    return False
+
+
+def extract_citations(answer: str, trace: _ToolTrace, per_doc_limit: int = 5) -> list[Citation]:
+    """「ツール結果の doc 集合 ∩ 本文中の編名マッチ」の機械抽出（04編 §4.5-4）。
+
+    見出しまで本文に現れていればそれを、編名だけなら**その編の最上位ヒット**を出典にする
+    （全ヒットを並べると「未確認・要検証事項」のような無関係な見出しが混ざるため）。
+    """
+    by_doc: dict[str, list[tuple[str, ...]]] = {}
+    for doc, heading in trace.pairs:  # ヒット順（スコア降順）を保つ
+        by_doc.setdefault(doc, []).append(heading)
+    out: list[Citation] = []
+    for doc, headings in by_doc.items():
+        if not _doc_mentioned(answer, doc):
+            continue
+        named = [h for h in headings if h and any(part and part in answer for part in h)]
+        for heading in (named[:per_doc_limit] or headings[:1]):
+            out.append(Citation(doc=doc, heading_path=list(heading)))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# SSE ストリーム
+# ---------------------------------------------------------------------------
+
+
+def _event(name: str, model: Any) -> dict:
+    return {"event": name, "data": model.model_dump(exclude_none=True)}
+
+
+def _tool_start_event(run_id: str, tool: str, args: Any) -> ToolStartEvent:
+    args = args if isinstance(args, dict) else {}
+    queries = args.get("queries")
+    pattern = args.get("pattern")
+    if queries:
+        label = "ナレッジを検索中: " + " / ".join(str(q) for q in queries)
+    elif pattern:
+        label = f"表記で検索中: {pattern}"
+    else:
+        label = "検索中"
+    return ToolStartEvent(
+        id=run_id,
+        tool=tool,
+        label=label,
+        queries=[str(q) for q in queries] if queries else None,
+        pattern=str(pattern) if pattern else None,
+    )
+
+
+async def stream_chat_turn(
+    messages: Iterable[Any],
+    *,
+    llm=None,
+    settings: Settings | None = None,
+    store: Any | None = None,
+    graph=None,
+) -> AsyncIterator[dict]:
+    """1ターンを実行し、04編 §2.2 の SSE イベントを `{"event", "data"}` で順に返す。
+
+    クライアント切断時は呼び出し側でこのジェネレータを閉じる（asyncio のキャンセルが
+    LangGraph と vLLM への生成要求に伝播する。04編 §2.3）。
+    """
+    settings = settings or get_settings()
+    graph = graph if graph is not None else build_graph(llm, settings=settings, store=store)
+
+    streamer = AnswerStreamer(settings.stream_token_grace_chars)
+    trace = _ToolTrace()
+    started_at: dict[str, float] = {}
+    answer: list[str] = []
+    final_state: dict | None = None
+    tool_calls_seen = 0
+
+    try:
+        # 予算6回ぶんのノード遷移（agent→budget_check→tools）＋強制回答が収まる上限
+        config: RunnableConfig = {"recursion_limit": 4 * settings.loop_max_tool_calls + 10}
+        async for event in graph.astream_events(initial_state(messages), config, version="v2"):
+            kind = event["event"]
+            run_id = str(event.get("run_id", ""))
+
+            if kind == "on_chat_model_stream":
+                for text in streamer.feed(run_id, event["data"]["chunk"]):
+                    answer.append(text)
+                    yield _event("token", TokenEvent(text=text))
+
+            elif kind == "on_chat_model_end":
+                for text in streamer.close(run_id):
+                    answer.append(text)
+                    yield _event("token", TokenEvent(text=text))
+
+            elif kind == "on_tool_start":
+                started_at[run_id] = time.monotonic()
+                tool_calls_seen += 1
+                yield _event(
+                    "tool_start",
+                    _tool_start_event(run_id, event["name"], event["data"].get("input")),
+                )
+
+            elif kind == "on_tool_end":
+                elapsed = int((time.monotonic() - started_at.pop(run_id, time.monotonic())) * 1000)
+                yield _event(
+                    "tool_end",
+                    summarize_tool_output(
+                        event["name"], run_id, event["data"].get("output"), elapsed, trace
+                    ),
+                )
+
+            elif kind == "on_chain_end" and not event.get("parent_ids"):
+                output = event["data"].get("output")
+                if isinstance(output, dict) and "messages" in output:
+                    final_state = output
+
+    except asyncio.CancelledError:
+        raise
+    except ToolFailure:
+        logger.warning("同一ツールが連続で失敗したためターンを打ち切った")
+        yield _event("error", ErrorEvent(message=ERROR_GENERIC, recoverable=True))
+        return
+    except Exception as exc:  # noqa: BLE001 - 内部例外文字列は流さない（06編 §5）
+        logger.exception("チャットターンが失敗した")
+        unreachable = _looks_unreachable(exc)
+        yield _event(
+            "error",
+            ErrorEvent(
+                message=ERROR_UNREACHABLE if unreachable else ERROR_GENERIC,
+                recoverable=not unreachable,
+            ),
+        )
+        return
+
+    state = final_state or {}
+    yield _event(
+        "done",
+        DoneEvent(
+            finish_reason="budget" if state.get("forced") else "stop",
+            citations=extract_citations("".join(answer), trace),
+            tool_calls=int(state.get("tool_call_count", tool_calls_seen)),
+            context_chars_used=int(state.get("context_chars_used", 0)),
+        ),
+    )
+
+
+def _looks_unreachable(exc: BaseException) -> bool:
+    """vLLM 不達か（04編 §5: recoverable: false で返す）。"""
+    names = {type(e).__name__ for e in _causes(exc)}
+    return bool(names & {"APIConnectionError", "APITimeoutError", "ConnectError",
+                         "ConnectTimeout", "ConnectionError"})
+
+
+def _causes(exc: BaseException) -> list[BaseException]:
+    out: list[BaseException] = []
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        out.append(cur)
+        cur = cur.__cause__ or cur.__context__
+    return out
