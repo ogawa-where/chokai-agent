@@ -204,13 +204,34 @@ Multi-Query の位置づけ: `queries` は配列（最大3）。**1回目は1本
 
 ## 5. 実装構成（フェーズ4以降への入力）
 
+**R11（確定・2026-08-03 利用者指定）: routers → usecases → crud → schemas のレイヤードアーキテクチャ**
+
 ```
-backend/
-  knowledge/    chunker（spike移植）, index（密+疎, インメモリ）, retriever（RRF+rerank+閾値）
-  agent/        loop（tool-calling）, tools（上記2つ）, prompts/
-  api/          POST /chat（SSE: token / tool_start / tool_end / done イベント）
-  eval/         44問セット runner（E1〜E4）
+backend/app/
+  routers/      # FastAPI エンドポイント（薄く保つ）
+  │               chat.py: POST /chat（SSE配信のみ。ロジックは持たない）, GET /health
+  ▼
+  usecases/     # アプリケーションロジック
+  │               chat_turn.py: LangGraph ループ（agent/budget_check/tools/force_answer ノード）、
+  │                             二重予算・戦略ラダー・SSEイベントへの変換（astream_events→自形式）
+  │               tools.py:     search_knowledge / grep_knowledge の @tool 実装
+  │                             （規約文=03§2.1.1 を docstring に、既出チャンク置換もここ）
+  │               prompts/:     システムプロンプト・定型文（原則4・禁止表現）
+  ▼
+  crud/         # データアクセス（本システムは読み取り専用リポジトリ）
+  │               knowledge_store.py: 密+疎インデックス検索・RRF・再ランク・閾値・
+  │                                   親セクション逆引き・grep走査・エイリアス展開
+  │               ※ spike/ 実証済みロジックの移植先。LangChain抽象は使わない（R10）
+  ▼
+  schemas/      # Pydantic モデル（全層から参照可・依存の終点）
+                  chat.py: ChatRequest / SSEイベント（token/tool_start/tool_end/done）
+                  knowledge.py: Hit / GrepMatch / ツール引数・戻り値
+  core/         # 横断: settings（env: RETRIEVER_BASE_URL, プロファイル, vLLM接続）、
+                  起動時初期化（インデックスロード・モデルロード）
+eval/           # E2E評価器（44問+型H、E1〜E5、LLM-as-judge）— app外
 ```
+
+**依存規則**: routers→usecases→crud の一方向。schemas は全層から参照可。逆流禁止（crud が usecases を import しない等）。LLM クライアント（langchain-openai）は usecases 層が保持し、crud 層は LLM を知らない。
 
 LLM 本体（vLLM のモデル選定 = D10）はフェーズ5（`docs/05_llm.md`）で確定する。
 
@@ -228,3 +249,4 @@ LLM 本体（vLLM のモデル選定 = D10）はフェーズ5（`docs/05_llm.md`
 | R8 | ツール併用 | **確定: 逐次フォールバック＋LLM判断での同一ターン併用を許可。常時両方は不採用**（2026-08-03）。フェーズ5のモデル選定で並列tool calling対応を確認項目に追加 |
 | R9 | 反復戦略と停止条件 | **確定: 適応的停止（LLMの十分性判断）＋二重予算（呼び出し6回・累積12,000字）＋戦略ラダー＋既出チャンク重複排除**（2026-08-03）。「コンテキスト上限まで反復」はContext Rot研究と自データ（プール拡大で劣化）に基づき不採用 |
 | R10 | 実装フレームワーク | **確定: LangGraph（StateGraph）＋langchain-core（tool/メッセージ）＋langchain-openai（vLLM接続）**（2026-08-03 利用者決定）。**ただし検索の中身（chunker・密＋疎RRF・閾値・エイリアス）はLangChainのRetriever/VectorStore/TextSplitter抽象を使わず、spike/実証済みコードを素のPythonとしてツール関数から呼ぶ**。旧世代AgentExecutor系は不使用。状態: messages / tool_call_count / context_chars_used / seen_chunk_ids。SSEは astream_events から変換 |
+| R11 | バックエンド構成 | **確定: routers → usecases → crud → schemas のレイヤードアーキテクチャ**（2026-08-03 利用者指定）。責務割当は §5。依存は一方向、schemas は依存の終点、crud は LLM を知らない |
