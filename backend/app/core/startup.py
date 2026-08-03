@@ -1,0 +1,61 @@
+"""起動時初期化（core層）。インデックス構築・モデルロードを1プロセス1回に固定する。
+
+routers 層（FastAPI）からは lifespan を、usecases 層（ツール実装）からは
+get_knowledge_store() を使う。
+"""
+from __future__ import annotations
+
+import logging
+import time
+from contextlib import asynccontextmanager
+
+from app.core.settings import Settings, get_settings
+from app.crud.knowledge_store import KnowledgeStore
+
+logger = logging.getLogger(__name__)
+
+_store: KnowledgeStore | None = None
+
+
+def init_knowledge_store(settings: Settings | None = None,
+                         force_rebuild: bool = False,
+                         warmup: bool = True) -> KnowledgeStore:
+    """チャンク分割とインデックス（密＋疎）を用意する。2回目以降は同じインスタンスを返す。
+
+    キャッシュ（CACHE_DIR）があればロード、無ければ構築して保存する。
+    warmup=True ならクエリ側モデルも起動時に読み込む（初回リクエストの待ちを消す）。
+    """
+    global _store
+    settings = settings or get_settings()
+    if _store is None:
+        t0 = time.time()
+        _store = KnowledgeStore(settings)
+        logger.info("チャンク構築: %d chunks / %d sections (%.2fs)",
+                    len(_store.chunks), len(_store.sections), time.time() - t0)
+    t0 = time.time()
+    _store.ensure_index(force_rebuild=force_rebuild)
+    if warmup:
+        _store.warmup()
+    logger.info("インデックス準備完了 (%.2fs, device=%s, rerank=%s)",
+                time.time() - t0, settings.embed_device, settings.rerank_enabled)
+    return _store
+
+
+def get_knowledge_store() -> KnowledgeStore:
+    """初期化済みのストアを返す（未初期化ならその場で初期化する）。"""
+    if _store is None:
+        return init_knowledge_store()
+    return _store
+
+
+def reset_knowledge_store() -> None:
+    """テスト用。プロセス内シングルトンを破棄する。"""
+    global _store
+    _store = None
+
+
+@asynccontextmanager
+async def lifespan(app=None):  # pragma: no cover - routers 層から使う
+    """FastAPI の lifespan。起動時にインデックスをロードする。"""
+    init_knowledge_store()
+    yield

@@ -6,6 +6,9 @@ __pycache__/
 
 # 埋め込みキャッシュ（数十MB・再生成可能: spike/run_eval.py が自動生成）
 spike/cache/
+# インデックスキャッシュ（起動時に再生成可能: backend/app/core/startup.py）
+backend/.cache/
+.pytest_cache/
 
 # 環境変数
 .env

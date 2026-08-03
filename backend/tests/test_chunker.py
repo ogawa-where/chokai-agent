@@ -1,0 +1,64 @@
+"""C4 チャンク分割の移植検証（spike/chunker.py 相当）。"""
+from __future__ import annotations
+
+import re
+
+
+def test_corpus_is_01_to_12(store):
+    docs = sorted({c.doc for c in store.chunks})
+    assert len(docs) == 12
+    assert all(re.match(r"^(0[1-9]|1[0-2])_", d) for d in docs)
+    assert not any(d.startswith(("13_", "14_", "README")) for d in docs)
+
+
+def test_chunk_count_matches_spike(store):
+    """02R §1 の実測値（C4 = 1,419チャンク・平均629字）から乖離していないこと。"""
+    assert len(store.chunks) == 1419
+    mean = sum(len(c.text) for c in store.chunks) / len(store.chunks)
+    assert 600 < mean < 660
+
+
+def test_breadcrumb_prefixed_in_embed_text(store):
+    for c in store.chunks[:50]:
+        assert c.embed_text == f"{c.breadcrumb}\n{c.text}"
+        assert c.embed_text.startswith("【")
+
+
+def test_all_eval_anchors_fit_in_a_single_chunk(store, eval_questions):
+    """行境界保護: 評価セットの全アンカーが、どれかのチャンクに完全包含されること。
+
+    アンカーは改行を含まない一意な部分文字列であり、行を跨いで切らない限り
+    チャンク間で分断されない（分割が行境界で行われていることの検証）。
+    """
+    golds = [g for q in eval_questions for g in q["gold"]]
+    assert len(golds) == 63
+    by_doc: dict[str, list[str]] = {}
+    for c in store.chunks:
+        by_doc.setdefault(c.doc, []).append(c.text)
+    missing = [
+        f'{q["id"]}:{g["doc"]}:{g["anchor"][:30]}'
+        for q in eval_questions
+        for g in q["gold"]
+        if not any(g["anchor"] in t for t in by_doc.get(g["doc"], []))
+    ]
+    assert missing == []
+
+
+def test_anchor_fits_in_section_context(store, eval_questions):
+    """親セクション文脈にもアンカーが残ること（切出し前の全文で確認）。"""
+    sections_by_doc: dict[str, list[str]] = {}
+    for s in store.sections:
+        sections_by_doc.setdefault(s.doc, []).append(s.text)
+    for q in eval_questions:
+        for g in q["gold"]:
+            assert any(g["anchor"] in t for t in sections_by_doc.get(g["doc"], [])), q["id"]
+
+
+def test_section_backlink_is_consistent(store):
+    """各チャンクの親セクションが実在し、行範囲が整合していること。"""
+    for c in store.chunks:
+        sec = store.sections[c.section_idx]
+        assert sec.doc == c.doc and sec.h2 == c.h2 and sec.h3 == c.h3
+        assert 0 <= c.first_line <= c.last_line < len(sec.lines)
+        assert sec.lines[c.first_line].strip() in c.text
+        assert sec.lines[c.last_line].strip() in c.text
