@@ -71,7 +71,9 @@ class Settings(BaseSettings):
 
     # --- LLM（04編 §4。usecases 層のみが使う。crud 層は LLM を知らない） ---
     vllm_base_url: str = "http://localhost:8000/v1"
-    vllm_model: str = "Qwen/Qwen3-32B-AWQ"
+    # 05編 §2 で確定。3候補の46問E2E実測で最良（E1 0.89 / E4b 3/4 / 平均3.68s）。
+    # Qwen3-32B-AWQ は 24GB に必要な context が載らず不成立（05編 §4）
+    vllm_model: str = "cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit"
     vllm_api_key: str = "EMPTY"  # vLLM は認証なし。OpenAI クライアントが必須にするためのダミー
     llm_temperature: float = 0.2
     llm_max_tokens: int = 1536
