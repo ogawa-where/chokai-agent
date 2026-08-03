@@ -10,5 +10,15 @@ spike/cache/
 backend/.cache/
 .pytest_cache/
 
+# フロントエンド（Node）
+node_modules/
+frontend/dist/
+frontend/node_modules/
+frontend/test-results/
+frontend/playwright-report/
+
 # 環境変数
 .env
+
+# E2E評価の生成物（レポートに要約を残す）
+eval/e2e_results/
