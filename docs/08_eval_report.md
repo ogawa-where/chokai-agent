@@ -65,6 +65,22 @@ A04/B04/C02/F03/E01 で回答本文とツール結果の対応を確認し **5/5
 
 ## 7. 起動手順（運用の最小手順）
 
+**Docker での起動（推奨）: `make up`**
+
+```bash
+make doctor   # 前提診断（docker権限・GPU・HFキャッシュ・ポート）
+make up       # vLLM / backend / frontend を一括起動 → http://localhost:5173
+make down     # 停止
+```
+
+compose.yaml が下の3プロセスをそのままサービス化している（vLLM の引数・ポートは同一、
+バックエンドは `VLLM_BASE_URL=http://vllm:8000/v1` / `EMBED_DEVICE=cpu`、
+フロントは nginx が `/chat`・`/health` をバックエンドへ中継する）。
+モデルの重みはホストの HF キャッシュ、検索インデックスは `backend/.cache/` を共有するので、
+初回起動も約10秒で立ち上がる。詳細は README.md。
+
+以下は Docker を使わない手動手順（`make dev-vllm` / `make dev-backend` / `make dev-frontend` が同じことをする）。
+
 ```bash
 # 1. vLLM（GPU）
 VLLM_HOST_IP=127.0.0.1 VLLM_USE_FLASHINFER_SAMPLER=0 \

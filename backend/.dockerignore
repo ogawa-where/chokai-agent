@@ -1,0 +1,11 @@
+# ビルドコンテキストから外す（イメージに入れない / キャッシュを壊さない）
+.venv/
+.venv-*/
+.cache/
+.pytest_cache/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.env
+tests/
+uv.lock

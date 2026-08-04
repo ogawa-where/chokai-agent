@@ -1,0 +1,138 @@
+# 鳥海国定公園 観光AIエージェント（Stage 1）
+# `make` でターゲット一覧、`make up` で 3サービス（vLLM / backend / frontend）を一括起動する。
+
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+COMPOSE := docker compose
+# up --wait の上限（秒）。インデックスキャッシュが無い初回は構築に約18分かかる
+WAIT_TIMEOUT ?= 1200
+# ホストの HF キャッシュ（vLLM のモデル・ruri・bge を再ダウンロードしないため）
+HF_CACHE_DIR ?= $(HOME)/.cache/huggingface
+export HF_CACHE_DIR
+# バインドマウントしたキャッシュに root 所有のファイルを作らないよう uid/gid を渡す
+export DOCKER_UID := $(shell id -u)
+export DOCKER_GID := $(shell id -g)
+
+VLLM_MODEL := cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit
+HF_MODELS := models--cpatonn--Qwen3-30B-A3B-Instruct-2507-AWQ-4bit \
+             models--cl-nagoya--ruri-v3-310m \
+             models--BAAI--bge-m3
+
+.PHONY: help up down restart ps logs logs-vllm logs-backend logs-frontend build \
+        doctor test test-backend test-frontend eval \
+        dev-vllm dev-backend dev-frontend
+
+help: ## ターゲット一覧を表示する
+	@echo "鳥海国定公園 観光AIエージェント — make ターゲット"
+	@echo ""
+	@grep -hE '^[a-zA-Z0-9_.-]+:.*## ' $(MAKEFILE_LIST) \
+		| awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+	@echo ""
+	@echo "  例: make up / make logs-backend / make eval RUN=v8"
+	@echo "  手動起動（venv 直叩き）は docs/08_eval_report.md §7"
+
+# --- Docker 一括起動 -------------------------------------------------------
+
+up: ## 3サービスを起動（ビルド込み・ヘルシーになるまで待つ）
+	@echo "==> ビルドと起動（初回は vLLM イメージ約9GB の取得あり）"
+	$(COMPOSE) up -d --build --wait --wait-timeout $(WAIT_TIMEOUT) \
+		|| { echo ""; echo "!! 起動に失敗した。make ps / make logs で状態を確認する"; \
+		     echo "   docker が使えない場合は make doctor"; exit 1; }
+	@echo ""
+	@echo "起動完了"
+	@echo "  UI       http://localhost:5173"
+	@echo "  API      http://localhost:8100/health"
+	@echo "  vLLM     http://localhost:8000/v1/models"
+	@echo "  停止は make down、ログは make logs"
+
+down: ## 3サービスを停止・削除する
+	$(COMPOSE) down
+
+restart: ## 再起動する（down → up）
+	$(MAKE) down
+	$(MAKE) up
+
+build: ## backend / frontend のイメージだけビルドする
+	$(COMPOSE) build backend frontend
+
+ps: ## コンテナの状態を表示する
+	$(COMPOSE) ps
+
+logs: ## 全サービスのログを追う
+	$(COMPOSE) logs -f --tail=100
+
+logs-vllm: ## vLLM のログを追う
+	$(COMPOSE) logs -f --tail=100 vllm
+
+logs-backend: ## バックエンドのログを追う
+	$(COMPOSE) logs -f --tail=100 backend
+
+logs-frontend: ## フロントエンド（nginx）のログを追う
+	$(COMPOSE) logs -f --tail=100 frontend
+
+# --- 前提診断 --------------------------------------------------------------
+
+doctor: ## 起動に必要な前提を1つずつ診断する
+	@echo "==> 前提診断"
+	@printf '  %-52s ' "docker コマンド"; \
+		if command -v docker >/dev/null 2>&1; then echo "OK  ($$(docker --version | cut -d, -f1))"; else echo "NG  docker が無い"; fi
+	@printf '  %-52s ' "docker デーモンへの権限"; \
+		if docker info >/dev/null 2>&1; then echo "OK"; \
+		else echo "NG  sudo usermod -aG docker $$USER の後に再ログイン（または newgrp docker）"; fi
+	@printf '  %-52s ' "docker compose v2 以降"; \
+		if docker compose version >/dev/null 2>&1; then echo "OK  ($$(docker compose version --short 2>/dev/null))"; else echo "NG  compose プラグインが無い"; fi
+	@printf '  %-52s ' "nvidia-ctk (NVIDIA Container Toolkit)"; \
+		if command -v nvidia-ctk >/dev/null 2>&1; then echo "OK  ($$(nvidia-ctk --version 2>/dev/null | head -1))"; else echo "NG  未インストール"; fi
+	@printf '  %-52s ' "nvidia-smi (ホスト GPU)"; \
+		if command -v nvidia-smi >/dev/null 2>&1; then echo "OK  ($$(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader | head -1))"; else echo "NG  ドライバが見えない"; fi
+	@printf '  %-52s ' "GPU コンテナ疎通 (docker run --gpus all)"; \
+		if ! docker info >/dev/null 2>&1; then echo "SKIP  docker デーモンに接続できない"; \
+		elif docker run --rm --gpus all ubuntu:24.04 nvidia-smi -L >/dev/null 2>&1; then echo "OK"; \
+		else echo "NG  docker run --rm --gpus all ubuntu:24.04 nvidia-smi を手で確認する"; fi
+	@printf '  %-52s ' "HF キャッシュ $(HF_CACHE_DIR)"; \
+		if [ -d "$(HF_CACHE_DIR)/hub" ]; then echo "OK"; else echo "NG  ディレクトリが無い（HF_CACHE_DIR= で指定できる）"; fi
+	@for m in $(HF_MODELS); do \
+		printf '  %-52s ' "  $$m"; \
+		if [ -d "$(HF_CACHE_DIR)/hub/$$m" ]; then echo "OK"; else echo "NG  未取得"; fi; \
+	done
+	@printf '  %-52s ' "インデックスキャッシュ backend/.cache"; \
+		if ls backend/.cache/dense_*.npz >/dev/null 2>&1 && ls backend/.cache/sparse_*.pkl >/dev/null 2>&1; \
+		then echo "OK  (初回起動も約10秒)"; else echo "WARN 未構築（初回起動時に約18分かけて構築する）"; fi
+	@for p in 8000 8100 5173; do \
+		printf '  %-52s ' "ポート $$p"; \
+		if ss -ltnH 2>/dev/null | awk '{print $$4}' | grep -qE "[:.]$$p$$"; then \
+			echo "NG  使用中 → $$(ss -ltnpH 2>/dev/null | grep -E "[:.]$$p +" | head -1 | sed -E 's/.*users:\(\("([^"]+)".*/\1/')"; \
+		else echo "OK  空き"; fi; \
+	done
+	@echo "==> 診断おわり（NG が無ければ make up）"
+
+# --- テスト・評価（ホストの venv で実行する） -------------------------------
+
+test: test-backend test-frontend ## backend pytest（fast）と frontend vitest を実行する
+
+test-backend: ## backend の pytest（-m 'not slow'）
+	cd backend && .venv/bin/python -m pytest -q
+
+test-frontend: ## frontend の vitest
+	cd frontend && npm test
+
+eval: ## E2E評価を実行する（例: make eval RUN=v8。vLLM はコンテナのものを使う）
+	@test -n "$(RUN)" || { echo "使い方: make eval RUN=<ラン名>"; exit 1; }
+	VLLM_BASE_URL=http://localhost:8000/v1 EMBED_DEVICE=cpu \
+		backend/.venv/bin/python eval/e2e_runner.py --run-name $(RUN)
+
+# --- 開発用のホスト起動（docs/08_eval_report.md §7 相当） --------------------
+
+dev-vllm: ## ホストの venv で vLLM を起動する（Docker を使わない）
+	VLLM_HOST_IP=127.0.0.1 VLLM_USE_FLASHINFER_SAMPLER=0 \
+		llm/.venv-vllm/bin/vllm serve $(VLLM_MODEL) \
+		--max-model-len 16384 --gpu-memory-utilization 0.90 \
+		--enable-auto-tool-choice --tool-call-parser hermes \
+		--host 127.0.0.1 --port 8000
+
+dev-backend: ## ホストの venv で uvicorn を起動する（--reload）
+	cd backend && .venv/bin/uvicorn app.main:app --port 8100 --reload
+
+dev-frontend: ## Vite dev サーバを起動する（http://localhost:5173）
+	cd frontend && npm run dev

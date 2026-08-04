@@ -1,0 +1,129 @@
+# 鳥海国定公園 観光AIエージェント（Stage 1）— ローカル一括起動
+#
+#   make up     で 3サービス（vLLM / backend / frontend）が立ち上がる。
+#   手動起動（venv 直叩き）は docs/08_eval_report.md §7 に残してある。
+#
+# 前提: NVIDIA Container Toolkit 済み・GPU 24GB・HF キャッシュにモデル取得済み
+#       （cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit / cl-nagoya/ruri-v3-310m / BAAI/bge-m3）
+name: chokai-agent
+
+services:
+  # --- LLM（GPU 専有。docs/08 §7 の vllm serve と同じ引数） -------------------
+  vllm:
+    image: vllm/vllm-openai:v0.26.0
+    container_name: chokai-vllm
+    restart: unless-stopped
+    # モデル再ダウンロードを避けるためホストの HF キャッシュをそのまま使う
+    volumes:
+      - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/root/.cache/huggingface
+    environment:
+      HF_HOME: /root/.cache/huggingface
+      # 05編: FlashInfer サンプラは使わない（起動時 JIT と精度差の回避）
+      VLLM_USE_FLASHINFER_SAMPLER: "0"
+    # ENTRYPOINT は ["vllm","serve"] なので、ここは serve の引数だけを書く。
+    # --host は既定の 0.0.0.0 のまま（コンテナ外からの到達に必要）。
+    command:
+      - cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit
+      - --max-model-len
+      - "16384"
+      - --gpu-memory-utilization
+      - "0.90"
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - hermes
+      - --port
+      - "8000"
+    ports:
+      # ホスト側からの eval（make eval）が http://localhost:8000/v1 で叩く
+      - "127.0.0.1:8000:8000"
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      # curl も python3 も v0.26.0 のイメージ履歴で確認済み（両方試して保険をかける）
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS http://localhost:8000/v1/models
+          || python3 -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/v1/models')"
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      # 30B AWQ のロードに数分かかる。この間の失敗は unhealthy 扱いにしない
+      start_period: 300s
+
+  # --- API（FastAPI + LangGraph。埋め込みは CPU） ----------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        APP_UID: ${DOCKER_UID:-1001}
+        APP_GID: ${DOCKER_GID:-1001}
+    image: chokai-backend:local
+    container_name: chokai-backend
+    restart: unless-stopped
+    depends_on:
+      vllm:
+        condition: service_healthy
+    volumes:
+      - ./chokai_knowledge:/knowledge:ro
+      # ホストで構築済みのインデックスキャッシュを再利用する（初回も約10秒で起動）。
+      # フィンガープリントは「コーパス本文＋チャンク/モデル設定」から作るので
+      # （backend/app/crud/knowledge_store.py _fingerprint）、パスが変わっても効く
+      - ./backend/.cache:/app/.cache
+      # ruri-v3-310m / bge-m3 の重み。読み取り専用＋オフラインで参照する
+      - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/hf-cache:ro
+    environment:
+      VLLM_BASE_URL: http://vllm:8000/v1
+      EMBED_DEVICE: cpu
+      KNOWLEDGE_DIR: /knowledge
+      CACHE_DIR: /app/.cache
+      HF_HOME: /hf-cache
+      # :ro マウントに書きに行かせない（キャッシュ済みなのでダウンロードも不要）
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      # CPU 埋め込みのスレッド暴走を抑える（vLLM と同居するため）
+      OMP_NUM_THREADS: "8"
+      TOKENIZERS_PARALLELISM: "false"
+    ports:
+      - "127.0.0.1:8100:8100"
+    healthcheck:
+      # /health は vLLM 不達・インデックス未構築なら 503（04編 §5）。
+      # urlopen は 503 で例外になるので、そのまま unhealthy 判定に使える
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=10)
+      interval: 15s
+      timeout: 15s
+      retries: 20
+      # キャッシュがあれば約10秒、無ければインデックス構築で最大18分かかる
+      start_period: 180s
+
+  # --- UI（Vite ビルド → nginx。/chat・/health を backend へ中継） ------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: chokai-frontend:local
+    container_name: chokai-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "5173:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
