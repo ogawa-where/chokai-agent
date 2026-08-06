@@ -10,8 +10,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
 import {
+  CHAT_ANCHOR_TOP_OFFSET,
+  COMPOSER_GAP,
+  DEFAULT_COMPOSER_INSET,
   calculateChatTailSpacerHeight,
   isFarFromChatBottom,
+  prefersReducedMotion,
+  resolveScrollBehavior,
   takeTypewriterStep,
 } from "../lib/chat-layout";
 import type {
@@ -63,7 +68,7 @@ const STARTERS = [
 ];
 
 /** 固定ヘッダー（56px）の下へ発話をアンカーするための上端余白。 */
-const TOP_OFFSET = 68;
+const TOP_OFFSET = CHAT_ANCHOR_TOP_OFFSET;
 
 const ERROR_FALLBACK = "通信エラーが発生しました。もう一度お試しください。";
 const EMPTY_ANSWER = "回答を取得できませんでした。もう一度お試しください。";
@@ -78,10 +83,18 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
   const desktop = useIsDesktop();
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [tailSpacerHeight, setTailSpacerHeight] = useState(0);
+  // composer は会話ログの上に重なる（absolute）。覆われた分をスクロール領域の
+  // padding-bottom として実測で確保する（入力欄は打つほど伸びるので固定値では
+  // 最終行が composer の下に隠れる）。
+  const [composerInset, setComposerInset] = useState(DEFAULT_COMPOSER_INSET);
+  // 画面サイズ・ソフトキーボードでスクロール領域の高さが変わったら、末尾の
+  // スペーサーを測り直すための再計算トリガー。
+  const [viewportEpoch, setViewportEpoch] = useState(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const latestUserRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const composerBarRef = useRef<HTMLDivElement>(null);
   const shouldAnchorUserRef = useRef(false);
   const hasSubmittedRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -92,10 +105,10 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
   const finalizingRef = useRef(false);
   const drainedRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
-  // 末尾スペーサーの再調整回数（送信サイクルごとにリセット）。コンテナが内容
-  // 高さで伸びるレイアウトではスペーサー追加→clientHeight増→スペーサー再拡大…と
-  // 収束せず Maximum update depth に達する実測があるため、1サイクルの調整を
-  // 有限回で打ち切る発散ガード。
+  // 末尾スペーサーの再調整回数（送信サイクルごとにリセット）。スクロール領域の
+  // 高さが確定した今は1回で収束するが、将来レイアウトが崩れて
+  // 「スペーサー追加→clientHeight増→スペーサー再拡大…」に戻ったときに
+  // Maximum update depth まで走らせないための安全弁として残す。
   const spacerAdjustRunsRef = useRef(0);
 
   const ensureTypewriter = () => {
@@ -137,7 +150,8 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
   }, [input]);
 
   // 最終ターンの下にスクロール余地を作ってから、送信した発話をヘッダー下へ
-  // アンカーする。応答追加ではフィラーだけ縮め、スクロール位置は変更しない。
+  // アンカーする（Claude / ChatGPT 型）。応答追加ではスペーサーだけ縮め、
+  // スクロール位置は動かさない ＝ 発話は上端に留まり、応答が下へ伸びていく。
   useLayoutEffect(() => {
     const container = scrollContainerRef.current;
     const latestUser = latestUserRef.current;
@@ -148,11 +162,14 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
       container.clientHeight,
       TOP_OFFSET,
       Math.max(0, tail.offsetTop - latestUser.offsetTop),
+      composerInset,
     );
     if (
       Math.abs(nextSpacerHeight - tailSpacerHeight) > 1 &&
       spacerAdjustRunsRef.current < 3
     ) {
+      // スペーサーを先に DOM へ反映させ、再実行された回でアンカーする
+      // （余地が無い状態で飛ばすと最下部で止まり、発話が上端に着かない）。
       spacerAdjustRunsRef.current += 1;
       setTailSpacerHeight(nextSpacerHeight);
       return;
@@ -161,11 +178,22 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
 
     if (!shouldAnchorUserRef.current) return;
     shouldAnchorUserRef.current = false;
-    container.scrollTo?.({
-      top: Math.max(0, latestUser.offsetTop - TOP_OFFSET),
-      behavior: "smooth",
+    // scroll-margin-top（= TOP_OFFSET）ぶん手前で止まるので、固定ヘッダーに
+    // 潜り込まない。ブラウザ任せにすることで、スクロール可能な祖先の取り違えや
+    // 端数の計算ずれを持ち込まない。
+    latestUser.scrollIntoView({
+      behavior: resolveScrollBehavior(prefersReducedMotion()),
+      block: "start",
     });
-  }, [messages, pending, streamingText, tailSpacerHeight, toolTrace]);
+  }, [
+    composerInset,
+    messages,
+    pending,
+    streamingText,
+    tailSpacerHeight,
+    toolTrace,
+    viewportEpoch,
+  ]);
 
   const submit = async (raw: string) => {
     const text = raw.trim();
@@ -334,6 +362,33 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
   // 会話が始まったら／モバイルでは従来どおり bottom 固定（下の分岐）。
   const desktopEmptyLayout = empty && desktop;
 
+  // 重なっている composer の実高さを測り、スクロール領域の下端余白にする。
+  // 入力欄が伸びても最終行が隠れない（固定 padding では隠れる）。
+  useLayoutEffect(() => {
+    const bar = composerBarRef.current;
+    if (!bar) return;
+    const measure = () => {
+      const height = bar.offsetHeight;
+      // jsdom は 0 を返す。測れないうちは既定値のままにする。
+      if (height > 0) setComposerInset(height + COMPOSER_GAP);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [desktopEmptyLayout]);
+
+  // スクロール領域の高さが変わったら（回転・ソフトキーボード・ウィンドウ変形）
+  // スペーサーを測り直す。
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setViewportEpoch((n) => n + 1));
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [desktopEmptyLayout]);
+
   // スクロールイベントは表示状態の判定だけを行う。passive で登録し、読み進める
   // 操作を妨げない。空状態から会話表示へ切り替わる際は要素へ登録し直す。
   useEffect(() => {
@@ -368,7 +423,13 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
   }, [desktopEmptyLayout, messages, pending, tailSpacerHeight]);
 
   return (
-    <div className="min-h-full flex flex-col bg-background" data-testid="chat-screen">
+    // 高さは h-full で確定させる（min-h-full だと内容で伸び、flex-1 の
+    // スクロール領域が内容高さのまま＝スクロールせず、はみ出しは親の
+    // overflow-hidden に切られて下端が読めなくなる）。
+    <div
+      className="relative h-full flex flex-col overflow-hidden bg-background"
+      data-testid="chat-screen"
+    >
       <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center bg-background/95 backdrop-blur">
         <span className="text-foreground" style={{ fontSize: "14px" }}>
           {APP_NAME}
@@ -385,11 +446,14 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
         </div>
       ) : (
         <>
-          {/* 上余白はヘッダー（56px）を、下余白は composer（約 108px）を避ける。 */}
+          {/* 上余白はヘッダー（56px）を避ける。下余白は composer の実測値
+              （composerInset）で、伸びた入力欄にも追随する。min-h-0 が無いと
+              flex アイテムが内容高さより縮めず、スクロールが効かない。 */}
           <div
             ref={scrollContainerRef}
             data-testid="chat-scroll-container"
-            className="flex-1 overflow-y-auto px-5 pb-32 pt-20"
+            className="flex-1 min-h-0 overflow-y-auto px-5 pt-20"
+            style={{ paddingBottom: `${composerInset}px` }}
           >
             {/* デスクトップでは本文を中央の読み幅カラムへ寄せる。モバイルは全幅。 */}
             <div className="w-full lg:max-w-[720px] lg:mx-auto">
@@ -473,7 +537,11 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
           </div>
 
           {/* 下部の入力欄（画面の下辺はここの領分＝下部ナビは置かない） */}
-          <div className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background/95 backdrop-blur">
+          <div
+            ref={composerBarRef}
+            data-testid="chat-composer-bar"
+            className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background/95 backdrop-blur"
+          >
             {showScrollBottom && (
               <button
                 type="button"

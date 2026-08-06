@@ -356,35 +356,119 @@ describe("出典と予算の注記", () => {
 });
 
 describe("チャットのスクロール制御", () => {
-  it("送信時は自分の発話を上端へアンカーし、応答到着では強制スクロールしない", async () => {
-    const d = deferredSend();
-    render(<ChatScreen onSend={d.onSend} />);
-
+  /** 送信した発話 240px / 最終ターン末尾 360px の会話に固定する（差 = 120px）。 */
+  function stubLayout(clientHeight = 500) {
     const container = screen.getByTestId("chat-scroll-container");
-    const scrollTo = vi.fn();
-    Object.defineProperties(container, {
-      clientHeight: { configurable: true, value: 500 },
-      scrollTo: { configurable: true, value: scrollTo },
+    Object.defineProperty(container, "clientHeight", {
+      configurable: true,
+      value: clientHeight,
     });
-    const offsetTop = vi
+    return vi
       .spyOn(HTMLElement.prototype, "offsetTop", "get")
       .mockImplementation(function (this: HTMLElement) {
         if (this.dataset.testid === "chat-message-user") return 240;
         if (this.dataset.testid === "chat-tail-marker") return 360;
         return 0;
       });
+  }
+
+  it("送信時は自分の発話を上端へアンカーし、応答到着では強制スクロールしない", async () => {
+    const d = deferredSend();
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(() => {});
+    render(<ChatScreen onSend={d.onSend} />);
+    const offsetTop = stubLayout();
 
     type("続きを相談したい");
     fireEvent.click(screen.getByTestId("chat-send"));
 
-    expect(screen.getByTestId("chat-tail-spacer")).toHaveStyle({ height: "312px" });
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 172, behavior: "smooth" });
+    // 500(領域) - 68(ヘッダー) - 128(composer 既定) - 120(最終ターン) = 184。
+    expect(screen.getByTestId("chat-tail-spacer")).toHaveStyle({ height: "184px" });
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+      behavior: "smooth",
+      block: "start",
+    });
+    // アンカー先はいま送った発話そのもの（scroll-margin-top でヘッダー分ずらす）。
+    expect(scrollIntoView.mock.instances[0]).toBe(
+      screen.getByTestId("chat-message-user"),
+    );
+    expect(screen.getByTestId("chat-message-user")).toHaveStyle({
+      scrollMarginTop: "68px",
+    });
 
+    // 応答が流れてもスクロールし直さない（発話は上端に留まり、応答が下へ伸びる）。
     act(() => d.handlers?.onToken?.("続きを案内します"));
     act(() => d.resolve());
     await screen.findByText("続きを案内します");
-    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
     offsetTop.mockRestore();
+    scrollIntoView.mockRestore();
+  });
+
+  it("prefers-reduced-motion ではアンカーを即時に飛ばす", async () => {
+    const d = deferredSend();
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(() => {});
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) =>
+        ({
+          matches: query === "(prefers-reduced-motion: reduce)",
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    render(<ChatScreen onSend={d.onSend} />);
+    const offsetTop = stubLayout();
+
+    type("視差を減らしたい");
+    fireEvent.click(screen.getByTestId("chat-send"));
+
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+      behavior: "auto",
+      block: "start",
+    });
+    offsetTop.mockRestore();
+    scrollIntoView.mockRestore();
+  });
+
+  it("重なる composer の実高さぶんを下端余白として空け、その分スペーサーを詰める", async () => {
+    const d = deferredSend();
+    const offsetHeight = vi
+      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.dataset.testid === "chat-composer-bar" ? 160 : 0;
+      });
+    render(<ChatScreen onSend={d.onSend} />);
+    const offsetTop = stubLayout();
+
+    // 実測 160px ＋ 余白 16px。固定 padding では伸びた入力欄に最終行が隠れる。
+    expect(screen.getByTestId("chat-scroll-container")).toHaveStyle({
+      paddingBottom: "176px",
+    });
+
+    type("入力欄が伸びても隠れない");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    // 500 - 68 - 176 - 120 = 136。
+    expect(screen.getByTestId("chat-tail-spacer")).toHaveStyle({ height: "136px" });
+    offsetTop.mockRestore();
+    offsetHeight.mockRestore();
+  });
+
+  it("スクロール領域は高さを内容に伸ばさず、自分の中でスクロールする", () => {
+    render(<ChatScreen onSend={vi.fn()} />);
+
+    // 枠は画面高で固定し（h-full）、ログだけが overflow-y-auto でスクロールする。
+    // min-h-0 が無いと flex アイテムが内容高さより縮まず、下端が読めなくなる。
+    expect(screen.getByTestId("chat-screen").className).toContain("h-full");
+    expect(screen.getByTestId("chat-screen").className).not.toContain("min-h-full");
+    const container = screen.getByTestId("chat-scroll-container");
+    expect(container.className).toContain("min-h-0");
+    expect(container.className).toContain("overflow-y-auto");
+    expect(container.className).toContain("flex-1");
   });
 
   it("最下部から離れると↓ボタンを表示し、押すと末尾へスムーススクロールする", async () => {
