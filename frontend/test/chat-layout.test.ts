@@ -1,9 +1,11 @@
 // レイアウト計算とタイプライターの純粋関数（oc2026 chatscreen.test.tsx から分離）。
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   calculateChatTailSpacerHeight,
   isFarFromChatBottom,
+  prefersReducedMotion,
+  resolveScrollBehavior,
   takeTypewriterStep,
 } from "../src/app/lib/chat-layout";
 
@@ -12,6 +14,50 @@ describe("calculateChatTailSpacerHeight", () => {
     expect(calculateChatTailSpacerHeight(600, 68, 120)).toBe(412);
     expect(calculateChatTailSpacerHeight(600, 68, 532)).toBe(0);
     expect(calculateChatTailSpacerHeight(600, 68, 700)).toBe(0);
+  });
+
+  it("composer が覆う下端（bottomInset）ぶんは余地に数えない", () => {
+    // 600 - 68(ヘッダー) - 128(composer) - 120(最終ターン) = 284。
+    expect(calculateChatTailSpacerHeight(600, 68, 120, 128)).toBe(284);
+  });
+
+  it("応答が伸びて最終ターンが画面を埋めるとスペーサーは 0 まで縮む", () => {
+    const spacers = [120, 300, 404, 500].map((tail) =>
+      calculateChatTailSpacerHeight(600, 68, tail, 128),
+    );
+    expect(spacers).toEqual([284, 104, 0, 0]);
+    // 単調減少（応答が伸びるほど縮む＝スクロール余地を作り過ぎない）。
+    expect([...spacers].sort((a, b) => b - a)).toEqual(spacers);
+  });
+
+  it("負にはならない（padding として渡すので不正値を作らない）", () => {
+    expect(calculateChatTailSpacerHeight(200, 68, 400, 128)).toBe(0);
+  });
+});
+
+describe("resolveScrollBehavior", () => {
+  it("既定はスムーズ、視差軽減の設定では即時に飛ばす", () => {
+    expect(resolveScrollBehavior(false)).toBe("smooth");
+    expect(resolveScrollBehavior(true)).toBe("auto");
+  });
+});
+
+describe("prefersReducedMotion", () => {
+  it("matchMedia の (prefers-reduced-motion: reduce) を読む", () => {
+    const calls: string[] = [];
+    vi.stubGlobal("matchMedia", (query: string) => {
+      calls.push(query);
+      return { matches: true } as MediaQueryList;
+    });
+    expect(prefersReducedMotion()).toBe(true);
+    expect(calls).toEqual(["(prefers-reduced-motion: reduce)"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("matchMedia が無い環境では false（アニメーションを止めない）", () => {
+    vi.stubGlobal("matchMedia", undefined);
+    expect(prefersReducedMotion()).toBe(false);
+    vi.unstubAllGlobals();
   });
 });
 
