@@ -14,8 +14,8 @@ export HF_CACHE_DIR
 export DOCKER_UID := $(shell id -u)
 export DOCKER_GID := $(shell id -g)
 
-VLLM_MODEL := cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit
-HF_MODELS := models--cpatonn--Qwen3-30B-A3B-Instruct-2507-AWQ-4bit \
+VLLM_MODEL := cyankiwi/Qwen3.8-27B-AWQ-INT4
+HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
              models--cl-nagoya--ruri-v3-310m \
              models--BAAI--bge-m3
 
@@ -127,8 +127,9 @@ eval: ## E2E評価を実行する（例: make eval RUN=v8。vLLM はコンテナ
 dev-vllm: ## ホストの venv で vLLM を起動する（Docker を使わない）
 	VLLM_HOST_IP=127.0.0.1 VLLM_USE_FLASHINFER_SAMPLER=0 \
 		llm/.venv-vllm/bin/vllm serve $(VLLM_MODEL) \
-		--max-model-len 16384 --gpu-memory-utilization 0.90 \
-		--enable-auto-tool-choice --tool-call-parser hermes \
+		--max-model-len 16384 --gpu-memory-utilization 0.95 \
+		--kv-cache-dtype fp8 --enforce-eager --max-num-seqs 4 --language-model-only \
+		--reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder \
 		--host 127.0.0.1 --port 8000
 
 dev-backend: ## ホストの venv で uvicorn を起動する（--reload）

@@ -4,7 +4,7 @@
 #   手動起動（venv 直叩き）は docs/08_eval_report.md §7 に残してある。
 #
 # 前提: NVIDIA Container Toolkit 済み・GPU 24GB・HF キャッシュにモデル取得済み
-#       （cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit / cl-nagoya/ruri-v3-310m / BAAI/bge-m3）
+#       （cyankiwi/Qwen3.8-27B-AWQ-INT4 / cl-nagoya/ruri-v3-310m / BAAI/bge-m3）
 name: chokai-agent
 
 services:
@@ -22,15 +22,30 @@ services:
       VLLM_USE_FLASHINFER_SAMPLER: "0"
     # ENTRYPOINT は ["vllm","serve"] なので、ここは serve の引数だけを書く。
     # --host は既定の 0.0.0.0 のまま（コンテナ外からの到達に必要）。
+    #
+    # Qwen3.8-27B（AWQ INT4・重み約21GB）を 24GB に載せる構成（docs/05_llm.md §8）。
+    # - --kv-cache-dtype fp8 / --enforce-eager / --max-num-seqs 4: 重み21GBの残りで 16k context を確保する
+    # - --language-model-only: 視覚エンコーダを載せない（本システムは文字だけ）
+    # - --reasoning-parser qwen3: テンプレートが <think> を開くため必須。thinking 自体は backend が
+    #   リクエストごとに chat_template_kwargs.enable_thinking=false で切る（LLM_ENABLE_THINKING）
+    # - --tool-call-parser qwen3_coder: Qwen3.5 以降の tool_call 形式（hermes ではない）
     command:
-      - cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit
+      - cyankiwi/Qwen3.8-27B-AWQ-INT4
       - --max-model-len
       - "16384"
       - --gpu-memory-utilization
-      - "0.90"
+      - "0.95"
+      - --kv-cache-dtype
+      - fp8
+      - --enforce-eager
+      - --max-num-seqs
+      - "4"
+      - --language-model-only
+      - --reasoning-parser
+      - qwen3
       - --enable-auto-tool-choice
       - --tool-call-parser
-      - hermes
+      - qwen3_coder
       - --port
       - "8000"
     ports:
@@ -54,8 +69,8 @@ services:
       interval: 15s
       timeout: 10s
       retries: 40
-      # 30B AWQ のロードに数分かかる。この間の失敗は unhealthy 扱いにしない
-      start_period: 300s
+      # 27B AWQ のロードに数分かかる。この間の失敗は unhealthy 扱いにしない
+      start_period: 600s
 
   # --- API（FastAPI + LangGraph。埋め込みは CPU） ----------------------------
   backend:

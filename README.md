@@ -2,7 +2,7 @@
 
 鳥海国定公園のナレッジベース（`chokai_knowledge/` 01〜12編）に**接地した回答だけ**を返すチャットです。
 LLM が自分で検索ツール（ハイブリッド検索 / grep）を選んで複数回呼ぶ Agentic RAG で、出典（編名・見出し）つきで答えます。
-ローカル完結（vLLM + Qwen3-30B-A3B-Instruct-2507-AWQ-4bit）で、外部 API は使いません。
+ローカル完結（vLLM + Qwen3.8-27B〈`cyankiwi/Qwen3.8-27B-AWQ-INT4`、thinking OFF〉）で、外部 API は使いません。モデルの選定経緯は `docs/05_llm.md`（§8 が Qwen3.8 への切替）。
 
 構成は **vLLM（GPU）/ FastAPI バックエンド（CPU 埋め込み）/ React + nginx フロント** の3サービスです。
 

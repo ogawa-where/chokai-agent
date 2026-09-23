@@ -417,3 +417,30 @@ def test_citations_are_the_intersection_of_hits_and_the_answer():
 def test_summarize_tool_output_handles_broken_payloads():
     event = summarize_tool_output("search_knowledge", "r1", "これはJSONではない", 5)
     assert event.no_hit is True and event.hit_count == 0
+
+
+# --- Qwen3.8（thinking 既定 ON）対応（05編 §8）-------------------------------
+
+
+@pytest.mark.asyncio
+async def test_empty_answer_falls_back_to_fixed_message(store):
+    """本文が空のまま終わっても、無言で done にせず定型文を返す。"""
+    llm = ScriptedChatModel(script=[{"content": "\n"}])  # 空白だけの本文＝実質空
+    events = await collect(messages=[{"role": "user", "content": "15時に着いたけど入れる？"}],
+                           llm=llm, settings=Settings(force_first_tool_call=False), store=store)
+    from app.usecases.chat_turn import EMPTY_ANSWER
+    assert kinds(events)[-1] == "done"
+    assert only(events, "token")[-1]["text"] == EMPTY_ANSWER
+
+
+def test_llm_extra_body_disables_thinking_by_default():
+    from app.usecases.chat_turn import llm_extra_body
+    body = llm_extra_body(Settings())
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert body["top_k"] == 20 and "reasoning_effort" not in body
+    on = llm_extra_body(Settings(llm_enable_thinking=True, llm_reasoning_effort="low"))
+    assert on["chat_template_kwargs"] == {"enable_thinking": True} and on["reasoning_effort"] == "low"
+
+
+def test_default_model_is_qwen38():
+    assert Settings().vllm_model == "cyankiwi/Qwen3.8-27B-AWQ-INT4"

@@ -79,11 +79,21 @@ class Settings(BaseSettings):
 
     # --- LLM（04編 §4。usecases 層のみが使う。crud 層は LLM を知らない） ---
     vllm_base_url: str = "http://localhost:8000/v1"
-    # 05編 §2 で確定。3候補の46問E2E実測で最良（E1 0.89 / E4b 3/4 / 平均3.68s）。
-    # Qwen3-32B-AWQ は 24GB に必要な context が載らず不成立（05編 §4）
-    vllm_model: str = "cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit"
+    # 2026-09-23 利用者決定で Qwen3.8-27B（dense 27B・AWQ INT4・21GB）へ切替（05編 §8）。
+    # 旧既定 cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit は VLLM_MODEL で戻せる。
+    vllm_model: str = "cyankiwi/Qwen3.8-27B-AWQ-INT4"
     vllm_api_key: str = "EMPTY"  # vLLM は認証なし。OpenAI クライアントが必須にするためのダミー
+    # 温度は接地優先の低温（05編 §2 の反復で決めた値）。top_p/top_k は Qwen3.8 モデルカードの
+    # 非thinkingモード推奨値。presence_penalty（カード推奨1.5）は言語混在の副作用が記載されているため既定0
     llm_temperature: float = 0.2
+    llm_top_p: float = 0.8
+    llm_top_k: int = 20
+    llm_presence_penalty: float = 0.0
+    # Qwen3.8 は thinking が既定で ON。chat_template_kwargs.enable_thinking=False で切る。
+    # thinking を ON にすると推論トークンが llm_max_tokens を食い潰し、本文が空になる
+    # （2026-09-23 の評価で安全の質問が空応答になった原因）。ON にするなら llm_max_tokens も上げる
+    llm_enable_thinking: bool = False
+    llm_reasoning_effort: str | None = None  # thinking ON 時のみ: xhigh / medium / low
     llm_max_tokens: int = 1536
     llm_timeout_s: float = 120.0
     # 応答トークンの猶予窓（04編 §2.2: ツール引数生成中のトークンは流さない）。

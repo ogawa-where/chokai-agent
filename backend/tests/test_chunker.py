@@ -12,8 +12,13 @@ def test_corpus_is_01_to_12(store):
 
 
 def test_chunk_count_matches_spike(store):
-    """02R §1 の実測値（C4 = 1,419チャンク・平均629字）から乖離していないこと。"""
-    assert len(store.chunks) == 1419
+    """チャンク数がコーパスの変更なしに変わっていないこと（チャンカーの退行検知）。
+
+    02R §1 の spike 実測は 1,419チャンク・平均629字。2026-09-23 のナレッジ整備
+    （HANDOVER T3: 節の分割・meta 注記・行内出典ID）で 1,460 になった。
+    ナレッジを編集したらここを実測値に更新する。
+    """
+    assert len(store.chunks) == 1460
     mean = sum(len(c.text) for c in store.chunks) / len(store.chunks)
     assert 600 < mean < 660
 
