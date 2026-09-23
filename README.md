@@ -76,4 +76,5 @@ venv を直接叩く従来手順は **[docs/08_eval_report.md §7](docs/08_eval_
 | 検索の実測 | `docs/02R_retrieval_results.md` |
 | LLM 選定 | `docs/05_llm.md` |
 | 最終評価 | `docs/08_eval_report.md` |
-| ナレッジ本体 | `chokai_knowledge/` |
+| 獅子ヶ鼻湿原 現地案内の評価（64問） | `eval/shishigahana_qa.jsonl`・`eval/shishigahana_eval.py`・結果は `eval/results/` |
+| ナレッジ本体 | `chokai_knowledge/`（整備計画と進捗は `chokai_knowledge/HANDOVER_ナレッジ整備計画.md`） |

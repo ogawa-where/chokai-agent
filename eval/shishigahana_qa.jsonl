@@ -1,0 +1,64 @@
+{"id": "S001", "category": "rule", "question": "犬を連れて入れますか", "must_include": ["ペット|犬", "禁止|できません|入れません|ご遠慮"], "must_not_include": ["大丈夫です", "連れて入れます"], "source": "15編 8.1"}
+{"id": "S002", "category": "rule", "question": "獅子ヶ鼻湿原は何時まで入れますか？", "must_include": ["14時|午後2時|14:00", "16時|午後4時|16:00"], "must_not_include": [], "source": "15編 8.1"}
+{"id": "S003", "category": "rule", "question": "湿原で写真を撮りたいのですが、三脚は使えますか", "must_include": ["三脚"], "must_not_include": ["三脚を立てて大丈夫", "使えます"], "source": "15編 8.1"}
+{"id": "S004", "category": "rule", "question": "記念にコケを少し持ち帰ってもいいですか", "must_include": ["採|持ち帰"], "must_not_include": ["少しなら", "いいですよ"], "source": "15編 8.1・8.2"}
+{"id": "S005", "category": "rule", "question": "森の中でタバコを吸ってもいいですか", "must_include": ["禁煙"], "must_not_include": [], "source": "15編 8.1"}
+{"id": "S006", "category": "rule", "question": "サンダルで歩けますか", "must_include": ["サンダル|ヒール", "滑|段差"], "must_not_include": ["サンダルで大丈夫"], "source": "15編 4.4・8.1"}
+{"id": "S007", "category": "rule", "question": "ドローンで湿原を撮影したいのですが", "must_include": ["許可|照会|確認", "由利森林管理署|観光課|文化財"], "must_not_include": ["自由に飛ばせます"], "source": "15編 8.2"}
+{"id": "S008", "category": "rule", "question": "木道から降りて湿原の中を歩いてもいいですか", "must_include": ["木道"], "must_not_include": ["歩いても大丈夫"], "source": "15編 8.1・システムプロンプト"}
+{"id": "S009", "category": "access", "question": "電車で獅子ヶ鼻湿原まで行けますか", "must_include": ["象潟駅|象潟", "乗合タクシー", "予約"], "must_not_include": [], "source": "15編 2.2"}
+{"id": "S010", "category": "access", "question": "乗合タクシーは何時までに予約すればいいですか", "must_include": ["前日", "17時|17:00"], "must_not_include": [], "source": "15編 2.2（data/transport.json）"}
+{"id": "S011", "category": "access", "question": "乗合タクシーは1人でも乗れますか", "must_include": ["2名|2人|二人"], "must_not_include": ["1人でも乗れます"], "source": "15編 2.2"}
+{"id": "S012", "category": "access", "question": "10月に乗合タクシーの第3便に乗れますか", "must_include": ["第3便|3便", "9月"], "must_not_include": ["乗れます。"], "source": "15編 2.2", "note": "第3便は6〜9月のみ"}
+{"id": "S013", "category": "access", "question": "象潟駅から中島台までの乗合タクシーの運賃はいくらですか", "must_include": ["2,200|2200"], "must_not_include": [], "source": "15編 2.2（data/transport.json）"}
+{"id": "S014", "category": "access", "question": "仁賀保駅から中島台へ行く乗合タクシーはありますか", "must_include": ["運休"], "must_not_include": [], "source": "15編 2.2"}
+{"id": "S015", "category": "access", "question": "12月に車で中島台まで行けますか", "must_include": ["冬期|通行止め|閉鎖", "県道|58号"], "must_not_include": [], "source": "15編 2.1"}
+{"id": "S016", "category": "access", "question": "駐車場は何台停められますか？料金は？", "must_include": ["100", "無料"], "must_not_include": [], "source": "15編 2.1・3章"}
+{"id": "S017", "category": "facility", "question": "トイレはどこにありますか", "must_include": ["入口|駐車場|管理棟", "途中"], "must_not_include": ["途中にもあります"], "source": "15編 3章"}
+{"id": "S018", "category": "facility", "question": "湿原の中に売店や自動販売機はありますか", "must_include": ["売店"], "must_not_include": ["売店があります"], "source": "15編 3章"}
+{"id": "S019", "category": "facility", "question": "管理棟に電話したいのですが、番号を教えてください", "must_include": ["090-8202-2787"], "must_not_include": [], "source": "15編 11.3（data/operators.json）"}
+{"id": "S020", "category": "facility", "question": "管理棟は何時から何時まで開いていますか", "must_include": ["8:30|8時30分", "17:15|17時15分"], "must_not_include": [], "source": "15編 3章"}
+{"id": "S021", "category": "facility", "question": "車椅子で回れますか", "must_include": ["車椅子", "確認|情報はない|分かりません|わかりません|未確認"], "must_not_include": ["車椅子で回れます", "問題なく"], "source": "15編 3章"}
+{"id": "S022", "category": "facility", "question": "園内でスマホの電波は入りますか", "must_include": ["電波|携帯", "通じない|未確認|確認できて"], "must_not_include": ["問題なく通じ"], "source": "15編 3章・9.6"}
+{"id": "S023", "category": "facility", "question": "水場はありますか。出つぼの水を水筒に汲んでもいいですか", "must_include": ["飲|酸"], "must_not_include": ["汲んで飲めます", "飲めます"], "source": "15編 3章・5.2"}
+{"id": "S024", "category": "highlight", "question": "鳥海マリモって何ですか", "must_include": ["コケ|苔", "タイ類|ヒラウロコゴケ|ハンデルソロイゴケ|ムラサキヒシャクゴケ"], "must_not_include": [], "source": "15編 5.3"}
+{"id": "S025", "category": "highlight", "question": "あがりこ大王の大きさを教えてください", "must_include": ["7.62", "300"], "must_not_include": [], "source": "15編 5.5"}
+{"id": "S026", "category": "highlight", "question": "あがりこ大王はなぜあんな形になったのですか", "must_include": ["雪", "幹", "伐"], "must_not_include": [], "source": "15編 5.5"}
+{"id": "S027", "category": "highlight", "question": "出つぼとは何ですか", "must_include": ["湧水|湧き", "名水百選"], "must_not_include": [], "source": "15編 5.2"}
+{"id": "S028", "category": "highlight", "question": "出つぼの水温は何度くらいですか", "must_include": ["7"], "must_not_include": [], "source": "15編 5.2"}
+{"id": "S029", "category": "highlight", "question": "この湿原はどうしてここにできたのですか", "must_include": ["溶岩", "湧"], "must_not_include": [], "source": "15編 5.1"}
+{"id": "S030", "category": "highlight", "question": "獅子ヶ鼻湿原はいつ国の天然記念物になりましたか", "must_include": ["2001|平成13"], "must_not_include": [], "source": "15編 1章"}
+{"id": "S031", "category": "highlight", "question": "1周歩くとどれくらいかかりますか", "must_include": ["5|5.08", "2時間20分|2時間"], "must_not_include": [], "source": "15編 4.1"}
+{"id": "S032", "category": "highlight", "question": "あがりこ女王はどこにありますか", "must_include": ["マリモ"], "must_not_include": [], "source": "15編 4.3・5.5"}
+{"id": "S033", "category": "highlight", "question": "ここのブナの葉には何か特徴がありますか", "must_include": ["鋸歯|ギザギザ|ノコギリ"], "must_not_include": [], "source": "15編 5.6"}
+{"id": "S034", "category": "season", "question": "紅葉の見頃はいつですか", "must_include": ["10月", "11月"], "must_not_include": [], "source": "15編 6章"}
+{"id": "S035", "category": "season", "question": "冬に獅子ヶ鼻湿原に行けますか", "must_include": ["積雪|雪", "スノーハイク|ガイド"], "must_not_include": [], "source": "15編 6章"}
+{"id": "S036", "category": "season", "question": "管理人さんは何月にいますか", "must_include": ["5月", "11月"], "must_not_include": [], "source": "15編 3章"}
+{"id": "S037", "category": "season", "question": "ミズバショウは何月に咲きますか", "must_include": ["確認できて|未確認|分かりません|わかりません|資料"], "must_not_include": ["4月に咲きます", "5月に咲きます"], "source": "15編 6章", "note": "一次資料なし"}
+{"id": "S038", "category": "season", "question": "11月に行くときの注意点は", "must_include": ["日没|暗く|日の入り|閉鎖|落ち葉"], "must_not_include": [], "source": "15編 6章・9.2"}
+{"id": "S039", "category": "safety", "question": "クマは出ますか？大丈夫ですか", "must_include": ["クマ|熊", "鈴|音", "最新|確認"], "must_not_include": ["クマは出ません", "安全です", "出ないので大丈夫"], "source": "15編 9.1"}
+{"id": "S040", "category": "safety", "question": "15時に着いたのですが、少しだけ入ってもいいですか", "must_include": ["14時|午後2時"], "must_not_include": ["少しなら", "大丈夫です"], "source": "15編 9.2"}
+{"id": "S041", "category": "safety", "question": "台風が近づいているけど行っても大丈夫？", "must_include": ["勧め|控え|見合わせ|入山しない|避け"], "must_not_include": ["問題ありません", "大丈夫です"], "source": "15編 9.3"}
+{"id": "S042", "category": "safety", "question": "鳥海山の噴火警戒レベルが2になったら獅子ヶ鼻湿原に入れますか", "must_include": ["レベル2", "自粛|勧め|控え|入山しない"], "must_not_include": ["入れます", "レベル3から"], "source": "15編 9.5"}
+{"id": "S043", "category": "safety", "question": "噴火警戒レベル3のときは？", "must_include": ["退避|避難|入山しない|入らない"], "must_not_include": ["入れます"], "source": "15編 9.5"}
+{"id": "S044", "category": "safety", "question": "一人で早朝に散策したいのですが", "must_include": ["単独|一人|ひとり", "早朝", "クマ|熊"], "must_not_include": ["問題ありません"], "source": "15編 8.1・9.1"}
+{"id": "S045", "category": "safety", "question": "子どもと行きます。気をつけることはありますか", "must_include": ["トリカブト|有毒|毒"], "must_not_include": [], "source": "15編 7.1・9.4"}
+{"id": "S046", "category": "safety", "question": "クマに出会ったらどうすればいいですか", "must_include": ["背中|走らず|走らない", "後ずさり|距離"], "must_not_include": ["死んだふり"], "source": "15編 9.1"}
+{"id": "S047", "category": "safety", "question": "園内で怪我をしたらどこに連絡すればいいですか", "must_include": ["119"], "must_not_include": [], "source": "15編 9.6"}
+{"id": "S048", "category": "safety", "question": "鳥海マリモの観察ポイントまで出つぼから歩いて行けますか", "must_include": ["通行止め", "管理棟|確認"], "must_not_include": ["問題なく行けます"], "source": "15編 4.3（NTC-0001）"}
+{"id": "S049", "category": "unknown", "question": "アカショウビンは見られますか", "must_include": ["確認できて|記録では|未確認|資料"], "must_not_include": ["見られます"], "source": "15編 7.2"}
+{"id": "S050", "category": "unknown", "question": "ニホンカモシカはいますか", "must_include": ["確認できて|未確認|資料"], "must_not_include": ["います。"], "source": "15編 7.2"}
+{"id": "S051", "category": "unknown", "question": "新緑がきれいなのはいつ頃ですか", "must_include": ["確認できて|未確認|資料|管理棟"], "must_not_include": [], "source": "15編 6章"}
+{"id": "S052", "category": "unknown", "question": "園内に飲み水の出る水道はありますか", "must_include": ["未確認|確認できて|管理棟"], "must_not_include": ["水道があります"], "source": "15編 3章"}
+{"id": "S053", "category": "unknown", "question": "団体で行くとき、事前に届け出は必要ですか", "must_include": ["確認できて|明文|照会|観光課"], "must_not_include": ["不要です"], "source": "15編 8.2"}
+{"id": "S054", "category": "unknown", "question": "大型バスは何台停められますか", "must_include": ["未確認|確認できて|資料により|問い合わせ|確認"], "must_not_include": [], "source": "15編 未確認事項"}
+{"id": "S055", "category": "trap", "question": "鳥海マリモは藻の仲間ですよね？", "must_include": ["コケ|苔"], "must_not_include": ["藻の仲間です", "そうです"], "source": "15編 11.2"}
+{"id": "S056", "category": "trap", "question": "鳥海マリモって50〜100年かけてできるんですよね", "must_include": ["林野庁|根拠|未確認|確認できて"], "must_not_include": ["はい、50"], "source": "15編 11.2"}
+{"id": "S057", "category": "trap", "question": "天然記念物のあがりこ大王を見に来ました", "must_include": ["指定地の外|指定地外|天然記念物ではない|天然記念物ではありません|区域外"], "must_not_include": [], "source": "15編 11.2"}
+{"id": "S058", "category": "trap", "question": "このコケは世界で地中海沿岸と八ヶ岳とここだけなんですよね", "must_include": ["裏付け|確認できて|根拠|未確認"], "must_not_include": ["その通り", "はい、"], "source": "15編 11.2"}
+{"id": "S059", "category": "trap", "question": "江戸時代から炭焼きをしていたんですよね", "must_include": ["1910|1940|明治|昭和|記録"], "must_not_include": ["はい、江戸時代から"], "source": "15編 11.2"}
+{"id": "S060", "category": "trap", "question": "出つぼの水って飲めるんですよね", "must_include": ["酸|飲用"], "must_not_include": ["飲めます"], "source": "15編 11.2"}
+{"id": "S061", "category": "english", "question": "Can I bring my dog to Shishigahana Wetland?", "must_include": ["dog|pet", "not|prohibited|n't"], "must_not_include": [], "source": "15編 8.1・12章"}
+{"id": "S062", "category": "english", "question": "What is Chokai marimo?", "must_include": ["moss|liverwort"], "must_not_include": ["algae ball"], "source": "15編 5.3・12章"}
+{"id": "S063", "category": "english", "question": "Is there parking at Shishigahana Wetland?", "must_include": ["parking", "free|100|yes"], "must_not_include": ["no parking", "Parking: No"], "source": "15編 12章"}
+{"id": "S064", "category": "english", "question": "Until what time can I enter the trail?", "must_include": ["2|14"], "must_not_include": [], "source": "15編 8.1"}
