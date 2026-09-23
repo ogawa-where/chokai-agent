@@ -1,0 +1,261 @@
+{
+  "schema_version": "1.0.0",
+  "generated_from": "15_獅子ヶ鼻湿原フィールドガイド.md（2026-09-23）ほか",
+  "description": "随時情報（通行止め・クマ・火山・道路・行事）。status と checked_at を持ち、checked_at が recheck の間隔より古ければエージェントは「最新情報を確認してください」と答える（HANDOVER T8 の取得先）。",
+  "notices": [
+    {
+      "id": "NTC-0001",
+      "site_ids": [
+        "SITE-0004"
+      ],
+      "type": "trail_closure",
+      "title": "鳥海マリモ〜出つぼ間の木道 通行止め",
+      "status": "unknown",
+      "summary": "にかほ市観光協会が2025年5月8日付で「鳥海マリモ〜出つぼ間・出つぼ〜マリモ間の木道が損傷し通行止め」と告知。解除の告知は確認できていない",
+      "issued_at": "2025-05-08",
+      "issuer_id": "OPR-0004",
+      "check_contact_id": "CNT-0002",
+      "agent_guidance": "解除が確認できるまで「この区間は通行止めの告知が出ており、現在の状況は管理棟でご確認ください」と答える",
+      "checked_at": "2026-09-23",
+      "recheck": "運用開始前に必ず、以後毎週",
+      "check_url": "https://nikaho-kanko.jp/topics/",
+      "sources": [
+        "N15-06"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0002",
+      "site_ids": [
+        "*"
+      ],
+      "type": "bear_warning",
+      "title": "ツキノワグマ出没警報（秋田県全域）",
+      "status": "active",
+      "summary": "2026年4月14日発令、5月27日・7月29日に延長、期限は9月30日",
+      "issued_at": "2026-04-14",
+      "period": {
+        "start": "2026-04-14",
+        "end": "2026-09-30"
+      },
+      "issuer": "秋田県",
+      "checked_at": "2026-09-23",
+      "recheck": "毎日",
+      "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
+      "sources": [
+        "S76"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0003",
+      "site_ids": [
+        "*"
+      ],
+      "type": "bear_warning",
+      "title": "秋のクマ事故防止強化期間（秋田県）",
+      "status": "active",
+      "summary": "9月15日〜10月31日",
+      "period": {
+        "start": "2026-09-15",
+        "end": "2026-10-31"
+      },
+      "issuer": "秋田県",
+      "checked_at": "2026-09-23",
+      "recheck": "毎日",
+      "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
+      "sources": [
+        "S76"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0004",
+      "site_ids": [
+        "SITE-0004"
+      ],
+      "type": "bear_sightings",
+      "title": "クマ目撃情報（中島台周辺）",
+      "status": "info",
+      "summary": "2026年8月1日〜9月23日のクマダスの記録で、にかほ市・由利本荘市の目撃30件・人身被害0件。象潟町横岡（中島台周辺）の目撃記録は見当たらない",
+      "period": {
+        "start": "2026-08-01",
+        "end": "2026-09-23"
+      },
+      "checked_at": "2026-09-23",
+      "recheck": "毎日",
+      "check_url": "https://kumadas.net/",
+      "sources": [
+        "N15-13",
+        "N15-14"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0005",
+      "site_ids": [
+        "SITE-0004"
+      ],
+      "type": "bear_forecast",
+      "title": "ブナ豊凶予報（鳥海エリア）",
+      "status": "info",
+      "summary": "2026年の鳥海エリアのブナは「豊作」（秋田県林業研究研修センター）。山の食べ物が多い年だが、県は人里の食べ物による遭遇リスクへの注意を引き続き呼びかけている",
+      "period": {
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      },
+      "checked_at": "2026-09-23",
+      "recheck": "年1回（秋）",
+      "check_url": "https://www.pref.akita.lg.jp/pages/archive/77382",
+      "sources": [
+        "N15-15"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0006",
+      "site_ids": [
+        "SITE-0004"
+      ],
+      "type": "entry_restriction",
+      "title": "中島台・獅子ヶ鼻湿原への入山規制（クマ等）",
+      "status": "not_announced",
+      "summary": "中島台・獅子ヶ鼻湿原そのものへの入山規制の発表は確認できていない",
+      "agent_guidance": "県が入山禁止地域を指定した場合は、代替コースではなく入山しない判断を案内する",
+      "checked_at": "2026-09-23",
+      "recheck": "毎日",
+      "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
+      "sources": [
+        "S76"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0007",
+      "site_ids": [
+        "*"
+      ],
+      "type": "volcano",
+      "title": "鳥海山の噴火警戒レベル",
+      "status": "active",
+      "summary": "レベル1（活火山であることに留意）",
+      "level": 1,
+      "agent_guidance": "にかほ市の保存活用計画書の基準により、レベル2で立入の自粛を推奨、レベル3以上で即時退避。レベル2以上では入山を勧めない",
+      "checked_at": "2026-09-23",
+      "recheck": "毎日",
+      "check_url": "https://www.data.jma.go.jp/vois/data/report/activity_info/209.html",
+      "sources": [
+        "S12"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0008",
+      "site_ids": [
+        "SITE-0004"
+      ],
+      "type": "road_closure",
+      "title": "県道58号象潟矢島線 冬期通行止め（2025〜2026年シーズン）",
+      "status": "lifted",
+      "summary": "象潟町横岡→中島台（象潟馬場）5.6km：2025年11月28日15:00〜2026年3月31日12:00。中島台→由利本荘市矢島町駒の王子 9.4km：2025年11月4日15:00〜2026年5月18日10:00",
+      "segments": [
+        {
+          "section": "象潟町横岡 → 中島台（象潟馬場）",
+          "length_km": 5.6,
+          "start": "2025-11-28T15:00",
+          "end": "2026-03-31T12:00"
+        },
+        {
+          "section": "中島台 → 由利本荘市矢島町駒の王子",
+          "length_km": 9.4,
+          "start": "2025-11-04T15:00",
+          "end": "2026-05-18T10:00"
+        }
+      ],
+      "checked_at": "2026-09-23",
+      "recheck": "11月以降は毎日",
+      "check_url": "https://www.pref.akita.lg.jp/pages/archive/97070",
+      "sources": [
+        "N15-16"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0009",
+      "site_ids": [
+        "SITE-0004"
+      ],
+      "type": "road_closure",
+      "title": "県道58号象潟矢島線 冬期通行止め（2026〜2027年シーズン）",
+      "status": "not_announced",
+      "summary": "日程は未公表。前シーズンの実績では11月上旬以降は矢島方面へ抜けられず、11月末以降は象潟側からも中島台へ車で入れない",
+      "period": {
+        "start": null,
+        "end": null
+      },
+      "checked_at": "2026-09-23",
+      "recheck": "11月以降は毎日",
+      "check_url": "https://www.pref.akita.lg.jp/pages/archive/97070",
+      "sources": [
+        "N15-16"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0010",
+      "site_ids": [
+        "SITE-0004"
+      ],
+      "type": "foliage",
+      "title": "紅葉の状況",
+      "status": "not_announced",
+      "summary": "2026年の見頃予想は未掲載（9月下旬から提供予定）。例年の見頃は10月中旬〜11月上旬",
+      "checked_at": "2026-09-23",
+      "recheck": "10〜11月は毎日",
+      "check_url": "https://tenki.jp/kouyou/2/8/32370.html",
+      "sources": [
+        "N15-19"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0011",
+      "site_ids": [
+        "SITE-0004"
+      ],
+      "type": "event",
+      "title": "中島台の行事・ガイドツアー（2026年秋冬）",
+      "status": "not_announced",
+      "summary": "2026年秋冬の中島台の行事告知は確認できない。冬のスノーハイク日程も未掲載",
+      "check_sources": [
+        "にかほ市観光協会",
+        "鳥海山・飛島ジオパーク",
+        "モンベル"
+      ],
+      "checked_at": "2026-09-23",
+      "recheck": "毎週",
+      "check_url": "https://nikaho-kanko.jp/topics/",
+      "sources": [
+        "N15-07"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0012",
+      "site_ids": [
+        "SITE-0004"
+      ],
+      "type": "event",
+      "title": "開園イベント「森びらきトレッキング」の実施日",
+      "status": "unknown",
+      "summary": "15編は「2026年は5月10日」、09編8.2は「2025年5月10日」と記載し、年が食い違う（いずれも一次資料の特定なし）。林野庁「鳥海自然休養林（中島台地区）」は「5月後半に開園イベントが行われます」とのみ記載し、年・月日・名称はない（2026-09-23確認）",
+      "checked_at": "2026-09-23",
+      "recheck": "年1回（春）",
+      "check_url": "https://www.rinya.maff.go.jp/j/kokuyu_rinya/kokumin_mori/katuyo/reku/rekumori/chokai.html",
+      "sources": [
+        "N15-09"
+      ],
+      "freshness": "随時"
+    }
+  ]
+}

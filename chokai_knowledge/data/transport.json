@@ -1,0 +1,168 @@
+{
+  "schema_version": "1.0.0",
+  "generated_from": "15_獅子ヶ鼻湿原フィールドガイド.md（2026-09-23）ほか",
+  "description": "二次交通（サイトへのアクセス手段）。運行期間・便・運賃・締切は年度ごとに変わるため valid_until を持つ。",
+  "routes": [
+    {
+      "id": "TRN-0001",
+      "name": "乗合タクシー 象潟発着コース（中島台・元滝伏流水）",
+      "operator_id": "OPR-0013",
+      "site_ids": [
+        "SITE-0004",
+        "SITE-0006"
+      ],
+      "status": {
+        "value": "operating",
+        "verified_at": "2026-09-23",
+        "valid_until": "2026-11-30",
+        "freshness": "随時",
+        "confidence": "confirmed",
+        "sources": [
+          "N15-17"
+        ]
+      },
+      "stops": [
+        "象潟駅",
+        "中島台（獅子ヶ鼻湿原）",
+        "元滝伏流水",
+        "象潟駅・道の駅象潟"
+      ],
+      "season": {
+        "value": {
+          "start": "2026-06-01",
+          "end": "2026-11-30"
+        },
+        "verified_at": "2026-09-23",
+        "valid_until": "2026-11-30",
+        "freshness": "毎年",
+        "confidence": "conflicting",
+        "sources": [
+          "N15-17",
+          "N15-18"
+        ],
+        "note": "事業者公式は6月1日〜11月30日、にかほ市観光協会は5月24日開始と案内"
+      },
+      "booking": {
+        "value": {
+          "required": true,
+          "deadline": "利用日前日 17:00",
+          "min_passengers": 2,
+          "payment": "当日、乗務員に現金",
+          "contact_ids": [
+            "CNT-0007",
+            "CNT-0008"
+          ]
+        },
+        "verified_at": "2026-09-23",
+        "valid_until": "2026-11-30",
+        "freshness": "毎年",
+        "confidence": "confirmed",
+        "sources": [
+          "N15-17",
+          "N15-01"
+        ],
+        "note": "予約受付番号は CNT-0007 を優先（CNT-0008 は資料により扱いが異なる）"
+      },
+      "trips": {
+        "value": [
+          {
+            "no": 1,
+            "months": [
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "kisakata_dep": "08:45",
+            "nakajimadai_arr": "09:05",
+            "nakajimadai_dep": "12:05",
+            "kisakata_arr": "13:05"
+          },
+          {
+            "no": 2,
+            "months": [
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "kisakata_dep": "11:30",
+            "nakajimadai_arr": "11:55",
+            "nakajimadai_dep": "14:55",
+            "kisakata_arr": "15:55"
+          },
+          {
+            "no": 3,
+            "months": [
+              6,
+              7,
+              8,
+              9
+            ],
+            "kisakata_dep": "13:30",
+            "nakajimadai_arr": "13:55",
+            "nakajimadai_dep": "16:20",
+            "kisakata_arr": "17:20"
+          }
+        ],
+        "verified_at": "2026-09-23",
+        "valid_until": "2026-11-30",
+        "freshness": "毎年",
+        "confidence": "confirmed",
+        "sources": [
+          "N15-17"
+        ],
+        "note": "第3便は6〜9月のみ（10月以降は第1・第2便のみ）。第3便の中島台着13:55は入山締切14:00の直前で、フルコース（約2時間20分）には第1便・第2便が確実"
+      },
+      "fares": {
+        "value": [
+          {
+            "segment": "象潟駅 → 中島台",
+            "adult_yen": 2200
+          },
+          {
+            "segment": "中島台 → 元滝伏流水 → 象潟駅・道の駅象潟",
+            "adult_yen": 2800
+          },
+          {
+            "segment": "上記2区間の同時申込",
+            "adult_yen": 5000
+          }
+        ],
+        "verified_at": "2026-09-23",
+        "valid_until": "2026-11-30",
+        "freshness": "毎年",
+        "confidence": "confirmed",
+        "sources": [
+          "N15-17",
+          "N15-18"
+        ],
+        "note": "2026年8月1日改定後の大人料金。6歳未満無料（10編5.4）。改定前は1,800円／2,200円／4,000円"
+      }
+    },
+    {
+      "id": "TRN-0002",
+      "name": "乗合タクシー 仁賀保駅発着 中島台コース",
+      "operator_id": "OPR-0013",
+      "site_ids": [
+        "SITE-0004",
+        "SITE-0006"
+      ],
+      "status": {
+        "value": "suspended",
+        "verified_at": "2026-09-23",
+        "valid_until": null,
+        "freshness": "随時",
+        "confidence": "confirmed",
+        "sources": [
+          "N15-17"
+        ],
+        "note": "運休中（象潟合同交通 2026年7月9日告知。10編5.1）"
+      }
+    }
+  ]
+}

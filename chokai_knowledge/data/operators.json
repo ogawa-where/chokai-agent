@@ -1,0 +1,248 @@
+{
+  "schema_version": "1.0.0",
+  "generated_from": "15_獅子ヶ鼻湿原フィールドガイド.md（2026-09-23）ほか",
+  "description": "事業者・機関と連絡先の唯一の置き場（HANDOVER T4）。電話番号・受付時間は Markdown に書かず、ここを参照する。",
+  "operators": [
+    {
+      "id": "OPR-0008",
+      "name": "にかほ市",
+      "kind": "municipality",
+      "contacts": [
+        {
+          "id": "CNT-0001",
+          "label": "商工観光部 観光課",
+          "purpose": [
+            "観光全般",
+            "イベント",
+            "獅子ヶ鼻湿原の管理（管理人の配置）"
+          ],
+          "phone": {
+            "value": "0184-43-3230",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "confirmed",
+            "sources": [
+              "N15-01"
+            ],
+            "note": "10編1.1の窓口一覧と同じ番号"
+          },
+          "hours": {
+            "value": "平日 8:30〜17:15",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "conflicting",
+            "sources": [
+              "N15-01"
+            ],
+            "note": "10編1.1は「平日 8:30〜12:00／13:00〜17:15」（昼休みあり）と記載。資料により表記が異なる"
+          }
+        },
+        {
+          "id": "CNT-0002",
+          "label": "中島台管理棟（中島台レクリエーションの森）",
+          "site_id": "SITE-0004",
+          "purpose": [
+            "当日の園内状況",
+            "木道の通行止め",
+            "混雑",
+            "花・紅葉の様子",
+            "車椅子・水場の事前確認"
+          ],
+          "phone": {
+            "value": "090-8202-2787",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "confirmed",
+            "sources": [
+              "N15-05"
+            ]
+          },
+          "hours": {
+            "value": "8:30〜17:15",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "confirmed",
+            "sources": [
+              "N15-05"
+            ]
+          },
+          "staffed_period": {
+            "value": "5月〜11月（管理人常駐）",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "confirmed",
+            "sources": [
+              "N15-09"
+            ],
+            "note": "開設・閉鎖の月日は未確認"
+          }
+        },
+        {
+          "id": "CNT-0003",
+          "label": "教育委員会 文化財保護課",
+          "purpose": [
+            "天然記念物の保存・撮影・調査の許可",
+            "動物・植物の調査報告書"
+          ],
+          "phone": {
+            "value": null,
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "unverified",
+            "sources": [
+              "N15-01"
+            ],
+            "note": "15編に番号の記載なし。にかほ市代表から取り次ぎを依頼する"
+          },
+          "web": {
+            "value": "https://www.city.nikaho.akita.jp/soshikikarasagasu/bunkazaihogoka/gyomuannai/2/1/6184.html",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "confirmed",
+            "sources": [
+              "S52"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "OPR-0004",
+      "name": "一般社団法人 にかほ市観光協会",
+      "kind": "tourism_association",
+      "contacts": [
+        {
+          "id": "CNT-0004",
+          "label": "にかほ市観光協会（にかほっと内）",
+          "purpose": [
+            "観光全般",
+            "イベント",
+            "中島台のお知らせ"
+          ],
+          "phone": {
+            "value": "0184-43-6608",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "confirmed",
+            "sources": [
+              "N15-01"
+            ],
+            "note": "10編1.1の正名称・番号と同じ"
+          },
+          "web": {
+            "value": "https://nikaho-kanko.jp/topics/",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "随時",
+            "confidence": "confirmed",
+            "sources": [
+              "N15-07"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "OPR-0002",
+      "name": "一般社団法人 鳥海山・飛島ジオパーク推進協議会／ジオパーク ガイドの会",
+      "kind": "geopark",
+      "contacts": [
+        {
+          "id": "CNT-0005",
+          "label": "推進協議会 事務局（ガイドの手配）",
+          "purpose": [
+            "ガイドの手配"
+          ],
+          "phone": {
+            "value": "0184-62-9777",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "confirmed",
+            "sources": [
+              "N15-01"
+            ],
+            "note": "10編2.2ではガイドの会の「その他」窓口と共通の番号"
+          }
+        }
+      ]
+    },
+    {
+      "id": "OPR-0032",
+      "name": "林野庁 東北森林管理局 由利森林管理署",
+      "kind": "government",
+      "contacts": [
+        {
+          "id": "CNT-0006",
+          "label": "由利森林管理署",
+          "purpose": [
+            "国有林の入林",
+            "ドローン等の事前照会"
+          ],
+          "phone": {
+            "value": "0184-22-1076",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "数年",
+            "confidence": "confirmed",
+            "sources": [
+              "N15-01"
+            ],
+            "note": "11編3.4の管轄表と同じ番号"
+          }
+        }
+      ]
+    },
+    {
+      "id": "OPR-0013",
+      "name": "株式会社象潟合同交通",
+      "kind": "transport",
+      "contacts": [
+        {
+          "id": "CNT-0007",
+          "label": "乗合タクシー・乗合登山バスの予約受付",
+          "purpose": [
+            "乗合タクシーの予約"
+          ],
+          "phone": {
+            "value": "0184-74-3071",
+            "verified_at": "2026-07-27",
+            "valid_until": null,
+            "freshness": "毎年",
+            "confidence": "confirmed",
+            "sources": [
+              "N15-01"
+            ],
+            "note": "10編5.1・5.3。同社公式サイトの予約受付番号（年中無休 8:00〜18:00）"
+          }
+        },
+        {
+          "id": "CNT-0008",
+          "label": "にかほ市観光二次アクセス協議会事務局（象潟合同交通内）",
+          "purpose": [
+            "乗合タクシーの予約"
+          ],
+          "phone": {
+            "value": "0184-43-2030",
+            "verified_at": "2026-09-23",
+            "valid_until": null,
+            "freshness": "毎年",
+            "confidence": "conflicting",
+            "sources": [
+              "N15-18"
+            ],
+            "note": "観光協会の案内は予約先としてこの番号を掲げるが、象潟合同交通の公式サイトではこの番号は富士タクシー営業所の番号として載っており、予約窓口としては案内されていない（10編5.3）。予約は CNT-0007 を優先"
+          }
+        }
+      ]
+    }
+  ]
+}

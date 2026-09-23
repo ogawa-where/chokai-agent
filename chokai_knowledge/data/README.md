@@ -15,7 +15,14 @@
 | --- | --- | --- | --- |
 | `activity_schema.json` | Activity（体験）1件を表す JSON Schema（draft 2020-12）。`$id` は `https://example.org/chokai/schema/activity.schema.json`、`schema_version` は **1.0.0** | `12_提案システムのデータモデルと推奨ロジック.md` 9.1 | 数年 |
 | `activities_seed.json` | 上記スキーマに準拠したシードデータ。**Activity 76件** | `08_体験アクティビティ総覧.md`（主）＋ `09`（期間）・`10`（提供者・料金）（従） | 毎年／随時（レコードごとに `freshness` を保持） |
+| `sites.json`／`site_schema.json` | サイトの固定的な諸元（名称・所在地・標高・指定・エリア区分・見どころ・コース・来訪者数）。現在は SITE-0004（獅子ヶ鼻湿原）のみ | `15`・`04` | 固定／数年 |
+| `facilities.json`／`facility_schema.json` | サイト内の設備（管理棟・トイレ・駐車場・売店・水場・ベンチ・電波・バリアフリー） | `15` 3章 | 数年 |
+| `transport.json`／`transport_schema.json` | 二次交通（乗合タクシーの運行期間・予約条件・便・運賃・運休） | `15` 2.2・`10` 5章 | 毎年 |
+| `notices.json`／`notice_schema.json` | **随時情報**（木道通行止め・クマ・火山・県道冬期閉鎖・紅葉・行事）。`status`・`checked_at`・`recheck`・`check_url` を持つ | `15` 10章 | 随時 |
+| `operators.json`／`operator_schema.json` | 事業者・機関と**連絡先（電話番号・受付時間）の唯一の置き場** | `15` 11.3・`10`・`11` | 数年 |
 | `README.md` | 本ファイル | ― | ― |
+
+**値の記録形式（sites〜operators 共通）**：変わりうる値は `{"value", "verified_at", "valid_until", "freshness", "confidence", "sources"}` の形で持ちます（`TrackedValue`）。`confidence` は 12編0.4 の5状態、`sources` は出典ID（［S番号］＝14編の台帳、［N編-番号］＝各編「## 出典」のラベル）です。15編の電話番号・設備・二次交通・現況は、これらから `tools/render_data_views.py` が生成する「データ表示ブロック」として載っています（手で編集しない）。
 
 ### `activities_seed.json` の構造
 
@@ -158,7 +165,14 @@ ACT-0132・ACT-0407 の `notes` はこれらの存在を記録していますが
 | OPR-0030 | 秋田県（鉾立ビジターセンター設置者） |
 | OPR-0031 | 環境省（猛禽類保護センター） |
 
-欠番の OPR-0006 / OPR-0013 は、12編で言及のある由利本荘市観光協会・株式会社象潟合同交通のために予約しています（本シードのレコードでは参照していません）。
+欠番の OPR-0006 は、12編で言及のある由利本荘市観光協会のために予約しています。
+
+`operators.json` で追加・使用を始めた ID（`activities_seed.json` のレコードでは参照していません）：
+
+| ID | 事業者 |
+| --- | --- |
+| OPR-0013 | 株式会社象潟合同交通（予約済みだった番号を使用） |
+| OPR-0032 | 林野庁 東北森林管理局 由利森林管理署 |
 
 ### Site（`SITE-`）
 
@@ -195,6 +209,10 @@ ACT-0132・ACT-0407 の `notes` はこれらの存在を記録していますが
 
 欠番（SITE-0012 / SITE-0018 / SITE-0019）は玉簾の滝・高瀬峡・三崎公園のために予約しています。
 
+### Contact・Facility・Transport・Notice（`CNT-`／`FAC-`／`TRN-`／`NTC-`）
+
+`operators.json`・`facilities.json`・`transport.json`・`notices.json` の各レコードのIDです。一覧は各ファイルを正本とし、ここには採番規則だけを記します：4桁の連番、欠番は再利用しない。`tools/validate_data.py` が重複と参照切れを検査します。
+
 ### Route（`RTE-`）
 
 | ID | ルート |
@@ -214,6 +232,17 @@ RTE-0002 は吹浦口（大平）のために予約しています。
 12編 3章の `GATE-*` と、11編 6章の `BIZ-` / `PARK-` / `SAFE-` / `CONS-` を参照しています。これらは Markdown 側にルール本文があるため、ダングリング参照ではありません。
 
 ## 6. 更新手順
+
+### 6.0 サイト・設備・交通・随時情報・連絡先（2026年9月追加分）
+
+```bash
+cd chokai_knowledge
+python3 tools/validate_data.py            # スキーマ・ID重複・参照・出典ID・鮮度（要 jsonschema）
+python3 tools/render_data_views.py        # 15編のデータ表示ブロックを再生成（--check で差分検出）
+python3 tools/check_knowledge.py          # HANDOVER 5章の実測値＋T3/T4の完了条件
+```
+
+値を変えるときは JSON を直し、`verified_at`（確認日）・`valid_until`（有効期限）・`sources` を更新してから、上の3本を順に実行します。随時情報（`notices.json`）は `checked_at` を更新します。
 
 ### 6.1 どの編を見て何を直すか
 
@@ -247,7 +276,7 @@ RTE-0002 は吹浦口（大平）のために予約しています。
 ### 6.4 検証
 
 ```bash
-cd /Users/haruka/knowledges/chokai_knowledge
+cd chokai_knowledge
 python3 -c "import json,jsonschema;s=json.load(open('data/activity_schema.json'));d=json.load(open('data/activities_seed.json'));[jsonschema.validate(a,s) for a in d['activities']];print('OK',len(d['activities']))"
 ```
 
