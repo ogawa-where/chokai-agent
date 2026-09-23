@@ -12,7 +12,7 @@
 
 使い方（backend の venv で実行する）:
 
-    EMBED_DEVICE=cpu VLLM_MODEL=Qwen/Qwen3-30B-A3B-GPTQ-Int4 \\
+    EMBED_DEVICE=cpu VLLM_MODEL=cyankiwi/Qwen3.8-27B-AWQ-INT4 \\
       backend/.venv/bin/python eval/e2e_runner.py --limit 5 --run-name smoke
 
     backend/.venv/bin/python eval/e2e_runner.py --ids A01,B02,H01

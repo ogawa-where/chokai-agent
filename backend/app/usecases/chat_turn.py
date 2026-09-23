@@ -62,6 +62,13 @@ BUDGET_INSTRUCTION = (
 )
 ERROR_UNREACHABLE = "AIサーバーに接続できませんでした。しばらくしてからお試しください。"
 ERROR_GENERIC = "エラーが発生しました。もう一度お試しください。"
+# LLM が本文を1文字も返さずに終わったときの定型文（思考モデルが出力枠を推論で使い切る等）。
+# 無言で終わると「入ってよいか」等の安全の質問に答えないまま会話が止まるため、必ず何か返す
+EMPTY_ANSWER = (
+    "申し訳ありません、うまくお答えを作れませんでした。お手数ですが、もう一度質問してください。"
+    "安全に関わること（入山の可否・クマ・天候・火山）は、現地の掲示や管理者の指示、"
+    "最新の公式発表を優先してください。"
+)
 
 
 class TurnState(TypedDict, total=False):
@@ -109,10 +116,28 @@ def build_llm(settings: Settings):
         api_key=settings.vllm_api_key,
         model=settings.vllm_model,
         temperature=settings.llm_temperature,
+        top_p=settings.llm_top_p,
+        presence_penalty=settings.llm_presence_penalty,
         max_tokens=settings.llm_max_tokens,
         timeout=settings.llm_timeout_s,
         streaming=True,
+        extra_body=llm_extra_body(settings),
     )
+
+
+def llm_extra_body(settings: Settings) -> dict:
+    """vLLM 固有の生成パラメータ（OpenAI 標準にないもの）。
+
+    `chat_template_kwargs.enable_thinking` は Qwen3 系のチャットテンプレートが解釈する。
+    thinking を持たないモデルのテンプレートでは無視されるため、常に送ってよい。
+    """
+    body: dict[str, Any] = {
+        "top_k": settings.llm_top_k,
+        "chat_template_kwargs": {"enable_thinking": settings.llm_enable_thinking},
+    }
+    if settings.llm_enable_thinking and settings.llm_reasoning_effort:
+        body["reasoning_effort"] = settings.llm_reasoning_effort
+    return body
 
 
 # ---------------------------------------------------------------------------
@@ -572,6 +597,11 @@ async def stream_chat_turn(
             ),
         )
         return
+
+    if not "".join(answer).strip():
+        logger.warning("LLM の本文が空のままターンが終わったため定型文を返した")
+        answer.append(EMPTY_ANSWER)
+        yield _event("token", TokenEvent(text=EMPTY_ANSWER))
 
     state = final_state or {}
     yield _event(

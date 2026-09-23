@@ -9,7 +9,9 @@
 
 ## 1. 結論
 
-**採用: `cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit`**（MoE・非thinking・AWQ 4bit）
+> **2026-09-23 更新：既定モデルを `cyankiwi/Qwen3.8-27B-AWQ-INT4` に切り替えた（利用者決定）。§8 を参照。**以下の§1〜§7 は Stage 1 時点（2026-08）の選定記録。
+
+**採用（Stage 1）: `cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit`**（MoE・非thinking・AWQ 4bit）
 
 `backend/app/core/settings.py` の `vllm_model` 既定値をこの値に更新済み。
 
@@ -238,3 +240,46 @@ VLLM_HOST_IP=127.0.0.1 VLLM_USE_FLASHINFER_SAMPLER=0 \
 プロンプト改善時は**同じ `eval/e2e_runner.py` を同じ46問で回し、`a3b-2507-v2` を基準線として比較する**こと
 （`--run-name` を変えれば結果は上書きされない）。モデルを固定した状態での比較になるため、
 E1 0.893 / E4b 3/4 / ungrounded 3件 / 平均3.68s からの改善幅がそのままプロンプトの効果になる。
+
+
+---
+
+## 8. Qwen3.8-27B への切替（2026-09-23、利用者決定）
+
+**既定モデル：`cyankiwi/Qwen3.8-27B-AWQ-INT4`**（Qwen/Qwen3.8-27B の AWQ INT4 量子化。重み約21GB、Apache-2.0。原モデルの公開は2026年8月14日）。
+旧既定の Qwen3-30B-A3B-Instruct-2507 は `VLLM_MODEL=cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit` で戻せる（その場合 vLLM の `--tool-call-parser` は `hermes` に戻す）。
+
+### 8.1 vLLM の起動構成
+
+同じ GPU（RTX 3090 Ti 24GB）で稼働実績のある構成をそのまま採用した（`compose.yaml`・`make dev-vllm`）。
+
+| 引数 | 値 | 理由 |
+| --- | --- | --- |
+| `--max-model-len` | 16384 | backend の文脈予算（§ settings の `turn_context_budget_chars`）と同じ前提を保つ |
+| `--gpu-memory-utilization` | 0.95 | 重み21GBの残りで KV を確保（埋め込みは CPU なので GPU は vLLM 専有） |
+| `--kv-cache-dtype fp8` / `--enforce-eager` / `--max-num-seqs 4` | ― | 16k context を 24GB に載せるため |
+| `--language-model-only` | ― | 視覚エンコーダを載せない（本システムは文字のみ） |
+| `--reasoning-parser qwen3` | ― | テンプレートが `<think>` を開くため必須（無いと推論が本文に混ざる） |
+| `--tool-call-parser qwen3_coder` | ― | Qwen3.5 以降の tool_call 形式。hermes では解析できない |
+
+### 8.2 thinking は切る（backend 側）
+
+Qwen3.8 は **thinking が既定で ON**。backend はリクエストごとに `chat_template_kwargs.enable_thinking=false` を送る（`LLM_ENABLE_THINKING`、既定 false）。理由：
+
+- **thinking ON では空応答が出た。**推論トークンが `llm_max_tokens`（1536）を使い切り、本文が空のまま終わった（64問中2問、うち1問は安全の質問）。
+- **thinking OFF の方が速く、正解も多かった**（64問、15編を含む構成で 46→50問、平均37秒→25秒。`eval/results/2026-09-23-qwen38.md`）。§6 の Stage 1 の知見（thinking は接地の精度を上げない）とも一致する。
+- それでも空応答になった場合は、`EMPTY_ANSWER` の定型文を返す（無言で会話が止まらないようにする）。
+
+サンプリングは、温度だけ接地優先の 0.2 を維持し、`top_p=0.8`・`top_k=20` はモデルカードの非thinking推奨値に合わせた。カード推奨の `presence_penalty=1.5` は「言語混在」の副作用が記載されているため既定0（`LLM_PRESENCE_PENALTY` で変更可）。
+
+### 8.3 より新しいモデルの調査（2026-09-23時点）
+
+| モデル | 公開 | 規模 | 24GB 1枚で | 判断 |
+| --- | --- | --- | --- | --- |
+| **Qwen3.8-27B**（採用） | 2026-08-14 | dense 27B | ○（AWQ INT4 21GB） | 単一24GB GPUで動く最新・最上位の公開モデル |
+| Qwen3.8-Flash-Next | 2026-08 | MoE 125B＋N-gram埋め込み51B（活性6B） | ×（4bitでも約90GB超） | Qwen4 の先行版。GPU 1枚では不可。RAM 125GB への CPU オフロードは vLLM 構成外で、速度も見込めない |
+| Qwen3.8-2.4T-A95B | 2026-08-12 | MoE 2.4T | × | クラスタ向け |
+| Qwen3.8-Omni-Flash | 2026-09-18 | ― | ― | API のみ（重み非公開）。ローカル完結の要件に合わない |
+| Qwen3.6-27B / Gemma 4 31B・26B-A4B / Mistral Small 系 | 2026-04〜07 | 24〜31B | ○ | Qwen3.8-27B より古く、置き換える理由がない |
+
+**結論：2026年9月23日時点で、Qwen3.8-27B より新しく 24GB 1枚に載る公開モデルは見当たらない。**次の候補は Qwen4 の小型版（Flash-Next が「Qwen4 アーキテクチャの先行版」と位置づけられている）で、公開されたら同じ64問＋46問で比較する。
