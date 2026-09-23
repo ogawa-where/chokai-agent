@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/chokai/schema/facilities.schema.json",
+  "title": "Facilities",
+  "description": "サイト内の設備",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "facilities"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "generated_from": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "facilities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Item"
+      }
+    }
+  },
+  "$defs": {
+    "Item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "site_id",
+        "type",
+        "name",
+        "attributes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^FAC-[0-9]{4}$"
+        },
+        "site_id": {
+          "type": "string",
+          "pattern": "^SITE-[0-9]{4}$"
+        },
+        "type": {
+          "enum": [
+            "management_building",
+            "toilet",
+            "parking",
+            "shop",
+            "water",
+            "bench",
+            "mobile_signal",
+            "accessibility",
+            "other"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/TrackedValue"
+          }
+        },
+        "contact_id": {
+          "type": "string",
+          "pattern": "^CNT-[0-9]{4}$"
+        }
+      }
+    },
+    "TrackedValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "verified_at",
+        "valid_until",
+        "freshness",
+        "confidence",
+        "sources"
+      ],
+      "properties": {
+        "value": {
+          "description": "値。confidence=unverified のときは null 可"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "verified_at": {
+          "type": "string",
+          "format": "date",
+          "description": "その値を一次資料で確認した日"
+        },
+        "valid_until": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "値の有効期限（毎年・随時の値は必須の運用。固定・数年は null 可）"
+        },
+        "freshness": {
+          "type": "string",
+          "enum": [
+            "固定",
+            "数年",
+            "毎年",
+            "随時"
+          ]
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "reported",
+            "conflicting",
+            "unverified",
+            "not_applicable"
+          ],
+          "description": "12編0.4の5状態"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/SourceId"
+          }
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "SourceId": {
+      "type": "string",
+      "pattern": "^(S[0-9]+|N[0-9]{2}-[0-9]{2,3})$",
+      "description": "出典ID。S番号=14編の台帳、N編-番号=各編「## 出典」のラベル"
+    }
+  }
+}

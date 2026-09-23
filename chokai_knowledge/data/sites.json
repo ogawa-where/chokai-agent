@@ -1,0 +1,255 @@
+{
+  "schema_version": "1.0.0",
+  "generated_from": "15_獅子ヶ鼻湿原フィールドガイド.md（2026-09-23）ほか",
+  "description": "サイト（見どころ・拠点）の固定的な諸元。IDは data/README.md 5章の SITE- レジストリに従う。",
+  "sites": [
+    {
+      "id": "SITE-0004",
+      "name": {
+        "ja": "獅子ヶ鼻湿原",
+        "kana": "ししがはなしつげん",
+        "en": "Shishigahana Wetland"
+      },
+      "aliases": [
+        "中島台レクリエーションの森",
+        "鳥海自然休養林 中島台地区",
+        "獅子ケ鼻湿原",
+        "Shishigahana Wetland, Nakajimadai"
+      ],
+      "address": {
+        "value": "秋田県にかほ市象潟町横岡字中島岱（国有林）",
+        "verified_at": "2026-09-23",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "confirmed",
+        "sources": [
+          "N04-24"
+        ]
+      },
+      "elevation": {
+        "value": "平均約550m。出つぼ周辺の湧水群は540〜570m付近",
+        "verified_at": "2026-09-23",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "confirmed",
+        "sources": [
+          "N15-01"
+        ]
+      },
+      "designations": [
+        {
+          "value": {
+            "name": "国指定天然記念物「鳥海山獅子ヶ鼻湿原植物群落及び新山溶岩流末端崖と湧水群」",
+            "date": "2001-01-29",
+            "area_ha": 26.11
+          },
+          "verified_at": "2026-09-23",
+          "valid_until": null,
+          "freshness": "固定",
+          "confidence": "confirmed",
+          "sources": [
+            "S22",
+            "N04-24"
+          ]
+        },
+        {
+          "value": {
+            "name": "鳥海国定公園（指定地全域が第3種特別地域）"
+          },
+          "verified_at": "2026-09-23",
+          "valid_until": null,
+          "freshness": "固定",
+          "confidence": "confirmed",
+          "sources": [
+            "N15-02"
+          ]
+        },
+        {
+          "value": {
+            "name": "獅子ヶ鼻湿原希少個体群保護林（林野庁）",
+            "area_ha": 26.11
+          },
+          "verified_at": "2026-09-23",
+          "valid_until": null,
+          "freshness": "固定",
+          "confidence": "confirmed",
+          "sources": [
+            "N04-37"
+          ]
+        },
+        {
+          "value": {
+            "name": "日本蘚苔類学会「日本の貴重なコケの森」第5号",
+            "date": "2007-08-04"
+          },
+          "verified_at": "2026-09-23",
+          "valid_until": null,
+          "freshness": "固定",
+          "confidence": "confirmed",
+          "sources": [
+            "N04-40"
+          ]
+        },
+        {
+          "value": {
+            "name": "環境省「平成の名水百選」（出つぼ）",
+            "date": "2008-06"
+          },
+          "verified_at": "2026-09-23",
+          "valid_until": null,
+          "freshness": "固定",
+          "confidence": "confirmed",
+          "sources": [
+            "N04-30"
+          ]
+        }
+      ],
+      "management": {
+        "value": {
+          "owner": "国（農林水産省）",
+          "custodian": "にかほ市",
+          "on_site": "管理棟に市（商工観光部観光課）が管理人を置き、見回り等の日常管理を行う"
+        },
+        "verified_at": "2026-09-23",
+        "valid_until": null,
+        "freshness": "数年",
+        "confidence": "confirmed",
+        "sources": [
+          "N04-24",
+          "N15-02"
+        ]
+      },
+      "areas": {
+        "value": [
+          {
+            "code": "A",
+            "label": "溶岩流末端崖・ブナ林エリア（指定地南側）",
+            "highlights": [
+              "溶岩流末端崖",
+              "あがりこ状のブナ・ミズナラ"
+            ],
+            "designated": true
+          },
+          {
+            "code": "B",
+            "label": "湿地・湧水エリア",
+            "highlights": [
+              "出つぼ",
+              "鳥海マリモ群落観察ポイント（デッキ式木道）"
+            ],
+            "designated": true
+          },
+          {
+            "code": "C",
+            "label": "指定地内の遊歩道・観察場所（約1.7km）",
+            "highlights": [
+              "案内板・誘導標識"
+            ],
+            "designated": true
+          },
+          {
+            "code": "D",
+            "label": "指定地外：駐車場・管理棟から指定地までの遊歩道",
+            "highlights": [
+              "あがりこ大王",
+              "あがりこ女王",
+              "燭台ブナ",
+              "炭焼き窯跡"
+            ],
+            "designated": false
+          }
+        ],
+        "verified_at": "2026-09-23",
+        "valid_until": null,
+        "freshness": "数年",
+        "confidence": "confirmed",
+        "sources": [
+          "N15-02"
+        ]
+      },
+      "highlights": [
+        "溶岩流末端崖",
+        "出つぼ",
+        "鳥海マリモ",
+        "ミズゴケと湿原のコケ",
+        "あがりこ大王",
+        "あがりこ女王",
+        "燭台ブナ",
+        "炭焼き窯跡",
+        "鋸歯葉のブナ"
+      ],
+      "courses": [
+        {
+          "value": {
+            "name": "フルコース（駐車場・管理棟から周回、指定地外を含む）",
+            "distance_km": 5.08,
+            "duration_min": 140
+          },
+          "verified_at": "2026-09-23",
+          "valid_until": null,
+          "freshness": "数年",
+          "confidence": "confirmed",
+          "sources": [
+            "N15-05",
+            "N15-11"
+          ],
+          "note": "ジオパーク公式は「一周約5km、ほとんど木道」"
+        },
+        {
+          "value": {
+            "name": "指定地内の周回遊歩道（東北電力管理道路を一部含む）",
+            "distance_km": 1.7
+          },
+          "verified_at": "2026-09-23",
+          "valid_until": null,
+          "freshness": "数年",
+          "confidence": "confirmed",
+          "sources": [
+            "N15-02"
+          ],
+          "note": "フルコースとの対応関係を明記した一次資料はない"
+        }
+      ],
+      "difficulty": {
+        "value": "L2",
+        "verified_at": "2026-09-23",
+        "valid_until": null,
+        "freshness": "数年",
+        "confidence": "confirmed",
+        "sources": [
+          "N15-01"
+        ],
+        "note": "08編0.4の区分（未舗装の遊歩道、2〜3時間、トレッキングシューズ推奨）"
+      },
+      "visitors": {
+        "value": [
+          {
+            "year": 2013,
+            "persons": 53581
+          },
+          {
+            "year": 2018,
+            "persons": 22279
+          },
+          {
+            "year": 2023,
+            "persons": 9116
+          }
+        ],
+        "verified_at": "2026-09-23",
+        "valid_until": null,
+        "freshness": "毎年",
+        "confidence": "confirmed",
+        "sources": [
+          "N15-02"
+        ],
+        "note": "秋田県観光統計（中島台レクリエーションの森）。保存活用計画書は「年間約10,000人」とする"
+      },
+      "emergency": {
+        "fire_ambulance": "119",
+        "police": "110",
+        "on_site_contact_id": "CNT-0002"
+      }
+    }
+  ]
+}

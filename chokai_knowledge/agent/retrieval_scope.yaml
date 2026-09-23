@@ -1,0 +1,45 @@
+# 獅子ヶ鼻湿原 現地案内エージェントの検索対象（HANDOVER T2）
+# パスは chokai_knowledge/ からの相対パス。include の順は検索結果が同点のときの優先順。
+# 体験提案エージェント（backend の既定コーパス 01〜12編）とは別の設定であることに注意。
+
+agent: shishigahana_field_guide
+system_prompt: agent/system_prompt_shishigahana.md
+
+include:
+  - 15_獅子ヶ鼻湿原フィールドガイド.md   # 最優先。data/ の値は本編のデータ表示ブロックとして載っている
+  - 04_主要景勝地.md                     # 獅子ヶ鼻湿原の節
+  - 06_水環境と湧水.md
+  - 03_動植物生態系.md
+  - 02_地形地質.md
+  - 07_保全管理と防災・利用ルール.md
+  - 08_体験アクティビティ総覧.md
+  - 09_年間カレンダーと運行営業期間.md
+  - 10_事業者ガイド受入体制.md
+  - 11_アクティビティ運営の法規制と安全管理.md
+
+# 構造化データ（検索ではなく参照・生成に使う。値の正本）
+data:
+  - data/sites.json
+  - data/facilities.json
+  - data/transport.json
+  - data/notices.json        # 随時情報。checked_at が古ければ「最新を確認」と答える
+  - data/operators.json      # 電話番号・受付時間の唯一の置き場
+
+exclude:
+  - 01_公園概要.md                                  # 公園全体の制度・統計（現地案内では使わない）
+  - 05_歴史文化観光.md                              # 登山・信仰（獅子ヶ鼻湿原の記述なし）
+  - 12_提案システムのデータモデルと推奨ロジック.md   # 実装者向け
+  - 13_既存素材の検証メモ.md                        # 内部の検証記録・未検証原文（9章は誤りを含む。絶対に入れない）
+  - 14_文献サーベイと出典台帳.md                    # 内部の採否記録（出典IDの解決にだけ使う）
+  - README.md
+  - CHANGELOG.md
+  - HANDOVER_ナレッジ整備計画.md
+  - agent/
+  - tools/
+  - data/*_schema.json
+  - data/README.md
+
+# 出典IDの解決（回答に URL を添えるとき）
+source_resolution:
+  ledger: 14_文献サーベイと出典台帳.md   # ［S番号］
+  per_doc: "各編の「## 出典」"            # ［N編-番号］
