@@ -29,7 +29,7 @@ flowchart LR
         IDX[("C4チャンク 1,419件<br/>密行列+疎重み インメモリ")]
         DENSE["ruri-v3-310m (密)"]
         SPARSE["bge-m3 (疎)"]
-        RERANK["bge-reranker-v2-m3<br/>単機:off / 2台:on"]
+        RERANK["ruri-v3-reranker-310m<br/>単機:off / 2台:on"]
     end
 
     KB[("chokai_knowledge/<br/>Markdown 01〜12編")]
@@ -119,7 +119,7 @@ flowchart TD
     DS --> RRF["RRF融合 (k=60)"]
     SS --> RRF
     RRF --> RR{"再ランク<br/>プロファイル"}
-    RR -->|"on 2台構成"| CE["bge-reranker-v2-m3<br/>top-20のみ並べ直し"]
+    RR -->|"on 2台構成"| CE["ruri-v3-reranker-310m<br/>top-20のみ並べ直し"]
     RR -->|"off 単機"| TH
     CE --> TH{"閾値判定<br/>密スコア(融合前)が0.85未満か"}
     TH -->|"全件閾値未満"| NH["no_hit: true<br/>suggestion: grepへの切替提案"]
@@ -137,7 +137,7 @@ flowchart LR
     CH --> BC["見出しパンくず前置<br/>【doc > h2 > h3】"]
     BC --> ED["密埋め込み (ruri)<br/>+ 疎重み (bge-m3)"]
     ED --> CACHE[("キャッシュ<br/>密行列 約6MB + 疎重み")]
-    AL[("aliases.json<br/>30キー43別称")] -.-> GK2["grep_knowledge<br/>0件時に自動展開"]
+    AL[("aliases.json<br/>30キー43別称")] -.-> GK2["grep_knowledge<br/>別称を常に正式表記へ展開"]
 ```
 
 ## 6. 決定事項レジスタ（要点）
@@ -151,6 +151,7 @@ flowchart LR
 | R8 | ツール併用=フォールバック＋LLM判断の併用可。常時両方は不採用 | 03 §3 |
 | R9 | 適応的停止＋二重予算（6回/12,000字）＋戦略ラダー＋重複排除 | 03 §3 |
 | R1/R3/R4 | top_k=5 / 閾値0.85 / 上限6回 = **初期値**（E2Eで調整する調整弁） | 03 §6 |
+| R12 | 技術選定の見直し=構成据え置き。再ランカーを ruri-v3-reranker-310m へ、grep 別称展開を常時化 | 03 §6、docs/10・11 |
 
 ## 7. 残作業（自律実行可能）
 
