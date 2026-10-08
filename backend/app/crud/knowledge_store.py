@@ -261,7 +261,7 @@ class SparseEmbedder:
 
 
 class Reranker:
-    """bge-reranker-v2-m3（CrossEncoder）。既定 off（03編 §1.2）。"""
+    """ruri-v3-reranker-310m（CrossEncoder）。既定 off（03編 §1.2、R12で bge から差し替え）。"""
 
     def __init__(self, settings: Settings):
         from sentence_transformers import CrossEncoder
@@ -539,36 +539,80 @@ class KnowledgeStore:
                 self._lines.append(_LineEntry(sec.doc, hp, line, block_of[i]))
 
     def grep(self, pattern: str, max_matches: int | None = None) -> GrepResult:
-        """リテラル部分一致（03編 §2.2）。0件時はエイリアス辞書で正式表記へ展開して再検索。"""
+        """リテラル部分一致（03編 §2.2）。別称を含むときは常に正式表記へ展開し、両方で検索する。
+
+        R12（2026-10-08）: 旧仕様は「0件時のみ」展開だったため、別称がコーパスに1件でも
+        実在すると展開されなかった（例: 「滝ノ小屋」は路線名「湯ノ台滝ノ小屋線」として実在）。
+        常時展開に改め、正式表記のヒットを先に、原表記のヒットを後に並べて重複を除く。
+        """
         limit = max_matches or self.settings.grep_max_matches_default
         limit = max(1, min(int(limit), self.settings.grep_max_matches_limit))
         pattern = (pattern or "").strip()
         if not pattern:
             return GrepResult(matches=[], total_matches=0, expanded_from=None)
 
-        matches, total = self._grep_raw(pattern, limit)
-        if total:
-            return GrepResult(matches=matches, total_matches=total, expanded_from=None)
+        expanded = self._expand_aliases(pattern)
+        if expanded is None:
+            hits = self._hit_lines(pattern)
+            return GrepResult(
+                matches=self._build_matches(hits, limit), total_matches=len(hits), expanded_from=None
+            )
 
-        for alias, canon in self._alias_pairs():
-            if alias in pattern and canon not in pattern:
-                expanded = pattern.replace(alias, canon)
-                matches, total = self._grep_raw(expanded, limit)
-                if total:
-                    return GrepResult(
-                        matches=matches,
-                        total_matches=total,
-                        expanded_from={"入力": pattern, "展開": expanded},
-                    )
-        return GrepResult(matches=[], total_matches=0, expanded_from=None)
+        canon_hits = self._hit_lines(expanded)
+        seen = {id(e) for e in canon_hits}
+        merged = canon_hits + [e for e in self._hit_lines(pattern) if id(e) not in seen]
+        return GrepResult(
+            matches=self._build_matches(merged, limit),
+            total_matches=len(merged),
+            # 正式表記側にヒットがあったときだけ展開を報告する（空振りの展開は伝えない）
+            expanded_from={"入力": pattern, "展開": expanded} if canon_hits else None,
+        )
+
+    def _expand_aliases(self, pattern: str) -> str | None:
+        """別称を正式表記に置き換えた文字列を返す。置き換えが無ければ None。
+
+        正式表記と別称をまとめて長い順に1回走査し、先に当たった表層形が勝つ（最長一致）。
+        正式表記が当たった区間はそのまま残す。これで次の2つを両立する:
+          - 正式名称「湯の台温泉 鳥海山荘」の内部の別称「湯の台」（→湯ノ台）を壊さない
+          - 別称「湯の台温泉鳥海山荘」の内部の正式表記「鳥海山」に邪魔されず全体を置き換える
+        同じ長さなら正式表記を優先する（置き換えない側に倒す）。
+        """
+        forms: list[tuple[str, str | None]] = [(c, None) for c in self.aliases]
+        forms += [(a, c) for a, c in self._alias_pairs()]
+        forms.sort(key=lambda f: (-len(f[0]), f[1] is not None))
+
+        taken = [False] * len(pattern)
+        spans: list[tuple[int, int, str]] = []
+        for surface, canon in forms:
+            start = pattern.find(surface)
+            while start >= 0:
+                end = start + len(surface)
+                if not any(taken[start:end]):
+                    for i in range(start, end):
+                        taken[i] = True
+                    if canon is not None:
+                        spans.append((start, end, canon))
+                start = pattern.find(surface, start + 1)
+        if not spans:
+            return None
+
+        out, pos = [], 0
+        for start, end, canon in sorted(spans):
+            out.append(pattern[pos:start])
+            out.append(canon)
+            pos = end
+        out.append(pattern[pos:])
+        return "".join(out)
 
     def _alias_pairs(self) -> list[tuple[str, str]]:
         """(別称, 正式表記) を長い別称から順に。最長一致優先。"""
         pairs = [(a, canon) for canon, aliases in self.aliases.items() for a in aliases]
         return sorted(pairs, key=lambda p: -len(p[0]))
 
-    def _grep_raw(self, pattern: str, limit: int) -> tuple[list[GrepMatch], int]:
-        hit_lines = [e for e in self._lines if pattern in e.text]
+    def _hit_lines(self, pattern: str) -> list[_LineEntry]:
+        return [e for e in self._lines if pattern in e.text]
+
+    def _build_matches(self, hit_lines: list[_LineEntry], limit: int) -> list[GrepMatch]:
         per_doc: dict[str, int] = {}
         for e in hit_lines:
             per_doc[e.doc] = per_doc.get(e.doc, 0) + 1
@@ -589,7 +633,7 @@ class KnowledgeStore:
                     match_count_in_doc=per_doc[e.doc],
                 )
             )
-        return matches, len(hit_lines)
+        return matches
 
 
 # ---------------------------------------------------------------------------

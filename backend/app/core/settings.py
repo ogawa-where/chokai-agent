@@ -34,7 +34,8 @@ class Settings(BaseSettings):
     dense_query_prefix: str = "検索クエリ: "
     dense_doc_prefix: str = "検索文書: "
     sparse_model: str = "BAAI/bge-m3"
-    reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    # R12: bge-reranker-v2-m3 から差し替え。JQaRA 1,667問で nDCG@10 0.673→0.869、568M→315M
+    reranker_model: str = "cl-nagoya/ruri-v3-reranker-310m"
     # 単機構成では cpu（GPUは LLM が使う。03編 §1.2）。検索専用サーバー時は cuda
     embed_device: str = "cpu"
     embed_batch_size: int = 32
