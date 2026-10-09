@@ -20,7 +20,7 @@ HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
              models--BAAI--bge-m3
 
 .PHONY: help up down restart ps logs logs-vllm logs-backend logs-frontend build \
-        doctor test test-backend test-frontend eval \
+        doctor test test-backend test-frontend eval index \
         dev-vllm dev-backend dev-frontend
 
 help: ## ターゲット一覧を表示する
@@ -121,6 +121,20 @@ eval: ## E2E評価を実行する（例: make eval RUN=v8。vLLM はコンテナ
 	@test -n "$(RUN)" || { echo "使い方: make eval RUN=<ラン名>"; exit 1; }
 	VLLM_BASE_URL=http://localhost:8000/v1 EMBED_DEVICE=cpu \
 		backend/.venv/bin/python eval/e2e_runner.py --run-name $(RUN)
+
+index: ## 検索インデックスを GPU で作り直す（ナレッジ更新後に。vLLM を一時停止→構築→再開。FORCE=1 で強制）
+	@test -x backend/.venv/bin/python || { echo "backend/.venv が無い。cd backend && uv sync を先に実行する"; exit 1; }
+	@echo "==> vLLM を一時停止して GPU を空ける"
+	$(COMPOSE) stop vllm
+	@echo "==> インデックス構築（GPU）"
+	@cd backend && EMBED_DEVICE=cuda .venv/bin/python -m app.core.build_index $(if $(FORCE),--force,); \
+		status=$$?; cd ..; \
+		echo "==> vLLM を再開し、backend に新しいインデックスを読み込ませる（構築の成否に関わらず実行）"; \
+		$(COMPOSE) start vllm; \
+		$(COMPOSE) restart backend; \
+		$(COMPOSE) up -d --wait --wait-timeout $(WAIT_TIMEOUT) vllm backend >/dev/null \
+			&& echo "==> 再開完了" || echo "!! 再開の確認に失敗。make ps で状態を見る"; \
+		exit $$status
 
 # --- 開発用のホスト起動（docs/08_eval_report.md §7 相当） --------------------
 

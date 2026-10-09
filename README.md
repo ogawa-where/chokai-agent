@@ -61,6 +61,7 @@ make up
 | `make doctor` | 前提診断（docker 権限・nvidia-ctk・GPU コンテナ疎通・HF キャッシュ・ポート） |
 | `make test` | backend pytest（fast）＋ frontend vitest（ホストの venv / node_modules で実行） |
 | `make eval RUN=<名前>` | 46問 E2E 評価（ホストの `backend/.venv`、vLLM はコンテナのものを使う） |
+| `make index` | ナレッジ更新後に検索インデックスを GPU で作り直す（vLLM を一時停止→数分で構築→再開。CPU だと約20分）。`FORCE=1` で強制再構築 |
 | `make dev-vllm` / `dev-backend` / `dev-frontend` | Docker を使わないホスト起動（開発用） |
 
 ## 手動起動（Docker を使わない）
