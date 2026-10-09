@@ -293,8 +293,14 @@ async def run_question(question: dict, stream: StreamFn, *,
     error: str | None = None
     timed_out = False
 
+    # 体感速度の計測用: 最初のツール呼び出しと、最初の回答トークンが届いた時刻（開始からの秒）
+    first_at: dict[str, float] = {}
+
     async def consume() -> None:
         async for event in stream(messages):
+            name = event.get("event")
+            if name in ("tool_start", "token") and name not in first_at:
+                first_at[name] = time.monotonic() - started
             events.append(event)
 
     started = time.monotonic()
@@ -331,6 +337,8 @@ async def run_question(question: dict, stream: StreamFn, *,
         "timeout": timed_out,
         "error": error,
         "elapsed_s": round(elapsed, 2),
+        "first_tool_s": round(first_at["tool_start"], 2) if "tool_start" in first_at else None,
+        "first_token_s": round(first_at["token"], 2) if "token" in first_at else None,
     }
 
 
