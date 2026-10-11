@@ -106,52 +106,144 @@ def _md(today: Date, month: int, day: int) -> Date | None:
     return None
 
 
+_KANJI_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+
+
+def _kanji_to_int(k: str) -> int:
+    if "十" not in k:
+        return _KANJI_NUM[k]
+    hi, _, lo = k.partition("十")
+    return (_KANJI_NUM[hi] if hi else 1) * 10 + (_KANJI_NUM[lo] if lo else 0)
+
+
+_KANJI_MD = re.compile(r"(?<=第)[一二三四五]|(?:[一二三]?十[一二三四五六七八九]?|[一二三四五六七八九])(?=月|日(?!本))")
+
+
+def _normalize(text: str) -> str:
+    t = unicodedata.normalize("NFKC", text).strip()
+    t = re.sub(r"\s+", "", t)
+    # 漢数字の月・日・第◯（「一月の第三土曜」）
+    return _KANJI_MD.sub(lambda m: str(_kanji_to_int(m.group(0))), t)
+
+
+def _nth_weekday(year: int, month: int, nth: int, wd: int) -> Date | None:
+    first = Date(year, month, 1)
+    d = first + timedelta(days=(wd - first.weekday()) % 7 + 7 * (nth - 1))
+    return d if d.month == month else None
+
+
+def _month_of(word: str, today: Date) -> tuple[int, int] | None:
+    """「1月」「今月」「来月」「再来月」→（年, 月）。数字の月は今日より前なら来年（日まで見て決める）。"""
+    if word == "今月":
+        return today.year, today.month
+    if word in ("来月", "再来月"):
+        k = today.month - 1 + (1 if word == "来月" else 2)
+        return today.year + k // 12, k % 12 + 1
+    m = int(word.rstrip("月"))
+    return (today.year, m) if 1 <= m <= 12 else None
+
+
+_MONTH = r"(\d{1,2}月|今月|来月|再来月)"
+_YMD = re.compile(r"(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?")
+_MONTH_NTH = re.compile(r"(?:(\d{4})年|(来年)の?)?" + _MONTH + r"の?(?:第([1-5])(?:週目?)?の?|最初の)([月火水木金土日])曜(?:日)?")
+_MD = re.compile(r"(?:(来年)の?)?(?:(\d{1,2})月(\d{1,2})日|(?<![\d/])(\d{1,2})/(\d{1,2})(?![\d/]))")
+# 解けない（幅のある）日付の語句。これがあれば別の日付に読み替えず、日付を聞く
+_VAGUE = re.compile(
+    r"(?:\d{4}年)?" + _MONTH +
+    r"(?:の?(?:上旬|中旬|下旬|初旬|初め|はじめ|頭|末|終わり|半ば|中|ごろ|頃|週末|連休|土日|第[1-5]週目?|[月火水木金土日]曜日?))*"
+    r"|\d{4}年|来年|再来年|正月|お盆|ゴールデンウィーク|GW|年末|年始|夏休み|冬休み|春休み|連休|上旬|中旬|下旬"
+)
+_WEEKDAY = re.compile(r"(再来週|来週|今週|今度|次|この)?の?([月火水木金土日])曜")
+
+
+def find_date_phrases(text: str | None, today: Date) -> list[tuple[str, Date | None]]:
+    """発話の中の日付の語句と、解いた日付（解けない・幅のある語句は None）。
+
+    長い語句から順に取り出し、取り出した部分は伏せる。「1月の第3土曜」の中の「土曜」を
+    「今度の土曜」として別に拾わないため。並びは優先の順（日付の明示 → 月の第◯曜 → 月日 →
+    幅のある語句 → 今日・明日 → 曜日 → 週末）。
+    """
+    if not text:
+        return []
+    t = _normalize(text)
+    out: list[tuple[str, Date | None]] = []
+
+    def take(m: re.Match, d: Date | None) -> None:
+        nonlocal t
+        out.append((m.group(0), d))
+        t = t[: m.start()] + "＿" * (m.end() - m.start()) + t[m.end():]
+
+    for m in list(_YMD.finditer(t)):
+        try:
+            d = Date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            d = None
+        take(m, d)
+    for m in list(_MONTH_NTH.finditer(t)):
+        year, next_year, month, nth, wd = m.group(1), m.group(2), m.group(3), int(m.group(4) or 1), _WD[m.group(5)]
+        d = None
+        ym = _month_of(month, today)
+        if ym and (year or next_year):
+            ym = (int(year) if year else today.year + 1, ym[1]) if month[0].isdigit() else None
+            d = _nth_weekday(*ym, nth, wd) if ym else None
+        elif ym:
+            d = _nth_weekday(*ym, nth, wd)
+            if d is not None and d < today and month[0].isdigit():
+                d = _nth_weekday(ym[0] + 1, ym[1], nth, wd)
+        if d is not None and d < today:
+            d = None  # 今月の第1土曜が過ぎている、など
+        take(m, d)
+    for m in list(_MD.finditer(t)):
+        mo, dd = (m.group(2), m.group(3)) if m.group(2) else (m.group(4), m.group(5))
+        if m.group(1):  # 来年の1月16日
+            try:
+                d = Date(today.year + 1, int(mo), int(dd))
+            except ValueError:
+                d = None
+        else:
+            d = _md(today, int(mo), int(dd))
+        take(m, d)
+    for m in list(_VAGUE.finditer(t)):
+        take(m, None)
+    for word, n in sorted(_REL.items(), key=lambda x: -len(x[0])):
+        for m in list(re.finditer(re.escape(word), t)):
+            take(m, today + timedelta(days=n))
+    for m in list(_WEEKDAY.finditer(t)):
+        prefix, wd = m.group(1), _WD[m.group(2)]
+        monday = today - timedelta(days=today.weekday())
+        if prefix == "来週":
+            d = monday + timedelta(days=7 + wd)
+        elif prefix == "再来週":
+            d = monday + timedelta(days=14 + wd)
+        elif prefix in ("今週", "この"):
+            d = monday + timedelta(days=wd)
+            d = d if d >= today else _next_weekday(today, wd, include_today=False)
+        elif prefix in ("今度", "次"):
+            d = _next_weekday(today, wd, include_today=False)
+        else:
+            d = _next_weekday(today, wd, include_today=True)
+        take(m, d)
+    for m in list(re.finditer("週末", t)):
+        take(m, _next_weekday(today, 5, include_today=True))
+    return out
+
+
 def parse_date_text(text: str | None, today: Date) -> Date | None:
     """発話の日付の語句を日付にする。解けなければ None（日付だけを聞く：§3.2 #1）。
 
     解くもの: 今日／明日／明後日、（今度の・次の・この・今週の・来週の・再来週の）◯曜（日）、週末、
-    M月D日、M/D、YYYY-MM-DD、YYYY/M/D、YYYY年M月D日。
+    M月D日、M/D、YYYY-MM-DD、YYYY/M/D、YYYY年M月D日、M月（の）第K◯曜（今月・来月・再来月も）。
     - 「今度の・次の◯曜」は今日より後の最初の◯曜（今日が◯曜なら1週間後）
     - 「この・今週の◯曜」は今週（月曜始まり）の◯曜。過ぎていれば次の◯曜
     - 「◯曜」だけなら今日を含めて最初の◯曜
     - 「来週の◯曜」は次の週（月曜始まり）の◯曜
+    - 月の語句（M月・来月）は今日より前なら来年。「1月中旬」「来月の土曜」「2月30日」のように
+      解けない語句が1つでもあれば None。中の「土曜」などを拾って別の日にしない（ライブ試験の誤り）
     """
-    if not text:
+    found = find_date_phrases(text, today)
+    if not found or any(d is None for _, d in found):
         return None
-    t = unicodedata.normalize("NFKC", text).strip()
-    t = re.sub(r"\s+", "", t)
-
-    m = re.search(r"(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?", t)
-    if m:
-        try:
-            return Date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        except ValueError:
-            return None
-    m = re.search(r"(\d{1,2})月(\d{1,2})日", t) or re.search(r"(?<!\d)(\d{1,2})/(\d{1,2})(?!\d)", t)
-    if m:
-        return _md(today, int(m.group(1)), int(m.group(2)))
-
-    for word, n in sorted(_REL.items(), key=lambda x: -len(x[0])):
-        if word in t:
-            return today + timedelta(days=n)
-
-    m = re.search(r"(再来週|来週|今週|今度|次|この)?の?([月火水木金土日])曜", t)
-    if m:
-        prefix, wd = m.group(1), _WD[m.group(2)]
-        monday = today - timedelta(days=today.weekday())
-        if prefix == "来週":
-            return monday + timedelta(days=7 + wd)
-        if prefix == "再来週":
-            return monday + timedelta(days=14 + wd)
-        if prefix in ("今週", "この"):
-            d = monday + timedelta(days=wd)
-            return d if d >= today else _next_weekday(today, wd, include_today=False)
-        if prefix in ("今度", "次"):
-            return _next_weekday(today, wd, include_today=False)
-        return _next_weekday(today, wd, include_today=True)
-    if "週末" in t:
-        return _next_weekday(today, 5, include_today=True)
-    return None
+    return found[0][1]
 
 
 def date_chip_candidates(today: Date) -> list[tuple[str, Date]]:

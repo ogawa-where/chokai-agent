@@ -83,3 +83,28 @@ def test_fallback_texts(payload):
     assert text.startswith("10月18日（日）、") and "つの体験を組みました" in text
     need = payload.model_copy(update={"status": "need_date", "date": None, "slots": []})
     assert "行く日を教えてください" in fallback_text(need)
+
+
+# --- ライブ試験で見逃した書き方 ---------------------------------------------------
+
+
+@pytest.mark.parametrize("text,kind", [
+    ("条件を変えて、もう一度 `plan_day` を呼び直します。", "tool_name"),
+    ("条件を変えて、もう一度 `plan_day` を呼び直します。", "markup"),
+    ("条件を変えて、もう一度 `plan_day` を呼び直します。", "promise"),
+    ("search_knowledge で調べた結果です。", "tool_name"),
+    ("少々お待ちください。", "promise"),
+    ("改めて検索してお伝えします。", "promise"),
+    ("車椅子でも行けるコースです。", "access_claim"),
+    ("車いす対応の木道です。", "access_claim"),
+    ("車椅子で回せる範囲に絞っています。", "access_claim"),  # ライブ試験の実例
+    ("犬も一緒に入れます。", "access_claim"),
+    ("ペット連れでも大丈夫な場所です。", "access_claim"),
+])
+def test_tool_names_promises_and_access_claims_are_violations(data, payload, text, kind):
+    assert kind in check_answer(text, payload, data=data).kinds
+
+
+def test_past_tense_rebuild_is_not_a_promise(data, payload):
+    res = check_answer(f"車なしで組み直しました。「{first_title(payload)}」がおすすめです。", payload, data=data)
+    assert "promise" not in res.kinds and "access_claim" not in res.kinds

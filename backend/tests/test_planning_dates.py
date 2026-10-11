@@ -82,3 +82,31 @@ def test_date_chips_are_unique_and_upcoming():
     assert days == [Date(2026, 10, 11), Date(2026, 10, 12), Date(2026, 10, 17), Date(2026, 10, 18)]
     sat = date_chip_candidates(Date(2026, 10, 16))  # 金曜: 明日＝土曜は1つにまとめる
     assert [l for l, _ in sat] == ["今日", "明日", "今度の日曜"]
+
+
+# --- 月の語句（ライブ試験:「1月の第3土曜」が「今度の土曜」になった） ----------------
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("1月の第3土曜に家族で雪遊びをしたい", Date(2027, 1, 16)),  # 過ぎた月は来年
+    ("1月第3土曜", Date(2027, 1, 16)),
+    ("一月の第三土曜日", Date(2027, 1, 16)),
+    ("11月の第1日曜", Date(2026, 11, 1)),
+    ("来月の第2日曜", Date(2026, 11, 8)),
+    ("今月の第3土曜", Date(2026, 10, 17)),
+    ("来年の1月の第3土曜", Date(2027, 1, 16)),
+    ("2027年1月の第3土曜", Date(2027, 1, 16)),
+    ("来年の1月16日", Date(2027, 1, 16)),
+    ("十月十八日", Date(2026, 10, 18)),
+])
+def test_month_expressions(text, expected):
+    assert parse_date_text(text, SUN) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "1月中旬に雪遊び", "11月上旬", "来月の土曜", "来月", "今月の第1土曜",  # 第1土曜（10/3）は過ぎた
+    "1月の第6土曜", "1月の土曜に", "GWに", "来年の夏休み", "1月中旬の土曜",
+])
+def test_vague_month_expressions_never_fall_back_to_another_date(text):
+    """月の語句が解けなければ、中の「土曜」などを拾って別の日にしない（日付を聞く）。"""
+    assert parse_date_text(text, SUN) is None
