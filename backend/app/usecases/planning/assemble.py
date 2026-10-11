@@ -140,6 +140,31 @@ def _finalize(items: list[Item], ctx: PlanContext, mode: str) -> float:
     return total
 
 
+LIKED_MIN = 1.0  # ［仮説］この平均以上の関心を「好み」として一致を数える
+SECONDARY_MATCH = 0.3  # ［仮説］副タグの一致の数え方（主タグの一致1件が、副タグ2件に勝つように）
+
+
+def pref_match(items: list[Item], ctx: PlanContext) -> float:
+    """好みの一致の量（docs/21 §5.2 追記）。好みの関心に合う体験を、枠の重みつきで数える。
+
+    合計点だけで比べると、短い体験が多い地域が、好みにぴったり合う体験の地域に勝ってしまう
+    （10/18・湿原が好きでも遊佐の4件が選ばれた）。嗜好を踏まえた企画が肝（要件 §6）なので、
+    好みの一致を合計点より先に比べる。副タグの一致は SECONDARY_MATCH として数える。
+    """
+    liked = {t: i.mean for t, i in ctx.interests.items() if i.mean >= LIKED_MIN and not i.avoid}
+    if not liked:
+        return 0.0
+    total = 0.0
+    for it in items:
+        a = it.act
+        if a is None:
+            continue
+        m = 1.0 if a.primary_tag in liked else SECONDARY_MATCH if a.secondary_tag in liked else 0.0
+        w = PAIR_WEIGHT if it.order == 2 else min(it.span, SLOT_WEIGHT.get(a.band, 1))
+        total += m * w
+    return total
+
+
 def _enumerate(opts: dict[int, list[Item]], pinned: dict[int, str],
                passed: frozenset[int] = frozenset()) -> list[list[Item]]:
     """3枠の組み合わせをすべて作る（同じ体験を2回使わない／同じ主タグは2枠まで）。過ぎた枠は飛ばす。"""
@@ -316,11 +341,11 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             for v in variants:
                 total = _finalize(v, ctx, mode)
                 ids = tuple((it.start, it.order, it.act.id if it.act else "") for it in v)
-                key = (0 if free <= 1 else 1, -round(total, 9), ids)
+                key = (0 if free <= 1 else 1, -round(pref_match(v, ctx), 6), -round(total, 9), ids)
                 ranked.append((key, Assembled(area=area, mode=mode, items=v, total=total, free_slots=free)))
         best_per_area[area] = has_full
 
-    ranked.sort(key=lambda x: (x[0][0], x[0][1], x[1].area, x[0][2]))
+    ranked.sort(key=lambda x: (x[0][0], x[0][1], x[0][2], x[1].area, x[0][3]))
     chosen: Assembled | None = None
     for _, plan in ranked:
         if not verify_fn(plan, ctx):

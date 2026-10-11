@@ -378,6 +378,10 @@ def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]]) -
             out.append(Chip(id="rain_mode", label="雨の日版"))
         elif plan.mode == "rain":
             out.append(Chip(id="fair_mode", label="晴れの日版"))
+    mountain = ctx.interests.get("mountain")
+    if ctx.effort != "hard" and mountain is not None and mountain.mean > 0 and not mountain.avoid:
+        # 山が好きでも、体力「ふつう」以下では登山（L4）は出ない（§6.2）。上げる道をチップで示す
+        out.append(Chip(id="harder", label="しっかり歩く（登山も）"))
     if ctx.effort != "easy":
         out.append(Chip(id="easier", label="もっと楽に"))
     if ctx.has_car:

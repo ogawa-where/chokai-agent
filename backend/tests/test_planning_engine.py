@@ -329,3 +329,27 @@ def test_plan_is_fast():
         st.conditions.visit_date.value = day
         plan(st, NOW, fair(day))
     assert (time.perf_counter() - t0) / 10 < 0.05  # 1回 50ms 未満（D1b: 1枠に2件を足しても）
+
+
+def test_preference_outranks_item_count():
+    """好みの一致を合計点より先に比べる（湿原が好き → 件数の多い遊佐でなく象潟・中島台）。"""
+    from app.schemas.plan import Interest
+
+    d = Date(2026, 10, 18)
+    st = state(d)
+    st.interests["wetland_forest"] = Interest(mean=2.0, n=2.0, status="confirmed", avoid=False)
+    p = plan(st, NOW, fair(d))
+    assert p.area.id == "kisakata_nakajimadai"
+    assert any(s.interest_label == "湿原・森・花" for s in p.slots if s.kind == "activity")
+
+
+def test_mountain_lover_gets_harder_chip():
+    from app.schemas.plan import Interest
+
+    d = Date(2026, 10, 25)
+    st = state(d)
+    st.interests["mountain"] = Interest(mean=2.0, n=1.0, status="inferred", avoid=False)
+    p = plan(st, NOW, fair(d))
+    assert "harder" in [c.id for c in p.chips]
+    p2 = plan(p.plan_state, NOW, fair(d), PlanAction(kind="chip", chip_id="harder"))
+    assert p2.plan_state.conditions.effort.value == "hard"
