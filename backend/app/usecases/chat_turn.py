@@ -882,6 +882,34 @@ def _history_text(messages: Sequence[Any]) -> str:
     return "\n".join(texts[:-1])
 
 
+def _norm_para(p: str) -> str:
+    return re.sub(r"\s+", "", p)
+
+
+def dedupe_repeated_answer(text: str) -> str:
+    """同じ段落・同じ本文が続けて2回出たら1回にする。
+
+    ツールを呼ぶ前のモデル呼び出しが本文を流し、検索のあとに同じ本文を書き直すことがある
+    （「万助小屋には何人泊まれますか？」で全文が2回表示された）。
+    """
+    t = text.strip()
+    n = len(t)
+    # 全文がそのまま2回（間に空白・改行）
+    for cut in range(n // 2 - 2, n // 2 + 3):
+        if 0 < cut < n and _norm_para(t[:cut]) and _norm_para(t[:cut]) == _norm_para(t[cut:]):
+            return t[:cut].strip()
+    paras = [p for p in re.split(r"\n\s*\n", t)]
+    out: list[str] = []
+    seen: set[str] = set()
+    for p in paras:
+        k = _norm_para(p)
+        if k and k in seen and len(k) >= 20:
+            continue
+        seen.add(k)
+        out.append(p)
+    return "\n\n".join(out) if len(out) != len(paras) else text
+
+
 async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_llm=None,
                              settings: Settings | None = None) -> tuple[str, list[str]] | None:
     """通常のターンの本文を照合し、直した本文と理由（違反の種類）を返す。違反が無ければ None。
@@ -892,9 +920,14 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
     """
     settings = settings or get_settings()
     groups = fact_name_groups(data)
-    check = check_turn_answer(text, sources, name_groups=groups)
+    deduped = dedupe_repeated_answer(text)
+    check = check_turn_answer(deduped, sources, name_groups=groups)
     if check.ok:
+        if deduped != text:
+            logger.info("answer_check(turn): 同じ本文の繰り返しを1回分にした")
+            return deduped, ["duplicate"]
         return None
+    text = deduped
     reasons = check.kinds
     fixed, unresolved = repair_deterministic(text, check, sources, name_groups=groups)
     method = "deterministic"

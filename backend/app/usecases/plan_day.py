@@ -287,6 +287,42 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
 SAFETY_BOOLS = ("pets", "wheelchair", "has_75plus")
 
 
+# 地名の語から地域を引く表を作るときに外す語（複数の地域にまたがる・一般的すぎる）
+_AREA_GENERIC = {"鳥海山", "鳥海", "鳥海高原", "山頂", "海水浴場", "神社", "牧場", "キャンプ場", "道の駅", "温泉",
+                 "湿原", "公園", "海岸", "ビジターセンター", "鳥海温泉"}
+_AREA_SPLIT = re.compile(r"[・（）()「」／/\s]+")
+
+
+def _area_terms(data) -> dict[str, str]:
+    """語 → 地域 ID。場所名・地域名を区切って作り、2つ以上の地域に出る語は捨てる。"""
+    seen: dict[str, set[str]] = {}
+    names = [(s.name, s.area) for s in data.sites.values()] + [(n, a) for a, n in data.areas.items()]
+    for name, area in names:
+        for w in _AREA_SPLIT.split(unicodedata.normalize("NFKC", name)):
+            w = re.sub(r"[0-9]+合目$", "", w)
+            if len(w) >= 2 and w not in _AREA_GENERIC:
+                seen.setdefault(w, set()).add(area)
+                # 「元滝伏流水」を「元滝」とだけ言う人がいるので、末尾の一般語を外した形も語にする
+                short = re.sub(r"(伏流水|湿原|渓谷|高原|海岸|海水浴場|園地|牧場|神社|の滝)$", "", w)
+                if short != w and len(short) >= 2 and short not in _AREA_GENERIC:
+                    seen.setdefault(short, set()).add(area)
+    return {w: next(iter(a)) for w, a in seen.items() if len(a) == 1}
+
+
+def area_mention(user_text: str, data) -> str | None:
+    """発話の地名から地域を1つに決める（「飛島へ」「獅子ヶ鼻湿原に」）。決まらなければ None。
+
+    E1' で LLM の地域の指定は適合率 0.60 だったので、語の照合だけで決める。「◯◯以外」は使わない。
+    """
+    t = unicodedata.normalize("NFKC", user_text or "")
+    hits: set[str] = set()
+    for w, area in _area_terms(data).items():
+        i = t.find(w)
+        if i >= 0 and not t[i + len(w): i + len(w) + 3].startswith(("以外", "は除", "じゃな", "ではな")):
+            hits.add(area)
+    return next(iter(hits)) if len(hits) == 1 else None
+
+
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data) -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。"""
     out = Applied(state=state.model_copy(deep=True))
@@ -358,8 +394,12 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             out.dropped.append(f"weather_mode:{args.weather_mode.evidence}")
 
     if args.area_hint is not None:
-        # 地域の指定は E1' の適合率 0.60（「象潟の方」を鉾立にした）。LLM の経路から外し、チップ「ほかの地域で」に任せる
+        # 地域の指定は E1' の適合率 0.60（「象潟の方」を鉾立にした）。LLM の経路から外し、下の地名の照合で決める
         out.dropped.append(f"area_hint:{args.area_hint.value}:{args.area_hint.evidence}")
+    area = area_mention(user_text, data)
+    if area is not None and out.state.excluded_areas != [a for a in data.areas if a != area]:
+        out.state.excluded_areas = [a for a in data.areas if a != area]
+        out.notes.append(f"{data.areas[area]}で組みました")
 
     # 関心（嗜好）。1回に2つまで。嫌い・苦手の向きは、根拠の語句に否定・嫌いの言葉があるときだけ
     # （「車がない」から「ドライブ・自転車を控える」を作った実例。車が無いことは嫌いの表明ではない）
