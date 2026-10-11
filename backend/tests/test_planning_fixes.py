@@ -274,3 +274,17 @@ def test_morning_fill_keeps_score_and_verifies():
     res = assemble(ctx, {}, [], verify_plan)
     assert res.plan is not None and not verify_plan(res.plan, ctx)
     assert any(it.act for it in res.plan.items if it.start == 0)
+
+
+def test_pets_with_no_plan_offers_no_pets_chip():
+    """犬連れで1件も組めないとき、「ペットを連れずに」を出し、押すと組めるようになる。"""
+    from app.schemas.plan import PlanAction
+    from app.usecases.planning.engine import plan as plan_fn
+
+    d = Date(2026, 10, 18)
+    p = plan_fn(state(d, pets=True), NOW, fair(d))
+    if any(s.kind == "activity" for s in p.slots):
+        return  # 同伴できる体験がデータに増えたら、このテストの前提は成り立たない
+    assert p.chips[0].id == "no_pets"
+    p2 = plan_fn(p.plan_state, NOW, fair(d), PlanAction(kind="chip", chip_id="no_pets"))
+    assert any(s.kind == "activity" for s in p2.slots)

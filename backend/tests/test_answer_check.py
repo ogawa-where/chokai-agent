@@ -108,3 +108,11 @@ def test_tool_names_promises_and_access_claims_are_violations(data, payload, tex
 def test_past_tense_rebuild_is_not_a_promise(data, payload):
     res = check_answer(f"車なしで組み直しました。「{first_title(payload)}」がおすすめです。", payload, data=data)
     assert "promise" not in res.kinds and "access_claim" not in res.kinds
+
+
+def test_access_claim_sentence_level(data, payload):
+    """型に当たらない可否の言い切り（ライブ試験ですり抜けた文）も止める。否定の文は止めない。"""
+    bad = "明日は、車椅子の母と一緒でも無理なく過ごせるプランです。"
+    assert "access_claim" in check_answer(bad, payload, data=data).kinds
+    ok = "犬を連れての散策は、ペット同伴禁止のため組めませんでした。"
+    assert "access_claim" not in check_answer(ok, payload, data=data).kinds

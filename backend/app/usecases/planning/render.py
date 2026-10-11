@@ -375,6 +375,9 @@ def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]]) -
     out: list[Chip] = [Chip(id=i, label=l) for i, l in extra]
     plan = res.plan
     labels = ctx.data.tag_labels
+    if ctx.pets and (plan is None or not any(it.act for it in plan.items)):
+        # ペット同伴だと、同伴できると確認できる体験が無く1件も組めない（GATE-MOBILITY-4）。条件を外す道を先に示す
+        out.append(Chip(id="no_pets", label="ペットを連れずに"))
     if plan is not None:
         rainy = res.rain_by_area.get(plan.area, False) or ctx.rainy(area_pref(ctx, plan.area))
         if plan.mode == "fair" and rainy:
