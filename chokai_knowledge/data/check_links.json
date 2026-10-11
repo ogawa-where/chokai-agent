@@ -1,0 +1,317 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-10-11",
+  "description": "プランに確認先として出す公式URL。docs/21 §2.1 P10・§8.5。url はナレッジ・data に載っているもの、または公式トップを2026-10-11にcurlで確認したもの。http_status はそのときの値",
+  "kind_values": [
+    "bear",
+    "volcano",
+    "weather",
+    "road",
+    "ferry",
+    "tozan",
+    "park",
+    "other"
+  ],
+  "links": [
+    {
+      "id": "kumadas",
+      "label": "クマ出没情報（クマダス・秋田県）",
+      "url": "https://kumadas.net/",
+      "org": "秋田県",
+      "kind": "bear",
+      "http_status": 200,
+      "note": "ナレッジ（notices.json NTC-0004、15編）に記載",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "akita_bear",
+      "label": "ツキノワグマ情報（出没警報・注意報、秋田県）",
+      "url": "https://www.pref.akita.lg.jp/pages/archive/23295",
+      "org": "秋田県",
+      "kind": "bear",
+      "http_status": 200,
+      "note": "notices.json NTC-0002・0003・0006 の check_url",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "yamagata_bear",
+      "label": "クマに関する情報（山形県）",
+      "url": "https://www.pref.yamagata.jp/050011/kurashi/shizen/seibutsu/about_kuma/kuma/index.html",
+      "org": "山形県",
+      "kind": "bear",
+      "http_status": 200,
+      "note": "ナレッジ記載のURL",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "jma_volcano_chokai",
+      "label": "鳥海山の火山活動解説資料・噴火警戒レベル（気象庁）",
+      "url": "https://www.data.jma.go.jp/vois/data/report/activity_info/209.html",
+      "org": "気象庁",
+      "kind": "volcano",
+      "http_status": 200,
+      "note": "notices.json NTC-0007 の check_url",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "jma_volcano_chokai_index",
+      "label": "鳥海山（気象庁 火山の紹介ページ）",
+      "url": "https://www.data.jma.go.jp/vois/data/sendai/209_Chokaisan/209_index.html",
+      "org": "気象庁",
+      "kind": "volcano",
+      "http_status": 200,
+      "note": "ナレッジ記載のURL",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "jma_warning",
+      "label": "気象警報・注意報（気象庁）",
+      "url": "https://www.jma.go.jp/bosai/warning/",
+      "org": "気象庁",
+      "kind": "weather",
+      "http_status": 200,
+      "note": "ページURLはナレッジに無い（12編はJSON APIのみ）。気象庁の公式ページをcurlで確認",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "jma_warning_akita",
+      "label": "気象警報・注意報 秋田県（気象庁）",
+      "url": "https://www.jma.go.jp/bosai/warning/#area_type=offices&area_code=050000",
+      "org": "気象庁",
+      "kind": "weather",
+      "http_status": 200,
+      "note": "地域コード050000は12編。#以下はページ内の表示指定で、curlはその前まで確認",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "jma_warning_yamagata",
+      "label": "気象警報・注意報 山形県（気象庁）",
+      "url": "https://www.jma.go.jp/bosai/warning/#area_type=offices&area_code=060000",
+      "org": "気象庁",
+      "kind": "weather",
+      "http_status": 200,
+      "note": "地域コード060000は12編。#以下はページ内の表示指定で、curlはその前まで確認",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "jma_forecast_akita",
+      "label": "天気予報 秋田県（気象庁）",
+      "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=050000",
+      "org": "気象庁",
+      "kind": "weather",
+      "http_status": 200,
+      "note": "地域コード050000は12編。ページURLはナレッジに無く、https://www.jma.go.jp/bosai/forecast/ をcurlで確認",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "jma_forecast_yamagata",
+      "label": "天気予報 山形県（気象庁）",
+      "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=060000",
+      "org": "気象庁",
+      "kind": "weather",
+      "http_status": 200,
+      "note": "地域コード060000は12編。ページURLはナレッジに無く、https://www.jma.go.jp/bosai/forecast/ をcurlで確認",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "akita_road",
+      "label": "あきたのみち情報（秋田県の道路情報）",
+      "url": "http://road.pref.akita.lg.jp/",
+      "org": "秋田県",
+      "kind": "road",
+      "http_status": 200,
+      "note": "12編・14編 S74に記載。https:// は接続タイムアウト（2026-10-11）のため http:// を採用",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "yamagata_road",
+      "label": "山形県 道路情報（通行規制）",
+      "url": "https://www.pref.yamagata.jp/doro/",
+      "org": "山形県",
+      "kind": "road",
+      "http_status": 200,
+      "note": "12編に記載",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "yamagata_road_board",
+      "label": "山形県道路情報掲示板",
+      "url": "http://www2.yta.or.jp/road-info/",
+      "org": "山形県",
+      "kind": "road",
+      "http_status": 200,
+      "note": "12編に記載（運営主体の表記はナレッジに従い山形県）",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "blueline",
+      "label": "鳥海ブルーライン（遊佐鳥海観光協会）",
+      "url": "https://www.yuzachokai.jp/spot/blueline/",
+      "org": "遊佐鳥海観光協会",
+      "kind": "road",
+      "http_status": 200,
+      "note": "ナレッジ（05・09編 N09-23）に記載。通行規制の専用ページはナレッジに無いため、当日の規制は akita_road・yamagata_road も併せて確認",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "blueline_nikaho_night",
+      "label": "鳥海ブルーラインの夜間通行止め（にかほ市）",
+      "url": "https://www.city.nikaho.akita.jp/soshikikarasagasu/kankoka/gyomuannai/2/1/6228.html",
+      "org": "にかほ市",
+      "kind": "road",
+      "http_status": 200,
+      "note": "09編 N09-12",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "tobishima_ferry",
+      "label": "定期船「とびしま」（酒田市定期航路事業所）",
+      "url": "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/index.html",
+      "org": "酒田市",
+      "kind": "ferry",
+      "http_status": 200,
+      "note": "09編 N09-56。2026年は代船運航・9月以降の体制は要確認",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "sakata_kanko",
+      "label": "酒田観光物産協会（飛島航路の当日運航状況も掲載）",
+      "url": "https://sakata-kankou.com/",
+      "org": "酒田観光物産協会",
+      "kind": "ferry",
+      "http_status": 200,
+      "note": "10編 5.5「当日分が公表」",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "tozan_akita",
+      "label": "安全登山情報・登山届（秋田県警察）",
+      "url": "https://www.police.pref.akita.lg.jp/kenkei/news/tozantodoke",
+      "org": "秋田県警察",
+      "kind": "tozan",
+      "http_status": 200,
+      "note": "07・11・14編 S31",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "tozan_akita_eshinsei",
+      "label": "登山計画書の電子申請（秋田県 Graffer スマート申請）",
+      "url": "https://ttzk.graffer.jp/pref-akita/smart-apply/apply-procedure-alias/tozankeikakusyo",
+      "org": "秋田県",
+      "kind": "tozan",
+      "http_status": 200,
+      "note": "11編 N11-58",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "tozan_yamagata",
+      "label": "登山届について（山形県警察）",
+      "url": "https://www.pref.yamagata.jp/800053/kensei/police/procedures/tozan-todoke.html",
+      "org": "山形県警察",
+      "kind": "tozan",
+      "http_status": 200,
+      "note": "07編 N07-25・14編 S30。山形県はYAMAP・ヤマレコ・コンパスと連携協定。登山の1週間前までに提出",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "tozan_yamagata_yamagatayama",
+      "label": "やまがた山「登山届」フォーム",
+      "url": "https://yamagatayama.com/notification/",
+      "org": "山形県",
+      "kind": "tozan",
+      "http_status": 200,
+      "note": "07編 N07-25",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "yamap",
+      "label": "YAMAP（登山計画・登山届）",
+      "url": "https://yamap.com/",
+      "org": "株式会社ヤマップ",
+      "kind": "tozan",
+      "http_status": 200,
+      "note": "ナレッジ（07編）は提出手段としてYAMAPを挙げるがURLは無い。トップページをcurlで確認。秋田・山形の両県で登山届の提出手段として案内",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "nikaho_kanko",
+      "label": "にかほ市観光協会",
+      "url": "https://nikaho-kanko.jp/",
+      "org": "にかほ市観光協会",
+      "kind": "park",
+      "http_status": 200,
+      "note": "ナレッジ記載",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "yuza_kanko",
+      "label": "遊佐鳥海観光協会",
+      "url": "https://www.yuzachokai.jp/",
+      "org": "遊佐鳥海観光協会",
+      "kind": "park",
+      "http_status": 200,
+      "note": "ナレッジ記載",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "yurihonjo_kanko",
+      "label": "由利本荘市観光協会",
+      "url": "https://yurihonjo-kanko.jp/",
+      "org": "由利本荘市観光協会",
+      "kind": "park",
+      "http_status": 200,
+      "note": "ナレッジ記載",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "chokai_geopark",
+      "label": "鳥海山・飛島ジオパーク",
+      "url": "https://chokaitobishima.com/",
+      "org": "鳥海山・飛島ジオパーク推進協議会",
+      "kind": "park",
+      "http_status": 200,
+      "note": "ナレッジ記載",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "yuza_shared_taxi",
+      "label": "鳥海山乗合タクシー（遊佐鳥海観光協会）",
+      "url": "https://www.yuzachokai.jp/spot/taxy/",
+      "org": "遊佐鳥海観光協会",
+      "kind": "other",
+      "http_status": 200,
+      "note": "09編 N09-50。SVC-0001",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "kisakata_goudo_blueliner",
+      "label": "乗合登山バス 鳥海ブルーライナー（象潟合同交通）",
+      "url": "https://www.kisakata-goudo.com/kanko/blue-liner/",
+      "org": "株式会社象潟合同交通",
+      "kind": "other",
+      "http_status": 200,
+      "note": "09編 N09-51。SVC-0002",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "kisakata_goudo_taxi",
+      "label": "乗合タクシー（象潟合同交通）",
+      "url": "https://www.kisakata-goudo.com/kanko/",
+      "org": "株式会社象潟合同交通",
+      "kind": "other",
+      "http_status": 200,
+      "note": "09編 N09-52。SVC-0003〜0005",
+      "verified_at": "2026-10-11"
+    },
+    {
+      "id": "kuwanokidai_shuttle",
+      "label": "桑ノ木台湿原（シャトルバス、由利本荘市観光協会）",
+      "url": "https://yurihonjo-kanko.jp/special/kuwanokidai/",
+      "org": "由利本荘市観光協会",
+      "kind": "other",
+      "http_status": 200,
+      "note": "09編 N09-54。SVC-0006",
+      "verified_at": "2026-10-11"
+    }
+  ]
+}
