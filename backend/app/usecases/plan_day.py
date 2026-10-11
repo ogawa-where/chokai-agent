@@ -432,6 +432,7 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
         "assumptions": assumptions,
         "slots": [
             {"slot": SLOT_JA.get(s.slot, s.slot), "title": s.title,
+             **({"tag": s.interest_label} if s.interest_label else {}),
              **({"reason": f"{s.reason.code}:{s.reason.text}"} if s.reason else {})}
             for s in p.slots
         ],

@@ -413,7 +413,7 @@ function SlotCard({
       >
         <div className="flex items-center gap-2">
           <span className="slot-no is-muted" aria-hidden>
-            {slot.no}
+            {slot.no > 0 ? slot.no : "・"}
           </span>
           <h4 id={titleId} className="slot-title text-body">
             {slot.title}

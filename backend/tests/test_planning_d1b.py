@@ -7,7 +7,7 @@ from datetime import datetime, time, timedelta
 import pytest
 
 from app.crud.activity_store import get_planning_data
-from app.schemas.plan import PlanAction
+from app.schemas.plan import PlanAction, PlanState
 from app.usecases.planning.assemble import (
     PAIR_MIN_SCORE, Assembled, Item, assemble,
 )
@@ -184,3 +184,20 @@ def test_same_day_sweep_has_no_violations():
                     if v:
                         violations.append((day, hh, mm, car, wf.__name__, v[:3]))
     assert not violations, violations[:10]
+
+
+def test_need_date_chips_skip_today_after_day_end():
+    """夜に日付を聞くとき、日付の候補に「今日」を出さない（選ぶと「過ぎています」になるため）。"""
+    from datetime import datetime
+
+    from app.usecases.planning.dates import JST
+    from app.usecases.planning.engine import plan as plan_fn
+    from planning_fakes import unknown
+
+    night = datetime(2026, 10, 11, 21, 0, tzinfo=JST)
+    p = plan_fn(PlanState(), night, unknown(now=night))
+    assert p.status == "need_date"
+    assert all(c.date > night.date() for c in p.date_chips)
+    morning = datetime(2026, 10, 11, 8, 0, tzinfo=JST)
+    p2 = plan_fn(PlanState(), morning, unknown(now=morning))
+    assert any(c.date == morning.date() for c in p2.date_chips)
