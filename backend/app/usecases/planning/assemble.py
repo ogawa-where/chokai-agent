@@ -7,6 +7,12 @@
 - 固定（pinned）された枠は動かさない。固定があればその体験の地域だけで組む
 - 同点は体験 ID の順（決定的）。組んだプランは verify（判定とは別に書いた検査）を通ったものだけ採る
 - 天気: weather_mode=auto で地域の県に雨の予報があれば雨の日版（§5.3）
+- 1枠に2件（D1b・実装メモ §13.x）: 午前・午後に D1 が1件だけ入ると枠が空きすぎるので、
+  D1＋D1 か D1＋D2（所要の上限の和が枠に収まる）なら2件目を足す。2件目は点の上位 PAIR_TOP_N 件から、
+  同じ地域・同じ主タグは1日2件まで・時刻の規則は「枠の開始＋1件目の所要」から評価。
+  2件目の点が PAIR_MIN_SCORE を超えるときだけ足す（埋めるためだけの体験は入れない）。
+  合計点では2件目を PAIR_WEIGHT 倍で数える（D3・D4 が短い体験の数に負けないように）
+- 今日の計画（D1b）: 終わりが過ぎた枠は組まない。今の枠は今の時刻から（ctx.bounds・ctx.passed）
 """
 from __future__ import annotations
 
@@ -14,11 +20,15 @@ from dataclasses import dataclass, field
 
 from app.crud.activity_store import PREF_CODE, Activity
 from app.usecases.planning.context import Evaluated, Hit, PlanContext
-from app.usecases.planning.gates import evaluate
+from app.usecases.planning.gates import evaluate, required_minutes, time_check
 from app.usecases.planning.scoring import base_score, penalty, weighted
 
 
 SLOT_WEIGHT = {1: 1, 2: 1, 3: 2, 4: 3}
+PAIR_SLOTS = (0, 2)  # 2件を置ける枠（午前・午後）
+PAIR_MIN_SCORE = 0.35  # ［仮説］2件目に足す体験の点の下限
+PAIR_TOP_N = 8  # 2件目を探す候補の数（点の上位から。速さのため）
+PAIR_WEIGHT = 0.5  # ［仮説］合計点で2件目を数える重み
 
 
 @dataclass
@@ -32,6 +42,9 @@ class Item:
     narrative: float = 0.0
     score: float = 0.0
     pinned: bool = False
+    order: int = 1  # 枠の中の順番（1件目・2件目）
+    begin: int | None = None  # 開始（分）。表示と検査に使う。None は枠の開始
+    end: int | None = None  # 終了（分）。None は枠の終わり
 
     @property
     def is_free(self) -> bool:
@@ -74,6 +87,13 @@ class Evaluator:
     def __init__(self, ctx: PlanContext):
         self.ctx = ctx
         self._cache: dict[str, dict[str, Evaluated]] = {}
+        self._time: dict[tuple[str, int, int], list[Hit] | Hit] = {}
+
+    def time(self, act: Activity, start: int, end: int) -> list[Hit] | Hit:
+        k = (act.id, start, end)
+        if k not in self._time:
+            self._time[k] = time_check(act, self.ctx, start, end)
+        return self._time[k]
 
     def all(self, mode: str) -> dict[str, Evaluated]:
         if mode not in self._cache:
@@ -114,19 +134,24 @@ def _finalize(items: list[Item], ctx: PlanContext, mode: str) -> float:
         p = penalty(it.act, ctx, it.hits, rain_mode=(mode == "rain"), access=it.access)
         it.score = weighted(it.factors, it.narrative) * p
         # 区分の枠数で重みをつける（D3=2・D4=3。1日を占有する D4 が、短い体験3つに必ず負けないように）。
-        # 所要が長くて3枠にはみ出した D3 は2のまま（はみ出した枠には点を付けない）
-        total += it.score * min(it.span, SLOT_WEIGHT.get(it.act.band, 1))
+        # 所要が長くて3枠にはみ出した D3 は2のまま（はみ出した枠には点を付けない）。1枠の2件目は PAIR_WEIGHT
+        w = PAIR_WEIGHT if it.order == 2 else min(it.span, SLOT_WEIGHT.get(it.act.band, 1))
+        total += it.score * w
     return total
 
 
-def _enumerate(opts: dict[int, list[Item]], pinned: dict[int, str]) -> list[list[Item]]:
-    """3枠の組み合わせをすべて作る（同じ体験を2回使わない／同じ主タグは2枠まで）。"""
+def _enumerate(opts: dict[int, list[Item]], pinned: dict[int, str],
+               passed: frozenset[int] = frozenset()) -> list[list[Item]]:
+    """3枠の組み合わせをすべて作る（同じ体験を2回使わない／同じ主タグは2枠まで）。過ぎた枠は飛ばす。"""
     results: list[list[Item]] = []
 
     def rec(slot: int, chosen: list[Item], used: set[str], tags: dict[str, int]) -> None:
         # used には体験 ID と代表点の場所 ID を入れる（同じ場所の体験を2枚にしない。例: 元滝とその滝めぐり）
         if slot >= 3:
             results.append(list(chosen))
+            return
+        if slot in passed:
+            rec(slot + 1, chosen, used, tags)
             return
         want = pinned.get(slot)
         if want is None:
@@ -156,7 +181,77 @@ def _enumerate(opts: dict[int, list[Item]], pinned: dict[int, str]) -> list[list
 
 def _copy(items: list[Item]) -> list[Item]:
     return [Item(start=i.start, span=i.span, act=i.act, hits=i.hits, access=i.access, factors=i.factors,
-                 pinned=i.pinned) for i in items]
+                 pinned=i.pinned, order=i.order, begin=i.begin, end=i.end) for i in items]
+
+
+def _seconds(cands: list[Evaluated], ctx: PlanContext, mode: str) -> list[tuple[float, Evaluated]]:
+    """2件目の候補（D1・D2）。時刻によらない点の上位 PAIR_TOP_N 件。"""
+    out = []
+    for ev in cands:
+        if ev.act.band not in (1, 2) or not any(k[1] == 1 and k[0] in PAIR_SLOTS for k in ev.placements):
+            continue
+        sc = weighted(base_score(ev.act, ctx), 0.0) * penalty(
+            ev.act, ctx, ev.notices, rain_mode=(mode == "rain"), access=ev.access)
+        if sc > PAIR_MIN_SCORE:
+            out.append((sc, ev))
+    out.sort(key=lambda x: (-x[0], x[1].act.id))
+    return out[:PAIR_TOP_N]
+
+
+def _augment(items: list[Item], seconds: list[tuple[float, Evaluated]], ctx: PlanContext, mode: str,
+             ev_time) -> list[Item] | None:
+    """午前・午後に1件だけの D1・D2 があれば、2件目を足した組を返す（足せなければ None）。
+
+    2件目は候補の点の高い順に、最初に条件を満たすものを採る（枠ごとに貪欲。枠は午前→午後の順）。
+    """
+    bounds = ctx.bounds
+    used: set[str] = set()
+    tags: dict[str, int] = {}
+    for it in items:
+        if it.act:
+            used |= {it.act.id, it.act.first_site}
+            tags[it.act.primary_tag] = tags.get(it.act.primary_tag, 0) + 1
+    out: list[Item] = []
+    added = False
+    for it in items:
+        out.append(it)
+        a = it.act
+        if a is None or it.span != 1 or it.start not in PAIR_SLOTS or a.band not in (1, 2):
+            continue
+        s0, s1 = bounds[it.start], bounds[it.start + 1]
+        need1 = required_minutes(a)
+        if s1 - s0 - need1 < 30:  # 2件目の入る余地が無い
+            continue
+        # 1件目は枠の開始から所要の分だけで収まること（後ろの時間を2件目に渡す）
+        if isinstance(ev_time(a, s0, s0 + need1), Hit):
+            continue
+        for _, ev in seconds:
+            b = ev.act
+            if b.id in used or b.first_site in used or tags.get(b.primary_tag, 0) >= 2:
+                continue
+            if a.band == 2 and b.band == 2:
+                continue
+            need2 = required_minutes(b)
+            if need1 + need2 > s1 - s0:
+                continue
+            r2 = ev_time(b, s0 + need1, s1)
+            if isinstance(r2, Hit):
+                continue
+            hits = [*ev.notices, *r2]
+            sc = weighted(base_score(b, ctx), 0.0) * penalty(b, ctx, hits, rain_mode=(mode == "rain"),
+                                                             access=ev.access)
+            if sc <= PAIR_MIN_SCORE:
+                continue
+            first = _copy([it])[0]
+            first.begin, first.end = s0, s0 + need1
+            out[-1] = first
+            out.append(Item(start=it.start, span=1, act=b, hits=hits, access=list(ev.access),
+                            factors=base_score(b, ctx), order=2, begin=s0 + need1, end=s1))
+            used |= {b.id, b.first_site}
+            tags[b.primary_tag] = tags.get(b.primary_tag, 0) + 1
+            added = True
+            break
+    return out if added else None
 
 
 def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[str],
@@ -201,7 +296,8 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         if not cands and area not in search_areas:
             best_per_area[area] = False
             continue
-        combos = _enumerate(_options(cands, ctx, mode), pinned if area == pin_area else {})
+        combos = _enumerate(_options(cands, ctx, mode), pinned if area == pin_area else {}, ctx.passed)
+        seconds = _seconds(cands, ctx, mode) if area in search_areas else []
         has_full = False
         for items in combos:
             items = _copy(items)
@@ -209,13 +305,19 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                 it.pinned = it.act is not None and pinned.get(it.start) == it.act.id
             if not any(it.act for it in items):
                 continue
-            total = _finalize(items, ctx, mode)
             free = sum(1 for it in items if it.is_free)
             has_full = has_full or free <= 1
-            if area in search_areas:
-                ids = tuple((it.start, it.act.id if it.act else "") for it in items)
+            if area not in search_areas:
+                continue
+            variants = [items]
+            more = _augment(items, seconds, ctx, mode, evaluator.time) if seconds else None
+            if more is not None:
+                variants.append(more)
+            for v in variants:
+                total = _finalize(v, ctx, mode)
+                ids = tuple((it.start, it.order, it.act.id if it.act else "") for it in v)
                 key = (0 if free <= 1 else 1, -round(total, 9), ids)
-                ranked.append((key, Assembled(area=area, mode=mode, items=items, total=total, free_slots=free)))
+                ranked.append((key, Assembled(area=area, mode=mode, items=v, total=total, free_slots=free)))
         best_per_area[area] = has_full
 
     ranked.sort(key=lambda x: (x[0][0], x[0][1], x[1].area, x[0][2]))

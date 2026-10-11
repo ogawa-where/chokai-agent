@@ -179,9 +179,11 @@ def build_slots(res: AssembleResult, ctx: PlanContext) -> list[Slot]:
     slots: list[Slot] = []
     no = 0
     variety_used = False
-    for it in sorted(plan.items, key=lambda x: x.start):
+    for it in sorted(plan.items, key=lambda x: (x.start, x.order)):
         name = SLOT_NAMES[it.start]
-        start, end = hm(bounds[it.start]), hm(bounds[it.start + it.span])
+        # 1枠に2件のときは、それぞれの時刻（1件目＝枠の開始〜所要、2件目＝その後〜枠の終わり）
+        start = hm(it.begin if it.begin is not None else bounds[it.start])
+        end = hm(it.end if it.end is not None else bounds[it.start + it.span])
         if it.act is None:
             lunch = it.start == 1
             slots.append(Slot(
@@ -201,6 +203,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext) -> list[Slot]:
             h.rule.id in ("PLAN-TAXI", "PLAN-ACCESS-DAYS") for h in it.access) else "ok"
         slots.append(Slot(
             slot=name, no=no, span=it.span, start=start, end=end, kind="activity", activity_id=a.id,
+            order_in_slot=it.order,
             title=a.title, duration_label=duration_label(a), interest_label=ctx.data.tag_labels[a.primary_tag],
             reason=reason, verdict=verdict, pinned=it.pinned, notices=notices,
             access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.name),
@@ -406,9 +409,10 @@ def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]]) -
     return uniq[:4]
 
 
-def date_chips(today) -> list[DateChip]:
+def date_chips(today, from_tomorrow: bool = False) -> list[DateChip]:
+    """日付の候補。from_tomorrow は今日の行程が終わったとき（今日を出さない）。"""
     return [DateChip(id=f"date:{d.isoformat()}", label=f"{lab}（{d.month}/{d.day}）", date=d)
-            for lab, d in date_chip_candidates(today)]
+            for lab, d in date_chip_candidates(today) if not (from_tomorrow and d <= today)]
 
 
 def weather_summary(res: AssembleResult, ctx: PlanContext) -> WeatherSummary:
