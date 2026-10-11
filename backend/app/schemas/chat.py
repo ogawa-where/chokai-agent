@@ -8,8 +8,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-# --- SSE イベント種別（04編 §2.2） ---
-SSEEventType = Literal["tool_start", "tool_end", "token", "done", "error"]
+from .plan import PlanState
+
+# --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1 で追加。データは PlanPayload） ---
+SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "done", "error"]
 FinishReason = Literal["stop", "budget", "error"]
 
 
@@ -24,6 +26,8 @@ class ChatRequest(BaseModel):
     """POST /chat のリクエスト（04編 §2.1）。サーバーは会話状態を持たない。"""
 
     messages: list[ChatMessage] = Field(min_length=1)
+    # 21編 §7.1: クライアントが持つプランの状態（無ければ null）。今のプランの要約をプロンプトに足す
+    plan_state: PlanState | None = None
 
 
 class Citation(BaseModel):

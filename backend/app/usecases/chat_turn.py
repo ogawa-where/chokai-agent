@@ -9,6 +9,10 @@
 二重予算（03編 §3）: 同一ターンのツール呼び出し **6回** または ツール結果の累積 **12,000字**。
 どちらかが尽きたら force_answer で「ここまでの情報で回答」を強制する。
 残量は各ツール結果に `budget_remaining` として併記する（tools.py）。
+
+プラン（21編 §7.1・§7.4）: `plan_day` が走ったターンは、組んだプランを SSE `plan` で
+`tool_end` より先に送り、LLM の説明文はためて照合（answer_check.py）してから流す。
+クライアントが `plan_state` を送ったときは、今のプランの要約をシステムプロンプトに足す。
 """
 from __future__ import annotations
 
@@ -33,6 +37,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
 from app.core.settings import Settings, get_settings
+from app.crud.activity_store import get_planning_data
 from app.schemas.chat import (
     Citation,
     DoneEvent,
@@ -41,6 +46,9 @@ from app.schemas.chat import (
     ToolEndEvent,
     ToolStartEvent,
 )
+from app.schemas.plan import PlanState
+from app.usecases.answer_check import check_answer, dumps_for_log, fallback_text
+from app.usecases.plan_day import PlanTurn, current_plan_block
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.tools import (
     TOOL_ERROR_MESSAGE,
@@ -81,6 +89,7 @@ class TurnState(TypedDict, total=False):
     forced: bool  # 予算枯渇で「ここまでの情報で回答」を注入済み
     error_tool: str | None  # 直前に例外を出したツール名
     error_streak: int  # 同一ツールの連続例外回数（2でループ打ち切り）
+    planned: bool  # plan_day を呼んだ（以後は scope_note を外す。21編 §14）
 
 
 class ToolFailure(RuntimeError):
@@ -171,12 +180,20 @@ def build_graph(
     def _model_for(state: TurnState):
         if state.get("forced"):  # 予算枯渇後はツール無しで書かせる
             return llm
+        if state.get("planned"):
+            # plan_day のあとはツール無しで短い説明文を書かせる（21編 §14）。ツールを残すと
+            # scope_note・plan_day の再呼び出しや検索を挟み、説明文が10〜20秒遅れ、
+            # 検索結果の体験名で照合に落ちることがあった（D3 の実測）
+            return llm
         if not state.get("tool_call_count", 0):
             return forced_first
         return bound
 
     async def agent(state: TurnState, config: RunnableConfig) -> dict:
-        messages = [SystemMessage(content=system_prompt), *state["messages"]]
+        # 21編 §7.1: 今のプランの要約（600字以内）をシステムプロンプトの末尾に足す
+        block = (config.get("configurable") or {}).get("plan_block") if config else None
+        system = f"{system_prompt}\n\n{block}" if block else system_prompt
+        messages = [SystemMessage(content=system), *state["messages"]]
         reply = await _model_for(state).ainvoke(messages, config)
         return {"messages": [reply]}
 
@@ -215,6 +232,7 @@ def build_graph(
             seen_chunk_ids=set(state.get("seen_chunk_ids") or []),
             tool_call_count=state.get("tool_call_count", 0),
             context_chars_used=state.get("context_chars_used", 0),
+            plan_turn=(config.get("configurable") or {}).get("plan_turn") if config else None,
         )
         error_tool = state.get("error_tool")
         error_streak = state.get("error_streak", 0)
@@ -232,6 +250,13 @@ def build_graph(
                             status="error",
                         )
                     )
+                    continue
+                if call["name"] == "scope_note" and (
+                        state.get("planned") or any(c["name"] == "plan_day" for c in last.tool_calls)):
+                    # plan_day のあと（同時も含む）の scope_note は意味が無い。定義から外しても
+                    # モデルが名前を出すことがあった（D3 の実測）ので、実行せず閉じる
+                    out.append(ToolMessage(content='{"skipped": true}', tool_call_id=call["id"],
+                                           name=call["name"]))
                     continue
                 failures = len(ctx.errors)
                 try:
@@ -264,6 +289,7 @@ def build_graph(
             "seen_chunk_ids": sorted(ctx.seen_chunk_ids),
             "error_tool": error_tool,
             "error_streak": error_streak,
+            "planned": state.get("planned", False) or any(c["name"] == "plan_day" for c in last.tool_calls),
         }
 
     graph = StateGraph(TurnState)
@@ -290,6 +316,7 @@ def initial_state(messages: Iterable[Any]) -> TurnState:
         "forced": False,
         "error_tool": None,
         "error_streak": 0,
+        "planned": False,
     }
 
 
@@ -501,7 +528,9 @@ def _tool_start_event(run_id: str, tool: str, args: Any) -> ToolStartEvent:
     args = args if isinstance(args, dict) else {}
     queries = args.get("queries")
     pattern = args.get("pattern")
-    if queries:
+    if tool == "plan_day":
+        label = "プランを組んでいます"
+    elif queries:
         label = "ナレッジを検索中: " + " / ".join(str(q) for q in queries)
     elif pattern:
         label = f"表記で検索中: {pattern}"
@@ -518,6 +547,23 @@ def _tool_start_event(run_id: str, tool: str, args: Any) -> ToolStartEvent:
     )
 
 
+def _plan_tool_end(run_id: str, payload: Any, elapsed_ms: int) -> ToolEndEvent:
+    """plan_day の tool_end（hit_count＝体験を置いた枠の数、no_hit＝プランが無い）。"""
+    if payload is None:
+        return ToolEndEvent(id=run_id, tool="plan_day", no_hit=True, elapsed_ms=elapsed_ms)
+    n = sum(1 for s in payload.slots if s.activity_id)
+    return ToolEndEvent(id=run_id, tool="plan_day", hit_count=n, no_hit=n == 0, elapsed_ms=elapsed_ms)
+
+
+def _last_user_text(messages: Iterable[Any]) -> str:
+    text = ""
+    for m in messages:
+        role = m["role"] if isinstance(m, dict) else m.role
+        if role == "user":
+            text = m["content"] if isinstance(m, dict) else m.content
+    return text
+
+
 async def stream_chat_turn(
     messages: Iterable[Any],
     *,
@@ -525,42 +571,82 @@ async def stream_chat_turn(
     settings: Settings | None = None,
     store: Any | None = None,
     graph=None,
+    plan_state: PlanState | None = None,
+    plan_turn: PlanTurn | None = None,
 ) -> AsyncIterator[dict]:
     """1ターンを実行し、04編 §2.2 の SSE イベントを `{"event", "data"}` で順に返す。
 
     クライアント切断時は呼び出し側でこのジェネレータを閉じる（asyncio のキャンセルが
     LangGraph と vLLM への生成要求に伝播する。04編 §2.3）。
+    `plan_turn` はテスト用（現在時刻・気象を固定する）。普段は plan_state から作る。
     """
     settings = settings or get_settings()
+    messages = list(messages)
     graph = graph if graph is not None else build_graph(llm, settings=settings, store=store)
+
+    turn = plan_turn or PlanTurn()
+    if plan_state is not None:
+        turn.plan_state = plan_state
+    turn.user_text = turn.user_text or _last_user_text(messages)
+    plan_block = None
+    if turn.plan_state is not None:
+        try:
+            plan_block = await current_plan_block(turn.plan_state, now=turn.now, weather=turn.weather,
+                                                  settings=settings)
+        except Exception:  # noqa: BLE001 - 要約が作れなくても会話は続ける
+            logger.exception("今のプランの要約を作れなかった")
 
     streamer = AnswerStreamer(settings.stream_token_grace_chars)
     trace = _ToolTrace()
     started_at: dict[str, float] = {}
     answer: list[str] = []
+    # plan_day のあとの本文（照合してから流す：21編 §7.4）。生成ごとに分けて持ち、
+    # ツール呼び出しを含んだ生成の本文（前置き）は捨てて、最後の生成だけを使う
+    held: dict[str, list[str]] = {}
+    held_order: list[str] = []
+    tool_texts: list[str] = []
+    plan_mode = False
     final_state: dict | None = None
     tool_calls_seen = 0
 
+    def emit(text: str, run_id: str):
+        if plan_mode:
+            if run_id not in held:
+                held[run_id] = []
+                held_order.append(run_id)
+            held[run_id].append(text)
+            return None
+        answer.append(text)
+        return _event("token", TokenEvent(text=text))
+
     try:
         # 予算6回ぶんのノード遷移（agent→budget_check→tools）＋強制回答が収まる上限
-        config: RunnableConfig = {"recursion_limit": 4 * settings.loop_max_tool_calls + 10}
+        config: RunnableConfig = {
+            "recursion_limit": 4 * settings.loop_max_tool_calls + 10,
+            "configurable": {"plan_turn": turn, "plan_block": plan_block},
+        }
         async for event in graph.astream_events(initial_state(messages), config, version="v2"):
             kind = event["event"]
             run_id = str(event.get("run_id", ""))
 
             if kind == "on_chat_model_stream":
                 for text in streamer.feed(run_id, event["data"]["chunk"]):
-                    answer.append(text)
-                    yield _event("token", TokenEvent(text=text))
+                    if (ev := emit(text, run_id)) is not None:
+                        yield ev
 
             elif kind == "on_chat_model_end":
                 for text in streamer.close(run_id):
-                    answer.append(text)
-                    yield _event("token", TokenEvent(text=text))
+                    if (ev := emit(text, run_id)) is not None:
+                        yield ev
+                out_msg = (event.get("data") or {}).get("output")
+                if plan_mode and run_id in held and getattr(out_msg, "tool_calls", None):
+                    held.pop(run_id)  # ツールを呼んだ生成の前置き（最終応答ではない）
 
             elif kind == "on_tool_start":
                 started_at[run_id] = time.monotonic()
                 tool_calls_seen += 1
+                if event["name"] == "plan_day":
+                    plan_mode = True
                 yield _event(
                     "tool_start",
                     _tool_start_event(run_id, event["name"], event["data"].get("input")),
@@ -568,11 +654,18 @@ async def stream_chat_turn(
 
             elif kind == "on_tool_end":
                 elapsed = int((time.monotonic() - started_at.pop(run_id, time.monotonic())) * 1000)
+                output = event["data"].get("output")
+                tool_texts.append(_tool_output_text(output))
+                if event["name"] == "plan_day":
+                    payload = turn.latest
+                    if payload is not None:
+                        # カードは LLM の文章より先に（21編 §7.1: LLM が遅くても止まってもカードが出る）
+                        yield {"event": "plan", "data": payload.model_dump(mode="json")}
+                    yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed))
+                    continue
                 yield _event(
                     "tool_end",
-                    summarize_tool_output(
-                        event["name"], run_id, event["data"].get("output"), elapsed, trace
-                    ),
+                    summarize_tool_output(event["name"], run_id, output, elapsed, trace),
                 )
 
             elif kind == "on_chain_end" and not event.get("parent_ids"):
@@ -597,6 +690,27 @@ async def stream_chat_turn(
             ),
         )
         return
+
+    if plan_mode:
+        runs = [r for r in held_order if r in held]
+        text = "".join(held[runs[-1]]) if runs else ""
+        payload = turn.latest
+        if payload is not None:
+            if not text.strip():
+                logger.info("answer_check: 本文が空のため定型文を返した")
+                text = fallback_text(payload)
+            else:
+                result = check_answer(text, payload, data=get_planning_data(settings),
+                                      tool_texts=tool_texts, user_text=turn.user_text)
+                if not result.ok:
+                    logger.info("answer_check: 差し替え kinds=%s violations=%s",
+                                result.kinds, dumps_for_log(result))
+                    text = fallback_text(payload)
+                else:
+                    logger.info("answer_check: 通過")
+        if text:
+            answer.append(text)
+            yield _event("token", TokenEvent(text=text))
 
     if not "".join(answer).strip():
         logger.warning("LLM の本文が空のままターンが終わったため定型文を返した")

@@ -69,6 +69,7 @@ def test_history_is_passed_through(fake_turn, monkeypatch):
     async def capture(messages, **kwargs):
         captured["roles"] = [m.role for m in messages]
         captured["contents"] = [m.content for m in messages]
+        captured["plan_state"] = kwargs.get("plan_state")
         for event in fake_turn:
             yield event
 
@@ -80,6 +81,28 @@ def test_history_is_passed_through(fake_turn, monkeypatch):
     ]})
     assert captured["roles"] == ["user", "assistant", "user"]
     assert captured["contents"][-1] == "そこって冬でも行ける？"
+    assert captured.get("plan_state") is None
+
+
+def test_plan_state_is_passed_through(fake_turn, monkeypatch):
+    """21編 §7.1: plan_state は省略可。あれば usecases へそのまま渡す。"""
+    captured = {}
+
+    async def capture(messages, **kwargs):
+        captured.update(kwargs)
+        for event in fake_turn:
+            yield event
+
+    monkeypatch.setattr(chat_router, "stream_chat_turn", capture)
+    res = client.post("/chat", json={
+        "messages": [{"role": "user", "content": "もっと楽にして"}],
+        "plan_state": {"conditions": {"visit_date": {"value": "2026-10-18", "status": "confirmed"}}},
+    })
+    assert res.status_code == 200
+    assert str(captured["plan_state"].conditions.visit_date.value) == "2026-10-18"
+    bad = client.post("/chat", json={"messages": [{"role": "user", "content": "x"}],
+                                     "plan_state": {"weather_mode": "snow"}})
+    assert bad.status_code == 422
 
 
 # --- バリデーション（04編 §2.1）---------------------------------------------

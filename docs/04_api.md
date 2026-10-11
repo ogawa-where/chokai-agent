@@ -11,8 +11,9 @@
 |---|---|---|
 | `POST /chat` | チャット1ターン。SSE ストリームを返す | routers/chat.py |
 | `GET /health` | 死活＋インデックス/LLM接続状態 | routers/health.py |
+| `POST /plan` | 1日プランの組み直し（チップ・外す・固定・元に戻す）。LLM なし・JSON（Stage 2。21編 §7.2） | routers/plan.py |
 
-Stage 1 はこの2つのみ。認証なし（非スコープ）、セッション管理なし。
+Stage 1 は `/chat`・`/health` の2つのみ。認証なし（非スコープ）、セッション管理なし。
 
 ## 2. POST /chat
 
@@ -31,6 +32,9 @@ Stage 1 はこの2つのみ。認証なし（非スコープ）、セッショ�
 - サーバーは会話状態を持たない（NFR-8: 個人情報を収集しない、と整合）
 - `messages` は user/assistant のみ。system はサーバー側で付与（クライアントから注入不可）
 - 上限: メッセージ40件 or 合計30,000字。超過は 413
+- （Stage 2）任意の `"plan_state": {...} | null`（21編 §6.1 の `PlanState`）。クライアントが持つプランの状態を毎回送る。
+  あるとき、サーバーは今のプランを組み直して要約（日付・地域・前提・枠の体験名・外した体験。600字以内）を
+  システムプロンプトの末尾に足す（「午後のやつ」を LLM が理解するため）。不正な値は 422
 
 ### 2.2 レスポンス: `text/event-stream`
 
@@ -40,6 +44,9 @@ data: {"id": "tc_1", "tool": "search_knowledge", "label": "ナレッジを検索
 
 event: tool_end
 data: {"id": "tc_1", "tool": "search_knowledge", "hit_count": 5, "no_hit": false, "elapsed_ms": 240}
+
+event: plan            ← Stage 2。ツール plan_day が走ったときだけ。tool_start の直後・tool_end の前
+data: {"status": "ok", "date": "2026-10-18", "slots": [...], "plan_state": {...}, ...}   // PlanPayload（/plan の "plan" と同じ形）
 
 event: token
 data: {"text": "獅子ヶ鼻湿原は"}
@@ -54,12 +61,27 @@ data: {"message": "vLLM に接続できません", "recoverable": false}
 | イベント | 発生元（LangGraph astream_events との対応） | UI表示（FR-1.4） |
 |---|---|---|
 | `tool_start` | `on_tool_start` | 「🔍 ナレッジを検索中: …」バッジ |
-| `tool_end` | `on_tool_end` | バッジを完了状態に |
+| `plan` | `on_tool_end`（`plan_day` のみ。`tool_end` の直前） | プランのカード・地図。`plan_state` をクライアントの状態として保存 |
+| `tool_end` | `on_tool_end` | バッジを完了状態に（`plan_day` は `hit_count`＝体験を置いた枠の数） |
 | `token` | `on_chat_model_stream`（最終応答のみ。ツール引数生成中のトークンは流さない） | 本文の逐次描画 |
 | `done` | グラフ END 到達 | 出典リスト描画 |
 | `error` | 例外ハンドラ | エラー表示。`recoverable: true` なら再送ボタン |
 
 `finish_reason`: `stop`（通常）/ `budget`（二重予算による強制回答）/ `error`。
+
+`plan_day` が走ったターンでは、LLM の説明文を**ためて照合**（21編 §7.4: 体験名・単位つきの数字・曜日・URL・禁止表現）
+してから `token` で流す（1〜数チャンク）。違反があればコードの定型文に差し替える。それ以外のターンは従来どおり逐次。
+`PlanPayload.status` は `ok` / `need_date`（日付を聞く。`date_chips` あり）/ `day_over`（今日の行程の時間が過ぎた）。
+
+### 2.4 POST /plan（Stage 2・21編 §7.2）
+
+```
+リクエスト: { "plan_state": {...}, "action": {"kind": "chip", "chip_id": "easier"} | null }
+応答（JSON）: { "plan": { ...PlanPayload... } }   不正な操作は 422
+```
+
+`action.kind`: `chip` / `remove`（`activity_id`, `reason`）/ `pin`・`unpin`（`slot`）/ `set_condition`（`key`, `value`）/ `recompute`。
+LLM を使わない（目標 1秒以内）。フロントの nginx は `/chat`・`/plan`・`/health` を backend へ中継する。
 
 ### 2.3 途中切断
 
@@ -90,8 +112,9 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 | `NO_HIT_THRESHOLD` | `0.85` | R3 |
 | `TOP_K_DEFAULT` / `TOP_K_RETRY` | `5` / `3` | R1・R9 |
 | `LOOP_MAX_TOOL_CALLS` | `6` | R4 |
-| `CONTEXT_CHAR_BUDGET` | `12000` | R9 |
+| `CONTEXT_CHAR_BUDGET` | `12000`（実装の既定は `TURN_CONTEXT_BUDGET_CHARS=9500`。21編 §14） | R9 |
 | `KNOWLEDGE_DIR` / `CACHE_DIR` | リポジトリ相対 | |
+| `KNOWLEDGE_DATA_DIR` | `chokai_knowledge/data` | 計画エンジンのデータ（コンテナでは `/knowledge/data`） |
 
 ## 4.5 06編（フロント調査）からの確認事項への回答（2026-08-03 確定）
 

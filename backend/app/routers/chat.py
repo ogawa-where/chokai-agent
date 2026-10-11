@@ -46,7 +46,8 @@ def format_sse(event: dict) -> str:
 
 async def _sse_stream(payload: ChatRequest, settings: Settings) -> AsyncIterator[str]:
     try:
-        async for event in stream_chat_turn(payload.messages, settings=settings):
+        async for event in stream_chat_turn(payload.messages, settings=settings,
+                                            plan_state=payload.plan_state):
             yield format_sse(event)
     except asyncio.CancelledError:  # クライアント切断（04編 §2.3）
         logger.info("クライアント切断によりターンをキャンセルした")
