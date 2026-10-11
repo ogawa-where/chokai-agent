@@ -14,6 +14,8 @@ dependencies = [
     "langgraph>=1.2.10",
     "langchain-core>=1.5.3",
     "langchain-openai>=1.4.1",
+    # 気象庁の予報・防災情報XMLの取得（crud/jma_client.py。21編 §5.3）
+    "httpx>=0.28.1",
 ]
 
 # LangGraph / langchain 系は usecases 層だけが使う（R10）。crud 層は LLM を知らない（R11。
@@ -21,7 +23,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "pytest>=8.0",
     "pytest-asyncio>=1.4.0",
 ]

@@ -102,6 +102,11 @@ class Settings(BaseSettings):
     # その間に tool_call が現れた場合は本文を1文字も流さずに破棄する。
     stream_token_grace_chars: int = 48
 
+    # --- 気象庁（21編 §5.3。crud/jma_client.py が使う） ---
+    # False にすると取得せず「不明」として計画する（オフライン開発・評価用）
+    jma_enabled: bool = True
+    jma_timeout_s: float = 5.0
+
     # --- API（04編 §1・06編） ---
     max_request_messages: int = 40
     max_request_chars: int = 30000
