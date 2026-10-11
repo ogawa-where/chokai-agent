@@ -78,7 +78,7 @@ def test_hard_allows_l4():
 def test_slots_cover_three_parts_with_times_and_maps():
     p = plan(state(OCT18), NOW, fair(OCT18))
     assert [s.slot for s in p.slots][0] == "morning"
-    covered = sum(s.span for s in p.slots)
+    covered = sum(s.span for s in p.slots if s.order_in_slot == 1)
     assert covered == 3
     for s in p.slots:
         if s.kind == "activity":
@@ -328,4 +328,4 @@ def test_plan_is_fast():
         day = OCT18 + timedelta(days=d * 17)
         st.conditions.visit_date.value = day
         plan(st, NOW, fair(day))
-    assert (time.perf_counter() - t0) / 10 < 0.3
+    assert (time.perf_counter() - t0) / 10 < 0.05  # 1回 50ms 未満（D1b: 1枠に2件を足しても）

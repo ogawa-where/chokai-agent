@@ -44,20 +44,33 @@ def _assemble(state: PlanState, now: datetime, weather: WeatherContext | None,
     return ctx, res
 
 
+def slot_map(items) -> dict[str, str]:
+    """枠 → 体験 ID。1枠に2件なら2件目は「morning#2」のキー（固定には1件目の「morning」を使う）。"""
+    return {SLOT_NAMES[it.start] + ("#2" if it.order == 2 else ""): it.act.id
+            for it in sorted(items, key=lambda x: (x.start, x.order)) if it.act}
+
+
 def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData) -> str:
     """変化の1行の後半（どの枠が何に替わったか）。変わらなければそう書く。"""
-    after = {SLOT_NAMES[it.start]: it.act.id for it in res.plan.items if it.act}
-    changed = [s for s in SLOT_NAMES if before.get(s) != after.get(s) and after.get(s)
-               and after[s] not in before.values()]
+    after = slot_map(res.plan.items)
+    changed = [s for s in after if before.get(s) != after[s] and after[s] not in before.values()]
     if not changed and set(after.values()) == set(before.values()):
         return "（この日の地域の候補では、プランは変わりませんでした）"
-    parts = [f"{SLOT_LABELS[s]}を「{data.activities[after[s]].title}」に" for s in changed[:2]]
+    parts = [f"{SLOT_LABELS[s.split('#')[0]]}を「{data.activities[after[s]].title}」に" for s in changed[:2]]
     return f"（{'、'.join(parts)}替えました）" if parts else ""
 
 
 def _needs_date(state: PlanState, today) -> bool:
     d = state.conditions.visit_date.value
     return d is None or d < today
+
+
+def _day_over(state: PlanState, now: datetime, data: PlanningData) -> bool:
+    """今日の計画で、今日の行程の時間（〜17時か日の入り）が過ぎている。"""
+    d = state.conditions.visit_date.value
+    if d is None or d != now.date():
+        return False
+    return PlanContext.build(data, state, now, None).day_over
 
 
 def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
@@ -70,12 +83,12 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     cur_slots: dict[str, str] = {}
     if action is not None:
         cur_area = None
-        if not _needs_date(state, today):
+        if not _needs_date(state, today) and not _day_over(state, now, data):
             # 固定・「ほかの地域で」・変化の1行は、操作の前のプランの枠・地域を見る
             _, before = _assemble(state, now, weather, data)
             if before.plan:
                 cur_area = before.plan.area
-                cur_slots = {SLOT_NAMES[it.start]: it.act.id for it in before.plan.items if it.act}
+                cur_slots = slot_map(before.plan.items)
         result = apply_action(state, action, today=today, data=data, current_area=cur_area,
                               current_slots=cur_slots)
     st = result.state
@@ -87,6 +100,14 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             assumptions=render.assumptions(st, today, data), date_chips=render.date_chips(today),
             notes=["過ぎた日付です。日付を選び直してください"] if past else ["行く日を教えてください"],
             change_note=result.change_note,
+        )
+
+    if _day_over(st, now, data):
+        return PlanPayload(
+            status="day_over", date=today, weekday_ja=weekday_ja(today), plan_state=st,
+            assumptions=render.assumptions(st, today, data),
+            date_chips=render.date_chips(today, from_tomorrow=True),
+            notes=["今日の行程の時間は過ぎています。ほかの日を選んでください"], change_note=result.change_note,
         )
 
     ctx, res = _assemble(st, now, weather, data)

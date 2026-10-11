@@ -186,6 +186,9 @@ class Slot(BaseModel):
     span: int = Field(ge=1, le=3)
     start: str
     end: str
+    order_in_slot: Literal[1, 2] = Field(
+        default=1, description="同じ枠の中の順番。午前・午後は2件まで（同じ slot の行が2つ続く。実装メモ §13.x）"
+    )
     kind: Literal["activity", "free", "lunch_placeholder"]
     activity_id: str | None = None
     title: str
@@ -250,7 +253,9 @@ class Area(BaseModel):
 
 
 class PlanPayload(BaseModel):
-    status: Literal["ok", "need_date"]
+    status: Literal["ok", "need_date", "day_over"] = Field(
+        description="day_over は今日の行程の時間が過ぎた（date_chips は明日から）"
+    )
     date: Date | None = None
     weekday_ja: str | None = None
     area: Area | None = None

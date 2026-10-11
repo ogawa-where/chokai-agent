@@ -47,7 +47,8 @@ class _Plan:
             ids = {r for n in s.notices for r in (n.rule_id, *n.merged_rule_ids)} | common
             hits = [Hit(ctx.data.rules.get(r) or T[r]) for r in sorted(ids)]
             access = [Hit(T["PLAN-ACCESS"])] * len(s.access_notes)
-            self.items.append(Item(start=idx[s.slot], span=s.span, act=act, hits=hits, access=access))
+            self.items.append(Item(start=idx[s.slot], span=s.span, act=act, hits=hits, access=access,
+                                   order=s.order_in_slot))
 
 
 def _run(days_step: int):

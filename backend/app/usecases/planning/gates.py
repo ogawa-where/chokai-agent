@@ -682,53 +682,67 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
 
 
 def _time_placements(act: Activity, ctx: PlanContext) -> dict[tuple[int, int], list[Hit]] | Hit:
-    """枠の時刻で評価する規則（営業時間・DAY-1/2/3/5・WX-7）。置ける枠が無ければ理由の Hit。"""
+    """枠の時刻で評価する規則（営業時間・DAY-1/2/3/5・WX-7）。置ける枠が無ければ理由の Hit。
+
+    今日の計画では、終わりが過ぎた枠からは始めない（ctx.passed）。今の枠は今の時刻から（ctx.bounds）。
+    """
     R = ctx.data.rules
     bounds = ctx.bounds
-    opts = candidate_placements(act, bounds)
+    opts = [o for o in candidate_placements(act, bounds) if o[0] not in ctx.passed]
     if not opts:
         if "GATE-DAY-3" in act.rule_ids:
             return Hit(R["GATE-DAY-3"], block=True)
         return Hit(T["PLAN-HOURS-TIME"], block=True, what="所要時間が、プランの時間帯（9時〜夕方）に収まりません")
+    out: dict[tuple[int, int], list[Hit]] = {}
+    first_fail: Hit | None = None
+    for s, n in opts:
+        r = time_check(act, ctx, bounds[s], bounds[s + n])
+        if isinstance(r, Hit):
+            first_fail = first_fail or r
+            continue
+        out[(s, n)] = r
+    if not out:
+        return first_fail or Hit(T["PLAN-HOURS-TIME"], block=True)
+    return out
+
+
+def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> list[Hit] | Hit:
+    """開始 start（分）から end_slot までの間に置くときの、時刻の規則。不可なら理由の Hit（block）。
+
+    1つの枠に2件を置くとき（D1b）は、2件目を「枠の開始＋1件目の所要」から評価する。
+    1件目は「枠の開始〜枠の開始＋所要」の間で評価する（後ろの時間を2件目に渡すため）。
+    """
+    R = ctx.data.rules
     need = required_minutes(act)
+    if end_slot - start < need:
+        return Hit(T["PLAN-HOURS-TIME"], block=True)
+    end = start + need
     rows = [r for r in hours_rows(act, ctx.day) if parse_hm(r.get("open")) is not None and parse_hm(r.get("close")) is not None]
     outdoor = act.indoor_outdoor != "indoor"
     zones = {s.zone for s in _sites(act, ctx)}
     fc = ctx.forecast(PREF_CODE.get(ctx.data.site_of(act).prefecture, ""))
     hot = (fc.temp_max is not None and fc.temp_max >= R["GATE-WX-7"].params.get("tmax_c", 30)) if fc else (
         ctx.day.month in R["GATE-WX-7"].params.get("fallback_months", []))
-    out: dict[tuple[int, int], list[Hit]] = {}
-    first_fail: Hit | None = None
-    for s, n in opts:
-        start, end_slot = bounds[s], bounds[s + n]
-        end = start + need
-        hits: list[Hit] = []
-        fail: Hit | None = None
-        if rows:
-            fits = any(
-                min(end_slot, parse_hm(r["close"])) - max(start, parse_hm(r["open"]))
-                >= min(need, parse_hm(r["close"]) - parse_hm(r["open"]))
-                for r in rows
-            )
-            if not fits:
-                hrs = "、".join(f"{r['open']}〜{r['close']}" for r in rows)
-                fail = Hit(T["PLAN-HOURS-TIME"], block=True, why=f"営業時間は{hrs}です")
-        if fail is None and "GATE-DAY-3" in act.rule_ids and start > ctx.sun.dawn:
-            fail = Hit(R["GATE-DAY-3"], block=True)
-        if fail is None and "GATE-DAY-5" in act.rule_ids:
-            p = R["GATE-DAY-5"].params
-            if start >= 12 * 60 or start > parse_hm(p["deadline"]) or end > parse_hm(p.get("descend_by", "16:00")):
-                fail = Hit(R["GATE-DAY-5"], block=True)
-        if fail is None and act.difficulty >= 2 and end > ctx.sun.dusk:
-            fail = Hit(R["GATE-DAY-2"], block=True)
-        if fail is not None:
-            first_fail = first_fail or fail
-            continue
-        if outdoor and end > ctx.sun.sunset - 60:
-            hits.append(Hit(R["GATE-DAY-1"], what=f"{R['GATE-DAY-1'].what}（日の入り {hm(ctx.sun.sunset)}）"))
-        if outdoor and hot and zones & set(R["GATE-WX-7"].params.get("zones", [])) and end > 13 * 60:
-            hits.append(Hit(R["GATE-WX-7"]))
-        out[(s, n)] = hits
-    if not out:
-        return first_fail or Hit(T["PLAN-HOURS-TIME"], block=True)
-    return out
+    hits: list[Hit] = []
+    if rows:
+        fits = any(
+            min(end_slot, parse_hm(r["close"])) - max(start, parse_hm(r["open"]))
+            >= min(need, parse_hm(r["close"]) - parse_hm(r["open"]))
+            for r in rows
+        )
+        if not fits:
+            hrs = "、".join(f"{r['open']}〜{r['close']}" for r in rows)
+            return Hit(T["PLAN-HOURS-TIME"], block=True, why=f"営業時間は{hrs}です")
+    if "GATE-DAY-3" in act.rule_ids and start > ctx.sun.dawn:
+        return Hit(R["GATE-DAY-3"], block=True)
+    if "GATE-DAY-5" in act.rule_ids:
+        p = R["GATE-DAY-5"].params
+        if start >= 12 * 60 or start > parse_hm(p["deadline"]) or end > parse_hm(p.get("descend_by", "16:00")):
+            return Hit(R["GATE-DAY-5"], block=True)
+    if act.difficulty >= 2 and end > ctx.sun.dusk:
+        return Hit(R["GATE-DAY-2"], block=True)
+    if outdoor and end > ctx.sun.sunset - 60:
+        hits.append(Hit(R["GATE-DAY-1"], what=f"{R['GATE-DAY-1'].what}（日の入り {hm(ctx.sun.sunset)}）"))
+    if outdoor and hot and zones & set(R["GATE-WX-7"].params.get("zones", [])) and end > 13 * 60:
+        hits.append(Hit(R["GATE-WX-7"]))
+    return hits
