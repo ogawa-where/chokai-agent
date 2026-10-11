@@ -356,7 +356,16 @@
           "description": "入域の締切。獅子ヶ鼻湿原は入山14:00・下山16:00。"
         },
         "closed_days": { "type": "array", "items": { "type": "string" } },
-        "season": { "type": "string" }
+        "season": { "type": "string" },
+        "months": {
+          "type": ["array", "null"],
+          "items": { "type": "integer", "minimum": 1, "maximum": 12 },
+          "description": "この行が当てはまる月。null は通年（docs/21 §2.1 P7）。"
+        },
+        "closed_rule": {
+          "type": ["object", "null"],
+          "description": "closed_days の機械可読形。曜日は月曜=0〜日曜=6（open_windows.weekdays_only の日曜=0 とは異なる）。構造にできない部分は unparsed に残す（docs/21 §2.1 P7）。"
+        }
       }
     },
     "Price": {

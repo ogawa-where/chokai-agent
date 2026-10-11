@@ -1578,7 +1578,17 @@
         {
           "last_entry_deadline": "14:00",
           "closed_days": [],
-          "season": "入山は14時まで、16時までに下山"
+          "season": "入山は14時まで、16時までに下山",
+          "months": null,
+          "closed_rule": {
+            "weekdays": [],
+            "holiday_shift": null,
+            "closed_ranges": [],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": null
+          }
         }
       ],
       "duration_minutes_min": 180,
@@ -1782,6 +1792,7 @@
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D3_3to6h",
       "difficulty": "L2",
       "fitness": "F2",
       "price": {
@@ -1847,6 +1858,7 @@
       ],
       "mobile_coverage": "unknown",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "year_limited",
       "freshness": "annual",
       "as_of": "2026-07-27",
@@ -1865,7 +1877,7 @@
           ]
         }
       ],
-      "notes": "所要時間・料金・定員は未確認。冬期の中島台は通常アクセス不可で、ガイド付きの回のみ入域できる（GATE-SNOW-7）。ジオパーク ガイドの会も同地でスノートレッキングを受け付けるが、環鳥海サイトの営業シーズン表記「4月」が実態と合わないため、対応可能期間は 0184-62-9777 に要確認（08編 未確認事項21）。"
+      "notes": "所要時間・料金・定員は未確認。冬期の中島台は通常アクセス不可で、ガイド付きの回のみ入域できる（GATE-SNOW-7）。ジオパーク ガイドの会も同地でスノートレッキングを受け付けるが、環鳥海サイトの営業シーズン表記「4月」が実態と合わないため、対応可能期間は 0184-62-9777 に要確認（08編 未確認事項21）。 ［所要区分 D3・推定］所要時間は未公表（08編 2.3）。同じ中島台で行うジオパーク ガイドの会のスノートレッキングが3時間30分〜5時間（08編 2.3）であることから区分した。 ［登山届］不要と判断。5合目より下の中島台（獅子ヶ鼻湿原）のガイド付き行程で、無雪期の ACT-0203 と同じ扱い（08編 1.4・2.3）。"
     },
     {
       "id": "ACT-0205",
@@ -1907,7 +1919,9 @@
       "operating_hours": [
         {
           "last_entry_deadline": "14:00",
-          "season": "入山は14時まで、16時までに下山"
+          "season": "入山は14時まで、16時までに下山",
+          "months": null,
+          "closed_rule": null
         }
       ],
       "duration_minutes_min": 140,
@@ -2004,6 +2018,7 @@
       ],
       "mobile_coverage": "unknown",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "active",
       "freshness": "few_years",
       "as_of": "2026-07-27",
@@ -2036,7 +2051,7 @@
           ]
         }
       ],
-      "notes": "ペット同伴禁止。冬期は自力入域不可（GATE-SNOW-7）。乗合タクシーの運行開始日は運行事業者公式が6月1日、にかほ市観光協会が5月24日とし食い違う（終了はいずれも11月30日）。にかほ市観光協会は早朝深夜・単独入山の自粛を求めている。 【2026-09-23追記】にかほ市観光協会が2025年5月8日付で「鳥海マリモ〜出つぼ間の木道損傷による通行止め」を告知しており、解除は未確認（提案前に中島台管理棟 090-8202-2787 で確認）。にかほ市の保存活用計画書は噴火警戒レベル2で立入自粛推奨・レベル3以上で即時退避とする。現地案内の詳細は15編。"
+      "notes": "ペット同伴禁止。冬期は自力入域不可（GATE-SNOW-7）。乗合タクシーの運行開始日は運行事業者公式が6月1日、にかほ市観光協会が5月24日とし食い違う（終了はいずれも11月30日）。にかほ市観光協会は早朝深夜・単独入山の自粛を求めている。 【2026-09-23追記】にかほ市観光協会が2025年5月8日付で「鳥海マリモ〜出つぼ間の木道損傷による通行止め」を告知しており、解除は未確認（提案前に中島台管理棟 090-8202-2787 で確認）。にかほ市の保存活用計画書は噴火警戒レベル2で立入自粛推奨・レベル3以上で即時退避とする。現地案内の詳細は15編。 ［登山届］不要と判断。ACT-0203 と同じ湿原の遊歩道（08編 1.4、L2）。"
     },
     {
       "id": "ACT-0211",
@@ -2136,6 +2151,7 @@
       ],
       "mobile_coverage": "unknown",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "seasonal_closed",
       "status_note": "11月〜5月上旬は橋が撤去され県道も冬期閉鎖。2026年7月時点は通行可能（遊佐鳥海観光協会の登山情報が2026年5月15日時点で「通行可能」と掲示）",
       "freshness": "annual",
@@ -2157,7 +2173,7 @@
           ]
         }
       ],
-      "notes": "熊対策に音の出る道具を携行。雨天時の渡渉は危険で、上流域の降水を含めて判断すること（GATE-WX-6）。遊佐町鳥海山ガイドの「里山ガイド」区分（3,000円／1時間30分、以降30分ごと1,000円）で同行を依頼できる。二ノ滝口の登山道はL5扱いで、本レコードの遊歩道往復とは別。"
+      "notes": "熊対策に音の出る道具を携行。雨天時の渡渉は危険で、上流域の降水を含めて判断すること（GATE-WX-6）。遊佐町鳥海山ガイドの「里山ガイド」区分（3,000円／1時間30分、以降30分ごと1,000円）で同行を依頼できる。二ノ滝口の登山道はL5扱いで、本レコードの遊歩道往復とは別。 ［登山届］不要と判断。二ノ滝までの往復（08編 1.4、L2）。展望台から先の山道（二ノ滝口登山道）へ進む場合は登山となり、一ノ滝駐車場付近の登山届記入所（07編、夏期）で提出する。"
     },
     {
       "id": "ACT-0213",
@@ -2549,7 +2565,20 @@
             "火曜",
             "水曜（祝日の場合は翌日）"
           ],
-          "season": "にかほ市観光協会の掲載。秋田魁新報は「9時〜16時」と報じており閉館時刻が食い違う"
+          "season": "にかほ市観光協会の掲載。秋田魁新報は「9時〜16時」と報じており閉館時刻が食い違う",
+          "months": null,
+          "closed_rule": {
+            "weekdays": [
+              1,
+              2
+            ],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": "祝日の振替（翌日休）は原文では水曜についてのみ記載。火曜が祝日の場合の扱いは記載なし"
+          }
         }
       ],
       "duration_minutes_min": 60,
@@ -3110,6 +3139,7 @@
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D2_1to3h",
       "difficulty": "L1",
       "fitness": "F1",
       "price": {
@@ -3193,7 +3223,7 @@
           ]
         }
       ],
-      "notes": "遊佐町の3海水浴場のうち、釜磯・十里塚は花火が禁止。十里塚のみ開設が1日遅い7月18日開始。2026年8月22日・23日はSEA TO SUMMITの開催期間にあたり、周辺の宿泊・駐車場が逼迫する見込み。"
+      "notes": "遊佐町の3海水浴場のうち、釜磯・十里塚は花火が禁止。十里塚のみ開設が1日遅い7月18日開始。2026年8月22日・23日はSEA TO SUMMITの開催期間にあたり、周辺の宿泊・駐車場が逼迫する見込み。 ［所要区分 D2］滞在の目安（時間の公表なし）。遊泳時間は8:30〜17:00（09編 6.3）。"
     },
     {
       "id": "ACT-0307",
@@ -3234,11 +3264,14 @@
         {
           "open": "09:00",
           "close": "16:00",
-          "season": "遊泳時間"
+          "season": "遊泳時間",
+          "months": null,
+          "closed_rule": null
         }
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D2_1to3h",
       "difficulty": "L1",
       "fitness": "F1",
       "price": {
@@ -3320,7 +3353,7 @@
           ]
         }
       ],
-      "notes": "隣接する象潟海水浴場キャンプ場は2026年7月1日〜8月31日開設だが、8月22日・23日は花火大会のため利用不可。平沢海水浴場も同じ開設期間。"
+      "notes": "隣接する象潟海水浴場キャンプ場は2026年7月1日〜8月31日開設だが、8月22日・23日は花火大会のため利用不可。平沢海水浴場も同じ開設期間。 ［所要区分 D2］滞在の目安（時間の公表なし）。遊泳時間は9:00〜16:00（08編 3.2・09編 6.3）。"
     },
     {
       "id": "ACT-0308",
@@ -3355,6 +3388,7 @@
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D2_1to3h",
       "difficulty": "L1",
       "fitness": "F1",
       "price": {
@@ -3459,7 +3493,7 @@
           ]
         }
       ],
-      "notes": "海の家はない。島内はキャンプ・キャンプファイヤー等の火の使用が不可で、宿泊は民宿・旅館。飛島で海水浴をする場合は宿泊前提（GATE-FERRY-3）。便数・座席が平年と異なるため、飛島を含む提案は必ず当日の運航・予約枠を確認させること。freshness は realtime。"
+      "notes": "海の家はない。島内はキャンプ・キャンプファイヤー等の火の使用が不可で、宿泊は民宿・旅館。飛島で海水浴をする場合は宿泊前提（GATE-FERRY-3）。便数・座席が平年と異なるため、飛島を含む提案は必ず当日の運航・予約枠を確認させること。freshness は realtime。 ［所要区分 D2］滞在の目安（時間の公表なし）。遊泳時間は9:00〜17:00（09編 6.3）。ただし島への往復を含めると宿泊前提（09編 6.3）。"
     },
     {
       "id": "ACT-0311",
@@ -3743,6 +3777,7 @@
       ],
       "mobile_coverage": "no_signal",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "active",
       "freshness": "annual",
       "as_of": "2026-07-27",
@@ -3776,7 +3811,7 @@
           ]
         }
       ],
-      "notes": "「桑ノ木台湿原＋マイカー」は不成立（GATE-ROAD-5）。携帯電話は圏外で通話もメール送受信も行えない。鳥海山案内人の会は原則外国語対応不可（通訳は依頼者手配）。シャトルバス運行期間は年度ごとに変わるため valid_until 経過後に再取得すること。"
+      "notes": "「桑ノ木台湿原＋マイカー」は不成立（GATE-ROAD-5）。携帯電話は圏外で通話もメール送受信も行えない。鳥海山案内人の会は原則外国語対応不可（通訳は依頼者手配）。シャトルバス運行期間は年度ごとに変わるため valid_until 経過後に再取得すること。 ［登山届］不要と判断。案内人同行の湿原トレッキング（08編 1.5、標高約690m）。"
     },
     {
       "id": "ACT-0406",
@@ -3866,6 +3901,7 @@
       ],
       "mobile_coverage": "no_signal",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "active",
       "freshness": "few_years",
       "as_of": "2026-07-27",
@@ -3887,7 +3923,7 @@
           ]
         }
       ],
-      "notes": "distance_km 6.6 は片道3.3kmの往復値（湿原内の散策距離は含まない）。携帯電話は圏外。駐車場は森の休憩所・花立クリーンハイツ。貸切シャトルバス（花立クリーンハイツ発）を相談する選択肢もある。"
+      "notes": "distance_km 6.6 は片道3.3kmの往復値（湿原内の散策距離は含まない）。携帯電話は圏外。駐車場は森の休憩所・花立クリーンハイツ。貸切シャトルバス（花立クリーンハイツ発）を相談する選択肢もある。 ［登山届］不要と判断。林道と湿原の往復（08編 1.4、L3）。ただし携帯電話は圏外のため行程を家族等に伝えること。"
     },
     {
       "id": "ACT-0407",
@@ -3978,6 +4014,7 @@
       ],
       "mobile_coverage": "unknown",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "active",
       "freshness": "few_years",
       "as_of": "2026-07-27",
@@ -3997,7 +4034,7 @@
           ]
         }
       ],
-      "notes": "距離・所要時間は一次情報で確認できていないため null。鳥海山案内人の会の「祓川トレイルウォーキング（竜ヶ原湿原）」は6月下旬〜10月上旬・2時間30分・案内人1名7,700円で、ガイド付きは別レコードとして扱うべき（本シードには未収録）。"
+      "notes": "距離・所要時間は一次情報で確認できていないため null。鳥海山案内人の会の「祓川トレイルウォーキング（竜ヶ原湿原）」は6月下旬〜10月上旬・2時間30分・案内人1名7,700円で、ガイド付きは別レコードとして扱うべき（本シードには未収録）。 ［登山届］不要と判断。祓川（5合目）に隣接する湿原の木道周回（08編 1.4、L2）。"
     },
     {
       "id": "ACT-0411",
@@ -4042,12 +4079,16 @@
         {
           "open": "10:00",
           "close": "11:00",
-          "season": "午前の回"
+          "season": "午前の回",
+          "months": null,
+          "closed_rule": null
         },
         {
           "open": "14:00",
           "close": "15:00",
-          "season": "午後の回"
+          "season": "午後の回",
+          "months": null,
+          "closed_rule": null
         }
       ],
       "duration_minutes_min": 60,
@@ -4199,13 +4240,31 @@
         {
           "open": "09:00",
           "close": "16:00",
-          "season": "通常営業。16:00〜17:30はナイター前圧雪のためゲレンデ利用不可"
+          "season": "通常営業。16:00〜17:30はナイター前圧雪のためゲレンデ利用不可",
+          "months": null,
+          "closed_rule": null
         },
         {
           "open": "17:30",
           "close": "21:00",
           "last_admission": "20:45（最終乗車）",
-          "season": "ナイター。1〜2月の土曜・祝前日と3月の土曜のみ。滑走できるのはチャンピオンコース・ファミリーコースのみ"
+          "season": "ナイター。1〜2月の土曜・祝前日と3月の土曜のみ。滑走できるのはチャンピオンコース・ファミリーコースのみ",
+          "months": [
+            1,
+            2,
+            3
+          ],
+          "closed_rule": {
+            "weekdays": [],
+            "holiday_shift": null,
+            "closed_ranges": [],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": [
+              5
+            ],
+            "unparsed": "1〜2月は祝前日も営業（3月は土曜のみ）"
+          }
         }
       ],
       "duration_minutes_min": null,
@@ -4338,6 +4397,7 @@
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D2_1to3h",
       "difficulty": "L2",
       "fitness": "F2",
       "price": {
@@ -4404,6 +4464,7 @@
       ],
       "mobile_coverage": "unknown",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "year_limited",
       "freshness": "annual",
       "as_of": "2026-07-27",
@@ -4424,7 +4485,7 @@
           ]
         }
       ],
-      "notes": "年度限定。valid_until を過ぎたら候補から自動的に外し、翌年度の実施可否を確認するタスクを起票すること。冬期の元滝伏流水そのものは自力でも到達可能だが、積雪で遊歩道の状況が変わる。"
+      "notes": "年度限定。valid_until を過ぎたら候補から自動的に外し、翌年度の実施可否を確認するタスクを起票すること。冬期の元滝伏流水そのものは自力でも到達可能だが、積雪で遊歩道の状況が変わる。 ［所要区分 D2・推定］所要時間は未公表（08編 2.3）。元滝伏流水は駐車場から約750m・徒歩10〜15分（08編 1.4）で、積雪期のガイド付き往復として1〜3時間に区分した。 ［登山届］不要と判断。元滝伏流水は駐車場から約750mの L1 の遊歩道（08編 1.4）。"
     },
     {
       "id": "ACT-0503",
@@ -4469,6 +4530,7 @@
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D2_1to3h",
       "difficulty": "L2",
       "fitness": "F2",
       "price": {
@@ -4548,7 +4610,7 @@
           ]
         }
       ],
-      "notes": "実施地は公表資料から特定できていないため site_ids は空。所要時間も未確認。年度限定のため valid_until 経過後は翌年度の日程を再取得すること。"
+      "notes": "実施地は公表資料から特定できていないため site_ids は空。所要時間も未確認。年度限定のため valid_until 経過後は翌年度の日程を再取得すること。 ［所要区分 D2・推定］実施地・所要時間とも未公表（08編 2.3）。同じ主催者の元滝伏流水スノートレック（ACT-0502）と同じ区分を仮置き。"
     },
     {
       "id": "ACT-0505",
@@ -4654,6 +4716,7 @@
       ],
       "mobile_coverage": "unknown",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "year_limited",
       "freshness": "annual",
       "as_of": "2026-07-27",
@@ -4673,7 +4736,7 @@
           ]
         }
       ],
-      "notes": "2026年度の定員・最少催行・対象年齢は未確認（08編 未確認事項22）。チラシPDFは開催の約2か月前（11〜12月）に協会サイトの当該イベントページへ掲載される運用のため、その時期に再取得するのが最短。遊佐鳥海観光協会の募集型企画旅行は15歳未満に保護者同行、15〜18歳未満の単独参加に保護者同意書を要する（GATE-AGE-5／GATE-AGE-6）。"
+      "notes": "2026年度の定員・最少催行・対象年齢は未確認（08編 未確認事項22）。チラシPDFは開催の約2か月前（11〜12月）に協会サイトの当該イベントページへ掲載される運用のため、その時期に再取得するのが最短。遊佐鳥海観光協会の募集型企画旅行は15歳未満に保護者同行、15〜18歳未満の単独参加に保護者同意書を要する（GATE-AGE-5／GATE-AGE-6）。 ［登山届］不要と判断。集合・解散は農林漁業体験実習館さんゆうの麓のミニハイク（08編 2.3）。"
     },
     {
       "id": "ACT-0506",
@@ -4776,6 +4839,7 @@
       ],
       "mobile_coverage": "unknown",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": true,
       "status": "year_limited",
       "freshness": "annual",
       "as_of": "2026-07-27",
@@ -4795,7 +4859,7 @@
           ]
         }
       ],
-      "notes": "3月末〜4月末は滝の小屋付近での立木衝突・笙ヶ岳付近での足首負傷などバックカントリー事案が実際に発生している時期で、ヘリが他事案対応で飛べない例もある（SAFE-20）。"
+      "notes": "3月末〜4月末は滝の小屋付近での立木衝突・笙ヶ岳付近での足首負傷などバックカントリー事案が実際に発生している時期で、ヘリが他事案対応で飛べない例もある（SAFE-20）。 ［登山届］鳥海山の山腹（2025年度は標高約600m・900mの2班、08編 2.3）を歩く積雪期のスノーシュー行程のため要とする（11編 4.5・SAFE-09、雪原ハイクは SAFE-07）。"
     },
     {
       "id": "ACT-0507",
@@ -4836,6 +4900,7 @@
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D3_3to6h",
       "difficulty": "L2",
       "fitness": "F2",
       "price": {
@@ -4907,6 +4972,7 @@
       ],
       "mobile_coverage": "unknown",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "year_limited",
       "freshness": "annual",
       "as_of": "2026-07-27",
@@ -4927,7 +4993,7 @@
           ]
         }
       ],
-      "notes": "上限年齢75歳は事業者が明示したもの。システムが独自に上限年齢を設けてはならない（12編 2.4）。"
+      "notes": "上限年齢75歳は事業者が明示したもの。システムが独自に上限年齢を設けてはならない（12編 2.4）。 ［所要区分 D3・推定］所要時間は未公表（08編 2.3）。同じ中島台のジオパーク ガイドの会スノートレッキングが3時間30分〜5時間（08編 2.3）であることから区分した。 ［登山届］不要と判断。5合目より下の中島台のガイド付き行程で、ACT-0203 と同じ扱い（08編 2.3）。"
     },
     {
       "id": "ACT-0508",
@@ -5022,6 +5088,7 @@
       ],
       "mobile_coverage": "partial",
       "insurance_requirement": "not_specified",
+      "climbing_notification_required": false,
       "status": "active",
       "freshness": "annual",
       "as_of": "2026-07-27",
@@ -5042,7 +5109,7 @@
           ]
         }
       ],
-      "notes": "料金は on_request のため、システムは金額を推定してはならない（12編 2.7）。氷瀑の形成は特定の気象条件に依存するため weather_dependency は W4。運が良ければオコジョが見られるとされる。"
+      "notes": "料金は on_request のため、システムは金額を推定してはならない（12編 2.7）。氷瀑の形成は特定の気象条件に依存するため weather_dependency は W4。運が良ければオコジョが見られるとされる。 ［登山届］不要と判断。法体の滝（園地）までのスノートレッキング（08編 2.3・2.4）。"
     },
     {
       "id": "ACT-0509",
@@ -5084,7 +5151,25 @@
             "月曜",
             "火曜（祝日の場合は直近の平日を休業）",
             "12月29日〜1月3日"
-          ]
+          ],
+          "months": null,
+          "closed_rule": {
+            "weekdays": [
+              0,
+              1
+            ],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [
+              {
+                "start": "12-29",
+                "end": "01-03"
+              }
+            ],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": "原文は「祝日の場合は直近の平日を休業」で、翌平日とは限らない"
+          }
         }
       ],
       "duration_minutes_min": 20,
@@ -5215,6 +5300,7 @@
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D4_6to12h",
       "difficulty": "L5",
       "fitness": "F4",
       "price": {
@@ -5307,7 +5393,7 @@
           ]
         }
       ],
-      "notes": "湯ノ台は車道の冬期閉鎖解除が6月上旬のため4月下旬の拠点にはならない（`src/` CSVの誤り）。リスクはクレバス、雪庇崩落、雪崩。行動原則は複数人での行動を推奨し、天気が悪い時は「潔くあきらめる」。地域として推奨窓口が示されていないため、事業者を紹介できないまま提案すると利用者が単独で入山することになる（08編 未確認事項7）。鳥海山登山ガイド協会の積雪期ガイドは「森林限界まで」の規定がある（GATE-SNOW-6）。"
+      "notes": "湯ノ台は車道の冬期閉鎖解除が6月上旬のため4月下旬の拠点にはならない（`src/` CSVの誤り）。リスクはクレバス、雪庇崩落、雪崩。行動原則は複数人での行動を推奨し、天気が悪い時は「潔くあきらめる」。地域として推奨窓口が示されていないため、事業者を紹介できないまま提案すると利用者が単独で入山することになる（08編 未確認事項7）。鳥海山登山ガイド協会の積雪期ガイドは「森林限界まで」の規定がある（GATE-SNOW-6）。 ［所要区分 D4・推定］所要時間の公表なし（08編 2.2）。拠点は5合目の鉾立・大平・祓川（08編 2.2）で、同じ拠点からの無雪期の山行が6〜12時間（08編 1.1・1.5）であることから区分した。"
     },
     {
       "id": "ACT-0601",
@@ -5346,16 +5432,38 @@
         {
           "open": "09:00",
           "close": "17:00",
-          "season": "JR遊佐駅（ゆざっとプラザ）"
+          "season": "JR遊佐駅（ゆざっとプラザ）",
+          "months": null,
+          "closed_rule": null
         },
         {
           "open": "08:00",
           "close": "19:00",
-          "season": "鳥海温泉遊楽里 4〜10月。11月は8:00〜16:00"
+          "season": "鳥海温泉遊楽里 4〜10月。11月は8:00〜16:00",
+          "months": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "closed_rule": null
+        },
+        {
+          "open": "08:00",
+          "close": "16:00",
+          "season": "鳥海温泉遊楽里 11月（08編 4.1。直前の行の season「11月は8:00〜16:00」を独立させたもの）",
+          "months": [
+            11
+          ],
+          "closed_rule": null
         }
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D2_1to3h",
       "difficulty": "L1",
       "fitness": "F2",
       "price": {
@@ -5432,7 +5540,7 @@
           ]
         }
       ],
-      "notes": "「無料レンタサイクル」と「有料E-Bikeツアー」を混同しないこと。遊佐鳥海観光協会のレンタサイクルページは普通タイプ5台・無料とするのみでE-Bikeの記載がない（`src/` のdocxが「ゆざっとプラザ＝E-Bikeレンタル拠点」とするのは誤り）。JR遊佐駅きっぷうりばは現金のみで交通系IC・クレジットカードが使えない。 貸出台数は各拠点5台で、これは capacity（参加人数の上限）ではなく rental_available の内訳である。"
+      "notes": "「無料レンタサイクル」と「有料E-Bikeツアー」を混同しないこと。遊佐鳥海観光協会のレンタサイクルページは普通タイプ5台・無料とするのみでE-Bikeの記載がない（`src/` のdocxが「ゆざっとプラザ＝E-Bikeレンタル拠点」とするのは誤り）。JR遊佐駅きっぷうりばは現金のみで交通系IC・クレジットカードが使えない。 貸出台数は各拠点5台で、これは capacity（参加人数の上限）ではなく rental_available の内訳である。 ［所要区分 D2］利用時間の目安（所要の公表なし）。貸出は遊佐駅9:00〜17:00、遊楽里8:00〜19:00（11月は8:00〜16:00）で返却時刻は利用者次第（08編 4.1）。"
     },
     {
       "id": "ACT-0602",
@@ -5468,6 +5576,7 @@
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D2_1to3h",
       "difficulty": "L1",
       "fitness": "F2",
       "price": {
@@ -5548,7 +5657,7 @@
           ]
         }
       ],
-      "notes": "飛島拠点を使う場合は定期船の運航状況が前提条件になる（GATE-FERRY-1）。2026年度は代船運航中。台数は公表されていない。"
+      "notes": "飛島拠点を使う場合は定期船の運航状況が前提条件になる（GATE-FERRY-1）。2026年度は代船運航中。台数は公表されていない。 ［所要区分 D2］利用時間の目安（所要の公表なし）。期間は3月下旬〜11月、予約不可・先着順（08編 4.1）。飛島拠点は貸出時間の記載もない（10編 未確認事項）。"
     },
     {
       "id": "ACT-0603",
@@ -6120,7 +6229,33 @@
           "closed_days": [
             "1月1日"
           ],
-          "season": "3〜12月"
+          "season": "3〜12月",
+          "months": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "closed_rule": {
+            "weekdays": [],
+            "holiday_shift": null,
+            "closed_ranges": [
+              {
+                "start": "01-01",
+                "end": "01-01"
+              }
+            ],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": null
+          }
         },
         {
           "open": "09:30",
@@ -6128,7 +6263,25 @@
           "closed_days": [
             "1月1日"
           ],
-          "season": "1〜2月。閉店時刻は公表資料から特定できず、3〜12月と同じ17:00を仮置き"
+          "season": "1〜2月。閉店時刻は公表資料から特定できず、3〜12月と同じ17:00を仮置き",
+          "months": [
+            1,
+            2
+          ],
+          "closed_rule": {
+            "weekdays": [],
+            "holiday_shift": null,
+            "closed_ranges": [
+              {
+                "start": "01-01",
+                "end": "01-01"
+              }
+            ],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": null
+          }
         }
       ],
       "duration_minutes_min": 60,
@@ -6258,7 +6411,28 @@
             "月曜",
             "火曜（月火が祝日の場合は営業し翌平日休）"
           ],
-          "season": "4〜10月"
+          "season": "4〜10月",
+          "months": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "closed_rule": {
+            "weekdays": [
+              0,
+              1
+            ],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": null
+          }
         },
         {
           "open": "10:00",
@@ -6267,7 +6441,26 @@
             "月曜",
             "火曜（月火が祝日の場合は営業し翌平日休）"
           ],
-          "season": "11〜3月"
+          "season": "11〜3月",
+          "months": [
+            11,
+            12,
+            1,
+            2,
+            3
+          ],
+          "closed_rule": {
+            "weekdays": [
+              0,
+              1
+            ],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": null
+          }
         }
       ],
       "duration_minutes_min": 30,
@@ -6399,7 +6592,27 @@
           "closed_days": [
             "火曜（祝日の場合は水曜）"
           ],
-          "season": "4〜10月。12:00〜13:00は休み"
+          "season": "4〜10月。12:00〜13:00は休み",
+          "months": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "closed_rule": {
+            "weekdays": [
+              1
+            ],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": "12:00〜13:00は休み（昼休み）"
+          }
         },
         {
           "open": "09:00",
@@ -6407,7 +6620,25 @@
           "closed_days": [
             "火曜（祝日の場合は水曜）"
           ],
-          "season": "11〜3月。12:00〜13:00は休み"
+          "season": "11〜3月。12:00〜13:00は休み",
+          "months": [
+            11,
+            12,
+            1,
+            2,
+            3
+          ],
+          "closed_rule": {
+            "weekdays": [
+              1
+            ],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": "12:00〜13:00は休み（昼休み）"
+          }
         }
       ],
       "duration_minutes_min": 20,
@@ -6543,6 +6774,7 @@
       ],
       "duration_minutes_min": null,
       "duration_minutes_max": null,
+      "duration_band": "D2_1to3h",
       "difficulty": "L1",
       "fitness": "F1",
       "price": {
@@ -6622,7 +6854,7 @@
           ]
         }
       ],
-      "notes": "所要時間は公表されていない。掲載元の更新が2025年10月のため2026年度の実施可否は要再確認。「牛の放牧」は年に一度の行事のため、その体験を含めるかは事業者に確認が必要。"
+      "notes": "所要時間は公表されていない。掲載元の更新が2025年10月のため2026年度の実施可否は要再確認。「牛の放牧」は年に一度の行事のため、その体験を含めるかは事業者に確認が必要。 ［所要区分 D2・推定］所要時間は未公表（08編 5.1）。同じ株式会社ロンドの岩ガキ体験が120分（08編 3.5）、農業プログラムが3時間（08編 5.2）であることから1〜3時間に区分した。"
     },
     {
       "id": "ACT-0705",
@@ -6902,7 +7134,19 @@
           "close": "17:30",
           "closed_days": [
             "水曜"
-          ]
+          ],
+          "months": null,
+          "closed_rule": {
+            "weekdays": [
+              2
+            ],
+            "holiday_shift": null,
+            "closed_ranges": [],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": null
+          }
         }
       ],
       "duration_minutes_min": 120,
@@ -7276,7 +7520,9 @@
         {
           "open": "19:00",
           "close": "22:30",
-          "season": "上演は夜（報道例で19:00〜22:30）。全14曲で約4時間"
+          "season": "上演は夜（報道例で19:00〜22:30）。全14曲で約4時間",
+          "months": null,
+          "closed_rule": null
         }
       ],
       "duration_minutes_min": 240,
@@ -7632,7 +7878,33 @@
             "月曜（祝日の場合は翌日）",
             "12月29日〜1月3日"
           ],
-          "season": "4〜11月"
+          "season": "4〜11月",
+          "months": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "closed_rule": {
+            "weekdays": [
+              0
+            ],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [
+              {
+                "start": "12-29",
+                "end": "01-03"
+              }
+            ],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": null
+          }
         },
         {
           "open": "10:00",
@@ -7642,7 +7914,29 @@
             "月曜（祝日の場合は翌日）",
             "12月29日〜1月3日"
           ],
-          "season": "12〜3月"
+          "season": "12〜3月",
+          "months": [
+            12,
+            1,
+            2,
+            3
+          ],
+          "closed_rule": {
+            "weekdays": [
+              0
+            ],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [
+              {
+                "start": "12-29",
+                "end": "01-03"
+              }
+            ],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": null
+          }
         }
       ],
       "duration_minutes_min": 30,
@@ -7760,7 +8054,25 @@
             "平日（1週間前までの予約があれば開館）",
             "12月29日〜1月3日"
           ],
-          "season": "土・日曜のみ開館。平日は1週間前までの予約制"
+          "season": "土・日曜のみ開館。平日は1週間前までの予約制",
+          "months": null,
+          "closed_rule": {
+            "weekdays": [],
+            "holiday_shift": null,
+            "closed_ranges": [
+              {
+                "start": "12-29",
+                "end": "01-03"
+              }
+            ],
+            "nth_weekdays": [],
+            "extra": [],
+            "open_weekdays_only": [
+              5,
+              6
+            ],
+            "unparsed": "平日は1週間前までの予約があれば開館"
+          }
         }
       ],
       "duration_minutes_min": null,
@@ -8208,7 +8520,46 @@
             "12月1日〜3月31日の火曜日",
             "1月および2月の土日曜日および祝日",
             "設備の定期検査等による3か月に1回程度の臨時休館"
-          ]
+          ],
+          "months": null,
+          "closed_rule": {
+            "weekdays": [],
+            "holiday_shift": null,
+            "closed_ranges": [
+              {
+                "start": "12-29",
+                "end": "01-03"
+              }
+            ],
+            "nth_weekdays": [],
+            "extra": [
+              {
+                "months": [
+                  12,
+                  1,
+                  2,
+                  3
+                ],
+                "weekdays": [
+                  1
+                ],
+                "holidays": false
+              },
+              {
+                "months": [
+                  1,
+                  2
+                ],
+                "weekdays": [
+                  5,
+                  6
+                ],
+                "holidays": true
+              }
+            ],
+            "open_weekdays_only": null,
+            "unparsed": "設備の定期検査等による3か月に1回程度の臨時休館"
+          }
         }
       ],
       "duration_minutes_min": 30,
@@ -8342,7 +8693,9 @@
         {
           "open": "09:00",
           "close": "16:30",
-          "season": "にかほ市観光協会の2026年ページによる。他資料は8:30〜17:00／9:30〜16:30とし割れている"
+          "season": "にかほ市観光協会の2026年ページによる。他資料は8:30〜17:00／9:30〜16:30とし割れている",
+          "months": null,
+          "closed_rule": null
         }
       ],
       "duration_minutes_min": 30,
@@ -8484,7 +8837,9 @@
         {
           "open": "08:00",
           "close": "12:00",
-          "season": "各採捕場とも午前8時から主に午前中に採捕作業"
+          "season": "各採捕場とも午前8時から主に午前中に採捕作業",
+          "months": null,
+          "closed_rule": null
         }
       ],
       "duration_minutes_min": 30,
@@ -8739,7 +9094,26 @@
             "第2月曜",
             "第4月曜（変動あり）"
           ],
-          "season": "季節により変動"
+          "season": "季節により変動",
+          "months": null,
+          "closed_rule": {
+            "weekdays": [],
+            "holiday_shift": null,
+            "closed_ranges": [],
+            "nth_weekdays": [
+              {
+                "weekday": 0,
+                "nth": 2
+              },
+              {
+                "weekday": 0,
+                "nth": 4
+              }
+            ],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": "第4月曜は変動あり"
+          }
         }
       ],
       "duration_minutes_min": 60,
@@ -8855,7 +9229,22 @@
           "closed_days": [
             "毎月第3月曜（祝日の場合は次の平日）。7・8月は営業"
           ],
-          "season": "通常期"
+          "season": "通常期",
+          "months": null,
+          "closed_rule": {
+            "weekdays": [],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [],
+            "nth_weekdays": [
+              {
+                "weekday": 0,
+                "nth": 3
+              }
+            ],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": "7・8月は第3月曜も営業。通常期と冬期（12月1日〜、終了日の記載なし）の境が不明のため months は null"
+          }
         },
         {
           "open": "09:00",
@@ -8864,7 +9253,22 @@
           "closed_days": [
             "毎月第3月曜（祝日の場合は次の平日）"
           ],
-          "season": "冬期（12月1日〜）"
+          "season": "冬期（12月1日〜）",
+          "months": null,
+          "closed_rule": {
+            "weekdays": [],
+            "holiday_shift": "next_weekday",
+            "closed_ranges": [],
+            "nth_weekdays": [
+              {
+                "weekday": 0,
+                "nth": 3
+              }
+            ],
+            "extra": [],
+            "open_weekdays_only": null,
+            "unparsed": "冬期（12月1日〜）の終了日の記載なし。months は null"
+          }
         }
       ],
       "duration_minutes_min": 90,
