@@ -6,6 +6,7 @@ LLM の説明文はためてから照合し、通ったら流す。違反があ�
   - 曜日: 日付に添えた曜日が暦と合わない／プランの日と違う曜日（発話・プランに無いもの）
   - URL: check_links.json・体験の出典・プランのリンクに無い
   - 禁止表現: 12編 10.5（「安全です」「大丈夫です」など。prompts/system.py の絶対規則6）
+  - ツール名・バッククォート・後の動作の約束（「呼び直します」）・車椅子／ペットで行けるという断定
 根拠: 08編 §5-1（表現の規則違反はプロンプトでは頭打ち。出力後の機械チェックが確実）
 """
 from __future__ import annotations
@@ -25,6 +26,18 @@ FORBIDDEN_PHRASES = (
     "安全です", "危険はありません", "大丈夫です", "初心者でも大丈夫", "必ず登れます", "必ず行けます",
     "絶対に", "問題ありません", "晴れます", "ご来光を拝めます", "通年営業", "いつでも利用できます",
     "予約できます", "空いています", "救助は無料",
+)
+# ツール名・マークアップ（利用者に見せない）と、このターンでは起きない後の動作の約束
+# （ライブ試験:「もう一度 `plan_day` を呼び直します」と書いて何もしなかった）
+TOOL_NAMES = ("plan_day", "search_knowledge", "grep_knowledge", "scope_note")
+_PROMISE = re.compile(
+    r"呼び直|再度呼び出|呼び出し直|(?:もう一度|再度|改めて)(?:組み直|作り直|検索|調べ|確認し|お調べ|呼)"
+    r"|(?:組み直|作り直|調べ直|検索し直)します|お待ちください"
+)
+# 車椅子・ペットで行ける／対応と断定しない（12編。判定と注意はカードにある）
+_ACCESS_CLAIM = re.compile(
+    r"車椅子(?:でも|で)?(?:の方でも)?(?:対応|行け|利用でき|大丈夫|問題な|回[れせ]|通れ|移動でき|楽しめ)"
+    r"|(?:犬|ペット)(?:も|連れ).{0,6}?(?:行け|入れ|大丈夫|可能)"
 )
 # 地名として一般的すぎる語（体験名の先頭の語から取り出さない）
 _GENERIC = {"鳥海山", "鳥海山麓", "鳥海山・飛島"}
@@ -154,6 +167,18 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
     for phrase in FORBIDDEN_PHRASES:
         if phrase in t:
             res.violations.append(("forbidden", phrase))
+
+    # ツール名・バッククォート・後の動作の約束・車椅子／ペットの可否の断定
+    low = t.lower()
+    for name in TOOL_NAMES:
+        if name in low:
+            res.violations.append(("tool_name", name))
+    if "`" in t:
+        res.violations.append(("markup", "`"))
+    for m in _PROMISE.finditer(t):
+        res.violations.append(("promise", m.group(0)))
+    for m in _ACCESS_CLAIM.finditer(re.sub(r"車いす|車イス|くるまいす", "車椅子", t)):
+        res.violations.append(("access_claim", m.group(0)))
     return res
 
 

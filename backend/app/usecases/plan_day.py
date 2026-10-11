@@ -34,7 +34,7 @@ from app.schemas.plan import (
     Youngest,
 )
 from app.schemas.weather import WeatherContext
-from app.usecases.planning.dates import JST, md_label, parse_date_text
+from app.usecases.planning.dates import JST, find_date_phrases, md_label, parse_date_text
 from app.usecases.planning.engine import build_plan, plan
 from app.usecases.planning.preferences import ActionError, apply_action, observe
 
@@ -220,15 +220,68 @@ class Applied:
 def resolve_date(date_text: str | None, user_text: str, today: Date) -> Date | None:
     """日付の語句を解く（LLM に計算させない：§6.5）。
 
-    date_text が発話に実在しない場合も、発話全体から解いた日付と同じなら採る
-    （「今度の土曜日」と「今度の土曜」のような書き換えを許す）。語句が無ければ発話から直接解く。
+    date_text は、解いた日付が発話の中の日付の語句（長い語句から取り出したもの）のどれかと同じ
+    ときだけ採る。「今度の土曜日」と「今度の土曜」のような書き換えは通り、「1月の第3土曜」の中の
+    「土曜」（→今度の土曜）や LLM が計算した日付は通らない。発話に「1月中旬」のような解けない
+    語句があれば、別の日付に読み替えず None（日付を聞く）。
     """
-    from_msg = parse_date_text(user_text, today)
+    phrases = find_date_phrases(user_text, today)
     if date_text:
         d = parse_date_text(date_text, today)
-        if d is not None and (evidence_ok(date_text, user_text) or d == from_msg):
+        if d is not None and d in {x for _, x in phrases if x is not None}:
             return d
-    return from_msg
+    return parse_date_text(user_text, today)
+
+
+# ---------------------------------------------------------------------------
+# 安全に関わる条件の語（LLM が引数を埋めなくても、コードが発話から拾う：ライブ試験の誤り）
+# ---------------------------------------------------------------------------
+
+# 直後に続く否定（「犬は連れていかない」「車椅子は不要」「一人ではなく」）
+_NEG_AFTER = re.compile(
+    r"^(?:は|も|を|が|と|て|で)?(?:(?:い|行|来|こ)?(?:か(?:ない|ず|ね)|きません|ません)|ず|"
+    r"な[いくし]|無[いくし]|じゃな|ではな|不要|必要な|いらな|いりませ|要らな|使わ|しな|しませ|"
+    r"留守番|置いて|預け)"
+)
+_COMPANIONS = re.compile(r"家族|子|娘|息子|母|父|両親|親|友|妻|夫|嫁|旦那|彼氏|彼女|孫|祖|仲間|同僚|兄|姉|弟|妹|みんな|皆で")
+_SAFETY_WORDS: tuple[tuple[str, object, re.Pattern], ...] = (
+    ("pets", True, re.compile(
+        r"(?:愛犬|わんこ|ワンコ|わんちゃん|ワンちゃん)"
+        r"|(?:犬|いぬ|イヌ|ペット|猫|ねこ|ネコ)(?:を|も|は|が)?(?:連れ|つれ|づれ|同伴|一緒|と|可|OK|同行)")),
+    ("wheelchair", True, re.compile(r"車椅子|車いす|車イス|くるまいす|クルマイス")),
+    ("has_75plus", True, re.compile(
+        r"(?<!\d)(?:7[5-9]|[89]\d|1[01]\d)(?:歳|才)|(?<!\d)[89]0(?:代|歳代)|(?<!\d)[89]\d(?:過ぎ|すぎ)"
+        r"|後期高齢|喜寿|傘寿|米寿|卒寿|白寿")),
+    ("youngest", "preschool", re.compile(
+        r"未就学|幼児|赤ちゃん|赤ん坊|乳児|保育園|幼稚園|ベビーカー|(?<![\d.])[0-5](?:歳|才)|生後\d")),
+    ("party_size", 1, re.compile(r"一人で|ひとりで|1人で|独りで|単独|ソロ|一人旅|ひとり旅|1人旅")),
+)
+
+
+def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
+    """発話から安全に関わる条件を拾う。{key: (value, 根拠の語句)}。
+
+    否定（「犬は連れていかない」「車椅子は不要」）は真偽の項目なら False として返し、
+    ほかの項目は拾わない。「一人で」は同行者の語（家族・母…）があれば拾わない。
+    """
+    t = unicodedata.normalize("NFKC", user_text or "")
+    t = re.sub(r"\s+", "", t)
+    out: dict[str, tuple[object, str]] = {}
+    for key, value, pat in _SAFETY_WORDS:
+        for m in pat.finditer(t):
+            negated = bool(_NEG_AFTER.search(t[m.end(): m.end() + 12]))
+            if negated:
+                if isinstance(value, bool) and key not in out:
+                    out[key] = (False, t[m.start(): m.end() + 6])
+                continue
+            if key == "party_size" and _COMPANIONS.search(t):
+                break
+            out[key] = (value, m.group(0))
+            break
+    return out
+
+
+SAFETY_BOOLS = ("pets", "wheelchair", "has_75plus")
 
 
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data) -> Applied:
@@ -256,6 +309,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                           or out.state.conditions.visit_date.status != "confirmed"):
         act("visit_date", d.isoformat())
 
+    mentions = safety_mentions(user_text)
     for key in ("party_size", "youngest", "has_75plus", "has_car", "pets", "wheelchair", "effort"):
         arg = getattr(args, key)
         if arg is None:
@@ -264,12 +318,28 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             out.dropped.append(f"{key}:{arg.evidence}")
             continue
         cond = getattr(out.state.conditions, key)
+        if key in SAFETY_BOOLS and cond.value is True and arg.value is False and cond.status == "confirmed" \
+                and mentions.get(key, (None,))[0] is not False:
+            # 利用者が確かめた安全の条件は、発話に明示の否定が無ければ下げない
+            out.dropped.append(f"{key}:lower_without_negation")
+            continue
         if cond.value == arg.value and cond.status == "confirmed":
             continue
         act(key, arg.value)
         if key == "youngest" and arg.value != "none" and not _AGE_WORDS.search(normalize(arg.evidence)):
             # 「子ども」だけでは年齢の区分が決まらない。値は使うが推定（前提の1行で(仮)）にする
             out.state.conditions.youngest.status = "inferred"
+
+    # 安全に関わる条件は LLM が引数を埋めなくてもコードが拾う（LLM の値のあとに当てる）
+    for key, (value, ev) in mentions.items():
+        cond = getattr(out.state.conditions, key)
+        if cond.value == value and cond.status == "confirmed":
+            continue
+        if key == "youngest" and cond.value == "preschool":
+            cond.status = "confirmed"
+            continue
+        logger.info("plan_day: 発話の語から %s=%s（%s）", key, value, ev)
+        act(key, value)
 
     if args.weather_mode is not None:
         if evidence_ok(args.weather_mode.evidence, user_text):

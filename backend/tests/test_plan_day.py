@@ -230,3 +230,82 @@ def test_vague_child_evidence_marks_youngest_as_inferred(data):
     a = args(youngest={"value": "elementary_low", "evidence": "小学2年の子"})
     out = apply_args(a, state(DAY), "小学2年の子と", TODAY, data)
     assert out.state.conditions.youngest.status == "confirmed"
+
+
+# --- ライブ試験後の修正 ------------------------------------------------------------
+
+
+def test_month_weekday_is_not_replaced_by_the_weekday_inside_it():
+    """「1月の第3土曜」→ 2027-01-16。LLM が「土曜」だけを渡しても今度の土曜にしない。"""
+    msg = "1月の第3土曜に家族で雪遊びをしたい"
+    assert resolve_date(None, msg, TODAY) == date(2027, 1, 16)
+    assert resolve_date("土曜", msg, TODAY) == date(2027, 1, 16)
+    assert resolve_date("1月の第3土曜", msg, TODAY) == date(2027, 1, 16)
+    assert resolve_date("2027-01-16", msg, TODAY) == date(2027, 1, 16)  # 同じ日なら書き方は問わない
+    # 解けない月の語句は、LLM の日付も中の曜日も採らず日付を聞く
+    assert resolve_date("土曜", "1月中旬の土曜に雪遊び", TODAY) is None
+    assert resolve_date("1月17日", "1月中旬に雪遊び", TODAY) is None
+
+
+def test_vague_month_gives_need_date():
+    turn = PlanTurn(user_text="1月中旬に家族で雪遊びをしたい", now=NOW, weather=fair(DAY))
+    p = asyncio.run(run_plan_day(args(date_text="土曜"), turn))
+    assert p.status == "need_date"
+
+
+@pytest.mark.parametrize("msg,key,value", [
+    ("今度の日曜、犬を連れて獅子ヶ鼻湿原に行きたい", "pets", True),
+    ("愛犬と行けるところ", "pets", True),
+    ("明日、車椅子の母と行けるところはありますか", "wheelchair", True),
+    ("明後日、両親（80代）と温泉と景色を楽しみたい", "has_75plus", True),
+    ("祖父は78歳です", "has_75plus", True),
+    ("3歳の子と行きたい", "youngest", "preschool"),
+    ("保育園の子がいます", "youngest", "preschool"),
+    ("来週の土曜、一人で鳥海山に登りたい", "party_size", 1),
+])
+def test_safety_conditions_are_picked_up_without_llm_args(data, msg, key, value):
+    """LLM が引数を埋めなくても、安全に関わる条件はコードが発話から拾う（confirmed）。"""
+    out = apply_args(args(), state(DAY), msg, TODAY, data)
+    cond = getattr(out.state.conditions, key)
+    assert cond.value == value and cond.status == "confirmed"
+
+
+@pytest.mark.parametrize("msg", [
+    "犬は連れていかない", "犬は連れて行きません", "車椅子は不要です", "70代の父と", "15歳の子と",
+    "一人ではなく家族で", "子どもを一人で連れて", "犬が苦手",
+])
+def test_negations_and_near_misses_do_not_raise_conditions(data, msg):
+    c = apply_args(args(), state(DAY), msg, TODAY, data).state.conditions
+    assert c.pets.value is False and c.wheelchair.value is False and c.has_75plus.value is False
+    assert c.youngest.value == "none" and c.party_size.value == 2
+
+
+def test_confirmed_safety_condition_is_not_lowered_without_explicit_negation(data):
+    st = state(DAY)
+    st.conditions.pets.value, st.conditions.pets.status = True, "confirmed"
+    # LLM が発話の別の語句を根拠に pets=false を渡しても下げない
+    a = args(pets={"value": False, "evidence": "獅子ヶ鼻湿原"})
+    out = apply_args(a, st, "獅子ヶ鼻湿原にも行きたい", TODAY, data)
+    assert out.state.conditions.pets.value is True
+    assert "pets:lower_without_negation" in out.dropped
+    # 明示の否定があれば下げる
+    out = apply_args(args(pets={"value": False, "evidence": "犬は連れていかない"}), st,
+                     "やっぱり犬は連れていかない", TODAY, data)
+    assert out.state.conditions.pets.value is False
+
+
+def test_pet_mention_keeps_pet_prohibited_places_out_of_the_plan():
+    """ライブ試験: 犬連れの発話で、ペット不可の場所がプランに入った（LLM が pets を埋めなかった）。"""
+    d = date(2026, 10, 18)
+    turn = PlanTurn(user_text="今度の日曜、犬を連れて獅子ヶ鼻湿原に行きたい", now=NOW, weather=fair(d))
+    p = asyncio.run(run_plan_day(args(date_text="今度の日曜"), turn))
+    assert p.plan_state.conditions.pets.value is True
+    assert p.status == "ok" and p.date == d
+    data = get_planning_data()
+    placed = [s.activity_id for s in p.slots if s.activity_id]
+    assert placed
+    assert all(data.activities[a].raw.get("pets") != "prohibited" for a in placed)
+    # 同じ日に pets を入れないと、ペット不可の体験が入りうる（このテストが意味を持つことの確認）
+    assert any(a.raw.get("pets") == "prohibited" for a in data.activities.values())
+    pets = next(a for a in p.assumptions if a.key == "pets")
+    assert not pets.inferred
