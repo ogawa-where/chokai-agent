@@ -20,7 +20,14 @@
 | `transport.json`／`transport_schema.json` | 二次交通（乗合タクシーの運行期間・予約条件・便・運賃・運休） | `15` 2.2・`10` 5章 | 毎年 |
 | `notices.json`／`notice_schema.json` | **随時情報**（木道通行止め・クマ・火山・県道冬期閉鎖・紅葉・行事）。`status`・`checked_at`・`recheck`・`check_url` を持つ | `15` 10章 | 随時 |
 | `operators.json`／`operator_schema.json` | 事業者・機関と**連絡先（電話番号・受付時間）の唯一の置き場** | `15` 11.3・`10`・`11` | 数年 |
+| `site_geo.json` | 体験が参照する場所56件の**代表点（駐車場・集合場所・登山口）・地域（8区分）・標高帯・市町村**。OSM 由来の点は ODbL の出典表示が必要。`confidence: approximate` の12件は地理院地図で目視確認が必要 | OSM・国土地理院（2026-10-11）、`docs/21` §2.2 | 数年 |
+| `interest_tags.json` | 関心タグ8種と、体験ごとの主タグ・副タグ（嗜好による並べ替えに使う） | `08`、`docs/21` §2.5 | 数年 |
+| `gate_rules.json` | 判定規則の表（12編3章の GATE と、体験が参照する11編6章の規則。計103件）。段・判定・画面の3段階・評価方法・**利用者にそのまま見せる定型文**・確認先 | `12` 3章・`11` 6章、`docs/21` §4.2 | 数年 |
+| `access_services.json` | 車なしで使える二次交通18件（予約締切・運行日・最少人数・電話・受付時間） | `10` 5章・`09`、`docs/21` §4.6 | 毎年 |
+| `check_links.json` | 画面に出す公式の確認先 URL（クマ・火山・警報・道路・航路・登山届など）。URL はここにあるものだけを出す | 各編の出典、`docs/21` §2.1 P10 | 随時 |
 | `README.md` | 本ファイル | ― | ― |
+
+**曜日の数え方が2つある点に注意**：`open_windows[].weekdays_only` は日曜=0、`operating_hours[].closed_rule` は月曜=0〜日曜=6 です。
 
 **値の記録形式（sites〜operators 共通）**：変わりうる値は `{"value", "verified_at", "valid_until", "freshness", "confidence", "sources"}` の形で持ちます（`TrackedValue`）。`confidence` は 12編0.4 の5状態、`sources` は出典ID（［S番号］＝14編の台帳、［N編-番号］＝各編「## 出典」のラベル）です。15編の電話番号・設備・二次交通・現況は、これらから `tools/render_data_views.py` が生成する「データ表示ブロック」として載っています（手で編集しない）。
 
