@@ -13,6 +13,12 @@
 プラン（21編 §7.1・§7.4）: `plan_day` が走ったターンは、組んだプランを SSE `plan` で
 `tool_end` より先に送り、LLM の説明文はためて照合（answer_check.py）してから流す。
 クライアントが `plan_state` を送ったときは、今のプランの要約をシステムプロンプトに足す。
+発話がプランと一緒に個別の事実（駐車場・トイレ・料金など）を聞いているときだけ、plan_day の
+あとに検索を1回だけ許す（21編 §17）。
+
+通常のターン（21編 §17）: 本文は従来どおり逐次流し、流し終えてから照合する（言い切り・範囲外の
+推測・根拠の無い電話番号／人数／施設名）。違反があれば、決まった直し方 → だめなら LLM の短い
+書き直し1回 → それでもだめなら違反の文を落とす、の順で直し、SSE `answer_replace` で差し替える。
 """
 from __future__ import annotations
 
@@ -39,6 +45,7 @@ from langgraph.graph.message import add_messages
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import get_planning_data
 from app.schemas.chat import (
+    AnswerReplaceEvent,
     Citation,
     DoneEvent,
     ErrorEvent,
@@ -47,12 +54,24 @@ from app.schemas.chat import (
     ToolStartEvent,
 )
 from app.schemas.plan import PlanState
-from app.usecases.answer_check import check_answer, dumps_for_log, fallback_text
+from app.usecases.answer_check import (
+    TurnCheck,
+    TurnSources,
+    check_answer,
+    check_turn_answer,
+    describe_violations,
+    drop_violating_sentences,
+    dumps_for_log,
+    fact_name_groups,
+    fallback_text,
+    repair_deterministic,
+)
 from app.usecases.plan_day import PlanTurn, current_plan_block
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.tools import (
     TOOL_ERROR_MESSAGE,
     TOOLS,
+    SEARCH_TOOL_NAMES,
     TOOLS_BY_NAME,
     ToolContext,
     use_tool_context,
@@ -77,6 +96,35 @@ EMPTY_ANSWER = (
     "安全に関わること（入山の可否・クマ・天候・火山）は、現地の掲示や管理者の指示、"
     "最新の公式発表を優先してください。"
 )
+# 照合で本文がすべて落ちたときの定型文（通常のターン）
+NO_GROUNDED_ANSWER = (
+    "申し訳ありません、ナレッジで確かめられた内容だけでお答えを作れませんでした。"
+    "聞き方を変えて、もう一度質問してください。"
+)
+# 21編 §17: 照合に落ちた本文の書き直し（LLM 1回。温度0・短い出力枠）
+REWRITE_INSTRUCTION = (
+    "あなたは観光案内の回答の校正係です。下の「回答文」を、「指摘」の箇所だけ直して書き直してください。"
+    "指摘の無い文と出典の表記はそのまま残す。新しい事実・数値・電話番号・施設名を足さない。"
+    "言い切りは「〜と記載されています」の形にし、一次情報での確認を促す。削るよう指摘された記述は削る。"
+    "書き直した回答文だけを出力する（前置きや説明は書かない）。"
+)
+POST_PLAN_INSTRUCTION = (
+    "これ以上の検索はできません。プランの説明を2〜3文で書き、続けて、聞かれた事実をここまでの検索結果"
+    "だけを根拠に出典（編名 > 見出し）を添えて1〜2文で答えてください。見つからなければ"
+    "「ナレッジでは確認できませんでした」と書いてください。"
+)
+# プランと一緒に聞かれた個別の事実（plan_day のあとに検索を1回だけ許す。21編 §17）
+_FACT_WORDS = re.compile(
+    r"駐車場|トイレ|電話|連絡先|問い?合わせ|営業時間|開館|休館|定休|料金|入館料|入場料|運賃|いくら|何台|何時|何分"
+    r"|何円|何人|予約|売店|自販機|自動販売機|水場|シャワー|更衣室|授乳|おむつ|レンタル|貸し?出し|バス|タクシー"
+    r"|時刻|標高|距離|何キロ|何km|所要|混雑|携帯|電波"
+)
+_QUESTION = re.compile(r"[？?]|(?:です|ます|ある|あります|でしょう)か|教えて|知りたい|わかる|分かる")
+
+
+def asks_fact_beyond_plan(user_text: str) -> bool:
+    """発話がプランの相談に加えて個別の事実を聞いているか（単純な規則。21編 §17）。"""
+    return bool(_FACT_WORDS.search(user_text or "")) and bool(_QUESTION.search(user_text or ""))
 
 
 class TurnState(TypedDict, total=False):
@@ -90,6 +138,7 @@ class TurnState(TypedDict, total=False):
     error_tool: str | None  # 直前に例外を出したツール名
     error_streak: int  # 同一ツールの連続例外回数（2でループ打ち切り）
     planned: bool  # plan_day を呼んだ（以後は scope_note を外す。21編 §14）
+    post_plan_searches: int  # plan_day と同時・以後に実行した検索の回数（1回まで。21編 §17）
 
 
 class ToolFailure(RuntimeError):
@@ -130,6 +179,22 @@ def build_llm(settings: Settings):
         max_tokens=settings.llm_max_tokens,
         timeout=settings.llm_timeout_s,
         streaming=True,
+        extra_body=llm_extra_body(settings),
+    )
+
+
+def build_rewrite_llm(settings: Settings):
+    """照合に落ちた本文の書き直し用（21編 §17。温度0・短い出力枠・流さない）。"""
+    from langchain_openai import ChatOpenAI
+
+    return ChatOpenAI(
+        base_url=settings.vllm_base_url,
+        api_key=settings.vllm_api_key,
+        model=settings.vllm_model,
+        temperature=0.0,
+        max_tokens=settings.answer_rewrite_max_tokens,
+        timeout=settings.answer_rewrite_timeout_s,
+        streaming=False,
         extra_body=llm_extra_body(settings),
     )
 
@@ -176,15 +241,33 @@ def build_graph(
         if tools and settings.force_first_tool_call
         else bound
     )
+    # プランのあとに渡すのは意味検索だけ（実測: grep「獅子ヶ鼻湿原」は 01〜03編の行で上限に達し、
+    # 駐車場の行に届かなかった。1回きりなので言い換えに強い search にする）
+    search_tools = [t for t in tools if t.name == "search_knowledge"]
+    post_plan = llm.bind_tools(search_tools) if search_tools else llm
 
-    def _model_for(state: TurnState):
+    def _user_text(config: RunnableConfig | None) -> str:
+        turn = (config.get("configurable") or {}).get("plan_turn") if config else None
+        return getattr(turn, "user_text", "") or ""
+
+    def _may_search_after_plan(state: TurnState, config: RunnableConfig | None) -> bool:
+        """plan_day のあとに検索を1回だけ許すか（21編 §17）。発話が個別の事実を聞いていて、予算が残っている。"""
+        return (settings.allow_search_after_plan
+                and state.get("post_plan_searches", 0) < 1
+                and state.get("tool_call_count", 0) < settings.loop_max_tool_calls
+                and state.get("context_chars_used", 0) < settings.turn_budget_chars
+                and asks_fact_beyond_plan(_user_text(config)))
+
+    def _model_for(state: TurnState, config: RunnableConfig | None = None):
         if state.get("forced"):  # 予算枯渇後はツール無しで書かせる
             return llm
         if state.get("planned"):
             # plan_day のあとはツール無しで短い説明文を書かせる（21編 §14）。ツールを残すと
             # scope_note・plan_day の再呼び出しや検索を挟み、説明文が10〜20秒遅れ、
-            # 検索結果の体験名で照合に落ちることがあった（D3 の実測）
-            return llm
+            # 検索結果の体験名で照合に落ちることがあった（D3 の実測）。
+            # ただし発話がプランと一緒に個別の事実を聞いているときは、検索（search・grep）だけを
+            # 1回ぶん渡す（21編 §17。事実を次のターンに回さない）
+            return post_plan if _may_search_after_plan(state, config) else llm
         if not state.get("tool_call_count", 0):
             return forced_first
         return bound
@@ -194,7 +277,7 @@ def build_graph(
         block = (config.get("configurable") or {}).get("plan_block") if config else None
         system = f"{system_prompt}\n\n{block}" if block else system_prompt
         messages = [SystemMessage(content=system), *state["messages"]]
-        reply = await _model_for(state).ainvoke(messages, config)
+        reply = await _model_for(state, config).ainvoke(messages, config)
         return {"messages": [reply]}
 
     def route_agent(state: TurnState) -> str:
@@ -236,27 +319,44 @@ def build_graph(
         )
         error_tool = state.get("error_tool")
         error_streak = state.get("error_streak", 0)
-        out: list[BaseMessage] = []
+        planning = state.get("planned", False) or any(c["name"] == "plan_day" for c in last.tool_calls)
+        post_plan_searches = state.get("post_plan_searches", 0)
+        fact = asks_fact_beyond_plan(getattr(ctx.plan_turn, "user_text", "") or "")
+        out_by_id: dict[int, BaseMessage] = {}
+        # plan_day を同じ生成の検索より先に実行する（plan イベントを先に出す。21編 §7.1）
+        calls = sorted(enumerate(last.tool_calls), key=lambda ic: ic[1]["name"] != "plan_day")
         with use_tool_context(ctx):
-            for call in last.tool_calls:
+            for idx, call in calls:
+                if planning and call["name"] in SEARCH_TOOL_NAMES:
+                    # plan_day と同時・以後の検索は、事実を聞かれたときの search 1回だけ（21編 §17）。
+                    # 同じ生成の grep は実行しない（実測: plan_day と同時に grep「獅子ヶ鼻湿原」を呼び、
+                    # 01〜03編の行で上限に達して駐車場の行に届かなかった）。次の生成で search を渡す
+                    if call["name"] == "grep_knowledge" and fact and post_plan_searches < 1:
+                        out_by_id[idx] = ToolMessage(
+                            content='{"skipped": true, "note": "プランのあとは search_knowledge を1回だけ使えます"}',
+                            tool_call_id=call["id"], name=call["name"])
+                        continue
+                    if not (settings.allow_search_after_plan and fact and post_plan_searches < 1):
+                        out_by_id[idx] = ToolMessage(
+                            content='{"skipped": true}', tool_call_id=call["id"], name=call["name"])
+                        continue
+                    post_plan_searches += 1
                 ctx.tool_call_count += 1  # 2回目以降は top_k を縮小（03編 §3）
                 tool = tools_by_name.get(call["name"])
                 if tool is None:
-                    out.append(
-                        ToolMessage(
-                            content=f"未知のツールです: {call['name']}",
-                            tool_call_id=call["id"],
-                            name=call["name"],
-                            status="error",
-                        )
+                    out_by_id[idx] = ToolMessage(
+                        content=f"未知のツールです: {call['name']}",
+                        tool_call_id=call["id"],
+                        name=call["name"],
+                        status="error",
                     )
                     continue
                 if call["name"] == "scope_note" and (
                         state.get("planned") or any(c["name"] == "plan_day" for c in last.tool_calls)):
                     # plan_day のあと（同時も含む）の scope_note は意味が無い。定義から外しても
                     # モデルが名前を出すことがあった（D3 の実測）ので、実行せず閉じる
-                    out.append(ToolMessage(content='{"skipped": true}', tool_call_id=call["id"],
-                                           name=call["name"]))
+                    out_by_id[idx] = ToolMessage(content='{"skipped": true}', tool_call_id=call["id"],
+                                                        name=call["name"])
                     continue
                 failures = len(ctx.errors)
                 try:
@@ -273,7 +373,7 @@ def build_graph(
                         status="error",
                     )
                 ctx.context_chars_used += len(str(message.content))
-                out.append(message)
+                out_by_id[idx] = message
                 if len(ctx.errors) > failures:
                     # 同一ツールが2連続で失敗したらターンを打ち切る（04編 §5）
                     error_streak = error_streak + 1 if error_tool == call["name"] else 1
@@ -282,6 +382,11 @@ def build_graph(
                         raise ToolFailure(call["name"])
                 else:
                     error_tool, error_streak = None, 0
+        out = [out_by_id[i] for i in range(len(last.tool_calls)) if i in out_by_id]
+        if planning and post_plan_searches > state.get("post_plan_searches", 0):
+            # 検索はこれで最後。ツールの無い生成でツールを呼ぼうとして本文が空になった（実測）ので、
+            # 書くことを明示する（force_answer と同じ形）
+            out.append(HumanMessage(content=POST_PLAN_INSTRUCTION))
         return {
             "messages": out,
             "tool_call_count": ctx.tool_call_count,
@@ -289,7 +394,8 @@ def build_graph(
             "seen_chunk_ids": sorted(ctx.seen_chunk_ids),
             "error_tool": error_tool,
             "error_streak": error_streak,
-            "planned": state.get("planned", False) or any(c["name"] == "plan_day" for c in last.tool_calls),
+            "planned": planning,
+            "post_plan_searches": post_plan_searches,
         }
 
     graph = StateGraph(TurnState)
@@ -317,6 +423,7 @@ def initial_state(messages: Iterable[Any]) -> TurnState:
         "error_tool": None,
         "error_streak": 0,
         "planned": False,
+        "post_plan_searches": 0,
     }
 
 
@@ -573,12 +680,15 @@ async def stream_chat_turn(
     graph=None,
     plan_state: PlanState | None = None,
     plan_turn: PlanTurn | None = None,
+    rewrite_llm=None,
 ) -> AsyncIterator[dict]:
     """1ターンを実行し、04編 §2.2 の SSE イベントを `{"event", "data"}` で順に返す。
 
     クライアント切断時は呼び出し側でこのジェネレータを閉じる（asyncio のキャンセルが
     LangGraph と vLLM への生成要求に伝播する。04編 §2.3）。
     `plan_turn` はテスト用（現在時刻・気象を固定する）。普段は plan_state から作る。
+    `rewrite_llm` は照合に落ちた本文の書き直しに使う（既定: `llm` を渡されていればそれ、
+    無ければ温度0・短い出力枠の ChatOpenAI。21編 §17）。
     """
     settings = settings or get_settings()
     messages = list(messages)
@@ -655,7 +765,7 @@ async def stream_chat_turn(
             elif kind == "on_tool_end":
                 elapsed = int((time.monotonic() - started_at.pop(run_id, time.monotonic())) * 1000)
                 output = event["data"].get("output")
-                tool_texts.append(_tool_output_text(output))
+                tool_texts.append(_grounding_text(_tool_output_text(output)))
                 if event["name"] == "plan_day":
                     payload = turn.latest
                     if payload is not None:
@@ -716,6 +826,24 @@ async def stream_chat_turn(
         logger.warning("LLM の本文が空のままターンが終わったため定型文を返した")
         answer.append(EMPTY_ANSWER)
         yield _event("token", TokenEvent(text=EMPTY_ANSWER))
+    elif not plan_mode and settings.answer_check_enabled:
+        # 21編 §17: 流し終えた本文を照合し、違反があれば差し替える
+        streamed = "".join(answer)
+        sources = TurnSources(tool_texts=tool_texts, user_text=turn.user_text,
+                              history_text=_history_text(messages))
+        try:
+            replaced = await repair_turn_answer(
+                streamed, sources, data=get_planning_data(settings),
+                rewrite_llm=rewrite_llm if rewrite_llm is not None else llm, settings=settings)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - 照合の失敗で会話を止めない
+            logger.exception("answer_check(turn): 照合に失敗した（流した本文のまま）")
+            replaced = None
+        if replaced is not None:
+            text, reasons = replaced
+            answer = [text]
+            yield _event("answer_replace", AnswerReplaceEvent(text=text, reasons=reasons))
 
     state = final_state or {}
     yield _event(
@@ -727,6 +855,91 @@ async def stream_chat_turn(
             context_chars_used=int(state.get("context_chars_used", 0)),
         ),
     )
+
+
+# ツール結果のうち、LLM 自身が書いた引数の写し（検索語など）。照合の根拠にしない
+_ECHO_KEYS = ("queries", "pattern", "suggestion", "expanded_from", "reason", "instruction")
+
+
+def _grounding_text(text: str) -> str:
+    """照合の根拠にするツール結果の文字列（クエリ・パターンの写しを除く）。
+
+    search の結果は `queries` を写して返すため、「岩木山の登山」で検索すると、本文に無い
+    「岩木山」がツール結果にあることになってしまう。
+    """
+    try:
+        payload = json.loads(text)
+    except (json.JSONDecodeError, TypeError):
+        return text
+    if not isinstance(payload, dict):
+        return text
+    return json.dumps({k: v for k, v in payload.items() if k not in _ECHO_KEYS}, ensure_ascii=False)
+
+
+def _history_text(messages: Sequence[Any]) -> str:
+    """最新の発話より前の会話（施設名の照合先。前のターンで根拠つきで出た名前を使ってよい）。"""
+    texts = [m["content"] if isinstance(m, dict) else m.content for m in messages]
+    return "\n".join(texts[:-1])
+
+
+async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_llm=None,
+                             settings: Settings | None = None) -> tuple[str, list[str]] | None:
+    """通常のターンの本文を照合し、直した本文と理由（違反の種類）を返す。違反が無ければ None。
+
+    1. 決まった直し方（言い切り →「〜と記載されています」、範囲外の推測・根拠の無い事実の文は落とす）
+    2. 決まった直し方が無い違反が残る／本文が空になる → LLM の書き直し1回（温度0）→ 照合し直す
+    3. それでも違反が残る → 1 の結果から違反の文を落とす
+    """
+    settings = settings or get_settings()
+    groups = fact_name_groups(data)
+    check = check_turn_answer(text, sources, name_groups=groups)
+    if check.ok:
+        return None
+    reasons = check.kinds
+    fixed, unresolved = repair_deterministic(text, check, sources, name_groups=groups)
+    method = "deterministic"
+    if unresolved or not fixed.strip():
+        method = "llm"
+        rewritten = await _llm_rewrite(text, check, rewrite_llm, settings)
+        recheck = check_turn_answer(rewritten, sources, name_groups=groups) if rewritten else None
+        if rewritten and recheck is not None and recheck.ok:
+            fixed = rewritten
+        else:
+            method = "drop"
+            base = fixed if fixed.strip() else text
+            fixed = drop_violating_sentences(base, check_turn_answer(base, sources, name_groups=groups))
+    if not fixed.strip():
+        fixed = NO_GROUNDED_ANSWER
+    logger.info("answer_check(turn): 差し替え method=%s kinds=%s violations=%s",
+                method, reasons, check.dumps())
+    return fixed, reasons
+
+
+async def _llm_rewrite(text: str, check: TurnCheck, llm, settings: Settings) -> str | None:
+    """指摘を並べて1回だけ書き直させる（温度0・短い出力枠）。失敗・打ち切りは None。"""
+    if llm is None:
+        try:
+            llm = build_rewrite_llm(settings)
+        except Exception:  # noqa: BLE001
+            logger.exception("書き直し用の LLM を作れなかった")
+            return None
+    prompt = "## 回答文\n" + text + "\n\n## 指摘\n" + "\n".join(describe_violations(check, text))
+    try:
+        reply = await asyncio.wait_for(
+            llm.ainvoke([SystemMessage(content=REWRITE_INSTRUCTION), HumanMessage(content=prompt)]),
+            timeout=settings.answer_rewrite_timeout_s,
+        )
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001 - 書き直せなければ文を落とす
+        logger.warning("answer_check(turn): 書き直しに失敗した", exc_info=True)
+        return None
+    meta = getattr(reply, "response_metadata", None) or {}
+    if meta.get("finish_reason") == "length":
+        return None
+    out = str(getattr(reply, "content", "") or "")
+    out = re.sub(r"<think>.*?</think>", "", out, flags=re.S).strip()
+    return out or None
 
 
 def _looks_unreachable(exc: BaseException) -> bool:

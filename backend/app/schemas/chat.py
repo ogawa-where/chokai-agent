@@ -10,8 +10,10 @@ from pydantic import BaseModel, Field
 
 from .plan import PlanState
 
-# --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1 で追加。データは PlanPayload） ---
-SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "done", "error"]
+# --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
+SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error"]
+# answer_replace の理由（照合で見つかった違反の種類）
+AnswerReplaceReason = Literal["assertion", "out_of_scope", "phone", "count", "name"]
 FinishReason = Literal["stop", "budget", "error"]
 
 
@@ -65,6 +67,17 @@ class TokenEvent(BaseModel):
     """event: token（最終応答のみ。ツール引数生成中・thinking は流さない）。"""
 
     text: str
+
+
+class AnswerReplaceEvent(BaseModel):
+    """event: answer_replace（21編 §17）。流し終えた本文が照合に落ちたとき、`done` の直前に1回だけ送る。
+
+    クライアントは、そのターンの吹き出しの本文（それまでの token の連結）を `text` で**置き換える**。
+    `done.citations` は置き換えた本文から作る。
+    """
+
+    text: str
+    reasons: list[AnswerReplaceReason] = Field(default_factory=list)
 
 
 class DoneEvent(BaseModel):

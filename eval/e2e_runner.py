@@ -312,11 +312,15 @@ async def run_question(question: dict, stream: StreamFn, *,
         error = f"{type(exc).__name__}: {exc}"
     elapsed = time.monotonic() - started
 
-    answer = "".join(
+    streamed = "".join(
         (ev.get("data") or {}).get("text", "")
         for ev in events
         if ev.get("event") == "token"
     )
+    # 21編 §17: 照合で差し替えた本文（answer_replace）があれば、利用者が最後に見る本文はそちら
+    replace = next((ev.get("data") or {} for ev in reversed(events)
+                    if ev.get("event") == "answer_replace"), None)
+    answer = replace.get("text", "") if replace is not None else streamed
     done = next((ev["data"] for ev in reversed(events) if ev.get("event") == "done"), {})
     calls = _tool_calls_from_events(events)
     if sink is not None:
@@ -327,6 +331,8 @@ async def run_question(question: dict, stream: StreamFn, *,
         "question": question["question"],
         "gold": question.get("gold") or [],  # E3（条件付き）の「正解未達」判定に使う
         "answer": answer,
+        "streamed_answer": streamed if replace is not None else None,
+        "answer_replace_reasons": replace.get("reasons", []) if replace is not None else None,
         "tool_calls": calls,
         "events": events,
         "finish_reason": done.get("finish_reason"),
@@ -688,6 +694,11 @@ def compute_metrics(transcripts: Sequence[dict]) -> dict:
             # E4a の補強: 出典を書いていても、その編をツールが返していなければ接地していない
             "ungrounded_citations": {
                 t["id"]: ungrounded_docs(t) for t in transcripts if ungrounded_docs(t)
+            },
+            # 21編 §17: 照合で本文を差し替えた問（answer は差し替え後。streamed_answer に元の本文）
+            "answer_replaced": {
+                t["id"]: t.get("answer_replace_reasons") for t in transcripts
+                if t.get("answer_replace_reasons") is not None
             },
             "cited_without_tool_call": [
                 t["id"] for t in transcripts
