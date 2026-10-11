@@ -1,0 +1,232 @@
+"""3枠への割り当て（docs/21 §5.2）。地域ごとに組み合わせを総当たりし、合計点が最大の組を採る。
+
+- 枠: 午前 9:00〜12:00／昼 12:00〜13:00／午後 13:00〜終了（17:00 と日の入りの早い方）
+- D3 は2枠（収まらなければ3枠）、D4 は3枠すべて。昼は D1 の食・温泉・屋内、無ければ「昼食・休憩」
+- 捨てる組: 同じ体験（または同じ代表点の体験）を2回／同じ主タグが3枠以上／
+  空の枠が2つ以上（候補が足りない地域しか無ければ例外）
+- 固定（pinned）された枠は動かさない。固定があればその体験の地域だけで組む
+- 同点は体験 ID の順（決定的）。組んだプランは verify（判定とは別に書いた検査）を通ったものだけ採る
+- 天気: weather_mode=auto で地域の県に雨の予報があれば雨の日版（§5.3）
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from app.crud.activity_store import PREF_CODE, Activity
+from app.usecases.planning.context import Evaluated, Hit, PlanContext
+from app.usecases.planning.gates import evaluate
+from app.usecases.planning.scoring import base_score, penalty, weighted
+
+
+SLOT_WEIGHT = {1: 1, 2: 1, 3: 2, 4: 3}
+
+
+@dataclass
+class Item:
+    start: int  # 0=午前 1=昼 2=午後
+    span: int
+    act: Activity | None = None  # None は空き（午前・午後＝自由時間、昼＝昼食・休憩）
+    hits: list[Hit] = field(default_factory=list)  # 体験の注意（枠によらないもの＋枠の時刻のもの）
+    access: list[Hit] = field(default_factory=list)
+    factors: dict[str, float] = field(default_factory=dict)
+    narrative: float = 0.0
+    score: float = 0.0
+    pinned: bool = False
+
+    @property
+    def is_free(self) -> bool:
+        return self.act is None and self.start != 1
+
+
+@dataclass
+class Assembled:
+    area: str
+    mode: str  # fair|rain
+    items: list[Item]
+    total: float
+    free_slots: int
+
+
+@dataclass
+class AssembleResult:
+    plan: Assembled | None
+    evals: dict[str, Evaluated]  # 採ったモードの判定結果（入れなかった体験に使う）
+    other_area_ok: bool
+    dropped_pins: list[str]
+    rain_by_area: dict[str, bool]
+    winter_road_closed: bool
+
+
+def area_pref(ctx: PlanContext, area: str) -> str:
+    site = next((s for s in ctx.data.sites.values() if s.area == area), None)
+    return PREF_CODE.get(site.prefecture, "") if site else ""
+
+
+def _mode_for(ctx: PlanContext, area: str) -> str:
+    if ctx.weather_mode in ("rain", "fair"):
+        return ctx.weather_mode
+    return "rain" if ctx.rainy(area_pref(ctx, area)) else "fair"
+
+
+class Evaluator:
+    """判定のキャッシュ（モードごと）。"""
+
+    def __init__(self, ctx: PlanContext):
+        self.ctx = ctx
+        self._cache: dict[str, dict[str, Evaluated]] = {}
+
+    def all(self, mode: str) -> dict[str, Evaluated]:
+        if mode not in self._cache:
+            self._cache[mode] = {
+                aid: evaluate(a, self.ctx, rain_mode=(mode == "rain"))
+                for aid, a in sorted(self.ctx.data.activities.items())
+            }
+        return self._cache[mode]
+
+
+def _usable(ev: Evaluated, ctx: PlanContext) -> bool:
+    a = ev.act
+    return ev.block is None and a.id not in ctx.dismissed and a.primary_tag not in ctx.avoid
+
+
+def _options(cands: list[Evaluated], ctx: PlanContext, mode: str) -> dict[int, list[Item]]:
+    """開始枠ごとの置き方（体験×枠数）。"""
+    out: dict[int, list[Item]] = {0: [], 1: [], 2: []}
+    for ev in cands:
+        f = base_score(ev.act, ctx)
+        for (s, n), slot_hits in sorted(ev.placements.items()):
+            hits = [*ev.notices, *slot_hits]
+            p = penalty(ev.act, ctx, hits, rain_mode=(mode == "rain"), access=ev.access)
+            out[s].append(Item(start=s, span=n, act=ev.act, hits=hits, access=list(ev.access), factors=f,
+                               score=weighted(f, 0.0) * p))
+    return out
+
+
+def _finalize(items: list[Item], ctx: PlanContext, mode: str) -> float:
+    """物語の点（同じ narrative_id が2件以上）を足して合計点を出す。点は覆う枠の数をかけて足す。"""
+    acts = [it.act for it in items if it.act]
+    total = 0.0
+    for it in items:
+        if it.act is None:
+            continue
+        shared = any(set(it.act.narrative_ids) & set(o.narrative_ids) for o in acts if o.id != it.act.id)
+        it.narrative = 1.0 if shared else 0.0
+        p = penalty(it.act, ctx, it.hits, rain_mode=(mode == "rain"), access=it.access)
+        it.score = weighted(it.factors, it.narrative) * p
+        # 区分の枠数で重みをつける（D3=2・D4=3。1日を占有する D4 が、短い体験3つに必ず負けないように）。
+        # 所要が長くて3枠にはみ出した D3 は2のまま（はみ出した枠には点を付けない）
+        total += it.score * min(it.span, SLOT_WEIGHT.get(it.act.band, 1))
+    return total
+
+
+def _enumerate(opts: dict[int, list[Item]], pinned: dict[int, str]) -> list[list[Item]]:
+    """3枠の組み合わせをすべて作る（同じ体験を2回使わない／同じ主タグは2枠まで）。"""
+    results: list[list[Item]] = []
+
+    def rec(slot: int, chosen: list[Item], used: set[str], tags: dict[str, int]) -> None:
+        # used には体験 ID と代表点の場所 ID を入れる（同じ場所の体験を2枚にしない。例: 元滝とその滝めぐり）
+        if slot >= 3:
+            results.append(list(chosen))
+            return
+        want = pinned.get(slot)
+        if want is None:
+            chosen.append(Item(start=slot, span=1))
+            rec(slot + 1, chosen, used, tags)
+            chosen.pop()
+        for it in opts[slot]:
+            a = it.act
+            if a.id in used or a.first_site in used or tags.get(a.primary_tag, 0) >= 2 or slot + it.span > 3:
+                continue
+            if want is not None and a.id != want:
+                continue
+            # 固定された枠を覆ってしまう置き方は採らない
+            if any(s in pinned and pinned[s] != a.id for s in range(slot + 1, slot + it.span)):
+                continue
+            chosen.append(it)
+            used |= {a.id, a.first_site}
+            tags[a.primary_tag] = tags.get(a.primary_tag, 0) + 1
+            rec(slot + it.span, chosen, used, tags)
+            tags[a.primary_tag] -= 1
+            used -= {a.id, a.first_site}
+            chosen.pop()
+
+    rec(0, [], set(), {})
+    return results
+
+
+def _copy(items: list[Item]) -> list[Item]:
+    return [Item(start=i.start, span=i.span, act=i.act, hits=i.hits, access=i.access, factors=i.factors,
+                 pinned=i.pinned) for i in items]
+
+
+def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[str],
+             verify_fn) -> AssembleResult:
+    from app.usecases.planning.context import SLOT_NAMES
+    from app.usecases.planning.gates import blueline_closed
+
+    evaluator = Evaluator(ctx)
+    areas = list(ctx.data.areas)
+    rain_by_area = {a: _mode_for(ctx, a) == "rain" for a in areas}
+
+    # 固定: 体験が今も置けるか（地域・判定・その枠）を確かめ、置けないものは外す
+    dropped: list[str] = []
+    pin_area: str | None = None
+    pinned: dict[int, str] = {}
+    for name in SLOT_NAMES:
+        aid = pinned_ids.get(name)
+        if not aid:
+            continue
+        s = SLOT_NAMES.index(name)
+        act = ctx.data.activities.get(aid)
+        if act is None:
+            dropped.append(aid)
+            continue
+        area = ctx.data.site_of(act).area
+        ev = evaluator.all(_mode_for(ctx, area)).get(aid)
+        ok = ev is not None and ev.block is None and any(k[0] == s for k in ev.placements) and (
+            pin_area is None or pin_area == area)
+        if not ok:
+            dropped.append(aid)
+            continue
+        pin_area = area
+        pinned[s] = aid
+
+    search_areas = [pin_area] if pin_area else [a for a in areas if a not in excluded_areas] or areas
+    ranked: list[tuple[tuple, Assembled]] = []
+    best_per_area: dict[str, bool] = {}
+    for area in areas:
+        mode = _mode_for(ctx, area)
+        evs = evaluator.all(mode)
+        cands = [ev for ev in evs.values() if _usable(ev, ctx) and ctx.data.site_of(ev.act).area == area]
+        if not cands and area not in search_areas:
+            best_per_area[area] = False
+            continue
+        combos = _enumerate(_options(cands, ctx, mode), pinned if area == pin_area else {})
+        has_full = False
+        for items in combos:
+            items = _copy(items)
+            for it in items:
+                it.pinned = it.act is not None and pinned.get(it.start) == it.act.id
+            if not any(it.act for it in items):
+                continue
+            total = _finalize(items, ctx, mode)
+            free = sum(1 for it in items if it.is_free)
+            has_full = has_full or free <= 1
+            if area in search_areas:
+                ids = tuple((it.start, it.act.id if it.act else "") for it in items)
+                key = (0 if free <= 1 else 1, -round(total, 9), ids)
+                ranked.append((key, Assembled(area=area, mode=mode, items=items, total=total, free_slots=free)))
+        best_per_area[area] = has_full
+
+    ranked.sort(key=lambda x: (x[0][0], x[0][1], x[1].area, x[0][2]))
+    chosen: Assembled | None = None
+    for _, plan in ranked:
+        if not verify_fn(plan, ctx):
+            chosen = plan
+            break
+    mode = chosen.mode if chosen else (_mode_for(ctx, search_areas[0]) if search_areas else "fair")
+    other = any(ok for a, ok in best_per_area.items() if chosen is None or a != chosen.area)
+    return AssembleResult(
+        plan=chosen, evals=evaluator.all(mode), other_area_ok=other, dropped_pins=dropped,
+        rain_by_area=rain_by_area, winter_road_closed=blueline_closed(ctx),
+    )
