@@ -46,7 +46,8 @@ function summarizeResult(entry: ToolTraceEntry): string | null {
   const r = entry.result;
   if (!r) return null;
   if (r.no_hit) return "該当なし";
-  const count = entry.tool === "grep_knowledge" ? (r.total_matches ?? r.hit_count) : r.hit_count;
+  const count =
+    entry.tool === "grep_knowledge" ? (r.total_matches ?? r.hit_count) : r.hit_count;
   return `${count}件`;
 }
 

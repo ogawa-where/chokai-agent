@@ -6,8 +6,12 @@
 // 落としたもの: 認証（publicId）・スレッド／履歴復元・推薦カード・プラン案・
 // 初期嗜好パネル・縮退帯（oc2026 固有。06編 §2.4）。
 // 足したもの: ツール実行トレース（FR-1.4）・出典リスト・履歴の全量送信。
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+// Stage 2（docs/21 §8・D4）: 1日プラン。/chat の `plan` イベントでプランを受け取り、
+// パソコンは右のパネル、スマホは会話の中の要約カード＋全画面で見せる。チップ・外す・
+// 固定・前提の変更・元に戻すは /plan へ送り（LLM を通さない）、変化の1行を
+// 「（プランを更新しました：…）」として会話の履歴に残す（§7.2）。
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
 
 import {
   CHAT_ANCHOR_TOP_OFFSET,
@@ -26,9 +30,18 @@ import type {
   DonePayload,
   FinishReason,
 } from "../lib/chat-stream";
+import { planUpdateNote, type PlanAction, type PlanState } from "../lib/plan";
 import { useIsDesktop } from "../lib/useIsDesktop";
+import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { Citations } from "./Citations";
 import { Md } from "./Md";
+import {
+  PlanChips,
+  PlanOverlay,
+  PlanPanel,
+  PlanSummaryCard,
+  type PlanControls,
+} from "./PlanPanel";
 import { ToolTrace, type ToolTraceEntry } from "./ToolTrace";
 
 export const APP_NAME = "鳥海国定公園 体験ガイドAI";
@@ -43,6 +56,13 @@ export interface ChatMessage {
   finishReason?: FinishReason;
   /** 通信・サーバ側の失敗を会話の中に置いたバブル（履歴としては送らない）。 */
   failed?: boolean;
+  /**
+   * /plan の操作で残す「（プランを更新しました：…）」の1行（role は user）。
+   * 画面では淡い注記として出し、履歴としては送る（次の /chat の文脈になる：§7.2）。
+   */
+  note?: boolean;
+  /** このターンで plan イベントを受け取った（要約カード・チップをこの後ろに出す）。 */
+  hasPlan?: boolean;
 }
 
 interface ChatScreenProps {
@@ -54,7 +74,10 @@ interface ChatScreenProps {
     text: string,
     history: ChatMessageWire[],
     handlers: ChatStreamHandlers,
+    planState?: PlanState | null,
   ) => Promise<DonePayload>;
+  /** POST /plan。テストで差し替える。既定は lib/plan.ts の postPlan。 */
+  postPlan?: PostPlanFn;
 }
 
 // 最初の一言のきっかけ。押すとそのまま送信する（自由文入力の代替であって、
@@ -74,8 +97,14 @@ const ERROR_FALLBACK = "通信エラーが発生しました。もう一度お�
 const EMPTY_ANSWER = "回答を取得できませんでした。もう一度お試しください。";
 const BUDGET_NOTE = "検索の上限に達したため、ここまでに確認できた範囲で回答しています。";
 
-export function ChatScreen({ onSend }: ChatScreenProps) {
+export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const planner = usePlan(postPlan);
+  // 進行中のターンで plan イベントを受け取ったか（要約カードを応答の下に出す）。
+  const [planThisTurn, setPlanThisTurn] = useState(false);
+  const planThisTurnRef = useRef(false);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [overlayOpen, setOverlayOpen] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [streamingText, setStreamingText] = useState<string | null>(null);
@@ -212,38 +241,51 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
     setStreamingText(null);
     setToolTrace([]);
     toolTraceRef.current = [];
+    planThisTurnRef.current = false;
+    setPlanThisTurn(false);
     streamBufferRef.current = "";
     answerRef.current = "";
     finalizingRef.current = false;
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const done = await onSend(text, history, {
-        signal: controller.signal,
-        onToken: (token) => {
-          answerRef.current += token;
-          setStreamingText((current) => current ?? "");
-          streamBufferRef.current += token;
-          ensureTypewriter();
+      const done = await onSend(
+        text,
+        history,
+        {
+          signal: controller.signal,
+          onPlan: (payload) => {
+            planner.receive(payload);
+            planThisTurnRef.current = true;
+            setPlanThisTurn(true);
+            setPanelOpen(true);
+          },
+          onToken: (token) => {
+            answerRef.current += token;
+            setStreamingText((current) => current ?? "");
+            streamBufferRef.current += token;
+            ensureTypewriter();
+          },
+          onToolStart: (payload) => {
+            // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので
+            // 対応付けは id（= run_id）で行う（04編 §4.5-2）。
+            toolTraceRef.current = [
+              ...toolTraceRef.current,
+              { ...payload, status: "running" },
+            ];
+            setToolTrace(toolTraceRef.current);
+          },
+          onToolEnd: (payload) => {
+            toolTraceRef.current = toolTraceRef.current.map((entry) =>
+              entry.id === payload.id
+                ? { ...entry, status: "done", result: payload }
+                : entry,
+            );
+            setToolTrace(toolTraceRef.current);
+          },
         },
-        onToolStart: (payload) => {
-          // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので
-          // 対応付けは id（= run_id）で行う（04編 §4.5-2）。
-          toolTraceRef.current = [
-            ...toolTraceRef.current,
-            { ...payload, status: "running" },
-          ];
-          setToolTrace(toolTraceRef.current);
-        },
-        onToolEnd: (payload) => {
-          toolTraceRef.current = toolTraceRef.current.map((entry) =>
-            entry.id === payload.id
-              ? { ...entry, status: "done", result: payload }
-              : entry,
-          );
-          setToolTrace(toolTraceRef.current);
-        },
-      });
+        planner.plan?.plan_state ?? null,
+      );
       finalizingRef.current = true;
       // 吐き切りを待ってから確定バブルへ差し替える。これが無いと done の瞬間に
       // 未表示分が飛ぶ。
@@ -263,6 +305,7 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
           toolTrace: toolTraceRef.current,
           citations: done.citations ?? [],
           finishReason: done.finish_reason,
+          hasPlan: planThisTurnRef.current,
         },
       ]);
     } catch (e) {
@@ -276,6 +319,7 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
           text: e instanceof Error && e.message ? e.message : ERROR_FALLBACK,
           toolTrace: toolTraceRef.current,
           failed: true,
+          hasPlan: planThisTurnRef.current,
         },
       ]);
     } finally {
@@ -283,9 +327,57 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
       if (mountedRef.current) {
         setPending(false);
         setToolTrace([]);
+        setPlanThisTurn(false);
       }
     }
   };
+
+  // --- プランの操作（/plan。LLM を通さない） ---------------------------------
+  const appendPlanNote = (changeNote: string) =>
+    setMessages((m) => [
+      ...m,
+      { role: "user", text: planUpdateNote(changeNote), note: true },
+    ]);
+
+  const handlePlanAction = useCallback(
+    (action: PlanAction) => {
+      if (pending) return;
+      void planner.apply(action).then((note) => {
+        if (note !== null && mountedRef.current) appendPlanNote(note);
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pending, planner.apply],
+  );
+
+  const handleUndo = useCallback(() => {
+    if (pending) return;
+    void planner.undo().then((note) => {
+      if (note !== null && mountedRef.current) appendPlanNote(note);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, planner.undo]);
+
+  const closeOverlay = useCallback(() => setOverlayOpen(false), []);
+  const plan = planner.plan;
+  const planReady = plan !== null && plan.status === "ok";
+  const planControls: PlanControls | null = plan
+    ? {
+        plan,
+        busy: planner.busy || pending,
+        error: planner.error,
+        canUndo: planner.canUndo,
+        onAction: handlePlanAction,
+        onUndo: handleUndo,
+      }
+    : null;
+  const showPanel = desktop && panelOpen && planReady && planControls !== null;
+  // 要約カード・チップは、プランに関わった最後のメッセージ（plan を受けた応答か
+  // /plan の1行）の直後に1つだけ出す。
+  let planAnchor = -1;
+  messages.forEach((m, i) => {
+    if (m.hasPlan || m.note) planAnchor = i;
+  });
 
   const started = messages.some((m) => m.role === "user");
   const empty = !started && !pending;
@@ -422,155 +514,239 @@ export function ChatScreen({ onSend }: ChatScreenProps) {
     );
   }, [desktopEmptyLayout, messages, pending, tailSpacerHeight]);
 
+  const planBlock =
+    plan && planControls ? (
+      <div className="flex flex-col gap-3" data-testid="chat-plan-block">
+        {plan.status === "ok" ? (
+          <>
+            {!desktop && (
+              <PlanSummaryCard plan={plan} onOpen={() => setOverlayOpen(true)} />
+            )}
+            {desktop && !panelOpen && (
+              <button
+                type="button"
+                className="plan-action self-start"
+                onClick={() => setPanelOpen(true)}
+              >
+                <MapIcon size={13} aria-hidden />
+                プランを開く
+              </button>
+            )}
+          </>
+        ) : (
+          plan.notes.length > 0 && (
+            <p
+              className="text-body"
+              style={{ fontSize: "14px" }}
+              data-testid="chat-plan-notes"
+            >
+              {plan.notes.join("　")}
+            </p>
+          )
+        )}
+        <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
+        {planner.error && !showPanel && !overlayOpen && (
+          <p role="alert" className="text-destructive" style={{ fontSize: "12px" }}>
+            {planner.error}
+          </p>
+        )}
+        {plan.status !== "ok" && planner.canUndo && (
+          <button
+            type="button"
+            className="plan-action self-start"
+            onClick={handleUndo}
+            disabled={planControls.busy}
+          >
+            元に戻す
+          </button>
+        )}
+      </div>
+    ) : null;
+
   return (
     // 高さは h-full で確定させる（min-h-full だと内容で伸び、flex-1 の
     // スクロール領域が内容高さのまま＝スクロールせず、はみ出しは親の
     // overflow-hidden に切られて下端が読めなくなる）。
-    <div
-      className="relative h-full flex flex-col overflow-hidden bg-background"
-      data-testid="chat-screen"
-    >
-      <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center bg-background/95 backdrop-blur">
-        <span className="text-foreground" style={{ fontSize: "14px" }}>
-          {APP_NAME}
-        </span>
-      </header>
+    <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
+      <div
+        className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
+        data-testid="chat-screen"
+      >
+        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center bg-background/95 backdrop-blur">
+          <span className="text-foreground" style={{ fontSize: "14px" }}>
+            {APP_NAME}
+          </span>
+          {desktop && planReady && !panelOpen && (
+            <button
+              type="button"
+              className="plan-action absolute right-4"
+              onClick={() => setPanelOpen(true)}
+              data-testid="plan-reopen"
+            >
+              <MapIcon size={13} aria-hidden />
+              プランを表示
+            </button>
+          )}
+        </header>
 
-      {desktopEmptyLayout ? (
-        <div className="flex-1 flex items-center justify-center px-5">
-          <div className="w-full max-w-[560px] flex flex-col items-center text-center">
-            {greetingBlock}
-            <div className="mt-8 w-full">{composerBox}</div>
-            {startersBlock}
+        {desktopEmptyLayout ? (
+          <div className="flex-1 flex items-center justify-center px-5">
+            <div className="w-full max-w-[560px] flex flex-col items-center text-center">
+              {greetingBlock}
+              <div className="mt-8 w-full">{composerBox}</div>
+              {startersBlock}
+            </div>
           </div>
-        </div>
-      ) : (
-        <>
-          {/* 上余白はヘッダー（56px）を避ける。下余白は composer の実測値
+        ) : (
+          <>
+            {/* 上余白はヘッダー（56px）を避ける。下余白は composer の実測値
               （composerInset）で、伸びた入力欄にも追随する。min-h-0 が無いと
               flex アイテムが内容高さより縮めず、スクロールが効かない。 */}
-          <div
-            ref={scrollContainerRef}
-            data-testid="chat-scroll-container"
-            className="flex-1 min-h-0 overflow-y-auto px-5 pt-20"
-            style={{ paddingBottom: `${composerInset}px` }}
-          >
-            {/* デスクトップでは本文を中央の読み幅カラムへ寄せる。モバイルは全幅。 */}
-            <div className="w-full lg:max-w-[720px] lg:mx-auto">
-              {empty && (
-                <div className="flex flex-col items-center text-center mt-16">
-                  {greetingBlock}
-                  {startersBlock}
-                </div>
-              )}
+            <div
+              ref={scrollContainerRef}
+              data-testid="chat-scroll-container"
+              className="flex-1 min-h-0 overflow-y-auto px-5 pt-20"
+              style={{ paddingBottom: `${composerInset}px` }}
+            >
+              {/* デスクトップでは本文を中央の読み幅カラムへ寄せる。モバイルは全幅。 */}
+              <div className="w-full lg:max-w-[720px] lg:mx-auto">
+                {empty && (
+                  <div className="flex flex-col items-center text-center mt-16">
+                    {greetingBlock}
+                    {startersBlock}
+                  </div>
+                )}
 
-              <div className="flex flex-col gap-4">
-                {messages.map((m, i) => (
-                  <div key={i} className="contents">
-                    {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
-                    {m.role === "assistant" && (m.toolTrace?.length ?? 0) > 0 && (
-                      <ToolTrace entries={m.toolTrace!} collapsed />
-                    )}
-                    <div
-                      ref={m.role === "user" ? latestUserRef : undefined}
-                      data-testid={`chat-message-${m.role}`}
-                      className={m.role === "user" ? "bubble-user" : "bubble-assistant"}
-                      style={{
-                        fontSize: "15px",
-                        lineHeight: 1.7,
-                        scrollMarginTop: `${TOP_OFFSET}px`,
-                      }}
-                    >
-                      {/* アシスタントのみ Markdown 描画。ユーザー発話はプレーンのまま
+                <div className="flex flex-col gap-4">
+                  {messages.map((m, i) => (
+                    <div key={i} className="contents">
+                      {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
+                      {m.role === "assistant" && (m.toolTrace?.length ?? 0) > 0 && (
+                        <ToolTrace entries={m.toolTrace!} collapsed />
+                      )}
+                      {m.note ? (
+                        // /plan の操作の記録。発話ではないので吹き出しにしない。
+                        <p
+                          data-testid="chat-plan-note"
+                          className="self-center text-center text-muted-foreground px-3"
+                          style={{ fontSize: "12px", lineHeight: 1.6 }}
+                        >
+                          {m.text.replace(/^（|）$/g, "")}
+                        </p>
+                      ) : (
+                        <div
+                          ref={m.role === "user" ? latestUserRef : undefined}
+                          data-testid={`chat-message-${m.role}`}
+                          className={
+                            m.role === "user" ? "bubble-user" : "bubble-assistant"
+                          }
+                          style={{
+                            fontSize: "15px",
+                            lineHeight: 1.7,
+                            scrollMarginTop: `${TOP_OFFSET}px`,
+                          }}
+                        >
+                          {/* アシスタントのみ Markdown 描画。ユーザー発話はプレーンのまま
                           ——本人の入力を勝手に解釈・装飾しない。 */}
-                      {m.role === "assistant" ? <Md>{m.text}</Md> : m.text}
+                          {m.role === "assistant" ? <Md>{m.text}</Md> : m.text}
+                        </div>
+                      )}
+                      {m.finishReason === "budget" && (
+                        <p
+                          data-testid="chat-budget-note"
+                          className="text-muted-foreground"
+                          style={{ fontSize: "12px" }}
+                        >
+                          {BUDGET_NOTE}
+                        </p>
+                      )}
+                      {m.citations && m.citations.length > 0 && (
+                        <Citations citations={m.citations} />
+                      )}
+                      {i === planAnchor && !(pending && planThisTurn) && planBlock}
                     </div>
-                    {m.finishReason === "budget" && (
-                      <p
-                        data-testid="chat-budget-note"
-                        className="text-muted-foreground"
-                        style={{ fontSize: "12px" }}
-                      >
-                        {BUDGET_NOTE}
-                      </p>
-                    )}
-                    {m.citations && m.citations.length > 0 && (
-                      <Citations citations={m.citations} />
-                    )}
-                  </div>
-                ))}
+                  ))}
 
-                {/* 進行中のツールトレース（FR-1.4）。本文が来ても消さず、上に残す。 */}
-                {pending && toolTrace.length > 0 && <ToolTrace entries={toolTrace} />}
+                  {/* 進行中のツールトレース（FR-1.4）。本文が来ても消さず、上に残す。 */}
+                  {pending && toolTrace.length > 0 && <ToolTrace entries={toolTrace} />}
 
-                {pending && streamingText !== null && (
-                  <div
-                    className="bubble-assistant"
-                    style={{ fontSize: "15px", lineHeight: 1.7 }}
-                    data-testid="chat-streaming"
-                  >
-                    <Md>{streamingText}</Md>
-                  </div>
-                )}
-                {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}
-                {pending && streamingText === null && (
-                  <div
-                    className="bubble-assistant flex items-center gap-2 text-muted-foreground"
-                    style={{ fontSize: "14px" }}
-                    data-testid="chat-thinking"
-                  >
-                    <ThinkingDots />
-                    考えています…
-                  </div>
-                )}
-                <div ref={bottomRef} data-testid="chat-tail-marker">
-                  {hasSubmittedRef.current && (
+                  {pending && streamingText !== null && (
                     <div
-                      data-testid="chat-tail-spacer"
-                      style={{ height: `${tailSpacerHeight}px` }}
-                      aria-hidden
-                    />
+                      className="bubble-assistant"
+                      style={{ fontSize: "15px", lineHeight: 1.7 }}
+                      data-testid="chat-streaming"
+                    >
+                      <Md>{streamingText}</Md>
+                    </div>
                   )}
+                  {/* 進行中のターンで届いたプラン（本文より先に届く：§7.1）。 */}
+                  {pending && planThisTurn && planBlock}
+                  {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}
+                  {pending && streamingText === null && (
+                    <div
+                      className="bubble-assistant flex items-center gap-2 text-muted-foreground"
+                      style={{ fontSize: "14px" }}
+                      data-testid="chat-thinking"
+                    >
+                      <ThinkingDots />
+                      考えています…
+                    </div>
+                  )}
+                  <div ref={bottomRef} data-testid="chat-tail-marker">
+                    {hasSubmittedRef.current && (
+                      <div
+                        data-testid="chat-tail-spacer"
+                        style={{ height: `${tailSpacerHeight}px` }}
+                        aria-hidden
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* 下部の入力欄（画面の下辺はここの領分＝下部ナビは置かない） */}
-          <div
-            ref={composerBarRef}
-            data-testid="chat-composer-bar"
-            className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background/95 backdrop-blur"
-          >
-            {showScrollBottom && (
-              <button
-                type="button"
-                onClick={() =>
-                  scrollContainerRef.current?.scrollTo({
-                    top: scrollContainerRef.current.scrollHeight,
-                    behavior: "smooth",
-                  })
-                }
-                aria-label="最下部へ移動"
-                data-testid="chat-scroll-bottom"
-                className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md"
-              >
-                <ArrowDown size={18} />
-              </button>
-            )}
-            <div className="w-full lg:max-w-[720px] lg:mx-auto">
-              {started && (
-                <p
-                  className="text-muted-foreground text-center pb-1.5"
-                  style={{ fontSize: "11px" }}
+            {/* 下部の入力欄（画面の下辺はここの領分＝下部ナビは置かない） */}
+            <div
+              ref={composerBarRef}
+              data-testid="chat-composer-bar"
+              className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background/95 backdrop-blur"
+            >
+              {showScrollBottom && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    scrollContainerRef.current?.scrollTo({
+                      top: scrollContainerRef.current.scrollHeight,
+                      behavior: "smooth",
+                    })
+                  }
+                  aria-label="最下部へ移動"
+                  data-testid="chat-scroll-bottom"
+                  className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md"
                 >
-                  この回答はナレッジベースに基づく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。
-                </p>
+                  <ArrowDown size={18} />
+                </button>
               )}
-              {composerBox}
+              <div className="w-full lg:max-w-[720px] lg:mx-auto">
+                {started && (
+                  <p
+                    className="text-muted-foreground text-center pb-1.5"
+                    style={{ fontSize: "11px" }}
+                  >
+                    この回答はナレッジベースに基づく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。
+                  </p>
+                )}
+                {composerBox}
+              </div>
             </div>
-          </div>
-        </>
+          </>
+        )}
+      </div>
+      {showPanel && (
+        <PlanPanel controls={planControls!} onClose={() => setPanelOpen(false)} />
+      )}
+      {!desktop && overlayOpen && planReady && planControls && (
+        <PlanOverlay controls={planControls} onClose={closeOverlay} />
       )}
     </div>
   );

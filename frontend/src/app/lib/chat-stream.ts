@@ -10,6 +10,7 @@
 // の形（`event:` 行にイベント名、`data:` 行にペイロード）。06編 §3.2 が想定していた
 // 「data の JSON に type を持つ」形も後方互換で受ける。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import type { PlanPayload, PlanState } from "./plan";
 
 export interface ChatMessageWire {
   role: "user" | "assistant";
@@ -62,6 +63,7 @@ export type ChatStreamEvent =
   | ({ type: "token" } & { text: string })
   | ({ type: "tool_start" } & ToolStartPayload)
   | ({ type: "tool_end" } & ToolEndPayload)
+  | ({ type: "plan" } & PlanPayload)
   | ({ type: "done" } & DonePayload)
   | ({ type: "error" } & ErrorPayload);
 
@@ -69,6 +71,8 @@ export interface ChatStreamHandlers {
   onToken?: (text: string) => void;
   onToolStart?: (payload: ToolStartPayload) => void;
   onToolEnd?: (payload: ToolEndPayload) => void;
+  /** event: plan（21編 §7.1）。LLM の文章より先に、確定したプランが1回届く。 */
+  onPlan?: (payload: PlanPayload) => void;
   signal?: AbortSignal;
 }
 
@@ -104,6 +108,23 @@ export function trimHistory(
   return out;
 }
 
+/**
+ * 連続する同じ role の発話を1つにまとめる。/plan の操作で会話に残す
+ * 「（プランを更新しました：…）」は user 側の1行なので、次の発話と user が
+ * 続く。モデルのチャットテンプレートが交互を前提にしていても崩れないよう、
+ * 送る直前に改行でつなぐ（表示の履歴はそのまま）。
+ */
+export function mergeSameRole(messages: ChatMessageWire[]): ChatMessageWire[] {
+  const out: ChatMessageWire[] = [];
+  for (const m of messages) {
+    const last = out[out.length - 1];
+    if (last && last.role === m.role)
+      out[out.length - 1] = { ...last, content: `${last.content}\n${m.content}` };
+    else out.push({ ...m });
+  }
+  return out;
+}
+
 /** SSE フレーム1つを {イベント名, データ} に分解する。data 行は複数行を改行で結合する。 */
 export function parseFrame(frame: string): { name: string; data: string } {
   let name = "";
@@ -122,13 +143,19 @@ export function parseFrame(frame: string): { name: string; data: string } {
 export async function sendChatStream(
   messages: ChatMessageWire[],
   handlers: ChatStreamHandlers = {},
+  planState: PlanState | null = null,
 ): Promise<DonePayload> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE}/chat`, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "text/event-stream" },
-      body: JSON.stringify({ messages: trimHistory(messages) }),
+      // plan_state は今のプランの状態（無ければ null）。サーバはこれを要約して
+      // システムプロンプトに足す（21編 §7.1）。
+      body: JSON.stringify({
+        messages: trimHistory(mergeSameRole(messages)),
+        plan_state: planState,
+      }),
       signal: handlers.signal,
     });
   } catch (cause) {
@@ -172,6 +199,7 @@ export async function sendChatStream(
       handlers.onToolStart?.(payload as unknown as ToolStartPayload);
     else if (type === "tool_end")
       handlers.onToolEnd?.(payload as unknown as ToolEndPayload);
+    else if (type === "plan") handlers.onPlan?.(payload as unknown as PlanPayload);
     else if (type === "done") donePayload = payload as unknown as DonePayload;
     else if (type === "error")
       throw new ChatStreamError(
@@ -193,7 +221,10 @@ export async function sendChatStream(
   // ------------------------------------------------------------------
 
   if (!donePayload) {
-    throw new ChatStreamError("応答が最後まで届きませんでした。もう一度お試しください。", true);
+    throw new ChatStreamError(
+      "応答が最後まで届きませんでした。もう一度お試しください。",
+      true,
+    );
   }
   return donePayload;
 }

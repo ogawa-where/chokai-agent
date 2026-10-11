@@ -143,7 +143,7 @@ describe("sendChatStream", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/chat");
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("POST");
-    expect(JSON.parse(String(init.body))).toEqual({ messages: USER });
+    expect(JSON.parse(String(init.body))).toEqual({ messages: USER, plan_state: null });
     expect((init.headers as Record<string, string>).accept).toBe("text/event-stream");
   });
 

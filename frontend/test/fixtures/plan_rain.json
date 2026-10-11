@@ -1,0 +1,411 @@
+{
+  "status": "ok",
+  "date": "2026-10-13",
+  "weekday_ja": "火",
+  "area": {
+    "id": "kisakata_nakajimadai",
+    "name": "象潟・中島台"
+  },
+  "assumptions": [
+    {
+      "key": "visit_date",
+      "label": "日付",
+      "value_label": "10月13日（火）",
+      "inferred": false,
+      "options": [
+        {
+          "value": "2026-10-11",
+          "label": "今日（10/11）"
+        },
+        {
+          "value": "2026-10-12",
+          "label": "明日（10/12）"
+        },
+        {
+          "value": "2026-10-17",
+          "label": "今度の土曜（10/17）"
+        },
+        {
+          "value": "2026-10-18",
+          "label": "今度の日曜（10/18）"
+        }
+      ]
+    },
+    {
+      "key": "party_size",
+      "label": "人数",
+      "value_label": "2人",
+      "inferred": true,
+      "options": [
+        {
+          "value": "1",
+          "label": "1人"
+        },
+        {
+          "value": "2",
+          "label": "2人"
+        },
+        {
+          "value": "3",
+          "label": "3人"
+        },
+        {
+          "value": "4",
+          "label": "4人"
+        },
+        {
+          "value": "5",
+          "label": "5人"
+        },
+        {
+          "value": "6",
+          "label": "6人"
+        }
+      ]
+    },
+    {
+      "key": "youngest",
+      "label": "同行者",
+      "value_label": "大人のみ",
+      "inferred": true,
+      "options": [
+        {
+          "value": "none",
+          "label": "大人のみ"
+        },
+        {
+          "value": "preschool",
+          "label": "未就学の子ども"
+        },
+        {
+          "value": "elementary_low",
+          "label": "小学1〜3年生"
+        },
+        {
+          "value": "elementary_high",
+          "label": "小学4〜6年生"
+        },
+        {
+          "value": "junior_high_plus",
+          "label": "中学生以上の子ども"
+        }
+      ]
+    },
+    {
+      "key": "has_car",
+      "label": "車",
+      "value_label": "車あり",
+      "inferred": true,
+      "options": [
+        {
+          "value": "true",
+          "label": "車あり"
+        },
+        {
+          "value": "false",
+          "label": "車なし"
+        }
+      ]
+    },
+    {
+      "key": "effort",
+      "label": "体力",
+      "value_label": "ふつう（山道を3〜5時間）",
+      "inferred": true,
+      "options": [
+        {
+          "value": "easy",
+          "label": "らく（木道や遊歩道を1〜2時間）"
+        },
+        {
+          "value": "normal",
+          "label": "ふつう（山道を3〜5時間）"
+        },
+        {
+          "value": "hard",
+          "label": "しっかり（6時間以上の登山）"
+        }
+      ]
+    },
+    {
+      "key": "interest",
+      "label": "関心",
+      "value_label": "指定なし",
+      "inferred": true,
+      "options": [
+        {
+          "value": "mountain",
+          "label": "山歩き・登山"
+        },
+        {
+          "value": "wetland_forest",
+          "label": "湿原・森・花"
+        },
+        {
+          "value": "water",
+          "label": "滝・湧水・海"
+        },
+        {
+          "value": "faith_history",
+          "label": "歴史・信仰・祭り"
+        },
+        {
+          "value": "food",
+          "label": "食・酒・農"
+        },
+        {
+          "value": "onsen",
+          "label": "温泉・ひと休み"
+        },
+        {
+          "value": "snow",
+          "label": "雪あそび"
+        },
+        {
+          "value": "drive_cycle",
+          "label": "ドライブ・自転車"
+        }
+      ]
+    },
+    {
+      "key": "weather",
+      "label": "天気",
+      "value_label": "雨（降水確率80%）・雨の日版",
+      "inferred": false,
+      "options": []
+    }
+  ],
+  "slots": [
+    {
+      "slot": "morning",
+      "no": 1,
+      "span": 3,
+      "start": "9:00",
+      "end": "17:00",
+      "order_in_slot": 1,
+      "kind": "activity",
+      "activity_id": "ACT-0907",
+      "title": "鳥海山麓の湧水めぐり",
+      "duration_label": "2時間〜6時間",
+      "interest_label": "滝・湧水・海",
+      "reason": {
+        "code": "rain",
+        "text": "雨でも楽しめるので"
+      },
+      "verdict": "check",
+      "pinned": false,
+      "notices": [
+        {
+          "rule_id": "GATE-BEAR-3",
+          "level": "caution",
+          "what": "秋田県のクマ出没警報が発令されています",
+          "do": "クマダスで最新の出没情報を確認してから出かけてください",
+          "why": "県が、出没への警戒を呼びかけている期間のためです（秋のクマ事故防止強化期間（秋田県）：2026-09-15〜2026-10-31、秋田県）",
+          "link": {
+            "label": "クマ出没情報（クマダス・秋田県）",
+            "url": "https://kumadas.net/"
+          },
+          "merged_rule_ids": [],
+          "collapsed": false,
+          "applies_to": []
+        },
+        {
+          "rule_id": "PLAN-RAIN",
+          "level": "caution",
+          "what": "雨の日は、遊歩道や木道が滑りやすくなります",
+          "do": "滑りにくい靴と雨具で行き、時間を短くしてください",
+          "why": "荒天時は短縮・順路変更で対応する体験のためです",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": false,
+          "applies_to": []
+        },
+        {
+          "rule_id": "CONS-05",
+          "level": "check",
+          "what": "屋外のプログラムでは、ゴミの全量持ち帰りが原則です",
+          "do": "食べかす・ティッシュも含め、ゴミはすべて持ち帰ってください",
+          "why": "",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": false,
+          "applies_to": []
+        }
+      ],
+      "access_notes": [],
+      "point": {
+        "lat": 39.167419,
+        "lon": 139.948372,
+        "label": "元滝伏流水"
+      },
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=39.167419,139.948372",
+      "links": [
+        {
+          "label": "遊佐鳥海観光協会「スポット一覧」",
+          "url": "https://www.yuzachokai.jp/spot/"
+        },
+        {
+          "label": "にかほ市観光協会「元滝伏流水」",
+          "url": "https://nikaho-kanko.jp/mototaki/"
+        }
+      ],
+      "tozan": null
+    }
+  ],
+  "excluded": [
+    {
+      "activity_id": "ACT-0101",
+      "title": "象潟口（鉾立）から鳥海山・新山 日帰り登山",
+      "reason": {
+        "rule_id": "PLAN-RAIN-MODE",
+        "level": "stop",
+        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+      },
+      "alternatives": []
+    },
+    {
+      "activity_id": "ACT-0104",
+      "title": "象潟口（鉾立）から御浜・鳥海湖 往復",
+      "reason": {
+        "rule_id": "PLAN-RAIN-MODE",
+        "level": "stop",
+        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+      },
+      "alternatives": [
+        {
+          "activity_id": "ACT-0106",
+          "title": "元滝伏流水 散策",
+          "note": "山麓の元滝伏流水（片道750m）へ振替"
+        }
+      ]
+    },
+    {
+      "activity_id": "ACT-0111",
+      "title": "矢島口（祓川）から鳥海山・七高山 日帰り登山",
+      "reason": {
+        "rule_id": "PLAN-RAIN-MODE",
+        "level": "stop",
+        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+      },
+      "alternatives": []
+    },
+    {
+      "activity_id": "ACT-0121",
+      "title": "湯ノ台口から鳥海山・外輪山 日帰り登山",
+      "reason": {
+        "rule_id": "PLAN-RAIN-MODE",
+        "level": "stop",
+        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+      },
+      "alternatives": []
+    },
+    {
+      "activity_id": "ACT-0131",
+      "title": "遊佐町鳥海山ガイド 登山【山頂】日帰り",
+      "reason": {
+        "rule_id": "PLAN-RAIN-MODE",
+        "level": "stop",
+        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+      },
+      "alternatives": []
+    }
+  ],
+  "day_checks": [
+    {
+      "rule_id": "DAY-CHECK-BEAR",
+      "level": "check",
+      "what": "クマの出没は日によって変わります",
+      "do": "出かける当日に、直近の出没情報を確認してください",
+      "why": "",
+      "link": {
+        "label": "クマ出没情報（クマダス・秋田県）",
+        "url": "https://kumadas.net/"
+      },
+      "merged_rule_ids": [],
+      "collapsed": false,
+      "applies_to": []
+    }
+  ],
+  "weather": {
+    "source": "気象庁",
+    "fetched_at": "2026-10-11T10:00:00+09:00",
+    "issued_at": null,
+    "text": "雨",
+    "pop": 80,
+    "temp_max": 15.0,
+    "rainy": true,
+    "available": true,
+    "note": null
+  },
+  "mode": "rain",
+  "chips": [
+    {
+      "id": "fair_mode",
+      "label": "晴れの日版"
+    },
+    {
+      "id": "easier",
+      "label": "もっと楽に"
+    },
+    {
+      "id": "no_car",
+      "label": "車なしで"
+    },
+    {
+      "id": "more:onsen",
+      "label": "もっと温泉・ひと休みを"
+    }
+  ],
+  "date_chips": [],
+  "change_note": null,
+  "notes": [
+    "移動時間は含んでいません",
+    "線は目安です。移動時間は含んでいません。通行止め・季節閉鎖・クマの出没は当日に確認してください"
+  ],
+  "plan_state": {
+    "version": 1,
+    "conditions": {
+      "visit_date": {
+        "value": "2026-10-13",
+        "status": "confirmed"
+      },
+      "party_size": {
+        "value": 2,
+        "status": "default"
+      },
+      "youngest": {
+        "value": "none",
+        "status": "default"
+      },
+      "has_75plus": {
+        "value": false,
+        "status": "default"
+      },
+      "has_car": {
+        "value": true,
+        "status": "default"
+      },
+      "pets": {
+        "value": false,
+        "status": "default"
+      },
+      "wheelchair": {
+        "value": false,
+        "status": "default"
+      },
+      "effort": {
+        "value": "normal",
+        "status": "default"
+      }
+    },
+    "interests": {},
+    "weather_mode": "auto",
+    "dismissed": [],
+    "pinned": {},
+    "difficulty_cap": null,
+    "excluded_areas": [],
+    "prompted_avoid": [],
+    "weather_sig": "fcfbae4b10ea",
+    "history": []
+  }
+}

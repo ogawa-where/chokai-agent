@@ -1,0 +1,326 @@
+// 1日プランの型と POST /plan（docs/21_stage2_design.md §3.3・§6.1・§7.2）。
+//
+// 型は backend/app/schemas/plan.py の写し。サーバは状態を持たないので、
+// PlanState はクライアントが保持して /plan と /chat に毎回送る（21編 §1.2）。
+// 文言（注意・理由・変化の1行）はサーバの定型文をそのまま出す。ここで言い換えない。
+import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+
+export type CondStatus = "confirmed" | "inferred" | "default" | "unknown";
+export type Youngest =
+  "none" | "preschool" | "elementary_low" | "elementary_high" | "junior_high_plus";
+export type Effort = "easy" | "normal" | "hard";
+export type InterestTag =
+  | "mountain"
+  | "wetland_forest"
+  | "water"
+  | "faith_history"
+  | "food"
+  | "onsen"
+  | "snow"
+  | "drive_cycle";
+export type SlotName = "morning" | "lunch" | "afternoon";
+export type DismissReason = "not_interested" | "too_hard" | "visited" | "none";
+export type Level = "stop" | "caution" | "check";
+
+// --- 状態（§6.1） -----------------------------------------------------------
+
+export interface Cond<T> {
+  value: T;
+  status: CondStatus;
+}
+
+export interface Conditions {
+  visit_date: Cond<string | null>;
+  party_size: Cond<number>;
+  youngest: Cond<Youngest>;
+  has_75plus: Cond<boolean>;
+  has_car: Cond<boolean>;
+  pets: Cond<boolean>;
+  wheelchair: Cond<boolean>;
+  effort: Cond<Effort>;
+}
+
+export interface Interest {
+  mean: number;
+  n: number;
+  status: CondStatus;
+  avoid: boolean;
+}
+
+export interface PlanState {
+  version: number;
+  conditions: Conditions;
+  interests: Partial<Record<InterestTag, Interest>>;
+  weather_mode: "auto" | "rain" | "fair";
+  dismissed: { id: string; reason: DismissReason }[];
+  pinned: Partial<Record<SlotName, string>>;
+  difficulty_cap?: "L1" | null;
+  excluded_areas?: string[];
+  prompted_avoid?: InterestTag[];
+  weather_sig?: string | null;
+  history: {
+    seq: number;
+    kind: string;
+    target?: string | null;
+    reason?: string | null;
+    change?: string | null;
+  }[];
+}
+
+// --- 操作（§7.2） -----------------------------------------------------------
+
+export type PlanAction =
+  | { kind: "chip"; chip_id: string }
+  | { kind: "remove"; activity_id: string; reason: DismissReason }
+  | { kind: "pin"; slot: SlotName; activity_id?: string }
+  | { kind: "unpin"; slot: SlotName }
+  | { kind: "set_condition"; key: string; value: string | number | boolean }
+  | { kind: "recompute" };
+
+// --- 応答（§3.3） -----------------------------------------------------------
+
+export interface Link {
+  label: string;
+  url: string;
+}
+
+export interface Notice {
+  rule_id: string;
+  level: Level;
+  what: string;
+  do: string;
+  why?: string;
+  link?: Link | null;
+  merged_rule_ids?: string[];
+  collapsed?: boolean;
+  applies_to?: number[];
+}
+
+export interface OptionItem {
+  value: string;
+  label: string;
+}
+
+export interface Assumption {
+  key: string;
+  label: string;
+  value_label: string;
+  inferred: boolean;
+  options: OptionItem[];
+}
+
+export interface Reason {
+  code: string;
+  text: string;
+}
+
+export interface Point {
+  lat: number;
+  lon: number;
+  label: string;
+}
+
+export interface Tozan {
+  required: boolean;
+  links: Link[];
+  note?: string | null;
+}
+
+export interface Slot {
+  slot: SlotName;
+  no: number;
+  /** 同じ枠に2件入るときの順番（1|2）。無ければ1件だけ。 */
+  order_in_slot?: number | null;
+  span: number;
+  start: string;
+  end: string;
+  kind: "activity" | "free" | "lunch_placeholder";
+  activity_id?: string | null;
+  title: string;
+  duration_label?: string | null;
+  interest_label?: string | null;
+  reason?: Reason | null;
+  verdict?: "ok" | "check" | null;
+  pinned: boolean;
+  notices: Notice[];
+  access_notes: Notice[];
+  point?: Point | null;
+  maps_url?: string | null;
+  links: Link[];
+  tozan?: Tozan | null;
+}
+
+export interface Excluded {
+  activity_id: string;
+  title: string;
+  reason: { rule_id: string; level: Level; text: string };
+  alternatives: { activity_id: string; title: string; note?: string | null }[];
+}
+
+export interface WeatherSummary {
+  source: string;
+  fetched_at?: string | null;
+  issued_at?: string | null;
+  text?: string | null;
+  pop?: number | null;
+  temp_max?: number | null;
+  rainy: boolean;
+  available: boolean;
+  note?: string | null;
+}
+
+export interface Chip {
+  id: string;
+  label: string;
+}
+
+export interface DateChip extends Chip {
+  date: string;
+}
+
+/** ok＝プランあり／need_date＝日付だけ聞く／day_over＝今日はもう組めない（日付を選び直す）。 */
+export type PlanStatus = "ok" | "need_date" | "day_over";
+
+export interface PlanPayload {
+  status: PlanStatus;
+  date?: string | null;
+  weekday_ja?: string | null;
+  area?: { id: string; name: string } | null;
+  assumptions: Assumption[];
+  slots: Slot[];
+  excluded: Excluded[];
+  day_checks: Notice[];
+  weather: WeatherSummary;
+  mode: "fair" | "rain";
+  chips: Chip[];
+  date_chips: DateChip[];
+  change_note?: string | null;
+  notes: string[];
+  plan_state: PlanState;
+}
+
+export interface PlanResponse {
+  plan: PlanPayload;
+}
+
+/** POST /plan（LLM を通さない。目標1秒以内）。不正な操作は 422 → ApiError。 */
+export async function postPlan(
+  planState: PlanState | null,
+  action: PlanAction | null,
+  signal?: AbortSignal,
+): Promise<PlanPayload> {
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_BASE}/plan`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ plan_state: planState ?? undefined, action }),
+      signal,
+    });
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    throw new ApiError(
+      0,
+      cause,
+      "サーバに接続できませんでした。通信環境を確認してください。",
+    );
+  }
+  const text = await resp.text();
+  const payload: unknown = text ? safeJson(text) : undefined;
+  if (!resp.ok)
+    throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
+  return (payload as PlanResponse).plan;
+}
+
+// --- 表示の補助 ---------------------------------------------------------------
+
+export const SLOT_LABEL: Record<SlotName, string> = {
+  morning: "午前",
+  lunch: "昼",
+  afternoon: "午後",
+};
+const SLOT_ORDER: SlotName[] = ["morning", "lunch", "afternoon"];
+
+export const REMOVE_REASONS: { reason: DismissReason; label: string }[] = [
+  { reason: "not_interested", label: "興味がない" },
+  { reason: "too_hard", label: "きつそう" },
+  { reason: "visited", label: "行ったことがある" },
+  { reason: "none", label: "理由なしで外す" },
+];
+
+export const LEVEL_LABEL: Record<Level, string> = {
+  stop: "中止",
+  caution: "注意",
+  check: "確認",
+};
+
+/** 地図の下に常に出す1行（18編 §4.5・21編 §8.1）。 */
+export const MAP_CAPTION =
+  "線は目安です。移動時間は含んでいません。通行止め・季節閉鎖・クマの出没は当日に確認してください";
+
+export interface SlotGroup {
+  slot: SlotName;
+  /** 見出し。2枠以上を使う体験は「午前〜午後」のように範囲で出す。 */
+  heading: string;
+  items: Slot[];
+}
+
+/** 枠ごとにまとめる。同じ枠に2件（order_in_slot 1|2）入っても1つの見出しの下に並べる。 */
+export function groupSlots(slots: Slot[]): SlotGroup[] {
+  const sorted = [...slots].sort((a, b) => a.no - b.no);
+  const groups: SlotGroup[] = [];
+  for (const s of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && last.slot === s.slot) {
+      last.items.push(s);
+      continue;
+    }
+    groups.push({ slot: s.slot, heading: slotHeading(s), items: [s] });
+  }
+  return groups;
+}
+
+function slotHeading(s: Slot): string {
+  const i = SLOT_ORDER.indexOf(s.slot);
+  if (s.span <= 1 || i < 0) return SLOT_LABEL[s.slot] ?? s.slot;
+  const last = SLOT_ORDER[Math.min(SLOT_ORDER.length - 1, i + s.span - 1)];
+  return `${SLOT_LABEL[s.slot]}〜${SLOT_LABEL[last]}`;
+}
+
+/** 「10月18日（日）」。日付が無ければ null。 */
+export function dateLabel(plan: Pick<PlanPayload, "date" | "weekday_ja">): string | null {
+  if (!plan.date) return null;
+  const [, m, d] = plan.date.split("-").map(Number);
+  return `${m}月${d}日${plan.weekday_ja ? `（${plan.weekday_ja}）` : ""}`;
+}
+
+/** 注意（stop・caution）の件数。要約カードの「注意 n件」に使う。確認（check）は数えない。 */
+export function countCautions(plan: PlanPayload): number {
+  let n = 0;
+  for (const s of plan.slots)
+    for (const x of [...s.notices, ...s.access_notes]) if (x.level !== "check") n += 1;
+  for (const x of plan.day_checks) if (x.level !== "check") n += 1;
+  return n;
+}
+
+/** 当日に確かめることも含む、カードに出す注意・確認の総数。 */
+export function countChecks(plan: PlanPayload): number {
+  return (
+    plan.day_checks.length +
+    plan.slots.reduce((n, s) => n + s.notices.length + s.access_notes.length, 0)
+  );
+}
+
+/** 取得時刻を「10/11 10:00」に。読めなければ null。 */
+export function shortTime(iso?: string | null): string | null {
+  if (!iso) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+  if (!m) return null;
+  return `${Number(m[2])}/${Number(m[3])} ${m[4]}:${m[5]}`;
+}
+
+/** 変化の1行を会話の履歴に残す形（§7.2）。次の /chat の LLM の文脈になる。 */
+export function planUpdateNote(changeNote?: string | null): string {
+  const note = changeNote?.trim();
+  return note ? `（プランを更新しました：${note}）` : "（プランを更新しました）";
+}

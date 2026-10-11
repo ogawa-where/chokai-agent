@@ -89,6 +89,7 @@ describe("送信と応答", () => {
       "丸池様ってどんなところ？",
       [],
       expect.any(Object),
+      null, // まだプランが無いので plan_state は null
     );
     // 送信済みの入力は消える。挨拶も消える（会話が始まった）。
     expect(screen.getByTestId("chat-input")).toHaveValue("");
@@ -188,6 +189,7 @@ describe("送信と応答", () => {
       "丸池様",
       [],
       expect.any(Object),
+      null,
     );
   });
 
