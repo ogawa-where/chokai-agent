@@ -267,7 +267,13 @@ export interface SlotGroup {
 
 /** 枠ごとにまとめる。同じ枠に2件（order_in_slot 1|2）入っても1つの見出しの下に並べる。 */
 export function groupSlots(slots: Slot[]): SlotGroup[] {
-  const sorted = [...slots].sort((a, b) => a.no - b.no);
+  // 時間の順（午前→昼→午後、同じ枠は order_in_slot 順）。昼食・自由時間は no=0 なので no では並べない
+  const sorted = [...slots].sort(
+    (a, b) =>
+      SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot) ||
+      (a.order_in_slot ?? 1) - (b.order_in_slot ?? 1) ||
+      a.no - b.no,
+  );
   const groups: SlotGroup[] = [];
   for (const s of sorted) {
     const last = groups[groups.length - 1];
