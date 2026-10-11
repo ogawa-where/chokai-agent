@@ -98,6 +98,8 @@ services:
       VLLM_BASE_URL: http://vllm:8000/v1
       EMBED_DEVICE: cpu
       KNOWLEDGE_DIR: /knowledge
+      # 計画エンジンのデータ（21編 §7.5。既定はリポジトリ直下の chokai_knowledge/data でコンテナに無い）
+      KNOWLEDGE_DATA_DIR: /knowledge/data
       CACHE_DIR: /app/.cache
       HF_HOME: /hf-cache
       # :ro マウントに書きに行かせない（キャッシュ済みなのでダウンロードも不要）

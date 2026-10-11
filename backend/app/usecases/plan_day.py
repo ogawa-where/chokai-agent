@@ -1,0 +1,498 @@
+"""`/chat` からプランを組む経路（docs/21_stage2_design.md §6.5・§7.1・§7.3）。
+
+LLM は発話から条件・嗜好の差分を取り出して `plan_day` の引数にするだけ。ここ（コード）が
+  1. 各項目の evidence（発話の語句）が**最新の利用者の発話**に実在するかを照合し、無ければ捨てる
+  2. 関心の変化は1回に2つまで。confirmed の関心を逆向きに動かす提案は適用せず、チップにする
+  3. 条件（日付・人数・同行者・車…）は evidence があるときだけ変える。日付は語句をコードが解く
+  4. 計画エンジン（LLM なし）でプランを組み、LLM には要約（1,500字以内）だけを返す
+カードの全体（PlanPayload）は `PlanTurn` に置き、chat_turn が SSE `plan` で直接クライアントへ送る。
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from datetime import date as Date
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.core.settings import Settings, get_settings
+from app.crud.activity_store import get_planning_data
+from app.crud.jma_client import fetch_weather_context
+from app.schemas.plan import (
+    Chip,
+    Effort,
+    Interest,
+    InterestTag,
+    PlanAction,
+    PlanPayload,
+    PlanState,
+    Youngest,
+)
+from app.schemas.weather import WeatherContext
+from app.usecases.planning.dates import JST, md_label, parse_date_text
+from app.usecases.planning.engine import build_plan, plan
+from app.usecases.planning.preferences import ActionError, apply_action, observe
+
+logger = logging.getLogger(__name__)
+
+SUMMARY_MAX_CHARS = 1500
+PLAN_BLOCK_MAX_CHARS = 600
+MAX_INTEREST_CHANGES = 2
+# §6.3: LLM の差分の提案（inferred）。強い＝w 1、弱い＝w 0.5。好き v=+2、苦手 v=−1
+W_STRONG, W_WEAK = 1.0, 0.5
+V_LIKE, V_DISLIKE = 2.0, -1.0
+
+AreaId = Literal[
+    "kisakata_nakajimadai", "nikaho_north", "honjo_yurihara", "hokodate_blueline",
+    "yashima_haraigawa", "yuza", "sakata_yunodai", "tobishima",
+]
+SLOT_JA = {"morning": "午前", "lunch": "昼", "afternoon": "午後"}
+
+# ---------------------------------------------------------------------------
+# 引数（§6.5。説明は短く：16k の文脈の予算。§7.3）
+# ---------------------------------------------------------------------------
+
+_EV = "発話の語句をそのまま"
+
+
+class PartyArg(BaseModel):
+    value: int = Field(ge=1, le=50)
+    evidence: str = Field(description=_EV)
+
+
+class YoungestArg(BaseModel):
+    value: Youngest = Field(description="同行者でいちばん年下の区分")
+    evidence: str
+
+
+class BoolArg(BaseModel):
+    value: bool
+    evidence: str
+
+
+class EffortArg(BaseModel):
+    value: Effort = Field(description="easy=木道1〜2時間 normal=山道3〜5時間 hard=6時間以上の登山")
+    evidence: str
+
+
+class InterestChange(BaseModel):
+    tag: InterestTag
+    direction: Literal["like", "dislike"]
+    strength: Literal["strong", "weak"]
+    evidence: str
+
+
+class AvoidArg(BaseModel):
+    tag: InterestTag
+    evidence: str
+
+
+class WeatherArg(BaseModel):
+    value: Literal["rain", "fair"] = Field(description="rain=雨の日版")
+    evidence: str
+
+
+class AreaArg(BaseModel):
+    value: AreaId
+    evidence: str
+
+
+class PlanDayArgs(BaseModel):
+    date_text: str | None = Field(default=None, description="日付の語句を発話のまま（今度の土曜/10月18日）。計算しない")
+    party_size: PartyArg | None = None
+    youngest: YoungestArg | None = None
+    has_75plus: BoolArg | None = None
+    has_car: BoolArg | None = None
+    pets: BoolArg | None = None
+    wheelchair: BoolArg | None = None
+    effort: EffortArg | None = None
+    interest_changes: list[InterestChange] = Field(default_factory=list, description="最大2つ")
+    avoid: list[AvoidArg] = Field(default_factory=list, description="苦手・外してほしい関心")
+    weather_mode: WeatherArg | None = None
+    area_hint: AreaArg | None = None
+
+
+TAG_IDS = list(InterestTag.__args__)
+AREA_IDS = list(AreaId.__args__)
+
+
+def _ev_obj(value: dict) -> dict:
+    return {"type": "object", "properties": {"value": value, "evidence": {"type": "string"}},
+            "required": ["value", "evidence"]}
+
+
+# LLM に見せる引数の JSON スキーマ。pydantic の自動生成（約3,900字）は anyOf/null/title で
+# 冗長なので手で書く（約1,500字）。受け取った値の検査は PlanDayArgs で行う
+PLAN_DAY_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        "date_text": {"type": "string", "description": "日付の語句を発話のまま（今度の土曜/10月18日）。計算しない"},
+        "party_size": _ev_obj({"type": "integer"}),
+        "youngest": _ev_obj({"enum": list(Youngest.__args__)}),
+        "has_75plus": _ev_obj({"type": "boolean"}),
+        "has_car": _ev_obj({"type": "boolean"}),
+        "pets": _ev_obj({"type": "boolean"}),
+        "wheelchair": _ev_obj({"type": "boolean"}),
+        "effort": _ev_obj({"enum": list(Effort.__args__)}),
+        "interest_changes": {
+            "type": "array", "description": "最大2つ",
+            "items": {"type": "object", "properties": {
+                "tag": {"enum": TAG_IDS}, "direction": {"enum": ["like", "dislike"]},
+                "strength": {"enum": ["strong", "weak"]}, "evidence": {"type": "string"}},
+                "required": ["tag", "direction", "strength", "evidence"]},
+        },
+        "avoid": {
+            "type": "array", "description": "苦手・外してほしい関心",
+            "items": {"type": "object", "properties": {"tag": {"enum": TAG_IDS}, "evidence": {"type": "string"}},
+                      "required": ["tag", "evidence"]},
+        },
+        "weather_mode": _ev_obj({"enum": ["rain", "fair"]}),
+        "area_hint": _ev_obj({"enum": AREA_IDS}),
+    },
+}
+
+
+# ---------------------------------------------------------------------------
+# ターンの置き場所（ToolContext から参照する）
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class PlanTurn:
+    """1ターン分の plan_day の入出力。chat_turn が作り、ツールが結果を置く。"""
+
+    plan_state: PlanState | None = None  # クライアントが送った状態
+    user_text: str = ""  # 最新の利用者の発話（evidence の照合先）
+    now: datetime | None = None  # テスト用。None なら現在時刻（JST）
+    weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
+    payloads: list[PlanPayload] = field(default_factory=list)
+    summaries: list[str] = field(default_factory=list)  # LLM に返した要約（照合に使う）
+    dropped: list[str] = field(default_factory=list)  # 照合で捨てた項目（記録用）
+
+    @property
+    def latest(self) -> PlanPayload | None:
+        return self.payloads[-1] if self.payloads else None
+
+    def current_state(self) -> PlanState:
+        if self.latest is not None:
+            return self.latest.plan_state
+        return self.plan_state.model_copy(deep=True) if self.plan_state else PlanState()
+
+
+# ---------------------------------------------------------------------------
+# evidence の照合
+# ---------------------------------------------------------------------------
+
+_PUNCT = re.compile(r"[\s「」『』（）()、。，．,.!！?？・…〜~\"'“”‘’ー-]")
+
+
+def normalize(text: str) -> str:
+    """幅（NFKC）・空白・句読点・長音をならして小文字にする。"""
+    return _PUNCT.sub("", unicodedata.normalize("NFKC", text or "")).lower()
+
+
+_AGE_WORDS = re.compile(r"\d|年|歳|才|園|幼|未就学|赤ちゃん|乳児|小学|小[1-6一二三四五六]|中学|中[1-3一二三]|高校|低学年|高学年")
+
+
+def evidence_ok(evidence: str | None, user_text: str) -> bool:
+    ev = normalize(evidence or "")
+    return bool(ev) and ev in normalize(user_text)
+
+
+# ---------------------------------------------------------------------------
+# 引数 → 状態
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Applied:
+    state: PlanState
+    notes: list[str] = field(default_factory=list)
+    chips: list[Chip] = field(default_factory=list)
+    dropped: list[str] = field(default_factory=list)
+
+
+def resolve_date(date_text: str | None, user_text: str, today: Date) -> Date | None:
+    """日付の語句を解く（LLM に計算させない：§6.5）。
+
+    date_text が発話に実在しない場合も、発話全体から解いた日付と同じなら採る
+    （「今度の土曜日」と「今度の土曜」のような書き換えを許す）。語句が無ければ発話から直接解く。
+    """
+    from_msg = parse_date_text(user_text, today)
+    if date_text:
+        d = parse_date_text(date_text, today)
+        if d is not None and (evidence_ok(date_text, user_text) or d == from_msg):
+            return d
+    return from_msg
+
+
+def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data) -> Applied:
+    """§6.5 の検査をして状態に当てる（元の state は変えない）。"""
+    out = Applied(state=state.model_copy(deep=True))
+    labels = data.tag_labels
+
+    def act(key: str, value) -> None:
+        before = out.state.model_copy(deep=True)
+        try:
+            res = apply_action(out.state, PlanAction(kind="set_condition", key=key, value=value),
+                               today=today, data=data, current_area=None, current_slots={})
+        except ActionError as e:
+            out.dropped.append(f"{key}:{e}")
+            return
+        old = getattr(before.conditions, key).value
+        out.state = res.state
+        if str(old) != str(value) and res.change_note:
+            out.notes.append(res.change_note)
+
+    d = resolve_date(args.date_text, user_text, today)
+    if args.date_text and d is None:
+        out.dropped.append(f"date_text:{args.date_text}")
+    if d is not None and (d != out.state.conditions.visit_date.value
+                          or out.state.conditions.visit_date.status != "confirmed"):
+        act("visit_date", d.isoformat())
+
+    for key in ("party_size", "youngest", "has_75plus", "has_car", "pets", "wheelchair", "effort"):
+        arg = getattr(args, key)
+        if arg is None:
+            continue
+        if not evidence_ok(arg.evidence, user_text):
+            out.dropped.append(f"{key}:{arg.evidence}")
+            continue
+        cond = getattr(out.state.conditions, key)
+        if cond.value == arg.value and cond.status == "confirmed":
+            continue
+        act(key, arg.value)
+        if key == "youngest" and arg.value != "none" and not _AGE_WORDS.search(normalize(arg.evidence)):
+            # 「子ども」だけでは年齢の区分が決まらない。値は使うが推定（前提の1行で(仮)）にする
+            out.state.conditions.youngest.status = "inferred"
+
+    if args.weather_mode is not None:
+        if evidence_ok(args.weather_mode.evidence, user_text):
+            if out.state.weather_mode != args.weather_mode.value:
+                out.state.weather_mode = args.weather_mode.value
+                out.notes.append("雨の日版にしました" if args.weather_mode.value == "rain" else "晴れの日版にしました")
+        else:
+            out.dropped.append(f"weather_mode:{args.weather_mode.evidence}")
+
+    if args.area_hint is not None:
+        if evidence_ok(args.area_hint.evidence, user_text):
+            area = args.area_hint.value
+            out.state.excluded_areas = [a for a in data.areas if a != area]
+            out.notes.append(f"{data.areas[area]}で組みました")
+        else:
+            out.dropped.append(f"area_hint:{args.area_hint.evidence}")
+
+    # 関心（嗜好）。1回に2つまで。confirmed を逆向きに動かす提案はチップにする（§6.5）
+    changes = [c for c in args.interest_changes if evidence_ok(c.evidence, user_text)]
+    out.dropped += [f"interest:{c.tag}:{c.evidence}" for c in args.interest_changes if c not in changes]
+    applied_tags: list[str] = []
+    for c in changes:
+        if c.tag in applied_tags:
+            continue
+        if len(applied_tags) >= MAX_INTEREST_CHANGES:
+            out.dropped.append(f"interest:{c.tag}:over_limit")
+            continue
+        cur = out.state.interests.get(c.tag)
+        if cur is not None and cur.status == "confirmed":
+            liked = cur.mean > 0 and not cur.avoid
+            disliked = cur.avoid or cur.mean < 0
+            if c.direction == "dislike" and liked:
+                out.chips.append(Chip(id=f"avoid:{c.tag}", label=f"{labels[c.tag]}を控えますか？"))
+                continue
+            if c.direction == "like" and disliked:
+                out.chips.append(Chip(id=f"more:{c.tag}", label=f"もっと{labels[c.tag]}を"))
+                continue
+        w = W_STRONG if c.strength == "strong" else W_WEAK
+        observe(out.state, c.tag, V_LIKE if c.direction == "like" else V_DISLIKE, w, status="inferred")
+        if c.direction == "like" and out.state.interests[c.tag].avoid and \
+                out.state.interests[c.tag].status != "confirmed":
+            out.state.interests[c.tag] = out.state.interests[c.tag].model_copy(update={"avoid": False})
+        applied_tags.append(c.tag)
+        out.notes.append(f"{labels[c.tag]}を{'多め' if c.direction == 'like' else '控えめ'}にしました")
+
+    for a in args.avoid[:MAX_INTEREST_CHANGES]:
+        if not evidence_ok(a.evidence, user_text):
+            out.dropped.append(f"avoid:{a.tag}:{a.evidence}")
+            continue
+        cur = out.state.interests.get(a.tag)
+        if cur is not None and cur.status == "confirmed" and cur.mean > 0 and not cur.avoid:
+            out.chips.append(Chip(id=f"avoid:{a.tag}", label=f"{labels[a.tag]}を控えますか？"))
+            continue
+        out.state.interests[a.tag] = (cur or Interest()).model_copy(update={"avoid": True, "status": "confirmed"})
+        out.notes.append(f"{labels[a.tag]}の体験を外しました")
+    return out
+
+
+def _slot_titles(p: PlanPayload) -> dict[str, list[str]]:
+    """枠ごとの体験名（1つの枠に2件入ることがある：order_in_slot）。"""
+    out: dict[str, list[str]] = {}
+    for s in p.slots:
+        if s.activity_id:
+            out.setdefault(s.slot, []).append(s.title)
+    return out
+
+
+def _grouped_slots(p: PlanPayload) -> str:
+    groups: dict[str, list[str]] = {}
+    for s in p.slots:
+        groups.setdefault(s.slot, []).append(s.title)
+    return "／".join(f"{SLOT_JA.get(k, k)}: {'・'.join(v)}" for k, v in groups.items())
+
+
+def _diff_note(before: PlanPayload | None, after: PlanPayload) -> str:
+    """表示中のプランから替わった枠（§6.6 の後半）。"""
+    if before is None or before.status != "ok" or after.status != "ok" or before.date != after.date:
+        return ""
+    b, a = _slot_titles(before), _slot_titles(after)
+    changed = [s for s in ("morning", "lunch", "afternoon") if a.get(s) and a.get(s) != b.get(s)]
+    if not changed and b == a:
+        return "（プランは変わりませんでした）"
+    parts = []
+    for s in changed[:2]:
+        new = [t for t in a[s] if t not in b.get(s, [])] or a[s]
+        parts.append(f"{SLOT_JA[s]}を「{'」「'.join(new)}」に")
+    return f"（{'、'.join(parts)}替えました）" if parts else ""
+
+
+async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
+    """引数を照合して状態に当て、計画エンジンで組む。結果は turn.payloads に積む。"""
+    s = settings or get_settings()
+    now = (turn.now or datetime.now(JST)).astimezone(JST)
+    data = get_planning_data(s)
+    prev = turn.current_state()
+    applied = apply_args(args, prev, turn.user_text, now.date(), data)
+    turn.dropped += applied.dropped
+    if applied.dropped:
+        logger.info("plan_day: 照合で捨てた項目 %s", applied.dropped)
+
+    weather = turn.weather
+    if weather is None:
+        weather = await fetch_weather_context(settings=s)
+    before = None
+    if prev.conditions.visit_date.value is not None and (turn.plan_state is not None or turn.payloads):
+        try:
+            before = plan(prev, now, weather, data=data)
+        except Exception:  # noqa: BLE001 - 差分の1行のためだけ。失敗しても計画は続ける
+            logger.exception("表示中のプランを組み直せなかった")
+    if turn.weather is not None:
+        payload = plan(applied.state, now, weather, data=data)
+    else:
+        payload = await build_plan(applied.state, now=now, settings=s)
+
+    # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない
+    first = turn.plan_state is None and not turn.payloads
+    note = "" if first else "、".join(applied.notes)
+    diff = _diff_note(before, payload) if applied.notes or before is not None else ""
+    parts = [x for x in (note, payload.change_note) if x]
+    joined = "。".join(parts)
+    if diff:
+        joined = f"{joined}{diff}" if joined else diff.strip("（）")
+    payload.change_note = joined or None
+    if applied.chips:
+        ids = {c.id for c in applied.chips}
+        payload.chips = [*applied.chips, *[c for c in payload.chips if c.id not in ids]][:4]
+    turn.payloads.append(payload)
+    return payload
+
+
+# ---------------------------------------------------------------------------
+# LLM に返す要約（§7.3。1,500字以内）
+# ---------------------------------------------------------------------------
+
+INSTRUCTION_OK = (
+    "カードは画面に表示済み。2〜3文だけ書く: 見どころを体験名（slotsの title）で1〜2個。"
+    "前提・注意・時刻は繰り返さず「カードの注意をご確認ください」と添える。体験・日程を足さない"
+)
+INSTRUCTION_NEED_DATE = "行く日が未定。日付だけを1文で聞く（候補のチップは表示済み）。体験の名前は出さない"
+INSTRUCTION_DAY_OVER = "今日の行程の時間は過ぎた。別の日を1文で聞く（明日からの候補チップは表示済み）。体験の名前は出さない"
+
+
+def _short(text: str | None, n: int) -> str:
+    t = (text or "").strip()
+    return t if len(t) <= n else t[: n - 1] + "…"
+
+
+def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
+    """LLM に返す要約。カードの全体は送らない（文脈の予算）。"""
+    if p.status in ("need_date", "day_over"):
+        out = {"status": p.status, "date_chips": [c.label for c in p.date_chips],
+               "instruction": INSTRUCTION_NEED_DATE if p.status == "need_date" else INSTRUCTION_DAY_OVER}
+        return json.dumps(out, ensure_ascii=False)[:limit]
+    assumptions = [f"{a.label}:{a.value_label}{'(仮)' if a.inferred else ''}"
+                   for a in p.assumptions if a.key != "visit_date"]
+    out: dict = {
+        "status": "ok",
+        "date": f"{md_label(p.date)}" if p.date else None,
+        "area": p.area.name if p.area else None,
+        "assumptions": assumptions,
+        "slots": [
+            {"slot": SLOT_JA.get(s.slot, s.slot), "title": s.title,
+             **({"reason": f"{s.reason.code}:{s.reason.text}"} if s.reason else {})}
+            for s in p.slots
+        ],
+        "excluded": [{"title": e.title, "why": _short(e.reason.text, 40)} for e in p.excluded],
+        "chips": [c.label for c in p.chips],
+        "weather": p.weather.text or p.weather.note,
+        "change": p.change_note,
+        "instruction": INSTRUCTION_OK,
+    }
+    if not p.slots:
+        out["instruction"] = "条件に合う体験を組めなかった。理由はカードにある。1〜2文で、チップで条件を変えられると伝える"
+    text = json.dumps(out, ensure_ascii=False)
+    # 長ければ、入れなかった体験の理由→前提→入れなかった体験の順に削る
+    for cut in ("excluded_why", "assumptions", "excluded", "change"):
+        if len(text) <= limit:
+            break
+        if cut == "excluded_why":
+            out["excluded"] = [{"title": e["title"]} for e in out["excluded"]]
+        else:
+            out.pop(cut, None)
+        text = json.dumps(out, ensure_ascii=False)
+    return text[:limit]
+
+
+# ---------------------------------------------------------------------------
+# システムプロンプトに足す「現在のプラン」（§7.1。600字以内）
+# ---------------------------------------------------------------------------
+
+
+def plan_block_text(p: PlanPayload, state: PlanState, data) -> str:
+    lines = ["## 現在のプラン（利用者の画面に表示中）"]
+    if p.status == "day_over":
+        lines.append("- 日付: 今日（行程の時間は過ぎた。プランは無い。別の日が要る）")
+    elif p.status != "ok":
+        lines.append("- 日付: 未定（プランはまだ無い）")
+    else:
+        lines.append(f"- 日付: {md_label(p.date)}／地域: {p.area.name if p.area else 'なし'}")
+    pre = [f"{a.label}:{a.value_label}{'(仮)' if a.inferred else ''}"
+           for a in p.assumptions if a.key not in ("visit_date", "weather")]
+    if pre:
+        lines.append("- 前提: " + "・".join(pre))
+    if p.slots:
+        lines.append("- " + _grouped_slots(p))
+    dismissed = [data.activities[d.id].title for d in state.dismissed if d.id in data.activities]
+    if dismissed:
+        lines.append("- 外した体験: " + "、".join(dismissed[-4:]))
+    lines.append("「午後のやつ」等はこの枠を指す。プランを直す依頼は plan_day を変えたい点だけの引数で呼ぶ。")
+    text = "\n".join(lines)
+    if len(text) > PLAN_BLOCK_MAX_CHARS:
+        text = text[: PLAN_BLOCK_MAX_CHARS - 1] + "…"
+    return text
+
+
+async def current_plan_block(state: PlanState, *, now: datetime | None = None,
+                             weather: WeatherContext | None = None,
+                             settings: Settings | None = None) -> str:
+    """クライアントの状態から今のプランを組み直して要約する（エンジンは決定的）。"""
+    s = settings or get_settings()
+    now = (now or datetime.now(JST)).astimezone(JST)
+    data = get_planning_data(s)
+    if weather is None:
+        weather = await fetch_weather_context(settings=s)
+    p = plan(state, now, weather, data=data)
+    return plan_block_text(p, state, data)

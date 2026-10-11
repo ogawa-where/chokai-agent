@@ -3,6 +3,7 @@
 - `search_knowledge`: 意味検索（密＋疎ハイブリッド）
 - `grep_knowledge`: 完全一致検索
 - `scope_note`: 検索しないことの申告（実体なし。05編 §7.1 の tool_choice 強制の逃げ道）
+- `plan_day`: 1日プランを組む（21編 §7.3。引数の照合と計画は usecases/plan_day.py）
 
 **この2つの docstring は本システムで最も重要なテキスト**である。LLM のツール選択と
 引数生成はここだけを読んで行われる（03編 §2.1.1「規約の各条項の根拠」および
@@ -28,6 +29,13 @@ from pydantic import BaseModel, Field
 
 from app.core.settings import Settings, get_settings
 from app.schemas.knowledge import SearchHit
+from app.usecases.plan_day import (
+    PLAN_DAY_SCHEMA,
+    PlanDayArgs,
+    PlanTurn,
+    run_plan_day,
+    summarize_payload,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +62,8 @@ class ToolContext:
     tool_call_count: int = 0
     context_chars_used: int = 0
     errors: list[str] = field(default_factory=list)  # 例外を出したツール名（ループ側が連続失敗を見る）
+    # 21編 §7.1: plan_day の入出力（受け取った状態・最新の発話・組んだプラン）。ターン全体で共有
+    plan_turn: PlanTurn | None = None
 
     @property
     def budget_remaining(self) -> int:
@@ -380,7 +390,60 @@ def scope_note(reason: str) -> str:
                     "instruction": SCOPE_NOTE_INSTRUCTION})
 
 
-TOOLS = [search_knowledge, grep_knowledge, scope_note]
+PLAN_ERROR_MESSAGE = "プランを組めませんでした。もう一度お試しいただくよう短く伝えてください。"
+
+
+@tool("plan_day", args_schema=PLAN_DAY_SCHEMA)
+async def plan_day(
+    date_text: str | None = None,
+    party_size: Any = None,
+    youngest: Any = None,
+    has_75plus: Any = None,
+    has_car: Any = None,
+    pets: Any = None,
+    wheelchair: Any = None,
+    effort: Any = None,
+    interest_changes: Any = None,
+    avoid: Any = None,
+    weather_mode: Any = None,
+    area_hint: Any = None,
+) -> str:
+    """鳥海国定公園での1日のプラン（午前・昼・午後の体験）を組む／組み直す。旅行・日帰り・何をするかの相談と、表示中のプランを自由文で直す依頼に使う。体験と時間はコードが決め、カードで画面に出る。
+    引数は直前の利用者の発話に書かれていることだけ（無い項目は省略）。evidence は発話の語句をそのまま写す。
+    youngest: none=大人のみ preschool=未就学 elementary_low=小1〜3 elementary_high=小4〜6 junior_high_plus=中学生以上。effort: easy=木道1〜2時間 normal=山道3〜5時間 hard=6時間以上の登山。
+    tag: mountain=山歩き・登山 wetland_forest=湿原・森・花 water=滝・湧水・海 faith_history=歴史・信仰・祭り food=食・酒・農 onsen=温泉 snow=雪あそび drive_cycle=ドライブ・自転車。"""
+    ctx = current_context()
+    turn = ctx.plan_turn
+    if turn is None:
+        turn = ctx.plan_turn = PlanTurn()
+    raw = {
+        "date_text": date_text, "party_size": party_size, "youngest": youngest,
+        "has_75plus": has_75plus, "has_car": has_car, "pets": pets, "wheelchair": wheelchair,
+        "effort": effort, "interest_changes": interest_changes or [], "avoid": avoid or [],
+        "weather_mode": weather_mode, "area_hint": area_hint,
+    }
+    raw = {k: _plain(v) for k, v in raw.items()}
+    try:
+        args = PlanDayArgs.model_validate(raw)
+        payload = await run_plan_day(args, turn, ctx.settings)
+    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+        logger.exception("plan_day が失敗した")
+        ctx.errors.append("plan_day")
+        return _encode({"status": "error", "error": PLAN_ERROR_MESSAGE})
+    text = summarize_payload(payload)
+    turn.summaries.append(text)
+    return text
+
+
+def _plain(v: Any) -> Any:
+    if isinstance(v, BaseModel):
+        return v.model_dump()
+    if isinstance(v, list):
+        return [_plain(x) for x in v]
+    return v
+
+
+TOOLS = [search_knowledge, grep_knowledge, scope_note, plan_day]
 TOOLS_BY_NAME = {t.name: t for t in TOOLS}
 # 検索を伴うツール（ループ側が「まだ一度も検索していない」を判定するのに使う）
 SEARCH_TOOL_NAMES = frozenset({"search_knowledge", "grep_knowledge"})
