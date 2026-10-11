@@ -36,6 +36,7 @@ SEASON_LABELS = {
 NO_SEASON_TAG = 0.3  # ［仮説］
 TAXI_ONLY = 0.85  # ［仮説］車なしで乗合・鉄道が使えず、一般のタクシーだけで行く体験（実装メモ §13）
 SEASON_MARGIN_DAYS = 14
+RAIN_OUTDOOR = 0.7  # ［仮説］雨の日版の W2（屋外の短い散策）。§13.5
 
 
 def _days_to_range(d: Date, start: tuple[int, int], end: tuple[int, int]) -> int:
@@ -121,6 +122,8 @@ def penalty(act: Activity, ctx: PlanContext, notices: list[Hit], rain_mode: bool
     pref = PREF_CODE.get(ctx.data.site_of(act).prefecture, "")
     if not rain_mode and act.weather >= 3 and ctx.rainy(pref):
         p *= 0.5
+    if rain_mode and act.weather >= 2:
+        p *= RAIN_OUTDOOR  # 雨の日版では、屋内・雨でもよい体験（W0・W1）を屋外の散策より先に
     if sum(1 for h in notices if h.level == "caution") >= 3:
         p *= 0.9
     if _crowded_peak(act, ctx.day):

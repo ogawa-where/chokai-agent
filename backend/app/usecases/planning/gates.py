@@ -48,6 +48,7 @@ MIN_GRADE = {"elementary_1": 1, "elementary_3": 3, "elementary_4": 4, "junior_hi
 WINTER_MONTHS = (12, 1, 2, 3)
 # ブルーラインの年度の開通日を持つ体験（ROAD-1 の「年度ごとの値」。終了日は推定値なので使わない）
 BLUELINE_ACTIVITY = "ACT-0605"
+ISLAND_AREA = "tobishima"  # 飛島（船でしか行けない）
 ROAD1_SITE_WORDS = ("鉾立", "大平")
 BICYCLE_SUBCATEGORIES = ("レンタサイクル", "E-Bike")
 TAXI_AREA_WORDS = {"にかほ": ("にかほ市",), "酒田": ("酒田市",), "遊佐": ("遊佐町",), "矢島": ("由利本荘市",)}
@@ -144,6 +145,89 @@ def season_check(act: Activity, d: Date) -> tuple[str, str | None]:
     return ("edge", edge_text) if edge_text else ("out", None)
 
 
+WD_SUN0 = "日月火水木金土"  # weekdays_only（日曜=0）
+WD_MON0 = "月火水木金土日"  # closed_rule（月曜=0）
+
+
+def _days_label(days: list[int], names: str) -> str:
+    """曜日の一覧 → 「平日（月〜金）」「土日」「月・水曜」。names は 0 番目からの曜日名。"""
+    order = (lambda i: i) if names is WD_MON0 else (lambda i: (i - 1) % 7)  # 月曜から並べる
+    labels = [names[i] for i in sorted(set(days), key=order)]
+    if set(labels) == set("月火水木金"):
+        return "平日（月〜金）"
+    if set(labels) == set("土日"):
+        return "土日"
+    return "・".join(labels) + "曜"
+
+
+def season_out_text(act: Activity, d: Date) -> str | None:
+    """期間の外の理由が曜日（weekdays_only）だけのとき、その文。期間そのものの外なら None。
+
+    窓が訪問日を覆っているのに曜日で外れる（例: 天寿酒造は月〜金のみ・土曜に計画）。祝日は、日曜を含む
+    窓では日曜と同じ扱い（_weekday_ok）なので、祝日で外れたときは「祝日は実施していません」と書く。
+    """
+    windows = act.raw.get("open_windows") or []
+    dated = [(w, _dated(w["start"]), _dated(w["end"])) for w in windows]
+    relevant = [(w, s, e) for w, s, e in dated if s and e and s.year <= d.year <= e.year]
+    if relevant:
+        covering = [w for w, s, e in relevant if s <= d <= e]
+    else:
+        covering = [w for w in windows if w.get("year") is None and not _dated(w["start"])
+                    and _typical_dates(w, d) is not None]
+    covering = [w for w in covering if d.isoformat() not in (w.get("exceptions") or [])]
+    if not covering or any(_weekday_ok(w, d) for w in covering):
+        return None
+    only = sorted({i for w in covering for i in (w.get("weekdays_only") or [])})
+    if not only:
+        return None
+    if is_holiday(d) and (d.weekday() + 1) % 7 in only:
+        return f"この体験は{_days_label(only, WD_SUN0)}のみで、祝日は実施していません"
+    return f"この体験は{_days_label(only, WD_SUN0)}のみです"
+
+
+def closed_text(act: Activity, d: Date) -> str | None:
+    """休業日の理由の文（「月曜は休みです」など）。読めなければ None（定型の「この日は休業日です」）。"""
+    texts = []
+    for row in hours_rows(act, d):
+        rule = row.get("closed_rule")
+        if rule is None or not _closed_by_rule(rule, d):
+            continue
+        t = _closed_rule_text(rule, d)
+        if t:
+            texts.append(t)
+    return "／".join(dict.fromkeys(texts)) or None
+
+
+def _closed_rule_text(rule: dict, d: Date) -> str | None:
+    wd = d.weekday()
+    for r in rule.get("closed_ranges") or []:
+        if _md_range_contains(_md(r["start"]), _md(r["end"]), d):
+            (sm, sd), (em, ed) = _md(r["start"]), _md(r["end"])
+            return f"{sm}月{sd}日〜{em}月{ed}日は休みです" if (sm, sd) != (em, ed) else f"{sm}月{sd}日は休みです"
+    for x in rule.get("extra") or []:
+        if d.month in (x.get("months") or range(1, 13)):
+            months = x.get("months")
+            pre = f"{'・'.join(str(m) for m in months)}月の" if months else ""
+            if wd in (x.get("weekdays") or []):
+                return f"{pre}{_days_label(x['weekdays'], WD_MON0)}は休みです"
+            if x.get("holidays") and is_holiday(d):
+                return f"{pre}祝日は休みです"
+    only = rule.get("open_weekdays_only")
+    if only is not None and wd not in only:
+        return f"{_days_label(only, WD_MON0)}だけの営業です" if only else None
+    shift = rule.get("holiday_shift") == "next_weekday"
+    note = "（祝日の場合は翌日）" if shift else ""
+    if wd in (rule.get("weekdays") or []):
+        return f"{_days_label(rule['weekdays'], WD_MON0)}{note}は休みです"
+    nth = [n for n in rule.get("nth_weekdays") or [] if n["weekday"] == wd and n["nth"] == _nth_weekday(d)]
+    if nth:
+        alln = "・".join(f"第{n['nth']}{WD_MON0[n['weekday']]}曜" for n in rule.get("nth_weekdays") or [])
+        return f"{alln}{note}は休みです"
+    if shift:
+        return "祝日の翌日（振替の休み）です"
+    return None
+
+
 def _nth_weekday(d: Date) -> int:
     return (d.day - 1) // 7 + 1
 
@@ -217,7 +301,10 @@ def rain_ok(act: Activity) -> bool:
     入れない（雨の中を自転車で回る提案にしないため。実装メモ §13）。"""
     if act.weather <= 1:
         return True
-    return act.weather == 2 and act.difficulty <= 1 and act.raw.get("subcategory") not in BICYCLE_SUBCATEGORIES
+    # W2・L1 は「荒天時は短縮で対応」の短い散策だけ（D1・D2）。雨の中の3〜6時間の屋外（湧水めぐり等）は
+    # 短縮で対応できず、それだけで1日が埋まってしまう（ライブ試験後の修正 §13.5）
+    return act.weather == 2 and act.difficulty <= 1 and act.band <= 2 and \
+        act.raw.get("subcategory") not in BICYCLE_SUBCATEGORIES
 
 
 def lunch_ok(act: Activity) -> bool:
@@ -437,6 +524,30 @@ def blueline_closed(ctx: PlanContext) -> bool:
     return True
 
 
+def island_sites(act: Activity, ctx: PlanContext) -> list[str]:
+    """体験の場所のうち、船でしか行けない島（地域 tobishima・zone island）の場所 ID。"""
+    return [s.id for s in _sites(act, ctx) if s.area == ISLAND_AREA or s.zone == "island"]
+
+
+def on_island(act: Activity, ctx: PlanContext) -> bool:
+    return bool(island_sites(act, ctx))
+
+
+def ferry_operating(act: Activity, ctx: PlanContext) -> bool:
+    """島へ渡る定期航路が、訪問日に運航していると確認できるか（status=operating かつ期間内・運休日でない）。
+
+    車の有無に関係なく見る（車なしの予約締切・人数は access_without_car が別に見る）。
+    """
+    isl = set(island_sites(act, ctx))
+    for f in ctx.data.services:
+        if f.get("mode") != "ferry" or not isl & set(f.get("serves_site_ids") or []):
+            continue
+        if f.get("status") == "operating" and _in_season(f, ctx.day) and \
+                ctx.day.isoformat() not in (f.get("excluded_dates") or []):
+            return True
+    return False
+
+
 def road1_applies(act: Activity, ctx: PlanContext) -> bool:
     return any(
         s.area == "hokodate_blueline" or any(w in s.name for w in ROAD1_SITE_WORDS) for s in _sites(act, ctx)
@@ -574,7 +685,15 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     # --- ⑤ 道路・航路・施設 ---
     if road1_applies(act, ctx) and blueline_closed(ctx):
         return block(Hit(R["GATE-ROAD-1"], block=True))
-    if "GATE-FERRY-2" in act.rule_ids and ctx.day.month in R["GATE-FERRY-2"].params.get("months", []):
+    if on_island(act, ctx):
+        # 飛島は船でしか行けない。体験の gating_rule_ids に関係なく航路の規則を当てる（§13.5）
+        if ctx.day.month in R["GATE-FERRY-2"].params.get("months", []):
+            return block(Hit(R["GATE-FERRY-2"], block=True))
+        if not ferry_operating(act, ctx):
+            return block(Hit(T["PLAN-FERRY-UNCONFIRMED"], block=True))
+        if "GATE-FERRY-1" not in act.rule_ids:
+            notices.append(Hit(R["GATE-FERRY-1"]))
+    elif "GATE-FERRY-2" in act.rule_ids and ctx.day.month in R["GATE-FERRY-2"].params.get("months", []):
         return block(Hit(R["GATE-FERRY-2"], block=True))
     if act.status == "suspended" or any(
         f.get("status") == "suspended" and f.get("site_id") in act.site_ids for f in data.facilities
@@ -592,7 +711,9 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     # --- ⑥ 時間: 期間・休業日・時刻 ---
     season, edge_text = season_check(act, ctx.day)
     if season == "out":
-        return block(Hit(T["PLAN-SEASON"], block=True))
+        wtxt = season_out_text(act, ctx.day)
+        return block(Hit(T["PLAN-SEASON"], block=True, what=wtxt,
+                         do="実施する曜日の日を選ぶか、別の体験を選んでください" if wtxt else None))
     if season == "unknown":
         return block(Hit(T["PLAN-SEASON-UNKNOWN"], block=True))
     if season == "edge":
@@ -601,7 +722,7 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
         notices.append(Hit(T["PLAN-SEASON-TYPICAL"]))
     closed, unparsed = hours_check(act, ctx.day)
     if closed:
-        return block(Hit(T["PLAN-HOURS-CLOSED"], block=True))
+        return block(Hit(T["PLAN-HOURS-CLOSED"], block=True, what=closed_text(act, ctx.day)))
     if unparsed:
         rows = hours_rows(act, ctx.day)
         txt = "／".join(dict.fromkeys(
@@ -653,7 +774,14 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     if ctx.wheelchair and wc == "not_accessible":
         return block(Hit(R["GATE-MOBILITY-1"], block=True))
     if ctx.wheelchair and wc == "unknown":
+        # 12編 GATE-MOBILITY-2 は WARN だが、屋外・半屋外は除外する（§13.5。確認できない体験だけの
+        # プランは誤解を生み、LLM が「車椅子で回れる」と言い切ってしまうため）。屋内は注意のまま
+        if act.indoor_outdoor != "indoor":
+            return block(Hit(T["PLAN-WHEELCHAIR-UNKNOWN"], block=True))
         notices.append(Hit(R["GATE-MOBILITY-2"]))
+    if ctx.wheelchair and wc == "partial":
+        notices.append(Hit(T["PLAN-WHEELCHAIR-PARTIAL"],
+                           why=(act.raw.get("accessibility") or {}).get("note") or ""))
     pets = act.raw.get("pets", "unknown")
     if ctx.pets and pets == "prohibited":
         r3 = R["GATE-MOBILITY-3"]

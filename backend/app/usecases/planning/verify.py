@@ -63,6 +63,9 @@ def required_rule_ids(act, ctx) -> set[str]:
     wc = (act.raw.get("accessibility") or {}).get("wheelchair", "unknown")
     if ctx.wheelchair and wc == "unknown":
         out.add("GATE-MOBILITY-2")
+    if any(ctx.data.sites[s].area == "tobishima" or ctx.data.sites[s].zone == "island"
+           for s in act.site_ids if s in ctx.data.sites):
+        out.add("GATE-FERRY-1")  # 島は船でしか行けない（体験の規則に無くても付ける）
     return out
 
 
@@ -253,12 +256,17 @@ def verify_plan(plan, ctx) -> list[str]:
                 v.append(f"{tag}: 警報の中の屋外の山歩き・水上")
             if a.difficulty >= 4 and any(x.kind in _WARN_TYPES for x in mine):
                 v.append(f"{tag}: 注意報の中の高山帯")
-        if plan.mode == "rain" and not (a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1)):
+        if plan.mode == "rain" and not (a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1 and a.band <= 2)):
             v.append(f"{tag}: 雨の日版に天気の影響の大きい体験")
-        if not ctx.has_car and any(s.zone == "island" for s in sites) and not any(
+        island = any(s.zone == "island" or s.area == "tobishima" for s in sites)
+        if island and not any(
                 f["mode"] == "ferry" and f.get("status") == "operating" and set(a.site_ids) & set(f.get("serves_site_ids") or [])
+                and (f.get("year_round") or any(Date.fromisoformat(x["start"]) <= d <= Date.fromisoformat(x["end"])
+                                                for x in f.get("season") or []))
                 for f in ctx.data.services):
-            v.append(f"{tag}: 車なしで島へ渡る船を確認できない")
+            v.append(f"{tag}: 島へ渡る船の運航を確認できない")
+        if island and d.month in (10, 11, 12, 1, 2, 3):
+            v.append(f"{tag}: 冬の飛島日帰り（島の体験）")
         fcap, lcap = _EFFORT[ctx.effort]
         if a.fitness > fcap or a.difficulty > lcap:
             v.append(f"{tag}: 体力の上限を超える")
@@ -277,8 +285,11 @@ def verify_plan(plan, ctx) -> list[str]:
             v.append(f"{tag}: 年齢上限")
         if ctx.pets and a.raw.get("pets") not in ("allowed", "leashed_only"):
             v.append(f"{tag}: ペット同伴を確認できない")
-        if ctx.wheelchair and (a.raw.get("accessibility") or {}).get("wheelchair") == "not_accessible":
+        wc = (a.raw.get("accessibility") or {}).get("wheelchair", "unknown")
+        if ctx.wheelchair and wc == "not_accessible":
             v.append(f"{tag}: 車椅子に非対応")
+        if ctx.wheelchair and wc == "unknown" and outdoor:
+            v.append(f"{tag}: 車椅子で回れるか確認できない屋外")
         if not ctx.has_car and not it.access:
             v.append(f"{tag}: 車なしの手段が無い")
         b = a.raw.get("booking") or {}

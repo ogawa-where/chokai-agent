@@ -309,7 +309,9 @@ def test_solo_gates():
 def test_mobility_gates():
     day = Date(2026, 10, 18)
     assert blocked_by(ev("ACT-0205", day, wheelchair=True)) == "GATE-MOBILITY-1"
-    e = ev("ACT-0106", day, wheelchair=True)
+    # 屋外で車椅子の可否が不明なものは除外（§13.5。12編の WARN からの逸脱）。屋内は注意のまま
+    assert blocked_by(ev("ACT-0106", day, wheelchair=True)) == "PLAN-WHEELCHAIR-UNKNOWN"
+    e = ev("ACT-0809", day, wheelchair=True)
     assert e.block is None and "GATE-MOBILITY-2" in notice_ids(e)
     assert blocked_by(ev("ACT-0205", day, pets=True)) == "GATE-MOBILITY-3"
     assert blocked_by(ev("ACT-0106", day, pets=True)) == "GATE-MOBILITY-4"
@@ -348,7 +350,9 @@ def test_no_car_shared_taxi_rules():
 def test_no_car_without_any_means_is_excluded():
     # 桑ノ木台（シャトル期間外・林道は一般車も不可）、飛島（航路は運航状況が未確認）
     assert blocked_by(ev("ACT-0406", Date(2027, 8, 10), has_car=False, effort="hard")) == "PLAN-NOCAR"
-    assert blocked_by(ev("ACT-0602", Date(2026, 10, 18), has_car=False)) == "PLAN-NOCAR"
+    # 飛島は車の有無に関係なく航路で判定する（§13.5）: 10月は FERRY-2、9月は運航を確認できない
+    assert blocked_by(ev("ACT-0602", Date(2026, 10, 18), has_car=False)) == "GATE-FERRY-2"
+    assert blocked_by(ev("ACT-0602", Date(2026, 9, 10), has_car=False)) == "PLAN-FERRY-UNCONFIRMED"
 
 
 def test_no_car_train_walk_access():
