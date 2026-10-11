@@ -139,10 +139,10 @@ def view_road() -> list[str]:
 
 
 def view_bear() -> list[str]:
-    return [notice_line(n) for n in notices({"bear_warning", "bear_sightings", "bear_forecast", "entry_restriction"})]
+    return [notice_line(n) for n in notices({"bear_warning", "bear_advisory", "bear_campaign", "bear_sightings", "bear_forecast", "entry_restriction"})]
 
 
-SAFETY = {"trail_closure", "bear_warning", "bear_sightings", "bear_forecast", "entry_restriction", "volcano"}
+SAFETY = {"trail_closure", "bear_warning", "bear_advisory", "bear_campaign", "bear_sightings", "bear_forecast", "entry_restriction", "volcano"}
 
 
 def status_rows(safety: bool) -> list[str]:

@@ -93,3 +93,93 @@ def test_startup_check_fails_on_missing_site_point(tmp_path):
     p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     with pytest.raises(DataIntegrityError, match="SITE-0004"):
         load_planning_data(dst)
+
+
+# --- データの整合（2026-10-12 のデータ整備：facilities の status・クマの随時情報・航路・関心タグ・定型文） ---
+
+
+def _raw(name):
+    return json.loads((get_settings().knowledge_data_dir / name).read_text(encoding="utf-8"))
+
+
+def test_facility_status_is_tracked_and_points_at_real_activities():
+    """休止中の施設は status（TrackedValue）と、成り立たなくなる体験の一覧を持つ（GATE-FAC-1）。"""
+    d = get_planning_data()
+    acts = {a["id"] for a in _raw("activities_seed.json")["activities"]}
+    with_status = [f for f in d.facilities if "status" in f]
+    assert len(with_status) >= 5
+    for f in with_status:
+        st = f["status"]
+        assert st["value"] in ("operating", "suspended", "closed"), f["id"]
+        assert st["sources"] and st["verified_at"], f["id"]
+        assert f["site_id"] in d.sites, f["id"]
+        for aid in f.get("affects_activity_ids", []):
+            assert aid in acts, (f["id"], aid)
+
+
+def test_only_real_bear_warnings_have_type_bear_warning():
+    """GATE-BEAR-3（出没警報）が見る type は、県の「出没警報」だけに付ける（強化期間・注意報は別の type）。"""
+    for n in _raw("notices.json")["notices"]:
+        if n["type"] == "bear_warning":
+            assert "出没警報" in n["title"], n["id"]
+        if "強化期間" in n["title"] or "注意報" in n["title"]:
+            assert n["type"] != "bear_warning", n["id"]
+
+
+def test_service_seasons_are_ordered_and_operating_services_have_a_season():
+    d = get_planning_data()
+    for s in d.services:
+        for x in s.get("season") or []:
+            assert x["start"] <= x["end"], (s["id"], x)
+        if s.get("status") == "operating" and not s.get("year_round"):
+            assert s.get("season"), s["id"]
+    ferry = next(s for s in d.services if s["mode"] == "ferry")
+    assert ferry["status"] == "operating"
+    # 9月1日〜29日は公式に確認できないため期間に入れない（代船は8/31まで、定期船は9/30から）
+    assert not any(x["start"] <= "2026-09-15" <= x["end"] for x in ferry["season"])
+    assert any(x["start"] <= "2026-12-15" <= x["end"] for x in ferry["season"])
+
+
+def test_interest_tags_are_two_at_most_and_justified():
+    d = get_planning_data()
+    raw = _raw("interest_tags.json")["activities"]
+    for aid, t in raw.items():
+        assert t["primary"] in d.tag_labels, aid
+        if t.get("secondary"):
+            assert t["secondary"] in d.tag_labels and t["secondary"] != t["primary"], aid
+        assert t.get("why"), aid
+    # 乗馬・ポニーは食の体験ではない（牧場は副タグで残す）
+    for aid in ("ACT-0702", "ACT-0703"):
+        assert raw[aid]["primary"] != "food" and raw[aid]["secondary"] == "food"
+
+
+def test_rule_texts_do_not_lead_with_a_fixed_date_or_name_one_site_for_pets():
+    """定型文は時期を問わず読める（「8月15日は…」のような書き出しにしない）。ペット禁止の文は場所を名指ししない。"""
+    import re
+
+    d = get_planning_data()
+    for r in d.rules.values():
+        for k in (r.what, r.do, r.why):
+            assert not re.match(r"^\d{1,2}月\d{1,2}日は", k), (r.id, k)
+    assert "獅子ヶ鼻" not in d.rules["GATE-MOBILITY-3"].what
+
+
+def test_gate_fac_1_blocks_only_listed_activities():
+    """休止中の施設は、その施設を使う体験（affects_activity_ids）だけを外す。同じ場所の他の体験は残す。"""
+    from datetime import date
+
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.gates import _facility_closed, evaluate
+    from planning_fakes import NOW, fair, state
+
+    data = get_planning_data()
+    closed = {a for f in data.facilities if _facility_closed(f) for a in (f.get("affects_activity_ids") or [])}
+    assert "ACT-1013" in closed
+    d = date(2026, 10, 18)
+    ctx = PlanContext.build(data, state(d), NOW, fair(d))
+    for aid, act in data.activities.items():
+        if aid in closed:
+            continue
+        ev = evaluate(act, ctx, rain_mode=False)
+        assert ev.block is None or ev.block.rule.id != "GATE-FAC-1", aid

@@ -59,6 +59,17 @@ TAXI_AREA_WORDS = {"にかほ": ("にかほ市",), "酒田": ("酒田市",), "�
 # ---------------------------------------------------------------------------
 
 
+def _facility_closed(f: dict) -> bool:
+    """施設の休止・閉鎖（facilities.json の status は TrackedValue）。
+
+    施設が休止しても、同じ場所の他の体験（大平山荘が休止でも大平からの登山）は成り立つので、
+    場所ではなく `affects_activity_ids` に挙がった体験だけを外す。
+    """
+    st = f.get("status")
+    value = st.get("value") if isinstance(st, dict) else st
+    return value in ("suspended", "closed")
+
+
 def _md(s: str) -> tuple[int, int]:
     p = s[-5:].split("-")
     return int(p[0]), int(p[1])
@@ -696,7 +707,7 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     elif "GATE-FERRY-2" in act.rule_ids and ctx.day.month in R["GATE-FERRY-2"].params.get("months", []):
         return block(Hit(R["GATE-FERRY-2"], block=True))
     if act.status == "suspended" or any(
-        f.get("status") == "suspended" and f.get("site_id") in act.site_ids for f in data.facilities
+        _facility_closed(f) and act.id in (f.get("affects_activity_ids") or []) for f in data.facilities
     ):
         return block(Hit(R["GATE-FAC-1"], block=True))
     if "GATE-FAC-2" in act.rule_ids and R["GATE-FAC-2"].params.get("facility", "") in act.title:

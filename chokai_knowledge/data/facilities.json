@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "generated_from": "15_獅子ヶ鼻湿原フィールドガイド.md（2026-09-23）ほか",
-  "description": "サイト内の設備。各値に確認日・有効期限・典拠を持つ。連絡先は operators.json の CNT- を参照する。",
+  "description": "サイト内の設備。各値に確認日・有効期限・典拠を持つ。連絡先は operators.json の CNT- を参照する。 status（TrackedValue。value＝operating／suspended／closed）と affects_activity_ids は休止中の施設の判定（GATE-FAC-1）に使う",
   "facilities": [
     {
       "id": "FAC-0001",
@@ -261,6 +261,104 @@
           "note": "段差があり滑りやすい木道。車椅子での通行可否を示す公的資料はない（→ 管理棟 CNT-0002）"
         }
       }
+    },
+    {
+      "id": "FAC-0009",
+      "site_id": "SITE-0058",
+      "type": "lodging",
+      "name": "大平山荘（吹浦口・四合目）",
+      "status": {
+        "value": "suspended",
+        "verified_at": "2026-10-12",
+        "valid_until": "2027-03-31",
+        "freshness": "毎年",
+        "confidence": "confirmed",
+        "sources": [
+          "N09-46",
+          "N09-47"
+        ],
+        "note": "受電設備の不具合により令和8年度は営業中止（遊佐鳥海観光協会 2026-04-28。https://www.yuzachokai.jp/news/0428/ を 2026-10-12 に再確認）。トイレも使用不可（同協会 2026-06-11）。令和9年度の再開は未公表（2026-10-12 確認）"
+      },
+      "affects_activity_ids": [],
+      "attributes": {}
+    },
+    {
+      "id": "FAC-0010",
+      "site_id": "SITE-0020",
+      "type": "campground",
+      "name": "仁賀保高原キャンプ場",
+      "status": {
+        "value": "suspended",
+        "verified_at": "2026-10-12",
+        "valid_until": null,
+        "freshness": "随時",
+        "confidence": "confirmed",
+        "sources": [
+          "N09-79"
+        ],
+        "note": "給水管破損により水が使えず当面の間一時閉鎖（にかほ市観光協会 https://nikaho-kanko.jp/nikahokogencampsite/ を 2026-10-12 に再確認）。再開時期は未公表"
+      },
+      "affects_activity_ids": [
+        "ACT-1013"
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "FAC-0011",
+      "site_id": "SITE-0022",
+      "type": "other",
+      "name": "南由利原青少年旅行村 スターハウス「コスモワールド」（天体観察施設）",
+      "status": {
+        "value": "suspended",
+        "verified_at": "2026-10-12",
+        "valid_until": "2027-03-31",
+        "freshness": "毎年",
+        "confidence": "confirmed",
+        "sources": [
+          "N09-104"
+        ],
+        "note": "「令和8年度は営業中止しております」（由利本荘市 https://www.city.yurihonjo.lg.jp/1001505/1002162/1009706.html を 2026-10-12 に再確認）"
+      },
+      "affects_activity_ids": [],
+      "attributes": {}
+    },
+    {
+      "id": "FAC-0012",
+      "site_id": "SITE-0025",
+      "type": "restaurant",
+      "name": "花立クリーンハイツのレストラン",
+      "status": {
+        "value": "suspended",
+        "verified_at": "2026-10-12",
+        "valid_until": null,
+        "freshness": "随時",
+        "confidence": "confirmed",
+        "sources": [
+          "N09-108"
+        ],
+        "note": "「レストランは当面の間、休止いたします」（由利本荘市 鳥海高原花立牧場公園 https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002038/1003966.html、2026-04-15更新を 2026-10-12 に再確認）。花立クリーンハイツ本体（観光案内・コテージ予約）は令和8年4月10日〜11月上旬に営業"
+      },
+      "affects_activity_ids": [],
+      "attributes": {}
+    },
+    {
+      "id": "FAC-0013",
+      "site_id": "SITE-0057",
+      "type": "lodging",
+      "name": "河原宿小屋（河原宿参籠所）",
+      "status": {
+        "value": "closed",
+        "verified_at": "2026-10-12",
+        "valid_until": null,
+        "freshness": "随時",
+        "confidence": "confirmed",
+        "sources": [
+          "N09-125"
+        ],
+        "note": "2011年に使用禁止、2025年に倒壊（05編・09編 4章。遊佐鳥海観光協会「小屋前での休憩はご注意ください」）。河原宿避難小屋の完成の公式発表は未確認。河原宿の公衆トイレは利用可（09編 4章）"
+      },
+      "affects_activity_ids": [],
+      "attributes": {}
     }
   ]
 }
