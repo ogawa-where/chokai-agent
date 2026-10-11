@@ -39,6 +39,10 @@ _ACCESS_CLAIM = re.compile(
     r"車椅子(?:でも|で)?(?:の方でも)?(?:対応|行け|利用でき|大丈夫|問題な|回[れせ]|通れ|移動でき|楽しめ)"
     r"|(?:犬|ペット)(?:も|連れ).{0,6}?(?:行け|入れ|大丈夫|可能)"
 )
+# 文単位の可否の言い切り。「車椅子の母と一緒でも無理なく過ごせる」のように型に当たらない言い方がすり抜けた
+_ACCESS_SUBJECT = re.compile(r"車椅子|ペット|犬|わんこ")
+_ACCESS_POSITIVE = re.compile(r"無理なく|安心|過ごせ|行け|回[れせ]|楽しめ|対応|大丈夫|問題な|利用でき|可能|入れ|通れ|移動でき")
+_ACCESS_NEGATIVE = re.compile(r"ません|できない|でき(?:ず|なかった)|確認でき|ない|禁止|不可")
 # 地名として一般的すぎる語（体験名の先頭の語から取り出さない）
 _GENERIC = {"鳥海山", "鳥海山麓", "鳥海山・飛島"}
 _PAREN = re.compile(r"[（(][^）)]*[）)]")
@@ -177,8 +181,13 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
         res.violations.append(("markup", "`"))
     for m in _PROMISE.finditer(t):
         res.violations.append(("promise", m.group(0)))
-    for m in _ACCESS_CLAIM.finditer(re.sub(r"車いす|車イス|くるまいす", "車椅子", t)):
+    tt = re.sub(r"車いす|車イス|くるまいす", "車椅子", t)
+    for m in _ACCESS_CLAIM.finditer(tt):
         res.violations.append(("access_claim", m.group(0)))
+    for sent in re.split(r"[。！!\n]", tt):
+        if _ACCESS_SUBJECT.search(sent) and _ACCESS_POSITIVE.search(sent) and not _ACCESS_NEGATIVE.search(sent):
+            if not any(k == "access_claim" for k, _ in res.violations):
+                res.violations.append(("access_claim", sent.strip()[:40]))
     return res
 
 

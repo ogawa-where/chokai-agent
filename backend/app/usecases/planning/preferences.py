@@ -160,6 +160,10 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
                 res.change_note = "急な道を避けて組み直しました"
             else:
                 res.change_note = f"体力の目安を「{EFFORT_LABELS[new]}」にしました"
+        elif cid == "no_pets":
+            st.conditions.pets.value = False
+            st.conditions.pets.status = "confirmed"
+            res.change_note = "ペットを連れない前提で組み直しました"
         elif cid == "harder":
             st.conditions.effort.value = "hard"
             st.conditions.effort.status = "confirmed"
