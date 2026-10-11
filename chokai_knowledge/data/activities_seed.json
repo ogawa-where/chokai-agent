@@ -7968,9 +7968,7 @@
       ],
       "season_tags": [],
       "indoor_outdoor": "indoor",
-      "gating_rule_ids": [
-        "GATE-FAC-2"
-      ],
+      "gating_rule_ids": [],
       "alternatives": [
         {
           "reason": "bad_weather",
@@ -8871,8 +8869,7 @@
       ],
       "indoor_outdoor": "outdoor",
       "gating_rule_ids": [
-        "GATE-WX-8",
-        "PARK-14"
+        "GATE-WX-8"
       ],
       "alternatives": [
         {
