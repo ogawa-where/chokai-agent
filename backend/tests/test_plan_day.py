@@ -123,7 +123,8 @@ def test_area_hint_ignored_and_weather_mode_rain_only(data):
              weather_mode={"value": "rain", "evidence": "雨でも"})
     out = apply_args(a, state(DAY), "飛島に行きたい", TODAY, data)
     assert out.state.weather_mode == "auto"  # 根拠「雨でも」が発話に無い
-    assert not out.state.excluded_areas
+    # 地域は LLM の area_hint でなく、発話の地名「飛島」から決まる
+    assert set(out.state.excluded_areas) == set(data.areas) - {"tobishima"}
     a2 = args(weather_mode={"value": "fair", "evidence": "晴れ"})
     assert apply_args(a2, state(DAY), "晴れの日に行きたい", TODAY, data).state.weather_mode == "auto"
     a3 = args(weather_mode={"value": "rain", "evidence": "雨でも"})
@@ -318,9 +319,21 @@ def test_pet_mention_keeps_pet_prohibited_places_out_of_the_plan():
     assert p.status == "ok" and p.date == d
     data = get_planning_data()
     placed = [s.activity_id for s in p.slots if s.activity_id]
-    assert placed
+    # 地名「獅子ヶ鼻湿原」で象潟・中島台に絞るので、同伴を確かめられる体験が無ければ空になる
+    assert placed or p.notes
     assert all(data.activities[a].raw.get("pets") != "prohibited" for a in placed)
     # 同じ日に pets を入れないと、ペット不可の体験が入りうる（このテストが意味を持つことの確認）
     assert any(a.raw.get("pets") == "prohibited" for a in data.activities.values())
     pets = next(a for a in p.assumptions if a.key == "pets")
     assert not pets.inferred
+
+
+def test_area_from_place_names(data):
+    """地域は LLM でなく発話の地名で決める（E1' で LLM の地域の指定は適合率 0.60）。"""
+    from app.usecases.plan_day import area_mention
+
+    assert area_mention("10月20日に飛島へ日帰りで行きたい", data) == "tobishima"
+    assert area_mention("犬を連れて獅子ヶ鼻湿原に行きたい", data) == "kisakata_nakajimadai"
+    assert area_mention("鳥海山に登りたい", data) is None  # 地域にまたがる語では決めない
+    assert area_mention("飛島以外で", data) is None
+    assert area_mention("元滝と丸池様に行きたい", data) is None  # 2つの地域にまたがる

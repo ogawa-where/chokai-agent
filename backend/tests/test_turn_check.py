@@ -472,3 +472,13 @@ def test_second_declaration_with_a_guess_is_dropped_not_repeated(groups):
     check = check_turn_answer(text, s, name_groups=groups)
     fixed, _ = repair_deterministic(text, check, s, name_groups=groups)
     assert fixed == "岩木山はナレッジの対象外です。"
+
+
+def test_dedupe_repeated_answer():
+    from app.usecases.chat_turn import dedupe_repeated_answer
+
+    a = "万助小屋の定員は約30名と記載されています（出典: 05_歴史文化観光.md > 山小屋）。"
+    assert dedupe_repeated_answer(a + "\n\n" + a) == a
+    assert dedupe_repeated_answer(a + a) == a
+    two = a + "\n\n予約は不要です。"
+    assert dedupe_repeated_answer(two) == two
