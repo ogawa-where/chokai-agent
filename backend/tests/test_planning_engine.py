@@ -182,16 +182,20 @@ def test_pinned_activity_that_becomes_invalid_is_dropped_with_note():
 
 
 def test_preference_update_formula_example():
-    """チップで湿原（+2, w2）→「興味がない」を2回 → (2×2 −1 −1)/4 = 0.5。"""
+    """チップで湿原（+2, w=W_CHIP=1。E3 で決めた）→「興味がない」を2回 → (2×1 −1 −1)/3 = 0。"""
+    from app.usecases.planning.preferences import W_CHIP
+
+    assert W_CHIP == 1.0
     w = fair(OCT18)
     p = plan(state(OCT18), NOW, w, PlanAction(kind="chip", chip_id="more:wetland_forest"))
     i = p.plan_state.interests["wetland_forest"]
-    assert (i.mean, i.n, i.status) == (2.0, 2.0, "confirmed")
+    assert (i.mean, i.n, i.status) == (2.0, 1.0, "confirmed")
     st = p.plan_state
-    for aid in ("ACT-0205", "ACT-0407"):  # どちらも主タグ wetland_forest
-        st = plan(st, NOW, w, PlanAction(kind="remove", activity_id=aid, reason="not_interested")).plan_state
+    st = plan(st, NOW, w, PlanAction(kind="remove", activity_id="ACT-0205", reason="not_interested")).plan_state
+    assert st.interests["wetland_forest"].mean == pytest.approx(0.5)  # 1回で「好み」（LIKED_MIN 1.0）から外れる
+    st = plan(st, NOW, w, PlanAction(kind="remove", activity_id="ACT-0407", reason="not_interested")).plan_state
     i = st.interests["wetland_forest"]
-    assert i.mean == pytest.approx(0.5) and i.n == pytest.approx(4.0)
+    assert i.mean == pytest.approx(0.0) and i.n == pytest.approx(3.0)
     assert {d.id for d in st.dismissed} == {"ACT-0205", "ACT-0407"}
 
 

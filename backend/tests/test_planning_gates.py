@@ -159,10 +159,18 @@ def test_gate_bear_1_entry_ban_from_notices():
 def test_gate_bear_2_by_month_and_bear_3_in_warning_period():
     assert "GATE-BEAR-2" in notice_ids(ev("ACT-0106", Date(2027, 7, 1)))
     assert "GATE-BEAR-2" not in notice_ids(ev("ACT-0106", Date(2027, 1, 16)))
-    e = ev("ACT-0205", Date(2026, 10, 18))  # 秋のクマ事故防止強化期間（9/15〜10/31）
+    # 10/18 は出没注意報（bear_advisory）と強化期間（bear_campaign）だけで、警報ではない → BEAR-3 は出ない
+    assert "GATE-BEAR-3" not in notice_ids(ev("ACT-0205", Date(2026, 10, 18)))
+    # 出没警報（bear_warning）の期間内なら出る（期間と出典を why に添える）
+    warn = {"id": "NTC-TEST", "site_ids": ["*"], "type": "bear_warning", "status": "active",
+            "title": "ツキノワグマ出没警報（テスト）", "issuer": "秋田県", "checked_at": "2026-10-12",
+            "period": {"start": "2026-10-01", "end": "2026-10-31"}}
+    dw = dataclasses.replace(D, notices=[*D.notices, warn])
+    e = ev("ACT-0205", Date(2026, 10, 18), data=dw)
     bear3 = [h for h in e.notices if h.rule.id == "GATE-BEAR-3"]
     assert bear3 and "2026-10-31" in bear3[0].why
-    assert "GATE-BEAR-3" not in notice_ids(ev("ACT-0214", Date(2026, 10, 18)))  # 山形県は対象外
+    assert "GATE-BEAR-3" not in notice_ids(ev("ACT-0205", Date(2026, 11, 2), data=dw))  # 期間の外
+    assert "GATE-BEAR-3" not in notice_ids(ev("ACT-0214", Date(2026, 10, 18), data=dw))  # 山形県は対象外
 
 
 # --- ⑤ 道路・航路・施設 --------------------------------------------------------
