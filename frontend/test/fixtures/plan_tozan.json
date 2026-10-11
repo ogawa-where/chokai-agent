@@ -1,0 +1,526 @@
+{
+  "status": "ok",
+  "date": "2027-08-21",
+  "weekday_ja": "土",
+  "area": {
+    "id": "hokodate_blueline",
+    "name": "鉾立・ブルーライン（山上）"
+  },
+  "assumptions": [
+    {
+      "key": "visit_date",
+      "label": "日付",
+      "value_label": "8月21日（土）",
+      "inferred": false,
+      "options": [
+        {
+          "value": "2026-10-11",
+          "label": "今日（10/11）"
+        },
+        {
+          "value": "2026-10-12",
+          "label": "明日（10/12）"
+        },
+        {
+          "value": "2026-10-17",
+          "label": "今度の土曜（10/17）"
+        },
+        {
+          "value": "2026-10-18",
+          "label": "今度の日曜（10/18）"
+        }
+      ]
+    },
+    {
+      "key": "party_size",
+      "label": "人数",
+      "value_label": "2人",
+      "inferred": true,
+      "options": [
+        {
+          "value": "1",
+          "label": "1人"
+        },
+        {
+          "value": "2",
+          "label": "2人"
+        },
+        {
+          "value": "3",
+          "label": "3人"
+        },
+        {
+          "value": "4",
+          "label": "4人"
+        },
+        {
+          "value": "5",
+          "label": "5人"
+        },
+        {
+          "value": "6",
+          "label": "6人"
+        }
+      ]
+    },
+    {
+      "key": "youngest",
+      "label": "同行者",
+      "value_label": "大人のみ",
+      "inferred": true,
+      "options": [
+        {
+          "value": "none",
+          "label": "大人のみ"
+        },
+        {
+          "value": "preschool",
+          "label": "未就学の子ども"
+        },
+        {
+          "value": "elementary_low",
+          "label": "小学1〜3年生"
+        },
+        {
+          "value": "elementary_high",
+          "label": "小学4〜6年生"
+        },
+        {
+          "value": "junior_high_plus",
+          "label": "中学生以上の子ども"
+        }
+      ]
+    },
+    {
+      "key": "has_car",
+      "label": "車",
+      "value_label": "車あり",
+      "inferred": true,
+      "options": [
+        {
+          "value": "true",
+          "label": "車あり"
+        },
+        {
+          "value": "false",
+          "label": "車なし"
+        }
+      ]
+    },
+    {
+      "key": "effort",
+      "label": "体力",
+      "value_label": "しっかり（6時間以上の登山）",
+      "inferred": false,
+      "options": [
+        {
+          "value": "easy",
+          "label": "らく（木道や遊歩道を1〜2時間）"
+        },
+        {
+          "value": "normal",
+          "label": "ふつう（山道を3〜5時間）"
+        },
+        {
+          "value": "hard",
+          "label": "しっかり（6時間以上の登山）"
+        }
+      ]
+    },
+    {
+      "key": "interest",
+      "label": "関心",
+      "value_label": "山歩き・登山",
+      "inferred": false,
+      "options": [
+        {
+          "value": "mountain",
+          "label": "山歩き・登山"
+        },
+        {
+          "value": "wetland_forest",
+          "label": "湿原・森・花"
+        },
+        {
+          "value": "water",
+          "label": "滝・湧水・海"
+        },
+        {
+          "value": "faith_history",
+          "label": "歴史・信仰・祭り"
+        },
+        {
+          "value": "food",
+          "label": "食・酒・農"
+        },
+        {
+          "value": "onsen",
+          "label": "温泉・ひと休み"
+        },
+        {
+          "value": "snow",
+          "label": "雪あそび"
+        },
+        {
+          "value": "drive_cycle",
+          "label": "ドライブ・自転車"
+        }
+      ]
+    },
+    {
+      "key": "weather",
+      "label": "天気",
+      "value_label": "晴れ（降水確率10%）",
+      "inferred": false,
+      "options": []
+    }
+  ],
+  "slots": [
+    {
+      "slot": "morning",
+      "no": 1,
+      "span": 3,
+      "start": "9:00",
+      "end": "17:00",
+      "order_in_slot": 1,
+      "kind": "activity",
+      "activity_id": "ACT-0104",
+      "title": "象潟口（鉾立）から御浜・鳥海湖 往復",
+      "duration_label": "6時間以上",
+      "interest_label": "山歩き・登山",
+      "reason": {
+        "code": "interest",
+        "text": "山歩き・登山がお好きとのことなので"
+      },
+      "verdict": "check",
+      "pinned": false,
+      "notices": [
+        {
+          "rule_id": "CONS-01",
+          "level": "caution",
+          "what": "木道・登山道を外れる撮影やショートカットは禁止です（大平の河原宿〜笙ヶ岳三峰は残雪期のみ可）",
+          "do": "木道・登山道から外れないでください",
+          "why": "植生を踏み荒らさないためです",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": false,
+          "applies_to": []
+        },
+        {
+          "rule_id": "CONS-02",
+          "level": "check",
+          "what": "トレッキングポールを使う場合は、石突きカバーが必要です",
+          "do": "ポールの先に石突きカバーを付けてください",
+          "why": "",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": true,
+          "applies_to": []
+        },
+        {
+          "rule_id": "CONS-05",
+          "level": "check",
+          "what": "屋外のプログラムでは、ゴミの全量持ち帰りが原則です",
+          "do": "食べかす・ティッシュも含め、ゴミはすべて持ち帰ってください",
+          "why": "",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": true,
+          "applies_to": []
+        },
+        {
+          "rule_id": "GATE-DAY-7",
+          "level": "check",
+          "what": "にかほ市観光協会は「登山事故の8割が下山中に発生」と注意しています",
+          "do": "下山の時間に余裕を持たせてください",
+          "why": "",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": true,
+          "applies_to": []
+        },
+        {
+          "rule_id": "GATE-VOL-1",
+          "level": "check",
+          "what": "鳥海山は活火山です。山頂・新山周辺ではヘルメットの持参・着用が条件です",
+          "do": "ヘルメットを持参・着用し、火山ガスについての説明を受けてください",
+          "why": "噴火警戒レベル1の間も、山頂・新山周辺は火山の影響を受ける場所のためです",
+          "link": {
+            "label": "鳥海山の火山活動解説資料・噴火警戒レベル（気象庁）",
+            "url": "https://www.data.jma.go.jp/vois/data/report/activity_info/209.html"
+          },
+          "merged_rule_ids": [],
+          "collapsed": true,
+          "applies_to": []
+        },
+        {
+          "rule_id": "GATE-WX-10",
+          "level": "check",
+          "what": "盛夏でも山頂の平均気温は10〜12℃、明け方は10℃未満（推定値）。5月・10月は氷点下になり得ます",
+          "do": "季節を問わず、防寒着を持って行ってください",
+          "why": "風速1m/sあたり体感温度が約1℃下がるためです",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": true,
+          "applies_to": []
+        },
+        {
+          "rule_id": "SAFE-09",
+          "level": "check",
+          "what": "登山届の提出が求められます（秋田は出発1週間前程度、山形は1週間前まで）",
+          "do": "期限までに登山届を提出してください",
+          "why": "",
+          "link": {
+            "label": "安全登山情報・登山届（秋田県警察）",
+            "url": "https://www.police.pref.akita.lg.jp/kenkei/news/tozantodoke"
+          },
+          "merged_rule_ids": [],
+          "collapsed": true,
+          "applies_to": []
+        },
+        {
+          "rule_id": "SAFE-12",
+          "level": "check",
+          "what": "山中に水洗トイレはなく、トイレの開設期間も限られます",
+          "do": "携帯トイレを持って行ってください",
+          "why": "",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": true,
+          "applies_to": []
+        }
+      ],
+      "access_notes": [],
+      "point": {
+        "lat": 39.122479,
+        "lon": 139.990725,
+        "label": "鉾立（象潟口5合目）"
+      },
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=39.122479,139.990725",
+      "links": [
+        {
+          "label": "遊佐鳥海観光協会「登山コース・山小屋案内」",
+          "url": "https://www.yuzachokai.jp/spot/climbing-root/"
+        }
+      ],
+      "tozan": {
+        "required": true,
+        "links": [
+          {
+            "label": "安全登山情報・登山届（秋田県警察）",
+            "url": "https://www.police.pref.akita.lg.jp/kenkei/news/tozantodoke"
+          },
+          {
+            "label": "登山届について（山形県警察）",
+            "url": "https://www.pref.yamagata.jp/800053/kensei/police/procedures/tozan-todoke.html"
+          },
+          {
+            "label": "登山計画書の電子申請（秋田県 Graffer スマート申請）",
+            "url": "https://ttzk.graffer.jp/pref-akita/smart-apply/apply-procedure-alias/tozankeikakusyo"
+          },
+          {
+            "label": "YAMAP（登山計画・登山届）",
+            "url": "https://yamap.com/"
+          }
+        ],
+        "note": "電波が届かない場所があります。地図は事前にダウンロードしておいてください"
+      }
+    }
+  ],
+  "excluded": [
+    {
+      "activity_id": "ACT-0101",
+      "title": "象潟口（鉾立）から鳥海山・新山 日帰り登山",
+      "reason": {
+        "rule_id": "GATE-DAY-3",
+        "level": "stop",
+        "text": "山頂日帰りは往復11〜12時間かかります。8月15日は市民薄明の始まり4:25に出発して、ようやく日没前に下山できる計算のためです"
+      },
+      "alternatives": [
+        {
+          "activity_id": "ACT-0104",
+          "title": "象潟口（鉾立）から御浜・鳥海湖 往復",
+          "note": "御浜（1,700m）で折り返す短縮案"
+        },
+        {
+          "activity_id": "ACT-0203",
+          "title": "中島台・獅子ヶ鼻湿原 ジオガイド散策",
+          "note": "低標高の獅子ヶ鼻湿原へ振替"
+        }
+      ]
+    },
+    {
+      "activity_id": "ACT-0102",
+      "title": "御室参籠所に泊まる鳥海山 山頂登拝・御来光（1泊2日）",
+      "reason": {
+        "rule_id": "PLAN-STAY",
+        "level": "stop",
+        "text": "宿泊を伴う体験のため、1日プランには入れていません。このプランは日帰りの1日分だけを組むためです"
+      },
+      "alternatives": [
+        {
+          "activity_id": "ACT-0104",
+          "title": "象潟口（鉾立）から御浜・鳥海湖 往復",
+          "note": "御浜参籠所（20名程度）を使う7合目泊、または御浜日帰り往復"
+        }
+      ]
+    },
+    {
+      "activity_id": "ACT-1006",
+      "title": "鉾立山荘に泊まる（象潟口5合目）",
+      "reason": {
+        "rule_id": "PLAN-STAY",
+        "level": "stop",
+        "text": "宿泊を伴う体験のため、1日プランには入れていません。このプランは日帰りの1日分だけを組むためです"
+      },
+      "alternatives": [
+        {
+          "activity_id": "ACT-1002",
+          "title": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+          "note": "ブルーライン閉鎖中は山麓の宿泊・日帰り温泉へ"
+        }
+      ]
+    },
+    {
+      "activity_id": "ACT-0111",
+      "title": "矢島口（祓川）から鳥海山・七高山 日帰り登山",
+      "reason": {
+        "rule_id": "GATE-DAY-3",
+        "level": "stop",
+        "text": "山頂日帰りは往復11〜12時間かかります。8月15日は市民薄明の始まり4:25に出発して、ようやく日没前に下山できる計算のためです"
+      },
+      "alternatives": [
+        {
+          "activity_id": "ACT-0407",
+          "title": "竜ヶ原湿原 木道周回（祓川）",
+          "note": "祓川の竜ヶ原湿原（木道周回）へ短縮"
+        }
+      ]
+    },
+    {
+      "activity_id": "ACT-0121",
+      "title": "湯ノ台口から鳥海山・外輪山 日帰り登山",
+      "reason": {
+        "rule_id": "GATE-DAY-3",
+        "level": "stop",
+        "text": "山頂日帰りは往復11〜12時間かかります。8月15日は市民薄明の始まり4:25に出発して、ようやく日没前に下山できる計算のためです"
+      },
+      "alternatives": []
+    }
+  ],
+  "day_checks": [
+    {
+      "rule_id": "DAY-CHECK-BEAR",
+      "level": "check",
+      "what": "クマの出没は日によって変わります",
+      "do": "出かける当日に、直近の出没情報を確認してください",
+      "why": "",
+      "link": {
+        "label": "クマ出没情報（クマダス・秋田県）",
+        "url": "https://kumadas.net/"
+      },
+      "merged_rule_ids": [],
+      "collapsed": false,
+      "applies_to": []
+    },
+    {
+      "rule_id": "DAY-CHECK-ROAD",
+      "level": "check",
+      "what": "通行止め・季節閉鎖は、当日に変わることがあります",
+      "do": "出かける前に、道路情報を確認してください",
+      "why": "",
+      "link": {
+        "label": "あきたのみち情報（秋田県の道路情報）",
+        "url": "http://road.pref.akita.lg.jp/"
+      },
+      "merged_rule_ids": [],
+      "collapsed": false,
+      "applies_to": []
+    }
+  ],
+  "weather": {
+    "source": "気象庁",
+    "fetched_at": "2026-10-11T10:00:00+09:00",
+    "issued_at": null,
+    "text": "晴れ",
+    "pop": 10,
+    "temp_max": 20.0,
+    "rainy": false,
+    "available": true,
+    "note": null
+  },
+  "mode": "fair",
+  "chips": [
+    {
+      "id": "easier",
+      "label": "もっと楽に"
+    },
+    {
+      "id": "no_car",
+      "label": "車なしで"
+    },
+    {
+      "id": "other_area",
+      "label": "ほかの地域で"
+    }
+  ],
+  "date_chips": [],
+  "change_note": null,
+  "notes": [
+    "移動時間は含んでいません",
+    "線は目安です。移動時間は含んでいません。通行止め・季節閉鎖・クマの出没は当日に確認してください"
+  ],
+  "plan_state": {
+    "version": 1,
+    "conditions": {
+      "visit_date": {
+        "value": "2027-08-21",
+        "status": "confirmed"
+      },
+      "party_size": {
+        "value": 2,
+        "status": "default"
+      },
+      "youngest": {
+        "value": "none",
+        "status": "default"
+      },
+      "has_75plus": {
+        "value": false,
+        "status": "default"
+      },
+      "has_car": {
+        "value": true,
+        "status": "default"
+      },
+      "pets": {
+        "value": false,
+        "status": "default"
+      },
+      "wheelchair": {
+        "value": false,
+        "status": "default"
+      },
+      "effort": {
+        "value": "hard",
+        "status": "confirmed"
+      }
+    },
+    "interests": {
+      "mountain": {
+        "mean": 2.0,
+        "n": 2.0,
+        "status": "confirmed",
+        "avoid": false
+      }
+    },
+    "weather_mode": "auto",
+    "dismissed": [],
+    "pinned": {},
+    "difficulty_cap": null,
+    "excluded_areas": [],
+    "prompted_avoid": [],
+    "weather_sig": "d6029b85855d",
+    "history": []
+  }
+}

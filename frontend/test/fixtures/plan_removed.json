@@ -1,0 +1,564 @@
+{
+  "status": "ok",
+  "date": "2026-10-18",
+  "weekday_ja": "日",
+  "area": {
+    "id": "yuza",
+    "name": "遊佐（吹浦・丸池様）"
+  },
+  "assumptions": [
+    {
+      "key": "visit_date",
+      "label": "日付",
+      "value_label": "10月18日（日）",
+      "inferred": false,
+      "options": [
+        {
+          "value": "2026-10-11",
+          "label": "今日（10/11）"
+        },
+        {
+          "value": "2026-10-12",
+          "label": "明日（10/12）"
+        },
+        {
+          "value": "2026-10-17",
+          "label": "今度の土曜（10/17）"
+        },
+        {
+          "value": "2026-10-18",
+          "label": "今度の日曜（10/18）"
+        }
+      ]
+    },
+    {
+      "key": "party_size",
+      "label": "人数",
+      "value_label": "2人",
+      "inferred": true,
+      "options": [
+        {
+          "value": "1",
+          "label": "1人"
+        },
+        {
+          "value": "2",
+          "label": "2人"
+        },
+        {
+          "value": "3",
+          "label": "3人"
+        },
+        {
+          "value": "4",
+          "label": "4人"
+        },
+        {
+          "value": "5",
+          "label": "5人"
+        },
+        {
+          "value": "6",
+          "label": "6人"
+        }
+      ]
+    },
+    {
+      "key": "youngest",
+      "label": "同行者",
+      "value_label": "小学1〜3年生",
+      "inferred": false,
+      "options": [
+        {
+          "value": "none",
+          "label": "大人のみ"
+        },
+        {
+          "value": "preschool",
+          "label": "未就学の子ども"
+        },
+        {
+          "value": "elementary_low",
+          "label": "小学1〜3年生"
+        },
+        {
+          "value": "elementary_high",
+          "label": "小学4〜6年生"
+        },
+        {
+          "value": "junior_high_plus",
+          "label": "中学生以上の子ども"
+        }
+      ]
+    },
+    {
+      "key": "has_car",
+      "label": "車",
+      "value_label": "車あり",
+      "inferred": true,
+      "options": [
+        {
+          "value": "true",
+          "label": "車あり"
+        },
+        {
+          "value": "false",
+          "label": "車なし"
+        }
+      ]
+    },
+    {
+      "key": "effort",
+      "label": "体力",
+      "value_label": "ふつう（山道を3〜5時間）",
+      "inferred": true,
+      "options": [
+        {
+          "value": "easy",
+          "label": "らく（木道や遊歩道を1〜2時間）"
+        },
+        {
+          "value": "normal",
+          "label": "ふつう（山道を3〜5時間）"
+        },
+        {
+          "value": "hard",
+          "label": "しっかり（6時間以上の登山）"
+        }
+      ]
+    },
+    {
+      "key": "interest",
+      "label": "関心",
+      "value_label": "指定なし",
+      "inferred": true,
+      "options": [
+        {
+          "value": "mountain",
+          "label": "山歩き・登山"
+        },
+        {
+          "value": "wetland_forest",
+          "label": "湿原・森・花"
+        },
+        {
+          "value": "water",
+          "label": "滝・湧水・海"
+        },
+        {
+          "value": "faith_history",
+          "label": "歴史・信仰・祭り"
+        },
+        {
+          "value": "food",
+          "label": "食・酒・農"
+        },
+        {
+          "value": "onsen",
+          "label": "温泉・ひと休み"
+        },
+        {
+          "value": "snow",
+          "label": "雪あそび"
+        },
+        {
+          "value": "drive_cycle",
+          "label": "ドライブ・自転車"
+        }
+      ]
+    },
+    {
+      "key": "weather",
+      "label": "天気",
+      "value_label": "晴れ（降水確率10%）",
+      "inferred": false,
+      "options": []
+    }
+  ],
+  "slots": [
+    {
+      "slot": "morning",
+      "no": 1,
+      "span": 1,
+      "start": "9:00",
+      "end": "12:00",
+      "order_in_slot": 1,
+      "kind": "activity",
+      "activity_id": "ACT-0601",
+      "title": "遊佐町の無料レンタサイクル",
+      "duration_label": "1〜3時間",
+      "interest_label": "ドライブ・自転車",
+      "reason": {
+        "code": "season",
+        "text": "今が見ごろなので（紅葉）"
+      },
+      "verdict": "ok",
+      "pinned": false,
+      "notices": [],
+      "access_notes": [],
+      "point": {
+        "lat": 39.015946,
+        "lon": 139.905369,
+        "label": "ゆざっとプラザ（JR遊佐駅）"
+      },
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=39.015946,139.905369",
+      "links": [
+        {
+          "label": "遊佐鳥海観光協会「スポット一覧（レンタサイクル）」",
+          "url": "https://www.yuzachokai.jp/spot/"
+        }
+      ],
+      "tozan": null
+    },
+    {
+      "slot": "lunch",
+      "no": 2,
+      "span": 1,
+      "start": "12:00",
+      "end": "13:00",
+      "order_in_slot": 1,
+      "kind": "activity",
+      "activity_id": "ACT-0809",
+      "title": "旧青山本邸の見学",
+      "duration_label": "30分〜1時間",
+      "interest_label": "歴史・信仰・祭り",
+      "reason": {
+        "code": "lunch",
+        "text": "昼の休憩をかねて"
+      },
+      "verdict": "ok",
+      "pinned": false,
+      "notices": [],
+      "access_notes": [],
+      "point": {
+        "lat": 38.999815,
+        "lon": 139.849623,
+        "label": "旧青山本邸"
+      },
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=38.999815,139.849623",
+      "links": [
+        {
+          "label": "遊佐鳥海観光協会「旧青山本邸」",
+          "url": "https://www.yuzachokai.jp/spot/kyuaoyamahontei/"
+        }
+      ],
+      "tozan": null
+    },
+    {
+      "slot": "afternoon",
+      "no": 3,
+      "span": 1,
+      "start": "13:00",
+      "end": "16:00",
+      "order_in_slot": 1,
+      "kind": "activity",
+      "activity_id": "ACT-0811",
+      "title": "遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）",
+      "duration_label": "1〜3時間",
+      "interest_label": "歴史・信仰・祭り",
+      "reason": {
+        "code": "effort",
+        "text": "気軽に立ち寄れるので"
+      },
+      "verdict": "ok",
+      "pinned": false,
+      "notices": [
+        {
+          "rule_id": "PLAN-BOOKING",
+          "level": "check",
+          "what": "予約が必要です。締切は10月11日までです",
+          "do": "出かける前に予約してください",
+          "why": "平日の見学は1週間前までの予約制。体験は季節による制限があり事前予約が必要。0234-72-5892",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": false,
+          "applies_to": []
+        },
+        {
+          "rule_id": "PLAN-HOURS-UNPARSED",
+          "level": "check",
+          "what": "営業日・営業時間に、決まった形で読めない条件があります",
+          "do": "出かける前に、施設・事業者に営業日を確認してください",
+          "why": "平日は1週間前までの予約があれば開館",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": false,
+          "applies_to": []
+        }
+      ],
+      "access_notes": [],
+      "point": {
+        "lat": 39.056335,
+        "lon": 139.885391,
+        "label": "遊佐町歴史民俗学習館"
+      },
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=39.056335,139.885391",
+      "links": [
+        {
+          "label": "遊佐町「遊佐町歴史民俗学習館」",
+          "url": "https://www.town.yuza.yamagata.jp/archive/294"
+        }
+      ],
+      "tozan": null
+    },
+    {
+      "slot": "afternoon",
+      "no": 4,
+      "span": 1,
+      "start": "16:00",
+      "end": "16:58",
+      "order_in_slot": 2,
+      "kind": "activity",
+      "activity_id": "ACT-0214",
+      "title": "丸池様・牛渡川 周辺散策",
+      "duration_label": "30分〜45分",
+      "interest_label": "滝・湧水・海",
+      "reason": {
+        "code": "season",
+        "text": "今が見ごろなので（サケの遡上）"
+      },
+      "verdict": "check",
+      "pinned": false,
+      "notices": [
+        {
+          "rule_id": "GATE-DAY-1",
+          "level": "caution",
+          "what": "この行程は、日の入りの60分前より後に終わる見込みです（日の入り 16:58）",
+          "do": "ヘッドランプを持ち、早めに行動を終えてください",
+          "why": "暗くなると足もとが見えにくくなるためです",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": false,
+          "applies_to": []
+        },
+        {
+          "rule_id": "CONS-05",
+          "level": "check",
+          "what": "屋外のプログラムでは、ゴミの全量持ち帰りが原則です",
+          "do": "食べかす・ティッシュも含め、ゴミはすべて持ち帰ってください",
+          "why": "",
+          "link": null,
+          "merged_rule_ids": [],
+          "collapsed": false,
+          "applies_to": []
+        }
+      ],
+      "access_notes": [],
+      "point": {
+        "lat": 39.072893,
+        "lon": 139.891325,
+        "label": "丸池様"
+      },
+      "maps_url": "https://www.google.com/maps/search/?api=1&query=39.072893,139.891325",
+      "links": [
+        {
+          "label": "遊佐鳥海観光協会「スポット一覧」",
+          "url": "https://www.yuzachokai.jp/spot/"
+        },
+        {
+          "label": "遊佐鳥海観光協会「命をつなぐ 鮭の遡上」",
+          "url": "https://www.yuzachokai.jp/spot/sake/"
+        }
+      ],
+      "tozan": null
+    }
+  ],
+  "excluded": [
+    {
+      "activity_id": "ACT-0121",
+      "title": "湯ノ台口から鳥海山・外輪山 日帰り登山",
+      "reason": {
+        "rule_id": "GATE-DAY-3",
+        "level": "stop",
+        "text": "山頂日帰りは往復11〜12時間かかります。8月15日は市民薄明の始まり4:25に出発して、ようやく日没前に下山できる計算のためです"
+      },
+      "alternatives": []
+    },
+    {
+      "activity_id": "ACT-0141",
+      "title": "鳥海登山プログラム（株式会社ロンド）",
+      "reason": {
+        "rule_id": "PLAN-SEASON-EDGE",
+        "level": "check",
+        "text": "例年は10月31日ごろまで。今年の日程を確認してください。期間は年によって前後し、資料の間でも食い違うためです"
+      },
+      "alternatives": []
+    },
+    {
+      "activity_id": "ACT-0203",
+      "title": "中島台・獅子ヶ鼻湿原 ジオガイド散策",
+      "reason": {
+        "rule_id": "GATE-LEAD-1",
+        "level": "stop",
+        "text": "この体験の予約締切を過ぎています。締切を過ぎると申し込めないためです（締切 10月4日）"
+      },
+      "alternatives": [
+        {
+          "activity_id": "ACT-0106",
+          "title": "元滝伏流水 散策",
+          "note": "元滝伏流水（片道750m・徒歩10〜15分）へ短縮"
+        },
+        {
+          "activity_id": "ACT-0205",
+          "title": "獅子ヶ鼻湿原・中島台レクリエーションの森 自力散策",
+          "note": "ガイドなしの自力散策（夏期のみ）"
+        }
+      ]
+    },
+    {
+      "activity_id": "ACT-0407",
+      "title": "竜ヶ原湿原 木道周回（祓川）",
+      "reason": {
+        "rule_id": "PLAN-SEASON-EDGE",
+        "level": "check",
+        "text": "例年は10月31日ごろまで。今年の日程を確認してください。期間は年によって前後し、資料の間でも食い違うためです"
+      },
+      "alternatives": [
+        {
+          "activity_id": "ACT-0216",
+          "title": "象潟・九十九島 周遊",
+          "note": "冬期は象潟・九十九島の周遊など山麓へ"
+        }
+      ]
+    },
+    {
+      "activity_id": "ACT-0603",
+      "title": "E-Bikeレンタル（ニカホアウトドアベース）",
+      "reason": {
+        "rule_id": "GATE-SOLO-4",
+        "level": "stop",
+        "text": "人数が、この体験の最少催行人数に届いていません。最少催行人数に満たない回は実施されないためです"
+      },
+      "alternatives": [
+        {
+          "activity_id": "ACT-0604",
+          "title": "仁賀保高原のレンタサイクル（ひばり荘）",
+          "note": "仁賀保高原ひばり荘のレンタサイクル（440円〜、予約不要、1〜47名）"
+        },
+        {
+          "activity_id": "ACT-1002",
+          "title": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+          "note": "道の駅象潟ねむの丘の展望温泉"
+        }
+      ]
+    }
+  ],
+  "day_checks": [
+    {
+      "rule_id": "DAY-CHECK-BEAR",
+      "level": "check",
+      "what": "クマの出没は日によって変わります",
+      "do": "出かける当日に、直近の出没情報を確認してください",
+      "why": "",
+      "link": {
+        "label": "クマに関する情報（山形県）",
+        "url": "https://www.pref.yamagata.jp/050011/kurashi/shizen/seibutsu/about_kuma/kuma/index.html"
+      },
+      "merged_rule_ids": [],
+      "collapsed": false,
+      "applies_to": []
+    }
+  ],
+  "weather": {
+    "source": "気象庁",
+    "fetched_at": "2026-10-11T10:00:00+09:00",
+    "issued_at": null,
+    "text": "晴れ",
+    "pop": 10,
+    "temp_max": 20.0,
+    "rainy": false,
+    "available": true,
+    "note": null
+  },
+  "mode": "fair",
+  "chips": [
+    {
+      "id": "easier",
+      "label": "もっと楽に"
+    },
+    {
+      "id": "no_car",
+      "label": "車なしで"
+    },
+    {
+      "id": "more:onsen",
+      "label": "もっと温泉・ひと休みを"
+    },
+    {
+      "id": "other_area",
+      "label": "ほかの地域で"
+    }
+  ],
+  "date_chips": [],
+  "change_note": "『興味がない』を受けて、滝・湧水・海の体験を控えめにしました（午後を「遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）」に替えました）",
+  "notes": [
+    "移動時間は含んでいません",
+    "線は目安です。移動時間は含んでいません。通行止め・季節閉鎖・クマの出没は当日に確認してください"
+  ],
+  "plan_state": {
+    "version": 1,
+    "conditions": {
+      "visit_date": {
+        "value": "2026-10-18",
+        "status": "confirmed"
+      },
+      "party_size": {
+        "value": 2,
+        "status": "default"
+      },
+      "youngest": {
+        "value": "elementary_low",
+        "status": "confirmed"
+      },
+      "has_75plus": {
+        "value": false,
+        "status": "default"
+      },
+      "has_car": {
+        "value": true,
+        "status": "default"
+      },
+      "pets": {
+        "value": false,
+        "status": "default"
+      },
+      "wheelchair": {
+        "value": false,
+        "status": "default"
+      },
+      "effort": {
+        "value": "normal",
+        "status": "default"
+      }
+    },
+    "interests": {
+      "water": {
+        "mean": -1.0,
+        "n": 1.0,
+        "status": "confirmed",
+        "avoid": false
+      }
+    },
+    "weather_mode": "auto",
+    "dismissed": [
+      {
+        "id": "ACT-0905",
+        "reason": "not_interested"
+      }
+    ],
+    "pinned": {},
+    "difficulty_cap": null,
+    "excluded_areas": [],
+    "prompted_avoid": [],
+    "weather_sig": "d6029b85855d",
+    "history": [
+      {
+        "seq": 1,
+        "kind": "remove",
+        "target": "ACT-0905",
+        "reason": "not_interested",
+        "change": "water −1（観測1回分）"
+      }
+    ]
+  }
+}

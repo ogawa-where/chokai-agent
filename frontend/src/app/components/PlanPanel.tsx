@@ -1,0 +1,1189 @@
+// プランのパネル（18編 §4.1・§4.2、21編 §8）。
+//
+// - PlanPanel: パソコン（幅1024px以上）の右側のパネル。上に地図、下に枠ごとのカード。
+// - PlanOverlay: スマホの全画面表示（行程／地図の2タブ）。
+// - PlanSummaryCard: スマホの会話の中に出す要約カード。
+// - PlanChips: 直し方のチップ（会話の中とパネルの両方で使う）。
+//
+// 注意・理由・変化の1行はサーバの定型文をそのまま出す（21編 §4.2：言い換えない）。
+// 操作はすべて onAction（POST /plan）に渡す。会話（/chat）には送らない。
+import {
+  Suspense,
+  lazy,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ExternalLink,
+  Loader2,
+  MapPin,
+  Pin,
+  RotateCcw,
+  X,
+} from "lucide-react";
+
+import {
+  LEVEL_LABEL,
+  MAP_CAPTION,
+  REMOVE_REASONS,
+  dateLabel,
+  countCautions,
+  groupSlots,
+  shortTime,
+  type Assumption,
+  type Excluded,
+  type Link,
+  type Notice,
+  type PlanAction,
+  type PlanPayload,
+  type Slot,
+} from "../lib/plan";
+import type { MapPoint } from "./PlanMap";
+
+const PlanMap = lazy(() => import("./PlanMap"));
+
+export interface PlanControls {
+  plan: PlanPayload;
+  busy: boolean;
+  error: string | null;
+  canUndo: boolean;
+  onAction: (action: PlanAction) => void;
+  onUndo: () => void;
+}
+
+// ---------------------------------------------------------------------------
+// 共通の小部品
+// ---------------------------------------------------------------------------
+
+function ExtLink({ link, className }: { link: Link; className?: string }) {
+  return (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`plan-link ${className ?? ""}`}
+    >
+      {link.label}
+      <ExternalLink size={12} aria-hidden className="inline ml-0.5 -mt-0.5" />
+      <span className="sr-only">（新しいタブで開きます）</span>
+    </a>
+  );
+}
+
+function LevelTag({ level }: { level: Notice["level"] }) {
+  return <span className={`level-tag level-${level}`}>{LEVEL_LABEL[level]}</span>;
+}
+
+/** 注意1件（何が・どうする＋理由は開いて読む＋確認先）。 */
+export function NoticeItem({ notice, extra }: { notice: Notice; extra?: ReactNode }) {
+  return (
+    <li
+      className={`notice notice-${notice.level}`}
+      data-testid="plan-notice"
+      data-level={notice.level}
+    >
+      <div className="flex items-start gap-2">
+        <LevelTag level={notice.level} />
+        <div className="min-w-0 flex-1">
+          <p className="text-foreground" style={{ fontSize: "13px", lineHeight: 1.6 }}>
+            {notice.what}
+          </p>
+          <p className="text-body" style={{ fontSize: "13px", lineHeight: 1.6 }}>
+            {notice.do}
+          </p>
+          {notice.why && (
+            <details className="plan-why mt-0.5">
+              <summary>理由</summary>
+              <p>{notice.why}</p>
+            </details>
+          )}
+          {notice.link && (
+            <p className="mt-0.5" style={{ fontSize: "12px" }}>
+              確認先: <ExtLink link={notice.link} />
+            </p>
+          )}
+          {extra}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function NoticeList({ notices, label }: { notices: Notice[]; label: string }) {
+  const shown = notices.filter((n) => !n.collapsed);
+  const folded = notices.filter((n) => n.collapsed);
+  if (notices.length === 0) return null;
+  return (
+    <div className="mt-2" aria-label={label} role="group">
+      {shown.length > 0 && (
+        <ul className="flex flex-col gap-1.5">{shown.map(noticeEl)}</ul>
+      )}
+      {folded.length > 0 && (
+        <details className="plan-fold mt-1.5">
+          <summary>
+            {shown.length > 0 ? "ほかの確認" : "確認すること"}（{folded.length}件）
+          </summary>
+          <ul className="flex flex-col gap-1.5 mt-1.5">{folded.map(noticeEl)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+const noticeEl = (n: Notice) => <NoticeItem key={n.rule_id} notice={n} />;
+
+const CIRCLED = "①②③④⑤⑥⑦⑧⑨";
+const circled = (n: number) => CIRCLED[n - 1] ?? `${n}`;
+
+// ---------------------------------------------------------------------------
+// 前提の1行（各語がボタン。押すと選択肢＝set_condition）
+// ---------------------------------------------------------------------------
+
+function currentValue(plan: PlanPayload, key: string): string | null {
+  const cond = (
+    plan.plan_state.conditions as unknown as Record<string, { value: unknown }>
+  )[key];
+  if (!cond || cond.value === null || cond.value === undefined) return null;
+  return String(cond.value);
+}
+
+function AssumptionPill({
+  item,
+  plan,
+  disabled,
+  onAction,
+}: {
+  item: Assumption;
+  plan: PlanPayload;
+  disabled: boolean;
+  onAction: (a: PlanAction) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const current = currentValue(plan, item.key);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const body = (
+    <>
+      <span className="text-muted-foreground">{item.label}</span>
+      <span className="text-foreground">{item.value_label}</span>
+      {item.inferred && (
+        <span className="pill-mark" title="こちらで推定・既定値にした項目です">
+          推定
+        </span>
+      )}
+    </>
+  );
+
+  if (item.options.length === 0) {
+    return (
+      <span className="assumption-pill is-static" data-testid={`assumption-${item.key}`}>
+        {body}
+      </span>
+    );
+  }
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        type="button"
+        className="assumption-pill"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-label={`${item.label}: ${item.value_label}${item.inferred ? "（推定）" : ""}。押すと変えられます`}
+        data-testid={`assumption-${item.key}`}
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {body}
+        <ChevronDown size={12} aria-hidden className="text-muted-foreground" />
+      </button>
+      {open && (
+        <div
+          id={menuId}
+          role="menu"
+          aria-label={`${item.label}を選ぶ`}
+          className="plan-menu"
+        >
+          {item.options.map((o) => {
+            const selected = current !== null && current === o.value;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                className="plan-menu-item"
+                onClick={() => {
+                  setOpen(false);
+                  onAction({ kind: "set_condition", key: item.key, value: o.value });
+                }}
+              >
+                {o.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Assumptions({
+  plan,
+  disabled,
+  onAction,
+}: {
+  plan: PlanPayload;
+  disabled: boolean;
+  onAction: (a: PlanAction) => void;
+}) {
+  // 天気は下の天気の行（気象庁・取得時刻つき）で出すので、語のボタンにはしない。
+  const items = plan.assumptions.filter((a) => a.key !== "weather");
+  if (items.length === 0) return null;
+  return (
+    <section aria-label="前提" data-testid="plan-assumptions">
+      <p className="plan-section-label">前提（押すと変えられます）</p>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((a) => (
+          <AssumptionPill
+            key={a.key}
+            item={a}
+            plan={plan}
+            disabled={disabled}
+            onAction={onAction}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function WeatherLine({ plan }: { plan: PlanPayload }) {
+  const w = plan.weather;
+  const at = shortTime(w.fetched_at);
+  const parts: string[] = [];
+  if (w.available) {
+    if (w.text) parts.push(w.text);
+    if (w.pop !== null && w.pop !== undefined) parts.push(`降水確率${w.pop}%`);
+    if (w.temp_max !== null && w.temp_max !== undefined)
+      parts.push(`最高${Math.round(w.temp_max)}℃`);
+  } else {
+    parts.push(w.note || "予報はまだ出ていません");
+  }
+  return (
+    <p
+      className="text-muted-foreground"
+      style={{ fontSize: "12px" }}
+      data-testid="plan-weather"
+    >
+      天気: {parts.join("・")}
+      {plan.mode === "rain" && "（雨の日版）"}
+      <span className="ml-1">
+        （{w.source || "気象庁"}
+        {at ? `・${at} 取得` : ""}）
+      </span>
+    </p>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 直し方のチップ（日付のチップを含む）
+// ---------------------------------------------------------------------------
+
+export function PlanChips({
+  plan,
+  disabled,
+  onAction,
+  label = "直し方",
+}: {
+  plan: PlanPayload;
+  disabled: boolean;
+  onAction: (a: PlanAction) => void;
+  label?: string;
+}) {
+  const chips = plan.status === "ok" ? plan.chips : [];
+  const dates = plan.date_chips ?? [];
+  if (chips.length === 0 && dates.length === 0) return null;
+  return (
+    <div
+      role="group"
+      aria-label={dates.length > 0 ? "行く日を選ぶ" : label}
+      data-testid="plan-chips"
+    >
+      {dates.length > 0 ? (
+        <p className="plan-section-label">行く日</p>
+      ) : (
+        <p className="plan-section-label">{label}</p>
+      )}
+      <div className="flex flex-wrap gap-1.5">
+        {dates.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className="plan-chip"
+            disabled={disabled}
+            onClick={() => onAction({ kind: "chip", chip_id: c.id })}
+          >
+            {c.label}
+          </button>
+        ))}
+        {chips.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className="plan-chip"
+            disabled={disabled}
+            onClick={() => onAction({ kind: "chip", chip_id: c.id })}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// カード
+// ---------------------------------------------------------------------------
+
+function SlotCard({
+  slot,
+  active,
+  disabled,
+  onAction,
+  onFocus,
+  cardRef,
+  clickToFocus,
+}: {
+  slot: Slot;
+  /** カードの余白を押してもピンを中央へ（パソコンだけ。スマホは番号のボタンだけ）。 */
+  clickToFocus: boolean;
+  active: boolean;
+  disabled: boolean;
+  onAction: (a: PlanAction) => void;
+  onFocus: (no: number) => void;
+  cardRef: (el: HTMLElement | null) => void;
+}) {
+  const [removing, setRemoving] = useState(false);
+  const isActivity = slot.kind === "activity" && !!slot.activity_id;
+  const titleId = useId();
+  const removeRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (disabled) setRemoving(false);
+  }, [disabled]);
+
+  // 理由のチップがスクロール領域の下に隠れないように寄せる。
+  useEffect(() => {
+    if (removing)
+      removeRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [removing]);
+
+  if (!isActivity) {
+    return (
+      <article
+        ref={cardRef}
+        aria-labelledby={titleId}
+        className="slot-card is-placeholder"
+        data-testid="plan-slot-card"
+        data-no={slot.no}
+      >
+        <div className="flex items-center gap-2">
+          <span className="slot-no is-muted" aria-hidden>
+            {slot.no}
+          </span>
+          <h4 id={titleId} className="slot-title text-body">
+            {slot.title}
+          </h4>
+        </div>
+        <p className="mt-1 ml-9 text-muted-foreground" style={{ fontSize: "12px" }}>
+          {slot.start}〜{slot.end}
+        </p>
+      </article>
+    );
+  }
+
+  const meta = [
+    `${slot.start}〜${slot.end}`,
+    slot.duration_label,
+    slot.interest_label,
+  ].filter(Boolean);
+  return (
+    <article
+      ref={cardRef}
+      aria-labelledby={titleId}
+      className={`slot-card ${active ? "is-active" : ""}`}
+      data-testid="plan-slot-card"
+      data-no={slot.no}
+      onClick={(e) => {
+        if (!clickToFocus) return;
+        // ボタン・リンク・折りたたみの操作では地図を動かさない。
+        if ((e.target as HTMLElement).closest("a,button,summary,details")) return;
+        onFocus(slot.no);
+      }}
+    >
+      <div className="flex items-start gap-2.5">
+        <button
+          type="button"
+          className="slot-no"
+          aria-label={`地図で${slot.no}番を表示`}
+          onClick={() => onFocus(slot.no)}
+        >
+          {slot.no}
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-2">
+            <h4 id={titleId} className="slot-title flex-1 min-w-0">
+              {slot.title}
+            </h4>
+            {slot.verdict && (
+              <span
+                className={`verdict verdict-${slot.verdict}`}
+                data-testid="plan-verdict"
+                title={
+                  slot.verdict === "ok" ? "条件を満たしています" : "当日の確認が必要です"
+                }
+              >
+                {slot.verdict === "ok" ? "成立" : "要確認"}
+              </span>
+            )}
+          </div>
+          <p className="text-muted-foreground mt-0.5" style={{ fontSize: "12px" }}>
+            {meta.join(" ・ ")}
+            {slot.pinned && <span className="ml-1.5 text-foreground">・固定中</span>}
+          </p>
+          {slot.reason && (
+            <p className="mt-1.5 text-body" style={{ fontSize: "13px", lineHeight: 1.6 }}>
+              <span className="text-muted-foreground">選んだ理由: </span>
+              {slot.reason.text}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="ml-[38px]">
+        <NoticeList notices={slot.notices} label="注意" />
+
+        {slot.access_notes.length > 0 && (
+          <div className="mt-2">
+            <p className="plan-section-label">行き方</p>
+            <NoticeList notices={slot.access_notes} label="行き方" />
+          </div>
+        )}
+
+        {slot.tozan?.required && (
+          <div className="tozan-box mt-2" data-testid="plan-tozan">
+            <p className="text-foreground" style={{ fontSize: "13px" }}>
+              登山届が必要です
+            </p>
+            {slot.tozan.note && (
+              <p className="text-body" style={{ fontSize: "12px" }}>
+                {slot.tozan.note}
+              </p>
+            )}
+            <ul className="mt-1 flex flex-col gap-0.5" style={{ fontSize: "12px" }}>
+              {slot.tozan.links.map((l) => (
+                <li key={l.url}>
+                  <ExtLink link={l} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {(slot.links.length > 0 || slot.maps_url) && (
+          <div className="mt-2" style={{ fontSize: "12px" }}>
+            {slot.links.length > 0 && (
+              <ul className="flex flex-col gap-0.5">
+                {slot.links.map((l) => (
+                  <li key={l.url}>
+                    <span className="text-muted-foreground">公式・確認先: </span>
+                    <ExtLink link={l} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {slot.maps_url && (
+              <a
+                href={slot.maps_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="plan-link inline-flex items-center gap-1 mt-1"
+              >
+                <MapPin size={12} aria-hidden />
+                Google マップで開く
+                <span className="sr-only">（新しいタブで開きます）</span>
+              </a>
+            )}
+            {slot.maps_url && slot.point?.label && (
+              <span className="ml-1 text-muted-foreground">（{slot.point.label}）</span>
+            )}
+          </div>
+        )}
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={`plan-action ${slot.pinned ? "is-on" : ""}`}
+            aria-pressed={slot.pinned}
+            aria-label={
+              slot.pinned
+                ? `「${slot.title}」の固定を外す`
+                : `「${slot.title}」を固定する`
+            }
+            disabled={disabled}
+            onClick={() =>
+              onAction(
+                slot.pinned
+                  ? { kind: "unpin", slot: slot.slot }
+                  : { kind: "pin", slot: slot.slot, activity_id: slot.activity_id! },
+              )
+            }
+          >
+            <Pin size={13} aria-hidden />
+            {slot.pinned ? "固定中" : "固定"}
+          </button>
+          <button
+            type="button"
+            className="plan-action"
+            aria-expanded={removing}
+            aria-label={`「${slot.title}」を外す`}
+            disabled={disabled}
+            onClick={() => setRemoving((v) => !v)}
+          >
+            <X size={13} aria-hidden />
+            外す
+          </button>
+        </div>
+
+        {removing && (
+          <div
+            ref={removeRef}
+            className="remove-box mt-2"
+            role="group"
+            aria-label="外す理由"
+            data-testid="plan-remove-reasons"
+          >
+            <p className="text-body" style={{ fontSize: "12px" }}>
+              外す理由を選んでください（次の提案に使います）
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {REMOVE_REASONS.map((r) => (
+                <button
+                  key={r.reason}
+                  type="button"
+                  className="plan-chip is-small"
+                  disabled={disabled}
+                  onClick={() => {
+                    setRemoving(false);
+                    onAction({
+                      kind: "remove",
+                      activity_id: slot.activity_id!,
+                      reason: r.reason,
+                    });
+                  }}
+                >
+                  {r.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="plan-chip is-small is-ghost"
+                onClick={() => setRemoving(false)}
+              >
+                やめる
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 折りたたみ（入れなかった体験・当日に確かめること）と注記
+// ---------------------------------------------------------------------------
+
+function ExcludedList({ items }: { items: Excluded[] }) {
+  if (items.length === 0) return null;
+  return (
+    <details className="plan-fold-section" data-testid="plan-excluded">
+      <summary>入れなかった体験（{items.length}件）</summary>
+      <ul className="flex flex-col gap-3 mt-2">
+        {items.map((x) => (
+          <li key={x.activity_id}>
+            <p className="text-foreground" style={{ fontSize: "13px" }}>
+              {x.title}
+            </p>
+            <p
+              className="mt-0.5 flex items-start gap-1.5 text-body"
+              style={{ fontSize: "12px", lineHeight: 1.6 }}
+            >
+              <LevelTag level={x.reason.level} />
+              <span className="min-w-0 flex-1">{x.reason.text}</span>
+            </p>
+            {x.alternatives.length > 0 && (
+              <ul
+                className="mt-1 ml-1 flex flex-col gap-0.5"
+                style={{ fontSize: "12px" }}
+              >
+                {x.alternatives.map((a) => (
+                  <li key={a.activity_id} className="text-body">
+                    <span className="text-muted-foreground">代わりに: </span>
+                    {a.title}
+                    {a.note && (
+                      <span className="text-muted-foreground">（{a.note}）</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function DayChecks({ items }: { items: Notice[] }) {
+  if (items.length === 0) return null;
+  return (
+    <details className="plan-fold-section" data-testid="plan-day-checks">
+      <summary>当日に確かめること（{items.length}件）</summary>
+      <ul className="flex flex-col gap-1.5 mt-2">
+        {items.map((n) => (
+          <NoticeItem
+            key={n.rule_id}
+            notice={n}
+            extra={
+              n.applies_to && n.applies_to.length > 0 ? (
+                <p className="text-muted-foreground mt-0.5" style={{ fontSize: "11px" }}>
+                  対象: {n.applies_to.map(circled).join("")}
+                </p>
+              ) : null
+            }
+          />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** 注記。地図の下の1行と同じ内容は重ねて出さない。 */
+function Notes({ notes }: { notes: string[] }) {
+  const rest = notes.filter((n) => !MAP_CAPTION.includes(n));
+  if (rest.length === 0) return null;
+  return (
+    <ul
+      className="flex flex-col gap-0.5 text-muted-foreground"
+      style={{ fontSize: "12px" }}
+      data-testid="plan-notes"
+    >
+      {rest.map((n) => (
+        <li key={n}>※ {n}</li>
+      ))}
+    </ul>
+  );
+}
+
+function ChangeBar({
+  plan,
+  busy,
+  canUndo,
+  onUndo,
+  error,
+}: Omit<PlanControls, "onAction">) {
+  if (!plan.change_note && !canUndo && !error) return null;
+  return (
+    <div className="change-bar" data-testid="plan-change-bar">
+      {error ? (
+        <p
+          role="alert"
+          className="flex-1 min-w-0 text-destructive"
+          style={{ fontSize: "12px" }}
+        >
+          {error}
+        </p>
+      ) : (
+        <p
+          className="flex-1 min-w-0 text-body"
+          style={{ fontSize: "12px" }}
+          aria-live="polite"
+          data-testid="plan-change-note"
+        >
+          {plan.change_note ?? ""}
+        </p>
+      )}
+      {canUndo && (
+        <button
+          type="button"
+          className="plan-action shrink-0"
+          onClick={onUndo}
+          disabled={busy}
+          data-testid="plan-undo"
+        >
+          <RotateCcw size={13} aria-hidden />
+          元に戻す
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 行程（カードの一覧）。パソコンのパネルとスマホの「行程」タブで共通
+// ---------------------------------------------------------------------------
+
+function Itinerary({
+  controls,
+  activeNo,
+  onFocusCard,
+  registerCard,
+  clickToFocus,
+}: {
+  controls: PlanControls;
+  clickToFocus: boolean;
+  activeNo: number | null;
+  onFocusCard: (no: number) => void;
+  registerCard: (no: number, el: HTMLElement | null) => void;
+}) {
+  const { plan, busy, onAction } = controls;
+  const groups = groupSlots(plan.slots);
+  return (
+    <div className="flex flex-col gap-5 px-4 pt-3 pb-8">
+      <div className="flex flex-col gap-2">
+        <Assumptions plan={plan} disabled={busy} onAction={onAction} />
+        <WeatherLine plan={plan} />
+      </div>
+
+      <section aria-label="行程" className="flex flex-col gap-4" data-testid="plan-slots">
+        {groups.map((g) => (
+          <div key={`${g.slot}-${g.items[0].no}`}>
+            <h3 className="slot-heading">{g.heading}</h3>
+            <div className="flex flex-col gap-2">
+              {g.items.map((s) => (
+                <SlotCard
+                  key={`${s.no}-${s.activity_id ?? s.kind}`}
+                  slot={s}
+                  active={activeNo === s.no}
+                  disabled={busy}
+                  onAction={onAction}
+                  onFocus={onFocusCard}
+                  cardRef={(el) => registerCard(s.no, el)}
+                  clickToFocus={clickToFocus}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+        {groups.length === 0 && (
+          <p className="text-muted-foreground" style={{ fontSize: "13px" }}>
+            この条件で組める体験が見つかりませんでした。前提か直し方を変えてみてください。
+          </p>
+        )}
+      </section>
+
+      <PlanChips plan={plan} disabled={busy} onAction={onAction} />
+
+      <div className="flex flex-col gap-2">
+        <DayChecks items={plan.day_checks} />
+        <ExcludedList items={plan.excluded} />
+      </div>
+      <Notes notes={plan.notes} />
+    </div>
+  );
+}
+
+function mapPoints(plan: PlanPayload): MapPoint[] {
+  return plan.slots
+    .filter((s) => s.point)
+    .map((s) => ({
+      no: s.no,
+      lat: s.point!.lat,
+      lon: s.point!.lon,
+      title: s.title,
+      label: s.point!.label,
+    }));
+}
+
+function MapBlock({
+  plan,
+  focus,
+  activeNo,
+  onSelect,
+  className,
+  fill = false,
+}: {
+  plan: PlanPayload;
+  focus: { no: number; seq: number } | null;
+  activeNo: number | null;
+  onSelect: (no: number) => void;
+  className: string;
+  /** 親の残りの高さを埋める（スマホの地図タブ）。 */
+  fill?: boolean;
+}) {
+  return (
+    <div className={`flex flex-col ${fill ? "flex-1 min-h-0" : ""}`}>
+      <Suspense
+        fallback={
+          <div className={`${className} map-placeholder`} aria-hidden>
+            地図を読み込んでいます…
+          </div>
+        }
+      >
+        <PlanMap
+          points={mapPoints(plan)}
+          focus={focus}
+          activeNo={activeNo}
+          onSelect={onSelect}
+          className={`${className} plan-map`}
+        />
+      </Suspense>
+      <p className="map-caption" data-testid="plan-map-caption">
+        {MAP_CAPTION}
+      </p>
+    </div>
+  );
+}
+
+function PlanTitle({ plan, as = "h2" }: { plan: PlanPayload; as?: "h2" | "p" }) {
+  const date = dateLabel(plan);
+  const Tag = as;
+  return (
+    <div className="min-w-0">
+      <Tag className="plan-title truncate">{date ?? "プラン"}</Tag>
+      {plan.area?.name && (
+        <p className="text-muted-foreground truncate" style={{ fontSize: "12px" }}>
+          {plan.area.name}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** ピンとカードの対応（双方向）。 */
+function useCardMapLink() {
+  const cards = useRef(new Map<number, HTMLElement>());
+  const [activeNo, setActiveNo] = useState<number | null>(null);
+  const [focus, setFocus] = useState<{ no: number; seq: number } | null>(null);
+  const registerCard = (no: number, el: HTMLElement | null) => {
+    if (el) cards.current.set(no, el);
+    else cards.current.delete(no);
+  };
+  const focusCard = (no: number) => {
+    setActiveNo(no);
+    setFocus((f) => ({ no, seq: (f?.seq ?? 0) + 1 }));
+  };
+  const scrollToCard = (no: number) => {
+    setActiveNo(no);
+    const el = cards.current.get(no);
+    el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+  return { activeNo, focus, registerCard, focusCard, scrollToCard, cards };
+}
+
+// ---------------------------------------------------------------------------
+// パソコン: 右側のパネル
+// ---------------------------------------------------------------------------
+
+export function PlanPanel({
+  controls,
+  onClose,
+}: {
+  controls: PlanControls;
+  onClose: () => void;
+}) {
+  const { plan, busy } = controls;
+  const link = useCardMapLink();
+  return (
+    <aside
+      aria-label="プラン"
+      data-testid="plan-panel"
+      className="plan-panel h-full flex flex-col min-h-0 bg-background border-l border-border"
+    >
+      <header className="flex items-center gap-3 px-4 h-14 shrink-0 border-b border-border">
+        <PlanTitle plan={plan} />
+        <span className="flex-1" />
+        {busy && (
+          <span
+            className="flex items-center gap-1 text-muted-foreground"
+            style={{ fontSize: "12px" }}
+            role="status"
+          >
+            <Loader2 size={14} className="animate-spin" aria-hidden />
+            更新中
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="プランを閉じる"
+          className="icon-button"
+          data-testid="plan-close"
+        >
+          <X size={18} />
+        </button>
+      </header>
+      <ChangeBar {...controls} />
+      <div className="shrink-0 px-4 pt-3 pb-1 border-b border-border">
+        <MapBlock
+          plan={plan}
+          focus={link.focus}
+          activeNo={link.activeNo}
+          onSelect={link.scrollToCard}
+          className="h-[28vh] min-h-[180px] max-h-[300px]"
+        />
+      </div>
+      <div
+        className={`flex-1 min-h-0 overflow-y-auto ${busy ? "opacity-70" : ""}`}
+        data-testid="plan-scroll"
+      >
+        <Itinerary
+          controls={controls}
+          clickToFocus
+          activeNo={link.activeNo}
+          onFocusCard={link.focusCard}
+          registerCard={link.registerCard}
+        />
+      </div>
+    </aside>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// スマホ: 全画面（行程／地図の2タブ）
+// ---------------------------------------------------------------------------
+
+export function PlanOverlay({
+  controls,
+  onClose,
+}: {
+  controls: PlanControls;
+  onClose: () => void;
+}) {
+  const { plan, busy } = controls;
+  const [tab, setTab] = useState<"list" | "map">("list");
+  const link = useCardMapLink();
+  const backRef = useRef<HTMLButtonElement>(null);
+  const tabsId = useId();
+
+  useEffect(() => {
+    backRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // 地図タブでピンを押したら、行程タブのそのカードへ。
+  const [pendingScroll, setPendingScroll] = useState<number | null>(null);
+  useEffect(() => {
+    if (tab !== "list" || pendingScroll === null) return;
+    link.scrollToCard(pendingScroll);
+    setPendingScroll(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, pendingScroll]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="プラン"
+      data-testid="plan-overlay"
+      className="fixed inset-0 z-50 flex flex-col bg-background"
+    >
+      <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
+        <button
+          ref={backRef}
+          type="button"
+          onClick={onClose}
+          className="back-button"
+          data-testid="plan-overlay-back"
+        >
+          <ArrowLeft size={18} aria-hidden />
+          会話に戻る
+        </button>
+        <span className="flex-1" />
+        <div className="text-right">
+          <PlanTitle plan={plan} as="p" />
+        </div>
+        {busy && (
+          <Loader2
+            size={16}
+            className="animate-spin text-muted-foreground mr-1"
+            aria-label="更新中"
+          />
+        )}
+      </header>
+      <div
+        role="tablist"
+        aria-label="表示の切り替え"
+        className="flex shrink-0 gap-1 px-4 pt-2"
+      >
+        {(
+          [
+            ["list", "行程"],
+            ["map", "地図"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={`${tabsId}-${key}`}
+            aria-selected={tab === key}
+            aria-controls={`${tabsId}-${key}-panel`}
+            className="plan-tab"
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <ChangeBar {...controls} />
+      {tab === "list" ? (
+        <div
+          role="tabpanel"
+          id={`${tabsId}-list-panel`}
+          aria-labelledby={`${tabsId}-list`}
+          className="flex-1 min-h-0 overflow-y-auto"
+        >
+          <Itinerary
+            controls={controls}
+            clickToFocus={false}
+            activeNo={link.activeNo}
+            onFocusCard={(no) => {
+              link.focusCard(no);
+              setTab("map");
+            }}
+            registerCard={link.registerCard}
+          />
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id={`${tabsId}-map-panel`}
+          aria-labelledby={`${tabsId}-map`}
+          className="flex-1 min-h-0 flex flex-col px-4 pt-3 pb-4"
+        >
+          <MapBlock
+            plan={plan}
+            focus={link.focus}
+            activeNo={link.activeNo}
+            onSelect={(no) => {
+              setPendingScroll(no);
+              setTab("list");
+            }}
+            className="flex-1 min-h-[240px]"
+            fill
+          />
+          <ol className="mt-2 flex flex-col gap-0.5" style={{ fontSize: "12px" }}>
+            {plan.slots
+              .filter((s) => s.kind === "activity")
+              .map((s) => (
+                <li key={s.no} className="text-body truncate">
+                  {circled(s.no)} {s.title}
+                </li>
+              ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// スマホ: 会話の中の要約カード
+// ---------------------------------------------------------------------------
+
+export function PlanSummaryCard({
+  plan,
+  onOpen,
+}: {
+  plan: PlanPayload;
+  onOpen: () => void;
+}) {
+  const groups = groupSlots(plan.slots);
+  const cautions = countCautions(plan);
+  const checks = plan.day_checks.length;
+  return (
+    <section
+      className="summary-card"
+      aria-label="プランの要約"
+      data-testid="plan-summary"
+    >
+      <p className="text-foreground" style={{ fontSize: "14px" }}>
+        {dateLabel(plan) ?? "プラン"}
+        {plan.area?.name && (
+          <span className="text-muted-foreground ml-2">{plan.area.name}</span>
+        )}
+      </p>
+      <ul className="mt-2 flex flex-col gap-1">
+        {groups.map((g) => (
+          <li
+            key={`${g.slot}-${g.items[0].no}`}
+            className="flex items-baseline gap-2"
+            style={{ fontSize: "13px" }}
+          >
+            <span className="w-14 shrink-0 text-muted-foreground">{g.heading}</span>
+            <span className="min-w-0 flex-1 flex flex-col gap-0.5 text-body">
+              {g.items.map((s) => (
+                <span key={s.no}>
+                  {circled(s.no)} {s.title}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {(cautions > 0 || checks > 0) && (
+        <p
+          className="mt-2 text-body"
+          style={{ fontSize: "12px" }}
+          data-testid="plan-summary-cautions"
+        >
+          {cautions > 0 && (
+            <span className="level-tag level-caution mr-1">注意 {cautions}件</span>
+          )}
+          {checks > 0 && (
+            <span className="level-tag level-check">当日の確認 {checks}件</span>
+          )}
+        </p>
+      )}
+      <button
+        type="button"
+        className="mt-3 w-full rounded-full bg-surface-dark text-on-dark py-2.5"
+        style={{ fontSize: "14px" }}
+        onClick={onOpen}
+        data-testid="plan-summary-open"
+      >
+        プランを見る（地図つき）
+      </button>
+    </section>
+  );
+}

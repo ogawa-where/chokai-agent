@@ -25,9 +25,7 @@ export function Citations({ citations }: CitationsProps) {
       className="rounded-2xl border border-border bg-card px-3 py-2 text-muted-foreground"
       style={{ fontSize: "13px", lineHeight: 1.6 }}
     >
-      <summary className="cursor-pointer select-none">
-        出典 {citations.length}件
-      </summary>
+      <summary className="cursor-pointer select-none">出典 {citations.length}件</summary>
       <ul className="mt-1 flex flex-col gap-0.5">
         {citations.map((c, i) => (
           <li key={`${c.doc}-${i}`} data-testid="chat-citation" className="break-words">

@@ -1,0 +1,256 @@
+{
+  "status": "need_date",
+  "date": null,
+  "weekday_ja": null,
+  "area": null,
+  "assumptions": [
+    {
+      "key": "visit_date",
+      "label": "日付",
+      "value_label": "未定",
+      "inferred": true,
+      "options": [
+        {
+          "value": "2026-10-11",
+          "label": "今日（10/11）"
+        },
+        {
+          "value": "2026-10-12",
+          "label": "明日（10/12）"
+        },
+        {
+          "value": "2026-10-17",
+          "label": "今度の土曜（10/17）"
+        },
+        {
+          "value": "2026-10-18",
+          "label": "今度の日曜（10/18）"
+        }
+      ]
+    },
+    {
+      "key": "party_size",
+      "label": "人数",
+      "value_label": "2人",
+      "inferred": true,
+      "options": [
+        {
+          "value": "1",
+          "label": "1人"
+        },
+        {
+          "value": "2",
+          "label": "2人"
+        },
+        {
+          "value": "3",
+          "label": "3人"
+        },
+        {
+          "value": "4",
+          "label": "4人"
+        },
+        {
+          "value": "5",
+          "label": "5人"
+        },
+        {
+          "value": "6",
+          "label": "6人"
+        }
+      ]
+    },
+    {
+      "key": "youngest",
+      "label": "同行者",
+      "value_label": "大人のみ",
+      "inferred": true,
+      "options": [
+        {
+          "value": "none",
+          "label": "大人のみ"
+        },
+        {
+          "value": "preschool",
+          "label": "未就学の子ども"
+        },
+        {
+          "value": "elementary_low",
+          "label": "小学1〜3年生"
+        },
+        {
+          "value": "elementary_high",
+          "label": "小学4〜6年生"
+        },
+        {
+          "value": "junior_high_plus",
+          "label": "中学生以上の子ども"
+        }
+      ]
+    },
+    {
+      "key": "has_car",
+      "label": "車",
+      "value_label": "車あり",
+      "inferred": true,
+      "options": [
+        {
+          "value": "true",
+          "label": "車あり"
+        },
+        {
+          "value": "false",
+          "label": "車なし"
+        }
+      ]
+    },
+    {
+      "key": "effort",
+      "label": "体力",
+      "value_label": "ふつう（山道を3〜5時間）",
+      "inferred": true,
+      "options": [
+        {
+          "value": "easy",
+          "label": "らく（木道や遊歩道を1〜2時間）"
+        },
+        {
+          "value": "normal",
+          "label": "ふつう（山道を3〜5時間）"
+        },
+        {
+          "value": "hard",
+          "label": "しっかり（6時間以上の登山）"
+        }
+      ]
+    },
+    {
+      "key": "interest",
+      "label": "関心",
+      "value_label": "指定なし",
+      "inferred": true,
+      "options": [
+        {
+          "value": "mountain",
+          "label": "山歩き・登山"
+        },
+        {
+          "value": "wetland_forest",
+          "label": "湿原・森・花"
+        },
+        {
+          "value": "water",
+          "label": "滝・湧水・海"
+        },
+        {
+          "value": "faith_history",
+          "label": "歴史・信仰・祭り"
+        },
+        {
+          "value": "food",
+          "label": "食・酒・農"
+        },
+        {
+          "value": "onsen",
+          "label": "温泉・ひと休み"
+        },
+        {
+          "value": "snow",
+          "label": "雪あそび"
+        },
+        {
+          "value": "drive_cycle",
+          "label": "ドライブ・自転車"
+        }
+      ]
+    }
+  ],
+  "slots": [],
+  "excluded": [],
+  "day_checks": [],
+  "weather": {
+    "source": "気象庁",
+    "fetched_at": null,
+    "issued_at": null,
+    "text": null,
+    "pop": null,
+    "temp_max": null,
+    "rainy": false,
+    "available": false,
+    "note": null
+  },
+  "mode": "fair",
+  "chips": [],
+  "date_chips": [
+    {
+      "id": "date:2026-10-11",
+      "label": "今日（10/11）",
+      "date": "2026-10-11"
+    },
+    {
+      "id": "date:2026-10-12",
+      "label": "明日（10/12）",
+      "date": "2026-10-12"
+    },
+    {
+      "id": "date:2026-10-17",
+      "label": "今度の土曜（10/17）",
+      "date": "2026-10-17"
+    },
+    {
+      "id": "date:2026-10-18",
+      "label": "今度の日曜（10/18）",
+      "date": "2026-10-18"
+    }
+  ],
+  "change_note": null,
+  "notes": [
+    "行く日を教えてください"
+  ],
+  "plan_state": {
+    "version": 1,
+    "conditions": {
+      "visit_date": {
+        "value": null,
+        "status": "unknown"
+      },
+      "party_size": {
+        "value": 2,
+        "status": "default"
+      },
+      "youngest": {
+        "value": "none",
+        "status": "default"
+      },
+      "has_75plus": {
+        "value": false,
+        "status": "default"
+      },
+      "has_car": {
+        "value": true,
+        "status": "default"
+      },
+      "pets": {
+        "value": false,
+        "status": "default"
+      },
+      "wheelchair": {
+        "value": false,
+        "status": "default"
+      },
+      "effort": {
+        "value": "normal",
+        "status": "default"
+      }
+    },
+    "interests": {},
+    "weather_mode": "auto",
+    "dismissed": [],
+    "pinned": {},
+    "difficulty_cap": null,
+    "excluded_areas": [],
+    "prompted_avoid": [],
+    "weather_sig": null,
+    "history": []
+  }
+}
