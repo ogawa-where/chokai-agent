@@ -98,6 +98,23 @@ def test_avoid_sets_confirmed_avoid(data):
     assert out.state.interests["mountain"].status == "confirmed"
 
 
+def test_lack_of_car_is_not_a_dislike(data):
+    """「車がない」は事実で、ドライブ・自転車が嫌いという表明ではない（実際に起きた誤り）。"""
+    a = args(avoid=[{"tag": "drive_cycle", "evidence": "車がない"}],
+             interest_changes=[{"tag": "drive_cycle", "direction": "dislike", "strength": "strong",
+                                "evidence": "車がない"}])
+    out = apply_args(a, state(DAY), "車がないので電車で行けるところにして", TODAY, data)
+    i = out.state.interests.get("drive_cycle")
+    assert i is None or (not i.avoid and i.mean >= 0)
+
+
+def test_dislike_with_negative_cue_is_applied(data):
+    a = args(interest_changes=[{"tag": "onsen", "direction": "dislike", "strength": "strong",
+                                "evidence": "温泉は苦手"}])
+    out = apply_args(a, state(DAY), "温泉は苦手です", TODAY, data)
+    assert out.state.interests["onsen"].mean < 0
+
+
 def test_area_hint_and_weather_mode_need_evidence(data):
     a = args(area_hint={"value": "tobishima", "evidence": "飛島"},
              weather_mode={"value": "rain", "evidence": "雨でも"})

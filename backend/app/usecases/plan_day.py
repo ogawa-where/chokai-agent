@@ -287,7 +287,12 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         else:
             out.dropped.append(f"area_hint:{args.area_hint.evidence}")
 
-    # 関心（嗜好）。1回に2つまで。confirmed を逆向きに動かす提案はチップにする（§6.5）
+    # 関心（嗜好）。1回に2つまで。嫌い・苦手の向きは、根拠の語句に否定・嫌いの言葉があるときだけ
+    # （「車がない」から「ドライブ・自転車を控える」を作った実例。車が無いことは嫌いの表明ではない）
+    changes = [c for c in args.interest_changes if c.direction == "like" or has_negative_cue(c.evidence)]
+    out.dropped += [f"interest:{c.tag}:no_negative_cue" for c in args.interest_changes if c not in changes]
+    args = args.model_copy(update={"interest_changes": changes})
+    # confirmed を逆向きに動かす提案はチップにする（§6.5）
     changes = [c for c in args.interest_changes if evidence_ok(c.evidence, user_text)]
     out.dropped += [f"interest:{c.tag}:{c.evidence}" for c in args.interest_changes if c not in changes]
     applied_tags: list[str] = []
@@ -316,7 +321,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         out.notes.append(f"{labels[c.tag]}を{'多め' if c.direction == 'like' else '控えめ'}にしました")
 
     for a in args.avoid[:MAX_INTEREST_CHANGES]:
-        if not evidence_ok(a.evidence, user_text):
+        if not evidence_ok(a.evidence, user_text) or not has_negative_cue(a.evidence):
             out.dropped.append(f"avoid:{a.tag}:{a.evidence}")
             continue
         cur = out.state.interests.get(a.tag)
@@ -415,6 +420,17 @@ INSTRUCTION_DAY_OVER = "今日の行程の時間は過ぎた。別の日を1文�
 def _short(text: str | None, n: int) -> str:
     t = (text or "").strip()
     return t if len(t) <= n else t[: n - 1] + "…"
+
+
+NEGATIVE_CUES = ("嫌", "苦手", "いらな", "要らな", "外し", "はず", "やめ", "止め", "興味な", "興味がな", "関心な",
+                 "しない", "したくな", "行かな", "避け", "控え", "不要", "なしで", "抜き", "パス", "飽き",
+                 "もういい", "十分")
+
+
+def has_negative_cue(evidence: str) -> bool:
+    """嫌い・控えるの根拠になる言葉があるか。「車がない」「時間がない」のような事実だけでは嫌いとみなさない。"""
+    t = normalize(evidence)
+    return any(c in t for c in NEGATIVE_CUES)
 
 
 def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
