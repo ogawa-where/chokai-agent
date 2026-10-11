@@ -1,0 +1,1851 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-10-11",
+  "description": "体験が参照する場所の代表点（駐車場・集合場所・登山口・施設）と地域区分。docs/21 §2.2",
+  "conventions": {
+    "confidence": "confirmed＝名称が一致する地物（OSM）か番地レベルの住所（国土地理院）の点、または名称の一致する施設に隣接（概ね300m以内）する駐車場。approximate＝大字の代表点・無名の駐車場・代わりの点で、地理院地図での目視確認が必要",
+    "municipality_code": "総務省の市区町村コード（5桁、国土地理院逆ジオコーダの muniCd）。気象庁の警報の照合に使う",
+    "zone": "summit＝山頂・稜線（御浜以上、概ね1,600m以上）／mountain＝5合目以上の山域・登山口（約1,000m以上）／foothill＝山麓の森・湿原・滝・集落／coast＝海岸・海水浴場／island＝飛島／town＝市街地・施設",
+    "attribution": "OpenStreetMap を出典とする点は © OpenStreetMap contributors（ODbL）の表示が必要"
+  },
+  "areas": [
+    {
+      "id": "kisakata_nakajimadai",
+      "name_ja": "象潟・中島台"
+    },
+    {
+      "id": "nikaho_north",
+      "name_ja": "仁賀保・金浦"
+    },
+    {
+      "id": "honjo_yurihara",
+      "name_ja": "本荘・西目・由利原"
+    },
+    {
+      "id": "hokodate_blueline",
+      "name_ja": "鉾立・ブルーライン（山上）"
+    },
+    {
+      "id": "yashima_haraigawa",
+      "name_ja": "矢島・祓川・百宅"
+    },
+    {
+      "id": "yuza",
+      "name_ja": "遊佐（吹浦・丸池様）"
+    },
+    {
+      "id": "sakata_yunodai",
+      "name_ja": "酒田・湯ノ台"
+    },
+    {
+      "id": "tobishima",
+      "name_ja": "飛島"
+    }
+  ],
+  "sites": [
+    {
+      "id": "SITE-0001",
+      "name_ja": "鉾立（象潟口5合目）",
+      "point": {
+        "lat": 39.122479,
+        "lon": 139.990725,
+        "kind": "parking"
+      },
+      "area": "hokodate_blueline",
+      "zone": "mountain",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鉾立 周辺の駐車場（無名ポリゴン）」の地物（way/567049315）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/567049315"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鉾立山荘」の地物（way/567049337）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/567049337"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町小滝）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.122479&lon=139.990725"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "鉾立山荘・鉾立展望台・鉾立ビジターセンターに隣接する駐車場（無料約300台）。OSM上は無名だが鉾立の施設群から100m以内"
+    },
+    {
+      "id": "SITE-0002",
+      "name_ja": "新山（鳥海山山頂）",
+      "point": {
+        "lat": 39.099412,
+        "lon": 140.048723,
+        "kind": "summit"
+      },
+      "area": "hokodate_blueline",
+      "zone": "summit",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鳥海山山頂(新山)」の地物（node/3740788022）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/3740788022"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.099412&lon=140.048723"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "山頂の点。行く先＝山頂そのもの。GSI地名検索では「新山」がヒットしなかった。参考値 39.0992,140.0489 と約25mで一致"
+    },
+    {
+      "id": "SITE-0003",
+      "name_ja": "七高山",
+      "point": {
+        "lat": 39.099534,
+        "lon": 140.051322,
+        "kind": "summit"
+      },
+      "area": "hokodate_blueline",
+      "zone": "summit",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「七高山」の結果（39.099534,140.051322）を採用",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E4%B8%83%E9%AB%98%E5%B1%B1"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「七高山」の地物（node/3739858525）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/3739858525"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.099534&lon=140.051322"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "GSIとOSMがほぼ同一点"
+    },
+    {
+      "id": "SITE-0004",
+      "name_ja": "中島台レクリエーションの森・獅子ヶ鼻湿原",
+      "point": {
+        "lat": 39.170836,
+        "lon": 140.024508,
+        "kind": "parking"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "foothill",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「県道58号象潟矢島線沿いの駐車場（無名ポリゴン）」の地物（way/258228120）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/258228120"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「獅子ヶ鼻湿原」の結果（天然記念物の代表点 39.158821,140.009764）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%8D%85%E5%AD%90%E3%83%B6%E9%BC%BB%E6%B9%BF%E5%8E%9F"
+        },
+        {
+          "org": "本ナレッジ",
+          "how": "15_獅子ヶ鼻湿原フィールドガイド.md の記載（駐車場・管理棟を起点に周回約5km、駐車場100台）を位置決めの根拠に使用"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 冬師）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.170836&lon=140.024508"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "中島台の駐車場（管理棟付近）と推定。OSMの駐車場ポリゴンは無名で、湿原の代表点（出つぼ付近）から北東へ約1.5km。地理院地図での目視確認が必要"
+    },
+    {
+      "id": "SITE-0005",
+      "name_ja": "御浜",
+      "point": {
+        "lat": 39.104147,
+        "lon": 140.014655,
+        "kind": "facility"
+      },
+      "area": "hokodate_blueline",
+      "zone": "summit",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「御浜小屋」の地物（way/713606173）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/713606173"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.104147&lon=140.014655"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "御浜小屋（約1,700m）。鳥海湖（39.1000,140.0166）は南へ約500m"
+    },
+    {
+      "id": "SITE-0006",
+      "name_ja": "元滝伏流水",
+      "point": {
+        "lat": 39.167419,
+        "lon": 139.948372,
+        "kind": "parking"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "foothill",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「元滝駐車場」の地物（way/374681084）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/374681084"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「元滝」の結果（39.159952,139.952501）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%85%83%E6%BB%9D"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町小滝）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.167419&lon=139.948372"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "元滝駐車場。滝（OSM 39.1615,139.9524）まで遊歩道約750m"
+    },
+    {
+      "id": "SITE-0007",
+      "name_ja": "奈曽の白滝・金峰神社",
+      "point": {
+        "lat": 39.181567,
+        "lon": 139.947145,
+        "kind": "parking"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "foothill",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「金峯神社 駐車場」の地物（way/810491390）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/810491390"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「奈曽の白滝」の地物（node/7578006017）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/7578006017"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町小滝）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.181567&lon=139.947145"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "金峯神社の駐車場。奈曽の白滝（39.1814,139.9432）まで約350m"
+    },
+    {
+      "id": "SITE-0008",
+      "name_ja": "象潟・九十九島",
+      "point": {
+        "lat": 39.216249,
+        "lon": 139.902944,
+        "kind": "facility"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "town",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「蚶満寺」の地物（node/4380187991）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/4380187991"
+        },
+        {
+          "org": "本ナレッジ",
+          "how": "08_体験アクティビティ総覧.md の記載（駐車は道の駅象潟ねむの丘の駐車場）を位置決めの根拠に使用"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.216249&lon=139.902944"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "田園に点在する島々の範囲を、周遊の目印となる蚶満寺の点で代表させた。駐車はSITE-0047（道の駅象潟、北東へ約500m）"
+    },
+    {
+      "id": "SITE-0009",
+      "name_ja": "桑ノ木台湿原",
+      "point": {
+        "lat": 39.209695,
+        "lon": 140.092656,
+        "kind": "meeting"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "foothill",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「花立（集落の点）」の地物（node/797051311）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/797051311"
+        },
+        {
+          "org": "本ナレッジ",
+          "how": "10_事業者ガイド受入体制.md の記載（林道は一般車両進入不可。貸切シャトルバスは花立クリーンハイツ発、定期便は矢島駅発着）を位置決めの根拠に使用"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 矢島町城内）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.209695&lon=140.092656"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "湿原そのもの（矢島町荒沢、標高約690m）の座標は出典で得られなかった。マイカーで行けないため、行く先＝シャトルバスの乗り場（花立クリーンハイツ）とし、その位置も特定できないので花立集落の点で代用。要・地理院地図で花立クリーンハイツを読み取り"
+    },
+    {
+      "id": "SITE-0010",
+      "name_ja": "竜ヶ原湿原",
+      "point": {
+        "lat": 39.130476,
+        "lon": 140.067275,
+        "kind": "area"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "mountain",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「竜ヶ原湿原」の結果（39.130476,140.067275）を採用",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%AB%9C%E3%83%B6%E5%8E%9F%E6%B9%BF%E5%8E%9F"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「竜ヶ原湿原」の地物（node/7669521356）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/7669521356"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 矢島町荒沢）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.130476&lon=140.067275"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "祓川駐車場・祓川ヒュッテに隣接（約150m）。標高約1,200m"
+    },
+    {
+      "id": "SITE-0011",
+      "name_ja": "法体の滝・玉田渓谷",
+      "point": {
+        "lat": 39.108109,
+        "lon": 140.154757,
+        "kind": "parking"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "foothill",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「法体の滝周辺の駐車場（無名ポリゴン）」の地物（way/172402295）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/172402295"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「法体の滝」の地物（node/529343277）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/529343277"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 鳥海町百宅）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.108109&lon=140.154757"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "法体園地の駐車場。法体の滝の点から約300m"
+    },
+    {
+      "id": "SITE-0013",
+      "name_ja": "丸池様",
+      "point": {
+        "lat": 39.072893,
+        "lon": 139.891325,
+        "kind": "area"
+      },
+      "area": "yuza",
+      "zone": "foothill",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「丸池様（viewpoint）」の地物（node/4865434525）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/4865434525"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.072893&lon=139.891325"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "池の見学点。駐車場（10台）は箕輪鮭漁業生産組合の事業用地で、すぐ隣（SITE-0045と同じ場所）"
+    },
+    {
+      "id": "SITE-0014",
+      "name_ja": "牛渡川",
+      "point": {
+        "lat": 39.072404,
+        "lon": 139.891603,
+        "kind": "area"
+      },
+      "area": "yuza",
+      "zone": "foothill",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「箕輪鮭孵化場」の地物（way/1057666153）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/1057666153"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「牛渡川」の地物（relation/18072588）の座標を採用",
+          "url": "https://www.openstreetmap.org/relation/18072588"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.072404&lon=139.891603"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "川は線なので、散策の起点となる箕輪鮭孵化場（丸池様の駐車場と同じ場所）で代表させた"
+    },
+    {
+      "id": "SITE-0015",
+      "name_ja": "胴腹滝",
+      "point": {
+        "lat": 39.041603,
+        "lon": 139.973627,
+        "kind": "area"
+      },
+      "area": "yuza",
+      "zone": "foothill",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「胴腹の滝」の地物（node/9063554086）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/9063554086"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吉出）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.041603&lon=139.973627"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "滝の点。駐車場は県道酒田遊佐線沿いで徒歩約5分（駐車場自体の座標は得られず）"
+    },
+    {
+      "id": "SITE-0016",
+      "name_ja": "釜磯海岸",
+      "point": {
+        "lat": 39.079635,
+        "lon": 139.872658,
+        "kind": "area"
+      },
+      "area": "yuza",
+      "zone": "coast",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「釜磯海水浴場」の地物（node/5021923239）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/5021923239"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「釜磯の湧水」の地物（node/9722431027）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/9722431027"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.079635&lon=139.872658"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "海水浴場の点。湧水の点は北へ約60m"
+    },
+    {
+      "id": "SITE-0017",
+      "name_ja": "一ノ滝・二ノ滝（二ノ滝渓谷）",
+      "point": {
+        "lat": 39.0548,
+        "lon": 139.990291,
+        "kind": "parking"
+      },
+      "area": "yuza",
+      "zone": "foothill",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「ニノ滝駐車場」の地物（way/954432867）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/954432867"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吉出）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.0548&lon=139.990291"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "二ノ滝駐車場（20台）。二ノ滝（39.0611,139.9892）まで往復約1時間30分"
+    },
+    {
+      "id": "SITE-0020",
+      "name_ja": "仁賀保高原",
+      "point": {
+        "lat": 39.219524,
+        "lon": 139.998032,
+        "kind": "area"
+      },
+      "area": "nikaho_north",
+      "zone": "foothill",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県にかほ市伊勢居地字太郎林1-15」の結果（大字「伊勢居地」の代表点 39.219524,139.998032）を採用",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E3%81%AB%E3%81%8B%E3%81%BB%E5%B8%82%E4%BC%8A%E5%8B%A2%E5%B1%85%E5%9C%B0%E5%AD%97%E5%A4%AA%E9%83%8E%E6%9E%971-15"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 伊勢居地）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.219524&lon=139.998032"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "ひばり荘・仁賀保高原キャンプ場の住所（伊勢居地字太郎林1-15）で検索したが大字の代表点までしか解決できなかった。土田牧場（SITE-0032）から南へ約3km。要・地理院地図でひばり荘を読み取り"
+    },
+    {
+      "id": "SITE-0021",
+      "name_ja": "鳥海高原矢島スキー場",
+      "point": {
+        "lat": 39.190576,
+        "lon": 140.092343,
+        "kind": "facility"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "foothill",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鳥海高原矢島スキー場（6番地）」の地物（node/8809596740）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/8809596740"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「隣接の駐車場」の地物（way/146846812）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/146846812"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 矢島町荒沢）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.190576&lon=140.092343"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "住所 矢島町荒沢字長保田6 とOSMの番地が一致"
+    },
+    {
+      "id": "SITE-0022",
+      "name_ja": "南由利原青少年旅行村",
+      "point": {
+        "lat": 39.24071,
+        "lon": 140.06638,
+        "kind": "facility"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "foothill",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「南由利原 青少年旅行村」の地物（way/744275389）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/744275389"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 西沢）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.24071&lon=140.06638"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "旅行村の区域の中心"
+    },
+    {
+      "id": "SITE-0023",
+      "name_ja": "竹嶋潟カヌーパーク（金浦B&G海洋センター）",
+      "point": {
+        "lat": 39.26606,
+        "lon": 139.926423,
+        "kind": "area"
+      },
+      "area": "nikaho_north",
+      "zone": "coast",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「竹島潟（水面）」の地物（way/293479517）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/293479517"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県にかほ市黒川字竹島潟8-1」の結果（大字「黒川」の代表点 39.267982,139.933228）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E3%81%AB%E3%81%8B%E3%81%BB%E5%B8%82%E9%BB%92%E5%B7%9D%E5%AD%97%E7%AB%B9%E5%B3%B6%E6%BD%9F8-1"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 黒川）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.26606&lon=139.926423"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "施設（黒川字竹島潟8-1）の点は得られず、潟の水面の中心で代用。施設は潟の岸にあり誤差は数百m以内の見込み"
+    },
+    {
+      "id": "SITE-0024",
+      "name_ja": "小砂川海岸（旧小砂川海水浴場）",
+      "point": {
+        "lat": 39.133087,
+        "lon": 139.885096,
+        "kind": "area"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "coast",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「小砂川海水浴場」の地物（node/5168634842）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/5168634842"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町小砂川）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.133087&lon=139.885096"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "旧海水浴場の点"
+    },
+    {
+      "id": "SITE-0025",
+      "name_ja": "鳥海高原花立牧場公園・花立堤",
+      "point": {
+        "lat": 39.212624,
+        "lon": 140.092377,
+        "kind": "area"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "foothill",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「花立牧場（牧草地ポリゴンの中心）」の地物（way/744275463）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/744275463"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県由利本荘市矢島町城内花立90-1」の結果（大字「矢島町城内」の代表点）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E7%9F%A2%E5%B3%B6%E7%94%BA%E5%9F%8E%E5%86%85%E8%8A%B1%E7%AB%8B90-1"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 矢島町城内）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.212624&lon=140.092377"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "住所（城内花立90-1）は番地まで解決できず、牧草地の中心で代用。ポニーランドの受付位置は未特定"
+    },
+    {
+      "id": "SITE-0026",
+      "name_ja": "西浜海水浴場・西浜コテージ村",
+      "point": {
+        "lat": 39.063401,
+        "lon": 139.870831,
+        "kind": "area"
+      },
+      "area": "yuza",
+      "zone": "coast",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「西浜海水浴場」の地物（node/5021916381）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/5021916381"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「山形県飽海郡遊佐町吹浦字西浜2-76」の結果（吹浦西浜2番地 39.062786,139.873764）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%A3%BD%E6%B5%B7%E9%83%A1%E9%81%8A%E4%BD%90%E7%94%BA%E5%90%B9%E6%B5%A6%E5%AD%97%E8%A5%BF%E6%B5%9C2-76"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.063401&lon=139.870831"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "海水浴場の点。コテージ村・あぽん西浜・十六羅漢岩は1km以内"
+    },
+    {
+      "id": "SITE-0027",
+      "name_ja": "象潟海水浴場",
+      "point": {
+        "lat": 39.206414,
+        "lon": 139.894721,
+        "kind": "area"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "coast",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「象潟海水浴場」の地物（node/5166937635）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/5166937635"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.206414&lon=139.894721"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "海水浴場の点"
+    },
+    {
+      "id": "SITE-0028",
+      "name_ja": "飛島",
+      "point": {
+        "lat": 39.184795,
+        "lon": 139.546599,
+        "kind": "meeting"
+      },
+      "area": "tobishima",
+      "zone": "island",
+      "municipality": "酒田市",
+      "municipality_code": "06204",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「とびしまマリンプラザ（勝浦港）」の地物（way/611719228）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/611719228"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「飛島」の結果（島の代表点 39.195004,139.549728）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E9%A3%9B%E5%B3%B6"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06204、大字 飛島）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.184795&lon=139.546599"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "島への到着点＝定期船が着く勝浦港のとびしまマリンプラザ"
+    },
+    {
+      "id": "SITE-0029",
+      "name_ja": "鳥海ブルーライン",
+      "point": {
+        "lat": 39.122479,
+        "lon": 139.990725,
+        "kind": "parking"
+      },
+      "area": "hokodate_blueline",
+      "zone": "mountain",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鉾立の駐車場」の地物（way/567049315）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/567049315"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鳥海ブルーライン（道路）」の地物（way/567049311）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/567049311"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町小滝）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.122479&lon=139.990725"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "道路（全長約35km）なので1点にできない。最高地点で雪の回廊・展望の中心となる鉾立駐車場（SITE-0001と同じ点）で代表させた。ドライブは象潟・吹浦の両麓から出入りする"
+    },
+    {
+      "id": "SITE-0030",
+      "name_ja": "湯ノ台口・滝の小屋",
+      "point": {
+        "lat": 39.068947,
+        "lon": 140.046223,
+        "kind": "parking"
+      },
+      "area": "sakata_yunodai",
+      "zone": "mountain",
+      "municipality": "酒田市",
+      "municipality_code": "06204",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鳥海公園青沢線終点付近の駐車場（無名ポリゴン）」の地物（way/833117561）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/833117561"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「滝ノ小屋」の地物（way/954237786）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/954237786"
+        },
+        {
+          "org": "本ナレッジ",
+          "how": "10_事業者ガイド受入体制.md の記載（車道終点に45台、手前約300mに75台。終点から滝の小屋まで徒歩約20分）を位置決めの根拠に使用"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06204、大字 −）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.068947&lon=140.046223"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "車道終点の駐車場と推定（OSMの駐車場は2面あり、滝ノ小屋に近い方を採用、小屋まで約500m）。無名のため approximate"
+    },
+    {
+      "id": "SITE-0031",
+      "name_ja": "象潟新産業支援センター「しまのま」",
+      "point": {
+        "lat": 39.203869,
+        "lon": 139.907196,
+        "kind": "meeting"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "town",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県にかほ市象潟町字浜ノ田5-1」の結果（象潟町浜ノ田5番地）を採用",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E3%81%AB%E3%81%8B%E3%81%BB%E5%B8%82%E8%B1%A1%E6%BD%9F%E7%94%BA%E5%AD%97%E6%B5%9C%E3%83%8E%E7%94%B05-1"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.203869&lon=139.907196"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "株式会社ロンドの体験の集合場所。番地レベルで解決"
+    },
+    {
+      "id": "SITE-0032",
+      "name_ja": "土田牧場",
+      "point": {
+        "lat": 39.245719,
+        "lon": 140.012283,
+        "kind": "facility"
+      },
+      "area": "nikaho_north",
+      "zone": "foothill",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「土田牧場」の地物（way/1210503485）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/1210503485"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県にかほ市馬場字冬師山4-6」の結果（大字「馬場」の代表点 39.240726,139.999893）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E3%81%AB%E3%81%8B%E3%81%BB%E5%B8%82%E9%A6%AC%E5%A0%B4%E5%AD%97%E5%86%AC%E5%B8%AB%E5%B1%B14-6"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 馬場）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.245719&lon=140.012283"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "仁賀保高原の上の牧場"
+    },
+    {
+      "id": "SITE-0033",
+      "name_ja": "ゆり高原ホースパーク",
+      "point": {
+        "lat": 39.283955,
+        "lon": 140.079178,
+        "kind": "facility"
+      },
+      "area": "honjo_yurihara",
+      "zone": "foothill",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県由利本荘市黒沢字東由利原4-1」の結果（大字「黒沢」の代表点 39.283955,140.079178）を採用",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E9%BB%92%E6%B2%A2%E5%AD%97%E6%9D%B1%E7%94%B1%E5%88%A9%E5%8E%9F4-1"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 黒沢）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.283955&lon=140.079178"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "住所は大字（黒沢）までしか解決できず、OSMにも施設名が無かった。施設は東由利原の高原上にあり、数km ずれている可能性がある。要・地理院地図で読み取り"
+    },
+    {
+      "id": "SITE-0034",
+      "name_ja": "ハーブワールドAKITA",
+      "point": {
+        "lat": 39.35775,
+        "lon": 140.011994,
+        "kind": "facility"
+      },
+      "area": "honjo_yurihara",
+      "zone": "town",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「ハーブワールドAKITA」の地物（way/756263536）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/756263536"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県由利本荘市西目町沼田字新道下490-5」の結果（大字「西目町沼田」の代表点）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E8%A5%BF%E7%9B%AE%E7%94%BA%E6%B2%BC%E7%94%B0%E5%AD%97%E6%96%B0%E9%81%93%E4%B8%8B490-5"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 西目町沼田）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.35775&lon=140.011994"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "OSMの所在（新道下）が住所の字と一致"
+    },
+    {
+      "id": "SITE-0035",
+      "name_ja": "四季の森 しらい自然館",
+      "point": {
+        "lat": 39.03792,
+        "lon": 139.955322,
+        "kind": "facility"
+      },
+      "area": "yuza",
+      "zone": "town",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「四季の森 しらい自然館」の地物（node/9057685622）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/9057685622"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「山形県飽海郡遊佐町白井新田字見晴野21」の結果（大字「白井新田」の代表点 39.040924,139.948944）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%A3%BD%E6%B5%B7%E9%83%A1%E9%81%8A%E4%BD%90%E7%94%BA%E7%99%BD%E4%BA%95%E6%96%B0%E7%94%B0%E5%AD%97%E8%A6%8B%E6%99%B4%E9%87%8E21"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 白井新田）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.03792&lon=139.955322"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "宿泊・そば打ち体験の施設"
+    },
+    {
+      "id": "SITE-0036",
+      "name_ja": "天寿酒造",
+      "point": {
+        "lat": 39.23111,
+        "lon": 140.136734,
+        "kind": "facility"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "town",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県由利本荘市矢島町城内字八森下117」の結果（矢島町城内八森下117番地）を採用",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E7%9F%A2%E5%B3%B6%E7%94%BA%E5%9F%8E%E5%86%85%E5%AD%97%E5%85%AB%E6%A3%AE%E4%B8%8B117"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 矢島町城内）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.23111&lon=140.136734"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "番地レベルで解決（住所は operators の記載）"
+    },
+    {
+      "id": "SITE-0037",
+      "name_ja": "鳥海山国際禅堂（高建寺）",
+      "point": {
+        "lat": 39.253391,
+        "lon": 140.166122,
+        "kind": "facility"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "town",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県由利本荘市矢島町立石字上野120」の結果（大字「矢島町立石」の代表点 39.253391,140.166122）を採用",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E7%9F%A2%E5%B3%B6%E7%94%BA%E7%AB%8B%E7%9F%B3%E5%AD%97%E4%B8%8A%E9%87%8E120"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 矢島町立石）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.253391&lon=140.166122"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "住所は大字（立石）までしか解決できず、OSMにも寺名が無かった。要・地理院地図で読み取り"
+    },
+    {
+      "id": "SITE-0038",
+      "name_ja": "杉沢熊野神社",
+      "point": {
+        "lat": 39.021664,
+        "lon": 139.99161,
+        "kind": "area"
+      },
+      "area": "yuza",
+      "zone": "foothill",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「山形県飽海郡遊佐町杉沢」の結果（大字「杉沢」の代表点 39.021664,139.991608）を採用",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%A3%BD%E6%B5%B7%E9%83%A1%E9%81%8A%E4%BD%90%E7%94%BA%E6%9D%89%E6%B2%A2"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「杉沢（地区の点）」の地物（node/8658014798）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/8658014798"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 杉沢）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.021664&lon=139.99161"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "神社そのものの点は得られず、杉沢地区の点で代用（GSI・OSMが一致）。杉沢比山の会場"
+    },
+    {
+      "id": "SITE-0039",
+      "name_ja": "金峰神社 土舞台（小滝）",
+      "point": {
+        "lat": 39.181531,
+        "lon": 139.942148,
+        "kind": "facility"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "foothill",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「金峯神社」の地物（way/810491343）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/810491343"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町小滝）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.181531&lon=139.942148"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "境内の土舞台。駐車はSITE-0007と共通"
+    },
+    {
+      "id": "SITE-0040",
+      "name_ja": "十六羅漢岩",
+      "point": {
+        "lat": 39.073403,
+        "lon": 139.868125,
+        "kind": "area"
+      },
+      "area": "yuza",
+      "zone": "coast",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「十六羅漢（viewpoint）」の地物（node/6698541468）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/6698541468"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.073403&lon=139.868125"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "海岸の岩群の見学点"
+    },
+    {
+      "id": "SITE-0041",
+      "name_ja": "旧青山本邸",
+      "point": {
+        "lat": 38.999815,
+        "lon": 139.849623,
+        "kind": "facility"
+      },
+      "area": "yuza",
+      "zone": "town",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「旧青山本邸」の地物（way/1028270186）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/1028270186"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「山形県飽海郡遊佐町比子字青塚155」の結果（比子青塚155番地 38.999256,139.849182）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%A3%BD%E6%B5%B7%E9%83%A1%E9%81%8A%E4%BD%90%E7%94%BA%E6%AF%94%E5%AD%90%E5%AD%97%E9%9D%92%E5%A1%9A155"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 比子）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=38.999815&lon=139.849623"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "GSI番地とOSM建物が約70mで一致"
+    },
+    {
+      "id": "SITE-0042",
+      "name_ja": "遊佐町歴史民俗学習館",
+      "point": {
+        "lat": 39.056335,
+        "lon": 139.885391,
+        "kind": "facility"
+      },
+      "area": "yuza",
+      "zone": "town",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「山形県飽海郡遊佐町菅里字菅野7-1」の結果（菅里菅野7番地）を採用",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%A3%BD%E6%B5%B7%E9%83%A1%E9%81%8A%E4%BD%90%E7%94%BA%E8%8F%85%E9%87%8C%E5%AD%97%E8%8F%85%E9%87%8E7-1"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 菅里）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.056335&lon=139.885391"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "番地レベルで解決"
+    },
+    {
+      "id": "SITE-0043",
+      "name_ja": "猛禽類保護センター（鳥海イヌワシみらい館）",
+      "point": {
+        "lat": 39.032812,
+        "lon": 140.029912,
+        "kind": "facility"
+      },
+      "area": "sakata_yunodai",
+      "zone": "foothill",
+      "municipality": "酒田市",
+      "municipality_code": "06204",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「猛禽類保護センター 鳥海イヌワシみらい館」の地物（way/1028607475）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/1028607475"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「山形県酒田市草津字湯ノ台71-1」の結果（大字「草津」の代表点 39.017262,140.033417）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%85%92%E7%94%B0%E5%B8%82%E8%8D%89%E6%B4%A5%E5%AD%97%E6%B9%AF%E3%83%8E%E5%8F%B071-1"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06204、大字 −）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.032812&lon=140.029912"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "湯の台温泉 鳥海山荘の近く（約300m）。山麓の施設"
+    },
+    {
+      "id": "SITE-0044",
+      "name_ja": "鉾立ビジターセンター",
+      "point": {
+        "lat": 39.122786,
+        "lon": 139.990884,
+        "kind": "facility"
+      },
+      "area": "hokodate_blueline",
+      "zone": "mountain",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鉾立ビジターセンター」の地物（way/567049330）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/567049330"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町小滝）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.122786&lon=139.990884"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "鉾立駐車場に隣接"
+    },
+    {
+      "id": "SITE-0045",
+      "name_ja": "月光川水系のサケ採捕場",
+      "point": {
+        "lat": 39.072404,
+        "lon": 139.891603,
+        "kind": "facility"
+      },
+      "area": "yuza",
+      "zone": "foothill",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「箕輪鮭孵化場」の地物（way/1057666153）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/1057666153"
+        },
+        {
+          "org": "本ナレッジ",
+          "how": "08_体験アクティビティ総覧.md の記載（箕輪採捕場（牛渡川）・枡川採捕場（滝淵川）・高瀬川採捕場）を位置決めの根拠に使用"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.072404&lon=139.891603"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "3か所のうち、丸池様・牛渡川と組み合わせやすい箕輪採捕場（牛渡川）で代表させた。枡川・高瀬川の採捕場は別の場所"
+    },
+    {
+      "id": "SITE-0046",
+      "name_ja": "鳥海温泉保養センター あぽん西浜",
+      "point": {
+        "lat": 39.06606,
+        "lon": 139.874735,
+        "kind": "facility"
+      },
+      "area": "yuza",
+      "zone": "town",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鳥海温泉保養センター;あぽん西浜」の地物（way/683725624）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/683725624"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「山形県飽海郡遊佐町吹浦字西浜2-70」の結果（吹浦西浜2番地）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%A3%BD%E6%B5%B7%E9%83%A1%E9%81%8A%E4%BD%90%E7%94%BA%E5%90%B9%E6%B5%A6%E5%AD%97%E8%A5%BF%E6%B5%9C2-70"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.06606&lon=139.874735"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "西浜の海沿いの温泉施設"
+    },
+    {
+      "id": "SITE-0047",
+      "name_ja": "道の駅象潟「ねむの丘」",
+      "point": {
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "kind": "facility"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "town",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「道の駅象潟」の地物（way/435104755）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/435104755"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県にかほ市象潟町字大塩越73-1」の結果（象潟町大塩越73番地 39.219864,139.89949）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E3%81%AB%E3%81%8B%E3%81%BB%E5%B8%82%E8%B1%A1%E6%BD%9F%E7%94%BA%E5%AD%97%E5%A4%A7%E5%A1%A9%E8%B6%8A73-1"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.220182&lon=139.900623"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "GSI番地とOSMが約100mで一致"
+    },
+    {
+      "id": "SITE-0048",
+      "name_ja": "祓川（矢島口5合目）",
+      "point": {
+        "lat": 39.131572,
+        "lon": 140.068743,
+        "kind": "parking"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "mountain",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「祓川の駐車場（無名ポリゴン）」の地物（way/370050341）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/370050341"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「祓川ヒュッテ」の地物（way/370073046）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/370073046"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 矢島町荒沢）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.131572&lon=140.068743"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "祓川ヒュッテから約170mの駐車場。北東約350mに別の駐車場（way/370050340）もある"
+    },
+    {
+      "id": "SITE-0049",
+      "name_ja": "法体園地",
+      "point": {
+        "lat": 39.108701,
+        "lon": 140.155343,
+        "kind": "facility"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "foothill",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「法体園地キャンプ場」の地物（node/7782771185）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/7782771185"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 鳥海町百宅）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.108701&lon=140.155343"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "園地・キャンプ場の点。駐車場（SITE-0011の点）から約80m"
+    },
+    {
+      "id": "SITE-0050",
+      "name_ja": "ニカホアウトドアベース／mont-bellにかほ店",
+      "point": {
+        "lat": 39.221335,
+        "lon": 139.901195,
+        "kind": "meeting"
+      },
+      "area": "kisakata_nakajimadai",
+      "zone": "town",
+      "municipality": "にかほ市",
+      "municipality_code": "05214",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「モンベル（にかほ市）」の地物（node/12019362263）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/12019362263"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県にかほ市象潟町字大塩越73-2」の結果（象潟町大塩越73番地 39.219864,139.89949）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E3%81%AB%E3%81%8B%E3%81%BB%E5%B8%82%E8%B1%A1%E6%BD%9F%E7%94%BA%E5%AD%97%E5%A4%A7%E5%A1%A9%E8%B6%8A73-2"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05214、大字 象潟町）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.221335&lon=139.901195"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "集合はmont-bellにかほ店。道の駅象潟に隣接（条例の位置は大塩越73番地2）"
+    },
+    {
+      "id": "SITE-0051",
+      "name_ja": "ボートプラザ アクアパル",
+      "point": {
+        "lat": 39.392562,
+        "lon": 140.038719,
+        "kind": "facility"
+      },
+      "area": "honjo_yurihara",
+      "zone": "town",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「ボートプラザ アクアパル」の地物（way/283924768）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/283924768"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県由利本荘市北裏地54-1」の結果（大字「北裏地」の代表点 39.392673,140.038284）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E5%8C%97%E8%A3%8F%E5%9C%B054-1"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 北裏地）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.392562&lon=140.038719"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "本荘市街の子吉川沿い。鳥海山麓から北へ離れている（矢島から約20km）"
+    },
+    {
+      "id": "SITE-0052",
+      "name_ja": "森子大物忌神社",
+      "point": {
+        "lat": 39.305962,
+        "lon": 140.095268,
+        "kind": "facility"
+      },
+      "area": "honjo_yurihara",
+      "zone": "foothill",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「森子大物忌神社」の地物（way/863038785）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/863038785"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県由利本荘市森子」の結果（大字「森子」の代表点 39.31205,140.095581）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E6%A3%AE%E5%AD%90"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 森子）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.305962&lon=140.095268"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "社殿の点。300段の参道と滝沢口登拝道の起点"
+    },
+    {
+      "id": "SITE-0053",
+      "name_ja": "由利本荘市矢島町（矢島カップ会場）",
+      "point": {
+        "lat": 39.230359,
+        "lon": 140.138774,
+        "kind": "meeting"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "town",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「矢島駅」の地物（way/171760824）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/171760824"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「秋田県由利本荘市矢島町七日町」の結果（矢島町七日町の代表点 39.229473,140.140518）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E7%9F%A2%E5%B3%B6%E7%94%BA%E4%B8%83%E6%97%A5%E7%94%BA"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 05210、大字 矢島町七日町）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.230359&lon=140.138774"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "approximate",
+      "note": "大会のコースは矢島市街〜花立〜祓川にまたがるため、矢島の町の中心（由利高原鉄道 矢島駅）で代表させた。受付・スタートの位置は年ごとに要確認"
+    },
+    {
+      "id": "SITE-0054",
+      "name_ja": "ゆざっとプラザ（JR遊佐駅）",
+      "point": {
+        "lat": 39.015946,
+        "lon": 139.905369,
+        "kind": "facility"
+      },
+      "area": "yuza",
+      "zone": "town",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「遊佐駅」の地物（way/380984151）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/380984151"
+        },
+        {
+          "org": "国土地理院",
+          "how": "地名検索API「山形県飽海郡遊佐町遊佐字石田19-18」の結果（遊佐石田19番地 39.016178,139.904861）と照合（数百m〜1km台で整合）",
+          "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%A3%BD%E6%B5%B7%E9%83%A1%E9%81%8A%E4%BD%90%E7%94%BA%E9%81%8A%E4%BD%90%E5%AD%97%E7%9F%B3%E7%94%B019-18"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 遊佐）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.015946&lon=139.905369"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "JR遊佐駅1階"
+    },
+    {
+      "id": "SITE-0055",
+      "name_ja": "鳥海温泉 遊楽里",
+      "point": {
+        "lat": 39.066578,
+        "lon": 139.874936,
+        "kind": "facility"
+      },
+      "area": "yuza",
+      "zone": "town",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鳥海温泉 遊楽里 (ゆらり)」の地物（node/4880144022）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/4880144022"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.066578&lon=139.874936"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "吹浦西浜の宿泊施設"
+    },
+    {
+      "id": "SITE-0056",
+      "name_ja": "御室（山頂大物忌神社・御室参籠所）",
+      "point": {
+        "lat": 39.097704,
+        "lon": 140.048707,
+        "kind": "facility"
+      },
+      "area": "hokodate_blueline",
+      "zone": "summit",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「鳥海山大物忌神社（山頂の社殿）」の地物（way/370068010）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/370068010"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.097704&lon=140.048707"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "新山の南直下の御室。新山の点から約190m"
+    },
+    {
+      "id": "SITE-0057",
+      "name_ja": "河原宿・あざみ坂（湯ノ台口中腹）",
+      "point": {
+        "lat": 39.077999,
+        "lon": 140.033669,
+        "kind": "area"
+      },
+      "area": "sakata_yunodai",
+      "zone": "mountain",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「河原宿（ele 1540）」の地物（node/755340728）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/755340728"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「旧 河原宿小屋」の地物（way/954237788）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/954237788"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.077999&lon=140.033669"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "湯ノ台口ルート上の河原宿（約1,550m）。象潟口側にも同名の点（39.1028,140.0037）があり取り違え注意。あざみ坂はこの上（〜伏拝岳）"
+    },
+    {
+      "id": "SITE-0058",
+      "name_ja": "大平（吹浦口）",
+      "point": {
+        "lat": 39.106777,
+        "lon": 139.977012,
+        "kind": "parking"
+      },
+      "area": "yuza",
+      "zone": "mountain",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「大平の駐車場（無名ポリゴン）」の地物（way/567049341）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/567049341"
+        },
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「大平山荘」の地物（way/567049342）の座標を採用",
+          "url": "https://www.openstreetmap.org/way/567049342"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吹浦）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.106777&lon=139.977012"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "大平山荘から約50mの駐車場（吹浦口登山口）。ブルーライン沿いで、鉾立とは約1.9km"
+    },
+    {
+      "id": "SITE-0059",
+      "name_ja": "農林漁業体験実習館さんゆう（遊佐町吉出）",
+      "point": {
+        "lat": 39.039925,
+        "lon": 139.994394,
+        "kind": "facility"
+      },
+      "area": "yuza",
+      "zone": "foothill",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "Nominatim/Overpass で「農村漁業体験実習館「さんゆう」」の地物（node/9271987362）の座標を採用",
+          "url": "https://www.openstreetmap.org/node/9271987362"
+        },
+        {
+          "org": "国土地理院",
+          "how": "逆ジオコーダで市町村を確認（市区町村コード 06461、大字 吉出）",
+          "url": "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=39.039925&lon=139.994394"
+        }
+      ],
+      "verified_at": "2026-10-11",
+      "confidence": "confirmed",
+      "note": "スノーシュー等の集合場所。酒田遊佐線沿い"
+    }
+  ]
+}

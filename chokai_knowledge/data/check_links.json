@@ -312,6 +312,16 @@
       "http_status": 200,
       "note": "09編 N09-54。SVC-0006",
       "verified_at": "2026-10-11"
+    },
+    {
+      "id": "haraigawa_hut_calendar",
+      "label": "祓川ヒュッテ 令和8年 宿直カレンダー（由利本荘市）",
+      "url": "https://www.city.yurihonjo.lg.jp/_res/projects/default_project/_page_/001/003/971/2026haraikawacalendar.pdf",
+      "org": "由利本荘市",
+      "kind": "other",
+      "verified_at": "2026-10-11",
+      "http_status": 200,
+      "note": "GATE-FAC-5 の確認先。05編・10編に記載"
     }
   ]
 }
