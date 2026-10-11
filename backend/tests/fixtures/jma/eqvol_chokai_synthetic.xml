@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 合成の見本（実データではない）。鳥海山に火口周辺警報が出た場合のフィード。構造は eqvol_l.xml（実データ）と同じ -->
+<feed xmlns="http://www.w3.org/2005/Atom" lang="ja">
+<title>高頻度（地震火山）</title>
+<id>urn:uuid:00000000-0000-0000-0000-000000000000</id>
+<updated>2026-10-11T08:00:00+09:00</updated>
+<entry>
+<title>噴火警報・予報</title>
+<id>https://www.data.jma.go.jp/developer/xml/data/20261011000000_0_VFVO50_040000.xml</id>
+<updated>2026-10-10T23:00:00Z</updated>
+<author><name>仙台管区気象台</name></author>
+<link type="application/xml" href="https://www.data.jma.go.jp/developer/xml/data/20261011000000_0_VFVO50_040000.xml"/>
+<content type="text">【火山名  鳥海山  噴火警報（火口周辺）】＜鳥海山に火口周辺警報（噴火警戒レベル２、火口周辺規制）を発表＞
+　鳥海山では、火山活動が高まっています。</content>
+</entry>
+<entry>
+<title>火山の状況に関する解説情報</title>
+<id>https://www.data.jma.go.jp/developer/xml/data/20261009000000_0_VFVO51_040000.xml</id>
+<updated>2026-10-09T00:00:00Z</updated>
+<author><name>仙台管区気象台</name></author>
+<link type="application/xml" href="https://www.data.jma.go.jp/developer/xml/data/20261009000000_0_VFVO51_040000.xml"/>
+<content type="text">【火山名  鳥海山  火山の状況に関する解説情報】＜噴火警戒レベル１（活火山であることに留意）が継続＞
+　鳥海山では、火山性地震が増加しています。</content>
+</entry>
+</feed>
