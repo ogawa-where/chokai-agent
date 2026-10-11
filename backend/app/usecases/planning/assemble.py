@@ -68,6 +68,7 @@ class AssembleResult:
     dropped_pins: list[str]
     rain_by_area: dict[str, bool]
     winter_road_closed: bool
+    search_areas: list[str] = field(default_factory=list)  # 組んだ地域（固定・地域の指定で絞ったもの）
 
 
 def area_pref(ctx: PlanContext, area: str) -> str:
@@ -279,6 +280,33 @@ def _augment(items: list[Item], seconds: list[tuple[float, Evaluated]], ctx: Pla
     return out if added else None
 
 
+MORNING_TOLERANCE = 0.02  # ［仮説］午前が空きのプランを、これ以内の点差の「午前が埋まった組」に替える
+
+
+def _morning_empty(plan: Assembled, ctx: PlanContext) -> bool:
+    """午前の枠が空き（自由時間）。今日の計画で午前が過ぎていれば空きとは数えない。"""
+    return 0 not in ctx.passed and not any(it.act for it in plan.items if it.start == 0)
+
+
+def _fill_morning(chosen: Assembled, key: tuple, ranked: list[tuple[tuple, Assembled]], ctx: PlanContext,
+                  verify_fn) -> Assembled | None:
+    """午前が空きのプランより、同じ地域・同じ好みの一致で、点がほぼ同じ（MORNING_TOLERANCE 以内）の
+    「午前が埋まった組」があればそれを採る（例: 体験を午後から午前に移せる）。無ければ None（空きのまま）。
+
+    午前が空きで昼・午後に体験があると、カードの1枚目が「自由時間」になって何も無い日に見える（§13.5）。
+    """
+    for k, plan in ranked:
+        if plan.area != chosen.area or k[0] != key[0] or k[1] != key[1]:
+            continue
+        if -k[2] < -key[2] - MORNING_TOLERANCE:
+            break  # 点の高い順に並んでいるので、ここから先は差が大きい
+        if _morning_empty(plan, ctx):  # 固定は、どの組も守っている（_enumerate）
+            continue
+        if not verify_fn(plan, ctx):
+            return plan
+    return None
+
+
 def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[str],
              verify_fn) -> AssembleResult:
     from app.usecases.planning.context import SLOT_NAMES
@@ -347,13 +375,16 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
 
     ranked.sort(key=lambda x: (x[0][0], x[0][1], x[0][2], x[1].area, x[0][3]))
     chosen: Assembled | None = None
-    for _, plan in ranked:
+    chosen_key: tuple | None = None
+    for key, plan in ranked:
         if not verify_fn(plan, ctx):
-            chosen = plan
+            chosen, chosen_key = plan, key
             break
+    if chosen is not None and _morning_empty(chosen, ctx):
+        chosen = _fill_morning(chosen, chosen_key, ranked, ctx, verify_fn) or chosen
     mode = chosen.mode if chosen else (_mode_for(ctx, search_areas[0]) if search_areas else "fair")
     other = any(ok for a, ok in best_per_area.items() if chosen is None or a != chosen.area)
     return AssembleResult(
         plan=chosen, evals=evaluator.all(mode), other_area_ok=other, dropped_pins=dropped,
-        rain_by_area=rain_by_area, winter_road_closed=blueline_closed(ctx),
+        rain_by_area=rain_by_area, winter_road_closed=blueline_closed(ctx), search_areas=search_areas,
     )

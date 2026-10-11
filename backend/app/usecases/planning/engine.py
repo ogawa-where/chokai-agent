@@ -80,6 +80,29 @@ def _today_over(now: datetime, data: PlanningData) -> bool:
     return _day_over(probe, now, data)
 
 
+def has_weak_member(st: PlanState) -> bool:
+    """75歳以上の方か、未就学の子どもがいる（要件 §7.4「一番弱い人に合わせる」）。"""
+    c = st.conditions
+    return bool(c.has_75plus.value) or c.youngest.value == "preschool"
+
+
+def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None:
+    """体力が既定値（default）のままなら、一番弱い人に合わせて「らく」を推定（inferred）にする。
+
+    利用者が選んだ体力（confirmed）・LLM が推定した体力は上書きしない。同行者の条件を外して弱い人が
+    いなくなったら、この規則で付けた「らく（推定）」を既定の「ふつう」に戻す（前の状態で弱い人がいて、
+    体力が「らく（推定）」のままのときだけ）。
+    """
+    e = st.conditions.effort
+    if has_weak_member(st):
+        if e.status == "default":
+            e.value, e.status = "easy", "inferred"
+    elif before is not None and has_weak_member(before) and e.status == "inferred" and e.value == "easy" \
+            and before.conditions.effort.status in ("default", "inferred") \
+            and before.conditions.effort.value in ("easy", "normal"):
+        e.value, e.status = "normal", "default"
+
+
 def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
          action: PlanAction | None = None, data: PlanningData | None = None) -> PlanPayload:
     """状態（と操作）からプランを組む。"""
@@ -92,13 +115,16 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         cur_area = None
         if not _needs_date(state, today) and not _day_over(state, now, data):
             # 固定・「ほかの地域で」・変化の1行は、操作の前のプランの枠・地域を見る
-            _, before = _assemble(state, now, weather, data)
+            prev = state.model_copy(deep=True)
+            apply_weakest_member(prev)  # 前の応答と同じ条件で組む（前の応答で推定した体力）
+            _, before = _assemble(prev, now, weather, data)
             if before.plan:
                 cur_area = before.plan.area
                 cur_slots = slot_map(before.plan.items)
         result = apply_action(state, action, today=today, data=data, current_area=cur_area,
                               current_slots=cur_slots)
     st = result.state
+    apply_weakest_member(st, state)
 
     if _needs_date(st, today):
         past = st.conditions.visit_date.value is not None

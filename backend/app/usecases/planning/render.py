@@ -264,6 +264,7 @@ def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted:
 def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str]) -> list[Excluded]:
     """入れなかった体験（判定で除外したもの）を、嗜好の点の高い順に最大5件。"""
     evals = res.evals
+    focus = set(res.search_areas) if res.search_areas and set(res.search_areas) != set(ctx.data.areas) else set()
     rows = []
     for aid, ev in evals.items():
         a = ev.act
@@ -271,10 +272,12 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str]) -> l
             continue
         fs, _ = season_fit(a, ctx.day)
         near = 0.0 if ev.block.rule.id in ("PLAN-SEASON", "PLAN-SEASON-UNKNOWN", "PLAN-EXPIRED") else 0.3
-        rows.append((-(interest_fit(a, ctx) + 0.5 * fs + near), aid, ev))
-    rows.sort(key=lambda x: (x[0], x[1]))
+        # 地域を絞って組んだとき（「飛島で」など）は、その地域の体験の理由を先に出す（§13.5）
+        other = 1 if focus and ctx.data.site_of(a).area not in focus else 0
+        rows.append((other, -(interest_fit(a, ctx) + 0.5 * fs + near), aid, ev))
+    rows.sort(key=lambda x: (x[0], x[1], x[2]))
     out = []
-    for _, aid, ev in rows[:5]:
+    for _, _, aid, ev in rows[:5]:
         a = ev.act
         h = ev.block
         text = h.text_what
@@ -445,7 +448,12 @@ def notes(res: AssembleResult, ctx: PlanContext) -> list[str]:
         a = ctx.data.activities.get(aid)
         out.append(f"固定していた「{a.title if a else aid}」は、今の条件では入れられないため外しました")
     if res.plan is None:
-        out.append("この条件で組める体験が見つかりませんでした。条件を変えてお試しください")
+        if res.search_areas and set(res.search_areas) != set(ctx.data.areas):
+            names = "・".join(ctx.data.areas[a] for a in res.search_areas)
+            out.append(f"{names}では、この条件で組める体験が見つかりませんでした。"
+                       "入れなかった理由を確認するか、ほかの地域を選んでください")
+        else:
+            out.append("この条件で組める体験が見つかりませんでした。条件を変えてお試しください")
     return out
 
 
