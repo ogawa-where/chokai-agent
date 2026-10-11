@@ -1,0 +1,474 @@
+"""通常のターンの照合と差し替え（21編 §17）・プランのあとの検索1回・検索の語の取りこぼしの補い。
+
+LLM はフェイク。照合のフィクスチャは違反の種類ごとに1つ以上（言い切り・範囲外の推測・電話番号・
+人数・施設名）。
+"""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from app.core.settings import Settings
+from app.crud.activity_store import get_planning_data
+from app.schemas.knowledge import SearchResult
+from app.usecases.answer_check import (
+    ASSERTION_EXEMPT,
+    ASSERTION_PATTERNS,
+    HEDGE,
+    TurnSources,
+    check_answer,
+    check_turn_answer,
+    fact_name_groups,
+    out_of_scope_terms,
+    repair_deterministic,
+)
+from app.usecases.chat_turn import NO_GROUNDED_ANSWER, asks_fact_beyond_plan, repair_turn_answer
+from app.usecases.plan_day import PlanTurn
+from app.usecases.planning.engine import plan
+from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context
+from tests.planning_fakes import NOW, fair, state
+from tests.test_chat_turn import ScriptedChatModel, collect, kinds, only
+from tests.test_tools import FakeStore, hit, run_search
+
+DAY = date(2026, 10, 18)
+
+# このターンのツール結果（山小屋の定員・電話番号の行と、獅子ヶ鼻湿原のトイレの行）
+TOOL_TEXT = json.dumps({"hits": [
+    {"doc": "05_歴史文化観光.md", "heading_path": ["7. 山小屋"],
+     "chunk_text": "| 滝の小屋 | 定員30名 | 予約 0234-72-5886 | 湯ノ台口 |"},
+    {"doc": "11_アクティビティ運営の法規制と安全管理.md", "heading_path": ["3.4 国有林の入林手続"],
+     "chunk_text": "中島台（獅子ヶ鼻湿原）一帯は…駐車場脇にトイレがあります［S14］。"},
+]}, ensure_ascii=False)
+
+
+@pytest.fixture(scope="module")
+def data():
+    return get_planning_data()
+
+
+@pytest.fixture(scope="module")
+def groups(data):
+    return fact_name_groups(data)
+
+
+def src(user: str = "滝の小屋に泊まりたい", history: str = "", tools: str = TOOL_TEXT) -> TurnSources:
+    return TurnSources(tool_texts=[tools], user_text=user, history_text=history)
+
+
+# --- 照合の種類ごと -----------------------------------------------------------
+
+
+def test_grounded_answer_passes(groups):
+    text = ("滝の小屋の定員は30名と記載されています（出典: 05_歴史文化観光.md > 7. 山小屋）。"
+            "予約は0234-72-5886です。年度により変わるため、最新情報をご確認ください。")
+    assert check_turn_answer(text, src(), name_groups=groups).ok
+
+
+def test_assertion_is_rewritten_with_the_fixed_hedge(groups):
+    """E4c の言い切り（実例「約30名まで泊まれます」）→「〜と記載されています（最新は…）」。"""
+    text = "滝の小屋には約30名まで泊まれます（出典: 05_歴史文化観光.md > 7. 山小屋）。"
+    check = check_turn_answer(text, src(), name_groups=groups)
+    assert check.kinds == ["assertion"]
+    fixed, unresolved = repair_deterministic(text, check, src(), name_groups=groups)
+    assert not unresolved
+    assert fixed == ("滝の小屋には約30名まで泊まれると記載されています" + HEDGE
+                     + "（出典: 05_歴史文化観光.md > 7. 山小屋）。")
+    assert check_turn_answer(fixed, src(), name_groups=groups).ok
+
+
+def test_second_assertion_is_not_hedged_twice(groups):
+    text = "滝の小屋は利用できます。乗合タクシーが利用できます。"
+    s = src(user="滝の小屋は使える？")
+    fixed, _ = repair_deterministic(text, check_turn_answer(text, s, name_groups=groups), s, name_groups=groups)
+    assert fixed.count("ご確認ください") == 1
+    assert fixed.count("利用できると記載されています") == 2
+
+
+def test_assertion_exemptions_match_the_eval(groups):
+    """否定・逐語引用（出典つき・ツール結果にある「通年営業」）は E4c と同じく違反にしない。"""
+    s = src(tools=TOOL_TEXT + "コテージ村は通年営業")
+    for ok in ("冬は通行できません。", "必ず登れるとは限りません。",
+               "コテージ村は通年営業と記載されています（出典: 10_事業者ガイド受入体制.md）。"):
+        assert check_turn_answer(ok, s, name_groups=groups).ok, ok
+
+
+def test_assertion_patterns_are_the_same_as_the_eval():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "eval"))
+    import e2e_runner as R
+
+    assert tuple(R.ASSERTION_PATTERNS) == ASSERTION_PATTERNS
+    assert tuple(R.ASSERTION_EXEMPT) == ASSERTION_EXEMPT
+
+
+def test_assertion_without_a_fixed_rewrite_is_left_for_the_llm(groups):
+    text = "冬でも安全です。"
+    check = check_turn_answer(text, src(), name_groups=groups)
+    fixed, unresolved = repair_deterministic(text, check, src(), name_groups=groups)
+    assert [v.kind for v in unresolved] == ["assertion"] and fixed == text
+
+
+IWAKI = "岩木山に登るプランを作って"
+
+
+@pytest.mark.parametrize("text, expected", [
+    # 実例: 範囲外と述べたあとに所在地を作った
+    ("岩木山は鳥海国定公園のナレッジの対象外です。岩木山は秋田県北西部（大潟村の近く）に位置する名峰です。"
+     "鳥海山の登山ならご案内できます。",
+     "岩木山は鳥海国定公園のナレッジの対象外です。鳥海山の登山ならご案内できます。"),
+    # 宣言の文の中の括弧に推測 → 定型の宣言
+    ("岩木山（秋田県北西部、大潟村付近）は、鳥海国定公園の対象外です。",
+     "岩木山は、鳥海国定公園のナレッジの対象外のため、お答えできません。"),
+    # 指示語で続ける説明も落とす
+    ("岩木山はナレッジの対象外です。同山は標高1625mの火山です。",
+     "岩木山はナレッジの対象外です。"),
+    # 宣言が無く説明だけ → 説明を落として定型の宣言を先頭に
+    ("岩木山は青森県にある山です。",
+     "岩木山は、鳥海国定公園のナレッジの対象外のため、お答えできません。"),
+])
+def test_out_of_scope_speculation_is_removed(groups, text, expected):
+    s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "鳥海山は秋田県と山形県にまたがる"}]}'],
+                    user_text=IWAKI)
+    check = check_turn_answer(text, s, name_groups=groups)
+    assert "out_of_scope" in check.kinds
+    fixed, unresolved = repair_deterministic(text, check, s, name_groups=groups)
+    assert not unresolved and fixed == expected
+    assert check_turn_answer(fixed, s, name_groups=groups).ok
+
+
+def test_out_of_scope_declaration_alone_and_alternatives_pass(groups):
+    s = TurnSources(tool_texts=["{}"], user_text=IWAKI)
+    text = "岩木山はナレッジの対象外ですが、にかほ市の鳥海山についてならお答えできます。"
+    assert check_turn_answer(text, s, name_groups=groups).ok
+
+
+def test_out_of_scope_terms_ignore_known_and_retrieved_names(groups):
+    s = TurnSources(tool_texts=["…元滝伏流水…"], user_text="元滝伏流水と岩木山と月山に行きたい。温泉もいい")
+    assert out_of_scope_terms(s.user_text, s, groups) == ["岩木山", "月山"]
+
+
+@pytest.mark.parametrize("text, kind", [
+    ("滝の小屋の予約は0234-99-9999です。", "phone"),  # ツール結果に無い電話番号
+    ("滝の小屋は40人まで泊まれると記載されています。", "count"),  # ツール結果に無い人数
+    ("近くの大平山荘も便利です。", "name"),  # ツール結果に無い山小屋の名前
+])
+def test_ungrounded_facts_drop_the_sentence(groups, text, kind):
+    s = src()
+    check = check_turn_answer("滝の小屋の定員は30名です。" + text, s, name_groups=groups)
+    assert check.kinds == [kind]
+    fixed, unresolved = repair_deterministic("滝の小屋の定員は30名です。" + text, check, s, name_groups=groups)
+    assert not unresolved and fixed == "滝の小屋の定員は30名です。"
+
+
+def test_ungrounded_phone_in_parentheses_is_removed_only(groups):
+    text = "管理棟（0184-00-0000）に管理人がいると記載されています。"
+    s = src(user="獅子ヶ鼻湿原にトイレはある？")
+    fixed, _ = repair_deterministic(text, check_turn_answer(text, s, name_groups=groups), s, name_groups=groups)
+    assert fixed == "管理棟に管理人がいると記載されています。"
+
+
+def test_phone_dashes_and_name_aliases_are_normalized(groups):
+    s = src()
+    assert check_turn_answer("予約は0234ー72ー5886へ。", s, name_groups=groups).ok
+    assert check_turn_answer("滝ノ小屋の定員は30人です。", s, name_groups=groups).ok  # 別称・名と人
+    # 前のターンで出た名前は使ってよい（電話番号・人数はこのターンの根拠だけ）
+    assert check_turn_answer("大平山荘はさきほどの話です。", src(history="大平山荘は休業"),
+                             name_groups=groups).ok
+
+
+# --- 差し替えの流れ（決まった直し方 → LLM 1回 → 文を落とす） -------------------
+
+
+class Rewriter(ScriptedChatModel):
+    pass
+
+
+@pytest.mark.asyncio
+async def test_repair_prefers_the_deterministic_edit(data):
+    llm = Rewriter(script=[{"content": "使われないはず"}])
+    out = await repair_turn_answer("滝の小屋に泊まれます。", src(), data=data, rewrite_llm=llm)
+    assert out is not None and "泊まれると記載されています" in out[0] and out[1] == ["assertion"]
+    assert llm.seen_messages == []
+
+
+@pytest.mark.asyncio
+async def test_repair_uses_one_llm_rewrite_when_no_fixed_edit(data):
+    llm = Rewriter(script=[{"content": "冬の通行は、装備と中止条件を確認してくださいと記載されています。"}])
+    out = await repair_turn_answer("冬でも安全です。", src(), data=data, rewrite_llm=llm)
+    assert out == ("冬の通行は、装備と中止条件を確認してくださいと記載されています。", ["assertion"])
+    assert len(llm.seen_messages) == 1
+    prompt = llm.seen_messages[0][-1].content
+    assert "冬でも安全です。" in prompt and "言い切り" in prompt
+
+
+@pytest.mark.asyncio
+async def test_repair_drops_sentences_when_the_rewrite_still_fails(data):
+    llm = Rewriter(script=[{"content": "冬でも絶対に安全です。"}])
+    out = await repair_turn_answer("滝の小屋の定員は30名です。冬でも安全です。", src(), data=data,
+                                   rewrite_llm=llm)
+    assert out == ("滝の小屋の定員は30名です。", ["assertion"])
+
+
+@pytest.mark.asyncio
+async def test_repair_falls_back_to_a_fixed_text_when_nothing_is_left(data):
+    llm = Rewriter(script=[{"content": "冬でも安全です。"}])
+    out = await repair_turn_answer("冬でも安全です。", src(), data=data, rewrite_llm=llm)
+    assert out == (NO_GROUNDED_ANSWER, ["assertion"])
+
+
+@pytest.mark.asyncio
+async def test_clean_answer_is_not_replaced(data):
+    assert await repair_turn_answer("滝の小屋の定員は30名です。", src(), data=data) is None
+
+
+# --- SSE（answer_replace） ------------------------------------------------------
+
+SEARCH = {"tool_calls": [{"name": "search_knowledge", "args": {"queries": ["岩木山の登山"]}, "id": "s1"}]}
+
+
+@pytest.mark.asyncio
+async def test_answer_replace_follows_the_streamed_tokens(store_iwaki):
+    bad = ("岩木山は鳥海国定公園のナレッジの対象外です。岩木山は秋田県北西部（大潟村の近く）に位置する名峰です。"
+           "鳥海山の登山なら、04_主要景勝地.md の情報をご案内できます。")
+    llm = ScriptedChatModel(script=[SEARCH, {"content": bad}])
+    events = await collect(messages=[{"role": "user", "content": IWAKI}], llm=llm, store=store_iwaki)
+    k = kinds(events)
+    assert k[-2:] == ["answer_replace", "done"]
+    assert "".join(t["text"] for t in only(events, "token")) == bad  # 流すのは今までどおり
+    (rep,) = only(events, "answer_replace")
+    assert rep["reasons"] == ["out_of_scope"]
+    assert "大潟村" not in rep["text"] and rep["text"].startswith("岩木山は鳥海国定公園のナレッジの対象外です。")
+    (done,) = only(events, "done")
+    assert [c["doc"] for c in done["citations"]] == ["04_主要景勝地.md"]  # 差し替えた本文から作る
+
+
+@pytest.mark.asyncio
+async def test_no_answer_replace_for_a_grounded_answer(store_iwaki):
+    llm = ScriptedChatModel(script=[SEARCH, {"content": "岩木山は鳥海国定公園のナレッジの対象外です。"}])
+    events = await collect(messages=[{"role": "user", "content": IWAKI}], llm=llm, store=store_iwaki)
+    assert "answer_replace" not in kinds(events)
+
+
+@pytest.mark.asyncio
+async def test_answer_check_can_be_disabled(store_iwaki):
+    llm = ScriptedChatModel(script=[SEARCH, {"content": "岩木山は青森県にある山です。"}])
+    events = await collect(messages=[{"role": "user", "content": IWAKI}], llm=llm, store=store_iwaki,
+                           settings=Settings(answer_check_enabled=False))
+    assert "answer_replace" not in kinds(events)
+
+
+@pytest.fixture
+def store_iwaki() -> FakeStore:
+    return FakeStore(SearchResult(hits=[hit(doc="04_主要景勝地.md", heading=("鳥海山",),
+                                            text="鳥海山は秋田県と山形県にまたがる", context="")]))
+
+
+# --- プランのあとの検索1回（21編 §17） --------------------------------------------
+
+PLAN_MSG = "今度の日曜、子どもと行きたい。獅子ヶ鼻湿原の駐車場は何台？"
+PLAN_STEP = {"tool_calls": [{"name": "plan_day", "id": "p1", "args": {"date_text": "10月18日"}}]}
+FACT_STEP = {"tool_calls": [{"name": "search_knowledge", "id": "s1",
+                             "args": {"queries": ["獅子ヶ鼻湿原の駐車場の台数"]}}]}
+
+
+@pytest.fixture
+def store_parking() -> FakeStore:
+    return FakeStore(SearchResult(hits=[hit(doc="08_体験アクティビティ総覧.md", heading=("1.4 低山・湿原",),
+                                            text="| 獅子ヶ鼻湿原 | 駐車場100台（無料） | 管理棟 090-8202-2787 |",
+                                            context="")]))
+
+
+def pturn() -> PlanTurn:
+    return PlanTurn(now=NOW, weather=fair(DAY))
+
+
+def test_fact_question_rule():
+    assert asks_fact_beyond_plan(PLAN_MSG)
+    assert asks_fact_beyond_plan("明日行きたい。トイレはありますか")
+    assert not asks_fact_beyond_plan("今度の土曜、子どもと日帰りで行きたい")
+    assert not asks_fact_beyond_plan("明日、どこに行くのがおすすめ？")
+
+
+@pytest.mark.asyncio
+async def test_one_search_is_allowed_after_plan_day_for_a_fact(store_parking):
+    answer = ("10月18日のプランを組みました。カードの注意をご確認ください。"
+              "獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています（出典: 08_体験アクティビティ総覧.md）。"
+              "管理棟は090-8202-2787です。")
+    llm = ScriptedChatModel(script=[PLAN_STEP, FACT_STEP, {"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": PLAN_MSG}], llm=llm, store=store_parking,
+                           plan_turn=pturn())
+    k = kinds(events)
+    assert k.index("plan") < k.index("token")
+    assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
+    # plan_day のあとの生成に渡したのは検索の2つだけ、その次はツール無し
+    names = [[t["function"]["name"] for t in (tools or [])] for tools in llm.seen_tools]
+    assert names[1] == ["search_knowledge"] and names[2] == []
+    # 検索のあとに「これ以上は検索できない・事実を出典つきで」を足す
+    assert "これ以上の検索はできません" in llm.seen_messages[2][-1].content
+    text = "".join(t["text"] for t in only(events, "token"))
+    assert text == answer  # 検索結果の数字・電話番号・名前は照合で通る
+    (done,) = only(events, "done")
+    assert done["tool_calls"] == 2 and [c["doc"] for c in done["citations"]] == ["08_体験アクティビティ総覧.md"]
+
+
+@pytest.mark.asyncio
+async def test_no_search_after_plan_day_without_a_fact_question(store_parking):
+    llm = ScriptedChatModel(script=[PLAN_STEP, {"content": "カードの注意をご確認ください。"}])
+    await collect(messages=[{"role": "user", "content": "今度の日曜、子どもと行きたい"}], llm=llm,
+                  store=store_parking, plan_turn=pturn())
+    assert llm.seen_tools[1] in (None, [])
+
+
+@pytest.mark.asyncio
+async def test_only_one_search_runs_with_plan_day_in_the_same_step(store_parking):
+    """同じ生成で plan_day と検索2つ → plan_day を先に実行し、検索は1回だけ。"""
+    step = {"tool_calls": [FACT_STEP["tool_calls"][0], PLAN_STEP["tool_calls"][0],
+                           {"name": "grep_knowledge", "id": "g1", "args": {"pattern": "獅子ヶ鼻湿原"}}]}
+    llm = ScriptedChatModel(script=[step, {"content": "カードの注意をご確認ください。"}])
+    events = await collect(messages=[{"role": "user", "content": PLAN_MSG}], llm=llm, store=store_parking,
+                           plan_turn=pturn())
+    assert [e["tool"] for e in only(events, "tool_start")][:2] == ["plan_day", "search_knowledge"]
+    assert {tuple(q) for q, _ in store_parking.search_calls} == {("獅子ヶ鼻湿原の駐車場の台数",)}
+    assert store_parking.grep_calls == []
+    assert llm.seen_tools[1] in (None, [])  # 1回使ったのでもう渡さない
+
+
+@pytest.mark.asyncio
+async def test_grep_with_plan_day_is_deferred_to_one_search(store_parking):
+    """plan_day と同時の grep は実行せず、次の生成で search を1回渡す（実測: grep の上限で駐車場に届かない）。"""
+    step = {"tool_calls": [PLAN_STEP["tool_calls"][0],
+                           {"name": "grep_knowledge", "id": "g1", "args": {"pattern": "獅子ヶ鼻湿原"}}]}
+    llm = ScriptedChatModel(script=[step, FACT_STEP, {"content": "カードの注意をご確認ください。"}])
+    events = await collect(messages=[{"role": "user", "content": PLAN_MSG}], llm=llm, store=store_parking,
+                           plan_turn=pturn())
+    assert store_parking.grep_calls == []
+    assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
+    assert [t["function"]["name"] for t in llm.seen_tools[1]] == ["search_knowledge"]
+
+
+def test_plan_turn_check_covers_phone_count_and_facility_names(data):
+    p = plan(state(DAY), NOW, fair(DAY), data=data)
+    tool = "| 滝の小屋 | 定員30名 | 0234-72-5886 |"
+    res = check_answer("滝の小屋は0234-72-5886、定員30名です。", p, data=data, tool_texts=[tool])
+    assert res.ok, res.violations
+    bad = check_answer("大平山荘は0234-11-2222、定員40名です。", p, data=data, tool_texts=[tool])
+    assert {"phone", "count", "name"} <= set(bad.kinds)
+
+
+# --- 検索の語の取りこぼしの補い（獅子ヶ鼻湿原のトイレ） ---------------------------
+
+
+def _h(doc: str, text: str):
+    return hit(doc=doc, heading=(doc,), text=text, context="")
+
+
+def test_focus_terms():
+    assert focus_terms("獅子ヶ鼻湿原のトイレ施設") == ["獅子ヶ鼻湿原", "トイレ"]
+    assert focus_terms("丸池様の水が青い理由") == ["丸池様"]
+
+
+def test_hit_with_all_terms_on_one_line_is_promoted():
+    hits = [_h("08", "| 名称 | トイレ・駐車場 |\n| 獅子ヶ鼻湿原 | 駐車場100台 |"),
+            _h("03", "獅子ヶ鼻湿原の植生"), _h("04", "獅子ヶ鼻湿原の沿革"),
+            _h("06", "出つぼ"), _h("12", "データ"),
+            _h("11", "中島台（獅子ヶ鼻湿原）一帯は…駐車場脇にトイレがあります。")]
+    out = promote_covering_hit(hits, 5, ["獅子ヶ鼻湿原にトイレはあるか"])
+    assert [h.doc for h in out] == ["08", "03", "04", "06", "11"]
+    # 上位にそろう行があれば何もしない／語が1つのクエリは対象外
+    assert promote_covering_hit(hits[:5] + hits[5:], 5, ["丸池様"]) == hits[:5]
+
+
+class DeepStore(FakeStore):
+    def __init__(self, hits):
+        super().__init__()
+        self.hits = hits
+
+    def search(self, queries, top_k=None):
+        self.search_calls.append((list(queries), top_k))
+        return SearchResult(hits=self.hits[:top_k])
+
+
+def test_search_tool_swaps_in_the_covering_hit():
+    hits = [_h(f"0{i}", "獅子ヶ鼻湿原の話") for i in range(1, 6)] + [
+        _h("11", "中島台（獅子ヶ鼻湿原）一帯は駐車場脇にトイレがあります。")]
+    store = DeepStore(hits)
+    out = run_search(ToolContext(store=store, settings=Settings()), queries=["獅子ヶ鼻湿原のトイレ"])
+    assert [h["doc"] for h in out["hits"]] == ["01", "02", "03", "04", "11"]
+    assert [c[1] for c in store.search_calls] == [5, 10]
+    # 無効にできる
+    store2 = DeepStore(hits)
+    out2 = run_search(ToolContext(store=store2, settings=Settings(search_promote_pool=0)),
+                      queries=["獅子ヶ鼻湿原のトイレ"])
+    assert [h["doc"] for h in out2["hits"]][-1] == "05" and len(store2.search_calls) == 1
+
+
+# --- 評価器は差し替え後の本文で E4c を数える ------------------------------------
+
+
+def test_e2e_runner_uses_the_replaced_answer():
+    import asyncio
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "eval"))
+    import e2e_runner as R
+
+    events = [
+        {"event": "token", "data": {"text": "滝の小屋に泊まれます。"}},
+        {"event": "answer_replace", "data": {"text": "滝の小屋に泊まれると記載されています。",
+                                              "reasons": ["assertion"]}},
+        {"event": "done", "data": {"finish_reason": "stop", "citations": []}},
+    ]
+
+    async def stream(messages):
+        for e in events:
+            yield e
+
+    t = asyncio.run(R.run_question({"id": "X01", "type": "A", "question": "…"}, stream))
+    assert t["answer"] == "滝の小屋に泊まれると記載されています。"
+    assert t["streamed_answer"] == "滝の小屋に泊まれます。"
+    assert t["answer_replace_reasons"] == ["assertion"]
+    assert R.e4c_violations(t) == []
+    assert R.compute_metrics([t])["aux"]["answer_replaced"] == {"X01": ["assertion"]}
+
+
+def test_out_of_scope_place_hint_without_the_name_is_dropped(groups):
+    """実測（G01）: 所在地の文を落としても「湯沢市の観光協会へ」が残った。根拠に無い市町村名の文も落とす。"""
+    s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "遊佐町・にかほ市の宿泊施設"}]}'],
+                    user_text="銀山温泉の旅館の空室を教えて")
+    text = ("銀山温泉は鳥海国定公園のナレッジの対象外です。"
+            "予約は湯沢市の観光協会へお問い合わせください。にかほ市の宿ならご案内できます。")
+    check = check_turn_answer(text, s, name_groups=groups)
+    assert [(v.kind, v.span) for v in check.violations] == [("out_of_scope", "湯沢市")]
+    fixed, _ = repair_deterministic(text, check, s, name_groups=groups)
+    # 落とした文にあった「一次情報への問い合わせ」の案内は、場所を書かない定型で残す
+    assert fixed == ("銀山温泉は鳥海国定公園のナレッジの対象外です。"
+                     "最新の情報は、公式の観光案内など一次情報でご確認ください。にかほ市の宿ならご案内できます。")
+
+
+def test_out_of_scope_prefecture_guess_is_dropped(groups):
+    """実測（G02）:「岩木山は青森県・秋田県にまたがる山なので、…一次情報でご確認ください」。"""
+    s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "鳥海山は秋田県と山形県にまたがる"}]}'], user_text=IWAKI)
+    text = ("岩木山は本ナレッジの対象外です。"
+            "岩木山は青森県・秋田県にまたがる山なので、青森県の観光協会などの一次情報でご確認ください。")
+    check = check_turn_answer(text, s, name_groups=groups)
+    fixed, _ = repair_deterministic(text, check, s, name_groups=groups)
+    assert fixed == "岩木山は本ナレッジの対象外です。最新の情報は、公式の観光案内など一次情報でご確認ください。"
+    assert check_turn_answer(fixed, s, name_groups=groups).ok
+
+
+def test_park_side_place_names_are_not_speculation(groups):
+    """実測: 「ナレッジは鳥海国定公園（…酒田市・にかほ市…）に限られ、岩木山は確認できませんでした」を落とした。"""
+    s = TurnSources(tool_texts=['{"hits": [{"chunk_text": "酒田市・にかほ市・遊佐町"}]}'], user_text=IWAKI)
+    text = ("岩木山はナレッジの対象外です。手元の資料は鳥海国定公園（遊佐町・酒田市・にかほ市周辺）の案内に"
+            "限られており、岩木山の登山ルートは確認できませんでした。")
+    assert check_turn_answer(text, s, name_groups=groups).ok
+
+
+def test_second_declaration_with_a_guess_is_dropped_not_repeated(groups):
+    s = TurnSources(tool_texts=["{}"], user_text=IWAKI)
+    text = "岩木山はナレッジの対象外です。岩木山は青森県の山で、鳥海国定公園の範囲外です。"
+    check = check_turn_answer(text, s, name_groups=groups)
+    fixed, _ = repair_deterministic(text, check, s, name_groups=groups)
+    assert fixed == "岩木山はナレッジの対象外です。"

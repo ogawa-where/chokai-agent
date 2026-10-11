@@ -51,6 +51,9 @@ data: {"status": "ok", "date": "2026-10-18", "slots": [...], "plan_state": {...}
 event: token
 data: {"text": "獅子ヶ鼻湿原は"}
 
+event: answer_replace   ← Stage 2（21編 §17）。流し終えた本文が照合に落ちたときだけ。done の直前に1回
+data: {"text": "…差し替え後の本文の全体…", "reasons": ["assertion"]}
+
 event: done
 data: {"finish_reason": "stop", "citations": [{"doc": "04_主要景勝地.md", "heading_path": ["…"]}], "tool_calls": 2, "context_chars_used": 8400}
 
@@ -64,14 +67,45 @@ data: {"message": "vLLM に接続できません", "recoverable": false}
 | `plan` | `on_tool_end`（`plan_day` のみ。`tool_end` の直前） | プランのカード・地図。`plan_state` をクライアントの状態として保存 |
 | `tool_end` | `on_tool_end` | バッジを完了状態に（`plan_day` は `hit_count`＝体験を置いた枠の数） |
 | `token` | `on_chat_model_stream`（最終応答のみ。ツール引数生成中のトークンは流さない） | 本文の逐次描画 |
+| `answer_replace` | 本文を流し終えたあとの照合（通常のターンのみ。21編 §17） | そのターンの吹き出しの本文を `text` で**置き換える**（下の契約） |
 | `done` | グラフ END 到達 | 出典リスト描画 |
 | `error` | 例外ハンドラ | エラー表示。`recoverable: true` なら再送ボタン |
 
 `finish_reason`: `stop`（通常）/ `budget`（二重予算による強制回答）/ `error`。
 
-`plan_day` が走ったターンでは、LLM の説明文を**ためて照合**（21編 §7.4: 体験名・単位つきの数字・曜日・URL・禁止表現）
-してから `token` で流す（1〜数チャンク）。違反があればコードの定型文に差し替える。それ以外のターンは従来どおり逐次。
+`plan_day` が走ったターンでは、LLM の説明文を**ためて照合**（21編 §7.4: 体験名・単位つきの数字・曜日・URL・禁止表現、
+§17: 電話番号・「◯名／◯人」・施設名）してから `token` で流す（1〜数チャンク）。違反があればコードの定型文に差し替える。
+それ以外のターンは従来どおり逐次で流し、流し終えてから照合して、違反があれば `answer_replace`（下記）で差し替える。
+発話がプランの相談と一緒に個別の事実（駐車場・トイレ・料金など）を聞いているときは、`plan_day` のあとに検索を1回だけ行う
+（イベントは `tool_start(plan_day)` → `plan` → `tool_end` → `tool_start(search_knowledge)` → `tool_end` → `token` … の順）。
 `PlanPayload.status` は `ok` / `need_date`（日付を聞く。`date_chips` あり）/ `day_over`（今日の行程の時間が過ぎた）。
+
+#### `answer_replace` の契約（Stage 2・21編 §17）
+
+通常のターン（`plan` を送らないターン）は、本文を従来どおり `token` で逐次流し、流し終えてから照合する
+（成立可否の言い切り＝E4c、ナレッジ対象外の場所の所在地・特徴の推測、そのターンのツール結果に無い電話番号・
+「◯名／◯人」・施設名）。違反があれば直した本文を `answer_replace` で送る。
+
+```jsonc
+event: answer_replace
+data: {
+  "text": "…",          // 差し替え後の本文の全体（空にはならない）。Markdown は token と同じ扱い
+  "reasons": ["assertion", "out_of_scope", "phone", "count", "name"]  // 見つかった違反の種類（重複なし・昇順）。1つ以上
+}
+```
+
+- 送るのは**1ターンに最大1回**、最後の `token` のあと・`done` の直前。`plan` を送ったターンでは送らない
+  （プランのターンの説明文は照合してから流すので、差し替えは要らない）
+- クライアントは、**そのターンのアシスタントの吹き出しの本文（それまでに受けた token の連結）を `text` で置き換える**。
+  追記ではない。会話の履歴として次のリクエストで送る `assistant` の `content` も、置き換えた `text` にする
+- `done.citations` は置き換えた本文から作る（置き換えで消えた編は出典に出ない）
+- `reasons` は表示の補助（例:「表現を確認して一部を直しました」の小さな注記）。値: `assertion`（言い切りを
+  「〜と記載されています」に直した）、`out_of_scope`（対象外の場所の説明を削った）、`phone`・`count`・`name`
+  （根拠の無い電話番号・人数・施設名を削った）。未知の値は無視する
+- 置き換えは、決まった直し方（言い切り →「〜と記載されています（最新は…でご確認ください）」、文を落とす）を優先し、
+  直せないときだけ LLM の短い書き直し（1回・温度0）を挟む。待ち時間は決まった直し方で数ミリ秒、
+  書き直しを挟むと数秒。その間に `done` は来ないので、クライアントは `done` までを1ターンとして扱う
+- `answer_replace` を知らないクライアントは無視してよい（流した本文がそのまま残るだけ）
 
 ### 2.4 POST /plan（Stage 2・21編 §7.2）
 
@@ -115,6 +149,10 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 | `CONTEXT_CHAR_BUDGET` | `12000`（実装の既定は `TURN_CONTEXT_BUDGET_CHARS=9500`。21編 §14） | R9 |
 | `KNOWLEDGE_DIR` / `CACHE_DIR` | リポジトリ相対 | |
 | `KNOWLEDGE_DATA_DIR` | `chokai_knowledge/data` | 計画エンジンのデータ（コンテナでは `/knowledge/data`） |
+| `ANSWER_CHECK_ENABLED` | `true` | 通常のターンの照合と `answer_replace`（21編 §17） |
+| `ANSWER_REWRITE_MAX_TOKENS` / `ANSWER_REWRITE_TIMEOUT_S` | `700` / `30` | 照合に落ちた本文の LLM 書き直し（1回・温度0） |
+| `ALLOW_SEARCH_AFTER_PLAN` | `true` | プランと一緒に聞かれた事実のため、`plan_day` のあとに検索を1回許す |
+| `SEARCH_PROMOTE_POOL` | `10` | 上位 k 件にクエリの語のそろう行が無いとき、この件数までから1件繰り上げる（0で無効） |
 
 ## 4.5 06編（フロント調査）からの確認事項への回答（2026-08-03 確定）
 

@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     top_k_default: int = 5  # R1
     top_k_retry: int = 3  # 03編 §3: 同一ターン2回目以降の既定
     top_k_max: int = 10
+    # 21編 §17: 上位 k 件にクエリの語のそろう行が無いとき、この件数までの中から1件だけ繰り上げる（0で無効）
+    search_promote_pool: int = 10
     max_queries: int = 3  # 03編 §2.1: queries は1〜3本
     section_context_max_chars: int = 3000
 
@@ -104,6 +106,13 @@ class Settings(BaseSettings):
     # モデル1回の生成の先頭がこの字数に達するまでは送出を保留し、
     # その間に tool_call が現れた場合は本文を1文字も流さずに破棄する。
     stream_token_grace_chars: int = 48
+    # 21編 §17: 通常のターンの本文を流し終えてから照合し、違反があれば SSE answer_replace で差し替える
+    answer_check_enabled: bool = True
+    # 照合に落ちた本文の LLM による書き直し（1回だけ・温度0）。出力枠は回答（2〜5文・出典つき）が入る程度
+    answer_rewrite_max_tokens: int = 700
+    answer_rewrite_timeout_s: float = 30.0
+    # 21編 §17: プランと一緒に個別の事実を聞かれたとき、plan_day のあとに検索を1回だけ許す
+    allow_search_after_plan: bool = True
 
     # --- 気象庁（21編 §5.3。crud/jma_client.py が使う） ---
     # False にすると取得せず「不明」として計画する（オフライン開発・評価用）
