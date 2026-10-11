@@ -112,7 +112,9 @@ class PlanState(BaseModel):
 
 
 class PlanAction(BaseModel):
-    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "recompute"]
+    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "recompute", "restore"] = Field(
+        description="restore は外した体験（activity_id）を候補に戻す"
+    )
     chip_id: str | None = None
     activity_id: str | None = None
     reason: DismissReason | None = None
@@ -203,6 +205,10 @@ class Slot(BaseModel):
     maps_url: str | None = None
     links: list[Link] = Field(default_factory=list)
     tozan: Tozan | None = None
+    free_minutes: int | None = Field(
+        default=None, description="午前・午後に1件だけで所要が枠の半分以下のとき、枠の残りの分（自由時間の目安）"
+    )
+    free_note: str | None = Field(default=None, description="「この枠は短めです（自由時間 約2時間）」")
 
 
 class ExcludedReason(BaseModel):
@@ -252,6 +258,15 @@ class Area(BaseModel):
     name: str
 
 
+class DismissedItem(BaseModel):
+    """外した体験（画面の「外した体験」の一覧と「戻す」に使う）。"""
+
+    activity_id: str
+    title: str
+    reason: DismissReason = "none"
+    reason_label: str = ""
+
+
 class PlanPayload(BaseModel):
     status: Literal["ok", "need_date", "day_over"] = Field(
         description="day_over は今日の行程の時間が過ぎた（date_chips は明日から）"
@@ -269,6 +284,9 @@ class PlanPayload(BaseModel):
     date_chips: list[DateChip] = Field(default_factory=list)
     change_note: str | None = None
     notes: list[str] = Field(default_factory=list)
+    dismissed_items: list[DismissedItem] = Field(
+        default_factory=list, description="外した体験（新しい順）。plan_state.dismissed に体験名と理由の文を添えたもの"
+    )
     plan_state: PlanState
 
 

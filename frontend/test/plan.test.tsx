@@ -459,12 +459,20 @@ describe("会話の画面とプラン", () => {
     setDesktop(true);
     await startPlan(OK);
     expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
-    // 会話の下にも直し方のチップ（パネルとで2か所）
-    expect(screen.getAllByTestId("plan-chips")).toHaveLength(2);
+    // パネルが開いている間、直し方のチップはパネルだけ（会話の下に重ねて出さない）
+    expect(screen.getAllByTestId("plan-chips")).toHaveLength(1);
+    expect(
+      within(screen.getByTestId("plan-panel")).getByTestId("plan-chips"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("plan-close"));
     expect(screen.queryByTestId("plan-panel")).toBeNull();
+    // 閉じたら会話の下に出す
+    expect(
+      within(screen.getByTestId("chat-plan-block")).getByTestId("plan-chips"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("plan-reopen"));
     expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
+    expect(screen.getAllByTestId("plan-chips")).toHaveLength(1);
   });
 
   it("次の /chat に plan_state を添える", async () => {
@@ -565,10 +573,10 @@ describe("会話の画面とプラン", () => {
       .fn()
       .mockResolvedValue({ ...OK, change_note: "体力の目安を「らく」にしました" });
     const { onSend } = await startPlan(OK, postPlanMock);
-    const chatChips = within(screen.getByTestId("chat-plan-block")).getByTestId(
+    const panelChips = within(screen.getByTestId("plan-panel")).getByTestId(
       "plan-chips",
     );
-    fireEvent.click(within(chatChips).getByRole("button", { name: "もっと楽に" }));
+    fireEvent.click(within(panelChips).getByRole("button", { name: "もっと楽に" }));
     expect(postPlanMock).toHaveBeenCalledWith(OK.plan_state, {
       kind: "chip",
       chip_id: "easier",

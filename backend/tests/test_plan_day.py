@@ -76,8 +76,8 @@ def test_at_most_two_interest_changes(data):
     out = apply_args(a, state(DAY), msg, TODAY, data)
     assert set(out.state.interests) == {"faith_history", "water"}
     assert all(i.status == "inferred" for i in out.state.interests.values())
-    # §6.3: 強い提案は w=1、好き v=+2
-    assert out.state.interests["water"].n == 1.0 and out.state.interests["water"].mean == 2.0
+    # 強い提案は w=W_STRONG（E3 で 0.5）、好き v=+2
+    assert out.state.interests["water"].n == 0.5 and out.state.interests["water"].mean == 2.0
 
 
 def test_confirmed_interest_is_not_reversed_but_becomes_a_chip(data):
@@ -91,11 +91,12 @@ def test_confirmed_interest_is_not_reversed_but_becomes_a_chip(data):
     assert out.chips[0].label.endswith("を控えますか？")
 
 
-def test_avoid_sets_confirmed_avoid(data):
+def test_llm_avoid_becomes_a_chip(data):
+    """LLM の苦手の指定は適用せず、確かめるチップにする（E1' の適合率 0.64）。"""
     a = args(avoid=[{"tag": "mountain", "evidence": "山登りはしない"}])
     out = apply_args(a, state(DAY), "山登りはしないです", TODAY, data)
-    assert out.state.interests["mountain"].avoid is True
-    assert out.state.interests["mountain"].status == "confirmed"
+    assert "mountain" not in out.state.interests or not out.state.interests["mountain"].avoid
+    assert "avoid:mountain" in [c.id for c in out.chips]
 
 
 def test_lack_of_car_is_not_a_dislike(data):
@@ -108,19 +109,33 @@ def test_lack_of_car_is_not_a_dislike(data):
     assert i is None or (not i.avoid and i.mean >= 0)
 
 
-def test_dislike_with_negative_cue_is_applied(data):
+def test_dislike_with_negative_cue_becomes_a_chip(data):
     a = args(interest_changes=[{"tag": "onsen", "direction": "dislike", "strength": "strong",
                                 "evidence": "温泉は苦手"}])
     out = apply_args(a, state(DAY), "温泉は苦手です", TODAY, data)
-    assert out.state.interests["onsen"].mean < 0
+    assert "onsen" not in out.state.interests
+    assert "avoid:onsen" in [c.id for c in out.chips]
 
 
-def test_area_hint_and_weather_mode_need_evidence(data):
+def test_area_hint_ignored_and_weather_mode_rain_only(data):
+    """地域の指定は LLM の経路から外す。天気は根拠つきの「雨」だけ受ける（E1'）。"""
     a = args(area_hint={"value": "tobishima", "evidence": "飛島"},
              weather_mode={"value": "rain", "evidence": "雨でも"})
     out = apply_args(a, state(DAY), "飛島に行きたい", TODAY, data)
-    assert out.state.weather_mode == "auto"
-    assert set(out.state.excluded_areas) == set(data.areas) - {"tobishima"}
+    assert out.state.weather_mode == "auto"  # 根拠「雨でも」が発話に無い
+    assert not out.state.excluded_areas
+    a2 = args(weather_mode={"value": "fair", "evidence": "晴れ"})
+    assert apply_args(a2, state(DAY), "晴れの日に行きたい", TODAY, data).state.weather_mode == "auto"
+    a3 = args(weather_mode={"value": "rain", "evidence": "雨でも"})
+    assert apply_args(a3, state(DAY), "雨でも楽しめるところ", TODAY, data).state.weather_mode == "rain"
+
+
+def test_pet_left_at_home_is_not_a_pet(data):
+    from app.usecases.plan_day import safety_mentions
+
+    assert safety_mentions("犬は留守番させます")["pets"][0] is False
+    assert safety_mentions("犬を預けて行きます")["pets"][0] is False
+    assert safety_mentions("犬を連れて行きたい")["pets"][0] is True
 
 
 # --- 日付 -------------------------------------------------------------------

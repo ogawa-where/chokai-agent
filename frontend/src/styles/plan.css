@@ -439,3 +439,17 @@
     outline-offset: 2px;
   }
 }
+
+@layer components {
+  /* 短い枠の注記（「この枠は短めです（自由時間 約2時間）」）。目立たせない */
+  .free-note {
+    display: block;
+    width: fit-content;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--muted-foreground);
+    background: var(--surface-soft);
+    border-radius: 4px;
+    padding: 0 6px;
+  }
+}

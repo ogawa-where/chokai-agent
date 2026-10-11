@@ -1,0 +1,103 @@
+/**
+ * ダークテーマ（OS の設定 prefers-color-scheme: dark に従う。切り替えのボタンは置かない）。
+ *
+ * theme.css の濃色面（surface-dark ファミリ）を地にして、トークンの値だけを差し替える。
+ * 部品のクラス・ユーティリティは明るいテーマと同じものを使う。
+ * - 「濃色のボタン」（bg-surface-dark＋text-on-dark：送信・プランを見る・固定中・番号）は、
+ *   暗い地の上では明るい面＋濃い字に反転する（地と同じ色にして消えないように）
+ * - 地図のタイル（国土地理院の淡色地図）は明るいまま。ピンと線は明るい地図の上で読める濃色に固定する
+ * - 注意の3段階の色は、暗い地で字が AA（4.5:1）を満たす組にする（test/dark.contrast.test.ts）
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    /* --- Surface --- */
+    --background: #181715;
+    --surface-soft: #1f1e1b;
+    --card: #252320;
+    --surface-cream-strong: #34312c;
+    --popover: #252320;
+    --user-bubble: #2e2b27;
+    /* 濃色のボタンは反転（明るい面＋濃い字） */
+    --surface-dark: #ece7de;
+    --surface-dark-elevated: #dcd6cb;
+    --surface-dark-soft: #e4ded4;
+
+    /* --- Text --- */
+    --foreground: #faf9f5;
+    --body-strong: #ece8e0;
+    --body: #d6d2c9;
+    --card-foreground: #faf9f5;
+    --popover-foreground: #faf9f5;
+    --muted-foreground: #aaa69e;
+    --muted-soft: #8c887f;
+    --on-dark: #181715;
+    --on-dark-soft: #4a4740;
+
+    /* --- Brand（コーラルは面だけに使う。文字色にしない） --- */
+    --primary: #cc785c;
+    --primary-active: #e09a80;
+    --primary-disabled: #3a3631;
+    --primary-foreground: #ffffff;
+
+    /* --- 補助面 --- */
+    --secondary: #1f1e1b;
+    --secondary-foreground: #faf9f5;
+    --muted: #1f1e1b;
+    --accent: #34312c;
+    --accent-foreground: #faf9f5;
+
+    /* --- Semantic --- */
+    --destructive: #f08a84;
+
+    /* --- Line / Input --- */
+    --border: #3a3732;
+    --border-soft: #2c2a26;
+    --input-background: #1f1e1b;
+    --switch-background: #3a3732;
+    --ring: #cc785c;
+
+    /* --- 注意の3段階（plan.css） --- */
+    --level-stop-bg: #34201e;
+    --level-stop-line: #d46a6a;
+    --level-stop-tag-bg: #552826;
+    --level-stop-ink: #f7cdc9;
+    --level-caution-bg: #33291a;
+    --level-caution-line: #e8a55a;
+    --level-caution-tag-bg: #4f3c1d;
+    --level-caution-ink: #f6dcb0;
+    --level-check-bg: #23211e;
+    --level-check-line: #4a4640;
+    --level-check-tag-bg: #3a3732;
+    --level-check-ink: #dcd7ce;
+    --verdict-ok-bg: #1d3a31;
+    --verdict-ok-ink: #b4e2d1;
+  }
+
+  /* カードの中の「確認」の地（明るいテーマは白っぽく抜いている） */
+  .slot-card .notice-check {
+    background: rgba(0, 0, 0, 0.18);
+  }
+
+  /* 地図（タイルは明るいまま）: ピンは濃色・白縁に固定、出典表示も明るい地のまま */
+  .plan-pin span {
+    background: #181715;
+    color: #faf9f5;
+    border-color: #faf9f5;
+  }
+  .plan-pin.is-active span {
+    background: #a9583e;
+  }
+  .plan-map.leaflet-container {
+    background: #e8e0d2;
+  }
+  .plan-map .leaflet-control-attribution,
+  .plan-map .leaflet-control-attribution a {
+    color: #3d3d3a;
+  }
+
+  .plan-menu {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}
