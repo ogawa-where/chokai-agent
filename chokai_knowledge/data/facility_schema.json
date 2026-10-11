@@ -56,6 +56,9 @@
             "bench",
             "mobile_signal",
             "accessibility",
+            "lodging",
+            "campground",
+            "restaurant",
             "other"
           ]
         },
@@ -71,6 +74,18 @@
         "contact_id": {
           "type": "string",
           "pattern": "^CNT-[0-9]{4}$"
+        },
+        "status": {
+          "$ref": "#/$defs/TrackedValue",
+          "description": "施設の営業状態。value は operating／suspended（休止・営業中止）／closed（倒壊・廃止）。GATE-FAC-1 が見る。無いものは営業中とみなさず、判定に使わない"
+        },
+        "affects_activity_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^ACT-[0-9]{4}$"
+          },
+          "description": "この施設の休止で成り立たなくなる体験（GATE-FAC-1 はこの一覧で判定する。同じ場所の別の体験は消さない）"
         }
       }
     },

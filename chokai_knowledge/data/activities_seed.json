@@ -8472,9 +8472,30 @@
           "applies_to_fields": [
             "additional_costs"
           ]
+        },
+        {
+          "organization": "酒田市",
+          "title": "定期船「とびしま」の運航再開について（2026年9月29日）",
+          "url": "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/teikisenoshirase/teiki20260326-026.html",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-12",
+          "applies_to_fields": [
+            "notes",
+            "access_modes"
+          ]
+        },
+        {
+          "organization": "酒田市",
+          "title": "飛島「野鳥観察ツアー」参加者募集（※定員となりました。）（2026年10月2日更新）",
+          "url": "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/bosyu_campaign/yachokansatsutours.html",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-12",
+          "applies_to_fields": [
+            "notes"
+          ]
         }
       ],
-      "notes": "定期船「とびしま」は機関故障で2026年7月時点も運休中。代船は「アイランドブリーズ号」（2026年5月18日〜7月21日）、7月22日〜8月31日（予定）は「シープリンセス」。9月以降は酒田市が「調整中」としており、本船の再開時期は未公表。10月〜3月は1日1航海で島の滞在が約3時間となるため日帰りは不成立（GATE-FERRY-2）。島内はキャンプ・焚火が禁止で、宿泊は民宿・旅館。飛島ガイドを申し込む際は、欠航時の対応（代替案希望／キャンセル）を申込時に記入する運用。freshness は realtime。"
+      "notes": "定期船「とびしま」は機関故障で2026年3月26日から運休し、代船（「アイランドブリーズ号」2026年5月18日〜7月21日、「シープリンセス」7月22日〜8月31日予定）で運航したのち、2026年9月30日に本船で運航を再開した（酒田市「定期船「とびしま」の運航再開について」2026年9月29日）。酒田市主催の「野鳥観察ツアー」は2026年10月18日（日）11:00〜12:30に開催されるが、10月2日時点で定員に達し受付を終了している（2026-10-12 確認）。10月〜3月は1日1航海で島の滞在が約3時間となるため日帰りは不成立（GATE-FERRY-2）。島内はキャンプ・焚火が禁止で、宿泊は民宿・旅館。飛島ガイドを申し込む際は、欠航時の対応（代替案希望／キャンセル）を申込時に記入する運用。freshness は realtime。"
     },
     {
       "id": "ACT-0903",
@@ -9809,6 +9830,13 @@
       "guide_requirement": "none",
       "open_windows": [
         {
+          "year": 2026,
+          "start": "2026-04-24",
+          "end": "2026-10-31",
+          "basis": "planned",
+          "note": "令和8年度。開始は花立ゲートの開放（2026年4月24日9時・実績）。終了の10月31日は由利本荘市の祓川キャンプ場ページの「4月下旬～10月31日」と、同じ管理人（祓川ヒュッテ）が置かれる祓川山荘の「利用期間 令和8年4月24日～令和8年10月31日」（2026年9月4日更新）による。祓川山荘の令和8年度の宿直は「最終日：10月3日予定」とされている（2026-10-12 確認）"
+        },
+        {
           "year": null,
           "start": "04-21",
           "end": "10-31",
@@ -9888,11 +9916,21 @@
           "title": "祓川山荘（祓川ヒュッテ）",
           "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002038/1003971.html",
           "tier": "T1_government",
-          "retrieved_at": "2026-07-27",
+          "retrieved_at": "2026-10-12",
           "applies_to_fields": [
             "open_windows",
             "accessibility",
             "operators"
+          ]
+        },
+        {
+          "organization": "由利本荘市",
+          "title": "祓川キャンプ場（開館時間 4月下旬～10月31日、休業日 11月～4月下旬）",
+          "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002038/1006472.html",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-12",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],

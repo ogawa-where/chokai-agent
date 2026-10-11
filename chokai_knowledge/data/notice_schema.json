@@ -60,6 +60,8 @@
           "enum": [
             "trail_closure",
             "bear_warning",
+            "bear_advisory",
+            "bear_campaign",
             "bear_sightings",
             "bear_forecast",
             "entry_restriction",
@@ -69,7 +71,8 @@
             "event",
             "weather",
             "other"
-          ]
+          ],
+          "description": "bear_warning=県のツキノワグマ出没警報（GATE-BEAR-3 が見るのはこれだけ）、bear_advisory=出没注意報、bear_campaign=事故防止強化期間などの呼びかけ（警報ではない）"
         },
         "title": {
           "type": "string"

@@ -31,15 +31,15 @@
       ],
       "type": "bear_warning",
       "title": "ツキノワグマ出没警報（秋田県全域）",
-      "status": "active",
-      "summary": "2026年4月14日発令、5月27日・7月29日に延長、期限は9月30日",
+      "status": "ended",
+      "summary": "2026年4月14日発令、5月27日・7月29日に延長、9月30日の期限で終了。10月1日から出没注意報（NTC-0013）へ切り替え（秋田県、2026年9月28日更新）",
       "issued_at": "2026-04-14",
       "period": {
         "start": "2026-04-14",
         "end": "2026-09-30"
       },
       "issuer": "秋田県",
-      "checked_at": "2026-09-23",
+      "checked_at": "2026-10-12",
       "recheck": "毎日",
       "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
       "sources": [
@@ -52,16 +52,39 @@
       "site_ids": [
         "*"
       ],
-      "type": "bear_warning",
+      "type": "bear_campaign",
       "title": "秋のクマ事故防止強化期間（秋田県）",
       "status": "active",
-      "summary": "9月15日〜10月31日",
+      "summary": "9月15日〜10月31日。県が事故防止を呼びかける期間で、出没警報ではない（警報は9月30日で終了し、10月1日〜31日は出没注意報：NTC-0013）",
       "period": {
         "start": "2026-09-15",
         "end": "2026-10-31"
       },
       "issuer": "秋田県",
-      "checked_at": "2026-09-23",
+      "checked_at": "2026-10-12",
+      "recheck": "毎日",
+      "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
+      "sources": [
+        "S76"
+      ],
+      "freshness": "随時"
+    },
+    {
+      "id": "NTC-0013",
+      "site_ids": [
+        "*"
+      ],
+      "type": "bear_advisory",
+      "title": "ツキノワグマ出没注意報（秋田県全域）",
+      "status": "active",
+      "summary": "出没警報（9月30日まで）を、2026年10月1日から10月31日まで出没注意報へ切り替えて発令（秋田県、2026年9月28日更新）。9月23日に北秋田市森吉山の登山道で人身事故",
+      "issued_at": "2026-10-01",
+      "period": {
+        "start": "2026-10-01",
+        "end": "2026-10-31"
+      },
+      "issuer": "秋田県",
+      "checked_at": "2026-10-12",
       "recheck": "毎日",
       "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
       "sources": [
