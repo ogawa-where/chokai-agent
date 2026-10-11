@@ -26,9 +26,9 @@ from app.usecases.planning.scoring import base_score, penalty, weighted
 
 SLOT_WEIGHT = {1: 1, 2: 1, 3: 2, 4: 3}
 PAIR_SLOTS = (0, 2)  # 2件を置ける枠（午前・午後）
-PAIR_MIN_SCORE = 0.35  # ［仮説］2件目に足す体験の点の下限
+PAIR_MIN_SCORE = 0.35  # 2件目に足す体験の点の下限。E3 で {0.3,0.35,0.4} は同点（eval/stage2）→ そのまま
 PAIR_TOP_N = 8  # 2件目を探す候補の数（点の上位から。速さのため）
-PAIR_WEIGHT = 0.5  # ［仮説］合計点で2件目を数える重み
+PAIR_WEIGHT = 0.5  # 合計点で2件目を数える重み。E3 で {0.3,0.5,0.7} は同点 → そのまま
 
 
 @dataclass
@@ -141,8 +141,12 @@ def _finalize(items: list[Item], ctx: PlanContext, mode: str) -> float:
     return total
 
 
-LIKED_MIN = 1.0  # ［仮説］この平均以上の関心を「好み」として一致を数える
-SECONDARY_MATCH = 0.3  # ［仮説］副タグの一致の数え方（主タグの一致1件が、副タグ2件に勝つように）
+LIKED_MIN = 1.0  # この平均以上の関心を「好み」として数える。E3 で 0.5 は往復数が悪化、1.5 は同点 → そのまま
+SECONDARY_MATCH = 0.3  # 副タグの一致の数え方（主タグの一致1件が副タグ2件に勝つ）。E3 で {0.2,0.3,0.5} は同点 → そのまま
+
+
+def _liked(ctx: PlanContext) -> dict[str, float]:
+    return {t: i.mean for t, i in ctx.interests.items() if i.mean >= LIKED_MIN and not i.avoid}
 
 
 def pref_match(items: list[Item], ctx: PlanContext) -> float:
@@ -152,7 +156,7 @@ def pref_match(items: list[Item], ctx: PlanContext) -> float:
     （10/18・湿原が好きでも遊佐の4件が選ばれた）。嗜好を踏まえた企画が肝（要件 §6）なので、
     好みの一致を合計点より先に比べる。副タグの一致は SECONDARY_MATCH として数える。
     """
-    liked = {t: i.mean for t, i in ctx.interests.items() if i.mean >= LIKED_MIN and not i.avoid}
+    liked = _liked(ctx)
     if not liked:
         return 0.0
     total = 0.0
@@ -164,6 +168,44 @@ def pref_match(items: list[Item], ctx: PlanContext) -> float:
         w = PAIR_WEIGHT if it.order == 2 else min(it.span, SLOT_WEIGHT.get(a.band, 1))
         total += m * w
     return total
+
+
+def pref_coverage(items: list[Item], ctx: PlanContext) -> float:
+    """好みの関心のうち、プランに入っているものの数（種類で数える。副タグだけなら SECONDARY_MATCH）。
+
+    件数だけで比べると、好みが2つ以上あるとき「もっと◯◯を」で前の好みの体験が全部入れ替わる
+    （湿原が好き →「お寺や神社も入れて」で湿原が消えた）。好みを足すのは「足し算」になるように、
+    種類の数を件数より先に比べる（どの地域でも両方は入らないときは件数の比べ方に戻る）。
+    """
+    liked = _liked(ctx)
+    if len(liked) < 2:
+        return 0.0
+    cov: dict[str, float] = {}
+    for it in items:
+        a = it.act
+        if a is None:
+            continue
+        if a.primary_tag in liked:
+            cov[a.primary_tag] = 1.0
+        if a.secondary_tag in liked:
+            cov[a.secondary_tag] = max(cov.get(a.secondary_tag, 0.0), SECONDARY_MATCH)
+    return sum(cov.values())
+
+
+def rain_fullness(items: list[Item], mode: str) -> int:
+    """雨の日版で、体験で埋まった枠の数（0〜3。昼の「昼食・休憩」・自由時間は数えない）。晴れの日版は 3。
+
+    雨の日版は候補が少なく、点の高い体験2件＋昼の休憩の地域が、雨でも楽しめる体験で3枠が埋まる地域に
+    合計点で勝つことがある（10/14 雨: 鉾立・ブルーラインのドライブ＋ビジターセンターだけ）。
+    雨の日は「1日を屋内などで過ごせる」ことを点より先に比べる。晴れの日版の地域とは比べ方を変えない（3）。
+    """
+    if mode != "rain":
+        return 3
+    covered: set[int] = set()
+    for it in items:
+        if it.act is not None:
+            covered |= set(range(it.start, it.start + it.span))
+    return len(covered)
 
 
 def _enumerate(opts: dict[int, list[Item]], pinned: dict[int, str],
@@ -280,7 +322,10 @@ def _augment(items: list[Item], seconds: list[tuple[float, Evaluated]], ctx: Pla
     return out if added else None
 
 
-MORNING_TOLERANCE = 0.02  # ［仮説］午前が空きのプランを、これ以内の点差の「午前が埋まった組」に替える
+# 午前が空きのプランを、これ以内の点差の「午前が埋まった組」に替える。§13.5 の 0.02［仮説］を eval/stage2 で
+# {0,0.02,0.05,0.1} と比べた: 午前が空きのプランの割合はどれも0（同点の組への置き換えで足りる）。
+# 規則（README §0-4）どおり最も小さい値（点の低い組へ置き換えない）
+MORNING_TOLERANCE = 0.0
 
 
 def _morning_empty(plan: Assembled, ctx: PlanContext) -> bool:
@@ -296,9 +341,9 @@ def _fill_morning(chosen: Assembled, key: tuple, ranked: list[tuple[tuple, Assem
     午前が空きで昼・午後に体験があると、カードの1枚目が「自由時間」になって何も無い日に見える（§13.5）。
     """
     for k, plan in ranked:
-        if plan.area != chosen.area or k[0] != key[0] or k[1] != key[1]:
+        if plan.area != chosen.area or k[:4] != key[:4]:
             continue
-        if -k[2] < -key[2] - MORNING_TOLERANCE:
+        if -k[4] < -key[4] - MORNING_TOLERANCE:
             break  # 点の高い順に並んでいるので、ここから先は差が大きい
         if _morning_empty(plan, ctx):  # 固定は、どの組も守っている（_enumerate）
             continue
@@ -369,11 +414,12 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             for v in variants:
                 total = _finalize(v, ctx, mode)
                 ids = tuple((it.start, it.order, it.act.id if it.act else "") for it in v)
-                key = (0 if free <= 1 else 1, -round(pref_match(v, ctx), 6), -round(total, 9), ids)
+                key = (0 if free <= 1 else 1, -round(pref_coverage(v, ctx), 6), -round(pref_match(v, ctx), 6),
+                       -rain_fullness(v, mode), -round(total, 9), ids)
                 ranked.append((key, Assembled(area=area, mode=mode, items=v, total=total, free_slots=free)))
         best_per_area[area] = has_full
 
-    ranked.sort(key=lambda x: (x[0][0], x[0][1], x[0][2], x[1].area, x[0][3]))
+    ranked.sort(key=lambda x: (x[0][:5], x[1].area, x[0][5]))
     chosen: Assembled | None = None
     chosen_key: tuple | None = None
     for key, plan in ranked:

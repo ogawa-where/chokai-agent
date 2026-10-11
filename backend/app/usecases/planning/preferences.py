@@ -1,7 +1,7 @@
 """嗜好の更新の式と反応の規則表（docs/21 §6.3・§6.4・§6.6）。LLM を通さず、コードが適用する。
 
 更新: mean ← (mean·n + v·w)/(n + w)、n ← n + w。mean は −1〜+2 に収める。
-  チップ「もっと◯◯を」・前提の1行で関心を選ぶ  v=+2, w=2（confirmed）
+  チップ「もっと◯◯を」・前提の1行で関心を選ぶ  v=+2, w=W_CHIP=1（confirmed。E3 で {1,2,4} から決めた）
   「外す」＋興味がない                          主タグに v=−1, w=1（confirmed）
   「◯◯は外して」                                avoid=true（confirmed）
 変化の1行は状態の差分からコードが作る（LLM は作らない：17編 §3.5）。
@@ -15,7 +15,9 @@ from app.schemas.plan import Dismissed, HistoryEntry, Interest, PlanAction, Plan
 from app.usecases.planning.context import EFFORT_LABELS, SLOT_LABELS
 from app.usecases.planning.dates import md_label, parse_date_text
 
-W_CHIP = 2.0
+# E3（eval/stage2・規則の模擬利用者 18型×365日）で {1,2,4} から決めた。往復数 1 は 1.31〜1.32、2 は 1.37〜1.38、
+# 4 は 1.40。「チップでは湿原を選んだが実際は神社」型が早く直る分が、好きな関心の中で1件ずつ外す人の遅れを上回った
+W_CHIP = 1.0
 W_REACTION = 1.0
 EFFORT_ORDER = ("easy", "normal", "hard")
 HISTORY_MAX = 20

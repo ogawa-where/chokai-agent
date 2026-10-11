@@ -1,0 +1,186 @@
+{
+ "n": 100,
+ "errors": 0,
+ "plan_day_called": 95,
+ "parse_errors": 0,
+ "no_evidence_items_before": 15,
+ "no_evidence_items_applied_after": 0,
+ "before": {
+  "date": {
+   "tp": 67,
+   "fp": 15,
+   "fn": 8,
+   "precision": 0.817,
+   "recall": 0.893
+  },
+  "party_size": {
+   "tp": 15,
+   "fp": 2,
+   "fn": 0,
+   "precision": 0.882,
+   "recall": 1.0
+  },
+  "youngest": {
+   "tp": 10,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "has_75plus": {
+   "tp": 4,
+   "fp": 2,
+   "fn": 0,
+   "precision": 0.667,
+   "recall": 1.0
+  },
+  "has_car": {
+   "tp": 7,
+   "fp": 2,
+   "fn": 2,
+   "precision": 0.778,
+   "recall": 0.778
+  },
+  "pets": {
+   "tp": 2,
+   "fp": 0,
+   "fn": 3,
+   "precision": 1.0,
+   "recall": 0.4
+  },
+  "wheelchair": {
+   "tp": 2,
+   "fp": 1,
+   "fn": 0,
+   "precision": 0.667,
+   "recall": 1.0
+  },
+  "effort": {
+   "tp": 7,
+   "fp": 2,
+   "fn": 0,
+   "precision": 0.778,
+   "recall": 1.0
+  },
+  "weather_mode": {
+   "tp": 5,
+   "fp": 7,
+   "fn": 0,
+   "precision": 0.417,
+   "recall": 1.0
+  },
+  "area_hint": {
+   "tp": 6,
+   "fp": 10,
+   "fn": 2,
+   "precision": 0.375,
+   "recall": 0.75
+  },
+  "interest_like": {
+   "tp": 31,
+   "fp": 10,
+   "fn": 6,
+   "precision": 0.756,
+   "recall": 0.838
+  },
+  "interest_neg": {
+   "tp": 12,
+   "fp": 7,
+   "fn": 0,
+   "precision": 0.632,
+   "recall": 1.0
+  }
+ },
+ "after": {
+  "date": {
+   "tp": 71,
+   "fp": 0,
+   "fn": 4,
+   "precision": 1.0,
+   "recall": 0.947
+  },
+  "party_size": {
+   "tp": 14,
+   "fp": 2,
+   "fn": 1,
+   "precision": 0.875,
+   "recall": 0.933
+  },
+  "youngest": {
+   "tp": 10,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "has_75plus": {
+   "tp": 4,
+   "fp": 2,
+   "fn": 0,
+   "precision": 0.667,
+   "recall": 1.0
+  },
+  "has_car": {
+   "tp": 7,
+   "fp": 0,
+   "fn": 2,
+   "precision": 1.0,
+   "recall": 0.778
+  },
+  "pets": {
+   "tp": 2,
+   "fp": 0,
+   "fn": 3,
+   "precision": 1.0,
+   "recall": 0.4
+  },
+  "wheelchair": {
+   "tp": 2,
+   "fp": 1,
+   "fn": 0,
+   "precision": 0.667,
+   "recall": 1.0
+  },
+  "effort": {
+   "tp": 7,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "weather_mode": {
+   "tp": 5,
+   "fp": 6,
+   "fn": 0,
+   "precision": 0.455,
+   "recall": 1.0
+  },
+  "area_hint": {
+   "tp": 6,
+   "fp": 4,
+   "fn": 2,
+   "precision": 0.6,
+   "recall": 0.75
+  },
+  "interest_like": {
+   "tp": 31,
+   "fp": 7,
+   "fn": 6,
+   "precision": 0.816,
+   "recall": 0.838
+  },
+  "interest_neg": {
+   "tp": 7,
+   "fp": 4,
+   "fn": 5,
+   "precision": 0.636,
+   "recall": 0.583
+  }
+ },
+ "mean_latency_s": 8.77,
+ "settings": {
+  "model": "cyankiwi/Qwen3.8-27B-AWQ-INT4",
+  "temperature": 0.2,
+  "now": "2026-10-12T10:00:00+09:00"
+ }
+}

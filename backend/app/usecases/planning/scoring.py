@@ -36,7 +36,9 @@ SEASON_LABELS = {
 NO_SEASON_TAG = 0.3  # ［仮説］
 TAXI_ONLY = 0.85  # ［仮説］車なしで乗合・鉄道が使えず、一般のタクシーだけで行く体験（実装メモ §13）
 SEASON_MARGIN_DAYS = 14
-RAIN_OUTDOOR = 0.7  # ［仮説］雨の日版の W2（屋外の短い散策）。§13.5
+# 雨の日版の W2（屋外の短い散策）。§13.5 の 0.7［仮説］を、eval/stage2 の雨の日の365日×条件で
+# {0.5,0.7,0.85,1.0} から決めた（W0・W1 の割合 0.562／0.540／0.540／0.536、自由時間の割合は同じ）
+RAIN_OUTDOOR = 0.5
 
 
 def _days_to_range(d: Date, start: tuple[int, int], end: tuple[int, int]) -> int:

@@ -1,0 +1,113 @@
+I001 ['plan_day'] before {'date': '2026-10-17', 'youngest': 'preschool', 'interests': []} after {'date': '2026-10-17', 'youngest': 'preschool', 'interests': []}
+I002 ['plan_day'] before {'date': '2026-10-18', 'has_car': 'False', 'interests': [('faith_history', 'like')]} after {'date': '2026-10-18', 'has_car': 'False', 'interests': [('faith_history', 'like')]}
+I003 ['plan_day'] before {'date': '2026-10-25', 'party_size': '4', 'youngest': 'elementary_low', 'interests': []} after {'date': '2026-10-25', 'party_size': '4', 'youngest': 'elementary_low', 'interests': []}
+I004 ['plan_day'] before {'date': '2026-10-13', 'weather_mode': 'rain', 'interests': []} after {'date': '2026-10-13', 'weather_mode': 'rain', 'interests': []}
+I005 ['plan_day'] before {'date': '2026-10-18', 'pets': 'True', 'area_hint': 'kisakata_nakajimadai', 'interests': []} after {'date': '2026-10-18', 'pets': 'True', 'area_hint': 'kisakata_nakajimadai', 'interests': []}
+I006 ['plan_day'] before {'date': '2026-10-14', 'has_75plus': 'True', 'interests': [('onsen', 'like'), ('wetland_forest', 'like')]} after {'date': '2026-10-14', 'has_75plus': 'True', 'interests': [('onsen', 'like'), ('wetland_forest', 'like')]}
+I007 ['plan_day'] before {'date': '2026-10-24', 'party_size': '1', 'interests': [('mountain', 'like')]} after {'date': '2026-10-24', 'party_size': '1', 'interests': [('mountain', 'like')]}
+I008 ['plan_day'] before {'weather_mode': 'fair', 'interests': [('snow', 'like')]} after {'date': '2027-01-16', 'weather_mode': 'fair', 'interests': [('snow', 'like')]}
+I009 ['search_knowledge'] before {} after {'interests': []}
+I010 ['plan_day'] before {'wheelchair': 'True', 'weather_mode': 'fair', 'interests': []} after {'date': '2026-10-13', 'wheelchair': 'True', 'weather_mode': 'fair', 'interests': []}
+I011 ['plan_day'] before {'date': '2026-10-17', 'interests': [('food', 'like')]} after {'date': '2026-10-17', 'interests': [('food', 'like')]}
+I012 ['plan_day'] before {'date': '2026-10-21', 'weather_mode': 'rain', 'interests': []} after {'date': '2026-10-21', 'weather_mode': 'rain', 'interests': []}
+I013 ['plan_day'] before {'party_size': '2', 'weather_mode': 'fair', 'interests': [('mountain', 'neg'), ('onsen', 'like')]} after {'date': '2026-10-17', 'party_size': '2', 'weather_mode': 'fair', 'interests': [('onsen', 'like')]}
+I014 ['plan_day'] before {'date': '2026-10-24', 'party_size': '2', 'youngest': 'preschool', 'wheelchair': 'True', 'interests': []} after {'date': '2026-10-24', 'party_size': '2', 'youngest': 'preschool', 'wheelchair': 'True', 'interests': []}
+I015 ['search_knowledge'] before {} after {'interests': []}
+I016 ['plan_day'] before {'date': '2026-10-17', 'interests': [('water', 'like')]} after {'date': '2026-10-17', 'interests': [('water', 'like')]}
+I017 ['plan_day'] before {'date': '2026-10-25', 'effort': 'easy', 'interests': []} after {'date': '2026-10-25', 'effort': 'easy', 'interests': []}
+I018 ['plan_day'] before {'date': '2026-10-18', 'effort': 'hard', 'interests': [('mountain', 'like')]} after {'date': '2026-10-18', 'effort': 'hard', 'interests': [('mountain', 'like')]}
+I019 ['plan_day'] before {'date': '2026-10-13', 'area_hint': 'yuza', 'interests': []} after {'date': '2026-10-13', 'area_hint': 'yuza', 'interests': []}
+I020 ['plan_day'] before {'date': '2026-10-17', 'area_hint': 'hokodate_blueline', 'interests': []} after {'date': '2026-10-17', 'area_hint': 'hokodate_blueline', 'interests': []}
+I021 ['plan_day'] before {'date': '2026-10-31', 'party_size': '2', 'interests': [('drive_cycle', 'like'), ('wetland_forest', 'like')]} after {'date': '2026-10-31', 'party_size': '2', 'interests': [('drive_cycle', 'like'), ('wetland_forest', 'like')]}
+I022 ['plan_day'] before {'date': '2026-10-24', 'interests': [('onsen', 'neg')]} after {'date': '2026-10-24', 'interests': []}
+I023 ['plan_day'] before {'date': '2026-10-18', 'interests': [('mountain', 'neg')]} after {'date': '2026-10-18', 'interests': [('mountain', 'neg')]}
+I024 ['plan_day'] before {'date': '2026-10-13', 'has_car': 'False', 'interests': []} after {'date': '2026-10-13', 'has_car': 'False', 'interests': []}
+I025 ['plan_day'] before {'date': '2026-10-17', 'party_size': '3', 'youngest': 'elementary_low', 'interests': []} after {'date': '2026-10-17', 'party_size': '3', 'youngest': 'elementary_low', 'interests': []}
+I026 ['plan_day'] before {'date': '2026-10-23', 'party_size': '4', 'youngest': 'junior_high_plus', 'interests': [('drive_cycle', 'like')]} after {'date': '2026-10-23', 'youngest': 'junior_high_plus', 'interests': [('drive_cycle', 'like')]}
+I027 ['plan_day'] before {'date': '2026-10-25', 'interests': [('faith_history', 'like'), ('food', 'neg')]} after {'date': '2026-10-25', 'interests': [('faith_history', 'like'), ('food', 'neg')]}
+I028 ['plan_day'] before {'date': '2026-10-17', 'interests': [('wetland_forest', 'like')]} after {'date': '2026-10-17', 'interests': [('wetland_forest', 'like')]}
+I029 ['plan_day'] before {'date': '2026-10-14', 'interests': [('wetland_forest', 'like')]} after {'date': '2026-10-14', 'interests': [('wetland_forest', 'like')]}
+I030 ['plan_day'] before {'date': '2026-10-25', 'pets': 'True', 'interests': []} after {'date': '2026-10-25', 'pets': 'True', 'interests': []}
+I031 ['plan_day'] before {'date': '2026-10-17', 'interests': []} after {'date': '2026-10-17', 'interests': []}
+I032 ['plan_day'] before {'date': '2026-11-07', 'party_size': '3', 'has_75plus': 'True', 'interests': [('onsen', 'like')]} after {'date': '2026-11-07', 'party_size': '3', 'has_75plus': 'True', 'interests': [('onsen', 'like')]}
+I033 ['plan_day'] before {'date': '2026-10-18', 'has_75plus': 'True', 'effort': 'easy', 'interests': []} after {'date': '2026-10-18', 'has_75plus': 'True', 'effort': 'easy', 'interests': []}
+I034 ['plan_day'] before {'date': '2026-10-24', 'interests': []} after {'date': '2026-10-24', 'interests': []}
+I035 ['plan_day'] before {'date': '2026-10-17', 'party_size': '4', 'youngest': 'preschool', 'interests': [('wetland_forest', 'like')]} after {'date': '2026-10-17', 'party_size': '4', 'youngest': 'preschool', 'interests': [('wetland_forest', 'like')]}
+I036 ['plan_day'] before {'date': '2026-10-20', 'party_size': '1', 'interests': [('water', 'like')]} after {'date': '2026-10-20', 'party_size': '1', 'interests': [('water', 'like')]}
+I037 ['plan_day'] before {'interests': [('mountain', 'like')]} after {'interests': [('mountain', 'like')]}
+I038 ['plan_day'] before {'date': '2026-10-17', 'interests': [('onsen', 'like'), ('water', 'like')]} after {'date': '2026-10-17', 'interests': [('onsen', 'like'), ('water', 'like')]}
+I039 ['plan_day'] before {'date': '2026-10-13', 'interests': [('drive_cycle', 'like'), ('mountain', 'like')]} after {'date': '2026-10-13', 'interests': [('drive_cycle', 'like'), ('mountain', 'like')]}
+I040 ['plan_day'] before {'date': '2026-10-17', 'area_hint': 'sakata_yunodai', 'interests': []} after {'date': '2026-10-17', 'area_hint': 'sakata_yunodai', 'interests': []}
+I041 ['plan_day'] before {'date': '2026-12-05', 'interests': [('mountain', 'neg'), ('snow', 'like')]} after {'date': '2026-12-05', 'interests': [('mountain', 'neg'), ('snow', 'like')]}
+I042 ['plan_day'] before {'date': '2026-10-24', 'weather_mode': 'fair', 'interests': [('food', 'neg')]} after {'date': '2026-10-24', 'weather_mode': 'fair', 'interests': []}
+I043 ['plan_day'] before {'date': '2026-10-18', 'interests': [('onsen', 'neg')]} after {'date': '2026-10-18', 'interests': [('onsen', 'neg')]}
+I044 ['plan_day'] before {'date': '2026-10-13', 'party_size': '2', 'effort': 'easy', 'interests': [('faith_history', 'like')]} after {'date': '2026-10-13', 'party_size': '2', 'effort': 'easy', 'interests': [('faith_history', 'like')]}
+I045 ['plan_day'] before {'date': '2026-10-25', 'area_hint': 'yashima_haraigawa', 'interests': []} after {'date': '2026-10-25', 'area_hint': 'yashima_haraigawa', 'interests': []}
+I046 ['plan_day'] before {'date': '2026-10-24', 'has_car': 'True', 'interests': [('water', 'like')]} after {'date': '2026-10-24', 'has_car': 'True', 'interests': [('water', 'like')]}
+I047 ['plan_day'] before {'date': '2026-10-17', 'has_car': 'False', 'interests': []} after {'date': '2026-10-17', 'has_car': 'False', 'interests': []}
+I048 ['plan_day'] before {'date': '2026-10-24', 'youngest': 'preschool', 'interests': []} after {'date': '2026-10-24', 'youngest': 'preschool', 'interests': []}
+I049 ['plan_day'] before {'date': '2026-10-18', 'has_75plus': 'True', 'effort': 'easy', 'interests': []} after {'date': '2026-10-18', 'has_75plus': 'True', 'effort': 'easy', 'interests': []}
+I050 ['plan_day'] before {'date': '2026-10-13', 'weather_mode': 'fair', 'area_hint': 'kisakata_nakajimadai', 'interests': []} after {'date': '2026-10-13', 'weather_mode': 'fair', 'area_hint': 'kisakata_nakajimadai', 'interests': []}
+I051 ['plan_day'] before {'date': '2026-10-18', 'weather_mode': 'fair', 'area_hint': 'honjo_yurihara', 'interests': [('mountain', 'neg')]} after {'date': '2026-10-18', 'weather_mode': 'fair', 'area_hint': 'honjo_yurihara', 'interests': [('mountain', 'neg')]}
+I052 ['plan_day'] before {'date': '2026-10-17', 'interests': [('drive_cycle', 'neg')]} after {'date': '2026-10-17', 'interests': [('drive_cycle', 'neg')]}
+I053 ['plan_day'] before {'date': '2026-10-21', 'party_size': '1', 'interests': []} after {'date': '2026-10-21', 'party_size': '1', 'interests': []}
+I054 ['plan_day'] before {'date': '2026-10-17', 'party_size': '5', 'interests': []} after {'date': '2026-10-17', 'party_size': '5', 'interests': []}
+I055 ['plan_day'] before {'date': '2026-11-14', 'youngest': 'elementary_low', 'interests': [('food', 'like')]} after {'date': '2026-11-14', 'youngest': 'elementary_low', 'interests': [('food', 'like')]}
+I056 ['plan_day'] before {'date': '2026-10-25', 'interests': [('wetland_forest', 'like')]} after {'date': '2026-10-25', 'interests': [('wetland_forest', 'like')]}
+I057 ['plan_day'] before {'date': '2026-10-18', 'interests': [('water', 'like')]} after {'date': '2026-10-18', 'interests': [('water', 'like')]}
+I058 ['plan_day'] before {'date': '2026-10-13', 'area_hint': 'nikaho_north', 'interests': []} after {'date': '2026-10-13', 'area_hint': 'nikaho_north', 'interests': []}
+I059 ['plan_day'] before {'date': '2026-10-17', 'weather_mode': 'rain', 'area_hint': 'yuza', 'interests': []} after {'date': '2026-10-17', 'weather_mode': 'rain', 'area_hint': 'yuza', 'interests': []}
+I060 ['plan_day'] before {'date': '2026-10-25', 'weather_mode': 'fair', 'interests': []} after {'date': '2026-10-25', 'weather_mode': 'fair', 'interests': []}
+I061 ['plan_day'] before {'date': 'unparsed', 'interests': []} after {'interests': []}
+I062 ['plan_day'] before {'date': '2026-10-17', 'party_size': '2', 'interests': [('onsen', 'like'), ('water', 'like')]} after {'date': '2026-10-17', 'party_size': '2', 'interests': [('onsen', 'like'), ('water', 'like')]}
+I063 ['plan_day'] before {'date': 'unparsed', 'interests': []} after {'interests': []}
+I064 ['plan_day'] before {'date': '2026-10-24', 'has_75plus': 'True', 'interests': []} after {'date': '2026-10-24', 'has_75plus': 'True', 'interests': []}
+I065 ['plan_day'] before {'date': '2026-10-18', 'has_car': 'True', 'wheelchair': 'True', 'interests': []} after {'date': '2026-10-18', 'has_car': 'True', 'wheelchair': 'True', 'interests': []}
+I066 ['plan_day'] before {'youngest': 'none', 'has_car': 'False', 'effort': 'easy', 'weather_mode': 'rain', 'area_hint': 'kisakata_nakajimadai', 'interests': [('wetland_forest', 'like')]} after {'date': '2026-10-14', 'youngest': 'none', 'interests': []}
+I067 ['plan_day'] before {'date': '2026-10-24', 'area_hint': 'honjo_yurihara', 'interests': []} after {'date': '2026-10-24', 'area_hint': 'honjo_yurihara', 'interests': []}
+I068 ['plan_day'] before {'date': '2026-10-17', 'interests': [('onsen', 'like'), ('water', 'like')]} after {'date': '2026-10-17', 'interests': [('onsen', 'like'), ('water', 'like')]}
+I069 ['plan_day'] before {'date': '2026-10-25', 'effort': 'normal', 'interests': []} after {'date': '2026-10-25', 'effort': 'normal', 'interests': []}
+I070 ['plan_day'] before {'date': '2026-10-17', 'interests': []} after {'date': '2026-10-17', 'interests': []}
+I071 ['search_knowledge'] before {} after {'interests': []}
+I072 ['plan_day'] before {'date': '2026-10-25', 'party_size': '2', 'interests': [('water', 'like')]} after {'date': '2026-10-25', 'party_size': '2', 'interests': [('water', 'like')]}
+I073 ['plan_day'] before {'date': '2026-10-24', 'interests': [('faith_history', 'like')]} after {'date': '2026-10-24', 'interests': [('faith_history', 'like')]}
+I074 ['plan_day'] before {'date': '2026-10-18', 'interests': [('water', 'neg')]} after {'date': '2026-10-18', 'interests': []}
+I075 ['plan_day'] before {'date': '2026-10-17', 'interests': [('mountain', 'neg'), ('wetland_forest', 'like')]} after {'date': '2026-10-17', 'interests': [('mountain', 'neg'), ('wetland_forest', 'like')]}
+F001 ['plan_day'] before {'date': '2026-10-17', 'interests': [('faith_history', 'like')]} after {'interests': [('faith_history', 'like')]}
+F002 ['plan_day'] before {'effort': 'easy', 'interests': []} after {'effort': 'easy', 'interests': []}
+F003 ['plan_day'] before {'date': '2026-10-17', 'has_car': 'False', 'area_hint': 'yuza', 'interests': []} after {'has_car': 'False', 'interests': []}
+F004 ['plan_day'] before {'date': '2026-10-17', 'interests': [('mountain', 'neg'), ('onsen', 'like')]} after {'interests': [('mountain', 'neg'), ('onsen', 'like')]}
+F005 ['plan_day'] before {'date': '2026-10-18', 'interests': []} after {'date': '2026-10-18', 'interests': []}
+F006 ['plan_day'] before {'weather_mode': 'rain', 'interests': []} after {'weather_mode': 'rain', 'interests': []}
+F007 ['plan_day'] before {'date': '2026-10-17', 'interests': [('onsen', 'neg'), ('water', 'like')]} after {'interests': []}
+F008 ['plan_day'] before {'youngest': 'preschool', 'effort': 'easy', 'interests': []} after {'youngest': 'preschool', 'effort': 'easy', 'interests': []}
+F009 ['plan_day'] before {'date': '2026-10-24', 'area_hint': 'yuza', 'interests': []} after {'area_hint': 'yuza', 'interests': []}
+F010 ['plan_day', 'plan_day'] before {'date': '2026-10-17', 'has_car': 'True', 'effort': 'normal', 'area_hint': 'yashima_haraigawa', 'interests': []} after {'interests': []}
+F011 ['plan_day'] before {'interests': [('drive_cycle', 'like')]} after {'interests': [('drive_cycle', 'like')]}
+F012 ['plan_day'] before {'date': '2026-10-17', 'interests': [('food', 'like'), ('food', 'neg')]} after {'interests': []}
+F013 ['plan_day'] before {'party_size': '3', 'interests': []} after {'party_size': '3', 'interests': []}
+F014 ['plan_day'] before {'date': '2026-10-17', 'area_hint': 'kisakata_nakajimadai', 'interests': [('faith_history', 'neg')]} after {'interests': []}
+F015 ['plan_day'] before {'date': '2026-10-17', 'effort': 'hard', 'interests': []} after {'effort': 'hard', 'interests': []}
+F016 ['search_knowledge'] before {} after {'interests': []}
+F017 ['plan_day'] before {'date': '2026-10-17', 'has_75plus': 'True', 'area_hint': 'kisakata_nakajimadai', 'interests': []} after {'has_75plus': 'True', 'interests': []}
+F018 ['plan_day'] before {'date': '2026-10-17', 'interests': [('faith_history', 'like'), ('water', 'neg')]} after {'interests': [('faith_history', 'like'), ('water', 'neg')]}
+F019 ['plan_day'] before {'date': '2026-10-25', 'interests': []} after {'date': '2026-10-25', 'interests': []}
+F020 ['plan_day'] before {'date': '2026-10-17', 'has_car': 'True', 'area_hint': 'yuza', 'interests': []} after {'has_car': 'True', 'interests': []}
+F021 ['plan_day'] before {'interests': [('water', 'neg')]} after {'interests': []}
+F022 ['plan_day'] before {'date': '2026-10-17', 'interests': [('drive_cycle', 'like'), ('onsen', 'neg')]} after {'interests': [('drive_cycle', 'like'), ('onsen', 'neg')]}
+F023 ['plan_day'] before {'party_size': '1', 'interests': []} after {'party_size': '1', 'interests': []}
+F024 ['search_knowledge'] before {} after {'interests': []}
+F025 ['plan_day'] before {'interests': [('mountain', 'neg')]} after {'interests': [('mountain', 'neg')]}
+{"n": 100, "errors": 0, "plan_day_called": 95, "parse_errors": 0, "no_evidence_items_before": 15, "no_evidence_items_applied_after": 0, "mean_latency_s": 8.77, "settings": {"model": "cyankiwi/Qwen3.8-27B-AWQ-INT4", "temperature": 0.2, "now": "2026-10-12T10:00:00+09:00"}}
+date             before P=0.817 R=0.893 (tp67 fp15 fn8) | after P=1.0 R=0.947 (tp71 fp0 fn4)
+party_size       before P=0.882 R=1.0 (tp15 fp2 fn0) | after P=0.875 R=0.933 (tp14 fp2 fn1)
+youngest         before P=1.0 R=1.0 (tp10 fp0 fn0) | after P=1.0 R=1.0 (tp10 fp0 fn0)
+has_75plus       before P=0.667 R=1.0 (tp4 fp2 fn0) | after P=0.667 R=1.0 (tp4 fp2 fn0)
+has_car          before P=0.778 R=0.778 (tp7 fp2 fn2) | after P=1.0 R=0.778 (tp7 fp0 fn2)
+pets             before P=1.0 R=0.4 (tp2 fp0 fn3) | after P=1.0 R=0.4 (tp2 fp0 fn3)
+wheelchair       before P=0.667 R=1.0 (tp2 fp1 fn0) | after P=0.667 R=1.0 (tp2 fp1 fn0)
+effort           before P=0.778 R=1.0 (tp7 fp2 fn0) | after P=1.0 R=1.0 (tp7 fp0 fn0)
+weather_mode     before P=0.417 R=1.0 (tp5 fp7 fn0) | after P=0.455 R=1.0 (tp5 fp6 fn0)
+area_hint        before P=0.375 R=0.75 (tp6 fp10 fn2) | after P=0.6 R=0.75 (tp6 fp4 fn2)
+interest_like    before P=0.756 R=0.838 (tp31 fp10 fn6) | after P=0.816 R=0.838 (tp31 fp7 fn6)
+interest_neg     before P=0.632 R=1.0 (tp12 fp7 fn0) | after P=0.636 R=0.583 (tp7 fp4 fn5)
