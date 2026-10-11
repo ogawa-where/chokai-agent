@@ -24,6 +24,7 @@ import {
   MapPin,
   Pin,
   RotateCcw,
+  Undo2,
   X,
 } from "lucide-react";
 
@@ -35,7 +36,9 @@ import {
   countCautions,
   groupSlots,
   shortTime,
+  slotFreeNote,
   type Assumption,
+  type DismissedItem,
   type Excluded,
   type Link,
   type Notice,
@@ -475,6 +478,11 @@ function SlotCard({
             {meta.join(" ・ ")}
             {slot.pinned && <span className="ml-1.5 text-foreground">・固定中</span>}
           </p>
+          {slot.free_note && (
+            <p className="free-note mt-1" data-testid="plan-free-note">
+              {slot.free_note}
+            </p>
+          )}
           {slot.reason && (
             <p className="mt-1.5 text-body" style={{ fontSize: "13px", lineHeight: 1.6 }}>
               <span className="text-muted-foreground">選んだ理由: </span>
@@ -669,6 +677,54 @@ function ExcludedList({ items }: { items: Excluded[] }) {
   );
 }
 
+/** 外した体験（新しい順）。「戻す」で候補に戻す（restore）。元に戻すとは別で、順番に関係なく選べる。 */
+function DismissedList({
+  items,
+  disabled,
+  onAction,
+}: {
+  items: DismissedItem[];
+  disabled: boolean;
+  onAction: (a: PlanAction) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <details className="plan-fold-section" data-testid="plan-dismissed">
+      <summary>外した体験（{items.length}件）</summary>
+      <ul className="flex flex-col gap-2 mt-2">
+        {items.map((x) => (
+          <li
+            key={x.activity_id}
+            className="flex items-center gap-2"
+            data-testid="plan-dismissed-item"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-foreground" style={{ fontSize: "13px" }}>
+                {x.title}
+              </p>
+              {x.reason_label && (
+                <p className="text-muted-foreground" style={{ fontSize: "12px" }}>
+                  外した理由: {x.reason_label}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              className="plan-action shrink-0"
+              disabled={disabled}
+              aria-label={`「${x.title}」を候補に戻す`}
+              onClick={() => onAction({ kind: "restore", activity_id: x.activity_id })}
+            >
+              <Undo2 size={13} aria-hidden />
+              戻す
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function DayChecks({ items }: { items: Notice[] }) {
   if (items.length === 0) return null;
   return (
@@ -812,6 +868,11 @@ function Itinerary({
       <div className="flex flex-col gap-2">
         <DayChecks items={plan.day_checks} />
         <ExcludedList items={plan.excluded} />
+        <DismissedList
+          items={plan.dismissed_items ?? []}
+          disabled={busy}
+          onAction={onAction}
+        />
       </div>
       <Notes notes={plan.notes} />
     </div>
@@ -1157,6 +1218,11 @@ export function PlanSummaryCard({
                   {circled(s.no)} {s.title}
                 </span>
               ))}
+              {slotFreeNote(g.items) && (
+                <span className="free-note" data-testid="plan-summary-free-note">
+                  {slotFreeNote(g.items)}
+                </span>
+              )}
             </span>
           </li>
         ))}

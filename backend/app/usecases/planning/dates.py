@@ -223,6 +223,11 @@ def find_date_phrases(text: str | None, today: Date) -> list[tuple[str, Date | N
         else:
             d = _next_weekday(today, wd, include_today=True)
         take(m, d)
+    for m in list(re.finditer("(再来週|来週|今週)末", t)):
+        # 「来週末」の中の「週末」を今週末として拾わない。その週（月曜始まり）の土曜
+        monday = today - timedelta(days=today.weekday())
+        d = monday + timedelta(days={"今週": 0, "来週": 7, "再来週": 14}[m.group(1)] + 5)
+        take(m, d if d >= today else None)
     for m in list(re.finditer("週末", t)):
         take(m, _next_weekday(today, 5, include_today=True))
     return out
@@ -258,3 +263,122 @@ def date_chip_candidates(today: Date) -> list[tuple[str, Date]]:
         if all(d != x for _, x in out):
             out.append((label, d))
     return out
+
+
+# ---------------------------------------------------------------------------
+# 幅のある日付の語句（「1月中旬」「来月」「年末」）→ 期間。日付の候補チップに使う（実装メモ §17）
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Period:
+    label: str  # 発話の語句（「1月中旬」）
+    start: Date
+    end: Date  # この日を含む
+
+
+_PART = {
+    "上旬": (1, 10), "初旬": (1, 10), "初め": (1, 10), "はじめ": (1, 10), "頭": (1, 10),
+    "中旬": (11, 20), "半ば": (11, 20), "中ごろ": (11, 20), "中頃": (11, 20),
+    "下旬": (21, 31), "末": (21, 31), "終わり": (21, 31),
+}
+_PERIOD_MONTH = re.compile(
+    r"(?:(\d{4})年|(来年)の?)?" + _MONTH + r"の?(上旬|初旬|初め|はじめ|頭|中旬|半ば|中ごろ|中頃|下旬|末|終わり)?"
+)
+_PERIOD_WEEK = re.compile(r"(再来週|来週|今週)(?!末|の?[月火水木金土日]曜)")
+# (語句, 開始の月日, 終了の月日)。終了が開始より前なら年をまたぐ
+_SEASONS: tuple[tuple[str, tuple[int, int], tuple[int, int]], ...] = (
+    ("年末年始", (12, 28), (1, 4)),
+    ("ゴールデンウィーク", (4, 29), (5, 6)),
+    ("GW", (4, 29), (5, 6)),
+    ("お盆", (8, 13), (8, 16)),
+    ("夏休み", (7, 20), (8, 31)),
+    ("冬休み", (12, 25), (1, 7)),
+    ("春休み", (3, 25), (4, 7)),
+    ("年末", (12, 26), (12, 31)),
+    ("お正月", (1, 1), (1, 5)),
+    ("正月", (1, 1), (1, 5)),
+    ("年始", (1, 1), (1, 5)),
+)
+
+
+def _month_end(y: int, m: int) -> int:
+    return ((Date(y + (m == 12), m % 12 + 1, 1)) - timedelta(days=1)).day
+
+
+def find_period(text: str | None, today: Date) -> Period | None:
+    """発話の中の幅のある日付の語句を、今日以降の期間にする。無ければ None。
+
+    解くもの: M月（上旬・中旬・下旬・初め・半ば・末…）、今月・来月・再来月（同）、来年のM月、
+    今週・来週・再来週（曜日の無いもの）、年末・年始・正月・年末年始・GW・お盆・夏休み・冬休み・春休み。
+    数字の月・季節の語句は、期間の終わりが今日より前なら来年。期間が今日をまたげば今日から。
+    1日に決まる語句（「1月16日」「1月の第3土曜」）はここでは扱わない（parse_date_text）。
+    """
+    if not text:
+        return None
+    t = _normalize(text)
+    # 1日に決まる語句・曜日つきの語句は伏せる（「1月の第3土曜」の「1月」を期間にしない）
+    for pat in (_YMD, _MONTH_NTH, _MD):
+        t = pat.sub(lambda m: "＿" * len(m.group(0)), t)
+
+    for word, (m1, d1), (m2, d2) in _SEASONS:
+        if word not in t:
+            continue
+        for y in (today.year - 1, today.year, today.year + 1):
+            start = Date(y, m1, d1)
+            end = Date(y + (1 if (m2, d2) < (m1, d1) else 0), m2, d2)
+            if end >= today:
+                return Period(word, max(start, today), end)
+
+    m = _PERIOD_MONTH.search(t)
+    if m:
+        year, next_year, month, part = m.group(1), m.group(2), m.group(3), m.group(4)
+        ym = _month_of(month, today)
+        if ym is not None:
+            y, mo = ym
+            if year:
+                y = int(year)
+            elif next_year and month[0].isdigit():
+                y = today.year + 1
+            lo, hi = _PART.get(part or "", (1, 31))
+            last = _month_end(y, mo)
+            start, end = Date(y, mo, lo), Date(y, mo, min(hi, last))
+            if end < today and month[0].isdigit() and not year and not next_year:
+                last = _month_end(y + 1, mo)
+                start, end = Date(y + 1, mo, lo), Date(y + 1, mo, min(hi, last))
+            if end >= today:
+                return Period(m.group(0).rstrip("の"), max(start, today), end)
+            return None
+
+    w = _PERIOD_WEEK.search(t)
+    if w:
+        monday = today - timedelta(days=today.weekday())
+        start = monday + timedelta(days={"今週": 0, "来週": 7, "再来週": 14}[w.group(1)])
+        end = start + timedelta(days=6)
+        return Period(w.group(1), max(start, today), end)
+    return None
+
+
+def short_label(d: Date) -> str:
+    """「1/16（土）」。祝日は「1/11（月・祝）」。"""
+    return f"{d.month}/{d.day}（{weekday_ja(d)}{'・祝' if is_holiday(d) and d.weekday() < 5 else ''}）"
+
+
+PERIOD_CHIPS_MAX = 4
+
+
+def period_chip_candidates(period: Period, first: Date) -> list[tuple[str, Date]]:
+    """期間の中の候補日（first 以降）。土日・祝日を先に、日付の順に4つまで。
+
+    土日・祝日が2日に満たない（お盆・来週の平日など）ときは、期間の早い日で4つまで埋める。
+    """
+    days = []
+    d = max(period.start, first)
+    while d <= period.end:
+        days.append(d)
+        d += timedelta(days=1)
+    off = [x for x in days if is_weekend_or_holiday(x)]
+    picked = off[:PERIOD_CHIPS_MAX]
+    if len(picked) < 2:
+        picked = sorted({*picked, *days[: PERIOD_CHIPS_MAX - len(picked)]})
+    return [(short_label(x), x) for x in sorted(picked)[:PERIOD_CHIPS_MAX]]

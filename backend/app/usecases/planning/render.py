@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 from app.crud.activity_store import PREF_KEY, Activity
 from app.schemas.plan import (
     Alternative,
@@ -27,13 +29,14 @@ from app.schemas.plan import (
 )
 from app.usecases.planning.assemble import AssembleResult, Item, area_pref
 from app.usecases.planning.context import (
+    BAND_DEFAULT_MINUTES,
     EFFORT_DESC,
     EFFORT_LABELS,
     SLOT_NAMES,
     Hit,
     PlanContext,
 )
-from app.usecases.planning.dates import date_chip_candidates, hm, md_label
+from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, period_chip_candidates
 from app.usecases.planning.preferences import YOUNGEST_LABELS
 from app.usecases.planning.scoring import SEASON_LABELS, W_EFFORT, W_INTEREST, W_SEASON, interest_fit, season_fit
 from app.usecases.planning.templates import NOTE_MAP, NOTE_NO_TRAVEL, NOTE_WINTER_ROAD, T, TOZAN_NOTE
@@ -209,7 +212,42 @@ def build_slots(res: AssembleResult, ctx: PlanContext) -> list[Slot]:
             access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.name),
             maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=_source_links(a), tozan=_tozan(a, ctx),
         ))
+    _mark_short_slots(plan.items, slots, bounds)
     return slots
+
+
+SHORT_SLOT_RATIO = 0.5  # ［仮説］所要の上限が枠の長さのこれ以下なら「短め」
+SHORT_SLOT_MIN_FREE = 60  # 自由時間がこれより短ければ出さない（今日の計画で枠が短いとき）
+
+
+def free_label(minutes: int) -> str:
+    """自由時間の目安（30分単位に丸める）。「約2時間」「約1時間半」「約30分」。"""
+    q = max(1, round(minutes / 30))
+    h, half = divmod(q, 2)
+    if h == 0:
+        return "約30分"
+    return f"約{h}時間半" if half else f"約{h}時間"
+
+
+def _mark_short_slots(items: list[Item], slots: list[Slot], bounds) -> None:
+    """午前・午後に体験が1件だけで、所要の上限が枠の半分以下なら、自由時間の目安を添える（§15.2）。"""
+    per_start: dict[int, list[Item]] = {}
+    for it in items:
+        if it.act is not None:
+            per_start.setdefault(it.start, []).append(it)
+    for start, its in per_start.items():
+        if start not in (0, 2) or len(its) != 1 or its[0].span != 1:
+            continue
+        a = its[0].act
+        length = bounds[start + 1] - bounds[start]
+        need = a.dmax or BAND_DEFAULT_MINUTES.get(a.band, 360)
+        free = length - need
+        if need > length * SHORT_SLOT_RATIO or free < SHORT_SLOT_MIN_FREE:
+            continue
+        for s in slots:
+            if s.activity_id == a.id:
+                s.free_minutes = free
+                s.free_note = f"この枠は短めです（自由時間 {free_label(free)}）"
 
 
 def lift_common(slots: list[Slot]) -> list[Notice]:
@@ -425,6 +463,13 @@ def date_chips(today, from_tomorrow: bool = False) -> list[DateChip]:
             for lab, d in date_chip_candidates(today) if not (from_tomorrow and d <= today)]
 
 
+def period_date_chips(period: Period, today, from_tomorrow: bool = False) -> list[DateChip]:
+    """幅のある日付の語句（「1月中旬」）の期間の候補日（土日・祝日を先に4つまで）。"""
+    first = today + timedelta(days=1) if from_tomorrow else today
+    return [DateChip(id=f"date:{d.isoformat()}", label=lab, date=d)
+            for lab, d in period_chip_candidates(period, first)]
+
+
 def weather_summary(res: AssembleResult, ctx: PlanContext) -> WeatherSummary:
     w = ctx.weather
     pref = area_pref(ctx, res.plan.area) if res.plan else "050000"
@@ -450,6 +495,16 @@ def notes(res: AssembleResult, ctx: PlanContext) -> list[str]:
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
         out.append(f"固定していた「{a.title if a else aid}」は、今の条件では入れられないため外しました")
+    if res.plan is not None:
+        # 好みが2つ以上あるのに、この日の地域では全部を入れられないとき（「〜も入れて」で前の好みが消えたように見えないように）
+        liked = [t for t in _liked(ctx) if ctx.interests[t].mean >= 1.0]
+        placed = {it.act.primary_tag for it in res.plan.items if it.act} | {
+            it.act.secondary_tag for it in res.plan.items if it.act and it.act.secondary_tag}
+        missing = [t for t in liked if t not in placed]
+        if len(liked) >= 2 and missing:
+            labels = ctx.data.tag_labels
+            out.append(f"{'・'.join(labels[t] for t in missing)}は、この日に同じ地域で一緒に組める体験がありませんでした。"
+                       "「ほかの地域で」で切り替えられます")
     if res.plan is None:
         if res.search_areas and set(res.search_areas) != set(ctx.data.areas):
             names = "・".join(ctx.data.areas[a] for a in res.search_areas)

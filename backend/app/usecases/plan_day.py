@@ -34,9 +34,11 @@ from app.schemas.plan import (
     Youngest,
 )
 from app.schemas.weather import WeatherContext
-from app.usecases.planning.dates import JST, find_date_phrases, md_label, parse_date_text
+from app.usecases.planning import render
+from app.usecases.planning.dates import JST, find_date_phrases, find_period, md_label, parse_date_text
 from app.usecases.planning.engine import build_plan, plan
 from app.usecases.planning.preferences import ActionError, apply_action, observe
+from app.usecases.planning.restore import attach_dismissed
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +46,7 @@ SUMMARY_MAX_CHARS = 1500
 PLAN_BLOCK_MAX_CHARS = 600
 MAX_INTEREST_CHANGES = 2
 # §6.3: LLM の差分の提案（inferred）。強い＝w 1、弱い＝w 0.5。好き v=+2、苦手 v=−1
-W_STRONG, W_WEAK = 1.0, 0.5
+W_STRONG, W_WEAK = 0.5, 0.25  # E3（eval/stage2 README）で決めた値
 V_LIKE, V_DISLIKE = 2.0, -1.0
 
 AreaId = Literal[
@@ -247,7 +249,8 @@ _COMPANIONS = re.compile(r"家族|子|娘|息子|母|父|両親|親|友|妻|夫|
 _SAFETY_WORDS: tuple[tuple[str, object, re.Pattern], ...] = (
     ("pets", True, re.compile(
         r"(?:愛犬|わんこ|ワンコ|わんちゃん|ワンちゃん)"
-        r"|(?:犬|いぬ|イヌ|ペット|猫|ねこ|ネコ)(?:を|も|は|が)?(?:連れ|つれ|づれ|同伴|一緒|と|可|OK|同行)")),
+        r"|(?:犬|いぬ|イヌ|ペット|猫|ねこ|ネコ)(?:を|も|は|が)?(?:連れ|つれ|づれ|同伴|一緒|と|可|OK|同行)"
+        r"|(?:犬|いぬ|イヌ|ペット|猫|ねこ|ネコ)(?=(?:は|を)?(?:留守番|置いて|預け))")),
     ("wheelchair", True, re.compile(r"車椅子|車いす|車イス|くるまいす|クルマイス")),
     ("has_75plus", True, re.compile(
         r"(?<!\d)(?:7[5-9]|[89]\d|1[01]\d)(?:歳|才)|(?<!\d)[89]0(?:代|歳代)|(?<!\d)[89]\d(?:過ぎ|すぎ)"
@@ -310,7 +313,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         act("visit_date", d.isoformat())
 
     mentions = safety_mentions(user_text)
-    for key in ("party_size", "youngest", "has_75plus", "has_car", "pets", "wheelchair", "effort"):
+    # 75歳以上・車椅子は LLM の経路から外す（E1' の適合率 0.67：「70代」「ベビーカー」を取り違えた）。
+    # この2つは safety_mentions（語の照合）だけで決める
+    for key in ("party_size", "youngest", "has_car", "pets", "effort"):
         arg = getattr(args, key)
         if arg is None:
             continue
@@ -341,7 +346,10 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         logger.info("plan_day: 発話の語から %s=%s（%s）", key, value, ev)
         act(key, value)
 
-    if args.weather_mode is not None:
+    if args.weather_mode is not None and args.weather_mode.value == "fair":
+        # 「晴れの日版」の指定は E1' で 1/7 しか正しくなかった。雨だけを受ける
+        out.dropped.append(f"weather_mode:fair:{args.weather_mode.evidence}")
+    elif args.weather_mode is not None:
         if evidence_ok(args.weather_mode.evidence, user_text):
             if out.state.weather_mode != args.weather_mode.value:
                 out.state.weather_mode = args.weather_mode.value
@@ -350,12 +358,8 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             out.dropped.append(f"weather_mode:{args.weather_mode.evidence}")
 
     if args.area_hint is not None:
-        if evidence_ok(args.area_hint.evidence, user_text):
-            area = args.area_hint.value
-            out.state.excluded_areas = [a for a in data.areas if a != area]
-            out.notes.append(f"{data.areas[area]}で組みました")
-        else:
-            out.dropped.append(f"area_hint:{args.area_hint.evidence}")
+        # 地域の指定は E1' の適合率 0.60（「象潟の方」を鉾立にした）。LLM の経路から外し、チップ「ほかの地域で」に任せる
+        out.dropped.append(f"area_hint:{args.area_hint.value}:{args.area_hint.evidence}")
 
     # 関心（嗜好）。1回に2つまで。嫌い・苦手の向きは、根拠の語句に否定・嫌いの言葉があるときだけ
     # （「車がない」から「ドライブ・自転車を控える」を作った実例。車が無いことは嫌いの表明ではない）
@@ -382,6 +386,10 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             if c.direction == "like" and disliked:
                 out.chips.append(Chip(id=f"more:{c.tag}", label=f"もっと{labels[c.tag]}を"))
                 continue
+        if c.direction == "dislike":
+            # 嫌いの向きは E1' の適合率 0.64（「人混みは苦手」を食にした）。適用せず、確かめるチップにする
+            out.chips.append(Chip(id=f"avoid:{c.tag}", label=f"{labels[c.tag]}を控えますか？"))
+            continue
         w = W_STRONG if c.strength == "strong" else W_WEAK
         observe(out.state, c.tag, V_LIKE if c.direction == "like" else V_DISLIKE, w, status="inferred")
         if c.direction == "like" and out.state.interests[c.tag].avoid and \
@@ -394,12 +402,8 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if not evidence_ok(a.evidence, user_text) or not has_negative_cue(a.evidence):
             out.dropped.append(f"avoid:{a.tag}:{a.evidence}")
             continue
-        cur = out.state.interests.get(a.tag)
-        if cur is not None and cur.status == "confirmed" and cur.mean > 0 and not cur.avoid:
-            out.chips.append(Chip(id=f"avoid:{a.tag}", label=f"{labels[a.tag]}を控えますか？"))
-            continue
-        out.state.interests[a.tag] = (cur or Interest()).model_copy(update={"avoid": True, "status": "confirmed"})
-        out.notes.append(f"{labels[a.tag]}の体験を外しました")
+        # 同上。苦手の除外は利用者がチップで確かめてから（確定の除外は強いので、取り違えの害が大きい）
+        out.chips.append(Chip(id=f"avoid:{a.tag}", label=f"{labels[a.tag]}を控えますか？"))
     return out
 
 
@@ -455,9 +459,11 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         except Exception:  # noqa: BLE001 - 差分の1行のためだけ。失敗しても計画は続ける
             logger.exception("表示中のプランを組み直せなかった")
     if turn.weather is not None:
-        payload = plan(applied.state, now, weather, data=data)
+        payload = attach_dismissed(plan(applied.state, now, weather, data=data), data)
     else:
         payload = await build_plan(applied.state, now=now, settings=s)
+    if payload.status != "ok":
+        apply_period_chips(payload, turn.user_text, args.date_text, now.date())
 
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない
     first = turn.plan_state is None and not turn.payloads
@@ -473,6 +479,25 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload.chips = [*applied.chips, *[c for c in payload.chips if c.id not in ids]][:4]
     turn.payloads.append(payload)
     return payload
+
+
+ASK_DATE_NOTE = "行く日を教えてください"
+
+
+def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | None, today: Date) -> None:
+    """日付が要るとき、発話に「1月中旬」「来月」「年末」のような期間があれば、その期間の候補日を
+    日付のチップにする（既定の「明日・今度の土曜…」の代わり）。期間が無ければ何もしない。"""
+    period = find_period(user_text, today) or find_period(date_text, today)
+    if period is None:
+        return
+    # 既定のチップに今日が無い＝今日の行程の時間は過ぎた（engine と同じ判断を、結果から読む）
+    from_tomorrow = payload.status == "day_over" or all(c.date != today for c in payload.date_chips)
+    chips = render.period_date_chips(period, today, from_tomorrow=from_tomorrow)
+    if not chips:
+        return
+    payload.date_chips = chips
+    if payload.notes == [ASK_DATE_NOTE]:
+        payload.notes = [f"{period.label}の候補です。行く日を選ぶか、日付で教えてください"]
 
 
 # ---------------------------------------------------------------------------
@@ -494,7 +519,7 @@ def _short(text: str | None, n: int) -> str:
 
 NEGATIVE_CUES = ("嫌", "苦手", "いらな", "要らな", "外し", "はず", "やめ", "止め", "興味な", "興味がな", "関心な",
                  "しない", "したくな", "行かな", "避け", "控え", "不要", "なしで", "抜き", "パス", "飽き",
-                 "もういい", "十分")
+                 "もういい", "十分", "しません", "以外", "なくてもいい", "なくていい")
 
 
 def has_negative_cue(evidence: str) -> bool:

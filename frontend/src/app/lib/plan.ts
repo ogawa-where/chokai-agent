@@ -75,7 +75,9 @@ export type PlanAction =
   | { kind: "pin"; slot: SlotName; activity_id?: string }
   | { kind: "unpin"; slot: SlotName }
   | { kind: "set_condition"; key: string; value: string | number | boolean }
-  | { kind: "recompute" };
+  | { kind: "recompute" }
+  /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
+  | { kind: "restore"; activity_id: string };
 
 // --- 応答（§3.3） -----------------------------------------------------------
 
@@ -148,6 +150,10 @@ export interface Slot {
   maps_url?: string | null;
   links: Link[];
   tozan?: Tozan | null;
+  /** 午前・午後に1件だけで所要が枠の半分以下のとき、枠の残り（分）。 */
+  free_minutes?: number | null;
+  /** 「この枠は短めです（自由時間 約2時間）」（サーバの定型文）。 */
+  free_note?: string | null;
 }
 
 export interface Excluded {
@@ -155,6 +161,14 @@ export interface Excluded {
   title: string;
   reason: { rule_id: string; level: Level; text: string };
   alternatives: { activity_id: string; title: string; note?: string | null }[];
+}
+
+/** 外した体験（plan_state.dismissed に体験名と理由の文を添えたもの。新しい順）。 */
+export interface DismissedItem {
+  activity_id: string;
+  title: string;
+  reason: DismissReason;
+  reason_label: string;
 }
 
 export interface WeatherSummary {
@@ -196,6 +210,8 @@ export interface PlanPayload {
   date_chips: DateChip[];
   change_note?: string | null;
   notes: string[];
+  /** 古いサーバは返さない（無ければ一覧を出さない）。 */
+  dismissed_items?: DismissedItem[];
   plan_state: PlanState;
 }
 
@@ -291,6 +307,11 @@ function slotHeading(s: Slot): string {
   if (s.span <= 1 || i < 0) return SLOT_LABEL[s.slot] ?? s.slot;
   const last = SLOT_ORDER[Math.min(SLOT_ORDER.length - 1, i + s.span - 1)];
   return `${SLOT_LABEL[s.slot]}〜${SLOT_LABEL[last]}`;
+}
+
+/** 枠の中の「短め」の注記（同じ枠の体験から最初の1つ）。 */
+export function slotFreeNote(items: Slot[]): string | null {
+  return items.find((s) => s.free_note)?.free_note ?? null;
 }
 
 /** 「10月18日（日）」。日付が無ければ null。 */

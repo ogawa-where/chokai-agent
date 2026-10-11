@@ -63,6 +63,8 @@ export interface ChatMessage {
   note?: boolean;
   /** このターンで plan イベントを受け取った（要約カード・チップをこの後ろに出す）。 */
   hasPlan?: boolean;
+  /** サーバが answer_replace で本文を直した（小さな注記を出す）。 */
+  revised?: boolean;
 }
 
 interface ChatScreenProps {
@@ -96,6 +98,7 @@ const TOP_OFFSET = CHAT_ANCHOR_TOP_OFFSET;
 const ERROR_FALLBACK = "通信エラーが発生しました。もう一度お試しください。";
 const EMPTY_ANSWER = "回答を取得できませんでした。もう一度お試しください。";
 const BUDGET_NOTE = "検索の上限に達したため、ここまでに確認できた範囲で回答しています。";
+const REVISED_NOTE = "表現を確認して一部を直しました";
 
 export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -129,6 +132,8 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
   const abortRef = useRef<AbortController | null>(null);
   const streamBufferRef = useRef("");
   const answerRef = useRef("");
+  // answer_replace で届いた本文（届いたら以後の token は捨てる）。
+  const replacedRef = useRef<string | null>(null);
   const toolTraceRef = useRef<ToolTraceEntry[]>([]);
   const typewriterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const finalizingRef = useRef(false);
@@ -245,6 +250,7 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
     setPlanThisTurn(false);
     streamBufferRef.current = "";
     answerRef.current = "";
+    replacedRef.current = null;
     finalizingRef.current = false;
     const controller = new AbortController();
     abortRef.current = controller;
@@ -261,10 +267,19 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
             setPanelOpen(true);
           },
           onToken: (token) => {
+            if (replacedRef.current !== null) return;
             answerRef.current += token;
             setStreamingText((current) => current ?? "");
             streamBufferRef.current += token;
             ensureTypewriter();
+          },
+          onAnswerReplace: ({ text: replaced }) => {
+            // 流した本文をサーバが直した。まだ吐き出していない分は捨て、表示中の
+            // バブルの中身だけを差し替える（バブルは作り直さない＝ちらつかない）。
+            replacedRef.current = replaced;
+            answerRef.current = replaced;
+            streamBufferRef.current = "";
+            setStreamingText(replaced);
           },
           onToolStart: (payload) => {
             // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので
@@ -306,6 +321,7 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
           citations: done.citations ?? [],
           finishReason: done.finish_reason,
           hasPlan: planThisTurnRef.current,
+          revised: replacedRef.current !== null,
         },
       ]);
     } catch (e) {
@@ -544,7 +560,10 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
             </p>
           )
         )}
-        <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
+        {/* パソコンでパネルが開いているときは、直し方のチップはパネルだけに出す（二重にしない）。 */}
+        {!showPanel && (
+          <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
+        )}
         {planner.error && !showPanel && !overlayOpen && (
           <p role="alert" className="text-destructive" style={{ fontSize: "12px" }}>
             {planner.error}
@@ -650,6 +669,15 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
                           ——本人の入力を勝手に解釈・装飾しない。 */}
                           {m.role === "assistant" ? <Md>{m.text}</Md> : m.text}
                         </div>
+                      )}
+                      {m.revised && (
+                        <p
+                          data-testid="chat-revised-note"
+                          className="text-muted-foreground"
+                          style={{ fontSize: "11px" }}
+                        >
+                          {REVISED_NOTE}
+                        </p>
                       )}
                       {m.finishReason === "budget" && (
                         <p

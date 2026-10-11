@@ -54,6 +54,16 @@ export interface DonePayload {
   context_chars_used: number;
 }
 
+/**
+ * event: answer_replace（21編 §7.4 の照合の後段）。token で流した本文の一部をサーバが
+ * 直したとき、最新の応答の本文を text に置き換える。reasons は記録用（画面には出さない）。
+ * 来ないこともある（来なければ token の累積がそのまま正）。
+ */
+export interface AnswerReplacePayload {
+  text: string;
+  reasons: string[];
+}
+
 export interface ErrorPayload {
   message: string;
   recoverable: boolean;
@@ -64,6 +74,7 @@ export type ChatStreamEvent =
   | ({ type: "tool_start" } & ToolStartPayload)
   | ({ type: "tool_end" } & ToolEndPayload)
   | ({ type: "plan" } & PlanPayload)
+  | ({ type: "answer_replace" } & AnswerReplacePayload)
   | ({ type: "done" } & DonePayload)
   | ({ type: "error" } & ErrorPayload);
 
@@ -73,6 +84,8 @@ export interface ChatStreamHandlers {
   onToolEnd?: (payload: ToolEndPayload) => void;
   /** event: plan（21編 §7.1）。LLM の文章より先に、確定したプランが1回届く。 */
   onPlan?: (payload: PlanPayload) => void;
+  /** event: answer_replace。token の後（done の前でも後でも）に最大1回届く。 */
+  onAnswerReplace?: (payload: AnswerReplacePayload) => void;
   signal?: AbortSignal;
 }
 
@@ -200,6 +213,14 @@ export async function sendChatStream(
     else if (type === "tool_end")
       handlers.onToolEnd?.(payload as unknown as ToolEndPayload);
     else if (type === "plan") handlers.onPlan?.(payload as unknown as PlanPayload);
+    else if (type === "answer_replace") {
+      // 本文が文字列でなければ無視する（置き換えは任意の後段。壊れた値で本文を消さない）。
+      if (typeof payload.text === "string" && payload.text.trim())
+        handlers.onAnswerReplace?.({
+          text: payload.text,
+          reasons: Array.isArray(payload.reasons) ? payload.reasons.map(String) : [],
+        });
+    }
     else if (type === "done") donePayload = payload as unknown as DonePayload;
     else if (type === "error")
       throw new ChatStreamError(

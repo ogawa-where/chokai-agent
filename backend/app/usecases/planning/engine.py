@@ -20,6 +20,7 @@ from app.usecases.planning.assemble import AssembleResult, assemble
 from app.usecases.planning.context import SLOT_LABELS, SLOT_NAMES, PlanContext
 from app.usecases.planning.dates import JST, weekday_ja
 from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
+from app.usecases.planning.restore import apply_restore, attach_dismissed
 from app.usecases.planning.verify import verify_plan
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,11 @@ def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningDa
     changed = [s for s in after if before.get(s) != after[s] and after[s] not in before.values()]
     if not changed and set(after.values()) == set(before.values()):
         return "（この日の地域の候補では、プランは変わりませんでした）"
-    parts = [f"{SLOT_LABELS[s.split('#')[0]]}を「{data.activities[after[s]].title}」に" for s in changed[:2]]
+    # 同じ枠の1件目と2件目は1つにまとめる（「午前を「A」に、午前を「B」に」と書かない）
+    by_slot: dict[str, list[str]] = {}
+    for s in changed:
+        by_slot.setdefault(s.split("#")[0], []).append(f"「{data.activities[after[s]].title}」")
+    parts = [f"{SLOT_LABELS[k]}を{''.join(v)}に" for k, v in list(by_slot.items())[:2]]
     return f"（{'、'.join(parts)}替えました）" if parts else ""
 
 
@@ -121,8 +126,9 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             if before.plan:
                 cur_area = before.plan.area
                 cur_slots = slot_map(before.plan.items)
-        result = apply_action(state, action, today=today, data=data, current_area=cur_area,
-                              current_slots=cur_slots)
+        handler = apply_restore if action.kind == "restore" else apply_action
+        result = handler(state, action, today=today, data=data, current_area=cur_area,
+                         current_slots=cur_slots)
     st = result.state
     apply_weakest_member(st, state)
 
@@ -207,7 +213,8 @@ async def build_plan(state: PlanState, action: PlanAction | None = None, *, now:
     s = settings or get_settings()
     now = now or datetime.now(JST)
     weather = await fetch_weather_context(settings=s)
-    payload = plan(state, now, weather, action, data=get_planning_data(s))
+    data = get_planning_data(s)
+    payload = attach_dismissed(plan(state, now, weather, action, data=data), data)
     if s.plan_log_path:
         _log(s.plan_log_path, payload, action, now)
     return payload
