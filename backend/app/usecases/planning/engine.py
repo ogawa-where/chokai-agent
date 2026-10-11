@@ -1,0 +1,159 @@
+"""計画エンジン（docs/21 §3.2）。LLM を使わない。同じ入力には同じプランを返す（決定的）。
+
+plan(state, now, weather_ctx, action) は純粋な関数（入出力以外の状態を持たない）。
+build_plan は気象庁の取得（10分キャッシュ）を挟む非同期の入口（POST /plan・plan_day が使う）。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from datetime import datetime
+
+from app.core.settings import Settings, get_settings
+from app.crud.activity_store import PlanningData, get_planning_data
+from app.crud.jma_client import fetch_weather_context
+from app.schemas.plan import PlanAction, PlanPayload, PlanState
+from app.schemas.weather import WeatherContext
+from app.usecases.planning import render
+from app.usecases.planning.assemble import AssembleResult, assemble
+from app.usecases.planning.context import SLOT_LABELS, SLOT_NAMES, PlanContext
+from app.usecases.planning.dates import JST, weekday_ja
+from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
+from app.usecases.planning.verify import verify_plan
+
+logger = logging.getLogger(__name__)
+
+
+def weather_signature(w: WeatherContext | None, day) -> str:
+    """変化の1行のための気象の要約（訪問日の予報・警報・火山）。"""
+    if w is None:
+        return "none"
+    parts = [
+        [(p, f.weather_code, f.pop) for p, fs in sorted(w.forecasts.items()) for f in fs if f.date == day],
+        sorted((x.municipality, x.kind, x.level) for x in w.warnings),
+        (w.volcano.level, w.volcano.has_warning), w.forecast_ok, w.warnings_ok, w.volcano_ok,
+    ]
+    return hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()[:12]
+
+
+def _assemble(state: PlanState, now: datetime, weather: WeatherContext | None,
+              data: PlanningData) -> tuple[PlanContext, AssembleResult]:
+    ctx = PlanContext.build(data, state, now, weather)
+    res = assemble(ctx, dict(state.pinned), list(state.excluded_areas), verify_plan)
+    return ctx, res
+
+
+def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData) -> str:
+    """変化の1行の後半（どの枠が何に替わったか）。変わらなければそう書く。"""
+    after = {SLOT_NAMES[it.start]: it.act.id for it in res.plan.items if it.act}
+    changed = [s for s in SLOT_NAMES if before.get(s) != after.get(s) and after.get(s)
+               and after[s] not in before.values()]
+    if not changed and set(after.values()) == set(before.values()):
+        return "（この日の地域の候補では、プランは変わりませんでした）"
+    parts = [f"{SLOT_LABELS[s]}を「{data.activities[after[s]].title}」に" for s in changed[:2]]
+    return f"（{'、'.join(parts)}替えました）" if parts else ""
+
+
+def _needs_date(state: PlanState, today) -> bool:
+    d = state.conditions.visit_date.value
+    return d is None or d < today
+
+
+def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
+         action: PlanAction | None = None, data: PlanningData | None = None) -> PlanPayload:
+    """状態（と操作）からプランを組む。"""
+    data = data or get_planning_data()
+    now = now.astimezone(JST)
+    today = now.date()
+    result = ActionResult(state=state.model_copy(deep=True))
+    cur_slots: dict[str, str] = {}
+    if action is not None:
+        cur_area = None
+        if not _needs_date(state, today):
+            # 固定・「ほかの地域で」・変化の1行は、操作の前のプランの枠・地域を見る
+            _, before = _assemble(state, now, weather, data)
+            if before.plan:
+                cur_area = before.plan.area
+                cur_slots = {SLOT_NAMES[it.start]: it.act.id for it in before.plan.items if it.act}
+        result = apply_action(state, action, today=today, data=data, current_area=cur_area,
+                              current_slots=cur_slots)
+    st = result.state
+
+    if _needs_date(st, today):
+        past = st.conditions.visit_date.value is not None
+        return PlanPayload(
+            status="need_date", plan_state=st,
+            assumptions=render.assumptions(st, today, data), date_chips=render.date_chips(today),
+            notes=["過ぎた日付です。日付を選び直してください"] if past else ["行く日を教えてください"],
+            change_note=result.change_note,
+        )
+
+    ctx, res = _assemble(st, now, weather, data)
+    if res.dropped_pins:
+        st.pinned = {s: a for s, a in st.pinned.items() if a not in res.dropped_pins}
+    sig = weather_signature(weather, ctx.day)
+    note = result.change_note
+    wnote = weather_changed_note(state.weather_sig, sig)
+    if wnote and state.conditions.visit_date.value == st.conditions.visit_date.value:
+        note = f"{note}。{wnote}" if note else wnote
+    st.weather_sig = sig
+
+    if action is not None and action.kind not in ("pin", "unpin") and cur_slots and res.plan is not None \
+            and state.conditions.visit_date.value == st.conditions.visit_date.value:
+        diff = slot_diff_note(cur_slots, res, data)
+        note = f"{note}{diff}" if note else diff.strip("（）") if diff else note
+
+    slots, checks, excluded = [], [], []
+    if res.plan is not None:
+        slots = render.build_slots(res, ctx)
+        lifted = render.lift_common(slots)
+        checks = render.day_checks(res, ctx, slots, lifted)
+        placed = {s.activity_id for s in slots if s.activity_id}
+        excluded = render.build_excluded(res, ctx, placed)
+    else:
+        excluded = render.build_excluded(res, ctx, set())
+    weather_sum = render.weather_summary(res, ctx)
+    mode = res.plan.mode if res.plan else "fair"
+    return PlanPayload(
+        status="ok", date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx),
+        assumptions=[*render.assumptions(st, today, data), render.weather_assumption(weather_sum, mode)],
+        slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
+        chips=render.chips(res, ctx, result.extra_chips), change_note=note, notes=render.notes(res, ctx),
+        plan_state=st,
+    )
+
+
+def _log(path, payload: PlanPayload, action: PlanAction | None, now: datetime) -> None:
+    """G1（§6.7）: 提示した体験 ID と枠・反応の種類・区分だけ。本文・IP・会話をまたぐ ID は書かない。"""
+    st = payload.plan_state
+    rec = {
+        "date": now.date().isoformat(),
+        "visit_month": payload.date.month if payload.date else None,
+        "youngest": st.conditions.youngest.value,
+        "party_size": st.conditions.party_size.value,
+        "has_car": st.conditions.has_car.value,
+        "mode": payload.mode,
+        "weather_rainy": payload.weather.rainy,
+        "action": action.model_dump(include={"kind", "chip_id", "activity_id", "reason", "slot", "key"},
+                                    exclude_none=True) if action else None,
+        "presented": [[s.slot, s.activity_id] for s in payload.slots if s.activity_id],
+        "area": payload.area.id if payload.area else None,
+    }
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except OSError as e:  # 記録の失敗で計画を止めない
+        logger.warning("plan log の書き込みに失敗: %s", e)
+
+
+async def build_plan(state: PlanState, action: PlanAction | None = None, *, now: datetime | None = None,
+                     settings: Settings | None = None) -> PlanPayload:
+    """気象庁の取得（キャッシュつき・例外を投げない）を挟んでプランを組む。"""
+    s = settings or get_settings()
+    now = now or datetime.now(JST)
+    weather = await fetch_weather_context(settings=s)
+    payload = plan(state, now, weather, action, data=get_planning_data(s))
+    if s.plan_log_path:
+        _log(s.plan_log_path, payload, action, now)
+    return payload

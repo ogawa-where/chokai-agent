@@ -16,6 +16,9 @@ dependencies = [
     "langchain-openai>=1.4.1",
     # 気象庁の予報・防災情報XMLの取得（crud/jma_client.py。21編 §5.3）
     "httpx>=0.28.1",
+    # 計画エンジン（usecases/planning）: 日の出・日の入り・市民薄明（Apache-2.0）と祝日（MIT）。21編 §7.5
+    "astral>=3.2",
+    "jpholiday>=1.0.3",
 ]
 
 # LangGraph / langchain 系は usecases 層だけが使う（R10）。crud 層は LLM を知らない（R11。

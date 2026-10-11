@@ -1,0 +1,271 @@
+"""1日プランの状態・操作・応答（docs/21_stage2_design.md §3.3・§6.1・§7.2）。
+
+依存の終点。全層から参照可、この層は何も import しない（R11）。
+サーバは状態を持たない。PlanState はクライアントが持ち、毎回送る（21編 §1.2）。
+"""
+from __future__ import annotations
+
+from datetime import date as Date
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+CondStatus = Literal["confirmed", "inferred", "default", "unknown"]
+Youngest = Literal["none", "preschool", "elementary_low", "elementary_high", "junior_high_plus"]
+Effort = Literal["easy", "normal", "hard"]
+InterestTag = Literal[
+    "mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle"
+]
+SlotName = Literal["morning", "lunch", "afternoon"]
+DismissReason = Literal["not_interested", "too_hard", "visited", "none"]
+Level = Literal["stop", "caution", "check"]
+
+# ---------------------------------------------------------------------------
+# 状態（§6.1）
+# ---------------------------------------------------------------------------
+
+
+class DateCond(BaseModel):
+    value: Date | None = None
+    status: CondStatus = "unknown"
+
+
+class PartySizeCond(BaseModel):
+    value: int = Field(default=2, ge=1, le=50)
+    status: CondStatus = "default"
+
+
+class YoungestCond(BaseModel):
+    value: Youngest = "none"
+    status: CondStatus = "default"
+
+
+class BoolCond(BaseModel):
+    value: bool = False
+    status: CondStatus = "default"
+
+
+class EffortCond(BaseModel):
+    value: Effort = "normal"
+    status: CondStatus = "default"
+
+
+class Conditions(BaseModel):
+    """条件（判定＝ふるい分けに使う）。既定値は §6.2。"""
+
+    visit_date: DateCond = Field(default_factory=DateCond)
+    party_size: PartySizeCond = Field(default_factory=PartySizeCond)
+    youngest: YoungestCond = Field(default_factory=YoungestCond)
+    has_75plus: BoolCond = Field(default_factory=BoolCond)
+    has_car: BoolCond = Field(default_factory=lambda: BoolCond(value=True))
+    pets: BoolCond = Field(default_factory=BoolCond)
+    wheelchair: BoolCond = Field(default_factory=BoolCond)
+    effort: EffortCond = Field(default_factory=EffortCond)
+
+
+class Interest(BaseModel):
+    """関心1つの嗜好（並べ替えにだけ使う）。初期値は mean=0, n=0（§6.3）。"""
+
+    mean: float = Field(default=0.0, ge=-1.0, le=2.0)
+    n: float = Field(default=0.0, ge=0.0)
+    status: CondStatus = "unknown"
+    avoid: bool = False
+
+
+class Dismissed(BaseModel):
+    id: str
+    reason: DismissReason = "none"
+
+
+class HistoryEntry(BaseModel):
+    seq: int
+    kind: str
+    target: str | None = None
+    reason: str | None = None
+    change: str | None = None
+
+
+class PlanState(BaseModel):
+    version: int = 1
+    conditions: Conditions = Field(default_factory=Conditions)
+    interests: dict[InterestTag, Interest] = Field(default_factory=dict)
+    weather_mode: Literal["auto", "rain", "fair"] = "auto"
+    dismissed: list[Dismissed] = Field(default_factory=list)
+    pinned: dict[SlotName, str] = Field(default_factory=dict)
+    difficulty_cap: Literal["L1"] | None = Field(
+        default=None, description="チップ「急な道を避ける」で足す難易度の上限（体力は変えない）"
+    )
+    excluded_areas: list[str] = Field(
+        default_factory=list, description="チップ「ほかの地域で」で外した地域（実装メモ §13 参照）"
+    )
+    prompted_avoid: list[InterestTag] = Field(
+        default_factory=list, description="「◯◯を控えますか？」を出した関心（1回だけ出す）"
+    )
+    weather_sig: str | None = Field(default=None, description="前回の計画に使った気象の要約（変化の1行用）")
+    history: list[HistoryEntry] = Field(default_factory=list, max_length=20)
+
+
+# ---------------------------------------------------------------------------
+# 操作（§7.2）
+# ---------------------------------------------------------------------------
+
+
+class PlanAction(BaseModel):
+    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "recompute"]
+    chip_id: str | None = None
+    activity_id: str | None = None
+    reason: DismissReason | None = None
+    slot: SlotName | None = None
+    key: str | None = Field(default=None, description="set_condition の項目（visit_date・effort・interest など）")
+    value: str | int | bool | None = None
+
+
+class PlanRequest(BaseModel):
+    plan_state: PlanState = Field(default_factory=PlanState)
+    action: PlanAction | None = None
+
+
+# ---------------------------------------------------------------------------
+# 応答（§3.3）
+# ---------------------------------------------------------------------------
+
+
+class Link(BaseModel):
+    label: str
+    url: str
+
+
+class Notice(BaseModel):
+    """定型文（gate_rules.json の text をそのまま）。LLM は言い換えない（§4.2）。"""
+
+    rule_id: str
+    level: Level
+    what: str
+    do: str
+    why: str = ""
+    link: Link | None = None
+    merged_rule_ids: list[str] = Field(default_factory=list, description="同じ文の規則（重ねて出さない）")
+    collapsed: bool = Field(default=False, description="件数が多いとき「確認」をたたんで出す")
+    applies_to: list[int] = Field(default_factory=list, description="day_checks で、複数のカードに共通の注意の枠番号")
+
+
+class OptionItem(BaseModel):
+    value: str
+    label: str
+
+
+class Assumption(BaseModel):
+    key: str
+    label: str
+    value_label: str
+    inferred: bool
+    options: list[OptionItem] = Field(default_factory=list)
+
+
+class Reason(BaseModel):
+    code: Literal["interest", "interest_inferred", "season", "effort", "variety", "rain", "pinned", "lunch"]
+    text: str
+
+
+class Point(BaseModel):
+    lat: float
+    lon: float
+    label: str
+
+
+class Tozan(BaseModel):
+    required: bool
+    links: list[Link] = Field(default_factory=list)
+    note: str | None = None
+
+
+class Slot(BaseModel):
+    slot: SlotName
+    no: int
+    span: int = Field(ge=1, le=3)
+    start: str
+    end: str
+    kind: Literal["activity", "free", "lunch_placeholder"]
+    activity_id: str | None = None
+    title: str
+    duration_label: str | None = None
+    interest_label: str | None = None
+    reason: Reason | None = None
+    verdict: Literal["ok", "check"] | None = None
+    pinned: bool = False
+    notices: list[Notice] = Field(default_factory=list)
+    access_notes: list[Notice] = Field(default_factory=list)
+    point: Point | None = None
+    maps_url: str | None = None
+    links: list[Link] = Field(default_factory=list)
+    tozan: Tozan | None = None
+
+
+class ExcludedReason(BaseModel):
+    rule_id: str
+    level: Level
+    text: str
+
+
+class Alternative(BaseModel):
+    activity_id: str
+    title: str
+    note: str | None = None
+
+
+class Excluded(BaseModel):
+    activity_id: str
+    title: str
+    reason: ExcludedReason
+    alternatives: list[Alternative] = Field(default_factory=list)
+
+
+class WeatherSummary(BaseModel):
+    source: Literal["気象庁"] = "気象庁"
+    fetched_at: datetime | None = None
+    issued_at: datetime | None = None
+    text: str | None = None
+    pop: int | None = None
+    temp_max: float | None = None
+    rainy: bool = False
+    available: bool = False
+    note: str | None = None
+
+
+class Chip(BaseModel):
+    id: str
+    label: str
+
+
+class DateChip(BaseModel):
+    id: str
+    label: str
+    date: Date
+
+
+class Area(BaseModel):
+    id: str
+    name: str
+
+
+class PlanPayload(BaseModel):
+    status: Literal["ok", "need_date"]
+    date: Date | None = None
+    weekday_ja: str | None = None
+    area: Area | None = None
+    assumptions: list[Assumption] = Field(default_factory=list)
+    slots: list[Slot] = Field(default_factory=list)
+    excluded: list[Excluded] = Field(default_factory=list, max_length=5)
+    day_checks: list[Notice] = Field(default_factory=list)
+    weather: WeatherSummary = Field(default_factory=WeatherSummary)
+    mode: Literal["fair", "rain"] = "fair"
+    chips: list[Chip] = Field(default_factory=list)
+    date_chips: list[DateChip] = Field(default_factory=list)
+    change_note: str | None = None
+    notes: list[str] = Field(default_factory=list)
+    plan_state: PlanState
+
+
+class PlanResponse(BaseModel):
+    plan: PlanPayload

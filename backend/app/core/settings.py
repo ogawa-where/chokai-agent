@@ -107,6 +107,13 @@ class Settings(BaseSettings):
     jma_enabled: bool = True
     jma_timeout_s: float = 5.0
 
+    # --- 計画エンジン（21編 §3〜§6。crud/activity_store.py・usecases/planning が使う） ---
+    # 体験・場所・判定規則・二次交通・確認先の JSON の置き場所
+    knowledge_data_dir: Path = _REPO_ROOT / "chokai_knowledge" / "data"
+    # G1（21編 §6.7）: 提示した体験 ID と反応だけを JSONL で追記する。既定はオフ（None）。
+    # 会話の本文・IP・会話をまたぐ ID は書かない
+    plan_log_path: Path | None = None
+
     # --- API（04編 §1・06編） ---
     max_request_messages: int = 40
     max_request_chars: int = 30000

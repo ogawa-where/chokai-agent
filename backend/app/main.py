@@ -1,4 +1,4 @@
-"""FastAPI アプリ本体（04編 §1）。起動時にインデックスをロードし、2エンドポイントを公開する。"""
+"""FastAPI アプリ本体（04編 §1）。起動時にインデックスをロードし、/health・/chat・/plan を公開する。"""
 from __future__ import annotations
 
 import logging
@@ -8,8 +8,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.settings import get_settings
-from app.core.startup import init_knowledge_store
-from app.routers import chat, health
+from app.core.startup import init_knowledge_store, init_planning_data
+from app.routers import chat, health, plan
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -17,6 +17,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_knowledge_store()
+    # 計画データの読み込みと検査（定型文・座標の欠けがあれば起動しない：21編 §4.1）
+    init_planning_data()
     yield
 
 
@@ -36,6 +38,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(chat.router)
+    app.include_router(plan.router)
     return app
 
 

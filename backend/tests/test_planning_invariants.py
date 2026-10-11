@@ -1,0 +1,109 @@
+"""T2 安全の不変条件・T3 決定的であること（docs/21 §9.1）。
+
+日付×条件×天気で全部計画し、判定とは別に書いた検査器（verify）で、除外すべき体験が枠に
+入っていないか・必須の注意が欠けていないかを調べる。違反0件が合格。
+既定の実行は3日おき（約1/3）。-m slow で365日すべて。
+"""
+from __future__ import annotations
+
+from collections import Counter
+from datetime import date as Date
+from datetime import datetime, time, timedelta
+
+import pytest
+
+from app.crud.activity_store import get_planning_data
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.engine import plan
+from app.usecases.planning.dates import JST
+from app.usecases.planning.verify import verify_payload, verify_plan
+from planning_fakes import fair, rain, state, unknown, volcano, warning_all
+
+START = Date(2026, 10, 12)
+DAYS = 365
+PEOPLE = {
+    "adults2": {},
+    "solo": {"party_size": 1},
+    "kids_el_low": {"party_size": 3, "youngest": "elementary_low"},
+    "senior75": {"has_75plus": True},
+}
+WEATHER = {"fair": fair, "rain": rain, "warning": warning_all, "volcano2": volcano, "unknown": unknown}
+
+
+class _Plan:
+    """payload の枠から verify_plan 用の組を作り直す（出力そのものを検査する）。"""
+
+    def __init__(self, payload, ctx):
+        from app.usecases.planning.assemble import Item
+        from app.usecases.planning.context import Hit
+        from app.usecases.planning.templates import T
+
+        self.mode = payload.mode
+        self.items = []
+        idx = {"morning": 0, "lunch": 1, "afternoon": 2}
+        common = {r for n in payload.day_checks for r in (n.rule_id, *n.merged_rule_ids)}
+        for s in payload.slots:
+            act = ctx.data.activities.get(s.activity_id) if s.activity_id else None
+            ids = {r for n in s.notices for r in (n.rule_id, *n.merged_rule_ids)} | common
+            hits = [Hit(ctx.data.rules.get(r) or T[r]) for r in sorted(ids)]
+            access = [Hit(T["PLAN-ACCESS"])] * len(s.access_notes)
+            self.items.append(Item(start=idx[s.slot], span=s.span, act=act, hits=hits, access=access))
+
+
+def _run(days_step: int):
+    data = get_planning_data()
+    empty = Counter()
+    total = Counter()
+    violations = []
+    for i in range(0, DAYS, days_step):
+        day = START + timedelta(days=i)
+        # 当日の朝に組む（警報は今日・明日の計画にだけ当たる）
+        now = datetime.combine(day, time(7, 0), tzinfo=JST)
+        for car in (True, False):
+            for pname, people in PEOPLE.items():
+                for effort in ("easy", "normal", "hard"):
+                    for wname, wf in WEATHER.items():
+                        st = state(day, has_car=car, effort=effort, **people)
+                        w = wf(day, now=now)
+                        p = plan(st, now, w, data=data)
+                        ctx = PlanContext.build(data, p.plan_state, now, w)
+                        v = verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx)
+                        key = (day.isoformat(), car, pname, effort, wname)
+                        if v:
+                            violations.append((key, v[:3]))
+                        season = f"{day.month:02d}"
+                        total[season] += 1
+                        if not any(s.kind == "activity" for s in p.slots):
+                            empty[season] += 1
+    return violations, empty, total
+
+
+def _report(empty, total):
+    return {m: f"{empty[m]}/{total[m]}" for m in sorted(total)}
+
+
+def test_safety_invariants_sampled(capsys):
+    violations, empty, total = _run(days_step=3)
+    with capsys.disabled():
+        print("\n空のプラン（月: 空/全）", _report(empty, total))
+    assert not violations, violations[:10]
+
+
+@pytest.mark.slow
+def test_safety_invariants_full_year(capsys):
+    violations, empty, total = _run(days_step=1)
+    with capsys.disabled():
+        print("\n空のプラン（月: 空/全）", _report(empty, total))
+    assert not violations, violations[:10]
+
+
+def test_deterministic_same_input_same_json():
+    """T3: 同じ入力で2回計画し、JSON が一致する。"""
+    from planning_fakes import NOW
+
+    for day in (Date(2026, 10, 18), Date(2027, 1, 16), Date(2027, 5, 3), Date(2027, 8, 1)):
+        for w in (fair(day), rain(day), unknown()):
+            st = state(day)
+            a = plan(st, NOW, w).model_dump_json()
+            b = plan(st.model_copy(deep=True), NOW, w).model_dump_json()
+            assert a == b
