@@ -1,6 +1,6 @@
 # 獅子ヶ鼻湿原 現地案内エージェントの検索対象（HANDOVER T2）
 # パスは chokai_knowledge/ からの相対パス。include の順は検索結果が同点のときの優先順。
-# 体験提案エージェント（backend の既定コーパス 01〜12編）とは別の設定であることに注意。
+# 体験提案エージェント（backend の既定コーパス 01〜12編・15編（2026-10-12 から））とは別の設定であることに注意。
 
 agent: shishigahana_field_guide
 system_prompt: agent/system_prompt_shishigahana.md

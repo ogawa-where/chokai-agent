@@ -4,10 +4,11 @@ from __future__ import annotations
 import re
 
 
-def test_corpus_is_01_to_12(store):
+def test_corpus_is_01_to_12_and_15(store):
+    """検索対象は01〜12編と15編（2026-10-12 に15編を追加。64問で46→52・46問は退行なし）。"""
     docs = sorted({c.doc for c in store.chunks})
-    assert len(docs) == 12
-    assert all(re.match(r"^(0[1-9]|1[0-2])_", d) for d in docs)
+    assert len(docs) == 13
+    assert all(re.match(r"^(0[1-9]|1[0-2]|15)_", d) for d in docs)
     assert not any(d.startswith(("13_", "14_", "README")) for d in docs)
 
 
@@ -16,9 +17,10 @@ def test_chunk_count_matches_spike(store):
 
     02R §1 の spike 実測は 1,419チャンク・平均629字。2026-09-23 のナレッジ整備
     （HANDOVER T3: 節の分割・meta 注記・行内出典ID）で 1,460 になった。
-    ナレッジを編集したらここを実測値に更新する。
+    2026-10-12 に04・08編へ獅子ヶ鼻湿原の設備を足して 1,462（01〜12編）、15編を検索対象に
+    加えて 1,534。ナレッジを編集したらここを実測値に更新する。
     """
-    assert len(store.chunks) == 1460
+    assert len(store.chunks) == 1534
     mean = sum(len(c.text) for c in store.chunks) / len(store.chunks)
     assert 600 < mean < 660
 
