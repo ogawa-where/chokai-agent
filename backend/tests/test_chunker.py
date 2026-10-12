@@ -19,9 +19,10 @@ def test_chunk_count_matches_spike(store):
     （HANDOVER T3: 節の分割・meta 注記・行内出典ID）で 1,460 になった。
     2026-10-12 に04・08編へ獅子ヶ鼻湿原の設備を足して 1,462（01〜12編）、15編を検索対象に
     加えて 1,534。同日の随時情報の更新（0eaabf9）で 1,538、編どうしの食い違いの解消
-    （eval/stage2/data_audit.md の B1〜B12 ほか）で 1,559。ナレッジを編集したらここを実測値に更新する。
+    （eval/stage2/data_audit.md の B1〜B12 ほか）で 1,559、時点に依存する記述の見直しと
+    電話番号の照合（eval/stage2/stale_audit.md・contact_book_report.md）で 1,569。ナレッジを編集したらここを実測値に更新する。
     """
-    assert len(store.chunks) == 1559
+    assert len(store.chunks) == 1569
     mean = sum(len(c.text) for c in store.chunks) / len(store.chunks)
     assert 600 < mean < 660
 
