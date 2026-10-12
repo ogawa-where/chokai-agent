@@ -20,9 +20,11 @@ def test_chunk_count_matches_spike(store):
     2026-10-12 に04・08編へ獅子ヶ鼻湿原の設備を足して 1,462（01〜12編）、15編を検索対象に
     加えて 1,534。同日の随時情報の更新（0eaabf9）で 1,538、編どうしの食い違いの解消
     （eval/stage2/data_audit.md の B1〜B12 ほか）で 1,559、時点に依存する記述の見直しと
-    電話番号の照合（eval/stage2/stale_audit.md・contact_book_report.md）で 1,569。ナレッジを編集したらここを実測値に更新する。
+    電話番号の照合（eval/stage2/stale_audit.md・contact_book_report.md）で 1,569、
+        2026-27年冬の日程の更新（09編 8.3 を冬のプログラムの節に分割、08・09編の矢島スキー場の
+        2026-27シーズン）で 1,572。ナレッジを編集したらここを実測値に更新する。
     """
-    assert len(store.chunks) == 1569
+    assert len(store.chunks) == 1572
     mean = sum(len(c.text) for c in store.chunks) / len(store.chunks)
     assert 600 < mean < 660
 

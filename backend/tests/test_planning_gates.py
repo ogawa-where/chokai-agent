@@ -254,8 +254,10 @@ def test_season_typical_edge_is_ten_days():
 def test_season_dated_window_overrides_typical_and_unknown_year():
     a = D.activities["ACT-0605"]  # 2026 年の実績 4/24〜11/3 があれば例年の境目は見ない
     assert season_check(a, Date(2026, 10, 30))[0] == "ok"
-    a = D.activities["ACT-0501"]  # スキー場: 2025-26 の実績だけ
-    assert season_check(a, Date(2027, 1, 16))[0] == "unknown"
+    a = D.activities["ACT-0501"]  # スキー場: 2025-26 の実績と 2026-27 の予定（2026-12-18〜2027-03-22）
+    assert season_check(a, Date(2027, 1, 16))[0] == "ok"
+    assert season_check(a, Date(2026, 12, 10))[0] == "out"  # 2026-27 の営業開始前
+    assert season_check(a, Date(2028, 1, 15))[0] == "unknown"  # 2027-28 は未公表
     a = D.activities["ACT-0509"]  # スノーモビル: 令和8年度 2026-12-02〜2027-03-31
     assert season_check(a, Date(2027, 1, 16))[0] == "ok"
     assert season_check(a, Date(2026, 11, 20))[0] == "out"
