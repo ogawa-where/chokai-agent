@@ -8989,7 +8989,7 @@
           "start": "2026-04-17",
           "end": "2026-10-31",
           "basis": "planned",
-          "note": "令和8年は鳥海ブルーライン秋田県側の部分開通に合わせ4月17日10時から、鉾立口駐車場・トイレ・稲倉山荘とともにオープン。終了日は令和7年度の10月31日を踏襲した想定で、令和8年度の終了日は未確認"
+          "note": "令和8年は鳥海ブルーライン秋田県側の部分開通に合わせ4月17日10時から、鉾立口駐車場・トイレ・稲倉山荘とともにオープン。終了日10月31日は設置者である秋田県の「主な利用期間」（4月28日〜10月31日）による。2026-10-12時点で令和8年の閉館日の個別告知・ブルーラインの冬期閉鎖日の発表はなく、閉鎖が早まれば前倒しになる。令和9年度は未公表"
         },
         {
           "year": 2025,
@@ -9071,7 +9071,7 @@
       "status": "seasonal_closed",
       "status_note": "鳥海ブルーラインの冬期閉鎖期間中は到達できない",
       "freshness": "annual",
-      "as_of": "2026-07-27",
+      "as_of": "2026-10-12",
       "valid_until": "2027-03-31",
       "confidence": "conflicting",
       "sources": [
@@ -9105,6 +9105,18 @@
           "retrieved_at": "2026-07-27",
           "applies_to_fields": [
             "operators"
+          ]
+        },
+        {
+          "organization": "秋田県",
+          "title": "生活環境部自然保護課 自然保護課が所管する（公の施設）の紹介（県営祓川山荘・県営鉾立山荘・県営鉾立ビジターセンター 主な利用期間 4月28日〜10月31日。2025年3月17日更新）",
+          "url": "https://www.pref.akita.lg.jp/pages/archive/514",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-12",
+          "quote": "秋田県営鉾立ビジターセンター 展示施設 4月28日～10月31日 9時00分～16時30分 無料",
+          "applies_to_fields": [
+            "open_windows",
+            "operating_hours"
           ]
         }
       ],
@@ -9741,7 +9753,7 @@
           "start": "2026-06-22",
           "end": "2026-10-12",
           "basis": "planned",
-          "note": "令和8年度の開設期間。水枯れ等で終了が早まる場合あり"
+          "note": "令和8年度の開設期間（遊佐町。2026-10-12再確認、早期終了の告知なし）。2026-10-12が最終日。水枯れ等で終了が早まる場合あり。令和9年度は未公表"
         }
       ],
       "duration_minutes_min": null,
@@ -9832,7 +9844,7 @@
       "climbing_notification_required": true,
       "status": "active",
       "freshness": "annual",
-      "as_of": "2026-07-27",
+      "as_of": "2026-10-12",
       "valid_until": "2027-03-31",
       "confidence": "conflicting",
       "sources": [
@@ -9841,14 +9853,15 @@
           "title": "令和8年度 滝の小屋の宿泊予約について",
           "url": "https://www.town.yuza.yamagata.jp/archive/p20250327181712",
           "tier": "T1_government",
-          "retrieved_at": "2026-07-27",
+          "retrieved_at": "2026-10-12",
           "applies_to_fields": [
             "open_windows",
             "price",
             "additional_costs",
             "booking",
             "capacity"
-          ]
+          ],
+          "quote": "期間 令和８年６月２２日（月）〜１０月１２日（月） （水枯れ等で営業終了日が早まる場合があります。）"
         },
         {
           "organization": "遊佐鳥海観光協会",
@@ -9897,7 +9910,7 @@
           "start": "2026-04-24",
           "end": "2026-10-31",
           "basis": "planned",
-          "note": "令和8年度の利用期間（通年一部開放）。宿直は4月24日開始・10月3日終了予定"
+          "note": "令和8年度の利用期間（通年一部開放。由利本荘市 2026年9月4日更新ページで2026-10-12再確認）。宿直は4月24日開始・10月3日終了予定で、10月4日以降は宿泊できない。令和9年度は未公表"
         }
       ],
       "duration_minutes_min": null,
@@ -9987,7 +10000,7 @@
       "climbing_notification_required": true,
       "status": "active",
       "freshness": "annual",
-      "as_of": "2026-07-27",
+      "as_of": "2026-10-12",
       "valid_until": "2027-03-31",
       "confidence": "confirmed",
       "sources": [
@@ -9996,14 +10009,15 @@
           "title": "祓川山荘（祓川ヒュッテ）",
           "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002038/1003971.html",
           "tier": "T1_government",
-          "retrieved_at": "2026-07-27",
+          "retrieved_at": "2026-10-12",
           "applies_to_fields": [
             "open_windows",
             "price",
             "additional_costs",
             "booking",
             "required_gear"
-          ]
+          ],
+          "quote": "利用期間 令和8年4月24日～令和8年10月31日（通年一部開放）／令和8年度の宿直は4月24日（金曜日）より開始です。（最終日：10月3日予定）"
         },
         {
           "organization": "鳥海国定公園観光開発協議会",
@@ -10048,7 +10062,7 @@
           "start": "2026-04-24",
           "end": "2026-10-31",
           "basis": "planned",
-          "note": "令和8年の宿泊可能期間は4月24日（金）から。終了日は鳥海ブルーラインの閉鎖時期に連動する想定で、令和8年度の終了日は未確認"
+          "note": "令和8年の宿泊可能期間は4月24日（金）から（にかほ市）。終了日10月31日は設置者である秋田県の「主な利用期間」（4月28日〜10月31日）による。にかほ市のページには終了日の記載がなく、2026-10-12時点でブルーラインの冬期閉鎖日も未発表。令和9年度は未公表"
         }
       ],
       "duration_minutes_min": null,
@@ -10131,7 +10145,7 @@
       "climbing_notification_required": false,
       "status": "active",
       "freshness": "annual",
-      "as_of": "2026-07-27",
+      "as_of": "2026-10-12",
       "valid_until": "2027-03-31",
       "confidence": "confirmed",
       "sources": [
@@ -10157,6 +10171,17 @@
           "quote": "鉾立山荘 40名",
           "applies_to_fields": [
             "capacity"
+          ]
+        },
+        {
+          "organization": "秋田県",
+          "title": "生活環境部自然保護課 自然保護課が所管する（公の施設）の紹介（県営祓川山荘・県営鉾立山荘・県営鉾立ビジターセンター 主な利用期間 4月28日〜10月31日。2025年3月17日更新）",
+          "url": "https://www.pref.akita.lg.jp/pages/archive/514",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-12",
+          "quote": "秋田県営鉾立山荘 山小屋（宿泊可） 4月28日～10月31日 終日 2,200円／1泊",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],
