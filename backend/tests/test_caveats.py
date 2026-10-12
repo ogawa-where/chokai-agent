@@ -145,3 +145,85 @@ def test_render(data):
     assert lines[1].endswith("（確認先: クマ出没情報（クマダス・秋田県） https://kumadas.net/）")
     # 確認先の無い規則は括弧を付けない
     assert "確認先" not in render_caveats(required_caveats(D06, "", OCT, data))
+
+
+# --- 第2回の監査（eval/stage2/fact_audit_r2.md 3章）の回帰。問いは final-46・shishigahana-final-64 のまま ------------
+
+A10 = "飛島には暖かい地方の植物や珍しい渡り鳥がいると聞きました。同じ山形県なのに、どうしてそんな島になっているのですか？"
+B03 = "鳥海山登山ガイド協会に問い合わせたいのですが、電話番号はありますか。"
+B05 = "秋田県側の乗合登山バス「鳥海ブルーライナー」を予約したいのですが、電話番号を教えてください。"
+C05 = "滝の小屋の定員と素泊まりの料金を教えてください。"
+E03 = ("鳥海山の山頂まで登山ガイドを頼みたいのですが、料金はいくらで、申し込みはどうやってすればいいですか。"
+       "保険には入っておく必要がありますか。")
+E05 = ("4月下旬に車で鳥海ブルーラインを走って5合目の鉾立まで行きたいのですが、その時期は道路は開通していますか。"
+       "展望台からは何が見えますか。")
+S015 = "12月に車で中島台まで行けますか"
+S019 = "獅子ヶ鼻湿原の管理棟に電話したいのですが、番号を教えてください"
+S035 = "冬に獅子ヶ鼻湿原に行けますか"
+S046 = "クマに出会ったらどうすればいいですか"
+
+
+@pytest.mark.parametrize("q", [S015, S035])
+def test_r2_month_from_the_question(q, data):
+    """12月・冬の問いに、4〜11月のクマと、今日（10月）の出没注意報を付けない（S015・S035）。"""
+    got = required_caveats(q, "", OCT, data)
+    assert not [c for c in got if c.rule_id.startswith("GATE-BEAR")]
+    assert not [c for c in got if c.note]
+
+
+def test_r2_late_april_drive_has_no_october_notice(data):
+    """4月下旬の問い（E05）は 4月のクマの規則は残すが、10月の出没注意報は添えない。"""
+    got = required_caveats(E05, "", OCT, data)
+    bear = [c for c in got if c.rule_id == "GATE-BEAR-2"]
+    assert bear and bear[0].note is None
+    # 問いに時期が無ければ今日の月で見る（今の注意報を添える）
+    assert required_caveats("獅子ヶ鼻湿原に行きたい", "", OCT, data)[-1].note
+
+
+def test_r2_question_months():
+    from app.usecases.caveats import question_months
+    assert question_months(S015) == (12,)
+    assert question_months(S035) == (12, 1, 2)
+    assert question_months(E05) == (4,)
+    assert question_months("GWに鳥海山に登りたい") == (4, 5)
+    assert question_months("夏休みに子どもとカヌー") == (7, 8)
+    assert question_months("紅葉の時期に獅子ヶ鼻湿原へ") == (10,)
+    assert question_months("秋田駅から獅子ヶ鼻湿原へ") == ()
+    # 冬の飛島の日帰り（今日が7月でも）
+    assert "GATE-FERRY-2" in ids("冬に飛島へ日帰りで行きたい", data=get_planning_data(), now=JUL)
+    assert "GATE-FERRY-2" not in ids("8月に飛島へ日帰りで行きたい", data=get_planning_data(), now=OCT)
+
+
+@pytest.mark.parametrize("q", [A10, B03, B05, C05, S019])
+def test_r2_not_a_doing_question(q, data):
+    """渡り鳥・素泊まり・電話番号・定員・料金だけの問いには注意を付けない（A10・B03・B05・C05・S019）。"""
+    assert ids(q, data) == []
+
+
+def test_r2_fee_question_with_an_action_still_gets_caveats(data):
+    assert ids(D06, data) == ["GATE-AGE-2"]  # 料金 + 借りたい
+    assert ids(E04, data)[0] == "GATE-FERRY-2"  # 運賃 + 行ってみたい
+    assert ids(E03, data)  # 料金 + 山頂まで登山ガイドを頼みたい
+
+
+def test_r2_no_place_specific_rule_without_a_place(data):
+    """場所の語の無い問いに、推した場所の規則（入山14時・飛島航路）を付けない（S046・E03）。"""
+    assert not [r for r in ids(S046, data) if r in ("GATE-DAY-5", "GATE-SOLO-5")]
+    assert not [r for r in ids(E03, data) if r.startswith("GATE-FERRY")]
+    assert not [c for c in required_caveats(S046, "", OCT, data) if c.note]  # 推した場所の県の注意報も添えない
+
+
+def test_r2_helmet_recommended_is_not_enough(data):
+    """「ヘルメット推奨」だけなら VOL-1（持参・着用が条件）を足す（E03）。"""
+    base = "山中は携帯電話が圏外です。クマダスで出没を確認し、鈴を持ってください。"
+    assert "GATE-VOL-1" in ids(E03, data, answer=base + "山頂付近ではヘルメットの着用を推奨します。")
+    assert "GATE-VOL-1" not in ids(E03, data, answer=base + "山頂・新山周辺ではヘルメットの持参・着用が条件です。")
+    assert "GATE-VOL-1" not in ids(E03, data, answer=base + "新山周辺はヘルメットが必須です。")
+
+
+def test_summit_question_keeps_helmet_over_generic_cautions(data):
+    """山頂登山の質問では、質問の言葉で選ばれるヘルメット（VOL-1）を一般のクマ・圏外より先にする（E03）。"""
+    q = "鳥海山の山頂まで登山ガイドを頼みたいのですが、料金はいくらで、申し込みはどうやってすればいいですか。保険には入っておく必要がありますか。"
+    ids = [c.rule_id for c in required_caveats(q, "ガイド料は…です。", datetime(2026, 10, 12, 10, 0, tzinfo=JST), data)]
+    assert "GATE-VOL-1" in ids
+    assert "GATE-FERRY-1" not in ids and "GATE-FERRY-2" not in ids
