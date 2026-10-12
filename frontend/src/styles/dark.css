@@ -5,7 +5,8 @@
  * 部品のクラス・ユーティリティは明るいテーマと同じものを使う。
  * - 「濃色のボタン」（bg-surface-dark＋text-on-dark：送信・プランを見る・固定中・番号）は、
  *   暗い地の上では明るい面＋濃い字に反転する（地と同じ色にして消えないように）
- * - 地図のタイル（国土地理院の淡色地図）は明るいまま。ピンと線は明るい地図の上で読める濃色に固定する
+ * - 地図のタイル（国土地理院の淡色地図）は色を反転せず、明るさだけ落とす（暗い画面で眩しくならないように）。
+ *   反転すると地図記号・水域の色の意味が崩れるため。ピンと線は落とした地図の上でも読める濃色に固定する
  * - 注意の3段階の色は、暗い地で字が AA（4.5:1）を満たす組にする（test/dark.contrast.test.ts）
  */
 @media (prefers-color-scheme: dark) {
@@ -90,7 +91,10 @@
     background: #a9583e;
   }
   .plan-map.leaflet-container {
-    background: #e8e0d2;
+    background: #b9b3a8;
+  }
+  .plan-map .leaflet-tile-pane {
+    filter: brightness(0.78) contrast(1.05);
   }
   .plan-map .leaflet-control-attribution,
   .plan-map .leaflet-control-attribution a {
