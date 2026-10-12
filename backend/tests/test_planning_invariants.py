@@ -108,3 +108,29 @@ def test_deterministic_same_input_same_json():
             a = plan(st, NOW, w).model_dump_json()
             b = plan(st.model_copy(deep=True), NOW, w).model_dump_json()
             assert a == b
+
+
+def test_safety_invariants_hot_days():
+    """暑い日（GATE-WX-7 の 31℃・35℃の両方。§19）も違反0件。35℃以上の午後の低標高の屋外には強い文が付く。"""
+    data = get_planning_data()
+    violations, strong = [], 0
+    for i in range(0, 77, 4):  # 7/1〜9/15
+        day = Date(2027, 7, 1) + timedelta(days=i)
+        now = datetime.combine(day, time(7, 0), tzinfo=JST)
+        for car in (True, False):
+            for pname, people in PEOPLE.items():
+                for temp in (32.0, 36.0):
+                    st = state(day, has_car=car, **people)
+                    w = fair(day, temp=temp, now=now)
+                    p = plan(st, now, w, data=data)
+                    ctx = PlanContext.build(data, p.plan_state, now, w)
+                    v = verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx)
+                    if v:
+                        violations.append(((day.isoformat(), car, pname, temp), v[:3]))
+                    for s in p.slots:
+                        for n in s.notices:
+                            if n.rule_id == "GATE-WX-7" or "GATE-WX-7" in n.merged_rule_ids:
+                                assert ("35℃以上" in n.what) is (temp >= 35), (day, temp, n.what)
+                                strong += temp >= 35
+    assert not violations, violations[:10]
+    assert strong > 0

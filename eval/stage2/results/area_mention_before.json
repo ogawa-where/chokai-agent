@@ -1,0 +1,167 @@
+{
+ "n": 119,
+ "accuracy": 0.807,
+ "precision_decided": 0.942,
+ "recall_decided": 0.81,
+ "wrong_area": 5,
+ "by_kind": {
+  "abbrev": "1/1",
+  "ambiguous": "4/8",
+  "common_word": "3/3",
+  "generic": "5/5",
+  "kana": "13/18",
+  "landmark": "8/11",
+  "michinoeki": "2/5",
+  "mixed": "0/1",
+  "negation": "1/1",
+  "origin": "5/5",
+  "outside": "2/2",
+  "place": "8/8",
+  "reading": "0/1",
+  "road": "1/2",
+  "site": "26/30",
+  "station": "8/8",
+  "trailhead": "5/5",
+  "variant": "4/5"
+ },
+ "errors": [
+  {
+   "text": "シシガ鼻湿原でコケを見たい",
+   "area": "kisakata_nakajimadai",
+   "kind": "mixed",
+   "got": null
+  },
+  {
+   "text": "なかじまだいでトレッキング",
+   "area": "kisakata_nakajimadai",
+   "kind": "reading",
+   "got": null
+  },
+  {
+   "text": "なその白滝を見たい",
+   "area": "kisakata_nakajimadai",
+   "kind": "kana",
+   "got": null
+  },
+  {
+   "text": "このうらでカヌー",
+   "area": "nikaho_north",
+   "kind": "kana",
+   "got": null
+  },
+  {
+   "text": "くわのきだい湿原",
+   "area": "yashima_haraigawa",
+   "kind": "kana",
+   "got": null
+  },
+  {
+   "text": "花立牧場でポニー",
+   "area": "yashima_haraigawa",
+   "kind": "site",
+   "got": null
+  },
+  {
+   "text": "道の駅清水の里・鳥海郷に寄りたい",
+   "area": "yashima_haraigawa",
+   "kind": "michinoeki",
+   "got": null
+  },
+  {
+   "text": "鳥海郷で休憩",
+   "area": "yashima_haraigawa",
+   "kind": "michinoeki",
+   "got": null
+  },
+  {
+   "text": "道の駅鳥海ふらっとで昼ごはん",
+   "area": "yuza",
+   "kind": "michinoeki",
+   "got": null
+  },
+  {
+   "text": "まるいけ様を見たい",
+   "area": "yuza",
+   "kind": "kana",
+   "got": null
+  },
+  {
+   "text": "杉沢比山を見たい",
+   "area": "yuza",
+   "kind": "landmark",
+   "got": null
+  },
+  {
+   "text": "イヌワシみらい館を見学",
+   "area": "sakata_yunodai",
+   "kind": "site",
+   "got": null
+  },
+  {
+   "text": "勝浦港から島を歩く",
+   "area": "tobishima",
+   "kind": "landmark",
+   "got": null
+  },
+  {
+   "text": "ハーブワールドでハーブ",
+   "area": "honjo_yurihara",
+   "kind": "site",
+   "got": null
+  },
+  {
+   "text": "象潟か遊佐で",
+   "area": null,
+   "kind": "ambiguous",
+   "got": "kisakata_nakajimadai"
+  },
+  {
+   "text": "由利原でのんびり",
+   "area": null,
+   "kind": "ambiguous",
+   "got": "honjo_yurihara"
+  },
+  {
+   "text": "胴腹の滝",
+   "area": "yuza",
+   "kind": "variant",
+   "got": null
+  },
+  {
+   "text": "南由利原でキャンプ",
+   "area": "yashima_haraigawa",
+   "kind": "site",
+   "got": "honjo_yurihara"
+  },
+  {
+   "text": "十里塚海水浴場",
+   "area": "yuza",
+   "kind": "landmark",
+   "got": null
+  },
+  {
+   "text": "ゆざえき",
+   "area": "yuza",
+   "kind": "kana",
+   "got": null
+  },
+  {
+   "text": "鳥海高原ライン",
+   "area": "sakata_yunodai",
+   "kind": "road",
+   "got": null
+  },
+  {
+   "text": "遊佐と象潟",
+   "area": null,
+   "kind": "ambiguous",
+   "got": "kisakata_nakajimadai"
+  },
+  {
+   "text": "酒田と飛島",
+   "area": null,
+   "kind": "ambiguous",
+   "got": "tobishima"
+  }
+ ]
+}

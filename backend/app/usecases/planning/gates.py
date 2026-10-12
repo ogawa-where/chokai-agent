@@ -52,6 +52,12 @@ ISLAND_AREA = "tobishima"  # 飛島（船でしか行けない）
 ROAD1_SITE_WORDS = ("鉾立", "大平")
 BICYCLE_SUBCATEGORIES = ("レンタサイクル", "E-Bike")
 TAXI_AREA_WORDS = {"にかほ": ("にかほ市",), "酒田": ("酒田市",), "遊佐": ("遊佐町",), "矢島": ("由利本荘市",)}
+# 例年の期間（basis: typical）の境目の「要確認」の幅（§4.4）。年度の実績と例年の値のずれ（09編の複数年の
+# 開通・開設日など29件）は、遅れる側（開始が遅い・終了が早い）で最大7日・90パーセンタイル6.2日。
+# 例年の値は「4月下旬」のような旬で書かれ、データは旬の初日などに置くので、旬の幅（10日）のずれは
+# 表記だけで生じうる。両方を覆う10日にした（eval/stage2/hypotheses.py season、README §6.2）
+TYPICAL_EDGE_DAYS = 10
+TYPICAL_SHORT_DAYS = 28  # これ以下の短い例年の窓（行事など）は境目を見ず「例年の期間」の注意だけ
 
 
 # ---------------------------------------------------------------------------
@@ -117,7 +123,7 @@ def season_check(act: Activity, d: Date) -> tuple[str, str | None]:
     """期間の判定。("ok"|"typical_short"|"edge"|"out"|"unknown", 境目の文)。
 
     年度の値（日付つきの窓）が訪問日の年を覆っていればそれだけを使い、境目の扱いはしない。
-    無ければ例年の窓（year=null）を使い、28日より長い窓の境目±14日は "edge"（§4.4）。
+    無ければ例年の窓（year=null）を使い、TYPICAL_SHORT_DAYS より長い窓の境目 ±TYPICAL_EDGE_DAYS 日は "edge"（§4.4）。
     """
     windows = act.raw.get("open_windows") or []
     dated, typical = [], []
@@ -144,12 +150,12 @@ def season_check(act: Activity, d: Date) -> tuple[str, str | None]:
         length = (e - s).days + 1
         if length >= 350:
             return "ok", None
-        if length <= 28:
+        if length <= TYPICAL_SHORT_DAYS:
             return "typical_short", None
-        if (d - s).days < 14:
+        if (d - s).days < TYPICAL_EDGE_DAYS:
             edge_text = f"例年は{s.month}月{s.day}日ごろから。今年の日程を確認してください"
             continue
-        if (e - d).days < 14:
+        if (e - d).days < TYPICAL_EDGE_DAYS:
             edge_text = f"例年は{e.month}月{e.day}日ごろまで。今年の日程を確認してください"
             continue
         return "ok", None
@@ -860,8 +866,12 @@ def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> li
     outdoor = act.indoor_outdoor != "indoor"
     zones = {s.zone for s in _sites(act, ctx)}
     fc = ctx.forecast(PREF_CODE.get(ctx.data.site_of(act).prefecture, ""))
-    hot = (fc.temp_max is not None and fc.temp_max >= R["GATE-WX-7"].params.get("tmax_c", 30)) if fc else (
-        ctx.day.month in R["GATE-WX-7"].params.get("fallback_months", []))
+    heat = R["GATE-WX-7"].params
+    # 気温の参考値（環境省 熱中症予防情報サイトの運動に関する指針）: 31℃以上＝暑さ指数28以上（厳重警戒）、
+    # 35℃以上＝暑さ指数31以上（運動は原則中止）。予報が無ければ7〜8月に31℃の文を添える
+    hot = (fc.temp_max is not None and fc.temp_max >= heat.get("tmax_c", 31)) if fc else (
+        ctx.day.month in heat.get("fallback_months", []))
+    danger = bool(fc and fc.temp_max is not None and fc.temp_max >= heat.get("tmax_c_danger", 35))
     hits: list[Hit] = []
     if rows:
         fits = any(
@@ -883,5 +893,7 @@ def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> li
     if outdoor and end > ctx.sun.sunset - 60:
         hits.append(Hit(R["GATE-DAY-1"], what=f"{R['GATE-DAY-1'].what}（日の入り {hm(ctx.sun.sunset)}）"))
     if outdoor and hot and zones & set(R["GATE-WX-7"].params.get("zones", [])) and end > 13 * 60:
-        hits.append(Hit(R["GATE-WX-7"]))
+        dt = heat.get("danger_text") or {}
+        hits.append(Hit(R["GATE-WX-7"], what=dt.get("what"), do=dt.get("do"), why=dt.get("why")) if danger
+                    else Hit(R["GATE-WX-7"]))
     return hits

@@ -264,9 +264,9 @@ def test_text_explicit_excluded_mention_is_verbatim(data):
     assert climb
     text = plan_answer_text(p, "今度の日曜、鳥海山に登りたい", data)
     assert f"「{climb[0].title}」は入れていません。{climb[0].reason.text}" in text
-    # 名前で名指しした体験
-    e = next(x for x in p.excluded if "竜ヶ原" in x.title)
-    text = plan_answer_text(p, "竜ヶ原湿原にも行きたい", data)
+    # 名前で名指しした体験（例年の期間の境目は10日：§19。10/18 の竜ヶ原湿原〈例年〜10/31〉は境目に入らない）
+    e = next(x for x in p.excluded if "獅子ヶ鼻湿原 ジオガイド" in x.title)
+    text = plan_answer_text(p, "獅子ヶ鼻湿原のジオガイド散策にも行きたい", data)
     assert f"「{e.title}」は入れていません。{e.reason.text}" in text
 
 

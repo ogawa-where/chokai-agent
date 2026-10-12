@@ -88,6 +88,21 @@ def test_is_rainy(code, pop, rainy):
     assert jma.is_rainy(_day(code, pop)) is rainy
 
 
+def test_rain_threshold_splits_cloudy_days_by_rain_in_the_text():
+    """50%: 取得した予報で、曇り（200）は40%、曇り一時雨（202）は50%、曇り時々雨（203）は70%（docs/21 §19）。"""
+    assert jma.RAIN_POP_CLOUDY == 50
+    import json
+    from pathlib import Path
+
+    fx = Path(__file__).parent / "fixtures" / "jma"
+    for pref in ("050000", "060000"):
+        days = jma.parse_forecast(json.loads((fx / f"forecast_{pref}.json").read_text()), pref)
+        cloudy = [d for d in days if d.weather_code.startswith("2")]
+        assert cloudy
+        for d in cloudy:
+            assert jma.is_rainy(d) is ("雨" in d.weather_text), (d.date, d.weather_text, d.pop)
+
+
 def test_is_rainy_none_and_forecast_for():
     assert jma.is_rainy(None) is False
     ctx = WeatherContext(
