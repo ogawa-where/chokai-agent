@@ -257,7 +257,7 @@ E1 0.893 / E4b 3/4 / ungrounded 3件 / 平均3.68s からの改善幅がその�
 | --- | --- | --- |
 | `--max-model-len` | 16384 | backend の文脈予算（§ settings の `turn_context_budget_chars`）と同じ前提を保つ |
 | `--gpu-memory-utilization` | 0.95 | 重み21GBの残りで KV を確保（埋め込みは CPU なので GPU は vLLM 専有） |
-| `--kv-cache-dtype fp8` / `--enforce-eager` / `--max-num-seqs 4` | ― | 16k context を 24GB に載せるため |
+| `--kv-cache-dtype fp8` / `--max-num-seqs 4` | ― | 16k context を 24GB に載せるため。`--enforce-eager` は 2026-10-12 に外した（CUDA グラフ 0.48GiB・KV 23,405 tokens で 16k を維持、46問の平均 29.8→23.7秒、21編 §18） |
 | `--language-model-only` | ― | 視覚エンコーダを載せない（本システムは文字のみ） |
 | `--reasoning-parser qwen3` | ― | テンプレートが `<think>` を開くため必須（無いと推論が本文に混ざる） |
 | `--tool-call-parser qwen3_coder` | ― | Qwen3.5 以降の tool_call 形式。hermes では解析できない |
@@ -328,4 +328,4 @@ Qwen3.8 は **thinking が既定で ON**。backend はリクエストごとに `
 - 安全カテゴリと捏造防止（E4a/E4b）は同等。30B-A3B に戻して得るのは速度だけ
 - 精度を優先する方針（利用者指示）に合う
 
-代償は速度（最初の回答トークンまで平均16秒）。画面には平均約5秒で最初のツール呼び出し（「ナレッジを検索中」）が表示される。速度改善の候補は `--enforce-eager` の除去（CUDA グラフの有効化）で、24GB に収まるかと効果は未測定。
+代償は速度（最初の回答トークンまで平均16秒）。画面には平均約5秒で最初のツール呼び出し（「ナレッジを検索中」）が表示される。`--enforce-eager` の除去（CUDA グラフの有効化）は 2026-10-12 に採用した（24GB に収まり、通常の質問の最初の文字まで 14.0→12.9秒。21編 §18）。
