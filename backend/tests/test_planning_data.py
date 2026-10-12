@@ -183,3 +183,64 @@ def test_gate_fac_1_blocks_only_listed_activities():
             continue
         ev = evaluate(act, ctx, rain_mode=False)
         assert ev.block is None or ev.block.rule.id != "GATE-FAC-1", aid
+
+
+# ペット・車椅子の値は根拠つきでだけ埋める（docs/21 §4.3 MOBILITY、12編 2.13・3.8、11編 CONS-08）
+# ACT-1001・ACT-1002 の prohibited は出典が無いまま当初から入っている値（2026-10-12 時点で施設公式・条例に記載を確認できず）
+_PETS_UNSOURCED: set[str] = set()  # 2026-10-12: 出典の無い prohibited（ACT-1001・1002）は unknown に戻した
+
+
+def _cites(a, field):
+    return [s for s in a["sources"] if field in s.get("applies_to_fields", [])]
+
+
+def test_pets_and_wheelchair_values_come_from_sources():
+    """「同伴可」「車椅子で回れる」は出典があるときだけ。禁止も出典か注記を持つ。"""
+    for a in _raw("activities_seed.json")["activities"]:
+        pets = a["pets"]
+        if pets in ("allowed", "leashed_only"):
+            assert _cites(a, "pets"), a["id"]
+        if pets == "prohibited" and a["id"] not in _PETS_UNSOURCED:
+            assert _cites(a, "pets"), a["id"]
+        acc = a["accessibility"]
+        if acc.get("wheelchair") in ("accessible", "partial"):
+            assert acc.get("note"), a["id"]
+        if acc.get("assistance_dog") == "allowed":
+            assert _cites(a, "accessibility") or _cites(a, "pets") or acc.get("note"), a["id"]
+        # 2026-10-12 以降に足したペット・バリアフリー専用の出典は原文の引用を持つ
+        for s in _cites(a, "pets") + _cites(a, "accessibility"):
+            if s["retrieved_at"] >= "2026-10-12" and set(s["applies_to_fields"]) <= {"pets", "accessibility"}:
+                assert s.get("quote"), (a["id"], s["url"])
+
+
+def test_pets_and_wheelchair_spot_values():
+    """出典で確かめた値（2026-10-12）。"""
+    acts = {a["id"]: a for a in _raw("activities_seed.json")["activities"]}
+    # 猛禽類保護センター：ペット入館不可・補助犬のみ可
+    assert acts["ACT-0903"]["pets"] == "prohibited"
+    assert acts["ACT-0903"]["accessibility"]["assistance_dog"] == "allowed"
+    # 湧水めぐりは中島台の出つぼを含む：ペット禁止・段差のある木道
+    assert acts["ACT-0907"]["pets"] == "prohibited"
+    assert acts["ACT-0907"]["accessibility"]["wheelchair"] == "not_accessible"
+    # 中島台（獅子ヶ鼻湿原）の体験はすべてペット禁止
+    for aid, a in acts.items():
+        if "SITE-0004" in a["site_ids"]:
+            assert a["pets"] == "prohibited", aid
+    # 象潟海水浴場は「遊泳区域内の入水は禁止・区域外は可」：同伴可とも禁止とも言い切らない
+    assert acts["ACT-0307"]["pets"] == "unknown"
+    assert _cites(acts["ACT-0307"], "pets")
+
+
+def test_pets_plan_uses_only_confirmed_activities():
+    """ペット同伴のプランには allowed／leashed_only の体験だけが入る。"""
+    from datetime import date
+
+    from app.usecases.planning import engine
+    from planning_fakes import NOW, fair, state
+
+    data = get_planning_data()
+    for d in (date(2026, 10, 17), date(2027, 1, 16), date(2027, 7, 17)):
+        p = engine.plan(state(d, pets=True), NOW, fair(d))
+        for s in p.slots:
+            if s.kind == "activity":
+                assert data.activities[s.activity_id].raw.get("pets") in ("allowed", "leashed_only"), (d, s.activity_id)
