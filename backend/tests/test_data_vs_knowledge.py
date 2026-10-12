@@ -175,3 +175,46 @@ def test_1104_guardian_covers_under_15():
     # 15歳未満は中学生を含むので high_school_1
     assert ap["guardian_required_under"] == "high_school_1"
     assert ap["consent_form_required_under_18"] is True
+
+
+# ---- 編どうしの食い違いの解消（data_audit.md の B と法体の滝。2026-10-12） ----
+
+def test_0213_difficulty_l2_matches_08():
+    ln = _line("08", "| 法体の滝・玉田渓谷 |")
+    assert "**L2**" in ln and "L1〜L2" not in ln
+    a = _acts()["ACT-0213"]
+    assert (a["difficulty"], a["gear_level"]) == ("L2", "G2_trekking")
+
+
+def test_hut_capacities_from_council_in_08_09():
+    assert "**63名**" in _line("08", "| 祓川ヒュッテ（秋田県営祓川山荘） |")
+    assert "63名" in _line("09", "| 祓川ヒュッテ（秋田県営祓川山荘） | 約1,200m")
+    assert "40名" in _line("09", "| 鉾立山荘 | 約1,150m")
+    acts = _acts()
+    assert acts["ACT-1005"]["capacity"]["max_participants"] == 63
+    assert acts["ACT-1006"]["capacity"]["max_participants"] == 40
+
+
+def test_canoe_park_hours_agree_08_09_10():
+    for book, needles in (("08", ("竹嶋潟カヌーパーク（金浦B&G海洋センター） | にかほ市",)),
+                          ("09", ("| 竹嶋潟カヌーパーク（金浦B&G海洋センター） |",)),
+                          ("10", ("**竹嶋潟カヌーパーク** |",))):
+        ln = _line(book, *needles)
+        assert "9:00〜17:00" in ln and "9:00〜16:00（17:00）（CSV素材・未検証）" not in ln, book
+    row = _acts()["ACT-0301"]["operating_hours"][0]
+    assert (row["open"], row["close"]) == ("09:00", "17:00")
+
+
+def test_island_breeze_period_agrees_09_10_data():
+    assert _line("09", "| 2026年5月18日〜7月21日 | 代船「アイランドブリーズ号」")
+    assert "5月18日〜7月21日" in _line("10", "代船の変遷（2026年）")
+    p = get_settings().knowledge_data_dir / "access_services.json"
+    assert "アイランドブリーズ号 5/18〜7/31、" not in p.read_text(encoding="utf-8")
+
+
+def test_tsuchida_and_shirai_closed_days_settled_in_09():
+    assert "年中無休" in _line("09", "土田牧場（にかほ市）")
+    ln = _line("09", "| 四季の森 しらい自然館 |")
+    assert "8:30〜17:30" in ln and "毎週水曜" in ln and "未検証" not in ln.split("|")[3]
+    assert "| **65名**" in _line("10", "| 四季の森 しらい自然館 | 遊佐町白井新田字見晴野21")
+    assert "宿泊定員65名" in _line("10", "**四季の森 しらい自然館**（遊佐町白井新田")
