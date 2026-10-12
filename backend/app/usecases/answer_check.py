@@ -554,9 +554,31 @@ _RELATION_SKIP = {"すぐ", "この", "その", "あの", "入口付近", "周�
 
 
 def _segments(sources: str) -> list[str]:
-    """ツール結果を行・文に分ける（JSON の中の改行は \\n のまま入っているので両方で切る）。"""
+    """ツール結果を行・文に分ける（JSON の中の改行は \\n のまま入っているので両方で切る）。
+
+    同じ行の続く2文もつないで1つの区切りにする（実測 S032: 15編「**あがりこ女王**：…ブナ。
+    鳥海マリモ観察ポイントの近くにあり…」は、主題と目印が隣り合う2文に分かれていた）。
+    """
     text = _nfkc(sources).replace("\\n", "\n")
-    return [seg for seg in re.split(r"[\n。]", text) if seg.strip()]
+    out: list[str] = []
+    for line in text.split("\n"):
+        sents = [seg for seg in line.split("。") if seg.strip()]
+        out.extend(sents)
+        out.extend(a + "。" + b for a, b in zip(sents, sents[1:]))
+    return out
+
+
+# 目印の語の後ろに付く、場所の呼び方の語（「鳥海マリモ観察ポイント」の芯は「鳥海マリモ」）
+_ANCHOR_SUFFIX = re.compile(r"(?:観察ポイント|観察地点|観察デッキ|ポイント|エリア|地点|付近|周辺|一帯|入口|前)$")
+
+
+def _anchor_forms(anchor: str) -> list[str]:
+    """目印の語と、その芯の名詞（呼び方の語を外したもの。2文字以上のときだけ）。"""
+    out = [anchor]
+    core = _ANCHOR_SUFFIX.sub("", anchor)
+    if core != anchor and len(core) >= 2:
+        out.append(core)
+    return out
 
 
 def _relation_subjects(sentence: str, m: re.Match) -> list[str]:
@@ -585,14 +607,15 @@ def relation_violations(sentence: str, sources: str) -> list[str]:
             continue
         if segs is None:
             segs = _segments(sources)
-        if any(anchor in seg and any(sub in seg for sub in subjects) for seg in segs):
+        forms = _anchor_forms(anchor)
+        if any(any(a in seg for a in forms) and any(sub in seg for sub in subjects) for seg in segs):
             continue
         out.append(m.group(0))
     return out
 
 
 def drop_relation_phrase(sentence: str, span: str) -> str | None:
-    """位置の関係の語句だけを外す。外せない（文の唯一の場所の言い方）ときは None（文ごと落とす）。
+    """位置の関係の語句だけを外す。外せない（文の唯一の場所の言い方）ときは None（文はそのまま残す）。
 
     - 「管理棟付近のトイレ」→「トイレ」（後ろの名詞を修飾する形）
     - 「入口の駐車場脇、管理棟付近にあります」→「入口の駐車場脇にあります」（並べた形）
@@ -603,6 +626,8 @@ def drop_relation_phrase(sentence: str, span: str) -> str | None:
     if i < 0:
         return None
     head, tail = t[:i], t[i + len(span):]
+    if head.endswith("**") and tail.startswith("**"):  # 強調ごと外す（「、**鳥海マリモの近く**にある」）
+        head, tail = head[:-2], tail[2:]
     if re.match(r"^\s*[）)]", tail) and re.search(r"[（(]\s*$", head):
         return re.sub(r"[（(]\s*$", "", head) + re.sub(r"^\s*[）)]", "", tail)
     if tail.startswith("の") and _AFTER_NOUN.match(tail):
@@ -718,10 +743,10 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
                 else:
                     drop = True
             elif v.kind == "relation":
+                # 位置の関係は軽い違反。語句だけ外し、外すと文が崩れるときは文を残す
+                # （実測 S032: 根拠のある所在地の文が丸ごと落ちた）
                 stripped = drop_relation_phrase(new, v.span)
-                if stripped is None:
-                    drop = True
-                else:
+                if stripped is not None:
                     new = stripped
             elif v.kind == "assertion":
                 fixed, recorded = hedge_sentence(new, sources.tools)
@@ -770,7 +795,8 @@ def tidy(text: str) -> str:
 
 
 # 根拠の無い記述（落としてよい違反）。言い切り（assertion）は根拠のある文の言い方の問題なので落とさない
-UNGROUNDED_KINDS = frozenset({"phone", "count", "name", "out_of_scope", "period", "relation"})
+# 位置の関係（relation）は語句だけ外す軽い違反なので、文は落とさない
+UNGROUNDED_KINDS = frozenset({"phone", "count", "name", "out_of_scope", "period"})
 
 
 def drop_ungrounded_sentences(text: str, check: TurnCheck) -> str:

@@ -288,16 +288,28 @@ def build_graph(
             return forced_first
         return bound
 
-    async def agent(state: TurnState, config: RunnableConfig) -> dict:
+    def _system(conf: dict, state: TurnState, may_search: bool = False) -> str:
         # 21編 §7.1: 今のプランの要約（600字以内）をシステムプロンプトの末尾に足す
-        conf = (config.get("configurable") or {}) if config else {}
         # 場所の書かれていない設備・きまりの問いへの指示（placeless.py）はプランの要約のあと
         hint = conf.get("placeless")
-        place_hint = hint.block(presearched=bool(state.get("presearched"))) if hint is not None else None
+        place_hint = (hint.block(presearched=bool(state.get("presearched")), may_search=may_search)
+                      if hint is not None else None)
         extra = [b for b in (conf.get("plan_block"), place_hint) if b]
-        system = "\n\n".join([system_prompt, *extra])
-        messages = [SystemMessage(content=system), *state["messages"]]
+        return "\n\n".join([system_prompt, *extra])
+
+    async def agent(state: TurnState, config: RunnableConfig) -> dict:
+        conf = (config.get("configurable") or {}) if config else {}
+        messages = [SystemMessage(content=_system(conf, state)), *state["messages"]]
         reply = await _model_for(state, config).ainvoke(messages, config)
+        if state.get("presearched") and not state.get("forced") and _unanswered(
+                reply, settings.stream_token_grace_chars):
+            # 先の検索のあとのツール無しの生成が空だった（実測 S023・S052: Qwen がツール無しの生成で
+            # 検索を呼ぼうとし、tool_call の文字列だけ・思考だけを出して本文が空になった）。
+            # 通常の流れ（ツールあり）で1回だけ生成し直す。以後は presearched を外す
+            logger.warning("placeless: 先の検索のあとの本文が空だった（ツールありで生成し直す）")
+            messages = [SystemMessage(content=_system(conf, state, may_search=True)), *state["messages"]]
+            reply = await bound.ainvoke(messages, config)
+            return {"messages": [reply], "presearched": False}
         return {"messages": [reply]}
 
     def route_agent(state: TurnState) -> str:
@@ -515,6 +527,23 @@ _THINK_CLOSE = "</think>"
 # 05編 §2.2.1: モデルが `<tool_call>` 開始タグを欠いた出力をすると、vLLM の hermes パーサーが
 # 拾えず tool_call の JSON が本文として流れる（50ターンに1回未満）。猶予窓の中で見つけて捨てる
 _TOOL_CALL_LEAK = re.compile(r'\{\s*"name"\s*:|</tool_call>')
+
+
+def _unanswered(reply: Any, grace_chars: int) -> bool:
+    """生成が本文を流さずに終わったか（ツール呼び出し・思考だけ・本文へ漏れた tool_call）。
+
+    AnswerStreamer と同じ基準: 猶予窓の中で tool_call が漏れた生成は1文字も流れていない。
+    """
+    if getattr(reply, "tool_calls", None):
+        return True
+    text = str(getattr(reply, "content", "") or "")
+    text = re.sub(r"<think>.*?(?:</think>|$)", "", text, flags=re.S)
+    leak = _TOOL_CALL_LEAK.search(text)
+    tag = text.find("<tool_call>")
+    cut = min([p for p in (leak.start() if leak else -1, tag) if p >= 0], default=-1)
+    if cut >= 0 and len(text[:cut]) < grace_chars:
+        return True
+    return not text.strip()
 
 
 def _split_partial_tag(text: str, tag: str) -> tuple[str, str]:
@@ -959,6 +988,14 @@ async def stream_chat_turn(
                 answer.append("\n\n" + fact)
                 yield _event("token", TokenEvent(text="\n\n" + fact))
 
+    if not plan_mode and not "".join(answer).strip() and any(t.strip() for t in tool_texts):
+        # ツール結果があるのに本文が空（思考だけ・ツールを呼ぼうとして終わった）。定型文で終えず、
+        # ここまでのツール結果だけで書かせる（ツール無し・1回）
+        salvaged = await _salvage_answer((final_state or {}).get("messages") or [], hint,
+                                         llm, settings, plan_block)
+        if salvaged:
+            answer.append(salvaged)
+            yield _event("token", TokenEvent(text=salvaged))
     if not "".join(answer).strip():
         logger.warning("LLM の本文が空のままターンが終わったため定型文を返した")
         answer.append(EMPTY_ANSWER)
@@ -1002,6 +1039,32 @@ async def stream_chat_turn(
             context_chars_used=int(state.get("context_chars_used", 0)),
         ),
     )
+
+
+async def _salvage_answer(state_messages: Sequence[Any], hint: PlacelessHint | None, llm,
+                         settings: Settings, plan_block: str | None = None) -> str:
+    """ツール結果はあるのに本文が空で終わったターンの、最後の1回の生成（ツール無し）。失敗・空は ""。"""
+    msgs = [m for m in state_messages if not isinstance(m, SystemMessage)]
+    while msgs and isinstance(msgs[-1], AIMessage):
+        msgs.pop()  # 本文の無い最後の生成（未実行の tool_calls を含む）は渡さない
+    if not any(isinstance(m, ToolMessage) for m in msgs):
+        return ""
+    extra = [b for b in (plan_block, hint.block(presearched=True) if hint is not None else None) if b]
+    system = "\n\n".join([SYSTEM_PROMPT, *extra])
+    try:
+        model = llm if llm is not None else build_llm(settings)
+        reply = await model.ainvoke([SystemMessage(content=system), *msgs, HumanMessage(content=BUDGET_INSTRUCTION)])
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001 - 書けなければ定型文
+        logger.warning("本文の取り直しに失敗した", exc_info=True)
+        return ""
+    if _unanswered(reply, settings.stream_token_grace_chars):
+        return ""
+    text = str(getattr(reply, "content", "") or "")
+    text = re.sub(r"<think>.*?(?:</think>|$)", "", text, flags=re.S).strip()
+    logger.info("本文が空のターンを、ツール結果だけで書き直した（%d字）", len(text))
+    return text
 
 
 # ツール結果のうち、LLM 自身が書いた引数の写し（検索語など）。照合の根拠にしない

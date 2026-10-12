@@ -216,3 +216,115 @@ async def test_plan_state_turns_the_hint_to_the_plan_places(store_toilet, data):
     # プランの場所ごとにコードが先に検索した（1回の tool_start）
     starts = only(events, "tool_start")
     assert len(starts) == 1 and starts[0]["queries"] == [f"{p}のトイレ" for p in places]
+
+
+# --- 交通・予約の問い／ほぼ1か所の話の語（S010・S020・S023）-----------------------------
+
+@pytest.mark.parametrize("text", [
+    "乗合タクシーは何時までに予約すればいいですか",   # S010: 予約の締切
+    "バスは何時まで走っていますか",
+    "最終便は何時ですか",
+    "電車は何時からありますか",
+    "何時までに申し込めばいいですか",
+])
+def test_transport_and_booking_questions_are_not_placeless(data, text):
+    assert is_placeless_question(text, [], data) is None
+
+
+@pytest.mark.parametrize("text,label", [
+    ("営業時間は何時から何時までですか", "開館時間"),
+    ("何時まで開いていますか", "開館時間"),
+    ("何時に閉まりますか", "開館時間"),
+    ("園内に飲み水の出る水道はありますか", "水場"),     # S052
+])
+def test_facility_hours_and_water_questions_are_placeless(data, text, label):
+    got = is_placeless_question(text, [], data)
+    assert got is not None and got[0] == label
+
+
+def test_hours_topic_does_not_read_booking_deadlines():
+    assert topic_of("何時までに予約すればいいですか") is None
+    assert topic_of("何時まで開いていますか")[0] == "開館時間"
+
+
+@pytest.mark.parametrize("text", [
+    "管理棟は何時から何時まで開いていますか",              # S020: 「管理棟」の行の大半は中島台の管理棟
+    "水場はありますか。出つぼの水を水筒に汲んでもいいですか",  # S023: 出つぼは獅子ヶ鼻湿原の湧水
+])
+def test_words_tied_to_one_place_in_the_knowledge_name_that_place(data, text):
+    from app.usecases.placeless import associated_place
+    assert associated_place(text, data) == "獅子ヶ鼻湿原"
+    assert is_placeless_question(text, [], data) is None
+
+
+@pytest.mark.parametrize("text", [
+    "トイレはどこにありますか", "犬を連れて入れますか", "園内に飲み水の出る水道はありますか",
+    "トイレの水は飲めますか", "売店はありますか",
+])
+def test_generic_words_are_not_tied_to_one_place(data, text):
+    from app.usecases.placeless import associated_place
+    assert associated_place(text, data) is None
+
+
+def test_term_site_needs_a_strong_share():
+    """語が1か所の話に偏っているか（ASSOC_SHARE 以上・ASSOC_MIN_LINES 行以上）。名前の決め打ちはしない。"""
+    from app.usecases import placeless as P
+    data = get_planning_data()
+    index, _ = P._index_for(data)
+    assert P._term_site("管理棟", index) is not None
+    assert P._term_site("トイレ", index) is None      # 多くの場所に出る
+    assert P._term_site("水筒", index) is None        # ナレッジにほとんど出ない
+
+
+def test_water_candidates_include_a_place_whose_section_talks_about_it(data):
+    """行に場所の名前が無くても、編の題の場所に数える（15編の「水場（飲料水）の有無」。S052）。"""
+    assert "獅子ヶ鼻湿原" in candidate_places("水場|給水|飲み水|飲料水", data)
+
+
+# --- 先の検索のあとの本文が空（S023・S052）---------------------------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first", [
+    {"content": " "},                                                        # 何も書かない
+    {"content": "<think>もう少し調べたい</think>"},                          # 思考だけ
+    {"content": '<tool_call>\n{"name": "search_knowledge", "arguments": {"queries": ["水場"]}}\n</tool_call>'},
+    {"tool_calls": [{"name": "search_knowledge", "id": "x1", "args": {"queries": ["獅子ヶ鼻湿原 トイレ"]}}]},
+])
+async def test_empty_writing_after_the_presearch_falls_back_to_the_agent_with_tools(store_toilet, first):
+    answer = ("- 獅子ヶ鼻湿原: 入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
+              "どちらの場所のことですか？")
+    llm = ScriptedChatModel(script=[first, {"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
+                           llm=llm, store=store_toilet)
+    assert len(llm.seen_messages) == 2
+    assert not llm.seen_tools[0] and llm.seen_tools[1]  # 2回目はツールあり（通常の流れ）
+    assert "足りないときだけ" in llm.seen_messages[1][0].content
+    text = "".join(t["text"] for t in only(events, "token"))
+    assert text.strip() == answer
+    from app.usecases.chat_turn import EMPTY_ANSWER
+    assert EMPTY_ANSWER not in text
+
+
+@pytest.mark.asyncio
+async def test_retry_may_search_once_more_and_then_answers(store_toilet):
+    answer = "- 獅子ヶ鼻湿原: 入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。どちらの場所のことですか？"
+    llm = ScriptedChatModel(script=[{"content": " "}, TOILET_SEARCH, {"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
+                           llm=llm, store=store_toilet)
+    assert len(only(events, "tool_start")) == 2
+    assert "".join(t["text"] for t in only(events, "token")).strip() == answer
+
+
+@pytest.mark.asyncio
+async def test_never_ends_with_the_empty_template_when_tool_results_exist(store_toilet):
+    """生成し直しも空なら、ツール結果だけでもう1回書かせる（定型文で終えない）。"""
+    answer = "- 獅子ヶ鼻湿原: 入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。どちらの場所のことですか？"
+    llm = ScriptedChatModel(script=[{"content": " "}, {"content": "<think>…</think>"}, {"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
+                           llm=llm, store=store_toilet)
+    from app.usecases.chat_turn import BUDGET_INSTRUCTION, EMPTY_ANSWER
+    text = "".join(t["text"] for t in only(events, "token"))
+    assert text.strip() == answer and EMPTY_ANSWER not in text
+    last = llm.seen_messages[-1]
+    assert last[-1].content == BUDGET_INSTRUCTION and not llm.seen_tools[-1]
+    assert any(getattr(m, "type", "") == "tool" for m in last)
