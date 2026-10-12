@@ -635,7 +635,7 @@ FACILITY_TEXT = json.dumps({"hits": [
      "トイレは入口の駐車場脇にあります（出典: 04_主要景勝地.md）。"),
     ("管理棟付近のトイレをご利用ください。", "管理棟付近", "トイレをご利用ください。"),
     ("トイレは入口（管理棟付近）にあります。", "管理棟付近", "トイレは入口にあります。"),
-    ("トイレは管理棟の隣にあります。", "管理棟の隣", None),  # 唯一の場所の言い方 → 文ごと落とす
+    ("トイレは管理棟の隣にあります。", "管理棟の隣", None),  # 唯一の場所の言い方 → 外せない（文は残す）
 ])
 def test_ungrounded_relation_is_found_and_dropped(sentence, span, fixed):
     assert relation_violations(sentence, FACILITY_TEXT) == [span]
@@ -674,6 +674,48 @@ async def test_repair_drops_only_the_relation_phrase(data, groups):
     assert reasons == ["relation"]
     assert fixed == ("獅子ヶ鼻湿原のトイレは、入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
                      "遊歩道の途中にはありません。")
+
+
+# 実測 S032: 15編 5.5 の本文（主題と目印が同じ行の隣り合う2文に分かれている）
+AGARIKO_TEXT = json.dumps({"hits": [
+    {"doc": "15_獅子ヶ鼻湿原フィールドガイド.md",
+     "heading_path": ["5. 見どころの解説", "5.5 あがりこ大王と「あがりこ」の森（指定地外）"],
+     "chunk_text": "- **あがりこ女王**：1本の木から10数本の幹が出ているブナ。鳥海マリモ観察ポイントの近くにあり、"
+                   "近年の人気スポットです［N15-02］。"},
+]}, ensure_ascii=False)
+S032_FIRST = ("あがりこ女王は、秋田県にかほ市象潟町横岡字中島岱の**獅子ヶ鼻湿原**内、"
+              "**鳥海マリモ観察ポイントの近く**にあるブナです。")
+
+
+def test_relation_split_over_two_sentences_of_one_source_line_passes():
+    assert relation_violations(S032_FIRST, AGARIKO_TEXT) == []
+
+
+@pytest.mark.parametrize("sentence", [
+    "あがりこ女王は鳥海マリモの近くにあります。",           # 目印の芯（観察ポイントを外した名詞）
+    "あがりこ女王は鳥海マリモ観察ポイント付近にあります。",  # 同じ関係の言い換え
+])
+def test_relation_with_the_core_noun_or_a_synonym_passes(sentence):
+    assert relation_violations(sentence, AGARIKO_TEXT) == []
+
+
+def test_relation_across_different_source_lines_is_still_flagged():
+    assert relation_violations("あがりこ女王は管理棟の近くにあります。", AGARIKO_TEXT) == ["管理棟の近く"]
+
+
+def test_relation_phrase_inside_emphasis_is_removed_with_the_marks():
+    assert drop_relation_phrase(S032_FIRST, "鳥海マリモ観察ポイントの近く") == (
+        "あがりこ女王は、秋田県にかほ市象潟町横岡字中島岱の**獅子ヶ鼻湿原**内にあるブナです。")
+
+
+@pytest.mark.asyncio
+async def test_relation_never_drops_the_whole_sentence(data, groups):
+    """外すと文が崩れる関係の語句は、文ごと残す（位置の関係は軽い違反）。"""
+    text = "トイレは管理棟の隣にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
+    sources = TurnSources(tool_texts=[FACILITY_TEXT], user_text="トイレはどこにありますか")
+    assert check_turn_answer(text, sources, name_groups=groups).kinds == ["relation"]
+    got = await repair_turn_answer(text, sources, data=data)
+    assert got is None or got[0] == text
 
 
 # --- 出典の接地（46問 H02: 10編の本文の「正本は 05_歴史文化観光.md」を出典のように書き写した）------

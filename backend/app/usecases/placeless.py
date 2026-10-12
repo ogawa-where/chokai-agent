@@ -5,7 +5,11 @@
 
 - 表示中のプランがある → プランの場所のことと読み、場所ごとに調べて答える
 - プランが無い → 場所ごとの答え（最大4か所）と、公園全体のきまりがあればそれを述べ、どの場所か1つ聞き返す。
-  候補の場所はコードが選ぶ（ナレッジの同じ行に「問いの語」と「場所の名前」が出る編の数 → その場所の体験の数）
+  候補の場所はコードが選ぶ（ナレッジの同じ行に「問いの語」と「場所の名前」が出る編の数 → その場所の体験の数。
+  行に名前が無ければ見出し・編の題の場所）
+- 交通・予約・締切の問い（「乗合タクシーは何時までに予約」）は設備の問いとみなさない（S010）
+- 場所の名前でなくても、ナレッジでほぼ1か所の話にしか出ない語（「管理棟」「出つぼ」）があれば、
+  その場所を言ったとみなす（associated_place。S020・S023）
 
 候補の場所ごとの検索はコードが先に1回で済ませる（chat_turn の presearch。queries を1本ずつ別に
 検索して1つのツール結果にまとめる）。LLM は書くだけ（以前は場所ごとに LLM が search を呼び、
@@ -40,9 +44,11 @@ TOPICS: tuple[tuple[str, re.Pattern, str], ...] = (
     ("トイレ", re.compile(r"トイレ|お手洗い|便所|化粧室"), r"トイレ"),
     ("ペット", re.compile(r"ペット|犬|わんこ|ワンちゃん|猫"), r"ペット|犬"),
     ("駐車場", re.compile(r"駐車場|駐車|車を(?:停|止|と)め"), r"駐車場"),
-    ("開館時間", re.compile(r"営業時間|開館|閉館|休館|定休|何時から|何時まで|開いて"), r"開館|営業時間|定休|休館"),
+    # 施設の開いている時間の問いだけ（「何時までに予約」「何時の便」は交通・締切の問い。S010）
+    ("開館時間", re.compile(r"営業時間|開館|閉館|休館|定休|何時から|何時まで(?!に)|開いて|閉ま(?:る|り|って)"
+                         r"|営業して"), r"開館|営業時間|定休|休館"),
     ("売店", re.compile(r"売店|自販機|自動販売機|飲み物を買"), r"売店|自動販売機|自販機"),
-    ("水場", re.compile(r"水場|飲み水|給水"), r"水場|給水|飲み水"),
+    ("水場", re.compile(r"水場|飲み水|飲料水|給水|水道"), r"水場|給水|飲み水|飲料水"),
     ("更衣室・シャワー", re.compile(r"更衣室|シャワー|着替え"), r"更衣室|シャワー"),
     ("携帯の電波", re.compile(r"電波|圏外|携帯(?:が|は)?(?:つなが|使え|入)"), r"電波|圏外"),
     ("入場料", re.compile(r"入場料|入館料|入園料|入山料"), r"入場料|入館料|入園料|入山料"),
@@ -67,6 +73,12 @@ _PLAN_REQUEST = re.compile(
     r"|明日|明後日|あさって|今日|今度の|来週|週末|土曜|日曜|祝日|連休|\d{1,2}月\d{1,2}日"
 )
 _QUESTION = re.compile(r"[？?]|(?:です|ます|ある|あります|でしょう|できる|いい|よい)か|教えて|知りたい|どこ|ありますか|いけ")
+# 設備・きまりの問いではない（交通・予約・締切・時刻の問い）。問いの語があっても場所を聞き返さない
+# （実測 S010「乗合タクシーは何時までに予約すれば」を開館時間の問いと読み、無関係な施設の時間を検索した）
+_NOT_FACILITY = re.compile(
+    r"予約|締切|締め切|〆切|申し?込|最終便|始発|終発|[0-9一二三四五六七八九十]+便|便(?:は|が|の|を|に|で|数|名)"
+    r"|バス|タクシー|運行|運航|運休|電車|列車|新幹線|フェリー|定期船|ダイヤ|時刻表|発車|出発|到着|乗り場|までに"
+)
 # 市町村・地域の語（場所の候補の照合では使わない。「象潟」が「象潟口」「象潟町」に当たる）
 _TOWN_WORDS = {"象潟", "矢島", "遊佐", "酒田", "本荘", "仁賀保", "金浦", "吹浦", "鳥海", "鳥海山", "西目", "百宅"}
 # 使えない・休止の行（その場所の答えにならない）
@@ -90,9 +102,15 @@ class PlacelessHint:
         phrase = _QUERY_PHRASE.get(self.topic, self.topic)
         return [f"{p}の{phrase}" for p in self.places]
 
-    def block(self, presearched: bool = True) -> str:
+    def block(self, presearched: bool = True, may_search: bool = False) -> str:
+        """may_search: 先の検索のあと、ツール無しの生成が空だった（ツールを呼ぼうとした）ときの再生成用。
+        先の検索結果を読んだうえで、足りなければ検索してよいことにする。"""
         names = "・".join(self.places)
-        if presearched:
+        if presearched and may_search:
+            how = ("場所ごとの検索結果は直前のツール結果にあります。まずそれを読み、足りないときだけ "
+                   "search_knowledge で追加の検索をしてよい。その場所の記述だけを根拠にする"
+                   "（別の場所の記述を当てはめない）。")
+        elif presearched:
             how = ("場所ごとの検索結果は直前のツール結果にあります（これ以上は検索しない）。"
                    "その場所の記述だけを根拠にする（別の場所の記述を当てはめない）。")
         else:
@@ -162,10 +180,14 @@ def names_place(text: str, data) -> bool:
 
 def is_placeless_question(user_text: str, history: list[str], data) -> tuple[str, str] | None:
     """場所が要る設備・きまりの問いで、発話にも直前の会話にも場所が無いか。当たれば問いの語を返す。"""
-    if not user_text or _PLAN_REQUEST.search(_nfkc(user_text)) or not _QUESTION.search(_nfkc(user_text)):
+    t = _nfkc(user_text)
+    if not user_text or _PLAN_REQUEST.search(t) or not _QUESTION.search(t) or _NOT_FACILITY.search(t):
         return None
     topic = topic_of(user_text)
     if topic is None or names_place(user_text, data):
+        return None
+    # 場所の名前でなくても、ナレッジでほぼ1か所の話にしか出ない語（「管理棟」「出つぼ」）は、その場所を言ったとみなす
+    if associated_place(user_text, data, topic_label=topic[0]) is not None:
         return None
     # 直前のやりとり（利用者の1つ前の発話と、それへの答え）に場所があれば、その場所の話の続き
     if any(names_place(h, data) for h in history[-2:]):
@@ -194,33 +216,55 @@ def _short_name(name: str) -> str:
     return base
 
 
-@lru_cache(maxsize=32)
-def _ranked_sites(keyword: str, files: tuple[str, ...], site_names: tuple[tuple[str, str, int], ...],
-                  groups: tuple[tuple[str, ...], ...]) -> tuple[str, ...]:
-    """問いの語と場所の名前が同じ行に出る編の数で場所を並べる（同点は体験の数）。"""
-    pat = re.compile(keyword)
+_HEADING = re.compile(r"^(#{1,3})\s+(.*)$")
+
+
+class _Index:
+    """ナレッジの行の索引（lru_cache のキーにするので、同一性で比べる）。"""
+
+    __slots__ = ("rows", "blob")
+
+    def __init__(self, rows: list[tuple[str, str, frozenset, frozenset]]):
+        self.rows = tuple(rows)
+        self.blob = "\n".join(line for _p, line, _ls, _c in rows)
+
+
+@lru_cache(maxsize=4)
+def _line_index(files: tuple[str, ...], site_names: tuple[tuple[str, str, int], ...],
+                groups: tuple[tuple[str, ...], ...]) -> _Index:
+    """ナレッジの各行（編, 行, 行に名前の出る場所, 行に無ければ見出し・編の題の場所）。
+
+    15編（獅子ヶ鼻湿原フィールドガイド）の「管理棟」の行のように、行に場所の名前が無くても
+    その節・編がその場所の話であることが多い。見出しは近い順（###→##→#）に見て、最初に場所の出たもの。
+    """
     terms = {sid: _site_terms(name, groups) for sid, name, _ in site_names}
-    docs: dict[str, set[str]] = defaultdict(set)
+
+    def sites_in(text: str) -> frozenset:
+        return frozenset(sid for sid, ts in terms.items() if any(t in text for t in ts)) if text else frozenset()
+
+    out: list[tuple[str, str, frozenset, frozenset]] = []
     for path in files:
         try:
             lines = Path(path).read_text(encoding="utf-8").splitlines()
         except OSError:
             continue
-        for line in lines:
-            line = _nfkc(line)
-            if not pat.search(line) or _CLOSED.search(line):
-                continue
-            for sid, ts in terms.items():
-                if any(t in line for t in ts):
-                    docs[sid].add(path)
-    n_act = {sid: n for sid, _, n in site_names}
-    ranked = sorted(docs, key=lambda sid: (-len(docs[sid]), -n_act[sid], sid))
-    return tuple(ranked)
+        heads = ["", "", ""]  # #・##・### の見出し
+        head_sites = [frozenset(), frozenset(), frozenset()]
+        for raw in lines:
+            line = _nfkc(raw)
+            m = _HEADING.match(line)
+            if m:
+                level = len(m.group(1)) - 1
+                heads[level] = m.group(2)
+                head_sites[level] = sites_in(m.group(2))
+                for lower in range(level + 1, 3):
+                    heads[lower], head_sites[lower] = "", frozenset()
+            ctx = next((ss for ss in reversed(head_sites) if ss), frozenset())
+            out.append((path, line, sites_in(line), ctx))
+    return _Index(out)
 
 
-def candidate_places(keyword: str, data, settings: Settings | None = None,
-                     limit: int = MAX_CANDIDATES) -> list[str]:
-    """問いの語について、ナレッジに記述のある場所を最大 limit 件（短い名前）。"""
+def _index_for(data, settings: Settings | None = None):
     s = settings or get_settings()
     files = tuple(str(p) for p in corpus_files(s))
     counts: dict[str, int] = defaultdict(int)
@@ -228,8 +272,123 @@ def candidate_places(keyword: str, data, settings: Settings | None = None,
         for sid in a.site_ids:
             counts[sid] += 1
     sites = tuple(sorted((sid, site.name, counts.get(sid, 0)) for sid, site in data.sites.items()))
+    return _line_index(files, sites, fact_name_groups(data)), sites
+
+
+@lru_cache(maxsize=32)
+def _ranked_sites(keyword: str, index, site_names: tuple[tuple[str, str, int], ...]) -> tuple[str, ...]:
+    """問いの語と場所の名前が同じ行に出る編の数で場所を並べる（同点は体験の数）。
+
+    行に場所の名前が無ければ、その行の見出し・編の題の場所に数える（15編の「水場（飲料水）の有無」の行。S052）。
+    """
+    pat = re.compile(keyword)
+    docs: dict[str, set[str]] = defaultdict(set)
+    for path, line, line_sites, ctx in index.rows:
+        sites = line_sites or ctx
+        if not sites or not pat.search(line) or _CLOSED.search(line):
+            continue
+        for sid in sites:
+            docs[sid].add(path)
+    n_act = {sid: n for sid, _, n in site_names}
+    ranked = sorted(docs, key=lambda sid: (-len(docs[sid]), -n_act[sid], sid))
+    return tuple(ranked)
+
+
+# 語がほぼ1か所の話にしか出ないとみなす割合と、最低の行数
+ASSOC_SHARE = 0.8
+ASSOC_MIN_LINES = 5
+_TERM_CHAR = re.compile(r"[一-龯々〆ァ-ヺ]")
+_KANJI = re.compile(r"[一-龯々〆]")
+_KATA = re.compile(r"[ァ-ヺー]")
+_HIRA = re.compile(r"[ぁ-ゖ]")
+_PARTICLE = set("のはがをにへとでもやかよねさ")
+_FOLLOW = set("のはがをにへとでもや")
+
+
+def _same_class(a: str, b: str) -> bool:
+    return bool((_KANJI.match(a) and _KANJI.match(b)) or (_KATA.match(a) and _KATA.match(b)))
+
+
+def _word_like(t: str, i: int, j: int) -> bool:
+    """t[i:j] が語の切れ目で切れているか（漢字・カタカナの続きの途中で切らない。助詞で始まり・終わらない）。"""
+    term = t[i:j]
+    if term[0] in _PARTICLE or term[-1] in _PARTICLE:
+        return False
+    if i > 0 and _same_class(t[i - 1], t[i]):
+        return False
+    if j < len(t) and _same_class(t[j - 1], t[j]):
+        return False
+    if _HIRA.match(term[-1]) and j < len(t) and (_HIRA.match(t[j]) and t[j] not in _FOLLOW):
+        return False  # 「見られます(か)」のような活用の途中
+    if _HIRA.match(term[0]) and i > 0 and _HIRA.match(t[i - 1]) and t[i - 1] not in _FOLLOW:
+        return False
+    return True
+
+
+@lru_cache(maxsize=256)
+def _term_site(term: str, index) -> str | None:
+    """ナレッジで term が出る行（場所の分かる行）の ASSOC_SHARE 以上が1か所の話なら、その場所の id。"""
+    per_site: dict[str, int] = defaultdict(int)
+    n = 0
+    for _path, line, line_sites, ctx in index.rows:
+        if term not in line:
+            continue
+        sites = line_sites or ctx
+        if not sites:
+            continue
+        n += 1
+        for sid in sites:
+            per_site[sid] += 1
+    if n < ASSOC_MIN_LINES or not per_site:
+        return None
+    sid, top = max(per_site.items(), key=lambda kv: (kv[1], kv[0]))
+    return sid if top / n >= ASSOC_SHARE else None
+
+
+def associated_place(user_text: str, data, *, topic_label: str | None = None,
+                     settings: Settings | None = None) -> str | None:
+    """発話の語のうち、ナレッジでほぼ1か所の話にしか出ない語（設備・見どころ）があれば、その場所の短い名前。
+
+    例: 「管理棟」の行の約9割は獅子ヶ鼻湿原（中島台）の話、「出つぼ」も同じ（S020・S023）。
+    語の候補は発話の2〜10文字の部分（漢字かカタカナを含む）。問いの語（「何時から」「水場」など）や
+    公園全体の言い方に重なる部分は使わない。長い語を先に見る。
+    """
+    t = _nfkc(user_text)
+    for w in _PARK_WIDE:
+        t = t.replace(w, "　" * len(w))
+    blocked = [False] * len(t)
+    for _label, pattern, _kw in TOPICS:
+        for m in pattern.finditer(t):
+            for k in range(m.start(), m.end()):
+                blocked[k] = True
+    try:
+        index, _sites = _index_for(data, settings)
+    except Exception:  # noqa: BLE001 - ナレッジが読めなければ見ない
+        logger.exception("placeless: ナレッジの行を読めなかった")
+        return None
+    blob = index.blob
+    seen: set[str] = set()
+    for length in range(min(10, len(t)), 1, -1):
+        for i in range(len(t) - length + 1):
+            term = t[i:i + length]
+            if term in seen or any(blocked[i:i + length]) or not _TERM_CHAR.search(term) \
+                    or not _word_like(t, i, i + length):
+                continue
+            seen.add(term)
+            if not re.fullmatch(r"[一-龯々〆ァ-ヺーぁ-ゖ]+", term) or term not in blob:
+                continue
+            sid = _term_site(term, index)
+            if sid is not None and sid in data.sites:
+                return _short_name(data.sites[sid].name)
+    return None
+
+
+def candidate_places(keyword: str, data, settings: Settings | None = None,
+                     limit: int = MAX_CANDIDATES) -> list[str]:
+    """問いの語について、ナレッジに記述のある場所を最大 limit 件（短い名前）。"""
+    index, sites = _index_for(data, settings)
     out: list[str] = []
-    for sid in _ranked_sites(keyword, files, sites, fact_name_groups(data)):
+    for sid in _ranked_sites(keyword, index, sites):
         name = _short_name(data.sites[sid].name)
         if name and name not in out:
             out.append(name)
@@ -291,6 +450,6 @@ def asks_back(text: str) -> bool:
 
 
 __all__ = [
-    "PRESEARCH_TOP_K", "PlacelessHint", "asks_back", "candidate_places", "is_placeless_question", "placeless_hint",
+    "PRESEARCH_TOP_K", "PlacelessHint", "associated_place", "asks_back", "candidate_places", "is_placeless_question", "placeless_hint",
     "plan_places", "topic_of",
 ]
