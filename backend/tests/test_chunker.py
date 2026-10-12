@@ -22,9 +22,11 @@ def test_chunk_count_matches_spike(store):
     （eval/stage2/data_audit.md の B1〜B12 ほか）で 1,559、時点に依存する記述の見直しと
     電話番号の照合（eval/stage2/stale_audit.md・contact_book_report.md）で 1,569、
         2026-27年冬の日程の更新（09編 8.3 を冬のプログラムの節に分割、08・09編の矢島スキー場の
-        2026-27シーズン）で 1,572。ナレッジを編集したらここを実測値に更新する。
+        2026-27シーズン）で 1,572、答えの事実の検証（2回目）のナレッジ修正（eval/stage2/fact_audit_r2.md
+        の12：15編の連絡先 ID を名前と電話番号に、07編の鳥獣保護区「7か所」の注記、15編6章の日没）で 1,574。
+        ナレッジを編集したらここを実測値に更新する。
     """
-    assert len(store.chunks) == 1572
+    assert len(store.chunks) == 1574
     mean = sum(len(c.text) for c in store.chunks) / len(store.chunks)
     assert 600 < mean < 660
 
