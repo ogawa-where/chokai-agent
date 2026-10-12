@@ -311,7 +311,7 @@ class ScopeNoteArgs(BaseModel):
 
 @tool("search_knowledge", args_schema=SearchKnowledgeArgs)
 def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
-    """鳥海国定公園ナレッジ（01〜12編）を意味検索する。概念・理由・説明・言い換えを含む問いに使う。
+    """鳥海国定公園ナレッジ（01〜12・15編）を意味検索する。概念・理由・説明・言い換えを含む問いに使う。
 
     自然文の意味で探すため、ナレッジと表現が違っていても引ける。逆に、電話番号・正式名称・
     法令名など「その表記どおりに書かれているはず」のものは grep_knowledge の方が確実。
@@ -412,7 +412,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
 
 @tool("grep_knowledge", args_schema=GrepKnowledgeArgs)
 def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
-    """鳥海国定公園ナレッジ（01〜12編）を**文字列の完全一致**で走査し、一致した行とその前後を返す。
+    """鳥海国定公園ナレッジ（01〜12・15編）を**文字列の完全一致**で走査し、一致した行とその前後を返す。
 
     表記どおりに書かれているはずのものに使う: 固有名詞（祓川ヒュッテ、丸池様）、施設名、
     電話番号、法令名（自然公園法）、ID（GATE-VOL-2、BIZ-07）、年号や数値、統制語彙。
