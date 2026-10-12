@@ -74,6 +74,11 @@ from app.usecases.answer_check import (
     check_turn_answer,
     out_of_scope_terms,
     describe_violations,
+    english_place_vocabulary,
+    fix_english_place_names,
+    internal_id_table,
+    repair_absence,
+    replace_internal_ids,
     drop_ungrounded_sentences,
     fact_name_groups,
     fix_citations,
@@ -170,6 +175,19 @@ POST_PLAN_INSTRUCTION = (
 _PLAN_NARRATION = re.compile(r"組みました|組んで|カード|プラン[はをでにの]|見どころ|^\s*(?:午前|午後|昼)は")
 _FACT_HINT = re.compile(r"出典|\.md|\d{1,2}編|確認できませんでした")
 FACT_NOT_GROUNDED = "お尋ねの点は、ナレッジで確かめられた内容だけではお答えできませんでした。"
+
+
+# 日本語でない発話のターンの、固有名の書き方（fact_audit_r2 §5: S063 は「象潟矢島線」を「Katakai-Yajima line」と
+# 作り、S061・S062 は日本語の文の断片を残した）。lang.language_block のあとに足す（固定のプロンプトには入れない）
+EN_NAME_RULES = (
+    "Names: use the English names above as written. For other Japanese names, romanize only a reading you are "
+    "sure of; if unsure, write the Japanese name as it appears in the tool results. Never invent or translate "
+    "names. Apart from a name in parentheses, do not put Japanese words or phrases in the answer."
+)
+
+
+def english_turn_block(settings: Settings | None = None) -> str:
+    return language_block(settings) + "\n" + EN_NAME_RULES
 
 
 class TurnState(TypedDict, total=False):
@@ -923,13 +941,14 @@ def _turn_sources(tool_texts: list[str], user_text: str, messages: Sequence[Any]
 # 「ナレッジに無い」と答えた点の裏取り（fact_audit S005・E02）
 # ---------------------------------------------------------------------------
 RECHECK_INSTRUCTION = (
-    "直前の回答では「ナレッジで確認できない」とした点がありましたが、その点について追加の検索結果"
-    "（直前のツール結果）があります。これまでのツール結果と追加の結果だけを根拠に、質問への回答を"
-    "書き直してください。追加の結果に答えがあればそれを使い、出典（編名 > 見出し）を添える。"
-    "「追加の検索で」などの前置きは書かない。これ以上の検索はできません。"
+    "直前の回答の次の文では「ナレッジで確認できない」としていましたが、追加の検索結果（直前のツール結果）があります。\n"
+    "{numbered}\n"
+    "これまでのツール結果と追加の結果にその点の答えがあれば、その文の代わりに入れる文を、出典（編名 > 見出し）を"
+    "添えて元の文と同じ言語で書いてください。答えが無い文は書かない。ほかの文は書かない（回答全体を書き直さない）。"
+    "回答のほかの文にすでにある事実は繰り返さない。追加の結果でも答えが無かった点は、"
+    "代わりの文の中でも「ナレッジでは確認できませんでした」と残す（確認できなかった点を消さない）。"
+    "形式は1つにつき1行「[番号] 代わりの文」。前置きや説明は書かない。これ以上の検索はできません。"
 )
-
-
 # 裏取りの結果（行＋意味検索）の上限と、文字数の予算を超えていても裏取りをする幅
 RECHECK_MAX_CHARS = 2400
 RECHECK_CHAR_SLACK = 2000
@@ -1019,16 +1038,28 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
     return rc
 
 
+def recheck_instruction(absence: Sequence[str]) -> str:
+    numbered = "\n".join(f"[{k}] {a}" for k, a in enumerate(absence, 1))
+    return RECHECK_INSTRUCTION.format(numbered=numbered)
+
+
 async def regenerate_with(state_messages: Sequence[Any], rc: _Recheck, llm, settings: Settings,
-                          plan_block: str | None = None, lang_block: str | None = None) -> str:
-    """これまでのツール結果＋裏取りの結果で、回答を1回だけ書き直す（ツール無し）。失敗・空は ""。"""
+                          plan_block: str | None = None, lang_block: str | None = None,
+                          absence: Sequence[str] = ()) -> str:
+    """これまでのツール結果＋裏取りの結果で、「無い」と述べた文の代わりの文を1回だけ書かせる（ツール無し）。
+
+    返事は「[番号] 代わりの文」の行（answer_check.repair_absence が元の本文に差し込む）。失敗・空は ""。
+    """
     msgs = [m for m in state_messages if not isinstance(m, SystemMessage)]
+    answered = ""
     while msgs and isinstance(msgs[-1], AIMessage) and not getattr(msgs[-1], "tool_calls", None):
-        msgs.pop()  # 「無い」と答えた最後の本文
-    msgs.append(AIMessage(content="", tool_calls=rc.calls))
+        answered = str(msgs.pop().content or "")  # 「無い」と答えた最後の本文（裏取りの呼び出しと1つにする）
+    # 元の本文を見せる（代わりの文で、ほかの文にある事実を繰り返さないため。ライブ E06 で運行期間を2回書いた）
+    answered = re.sub(r"<think>.*?(?:</think>|$)", "", answered, flags=re.S).strip()
+    msgs.append(AIMessage(content=answered, tool_calls=rc.calls))
     for call, out in zip(rc.calls, rc.outputs):
         msgs.append(ToolMessage(content=out, tool_call_id=call["id"], name=call["name"]))
-    msgs.append(HumanMessage(content=RECHECK_INSTRUCTION))
+    msgs.append(HumanMessage(content=recheck_instruction(absence)))
     system = "\n\n".join([SYSTEM_PROMPT, *[b for b in (plan_block, lang_block) if b]])
     try:
         model = llm if llm is not None else build_llm(settings)
@@ -1076,7 +1107,7 @@ async def stream_chat_turn(
     lang_block = None
     if lang == EN:
         try:
-            lang_block = language_block(settings)
+            lang_block = english_turn_block(settings)
         except Exception:  # noqa: BLE001 - 指示が作れなくても会話は続ける
             logger.exception("言語の指示を作れなかった")
     plan_block = None
@@ -1268,12 +1299,16 @@ async def stream_chat_turn(
                 tool_texts.append(_grounding_text(out))
             extra_calls = len(rc.calls)
             if rc.new_items:
-                regenerated = await regenerate_with((final_state or {}).get("messages") or [], rc,
-                                                    llm, settings, plan_block, lang_block)
-                if regenerated:
-                    logger.info("recheck: 回答を書き直した（%d字 → %d字・%dms）", len("".join(answer)),
-                                len(regenerated), int((time.monotonic() - t0) * 1000))
-                    answer = [regenerated]
+                reply = await regenerate_with((final_state or {}).get("messages") or [], rc,
+                                              llm, settings, plan_block, lang_block, absence)
+                original = "".join(answer)
+                # 答え全体は書き直さない。「無い」と述べた文だけを差し替える（fact_audit_r2 §4）
+                repaired = repair_absence(original, reply, "\n".join(rc.outputs), "\n".join(tool_texts)) \
+                    if reply else None
+                if repaired and repaired.strip() != original.strip():
+                    logger.info("recheck: 「無い」と述べた文を直した（%d字 → %d字・%dms）", len(original),
+                                len(repaired), int((time.monotonic() - t0) * 1000))
+                    answer = [repaired]
                     recheck_reasons = ["absence_recheck"]
     final: tuple[str, list[str]] | None = None  # answer_replace で送る（本文, 理由）
     fallback = False
@@ -1382,7 +1417,7 @@ async def _salvage_answer(state_messages: Sequence[Any], hint: PlacelessHint | N
     if not any(isinstance(m, ToolMessage) for m in msgs):
         return ""
     extra = [b for b in (plan_block, hint.block(presearched=True) if hint is not None else None,
-                         language_block(settings) if lang == EN else None) if b]
+                         english_turn_block(settings) if lang == EN else None) if b]
     system = "\n\n".join([SYSTEM_PROMPT, *extra])
     try:
         model = llm if llm is not None else build_llm(settings)
@@ -1469,15 +1504,33 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
     base, reasons = result if result is not None else (text, [])
     if base == empty_text:
         return result
+    extra: list[str] = []
     try:
         fixed, kinds = fix_contacts(base)
+        if kinds:
+            logger.info("answer_check(turn): 連絡先・固有名を直した kinds=%s", kinds)
+            base, extra = fixed, extra + kinds
     except Exception:  # noqa: BLE001 - 台帳が読めなくても照合の結果は返す
         logger.exception("answer_check(turn): 連絡先の照合に失敗した")
+    try:
+        # 内部の ID（「CNT-0002」）を名前・電話番号に（fact_audit_r2 §2 S023）
+        fixed = replace_internal_ids(base, internal_id_table(settings))
+        if fixed != base:
+            logger.info("answer_check(turn): 内部の ID を名前に置き換えた")
+            base, extra = fixed, extra + ["internal_id"]
+    except Exception:  # noqa: BLE001
+        logger.exception("answer_check(turn): 内部の ID の置き換えに失敗した")
+    try:
+        # 英語の答え: 英語の地名表にも根拠にも無いローマ字の地名の括弧書きを外す（fact_audit_r2 §5 S063）
+        fixed = fix_english_place_names(base, english_place_vocabulary(sources, settings))
+        if fixed != base:
+            logger.info("answer_check(turn): 英語の答えの作った地名を外した")
+            base, extra = fixed, extra + ["place_name"]
+    except Exception:  # noqa: BLE001
+        logger.exception("answer_check(turn): 英語の地名の照合に失敗した")
+    if not extra:
         return result
-    if not kinds:
-        return result
-    logger.info("answer_check(turn): 連絡先・固有名を直した kinds=%s", kinds)
-    return fixed, sorted(set(reasons) | set(kinds))
+    return base, sorted(set(reasons) | set(extra))
 
 
 async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_llm=None,
