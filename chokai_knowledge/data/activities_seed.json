@@ -1875,6 +1875,17 @@
             "open_windows",
             "booking"
           ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "中島台レクリエーションの森",
+          "url": "https://nikaho-kanko.jp/spot/nakajimadai/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-12",
+          "quote": "ペットを連れての入山は動植物を守るため、禁止されています。",
+          "applies_to_fields": [
+            "pets"
+          ]
         }
       ],
       "notes": "所要時間・料金・定員は未確認。冬期の中島台は通常アクセス不可で、ガイド付きの回のみ入域できる（GATE-SNOW-7）。ジオパーク ガイドの会も同地でスノートレッキングを受け付けるが、環鳥海サイトの営業シーズン表記「4月」が実態と合わないため、対応可能期間は 0184-62-9777 に要確認（08編 未確認事項21）。 ［所要区分 D3・推定］所要時間は未公表（08編 2.3）。同じ中島台で行うジオパーク ガイドの会のスノートレッキングが3時間30分〜5時間（08編 2.3）であることから区分した。 ［登山届］不要と判断。5合目より下の中島台（獅子ヶ鼻湿原）のガイド付き行程で、無雪期の ACT-0203 と同じ扱い（08編 1.4・2.3）。"
@@ -2170,6 +2181,17 @@
             "duration_minutes_min",
             "open_windows",
             "difficulty"
+          ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "山麓トレッキング（高瀬峡、一ノ滝・二ノ滝）",
+          "url": "https://www.yuzachokai.jp/spot/sanrokutrekking/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-12",
+          "quote": "鉄製の階段を下りると一ノ滝が間近に見られます。",
+          "applies_to_fields": [
+            "accessibility"
           ]
         }
       ],
@@ -3061,7 +3083,8 @@
       "narrative_ids": [],
       "accessibility": {
         "wheelchair": "unknown",
-        "accessible_toilet": "unknown"
+        "accessible_toilet": "yes",
+        "note": "ボートプラザ「アクアパル」に障がい者用駐車場・障がい者用トイレ・車いす対応エレベーター・貸し出し用車いすあり（由利本荘市の施設案内の設備状況）。子吉川でのカヌー体験そのものの車椅子での可否は未確認"
       },
       "languages": [],
       "language_status": "unknown",
@@ -3100,6 +3123,17 @@
           "applies_to_fields": [
             "site_ids",
             "operators"
+          ]
+        },
+        {
+          "organization": "由利本荘市",
+          "title": "ボートプラザ「アクアパル」（設備状況）",
+          "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002011/1005607/1007283.html",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-12",
+          "quote": "設備状況：障がい者用駐車場があります／障がい者用トイレがあります／車いす対応エレベーターがあります／貸し出し用車いすがあります",
+          "applies_to_fields": [
+            "accessibility"
           ]
         }
       ],
@@ -3351,9 +3385,20 @@
             "open_windows",
             "operating_hours"
           ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "にかほ市海水浴場 遊泳情報のお知らせ（2026年の遊泳期間終了のお知らせ）",
+          "url": "https://nikaho-kanko.jp/にかほ市海水浴場-遊泳情報のお知らせ/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-12",
+          "quote": "遊泳区域内でのペットの入水は禁止しております。遊泳区域外では、飼い主の管理のもと水遊びをお楽しみいただけます。",
+          "applies_to_fields": [
+            "pets"
+          ]
         }
       ],
-      "notes": "隣接する象潟海水浴場キャンプ場は2026年7月1日〜8月31日開設だが、8月22日・23日は花火大会のため利用不可。平沢海水浴場も同じ開設期間。 ［所要区分 D2］滞在の目安（時間の公表なし）。遊泳時間は9:00〜16:00（08編 3.2・09編 6.3）。"
+      "notes": "隣接する象潟海水浴場キャンプ場は2026年7月1日〜8月31日開設だが、8月22日・23日は花火大会のため利用不可。平沢海水浴場も同じ開設期間。 ［所要区分 D2］滞在の目安（時間の公表なし）。遊泳時間は9:00〜16:00（08編 3.2・09編 6.3）。 【2026-10-12追記】ペット：遊泳区域内でのペットの入水は禁止、遊泳区域外では飼い主の管理のもと水遊び可（にかほ市観光協会。にかほ市内2つの海水浴場）。遊泳区域での海水浴という体験としては「同伴可」とも「禁止」とも言い切れないため pets は unknown のまま。"
     },
     {
       "id": "ACT-0308",
@@ -4991,6 +5036,17 @@
             "capacity",
             "age_policy"
           ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "中島台レクリエーションの森",
+          "url": "https://nikaho-kanko.jp/spot/nakajimadai/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-12",
+          "quote": "ペットを連れての入山は動植物を守るため、禁止されています。",
+          "applies_to_fields": [
+            "pets"
+          ]
         }
       ],
       "notes": "上限年齢75歳は事業者が明示したもの。システムが独自に上限年齢を設けてはならない（12編 2.4）。 ［所要区分 D3・推定］所要時間は未公表（08編 2.3）。同じ中島台のジオパーク ガイドの会スノートレッキングが3時間30分〜5時間（08編 2.3）であることから区分した。 ［登山届］不要と判断。5合目より下の中島台のガイド付き行程で、ACT-0203 と同じ扱い（08編 2.3）。"
@@ -5223,7 +5279,8 @@
       "narrative_ids": [],
       "accessibility": {
         "wheelchair": "unknown",
-        "accessible_toilet": "unknown"
+        "accessible_toilet": "yes",
+        "note": "施設に障がい者用トイレあり（由利本荘市の施設案内の設備状況）。スノーモビル体験そのものの車椅子での可否は未確認"
       },
       "languages": [],
       "language_status": "unknown",
@@ -5260,6 +5317,17 @@
             "price",
             "age_policy",
             "payment"
+          ]
+        },
+        {
+          "organization": "由利本荘市",
+          "title": "ふれあいロッジ「スノーモビルランド」（設備状況）",
+          "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002038/1006468.html",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-12",
+          "quote": "設備状況：障がい者用トイレがあります",
+          "applies_to_fields": [
+            "accessibility"
           ]
         }
       ],
@@ -8627,11 +8695,12 @@
       ],
       "accessibility": {
         "wheelchair": "unknown",
-        "accessible_toilet": "unknown"
+        "accessible_toilet": "unknown",
+        "assistance_dog": "allowed"
       },
       "languages": [],
       "language_status": "unknown",
-      "pets": "unknown",
+      "pets": "prohibited",
       "payment": [
         "unknown"
       ],
@@ -8664,9 +8733,21 @@
           "applies_to_fields": [
             "operating_hours"
           ]
+        },
+        {
+          "organization": "猛禽類保護センター 鳥海イヌワシみらい館",
+          "title": "公式サイト（ご来館の注意）",
+          "url": "https://www.raptor-c.com/",
+          "tier": "T3_operator",
+          "retrieved_at": "2026-10-12",
+          "quote": "ペットを連れての入館はできません。盲導犬等の補助犬のみ入館可能です。",
+          "applies_to_fields": [
+            "pets",
+            "accessibility"
+          ]
         }
       ],
-      "notes": "「本州で唯一の野生生物保護センター」という表現は要検証。1月・2月の土日祝と12月〜3月の火曜が休館で、3か月に1回程度の臨時休館もあるため、訪問日の開館可否は都度確認が必要（GATE-FAC-2）。イヌワシの一般向け観察ツアーの一次情報は確認できておらず、観察は保護上の配慮が必要。"
+      "notes": "「本州で唯一の野生生物保護センター」という表現は要検証。1月・2月の土日祝と12月〜3月の火曜が休館で、3か月に1回程度の臨時休館もあるため、訪問日の開館可否は都度確認が必要（GATE-FAC-2）。イヌワシの一般向け観察ツアーの一次情報は確認できておらず、観察は保護上の配慮が必要。 【2026-10-12追記】ペットを連れての入館は不可、盲導犬等の補助犬のみ入館可（施設公式）。"
     },
     {
       "id": "ACT-0904",
@@ -9025,13 +9106,13 @@
         "NAR-0002"
       ],
       "accessibility": {
-        "wheelchair": "unknown",
+        "wheelchair": "not_accessible",
         "accessible_toilet": "unknown",
-        "note": "地点により未舗装区間や階段を含み、車椅子通行可否を示す公的資料はない"
+        "note": "出つぼ（中島台レクリエーションの森・獅子ヶ鼻湿原）は段差があり滑りやすい木道の先にある。ほかの地点も未舗装区間や階段を含み、車椅子で回れると確認できた地点はない"
       },
       "languages": [],
       "language_status": "unknown",
-      "pets": "unknown",
+      "pets": "prohibited",
       "payment": [
         "unknown"
       ],
@@ -9063,9 +9144,21 @@
           "applies_to_fields": [
             "site_ids"
           ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "中島台レクリエーションの森",
+          "url": "https://nikaho-kanko.jp/spot/nakajimadai/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-12",
+          "quote": "道は段差があり、滑りやすいため、木道の横木を踏みながら歩いてください。／ペットを連れての入山は動植物を守るため、禁止されています。",
+          "applies_to_fields": [
+            "pets",
+            "accessibility"
+          ]
         }
       ],
-      "notes": "丸池様は神域で立入・遊泳は前提とされていない。胴腹滝の生水持ち帰りは水質検査の有無が未確認。胴腹滝は県道（主要地方道酒田遊佐線）が胴腹滝の先で冬期閉鎖されるため、冬の到達可否を随時確認すること。湧水の正本は06編。"
+      "notes": "丸池様は神域で立入・遊泳は前提とされていない。胴腹滝の生水持ち帰りは水質検査の有無が未確認。胴腹滝は県道（主要地方道酒田遊佐線）が胴腹滝の先で冬期閉鎖されるため、冬の到達可否を随時確認すること。湧水の正本は06編。 【2026-10-12追記】巡る地点の出つぼは中島台レクリエーションの森（獅子ヶ鼻湿原）の中にあり、ペットを連れての入山は禁止、道は段差のある木道（にかほ市観光協会。15編 3章）。このため pets=prohibited、wheelchair=not_accessible とした。出つぼを除く地点だけを回る場合のペット・車椅子の可否は未確認。"
     },
     {
       "id": "ACT-1001",
@@ -9180,7 +9273,7 @@
       },
       "languages": [],
       "language_status": "unknown",
-      "pets": "prohibited",
+      "pets": "unknown",
       "payment": [
         "unknown"
       ],
@@ -9205,7 +9298,7 @@
           ]
         }
       ],
-      "notes": "隣接する鳥海温泉 遊楽里（0234-77-3711）は渡り廊下で接続しているが、「入浴のみ」の受付時間と料金が施設公式で確認できず、二次資料の大人400円・小人170円は要裏取り（08編 未確認事項23）。営業時間は季節変動、定休日も変動があるため訪問前の確認が必要。温泉法・公衆浴場法の観点は11編 2.6。"
+      "notes": "隣接する鳥海温泉 遊楽里（0234-77-3711）は渡り廊下で接続しているが、「入浴のみ」の受付時間と料金が施設公式で確認できず、二次資料の大人400円・小人170円は要裏取り（08編 未確認事項23）。営業時間は季節変動、定休日も変動があるため訪問前の確認が必要。温泉法・公衆浴場法の観点は11編 2.6。［2026-10-12］pets は出典が確認できないため prohibited から unknown に戻した（施設ページ・条例で確認できず）。プランでは同伴を確認できない体験として外れる。"
     },
     {
       "id": "ACT-1002",
@@ -9334,11 +9427,12 @@
       ],
       "accessibility": {
         "wheelchair": "unknown",
-        "accessible_toilet": "unknown"
+        "accessible_toilet": "yes",
+        "note": "道の駅象潟「ねむの丘」の24時間トイレに身障者用トイレ（男女各1室）。温泉は4階で、館内のエレベーター・浴室の車椅子対応は未確認"
       },
       "languages": [],
       "language_status": "unknown",
-      "pets": "prohibited",
+      "pets": "unknown",
       "payment": [
         "unknown"
       ],
@@ -9370,9 +9464,20 @@
           "applies_to_fields": [
             "price"
           ]
+        },
+        {
+          "organization": "道の駅象潟「ねむの丘」",
+          "title": "道の駅「ねむの丘」の紹介",
+          "url": "https://www.kisakata.nemunooka.jp/blank-14",
+          "tier": "T3_operator",
+          "retrieved_at": "2026-10-12",
+          "quote": "トイレ・・・24時間ご利用いただけます。 身障者用トイレ 男女各１室",
+          "applies_to_fields": [
+            "accessibility"
+          ]
         }
       ],
-      "notes": "条例別表の上限額は90分 大人450円・小人200円、1日券 大人820円・小人510円で、実際の1日券600円／300円は上限額の範囲内。悪天日の代替として使いやすい数少ない屋内候補（12編 2.10）。"
+      "notes": "条例別表の上限額は90分 大人450円・小人200円、1日券 大人820円・小人510円で、実際の1日券600円／300円は上限額の範囲内。悪天日の代替として使いやすい数少ない屋内候補（12編 2.10）。［2026-10-12］pets は出典が確認できないため prohibited から unknown に戻した（施設ページ・条例で確認できず）。プランでは同伴を確認できない体験として外れる。"
     },
     {
       "id": "ACT-1004",
@@ -10292,7 +10397,7 @@
       },
       "languages": [],
       "language_status": "unknown",
-      "pets": "unknown",
+      "pets": "prohibited",
       "payment": [
         "unknown"
       ],
@@ -10332,9 +10437,20 @@
             "open_windows",
             "site_ids"
           ]
+        },
+        {
+          "organization": "SEA TO SUMMIT（実行委員会）",
+          "title": "鳥海山 SEA TO SUMMIT 2026 大会情報（注意事項）",
+          "url": "https://www.seatosummit.jp/menu117/contents1487",
+          "tier": "T3_operator",
+          "retrieved_at": "2026-10-12",
+          "quote": "国立公園特別保護地区となっている大会開催地、ステージではペットの同伴は控えてください。",
+          "applies_to_fields": [
+            "pets"
+          ]
         }
       ],
-      "notes": "elevation_gain_m の2,160mは主催者表現の「標高差 最大2,160m」であり、獲得標高（累積標高差）ではない。スタートが海抜0mであるため第2ゴール（山頂部）の標高にほぼ相当する値だが、2,160mを山頂大物忌神社そのものの標高と明記した資料はなく、御室の標高は2,100／2,150／2,160mと割れている（08編 未確認事項5）。2026年8月22日は「にかほの花火」と重なり、宿泊・駐車場の逼迫を前提に提案すること。"
+      "notes": "elevation_gain_m の2,160mは主催者表現の「標高差 最大2,160m」であり、獲得標高（累積標高差）ではない。スタートが海抜0mであるため第2ゴール（山頂部）の標高にほぼ相当する値だが、2,160mを山頂大物忌神社そのものの標高と明記した資料はなく、御室の標高は2,100／2,150／2,160mと割れている（08編 未確認事項5）。2026年8月22日は「にかほの花火」と重なり、宿泊・駐車場の逼迫を前提に提案すること。 【2026-10-12追記】主催者がペット同伴を控えるよう求めている（大会情報の注意事項。原文は「国立公園特別保護地区」だが鳥海山は国定公園）。"
     },
     {
       "id": "ACT-1102",

@@ -324,7 +324,8 @@ def test_mobility_gates():
     assert blocked_by(ev("ACT-0205", day, pets=True)) == "GATE-MOBILITY-3"
     assert blocked_by(ev("ACT-0106", day, pets=True)) == "GATE-MOBILITY-4"
     assert blocked_by(ev("ACT-0213", day, pets=True)) is None  # リード着用で可
-    assert blocked_by(ev("ACT-1001", day, pets=True)) == "PLAN-PETS"  # 禁止（獅子ヶ鼻以外）
+    assert blocked_by(ev("ACT-0903", day, pets=True)) == "PLAN-PETS"  # 禁止（獅子ヶ鼻以外。猛禽類保護センターは出典あり）
+    assert blocked_by(ev("ACT-1001", day, pets=True)) == "GATE-MOBILITY-4"  # 出典が無いので不明扱い
 
 
 def test_effort_caps_and_steep():
