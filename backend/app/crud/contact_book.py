@@ -373,6 +373,10 @@ def same_org(found: str, owner: str) -> bool:
             if fm is not None and fm == om and len(fr) >= 3 and len(orr) >= 3:
                 if fr in orr or orr in fr:
                     return True
+            # 回答が場所を前に付けて呼ぶ（「獅子ヶ鼻湿原の中島台管理棟」⊃ 台帳「にかほ市 中島台管理棟」の市町村名を除いた部分）
+            core = orr if om is not None else o
+            if len(core) >= 4 and f.endswith(core) and not area_only(core):
+                return True
     return False
 
 
