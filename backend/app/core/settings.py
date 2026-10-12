@@ -114,6 +114,9 @@ class Settings(BaseSettings):
     answer_rewrite_timeout_s: float = 30.0
     # 21編 §17: プランと一緒に個別の事実を聞かれたとき、plan_day のあとに検索を1回だけ許す
     allow_search_after_plan: bool = True
+    # fact_audit S005・E02: 通常のターンの本文が「ナレッジでは確認できませんでした」等を含むとき、
+    # 話題の語（言い換えの組）でコードが1回だけ裏取りし、新しい根拠があれば回答を1回だけ書き直す
+    absence_recheck_enabled: bool = True
 
     # --- 気象庁（21編 §5.3。crud/jma_client.py が使う） ---
     # False にすると取得せず「不明」として計画する（オフライン開発・評価用）

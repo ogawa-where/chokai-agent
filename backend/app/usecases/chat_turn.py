@@ -36,6 +36,7 @@ import json
 import logging
 import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Annotated, Any, AsyncIterator, Iterable, Sequence, TypedDict
 
@@ -64,9 +65,14 @@ from app.schemas.chat import (
 )
 from app.schemas.plan import PlanState
 from app.usecases.answer_check import (
+    PREF_TOWNS,
+    RegionScope,
     TurnCheck,
     TurnSources,
+    plain_tool_strings,
+    absence_sentences,
     check_turn_answer,
+    out_of_scope_terms,
     describe_violations,
     drop_ungrounded_sentences,
     fact_name_groups,
@@ -77,7 +83,15 @@ from app.usecases.answer_check import (
     tidy,
 )
 from app.usecases import plan_day as plan_day_module
-from app.usecases.placeless import PRESEARCH_TOP_K, PlacelessHint, asks_back, placeless_hint, topic_of
+from app.usecases.placeless import (
+    PRESEARCH_TOP_K,
+    PlacelessHint,
+    _site_terms,
+    asks_back,
+    associated_place,
+    placeless_hint,
+    topic_of,
+)
 from app.usecases.plan_day import (
     FACT_WORDS,
     PlanTurn,
@@ -92,6 +106,9 @@ from app.usecases.tools import (
     SEARCH_TOOL_NAMES,
     TOOLS_BY_NAME,
     ToolContext,
+    recheck_lines,
+    recheck_search_hits,
+    recheck_topic_terms,
     use_tool_context,
 )
 
@@ -805,6 +822,204 @@ def _last_user_text(messages: Iterable[Any]) -> str:
     return text
 
 
+# ---------------------------------------------------------------------------
+# 問いの対象の場所（地域の取り違えの照合・「無い」の裏取りの絞り込み）
+# ---------------------------------------------------------------------------
+# 県をまたぐ場所（山頂・ブルーライン）は県を決めない
+_CROSS_PREF_ZONES = {"summit"}
+_CROSS_PREF_NAMES = ("ブルーライン",)
+_BARE_PREF_WORDS = {"秋田", "山形"}  # 「秋田駅」「山形新幹線」のように場所の県を表さないことが多い
+
+
+def _site_term_map(data) -> list[tuple[Any, set[str]]]:
+    groups = fact_name_groups(data)
+    return [(site, _site_terms(site.name, groups)) for site in data.sites.values()]
+
+
+def subject_sites(user_text: str, data, settings: Settings | None = None) -> list[Any]:
+    """発話が名指しした場所（data.sites）。名前が無ければ、ほぼ1か所の話にしか出ない語の場所（associated_place）。"""
+    t = unicodedata.normalize("NFKC", user_text or "")
+    found = [site for site, terms in _site_term_map(data) if any(term in t for term in terms)]
+    if found:
+        return found
+    try:
+        short = associated_place(user_text, data, settings=settings)
+    except Exception:  # noqa: BLE001 - 見つからなければ場所なし
+        logger.exception("subject_sites: associated_place に失敗した")
+        short = None
+    if not short:
+        return []
+    return [site for site in data.sites.values() if short in unicodedata.normalize("NFKC", site.name)][:1]
+
+
+def region_scope(user_text: str, data, settings: Settings | None = None) -> RegionScope | None:
+    """問いの対象の場所の県（1つに決まるときだけ）。山頂など県をまたぐ場所・2県にまたがる問いは None。"""
+    t = unicodedata.normalize("NFKC", user_text or "")
+    prefs: set[str] = {p for p in PREF_TOWNS if f"{p}側" in t}
+    for pref, towns in PREF_TOWNS.items():
+        if any(w in t for w in towns if w not in _BARE_PREF_WORDS):
+            prefs.add(pref)
+    for site in subject_sites(user_text, data, settings):
+        if site.zone in _CROSS_PREF_ZONES or any(n in site.name for n in _CROSS_PREF_NAMES):
+            return None
+        prefs.add(site.prefecture)
+    if len(prefs) != 1:
+        return None
+    (pref,) = prefs
+    towns = {w for ws in PREF_TOWNS.values() for w in ws}
+    others = sorted({term for site, terms in _site_term_map(data) if site.prefecture != pref
+                     for term in terms if term not in towns and len(term) >= 2})
+    return RegionScope(prefecture=pref, other_places=tuple(others))
+
+
+def foothill_stop_level(data) -> int | None:
+    """山麓を含む全プログラムが中止になる噴火警戒レベル（gate_rules の GATE-VOL のうち zones=all）。"""
+    levels = []
+    for rule in getattr(data, "rules", {}).values():
+        params = rule.params or {}
+        if rule.family == "GATE-VOL" and params.get("min_level") and (
+                params.get("zones") == "all" or "foothill" in (params.get("zones") or [])):
+            levels.append(int(params["min_level"]))
+    return min(levels) if levels else None
+
+
+def _turn_sources(tool_texts: list[str], user_text: str, messages: Sequence[Any],
+                  settings: Settings) -> TurnSources:
+    data = get_planning_data(settings)
+    try:
+        region = region_scope(user_text, data, settings)
+    except Exception:  # noqa: BLE001 - 県が決められなくても照合は続ける
+        logger.exception("region_scope に失敗した")
+        region = None
+    return TurnSources(tool_texts=tool_texts, user_text=user_text, history_text=_history_text(messages),
+                       region=region, foothill_stop_level=foothill_stop_level(data))
+
+
+# ---------------------------------------------------------------------------
+# 「ナレッジに無い」と答えた点の裏取り（fact_audit S005・E02）
+# ---------------------------------------------------------------------------
+RECHECK_INSTRUCTION = (
+    "直前の回答では「ナレッジで確認できない」とした点がありましたが、その点について追加の検索結果"
+    "（直前のツール結果）があります。これまでのツール結果と追加の結果だけを根拠に、質問への回答を"
+    "書き直してください。追加の結果に答えがあればそれを使い、出典（編名 > 見出し）を添える。"
+    "「追加の検索で」などの前置きは書かない。これ以上の検索はできません。"
+)
+
+
+# 裏取りの結果（行＋意味検索）の上限と、文字数の予算を超えていても裏取りをする幅
+RECHECK_MAX_CHARS = 2400
+RECHECK_CHAR_SLACK = 2000
+
+
+@dataclass
+class _Recheck:
+    """裏取りの1回ぶん（コードが実行した検索と、その結果）。"""
+
+    calls: list[dict] = field(default_factory=list)  # AIMessage の tool_calls の形
+    outputs: list[str] = field(default_factory=list)  # 呼び出しごとの結果（JSON 文字列）
+    new_items: int = 0  # このターンのツール結果に無かった、話題に合う行・ヒットの数
+
+
+def recheck_needed(answer_text: str, user_text: str, sources_texts: list[str], state: dict | None,
+                   settings: Settings, hint: PlacelessHint | None) -> list[str]:
+    """裏取りをするなら「無い」と述べた文を返す（しないなら []）。
+
+    通常のターンで、「確認できませんでした」等の文があり、範囲外の問いでなく、予算が尽きていないとき。
+    場所の書かれていない問い（hint）は場所ごとに答えが違うので対象にしない。
+    """
+    if not settings.absence_recheck_enabled or hint is not None:
+        return []
+    state = state or {}
+    # 呼び出しの予算が尽きたターンはしない。文字数の予算は、書き直しの生成にツール定義（約3kトークン）を
+    # 積まないぶんの余裕があるので、超過が RECHECK_CHAR_SLACK 以内なら行う（46問 E02 は 4回・10,050字で
+    # 強制回答になり、ガイド料を「確認できませんでした」と答えた）
+    if state.get("tool_call_count", 0) >= settings.loop_max_tool_calls:
+        return []
+    if state.get("context_chars_used", 0) > settings.turn_budget_chars + RECHECK_CHAR_SLACK:
+        return []
+    absence = absence_sentences(answer_text)
+    if not absence:
+        return []
+    try:
+        groups = fact_name_groups(get_planning_data(settings))
+        if out_of_scope_terms(user_text, TurnSources(tool_texts=sources_texts, user_text=user_text), groups):
+            return []
+    except Exception:  # noqa: BLE001
+        logger.exception("recheck: 範囲外の判定に失敗した")
+    return absence
+
+
+def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], settings: Settings,
+                store: Any | None) -> _Recheck | None:
+    """話題の語（言い換えの組）で行を探し（場所があればその場所に触れた節だけ）、問いで意味検索する。
+
+    探す語が決まらなければ None（裏取りしない）。
+    """
+    data = get_planning_data(settings)
+    sites = subject_sites(user_text, data, settings)
+    groups = fact_name_groups(data)
+    place_terms = sorted({t for site in sites for t in _site_terms(site.name, groups)}, key=len, reverse=True)
+    terms, grep_terms = recheck_topic_terms(user_text, absence, place_terms)
+    if not terms:
+        return None
+    already = "\n".join(plain_tool_strings(tool_texts))
+    pattern = " / ".join(grep_terms or terms)
+    lines = recheck_lines(settings, terms, place_terms, question=user_text, absence=absence, already=already)
+    ctx = ToolContext(settings=settings, store=store)
+    try:
+        hits = recheck_search_hits(ctx, user_text, terms, place_terms, already=already)
+    except Exception:  # noqa: BLE001 - 意味検索に失敗しても行の結果で続ける
+        logger.exception("recheck: 意味検索に失敗した")
+        hits = []
+    while lines or hits:  # 書き直しの文脈を増やしすぎない（行は語の重なりの少ない方から落とす）
+        size = len(json.dumps(lines, ensure_ascii=False)) + len(json.dumps(hits, ensure_ascii=False))
+        if size <= RECHECK_MAX_CHARS:
+            break
+        if hits and (len(hits) > 1 or not lines):
+            hits.pop()
+        else:
+            lines.pop()
+    rc = _Recheck()
+    rc.calls = [
+        {"name": "grep_knowledge", "args": {"pattern": pattern}, "id": "recheck_grep", "type": "tool_call"},
+        {"name": "search_knowledge", "args": {"queries": [user_text]}, "id": "recheck_search",
+         "type": "tool_call"},
+    ]
+    rc.outputs = [
+        json.dumps({"pattern": pattern, "matches": lines, "total_matches": len(lines)}, ensure_ascii=False),
+        json.dumps({"queries": [user_text], "hits": hits, "no_hit": not hits}, ensure_ascii=False),
+    ]
+    rc.new_items = len(lines) + len(hits)
+    logger.info("recheck: terms=%s places=%s new_lines=%d new_hits=%d", terms, place_terms[:3],
+                len(lines), len(hits))
+    return rc
+
+
+async def regenerate_with(state_messages: Sequence[Any], rc: _Recheck, llm, settings: Settings,
+                          plan_block: str | None = None) -> str:
+    """これまでのツール結果＋裏取りの結果で、回答を1回だけ書き直す（ツール無し）。失敗・空は ""。"""
+    msgs = [m for m in state_messages if not isinstance(m, SystemMessage)]
+    while msgs and isinstance(msgs[-1], AIMessage) and not getattr(msgs[-1], "tool_calls", None):
+        msgs.pop()  # 「無い」と答えた最後の本文
+    msgs.append(AIMessage(content="", tool_calls=rc.calls))
+    for call, out in zip(rc.calls, rc.outputs):
+        msgs.append(ToolMessage(content=out, tool_call_id=call["id"], name=call["name"]))
+    msgs.append(HumanMessage(content=RECHECK_INSTRUCTION))
+    system = "\n\n".join([SYSTEM_PROMPT, *([plan_block] if plan_block else [])])
+    try:
+        model = llm if llm is not None else build_llm(settings)
+        reply = await model.ainvoke([SystemMessage(content=system), *msgs])
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001 - 書き直せなければ元の本文のまま
+        logger.warning("recheck: 書き直しに失敗した", exc_info=True)
+        return ""
+    if _unanswered(reply, settings.stream_token_grace_chars):
+        return ""
+    text = str(getattr(reply, "content", "") or "")
+    return re.sub(r"<think>.*?(?:</think>|$)", "", text, flags=re.S).strip()
+
+
 async def stream_chat_turn(
     messages: Iterable[Any],
     *,
@@ -996,6 +1211,35 @@ async def stream_chat_turn(
         if salvaged:
             answer.append(salvaged)
             yield _event("token", TokenEvent(text=salvaged))
+    extra_calls = 0
+    recheck_reasons: list[str] = []
+    absence = (recheck_needed("".join(answer), turn.user_text, tool_texts, final_state, settings, hint)
+               if not plan_mode and "".join(answer).strip() else [])
+    if absence:
+        # 「ナレッジでは確認できませんでした」の裏取り（1ターン1回。fact_audit S005・E02）
+        t0 = time.monotonic()
+        try:
+            rc = run_recheck(turn.user_text, absence, tool_texts, settings, store)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - 裏取りに失敗しても流した本文のまま
+            logger.exception("recheck: 裏取りに失敗した")
+            rc = None
+        if rc is not None:
+            elapsed = int((time.monotonic() - t0) * 1000)
+            for call, out in zip(rc.calls, rc.outputs):
+                yield _event("tool_start", _tool_start_event(call["id"], call["name"], call["args"]))
+                yield _event("tool_end", summarize_tool_output(call["name"], call["id"], out, elapsed, trace))
+                tool_texts.append(_grounding_text(out))
+            extra_calls = len(rc.calls)
+            if rc.new_items:
+                regenerated = await regenerate_with((final_state or {}).get("messages") or [], rc,
+                                                    llm, settings, plan_block)
+                if regenerated:
+                    logger.info("recheck: 回答を書き直した（%d字 → %d字・%dms）", len("".join(answer)),
+                                len(regenerated), int((time.monotonic() - t0) * 1000))
+                    answer = [regenerated]
+                    recheck_reasons = ["absence_recheck"]
     if not "".join(answer).strip():
         logger.warning("LLM の本文が空のままターンが終わったため定型文を返した")
         answer.append(EMPTY_ANSWER)
@@ -1003,8 +1247,7 @@ async def stream_chat_turn(
     elif not plan_mode and settings.answer_check_enabled:
         # 21編 §17: 流し終えた本文を照合し、違反があれば差し替える
         streamed = "".join(answer)
-        sources = TurnSources(tool_texts=tool_texts, user_text=turn.user_text,
-                              history_text=_history_text(messages))
+        sources = _turn_sources(tool_texts, turn.user_text, messages, settings)
         try:
             replaced = await repair_turn_answer(
                 streamed, sources, data=get_planning_data(settings),
@@ -1024,10 +1267,15 @@ async def stream_chat_turn(
                 else:
                     answer.append(tail)
                     yield _event("token", TokenEvent(text=tail))
+        if replaced is None and recheck_reasons:
+            replaced = (streamed, [])
         if replaced is not None:
             text, reasons = replaced
             answer = [text]
-            yield _event("answer_replace", AnswerReplaceEvent(text=text, reasons=reasons))
+            yield _event("answer_replace", AnswerReplaceEvent(
+                text=text, reasons=sorted(set(recheck_reasons) | set(reasons))))
+    elif recheck_reasons:
+        yield _event("answer_replace", AnswerReplaceEvent(text="".join(answer), reasons=recheck_reasons))
 
     state = final_state or {}
     yield _event(
@@ -1035,7 +1283,7 @@ async def stream_chat_turn(
         DoneEvent(
             finish_reason="budget" if state.get("forced") else "stop",
             citations=extract_citations("".join(answer), trace),
-            tool_calls=int(state.get("tool_call_count", tool_calls_seen)),
+            tool_calls=int(state.get("tool_call_count", tool_calls_seen)) + extra_calls,
             context_chars_used=int(state.get("context_chars_used", 0)),
         ),
     )
@@ -1215,7 +1463,7 @@ async def _fact_paragraph(text: str, tool_texts: list[str], user_text: str, mess
         return ""
     if not settings.answer_check_enabled:
         return fact
-    sources = TurnSources(tool_texts=tool_texts, user_text=user_text, history_text=_history_text(messages))
+    sources = _turn_sources(tool_texts, user_text, messages, settings)
     try:
         replaced = await repair_turn_answer(fact, sources, data=get_planning_data(settings),
                                             rewrite_llm=rewrite_llm, settings=settings,

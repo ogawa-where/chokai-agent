@@ -402,6 +402,14 @@ def split_sentences(text: str) -> list[str]:
     return [s for s in _SENTENCE_SPLIT.split(text) if s]
 
 
+@dataclass(frozen=True)
+class RegionScope:
+    """問いの対象の場所の県（地域の取り違えの照合。fact_audit S047）。"""
+
+    prefecture: str  # 「秋田県」「山形県」
+    other_places: tuple[str, ...] = ()  # もう一方の県の場所の名前（文がそれに触れていれば照合しない）
+
+
 @dataclass
 class TurnSources:
     """通常のターンの照合先。"""
@@ -409,6 +417,9 @@ class TurnSources:
     tool_texts: list[str] = field(default_factory=list)  # このターンのツール結果（LLM に渡した文字列）
     user_text: str = ""  # 最新の発話
     history_text: str = ""  # それ以前の会話（施設名だけの照合先）
+    region: RegionScope | None = None  # 問いの対象の場所の県（分からなければ None）
+    # 山麓のプログラムが中止になる噴火警戒レベル（gate_rules の GATE-VOL。無ければ照合しない）
+    foothill_stop_level: int | None = None
 
     @property
     def tools(self) -> str:
@@ -503,6 +514,8 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
     fact_src = tools + "\n" + sources.user_text
     name_src = fact_src + "\n" + sources.history_text
     oos = out_of_scope_terms(sources.user_text, sources, name_groups)
+    scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
+              if sources.region is not None else frozenset())
     for i, s in enumerate(sents):
         m = assertion_in(s, tools)
         if m:
@@ -524,6 +537,11 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
             continue  # 範囲外の説明の文は文ごと直す（位置の言い方を別に数えない）
         for span in relation_violations(s, fact_src):
             res.violations.append(TurnViolation("relation", span, i))
+        if sources.region is not None:
+            for span in region_violations(s, sources.region, scoped):
+                res.violations.append(TurnViolation("region", span, i))
+        for span in volcano_violations(s, sources.foothill_stop_level):
+            res.violations.append(TurnViolation("volcano", span, i))
     # 出典の接地（このターンのツール結果に無い編・見出し）。直し方は fix_citations
     ends: list[int] = []
     pos = 0
@@ -639,6 +657,142 @@ def drop_relation_phrase(sentence: str, span: str) -> str | None:
     return None
 
 
+# ---------------------------------------------------------------------------
+# 地域の取り違え（fact_audit S047: 秋田県の獅子ヶ鼻湿原でのけがに、10編 7.6 の「山形県側」の
+# 通報先＝酒田地区消防本部・山形県警酒田警察署を答えた）
+# ---------------------------------------------------------------------------
+# 県ごとの市町村・地域の名前（組織名の頭に付くもの）と市外局番
+PREF_TOWNS = {
+    "山形県": ("酒田", "遊佐", "山形", "飛島", "吹浦", "庄内"),
+    "秋田県": ("にかほ", "由利本荘", "秋田", "象潟", "矢島", "仁賀保", "本荘", "金浦"),
+}
+PREF_AREA_CODES = {"山形県": ("0234",), "秋田県": ("0184", "018")}
+_ORG_SUFFIX = (r"(?:地区消防本部|消防本部|消防署|警察署|県警|町役場|市役所|役場|観光協会|協会|総合支所|支所"
+               r"|事務所|診療所|駐在所|振興局)")
+REGION_EMERGENCY_POINTER = "緊急時は110番・119番へ通報してください。"
+VOLCANO_SHISHIGAHANA_NOTE = "（獅子ヶ鼻湿原は、にかほ市の計画でレベル3以上は即時退避とされています）"
+_EMERGENCY = re.compile(r"110|119|救助|救急|通報|怪我|けが|ケガ|負傷|急病|事故|遭難|緊急")
+
+
+def _other_pref(pref: str) -> str:
+    return "山形県" if pref == "秋田県" else "秋田県"
+
+
+@lru_cache(maxsize=4)
+def _org_pattern(pref: str) -> re.Pattern:
+    towns = "|".join(PREF_TOWNS[pref])
+    return re.compile(rf"(?:{towns})[^\s、。，,（）()「」/／|｜・*]{{0,10}}?{_ORG_SUFFIX}")
+
+
+def plain_tool_strings(tool_texts: list[str]) -> list[str]:
+    """ツール結果の本文の文字列（JSON を読んで値の文字列だけ。読めなければそのまま）。"""
+    out: list[str] = []
+
+    def walk(v) -> None:
+        if isinstance(v, str):
+            out.append(v)
+        elif isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+
+    for raw in tool_texts:
+        try:
+            walk(json.loads(raw))
+        except (json.JSONDecodeError, TypeError):
+            out.append(raw or "")
+    return out
+
+
+def scoped_phones(tool_texts: list[str], pref: str) -> frozenset[str]:
+    """ツール結果で「◯◯県側」と書かれた行・表（その見出しの下）にある電話番号。"""
+    label, other_label = f"{pref}側", f"{_other_pref(pref)}側"
+    out: set[str] = set()
+    for text in plain_tool_strings(tool_texts):
+        under = False
+        for line in _phone_norm(text).splitlines():
+            head = line.lstrip()
+            if label in line and other_label not in line:
+                under = True
+            elif other_label in line or head.startswith(("#", "**")):
+                under = False  # 別の県・別の見出し・別の太字の表題
+            if under:
+                out.update(_PHONE.findall(line))
+    return frozenset(out)
+
+
+def region_violations(sentence: str, region: RegionScope, scoped: frozenset[str] = frozenset()) -> list[str]:
+    """対象の場所と別の県の連絡先・組織（「酒田地区消防本部」「0234-…」）を挙げた語句。
+
+    文がその県を明示している（「山形県側では」）か、その県の場所に触れているときは見ない。
+    """
+    other = _other_pref(region.prefecture)
+    t = _phone_norm(sentence)
+    if f"{other}側" in t or re.search(rf"{other}(?:では|の場合)", t):
+        return []
+    if any(p in t for p in region.other_places):
+        return []
+    out = [m.group(0) for m in _org_pattern(other).finditer(t)]
+    for m in _PHONE.finditer(t):
+        num = m.group(0)
+        if num.startswith(PREF_AREA_CODES[other]) or num in scoped:
+            out.append(num)
+    return out
+
+
+def _strip_region_parens(sentence: str, spans: list[str]) -> str:
+    """別の県の組織・番号を含む括弧（「119番（酒田地区消防本部）」の括弧）を外す。"""
+    out = sentence
+    for span in spans:
+        out = re.sub(r"[（(][^（）()\n]*?" + re.escape(span) + r"[^（）()\n]*[）)]", "", _phone_norm(out))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 噴火警戒レベルの言い過ぎ（fact_audit S043: 山麓のプログラムも「レベル3以上で中止」と書いた。
+# gate_rules の GATE-VOL-4 は山麓を含む全中止をレベル4以上とする）
+# ---------------------------------------------------------------------------
+_VOL_LEVEL = re.compile(r"レベル\s*([1-5])")
+_VOL_EXEMPT = re.compile(r"個別判断|継続|自粛|退避")
+
+
+def volcano_violations(sentence: str, foothill_stop_level: int | None) -> list[str]:
+    """山麓のプログラムの中止を、gate_rules より低いレベルで述べた語句（「レベル3」）。"""
+    if not foothill_stop_level:
+        return []
+    t = _nfkc(sentence)
+    if "山麓" not in t or "中止" not in t or _VOL_EXEMPT.search(t):
+        return []
+    return [m.group(0) for m in _VOL_LEVEL.finditer(t) if int(m.group(1)) < foothill_stop_level]
+
+
+# ---------------------------------------------------------------------------
+# 「ナレッジに無い」という言い方（fact_audit S005・E02: 検索漏れで「確認できませんでした」と答えた）
+# ---------------------------------------------------------------------------
+_ABSENCE = re.compile(
+    r"確認(?:でき|が取れ)(?:ませんでした|ません|なかった|ていません)|確認できず"
+    r"|(?:記載|記述|掲載|情報|規定)(?:が|は|も)?(?:ありません|ございません|ない|見当たり)"
+    r"|明(?:示|記)されて(?:い|お)りません|明(?:示|記)されていません|見当たりません|見つかりません|見つかりませんでした"
+    r"|載っていません"
+)
+
+
+def absence_sentences(text: str) -> list[str]:
+    """「ナレッジでは確認できませんでした」「記載がありません」のような、無いと述べる文。
+
+    対象外の宣言（「岩木山は対象外」）と、一次情報の確認を促すだけの文は数えない。
+    """
+    out: list[str] = []
+    for s in split_sentences(text):
+        ns = _nfkc(s)
+        if not _ABSENCE.search(ns) or re.search(r"対象外|範囲外", ns):
+            continue
+        out.append(s.strip())
+    return out
+
+
 _PLACE = re.compile(r"[一-龯]{1,4}(?:都|道|府|県|市|町|村)(?![長役場民内外])")
 
 
@@ -719,6 +873,9 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
     declared = bool(_OOS_DECL.search(_nfkc(text)))
     out: list[str] = []
     lost_pointer = False
+    pointer_added = False
+    scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
+              if sources.region is not None else frozenset())
     for i, s in enumerate(sents):
         vs = by_sent.get(i)
         if not vs:
@@ -759,7 +916,32 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
                 new = fixed
         if drop:
             continue
+        if "region" in kinds and sources.region is not None:
+            # 別の県の連絡先: 括弧の補足なら括弧ごと外す。文の中心なら、緊急の話は定型の1文に、それ以外は落とす
+            spans = [v.span for v in vs if v.kind == "region"]
+            stripped = _strip_region_parens(new, spans)
+            if not region_violations(stripped, sources.region, scoped):
+                new = stripped
+            elif (_EMERGENCY.search(_nfkc(s)) or _EMERGENCY.search(_nfkc(sources.user_text))) \
+                    and not pointer_added:
+                new = REGION_EMERGENCY_POINTER + ("\n" if s.endswith("\n") else "")
+                pointer_added = True
+            else:
+                continue
+        if "volcano" in kinds and sources.foothill_stop_level:
+            level = sources.foothill_stop_level
+            new = re.sub(r"レベル(\s*)([1-5１-５])",
+                          lambda m: f"レベル{m.group(1)}{level}" if int(_nfkc(m.group(2))) < level else m.group(0),
+                          new)
+            if "獅子ヶ鼻" in new and "即時退避" not in text and "即時退避" in _nfkc(sources.tools):
+                body = new.rstrip("\n")
+                stem = body[:-1] if body.endswith("。") else body
+                new = stem + VOLCANO_SHISHIGAHANA_NOTE + body[len(stem):] + new[len(body):]
         out.append(new)
+    if pointer_added:
+        rest = "".join(o for o in out if not o.startswith(REGION_EMERGENCY_POINTER))
+        if "110番" in rest and "119番" in rest:  # 残した本文に通報先がそろっている → 定型の1文は要らない
+            out = [o for o in out if not o.startswith(REGION_EMERGENCY_POINTER)]
     fixed_text = "".join(out)
     if len(out) < len(sents):
         fixed_text = tidy(fixed_text)
@@ -796,7 +978,7 @@ def tidy(text: str) -> str:
 
 # 根拠の無い記述（落としてよい違反）。言い切り（assertion）は根拠のある文の言い方の問題なので落とさない
 # 位置の関係（relation）は語句だけ外す軽い違反なので、文は落とさない
-UNGROUNDED_KINDS = frozenset({"phone", "count", "name", "out_of_scope", "period"})
+UNGROUNDED_KINDS = frozenset({"phone", "count", "name", "out_of_scope", "period", "region"})
 
 
 def drop_ungrounded_sentences(text: str, check: TurnCheck) -> str:
@@ -895,6 +1077,8 @@ def describe_violations(check: TurnCheck, text: str) -> list[str]:
         "period": "ツール結果に無い時期（◯月末・上旬など）。削るか、ツール結果の言い方に直す",
         "relation": "ツール結果に無い位置の関係（「◯◯付近」「◯◯の隣」など）。その語句だけ削る",
         "citation": "このターンの検索結果に無い編・見出しの出典。その出典だけ削る",
+        "region": "問いの場所と別の県の連絡先・組織。削る（緊急時は110番・119番とだけ書く）",
+        "volcano": "山麓のプログラムが中止になる噴火警戒レベルの誤り。ツール結果のレベルに直す",
     }
     out = []
     for v in check.violations:
