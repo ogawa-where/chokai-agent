@@ -66,6 +66,9 @@ class ToolContext:
     errors: list[str] = field(default_factory=list)  # 例外を出したツール名（ループ側が連続失敗を見る）
     # 21編 §7.1: plan_day の入出力（受け取った状態・最新の発話・組んだプラン）。ターン全体で共有
     plan_turn: PlanTurn | None = None
+    # >0 なら search_knowledge は queries を1本ずつ別に検索し、各上位この件数をまとめて返す
+    # （場所の書かれていない質問でコードが先に呼ぶとき。LLM には見せない。placeless.py）
+    per_query_top_k: int = 0
 
     @property
     def budget_remaining(self) -> int:
@@ -151,6 +154,21 @@ def _fit(payload: dict, items_key: str, limit: int) -> str:
                 return text
     while len(items) > 1 and len(text) > limit:
         items.pop()
+        payload["truncated_by_budget"] = True
+        text = _encode(payload)
+    # 残り1件でも超える（予算の残りが少ない）→ その本文を縮める。JSON の途中で切ると、LLM には
+    # 壊れた結果、tool_end には「該当なし」、出典の材料からは編が消える（実測: 46問 H02 の3回目の検索）
+    for key in ("chunk_text", "line", "context"):
+        for _ in range(4):
+            if len(text) <= limit or not items or not isinstance(items[0].get(key), str) \
+                    or not items[0][key]:
+                break
+            value = items[0][key].rstrip("…")
+            items[0][key] = value[: max(0, len(value) - (len(text) - limit) - 8)] + "…"
+            payload["truncated_by_budget"] = True
+            text = _encode(payload)
+    if len(text) > limit and items:
+        items.clear()
         payload["truncated_by_budget"] = True
         text = _encode(payload)
     return text if len(text) <= limit else text[:limit]
@@ -271,6 +289,34 @@ def promote_covering_hit(hits: list[SearchHit], k: int, queries: list[str]) -> l
     return top
 
 
+# 出典・未確認の一覧の節（grep の行としては根拠になりにくい。並べ替えで後ろへ）
+_LISTING_HEADINGS = ("出典", "参考文献", "参考資料", "未確認・要検証事項", "変更履歴")
+
+
+def _bigrams(text: str) -> set[str]:
+    out: set[str] = set()
+    for run in _TERM.findall(_nfkc(text)):
+        out |= {run[i:i + 2] for i in range(len(run) - 1)}
+    return out
+
+
+def rank_grep_matches(matches: list, pattern: str, question: str) -> list:
+    """grep の一致行を、利用者の問いの語（pattern 以外の漢字・カタカナの2字組）を多く含む順に並べる。
+
+    同点は元の順（編・行の順）。出典・未確認の一覧の節の行は後ろへ。問いに pattern 以外の語が
+    無ければ元の順のまま（出典の節だけ後ろへ）。
+    """
+    terms = _bigrams(question) - _bigrams(pattern)
+
+    def key(im):
+        i, m = im
+        listing = bool(m.heading_path) and m.heading_path[0].strip() in _LISTING_HEADINGS
+        line = _nfkc(m.line)
+        return (listing, -sum(1 for t in terms if t in line), i)
+
+    return [m for _, m in sorted(enumerate(matches), key=key)]
+
+
 # ---------------------------------------------------------------------------
 # 引数スキーマ
 # ---------------------------------------------------------------------------
@@ -302,6 +348,74 @@ class ScopeNoteArgs(BaseModel):
     reason: str = Field(
         description="検索しない理由を一言で（例:「挨拶」「鳥海国定公園と無関係な話題」）"
     )
+
+
+def _retrieve(ctx: ToolContext, queries: list[str], top_k: int):
+    """ストアの検索＋語の取りこぼしの補い（promote_covering_hit）。SearchResult を返す。"""
+    settings = ctx.settings
+    result = ctx.get_store().search(list(queries), top_k=top_k)
+    pool = settings.search_promote_pool
+    if not result.no_hit and pool > top_k and needs_coverage(result.hits, list(queries)):
+        deeper = ctx.get_store().search(list(queries), top_k=pool)
+        picked = promote_covering_hit(list(deeper.hits), top_k, list(queries))
+        if picked and picked[-1] not in result.hits:
+            result = result.model_copy(update={"hits": [*result.hits[: top_k - 1], picked[-1]]})
+    return result
+
+
+def _hit_item(hit: SearchHit, ctx: ToolContext) -> dict[str, Any]:
+    """ヒット1件の戻り値（既出のチャンクは本文を再送しない）。"""
+    cid = chunk_id(hit)
+    if cid in ctx.seen_chunk_ids:
+        return {
+            "doc": hit.doc,
+            "heading_path": hit.heading_path,
+            "score": round(hit.score, 4),
+            "chunk_text": f"(既出: {source_label(hit.doc, hit.heading_path)})",
+        }
+    ctx.seen_chunk_ids.add(cid)
+    item: dict[str, Any] = {
+        "doc": hit.doc,
+        "heading_path": hit.heading_path,
+        "score": round(hit.score, 4),
+        "chunk_text": hit.chunk_text,
+    }
+    if hit.section_context:
+        item["section_context"] = hit.section_context
+        item["truncated"] = hit.truncated
+    return item
+
+
+def _search_each(ctx: ToolContext, queries: list[str], k: int) -> str:
+    """クエリを**1本ずつ別に**検索し、1つの結果にまとめる（場所の書かれていない質問。placeless.py）。
+
+    通常の search_knowledge は配列内のクエリを融合する（同じ論点の言い換え用）。場所ごとの問い
+    （「獅子ヶ鼻湿原のトイレ」「鉾立のトイレ」…）は論点が別なので、融合すると両方薄まる。
+    各クエリの上位 k 件を順位ごとに交互に並べる（上限で末尾が削られても、場所ごとの1位は残る）。
+    同じチャンクは1回だけ。
+    """
+    ranked: list[list[SearchHit]] = []
+    failed = 0
+    for q in queries:
+        try:
+            ranked.append(list(_retrieve(ctx, [q], k).hits)[:k])
+        except Exception:  # noqa: BLE001 - 1本の失敗で全体を止めない
+            logger.exception("search_knowledge(per query) が失敗した: %s", q)
+            failed += 1
+            ranked.append([])
+    if failed == len(queries):
+        ctx.errors.append("search_knowledge")
+        return _finalize({"queries": queries, "hits": [], "no_hit": True, "error": TOOL_ERROR_MESSAGE},
+                         "hits", ctx)
+    hits: list[dict] = []
+    seen: set[str] = set()
+    for rank in range(k):
+        for row in ranked:
+            if rank < len(row) and (cid := chunk_id(row[rank])) not in seen:
+                seen.add(cid)
+                hits.append(_hit_item(row[rank], ctx))
+    payload: dict[str, Any] = {"queries": queries, "hits": hits, "no_hit": not hits}
+    return _finalize(payload, "hits", ctx)
 
 
 # ---------------------------------------------------------------------------
@@ -358,14 +472,10 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
     # 既定より小さい値は無視する（モデルが top_k=1 のような値を入れて必要なヒットを
     # 落とすことがある。上限側は crud 層が丸める）
     top_k = max(top_k, default_k) if top_k else default_k
+    if ctx.per_query_top_k:
+        return _search_each(ctx, list(queries), ctx.per_query_top_k)
     try:
-        result = ctx.get_store().search(list(queries), top_k=top_k)
-        pool = settings.search_promote_pool
-        if not result.no_hit and pool > top_k and needs_coverage(result.hits, list(queries)):
-            deeper = ctx.get_store().search(list(queries), top_k=pool)
-            picked = promote_covering_hit(list(deeper.hits), top_k, list(queries))
-            if picked and picked[-1] not in result.hits:
-                result = result.model_copy(update={"hits": [*result.hits[: top_k - 1], picked[-1]]})
+        result = _retrieve(ctx, list(queries), top_k)
     except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("search_knowledge が失敗した")
         ctx.errors.append("search_knowledge")
@@ -375,32 +485,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
             ctx,
         )
 
-    hits: list[dict] = []
-    for hit in result.hits:
-        cid = chunk_id(hit)
-        label = source_label(hit.doc, hit.heading_path)
-        if cid in ctx.seen_chunk_ids:
-            hits.append(
-                {
-                    "doc": hit.doc,
-                    "heading_path": hit.heading_path,
-                    "score": round(hit.score, 4),
-                    "chunk_text": f"(既出: {label})",
-                }
-            )
-            continue
-        ctx.seen_chunk_ids.add(cid)
-        item: dict[str, Any] = {
-            "doc": hit.doc,
-            "heading_path": hit.heading_path,
-            "score": round(hit.score, 4),
-            "chunk_text": hit.chunk_text,
-        }
-        if hit.section_context:
-            item["section_context"] = hit.section_context
-            item["truncated"] = hit.truncated
-        hits.append(item)
-
+    hits = [_hit_item(hit, ctx) for hit in result.hits]
     payload: dict[str, Any] = {
         "queries": list(queries),
         "hits": hits,
@@ -446,8 +531,17 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
     # 「記載がありません」と誤答した例があった（05編 §7 のプロンプト反復で観測）
     default_matches = ctx.settings.grep_max_matches_default
     max_matches = max(max_matches, default_matches) if max_matches else default_matches
+    question = getattr(ctx.plan_turn, "user_text", "") or ""
     try:
-        result = ctx.get_store().grep(pattern, max_matches=max_matches)
+        if question:
+            # 問いに沿う行を先に（46問 H02: 「鉾立山荘」の38行のうち編の順に先頭8行を返し、料金の行
+            # （05編・10編）に届かず「料金は確認できませんでした」と答えた）。多めに取って並べ替えて切る
+            pool = max(max_matches, ctx.settings.grep_max_matches_limit)
+            result = ctx.get_store().grep(pattern, max_matches=pool)
+            result = result.model_copy(update={
+                "matches": rank_grep_matches(list(result.matches), pattern, question)[:max_matches]})
+        else:
+            result = ctx.get_store().grep(pattern, max_matches=max_matches)
     except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("grep_knowledge が失敗した")
         ctx.errors.append("grep_knowledge")

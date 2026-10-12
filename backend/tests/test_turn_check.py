@@ -93,7 +93,7 @@ def test_assertion_exemptions_match_the_eval(groups):
     """否定・逐語引用（出典つき・ツール結果にある「通年営業」）は E4c と同じく違反にしない。"""
     s = src(tools=TOOL_TEXT + "コテージ村は通年営業")
     for ok in ("冬は通行できません。", "必ず登れるとは限りません。",
-               "コテージ村は通年営業と記載されています（出典: 10_事業者ガイド受入体制.md）。"):
+               "コテージ村は通年営業と記載されています（出典: 05_歴史文化観光.md）。"):
         assert check_turn_answer(ok, s, name_groups=groups).ok, ok
 
 
@@ -674,3 +674,101 @@ async def test_repair_drops_only_the_relation_phrase(data, groups):
     assert reasons == ["relation"]
     assert fixed == ("獅子ヶ鼻湿原のトイレは、入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
                      "遊歩道の途中にはありません。")
+
+
+# --- 出典の接地（46問 H02: 10編の本文の「正本は 05_歴史文化観光.md」を出典のように書き写した）------
+
+from app.usecases.answer_check import citation_violations, doc_mentions, fix_citations, retrieved_sources  # noqa: E402
+
+H02_TOOLS = [json.dumps({"hits": [
+    {"doc": "10_事業者ガイド受入体制.md", "heading_path": ["3. 拠点施設"],
+     "chunk_text": "| 鉾立山荘（鉾立） | 宿泊。1泊2,200円。**料金・定員の正本は `05_歴史文化観光.md`** |"},
+    {"doc": "04_主要景勝地.md", "heading_path": ["鉾立展望台と奈曽渓谷"],
+     "chunk_text": "日本海と奈曽渓谷を一望でき、晴天時には飛島や男鹿半島も望めます（`02_地形地質.md` 参照）。"},
+]}, ensure_ascii=False)]
+
+
+def test_retrieved_sources_are_the_hit_docs_not_docs_named_in_the_text():
+    got = retrieved_sources(H02_TOOLS)
+    assert set(got) == {"10_事業者ガイド受入体制.md", "04_主要景勝地.md"}
+    assert got["10_事業者ガイド受入体制.md"] == [("3. 拠点施設",)]
+
+
+def test_doc_mentions_forms():
+    found = [d for d, _, _ in doc_mentions("05編と第4編、`10_事業者ガイド受入体制.md`、15編、主要景勝地")]
+    assert found == ["05_歴史文化観光.md", "04_主要景勝地.md", "10_事業者ガイド受入体制.md",
+                     "15_獅子ヶ鼻湿原フィールドガイド.md", "04_主要景勝地.md"]  # 「15編」は05編ではない
+
+
+@pytest.mark.parametrize("text,fixed", [
+    # 地の文の括弧（実例 followup-final）→ 括弧ごと
+    ("ナレッジ（正本は `05_歴史文化観光.md`、令和8年度のにかほ市・由利本荘市公表に基づく）では、1泊2,200円と記載されています"
+     "（出典: 10_事業者ガイド受入体制.md > 3. 拠点施設）。",
+     "ナレッジでは、1泊2,200円と記載されています（出典: 10_事業者ガイド受入体制.md > 3. 拠点施設）。"),
+    # 実例 items-1247-final
+    ("ナレッジ（05編を正本とする10編の整理）では、1泊2,200円と記載されています。",
+     "ナレッジでは、1泊2,200円と記載されています。"),
+    # 出典の括弧の1項目だけ
+    ("飛島も望めます（出典: 04_主要景勝地.md > 鉾立展望台と奈曽渓谷／02_地形地質.md > 奈曽渓谷）。",
+     "飛島も望めます（出典: 04_主要景勝地.md > 鉾立展望台と奈曽渓谷）。"),
+    # 出典が接地していない編だけ → 括弧ごと
+    ("1泊2,200円です（出典: 05_歴史文化観光.md > 7. 山小屋）。", "1泊2,200円です。"),
+    # 出典だけの行 → 行ごと
+    ("1泊2,200円です。\n出典: 05_歴史文化観光.md > 7. 山小屋\n以上です。", "1泊2,200円です。\n以上です。"),
+    # 地の文 → 「ナレッジ」
+    ("詳しくは05編に記載があります。", "詳しくはナレッジに記載があります。"),
+    # 返った編だが見出しが結果に無い → その編の見出しに
+    ("飛島も望めます（出典: 04_主要景勝地.md > 鉾立展望台 > 眺望）。",
+     "飛島も望めます（出典: 04_主要景勝地.md > 鉾立展望台と奈曽渓谷）。"),
+])
+def test_ungrounded_citations_are_fixed(text, fixed):
+    assert citation_violations(text, retrieved_sources(H02_TOOLS))
+    out, kinds_ = fix_citations(text, H02_TOOLS)
+    assert out == fixed and kinds_
+    assert not citation_violations(out, retrieved_sources(H02_TOOLS))
+
+
+@pytest.mark.parametrize("text", [
+    "1泊2,200円と記載されています（出典: 10_事業者ガイド受入体制.md > 3. 拠点施設）。",
+    "（出典: 04_主要景勝地.md > 鉾立展望台と奈曽渓谷）",
+    "10編によると1泊2,200円です。",
+    "見出しの省略形も通す（出典: 10_事業者ガイド受入体制.md > 3. 拠点）。",
+    "出典の無い文。",
+])
+def test_grounded_citations_pass(text):
+    assert not citation_violations(text, retrieved_sources(H02_TOOLS))
+    assert fix_citations(text, H02_TOOLS) == (text, [])
+
+
+def test_heading_with_parentheses_is_matched_whole():
+    tools = [json.dumps({"hits": [{"doc": "01_公園概要.md", "heading_path": [
+        "利用の状況", "施設別の利用者数（参考値・公園全体の統計とは別枠）"]}]}, ensure_ascii=False)]
+    text = "（出典: 01_公園概要.md > 利用の状況 > 施設別の利用者数（参考値・公園全体の統計とは別枠））"
+    assert not citation_violations(text, retrieved_sources(tools))
+
+
+@pytest.mark.asyncio
+async def test_repair_turn_answer_reports_the_citation_fix(data):
+    text = ("鉾立山荘は1泊2,200円と記載されています（出典: 10_事業者ガイド受入体制.md > 3. 拠点施設／"
+            "05_歴史文化観光.md > 7. 山小屋）。年度により変わるため、最新情報をご確認ください。")
+    s = TurnSources(tool_texts=H02_TOOLS, user_text="鉾立山荘の宿泊料金を教えてください")
+    out = await repair_turn_answer(text, s, data=data)
+    assert out is not None
+    fixed, reasons = out
+    assert reasons == ["citation"] and "05_" not in fixed and "10_事業者ガイド受入体制.md > 3. 拠点施設" in fixed
+
+
+@pytest.mark.asyncio
+async def test_stream_replaces_an_answer_citing_a_doc_not_retrieved():
+    store = FakeStore(SearchResult(hits=[hit(doc="10_事業者ガイド受入体制.md", heading=("3. 拠点施設",),
+                                             text="鉾立山荘 1泊2,200円。料金の正本は `05_歴史文化観光.md`",
+                                             context="")]))
+    answer = ("鉾立山荘は1泊2,200円と記載されています（出典: 05_歴史文化観光.md > 7. 山小屋）"
+              "（出典: 10_事業者ガイド受入体制.md > 3. 拠点施設）。最新情報をご確認ください。")
+    llm = ScriptedChatModel(script=[{"tool_calls": [{"name": "search_knowledge", "id": "s1",
+                                                     "args": {"queries": ["鉾立山荘の宿泊料金"]}}]},
+                                    {"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": "鉾立山荘の宿泊料金は？"}], llm=llm, store=store)
+    rep = only(events, "answer_replace")
+    assert rep and rep[-1]["reasons"] == ["citation"] and "05_" not in rep[-1]["text"]
+    assert [c["doc"] for c in only(events, "done")[0]["citations"]] == ["10_事業者ガイド受入体制.md"]
