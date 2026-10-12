@@ -44,8 +44,38 @@ class Violation:
 
     @property
     def fixed_span(self) -> str:
-        """span の中の誤りを suggestion に置き換えたもの（置換で直すときに使う）。"""
-        return self.span.replace(self.found, self.suggestion, 1)
+        """span の中の誤りを suggestion に置き換えたもの（置換で直すときに使う）。
+
+        名前の括弧書きのすぐあとに番号の括弧が続くときは、1つの括弧にまとめる
+        （S013「…事務局（象潟合同交通内）（0184-43-2030）」→「…事務局（象潟合同交通内、0184-43-2030）」）。
+        """
+        return self.fixed_span_with(self.suggestion)
+
+    def fixed_span_with(self, suggestion: str) -> str:
+        i = self.span.find(self.found)
+        if i < 0:
+            return self.span
+        after = self.span[i + len(self.found):]
+        if self.kind == "phone_owner" and suggestion.endswith(("）", ")")):
+            m = re.match(r"\s*[（(]([^（）()]*)[）)]", after)
+            if m:
+                return self.span[:i] + suggestion[:-1] + "、" + m.group(1) + "）" + after[m.end():]
+        return self.span[:i] + suggestion + after
+
+
+def short_label(name: str) -> str:
+    """名前の括弧書きの注を最初の「。」までにする（operators.json の label は注が長い）。
+
+    「にかほ市観光二次アクセス協議会事務局（象潟合同交通内。同社公式では富士タクシー営業所の電話）」
+    →「にかほ市観光二次アクセス協議会事務局（象潟合同交通内）」
+    """
+    return re.sub(r"（([^（）。]*)。[^（）]*）", r"（\1）", name or "").strip()
+
+
+def _inside_paren(text: str, pos: int) -> bool:
+    """pos が同じ行の閉じていない括弧の中か。"""
+    line = text[text.rfind("\n", 0, pos) + 1:pos]
+    return line.count("（") + line.count("(") > line.count("）") + line.count(")")
 
 
 # ---------------------------------------------------------------------------
@@ -90,7 +120,7 @@ def phone_owner_violations(text: str, book: ContactBook) -> list[Violation]:
                 start=s,
                 end=e,
                 found=name,
-                suggestion=entry.primary,
+                suggestion=short_label(entry.primary),
                 number=pm.number,
                 detail=detail,
                 owners=list(entry.owners),
@@ -191,7 +221,9 @@ def fix_contacts(text: str, data: ContactBook | None = None) -> tuple[str, list[
     edits: list[tuple[int, int, str, str]] = []
     for v in vs:
         if v.kind == "phone_owner":
-            new = v.fixed_span
+            # 括弧の中の名前なら、名前の括弧書きを外す（括弧の中に括弧を入れない）
+            sug = re.sub(r"[（(][^（）()]*[）)]$", "", v.suggestion) if _inside_paren(text, v.start) else v.suggestion
+            new = v.fixed_span_with(sug or v.suggestion)
         else:
             if text[v.start:v.end] != v.found:
                 continue

@@ -829,13 +829,12 @@ def absence_sentences(text: str) -> list[str]:
 
     対象外の宣言（「岩木山は対象外」）と、一次情報の確認を促すだけの文は数えない。
     """
-    out: list[str] = []
-    for s in split_sentences(text):
-        ns = _nfkc(s)
-        if not _ABSENCE.search(ns) or re.search(r"対象外|範囲外", ns):
-            continue
-        out.append(s.strip())
-    return out
+    sents = split_sentences(text)
+    return [sents[i].strip() for i in absence_indices(text)]
+
+
+def _balanced(s: str) -> bool:
+    return s.count("（") + s.count("(") == s.count("）") + s.count(")")
 
 
 _PLACE = re.compile(r"[一-龯]{1,4}(?:都|道|府|県|市|町|村)(?![長役場民内外])")
@@ -919,21 +918,28 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
     out: list[str] = []
     lost_pointer = False
     pointer_added = False
+    need_decl = False  # 定型の宣言を答えの頭に置く（途中に差し込むと前後の文がつながらない。G04）
+    prev_gone = False  # 直前の文を落とした／置き換えた（次の文の頭の「そのため、」がつながらなくなる）
     scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
               if sources.region is not None else frozenset())
     for i, s in enumerate(sents):
         vs = by_sent.get(i)
         if not vs:
-            out.append(s)
+            out.append(_strip_connective(s) if prev_gone else s)
+            prev_gone = False
             continue
+        prev_gone = True
         kinds = {v.kind for v in vs}
         if kinds & {"count", "name", "period"} or ("out_of_scope" in kinds and not _OOS_DECL.search(_nfkc(s))):
             if "out_of_scope" in kinds and _POINTER.search(s):
                 lost_pointer = True
+            if s.endswith("\n") and out and not out[-1].endswith("\n"):
+                out[-1] += "\n"  # 段落の区切りは残す
             continue  # 文ごと落とす
-        if "out_of_scope" in kinds:  # 宣言の文に推測が混ざっている → 定型の宣言（既に宣言があれば落とす）
-            if not any(_OOS_DECL.search(_nfkc(o)) for o in out):
-                out.append(oos_declaration(oos_terms) + ("\n" if s.endswith("\n") else ""))
+        if "out_of_scope" in kinds:  # 宣言の文に推測が混ざっている → 定型の宣言を頭に（既に宣言があれば落とす）
+            need_decl = True
+            if s.endswith("\n") and out and not out[-1].endswith("\n"):
+                out[-1] += "\n"
             continue
         new = s
         drop = False
@@ -983,6 +989,7 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
                 body = new.rstrip("\n")
                 stem = body[:-1] if body.endswith("。") else body
                 new = stem + VOLCANO_SHISHIGAHANA_NOTE + body[len(stem):] + new[len(body):]
+        prev_gone = False
         out.append(new)
     if pointer_added:
         rest = "".join(o for o in out if not o.startswith(REGION_EMERGENCY_POINTER))
@@ -991,12 +998,26 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
     fixed_text = "".join(out)
     if len(out) < len(sents):
         fixed_text = tidy(fixed_text)
+    if need_decl or (oos_terms and not declared and any(v.kind == "out_of_scope" for v in check.violations)):
+        rest = tidy(fixed_text)
+        if not need_decl or not _OOS_DECL.search(_nfkc(rest)):
+            sep = "\n\n" if "\n" in rest else "\n"
+            fixed_text = oos_declaration(oos_terms) + (sep + rest if rest else "")
+        else:
+            fixed_text = rest
     if lost_pointer and not _POINTER.search(fixed_text):
         fixed_text = _insert_after_declaration(fixed_text, OOS_POINTER)
-    if oos_terms and not declared and any(v.kind == "out_of_scope" for v in check.violations):
-        rest = fixed_text.strip()
-        fixed_text = oos_declaration(oos_terms) + ("\n" + rest if rest else "")
     return fixed_text, unresolved
+
+
+# 前の文を受ける接続の語（前の文を落としたあとに残るとつながらない。G04「…ご確認ください。そのため、…」）
+_CONNECTIVE = re.compile(
+    r"^(\s*(?:[-・*]\s+)?)(?:そのため|このため|したがって|従って|よって|それで|つまり|ですので|なので|ただし|しかし)[、，,]\s*"
+)
+
+
+def _strip_connective(sentence: str) -> str:
+    return _CONNECTIVE.sub(r"\1", sentence, count=1)
 
 
 def _insert_after_declaration(text: str, sentence: str) -> str:
@@ -1376,3 +1397,404 @@ def fix_citations(text: str, tool_texts: list[str]) -> tuple[str, list[str]]:
         text = re.sub(r"[ 　]+(?=[。、）)])", "", text)
         text = tidy(text)
     return text, kinds
+
+
+# ---------------------------------------------------------------------------
+# 内部の ID（fact_audit_r2 §2 S023:「中島台管理棟（連絡先 CNT-0002）」）。名前・電話番号に置き換える
+# ---------------------------------------------------------------------------
+INTERNAL_ID = re.compile(
+    r"(?<![A-Za-z0-9-])(?:(?:CNT|SITE|NTC|ACT|SVC|TRN|FAC|OPR|RTE)-\d{3,4}"
+    r"|GATE-[A-Z]+-\d+|(?:BIZ|PARK|SAFE|CONS)-\d{2})(?![A-Za-z0-9-])"
+)
+# 括弧の中で ID に添える語（これと ID だけの括弧は、名前に置き換えるとき括弧ごと外す）
+_ID_LABEL = re.compile(r"連絡先|電話|TEL|Tel|tel|ID|番号|窓口|[:：、・／/,\s]")
+
+
+def _record_name(rec: dict) -> str | None:
+    from app.usecases.contact_check import short_label
+
+    for key in ("name_ja", "name", "label", "title"):
+        v = rec.get(key)
+        if isinstance(v, dict):
+            v = v.get("ja")
+        if isinstance(v, str) and v.strip():
+            return short_label(v.strip())
+    return None
+
+
+@lru_cache(maxsize=4)
+def _internal_id_table(data_dir: str) -> dict[str, tuple[str | None, str | None]]:
+    """ID → （表示名, 電話番号）。data/*.json から作る（電話番号は operators.json の窓口だけ）。"""
+    from pathlib import Path
+
+    from app.usecases.contact_check import short_label
+
+    table: dict[str, tuple[str | None, str | None]] = {}
+
+    def walk(o) -> None:
+        if isinstance(o, dict):
+            i = o.get("id")
+            if isinstance(i, str) and INTERNAL_ID.fullmatch(i) and i not in table:
+                table[i] = (_record_name(o), None)
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+
+    base = Path(data_dir)
+    ops_path = base / "operators.json"
+    if ops_path.exists():
+        ops = json.loads(ops_path.read_text(encoding="utf-8"))
+        for op in ops.get("operators", []):
+            op_name = re.sub(r"^(?:一般社団法人|公益社団法人|NPO法人|特定非営利活動法人|株式会社)\s*", "", op.get("name", ""))
+            table[op["id"]] = (op_name or None, None)
+            for c in op.get("contacts", []):
+                label = short_label((c.get("label") or "").replace(" ", "")) or op_name
+                if op.get("kind") == "municipality" and op_name and not label.startswith(op_name) \
+                        and re.search(r"[課係部室局]$", label):
+                    label = op_name + label
+                phone = (c.get("phone") or {}).get("value")
+                table[c["id"]] = (label or None, phone if isinstance(phone, str) else None)
+    for p in sorted(base.glob("*.json")):
+        if p.name == "operators.json" or p.name.endswith("_schema.json"):
+            continue
+        try:
+            walk(json.loads(p.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    return table
+
+
+def internal_id_table(settings=None) -> dict[str, tuple[str | None, str | None]]:
+    from app.core.settings import get_settings
+
+    return _internal_id_table(str((settings or get_settings()).knowledge_data_dir))
+
+
+def _paren_around(text: str, start: int, end: int) -> tuple[int, int] | None:
+    """[start, end) を囲む同じ行の括弧（開きの位置, 閉じの次の位置）。"""
+    line_start = text.rfind("\n", 0, start) + 1
+    depth = 0
+    p0 = None
+    for k in range(start - 1, line_start - 1, -1):
+        ch = text[k]
+        if ch in "）)":
+            depth += 1
+        elif ch in "（(":
+            if depth == 0:
+                p0 = k
+                break
+            depth -= 1
+    if p0 is None:
+        return None
+    depth = 0
+    for k in range(end, len(text)):
+        ch = text[k]
+        if ch == "\n":
+            return None
+        if ch in "（(":
+            depth += 1
+        elif ch in "）)":
+            if depth == 0:
+                return p0, k + 1
+            depth -= 1
+    return None
+
+
+def replace_internal_ids(text: str, table: dict[str, tuple[str | None, str | None]]) -> str:
+    """本文の内部 ID（CNT-／SITE-／NTC-／GATE-…）を名前・電話番号に置き換える。
+
+    - 括弧の中（「管理棟（連絡先 CNT-0002）」）: 窓口は電話番号に。電話番号の無い窓口とほかの ID は、
+      括弧が ID と添え語だけなら括弧ごと外し、ほかの語もあれば ID だけ外す
+    - 地の文: 名前に（窓口は「名前（電話番号）」）。名前の分からない ID は外す
+    """
+    if INTERNAL_ID.search(text) is None:
+        return text
+    for m in reversed(list(INTERNAL_ID.finditer(text))):
+        s, e = m.start(), m.end()
+        name, phone = table.get(m.group(0), (None, None))
+        paren = _paren_around(text, s, e)
+        if paren is not None:
+            p0, p1 = paren
+            if phone:
+                text = text[:s] + phone + text[e:]
+                continue
+            inner = text[p0 + 1:p1 - 1]
+            rest = _ID_LABEL.sub("", INTERNAL_ID.sub("", inner.replace(m.group(0), "")))
+            if not rest:
+                text = text[:p0] + text[p1:]
+            else:
+                text = text[:s] + text[e:]
+                text = re.sub(r"[（(]\s*[、・／/,]\s*|\s*[、・／/,]\s*(?=[）)])",
+                              lambda x: x.group(0).strip(" 、・／/,"), text)
+            continue
+        if name:
+            if phone:  # 括弧を重ねない（「…管理棟（中島台レクリエーションの森、090-…）」）
+                name = name[:-1] + f"、{phone}）" if name.endswith("）") else name + f"（{phone}）"
+            text = text[:s] + name + text[e:]
+        else:
+            text = text[:s] + text[e:]
+    return text
+
+
+# ---------------------------------------------------------------------------
+# 「無い」と述べた文だけの差し替え（fact_audit_r2 §4: 裏取りで答え全体を書き直すと、予約電話・
+# 遭遇時の動作など問いの一部に答える行が落ちた。E06・S039・E03・H01）
+# ---------------------------------------------------------------------------
+# 元の答えの、無いと述べた文以外にあれば、差し替えのあとにも残っているべき語（安全・予約に関わる行）
+KEY_TERMS = ("完全予約制", "予約", "クマ", "遭遇", "後ずさり", "背中", "立入禁止", "禁止", "保険",
+             "キャンセル", "ヘルメット")
+_REPAIR_MARK = re.compile(r"^\s*[\[［【]\s*(\d+)\s*[\]］】]\s*", re.M)
+_NO_CHANGE = re.compile(r"^\s*(?:変更なし|なし|該当なし|答えなし|no change|none|keep)\W*$", re.I)
+_BULLET = re.compile(r"^(\s*(?:[-・*]|\d+[.)])\s+)")
+_KEY_RUN = re.compile(r"[一-龯々〆ヶヵァ-ヺー]{2,}|[A-Za-z]{4,}|\d+(?:[.:：,]\d+)*")
+
+
+def absence_indices(text: str) -> list[int]:
+    """無いと述べた文の split_sentences の添字（absence_sentences と同じ文）。
+
+    括弧の途中で切れた文（「…63名（…に基づく。」の「。」のあと）は、差し替えると括弧が崩れるので数えない。
+    """
+    out: list[int] = []
+    for i, s in enumerate(split_sentences(text)):
+        ns = _nfkc(s)
+        if _ABSENCE.search(ns) and not re.search(r"対象外|範囲外", ns) and _balanced(ns):
+            out.append(i)
+    return out
+
+
+def parse_absence_repairs(reply: str, n: int) -> dict[int, str] | None:
+    """「[1] 代わりの文」の形の返事を {0始まりの番号: 文} にする。印が1つも無ければ None。
+
+    「変更なし」と書いた番号・範囲外の番号は入れない。
+    """
+    marks = list(_REPAIR_MARK.finditer(reply or ""))
+    if not marks:
+        return None
+    out: dict[int, str] = {}
+    for k, m in enumerate(marks):
+        end = marks[k + 1].start() if k + 1 < len(marks) else len(reply)
+        body = reply[m.end():end].strip()
+        idx = int(m.group(1)) - 1
+        if 0 <= idx < n and body and not _NO_CHANGE.match(body):
+            out[idx] = body
+    return out
+
+
+def splice_absence_repairs(text: str, indices: list[int], repairs: dict[int, str]) -> str:
+    """無いと述べた文（indices の順に 0, 1, …）を repairs の文で置き換える。ほかの文はそのまま。"""
+    sents = split_sentences(text)
+    for k, idx in enumerate(indices):
+        if k not in repairs or idx >= len(sents):
+            continue
+        s = sents[idx]
+        body = s.strip()
+        lead = s[: len(s) - len(s.lstrip())]
+        trail = s[len(s.rstrip()):]
+        new = repairs[k].strip()
+        bullet = _BULLET.match(body)
+        if bullet:
+            lead += bullet.group(1)
+            new = _BULLET.sub("", new)
+        if bullet or not trail:  # 箇条書きの1行・段落の途中の文は1行にする
+            new = re.sub(r"\s*\n\s*", "" if text_lang_ja(new) else " ", new)
+        if body.count("**") % 2 != new.count("**") % 2:
+            # 強調が次の文で閉じる（「**…確認できませんでした。** 実際の…」）。数をそろえて崩さない（ライブ E06）
+            k = new.rfind("**")
+            new = new[:k] + new[k + 2:] if k >= 0 else "**" + new
+        sents[idx] = lead + new + trail
+    return "".join(sents)
+
+
+def text_lang_ja(text: str) -> bool:
+    from app.usecases.lang import JA, text_language
+
+    return text_language(text) == JA
+
+
+def key_facts(text: str, skip: list[int], sources: str = "") -> set[str]:
+    """答えの、無いと述べた文（skip）以外にある電話番号・URL・数値・安全と予約の語。
+
+    sources を渡すと、数値はそこにあるもの（根拠のある数値）だけにする。
+    """
+    kept = "".join(s for i, s in enumerate(split_sentences(text)) if i not in set(skip))
+    norm = _phone_norm(kept)
+    facts: set[str] = set(_PHONE.findall(norm)) | set(_URL.findall(norm))
+    src = _phone_norm(sources).replace(",", "") if sources else ""
+    for tok in _NUM_TOKEN.findall(norm.replace(",", "")):
+        if len(tok) >= 2 and (not sources or tok in src):
+            facts.add(tok)
+    facts |= {t for t in KEY_TERMS if t in kept}
+    return facts
+
+
+def missing_key_facts(original: str, skip: list[int], candidate: str, sources: str = "") -> list[str]:
+    """元の答えにあった大事な事実（key_facts）のうち、candidate に無いもの。"""
+    cand = _phone_norm(candidate).replace(",", "")
+    return sorted(f for f in key_facts(original, skip, sources) if f.replace(",", "") not in cand)
+
+
+def _has_new_fact(sentence: str, original: str, sources: str) -> bool:
+    orig, src = _nfkc(original), _nfkc(sources)
+    return any(t in src and t not in orig for t in _KEY_RUN.findall(_nfkc(sentence)))
+
+
+def new_fact_sentences(original: str, candidate: str, new_sources: str) -> str:
+    """candidate の文のうち、裏取りで新しく返った行（new_sources）の語を含み、元の答えに無い文。"""
+    orig = _nfkc(original)
+    src = _nfkc(new_sources)
+    out: list[str] = []
+    for s in split_sentences(candidate):
+        ns = _nfkc(s).strip()
+        if not ns or ns in orig or (_ABSENCE.search(ns) and not _CITATION_HINT.search(ns)):
+            continue
+        if _SOURCE_LINE.match(ns) or re.match(r"^\s*[-・*]\s*`?\d{2}_[^\s]*\.md", ns):
+            continue  # 出典の一覧の行
+        if _has_new_fact(ns, orig, src):
+            out.append(s.strip())
+    return "\n".join(out)
+
+
+def append_paragraph(text: str, para: str) -> str:
+    """末尾の「出典:」の一覧があればその前に、無ければ末尾に段落を足す。"""
+    para = para.strip()
+    if not para:
+        return text
+    lines = text.rstrip().split("\n")
+    at = len(lines)
+    for k in range(len(lines) - 1, -1, -1):
+        ln = lines[k]
+        if _SOURCE_LINE.match(ln):
+            at = k
+            break
+        if ln.strip() and not re.match(r"^\s*[-・*]\s*", ln):
+            break
+    head = "\n".join(lines[:at]).rstrip()
+    tail = "\n".join(lines[at:]).strip()
+    return head + "\n\n" + para + ("\n\n" + tail if tail else "")
+
+
+def repair_absence(original: str, reply: str, new_sources: str, tool_sources: str = "") -> str | None:
+    """裏取りの返事（reply）で、無いと述べた文だけを直した本文。直すものが無ければ None。
+
+    1. 「[n] 代わりの文」の形 → その文だけ置き換える（ほかの文はそのまま）
+    2. 印の無い返事: 無いと述べた文が1つで返事が短ければ、その文の置き換えとみなす。
+       それ以外（答え全体を書き直した返事など）は、裏取りで新しく返った語を含む文だけを段落として足す
+    3. 直した本文が、元の答えの電話番号・URL・根拠のある数値・予約や安全の語（無いと述べた文のものを除く）
+       を落としていれば、元の本文＋新しい事実の段落にする
+    """
+    idx = absence_indices(original)
+    if not idx or not (reply or "").strip():
+        return None
+    sents = split_sentences(original)
+    repairs = parse_absence_repairs(reply, len(idx))
+    if repairs is None:
+        body = reply.strip()
+        absent_len = sum(len(sents[i]) for i in idx)
+        if len(idx) == 1 and len(body) <= max(300, 3 * absent_len) and "\n\n" not in body:
+            repairs = {0: body}
+        else:
+            para = new_fact_sentences(original, body, new_sources)
+            return append_paragraph(original, para) if para else None
+    # ほかの文と同じ文は繰り返さない
+    rest = re.sub(r"\s+", "", _nfkc("".join(s for i, s in enumerate(sents) if i not in set(idx))))
+    repairs = {k: "".join(x for x in split_sentences(v) if re.sub(r"\s+", "", _nfkc(x)) not in rest).strip()
+               for k, v in repairs.items()}
+    repairs = {k: v for k, v in repairs.items() if v}
+    if not repairs:
+        return None
+    fixed = splice_absence_repairs(original, idx, repairs)
+    if missing_key_facts(original, idx, fixed, tool_sources):
+        para = "\n".join(repairs[k] for k in sorted(repairs))
+        return append_paragraph(original, para)
+    return fixed
+
+
+# ---------------------------------------------------------------------------
+# 英語の答えの地名（fact_audit_r2 §5 S063:「Aomoto Prefectural Road 58, Katakai-Yajima line」と
+# 地名を作った）。英語の地名表（lang.english_names）・発話・ツール結果・公園の市町村名に無いローマ字の
+# 地名を含む括弧書きは外す。地の文の地名は直さない（決まった直し方が無い）。
+# 日本語の断片（S061「(ペットは入山禁止 / 連れての入山は禁止)」）の括弧書きも外す（名前だけの括弧は残す）
+# ---------------------------------------------------------------------------
+_ROMAJI_SYL = (r"(?:(?:kk|ss|tt|pp|cch)?(?:ky|gy|sh|ch|ny|hy|my|ry|by|py|j|ts|[kgsztdnhbpmyrwf])?"
+               r"[aiueoāīūēōâîûêô]|n(?![aiueoyāīūēō]))")
+_ROMAJI = re.compile(rf"(?:{_ROMAJI_SYL})+", re.I)
+_CAP_WORD = re.compile(r"(?<![A-Za-z])[A-Z][a-zāīūēōâîûêô]{3,}(?![A-Za-z])")
+# ローマ字の形をしている英語の語（地名とみなさない）
+_EN_ROMAJI_LIKE = {
+    "some", "same", "take", "made", "make", "more", "here", "name", "home", "note", "ride", "side", "wide",
+    "hike", "site", "gate", "date", "rate", "time", "come", "gone", "done", "none", "one", "tone", "zone",
+    "nine", "mine", "fine", "line", "wine", "dine", "safe", "game", "came", "tame", "sure", "pure",
+    "use", "rope", "hope", "nature", "future", "route", "yoga", "karate", "sake", "tofu", "sushi", "anime",
+    "tune", "dune", "june", "rare", "care", "dare", "mere", "were", "wire", "fire", "hire", "tire",
+}
+# 公園の市町村・地区・主な場所のローマ字（英語の地名表に無いが、ナレッジの範囲のもの）
+BASE_ROMAJI = {
+    "chokai", "akita", "yamagata", "nikaho", "kisakata", "konoura", "kanaura", "yuza", "sakata", "yurihonjo",
+    "honjo", "yashima", "yajima", "tobishima", "fukura", "hokodate", "haraigawa", "nakajimadai",
+    "shishigahana", "mototaki", "kotaki", "hottai", "tamasudare", "ninotaki", "dewa", "tohoku", "shonai",
+    "japan", "tokyo", "sendai", "niigata", "agariko", "detsubo", "marimo", "ottomo", "fujisato", "nishihama",
+    "takinokoya", "ohira", "oomonoimi", "omonoimi", "jinja", "taki", "yama", "onsen", "hama", "ike",
+    "kumadas", "nikaho", "yurihonjo", "kuwanokidai", "chokaisan", "ugo", "yuzamachi", "fukiura", "warabioka",
+}
+_JA_FRAGMENT = re.compile(r"[ぁ-ゖ]")
+
+
+def _is_romaji_name(word: str) -> bool:
+    w = word.lower()
+    return w not in _EN_ROMAJI_LIKE and _ROMAJI.fullmatch(w) is not None
+
+
+def english_place_vocabulary(sources: TurnSources | None = None, settings=None) -> frozenset[str]:
+    """英語の答えで使ってよいローマ字の語（英語の地名表・公園の地名・発話とツール結果のラテン文字の語）。"""
+    words = set(BASE_ROMAJI)
+    try:
+        from app.usecases.lang import english_names
+
+        _, pairs = english_names(settings)
+        for _, en in pairs:
+            words |= {w.lower() for w in re.findall(r"[A-Za-zāīūēōâîûêô]+", en)}
+    except Exception:  # noqa: BLE001 - 表が読めなくても公園の地名で照合する
+        pass
+    if sources is not None:
+        words |= {w.lower() for w in re.findall(r"[A-Za-zāīūēōâîûêô]+", sources.user_text + "\n" + sources.tools)}
+    return frozenset(words)
+
+
+def unknown_place_words(text: str, vocabulary: frozenset[str]) -> list[str]:
+    """ローマ字の形の固有名（大文字で始まる語。ハイフンの前後は別の語）のうち、vocabulary に無いもの。"""
+    out: list[str] = []
+    for m in _CAP_WORD.finditer(text):
+        w = m.group(0)
+        if w.lower() in vocabulary or not _is_romaji_name(w):
+            continue
+        out.append(w)
+    return out
+
+
+_ANY_PAREN = re.compile(r"\s?[（(]([^（）()\n]*)[）)]")
+
+
+def fix_english_place_names(text: str, vocabulary: frozenset[str]) -> str:
+    """英語の答えの括弧書きのうち、作った地名・日本語の文の断片を含むものを外す（日本語の答えはそのまま）。"""
+    from app.usecases.lang import EN, text_language
+
+    if text_language(text) != EN:
+        return text
+
+    def sub(m: re.Match) -> str:
+        inner = m.group(1)
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        line_end = text.find("\n", m.end())
+        line = text[line_start: line_end if line_end >= 0 else len(text)]
+        if _CITATION_HINT.search(line) or re.search(r"https?://", inner):
+            return m.group(0)  # 出典の見出しの括弧・URL はそのまま
+        if unknown_place_words(inner, vocabulary):
+            return ""
+        ja = "".join(re.findall(r"[ぁ-ゖァ-ヺー一-龯々]", inner))
+        if len(ja) >= 6 and _JA_FRAGMENT.search(inner) and not re.search(r"[A-Za-z]", inner):
+            return ""  # 「ペットは入山禁止 / 連れての入山は禁止」のような文の断片（名前の併記ではない）
+        return m.group(0)
+
+    return _ANY_PAREN.sub(sub, text)
