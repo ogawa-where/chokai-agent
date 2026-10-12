@@ -385,6 +385,18 @@ describe("会話の画面と answer_replace", () => {
     expect(screen.getByTestId("chat-revised-note")).toBeInTheDocument();
   });
 
+  it("注意の書き足しだけなら差し替えても「直しました」は出さない", async () => {
+    await send(
+      sendWith((h) => {
+        h.onToken?.("本文です。");
+        h.onAnswerReplace?.({ text: "本文です。\n【注意】クマの出没期です。", reasons: ["caveat"] });
+      }),
+      "質問",
+    );
+    expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("【注意】クマの出没期です。");
+    expect(screen.queryByTestId("chat-revised-note")).toBeNull();
+  });
+
   it("届かなければ何も変えない（注記も出さない）", async () => {
     await send(sendWith((h) => h.onToken?.("そのままの本文です。")), "質問");
     expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent(
