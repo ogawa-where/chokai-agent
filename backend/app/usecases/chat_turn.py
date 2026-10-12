@@ -70,6 +70,8 @@ from app.usecases.answer_check import (
     split_sentences,
     tidy,
 )
+from app.usecases import plan_day as plan_day_module
+from app.usecases.placeless import PlacelessHint, asks_back, placeless_hint, topic_of
 from app.usecases.plan_day import (
     FACT_WORDS,
     PlanTurn,
@@ -277,8 +279,10 @@ def build_graph(
 
     async def agent(state: TurnState, config: RunnableConfig) -> dict:
         # 21編 §7.1: 今のプランの要約（600字以内）をシステムプロンプトの末尾に足す
-        block = (config.get("configurable") or {}).get("plan_block") if config else None
-        system = f"{system_prompt}\n\n{block}" if block else system_prompt
+        conf = (config.get("configurable") or {}) if config else {}
+        # 場所の書かれていない設備・きまりの問いへの指示（placeless.py）はプランの要約のあと
+        extra = [b for b in (conf.get("plan_block"), conf.get("place_hint")) if b]
+        system = "\n\n".join([system_prompt, *extra])
         messages = [SystemMessage(content=system), *state["messages"]]
         reply = await _model_for(state, config).ainvoke(messages, config)
         return {"messages": [reply]}
@@ -672,6 +676,32 @@ def _plan_tool_end(run_id: str, payload: Any, elapsed_ms: int) -> ToolEndEvent:
     return ToolEndEvent(id=run_id, tool="plan_day", hit_count=n, no_hit=n == 0, elapsed_ms=elapsed_ms)
 
 
+async def _placeless_hint(turn: PlanTurn, messages: Sequence[Any], settings: Settings) -> PlacelessHint | None:
+    """場所の書かれていない設備・きまりの問いなら指示を作る（表示中のプランがあればその場所）。"""
+    texts = [m["content"] if isinstance(m, dict) else m.content for m in messages]
+    try:
+        payload = None
+        if turn.plan_state is not None and topic_of(turn.user_text) is not None:
+            payload = await _current_plan_payload(turn, settings)
+        return placeless_hint(turn.user_text, texts[:-1], payload=payload, settings=settings)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001 - 指示が作れなくても会話は続ける
+        logger.exception("placeless: 指示を作れなかった")
+        return None
+
+
+async def _current_plan_payload(turn: PlanTurn, settings: Settings):
+    """表示中のプラン（plan_day.current_plan_block と同じ組み直し。エンジンは決定的）。"""
+    from datetime import datetime
+
+    now = (turn.now or datetime.now(plan_day_module.JST)).astimezone(plan_day_module.JST)
+    weather = turn.weather
+    if weather is None:
+        weather = await plan_day_module.fetch_weather_context(settings=settings)
+    return plan_day_module.plan(turn.plan_state, now, weather, data=get_planning_data(settings))
+
+
 def _last_user_text(messages: Iterable[Any]) -> str:
     text = ""
     for m in messages:
@@ -715,6 +745,9 @@ async def stream_chat_turn(
                                                   settings=settings)
         except Exception:  # noqa: BLE001 - 要約が作れなくても会話は続ける
             logger.exception("今のプランの要約を作れなかった")
+    hint = await _placeless_hint(turn, messages, settings)
+    if hint is not None:
+        logger.info("placeless: topic=%s places=%s from_plan=%s", hint.topic, hint.places, hint.from_plan)
 
     streamer = AnswerStreamer(settings.stream_token_grace_chars)
     trace = _ToolTrace()
@@ -749,7 +782,8 @@ async def stream_chat_turn(
         # 予算6回ぶんのノード遷移（agent→budget_check→tools）＋強制回答が収まる上限
         config: RunnableConfig = {
             "recursion_limit": 4 * settings.loop_max_tool_calls + 10,
-            "configurable": {"plan_turn": turn, "plan_block": plan_block},
+            "configurable": {"plan_turn": turn, "plan_block": plan_block,
+                             "place_hint": hint.block() if hint is not None else None},
         }
         async for event in graph.astream_events(initial_state(messages), config, version="v2"):
             kind = event["event"]
@@ -878,6 +912,16 @@ async def stream_chat_turn(
         except Exception:  # noqa: BLE001 - 照合の失敗で会話を止めない
             logger.exception("answer_check(turn): 照合に失敗した（流した本文のまま）")
             replaced = None
+        if hint is not None and not hint.from_plan:
+            # 場所を聞き返す1文が無ければ足す（流した本文は差し替えず、続けて流す）
+            current = replaced[0] if replaced is not None else streamed
+            if not asks_back(current):
+                tail = "\n\n" + hint.clarification()
+                if replaced is not None:
+                    replaced = (current + tail, replaced[1])
+                else:
+                    answer.append(tail)
+                    yield _event("token", TokenEvent(text=tail))
         if replaced is not None:
             text, reasons = replaced
             answer = [text]

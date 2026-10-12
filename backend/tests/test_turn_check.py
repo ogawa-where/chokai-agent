@@ -617,3 +617,60 @@ def test_dedupe_repeated_answer():
     assert dedupe_repeated_answer(a + a) == a
     two = a + "\n\n予約は不要です。"
     assert dedupe_repeated_answer(two) == two
+
+
+# --- 位置の関係の言い方（「管理棟付近の」）-------------------------------------------
+
+from app.usecases.answer_check import drop_relation_phrase, relation_violations  # noqa: E402
+
+FACILITY_TEXT = json.dumps({"hits": [
+    {"doc": "04_主要景勝地.md", "heading_path": ["獅子ヶ鼻湿原", "現地の設備"],
+     "chunk_text": "- **トイレ**：獅子ヶ鼻湿原のトイレは、入口の駐車場脇にあります。\n"
+                   "- **中島台管理棟**：歩道入口にあり、5月〜11月は管理人が常駐します。"},
+]}, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("sentence,span,fixed", [
+    ("トイレは入口の駐車場脇、管理棟付近にあります（出典: 04_主要景勝地.md）。", "管理棟付近",
+     "トイレは入口の駐車場脇にあります（出典: 04_主要景勝地.md）。"),
+    ("管理棟付近のトイレをご利用ください。", "管理棟付近", "トイレをご利用ください。"),
+    ("トイレは入口（管理棟付近）にあります。", "管理棟付近", "トイレは入口にあります。"),
+    ("トイレは管理棟の隣にあります。", "管理棟の隣", None),  # 唯一の場所の言い方 → 文ごと落とす
+])
+def test_ungrounded_relation_is_found_and_dropped(sentence, span, fixed):
+    assert relation_violations(sentence, FACILITY_TEXT) == [span]
+    assert drop_relation_phrase(sentence, span) == fixed
+
+
+@pytest.mark.parametrize("sentence", [
+    "トイレは駐車場の近くにあります。",       # トイレと駐車場が同じ行にある
+    "管理棟は歩道入口の近くにあります。",     # 管理棟と入口が同じ行にある
+    "管理人が常駐しています。",               # 関係の語が無い
+    "所在地は象潟町横岡です。",               # 地名の「横」
+    "近くに売店はありません。",               # 目印が無い
+])
+def test_grounded_or_unrelated_phrases_pass(sentence):
+    assert relation_violations(sentence, FACILITY_TEXT) == []
+
+
+def test_relation_without_a_clear_subject_is_not_flagged():
+    assert relation_violations("管理棟の奥へ進みます。", FACILITY_TEXT) == []
+
+
+def test_relation_in_a_source_line_with_the_subject_passes():
+    faq = json.dumps({"hits": [{"chunk_text": "| トイレは？ | 入口（駐車場脇・管理棟付近）にある。 |"}]},
+                     ensure_ascii=False)
+    assert relation_violations("トイレは管理棟付近にあります。", faq) == []
+
+
+@pytest.mark.asyncio
+async def test_repair_drops_only_the_relation_phrase(data, groups):
+    text = ("獅子ヶ鼻湿原のトイレは、入口の駐車場脇、管理棟付近にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
+            "遊歩道の途中にはありません。")
+    sources = TurnSources(tool_texts=[FACILITY_TEXT], user_text="トイレはどこにありますか")
+    check = check_turn_answer(text, sources, name_groups=groups)
+    assert check.kinds == ["relation"]
+    fixed, reasons = await repair_turn_answer(text, sources, data=data)
+    assert reasons == ["relation"]
+    assert fixed == ("獅子ヶ鼻湿原のトイレは、入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
+                     "遊歩道の途中にはありません。")

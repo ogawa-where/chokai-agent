@@ -1,0 +1,170 @@
+"""場所の書かれていない設備・きまりの質問（usecases/placeless.py と chat_turn の配線）。
+
+評価 S017「トイレはどこにありますか」・S001「犬を連れて入れますか」で公園全体の一般論を返した件。
+"""
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from app.crud.activity_store import get_planning_data
+from app.schemas.knowledge import SearchResult
+from app.usecases.placeless import (
+    PlacelessHint,
+    asks_back,
+    candidate_places,
+    is_placeless_question,
+    placeless_hint,
+    plan_places,
+    topic_of,
+)
+from app.usecases.plan_day import PlanTurn
+from app.usecases.planning.engine import plan
+from tests.planning_fakes import NOW, fair, state
+from tests.test_chat_turn import ScriptedChatModel, collect, only
+from tests.test_tools import FakeStore, hit
+
+DAY = date(2026, 10, 18)
+
+
+@pytest.fixture(scope="module")
+def data():
+    return get_planning_data()
+
+
+@pytest.mark.parametrize("text", [
+    "トイレはどこにありますか", "犬を連れて入れますか", "駐車場はありますか？", "ここのトイレはどこ？",
+    "開館時間は何時から？", "鳥海国定公園に犬を連れて入れますか",
+])
+def test_placeless_questions_are_detected(data, text):
+    assert is_placeless_question(text, [], data) is not None
+
+
+@pytest.mark.parametrize("text", [
+    "獅子ヶ鼻湿原のトイレはどこ？",        # 既知の場所
+    "元滝の駐車場は何台？",                # 短い呼び方
+    "鳥海山にトイレはある？",              # 山（07編の山中トイレの表が答え）
+    "岩木山に犬を連れて行ける？",          # 範囲外でも場所は言っている
+    "今度の土曜、犬と行けるところはある？",  # プランの相談
+    "丸池様はなぜ青いの？",                # 設備・きまりの問いでない
+    "トイレ",                              # 問いの形でない
+])
+def test_questions_with_a_place_or_other_intent_are_left_alone(data, text):
+    assert is_placeless_question(text, [], data) is None
+
+
+def test_previous_exchange_with_a_place_is_a_follow_up(data):
+    history = ["獅子ヶ鼻湿原に行きます", "獅子ヶ鼻湿原は1周約2時間20分です。"]
+    assert is_placeless_question("トイレはありますか？", history, data) is None
+    # 古いやりとりの場所は使わない（直前の2件だけ）
+    old = ["獅子ヶ鼻湿原に行きます", "…", "ありがとう", "どういたしまして。"]
+    assert is_placeless_question("トイレはありますか？", old, data) is not None
+
+
+def test_topic_of():
+    assert topic_of("犬を連れて入れますか")[0] == "ペット"
+    assert topic_of("お手洗いはどこ")[0] == "トイレ"
+    assert topic_of("丸池様はなぜ青い") is None
+
+
+def test_candidates_come_from_the_knowledge(data):
+    toilets = candidate_places("トイレ", data)
+    pets = candidate_places("ペット|犬", data)
+    assert 1 <= len(toilets) <= 4 and 1 <= len(pets) <= 4
+    assert "獅子ヶ鼻湿原" in pets  # 15編・08編の「ペット禁止」
+    assert "獅子ヶ鼻湿原" in toilets
+    assert all("（" not in n and "(" not in n for n in toilets + pets)  # 短い名前
+
+
+def test_plan_places_follow_the_slots(data):
+    p = plan(state(DAY), NOW, fair(DAY), data=data)
+    places = plan_places(p, data)
+    assert places and len(places) <= 4
+    first = next(s for s in p.slots if s.activity_id)
+    site = data.sites[data.activities[first.activity_id].site_ids[0]]
+    assert places[0] in site.name
+    assert plan_places(None, data) == []
+
+
+def test_hint_texts():
+    h = PlacelessHint(topic="トイレ", places=["獅子ヶ鼻湿原", "鉾立"])
+    assert "獅子ヶ鼻湿原・鉾立" in h.block() and "聞き返す" in h.block()
+    assert "獅子ヶ鼻湿原・鉾立" in h.clarification()
+    hp = PlacelessHint(topic="トイレ", places=["元滝伏流水"], from_plan=True)
+    assert "表示中のプラン" in hp.block() and "元滝伏流水" in hp.block()
+
+
+def test_asks_back():
+    assert asks_back("…です。どちらの場所のことですか？")
+    assert asks_back("…です。行き先を教えてください。")
+    assert not asks_back("獅子ヶ鼻湿原のトイレは入口の駐車場脇にあります。")
+
+
+def test_placeless_hint_prefers_the_plan(data):
+    p = plan(state(DAY), NOW, fair(DAY), data=data)
+    h = placeless_hint("駐車場はありますか？", [], payload=p)
+    assert h is not None and h.from_plan and h.places == plan_places(p, data)
+    h2 = placeless_hint("駐車場はありますか？", [])
+    assert h2 is not None and not h2.from_plan
+
+
+# --- chat_turn の配線 -----------------------------------------------------------
+
+TOILET_SEARCH = {"tool_calls": [{"name": "search_knowledge", "id": "s1",
+                                 "args": {"queries": ["獅子ヶ鼻湿原 トイレ"]}}]}
+TOILET_HIT = ("- **トイレ**：獅子ヶ鼻湿原のトイレは、入口の駐車場脇にあります。"
+              "遊歩道の途中にトイレは無いものとして案内します。")
+
+
+@pytest.fixture
+def store_toilet() -> FakeStore:
+    return FakeStore(SearchResult(hits=[hit(doc="04_主要景勝地.md", heading=("獅子ヶ鼻湿原", "現地の設備"),
+                                            text=TOILET_HIT, context="")]))
+
+
+@pytest.mark.asyncio
+async def test_placeless_question_adds_the_hint_and_a_clarifying_question(store_toilet):
+    answer = ("- 獅子ヶ鼻湿原: 入口の駐車場脇にあり、遊歩道の途中にはありません"
+              "（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。")
+    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
+                           llm=llm, store=store_toilet)
+    system = llm.seen_messages[0][0].content
+    assert "## 場所の書かれていない質問" in system and "獅子ヶ鼻湿原" in system
+    text = "".join(t["text"] for t in only(events, "token"))
+    assert text.startswith(answer)
+    assert asks_back(text) and "例:" in text  # コードが聞き返しを足した
+    assert not only(events, "answer_replace")
+
+
+@pytest.mark.asyncio
+async def test_no_extra_question_when_the_answer_already_asks(store_toilet):
+    answer = ("獅子ヶ鼻湿原のトイレは入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
+              "どちらの場所のことですか？")
+    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
+                           llm=llm, store=store_toilet)
+    assert "".join(t["text"] for t in only(events, "token")) == answer
+
+
+@pytest.mark.asyncio
+async def test_question_with_a_place_gets_no_hint(store_toilet):
+    answer = "獅子ヶ鼻湿原のトイレは入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
+    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": "獅子ヶ鼻湿原のトイレはどこ？"}],
+                           llm=llm, store=store_toilet)
+    assert "## 場所の書かれていない質問" not in llm.seen_messages[0][0].content
+    assert "".join(t["text"] for t in only(events, "token")) == answer
+
+
+@pytest.mark.asyncio
+async def test_plan_state_turns_the_hint_to_the_plan_places(store_toilet, data):
+    st = state(DAY)
+    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": "ナレッジでは確認できませんでした。"}])
+    await collect(messages=[{"role": "user", "content": "トイレはありますか？"}], llm=llm, store=store_toilet,
+                  plan_state=st, plan_turn=PlanTurn(now=NOW, weather=fair(DAY)))
+    system = llm.seen_messages[0][0].content
+    assert "## 現在のプラン" in system and "表示中のプランの場所" in system
+    places = plan_places(plan(st, NOW, fair(DAY), data=data), data)
+    assert all(p in system for p in places)
