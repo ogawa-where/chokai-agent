@@ -10,7 +10,13 @@ import time
 from contextlib import asynccontextmanager
 
 from app.core.settings import Settings, get_settings
-from app.crud.activity_store import PlanningData, get_planning_data
+from app.crud.activity_store import (
+    DataFreshness,
+    PlanningData,
+    get_data_freshness,
+    get_planning_data,
+    log_data_freshness,
+)
 from app.crud.knowledge_store import KnowledgeStore
 
 logger = logging.getLogger(__name__)
@@ -72,4 +78,10 @@ def init_planning_data(settings: Settings | None = None) -> PlanningData:
     data = get_planning_data(settings)
     logger.info("計画データ: 体験 %d件（場所の無い体験 %d件は候補外）・規則 %d件",
                 len(data.activities), len(data.skipped), len(data.rules))
+    log_data_freshness(data)  # 切れた・60日以内に切れるデータを警告（/health の data と同じ判定）
     return data
+
+
+def data_freshness() -> DataFreshness:
+    """/health の data。日付ごとに1回だけ計算する（crud 層のキャッシュ）。"""
+    return get_data_freshness()

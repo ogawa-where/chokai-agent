@@ -163,6 +163,41 @@ def test_health_is_503_when_vllm_is_down(monkeypatch):
     assert res.json()["status"] == "degraded"
 
 
+def test_health_includes_data_freshness(monkeypatch):
+    """data: 有効期限・年の期間が切れた／60日以内に切れる体験の ID。死活（status）には影響しない。"""
+    from datetime import date
+
+    from app.crud import activity_store
+
+    async def fake_probe(base_url, model, timeout=3.0):
+        return {"reachable": True, "model": model, "served_models": [model], "model_available": True}
+
+    monkeypatch.setattr(health_router, "probe_vllm", fake_probe)
+    monkeypatch.setattr(health_router.startup, "is_knowledge_store_ready", lambda: False)
+    real = activity_store.get_data_freshness
+    monkeypatch.setattr(health_router.startup, "data_freshness", lambda: real(today=date(2026, 10, 12)))
+    data = client.get("/health").json()["data"]
+    assert data["checked_at"] == "2026-10-12"
+    assert "ACT-0904" in data["expiring_soon"]
+    assert "ACT-0307" in data["expired"]
+    assert not set(data["expired"]) & set(data["expiring_soon"])
+    assert set(data) == {"expiring_soon", "expired", "checked_at"}
+
+
+def test_health_data_freshness_failure_does_not_break_health(monkeypatch):
+    async def fake_probe(base_url, model, timeout=3.0):
+        return {"reachable": True, "model": model, "served_models": [model], "model_available": True}
+
+    def boom():
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(health_router, "probe_vllm", fake_probe)
+    monkeypatch.setattr(health_router.startup, "is_knowledge_store_ready", lambda: False)
+    monkeypatch.setattr(health_router.startup, "data_freshness", boom)
+    res = client.get("/health")
+    assert res.json()["data"] == {"error": "RuntimeError"}
+
+
 def test_cors_allows_the_frontend_origin():
     res = client.options("/chat", headers={
         "Origin": "http://localhost:5173",

@@ -27,7 +27,7 @@ from app.schemas.plan import (
     Tozan,
     WeatherSummary,
 )
-from app.usecases.planning.assemble import AssembleResult, Item, area_pref
+from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref
 from app.usecases.planning.context import (
     BAND_DEFAULT_MINUTES,
     EFFORT_DESC,
@@ -408,6 +408,34 @@ def weather_assumption(w: WeatherSummary, mode: str) -> Assumption:
     return Assumption(key="weather", label="天気", value_label=val, inferred=False)
 
 
+def uncombined_liked(res: AssembleResult, ctx: PlanContext) -> tuple[list[str], list[str]]:
+    """(好み, プランに入らなかった好み)。好みが2つ以上あって入らないものがあるときだけ中身を返す。
+
+    「この日に同じ地域で一緒に組める体験がありませんでした」の注記と「◯◯を中心に」のチップの条件。
+    """
+    if res.plan is None:
+        return [], []
+    liked = [t for t in _liked(ctx) if ctx.interests[t].mean >= LIKED_MIN]
+    placed = {it.act.primary_tag for it in res.plan.items if it.act} | {
+        it.act.secondary_tag for it in res.plan.items if it.act and it.act.secondary_tag}
+    missing = [t for t in liked if t not in placed]
+    if len(liked) >= 2 and missing:
+        return liked, missing
+    return [], []
+
+
+def focus_tags(liked: list[str], missing: list[str]) -> list[str]:
+    """「◯◯を中心に」で選べる2つ：入らなかった好みの1番目と、入った好みの1番目（好みの順に並べる）。
+
+    好みが2つなら上位2つと同じ。3つ以上のときに、上位2つだけだと入らなかった関心を選べないことがある。
+    """
+    placed = [t for t in liked if t not in missing]
+    pick = set(missing[:1] + placed[:1]) or set(liked[:2])
+    if len(pick) < 2:
+        pick |= set([t for t in liked if t not in pick][:2 - len(pick)])
+    return [t for t in liked if t in pick]
+
+
 def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]]) -> list[Chip]:
     """直し方のチップ（§6.4 の順に、条件を満たす4つまで）。"""
     out: list[Chip] = [Chip(id=i, label=l) for i, l in extra]
@@ -416,6 +444,13 @@ def chips(res: AssembleResult, ctx: PlanContext, extra: list[tuple[str, str]]) -
     if ctx.pets and (plan is None or not any(it.act for it in plan.items)):
         # ペット同伴だと、同伴できると確認できる体験が無く1件も組めない（GATE-MOBILITY-4）。条件を外す道を先に示す
         out.append(Chip(id="no_pets", label="ペットを連れずに"))
+    liked, missing = uncombined_liked(res, ctx)
+    if liked:
+        # 好みを同じ地域で一緒に組めない日は、どれを中心にするかを選んでもらう（2つ）。注記が名指しする
+        # 「ほかの地域で」も、4つの上限で落ちないようにここで足す
+        out += [Chip(id=f"focus:{t}", label=f"{labels[t]}を中心に") for t in focus_tags(liked, missing)]
+        if res.other_area_ok:
+            out.append(Chip(id="other_area", label="ほかの地域で"))
     if plan is not None:
         rainy = res.rain_by_area.get(plan.area, False) or ctx.rainy(area_pref(ctx, plan.area))
         if plan.mode == "fair" and rainy:
@@ -495,16 +530,14 @@ def notes(res: AssembleResult, ctx: PlanContext) -> list[str]:
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
         out.append(f"固定していた「{a.title if a else aid}」は、今の条件では入れられないため外しました")
-    if res.plan is not None:
-        # 好みが2つ以上あるのに、この日の地域では全部を入れられないとき（「〜も入れて」で前の好みが消えたように見えないように）
-        liked = [t for t in _liked(ctx) if ctx.interests[t].mean >= 1.0]
-        placed = {it.act.primary_tag for it in res.plan.items if it.act} | {
-            it.act.secondary_tag for it in res.plan.items if it.act and it.act.secondary_tag}
-        missing = [t for t in liked if t not in placed]
-        if len(liked) >= 2 and missing:
-            labels = ctx.data.tag_labels
-            out.append(f"{'・'.join(labels[t] for t in missing)}は、この日に同じ地域で一緒に組める体験がありませんでした。"
-                       "「ほかの地域で」で切り替えられます")
+    # 好みが2つ以上あるのに、この日の地域では全部を入れられないとき（「〜も入れて」で前の好みが消えたように見えないように）
+    liked, missing = uncombined_liked(res, ctx)
+    if missing:
+        labels = ctx.data.tag_labels
+        focus = "か".join(f"「{labels[t]}を中心に」" for t in focus_tags(liked, missing))
+        other = "。「ほかの地域で」で地域を切り替えることもできます" if res.other_area_ok else ""
+        out.append(f"{'・'.join(labels[t] for t in missing)}は、この日に同じ地域で一緒に組める体験がありませんでした。"
+                   f"{focus}で、中心にする関心を選べます{other}")
     if res.plan is None:
         if res.search_areas and set(res.search_areas) != set(ctx.data.areas):
             names = "・".join(ctx.data.areas[a] for a in res.search_areas)

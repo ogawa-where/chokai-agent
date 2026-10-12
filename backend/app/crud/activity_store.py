@@ -11,16 +11,23 @@
   - 体験が参照する場所がすべて site_geo.json にあり、座標・地域・標高帯・市町村を持つ
   - 規則・交通が参照する確認先・場所が存在する／全体験に関心タグがある
 
+鮮度（data_freshness。起動時に警告を出し、/health の data に載せる）:
+  - valid_until が今日より前（expired。計画では PLAN-EXPIRED で外れる）か、今日から60日以内（expiring_soon）
+  - 年の日付つきの期間しか持たない（例年の期間＝year:null が無い）体験の、最後の期間の終わりが
+    今日より前（expired。翌年の日程が未登録で、どの日にも組めない）か、60日以内（expiring_soon）
+
 依存規則: この層は LLM・上位層を一切知らない。参照するのは core.settings のみ。
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import logging
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from app.core.settings import Settings, get_settings
 
@@ -30,6 +37,8 @@ logger = logging.getLogger(__name__)
 _BAND = {"D1": 1, "D2": 2, "D3": 3, "D4": 4, "D5": 5, "D6": 6}
 PREF_KEY = {"秋田県": "akita", "山形県": "yamagata"}
 PREF_CODE = {"秋田県": "050000", "山形県": "060000"}
+JST = ZoneInfo("Asia/Tokyo")
+EXPIRY_WARN_DAYS = 60  # これより先に切れるものは「間もなく切れる」として知らせる
 
 
 class DataIntegrityError(RuntimeError):
@@ -248,3 +257,81 @@ def get_planning_data(settings: Settings | None = None) -> PlanningData:
     """読み込み・検査は1プロセス1回（lru_cache）。"""
     s = settings or get_settings()
     return _cached(str(s.knowledge_data_dir))
+
+
+# --- データの鮮度 -------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FreshnessItem:
+    id: str
+    title: str
+    kind: str  # valid_until | windows
+    date: str  # 切れる日（valid_until／最後の期間の終わり）
+
+
+@dataclass(frozen=True)
+class DataFreshness:
+    checked_at: str  # 判定した日（JST）
+    expired: tuple[FreshnessItem, ...]
+    expiring_soon: tuple[FreshnessItem, ...]
+
+    def ids(self, which: str) -> list[str]:
+        return sorted({i.id for i in getattr(self, which)})
+
+
+def _last_dated_end(raw: dict[str, Any]) -> str | None:
+    """年の日付つきの期間しか持たない体験の、最後の期間の終わり。例年の期間があれば None（切れない）。"""
+    windows = raw.get("open_windows") or []
+    if any(w.get("year") is None for w in windows):
+        return None
+    ends = [str(w.get("end") or "") for w in windows]
+    ends = [e for e in ends if len(e) == 10 and e[4] == "-"]
+    return max(ends) if ends else None
+
+
+def data_freshness(data: PlanningData, today: dt.date | None = None,
+                   warn_days: int = EXPIRY_WARN_DAYS) -> DataFreshness:
+    """有効期限・年の期間が切れた体験と、warn_days 日以内に切れる体験（計画に使う体験だけ）。"""
+    day = today or dt.datetime.now(JST).date()
+    today_s, limit_s = day.isoformat(), (day + dt.timedelta(days=warn_days)).isoformat()
+    expired: list[FreshnessItem] = []
+    soon: list[FreshnessItem] = []
+    for a in data.activities.values():
+        for kind, date in (("valid_until", a.valid_until), ("windows", _last_dated_end(a.raw))):
+            if not date:
+                continue
+            item = FreshnessItem(id=a.id, title=a.title, kind=kind, date=date)
+            if date < today_s:
+                expired.append(item)
+            elif date <= limit_s:
+                soon.append(item)
+    gone = {i.id for i in expired}
+    soon = [i for i in soon if i.id not in gone]  # 切れたものは「間もなく」に重ねない
+    key = lambda i: (i.date, i.id)  # noqa: E731
+    return DataFreshness(checked_at=today_s, expired=tuple(sorted(expired, key=key)),
+                         expiring_soon=tuple(sorted(soon, key=key)))
+
+
+def log_data_freshness(data: PlanningData, today: dt.date | None = None) -> DataFreshness:
+    """起動時に、切れた・間もなく切れるデータを警告として出す（再取得のタスクの目印）。"""
+    f = data_freshness(data, today)
+    label = {"valid_until": "有効期限", "windows": "年の期間の終わり"}
+    for which, head in (("expired", "切れている"), ("expiring_soon", f"{EXPIRY_WARN_DAYS}日以内に切れる")):
+        items = getattr(f, which)
+        if items:
+            logger.warning("データの鮮度: %s %d件（%s時点）: %s", head, len(items), f.checked_at,
+                           "、".join(f"{i.id} {i.title}（{label[i.kind]} {i.date}）" for i in items))
+    return f
+
+
+@lru_cache(maxsize=4)
+def _cached_freshness(data_dir: str, today: str) -> DataFreshness:
+    return data_freshness(_cached(data_dir), dt.date.fromisoformat(today))
+
+
+def get_data_freshness(settings: Settings | None = None, today: dt.date | None = None) -> DataFreshness:
+    """日ごとに1回だけ計算する（/health を軽く保つ）。"""
+    s = settings or get_settings()
+    day = today or dt.datetime.now(JST).date()
+    return _cached_freshness(str(s.knowledge_data_dir), day.isoformat())

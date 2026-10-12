@@ -244,3 +244,116 @@ def test_pets_plan_uses_only_confirmed_activities():
         for s in p.slots:
             if s.kind == "activity":
                 assert data.activities[s.activity_id].raw.get("pets") in ("allowed", "leashed_only"), (d, s.activity_id)
+
+
+# --- 検証ツール（chokai_knowledge/tools/validate_data.py）を同じテストで回す ---
+
+
+def _validator():
+    pytest.importorskip("jsonschema")
+    import importlib.util
+
+    path = get_settings().knowledge_data_dir.parent / "tools" / "validate_data.py"
+    spec = importlib.util.spec_from_file_location("validate_data", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_validate_data_tool_passes(monkeypatch, capsys):
+    """スキーマ（マスタ5種＋体験）・ID の重複・参照・出典ID がすべて通る（make validate と同じ）。"""
+    mod = _validator()
+    monkeypatch.setattr("sys.argv", ["validate_data.py", "--today", "2026-10-12"])
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 0, out
+    assert "activities=76" in out
+
+
+def test_validate_data_tool_catches_schema_and_reference_errors(tmp_path, monkeypatch, capsys):
+    mod = _validator()
+    dst = _copy_data(tmp_path)
+    p = dst / "activities_seed.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    a = next(x for x in data["activities"] if x["id"] == "ACT-0307")
+    a["open_windows"][0]["basis"] = "guessed"  # スキーマ違反
+    a["gating_rule_ids"].append("GATE-NOPE-1")  # 参照切れ
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(mod, "DATA", dst)
+    monkeypatch.setattr("sys.argv", ["validate_data.py", "--today", "2026-10-12"])
+    assert mod.main() == 1
+    out = capsys.readouterr().out
+    assert "ACT-0307" in out and "guessed" in out
+    assert "GATE-NOPE-1" in out
+
+
+# --- 海水浴場の期間（2026-10-12 に公式で再確認） ---
+
+
+def test_beach_swimming_windows_match_official_pages():
+    """象潟は遊泳期間 7/18〜8/16（8/16 で終了＝実績）。7/1〜8/31 はキャンプ場の期間で遊泳ではない。"""
+    acts = {a["id"]: a for a in _raw("activities_seed.json")["activities"]}
+    expect = {"ACT-0306": ("2026-07-17", "2026-08-16"), "ACT-0307": ("2026-07-18", "2026-08-16"),
+              "ACT-0308": ("2026-07-18", "2026-08-16")}
+    for aid, (s, e) in expect.items():
+        (w,) = acts[aid]["open_windows"]
+        assert (w["start"], w["end"]) == (s, e), aid
+        assert _cites(acts[aid], "open_windows"), aid
+    k = acts["ACT-0307"]
+    assert k["open_windows"][0]["basis"] == "actual"
+    assert "2026-07-26" in k["open_windows"][0]["exceptions"]
+    assert "別物" in k["notes"]  # キャンプ場の期間を遊泳期間として読ませない
+
+
+def test_kisakata_beach_is_out_after_the_season_ended():
+    from datetime import date
+
+    from app.usecases.planning.gates import season_check
+
+    a = get_planning_data().activities["ACT-0307"]
+    assert season_check(a, date(2026, 8, 16))[0] == "ok"
+    assert season_check(a, date(2026, 8, 20))[0] == "out"  # キャンプ場は開いていても泳げない
+    assert season_check(a, date(2026, 7, 26))[0] == "out"  # トライアスロンで終日遊泳不可
+
+
+# --- データの鮮度（起動時の警告と /health の data） ---
+
+
+def test_data_freshness_lists_expired_and_expiring_items():
+    from datetime import date
+
+    from app.crud.activity_store import data_freshness
+
+    d = get_planning_data()
+    f = data_freshness(d, date(2026, 10, 12))
+    assert f.checked_at == "2026-10-12"
+    expired, soon = set(f.ids("expired")), set(f.ids("expiring_soon"))
+    # 年の期間しか持たない体験で、期間が終わったもの（翌年の日程が未登録）
+    assert {"ACT-0307", "ACT-1101", "ACT-0204"} <= expired
+    # 例年の期間（year:null）を持つ体験は、年の期間が終わっても切れない
+    assert "ACT-0605" not in expired | soon and "ACT-1008" not in expired | soon
+    # 60日以内に年の期間が終わる（鉾立ビジターセンター 10/31、滝の小屋 10/12 当日）
+    assert {"ACT-0904", "ACT-1004", "ACT-1005", "ACT-1006"} <= soon
+    assert not expired & soon
+    # 有効期限 2027-03-31 は 60日以内に入った日から「間もなく」、過ぎたら「切れた」
+    f2 = data_freshness(d, date(2027, 2, 1))
+    assert "ACT-0605" in f2.ids("expiring_soon")
+    assert "ACT-0904" in f2.ids("expired")  # 年の期間（〜10/31）が先に切れている
+    f3 = data_freshness(d, date(2027, 4, 1))
+    assert {"ACT-0605", "ACT-0904"} <= set(f3.ids("expired"))
+    assert not set(f3.ids("expired")) & set(f3.ids("expiring_soon"))
+    reasons = {(i.id, i.kind) for i in f3.expired}
+    assert ("ACT-0605", "valid_until") in reasons
+
+
+def test_data_freshness_is_logged_at_startup(caplog):
+    import logging
+    from datetime import date
+
+    from app.crud.activity_store import log_data_freshness
+
+    with caplog.at_level(logging.WARNING, logger="app.crud.activity_store"):
+        log_data_freshness(get_planning_data(), date(2026, 10, 12))
+    text = caplog.text
+    assert "切れている" in text and "60日以内に切れる" in text
+    assert "ACT-0904" in text and "年の期間の終わり 2026-10-31" in text
