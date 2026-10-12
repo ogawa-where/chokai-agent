@@ -1,4 +1,4 @@
-"""GET /health — 死活＋インデックス状態＋vLLM 疎通（routers層 / 04編 §1）。"""
+"""GET /health — 死活＋インデックス状態＋vLLM 疎通＋データの鮮度（routers層 / 04編 §1）。"""
 from __future__ import annotations
 
 import logging
@@ -51,4 +51,17 @@ async def health(response: Response) -> dict:
     ok = ready and llm["reachable"]
     if not ok:  # 04編 §5: vLLM 不達ならヘルスは 503
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-    return {"status": "ok" if ok else "degraded", "index": index, "llm": llm}
+    return {"status": "ok" if ok else "degraded", "index": index, "llm": llm, "data": data_section()}
+
+
+def data_section() -> dict:
+    """体験データの鮮度（有効期限・年の期間が切れた／60日以内に切れる体験の ID）。死活には影響させない。
+
+    計算は1日1回（crud 層が日付ごとにキャッシュ）なので /health は軽いまま。
+    """
+    try:
+        f = startup.data_freshness()
+    except Exception as exc:  # noqa: BLE001 - 起動時の検査で止まるはずなので、ここでは要約だけ返す
+        logger.warning("データの鮮度を判定できない: %s", exc)
+        return {"error": type(exc).__name__}
+    return {"expiring_soon": f.ids("expiring_soon"), "expired": f.ids("expired"), "checked_at": f.checked_at}

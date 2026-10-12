@@ -337,3 +337,45 @@ def test_area_from_place_names(data):
     assert area_mention("鳥海山に登りたい", data) is None  # 地域にまたがる語では決めない
     assert area_mention("飛島以外で", data) is None
     assert area_mention("元滝と丸池様に行きたい", data) is None  # 2つの地域にまたがる
+
+
+@pytest.mark.parametrize("text, area", [
+    # ひらがな・表記ゆれ（ヶ／ケ／が、ノ／の、様／さま）
+    ("ししがはなを歩きたい", "kisakata_nakajimadai"),
+    ("獅子ケ鼻湿原でブナを見たい", "kisakata_nakajimadai"),
+    ("獅子が鼻に行きたい", "kisakata_nakajimadai"),
+    ("丸池さまを見に行きたい", "yuza"),
+    ("ほこだてで景色を見たい", "hokodate_blueline"),
+    ("滝ノ小屋に泊まりたい", "sakata_yunodai"),
+    ("キサカタでのんびり", "kisakata_nakajimadai"),
+    # 場所名・aliases.json の別称・見どころ
+    ("鉾立から少し歩きたい", "hokodate_blueline"),  # 「◯◯から」でもほかに地名が無ければ使う
+    ("祓川あたりで", "yashima_haraigawa"),
+    ("湯の台で紅葉を", "sakata_yunodai"),
+    ("吹浦の方で", "yuza"),
+    ("象潟の方で", "kisakata_nakajimadai"),
+    ("竹島潟でカヌー", "nikaho_north"),
+    ("あがりこ大王を見たい", "kisakata_nakajimadai"),
+    ("鳥海山荘の近くで", "sakata_yunodai"),
+    # 長い語が先（象潟口は鉾立。中の「象潟」は数えない）
+    ("象潟口から登りたい", "hokodate_blueline"),
+    # 市町村名は弱い：ほかの地名があればそちら、無ければ市町村の地域
+    ("遊佐町でのんびりしたい", "yuza"),
+    ("酒田市で過ごしたい", "sakata_yunodai"),
+    ("酒田から飛島へ渡りたい", "tobishima"),
+    ("由利本荘市の天寿酒造へ", "yashima_haraigawa"),  # 「由利本荘」の中の「本荘」は数えない
+    ("象潟から鉾立へ", "hokodate_blueline"),  # 出発地より行き先
+    # 決めない
+    ("にかほ市で遊びたい", None),  # 3つの地域にまたがる
+    ("由利本荘でカヌー", None),  # 2つの地域にまたがる
+    ("象潟は避けて", None),
+    ("鉾立以外で", None),
+    ("ふくらはぎが痛いので楽に", None),
+    ("ゆらりと過ごしたい", None),
+    ("大物忌神社に行きたい", None),  # 吹浦・蕨岡・山頂にまたがる
+    ("鉾立と丸池さま", None),
+])
+def test_area_mention_phrasings(data, text, area):
+    from app.usecases.plan_day import area_mention
+
+    assert area_mention(text, data) == area

@@ -20,7 +20,7 @@ HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
              models--BAAI--bge-m3
 
 .PHONY: help up down restart ps logs logs-vllm logs-backend logs-frontend build \
-        doctor test test-backend test-frontend eval index \
+        doctor test test-backend test-frontend validate eval index \
         dev-vllm dev-backend dev-frontend
 
 help: ## ターゲット一覧を表示する
@@ -116,6 +116,10 @@ test-backend: ## backend の pytest（-m 'not slow'）
 
 test-frontend: ## frontend の vitest
 	cd frontend && npm test
+
+validate: ## chokai_knowledge/data をスキーマと参照で検証する（鮮度の警告つき。TODAY=YYYY-MM-DD で基準日）
+	@test -x backend/.venv/bin/python || { echo "backend/.venv が無い。cd backend && uv sync を先に実行する"; exit 1; }
+	backend/.venv/bin/python chokai_knowledge/tools/validate_data.py $(if $(TODAY),--today $(TODAY),)
 
 eval: ## E2E評価を実行する（例: make eval RUN=v8。vLLM はコンテナのものを使う）
 	@test -n "$(RUN)" || { echo "使い方: make eval RUN=<ラン名>"; exit 1; }

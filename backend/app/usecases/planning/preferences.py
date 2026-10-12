@@ -4,6 +4,8 @@
   チップ「もっと◯◯を」・前提の1行で関心を選ぶ  v=+2, w=W_CHIP=1（confirmed。E3 で {1,2,4} から決めた）
   「外す」＋興味がない                          主タグに v=−1, w=1（confirmed）
   「◯◯は外して」                                avoid=true（confirmed）
+  チップ「◯◯を中心に」（好みを同じ地域で組めない日） ◯◯に v=+2, w=W_CHIP、ほかの好みを1段下げる
+                                                （mean を FOCUS_LOWERED に。好みの数え方 LIKED_MIN を下回る）
 変化の1行は状態の差分からコードが作る（LLM は作らない：17編 §3.5）。
 """
 from __future__ import annotations
@@ -12,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date as Date
 
 from app.schemas.plan import Dismissed, HistoryEntry, Interest, PlanAction, PlanState
+from app.usecases.planning.assemble import LIKED_MIN
 from app.usecases.planning.context import EFFORT_LABELS, SLOT_LABELS
 from app.usecases.planning.dates import md_label, parse_date_text
 
@@ -19,6 +22,9 @@ from app.usecases.planning.dates import md_label, parse_date_text
 # 4 は 1.40。「チップでは湿原を選んだが実際は神社」型が早く直る分が、好きな関心の中で1件ずつ外す人の遅れを上回った
 W_CHIP = 1.0
 W_REACTION = 1.0
+# 「◯◯を中心に」で、ほかの好みを下げる先。LIKED_MIN（好みとして網羅を数える）を下回るが、関心としては残る
+# （0 より上なので、空いた枠では引き続き点が上がる）。好みから「1段」外す、という意味で 0.5
+FOCUS_LOWERED = LIKED_MIN - 0.5
 EFFORT_ORDER = ("easy", "normal", "hard")
 HISTORY_MAX = 20
 YOUNGEST_LABELS = {
@@ -192,6 +198,23 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
             if st.interests[tag].avoid:
                 st.interests[tag] = st.interests[tag].model_copy(update={"avoid": False})
             res.change_note = f"{labels[tag]}を多めにしました"
+        elif cid.startswith("focus:"):
+            # 好みを同じ地域で一緒に組めない日に、どれを中心にするかを選ぶ（render.chips が出す）。利用者の明示の
+            # 選択なので confirmed の値を動かしてよい（E5：confirmed は明示の操作でだけ変わる）
+            tag = cid[6:]
+            if tag not in labels:
+                raise ActionError(f"関心が不正です: {tag}")
+            observe(st, tag, 2.0, W_CHIP)
+            if st.interests[tag].avoid:
+                st.interests[tag] = st.interests[tag].model_copy(update={"avoid": False})
+            lowered = [t for t, i in st.interests.items()
+                       if t != tag and not i.avoid and i.mean >= LIKED_MIN]
+            for t in lowered:
+                st.interests[t] = st.interests[t].model_copy(update={"mean": FOCUS_LOWERED, "status": "confirmed"})
+            rest = "・".join(labels[t] for t in lowered)
+            res.change_note = f"{labels[tag]}を中心にしました" + (f"（{rest}は控えめに）" if rest else "")
+            _push_history(st, "chip", cid, None, "; ".join([f"{tag} +2", *(f"{t} → {FOCUS_LOWERED}" for t in lowered)]))
+            return res
         elif cid.startswith("avoid:"):
             tag = cid[6:]
             if tag not in labels:

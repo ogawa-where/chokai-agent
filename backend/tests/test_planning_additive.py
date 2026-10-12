@@ -99,3 +99,94 @@ def test_note_when_liked_tags_cannot_be_combined():
     tags = {s.interest_label for s in p.slots if s.kind == "activity"}
     both = {"湿原・森・花", "歴史・信仰・祭り"} <= tags
     assert both or any("一緒に組める体験がありませんでした" in n for n in p.notes)
+
+
+# --- 「◯◯を中心に」のチップ（好みを同じ地域で一緒に組めない日） ---
+
+
+def _uncombinable(tags, d=None):
+    from datetime import date as _D
+
+    from app.usecases.planning.engine import plan as _plan
+    from app.usecases.planning.preferences import observe
+    from planning_fakes import NOW as _NOW, fair as _fair, state as _state
+
+    d = d or _D(2026, 10, 17)
+    st = _state(d)
+    for t in tags:
+        observe(st, t, 2, 1, status="confirmed")
+    return d, _plan(st, _NOW, _fair(d))
+
+
+def test_focus_chips_offered_when_liked_tags_cannot_be_combined():
+    _, p = _uncombinable(("wetland_forest", "faith_history"))
+    note = next(n for n in p.notes if "一緒に組める体験がありませんでした" in n)
+    ids = [c.id for c in p.chips]
+    assert {"focus:wetland_forest", "focus:faith_history"} <= set(ids)
+    labels = {c.id: c.label for c in p.chips}
+    assert labels["focus:wetland_forest"] == "湿原・森・花を中心に"
+    assert "「湿原・森・花を中心に」" in note and "「歴史・信仰・祭りを中心に」" in note
+    # 注記が名指しする「ほかの地域で」も4つの上限で落ちない
+    if "ほかの地域で" in note:
+        assert "other_area" in ids
+    assert len(ids) <= 4
+
+
+def test_focus_chips_include_the_tag_that_was_left_out():
+    """好みが3つでも、入らなかった関心を中心に選べる。"""
+    from datetime import date as _D
+
+    _, p = _uncombinable(("onsen", "snow", "faith_history"), _D(2026, 10, 18))
+    note = next(n for n in p.notes if "一緒に組める体験がありませんでした" in n)
+    missing_label = note.split("は、")[0]
+    focus = [c for c in p.chips if c.id.startswith("focus:")]
+    assert len(focus) == 2
+    assert any(c.label == f"{missing_label}を中心に" for c in focus)
+
+
+def test_no_focus_chips_when_liked_tags_combine():
+    from datetime import date as _D
+
+    _, p = _uncombinable(("wetland_forest", "water"), _D(2026, 10, 18))
+    assert not any("一緒に組める" in n for n in p.notes)
+    assert not any(c.id.startswith("focus:") for c in p.chips)
+
+
+def test_focus_chip_makes_the_tag_dominant_and_lowers_the_other():
+    from app.schemas.plan import PlanAction
+    from app.usecases.planning.assemble import LIKED_MIN
+    from app.usecases.planning.engine import plan as _plan
+    from planning_fakes import NOW as _NOW, fair as _fair
+
+    d, p = _uncombinable(("wetland_forest", "faith_history"))
+    p2 = _plan(p.plan_state, _NOW, _fair(d), PlanAction(kind="chip", chip_id="focus:faith_history"))
+    it = p2.plan_state.interests
+    assert it["faith_history"].mean == 2.0 and it["faith_history"].status == "confirmed"
+    assert 0 < it["wetland_forest"].mean < LIKED_MIN and it["wetland_forest"].status == "confirmed"
+    assert p2.change_note.startswith("歴史・信仰・祭りを中心にしました（湿原・森・花は控えめに）")
+    labels = [s.interest_label for s in p2.slots if s.kind == "activity"]
+    assert "歴史・信仰・祭り" in labels
+    assert not any("一緒に組める" in n for n in p2.notes)  # 好みが1つになったので注記は出ない
+    assert p2.plan_state.history[-1].target == "focus:faith_history"
+    assert "wetland_forest" in p2.plan_state.history[-1].change
+
+
+def test_focus_chip_rejects_unknown_tag_and_clears_avoid():
+    from datetime import date as _D
+
+    from app.crud.activity_store import get_planning_data
+    from app.schemas.plan import Interest, PlanAction
+    from app.usecases.planning.preferences import ActionError, apply_action
+    from planning_fakes import state as _state
+
+    data = get_planning_data()
+    st = _state(_D(2026, 10, 17))
+    st.interests["water"] = Interest(mean=0.0, n=1.0, status="confirmed", avoid=True)
+    st.interests["food"] = Interest(mean=2.0, n=1.0, status="confirmed", avoid=True)  # 外した関心は下げない
+    kw = dict(today=_D(2026, 10, 11), data=data, current_area=None, current_slots={})
+    with pytest.raises(ActionError):
+        apply_action(st, PlanAction(kind="chip", chip_id="focus:nope"), **kw)
+    r = apply_action(st, PlanAction(kind="chip", chip_id="focus:water"), **kw)
+    assert r.state.interests["water"].avoid is False and r.state.interests["water"].mean > 0
+    assert r.state.interests["food"].mean == 2.0
+    assert st.interests["water"].avoid is True  # 元の状態は変えない

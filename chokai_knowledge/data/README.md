@@ -254,7 +254,7 @@ RTE-0002 は吹浦口（大平）のために予約しています。
 
 ```bash
 cd chokai_knowledge
-python3 tools/validate_data.py            # スキーマ・ID重複・参照・出典ID・鮮度（要 jsonschema）
+python3 tools/validate_data.py            # スキーマ・ID重複・参照・出典ID・鮮度（要 jsonschema。リポジトリ直下で make validate でも可）
 python3 tools/render_data_views.py        # 15編のデータ表示ブロックを再生成（--check で差分検出）
 python3 tools/check_knowledge.py          # HANDOVER 5章の実測値＋T3/T4の完了条件
 ```
