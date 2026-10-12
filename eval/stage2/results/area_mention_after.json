@@ -1,0 +1,28 @@
+{
+ "n": 119,
+ "accuracy": 1.0,
+ "precision_decided": 1.0,
+ "recall_decided": 1.0,
+ "wrong_area": 0,
+ "by_kind": {
+  "abbrev": "1/1",
+  "ambiguous": "8/8",
+  "common_word": "3/3",
+  "generic": "5/5",
+  "kana": "18/18",
+  "landmark": "11/11",
+  "michinoeki": "5/5",
+  "mixed": "1/1",
+  "negation": "1/1",
+  "origin": "5/5",
+  "outside": "2/2",
+  "place": "8/8",
+  "reading": "1/1",
+  "road": "2/2",
+  "site": "30/30",
+  "station": "8/8",
+  "trailhead": "5/5",
+  "variant": "5/5"
+ },
+ "errors": []
+}

@@ -130,6 +130,27 @@ def test_gate_wx_7_heat_only_in_the_afternoon():
     assert "GATE-WX-7" not in notice_ids(e)
 
 
+def test_gate_wx_7_thresholds_follow_the_wbgt_guideline():
+    """気温の参考値（環境省 熱中症予防情報サイト・運動に関する指針）: 31℃以上＝暑さ指数28以上（厳重警戒）、
+    35℃以上＝暑さ指数31以上（運動は原則中止）。30℃（警戒）は付けない。"""
+    day = AUG
+    rule = D.rules["GATE-WX-7"]
+    assert rule.params["tmax_c"] == 31 and rule.params["tmax_c_danger"] == 35
+
+    def heat(temp):
+        e = ev("ACT-0214", day, fair(day, temp=temp))  # 丸池様（foothill・屋外）
+        return [h for h in e.placements[(2, 1)] if h.rule.id == "GATE-WX-7"]
+
+    assert heat(30.9) == []
+    (h,) = heat(31.0)
+    assert h.what is None and h.do is None  # 定型文のまま
+    (h,) = heat(34.9)
+    assert h.what is None
+    (h,) = heat(35.0)
+    assert "35℃以上" in h.what and "屋内" in h.do and "原則中止" in h.why
+    assert h.rule.level == "caution"
+
+
 def test_rain_mode_keeps_w0_w1_and_w2_l1_only():
     day = AUG
     assert blocked_by(ev("ACT-0205", day, rain(day), rain_mode=True)) == "PLAN-RAIN-MODE"  # W2・L2
@@ -212,6 +233,22 @@ def test_season_typical_boundary_is_excluded_with_text():
     assert season_check(a, Date(2027, 11, 10))[0] == "out"
     e = ev("ACT-0205", Date(2026, 11, 25))  # 例年 5/1〜11/30 の終わり際
     assert blocked_by(e) == "PLAN-SEASON-EDGE" and "11月30日ごろまで" in e.block.what
+
+
+def test_season_typical_edge_is_ten_days():
+    """境目の幅は10日（§4.4。09編の年度の値と例年の値のずれは遅れる側で最大7日、旬の表記の幅10日を覆う）。"""
+    from app.usecases.planning.gates import TYPICAL_EDGE_DAYS
+
+    assert TYPICAL_EDGE_DAYS == 10
+    a = D.activities["ACT-0101"]  # 例年 7/1〜10/10
+    assert season_check(a, Date(2027, 7, 10))[0] == "edge"
+    assert season_check(a, Date(2027, 7, 11))[0] == "ok"
+    assert season_check(a, Date(2027, 9, 30))[0] == "ok"
+    assert season_check(a, Date(2027, 10, 1))[0] == "edge"
+    # ブルーライン（例年 4/21〜）: 直近5年の全線開通 4/24〜4/28 は境目の中（2027 は年度の値が無い）
+    bl = D.activities["ACT-0605"]
+    assert season_check(bl, Date(2027, 4, 28))[0] == "edge"
+    assert season_check(bl, Date(2027, 5, 1))[0] == "ok"
 
 
 def test_season_dated_window_overrides_typical_and_unknown_year():

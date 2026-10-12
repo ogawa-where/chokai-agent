@@ -467,14 +467,22 @@ def forecast_for(ctx: WeatherContext, pref_code: str, day: Date) -> DayForecast 
     return next((f for f in ctx.forecasts.get(pref_code, []) if f.date == day), None)
 
 
+# 曇り（2xx）の日を雨の予報とみなす降水確率（%）。気象庁の降水確率は「所定の時間内に1mm以上の降水のある
+# 確率（予報区内の地点確率の平均）」（予報用語「予報の基礎資料に関する用語」）。50%は「降る方が降らないより
+# 確からしい」境目。3日予報の6時間ごとの最大を日の値にしている（parse_forecast）。取得した予報（秋田・山形、
+# 2026-10-11 17時・10-12 11時の発表、32日分）では、曇り（200）は40%、曇り一時雨（202）は50%、曇り時々雨
+# （203）は70〜80%で、50%は天気の文に雨のある曇りの日とない曇りの日をちょうど分けた（docs/21 §19）
+RAIN_POP_CLOUDY = 50
+
+
 def is_rainy(day: DayForecast | None) -> bool:
-    """雨の予報か［仮説］: 天気コードが雨・雪（3xx・4xx）、または曇り（2xx）で降水確率50%以上。"""
+    """雨の予報か: 天気コードが雨・雪（3xx・4xx）、または曇り（2xx）で降水確率 RAIN_POP_CLOUDY% 以上。"""
     if day is None or not day.weather_code:
         return False
     head = day.weather_code[0]
     if head in ("3", "4"):
         return True
-    return head == "2" and day.pop is not None and day.pop >= 50
+    return head == "2" and day.pop is not None and day.pop >= RAIN_POP_CLOUDY
 
 
 def warnings_for(ctx: WeatherContext, municipality: str) -> list[WarningItem]:

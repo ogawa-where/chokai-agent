@@ -298,7 +298,23 @@ _AREA_LANDMARKS = {
     "蚶満寺": "SITE-0008",  # 象潟・九十九島（04編）
     "鳥海湖": "SITE-0005",  # 御浜の脇（04編）
     "大平山荘": "SITE-0058", "鳥海山荘": "SITE-0030", "河原宿小屋": "SITE-0057",  # 10編・facilities.json
+    "花立": "SITE-0025",  # 花立牧場・花立ゲート（09編 3.2）
+    "杉沢比山": "SITE-0038",  # 杉沢熊野神社で奉納（09編 8.2）
+    "イヌワシみらい館": "SITE-0043", "ハーブワールド": "SITE-0034",  # 場所名の中の短い呼び方
+    "勝浦港": "SITE-0028",  # 飛島の港（09編 5.2）
+    "胴腹": "SITE-0015",  # 「胴腹の滝」とも書く
+    "南由利原": "SITE-0022",  # 南由利原青少年旅行村（矢島の場所。「由利原」だけでは決めない）
+    "十里塚": "SITE-0026",  # 十里塚海水浴場（遊佐町。09編 6.3）
+    "鳥海高原ライン": "SITE-0030",  # 湯ノ台口への県道368号（09編 3.2）
+    # 駅（JR羽越本線・由利高原鉄道）。駅の市町村の地域が1つに決まるものだけ。酒田駅は出発地が多いので弱い語（下）
+    "象潟駅": "SITE-0008", "金浦駅": "SITE-0023", "仁賀保駅": "SITE-0020", "遊佐駅": "SITE-0054",
+    "吹浦駅": "SITE-0058", "矢島駅": "SITE-0053", "羽後本荘駅": "SITE-0051", "西目駅": "SITE-0051",
+    # 道の駅（場所に無いもの。所在地の地域の場所で引く）
+    "鳥海ふらっと": "SITE-0016", "道の駅鳥海": "SITE-0016",  # 道の駅鳥海「ふらっと」（遊佐町吹浦）
+    "鳥海郷": "SITE-0011", "清水の里": "SITE-0011", "道の駅鳥海郷": "SITE-0011",  # 道の駅「清水の里・鳥海郷」（由利本荘市鳥海町）
 }
+# 地域を決めない語（覆いだけ）。「由利原」は地域名（本荘・西目・由利原）にも、矢島の場所（南由利原青少年旅行村）にも出る
+_AREA_AMBIGUOUS = ("由利原",)
 # ひらがなの読み（「ししがはな」「ほこだて」と書く人がいる）。ナレッジにある読み（ししがはな・きさかた・
 # もとたき・なそのしらたき・でつぼ）と、地名の一般的な読み。ふつうの言葉と紛れる読みは入れない
 # （ふくら＝「ふくらはぎ」、ゆらり＝「ゆらりと」、やじま＝「おやじまで」）
@@ -308,16 +324,32 @@ _AREA_READINGS = {
     "ゆのだい": "湯ノ台", "とびしま": "飛島", "まるいけさま": "丸池様", "ほったい": "法体",
     "ひゃくたく": "百宅", "かまいそ": "釜磯", "にしはま": "西浜", "にかほこうげん": "仁賀保高原",
     "くじゅうくしま": "九十九島", "ちょうかいこ": "鳥海湖", "たきのこや": "滝の小屋", "ちゅうじまだい": "中島台",
+    "なかじまだい": "中島台", "まるいけ": "丸池様", "くわのきだい": "桑ノ木台", "このうら": "金浦",
+    "ゆのだいぐち": "湯ノ台口",
+}
+# 市町村のかなの読み。「ゆざ」だけは短く紛れるので駅・町の形だけ。「さかた」は「きさかた」の中に出るので入れない
+_AREA_MUNICIPALITY_READINGS = {"ゆざまち": "遊佐町", "ゆざえき": "遊佐駅"}
+# かなとの混ぜ書き（「シシガ鼻」「なその白滝」「まるいけ様」）のための、漢字の部分の読み。発話と語の両方を
+# この表でかなにしてから照合する（漢字のままで地名が1つも当たらなかったときだけ）。ほかの地名と紛れる読み
+# （仁賀保＝にかほ市と同じ）は入れない
+_KANJI_READINGS = {
+    "獅子": "しし", "鼻": "はな", "奈曽": "なそ", "白滝": "しらたき", "丸池": "まるいけ", "様": "さま",
+    "象潟": "きさかた", "鉾立": "ほこだて", "祓川": "はらいがわ", "法体": "ほったい", "百宅": "ひゃくたく",
+    "飛島": "とびしま", "湯の台": "ゆのだい", "中島台": "ちゅうじまだい", "元滝": "もとたき", "桑の木台": "くわのきだい",
+    "金浦": "このうら", "釜磯": "かまいそ", "西浜": "にしはま", "九十九島": "くじゅうくしま", "鳥海湖": "ちょうかいこ",
+    "滝の小屋": "たきのこや", "出つぼ": "でつぼ", "湿原": "しつげん", "伏流水": "ふくりゅうすい",
 }
 # 市町村名。1つの地域にしか場所が無い市町村だけ地域を持つ（弱い語：ほかの地名があればそちらを採る）。
 # にかほ市（象潟・中島台／仁賀保・金浦／鉾立）と由利本荘市（本荘・由利原／矢島・祓川）は地域が決まらないので
 # None（地域は決めないが、中の「本荘」などの短い語に拾わせないための覆いになる）
 _AREA_MUNICIPALITIES = {
-    "遊佐町": "yuza", "遊佐": "yuza", "酒田市": "sakata_yunodai", "酒田": "sakata_yunodai",
+    "遊佐町": "yuza", "遊佐": "yuza", "酒田市": "sakata_yunodai", "酒田": "sakata_yunodai", "酒田駅": "sakata_yunodai",
     "にかほ市": None, "にかほ": None, "由利本荘市": None, "由利本荘": None,
 }
 _AREA_ORIGIN = ("から", "発", "駅から")  # 「酒田から」は出発地。ほかの地名があればそちらを採る
 _AREA_NEGATION = ("以外", "は除", "を除", "じゃな", "ではな", "はやめ", "は避け", "を避け")
+# 「象潟か遊佐で」「遊佐と象潟」: 並べた地名は市町村名でも弱くしない（並べたら決めない）
+_AREA_LIST = ("か", "と", "や", "または", "あるいは")
 
 
 def _fold(s: str) -> str:
@@ -397,10 +429,42 @@ def _build_area_terms(data) -> dict[str, _AreaTerm]:
     for name, area in _AREA_MUNICIPALITIES.items():
         if area is None or area in data.areas:
             terms[_fold(name)] = _AreaTerm(area, True)  # 場所名から来た「遊佐」「酒田」も弱い語に置き換える
+    for reading, word in _AREA_MUNICIPALITY_READINGS.items():
+        t = terms.get(_fold(word))
+        if t is not None:
+            terms.setdefault(reading, t)
+    for w in _AREA_AMBIGUOUS:
+        terms[_fold(w)] = _AreaTerm(None, False)
     return terms
 
 
+def _kana(s: str) -> str:
+    """_fold 済みの文字列の、_KANJI_READINGS の漢字をかなにする（長い語から）。"""
+    for k in _KANJI_READINGS_FOLDED:
+        s = s.replace(k, _KANJI_READINGS_FOLDED[k])
+    return s
+
+
+_KANA_TERMS_CACHE: dict[int, tuple[object, dict[str, _AreaTerm]]] = {}
+
+
+def _kana_terms(data) -> dict[str, _AreaTerm]:
+    """照合用の語をかなにした表。かなにして2つ以上の地域に出る語・短すぎる語は使わない。"""
+    hit = _KANA_TERMS_CACHE.get(id(data))
+    if hit is None or hit[0] is not data:
+        seen: dict[str, set] = {}
+        for w, t in _area_terms(data).items():
+            k = _kana(w)
+            if len(k) >= 3:
+                seen.setdefault(k, set()).add(t)
+        hit = (data, {k: next(iter(v)) for k, v in seen.items() if len(v) == 1})
+        _KANA_TERMS_CACHE.clear()
+        _KANA_TERMS_CACHE[id(data)] = hit
+    return hit[1]
+
+
 _GENERIC_FOLDED = {_fold(w) for w in _AREA_GENERIC}
+_KANJI_READINGS_FOLDED = dict(sorted(((_fold(k), v) for k, v in _KANJI_READINGS.items()), key=lambda kv: -len(kv[0])))
 
 
 def area_mention(user_text: str, data) -> str | None:
@@ -412,8 +476,16 @@ def area_mention(user_text: str, data) -> str | None:
     - 市町村名と「◯◯から」（出発地）は弱い：ほかの地名が無いときだけ使う（「酒田から飛島へ」は飛島）
     """
     t = _fold(user_text)
+    hits, any_term = _area_hits(t, _area_terms(data))
+    if not any_term:  # 漢字のままで地名が1つも無ければ、かなにして照合する（「シシガ鼻」「なその白滝」）
+        hits, _ = _area_hits(_kana(t), _kana_terms(data))
+    return next(iter(hits)) if len(hits) == 1 else None
+
+
+def _area_hits(t: str, terms: dict[str, _AreaTerm]) -> tuple[set[str], bool]:
+    """(決まった地域の集合（強い語、無ければ弱い語）, 何かの語に当たったか)。"""
     found: list[tuple[int, int, _AreaTerm]] = []
-    for w, term in _area_terms(data).items():
+    for w, term in terms.items():
         i = t.find(w)
         while i >= 0:
             found.append((i, i + len(w), term))
@@ -421,6 +493,7 @@ def area_mention(user_text: str, data) -> str | None:
     taken: list[tuple[int, int]] = []
     strong: set[str] = set()
     weak: set[str] = set()
+    ends = {j for _, j, _ in found}
     for i, j, term in sorted(found, key=lambda x: (x[0] - x[1], x[0])):  # 長い語から
         if any(i < b and a < j for a, b in taken):
             continue
@@ -428,9 +501,12 @@ def area_mention(user_text: str, data) -> str | None:
         after = t[j: j + 4]
         if term.area is None or after.startswith(_AREA_NEGATION):
             continue
-        (weak if term.weak or after.startswith(_AREA_ORIGIN) else strong).add(term.area)
-    hits = strong or weak
-    return next(iter(hits)) if len(hits) == 1 else None
+        origin = after.startswith(_AREA_ORIGIN)
+        # 前の並べ方は、その前が地名で終わるときだけ（「子どもと遊佐で」の「と」は並べ方ではない）
+        listed = not origin and (after.startswith(_AREA_LIST) or any(
+            t[:i].endswith(c) and i - len(c) in ends for c in _AREA_LIST))
+        (weak if (term.weak and not listed) or origin else strong).add(term.area)
+    return strong or weak, bool(found)
 
 
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data) -> Applied:
