@@ -82,13 +82,18 @@ class Caveat:
     note: str | None = None  # 随時情報（クマの警報・注意報）
     source: str = ""
 
-    def text(self) -> str:
+    def text(self, lang: str = "ja") -> str:
+        """規則の文（言い換えない）。lang="en"（日本語でない発話のターン）は確認先の書き方だけ英語にする。"""
         parts = [f"{self.what.rstrip('。')}。", f"{self.do.rstrip('。')}。"]
         if self.note:
             parts.append(f"{self.note.rstrip('。')}。")
         body = "".join(parts)
         if self.link_url:
-            body += f"（確認先: {self.link_label or ''} {self.link_url}）".replace("（確認先:  ", "（確認先: ")
+            label = (self.link_label or "").strip()
+            if lang == "en":
+                body += f" (Check: {label + ' ' if label else ''}{self.link_url})"
+            else:
+                body += f"（確認先: {label + ' ' if label else ''}{self.link_url}）"
         return body
 
 
@@ -436,6 +441,13 @@ def required_caveats(question: str, answer: str, now: datetime, data) -> list[Ca
     return out
 
 
-def render_caveats(caveats: list[Caveat]) -> str:
-    """答えの末尾に足す短い注意のまとまり（1件1行）。無ければ空文字。"""
-    return "\n".join(f"【注意】{c.text()}" for c in caveats)
+CAVEAT_HEADER = {"ja": "【注意】", "en": "Caution: "}
+
+
+def render_caveats(caveats: list[Caveat], lang: str = "ja") -> str:
+    """答えの末尾に足す短い注意のまとまり（1件1行）。無ければ空文字。
+
+    lang="en"（日本語でない発話のターン）は見出しを "Caution: " にする（規則の文は日本語のまま）。
+    """
+    header = CAVEAT_HEADER.get(lang, CAVEAT_HEADER["ja"])
+    return "\n".join(f"{header}{c.text(lang)}" for c in caveats)

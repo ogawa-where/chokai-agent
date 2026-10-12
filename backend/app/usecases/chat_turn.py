@@ -83,6 +83,9 @@ from app.usecases.answer_check import (
     tidy,
 )
 from app.usecases import plan_day as plan_day_module
+from app.usecases.caveats import render_caveats, required_caveats
+from app.usecases.contact_check import fix_contacts
+from app.usecases.lang import EN, JA, answer_language, language_block
 from app.usecases.placeless import (
     PRESEARCH_TOP_K,
     PlacelessHint,
@@ -136,12 +139,27 @@ NO_GROUNDED_ANSWER = (
     "申し訳ありません、ナレッジで確かめられた内容だけでお答えを作れませんでした。"
     "聞き方を変えて、もう一度質問してください。"
 )
+# 日本語でない発話のターン（lang.py）で使う英語版
+EMPTY_ANSWER_EN = (
+    "Sorry, I could not put together an answer. Please ask your question again. "
+    "For anything related to safety (whether you may enter, bears, weather, the volcano), follow on-site signs, "
+    "staff instructions and the latest official announcements."
+)
+NO_GROUNDED_ANSWER_EN = (
+    "Sorry, I could not write an answer using only what I could confirm in the knowledge base. "
+    "Please try rephrasing your question."
+)
+BUDGET_INSTRUCTION_EN = (
+    "No more searches are possible. Answer in the user's language using only the tool results so far, "
+    "with citations (編名 > 見出し). Say plainly what could not be confirmed in the knowledge base; "
+    "do not fill gaps with guesses."
+)
 # 21編 §17: 照合に落ちた本文の書き直し（LLM 1回。温度0・短い出力枠）
 REWRITE_INSTRUCTION = (
     "あなたは観光案内の回答の校正係です。下の「回答文」を、「指摘」の箇所だけ直して書き直してください。"
     "指摘の無い文と出典の表記はそのまま残す。新しい事実・数値・電話番号・施設名を足さない。"
     "言い切りは「〜と記載されています」の形にし、一次情報での確認を促す。削るよう指摘された記述は削る。"
-    "書き直した回答文だけを出力する（前置きや説明は書かない）。"
+    "回答文と同じ言語で書く。書き直した回答文だけを出力する（前置きや説明は書かない）。"
 )
 POST_PLAN_INSTRUCTION = (
     "これ以上の検索はできません。プランの説明は画面に表示済みなので書かないでください。"
@@ -311,7 +329,8 @@ def build_graph(
         hint = conf.get("placeless")
         place_hint = (hint.block(presearched=bool(state.get("presearched")), may_search=may_search)
                       if hint is not None else None)
-        extra = [b for b in (conf.get("plan_block"), place_hint) if b]
+        # 日本語でない発話のターンは、答えの言語と地名の英語表記の指示を最後に（lang.py）
+        extra = [b for b in (conf.get("plan_block"), place_hint, conf.get("lang_block")) if b]
         return "\n\n".join([system_prompt, *extra])
 
     async def agent(state: TurnState, config: RunnableConfig) -> dict:
@@ -391,8 +410,9 @@ def build_graph(
             "presearched": True,
         }
 
-    async def force_answer(state: TurnState) -> dict:
+    async def force_answer(state: TurnState, config: RunnableConfig) -> dict:
         """予算枯渇。保留中のツール呼び出しを未実行として閉じ、回答を指示する。"""
+        conf = (config.get("configurable") or {}) if config else {}
         last = state["messages"][-1]
         out: list[BaseMessage] = [
             ToolMessage(
@@ -400,7 +420,7 @@ def build_graph(
             )
             for call in getattr(last, "tool_calls", [])
         ]
-        out.append(HumanMessage(content=BUDGET_INSTRUCTION))
+        out.append(HumanMessage(content=budget_instruction(conf.get("lang", JA))))
         return {"messages": out, "forced": True}
 
     async def run_tools(state: TurnState, config: RunnableConfig) -> dict:
@@ -516,6 +536,10 @@ def build_graph(
                                 {"agent": "agent", END: END})
     graph.add_edge("force_answer", "agent")
     return graph.compile()
+
+
+def budget_instruction(lang: str = JA) -> str:
+    return BUDGET_INSTRUCTION_EN if lang == EN else BUDGET_INSTRUCTION
 
 
 def initial_state(messages: Iterable[Any], presearch_queries: Sequence[str] = ()) -> TurnState:
@@ -996,7 +1020,7 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
 
 
 async def regenerate_with(state_messages: Sequence[Any], rc: _Recheck, llm, settings: Settings,
-                          plan_block: str | None = None) -> str:
+                          plan_block: str | None = None, lang_block: str | None = None) -> str:
     """これまでのツール結果＋裏取りの結果で、回答を1回だけ書き直す（ツール無し）。失敗・空は ""。"""
     msgs = [m for m in state_messages if not isinstance(m, SystemMessage)]
     while msgs and isinstance(msgs[-1], AIMessage) and not getattr(msgs[-1], "tool_calls", None):
@@ -1005,7 +1029,7 @@ async def regenerate_with(state_messages: Sequence[Any], rc: _Recheck, llm, sett
     for call, out in zip(rc.calls, rc.outputs):
         msgs.append(ToolMessage(content=out, tool_call_id=call["id"], name=call["name"]))
     msgs.append(HumanMessage(content=RECHECK_INSTRUCTION))
-    system = "\n\n".join([SYSTEM_PROMPT, *([plan_block] if plan_block else [])])
+    system = "\n\n".join([SYSTEM_PROMPT, *[b for b in (plan_block, lang_block) if b]])
     try:
         model = llm if llm is not None else build_llm(settings)
         reply = await model.ainvoke([SystemMessage(content=system), *msgs])
@@ -1047,6 +1071,14 @@ async def stream_chat_turn(
     if plan_state is not None:
         turn.plan_state = plan_state
     turn.user_text = turn.user_text or _last_user_text(messages)
+    # 質問と同じ言語で答える（利用者の決定。lang.py）。日本語でなければ指示を足し、コードの文は英語版
+    lang = answer_language(turn.user_text)
+    lang_block = None
+    if lang == EN:
+        try:
+            lang_block = language_block(settings)
+        except Exception:  # noqa: BLE001 - 指示が作れなくても会話は続ける
+            logger.exception("言語の指示を作れなかった")
     plan_block = None
     if turn.plan_state is not None:
         try:
@@ -1075,6 +1107,7 @@ async def stream_chat_turn(
     plan_text = ""
     streamed_runs: set[str] = set()  # 本文を流した生成（plan_day を呼んだ生成の前置きが流れたかを見る）
     preamble_leaked = False
+    tools_used: list[str] = []  # このターンで走ったツール（安全の注意を足すかの判定）
 
     def emit(text: str, run_id: str):
         streamed_runs.add(run_id)
@@ -1091,7 +1124,8 @@ async def stream_chat_turn(
         # 予算6回ぶんのノード遷移（agent→budget_check→tools）＋強制回答が収まる上限
         config: RunnableConfig = {
             "recursion_limit": 4 * settings.loop_max_tool_calls + 10,
-            "configurable": {"plan_turn": turn, "plan_block": plan_block, "placeless": hint},
+            "configurable": {"plan_turn": turn, "plan_block": plan_block, "placeless": hint,
+                             "lang": lang, "lang_block": lang_block},
         }
         start = initial_state(messages, hint.queries() if hint is not None else ())
         async for event in graph.astream_events(start, config, version="v2"):
@@ -1117,6 +1151,7 @@ async def stream_chat_turn(
             elif kind == "on_tool_start":
                 started_at[run_id] = time.monotonic()
                 tool_calls_seen += 1
+                tools_used.append(event["name"])
                 if event["name"] == "plan_day":
                     plan_mode = True
                 yield _event(
@@ -1207,7 +1242,7 @@ async def stream_chat_turn(
         # ツール結果があるのに本文が空（思考だけ・ツールを呼ぼうとして終わった）。定型文で終えず、
         # ここまでのツール結果だけで書かせる（ツール無し・1回）
         salvaged = await _salvage_answer((final_state or {}).get("messages") or [], hint,
-                                         llm, settings, plan_block)
+                                         llm, settings, plan_block, lang)
         if salvaged:
             answer.append(salvaged)
             yield _event("token", TokenEvent(text=salvaged))
@@ -1234,34 +1269,42 @@ async def stream_chat_turn(
             extra_calls = len(rc.calls)
             if rc.new_items:
                 regenerated = await regenerate_with((final_state or {}).get("messages") or [], rc,
-                                                    llm, settings, plan_block)
+                                                    llm, settings, plan_block, lang_block)
                 if regenerated:
                     logger.info("recheck: 回答を書き直した（%d字 → %d字・%dms）", len("".join(answer)),
                                 len(regenerated), int((time.monotonic() - t0) * 1000))
                     answer = [regenerated]
                     recheck_reasons = ["absence_recheck"]
+    final: tuple[str, list[str]] | None = None  # answer_replace で送る（本文, 理由）
+    fallback = False
     if not "".join(answer).strip():
         logger.warning("LLM の本文が空のままターンが終わったため定型文を返した")
-        answer.append(EMPTY_ANSWER)
-        yield _event("token", TokenEvent(text=EMPTY_ANSWER))
+        empty = EMPTY_ANSWER_EN if lang == EN else EMPTY_ANSWER
+        answer.append(empty)
+        fallback = True
+        yield _event("token", TokenEvent(text=empty))
     elif not plan_mode and settings.answer_check_enabled:
         # 21編 §17: 流し終えた本文を照合し、違反があれば差し替える
         streamed = "".join(answer)
         sources = _turn_sources(tool_texts, turn.user_text, messages, settings)
+        no_grounded = NO_GROUNDED_ANSWER_EN if lang == EN else NO_GROUNDED_ANSWER
         try:
             replaced = await repair_turn_answer(
                 streamed, sources, data=get_planning_data(settings),
-                rewrite_llm=rewrite_llm if rewrite_llm is not None else llm, settings=settings)
+                rewrite_llm=rewrite_llm if rewrite_llm is not None else llm, settings=settings,
+                empty_text=no_grounded)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - 照合の失敗で会話を止めない
             logger.exception("answer_check(turn): 照合に失敗した（流した本文のまま）")
             replaced = None
+        if replaced is not None and replaced[0] == no_grounded:
+            fallback = True
         if hint is not None and not hint.from_plan:
             # 場所を聞き返す1文が無ければ足す（流した本文は差し替えず、続けて流す）
             current = replaced[0] if replaced is not None else streamed
             if not asks_back(current):
-                tail = "\n\n" + hint.clarification()
+                tail = "\n\n" + hint.clarification(lang)
                 if replaced is not None:
                     replaced = (current + tail, replaced[1])
                 else:
@@ -1271,11 +1314,21 @@ async def stream_chat_turn(
             replaced = (streamed, [])
         if replaced is not None:
             text, reasons = replaced
-            answer = [text]
-            yield _event("answer_replace", AnswerReplaceEvent(
-                text=text, reasons=sorted(set(recheck_reasons) | set(reasons))))
+            final = (text, sorted(set(recheck_reasons) | set(reasons)))
     elif recheck_reasons:
-        yield _event("answer_replace", AnswerReplaceEvent(text="".join(answer), reasons=recheck_reasons))
+        final = ("".join(answer), list(recheck_reasons))
+
+    if not plan_mode and not fallback and settings.caveats_enabled and _caveats_apply(
+            turn.user_text, tools_used, hint, tool_texts, settings):
+        # fact_audit 3章: 問いの場所・行為に合う安全上の注意（規則の文のまま、最大2件）を末尾に足す
+        current = final[0] if final is not None else "".join(answer)
+        block = caveat_block(turn.user_text, current, turn.now, settings, lang)
+        if block:
+            final = (current.rstrip() + "\n\n" + block,
+                     sorted(set(final[1] if final is not None else []) | {"caveat"}))
+    if final is not None:
+        answer = [final[0]]
+        yield _event("answer_replace", AnswerReplaceEvent(text=final[0], reasons=final[1]))
 
     state = final_state or {}
     yield _event(
@@ -1289,19 +1342,52 @@ async def stream_chat_turn(
     )
 
 
+def _caveats_apply(user_text: str, tools_used: Sequence[str], hint: PlacelessHint | None,
+                   tool_texts: list[str], settings: Settings) -> bool:
+    """安全上の注意を足すターンか。場所を聞き返すターン・検索しなかったターン（挨拶・範囲外の申告）・
+    範囲外の対象の問い（岩木山など）には足さない。"""
+    if hint is not None and not hint.from_plan:
+        return False
+    if not any(t in SEARCH_TOOL_NAMES for t in tools_used):
+        return False
+    try:
+        groups = fact_name_groups(get_planning_data(settings))
+        if out_of_scope_terms(user_text, TurnSources(tool_texts=tool_texts, user_text=user_text), groups):
+            return False
+    except Exception:  # noqa: BLE001
+        logger.exception("caveats: 範囲外の判定に失敗した")
+        return False
+    return True
+
+
+def caveat_block(user_text: str, answer_text: str, now, settings: Settings, lang: str = JA) -> str:
+    """答えに足す安全上の注意（caveats.py）。足すものが無い・失敗したときは空文字。"""
+    from datetime import datetime
+
+    try:
+        when = (now or datetime.now(plan_day_module.JST)).astimezone(plan_day_module.JST)
+        cav = required_caveats(user_text, answer_text, when, get_planning_data(settings))
+        return render_caveats(cav, lang=lang)
+    except Exception:  # noqa: BLE001 - 注意が作れなくても答えは返す
+        logger.exception("caveats: 注意を選べなかった")
+        return ""
+
+
 async def _salvage_answer(state_messages: Sequence[Any], hint: PlacelessHint | None, llm,
-                         settings: Settings, plan_block: str | None = None) -> str:
+                         settings: Settings, plan_block: str | None = None, lang: str = JA) -> str:
     """ツール結果はあるのに本文が空で終わったターンの、最後の1回の生成（ツール無し）。失敗・空は ""。"""
     msgs = [m for m in state_messages if not isinstance(m, SystemMessage)]
     while msgs and isinstance(msgs[-1], AIMessage):
         msgs.pop()  # 本文の無い最後の生成（未実行の tool_calls を含む）は渡さない
     if not any(isinstance(m, ToolMessage) for m in msgs):
         return ""
-    extra = [b for b in (plan_block, hint.block(presearched=True) if hint is not None else None) if b]
+    extra = [b for b in (plan_block, hint.block(presearched=True) if hint is not None else None,
+                         language_block(settings) if lang == EN else None) if b]
     system = "\n\n".join([SYSTEM_PROMPT, *extra])
     try:
         model = llm if llm is not None else build_llm(settings)
-        reply = await model.ainvoke([SystemMessage(content=system), *msgs, HumanMessage(content=BUDGET_INSTRUCTION)])
+        reply = await model.ainvoke([SystemMessage(content=system), *msgs,
+                                     HumanMessage(content=budget_instruction(lang))])
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001 - 書けなければ定型文
@@ -1372,6 +1458,32 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
                              settings: Settings | None = None,
                              empty_text: str = NO_GROUNDED_ANSWER) -> tuple[str, list[str]] | None:
     """通常のターンの本文を照合し、直した本文と理由（違反の種類）を返す。違反が無ければ None。
+
+    最後に連絡先・固有名を照合する（contact_check.py。fact_audit §4）: 電話番号に付けた組織名の取り違えは
+    その番号の持ち主の名前に、市町村名・部署名の字の誤りは正しい表記に置き換える（理由 phone_owner・
+    name_form）。ほかの照合のあとにするのは、置き換えた名前（このターンのツール結果に無いことがある）で
+    施設名の照合に落ちないため。
+    """
+    result = await _repair_turn_answer(text, sources, data=data, rewrite_llm=rewrite_llm, settings=settings,
+                                       empty_text=empty_text)
+    base, reasons = result if result is not None else (text, [])
+    if base == empty_text:
+        return result
+    try:
+        fixed, kinds = fix_contacts(base)
+    except Exception:  # noqa: BLE001 - 台帳が読めなくても照合の結果は返す
+        logger.exception("answer_check(turn): 連絡先の照合に失敗した")
+        return result
+    if not kinds:
+        return result
+    logger.info("answer_check(turn): 連絡先・固有名を直した kinds=%s", kinds)
+    return fixed, sorted(set(reasons) | set(kinds))
+
+
+async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_llm=None,
+                              settings: Settings | None = None,
+                              empty_text: str = NO_GROUNDED_ANSWER) -> tuple[str, list[str]] | None:
+    """照合と直し（連絡先・固有名の照合の前まで）。
 
     根拠のある情報を壊さないことを優先する（ライブ: B06 で、ナレッジの「通年営業」を引いた営業期間の
     食い違いの文が、言い切りの決まった直し方が無いために落ちた）。

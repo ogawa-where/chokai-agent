@@ -176,3 +176,31 @@ def contact_violations(text: str, data: ContactBook | None = None) -> list[Viola
     book = data if data is not None else get_contact_book()
     out = phone_owner_violations(text, book) + name_form_violations(text, book)
     return sorted(out, key=lambda v: v.start)
+
+
+def fix_contacts(text: str, data: ContactBook | None = None) -> tuple[str, list[str]]:
+    """回答の連絡先・固有名の誤りを決まった形で直す。戻り値は（直した本文, 理由の種類）。
+
+    phone_owner: 番号の前の組織名を、ナレッジでその番号に結び付く名前に置き換える（fixed_span）
+    name_form:   誤った表記を正しい表記に置き換える（「かほ市」→「にかほ市」）
+    重なる指摘は先に出たものだけ。後ろから置き換えるので位置はずれない。
+    """
+    vs = contact_violations(text, data)
+    if not vs:
+        return text, []
+    edits: list[tuple[int, int, str, str]] = []
+    for v in vs:
+        if v.kind == "phone_owner":
+            new = v.fixed_span
+        else:
+            if text[v.start:v.end] != v.found:
+                continue
+            new = v.suggestion
+        if new == text[v.start:v.end] or any(v.start < e and s < v.end for s, e, _, _ in edits):
+            continue
+        edits.append((v.start, v.end, new, v.kind))
+    out = text
+    for s, e, new, _ in sorted(edits, key=lambda x: -x[0]):
+        out = out[:s] + new + out[e:]
+    kinds = sorted({k for *_, k in edits})
+    return out, kinds

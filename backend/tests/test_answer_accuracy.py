@@ -118,7 +118,9 @@ SEARCH_STEP = {"tool_calls": [{"name": "search_knowledge",
 async def test_absence_claim_triggers_one_recheck_and_rewrite():
     store = FakeStore(SearchResult(hits=[hit()]))
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": S005_ANSWER}, {"content": S005_REWRITTEN}])
-    events = await collect(messages=[{"role": "user", "content": S005_Q}], llm=llm, store=store)
+    # 珍しい語の補い（search の結果に禁煙の行が入る）を切って、裏取りだけを確かめる
+    events = await collect(messages=[{"role": "user", "content": S005_Q}], llm=llm, store=store,
+                           settings=Settings(search_rare_term_max_docs=0, caveats_enabled=False))
 
     names = kinds(events)
     first_token = names.index("token")

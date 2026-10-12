@@ -496,6 +496,7 @@ class KnowledgeStore:
             return SearchResult(
                 hits=[],
                 no_hit=True,
+                low_hits=hits,
                 suggestion=(
                     f"ナレッジ内に十分に一致する記述が見つかりませんでした。"
                     f"表記が確実な固有名詞であれば grep_knowledge で『{term}』を試してください。"
