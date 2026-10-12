@@ -24,7 +24,9 @@ services:
     # --host は既定の 0.0.0.0 のまま（コンテナ外からの到達に必要）。
     #
     # Qwen3.8-27B（AWQ INT4・重み約21GB）を 24GB に載せる構成（docs/05_llm.md §8）。
-    # - --kv-cache-dtype fp8 / --enforce-eager / --max-num-seqs 4: 重み21GBの残りで 16k context を確保する
+    # - --kv-cache-dtype fp8 / --max-num-seqs 4: 重み21GBの残りで 16k context を確保する（KV 23,405 tokens）
+    # - --enforce-eager は外した（2026-10-12。CUDA グラフ 0.48GiB で 16k を保ったまま、46問の平均 29.8→23.7秒・
+    #   全指標合格・メモリ不足0件。docs/21 §18）
     # - --language-model-only: 視覚エンコーダを載せない（本システムは文字だけ）
     # - --reasoning-parser qwen3: テンプレートが <think> を開くため必須。thinking 自体は backend が
     #   リクエストごとに chat_template_kwargs.enable_thinking=false で切る（LLM_ENABLE_THINKING）
@@ -37,7 +39,6 @@ services:
       - "0.95"
       - --kv-cache-dtype
       - fp8
-      - --enforce-eager
       - --max-num-seqs
       - "4"
       - --language-model-only
