@@ -262,3 +262,12 @@ def test_audited_answers(book):
         ("S033", "name_form", "かほ市"),
         ("S054", "name_form", "矢島産業課"),
     }
+
+
+def test_place_prefixed_owner_name_is_not_flagged():
+    """「獅子ヶ鼻湿原の中島台管理棟」は台帳の「にかほ市 中島台管理棟」と同じ（場所を前に付けた呼び方）。S019。"""
+    from app.crud.contact_book import get_contact_book
+    from app.usecases.contact_check import contact_violations
+
+    t = "獅子ヶ鼻湿原の中島台管理棟（090-8202-2787）に問い合わせてください。"
+    assert [v for v in contact_violations(t, get_contact_book()) if v.kind == "phone_owner"] == []
