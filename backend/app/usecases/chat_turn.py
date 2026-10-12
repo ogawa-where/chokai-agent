@@ -2,9 +2,14 @@
 
 グラフ:
 
+    (START) ─(場所の書かれていない質問)→ presearch ─→ agent
     agent ─(tool_calls あり)→ budget_check ─(予算内)→ tools ─→ agent
       │                            └──(枯渇)→ force_answer ─→ agent（ツール無しで回答）
       └─(tool_calls なし)→ END
+
+presearch（placeless.py）: 「トイレはどこ？」のように場所の無い設備・きまりの問いは、候補の場所ごとの
+検索をコードが1回の search_knowledge（queries を1本ずつ別に検索してまとめる）として先に実行し、
+LLM はツール無しで1回だけ書く。結果が空なら従来どおり LLM に検索させる。
 
 二重予算（03編 §3）: 同一ターンのツール呼び出し **6回** または ツール結果の累積 **12,000字**。
 どちらかが尽きたら force_answer で「ここまでの情報で回答」を強制する。
@@ -20,7 +25,7 @@ LLM にはプランの説明を書かせない（入れなかった理由の言�
 同じ照合（check_turn_answer・repair_turn_answer）を通してから、コードの説明文のあとに流す（21編 §17）。
 
 通常のターン（21編 §17）: 本文は従来どおり逐次流し、流し終えてから照合する（言い切り・範囲外の
-推測・根拠の無い電話番号／人数／施設名／時期）。違反があれば決まった直し方（言い切りは必ず言い換えて
+推測・根拠の無い電話番号／人数／施設名／時期、このターンのツール結果に無い編・見出しの出典）。違反があれば決まった直し方（言い切りは必ず言い換えて
 文を残す。根拠の無い記述の文だけ落とす）で直し、それで本文が空になったときだけ LLM の短い書き直し1回
 （根拠のある数字・名前を残しているときだけ採る）を挟み、SSE `answer_replace` で差し替える。
 """
@@ -65,13 +70,14 @@ from app.usecases.answer_check import (
     describe_violations,
     drop_ungrounded_sentences,
     fact_name_groups,
+    fix_citations,
     repair_deterministic,
     rewrite_keeps_grounded,
     split_sentences,
     tidy,
 )
 from app.usecases import plan_day as plan_day_module
-from app.usecases.placeless import PlacelessHint, asks_back, placeless_hint, topic_of
+from app.usecases.placeless import PRESEARCH_TOP_K, PlacelessHint, asks_back, placeless_hint, topic_of
 from app.usecases.plan_day import (
     FACT_WORDS,
     PlanTurn,
@@ -144,6 +150,8 @@ class TurnState(TypedDict, total=False):
     planned: bool  # plan_day を呼んだ（以後は scope_note を外す。21編 §14）
     plan_end: bool  # plan_day のあと LLM を呼ばずに終える（本文はコードが書く）
     post_plan_searches: int  # plan_day と同時・以後に実行した検索の回数（1回まで。21編 §17）
+    presearch_queries: list[str]  # 場所の書かれていない質問で、コードが先に検索するクエリ（場所ごと）
+    presearched: bool  # 先の検索で結果があった → LLM はツール無しで書くだけ
 
 
 class ToolFailure(RuntimeError):
@@ -266,6 +274,9 @@ def build_graph(
     def _model_for(state: TurnState, config: RunnableConfig | None = None):
         if state.get("forced"):  # 予算枯渇後はツール無しで書かせる
             return llm
+        if state.get("presearched"):
+            # 場所の書かれていない質問: 場所ごとの検索はコードが済ませた。書くだけ（追加の検索で遅くしない）
+            return llm
         if state.get("planned"):
             # plan_day のあとはツール無しで短い説明文を書かせる（21編 §14）。ツールを残すと
             # scope_note・plan_day の再呼び出しや検索を挟み、説明文が10〜20秒遅れ、
@@ -281,7 +292,9 @@ def build_graph(
         # 21編 §7.1: 今のプランの要約（600字以内）をシステムプロンプトの末尾に足す
         conf = (config.get("configurable") or {}) if config else {}
         # 場所の書かれていない設備・きまりの問いへの指示（placeless.py）はプランの要約のあと
-        extra = [b for b in (conf.get("plan_block"), conf.get("place_hint")) if b]
+        hint = conf.get("placeless")
+        place_hint = hint.block(presearched=bool(state.get("presearched"))) if hint is not None else None
+        extra = [b for b in (conf.get("plan_block"), place_hint) if b]
         system = "\n\n".join([system_prompt, *extra])
         messages = [SystemMessage(content=system), *state["messages"]]
         reply = await _model_for(state, config).ainvoke(messages, config)
@@ -301,6 +314,53 @@ def build_graph(
         if state.get("context_chars_used", 0) >= settings.turn_budget_chars:
             return "force_answer"
         return "tools"
+
+    async def presearch(state: TurnState, config: RunnableConfig) -> dict:
+        """場所の書かれていない質問（placeless.py）: 候補の場所ごとの検索を、コードが1回の
+        search_knowledge として先に実行する（queries を1本ずつ別に検索してまとめる）。
+
+        LLM が場所ごとに検索を呼ぶと、ツール呼び出しの生成＋大きな結果を読む生成が重なり
+        1ターン約25〜55秒かかった。ここで済ませれば LLM の生成は答えの1回だけになる。
+        ツールは通常の経路（tool.ainvoke）で呼ぶので、SSE の tool_start／tool_end も普段どおり出る。
+        結果が空・失敗なら何も足さず、従来どおり LLM に検索させる。
+        """
+        queries = list(state.get("presearch_queries") or [])
+        tool = tools_by_name.get("search_knowledge")
+        if not queries or tool is None:
+            return {}
+        call = {"name": "search_knowledge", "args": {"queries": queries}, "id": "presearch_1",
+                "type": "tool_call"}
+        ctx = ToolContext(
+            settings=settings, store=store, seen_chunk_ids=set(state.get("seen_chunk_ids") or []),
+            tool_call_count=1, context_chars_used=state.get("context_chars_used", 0),
+            plan_turn=(config.get("configurable") or {}).get("plan_turn") if config else None,
+            per_query_top_k=PRESEARCH_TOP_K,
+        )
+        try:
+            with use_tool_context(ctx):
+                message = await tool.ainvoke(call, config)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - 先の検索に失敗しても従来の流れで続ける
+            logger.exception("placeless: 先の検索に失敗した")
+            return {}
+        content = str(getattr(message, "content", message))
+        try:
+            hits = (json.loads(content) or {}).get("hits") or []
+        except (json.JSONDecodeError, TypeError, AttributeError):
+            hits = []
+        if not hits:
+            logger.info("placeless: 先の検索で何も当たらなかった（LLM に検索させる）")
+            return {}
+        if not isinstance(message, ToolMessage):
+            message = ToolMessage(content=content, tool_call_id=call["id"], name=call["name"])
+        return {
+            "messages": [AIMessage(content="", tool_calls=[call]), message],
+            "tool_call_count": 1,
+            "context_chars_used": ctx.context_chars_used + len(content),
+            "seen_chunk_ids": sorted(ctx.seen_chunk_ids),
+            "presearched": True,
+        }
 
     async def force_answer(state: TurnState) -> dict:
         """予算枯渇。保留中のツール呼び出しを未実行として閉じ、回答を指示する。"""
@@ -415,7 +475,10 @@ def build_graph(
     graph.add_node("budget_check", budget_check)
     graph.add_node("tools", run_tools)
     graph.add_node("force_answer", force_answer)
-    graph.add_edge(START, "agent")
+    graph.add_node("presearch", presearch)
+    graph.add_conditional_edges(START, lambda st: "presearch" if st.get("presearch_queries") else "agent",
+                                {"presearch": "presearch", "agent": "agent"})
+    graph.add_edge("presearch", "agent")
     graph.add_conditional_edges("agent", route_agent, {"budget_check": "budget_check", END: END})
     graph.add_conditional_edges(
         "budget_check", route_budget, {"tools": "tools", "force_answer": "force_answer"}
@@ -426,8 +489,10 @@ def build_graph(
     return graph.compile()
 
 
-def initial_state(messages: Iterable[Any]) -> TurnState:
+def initial_state(messages: Iterable[Any], presearch_queries: Sequence[str] = ()) -> TurnState:
     return {
+        "presearch_queries": list(presearch_queries),
+        "presearched": False,
         "messages": to_lc_messages(messages),
         "tool_call_count": 0,
         "context_chars_used": 0,
@@ -782,10 +847,10 @@ async def stream_chat_turn(
         # 予算6回ぶんのノード遷移（agent→budget_check→tools）＋強制回答が収まる上限
         config: RunnableConfig = {
             "recursion_limit": 4 * settings.loop_max_tool_calls + 10,
-            "configurable": {"plan_turn": turn, "plan_block": plan_block,
-                             "place_hint": hint.block() if hint is not None else None},
+            "configurable": {"plan_turn": turn, "plan_block": plan_block, "placeless": hint},
         }
-        async for event in graph.astream_events(initial_state(messages), config, version="v2"):
+        start = initial_state(messages, hint.queries() if hint is not None else ())
+        async for event in graph.astream_events(start, config, version="v2"):
             kind = event["event"]
             run_id = str(event.get("run_id", ""))
 
@@ -1008,14 +1073,22 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
     settings = settings or get_settings()
     groups = fact_name_groups(data)
     deduped = dedupe_repeated_answer(text)
-    check = check_turn_answer(deduped, sources, name_groups=groups)
+    # 出典の接地: このターンのツール結果に無い編・見出しを外す／直す（46問 H02。answer_check.fix_citations）
+    cited, cite_kinds = fix_citations(deduped, sources.tool_texts)
+    if cite_kinds:
+        logger.info("answer_check(turn): 接地していない出典を直した kinds=%s", cite_kinds)
+        if not cited.strip():
+            cited = deduped  # 出典しか無い本文は、照合の残りに任せる（空にしない）
+    check = check_turn_answer(cited, sources, name_groups=groups)
+    pre = (["duplicate"] if deduped != text else []) + (["citation"] if cited != deduped else [])
     if check.ok:
-        if deduped != text:
-            logger.info("answer_check(turn): 同じ本文の繰り返しを1回分にした")
-            return deduped, ["duplicate"]
+        if pre:
+            if deduped != text:
+                logger.info("answer_check(turn): 同じ本文の繰り返しを1回分にした")
+            return cited, pre
         return None
-    text = deduped
-    reasons = check.kinds
+    text = cited
+    reasons = sorted(set(check.kinds) | set(pre) - {"duplicate"})
     fixed, unresolved = repair_deterministic(text, check, sources, name_groups=groups)
     method = "deterministic"
     if unresolved or not fixed.strip():

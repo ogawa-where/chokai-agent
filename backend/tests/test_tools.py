@@ -222,3 +222,98 @@ def test_empty_queries_reach_the_store_untouched(payload):
     out = run_search(ToolContext(store=store), **payload)
     assert out["no_hit"] is True
     assert store.search_calls
+
+
+# --- 1本ずつの検索（場所の書かれていない質問の先の検索。placeless.py）---------------
+
+
+class PerQueryStore(FakeStore):
+    """クエリごとに違うヒットを返す。"""
+
+    def __init__(self, by_query: dict[str, list[SearchHit]]):
+        super().__init__()
+        self.by_query = by_query
+
+    def search(self, queries, top_k=None):
+        self.search_calls.append((list(queries), top_k))
+        hits = self.by_query.get(queries[0], [])
+        return SearchResult(hits=hits[: top_k or 5], no_hit=not hits)
+
+
+def test_per_query_search_interleaves_ranks_and_dedupes():
+    shared = hit(doc="07_保全管理と防災・利用ルール.md", heading=("利用ルール",), text="共通のきまり")
+    store = PerQueryStore({
+        "Aのトイレ": [hit(doc="04_主要景勝地.md", heading=("A",), text="Aの1位"), shared,
+                      hit(doc="04_主要景勝地.md", heading=("A",), text="Aの3位")],
+        "Bのトイレ": [hit(doc="05_歴史文化観光.md", heading=("B",), text="Bの1位"), shared],
+        "Cのトイレ": [],
+    })
+    ctx = ToolContext(settings=Settings(), store=store, per_query_top_k=2)
+    out = run_search(ctx, queries=["Aのトイレ", "Bのトイレ", "Cのトイレ"])
+    # 1本ずつ別に検索した（融合しない）
+    assert [q for q, _ in store.search_calls] == [["Aのトイレ"], ["Bのトイレ"], ["Cのトイレ"]]
+    # 順位ごとに交互（A1, B1, A2=共通）。共通のチャンクは1回だけ、各クエリ上位2件まで
+    assert [h["chunk_text"] for h in out["hits"]] == ["Aの1位", "Bの1位", "共通のきまり"]
+    assert out["no_hit"] is False and out["queries"] == ["Aのトイレ", "Bのトイレ", "Cのトイレ"]
+
+
+def test_per_query_search_with_no_hits_reports_no_hit():
+    ctx = ToolContext(settings=Settings(), store=PerQueryStore({}), per_query_top_k=2)
+    out = run_search(ctx, queries=["Aのトイレ"])
+    assert out["hits"] == [] and out["no_hit"] is True
+
+
+# --- grep の並べ替え（46問 H02: 編の順の先頭8行に料金の行が入らなかった）-------------------
+
+
+def _m(doc, line, heading=("本文",)):
+    return GrepMatch(doc=doc, heading_path=list(heading), line=line, context="", match_count_in_doc=1)
+
+
+H02_GREP = GrepResult(matches=[
+    _m("01_公園概要.md", "| 県営鉾立山荘 | 638人 | 877人 |"),
+    _m("01_公園概要.md", "- 指定管理者制度導入施設評価票 鉾立山荘 宿泊料金", heading=("出典",)),
+    _m("05_歴史文化観光.md", "| 象潟口（鉾立） | 鉾立山荘の前から登る |"),
+    _m("10_事業者ガイド受入体制.md", "| 鉾立山荘 | 宿泊。1泊2,200円。料金・定員の正本は05編 |"),
+], total_matches=38)
+
+
+def test_rank_grep_matches_puts_lines_with_the_question_terms_first():
+    ranked = tools_mod.rank_grep_matches(list(H02_GREP.matches), "鉾立山荘",
+                                         "鉾立山荘の宿泊料金を教えてください。")
+    assert ranked[0].doc == "10_事業者ガイド受入体制.md"
+    assert ranked[-1].heading_path == ["出典"]  # 出典の一覧の行は後ろ
+    assert [m.line for m in ranked[1:3]] == [H02_GREP.matches[0].line, H02_GREP.matches[2].line]  # 同点は元の順
+
+
+def test_grep_tool_reranks_with_the_users_question():
+    from app.usecases.plan_day import PlanTurn
+
+    store = FakeStore(grep_result=H02_GREP)
+    ctx = ToolContext(settings=Settings(), store=store,
+                      plan_turn=PlanTurn(user_text="鉾立山荘の宿泊料金を教えてください。"))
+    out = run_grep(ctx, pattern="鉾立山荘")
+    assert store.grep_calls == [("鉾立山荘", Settings().grep_max_matches_limit)]  # 多めに取って切る
+    assert out["matches"][0]["doc"] == "10_事業者ガイド受入体制.md"
+    assert out["total_matches"] == 38
+
+
+def test_grep_tool_without_a_question_keeps_the_store_order():
+    store = FakeStore(grep_result=H02_GREP)
+    out = run_grep(ToolContext(settings=Settings(), store=store), pattern="鉾立山荘")
+    assert [m["line"] for m in out["matches"]] == [m.line for m in H02_GREP.matches]
+
+
+def test_tiny_budget_still_returns_valid_json_with_the_doc():
+    """予算の残りが少なくても JSON を途中で切らない（tool_end の docs・出典の材料が消えないように）。"""
+    long_hit = hit(doc="01_公園概要.md", heading=("利用の状況",), text="鉾立山荘の設置目的は…" * 200,
+                   context="")
+    s = Settings()
+    ctx = ToolContext(settings=s, store=FakeStore(SearchResult(hits=[long_hit])),
+                      context_chars_used=s.turn_budget_chars - 100)
+    with use_tool_context(ctx):
+        raw = search_knowledge.invoke({"queries": ["鉾立山荘の宿泊料金"]})
+    out = json.loads(raw)  # 壊れていない
+    assert len(raw) <= 600
+    assert out["hits"][0]["doc"] == "01_公園概要.md" and out["hits"][0]["chunk_text"].endswith("…")
+    assert out["truncated_by_budget"] is True

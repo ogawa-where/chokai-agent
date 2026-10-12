@@ -7,7 +7,10 @@
 - プランが無い → 場所ごとの答え（最大4か所）と、公園全体のきまりがあればそれを述べ、どの場所か1つ聞き返す。
   候補の場所はコードが選ぶ（ナレッジの同じ行に「問いの語」と「場所の名前」が出る編の数 → その場所の体験の数）
 
-どちらもシステムプロンプトの末尾に指示を足すだけで、ツールの強制（最初の1回）はそのまま。
+候補の場所ごとの検索はコードが先に1回で済ませる（chat_turn の presearch。queries を1本ずつ別に
+検索して1つのツール結果にまとめる）。LLM は書くだけ（以前は場所ごとに LLM が search を呼び、
+1ターン約25〜55秒かかった）。システムプロンプトの末尾に、結果の読み方と答え方の指示を足す。
+先の検索で何も当たらなければ、従来どおり LLM に場所ごとに検索させる（block(presearched=False)）。
 聞き返しの1文が本文に無ければ、コードが最後に足す（chat_turn）。
 """
 from __future__ import annotations
@@ -29,6 +32,8 @@ from app.usecases.answer_check import fact_name_groups
 logger = logging.getLogger(__name__)
 
 MAX_CANDIDATES = 4
+# 先の検索で、場所ごとに返すヒットの数（4か所×2件。ツール結果の上限 6,000字に収まる量）
+PRESEARCH_TOP_K = 2
 
 # 問いの語 → ナレッジの行で探す語（場所が無いと答えが決まらない設備・きまり）
 TOPICS: tuple[tuple[str, re.Pattern, str], ...] = (
@@ -42,6 +47,11 @@ TOPICS: tuple[tuple[str, re.Pattern, str], ...] = (
     ("携帯の電波", re.compile(r"電波|圏外|携帯(?:が|は)?(?:つなが|使え|入)"), r"電波|圏外"),
     ("入場料", re.compile(r"入場料|入館料|入園料|入山料"), r"入場料|入館料|入園料|入山料"),
 )
+# 先の検索のクエリ（「◯◯の」に続ける語。無ければ表示名）
+_QUERY_PHRASE = {
+    "ペット": "ペット・犬の同伴", "開館時間": "開館時間・営業時間", "売店": "売店・自動販売機",
+    "携帯の電波": "携帯電話の電波",
+}
 # 公園全体（場所の名前とみなさない語）
 _PARK_WIDE = ("鳥海国定公園", "国定公園", "公園内", "公園の中")
 # 発話の地名らしい語（既知の名前に無い場所も「場所を言った」とみなす。answer_check._OOS_TERM と同じ考え方）
@@ -75,25 +85,34 @@ class PlacelessHint:
     places: list[str] = field(default_factory=list)
     from_plan: bool = False
 
-    def block(self) -> str:
+    def queries(self) -> list[str]:
+        """先の検索のクエリ（場所ごとに1本。自立した短い文）。"""
+        phrase = _QUERY_PHRASE.get(self.topic, self.topic)
+        return [f"{p}の{phrase}" for p in self.places]
+
+    def block(self, presearched: bool = True) -> str:
         names = "・".join(self.places)
+        if presearched:
+            how = ("場所ごとの検索結果は直前のツール結果にあります（これ以上は検索しない）。"
+                   "その場所の記述だけを根拠にする（別の場所の記述を当てはめない）。")
+        else:
+            how = (f"場所ごとに search_knowledge を1回ずつ呼ぶ（queries は「{self.places[0]} {self.topic}」"
+                   "の形で1本。同時に呼んでよい）。検索はこの候補の分だけにする。")
         if self.from_plan:
             return (
                 "## 場所の書かれていない質問\n"
                 f"この質問（{self.topic}）には場所の名前がありません。表示中のプランの場所（{names}）のことと読む"
-                "（発話が枠（午前・午後など）を指していれば、その枠の場所だけ）。"
-                f"場所ごとに search_knowledge を1回ずつ呼び（queries は「{self.places[0]} {self.topic}」の形で1本。"
-                "同時に呼んでよい）、場所ごとに1〜2文で出典を添えて答える。ツール結果に無い場所は"
+                "（発話が枠（午前・午後など）を指していれば、その枠の場所だけ）。" + how +
+                "場所ごとに1〜2文で出典を添えて答える。ツール結果に無い場所は"
                 "「ナレッジでは確認できませんでした」と1行で書く。公園全体の一覧は作らない。"
             )
         return (
             "## 場所の書かれていない質問\n"
             f"この質問（{self.topic}）には場所の名前がなく、答えは場所によって違います。"
-            f"候補の場所（{names}）ごとに search_knowledge を1回ずつ呼ぶ（queries は「{self.places[0]} {self.topic}」"
-            "の形で1本。同時に呼んでよい）。検索はこの候補の分だけにする。答えは次の順で短く書く:\n"
-            "1. 公園全体に共通するきまりがツール結果にあれば、それを1文で（無ければ書かない）\n"
-            "2. 候補の場所ごとに1行（「- 場所: 内容（出典: 編名 > 見出し）」）。ツール結果に記述の無い場所は"
-            "行ごと書かない（「確認できませんでした」の行を並べない）\n"
+            f"候補の場所は {names}。" + how + "答えは次の順で短く書く:\n"
+            "1. 公園全体に共通するきまりが検索結果にあれば、それを1文で（無ければ何も書かない）\n"
+            "2. 候補の場所ごとに1行（「- 場所: 内容（出典: 編名 > 見出し）」）。記述の無い場所には"
+            "触れない（「確認できませんでした」と書かない）\n"
             "3. 最後に1文で、どちらの場所のことかを聞き返す（例:「どちらの場所のことですか？」）\n"
             "公園全体の一覧表は作らない。"
         )
@@ -272,6 +291,6 @@ def asks_back(text: str) -> bool:
 
 
 __all__ = [
-    "PlacelessHint", "asks_back", "candidate_places", "is_placeless_question", "placeless_hint",
+    "PRESEARCH_TOP_K", "PlacelessHint", "asks_back", "candidate_places", "is_placeless_question", "placeless_hint",
     "plan_places", "topic_of",
 ]

@@ -90,6 +90,7 @@ def test_plan_places_follow_the_slots(data):
 def test_hint_texts():
     h = PlacelessHint(topic="トイレ", places=["獅子ヶ鼻湿原", "鉾立"])
     assert "獅子ヶ鼻湿原・鉾立" in h.block() and "聞き返す" in h.block()
+    assert "直前のツール結果" in h.block() and "1回ずつ" in h.block(presearched=False)
     assert "獅子ヶ鼻湿原・鉾立" in h.clarification()
     hp = PlacelessHint(topic="トイレ", places=["元滝伏流水"], from_plan=True)
     assert "表示中のプラン" in hp.block() and "元滝伏流水" in hp.block()
@@ -127,11 +128,12 @@ def store_toilet() -> FakeStore:
 async def test_placeless_question_adds_the_hint_and_a_clarifying_question(store_toilet):
     answer = ("- 獅子ヶ鼻湿原: 入口の駐車場脇にあり、遊歩道の途中にはありません"
               "（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。")
-    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": answer}])
+    llm = ScriptedChatModel(script=[{"content": answer}])
     events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
                            llm=llm, store=store_toilet)
     system = llm.seen_messages[0][0].content
     assert "## 場所の書かれていない質問" in system and "獅子ヶ鼻湿原" in system
+    assert "直前のツール結果" in system and "1回ずつ" not in system
     text = "".join(t["text"] for t in only(events, "token"))
     assert text.startswith(answer)
     assert asks_back(text) and "例:" in text  # コードが聞き返しを足した
@@ -139,10 +141,53 @@ async def test_placeless_question_adds_the_hint_and_a_clarifying_question(store_
 
 
 @pytest.mark.asyncio
+async def test_placeless_candidates_are_searched_by_code_in_one_tool_result(store_toilet):
+    """場所ごとの検索はコードが1回の search_knowledge として先に済ませ、LLM は書くだけ（1回の生成）。"""
+    answer = ("- 獅子ヶ鼻湿原: 入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
+              "どちらの場所のことですか？")
+    llm = ScriptedChatModel(script=[{"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
+                           llm=llm, store=store_toilet)
+    hint = placeless_hint("トイレはどこにありますか", [])
+    starts, ends = only(events, "tool_start"), only(events, "tool_end")
+    assert len(starts) == 1 and starts[0]["tool"] == "search_knowledge"
+    assert starts[0]["queries"] == hint.queries() and len(hint.queries()) >= 2
+    assert len(ends) == 1 and ends[0]["docs"] == ["04_主要景勝地.md"]
+    # クエリは融合せず1本ずつ別に検索した
+    searched = [q for q, _ in store_toilet.search_calls]
+    assert all(len(q) == 1 for q in searched) and {q[0] for q in searched} == set(hint.queries())
+    # LLM は1回だけ、ツール無しで、先の検索結果を読んで書いた
+    assert len(llm.seen_messages) == 1 and not llm.seen_tools[0]
+    seen = llm.seen_messages[0]
+    assert seen[-2].tool_calls[0]["args"]["queries"] == hint.queries()
+    assert "駐車場脇" in seen[-1].content
+    done = only(events, "done")[0]
+    assert done["tool_calls"] == 1
+    assert done["citations"][0]["doc"] == "04_主要景勝地.md"
+    assert "".join(t["text"] for t in only(events, "token")) == answer
+
+
+@pytest.mark.asyncio
+async def test_placeless_falls_back_to_llm_searches_when_the_presearch_finds_nothing():
+    empty = FakeStore(SearchResult(hits=[], no_hit=True))
+    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": "ナレッジでは確認できませんでした。"}])
+    await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}], llm=llm, store=empty)
+    system = llm.seen_messages[0][0].content
+    assert "1回ずつ" in system  # 従来の指示（LLM が場所ごとに検索する）
+    assert llm.seen_tool_choice[0] == "required" and llm.seen_tools[0]
+
+
+def test_hint_queries_are_per_place():
+    h = PlacelessHint(topic="ペット", places=["獅子ヶ鼻湿原", "鉾立"])
+    assert h.queries() == ["獅子ヶ鼻湿原のペット・犬の同伴", "鉾立のペット・犬の同伴"]
+    assert PlacelessHint(topic="トイレ", places=["祓川"]).queries() == ["祓川のトイレ"]
+
+
+@pytest.mark.asyncio
 async def test_no_extra_question_when_the_answer_already_asks(store_toilet):
     answer = ("獅子ヶ鼻湿原のトイレは入口の駐車場脇にあります（出典: 04_主要景勝地.md > 獅子ヶ鼻湿原 > 現地の設備）。"
               "どちらの場所のことですか？")
-    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": answer}])
+    llm = ScriptedChatModel(script=[{"content": answer}])
     events = await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}],
                            llm=llm, store=store_toilet)
     assert "".join(t["text"] for t in only(events, "token")) == answer
@@ -161,10 +206,13 @@ async def test_question_with_a_place_gets_no_hint(store_toilet):
 @pytest.mark.asyncio
 async def test_plan_state_turns_the_hint_to_the_plan_places(store_toilet, data):
     st = state(DAY)
-    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": "ナレッジでは確認できませんでした。"}])
-    await collect(messages=[{"role": "user", "content": "トイレはありますか？"}], llm=llm, store=store_toilet,
-                  plan_state=st, plan_turn=PlanTurn(now=NOW, weather=fair(DAY)))
+    llm = ScriptedChatModel(script=[{"content": "ナレッジでは確認できませんでした。"}])
+    events = await collect(messages=[{"role": "user", "content": "トイレはありますか？"}], llm=llm,
+                           store=store_toilet, plan_state=st, plan_turn=PlanTurn(now=NOW, weather=fair(DAY)))
     system = llm.seen_messages[0][0].content
     assert "## 現在のプラン" in system and "表示中のプランの場所" in system
     places = plan_places(plan(st, NOW, fair(DAY), data=data), data)
     assert all(p in system for p in places)
+    # プランの場所ごとにコードが先に検索した（1回の tool_start）
+    starts = only(events, "tool_start")
+    assert len(starts) == 1 and starts[0]["queries"] == [f"{p}のトイレ" for p in places]

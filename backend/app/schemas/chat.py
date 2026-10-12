@@ -16,7 +16,7 @@ SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replac
 # period＝根拠に無い時期の言い方、relation＝根拠に無い位置の関係（「管理棟付近の」）、
 # plan_updated＝同じターンでプランを組み直した・前置きが流れた）
 AnswerReplaceReason = Literal["assertion", "out_of_scope", "phone", "count", "name", "period", "relation",
-                              "duplicate", "plan_updated"]
+                              "citation", "duplicate", "plan_updated"]
 FinishReason = Literal["stop", "budget", "error"]
 
 
