@@ -810,7 +810,8 @@ async def test_stream_replaces_an_answer_citing_a_doc_not_retrieved():
     llm = ScriptedChatModel(script=[{"tool_calls": [{"name": "search_knowledge", "id": "s1",
                                                      "args": {"queries": ["鉾立山荘の宿泊料金"]}}]},
                                     {"content": answer}])
-    events = await collect(messages=[{"role": "user", "content": "鉾立山荘の宿泊料金は？"}], llm=llm, store=store)
+    events = await collect(messages=[{"role": "user", "content": "鉾立山荘の宿泊料金は？"}], llm=llm, store=store,
+                           settings=Settings(caveats_enabled=False))  # 出典の直しだけを見る（注意は別のテスト）
     rep = only(events, "answer_replace")
     assert rep and rep[-1]["reasons"] == ["citation"] and "05_" not in rep[-1]["text"]
     assert [c["doc"] for c in only(events, "done")[0]["citations"]] == ["10_事業者ガイド受入体制.md"]

@@ -119,6 +119,33 @@ def _weekday_ok(w: dict, d: Date) -> bool:
     return sun0 in only
 
 
+def _anniversary(d: Date, year: int) -> Date:
+    try:
+        return d.replace(year=year)
+    except ValueError:  # 2/29
+        return d.replace(year=year, day=28)
+
+
+def window_season_matches(s: Date, e: Date, d: Date) -> bool:
+    """日付つきの窓 [s, e] が、訪問日 d と同じシーズンの窓か（その窓で d の可否を決めてよいか）。
+
+    同じ年の窓（5/1〜11/3）は、d が同じ年なら同じシーズン（窓の外なら "out"）。
+    年をまたぐ窓（スキー 2026-12-18〜2027-03-22）は開始の年のシーズンとみなし、d のシーズンは
+    シーズン外の期間（3/22〜12/18）の真ん中を境に決める: 2026-12-10・2027-01-16 は 2026 年のシーズン、
+    2027-12-20 は 2027 年のシーズン（日程が未公表）→ この窓では決めず、例年の窓に任せる。
+    """
+    if s.year == e.year:
+        return s.year == d.year
+    nxt = _anniversary(s, e.year)
+    off = (nxt - e).days
+    if off <= 0:  # 1年以上の窓
+        return s.year <= d.year <= e.year
+    mid = e + timedelta(days=off // 2)
+    boundary = _anniversary(mid, d.year)
+    season = d.year if d >= boundary else d.year - 1
+    return season == s.year
+
+
 def season_check(act: Activity, d: Date) -> tuple[str, str | None]:
     """期間の判定。("ok"|"typical_short"|"edge"|"out"|"unknown", 境目の文)。
 
@@ -133,7 +160,7 @@ def season_check(act: Activity, d: Date) -> tuple[str, str | None]:
             dated.append((w, s, e))
         elif w.get("year") is None:
             typical.append(w)
-    relevant = [x for x in dated if x[1].year <= d.year <= x[2].year]
+    relevant = [x for x in dated if window_season_matches(x[1], x[2], d)]
     if relevant:
         for w, s, e in relevant:
             if s <= d <= e and _weekday_ok(w, d) and d.isoformat() not in (w.get("exceptions") or []):
@@ -185,7 +212,7 @@ def season_out_text(act: Activity, d: Date) -> str | None:
     """
     windows = act.raw.get("open_windows") or []
     dated = [(w, _dated(w["start"]), _dated(w["end"])) for w in windows]
-    relevant = [(w, s, e) for w, s, e in dated if s and e and s.year <= d.year <= e.year]
+    relevant = [(w, s, e) for w, s, e in dated if s and e and window_season_matches(s, e, d)]
     if relevant:
         covering = [w for w, s, e in relevant if s <= d <= e]
     else:

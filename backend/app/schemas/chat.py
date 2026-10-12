@@ -14,9 +14,11 @@ from .plan import PlanState
 SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error"]
 # answer_replace の理由（照合で見つかった違反の種類。duplicate＝同じ本文の繰り返しを1回に、
 # period＝根拠に無い時期の言い方、relation＝根拠に無い位置の関係（「管理棟付近の」）、
-# plan_updated＝同じターンでプランを組み直した・前置きが流れた）
+# plan_updated＝同じターンでプランを組み直した・前置きが流れた、phone_owner＝電話番号に付けた組織名の
+# 取り違え、name_form＝市町村名・部署名の字の誤り（contact_check.py）、caveat＝安全上の注意を末尾に足した（caveats.py））
 AnswerReplaceReason = Literal["assertion", "out_of_scope", "phone", "count", "name", "period", "relation",
-                              "citation", "duplicate", "plan_updated", "region", "volcano", "absence_recheck"]
+                              "citation", "duplicate", "plan_updated", "region", "volcano", "absence_recheck",
+                              "phone_owner", "name_form", "caveat"]
 FinishReason = Literal["stop", "budget", "error"]
 
 

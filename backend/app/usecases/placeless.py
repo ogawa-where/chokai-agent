@@ -135,8 +135,13 @@ class PlacelessHint:
             "公園全体の一覧表は作らない。"
         )
 
-    def clarification(self) -> str:
-        """本文に聞き返しが無いときにコードが足す1文。"""
+    def clarification(self, lang: str = "ja") -> str:
+        """本文に聞き返しが無いときにコードが足す1文（lang="en" は日本語でない発話のターン。lang.py）。"""
+        if lang == "en":
+            if self.from_plan:
+                return "If you mean another place, please tell me its name."
+            return (f"Which place do you mean? (e.g., {' / '.join(self.places)}) "
+                    "If you tell me the place name, I will look it up in detail.")
         if self.from_plan:
             return "ほかの場所のことでしたら、場所の名前を教えてください。"
         names = "・".join(self.places)
@@ -440,7 +445,9 @@ def placeless_hint(user_text: str, history: list[str], *, payload: PlanPayload |
     return PlacelessHint(topic=label, places=places)
 
 
-_ASKS_BACK = re.compile(r"(?:どちら|どこ|どの)[^。\n]{0,30}(?:[？?]|ですか|でしょうか|ください)|教えてください|お知らせください")
+_ASKS_BACK = re.compile(r"(?:どちら|どこ|どの)[^。\n]{0,30}(?:[？?]|ですか|でしょうか|ください)|教えてください|お知らせください"
+                       r"|(?i:\b(?:which|what)\b[^.\n]{0,40}\b(?:place|location|area|spot)\b[^.\n]{0,40}\?"
+                       r"|please (?:tell|let) me)")
 
 
 def asks_back(text: str) -> bool:

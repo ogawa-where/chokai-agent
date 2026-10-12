@@ -32,6 +32,10 @@ class SearchResult(BaseModel):
     suggestion: str | None = Field(
         default=None, description="no_hit 時の代替行動の提案（grep_knowledge への切替など）"
     )
+    low_hits: list[SearchHit] = Field(
+        default_factory=list,
+        description="no_hit のときの閾値未満の上位（usecases 層が low_confidence として返す。LLM には直接見せない）",
+    )
     budget_remaining: int | None = Field(
         default=None,
         description=(

@@ -397,9 +397,54 @@ _GEO = re.compile(
 _DEMONSTRATIVE = re.compile(r"^\s*(?:同山|この山|その山|同地|同所|こちらは|そちらは|当地|当該|同温泉|この温泉)")
 
 
+# 英語の文の区切り（日本語でない答え。lang.py）。略語の「Mt.」「No.」「e.g.」「i.e.」では切らない
+_EN_SENTENCE_SPLIT = re.compile(r"(?<=[。！？\n])|(?<=[.!?])(?<!\bMt\.)(?<!\bNo\.)(?<!e\.g\.)(?<!i\.e\.)(?<!\d\.)(?=\s)")
+
+
 def split_sentences(text: str) -> list[str]:
-    """文に分ける（区切り文字は前の文に残す。連結すると元に戻る）。eval の E4c と同じ区切り。"""
-    return [s for s in _SENTENCE_SPLIT.split(text) if s]
+    """文に分ける（区切り文字は前の文に残す。連結すると元に戻る）。eval の E4c と同じ区切り。
+
+    日本語でない本文（英語の答え）は「. 」「? 」でも切る（落とす単位を1文にする）。
+    """
+    from app.usecases.lang import EN, text_language
+
+    splitter = _EN_SENTENCE_SPLIT if text_language(text) == EN else _SENTENCE_SPLIT
+    return [s for s in splitter.split(text) if s]
+
+
+# 英語の言い切り（日本語でない答え）。決まった言い換えがあるものだけ（E4c の語は日本語のまま変えない）
+EN_ASSERTIONS: tuple[tuple[re.Pattern, str], ...] = (
+    (re.compile(r"\b(it is|it's|is|are)\s+(?:perfectly\s+|completely\s+|totally\s+|absolutely\s+)?safe\b", re.I),
+     r"\1 not necessarily safe"),
+    (re.compile(r"\byou\s+can\s+(?:definitely|certainly|surely)\b", re.I), "you may be able to"),
+    (re.compile(r"\bthere\s+is\s+no\s+danger\b", re.I), "danger cannot be ruled out"),
+)
+
+
+def english_assertion_in(sentence: str) -> re.Match | None:
+    """英語の言い切り（問いの文・否定の文は除く）。"""
+    if sentence.rstrip().endswith("?") or re.search(r"\bnot necessarily\b", sentence, re.I):
+        return None
+    for pat, _ in EN_ASSERTIONS:
+        m = pat.search(sentence)
+        if m:
+            return m
+    return None
+
+
+def hedge_english(sentence: str) -> str:
+    """英語の言い切りを決まった形に言い換える（「is safe」→「is not necessarily safe」）。"""
+    if english_assertion_in(sentence) is None:
+        return sentence
+    def keep_case(repl: str):
+        def sub(m: re.Match) -> str:
+            out = m.expand(repl)
+            return out[:1].upper() + out[1:] if m.group(0)[:1].isupper() else out
+        return sub
+
+    for pat, repl in EN_ASSERTIONS:
+        sentence = pat.sub(keep_case(repl), sentence)
+    return sentence
 
 
 @dataclass(frozen=True)
@@ -517,7 +562,7 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
     scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
               if sources.region is not None else frozenset())
     for i, s in enumerate(sents):
-        m = assertion_in(s, tools)
+        m = assertion_in(s, tools) or english_assertion_in(s)
         if m:
             res.violations.append(TurnViolation("assertion", m.group(0), i))
         if oos:
@@ -907,7 +952,8 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
                     new = stripped
             elif v.kind == "assertion":
                 fixed, recorded = hedge_sentence(new, sources.tools)
-                if assertion_in(fixed, sources.tools) is not None:
+                fixed = hedge_english(fixed)
+                if assertion_in(fixed, sources.tools) is not None or english_assertion_in(fixed) is not None:
                     unresolved.append(v)
                     continue
                 if recorded and not hedged:
@@ -1261,7 +1307,8 @@ def _enclosing_paren(text: str, pos: int) -> tuple[int, int] | None:
     return None
 
 
-_SOURCE_LINE = re.compile(r"^\s*(?:[-・*]\s*)?(?:\*\*)?(?:出典|参照)(?:\*\*)?\s*[:：]?\s*$")
+_SOURCE_WORD = r"(?:出典|参照|[Ss]ources?|[Rr]eferences?)"  # 英語の答え（lang.py）の「Source:」も
+_SOURCE_LINE = re.compile(rf"^\s*(?:[-・*]\s*)?(?:\*\*)?{_SOURCE_WORD}(?:\*\*)?\s*[:：]?\s*$")
 
 
 def _remove_doc_mention(text: str, s: int, e: int, retrieved) -> str:
@@ -1273,7 +1320,7 @@ def _remove_doc_mention(text: str, s: int, e: int, retrieved) -> str:
     if paren is not None:
         p0, p1 = paren
         inner = text[p0 + 1:p1 - 1]
-        listing = re.match(r"\s*(?:(?:\*\*)?(?:出典|参照)(?:\*\*)?\s*[:：]?\s*)?`?\d{2}_", inner) is not None
+        listing = re.match(rf"\s*(?:(?:\*\*)?{_SOURCE_WORD}(?:\*\*)?\s*[:：]?\s*)?`?\d{{2}}_", inner) is not None
         inner_others = [d for d, x, _ in doc_mentions(text[p0:p1]) if x + p0 != s and d in retrieved]
         if listing and inner_others:  # 出典の括弧に接地した編がほかにある → この項目だけ外す
             pre = re.search(r"[／;；、,，]\s*$", text[p0 + 1:s])
@@ -1288,12 +1335,15 @@ def _remove_doc_mention(text: str, s: int, e: int, retrieved) -> str:
     line_end = text.find("\n", item_end)
     line_end = len(text) if line_end < 0 else line_end
     rest = text[line_start:s] + text[item_end:line_end]
-    if _SOURCE_LINE.match(re.sub(r"[／;；、,，\s]+$", "", rest)):
+    if _SOURCE_LINE.match(re.sub(r"[／;；、,，\s]+$", "", rest)) or re.fullmatch(r"\s*(?:[-・*]\s*)?[／;；、,，]?\s*", rest):
         # 「出典: 05_….md > …」だけの行 → 行ごと
         return text[:line_start] + text[min(len(text), line_end + 1):]
-    if re.match(r"\s*(?:[-・*]\s*)?(?:\*\*)?(?:出典|参照)", text[line_start:s]):
+    if re.match(rf"\s*(?:[-・*]\s*)?(?:\*\*)?{_SOURCE_WORD}", text[line_start:s]):
         return text[:s] + text[item_end:]  # 出典の行の1項目
-    return text[:s] + "ナレッジ" + text[item_end:]
+    from app.usecases.lang import EN, text_language
+
+    word = "the knowledge base" if text_language(text) == EN else "ナレッジ"
+    return text[:s] + word + text[item_end:]
 
 
 def fix_citations(text: str, tool_texts: list[str]) -> tuple[str, list[str]]:

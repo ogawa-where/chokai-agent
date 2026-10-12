@@ -417,3 +417,26 @@ def test_participant_conditional_rules_attach_only_when_relevant():
     day = Date(2026, 10, 18)
     assert "GATE-SOLO-5" not in notice_ids(ev("ACT-0205", day))
     assert "GATE-SOLO-5" in notice_ids(ev("ACT-0205", day, party_size=1))
+
+
+# --- 年をまたぐ日付つきの窓（スキー 2026-12-18〜2027-03-22）は開始の年のシーズン -----------------
+
+
+def test_cross_year_window_belongs_to_its_start_season():
+    from app.usecases.planning.gates import window_season_matches
+
+    data = get_planning_data()
+    ski = data.activities["ACT-0501"]
+    assert season_check(ski, Date(2027, 1, 16))[0] == "ok"
+    assert season_check(ski, Date(2026, 12, 10))[0] == "out"  # 同じシーズンの窓があり、その前
+    # 翌冬（2027-28）の日程は未公表 → 「期間外」にしない（例年の窓・要確認に任せる）
+    assert season_check(ski, Date(2027, 12, 20))[0] != "out"
+    assert season_check(data.activities["ACT-0509"], Date(2027, 12, 20))[0] != "out"
+    s, e = Date(2026, 12, 18), Date(2027, 3, 22)
+    assert window_season_matches(s, e, Date(2026, 12, 10))
+    assert window_season_matches(s, e, Date(2027, 3, 30))  # シーズン直後は同じシーズン（窓の外 → out）
+    assert not window_season_matches(s, e, Date(2027, 12, 20))
+    assert not window_season_matches(s, e, Date(2026, 3, 1))  # 前の冬
+    # 同じ年の窓は従来どおり年で見る
+    assert window_season_matches(Date(2026, 5, 1), Date(2026, 11, 3), Date(2026, 12, 20))
+    assert not window_season_matches(Date(2026, 5, 1), Date(2026, 11, 3), Date(2027, 6, 1))

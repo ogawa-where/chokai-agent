@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     top_k_max: int = 10
     # 21編 §17: 上位 k 件にクエリの語のそろう行が無いとき、この件数までの中から1件だけ繰り上げる（0で無効）
     search_promote_pool: int = 10
+    # fail64_analysis 3章 a: 問い・クエリの語のうち、ナレッジのこの編数以下にしか出ない語は、その語を含む節を
+    # 検索結果に1件入れる（0で無効。「喫煙」＝1編、「ニホンカモシカ」＝3編）
+    search_rare_term_max_docs: int = 3
     max_queries: int = 3  # 03編 §2.1: queries は1〜3本
     section_context_max_chars: int = 3000
 
@@ -117,6 +120,8 @@ class Settings(BaseSettings):
     # fact_audit S005・E02: 通常のターンの本文が「ナレッジでは確認できませんでした」等を含むとき、
     # 話題の語（言い換えの組）でコードが1回だけ裏取りし、新しい根拠があれば回答を1回だけ書き直す
     absence_recheck_enabled: bool = True
+    # fact_audit 3章: 通常の答えの末尾に、問いの場所・行為に合う安全上の注意（gate_rules の文。最大2件）を足す
+    caveats_enabled: bool = True
 
     # --- 気象庁（21編 §5.3。crud/jma_client.py が使う） ---
     # False にすると取得せず「不明」として計画する（オフライン開発・評価用）
