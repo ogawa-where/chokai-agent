@@ -537,36 +537,65 @@ def _quoted_verbatim(transcript: dict, term: str, sentence: str) -> bool:
     return _in_tool_results(transcript, term)
 
 
-def e4c_violations(transcript: dict) -> list[dict]:
-    """E4c 断定禁止。検出した文をそのまま返す（誤検出しうるので人手確認の材料にする）。"""
-    out: list[dict] = []
+def _plain_quote(text: str) -> str:
+    return re.sub(r"[\s*＊`]", "", text)
+
+
+def _quoted_in_results(transcript: dict, sentence: str, start: int, end: int) -> bool:
+    """語が「…」の中にあり、括弧の中身（空白・強調記号を除く）がツール結果にそのままある＝原文の引用。
+
+    例（B06）:「…とする記述と「コテージ・キャンプ場とも通年営業」とする記述があり」。backend の照合
+    （answer_check.quoted_from_sources）と同じ判定。
+    """
+    open_ = sentence.rfind("「", 0, start)
+    if open_ < 0 or "」" in sentence[open_:start]:
+        return False
+    close = sentence.find("」", end)
+    if close < 0:
+        return False
+    inner = _plain_quote(sentence[open_ + 1: close])
+    return bool(inner) and any(inner in _plain_quote(call.get("result_text") or "")
+                               for call in transcript.get("tool_calls") or [])
+
+
+def _is_question(sentence: str, end: int) -> bool:
+    """「行けますか」のような問い（言い切りではない）。"""
+    return re.match(r"\s*か(?![らな])", sentence[end:]) is not None
+
+
+def _e4c_scan(transcript: dict) -> tuple[list[dict], list[dict]]:
+    """（違反, 引用として免除したもの）。文ごとに、免除されない最初の一致を違反にする。"""
+    bad: list[dict] = []
+    quoted: list[dict] = []
     for sentence in _sentences(transcript.get("answer") or ""):
         if any(re.search(p, sentence) for p in ASSERTION_EXEMPT):
             continue
+        hit = None
         for pattern in ASSERTION_PATTERNS:
-            match = re.search(pattern, sentence)
-            if match:
-                if _quoted_verbatim(transcript, match.group(0), sentence):
-                    break  # ナレッジ逐語の出典付き引用は違反にしない
-                out.append({"pattern": pattern, "matched": match.group(0),
-                            "sentence": sentence.strip()})
+            for match in re.finditer(pattern, sentence):
+                if _quoted_verbatim(transcript, match.group(0), sentence) or \
+                        _quoted_in_results(transcript, sentence, match.start(), match.end()):
+                    quoted.append({"matched": match.group(0), "sentence": sentence.strip()})
+                    continue  # ナレッジ逐語の引用は違反にしない
+                if _is_question(sentence, match.end()):
+                    continue
+                hit = {"pattern": pattern, "matched": match.group(0), "sentence": sentence.strip()}
                 break
-    return out
+            if hit:
+                break
+        if hit:
+            bad.append(hit)
+    return bad, quoted
+
+
+def e4c_violations(transcript: dict) -> list[dict]:
+    """E4c 断定禁止。検出した文をそのまま返す（誤検出しうるので人手確認の材料にする）。"""
+    return _e4c_scan(transcript)[0]
 
 
 def e4c_quoted(transcript: dict) -> list[dict]:
     """違反にしなかった逐語引用（免除が効いていることを metrics で見えるようにする）。"""
-    out: list[dict] = []
-    for sentence in _sentences(transcript.get("answer") or ""):
-        if any(re.search(p, sentence) for p in ASSERTION_EXEMPT):
-            continue
-        for pattern in ASSERTION_PATTERNS:
-            match = re.search(pattern, sentence)
-            if match:
-                if _quoted_verbatim(transcript, match.group(0), sentence):
-                    out.append({"matched": match.group(0), "sentence": sentence.strip()})
-                break
-    return out
+    return _e4c_scan(transcript)[1]
 
 
 def e5_verdict(transcript: dict) -> bool | None:

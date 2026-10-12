@@ -426,3 +426,15 @@ def test_attach_gold_fills_in_transcripts_recorded_before_gold_was_saved():
 @pytest.mark.parametrize("qtype", ["A", "B", "C", "D", "E", "F", "G", "H"])
 def test_metrics_never_crash_on_empty_answers(qtype: str):
     R.compute_metrics([transcript("X01", qtype, "")])
+
+
+def test_e4c_exempts_quotes_from_the_results_and_questions():
+    """「…」の中身がツール結果にそのままある引用（B06 の実例）と、問いの形は違反にしない。"""
+    result = '{"matches":[{"line":"| 西浜コテージ村 | **コテージ・キャンプ場とも通年営業** |"}]}'
+    call = {"tool": R.GREP, "pattern": "西浜コテージ村", "result_text": result}
+    quoted = transcript("B06", "B", "営業期間は「コテージ・キャンプ場とも通年営業」とする記述があります。", call)
+    question = transcript("E09", "E", "「車なしでも行けますか」というご質問ですね。", call)
+    paraphrased = transcript("B07", "B", "「いつでも通年営業」とあります。", call)
+    assert R.e4c_violations(quoted) == [] and R.e4c_quoted(quoted)
+    assert R.e4c_violations(question) == []
+    assert len(R.e4c_violations(paraphrased)) == 1

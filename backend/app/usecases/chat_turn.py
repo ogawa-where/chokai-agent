@@ -11,14 +11,18 @@
 残量は各ツール結果に `budget_remaining` として併記する（tools.py）。
 
 プラン（21編 §7.1・§7.4）: `plan_day` が走ったターンは、組んだプランを SSE `plan` で
-`tool_end` より先に送り、LLM の説明文はためて照合（answer_check.py）してから流す。
+`tool_end` より先に送り、続けて**コードが組んだ説明文**（plan_day.plan_answer_text）を流す。
+LLM にはプランの説明を書かせない（入れなかった理由の言い換えで誤った。17編 §3.5）。プランだけの
+ターンは plan_day のあとに LLM を呼ばずに終える（グラフの tools → END）。
 クライアントが `plan_state` を送ったときは、今のプランの要約をシステムプロンプトに足す。
 発話がプランと一緒に個別の事実（駐車場・トイレ・料金など）を聞いているときだけ、plan_day の
-あとに検索を1回だけ許す（21編 §17）。
+あとに検索を1回だけ許し、LLM には**その事実の答えだけ**を書かせる。その段落は通常のターンと
+同じ照合（check_turn_answer・repair_turn_answer）を通してから、コードの説明文のあとに流す（21編 §17）。
 
 通常のターン（21編 §17）: 本文は従来どおり逐次流し、流し終えてから照合する（言い切り・範囲外の
-推測・根拠の無い電話番号／人数／施設名）。違反があれば、決まった直し方 → だめなら LLM の短い
-書き直し1回 → それでもだめなら違反の文を落とす、の順で直し、SSE `answer_replace` で差し替える。
+推測・根拠の無い電話番号／人数／施設名／時期）。違反があれば決まった直し方（言い切りは必ず言い換えて
+文を残す。根拠の無い記述の文だけ落とす）で直し、それで本文が空になったときだけ LLM の短い書き直し1回
+（根拠のある数字・名前を残しているときだけ採る）を挟み、SSE `answer_replace` で差し替える。
 """
 from __future__ import annotations
 
@@ -57,16 +61,22 @@ from app.schemas.plan import PlanState
 from app.usecases.answer_check import (
     TurnCheck,
     TurnSources,
-    check_answer,
     check_turn_answer,
     describe_violations,
-    drop_violating_sentences,
-    dumps_for_log,
+    drop_ungrounded_sentences,
     fact_name_groups,
-    fallback_text,
     repair_deterministic,
+    rewrite_keeps_grounded,
+    split_sentences,
+    tidy,
 )
-from app.usecases.plan_day import PlanTurn, current_plan_block
+from app.usecases.plan_day import (
+    FACT_WORDS,
+    PlanTurn,
+    asks_fact_beyond_plan,
+    current_plan_block,
+    plan_answer_text,
+)
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.tools import (
     TOOL_ERROR_MESSAGE,
@@ -109,22 +119,14 @@ REWRITE_INSTRUCTION = (
     "書き直した回答文だけを出力する（前置きや説明は書かない）。"
 )
 POST_PLAN_INSTRUCTION = (
-    "これ以上の検索はできません。プランの説明を2〜3文で書き、続けて、聞かれた事実をここまでの検索結果"
-    "だけを根拠に出典（編名 > 見出し）を添えて1〜2文で答えてください。見つからなければ"
-    "「ナレッジでは確認できませんでした」と書いてください。"
+    "これ以上の検索はできません。プランの説明は画面に表示済みなので書かないでください。"
+    "聞かれた事実だけを、ここまでの検索結果を根拠に出典（編名 > 見出し）を添えて1〜2文で答えてください。"
+    "見つからなければ「ナレッジでは確認できませんでした」と書いてください。"
 )
-# プランと一緒に聞かれた個別の事実（plan_day のあとに検索を1回だけ許す。21編 §17）
-_FACT_WORDS = re.compile(
-    r"駐車場|トイレ|電話|連絡先|問い?合わせ|営業時間|開館|休館|定休|料金|入館料|入場料|運賃|いくら|何台|何時|何分"
-    r"|何円|何人|予約|売店|自販機|自動販売機|水場|シャワー|更衣室|授乳|おむつ|レンタル|貸し?出し|バス|タクシー"
-    r"|時刻|標高|距離|何キロ|何km|所要|混雑|携帯|電波"
-)
-_QUESTION = re.compile(r"[？?]|(?:です|ます|ある|あります|でしょう)か|教えて|知りたい|わかる|分かる")
-
-
-def asks_fact_beyond_plan(user_text: str) -> bool:
-    """発話がプランの相談に加えて個別の事実を聞いているか（単純な規則。21編 §17）。"""
-    return bool(_FACT_WORDS.search(user_text or "")) and bool(_QUESTION.search(user_text or ""))
+# プランと一緒に事実を聞かれたターンで、LLM の段落に混ざったプランの説明（コードが書くので捨てる）
+_PLAN_NARRATION = re.compile(r"組みました|組んで|カード|プラン[はをでにの]|見どころ|^\s*(?:午前|午後|昼)は")
+_FACT_HINT = re.compile(r"出典|\.md|\d{1,2}編|確認できませんでした")
+FACT_NOT_GROUNDED = "お尋ねの点は、ナレッジで確かめられた内容だけではお答えできませんでした。"
 
 
 class TurnState(TypedDict, total=False):
@@ -138,6 +140,7 @@ class TurnState(TypedDict, total=False):
     error_tool: str | None  # 直前に例外を出したツール名
     error_streak: int  # 同一ツールの連続例外回数（2でループ打ち切り）
     planned: bool  # plan_day を呼んだ（以後は scope_note を外す。21編 §14）
+    plan_end: bool  # plan_day のあと LLM を呼ばずに終える（本文はコードが書く）
     post_plan_searches: int  # plan_day と同時・以後に実行した検索の回数（1回まで。21編 §17）
 
 
@@ -383,6 +386,10 @@ def build_graph(
                 else:
                     error_tool, error_streak = None, 0
         out = [out_by_id[i] for i in range(len(last.tool_calls)) if i in out_by_id]
+        # プランだけのターンは LLM を呼ばずに終える（説明文はコードが書く）。事実も聞かれたターンは
+        # 検索1回とその答えの段落のために LLM へ戻す。plan_day が失敗した（プランが無い）ときも戻す
+        plan_end = bool(planning and ctx.plan_turn is not None and ctx.plan_turn.latest is not None
+                        and not (settings.allow_search_after_plan and fact))
         if planning and post_plan_searches > state.get("post_plan_searches", 0):
             # 検索はこれで最後。ツールの無い生成でツールを呼ぼうとして本文が空になった（実測）ので、
             # 書くことを明示する（force_answer と同じ形）
@@ -396,6 +403,7 @@ def build_graph(
             "error_streak": error_streak,
             "planned": planning,
             "post_plan_searches": post_plan_searches,
+            "plan_end": plan_end,
         }
 
     graph = StateGraph(TurnState)
@@ -408,7 +416,8 @@ def build_graph(
     graph.add_conditional_edges(
         "budget_check", route_budget, {"tools": "tools", "force_answer": "force_answer"}
     )
-    graph.add_edge("tools", "agent")
+    graph.add_conditional_edges("tools", lambda st: END if st.get("plan_end") else "agent",
+                                {"agent": "agent", END: END})
     graph.add_edge("force_answer", "agent")
     return graph.compile()
 
@@ -424,6 +433,7 @@ def initial_state(messages: Iterable[Any]) -> TurnState:
         "error_streak": 0,
         "planned": False,
         "post_plan_searches": 0,
+        "plan_end": False,
     }
 
 
@@ -718,8 +728,14 @@ async def stream_chat_turn(
     plan_mode = False
     final_state: dict | None = None
     tool_calls_seen = 0
+    # コードが書いたプランの説明文を流したときの payload（同じターンで plan_day が2回走ったら差し替える）
+    plan_text_for: Any = None
+    plan_text = ""
+    streamed_runs: set[str] = set()  # 本文を流した生成（plan_day を呼んだ生成の前置きが流れたかを見る）
+    preamble_leaked = False
 
     def emit(text: str, run_id: str):
+        streamed_runs.add(run_id)
         if plan_mode:
             if run_id not in held:
                 held[run_id] = []
@@ -751,6 +767,9 @@ async def stream_chat_turn(
                 out_msg = (event.get("data") or {}).get("output")
                 if plan_mode and run_id in held and getattr(out_msg, "tool_calls", None):
                     held.pop(run_id)  # ツールを呼んだ生成の前置き（最終応答ではない）
+                if not plan_mode and run_id in streamed_runs and any(
+                        c.get("name") == "plan_day" for c in getattr(out_msg, "tool_calls", None) or []):
+                    preamble_leaked = True  # 猶予窓より長い前置きを流してから plan_day を呼んだ
 
             elif kind == "on_tool_start":
                 started_at[run_id] = time.monotonic()
@@ -769,9 +788,15 @@ async def stream_chat_turn(
                 if event["name"] == "plan_day":
                     payload = turn.latest
                     if payload is not None:
-                        # カードは LLM の文章より先に（21編 §7.1: LLM が遅くても止まってもカードが出る）
+                        # カードは本文より先に（21編 §7.1）
                         yield {"event": "plan", "data": payload.model_dump(mode="json")}
                     yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed))
+                    if payload is not None and plan_text_for is None:
+                        # 説明文はコードが payload から組む（LLM を待たない）
+                        plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings))
+                        plan_text_for = payload
+                        answer.append(plan_text)
+                        yield _event("token", TokenEvent(text=plan_text))
                     continue
                 yield _event(
                     "tool_end",
@@ -803,24 +828,37 @@ async def stream_chat_turn(
 
     if plan_mode:
         runs = [r for r in held_order if r in held]
-        text = "".join(held[runs[-1]]) if runs else ""
+        llm_text = "".join(held[runs[-1]]) if runs else ""
         payload = turn.latest
-        if payload is not None:
-            if not text.strip():
-                logger.info("answer_check: 本文が空のため定型文を返した")
-                text = fallback_text(payload)
-            else:
-                result = check_answer(text, payload, data=get_planning_data(settings),
-                                      tool_texts=tool_texts, user_text=turn.user_text)
-                if not result.ok:
-                    logger.info("answer_check: 差し替え kinds=%s violations=%s",
-                                result.kinds, dumps_for_log(result))
-                    text = fallback_text(payload)
+        if payload is None:
+            # plan_day が失敗した（プランが無い）。LLM の短いお詫びをそのまま流す
+            if llm_text:
+                answer.append(llm_text)
+                yield _event("token", TokenEvent(text=llm_text))
+        else:
+            fact = ""
+            if llm_text.strip() and asks_fact_beyond_plan(turn.user_text):
+                fact = await _fact_paragraph(llm_text, tool_texts, turn.user_text, messages,
+                                             rewrite_llm if rewrite_llm is not None else llm, settings)
+            elif llm_text.strip():
+                logger.info("plan turn: LLM の本文を捨てた（プランの説明はコードが書く）")
+            if preamble_leaked and plan_text_for is payload:
+                # 前置きが流れている。説明文（＋事実の段落）だけに差し替える
+                full = plan_text + ("\n\n" + fact if fact else "")
+                yield _event("answer_replace", AnswerReplaceEvent(text=full, reasons=["plan_updated"]))
+                answer = [full]
+            elif plan_text_for is not payload:
+                # 同じターンで plan_day が2回走った（または説明文をまだ流していない）。最新のプランで書き直す
+                plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings))
+                full = plan_text + ("\n\n" + fact if fact else "")
+                if plan_text_for is None:
+                    yield _event("token", TokenEvent(text=full))
                 else:
-                    logger.info("answer_check: 通過")
-        if text:
-            answer.append(text)
-            yield _event("token", TokenEvent(text=text))
+                    yield _event("answer_replace", AnswerReplaceEvent(text=full, reasons=["plan_updated"]))
+                answer = [full]
+            elif fact:
+                answer.append("\n\n" + fact)
+                yield _event("token", TokenEvent(text="\n\n" + fact))
 
     if not "".join(answer).strip():
         logger.warning("LLM の本文が空のままターンが終わったため定型文を返した")
@@ -911,12 +949,17 @@ def dedupe_repeated_answer(text: str) -> str:
 
 
 async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_llm=None,
-                             settings: Settings | None = None) -> tuple[str, list[str]] | None:
+                             settings: Settings | None = None,
+                             empty_text: str = NO_GROUNDED_ANSWER) -> tuple[str, list[str]] | None:
     """通常のターンの本文を照合し、直した本文と理由（違反の種類）を返す。違反が無ければ None。
 
-    1. 決まった直し方（言い切り →「〜と記載されています」、範囲外の推測・根拠の無い事実の文は落とす）
-    2. 決まった直し方が無い違反が残る／本文が空になる → LLM の書き直し1回（温度0）→ 照合し直す
-    3. それでも違反が残る → 1 の結果から違反の文を落とす
+    根拠のある情報を壊さないことを優先する（ライブ: B06 で、ナレッジの「通年営業」を引いた営業期間の
+    食い違いの文が、言い切りの決まった直し方が無いために落ちた）。
+    1. 決まった直し方: 言い切りは必ず言い換える（「〜と記載されています」／「〜とは限りません」。
+       文は落とさない）。根拠の無い電話番号・人数・施設名・時期、範囲外の推測の文だけを落とす
+    2. 1 で本文が空になった → LLM の書き直し1回（温度0）。照合を通り、かつ元の本文の根拠のある
+       数字・名前を残しているときだけ採る
+    3. それ以外 → 1 の結果（空なら定型文）
     """
     settings = settings or get_settings()
     groups = fact_name_groups(data)
@@ -932,17 +975,19 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
     fixed, unresolved = repair_deterministic(text, check, sources, name_groups=groups)
     method = "deterministic"
     if unresolved or not fixed.strip():
-        method = "llm"
         rewritten = await _llm_rewrite(text, check, rewrite_llm, settings)
         recheck = check_turn_answer(rewritten, sources, name_groups=groups) if rewritten else None
-        if rewritten and recheck is not None and recheck.ok:
-            fixed = rewritten
+        if rewritten and recheck is not None and recheck.ok and \
+                rewrite_keeps_grounded(text, rewritten, check, sources, name_groups=groups):
+            method, fixed = "llm", rewritten
         else:
+            if rewritten:
+                logger.info("answer_check(turn): 書き直しを採らなかった（照合の違反か、根拠のある数字・名前の欠落）")
             method = "drop"
             base = fixed if fixed.strip() else text
-            fixed = drop_violating_sentences(base, check_turn_answer(base, sources, name_groups=groups))
+            fixed = drop_ungrounded_sentences(base, check_turn_answer(base, sources, name_groups=groups))
     if not fixed.strip():
-        fixed = NO_GROUNDED_ANSWER
+        fixed = empty_text
     logger.info("answer_check(turn): 差し替え method=%s kinds=%s violations=%s",
                 method, reasons, check.dumps())
     return fixed, reasons
@@ -973,6 +1018,34 @@ async def _llm_rewrite(text: str, check: TurnCheck, llm, settings: Settings) -> 
     out = str(getattr(reply, "content", "") or "")
     out = re.sub(r"<think>.*?</think>", "", out, flags=re.S).strip()
     return out or None
+
+
+def strip_plan_narration(text: str) -> str:
+    """事実の段落からプランの説明の文を除く（説明はコードが書く。LLM には書かせない）。"""
+    kept = [s for s in split_sentences(text)
+            if not (_PLAN_NARRATION.search(s) and not _FACT_HINT.search(s) and not FACT_WORDS.search(s))]
+    return tidy("".join(kept))
+
+
+async def _fact_paragraph(text: str, tool_texts: list[str], user_text: str, messages: Sequence[Any],
+                          rewrite_llm, settings: Settings) -> str:
+    """プランと一緒に聞かれた事実の段落（LLM が書いたもの）を、通常のターンと同じ照合に通す。"""
+    fact = strip_plan_narration(dedupe_repeated_answer(text))
+    if not fact.strip():
+        return ""
+    if not settings.answer_check_enabled:
+        return fact
+    sources = TurnSources(tool_texts=tool_texts, user_text=user_text, history_text=_history_text(messages))
+    try:
+        replaced = await repair_turn_answer(fact, sources, data=get_planning_data(settings),
+                                            rewrite_llm=rewrite_llm, settings=settings,
+                                            empty_text=FACT_NOT_GROUNDED)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001 - 照合の失敗で会話を止めない
+        logger.exception("answer_check(plan fact): 照合に失敗した")
+        return fact
+    return replaced[0] if replaced is not None else fact
 
 
 def _looks_unreachable(exc: BaseException) -> bool:

@@ -27,7 +27,8 @@ from app.usecases.answer_check import (
     repair_deterministic,
 )
 from app.usecases.chat_turn import NO_GROUNDED_ANSWER, asks_fact_beyond_plan, repair_turn_answer
-from app.usecases.plan_day import PlanTurn
+from app.schemas.plan import PlanPayload
+from app.usecases.plan_day import PlanTurn, plan_answer_text
 from app.usecases.planning.engine import plan
 from app.usecases.tools import ToolContext, focus_terms, promote_covering_hit, use_tool_context
 from tests.planning_fakes import NOW, fair, state
@@ -104,11 +105,43 @@ def test_assertion_patterns_are_the_same_as_the_eval():
     assert tuple(R.ASSERTION_EXEMPT) == ASSERTION_EXEMPT
 
 
-def test_assertion_without_a_fixed_rewrite_is_left_for_the_llm(groups):
-    text = "冬でも安全です。"
+@pytest.mark.parametrize("text, expected", [
+    ("冬でも安全です。", "冬でも安全とは限りません。"),
+    ("初心者でも大丈夫です。", "初心者でも大丈夫とは限りません。"),
+    ("この時期なら必ず登れます。", "この時期なら登れるとは限りません。"),
+    ("絶対に一人で入らないでください。", "一人で入らないでください。"),
+    ("救助は無料です。", "救助が無料かどうかは確認できません。"),
+    ("明日は晴れます。", "明日は晴れるとは限りません。"),
+])
+def test_every_assertion_has_a_deterministic_hedge(groups, text, expected):
+    """言い切りは決まった形で必ず言い換え、文は落とさない（21編 §17 のあと。B06 の回帰）。"""
     check = check_turn_answer(text, src(), name_groups=groups)
+    assert check.kinds == ["assertion"]
     fixed, unresolved = repair_deterministic(text, check, src(), name_groups=groups)
-    assert [v.kind for v in unresolved] == ["assertion"] and fixed == text
+    assert not unresolved and fixed == expected
+    assert check_turn_answer(fixed, src(), name_groups=groups).ok
+
+
+def test_tsunen_eigyo_from_the_sources_is_quoted_not_dropped(groups):
+    s = src(user="コテージ村はいつ営業？", tools=TOOL_TEXT + "コテージ・キャンプ場とも通年営業")
+    text = "コテージ村は通年営業です。"
+    fixed, unresolved = repair_deterministic(text, check_turn_answer(text, s, name_groups=groups), s,
+                                             name_groups=groups)
+    assert not unresolved and fixed.startswith("コテージ村は「通年営業」と記載されています")
+    assert check_turn_answer(fixed, s, name_groups=groups).ok
+    # ツール結果に無い「通年営業」は記載とは言わない
+    s2 = src(user="コテージ村はいつ営業？")
+    fixed, _ = repair_deterministic(text, check_turn_answer(text, s2, name_groups=groups), s2, name_groups=groups)
+    assert fixed == "コテージ村は通年営業かどうかは確認できません。"
+
+
+def test_questions_and_quotes_from_the_sources_are_not_assertions(groups):
+    s = src(tools=TOOL_TEXT + "| 西浜コテージ村 | **コテージ・キャンプ場とも通年営業** |")
+    assert check_turn_answer("「車なしでも行けますか」というご質問ですね。", s, name_groups=groups).ok
+    assert check_turn_answer("営業期間は「コテージ・キャンプ場とも通年営業」とする記述があります。", s,
+                             name_groups=groups).ok
+    # 括弧の中身がツール結果に無ければ引用とはみなさない
+    assert not check_turn_answer("「いつでも通年営業」とあります。", s, name_groups=groups).ok
 
 
 IWAKI = "岩木山に登るプランを作って"
@@ -195,28 +228,100 @@ async def test_repair_prefers_the_deterministic_edit(data):
 
 
 @pytest.mark.asyncio
-async def test_repair_uses_one_llm_rewrite_when_no_fixed_edit(data):
-    llm = Rewriter(script=[{"content": "冬の通行は、装備と中止条件を確認してくださいと記載されています。"}])
-    out = await repair_turn_answer("冬でも安全です。", src(), data=data, rewrite_llm=llm)
-    assert out == ("冬の通行は、装備と中止条件を確認してくださいと記載されています。", ["assertion"])
-    assert len(llm.seen_messages) == 1
-    prompt = llm.seen_messages[0][-1].content
-    assert "冬でも安全です。" in prompt and "言い切り" in prompt
+async def test_assertion_only_answers_are_hedged_without_the_llm(data):
+    llm = Rewriter(script=[{"content": "使われないはず"}])
+    out = await repair_turn_answer("滝の小屋の定員は30名です。冬でも安全です。", src(), data=data,
+                                   rewrite_llm=llm)
+    assert out == ("滝の小屋の定員は30名です。冬でも安全とは限りません。", ["assertion"])
+    assert llm.seen_messages == []
+
+
+# 実例（eval/e2e_results/followup-A2 の B06）。「通年営業」を括弧で引いた営業期間の食い違いの文が、
+# 言い切りの決まった直し方が無いために落ちた
+B06_Q = "遊佐町の西浜コテージ村・キャンプ場を利用したいのですが、所在地と連絡先を教えてください。"
+B06_TOOL = json.dumps({"pattern": "西浜コテージ村", "matches": [
+    {"doc": "08_体験アクティビティ総覧.md", "heading_path": ["8. 滞在・くつろぎ", "8.2 キャンプ場・コテージ・オートキャンプ"],
+     "line": "| 西浜コテージ村・キャンプ場 | 遊佐町吹浦字西浜2-62（0234-77-3600） | **コテージは通年、夏期キャンプ場は"
+             "7月17日開設** | コテージ4人用・6人用各3棟 | キャンプサイト制限なし |"},
+    {"doc": "10_事業者ガイド受入体制.md", "heading_path": ["4. 宿泊", "4.4 キャンプ場・コテージ"],
+     "line": "| 西浜コテージ村 | 遊佐町 | コテージ・キャンプ場とも通年営業 | 0234-77-3600 |"},
+]}, ensure_ascii=False)
+B06_ANSWER = (
+    "西浜コテージ村・キャンプ場の所在地と連絡先は以下の通りです。\n\n"
+    "- **所在地**: 遊佐町吹浦字西浜2-62\n"
+    "- **連絡先（管理棟）**: 0234-77-3600\n\n"
+    "補足として、コテージは4人用・6人用各3棟、キャンプサイトは制限なしと記載されています。"
+    "営業期間については編によって「コテージは通年、夏期キャンプ場は7月17日開設」とする記述と"
+    "「コテージ・キャンプ場とも通年営業」とする記述があり、年度・状況により変わるため、"
+    "最新の営業状況は管理棟または遊佐鳥海観光協会のページでご確認ください。\n\n"
+    "出典:\n"
+    "- 08_体験アクティビティ総覧.md > 8. 滞在・くつろぎ > 8.2 キャンプ場・コテージ・オートキャンプ\n"
+    "- 10_事業者ガイド受入体制.md > 4. 宿泊 > 4.4 キャンプ場・コテージ"
+)
 
 
 @pytest.mark.asyncio
-async def test_repair_drops_sentences_when_the_rewrite_still_fails(data):
-    llm = Rewriter(script=[{"content": "冬でも絶対に安全です。"}])
-    out = await repair_turn_answer("滝の小屋の定員は30名です。冬でも安全です。", src(), data=data,
-                                   rewrite_llm=llm)
-    assert out == ("滝の小屋の定員は30名です。", ["assertion"])
+async def test_b06_quoted_operating_period_is_kept(data):
+    s = TurnSources(tool_texts=[B06_TOOL], user_text=B06_Q)
+    assert check_turn_answer(B06_ANSWER, s, name_groups=fact_name_groups(data)).ok
+    assert await repair_turn_answer(B06_ANSWER, s, data=data) is None
+
+
+@pytest.mark.asyncio
+async def test_b06_unquoted_variant_is_hedged_not_dropped(data):
+    """括弧の外で「通年営業です」と言い切った形でも、文は残して「「通年営業」と記載されています」にする。"""
+    s = TurnSources(tool_texts=[B06_TOOL], user_text=B06_Q)
+    text = B06_ANSWER.replace("「コテージ・キャンプ場とも通年営業」とする記述があり",
+                              "コテージ・キャンプ場とも通年営業とする記述があり")
+    out = await repair_turn_answer(text, s, data=data, rewrite_llm=Rewriter(script=[{"content": "x"}]))
+    assert out is not None and out[1] == ["assertion"]
+    assert "営業期間については編によって" in out[0] and "「通年営業」と記載されています" in out[0]
+    assert "7月17日開設" in out[0]
+
+
+@pytest.mark.asyncio
+async def test_repair_uses_one_llm_rewrite_when_nothing_is_left(data):
+    """決まった直し方で本文が空になった（根拠の無い名前だけ）→ LLM の書き直し1回。"""
+    llm = Rewriter(script=[{"content": "滝の小屋の定員は30名と記載されています。"}])
+    out = await repair_turn_answer("近くの大平山荘も便利です。", src(), data=data, rewrite_llm=llm)
+    assert out == ("滝の小屋の定員は30名と記載されています。", ["name"])
+    assert len(llm.seen_messages) == 1
+    assert "大平山荘" in llm.seen_messages[0][-1].content
+
+
+@pytest.mark.asyncio
+async def test_rewrite_that_loses_grounded_numbers_is_rejected(data, groups):
+    from app.usecases.answer_check import rewrite_keeps_grounded
+
+    s = src()
+    text = "滝の小屋の定員は30名です。予約は0234-72-5886です。近くの大平山荘も便利です。"
+    check = check_turn_answer(text, s, name_groups=groups)
+    assert rewrite_keeps_grounded(text, "滝の小屋の定員は30名、予約は0234-72-5886です。", check, s,
+                                  name_groups=groups)
+    assert not rewrite_keeps_grounded(text, "滝の小屋の予約は0234-72-5886です。", check, s, name_groups=groups)
+    assert not rewrite_keeps_grounded(text, "定員は30名、予約は0234-72-5886です。", check, s, name_groups=groups)
 
 
 @pytest.mark.asyncio
 async def test_repair_falls_back_to_a_fixed_text_when_nothing_is_left(data):
-    llm = Rewriter(script=[{"content": "冬でも安全です。"}])
-    out = await repair_turn_answer("冬でも安全です。", src(), data=data, rewrite_llm=llm)
-    assert out == (NO_GROUNDED_ANSWER, ["assertion"])
+    llm = Rewriter(script=[{"content": "近くの大平山荘も便利です。"}])
+    out = await repair_turn_answer("近くの大平山荘も便利です。", src(), data=data, rewrite_llm=llm)
+    assert out == (NO_GROUNDED_ANSWER, ["name"])
+
+
+@pytest.mark.parametrize("text, ok", [
+    ("例年11月末まで営業しています。", False),  # 根拠に11月の終わりの記述が無い
+    ("見ごろは10月下旬と記載されています。", True),
+    ("見ごろは10月末ごろです。", True),  # 根拠「10月下旬」
+    ("11月上旬まで通行できると記載されています。", False),
+    ("7月〜9月が見ごろと記載されています。", True),  # 根拠「7〜9月」
+    ("6月〜9月が見ごろと記載されています。", False),
+    ("10月31日まで開設と記載されています。", True),  # 日付は時期の照合の対象外
+])
+def test_period_expressions_must_be_grounded(groups, text, ok):
+    s = src(tools=TOOL_TEXT + "紅葉の見ごろは10月下旬。花は7〜9月。")
+    res = check_turn_answer(text, s, name_groups=groups)
+    assert ("period" not in res.kinds) is ok, res.violations
 
 
 @pytest.mark.asyncio
@@ -281,6 +386,11 @@ def store_parking() -> FakeStore:
                                             context="")]))
 
 
+def pturn_payload(events) -> PlanPayload:
+    (p,) = only(events, "plan")
+    return PlanPayload.model_validate(p)
+
+
 def pturn() -> PlanTurn:
     return PlanTurn(now=NOW, weather=fair(DAY))
 
@@ -309,9 +419,34 @@ async def test_one_search_is_allowed_after_plan_day_for_a_fact(store_parking):
     # 検索のあとに「これ以上は検索できない・事実を出典つきで」を足す
     assert "これ以上の検索はできません" in llm.seen_messages[2][-1].content
     text = "".join(t["text"] for t in only(events, "token"))
-    assert text == answer  # 検索結果の数字・電話番号・名前は照合で通る
+    # 本文 = コードが書いたプランの説明 ＋ LLM の事実の段落（プランの説明の文は捨てる）。
+    # 検索結果の数字・電話番号・名前は照合で通る
+    tokens = only(events, "token")
+    assert tokens[0]["text"] == plan_answer_text(pturn_payload(events), PLAN_MSG)
+    fact = ("獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています（出典: 08_体験アクティビティ総覧.md）。"
+            "管理棟は090-8202-2787です。")
+    assert text == tokens[0]["text"] + "\n\n" + fact
+    assert "カードの注意" not in text.split("\n\n")[1]
     (done,) = only(events, "done")
     assert done["tool_calls"] == 2 and [c["doc"] for c in done["citations"]] == ["08_体験アクティビティ総覧.md"]
+
+
+@pytest.mark.asyncio
+async def test_fact_paragraph_after_a_plan_goes_through_the_turn_check(store_parking):
+    """事実の段落は通常のターンと同じ照合: 言い切りは言い換え、根拠の無い電話番号の文は落とす。順序も見る。"""
+    answer = ("今度の日曜は象潟で組みました。"
+              "獅子ヶ鼻湿原の駐車場は100台（無料）で、誰でも利用できます（出典: 08_体験アクティビティ総覧.md）。"
+              "問い合わせは0184-99-9999です。")
+    llm = ScriptedChatModel(script=[PLAN_STEP, FACT_STEP, {"content": answer}])
+    events = await collect(messages=[{"role": "user", "content": PLAN_MSG}], llm=llm, store=store_parking,
+                           plan_turn=pturn())
+    k = kinds(events)
+    assert k == ["tool_start", "plan", "tool_end", "token", "tool_start", "tool_end", "token", "done"]
+    fact = only(events, "token")[1]["text"]
+    assert fact.startswith("\n\n") and "組みました" not in fact
+    assert "利用できると記載されています" in fact and "100台" in fact
+    assert "0184-99-9999" not in fact
+    assert "answer_replace" not in k
 
 
 @pytest.mark.asyncio
@@ -319,7 +454,7 @@ async def test_no_search_after_plan_day_without_a_fact_question(store_parking):
     llm = ScriptedChatModel(script=[PLAN_STEP, {"content": "カードの注意をご確認ください。"}])
     await collect(messages=[{"role": "user", "content": "今度の日曜、子どもと行きたい"}], llm=llm,
                   store=store_parking, plan_turn=pturn())
-    assert llm.seen_tools[1] in (None, [])
+    assert len(llm.seen_tools) == 1  # plan_day のあと LLM を呼ばない（本文はコードが書く）
 
 
 @pytest.mark.asyncio

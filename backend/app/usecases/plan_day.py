@@ -544,17 +544,11 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
 # LLM に返す要約（§7.3。1,500字以内）
 # ---------------------------------------------------------------------------
 
-INSTRUCTION_OK = (
-    "カードは画面に表示済み。2〜3文だけ書く: 見どころを体験名（slotsの title）で1〜2個。"
-    "前提・注意・時刻は繰り返さず「カードの注意をご確認ください」と添える。体験・日程を足さない"
-)
-INSTRUCTION_NEED_DATE = "行く日が未定。日付だけを1文で聞く（候補のチップは表示済み）。体験の名前は出さない"
-INSTRUCTION_DAY_OVER = "今日の行程の時間は過ぎた。別の日を1文で聞く（明日からの候補チップは表示済み）。体験の名前は出さない"
-
-
-def _short(text: str | None, n: int) -> str:
-    t = (text or "").strip()
-    return t if len(t) <= n else t[: n - 1] + "…"
+# 本文（プランの説明）はコードが書く（plan_answer_text）。LLM がこの要約を読むのは、プランと一緒に
+# 個別の事実を聞かれたターン（検索1回）だけ。そのときもプランについては書かせない
+INSTRUCTION_OK = "プランの説明文はシステムが書いて表示済み。あなたはプラン・理由・注意・天気について書かない"
+INSTRUCTION_NEED_DATE = "行く日が未定。日付を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
+INSTRUCTION_DAY_OVER = "今日の行程の時間は過ぎた。別の日を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
 
 
 NEGATIVE_CUES = ("嫌", "苦手", "いらな", "要らな", "外し", "はず", "やめ", "止め", "興味な", "興味がな", "関心な",
@@ -569,7 +563,11 @@ def has_negative_cue(evidence: str) -> bool:
 
 
 def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
-    """LLM に返す要約。カードの全体は送らない（文脈の予算）。"""
+    """LLM に返す要約。カードの全体は送らない（文脈の予算）。
+
+    本文はコードが書くので、ここに載せるのは「何を組んだか」の骨組みだけ（日付・地域・枠の体験名・
+    前提）。入れなかった体験の理由は載せない（LLM が言い換えて誤った：ライブ試験）。
+    """
     if p.status in ("need_date", "day_over"):
         out = {"status": p.status, "date_chips": [c.label for c in p.date_chips],
                "instruction": INSTRUCTION_NEED_DATE if p.status == "need_date" else INSTRUCTION_DAY_OVER}
@@ -581,29 +579,15 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
         "date": f"{md_label(p.date)}" if p.date else None,
         "area": p.area.name if p.area else None,
         "assumptions": assumptions,
-        "slots": [
-            {"slot": SLOT_JA.get(s.slot, s.slot), "title": s.title,
-             **({"tag": s.interest_label} if s.interest_label else {}),
-             **({"reason": f"{s.reason.code}:{s.reason.text}"} if s.reason else {})}
-            for s in p.slots
-        ],
-        "excluded": [{"title": e.title, "why": _short(e.reason.text, 40)} for e in p.excluded],
-        "chips": [c.label for c in p.chips],
-        "weather": p.weather.text or p.weather.note,
-        "change": p.change_note,
+        "slots": [{"slot": SLOT_JA.get(s.slot, s.slot), "title": s.title} for s in p.slots],
+        "excluded": [e.title for e in p.excluded],
         "instruction": INSTRUCTION_OK,
     }
-    if not p.slots:
-        out["instruction"] = "条件に合う体験を組めなかった。理由はカードにある。1〜2文で、チップで条件を変えられると伝える"
     text = json.dumps(out, ensure_ascii=False)
-    # 長ければ、入れなかった体験の理由→前提→入れなかった体験の順に削る
-    for cut in ("excluded_why", "assumptions", "excluded", "change"):
+    for cut in ("excluded", "assumptions"):
         if len(text) <= limit:
             break
-        if cut == "excluded_why":
-            out["excluded"] = [{"title": e["title"]} for e in out["excluded"]]
-        else:
-            out.pop(cut, None)
+        out.pop(cut, None)
         text = json.dumps(out, ensure_ascii=False)
     return text[:limit]
 
@@ -648,3 +632,193 @@ async def current_plan_block(state: PlanState, *, now: datetime | None = None,
         weather = await fetch_weather_context(settings=s)
     p = plan(state, now, weather, data=data)
     return plan_block_text(p, state, data)
+
+
+# ---------------------------------------------------------------------------
+# プランのターンの本文（コードが書く。LLM には理由を作らせない：17編 §3.5）
+# ---------------------------------------------------------------------------
+# ライブで LLM が入れなかった理由を言い換えて誤り（「営業期間が10月末〜11月上旬まで」）、確かめていない
+# 性質（「いずれも屋内や屋根のある施設」）を足した。照合では捕まえきれないので、plan_day が走った
+# ターンの本文はプランの JSON からコードが組み立てる。理由・注記の文は payload の文をそのまま使う。
+
+NEED_DATE_TEXT = (
+    "行く日を教えてください。「今度の土曜」「10月18日」のように書いていただくか、"
+    "日付の候補から選んでください。"
+)
+DAY_OVER_TEXT = (
+    "今日の行程の時間はもう過ぎています。ほかの日を教えていただくか、"
+    "日付の候補から選んでください。"
+)
+PLAN_CLOSING = "注意はカードをご確認ください。"
+EMPTY_CLOSING = "入れなかった理由と、条件を変えるチップはカードをご確認ください。"
+MAX_EXCLUDED_MENTIONS = 2  # 理由の文の数（同じ理由の体験はまとめる）
+_GENERIC_NOTES = {render.NOTE_NO_TRAVEL, render.NOTE_MAP}
+_NOT_FOUND = "見つかりませんでした"
+# 体験名・場所名の語のうち、それだけでは「その体験を名指しした」とみなさない語
+_MENTION_GENERIC = {
+    "鳥海山", "鳥海山麓", "鳥海", "日帰り", "日帰り登山", "散策", "周辺散策", "園地散策", "往復", "見学", "体験",
+    "キャンプ場", "海水浴場", "道の駅", "ビジターセンター", "温泉", "湿原", "公園", "神社", "牧場", "山頂",
+}
+_MENTION_SPLIT = re.compile(r"[\s・／/（）()「」【】〜]+")
+_CLIMB = re.compile(r"登[りるれろらっ山頂拝]")
+
+
+def _sentence(text: str) -> str:
+    t = (text or "").strip()
+    return t if not t or t.endswith(("。", "！", "？")) else t + "。"
+
+
+def _reason_clause(reason) -> str:
+    """理由の文（render.reason_for の定型）を「〜選びました」に続く形にする。語は変えない。"""
+    text = reason.text.strip()
+    if reason.code == "variety":
+        return "いつもと違うものとして選びました"
+    m = re.match(r"^(.*?)(なので|ので)（(.+)）$", text)
+    if m:  # 「今が見ごろなので（紅葉）」→「今が見ごろ（紅葉）なので選びました」
+        return f"{m.group(1)}（{m.group(3)}）{m.group(2)}選びました"
+    if text.endswith(("ので", "かねて")):
+        return f"{text}選びました"
+    return text.rstrip("。")  # 「固定した予定です」
+
+
+def _slot_sentences(p: PlanPayload) -> list[str]:
+    """枠ごとの体験と理由。同じ理由の体験は1文にまとめる。体験の無い枠（昼食・自由時間）は1文。"""
+    groups: dict[str, dict[str, list[str]]] = {}  # 理由 → 枠 → 体験名
+    others: list[str] = []
+    for s in p.slots:
+        where = SLOT_JA.get(s.slot, s.slot)
+        if s.activity_id:
+            clause = _reason_clause(s.reason) if s.reason else ""
+            groups.setdefault(clause, {}).setdefault(where, []).append(f"「{s.title}」")
+        else:
+            others.append(f"{where}は{s.title}")
+    out: list[str] = []
+    for clause, by_slot in groups.items():
+        parts = [f"{where}の{'と'.join(titles)}" for where, titles in by_slot.items()]
+        names = parts[0] if len(parts) == 1 else (
+            "と".join(parts) if len(parts) == 2 and all("と「" not in x for x in parts) else "、".join(parts))
+        out.append(f"{names}は、{clause}。" if clause else f"{names}を入れました。")
+    if others:
+        out.append("、".join(others) + "です。")
+    return out
+
+
+def _mention_terms(act, data) -> tuple[set[str], set[str]]:
+    """（体験名の語, 場所名の語）。3字以上で、一般的すぎる語を除く。"""
+    def parts(name: str) -> set[str]:
+        n = unicodedata.normalize("NFKC", name)
+        cands = {n, _PAREN_RE.sub("", n).strip(), *_MENTION_SPLIT.split(n)}
+        return {c.strip() for c in cands if len(c.strip()) >= 3 and c.strip() not in _MENTION_GENERIC}
+
+    title_terms = parts(act.title)
+    for alias in act.raw.get("aliases") or []:
+        title_terms |= parts(alias)
+    site = data.sites.get(act.first_site) if act.site_ids else None
+    site_terms = parts(site.name) if site is not None else set()
+    if site is not None:  # 2字の場所名そのもの（「飛島」）も名指しとみなす
+        whole = unicodedata.normalize("NFKC", site.name).strip()
+        if len(whole) >= 2 and whole not in _MENTION_GENERIC:
+            site_terms.add(whole)
+    return title_terms, site_terms
+
+
+_PAREN_RE = re.compile(r"[（(][^）)]*[）)]")
+
+
+def named_excluded(p: PlanPayload, user_text: str, data) -> list:
+    """発話が名指しした「入れなかった体験」（体験名・別称・場所名、または登山の希望と「登山」の体験）。"""
+    t = unicodedata.normalize("NFKC", user_text or "")
+    if not t.strip():
+        return []
+    placed = [data.activities[s.activity_id] for s in p.slots
+              if s.activity_id and s.activity_id in data.activities]
+    placed_sites = {a.first_site for a in placed if a.site_ids}
+    placed_climb = any("登山" in a.title for a in placed)
+    climb = bool(_CLIMB.search(t))
+    out = []
+    for e in p.excluded:
+        act = data.activities.get(e.activity_id)
+        if act is None:
+            continue
+        title_terms, site_terms = _mention_terms(act, data)
+        if any(term in t for term in title_terms):
+            out.append(e)
+        elif act.site_ids and act.first_site not in placed_sites and any(term in t for term in site_terms):
+            out.append(e)  # 場所を名指し（同じ場所の体験がプランに入っていれば言わない）
+        elif climb and "登山" in act.title and not placed_climb:
+            out.append(e)
+    return out
+
+
+def _excluded_sentences(items: list) -> list[str]:
+    """名指しされた入れなかった体験と理由（理由の文はそのまま）。同じ理由はまとめる。"""
+    by_reason: dict[str, list[str]] = {}
+    for e in items:
+        by_reason.setdefault(e.reason.text, []).append(e.title)
+    out = []
+    for text, titles in list(by_reason.items())[:MAX_EXCLUDED_MENTIONS]:
+        names = "」「".join(titles[:3])
+        out.append(f"「{names}」は入れていません。{_sentence(text)}")
+    return out
+
+
+def _confirmed_conditions(p: PlanPayload) -> str:
+    """利用者が確かめた条件（日付・天気・関心を除く）。「ペット「あり」」の形で並べる。"""
+    items = [f"{a.label}「{a.value_label}」" for a in p.assumptions
+             if not a.inferred and a.key not in ("visit_date", "weather", "interest")]
+    return "・".join(items)
+
+
+def plan_answer_text(p: PlanPayload, user_text: str = "", data=None) -> str:
+    """plan_day が走ったターンの本文（2〜5文。コードが payload から組み立てる）。"""
+    if p.status == "day_over":
+        return DAY_OVER_TEXT
+    if p.status != "ok" or p.date is None:
+        note = next((n for n in p.notes if n and n != ASK_DATE_NOTE), None)
+        return _sentence(note) if note else NEED_DATE_TEXT
+    data = data if data is not None else get_planning_data()
+    day = md_label(p.date)
+    out: list[str] = []
+    if p.change_note:
+        note = p.change_note.strip()
+        if note.startswith("（") and note.endswith("）") and note.count("（") == 1:
+            note = note[1:-1]
+        out.append(_sentence(note))
+    n = sum(1 for s in p.slots if s.activity_id)
+    notes = [x for x in p.notes if x and x not in _GENERIC_NOTES]
+    if n == 0:
+        found = next((x for x in notes if _NOT_FOUND in x), None)
+        cond = _confirmed_conditions(p)
+        if found and not found.startswith("この条件"):
+            out.append(f"{day}は、{_sentence(found)}")  # 「象潟・中島台では、この条件で…」
+        elif cond:
+            out.append(f"{day}は、{cond}の条件で組める体験が{_NOT_FOUND}。")
+        else:
+            out.append(f"{day}は、条件に合う体験が{_NOT_FOUND}。")
+        notes = [x for x in notes if _NOT_FOUND not in x]
+    else:
+        mode = "雨の日版の" if p.mode == "rain" else ""
+        where = f"{p.area.name}で" if p.area else ""
+        out.append(f"{day}は、{where}{mode}プランを組みました。")
+        out += _slot_sentences(p)
+    out += _excluded_sentences(named_excluded(p, user_text, data))
+    out += [_sentence(x) for x in notes]
+    out.append(PLAN_CLOSING if n else EMPTY_CLOSING)
+    return "".join(out)
+
+
+# ---------------------------------------------------------------------------
+# プランと一緒に聞かれた個別の事実（plan_day のあとに検索を1回だけ許す。21編 §17）
+# ---------------------------------------------------------------------------
+
+FACT_WORDS = re.compile(
+    r"駐車場|トイレ|電話|連絡先|問い?合わせ|営業時間|開館|休館|定休|料金|入館料|入場料|運賃|いくら|何台|何時|何分"
+    r"|何円|何人|予約|売店|自販機|自動販売機|水場|シャワー|更衣室|授乳|おむつ|レンタル|貸し?出し|バス|タクシー"
+    r"|時刻|標高|距離|何キロ|何km|所要|混雑|携帯|電波"
+)
+_QUESTION = re.compile(r"[？?]|(?:です|ます|ある|あります|でしょう)か|教えて|知りたい|わかる|分かる")
+
+
+def asks_fact_beyond_plan(user_text: str) -> bool:
+    """発話がプランの相談に加えて個別の事実を聞いているか（単純な規則。21編 §17）。"""
+    return bool(FACT_WORDS.search(user_text or "")) and bool(_QUESTION.search(user_text or ""))

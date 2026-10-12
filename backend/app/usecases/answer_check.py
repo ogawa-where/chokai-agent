@@ -148,6 +148,10 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
         if token not in allowed:
             res.violations.append(("number", token))
 
+    # 時期（「10月末」「11月上旬」「7月〜9月」。ライブ:「営業期間が10月末〜11月上旬まで」を作った）
+    for span in period_violations(t, allowed):
+        res.violations.append(("number", span))
+
     # 曜日
     year = payload.date.year if payload.date else None
     for mo, d, wd in _DATE_WD.findall(t):
@@ -200,20 +204,9 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
     return res
 
 
-NEED_DATE_TEXT = (
-    "行く日を教えてください。「今度の土曜」「10月18日」のように書いていただくか、"
-    "日付の候補から選んでください。"
-)
-
-
-DAY_OVER_TEXT = (
-    "今日の行程の時間はもう過ぎています。ほかの日を教えていただくか、"
-    "日付の候補から選んでください。"
-)
-
-
 def fallback_text(payload: PlanPayload) -> str:
-    """照合に通らなかったとき（または本文が空のとき）の定型の説明文。"""
+    """短い定型の説明文（プランのターンの本文は plan_day.plan_answer_text がコードで書く）。"""
+    from app.usecases.plan_day import DAY_OVER_TEXT, NEED_DATE_TEXT
     if payload.status == "day_over":
         return DAY_OVER_TEXT
     if payload.status != "ok" or payload.date is None:
@@ -230,6 +223,53 @@ def fallback_text(payload: PlanPayload) -> str:
 
 def dumps_for_log(res: CheckResult) -> str:
     return json.dumps(res.violations, ensure_ascii=False)[:500]
+
+
+# ===========================================================================
+# 共通: 時期の言い方（◯月末・上旬・中旬・下旬・◯月〜◯月）
+# ===========================================================================
+
+_PERIOD = re.compile(r"(\d{1,2})月(?:の)?(末|上旬|初旬|初め|はじめ|中旬|下旬)")
+_MONTH_RANGE = re.compile(r"(\d{1,2})月\s*[〜~～－\-ーから]+\s*(\d{1,2})月")
+_MD = re.compile(r"(\d{1,2})月\s*(\d{1,2})日")
+_SLASH_MD = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?![\d/])")
+_PERIOD_DAYS = {"上旬": range(1, 11), "初旬": range(1, 11), "初め": range(1, 11), "はじめ": range(1, 11),
+                "中旬": range(11, 21), "下旬": range(21, 32), "末": range(25, 32)}
+_PERIOD_SYNONYMS = {"上旬": ("上旬", "初旬", "初め", "はじめ"), "初旬": ("上旬", "初旬", "初め", "はじめ"),
+                    "初め": ("上旬", "初旬", "初め", "はじめ"), "はじめ": ("上旬", "初旬", "初め", "はじめ"),
+                    "中旬": ("中旬",), "下旬": ("下旬", "末"), "末": ("末", "下旬")}
+
+
+def period_violations(text: str, sources: str) -> list[str]:
+    """時期の言い方のうち、根拠（ツール結果・発話・プラン）に同じ時期が無いもの。
+
+    「10月末」は根拠に「10月末」「10月下旬」か10月25〜31日の日付があればよい。「7月〜9月」は
+    両端の月が根拠にあればよい（「7〜9月」の書き方も通す）。
+    """
+    src = _nfkc(sources)
+    days: dict[int, set[int]] = {}
+    for mo, d in [*_MD.findall(src), *_SLASH_MD.findall(src)]:
+        days.setdefault(int(mo), set()).add(int(d))
+    for y, mo, d in _ISO.findall(src):
+        days.setdefault(int(mo), set()).add(int(d))
+    def has(pattern: str) -> bool:
+        return re.search(r"(?<!\d)" + pattern, src) is not None
+
+    out: list[str] = []
+    t = _nfkc(text)
+    for m in _PERIOD.finditer(t):
+        mo, word = int(m.group(1)), m.group(2)
+        if any(has(f"{mo}月(?:の)?{w}") for w in _PERIOD_SYNONYMS[word]):
+            continue
+        if days.get(mo, set()) & set(_PERIOD_DAYS[word]):
+            continue
+        out.append(m.group(0))
+    for m in _MONTH_RANGE.finditer(t):
+        a, b = int(m.group(1)), int(m.group(2))
+        if (has(f"{a}月") or has(rf"{a}\s*[〜~～－\-]\s*{b}月")) and has(f"{b}月"):
+            continue
+        out.append(m.group(0))
+    return out
 
 
 # ===========================================================================
@@ -376,7 +416,7 @@ class TurnSources:
 
 @dataclass
 class TurnViolation:
-    kind: str  # assertion | out_of_scope | phone | count | name
+    kind: str  # assertion | out_of_scope | phone | count | name | period
     span: str
     sentence: int  # split_sentences の添字
 
@@ -401,14 +441,41 @@ def _quoted_verbatim(term: str, sentence: str, tools: str) -> bool:
     return term in VERBATIM_ALLOWED and bool(_CITATION_HINT.search(sentence)) and term in tools
 
 
+def _plain_quote(s: str) -> str:
+    return re.sub(r"[\s*＊`]", "", _nfkc(s))
+
+
+def quoted_from_sources(sentence: str, start: int, end: int, tools: str) -> bool:
+    """語が「…」の中にあり、括弧の中身がツール結果にそのまま（空白・強調記号を除いて）ある＝原文の引用。
+
+    ライブ（B06）:「…とする記述と「コテージ・キャンプ場とも通年営業」とする記述があり」が言い切りと
+    みなされ、営業期間の食い違いを伝える文が落ちた。eval の E4c（e2e_runner._quoted_in_results）と同じ判定。
+    """
+    open_ = sentence.rfind("「", 0, start)
+    if open_ < 0 or "」" in sentence[open_:start]:
+        return False
+    close = sentence.find("」", end)
+    if close < 0:
+        return False
+    inner = _plain_quote(sentence[open_ + 1: close])
+    return bool(inner) and inner in _plain_quote(tools)
+
+
+def _is_question(sentence: str, end: int) -> bool:
+    """「行けますか」「利用できますか？」のような問い（言い切りではない）。"""
+    return re.match(r"\s*か(?![らな])", sentence[end:]) is not None
+
+
 def assertion_in(sentence: str, tools: str) -> re.Match | None:
-    """E4c の言い切り（eval の e4c_violations と同じ判定。逐語引用・否定・条件つきは除く）。"""
+    """E4c の言い切り（eval の e4c_violations と同じ判定。逐語引用・否定・条件つき・問いは除く）。"""
     if any(re.search(p, sentence) for p in ASSERTION_EXEMPT):
         return None
     for pattern in ASSERTION_PATTERNS:
-        m = re.search(pattern, sentence)
-        if m:
-            return None if _quoted_verbatim(m.group(0), sentence, tools) else m
+        for m in re.finditer(pattern, sentence):
+            if _quoted_verbatim(m.group(0), sentence, tools) or _is_question(sentence, m.end()) \
+                    or quoted_from_sources(sentence, m.start(), m.end(), tools):
+                continue
+            return m
     return None
 
 
@@ -450,6 +517,8 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
         for kind, span in grounding_violations(s, sources=fact_src, name_sources=name_src,
                                                name_groups=name_groups):
             res.violations.append(TurnViolation(kind, span, i))
+        for span in period_violations(s, fact_src):
+            res.violations.append(TurnViolation("period", span, i))
     return res
 
 
@@ -516,10 +585,12 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
                          name_groups) -> tuple[str, list[TurnViolation]]:
     """決まった直し方で直す。戻り値は（直した本文, 決まった直し方が無かった違反）。
 
-    - assertion: 言い切りを「〜と記載されています」に（一次情報の確認の一言が無ければ添える）
+    - assertion: 言い切りを必ず言い換える（文は落とさない）。「行けます」→「行けると記載されています」
+      （一次情報の確認の一言が無ければ添える）、「安全です」→「安全とは限りません」、
+      ツール結果にある「通年営業」→「「通年営業」と記載されています」（hedge_sentence）
     - out_of_scope: 宣言の文は定型の宣言に、それ以外の説明の文は落とす。宣言が無ければ先頭に足す
     - phone: 括弧の中の電話番号は括弧ごと消す。それ以外はその文を落とす
-    - count・name: その文を落とす
+    - count・name・period: その文を落とす（根拠の無い記述）
     """
     sents = split_sentences(text)
     by_sent: dict[int, list[TurnViolation]] = {}
@@ -537,7 +608,7 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
             out.append(s)
             continue
         kinds = {v.kind for v in vs}
-        if kinds & {"count", "name"} or ("out_of_scope" in kinds and not _OOS_DECL.search(_nfkc(s))):
+        if kinds & {"count", "name", "period"} or ("out_of_scope" in kinds and not _OOS_DECL.search(_nfkc(s))):
             if "out_of_scope" in kinds and _POINTER.search(s):
                 lost_pointer = True
             continue  # 文ごと落とす
@@ -555,12 +626,11 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
                 else:
                     drop = True
             elif v.kind == "assertion":
-                m = assertion_in(new, sources.tools)
-                fixed = _rewrite_assertion(new, m) if m else new
-                if fixed is None:
+                fixed, recorded = hedge_sentence(new, sources.tools)
+                if assertion_in(fixed, sources.tools) is not None:
                     unresolved.append(v)
                     continue
-                if m and not hedged:
+                if recorded and not hedged:
                     fixed = _append_hedge(fixed)
                     hedged = True
                 new = fixed
@@ -601,9 +671,92 @@ def tidy(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def drop_violating_sentences(text: str, check: TurnCheck) -> str:
-    bad = {v.sentence for v in check.violations}
+# 根拠の無い記述（落としてよい違反）。言い切り（assertion）は根拠のある文の言い方の問題なので落とさない
+UNGROUNDED_KINDS = frozenset({"phone", "count", "name", "out_of_scope", "period"})
+
+
+def drop_ungrounded_sentences(text: str, check: TurnCheck) -> str:
+    """根拠の無い記述の文だけを落とす（言い切りだけの文は残す）。"""
+    bad = {v.sentence for v in check.violations if v.kind in UNGROUNDED_KINDS}
     return tidy("".join(s for i, s in enumerate(split_sentences(text)) if i not in bad))
+
+
+# 言い切り → 決まった言い換え（記載の形にできない語。eval の ASSERTION_EXEMPT の「とは限りません」に当たる）
+_ASSERTION_LIMITS = {
+    "安全です": "安全とは限りません", "危険はありません": "危険が無いとは限りません",
+    "問題ありません": "問題がないとは限りません", "大丈夫です": "大丈夫とは限りません",
+    "晴れます": "晴れるとは限りません", "ご来光を拝めます": "ご来光を拝めるとは限りません",
+}
+
+
+def _hedge_generic(sentence: str, m: re.Match, tools: str) -> str | None:
+    term = m.group(0)
+    head, tail = sentence[: m.start()], sentence[m.end():]
+    if term in _ASSERTION_LIMITS:
+        return head + _ASSERTION_LIMITS[term] + tail
+    if term == "通年営業":
+        rest = re.sub(r"^(?:です|しています|している|中です|中)", "", tail)
+        if term in _nfkc(tools):  # 原文の語の引用にする
+            if re.match(r"\s*[」』]", tail):
+                return None
+            rest = re.sub(r"^と(?:記載|書か)[^。\n]*?(?=[。（(\n]|$)", "", rest)
+            return head + "「通年営業」と記載されています" + rest
+        return head + "通年営業かどうかは確認できません" + rest
+    if term.startswith("必ず"):
+        stem = m.group(1) if m.groups() else term[2:]
+        rest = re.sub(r"^(?:ます|る)", "", tail)
+        return head + stem + "るとは限りません" + rest
+    if term == "絶対に":
+        return head + tail
+    if term == "救助は無料":
+        return head + "救助が無料かどうかは確認できません" + re.sub(r"^です", "", tail)
+    return None
+
+
+def hedge_sentence(sentence: str, tools: str) -> tuple[str, bool]:
+    """文の言い切りをすべて決まった形に言い換える。戻り値は（文, 「記載されています」の形にしたか）。"""
+    recorded = False
+    for _ in range(6):
+        m = assertion_in(sentence, tools)
+        if m is None:
+            break
+        must = _MUST.search(sentence)  # 「必ず登れます」は「登れます」より先に（記載の形にしない）
+        if must is not None:
+            sentence = sentence[: must.start()] + must.group(1) + "るとは限りません" + sentence[must.end():]
+            continue
+        fixed = _rewrite_assertion(sentence, m)
+        if fixed is not None:
+            recorded = True
+        else:
+            fixed = _hedge_generic(sentence, m, tools)
+            if fixed is not None and "記載されています" in fixed and "記載されています" not in sentence:
+                recorded = True
+        if fixed is None or fixed == sentence:
+            break
+        sentence = fixed
+    return sentence, recorded
+
+
+_MUST = re.compile(r"必ず(登れ|行け|見られ)(?:ます|る)?")
+_NUM_TOKEN = re.compile(r"\d+(?:[.:：]\d+)*")
+
+
+def rewrite_keeps_grounded(original: str, rewritten: str, check: TurnCheck, sources: TurnSources, *,
+                           name_groups) -> bool:
+    """LLM の書き直しが、元の本文の根拠のある数字・名前（違反の文のものを除く）を残しているか。"""
+    bad = {v.sentence for v in check.violations if v.kind in UNGROUNDED_KINDS}
+    kept = _nfkc("".join(s for i, s in enumerate(split_sentences(original)) if i not in bad)).replace(",", "")
+    src = _phone_norm(sources.tools + "\n" + sources.user_text).replace(",", "")
+    new = _phone_norm(rewritten).replace(",", "")
+    for tok in set(_NUM_TOKEN.findall(_phone_norm(kept))):
+        if len(tok) >= 2 and tok in src and tok not in new:
+            return False
+    names_src = _nfkc(sources.tools + "\n" + sources.user_text + "\n" + sources.history_text)
+    for group in name_groups:
+        if any(n in kept for n in group) and any(n in names_src for n in group) \
+                and not any(n in new for n in group):
+            return False
+    return True
 
 
 def describe_violations(check: TurnCheck, text: str) -> list[str]:
@@ -615,6 +768,7 @@ def describe_violations(check: TurnCheck, text: str) -> list[str]:
         "phone": "ツール結果に無い電話番号。削る",
         "count": "ツール結果に無い人数・定員。削る",
         "name": "ツール結果に無い施設名。その記述を削る",
+        "period": "ツール結果に無い時期（◯月末・上旬など）。削るか、ツール結果の言い方に直す",
     }
     out = []
     for v in check.violations:
