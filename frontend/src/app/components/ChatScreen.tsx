@@ -99,6 +99,7 @@ const ERROR_FALLBACK = "通信エラーが発生しました。もう一度お�
 const EMPTY_ANSWER = "回答を取得できませんでした。もう一度お試しください。";
 const BUDGET_NOTE = "検索の上限に達したため、ここまでに確認できた範囲で回答しています。";
 const REVISED_NOTE = "表現を確認して一部を直しました";
+const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
 
 export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -134,6 +135,7 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
   const answerRef = useRef("");
   // answer_replace で届いた本文（届いたら以後の token は捨てる）。
   const replacedRef = useRef<string | null>(null);
+  const revisedNoteRef = useRef(true);
   const toolTraceRef = useRef<ToolTraceEntry[]>([]);
   const typewriterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const finalizingRef = useRef(false);
@@ -251,6 +253,7 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
     streamBufferRef.current = "";
     answerRef.current = "";
     replacedRef.current = null;
+    revisedNoteRef.current = true;
     finalizingRef.current = false;
     const controller = new AbortController();
     abortRef.current = controller;
@@ -273,7 +276,10 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
             streamBufferRef.current += token;
             ensureTypewriter();
           },
-          onAnswerReplace: ({ text: replaced }) => {
+          onAnswerReplace: ({ text: replaced, reasons }) => {
+            // 注意の書き足し・重複の除去・プランの更新だけなら「直しました」は出さない（表現を直していない）
+            const rs = reasons ?? [];
+            revisedNoteRef.current = rs.length === 0 || rs.some((r) => !NOTE_SILENT_REASONS.has(r));
             // 流した本文をサーバが直した。まだ吐き出していない分は捨て、表示中の
             // バブルの中身だけを差し替える（バブルは作り直さない＝ちらつかない）。
             replacedRef.current = replaced;
@@ -321,7 +327,7 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
           citations: done.citations ?? [],
           finishReason: done.finish_reason,
           hasPlan: planThisTurnRef.current,
-          revised: replacedRef.current !== null,
+          revised: replacedRef.current !== null && revisedNoteRef.current,
         },
       ]);
     } catch (e) {
