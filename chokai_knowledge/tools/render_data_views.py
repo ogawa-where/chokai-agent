@@ -66,6 +66,27 @@ def contacts() -> dict[str, dict]:
     return out
 
 
+def contact_name(cid: str) -> str:
+    """読み手向けの窓口名と電話番号（例：「にかほ市 中島台管理棟（090-8202-2787）」）。
+
+    本文には内部の連絡先 ID（CNT-…）を出さない（事実監査 fact_audit_r2 S023：答えが ID を写して電話番号を出さなかった）。
+    """
+    c = contacts()[cid]
+    label = re.sub(r"（[^（）]*）", "", c["label"]).strip()
+    op = re.sub(r"^(一般社団法人|株式会社)\s*", "", c["operator"])
+    if op.split("／")[0] not in label and not label.startswith(op[:2]):
+        label = f"{op} {label}"
+    p = c.get("phone")
+    return f"{label}（{p['value'] if p and p['value'] else '電話番号未確認'}）"
+
+
+CID = re.compile(r" ?(CNT-\d{4}) ?")
+
+
+def expand_ids(text: str) -> str:
+    return CID.sub(lambda m: contact_name(m.group(1)), text)
+
+
 def phone(cid: str) -> str:
     c = contacts()[cid]
     p = c.get("phone")
@@ -83,7 +104,10 @@ def view_facilities() -> list[str]:
     for f in load("facilities.json", "facilities"):
         if f["site_id"] != SITE:
             continue
-        name = f["name"] + (f"（連絡先 {f['contact_id']}）" if f.get("contact_id") else "")
+        name = f["name"]
+        if f.get("contact_id"):
+            cn = contact_name(f["contact_id"])
+            name = cn if name in cn else f"{name}（連絡先 {cn}）"
         for k, tv in f["attributes"].items():
             rows.append(f"| {name} | {label.get(k, k)} | {val(tv)} | {stamp(tv)} |")
             name = "〃"
@@ -167,11 +191,11 @@ def view_status_access() -> list[str]:
 
 
 def view_contacts() -> list[str]:
-    rows = ["| 連絡先（ID） | 電話 | 受付時間・常駐 | 用件 |", "| --- | --- | --- | --- |"]
+    rows = ["| 連絡先 | 電話 | 受付時間・常駐 | 用件 |", "| --- | --- | --- | --- |"]
     for c in contacts().values():
         p = c.get("phone")
         extra = "／".join(val(c[k]) for k in ("hours", "staffed_period") if c.get(k)) or "―"
-        rows.append(f"| {c['operator']} {c['label']}（{c['id']}） | {val(p)} | {extra} | {'、'.join(c['purpose'])} |")
+        rows.append(f"| {c['operator']} {c['label']} | {val(p)} | {extra} | {'、'.join(c['purpose'])} |")
     rows += ["", "緊急時は **119（消防・救急）／110（警察）**。"]
     return rows
 
@@ -183,7 +207,7 @@ BLOCK = re.compile(r"(<!-- data:begin (\w+) -->\n)(.*?)(<!-- data:end \2 -->)", 
 
 def render(text: str) -> str:
     def sub(m: re.Match) -> str:
-        body = "\n".join(VIEWS[m.group(2)]())
+        body = expand_ids("\n".join(VIEWS[m.group(2)]()))
         return (f"{m.group(1)}<!-- 自動生成（tools/render_data_views.py）。値は data/*.json を編集すること -->\n"
                 f"{body}\n{m.group(4)}")
     return BLOCK.sub(sub, text)
