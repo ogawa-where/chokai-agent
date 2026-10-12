@@ -416,7 +416,7 @@ class TurnSources:
 
 @dataclass
 class TurnViolation:
-    kind: str  # assertion | out_of_scope | phone | count | name | period
+    kind: str  # assertion | out_of_scope | phone | count | name | period | relation
     span: str
     sentence: int  # split_sentences の添字
 
@@ -519,7 +519,89 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
             res.violations.append(TurnViolation(kind, span, i))
         for span in period_violations(s, fact_src):
             res.violations.append(TurnViolation("period", span, i))
+        if any(v.sentence == i and v.kind == "out_of_scope" for v in res.violations):
+            continue  # 範囲外の説明の文は文ごと直す（位置の言い方を別に数えない）
+        for span in relation_violations(s, fact_src):
+            res.violations.append(TurnViolation("relation", span, i))
     return res
+
+
+# ---------------------------------------------------------------------------
+# 位置の関係の言い方（「管理棟付近の」「駐車場の隣に」）。ツール結果に無い関係を足していないか
+# ---------------------------------------------------------------------------
+# 実測: 獅子ヶ鼻湿原のトイレを「管理棟付近のトイレ」と書いた回があった（その回のツール結果は
+# 「入口の駐車場脇」だけ）。関係の語の前の名詞（目印）と、文の主題（「◯◯は」）または関係の語の
+# あとの名詞が、ツール結果の同じ行・同じ文にそろって出ていなければ根拠が無いとみなす。
+
+_RUN = r"[一-龯々〆ヶヵァ-ヺー]"
+_RELATION = re.compile(
+    rf"(?<!{_RUN})(?P<anchor>{_RUN}{{2,}}?)(?P<no>の)?(?P<rel>付近|隣|横|近く|向かい|奥|手前)(?![一-龯])"
+)
+_AFTER_NOUN = re.compile(rf"^(?:に)?(?:ある|の)\s*(?P<noun>{_RUN}{{2,}})")
+_TOPIC = re.compile(rf"(?P<noun>{_RUN}{{2,}})(?:は|が|も)")
+# 目印にしない語（位置の言い方そのもの・漠然とした語）
+_RELATION_SKIP = {"すぐ", "この", "その", "あの", "入口付近", "周辺", "場所", "付近", "近く"}
+
+
+def _segments(sources: str) -> list[str]:
+    """ツール結果を行・文に分ける（JSON の中の改行は \\n のまま入っているので両方で切る）。"""
+    text = _nfkc(sources).replace("\\n", "\n")
+    return [seg for seg in re.split(r"[\n。]", text) if seg.strip()]
+
+
+def _relation_subjects(sentence: str, m: re.Match) -> list[str]:
+    """関係の語が修飾する名詞（「管理棟付近の**トイレ**」）と、文の主題（「**トイレ**は」）。"""
+    out: list[str] = []
+    after = _AFTER_NOUN.match(sentence[m.end():])
+    if after:
+        out.append(after.group("noun"))
+    topic = _TOPIC.search(sentence[: m.start()])
+    if topic:
+        out.append(topic.group("noun"))
+    return [n for n in out if n != m.group("anchor")]
+
+
+def relation_violations(sentence: str, sources: str) -> list[str]:
+    """根拠の無い位置の関係（「管理棟付近」）の語句。主題が分からない文は見ない（誤検出を避ける）。"""
+    t = _nfkc(sentence)
+    out: list[str] = []
+    segs: list[str] | None = None
+    for m in _RELATION.finditer(t):
+        anchor = m.group("anchor")
+        if anchor in _RELATION_SKIP or len(anchor) < 2:
+            continue
+        subjects = _relation_subjects(t, m)
+        if not subjects:
+            continue
+        if segs is None:
+            segs = _segments(sources)
+        if any(anchor in seg and any(sub in seg for sub in subjects) for seg in segs):
+            continue
+        out.append(m.group(0))
+    return out
+
+
+def drop_relation_phrase(sentence: str, span: str) -> str | None:
+    """位置の関係の語句だけを外す。外せない（文の唯一の場所の言い方）ときは None（文ごと落とす）。
+
+    - 「管理棟付近のトイレ」→「トイレ」（後ろの名詞を修飾する形）
+    - 「入口の駐車場脇、管理棟付近にあります」→「入口の駐車場脇にあります」（並べた形）
+    - 「入口（管理棟付近）にあります」→「入口にあります」（括弧の補足）
+    """
+    t = sentence
+    i = t.find(span)
+    if i < 0:
+        return None
+    head, tail = t[:i], t[i + len(span):]
+    if re.match(r"^\s*[）)]", tail) and re.search(r"[（(]\s*$", head):
+        return re.sub(r"[（(]\s*$", "", head) + re.sub(r"^\s*[）)]", "", tail)
+    if tail.startswith("の") and _AFTER_NOUN.match(tail):
+        return head + tail[1:]
+    if re.search(r"[、・,]\s*$", head):
+        return re.sub(r"[、・,]\s*$", "", head) + tail
+    if re.search(r"[、・]", tail[:1]):  # 「管理棟付近、駐車場脇にあります」
+        return head + tail[1:]
+    return None
 
 
 _PLACE = re.compile(r"[一-龯]{1,4}(?:都|道|府|県|市|町|村)(?![長役場民内外])")
@@ -625,6 +707,12 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
                     new = stripped
                 else:
                     drop = True
+            elif v.kind == "relation":
+                stripped = drop_relation_phrase(new, v.span)
+                if stripped is None:
+                    drop = True
+                else:
+                    new = stripped
             elif v.kind == "assertion":
                 fixed, recorded = hedge_sentence(new, sources.tools)
                 if assertion_in(fixed, sources.tools) is not None:
@@ -672,7 +760,7 @@ def tidy(text: str) -> str:
 
 
 # 根拠の無い記述（落としてよい違反）。言い切り（assertion）は根拠のある文の言い方の問題なので落とさない
-UNGROUNDED_KINDS = frozenset({"phone", "count", "name", "out_of_scope", "period"})
+UNGROUNDED_KINDS = frozenset({"phone", "count", "name", "out_of_scope", "period", "relation"})
 
 
 def drop_ungrounded_sentences(text: str, check: TurnCheck) -> str:
@@ -769,6 +857,7 @@ def describe_violations(check: TurnCheck, text: str) -> list[str]:
         "count": "ツール結果に無い人数・定員。削る",
         "name": "ツール結果に無い施設名。その記述を削る",
         "period": "ツール結果に無い時期（◯月末・上旬など）。削るか、ツール結果の言い方に直す",
+        "relation": "ツール結果に無い位置の関係（「◯◯付近」「◯◯の隣」など）。その語句だけ削る",
     }
     out = []
     for v in check.violations:
