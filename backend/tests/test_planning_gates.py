@@ -408,7 +408,7 @@ def test_no_car_train_walk_access():
 
 def test_taxi_note_carries_fare_from_additional_costs():
     e = ev("ACT-0205", Date(2026, 10, 18), has_car=False, party_size=1)
-    assert "1,800円" in e.access[0].why
+    assert "2,200円" in e.access[0].why  # 2026-08-01 改定後の運賃（10編 5.4。eval/stage2/data_audit.md）
 
 
 def test_participant_conditional_rules_attach_only_when_relevant():
