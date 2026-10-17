@@ -43,4 +43,5 @@ pythonpath = ["."]
 addopts = "-m 'not slow'"
 markers = [
     "slow: 埋め込みモデルのロード・インデックス構築を伴うテスト（-m slow で実行）",
+    "db: PostgreSQL を使う統合テスト（DATABASE_URL_TEST が無いか接続できなければ skip。-m db で実行）",
 ]

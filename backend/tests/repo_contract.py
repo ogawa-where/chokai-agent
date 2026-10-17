@@ -1,0 +1,150 @@
+"""Repos の契約テスト（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+
+MemoryRepos（tests/test_repos_memory.py）と PgRepos（tests/test_repos_pg.py）の両方から同じ関数を呼び、
+2つの実装が同じ振る舞いをすることを確かめる。各関数は空の Repos を受け取る。
+連番の id は実装ごとに違う（PostgreSQL の連番は巻き戻しても戻らない）ので、無い id には十分大きな値を使う。
+"""
+from __future__ import annotations
+
+import datetime as dt
+
+import pytest
+
+from app.crud.repos import Repos
+
+T0 = dt.datetime(2026, 10, 17, 9, 0, tzinfo=dt.timezone.utc)
+MISSING = 10**9  # どの実装でも使われない id
+
+
+async def users_and_sessions_roundtrip(r: Repos) -> None:
+    u = await r.create_user("a01", "Aさん", "ja")
+    assert (await r.get_user(u.id)) == u
+    assert (await r.get_user_by_login("a01")) == u
+    assert await r.get_user_by_login("zzz") is None
+    assert await r.get_user(MISSING) is None
+    await r.set_user_lang(u.id, "en")
+    assert (await r.get_user(u.id)).lang == "en"
+    with pytest.raises(KeyError):
+        await r.set_user_lang(MISSING, "en")
+    assert await r.get_session("nope") is None
+    s = await r.create_session("tok", u.id, T0)
+    assert (await r.get_session("tok")) == s and s.revoked_at is None
+    assert s.user_id == u.id and s.expires_at == T0
+    await r.revoke_session("tok", T0)
+    assert (await r.get_session("tok")).revoked_at == T0
+    await r.revoke_session("nope", T0)  # 無い token は何もしない
+    assert await r.get_session("nope") is None
+
+
+async def duplicate_login_is_rejected(r: Repos) -> None:
+    await r.create_user("a01", "A", "ja")
+    with pytest.raises(ValueError):
+        await r.create_user("a01", "別人", "en")
+    b = await r.create_user("b01", "B", "ja")  # 失敗のあとも続けて使える
+    assert (await r.get_user_by_login("b01")) == b
+
+
+async def preferences_roundtrip(r: Repos) -> None:
+    u = await r.create_user("a01", "A", "ja")
+    assert await r.get_preferences(u.id) is None
+    await r.set_preferences(u.id, {"x": 1})
+    await r.set_preferences(u.id, {"x": 2, "l": [1, 2]})
+    got = await r.get_preferences(u.id)
+    assert got == {"x": 2, "l": [1, 2]}
+    got["l"].append(3)  # 返した dict を書き換えても保存側は変わらない
+    assert await r.get_preferences(u.id) == {"x": 2, "l": [1, 2]}
+
+
+async def conversations_and_messages(r: Repos) -> None:
+    u = await r.create_user("a01", "A", "ja")
+    assert await r.latest_conversation(u.id) is None
+    c1 = await r.create_conversation(u.id, "一つ目")
+    c2 = await r.create_conversation(u.id, "二つ目")
+    assert c1.started_at == c1.last_at and c1.title == "一つ目"
+    assert (await r.get_conversation(c1.id)) == c1
+    assert await r.get_conversation(MISSING) is None
+    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    await r.touch_conversation(c1.id, later)
+    assert (await r.get_conversation(c1.id)).last_at == later
+    assert (await r.latest_conversation(u.id)).id == c1.id
+    await r.touch_conversation(c2.id, later)  # 同じ last_at なら id の大きい方
+    assert (await r.latest_conversation(u.id)).id == c2.id
+    with pytest.raises(KeyError):
+        await r.touch_conversation(MISSING, later)
+    assert [c.id for c in await r.list_conversations(u.id)] == [c1.id, c2.id]
+    other = await r.create_user("b01", "B", "ja")
+    assert await r.list_conversations(other.id) == []
+    assert await r.latest_conversation(other.id) is None
+    m1 = await r.add_message(c1.id, "user", "こんにちは", {})
+    m2 = await r.add_message(c1.id, "assistant", "どうも", {"k": 1})
+    assert [m.id for m in await r.list_messages(c1.id)] == [m1.id, m2.id]
+    assert m2.meta == {"k": 1} and m2.role == "assistant" and m2.content == "どうも"
+    assert await r.list_messages(c2.id) == []
+    # 返した meta を書き換えても保存側は変わらない
+    m2.meta["k"] = 99
+    (await r.list_messages(c1.id))[1].meta["k"] = 98
+    assert (await r.list_messages(c1.id))[1].meta == {"k": 1}
+
+
+async def snapshots_seq_and_latest(r: Repos) -> None:
+    u = await r.create_user("a01", "A", "ja")
+    c1 = await r.create_conversation(u.id, "t")
+    c2 = await r.create_conversation(u.id, "t")
+    s1 = await r.add_snapshot(c1.id, {"p": 1}, {"s": 1}, None, "chat", None)
+    s2 = await r.add_snapshot(c1.id, {"p": 2}, {"s": 2}, {"a": 1}, "chat", s1.id)
+    o1 = await r.add_snapshot(c2.id, {}, {}, None, "chat", None)
+    assert (s1.seq, s2.seq, o1.seq) == (1, 2, 1)
+    assert s2.undo_of == s1.id and s2.action == {"a": 1} and s1.action is None
+    assert (s2.payload, s2.state, s2.trigger) == ({"p": 2}, {"s": 2}, "chat")
+    assert (await r.latest_snapshot(c1.id)) == s2
+    assert [s.seq for s in await r.list_snapshots(c1.id)] == [1, 2]
+    assert (await r.get_snapshot(s1.id)) == s1
+    assert await r.get_snapshot(MISSING) is None
+    c3 = await r.create_conversation(u.id, "t")
+    assert await r.latest_snapshot(c3.id) is None
+    assert await r.list_snapshots(c3.id) == []
+    # 返した payload/state/action を書き換えても保存側は変わらない
+    s2.payload["p"] = 99
+    s2.state["s"] = 99
+    s2.action["a"] = 99
+    got = await r.get_snapshot(s2.id)
+    got.payload["p"] = 98
+    (await r.latest_snapshot(c1.id)).state["s"] = 98
+    (await r.list_snapshots(c1.id))[1].action["a"] = 98
+    again = await r.get_snapshot(s2.id)
+    assert (again.payload, again.state, again.action) == ({"p": 2}, {"s": 2}, {"a": 1})
+
+
+async def saved_plans_and_events(r: Repos) -> None:
+    u = await r.create_user("a01", "A", "ja")
+    c = await r.create_conversation(u.id, "t")
+    sn = await r.add_snapshot(c.id, {}, {}, None, "chat", None)
+    p1 = await r.save_plan(u.id, c.id, sn.id, "案1", "h1")
+    p2 = await r.save_plan(u.id, c.id, sn.id, "案2", "h2")
+    assert p1.deleted_at is None and p1.content_hash == "h1" and p1.title == "案1"
+    assert (p1.user_id, p1.conversation_id, p1.snapshot_id) == (u.id, c.id, sn.id)
+    assert (await r.find_saved_by_hash(u.id, "h1")) == p1
+    assert await r.find_saved_by_hash(u.id, "zz") is None
+    assert [p.id for p in await r.list_saved(u.id)] == [p2.id, p1.id]
+    assert (await r.get_saved(p1.id)) == p1
+    await r.delete_saved(p1.id, T0)
+    assert await r.find_saved_by_hash(u.id, "h1") is None
+    assert [p.id for p in await r.list_saved(u.id)] == [p2.id]
+    assert (await r.get_saved(p1.id)).deleted_at == T0
+    assert await r.get_saved(MISSING) is None
+    await r.delete_saved(MISSING, T0)  # 無い id は何もしない
+    # 削除したものは同じ内容で再登録できる
+    p3 = await r.save_plan(u.id, c.id, sn.id, "案1", "h1")
+    assert (await r.find_saved_by_hash(u.id, "h1")) == p3
+    await r.add_event(u.id, c.id, "k", {"a": 1})
+    await r.add_event(u.id, None, "k2", {})
+
+
+CONTRACT = [
+    users_and_sessions_roundtrip,
+    duplicate_login_is_rejected,
+    preferences_roundtrip,
+    conversations_and_messages,
+    snapshots_seq_and_latest,
+    saved_plans_and_events,
+]

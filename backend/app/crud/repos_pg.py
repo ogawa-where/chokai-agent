@@ -1,0 +1,302 @@
+"""Repos の PostgreSQL 実装（crud層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+
+1メソッド1トランザクション（async_sessionmaker.begin()）。行は repos.py の dataclass で返す
+（ORM の物はこの層の外に出さない）。時刻の既定はサーバの now()。振る舞いは MemoryRepos と同じで、
+tests/repo_contract.py が両方を同じ assert で確かめる。
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import random
+from datetime import datetime
+
+from sqlalchemy import func, insert, literal, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.crud.models import (
+    Conversation,
+    Event,
+    Message,
+    PlanSnapshot,
+    Preference,
+    SavedPlan,
+    Session,
+    User,
+)
+from app.crud.repos import (
+    ConversationRow,
+    MessageRow,
+    SavedPlanRow,
+    SessionRow,
+    SnapshotRow,
+    UserRow,
+)
+
+logger = logging.getLogger(__name__)
+
+_users = User.__table__
+_sessions = Session.__table__
+_prefs = Preference.__table__
+_convs = Conversation.__table__
+_messages = Message.__table__
+_snapshots = PlanSnapshot.__table__
+_saved = SavedPlan.__table__
+_events = Event.__table__
+
+_SEQ_CONSTRAINT = "uq_plan_snapshots_conversation_seq"
+_LOGIN_CONSTRAINT = "uq_users_login_id"
+# 同時に add_snapshot した数だけやり直しが起こりうる（毎回少なくとも1本は通る）
+_SEQ_MAX_ATTEMPTS = 50
+
+
+def _row(cls, m):
+    return cls(**{k: m[k] for k in cls.__dataclass_fields__})
+
+
+def _violates(exc: IntegrityError, constraint: str) -> bool:
+    return constraint in str(exc.orig)
+
+
+class PgRepos:
+    def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+        self._sm = sessionmaker
+
+    async def _one(self, stmt, cls):
+        """1文を流して、1行（無ければ None）を cls で返す。"""
+        async with self._sm.begin() as s:
+            m = (await s.execute(stmt)).mappings().first()
+        return None if m is None else _row(cls, m)
+
+    async def _all(self, stmt, cls) -> list:
+        async with self._sm.begin() as s:
+            return [_row(cls, m) for m in (await s.execute(stmt)).mappings().all()]
+
+    async def _update_existing(self, stmt, key) -> None:
+        """UPDATE ... RETURNING で1行も当たらなければ KeyError（MemoryRepos と同じ）。"""
+        async with self._sm.begin() as s:
+            if (await s.execute(stmt)).first() is None:
+                raise KeyError(key)
+
+    # users / sessions
+    async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
+        stmt = (
+            insert(_users)
+            .values(login_id=login_id, display_name=display_name, lang=lang)
+            .returning(*_users.c)
+        )
+        try:
+            return await self._one(stmt, UserRow)
+        except IntegrityError as e:
+            if _violates(e, _LOGIN_CONSTRAINT):
+                raise ValueError(f"login_id が重複: {login_id}") from e
+            raise
+
+    async def get_user_by_login(self, login_id: str) -> UserRow | None:
+        return await self._one(select(_users).where(_users.c.login_id == login_id), UserRow)
+
+    async def get_user(self, user_id: int) -> UserRow | None:
+        return await self._one(select(_users).where(_users.c.id == user_id), UserRow)
+
+    async def set_user_lang(self, user_id: int, lang: str) -> None:
+        await self._update_existing(
+            update(_users).where(_users.c.id == user_id).values(lang=lang).returning(_users.c.id),
+            user_id,
+        )
+
+    async def create_session(self, token: str, user_id: int, expires_at: datetime) -> SessionRow:
+        stmt = (
+            insert(_sessions)
+            .values(token=token, user_id=user_id, expires_at=expires_at)
+            .returning(*_sessions.c)
+        )
+        return await self._one(stmt, SessionRow)
+
+    async def get_session(self, token: str) -> SessionRow | None:
+        return await self._one(select(_sessions).where(_sessions.c.token == token), SessionRow)
+
+    async def revoke_session(self, token: str, at: datetime) -> None:
+        async with self._sm.begin() as s:
+            await s.execute(
+                update(_sessions).where(_sessions.c.token == token).values(revoked_at=at)
+            )
+
+    # preferences
+    async def get_preferences(self, user_id: int) -> dict | None:
+        async with self._sm.begin() as s:
+            return await s.scalar(select(_prefs.c.state).where(_prefs.c.user_id == user_id))
+
+    async def set_preferences(self, user_id: int, state: dict) -> None:
+        stmt = pg_insert(_prefs).values(user_id=user_id, state=state)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[_prefs.c.user_id],
+            set_={"state": stmt.excluded.state, "updated_at": func.now()},
+        )
+        async with self._sm.begin() as s:
+            await s.execute(stmt)
+
+    # conversations / messages
+    async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
+        # started_at と last_at は同じ時刻（どちらもトランザクションの now()）
+        stmt = insert(_convs).values(user_id=user_id, title=title).returning(*_convs.c)
+        return await self._one(stmt, ConversationRow)
+
+    async def get_conversation(self, conversation_id: int) -> ConversationRow | None:
+        return await self._one(
+            select(_convs).where(_convs.c.id == conversation_id), ConversationRow
+        )
+
+    async def latest_conversation(self, user_id: int) -> ConversationRow | None:
+        stmt = (
+            select(_convs)
+            .where(_convs.c.user_id == user_id)
+            .order_by(_convs.c.last_at.desc(), _convs.c.id.desc())
+            .limit(1)
+        )
+        return await self._one(stmt, ConversationRow)
+
+    async def list_conversations(self, user_id: int) -> list[ConversationRow]:
+        stmt = select(_convs).where(_convs.c.user_id == user_id).order_by(_convs.c.id)
+        return await self._all(stmt, ConversationRow)
+
+    async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
+        await self._update_existing(
+            update(_convs)
+            .where(_convs.c.id == conversation_id)
+            .values(last_at=at)
+            .returning(_convs.c.id),
+            conversation_id,
+        )
+
+    async def add_message(
+        self, conversation_id: int, role: str, content: str, meta: dict
+    ) -> MessageRow:
+        stmt = (
+            insert(_messages)
+            .values(conversation_id=conversation_id, role=role, content=content, meta=meta)
+            .returning(*_messages.c)
+        )
+        return await self._one(stmt, MessageRow)
+
+    async def list_messages(self, conversation_id: int) -> list[MessageRow]:
+        stmt = (
+            select(_messages)
+            .where(_messages.c.conversation_id == conversation_id)
+            .order_by(_messages.c.id)
+        )
+        return await self._all(stmt, MessageRow)
+
+    # snapshots
+    async def add_snapshot(
+        self,
+        conversation_id: int,
+        payload: dict,
+        state: dict,
+        action: dict | None,
+        trigger: str,
+        undo_of: int | None,
+    ) -> SnapshotRow:
+        # INSERT ... SELECT coalesce(max(seq),0)+1 を1文で。同時に書いて seq がぶつかったら
+        # UNIQUE(conversation_id, seq) で片方が落ちるので、その側がやり直す（相手の commit 後の max を読む）
+        next_seq = (
+            select(
+                literal(conversation_id).label("conversation_id"),
+                (func.coalesce(func.max(_snapshots.c.seq), 0) + 1).label("seq"),
+                literal(payload, _snapshots.c.payload.type).label("payload"),
+                literal(state, _snapshots.c.state.type).label("state"),
+                literal(action, _snapshots.c.action.type).label("action"),
+                literal(trigger).label("trigger"),
+                literal(undo_of, _snapshots.c.undo_of.type).label("undo_of"),
+            )
+            .where(_snapshots.c.conversation_id == conversation_id)
+        )
+        stmt = (
+            insert(_snapshots)
+            .from_select(
+                ["conversation_id", "seq", "payload", "state", "action", "trigger", "undo_of"],
+                next_seq,
+            )
+            .returning(*_snapshots.c)
+        )
+        for attempt in range(1, _SEQ_MAX_ATTEMPTS + 1):
+            try:
+                return await self._one(stmt, SnapshotRow)
+            except IntegrityError as e:
+                if not _violates(e, _SEQ_CONSTRAINT) or attempt == _SEQ_MAX_ATTEMPTS:
+                    raise
+                logger.debug("add_snapshot: seq が衝突（会話 %s、%d回目）", conversation_id, attempt)
+                await asyncio.sleep(random.uniform(0, 0.005 * attempt))
+        raise AssertionError("unreachable")
+
+    async def latest_snapshot(self, conversation_id: int) -> SnapshotRow | None:
+        stmt = (
+            select(_snapshots)
+            .where(_snapshots.c.conversation_id == conversation_id)
+            .order_by(_snapshots.c.seq.desc())
+            .limit(1)
+        )
+        return await self._one(stmt, SnapshotRow)
+
+    async def list_snapshots(self, conversation_id: int) -> list[SnapshotRow]:
+        stmt = (
+            select(_snapshots)
+            .where(_snapshots.c.conversation_id == conversation_id)
+            .order_by(_snapshots.c.seq)
+        )
+        return await self._all(stmt, SnapshotRow)
+
+    async def get_snapshot(self, snapshot_id: int) -> SnapshotRow | None:
+        return await self._one(select(_snapshots).where(_snapshots.c.id == snapshot_id), SnapshotRow)
+
+    # saved plans
+    async def save_plan(
+        self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
+    ) -> SavedPlanRow:
+        stmt = (
+            insert(_saved)
+            .values(
+                user_id=user_id,
+                conversation_id=conversation_id,
+                snapshot_id=snapshot_id,
+                title=title,
+                content_hash=content_hash,
+            )
+            .returning(*_saved.c)
+        )
+        return await self._one(stmt, SavedPlanRow)
+
+    async def find_saved_by_hash(self, user_id: int, content_hash: str) -> SavedPlanRow | None:
+        stmt = select(_saved).where(
+            _saved.c.user_id == user_id,
+            _saved.c.content_hash == content_hash,
+            _saved.c.deleted_at.is_(None),
+        )
+        return await self._one(stmt, SavedPlanRow)
+
+    async def list_saved(self, user_id: int) -> list[SavedPlanRow]:
+        stmt = (
+            select(_saved)
+            .where(_saved.c.user_id == user_id, _saved.c.deleted_at.is_(None))
+            .order_by(_saved.c.saved_at.desc(), _saved.c.id.desc())
+        )
+        return await self._all(stmt, SavedPlanRow)
+
+    async def get_saved(self, saved_id: int) -> SavedPlanRow | None:
+        return await self._one(select(_saved).where(_saved.c.id == saved_id), SavedPlanRow)
+
+    async def delete_saved(self, saved_id: int, at: datetime) -> None:
+        async with self._sm.begin() as s:
+            await s.execute(update(_saved).where(_saved.c.id == saved_id).values(deleted_at=at))
+
+    # events
+    async def add_event(
+        self, user_id: int, conversation_id: int | None, kind: str, data: dict
+    ) -> None:
+        async with self._sm.begin() as s:
+            await s.execute(
+                insert(_events).values(
+                    user_id=user_id, conversation_id=conversation_id, kind=kind, data=data
+                )
+            )
