@@ -9,6 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/app/App";
+import { me } from "../src/app/lib/auth";
 
 function json(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -184,6 +185,36 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
       expect(screen.queryByLabelText("ログイン ID")).not.toBeInTheDocument();
     });
   }
+
+  it("タイムアウト（TimeoutError）→ 「接続できませんでした」、/login へは行かない", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url === "/auth/me"
+          ? Promise.reject(new DOMException("signal timed out", "TimeoutError"))
+          : Promise.resolve(json(404, { detail: "no" })),
+      ),
+    );
+    recordHistory();
+    render(<App />);
+    expect(
+      await screen.findByText(
+        "接続できませんでした。電波の良い場所でもう一度お試しください",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "もう一度試す" })).toBeInTheDocument();
+    expect(navs).toEqual([]);
+    expect(window.location.pathname).toBe("/");
+  });
+
+  it("認証 API の fetch には AbortSignal（10秒のタイムアウト）が付く", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const fetchMock = vi.fn().mockResolvedValue(json(200, ME));
+    vi.stubGlobal("fetch", fetchMock);
+    await me();
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    expect(timeout).toHaveBeenCalledWith(10_000);
+  });
 
   it("「もう一度試す」で /auth/me を呼び直し、成功すればチャット", async () => {
     let meCalls = 0;

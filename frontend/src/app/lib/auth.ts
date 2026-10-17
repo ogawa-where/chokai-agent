@@ -34,7 +34,11 @@ export function normalizeLoginId(s: string): string {
   return s.normalize("NFKC").trim().replace(/\s+/g, "").toUpperCase();
 }
 
-/** Cookie 付きで叩き、JSON を返す。401 は AuthError、ほかの失敗は ApiError。 */
+/** 認証 API の待ち時間の上限。つながるのに応答しない Wi-Fi（キャプティブポータル等）で
+ * 「読み込み中…」のまま止まらないよう、超えたら通信断と同じ扱い（ApiError(0)）にする。 */
+const AUTH_TIMEOUT_MS = 10_000;
+
+/** Cookie 付きで叩き、JSON を返す。401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError。 */
 async function call<T>(
   method: "GET" | "POST" | "PUT",
   path: string,
@@ -47,12 +51,20 @@ async function call<T>(
       credentials: "include",
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
     });
   } catch (cause) {
+    // 通信断・TimeoutError・AbortError はどれも status 0。
     throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
   }
   if (resp.status === 401) throw new AuthError();
-  const text = await resp.text();
+  let text: string;
+  try {
+    text = await resp.text();
+  } catch (cause) {
+    // 本文の途中でタイムアウトした場合も同じ扱い。
+    throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
+  }
   const payload: unknown = text ? safeJson(text) : undefined;
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
