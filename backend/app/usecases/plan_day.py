@@ -795,6 +795,14 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             # （plan イベントが出ない＝保存もされない）。ツールは今のプランの要約と検索の指示を返す
             turn.question = True
             return shown
+        if (shown.status == "ok" and args.date_text and asks_about_shown_plan(turn.user_text, now.date())
+                and not _DATE_PROPOSAL.search(normalize(turn.user_text))
+                and _only_date_changed(args, prev, turn.user_text, now, data)):
+            # 日付の語句のある質問（「明日も晴れますか」）で LLM が date_text を埋めても、日付の変更として
+            # 組み直さない（固定・時刻を外さない）。日付のほかに何も変わらないときだけ。「明日はどう？」
+            # 「明日にできますか」のような日付の提案は上の通常の経路で組み直す（計画4 リベースの guard）
+            turn.question = True
+            return shown
 
     weather = turn.weather
     if weather is None:
@@ -827,6 +835,17 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload.chips = [*applied.chips, *[c for c in payload.chips if c.id not in ids]][:4]
     turn.payloads.append(payload)
     return payload
+
+
+# 日付の提案（「明日はどう？」「明日にできますか」「明日にして」）。質問の形でも日付の変更として組み直す
+_DATE_PROPOSAL = re.compile(r"どう|に(?:する|して|しよ|した|変え|かえ|でき|ずら)|で(?:お願い|いい|いけ|組)|がいい")
+
+
+def _only_date_changed(args: PlanDayArgs, prev: PlanState, user_text: str, now: datetime, data) -> bool:
+    """date_text を除いた引数で、表示中のプランの状態が何も変わらないか（条件・嗜好・時刻・チップ・注記）。"""
+    rest = apply_args(args.model_copy(update={"date_text": None}), prev, user_text, now.date(), data,
+                      now_minutes=now.hour * 60 + now.minute, date_from_text=False, time_from_text=False)
+    return not rest.changed and not rest.chips and not rest.warnings
 
 
 ASK_DATE_NOTE = "行く日を教えてください"

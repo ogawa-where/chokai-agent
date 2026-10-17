@@ -127,6 +127,9 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     if snap is not None:
         try:
             plan_payload = PlanPayload.model_validate(snap.payload)
+            # 保存した行は snapshot_id を持たない（_save_snapshot が外す）。今の snapshot の id を入れて、
+            # 組み直さないターン（新しい相談の勧め）でもその id のまま流す（計画4 リベース R1）
+            plan_payload.snapshot_id = snap.id
         except ValidationError as e:  # スキーマが変わった古い snapshot でターンを落とさず、プランの要約なしで進める
             logger.warning("snapshot %s の payload を読めないためプランの要約を付けない: %s", snap.id, e)
     return TurnPrep(conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,

@@ -594,12 +594,20 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     assert p["suggest_new_conversation"] is True and p["date"] == DAY.isoformat()
     assert len(snaps()) == 1  # 変わっていないプラン（新しい相談の勧めだけ）は保存しない
     assert asyncio.run(repos.list_messages(conv))[-1].meta["plan"] is False
+    # 保存しなくても、最新の snapshot の id と保存済みの can_undo を持って流す（リベース R1。
+    # null だと「このプランを登録」が消え、「登録しました」が消える）
+    latest = snaps()[-1]
+    assert p["snapshot_id"] == latest.id
+    assert p["can_undo"] == latest.payload["can_undo"]
 
     # 日付の変更（追加の合図なし）は組み直して保存する（Final review I2）
     res = client.post("/chat", json={"conversation_id": conv, "message": "10月25日はどう？"})
     (p,) = [d for n, d in _sse(res.text) if n == "plan"]
     assert p["suggest_new_conversation"] is False and p["date"] == "2026-10-25"
     assert len(snaps()) == 2
+    assert p["snapshot_id"] == snaps()[-1].id  # 組み直したプランは新しい snapshot の id
+    # 保存した行の payload には snapshot_id を書かない（prep.plan_payload が id を持つようになっても）
+    assert all(s.payload.get("snapshot_id") is None for s in snaps())
 
 
 # --- Fix round 1: 別の日の勧めは明示の日付の語句（date_text）だけで出す ---------------------------
@@ -733,6 +741,37 @@ async def test_date_change_replans_and_clears_pins(store, msg, date_text, day):
     if ev["status"] == "ok":
         assert "固定を外しました" in ev["change_note"]
     assert "別の日の相談" not in "".join(x["text"] for x in only(events, "token"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("msg", ["明日も晴れますか", "明日は雨ですか？", "明日の元滝の駐車場は？"])
+async def test_date_question_with_date_text_keeps_the_plan_and_pins(store, msg):
+    """（計画4 リベースの guard）日付の語句のある質問に LLM が date_text を埋めても、ほかに何も変わらなければ
+    質問のターン：組み直さず（plan イベント無し）、固定も外さない。"""
+    st, p = _pinned_shown()
+    t = turn(plan_state=st, plan_payload=p, user_text=msg)
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+
+    q = await run_plan_day(PlanDayArgs(date_text="明日"), t)
+    assert t.question is True and t.payloads == []
+    assert q is p and q.plan_state.pinned == st.pinned and q.date == DAY
+
+    step = {"tool_calls": [{"name": "plan_day", "id": "call_q", "args": {"date_text": "明日"}}]}
+    llm = ScriptedChatModel(script=[step, {"content": "晴れの予報です。"}])
+    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
+                           plan_state=st, plan_payload=p, plan_turn=turn())
+    assert "plan" not in kinds(events)
+
+
+def test_date_question_with_other_changes_still_replans():
+    """日付の質問でも、ほかの引数が変わる（「明日は車なしでも行けますか」）なら通常どおり組み直す。"""
+    from app.usecases.plan_day import PlanDayArgs
+
+    st, p = _pinned_shown()
+    msg = "明日は車なしでも行けますか"
+    t = PlanTurn(now=NOW, weather=fair(TOMORROW), plan_state=st, plan_payload=p, user_text=msg)
+    q = _run(PlanDayArgs(date_text="明日", has_car={"value": False, "evidence": "車なし"}), t)
+    assert t.question is False and t.payloads == [q] and q.date == TOMORROW
 
 
 @pytest.mark.asyncio

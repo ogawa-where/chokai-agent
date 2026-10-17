@@ -52,6 +52,7 @@ import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { Citations } from "./Citations";
 import { Md } from "./Md";
 import {
+  NewConversationSuggest,
   PlanChips,
   PlanOverlay,
   PlanPanel,
@@ -744,7 +745,9 @@ export function ChatScreen({
             </p>
           )
         )}
-        {/* パソコンでパネルが開いているときは、直し方のチップはパネルだけに出す（二重にしない）。 */}
+        {/* パソコンでパネルが開いているときは、直し方のチップと新しい相談の勧めはパネルだけに出す（二重にしない）。
+            スマホはパネルが無いので、勧めはここに出す（計画4 最終レビュー I4）。 */}
+        {!showPanel && <NewConversationSuggest controls={planControls} />}
         {!showPanel && (
           <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
         )}
