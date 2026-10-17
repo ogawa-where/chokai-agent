@@ -47,7 +47,7 @@ from app.usecases.planning.dates import (
     parse_time_text,
     sun_times,
 )
-from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, plan
+from app.usecases.planning.engine import ASK_TIME_NOTE, DAY_OVER_NOTE_LATE, build_plan, plan
 from app.usecases.planning.preferences import ActionError, apply_action, day_end_of, observe
 from app.usecases.planning.restore import attach_dismissed
 
@@ -745,9 +745,10 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload = attach_dismissed(plan(applied.state, now, weather, data=data), data)
     else:
         payload = await build_plan(applied.state, now=now, settings=s)
-    if payload.status != "ok":
+    if payload.status in ("need_date", "day_over"):
         apply_period_chips(payload, turn.user_text, args.date_text, now.date())
     else:
+        # 時刻を聞くとき（need_time）も、遅すぎて採らなかった出発の注記を先に出す
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in applied.warnings]]
 
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
@@ -794,6 +795,7 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
 # 個別の事実を聞かれたターン（検索1回）だけ。そのときもプランについては書かせない
 INSTRUCTION_OK = "プランの説明文はシステムが書いて表示済み。あなたはプラン・理由・注意・天気について書かない"
 INSTRUCTION_NEED_DATE = "行く日が未定。日付を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
+INSTRUCTION_NEED_TIME = "出発時刻が未定。出発時刻を聞く1つの問いと候補のチップはシステムが表示済み。あなたはプランを作らず、書かない"
 INSTRUCTION_DAY_OVER = "今日の行程の時間は過ぎた。別の日を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
 INSTRUCTION_DAY_OVER_LATE = "その日は出発が遅く組めない。出発か日を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
 
@@ -820,6 +822,10 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
     本文はコードが書くので、ここに載せるのは「何を組んだか」の骨組みだけ（日付・地域・枠の体験名・
     前提）。入れなかった体験の理由は載せない（LLM が言い換えて誤った：ライブ試験）。
     """
+    if p.status == "need_time":
+        out = {"status": p.status, "date": md_label(p.date) if p.date else None,
+               "time_chips": [c.label for c in p.time_chips], "instruction": INSTRUCTION_NEED_TIME}
+        return json.dumps(out, ensure_ascii=False)[:limit]
     if p.status in ("need_date", "day_over"):
         out = {"status": p.status, "date_chips": [c.label for c in p.date_chips],
                "instruction": INSTRUCTION_NEED_DATE if p.status == "need_date"
@@ -856,6 +862,8 @@ def plan_block_text(p: PlanPayload, state: PlanState, data) -> str:
         lines.append("- 日付: 今日（行程の時間は過ぎた。プランは無い。別の日が要る）")
     elif p.status == "day_over":
         lines.append(f"- 日付: {md_label(p.date)}（その日は出発が遅く組めない。プランは無い。出発を早めるか別の日が要る）")
+    elif p.status == "need_time" and p.date is not None:
+        lines.append(f"- 日付: {md_label(p.date)}（出発時刻を聞いている。プランはまだ無い）")
     elif p.status != "ok":
         lines.append("- 日付: 未定（プランはまだ無い）")
     else:
@@ -915,6 +923,16 @@ DAY_OVER_LATE_TEXT = (
     "その日は、その出発時刻からでは行程を組めません。出発を早めるか、ほかの日を教えていただくか、"
     "日付の候補から選んでください。"
 )
+
+
+def need_time_text(p: PlanPayload) -> str:
+    """need_time の本文：「何時ごろ出発しますか？（今から／午後から／14時／15時）」（出ている候補だけ並べる）。
+
+    遅すぎて採らなかった出発の注記（run_plan_day が notes の先に置く）があれば、その後に聞く。
+    """
+    ask = ASK_TIME_NOTE + (f"（{'／'.join(c.label for c in p.time_chips)}）" if p.time_chips else "")
+    pre = [_sentence(n) for n in p.notes if n and n != ASK_TIME_NOTE]
+    return "".join([*pre, ask])
 
 
 def day_over_text(p: PlanPayload) -> str:
@@ -1044,6 +1062,8 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None) -> str:
     """plan_day が走ったターンの本文（2〜5文。コードが payload から組み立てる）。"""
     if p.status == "day_over":
         return day_over_text(p)
+    if p.status == "need_time":
+        return need_time_text(p)
     if p.status != "ok" or p.date is None:
         note = next((n for n in p.notes if n and n != ASK_DATE_NOTE), None)
         return _sentence(note) if note else NEED_DATE_TEXT

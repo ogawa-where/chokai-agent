@@ -126,7 +126,9 @@ def _at(hh, mm, day=TODAY):
 
 def test_today_before_nine_is_unchanged():
     now = _at(7, 0)
-    p = plan(state(TODAY), now, fair(TODAY, now=now))
+    st = state(TODAY)
+    st.prompted_time = True  # 出発時刻はもう聞いた（聞く方は test_planning_time）
+    p = plan(st, now, fair(TODAY, now=now))
     assert p.status == "ok" and p.slots[0].slot == "morning" and p.slots[0].start == "9:00"
 
 
@@ -154,7 +156,9 @@ def test_today_after_day_end_is_day_over_with_chips_from_tomorrow():
     c = p.date_chips[0]
     p2 = plan(p.plan_state, now, fair(c.date, now=now),
               PlanAction(kind="set_condition", key="visit_date", value=c.date.isoformat()))
-    assert p2.status == "ok" and p2.slots
+    assert p2.status == "need_time"  # 明日で出発が未定なら、時刻を聞いてから組む（§5.2）
+    p3 = plan(p2.plan_state, now, fair(c.date, now=now), PlanAction(kind="chip", chip_id="time:780"))
+    assert p3.status == "ok" and p3.slots
 
 
 def test_verify_detects_item_in_passed_slot():

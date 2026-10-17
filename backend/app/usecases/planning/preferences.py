@@ -163,6 +163,11 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         cid = action.chip_id or ""
         if cid.startswith("date:"):
             return _set_condition(st, res, "visit_date", cid[5:], today)
+        if cid.startswith("time:"):
+            # 出発時刻のチップ（need_time）。「time:now」は /plan が今の時刻の分に直してから来る
+            if not cid[5:].isdigit():
+                raise ActionError(f"チップが不正です: {cid}")
+            return _set_condition(st, res, "start_time", int(cid[5:]), today)
         if cid in ("rain_mode", "fair_mode"):
             st.weather_mode = "rain" if cid == "rain_mode" else "fair"
             res.change_note = "雨の日版にしました" if cid == "rain_mode" else "晴れの日版にしました"

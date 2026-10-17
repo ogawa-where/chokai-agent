@@ -265,6 +265,14 @@ class DateChip(BaseModel):
     date: Date
 
 
+class TimeChip(BaseModel):
+    """出発時刻の候補（need_time）。id は「time:<分>」。「今から」は id「time:now」・minutes None（/plan が今の時刻に直す）。"""
+
+    id: str
+    label: str
+    minutes: int | None = None
+
+
 class Area(BaseModel):
     id: str
     name: str
@@ -280,8 +288,8 @@ class DismissedItem(BaseModel):
 
 
 class PlanPayload(BaseModel):
-    status: Literal["ok", "need_date", "day_over"] = Field(
-        description="day_over は今日の行程の時間が過ぎた（date_chips は明日から）"
+    status: Literal["ok", "need_date", "need_time", "day_over"] = Field(
+        description="day_over は今日の行程の時間が過ぎた（date_chips は明日から）。need_time は出発時刻を聞く（time_chips）"
     )
     date: Date | None = None
     weekday_ja: str | None = None
@@ -294,6 +302,7 @@ class PlanPayload(BaseModel):
     mode: Literal["fair", "rain"] = "fair"
     chips: list[Chip] = Field(default_factory=list)
     date_chips: list[DateChip] = Field(default_factory=list)
+    time_chips: list[TimeChip] = Field(default_factory=list)
     change_note: str | None = None
     notes: list[str] = Field(default_factory=list)
     dismissed_items: list[DismissedItem] = Field(

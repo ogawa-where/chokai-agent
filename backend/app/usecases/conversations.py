@@ -26,6 +26,7 @@ from app.usecases.accounts import get_preferences
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import build_plan
 from app.usecases.planning.preferences import ActionError
+from app.usecases.planning.render import TIME_NOW_CHIP
 from app.usecases.state_merge import merge_state, split_state
 
 # 今のフロントの trimHistory（frontend/src/app/lib/chat-stream.ts）と同じ値
@@ -265,12 +266,17 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
     action.kind == "undo" は1つ前の snapshot の state から組み直し、trigger="undo"・undo_of=戻す前の最新で
     書く（§4.3）。戻せる行が無ければ ActionError（「戻せるプランがありません」。何も保存しない）。
+    それ以外で chip_id が「今から」（TIME_NOW_CHIP）なら、今の時刻（JST）の time:<分> に置き換えてから組み直す。
     """
     conv = await get_own_conversation(repos, user, conversation_id)
     if action is not None and action.kind == UNDO_TRIGGER:
         payload, snap = await _undo(repos, user, conv.id, action, now, settings)
     else:
         state, _ = await current_state(repos, user.id, conv.id)
+        if action is not None and action.kind == "chip" and action.chip_id == TIME_NOW_CHIP:
+            # 「今から」は今の時刻（JST）の出発にする。計画エンジンは純粋なので、時刻を知るここで直す
+            j = now.astimezone(JST)
+            action = action.model_copy(update={"chip_id": f"time:{j.hour * 60 + j.minute}"})
         payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
     note = plan_note_text(payload.change_note)

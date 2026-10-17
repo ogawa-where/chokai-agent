@@ -355,19 +355,34 @@ export function PlanChips({
 }) {
   const chips = plan.status === "ok" ? plan.chips : [];
   const dates = plan.date_chips ?? [];
-  if (chips.length === 0 && dates.length === 0) return null;
+  // 出発時刻を聞く（need_time）。日付のチップと同じ見た目・同じ送り方（chip_id "time:840" など）。
+  const times = plan.status === "need_time" ? (plan.time_chips ?? []) : [];
+  if (chips.length === 0 && dates.length === 0 && times.length === 0) return null;
   return (
     <div
       role="group"
-      aria-label={dates.length > 0 ? "行く日を選ぶ" : label}
+      aria-label={dates.length > 0 ? "行く日を選ぶ" : times.length > 0 ? "出発時刻を選ぶ" : label}
       data-testid="plan-chips"
     >
       {dates.length > 0 ? (
         <p className="plan-section-label">行く日</p>
+      ) : times.length > 0 ? (
+        <p className="plan-section-label">出発</p>
       ) : (
         <p className="plan-section-label">{label}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
+        {times.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className="plan-chip"
+            disabled={disabled}
+            onClick={() => onAction({ kind: "chip", chip_id: c.id })}
+          >
+            {c.label}
+          </button>
+        ))}
         {dates.map((c) => (
           <button
             key={c.id}

@@ -308,3 +308,74 @@ def test_text_empty_island_plan_states_the_reasons(data):
     text = plan_answer_text(p, "10月20日に飛島へ日帰りで行きたい", data)
     named = [e for e in p.excluded if e.reason.text in text]
     assert named and all(f"「{e.title}" in text or f"「{e.title}」" in text or e.title in text for e in named)
+
+
+# --- 出発時刻の聞き返し（need_time。設計書 2026-10-17 §5.2） ----------------------
+
+TOMORROW = date(2026, 10, 12)  # NOW は 2026-10-11 10:00
+
+
+def test_text_and_summary_need_time(data):
+    import json
+
+    from app.usecases.answer_check import fallback_text
+    from app.usecases.plan_day import INSTRUCTION_NEED_TIME, plan_block_text, summarize_payload
+
+    p = _payload(state(TOMORROW), fair(TOMORROW), data)
+    assert p.status == "need_time"
+    text = plan_answer_text(p, "", data)
+    assert text == "何時ごろ出発しますか？（午後から／14時／15時）"
+    assert "今から" not in text
+    assert fallback_text(p) == text
+    body = json.loads(summarize_payload(p))
+    assert body["status"] == "need_time" and "slots" not in body
+    assert body["time_chips"] == ["午後から", "14時", "15時"]
+    assert body["instruction"] == INSTRUCTION_NEED_TIME
+    assert "出発時刻" in plan_block_text(p, p.plan_state, data)
+
+
+def test_text_need_time_today_lists_now(data):
+    from datetime import datetime
+
+    from app.usecases.planning.dates import JST
+    from app.usecases.planning.engine import plan
+
+    early = datetime(2026, 10, 11, 8, 0, tzinfo=JST)
+    p = plan(state(early.date()), early, fair(early.date()), data=data)
+    assert plan_answer_text(p, "", data) == "何時ごろ出発しますか？（今から／午後から／14時／15時）"
+
+
+@pytest.mark.asyncio
+async def test_need_time_turn_then_afternoon(store):
+    """「明日、子どもと」→ 時刻を聞く → 「午後から」→ プラン。"""
+    t = PlanTurn(now=NOW, weather=fair(TOMORROW))
+    step = {"tool_calls": [{"name": "plan_day", "id": "c1", "args": {
+        "date_text": "明日", "youngest": {"value": "elementary_low", "evidence": "子ども"}}}]}
+    llm = ScriptedChatModel(script=[step, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": "明日、子どもと"}],
+                           llm=llm, store=store, plan_turn=t)
+    (p,) = only(events, "plan")
+    assert p["status"] == "need_time" and [c["id"] for c in p["time_chips"]] == ["time:780", "time:840", "time:900"]
+    assert "何時ごろ出発しますか？" in "".join(x["text"] for x in only(events, "token"))
+    assert p["plan_state"]["prompted_time"] is True
+
+    t2 = PlanTurn(plan_state=t.latest.plan_state, plan_payload=t.latest, now=NOW, weather=fair(TOMORROW))
+    step2 = {"tool_calls": [{"name": "plan_day", "id": "c2", "args": {"start_text": "午後から"}}]}
+    llm2 = ScriptedChatModel(script=[step2, {"content": " "}])
+    events2 = await collect(messages=[{"role": "user", "content": "午後から"}], llm=llm2, store=store, plan_turn=t2)
+    (p2,) = only(events2, "plan")
+    assert p2["status"] == "ok" and p2["date"] == TOMORROW.isoformat()
+    assert p2["plan_state"]["conditions"]["start_time"]["value"] == 780
+
+
+def test_need_time_keeps_the_too_late_start_note_first():
+    import asyncio
+
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+
+    t = PlanTurn(user_text="明日18時から", now=NOW, weather=fair(TOMORROW))
+    p = asyncio.run(run_plan_day(PlanDayArgs(date_text="明日", start_text="18時から"), t))
+    assert p.status == "need_time" and p.date_chips == []
+    text = plan_answer_text(p, "", None)
+    assert text.startswith("18:00 の出発ではその日の行程は組めません")
+    assert text.endswith("何時ごろ出発しますか？（午後から／14時／15時）")
