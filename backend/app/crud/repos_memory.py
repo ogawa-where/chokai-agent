@@ -1,6 +1,7 @@
 """Repos の in-memory 実装（テスト・DB なしの起動用。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
 
 dict と連番で持つ。プロセスを閉じると消える。期限切れの判定はここではしない（セッションは持つだけ）。
+PgRepos と同じく、login_id の重複は ValueError、返す dict（meta・payload・state・action）は毎回の複製。
 """
 from __future__ import annotations
 
@@ -22,6 +23,20 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _msg_out(row: MessageRow) -> MessageRow:
+    """保存した dict を呼び出し側に渡さない（書き換えられても保存側が変わらないように）。"""
+    return dataclasses.replace(row, meta=copy.deepcopy(row.meta))
+
+
+def _snap_out(row: SnapshotRow) -> SnapshotRow:
+    return dataclasses.replace(
+        row,
+        payload=copy.deepcopy(row.payload),
+        state=copy.deepcopy(row.state),
+        action=copy.deepcopy(row.action),
+    )
+
+
 class MemoryRepos:
     def __init__(self) -> None:
         self._users: dict[int, UserRow] = {}
@@ -40,6 +55,8 @@ class MemoryRepos:
 
     # users / sessions
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
+        if await self.get_user_by_login(login_id) is not None:
+            raise ValueError(f"login_id が重複: {login_id}")
         row = UserRow(self._id("user"), login_id, display_name, lang, _now())
         self._users[row.id] = row
         return row
@@ -104,13 +121,16 @@ class MemoryRepos:
             self._id("msg"), conversation_id, role, content, _now(), copy.deepcopy(meta)
         )
         self._messages[row.id] = row
-        return row
+        return _msg_out(row)
 
     async def list_messages(self, conversation_id: int) -> list[MessageRow]:
-        return sorted(
-            (m for m in self._messages.values() if m.conversation_id == conversation_id),
-            key=lambda m: m.id,
-        )
+        return [
+            _msg_out(m)
+            for m in sorted(
+                (m for m in self._messages.values() if m.conversation_id == conversation_id),
+                key=lambda m: m.id,
+            )
+        ]
 
     # snapshots
     async def add_snapshot(
@@ -135,20 +155,24 @@ class MemoryRepos:
             undo_of,
         )
         self._snapshots[row.id] = row
-        return row
+        return _snap_out(row)
 
     async def list_snapshots(self, conversation_id: int) -> list[SnapshotRow]:
-        return sorted(
-            (s for s in self._snapshots.values() if s.conversation_id == conversation_id),
-            key=lambda s: s.seq,
-        )
+        return [
+            _snap_out(s)
+            for s in sorted(
+                (s for s in self._snapshots.values() if s.conversation_id == conversation_id),
+                key=lambda s: s.seq,
+            )
+        ]
 
     async def latest_snapshot(self, conversation_id: int) -> SnapshotRow | None:
         rows = await self.list_snapshots(conversation_id)
         return rows[-1] if rows else None
 
     async def get_snapshot(self, snapshot_id: int) -> SnapshotRow | None:
-        return self._snapshots.get(snapshot_id)
+        row = self._snapshots.get(snapshot_id)
+        return None if row is None else _snap_out(row)
 
     # saved plans
     async def save_plan(

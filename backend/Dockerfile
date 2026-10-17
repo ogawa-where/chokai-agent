@@ -37,6 +37,9 @@ RUN uv venv "$VIRTUAL_ENV" \
  && rm -rf /root/.cache/uv
 
 COPY app ./app
+# DB の移行（起動時に app.core.startup.init_db が alembic upgrade head を流す）
+COPY alembic.ini ./
+COPY alembic ./alembic
 
 # 実行ユーザ（マウントした .cache へ書けるように、ホストと同じ uid/gid にする）
 RUN groupadd -g "$APP_GID" app 2>/dev/null || true \

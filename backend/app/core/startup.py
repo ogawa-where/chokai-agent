@@ -1,13 +1,16 @@
 """起動時初期化（core層）。インデックス構築・モデルロードを1プロセス1回に固定する。
 
 routers 層（FastAPI）からは lifespan を、usecases 層（ツール実装）からは
-get_knowledge_store() を使う。
+get_knowledge_store() を使う。永続化（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2・§4.4）は
+init_db で移行してから Repos を1つ作り、get_repos() で配る。
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import (
@@ -18,6 +21,7 @@ from app.crud.activity_store import (
     log_data_freshness,
 )
 from app.crud.knowledge_store import KnowledgeStore
+from app.crud.repos import Repos
 
 logger = logging.getLogger(__name__)
 
@@ -85,3 +89,46 @@ def init_planning_data(settings: Settings | None = None) -> PlanningData:
 def data_freshness() -> DataFreshness:
     """/health の data。日付ごとに1回だけ計算する（crud 層のキャッシュ）。"""
     return get_data_freshness()
+
+
+# --- 永続化（設計書 §4.4：backend の起動時に alembic upgrade head） ---
+
+_ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
+_repos: Repos | None = None
+
+
+def upgrade_head(database_url: str) -> None:
+    """alembic upgrade head を流す（同期。失敗は例外のまま）。"""
+    from alembic import command
+    from alembic.config import Config
+
+    cfg = Config(str(_ALEMBIC_INI))
+    cfg.attributes["database_url"] = database_url
+    cfg.attributes["configure_logging"] = False  # アプリのログ設定を上書きしない
+    command.upgrade(cfg, "head")
+
+
+async def init_db(settings: Settings | None = None) -> None:
+    """DB を最新の表に移行し、プロセスで1つの Repos（PostgreSQL）を作る。移行の失敗は起動を止める。"""
+    global _repos
+    from app.crud.db import get_repos as make_pg_repos
+
+    settings = settings or get_settings()
+    t0 = time.time()
+    # alembic の command は同期で、env.py が自前のイベントループを回すので別スレッドで流す
+    await asyncio.to_thread(upgrade_head, settings.database_url)
+    logger.info("DB 移行: alembic upgrade head 完了 (%.2fs)", time.time() - t0)
+    _repos = make_pg_repos(settings)
+
+
+def get_repos() -> Repos:
+    """起動時（init_db）に作った Repos を返す。テストでは set_repos(MemoryRepos()) で差し替える。"""
+    if _repos is None:
+        raise RuntimeError("Repos が未初期化（init_db か set_repos を先に呼ぶ）")
+    return _repos
+
+
+def set_repos(repos: Repos | None) -> None:
+    """テスト用。Repos を差し替える（None で未初期化に戻す）。"""
+    global _repos
+    _repos = repos

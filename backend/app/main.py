@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.settings import get_settings
-from app.core.startup import init_knowledge_store, init_planning_data
+from app.core.startup import init_db, init_knowledge_store, init_planning_data
 from app.routers import chat, health, plan
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -16,6 +16,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # DB の移行（alembic upgrade head）と Repos の用意。失敗したら起動しない（設計書 §4.4）
+    await init_db(get_settings())
     init_knowledge_store()
     # 計画データの読み込みと検査（定型文・座標の欠けがあれば起動しない：21編 §4.1）
     init_planning_data()
