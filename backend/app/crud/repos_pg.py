@@ -48,6 +48,7 @@ _events = Event.__table__
 
 _SEQ_CONSTRAINT = "uq_plan_snapshots_conversation_seq"
 _LOGIN_CONSTRAINT = "uq_users_login_id"
+_SAVED_HASH_CONSTRAINT = "uq_saved_plans_user_hash_active"
 # 同時に add_snapshot した数だけやり直しが起こりうる（毎回少なくとも1本は通る）
 _SEQ_MAX_ATTEMPTS = 50
 
@@ -265,7 +266,12 @@ class PgRepos:
             )
             .returning(*_saved.c)
         )
-        return await self._one(stmt, SavedPlanRow)
+        try:
+            return await self._one(stmt, SavedPlanRow)
+        except IntegrityError as e:
+            if _violates(e, _SAVED_HASH_CONSTRAINT):
+                raise ValueError(f"同じ内容のプランが登録済み: {content_hash}") from e
+            raise
 
     async def find_saved_by_hash(self, user_id: int, content_hash: str) -> SavedPlanRow | None:
         stmt = select(_saved).where(

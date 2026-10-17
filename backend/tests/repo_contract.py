@@ -140,6 +140,26 @@ async def saved_plans_and_events(r: Repos) -> None:
     await r.add_event(u.id, None, "k2", {})
 
 
+async def duplicate_saved_hash_is_rejected(r: Repos) -> None:
+    u = await r.create_user("a01", "A", "ja")
+    other = await r.create_user("b01", "B", "ja")
+    c = await r.create_conversation(u.id, "t")
+    sn = await r.add_snapshot(c.id, {}, {}, None, "chat", None)
+    p1 = await r.save_plan(u.id, c.id, sn.id, "案1", "h1")
+    with pytest.raises(ValueError):
+        await r.save_plan(u.id, c.id, sn.id, "案1また", "h1")
+    # 失敗のあとも続けて使える。別のハッシュ・別の利用者の同じハッシュは登録できる
+    p2 = await r.save_plan(u.id, c.id, sn.id, "案2", "h2")
+    oc = await r.create_conversation(other.id, "t")
+    osn = await r.add_snapshot(oc.id, {}, {}, None, "chat", None)
+    await r.save_plan(other.id, oc.id, osn.id, "他人の案", "h1")
+    assert [p.id for p in await r.list_saved(u.id)] == [p2.id, p1.id]
+    # 削除したら同じハッシュで再登録できる
+    await r.delete_saved(p1.id, T0)
+    p3 = await r.save_plan(u.id, c.id, sn.id, "案1", "h1")
+    assert (await r.find_saved_by_hash(u.id, "h1")) == p3
+
+
 CONTRACT = [
     users_and_sessions_roundtrip,
     duplicate_login_is_rejected,
@@ -147,4 +167,5 @@ CONTRACT = [
     conversations_and_messages,
     snapshots_seq_and_latest,
     saved_plans_and_events,
+    duplicate_saved_hash_is_rejected,
 ]
