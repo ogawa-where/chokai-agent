@@ -5,11 +5,14 @@
   interest_tags.json    関心タグ          gate_rules.json   判定規則（定型文つき）
   access_services.json  車なしの二次交通  check_links.json  確認先の公式 URL
   notices.json          随時情報（クマ）  facilities.json   設備（休止中の施設）
+  route_origins.json    ルート検索の出発点の候補（道の駅・主な施設。設計書 2026-10-17 §6.3）
 
 検査（違反があれば DataIntegrityError。起動させない：12編 3.11「警告文の省略を許さない」）:
   - 体験が参照する規則 ID がすべて gate_rules.json にあり、定型文（what・do）を持つ
   - 体験が参照する場所がすべて site_geo.json にあり、座標・地域・標高帯・市町村を持つ
   - 規則・交通が参照する確認先・場所が存在する／全体験に関心タグがある
+  - 出発点の候補：名前が空でない・site_id が site_geo.json にある（点はそこから引く）・
+    点が東北の範囲（緯度 37.5〜41.5、経度 138.5〜142.5）に入る（§6.3）
 
 鮮度（data_freshness。起動時に警告を出し、/health の data に載せる）:
   - valid_until が今日より前（expired。計画では PLAN-EXPIRED で外れる）か、今日から60日以内（expiring_soon）
@@ -39,6 +42,9 @@ PREF_KEY = {"秋田県": "akita", "山形県": "yamagata"}
 PREF_CODE = {"秋田県": "050000", "山形県": "060000"}
 JST = ZoneInfo("Asia/Tokyo")
 EXPIRY_WARN_DAYS = 60  # これより先に切れるものは「間もなく切れる」として知らせる
+TOHOKU_LAT = (37.5, 41.5)  # 出発点の候補の座標の範囲（取り違え・経緯度の入れ替えを起動時に止める）
+TOHOKU_LON = (138.5, 142.5)
+ORIGIN_KINDS = ("michinoeki", "facility")
 
 
 class DataIntegrityError(RuntimeError):
@@ -55,6 +61,17 @@ class Site:
     zone: str  # summit|mountain|foothill|coast|island|town
     municipality: str
     prefecture: str
+
+
+@dataclass(frozen=True)
+class RouteOrigin:
+    """ルート検索の出発点の候補（§6.3「地名から選ぶ」）。点は site_geo.json から引くか、出典つきで直接持つ。"""
+
+    id: str
+    label: str
+    kind: str  # michinoeki|facility
+    lat: float
+    lon: float
 
 
 @dataclass(frozen=True)
@@ -118,6 +135,7 @@ class PlanningData:
     notices: list[dict[str, Any]]
     facilities: list[dict[str, Any]]
     skipped: tuple[str, ...]  # 場所の無い体験（計画に使えない）
+    origins: tuple[RouteOrigin, ...] = ()  # ルート検索の出発点の候補（先頭が既定＝実験会場）
 
     def site_of(self, act: Activity) -> Site:
         return self.sites[act.first_site]
@@ -240,12 +258,51 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             if w.get("site_id") not in sites:
                 errors.append(f"access_services {svc['id']}: 徒歩の場所 {w.get('site_id')} が無い")
 
+    origins = _load_origins(_read(data_dir / "route_origins.json").get("origins", []), sites, errors)
+
     if errors:
         raise DataIntegrityError("計画データの検査に失敗しました:\n  " + "\n  ".join(errors))
     return PlanningData(
         activities=activities, sites=sites, areas=areas, tag_labels=tag_labels, rules=rules,
         links=links, services=services, notices=notices, facilities=facilities, skipped=tuple(skipped),
+        origins=tuple(origins),
     )
+
+
+def _load_origins(raw: list[dict[str, Any]], sites: dict[str, Site], errors: list[str]) -> list[RouteOrigin]:
+    """出発点の候補を検査して読む（§6.3）。違反は errors に足す（起動させない）。"""
+    out: list[RouteOrigin] = []
+    seen: set[str] = set()
+    for o in raw:
+        oid = str(o.get("id") or "?")
+        label = str(o.get("label") or "").strip()
+        if oid in seen:
+            errors.append(f"route_origins {oid}: id が重複")
+        seen.add(oid)
+        if not label:
+            errors.append(f"route_origins {oid}: label が空")
+        if o.get("kind") not in ORIGIN_KINDS:
+            errors.append(f"route_origins {oid}: kind {o.get('kind')} は {'|'.join(ORIGIN_KINDS)} のどれでもない")
+        if o.get("site_id"):
+            site = sites.get(o["site_id"])
+            if site is None:
+                errors.append(f"route_origins {oid}: site_id {o['site_id']} が site_geo.json に無い")
+                continue
+            lat, lon = site.lat, site.lon
+        else:
+            p = o.get("point") or {}
+            if p.get("lat") is None or p.get("lon") is None:
+                errors.append(f"route_origins {oid}: site_id も point も無い")
+                continue
+            if not o.get("sources"):
+                errors.append(f"route_origins {oid}: point の出典（sources）が無い")
+            lat, lon = float(p["lat"]), float(p["lon"])
+        if not (TOHOKU_LAT[0] <= lat <= TOHOKU_LAT[1] and TOHOKU_LON[0] <= lon <= TOHOKU_LON[1]):
+            errors.append(f"route_origins {oid}: 点 ({lat}, {lon}) が東北の範囲の外")
+            continue
+        if label:
+            out.append(RouteOrigin(id=oid, label=label, kind=str(o.get("kind")), lat=lat, lon=lon))
+    return out
 
 
 @lru_cache(maxsize=4)

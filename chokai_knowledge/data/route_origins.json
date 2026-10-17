@@ -1,0 +1,44 @@
+{
+  "_comment": "ルート検索の出発点の候補（設計書 2026-10-17 §6.3「地名から選ぶ」）。先頭は実験会場（道の駅象潟「ねむの丘」）で、画面の既定。site_id は site_geo.json の点を読み込み時に引く（座標を二重に持たない）。point を直接持つのは site_geo.json に無い場所だけで、座標の出典を sources に書く。座標は東北の範囲（緯度 37.5〜41.5、経度 138.5〜142.5）に入ること。",
+  "checked_at": "2026-10-18",
+  "origins": [
+    {
+      "id": "ORG-0001",
+      "label": "道の駅象潟「ねむの丘」",
+      "kind": "michinoeki",
+      "site_id": "SITE-0047",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0047 の点（OSM way/435104755・国土地理院の地名検索で照合）"}]
+    },
+    {
+      "id": "ORG-0002",
+      "label": "道の駅鳥海「ふらっと」",
+      "kind": "michinoeki",
+      "point": {"lat": 39.060341, "lon": 139.875395},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「道の駅鳥海ふらっと」の地物（node/1803602393、案内所）の座標を採用（2026-10-18）", "url": "https://www.openstreetmap.org/node/1803602393"},
+        {"org": "国土地理院", "how": "地名検索API「山形県飽海郡遊佐町菅里字菅野308-1」（09編の所在地［N09-102］）の結果（菅里菅野308番地 39.062546,139.877792）と照合（約300mで整合）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%A3%BD%E6%B5%B7%E9%83%A1%E9%81%8A%E4%BD%90%E7%94%BA%E8%8F%85%E9%87%8C%E5%AD%97%E8%8F%85%E9%87%8E308-1"}
+      ]
+    },
+    {
+      "id": "ORG-0003",
+      "label": "鉾立ビジターセンター（象潟口5合目）",
+      "kind": "facility",
+      "site_id": "SITE-0044",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0044 の点（OSM way/567049330）"}]
+    },
+    {
+      "id": "ORG-0004",
+      "label": "鳥海温泉保養センター あぽん西浜",
+      "kind": "facility",
+      "site_id": "SITE-0046",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0046 の点（OSM way/683725624・国土地理院の地名検索で照合）"}]
+    },
+    {
+      "id": "ORG-0005",
+      "label": "猛禽類保護センター（鳥海イヌワシみらい館）",
+      "kind": "facility",
+      "site_id": "SITE-0043",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0043 の点（OSM way/1028607475・国土地理院の地名検索で照合）"}]
+    }
+  ]
+}
