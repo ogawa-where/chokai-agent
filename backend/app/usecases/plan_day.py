@@ -533,10 +533,13 @@ def _area_hits(t: str, terms: dict[str, _AreaTerm]) -> tuple[set[str], bool]:
 
 
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data,
-               now_minutes: int | None = None, date_from_text: bool = True) -> Applied:
+               now_minutes: int | None = None, date_from_text: bool = True,
+               time_from_text: bool = False) -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
+    time_from_text は、start_text・end_text が無いとき発話の時刻の語句を読むか（聞き返しへの打ち込みの答え：
+    設計書 2026-10-17 §5.2・§5.3。「午後からで」）。
     """
     out = Applied(state=state.model_copy(deep=True))
     labels = data.tag_labels
@@ -563,7 +566,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if d is not None and (d != out.state.conditions.visit_date.value
                           or out.state.conditions.visit_date.status != "confirmed"):
         act("visit_date", d.isoformat())
-    _apply_time_texts(args, out, today, now_minutes, act)
+    _apply_time_texts(args, out, today, now_minutes, act, user_text if time_from_text else None)
 
     mentions = safety_mentions(user_text)
     # 75歳以上・車椅子は LLM の経路から外す（E1' の適合率 0.67：「70代」「ベビーカー」を取り違えた）。
@@ -674,7 +677,8 @@ def _without_area(state: PlanState) -> dict:
     return d
 
 
-def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: int | None, act) -> None:
+def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: int | None, act,
+                      user_text: str | None = None) -> None:
     """出発・終了の語句をコードが解いて条件にする（設計書 2026-10-17 §5.2。LLM に計算させない）。
 
     start_text・end_text のどちらに書かれていても、出発は出発、終了は終了として読む
@@ -682,16 +686,21 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
     遅すぎる出発（ActionError）は条件にせず dropped に入れ、ターンは続ける。プランを組めたときは
     warnings の注記（「18:00 の出発では…」）で伝える（黙って 9:00 で組まない）。
     """
+    texts = [("start_text", args.start_text), ("end_text", args.end_text)]
     if not args.start_text and not args.end_text:
-        return
+        if not user_text:
+            return
+        # 聞き返し（need_time など）に打ち込みで答え、LLM が start_text を入れなかった（「午後からで」）。
+        # 発話の時刻の語句を読む。解けなければ何もしない（捨てた項目にも入れない）
+        texts = [("user_text", user_text)]
     day = out.state.conditions.visit_date.value
     sun = sun_times(day or today)
     start = end = None
-    for name in ("start_text", "end_text"):
-        text = getattr(args, name)
+    for name, text in texts:
         parsed = parse_time_text(text, sun) if text else None
         if text and parsed is None:
-            out.dropped.append(f"{name}:{text}")
+            if name != "user_text":
+                out.dropped.append(f"{name}:{text}")
             continue
         if parsed is not None:
             start = parsed[0] if start is None else start
@@ -744,19 +753,25 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     """引数を照合して状態に当て、計画エンジンで組む。結果は turn.payloads に積む。
 
     表示中のプランがあるとき（設計書 2026-10-17 §5.3）:
-    - 表示中のプランと別の日になる → 組み直さず、表示中のプランの写しに suggest_new_conversation を立てて積む。
+    - 日付の変更（date_text が別の日。「やっぱり明日にする」）→ 条件の変更として組み直す（日が変われば固定を
+      外す：preferences の visit_date。変化の1行「日付を…にしました。固定を外しました」）。
+    - 新しい相談（「別の日のプランも作って」：wants_another_plan の追加の合図）→ 組み直さず、表示中のプランの
+      写しに suggest_new_conversation を立てて積む。
     - 条件・嗜好・時刻・日付が何も変わらず、発話が個別の事実を聞いている → 質問のターン。組み直さず積まず
       （turn.question を立てる）、表示中のプランを返す。
-    表示中のプランが無ければ、いつもどおり組む。
+    表示中のプランが無ければ（保存済みの payload が無いか、need_date・need_time・day_over の聞き返し）、
+    いつもどおり組む。聞き返しへの打ち込みの答え（「10月20日でお願いします」「午後からで」）は、date_text・
+    start_text が無くても発話の日付・時刻の語句から読む。
     """
     s = settings or get_settings()
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     data = get_planning_data(s)
     prev = turn.current_state()
-    # 表示中のプランがあるときは、日付は date_text（明示の日付の語句）からだけ取る（§5.3）。最初のプランは
-    # 今までどおり発話の日付の語句も読む
+    # 表示中のプラン（status ok）があるときは、日付・時刻は date_text・start_text（明示の語句）からだけ取る
+    # （§5.3）。最初のプランと聞き返し（need_date・need_time・day_over）の答えは発話の語句も読む
+    asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
-                         date_from_text=turn.plan_payload is None)
+                         date_from_text=turn.plan_payload is None or asking, time_from_text=asking)
     turn.dropped += applied.dropped
     if applied.dropped:
         logger.info("plan_day: 照合で捨てた項目 %s", applied.dropped)
@@ -765,10 +780,12 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     shown = turn.latest if turn.latest is not None else turn.plan_payload
     if turn.plan_payload is not None and shown is not None:
         new_day = applied.state.conditions.visit_date.value
-        if (args.date_text and shown.status == "ok" and shown.date is not None and new_day is not None
-                and new_day != shown.date):
-            # 表示中のプランと別の日（§5.3）：組み直さず、新しい相談を勧める。プランは変えない
-            # （router は変わっていない payload を保存しない：conversations.same_plan）
+        other_day = bool(args.date_text) and new_day is not None and new_day != shown.date
+        if (shown.status == "ok" and shown.date is not None
+                and wants_another_plan(turn.user_text, date_changed=other_day)):
+            # 新しい相談（§5.3「別の日のプランも作って」）：組み直さず、新しい相談を勧める。プランは変えない
+            # （router は変わっていない payload を保存しない：conversations.same_plan）。追加の合図の無い
+            # 日付の変更（「やっぱり明日にする」）は下の通常の経路で組み直す
             payload = shown.model_copy(deep=True, update={"suggest_new_conversation": True, "change_note": None})
             turn.payloads.append(payload)
             return payload
@@ -1118,7 +1135,7 @@ NEW_CONVERSATION_TEXT = "別の日の相談は新しい相談として始める�
 
 
 def new_conversation_text(p: PlanPayload) -> str:
-    """表示中のプランと別の日を言われたターンの本文（§5.3。組み直していない）。"""
+    """別の日のプランを求められたターンの本文（§5.3 の「新しい相談」。組み直していない）。"""
     day = md_label(p.date) if p.date else "表示中"
     return f"画面の{day}のプランはそのままにしています。{NEW_CONVERSATION_TEXT}"
 
@@ -1175,6 +1192,24 @@ FACT_WORDS = re.compile(
     r"|時刻|標高|距離|何キロ|何km|所要|混雑|携帯|電波"
 )
 _QUESTION = re.compile(r"[？?]|(?:です|ます|ある|あります|でしょう)か|教えて|知りたい|わかる|分かる")
+
+
+# 新しい相談の合図（設計書 2026-10-17 §5.3「別の日のプランも作って」。LLM に判断させない）。
+# - _OTHER_DAY_CUE：それだけで別の日の追加の相談（「別の日のプラン」「他の日も」「ほかの日の分」「もう1日」）
+# - _ADDITIVE_CUE：date_text が別の日のときだけ追加の相談（「10月25日のプランも作って」「明日のもお願い」
+#   「明日の分も組んで」「もう一つ」）。「〜も」の前が日・の・分・プランのときに限る（「温泉も見たい」は要望）
+_OTHER_DAY_CUE = re.compile(r"(?:別|他|ほか)の日(?:のプラン|の分|も)|もう(?:一|1)日")
+_ADDITIVE_CUE = re.compile(r"(?:日|の|分|プラン)も(?:作|つく|組|くん|考|欲し|ほし|お願い|見たい|出し)|もう(?:一|1)つ")
+
+
+def wants_another_plan(user_text: str, date_changed: bool) -> bool:
+    """表示中のプランに加えて別の日のプランを求める発話か（§5.3 の「新しい相談」。単純な規則）。
+
+    date_changed は date_text が表示中のプランと別の日に解けたか。合図の無い日付の変更（「やっぱり明日に
+    する」「10月25日はどう？」）は False（条件の変更として組み直す）。
+    """
+    t = normalize(user_text)
+    return bool(_OTHER_DAY_CUE.search(t)) or (date_changed and bool(_ADDITIVE_CUE.search(t)))
 
 
 def asks_about_shown_plan(user_text: str, today: Date) -> bool:
