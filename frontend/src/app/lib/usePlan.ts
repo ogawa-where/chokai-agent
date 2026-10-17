@@ -8,6 +8,7 @@
 import { useCallback, useRef, useState } from "react";
 
 import { ApiError } from "./api";
+import { AuthError } from "./auth";
 import { postPlan, type PlanAction, type PlanPayload } from "./plan";
 
 export type PostPlanFn = (
@@ -22,7 +23,10 @@ export interface UsePlan {
   canUndo: boolean;
   /** /chat の `plan` イベント（または復元した会話）のプランを受け取る。 */
   receive: (payload: PlanPayload) => void;
-  /** 操作を /plan へ送る。成功したら変化の1行（会話に出す文。無ければ空文字）を返し、失敗なら null。 */
+  /**
+   * 操作を /plan へ送る。成功したら変化の1行（会話に出す文。無ければ空文字）を返し、失敗なら null。
+   * 401（AuthError）だけは null にせず投げ直す（呼び出し側がログインへ戻す。計画2 Task 4）。
+   */
   apply: (action: PlanAction) => Promise<string | null>;
   /** 計画3まで何もしない（canUndo が false なのでボタンも出ない）。 */
   undo: () => Promise<string | null>;
@@ -62,6 +66,7 @@ export function usePlan(
         setPlan(next);
         return next.change_note ?? ""; // 成功。変化の文が無ければ空文字（null は失敗）
       } catch (e) {
+        if (e instanceof AuthError) throw e; // 「更新できませんでした」は出さない
         setError(
           e instanceof ApiError || e instanceof Error
             ? `プランを更新できませんでした。${e.message}`

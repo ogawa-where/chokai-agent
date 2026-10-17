@@ -33,7 +33,7 @@ export interface ConversationDetail {
 
 /**
  * 401。lib/auth.ts の AuthError の別名（既存の呼び出し側のために名前を残す）。
- * ChatScreen は Task 4 まで「ログインが必要です」を出す。入口のログイン判定は App の me()。
+ * ChatScreen は onAuthError で App へ返し、App がログイン画面へ戻す。入口のログイン判定は App の me()。
  */
 export { AuthError as NotLoggedInError } from "./auth";
 

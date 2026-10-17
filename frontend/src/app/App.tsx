@@ -11,6 +11,8 @@
 // /onboarding（関心のチップ）・/（チャット、要ログイン）。
 // ルーターは入れず useRoute（pathname + pushState + popstate）で切り替える。起動時に
 // GET /auth/me で判定し、未ログインなら /login へ（/register はそのまま開ける）。
+// 使っている途中の 401（/chat・/plan・会話の読み込み・関心の送信）は /login へ戻し、
+// 「もう一度ログインしてください」を1回だけ出す。ログアウトはチャット画面の右上から。
 import { useEffect, useState } from "react";
 
 import { ChatScreen } from "./components/ChatScreen";
@@ -18,7 +20,7 @@ import { LoginIdScreen } from "./components/LoginIdScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { OnboardingScreen } from "./components/OnboardingScreen";
 import { RegisterScreen } from "./components/RegisterScreen";
-import { me, type User } from "./lib/auth";
+import { logout, me, type User } from "./lib/auth";
 import { sendChatStream, type ChatStreamHandlers } from "./lib/chat-stream";
 import { useRoute } from "./lib/useRoute";
 
@@ -29,6 +31,8 @@ export default function App() {
   const { path, navigate } = useRoute();
   const [user, setUser] = useState<Session>(undefined);
   const [conversationId, setConversationId] = useState<number | null>(null);
+  // ログイン画面に1回だけ出す1行（セッション切れ）。/login から離れたら消す。
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,8 +56,33 @@ export default function App() {
     else if (user && path === "/login") navigate("/");
   }, [user, path, navigate]);
 
+  useEffect(() => {
+    if (path !== "/login") setNotice(null);
+  }, [path]);
+
   const handleSend = (text: string, handlers: ChatStreamHandlers) =>
     sendChatStream(text, conversationId, handlers);
+
+  // 401（セッション切れ）。ログイン画面へ戻し、もう一度ログインしてもらう（計画2 Review Focus 4）。
+  const handleAuthError = () => {
+    setUser(null);
+    setConversationId(null);
+    setNotice("もう一度ログインしてください");
+    navigate("/login");
+  };
+
+  // ログアウト。サーバのセッションを消す（失敗しても画面はログインへ戻す）。
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // 通信断・5xx でも Cookie は期限で切れる。ここでは止めない。
+    }
+    setUser(null);
+    setConversationId(null);
+    setNotice(null);
+    navigate("/login");
+  };
 
   let screen: JSX.Element | null = null;
   if (path === "/register") {
@@ -69,6 +98,7 @@ export default function App() {
   } else if (path === "/login") {
     screen = (
       <LoginScreen
+        notice={notice}
         onLoggedIn={(u) => {
           setUser({ login_id: u.login_id, display_name: u.display_name });
           navigate("/");
@@ -88,13 +118,19 @@ export default function App() {
     screen = (
       <OnboardingScreen
         onDone={() => navigate("/")}
-        // セッション切れ。未ログインにすれば上の effect が /login へ戻す。
-        onAuthError={() => setUser(null)}
+        onAuthError={handleAuthError}
       />
     );
   } else if (user) {
-    // user は後続のタスク（オンボーディング・ログアウト）で使う。今はログインの関門だけ。
-    screen = <ChatScreen onSend={handleSend} onConversation={setConversationId} />;
+    screen = (
+      <ChatScreen
+        onSend={handleSend}
+        onConversation={setConversationId}
+        user={user}
+        onLogout={() => void handleLogout()}
+        onAuthError={handleAuthError}
+      />
+    );
   }
 
   return <div className="relative h-full overflow-hidden bg-background">{screen}</div>;

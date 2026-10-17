@@ -4,6 +4,7 @@
 // として持ち、/plan には会話の id だけを送る（spec 2026-10-17-field-experiment-design.md §4）。
 // 文言（注意・理由・変化の1行）はサーバの定型文をそのまま出す。ここで言い換えない。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { AuthError } from "./auth";
 
 export type CondStatus = "confirmed" | "inferred" | "default" | "unknown";
 export type Youngest =
@@ -238,7 +239,7 @@ export interface PlanResponse {
 }
 
 /**
- * POST /plan（LLM を通さない。目標1秒以内）。不正な操作は 422 → ApiError。
+ * POST /plan（LLM を通さない。目標1秒以内）。不正な操作は 422 → ApiError、401 は AuthError。
  * プランの状態はサーバがその会話の最新のスナップショットから読み、変化の1行
  * （plan_note）もサーバが会話に保存する（spec §4）。
  */
@@ -264,6 +265,8 @@ export async function postPlan(
       "サーバに接続できませんでした。通信環境を確認してください。",
     );
   }
+  // 401（セッション切れ）は AuthError。usePlan はこれを投げ直し、画面がログインへ戻す。
+  if (resp.status === 401) throw new AuthError();
   const text = await resp.text();
   const payload: unknown = text ? safeJson(text) : undefined;
   if (!resp.ok)

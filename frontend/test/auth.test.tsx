@@ -19,7 +19,9 @@ import {
   register,
   setInterests,
 } from "../src/app/lib/auth";
+import { sendChatStream } from "../src/app/lib/chat-stream";
 import { NotLoggedInError } from "../src/app/lib/conversations";
+import { postPlan } from "../src/app/lib/plan";
 
 function json(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -344,5 +346,111 @@ describe("登録から ID の表示へ", () => {
     fireEvent.click(screen.getByRole("button", { name: "登録する" }));
     expect(await screen.findByTestId("login-id")).toHaveTextContent("K7M2P9QX");
     expect(window.location.pathname).toBe("/login-id");
+  });
+});
+
+describe("401 は AuthError（計画2 Task 4）", () => {
+  it("sendChatStream は 401 で AuthError", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
+    await expect(sendChatStream("こんにちは", null)).rejects.toBeInstanceOf(AuthError);
+  });
+
+  it("postPlan は 401 で AuthError、ほかの失敗は ApiError のまま", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
+    await expect(postPlan(5, null)).rejects.toBeInstanceOf(AuthError);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(500, { detail: "boom" })));
+    const e = await postPlan(5, null).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e).not.toBeInstanceOf(AuthError);
+  });
+});
+
+describe("App: チャットのログイン連携とログアウト（計画2 Task 4）", () => {
+  const ME = { login_id: "K7M2P9QX", display_name: "はるか", lang: "ja" };
+
+  it("/chat が 401 なら /login へ戻し「もう一度ログインしてください」を出す（Review Focus 4）", async () => {
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        url === "/auth/me"
+          ? json(200, ME)
+          : url === "/chat"
+            ? json(401, { detail: "no" })
+            : json(404, { detail: "no conversation" }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    const input = await screen.findByTestId("chat-input");
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "こんにちは" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+
+    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/login");
+    expect(screen.getByText("もう一度ログインしてください")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-layout")).not.toBeInTheDocument();
+
+    // 一度だけ：別の画面へ移ると消え、戻っても出ない。
+    fireEvent.click(screen.getByRole("link", { name: "はじめての方は登録" }));
+    expect(window.location.pathname).toBe("/register");
+    act(() => {
+      window.history.pushState(null, "", "/login");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(screen.queryByText("もう一度ログインしてください")).not.toBeInTheDocument();
+  });
+
+  it("起動時の会話の読み込みが 401 でも /login へ戻す", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(url === "/auth/me" ? json(200, ME) : json(401, { detail: "no" })),
+      ),
+    );
+    render(<App />);
+    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/login");
+    expect(screen.getByText("もう一度ログインしてください")).toBeInTheDocument();
+  });
+
+  it("右上にユーザー名と ID、「ログアウト」で POST /auth/logout → /login（注記は出さない）", async () => {
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) =>
+      Promise.resolve(
+        url === "/auth/me"
+          ? json(200, ME)
+          : url === "/auth/logout"
+            ? new Response(null, { status: 204 })
+            : json(404, { detail: "no conversation" }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    const userBox = await screen.findByTestId("chat-user");
+    expect(userBox).toHaveTextContent("はるか");
+    expect(userBox).toHaveTextContent("K7M2P9QX");
+
+    fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
+    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/login");
+    const call = fetchMock.mock.calls.find(([u]) => u === "/auth/logout");
+    expect(call?.[1]?.method).toBe("POST");
+    expect(call?.[1]?.credentials).toBe("include");
+    expect(screen.queryByText("もう一度ログインしてください")).not.toBeInTheDocument();
+  });
+
+  it("ログアウトの通信が失敗しても /login へ進む", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url === "/auth/logout"
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : Promise.resolve(url === "/auth/me" ? json(200, ME) : json(404, { detail: "no" })),
+      ),
+    );
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "ログアウト" }));
+    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/login");
   });
 });

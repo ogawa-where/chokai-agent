@@ -13,6 +13,8 @@
 // パソコンは右のパネル、スマホは会話の中の要約カード＋全画面で見せる。チップ・外す・
 // 固定・前提の変更は /plan へ送り（LLM を通さない）、変化の1行を
 // 「（プランを更新しました：…）」として会話に出す（§7.2。保存はサーバが行う）。
+// ログイン（spec §3.3・計画2 Task 4）: 右上に名前・ID・「ログアウト」。401 は onAuthError で
+// App へ返し、ログイン画面へ戻す。最新の会話を読み終えるまでは入力できない。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
 
@@ -32,10 +34,10 @@ import type {
   DonePayload,
   FinishReason,
 } from "../lib/chat-stream";
+import { AuthError, type User } from "../lib/auth";
 import {
   getLatestConversation,
   isPlanNote,
-  NotLoggedInError,
   type ConversationDetail,
 } from "../lib/conversations";
 import { planUpdateNote, type PlanAction } from "../lib/plan";
@@ -87,6 +89,12 @@ interface ChatScreenProps {
   loadLatest?: () => Promise<ConversationDetail | null>;
   /** 今の会話の id が決まった（復元した・サーバが作った）ことを親へ知らせる。 */
   onConversation?: (conversationId: number) => void;
+  /** ログイン中の利用者。右上に名前と ID を出す（spec §3.3）。 */
+  user?: User;
+  /** 右上の「ログアウト」。 */
+  onLogout?: () => void;
+  /** 401（セッション切れ）を受けた（/chat・/plan・会話の読み込み）。App がログイン画面へ戻す。 */
+  onAuthError?: () => void;
 }
 
 // 最初の一言のきっかけ。押すとそのまま送信する（自由文入力の代替であって、
@@ -107,7 +115,7 @@ const EMPTY_ANSWER = "回答を取得できませんでした。もう一度お�
 const BUDGET_NOTE = "検索の上限に達したため、ここまでに確認できた範囲で回答しています。";
 const REVISED_NOTE = "表現を確認して一部を直しました";
 const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
-const LOGIN_REQUIRED = "ログインが必要です";
+const LOAD_FAILED = "前回の会話を読み込めませんでした";
 
 /** 保存された会話を画面のメッセージ列に戻す。 */
 function restoredMessages(detail: ConversationDetail): ChatMessage[] {
@@ -123,10 +131,16 @@ export function ChatScreen({
   postPlan,
   loadLatest = getLatestConversation,
   onConversation,
+  user,
+  onLogout,
+  onAuthError,
 }: ChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(null);
-  const [loginRequired, setLoginRequired] = useState(false);
+  // 最新の会話の読み込み。読み終えるまで入力欄・スターターは押せない（読み込みと
+  // 競って新しい会話を作らせない）。失敗したら空の会話ではなく「再読み込み」を出す。
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
+  const [loadEpoch, setLoadEpoch] = useState(0);
   const planner = usePlan(conversationId, postPlan);
   // 進行中のターンで plan イベントを受け取ったか（要約カードを応答の下に出す）。
   const [planThisTurn, setPlanThisTurn] = useState(false);
@@ -202,11 +216,14 @@ export function ChatScreen({
 
   // 起動時に最新の会話を読む（spec §4）。無ければ（null）空の状態から始め、最初の
   // /chat でサーバが会話を作る。読み終える前に送信が始まっていたら上書きしない。
+  // 「再読み込み」は loadEpoch を進めて読み直す。
   useEffect(() => {
     let cancelled = false;
     loadLatest().then(
       (detail) => {
-        if (cancelled || !detail || hasSubmittedRef.current) return;
+        if (cancelled) return;
+        setLoadState("ready");
+        if (!detail || hasSubmittedRef.current) return;
         setMessages(restoredMessages(detail));
         setConversationId(detail.conversation.id);
         onConversation?.(detail.conversation.id);
@@ -214,15 +231,15 @@ export function ChatScreen({
       },
       (e: unknown) => {
         if (cancelled) return;
-        if (e instanceof NotLoggedInError) setLoginRequired(true);
-        // それ以外（通信の失敗など）は空の状態のまま。送信時のエラーとして会話に出る。
+        if (e instanceof AuthError) onAuthError?.();
+        else setLoadState("failed");
       },
     );
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 起動時に1回だけ読む
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 起動時（と「再読み込み」）に1回だけ読む
+  }, [loadEpoch]);
 
   // 入力欄は打った分だけ伸びる（composer-input の max-height で頭打ち）。
   // 高さは中身にしか依存しないので、描画前に測って詰める。
@@ -281,7 +298,7 @@ export function ChatScreen({
 
   const submit = async (raw: string) => {
     const text = raw.trim();
-    if (!text || pending) return;
+    if (!text || pending || loadState !== "ready") return;
     hasSubmittedRef.current = true;
     shouldAnchorUserRef.current = true;
     spacerAdjustRunsRef.current = 0;
@@ -377,6 +394,12 @@ export function ChatScreen({
       ]);
     } catch (e) {
       if (!mountedRef.current || (e instanceof Error && e.name === "AbortError")) return;
+      if (e instanceof AuthError) {
+        // セッション切れ。失敗の吹き出しは出さず、App がログイン画面へ戻す。
+        setStreamingText(null);
+        onAuthError?.();
+        return;
+      }
       // 通信失敗は会話の中に置く（トーストで流さない）。再送は入力バーから。
       setStreamingText(null);
       setMessages((m) => [
@@ -410,12 +433,18 @@ export function ChatScreen({
   const handlePlanAction = useCallback(
     (action: PlanAction) => {
       if (pending) return;
-      void planner.apply(action).then((note) => {
-        if (note !== null && mountedRef.current) appendPlanNote(note);
-      });
+      void planner.apply(action).then(
+        (note) => {
+          if (note !== null && mountedRef.current) appendPlanNote(note);
+        },
+        // usePlan が投げ直すのは AuthError だけ（ほかの失敗は planner.error に出る）。
+        (e: unknown) => {
+          if (e instanceof AuthError && mountedRef.current) onAuthError?.();
+        },
+      );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pending, planner.apply],
+    [pending, planner.apply, onAuthError],
   );
 
   const handleUndo = useCallback(() => {
@@ -449,6 +478,8 @@ export function ChatScreen({
 
   const started = messages.some((m) => m.role === "user");
   const empty = !started && !pending;
+  // 送信中か、最新の会話を読み終えていない間は入力できない。
+  const inputLocked = pending || loadState !== "ready";
 
   const composerBox = (
     <div className="composer">
@@ -465,7 +496,7 @@ export function ChatScreen({
           e.preventDefault();
           void submit(input);
         }}
-        disabled={pending}
+        disabled={inputLocked}
         placeholder="鳥海国定公園について質問する"
         aria-label="鳥海国定公園について質問する"
         data-testid="chat-input"
@@ -476,7 +507,7 @@ export function ChatScreen({
         <span className="flex-1" />
         <button
           onClick={() => void submit(input)}
-          disabled={pending || input.trim().length === 0}
+          disabled={inputLocked || input.trim().length === 0}
           aria-label="送信"
           data-testid="chat-send"
           className="composer-button bg-surface-dark text-on-dark disabled:opacity-30"
@@ -509,12 +540,33 @@ export function ChatScreen({
         <button
           key={s}
           onClick={() => void submit(s)}
-          className="rounded-full border border-border bg-card text-foreground px-4 py-3"
+          disabled={inputLocked}
+          className="rounded-full border border-border bg-card text-foreground px-4 py-3 disabled:opacity-60"
           style={{ fontSize: "14px" }}
         >
           {s}
         </button>
       ))}
+    </div>
+  );
+
+  // 最新の会話を読めなかった（401 以外）。空の会話に見せず、読み直しを促す。
+  const loadFailedBlock = (
+    <div className="flex flex-col items-center gap-3" data-testid="chat-load-failed">
+      <p role="alert" className="text-muted-foreground" style={{ fontSize: "14px" }}>
+        {LOAD_FAILED}
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          setLoadState("loading");
+          setLoadEpoch((n) => n + 1);
+        }}
+        className="rounded-full border border-border bg-card text-foreground px-4 py-2"
+        style={{ fontSize: "14px" }}
+      >
+        再読み込み
+      </button>
     </div>
   );
 
@@ -643,40 +695,55 @@ export function ChatScreen({
         className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
-        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center bg-background/95 backdrop-blur">
+        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center max-sm:justify-start max-sm:px-4 bg-background/95 backdrop-blur">
           <span className="text-foreground" style={{ fontSize: "14px" }}>
             {APP_NAME}
           </span>
-          {desktop && planReady && !panelOpen && (
-            <button
-              type="button"
-              className="plan-action absolute right-4"
-              onClick={() => setPanelOpen(true)}
-              data-testid="plan-reopen"
-            >
-              <MapIcon size={13} aria-hidden />
-              プランを表示
-            </button>
-          )}
+          <div className="absolute right-4 flex items-center gap-3">
+            {desktop && planReady && !panelOpen && (
+              <button
+                type="button"
+                className="plan-action"
+                onClick={() => setPanelOpen(true)}
+                data-testid="plan-reopen"
+              >
+                <MapIcon size={13} aria-hidden />
+                プランを表示
+              </button>
+            )}
+            {/* 右端にユーザー名・ログイン ID・「ログアウト」（spec §3.3。スマホでは名前を省き ID だけ）。 */}
+            {user && (
+              <span
+                className="flex items-baseline gap-1.5 text-muted-foreground"
+                data-testid="chat-user"
+              >
+                <span className="max-sm:hidden" style={{ fontSize: "12px" }}>
+                  {user.display_name}
+                </span>
+                <span className="font-mono" style={{ fontSize: "11px" }}>
+                  {user.login_id}
+                </span>
+              </span>
+            )}
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="text-muted-foreground underline"
+                style={{ fontSize: "12px" }}
+              >
+                ログアウト
+              </button>
+            )}
+          </div>
         </header>
-        {loginRequired && (
-          // 計画2でログイン画面に置き換える。それまでは1行だけ出す。
-          <p
-            data-testid="chat-login-required"
-            role="alert"
-            className="absolute top-14 left-0 right-0 z-20 text-center text-muted-foreground"
-            style={{ fontSize: "13px" }}
-          >
-            {LOGIN_REQUIRED}
-          </p>
-        )}
 
         {desktopEmptyLayout ? (
           <div className="flex-1 flex items-center justify-center px-5">
             <div className="w-full max-w-[560px] flex flex-col items-center text-center">
-              {greetingBlock}
+              {loadState === "failed" ? loadFailedBlock : greetingBlock}
               <div className="mt-8 w-full">{composerBox}</div>
-              {startersBlock}
+              {loadState !== "failed" && startersBlock}
             </div>
           </div>
         ) : (
@@ -694,8 +761,14 @@ export function ChatScreen({
               <div className="w-full lg:max-w-[720px] lg:mx-auto">
                 {empty && (
                   <div className="flex flex-col items-center text-center mt-16">
-                    {greetingBlock}
-                    {startersBlock}
+                    {loadState === "failed" ? (
+                      loadFailedBlock
+                    ) : (
+                      <>
+                        {greetingBlock}
+                        {startersBlock}
+                      </>
+                    )}
                   </div>
                 )}
 

@@ -124,6 +124,31 @@ describe("OnboardingScreen", () => {
   });
 });
 
+describe("OnboardingScreen の送信中", () => {
+  it("送信中は「あとで決める」も押せない", async () => {
+    let resolve: ((r: Response) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((res) => {
+            resolve = res;
+          }),
+      ),
+    );
+    const onDone = vi.fn();
+    render(<OnboardingScreen onDone={onDone} onAuthError={() => {}} />);
+    fireEvent.click(chip("食・酒・牧場"));
+    fireEvent.click(screen.getByRole("button", { name: "はじめる" }));
+    const later = screen.getByRole("button", { name: "あとで決める" });
+    expect(later).toBeDisabled();
+    fireEvent.click(later);
+    expect(onDone).not.toHaveBeenCalled();
+    await act(async () => resolve?.(new Response(null, { status: 204 })));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("App: ID の表示 → オンボーディング → チャット", () => {
   const loggedIn = () =>
     vi.fn((url: string) =>
