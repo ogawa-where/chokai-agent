@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.settings import get_settings
 from app.core.startup import init_db, init_knowledge_store, init_planning_data
-from app.routers import chat, health, plan
+from app.routers import accounts, chat, health, plan
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -41,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(chat.router)
     app.include_router(plan.router)
+    app.include_router(accounts.router)
     return app
 
 

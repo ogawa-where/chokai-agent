@@ -139,6 +139,8 @@ class Settings(BaseSettings):
     # ホストから使う既定は compose の公開ポート 5433。compose 内の backend は DATABASE_URL で postgres:5432 に向ける
     database_url: str = "postgresql+asyncpg://chokai:chokai@localhost:5433/chokai"
     db_echo: bool = False
+    # セッション Cookie の Secure 属性（§3.1）。HTTPS で公開するときに True（COOKIE_SECURE=true）
+    cookie_secure: bool = False
 
     # --- API（04編 §1・06編） ---
     max_request_messages: int = 40
