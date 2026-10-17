@@ -100,7 +100,7 @@ data: {"message": "vLLM に接続できません", "recoverable": false}
 | イベント | 発生元（LangGraph astream_events との対応） | UI表示（FR-1.4） |
 |---|---|---|
 | `tool_start` | `on_tool_start` | 「🔍 ナレッジを検索中: …」バッジ |
-| `plan` | `on_tool_end`（`plan_day` のみ。`tool_end` の直前） | プランのカード・地図。`plan_state` をクライアントの状態として保存 |
+| `plan` | `on_tool_end`（`plan_day` のみ。`tool_end` の直前） | プランのカード・地図をクライアントが描く。状態（`plan_state`）はサーバが会話ごとに保存する（§2.1。クライアントは保存しない） |
 | `tool_end` | `on_tool_end` | バッジを完了状態に（`plan_day` は `hit_count`＝体験を置いた枠の数） |
 | `token` | `on_chat_model_stream`（最終応答のみ。ツール引数生成中のトークンは流さない）。`plan_day` のターンはコードが書いた説明文（`tool_end` の直後に1回） | 本文の逐次描画 |
 | `answer_replace` | 本文を流し終えたあとの照合（通常のターン。プランのターンは下の例外だけ。21編 §17） | そのターンの吹き出しの本文を `text` で**置き換える**（下の契約） |
@@ -212,8 +212,7 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 
 ## 4.5 06編（フロント調査）からの確認事項への回答（2026-08-03 確定）
 
-1. **履歴上限**: §2.1 のとおり40件/30,000字で413。クライアント側でも直近20往復に切ってから送る（06編 Step 6 に反映済みの前提でよい）
-   → 2026-10-17 改訂: 履歴はサーバが会話から読み、直近20往復・30,000字に切る。413 は1発話の字数だけ（§2.1）
+1. **履歴上限**（2026-10-17 改訂）: 履歴はサーバが会話から読み、直近20往復・合計30,000字に切る。クライアントは履歴を送らない。413 は1発話（`message`）の字数が30,000字を超えたときだけ（§2.1）
 2. **`tool_start`/`tool_end` の `id`**: LangGraph `astream_events` の `run_id` をそのまま使う（一意性・start/end の対応付けに十分）
 3. **`tool_end` のフィールド確定**: `{id, tool, hit_count, no_hit, top_score, docs（ヒットdocの重複排除リスト）, total_matches（grepのみ）, expanded_from（grepのみ）, elapsed_ms}`
 4. **`done.citations` は「LLM が引用した分」ではなく全ヒットに近い側へ倒さない**——**そのターンでツールが返し、かつ応答本文が出典表記（編名）で言及した doc** を送出する。実装は「ツール結果の doc 集合 ∩ 本文中の編名マッチ」の機械抽出（Stage 1 の簡易実装として十分。E4で出典100%は本文側で担保）
