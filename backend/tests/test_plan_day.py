@@ -381,3 +381,81 @@ def test_area_mention_phrasings(data, text, area):
     from app.usecases.plan_day import area_mention
 
     assert area_mention(text, data) == area
+
+
+# --- 出発・終了の語句（計画 2026-10-17-04 Task 2）-------------------------------
+
+
+def test_start_text_afternoon_sets_confirmed_start(data):
+    out = apply_args(args(start_text="午後から"), state(DAY), "午後から行きたい", TODAY, data)
+    st = out.state.conditions.start_time
+    assert (st.value, st.status) == (780, "confirmed")
+    assert out.dropped == []
+
+
+def test_end_text_sets_end_and_start_text_may_carry_both(data):
+    from app.usecases.planning.dates import sun_times
+
+    out = apply_args(args(start_text="14時に出て夕方まで"), state(DAY), "14時に出て夕方まで", TODAY, data)
+    c = out.state.conditions
+    assert c.start_time.value == 840
+    assert c.end_time.value == min(17 * 60, sun_times(DAY).sunset)
+    out = apply_args(args(end_text="15時までに帰る"), state(DAY), "15時までに帰る", TODAY, data)
+    assert (out.state.conditions.end_time.value, out.state.conditions.end_time.status) == (900, "confirmed")
+
+
+def test_start_now_uses_now_minutes_today_and_9_otherwise(data):
+    out = apply_args(args(start_text="今から"), state(TODAY), "今から", TODAY, data, now_minutes=610)
+    assert out.state.conditions.start_time.value == 610
+    out = apply_args(args(start_text="今から"), state(DAY), "今から", TODAY, data, now_minutes=610)
+    assert out.state.conditions.start_time.value == 540
+
+
+def test_unknown_time_text_is_dropped(data):
+    out = apply_args(args(start_text="そのうち"), state(DAY), "そのうち", TODAY, data)
+    assert out.state.conditions.start_time.status == "default"
+    assert any(d.startswith("start_text:") for d in out.dropped)
+
+
+def test_too_late_start_is_dropped_without_exception(data):
+    out = apply_args(args(start_text="18時から"), state(DAY), "18時から", TODAY, data)
+    assert out.state.conditions.start_time.status == "default"
+    assert any(d.startswith("start_time:") and "遅すぎ" in d for d in out.dropped)
+    # 今日・今が遅い「今から」も落とす（engine の day_over が話す）
+    out = apply_args(args(start_text="今から"), state(TODAY), "今から", TODAY, data, now_minutes=1000)
+    assert out.state.conditions.start_time.status == "default"
+    assert any(d.startswith("start_time:") for d in out.dropped)
+
+
+def test_run_plan_day_passes_now_minutes():
+    from datetime import datetime
+
+    from app.usecases.planning.dates import JST
+
+    turn = PlanTurn(plan_state=state(TODAY), user_text="今から行きたい",
+                    now=datetime(2026, 10, 11, 10, 40, tzinfo=JST), weather=fair(TODAY))
+    p = asyncio.run(run_plan_day(args(start_text="今から"), turn))
+    assert p.plan_state.conditions.start_time.value == 640
+
+
+def test_day_over_wording_is_date_aware(data):
+    from datetime import datetime
+
+    from app.usecases.answer_check import fallback_text
+    from app.usecases.plan_day import DAY_OVER_TEXT, plan_answer_text
+    from app.usecases.planning.dates import JST
+
+    late = datetime(2026, 10, 11, 18, 30, tzinfo=JST)
+    p = plan(state(late.date()), late, fair(late.date()), data=data)
+    assert p.status == "day_over"
+    assert plan_answer_text(p, "", data) == DAY_OVER_TEXT and DAY_OVER_TEXT.startswith("今日")
+
+    st = state(DAY)
+    st.conditions.start_time.value, st.conditions.start_time.status = 16 * 60 + 40, "confirmed"
+    p = plan(st, NOW, fair(DAY), data=data)
+    assert p.status == "day_over"
+    for text in (plan_answer_text(p, "", data), fallback_text(p),
+                 plan_block_text(p, p.plan_state, data), json.loads(summarize_payload(p))["instruction"]):
+        assert "今日" not in text, text
+    assert plan_answer_text(p, "", data).startswith("その日は")
+    assert "その日は" in plan_block_text(p, p.plan_state, data)

@@ -14,7 +14,8 @@ from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
 from app.usecases.planning.assemble import Assembled, Item
 from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST, sun_times
+from app.usecases.planning.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.dates import NOW as NOW_MARK
 from app.usecases.planning.engine import plan
 from app.usecases.planning.preferences import ActionError, ActionResult, _set_condition
 from app.usecases.planning.render import assumptions
@@ -312,3 +313,49 @@ def test_zero_minutes_is_a_value_not_unset():
     st.conditions.end_time.value = 0
     ctx = _ctx(st)
     assert ctx.bounds == (540, 540, 540, 540) and ctx.day_over
+
+
+# --- 時刻の語句の解釈（Task 2。§5.2：LLM に計算させない）------------------------
+
+SUN = sun_times(DAY)
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("今から", (NOW_MARK, None)),
+    ("いまから出ます", (NOW_MARK, None)),
+    ("朝イチで", (540, None)),
+    ("朝一で行きたい", (540, None)),
+    ("朝から", (540, None)),
+    ("午前中に出る", (540, None)),
+    ("お昼過ぎに出発", (780, None)),
+    ("昼過ぎから", (780, None)),
+    ("昼から", (780, None)),
+    ("午後から", (780, None)),
+    ("午後に出る", (780, None)),
+    ("10時に出発", (600, None)),
+    ("10時半から", (630, None)),
+    ("10:30から", (630, None)),
+    ("１０：３０に出る", (630, None)),
+    ("10時15分に出る", (615, None)),
+    ("十時から", (600, None)),
+    ("午後2時から", (840, None)),
+    ("2時に出る", (840, None)),
+    ("15時までに帰る", (None, 900)),
+    ("15時までに戻りたい", (None, 900)),
+    ("15時まで", (None, 900)),
+    ("15時には帰りたい", (None, 900)),
+    ("夕方まで", (None, SUN.sunset)),
+    ("日没まで", (None, SUN.sunset)),
+    ("暗くなる前に帰る", (None, SUN.sunset)),
+    ("夜まで", (None, SUN.sunset)),
+    ("14時に出て夕方まで", (840, SUN.sunset)),
+    ("10時から15時まで", (600, 900)),
+    ("午後から16時まで", (780, 960)),
+])
+def test_parse_time_text_table(text, expected):
+    assert parse_time_text(text, SUN) == expected
+
+
+@pytest.mark.parametrize("text", ["そのうち", "", "3時間くらい", "10月18日", "ゆっくりしたい"])
+def test_parse_time_text_unknown_is_none(text):
+    assert parse_time_text(text, SUN) is None

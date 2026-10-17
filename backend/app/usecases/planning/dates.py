@@ -382,3 +382,61 @@ def period_chip_candidates(period: Period, first: Date) -> list[tuple[str, Date]
     if len(picked) < 2:
         picked = sorted({*picked, *days[: PERIOD_CHIPS_MAX - len(picked)]})
     return [(short_label(x), x) for x in sorted(picked)[:PERIOD_CHIPS_MAX]]
+
+
+# ---------------------------------------------------------------------------
+# 出発・終了の語句の解釈（設計書 2026-10-17 §5.2。LLM に計算させない）
+# ---------------------------------------------------------------------------
+
+NOW = -1  # 「今から」。呼び出し側が今の時刻（今日のとき）か 9:00 に読み替える
+
+_KANJI_HOUR = re.compile(r"(?:[一二]?十[一二三四]?|[一二三四五六七八九])(?=時(?!間))")
+_START_WORDS: tuple[tuple[re.Pattern, int], ...] = (
+    (re.compile(r"今から|いまから"), NOW),
+    (re.compile(r"朝イチ|朝いち|朝一|朝から|午前中に出"), 9 * 60),
+    (re.compile(r"お?昼過ぎ|お?昼すぎ|お?昼から|午後から|午後に"), 13 * 60),
+)
+_END_WORDS = re.compile(r"夕方まで|日没まで|日暮れまで|暗くなる(?:前|まで)|夜まで")
+# 「午後2時」「10時半」「10時15分」「10:30」。「3時間」は時刻ではない
+_CLOCK = re.compile(r"(午前|午後|朝|昼|夕方)?(\d{1,2})(?:時(?!間)(半|(\d{1,2})分)?|:(\d{2}))")
+# 時刻のあとが終わりを表す（「15時まで」「15時までに帰る」「15時には戻る」）
+_END_AFTER = re.compile(r"^(?:まで|(?:に|には|頃に|ごろに|頃には|ごろには)?(?:戻|帰|終))")
+
+
+def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | None] | None:
+    """出発・終了の語句を（出発, 終了）の分にする。言っていない側は None。何も解けなければ None。
+
+    解くもの（§5.2 の表）: 今から → NOW、朝イチ・朝一・朝から・午前中に出る → 9:00、
+    お昼過ぎ・昼から・午後から・午後に → 13:00、N時（半・M分）・N:MM → その時刻（あとに「まで」
+    「までに帰る・戻る」が続けば終了）、夕方まで・日没まで・暗くなる前・夜まで → 終了 日の入り。
+    「午後」「夕方」のつく時刻と 1〜6時は午後とみなす（日帰りの出発・終了に夜中は無い）。
+    9:00 より前・日の入りより後へのまるめは条件の側（preferences._set_time）でする。
+    """
+    if not text:
+        return None
+    t = _KANJI_HOUR.sub(lambda m: str(_kanji_to_int(m.group(0))), _normalize(text))
+    start: int | None = None
+    end: int | None = None
+    for m in _CLOCK.finditer(t):
+        prefix, h = m.group(1), int(m.group(2))
+        mins = 30 if m.group(3) == "半" else int(m.group(4) or m.group(5) or 0)
+        if prefix in ("午後", "昼", "夕方") and h < 12 or prefix is None and 1 <= h <= 6:
+            h += 12
+        if h > 24 or mins >= 60:
+            continue
+        v = h * 60 + mins
+        if _END_AFTER.match(t[m.end():]):
+            end = v if end is None else end
+        else:
+            start = v if start is None else start
+        t = t[: m.start()] + "＿" * (m.end() - m.start()) + t[m.end():]
+    if start is None:
+        for pat, v in _START_WORDS:
+            if pat.search(t):
+                start = v
+                break
+    if end is None and _END_WORDS.search(t):
+        end = sun.sunset  # 「夜まで」も日の入りで切る（17:00 との早い方は条件の側）
+    if start is None and end is None:
+        return None
+    return start, end
