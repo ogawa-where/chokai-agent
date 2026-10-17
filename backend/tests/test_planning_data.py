@@ -4,6 +4,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import re
 import shutil
 
 import pytest
@@ -357,3 +358,150 @@ def test_data_freshness_is_logged_at_startup(caplog):
     text = caplog.text
     assert "切れている" in text and "60日以内に切れる" in text
     assert "ACT-0904" in text and "年の期間の終わり 2026-10-31" in text
+
+
+# --- 判定規則と確認先の英訳（計画6 Task 1。設計書 2026-10-17 §7.1／Review Focus 2） ---
+
+
+def _outside_parens(t: str) -> str:
+    """括弧の中（固有名詞に添えた日本語）を除いた文。英訳の日本語は括弧の中だけに置く。"""
+    while True:
+        t2 = re.sub(r"\([^()]*\)", "", t)
+        if t2 == t:
+            return t
+        t = t2
+
+
+def test_every_rule_has_text_en_right_after_text():
+    """103件すべてに text_en（what・do・why）。what・do は空でない。why は原文に理由がある規則だけ
+    （原文の why が空の規則に理由を足すと意味が変わるため、英訳も空にする）。"""
+    rules = _raw("gate_rules.json")["rules"]
+    assert len(rules) == 103
+    for r in rules:
+        en = r.get("text_en")
+        assert isinstance(en, dict) and set(en) == {"what", "do", "why"}, r["id"]
+        assert all(isinstance(en[k], str) for k in en), r["id"]
+        assert en["what"].strip() and en["do"].strip(), r["id"]
+        assert bool(en["why"].strip()) == bool(r["text"]["why"].strip()), r["id"]
+        assert not re.search(r"[ぁ-ゖァ-ヺ一-龯]", _outside_parens(en["what"] + en["do"] + en["why"])), r["id"]
+        keys = list(r)
+        assert keys[keys.index("text") + 1] == "text_en", r["id"]
+
+
+def test_every_check_link_has_label_en():
+    links = _raw("check_links.json")["links"]
+    assert len(links) == 31
+    for link in links:
+        assert isinstance(link.get("label_en"), str) and link["label_en"].strip(), link["id"]
+        assert not re.search(r"[ぁ-ゖァ-ヺ一-龯]", _outside_parens(link["label_en"])), link["id"]
+        keys = list(link)
+        assert keys[keys.index("label") + 1] == "label_en", link["id"]
+
+
+def test_loaded_rules_and_links_carry_english():
+    d = get_planning_data()
+    assert d.rules["GATE-DAY-5"].text_en and "14:00" in d.rules["GATE-DAY-5"].text_en["what"]
+    assert all(r.text_en for r in d.rules.values())
+    assert all(link.get("label_en") for link in d.links.values())
+
+
+def test_en_leads_are_the_rules_english_what():
+    """caveats.py の EN_LEADS 12件は text_en.what にそのまま入っている（Task 2 で EN_LEADS を消して一本化）。"""
+    from app.usecases.caveats import EN_LEADS
+
+    rules = {r["id"]: r for r in _raw("gate_rules.json")["rules"]}
+    assert len(EN_LEADS) == 12
+    for rid, lead in EN_LEADS.items():
+        assert rules[rid]["text_en"]["what"] == lead, rid
+
+
+def test_english_keeps_every_number_of_the_rule():
+    """原文の数（14時・16時・2,236m・7,700円…）が英訳のどこかに、認めた書き方で全部ある。"""
+    from app.crud.activity_store import text_en_errors
+
+    for r in _raw("gate_rules.json")["rules"]:
+        assert text_en_errors(r) == [], r["id"]
+
+
+@pytest.mark.parametrize("ja, en, ok", [
+    ("入山14時まで", "Entry is until 14:00", True),
+    ("入山14時まで", "Entry is until 2 pm", True),
+    ("入山14時まで", "Entry is until 2:00 p.m.", True),
+    ("入山14時まで", "Entry is until 4 pm", False),
+    ("4時25分ごろ", "around 4:25", True),
+    ("11〜12月", "November to December", True),
+    ("11〜12月", "Nov to Dec", True),
+    ("11〜12月", "October to December", False),
+    ("2,236m", "2,236 m", True),
+    ("2,236m", "2236 m", True),
+    ("2,236m", "2,263 m", False),
+    ("7,700円", "¥7,700", True),
+    ("100万円以下の罰金", "a fine of up to 1 million yen", True),
+    ("100万円以下の罰金", "a fine of up to ¥1,000,000", True),
+    ("100万円以下の罰金", "a fine of up to 100 yen", False),
+    ("8割", "80%", True),
+    ("1人での登山", "climbing alone", True),
+    ("1日1航海", "one sailing per day", True),
+    ("3週間", "three weeks", True),
+    ("3週間", "two weeks", False),
+    ("17:00〜翌8:00", "from 5 pm to 8:00 the next morning", True),
+    ("17:00〜翌8:00", "from 17:00 to 8 am the next morning", True),
+    ("17:00〜翌8:00", "from 16:00 to 8:00", False),
+    ("5合目", "the 5th station", True),
+    ("三人で", "with three people", True),
+    ("三人で", "with two people", False),
+    ("装備不十分", "insufficient gear", True),  # 十分は数ではない
+    ("15.3％", "15.3%", True),
+    ("15.3％", "15%", False),
+])
+def test_number_check_normalises_units(ja, en, ok):
+    from app.crud.activity_store import en_number_gaps
+
+    gaps = en_number_gaps({"what": ja, "do": "", "why": ""}, {"what": en, "do": "", "why": ""})
+    assert (gaps == []) is ok, gaps
+
+
+def _doctor_day5(dst):
+    p = dst / "gate_rules.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    r = next(x for x in data["rules"] if x["id"] == "GATE-DAY-5")
+    r["text_en"]["what"] = r["text_en"]["what"].replace("14:00", "the afternoon")
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def test_startup_check_fails_when_english_drops_a_number(tmp_path):
+    dst = _copy_data(tmp_path)
+    _doctor_day5(dst)
+    with pytest.raises(DataIntegrityError, match=r"GATE-DAY-5.*14"):
+        load_planning_data(dst)
+
+
+def test_startup_check_fails_on_empty_english_text(tmp_path):
+    dst = _copy_data(tmp_path)
+    p = dst / "gate_rules.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    next(x for x in data["rules"] if x["id"] == "GATE-BEAR-2")["text_en"]["do"] = " "
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(DataIntegrityError, match="GATE-BEAR-2"):
+        load_planning_data(dst)
+
+
+def test_startup_check_skips_rules_without_english(tmp_path):
+    """text_en の無い規則は検査しない（日本語のまま出す。Task 2）。"""
+    dst = _copy_data(tmp_path)
+    p = dst / "gate_rules.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    del next(x for x in data["rules"] if x["id"] == "GATE-DAY-5")["text_en"]
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    assert load_planning_data(dst).rules["GATE-DAY-5"].text_en is None
+
+
+def test_validate_data_tool_catches_a_dropped_number(tmp_path, monkeypatch, capsys):
+    mod = _validator()
+    dst = _copy_data(tmp_path)
+    _doctor_day5(dst)
+    monkeypatch.setattr(mod, "DATA", dst)
+    monkeypatch.setattr("sys.argv", ["validate_data.py", "--today", "2026-10-12"])
+    assert mod.main() == 1
+    out = capsys.readouterr().out
+    assert "GATE-DAY-5" in out and "14" in out

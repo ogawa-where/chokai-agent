@@ -11,6 +11,9 @@
   - 体験が参照する規則 ID がすべて gate_rules.json にあり、定型文（what・do）を持つ
   - 体験が参照する場所がすべて site_geo.json にあり、座標・地域・標高帯・市町村を持つ
   - 規則・交通が参照する確認先・場所が存在する／全体験に関心タグがある
+  - 規則の英訳（text_en。設計書 2026-10-17 §7.1）：what・do が空でない、why は原文に理由がある規則だけ。
+    原文の数（14時・2,236m・11〜12月・100万円…）が英訳のどこかに、認めた書き方で全部ある（en_number_gaps）。
+    text_en の無い規則は検査しない（英語の画面でも日本語のまま出す）
   - 出発点の候補：名前が空でない・site_id が site_geo.json にある（点はそこから引く）・
     点が東北の範囲（緯度 37.5〜41.5、経度 138.5〜142.5）に入る（§6.3）
 
@@ -26,6 +29,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -88,6 +92,7 @@ class Rule:
     do: str
     why: str
     check_link_id: str | None
+    text_en: dict[str, str] | None = None  # 英訳 {what, do, why}（無ければ日本語のまま出す）
 
 
 @dataclass(frozen=True)
@@ -154,6 +159,122 @@ def _level_int(s: str | None, prefix: str, default: int) -> int:
         return default
 
 
+# --- 規則の英訳の検査（設計書 2026-10-17 §7.1。chokai_knowledge/tools/validate_data.py もこれを使う） ---
+# 原文の数を1つずつ取り出し、英訳（what・do・why の連結）に認めた書き方で現れるかを見る。
+# 書き方の対応（単位）: 時 ↔ 14:00／2 pm、HH:MM ↔ そのまま／5 pm・8 am、月 ↔ 月の名前（October・Oct）、
+# 万 ↔ 1,000,000／1 million、割 ↔ 80%、円 ↔ ¥／yen、m・km・mm・m/s・℃・％ は数のすぐ後に単位、
+# 1人・1名 ↔ alone／solo、1日 ↔ per day／daily。英語の数詞 one〜twelve は数字とみなす。
+# 漢数字（一〜十）は単位が続くときだけ数とみなす（十分＝sufficient などを数にしない。分は単位に入れない）
+
+_KANJI_NUM = {k: i for i, k in enumerate("一二三四五六七八九十", start=1)}
+_JA_NUM = re.compile(
+    r"(?<![一二三四五六七八九十])(?P<k>[一二三四五六七八九十])(?=人|名|時|円|か月|ヶ月|月|日|回|件|週間|年|歳|合目|航海|便)"
+    r"|(?P<d>\d[\d,.:]*)"
+)
+# 数の後ろ（〜11・2 のような範囲・並列を飛ばして）に来る単位
+_JA_UNIT = re.compile(
+    r"(?P<chain>(?:[〜～・、]\d[\d,.:]*)*)"
+    r"(?P<u>万|割|時間|時|か月|ヶ月|月|m/s|mm|km|m(?![a-zA-Z])|℃|％|%|円|人|名|日)?"
+)
+_EN_WORDS = {w: str(i) for i, w in enumerate(
+    "one two three four five six seven eight nine ten eleven twelve".split(), start=1)}
+_MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+              "October", "November", "December"]
+_SUFFIX = {  # 数のすぐ後ろに要る英語の単位
+    "m/s": r"\s*(?:m/s|meters? per second)", "mm": r"\s*(?:mm|millimet(?:er|re)s?)\b",
+    "km": r"\s*(?:km|kilomet(?:er|re)s?)\b", "m": r"\s*(?:m|met(?:er|re)s?)\b",
+    "℃": r"\s*(?:°c|℃|degrees)", "％": r"\s*(?:%|percent)", "%": r"\s*(?:%|percent)",
+}
+
+
+def _num_re(n: str) -> str:
+    return rf"(?<![\d.]){re.escape(n)}(?!\d|\.\d)"
+
+
+def _en_norm(en: str) -> str:
+    t = en.replace("\u00a0", " ").replace("–", "-").replace("—", "-").lower()
+    t = re.sub(r"(?<=\d),(?=\d{3})", "", t)
+    return re.sub(r"\b(" + "|".join(_EN_WORDS) + r")\b", lambda m: _EN_WORDS[m.group(1)], t)
+
+
+def _ja_forms(num: str, unit: str | None, direct: bool) -> list[str]:
+    """原文の数1つが英訳で取り得る書き方（正規化した英文に当てる正規表現）。"""
+    if ":" in num:  # 17:00 のような時刻
+        h, mm = num.split(":", 1)
+        forms = [_num_re(num)]
+        hh = int(h)
+        if hh > 12:
+            forms.append(rf"(?<![\d.]){hh - 12}" + (rf":{mm}" if mm != "00" else r"(?::00)?") + r"\s*(?:pm|p\.m\.)")
+        elif mm == "00":
+            forms.append(rf"(?<![\d.]){hh}(?::00)?\s*(?:am|a\.m\.)")
+        return forms
+    plain = num.replace(",", "")
+    if unit == "時":
+        n = int(float(plain))
+        forms = [_num_re(plain)]
+        if n > 12:
+            forms.append(rf"(?<![\d.]){n - 12}(?::\d\d)?\s*(?:pm|p\.m\.)")
+        return forms
+    if unit == "万":
+        v = int(float(plain) * 10000)
+        forms = [_num_re(str(v))]
+        if v >= 1_000_000:
+            forms.append(_num_re(f"{v / 1_000_000:g}") + r"\s*million")
+        return forms
+    if unit == "割":
+        return [_num_re(str(int(float(plain) * 10))) + r"\s*(?:%|percent)", _num_re(plain) + r"\s*(?:in|out of)\s*10\b"]
+    forms = [_num_re(plain) + (_SUFFIX.get(unit, "") if direct and unit else "")]
+    if unit == "円" and direct:
+        forms = [_num_re(plain) + r"\s*yen\b", r"¥\s*" + _num_re(plain)]
+    if plain == "1" and unit in ("人", "名"):
+        forms.append(r"\b(?:alone|solo|by yourself|on your own)\b")
+    if plain == "1" and unit == "日":
+        forms.append(r"\b(?:per day|a day|daily|each day)\b")
+    return forms
+
+
+def en_number_gaps(text: dict[str, Any], text_en: dict[str, Any]) -> list[str]:
+    """原文 text（what・do・why）の数のうち、英訳 text_en の連結に認めた書き方で現れないものを返す。"""
+    en_raw = " ".join(str(text_en.get(k) or "") for k in ("what", "do", "why"))
+    en = _en_norm(en_raw)
+    missing: list[str] = []
+    for k in ("what", "do", "why"):
+        ja = str(text.get(k) or "")
+        for m in _JA_NUM.finditer(ja):
+            num = str(_KANJI_NUM[m.group("k")]) if m.group("k") else m.group("d").rstrip(",.:")
+            um = _JA_UNIT.match(ja, m.end())
+            unit = um.group("u") if um else None
+            direct = bool(um) and not um.group("chain")
+            if unit in ("か月", "ヶ月", "時間"):
+                unit = None  # 「1か月半」「11〜12時間」は期間（数そのもの）
+            if unit == "月":
+                n = int(float(num))
+                ok = 1 <= n <= 12 and re.search(
+                    rf"\b(?:{_MONTHS_EN[n - 1]}|{_MONTHS_EN[n - 1][:3]}{'|Sept' if n == 9 else ''})\b", en_raw)
+            else:
+                ok = any(re.search(f, en) for f in _ja_forms(num, unit, direct))
+            if not ok:
+                tok = ja[m.start():um.end()] if um and um.group("u") else num
+                missing.append(tok)
+    return missing
+
+
+def text_en_errors(r: dict[str, Any]) -> list[str]:
+    """1件の規則（gate_rules.json の生のレコード）の英訳の検査。text_en が無ければ検査しない。"""
+    en = r.get("text_en")
+    if en is None:
+        return []
+    rid = r.get("id", "?")
+    if not isinstance(en, dict) or set(en) != {"what", "do", "why"} or not all(isinstance(v, str) for v in en.values()):
+        return [f"gate_rules {rid}: text_en は what・do・why の文字列にする"]
+    t = r.get("text") or {}
+    errs = [f"gate_rules {rid}: text_en.{k} が空" for k in ("what", "do") if not en[k].strip()]
+    if bool(en["why"].strip()) != bool(str(t.get("why") or "").strip()):
+        errs.append(f"gate_rules {rid}: text_en.why は原文に理由があるときだけ書く（原文と空・非空を合わせる）")
+    errs += [f"gate_rules {rid}: text_en に原文の数「{tok}」が無い" for tok in en_number_gaps(t, en)]
+    return errs
+
+
 def load_planning_data(data_dir: Path) -> PlanningData:
     """全ファイルを読み、検査してから返す。検査に落ちたら DataIntegrityError。"""
     acts_raw = _read(data_dir / "activities_seed.json")["activities"]
@@ -170,6 +291,8 @@ def load_planning_data(data_dir: Path) -> PlanningData:
     for l in links_raw:
         if not str(l.get("url", "")).startswith(("http://", "https://")):
             errors.append(f"check_links {l['id']}: url が無い")
+        if "label_en" in l and not (isinstance(l["label_en"], str) and l["label_en"].strip()):
+            errors.append(f"check_links {l['id']}: label_en が空")
 
     sites: dict[str, Site] = {}
     for s in geo["sites"]:
@@ -198,7 +321,9 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             months=tuple(r["months"]) if r.get("months") else None,
             what=(t.get("what") or "").strip(), do=(t.get("do") or "").strip(),
             why=(t.get("why") or "").strip(), check_link_id=r.get("check_link_id"),
+            text_en={k: str(v).strip() for k, v in r["text_en"].items()} if isinstance(r.get("text_en"), dict) else None,
         )
+        errors.extend(text_en_errors(r))
         if r.get("check_link_id") and r["check_link_id"] not in links:
             errors.append(f"gate_rules {r['id']}: 確認先 {r['check_link_id']} が check_links に無い")
         for lid in ((r.get("params") or {}).get("check_link_ids_by_pref") or {}).values():
