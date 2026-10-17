@@ -7,6 +7,12 @@
 //
 // 注意・理由・変化の1行はサーバの定型文をそのまま出す（21編 §4.2：言い換えない）。
 // 操作はすべて onAction（POST /plan）に渡す。会話（/chat）には送らない。
+//
+// 登録とマイプラン（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1）:
+// - onSave / saveState: 「このプランを登録」（status ok で snapshot_id が分かるときだけ）。
+//   押した後は「登録しました」／同じ内容なら「登録済みです」をその場に出す（止めない）。
+// - readOnly: マイプランの詳細。登録時の payload をそのまま描き、チップ・外す・固定・
+//   元に戻す・前提の切り替え・登録ボタンなど操作は出さない。
 import {
   Suspense,
   lazy,
@@ -18,6 +24,8 @@ import {
 } from "react";
 import {
   ArrowLeft,
+  BookmarkPlus,
+  Check,
   ChevronDown,
   ExternalLink,
   Loader2,
@@ -57,6 +65,20 @@ export interface PlanControls {
   canUndo: boolean;
   onAction: (action: PlanAction) => void;
   onUndo: () => void;
+}
+
+/** 「このプランを登録」の状態（§5.1）。 */
+export type SaveState = "idle" | "saving" | "saved" | "duplicate" | "error";
+
+/** 登録まわりの props（PlanPanel・PlanOverlay 共通）。 */
+export interface PlanSaveProps {
+  /** マイプランの詳細：操作を出さない。 */
+  readOnly?: boolean;
+  /** 「このプランを登録」。無ければボタンを出さない。 */
+  onSave?: () => void;
+  saveState?: SaveState;
+  /** 今のプランの snapshot の id。省略時は plan.snapshot_id（復元した会話の payload は null なので渡す）。 */
+  snapshotId?: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -257,17 +279,22 @@ function Assumptions({
   plan,
   disabled,
   onAction,
+  readOnly = false,
 }: {
   plan: PlanPayload;
   disabled: boolean;
   onAction: (a: PlanAction) => void;
+  /** 読み取り専用：押せない語として出す（選択肢を空にする）。 */
+  readOnly?: boolean;
 }) {
   // 天気は下の天気の行（気象庁・取得時刻つき）で出すので、語のボタンにはしない。
-  const items = plan.assumptions.filter((a) => a.key !== "weather");
+  const items = plan.assumptions
+    .filter((a) => a.key !== "weather")
+    .map((a) => (readOnly ? { ...a, options: [] } : a));
   if (items.length === 0) return null;
   return (
     <section aria-label="前提" data-testid="plan-assumptions">
-      <p className="plan-section-label">前提（押すと変えられます）</p>
+      <p className="plan-section-label">{readOnly ? "前提" : "前提（押すと変えられます）"}</p>
       <div className="flex flex-wrap gap-1.5">
         {items.map((a) => (
           <AssumptionPill
@@ -380,8 +407,11 @@ function SlotCard({
   onFocus,
   cardRef,
   clickToFocus,
+  readOnly = false,
 }: {
   slot: Slot;
+  /** 読み取り専用：固定・外すを出さない。 */
+  readOnly?: boolean;
   /** カードの余白を押してもピンを中央へ（パソコンだけ。スマホは番号のボタンだけ）。 */
   clickToFocus: boolean;
   active: boolean;
@@ -552,7 +582,7 @@ function SlotCard({
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2" hidden={readOnly}>
           <button
             type="button"
             className={`plan-action ${slot.pinned ? "is-on" : ""}`}
@@ -587,7 +617,7 @@ function SlotCard({
           </button>
         </div>
 
-        {removing && (
+        {removing && !readOnly && (
           <div
             ref={removeRef}
             className="remove-box mt-2"
@@ -682,10 +712,13 @@ function DismissedList({
   items,
   disabled,
   onAction,
+  readOnly = false,
 }: {
   items: DismissedItem[];
   disabled: boolean;
   onAction: (a: PlanAction) => void;
+  /** 読み取り専用：「戻す」を出さない。 */
+  readOnly?: boolean;
 }) {
   if (items.length === 0) return null;
   return (
@@ -711,6 +744,7 @@ function DismissedList({
             <button
               type="button"
               className="plan-action shrink-0"
+              hidden={readOnly}
               disabled={disabled}
               aria-label={`「${x.title}」を候補に戻す`}
               onClick={() => onAction({ kind: "restore", activity_id: x.activity_id })}
@@ -811,6 +845,64 @@ function ChangeBar({
 }
 
 // ---------------------------------------------------------------------------
+// 「このプランを登録」（§5.1）
+// ---------------------------------------------------------------------------
+
+/** 登録ボタン。status ok で snapshot_id が分かるときだけ出す。結果はその場の1行（止めない）。 */
+function SavePlan({
+  plan,
+  onSave,
+  saveState = "idle",
+  snapshotId,
+  disabled,
+}: {
+  plan: PlanPayload;
+  onSave?: () => void;
+  saveState?: SaveState;
+  snapshotId?: number | null;
+  disabled: boolean;
+}) {
+  if (!onSave || plan.status !== "ok" || (snapshotId ?? plan.snapshot_id) == null) return null;
+  const done = saveState === "saved" || saveState === "duplicate";
+  return (
+    <div className="save-plan flex flex-wrap items-center gap-2" data-testid="plan-save">
+      {done ? (
+        <p
+          className="inline-flex items-center gap-1.5 text-foreground"
+          style={{ fontSize: "14px", minHeight: "44px" }}
+          role="status"
+        >
+          <Check size={16} aria-hidden />
+          {saveState === "saved" ? "登録しました" : "登録済みです"}
+          <span className="text-muted-foreground" style={{ fontSize: "12px" }}>
+            （右上の「マイプラン」で見られます）
+          </span>
+        </p>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-full bg-surface-dark text-on-dark px-5"
+            style={{ fontSize: "14px", minHeight: "44px" }}
+            onClick={onSave}
+            disabled={disabled || saveState === "saving"}
+            aria-busy={saveState === "saving"}
+          >
+            <BookmarkPlus size={16} aria-hidden />
+            このプランを登録
+          </button>
+          {saveState === "error" && (
+            <p role="alert" className="text-destructive" style={{ fontSize: "12px" }}>
+              登録できませんでした。もう一度お試しください
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // 行程（カードの一覧）。パソコンのパネルとスマホの「行程」タブで共通
 // ---------------------------------------------------------------------------
 
@@ -820,7 +912,11 @@ function Itinerary({
   onFocusCard,
   registerCard,
   clickToFocus,
-}: {
+  readOnly = false,
+  onSave,
+  saveState,
+  snapshotId,
+}: PlanSaveProps & {
   controls: PlanControls;
   clickToFocus: boolean;
   activeNo: number | null;
@@ -832,7 +928,7 @@ function Itinerary({
   return (
     <div className="flex flex-col gap-5 px-4 pt-3 pb-8">
       <div className="flex flex-col gap-2">
-        <Assumptions plan={plan} disabled={busy} onAction={onAction} />
+        <Assumptions plan={plan} disabled={busy} onAction={onAction} readOnly={readOnly} />
         <WeatherLine plan={plan} />
       </div>
 
@@ -851,6 +947,7 @@ function Itinerary({
                   onFocus={onFocusCard}
                   cardRef={(el) => registerCard(s.no, el)}
                   clickToFocus={clickToFocus}
+                  readOnly={readOnly}
                 />
               ))}
             </div>
@@ -863,7 +960,17 @@ function Itinerary({
         )}
       </section>
 
-      <PlanChips plan={plan} disabled={busy} onAction={onAction} />
+      {!readOnly && (
+        <SavePlan
+          plan={plan}
+          onSave={onSave}
+          saveState={saveState}
+          snapshotId={snapshotId}
+          disabled={busy}
+        />
+      )}
+
+      {!readOnly && <PlanChips plan={plan} disabled={busy} onAction={onAction} />}
 
       <div className="flex flex-col gap-2">
         <DayChecks items={plan.day_checks} />
@@ -872,6 +979,7 @@ function Itinerary({
           items={plan.dismissed_items ?? []}
           disabled={busy}
           onAction={onAction}
+          readOnly={readOnly}
         />
       </div>
       <Notes notes={plan.notes} />
@@ -974,7 +1082,11 @@ function useCardMapLink() {
 export function PlanPanel({
   controls,
   onClose,
-}: {
+  readOnly = false,
+  onSave,
+  saveState,
+  snapshotId,
+}: PlanSaveProps & {
   controls: PlanControls;
   onClose: () => void;
 }) {
@@ -1005,11 +1117,12 @@ export function PlanPanel({
           aria-label="プランを閉じる"
           className="icon-button"
           data-testid="plan-close"
+          hidden={readOnly}
         >
           <X size={18} />
         </button>
       </header>
-      <ChangeBar {...controls} />
+      {!readOnly && <ChangeBar {...controls} />}
       <div className="shrink-0 px-4 pt-3 pb-1 border-b border-border">
         <MapBlock
           plan={plan}
@@ -1025,6 +1138,10 @@ export function PlanPanel({
       >
         <Itinerary
           controls={controls}
+          readOnly={readOnly}
+          onSave={onSave}
+          saveState={saveState}
+          snapshotId={snapshotId}
           clickToFocus
           activeNo={link.activeNo}
           onFocusCard={link.focusCard}
@@ -1042,7 +1159,10 @@ export function PlanPanel({
 export function PlanOverlay({
   controls,
   onClose,
-}: {
+  onSave,
+  saveState,
+  snapshotId,
+}: Omit<PlanSaveProps, "readOnly"> & {
   controls: PlanControls;
   onClose: () => void;
 }) {
@@ -1136,6 +1256,9 @@ export function PlanOverlay({
         >
           <Itinerary
             controls={controls}
+            onSave={onSave}
+            saveState={saveState}
+            snapshotId={snapshotId}
             clickToFocus={false}
             activeNo={link.activeNo}
             onFocusCard={(no) => {

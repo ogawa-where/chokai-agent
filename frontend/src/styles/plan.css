@@ -26,6 +26,13 @@
     min-width: 420px;
     max-width: 640px;
   }
+  /* マイプランの詳細（spec §5.1）。画面いっぱいに使う（スマホ幅で 420px の下限があふれないように）。 */
+  .saved-detail .plan-panel {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    border-left-width: 0;
+  }
 
   .plan-title {
     font-family: var(--font-sans);

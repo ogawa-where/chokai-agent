@@ -16,6 +16,8 @@
 // リダイレクトと認証まわりの移動は replace（戻るで登録フォームへ戻らない。最終レビュー I3）。
 // 使っている途中の 401（/chat・/plan・会話の読み込み・関心の送信）は /login へ戻し、
 // 「もう一度ログインしてください」を1回だけ出す。ログアウトはチャット画面の右上から。
+// マイプラン（spec §5.1・計画3 Task 3）は /my-plans（要ログイン）。/plans は /plan の中継の
+// 前方一致に呑まれるので使わない。チャットの右上「マイプラン」で push、「チャットへ戻る」で / へ replace。
 import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -24,6 +26,7 @@ import { LoginIdScreen } from "./components/LoginIdScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { OnboardingScreen } from "./components/OnboardingScreen";
 import { RegisterScreen } from "./components/RegisterScreen";
+import { SavedPlansScreen } from "./components/SavedPlansScreen";
 import { logout, me, type User } from "./lib/auth";
 import { sendChatStream, type ChatStreamHandlers } from "./lib/chat-stream";
 import { useRoute } from "./lib/useRoute";
@@ -156,6 +159,13 @@ export default function App() {
         onAuthError={handleAuthError}
       />
     );
+  } else if (path === "/my-plans" && user) {
+    screen = (
+      <SavedPlansScreen
+        onBack={() => navigate("/", { replace: true })}
+        onAuthError={handleAuthError}
+      />
+    );
   } else if (user) {
     screen = (
       <ChatScreen
@@ -164,6 +174,7 @@ export default function App() {
         user={user}
         onLogout={() => void handleLogout()}
         onAuthError={handleAuthError}
+        onOpenPlans={() => navigate("/my-plans")}
       />
     );
   }

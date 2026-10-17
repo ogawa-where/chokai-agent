@@ -107,6 +107,9 @@ describe("I1: 401・ログアウトの遷移の順序（act の外）", () => {
     root.render(<App />);
     await sleep(100);
     recordHistory();
+    // 名前・ID・「ログアウト」は ID のボタンのメニューの中（計画3 Task 3）。
+    (document.querySelector('[data-testid="chat-user-menu"]') as HTMLButtonElement).click();
+    await sleep(20);
     const button = Array.from(document.querySelectorAll("button")).find(
       (b) => b.textContent === "ログアウト",
     ) as HTMLButtonElement;

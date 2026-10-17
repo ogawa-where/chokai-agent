@@ -233,6 +233,8 @@ export interface PlanPayload {
   dismissed_items?: DismissedItem[];
   /** このプランから「元に戻す」ができるか（サーバが保存時に立てる。古いサーバは返さない＝false）。 */
   can_undo?: boolean;
+  /** このプランの snapshot の id（/plan・/chat の応答だけが持つ。保存した payload は null。§5.1 登録）。 */
+  snapshot_id?: number | null;
   plan_state: PlanState;
 }
 

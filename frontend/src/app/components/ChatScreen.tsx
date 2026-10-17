@@ -15,7 +15,11 @@
 // 「（プランを更新しました：…）」として会話に出す（§7.2。保存はサーバが行う）。
 // ログイン（spec §3.3・計画2 Task 4）: 右上に名前・ID・「ログアウト」。401 は onAuthError で
 // App へ返し、ログイン画面へ戻す。最新の会話を読み終えるまでは入力できない。
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+// 登録とマイプラン（spec §5.1・計画3 Task 3）: 右上の並びの先頭に「マイプラン」。名前・ID・
+// 「ログアウト」は ID のボタン（44px）で開く小さなメニューへ移した（390px 幅に収めるため）。
+// 「このプランを登録」は今のプランの snapshot_id（/plan・/chat の応答の plan.snapshot_id、
+// 復元した会話は ConversationDetail.snapshot_id）を POST /plans/saved へ送る。
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
 
 import {
@@ -40,7 +44,8 @@ import {
   isPlanNote,
   type ConversationDetail,
 } from "../lib/conversations";
-import { planUpdateNote, type PlanAction } from "../lib/plan";
+import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
+import { planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { Citations } from "./Citations";
@@ -51,6 +56,7 @@ import {
   PlanPanel,
   PlanSummaryCard,
   type PlanControls,
+  type SaveState,
 } from "./PlanPanel";
 import { ToolTrace, type ToolTraceEntry } from "./ToolTrace";
 
@@ -95,6 +101,10 @@ interface ChatScreenProps {
   onLogout?: () => void;
   /** 401（セッション切れ）を受けた（/chat・/plan・会話の読み込み）。App がログイン画面へ戻す。 */
   onAuthError?: () => void;
+  /** 右上の「マイプラン」（/my-plans へ。spec §5.1）。 */
+  onOpenPlans?: () => void;
+  /** POST /plans/saved。テストで差し替える。既定は lib/savedPlans.ts。 */
+  savePlan?: (conversationId: number, snapshotId: number) => Promise<SaveResult>;
 }
 
 // 最初の一言のきっかけ。押すとそのまま送信する（自由文入力の代替であって、
@@ -134,9 +144,15 @@ export function ChatScreen({
   user,
   onLogout,
   onAuthError,
+  onOpenPlans,
+  savePlan = defaultSavePlan,
 }: ChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(null);
+  // 復元した会話のプランとその snapshot の id（保存した payload は snapshot_id を持たない）。
+  const [restored, setRestored] = useState<{ plan: PlanPayload; id: number | null } | null>(
+    null,
+  );
   // 最新の会話の読み込み。読み終えるまで入力欄・スターターは押せない（読み込みと
   // 競って新しい会話を作らせない）。失敗したら空の会話ではなく「再読み込み」を出す。
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
@@ -227,7 +243,11 @@ export function ChatScreen({
         setMessages(restoredMessages(detail));
         setConversationId(detail.conversation.id);
         onConversation?.(detail.conversation.id);
-        if (detail.plan) planner.receive(detail.plan);
+        if (detail.plan) {
+          planner.receive(detail.plan);
+          // 保存した payload の snapshot_id は null。会話の最新の snapshot の id を使う（§5.1）。
+          setRestored({ plan: detail.plan, id: detail.snapshot_id });
+        }
       },
       (e: unknown) => {
         if (cancelled) return;
@@ -463,6 +483,31 @@ export function ChatScreen({
 
   const closeOverlay = useCallback(() => setOverlayOpen(false), []);
   const plan = planner.plan;
+
+  // --- 「このプランを登録」（§5.1。POST /plans/saved） ---------------------------
+  // 今のプランの snapshot の id。/plan・/chat の応答は plan.snapshot_id を持ち、復元した会話の
+  // payload は null なので会話の snapshot_id で補う。プランが変わったら表示を戻す。
+  const currentSnapshotId =
+    plan?.snapshot_id ?? (plan !== null && plan === restored?.plan ? restored.id : null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  useEffect(() => {
+    setSaveState("idle");
+  }, [plan]);
+  const handleSave = useCallback(() => {
+    if (conversationId === null || currentSnapshotId == null) return;
+    setSaveState("saving");
+    savePlan(conversationId, currentSnapshotId).then(
+      (r) => {
+        if (mountedRef.current) setSaveState(r.duplicate ? "duplicate" : "saved");
+      },
+      (e: unknown) => {
+        if (!mountedRef.current) return;
+        if (e instanceof AuthError) onAuthError?.();
+        else setSaveState("error");
+      },
+    );
+  }, [conversationId, currentSnapshotId, savePlan, onAuthError]);
+
   const planReady = plan !== null && plan.status === "ok";
   const planControls: PlanControls | null = plan
     ? {
@@ -705,7 +750,21 @@ export function ChatScreen({
           <span className="text-foreground" style={{ fontSize: "14px" }}>
             {APP_NAME}
           </span>
-          <div className="absolute right-4 flex items-center gap-3 max-sm:gap-1">
+          <div
+            className="absolute right-4 flex items-center gap-3 max-sm:gap-1"
+            data-testid="chat-header-actions"
+          >
+            {/* 先頭に「マイプラン」（spec §5.1。/my-plans）。 */}
+            {onOpenPlans && (
+              <button
+                type="button"
+                onClick={onOpenPlans}
+                className="min-h-[44px] px-2 text-foreground underline underline-offset-4"
+                style={{ fontSize: "13px" }}
+              >
+                マイプラン
+              </button>
+            )}
             {desktop && planReady && !panelOpen && (
               <button
                 type="button"
@@ -717,35 +776,8 @@ export function ChatScreen({
                 プランを表示
               </button>
             )}
-            {/* 右端にユーザー名・ログイン ID・「ログアウト」（spec §3.3）。長い名前は省略し、
-                スマホでは名前と ID を縦に積んで題名と重ならない幅に収める。 */}
-            {user && (
-              <span
-                className="flex items-baseline gap-1.5 max-sm:flex-col max-sm:items-end max-sm:gap-0 max-sm:leading-tight text-muted-foreground"
-                data-testid="chat-user"
-              >
-                <span
-                  className="truncate max-w-[8rem] max-sm:max-w-[4.5rem]"
-                  title={user.display_name}
-                  style={{ fontSize: "12px" }}
-                >
-                  {user.display_name}
-                </span>
-                <span className="font-mono" style={{ fontSize: "11px" }}>
-                  {user.login_id}
-                </span>
-              </span>
-            )}
-            {onLogout && (
-              <button
-                type="button"
-                onClick={onLogout}
-                className="min-h-[44px] px-2 text-muted-foreground underline"
-                style={{ fontSize: "12px" }}
-              >
-                ログアウト
-              </button>
-            )}
+            {/* 右端に ID のボタン。押すと名前・ID・「ログアウト」のメニュー（spec §3.3）。 */}
+            {user && <UserMenu user={user} onLogout={onLogout} />}
           </div>
         </header>
 
@@ -918,10 +950,100 @@ export function ChatScreen({
         )}
       </div>
       {showPanel && (
-        <PlanPanel controls={planControls!} onClose={() => setPanelOpen(false)} />
+        <PlanPanel
+          controls={planControls!}
+          onClose={() => setPanelOpen(false)}
+          onSave={handleSave}
+          saveState={saveState}
+          snapshotId={currentSnapshotId}
+        />
       )}
       {!desktop && overlayOpen && planReady && planControls && (
-        <PlanOverlay controls={planControls} onClose={closeOverlay} />
+        <PlanOverlay
+          controls={planControls}
+          onClose={closeOverlay}
+          onSave={handleSave}
+          saveState={saveState}
+          snapshotId={currentSnapshotId}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * 右上の ID のボタンと小さなメニュー（名前・ID・「ログアウト」）。390px 幅では「マイプラン」と
+ * 名前・ID・ログアウトを横に並べきれないので、ID だけを見せてメニューに畳む（計画3 Task 3）。
+ */
+function UserMenu({ user, onLogout }: { user: User; onLogout?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        ref={toggleRef}
+        type="button"
+        className="min-h-[44px] px-2 font-mono text-muted-foreground"
+        style={{ fontSize: "12px" }}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-label={`アカウント（${user.login_id}）`}
+        data-testid="chat-user-menu"
+        onClick={() => setOpen((v) => !v)}
+      >
+        {user.login_id}
+      </button>
+      {open && (
+        <div
+          id={menuId}
+          className="absolute right-0 top-full mt-1 w-56 rounded-xl border border-border bg-background p-3 shadow-lg"
+          data-testid="chat-user-menu-panel"
+        >
+          <div className="flex flex-col gap-0.5 text-muted-foreground" data-testid="chat-user">
+            <span className="truncate text-foreground" style={{ fontSize: "14px" }}>
+              {user.display_name}
+            </span>
+            <span style={{ fontSize: "12px" }}>
+              ログイン ID <span className="font-mono">{user.login_id}</span>
+            </span>
+          </div>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onLogout();
+              }}
+              className="mt-2 min-h-[44px] w-full rounded-full border border-border text-foreground"
+              style={{ fontSize: "13px" }}
+            >
+              ログアウト
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
