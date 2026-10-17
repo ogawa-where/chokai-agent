@@ -1,0 +1,63 @@
+"""登録・ログイン・ログアウト・ログイン中の利用者（routers層）。
+
+docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1。パスワードは無い。
+セッションのトークンは HttpOnly Cookie `session`（SameSite=Lax・Path=/・7日。公開時は Secure）。
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+
+from app.core.settings import get_settings
+from app.core.startup import get_repos
+from app.routers._deps import SESSION_COOKIE, current_user, utcnow
+from app.schemas.accounts import LoginRequest, MeResponse, RegisterRequest, RegisterResponse
+from app.usecases import accounts
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+# 登録時の言語。会話の言語は会話ごとに判定するので、ここでは既定の日本語で始める
+DEFAULT_LANG = "ja"
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=int(accounts.SESSION_TTL.total_seconds()),
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=get_settings().cookie_secure,
+    )
+
+
+@router.post("/register", response_model=RegisterResponse)
+async def register(payload: RegisterRequest, response: Response) -> RegisterResponse:
+    user, token = await accounts.register(get_repos(), payload.display_name, DEFAULT_LANG, utcnow())
+    _set_session_cookie(response, token)
+    return RegisterResponse(login_id=user.login_id, display_name=user.display_name)
+
+
+@router.post("/login", response_model=MeResponse)
+async def login(payload: LoginRequest, response: Response) -> MeResponse:
+    result = await accounts.login(get_repos(), payload.login_id, utcnow())
+    if result is None:
+        raise HTTPException(status_code=404, detail="ログイン ID が見つかりません")
+    user, token = result
+    _set_session_cookie(response, token)
+    return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang)
+
+
+@router.post("/logout")
+async def logout(request: Request, response: Response) -> dict:
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        await accounts.logout(get_repos(), token, utcnow())
+    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax",
+                           secure=get_settings().cookie_secure)
+    return {"ok": True}
+
+
+@router.get("/me", response_model=MeResponse)
+async def me(user: accounts.UserRow = Depends(current_user)) -> MeResponse:
+    return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang)
