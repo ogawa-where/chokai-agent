@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.settings import get_settings
 from app.core.startup import init_db, init_knowledge_store, init_planning_data
-from app.routers import accounts, chat, conversations, health, plan, saved_plans
+from app.routers import accounts, chat, conversations, health, plan, route, saved_plans
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -59,6 +59,7 @@ def create_app() -> FastAPI:
     app.include_router(accounts.router)
     app.include_router(conversations.router)
     app.include_router(saved_plans.router)
+    app.include_router(route.router)
     return app
 
 

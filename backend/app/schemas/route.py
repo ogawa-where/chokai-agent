@@ -39,3 +39,13 @@ class RouteRequest(BaseModel):
     conversation_id: int
     snapshot_id: int
     origin: LatLon | None = None
+
+
+class RouteOriginItem(BaseModel):
+    """`GET /route/origins` の1件（§6.3「道の駅を選ぶ」）。先頭が既定（実験会場の道の駅象潟）。"""
+
+    id: str
+    label: str
+    lat: float
+    lon: float
+    kind: str  # michinoeki|facility

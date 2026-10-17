@@ -6,6 +6,8 @@
 3. 出典ID（S番号／N編-番号）が 14編の台帳または各編「## 出典」に実在するか
 4. 随時情報の鮮度：notices の checked_at と、毎年・随時の値の valid_until が今日より古いものを警告。
    体験の valid_until が今日から60日以内に切れるものも警告（backend の /health の data と同じ考え方）
+5. ルート検索の出発点の候補（route_origins.json。設計書 2026-10-17 §6.3）：label が空でない・kind・
+   site_id が site_geo.json にある・点が東北の範囲・直接の point に出典がある（backend の起動時の検査と同じ）
 
 使い方: make validate   または   backend/.venv/bin/python tools/validate_data.py [--today YYYY-MM-DD]
 （jsonschema は backend の dev 依存。終了コード: 0=OK、1=エラーあり）
@@ -32,6 +34,8 @@ MASTERS = {  # ファイル: (スキーマ, 配列キー)
 }
 ACTIVITIES = ("activities_seed.json", "activity_schema.json", "activities")
 EXPIRY_WARN_DAYS = 60
+TOHOKU_LAT = (37.5, 41.5)
+TOHOKU_LON = (138.5, 142.5)
 
 
 def load(name: str):
@@ -101,6 +105,37 @@ def check_activities(today: str, errors: list[str], warnings: list[str]) -> int:
             if aid not in act_set:
                 errors.append(f"facilities.json {f['id']}: affects_activity_ids に存在しない体験 {aid}")
     return len(acts)
+
+
+def check_origins(errors: list[str]) -> int:
+    """route_origins.json（出発点の候補）。backend の activity_store._load_origins と同じ検査。"""
+    geo = {g["id"]: g for g in load("site_geo.json")["sites"]}
+    origins = load("route_origins.json")["origins"]
+    seen: set[str] = set()
+    for o in origins:
+        oid = o.get("id", "?")
+        if oid in seen:
+            errors.append(f"route_origins.json: ID重複 {oid}")
+        seen.add(oid)
+        if not str(o.get("label") or "").strip():
+            errors.append(f"route_origins.json {oid}: label が空")
+        if o.get("kind") not in ("michinoeki", "facility"):
+            errors.append(f"route_origins.json {oid}: kind {o.get('kind')} が不正")
+        if o.get("site_id"):
+            if o["site_id"] not in geo:
+                errors.append(f"route_origins.json {oid}: site_id {o['site_id']} が site_geo.json に無い")
+                continue
+            p = geo[o["site_id"]].get("point") or {}
+        else:
+            p = o.get("point") or {}
+            if not o.get("sources"):
+                errors.append(f"route_origins.json {oid}: point の出典（sources）が無い")
+        lat, lon = p.get("lat"), p.get("lon")
+        if lat is None or lon is None:
+            errors.append(f"route_origins.json {oid}: 座標が無い")
+        elif not (TOHOKU_LAT[0] <= lat <= TOHOKU_LAT[1] and TOHOKU_LON[0] <= lon <= TOHOKU_LON[1]):
+            errors.append(f"route_origins.json {oid}: 点 ({lat}, {lon}) が東北の範囲の外")
+    return len(origins)
 
 
 def known_source_ids() -> set[str]:
@@ -173,12 +208,13 @@ def main() -> int:
             warnings.append(f"notices.json {n['id']}: status=active だが期間終了 {end}")
 
     n_acts = check_activities(today, errors, warnings)
+    n_origins = check_origins(errors)
 
     for w in warnings:
         print("WARN ", w)
     for e in errors:
         print("ERROR", e)
-    counts = ", ".join(f"{k.split('.')[0]}={len(v)}" for k, v in docs.items()) + f", activities={n_acts}"
+    counts = ", ".join(f"{k.split('.')[0]}={len(v)}" for k, v in docs.items()) + f", activities={n_acts}, route_origins={n_origins}"
     print(f"{'NG' if errors else 'OK'}  {counts}  （警告 {len(warnings)}）")
     return 1 if errors else 0
 

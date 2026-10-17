@@ -296,3 +296,215 @@ def test_haversine_same_place_threshold():
     assert routes.SAME_PLACE_M == 100
     assert routes.haversine_m(*MARUIKE, *SAKE) < 100
     assert routes.haversine_m(*MOTOTAKI, *HOKODATE) > 5000
+
+
+# ---------------------------------------------------------------------------
+# POST /route・GET /route/origins（計画5 Task 3。設計書 §6.3・§4.2）
+# ---------------------------------------------------------------------------
+import asyncio  # noqa: E402
+import shutil  # noqa: E402
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.core.settings import get_settings  # noqa: E402
+from app.core.startup import set_repos  # noqa: E402
+from app.crud.activity_store import DataIntegrityError, load_planning_data  # noqa: E402
+from app.crud.repos_memory import MemoryRepos  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.routers import route as route_router  # noqa: E402
+
+DISABLED = "ルート検索は使えません"
+TOHOKU = {"lat": (37.5, 41.5), "lon": (138.5, 142.5)}
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+@pytest.fixture
+def mrepos():
+    r = MemoryRepos()
+    set_repos(r)
+    yield r
+    set_repos(None)
+
+
+@pytest.fixture
+def api(mrepos):
+    client = TestClient(create_app())
+    client.app_repos = mrepos  # 利用者の id を引くため
+    return client
+
+
+@pytest.fixture
+def osrm_calls(monkeypatch):
+    """`routes.build_route` に MockTransport を差し込む（本番コードに試験用の口は作らない）。設定は有効な OSRM。"""
+    calls: list[list[tuple[float, float]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(_coords(request.url))
+        return httpx.Response(200, json=_ok_with(duration=600.0, distance=1000.0))
+
+    real = routes.build_route
+
+    async def with_mock(payload, origin, settings, *, transport=None):
+        return await real(payload, origin, settings, transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(routes, "build_route", with_mock)
+    box = {"settings": _settings()}
+    monkeypatch.setattr(route_router, "get_settings", lambda: box["settings"])
+    calls_box = {"calls": calls, "box": box}
+    return calls_box
+
+
+def _login(api, name="はるか") -> str:
+    res = api.post("/auth/register", json={"display_name": name})
+    assert res.status_code == 200, res.text
+    return res.json()["login_id"]
+
+
+def _conv_with_snapshot(repos, user_id: int) -> tuple[int, int]:
+    conv = _run(repos.create_conversation(user_id, "テスト"))
+    snap = _run(repos.add_snapshot(conv.id, _three_stops().model_dump(mode="json"), {}, None, "chat", None))
+    return conv.id, snap.id
+
+
+def _me(api) -> int:
+    login_id = api.get("/auth/me").json()["login_id"]
+    return _run(api.app_repos.get_user_by_login(login_id)).id
+
+
+def test_post_route_happy_path_uses_only_the_snapshot_points_and_records_origin(api, mrepos, osrm_calls):
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    body = {"conversation_id": conv_id, "snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
+            "points": [[1.0, 2.0]]}  # 任意の点は受けない（無視される。Review Focus 3）
+    res = api.post("/route", json=body)
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert [(l["from_no"], l["to_no"]) for l in out["legs"]] == [(0, 1), (1, 2), (2, 3)]
+    assert out["error"] is None and out["origin"] == {"lat": ORIGIN.lat, "lon": ORIGIN.lon}
+    calls = osrm_calls["calls"]
+    assert calls[0] == [(ORIGIN.lat, ORIGIN.lon), MOTOTAKI]
+    assert {p for c in calls for p in c} == {(ORIGIN.lat, ORIGIN.lon), MOTOTAKI, HOKODATE, (39.0991, 139.9300)}
+    events = [e for e in mrepos._events if e["kind"] == "route"]
+    assert len(events) == 1
+    ev = events[0]
+    assert ev["conversation_id"] == conv_id
+    assert ev["data"] == {"snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
+                          "legs": 3, "error": None}
+
+
+def test_post_route_without_origin_records_none(api, mrepos, osrm_calls):
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id})
+    assert res.status_code == 200
+    assert [(l["from_no"], l["to_no"]) for l in res.json()["legs"]] == [(1, 2), (2, 3)]
+    ev = [e for e in mrepos._events if e["kind"] == "route"][-1]
+    assert ev["data"]["origin"] is None and ev["data"]["legs"] == 2
+
+
+def test_post_route_requires_login(api, mrepos, osrm_calls):
+    assert api.post("/route", json={"conversation_id": 1, "snapshot_id": 1}).status_code == 401
+
+
+def test_post_route_foreign_conversation_is_404(api, mrepos, osrm_calls):
+    _login(api, "ほか")
+    other_conv, other_snap = _conv_with_snapshot(mrepos, _me(api))
+    api.cookies.clear()
+    _login(api, "はるか")
+    res = api.post("/route", json={"conversation_id": other_conv, "snapshot_id": other_snap})
+    assert res.status_code == 404
+    assert osrm_calls["calls"] == []
+    assert not [e for e in mrepos._events if e["kind"] == "route"]
+
+
+def test_post_route_snapshot_of_another_conversation_is_404(api, mrepos, osrm_calls):
+    _login(api)
+    me = _me(api)
+    conv_a, _ = _conv_with_snapshot(mrepos, me)
+    _, snap_b = _conv_with_snapshot(mrepos, me)
+    assert api.post("/route", json={"conversation_id": conv_a, "snapshot_id": snap_b}).status_code == 404
+    assert api.post("/route", json={"conversation_id": conv_a, "snapshot_id": 99999}).status_code == 404
+    assert osrm_calls["calls"] == []
+
+
+def test_post_route_osrm_disabled_is_200_with_the_ruled_error(api, mrepos, osrm_calls):
+    osrm_calls["box"]["settings"] = _settings(osrm_enabled=False)
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id,
+                                   "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon}})
+    assert res.status_code == 200
+    out = res.json()
+    assert out["legs"] == [] and out["error"] == DISABLED
+    assert osrm_calls["calls"] == []
+    ev = [e for e in mrepos._events if e["kind"] == "route"][-1]
+    assert ev["data"]["error"] == DISABLED and ev["data"]["legs"] == 0
+
+
+def test_post_route_event_write_failure_still_200(api, mrepos, osrm_calls, monkeypatch):
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+
+    async def broken(*a, **kw):
+        raise RuntimeError("events down")
+
+    monkeypatch.setattr(mrepos, "add_event", broken)
+    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id})
+    assert res.status_code == 200
+    assert len(res.json()["legs"]) == 2
+
+
+def test_get_route_origins(api, mrepos):
+    assert api.get("/route/origins").status_code == 401
+    _login(api)
+    res = api.get("/route/origins")
+    assert res.status_code == 200
+    items = res.json()
+    assert items[0]["label"].startswith("道の駅象潟")
+    assert items[0]["kind"] == "michinoeki"
+    assert len(items) >= 5
+    assert len({i["id"] for i in items}) == len(items)
+    for i in items:
+        assert set(i) == {"id", "label", "lat", "lon", "kind"}
+        assert i["label"].strip()
+        assert i["kind"] in ("michinoeki", "facility")
+        assert TOHOKU["lat"][0] <= i["lat"] <= TOHOKU["lat"][1]
+        assert TOHOKU["lon"][0] <= i["lon"] <= TOHOKU["lon"][1]
+    # site_id の点は site_geo.json の点と同じ
+    assert (items[0]["lat"], items[0]["lon"]) == (39.220182, 139.900623)
+
+
+def _copy_origins(tmp_path):
+    dst = tmp_path / "data"
+    shutil.copytree(get_settings().knowledge_data_dir, dst)
+    p = dst / "route_origins.json"
+    return dst, p, json.loads(p.read_text(encoding="utf-8"))
+
+
+def test_origins_outside_tohoku_fail_the_data_check(tmp_path):
+    dst, p, data = _copy_origins(tmp_path)
+    data["origins"].append({"id": "ORG-X", "label": "東京駅", "kind": "facility",
+                            "point": {"lat": 35.681, "lon": 139.767}, "sources": [{"org": "テスト"}]})
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(DataIntegrityError, match="ORG-X"):
+        load_planning_data(dst)
+
+
+def test_origins_unknown_site_id_fails_the_data_check(tmp_path):
+    dst, p, data = _copy_origins(tmp_path)
+    data["origins"].append({"id": "ORG-Y", "label": "どこか", "kind": "facility", "site_id": "SITE-9999",
+                            "sources": []})
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(DataIntegrityError, match="ORG-Y"):
+        load_planning_data(dst)
+
+
+def test_origins_empty_label_fails_the_data_check(tmp_path):
+    dst, p, data = _copy_origins(tmp_path)
+    data["origins"][0]["label"] = " "
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(DataIntegrityError, match="label"):
+        load_planning_data(dst)

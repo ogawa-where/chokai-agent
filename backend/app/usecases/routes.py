@@ -6,6 +6,9 @@
 - 連続する2点ごとに OSRM に1回問い合わせる。100m 未満は同じ場所として区間を作らない
 - 取れなかった区間は入れず `error` を立てる。例外は投げない（§6.2）
 
+`route_for_snapshot` は `POST /route` の本体（§6.3）：本人の会話の snapshot の点だけを使い（任意の点は
+受けない）、出発点の座標ごと events に1件残す（§4.2）。`origin_candidates` は「道の駅を選ぶ」の候補。
+
 移動時間は表示だけに使う。プランの枠の計算・判定・検査はこれを読まない（§6.1）。
 """
 from __future__ import annotations
@@ -15,13 +18,17 @@ import math
 from typing import Any
 
 from app.crud import osrm_client
+from app.crud.activity_store import get_planning_data
+from app.crud.repos import Repos, UserRow
 from app.schemas.plan import PlanPayload
-from app.schemas.route import LatLon, RouteLeg, RoutePayload
+from app.schemas.route import LatLon, RouteLeg, RouteOriginItem, RoutePayload
+from app.usecases.conversations import get_own_conversation
 
 logger = logging.getLogger(__name__)
 
 SAME_PLACE_M = 100
 PARTIAL_ERROR = "一部の区間の経路を取得できませんでした"
+DISABLED_ERROR = "ルート検索は使えません"  # osrm_enabled=False（計画5 の裁定）
 _SLOT_ORDER = {"morning": 0, "lunch": 1, "afternoon": 2}
 _EARTH_R_M = 6_371_000.0
 
@@ -83,3 +90,51 @@ def _leg(from_no: int, to_no: int, body: dict) -> RouteLeg:
         distance_m=round(r["distance"]),
         duration_s=round(r["duration"]),
     )
+
+
+class SnapshotNotFound(LookupError):
+    """snapshot が無い・その会話のものでない（routers は 404）。会話が他人のものなら ConversationNotFound。"""
+
+
+async def route_for_snapshot(
+    repos: Repos,
+    user: UserRow,
+    conversation_id: int,
+    snapshot_id: int,
+    origin: LatLon | None,
+    settings: Any,
+) -> RoutePayload:
+    """本人の会話の snapshot のプランから道順を組む（§6.3）。OSRM の失敗は例外にせず error に書く。
+
+    - 会話が無い・他人のもの → ConversationNotFound／snapshot がその会話のものでない → SnapshotNotFound
+    - 点は snapshot の payload の体験だけ（要求の本文から任意の点は受けない。Review Focus 3）
+    - `osrm_enabled=False` は問い合わせず legs=[]・error「ルート検索は使えません」
+    - events に kind="route" を1件（出発点の座標を残す。§4.2）。書けなくても道順は返す
+    """
+    conv = await get_own_conversation(repos, user, conversation_id)
+    snap = await repos.get_snapshot(snapshot_id)
+    if snap is None or snap.conversation_id != conv.id:
+        raise SnapshotNotFound(snapshot_id)
+    if not getattr(settings, "osrm_enabled", True):
+        result = RoutePayload(legs=[], origin=origin, error=DISABLED_ERROR)
+    else:
+        result = await build_route(PlanPayload.model_validate(snap.payload), origin, settings)
+    data = {
+        "snapshot_id": snap.id,
+        "origin": {"lat": origin.lat, "lon": origin.lon} if origin is not None else None,
+        "legs": len(result.legs),
+        "error": result.error,
+    }
+    try:
+        await repos.add_event(user.id, conv.id, "route", data)
+    except Exception as e:  # noqa: BLE001 - 記録の失敗で道順を止めない
+        logger.warning("events（route）の書き込みに失敗: %s", e)
+    return result
+
+
+def origin_candidates(settings: Any = None) -> list[RouteOriginItem]:
+    """出発点の候補（route_origins.json。起動時に検査済み）。先頭が実験会場の道の駅象潟（§6.3）。"""
+    return [
+        RouteOriginItem(id=o.id, label=o.label, lat=o.lat, lon=o.lon, kind=o.kind)
+        for o in get_planning_data(settings).origins
+    ]
