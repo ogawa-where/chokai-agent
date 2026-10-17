@@ -55,7 +55,7 @@ export function LoginIdScreen({
         <p
           ref={idRef}
           data-testid="login-id"
-          className="rounded-2xl bg-surface-dark text-on-dark px-4 py-6 text-center font-mono select-all"
+          className="rounded-2xl bg-surface-dark text-on-dark px-4 py-6 text-center font-mono select-all selection:bg-on-dark selection:text-surface-dark"
           style={{ fontSize: "32px", letterSpacing: "0.12em" }}
         >
           {loginId}

@@ -347,6 +347,46 @@ describe("登録から ID の表示へ", () => {
     expect(await screen.findByTestId("login-id")).toHaveTextContent("K7M2P9QX");
     expect(window.location.pathname).toBe("/login-id");
   });
+
+  // ブラウザでは登録の応答が act の外で返る。setUser より先に path の更新が描画されると、
+  // 未ログインの判定で /login へ飛び、続けて / へ進んで ID の画面を飛ばしていた（計画2 Task 5、
+  // Playwright で確認）。jsdom ではこの順序の入れ替わりは再現しないので、遷移の並びの見張りとして置く。
+  it("act の外で応答が返っても /login・/ を経由せず /login-id に留まる", async () => {
+    window.history.replaceState(null, "", "/register");
+    let resolveRegister: (r: Response) => void = () => {};
+    const fetchMock = vi.fn((url: string) =>
+      url === "/auth/register"
+        ? new Promise<Response>((r) => (resolveRegister = r))
+        : Promise.resolve(json(401, { detail: "no" })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText("ユーザー名"), {
+      target: { value: "はるか" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "登録する" }));
+    const pushed: string[] = [];
+    const push = window.history.pushState.bind(window.history);
+    const spy = vi
+      .spyOn(window.history, "pushState")
+      .mockImplementation((d, u, url) => {
+        pushed.push(String(url));
+        push(d, u, url);
+      });
+    const g = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const prev = g.IS_REACT_ACT_ENVIRONMENT;
+    g.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      resolveRegister(json(200, { login_id: "K7M2P9QX", display_name: "はるか" }));
+      await new Promise((r) => setTimeout(r, 50));
+    } finally {
+      g.IS_REACT_ACT_ENVIRONMENT = prev;
+      spy.mockRestore();
+    }
+    expect(pushed).toEqual(["/login-id"]);
+    expect(window.location.pathname).toBe("/login-id");
+    expect(await screen.findByTestId("login-id")).toHaveTextContent("K7M2P9QX");
+  });
 });
 
 describe("401 は AuthError（計画2 Task 4）", () => {

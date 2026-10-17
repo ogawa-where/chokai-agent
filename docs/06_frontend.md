@@ -475,3 +475,22 @@ export default defineConfig({
 3. `tool_end.summary` に載せるフィールドの確定（本書は `hits`/`no_hit`/`top_score`/`docs`/`total_matches`/`expanded_from` を想定）。
 4. `done.citations` を「全ヒット」にするか「LLM が引用した分」に絞るか。
 5. `X-Accel-Buffering: no` と `Cache-Control: no-cache` ヘッダ（oc2026 が付けている。nginx 配下でのバッファリング抑止に必須）。
+
+## 8. 登録からチャットまでの通し確認（スマホ幅、計画2 Task 5）
+
+### 8.1 やり方
+
+- compose の4コンテナ（vllm・postgres・backend・frontend）を起動したまま、Playwright を**同じ compose ネットワーク上のコンテナ**で動かす（ホストから公開ポートへは届かないため）。
+  `docker run --rm --network chokai-agent_default -v <スクリプトのディレクトリ>:/work -w /work mcr.microsoft.com/playwright:v1.47.2-jammy node flow.mjs <light|dark>`（宛先は `http://frontend`。`/work` に `npm i playwright@1.47.2` 済み）。スクリプトは作業用でリポジトリには入れない。
+- 画面は 390×844・`deviceScaleFactor: 2`・`isMobile`・`hasTouch`。`colorScheme` を light と dark の2回。各段階でスクリーンショットを撮り、目で読む。あわせて横スクロール（`scrollWidth > clientWidth`）・高さ 44px 未満のボタン・ヘッダーの題名と右側（名前・ID・ログアウト）の重なりを数値で見る。
+- 流れ：`/` →（未ログインで）`/login` → 「はじめての方は登録」→ ユーザー名 → `/login-id`（「コピー」。HTTP では clipboard が無いので「長押しでコピーできます」と ID の選択）→ 次へ → `/onboarding`（「滝・湧水・海」「温泉・ひと休み」）→ はじめる → `/` → 「今度の土曜、子どもと」→ プランのカード → スマホの全画面プラン（行程を下まで）→ 再読み込み → ログアウト → `/login` → ID（小文字で入れる）→ `/`。
+- 保存の確認は `docker exec chokai-postgres psql -U chokai -d chokai -c "select id, title from conversations order by id desc limit 3;"`（読むだけ）。
+
+### 8.2 確かめたこと（2026-10-18）
+
+- light・dark とも全段階で横スクロールなし。再読み込み後もログインし直した後も、会話（2件）とプランのカードが残る。ヘッダーは名前を省略（「通し確認 1…」）し、題名の右端 188px・右側の始まり 222px で重ならない。プランは約6秒で返った。
+- 見つけて直したもの：
+  - 登録の直後に ID の画面を飛ばしてチャットへ進んでいた（`/login-id` → `/login` → `/`）。`useSyncExternalStore` による path の更新が `setUser` より先に描画され、未ログインの判定が走っていた。`App.tsx` で `flushSync(() => setUser(u))` の後に画面を移すようにした（ログインも同じ）。jsdom ではこの順序の入れ替わりが再現しないため、ブラウザでの通し確認で見つけた。
+  - dark で、選択した ID が明るい面の上で白字になり読めなかった。ID の欄だけ選択色を反転させた（`selection:bg-on-dark selection:text-surface-dark`）。
+  - 「はじめての方は登録」「ログイン ID をお持ちの方」のタップ領域が 36px だったので 44px にした。
+- 残したもの（計画1 のチャット・プラン画面。別の計画が手を入れるため、ここでは直さない）：送信ボタン 36px、直し方のチップ 34px、全画面プランの「固定」「外す」28px・前提のチップ 27px・出典リンクなど 44px 未満のもの。

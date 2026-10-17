@@ -92,8 +92,8 @@ export function RegisterScreen({
             e.preventDefault();
             onLogin();
           }}
-          className="self-center py-2 text-muted-foreground underline"
-          style={{ fontSize: "13px" }}
+          className="self-center inline-flex items-center py-2 text-muted-foreground underline"
+          style={{ fontSize: "13px", minHeight: "44px" }}
         >
           ログイン ID をお持ちの方
         </a>
