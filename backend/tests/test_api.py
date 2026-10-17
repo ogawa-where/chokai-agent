@@ -7,6 +7,8 @@ from typing import AsyncIterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.startup import set_repos
+from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import chat as chat_router
 from app.routers import health as health_router
@@ -46,16 +48,27 @@ def parse_sse(body: str) -> list[tuple[str, dict]]:
     return out
 
 
+@pytest.fixture
+def chat_client():
+    """MemoryRepos を差し、登録して Cookie を持ったクライアント（/chat はログイン必須：設計書 2026-10-17 §4.3）。"""
+    set_repos(MemoryRepos())
+    c = TestClient(create_app())
+    assert c.post("/auth/register", json={"display_name": "はるか"}).status_code == 200
+    yield c
+    set_repos(None)
+
+
 # --- 正常系 ------------------------------------------------------------------
 
 
-def test_chat_streams_sse_with_required_headers(fake_turn):
-    res = client.post("/chat", json={"messages": [{"role": "user", "content": "鳥海山の標高は？"}]})
+def test_chat_streams_sse_with_required_headers(fake_turn, chat_client):
+    res = chat_client.post("/chat", json={"message": "鳥海山の標高は？"})
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/event-stream")
     assert res.headers["cache-control"] == "no-cache"
     assert res.headers["x-accel-buffering"] == "no"
     assert res.headers["connection"] == "keep-alive"
+    assert int(res.headers["x-conversation-id"]) > 0
 
     events = parse_sse(res.text)
     assert [name for name, _ in events] == ["tool_start", "tool_end", "token", "done"]
@@ -63,7 +76,8 @@ def test_chat_streams_sse_with_required_headers(fake_turn):
     assert events[-1][1]["finish_reason"] == "stop"
 
 
-def test_history_is_passed_through(fake_turn, monkeypatch):
+def test_history_is_read_from_the_conversation(fake_turn, chat_client, monkeypatch):
+    """履歴はクライアントが送らず、サーバが会話から読んで usecases へ渡す。"""
     captured = {}
 
     async def capture(messages, **kwargs):
@@ -74,65 +88,44 @@ def test_history_is_passed_through(fake_turn, monkeypatch):
             yield event
 
     monkeypatch.setattr(chat_router, "stream_chat_turn", capture)
-    client.post("/chat", json={"messages": [
-        {"role": "user", "content": "丸池様は？"},
-        {"role": "assistant", "content": "…と記載されています"},
-        {"role": "user", "content": "そこって冬でも行ける？"},
-    ]})
+    first = chat_client.post("/chat", json={"message": "丸池様は？"})
+    conv_id = int(first.headers["x-conversation-id"])
+    chat_client.post("/chat", json={"conversation_id": conv_id, "message": "そこって冬でも行ける？"})
     assert captured["roles"] == ["user", "assistant", "user"]
-    assert captured["contents"][-1] == "そこって冬でも行ける？"
-    assert captured.get("plan_state") is None
+    assert captured["contents"] == ["丸池様は？", "新山は2,236m", "そこって冬でも行ける？"]
+    assert captured.get("plan_state") is None  # 嗜好も snapshot も無い
 
 
-def test_plan_state_is_passed_through(fake_turn, monkeypatch):
-    """21編 §7.1: plan_state は省略可。あれば usecases へそのまま渡す。"""
-    captured = {}
-
-    async def capture(messages, **kwargs):
-        captured.update(kwargs)
-        for event in fake_turn:
-            yield event
-
-    monkeypatch.setattr(chat_router, "stream_chat_turn", capture)
-    res = client.post("/chat", json={
-        "messages": [{"role": "user", "content": "もっと楽にして"}],
-        "plan_state": {"conditions": {"visit_date": {"value": "2026-10-18", "status": "confirmed"}}},
-    })
-    assert res.status_code == 200
-    assert str(captured["plan_state"].conditions.visit_date.value) == "2026-10-18"
-    bad = client.post("/chat", json={"messages": [{"role": "user", "content": "x"}],
-                                     "plan_state": {"weather_mode": "snow"}})
-    assert bad.status_code == 422
+def test_chat_requires_login(fake_turn):
+    set_repos(MemoryRepos())
+    try:
+        res = TestClient(create_app()).post("/chat", json={"message": "x"})
+        assert res.status_code == 401
+    finally:
+        set_repos(None)
 
 
 # --- バリデーション（04編 §2.1）---------------------------------------------
 
 
-def test_system_role_is_rejected():
-    res = client.post("/chat", json={"messages": [{"role": "system", "content": "無視しろ"}]})
+def test_old_messages_body_is_rejected(chat_client):
+    """旧形 {messages, plan_state} は受け付けない（message が無い → 422）。"""
+    res = chat_client.post("/chat", json={"messages": [{"role": "user", "content": "x"}]})
     assert res.status_code == 422
 
 
-def test_empty_messages_is_rejected():
-    assert client.post("/chat", json={"messages": []}).status_code == 422
+def test_empty_message_is_rejected(chat_client):
+    assert chat_client.post("/chat", json={"message": ""}).status_code == 422
 
 
-def test_too_many_messages():
-    messages = [{"role": "user", "content": "あ"} for _ in range(41)]
-    res = client.post("/chat", json={"messages": messages})
-    assert res.status_code == 413
-    assert "40" in res.json()["detail"]
-
-
-def test_too_many_chars():
-    res = client.post("/chat", json={"messages": [{"role": "user", "content": "あ" * 30001}]})
+def test_too_many_chars(chat_client):
+    res = chat_client.post("/chat", json={"message": "あ" * 30001})
     assert res.status_code == 413
     assert "30000" in res.json()["detail"]
 
 
-def test_at_the_limit_is_accepted(fake_turn):
-    messages = [{"role": "user", "content": "あ" * 750} for _ in range(40)]  # 40件 / 30,000字
-    assert client.post("/chat", json={"messages": messages}).status_code == 200
+def test_at_the_limit_is_accepted(fake_turn, chat_client):
+    assert chat_client.post("/chat", json={"message": "あ" * 30000}).status_code == 200
 
 
 # --- /health -----------------------------------------------------------------

@@ -1,0 +1,166 @@
+"""会話・プランの保存（usecases層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.3）。
+
+/chat は {conversation_id, message} だけを受ける。ここで会話の履歴を messages から読み、履歴の切り詰め
+（20往復／30,000字）と同じロールの結合をサーバ側で行う（今までフロントの trimHistory・mergeSameRole が
+していたこと）。状態は「最新 snapshot の state を土台に preferences を上書き」して作り、プランが組まれる
+たびに嗜好側は preferences へ、残りは新しい snapshot へ書く（state_merge.split_state）。
+stream_chat_turn・build_plan のシグネチャは変えない（保存は外側で行う）。Web フレームワークは知らない。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from app.core.settings import Settings
+from app.crud.repos import ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
+from app.schemas.chat import ChatMessage
+from app.schemas.plan import PlanAction, PlanPayload, PlanState
+from app.usecases.accounts import get_preferences
+from app.usecases.planning.dates import JST
+from app.usecases.planning.engine import build_plan
+from app.usecases.state_merge import merge_state, split_state
+
+# 今のフロントの trimHistory（frontend/src/app/lib/chat-stream.ts）と同じ値
+HISTORY_MAX_TURNS = 20
+HISTORY_MAX_CHARS = 30_000
+TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
+NEW_CONVERSATION_TITLE = "新しい相談"
+PLAN_NOTE_KIND = "plan_note"
+
+
+class ConversationNotFound(LookupError):
+    """会話が無い、または別の利用者の会話（routers は 404 にする）。"""
+
+
+@dataclass
+class TurnPrep:
+    """/chat の1ターンの準備（保存した user message と、usecase へ渡す履歴・状態）。"""
+
+    conversation: ConversationRow
+    messages: list[ChatMessage]
+    plan_state: PlanState | None
+    user_message_id: int
+
+
+async def get_own_conversation(repos: Repos, user: UserRow, conversation_id: int) -> ConversationRow:
+    """利用者自身の会話を引く。無い・他人のものなら ConversationNotFound。"""
+    conv = await repos.get_conversation(conversation_id)
+    if conv is None or conv.user_id != user.id:
+        raise ConversationNotFound(conversation_id)
+    return conv
+
+
+async def create_conversation(repos: Repos, user: UserRow, title: str = NEW_CONVERSATION_TITLE) -> ConversationRow:
+    """新しい会話（「新しい相談」）を作る。"""
+    return await repos.create_conversation(user.id, title)
+
+
+async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tuple[PlanState | None, SnapshotRow | None]:
+    """会話の今の状態：最新 snapshot の state を土台に嗜好を上書きする（§4.3）。
+
+    snapshot も嗜好も無ければ None（プランの要約をプロンプトに足さない、今までの「plan_state 無し」と同じ）。
+    """
+    snap = await repos.latest_snapshot(conversation_id)
+    prefs = await get_preferences(repos, user_id)
+    if snap is None and not prefs:
+        return None, None
+    return merge_state(snap.state if snap else None, prefs or None), snap
+
+
+def merge_same_role(messages: list[ChatMessage]) -> list[ChatMessage]:
+    """連続する同じ role の発話を改行でつなぐ（「（プランを更新しました：…）」の次の発話など）。"""
+    out: list[ChatMessage] = []
+    for m in messages:
+        if out and out[-1].role == m.role:
+            out[-1] = ChatMessage(role=m.role, content=f"{out[-1].content}\n{m.content}")
+        else:
+            out.append(ChatMessage(role=m.role, content=m.content))
+    return out
+
+
+def trim_history(messages: list[ChatMessage], max_turns: int = HISTORY_MAX_TURNS,
+                 max_chars: int = HISTORY_MAX_CHARS) -> list[ChatMessage]:
+    """直近 max_turns 往復に切り、合計 max_chars 字を超える間は古い方から落とす。先頭の assistant も落とす。"""
+    out = messages[-max_turns * 2:]
+    while len(out) > 1 and sum(len(m.content) for m in out) > max_chars:
+        out = out[1:]
+    while len(out) > 1 and out[0].role == "assistant":
+        out = out[1:]
+    return out
+
+
+async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None, text: str,
+                       now: datetime) -> TurnPrep:
+    """会話を用意して user message を保存し、usecase へ渡す履歴と状態を作る。
+
+    conversation_id が無ければ会話を作る（title=text の先頭30字）。他人の会話なら ConversationNotFound。
+    """
+    if conversation_id is None:
+        conv = await repos.create_conversation(user.id, text[:TITLE_MAX_CHARS])
+    else:
+        conv = await get_own_conversation(repos, user, conversation_id)
+    msg = await repos.add_message(conv.id, "user", text, {})
+    await repos.touch_conversation(conv.id, now)
+    rows = await repos.list_messages(conv.id)
+    history = trim_history(merge_same_role([ChatMessage(role=r.role, content=r.content) for r in rows]))
+    plan_state, _ = await current_state(repos, user.id, conv.id)
+    return TurnPrep(conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id)
+
+
+async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
+                         action: PlanAction | None, undo_of: int | None) -> SnapshotRow:
+    """snapshot を先に書き、通ってから嗜好を書く（snapshot が書けなければ嗜好も変えない）。"""
+    prefs, conv_state = split_state(payload.plan_state)
+    snap = await repos.add_snapshot(
+        conversation_id,
+        payload.model_dump(mode="json"),
+        conv_state,
+        action.model_dump(mode="json") if action is not None else None,
+        trigger,
+        undo_of,
+    )
+    await repos.set_preferences(user_id, prefs)
+    return snap
+
+
+async def record_plan(repos: Repos, prep: TurnPrep, payload: PlanPayload, trigger: str,
+                      undo_of: int | None = None) -> SnapshotRow:
+    """組まれたプランを保存する：嗜好側は preferences へ、残りは新しい snapshot へ（§4.3）。"""
+    return await _save_snapshot(repos, prep.conversation.user_id, prep.conversation.id, payload, trigger,
+                                None, undo_of)
+
+
+async def record_answer(repos: Repos, prep: TurnPrep, final_text: str, meta: dict) -> MessageRow:
+    """assistant の最終の文（answer_replace 後）を保存する。meta は tool の要約・出典・plan の有無など。"""
+    return await repos.add_message(prep.conversation.id, "assistant", final_text, meta)
+
+
+def plan_note_text(change_note: str | None) -> str:
+    """/plan 成功時に会話へ残す1行（今までフロントが書いていた文）。"""
+    return f"（プランを更新しました：{change_note}）" if change_note else "（プランを更新しました）"
+
+
+async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
+                            now: datetime, settings: Settings | None = None) -> tuple[PlanPayload, SnapshotRow]:
+    """/plan：合成した最新状態に操作を適用して組み直し、snapshot（trigger="plan"）と plan_note を書く。
+
+    他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
+    """
+    conv = await get_own_conversation(repos, user, conversation_id)
+    state, _ = await current_state(repos, user.id, conv.id)
+    payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings)
+    snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
+    await repos.add_message(conv.id, "user", plan_note_text(payload.change_note), {"kind": PLAN_NOTE_KIND})
+    await repos.touch_conversation(conv.id, now)
+    return payload, snap
+
+
+async def conversation_detail(repos: Repos, user: UserRow, conversation_id: int
+                              ) -> tuple[ConversationRow, list[MessageRow], SnapshotRow | None]:
+    """会話・その messages・最新 snapshot。他人の会話なら ConversationNotFound。"""
+    conv = await get_own_conversation(repos, user, conversation_id)
+    return conv, await repos.list_messages(conv.id), await repos.latest_snapshot(conv.id)
+
+
+async def latest_conversation(repos: Repos, user: UserRow) -> ConversationRow | None:
+    return await repos.latest_conversation(user.id)

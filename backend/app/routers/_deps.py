@@ -5,6 +5,7 @@ routers は crud を直接 import しないので、行の型は usecases.accoun
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, Request
@@ -12,7 +13,15 @@ from fastapi import HTTPException, Request
 from app.core.startup import get_repos
 from app.usecases import accounts
 
+logger = logging.getLogger(__name__)
+
 SESSION_COOKIE = "session"
+DB_UNAVAILABLE = "保存先に接続できません。しばらくしてからもう一度お試しください。"
+
+
+def db_unavailable() -> HTTPException:
+    """保存先（Repos）が例外を投げたときの 503（§4.4。SSE を開く前に JSON で返す）。"""
+    return HTTPException(status_code=503, detail=DB_UNAVAILABLE)
 
 
 def utcnow() -> datetime:
@@ -21,10 +30,14 @@ def utcnow() -> datetime:
 
 
 async def current_user(request: Request) -> accounts.UserRow:
-    """Cookie `session` からログイン中の利用者を引く。無い・無効・期限切れなら 401。"""
-    user = await accounts.resolve_session(
-        get_repos(), request.cookies.get(SESSION_COOKIE), utcnow()
-    )
+    """Cookie `session` からログイン中の利用者を引く。無い・無効・期限切れなら 401。保存先が落ちていれば 503。"""
+    try:
+        user = await accounts.resolve_session(
+            get_repos(), request.cookies.get(SESSION_COOKIE), utcnow()
+        )
+    except Exception as e:  # noqa: BLE001 - DB の停止は 500 でなく 503 にする
+        logger.exception("セッションを引けなかった（保存先の停止）")
+        raise db_unavailable() from e
     if user is None:
         raise HTTPException(status_code=401, detail="ログインしていません")
     return user
