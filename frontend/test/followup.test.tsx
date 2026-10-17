@@ -1,6 +1,6 @@
 // 画面の改善のテスト: 短い枠の注記・外した体験と「戻す」・パソコンでのチップの重複・
 // 期間の日付チップ・answer_replace（本文の差し替え）。
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
@@ -14,11 +14,10 @@ import {
 } from "../src/app/components/PlanPanel";
 import {
   sendChatStream,
-  type ChatMessageWire,
   type ChatStreamHandlers,
   type DonePayload,
 } from "../src/app/lib/chat-stream";
-import { slotFreeNote, type PlanPayload, type PlanState } from "../src/app/lib/plan";
+import { slotFreeNote, type PlanPayload } from "../src/app/lib/plan";
 
 const leaflet = vi.hoisted(() => {
   const map = {
@@ -113,21 +112,18 @@ function controls(plan: PlanPayload, over: Partial<PlanControls> = {}): PlanCont
   };
 }
 
+const CONV_ID = 8;
+
 function sendWith(
   run: (handlers: ChatStreamHandlers) => void,
   done: DonePayload = DONE,
 ) {
-  return vi.fn(
-    async (
-      _text: string,
-      _history: ChatMessageWire[],
-      handlers: ChatStreamHandlers,
-      _planState?: PlanState | null,
-    ) => {
-      run(handlers);
-      return done;
-    },
-  );
+  return vi.fn(async (_text: string, handlers: ChatStreamHandlers) => {
+    // サーバが新しく作った会話の id（応答ヘッダ X-Conversation-Id の役）。
+    handlers.onConversation?.(CONV_ID);
+    run(handlers);
+    return done;
+  });
 }
 
 async function send(onSend: ReturnType<typeof sendWith>, text = "今度の日曜、子どもと") {
@@ -205,7 +201,7 @@ describe("外した体験", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }),
     );
-    expect(postPlanMock).toHaveBeenCalledWith(WITH_EXTRAS.plan_state, {
+    expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "restore",
       activity_id: "ACT-0202",
     });
@@ -271,7 +267,7 @@ function eventStream(chunks: string[]): Response {
 }
 
 const DONE_FRAME = `event: done\ndata: ${JSON.stringify(DONE)}\n\n`;
-const USER: ChatMessageWire[] = [{ role: "user", content: "明日" }];
+const USER = "明日";
 
 describe("SSE の answer_replace", () => {
   it.each([
@@ -288,7 +284,7 @@ describe("SSE の answer_replace", () => {
     ];
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(eventStream(frames)));
     const onAnswerReplace = vi.fn();
-    const done = await sendChatStream(USER, { onAnswerReplace });
+    const done = await sendChatStream(USER, null, { onAnswerReplace });
     expect(done.finish_reason).toBe("stop");
     expect(onAnswerReplace).toHaveBeenCalledWith({ text: "直した本文", reasons: ["E4c"] });
   });
@@ -307,7 +303,7 @@ describe("SSE の answer_replace", () => {
         ),
     );
     const onAnswerReplace = vi.fn();
-    await sendChatStream(USER, { onAnswerReplace });
+    await sendChatStream(USER, null, { onAnswerReplace });
     expect(onAnswerReplace).not.toHaveBeenCalled();
   });
 
@@ -321,7 +317,7 @@ describe("SSE の answer_replace", () => {
         ),
     );
     const onAnswerReplace = vi.fn();
-    await sendChatStream(USER, { onAnswerReplace });
+    await sendChatStream(USER, null, { onAnswerReplace });
     expect(onAnswerReplace).toHaveBeenCalledWith({ text: "本文", reasons: [] });
   });
 });
@@ -345,29 +341,17 @@ describe("会話の画面と answer_replace", () => {
       "表現を確認して一部を直しました",
     );
     expect(screen.getAllByTestId("chat-citation")).toHaveLength(1);
-
-    // 次のターンの履歴には直した本文を送る
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "ありがとう" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
-    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
-    const history = onSend.mock.calls[1][1] as ChatMessageWire[];
-    expect(history.at(-1)).toEqual({
-      role: "assistant",
-      content: "獅子ヶ鼻湿原の車椅子での利用は、現地にご確認ください。",
-    });
   });
 
   it("流している途中に届いたら、表示中のバブルの中身をその場で替える", async () => {
     let handlers: ChatStreamHandlers | undefined;
     let resolve: ((d: DonePayload) => void) | undefined;
-    const onSend = vi.fn(
-      (_t: string, _h: ChatMessageWire[], next: ChatStreamHandlers) => {
-        handlers = next;
-        return new Promise<DonePayload>((res) => {
-          resolve = res;
-        });
-      },
-    );
+    const onSend = vi.fn((_t: string, next: ChatStreamHandlers) => {
+      handlers = next;
+      return new Promise<DonePayload>((res) => {
+        resolve = res;
+      });
+    });
     render(<ChatScreen onSend={onSend} />);
     fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "質問" } });
     fireEvent.click(screen.getByTestId("chat-send"));

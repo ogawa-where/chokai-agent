@@ -1,0 +1,84 @@
+// 会話の読み出し（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。
+//
+// 会話とプランはサーバが持つ（Cookie のセッションで本人の会話だけを読む）。
+// 画面は起動時に GET /conversations/latest で最新の会話を読み、発話とプランを並べ直す。
+// 応答の形は backend/app/schemas/conversations.py の ConversationDetail が正。
+import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import type { PlanPayload } from "./plan";
+
+export interface ConversationSummary {
+  id: number;
+  title: string;
+  started_at: string;
+  last_at: string;
+}
+
+export interface ConversationMessage {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+  /** user の「（プランを更新しました：…）」は {kind: "plan_note"}。assistant は done の内容など。 */
+  meta: Record<string, unknown>;
+}
+
+export interface ConversationDetail {
+  conversation: ConversationSummary;
+  messages: ConversationMessage[];
+  /** 最新のスナップショットのプラン（無ければ null）。 */
+  plan: PlanPayload | null;
+  snapshot_id: number | null;
+}
+
+/** 401。計画2でログイン画面へ切り替えるまでは「ログインが必要です」を出す。 */
+export class NotLoggedInError extends Error {
+  constructor(message = "ログインが必要です") {
+    super(message);
+    this.name = "NotLoggedInError";
+  }
+}
+
+/** plan_note（/plan の操作でサーバが残した1行）か。 */
+export function isPlanNote(m: ConversationMessage): boolean {
+  return m.role === "user" && m.meta?.kind === "plan_note";
+}
+
+/** Cookie 付きで叩き、JSON を返す。404 は null（notFoundAsNull のとき）、401 は NotLoggedInError。 */
+async function call(
+  method: "GET" | "POST",
+  path: string,
+  notFoundAsNull: boolean,
+): Promise<ConversationDetail | null> {
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_BASE}${path}`, { method, credentials: "include" });
+  } catch (cause) {
+    throw new ApiError(
+      0,
+      cause,
+      "サーバに接続できませんでした。通信環境を確認してください。",
+    );
+  }
+  if (resp.status === 401) throw new NotLoggedInError();
+  if (resp.status === 404 && notFoundAsNull) return null;
+  const text = await resp.text();
+  const payload: unknown = text ? safeJson(text) : undefined;
+  if (!resp.ok)
+    throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
+  return payload as ConversationDetail;
+}
+
+/** GET /conversations/latest。会話がまだ無ければ（404）null。 */
+export function getLatestConversation(): Promise<ConversationDetail | null> {
+  return call("GET", "/conversations/latest", true);
+}
+
+/** POST /conversations。新しい会話（題は「新しい相談」）。 */
+export async function createConversation(): Promise<ConversationDetail> {
+  return (await call("POST", "/conversations", false)) as ConversationDetail;
+}
+
+/** GET /conversations/{id}。他人の会話・無い id は 404 → ApiError。 */
+export async function getConversation(id: number): Promise<ConversationDetail> {
+  return (await call("GET", `/conversations/${id}`, false)) as ConversationDetail;
+}

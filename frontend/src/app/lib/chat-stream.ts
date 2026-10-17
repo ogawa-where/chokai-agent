@@ -9,13 +9,15 @@
 //     event: token\ndata: {"text":"..."}\n\n
 // の形（`event:` 行にイベント名、`data:` 行にペイロード）。06編 §3.2 が想定していた
 // 「data の JSON に type を持つ」形も後方互換で受ける。
+//
+// 会話の履歴とプランの状態はサーバが持つ（spec
+// docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。送るのは
+// {conversation_id, message} だけで、履歴の切り詰めもサーバが行う。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
-import type { PlanPayload, PlanState } from "./plan";
+import type { PlanPayload } from "./plan";
 
-export interface ChatMessageWire {
-  role: "user" | "assistant";
-  content: string;
-}
+/** /chat の応答ヘッダ。conversation_id: null で送ったとき、サーバが作った会話の id が載る。 */
+export const CONVERSATION_HEADER = "X-Conversation-Id";
 
 /** event: tool_start（04編 §2.2 / schemas.ToolStartEvent）。id は astream_events の run_id。 */
 export interface ToolStartPayload {
@@ -86,6 +88,8 @@ export interface ChatStreamHandlers {
   onPlan?: (payload: PlanPayload) => void;
   /** event: answer_replace。token の後（done の前でも後でも）に最大1回届く。 */
   onAnswerReplace?: (payload: AnswerReplacePayload) => void;
+  /** 新しい会話（conversation_id: null）で送ったとき、サーバが作った会話の id を1回渡す。 */
+  onConversation?: (conversationId: number) => void;
   signal?: AbortSignal;
 }
 
@@ -97,45 +101,6 @@ export class ChatStreamError extends Error {
     this.name = "ChatStreamError";
     this.recoverable = recoverable;
   }
-}
-
-/** クライアント側の履歴上限（04編 §4.5-1）。サーバは 40件/30,000字で 413。 */
-export const HISTORY_MAX_TURNS = 20;
-const HISTORY_MAX_CHARS = 30_000;
-
-/**
- * 送信する履歴を直近 `maxTurns` 往復に切る（04編 §4.5-1）。
- * 合計字数の上限も同時に守り、先頭が assistant にならないよう整える
- * （会話は user の発話から始まるのが自然で、末尾は必ず今回の user 発話）。
- */
-export function trimHistory(
-  messages: ChatMessageWire[],
-  maxTurns = HISTORY_MAX_TURNS,
-  maxChars = HISTORY_MAX_CHARS,
-): ChatMessageWire[] {
-  let out = messages.slice(-maxTurns * 2);
-  while (out.length > 1 && out.reduce((n, m) => n + m.content.length, 0) > maxChars) {
-    out = out.slice(1);
-  }
-  while (out.length > 1 && out[0].role === "assistant") out = out.slice(1);
-  return out;
-}
-
-/**
- * 連続する同じ role の発話を1つにまとめる。/plan の操作で会話に残す
- * 「（プランを更新しました：…）」は user 側の1行なので、次の発話と user が
- * 続く。モデルのチャットテンプレートが交互を前提にしていても崩れないよう、
- * 送る直前に改行でつなぐ（表示の履歴はそのまま）。
- */
-export function mergeSameRole(messages: ChatMessageWire[]): ChatMessageWire[] {
-  const out: ChatMessageWire[] = [];
-  for (const m of messages) {
-    const last = out[out.length - 1];
-    if (last && last.role === m.role)
-      out[out.length - 1] = { ...last, content: `${last.content}\n${m.content}` };
-    else out.push({ ...m });
-  }
-  return out;
 }
 
 /** SSE フレーム1つを {イベント名, データ} に分解する。data 行は複数行を改行で結合する。 */
@@ -152,23 +117,21 @@ export function parseFrame(frame: string): { name: string; data: string } {
 /**
  * 1ターンを送信し、SSE を読みながらハンドラへ配る。戻り値は done のペイロード。
  * error イベントは ChatStreamError として reject する（UI は会話の中に置く）。
+ * `conversationId` が null なら新しい会話になり、その id を handlers.onConversation で渡す。
  */
 export async function sendChatStream(
-  messages: ChatMessageWire[],
+  text: string,
+  conversationId: number | null,
   handlers: ChatStreamHandlers = {},
-  planState: PlanState | null = null,
 ): Promise<DonePayload> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE}/chat`, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "text/event-stream" },
-      // plan_state は今のプランの状態（無ければ null）。サーバはこれを要約して
-      // システムプロンプトに足す（21編 §7.1）。
-      body: JSON.stringify({
-        messages: trimHistory(mergeSameRole(messages)),
-        plan_state: planState,
-      }),
+      // セッションの Cookie で本人を確かめる。履歴・プランの状態はサーバが会話から組み立てる。
+      credentials: "include",
+      body: JSON.stringify({ conversation_id: conversationId, message: text }),
       signal: handlers.signal,
     });
   } catch (cause) {
@@ -195,6 +158,12 @@ export async function sendChatStream(
     );
   }
   if (!response.body) throw new Error("ストリーミング応答を読み取れませんでした");
+
+  // 新しい会話ならサーバが作った id をヘッダで受け取る（SSE のイベントは増やさない）。
+  if (conversationId === null) {
+    const created = Number(response.headers.get(CONVERSATION_HEADER));
+    if (Number.isInteger(created) && created > 0) handlers.onConversation?.(created);
+  }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

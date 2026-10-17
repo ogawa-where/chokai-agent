@@ -3,13 +3,16 @@
 // 残したもの: メッセージ列・composer（日本語 IME 対策込み）・タイプライター・
 // スクロールアンカリング＆末尾スペーサー・最下部ボタン・思考中表示・
 // エラーの会話内表示・空状態の挨拶とスターター。
-// 落としたもの: 認証（publicId）・スレッド／履歴復元・推薦カード・プラン案・
+// 落としたもの: 認証（publicId）・スレッド切替・推薦カード・プラン案・
 // 初期嗜好パネル・縮退帯（oc2026 固有。06編 §2.4）。
-// 足したもの: ツール実行トレース（FR-1.4）・出典リスト・履歴の全量送信。
+// 足したもの: ツール実行トレース（FR-1.4）・出典リスト。
+// 会話はサーバが持つ（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。
+// 起動時に GET /conversations/latest で最新の会話（発話・プラン・会話の id）を並べ直し、
+// 送信は今回の発話だけ（履歴・プランの状態はサーバが会話から組み立てる）。
 // Stage 2（docs/21 §8・D4）: 1日プラン。/chat の `plan` イベントでプランを受け取り、
 // パソコンは右のパネル、スマホは会話の中の要約カード＋全画面で見せる。チップ・外す・
-// 固定・前提の変更・元に戻すは /plan へ送り（LLM を通さない）、変化の1行を
-// 「（プランを更新しました：…）」として会話の履歴に残す（§7.2）。
+// 固定・前提の変更は /plan へ送り（LLM を通さない）、変化の1行を
+// 「（プランを更新しました：…）」として会話に出す（§7.2。保存はサーバが行う）。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
 
@@ -24,13 +27,18 @@ import {
   takeTypewriterStep,
 } from "../lib/chat-layout";
 import type {
-  ChatMessageWire,
   ChatStreamHandlers,
   Citation,
   DonePayload,
   FinishReason,
 } from "../lib/chat-stream";
-import { planUpdateNote, type PlanAction, type PlanState } from "../lib/plan";
+import {
+  getLatestConversation,
+  isPlanNote,
+  NotLoggedInError,
+  type ConversationDetail,
+} from "../lib/conversations";
+import { planUpdateNote, type PlanAction } from "../lib/plan";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { Citations } from "./Citations";
@@ -54,11 +62,11 @@ export interface ChatMessage {
   /** done.citations（04編 §4.5-4）。本文の出典表記の補助。 */
   citations?: Citation[];
   finishReason?: FinishReason;
-  /** 通信・サーバ側の失敗を会話の中に置いたバブル（履歴としては送らない）。 */
+  /** 通信・サーバ側の失敗を会話の中に置いたバブル（表示専用。サーバには残らない）。 */
   failed?: boolean;
   /**
-   * /plan の操作で残す「（プランを更新しました：…）」の1行（role は user）。
-   * 画面では淡い注記として出し、履歴としては送る（次の /chat の文脈になる：§7.2）。
+   * /plan の操作の「（プランを更新しました：…）」の1行（role は user・meta.kind plan_note）。
+   * 画面では吹き出しにせず淡い注記として出す。会話への保存はサーバが行う（§7.2）。
    */
   note?: boolean;
   /** このターンで plan イベントを受け取った（要約カード・チップをこの後ろに出す）。 */
@@ -69,17 +77,16 @@ export interface ChatMessage {
 
 interface ChatScreenProps {
   /**
-   * 1ターン送信する。`history` は**今回の発話を含まない**これまでの会話で、
-   * 呼び出し側が末尾に今回の user を足して送る（Stage 1 はクライアントが全量送信）。
+   * 1ターン送信する（今回の発話だけ）。会話の id は呼び出し側が持ち、新しい会話なら
+   * サーバが作った id を `handlers.onConversation` で返す。
    */
-  onSend: (
-    text: string,
-    history: ChatMessageWire[],
-    handlers: ChatStreamHandlers,
-    planState?: PlanState | null,
-  ) => Promise<DonePayload>;
+  onSend: (text: string, handlers: ChatStreamHandlers) => Promise<DonePayload>;
   /** POST /plan。テストで差し替える。既定は lib/plan.ts の postPlan。 */
   postPlan?: PostPlanFn;
+  /** 起動時に最新の会話を読む。テストで差し替える。既定は lib/conversations.ts。 */
+  loadLatest?: () => Promise<ConversationDetail | null>;
+  /** 今の会話の id が決まった（復元した・サーバが作った）ことを親へ知らせる。 */
+  onConversation?: (conversationId: number) => void;
 }
 
 // 最初の一言のきっかけ。押すとそのまま送信する（自由文入力の代替であって、
@@ -100,10 +107,27 @@ const EMPTY_ANSWER = "回答を取得できませんでした。もう一度お�
 const BUDGET_NOTE = "検索の上限に達したため、ここまでに確認できた範囲で回答しています。";
 const REVISED_NOTE = "表現を確認して一部を直しました";
 const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
+const LOGIN_REQUIRED = "ログインが必要です";
 
-export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
+/** 保存された会話を画面のメッセージ列に戻す。 */
+function restoredMessages(detail: ConversationDetail): ChatMessage[] {
+  return detail.messages.map((m) =>
+    isPlanNote(m)
+      ? { role: "user", text: m.content, note: true }
+      : { role: m.role, text: m.content, hasPlan: m.meta?.plan === true },
+  );
+}
+
+export function ChatScreen({
+  onSend,
+  postPlan,
+  loadLatest = getLatestConversation,
+  onConversation,
+}: ChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const planner = usePlan(postPlan);
+  const [conversationId, setConversationId] = useState<number | null>(null);
+  const [loginRequired, setLoginRequired] = useState(false);
+  const planner = usePlan(conversationId, postPlan);
   // 進行中のターンで plan イベントを受け取ったか（要約カードを応答の下に出す）。
   const [planThisTurn, setPlanThisTurn] = useState(false);
   const planThisTurnRef = useRef(false);
@@ -176,6 +200,30 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
     [],
   );
 
+  // 起動時に最新の会話を読む（spec §4）。無ければ（null）空の状態から始め、最初の
+  // /chat でサーバが会話を作る。読み終える前に送信が始まっていたら上書きしない。
+  useEffect(() => {
+    let cancelled = false;
+    loadLatest().then(
+      (detail) => {
+        if (cancelled || !detail || hasSubmittedRef.current) return;
+        setMessages(restoredMessages(detail));
+        setConversationId(detail.conversation.id);
+        onConversation?.(detail.conversation.id);
+        if (detail.plan) planner.receive(detail.plan);
+      },
+      (e: unknown) => {
+        if (cancelled) return;
+        if (e instanceof NotLoggedInError) setLoginRequired(true);
+        // それ以外（通信の失敗など）は空の状態のまま。送信時のエラーとして会話に出る。
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 起動時に1回だけ読む
+  }, []);
+
   // 入力欄は打った分だけ伸びる（composer-input の max-height で頭打ち）。
   // 高さは中身にしか依存しないので、描画前に測って詰める。
   useLayoutEffect(() => {
@@ -237,11 +285,6 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
     hasSubmittedRef.current = true;
     shouldAnchorUserRef.current = true;
     spacerAdjustRunsRef.current = 0;
-    // 失敗バブルは表示専用。LLM に「自分がそう言った」ことにしない（Stage 1 は
-    // クライアントが履歴を全量送るので、ここで混ぜると次ターンを汚す）。
-    const history: ChatMessageWire[] = messages
-      .filter((m) => !m.failed)
-      .map((m) => ({ role: m.role, content: m.text }));
     setMessages((m) => [...m, { role: "user", text }]);
     setInput("");
     setPending(true);
@@ -260,9 +303,12 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
     try {
       const done = await onSend(
         text,
-        history,
         {
           signal: controller.signal,
+          onConversation: (id) => {
+            setConversationId(id);
+            onConversation?.(id);
+          },
           onPlan: (payload) => {
             planner.receive(payload);
             planThisTurnRef.current = true;
@@ -305,7 +351,6 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
             setToolTrace(toolTraceRef.current);
           },
         },
-        planner.plan?.plan_state ?? null,
       );
       finalizingRef.current = true;
       // 吐き切りを待ってから確定バブルへ差し替える。これが無いと done の瞬間に
@@ -355,6 +400,7 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
   };
 
   // --- プランの操作（/plan。LLM を通さない） ---------------------------------
+  // 変化の1行はサーバが会話に保存する（plan_note）。ここは同じ文面を画面に出すだけ。
   const appendPlanNote = (changeNote: string) =>
     setMessages((m) => [
       ...m,
@@ -613,6 +659,17 @@ export function ChatScreen({ onSend, postPlan }: ChatScreenProps) {
             </button>
           )}
         </header>
+        {loginRequired && (
+          // 計画2でログイン画面に置き換える。それまでは1行だけ出す。
+          <p
+            data-testid="chat-login-required"
+            role="alert"
+            className="absolute top-14 left-0 right-0 z-20 text-center text-muted-foreground"
+            style={{ fontSize: "13px" }}
+          >
+            {LOGIN_REQUIRED}
+          </p>
+        )}
 
         {desktopEmptyLayout ? (
           <div className="flex-1 flex items-center justify-center px-5">

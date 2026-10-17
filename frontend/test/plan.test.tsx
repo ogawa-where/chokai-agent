@@ -16,20 +16,15 @@ import {
   PlanSummaryCard,
   type PlanControls,
 } from "../src/app/components/PlanPanel";
-import type {
-  ChatMessageWire,
-  ChatStreamHandlers,
-  DonePayload,
-} from "../src/app/lib/chat-stream";
-import { mergeSameRole, sendChatStream } from "../src/app/lib/chat-stream";
+import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
+import { sendChatStream } from "../src/app/lib/chat-stream";
+import type { ConversationDetail } from "../src/app/lib/conversations";
 import {
   MAP_CAPTION,
   groupSlots,
-  planUpdateNote,
   postPlan,
   type PlanAction,
   type PlanPayload,
-  type PlanState,
 } from "../src/app/lib/plan";
 
 const leaflet = vi.hoisted(() => {
@@ -131,20 +126,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** onSend が plan イベント → token → done を流す。 */
+/** サーバが新しく作った会話の id（応答ヘッダ X-Conversation-Id の役）。 */
+const CONV_ID = 5;
+
+/** onSend が 会話 id → plan イベント → token → done を流す。 */
 function sendWithPlan(plan: PlanPayload, text = "10月18日の日曜はどうでしょう。") {
-  return vi.fn(
-    async (
-      _text: string,
-      _history: ChatMessageWire[],
-      handlers: ChatStreamHandlers,
-      _planState?: PlanState | null,
-    ) => {
-      handlers.onPlan?.(plan);
-      handlers.onToken?.(text);
-      return DONE;
-    },
-  );
+  return vi.fn(async (_text: string, handlers: ChatStreamHandlers) => {
+    handlers.onConversation?.(CONV_ID);
+    handlers.onPlan?.(plan);
+    handlers.onToken?.(text);
+    return DONE;
+  });
 }
 
 async function startPlan(plan: PlanPayload, postPlanMock = vi.fn()) {
@@ -204,28 +196,21 @@ describe("SSE の plan イベントと /plan", () => {
           ]),
         ),
     );
-    await sendChatStream([{ role: "user", content: "x" }], {
+    await sendChatStream("x", null, {
       onPlan: (p) => order.push(`plan:${p.area?.id}`),
       onToken: (t) => order.push(`token:${t}`),
     });
     expect(order).toEqual(["plan:yuza", "token:どうぞ"]);
   });
 
-  it("/chat に今の plan_state を送る", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(eventStream([`event: done\ndata: ${JSON.stringify(DONE)}\n\n`]));
-    vi.stubGlobal("fetch", fetchMock);
-    await sendChatStream([{ role: "user", content: "x" }], {}, OK.plan_state);
-    const body = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
-    expect(body.plan_state.conditions.visit_date.value).toBe("2026-10-18");
-  });
-
-  it("postPlan は {plan_state, action} を送り、plan を取り出す", async () => {
+  it("postPlan は {conversation_id, action} を Cookie 付きで送り、plan を取り出す", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(
-        new Response(JSON.stringify({ plan: REMOVED }), { status: 200 }),
+        new Response(
+          JSON.stringify({ plan: REMOVED, snapshot_id: 2, conversation_id: CONV_ID }),
+          { status: 200 },
+        ),
       );
     vi.stubGlobal("fetch", fetchMock);
     const action: PlanAction = {
@@ -233,12 +218,11 @@ describe("SSE の plan イベントと /plan", () => {
       activity_id: "ACT-0905",
       reason: "visited",
     };
-    const got = await postPlan(OK.plan_state, action);
+    const got = await postPlan(CONV_ID, action);
     expect(fetchMock.mock.calls[0][0]).toBe("/plan");
-    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toEqual({
-      plan_state: OK.plan_state,
-      action,
-    });
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.credentials).toBe("include");
+    expect(JSON.parse(String(init.body))).toEqual({ conversation_id: CONV_ID, action });
     expect(got.change_note).toBe(REMOVED.change_note);
   });
 
@@ -253,24 +237,9 @@ describe("SSE の plan イベントと /plan", () => {
           }),
         ),
     );
-    await expect(postPlan(OK.plan_state, { kind: "chip", chip_id: "x" })).rejects.toThrow(
+    await expect(postPlan(CONV_ID, { kind: "chip", chip_id: "x" })).rejects.toThrow(
       "チップが不正です: x",
     );
-  });
-
-  it("「プランを更新しました」の1行が次の発話と続くときは1つにまとめて送る", () => {
-    expect(
-      mergeSameRole([
-        { role: "user", content: "a" },
-        { role: "assistant", content: "b" },
-        { role: "user", content: planUpdateNote("外しました") },
-        { role: "user", content: "c" },
-      ]),
-    ).toEqual([
-      { role: "user", content: "a" },
-      { role: "assistant", content: "b" },
-      { role: "user", content: "（プランを更新しました：外しました）\nc" },
-    ]);
   });
 });
 
@@ -475,7 +444,7 @@ describe("会話の画面とプラン", () => {
     expect(screen.getAllByTestId("plan-chips")).toHaveLength(1);
   });
 
-  it("次の /chat に plan_state を添える", async () => {
+  it("次の /chat には今回の発話だけを送る（plan_state は添えない）", async () => {
     setDesktop(true);
     const { onSend } = await startPlan(OK);
     fireEvent.change(screen.getByTestId("chat-input"), {
@@ -483,7 +452,8 @@ describe("会話の画面とプラン", () => {
     });
     fireEvent.click(screen.getByTestId("chat-send"));
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
-    expect(onSend.mock.calls[1][3]).toEqual(OK.plan_state);
+    // プランの状態は送らない（サーバが会話の最新のスナップショットから組み立てる）。
+    expect(onSend.mock.calls[1]).toEqual(["もっと静かなところ", expect.any(Object)]);
   });
 
   it("外す→理由のチップ4つ→選ぶと /plan に remove を送り、変化の1行を会話に残す", async () => {
@@ -503,7 +473,7 @@ describe("会話の画面とプラン", () => {
         .map((b) => b.textContent),
     ).toEqual(["興味がない", "きつそう", "行ったことがある", "理由なしで外す", "やめる"]);
     fireEvent.click(within(box).getByRole("button", { name: "興味がない" }));
-    expect(postPlanMock).toHaveBeenCalledWith(OK.plan_state, {
+    expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "remove",
       activity_id: "ACT-0905",
       reason: "not_interested",
@@ -521,50 +491,29 @@ describe("会話の画面とプラン", () => {
       within(screen.getByTestId("plan-panel")).getAllByTestId("plan-slot-card")[0],
     ).toHaveTextContent(REMOVED.slots[0].title);
 
-    // 次の /chat の履歴に「（プランを更新しました：…）」が user 側で入る
+    // 会話の1行はサーバが保存する。次の /chat には今回の発話だけを送る。
     fireEvent.change(screen.getByTestId("chat-input"), {
       target: { value: "ありがとう" },
     });
     fireEvent.click(screen.getByTestId("chat-send"));
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
-    const history = onSend.mock.calls[1][1] as ChatMessageWire[];
-    expect(history.at(-1)).toEqual({
-      role: "user",
-      content: `（プランを更新しました：${REMOVED.change_note}）`,
-    });
-    expect(onSend.mock.calls[1][3]).toEqual(REMOVED.plan_state);
+    expect(onSend.mock.calls[1]).toEqual(["ありがとう", expect.any(Object)]);
   });
 
-  it("元に戻すは1つ前の状態を recompute で送り直す", async () => {
+  it("元に戻すは計画3まで出さない（canUndo は常に false）", async () => {
     setDesktop(true);
-    const postPlanMock = vi
-      .fn()
-      .mockResolvedValueOnce(REMOVED)
-      .mockResolvedValueOnce({
-        ...OK,
-        change_note: "（この日の地域の候補では、プランは変わりませんでした）",
-      });
+    const postPlanMock = vi.fn().mockResolvedValue(REMOVED);
     await startPlan(OK, postPlanMock);
-    expect(screen.queryByTestId("plan-undo")).toBeNull(); // 最初のプランだけでは戻す先が無い
+    expect(screen.queryByTestId("plan-undo")).toBeNull();
     fireEvent.click(
       within(screen.getByTestId("plan-panel")).getAllByRole("button", {
         name: /を外す$/,
       })[0],
     );
     fireEvent.click(screen.getByRole("button", { name: "行ったことがある" }));
-    await screen.findByTestId("plan-undo");
-    fireEvent.click(screen.getByTestId("plan-undo"));
-    await waitFor(() => expect(postPlanMock).toHaveBeenCalledTimes(2));
-    expect(postPlanMock.mock.calls[1]).toEqual([OK.plan_state, { kind: "recompute" }]);
-    await waitFor(() =>
-      expect(screen.getByTestId("plan-change-note")).toHaveTextContent(
-        "1つ前のプランに戻しました",
-      ),
-    );
+    await screen.findByTestId("chat-plan-note");
+    // 操作の後も戻すボタンは出ない。
     expect(screen.queryByTestId("plan-undo")).toBeNull();
-    expect(screen.getAllByTestId("chat-plan-note").at(-1)).toHaveTextContent(
-      "1つ前のプランに戻しました",
-    );
   });
 
   it("チップは /plan の chip を送る（/chat ではない）", async () => {
@@ -577,7 +526,7 @@ describe("会話の画面とプラン", () => {
       "plan-chips",
     );
     fireEvent.click(within(panelChips).getByRole("button", { name: "もっと楽に" }));
-    expect(postPlanMock).toHaveBeenCalledWith(OK.plan_state, {
+    expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "chip",
       chip_id: "easier",
     });
@@ -616,7 +565,7 @@ describe("会話の画面とプラン", () => {
       name: "行く日を選ぶ",
     });
     fireEvent.click(within(chips).getByRole("button", { name: "今度の日曜（10/18）" }));
-    expect(postPlanMock).toHaveBeenCalledWith(NEED_DATE.plan_state, {
+    expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "chip",
       chip_id: "date:2026-10-18",
     });
@@ -678,5 +627,41 @@ describe("要約カード", () => {
   it("注意（stop・caution）の件数を数える", () => {
     render(<PlanSummaryCard plan={TOZAN} onOpen={vi.fn()} />);
     expect(screen.getByTestId("plan-summary-cautions")).toHaveTextContent("注意 1件");
+  });
+});
+
+describe("会話の復元とプラン", () => {
+  it("起動時に読んだ会話のプランを復元し、操作はその会話の id で /plan に送る", async () => {
+    setDesktop(true);
+    const restored: ConversationDetail = {
+      conversation: {
+        id: 31,
+        title: "今度の日曜",
+        started_at: "2026-10-17T01:00:00Z",
+        last_at: "2026-10-17T01:05:00Z",
+      },
+      messages: [
+        { id: 1, role: "user", content: "今度の日曜、子どもと", created_at: "2026-10-17T01:00:00Z", meta: {} },
+        { id: 2, role: "assistant", content: "10月18日の日曜はどうでしょう。", created_at: "2026-10-17T01:00:05Z", meta: { plan: true } },
+      ],
+      plan: OK,
+      snapshot_id: 1,
+    };
+    const postPlanMock = vi.fn().mockResolvedValue(REMOVED);
+    render(
+      <ChatScreen
+        onSend={vi.fn()}
+        postPlan={postPlanMock}
+        loadLatest={vi.fn().mockResolvedValue(restored)}
+      />,
+    );
+    // 応答の直後に要約、パソコンでは右のパネルが出る。
+    await screen.findByTestId("chat-plan-block");
+    const panel = await screen.findByTestId("plan-panel");
+    expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
+      OK.slots[0].title,
+    );
+    fireEvent.click(within(panel).getByRole("button", { name: "もっと楽に" }));
+    expect(postPlanMock).toHaveBeenCalledWith(31, { kind: "chip", chip_id: "easier" });
   });
 });
