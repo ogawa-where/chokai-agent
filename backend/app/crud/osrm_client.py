@@ -37,10 +37,25 @@ async def route(
     - `code != "Ok"`（NoRoute・NoSegment など。HTTP 400 でも本文の code を見る）・タイムアウト・例外 → None
     - `transport` はテスト用（`httpx.MockTransport`）
     """
+    body, _ = await route_with_reason(points, settings=settings, transport=transport)
+    return body
+
+
+async def route_with_reason(
+    points: list[tuple[float, float]],
+    *,
+    settings: Any,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> tuple[dict | None, str]:
+    """`route()` と同じ問い合わせで、取れなかった理由も返す（§6.2・§6.3）。例外は投げない。
+
+    理由は "ok"（body あり）・"not_ok"（OSRM が答えたが code != "Ok"＝道でつながらない）・
+    "failed"（タイムアウト・通信の失敗・読めない応答）・"disabled"（osrm_enabled=False）。
+    """
     if not getattr(settings, "osrm_enabled", True):
-        return None
+        return None, "disabled"
     if len(points) < 2:
-        return None
+        return None, "failed"
     url = route_url(settings.osrm_base_url, points)
     try:
         async with httpx.AsyncClient(timeout=settings.osrm_timeout_s, transport=transport) as client:
@@ -48,9 +63,12 @@ async def route(
         body = resp.json()
     except Exception as e:  # noqa: BLE001  失敗は例外にしない（§6.2）
         logger.warning("osrm route failed: %s: %s", type(e).__name__, e)
-        return None
-    if not isinstance(body, dict) or body.get("code") != "Ok" or not body.get("routes"):
-        code = body.get("code") if isinstance(body, dict) else None
+        return None, "failed"
+    if not isinstance(body, dict):
+        logger.warning("osrm route not ok: http=%s body is not an object", resp.status_code)
+        return None, "failed"
+    if body.get("code") != "Ok" or not body.get("routes"):
+        code = body.get("code")
         logger.warning("osrm route not ok: http=%s code=%s", resp.status_code, code)
-        return None
-    return body
+        return None, "not_ok" if code is not None and code != "Ok" else "failed"
+    return body, "ok"

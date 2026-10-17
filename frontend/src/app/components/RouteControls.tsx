@@ -4,7 +4,8 @@
 // - 「現在地から」: getCurrentPosition。使えない（非対応・HTTP・拒否・10秒）ときはタップのモードへ
 //   切り替えて「位置情報が使えないので、地図をタップして出発点を選んでください」（Review Focus 4）
 // - 「地図をタップして選ぶ」: 地図のタップ → 出発点 → 道順
-// - 「道の駅から」: GET /route/origins の先頭（道の駅象潟）で出し、選び直せる <select> を出す
+// - 「道の駅から」: GET /route/origins の先頭（道の駅象潟）を選んだ <select> と「この道の駅から出す」を
+//   出す。押すまで送らない（開いただけの候補を events に残さない。最終レビュー Minor #5）
 // 出発点が決まったら POST /route。線は表示だけ（移動時間はプランの時間に含めない。§6.1）。
 // 取れなければサーバの1行（通信の失敗は「経路を取得できませんでした」）で、地図は直線のまま。
 // 「線は目安です」は地図の下の MAP_CAPTION にあるので、ここでは移動時間の注記だけ。
@@ -50,23 +51,33 @@ export function RouteControls({ route }: { route: RouteSearch }) {
         </button>
       </div>
       {route.stationId && route.origins && (
-        <label className="route-station mt-1.5 flex items-center gap-2">
-          <span className="text-muted-foreground" style={{ fontSize: "12px" }}>
-            出発点
-          </span>
-          <select
-            aria-label="出発点"
-            value={route.stationId}
+        <div className="route-station mt-1.5 flex flex-wrap items-center gap-2">
+          <label className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="text-muted-foreground" style={{ fontSize: "12px" }}>
+              出発点
+            </span>
+            <select
+              aria-label="出発点"
+              value={route.stationId}
+              disabled={busy}
+              onChange={(e) => route.chooseStation(e.target.value)}
+            >
+              {route.origins.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="route-button"
+            onClick={route.confirmStation}
             disabled={busy}
-            onChange={(e) => route.chooseStation(e.target.value)}
           >
-            {route.origins.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            この道の駅から出す
+          </button>
+        </div>
       )}
       {busy && (
         <p className="route-line flex items-center gap-1.5 text-muted-foreground" role="status">
