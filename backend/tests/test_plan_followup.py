@@ -231,3 +231,29 @@ def test_plan_api_returns_dismissed_items_and_accepts_restore(data, monkeypatch)
         assert bad.status_code == 422
     finally:
         set_repos(None)
+
+
+# --- 日付変更で固定を外す（設計書 2026-10-17 §5.3）-------------------------------
+
+
+def test_date_change_clears_pins_and_drops_the_activity():
+    day, other = Date(2026, 10, 18), Date(2027, 1, 20)
+    p = plan(state(day), NOW, fair(day))
+    morning = next(s for s in p.slots if s.slot == "morning").activity_id
+    p = plan(p.plan_state, NOW, fair(day), PlanAction(kind="pin", slot="morning"))
+    assert p.plan_state.pinned == {"morning": morning}
+    q = plan(p.plan_state, NOW, fair(other),
+             PlanAction(kind="set_condition", key="visit_date", value=other.isoformat()))
+    assert q.plan_state.pinned == {}
+    assert morning not in [s.activity_id for s in q.slots]
+    assert q.change_note.endswith("。固定を外しました")
+
+
+def test_date_change_clears_pin_that_would_still_hold():
+    day, other = Date(2026, 10, 18), Date(2027, 1, 20)
+    p = plan(state(day), NOW, fair(day))
+    p = plan(p.plan_state, NOW, fair(day), PlanAction(kind="pin", slot="afternoon"))
+    assert p.plan_state.pinned
+    q = plan(p.plan_state, NOW, fair(other),
+             PlanAction(kind="set_condition", key="visit_date", value=other.isoformat()))
+    assert q.plan_state.pinned == {}

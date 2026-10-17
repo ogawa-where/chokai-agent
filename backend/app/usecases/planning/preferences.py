@@ -253,9 +253,17 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
                 d = parse_date_text(value, today)
         if d is None:
             raise ActionError(f"日付を読めません: {value!r}")
+        changed = d != c.visit_date.value
         c.visit_date.value, c.visit_date.status = d, "confirmed"
         st.excluded_areas = []
         res.change_note = f"日付を{md_label(d)}にしました"
+        if changed:
+            # 設計書 2026-10-17 §5.3：日付が変わったら固定は前の日のもの。外し、出発時刻の聞き返しも新しい日でやり直す
+            had_pins = bool(st.pinned)
+            st.pinned = {}
+            st.prompted_time = False
+            if had_pins:
+                res.change_note += "。固定を外しました"
     elif key == "party_size":
         try:
             n = int(value)
