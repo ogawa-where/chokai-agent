@@ -64,6 +64,7 @@ export function RegisterScreen({
             value={name}
             onChange={(e) => setName(e.target.value)}
             disabled={pending}
+            maxLength={MAX_NAME}
             autoComplete="nickname"
             className="input-pill disabled:opacity-60"
             style={{ fontSize: "16px" }}
@@ -91,7 +92,7 @@ export function RegisterScreen({
             e.preventDefault();
             onLogin();
           }}
-          className="self-center text-muted-foreground underline"
+          className="self-center py-2 text-muted-foreground underline"
           style={{ fontSize: "13px" }}
         >
           ログイン ID をお持ちの方
