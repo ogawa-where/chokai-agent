@@ -105,7 +105,7 @@ export function OnboardingScreen({
           type="button"
           onClick={onDone}
           disabled={pending}
-          className="self-center py-2 text-muted-foreground underline disabled:opacity-60"
+          className="self-center text-muted-foreground underline disabled:opacity-60"
           style={{ fontSize: "13px", minHeight: "44px" }}
         >
           あとで決める
