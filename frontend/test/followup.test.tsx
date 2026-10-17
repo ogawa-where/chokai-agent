@@ -453,7 +453,9 @@ describe("新しい相談の勧め（別の日。設計書 2026-10-17 §5.3）",
     fireEvent.click(screen.getByTestId("chat-send"));
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
     const block = await screen.findByTestId("plan-new-conversation");
-    fireEvent.click(within(block).getByRole("button", { name: "新しい相談を始める" }));
+    const button = within(block).getByRole("button", { name: "新しい相談を始める" });
+    expect(button).toHaveStyle({ minHeight: "44px" }); // 押しやすさ（タップ領域 44px）
+    fireEvent.click(button);
     await waitFor(() => expect(onConversation).toHaveBeenLastCalledWith(NEW_ID));
     expect(newConversation).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("chat-message-assistant")).not.toBeInTheDocument();

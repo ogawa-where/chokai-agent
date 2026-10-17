@@ -594,3 +594,43 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     assert p["suggest_new_conversation"] is True and p["date"] == DAY.isoformat()
     assert len(snaps()) == 1  # 変わっていないプランは保存しない
     assert asyncio.run(repos.list_messages(conv))[-1].meta["plan"] is False
+
+
+# --- Fix round 1: 別の日の勧めは明示の日付の語句（date_text）だけで出す ---------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("msg", ["明日は雨ですか？", "10月25日の駐車場は？"])
+async def test_date_words_without_date_text_are_a_question_not_another_day(store_mototaki, msg):
+    """表示中のプランがあり date_text の無い plan_day → 発話の日付の語句で組み直さず、勧めも出さない（質問のターン）。"""
+    st, p = _shown_turn()
+    t = turn()
+    llm = ScriptedChatModel(script=[Q_STEP, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER}])
+    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store_mototaki,
+                           plan_state=st, plan_payload=p, plan_turn=t)
+    assert "plan" not in kinds(events)
+    assert t.payloads == [] and t.question is True
+    assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
+    assert "別の日の相談" not in "".join(x["text"] for x in only(events, "token"))
+
+
+@pytest.mark.asyncio
+async def test_explicit_date_text_still_suggests_a_new_conversation(store):
+    st, p = _shown_turn()
+    step = {"tool_calls": [{"name": "plan_day", "id": "call_t", "args": {"date_text": "明日"}}]}
+    llm = ScriptedChatModel(script=[step, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": "明日はどう？"}], llm=llm, store=store,
+                           plan_state=st, plan_payload=p, plan_turn=turn())
+    (ev,) = only(events, "plan")
+    assert ev["suggest_new_conversation"] is True and ev["date"] == DAY.isoformat()
+
+
+def test_first_plan_still_reads_the_date_from_the_utterance():
+    """表示中のプランが無ければ、date_text が無くても発話の日付の語句で組む（今までどおり）。"""
+    import asyncio
+
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+
+    t = PlanTurn(user_text="10月18日に行きたい", now=NOW, weather=fair(DAY))
+    p = asyncio.run(run_plan_day(PlanDayArgs(), t))
+    assert p.date == DAY and not p.suggest_new_conversation

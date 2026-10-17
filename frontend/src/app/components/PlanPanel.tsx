@@ -800,7 +800,6 @@ function DayChecks({ items }: { items: Notice[] }) {
   );
 }
 
-/** 注記。地図の下の1行と同じ内容は重ねて出さない。 */
 /** 別の日の相談を新しい会話で始める勧め（設計書 2026-10-17 §5.3）。 */
 function NewConversationSuggest({ controls }: { controls: PlanControls }) {
   const { plan, busy, onNewConversation } = controls;
@@ -813,6 +812,7 @@ function NewConversationSuggest({ controls }: { controls: PlanControls }) {
       <button
         type="button"
         className="plan-action self-start"
+        style={{ minHeight: "44px" }}
         onClick={onNewConversation}
         disabled={busy}
       >
@@ -822,6 +822,7 @@ function NewConversationSuggest({ controls }: { controls: PlanControls }) {
   );
 }
 
+/** 注記。地図の下の1行と同じ内容は重ねて出さない。 */
 function Notes({ notes }: { notes: string[] }) {
   const rest = notes.filter((n) => !MAP_CAPTION.includes(n));
   if (rest.length === 0) return null;
