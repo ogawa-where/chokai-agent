@@ -865,7 +865,7 @@ def _time_placements(act: Activity, ctx: PlanContext) -> dict[tuple[int, int], l
     if not opts:
         if "GATE-DAY-3" in act.rule_ids:
             return Hit(R["GATE-DAY-3"], block=True)
-        return Hit(T["PLAN-HOURS-TIME"], block=True, what="所要時間が、プランの時間帯（9時〜夕方）に収まりません")
+        return Hit(T["PLAN-HOURS-TIME"], block=True, what="所要時間が、プランの時間帯（出発から終了まで）に収まりません")
     out: dict[tuple[int, int], list[Hit]] = {}
     first_fail: Hit | None = None
     for s, n in opts:

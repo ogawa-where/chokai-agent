@@ -15,7 +15,7 @@ from datetime import date as Date
 
 from app.schemas.plan import Dismissed, HistoryEntry, Interest, PlanAction, PlanState
 from app.usecases.planning.assemble import LIKED_MIN
-from app.usecases.planning.context import DAY_END_MAX, DAY_START, EFFORT_LABELS, SLOT_LABELS
+from app.usecases.planning.context import DAY_END_MAX, DAY_OVER_MARGIN_MIN, DAY_START, EFFORT_LABELS, SLOT_LABELS
 from app.usecases.planning.dates import hm, md_label, parse_date_text, parse_hm, sun_times
 
 # E3（eval/stage2・規則の模擬利用者 18型×365日）で {1,2,4} から決めた。往復数 1 は 1.31〜1.32、2 は 1.37〜1.38、
@@ -325,6 +325,8 @@ def _set_time(st: PlanState, res: ActionResult, key: str, value) -> None:
     sunset_capped = end_cap < DAY_END_MAX
     if key == "start_time":
         m = max(DAY_START, _parse_minutes(value))
+        if m > end_cap - DAY_OVER_MARGIN_MIN:
+            raise ActionError(f"出発が遅すぎます（終了 {hm(end_cap)} まで）")
         c.start_time.value, c.start_time.status = m, "confirmed"
         res.change_note = f"出発を{hm(m)}にしました"
         return
@@ -332,7 +334,10 @@ def _set_time(st: PlanState, res: ActionResult, key: str, value) -> None:
         c.end_time.value, c.end_time.status = None, "confirmed"
         res.change_note = f"終了を日の入り（{hm(end_cap)}）にしました" if sunset_capped else f"終了を{hm(end_cap)}にしました"
         return
-    m = min(end_cap, _parse_minutes(value))
+    m = _parse_minutes(value)
+    if m < DAY_START:
+        raise ActionError(f"終了が早すぎます（出発は {hm(DAY_START)} から）")
+    m = min(end_cap, m)
     c.end_time.value, c.end_time.status = m, "confirmed"
     sunset = sunset_capped and m == end_cap
     res.change_note = f"終了を{hm(m)}（日の入り）にしました" if sunset else f"終了を{hm(m)}にしました"

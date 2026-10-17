@@ -121,7 +121,8 @@ class PlanContext:
     @property
     def start(self) -> int:
         """組み始める時刻＝9:00・出発時刻・今（今日の計画）の遅い方（設計書 2026-10-17 §5.2）。"""
-        return max(DAY_START, self.start_time or DAY_START, self.earliest or 0)
+        start = DAY_START if self.start_time is None else self.start_time
+        return max(DAY_START, start, 0 if self.earliest is None else self.earliest)
 
     @property
     def end(self) -> int:
@@ -129,7 +130,8 @@ class PlanContext:
 
         出発より前になるとき（例: 今日 15:00 に終了 12:30）は出発と同じにする（枠はすべて長さ0）。
         """
-        return max(self.start, min(self.day_end, self.end_time or self.day_end))
+        end = self.day_end if self.end_time is None else min(self.day_end, self.end_time)
+        return max(self.start, end)
 
     @property
     def base_bounds(self) -> tuple[int, int, int, int]:
@@ -158,8 +160,11 @@ class PlanContext:
 
     @property
     def day_over(self) -> bool:
-        """今日の行程の時間が過ぎている（今から終わる時刻までが DAY_OVER_MARGIN_MIN 分より短い）。"""
-        return self.earliest is not None and self.earliest + DAY_OVER_MARGIN_MIN > self.end
+        """組める時間が無い（出発から終わる時刻までが DAY_OVER_MARGIN_MIN 分より短い。§5.2）。
+
+        どの日付でも判定する。今日の計画で今が遅い場合（出発＝今）はその一例で、先の日でも出発が遅すぎれば当たる。
+        """
+        return self.start + DAY_OVER_MARGIN_MIN > self.end
 
     def forecast(self, pref_code: str) -> DayForecast | None:
         if self.weather is None:
