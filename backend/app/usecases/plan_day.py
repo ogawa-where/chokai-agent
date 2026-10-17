@@ -796,7 +796,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             turn.question = True
             return shown
         if (shown.status == "ok" and args.date_text and asks_about_shown_plan(turn.user_text, now.date())
-                and not _DATE_PROPOSAL.search(normalize(turn.user_text))
+                and not _proposes_date(turn.user_text, now.date())
                 and _only_date_changed(args, prev, turn.user_text, now, data)):
             # 日付の語句のある質問（「明日も晴れますか」）で LLM が date_text を埋めても、日付の変更として
             # 組み直さない（固定・時刻を外さない）。日付のほかに何も変わらないときだけ。「明日はどう？」
@@ -838,7 +838,22 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
 
 
 # 日付の提案（「明日はどう？」「明日にできますか」「明日にして」）。質問の形でも日付の変更として組み直す
-_DATE_PROPOSAL = re.compile(r"どう|に(?:する|して|しよ|した|変え|かえ|でき|ずら)|で(?:お願い|いい|いけ|組)|がいい")
+_DATE_PROPOSAL = re.compile(
+    r"どう|変更|に(?:する|して|しよ|した|変え|かえ|でき|ずら)|で(?:お願い|いい|いけ|組)|でも(?:いい|いけ|大丈夫)|がいい"
+)
+# 日付の語句だけの問い（「日曜日は？」「明日なら？」）も日付の提案
+_BARE_DATE_TAIL = re.compile(r"日?(?:は|なら|では|だと|だったら)?")  # 「日曜」の後ろの「日」も許す
+
+
+def _proposes_date(user_text: str, today: Date) -> bool:
+    """発話が日付の提案か（「明日はどう？」「明日に変更できますか？」「日曜日は？」）。事実の問いは False。"""
+    t = normalize(user_text)
+    if _DATE_PROPOSAL.search(t):
+        return True
+    rest = t
+    for phrase, _ in find_date_phrases(user_text, today):
+        rest = rest.replace(normalize(phrase), "", 1)
+    return bool(t) and rest != t and _BARE_DATE_TAIL.fullmatch(rest) is not None
 
 
 def _only_date_changed(args: PlanDayArgs, prev: PlanState, user_text: str, now: datetime, data) -> bool:
