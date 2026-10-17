@@ -90,9 +90,12 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -
                 name, data = event["event"], event["data"]
                 try:
                     if name == "plan":
-                        snap = await conversations.record_plan(
-                            repos, prep, PlanPayload.model_validate(data), trigger="chat")
+                        plan_payload = PlanPayload.model_validate(data)
+                        snap = await conversations.record_plan(repos, prep, plan_payload, trigger="chat")
                         record.snapshot_id = snap.id
+                        # 保存時に立てた can_undo（§4.3 元に戻す）を付けて流す
+                        data = plan_payload.model_dump(mode="json")
+                        event = {**event, "data": data}
                     elif name == "done":
                         await conversations.record_answer(repos, prep, "".join(record.parts), record.meta(data))
                 except Exception:  # noqa: BLE001 - 保存の失敗は既存の error イベントで返す

@@ -449,11 +449,17 @@ export function ChatScreen({
 
   const handleUndo = useCallback(() => {
     if (pending) return;
-    void planner.undo().then((note) => {
-      if (note !== null && mountedRef.current) appendPlanNote(note);
-    });
+    void planner.undo().then(
+      (note) => {
+        if (note !== null && mountedRef.current) appendPlanNote(note);
+      },
+      // 401 は handlePlanAction と同じくログインへ戻す。
+      (e: unknown) => {
+        if (e instanceof AuthError && mountedRef.current) onAuthError?.();
+      },
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, planner.undo]);
+  }, [pending, planner.undo, onAuthError]);
 
   const closeOverlay = useCallback(() => setOverlayOpen(false), []);
   const plan = planner.plan;

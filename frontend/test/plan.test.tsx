@@ -19,6 +19,7 @@ import {
 } from "../src/app/components/PlanPanel";
 import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
 import { sendChatStream } from "../src/app/lib/chat-stream";
+import { AuthError } from "../src/app/lib/auth";
 import type { ConversationDetail } from "../src/app/lib/conversations";
 import {
   MAP_CAPTION,
@@ -515,10 +516,14 @@ describe("会話の画面とプラン", () => {
     expect(onSend.mock.calls[1]).toEqual(["ありがとう", expect.any(Object)]);
   });
 
-  it("元に戻すは計画3まで出さない（canUndo は常に false）", async () => {
+  it("元に戻すは plan.can_undo のときだけ出し、/plan に undo を送る（計画3 Task 1）", async () => {
     setDesktop(true);
-    const postPlanMock = vi.fn().mockResolvedValue(REMOVED);
+    const postPlanMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ...REMOVED, can_undo: true })
+      .mockResolvedValueOnce({ ...OK, can_undo: false, change_note: "1つ前のプランに戻しました" });
     await startPlan(OK, postPlanMock);
+    // 最初のプラン（can_undo が無い・false）は戻せない。
     expect(screen.queryByTestId("plan-undo")).toBeNull();
     fireEvent.click(
       within(screen.getByTestId("plan-panel")).getAllByRole("button", {
@@ -526,9 +531,38 @@ describe("会話の画面とプラン", () => {
       })[0],
     );
     fireEvent.click(screen.getByRole("button", { name: "行ったことがある" }));
-    await screen.findByTestId("chat-plan-note");
-    // 操作の後も戻すボタンは出ない。
+    fireEvent.click(await screen.findByTestId("plan-undo"));
+    expect(postPlanMock).toHaveBeenLastCalledWith(CONV_ID, { kind: "undo" });
+    await waitFor(() =>
+      expect(
+        screen.getAllByTestId("chat-plan-note").map((n) => n.textContent),
+      ).toContainEqual(expect.stringContaining("プランを更新しました：1つ前のプランに戻しました")),
+    );
+    // 戻した先が最初のプランなら、もう戻せない。
     expect(screen.queryByTestId("plan-undo")).toBeNull();
+  });
+
+  it("元に戻すが 401（AuthError）なら onAuthError を呼び、失敗の1行は出さない", async () => {
+    setDesktop(true);
+    const postPlanMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ...REMOVED, can_undo: true })
+      .mockRejectedValueOnce(new AuthError());
+    const onAuthError = vi.fn();
+    render(
+      <ChatScreen onSend={sendWithPlan(OK)} postPlan={postPlanMock} onAuthError={onAuthError} />,
+    );
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "今度の日曜、子どもと" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
+    fireEvent.click(
+      within(screen.getByTestId("plan-panel")).getAllByRole("button", { name: /を外す$/ })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: "行ったことがある" }));
+    fireEvent.click(await screen.findByTestId("plan-undo"));
+    await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
+    expect(postPlanMock).toHaveBeenLastCalledWith(CONV_ID, { kind: "undo" });
+    expect(screen.queryByText(/プランを更新できませんでした/)).not.toBeInTheDocument();
   });
 
   it("チップは /plan の chip を送る（/chat ではない）", async () => {

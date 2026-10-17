@@ -96,6 +96,8 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
     labels = data.tag_labels
     k = action.kind
 
+    if k == "undo":  # 元に戻すは usecase（conversations.apply_plan_action）が snapshot から組み直す（§4.3）
+        raise ActionError("元に戻すはここでは扱いません")
     if k == "recompute":
         _push_history(st, "recompute", None, None, None)
         return res
