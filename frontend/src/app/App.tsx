@@ -14,6 +14,7 @@
 // 使っている途中の 401（/chat・/plan・会話の読み込み・関心の送信）は /login へ戻し、
 // 「もう一度ログインしてください」を1回だけ出す。ログアウトはチャット画面の右上から。
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { ChatScreen } from "./components/ChatScreen";
 import { LoginIdScreen } from "./components/LoginIdScreen";
@@ -89,7 +90,10 @@ export default function App() {
     screen = (
       <RegisterScreen
         onRegistered={(u) => {
-          setUser(u);
+          // user を先に確定させてから画面を移る。navigate（useSyncExternalStore）の更新が
+          // setUser より先に描画されると、未ログインの判定で /login へ飛び、続けて / へ
+          // 進んで ID の画面を飛ばしてしまう（ブラウザで確認。計画2 Task 5）。
+          flushSync(() => setUser(u));
           navigate("/login-id");
         }}
         onLogin={() => navigate("/login")}
@@ -100,7 +104,7 @@ export default function App() {
       <LoginScreen
         notice={notice}
         onLoggedIn={(u) => {
-          setUser({ login_id: u.login_id, display_name: u.display_name });
+          flushSync(() => setUser({ login_id: u.login_id, display_name: u.display_name }));
           navigate("/");
         }}
         onRegister={() => navigate("/register")}
