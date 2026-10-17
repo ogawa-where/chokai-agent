@@ -21,7 +21,7 @@ HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
 
 .PHONY: help up down restart ps logs logs-vllm logs-backend logs-frontend build \
         doctor test test-backend test-frontend validate eval index \
-        dev-vllm dev-backend dev-frontend
+        dev-vllm dev-backend dev-frontend db-shell
 
 help: ## ターゲット一覧を表示する
 	@echo "鳥海国定公園 観光AIエージェント — make ターゲット"
@@ -105,7 +105,13 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 			echo "NG  使用中 → $$(ss -ltnpH 2>/dev/null | grep -E "[:.]$$p +" | head -1 | sed -E 's/.*users:\(\("([^"]+)".*/\1/')"; \
 		else echo "OK  空き"; fi; \
 	done
+	@printf '  %-52s ' "postgres (127.0.0.1:5433)"; \
+		if docker compose exec -T postgres pg_isready -U chokai -d chokai >/dev/null 2>&1; then echo "OK"; \
+		else echo "WARN 未起動（docker compose up -d postgres）"; fi
 	@echo "==> 診断おわり（NG が無ければ make up）"
+
+db-shell: ## postgres に psql で入る
+	$(COMPOSE) exec postgres psql -U chokai -d chokai
 
 # --- テスト・評価（ホストの venv で実行する） -------------------------------
 

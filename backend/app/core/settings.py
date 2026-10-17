@@ -135,6 +135,11 @@ class Settings(BaseSettings):
     # 会話の本文・IP・会話をまたぐ ID は書かない
     plan_log_path: Path | None = None
 
+    # --- 永続化（実地実験の設計書: docs/superpowers/specs/ の登録・保存の章。PostgreSQL） ---
+    # ホストから使う既定は compose の公開ポート 5433。compose 内の backend は DATABASE_URL で postgres:5432 に向ける
+    database_url: str = "postgresql+asyncpg://chokai:chokai@localhost:5433/chokai"
+    db_echo: bool = False
+
     # --- API（04編 §1・06編） ---
     max_request_messages: int = 40
     max_request_chars: int = 30000
