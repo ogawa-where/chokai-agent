@@ -8,6 +8,8 @@
    体験の valid_until が今日から60日以内に切れるものも警告（backend の /health の data と同じ考え方）
 5. ルート検索の出発点の候補（route_origins.json。設計書 2026-10-17 §6.3）：label が空でない・kind・
    site_id が site_geo.json にある・点が東北の範囲・直接の point に出典がある（backend の起動時の検査と同じ）
+6. 判定規則の英訳（text_en）と確認先の英語名（label_en）：英訳の what・do が空でない、原文の数（14時・2,236m・
+   11〜12月…）が英訳に全部ある。backend の起動時の検査と同じ関数（app.crud.activity_store.text_en_errors）を使う
 
 使い方: make validate   または   backend/.venv/bin/python tools/validate_data.py [--today YYYY-MM-DD]
 （jsonschema は backend の dev 依存。終了コード: 0=OK、1=エラーあり）
@@ -33,6 +35,8 @@ MASTERS = {  # ファイル: (スキーマ, 配列キー)
     "notices.json": ("notice_schema.json", "notices"),
 }
 ACTIVITIES = ("activities_seed.json", "activity_schema.json", "activities")
+sys.path.insert(0, str(ROOT.parent / "backend"))  # 英訳の検査は backend と同じ関数を使う（二重に持たない）
+from app.crud.activity_store import text_en_errors  # noqa: E402
 EXPIRY_WARN_DAYS = 60
 TOHOKU_LAT = (37.5, 41.5)
 TOHOKU_LON = (138.5, 142.5)
@@ -96,6 +100,10 @@ def check_activities(today: str, errors: list[str], warnings: list[str]) -> int:
     for r in load("gate_rules.json")["rules"]:
         if r.get("check_link_id") and r["check_link_id"] not in link_ids:
             errors.append(f"gate_rules.json {r['id']}: check_link_id {r['check_link_id']} が check_links.json に無い")
+        errors.extend(f"gate_rules.json {e.removeprefix('gate_rules ')}" for e in text_en_errors(r))
+    for link in load("check_links.json")["links"]:
+        if "label_en" in link and not (isinstance(link["label_en"], str) and link["label_en"].strip()):
+            errors.append(f"check_links.json {link['id']}: label_en が空")
     for svc in load("access_services.json")["services"]:
         for s_id in svc.get("serves_site_ids") or []:
             if s_id not in geo_sites:

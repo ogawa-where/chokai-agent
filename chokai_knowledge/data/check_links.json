@@ -16,6 +16,7 @@
     {
       "id": "kumadas",
       "label": "クマ出没情報（クマダス・秋田県）",
+      "label_en": "Bear sighting information (Kumadas, Akita Prefecture)",
       "url": "https://kumadas.net/",
       "org": "秋田県",
       "kind": "bear",
@@ -26,6 +27,7 @@
     {
       "id": "akita_bear",
       "label": "ツキノワグマ情報（出没警報・注意報、秋田県）",
+      "label_en": "Asian black bear information (sighting warnings and advisories, Akita Prefecture)",
       "url": "https://www.pref.akita.lg.jp/pages/archive/23295",
       "org": "秋田県",
       "kind": "bear",
@@ -36,6 +38,7 @@
     {
       "id": "yamagata_bear",
       "label": "クマに関する情報（山形県）",
+      "label_en": "Bear information (Yamagata Prefecture)",
       "url": "https://www.pref.yamagata.jp/050011/kurashi/shizen/seibutsu/about_kuma/kuma/index.html",
       "org": "山形県",
       "kind": "bear",
@@ -46,6 +49,7 @@
     {
       "id": "jma_volcano_chokai",
       "label": "鳥海山の火山活動解説資料・噴火警戒レベル（気象庁）",
+      "label_en": "Mt. Chokai volcanic activity reports and volcanic alert level (Japan Meteorological Agency)",
       "url": "https://www.data.jma.go.jp/vois/data/report/activity_info/209.html",
       "org": "気象庁",
       "kind": "volcano",
@@ -56,6 +60,7 @@
     {
       "id": "jma_volcano_chokai_index",
       "label": "鳥海山（気象庁 火山の紹介ページ）",
+      "label_en": "Mt. Chokai (Japan Meteorological Agency volcano page)",
       "url": "https://www.data.jma.go.jp/vois/data/sendai/209_Chokaisan/209_index.html",
       "org": "気象庁",
       "kind": "volcano",
@@ -66,6 +71,7 @@
     {
       "id": "jma_warning",
       "label": "気象警報・注意報（気象庁）",
+      "label_en": "Weather warnings and advisories (Japan Meteorological Agency)",
       "url": "https://www.jma.go.jp/bosai/warning/",
       "org": "気象庁",
       "kind": "weather",
@@ -76,6 +82,7 @@
     {
       "id": "jma_warning_akita",
       "label": "気象警報・注意報 秋田県（気象庁）",
+      "label_en": "Weather warnings and advisories for Akita Prefecture (Japan Meteorological Agency)",
       "url": "https://www.jma.go.jp/bosai/warning/#area_type=offices&area_code=050000",
       "org": "気象庁",
       "kind": "weather",
@@ -86,6 +93,7 @@
     {
       "id": "jma_warning_yamagata",
       "label": "気象警報・注意報 山形県（気象庁）",
+      "label_en": "Weather warnings and advisories for Yamagata Prefecture (Japan Meteorological Agency)",
       "url": "https://www.jma.go.jp/bosai/warning/#area_type=offices&area_code=060000",
       "org": "気象庁",
       "kind": "weather",
@@ -96,6 +104,7 @@
     {
       "id": "jma_forecast_akita",
       "label": "天気予報 秋田県（気象庁）",
+      "label_en": "Weather forecast for Akita Prefecture (Japan Meteorological Agency)",
       "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=050000",
       "org": "気象庁",
       "kind": "weather",
@@ -106,6 +115,7 @@
     {
       "id": "jma_forecast_yamagata",
       "label": "天気予報 山形県（気象庁）",
+      "label_en": "Weather forecast for Yamagata Prefecture (Japan Meteorological Agency)",
       "url": "https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=060000",
       "org": "気象庁",
       "kind": "weather",
@@ -116,6 +126,7 @@
     {
       "id": "akita_road",
       "label": "あきたのみち情報（秋田県の道路情報）",
+      "label_en": "Akita no Michi road information (Akita Prefecture)",
       "url": "http://road.pref.akita.lg.jp/",
       "org": "秋田県",
       "kind": "road",
@@ -126,6 +137,7 @@
     {
       "id": "yamagata_road",
       "label": "山形県 道路情報（通行規制）",
+      "label_en": "Yamagata Prefecture road information (traffic restrictions)",
       "url": "https://www.pref.yamagata.jp/doro/",
       "org": "山形県",
       "kind": "road",
@@ -136,6 +148,7 @@
     {
       "id": "yamagata_road_board",
       "label": "山形県道路情報掲示板",
+      "label_en": "Yamagata Prefecture road information board",
       "url": "http://www2.yta.or.jp/road-info/",
       "org": "山形県",
       "kind": "road",
@@ -146,6 +159,7 @@
     {
       "id": "blueline",
       "label": "鳥海ブルーライン（遊佐鳥海観光協会）",
+      "label_en": "Chokai Blue Line (Yuza Chokai Tourism Association)",
       "url": "https://www.yuzachokai.jp/spot/blueline/",
       "org": "遊佐鳥海観光協会",
       "kind": "road",
@@ -156,6 +170,7 @@
     {
       "id": "blueline_nikaho_night",
       "label": "鳥海ブルーラインの夜間通行止め（にかほ市）",
+      "label_en": "Chokai Blue Line night closures (Nikaho City)",
       "url": "https://www.city.nikaho.akita.jp/soshikikarasagasu/kankoka/gyomuannai/2/1/6228.html",
       "org": "にかほ市",
       "kind": "road",
@@ -166,6 +181,7 @@
     {
       "id": "tobishima_ferry",
       "label": "定期船「とびしま」（酒田市定期航路事業所）",
+      "label_en": "Regular ferry \"Tobishima\" (Sakata City Regular Ferry Office)",
       "url": "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/index.html",
       "org": "酒田市",
       "kind": "ferry",
@@ -176,6 +192,7 @@
     {
       "id": "sakata_kanko",
       "label": "酒田観光物産協会（飛島航路の当日運航状況も掲載）",
+      "label_en": "Sakata Tourism and Products Association (also posts the day's Tobishima ferry status)",
       "url": "https://sakata-kankou.com/",
       "org": "酒田観光物産協会",
       "kind": "ferry",
@@ -186,6 +203,7 @@
     {
       "id": "tozan_akita",
       "label": "安全登山情報・登山届（秋田県警察）",
+      "label_en": "Safe climbing information and climbing plans (Akita Prefectural Police)",
       "url": "https://www.police.pref.akita.lg.jp/kenkei/news/tozantodoke",
       "org": "秋田県警察",
       "kind": "tozan",
@@ -196,6 +214,7 @@
     {
       "id": "tozan_akita_eshinsei",
       "label": "登山計画書の電子申請（秋田県 Graffer スマート申請）",
+      "label_en": "Online submission of climbing plans (Akita Prefecture, Graffer Smart Application)",
       "url": "https://ttzk.graffer.jp/pref-akita/smart-apply/apply-procedure-alias/tozankeikakusyo",
       "org": "秋田県",
       "kind": "tozan",
@@ -206,6 +225,7 @@
     {
       "id": "tozan_yamagata",
       "label": "登山届について（山形県警察）",
+      "label_en": "About climbing plans (Yamagata Prefectural Police)",
       "url": "https://www.pref.yamagata.jp/800053/kensei/police/procedures/tozan-todoke.html",
       "org": "山形県警察",
       "kind": "tozan",
@@ -216,6 +236,7 @@
     {
       "id": "tozan_yamagata_yamagatayama",
       "label": "やまがた山「登山届」フォーム",
+      "label_en": "Yamagata-yama climbing plan form",
       "url": "https://yamagatayama.com/notification/",
       "org": "山形県",
       "kind": "tozan",
@@ -226,6 +247,7 @@
     {
       "id": "yamap",
       "label": "YAMAP（登山計画・登山届）",
+      "label_en": "YAMAP (climbing plans and climbing notifications)",
       "url": "https://yamap.com/",
       "org": "株式会社ヤマップ",
       "kind": "tozan",
@@ -236,6 +258,7 @@
     {
       "id": "nikaho_kanko",
       "label": "にかほ市観光協会",
+      "label_en": "Nikaho City Tourism Association",
       "url": "https://nikaho-kanko.jp/",
       "org": "にかほ市観光協会",
       "kind": "park",
@@ -246,6 +269,7 @@
     {
       "id": "yuza_kanko",
       "label": "遊佐鳥海観光協会",
+      "label_en": "Yuza Chokai Tourism Association",
       "url": "https://www.yuzachokai.jp/",
       "org": "遊佐鳥海観光協会",
       "kind": "park",
@@ -256,6 +280,7 @@
     {
       "id": "yurihonjo_kanko",
       "label": "由利本荘市観光協会",
+      "label_en": "Yurihonjo City Tourism Association",
       "url": "https://yurihonjo-kanko.jp/",
       "org": "由利本荘市観光協会",
       "kind": "park",
@@ -266,6 +291,7 @@
     {
       "id": "chokai_geopark",
       "label": "鳥海山・飛島ジオパーク",
+      "label_en": "Mt. Chokai & Tobishima Island Geopark",
       "url": "https://chokaitobishima.com/",
       "org": "鳥海山・飛島ジオパーク推進協議会",
       "kind": "park",
@@ -276,6 +302,7 @@
     {
       "id": "yuza_shared_taxi",
       "label": "鳥海山乗合タクシー（遊佐鳥海観光協会）",
+      "label_en": "Chokaisan shared taxi (Yuza Chokai Tourism Association)",
       "url": "https://www.yuzachokai.jp/spot/taxy/",
       "org": "遊佐鳥海観光協会",
       "kind": "other",
@@ -286,6 +313,7 @@
     {
       "id": "kisakata_goudo_blueliner",
       "label": "乗合登山バス 鳥海ブルーライナー（象潟合同交通）",
+      "label_en": "Shared climbing bus \"Chokai Blue Liner\" (Kisakata Godo Kotsu)",
       "url": "https://www.kisakata-goudo.com/kanko/blue-liner/",
       "org": "株式会社象潟合同交通",
       "kind": "other",
@@ -296,6 +324,7 @@
     {
       "id": "kisakata_goudo_taxi",
       "label": "乗合タクシー（象潟合同交通）",
+      "label_en": "Shared taxi (Kisakata Godo Kotsu)",
       "url": "https://www.kisakata-goudo.com/kanko/",
       "org": "株式会社象潟合同交通",
       "kind": "other",
@@ -306,6 +335,7 @@
     {
       "id": "kuwanokidai_shuttle",
       "label": "桑ノ木台湿原（シャトルバス、由利本荘市観光協会）",
+      "label_en": "Kuwanokidai Wetland (shuttle bus, Yurihonjo City Tourism Association)",
       "url": "https://yurihonjo-kanko.jp/special/kuwanokidai/",
       "org": "由利本荘市観光協会",
       "kind": "other",
@@ -316,6 +346,7 @@
     {
       "id": "haraigawa_hut_calendar",
       "label": "祓川ヒュッテ 令和8年 宿直カレンダー（由利本荘市）",
+      "label_en": "Haraigawa Hut caretaker duty calendar for Reiwa 8 (2026) (Yurihonjo City)",
       "url": "https://www.city.yurihonjo.lg.jp/_res/projects/default_project/_page_/001/003/971/2026haraikawacalendar.pdf",
       "org": "由利本荘市",
       "kind": "other",
