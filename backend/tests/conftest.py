@@ -123,15 +123,18 @@ async def pg_repos(db_url):
 async def pg_repos_committing(db_url):
     """本当に commit する PgRepos（同時実行のテスト用。1接続の巻き戻しでは並行トランザクションを作れない）。
 
-    終わったら全表を空にする（テスト用 DB 専用なので消してよい）。
+    終わったら全表を空にする。消してよいのはテスト用 DB だけなので、DB 名が _test で終わらなければ skip。
     """
-    from sqlalchemy import text
+    from sqlalchemy import make_url, text
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from app.crud.db import make_engine
     from app.crud.models import Base
     from app.crud.repos_pg import PgRepos
 
+    name = make_url(db_url).database or ""
+    if not name.endswith("_test"):
+        pytest.skip(f"{DB_URL_ENV} の DB 名 {name!r} が _test で終わらない（全表を TRUNCATE するため拒否）")
     engine = make_engine(db_url)
     try:
         yield PgRepos(async_sessionmaker(engine, expire_on_commit=False))

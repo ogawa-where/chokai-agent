@@ -1,7 +1,7 @@
 """Repos の in-memory 実装（テスト・DB なしの起動用。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
 
 dict と連番で持つ。プロセスを閉じると消える。期限切れの判定はここではしない（セッションは持つだけ）。
-PgRepos と同じく、login_id の重複は ValueError、返す dict（meta・payload・state・action）は毎回の複製。
+PgRepos と同じく、login_id の重複と削除していない登録の内容（ハッシュ）の重複は ValueError、返す dict（meta・payload・state・action）は毎回の複製。
 """
 from __future__ import annotations
 
@@ -178,6 +178,8 @@ class MemoryRepos:
     async def save_plan(
         self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
     ) -> SavedPlanRow:
+        if await self.find_saved_by_hash(user_id, content_hash) is not None:
+            raise ValueError(f"同じ内容のプランが登録済み: {content_hash}")
         row = SavedPlanRow(
             self._id("saved"), user_id, conversation_id, snapshot_id, _now(), title, None,
             content_hash,
