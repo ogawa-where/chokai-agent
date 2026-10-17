@@ -132,8 +132,8 @@ def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None
 
 
 def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
-         action: PlanAction | None = None, data: PlanningData | None = None) -> PlanPayload:
-    """状態（と操作）からプランを組む。"""
+         action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
+    """状態（と操作）からプランを組む。lang は出力の文（規則の文・確認先）の言語だけを選ぶ（判定には使わない）。"""
     data = data or get_planning_data()
     now = now.astimezone(JST)
     today = now.date()
@@ -202,13 +202,13 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
 
     slots, checks, excluded = [], [], []
     if res.plan is not None:
-        slots = render.build_slots(res, ctx)
+        slots = render.build_slots(res, ctx, lang)
         lifted = render.lift_common(slots)
-        checks = render.day_checks(res, ctx, slots, lifted)
+        checks = render.day_checks(res, ctx, slots, lifted, lang)
         placed = {s.activity_id for s in slots if s.activity_id}
-        excluded = render.build_excluded(res, ctx, placed)
+        excluded = render.build_excluded(res, ctx, placed, lang)
     else:
-        excluded = render.build_excluded(res, ctx, set())
+        excluded = render.build_excluded(res, ctx, set(), lang)
     weather_sum = render.weather_summary(res, ctx)
     mode = res.plan.mode if res.plan else "fair"
     return PlanPayload(
@@ -221,10 +221,10 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
 
 
 async def build_plan(state: PlanState, action: PlanAction | None = None, *, now: datetime | None = None,
-                     settings: Settings | None = None) -> PlanPayload:
+                     settings: Settings | None = None, lang: str = "ja") -> PlanPayload:
     """気象庁の取得（キャッシュつき・例外を投げない）を挟んでプランを組む。"""
     s = settings or get_settings()
     now = now or datetime.now(JST)
     weather = await fetch_weather_context(settings=s)
     data = get_planning_data(s)
-    return attach_dismissed(plan(state, now, weather, action, data=data), data)
+    return attach_dismissed(plan(state, now, weather, action, data=data, lang=lang), data)

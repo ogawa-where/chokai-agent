@@ -7,9 +7,10 @@
 """
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
-from app.crud.activity_store import PREF_KEY, Activity
+from app.crud.activity_store import PREF_KEY, Activity, Rule
 from app.schemas.plan import (
     Alternative,
     Area,
@@ -54,20 +55,51 @@ MAPS_URL = "https://www.google.com/maps/search/?api=1&query={lat},{lon}"
 # ---------------------------------------------------------------------------
 
 
-def _link(ctx: PlanContext, link_id: str | None) -> Link | None:
+_EN_PAREN = re.compile(r"\s*\([^)]*\)")
+
+
+def _en_words(s: str) -> str:
+    """英文の照合用の形（括弧の注記・please・句読点を落とし、小文字の語の並び）。"""
+    s = re.sub(r"\bplease\b", " ", _EN_PAREN.sub("", s).lower())
+    return " " + " ".join(re.findall(r"[a-z0-9]+", s)) + " "
+
+
+def rule_text(rule: Rule, lang: str = "ja") -> tuple[str, str, str]:
+    """規則の文 (what, do, why)。lang="en" で英訳（text_en）があれば英語、無ければ日本語のまま（空にしない）。
+
+    英語の do が what にすでに含まれる（旧 EN_LEADS の規則は what に指示まで入っている）ときは do を出さない。
+    """
+    en = rule.text_en if lang == "en" else None
+    if not en:
+        return rule.what, rule.do, rule.why
+    what = en.get("what") or rule.what
+    do = en.get("do") or rule.do
+    why = en.get("why") or rule.why
+    if en.get("what") and en.get("do") and _en_words(do).strip() and _en_words(do) in _en_words(what):
+        do = ""
+    return what, do, why
+
+
+def _link(ctx: PlanContext, link_id: str | None, lang: str = "ja") -> Link | None:
     l = ctx.data.links.get(link_id or "")
-    return Link(label=l["label"], url=l["url"]) if l else None
+    if not l:
+        return None
+    label = l.get("label_en") if lang == "en" and l.get("label_en") else l["label"]
+    return Link(label=label, url=l["url"])
 
 
-def notice_of(h: Hit, ctx: PlanContext, act: Activity | None) -> Notice:
+def notice_of(h: Hit, ctx: PlanContext, act: Activity | None, lang: str = "ja") -> Notice:
     r = h.rule
     link_id = h.link_id or r.check_link_id
     by_pref = r.params.get("check_link_ids_by_pref") if r.params else None
     if by_pref and act is not None:
         link_id = by_pref.get(PREF_KEY.get(ctx.data.site_of(act).prefecture, ""), link_id)
+    # 判定が組み立てた文（h.what など）は日本語のまま。規則の文だけ lang で選ぶ
+    what, do, why = rule_text(r, lang)
     return Notice(
-        rule_id=r.id, level=r.level, what=h.text_what, do=h.do if h.do is not None else r.do,
-        why=h.why if h.why is not None else r.why, link=_link(ctx, link_id),
+        rule_id=r.id, level=r.level, what=h.what if h.what is not None else what,
+        do=h.do if h.do is not None else do,
+        why=h.why if h.why is not None else why, link=_link(ctx, link_id, lang),
     )
 
 
@@ -157,7 +189,7 @@ def duration_label(a: Activity) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _tozan(a: Activity, ctx: PlanContext) -> Tozan | None:
+def _tozan(a: Activity, ctx: PlanContext, lang: str = "ja") -> Tozan | None:
     if not a.climbing_notification:
         return None
     pref = PREF_KEY.get(ctx.data.site_of(a).prefecture, "")
@@ -165,7 +197,7 @@ def _tozan(a: Activity, ctx: PlanContext) -> Tozan | None:
     ids = [i for p in ("akita", "yamagata") if p in prefs for i in (f"tozan_{p}",)]
     ids += ["tozan_akita_eshinsei"] if "akita" in prefs else []
     ids += ["yamap"]
-    return Tozan(required=True, links=[l for i in ids if (l := _link(ctx, i))], note=TOZAN_NOTE)
+    return Tozan(required=True, links=[l for i in ids if (l := _link(ctx, i, lang))], note=TOZAN_NOTE)
 
 
 def _source_links(a: Activity) -> list[Link]:
@@ -179,7 +211,7 @@ def _source_links(a: Activity) -> list[Link]:
     return out
 
 
-def build_slots(res: AssembleResult, ctx: PlanContext) -> list[Slot]:
+def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[Slot]:
     plan = res.plan
     bounds = ctx.bounds
     slots: list[Slot] = []
@@ -203,8 +235,8 @@ def build_slots(res: AssembleResult, ctx: PlanContext) -> list[Slot]:
         site = ctx.data.site_of(a)
         reason = reason_for(it, ctx, plan.mode, allow_variety=not variety_used)
         variety_used = variety_used or reason.code == "variety"
-        notices = merge_notices([notice_of(h, ctx, a) for h in it.hits])
-        access = [notice_of(h, ctx, a) for h in it.access]
+        notices = merge_notices([notice_of(h, ctx, a, lang) for h in it.hits])
+        access = [notice_of(h, ctx, a, lang) for h in it.access]
         verdict = "check" if any(n.level in ("stop", "caution") for n in notices) or any(
             h.rule.id in ("PLAN-TAXI", "PLAN-ACCESS-DAYS") for h in it.access) else "ok"
         slots.append(Slot(
@@ -213,7 +245,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext) -> list[Slot]:
             title=a.title, duration_label=duration_label(a), interest_label=ctx.data.tag_labels[a.primary_tag],
             reason=reason, verdict=verdict, pinned=it.pinned, notices=notices,
             access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.name),
-            maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=_source_links(a), tozan=_tozan(a, ctx),
+            maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=_source_links(a), tozan=_tozan(a, ctx, lang),
         ))
     _mark_short_slots(plan.items, slots, bounds)
     return slots
@@ -279,13 +311,14 @@ def lift_common(slots: list[Slot]) -> list[Notice]:
     return list(lifted.values())
 
 
-def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted: list[Notice]) -> list[Notice]:
+def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted: list[Notice],
+               lang: str = "ja") -> list[Notice]:
     acts = [ctx.data.activities[s.activity_id] for s in slots if s.kind == "activity"]
     prefs = sorted({PREF_KEY.get(ctx.data.site_of(a).prefecture, "") for a in acts} - {""})
     out: list[Notice] = []
 
     def add(rule_id: str, link_id: str | None = None) -> None:
-        out.append(notice_of(Hit(T[rule_id], link_id=link_id), ctx, None))
+        out.append(notice_of(Hit(T[rule_id], link_id=link_id), ctx, None, lang))
 
     outdoor_nature = [a for a in acts if a.indoor_outdoor != "indoor" and
                       ctx.data.site_of(a).zone in ("foothill", "mountain", "summit")]
@@ -302,7 +335,7 @@ def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted:
     return merge_notices(lifted) + out
 
 
-def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str]) -> list[Excluded]:
+def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang: str = "ja") -> list[Excluded]:
     """入れなかった体験（判定で除外したもの）を、嗜好の点の高い順に最大5件。"""
     evals = res.evals
     focus = set(res.search_areas) if res.search_areas and set(res.search_areas) != set(ctx.data.areas) else set()
@@ -321,9 +354,13 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str]) -> l
     for _, _, aid, ev in rows[:5]:
         a = ev.act
         h = ev.block
-        text = h.text_what
-        if h.why if h.why is not None else h.rule.why:
-            text = f"{text}。{h.why if h.why is not None else h.rule.why}"
+        r_what, _, r_why = rule_text(h.rule, lang)
+        text = h.what if h.what is not None else r_what
+        why = h.why if h.why is not None else r_why
+        if why:
+            # 英語の文（英訳の what）のあとは空白で続ける。日本語の文のあとは「。」
+            en_what = h.what is None and r_what != h.rule.what
+            text = f"{text} {why}" if en_what else f"{text}。{why}"
         alts = []
         for alt in a.raw.get("alternatives") or []:
             alt_id = alt.get("activity_id")
