@@ -1,0 +1,268 @@
+"""出発・終了時刻（設計書 2026-10-17 §5.2）: 枠の境目・検査・条件の操作・前提の1行。
+
+出発は 9:00 以後、終了は 17:00 と日の入りの早い方まで。今日の計画で出発が今より前なら今から。
+PlanContext.bounds が枠の境目の唯一の出所で、verify もそれを読む。
+"""
+from __future__ import annotations
+
+from datetime import date as Date
+from datetime import datetime
+
+import pytest
+
+from app.crud.activity_store import get_planning_data
+from app.schemas.plan import PlanAction
+from app.usecases.planning.assemble import Assembled, Item
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.dates import JST, sun_times
+from app.usecases.planning.engine import plan
+from app.usecases.planning.preferences import ActionError, ActionResult, _set_condition
+from app.usecases.planning.render import assumptions
+from app.usecases.planning.verify import verify_payload, verify_plan
+from planning_fakes import NOW, fair, state
+from test_planning_invariants import _Plan
+
+DAY = Date(2026, 10, 18)  # 日の入り 16:58（10月中旬。17:00 より早いので終了の上限は日の入り）
+SUNSET = sun_times(DAY).sunset
+SUNSET_HM = "16:58"
+DAY_1703 = Date(2026, 10, 15)  # 日の入り 17:03 → 上限は 17:00（17:00 と日の入りの早い方）
+
+
+def _hm(s: str) -> int:
+    h, m = s.split(":")
+    return int(h) * 60 + int(m)
+
+
+def _ctx(st, now=NOW):
+    return PlanContext.build(get_planning_data(), st, now, fair(st.conditions.visit_date.value, now=now))
+
+
+def test_sunset_of_the_fixture_days():
+    assert SUNSET == 16 * 60 + 58
+    assert sun_times(DAY_1703).sunset == 17 * 60 + 3
+
+
+# ---------------------------------------------------------------------------
+# 枠の境目（bounds）・長さ0の枠（passed）
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("start,end,bounds,passed", [
+    (None, None, (540, 720, 780, SUNSET), set()),
+    (780, None, (780, 780, 780, SUNSET), {0, 1}),
+    (840, None, (840, 840, 840, SUNSET), {0, 1}),
+    (750, None, (750, 750, 780, SUNSET), {0}),
+    (600, 900, (600, 720, 780, 900), set()),
+    (540, 780, (540, 720, 780, 780), {2}),
+    (540, 750, (540, 720, 720, 720), {1, 2}),
+    (None, 18 * 60, (540, 720, 780, SUNSET), set()),  # 日の入りを超えない
+    (8 * 60, None, (540, 720, 780, SUNSET), set()),  # 9:00 より前は 9:00
+])
+def test_bounds_table(start, end, bounds, passed):
+    kw = {}
+    if start is not None:
+        kw["start_time"] = start
+    if end is not None:
+        kw["end_time"] = end
+    ctx = _ctx(state(DAY, **kw))
+    assert ctx.bounds == bounds
+    assert ctx.passed == frozenset(passed)
+    assert not ctx.day_over
+
+
+def test_bounds_compose_with_earliest_today():
+    """今日の計画: 出発 = max(9:00, 出発時刻, 今)。"""
+    now = datetime(2026, 10, 18, 11, 5, tzinfo=JST)  # 今 → 11:10
+    assert _ctx(state(DAY, start_time=600), now).bounds == (670, 720, 780, SUNSET)
+    assert _ctx(state(DAY, start_time=840), now).bounds == (840, 840, 840, SUNSET)
+    assert _ctx(state(DAY), now).bounds == (670, 720, 780, SUNSET)
+    now = datetime(2026, 10, 18, 12, 30, tzinfo=JST)
+    ctx = _ctx(state(DAY), now)
+    assert ctx.bounds == (750, 750, 780, SUNSET) and ctx.passed == frozenset({0})
+
+
+def test_end_before_start_today_is_day_over():
+    """終了 12:30 指定で今日の今が 15:00 → 終了 = 出発（すべての枠が長さ0）、今日の行程は終わり。"""
+    now = datetime(2026, 10, 18, 15, 0, tzinfo=JST)
+    st = state(DAY, end_time=750)
+    ctx = _ctx(st, now)
+    assert ctx.bounds == (900, 900, 900, 900)
+    assert ctx.passed == frozenset({0, 1, 2})
+    assert ctx.day_over
+    p = plan(st, now, fair(DAY, now=now))
+    assert p.status == "day_over" and not p.slots
+
+
+# ---------------------------------------------------------------------------
+# Review Focus 1–3
+# ---------------------------------------------------------------------------
+
+
+def test_focus1_start_before_now_today_starts_now():
+    """「14時に出る」で今日の今が 15時 → 出発は今。注記「出発を今の時刻にしました」。"""
+    now = datetime(2026, 10, 18, 15, 0, tzinfo=JST)
+    w = fair(DAY, now=now)
+    p = plan(state(DAY), now, w, PlanAction(kind="set_condition", key="start_time", value="14:00"))
+    assert p.status == "ok"
+    assert p.plan_state.conditions.start_time.value == 840
+    ctx = PlanContext.build(get_planning_data(), p.plan_state, now, w)
+    assert ctx.bounds[0] == 900
+    assert "出発を今の時刻にしました" in p.notes
+    assert all(_hm(s.start) >= 900 for s in p.slots)
+    assert not verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx)
+
+
+def test_no_now_note_when_start_is_after_now():
+    now = datetime(2026, 10, 18, 10, 0, tzinfo=JST)
+    p = plan(state(DAY, start_time=840), now, fair(DAY, now=now))
+    assert "出発を今の時刻にしました" not in p.notes
+
+
+def test_focus2_end_after_sunset_is_capped():
+    """「夕方まで」が 18:00 に解けても、終了は日の入り（16:58。10月中旬）。"""
+    st = state(DAY)
+    res = _set_condition(st, ActionResult(state=st), "end_time", "18:00", NOW.date())
+    assert st.conditions.end_time.value == SUNSET
+    assert st.conditions.end_time.status == "confirmed"
+    assert res.change_note == f"終了を{SUNSET_HM}（日の入り）にしました"
+    assert _ctx(st).bounds[3] == SUNSET
+    p = plan(st, NOW, fair(DAY))
+    assert all(_hm(s.end) <= SUNSET for s in p.slots)
+
+
+def test_end_capped_at_17_when_sunset_is_later():
+    """日の入り 17:03 の日は、18:00 を頼まれても 17:00（17:00 と日の入りの早い方）。"""
+    st, res = _set("end_time", "18:00", day=DAY_1703)
+    assert st.conditions.end_time.value == 17 * 60
+    assert res.change_note == "終了を17:00にしました"
+    assert _ctx(st).bounds[3] == 17 * 60
+    rows = assumptions(state(DAY_1703), NOW.date(), get_planning_data())
+    assert _row(rows, "end_time").value_label == "17:00まで"
+
+
+def test_focus3_end_1230_is_morning_only_without_violation():
+    """終了 12:30 → 午後なし・昼なし、午前だけ。verify は違反にしない。"""
+    st = state(DAY, end_time=750)
+    w = fair(DAY)
+    p = plan(st, NOW, w)
+    assert p.status == "ok"
+    assert p.slots and {s.slot for s in p.slots} == {"morning"}
+    assert any(s.kind == "activity" for s in p.slots)
+    assert all(_hm(s.end) <= 720 for s in p.slots)
+    ctx = PlanContext.build(get_planning_data(), p.plan_state, NOW, w)
+    assert verify_plan(_Plan(p, ctx), ctx) == []
+    assert verify_payload(p, ctx) == []
+
+
+def test_start_13_is_afternoon_only():
+    st = state(DAY, start_time=780)
+    w = fair(DAY)
+    p = plan(st, NOW, w)
+    assert {s.slot for s in p.slots} == {"afternoon"}
+    ctx = PlanContext.build(get_planning_data(), p.plan_state, NOW, w)
+    assert verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx) == []
+
+
+# ---------------------------------------------------------------------------
+# verify: 長さ0の枠に置いたら違反
+# ---------------------------------------------------------------------------
+
+
+def test_verify_flags_item_in_zero_length_slot():
+    ctx = _ctx(state(DAY, end_time=750))  # 昼・午後は長さ0
+    bad = Assembled(area="chokai", mode="fair", items=[Item(start=0, span=1), Item(start=1, span=1)],
+                    total=0.0, free_slots=2)
+    v = verify_plan(bad, ctx)
+    assert any("長さ0の枠1" in x for x in v), v
+
+
+def test_verify_has_no_end_before_13_violation():
+    ctx = _ctx(state(DAY, end_time=780))
+    ok = Assembled(area="chokai", mode="fair", items=[Item(start=0, span=1), Item(start=1, span=1)],
+                   total=0.0, free_slots=2)
+    assert verify_plan(ok, ctx) == []
+
+
+# ---------------------------------------------------------------------------
+# _set_condition（start_time / end_time）
+# ---------------------------------------------------------------------------
+
+
+def _set(key, value, day=DAY):
+    st = state(day)
+    res = _set_condition(st, ActionResult(state=st), key, value, NOW.date())
+    return st, res
+
+
+def test_set_start_time_hm_and_minutes():
+    st, res = _set("start_time", "14:00")
+    assert (st.conditions.start_time.value, st.conditions.start_time.status) == (840, "confirmed")
+    assert res.change_note == "出発を14:00にしました"
+    st, res = _set("start_time", 600)
+    assert st.conditions.start_time.value == 600 and res.change_note == "出発を10:00にしました"
+
+
+def test_set_start_time_before_nine_is_nine():
+    st, res = _set("start_time", "7:30")
+    assert st.conditions.start_time.value == 540
+    assert res.change_note == "出発を9:00にしました"
+
+
+def test_set_end_time():
+    st, res = _set("end_time", "15:00")
+    assert st.conditions.end_time.value == 900
+    assert res.change_note == "終了を15:00にしました"
+
+
+def test_set_end_time_sunset_option():
+    st, res = _set("end_time", "sunset")
+    assert (st.conditions.end_time.value, st.conditions.end_time.status) == (None, "confirmed")
+    assert res.change_note == f"終了を日の入り（{SUNSET_HM}）にしました"
+
+
+def test_set_end_time_without_date_caps_at_17():
+    st, res = _set("end_time", "19:00", day=None)
+    assert st.conditions.end_time.value == 17 * 60
+    assert res.change_note == "終了を17:00にしました"
+
+
+@pytest.mark.parametrize("key,value", [("start_time", "abc"), ("end_time", None), ("start_time", True)])
+def test_set_time_invalid(key, value):
+    with pytest.raises(ActionError):
+        _set(key, value)
+
+
+# ---------------------------------------------------------------------------
+# 前提の1行
+# ---------------------------------------------------------------------------
+
+
+def _row(rows, key):
+    return next(r for r in rows if r.key == key)
+
+
+def test_assumptions_default_rows():
+    rows = assumptions(state(DAY), NOW.date(), get_planning_data())
+    s, e = _row(rows, "start_time"), _row(rows, "end_time")
+    assert (s.label, s.value_label, s.inferred) == ("出発", "9:00", True)
+    assert (e.label, e.value_label, e.inferred) == ("終了", f"{SUNSET_HM}（日の入り）まで", True)
+    assert [o.value for o in s.options] == ["9:00", "10:00", "11:00", "13:00", "14:00", "15:00"]
+    assert [o.value for o in e.options] == ["12:00", "13:00", "15:00", "16:00", "sunset"]
+    assert e.options[-1].label == "日の入り"
+
+
+def test_assumptions_confirmed_rows():
+    rows = assumptions(state(DAY, start_time=840, end_time=900), NOW.date(), get_planning_data())
+    s, e = _row(rows, "start_time"), _row(rows, "end_time")
+    assert (s.value_label, s.inferred) == ("14:00", False)
+    assert (e.value_label, e.inferred) == ("15:00まで", False)
+
+
+def test_assumptions_end_capped_to_sunset_shows_sunset():
+    rows = assumptions(state(DAY, end_time=SUNSET), NOW.date(), get_planning_data())
+    assert _row(rows, "end_time").value_label == f"{SUNSET_HM}（日の入り）まで"
+
+
+def test_assumptions_today_default_start_is_now():
+    rows = assumptions(state(DAY), DAY, get_planning_data())
+    assert _row(rows, "start_time").value_label == "今から"

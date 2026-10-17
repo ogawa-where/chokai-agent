@@ -98,6 +98,47 @@ def test_safety_invariants_full_year(capsys):
     assert not violations, violations[:10]
 
 
+# 出発・終了時刻の格子（§5.2）。None は既定（9:00・17:00 と日の入りの早い方）
+TIME_GRID = [(st, en) for st in (9 * 60, 13 * 60, 15 * 60) for en in (12 * 60 + 30, 15 * 60, None)]
+
+
+def _run_time_grid(days_step: int):
+    """出発・終了時刻を振って計画し、verify で違反0を確かめる（日付×車×天気×格子）。"""
+    data = get_planning_data()
+    violations = []
+    n = 0
+    for i in range(0, DAYS, days_step):
+        day = START + timedelta(days=i)
+        now = datetime.combine(day, time(7, 0), tzinfo=JST)
+        for car in (True, False):
+            for wname in ("fair", "rain"):
+                for start, end in TIME_GRID:
+                    kw = {"start_time": start} | ({"end_time": end} if end is not None else {})
+                    st = state(day, has_car=car, **kw)
+                    w = WEATHER[wname](day, now=now)
+                    p = plan(st, now, w, data=data)
+                    ctx = PlanContext.build(data, p.plan_state, now, w)
+                    v = verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx)
+                    n += 1
+                    if v:
+                        violations.append(((day.isoformat(), car, wname, start, end), v[:3]))
+    return violations, n
+
+
+def test_safety_invariants_time_grid_sampled():
+    violations, n = _run_time_grid(days_step=3)
+    assert n > 0
+    assert not violations, violations[:10]
+
+
+@pytest.mark.slow
+def test_safety_invariants_time_grid_full_year(capsys):
+    violations, n = _run_time_grid(days_step=1)
+    with capsys.disabled():
+        print(f"\n出発・終了時刻の格子: {n} 件")
+    assert not violations, violations[:10]
+
+
 def test_deterministic_same_input_same_json():
     """T3: 同じ入力で2回計画し、JSON が一致する。"""
     from planning_fakes import NOW

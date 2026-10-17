@@ -81,6 +81,8 @@ class PlanContext:
     sun: SunTimes
     holiday: bool
     earliest: int | None = None  # 今日の計画で、組み始める時刻（分）。今日でなければ None
+    start_time: int | None = None  # 出発時刻（分）。None は 9:00（§5.2）
+    end_time: int | None = None  # 終了時刻（分）。None は 17:00 と日の入りの早い方（§5.2）
 
     @staticmethod
     def earliest_for(day: Date, now: datetime) -> int | None:
@@ -108,6 +110,7 @@ class PlanContext:
             dismissed=frozenset(d.id for d in state.dismissed),
             weather=weather, weather_mode=state.weather_mode, sun=sun_times(day), holiday=is_holiday(day),
             earliest=cls.earliest_for(day, now),
+            start_time=c.start_time.value, end_time=c.end_time.value,
         )
 
     @property
@@ -116,30 +119,47 @@ class PlanContext:
         return min(DAY_END_MAX, self.sun.sunset)
 
     @property
+    def start(self) -> int:
+        """組み始める時刻＝9:00・出発時刻・今（今日の計画）の遅い方（設計書 2026-10-17 §5.2）。"""
+        return max(DAY_START, self.start_time or DAY_START, self.earliest or 0)
+
+    @property
+    def end(self) -> int:
+        """終わる時刻＝1日の終わり（17:00 と日の入りの早い方）と終了時刻の早い方（§5.2）。
+
+        出発より前になるとき（例: 今日 15:00 に終了 12:30）は出発と同じにする（枠はすべて長さ0）。
+        """
+        return max(self.start, min(self.day_end, self.end_time or self.day_end))
+
+    @property
     def base_bounds(self) -> tuple[int, int, int, int]:
-        return (DAY_START, LUNCH_START, LUNCH_END, self.day_end)
+        """枠の境目（午前＝出発〜12:00・昼＝12:00〜13:00・午後＝13:00〜終了。§5.2）。
+
+        出発が 12:00 以後なら午前は長さ0、13:00 以後なら昼も長さ0。終了が 13:00 より前なら
+        昼・午後とも長さ0（午前だけ。昼の途中で終わる日に昼食の枠を出さない）。
+        """
+        start, end = self.start, self.end
+        a = min(max(start, LUNCH_START), end)
+        b = max(start, LUNCH_END)
+        if end < b:
+            return (start, a, a, a)
+        return (start, a, b, end)
 
     @property
     def bounds(self) -> tuple[int, int, int, int]:
-        """枠の境目。今日の計画では、今より前の時刻を今に詰める（過ぎた枠は長さ0になる）。"""
-        b = self.base_bounds
-        if self.earliest is None:
-            return b
-        e = min(self.earliest, b[3])
-        return (max(b[0], e), max(b[1], e), max(b[2], e), b[3])
+        """枠の境目の唯一の出所（assemble・gates・render・verify がこれを読む）。長さ0の枠は使わない。"""
+        return self.base_bounds
 
     @property
     def passed(self) -> frozenset[int]:
-        """終わりがもう過ぎた枠（今日の計画だけ）。プランに出さない。"""
-        if self.earliest is None:
-            return frozenset()
-        b = self.base_bounds
-        return frozenset(s for s in range(3) if b[s + 1] <= self.earliest)
+        """長さ0の枠（今日の過ぎた枠・出発より前・終了より後）。プランに出さない。"""
+        b = self.bounds
+        return frozenset(s for s in range(3) if b[s + 1] <= b[s])
 
     @property
     def day_over(self) -> bool:
-        """今日の行程の時間が過ぎている（残りが DAY_OVER_MARGIN_MIN 分より短い）。"""
-        return self.earliest is not None and self.earliest + DAY_OVER_MARGIN_MIN > self.day_end
+        """今日の行程の時間が過ぎている（今から終わる時刻までが DAY_OVER_MARGIN_MIN 分より短い）。"""
+        return self.earliest is not None and self.earliest + DAY_OVER_MARGIN_MIN > self.end
 
     def forecast(self, pref_code: str) -> DayForecast | None:
         if self.weather is None:

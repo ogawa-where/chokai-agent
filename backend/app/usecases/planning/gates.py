@@ -856,11 +856,12 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
 def _time_placements(act: Activity, ctx: PlanContext) -> dict[tuple[int, int], list[Hit]] | Hit:
     """枠の時刻で評価する規則（営業時間・DAY-1/2/3/5・WX-7）。置ける枠が無ければ理由の Hit。
 
-    今日の計画では、終わりが過ぎた枠からは始めない（ctx.passed）。今の枠は今の時刻から（ctx.bounds）。
+    長さ0の枠（今日の過ぎた枠・出発より前・終了より後：ctx.passed）にかかる置き方はしない。
+    枠の時刻は ctx.bounds（出発・終了時刻と今の時刻を織り込んだ境目。設計書 2026-10-17 §5.2）。
     """
     R = ctx.data.rules
     bounds = ctx.bounds
-    opts = [o for o in candidate_placements(act, bounds) if o[0] not in ctx.passed]
+    opts = [o for o in candidate_placements(act, bounds) if not ctx.passed & set(range(o[0], o[0] + o[1]))]
     if not opts:
         if "GATE-DAY-3" in act.rule_ids:
             return Hit(R["GATE-DAY-3"], block=True)

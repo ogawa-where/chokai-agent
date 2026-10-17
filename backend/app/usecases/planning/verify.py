@@ -4,10 +4,12 @@ gates.py とは別に書いた検査器。gates の関数は使わず、デー�
 違反があればその組を捨てて次点を採る（assemble）。テスト（T2 安全の不変条件）でも使う。
 
 確かめること:
-  - 枠: 3枠をちょうど1回ずつ覆う、時刻が 9:00〜終了（17:00 と日の入りの早い方）に収まる、所要が枠に収まる
+  - 枠: 長さ0でない枠をちょうど1回ずつ覆う、長さ0の枠に置かない、所要が枠に収まる。枠の境目は ctx.bounds
+    （出発＝9:00・出発時刻・今の遅い方、終了＝17:00・日の入り・終了時刻の早い方。設計書 2026-10-17 §5.2）を
+    そのまま読む（境目の出所を1つにするため、ここで時刻を計算し直さない）
   - 1枠に2件（D1b）: 午前・午後だけ・2件まで・D1＋D1 か D1＋D2・同じ地域・所要の和が枠に収まり時刻が重ならない
     （2件目は「枠の開始＋1件目の所要」から）・営業時間はそれぞれの時刻で。1日を通して同じ主タグは2件まで・同じ代表点は1件
-  - 今日の計画: 終わりが過ぎた枠に置かない・今より前に始めない・今日の行程が終わっていれば何も置かない
+  - 今日の計画: 出発（今）より前に始めない・今日の行程が終わっていれば何も置かない
   - 入れてはいけない体験: 外した・苦手・宿泊・休止・期間外・有効期限切れ・火山・警報・雨の日版・体力・
     急な道・L5・1人・年齢・ペット・車椅子・車なし・予約の締切・定員・最少催行・冬期閉鎖・航路・14時入山・休業日
   - 必ず付く注意: 体験の添える規則（月・参加者の条件が合うもの）と、条件で必ず出る注意
@@ -115,16 +117,6 @@ def _weekly_closed(act, d: Date, holiday: bool) -> bool:
     return True
 
 
-def _earliest(ctx) -> int | None:
-    """今日の計画なら、今を10分単位に切り上げた分（9時より前なら None）。"""
-    now = ctx.now.astimezone(JST)
-    if ctx.day != now.date():
-        return None
-    m = now.hour * 60 + now.minute + (1 if now.second or now.microsecond else 0)
-    m = ((m + 9) // 10) * 10
-    return m if m > 9 * 60 else None
-
-
 def _hours_fit(act, d: Date, start: int, end_limit: int, need: int) -> bool:
     """営業時間（開店・閉店の時刻があるもの）と、置いた時間帯が重なるか。"""
     def mins(x):
@@ -145,17 +137,14 @@ def verify_plan(plan, ctx) -> list[str]:
     """assemble の組（Assembled）を検査し、違反の一覧を返す（空なら合格）。"""
     v: list[str] = []
     d = ctx.day
-    day_end = min(17 * 60, ctx.sun.sunset)
-    base = (9 * 60, 12 * 60, 13 * 60, day_end)
-    e = _earliest(ctx)
-    passed = {s for s in range(3) if e is not None and base[s + 1] <= e}
-    bounds = tuple(max(b, min(e, day_end)) if e is not None else b for b in base[:3]) + (day_end,)
-    if e is not None and e + 60 > day_end:
+    bounds = ctx.bounds  # 枠の境目の唯一の出所（§5.2）
+    passed = ctx.passed  # 長さ0の枠
+    if ctx.day_over:
         if plan.items:
             v.append("今日の行程の時間が過ぎているのに組んでいる")
         return v
-    if day_end <= 13 * 60:
-        v.append("1日の終わりが13時より前")
+    if bounds[3] > ctx.day_end:
+        v.append("終わりが 17:00 と日の入りの早い方より後")
     covered: list[int] = []
     seen: set[str] = set()
     sites_seen: set[str] = set()
@@ -188,7 +177,7 @@ def verify_plan(plan, ctx) -> list[str]:
                 begin_of[id(its[0])] = (bounds[s], bounds[s] + n1)
                 begin_of[id(its[1])] = (bounds[s] + n1, bounds[s + 1])
         if s in passed:
-            v.append(f"終わりが過ぎた枠{s}に置いている")
+            v.append(f"長さ0の枠{s}に置いている")
     level = None
     w = ctx.weather
     if w is not None and w.volcano_ok:
@@ -216,8 +205,10 @@ def verify_plan(plan, ctx) -> list[str]:
         need = a.dmax or _DEFAULT_MIN.get(a.band, 360)
         if start + need > end_slot:
             v.append(f"{tag}: 所要{need}分が枠（{end_slot - start}分）に収まらない")
-        if e is not None and start < e:
-            v.append(f"{tag}: 今より前に始まる")
+        if any(x in passed for x in range(it.start, it.start + it.span)):
+            v.append(f"{tag}: 長さ0の枠にかかっている")
+        if start < bounds[0]:
+            v.append(f"{tag}: 出発（今日は今の時刻）より前に始まる")
         if not _hours_fit(a, d, start, end_slot, need):
             v.append(f"{tag}: 営業時間の外")
         if a.band == 4 and (it.span != 3 or it.start != 0):
