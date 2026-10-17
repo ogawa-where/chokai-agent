@@ -8,7 +8,17 @@ import App from "../src/app/App";
 import { LoginIdScreen } from "../src/app/components/LoginIdScreen";
 import { LoginScreen } from "../src/app/components/LoginScreen";
 import { RegisterScreen } from "../src/app/components/RegisterScreen";
-import { AuthError, login, me, normalizeLoginId, register } from "../src/app/lib/auth";
+import {
+  ApiError,
+} from "../src/app/lib/api";
+import {
+  AuthError,
+  login,
+  me,
+  normalizeLoginId,
+  register,
+  setInterests,
+} from "../src/app/lib/auth";
 import { NotLoggedInError } from "../src/app/lib/conversations";
 
 function json(status: number, body?: unknown): Response {
@@ -70,6 +80,24 @@ describe("auth client", () => {
     await expect(me()).resolves.toBeNull();
     expect(fetchMock.mock.calls[0][0]).toBe("/auth/me");
     expect(fetchMock.mock.calls[0][1].credentials).toBe("include");
+  });
+
+  it("setInterests は tags を PUT し、204 で解決する", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(setInterests(["water", "onsen"])).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/auth/interests");
+    expect(init.method).toBe("PUT");
+    expect(init.credentials).toBe("include");
+    expect(JSON.parse(init.body)).toEqual({ tags: ["water", "onsen"] });
+  });
+
+  it("setInterests は 401 で AuthError、5xx で ApiError", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
+    await expect(setInterests(["food"])).rejects.toBeInstanceOf(AuthError);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(503, { detail: "db" })));
+    await expect(setInterests(["food"])).rejects.toBeInstanceOf(ApiError);
   });
 
   it("NotLoggedInError は AuthError と同じもの", () => {

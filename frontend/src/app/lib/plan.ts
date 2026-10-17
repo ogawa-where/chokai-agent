@@ -18,6 +18,22 @@ export type InterestTag =
   | "onsen"
   | "snow"
   | "drive_cycle";
+
+/**
+ * 関心8種のチップ（オンボーディング、spec §3.2）。chokai_knowledge/data/interest_tags.json の
+ * tags[].id・label_ja と同じ順・同じ表記（バックエンドの tag_labels と一致させる。
+ * test/onboarding.test.tsx が fixtures の写しと比べる）。
+ */
+export const INTEREST_TAGS: { id: InterestTag; label: string }[] = [
+  { id: "mountain", label: "山歩き・登山" },
+  { id: "wetland_forest", label: "湿原・森・花" },
+  { id: "water", label: "滝・湧水・海" },
+  { id: "faith_history", label: "歴史・信仰・祭り" },
+  { id: "food", label: "食・酒・牧場" },
+  { id: "onsen", label: "温泉・ひと休み" },
+  { id: "snow", label: "雪あそび" },
+  { id: "drive_cycle", label: "ドライブ・自転車" },
+];
 export type SlotName = "morning" | "lunch" | "afternoon";
 export type DismissReason = "not_interested" | "too_hard" | "visited" | "none";
 export type Level = "stop" | "caution" | "check";

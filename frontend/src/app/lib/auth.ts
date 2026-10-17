@@ -4,6 +4,7 @@
 // サーバが HttpOnly Cookie に入れるので、ここでは全 fetch に credentials: "include" を付ける
 // だけで、トークンには触らない。応答の形は backend/app/schemas の auth が正。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import type { InterestTag } from "./plan";
 
 /** 401（未ログイン・セッション切れ）。conversations.ts の NotLoggedInError はこれの別名。 */
 export class AuthError extends Error {
@@ -34,7 +35,11 @@ export function normalizeLoginId(s: string): string {
 }
 
 /** Cookie 付きで叩き、JSON を返す。401 は AuthError、ほかの失敗は ApiError。 */
-async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+async function call<T>(
+  method: "GET" | "POST" | "PUT",
+  path: string,
+  body?: unknown,
+): Promise<T> {
   let resp: Response;
   try {
     resp = await fetch(`${API_BASE}${path}`, {
@@ -67,6 +72,14 @@ export function login(loginId: string): Promise<Me> {
 /** POST /auth/logout。サーバ側のセッションを無効にし、Cookie を消す。 */
 export async function logout(): Promise<void> {
   await call<unknown>("POST", "/auth/logout");
+}
+
+/**
+ * PUT /auth/interests（spec §3.2）。登録時の関心（チップ）を送る。204 で本文なし。
+ * サーバは呼ぶたびにチップの観測を1回ずつ足す（上書きではない）ので、呼ぶのは送信1回につき1回。
+ */
+export async function setInterests(tags: InterestTag[]): Promise<void> {
+  await call<unknown>("PUT", "/auth/interests", { tags });
 }
 
 /** GET /auth/me。ログインしていなければ（401）null。 */

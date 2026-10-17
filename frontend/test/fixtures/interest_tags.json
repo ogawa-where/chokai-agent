@@ -1,0 +1,420 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-10-11",
+  "source": "21_stage2_design.md §2.5（17編 §3.3 の8種）。category から初期値を付け、08編・09編の記載で体験ごとに直した。why に根拠の編・節を記す。",
+  "tags": [
+    {
+      "id": "mountain",
+      "label_ja": "山歩き・登山"
+    },
+    {
+      "id": "wetland_forest",
+      "label_ja": "湿原・森・花"
+    },
+    {
+      "id": "water",
+      "label_ja": "滝・湧水・海"
+    },
+    {
+      "id": "faith_history",
+      "label_ja": "歴史・信仰・祭り"
+    },
+    {
+      "id": "food",
+      "label_ja": "食・酒・牧場"
+    },
+    {
+      "id": "onsen",
+      "label_ja": "温泉・ひと休み"
+    },
+    {
+      "id": "snow",
+      "label_ja": "雪あそび"
+    },
+    {
+      "id": "drive_cycle",
+      "label_ja": "ドライブ・自転車"
+    }
+  ],
+  "activities": {
+    "ACT-0101": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "新山への山頂往復登山（08編 1.1）"
+    },
+    "ACT-0102": {
+      "primary": "mountain",
+      "secondary": "faith_history",
+      "why": "御室参籠所に泊まる山頂登拝。御室は大物忌神社の参籠所（08編 1.3・6.1）"
+    },
+    "ACT-0104": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "御浜・鳥海湖までの短縮登山（08編 1.1）"
+    },
+    "ACT-0106": {
+      "primary": "water",
+      "secondary": "wetland_forest",
+      "why": "主役は苔むした岩肌から湧く伏流水（08編 1.4、06編）。カテゴリは lowland_walk だが主タグを water に直した（21編 §2.5 の例）"
+    },
+    "ACT-0111": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "七高山への山頂往復登山（08編 1.1）"
+    },
+    "ACT-0121": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "外輪山への山頂往復登山（08編 1.1）"
+    },
+    "ACT-0131": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "ガイド付きの山頂日帰り登山（08編 1.5）"
+    },
+    "ACT-0132": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "ガイド付きの7合目（御浜）登山（08編 1.5）"
+    },
+    "ACT-0141": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "6時間の鳥海山登山プログラム（08編 1.5）"
+    },
+    "ACT-0151": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "単発の山頂登山（08編 1.5・09編 8.3）"
+    },
+    "ACT-0203": {
+      "primary": "wetland_forest",
+      "secondary": null,
+      "why": "湿原とブナ巨木群（あがりこ大王）のガイド散策（08編 1.4・1.5）"
+    },
+    "ACT-0204": {
+      "primary": "snow",
+      "secondary": "wetland_forest",
+      "why": "冬の中島台（獅子ヶ鼻湿原の森）を歩くガイド付きスノーハイク（08編 2.3）"
+    },
+    "ACT-0205": {
+      "primary": "wetland_forest",
+      "secondary": null,
+      "why": "湿原・巨木の遊歩道の自力散策（08編 1.4）"
+    },
+    "ACT-0211": {
+      "primary": "water",
+      "secondary": null,
+      "why": "一ノ滝・二ノ滝を見に行く渓谷の往復（08編 1.4）。目的が滝のため主タグを water に直した"
+    },
+    "ACT-0213": {
+      "primary": "water",
+      "secondary": null,
+      "why": "法体の滝と玉田渓谷の園地散策（08編 1.4）。目的が滝のため主タグを water に直した"
+    },
+    "ACT-0214": {
+      "primary": "water",
+      "secondary": "faith_history",
+      "why": "湧水の丸池様と梅花藻の牛渡川（08編 1.4、06編）。丸池様は神域（08編 1.4）"
+    },
+    "ACT-0216": {
+      "primary": "wetland_forest",
+      "secondary": "drive_cycle",
+      "why": "水田に浮かぶ九十九島の田園景観、5月の水鏡（08編 1.4）。徒歩・自転車向き（08編 1.4）"
+    },
+    "ACT-0301": {
+      "primary": "water",
+      "secondary": null,
+      "why": "潟でのカヌー・SUP（08編 3.1）"
+    },
+    "ACT-0302": {
+      "primary": "water",
+      "secondary": null,
+      "why": "海のカヤック体験（08編 3.1）"
+    },
+    "ACT-0303": {
+      "primary": "water",
+      "secondary": null,
+      "why": "海岸でのカヌー・SUP（08編 3.1）"
+    },
+    "ACT-0304": {
+      "primary": "water",
+      "secondary": null,
+      "why": "子吉川でのカヌー教室（08編 3.1）"
+    },
+    "ACT-0306": {
+      "primary": "water",
+      "secondary": null,
+      "why": "海水浴場（08編 3.2・09編 6.3）"
+    },
+    "ACT-0307": {
+      "primary": "water",
+      "secondary": null,
+      "why": "海水浴場（08編 3.2・09編 6.3）"
+    },
+    "ACT-0308": {
+      "primary": "water",
+      "secondary": null,
+      "why": "飛島の海水浴場（08編 3.2・09編 6.3）"
+    },
+    "ACT-0311": {
+      "primary": "food",
+      "secondary": "water",
+      "why": "漁師と岩ガキの殻を整える漁業・食文化体験（08編 3.5）"
+    },
+    "ACT-0405": {
+      "primary": "wetland_forest",
+      "secondary": null,
+      "why": "案内人と歩く桑ノ木台湿原（08編 1.5）"
+    },
+    "ACT-0406": {
+      "primary": "wetland_forest",
+      "secondary": "mountain",
+      "why": "林道を含め往復約4時間・L3 の湿原行（08編 1.4）"
+    },
+    "ACT-0407": {
+      "primary": "wetland_forest",
+      "secondary": null,
+      "why": "祓川の竜ヶ原湿原の木道（08編 1.4）"
+    },
+    "ACT-0411": {
+      "primary": "food",
+      "secondary": null,
+      "why": "酒蔵の見学（08編 5.4）"
+    },
+    "ACT-0501": {
+      "primary": "snow",
+      "secondary": null,
+      "why": "ゲレンデスキー・スノーボード（08編 2.1）"
+    },
+    "ACT-0502": {
+      "primary": "snow",
+      "secondary": "water",
+      "why": "積雪期の元滝伏流水を歩くスノートレック（08編 2.3）"
+    },
+    "ACT-0503": {
+      "primary": "snow",
+      "secondary": null,
+      "why": "冬のスノートレッキング（08編 2.3）。実施地未特定のため副タグなし"
+    },
+    "ACT-0505": {
+      "primary": "snow",
+      "secondary": null,
+      "why": "スノーシューのミニハイク（08編 2.3）"
+    },
+    "ACT-0506": {
+      "primary": "snow",
+      "secondary": "mountain",
+      "why": "鳥海山の山腹（標高約600〜900m）を歩くスノーシュートレッキング（08編 2.3）"
+    },
+    "ACT-0507": {
+      "primary": "snow",
+      "secondary": "wetland_forest",
+      "why": "中島台の森のスノーシューハイク（08編 2.3）"
+    },
+    "ACT-0508": {
+      "primary": "snow",
+      "secondary": "water",
+      "why": "法体の滝の氷瀑を見に行くスノートレッキング（08編 2.3・2.4）"
+    },
+    "ACT-0509": {
+      "primary": "snow",
+      "secondary": null,
+      "why": "スノーモビル・ソリ等の雪上遊具（08編 2.1）"
+    },
+    "ACT-0510": {
+      "primary": "snow",
+      "secondary": "mountain",
+      "why": "5合目を拠点に滑走するバックカントリー・春スキー（08編 2.2、L5）"
+    },
+    "ACT-0601": {
+      "primary": "drive_cycle",
+      "secondary": null,
+      "why": "無料レンタサイクル（08編 4.1）"
+    },
+    "ACT-0602": {
+      "primary": "drive_cycle",
+      "secondary": null,
+      "why": "無料の観光用自転車（08編 4.1）"
+    },
+    "ACT-0603": {
+      "primary": "drive_cycle",
+      "secondary": null,
+      "why": "E-Bikeレンタル（08編 4.1）"
+    },
+    "ACT-0604": {
+      "primary": "drive_cycle",
+      "secondary": null,
+      "why": "高原の自転車専用コースを走るレンタサイクル（08編 4.1）"
+    },
+    "ACT-0605": {
+      "primary": "drive_cycle",
+      "secondary": null,
+      "why": "観光山岳道路のドライブ（08編 4.3）"
+    },
+    "ACT-0606": {
+      "primary": "drive_cycle",
+      "secondary": "snow",
+      "why": "開通直後の雪壁の間を走るドライブ（08編 2.4）"
+    },
+    "ACT-0701": {
+      "primary": "food",
+      "secondary": null,
+      "why": "ジャージー牛の牧場と乳製品（08編 5.1）"
+    },
+    "ACT-0702": {
+      "primary": "drive_cycle",
+      "secondary": "food",
+      "why": "中身はポニーに乗る体験で、食・酒は無い（08編 5.1）。8種に「動物・乗馬」が無いため、乗って景色の中を楽しむ体験として主タグを drive_cycle とし、場所が牧場公園（鳥海高原花立牧場公園）であることを副タグ food（食・酒・牧場）で残した（2026-10-12 見直し）"
+    },
+    "ACT-0703": {
+      "primary": "drive_cycle",
+      "secondary": "food",
+      "why": "引き馬・乗馬レッスン・ホーストレッキング（08編 5.1）。食・酒の体験ではないため、乗って巡る体験として主タグを drive_cycle とし、えさやり等の牧場の動物ふれあいを副タグ food（食・酒・牧場）で残した（2026-10-12 見直し）"
+    },
+    "ACT-0704": {
+      "primary": "food",
+      "secondary": null,
+      "why": "和牛繁殖農家の畜産体験（08編 5.1）"
+    },
+    "ACT-0705": {
+      "primary": "food",
+      "secondary": null,
+      "why": "農業体験（08編 5.2）"
+    },
+    "ACT-0706": {
+      "primary": "food",
+      "secondary": null,
+      "why": "ぶどう狩り（08編 5.2）"
+    },
+    "ACT-0707": {
+      "primary": "food",
+      "secondary": null,
+      "why": "そば打ち体験（08編 5.3）"
+    },
+    "ACT-0802": {
+      "primary": "faith_history",
+      "secondary": null,
+      "why": "国史跡「鳥海山」の滝沢修験の登拝道・参道を歩く（08編 6.1）"
+    },
+    "ACT-0803": {
+      "primary": "faith_history",
+      "secondary": null,
+      "why": "禅堂での座禅・写経（08編 6.1）"
+    },
+    "ACT-0804": {
+      "primary": "faith_history",
+      "secondary": null,
+      "why": "国指定重要無形民俗文化財の鑑賞（08編 6.2・09編 8.2）"
+    },
+    "ACT-0805": {
+      "primary": "faith_history",
+      "secondary": null,
+      "why": "国指定重要無形民俗文化財の観覧（08編 6.2・09編 8.2）"
+    },
+    "ACT-0808": {
+      "primary": "faith_history",
+      "secondary": null,
+      "why": "十六羅漢岩での海上安全祈願の祭礼（08編 6.2・09編 8.2）"
+    },
+    "ACT-0809": {
+      "primary": "faith_history",
+      "secondary": null,
+      "why": "歴史施設の見学（08編 6.3）"
+    },
+    "ACT-0811": {
+      "primary": "faith_history",
+      "secondary": "food",
+      "why": "民俗資料館の見学と豆払き・米粉ひき・脱穀の農の体験（08編 6.3）"
+    },
+    "ACT-0901": {
+      "primary": "water",
+      "secondary": "wetland_forest",
+      "why": "元滝伏流水・奈曽の白滝などの滝めぐり（08編 7.1）。目的が滝・湧水のため主タグを water に直した"
+    },
+    "ACT-0902": {
+      "primary": "wetland_forest",
+      "secondary": null,
+      "why": "飛島での渡り鳥の観察（08編 7.2）"
+    },
+    "ACT-0903": {
+      "primary": "wetland_forest",
+      "secondary": null,
+      "why": "イヌワシの保護センターの展示（08編 7.3）"
+    },
+    "ACT-0904": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "5合目・鉾立のビジターセンター（08編 7.3）。山の成り立ちの展示で、行く人は山上へ向かう人のため主タグを mountain に直した"
+    },
+    "ACT-0905": {
+      "primary": "water",
+      "secondary": "food",
+      "why": "月光川水系のサケの遡上・採捕の見学（08編 3.4、09編 7.4）。鮭の購入も可能"
+    },
+    "ACT-0907": {
+      "primary": "water",
+      "secondary": null,
+      "why": "鳥海山麓の湧水めぐり（08編 3.4、06編）。主タグを water に直した"
+    },
+    "ACT-1001": {
+      "primary": "onsen",
+      "secondary": null,
+      "why": "日帰り温泉（08編 8.1）"
+    },
+    "ACT-1002": {
+      "primary": "onsen",
+      "secondary": null,
+      "why": "日帰りの展望温泉（08編 8.1）"
+    },
+    "ACT-1004": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "湯ノ台口の山小屋泊（08編 1.2）。登山の拠点のため主タグを mountain に直した"
+    },
+    "ACT-1005": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "矢島口5合目の山小屋泊（08編 1.2）。登山の拠点のため主タグを mountain に直した"
+    },
+    "ACT-1006": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "象潟口5合目の前泊拠点（08編 1.2）。登山の拠点のため主タグを mountain に直した"
+    },
+    "ACT-1008": {
+      "primary": "mountain",
+      "secondary": "wetland_forest",
+      "why": "矢島口5合目・祓川のキャンプ場で、鳥海山登山の前泊拠点（08編 8.2）。温泉は無いため onsen から直し、山小屋（ACT-1004〜1006）と同じく主タグを mountain、隣接する竜ヶ原湿原を副タグ wetland_forest とした（2026-10-12 見直し）"
+    },
+    "ACT-1009": {
+      "primary": "water",
+      "why": "法体の滝に隣接する無料のキャンプ場（08編 8.2）。温泉は無いため onsen から直し、目当てになる法体の滝に合わせて主タグを water とした（2026-10-12 見直し）"
+    },
+    "ACT-1013": {
+      "primary": "onsen",
+      "secondary": null,
+      "why": "高原のキャンプ場（08編 8.2）。現在一時閉鎖中"
+    },
+    "ACT-1101": {
+      "primary": "mountain",
+      "secondary": "water",
+      "why": "海（カヤック）・里（自転車）・山（登山）をつなぐイベントで、山頂部がゴール（08編 9、09編 8.2）"
+    },
+    "ACT-1102": {
+      "primary": "water",
+      "secondary": "drive_cycle",
+      "why": "トライアスロン大会（08編 9）。カテゴリは event だが内容に合わせて直した"
+    },
+    "ACT-1103": {
+      "primary": "drive_cycle",
+      "secondary": "mountain",
+      "why": "祓川へのヒルクライムを含む自転車レース（08編 4.4・9、09編 8.2）"
+    },
+    "ACT-1104": {
+      "primary": "mountain",
+      "secondary": null,
+      "why": "7合目の横断トレッキング（08編 1.5・09編 8.3）"
+    }
+  }
+}
