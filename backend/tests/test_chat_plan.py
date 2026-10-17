@@ -726,6 +726,9 @@ def _pinned_shown():
     ("10月25日はどう？", "10月25日", date(2026, 10, 25)),
     ("やっぱり10月25日にする", "10月25日", date(2026, 10, 25)),
     ("やっぱり明日にする", "明日", TOMORROW),
+    ("明日に変更できますか？", "明日", TOMORROW),
+    ("明日でもいい？", "明日", TOMORROW),
+    ("日曜日は？", "日曜日", date(2026, 10, 11)),  # NOW（10/11）は日曜
 ])
 async def test_date_change_replans_and_clears_pins(store, msg, date_text, day):
     st, p = _pinned_shown()
@@ -744,7 +747,7 @@ async def test_date_change_replans_and_clears_pins(store, msg, date_text, day):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("msg", ["明日も晴れますか", "明日は雨ですか？", "明日の元滝の駐車場は？"])
+@pytest.mark.parametrize("msg", ["明日も晴れますか", "明日は雨ですか？", "明日の元滝の駐車場は？", "明日は空いてますか"])
 async def test_date_question_with_date_text_keeps_the_plan_and_pins(store, msg):
     """（計画4 リベースの guard）日付の語句のある質問に LLM が date_text を埋めても、ほかに何も変わらなければ
     質問のターン：組み直さず（plan イベント無し）、固定も外さない。"""
