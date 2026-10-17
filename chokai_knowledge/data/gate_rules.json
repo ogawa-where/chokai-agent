@@ -261,7 +261,7 @@
    "text_en": {
     "what": "An advisory for heavy rain, storm, heavy snow, snowstorm or high waves has been issued for the municipality of the activity.",
     "do": "Please cancel routes in the alpine zone and on the ridges.",
-    "why": "Retreating takes 4 hours or more, and the only places to shelter are Ohama (御浜) and Takinokoya hut (滝の小屋)."
+    "why": "Retreating takes 4 hours or more, and the only places to shelter are Ohama hut (御浜) and Takinokoya hut (滝の小屋)."
    },
    "check_link_id": "jma_warning",
    "source": "12編 3.3"
@@ -1398,7 +1398,7 @@
    "text_en": {
     "what": "You are asked to submit a climbing plan (登山届) (in Akita (秋田), about 1 week before departure; in Yamagata (山形), by 1 week before).",
     "do": "Please submit your climbing plan by the deadline.",
-    "why": "It is not required by ordinance, but the evacuation plan makes it a duty to make efforts (努力義務)."
+    "why": "It is not required by ordinance, but the evacuation plan makes it an obligation to make best efforts (努力義務)."
    },
    "check_link_id": null,
    "source": "12編 3.8／11編 SAFE-09"
@@ -1557,7 +1557,7 @@
     "why": "ブルーラインの開通だけでは、すべての登山口が使えるとは限らないためです"
    },
    "text_en": {
-    "what": "The roads to the trailheads open at different times. The road to the Yunodai trailhead (湯ノ台口) opens about one and a half months later, in early June.",
+    "what": "The roads to the trailheads open at different times. The road to the Yunodai trailhead (湯ノ台口) opens about one and a half months later than the Blue Line, in early June.",
     "do": "Please check, for each trailhead, whether the road to it is open.",
     "why": "The opening of the Blue Line (ブルーライン) does not mean that every trailhead can be used."
    },
@@ -1756,7 +1756,7 @@
     "why": ""
    },
    "text_en": {
-    "what": "If you go sea bathing on Tobishima (飛島), your actual time on the island is only about 4 hours, even on days with 2 sailings.",
+    "what": "If you go swimming in the sea on Tobishima (飛島), your actual time on the island is only about 4 hours, even on days with 2 sailings.",
     "do": "Please plan to stay overnight on the island.",
     "why": ""
    },
@@ -1945,7 +1945,7 @@
     "why": ""
    },
    "text_en": {
-    "what": "At Haraigawa Hut (祓川ヒュッテ), you need to check the days when a caretaker is on duty. When no caretaker (管理人) is on duty, you cannot stay there, even within the open season (in fiscal year Reiwa 8 (令和8年度): October 4 to 31).",
+    "what": "At Haraigawa Hut (祓川ヒュッテ), you need to check the days when a caretaker is on duty. When no caretaker (管理人) is on duty, you cannot stay there, even within the open season (in fiscal year Reiwa 8 (令和8年度), there is no caretaker from October 4 to 31).",
     "do": "Please check the day you will stay on the city's official \"R8 duty calendar\" (R8宿直カレンダー).",
     "why": ""
    },
@@ -1991,7 +1991,7 @@
     "why": "受付開始の前は予約できないためです"
    },
    "text_en": {
-    "what": "Bookings have not opened yet (for example, Omuro (御室) and Ohama (御浜) open on May 8 at 10:00, by phone only).",
+    "what": "Bookings have not opened yet (for example, Omuro hut (御室) and Ohama hut (御浜) open on May 8 at 10:00, by phone only).",
     "do": "Please apply when bookings open.",
     "why": "You cannot book before bookings open."
    },

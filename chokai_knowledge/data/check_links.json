@@ -247,7 +247,7 @@
     {
       "id": "yamap",
       "label": "YAMAP（登山計画・登山届）",
-      "label_en": "YAMAP (climbing plans and climbing notifications)",
+      "label_en": "YAMAP (climbing plans and their submission)",
       "url": "https://yamap.com/",
       "org": "株式会社ヤマップ",
       "kind": "tozan",
