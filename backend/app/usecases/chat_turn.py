@@ -319,13 +319,18 @@ def build_graph(
         turn = (config.get("configurable") or {}).get("plan_turn") if config else None
         return getattr(turn, "user_text", "") or ""
 
+    def _question_turn(config: RunnableConfig | None) -> bool:
+        """plan_day を表示中のプランへの質問として扱った（組み直していない。§5.3）。検索して答える。"""
+        turn = (config.get("configurable") or {}).get("plan_turn") if config else None
+        return bool(getattr(turn, "question", False))
+
     def _may_search_after_plan(state: TurnState, config: RunnableConfig | None) -> bool:
         """plan_day のあとに検索を許すか（POST_PLAN_SEARCH_MAX 回まで。§5.3）。発話が個別の事実を聞いていて、予算が残っている。"""
         return (settings.allow_search_after_plan
                 and state.get("post_plan_searches", 0) < POST_PLAN_SEARCH_MAX
                 and state.get("tool_call_count", 0) < settings.loop_max_tool_calls
                 and state.get("context_chars_used", 0) < settings.turn_budget_chars
-                and asks_fact_beyond_plan(_user_text(config)))
+                and (asks_fact_beyond_plan(_user_text(config)) or _question_turn(config)))
 
     def _model_for(state: TurnState, config: RunnableConfig | None = None):
         if state.get("forced"):  # 予算枯渇後はツール無しで書かせる
@@ -468,7 +473,8 @@ def build_graph(
                     # plan_day と同時・以後の検索は、事実を聞かれたときの search・grep を
                     # POST_PLAN_SEARCH_MAX 回まで（21編 §17・設計書 2026-10-17 §5.3）。超えた分は実行せず
                     # POST_PLAN_INSTRUCTION を返す（書くことを明示する）
-                    if not (settings.allow_search_after_plan and fact):
+                    # 質問のターン（plan_day が turn.question を立てた）も事実の問いとして検索を許す
+                    if not (settings.allow_search_after_plan and (fact or getattr(ctx.plan_turn, "question", False))):
                         out_by_id[idx] = ToolMessage(
                             content='{"skipped": true}', tool_call_id=call["id"], name=call["name"])
                         continue

@@ -533,7 +533,7 @@ def _area_hits(t: str, terms: dict[str, _AreaTerm]) -> tuple[set[str], bool]:
 
 
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data,
-               now_minutes: int | None = None) -> Applied:
+               now_minutes: int | None = None, date_from_text: bool = True) -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
@@ -555,7 +555,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             out.notes.append(res.change_note)
         return True
 
-    d = resolve_date(args.date_text, user_text, today)
+    # date_from_text=False（表示中のプランがある）なら、date_text の無い発話の日付の語句は日付にしない
+    # （設計書 2026-10-17 §5.3：「明日は雨ですか？」「10月25日の駐車場は？」は質問。明日で組み直さない）
+    d = resolve_date(args.date_text, user_text, today) if args.date_text or date_from_text else None
     if args.date_text and d is None:
         out.dropped.append(f"date_text:{args.date_text}")
     if d is not None and (d != out.state.conditions.visit_date.value
@@ -751,7 +753,10 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     data = get_planning_data(s)
     prev = turn.current_state()
-    applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute)
+    # 表示中のプランがあるときは、日付は date_text（明示の日付の語句）からだけ取る（§5.3）。最初のプランは
+    # 今までどおり発話の日付の語句も読む
+    applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
+                         date_from_text=turn.plan_payload is None)
     turn.dropped += applied.dropped
     if applied.dropped:
         logger.info("plan_day: 照合で捨てた項目 %s", applied.dropped)
@@ -760,14 +765,15 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     shown = turn.latest if turn.latest is not None else turn.plan_payload
     if turn.plan_payload is not None and shown is not None:
         new_day = applied.state.conditions.visit_date.value
-        if shown.status == "ok" and shown.date is not None and new_day is not None and new_day != shown.date:
+        if (args.date_text and shown.status == "ok" and shown.date is not None and new_day is not None
+                and new_day != shown.date):
             # 表示中のプランと別の日（§5.3）：組み直さず、新しい相談を勧める。プランは変えない
             # （router は変わっていない payload を保存しない：conversations.same_plan）
             payload = shown.model_copy(deep=True, update={"suggest_new_conversation": True, "change_note": None})
             turn.payloads.append(payload)
             return payload
         if (not applied.changed and not applied.chips and not applied.warnings and not args.date_text
-                and asks_fact_beyond_plan(turn.user_text)):
+                and asks_about_shown_plan(turn.user_text, now.date())):
             # 表示中のプランへの質問（§5.3）：何も変わらない plan_day は組み直さず、積まない
             # （plan イベントが出ない＝保存もされない）。ツールは今のプランの要約と検索の指示を返す
             turn.question = True
@@ -1169,6 +1175,16 @@ FACT_WORDS = re.compile(
     r"|時刻|標高|距離|何キロ|何km|所要|混雑|携帯|電波"
 )
 _QUESTION = re.compile(r"[？?]|(?:です|ます|ある|あります|でしょう)か|教えて|知りたい|わかる|分かる")
+
+
+def asks_about_shown_plan(user_text: str, today: Date) -> bool:
+    """表示中のプランがあり何も変わらない plan_day の発話が、質問か（設計書 2026-10-17 §5.3）。
+
+    個別の事実の問い（asks_fact_beyond_plan）に加え、日付の語句のある問い（「明日は雨ですか？」）も質問とする
+    （表示中のプランがあるときは date_text の無い日付の語句で組み直さないので、組み直しても同じプランになる）。
+    """
+    t = user_text or ""
+    return asks_fact_beyond_plan(t) or (bool(_QUESTION.search(t)) and bool(find_date_phrases(t, today)))
 
 
 def asks_fact_beyond_plan(user_text: str) -> bool:
