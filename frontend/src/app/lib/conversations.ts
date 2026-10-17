@@ -4,6 +4,7 @@
 // 画面は起動時に GET /conversations/latest で最新の会話を読み、発話とプランを並べ直す。
 // 応答の形は backend/app/schemas/conversations.py の ConversationDetail が正。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { AuthError } from "./auth";
 import type { PlanPayload } from "./plan";
 
 export interface ConversationSummary {
@@ -30,20 +31,18 @@ export interface ConversationDetail {
   snapshot_id: number | null;
 }
 
-/** 401。計画2でログイン画面へ切り替えるまでは「ログインが必要です」を出す。 */
-export class NotLoggedInError extends Error {
-  constructor(message = "ログインが必要です") {
-    super(message);
-    this.name = "NotLoggedInError";
-  }
-}
+/**
+ * 401。lib/auth.ts の AuthError の別名（既存の呼び出し側のために名前を残す）。
+ * ChatScreen は Task 4 まで「ログインが必要です」を出す。入口のログイン判定は App の me()。
+ */
+export { AuthError as NotLoggedInError } from "./auth";
 
 /** plan_note（/plan の操作でサーバが残した1行）か。 */
 export function isPlanNote(m: ConversationMessage): boolean {
   return m.role === "user" && m.meta?.kind === "plan_note";
 }
 
-/** Cookie 付きで叩き、JSON を返す。404 は null（notFoundAsNull のとき）、401 は NotLoggedInError。 */
+/** Cookie 付きで叩き、JSON を返す。404 は null（notFoundAsNull のとき）、401 は AuthError（= NotLoggedInError）。 */
 async function call(
   method: "GET" | "POST",
   path: string,
@@ -59,7 +58,7 @@ async function call(
       "サーバに接続できませんでした。通信環境を確認してください。",
     );
   }
-  if (resp.status === 401) throw new NotLoggedInError();
+  if (resp.status === 401) throw new AuthError();
   if (resp.status === 404 && notFoundAsNull) return null;
   const text = await resp.text();
   const payload: unknown = text ? safeJson(text) : undefined;
