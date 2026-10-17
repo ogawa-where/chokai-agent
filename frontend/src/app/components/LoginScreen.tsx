@@ -10,9 +10,12 @@ import { authErrorMessage, login, type Me } from "../lib/auth";
 const NOT_FOUND = "その ID は見つかりません";
 
 export function LoginScreen({
+  notice = null,
   onLoggedIn,
   onRegister,
 }: {
+  /** 上に出す1行（セッション切れで戻ってきたとき）。App が /login を離れたら消す。 */
+  notice?: string | null;
   onLoggedIn: (user: Me) => void;
   onRegister: () => void;
 }) {
@@ -53,6 +56,11 @@ export function LoginScreen({
         <h1 className="text-foreground" style={{ fontSize: "24px" }}>
           ログイン
         </h1>
+        {notice && (
+          <p role="status" className="text-foreground" style={{ fontSize: "14px" }}>
+            {notice}
+          </p>
+        )}
         <label className="flex flex-col gap-2">
           <span className="text-foreground" style={{ fontSize: "14px" }}>
             ログイン ID

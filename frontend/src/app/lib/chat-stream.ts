@@ -14,6 +14,7 @@
 // docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。送るのは
 // {conversation_id, message} だけで、履歴の切り詰めもサーバが行う。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { AuthError } from "./auth";
 import type { PlanPayload } from "./plan";
 
 /** /chat の応答ヘッダ。conversation_id: null で送ったとき、サーバが作った会話の id が載る。 */
@@ -143,6 +144,8 @@ export async function sendChatStream(
     );
   }
 
+  // 401（セッション切れ）は AuthError。画面はログインへ戻す（計画2 Task 4）。
+  if (response.status === 401) throw new AuthError();
   // SSE を開く前のエラー（413 上限超過・422 バリデーション）は通常の JSON で来る。
   if (!response.ok) {
     const text = await response.text();

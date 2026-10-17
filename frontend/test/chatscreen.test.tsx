@@ -8,13 +8,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
+import { ApiError } from "../src/app/lib/api";
+import { AuthError } from "../src/app/lib/auth";
 import { NotLoggedInError, type ConversationDetail } from "../src/app/lib/conversations";
+import type { PlanPayload } from "../src/app/lib/plan";
+import okFixture from "./fixtures/plan_ok.json";
+
+// 読み込み中は composer が押せない（計画2 Task 4）。描画の直後に打つテストのため、
+// 「会話なし」をその場で（同期で）返す thenable にする。Promise だと解決が次の tick になる。
+const noConversationNow = () =>
+  ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
 
 // ChatScreen は loadLatest を渡されないと本物の fetch で最新の会話を取りに行く。jsdom で
 // 実ネットワークに触れないよう、指定の無い描画では「会話なし」を既定にする。
 function render(ui: ReactElement) {
   if (isValidElement<{ loadLatest?: unknown }>(ui) && ui.type === ChatScreen && ui.props.loadLatest === undefined) {
-    return rtlRender(cloneElement(ui, { loadLatest: () => Promise.resolve(null) }));
+    return rtlRender(cloneElement(ui, { loadLatest: noConversationNow }));
   }
   return rtlRender(ui);
 }
@@ -519,12 +528,13 @@ describe("会話の復元", () => {
     expect(screen.queryByTestId("chat-message-user")).not.toBeInTheDocument();
   });
 
-  it("ログインしていなければ「ログインが必要です」を出す", async () => {
+  it("ログインしていなければ（401）onAuthError を呼ぶ（画面の1行は出さない）", async () => {
     const loadLatest = vi.fn().mockRejectedValue(new NotLoggedInError());
-    render(<ChatScreen onSend={vi.fn()} loadLatest={loadLatest} />);
-    expect(await screen.findByTestId("chat-login-required")).toHaveTextContent(
-      "ログインが必要です",
-    );
+    const onAuthError = vi.fn();
+    render(<ChatScreen onSend={vi.fn()} loadLatest={loadLatest} onAuthError={onAuthError} />);
+    await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("ログインが必要です")).not.toBeInTheDocument();
+    expect(screen.queryByText("前回の会話を読み込めませんでした")).not.toBeInTheDocument();
   });
 
   it("新しい会話の id は onSend の onConversation で受け取り、親へ渡す", async () => {
@@ -537,9 +547,123 @@ describe("会話の復元", () => {
         onConversation={onConversation}
       />,
     );
+    await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
     type("こんにちは");
     fireEvent.click(screen.getByTestId("chat-send"));
     act(() => d.handlers?.onConversation?.(99));
     expect(onConversation).toHaveBeenCalledWith(99);
+  });
+});
+
+describe("読み込み中の入力バー（計画2 Task 4）", () => {
+  it("最新の会話を読み終えるまで入力欄・スターターは押せず、読み終えたら押せる", async () => {
+    let resolve: ((v: ConversationDetail | null) => void) | undefined;
+    const loadLatest = vi.fn(
+      () =>
+        new Promise<ConversationDetail | null>((res) => {
+          resolve = res;
+        }),
+    );
+    const onSend = vi.fn();
+    render(<ChatScreen onSend={onSend} loadLatest={loadLatest} />);
+    expect(screen.getByTestId("chat-input")).toBeDisabled();
+    const starter = screen.getByRole("button", { name: "丸池様ってどんなところ？" });
+    expect(starter).toBeDisabled();
+    fireEvent.click(starter);
+    expect(onSend).not.toHaveBeenCalled();
+
+    await act(async () => resolve?.(null));
+    expect(screen.getByTestId("chat-input")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "丸池様ってどんなところ？" })).toBeEnabled();
+  });
+
+  it("読み込みに失敗（500）したら空の会話ではなく1行と「再読み込み」を出し、押すと読み直す", async () => {
+    const loadLatest = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(500, undefined, "サーバでエラーが発生しました"))
+      .mockResolvedValueOnce(detail());
+    const onAuthError = vi.fn();
+    render(<ChatScreen onSend={vi.fn()} loadLatest={loadLatest} onAuthError={onAuthError} />);
+
+    expect(await screen.findByText("前回の会話を読み込めませんでした")).toBeInTheDocument();
+    // 空の会話（挨拶・スターター）は出さず、入力欄も押せない（新しい会話を作らせない）。
+    expect(screen.queryByText(/ナレッジをもとにお答えします/)).not.toBeInTheDocument();
+    expect(screen.queryByText("丸池様ってどんなところ？")).not.toBeInTheDocument();
+    expect(screen.getByTestId("chat-input")).toBeDisabled();
+    expect(onAuthError).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
+    expect(await screen.findByTestId("chat-message-assistant")).toHaveTextContent(
+      "神秘的な湧水池です。",
+    );
+    expect(loadLatest).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("前回の会話を読み込めませんでした")).not.toBeInTheDocument();
+    expect(screen.getByTestId("chat-input")).toBeEnabled();
+  });
+});
+
+describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
+  const USER = { login_id: "K7M2P9QX", display_name: "はるか" };
+
+  it("右上にユーザー名と ID を出し、「ログアウト」で onLogout", () => {
+    const onLogout = vi.fn();
+    render(<ChatScreen onSend={vi.fn()} user={USER} onLogout={onLogout} />);
+    const header = screen.getByTestId("chat-user");
+    expect(header).toHaveTextContent("はるか");
+    expect(header).toHaveTextContent("K7M2P9QX");
+    fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it("/chat が 401（AuthError）なら onAuthError を呼び、失敗の吹き出しは出さない", async () => {
+    const d = deferredSend();
+    const onAuthError = vi.fn();
+    render(<ChatScreen onSend={d.onSend} onAuthError={onAuthError} />);
+    type("こんにちは");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await act(async () => d.reject(new AuthError()));
+    expect(onAuthError).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("chat-message-assistant")).not.toBeInTheDocument();
+  });
+
+  it("ほかの失敗はこれまでどおり会話の中に出し、onAuthError は呼ばない", async () => {
+    const d = deferredSend();
+    const onAuthError = vi.fn();
+    render(<ChatScreen onSend={d.onSend} onAuthError={onAuthError} />);
+    type("こんにちは");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await act(async () => d.reject(new ApiError(500, undefined, "サーバでエラーが発生しました")));
+    expect(await screen.findByTestId("chat-message-assistant")).toHaveTextContent(
+      "サーバでエラーが発生しました",
+    );
+    expect(onAuthError).not.toHaveBeenCalled();
+  });
+
+  it("プランの操作（/plan）が 401 なら onAuthError を呼ぶ", async () => {
+    const postPlan = vi.fn().mockRejectedValue(new AuthError());
+    const onAuthError = vi.fn();
+    render(
+      <ChatScreen
+        onSend={vi.fn()}
+        postPlan={postPlan}
+        onAuthError={onAuthError}
+        loadLatest={vi.fn().mockResolvedValue(
+          detail({
+            messages: [
+              { id: 1, role: "user", content: "今度の日曜、子どもと", created_at: "2026-10-17T01:00:00Z", meta: {} },
+              { id: 2, role: "assistant", content: "10月18日の日曜はどうでしょう。", created_at: "2026-10-17T01:00:05Z", meta: { plan: true } },
+            ],
+            plan: okFixture as unknown as PlanPayload,
+            snapshot_id: 1,
+          }),
+        )}
+      />,
+    );
+    await screen.findByTestId("chat-plan-block");
+    fireEvent.click(screen.getByRole("button", { name: "もっと楽に" }));
+    await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
+    expect(postPlan).toHaveBeenCalledWith(12, { kind: "chip", chip_id: "easier" });
+    // 「プランを更新できませんでした」の1行は出さない（ログイン画面へ戻すので）。
+    expect(screen.queryByText(/プランを更新できませんでした/)).not.toBeInTheDocument();
   });
 });

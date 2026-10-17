@@ -20,11 +20,16 @@ import {
 } from "../src/app/lib/chat-stream";
 import { planUpdateNote, slotFreeNote, type PlanPayload } from "../src/app/lib/plan";
 
+// 読み込み中は composer が押せない（計画2 Task 4）。描画の直後に打つテストのため、
+// 「会話なし」をその場で（同期で）返す thenable にする。Promise だと解決が次の tick になる。
+const noConversationNow = () =>
+  ({ then: (ok: (v: null) => unknown) => ok(null) }) as unknown as Promise<null>;
+
 // ChatScreen は loadLatest を渡されないと本物の fetch で最新の会話を取りに行く。jsdom で
 // 実ネットワークに触れないよう、指定の無い描画では「会話なし」を既定にする。
 function render(ui: ReactElement) {
   if (isValidElement<{ loadLatest?: unknown }>(ui) && ui.type === ChatScreen && ui.props.loadLatest === undefined) {
-    return rtlRender(cloneElement(ui, { loadLatest: () => Promise.resolve(null) }));
+    return rtlRender(cloneElement(ui, { loadLatest: noConversationNow }));
   }
   return rtlRender(ui);
 }
