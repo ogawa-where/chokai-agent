@@ -52,14 +52,15 @@ def _activities(payload: PlanPayload):
 
 
 def content_hash(payload: PlanPayload) -> str:
-    """内容のハッシュ（§4.3 二重登録）：sha256(「日付|体験IDの列」)。
+    """内容のハッシュ（§4.3 二重登録）：sha256(「日付|体験ID@開始-終了 の列」)。
 
     明示した項目だけを使う（JSONB はキーの順を保たないので payload 全体の dump は使わない）。
-    同じ体験でも並ぶ枠が違えば別の内容（Review Focus 5）。
+    同じ体験でも並ぶ枠が違えば別の内容（Review Focus 5）。出発・終了の時刻で枠の時刻が動いたプランも
+    別の内容（計画3 最終レビュー I2。計画4 で時刻を変えられるようになったため）。
     """
     day = payload.date.isoformat() if payload.date is not None else ""
-    ids = ",".join(s.activity_id or "" for s in _activities(payload))
-    return hashlib.sha256(f"{day}|{ids}".encode()).hexdigest()
+    items = ",".join(f"{s.activity_id or ''}@{s.start}-{s.end}" for s in _activities(payload))
+    return hashlib.sha256(f"{day}|{items}".encode()).hexdigest()
 
 
 def title_of(payload: PlanPayload) -> str:

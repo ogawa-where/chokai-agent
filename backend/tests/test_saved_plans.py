@@ -285,6 +285,30 @@ def test_content_hash_depends_on_the_slot_order(repos, chat_plan):
     assert saved_plans.content_hash(p) == saved_plans.content_hash(shuffled)
 
 
+def _shifted(p: PlanPayload, minutes: int = 60) -> PlanPayload:
+    """体験は同じで、どの枠の時刻も minutes 分だけ後ろにずらした payload（出発時刻を変えた想定）。"""
+    def later(hhmm: str) -> str:
+        h, m = map(int, hhmm.split(":"))
+        t = h * 60 + m + minutes
+        return f"{t // 60:02d}:{t % 60:02d}"
+
+    q = p.model_copy(deep=True)
+    for s in q.slots:
+        s.start, s.end = later(s.start), later(s.end)
+    return q
+
+
+def test_content_hash_depends_on_the_activity_times(repos, chat_plan):
+    """計画3 I2（計画4 のリベースで対応）：同じ体験・同じ順でも、枠の時刻が違えば別の内容。"""
+    p = _first_payload(repos, chat_plan)
+    assert saved_plans.content_hash(p) != saved_plans.content_hash(_shifted(p))
+    # 終了だけが違っても別の内容
+    q = p.model_copy(deep=True)
+    act = next(s for s in q.slots if s.kind == "activity")
+    act.end = _shifted(p).slots[q.slots.index(act)].end
+    assert saved_plans.content_hash(p) != saved_plans.content_hash(q)
+
+
 def test_save_then_same_snapshot_again_is_duplicate(client, repos, chat_plan):
     conv_id = chat_plan
     snap = _snaps(repos, conv_id)[0]
@@ -317,6 +341,17 @@ def test_same_activities_in_another_order_is_a_different_plan(client, repos, cha
     assert _save(client, conv_id, first.id).status_code == 201
     swapped = _swapped(PlanPayload.model_validate(first.payload))
     other = run(repos.add_snapshot(conv_id, swapped.model_dump(mode="json"), first.state, None, "plan", None))
+    res = _save(client, conv_id, other.id)
+    assert res.status_code == 201, res.text
+
+
+def test_same_activities_at_other_times_is_a_different_plan(client, repos, chat_plan):
+    """出発時刻を変えて枠の時刻だけが動いたプランは「登録済み」にならない（201）。"""
+    conv_id = chat_plan
+    first = _snaps(repos, conv_id)[0]
+    assert _save(client, conv_id, first.id).status_code == 201
+    shifted = _shifted(PlanPayload.model_validate(first.payload))
+    other = run(repos.add_snapshot(conv_id, shifted.model_dump(mode="json"), first.state, None, "plan", None))
     res = _save(client, conv_id, other.id)
     assert res.status_code == 201, res.text
 

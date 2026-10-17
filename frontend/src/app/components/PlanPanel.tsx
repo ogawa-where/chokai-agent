@@ -800,8 +800,11 @@ function DayChecks({ items }: { items: Notice[] }) {
   );
 }
 
-/** 別の日の相談を新しい会話で始める勧め（設計書 2026-10-17 §5.3）。 */
-function NewConversationSuggest({ controls }: { controls: PlanControls }) {
+/**
+ * 別の日の相談を新しい会話で始める勧め（設計書 2026-10-17 §5.3）。パネル・オーバーレイの行程と、
+ * チャット側のプランの塊（スマホはここでしか見えない）の両方に出す。
+ */
+export function NewConversationSuggest({ controls }: { controls: PlanControls }) {
   const { plan, busy, onNewConversation } = controls;
   if (!plan.suggest_new_conversation || !onNewConversation) return null;
   return (
@@ -966,7 +969,7 @@ function Itinerary({
   const groups = groupSlots(plan.slots);
   return (
     <div className="flex flex-col gap-5 px-4 pt-3 pb-8">
-      <NewConversationSuggest controls={controls} />
+      {!readOnly && <NewConversationSuggest controls={controls} />}
       <div className="flex flex-col gap-2">
         <Assumptions plan={plan} disabled={busy} onAction={onAction} readOnly={readOnly} />
         <WeatherLine plan={plan} />

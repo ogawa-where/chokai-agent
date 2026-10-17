@@ -8,6 +8,7 @@ import okFixture from "./fixtures/plan_ok.json";
 import needDateFixture from "./fixtures/plan_need_date.json";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
+import { AuthError } from "../src/app/lib/auth";
 import {
   PlanPanel,
   PlanSummaryCard,
@@ -460,5 +461,70 @@ describe("新しい相談の勧め（別の日。設計書 2026-10-17 §5.3）",
     expect(newConversation).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("chat-message-assistant")).not.toBeInTheDocument();
     expect(screen.queryByTestId("plan-new-conversation")).not.toBeInTheDocument();
+  });
+
+  it("スマホでもチャット側のプランの塊に出る（パネルが無い。計画4 最終レビュー I4）", async () => {
+    setDesktop(false);
+    const newConversation = vi.fn().mockResolvedValue({
+      conversation: { id: 22, title: "新しい相談" },
+      messages: [],
+      plan: null,
+    });
+    const onConversation = vi.fn();
+    const onSend = sendWith((h) => {
+      h.onPlan?.({ ...OK, suggest_new_conversation: true, change_note: null });
+      h.onToken?.("別の日の相談は新しい相談として始めると、前の予定と混ざりません。");
+    });
+    render(
+      <ChatScreen
+        onSend={onSend}
+        postPlan={vi.fn()}
+        newConversation={newConversation}
+        onConversation={onConversation}
+      />,
+    );
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "別の日のプランも作って" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
+    const chatBlock = await screen.findByTestId("chat-plan-block");
+    // ストリームが終わるまでボタンは無効（busy）。終わってから押す
+    await waitFor(() =>
+      expect(within(chatBlock).getByRole("button", { name: "新しい相談を始める" })).toBeEnabled(),
+    );
+    const button = within(within(chatBlock).getByTestId("plan-new-conversation")).getByRole("button", {
+      name: "新しい相談を始める",
+    });
+    fireEvent.click(button);
+    await waitFor(() => expect(onConversation).toHaveBeenLastCalledWith(22));
+    expect(screen.queryByTestId("chat-plan-block")).not.toBeInTheDocument();
+  });
+
+  it("新しい会話を作れず 401 なら onAuthError（ログインへ戻す。計画2 の流れ）", async () => {
+    setDesktop(false);
+    const newConversation = vi.fn().mockRejectedValue(new AuthError());
+    const onAuthError = vi.fn();
+    const onSend = sendWith((h) => {
+      h.onPlan?.({ ...OK, suggest_new_conversation: true, change_note: null });
+      h.onToken?.("別の日の相談は新しい相談として始めると、前の予定と混ざりません。");
+    });
+    render(
+      <ChatScreen
+        onSend={onSend}
+        postPlan={vi.fn()}
+        newConversation={newConversation}
+        onAuthError={onAuthError}
+      />,
+    );
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "別の日のプランも作って" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
+    const chatBlock = await screen.findByTestId("chat-plan-block");
+    // ストリームが終わるまでボタンは無効（busy）。終わってから押す
+    await waitFor(() =>
+      expect(within(chatBlock).getByRole("button", { name: "新しい相談を始める" })).toBeEnabled(),
+    );
+    fireEvent.click(within(chatBlock).getByRole("button", { name: "新しい相談を始める" }));
+    await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("通信エラーが発生しました。もう一度お試しください。")).not.toBeInTheDocument();
   });
 });
