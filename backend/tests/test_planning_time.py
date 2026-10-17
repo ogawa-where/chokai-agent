@@ -508,3 +508,62 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
     assert seen[0] is not None and seen[0].chip_id == "time:625"
     c = payload.plan_state.conditions.start_time
     assert (c.value, c.status) == (625, "confirmed")
+
+
+# ---------------------------------------------------------------------------
+# 日付変更で固定と時刻の聞き返しをリセット（§5.3）
+# ---------------------------------------------------------------------------
+
+
+def _pinned_state(day=DAY):
+    st = state(day)
+    st.pinned = {"morning": "ACT-0905"}
+    st.prompted_time = True
+    return st
+
+
+def _apply(st, key, value):
+    return _set_condition(st, ActionResult(state=st), key, value, NOW.date())
+
+
+def test_time_change_keeps_pinned():
+    st = _pinned_state()
+    _apply(st, "start_time", "10:00")
+    _apply(st, "end_time", "15:00")
+    assert st.pinned == {"morning": "ACT-0905"} and st.prompted_time
+
+
+def test_same_date_reset_keeps_pinned():
+    st = _pinned_state()
+    res = _apply(st, "visit_date", DAY.isoformat())
+    assert st.pinned == {"morning": "ACT-0905"} and st.prompted_time
+    assert "固定" not in res.change_note
+
+
+def test_date_change_clears_pinned_and_prompted_time():
+    st = _pinned_state()
+    res = _apply(st, "visit_date", "2026-10-25")
+    assert st.pinned == {} and st.prompted_time is False
+    assert res.change_note.endswith("。固定を外しました")
+
+
+def test_date_change_without_pins_has_no_note():
+    st = state(DAY)
+    st.prompted_time = True
+    res = _apply(st, "visit_date", "2026-10-25")
+    assert st.prompted_time is False and "固定" not in res.change_note
+
+
+def test_need_time_asks_again_after_date_change():
+    tomorrow, later = Date(2026, 10, 12), Date(2026, 10, 25)
+    w = fair(tomorrow)
+
+    def move(p, d):
+        return plan(p.plan_state, NOW, w, PlanAction(kind="set_condition", key="visit_date", value=d.isoformat()))
+
+    p = plan(state(tomorrow), NOW, w)
+    assert p.status == "need_time" and p.plan_state.prompted_time
+    assert move(p, tomorrow).status == "ok"  # 同じ日の再設定では聞き返さない
+    p = move(p, later)
+    assert p.status == "ok" and not p.plan_state.prompted_time
+    assert move(p, tomorrow).status == "need_time"  # 日付が変わったので、明日はまた聞く
