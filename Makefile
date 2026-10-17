@@ -14,6 +14,14 @@ export HF_CACHE_DIR
 export DOCKER_UID := $(shell id -u)
 export DOCKER_GID := $(shell id -g)
 
+# ルート検索（OSRM。計画5）。前処理済みのグラフは data/osrm/（.gitignore 済み）に置き、compose がバインドする
+OSRM_IMAGE := ghcr.io/project-osrm/osrm-backend:v5.27.1
+OSRM_DIR := data/osrm
+OSRM_PBF_URL := https://download.geofabrik.de/asia/japan/tohoku-latest.osm.pbf
+OSRM_RUN := docker run --rm --user $(DOCKER_UID):$(DOCKER_GID) -v $(CURDIR)/$(OSRM_DIR):/data $(OSRM_IMAGE)
+# docker の一時ネットワークから compose のサービス名で叩く（ホストから公開ポートに届かない環境があるため）
+CURL_IMAGE := curlimages/curl:8.10.1
+
 VLLM_MODEL := cyankiwi/Qwen3.8-27B-AWQ-INT4
 HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
              models--cl-nagoya--ruri-v3-310m \
@@ -21,7 +29,7 @@ HF_MODELS := models--cyankiwi--Qwen3.8-27B-AWQ-INT4 \
 
 .PHONY: help up down restart ps logs logs-vllm logs-backend logs-frontend build \
         doctor test test-backend test-frontend validate eval index \
-        dev-vllm dev-backend dev-frontend db-shell
+        dev-vllm dev-backend dev-frontend db-shell osrm-build
 
 help: ## ターゲット一覧を表示する
 	@echo "鳥海国定公園 観光AIエージェント — make ターゲット"
@@ -108,7 +116,29 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 	@printf '  %-52s ' "postgres (127.0.0.1:5433)"; \
 		if docker compose exec -T postgres pg_isready -U chokai -d chokai >/dev/null 2>&1; then echo "OK"; \
 		else echo "WARN 未起動（docker compose up -d postgres）"; fi
+	@printf '  %-52s ' "osrm (/nearest、compose ネットワークから)"; \
+		if docker run --rm --network chokai-agent_default $(CURL_IMAGE) -fsS --max-time 5 \
+			'http://osrm:5000/nearest/v1/driving/139.9,39.1' 2>/dev/null | grep -q '"code":"Ok"'; then echo "OK"; \
+		elif [ ! -f $(OSRM_DIR)/tohoku-latest.osrm.mldgr ]; then echo "WARN 未構築（make osrm-build。ルートは任意機能）"; \
+		else echo "WARN 未起動（docker compose up -d osrm。ルートは任意機能）"; fi
 	@echo "==> 診断おわり（NG が無ければ make up）"
+
+osrm-build: ## ルート検索用に東北の道路網を取得・前処理する（data/osrm/。済んだ段は飛ばす。FORCE=1 で全部やり直す）
+	@mkdir -p $(OSRM_DIR)
+	@if [ -n "$(FORCE)" ]; then echo "==> FORCE=1: pbf と前処理の出力を消す"; rm -f $(OSRM_DIR)/tohoku-latest.*; fi
+	@# 取得途中は .part に書き、終わってから名前を変える（中断しても curl -C - で続きから取れる）
+	@if [ -f $(OSRM_DIR)/tohoku-latest.osm.pbf ]; then echo "==> pbf 取得済み（飛ばす）"; \
+	else echo "==> pbf の取得（$(OSRM_PBF_URL)）"; \
+		curl -fL -C - -o $(OSRM_DIR)/tohoku-latest.osm.pbf.part $(OSRM_PBF_URL) || exit 1; \
+		mv $(OSRM_DIR)/tohoku-latest.osm.pbf.part $(OSRM_DIR)/tohoku-latest.osm.pbf; fi
+	@if [ -f $(OSRM_DIR)/tohoku-latest.osrm.ebg ] && [ -f $(OSRM_DIR)/tohoku-latest.osrm.fileIndex ]; then echo "==> extract 済み（飛ばす）"; \
+	else echo "==> osrm-extract（車）"; $(OSRM_RUN) osrm-extract -p /opt/car.lua /data/tohoku-latest.osm.pbf || exit 1; fi
+	@if [ -f $(OSRM_DIR)/tohoku-latest.osrm.partition ] && [ -f $(OSRM_DIR)/tohoku-latest.osrm.cells ]; then echo "==> partition 済み（飛ばす）"; \
+	else echo "==> osrm-partition"; $(OSRM_RUN) osrm-partition /data/tohoku-latest.osrm || exit 1; fi
+	@if [ -f $(OSRM_DIR)/tohoku-latest.osrm.mldgr ] && [ -f $(OSRM_DIR)/tohoku-latest.osrm.cell_metrics ]; then echo "==> customize 済み（飛ばす）"; \
+	else echo "==> osrm-customize"; $(OSRM_RUN) osrm-customize /data/tohoku-latest.osrm || exit 1; fi
+	@du -sh $(OSRM_DIR)
+	@echo "==> 完了。docker compose up -d osrm で起動する（make doctor で疎通を確認）"
 
 db-shell: ## postgres に psql で入る
 	$(COMPOSE) exec postgres psql -U chokai -d chokai

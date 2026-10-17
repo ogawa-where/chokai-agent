@@ -109,6 +109,9 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      # ルートは表示だけの任意機能（計画5）。OSRM が落ちていても backend は起動する
+      osrm:
+        condition: service_started
     volumes:
       - ./chokai_knowledge:/knowledge:ro
       # ホストで構築済みのインデックスキャッシュを再利用する（初回も約10秒で起動）。
@@ -120,6 +123,7 @@ services:
     environment:
       VLLM_BASE_URL: http://vllm:8000/v1
       DATABASE_URL: postgresql+asyncpg://chokai:chokai@postgres:5432/chokai
+      OSRM_BASE_URL: http://osrm:5000
       # COOKIE_SECURE=true  # 実験(HTTPS)では有効にする
       EMBED_DEVICE: cpu
       KNOWLEDGE_DIR: /knowledge
@@ -149,6 +153,31 @@ services:
       retries: 20
       # キャッシュがあれば約10秒、無ければインデックス構築で最大18分かかる
       start_period: 180s
+
+  # --- ルート検索（OSRM。東北の道路網・車。表示だけに使う） -------------------
+  # 先に make osrm-build で data/osrm/ に前処理済みのグラフを作っておく（README「ルート検索（OSRM）」）
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    container_name: chokai-osrm
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld /data/tohoku-latest.osrm --max-table-size 100
+    volumes:
+      - ./data/osrm:/data
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      # イメージに curl/wget は無いが bash はある（v5.27.1 = Debian bullseye）。/dev/tcp で /nearest を叩く。
+      # Connection: close が無いと keep-alive で接続が残り、改行の無い本文を grep が待ち続けて 5s で落ちる
+      test:
+        - CMD-SHELL
+        - >-
+          bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000
+          && printf "GET /nearest/v1/driving/139.9,39.1 HTTP/1.0\r\nConnection: close\r\n\r\n" >&3
+          && grep -q "\"code\":\"Ok\"" <&3'
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   # --- UI（Vite ビルド → nginx。/chat・/health を backend へ中継） ------------
   frontend:

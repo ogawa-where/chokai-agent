@@ -128,6 +128,13 @@ class Settings(BaseSettings):
     jma_enabled: bool = True
     jma_timeout_s: float = 5.0
 
+    # --- ルート検索（OSRM。計画5・設計書 §6 (E)。crud 層が使う。ルートは表示だけで計画には使わない） ---
+    # ホストから使う既定は compose の公開ポート 5000。compose 内の backend は OSRM_BASE_URL で osrm:5000 に向ける
+    osrm_base_url: str = "http://localhost:5000"
+    osrm_timeout_s: float = 5.0
+    # False にすると問い合わせず「ルートは出せない」として扱う（OSRM を立てない開発・評価用）
+    osrm_enabled: bool = True
+
     # --- 計画エンジン（21編 §3〜§6。crud/activity_store.py・usecases/planning が使う） ---
     # 体験・場所・判定規則・二次交通・確認先の JSON の置き場所
     knowledge_data_dir: Path = _REPO_ROOT / "chokai_knowledge" / "data"
