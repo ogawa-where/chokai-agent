@@ -30,6 +30,8 @@ from app.schemas.plan import (
 from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref
 from app.usecases.planning.context import (
     BAND_DEFAULT_MINUTES,
+    DAY_END_MAX,
+    DAY_START,
     EFFORT_DESC,
     EFFORT_LABELS,
     SLOT_NAMES,
@@ -37,7 +39,7 @@ from app.usecases.planning.context import (
     PlanContext,
 )
 from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, period_chip_candidates
-from app.usecases.planning.preferences import YOUNGEST_LABELS
+from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, day_end_of
 from app.usecases.planning.scoring import SEASON_LABELS, W_EFFORT, W_INTEREST, W_SEASON, interest_fit, season_fit
 from app.usecases.planning.templates import NOTE_MAP, NOTE_NO_TRAVEL, NOTE_WINTER_ROAD, T, TOZAN_NOTE
 
@@ -350,6 +352,7 @@ def assumptions(ctx_state, today, data) -> list[Assumption]:
         options=[OptionItem(value=x.isoformat(), label=f"{lab}（{x.month}/{x.day}）")
                  for lab, x in date_chip_candidates(today)],
     ))
+    out += time_assumptions(c, today)
     out.append(Assumption(
         key="party_size", label="人数", value_label=f"{c.party_size.value}人",
         inferred=c.party_size.status != "confirmed",
@@ -396,6 +399,36 @@ def assumptions(ctx_state, today, data) -> list[Assumption]:
         options=[OptionItem(value=k, label=v) for k, v in data.tag_labels.items()],
     ))
     return out
+
+
+START_OPTIONS = ("9:00", "10:00", "11:00", "13:00", "14:00", "15:00")
+END_OPTIONS = ("12:00", "13:00", "15:00", "16:00")
+
+
+def time_assumptions(c, today) -> list[Assumption]:
+    """前提の1行の「出発」「終了」（設計書 2026-10-17 §5.2）。
+
+    出発の既定は 9:00（推定の印。今日なら「今から」）。終了の既定は 17:00 と日の入りの早い方で、
+    日の入りで切れるときは「16:58（日の入り）まで」と書く（終了時刻が日の入りで切られたときも同じ）。
+    """
+    d = c.visit_date.value
+    st = c.start_time
+    if st.value is not None:
+        start_label = hm(st.value)
+    else:
+        start_label = "今から" if d is not None and d == today else hm(DAY_START)
+    cap = day_end_of(d)
+    end = min(cap, c.end_time.value) if c.end_time.value is not None else cap
+    sunset = d is not None and end == cap and cap < DAY_END_MAX
+    end_label = f"{hm(end)}（日の入り）まで" if sunset else f"{hm(end)}まで"
+    return [
+        Assumption(key="start_time", label="出発", value_label=start_label, inferred=st.status != "confirmed",
+                   options=[OptionItem(value=x, label=x) for x in START_OPTIONS]),
+        Assumption(key="end_time", label="終了", value_label=end_label,
+                   inferred=c.end_time.status != "confirmed",
+                   options=[*(OptionItem(value=x, label=x) for x in END_OPTIONS),
+                            OptionItem(value=END_SUNSET, label="日の入り")]),
+    ]
 
 
 def weather_assumption(w: WeatherSummary, mode: str) -> Assumption:
@@ -525,6 +558,8 @@ def weather_summary(res: AssembleResult, ctx: PlanContext) -> WeatherSummary:
 
 def notes(res: AssembleResult, ctx: PlanContext) -> list[str]:
     out = [NOTE_NO_TRAVEL, NOTE_MAP]
+    if ctx.start_time is not None and ctx.earliest is not None and ctx.earliest > ctx.start_time:
+        out.append("出発を今の時刻にしました")  # 今日で、出発時刻が今より前（§5.2）
     if res.winter_road_closed:
         out.append(NOTE_WINTER_ROAD)
     for aid in res.dropped_pins:

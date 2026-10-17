@@ -15,8 +15,8 @@ from datetime import date as Date
 
 from app.schemas.plan import Dismissed, HistoryEntry, Interest, PlanAction, PlanState
 from app.usecases.planning.assemble import LIKED_MIN
-from app.usecases.planning.context import EFFORT_LABELS, SLOT_LABELS
-from app.usecases.planning.dates import md_label, parse_date_text
+from app.usecases.planning.context import DAY_END_MAX, DAY_START, EFFORT_LABELS, SLOT_LABELS
+from app.usecases.planning.dates import hm, md_label, parse_date_text, parse_hm, sun_times
 
 # E3（eval/stage2・規則の模擬利用者 18型×365日）で {1,2,4} から決めた。往復数 1 は 1.31〜1.32、2 は 1.37〜1.38、
 # 4 は 1.40。「チップでは湿原を選んだが実際は神社」型が早く直る分が、好きな関心の中で1件ずつ外す人の遅れを上回った
@@ -34,7 +34,10 @@ YOUNGEST_LABELS = {
 CONDITION_LABELS = {
     "visit_date": "日付", "party_size": "人数", "youngest": "同行者", "has_75plus": "75歳以上の方",
     "has_car": "車", "pets": "ペット", "wheelchair": "車椅子", "effort": "体力",
+    "start_time": "出発", "end_time": "終了",
 }
+# 終了時刻の「日の入りまで」（前提の1行の選択肢）。値は None（17:00 と日の入りの早い方）にする
+END_SUNSET = "sunset"
 
 
 class ActionError(ValueError):
@@ -276,6 +279,8 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
         if value != "easy":
             st.difficulty_cap = None
         res.change_note = f"体力の目安を「{EFFORT_LABELS[value]}」にしました"
+    elif key in ("start_time", "end_time"):
+        _set_time(st, res, key, value)
     elif key == "interest":
         tag = str(value)
         if tag not in ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle"):
@@ -286,6 +291,51 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
         raise ActionError(f"項目が不正です: {key}")
     _push_history(st, "set_condition", key, None, str(value))
     return res
+
+
+def day_end_of(d: Date | None) -> int:
+    """その日の終わりの上限＝17:00 と日の入りの早い方（日付が未定なら 17:00）。設計書 2026-10-17 §5.2。"""
+    return DAY_END_MAX if d is None else min(DAY_END_MAX, sun_times(d).sunset)
+
+
+def _parse_minutes(value) -> int:
+    """「HH:MM」か分（整数）。読めなければ ActionError。"""
+    if isinstance(value, bool):
+        raise ActionError(f"時刻が不正です: {value!r}")
+    if isinstance(value, int):
+        m = value
+    elif isinstance(value, str):
+        m = parse_hm(value)
+        if m is None and value.strip().isdigit():
+            m = int(value.strip())
+    else:
+        m = None
+    if m is None or not 0 <= m <= 24 * 60:
+        raise ActionError(f"時刻が不正です: {value!r}")
+    return m
+
+
+def _set_time(st: PlanState, res: ActionResult, key: str, value) -> None:
+    """出発・終了時刻（§5.2）。出発は 9:00 より前を 9:00 に、終了は 17:00 と日の入りの早い方で切る。
+
+    今日の計画で出発が今より前なら今から組む（PlanContext.start）。ここは今の時刻を知らないので切らない。
+    """
+    c = st.conditions
+    end_cap = day_end_of(c.visit_date.value)
+    sunset_capped = end_cap < DAY_END_MAX
+    if key == "start_time":
+        m = max(DAY_START, _parse_minutes(value))
+        c.start_time.value, c.start_time.status = m, "confirmed"
+        res.change_note = f"出発を{hm(m)}にしました"
+        return
+    if value == END_SUNSET:
+        c.end_time.value, c.end_time.status = None, "confirmed"
+        res.change_note = f"終了を日の入り（{hm(end_cap)}）にしました" if sunset_capped else f"終了を{hm(end_cap)}にしました"
+        return
+    m = min(end_cap, _parse_minutes(value))
+    c.end_time.value, c.end_time.status = m, "confirmed"
+    sunset = sunset_capped and m == end_cap
+    res.change_note = f"終了を{hm(m)}（日の入り）にしました" if sunset else f"終了を{hm(m)}にしました"
 
 
 def weather_changed_note(prev_sig: str | None, sig: str) -> str | None:

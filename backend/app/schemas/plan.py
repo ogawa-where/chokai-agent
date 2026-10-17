@@ -51,6 +51,13 @@ class EffortCond(BaseModel):
     status: CondStatus = "default"
 
 
+class TimeCond(BaseModel):
+    """時刻（0時からの分）。None は既定（出発 9:00・終了 17:00 と日の入りの早い方）。設計書 2026-10-17 §5.2。"""
+
+    value: int | None = Field(default=None, ge=0, le=24 * 60)
+    status: CondStatus = "default"
+
+
 class Conditions(BaseModel):
     """条件（判定＝ふるい分けに使う）。既定値は §6.2。"""
 
@@ -62,6 +69,8 @@ class Conditions(BaseModel):
     pets: BoolCond = Field(default_factory=BoolCond)
     wheelchair: BoolCond = Field(default_factory=BoolCond)
     effort: EffortCond = Field(default_factory=EffortCond)
+    start_time: TimeCond = Field(default_factory=TimeCond)
+    end_time: TimeCond = Field(default_factory=TimeCond)
 
 
 class Interest(BaseModel):
@@ -102,6 +111,7 @@ class PlanState(BaseModel):
     prompted_avoid: list[InterestTag] = Field(
         default_factory=list, description="「◯◯を控えますか？」を出した関心（1回だけ出す）"
     )
+    prompted_time: bool = Field(default=False, description="出発時刻を聞いたか（会話で1回だけ。§5.2）")
     weather_sig: str | None = Field(default=None, description="前回の計画に使った気象の要約（変化の1行用）")
     history: list[HistoryEntry] = Field(default_factory=list, max_length=20)
 
