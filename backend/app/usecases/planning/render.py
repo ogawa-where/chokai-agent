@@ -534,12 +534,17 @@ def date_chips(today, from_tomorrow: bool = False) -> list[DateChip]:
 
 TIME_NOW_CHIP = "time:now"  # 「今から」。/plan（conversations.apply_plan_action）が今の時刻の「time:<分>」に直す
 TIME_CHOICES = (("午後から", 13 * 60), ("14時", 14 * 60), ("15時", 15 * 60))
+TIME_MORNING = ("朝から（9時）", 9 * 60)
 
 
 def time_chips(is_today: bool) -> list[TimeChip]:
-    """出発時刻の候補（need_time。設計書 2026-10-17 §5.2）。「今から」は今日だけ。"""
-    now = [TimeChip(id=TIME_NOW_CHIP, label="今から", minutes=None)] if is_today else []
-    return [*now, *(TimeChip(id=f"time:{m}", label=lab, minutes=m) for lab, m in TIME_CHOICES)]
+    """出発時刻の候補（need_time。設計書 2026-10-17 §5.2）。先頭は、今日なら「今から」、
+    今日でない日（明日）なら「朝から（9時）」（前の晩に聞かれた人の多くは朝に出る）。"""
+    if is_today:
+        first = TimeChip(id=TIME_NOW_CHIP, label="今から", minutes=None)
+    else:
+        first = TimeChip(id=f"time:{TIME_MORNING[1]}", label=TIME_MORNING[0], minutes=TIME_MORNING[1])
+    return [first, *(TimeChip(id=f"time:{m}", label=lab, minutes=m) for lab, m in TIME_CHOICES)]
 
 
 def period_date_chips(period: Period, today, from_tomorrow: bool = False) -> list[DateChip]:

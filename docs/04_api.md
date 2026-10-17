@@ -116,10 +116,16 @@ data: {"message": "vLLM に接続できません", "recoverable": false}
 プランだけのターンは `plan_day` のあとに LLM を呼ばずに `done` まで進む
 （`tool_start(plan_day)` → `plan` → `tool_end` → `token` → `done`）。`need_date`・`day_over` は定型文。
 それ以外のターンは従来どおり逐次で流し、流し終えてから照合して、違反があれば `answer_replace`（下記）で差し替える。
-発話がプランの相談と一緒に個別の事実（駐車場・トイレ・料金など）を聞いているときは、`plan_day` のあとに検索を1回だけ行い、
+発話がプランの相談と一緒に個別の事実（駐車場・トイレ・料金など）を聞いているときは、`plan_day` のあとに検索（search・grep 合わせて `POST_PLAN_SEARCH_MAX = 2` 回まで）を行い、
 LLM にはその事実の答えだけを書かせる。その段落は通常のターンと同じ照合を通してから、説明文のあとに `token`（先頭に空行）で流す
 （`tool_start(plan_day)` → `plan` → `tool_end` → `token`（説明文）→ `tool_start(search_knowledge)` → `tool_end` → `token`（事実の段落）→ `done`）。
-`PlanPayload.status` は `ok` / `need_date`（日付を聞く。`date_chips` あり）/ `day_over`（今日の行程の時間が過ぎた）。
+`PlanPayload.status` は `ok` / `need_date`（日付を聞く。`date_chips` あり）/ `need_time`（今日・明日で出発が未定。
+`time_chips` あり：id は `time:<分>`（例 `time:540`＝朝から（9時）、`time:780`＝午後から）と今日だけの `time:now`
+（`/plan` が今の時刻の `time:<分>` に直す））/ `day_over`（今日の行程の時間が過ぎた）。
+`plan_day` の引数に `start_text`・`end_text`（出発・終了の語句。コードが解く）がある。
+表示中のプランがあり発話が別の日のプランを求める（「別の日のプランも作って」）と、プランは変えずに
+`suggest_new_conversation: true` の `plan` を出す（snapshot は増やさない）。ただの日付の変更（「やっぱり明日にする」）は組み直す。
+表示中のプランへの質問のターン（何も変わらない `plan_day`）は `plan` を出さない（設計書 2026-10-17 §5.3）。
 
 #### `answer_replace` の契約（Stage 2・21編 §17）
 
@@ -160,7 +166,7 @@ data: {
 応答（JSON）: { "plan": { ...PlanPayload... }, "snapshot_id": 35, "conversation_id": 12 }
 ```
 
-`action.kind`: `chip` / `remove`（`activity_id`, `reason`）/ `pin`・`unpin`（`slot`）/ `set_condition`（`key`, `value`）/ `recompute`。
+`action.kind`: `chip` / `remove`（`activity_id`, `reason`）/ `pin`・`unpin`（`slot`）/ `set_condition`（`key`, `value`。`start_time`・`end_time` は `"HH:MM"`・分・`"sunset"`）/ `recompute`。
 ログイン必須（未ログインは 401）。状態はクライアントから受けず、サーバが会話の最新 snapshot と嗜好から合成し（§2.1 と同じ）、
 操作を適用して組み直す。成功すると新しい snapshot（trigger `plan`）・嗜好・会話の1行
 （role=user、`meta.kind == "plan_note"`、「（プランを更新しました：…）」）を保存する。
@@ -201,7 +207,7 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 | `KNOWLEDGE_DATA_DIR` | `chokai_knowledge/data` | 計画エンジンのデータ（コンテナでは `/knowledge/data`） |
 | `ANSWER_CHECK_ENABLED` | `true` | 通常のターンの照合と `answer_replace`（21編 §17） |
 | `ANSWER_REWRITE_MAX_TOKENS` / `ANSWER_REWRITE_TIMEOUT_S` | `700` / `30` | 照合に落ちた本文の LLM 書き直し（1回・温度0） |
-| `ALLOW_SEARCH_AFTER_PLAN` | `true` | プランと一緒に聞かれた事実のため、`plan_day` のあとに検索を1回許す |
+| `ALLOW_SEARCH_AFTER_PLAN` | `true` | プランと一緒に聞かれた事実のため、`plan_day` のあとに検索（search・grep）を `POST_PLAN_SEARCH_MAX = 2` 回まで許す |
 | `SEARCH_PROMOTE_POOL` | `10` | 上位 k 件にクエリの語のそろう行が無いとき、この件数までから1件繰り上げる（0で無効） |
 | `MAX_REQUEST_CHARS` | `30000` | `/chat` の `message` の字数上限（§2.1。超えると 413） |
 | `DATABASE_URL` | `postgresql+asyncpg://chokai:chokai@localhost:5433/chokai` | 保存先の PostgreSQL（compose 内の backend は `postgres:5432` に向ける） |

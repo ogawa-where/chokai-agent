@@ -375,6 +375,7 @@ AT_1000 = datetime(2026, 10, 18, 10, 0, tzinfo=JST)
 TOMORROW = Date(2026, 10, 19)
 AFTER_TOMORROW = Date(2026, 10, 20)
 TIME_IDS = ["time:780", "time:840", "time:900"]
+MORNING_IDS = ["time:540", *TIME_IDS]  # 今日でない日は「朝から（9時）」が先頭（Final review I3）
 
 
 def _plan_at(st, now, action=None):
@@ -406,7 +407,9 @@ def test_today_after_nine_does_not_ask_and_starts_now():
 def test_tomorrow_without_time_asks_without_now_chip():
     p = _plan_at(state(TOMORROW), AT_1000)
     assert p.status == "need_time"
-    assert [c.id for c in p.time_chips] == TIME_IDS
+    assert [c.id for c in p.time_chips] == MORNING_IDS
+    assert [c.label for c in p.time_chips] == ["朝から（9時）", "午後から", "14時", "15時"]
+    assert p.time_chips[0].minutes == 540
     assert p.plan_state.prompted_time is True
 
 
@@ -429,7 +432,7 @@ def test_date_is_asked_before_time():
     assert p.plan_state.prompted_time is False
     q = _plan_at(p.plan_state, AT_0800, PlanAction(kind="chip", chip_id=f"date:{TOMORROW.isoformat()}"))
     assert q.status == "need_time"
-    assert [c.id for c in q.time_chips] == TIME_IDS
+    assert [c.id for c in q.time_chips] == MORNING_IDS
 
 
 def test_time_is_asked_only_once():

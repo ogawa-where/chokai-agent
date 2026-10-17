@@ -326,12 +326,12 @@ def test_text_and_summary_need_time(data):
     p = _payload(state(TOMORROW), fair(TOMORROW), data)
     assert p.status == "need_time"
     text = plan_answer_text(p, "", data)
-    assert text == "何時ごろ出発しますか？（午後から／14時／15時）"
+    assert text == "何時ごろ出発しますか？（朝から（9時）／午後から／14時／15時）"
     assert "今から" not in text
     assert fallback_text(p) == text
     body = json.loads(summarize_payload(p))
     assert body["status"] == "need_time" and "slots" not in body
-    assert body["time_chips"] == ["午後から", "14時", "15時"]
+    assert body["time_chips"] == ["朝から（9時）", "午後から", "14時", "15時"]
     assert body["instruction"] == INSTRUCTION_NEED_TIME
     assert "出発時刻" in plan_block_text(p, p.plan_state, data)
 
@@ -357,7 +357,8 @@ async def test_need_time_turn_then_afternoon(store):
     events = await collect(messages=[{"role": "user", "content": "明日、子どもと"}],
                            llm=llm, store=store, plan_turn=t)
     (p,) = only(events, "plan")
-    assert p["status"] == "need_time" and [c["id"] for c in p["time_chips"]] == ["time:780", "time:840", "time:900"]
+    assert p["status"] == "need_time"
+    assert [c["id"] for c in p["time_chips"]] == ["time:540", "time:780", "time:840", "time:900"]
     assert "何時ごろ出発しますか？" in "".join(x["text"] for x in only(events, "token"))
     assert p["plan_state"]["prompted_time"] is True
 
@@ -380,7 +381,7 @@ def test_need_time_keeps_the_too_late_start_note_first():
     assert p.status == "need_time" and p.date_chips == []
     text = plan_answer_text(p, "", None)
     assert text.startswith("18:00 の出発ではその日の行程は組めません")
-    assert text.endswith("何時ごろ出発しますか？（午後から／14時／15時）")
+    assert text.endswith("何時ごろ出発しますか？（朝から（9時）／午後から／14時／15時）")
 
 
 # --- 計画中の質問・要望・検索回数・新しい相談（設計書 2026-10-17 §5.3） -------------------
@@ -477,7 +478,8 @@ async def test_two_searches_in_the_same_step_as_plan_day_both_run(store_mototaki
 
 
 @pytest.mark.asyncio
-async def test_different_date_suggests_a_new_conversation(store):
+async def test_different_date_replans_on_the_new_day(store):
+    """（Final review I2）表示中のプランがあり date_text が別の日 → 条件の変更として組み直す（§5.3「日付や時刻の変更」）。"""
     st, p = _shown_turn()
     msg = "10月25日はどう？"
     step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": "10月25日"}}]}
@@ -485,12 +487,9 @@ async def test_different_date_suggests_a_new_conversation(store):
     events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
                            plan_state=st, plan_payload=p, plan_turn=turn())
     (ev,) = only(events, "plan")
-    assert ev["suggest_new_conversation"] is True
-    assert ev["date"] == DAY.isoformat() and ev["change_note"] is None
-    assert [s["activity_id"] for s in ev["slots"]] == [s.activity_id for s in p.slots]
-    assert ev["plan_state"] == p.plan_state.model_dump(mode="json")
-    text = "".join(x["text"] for x in only(events, "token"))
-    assert "別の日の相談は新しい相談として始めると、前の予定と混ざりません" in text
+    assert ev["suggest_new_conversation"] is False
+    assert ev["date"] == "2026-10-25" and ev["status"] == "ok"
+    assert "別の日の相談" not in "".join(x["text"] for x in only(events, "token"))
 
 
 @pytest.mark.asyncio
@@ -571,8 +570,9 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     client, repos, box = chat_client
     other = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": "10月25日"}}]}
     box["store"] = store_mototaki
+    other_day = {"tool_calls": [{"name": "plan_day", "id": "call_r", "args": {"date_text": "10月25日"}}]}
     box["llm"] = ScriptedChatModel(script=[PLAN_STEP, Q_STEP, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER},
-                                           other])
+                                           other, other_day])
     res = client.post("/chat", json={"message": MSG})
     conv = int(res.headers["x-conversation-id"])
     assert [n for n, _ in _sse(res.text)].count("plan") == 1
@@ -588,12 +588,18 @@ def test_router_question_and_other_date_turns_add_no_snapshot(chat_client, store
     msgs = asyncio.run(repos.list_messages(conv))
     assert msgs[-1].meta["plan"] is False and "元滝伏流水" in msgs[-1].content
 
-    res = client.post("/chat", json={"conversation_id": conv, "message": "10月25日はどう？"})
+    res = client.post("/chat", json={"conversation_id": conv, "message": "10月25日のプランも作って"})
     events = _sse(res.text)
     (p,) = [d for n, d in events if n == "plan"]
     assert p["suggest_new_conversation"] is True and p["date"] == DAY.isoformat()
-    assert len(snaps()) == 1  # 変わっていないプランは保存しない
+    assert len(snaps()) == 1  # 変わっていないプラン（新しい相談の勧めだけ）は保存しない
     assert asyncio.run(repos.list_messages(conv))[-1].meta["plan"] is False
+
+    # 日付の変更（追加の合図なし）は組み直して保存する（Final review I2）
+    res = client.post("/chat", json={"conversation_id": conv, "message": "10月25日はどう？"})
+    (p,) = [d for n, d in _sse(res.text) if n == "plan"]
+    assert p["suggest_new_conversation"] is False and p["date"] == "2026-10-25"
+    assert len(snaps()) == 2
 
 
 # --- Fix round 1: 別の日の勧めは明示の日付の語句（date_text）だけで出す ---------------------------
@@ -615,14 +621,15 @@ async def test_date_words_without_date_text_are_a_question_not_another_day(store
 
 
 @pytest.mark.asyncio
-async def test_explicit_date_text_still_suggests_a_new_conversation(store):
+async def test_explicit_date_text_replans_instead_of_suggesting(store):
+    """（Final review I2）「明日はどう？」の date_text → 明日で組み直す（勧めは出さない）。"""
     st, p = _shown_turn()
     step = {"tool_calls": [{"name": "plan_day", "id": "call_t", "args": {"date_text": "明日"}}]}
     llm = ScriptedChatModel(script=[step, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": "明日はどう？"}], llm=llm, store=store,
                            plan_state=st, plan_payload=p, plan_turn=turn())
     (ev,) = only(events, "plan")
-    assert ev["suggest_new_conversation"] is True and ev["date"] == DAY.isoformat()
+    assert ev["suggest_new_conversation"] is False and ev["date"] == TOMORROW.isoformat()
 
 
 def test_first_plan_still_reads_the_date_from_the_utterance():
@@ -634,3 +641,136 @@ def test_first_plan_still_reads_the_date_from_the_utterance():
     t = PlanTurn(user_text="10月18日に行きたい", now=NOW, weather=fair(DAY))
     p = asyncio.run(run_plan_day(PlanDayArgs(), t))
     assert p.date == DAY and not p.suggest_new_conversation
+
+
+# --- Final review I1: 聞き返し（need_date・need_time・day_over）への打ち込みの答えは発話から読む -----------
+
+
+def _run(args, t):
+    import asyncio
+
+    from app.usecases.plan_day import run_plan_day
+
+    return asyncio.run(run_plan_day(args, t))
+
+
+def test_typed_date_answers_need_date_without_date_text():
+    """need_date を表示中に「10月20日でお願いします」（date_text 無し）→ 10/20 のプラン（§5.3：表示中のプランではない）。"""
+    from app.usecases.plan_day import PlanDayArgs
+    from tests.planning_fakes import PlanState
+
+    d20 = date(2026, 10, 20)
+    q = plan(PlanState(), NOW, fair(d20), data=get_planning_data())
+    assert q.status == "need_date"
+    t = PlanTurn(user_text="10月20日でお願いします", plan_state=q.plan_state, plan_payload=q, now=NOW, weather=fair(d20))
+    p = _run(PlanDayArgs(), t)
+    assert p.status == "ok" and p.date == d20
+
+
+def test_typed_date_answers_day_over_without_date_text():
+    from datetime import datetime
+
+    from app.usecases.plan_day import PlanDayArgs
+    from app.usecases.planning.dates import JST
+
+    late = datetime(2026, 10, 11, 17, 30, tzinfo=JST)
+    q = plan(state(late.date()), late, fair(late.date()), data=get_planning_data())
+    assert q.status == "day_over"
+    t = PlanTurn(user_text="じゃあ明日で", plan_state=q.plan_state, plan_payload=q, now=late, weather=fair(TOMORROW))
+    p = _run(PlanDayArgs(), t)
+    assert p.date == TOMORROW and p.status != "day_over"
+
+
+def test_typed_time_answers_need_time_without_start_text():
+    """need_time を表示中に「午後からで」（start_text 無し）→ 13:00 出発のプラン。"""
+    from app.usecases.plan_day import PlanDayArgs
+
+    q = plan(state(TOMORROW), NOW, fair(TOMORROW), data=get_planning_data())
+    assert q.status == "need_time"
+    t = PlanTurn(user_text="午後からで", plan_state=q.plan_state, plan_payload=q, now=NOW, weather=fair(TOMORROW))
+    p = _run(PlanDayArgs(), t)
+    assert p.status == "ok" and p.plan_state.conditions.start_time.value == 780
+
+
+def test_shown_ok_plan_does_not_read_time_or_date_from_the_utterance():
+    """表示中のプラン（ok）があれば、date_text・start_text の無い語句では組み直さない（今までどおり）。"""
+    from app.usecases.plan_day import PlanDayArgs
+
+    st, p = _shown_turn()
+    t = turn(user_text="14時のバスは何時ですか？", plan_state=st, plan_payload=p)
+    q = _run(PlanDayArgs(), t)
+    assert q.date == DAY and q.plan_state.conditions.start_time.status != "confirmed"
+
+
+# --- Final review I2: 日付の変更は組み直す。新しい相談の勧めは追加の合図だけ（§5.3） ----------------------
+
+
+def _pinned_shown():
+    st = state(DAY)
+    p = shown(st)
+    act = next(s for s in p.slots if s.activity_id)
+    st.pinned = {act.slot: act.activity_id}
+    return st, shown(st)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("msg,date_text,day", [
+    ("10月25日はどう？", "10月25日", date(2026, 10, 25)),
+    ("やっぱり10月25日にする", "10月25日", date(2026, 10, 25)),
+    ("やっぱり明日にする", "明日", TOMORROW),
+])
+async def test_date_change_replans_and_clears_pins(store, msg, date_text, day):
+    st, p = _pinned_shown()
+    assert st.pinned
+    step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": date_text}}]}
+    llm = ScriptedChatModel(script=[step, {"content": " "}])
+    t = PlanTurn(now=NOW, weather=fair(day))
+    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
+                           plan_state=st, plan_payload=p, plan_turn=t)
+    (ev,) = only(events, "plan")
+    assert ev["suggest_new_conversation"] is False
+    assert ev["date"] == day.isoformat() and ev["plan_state"]["pinned"] == {}
+    if ev["status"] == "ok":
+        assert "固定を外しました" in ev["change_note"]
+    assert "別の日の相談" not in "".join(x["text"] for x in only(events, "token"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("msg,args", [
+    ("別の日のプランも作って", {}),
+    ("10月25日のプランも作って", {"date_text": "10月25日"}),
+    ("明日のもお願い", {"date_text": "明日"}),
+    ("もう1日、10月25日も組んでほしい", {"date_text": "10月25日"}),
+])
+async def test_additive_cue_suggests_a_new_conversation(store, msg, args):
+    st, p = _shown_turn()
+    step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": args}]}
+    llm = ScriptedChatModel(script=[step, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
+                           plan_state=st, plan_payload=p, plan_turn=turn())
+    (ev,) = only(events, "plan")
+    assert ev["suggest_new_conversation"] is True
+    assert ev["date"] == DAY.isoformat() and ev["change_note"] is None
+    assert [s["activity_id"] for s in ev["slots"]] == [s.activity_id for s in p.slots]
+    assert ev["plan_state"] == p.plan_state.model_dump(mode="json")
+    assert "別の日の相談は新しい相談として始めると、前の予定と混ざりません" in "".join(
+        x["text"] for x in only(events, "token"))
+
+
+@pytest.mark.parametrize("msg,expected", [
+    ("別の日のプランも作って", True), ("他の日も見たい", True), ("10月25日のプランも作って", True),
+    ("もう一つ明日の分もお願い", True), ("やっぱり明日にする", False), ("10月25日はどう？", False),
+    ("温泉も見たい", False),
+])
+def test_additive_cue_words(msg, expected):
+    from app.usecases.plan_day import wants_another_plan
+
+    assert wants_another_plan(msg, date_changed=True) is expected
+
+
+def test_additive_cue_without_another_day_needs_the_other_day_words():
+    from app.usecases.plan_day import wants_another_plan
+
+    assert wants_another_plan("別の日のプランも作って", date_changed=False) is True
+    assert wants_another_plan("温泉も見たい", date_changed=False) is False
+    assert wants_another_plan("もう一つお願い", date_changed=False) is False
