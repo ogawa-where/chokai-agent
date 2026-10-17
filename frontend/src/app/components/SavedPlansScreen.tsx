@@ -5,7 +5,10 @@
 // （再計算しない。日付が過ぎていてもそのときのカードが出る。計画3 Review Focus 4）。
 // 削除はその行の中で2段階（「削除」→「削除する」／「やめる」。confirm() は使わない）。
 // 401 は onAuthError（App がログインへ戻す）、5xx・通信断は共通の1行と「もう一度試す」。
-import { useCallback, useEffect, useState } from "react";
+// 詳細は /my-plans/{id}（一覧から push。ブラウザの「戻る」で一覧へ戻る。計画3 最終レビュー M3）。
+// 「一覧へ戻る」は一覧から push で来たなら history.back()、URL を直接開いたなら /my-plans へ replace
+// （履歴に一覧を2つ積まない）。別の端末で削除済み（詳細・削除の 404）は一覧へ戻してその行を消す（M5）。
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { ApiError } from "../lib/api";
@@ -17,7 +20,23 @@ import {
   type SavedDetail,
   type SavedSummary,
 } from "../lib/savedPlans";
+import { useRoute } from "../lib/useRoute";
 import { PlanPanel, type PlanControls } from "./PlanPanel";
+
+const LIST_PATH = "/my-plans";
+/** 削除済みのプランを開こうとしたとき（別の端末で削除。M5）の1行。 */
+export const GONE_MESSAGE = "このプランは削除されています";
+
+/** /my-plans/{id} の id。一覧（/my-plans）なら null。 */
+function detailIdOf(path: string): number | null {
+  const m = path.match(/^\/my-plans\/(\d+)$/);
+  return m ? Number(m[1]) : null;
+}
+
+/** 404（他人の id・削除済み）。 */
+function isNotFound(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 404;
+}
 
 type Load<T> =
   | { state: "loading" }
@@ -50,13 +69,18 @@ export function SavedPlansScreen({
   onBack,
   onAuthError,
 }: {
-  /** 「チャットへ戻る」（App が / へ replace）。 */
+  /** 「チャットへ戻る」（App がチャットから push で来たなら history.back()、ほかは / へ replace）。 */
   onBack: () => void;
   onAuthError: () => void;
 }) {
   const [list, setList] = useState<Load<SavedSummary[]>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [openId, setOpenId] = useState<number | null>(null);
+  const { path, navigate } = useRoute();
+  const openId = detailIdOf(path);
+  // 詳細へ一覧から push で来たか（「一覧へ戻る」を history.back() にするか）。
+  const detailPushedRef = useRef(false);
+  // 一覧の上に出す1行（削除済みのプランを開いた。M5）。
+  const [notice, setNotice] = useState<string | null>(null);
 
   const fail = useCallback(
     (e: unknown): string | null => {
@@ -92,8 +116,32 @@ export function SavedPlansScreen({
       l.state === "ready" ? { state: "ready", data: l.data.filter((r) => r.id !== id) } : l,
     );
 
+  const openDetail = (id: number) => {
+    setNotice(null);
+    detailPushedRef.current = true;
+    navigate(`${LIST_PATH}/${id}`);
+  };
+  const closeDetail = () => {
+    if (detailPushedRef.current) {
+      detailPushedRef.current = false;
+      window.history.back();
+    } else navigate(LIST_PATH, { replace: true });
+  };
+  const onGone = (id: number) => {
+    removeRow(id);
+    setNotice(GONE_MESSAGE);
+    closeDetail();
+  };
+
   if (openId !== null)
-    return <SavedDetailView id={openId} onClose={() => setOpenId(null)} fail={fail} />;
+    return (
+      <SavedDetailView
+        id={openId}
+        onClose={closeDetail}
+        onGone={() => onGone(openId)}
+        fail={fail}
+      />
+    );
 
   return (
     <div className="h-full flex flex-col bg-background" data-testid="saved-plans">
@@ -109,6 +157,11 @@ export function SavedPlansScreen({
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-[640px] px-4 py-4">
+          {notice && (
+            <p role="status" className="mb-3 text-foreground" style={{ fontSize: "14px" }}>
+              {notice}
+            </p>
+          )}
           {list.state === "loading" && (
             <p
               className="flex items-center gap-2 text-muted-foreground"
@@ -133,7 +186,7 @@ export function SavedPlansScreen({
                 <SavedRow
                   key={row.id}
                   row={row}
-                  onOpen={() => setOpenId(row.id)}
+                  onOpen={() => openDetail(row.id)}
                   onDeleted={() => removeRow(row.id)}
                   fail={fail}
                 />
@@ -184,6 +237,11 @@ function SavedRow({
     setBusy(true);
     setError(null);
     deleteSaved(row.id).then(onDeleted, (e: unknown) => {
+      // 404 は別の端末で削除済み。消えたものとして扱う（M5）。
+      if (isNotFound(e)) {
+        onDeleted();
+        return;
+      }
       setBusy(false);
       const message = fail(e);
       if (message !== null) setError(message);
@@ -268,13 +326,19 @@ function SavedRow({
 function SavedDetailView({
   id,
   onClose,
+  onGone,
   fail,
 }: {
   id: number;
   onClose: () => void;
+  /** 404（削除済み）。一覧へ戻してその行を消す（M5）。 */
+  onGone: () => void;
   fail: (e: unknown) => string | null;
 }) {
   const [detail, setDetail] = useState<Load<SavedDetail>>({ state: "loading" });
+  // 読み込みのやり直しに onGone の作り直しを効かせない（毎回の描画で新しい関数になる）。
+  const onGoneRef = useRef(onGone);
+  onGoneRef.current = onGone;
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -286,6 +350,11 @@ function SavedDetailView({
       },
       (e: unknown) => {
         if (cancelled) return;
+        // 「もう一度試す」を出しても 404 が続くだけなので、一覧へ戻す。
+        if (isNotFound(e)) {
+          onGoneRef.current();
+          return;
+        }
         const message = fail(e);
         if (message !== null) setDetail({ state: "failed", message });
       },

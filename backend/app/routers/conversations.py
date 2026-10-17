@@ -24,7 +24,9 @@ def _detail(conv, messages=(), snap=None) -> ConversationDetail:
                                      last_at=conv.last_at),
         messages=[MessageOut(id=m.id, role=m.role, content=m.content, created_at=m.created_at, meta=m.meta)
                   for m in messages],
-        plan=snap.payload if snap is not None else None,
+        # 送り出す payload にはどれも snapshot_id を載せる（保存した payload は null。計画3 最終レビュー M1）。
+        # 復元した会話のプランもそのまま「このプランを登録」に使える。
+        plan={**snap.payload, "snapshot_id": snap.id} if snap is not None else None,
         snapshot_id=snap.id if snap is not None else None,
     )
 

@@ -17,8 +17,8 @@
 // App へ返し、ログイン画面へ戻す。最新の会話を読み終えるまでは入力できない。
 // 登録とマイプラン（spec §5.1・計画3 Task 3）: 右上の並びの先頭に「マイプラン」。名前・ID・
 // 「ログアウト」は ID のボタン（44px）で開く小さなメニューへ移した（390px 幅に収めるため）。
-// 「このプランを登録」は今のプランの snapshot_id（/plan・/chat の応答の plan.snapshot_id、
-// 復元した会話は ConversationDetail.snapshot_id）を POST /plans/saved へ送る。
+// 「このプランを登録」は今のプランの plan.snapshot_id を POST /plans/saved へ送る（/plan・/chat・
+// 会話の読み込みのどれもサーバが plan に snapshot_id を載せる。計画3 最終レビュー M1）。
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
 
@@ -45,7 +45,7 @@ import {
   type ConversationDetail,
 } from "../lib/conversations";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
-import { planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
+import { planUpdateNote, type PlanAction } from "../lib/plan";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { Citations } from "./Citations";
@@ -149,10 +149,6 @@ export function ChatScreen({
 }: ChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(null);
-  // 復元した会話のプランとその snapshot の id（保存した payload は snapshot_id を持たない）。
-  const [restored, setRestored] = useState<{ plan: PlanPayload; id: number | null } | null>(
-    null,
-  );
   // 最新の会話の読み込み。読み終えるまで入力欄・スターターは押せない（読み込みと
   // 競って新しい会話を作らせない）。失敗したら空の会話ではなく「再読み込み」を出す。
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
@@ -243,11 +239,8 @@ export function ChatScreen({
         setMessages(restoredMessages(detail));
         setConversationId(detail.conversation.id);
         onConversation?.(detail.conversation.id);
-        if (detail.plan) {
-          planner.receive(detail.plan);
-          // 保存した payload の snapshot_id は null。会話の最新の snapshot の id を使う（§5.1）。
-          setRestored({ plan: detail.plan, id: detail.snapshot_id });
-        }
+        // plan.snapshot_id はサーバが会話の最新 snapshot の id を載せている（§5.1・M1）。
+        if (detail.plan) planner.receive(detail.plan);
       },
       (e: unknown) => {
         if (cancelled) return;
@@ -485,25 +478,37 @@ export function ChatScreen({
   const plan = planner.plan;
 
   // --- 「このプランを登録」（§5.1。POST /plans/saved） ---------------------------
-  // 今のプランの snapshot の id。/plan・/chat の応答は plan.snapshot_id を持ち、復元した会話の
-  // payload は null なので会話の snapshot_id で補う。プランが変わったら表示を戻す。
-  const currentSnapshotId =
-    plan?.snapshot_id ?? (plan !== null && plan === restored?.plan ? restored.id : null);
-  const [saveState, setSaveState] = useState<SaveState>("idle");
-  useEffect(() => {
-    setSaveState("idle");
-  }, [plan]);
+  // 今のプランの snapshot の id（サーバが送る plan はどれも snapshot_id を持つ。M1）。
+  const currentSnapshotId = plan?.snapshot_id ?? null;
+  // 登録の状態はどの snapshot のものかと組で持ち、今の snapshot のものだけ出す。応答が届く前に
+  // プランが変わったら、古い結果（「登録しました」）は新しいプランに出さない（計画3 最終レビュー M2）。
+  const [save, setSave] = useState<{ snapshotId: number | null; state: SaveState }>({
+    snapshotId: null,
+    state: "idle",
+  });
+  const saveState: SaveState = save.snapshotId === currentSnapshotId ? save.state : "idle";
+  // 送信中の snapshot の id。同じフレームの2回押しで2回 POST しない（M2）。
+  const savingRef = useRef<number | null>(null);
   const handleSave = useCallback(() => {
-    if (conversationId === null || currentSnapshotId == null) return;
-    setSaveState("saving");
-    savePlan(conversationId, currentSnapshotId).then(
-      (r) => {
-        if (mountedRef.current) setSaveState(r.duplicate ? "duplicate" : "saved");
-      },
+    // 押した時点の id を掴む（応答はこの id の結果として扱う）。
+    const snapshotId = currentSnapshotId;
+    if (conversationId === null || snapshotId === null) return;
+    if (savingRef.current === snapshotId) return;
+    savingRef.current = snapshotId;
+    setSave({ snapshotId, state: "saving" });
+    const settle = (state: SaveState) => {
+      if (savingRef.current === snapshotId) savingRef.current = null;
+      if (!mountedRef.current) return;
+      // 別の snapshot の表示になっていたら何もしない（saveState がその snapshot の分だけ出す）。
+      setSave((cur) => (cur.snapshotId === snapshotId ? { snapshotId, state } : cur));
+    };
+    savePlan(conversationId, snapshotId).then(
+      (r) => settle(r.duplicate ? "duplicate" : "saved"),
       (e: unknown) => {
-        if (!mountedRef.current) return;
-        if (e instanceof AuthError) onAuthError?.();
-        else setSaveState("error");
+        if (e instanceof AuthError) {
+          if (savingRef.current === snapshotId) savingRef.current = null;
+          if (mountedRef.current) onAuthError?.();
+        } else settle("error");
       },
     );
   }, [conversationId, currentSnapshotId, savePlan, onAuthError]);

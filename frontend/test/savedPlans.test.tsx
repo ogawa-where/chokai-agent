@@ -3,7 +3,16 @@
 // 器: backend の計画エンジンで作った本物の応答（test/fixtures/plan_ok.json）。
 // Leaflet は jsdom で動かないので、地図は何もしない偽物に差し替える。
 import { cloneElement, isValidElement, type ReactElement } from "react";
-import { fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import {
+  act,
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
@@ -13,6 +22,7 @@ import App from "../src/app/App";
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import { PlanPanel, type PlanControls } from "../src/app/components/PlanPanel";
 import { SavedPlansScreen } from "../src/app/components/SavedPlansScreen";
+import { ApiError } from "../src/app/lib/api";
 import { AuthError, UNAVAILABLE_MESSAGE } from "../src/app/lib/auth";
 import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
 import type { ConversationDetail } from "../src/app/lib/conversations";
@@ -117,6 +127,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/**
+ * 応答しない fetch（山道の弱い電波）。AbortSignal.timeout を差し替え、fire() でタイムアウトを起こす。
+ * fetch は signal が切れたら reject する（本物の fetch と同じ）。
+ */
+function hangingFetch() {
+  const controllers: AbortController[] = [];
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+    const c = new AbortController();
+    controllers.push(c);
+    return c.signal;
+  });
+  const fetchMock = vi.fn(
+    (_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const fire = () =>
+    act(() => {
+      for (const c of controllers.splice(0))
+        c.abort(new DOMException("signal timed out", "TimeoutError"));
+    });
+  return { fetchMock, timeout, fire };
+}
+
+/** 解決を外から決める Promise。 */
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
 // ---------------------------------------------------------------------------
 
 describe("lib/savedPlans", () => {
@@ -158,6 +203,35 @@ describe("lib/savedPlans", () => {
       "DELETE /plans/saved/2",
     ]);
     for (const [, init] of fetchMock.mock.calls) expect(init.credentials).toBe("include");
+  });
+
+  it("どの呼び出しにも 10 秒の AbortSignal が付く（計画3 最終レビュー I1）", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json(201, { id: 3 }))
+      .mockResolvedValueOnce(json(200, []))
+      .mockResolvedValueOnce(json(200, { id: 2, title: "t", saved_at: "x", payload: OK }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await savePlan(5, 42);
+    await listSaved();
+    await getSaved(2);
+    await deleteSaved(2);
+    for (const [, init] of fetchMock.mock.calls) expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(timeout).toHaveBeenCalledTimes(4);
+    for (const [ms] of timeout.mock.calls) expect(ms).toBe(10_000);
+  });
+
+  it("タイムアウトは ApiError(0, UNAVAILABLE_MESSAGE)", async () => {
+    const { fire } = hangingFetch();
+    const p = savePlan(5, 42);
+    const caught = p.catch((e: unknown) => e);
+    await fire();
+    const e = await caught;
+    expect(e).toBeInstanceOf(ApiError);
+    expect((e as ApiError).status).toBe(0);
+    expect((e as ApiError).message).toBe(UNAVAILABLE_MESSAGE);
   });
 });
 
@@ -282,7 +356,7 @@ describe("ChatScreen: 「このプランを登録」", () => {
     expect(save).toHaveBeenLastCalledWith(CONV_ID, 43);
   });
 
-  it("復元した会話は ConversationDetail.snapshot_id で登録する（保存した payload は snapshot_id: null）", async () => {
+  it("復元した会話は plan.snapshot_id（サーバが載せる会話の最新 snapshot の id）で登録する（M1）", async () => {
     const restored: ConversationDetail = {
       conversation: {
         id: 31,
@@ -294,7 +368,8 @@ describe("ChatScreen: 「このプランを登録」", () => {
         { id: 1, role: "user", content: "今度の日曜", created_at: "x", meta: {} },
         { id: 2, role: "assistant", content: "どうでしょう。", created_at: "x", meta: { plan: true } },
       ],
-      plan: { ...OK, snapshot_id: null },
+      // GET /conversations/{id} は plan にも snapshot_id を載せる（計画3 最終レビュー M1）。
+      plan: { ...OK, snapshot_id: 7 },
       snapshot_id: 7,
     };
     const save = vi.fn().mockResolvedValue({ id: 1, duplicate: false });
@@ -309,6 +384,48 @@ describe("ChatScreen: 「このプランを登録」", () => {
     const overlay = await screen.findByTestId("plan-overlay");
     fireEvent.click(within(overlay).getByRole("button", { name: "このプランを登録" }));
     expect(save).toHaveBeenCalledWith(31, 7);
+    expect(await within(overlay).findByText("登録しました")).toBeInTheDocument();
+  });
+
+  it("タイムアウトでは「登録中」から抜け、「登録できませんでした」でボタンを押し直せる（I1）", async () => {
+    const { fetchMock, fire } = hangingFetch();
+    const overlay = await openPlan(); // savePlan は本物（lib/savedPlans）
+    const button = within(overlay).getByRole("button", { name: "このプランを登録" });
+    fireEvent.click(button);
+    expect(fetchMock).toHaveBeenCalledWith("/plans/saved", expect.anything());
+    await waitFor(() => expect(button).toBeDisabled());
+    await fire();
+    expect(await within(overlay).findByText(/登録できませんでした/)).toBeInTheDocument();
+    expect(within(overlay).getByRole("button", { name: "このプランを登録" })).toBeEnabled();
+  });
+
+  it("同じフレームの2回押しでも POST は1回（M2）", async () => {
+    const d = deferred<{ id: number; duplicate: boolean }>();
+    const save = vi.fn().mockReturnValue(d.promise);
+    const overlay = await openPlan({ savePlan: save });
+    const button = within(overlay).getByRole("button", { name: "このプランを登録" });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(async () => d.resolve({ id: 1, duplicate: false }));
+    expect(await within(overlay).findByText("登録しました")).toBeInTheDocument();
+  });
+
+  it("登録の応答が届く前にプランが変わったら、古い結果は新しいプランに出さない（M2）", async () => {
+    const d = deferred<{ id: number; duplicate: boolean }>();
+    const save = vi.fn().mockReturnValueOnce(d.promise);
+    const post = vi.fn().mockResolvedValue(REMOVED);
+    const overlay = await openPlan({ savePlan: save, postPlan: post });
+    fireEvent.click(within(overlay).getByRole("button", { name: "このプランを登録" }));
+    expect(save).toHaveBeenCalledWith(CONV_ID, 42);
+    fireEvent.click(within(overlay).getByRole("button", { name: "もっと楽に" }));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    const again = await within(overlay).findByRole("button", { name: "このプランを登録" });
+    await act(async () => d.resolve({ id: 1, duplicate: false }));
+    expect(within(overlay).queryByText("登録しました")).not.toBeInTheDocument();
+    expect(again).toBeEnabled();
   });
 });
 
@@ -373,13 +490,21 @@ const LIST: SavedSummary[] = [
 ];
 
 /** /plans/saved の偽サーバ。削除すると一覧から消える。 */
-function fakeServer(over: { list?: () => Response } = {}) {
+function fakeServer(
+  over: {
+    list?: () => Response;
+    detail?: (id: number) => Response;
+    del?: (id: number) => Response;
+  } = {},
+) {
   let rows = [...LIST];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (url === "/plans/saved" && method === "GET")
       return over.list ? over.list() : json(200, rows);
     const m = url.match(/^\/plans\/saved\/(\d+)$/);
+    if (m && method === "GET" && over.detail) return over.detail(Number(m[1]));
+    if (m && method === "DELETE" && over.del) return over.del(Number(m[1]));
     if (m && method === "GET")
       return json(200, { id: Number(m[1]), title: "t", saved_at: "x", payload: PAST });
     if (m && method === "DELETE") {
@@ -393,6 +518,47 @@ function fakeServer(over: { list?: () => Response } = {}) {
 }
 
 describe("SavedPlansScreen（/my-plans）", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/my-plans"));
+
+  it("一覧のタイムアウトは「保存先に接続できません」と再試行（I1）", async () => {
+    const { fire } = hangingFetch();
+    render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
+    expect(await screen.findByText("読み込み中…")).toBeInTheDocument();
+    await fire();
+    expect(await screen.findByText(UNAVAILABLE_MESSAGE)).toBeInTheDocument();
+    vi.restoreAllMocks();
+    fakeServer();
+    fireEvent.click(screen.getByRole("button", { name: "もう一度試す" }));
+    expect(await screen.findAllByTestId("saved-row")).toHaveLength(3);
+  });
+
+  it("詳細が 404（別の端末で削除）なら一覧へ戻り、その行を消して「このプランは削除されています」（M5）", async () => {
+    fakeServer({ detail: () => json(404, { detail: "見つかりません" }) });
+    render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
+    fireEvent.click((await screen.findAllByTestId("saved-open"))[1]);
+    expect(await screen.findByText("このプランは削除されています")).toBeInTheDocument();
+    expect(screen.queryByTestId("saved-detail")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("saved-row")).toHaveLength(2);
+    expect(screen.queryByText("10月11日（日） 象潟")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "もう一度試す" })).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe("/my-plans");
+  });
+
+  it("削除が 404 なら削除済みとして行を消す（エラーは出さない。M5）", async () => {
+    fakeServer({ del: () => json(404, { detail: "見つかりません" }) });
+    render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
+    const rows = await screen.findAllByTestId("saved-row");
+    fireEvent.click(within(rows[1]).getByRole("button", { name: "削除" }));
+    fireEvent.click(within(rows[1]).getByRole("button", { name: "削除する" }));
+    await waitFor(() => expect(screen.getAllByTestId("saved-row")).toHaveLength(2));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("戻るボタン（.back-button）は 44px 以上（M4）", () => {
+    const css = readFileSync(path.join(__dirname, "../src/styles/plan.css"), "utf8");
+    const block = css.match(/\.back-button \{[^}]*\}/)?.[0] ?? "";
+    expect(block).toMatch(/min-height:\s*44px/);
+  });
   it("一覧は届いた順（登録の新しい順）に題・登録日時・3枠まで", async () => {
     fakeServer();
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
@@ -493,25 +659,97 @@ describe("App: /my-plans", () => {
     expect(window.location.pathname).toBe("/login");
   });
 
-  it("「マイプラン」で /my-plans、「チャットへ戻る」で / に replace", async () => {
+  /** /auth/me・一覧・詳細だけ答える偽サーバ（会話は無い）。 */
+  function appServer() {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string) =>
-        url === "/auth/me"
-          ? json(200, ME)
-          : url === "/plans/saved"
-            ? json(200, LIST)
-            : json(404, { detail: "no conversation" }),
-      ),
+      vi.fn(async (url: string) => {
+        if (url === "/auth/me") return json(200, ME);
+        if (url === "/plans/saved") return json(200, LIST);
+        const m = url.match(/^\/plans\/saved\/(\d+)$/);
+        if (m) return json(200, { id: Number(m[1]), title: "t", saved_at: "x", payload: PAST });
+        return json(404, { detail: "no conversation" });
+      }),
     );
+  }
+
+  /** ブラウザの「戻る」：URL が先に変わり、popstate が届く。 */
+  function browserBack(to: string) {
+    act(() => {
+      window.history.replaceState(null, "", to);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+  }
+
+  it("チャットから「マイプラン」で push、「チャットへ戻る」は history.back()（/ が2つ積まれない。M3）", async () => {
+    appServer();
     render(<App />);
+    const push = vi.spyOn(window.history, "pushState");
     fireEvent.click(await screen.findByRole("button", { name: "マイプラン" }));
     expect(await screen.findAllByTestId("saved-row")).toHaveLength(3);
     expect(window.location.pathname).toBe("/my-plans");
+    expect(push).toHaveBeenCalledTimes(1);
     const replace = vi.spyOn(window.history, "replaceState");
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => browserBack("/"));
     fireEvent.click(screen.getByRole("button", { name: "チャットへ戻る" }));
     expect(await screen.findByTestId("chat-screen")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
-    expect(replace).toHaveBeenCalled();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(1);
+    // replace は browserBack が URL を変えた1回だけ（アプリは / を replace しない）。
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("/my-plans を直接開いたときの「チャットへ戻る」は / に replace（M3）", async () => {
+    window.history.replaceState(null, "", "/my-plans");
+    appServer();
+    render(<App />);
+    await screen.findAllByTestId("saved-row");
+    const replace = vi.spyOn(window.history, "replaceState");
+    const back = vi.spyOn(window.history, "back");
+    fireEvent.click(screen.getByRole("button", { name: "チャットへ戻る" }));
+    expect(await screen.findByTestId("chat-screen")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
+    expect(replace).toHaveBeenCalledWith(null, "", "/");
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it("一覧 → 詳細は /my-plans/{id} へ push、ブラウザの「戻る」で一覧に戻る（M3）", async () => {
+    window.history.replaceState(null, "", "/my-plans");
+    appServer();
+    render(<App />);
+    const push = vi.spyOn(window.history, "pushState");
+    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]);
+    expect(await screen.findByTestId("saved-detail")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/my-plans/1");
+    expect(push).toHaveBeenCalledWith(null, "", "/my-plans/1");
+    browserBack("/my-plans");
+    await waitFor(() => expect(screen.queryByTestId("saved-detail")).not.toBeInTheDocument());
+    expect(screen.getAllByTestId("saved-row")).toHaveLength(3);
+  });
+
+  it("詳細の「一覧へ戻る」は push で来たなら history.back()、直接開いたなら /my-plans に replace（M3）", async () => {
+    window.history.replaceState(null, "", "/my-plans");
+    appServer();
+    const { unmount } = render(<App />);
+    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]);
+    await screen.findByTestId("saved-detail");
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => browserBack("/my-plans"));
+    fireEvent.click(screen.getByRole("button", { name: "一覧へ戻る" }));
+    expect(await screen.findAllByTestId("saved-row")).toHaveLength(3);
+    expect(back).toHaveBeenCalledTimes(1);
+    unmount();
+    back.mockRestore();
+
+    // 詳細の URL を直接開いた（再読込など）。
+    window.history.replaceState(null, "", "/my-plans/1");
+    render(<App />);
+    expect(await screen.findByTestId("saved-detail")).toBeInTheDocument();
+    const replace = vi.spyOn(window.history, "replaceState");
+    const back2 = vi.spyOn(window.history, "back");
+    fireEvent.click(screen.getByRole("button", { name: "一覧へ戻る" }));
+    expect(await screen.findAllByTestId("saved-row")).toHaveLength(3);
+    expect(replace).toHaveBeenCalledWith(null, "", "/my-plans");
+    expect(back2).not.toHaveBeenCalled();
   });
 });
