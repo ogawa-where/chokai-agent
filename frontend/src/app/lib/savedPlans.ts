@@ -33,7 +33,11 @@ export interface SaveResult {
   duplicate: boolean;
 }
 
-/** Cookie 付きで叩き、JSON を返す（204 は undefined）。401 は AuthError、ほかは ApiError。 */
+/** マイプランの API の待ち時間の上限（auth.ts の AUTH_TIMEOUT_MS と同じ考え）。山道の弱い電波で
+ * 「読み込み中…」や登録中のまま止まらないよう、超えたら通信断と同じ扱い（ApiError(0)）にする。 */
+const SAVED_PLANS_TIMEOUT_MS = 10_000;
+
+/** Cookie 付きで叩き、JSON を返す（204 は undefined）。401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError。 */
 async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
   let resp: Response;
   try {
@@ -42,13 +46,21 @@ async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: u
       credentials: "include",
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(SAVED_PLANS_TIMEOUT_MS),
     });
   } catch (cause) {
+    // 通信断・TimeoutError・AbortError はどれも status 0。
     throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
   }
   if (resp.status === 401) throw new AuthError();
   if (resp.status === 204) return undefined as T;
-  const text = await resp.text();
+  let text: string;
+  try {
+    text = await resp.text();
+  } catch (cause) {
+    // 本文の途中でタイムアウトした場合も同じ扱い。
+    throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
+  }
   const payload: unknown = text ? safeJson(text) : undefined;
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));

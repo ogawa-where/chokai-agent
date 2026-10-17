@@ -17,8 +17,10 @@
 // 使っている途中の 401（/chat・/plan・会話の読み込み・関心の送信）は /login へ戻し、
 // 「もう一度ログインしてください」を1回だけ出す。ログアウトはチャット画面の右上から。
 // マイプラン（spec §5.1・計画3 Task 3）は /my-plans（要ログイン）。/plans は /plan の中継の
-// 前方一致に呑まれるので使わない。チャットの右上「マイプラン」で push、「チャットへ戻る」で / へ replace。
-import { useCallback, useEffect, useState } from "react";
+// 前方一致に呑まれるので使わない。チャットの右上「マイプラン」で push。詳細は /my-plans/{id}。
+// 「チャットへ戻る」は push で来たなら history.back()（/ を2つ積まない）、URL を直接開いたなら / へ
+// replace（計画3 最終レビュー M3）。
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { ChatScreen } from "./components/ChatScreen";
@@ -45,6 +47,8 @@ export default function App() {
   const [conversationId, setConversationId] = useState<number | null>(null);
   // ログイン画面に1回だけ出す1行（セッション切れ）。/login から離れたら消す。
   const [notice, setNotice] = useState<string | null>(null);
+  // マイプランへチャットから push で来たか（「チャットへ戻る」を history.back() にするか）。
+  const plansPushedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,10 +163,15 @@ export default function App() {
         onAuthError={handleAuthError}
       />
     );
-  } else if (path === "/my-plans" && user) {
+  } else if ((path === "/my-plans" || path.startsWith("/my-plans/")) && user) {
     screen = (
       <SavedPlansScreen
-        onBack={() => navigate("/", { replace: true })}
+        onBack={() => {
+          if (plansPushedRef.current) {
+            plansPushedRef.current = false;
+            window.history.back();
+          } else navigate("/", { replace: true });
+        }}
         onAuthError={handleAuthError}
       />
     );
@@ -174,7 +183,10 @@ export default function App() {
         user={user}
         onLogout={() => void handleLogout()}
         onAuthError={handleAuthError}
-        onOpenPlans={() => navigate("/my-plans")}
+        onOpenPlans={() => {
+          plansPushedRef.current = true;
+          navigate("/my-plans");
+        }}
       />
     );
   }

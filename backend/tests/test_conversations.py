@@ -579,7 +579,10 @@ def test_conversations_endpoints(client, repos, scripted):
     assert body["messages"][1]["meta"]["plan"] is True
     snap = asyncio_run(repos.latest_snapshot(conv_id))
     assert body["snapshot_id"] == snap.id
-    assert body["plan"] == snap.payload
+    # 送り出す payload はどれも snapshot_id を持つ（計画3 最終レビュー M1）。保存した行には入らない。
+    assert body["plan"] == {**snap.payload, "snapshot_id": snap.id}
+    assert body["plan"]["snapshot_id"] == body["snapshot_id"]
+    assert snap.payload["snapshot_id"] is None
 
     other = TestClient(client.app)
     _register(other, "B")

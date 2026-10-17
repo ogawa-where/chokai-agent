@@ -353,6 +353,7 @@
     align-items: center;
     gap: 4px;
     padding: 6px 10px;
+    min-height: 44px; /* 押しやすさ（「チャットへ戻る」「一覧へ戻る」「会話に戻る」。M4） */
     border-radius: 9999px;
     font-size: 14px;
     color: var(--foreground);

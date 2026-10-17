@@ -209,6 +209,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     payload.snapshot_id は書いた後に立てる（保存した payload には入らない：行の id は書くまで決まらない）。
     """
     payload.can_undo = await _can_undo_after(repos, conversation_id, trigger, undo_of)
+    payload.snapshot_id = None  # 写した payload の古い id を保存しない（計画3 最終レビュー M1）
     prefs, conv_state = split_state(payload.plan_state)
     snap = await repos.add_snapshot(
         conversation_id,
