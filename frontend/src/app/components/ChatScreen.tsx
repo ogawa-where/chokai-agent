@@ -699,7 +699,7 @@ export function ChatScreen({
           <span className="text-foreground" style={{ fontSize: "14px" }}>
             {APP_NAME}
           </span>
-          <div className="absolute right-4 flex items-center gap-3">
+          <div className="absolute right-4 flex items-center gap-3 max-sm:gap-1">
             {desktop && planReady && !panelOpen && (
               <button
                 type="button"
@@ -711,13 +711,18 @@ export function ChatScreen({
                 プランを表示
               </button>
             )}
-            {/* 右端にユーザー名・ログイン ID・「ログアウト」（spec §3.3。スマホでは名前を省き ID だけ）。 */}
+            {/* 右端にユーザー名・ログイン ID・「ログアウト」（spec §3.3）。長い名前は省略し、
+                スマホでは名前と ID を縦に積んで題名と重ならない幅に収める。 */}
             {user && (
               <span
-                className="flex items-baseline gap-1.5 text-muted-foreground"
+                className="flex items-baseline gap-1.5 max-sm:flex-col max-sm:items-end max-sm:gap-0 max-sm:leading-tight text-muted-foreground"
                 data-testid="chat-user"
               >
-                <span className="max-sm:hidden" style={{ fontSize: "12px" }}>
+                <span
+                  className="truncate max-w-[8rem] max-sm:max-w-[4.5rem]"
+                  title={user.display_name}
+                  style={{ fontSize: "12px" }}
+                >
                   {user.display_name}
                 </span>
                 <span className="font-mono" style={{ fontSize: "11px" }}>
@@ -729,7 +734,7 @@ export function ChatScreen({
               <button
                 type="button"
                 onClick={onLogout}
-                className="text-muted-foreground underline"
+                className="min-h-[44px] px-2 text-muted-foreground underline"
                 style={{ fontSize: "12px" }}
               >
                 ログアウト
