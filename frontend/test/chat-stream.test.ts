@@ -6,15 +6,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/app/lib/api";
 import {
   ChatStreamError,
+  CONVERSATION_HEADER,
   sendChatStream,
-  trimHistory,
-  type ChatMessageWire,
   type DonePayload,
   type ToolEndPayload,
   type ToolStartPayload,
 } from "../src/app/lib/chat-stream";
 
-function eventStream(chunks: string[]): Response {
+function eventStream(chunks: string[], headers: Record<string, string> = {}): Response {
   const encoder = new TextEncoder();
   return new Response(
     new ReadableStream({
@@ -23,11 +22,16 @@ function eventStream(chunks: string[]): Response {
         controller.close();
       },
     }),
-    { status: 200, headers: { "content-type": "text/event-stream; charset=utf-8" } },
+    {
+      status: 200,
+      headers: { "content-type": "text/event-stream; charset=utf-8", ...headers },
+    },
   );
 }
 
-const USER: ChatMessageWire[] = [{ role: "user", content: "丸池様ってどんなところ？" }];
+const USER = "丸池様ってどんなところ？";
+const DONE_FRAME =
+  'event: done\ndata: {"finish_reason":"stop","citations":[],"tool_calls":0,"context_chars_used":0}\n\n';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,7 +58,7 @@ describe("sendChatStream", () => {
     ];
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(eventStream(wire)));
 
-    const done = await sendChatStream(USER, { onToken, onToolStart, onToolEnd });
+    const done = await sendChatStream(USER, null, { onToken, onToolStart, onToolEnd });
 
     expect(onToken.mock.calls.map(([t]) => t).join("")).toBe("丸池様は神秘的な湧水池です。");
     const start = onToolStart.mock.calls[0][0] as ToolStartPayload;
@@ -79,7 +83,7 @@ describe("sendChatStream", () => {
     ];
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(eventStream(wire)));
 
-    await sendChatStream(USER, {
+    await sendChatStream(USER, null, {
       onToolStart: (p) => started.push(p.id),
       onToolEnd: (p) => ended.push(p.id),
     });
@@ -98,14 +102,14 @@ describe("sendChatStream", () => {
       ),
     );
 
-    await expect(sendChatStream(USER)).rejects.toThrow("AIサーバーに接続できませんでした。");
+    await expect(sendChatStream(USER, null)).rejects.toThrow("AIサーバーに接続できませんでした。");
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
         eventStream(['event: error\ndata: {"message":"失敗","recoverable":true}\n\n']),
       ),
     );
-    await expect(sendChatStream(USER)).rejects.toBeInstanceOf(ChatStreamError);
+    await expect(sendChatStream(USER, null)).rejects.toBeInstanceOf(ChatStreamError);
   });
 
   it("done が来ずにストリームが閉じたら失敗として扱う", async () => {
@@ -113,7 +117,7 @@ describe("sendChatStream", () => {
       "fetch",
       vi.fn().mockResolvedValue(eventStream(['event: token\ndata: {"text":"途中"}\n\n'])),
     );
-    await expect(sendChatStream(USER)).rejects.toThrow(/最後まで届きませんでした/);
+    await expect(sendChatStream(USER, null)).rejects.toThrow(/最後まで届きませんでした/);
   });
 
   it("SSE 開始前のエラー（413/422）は ApiError の detail を message にする", async () => {
@@ -128,23 +132,47 @@ describe("sendChatStream", () => {
           }),
       ),
     );
-    await expect(sendChatStream(USER)).rejects.toThrow(/上限（40件）/);
-    await expect(sendChatStream(USER)).rejects.toBeInstanceOf(ApiError);
+    await expect(sendChatStream(USER, null)).rejects.toThrow(/上限（40件）/);
+    await expect(sendChatStream(USER, null)).rejects.toBeInstanceOf(ApiError);
   });
 
-  it("POST /chat に {messages} を送る", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      eventStream(['event: done\ndata: {"finish_reason":"stop","citations":[],"tool_calls":0,"context_chars_used":0}\n\n']),
-    );
+  it("POST /chat に {conversation_id, message} を Cookie 付きで送り、履歴は送らない", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(eventStream([DONE_FRAME]));
     vi.stubGlobal("fetch", fetchMock);
 
-    await sendChatStream(USER);
+    await sendChatStream(USER, 7);
 
     expect(fetchMock.mock.calls[0][0]).toBe("/chat");
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("POST");
-    expect(JSON.parse(String(init.body))).toEqual({ messages: USER, plan_state: null });
+    expect(init.credentials).toBe("include");
+    // 履歴・plan_state はサーバが会話から組み立てる（spec §4）。
+    expect(JSON.parse(String(init.body))).toEqual({ conversation_id: 7, message: USER });
     expect((init.headers as Record<string, string>).accept).toBe("text/event-stream");
+  });
+
+  it("新しい会話（null）で送ると、応答ヘッダの会話 id を onConversation で渡す", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(eventStream([DONE_FRAME], { [CONVERSATION_HEADER]: "42" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onConversation = vi.fn();
+
+    await sendChatStream(USER, null, { onConversation });
+
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({ conversation_id: null, message: USER });
+    expect(onConversation).toHaveBeenCalledExactlyOnceWith(42);
+  });
+
+  it("会話 id を指定して送ったときは onConversation を呼ばない", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(eventStream([DONE_FRAME], { [CONVERSATION_HEADER]: "7" })),
+    );
+    const onConversation = vi.fn();
+    await sendChatStream(USER, 7, { onConversation });
+    expect(onConversation).not.toHaveBeenCalled();
   });
 
   it("data の JSON に type を持つ形（06編 §3.2 互換）も読める", async () => {
@@ -158,38 +186,7 @@ describe("sendChatStream", () => {
         ]),
       ),
     );
-    await sendChatStream(USER, { onToken });
+    await sendChatStream(USER, null, { onToken });
     expect(onToken).toHaveBeenCalledWith("互換");
-  });
-});
-
-describe("trimHistory（04編 §4.5-1: クライアント側で直近20往復に切る）", () => {
-  const turn = (i: number): ChatMessageWire[] => [
-    { role: "user", content: `q${i}` },
-    { role: "assistant", content: `a${i}` },
-  ];
-
-  it("直近20往復（40件）に切り、先頭は user から始まる", () => {
-    const long = Array.from({ length: 30 }, (_, i) => turn(i)).flat();
-    const out = trimHistory(long);
-    expect(out).toHaveLength(40);
-    expect(out[0]).toEqual({ role: "user", content: "q10" });
-    expect(out.at(-1)).toEqual({ role: "assistant", content: "a29" });
-  });
-
-  it("上限内の会話はそのまま送る", () => {
-    const short = [...turn(0), { role: "user" as const, content: "続きは？" }];
-    expect(trimHistory(short)).toEqual(short);
-  });
-
-  it("合計字数の上限を超えたら古い側から落とす", () => {
-    const heavy: ChatMessageWire[] = [
-      { role: "user", content: "あ".repeat(29_000) },
-      { role: "assistant", content: "い".repeat(2_000) },
-      { role: "user", content: "短い質問" },
-    ];
-    const out = trimHistory(heavy);
-    expect(out.reduce((n, m) => n + m.content.length, 0)).toBeLessThanOrEqual(30_000);
-    expect(out.at(-1)?.content).toBe("短い質問");
   });
 });

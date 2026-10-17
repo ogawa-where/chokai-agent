@@ -1,31 +1,26 @@
-// アプリのルート（06編 §5 Step 8）。Stage 1 は単一チャット画面で、認証・
+// アプリのルート（06編 §5 Step 8）。Stage 1 は単一チャット画面で、
 // オンボーディング・スレッド管理・地図が無いので、ここは ChatScreen を1つ置くだけ。
 //
-// Stage 2 で1日プランを足した（docs/21 §8）。プランの状態も会話と同じく
-// クライアントが持ち、/chat に plan_state として毎回送る。
+// Stage 2 で1日プランを足した（docs/21 §8）。
 //
-// 会話はクライアントが全量保持し、毎ターン履歴として送る（サーバはステートレス。
-// 04編 §2.1）。ブラウザリロードで会話は消える（Stage 1 の割り切り）。
+// 会話とプランの状態はサーバが持つ（spec
+// docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。ここは今の会話の id
+// だけを持ち、/chat には {conversation_id, message} を送る。id は ChatScreen が復元した
+// 会話か、新しい会話でサーバが返したもの（応答ヘッダ）を onConversation で受け取る。
+import { useState } from "react";
+
 import { ChatScreen } from "./components/ChatScreen";
-import {
-  sendChatStream,
-  type ChatMessageWire,
-  type ChatStreamHandlers,
-} from "./lib/chat-stream";
-import type { PlanState } from "./lib/plan";
+import { sendChatStream, type ChatStreamHandlers } from "./lib/chat-stream";
 
 export default function App() {
-  const handleSend = (
-    text: string,
-    history: ChatMessageWire[],
-    handlers: ChatStreamHandlers,
-    planState?: PlanState | null,
-  ) =>
-    sendChatStream([...history, { role: "user", content: text }], handlers, planState ?? null);
+  const [conversationId, setConversationId] = useState<number | null>(null);
+
+  const handleSend = (text: string, handlers: ChatStreamHandlers) =>
+    sendChatStream(text, conversationId, handlers);
 
   return (
     <div className="relative h-full overflow-hidden bg-background">
-      <ChatScreen onSend={handleSend} />
+      <ChatScreen onSend={handleSend} onConversation={setConversationId} />
     </div>
   );
 }

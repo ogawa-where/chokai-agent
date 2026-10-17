@@ -6,11 +6,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
-import type {
-  ChatMessageWire,
-  ChatStreamHandlers,
-  DonePayload,
-} from "../src/app/lib/chat-stream";
+import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
+import { NotLoggedInError, type ConversationDetail } from "../src/app/lib/conversations";
 
 const DONE: DonePayload = {
   finish_reason: "stop",
@@ -22,26 +19,19 @@ const DONE: DonePayload = {
 /** onSend を捕まえて、テスト側から token/tool_start/tool_end を流せるようにする。 */
 function deferredSend() {
   let handlers: ChatStreamHandlers | undefined;
-  let history: ChatMessageWire[] | undefined;
   let resolve: ((done: DonePayload) => void) | undefined;
   let reject: ((e: unknown) => void) | undefined;
-  const onSend = vi.fn(
-    (_text: string, nextHistory: ChatMessageWire[], nextHandlers: ChatStreamHandlers) => {
-      handlers = nextHandlers;
-      history = nextHistory;
-      return new Promise<DonePayload>((res, rej) => {
-        resolve = res;
-        reject = rej;
-      });
-    },
-  );
+  const onSend = vi.fn((_text: string, nextHandlers: ChatStreamHandlers) => {
+    handlers = nextHandlers;
+    return new Promise<DonePayload>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+  });
   return {
     onSend,
     get handlers() {
       return handlers;
-    },
-    get history() {
-      return history;
     },
     resolve: (done: DonePayload = DONE) => resolve?.(done),
     reject: (e: unknown) => reject?.(e),
@@ -85,12 +75,8 @@ describe("送信と応答", () => {
       "丸池様ってどんなところ？",
     );
     expect(await screen.findByTestId("chat-thinking")).toBeInTheDocument();
-    expect(d.onSend).toHaveBeenCalledWith(
-      "丸池様ってどんなところ？",
-      [],
-      expect.any(Object),
-      null, // まだプランが無いので plan_state は null
-    );
+    // 履歴・プランの状態は送らない（サーバが会話から組み立てる。spec §4）。
+    expect(d.onSend).toHaveBeenCalledWith("丸池様ってどんなところ？", expect.any(Object));
     // 送信済みの入力は消える。挨拶も消える（会話が始まった）。
     expect(screen.getByTestId("chat-input")).toHaveValue("");
     expect(screen.queryByText(/ナレッジをもとにお答えします/)).not.toBeInTheDocument();
@@ -129,7 +115,7 @@ describe("送信と応答", () => {
     );
   });
 
-  it("会話が続くと、それまでの全履歴を送信する（Stage 1 はクライアントが全量送信）", async () => {
+  it("会話が続いても、送るのは今回の発話だけ（履歴はサーバが持つ）", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
 
@@ -143,10 +129,7 @@ describe("送信と応答", () => {
     fireEvent.click(screen.getByTestId("chat-send"));
 
     await waitFor(() => expect(d.onSend).toHaveBeenCalledTimes(2));
-    expect(d.history).toEqual([
-      { role: "user", content: "丸池様ってどんなところ？" },
-      { role: "assistant", content: "神秘的な湧水池です。" },
-    ]);
+    expect(d.onSend.mock.calls[1]).toEqual(["そこの水はなんで青いの？", expect.any(Object)]);
   });
 
   it("アシスタント応答の **強調** は <strong> として整形描画される（Md 経由）", async () => {
@@ -185,12 +168,7 @@ describe("送信と応答", () => {
     // 変換が確定した後の Enter は送信する。
     fireEvent.change(input, { target: { value: "丸池様" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledExactlyOnceWith(
-      "丸池様",
-      [],
-      expect.any(Object),
-      null,
-    );
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("丸池様", expect.any(Object));
   });
 
   it("通信失敗は会話の中に出し（トーストではない）、次の送信を妨げない", async () => {
@@ -203,21 +181,6 @@ describe("送信と応答", () => {
 
     expect(await screen.findByText("サーバに接続できませんでした。")).toBeInTheDocument();
     expect(screen.getByTestId("chat-input")).not.toBeDisabled();
-  });
-
-  it("失敗バブルは次ターンの履歴に混ぜない（言っていない台詞にしない）", async () => {
-    const d = deferredSend();
-    render(<ChatScreen onSend={d.onSend} />);
-
-    type("こんにちは");
-    fireEvent.click(screen.getByTestId("chat-send"));
-    act(() => d.reject(new Error("サーバに接続できませんでした。")));
-    await screen.findByText("サーバに接続できませんでした。");
-
-    type("もう一度");
-    fireEvent.click(screen.getByTestId("chat-send"));
-    await waitFor(() => expect(d.onSend).toHaveBeenCalledTimes(2));
-    expect(d.history).toEqual([{ role: "user", content: "こんにちは" }]);
   });
 });
 
@@ -490,5 +453,83 @@ describe("チャットのスクロール制御", () => {
     expect(button).toHaveAttribute("aria-label", "最下部へ移動");
     fireEvent.click(button);
     expect(scrollTo).toHaveBeenCalledWith({ top: 1_000, behavior: "smooth" });
+  });
+});
+
+// --- 会話の復元（spec §4: 会話はサーバが持ち、起動時に最新の会話を読む） ---
+
+function detail(overrides: Partial<ConversationDetail> = {}): ConversationDetail {
+  return {
+    conversation: {
+      id: 12,
+      title: "丸池様",
+      started_at: "2026-10-17T01:00:00Z",
+      last_at: "2026-10-17T01:05:00Z",
+    },
+    messages: [
+      { id: 1, role: "user", content: "丸池様ってどんなところ？", created_at: "2026-10-17T01:00:00Z", meta: {} },
+      { id: 2, role: "assistant", content: "**神秘的な**湧水池です。", created_at: "2026-10-17T01:00:05Z", meta: { plan: false } },
+      { id: 3, role: "user", content: "（プランを更新しました：水辺を増やしました）", created_at: "2026-10-17T01:01:00Z", meta: { kind: "plan_note" } },
+    ],
+    plan: null,
+    snapshot_id: null,
+    ...overrides,
+  };
+}
+
+describe("会話の復元", () => {
+  it("起動時に最新の会話を読み、発話・応答・プランの更新の1行を並べ直す", async () => {
+    const loadLatest = vi.fn().mockResolvedValue(detail());
+    const onConversation = vi.fn();
+    render(
+      <ChatScreen onSend={vi.fn()} loadLatest={loadLatest} onConversation={onConversation} />,
+    );
+
+    expect(await screen.findByTestId("chat-message-assistant")).toHaveTextContent(
+      "神秘的な湧水池です。",
+    );
+    expect(loadLatest).toHaveBeenCalledTimes(1);
+    // plan_note は user の吹き出しにせず、淡い注記の1行で出す。
+    const users = screen.getAllByTestId("chat-message-user");
+    expect(users).toHaveLength(1);
+    expect(users[0]).toHaveTextContent("丸池様ってどんなところ？");
+    expect(screen.getByTestId("chat-plan-note")).toHaveTextContent(
+      "プランを更新しました：水辺を増やしました",
+    );
+    // 会話が始まっているので挨拶は出さない。
+    expect(screen.queryByText(/ナレッジをもとにお答えします/)).not.toBeInTheDocument();
+    expect(onConversation).toHaveBeenCalledWith(12);
+  });
+
+  it("会話が無ければ（null）空の状態から始める", async () => {
+    const loadLatest = vi.fn().mockResolvedValue(null);
+    render(<ChatScreen onSend={vi.fn()} loadLatest={loadLatest} />);
+    await waitFor(() => expect(loadLatest).toHaveBeenCalled());
+    expect(await screen.findByText(/ナレッジをもとにお答えします/)).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-message-user")).not.toBeInTheDocument();
+  });
+
+  it("ログインしていなければ「ログインが必要です」を出す", async () => {
+    const loadLatest = vi.fn().mockRejectedValue(new NotLoggedInError());
+    render(<ChatScreen onSend={vi.fn()} loadLatest={loadLatest} />);
+    expect(await screen.findByTestId("chat-login-required")).toHaveTextContent(
+      "ログインが必要です",
+    );
+  });
+
+  it("新しい会話の id は onSend の onConversation で受け取り、親へ渡す", async () => {
+    const d = deferredSend();
+    const onConversation = vi.fn();
+    render(
+      <ChatScreen
+        onSend={d.onSend}
+        loadLatest={vi.fn().mockResolvedValue(null)}
+        onConversation={onConversation}
+      />,
+    );
+    type("こんにちは");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    act(() => d.handlers?.onConversation?.(99));
+    expect(onConversation).toHaveBeenCalledWith(99);
   });
 });

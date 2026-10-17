@@ -1,7 +1,7 @@
 // 1日プランの型と POST /plan（docs/21_stage2_design.md §3.3・§6.1・§7.2）。
 //
-// 型は backend/app/schemas/plan.py の写し。サーバは状態を持たないので、
-// PlanState はクライアントが保持して /plan と /chat に毎回送る（21編 §1.2）。
+// 型は backend/app/schemas/plan.py の写し。PlanState はサーバが会話のスナップショット
+// として持ち、/plan には会話の id だけを送る（spec 2026-10-17-field-experiment-design.md §4）。
 // 文言（注意・理由・変化の1行）はサーバの定型文をそのまま出す。ここで言い換えない。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
 
@@ -217,11 +217,17 @@ export interface PlanPayload {
 
 export interface PlanResponse {
   plan: PlanPayload;
+  snapshot_id: number;
+  conversation_id: number;
 }
 
-/** POST /plan（LLM を通さない。目標1秒以内）。不正な操作は 422 → ApiError。 */
+/**
+ * POST /plan（LLM を通さない。目標1秒以内）。不正な操作は 422 → ApiError。
+ * プランの状態はサーバがその会話の最新のスナップショットから読み、変化の1行
+ * （plan_note）もサーバが会話に保存する（spec §4）。
+ */
 export async function postPlan(
-  planState: PlanState | null,
+  conversationId: number,
   action: PlanAction | null,
   signal?: AbortSignal,
 ): Promise<PlanPayload> {
@@ -230,7 +236,8 @@ export async function postPlan(
     resp = await fetch(`${API_BASE}/plan`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ plan_state: planState ?? undefined, action }),
+      credentials: "include",
+      body: JSON.stringify({ conversation_id: conversationId, action }),
       signal,
     });
   } catch (cause) {
@@ -346,7 +353,10 @@ export function shortTime(iso?: string | null): string | null {
   return `${Number(m[2])}/${Number(m[3])} ${m[4]}:${m[5]}`;
 }
 
-/** 変化の1行を会話の履歴に残す形（§7.2）。次の /chat の LLM の文脈になる。 */
+/**
+ * 変化の1行を会話に出す形（§7.2）。会話への保存はサーバが同じ文面で行う
+ * （plan_note）ので、ここは操作の直後に画面へ出す表示専用。
+ */
 export function planUpdateNote(changeNote?: string | null): string {
   const note = changeNote?.trim();
   return note ? `（プランを更新しました：${note}）` : "（プランを更新しました）";
