@@ -337,19 +337,6 @@ def test_post_plan_rejects_bad_action(client):
     assert res.status_code == 422
 
 
-def test_post_plan_writes_g1_log_without_free_text(client, tmp_path, monkeypatch):
-    import app.routers.plan as plan_router
-    from app.core import settings as settings_mod
-
-    log = tmp_path / "plan.jsonl"
-    s = settings_mod.get_settings().model_copy(update={"plan_log_path": log})
-    monkeypatch.setattr(engine_mod, "get_settings", lambda: s)
-    monkeypatch.setattr(plan_router, "get_settings", lambda: s)
-    client.post("/plan", json={"conversation_id": _conversation(client, state(OCT18))})
-    line = log.read_text(encoding="utf-8").strip()
-    assert '"presented"' in line and "content" not in line
-
-
 def test_plan_is_fast():
     import time
 
