@@ -459,3 +459,31 @@ def test_day_over_wording_is_date_aware(data):
         assert "今日" not in text, text
     assert plan_answer_text(p, "", data).startswith("その日は")
     assert "その日は" in plan_block_text(p, p.plan_state, data)
+
+
+TOO_LATE_NOTE = "18:00 の出発ではその日の行程は組めません（終了 16:58 まで）。出発を早めるか別の日を選んでください"
+
+
+def test_too_late_start_is_told_in_notes_and_text(data):
+    from app.usecases.plan_day import plan_answer_text
+
+    out = apply_args(args(start_text="18時から"), state(DAY), "18時から", TODAY, data)
+    assert out.warnings == [TOO_LATE_NOTE]
+    turn = PlanTurn(user_text="10月18日、18時から", now=NOW, weather=fair(DAY))
+    p = asyncio.run(run_plan_day(args(date_text="10月18日", start_text="18時から"), turn))
+    assert p.status == "ok" and TOO_LATE_NOTE in p.notes
+    assert TOO_LATE_NOTE in plan_answer_text(p, turn.user_text, data)
+
+
+def test_too_late_start_keeps_the_earlier_confirmed_start(data):
+    from app.usecases.plan_day import plan_answer_text
+
+    st = state(DAY)
+    st.conditions.start_time.value, st.conditions.start_time.status = 600, "confirmed"
+    out = apply_args(args(start_text="18時から"), st, "18時から", TODAY, data)
+    assert (out.state.conditions.start_time.value, out.state.conditions.start_time.status) == (600, "confirmed")
+    assert out.warnings == [TOO_LATE_NOTE]
+    turn = PlanTurn(plan_state=st, user_text="18時から", now=NOW, weather=fair(DAY))
+    p = asyncio.run(run_plan_day(args(start_text="18時から"), turn))
+    assert p.plan_state.conditions.start_time.value == 600
+    assert TOO_LATE_NOTE in p.notes and TOO_LATE_NOTE in plan_answer_text(p, turn.user_text, data)

@@ -399,6 +399,8 @@ _START_WORDS: tuple[tuple[re.Pattern, int], ...] = (
 _END_WORDS = re.compile(r"夕方まで|日没まで|日暮れまで|暗くなる(?:前|まで)|夜まで")
 # 「午後2時」「10時半」「10時15分」「10:30」。「3時間」は時刻ではない
 _CLOCK = re.compile(r"(午前|午後|朝|昼|夕方)?(\d{1,2})(?:時(?!間)(半|(\d{1,2})分)?|:(\d{2}))")
+# 範囲の区切り（「13:00-16:00」「13時〜16時」）。あとの時刻は終了
+_RANGE_DASH = "-~〜～–—"
 # 時刻のあとが終わりを表す（「15時まで」「15時までに帰る」「15時には戻る」）
 _END_AFTER = re.compile(r"^(?:まで|(?:に|には|頃に|ごろに|頃には|ごろには)?(?:戻|帰|終))")
 
@@ -425,7 +427,7 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
         if h > 24 or mins >= 60:
             continue
         v = h * 60 + mins
-        if _END_AFTER.match(t[m.end():]):
+        if _END_AFTER.match(t[m.end():]) or (m.start() > 0 and t[m.start() - 1] in _RANGE_DASH):
             end = v if end is None else end
         else:
             start = v if start is None else start
