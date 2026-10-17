@@ -184,6 +184,12 @@ export default function PlanMap({
     };
   }, []);
 
+  // 出発点を選んでいる間の印（十字のカーソル）。className に混ぜると React が class 属性を
+  // 書き直して Leaflet の leaflet-container などを消し、タイルが出なくなるので、節に直接付け外しする。
+  useEffect(() => {
+    containerRef.current?.classList.toggle("is-picking", pickingOrigin);
+  }, [pickingOrigin]);
+
   // ピンと線（点が変わったときだけ作り直す）。
   const legsKey = (legs ?? [])
     .map((l) => `${l.from_no}>${l.to_no}:${l.duration_s}:${l.geometry.coordinates.length}`)
@@ -289,7 +295,7 @@ export default function PlanMap({
       data-testid="plan-map"
       role="region"
       aria-label="プランの地図（番号はカードの番号）"
-      className={`${className ?? ""}${pickingOrigin ? " is-picking" : ""}`}
+      className={className}
     />
   );
 }

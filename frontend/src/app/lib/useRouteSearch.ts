@@ -80,7 +80,9 @@ export function useRouteSearch(
     postRoute(conversationId!, snapshotId!, origin).then(
       (r) => {
         if (mine !== seq.current || keyRef.current !== forKey) return;
-        const error = r.error ? (r.legs.length > 0 ? r.error : FAILED) : null;
+        // サーバの文（「ルート検索は使えません」「このプランの道順は出せません」「一部の区間の…」）は
+        // そのまま出す。通信の失敗だけ「経路を取得できませんでした」。
+        const error = r.error ?? null;
         update({ phase: "done", legs: r.legs, origin: r.origin ?? origin, error });
       },
       (e: unknown) => {

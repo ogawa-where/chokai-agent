@@ -37,7 +37,11 @@ const leaflet = vi.hoisted(() => {
     }),
   };
   const api = {
-    map: vi.fn(() => map),
+    // 本物の Leaflet と同じく、地図を作った節に自分のクラスを足す（React に消されないことを確かめる）
+    map: vi.fn((el: HTMLElement) => {
+      el.classList.add("leaflet-container", "leaflet-touch");
+      return map;
+    }),
     tileLayer: vi.fn(() => ({ addTo: () => undefined })),
     layerGroup: vi.fn(() => layer),
     divIcon: vi.fn((o: { html: string }) => o),
@@ -247,9 +251,24 @@ describe("PlanPanel の「ルートを出す」", () => {
     expect(routeLines()[0].latlngs).toEqual([[39.2, 139.9], [39.07, 139.88]]);
     expect(leaflet.drawn.markers.some((m) => m.title.includes("出発"))).toBe(true);
     expect(screen.getByText(/移動時間はプランの時間に含めていません/)).toBeInTheDocument();
-    expect(screen.getByText(/線は目安です。実際の道路状況・規制をご確認ください/)).toBeInTheDocument();
+    // 「線は目安です」は地図の下の MAP_CAPTION にあるので重ねない
+    expect(screen.queryByText(/実際の道路状況・規制をご確認ください/)).toBeNull();
     expect(screen.queryByText(TAP_MESSAGE)).toBeNull();
     expect(screen.getByTestId("plan-map")).not.toHaveClass("is-picking");
+    // 選んでいる間の出し入れで Leaflet のクラスを消さない（消えるとタイルが出なくなる）
+    expect(screen.getByTestId("plan-map")).toHaveClass("leaflet-container", "leaflet-touch", "plan-map");
+  });
+
+  it("出発点を選ぶ間の切り替えで Leaflet が足したクラスを消さない", async () => {
+    stubFetch();
+    render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
+    const el = await screen.findByTestId("plan-map");
+    expect(el).toHaveClass("leaflet-container");
+    fireEvent.click(screen.getByRole("button", { name: "地図をタップして選ぶ" }));
+    expect(el).toHaveClass("is-picking", "leaflet-container", "leaflet-touch", "plan-map");
+    fireEvent.click(screen.getByRole("button", { name: "現在地から" }));
+    await screen.findByText(TAP_MESSAGE);
+    expect(el).toHaveClass("is-picking", "leaflet-container", "leaflet-touch");
   });
 
   it("現在地が拒否されても同じくタップに切り替える（Review Focus 4）", async () => {
@@ -282,14 +301,26 @@ describe("PlanPanel の「ルートを出す」", () => {
     expect(screen.getByTestId("plan-map")).toHaveClass("is-picking");
   });
 
-  it("経路が取れなければ「経路を取得できませんでした」、線は直線のまま", async () => {
+  it("サーバの error（区間なし）はその文を出し、線は直線のまま", async () => {
     const { posts } = stubFetch({ legs: [], origin: null, error: "ルート検索は使えません" });
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await screen.findByTestId("plan-map");
     fireEvent.click(screen.getByRole("button", { name: "地図をタップして選ぶ" }));
     act(() => leaflet.mapHandlers.get("click")!({ latlng: { lat: 39.2, lng: 139.9 } }));
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(await screen.findByText(/経路を取得できませんでした/)).toBeInTheDocument();
+    expect(await screen.findByText("ルート検索は使えません")).toBeInTheDocument();
+    expect(screen.queryByText("経路を取得できませんでした")).toBeNull();
+    expect(straightLines()).toHaveLength(1);
+    expect(routeLines()).toHaveLength(0);
+  });
+
+  it("通信が失敗したら「経路を取得できませんでした」、線は直線のまま", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ detail: "x" }, 502)));
+    render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
+    await screen.findByTestId("plan-map");
+    fireEvent.click(screen.getByRole("button", { name: "地図をタップして選ぶ" }));
+    act(() => leaflet.mapHandlers.get("click")!({ latlng: { lat: 39.2, lng: 139.9 } }));
+    expect(await screen.findByText("経路を取得できませんでした")).toBeInTheDocument();
     expect(straightLines()).toHaveLength(1);
     expect(routeLines()).toHaveLength(0);
   });
