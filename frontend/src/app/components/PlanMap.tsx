@@ -4,9 +4,16 @@
 // PlanPanel から React.lazy で読み込み、会話だけの利用者には Leaflet を読ませない。
 // 背景は国土地理院の淡色地図。番号つきピン（カードの番号と同じ）を置き、順に直線で
 // 結ぶ（移動の経路ではない＝線は目安）。出典は常に地図の右下に出す。
+//
+// ルート検索（spec 2026-10-17 §6.3）: legs を渡されたら直線の代わりに道なりの線（OSRM の
+// GeoJSON。[lon, lat] を [lat, lon] に直す）を描き、区間ごとに「車 約◯分」のラベルを出す
+// （「（渋滞・規制は含みません）」を添えた全文は地図の下の一覧）。origin は番号なしの「出発」ピン。pickingOrigin の間は地図のタップを onPickOrigin へ。
+// どれも渡されなければ今までどおり。
 import { useEffect, useRef } from "react";
 import * as LeafletNS from "leaflet";
 import "leaflet/dist/leaflet.css";
+
+import type { LatLon, RouteLeg } from "../lib/plan";
 
 // leaflet は UMD（CJS）。バンドラによって名前空間の下に default が付くので両方を受ける。
 const L: typeof LeafletNS =
@@ -28,7 +35,17 @@ interface PlanMapProps {
   activeNo?: number | null;
   onSelect?: (no: number) => void;
   className?: string;
+  /** 道なりの区間（§6.3）。あれば直線を消してこれを描く。 */
+  legs?: RouteLeg[];
+  /** 出発点（番号なしの「出発」ピン）。 */
+  origin?: LatLon | null;
+  /** 出発点をタップで選んでいる間 true（十字のカーソル）。 */
+  pickingOrigin?: boolean;
+  /** pickingOrigin の間に地図がタップされた点。 */
+  onPickOrigin?: (p: LatLon) => void;
 }
+
+const ROUTE_STYLE = { color: "#1f5fbf", weight: 5, opacity: 0.85, interactive: false };
 
 const GSI_PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
 const GSI_ATTRIBUTION =
@@ -77,6 +94,15 @@ function groupPoints(points: MapPoint[]): PinGroup[] {
   return groups;
 }
 
+function originIcon() {
+  return L.divIcon({
+    className: "plan-pin plan-pin-origin",
+    html: "<span>出発</span>",
+    iconSize: [48, 28],
+    iconAnchor: [24, 14],
+  });
+}
+
 function pinIcon(nos: number[], active: boolean) {
   const width = 28 + (nos.length - 1) * 16;
   return L.divIcon({
@@ -93,6 +119,10 @@ export default function PlanMap({
   activeNo,
   onSelect,
   className,
+  legs,
+  origin,
+  pickingOrigin = false,
+  onPickOrigin,
 }: PlanMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
@@ -102,9 +132,14 @@ export default function PlanMap({
   const pinNosRef = useRef(new Map<LeafletNS.Marker, number[]>());
   const onSelectRef = useRef(onSelect);
 
+  const pickRef = useRef<((p: LatLon) => void) | null>(null);
+
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
+  useEffect(() => {
+    pickRef.current = pickingOrigin && onPickOrigin ? onPickOrigin : null;
+  }, [pickingOrigin, onPickOrigin]);
 
   // 地図は1回だけ作る。
   useEffect(() => {
@@ -128,6 +163,10 @@ export default function PlanMap({
     map.attributionControl.addAttribution(OSM_ATTRIBUTION);
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    // 出発点を選んでいる間だけ、タップした点を返す（§6.3「地図をタップして選ぶ」）。
+    map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
+      pickRef.current?.({ lat: e.latlng.lat, lon: e.latlng.lng });
+    });
 
     // パネルの開閉・タブ切替で大きさが変わったら測り直す（灰色の欠けを防ぐ）。
     let observer: ResizeObserver | undefined;
@@ -146,7 +185,12 @@ export default function PlanMap({
   }, []);
 
   // ピンと線（点が変わったときだけ作り直す）。
-  const key = points.map((p) => `${p.no}:${p.lat},${p.lon}`).join("|");
+  const legsKey = (legs ?? [])
+    .map((l) => `${l.from_no}>${l.to_no}:${l.duration_s}:${l.geometry.coordinates.length}`)
+    .join("|");
+  const originKey = origin ? `${origin.lat},${origin.lon}` : "";
+  const key =
+    points.map((p) => `${p.no}:${p.lat},${p.lon}`).join("|") + `#${legsKey}#${originKey}`;
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
@@ -160,7 +204,36 @@ export default function PlanMap({
     }
     const ordered = [...points].sort((a, b) => a.no - b.no);
     const latlngs = ordered.map((p) => L.latLng(p.lat, p.lon));
-    if (latlngs.length > 1) {
+    const routeLegs = legs ?? [];
+    // 範囲合わせには道なりの線と出発点も入れる（出発点が遠くても画面に入るように）。
+    const bounds = [...latlngs];
+    for (const leg of routeLegs) {
+      const line = leg.geometry.coordinates.map(
+        ([lon, lat]) => [lat, lon] as [number, number],
+      );
+      L.polyline(line, ROUTE_STYLE)
+        // 区間ラベル（§6.3）。スマホの幅で重ならないよう地図の上は「車 約◯分」だけにし、
+        // 「（渋滞・規制は含みません）」を添えた全文は地図の下の区間の一覧に出す（RouteNotes）。
+        .bindTooltip(`車 約${Math.round(leg.duration_s / 60)}分`, {
+          permanent: true,
+          direction: "center",
+          className: "route-label",
+          interactive: false,
+        })
+        .addTo(layer);
+      for (const [lat, lon] of line) bounds.push(L.latLng(lat, lon));
+    }
+    if (origin) {
+      L.marker([origin.lat, origin.lon], {
+        icon: originIcon(),
+        title: "出発",
+        alt: "出発",
+        keyboard: false,
+        zIndexOffset: 500,
+      }).addTo(layer);
+      bounds.push(L.latLng(origin.lat, origin.lon));
+    }
+    if (latlngs.length > 1 && routeLegs.length === 0) {
       L.polyline(latlngs, {
         color: "#3d3d3a",
         weight: 2,
@@ -183,8 +256,11 @@ export default function PlanMap({
       for (const no of g.nos) markersRef.current.set(no, marker);
       pinNosRef.current.set(marker, g.nos);
     }
-    if (latlngs.length === 1) map.setView(latlngs[0], 14);
-    else map.fitBounds(L.latLngBounds(latlngs), { padding: [36, 36], maxZoom: 15 });
+    // ボタンの下の行（出発点の選択・「道順を出しています…」）の出し入れで地図の高さが変わった直後でも
+    // 正しく収まるよう、Leaflet が覚えている大きさを測り直してから合わせる。
+    map.invalidateSize();
+    if (bounds.length === 1) map.setView(bounds[0], 14);
+    else map.fitBounds(L.latLngBounds(bounds), { padding: [36, 36], maxZoom: 15 });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
   }, [key]);
 
@@ -213,7 +289,7 @@ export default function PlanMap({
       data-testid="plan-map"
       role="region"
       aria-label="プランの地図（番号はカードの番号）"
-      className={className}
+      className={`${className ?? ""}${pickingOrigin ? " is-picking" : ""}`}
     />
   );
 }

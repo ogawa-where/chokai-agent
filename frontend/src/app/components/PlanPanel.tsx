@@ -11,6 +11,9 @@
 // 登録とマイプラン（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1）:
 // - onSave / saveState: 「このプランを登録」（status ok で snapshot_id が分かるときだけ）。
 //   押した後は「登録しました」／同じ内容なら「登録済みです」をその場に出す（止めない）。
+// ルート検索（同 §6.3）: conversationId と snapshot の id が分かるとき、地図の上に「ルートを出す」
+// （RouteControls）。読み取り専用（マイプラン）でも出す。
+//
 // - readOnly: マイプランの詳細。登録時の payload をそのまま描き、チップ・外す・固定・
 //   元に戻す・前提の切り替え・登録ボタンなど操作は出さない。
 import {
@@ -55,6 +58,8 @@ import {
   type Slot,
 } from "../lib/plan";
 import type { MapPoint } from "./PlanMap";
+import { RouteControls, RouteNotes } from "./RouteControls";
+import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
 
 const PlanMap = lazy(() => import("./PlanMap"));
 
@@ -81,6 +86,10 @@ export interface PlanSaveProps {
   saveState?: SaveState;
   /** 今のプランの snapshot の id。省略時は plan.snapshot_id（復元した会話の payload は null なので渡す）。 */
   snapshotId?: number | null;
+  /** 会話の id（§6.3 ルート検索）。snapshot の id と揃ったときだけ「ルートを出す」を出す。 */
+  conversationId?: number | null;
+  /** ルート検索が 401 のとき（ログインへ戻す）。 */
+  onAuthError?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -1049,6 +1058,7 @@ function MapBlock({
   onSelect,
   className,
   fill = false,
+  route,
 }: {
   plan: PlanPayload;
   focus: { no: number; seq: number } | null;
@@ -1057,9 +1067,12 @@ function MapBlock({
   className: string;
   /** 親の残りの高さを埋める（スマホの地図タブ）。 */
   fill?: boolean;
+  /** ルート検索（§6.3）。無ければ今までどおり。 */
+  route?: RouteSearch;
 }) {
   return (
     <div className={`flex flex-col ${fill ? "flex-1 min-h-0" : ""}`}>
+      {route && <RouteControls route={route} />}
       <Suspense
         fallback={
           <div className={`${className} map-placeholder`} aria-hidden>
@@ -1073,8 +1086,13 @@ function MapBlock({
           activeNo={activeNo}
           onSelect={onSelect}
           className={`${className} plan-map`}
+          legs={route?.legs}
+          origin={route?.origin}
+          pickingOrigin={route?.picking}
+          onPickOrigin={route?.pick}
         />
       </Suspense>
+      {route && <RouteNotes route={route} />}
       <p className="map-caption" data-testid="plan-map-caption">
         {MAP_CAPTION}
       </p>
@@ -1129,12 +1147,15 @@ export function PlanPanel({
   onSave,
   saveState,
   snapshotId,
+  conversationId,
+  onAuthError,
 }: PlanSaveProps & {
   controls: PlanControls;
   onClose: () => void;
 }) {
   const { plan, busy } = controls;
   const link = useCardMapLink();
+  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError);
   return (
     <aside
       aria-label="プラン"
@@ -1173,6 +1194,7 @@ export function PlanPanel({
           activeNo={link.activeNo}
           onSelect={link.scrollToCard}
           className="h-[28vh] min-h-[180px] max-h-[300px]"
+          route={route}
         />
       </div>
       <div
@@ -1205,6 +1227,8 @@ export function PlanOverlay({
   onSave,
   saveState,
   snapshotId,
+  conversationId,
+  onAuthError,
 }: Omit<PlanSaveProps, "readOnly"> & {
   controls: PlanControls;
   onClose: () => void;
@@ -1212,6 +1236,7 @@ export function PlanOverlay({
   const { plan, busy } = controls;
   const [tab, setTab] = useState<"list" | "map">("list");
   const link = useCardMapLink();
+  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError);
   const backRef = useRef<HTMLButtonElement>(null);
   const tabsId = useId();
 
@@ -1328,6 +1353,7 @@ export function PlanOverlay({
             }}
             className="flex-1 min-h-[240px]"
             fill
+            route={route}
           />
           <ol className="mt-2 flex flex-col gap-0.5" style={{ fontSize: "12px" }}>
             {plan.slots

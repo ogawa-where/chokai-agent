@@ -5,14 +5,16 @@ schemas は依存の終点なので app.* を import しない（出発点の座
 """
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class LatLon(BaseModel):
-    """出発点の座標（現在地・地図のタップ・地名から選んだ点。§6.3）。"""
+    """出発点の座標（現在地・地図のタップ・地名から選んだ点。§6.3）。範囲外・NaN・無限大は 422。"""
 
-    lat: float
-    lon: float
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
 
 
 class RouteLeg(BaseModel):

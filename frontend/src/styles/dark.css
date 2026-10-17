@@ -90,6 +90,9 @@
   .plan-pin.is-active span {
     background: #a9583e;
   }
+  .plan-pin-origin span {
+    background: #1f5fbf;
+  }
   .plan-map.leaflet-container {
     background: #b9b3a8;
   }

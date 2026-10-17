@@ -37,9 +37,14 @@ class SavedPlanItem(BaseModel):
 
 
 class SavedPlanDetail(BaseModel):
-    """登録したプラン1件。payload は登録時の snapshot の payload（再計算しない）。"""
+    """登録したプラン1件。payload は登録時の snapshot の payload（再計算しない）。
+
+    conversation_id・snapshot_id はマイプランの詳細から `POST /route` を呼ぶため（§6.3 読み取り専用でも使える）。
+    """
 
     id: int
     title: str
     saved_at: datetime
+    conversation_id: int
+    snapshot_id: int
     payload: dict

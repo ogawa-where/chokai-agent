@@ -247,6 +247,41 @@ export interface PlanPayload {
   suggest_new_conversation?: boolean;
 }
 
+// ---------------------------------------------------------------------------
+// ルート検索（spec §6.3・§6.4。backend/app/schemas/route.py が正）。移動時間は表示だけに使う
+// ---------------------------------------------------------------------------
+
+/** 出発点などの座標。 */
+export interface LatLon {
+  lat: number;
+  lon: number;
+}
+
+/** 1つの区間。from_no=0 は出発点、1以降はカードの番号。geometry は GeoJSON の LineString（[lon, lat]）。 */
+export interface RouteLeg {
+  from_no: number;
+  to_no: number;
+  geometry: { type: string; coordinates: [number, number][] };
+  distance_m: number;
+  duration_s: number;
+}
+
+/** POST /route の応答。取れなかった区間は legs に無く、error に1行。 */
+export interface RoutePayload {
+  legs: RouteLeg[];
+  origin: LatLon | null;
+  error: string | null;
+}
+
+/** GET /route/origins の1件（先頭が既定＝道の駅象潟）。 */
+export interface RouteOrigin {
+  id: string;
+  label: string;
+  lat: number;
+  lon: number;
+  kind: string;
+}
+
 export interface PlanResponse {
   plan: PlanPayload;
   snapshot_id: number;
