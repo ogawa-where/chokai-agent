@@ -5,12 +5,13 @@ docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1。パスワ�
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import SESSION_COOKIE, current_user, utcnow
 from app.schemas.accounts import LoginRequest, MeResponse, RegisterRequest, RegisterResponse
+from app.schemas.plan import InterestTag
 from app.usecases import accounts
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -61,3 +62,14 @@ async def logout(request: Request, response: Response) -> dict:
 @router.get("/me", response_model=MeResponse)
 async def me(user: accounts.UserRow = Depends(current_user)) -> MeResponse:
     return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang)
+
+
+@router.put("/interests", status_code=204)
+async def put_interests(tags: list[InterestTag] = Body(embed=True),
+                        user: accounts.UserRow = Depends(current_user)) -> Response:
+    """オンボーディングで選んだ関心を嗜好に保存する（§3.2・§4.3）。ログイン必須。
+
+    本文は {tags: list[InterestTag]}。知らないタグは 422。
+    """
+    await accounts.set_onboarding_interests(get_repos(), user.id, list(tags))
+    return Response(status_code=204)

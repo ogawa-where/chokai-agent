@@ -10,11 +10,15 @@ import secrets
 from datetime import datetime, timedelta
 
 from app.crud.repos import Repos, UserRow
+from app.usecases.planning.preferences import W_CHIP, observe
+from app.usecases.state_merge import merge_state, split_state
 
 # 読み上げやすく打ち間違えにくい文字だけ（紛らわしい 0 O 1 I を除く）
 LOGIN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 LOGIN_ID_LENGTH = 8
 SESSION_TTL = timedelta(days=7)
+# オンボーディングで選んだ関心の観測値（チップ「もっと◯◯を」と同じ v=+2。ただし status は inferred）
+ONBOARDING_V = 2.0
 # login_id の衝突（32^8 ≈ 1.1兆通り）で再生成する上限。実地実験の規模では1回目でまず通る
 _MAX_ID_ATTEMPTS = 10
 
@@ -67,3 +71,20 @@ async def resolve_session(repos: Repos, token: str | None, now: datetime) -> Use
     if session is None or session.revoked_at is not None or now >= session.expires_at:
         return None
     return await repos.get_user(session.user_id)
+
+
+async def get_preferences(repos: Repos, user_id: int) -> dict:
+    """保存した嗜好（§4.3 の preferences の dict）。まだ無ければ {}。"""
+    return await repos.get_preferences(user_id) or {}
+
+
+async def set_onboarding_interests(repos: Repos, user_id: int, tags: list[str]) -> None:
+    """オンボーディングで選んだ関心を嗜好に入れる（§3.2）。
+
+    既存の嗜好から状態を組み直し、各タグに observe(v=+2, w=W_CHIP, status="inferred") を適用して保存する。
+    タグの妥当性は routers の入力（InterestTag）で検査済み。
+    """
+    state = merge_state(None, await repos.get_preferences(user_id))
+    for tag in tags:
+        observe(state, tag, ONBOARDING_V, W_CHIP, status="inferred")
+    await repos.set_preferences(user_id, split_state(state)[0])
