@@ -196,25 +196,38 @@ def test_dismissed_items_are_newest_first(data):
 
 
 def test_plan_api_returns_dismissed_items_and_accepts_restore(data, monkeypatch):
+    """/plan は {conversation_id, action}（設計書 2026-10-17 §4.3）。状態は会話の最新 snapshot から読む。"""
     from fastapi.testclient import TestClient
 
+    import app.routers.plan as plan_router
     import app.usecases.planning.engine as engine
+    from app.core.startup import get_repos, set_repos
+    from app.crud.repos_memory import MemoryRepos
     from app.main import create_app
+    from app.usecases.state_merge import split_state
 
     async def no_weather(settings=None):
         return fair(DAY)
 
     monkeypatch.setattr(engine, "fetch_weather_context", no_weather)
-    client = TestClient(create_app())  # lifespan は走らせない
-    st = state(DAY)
-    r0 = client.post("/plan", json={"plan_state": st.model_dump(mode="json")}).json()["plan"]
-    aid = next(s["activity_id"] for s in r0["slots"] if s["activity_id"])
-    r1 = client.post("/plan", json={"plan_state": r0["plan_state"],
-                                    "action": {"kind": "remove", "activity_id": aid, "reason": "none"}}).json()["plan"]
-    assert [x["activity_id"] for x in r1["dismissed_items"]] == [aid]
-    r2 = client.post("/plan", json={"plan_state": r1["plan_state"],
-                                    "action": {"kind": "restore", "activity_id": aid}}).json()["plan"]
-    assert r2["dismissed_items"] == []
-    bad = client.post("/plan", json={"plan_state": r2["plan_state"],
-                                     "action": {"kind": "restore", "activity_id": aid}})
-    assert bad.status_code == 422
+    monkeypatch.setattr(plan_router, "utcnow", lambda: NOW)  # 実時刻に依らない（DAY が過去にならない）
+    set_repos(MemoryRepos())
+    try:
+        client = TestClient(create_app())  # lifespan は走らせない
+        assert client.post("/auth/register", json={"display_name": "t"}).status_code == 200
+        conv_id = client.post("/conversations").json()["conversation"]["id"]
+        st = state(DAY)
+        asyncio.run(get_repos().add_snapshot(conv_id, {}, split_state(st)[1], None, "chat", None))
+        r0 = client.post("/plan", json={"conversation_id": conv_id}).json()["plan"]
+        aid = next(s["activity_id"] for s in r0["slots"] if s["activity_id"])
+        r1 = client.post("/plan", json={"conversation_id": conv_id,
+                                        "action": {"kind": "remove", "activity_id": aid, "reason": "none"}}).json()["plan"]
+        assert [x["activity_id"] for x in r1["dismissed_items"]] == [aid]
+        r2 = client.post("/plan", json={"conversation_id": conv_id,
+                                        "action": {"kind": "restore", "activity_id": aid}}).json()["plan"]
+        assert r2["dismissed_items"] == []
+        bad = client.post("/plan", json={"conversation_id": conv_id,
+                                         "action": {"kind": "restore", "activity_id": aid}})
+        assert bad.status_code == 422
+    finally:
+        set_repos(None)

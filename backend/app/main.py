@@ -1,4 +1,4 @@
-"""FastAPI アプリ本体（04編 §1）。起動時にインデックスをロードし、/health・/chat・/plan を公開する。"""
+"""FastAPI アプリ本体（04編 §1）。起動時にインデックスをロードし、/health・/chat・/plan・/auth・/conversations を公開する。"""
 from __future__ import annotations
 
 import logging
@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.settings import get_settings
 from app.core.startup import init_db, init_knowledge_store, init_planning_data
-from app.routers import accounts, chat, health, plan
+from app.routers import accounts, chat, conversations, health, plan
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -42,6 +42,7 @@ def create_app() -> FastAPI:
     app.include_router(chat.router)
     app.include_router(plan.router)
     app.include_router(accounts.router)
+    app.include_router(conversations.router)
     return app
 
 

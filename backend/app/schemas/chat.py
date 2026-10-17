@@ -8,8 +8,6 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from .plan import PlanState
-
 # --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
 SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error"]
 # answer_replace の理由（照合で見つかった違反の種類。duplicate＝同じ本文の繰り返しを1回に、
@@ -30,11 +28,14 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """POST /chat のリクエスト（04編 §2.1）。サーバーは会話状態を持たない。"""
+    """POST /chat のリクエスト（設計書 2026-10-17 §4.3）。ログイン必須。
 
-    messages: list[ChatMessage] = Field(min_length=1)
-    # 21編 §7.1: クライアントが持つプランの状態（無ければ null）。今のプランの要約をプロンプトに足す
-    plan_state: PlanState | None = None
+    履歴と状態はサーバが会話（conversation_id）から読む。conversation_id が無ければサーバが会話を作り、
+    応答ヘッダ `X-Conversation-Id` で返す。
+    """
+
+    conversation_id: int | None = None
+    message: str = Field(min_length=1)
 
 
 class Citation(BaseModel):

@@ -1,17 +1,27 @@
-"""POST /chat — SSE 配信のみ（routers層 / 04編 §2）。ロジックは持たない。"""
+"""POST /chat — SSE 配信と会話の保存（routers層 / 04編 §2、設計書 2026-10-17 §4.3）。
+
+ログイン必須（Cookie が無ければ SSE を開く前に 401）。conversations.prepare_turn で会話を用意して
+user message を保存し、既存の stream_chat_turn（シグネチャは変えない）のイベントをそのまま流しながら、
+`plan` で snapshot を、`done` の直前に assistant の最終の文（answer_replace 後）を保存する。
+"""
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+from contextlib import aclosing
 from typing import AsyncIterator
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.core.settings import Settings, get_settings
-from app.schemas.chat import ChatRequest
-from app.usecases.chat_turn import stream_chat_turn
+from app.core.startup import get_repos
+from app.routers._deps import current_user, db_unavailable, utcnow
+from app.schemas.chat import ChatRequest, ErrorEvent
+from app.schemas.plan import PlanPayload
+from app.usecases import accounts, conversations
+from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 
 logger = logging.getLogger(__name__)
 
@@ -23,20 +33,16 @@ SSE_HEADERS = {
     "X-Accel-Buffering": "no",
     "Connection": "keep-alive",
 }
+# サーバが作った（または続けた）会話の id を返すヘッダ（SSE のイベントは変えない）
+CONVERSATION_HEADER = "X-Conversation-Id"
 
 
 def validate_request(payload: ChatRequest, settings: Settings) -> None:
-    """04編 §2.1 の上限。role の検証は Pydantic（user/assistant のみ → 422）。"""
-    if len(payload.messages) > settings.max_request_messages:
+    """04編 §2.1 の上限（1発話の文字数）。履歴の上限は prepare_turn の切り詰めで守る。"""
+    if len(payload.message) > settings.max_request_chars:
         raise HTTPException(
             status_code=413,  # Content Too Large
-            detail=f"メッセージ数の上限（{settings.max_request_messages}件）を超えています",
-        )
-    total = sum(len(m.content) for m in payload.messages)
-    if total > settings.max_request_chars:
-        raise HTTPException(
-            status_code=413,  # Content Too Large
-            detail=f"合計文字数の上限（{settings.max_request_chars}字）を超えています",
+            detail=f"文字数の上限（{settings.max_request_chars}字）を超えています",
         )
 
 
@@ -44,11 +50,56 @@ def format_sse(event: dict) -> str:
     return f"event: {event['event']}\ndata: {json.dumps(event['data'], ensure_ascii=False)}\n\n"
 
 
-async def _sse_stream(payload: ChatRequest, settings: Settings) -> AsyncIterator[str]:
+class _TurnRecord:
+    """ストリームから、保存する assistant の文と meta を積む（§4.3 の messages.meta）。"""
+
+    def __init__(self) -> None:
+        self.parts: list[str] = []
+        self.replace_reasons: list[str] = []
+        self.snapshot_id: int | None = None
+        self.queries: dict[str, list[str]] = {}
+        self.tools: list[dict] = []
+
+    def observe(self, name: str, data: dict) -> None:
+        if name == "token":
+            self.parts.append(data.get("text", ""))
+        elif name == "answer_replace":
+            self.parts = [data.get("text", "")]
+            self.replace_reasons = list(data.get("reasons", []))
+        elif name == "tool_start" and data.get("queries"):
+            self.queries[data.get("id", "")] = list(data["queries"])
+        elif name == "tool_end":
+            summary = {"tool": data.get("tool"), "hit_count": data.get("hit_count", 0)}
+            if data.get("id") in self.queries:
+                summary["queries"] = self.queries[data["id"]]
+            self.tools.append(summary)
+
+    def meta(self, done: dict) -> dict:
+        return {**done, "plan": self.snapshot_id is not None, "snapshot_id": self.snapshot_id,
+                "replace_reasons": self.replace_reasons, "tools": self.tools}
+
+
+async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -> AsyncIterator[str]:
+    record = _TurnRecord()
+    stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state)
     try:
-        async for event in stream_chat_turn(payload.messages, settings=settings,
-                                            plan_state=payload.plan_state):
-            yield format_sse(event)
+        async with aclosing(stream):
+            async for event in stream:
+                name, data = event["event"], event["data"]
+                try:
+                    if name == "plan":
+                        snap = await conversations.record_plan(
+                            repos, prep, PlanPayload.model_validate(data), trigger="chat")
+                        record.snapshot_id = snap.id
+                    elif name == "done":
+                        await conversations.record_answer(repos, prep, "".join(record.parts), record.meta(data))
+                except Exception:  # noqa: BLE001 - 保存の失敗は既存の error イベントで返す
+                    logger.exception("会話の保存に失敗したためターンを打ち切った")
+                    yield format_sse({"event": "error",
+                                      "data": ErrorEvent(message=ERROR_GENERIC, recoverable=True).model_dump()})
+                    return
+                record.observe(name, data)
+                yield format_sse(event)
     except asyncio.CancelledError:  # クライアント切断（04編 §2.3）
         logger.info("クライアント切断によりターンをキャンセルした")
         raise
@@ -58,12 +109,21 @@ async def _sse_stream(payload: ChatRequest, settings: Settings) -> AsyncIterator
 
 
 @router.post("/chat")
-async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
-    """チャット1ターン。バリデーション失敗は SSE を開く前に 4xx で返す（04編 §5）。"""
+async def chat(payload: ChatRequest,
+               user: accounts.UserRow = Depends(current_user)) -> StreamingResponse:
+    """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す（04編 §5）。"""
     settings = get_settings()
     validate_request(payload, settings)
+    try:
+        repos = get_repos()
+        prep = await conversations.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow())
+    except conversations.ConversationNotFound as e:
+        raise HTTPException(status_code=404, detail="会話が見つかりません") from e
+    except Exception as e:  # noqa: BLE001 - DB の停止は 503（SSE を開く前）
+        logger.exception("会話を用意できなかった（保存先の停止）")
+        raise db_unavailable() from e
     return StreamingResponse(
-        _sse_stream(payload, settings),
+        _sse_stream(repos, prep, settings),
         media_type="text/event-stream",
-        headers=SSE_HEADERS,
+        headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},
     )

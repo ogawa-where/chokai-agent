@@ -285,40 +285,67 @@ def test_verify_accepts_a_correct_item():
 
 @pytest.fixture
 def client(monkeypatch):
+    """ログイン済みのクライアント（/plan はログイン必須：設計書 2026-10-17 §4.3）。気象と現在時刻は固定。"""
+    import app.routers.plan as plan_router
+    from app.core.startup import set_repos
+    from app.crud.repos_memory import MemoryRepos
+
     async def fake_fetch(*a, **k):
         return fair(OCT18)
 
     monkeypatch.setattr(engine_mod, "fetch_weather_context", fake_fetch)
-    return TestClient(create_app())
+    monkeypatch.setattr(plan_router, "utcnow", lambda: NOW)
+    repos = MemoryRepos()
+    set_repos(repos)
+    c = TestClient(create_app())
+    assert c.post("/auth/register", json={"display_name": "t"}).status_code == 200
+    c.repos = repos
+    yield c
+    set_repos(None)
+
+
+def _conversation(client, st: PlanState | None = None) -> int:
+    """会話を作り、st があれば最初の snapshot（会話側の state）として置く。"""
+    import asyncio
+
+    from app.usecases.state_merge import split_state
+
+    conv_id = client.post("/conversations").json()["conversation"]["id"]
+    if st is not None:
+        asyncio.run(client.repos.add_snapshot(conv_id, {}, split_state(st)[1], None, "chat", None))
+    return conv_id
 
 
 def test_post_plan_returns_plan_json(client):
-    body = {"plan_state": state(OCT18).model_dump(mode="json")}
-    res = client.post("/plan", json=body)
+    conv_id = _conversation(client, state(OCT18))
+    res = client.post("/plan", json={"conversation_id": conv_id})
     assert res.status_code == 200
     plan_json = res.json()["plan"]
     assert plan_json["status"] == "ok" and len(plan_json["slots"]) >= 2
     assert plan_json["weather"]["source"] == "気象庁"
-    # 状態を送り直して操作する（サーバは状態を持たない）
-    body = {"plan_state": plan_json["plan_state"], "action": {"kind": "chip", "chip_id": "no_car"}}
+    # 状態はサーバが会話の最新 snapshot から読む（送り直さない）
+    body = {"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "no_car"}}
     res = client.post("/plan", json=body)
     assert res.status_code == 200 and res.json()["plan"]["plan_state"]["conditions"]["has_car"]["value"] is False
 
 
 def test_post_plan_rejects_bad_action(client):
-    res = client.post("/plan", json={"plan_state": {}, "action": {"kind": "chip", "chip_id": "zzz"}})
+    conv_id = _conversation(client)
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "zzz"}})
     assert res.status_code == 422
-    res = client.post("/plan", json={"plan_state": {}, "action": {"kind": "fly"}})
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "fly"}})
     assert res.status_code == 422
 
 
 def test_post_plan_writes_g1_log_without_free_text(client, tmp_path, monkeypatch):
+    import app.routers.plan as plan_router
     from app.core import settings as settings_mod
 
     log = tmp_path / "plan.jsonl"
     s = settings_mod.get_settings().model_copy(update={"plan_log_path": log})
     monkeypatch.setattr(engine_mod, "get_settings", lambda: s)
-    client.post("/plan", json={"plan_state": state(OCT18).model_dump(mode="json")})
+    monkeypatch.setattr(plan_router, "get_settings", lambda: s)
+    client.post("/plan", json={"conversation_id": _conversation(client, state(OCT18))})
     line = log.read_text(encoding="utf-8").strip()
     assert '"presented"' in line and "content" not in line
 

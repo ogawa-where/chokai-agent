@@ -124,7 +124,9 @@ class PlanAction(BaseModel):
 
 
 class PlanRequest(BaseModel):
-    plan_state: PlanState = Field(default_factory=PlanState)
+    """POST /plan（設計書 2026-10-17 §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
+
+    conversation_id: int
     action: PlanAction | None = None
 
 
@@ -292,3 +294,5 @@ class PlanPayload(BaseModel):
 
 class PlanResponse(BaseModel):
     plan: PlanPayload
+    snapshot_id: int
+    conversation_id: int

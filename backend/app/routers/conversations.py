@@ -1,0 +1,55 @@
+"""会話の作成・読み出し（routers層。設計書 2026-10-17 §4.3）。ログイン必須、他人の会話は 404。
+
+POST /conversations          新しい会話（「新しい相談」）
+GET  /conversations/latest   最新の会話（無ければ 404）。ログインしたときはこれを続ける
+GET  /conversations/{id}     会話・messages・最新 snapshot の payload と id
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.core.startup import get_repos
+from app.routers._deps import current_user
+from app.schemas.conversations import ConversationDetail, ConversationOut, MessageOut
+from app.usecases import accounts, conversations
+
+router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+_NOT_FOUND = "会話が見つかりません"
+
+
+def _detail(conv, messages=(), snap=None) -> ConversationDetail:
+    return ConversationDetail(
+        conversation=ConversationOut(id=conv.id, title=conv.title, started_at=conv.started_at,
+                                     last_at=conv.last_at),
+        messages=[MessageOut(id=m.id, role=m.role, content=m.content, created_at=m.created_at, meta=m.meta)
+                  for m in messages],
+        plan=snap.payload if snap is not None else None,
+        snapshot_id=snap.id if snap is not None else None,
+    )
+
+
+async def _load(user: accounts.UserRow, conversation_id: int) -> ConversationDetail:
+    try:
+        conv, messages, snap = await conversations.conversation_detail(get_repos(), user, conversation_id)
+    except conversations.ConversationNotFound as e:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND) from e
+    return _detail(conv, messages, snap)
+
+
+@router.post("", response_model=ConversationDetail)
+async def create(user: accounts.UserRow = Depends(current_user)) -> ConversationDetail:
+    return _detail(await conversations.create_conversation(get_repos(), user))
+
+
+@router.get("/latest", response_model=ConversationDetail)
+async def latest(user: accounts.UserRow = Depends(current_user)) -> ConversationDetail:
+    conv = await conversations.latest_conversation(get_repos(), user)
+    if conv is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return await _load(user, conv.id)
+
+
+@router.get("/{conversation_id}", response_model=ConversationDetail)
+async def get_one(conversation_id: int, user: accounts.UserRow = Depends(current_user)) -> ConversationDetail:
+    return await _load(user, conversation_id)

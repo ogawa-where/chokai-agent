@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// dev サーバは /chat（SSE）・/plan・/auth・/health をバックエンド（uvicorn）へ中継する。
+// dev サーバは /chat（SSE）・/plan・/auth・/conversations・/health をバックエンド（uvicorn）へ中継する。
 // 同一オリジンになるので CORS 設定が要らず、VITE_API_BASE も空のままで動く。
 // SSE を握り潰さないよう、プロキシ側のバッファリングは Vite 既定（無効）のまま。
 const BACKEND = process.env.VITE_BACKEND_ORIGIN ?? "http://localhost:8100";
@@ -22,6 +22,7 @@ export default defineConfig({
       "/health": { target: BACKEND, changeOrigin: true },
       "/plan": { target: BACKEND, changeOrigin: true },
       "/auth": { target: BACKEND, changeOrigin: true },
+      "/conversations": { target: BACKEND, changeOrigin: true },
     },
   },
 });
