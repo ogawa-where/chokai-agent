@@ -9,11 +9,14 @@
 //
 // 登録・ログイン（同 §3.1〜§3.3）。画面は /register・/login・/login-id（ID の表示）・
 // /onboarding（関心のチップ）・/（チャット、要ログイン）。
-// ルーターは入れず useRoute（pathname + pushState + popstate）で切り替える。起動時に
-// GET /auth/me で判定し、未ログインなら /login へ（/register はそのまま開ける）。
+// ルーターは入れず useRoute（pathname + pushState/replaceState + popstate）で切り替える。
+// 起動時に GET /auth/me で判定し、未ログイン（401）なら /login へ（/register はそのまま開ける）。
+// 通信断・5xx は未ログインと見なさず「接続できませんでした」と再試行を出す。電波の悪い
+// 場所で /login に落ちると、ID を控えていない人が登録し直して2つ目の ID を作ってしまう（最終レビュー I2）。
+// リダイレクトと認証まわりの移動は replace（戻るで登録フォームへ戻らない。最終レビュー I3）。
 // 使っている途中の 401（/chat・/plan・会話の読み込み・関心の送信）は /login へ戻し、
 // 「もう一度ログインしてください」を1回だけ出す。ログアウトはチャット画面の右上から。
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { ChatScreen } from "./components/ChatScreen";
@@ -25,36 +28,47 @@ import { logout, me, type User } from "./lib/auth";
 import { sendChatStream, type ChatStreamHandlers } from "./lib/chat-stream";
 import { useRoute } from "./lib/useRoute";
 
-/** undefined は確認中（/auth/me の応答待ち）、null は未ログイン。 */
+/** undefined は確認中（/auth/me の応答待ち）か確認に失敗、null は未ログイン。 */
 type Session = User | null | undefined;
+/** /auth/me の確認。failed は通信断・5xx（未ログインとは別。再試行を出す）。 */
+type AuthCheck = "checking" | "ok" | "failed";
 
 export default function App() {
   const { path, navigate } = useRoute();
   const [user, setUser] = useState<Session>(undefined);
+  const [authCheck, setAuthCheck] = useState<AuthCheck>("checking");
+  // 再試行のたびに増やして /auth/me を呼び直す。
+  const [authAttempt, setAuthAttempt] = useState(0);
   const [conversationId, setConversationId] = useState<number | null>(null);
   // ログイン画面に1回だけ出す1行（セッション切れ）。/login から離れたら消す。
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setAuthCheck("checking");
     me()
       .then((u) => {
-        if (!cancelled)
-          setUser(u ? { login_id: u.login_id, display_name: u.display_name } : null);
+        if (cancelled) return;
+        // me() は 401 のときだけ null を返す（未ログイン）。
+        setUser(u ? { login_id: u.login_id, display_name: u.display_name } : null);
+        setAuthCheck("ok");
       })
-      // 5xx・通信断でも入口はログイン画面にする（そこで送れば接続できない旨が出る）。
+      // 5xx・通信断は未ログインではない。user は undefined のまま再試行を出す。
       .catch(() => {
-        if (!cancelled) setUser(null);
+        if (!cancelled) setAuthCheck("failed");
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authAttempt]);
 
-  // 未ログインで /register 以外 → /login。ログイン済みで /login → チャットへ。
+  // 未ログインで /register 以外 → /login。ログイン済みで /login・/register → チャットへ。
+  // どちらも replace（戻るで行き来しない）。
   useEffect(() => {
-    if (user === null && path !== "/register" && path !== "/login") navigate("/login");
-    else if (user && path === "/login") navigate("/");
+    if (user === null && path !== "/register" && path !== "/login")
+      navigate("/login", { replace: true });
+    else if (user && (path === "/login" || path === "/register"))
+      navigate("/", { replace: true });
   }, [user, path, navigate]);
 
   useEffect(() => {
@@ -64,13 +78,26 @@ export default function App() {
   const handleSend = (text: string, handlers: ChatStreamHandlers) =>
     sendChatStream(text, conversationId, handlers);
 
+  // セッションを確定させてから画面を移る。navigate（useSyncExternalStore）の更新は同期レーン、
+  // promise の後の setUser は既定レーンなので、そのままだと新しい path が古い user のまま描画され、
+  // 上のリダイレクトが走って / と /login を行き来する（ブラウザで確認。計画2 Task 5・最終レビュー I1）。
+  // flushSync の中で state と移動を同じ同期レーンに載せ、1回の描画で揃えて出す
+  // （user だけ先に描画すると /register にログイン済みで居る瞬間ができ、リダイレクトが走る）。
+  // 移動は replace。
+  const setSessionAndGo = useCallback(
+    (next: User | null, nextNotice: string | null, to: string) => {
+      flushSync(() => {
+        setUser(next);
+        if (next === null) setConversationId(null);
+        setNotice(nextNotice);
+        navigate(to, { replace: true });
+      });
+    },
+    [navigate],
+  );
+
   // 401（セッション切れ）。ログイン画面へ戻し、もう一度ログインしてもらう（計画2 Review Focus 4）。
-  const handleAuthError = () => {
-    setUser(null);
-    setConversationId(null);
-    setNotice("もう一度ログインしてください");
-    navigate("/login");
-  };
+  const handleAuthError = () => setSessionAndGo(null, "もう一度ログインしてください", "/login");
 
   // ログアウト。サーバのセッションを消す（失敗しても画面はログインへ戻す）。
   const handleLogout = async () => {
@@ -79,34 +106,38 @@ export default function App() {
     } catch {
       // 通信断・5xx でも Cookie は期限で切れる。ここでは止めない。
     }
-    setUser(null);
-    setConversationId(null);
-    setNotice(null);
-    navigate("/login");
+    setSessionAndGo(null, null, "/login");
   };
 
   let screen: JSX.Element | null = null;
-  if (path === "/register") {
+  if (authCheck === "failed") {
+    screen = <ConnectionFailed onRetry={() => setAuthAttempt((n) => n + 1)} />;
+  } else if (user === undefined) {
+    // /auth/me の応答待ち。ログイン画面を一瞬出さない（最終レビュー M3）。
+    screen = (
+      <div
+        className="flex h-full items-center justify-center text-muted-foreground"
+        style={{ fontSize: "14px" }}
+        role="status"
+        aria-busy="true"
+      >
+        読み込み中…
+      </div>
+    );
+  } else if (path === "/register" && !user) {
     screen = (
       <RegisterScreen
-        onRegistered={(u) => {
-          // user を先に確定させてから画面を移る。navigate（useSyncExternalStore）の更新が
-          // setUser より先に描画されると、未ログインの判定で /login へ飛び、続けて / へ
-          // 進んで ID の画面を飛ばしてしまう（ブラウザで確認。計画2 Task 5）。
-          flushSync(() => setUser(u));
-          navigate("/login-id");
-        }}
+        onRegistered={(u) => setSessionAndGo(u, null, "/login-id")}
         onLogin={() => navigate("/login")}
       />
     );
-  } else if (path === "/login") {
+  } else if (path === "/login" && !user) {
     screen = (
       <LoginScreen
         notice={notice}
-        onLoggedIn={(u) => {
-          flushSync(() => setUser({ login_id: u.login_id, display_name: u.display_name }));
-          navigate("/");
-        }}
+        onLoggedIn={(u) =>
+          setSessionAndGo({ login_id: u.login_id, display_name: u.display_name }, null, "/")
+        }
         onRegister={() => navigate("/register")}
       />
     );
@@ -115,13 +146,13 @@ export default function App() {
     screen = (
       <LoginIdScreen
         loginId={user.login_id}
-        onNext={() => navigate("/onboarding")}
+        onNext={() => navigate("/onboarding", { replace: true })}
       />
     );
   } else if (path === "/onboarding" && user) {
     screen = (
       <OnboardingScreen
-        onDone={() => navigate("/")}
+        onDone={() => navigate("/", { replace: true })}
         onAuthError={handleAuthError}
       />
     );
@@ -138,4 +169,23 @@ export default function App() {
   }
 
   return <div className="relative h-full overflow-hidden bg-background">{screen}</div>;
+}
+
+/** /auth/me が通信断・5xx のときの画面。未ログインとは扱わず、もう一度確かめる。 */
+function ConnectionFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+      <p className="text-foreground" style={{ fontSize: "15px" }}>
+        接続できませんでした。電波の良い場所でもう一度お試しください
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="rounded-full border border-border bg-card px-5 text-foreground"
+        style={{ fontSize: "15px", minHeight: "44px" }}
+      >
+        もう一度試す
+      </button>
+    </div>
+  );
 }

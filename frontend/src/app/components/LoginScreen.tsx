@@ -98,7 +98,7 @@ export function LoginScreen({
             e.preventDefault();
             onRegister();
           }}
-          className="self-center inline-flex items-center py-2 text-muted-foreground underline"
+          className="self-center inline-flex items-center text-muted-foreground underline"
           style={{ fontSize: "13px", minHeight: "44px" }}
         >
           はじめての方は登録
