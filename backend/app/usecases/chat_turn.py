@@ -63,7 +63,7 @@ from app.schemas.chat import (
     ToolEndEvent,
     ToolStartEvent,
 )
-from app.schemas.plan import PlanState
+from app.schemas.plan import PlanPayload, PlanState
 from app.usecases.answer_check import (
     PREF_TOWNS,
     RegionScope,
@@ -830,29 +830,19 @@ def _plan_tool_end(run_id: str, payload: Any, elapsed_ms: int) -> ToolEndEvent:
 
 
 async def _placeless_hint(turn: PlanTurn, messages: Sequence[Any], settings: Settings) -> PlacelessHint | None:
-    """場所の書かれていない設備・きまりの問いなら指示を作る（表示中のプランがあればその場所）。"""
+    """場所の書かれていない設備・きまりの問いなら指示を作る（表示中のプランがあればその場所）。
+
+    表示中のプランは保存済み snapshot の payload（§4.3）。組み直さないので気象も取りに行かない。
+    """
     texts = [m["content"] if isinstance(m, dict) else m.content for m in messages]
     try:
-        payload = None
-        if turn.plan_state is not None and topic_of(turn.user_text) is not None:
-            payload = await _current_plan_payload(turn, settings)
+        payload = turn.plan_payload if topic_of(turn.user_text) is not None else None
         return placeless_hint(turn.user_text, texts[:-1], payload=payload, settings=settings)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001 - 指示が作れなくても会話は続ける
         logger.exception("placeless: 指示を作れなかった")
         return None
-
-
-async def _current_plan_payload(turn: PlanTurn, settings: Settings):
-    """表示中のプラン（plan_day.current_plan_block と同じ組み直し。エンジンは決定的）。"""
-    from datetime import datetime
-
-    now = (turn.now or datetime.now(plan_day_module.JST)).astimezone(plan_day_module.JST)
-    weather = turn.weather
-    if weather is None:
-        weather = await plan_day_module.fetch_weather_context(settings=settings)
-    return plan_day_module.plan(turn.plan_state, now, weather, data=get_planning_data(settings))
 
 
 def _last_user_text(messages: Iterable[Any]) -> str:
@@ -1085,6 +1075,7 @@ async def stream_chat_turn(
     plan_state: PlanState | None = None,
     plan_turn: PlanTurn | None = None,
     rewrite_llm=None,
+    plan_payload: PlanPayload | None = None,
 ) -> AsyncIterator[dict]:
     """1ターンを実行し、04編 §2.2 の SSE イベントを `{"event", "data"}` で順に返す。
 
@@ -1093,6 +1084,9 @@ async def stream_chat_turn(
     `plan_turn` はテスト用（現在時刻・気象を固定する）。普段は plan_state から作る。
     `rewrite_llm` は照合に落ちた本文の書き直しに使う（既定: `llm` を渡されていればそれ、
     無ければ温度0・短い出力枠の ChatOpenAI。21編 §17）。
+    `plan_payload` は表示中のプラン（会話の最新 snapshot の payload。無ければ None）。「現在のプラン」の
+    要約・場所の書かれていない問いの場所・変化の1行はこれから作り、天気や時刻で組み直さない（設計書 §4.3：
+    参加者が見たものと一致させる）。None なら要約は足さない（plan_state が嗜好だけで入っていても）。
     """
     settings = settings or get_settings()
     messages = list(messages)
@@ -1101,6 +1095,8 @@ async def stream_chat_turn(
     turn = plan_turn or PlanTurn()
     if plan_state is not None:
         turn.plan_state = plan_state
+    if plan_payload is not None:
+        turn.plan_payload = plan_payload
     turn.user_text = turn.user_text or _last_user_text(messages)
     # 質問と同じ言語で答える（利用者の決定。lang.py）。日本語でなければ指示を足し、コードの文は英語版
     lang = answer_language(turn.user_text)
@@ -1111,9 +1107,9 @@ async def stream_chat_turn(
         except Exception:  # noqa: BLE001 - 指示が作れなくても会話は続ける
             logger.exception("言語の指示を作れなかった")
     plan_block = None
-    if turn.plan_state is not None:
+    if turn.plan_payload is not None:  # 表示中のプランがあるときだけ（§4.3。保存済み payload の要約）
         try:
-            plan_block = await current_plan_block(turn.plan_state, now=turn.now, weather=turn.weather,
+            plan_block = await current_plan_block(turn.plan_payload.plan_state, payload=turn.plan_payload,
                                                   settings=settings)
         except Exception:  # noqa: BLE001 - 要約が作れなくても会話は続ける
             logger.exception("今のプランの要約を作れなかった")
