@@ -90,9 +90,15 @@ def pytest_collection_modifyitems(config, items):
 @pytest.fixture(scope="session")
 def db_url() -> str:
     """移行（alembic upgrade head）済みのテスト用 DB の URL。"""
+    from sqlalchemy import make_url
+
     from app.core.startup import upgrade_head
 
     url = os.environ[DB_URL_ENV]
+    # 全表を空にするテストがあるので、移行を流す前にテスト用 DB（_test で終わる名前）かを確かめる
+    name = make_url(url).database or ""
+    if not name.endswith("_test"):
+        pytest.skip(f"{DB_URL_ENV} の DB 名 {name!r} が _test で終わらない（テスト用 DB 以外には移行も流さない）")
     upgrade_head(url)
     return url
 

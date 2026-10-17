@@ -13,6 +13,8 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 
+from pydantic import ValidationError
+
 from app.core.settings import Settings
 from app.crud.repos import ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
 from app.schemas.chat import ChatMessage
@@ -109,9 +111,15 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     msg = await repos.add_message(conv.id, "user", text, {})
     await repos.touch_conversation(conv.id, now)
     rows = await repos.list_messages(conv.id)
+    # 答えが付かなかった user 発話が続いても、merge_same_role が次の発話へ改行でつなぐ（意図した動作）
     history = trim_history(merge_same_role([ChatMessage(role=r.role, content=r.content) for r in rows]))
     plan_state, snap = await current_state(repos, user.id, conv.id)
-    plan_payload = PlanPayload.model_validate(snap.payload) if snap is not None else None
+    plan_payload = None
+    if snap is not None:
+        try:
+            plan_payload = PlanPayload.model_validate(snap.payload)
+        except ValidationError as e:  # スキーマが変わった古い snapshot でターンを落とさず、プランの要約なしで進める
+            logger.warning("snapshot %s の payload を読めないためプランの要約を付けない: %s", snap.id, e)
     return TurnPrep(conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
                     plan_payload=plan_payload)
 
@@ -160,9 +168,10 @@ async def record_answer(repos: Repos, prep: TurnPrep, final_text: str, meta: dic
     return await repos.add_message(prep.conversation.id, "assistant", final_text, meta)
 
 
-def plan_note_text(change_note: str | None) -> str:
-    """/plan 成功時に会話へ残す1行（今までフロントが書いていた文）。"""
-    return f"（プランを更新しました：{change_note}）" if change_note else "（プランを更新しました）"
+def plan_note_text(change_note: str | None) -> str | None:
+    """/plan 成功時に会話へ残す1行。変化の文が None・空白だけなら残さない（None）。フロントの表示と同じ文面。"""
+    note = (change_note or "").strip()
+    return f"（プランを更新しました：{note}）" if note else None
 
 
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
@@ -175,7 +184,9 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     state, _ = await current_state(repos, user.id, conv.id)
     payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings)
     snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
-    await repos.add_message(conv.id, "user", plan_note_text(payload.change_note), {"kind": PLAN_NOTE_KIND})
+    note = plan_note_text(payload.change_note)
+    if note is not None:
+        await repos.add_message(conv.id, "user", note, {"kind": PLAN_NOTE_KIND})
     await repos.touch_conversation(conv.id, now)
     return payload, snap
 
