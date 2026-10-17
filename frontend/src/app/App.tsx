@@ -1,5 +1,4 @@
-// アプリのルート（06編 §5 Step 8）。Stage 1 は単一チャット画面で、
-// オンボーディング・スレッド管理・地図が無いので、ここは ChatScreen を1つ置くだけ。
+// アプリのルート（06編 §5 Step 8）。
 //
 // Stage 2 で1日プランを足した（docs/21 §8）。
 //
@@ -7,20 +6,78 @@
 // docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。ここは今の会話の id
 // だけを持ち、/chat には {conversation_id, message} を送る。id は ChatScreen が復元した
 // 会話か、新しい会話でサーバが返したもの（応答ヘッダ）を onConversation で受け取る。
-import { useState } from "react";
+//
+// 登録・ログイン（同 §3.1・§3.3）。画面は /register・/login・/（チャット、要ログイン）。
+// ルーターは入れず useRoute（pathname + pushState + popstate）で切り替える。起動時に
+// GET /auth/me で判定し、未ログインなら /login へ（/register はそのまま開ける）。
+import { useEffect, useState } from "react";
 
 import { ChatScreen } from "./components/ChatScreen";
+import { LoginScreen } from "./components/LoginScreen";
+import { RegisterScreen } from "./components/RegisterScreen";
+import { me, type User } from "./lib/auth";
 import { sendChatStream, type ChatStreamHandlers } from "./lib/chat-stream";
+import { useRoute } from "./lib/useRoute";
+
+/** undefined は確認中（/auth/me の応答待ち）、null は未ログイン。 */
+type Session = User | null | undefined;
 
 export default function App() {
+  const { path, navigate } = useRoute();
+  const [user, setUser] = useState<Session>(undefined);
   const [conversationId, setConversationId] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    me()
+      .then((u) => {
+        if (!cancelled)
+          setUser(u ? { login_id: u.login_id, display_name: u.display_name } : null);
+      })
+      // 5xx・通信断でも入口はログイン画面にする（そこで送れば接続できない旨が出る）。
+      .catch(() => {
+        if (!cancelled) setUser(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 未ログインで /register 以外 → /login。ログイン済みで /login → チャットへ。
+  useEffect(() => {
+    if (user === null && path !== "/register" && path !== "/login") navigate("/login");
+    else if (user && path === "/login") navigate("/");
+  }, [user, path, navigate]);
 
   const handleSend = (text: string, handlers: ChatStreamHandlers) =>
     sendChatStream(text, conversationId, handlers);
 
-  return (
-    <div className="relative h-full overflow-hidden bg-background">
-      <ChatScreen onSend={handleSend} onConversation={setConversationId} />
-    </div>
-  );
+  let screen: JSX.Element | null = null;
+  if (path === "/register") {
+    screen = (
+      <RegisterScreen
+        onRegistered={(u) => {
+          setUser(u);
+          // TODO(計画2 Task 2): ログイン ID の表示画面 /login-id へ進める。
+          navigate("/");
+        }}
+        onLogin={() => navigate("/login")}
+      />
+    );
+  } else if (path === "/login") {
+    screen = (
+      <LoginScreen
+        onLoggedIn={(u) => {
+          setUser({ login_id: u.login_id, display_name: u.display_name });
+          navigate("/");
+        }}
+        onRegister={() => navigate("/register")}
+      />
+    );
+  } else if (user) {
+    // user は後続のタスク（オンボーディング・ログアウト）で使う。今はログインの関門だけ。
+    screen = <ChatScreen onSend={handleSend} onConversation={setConversationId} />;
+  }
+
+  return <div className="relative h-full overflow-hidden bg-background">{screen}</div>;
 }
