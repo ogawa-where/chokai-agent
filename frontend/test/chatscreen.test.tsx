@@ -608,6 +608,9 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
   it("右上にユーザー名と ID を出し、「ログアウト」で onLogout", () => {
     const onLogout = vi.fn();
     render(<ChatScreen onSend={vi.fn()} user={USER} onLogout={onLogout} />);
+    // 名前・ID・「ログアウト」は ID のボタン（44px）のメニューの中（計画3 Task 3）。
+    expect(screen.getByTestId("chat-user-menu")).toHaveClass("min-h-[44px]");
+    fireEvent.click(screen.getByTestId("chat-user-menu"));
     const header = screen.getByTestId("chat-user");
     expect(header).toHaveTextContent("はるか");
     expect(header).toHaveTextContent("K7M2P9QX");

@@ -427,6 +427,8 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
+    // 名前・ID・「ログアウト」は ID のボタンのメニューの中（計画3 Task 3）。
+    fireEvent.click(await screen.findByTestId("chat-user-menu"));
     const userBox = await screen.findByTestId("chat-user");
     expect(userBox).toHaveTextContent("はるか");
     expect(userBox).toHaveTextContent("K7M2P9QX");
@@ -450,6 +452,7 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
       ),
     );
     render(<App />);
+    fireEvent.click(await screen.findByTestId("chat-user-menu"));
     fireEvent.click(await screen.findByRole("button", { name: "ログアウト" }));
     expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
