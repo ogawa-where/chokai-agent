@@ -5,6 +5,8 @@ schemas は依存の終点なので app.* を import しない（出発点の座
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -27,12 +29,26 @@ class RouteLeg(BaseModel):
     duration_s: int
 
 
+RouteErrorCode = Literal["origin_far", "stop_far", "partial", "failed", "disabled", "unroutable"]
+"""`error` の種類（§6.2・§6.3）。画面の文の言い換え（計画6 の英語）はこれで引く。
+
+- origin_far: 出発点が道路から 1,000 m より遠い（区間はすべて出さない）
+- stop_far: 体験の地点が道路から 300 m より遠い（その区間だけ出さない）
+- partial: 一部の区間が取れなかった／failed: 1区間も取れなかった
+- disabled: ルート検索を切っている／unroutable: 道でつながらない・このプランは道順を出せない
+"""
+
+OriginMode = Literal["here", "tap", "station"]
+"""出発点の選び方（§6.3）：現在地・地図のタップ・道の駅（候補）から。"""
+
+
 class RoutePayload(BaseModel):
     """`POST /route` の応答。取れなかった区間は legs に入れず error に書く（§6.2）。"""
 
     legs: list[RouteLeg]
     origin: LatLon | None = None
     error: str | None = None
+    error_code: RouteErrorCode | None = None
 
 
 class RouteRequest(BaseModel):
@@ -41,6 +57,9 @@ class RouteRequest(BaseModel):
     conversation_id: int
     snapshot_id: int
     origin: LatLon | None = None
+    # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない（§6.3・§4.2）
+    origin_mode: OriginMode | None = None
+    origin_ref: str | None = Field(default=None, max_length=64)
 
 
 class RouteOriginItem(BaseModel):

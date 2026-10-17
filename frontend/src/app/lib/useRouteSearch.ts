@@ -1,19 +1,21 @@
 // ルート検索の状態（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §6.3）。
 //
 // 出発点の選び方は3つ（現在地・地図のタップ・道の駅）。現在地が使えなければタップのモードへ
-// 切り替えて案内を出す（Review Focus 4）。出発点が決まったら POST /route。取れなければ
-// 「経路を取得できませんでした」（地図は直線のまま）。プラン（snapshot）が変わったら最初から。
+// 切り替えて案内を出す（Review Focus 4）。出発点が決まったら POST /route（選び方 origin_mode と
+// 候補の id を添える。events に残す）。「道の駅から」は候補を選んで「この道の駅から出す」で確かめて
+// から送る（開いただけで先頭を送らない）。取れなければサーバの1行（通信の失敗は
+// 「経路を取得できませんでした」）で地図は直線のまま。プラン（snapshot）が変わったら最初から。
 import { useRef, useState } from "react";
 
 import { AuthError } from "./auth";
-import type { LatLon, RouteLeg, RouteOrigin } from "./plan";
+import type { LatLon, RouteLeg, RouteOrigin, RouteOriginMode } from "./plan";
 import { getCurrentPosition, getOrigins, postRoute } from "./route";
 
 export const TAP_HINT = "地図をタップして出発点を選んでください";
 export const NO_GEO_HINT = "位置情報が使えないので、地図をタップして出発点を選んでください";
 const FAILED = "経路を取得できませんでした";
 
-type Phase = "idle" | "locating" | "picking" | "loading" | "done";
+type Phase = "idle" | "locating" | "picking" | "choosing" | "loading" | "done";
 
 interface RouteUi {
   forKey: string;
@@ -23,7 +25,7 @@ interface RouteUi {
   legs: RouteLeg[];
   /** 出す1行（取れなかった・一部だけ）。 */
   error: string | null;
-  /** 「道の駅から」で選んでいる候補の id（select を出す）。 */
+  /** 「道の駅から」で選んでいる候補の id（select と「この道の駅から出す」を出す）。 */
   stationId: string | null;
 }
 
@@ -51,7 +53,10 @@ export interface RouteSearch {
   startPicking: () => void;
   pick: (p: LatLon) => void;
   fromStation: () => void;
+  /** select で候補を選ぶだけ（送らない）。 */
   chooseStation: (id: string) => void;
+  /** 「この道の駅から出す」：選んでいる候補から道順を出す。 */
+  confirmStation: () => void;
 }
 
 /** 道順の状態。プラン（snapshot）が変わったら最初からにする（古い線を新しいプランに重ねない）。 */
@@ -72,12 +77,12 @@ export function useRouteSearch(
   const update = (patch: Partial<RouteUi>) =>
     setRaw((cur) => ({ ...(cur.forKey === key ? cur : { ...INITIAL, forKey: key }), ...patch }));
 
-  const run = (origin: LatLon, stationId: string | null) => {
+  const run = (origin: LatLon, stationId: string | null, mode: RouteOriginMode) => {
     if (!enabled) return;
     const mine = ++seq.current;
     const forKey = key;
     update({ phase: "loading", hint: null, origin, stationId, error: null });
-    postRoute(conversationId!, snapshotId!, origin).then(
+    postRoute(conversationId!, snapshotId!, origin, { mode, ref: stationId }).then(
       (r) => {
         if (mine !== seq.current || keyRef.current !== forKey) return;
         // サーバの文（「ルート検索は使えません」「このプランの道順は出せません」「一部の区間の…」）は
@@ -104,15 +109,16 @@ export function useRouteSearch(
     update({ phase: "locating", hint: null, error: null, stationId: null });
     void getCurrentPosition().then((p) => {
       if (mine !== seq.current || keyRef.current !== forKey) return;
-      if (p) run(p, null);
+      if (p) run(p, null, "here");
       else startPicking(NO_GEO_HINT);
     });
   };
 
   const fromStation = () => {
+    // 先頭（道の駅象潟）を選んだ状態で select を出すだけ。送るのは「この道の駅から出す」の後
     const go = (list: RouteOrigin[]) => {
       const first = list[0];
-      if (first) run({ lat: first.lat, lon: first.lon }, first.id);
+      if (first) update({ phase: "choosing", hint: null, error: null, stationId: first.id });
       else update({ phase: "done", error: FAILED });
     };
     if (origins) {
@@ -137,8 +143,15 @@ export function useRouteSearch(
   };
 
   const chooseStation = (id: string) => {
-    const o = origins?.find((x) => x.id === id);
-    if (o) run({ lat: o.lat, lon: o.lon }, o.id);
+    if (origins?.some((x) => x.id === id)) {
+      seq.current++; // 出している最中の結果は捨てる（選び直した候補と線を食い違わせない）
+      update({ phase: "choosing", stationId: id, error: null });
+    }
+  };
+
+  const confirmStation = () => {
+    const o = origins?.find((x) => x.id === ui.stationId);
+    if (o) run({ lat: o.lat, lon: o.lon }, o.id, "station");
   };
 
   return {
@@ -155,9 +168,10 @@ export function useRouteSearch(
     fromHere,
     startPicking: () => startPicking(),
     pick: (p) => {
-      if (ui.phase === "picking") run(p, null);
+      if (ui.phase === "picking") run(p, null, "tap");
     },
     fromStation,
     chooseStation,
+    confirmStation,
   };
 }

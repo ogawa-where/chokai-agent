@@ -20,6 +20,10 @@ FIX = Path(__file__).parent / "fixtures" / "osrm"
 OK = json.loads((FIX / "route_ok.json").read_text(encoding="utf-8"))
 NOROUTE = json.loads((FIX / "route_noroute.json").read_text(encoding="utf-8"))
 PARTIAL = "一部の区間の経路を取得できませんでした"
+FAILED = "経路を取得できませんでした"
+ORIGIN_FAR = "出発点が道路から離れすぎています。道路の近くを選んでください"
+STOP_FAR = "一部の体験の地点が道路から離れています"
+UNROUTABLE = "このプランの道順は出せません"
 
 # 実在の地点（chokai_knowledge/data/site_geo.json）
 MOTOTAKI = (39.167419, 139.948372)  # 元滝伏流水（駐車場）
@@ -240,7 +244,7 @@ async def test_build_route_noroute_drops_only_that_leg():  # Review Focus 2
 
     out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (2, 3)]
-    assert out.error == PARTIAL
+    assert out.error == PARTIAL and out.error_code == "partial"
 
 
 @pytest.mark.asyncio
@@ -250,7 +254,8 @@ async def test_build_route_timeout_gives_empty_legs_and_error():
 
     out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
     assert out.legs == []
-    assert out.error == PARTIAL
+    # 全部の区間が取れなければ「一部」ではない（最終レビュー Minor #1）
+    assert out.error == FAILED and out.error_code == "failed"
     assert out.origin == ORIGIN
 
 
@@ -266,7 +271,7 @@ async def test_build_route_disabled_makes_no_request():
         _three_stops(), ORIGIN, _settings(osrm_enabled=False), transport=httpx.MockTransport(handler)
     )
     assert calls == []
-    assert out.legs == [] and out.error == PARTIAL
+    assert out.legs == [] and out.error == "ルート検索は使えません" and out.error_code == "disabled"
 
 
 @pytest.mark.asyncio
@@ -392,7 +397,8 @@ def test_post_route_happy_path_uses_only_the_snapshot_points_and_records_origin(
     ev = events[0]
     assert ev["conversation_id"] == conv_id
     assert ev["data"] == {"snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
-                          "legs": 3, "error": None}
+                          "origin_mode": None, "origin_ref": None,
+                          "legs": 3, "error": None, "error_code": None}
 
 
 def test_post_route_without_origin_records_none(api, mrepos, osrm_calls):
@@ -557,3 +563,171 @@ def test_post_route_non_ok_plan_is_200_with_message(api, mrepos, osrm_calls):
     assert out["legs"] == [] and out["error"] == NO_ROUTE
     assert out["origin"] == {"lat": ORIGIN.lat, "lon": ORIGIN.lon}
     assert osrm_calls["calls"] == []
+
+
+# --- 最終レビューの修正：道路から離れた点・区間の並列取得・全部失敗の文・出発点の選び方（§6.2・§6.3） ---
+
+
+def _ok_snap(d_from: float, d_to: float, duration: float = 600.0) -> dict:
+    """OSRM の waypoints[i].distance（要求の点から道路に寄せた点までの m）を差し替えた Ok の応答。"""
+    body = _ok_with(duration=duration, distance=1000.0)
+    body["waypoints"][0]["distance"] = d_from
+    body["waypoints"][1]["distance"] = d_to
+    return body
+
+
+def test_fixture_waypoints_are_near_the_road():
+    # route_ok.json は実機の応答（道路まで 166 m・12 m）。どちらも閾値の内側
+    assert [w["distance"] for w in OK["waypoints"]] == pytest.approx([166.006571068, 12.288610962])
+    assert all(w["distance"] <= routes.STOP_SNAP_MAX_M for w in OK["waypoints"])
+
+
+@pytest.mark.asyncio
+async def test_build_route_far_origin_drops_every_leg():
+    # 実機：海（39.1,139.5）は 31.5 km 先、東京は 141.7 km 先の道路に寄せられて Ok が返る
+    def handler(request):
+        coords = _coords(request.url)
+        if coords[0] == (ORIGIN.lat, ORIGIN.lon):
+            return httpx.Response(200, json=_ok_snap(31_500.0, 10.0))
+        return httpx.Response(200, json=_ok_snap(10.0, 10.0))
+
+    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    assert out.legs == []
+    assert out.error == ORIGIN_FAR and out.error_code == "origin_far"
+    assert out.origin == ORIGIN
+
+
+@pytest.mark.asyncio
+async def test_build_route_origin_within_1000m_is_kept():
+    def handler(request):
+        origin_leg = _coords(request.url)[0] == (ORIGIN.lat, ORIGIN.lon)
+        return httpx.Response(200, json=_ok_snap(999.0 if origin_leg else 10.0, 10.0))
+
+    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    assert len(out.legs) == 3 and out.error is None and out.error_code is None
+
+
+@pytest.mark.asyncio
+async def test_build_route_far_stop_omits_only_that_leg():
+    far = (39.0991, 139.9300)  # 体験3 の点が道路から 400 m
+
+    def handler(request):
+        a, b = _coords(request.url)
+        return httpx.Response(200, json=_ok_snap(400.0 if a == far else 10.0, 400.0 if b == far else 10.0))
+
+    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (1, 2)]
+    assert out.error == STOP_FAR and out.error_code == "stop_far"
+
+
+@pytest.mark.asyncio
+async def test_build_route_stop_at_300m_is_kept():
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, json=_ok_snap(300.0, 300.0)))
+    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=transport)
+    assert len(out.legs) == 3 and out.error is None
+
+
+@pytest.mark.asyncio
+async def test_build_route_every_leg_noroute_is_unroutable():
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, json=NOROUTE))
+    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=transport)
+    assert out.legs == []
+    assert out.error == UNROUTABLE and out.error_code == "unroutable"
+
+
+@pytest.mark.asyncio
+async def test_build_route_noroute_and_timeout_mixed_is_failed():
+    def handler(request):
+        if _coords(request.url)[0] == MOTOTAKI:
+            raise httpx.ReadTimeout("slow", request=request)
+        return httpx.Response(200, json=NOROUTE)
+
+    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    assert out.legs == [] and out.error == FAILED and out.error_code == "failed"
+
+
+@pytest.mark.asyncio
+async def test_build_route_fetches_legs_concurrently_and_keeps_order():
+    """区間は同時に問い合わせる（最悪でもタイムアウト1回分。§6.3 の画面の 10 秒に収める）。"""
+    in_flight = {"now": 0, "max": 0}
+    delays = {(ORIGIN.lat, ORIGIN.lon): 0.15, MOTOTAKI: 0.10, HOKODATE: 0.0}  # 後の区間ほど早く返す
+
+    async def handler(request):
+        a = _coords(request.url)[0]
+        in_flight["now"] += 1
+        in_flight["max"] = max(in_flight["max"], in_flight["now"])
+        await asyncio.sleep(delays[a])
+        in_flight["now"] -= 1
+        return httpx.Response(200, json=_ok_snap(10.0, 10.0, duration=60.0 * (1 + list(delays).index(a))))
+
+    out = await routes.build_route(_three_stops(), ORIGIN, _settings(), transport=httpx.MockTransport(handler))
+    assert in_flight["max"] == 3
+    assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (1, 2), (2, 3)]
+    assert [leg.duration_s for leg in out.legs] == [60, 120, 180]
+    assert out.error is None
+
+
+def test_route_request_origin_mode_and_ref():
+    req = RouteRequest(conversation_id=1, snapshot_id=2)
+    assert req.origin_mode is None and req.origin_ref is None
+    req = RouteRequest(conversation_id=1, snapshot_id=2, origin={"lat": 39.2, "lon": 139.9},
+                       origin_mode="station", origin_ref="ORG-0001")
+    assert req.origin_mode == "station" and req.origin_ref == "ORG-0001"
+    with pytest.raises(ValueError):
+        RouteRequest(conversation_id=1, snapshot_id=2, origin_mode="gps")
+    assert RoutePayload(legs=[]).error_code is None
+
+
+def test_route_schema_imports_no_app_modules():
+    import ast
+
+    src = (Path(routes.__file__).parents[1] / "schemas" / "route.py").read_text(encoding="utf-8")
+    mods = [n.module or "" for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom)]
+    mods += [a.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import) for a in n.names]
+    assert not [m for m in mods if m.startswith("app")]
+
+
+@pytest.mark.parametrize("mode,ref", [("here", None), ("tap", None), ("station", "ORG-0002")])
+def test_post_route_records_origin_mode_and_ref(api, mrepos, osrm_calls, mode, ref):
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id,
+                                   "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
+                                   "origin_mode": mode, "origin_ref": ref})
+    assert res.status_code == 200, res.text
+    assert res.json()["error_code"] is None
+    ev = [e for e in mrepos._events if e["kind"] == "route"][-1]
+    assert ev["data"]["origin_mode"] == mode and ev["data"]["origin_ref"] == ref
+
+
+def test_post_route_far_origin_is_200_with_code_and_recorded(api, mrepos, monkeypatch):
+    real = routes.build_route
+
+    async def with_mock(payload, origin, settings, *, transport=None):
+        t = httpx.MockTransport(lambda r: httpx.Response(200, json=_ok_snap(141_700.0, 10.0)))
+        return await real(payload, origin, settings, transport=t)
+
+    monkeypatch.setattr(routes, "build_route", with_mock)
+    monkeypatch.setattr(route_router, "get_settings", lambda: _settings())
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id,
+                                   "origin": {"lat": 35.68, "lon": 139.69}, "origin_mode": "here"})
+    assert res.status_code == 200
+    out = res.json()
+    assert out["legs"] == [] and out["error"] == ORIGIN_FAR and out["error_code"] == "origin_far"
+    ev = [e for e in mrepos._events if e["kind"] == "route"][-1]
+    assert ev["data"]["legs"] == 0 and ev["data"]["error_code"] == "origin_far"
+    assert ev["data"]["origin_mode"] == "here"
+
+
+def test_post_route_disabled_and_non_ok_plan_have_codes(api, mrepos, osrm_calls):
+    osrm_calls["box"]["settings"] = _settings(osrm_enabled=False)
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    out = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id}).json()
+    assert out["error_code"] == "disabled"
+    conv = _run(mrepos.create_conversation(_me(api), "テスト"))
+    snap = _run(mrepos.add_snapshot(conv.id, {"slots": "壊れた"}, {}, None, "chat", None))
+    out = api.post("/route", json={"conversation_id": conv.id, "snapshot_id": snap.id}).json()
+    assert out["error"] == UNROUTABLE and out["error_code"] == "unroutable"

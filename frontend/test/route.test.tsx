@@ -154,11 +154,17 @@ afterEach(() => {
 });
 
 describe("lib/route", () => {
-  it("postRoute は {conversation_id, snapshot_id, origin} を Cookie 付きで POST する", async () => {
+  it("postRoute は {conversation_id, snapshot_id, origin, origin_mode, origin_ref} を Cookie 付きで POST する", async () => {
     const { fetchMock, posts } = stubFetch();
-    const out = await postRoute(5, 42, { lat: 39.2, lon: 139.9 });
+    const out = await postRoute(5, 42, { lat: 39.2, lon: 139.9 }, { mode: "station", ref: "ORG-0002" });
     expect(out.legs).toHaveLength(2);
-    expect(posts[0]).toEqual({ conversation_id: 5, snapshot_id: 42, origin: { lat: 39.2, lon: 139.9 } });
+    expect(posts[0]).toEqual({
+      conversation_id: 5,
+      snapshot_id: 42,
+      origin: { lat: 39.2, lon: 139.9 },
+      origin_mode: "station",
+      origin_ref: "ORG-0002",
+    });
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.credentials).toBe("include");
     expect(init.signal).toBeDefined();
@@ -167,7 +173,13 @@ describe("lib/route", () => {
   it("postRoute の出発点なしは origin: null、401 は AuthError", async () => {
     const { posts } = stubFetch();
     await postRoute(5, 42);
-    expect(posts[0]).toEqual({ conversation_id: 5, snapshot_id: 42, origin: null });
+    expect(posts[0]).toEqual({
+      conversation_id: 5,
+      snapshot_id: 42,
+      origin: null,
+      origin_mode: null,
+      origin_ref: null,
+    });
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ detail: "x" }, 401)));
     await expect(postRoute(5, 42)).rejects.toBeInstanceOf(AuthError);
   });
@@ -237,7 +249,13 @@ describe("PlanPanel の「ルートを出す」", () => {
 
     act(() => leaflet.mapHandlers.get("click")!({ latlng: { lat: 39.2, lng: 139.9 } }));
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toEqual({ conversation_id: 5, snapshot_id: 42, origin: { lat: 39.2, lon: 139.9 } });
+    expect(posts[0]).toEqual({
+      conversation_id: 5,
+      snapshot_id: 42,
+      origin: { lat: 39.2, lon: 139.9 },
+      origin_mode: "tap",
+      origin_ref: null,
+    });
 
     // 道なりの線が直線に代わる。区間ラベルは「車 約15分（渋滞・規制は含みません）」
     await waitFor(() => expect(routeLines()).toHaveLength(2));
@@ -289,7 +307,7 @@ describe("PlanPanel の「ルートを出す」", () => {
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     fireEvent.click(screen.getByRole("button", { name: "現在地から" }));
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toMatchObject({ origin: { lat: 39.21, lon: 139.9 } });
+    expect(posts[0]).toMatchObject({ origin: { lat: 39.21, lon: 139.9 }, origin_mode: "here", origin_ref: null });
   });
 
   it("「地図をタップして選ぶ」はそのままタップのモード", async () => {
@@ -325,22 +343,60 @@ describe("PlanPanel の「ルートを出す」", () => {
     expect(routeLines()).toHaveLength(0);
   });
 
-  it("道の駅から: 既定は先頭（道の駅象潟）でその座標を送る。選び直すと出し直す", async () => {
+  it("道の駅から: 開いただけでは送らない。先頭（道の駅象潟）が選ばれ、「この道の駅から出す」で送る", async () => {
     const { posts } = stubFetch();
     render(
       <PlanPanel controls={controls(OK)} onClose={() => {}} readOnly conversationId={5} snapshotId={42} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "道の駅から" }));
+    const select = (await screen.findByLabelText("出発点")) as HTMLSelectElement;
+    expect(select.value).toBe("ORG-0001");
+    const confirm = screen.getByRole("button", { name: "この道の駅から出す" });
+    expect(confirm).toHaveClass("route-button"); // 高さ 44px（plan.css の .route-button）
+    // 選んだだけ（開いた・選び直した）では道順を出さない（events に選んでいない出発点を残さない）
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(posts).toHaveLength(0);
+    fireEvent.click(confirm);
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({
       conversation_id: 5,
       snapshot_id: 42,
       origin: { lat: 39.220182, lon: 139.900623 },
+      origin_mode: "station",
+      origin_ref: "ORG-0001",
     });
+    await waitFor(() => expect(routeLines()).toHaveLength(2));
+  });
+
+  it("道の駅から: 選び直しても送らず、確かめてから選んだ候補で送る", async () => {
+    const { posts } = stubFetch();
+    render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
+    fireEvent.click(screen.getByRole("button", { name: "道の駅から" }));
     const select = (await screen.findByLabelText("出発点")) as HTMLSelectElement;
-    expect(select.value).toBe("ORG-0001");
     fireEvent.change(select, { target: { value: "ORG-0002" } });
-    await waitFor(() => expect(posts).toHaveLength(2));
-    expect(posts[1]).toMatchObject({ origin: { lat: 39.0, lon: 139.86 } });
+    expect(select.value).toBe("ORG-0002");
+    expect(posts).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "この道の駅から出す" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({
+      origin: { lat: 39.0, lon: 139.86 },
+      origin_mode: "station",
+      origin_ref: "ORG-0002",
+    });
+  });
+
+  it("出発点が道路から遠い（サーバの error）はその文を出し、線は直線のまま", async () => {
+    const far = "出発点が道路から離れすぎています。道路の近くを選んでください";
+    const { posts } = stubFetch({ legs: [], origin: { lat: 39.1, lon: 139.5 }, error: far, error_code: "origin_far" });
+    render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
+    await screen.findByTestId("plan-map");
+    fireEvent.click(screen.getByRole("button", { name: "地図をタップして選ぶ" }));
+    act(() => leaflet.mapHandlers.get("click")!({ latlng: { lat: 39.1, lng: 139.5 } }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(await screen.findByText(far)).toBeInTheDocument();
+    expect(routeLines()).toHaveLength(0);
+    expect(straightLines()).toHaveLength(1);
   });
 });

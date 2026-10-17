@@ -266,12 +266,16 @@ export interface RouteLeg {
   duration_s: number;
 }
 
-/** POST /route の応答。取れなかった区間は legs に無く、error に1行。 */
+/** POST /route の応答。取れなかった区間は legs に無く、error に1行（error_code はその種類。計画6 の言い換え用）。 */
 export interface RoutePayload {
   legs: RouteLeg[];
   origin: LatLon | null;
   error: string | null;
+  error_code?: "origin_far" | "stop_far" | "partial" | "failed" | "disabled" | "unroutable" | null;
 }
+
+/** 出発点の選び方（§6.3）。events に残す（現在地・地図のタップ・道の駅の候補）。 */
+export type RouteOriginMode = "here" | "tap" | "station";
 
 /** GET /route/origins の1件（先頭が既定＝道の駅象潟）。 */
 export interface RouteOrigin {

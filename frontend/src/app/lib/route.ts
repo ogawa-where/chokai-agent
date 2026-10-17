@@ -1,13 +1,14 @@
 // ルート検索（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §6.3）。
 //
-// - postRoute: POST /route {conversation_id, snapshot_id, origin}。点はサーバが snapshot から取る。
+// - postRoute: POST /route {conversation_id, snapshot_id, origin, origin_mode, origin_ref}。点はサーバが
+//   snapshot から取る。origin_mode（here|tap|station）と origin_ref（候補の id）は events に残すだけ。
 // - getOrigins: GET /route/origins（「道の駅から」の選択肢。先頭が既定＝道の駅象潟）。
 // - getCurrentPosition: 現在地。使えない（非対応・HTTP・拒否・10秒で返事なし）ときは null で、
 //   画面は「地図をタップして選ぶ」に切り替える（Review Focus 4）。
 // 401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError（savedPlans.ts と同じ考え）。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError, UNAVAILABLE_MESSAGE } from "./auth";
-import type { LatLon, RouteOrigin, RoutePayload } from "./plan";
+import type { LatLon, RouteOrigin, RouteOriginMode, RoutePayload } from "./plan";
 
 /** 山道の弱い電波で「出しています…」のまま止まらないよう、超えたら通信断と同じ扱い。 */
 const ROUTE_TIMEOUT_MS = 10_000;
@@ -39,16 +40,19 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   return payload as T;
 }
 
-/** POST /route。origin を省くと体験の間だけの道順。 */
+/** POST /route。origin を省くと体験の間だけの道順。how は出発点の選び方（§6.3。events に残す）。 */
 export function postRoute(
   conversationId: number,
   snapshotId: number,
   origin?: LatLon | null,
+  how?: { mode: RouteOriginMode; ref?: string | null },
 ): Promise<RoutePayload> {
   return call<RoutePayload>("POST", "/route", {
     conversation_id: conversationId,
     snapshot_id: snapshotId,
     origin: origin ? { lat: origin.lat, lon: origin.lon } : null,
+    origin_mode: how?.mode ?? null,
+    origin_ref: how?.ref ?? null,
   });
 }
 

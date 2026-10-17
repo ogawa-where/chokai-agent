@@ -3,8 +3,11 @@
 - 点は snapshot のプランの体験（`kind == "activity"` かつ `point` あり）だけ。昼の自由時間・空きの枠は飛ばす
 - 順は 午前 → 昼 → 午後、同じ枠の中は `order_in_slot`（§6.4「1枠2件は no 順」）
 - 出発点があれば no=0 として先頭に足す（§6.3）
-- 連続する2点ごとに OSRM に1回問い合わせる。100m 未満は同じ場所として区間を作らない
-- 取れなかった区間は入れず `error` を立てる。例外は投げない（§6.2）
+- 連続する2点ごとに OSRM に1回問い合わせる（区間は同時に問い合わせ、最悪でもタイムアウト1回分。§6.3 の
+  画面は 10 秒で諦めるので、それより先に答える）。100m 未満は同じ場所として区間を作らない
+- 取れなかった区間は入れず `error`／`error_code` を立てる。例外は投げない（§6.2）
+- OSRM は点を最寄りの道路に寄せる（上限なし）。寄せた距離（`waypoints[i].distance`）が出発点で
+  1,000 m・体験の地点で 300 m を超えたら、自信ありげな誤った線と時間を出さない（§6.2・§1.4）
 
 `route_for_snapshot` は `POST /route` の本体（§6.3）：本人の会話の snapshot の点だけを使い（任意の点は
 受けない）、出発点の座標ごと events に1件残す（§4.2）。`origin_candidates` は「道の駅を選ぶ」の候補。
@@ -13,6 +16,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from typing import Any
@@ -30,6 +34,11 @@ logger = logging.getLogger(__name__)
 
 SAME_PLACE_M = 100
 PARTIAL_ERROR = "一部の区間の経路を取得できませんでした"
+FAILED_ERROR = "経路を取得できませんでした"  # 1区間も取れなかった（最終レビュー Minor #1）
+ORIGIN_FAR_ERROR = "出発点が道路から離れすぎています。道路の近くを選んでください"
+STOP_FAR_ERROR = "一部の体験の地点が道路から離れています"
+ORIGIN_SNAP_MAX_M = 1_000  # 出発点から寄せた道路までの上限（海・東京などの誤った出発点を拒む）
+STOP_SNAP_MAX_M = 300  # 体験の地点から寄せた道路までの上限
 DISABLED_ERROR = "ルート検索は使えません"  # osrm_enabled=False（計画5 の裁定）
 NO_ROUTE_ERROR = "このプランの道順は出せません"  # 壊れた snapshot・status が ok でないプラン（計画5 Task 4）
 _SLOT_ORDER = {"morning": 0, "lunch": 1, "afternoon": 2}
@@ -58,30 +67,65 @@ async def build_route(
     *,
     transport: Any = None,
 ) -> RoutePayload:
-    """出発点（あれば）と体験の地点を順につないだ区間を返す（§6.2・§6.4）。例外は投げない。"""
+    """出発点（あれば）と体験の地点を順につないだ区間を返す（§6.2・§6.3・§6.4）。例外は投げない。
+
+    区間は `asyncio.gather` で同時に問い合わせ、並びは元の順のまま。1区間の失敗はその区間だけ落とす。
+    error の決め方（`error_code`）:
+    - 出発点が道路から 1,000 m 超 → 区間はすべて出さず origin_far
+    - 体験の地点が道路から 300 m 超 → その区間を出さず stop_far
+    - それ以外で一部が取れない → partial／1区間も取れない → failed（全部 code != Ok なら unroutable）
+    - `osrm_enabled=False` → 問い合わせず disabled
+    """
+    if not getattr(settings, "osrm_enabled", True):
+        return RoutePayload(legs=[], origin=origin, error=DISABLED_ERROR, error_code="disabled")
     seq: list[tuple[int, float, float]] = []
     if origin is not None:
         seq.append((0, origin.lat, origin.lon))
     seq += stops_from_payload(payload)
 
-    legs: list[RouteLeg] = []
-    failed = False
-    for (a_no, a_lat, a_lon), (b_no, b_lat, b_lon) in zip(seq, seq[1:]):
-        if haversine_m(a_lat, a_lon, b_lat, b_lon) < SAME_PLACE_M:
-            continue  # 同じ場所（丸池様とサケ採捕場など）は 0 分の線を引かない
-        try:
-            body = await osrm_client.route(
-                [(a_lat, a_lon), (b_lat, b_lon)], settings=settings, transport=transport
-            )
-            leg = _leg(a_no, b_no, body) if body is not None else None
-        except Exception as e:  # noqa: BLE001  応答の形が想定外でもプランは止めない
-            logger.warning("route leg %s->%s failed: %s", a_no, b_no, e)
-            leg = None
-        if leg is None:
-            failed = True
-            continue
-        legs.append(leg)
-    return RoutePayload(legs=legs, origin=origin, error=PARTIAL_ERROR if failed else None)
+    pairs = [
+        (a, b) for a, b in zip(seq, seq[1:])
+        if haversine_m(a[1], a[2], b[1], b[2]) >= SAME_PLACE_M  # 同じ場所（丸池様とサケ採捕場など）は線を引かない
+    ]
+    results = await asyncio.gather(*(_fetch_leg(a, b, settings, transport) for a, b in pairs))
+
+    legs = [leg for leg, _ in results if leg is not None]
+    outcomes = [why for _, why in results]
+    if "origin_far" in outcomes:
+        return RoutePayload(legs=[], origin=origin, error=ORIGIN_FAR_ERROR, error_code="origin_far")
+    if "stop_far" in outcomes:
+        return RoutePayload(legs=legs, origin=origin, error=STOP_FAR_ERROR, error_code="stop_far")
+    if all(why == "ok" for why in outcomes):
+        return RoutePayload(legs=legs, origin=origin)
+    if legs:
+        return RoutePayload(legs=legs, origin=origin, error=PARTIAL_ERROR, error_code="partial")
+    if all(why == "not_ok" for why in outcomes):
+        return RoutePayload(legs=[], origin=origin, error=NO_ROUTE_ERROR, error_code="unroutable")
+    return RoutePayload(legs=[], origin=origin, error=FAILED_ERROR, error_code="failed")
+
+
+async def _fetch_leg(
+    a: tuple[int, float, float], b: tuple[int, float, float], settings: Any, transport: Any
+) -> tuple[RouteLeg | None, str]:
+    """1区間を問い合わせ、(区間, 結果) を返す。結果は ok・not_ok・failed・origin_far・stop_far（§6.2）。"""
+    (a_no, a_lat, a_lon), (b_no, b_lat, b_lon) = a, b
+    try:
+        body, why = await osrm_client.route_with_reason(
+            [(a_lat, a_lon), (b_lat, b_lon)], settings=settings, transport=transport
+        )
+        if body is None:
+            return None, "not_ok" if why == "not_ok" else "failed"
+        d_from, d_to = (float(w.get("distance", 0.0)) for w in body["waypoints"][:2])
+        if a_no == 0 and d_from > ORIGIN_SNAP_MAX_M:
+            logger.info("route origin %.0f m from the road: rejected", d_from)
+            return None, "origin_far"
+        if (a_no != 0 and d_from > STOP_SNAP_MAX_M) or d_to > STOP_SNAP_MAX_M:
+            logger.info("route leg %s->%s stop far from the road (%.0f m, %.0f m)", a_no, b_no, d_from, d_to)
+            return None, "stop_far"
+        return _leg(a_no, b_no, body), "ok"
+    except Exception as e:  # noqa: BLE001  応答の形が想定外でもプランは止めない
+        logger.warning("route leg %s->%s failed: %s", a_no, b_no, e)
+        return None, "failed"
 
 
 def _leg(from_no: int, to_no: int, body: dict) -> RouteLeg:
@@ -106,6 +150,9 @@ async def route_for_snapshot(
     snapshot_id: int,
     origin: LatLon | None,
     settings: Any,
+    *,
+    origin_mode: str | None = None,
+    origin_ref: str | None = None,
 ) -> RoutePayload:
     """本人の会話の snapshot のプランから道順を組む（§6.3）。OSRM の失敗は例外にせず error に書く。
 
@@ -113,7 +160,8 @@ async def route_for_snapshot(
     - 点は snapshot の payload の体験だけ（要求の本文から任意の点は受けない。Review Focus 3）
     - `osrm_enabled=False` は問い合わせず legs=[]・error「ルート検索は使えません」
     - payload が読めない・status が ok でない → 問い合わせず legs=[]・error「このプランの道順は出せません」
-    - events に kind="route" を1件（出発点の座標を残す。§4.2）。書けなくても道順は返す
+    - events に kind="route" を1件（出発点の座標・選び方 origin_mode（here|tap|station）・候補の id
+      origin_ref・error_code を残す。§4.2・§6.3）。書けなくても道順は返す
     """
     conv = await get_own_conversation(repos, user, conversation_id)
     snap = await repos.get_snapshot(snapshot_id)
@@ -125,16 +173,19 @@ async def route_for_snapshot(
         logger.warning("snapshot %s の payload が読めない: %s", snap.id, e)
         payload = None
     if payload is None or payload.status != "ok":
-        result = RoutePayload(legs=[], origin=origin, error=NO_ROUTE_ERROR)
+        result = RoutePayload(legs=[], origin=origin, error=NO_ROUTE_ERROR, error_code="unroutable")
     elif not getattr(settings, "osrm_enabled", True):
-        result = RoutePayload(legs=[], origin=origin, error=DISABLED_ERROR)
+        result = RoutePayload(legs=[], origin=origin, error=DISABLED_ERROR, error_code="disabled")
     else:
         result = await build_route(payload, origin, settings)
     data = {
         "snapshot_id": snap.id,
         "origin": {"lat": origin.lat, "lon": origin.lon} if origin is not None else None,
+        "origin_mode": origin_mode,
+        "origin_ref": origin_ref,
         "legs": len(result.legs),
         "error": result.error,
+        "error_code": result.error_code,
     }
     try:
         await repos.add_event(user.id, conv.id, "route", data)
