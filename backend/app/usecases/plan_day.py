@@ -35,8 +35,18 @@ from app.schemas.plan import (
 )
 from app.schemas.weather import WeatherContext
 from app.usecases.planning import render
-from app.usecases.planning.dates import JST, find_date_phrases, find_period, md_label, parse_date_text
-from app.usecases.planning.engine import build_plan, plan
+from app.usecases.planning.context import DAY_START
+from app.usecases.planning.dates import (
+    JST,
+    NOW,
+    find_date_phrases,
+    find_period,
+    md_label,
+    parse_date_text,
+    parse_time_text,
+    sun_times,
+)
+from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, plan
 from app.usecases.planning.preferences import ActionError, apply_action, observe
 from app.usecases.planning.restore import attach_dismissed
 
@@ -106,6 +116,8 @@ class AreaArg(BaseModel):
 
 class PlanDayArgs(BaseModel):
     date_text: str | None = Field(default=None, description="日付の語句を発話のまま（今度の土曜/10月18日）。計算しない")
+    start_text: str | None = Field(default=None, description="出発の語句を発話のまま（午後から/10時）")
+    end_text: str | None = Field(default=None, description="終了の語句を発話のまま（15時までに帰る/夕方まで）")
     party_size: PartyArg | None = None
     youngest: YoungestArg | None = None
     has_75plus: BoolArg | None = None
@@ -133,7 +145,9 @@ def _ev_obj(value: dict) -> dict:
 PLAN_DAY_SCHEMA: dict = {
     "type": "object",
     "properties": {
-        "date_text": {"type": "string", "description": "日付の語句を発話のまま（今度の土曜/10月18日）。計算しない"},
+        "date_text": {"type": "string", "description": "日付の語句（今度の土曜/10月18日）"},
+        "start_text": {"type": "string", "description": "出発の語句"},
+        "end_text": {"type": "string", "description": "終了の語句"},
         "party_size": _ev_obj({"type": "integer"}),
         "youngest": _ev_obj({"enum": list(Youngest.__args__)}),
         "has_75plus": _ev_obj({"type": "boolean"}),
@@ -149,7 +163,7 @@ PLAN_DAY_SCHEMA: dict = {
                 "required": ["tag", "direction", "strength", "evidence"]},
         },
         "avoid": {
-            "type": "array", "description": "苦手・外してほしい関心",
+            "type": "array", "description": "苦手な関心",
             "items": {"type": "object", "properties": {"tag": {"enum": TAG_IDS}, "evidence": {"type": "string"}},
                       "required": ["tag", "evidence"]},
         },
@@ -511,8 +525,12 @@ def _area_hits(t: str, terms: dict[str, _AreaTerm]) -> tuple[set[str], bool]:
     return strong or weak, bool(found)
 
 
-def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data) -> Applied:
-    """§6.5 の検査をして状態に当てる（元の state は変えない）。"""
+def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data,
+               now_minutes: int | None = None) -> Applied:
+    """§6.5 の検査をして状態に当てる（元の state は変えない）。
+
+    now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
+    """
     out = Applied(state=state.model_copy(deep=True))
     labels = data.tag_labels
 
@@ -535,6 +553,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if d is not None and (d != out.state.conditions.visit_date.value
                           or out.state.conditions.visit_date.status != "confirmed"):
         act("visit_date", d.isoformat())
+    _apply_time_texts(args, out, today, now_minutes, act)
 
     mentions = safety_mentions(user_text)
     # 75歳以上・車椅子は LLM の経路から外す（E1' の適合率 0.67：「70代」「ベビーカー」を取り違えた）。
@@ -635,6 +654,35 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     return out
 
 
+def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: int | None, act) -> None:
+    """出発・終了の語句をコードが解いて条件にする（設計書 2026-10-17 §5.2。LLM に計算させない）。
+
+    start_text・end_text のどちらに書かれていても、出発は出発、終了は終了として読む
+    （「14時に出て夕方まで」を start_text に入れることがある）。解けない語句は捨てる。
+    遅すぎる出発（ActionError）は act が dropped に入れ、ターンは続ける（day_over は engine が話す）。
+    """
+    if not args.start_text and not args.end_text:
+        return
+    day = out.state.conditions.visit_date.value
+    sun = sun_times(day or today)
+    start = end = None
+    for name in ("start_text", "end_text"):
+        text = getattr(args, name)
+        parsed = parse_time_text(text, sun) if text else None
+        if text and parsed is None:
+            out.dropped.append(f"{name}:{text}")
+            continue
+        if parsed is not None:
+            start = parsed[0] if start is None else start
+            end = parsed[1] if end is None else end
+    if start == NOW:
+        start = now_minutes if day == today and now_minutes is not None else DAY_START
+    if start is not None:
+        act("start_time", max(DAY_START, start))
+    if end is not None:
+        act("end_time", end)
+
+
 def _slot_titles(p: PlanPayload) -> dict[str, list[str]]:
     """枠ごとの体験名（1つの枠に2件入ることがある：order_in_slot）。"""
     out: dict[str, list[str]] = {}
@@ -672,7 +720,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     data = get_planning_data(s)
     prev = turn.current_state()
-    applied = apply_args(args, prev, turn.user_text, now.date(), data)
+    applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute)
     turn.dropped += applied.dropped
     if applied.dropped:
         logger.info("plan_day: 照合で捨てた項目 %s", applied.dropped)
@@ -735,6 +783,12 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
 INSTRUCTION_OK = "プランの説明文はシステムが書いて表示済み。あなたはプラン・理由・注意・天気について書かない"
 INSTRUCTION_NEED_DATE = "行く日が未定。日付を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
 INSTRUCTION_DAY_OVER = "今日の行程の時間は過ぎた。別の日を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
+INSTRUCTION_DAY_OVER_LATE = "その日は出発が遅く組めない。出発か日を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
+
+
+def day_over_is_today(p: PlanPayload) -> bool:
+    """day_over が今日の時間切れか（今日でない日は出発が遅すぎる。engine の注記で見分ける）。"""
+    return DAY_OVER_NOTE_LATE not in p.notes
 
 
 NEGATIVE_CUES = ("嫌", "苦手", "いらな", "要らな", "外し", "はず", "やめ", "止め", "興味な", "興味がな", "関心な",
@@ -756,7 +810,8 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
     """
     if p.status in ("need_date", "day_over"):
         out = {"status": p.status, "date_chips": [c.label for c in p.date_chips],
-               "instruction": INSTRUCTION_NEED_DATE if p.status == "need_date" else INSTRUCTION_DAY_OVER}
+               "instruction": INSTRUCTION_NEED_DATE if p.status == "need_date"
+               else INSTRUCTION_DAY_OVER if day_over_is_today(p) else INSTRUCTION_DAY_OVER_LATE}
         return json.dumps(out, ensure_ascii=False)[:limit]
     assumptions = [f"{a.label}:{a.value_label}{'(仮)' if a.inferred else ''}"
                    for a in p.assumptions if a.key != "visit_date"]
@@ -785,8 +840,10 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
 
 def plan_block_text(p: PlanPayload, state: PlanState, data) -> str:
     lines = ["## 現在のプラン（利用者の画面に表示中）"]
-    if p.status == "day_over":
+    if p.status == "day_over" and day_over_is_today(p):
         lines.append("- 日付: 今日（行程の時間は過ぎた。プランは無い。別の日が要る）")
+    elif p.status == "day_over":
+        lines.append(f"- 日付: {md_label(p.date)}（その日は出発が遅く組めない。プランは無い。出発を早めるか別の日が要る）")
     elif p.status != "ok":
         lines.append("- 日付: 未定（プランはまだ無い）")
     else:
@@ -842,6 +899,15 @@ DAY_OVER_TEXT = (
     "今日の行程の時間はもう過ぎています。ほかの日を教えていただくか、"
     "日付の候補から選んでください。"
 )
+DAY_OVER_LATE_TEXT = (
+    "その日は、その出発時刻からでは行程を組めません。出発を早めるか、ほかの日を教えていただくか、"
+    "日付の候補から選んでください。"
+)
+
+
+def day_over_text(p: PlanPayload) -> str:
+    """day_over の本文。今日のときだけ「今日」と言う。"""
+    return DAY_OVER_TEXT if day_over_is_today(p) else DAY_OVER_LATE_TEXT
 PLAN_CLOSING = "注意はカードをご確認ください。"
 EMPTY_CLOSING = "入れなかった理由と、条件を変えるチップはカードをご確認ください。"
 MAX_EXCLUDED_MENTIONS = 2  # 理由の文の数（同じ理由の体験はまとめる）
@@ -965,7 +1031,7 @@ def _confirmed_conditions(p: PlanPayload) -> str:
 def plan_answer_text(p: PlanPayload, user_text: str = "", data=None) -> str:
     """plan_day が走ったターンの本文（2〜5文。コードが payload から組み立てる）。"""
     if p.status == "day_over":
-        return DAY_OVER_TEXT
+        return day_over_text(p)
     if p.status != "ok" or p.date is None:
         note = next((n for n in p.notes if n and n != ASK_DATE_NOTE), None)
         return _sentence(note) if note else NEED_DATE_TEXT

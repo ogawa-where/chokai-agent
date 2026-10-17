@@ -67,6 +67,10 @@ def _needs_date(state: PlanState, today) -> bool:
     return d is None or d < today
 
 
+DAY_OVER_NOTE_TODAY = "今日の行程の時間は過ぎています。ほかの日を選んでください"
+DAY_OVER_NOTE_LATE = "その時間からは組めません。出発を早めるか、別の日を選んでください"
+
+
 def _day_over(state: PlanState, now: datetime, data: PlanningData) -> bool:
     """組める時間が無い（今日の行程の時間が過ぎた、または出発が遅すぎる。設計書 2026-10-17 §5.2）。"""
     d = state.conditions.visit_date.value
@@ -145,8 +149,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             status="day_over", date=day, weekday_ja=weekday_ja(day), plan_state=st,
             assumptions=render.assumptions(st, today, data),
             date_chips=render.date_chips(today, from_tomorrow=is_today or _today_over(now, data)),
-            notes=["今日の行程の時間は過ぎています。ほかの日を選んでください" if is_today
-                   else "その時間からは組めません。出発を早めるか、別の日を選んでください"],
+            notes=[DAY_OVER_NOTE_TODAY if is_today else DAY_OVER_NOTE_LATE],
             change_note=result.change_note,
         )
 

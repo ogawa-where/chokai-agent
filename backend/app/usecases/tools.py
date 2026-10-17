@@ -989,6 +989,8 @@ PLAN_ERROR_MESSAGE = "プランを組めませんでした。もう一度お試�
 @tool("plan_day", args_schema=PLAN_DAY_SCHEMA)
 async def plan_day(
     date_text: str | None = None,
+    start_text: str | None = None,
+    end_text: str | None = None,
     party_size: Any = None,
     youngest: Any = None,
     has_75plus: Any = None,
@@ -1010,7 +1012,7 @@ async def plan_day(
     if turn is None:
         turn = ctx.plan_turn = PlanTurn()
     raw = {
-        "date_text": date_text, "party_size": party_size, "youngest": youngest,
+        "date_text": date_text, "start_text": start_text, "end_text": end_text, "party_size": party_size, "youngest": youngest,
         "has_75plus": has_75plus, "has_car": has_car, "pets": pets, "wheelchair": wheelchair,
         "effort": effort, "interest_changes": interest_changes or [], "avoid": avoid or [],
         "weather_mode": weather_mode, "area_hint": area_hint,
