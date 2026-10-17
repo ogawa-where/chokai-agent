@@ -241,3 +241,199 @@ def test_previous_state_skips_undo_rows(repos):
         assert got is not None and got[1] == a.id  # u は a と同じもの（b を戻した）
         assert c.seq == 4
     run(go())
+
+
+# === 登録 API（§5.1 C、§4.3 二重登録） =================================================
+
+from app.usecases import saved_plans  # noqa: E402
+
+
+def _save(client, conv_id, snapshot_id):
+    return client.post("/plans/saved", json={"conversation_id": conv_id, "snapshot_id": snapshot_id})
+
+
+def _first_payload(repos, conv_id) -> PlanPayload:
+    return PlanPayload.model_validate(_snaps(repos, conv_id)[0].payload)
+
+
+def _swapped(p: PlanPayload) -> PlanPayload:
+    """午前の体験と午後の1件目を入れ替えた payload（同じ体験の集合・別の順）。"""
+    q = p.model_copy(deep=True)
+    m = next(s for s in q.slots if s.slot == "morning" and s.kind == "activity")
+    a = next(s for s in q.slots if s.slot == "afternoon" and s.kind == "activity" and s.order_in_slot == 1)
+    m.activity_id, a.activity_id = a.activity_id, m.activity_id
+    m.title, a.title = a.title, m.title
+    return q
+
+
+def test_content_hash_is_stable_through_a_json_round_trip(repos, chat_plan):
+    p = _first_payload(repos, chat_plan)
+    again = PlanPayload.model_validate(p.model_dump(mode="json"))
+    assert saved_plans.content_hash(p) == saved_plans.content_hash(again)
+    # 表示だけの項目（change_note・can_undo）は内容に入らない
+    again.change_note = "別の文"
+    again.can_undo = not again.can_undo
+    assert saved_plans.content_hash(p) == saved_plans.content_hash(again)
+
+
+def test_content_hash_depends_on_the_slot_order(repos, chat_plan):
+    p = _first_payload(repos, chat_plan)
+    assert saved_plans.content_hash(p) != saved_plans.content_hash(_swapped(p))
+    # 行の並びが入れ替わっても、slot・order_in_slot の順で数える
+    shuffled = p.model_copy(deep=True)
+    shuffled.slots = list(reversed(shuffled.slots))
+    assert saved_plans.content_hash(p) == saved_plans.content_hash(shuffled)
+
+
+def test_save_then_same_snapshot_again_is_duplicate(client, repos, chat_plan):
+    conv_id = chat_plan
+    snap = _snaps(repos, conv_id)[0]
+    res = _save(client, conv_id, snap.id)
+    assert res.status_code == 201, res.text
+    saved_id = res.json()["id"]
+    assert res.json() == {"id": saved_id}
+    again = _save(client, conv_id, snap.id)
+    assert again.status_code == 200
+    assert again.json() == {"id": saved_id, "duplicate": True}
+    assert len(run(repos.list_saved(run(repos.get_conversation(conv_id)).user_id))) == 1
+
+
+def test_undo_back_to_same_content_is_duplicate(client, repos, chat_plan):
+    conv_id = chat_plan
+    first = _snaps(repos, conv_id)[0]
+    saved_id = _save(client, conv_id, first.id).json()["id"]
+    _ok(client, conv_id, WATER)
+    back = _ok(client, conv_id, UNDO)
+    assert back["snapshot_id"] != first.id
+    res = _save(client, conv_id, back["snapshot_id"])
+    assert res.status_code == 200
+    assert res.json() == {"id": saved_id, "duplicate": True}
+
+
+def test_same_activities_in_another_order_is_a_different_plan(client, repos, chat_plan):
+    """Review Focus 5：同じ体験を別の順で並べたプランは別の内容（201）。"""
+    conv_id = chat_plan
+    first = _snaps(repos, conv_id)[0]
+    assert _save(client, conv_id, first.id).status_code == 201
+    swapped = _swapped(PlanPayload.model_validate(first.payload))
+    other = run(repos.add_snapshot(conv_id, swapped.model_dump(mode="json"), first.state, None, "plan", None))
+    res = _save(client, conv_id, other.id)
+    assert res.status_code == 201, res.text
+
+
+def test_saved_payload_does_not_change_after_editing_the_plan(client, repos, chat_plan):
+    """Review Focus 3：登録後に chip で直しても、登録済みの内容は登録時のまま。"""
+    conv_id = chat_plan
+    first = _snaps(repos, conv_id)[0]
+    saved_id = _save(client, conv_id, first.id).json()["id"]
+    edited = _ok(client, conv_id, EASIER)
+    assert edited["plan"]["slots"] != first.payload["slots"] or \
+        edited["plan"]["plan_state"] != first.payload["plan_state"]
+    res = client.get(f"/plans/saved/{saved_id}")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["id"] == saved_id
+    assert body["title"] == "10月18日（日） 遊佐（吹浦・丸池様）"
+    assert body["payload"]["slots"] == first.payload["slots"]
+    assert body["payload"]["plan_state"] == first.payload["plan_state"]
+    assert body["saved_at"]
+
+
+def test_list_shows_title_date_area_and_slots_summary(client, repos, chat_plan):
+    conv_id = chat_plan
+    first = _snaps(repos, conv_id)[0]
+    saved_id = _save(client, conv_id, first.id).json()["id"]
+    res = client.get("/plans/saved")
+    assert res.status_code == 200
+    [item] = res.json()
+    assert item["id"] == saved_id
+    assert item["title"] == "10月18日（日） 遊佐（吹浦・丸池様）"
+    assert item["date"] == "2026-10-18"
+    assert item["area"] == {"id": "yuza", "name": "遊佐（吹浦・丸池様）"}
+    titles = {s["slot"]: [] for s in first.payload["slots"]}
+    for s in first.payload["slots"]:
+        if s["kind"] == "activity":
+            titles[s["slot"]].append(s["title"])
+    expected = [f"{label} {'、'.join(titles[k])}" for k, label in
+                (("morning", "午前"), ("lunch", "昼"), ("afternoon", "午後")) if titles.get(k)]
+    assert item["slots_summary"] == expected
+    assert 1 <= len(item["slots_summary"]) <= 3
+    assert item["slots_summary"][0].startswith("午前 ")
+
+
+def test_delete_hides_from_list_and_allows_saving_again(client, repos, chat_plan):
+    conv_id = chat_plan
+    first = _snaps(repos, conv_id)[0]
+    saved_id = _save(client, conv_id, first.id).json()["id"]
+    assert client.delete(f"/plans/saved/{saved_id}").status_code == 204
+    assert client.get("/plans/saved").json() == []
+    assert client.get(f"/plans/saved/{saved_id}").status_code == 404
+    assert client.delete(f"/plans/saved/{saved_id}").status_code == 204  # 2回目も同じ（冪等）
+    res = _save(client, conv_id, first.id)
+    assert res.status_code == 201
+    assert res.json()["id"] != saved_id
+
+
+def test_save_and_delete_write_one_event_each(client, repos, chat_plan):
+    conv_id = chat_plan
+    first = _snaps(repos, conv_id)[0]
+    n = len(repos._events)
+    saved_id = _save(client, conv_id, first.id).json()["id"]
+    assert [e["kind"] for e in repos._events[n:]] == ["save"]
+    assert repos._events[-1]["data"] == {"saved_id": saved_id, "snapshot_id": first.id}
+    assert repos._events[-1]["conversation_id"] == conv_id
+    client.delete(f"/plans/saved/{saved_id}")
+    assert [e["kind"] for e in repos._events[n:]] == ["save", "unsave"]
+    assert repos._events[-1]["data"] == {"saved_id": saved_id, "snapshot_id": first.id}
+
+
+def test_event_failure_does_not_fail_the_save(client, repos, chat_plan, monkeypatch):
+    conv_id = chat_plan
+    first = _snaps(repos, conv_id)[0]
+
+    async def boom(*a, **k):
+        raise RuntimeError("events down")
+
+    monkeypatch.setattr(repos, "add_event", boom)
+    res = _save(client, conv_id, first.id)
+    assert res.status_code == 201
+    assert client.delete(f"/plans/saved/{res.json()['id']}").status_code == 204
+
+
+def test_need_date_snapshot_cannot_be_saved(client, repos, chat_plan):
+    conv_id = chat_plan
+    p = PlanPayload(status="need_date", plan_state=_first_payload(repos, conv_id).plan_state)
+    snap = run(repos.add_snapshot(conv_id, p.model_dump(mode="json"), {}, None, "plan", None))
+    res = _save(client, conv_id, snap.id)
+    assert res.status_code == 422
+    assert run(repos.list_saved(run(repos.get_conversation(conv_id)).user_id)) == []
+
+
+def test_other_users_plans_and_snapshots_are_404(client, repos, chat_plan):
+    conv_id = chat_plan
+    first = _snaps(repos, conv_id)[0]
+    saved_id = _save(client, conv_id, first.id).json()["id"]
+    # 別の利用者に切り替える
+    client.cookies.clear()
+    assert client.post("/auth/register", json={"display_name": "別の人"}).status_code == 200
+    assert client.get(f"/plans/saved/{saved_id}").status_code == 404
+    assert client.delete(f"/plans/saved/{saved_id}").status_code == 404
+    assert client.get("/plans/saved").json() == []
+    assert _save(client, conv_id, first.id).status_code == 404
+    # 自分の会話でも、別の会話の snapshot は 404
+    own = client.post("/conversations").json()["conversation"]["id"]
+    assert _save(client, own, first.id).status_code == 404
+    assert _save(client, own, 999_999).status_code == 404
+    # 元の利用者からは消えていない
+    assert run(repos.get_saved(saved_id)).deleted_at is None
+
+
+def test_saved_plans_require_login(client, repos):
+    assert client.get("/plans/saved").status_code == 401
+    assert _save(client, 1, 1).status_code == 401
+
+
+def test_written_payloads_carry_their_snapshot_id(client, repos, chat_plan):
+    conv_id = chat_plan
+    body = _ok(client, conv_id, WATER)
+    assert body["plan"]["snapshot_id"] == body["snapshot_id"]

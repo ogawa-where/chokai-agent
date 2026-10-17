@@ -1,4 +1,4 @@
-"""FastAPI アプリ本体（04編 §1）。起動時にインデックスをロードし、/health・/chat・/plan・/auth・/conversations を公開する。"""
+"""FastAPI アプリ本体（04編 §1）。起動時にインデックスをロードし、/health・/chat・/plan・/auth・/conversations・/plans/saved を公開する。"""
 from __future__ import annotations
 
 import logging
@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.settings import get_settings
 from app.core.startup import init_db, init_knowledge_store, init_planning_data
-from app.routers import accounts, chat, conversations, health, plan
+from app.routers import accounts, chat, conversations, health, plan, saved_plans
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
 
@@ -58,6 +58,7 @@ def create_app() -> FastAPI:
     app.include_router(plan.router)
     app.include_router(accounts.router)
     app.include_router(conversations.router)
+    app.include_router(saved_plans.router)
     return app
 
 

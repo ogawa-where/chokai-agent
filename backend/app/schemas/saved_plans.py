@@ -1,0 +1,45 @@
+"""プランの登録・マイプランの入出力（schemas層。設計書 2026-10-17 §5.1 C）。
+
+app.* は import しない（payload は snapshot に保存した dict をそのまま返す）。
+"""
+from __future__ import annotations
+
+from datetime import date as Date
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class SaveRequest(BaseModel):
+    conversation_id: int
+    snapshot_id: int
+
+
+class SaveResponse(BaseModel):
+    id: int
+    duplicate: bool | None = Field(default=None, description="同じ内容が登録済みのとき true（200。§4.3 二重登録）")
+
+
+class SavedArea(BaseModel):
+    id: str
+    name: str
+
+
+class SavedPlanItem(BaseModel):
+    """マイプランの一覧の1行。"""
+
+    id: int
+    title: str
+    saved_at: datetime
+    date: Date | None = None
+    area: SavedArea | None = None
+    slots_summary: list[str] = Field(default_factory=list, description="「午前 ◯◯」「昼 ◯◯」「午後 ◯◯」（最大3つ）")
+
+
+class SavedPlanDetail(BaseModel):
+    """登録したプラン1件。payload は登録時の snapshot の payload（再計算しない）。"""
+
+    id: int
+    title: str
+    saved_at: datetime
+    payload: dict

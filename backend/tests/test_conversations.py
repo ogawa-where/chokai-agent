@@ -226,7 +226,9 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     events = parse_sse(res.text)
     # イベントはそのまま流す
     assert [n for n, _ in events] == ["tool_start", "plan", "tool_end", "token", "token", "answer_replace", "done"]
-    assert events[1][1] == payload.model_dump(mode="json")
+    # 流す plan には書いた snapshot の id が載る（登録で使う：§5.1 C）。それ以外は usecase のまま
+    assert events[1][1] == {**payload.model_dump(mode="json"), "snapshot_id": events[1][1]["snapshot_id"]}
+    assert events[1][1]["snapshot_id"] is not None
     conv_id = int(res.headers["x-conversation-id"])
 
     user_id = next(iter(repos._users))
@@ -430,7 +432,9 @@ def test_plan_chip_adds_a_snapshot_and_one_plan_note(client, repos, scripted):
     assert snaps[-1].trigger == "plan"
     assert snaps[-1].action == {"kind": "chip", "chip_id": "more:water", "activity_id": None, "reason": None,
                                 "slot": None, "key": None, "value": None}
-    assert snaps[-1].payload == body["plan"]
+    # 保存した payload は応答と同じ（snapshot_id は書いた後に立てるので保存側には入らない）
+    assert snaps[-1].payload == {**body["plan"], "snapshot_id": None}
+    assert body["plan"]["snapshot_id"] == snaps[-1].id
     notes = [m for m in asyncio_run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
     assert len(notes) == 1
     assert notes[0].role == "user"
