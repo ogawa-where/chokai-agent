@@ -3,8 +3,8 @@
 // プランの状態はサーバが会話のスナップショットとして持つ（spec
 // docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。操作（チップ・外す・
 // 固定・前提の変更）は会話の id を添えて POST /plan へ送り、返ってきたプランを出す。
-// 「元に戻す」は計画3でサーバの操作（action undo）として戻すので、この計画では出さない
-// （canUndo は常に false）。
+// 「元に戻す」もサーバの操作（action undo）：会話の1つ前の snapshot から組み直す（計画3 Task 1・
+// spec §4.3）。戻せるかどうかはサーバが plan.can_undo で返す。
 import { useCallback, useRef, useState } from "react";
 
 import { ApiError } from "./api";
@@ -28,7 +28,7 @@ export interface UsePlan {
    * 401（AuthError）だけは null にせず投げ直す（呼び出し側がログインへ戻す。計画2 Task 4）。
    */
   apply: (action: PlanAction) => Promise<string | null>;
-  /** 計画3まで何もしない（canUndo が false なのでボタンも出ない）。 */
+  /** 1つ前のプランに戻す（/plan に kind "undo"）。戻り値・失敗の扱いは apply と同じ。 */
   undo: () => Promise<string | null>;
 }
 
@@ -81,7 +81,7 @@ export function usePlan(
     [conversationId, post],
   );
 
-  const undo = useCallback(() => Promise.resolve(null), []);
+  const undo = useCallback(() => apply({ kind: "undo" }), [apply]);
 
-  return { plan, busy, error, canUndo: false, receive, apply, undo };
+  return { plan, busy, error, canUndo: plan?.can_undo ?? false, receive, apply, undo };
 }

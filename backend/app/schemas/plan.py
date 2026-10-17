@@ -112,8 +112,8 @@ class PlanState(BaseModel):
 
 
 class PlanAction(BaseModel):
-    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "recompute", "restore"] = Field(
-        description="restore は外した体験（activity_id）を候補に戻す"
+    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "recompute", "restore", "undo"] = Field(
+        description="restore は外した体験（activity_id）を候補に戻す。undo は会話の1つ前のプランに戻す（§4.3）"
     )
     chip_id: str | None = None
     activity_id: str | None = None
@@ -290,6 +290,7 @@ class PlanPayload(BaseModel):
         default_factory=list, description="外した体験（新しい順）。plan_state.dismissed に体験名と理由の文を添えたもの"
     )
     plan_state: PlanState
+    can_undo: bool = Field(default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる。§4.3）")
 
 
 class PlanResponse(BaseModel):

@@ -10,8 +10,11 @@ plan_payload で渡す：§4.3「今のプラン」の要約は保存済み snap
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache
+from typing import Protocol
 
 from pydantic import ValidationError
 
@@ -22,6 +25,7 @@ from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.usecases.accounts import get_preferences
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import build_plan
+from app.usecases.planning.preferences import ActionError
 from app.usecases.state_merge import merge_state, split_state
 
 # 今のフロントの trimHistory（frontend/src/app/lib/chat-stream.ts）と同じ値
@@ -30,6 +34,10 @@ HISTORY_MAX_CHARS = 30_000
 TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
 NEW_CONVERSATION_TITLE = "新しい相談"
 PLAN_NOTE_KIND = "plan_note"
+UNDO_TRIGGER = "undo"
+UNDO_NOTE = "1つ前のプランに戻しました"
+UNDO_WEATHER_NOTE = "天気の情報が更新されました"
+NOTHING_TO_UNDO = "戻せるプランがありません"
 
 logger = logging.getLogger(__name__)
 
@@ -124,9 +132,82 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
                     plan_payload=plan_payload)
 
 
+class _HistoryRow(Protocol):
+    id: int
+    trigger: str
+    undo_of: int | None
+
+
+@dataclass(frozen=True)
+class _Pending:
+    """これから書く行（can_undo を書く前に求めるための仮の行）。"""
+
+    id: int
+    trigger: str
+    undo_of: int | None
+
+
+def _previous_index(rows: Sequence[_HistoryRow], i: int) -> int | None:
+    """rows[i] の「1つ前」に当たる行の位置（§4.3。無ければ None）。
+
+    undo の行 U は「U.undo_of の1つ前」と同じプランなので、その1つ前を返す（undo を2回押すと2つ前）。
+    undo でない行 R の1つ前は、R の直前の行（それが undo ならそれと同じプラン）。返す行は undo でない行。
+    位置は必ず小さくなる方へ進むので止まる（同じ位置は一度だけ数える）。
+    """
+    pos = {r.id: k for k, r in enumerate(rows)}
+
+    @cache
+    def same(k: int) -> int | None:  # rows[k] と同じプランの、undo でない行の位置
+        while rows[k].trigger == UNDO_TRIGGER:
+            target = pos.get(rows[k].undo_of) if rows[k].undo_of is not None else None
+            if target is None or target >= k:
+                return None
+            prev = before(target)
+            if prev is None:
+                return None
+            k = prev
+        return k
+
+    @cache
+    def before(k: int) -> int | None:  # rows[k] の1つ前
+        base = same(k)
+        if base is None or base == 0:
+            return None
+        return same(base - 1)
+
+    return before(i)
+
+
+async def previous_state(repos: Repos, conversation_id: int) -> tuple[dict, int] | None:
+    """最新 snapshot の「1つ前」のプランの state と snapshot_id（§4.3 元に戻す）。戻せなければ None。
+
+    state はその snapshot の payload.plan_state（会話の項目＋その時の嗜好）。嗜好も戻す（チップで変わった
+    関心を元に戻す）。payload に無い古い行は会話の項目（snapshot.state）だけを返す。
+    """
+    rows = await repos.list_snapshots(conversation_id)
+    if not rows:
+        return None
+    k = _previous_index(rows, len(rows) - 1)
+    if k is None:
+        return None
+    row = rows[k]
+    return (row.payload.get("plan_state") or row.state), row.id
+
+
+async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo_of: int | None) -> bool:
+    """これから書く行が最新になったとき、元に戻せるか（previous_state と同じ数え方）。"""
+    rows: list[_HistoryRow] = list(await repos.list_snapshots(conversation_id))
+    rows.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of))
+    return _previous_index(rows, len(rows) - 1) is not None
+
+
 async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
                          action: PlanAction | None, undo_of: int | None) -> SnapshotRow:
-    """snapshot を先に書き、通ってから嗜好を書く（snapshot が書けなければ嗜好も変えない）。"""
+    """snapshot を先に書き、通ってから嗜好を書く（snapshot が書けなければ嗜好も変えない）。
+
+    payload.can_undo は、この行が最新になったときに元に戻せるか（§4.3）。書く前に求めて payload に立てる。
+    """
+    payload.can_undo = await _can_undo_after(repos, conversation_id, trigger, undo_of)
     prefs, conv_state = split_state(payload.plan_state)
     snap = await repos.add_snapshot(
         conversation_id,
@@ -179,15 +260,41 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     """/plan：合成した最新状態に操作を適用して組み直し、snapshot（trigger="plan"）と plan_note を書く。
 
     他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
+    action.kind == "undo" は1つ前の snapshot の state から組み直し、trigger="undo"・undo_of=戻す前の最新で
+    書く（§4.3）。戻せる行が無ければ ActionError（「戻せるプランがありません」。何も保存しない）。
     """
     conv = await get_own_conversation(repos, user, conversation_id)
-    state, _ = await current_state(repos, user.id, conv.id)
-    payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings)
-    snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
+    if action is not None and action.kind == UNDO_TRIGGER:
+        payload, snap = await _undo(repos, user, conv.id, action, now, settings)
+    else:
+        state, _ = await current_state(repos, user.id, conv.id)
+        payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings)
+        snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
     note = plan_note_text(payload.change_note)
     if note is not None:
         await repos.add_message(conv.id, "user", note, {"kind": PLAN_NOTE_KIND})
     await repos.touch_conversation(conv.id, now)
+    return payload, snap
+
+
+async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction, now: datetime,
+                settings: Settings | None) -> tuple[PlanPayload, SnapshotRow]:
+    """元に戻す（§4.3）：1つ前のプランの state を操作なしで組み直す。天気が変わっていればそれも1行に足す。"""
+    latest = await repos.latest_snapshot(conversation_id)
+    prev = await previous_state(repos, conversation_id)
+    if latest is None or prev is None:
+        raise ActionError(NOTHING_TO_UNDO)
+    prev_state, _ = prev
+    if "interests" not in prev_state:  # 会話の項目だけの古い行：嗜好は今のものを使う（消さない）
+        restored = merge_state(prev_state, await get_preferences(repos, user.id) or None)
+    else:
+        restored = PlanState.model_validate(prev_state)
+    payload = await build_plan(restored, None, now=now.astimezone(JST), settings=settings)
+    note = UNDO_NOTE
+    if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
+        note = f"{note}。{UNDO_WEATHER_NOTE}"
+    payload.change_note = note
+    snap = await _save_snapshot(repos, user.id, conversation_id, payload, UNDO_TRIGGER, action, latest.id)
     return payload, snap
 
 

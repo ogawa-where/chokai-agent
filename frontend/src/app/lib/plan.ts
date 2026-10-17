@@ -94,7 +94,9 @@ export type PlanAction =
   | { kind: "set_condition"; key: string; value: string | number | boolean }
   | { kind: "recompute" }
   /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
-  | { kind: "restore"; activity_id: string };
+  | { kind: "restore"; activity_id: string }
+  /** 会話の1つ前のプランに戻す（サーバが snapshot から組み直す。計画3 Task 1・spec §4.3）。 */
+  | { kind: "undo" };
 
 // --- 応答（§3.3） -----------------------------------------------------------
 
@@ -229,6 +231,8 @@ export interface PlanPayload {
   notes: string[];
   /** 古いサーバは返さない（無ければ一覧を出さない）。 */
   dismissed_items?: DismissedItem[];
+  /** このプランから「元に戻す」ができるか（サーバが保存時に立てる。古いサーバは返さない＝false）。 */
+  can_undo?: boolean;
   plan_state: PlanState;
 }
 
