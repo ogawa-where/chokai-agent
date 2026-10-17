@@ -8,6 +8,7 @@ stream_chat_turn・build_plan のシグネチャは変えない（保存は外�
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -26,6 +27,8 @@ HISTORY_MAX_CHARS = 30_000
 TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
 NEW_CONVERSATION_TITLE = "新しい相談"
 PLAN_NOTE_KIND = "plan_note"
+
+logger = logging.getLogger(__name__)
 
 
 class ConversationNotFound(LookupError):
@@ -120,14 +123,30 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
         undo_of,
     )
     await repos.set_preferences(user_id, prefs)
+    await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
     return snap
 
 
+async def _record_event(repos: Repos, user_id: int, conversation_id: int, snap: SnapshotRow, trigger: str,
+                        action: PlanAction | None, undo_of: int | None) -> None:
+    """G1（利用者をまたぐ記録）：snapshot 1つにつき events を1件。書けなくてもターンは止めない。
+
+    kind は操作の種類（chip・recompute など）。操作の無いプランは "plan"（/chat のプランのターンも含む）。
+    """
+    kind = action.kind if action else ("plan" if trigger == "chat" else trigger)
+    data = {"snapshot_id": snap.id, "trigger": trigger, "action_kind": action.kind if action else None,
+            "undo_of": undo_of}
+    try:
+        await repos.add_event(user_id, conversation_id, kind, data)
+    except Exception as e:  # noqa: BLE001 - 記録の失敗で計画を止めない
+        logger.warning("events の書き込みに失敗: %s", e)
+
+
 async def record_plan(repos: Repos, prep: TurnPrep, payload: PlanPayload, trigger: str,
-                      undo_of: int | None = None) -> SnapshotRow:
-    """組まれたプランを保存する：嗜好側は preferences へ、残りは新しい snapshot へ（§4.3）。"""
+                      undo_of: int | None = None, action: PlanAction | None = None) -> SnapshotRow:
+    """組まれたプランを保存する：嗜好側は preferences へ、残りは新しい snapshot へ（§4.3）。events にも1件。"""
     return await _save_snapshot(repos, prep.conversation.user_id, prep.conversation.id, payload, trigger,
-                                None, undo_of)
+                                action, undo_of)
 
 
 async def record_answer(repos: Repos, prep: TurnPrep, final_text: str, meta: dict) -> MessageRow:

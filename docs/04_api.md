@@ -1,6 +1,7 @@
 # フェーズ4: API設計
 
 - ステータス: 確定（2026-08-03）
+- 改訂: 2026-10-17（実地実験に向けた保存の導入。登録・ログイン・会話の保存、`/chat`・`/plan` の新しい契約。21編 §21.1）
 - 前提: `03_tools_and_eval.md`（R10 LangGraph / R11 レイヤード構成）
 
 ---
@@ -12,29 +13,64 @@
 | `POST /chat` | チャット1ターン。SSE ストリームを返す | routers/chat.py |
 | `GET /health` | 死活＋インデックス/LLM接続状態 | routers/health.py |
 | `POST /plan` | 1日プランの組み直し（チップ・外す・固定・元に戻す）。LLM なし・JSON（Stage 2。21編 §7.2） | routers/plan.py |
+| `POST /auth/register` | 登録。`{display_name}`（1〜40字）→ `{login_id, display_name}`。セッション Cookie を発行 | routers/accounts.py |
+| `POST /auth/login` | ログイン。`{login_id}` → `{login_id, display_name, lang}`。セッション Cookie を発行。知らない ID は 404 | routers/accounts.py |
+| `POST /auth/logout` | ログアウト。セッションを失効させ Cookie を消す → `{ok: true}`（未ログインでも 200） | routers/accounts.py |
+| `GET /auth/me` | ログイン中の利用者 → `{login_id, display_name, lang}`。未ログインは 401 | routers/accounts.py |
+| `PUT /auth/interests` | オンボーディングで選んだ関心を嗜好に保存。`{tags: [InterestTag, ...]}` → 204。知らないタグは 422 | routers/accounts.py |
+| `POST /conversations` | 新しい会話（title「新しい相談」）を作る → 会話の詳細（下記） | routers/conversations.py |
+| `GET /conversations/latest` | 最新の会話の詳細。会話が無ければ 404 | routers/conversations.py |
+| `GET /conversations/{id}` | 会話の詳細。無い・他人の会話は 404 | routers/conversations.py |
 
 Stage 1 は `/chat`・`/health` の2つのみ。認証なし（非スコープ）、セッション管理なし。
+（2026-10-17 改訂）実地実験に向けて登録・ログインと会話の保存を入れた。`/health`・`/auth/register`・`/auth/login`・`/auth/logout`
+を除くすべてがログイン必須で、未ログインは 401。
 
-## 2. POST /chat
-
-### 2.1 リクエスト
+会話の詳細（`POST /conversations`・`GET /conversations/latest`・`GET /conversations/{id}` の応答）:
 
 ```jsonc
 {
-  "messages": [                       // クライアントが全履歴を毎回送る（ステートレス）
-    {"role": "user", "content": "..."},
-    {"role": "assistant", "content": "..."},
-    {"role": "user", "content": "そこって冬でも行ける？"}
-  ]
+  "conversation": {"id": 12, "title": "...", "started_at": "...", "last_at": "..."},
+  "messages": [{"id": 1, "role": "user", "content": "...", "created_at": "...", "meta": {...}}, ...],
+  "plan": { ...PlanPayload... } | null,   // 最新 snapshot の payload（無ければ null）
+  "snapshot_id": 34 | null
 }
 ```
 
-- サーバーは会話状態を持たない（NFR-8: 個人情報を収集しない、と整合）
-- `messages` は user/assistant のみ。system はサーバー側で付与（クライアントから注入不可）
-- 上限: メッセージ40件 or 合計30,000字。超過は 413
-- （Stage 2）任意の `"plan_state": {...} | null`（21編 §6.1 の `PlanState`）。クライアントが持つプランの状態を毎回送る。
-  あるとき、サーバーは今のプランを組み直して要約（日付・地域・前提・枠の体験名・外した体験。600字以内）を
-  システムプロンプトの末尾に足す（「午後のやつ」を LLM が理解するため）。不正な値は 422
+`messages` は保存した順。assistant の `content` は `answer_replace` 後の最終の文。`/plan` の成功ごとに
+role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しました：…）」）が入る。
+
+### 1.1 セッション（Cookie）
+
+- 登録・ログインの応答で Cookie `session`（不透明なトークン）を発行する。`HttpOnly`・`SameSite=Lax`・`Path=/`・有効7日
+- `Secure` 属性は設定 `cookie_secure`（HTTPS で公開するときに `true`）
+- パスワードは無い。ログイン ID（登録時にサーバが発行）だけでログインする。個人情報は集めない
+- ログインが必要なエンドポイントは Cookie から利用者を引く。無い・無効・期限切れは 401
+
+## 2. POST /chat
+
+### 2.1 リクエスト（2026-10-17 改訂）
+
+```jsonc
+{
+  "conversation_id": 12,              // 省略・null なら会話を新しく作る（title は message の先頭30字）
+  "message": "そこって冬でも行ける？"   // この発話だけ（1字以上）
+}
+```
+
+- ログイン必須（Cookie `session`）。未ログインは SSE を開く前に 401（JSON）
+- 履歴と状態はサーバが会話から読む。クライアントは履歴も `plan_state` も送らない
+  - 履歴: 保存した messages を、同じ role の連続を改行で結合したうえで直近20往復・合計30,000字に切る（今までフロントが
+    していた切り詰めをサーバへ移した）。先頭の assistant は落とす
+  - 状態: 会話の最新 snapshot の state を土台に、利用者の嗜好（会話をまたぐ）を上書きして作る。どちらも無ければ状態なし。
+    状態があるとき、サーバーは今のプランを組み直して要約（600字以内）をシステムプロンプトの末尾に足す
+- 応答ヘッダ `X-Conversation-Id`: 作った（または続けた）会話の id。SSE のイベントは変えない
+- 他人の会話・存在しない `conversation_id` は SSE を開く前に 404
+- 上限: `message` が30,000字（`max_request_chars`）を超えると 413。履歴の件数による 413 は無くなった（サーバ側で切る）
+- `messages` は user/assistant のみ・system はサーバー側で付与、という点は変わらない（保存する role も user/assistant のみ）
+- 保存: 受けた発話はストリームを開く前に保存する。`plan` イベントを流すときに snapshot（trigger `chat`）と嗜好を、
+  `done` の直前に assistant の最終の文（`answer_replace` 後）を保存する。途中で保存に失敗したら `error`
+  （recoverable: true）を流して打ち切る
 
 ### 2.2 レスポンス: `text/event-stream`
 
@@ -116,15 +152,19 @@ data: {
   その間に `done` は来ないので、クライアントは `done` までを1ターンとして扱う
 - `answer_replace` を知らないクライアントは無視してよい（流した本文がそのまま残るだけ）
 
-### 2.4 POST /plan（Stage 2・21編 §7.2）
+### 2.4 POST /plan（Stage 2・21編 §7.2。2026-10-17 改訂）
 
 ```
-リクエスト: { "plan_state": {...}, "action": {"kind": "chip", "chip_id": "easier"} | null }
-応答（JSON）: { "plan": { ...PlanPayload... } }   不正な操作は 422
+リクエスト: { "conversation_id": 12, "action": {"kind": "chip", "chip_id": "easier"} | null }
+応答（JSON）: { "plan": { ...PlanPayload... }, "snapshot_id": 35, "conversation_id": 12 }
 ```
 
 `action.kind`: `chip` / `remove`（`activity_id`, `reason`）/ `pin`・`unpin`（`slot`）/ `set_condition`（`key`, `value`）/ `recompute`。
-LLM を使わない（目標 1秒以内）。フロントの nginx は `/chat`・`/plan`・`/health` を backend へ中継する。
+ログイン必須（未ログインは 401）。状態はクライアントから受けず、サーバが会話の最新 snapshot と嗜好から合成し（§2.1 と同じ）、
+操作を適用して組み直す。成功すると新しい snapshot（trigger `plan`）・嗜好・会話の1行
+（role=user、`meta.kind == "plan_note"`、「（プランを更新しました：…）」）を保存する。
+他人の会話・存在しない `conversation_id` は 404。不正な操作は 422（何も保存しない）。
+LLM を使わない（目標 1秒以内）。フロントの nginx は `/chat`・`/plan`・`/health`・`/auth/`・`/conversations` を backend へ中継する。
 
 ### 2.3 途中切断
 
@@ -162,10 +202,18 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 | `ANSWER_REWRITE_MAX_TOKENS` / `ANSWER_REWRITE_TIMEOUT_S` | `700` / `30` | 照合に落ちた本文の LLM 書き直し（1回・温度0） |
 | `ALLOW_SEARCH_AFTER_PLAN` | `true` | プランと一緒に聞かれた事実のため、`plan_day` のあとに検索を1回許す |
 | `SEARCH_PROMOTE_POOL` | `10` | 上位 k 件にクエリの語のそろう行が無いとき、この件数までから1件繰り上げる（0で無効） |
+| `MAX_REQUEST_CHARS` | `30000` | `/chat` の `message` の字数上限（§2.1。超えると 413） |
+| `DATABASE_URL` | `postgresql+asyncpg://chokai:chokai@localhost:5433/chokai` | 保存先の PostgreSQL（compose 内の backend は `postgres:5432` に向ける） |
+| `DB_ECHO` | `false` | SQL をログに出す（開発用） |
+| `COOKIE_SECURE` | `false` | セッション Cookie の `Secure` 属性（§1.1）。HTTPS で公開するときに `true` |
+
+（2026-10-17）`MAX_REQUEST_MESSAGES`（履歴の件数上限）と `PLAN_LOG_PATH`（G1 の JSONL）は廃止した。
+履歴はサーバ側で切り詰め（§2.1）、G1 の記録は DB の `events` 表に置き換えた（21編 §21.1）。
 
 ## 4.5 06編（フロント調査）からの確認事項への回答（2026-08-03 確定）
 
 1. **履歴上限**: §2.1 のとおり40件/30,000字で413。クライアント側でも直近20往復に切ってから送る（06編 Step 6 に反映済みの前提でよい）
+   → 2026-10-17 改訂: 履歴はサーバが会話から読み、直近20往復・30,000字に切る。413 は1発話の字数だけ（§2.1）
 2. **`tool_start`/`tool_end` の `id`**: LangGraph `astream_events` の `run_id` をそのまま使う（一意性・start/end の対応付けに十分）
 3. **`tool_end` のフィールド確定**: `{id, tool, hit_count, no_hit, top_score, docs（ヒットdocの重複排除リスト）, total_matches（grepのみ）, expanded_from（grepのみ）, elapsed_ms}`
 4. **`done.citations` は「LLM が引用した分」ではなく全ヒットに近い側へ倒さない**——**そのターンでツールが返し、かつ応答本文が出典表記（編名）で言及した doc** を送出する。実装は「ツール結果の doc 集合 ∩ 本文中の編名マッチ」の機械抽出（Stage 1 の簡易実装として十分。E4で出典100%は本文側で担保）
@@ -176,3 +224,9 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 - vLLM 不達: SSE を開いてから `error`（recoverable: false）。ヘルスは 503
 - ツール内部例外: そのツール呼び出しを失敗としてLLMに返し（「検索が一時的に失敗した」）、ループは継続。同一ツールが2連続で例外なら `error` で打ち切り
 - 入力バリデーション: SSE 開始前に 422
+- 未ログイン（Cookie `session` が無い・無効・期限切れ）: 401。`/chat` は SSE 開始前に返す
+- 他人の会話・存在しない会話: 404（`/chat` は SSE 開始前）
+- 保存先（PostgreSQL）の停止: 503（JSON、`detail` に「保存先に接続できません…」）。ログイン中の利用者を引くとき
+  （ログインが必要なすべてのエンドポイント）と、`/chat` が会話を用意するとき（SSE 開始前）に返す。
+  SSE を開いたあとの保存の失敗は `error`（recoverable: true）
+- G1 の記録（`events`）の書き込みに失敗しても、ターン・`/plan` は失敗にしない（警告のログだけ）

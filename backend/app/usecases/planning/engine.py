@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 from datetime import datetime
 
 from app.core.settings import Settings, get_settings
@@ -22,8 +21,6 @@ from app.usecases.planning.dates import JST, weekday_ja
 from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
 from app.usecases.planning.restore import apply_restore, attach_dismissed
 from app.usecases.planning.verify import verify_plan
-
-logger = logging.getLogger(__name__)
 
 
 def weather_signature(w: WeatherContext | None, day) -> str:
@@ -184,29 +181,6 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     )
 
 
-def _log(path, payload: PlanPayload, action: PlanAction | None, now: datetime) -> None:
-    """G1（§6.7）: 提示した体験 ID と枠・反応の種類・区分だけ。本文・IP・会話をまたぐ ID は書かない。"""
-    st = payload.plan_state
-    rec = {
-        "date": now.date().isoformat(),
-        "visit_month": payload.date.month if payload.date else None,
-        "youngest": st.conditions.youngest.value,
-        "party_size": st.conditions.party_size.value,
-        "has_car": st.conditions.has_car.value,
-        "mode": payload.mode,
-        "weather_rainy": payload.weather.rainy,
-        "action": action.model_dump(include={"kind", "chip_id", "activity_id", "reason", "slot", "key"},
-                                    exclude_none=True) if action else None,
-        "presented": [[s.slot, s.activity_id] for s in payload.slots if s.activity_id],
-        "area": payload.area.id if payload.area else None,
-    }
-    try:
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    except OSError as e:  # 記録の失敗で計画を止めない
-        logger.warning("plan log の書き込みに失敗: %s", e)
-
-
 async def build_plan(state: PlanState, action: PlanAction | None = None, *, now: datetime | None = None,
                      settings: Settings | None = None) -> PlanPayload:
     """気象庁の取得（キャッシュつき・例外を投げない）を挟んでプランを組む。"""
@@ -214,7 +188,4 @@ async def build_plan(state: PlanState, action: PlanAction | None = None, *, now:
     now = now or datetime.now(JST)
     weather = await fetch_weather_context(settings=s)
     data = get_planning_data(s)
-    payload = attach_dismissed(plan(state, now, weather, action, data=data), data)
-    if s.plan_log_path:
-        _log(s.plan_log_path, payload, action, now)
-    return payload
+    return attach_dismissed(plan(state, now, weather, action, data=data), data)

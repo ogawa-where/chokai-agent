@@ -131,9 +131,6 @@ class Settings(BaseSettings):
     # --- 計画エンジン（21編 §3〜§6。crud/activity_store.py・usecases/planning が使う） ---
     # 体験・場所・判定規則・二次交通・確認先の JSON の置き場所
     knowledge_data_dir: Path = _REPO_ROOT / "chokai_knowledge" / "data"
-    # G1（21編 §6.7）: 提示した体験 ID と反応だけを JSONL で追記する。既定はオフ（None）。
-    # 会話の本文・IP・会話をまたぐ ID は書かない
-    plan_log_path: Path | None = None
 
     # --- 永続化（実地実験の設計書: docs/superpowers/specs/ の登録・保存の章。PostgreSQL） ---
     # ホストから使う既定は compose の公開ポート 5433。compose 内の backend は DATABASE_URL で postgres:5432 に向ける
@@ -143,7 +140,6 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
 
     # --- API（04編 §1・06編） ---
-    max_request_messages: int = 40
     max_request_chars: int = 30000
     cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
 
