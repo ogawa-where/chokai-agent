@@ -363,3 +363,146 @@ def test_parse_time_text_table(text, expected):
                                   "2人で行く", "3歳の子", "2,236m", "2時間半"])
 def test_parse_time_text_unknown_is_none(text):
     assert parse_time_text(text, SUN) is None
+
+
+# ---------------------------------------------------------------------------
+# 出発時刻の聞き返し（need_time。設計書 2026-10-17 §5.2：聞いてからプランを出す）
+# ---------------------------------------------------------------------------
+
+T_DAY = Date(2026, 10, 18)
+AT_0800 = datetime(2026, 10, 18, 8, 0, tzinfo=JST)
+AT_1000 = datetime(2026, 10, 18, 10, 0, tzinfo=JST)
+TOMORROW = Date(2026, 10, 19)
+AFTER_TOMORROW = Date(2026, 10, 20)
+TIME_IDS = ["time:780", "time:840", "time:900"]
+
+
+def _plan_at(st, now, action=None):
+    return plan(st, now, fair(st.conditions.visit_date.value or now.date(), now=now), action,
+                data=get_planning_data())
+
+
+def test_today_before_nine_without_time_asks_for_time():
+    p = _plan_at(state(T_DAY), AT_0800)
+    assert p.status == "need_time"
+    assert [c.id for c in p.time_chips] == ["time:now", *TIME_IDS]
+    assert [c.label for c in p.time_chips] == ["今から", "午後から", "14時", "15時"]
+    assert [c.minutes for c in p.time_chips] == [None, 780, 840, 900]
+    assert p.notes == ["何時ごろ出発しますか？"]
+    assert p.slots == [] and p.date_chips == []
+    assert p.date == T_DAY and p.assumptions
+    assert p.plan_state.prompted_time is True
+
+
+def test_today_after_nine_does_not_ask_and_starts_now():
+    p = _plan_at(state(T_DAY), AT_1000)
+    assert p.status == "ok"
+    assert p.plan_state.prompted_time is False
+    start = next(a for a in p.assumptions if a.key == "start_time")
+    assert start.value_label == "今から" and start.inferred
+    assert min(_hm(s.start) for s in p.slots) >= 600
+
+
+def test_tomorrow_without_time_asks_without_now_chip():
+    p = _plan_at(state(TOMORROW), AT_1000)
+    assert p.status == "need_time"
+    assert [c.id for c in p.time_chips] == TIME_IDS
+    assert p.plan_state.prompted_time is True
+
+
+def test_day_after_tomorrow_does_not_ask_and_defaults_to_nine():
+    p = _plan_at(state(AFTER_TOMORROW), AT_1000)
+    assert p.status == "ok"
+    start = next(a for a in p.assumptions if a.key == "start_time")
+    assert start.value_label == "9:00" and start.inferred
+    assert min(_hm(s.start) for s in p.slots) == 540
+
+
+def test_confirmed_start_is_not_asked():
+    p = _plan_at(state(TOMORROW, start_time=600), AT_1000)
+    assert p.status == "ok"
+
+
+def test_date_is_asked_before_time():
+    p = _plan_at(state(None), AT_0800)
+    assert p.status == "need_date" and p.time_chips == []
+    assert p.plan_state.prompted_time is False
+    q = _plan_at(p.plan_state, AT_0800, PlanAction(kind="chip", chip_id=f"date:{TOMORROW.isoformat()}"))
+    assert q.status == "need_time"
+    assert [c.id for c in q.time_chips] == TIME_IDS
+
+
+def test_time_is_asked_only_once():
+    p = _plan_at(state(TOMORROW), AT_1000)
+    assert p.status == "need_time"
+    q = _plan_at(p.plan_state, AT_1000, PlanAction(kind="recompute"))
+    assert q.status == "ok"
+    start = next(a for a in q.assumptions if a.key == "start_time")
+    assert start.value_label == "9:00" and start.inferred
+
+
+def test_time_chip_sets_a_confirmed_start():
+    p = _plan_at(state(TOMORROW), AT_1000)
+    q = _plan_at(p.plan_state, AT_1000, PlanAction(kind="chip", chip_id="time:840"))
+    assert q.status == "ok"
+    c = q.plan_state.conditions.start_time
+    assert (c.value, c.status) == (840, "confirmed")
+    assert min(_hm(s.start) for s in q.slots) >= 840
+    assert q.change_note == "出発を14:00にしました"  # 見ていないプランとの差分は書かない
+
+
+def test_time_chip_in_apply_action_and_bad_ids():
+    from app.usecases.planning.preferences import apply_action
+
+    data = get_planning_data()
+    kw = {"today": T_DAY, "data": data, "current_area": None, "current_slots": {}}
+    res = apply_action(state(TOMORROW), PlanAction(kind="chip", chip_id="time:780"), **kw)
+    assert res.state.conditions.start_time.value == 780
+    assert res.state.conditions.start_time.status == "confirmed"
+    for bad in ("time:now", "time:abc", "time:"):
+        with pytest.raises(ActionError):
+            apply_action(state(TOMORROW), PlanAction(kind="chip", chip_id=bad), **kw)
+
+
+def test_verify_payload_need_time_has_no_slots():
+    p = _plan_at(state(TOMORROW), AT_1000)
+    ctx = _ctx(p.plan_state, AT_1000)
+    assert verify_payload(p, ctx) == []
+    ok = _plan_at(state(TOMORROW, start_time=600), AT_1000)
+    bad = p.model_copy(update={"slots": ok.slots})
+    assert verify_payload(bad, ctx)
+    nd = _plan_at(state(None), AT_1000)
+    assert verify_payload(nd.model_copy(update={"slots": ok.slots}), ctx)
+
+
+def test_apply_plan_action_resolves_time_now(monkeypatch):
+    import asyncio
+
+    from app.crud.repos_memory import MemoryRepos
+    from app.schemas.plan import PlanPayload
+    from app.usecases import conversations
+    from app.usecases.state_merge import split_state
+
+    at = datetime(2026, 10, 18, 10, 25, tzinfo=JST)
+    seen: list[PlanAction | None] = []
+
+    async def fake_build_plan(st, action=None, *, now=None, settings=None) -> PlanPayload:
+        seen.append(action)
+        return _plan_at(st, now, action)
+
+    monkeypatch.setattr(conversations, "build_plan", fake_build_plan)
+
+    async def go():
+        repos = MemoryRepos()
+        user = await repos.create_user("u1", "t", "ja")
+        conv = await repos.create_conversation(user.id, "t")
+        st = state(T_DAY)
+        st.prompted_time = True
+        await repos.add_snapshot(conv.id, {}, split_state(st)[1], None, "chat", None)
+        return await conversations.apply_plan_action(
+            repos, user, conv.id, PlanAction(kind="chip", chip_id="time:now"), at.astimezone(JST))
+
+    payload, _ = asyncio.run(go())
+    assert seen[0] is not None and seen[0].chip_id == "time:625"
+    c = payload.plan_state.conditions.start_time
+    assert (c.value, c.status) == (625, "confirmed")

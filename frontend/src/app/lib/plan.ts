@@ -211,8 +211,13 @@ export interface DateChip extends Chip {
   date: string;
 }
 
-/** ok＝プランあり／need_date＝日付だけ聞く／day_over＝今日はもう組めない（日付を選び直す）。 */
-export type PlanStatus = "ok" | "need_date" | "day_over";
+/** 出発時刻の候補（need_time）。「今から」は id "time:now"・minutes null（サーバが今の時刻に直す）。 */
+export interface TimeChip extends Chip {
+  minutes: number | null;
+}
+
+/** ok＝プランあり／need_date＝日付だけ聞く／need_time＝出発時刻だけ聞く／day_over＝今日はもう組めない（日付を選び直す）。 */
+export type PlanStatus = "ok" | "need_date" | "need_time" | "day_over";
 
 export interface PlanPayload {
   status: PlanStatus;
@@ -227,6 +232,8 @@ export interface PlanPayload {
   mode: "fair" | "rain";
   chips: Chip[];
   date_chips: DateChip[];
+  /** 出発時刻の候補（need_time のとき）。古いサーバは返さない。 */
+  time_chips?: TimeChip[];
   change_note?: string | null;
   notes: string[];
   /** 古いサーバは返さない（無ければ一覧を出さない）。 */

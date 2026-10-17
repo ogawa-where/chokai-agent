@@ -24,6 +24,7 @@ from app.schemas.plan import (
     Point,
     Reason,
     Slot,
+    TimeChip,
     Tozan,
     WeatherSummary,
 )
@@ -529,6 +530,16 @@ def date_chips(today, from_tomorrow: bool = False) -> list[DateChip]:
     """日付の候補。from_tomorrow は今日の行程が終わったとき（今日を出さない）。"""
     return [DateChip(id=f"date:{d.isoformat()}", label=f"{lab}（{d.month}/{d.day}）", date=d)
             for lab, d in date_chip_candidates(today) if not (from_tomorrow and d <= today)]
+
+
+TIME_NOW_CHIP = "time:now"  # 「今から」。/plan（conversations.apply_plan_action）が今の時刻の「time:<分>」に直す
+TIME_CHOICES = (("午後から", 13 * 60), ("14時", 14 * 60), ("15時", 15 * 60))
+
+
+def time_chips(is_today: bool) -> list[TimeChip]:
+    """出発時刻の候補（need_time。設計書 2026-10-17 §5.2）。「今から」は今日だけ。"""
+    now = [TimeChip(id=TIME_NOW_CHIP, label="今から", minutes=None)] if is_today else []
+    return [*now, *(TimeChip(id=f"time:{m}", label=lab, minutes=m) for lab, m in TIME_CHOICES)]
 
 
 def period_date_chips(period: Period, today, from_tomorrow: bool = False) -> list[DateChip]:

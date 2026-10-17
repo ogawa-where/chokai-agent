@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import PlanningData, get_planning_data
@@ -16,7 +16,7 @@ from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
 from app.usecases.planning import render
 from app.usecases.planning.assemble import AssembleResult, assemble
-from app.usecases.planning.context import SLOT_LABELS, SLOT_NAMES, PlanContext
+from app.usecases.planning.context import DAY_START, SLOT_LABELS, SLOT_NAMES, PlanContext
 from app.usecases.planning.dates import JST, weekday_ja
 from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
 from app.usecases.planning.restore import apply_restore, attach_dismissed
@@ -65,6 +65,28 @@ def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningDa
 def _needs_date(state: PlanState, today) -> bool:
     d = state.conditions.visit_date.value
     return d is None or d < today
+
+
+ASK_TIME_NOTE = "何時ごろ出発しますか？"
+
+
+def _needs_time(state: PlanState, now: datetime) -> bool:
+    """出発時刻を聞くか（設計書 2026-10-17 §5.2：今日・明日で出発が未定なら、聞いてからプランを出す）。
+
+    会話で1回だけ（prompted_time）。今日で 9:00 を過ぎていれば「今から」で組み、聞かない。
+    """
+    c = state.conditions
+    d = c.visit_date.value
+    if d is None or state.prompted_time or c.start_time.status not in ("default", "unknown"):
+        return False
+    today = now.date()
+    if d == today:
+        return now.hour * 60 + now.minute < DAY_START
+    return d == today + timedelta(days=1)
+
+
+def _is_time_chip(action: PlanAction) -> bool:
+    return action.kind == "chip" and (action.chip_id or "").startswith("time:")
 
 
 DAY_OVER_NOTE_TODAY = "今日の行程の時間は過ぎています。ほかの日を選んでください"
@@ -119,7 +141,8 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     cur_slots: dict[str, str] = {}
     if action is not None:
         cur_area = None
-        if not _needs_date(state, today) and not _day_over(state, now, data):
+        # 時刻のチップは need_time の問いへの答え（表示中のプランは無いので、比べない）
+        if not _needs_date(state, today) and not _day_over(state, now, data) and not _is_time_chip(action):
             # 固定・「ほかの地域で」・変化の1行は、操作の前のプランの枠・地域を見る
             prev = state.model_copy(deep=True)
             apply_weakest_member(prev)  # 前の応答と同じ条件で組む（前の応答で推定した体力）
@@ -140,6 +163,15 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             assumptions=render.assumptions(st, today, data), date_chips=render.date_chips(today, from_tomorrow=_today_over(now, data)),
             notes=["過ぎた日付です。日付を選び直してください"] if past else ["行く日を教えてください"],
             change_note=result.change_note,
+        )
+
+    if _needs_time(st, now):
+        st.prompted_time = True  # 会話で1回だけ聞く（state は snapshot と一緒に保存される）
+        day = st.conditions.visit_date.value
+        return PlanPayload(
+            status="need_time", date=day, weekday_ja=weekday_ja(day), plan_state=st,
+            assumptions=render.assumptions(st, today, data), time_chips=render.time_chips(day == today),
+            notes=[ASK_TIME_NOTE], change_note=result.change_note,
         )
 
     if _day_over(st, now, data):

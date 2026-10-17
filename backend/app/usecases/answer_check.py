@@ -207,9 +207,11 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
 
 def fallback_text(payload: PlanPayload) -> str:
     """短い定型の説明文（プランのターンの本文は plan_day.plan_answer_text がコードで書く）。"""
-    from app.usecases.plan_day import NEED_DATE_TEXT, day_over_text
+    from app.usecases.plan_day import NEED_DATE_TEXT, day_over_text, need_time_text
     if payload.status == "day_over":
         return day_over_text(payload)
+    if payload.status == "need_time":
+        return need_time_text(payload)
     if payload.status != "ok" or payload.date is None:
         return NEED_DATE_TEXT
     day = md_label(payload.date)

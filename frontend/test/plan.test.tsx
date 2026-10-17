@@ -621,6 +621,42 @@ describe("会話の画面とプラン", () => {
     await screen.findByTestId("plan-panel");
   });
 
+  it("need_time は出発時刻のチップを出し、押すと /plan で出発を決める", async () => {
+    setDesktop(true);
+    const NEED_TIME = {
+      ...NEED_DATE,
+      status: "need_time",
+      date_chips: [],
+      time_chips: [
+        { id: "time:now", label: "今から", minutes: null },
+        { id: "time:780", label: "午後から", minutes: 780 },
+        { id: "time:840", label: "14時", minutes: 840 },
+        { id: "time:900", label: "15時", minutes: 900 },
+      ],
+      notes: ["何時ごろ出発しますか？"],
+    } as unknown as PlanPayload;
+    const postPlanMock = vi
+      .fn()
+      .mockResolvedValue({ ...OK, change_note: "出発を14:00にしました" });
+    await startPlan(NEED_TIME, postPlanMock);
+    expect(screen.queryByTestId("plan-panel")).toBeNull();
+    expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent("何時ごろ出発しますか？");
+    const group = within(screen.getByTestId("chat-plan-block")).getByRole("group", {
+      name: "出発時刻を選ぶ",
+    });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["今から", "午後から", "14時", "15時"]);
+    fireEvent.click(within(group).getByRole("button", { name: "14時" }));
+    expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
+      kind: "chip",
+      chip_id: "time:840",
+    });
+    await screen.findByTestId("plan-panel");
+  });
+
   it("day_over も日付を選び直す形で出す", async () => {
     setDesktop(true);
     await startPlan(DAY_OVER);
