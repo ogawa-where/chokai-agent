@@ -40,6 +40,7 @@ import type {
 } from "../lib/chat-stream";
 import { AuthError, type User } from "../lib/auth";
 import {
+  createConversation,
   getLatestConversation,
   isPlanNote,
   type ConversationDetail,
@@ -105,6 +106,8 @@ interface ChatScreenProps {
   onOpenPlans?: () => void;
   /** POST /plans/saved。テストで差し替える。既定は lib/savedPlans.ts。 */
   savePlan?: (conversationId: number, snapshotId: number) => Promise<SaveResult>;
+  /** POST /conversations（「新しい相談を始める」）。テストで差し替える。既定は lib/conversations.ts。 */
+  newConversation?: () => Promise<ConversationDetail>;
 }
 
 // 最初の一言のきっかけ。押すとそのまま送信する（自由文入力の代替であって、
@@ -146,6 +149,7 @@ export function ChatScreen({
   onAuthError,
   onOpenPlans,
   savePlan = defaultSavePlan,
+  newConversation = createConversation,
 }: ChatScreenProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(null);
@@ -475,6 +479,25 @@ export function ChatScreen({
   }, [pending, planner.undo, onAuthError]);
 
   const closeOverlay = useCallback(() => setOverlayOpen(false), []);
+
+  // 別の日の相談は新しい会話で（設計書 2026-10-17 §5.3）。会話を作って切り替え、発話とプランを消す
+  const handleNewConversation = async () => {
+    if (pending) return;
+    try {
+      const detail = await newConversation();
+      if (!mountedRef.current) return;
+      setMessages([]);
+      setConversationId(detail.conversation.id);
+      onConversation?.(detail.conversation.id);
+      planner.clear();
+      planThisTurnRef.current = false;
+      setPlanThisTurn(false);
+      setOverlayOpen(false);
+    } catch (e) {
+      if (e instanceof AuthError) onAuthError?.();
+      else setMessages((m) => [...m, { role: "assistant", text: ERROR_FALLBACK, failed: true }]);
+    }
+  };
   const plan = planner.plan;
 
   // --- 「このプランを登録」（§5.1。POST /plans/saved） ---------------------------
@@ -522,6 +545,7 @@ export function ChatScreen({
         canUndo: planner.canUndo,
         onAction: handlePlanAction,
         onUndo: handleUndo,
+        onNewConversation: () => void handleNewConversation(),
       }
     : null;
   const showPanel = desktop && panelOpen && planReady && planControls !== null;

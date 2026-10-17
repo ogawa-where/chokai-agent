@@ -248,6 +248,23 @@ async def record_plan(repos: Repos, prep: TurnPrep, payload: PlanPayload, trigge
                                 action, undo_of)
 
 
+def same_plan(a: PlanPayload, b: PlanPayload) -> bool:
+    """2つの payload が同じプランか（日付・状態・枠の体験 id・会話側の state。設計書 2026-10-17 §5.3）。
+
+    別の日を言われて組み直さなかったターン（suggest_new_conversation）の plan イベントは、画面へ
+    「新しい相談」を届けるために出すが、プランは変わっていないので snapshot を増やさない（/chat の router）。
+    """
+    return (a.date == b.date and a.status == b.status
+            and [s.activity_id for s in a.slots] == [s.activity_id for s in b.slots]
+            and split_state(a.plan_state)[1] == split_state(b.plan_state)[1])
+
+
+def should_record_plan(prep: TurnPrep, payload: PlanPayload) -> bool:
+    """/chat の plan イベントを snapshot に保存するか。変わっていないプラン（新しい相談の勧めだけ）は保存しない。"""
+    return not (payload.suggest_new_conversation and prep.plan_payload is not None
+                and same_plan(payload, prep.plan_payload))
+
+
 async def record_answer(repos: Repos, prep: TurnPrep, final_text: str, meta: dict) -> MessageRow:
     """assistant の最終の文（answer_replace 後）を保存する。meta は tool の要約・出典・plan の有無など。"""
     return await repos.add_message(prep.conversation.id, "assistant", final_text, meta)

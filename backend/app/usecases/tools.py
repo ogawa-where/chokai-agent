@@ -35,6 +35,7 @@ from app.usecases.plan_day import (
     PLAN_DAY_SCHEMA,
     PlanDayArgs,
     PlanTurn,
+    question_summary,
     run_plan_day,
     summarize_payload,
 )
@@ -1025,7 +1026,8 @@ async def plan_day(
         logger.exception("plan_day が失敗した")
         ctx.errors.append("plan_day")
         return _encode({"status": "error", "error": PLAN_ERROR_MESSAGE})
-    text = summarize_payload(payload)
+    # 表示中のプランへの質問（組み直していない。§5.3）は、今のプランの要約と検索して答える指示を返す
+    text = question_summary(payload) if turn.question else summarize_payload(payload)
     turn.summaries.append(text)
     return text
 

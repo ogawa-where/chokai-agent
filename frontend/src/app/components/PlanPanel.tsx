@@ -65,6 +65,8 @@ export interface PlanControls {
   canUndo: boolean;
   onAction: (action: PlanAction) => void;
   onUndo: () => void;
+  /** 「新しい相談を始める」（suggest_new_conversation のとき）。無ければボタンを出さない。 */
+  onNewConversation?: () => void;
 }
 
 /** 「このプランを登録」の状態（§5.1）。 */
@@ -799,6 +801,27 @@ function DayChecks({ items }: { items: Notice[] }) {
 }
 
 /** 注記。地図の下の1行と同じ内容は重ねて出さない。 */
+/** 別の日の相談を新しい会話で始める勧め（設計書 2026-10-17 §5.3）。 */
+function NewConversationSuggest({ controls }: { controls: PlanControls }) {
+  const { plan, busy, onNewConversation } = controls;
+  if (!plan.suggest_new_conversation || !onNewConversation) return null;
+  return (
+    <div className="flex flex-col gap-2" data-testid="plan-new-conversation">
+      <p className="text-body" style={{ fontSize: "12px" }}>
+        別の日の相談は新しい相談として始めると、前の予定と混ざりません。
+      </p>
+      <button
+        type="button"
+        className="plan-action self-start"
+        onClick={onNewConversation}
+        disabled={busy}
+      >
+        新しい相談を始める
+      </button>
+    </div>
+  );
+}
+
 function Notes({ notes }: { notes: string[] }) {
   const rest = notes.filter((n) => !MAP_CAPTION.includes(n));
   if (rest.length === 0) return null;
@@ -942,6 +965,7 @@ function Itinerary({
   const groups = groupSlots(plan.slots);
   return (
     <div className="flex flex-col gap-5 px-4 pt-3 pb-8">
+      <NewConversationSuggest controls={controls} />
       <div className="flex flex-col gap-2">
         <Assumptions plan={plan} disabled={busy} onAction={onAction} readOnly={readOnly} />
         <WeatherLine plan={plan} />

@@ -313,6 +313,8 @@ class PlanPayload(BaseModel):
     snapshot_id: int | None = Field(
         default=None, description="このプランを書いた snapshot の id（保存後にサーバが立てる。登録で使う：§5.1 C）"
     )
+    # 表示中のプランと別の日を言われた（組み直していない）。画面に「新しい相談を始める」を出す（§5.3）
+    suggest_new_conversation: bool = False
 
 
 class PlanResponse(BaseModel):

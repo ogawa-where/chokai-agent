@@ -90,11 +90,15 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -
                 name, data = event["event"], event["data"]
                 try:
                     if name == "plan":
-                        plan_payload = PlanPayload.model_validate(data)
-                        snap = await conversations.record_plan(repos, prep, plan_payload, trigger="chat")
-                        record.snapshot_id = snap.id
-                        # 保存時に立てた can_undo（§4.3 元に戻す）を付けて流す
-                        data = plan_payload.model_dump(mode="json")
+                        payload = PlanPayload.model_validate(data)
+                        # 別の日を言われて組み直さなかったターン（新しい相談の勧め）は、表示中のプランと
+                        # 同じ payload なので保存しない（snapshot を増やさない。設計書 2026-10-17 §5.3）
+                        if conversations.should_record_plan(prep, payload):
+                            snap = await conversations.record_plan(repos, prep, payload, trigger="chat")
+                            record.snapshot_id = snap.id  # payload.can_undo / snapshot_id は _save_snapshot が立てる
+                        # 保存しないとき: payload は prep.plan_payload の写しで、最新の snapshot_id（prepare_turn が
+                        # 入れる）と保存済みの can_undo をそのまま持つ。record.snapshot_id は None のまま
+                        data = payload.model_dump(mode="json")
                         event = {**event, "data": data}
                     elif name == "done":
                         await conversations.record_answer(repos, prep, "".join(record.parts), record.meta(data))

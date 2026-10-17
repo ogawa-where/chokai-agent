@@ -403,7 +403,7 @@ def test_fact_question_rule():
 
 
 @pytest.mark.asyncio
-async def test_one_search_is_allowed_after_plan_day_for_a_fact(store_parking):
+async def test_search_is_allowed_after_plan_day_for_a_fact(store_parking):
     answer = ("10月18日のプランを組みました。カードの注意をご確認ください。"
               "獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています（出典: 08_体験アクティビティ総覧.md）。"
               "管理棟は090-8202-2787です。")
@@ -413,11 +413,11 @@ async def test_one_search_is_allowed_after_plan_day_for_a_fact(store_parking):
     k = kinds(events)
     assert k.index("plan") < k.index("token")
     assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
-    # plan_day のあとの生成に渡したのは検索の2つだけ、その次はツール無し
+    # plan_day のあとの生成に渡したのは検索（search・grep）だけ。上限（2回）まではその次も渡す（§5.3）
     names = [[t["function"]["name"] for t in (tools or [])] for tools in llm.seen_tools]
-    assert names[1] == ["search_knowledge"] and names[2] == []
-    # 検索のあとに「これ以上は検索できない・事実を出典つきで」を足す
-    assert "これ以上の検索はできません" in llm.seen_messages[2][-1].content
+    assert names[1] == ["search_knowledge", "grep_knowledge"] and names[2] == names[1]
+    # 「これ以上は検索できない」は上限に達したときだけ
+    assert "これ以上の検索はできません" not in str(llm.seen_messages[2][-1].content)
     text = "".join(t["text"] for t in only(events, "token"))
     # 本文 = コードが書いたプランの説明 ＋ LLM の事実の段落（プランの説明の文は捨てる）。
     # 検索結果の数字・電話番号・名前は照合で通る
@@ -458,30 +458,30 @@ async def test_no_search_after_plan_day_without_a_fact_question(store_parking):
 
 
 @pytest.mark.asyncio
-async def test_only_one_search_runs_with_plan_day_in_the_same_step(store_parking):
-    """同じ生成で plan_day と検索2つ → plan_day を先に実行し、検索は1回だけ。"""
+async def test_two_searches_run_with_plan_day_in_the_same_step(store_parking):
+    """同じ生成で plan_day と検索2つ → plan_day を先に実行し、検索は上限の2回まで（grep も。§5.3）。"""
     step = {"tool_calls": [FACT_STEP["tool_calls"][0], PLAN_STEP["tool_calls"][0],
                            {"name": "grep_knowledge", "id": "g1", "args": {"pattern": "獅子ヶ鼻湿原"}}]}
     llm = ScriptedChatModel(script=[step, {"content": "カードの注意をご確認ください。"}])
     events = await collect(messages=[{"role": "user", "content": PLAN_MSG}], llm=llm, store=store_parking,
                            plan_turn=pturn())
-    assert [e["tool"] for e in only(events, "tool_start")][:2] == ["plan_day", "search_knowledge"]
+    assert [e["tool"] for e in only(events, "tool_start")][:3] == ["plan_day", "search_knowledge", "grep_knowledge"]
     assert {tuple(q) for q, _ in store_parking.search_calls} == {("獅子ヶ鼻湿原の駐車場の台数",)}
-    assert store_parking.grep_calls == []
-    assert llm.seen_tools[1] in (None, [])  # 1回使ったのでもう渡さない
+    assert [g for g, _ in store_parking.grep_calls] == ["獅子ヶ鼻湿原"]
+    assert llm.seen_tools[1] in (None, [])  # 上限まで使ったのでもう渡さない
 
 
 @pytest.mark.asyncio
-async def test_grep_with_plan_day_is_deferred_to_one_search(store_parking):
-    """plan_day と同時の grep は実行せず、次の生成で search を1回渡す（実測: grep の上限で駐車場に届かない）。"""
+async def test_grep_with_plan_day_runs_and_one_more_search_is_offered(store_parking):
+    """plan_day と同時の grep も実行し（上限2回の1回目。§5.3）、次の生成で検索をもう1回渡す。"""
     step = {"tool_calls": [PLAN_STEP["tool_calls"][0],
                            {"name": "grep_knowledge", "id": "g1", "args": {"pattern": "獅子ヶ鼻湿原"}}]}
     llm = ScriptedChatModel(script=[step, FACT_STEP, {"content": "カードの注意をご確認ください。"}])
     events = await collect(messages=[{"role": "user", "content": PLAN_MSG}], llm=llm, store=store_parking,
                            plan_turn=pturn())
-    assert store_parking.grep_calls == []
-    assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
-    assert [t["function"]["name"] for t in llm.seen_tools[1]] == ["search_knowledge"]
+    assert [g for g, _ in store_parking.grep_calls] == ["獅子ヶ鼻湿原"]
+    assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "grep_knowledge", "search_knowledge"]
+    assert [t["function"]["name"] for t in llm.seen_tools[1]] == ["search_knowledge", "grep_knowledge"]
 
 
 def test_plan_turn_check_covers_phone_count_and_facility_names(data):
