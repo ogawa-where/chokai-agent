@@ -473,6 +473,8 @@ def test_verify_payload_need_time_has_no_slots():
     assert verify_payload(bad, ctx)
     nd = _plan_at(state(None), AT_1000)
     assert verify_payload(nd.model_copy(update={"slots": ok.slots}), ctx)
+    # 時刻を聞くのに候補のチップが無い（Task 3 のレビュー）
+    assert verify_payload(p.model_copy(update={"time_chips": []}), ctx)
 
 
 def test_apply_plan_action_resolves_time_now(monkeypatch):

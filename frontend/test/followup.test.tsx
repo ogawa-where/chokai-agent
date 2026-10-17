@@ -426,3 +426,37 @@ describe("会話の画面と answer_replace", () => {
     expect(screen.queryByTestId("chat-revised-note")).toBeNull();
   });
 });
+
+describe("新しい相談の勧め（別の日。設計書 2026-10-17 §5.3）", () => {
+  it("suggest_new_conversation で「新しい相談を始める」を出し、押すと会話を作って切り替える", async () => {
+    setDesktop(true);
+    const NEW_ID = 21;
+    const newConversation = vi.fn().mockResolvedValue({
+      conversation: { id: NEW_ID, title: "新しい相談" },
+      messages: [],
+      plan: null,
+    });
+    const onConversation = vi.fn();
+    const onSend = sendWith((h) => {
+      h.onPlan?.({ ...OK, suggest_new_conversation: true, change_note: null });
+      h.onToken?.("別の日の相談は新しい相談として始めると、前の予定と混ざりません。");
+    });
+    render(
+      <ChatScreen
+        onSend={onSend}
+        postPlan={vi.fn()}
+        newConversation={newConversation}
+        onConversation={onConversation}
+      />,
+    );
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "10月25日はどう？" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
+    const block = await screen.findByTestId("plan-new-conversation");
+    fireEvent.click(within(block).getByRole("button", { name: "新しい相談を始める" }));
+    await waitFor(() => expect(onConversation).toHaveBeenLastCalledWith(NEW_ID));
+    expect(newConversation).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("chat-message-assistant")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("plan-new-conversation")).not.toBeInTheDocument();
+  });
+});

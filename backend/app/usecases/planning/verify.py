@@ -326,6 +326,8 @@ def verify_payload(payload: PlanPayload, ctx) -> list[str]:
     if payload.status in ("need_date", "need_time"):
         if payload.slots:
             v.append("日付・出発時刻を聞いているのに枠がある")
+        if payload.status == "need_time" and not payload.time_chips:
+            v.append("出発時刻を聞いているのに時刻のチップが無い")
         return v
     if payload.status == "day_over":
         if payload.slots:

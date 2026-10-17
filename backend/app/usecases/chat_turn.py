@@ -171,6 +171,9 @@ POST_PLAN_INSTRUCTION = (
     "聞かれた事実だけを、ここまでの検索結果を根拠に出典（編名 > 見出し）を添えて1〜2文で答えてください。"
     "見つからなければ「ナレッジでは確認できませんでした」と書いてください。"
 )
+# plan_day と同時・以後に実行できる検索（search・grep）の回数（設計書 2026-10-17 §5.3）。3回目は実行せず
+# POST_PLAN_INSTRUCTION を返す
+POST_PLAN_SEARCH_MAX = 2
 # プランと一緒に事実を聞かれたターンで、LLM の段落に混ざったプランの説明（コードが書くので捨てる）
 _PLAN_NARRATION = re.compile(r"組みました|組んで|カード|プラン[はをでにの]|見どころ|^\s*(?:午前|午後|昼)は")
 _FACT_HINT = re.compile(r"出典|\.md|\d{1,2}編|確認できませんでした")
@@ -202,7 +205,7 @@ class TurnState(TypedDict, total=False):
     error_streak: int  # 同一ツールの連続例外回数（2でループ打ち切り）
     planned: bool  # plan_day を呼んだ（以後は scope_note を外す。21編 §14）
     plan_end: bool  # plan_day のあと LLM を呼ばずに終える（本文はコードが書く）
-    post_plan_searches: int  # plan_day と同時・以後に実行した検索の回数（1回まで。21編 §17）
+    post_plan_searches: int  # plan_day と同時・以後に実行した検索の回数（POST_PLAN_SEARCH_MAX まで。§5.3）
     presearch_queries: list[str]  # 場所の書かれていない質問で、コードが先に検索するクエリ（場所ごと）
     presearched: bool  # 先の検索で結果があった → LLM はツール無しで書くだけ
 
@@ -307,9 +310,9 @@ def build_graph(
         if tools and settings.force_first_tool_call
         else bound
     )
-    # プランのあとに渡すのは意味検索だけ（実測: grep「獅子ヶ鼻湿原」は 01〜03編の行で上限に達し、
-    # 駐車場の行に届かなかった。1回きりなので言い換えに強い search にする）
-    search_tools = [t for t in tools if t.name == "search_knowledge"]
+    # プランのあとに渡すのは検索（search・grep）だけ。回数は POST_PLAN_SEARCH_MAX まで（§5.3。以前は search
+    # 1回きり：grep「獅子ヶ鼻湿原」が 01〜03編の行で上限に達し駐車場の行に届かなかったため。2回あれば言い換えられる）
+    search_tools = [t for t in tools if t.name in SEARCH_TOOL_NAMES]
     post_plan = llm.bind_tools(search_tools) if search_tools else llm
 
     def _user_text(config: RunnableConfig | None) -> str:
@@ -317,9 +320,9 @@ def build_graph(
         return getattr(turn, "user_text", "") or ""
 
     def _may_search_after_plan(state: TurnState, config: RunnableConfig | None) -> bool:
-        """plan_day のあとに検索を1回だけ許すか（21編 §17）。発話が個別の事実を聞いていて、予算が残っている。"""
+        """plan_day のあとに検索を許すか（POST_PLAN_SEARCH_MAX 回まで。§5.3）。発話が個別の事実を聞いていて、予算が残っている。"""
         return (settings.allow_search_after_plan
-                and state.get("post_plan_searches", 0) < 1
+                and state.get("post_plan_searches", 0) < POST_PLAN_SEARCH_MAX
                 and state.get("tool_call_count", 0) < settings.loop_max_tool_calls
                 and state.get("context_chars_used", 0) < settings.turn_budget_chars
                 and asks_fact_beyond_plan(_user_text(config)))
@@ -335,7 +338,7 @@ def build_graph(
             # scope_note・plan_day の再呼び出しや検索を挟み、説明文が10〜20秒遅れ、
             # 検索結果の体験名で照合に落ちることがあった（D3 の実測）。
             # ただし発話がプランと一緒に個別の事実を聞いているときは、検索（search・grep）だけを
-            # 1回ぶん渡す（21編 §17。事実を次のターンに回さない）
+            # POST_PLAN_SEARCH_MAX 回まで渡す（21編 §17・§5.3。事実を次のターンに回さない）
             return post_plan if _may_search_after_plan(state, config) else llm
         if not state.get("tool_call_count", 0):
             return forced_first
@@ -462,17 +465,18 @@ def build_graph(
         with use_tool_context(ctx):
             for idx, call in calls:
                 if planning and call["name"] in SEARCH_TOOL_NAMES:
-                    # plan_day と同時・以後の検索は、事実を聞かれたときの search 1回だけ（21編 §17）。
-                    # 同じ生成の grep は実行しない（実測: plan_day と同時に grep「獅子ヶ鼻湿原」を呼び、
-                    # 01〜03編の行で上限に達して駐車場の行に届かなかった）。次の生成で search を渡す
-                    if call["name"] == "grep_knowledge" and fact and post_plan_searches < 1:
-                        out_by_id[idx] = ToolMessage(
-                            content='{"skipped": true, "note": "プランのあとは search_knowledge を1回だけ使えます"}',
-                            tool_call_id=call["id"], name=call["name"])
-                        continue
-                    if not (settings.allow_search_after_plan and fact and post_plan_searches < 1):
+                    # plan_day と同時・以後の検索は、事実を聞かれたときの search・grep を
+                    # POST_PLAN_SEARCH_MAX 回まで（21編 §17・設計書 2026-10-17 §5.3）。超えた分は実行せず
+                    # POST_PLAN_INSTRUCTION を返す（書くことを明示する）
+                    if not (settings.allow_search_after_plan and fact):
                         out_by_id[idx] = ToolMessage(
                             content='{"skipped": true}', tool_call_id=call["id"], name=call["name"])
+                        continue
+                    if post_plan_searches >= POST_PLAN_SEARCH_MAX:
+                        out_by_id[idx] = ToolMessage(
+                            content=json.dumps({"skipped": True, "instruction": POST_PLAN_INSTRUCTION},
+                                               ensure_ascii=False),
+                            tool_call_id=call["id"], name=call["name"])
                         continue
                     post_plan_searches += 1
                 ctx.tool_call_count += 1  # 2回目以降は top_k を縮小（03編 §3）
@@ -521,7 +525,8 @@ def build_graph(
         # 検索1回とその答えの段落のために LLM へ戻す。plan_day が失敗した（プランが無い）ときも戻す
         plan_end = bool(planning and ctx.plan_turn is not None and ctx.plan_turn.latest is not None
                         and not (settings.allow_search_after_plan and fact))
-        if planning and post_plan_searches > state.get("post_plan_searches", 0):
+        if (planning and post_plan_searches > state.get("post_plan_searches", 0)
+                and post_plan_searches >= POST_PLAN_SEARCH_MAX):
             # 検索はこれで最後。ツールの無い生成でツールを呼ぼうとして本文が空になった（実測）ので、
             # 書くことを明示する（force_answer と同じ形）
             out.append(HumanMessage(content=POST_PLAN_INSTRUCTION))
@@ -1192,6 +1197,14 @@ async def stream_chat_turn(
                 tool_texts.append(_grounding_text(_tool_output_text(output)))
                 if event["name"] == "plan_day":
                     payload = turn.latest
+                    if payload is None and turn.question:
+                        # 表示中のプランへの質問（組み直していない。§5.3）：plan イベントを出さず（保存もされない）、
+                        # 以後は普通の検索のターンとして本文を流す（照合・裏取りも普段どおり）
+                        plan_mode = False
+                        held.clear()
+                        held_order.clear()
+                        yield _event("tool_end", _plan_tool_end(run_id, turn.plan_payload, elapsed))
+                        continue
                     if payload is not None:
                         # カードは本文より先に（21編 §7.1）
                         yield {"event": "plan", "data": payload.model_dump(mode="json")}

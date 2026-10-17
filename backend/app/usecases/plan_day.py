@@ -190,6 +190,8 @@ class PlanTurn:
     now: datetime | None = None  # テスト用。None なら現在時刻（JST）
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
     payloads: list[PlanPayload] = field(default_factory=list)
+    # 直近の plan_day を「表示中のプランへの質問」として扱った（組み直さず payloads に積まない。§5.3）
+    question: bool = False
     summaries: list[str] = field(default_factory=list)  # LLM に返した要約（照合に使う）
     dropped: list[str] = field(default_factory=list)  # 照合で捨てた項目（記録用）
 
@@ -236,6 +238,8 @@ class Applied:
     dropped: list[str] = field(default_factory=list)
     # プランの注記に必ず出す文（最初のプランでも。「◯◯にしました」の notes とは別）
     warnings: list[str] = field(default_factory=list)
+    # 条件・嗜好・時刻・日付のどれかが変わったか（設計書 2026-10-17 §5.3：変わらなければ質問のターン）
+    changed: bool = False
 
 
 def resolve_date(date_text: str | None, user_text: str, today: Date) -> Date | None:
@@ -655,7 +659,17 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             continue
         # 同上。苦手の除外は利用者がチップで確かめてから（確定の除外は強いので、取り違えの害が大きい）
         out.chips.append(Chip(id=f"avoid:{a.tag}", label=f"{labels[a.tag]}を控えますか？"))
+    # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったか（設計書 2026-10-17 §5.3。変わらなければ
+    # 質問のターンになりうる）。地域は数えない：地名の照合は発話の地名から地域を決めるので、「元滝の駐車場は？」
+    # のような場所の事実の問いでも地域が替わってしまう（質問で組み直さない）
+    out.changed = _without_area(out.state) != _without_area(state)
     return out
+
+
+def _without_area(state: PlanState) -> dict:
+    d = state.model_dump(mode="json")
+    d.pop("excluded_areas", None)
+    return d
 
 
 def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: int | None, act) -> None:
@@ -725,7 +739,14 @@ def _diff_note(before: PlanPayload | None, after: PlanPayload) -> str:
 
 
 async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
-    """引数を照合して状態に当て、計画エンジンで組む。結果は turn.payloads に積む。"""
+    """引数を照合して状態に当て、計画エンジンで組む。結果は turn.payloads に積む。
+
+    表示中のプランがあるとき（設計書 2026-10-17 §5.3）:
+    - 表示中のプランと別の日になる → 組み直さず、表示中のプランの写しに suggest_new_conversation を立てて積む。
+    - 条件・嗜好・時刻・日付が何も変わらず、発話が個別の事実を聞いている → 質問のターン。組み直さず積まず
+      （turn.question を立てる）、表示中のプランを返す。
+    表示中のプランが無ければ、いつもどおり組む。
+    """
     s = settings or get_settings()
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     data = get_planning_data(s)
@@ -734,6 +755,23 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     turn.dropped += applied.dropped
     if applied.dropped:
         logger.info("plan_day: 照合で捨てた項目 %s", applied.dropped)
+
+    turn.question = False
+    shown = turn.latest if turn.latest is not None else turn.plan_payload
+    if turn.plan_payload is not None and shown is not None:
+        new_day = applied.state.conditions.visit_date.value
+        if shown.status == "ok" and shown.date is not None and new_day is not None and new_day != shown.date:
+            # 表示中のプランと別の日（§5.3）：組み直さず、新しい相談を勧める。プランは変えない
+            # （router は変わっていない payload を保存しない：conversations.same_plan）
+            payload = shown.model_copy(deep=True, update={"suggest_new_conversation": True, "change_note": None})
+            turn.payloads.append(payload)
+            return payload
+        if (not applied.changed and not applied.chips and not applied.warnings and not args.date_text
+                and asks_fact_beyond_plan(turn.user_text)):
+            # 表示中のプランへの質問（§5.3）：何も変わらない plan_day は組み直さず、積まない
+            # （plan イベントが出ない＝保存もされない）。ツールは今のプランの要約と検索の指示を返す
+            turn.question = True
+            return shown
 
     weather = turn.weather
     if weather is None:
@@ -854,6 +892,18 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
 # ---------------------------------------------------------------------------
 # システムプロンプトに足す「現在のプラン」（§7.1。600字以内）
 # ---------------------------------------------------------------------------
+
+
+INSTRUCTION_QUESTION = ("プランは変えていない（画面のまま）。プランについては書かない。聞かれた事実を "
+                        "search_knowledge か grep_knowledge で調べ、出典（編名 > 見出し）を添えて答える")
+
+
+def question_summary(p: PlanPayload, data=None) -> str:
+    """質問のターンで plan_day が返す結果（§5.3）：保存済みのプランの要約と、検索して答える指示。"""
+    data = data if data is not None else get_planning_data()
+    out = {"status": "unchanged", "current_plan": plan_block_text(p, p.plan_state, data),
+           "instruction": INSTRUCTION_QUESTION}
+    return json.dumps(out, ensure_ascii=False)
 
 
 def plan_block_text(p: PlanPayload, state: PlanState, data) -> str:
@@ -1058,8 +1108,19 @@ def _confirmed_conditions(p: PlanPayload) -> str:
     return "・".join(items)
 
 
+NEW_CONVERSATION_TEXT = "別の日の相談は新しい相談として始めると、前の予定と混ざりません。"
+
+
+def new_conversation_text(p: PlanPayload) -> str:
+    """表示中のプランと別の日を言われたターンの本文（§5.3。組み直していない）。"""
+    day = md_label(p.date) if p.date else "表示中"
+    return f"画面の{day}のプランはそのままにしています。{NEW_CONVERSATION_TEXT}"
+
+
 def plan_answer_text(p: PlanPayload, user_text: str = "", data=None) -> str:
     """plan_day が走ったターンの本文（2〜5文。コードが payload から組み立てる）。"""
+    if p.suggest_new_conversation:
+        return new_conversation_text(p)
     if p.status == "day_over":
         return day_over_text(p)
     if p.status == "need_time":

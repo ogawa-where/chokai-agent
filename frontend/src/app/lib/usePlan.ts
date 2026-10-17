@@ -30,6 +30,8 @@ export interface UsePlan {
   apply: (action: PlanAction) => Promise<string | null>;
   /** 1つ前のプランに戻す（/plan に kind "undo"）。戻り値・失敗の扱いは apply と同じ。 */
   undo: () => Promise<string | null>;
+  /** 表示中のプランを消す（新しい会話に切り替えたとき）。 */
+  clear: () => void;
 }
 
 const NO_CONVERSATION = "プランを更新できませんでした。会話が見つかりません。";
@@ -83,5 +85,10 @@ export function usePlan(
 
   const undo = useCallback(() => apply({ kind: "undo" }), [apply]);
 
-  return { plan, busy, error, canUndo: plan?.can_undo ?? false, receive, apply, undo };
+  const clear = useCallback(() => {
+    setPlan(null);
+    setError(null);
+  }, []);
+
+  return { plan, busy, error, canUndo: plan?.can_undo ?? false, receive, apply, undo, clear };
 }

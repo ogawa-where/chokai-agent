@@ -243,6 +243,8 @@ export interface PlanPayload {
   /** このプランの snapshot の id（/plan・/chat の応答だけが持つ。保存した payload は null。§5.1 登録）。 */
   snapshot_id?: number | null;
   plan_state: PlanState;
+  /** 表示中のプランと別の日を言われた（組み直していない）。「新しい相談を始める」を出す。古いサーバは返さない。 */
+  suggest_new_conversation?: boolean;
 }
 
 export interface PlanResponse {
