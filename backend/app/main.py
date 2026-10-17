@@ -12,12 +12,16 @@ from app.core.startup import init_db, init_knowledge_store, init_planning_data
 from app.routers import accounts, chat, conversations, health, plan
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings = get_settings()
+    if not settings.cookie_secure:
+        logger.warning("COOKIE_SECURE が false（開発用）。本番・実験では COOKIE_SECURE=true と HTTPS にすること")
     # DB の移行（alembic upgrade head）と Repos の用意。失敗したら起動しない（設計書 §4.4）
-    await init_db(get_settings())
+    await init_db(settings)
     init_knowledge_store()
     # 計画データの読み込みと検査（定型文・座標の欠けがあれば起動しない：21編 §4.1）
     init_planning_data()

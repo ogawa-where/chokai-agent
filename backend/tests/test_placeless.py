@@ -208,7 +208,8 @@ async def test_plan_state_turns_the_hint_to_the_plan_places(store_toilet, data):
     st = state(DAY)
     llm = ScriptedChatModel(script=[{"content": "ナレッジでは確認できませんでした。"}])
     events = await collect(messages=[{"role": "user", "content": "トイレはありますか？"}], llm=llm,
-                           store=store_toilet, plan_state=st, plan_turn=PlanTurn(now=NOW, weather=fair(DAY)))
+                           store=store_toilet, plan_state=st, plan_payload=plan(st, NOW, fair(DAY), data=data),
+                           plan_turn=PlanTurn(now=NOW, weather=fair(DAY)))
     system = llm.seen_messages[0][0].content
     assert "## 現在のプラン" in system and "表示中のプランの場所" in system
     places = plan_places(plan(st, NOW, fair(DAY), data=data), data)

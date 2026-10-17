@@ -161,9 +161,11 @@ def test_unresolved_date_without_state_gives_need_date():
     assert turn.latest is p
 
 
-def test_existing_date_in_state_is_kept_when_the_message_has_none():
+def test_existing_date_in_state_is_kept_when_the_message_has_none(data):
     st = state(DAY)
-    turn = PlanTurn(plan_state=st, user_text="もっと楽にして", now=NOW, weather=fair(DAY))
+    # 表示中のプラン（保存済み snapshot の payload）があるので「◯◯にしました」を出す（§4.3）
+    turn = PlanTurn(plan_state=st, plan_payload=plan(st, NOW, fair(DAY), data=data), user_text="もっと楽にして",
+                    now=NOW, weather=fair(DAY))
     p = asyncio.run(run_plan_day(args(effort={"value": "easy", "evidence": "もっと楽に"}), turn))
     assert p.status == "ok" and p.date == DAY
     assert p.plan_state.conditions.effort.value == "easy"

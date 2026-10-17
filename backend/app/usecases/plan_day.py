@@ -168,7 +168,9 @@ PLAN_DAY_SCHEMA: dict = {
 class PlanTurn:
     """1ターン分の plan_day の入出力。chat_turn が作り、ツールが結果を置く。"""
 
-    plan_state: PlanState | None = None  # クライアントが送った状態
+    plan_state: PlanState | None = None  # 会話の状態（snapshot と嗜好の合成。嗜好があれば表示中のプランが無くても入る）
+    # 表示中のプラン＝最新 snapshot の payload（§4.3）。「最初のプラン」と変化の1行の基準はこちら
+    plan_payload: PlanPayload | None = None
     user_text: str = ""  # 最新の利用者の発話（evidence の照合先）
     now: datetime | None = None  # テスト用。None なら現在時刻（JST）
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
@@ -678,12 +680,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     weather = turn.weather
     if weather is None:
         weather = await fetch_weather_context(settings=s)
-    before = None
-    if prev.conditions.visit_date.value is not None and (turn.plan_state is not None or turn.payloads):
-        try:
-            before = plan(prev, now, weather, data=data)
-        except Exception:  # noqa: BLE001 - 差分の1行のためだけ。失敗しても計画は続ける
-            logger.exception("表示中のプランを組み直せなかった")
+    # 変化の1行の基準：このターンで組んだプランがあればそれ、無ければ保存済み snapshot の payload
+    # （§4.3：参加者が見たカードと比べる。天気・時刻で組み直さない）。どちらも無ければ表示中のプランは無い
+    before = turn.latest if turn.latest is not None else turn.plan_payload
     if turn.weather is not None:
         payload = attach_dismissed(plan(applied.state, now, weather, data=data), data)
     else:
@@ -691,8 +690,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     if payload.status != "ok":
         apply_period_chips(payload, turn.user_text, args.date_text, now.date())
 
-    # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない
-    first = turn.plan_state is None and not turn.payloads
+    # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
+    # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
+    first = turn.plan_payload is None and not turn.payloads
     note = "" if first else "、".join(applied.notes)
     diff = _diff_note(before, payload) if applied.notes or before is not None else ""
     parts = [x for x in (note, payload.change_note) if x]
@@ -809,11 +809,18 @@ def plan_block_text(p: PlanPayload, state: PlanState, data) -> str:
 
 async def current_plan_block(state: PlanState, *, now: datetime | None = None,
                              weather: WeatherContext | None = None,
-                             settings: Settings | None = None) -> str:
-    """クライアントの状態から今のプランを組み直して要約する（エンジンは決定的）。"""
+                             settings: Settings | None = None,
+                             payload: PlanPayload | None = None) -> str:
+    """今のプランの要約。payload（保存済み snapshot の payload）があればそれを要約し、組み直さない
+    （§4.3：参加者が見たものと一致させる。天気の再取得で変わらない）。
+
+    payload が無いときだけ state から組み直す（eval の stage2 の抽出評価が使う。/chat は payload を渡す）。
+    """
     s = settings or get_settings()
-    now = (now or datetime.now(JST)).astimezone(JST)
     data = get_planning_data(s)
+    if payload is not None:
+        return plan_block_text(payload, payload.plan_state, data)
+    now = (now or datetime.now(JST)).astimezone(JST)
     if weather is None:
         weather = await fetch_weather_context(settings=s)
     p = plan(state, now, weather, data=data)

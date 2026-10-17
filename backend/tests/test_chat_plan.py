@@ -9,6 +9,7 @@ from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload
 from app.usecases.plan_day import PlanTurn, plan_answer_text
+from app.usecases.planning.engine import plan
 from tests.planning_fakes import NOW, fair, state
 from tests.test_chat_turn import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store  # noqa: F401
 
@@ -24,6 +25,11 @@ PLAN_STEP = {"tool_calls": [{"name": "plan_day", "id": "call_p", "args": {
 
 def turn(**kw) -> PlanTurn:
     return PlanTurn(now=NOW, weather=fair(DAY), **kw)
+
+
+def shown(st) -> PlanPayload:
+    """画面に表示中のプラン（保存済み snapshot の payload に当たる。§4.3）。"""
+    return plan(st, NOW, fair(DAY), data=get_planning_data())
 
 
 @pytest.mark.asyncio
@@ -93,7 +99,7 @@ async def test_need_date_turn(store):
 async def test_plan_state_adds_the_current_plan_to_the_system_prompt(store):
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
     await collect(messages=[{"role": "user", "content": "午後のやつの駐車場は？"}], llm=llm, store=store,
-                  plan_state=state(DAY), plan_turn=turn())
+                  plan_state=state(DAY), plan_payload=shown(state(DAY)), plan_turn=turn())
     system = llm.seen_messages[0][0].content
     assert "## 現在のプラン" in system and "10月18日（日）" in system
     assert "午後:" in system
@@ -115,7 +121,7 @@ async def test_follow_up_uses_the_incoming_state(store):
         "effort": {"value": "easy", "evidence": "もっと楽に"}}}]}
     llm = ScriptedChatModel(script=[step, {"content": "カードの注意をご確認ください。"}])
     events = await collect(messages=[{"role": "user", "content": "もっと楽にして"}], llm=llm, store=store,
-                           plan_state=st, plan_turn=turn(), settings=Settings())
+                           plan_state=st, plan_payload=shown(st), plan_turn=turn(), settings=Settings())
     (p,) = only(events, "plan")
     c = p["plan_state"]["conditions"]
     assert c["effort"]["value"] == "easy" and c["has_car"]["value"] is False

@@ -4,7 +4,8 @@
 （20往復／30,000字）と同じロールの結合をサーバ側で行う（今までフロントの trimHistory・mergeSameRole が
 していたこと）。状態は「最新 snapshot の state を土台に preferences を上書き」して作り、プランが組まれる
 たびに嗜好側は preferences へ、残りは新しい snapshot へ書く（state_merge.split_state）。
-stream_chat_turn・build_plan のシグネチャは変えない（保存は外側で行う）。Web フレームワークは知らない。
+stream_chat_turn・build_plan の既存の引数は変えない（保存は外側で行う。表示中のプランは既定値つきの
+plan_payload で渡す：§4.3「今のプラン」の要約は保存済み snapshot の payload から）。Web フレームワークは知らない。
 """
 from __future__ import annotations
 
@@ -43,6 +44,9 @@ class TurnPrep:
     messages: list[ChatMessage]
     plan_state: PlanState | None
     user_message_id: int
+    # 表示中のプラン＝最新 snapshot の payload（無ければ None）。「現在のプラン」の要約と変化の1行はこれから作る
+    # （§4.3：参加者が見たものと一致させる。plan_state は嗜好があれば snapshot が無くても None にならない）
+    plan_payload: PlanPayload | None = None
 
 
 async def get_own_conversation(repos: Repos, user: UserRow, conversation_id: int) -> ConversationRow:
@@ -106,8 +110,10 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     await repos.touch_conversation(conv.id, now)
     rows = await repos.list_messages(conv.id)
     history = trim_history(merge_same_role([ChatMessage(role=r.role, content=r.content) for r in rows]))
-    plan_state, _ = await current_state(repos, user.id, conv.id)
-    return TurnPrep(conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id)
+    plan_state, snap = await current_state(repos, user.id, conv.id)
+    plan_payload = PlanPayload.model_validate(snap.payload) if snap is not None else None
+    return TurnPrep(conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
+                    plan_payload=plan_payload)
 
 
 async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,

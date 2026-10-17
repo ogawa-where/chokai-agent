@@ -81,7 +81,8 @@ class _TurnRecord:
 
 async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -> AsyncIterator[str]:
     record = _TurnRecord()
-    stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state)
+    stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state,
+                              plan_payload=prep.plan_payload)
     try:
         async with aclosing(stream):
             async for event in stream:
