@@ -54,7 +54,9 @@ async def get_one(saved_id: int, user: accounts.UserRow = Depends(current_user))
     view = await saved_plans.get_saved(get_repos(), user, saved_id)
     if view is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
-    return SavedPlanDetail(id=view.row.id, title=view.row.title, saved_at=view.row.saved_at, payload=view.payload)
+    return SavedPlanDetail(id=view.row.id, title=view.row.title, saved_at=view.row.saved_at,
+                           conversation_id=view.row.conversation_id, snapshot_id=view.row.snapshot_id,
+                           payload=view.payload)
 
 
 @router.delete("/{saved_id}", status_code=204)

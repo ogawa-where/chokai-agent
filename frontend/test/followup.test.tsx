@@ -43,6 +43,7 @@ const leaflet = vi.hoisted(() => {
     panTo: () => undefined,
     invalidateSize: () => undefined,
     remove: () => undefined,
+    on: () => undefined,
   };
   const layer = { addTo: () => layer, clearLayers: () => undefined };
   const marker = () => {

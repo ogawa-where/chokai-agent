@@ -369,6 +369,9 @@ def test_saved_payload_does_not_change_after_editing_the_plan(client, repos, cha
     body = res.json()
     assert body["id"] == saved_id
     assert body["title"] == "10月18日（日） 遊佐（吹浦・丸池様）"
+    # 計画5 Task 4：マイプランから POST /route を呼ぶための2つ（§6.3 読み取り専用でも使える）
+    assert body["conversation_id"] == conv_id
+    assert body["snapshot_id"] == first.id
     assert body["payload"]["slots"] == first.payload["slots"]
     assert body["payload"]["plan_state"] == first.payload["plan_state"]
     assert body["saved_at"]

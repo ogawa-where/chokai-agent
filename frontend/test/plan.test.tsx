@@ -63,6 +63,7 @@ const leaflet = vi.hoisted(() => {
     }),
     invalidateSize: vi.fn(),
     remove: vi.fn(),
+    on: vi.fn(),
   };
   const layer = { addTo: () => layer, clearLayers: vi.fn() };
   const api = {

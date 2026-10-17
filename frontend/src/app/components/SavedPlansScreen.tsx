@@ -405,7 +405,14 @@ function SavedDetailView({
       )}
       {controls && (
         <div className="flex-1 min-h-0 w-full mx-auto max-w-[720px]">
-          <PlanPanel controls={controls} onClose={onClose} readOnly />
+          <PlanPanel
+            controls={controls}
+            onClose={onClose}
+            readOnly
+            conversationId={detail.state === "ready" ? detail.data.conversation_id : null}
+            snapshotId={detail.state === "ready" ? detail.data.snapshot_id : null}
+            onAuthError={() => void fail(new AuthError())}
+          />
         </div>
       )}
     </div>

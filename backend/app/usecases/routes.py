@@ -17,6 +17,8 @@ import logging
 import math
 from typing import Any
 
+from pydantic import ValidationError
+
 from app.crud import osrm_client
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, UserRow
@@ -29,6 +31,7 @@ logger = logging.getLogger(__name__)
 SAME_PLACE_M = 100
 PARTIAL_ERROR = "一部の区間の経路を取得できませんでした"
 DISABLED_ERROR = "ルート検索は使えません"  # osrm_enabled=False（計画5 の裁定）
+NO_ROUTE_ERROR = "このプランの道順は出せません"  # 壊れた snapshot・status が ok でないプラン（計画5 Task 4）
 _SLOT_ORDER = {"morning": 0, "lunch": 1, "afternoon": 2}
 _EARTH_R_M = 6_371_000.0
 
@@ -109,16 +112,24 @@ async def route_for_snapshot(
     - 会話が無い・他人のもの → ConversationNotFound／snapshot がその会話のものでない → SnapshotNotFound
     - 点は snapshot の payload の体験だけ（要求の本文から任意の点は受けない。Review Focus 3）
     - `osrm_enabled=False` は問い合わせず legs=[]・error「ルート検索は使えません」
+    - payload が読めない・status が ok でない → 問い合わせず legs=[]・error「このプランの道順は出せません」
     - events に kind="route" を1件（出発点の座標を残す。§4.2）。書けなくても道順は返す
     """
     conv = await get_own_conversation(repos, user, conversation_id)
     snap = await repos.get_snapshot(snapshot_id)
     if snap is None or snap.conversation_id != conv.id:
         raise SnapshotNotFound(snapshot_id)
-    if not getattr(settings, "osrm_enabled", True):
+    try:
+        payload: PlanPayload | None = PlanPayload.model_validate(snap.payload)
+    except ValidationError as e:
+        logger.warning("snapshot %s の payload が読めない: %s", snap.id, e)
+        payload = None
+    if payload is None or payload.status != "ok":
+        result = RoutePayload(legs=[], origin=origin, error=NO_ROUTE_ERROR)
+    elif not getattr(settings, "osrm_enabled", True):
         result = RoutePayload(legs=[], origin=origin, error=DISABLED_ERROR)
     else:
-        result = await build_route(PlanPayload.model_validate(snap.payload), origin, settings)
+        result = await build_route(payload, origin, settings)
     data = {
         "snapshot_id": snap.id,
         "origin": {"lat": origin.lat, "lon": origin.lon} if origin is not None else None,

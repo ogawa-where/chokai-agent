@@ -988,6 +988,8 @@ export function ChatScreen({
           onSave={handleSave}
           saveState={saveState}
           snapshotId={currentSnapshotId}
+          conversationId={conversationId}
+          onAuthError={onAuthError}
         />
       )}
       {!desktop && overlayOpen && planReady && planControls && (
@@ -997,6 +999,8 @@ export function ChatScreen({
           onSave={handleSave}
           saveState={saveState}
           snapshotId={currentSnapshotId}
+          conversationId={conversationId}
+          onAuthError={onAuthError}
         />
       )}
     </div>

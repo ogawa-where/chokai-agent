@@ -508,3 +508,52 @@ def test_origins_empty_label_fails_the_data_check(tmp_path):
     p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     with pytest.raises(DataIntegrityError, match="label"):
         load_planning_data(dst)
+
+
+# --- 計画5 Task 4：入力の範囲・壊れた snapshot・ok でないプラン（Task 3 レビューの Minor） ---
+
+NO_ROUTE = "このプランの道順は出せません"
+
+
+@pytest.mark.parametrize("bad", [
+    {"lat": 91, "lon": 139.9}, {"lat": -91, "lon": 139.9},
+    {"lat": 39.2, "lon": 181}, {"lat": 39.2, "lon": -181},
+    {"lat": "NaN", "lon": 139.9}, {"lat": 39.2, "lon": "Infinity"},
+])
+def test_latlon_rejects_out_of_range_and_nan(bad):
+    with pytest.raises(ValueError):
+        LatLon.model_validate(bad)
+
+
+def test_post_route_out_of_range_origin_is_422(api, mrepos, osrm_calls):
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id,
+                                   "origin": {"lat": 200, "lon": 139.9}})
+    assert res.status_code == 422
+    assert osrm_calls["calls"] == []
+
+
+def test_post_route_malformed_snapshot_is_200_with_message(api, mrepos, osrm_calls):
+    _login(api)
+    conv = _run(mrepos.create_conversation(_me(api), "テスト"))
+    snap = _run(mrepos.add_snapshot(conv.id, {"slots": "壊れた"}, {}, None, "chat", None))
+    res = api.post("/route", json={"conversation_id": conv.id, "snapshot_id": snap.id})
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert out["legs"] == [] and out["error"] == NO_ROUTE
+    assert osrm_calls["calls"] == []
+
+
+def test_post_route_non_ok_plan_is_200_with_message(api, mrepos, osrm_calls):
+    _login(api)
+    conv = _run(mrepos.create_conversation(_me(api), "テスト"))
+    payload = _three_stops().model_copy(update={"status": "need_date"})
+    snap = _run(mrepos.add_snapshot(conv.id, payload.model_dump(mode="json"), {}, None, "chat", None))
+    res = api.post("/route", json={"conversation_id": conv.id, "snapshot_id": snap.id,
+                                   "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon}})
+    assert res.status_code == 200
+    out = res.json()
+    assert out["legs"] == [] and out["error"] == NO_ROUTE
+    assert out["origin"] == {"lat": ORIGIN.lat, "lon": ORIGIN.lon}
+    assert osrm_calls["calls"] == []
