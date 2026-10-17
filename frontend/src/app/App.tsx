@@ -7,12 +7,13 @@
 // だけを持ち、/chat には {conversation_id, message} を送る。id は ChatScreen が復元した
 // 会話か、新しい会話でサーバが返したもの（応答ヘッダ）を onConversation で受け取る。
 //
-// 登録・ログイン（同 §3.1・§3.3）。画面は /register・/login・/（チャット、要ログイン）。
+// 登録・ログイン（同 §3.1・§3.3）。画面は /register・/login・/login-id（ID の表示）・/（チャット、要ログイン）。
 // ルーターは入れず useRoute（pathname + pushState + popstate）で切り替える。起動時に
 // GET /auth/me で判定し、未ログインなら /login へ（/register はそのまま開ける）。
 import { useEffect, useState } from "react";
 
 import { ChatScreen } from "./components/ChatScreen";
+import { LoginIdScreen } from "./components/LoginIdScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { RegisterScreen } from "./components/RegisterScreen";
 import { me, type User } from "./lib/auth";
@@ -58,8 +59,7 @@ export default function App() {
       <RegisterScreen
         onRegistered={(u) => {
           setUser(u);
-          // TODO(計画2 Task 2): ログイン ID の表示画面 /login-id へ進める。
-          navigate("/");
+          navigate("/login-id");
         }}
         onLogin={() => navigate("/login")}
       />
@@ -72,6 +72,15 @@ export default function App() {
           navigate("/");
         }}
         onRegister={() => navigate("/register")}
+      />
+    );
+  } else if (path === "/login-id" && user) {
+    // 登録でセッションができているのでログイン済みの画面（再読込しても /auth/me で戻る）。
+    screen = (
+      <LoginIdScreen
+        loginId={user.login_id}
+        // TODO(計画2 Task 3): オンボーディング /onboarding へ進める。
+        onNext={() => navigate("/")}
       />
     );
   } else if (user) {

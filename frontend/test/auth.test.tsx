@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/app/App";
+import { LoginIdScreen } from "../src/app/components/LoginIdScreen";
 import { LoginScreen } from "../src/app/components/LoginScreen";
 import { RegisterScreen } from "../src/app/components/RegisterScreen";
 import { AuthError, login, me, normalizeLoginId, register } from "../src/app/lib/auth";
@@ -232,5 +233,88 @@ describe("App の入口", () => {
     fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
     expect(await screen.findByTestId("chat-layout")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
+  });
+});
+
+describe("登録画面の注記", () => {
+  it("会話とプランを研究のために保存する旨がある", () => {
+    render(<RegisterScreen onRegistered={() => {}} onLogin={() => {}} />);
+    expect(screen.getByText("会話とプランは研究のために保存します")).toBeInTheDocument();
+  });
+});
+
+describe("LoginIdScreen", () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  afterEach(() => {
+    if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
+    else delete (navigator as unknown as Record<string, unknown>).clipboard;
+    window.getSelection()?.removeAllRanges();
+  });
+
+  it("ID と固定の文言を表示する", () => {
+    render(<LoginIdScreen loginId="K7M2P9QX" onNext={() => {}} />);
+    expect(screen.getByTestId("login-id")).toHaveTextContent("K7M2P9QX");
+    expect(
+      screen.getByText("この ID を控えてください（アンケートにも書きます）"),
+    ).toBeInTheDocument();
+  });
+
+  it("clipboard があればコピーして「コピーしました」", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<LoginIdScreen loginId="K7M2P9QX" onNext={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "コピー" }));
+    expect(writeText).toHaveBeenCalledWith("K7M2P9QX");
+    expect(await screen.findByText("コピーしました")).toBeInTheDocument();
+  });
+
+  it("clipboard が無ければ ID を選択して「長押しでコピーできます」", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    render(<LoginIdScreen loginId="K7M2P9QX" onNext={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "コピー" }));
+    expect(await screen.findByText("長押しでコピーできます")).toBeInTheDocument();
+    expect(window.getSelection()?.toString()).toBe("K7M2P9QX");
+  });
+
+  it("writeText が失敗しても選択にフォールバックする", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+      configurable: true,
+    });
+    render(<LoginIdScreen loginId="K7M2P9QX" onNext={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "コピー" }));
+    expect(await screen.findByText("長押しでコピーできます")).toBeInTheDocument();
+    expect(window.getSelection()?.toString()).toBe("K7M2P9QX");
+  });
+
+  it("「次へ」で onNext", () => {
+    const onNext = vi.fn();
+    render(<LoginIdScreen loginId="K7M2P9QX" onNext={onNext} />);
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("登録から ID の表示へ", () => {
+  it("登録に成功すると /login-id に ID が出る", async () => {
+    window.history.replaceState(null, "", "/register");
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        url === "/auth/register"
+          ? json(200, { login_id: "K7M2P9QX", display_name: "はるか" })
+          : json(401, { detail: "no" }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText("ユーザー名"), {
+      target: { value: "はるか" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "登録する" }));
+    expect(await screen.findByTestId("login-id")).toHaveTextContent("K7M2P9QX");
+    expect(window.location.pathname).toBe("/login-id");
   });
 });
