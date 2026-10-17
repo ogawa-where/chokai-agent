@@ -22,7 +22,7 @@ export interface UsePlan {
   canUndo: boolean;
   /** /chat の `plan` イベント（または復元した会話）のプランを受け取る。 */
   receive: (payload: PlanPayload) => void;
-  /** 操作を /plan へ送る。成功したら変化の1行（会話に出す文）を返し、失敗なら null。 */
+  /** 操作を /plan へ送る。成功したら変化の1行（会話に出す文。無ければ空文字）を返し、失敗なら null。 */
   apply: (action: PlanAction) => Promise<string | null>;
   /** 計画3まで何もしない（canUndo が false なのでボタンも出ない）。 */
   undo: () => Promise<string | null>;
@@ -60,7 +60,7 @@ export function usePlan(
       try {
         const next = await post(id, action);
         setPlan(next);
-        return next.change_note ?? null;
+        return next.change_note ?? ""; // 成功。変化の文が無ければ空文字（null は失敗）
       } catch (e) {
         setError(
           e instanceof ApiError || e instanceof Error

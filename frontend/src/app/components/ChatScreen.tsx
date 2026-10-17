@@ -401,11 +401,11 @@ export function ChatScreen({
 
   // --- プランの操作（/plan。LLM を通さない） ---------------------------------
   // 変化の1行はサーバが会話に保存する（plan_note）。ここは同じ文面を画面に出すだけ。
-  const appendPlanNote = (changeNote: string) =>
-    setMessages((m) => [
-      ...m,
-      { role: "user", text: planUpdateNote(changeNote), note: true },
-    ]);
+  const appendPlanNote = (changeNote: string) => {
+    const text = planUpdateNote(changeNote);
+    if (text === null) return; // 変化の文が空ならサーバも保存しない
+    setMessages((m) => [...m, { role: "user", text, note: true }]);
+  };
 
   const handlePlanAction = useCallback(
     (action: PlanAction) => {

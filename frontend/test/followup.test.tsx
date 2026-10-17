@@ -1,6 +1,7 @@
 // 画面の改善のテスト: 短い枠の注記・外した体験と「戻す」・パソコンでのチップの重複・
 // 期間の日付チップ・answer_replace（本文の差し替え）。
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { cloneElement, isValidElement, type ReactElement } from "react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
@@ -17,7 +18,16 @@ import {
   type ChatStreamHandlers,
   type DonePayload,
 } from "../src/app/lib/chat-stream";
-import { slotFreeNote, type PlanPayload } from "../src/app/lib/plan";
+import { planUpdateNote, slotFreeNote, type PlanPayload } from "../src/app/lib/plan";
+
+// ChatScreen は loadLatest を渡されないと本物の fetch で最新の会話を取りに行く。jsdom で
+// 実ネットワークに触れないよう、指定の無い描画では「会話なし」を既定にする。
+function render(ui: ReactElement) {
+  if (isValidElement<{ loadLatest?: unknown }>(ui) && ui.type === ChatScreen && ui.props.loadLatest === undefined) {
+    return rtlRender(cloneElement(ui, { loadLatest: () => Promise.resolve(null) }));
+  }
+  return rtlRender(ui);
+}
 
 const leaflet = vi.hoisted(() => {
   const map = {
@@ -208,6 +218,28 @@ describe("外した体験", () => {
     expect(await screen.findByTestId("chat-plan-note")).toHaveTextContent(
       "プランを更新しました：「元滝伏流水 散策」を候補に戻しました",
     );
+  });
+
+  it("変化の文が null・空白なら会話に注記を出さない（サーバも plan_note を保存しない）", async () => {
+    setDesktop(true);
+    const postPlanMock = vi.fn().mockResolvedValue({ ...OK, change_note: null });
+    const onSend = sendWith((h) => {
+      h.onPlan?.(WITH_EXTRAS);
+      h.onToken?.("どうでしょう。");
+    });
+    render(<ChatScreen onSend={onSend} postPlan={postPlanMock} />);
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "日曜に" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
+    fireEvent.click(
+      screen.getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }),
+    );
+    await waitFor(() => expect(postPlanMock).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(screen.queryByTestId("chat-plan-note")).toBeNull();
+    expect(planUpdateNote(null)).toBeNull();
+    expect(planUpdateNote("  ")).toBeNull();
+    expect(planUpdateNote(" 水辺を増やしました ")).toBe("（プランを更新しました：水辺を増やしました）");
   });
 });
 

@@ -2,12 +2,22 @@
 // 残した describe: 挨拶／送信→応答／思考中表示／通信失敗の縮退／スクロール制御。
 // 削った describe: 履歴復元・スレッド切替・縮退帯・プランカード・嗜好パネル。
 // 新規: ツールトレース（FR-1.4）・履歴の全量送信・出典リスト。
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cloneElement, isValidElement, type ReactElement } from "react";
+import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
 import { NotLoggedInError, type ConversationDetail } from "../src/app/lib/conversations";
+
+// ChatScreen は loadLatest を渡されないと本物の fetch で最新の会話を取りに行く。jsdom で
+// 実ネットワークに触れないよう、指定の無い描画では「会話なし」を既定にする。
+function render(ui: ReactElement) {
+  if (isValidElement<{ loadLatest?: unknown }>(ui) && ui.type === ChatScreen && ui.props.loadLatest === undefined) {
+    return rtlRender(cloneElement(ui, { loadLatest: () => Promise.resolve(null) }));
+  }
+  return rtlRender(ui);
+}
 
 const DONE: DonePayload = {
   finish_reason: "stop",

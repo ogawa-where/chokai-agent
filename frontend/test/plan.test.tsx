@@ -1,7 +1,8 @@
 // 1日プランの画面（docs/21 §8・D4）のテスト。
 // 器: backend の計画エンジンで作った本物の応答（test/fixtures/plan_*.json）。
 // Leaflet は jsdom で動かないので、地図は呼び出しを記録するだけの偽物に差し替える。
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cloneElement, isValidElement, type ReactElement } from "react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
@@ -26,6 +27,15 @@ import {
   type PlanAction,
   type PlanPayload,
 } from "../src/app/lib/plan";
+
+// ChatScreen は loadLatest を渡されないと本物の fetch で最新の会話を取りに行く。jsdom で
+// 実ネットワークに触れないよう、指定の無い描画では「会話なし」を既定にする。
+function render(ui: ReactElement) {
+  if (isValidElement<{ loadLatest?: unknown }>(ui) && ui.type === ChatScreen && ui.props.loadLatest === undefined) {
+    return rtlRender(cloneElement(ui, { loadLatest: () => Promise.resolve(null) }));
+  }
+  return rtlRender(ui);
+}
 
 const leaflet = vi.hoisted(() => {
   const calls = {

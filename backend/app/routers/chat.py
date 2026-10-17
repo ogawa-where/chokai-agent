@@ -15,6 +15,7 @@ from typing import AsyncIterator
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
+from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
 from app.core.startup import get_repos
 from app.routers._deps import current_user, db_unavailable, utcnow
@@ -120,7 +121,7 @@ async def chat(payload: ChatRequest,
         prep = await conversations.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow())
     except conversations.ConversationNotFound as e:
         raise HTTPException(status_code=404, detail="会話が見つかりません") from e
-    except Exception as e:  # noqa: BLE001 - DB の停止は 503（SSE を開く前）
+    except DB_ERRORS as e:  # DB の停止は 503（SSE を開く前）。プログラムの誤りは 500 のまま
         logger.exception("会話を用意できなかった（保存先の停止）")
         raise db_unavailable() from e
     return StreamingResponse(

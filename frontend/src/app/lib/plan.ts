@@ -355,9 +355,10 @@ export function shortTime(iso?: string | null): string | null {
 
 /**
  * 変化の1行を会話に出す形（§7.2）。会話への保存はサーバが同じ文面で行う
- * （plan_note）ので、ここは操作の直後に画面へ出す表示専用。
+ * （plan_note）ので、ここは操作の直後に画面へ出す表示専用。変化の文が空（null・空白）なら
+ * サーバは plan_note を保存しないので、ここも出さない（null を返す）。
  */
-export function planUpdateNote(changeNote?: string | null): string {
+export function planUpdateNote(changeNote?: string | null): string | null {
   const note = changeNote?.trim();
-  return note ? `（プランを更新しました：${note}）` : "（プランを更新しました）";
+  return note ? `（プランを更新しました：${note}）` : null;
 }

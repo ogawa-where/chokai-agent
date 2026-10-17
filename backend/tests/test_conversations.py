@@ -12,6 +12,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 from app.core.startup import set_repos
 from app.crud.activity_store import get_planning_data
@@ -319,7 +320,7 @@ class FailingRepos(MemoryRepos):
         attr = super().__getattribute__(name)
         if not name.startswith("_") and callable(attr) and super().__getattribute__("fail"):
             async def broken(*a, **kw):
-                raise ConnectionError("db down")
+                raise OSError("db down")
             return broken
         return attr
 
@@ -344,11 +345,64 @@ def test_chat_is_503_when_only_conversation_store_fails(client, repos, scripted,
     _register(client)
 
     async def boom(*a, **kw):
-        raise ConnectionError("db down")
+        raise OSError("db down")
 
     monkeypatch.setattr(repos, "create_conversation", boom)
     res = client.post("/chat", json={"message": "こんにちは"})
     assert res.status_code == 503
+
+
+def _failing_client(exc: Exception):
+    """repos の全メソッドが exc を投げるクライアント（登録は fail を立てる前に済ませる）。"""
+    class Boom(MemoryRepos):
+        fail = False
+
+        def __getattribute__(self, name):
+            attr = super().__getattribute__(name)
+            if not name.startswith("_") and callable(attr) and super().__getattribute__("fail"):
+                async def broken(*a, **kw):
+                    raise exc
+                return broken
+            return attr
+
+    r = Boom()
+    set_repos(r)
+    return r, TestClient(create_app(), raise_server_exceptions=False)
+
+
+def test_plan_is_503_when_repos_fail(scripted):
+    try:
+        r, c = _failing_client(OSError("db down"))
+        _register(c)
+        r.fail = True
+        res = c.post("/plan", json={"conversation_id": 1})
+        assert res.status_code == 503
+        assert res.json() == {"detail": "保存先に接続できません。しばらくしてからもう一度お試しください。"}
+    finally:
+        set_repos(None)
+
+
+def test_register_is_503_when_repos_fail():
+    try:
+        r, c = _failing_client(OperationalError("select 1", {}, OSError("db down")))
+        r.fail = True
+        res = c.post("/auth/register", json={"display_name": "はるか"})
+        assert res.status_code == 503
+        assert "detail" in res.json()
+    finally:
+        set_repos(None)
+
+
+def test_plan_programming_error_is_500_not_masked_as_503(scripted):
+    try:
+        r, c = _failing_client(RuntimeError("bug"))
+        _register(c)
+        conv_id = c.post("/conversations").json()["conversation"]["id"]
+        r.fail = True
+        res = c.post("/plan", json={"conversation_id": conv_id})
+        assert res.status_code == 500
+    finally:
+        set_repos(None)
 
 
 # --- /plan ----------------------------------------------------------------------
@@ -385,12 +439,21 @@ def test_plan_chip_adds_a_snapshot_and_one_plan_note(client, repos, scripted):
 
 
 def test_plan_note_without_change_note(client, repos, scripted):
+    """変化の文が無ければ plan_note の行は保存しない（フロントも出さない）。"""
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
+    before = len(asyncio_run(repos.list_messages(conv_id)))
     body = client.post("/plan", json={"conversation_id": conv_id}).json()
     assert body["plan"]["change_note"] is None
-    notes = [m for m in asyncio_run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
-    assert [m.content for m in notes] == ["（プランを更新しました）"]
+    msgs = asyncio_run(repos.list_messages(conv_id))
+    assert len(msgs) == before
+    assert [m for m in msgs if m.meta.get("kind") == "plan_note"] == []
+
+
+def test_plan_note_text_trims_and_skips_blank():
+    assert conversations.plan_note_text(None) is None
+    assert conversations.plan_note_text("  \n") is None
+    assert conversations.plan_note_text(" 水辺を増やしました ") == "（プランを更新しました：水辺を増やしました）"
 
 
 def test_preferences_carry_over_to_another_conversation(client, repos, scripted):
@@ -473,7 +536,7 @@ def test_event_write_failure_does_not_fail_the_turn(client, repos, scripted, mon
     conv_id = _chat_with_plan(client, scripted)
 
     async def boom(*a, **kw):
-        raise ConnectionError("db down")
+        raise OSError("db down")
 
     monkeypatch.setattr(repos, "add_event", boom)
     res = client.post("/plan", json={"conversation_id": conv_id,
@@ -523,3 +586,14 @@ def test_conversations_endpoints(client, repos, scripted):
 
 def asyncio_run(coro):
     return asyncio.run(coro)
+
+
+@pytest.mark.asyncio
+async def test_prepare_turn_ignores_a_snapshot_payload_it_cannot_read(repos):
+    """スキーマが変わって読めない snapshot でも、ターンは落とさずプランの要約なしで進む。"""
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, "t")
+    await repos.add_snapshot(conv.id, {"broken": True}, {}, None, "chat", None)
+    prep = await conversations.prepare_turn(repos, user, conv.id, "こんにちは", T0)
+    assert prep.plan_payload is None
+    assert prep.messages[-1].content == "こんにちは"

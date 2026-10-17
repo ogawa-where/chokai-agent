@@ -4,9 +4,11 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.settings import get_settings
 from app.core.startup import init_db, init_knowledge_store, init_planning_data
 from app.routers import accounts, chat, conversations, health, plan
@@ -42,6 +44,15 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
     )
+
+    async def db_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
+        """どの経路でも保存先の停止は 503 で同じ文面にする（§4.4）。"""
+        logger.error("保存先の停止: %s %s: %s", request.method, request.url.path, exc)
+        return JSONResponse(status_code=503, content={"detail": DB_UNAVAILABLE})
+
+    for exc_type in DB_ERRORS:  # ハンドラの引きは例外の型ごと（タプルは 1 つのキーにならない）
+        app.add_exception_handler(exc_type, db_unavailable_handler)
+
     app.include_router(health.router)
     app.include_router(chat.router)
     app.include_router(plan.router)

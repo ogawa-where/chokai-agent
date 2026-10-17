@@ -10,13 +10,13 @@ from datetime import datetime, timezone
 
 from fastapi import HTTPException, Request
 
+from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.startup import get_repos
 from app.usecases import accounts
 
 logger = logging.getLogger(__name__)
 
 SESSION_COOKIE = "session"
-DB_UNAVAILABLE = "保存先に接続できません。しばらくしてからもう一度お試しください。"
 
 
 def db_unavailable() -> HTTPException:
@@ -35,7 +35,7 @@ async def current_user(request: Request) -> accounts.UserRow:
         user = await accounts.resolve_session(
             get_repos(), request.cookies.get(SESSION_COOKIE), utcnow()
         )
-    except Exception as e:  # noqa: BLE001 - DB の停止は 500 でなく 503 にする
+    except DB_ERRORS as e:  # DB の停止は 500 でなく 503 にする
         logger.exception("セッションを引けなかった（保存先の停止）")
         raise db_unavailable() from e
     if user is None:
