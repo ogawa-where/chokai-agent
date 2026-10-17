@@ -27,3 +27,6 @@ eval/e2e_results/
 llm/.venv-vllm/
 llm/*.log
 spike/cache_gpu/
+
+# ルート検索（OSRM）の前処理済みグラフ（make osrm-build で再生成。数GB）
+data/osrm/
