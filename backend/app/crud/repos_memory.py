@@ -1,0 +1,202 @@
+"""Repos の in-memory 実装（テスト・DB なしの起動用。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+
+dict と連番で持つ。プロセスを閉じると消える。期限切れの判定はここではしない（セッションは持つだけ）。
+"""
+from __future__ import annotations
+
+import copy
+import dataclasses
+from datetime import datetime, timezone
+
+from app.crud.repos import (
+    ConversationRow,
+    MessageRow,
+    SavedPlanRow,
+    SessionRow,
+    SnapshotRow,
+    UserRow,
+)
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class MemoryRepos:
+    def __init__(self) -> None:
+        self._users: dict[int, UserRow] = {}
+        self._sessions: dict[str, SessionRow] = {}
+        self._prefs: dict[int, dict] = {}
+        self._convs: dict[int, ConversationRow] = {}
+        self._messages: dict[int, MessageRow] = {}
+        self._snapshots: dict[int, SnapshotRow] = {}
+        self._saved: dict[int, SavedPlanRow] = {}
+        self._events: list[dict] = []
+        self._next: dict[str, int] = {}
+
+    def _id(self, kind: str) -> int:
+        self._next[kind] = self._next.get(kind, 0) + 1
+        return self._next[kind]
+
+    # users / sessions
+    async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
+        row = UserRow(self._id("user"), login_id, display_name, lang, _now())
+        self._users[row.id] = row
+        return row
+
+    async def get_user_by_login(self, login_id: str) -> UserRow | None:
+        return next((u for u in self._users.values() if u.login_id == login_id), None)
+
+    async def get_user(self, user_id: int) -> UserRow | None:
+        return self._users.get(user_id)
+
+    async def set_user_lang(self, user_id: int, lang: str) -> None:
+        self._users[user_id] = dataclasses.replace(self._users[user_id], lang=lang)
+
+    async def create_session(self, token: str, user_id: int, expires_at: datetime) -> SessionRow:
+        row = SessionRow(token, user_id, _now(), expires_at, None)
+        self._sessions[token] = row
+        return row
+
+    async def get_session(self, token: str) -> SessionRow | None:
+        return self._sessions.get(token)
+
+    async def revoke_session(self, token: str, at: datetime) -> None:
+        if token in self._sessions:
+            self._sessions[token] = dataclasses.replace(self._sessions[token], revoked_at=at)
+
+    # preferences
+    async def get_preferences(self, user_id: int) -> dict | None:
+        state = self._prefs.get(user_id)
+        return None if state is None else copy.deepcopy(state)
+
+    async def set_preferences(self, user_id: int, state: dict) -> None:
+        self._prefs[user_id] = copy.deepcopy(state)
+
+    # conversations / messages
+    async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
+        now = _now()
+        row = ConversationRow(self._id("conv"), user_id, now, now, title)
+        self._convs[row.id] = row
+        return row
+
+    async def get_conversation(self, conversation_id: int) -> ConversationRow | None:
+        return self._convs.get(conversation_id)
+
+    async def list_conversations(self, user_id: int) -> list[ConversationRow]:
+        return sorted(
+            (c for c in self._convs.values() if c.user_id == user_id), key=lambda c: c.id
+        )
+
+    async def latest_conversation(self, user_id: int) -> ConversationRow | None:
+        mine = await self.list_conversations(user_id)
+        return max(mine, key=lambda c: (c.last_at, c.id), default=None)
+
+    async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
+        self._convs[conversation_id] = dataclasses.replace(
+            self._convs[conversation_id], last_at=at
+        )
+
+    async def add_message(
+        self, conversation_id: int, role: str, content: str, meta: dict
+    ) -> MessageRow:
+        row = MessageRow(
+            self._id("msg"), conversation_id, role, content, _now(), copy.deepcopy(meta)
+        )
+        self._messages[row.id] = row
+        return row
+
+    async def list_messages(self, conversation_id: int) -> list[MessageRow]:
+        return sorted(
+            (m for m in self._messages.values() if m.conversation_id == conversation_id),
+            key=lambda m: m.id,
+        )
+
+    # snapshots
+    async def add_snapshot(
+        self,
+        conversation_id: int,
+        payload: dict,
+        state: dict,
+        action: dict | None,
+        trigger: str,
+        undo_of: int | None,
+    ) -> SnapshotRow:
+        last = await self.latest_snapshot(conversation_id)
+        row = SnapshotRow(
+            self._id("snap"),
+            conversation_id,
+            (last.seq if last else 0) + 1,
+            _now(),
+            copy.deepcopy(payload),
+            copy.deepcopy(state),
+            copy.deepcopy(action),
+            trigger,
+            undo_of,
+        )
+        self._snapshots[row.id] = row
+        return row
+
+    async def list_snapshots(self, conversation_id: int) -> list[SnapshotRow]:
+        return sorted(
+            (s for s in self._snapshots.values() if s.conversation_id == conversation_id),
+            key=lambda s: s.seq,
+        )
+
+    async def latest_snapshot(self, conversation_id: int) -> SnapshotRow | None:
+        rows = await self.list_snapshots(conversation_id)
+        return rows[-1] if rows else None
+
+    async def get_snapshot(self, snapshot_id: int) -> SnapshotRow | None:
+        return self._snapshots.get(snapshot_id)
+
+    # saved plans
+    async def save_plan(
+        self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
+    ) -> SavedPlanRow:
+        row = SavedPlanRow(
+            self._id("saved"), user_id, conversation_id, snapshot_id, _now(), title, None,
+            content_hash,
+        )
+        self._saved[row.id] = row
+        return row
+
+    async def find_saved_by_hash(self, user_id: int, content_hash: str) -> SavedPlanRow | None:
+        return next(
+            (
+                p
+                for p in self._saved.values()
+                if p.user_id == user_id
+                and p.content_hash == content_hash
+                and p.deleted_at is None
+            ),
+            None,
+        )
+
+    async def list_saved(self, user_id: int) -> list[SavedPlanRow]:
+        return sorted(
+            (p for p in self._saved.values() if p.user_id == user_id and p.deleted_at is None),
+            key=lambda p: (p.saved_at, p.id),
+            reverse=True,
+        )
+
+    async def get_saved(self, saved_id: int) -> SavedPlanRow | None:
+        return self._saved.get(saved_id)
+
+    async def delete_saved(self, saved_id: int, at: datetime) -> None:
+        if saved_id in self._saved:
+            self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], deleted_at=at)
+
+    # events
+    async def add_event(
+        self, user_id: int, conversation_id: int | None, kind: str, data: dict
+    ) -> None:
+        self._events.append(
+            {
+                "user_id": user_id,
+                "conversation_id": conversation_id,
+                "kind": kind,
+                "data": copy.deepcopy(data),
+                "created_at": _now(),
+            }
+        )
