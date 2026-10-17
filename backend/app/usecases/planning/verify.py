@@ -326,7 +326,7 @@ def verify_payload(payload: PlanPayload, ctx) -> list[str]:
     if payload.status == "day_over":
         if payload.slots:
             v.append("今日の行程が終わったのに枠がある")
-        if any(c.date <= ctx.now.date() for c in payload.date_chips):
+        if ctx.day == ctx.now.date() and any(c.date <= ctx.now.date() for c in payload.date_chips):
             v.append("今日の行程が終わったのに、今日の日付チップがある")
         return v
     nos = [s.no for s in payload.slots if s.kind == "activity"]

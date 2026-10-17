@@ -99,7 +99,8 @@ def test_safety_invariants_full_year(capsys):
 
 
 # 出発・終了時刻の格子（§5.2）。None は既定（9:00・17:00 と日の入りの早い方）
-TIME_GRID = [(st, en) for st in (9 * 60, 13 * 60, 15 * 60) for en in (12 * 60 + 30, 15 * 60, None)]
+TIME_GRID = [(st, en) for st in (9 * 60, 13 * 60, 15 * 60, 16 * 60 + 40)
+             for en in (12 * 60 + 30, 15 * 60, None)]
 
 
 def _run_time_grid(days_step: int):

@@ -266,3 +266,49 @@ def test_assumptions_end_capped_to_sunset_shows_sunset():
 def test_assumptions_today_default_start_is_now():
     rows = assumptions(state(DAY), DAY, get_planning_data())
     assert _row(rows, "start_time").value_label == "今から"
+
+
+# ---------------------------------------------------------------------------
+# 遅い出発（Fix round 1）: どの日でも、出発から終わりまでが短ければ day_over
+# ---------------------------------------------------------------------------
+
+LATE_DAY = Date(2026, 10, 25)  # 日の入り 16:49
+
+
+@pytest.mark.parametrize("start", [18 * 60, 16 * 60 + 40])
+def test_late_start_on_future_day_is_day_over(start):
+    assert sun_times(LATE_DAY).sunset == 16 * 60 + 49
+    st = state(LATE_DAY, start_time=start)
+    w = fair(LATE_DAY)
+    ctx = PlanContext.build(get_planning_data(), st, NOW, w)
+    assert ctx.day_over
+    p = plan(st, NOW, w)
+    assert p.status == "day_over" and not p.slots and p.date == LATE_DAY
+    assert p.date_chips
+    assert p.notes == ["その時間からは組めません。出発を早めるか、別の日を選んでください"]
+    ctx = PlanContext.build(get_planning_data(), p.plan_state, NOW, w)
+    assert verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx) == []
+
+
+def test_start_with_enough_time_is_not_day_over():
+    ctx = _ctx(state(LATE_DAY, start_time=15 * 60 + 40))  # 16:49 まで 69分
+    assert not ctx.day_over
+
+
+@pytest.mark.parametrize("value", ["18:00", "16:40"])
+def test_set_start_time_too_late_is_rejected(value):
+    with pytest.raises(ActionError, match="出発が遅すぎます（終了 16:49 まで）"):
+        _set("start_time", value, day=LATE_DAY)
+
+
+def test_set_end_time_before_nine_is_rejected():
+    with pytest.raises(ActionError, match="終了が早すぎます"):
+        _set("end_time", "8:30")
+
+
+def test_zero_minutes_is_a_value_not_unset():
+    """0 は「未設定」ではない（is not None で判定）。出発 0 は 9:00 に、終了 0 は出発に詰まる。"""
+    st = state(DAY)
+    st.conditions.end_time.value = 0
+    ctx = _ctx(st)
+    assert ctx.bounds == (540, 540, 540, 540) and ctx.day_over
