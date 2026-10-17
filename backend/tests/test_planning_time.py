@@ -351,11 +351,15 @@ SUN = sun_times(DAY)
     ("14時に出て夕方まで", (840, SUN.sunset)),
     ("10時から15時まで", (600, 900)),
     ("午後から16時まで", (780, 960)),
+    ("13:00-16:00", (780, 960)),
+    ("13時〜16時", (780, 960)),
+    ("10時~15時", (600, 900)),
 ])
 def test_parse_time_text_table(text, expected):
     assert parse_time_text(text, SUN) == expected
 
 
-@pytest.mark.parametrize("text", ["そのうち", "", "3時間くらい", "10月18日", "ゆっくりしたい"])
+@pytest.mark.parametrize("text", ["そのうち", "", "3時間くらい", "10月18日", "ゆっくりしたい",
+                                  "2人で行く", "3歳の子", "2,236m", "2時間半"])
 def test_parse_time_text_unknown_is_none(text):
     assert parse_time_text(text, SUN) is None

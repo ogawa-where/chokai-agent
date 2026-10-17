@@ -35,19 +35,20 @@ from app.schemas.plan import (
 )
 from app.schemas.weather import WeatherContext
 from app.usecases.planning import render
-from app.usecases.planning.context import DAY_START
+from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START
 from app.usecases.planning.dates import (
     JST,
     NOW,
     find_date_phrases,
     find_period,
+    hm,
     md_label,
     parse_date_text,
     parse_time_text,
     sun_times,
 )
 from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, plan
-from app.usecases.planning.preferences import ActionError, apply_action, observe
+from app.usecases.planning.preferences import ActionError, apply_action, day_end_of, observe
 from app.usecases.planning.restore import attach_dismissed
 
 logger = logging.getLogger(__name__)
@@ -233,6 +234,8 @@ class Applied:
     notes: list[str] = field(default_factory=list)
     chips: list[Chip] = field(default_factory=list)
     dropped: list[str] = field(default_factory=list)
+    # プランの注記に必ず出す文（最初のプランでも。「◯◯にしました」の notes とは別）
+    warnings: list[str] = field(default_factory=list)
 
 
 def resolve_date(date_text: str | None, user_text: str, today: Date) -> Date | None:
@@ -534,18 +537,19 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     out = Applied(state=state.model_copy(deep=True))
     labels = data.tag_labels
 
-    def act(key: str, value) -> None:
+    def act(key: str, value) -> bool:
         before = out.state.model_copy(deep=True)
         try:
             res = apply_action(out.state, PlanAction(kind="set_condition", key=key, value=value),
                                today=today, data=data, current_area=None, current_slots={})
         except ActionError as e:
             out.dropped.append(f"{key}:{e}")
-            return
+            return False
         old = getattr(before.conditions, key).value
         out.state = res.state
         if str(old) != str(value) and res.change_note:
             out.notes.append(res.change_note)
+        return True
 
     d = resolve_date(args.date_text, user_text, today)
     if args.date_text and d is None:
@@ -659,7 +663,8 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
 
     start_text・end_text のどちらに書かれていても、出発は出発、終了は終了として読む
     （「14時に出て夕方まで」を start_text に入れることがある）。解けない語句は捨てる。
-    遅すぎる出発（ActionError）は act が dropped に入れ、ターンは続ける（day_over は engine が話す）。
+    遅すぎる出発（ActionError）は条件にせず dropped に入れ、ターンは続ける。プランを組めたときは
+    warnings の注記（「18:00 の出発では…」）で伝える（黙って 9:00 で組まない）。
     """
     if not args.start_text and not args.end_text:
         return
@@ -678,7 +683,12 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
     if start == NOW:
         start = now_minutes if day == today and now_minutes is not None else DAY_START
     if start is not None:
-        act("start_time", max(DAY_START, start))
+        start = max(DAY_START, start)
+        cap = day_end_of(day)
+        if not act("start_time", start) and start > cap - DAY_OVER_MARGIN_MIN:
+            # 遅すぎる出発は条件にしない（前の出発のまま）。黙って 9:00 で組まず、注記で伝える
+            out.warnings.append(f"{hm(start)} の出発ではその日の行程は組めません（終了 {hm(cap)} まで）。"
+                                "出発を早めるか別の日を選んでください")
     if end is not None:
         act("end_time", end)
 
@@ -737,6 +747,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload = await build_plan(applied.state, now=now, settings=s)
     if payload.status != "ok":
         apply_period_chips(payload, turn.user_text, args.date_text, now.date())
+    else:
+        payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in applied.warnings]]
 
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
