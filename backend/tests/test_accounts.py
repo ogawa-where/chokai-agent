@@ -153,3 +153,59 @@ def test_cookie_is_secure_when_cookie_secure(client, monkeypatch):
     res = client.post("/auth/register", json={"display_name": "はるか"})
     attrs = [a.strip().lower() for a in _session_cookie_header(res).split(";")]
     assert "secure" in attrs
+
+
+# ---------------------------------------------------------------------------
+# 嗜好の保存とオンボーディングの関心（§3.2・§4.3）
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_set_onboarding_interests_observes_selected_tags(repos):
+    user = await repos.create_user("AAAAAAAA", "はるか", "ja")
+    assert await accounts.get_preferences(repos, user.id) == {}
+    await accounts.set_onboarding_interests(repos, user.id, ["water", "onsen"])
+    prefs = await accounts.get_preferences(repos, user.id)
+    for tag in ("water", "onsen"):
+        assert prefs["interests"][tag]["n"] == 1.0
+        assert prefs["interests"][tag]["mean"] == 2.0
+        assert prefs["interests"][tag]["status"] == "inferred"
+    assert "mountain" not in prefs["interests"]
+    assert prefs["dismissed"] == []
+    assert prefs["prompted_avoid"] == []
+
+
+@pytest.mark.asyncio
+async def test_set_onboarding_interests_keeps_existing_preferences(repos):
+    user = await repos.create_user("AAAAAAAA", "はるか", "ja")
+    await repos.set_preferences(user.id, {
+        "interests": {"mountain": {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}},
+        "dismissed": [{"id": "a1", "reason": "visited"}], "prompted_avoid": ["snow"]})
+    await accounts.set_onboarding_interests(repos, user.id, ["water"])
+    prefs = await accounts.get_preferences(repos, user.id)
+    assert prefs["interests"]["mountain"] == {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}
+    assert prefs["interests"]["water"]["mean"] == 2.0
+    assert prefs["dismissed"] == [{"id": "a1", "reason": "visited"}]
+    assert prefs["prompted_avoid"] == ["snow"]
+
+
+def test_put_interests_without_login_is_401(client, repos):
+    res = client.put("/auth/interests", json={"tags": ["water"]})
+    assert res.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_put_interests_with_login_is_204_and_saved(client, repos):
+    login_id = _register(client)["login_id"]
+    res = client.put("/auth/interests", json={"tags": ["water", "onsen"]})
+    assert res.status_code == 204
+    assert res.content == b""
+    user = await repos.get_user_by_login(login_id)
+    prefs = await accounts.get_preferences(repos, user.id)
+    assert set(prefs["interests"]) == {"water", "onsen"}
+    assert prefs["interests"]["water"] == {"mean": 2.0, "n": 1.0, "status": "inferred", "avoid": False}
+
+
+def test_put_interests_rejects_unknown_tag(client):
+    _register(client)
+    assert client.put("/auth/interests", json={"tags": ["karaoke"]}).status_code == 422
