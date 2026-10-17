@@ -406,13 +406,14 @@ def test_loaded_rules_and_links_carry_english():
 
 
 def test_en_leads_are_the_rules_english_what():
-    """caveats.py の EN_LEADS 12件は text_en.what にそのまま入っている（Task 2 で EN_LEADS を消して一本化）。"""
-    from app.usecases.caveats import EN_LEADS
+    """caveats.py の EN_LEADS は Task 2 で消し、注意に出す規則（CATALOG）の英語の文は text_en.what に一本化した。"""
+    from app.usecases import caveats
 
     rules = {r["id"]: r for r in _raw("gate_rules.json")["rules"]}
-    assert len(EN_LEADS) == 12
-    for rid, lead in EN_LEADS.items():
-        assert rules[rid]["text_en"]["what"] == lead, rid
+    assert not hasattr(caveats, "EN_LEADS")
+    assert len({rid for rid, _ in caveats.CATALOG}) == 12
+    for rid, _ in caveats.CATALOG:
+        assert rules[rid]["text_en"]["what"].strip(), rid
 
 
 def test_english_keeps_every_number_of_the_rule():

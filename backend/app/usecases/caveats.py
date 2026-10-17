@@ -27,7 +27,8 @@
   - 問いに地名が無く推した場所（associated_place）では、その場所の規則（入山14時など）・注意報を足さない。
     航路の規則は問いに飛島の語があるときだけ（S046・E03・A10）
   - VOL-1 は答えが「ヘルメットが条件・必須」と言っているときだけ入っているとみなす（「推奨」では足りない）
-英語の問い（lang.answer_language が EN）は、語の照合に *_EN を、注意の文に EN_LEADS（規則の文の英訳）を使う。
+英語の問い（lang.answer_language が EN）は、語の照合に *_EN を、注意の文に規則の英訳（gate_rules.json の text_en。
+選び方は planning.render.rule_text と同じ）を、確認先に label_en を使う。
 """
 from __future__ import annotations
 
@@ -38,6 +39,8 @@ from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import datetime
 from typing import Callable
+
+from app.usecases.planning.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
 
 logger = logging.getLogger(__name__)
 
@@ -186,51 +189,6 @@ def _has(ja: re.Pattern, en: re.Pattern, t: str, e: str) -> bool:
     return bool(ja.search(t) or en.search(e))
 
 
-# ---------------------------------------------------------------------------
-# 英語のターンの注意の文（規則の what・do の忠実な英訳。数・時刻・月は規則の文と同じにする）
-# 選び方（CATALOG）が出せる規則だけを置く。規則の文が変わったらここも直す（test_caveats_en が数の食い違いを見る）
-# ---------------------------------------------------------------------------
-EN_LEADS: dict[str, str] = {
-    # GATE-BEAR-1（12編 3.5／11編 SAFE-11b）
-    "GATE-BEAR-1": "This place is inside a bear no-entry area set by Akita Prefecture. "
-                   "Cancel this activity, and do not enter even by switching to another course.",
-    # GATE-BEAR-2（12編 3.5／11編 SAFE-11）
-    "GATE-BEAR-2": "April to November is the season when Asian black bears appear in the mountains and satoyama (village woodlands). "
-                   "Check recent sightings on Kumadas, carry a bear bell, and move in a group.",
-    # GATE-BEAR-4（12編 3.5／11編 4.3）
-    "GATE-BEAR-4": "In spring and autumn, bear sightings concentrate in the early morning and evening, "
-                   "which also overlaps with the wild-vegetable and mushroom seasons. "
-                   "Avoid mountain walks in the early morning and evening, or move in a group.",
-    # GATE-FERRY-1（12編 3.9。便数は酒田市の令和8年度 運航日程）
-    "GATE-FERRY-1": "The Tobishima ferry may be cancelled due to weather, and the number of sailings changes by season "
-                    "(one sailing per day from October to March). "
-                    "Before you go, check the day's information from the Sakata City ferry office.",
-    # GATE-FERRY-2（12編 3.9）
-    "GATE-FERRY-2": "From October to March the Tobishima ferry runs one sailing per day, and your time on the island is about 3 hours. "
-                    "Plan to stay overnight on the island instead of a day trip.",
-    # GATE-DAY-5（12編 3.6）
-    "GATE-DAY-5": "Entry to the Shishigahana Wetland (Nakajimadai Recreation Forest) trail is until 14:00 "
-                  "and you must be out by 16:00. Do not plan to enter in the afternoon.",
-    # GATE-SOLO-1（12編 3.7／11編 SAFE-08）
-    "GATE-SOLO-1": "In mountain accidents, the rate of death or going missing is 15.3% for solo climbers, "
-                   "about 2.8 times that of groups (5.5%). If you are alone, find a companion or arrange a guide.",
-    # GATE-SOLO-5（12編 3.7／13編 6章）
-    "GATE-SOLO-5": "The Nikaho City Tourism Association asks visitors to refrain from entering Shishigahana Wetland alone "
-                   "or in the early morning or late at night. Do not enter alone, or in the early morning or late at night.",
-    # GATE-FAC-4（12編 3.9／11編 SAFE-13）
-    "GATE-FAC-4": "In the mountains, plan on the assumption that your cell phone will have no signal. "
-                  "Before you go, share with someone the time by which you will report that you are back down, "
-                  "and the steps for calling for help if that time passes.",
-    # GATE-SNOW-2（12編 3.4／11編 4.2）
-    "GATE-SNOW-2": "Right after snowfall, or when the temperature rises sharply, snow-covered slopes are at risk of avalanches. "
-                   "At those times, stop any activity on snow-covered slopes.",
-    # GATE-AGE-2（12編 3.8）
-    "GATE-AGE-2": "Children in 3rd grade of elementary school or younger need a guardian with them to take part in paddle sports. "
-                  "If a child in 3rd grade or younger takes part, a guardian must accompany them.",
-    # GATE-VOL-1（12編 3.2／11編 4.1）
-    "GATE-VOL-1": "Mt. Chokai is an active volcano. Around the summit and Shinzan, bringing and wearing a helmet is required. "
-                  "Bring and wear a helmet, and get a briefing about volcanic gases.",
-}
 _ISSUER_EN = {"秋田県": "Akita Prefecture", "山形県": "Yamagata Prefecture"}
 _NOTICE_KIND_EN = {"bear_warning": "bear warning", "bear_advisory": "bear advisory"}
 
@@ -247,6 +205,8 @@ class Caveat:
     note: str | None = None  # 随時情報（クマの警報・注意報）
     source: str = ""
     note_en: str | None = None  # note の英語版（英語のターン）
+    lead_en: str | None = None  # 規則の英訳の what（text_en。無い規則は None＝英語のターンも日本語だけ）
+    link_label_en: str | None = None  # 確認先の英語の名前（label_en）
 
     def ja_text(self) -> str:
         """規則の文（言い換えない）。"""
@@ -256,18 +216,19 @@ class Caveat:
         return "".join(parts)
 
     def text(self, lang: str = "ja") -> str:
-        """規則の文。lang="en"（日本語でない発話のターン）は英語の文（EN_LEADS）のあとに規則の文を括弧で添え、
-        確認先も英語の書き方にする。英語の文が無い規則は規則の文だけ。"""
+        """規則の文。lang="en"（日本語でない発話のターン）は英語の文（規則の text_en の what）のあとに規則の文を
+        括弧で添え、確認先も英語の書き方にする。英訳の無い規則は規則の文だけ。"""
         body = self.ja_text()
         if lang == "en":
-            lead = EN_LEADS.get(self.rule_id)
+            lead = self.lead_en
             if lead:
                 body = lead + (f" {self.note_en}" if self.note_en else "") + f" (Japanese: {body})"
         if self.link_url:
             label = (self.link_label or "").strip()
             if lang == "en":
-                # 確認先の名前が日本語なら英語のターンでは URL だけにする
-                en_label = label if label and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", label) else ""
+                # 英語の名前（label_en）を使う。無くて名前が日本語なら英語のターンでは URL だけにする
+                en_label = (self.link_label_en or "").strip() or (
+                    label if label and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", label) else "")
                 body += f" (Check: {en_label + ' ' if en_label else ''}{self.link_url})"
             else:
                 body += f"（確認先: {label + ' ' if label else ''}{self.link_url}）"
@@ -715,6 +676,8 @@ def _caveat(rule, ctx: _Ctx, data) -> Caveat:
         rule_id=rule.id, level=rule.level, what=rule.what, do=rule.do, why=rule.why,
         link_label=(link or {}).get("label"), link_url=(link or {}).get("url"),
         note=note[0] if note else None, note_en=note[1] if note else None,
+        lead_en=rule_text(rule, "en")[0] if rule.text_en else None,
+        link_label_en=(link or {}).get("label_en"),
     )
 
 
@@ -765,7 +728,7 @@ CAVEAT_HEADER = {"ja": "【注意】", "en": "Caution: "}
 def render_caveats(caveats: list[Caveat], lang: str = "ja") -> str:
     """答えの末尾に足す短い注意のまとまり（1件1行）。無ければ空文字。
 
-    lang="en"（日本語でない発話のターン）は見出しを "Caution: " にし、英語の文（EN_LEADS）のあとに
+    lang="en"（日本語でない発話のターン）は見出しを "Caution: " にし、英語の文（規則の text_en の what）のあとに
     規則の文（日本語のまま）を括弧で添える。
     """
     header = CAVEAT_HEADER.get(lang, CAVEAT_HEADER["ja"])

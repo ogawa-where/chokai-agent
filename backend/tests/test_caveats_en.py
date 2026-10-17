@@ -1,4 +1,4 @@
-"""英語の問いに添える安全上の注意（usecases/caveats.py の *_EN・EN_LEADS・PRESENT_EN・英語の地名）。
+"""英語の問いに添える安全上の注意（usecases/caveats.py の *_EN・規則の英訳 text_en・PRESENT_EN・英語の地名）。
 
 test_caveats.py の監査の5件（fact_audit 3章）の英語版と、出さない場合（歴史の問い・答えにすでにある・冬）。
 """
@@ -12,7 +12,6 @@ import pytest
 from app.crud.activity_store import get_planning_data
 from app.usecases.caveats import (
     CATALOG,
-    EN_LEADS,
     english_place_words,
     is_doing_question,
     is_present,
@@ -26,6 +25,10 @@ from app.usecases.planning.dates import JST
 OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)
 JUL = datetime(2026, 7, 20, 10, 0, tzinfo=JST)
+
+# 英語の文（旧 EN_LEADS。計画6 Task 2 で gate_rules.json の text_en.what に一本化）
+EN_LEADS = {rid: get_planning_data().rules[rid].text_en["what"] for rid, _ in CATALOG
+            if get_planning_data().rules[rid].text_en}
 
 S044 = "I'd like to walk around Shishigahana Wetland alone early in the morning."
 E02 = ("I want to go to Kuwanokidai Wetland. When does the shuttle bus run and how do I book it? "
@@ -202,7 +205,7 @@ def test_render_english(data):
     assert len(lines) == 2 and all(line.startswith("Caution: ") for line in lines)
     assert lines[0].startswith("Caution: Entry to the Shishigahana Wetland") and "14:00" in lines[0]
     assert "bear bell" in lines[1] and "bear advisory is currently in effect" in lines[1]
-    assert lines[1].endswith("(Check: https://kumadas.net/)")
+    assert lines[1].endswith("(Check: Bear sighting information (Kumadas, Akita Prefecture) https://kumadas.net/)")
     assert "【注意】" not in out and "確認先" not in out
     ferry = render_caveats(required_caveats(E04, "", OCT, data), lang=EN)
     assert "about 3 hours" in ferry and "sakata" in ferry
