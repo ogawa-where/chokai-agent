@@ -291,6 +291,9 @@ class PlanPayload(BaseModel):
     )
     plan_state: PlanState
     can_undo: bool = Field(default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる。§4.3）")
+    snapshot_id: int | None = Field(
+        default=None, description="このプランを書いた snapshot の id（保存後にサーバが立てる。登録で使う：§5.1 C）"
+    )
 
 
 class PlanResponse(BaseModel):

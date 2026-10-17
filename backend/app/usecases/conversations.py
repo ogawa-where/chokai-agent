@@ -206,6 +206,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     """snapshot を先に書き、通ってから嗜好を書く（snapshot が書けなければ嗜好も変えない）。
 
     payload.can_undo は、この行が最新になったときに元に戻せるか（§4.3）。書く前に求めて payload に立てる。
+    payload.snapshot_id は書いた後に立てる（保存した payload には入らない：行の id は書くまで決まらない）。
     """
     payload.can_undo = await _can_undo_after(repos, conversation_id, trigger, undo_of)
     prefs, conv_state = split_state(payload.plan_state)
@@ -217,6 +218,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
         trigger,
         undo_of,
     )
+    payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る（§5.1 C）
     await repos.set_preferences(user_id, prefs)
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
     return snap
