@@ -73,6 +73,26 @@ services:
       # 27B AWQ のロードに数分かかる。この間の失敗は unhealthy 扱いにしない
       start_period: 600s
 
+  # --- DB（実地実験の登録・保存・マイプラン。ホストからは 127.0.0.1:5433） ---
+  postgres:
+    image: postgres:16
+    container_name: chokai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chokai
+      POSTGRES_PASSWORD: chokai
+      POSTGRES_DB: chokai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chokai -d chokai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
   # --- API（FastAPI + LangGraph。埋め込みは CPU） ----------------------------
   backend:
     build:
@@ -87,6 +107,8 @@ services:
     depends_on:
       vllm:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
     volumes:
       - ./chokai_knowledge:/knowledge:ro
       # ホストで構築済みのインデックスキャッシュを再利用する（初回も約10秒で起動）。
@@ -97,6 +119,7 @@ services:
       - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/hf-cache:ro
     environment:
       VLLM_BASE_URL: http://vllm:8000/v1
+      DATABASE_URL: postgresql+asyncpg://chokai:chokai@postgres:5432/chokai
       EMBED_DEVICE: cpu
       KNOWLEDGE_DIR: /knowledge
       # 計画エンジンのデータ（21編 §7.5。既定はリポジトリ直下の chokai_knowledge/data でコンテナに無い）
@@ -145,3 +168,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+volumes:
+  pgdata:
