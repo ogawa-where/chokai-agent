@@ -848,8 +848,14 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
 # 英語（設計書 2026-10-18 §4.4）は大文字小文字を問わず語の境界で当てる。"Is tomorrow sunny?" は提案ではない
 _DATE_PROPOSAL = re.compile(
     r"どう|変更|に(?:する|して|しよ|した|変え|かえ|でき|ずら)|で(?:お願い|いい|いけ|組)|でも(?:いい|いけ|大丈夫)|がいい"
-    r"|(?i:\b(?:how\s+about|what\s+about|can\s+we\s+change|change\s+(?:it\s+)?to|let'?s\s+make\s+it|let'?s\s+do"
-    r"|instead|is\b.*\b(?:ok|okay)|would\b.*\bwork|switch\s+to|move\s+(?:it\s+)?to|make\s+it|rather)\b)"
+    r"|(?i:\b(?:how\s+about|what\s+about|can\s+we\s+change|change\s+(?:it\s+)?to|let['’]?s\s+make\s+it"
+    r"|let['’]?s\s+do|instead|switch\s+to|move\s+(?:it\s+)?to|make\s+it)\b)"
+)
+# 範囲の合図（is … ok / would … work / 'd rather …）は日付の語句がその範囲の中にあるときだけ（§4.4）。
+# "Is it OK to bring a dog tomorrow?" "Will it rain rather than snow tomorrow?" は提案ではない
+_DATE_SPAN_PROPOSAL_EN = (
+    r"\bis\s+{p}\s+(?:ok|okay)\b|\bwould\s+{p}\s+work\b"
+    r"|(?:['’]d|\bwould)\s+rather\s+(?!not\b|than\b)(?:[a-z]+\s+){{0,2}}?{p}\b"
 )
 # 日付の語句だけの問い（「日曜日は？」「明日なら？」）も日付の提案
 _BARE_DATE_TAIL = re.compile(r"日?(?:は|なら|では|だと|だったら)?")  # 「日曜」の後ろの「日」も許す
@@ -877,6 +883,9 @@ def _proposes_date(user_text: str, today: Date) -> bool:
         return False
     if _DATE_PROPOSAL.search(raw):
         return True
+    for phrase, _ in phrases:
+        if re.search(_DATE_SPAN_PROPOSAL_EN.format(p=re.escape(phrase)), raw):
+            return True
     rest_raw = raw
     for phrase, _ in phrases:
         rest_raw = rest_raw.replace(phrase, "", 1)
