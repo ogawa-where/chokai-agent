@@ -223,3 +223,30 @@ def test_fix_round_1_hyphenated_period():
     expected = find_period("10月中旬", today)
     assert actual is not None and expected is not None
     assert (actual.start, actual.end) == (expected.start, expected.end)
+
+
+@pytest.mark.parametrize("text", [
+    "We're 3 people", "2 adults", "route 7", "it costs 2000 yen", "in 2 hours",
+    "I may go", "I sat down", "march", "in may", "the sun", "Wed",
+    "from 2 adults", "at 7 people", "2.5 hours", "I know", "snow", "afternoon",
+    "I want to relax in the sun. Please make a plan.", "relax in the sun.",
+    "We sat, then left", "We want to hike 1 to 2 hours", "1 to 2 hours",
+    "2 to 3 hours", "between 2 and 3 hours", "we have 2 to 4 people", "2 to 4 people",
+    "early evening", "early night", "not too early please", "no need to start early",
+    "too early", "a.m. 9", "around 10", "9-5",
+])
+def test_english_must_not_be_dates_or_times(text):
+    """数え名詞・通常の散文を日付や時刻にしない（設計書 2026-10-18 §2・§4.1・§4.2）。"""
+    from app.usecases.planning.dates import find_date_phrases, parse_time_text
+
+    assert find_date_phrases(text, SUN) == []
+    assert parse_date_text(text, SUN) is None
+    assert parse_time_text(text, sun_times(SUN)) is None
+
+
+@pytest.mark.parametrize("text", ["25/10", "13/10", "2026-10-05", "25 Oct"])
+def test_final_review_numeric_datetime_markers(text):
+    """数値の日付表記にも未解決時の案内を用意する（設計書 2026-10-18 §4.6）。"""
+    from app.usecases.planning.dates import looks_like_datetime
+
+    assert looks_like_datetime(text)

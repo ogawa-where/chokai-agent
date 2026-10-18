@@ -744,7 +744,7 @@ export function ChatScreen({
               style={{ fontSize: "14px" }}
               data-testid="chat-plan-notes"
             >
-              {plan.notes.join("　")}
+              {plan.notes.join(lang === "en" ? " " : "　")}
             </p>
           )
         )}

@@ -856,9 +856,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
     if payload.status in ("need_date", "day_over"):
         apply_period_chips(payload, turn.user_text, args.date_text, now.date(), lang)
-    # 期間の注記を組んだあとで、警告・案内の順に足す（設計書 2026-10-18 §4.6）。
+    # 警告・エンジンの問い・案内の順にし、問いの重複を画面で隠せるようにする（設計書 2026-10-18 §4.6）。
     extra_notes = [*applied.warnings, *applied.hints]
-    payload.notes = [*extra_notes, *[n for n in payload.notes if n not in extra_notes]]
+    payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
 
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
@@ -1349,20 +1349,22 @@ _OTHER_DAY_CUE = re.compile(
 )
 _ADDITIVE_CUE = re.compile(
     r"(?:日|の|分|プラン)も(?:作|つく|組|くん|考|欲し|ほし|お願い|見たい|出し)|もう(?:一|1)つ"
-    r"|(?i:\b(?:also|as\s+well|too|another\s+plan|one\s+more\s+plan)\b)"
+    r"|(?i:\b(?:also|as\s+well|another\s+plan|one\s+more\s+plan)\b|\btoo\b(?=\s*[.!?,;:]*\s*$))"
 )
 
 
 def wants_another_plan(user_text: str, date_changed: bool) -> bool:
     """表示中のプランに加えて別の日のプランを求める発話か（§5.3 の「新しい相談」。単純な規則）。
 
+    英語の too は文末だけ、instead は追加より日付変更を優先する（設計書 2026-10-18 §4.4）。
     date_changed は date_text が表示中のプランと別の日に解けたか。合図の無い日付の変更（「やっぱり明日に
     する」「10月25日はどう？」）は False（条件の変更として組み直す）。
     """
     t = normalize(user_text)
     raw = unicodedata.normalize("NFKC", user_text or "")  # 英語の語の境界（空白）を残した文
     return (bool(_OTHER_DAY_CUE.search(t) or _OTHER_DAY_CUE.search(raw))
-            or (date_changed and bool(_ADDITIVE_CUE.search(t) or _ADDITIVE_CUE.search(raw))))
+            or (date_changed and not re.search(r"\binstead\b", raw, re.I)
+                and bool(_ADDITIVE_CUE.search(t) or _ADDITIVE_CUE.search(raw))))
 
 
 def asks_about_shown_plan(user_text: str, today: Date) -> bool:
