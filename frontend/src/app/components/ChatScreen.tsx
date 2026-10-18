@@ -19,6 +19,9 @@
 // 「ログアウト」は ID のボタン（44px）で開く小さなメニューへ移した（390px 幅に収めるため）。
 // 「このプランを登録」は今のプランの plan.snapshot_id を POST /plans/saved へ送る（/plan・/chat・
 // 会話の読み込みのどれもサーバが plan に snapshot_id を載せる。計画3 最終レビュー M1）。
+// 英語（spec §7・計画6 Task 5）: 固定の文は lib/i18n の t。UserMenu の中に JA | EN（44px）を置き、
+// 押したら PUT /auth/lang → 画面の言語を替え、会話の末尾に「次に組むプランから英語になります」の
+// 1行を出す。表示中のプラン・会話の文（payload）は組んだときの言語のまま（Review Focus 5）。
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
 
@@ -38,7 +41,8 @@ import type {
   DonePayload,
   FinishReason,
 } from "../lib/chat-stream";
-import { AuthError, type User } from "../lib/auth";
+import { AuthError, setLangApi, type User } from "../lib/auth";
+import { t, useLang, type Lang, type TKey } from "../lib/i18n";
 import {
   createConversation,
   getLatestConversation,
@@ -62,7 +66,6 @@ import {
 } from "./PlanPanel";
 import { ToolTrace, type ToolTraceEntry } from "./ToolTrace";
 
-export const APP_NAME = "鳥海国定公園 体験ガイドAI";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -114,22 +117,12 @@ interface ChatScreenProps {
 // 最初の一言のきっかけ。押すとそのまま送信する（自由文入力の代替であって、
 // 選択肢ではない ＝ 会話の主役は入力バー）。44問評価セットの型A/型B/型D から採り、
 // 手動確認の入口も兼ねる。
-const STARTERS = [
-  "丸池様ってどんなところ？",
-  "祓川ヒュッテは予約が要りますか？",
-  "8月に子どもと歩ける湿原はありますか？",
-  "鳥海山の登山口はどこにありますか？",
-];
+const STARTERS: TKey[] = ["chat.starter1", "chat.starter2", "chat.starter3", "chat.starter4"];
 
 /** 固定ヘッダー（56px）の下へ発話をアンカーするための上端余白。 */
 const TOP_OFFSET = CHAT_ANCHOR_TOP_OFFSET;
 
-const ERROR_FALLBACK = "通信エラーが発生しました。もう一度お試しください。";
-const EMPTY_ANSWER = "回答を取得できませんでした。もう一度お試しください。";
-const BUDGET_NOTE = "検索の上限に達したため、ここまでに確認できた範囲で回答しています。";
-const REVISED_NOTE = "表現を確認して一部を直しました";
 const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
-const LOAD_FAILED = "前回の会話を読み込めませんでした";
 
 /** 保存された会話を画面のメッセージ列に戻す。 */
 function restoredMessages(detail: ConversationDetail): ChatMessage[] {
@@ -152,6 +145,9 @@ export function ChatScreen({
   savePlan = defaultSavePlan,
   newConversation = createConversation,
 }: ChatScreenProps) {
+  const { t, lang, setLang } = useLang();
+  // 言語を切り替えた直後の1行（切り替え先の言語。Review Focus 5）。
+  const [langNote, setLangNote] = useState<Lang | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(null);
   // 最新の会話の読み込み。読み終えるまで入力欄・スターターは押せない（読み込みと
@@ -402,7 +398,7 @@ export function ChatScreen({
         ...m,
         {
           role: "assistant",
-          text: answerRef.current || EMPTY_ANSWER,
+          text: answerRef.current || t("chat.empty_answer"),
           toolTrace: toolTraceRef.current,
           citations: done.citations ?? [],
           finishReason: done.finish_reason,
@@ -424,7 +420,7 @@ export function ChatScreen({
         ...m,
         {
           role: "assistant",
-          text: e instanceof Error && e.message ? e.message : ERROR_FALLBACK,
+          text: e instanceof Error && e.message ? e.message : t("chat.error"),
           toolTrace: toolTraceRef.current,
           failed: true,
           hasPlan: planThisTurnRef.current,
@@ -496,7 +492,7 @@ export function ChatScreen({
       setOverlayOpen(false);
     } catch (e) {
       if (e instanceof AuthError) onAuthError?.();
-      else setMessages((m) => [...m, { role: "assistant", text: ERROR_FALLBACK, failed: true }]);
+      else setMessages((m) => [...m, { role: "assistant", text: t("chat.error"), failed: true }]);
     }
   };
   const plan = planner.plan;
@@ -578,8 +574,8 @@ export function ChatScreen({
           void submit(input);
         }}
         disabled={inputLocked}
-        placeholder="鳥海国定公園について質問する"
-        aria-label="鳥海国定公園について質問する"
+        placeholder={t("chat.placeholder")}
+        aria-label={t("chat.placeholder")}
         data-testid="chat-input"
         className="composer-input disabled:opacity-60"
         style={{ fontSize: "15px", lineHeight: 1.6 }}
@@ -589,7 +585,7 @@ export function ChatScreen({
         <button
           onClick={() => void submit(input)}
           disabled={inputLocked || input.trim().length === 0}
-          aria-label="送信"
+          aria-label={t("chat.send")}
           data-testid="chat-send"
           className="composer-button bg-surface-dark text-on-dark disabled:opacity-30"
         >
@@ -602,22 +598,20 @@ export function ChatScreen({
   const greetingBlock = (
     <>
       <h1 className="text-foreground" style={{ fontSize: "26px" }}>
-        {APP_NAME}
+        {t("app.name")}
       </h1>
       <p
-        className="mt-3 text-muted-foreground leading-relaxed"
+        className="mt-3 text-muted-foreground leading-relaxed whitespace-pre-line"
         style={{ fontSize: "14px" }}
       >
-        鳥海国定公園の見どころ・登山・湿原・湧水・アクセスについて
-        <br />
-        ナレッジをもとにお答えします
+        {t("chat.greeting")}
       </p>
     </>
   );
 
   const startersBlock = (
     <div className="mt-8 flex flex-col gap-2 w-full">
-      {STARTERS.map((s) => (
+      {STARTERS.map((key) => t(key)).map((s) => (
         <button
           key={s}
           onClick={() => void submit(s)}
@@ -635,7 +629,7 @@ export function ChatScreen({
   const loadFailedBlock = (
     <div className="flex flex-col items-center gap-3" data-testid="chat-load-failed">
       <p role="alert" className="text-muted-foreground" style={{ fontSize: "14px" }}>
-        {LOAD_FAILED}
+        {t("chat.load_failed")}
       </p>
       <button
         type="button"
@@ -646,7 +640,7 @@ export function ChatScreen({
         className="rounded-full border border-border bg-card text-foreground px-4 py-2"
         style={{ fontSize: "14px" }}
       >
-        再読み込み
+        {t("chat.reload")}
       </button>
     </div>
   );
@@ -730,7 +724,7 @@ export function ChatScreen({
                 onClick={() => setPanelOpen(true)}
               >
                 <MapIcon size={13} aria-hidden />
-                プランを開く
+                {t("chat.open_plan")}
               </button>
             )}
           </>
@@ -763,11 +757,18 @@ export function ChatScreen({
             onClick={handleUndo}
             disabled={planControls.busy}
           >
-            元に戻す
+            {t("plan.undo")}
           </button>
         )}
       </div>
     ) : null;
+
+  // JA | EN（UserMenu）。PUT /auth/lang が通ったら画面の言語を替え、1行を出す。
+  const changeLang = async (next: Lang) => {
+    await setLangApi(next);
+    setLang(next);
+    setLangNote(next);
+  };
 
   return (
     // 高さは h-full で確定させる（min-h-full だと内容で伸び、flex-1 の
@@ -779,8 +780,8 @@ export function ChatScreen({
         data-testid="chat-screen"
       >
         <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center max-sm:justify-start max-sm:px-4 bg-background/95 backdrop-blur">
-          <span className="text-foreground" style={{ fontSize: "14px" }}>
-            {APP_NAME}
+          <span className="truncate text-foreground" style={{ fontSize: "14px" }}>
+            {t("app.name_short")}
           </span>
           <div
             className="absolute right-4 flex items-center gap-3 max-sm:gap-1"
@@ -794,7 +795,7 @@ export function ChatScreen({
                 className="min-h-[44px] px-2 text-foreground underline underline-offset-4"
                 style={{ fontSize: "13px" }}
               >
-                マイプラン
+                {t("chat.my_plans")}
               </button>
             )}
             {desktop && planReady && !panelOpen && (
@@ -805,11 +806,18 @@ export function ChatScreen({
                 data-testid="plan-reopen"
               >
                 <MapIcon size={13} aria-hidden />
-                プランを表示
+                {t("chat.show_plan")}
               </button>
             )}
             {/* 右端に ID のボタン。押すと名前・ID・「ログアウト」のメニュー（spec §3.3）。 */}
-            {user && <UserMenu user={user} onLogout={onLogout} />}
+            {user && (
+              <UserMenu
+                user={user}
+                onLogout={onLogout}
+                lang={lang}
+                onChangeLang={changeLang}
+              />
+            )}
           </div>
         </header>
 
@@ -861,7 +869,7 @@ export function ChatScreen({
                           className="self-center text-center text-muted-foreground px-3"
                           style={{ fontSize: "12px", lineHeight: 1.6 }}
                         >
-                          {m.text.replace(/^（|）$/g, "")}
+                          {m.text.replace(/^[（(]|[）)]$/g, "")}
                         </p>
                       ) : (
                         <div
@@ -887,7 +895,7 @@ export function ChatScreen({
                           className="text-muted-foreground"
                           style={{ fontSize: "11px" }}
                         >
-                          {REVISED_NOTE}
+                          {t("chat.revised")}
                         </p>
                       )}
                       {m.finishReason === "budget" && (
@@ -896,7 +904,7 @@ export function ChatScreen({
                           className="text-muted-foreground"
                           style={{ fontSize: "12px" }}
                         >
-                          {BUDGET_NOTE}
+                          {t("chat.budget")}
                         </p>
                       )}
                       {m.citations && m.citations.length > 0 && (
@@ -928,8 +936,18 @@ export function ChatScreen({
                       data-testid="chat-thinking"
                     >
                       <ThinkingDots />
-                      考えています…
+                      {t("chat.thinking")}
                     </div>
+                  )}
+                  {langNote && (
+                    <p
+                      data-testid="chat-lang-note"
+                      role="status"
+                      className="self-center text-center text-muted-foreground px-3"
+                      style={{ fontSize: "12px", lineHeight: 1.6 }}
+                    >
+                      {t(langNote === "en" ? "lang.note.en" : "lang.note.ja")}
+                    </p>
                   )}
                   <div ref={bottomRef} data-testid="chat-tail-marker">
                     {hasSubmittedRef.current && (
@@ -959,7 +977,7 @@ export function ChatScreen({
                       behavior: "smooth",
                     })
                   }
-                  aria-label="最下部へ移動"
+                  aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
                   className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md"
                 >
@@ -972,7 +990,7 @@ export function ChatScreen({
                     className="text-muted-foreground text-center pb-1.5"
                     style={{ fontSize: "11px" }}
                   >
-                    この回答はナレッジベースに基づく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。
+                    {t("chat.disclaimer")}
                   </p>
                 )}
                 {composerBox}
@@ -1008,11 +1026,24 @@ export function ChatScreen({
 }
 
 /**
- * 右上の ID のボタンと小さなメニュー（名前・ID・「ログアウト」）。390px 幅では「マイプラン」と
+ * 右上の ID のボタンと小さなメニュー（名前・ID・JA | EN・「ログアウト」）。390px 幅では「マイプラン」と
  * 名前・ID・ログアウトを横に並べきれないので、ID だけを見せてメニューに畳む（計画3 Task 3）。
+ * 言語の切り替えもここ（ヘッダーを 390px に収めたまま。計画6 Task 5）。
  */
-function UserMenu({ user, onLogout }: { user: User; onLogout?: () => void }) {
+function UserMenu({
+  user,
+  onLogout,
+  lang,
+  onChangeLang,
+}: {
+  user: User;
+  onLogout?: () => void;
+  lang: Lang;
+  onChangeLang: (lang: Lang) => Promise<void>;
+}) {
   const [open, setOpen] = useState(false);
+  const [langBusy, setLangBusy] = useState(false);
+  const [langFailed, setLangFailed] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -1046,7 +1077,7 @@ function UserMenu({ user, onLogout }: { user: User; onLogout?: () => void }) {
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={`アカウント（${user.login_id}）`}
+        aria-label={t("chat.account", { id: user.login_id })}
         data-testid="chat-user-menu"
         onClick={() => setOpen((v) => !v)}
       >
@@ -1063,9 +1094,56 @@ function UserMenu({ user, onLogout }: { user: User; onLogout?: () => void }) {
               {user.display_name}
             </span>
             <span style={{ fontSize: "12px" }}>
-              ログイン ID <span className="font-mono">{user.login_id}</span>
+              {t("chat.login_id")} <span className="font-mono">{user.login_id}</span>
             </span>
           </div>
+          <div
+            role="group"
+            aria-label={t("chat.language")}
+            className="mt-2 flex items-center gap-1"
+            data-testid="chat-lang-switch"
+          >
+            {(["ja", "en"] as const).map((l, i) => (
+              <span key={l} className="contents">
+                {i > 0 && (
+                  <span aria-hidden className="text-muted-foreground">
+                    |
+                  </span>
+                )}
+                <button
+                  type="button"
+                  aria-pressed={lang === l}
+                  disabled={langBusy}
+                  onClick={() => {
+                    if (lang === l) return;
+                    setLangBusy(true);
+                    setLangFailed(false);
+                    onChangeLang(l).then(
+                      () => setLangBusy(false),
+                      () => {
+                        setLangBusy(false);
+                        setLangFailed(true);
+                      },
+                    );
+                  }}
+                  className={
+                    "flex-1 rounded-full disabled:opacity-60 " +
+                    (lang === l
+                      ? "bg-surface-dark text-on-dark"
+                      : "border border-border text-foreground")
+                  }
+                  style={{ fontSize: "13px", minHeight: "44px" }}
+                >
+                  {l.toUpperCase()}
+                </button>
+              </span>
+            ))}
+          </div>
+          {langFailed && (
+            <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "12px" }}>
+              {t("chat.lang_failed")}
+            </p>
+          )}
           {onLogout && (
             <button
               type="button"
@@ -1076,7 +1154,7 @@ function UserMenu({ user, onLogout }: { user: User; onLogout?: () => void }) {
               className="mt-2 min-h-[44px] w-full rounded-full border border-border text-foreground"
               style={{ fontSize: "13px" }}
             >
-              ログアウト
+              {t("chat.logout")}
             </button>
           )}
         </div>

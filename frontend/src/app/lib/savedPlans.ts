@@ -5,7 +5,7 @@
 // 一覧・1件・削除も Cookie のセッションで本人の分だけ。応答の形は
 // backend/app/schemas/saved_plans.py が正。401 は AuthError（呼び出し側がログインへ戻す）。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
-import { AuthError, UNAVAILABLE_MESSAGE } from "./auth";
+import { AuthError, unavailableMessage } from "./auth";
 import type { PlanPayload } from "./plan";
 
 export interface SavedSummary {
@@ -53,7 +53,7 @@ async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: u
     });
   } catch (cause) {
     // 通信断・TimeoutError・AbortError はどれも status 0。
-    throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
+    throw new ApiError(0, cause, unavailableMessage());
   }
   if (resp.status === 401) throw new AuthError();
   if (resp.status === 204) return undefined as T;
@@ -62,7 +62,7 @@ async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: u
     text = await resp.text();
   } catch (cause) {
     // 本文の途中でタイムアウトした場合も同じ扱い。
-    throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
+    throw new ApiError(0, cause, unavailableMessage());
   }
   const payload: unknown = text ? safeJson(text) : undefined;
   if (!resp.ok)

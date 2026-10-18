@@ -545,3 +545,40 @@ def test_validate_data_tool_catches_a_dropped_number(tmp_path, monkeypatch, caps
     assert mod.main() == 1
     out = capsys.readouterr().out
     assert "GATE-DAY-5" in out and "14" in out
+
+
+# --- 関心タグの英語名（計画6 Task 5。オンボーディングのチップを英語で出す） ---
+
+
+def test_interest_tags_have_english_labels_matching_the_dictionary():
+    """label_en は全タグに非空で、文の中で使う辞書の tag.<id>（小文字始まり）と同じ語。"""
+    from app.usecases.i18n import t
+
+    for tag in _raw("interest_tags.json")["tags"]:
+        en = tag.get("label_en", "")
+        assert en.strip(), tag["id"]
+        assert en[0].lower() + en[1:] == t(f"tag.{tag['id']}", "en"), tag["id"]
+
+
+def _drop_tag_label_en(dst, tag_id="snow"):
+    p = dst / "interest_tags.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    next(x for x in data["tags"] if x["id"] == tag_id)["label_en"] = " "
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def test_startup_check_fails_on_empty_tag_label_en(tmp_path):
+    dst = _copy_data(tmp_path)
+    _drop_tag_label_en(dst)
+    with pytest.raises(DataIntegrityError, match=r"interest_tags snow: label_en"):
+        load_planning_data(dst)
+
+
+def test_validate_data_tool_catches_empty_tag_label_en(tmp_path, monkeypatch, capsys):
+    mod = _validator()
+    dst = _copy_data(tmp_path)
+    _drop_tag_label_en(dst)
+    monkeypatch.setattr(mod, "DATA", dst)
+    monkeypatch.setattr("sys.argv", ["validate_data.py", "--today", "2026-10-12"])
+    assert mod.main() == 1
+    assert "interest_tags snow: label_en" in capsys.readouterr().out

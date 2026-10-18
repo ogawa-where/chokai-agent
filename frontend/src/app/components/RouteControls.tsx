@@ -10,27 +10,31 @@
 // 取れなければサーバの1行（通信の失敗は「経路を取得できませんでした」）で、地図は直線のまま。
 // 「線は目安です」は地図の下の MAP_CAPTION にあるので、ここでは移動時間の注記だけ。
 // マイプラン（読み取り専用）でも使う（会話と snapshot の id は登録の行から）。
+// 英語（計画6 Task 5）: 文は lib/i18n の辞書（「出発」→ "Start"、「車 約N分」→ "approx. N min by car"）。
+// 道の駅の select と「この道の駅から出す」は 400px 未満で2行に分ける（英語のボタンが長く、候補名が切れる）。
 import { Loader2 } from "lucide-react";
 
+import { t, useLang } from "../lib/i18n";
 import type { RouteSearch } from "../lib/useRouteSearch";
 
 /** 地図の上のボタン群と、選んでいる間の案内。 */
 export function RouteControls({ route }: { route: RouteSearch }) {
+  const { t } = useLang();
   if (!route.enabled) return null;
   const { busy } = route;
   return (
     <div className="route-controls" data-testid="route-controls">
       <span className="route-controls-label" aria-hidden>
-        ルートを出す
+        {t("route.title")}
       </span>
-      <div role="group" aria-label="ルートを出す" className="route-buttons">
+      <div role="group" aria-label={t("route.title")} className="route-buttons">
         <button
           type="button"
           className="route-button"
           onClick={route.fromHere}
           disabled={busy}
         >
-          現在地から
+          {t("route.here")}
         </button>
         <button
           type="button"
@@ -39,7 +43,7 @@ export function RouteControls({ route }: { route: RouteSearch }) {
           disabled={busy}
           aria-pressed={route.picking}
         >
-          地図をタップして選ぶ
+          {t("route.tap")}
         </button>
         <button
           type="button"
@@ -47,17 +51,17 @@ export function RouteControls({ route }: { route: RouteSearch }) {
           onClick={route.fromStation}
           disabled={busy}
         >
-          道の駅から
+          {t("route.station")}
         </button>
       </div>
       {route.stationId && route.origins && (
         <div className="route-station mt-1.5 flex flex-wrap items-center gap-2">
-          <label className="flex min-w-0 flex-1 items-center gap-2">
+          <label className="flex min-w-0 flex-1 items-center gap-2 max-[400px]:basis-full">
             <span className="text-muted-foreground" style={{ fontSize: "12px" }}>
-              出発点
+              {t("route.origin")}
             </span>
             <select
-              aria-label="出発点"
+              aria-label={t("route.origin")}
               value={route.stationId}
               disabled={busy}
               onChange={(e) => route.chooseStation(e.target.value)}
@@ -75,14 +79,14 @@ export function RouteControls({ route }: { route: RouteSearch }) {
             onClick={route.confirmStation}
             disabled={busy}
           >
-            この道の駅から出す
+            {t("route.confirm_station")}
           </button>
         </div>
       )}
       {busy && (
         <p className="route-line flex items-center gap-1.5 text-muted-foreground" role="status">
           <Loader2 size={14} className="animate-spin" aria-hidden />
-          {route.locating ? "現在地を確かめています…" : "道順を出しています…"}
+          {route.locating ? t("route.locating") : t("route.loading")}
         </p>
       )}
       {route.picking && route.hint && (
@@ -101,27 +105,28 @@ export function RouteControls({ route }: { route: RouteSearch }) {
 
 /** 区間の端の呼び名（0 は出発点、1以降はカードの番号の丸数字）。 */
 function stopName(no: number): string {
-  if (no === 0) return "出発";
+  if (no === 0) return t("route.start");
   return no >= 1 && no <= 20 ? String.fromCharCode(0x2460 + no - 1) : String(no);
 }
 
 /** 道順が出たときの区間の一覧と注記（§6.3）。地図の上のラベルの全文はここ。 */
 export function RouteNotes({ route }: { route: RouteSearch }) {
+  const { t } = useLang();
   if (route.legs.length === 0) return null;
   return (
     <div className="route-notes" data-testid="route-notes">
-      <ol aria-label="区間ごとの移動時間">
+      <ol aria-label={t("route.legs")}>
         {route.legs.map((l) => (
           <li key={`${l.from_no}-${l.to_no}`}>
             {stopName(l.from_no)} → {stopName(l.to_no)}{" "}
             <span className="text-foreground">
-              車 約{Math.round(l.duration_s / 60)}分（渋滞・規制は含みません）
+              {t("route.leg_full", { min: Math.round(l.duration_s / 60) })}
             </span>
           </li>
         ))}
       </ol>
       <ul className="mt-1">
-        <li>※ 移動時間はプランの時間に含めていません</li>
+        <li>※ {t("route.not_in_plan")}</li>
       </ul>
     </div>
   );

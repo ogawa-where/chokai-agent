@@ -24,7 +24,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("INTEREST_TAGS", () => {
   it("interest_tags.json と同じ id・表記・順", () => {
     expect(INTEREST_TAGS).toEqual(
-      tagsFixture.tags.map((t) => ({ id: t.id, label: t.label_ja })),
+      tagsFixture.tags.map((t) => ({ id: t.id, label: t.label_ja, label_en: t.label_en })),
     );
   });
 });

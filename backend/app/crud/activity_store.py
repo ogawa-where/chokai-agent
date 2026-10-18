@@ -275,6 +275,16 @@ def text_en_errors(r: dict[str, Any]) -> list[str]:
     return errs
 
 
+def interest_tag_errors(tags: dict[str, Any]) -> list[str]:
+    """関心タグの表示名の検査（計画6 Task 5）：label_ja と label_en（画面のチップ）が非空。"""
+    return [
+        f"interest_tags {tag.get('id')}: {k} が空"
+        for tag in tags.get("tags", [])
+        for k in ("label_ja", "label_en")
+        if not (isinstance(tag.get(k), str) and tag[k].strip())
+    ]
+
+
 def load_planning_data(data_dir: Path) -> PlanningData:
     """全ファイルを読み、検査してから返す。検査に落ちたら DataIntegrityError。"""
     acts_raw = _read(data_dir / "activities_seed.json")["activities"]
@@ -330,6 +340,7 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             if lid not in links:
                 errors.append(f"gate_rules {r['id']}: 確認先 {lid} が check_links に無い")
 
+    errors.extend(interest_tag_errors(tags))
     tag_labels = {t["id"]: t["label_ja"] for t in tags["tags"]}
     tag_of = tags["activities"]
 

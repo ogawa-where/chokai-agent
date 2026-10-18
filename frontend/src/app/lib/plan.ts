@@ -5,6 +5,7 @@
 // 文言（注意・理由・変化の1行）はサーバの定型文をそのまま出す。ここで言い換えない。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";
+import { getLang, t, type Lang, type TKey } from "./i18n";
 
 export type CondStatus = "confirmed" | "inferred" | "default" | "unknown";
 export type Youngest =
@@ -22,19 +23,24 @@ export type InterestTag =
 
 /**
  * 関心8種のチップ（オンボーディング、spec §3.2）。chokai_knowledge/data/interest_tags.json の
- * tags[].id・label_ja と同じ順・同じ表記（バックエンドの tag_labels と一致させる。
- * test/onboarding.test.tsx が fixtures の写しと比べる）。
+ * tags[].id・label_ja・label_en と同じ順・同じ表記（バックエンドの tag_labels と一致させる。
+ * test/onboarding.test.tsx が fixtures の写しと比べる）。チップは今の言語の方を出す（計画6 Task 5）。
  */
-export const INTEREST_TAGS: { id: InterestTag; label: string }[] = [
-  { id: "mountain", label: "山歩き・登山" },
-  { id: "wetland_forest", label: "湿原・森・花" },
-  { id: "water", label: "滝・湧水・海" },
-  { id: "faith_history", label: "歴史・信仰・祭り" },
-  { id: "food", label: "食・酒・牧場" },
-  { id: "onsen", label: "温泉・ひと休み" },
-  { id: "snow", label: "雪あそび" },
-  { id: "drive_cycle", label: "ドライブ・自転車" },
+export const INTEREST_TAGS: { id: InterestTag; label: string; label_en: string }[] = [
+  { id: "mountain", label: "山歩き・登山", label_en: "Hiking & climbing" },
+  { id: "wetland_forest", label: "湿原・森・花", label_en: "Wetlands, forests & flowers" },
+  { id: "water", label: "滝・湧水・海", label_en: "Waterfalls, springs & sea" },
+  { id: "faith_history", label: "歴史・信仰・祭り", label_en: "History, faith & festivals" },
+  { id: "food", label: "食・酒・牧場", label_en: "Food, sake & farms" },
+  { id: "onsen", label: "温泉・ひと休み", label_en: "Hot springs & rest" },
+  { id: "snow", label: "雪あそび", label_en: "Snow play" },
+  { id: "drive_cycle", label: "ドライブ・自転車", label_en: "Driving & cycling" },
 ];
+
+/** 関心のチップの表示名（言語つき）。 */
+export function interestLabel(tag: { label: string; label_en: string }, lang: Lang = getLang()): string {
+  return lang === "en" ? tag.label_en : tag.label;
+}
 export type SlotName = "morning" | "lunch" | "afternoon";
 export type DismissReason = "not_interested" | "too_hard" | "visited" | "none";
 export type Level = "stop" | "caution" | "check";
@@ -316,7 +322,7 @@ export async function postPlan(
     throw new ApiError(
       0,
       cause,
-      "サーバに接続できませんでした。通信環境を確認してください。",
+      t("err.network"),
     );
   }
   // 401（セッション切れ）は AuthError。usePlan はこれを投げ直し、画面がログインへ戻す。
@@ -330,29 +336,29 @@ export async function postPlan(
 
 // --- 表示の補助 ---------------------------------------------------------------
 
-export const SLOT_LABEL: Record<SlotName, string> = {
-  morning: "午前",
-  lunch: "昼",
-  afternoon: "午後",
-};
+/** 枠の見出し（午前・昼・午後）。今の言語で作る。 */
+export function slotLabel(s: SlotName): string {
+  return t(`plan.slot.${s}` as TKey);
+}
 const SLOT_ORDER: SlotName[] = ["morning", "lunch", "afternoon"];
 
-export const REMOVE_REASONS: { reason: DismissReason; label: string }[] = [
-  { reason: "not_interested", label: "興味がない" },
-  { reason: "too_hard", label: "きつそう" },
-  { reason: "visited", label: "行ったことがある" },
-  { reason: "none", label: "理由なしで外す" },
+/** 外す理由のチップ（ラベルは levelLabel と同じく描くときに t で引く）。 */
+export const REMOVE_REASONS: { reason: DismissReason; key: TKey }[] = [
+  { reason: "not_interested", key: "plan.reason.not_interested" },
+  { reason: "too_hard", key: "plan.reason.too_hard" },
+  { reason: "visited", key: "plan.reason.visited" },
+  { reason: "none", key: "plan.reason.none" },
 ];
 
-export const LEVEL_LABEL: Record<Level, string> = {
-  stop: "中止",
-  caution: "注意",
-  check: "確認",
-};
+/** 注意の3段階の札。 */
+export function levelLabel(level: Level): string {
+  return t(`plan.level.${level}` as TKey);
+}
 
-/** 地図の下に常に出す1行（18編 §4.5・21編 §8.1）。 */
-export const MAP_CAPTION =
-  "線は目安です。移動時間は含んでいません。通行止め・季節閉鎖・クマの出没は当日に確認してください";
+/** 地図の下に常に出す1行（18編 §4.5・21編 §8.1）。今の言語で作る。 */
+export function mapCaption(lang: Lang = getLang()): string {
+  return t("plan.map_caption", undefined, lang);
+}
 
 export interface SlotGroup {
   slot: SlotName;
@@ -384,9 +390,10 @@ export function groupSlots(slots: Slot[]): SlotGroup[] {
 
 function slotHeading(s: Slot): string {
   const i = SLOT_ORDER.indexOf(s.slot);
-  if (s.span <= 1 || i < 0) return SLOT_LABEL[s.slot] ?? s.slot;
+  if (i < 0) return s.slot;
+  if (s.span <= 1) return slotLabel(s.slot);
   const last = SLOT_ORDER[Math.min(SLOT_ORDER.length - 1, i + s.span - 1)];
-  return `${SLOT_LABEL[s.slot]}〜${SLOT_LABEL[last]}`;
+  return t("plan.range", { a: slotLabel(s.slot), b: slotLabel(last) });
 }
 
 /** 枠の中の「短め」の注記（同じ枠の体験から最初の1つ）。 */
@@ -394,11 +401,18 @@ export function slotFreeNote(items: Slot[]): string | null {
   return items.find((s) => s.free_note)?.free_note ?? null;
 }
 
-/** 「10月18日（日）」。日付が無ければ null。 */
+const EN_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const EN_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** 「10月18日（日）」／英語は "Sun, Oct 18"（曜日は日付から）。日付が無ければ null。 */
 export function dateLabel(plan: Pick<PlanPayload, "date" | "weekday_ja">): string | null {
   if (!plan.date) return null;
-  const [, m, d] = plan.date.split("-").map(Number);
-  return `${m}月${d}日${plan.weekday_ja ? `（${plan.weekday_ja}）` : ""}`;
+  const [y, m, d] = plan.date.split("-").map(Number);
+  if (getLang() === "en") {
+    const wd = EN_WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+    return t("plan.date", { m: EN_MONTHS[m - 1] ?? m, d, wd: t("plan.date_wd", { wd }) });
+  }
+  return t("plan.date", { m, d, wd: plan.weekday_ja ? t("plan.date_wd", { wd: plan.weekday_ja }) : "" });
 }
 
 /** 注意（stop・caution）の件数。要約カードの「注意 n件」に使う。確認（check）は数えない。 */
@@ -433,5 +447,5 @@ export function shortTime(iso?: string | null): string | null {
  */
 export function planUpdateNote(changeNote?: string | null): string | null {
   const note = changeNote?.trim();
-  return note ? `（プランを更新しました：${note}）` : null;
+  return note ? t("plan.updated_note", { note }) : null;
 }

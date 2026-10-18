@@ -4,11 +4,12 @@
 // サーバが HttpOnly Cookie に入れるので、ここでは全 fetch に credentials: "include" を付ける
 // だけで、トークンには触らない。応答の形は backend/app/schemas の auth が正。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { t, type Lang } from "./i18n";
 import type { InterestTag } from "./plan";
 
 /** 401（未ログイン・セッション切れ）。conversations.ts の NotLoggedInError はこれの別名。 */
 export class AuthError extends Error {
-  constructor(message = "ログインが必要です") {
+  constructor(message = t("err.login_required")) {
     super(message);
     this.name = "AuthError";
   }
@@ -23,8 +24,8 @@ export interface Me extends User {
   lang: string;
 }
 
-/** 5xx・通信断のときに画面へ出す1行（DB が落ちていると /auth/* は 5xx を返す）。 */
-export const UNAVAILABLE_MESSAGE = "保存先に接続できません。しばらくしてからもう一度";
+/** 5xx・通信断のときに画面へ出す1行（DB が落ちていると /auth/* は 5xx を返す）。今の言語で作る。 */
+export const unavailableMessage = (): string => t("err.unavailable");
 
 /**
  * 打ち込まれたログイン ID を整える（クライアント側だけ。サーバは完全一致で照合する）。
@@ -55,7 +56,7 @@ async function call<T>(
     });
   } catch (cause) {
     // 通信断・TimeoutError・AbortError はどれも status 0。
-    throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
+    throw new ApiError(0, cause, unavailableMessage());
   }
   if (resp.status === 401) throw new AuthError();
   let text: string;
@@ -63,7 +64,7 @@ async function call<T>(
     text = await resp.text();
   } catch (cause) {
     // 本文の途中でタイムアウトした場合も同じ扱い。
-    throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
+    throw new ApiError(0, cause, unavailableMessage());
   }
   const payload: unknown = text ? safeJson(text) : undefined;
   if (!resp.ok)
@@ -94,6 +95,11 @@ export async function setInterests(tags: InterestTag[]): Promise<void> {
   await call<unknown>("PUT", "/auth/interests", { tags });
 }
 
+/** PUT /auth/lang（計画6 Task 5）。以後に組むプランと説明文の言語。204 で本文なし。 */
+export async function setLangApi(lang: Lang): Promise<void> {
+  await call<unknown>("PUT", "/auth/lang", { lang });
+}
+
 /** GET /auth/me。ログインしていなければ（401）null。 */
 export async function me(): Promise<Me | null> {
   try {
@@ -107,7 +113,7 @@ export async function me(): Promise<Me | null> {
 /** 登録・ログインの失敗を画面の1行にする。5xx と通信断は共通の文、それ以外はサーバの detail。 */
 export function authErrorMessage(e: unknown): string {
   if (e instanceof ApiError && (e.status === 0 || e.status >= 500))
-    return UNAVAILABLE_MESSAGE;
+    return unavailableMessage();
   if (e instanceof Error) return e.message;
-  return UNAVAILABLE_MESSAGE;
+  return unavailableMessage();
 }

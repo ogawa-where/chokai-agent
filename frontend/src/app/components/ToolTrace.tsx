@@ -7,7 +7,9 @@
 //
 // ツール名→日本語ラベルの変換はここ（フロント）で行う。バックエンドが送るのは
 // name と引数という事実だけ、表示文言は UI の関心事（06編 F6）。
+// 英語（計画6 Task 5）: 見出し・件数は lib/i18n の辞書。描き直しは ToolTrace の useLang で受ける。
 import type { ToolEndPayload, ToolStartPayload } from "../lib/chat-stream";
+import { t, useLang } from "../lib/i18n";
 
 export interface ToolTraceEntry extends ToolStartPayload {
   status: "running" | "done";
@@ -26,13 +28,13 @@ function describeEntry(entry: ToolTraceEntry): { icon: string; text: string } {
   if (entry.tool === "search_knowledge") {
     const queries = entry.queries?.filter(Boolean) ?? [];
     const label = queries.length > 0 ? queries.join(" / ") : stripLabel(entry.label);
-    return { icon: "🔍", text: `ナレッジを検索中: ${label}` };
+    return { icon: "🔍", text: t("trace.search", { q: label }) };
   }
   if (entry.tool === "grep_knowledge") {
     const pattern = entry.pattern || stripLabel(entry.label);
-    return { icon: "📖", text: `原文を確認中: ${pattern}` };
+    return { icon: "📖", text: t("trace.grep", { q: pattern }) };
   }
-  return { icon: "🛠", text: entry.label || "調べています" };
+  return { icon: "🛠", text: entry.label || t("trace.other") };
 }
 
 /** バックエンドの label は「ナレッジを検索中: …」の完成形。前置きだけ剥がして再利用する。 */
@@ -45,10 +47,10 @@ function stripLabel(label: string): string {
 function summarizeResult(entry: ToolTraceEntry): string | null {
   const r = entry.result;
   if (!r) return null;
-  if (r.no_hit) return "該当なし";
+  if (r.no_hit) return t("trace.no_hit");
   const count =
     entry.tool === "grep_knowledge" ? (r.total_matches ?? r.hit_count) : r.hit_count;
-  return `${count}件`;
+  return t("trace.count", { n: count });
 }
 
 /** grep のエイリアス展開（例: 別称「滝ノ小屋」→「滝の小屋」で再検索）。 */
@@ -58,7 +60,7 @@ function expansionNote(entry: ToolTraceEntry): string | null {
   const from = expanded["入力"] ?? Object.values(expanded)[0];
   const to = expanded["展開"] ?? Object.values(expanded)[1];
   if (!from || !to) return null;
-  return `別称「${from}」→「${to}」で再検索`;
+  return t("trace.alias", { from, to });
 }
 
 function ToolTraceRow({ entry }: { entry: ToolTraceEntry }) {
@@ -77,7 +79,7 @@ function ToolTraceRow({ entry }: { entry: ToolTraceEntry }) {
       </span>
       <span className="min-w-0 flex-1 break-words">
         {text}
-        {note && <span className="ml-1 text-muted-soft">（{note}）</span>}
+        {note && <span className="ml-1 text-muted-soft">{t("paren", { x: note })}</span>}
       </span>
       {result && (
         <span data-testid="tool-trace-result" className="shrink-0 text-muted-soft">
@@ -89,6 +91,7 @@ function ToolTraceRow({ entry }: { entry: ToolTraceEntry }) {
 }
 
 export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
+  useLang(); // 言語が変わったら描き直す（行の文はモジュールの t で作る）
   if (entries.length === 0) return null;
 
   const rows = (
@@ -113,7 +116,7 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   return (
     <details data-testid="chat-tool-trace" className={className} style={style}>
       <summary className="cursor-pointer select-none">
-        {entries.length}回調べました
+        {t("trace.summary", { n: entries.length })}
       </summary>
       <div className="mt-1">{rows}</div>
     </details>

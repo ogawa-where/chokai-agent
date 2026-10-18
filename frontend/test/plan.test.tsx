@@ -22,7 +22,7 @@ import { sendChatStream } from "../src/app/lib/chat-stream";
 import { AuthError } from "../src/app/lib/auth";
 import type { ConversationDetail } from "../src/app/lib/conversations";
 import {
-  MAP_CAPTION,
+  mapCaption,
   groupSlots,
   postPlan,
   type PlanAction,
@@ -324,7 +324,7 @@ describe("PlanPanel（パソコン）", () => {
         .getAllByTestId("plan-slot-card")
         .map((c) => c.getAttribute("data-no")),
     ).toEqual(["3", "4"]);
-    expect(screen.getByTestId("plan-map-caption")).toHaveTextContent(MAP_CAPTION);
+    expect(screen.getByTestId("plan-map-caption")).toHaveTextContent(mapCaption());
     // 地図と重なる注記は notes に重ねて出さない
     expect(screen.queryByTestId("plan-notes")).toBeNull();
     // 折りたたみ
@@ -696,7 +696,7 @@ describe("会話の画面とプラン", () => {
     fireEvent.click(tabs[1]);
     expect(await within(overlay).findByTestId("plan-map")).toBeInTheDocument();
     expect(within(overlay).getByTestId("plan-map-caption")).toHaveTextContent(
-      MAP_CAPTION,
+      mapCaption(),
     );
     // ピンを押すと行程タブのカードへ
     act(() => leaflet.handlers.get(2)!());

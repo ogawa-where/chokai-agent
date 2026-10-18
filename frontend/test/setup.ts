@@ -5,9 +5,19 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+import { setCurrentLang } from "../src/app/lib/i18n";
+
 afterEach(() => {
   cleanup();
+  // 画面の言語（lib/i18n のモジュールの状態）をテストごとに日本語へ戻す。
+  setCurrentLang("ja");
 });
+
+// jsdom の navigator.language は en-US。ログイン前の言語はこれで決まる（計画6 Task 5）ので、
+// 既存の日本語のテストのために ja-JP にしておく（英語は test/i18n.test.tsx が spyOn で替える）。
+if (typeof navigator !== "undefined") {
+  Object.defineProperty(navigator, "language", { get: () => "ja-JP", configurable: true });
+}
 
 // jsdom はレイアウトを持たないため scrollIntoView も未実装。ChatScreen が
 // 送信した発話を画面上部へアンカーするのに使う。ここでは no-op を生やすだけで、

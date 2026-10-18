@@ -7,7 +7,7 @@
 //   画面は「地図をタップして選ぶ」に切り替える（Review Focus 4）。
 // 401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError（savedPlans.ts と同じ考え）。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
-import { AuthError, UNAVAILABLE_MESSAGE } from "./auth";
+import { AuthError, unavailableMessage } from "./auth";
 import type { LatLon, RouteOrigin, RouteOriginMode, RoutePayload } from "./plan";
 
 /** 山道の弱い電波で「出しています…」のまま止まらないよう、超えたら通信断と同じ扱い。 */
@@ -26,14 +26,14 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
       signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS),
     });
   } catch (cause) {
-    throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
+    throw new ApiError(0, cause, unavailableMessage());
   }
   if (resp.status === 401) throw new AuthError();
   let text: string;
   try {
     text = await resp.text();
   } catch (cause) {
-    throw new ApiError(0, cause, UNAVAILABLE_MESSAGE);
+    throw new ApiError(0, cause, unavailableMessage());
   }
   const payload: unknown = text ? safeJson(text) : undefined;
   if (!resp.ok) throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));

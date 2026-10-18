@@ -71,6 +71,8 @@
     font-size: 12px;
     font-weight: 400;
     line-height: 1.6;
+    /* 長い値（英語の関心など）が折り返したとき中央寄せにしない */
+    text-align: left;
     transition: border-color 0.15s ease, background 0.15s ease;
   }
   button.assumption-pill:hover:not(:disabled) {
@@ -526,6 +528,8 @@
   .plan-map .route-label::before {
     display: none;
   }
+
+
 
   /* キーボード操作の見える印（プラン部品全体） */
   .plan-chip:focus-visible,

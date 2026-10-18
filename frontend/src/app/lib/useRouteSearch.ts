@@ -5,15 +5,25 @@
 // 候補の id を添える。events に残す）。「道の駅から」は候補を選んで「この道の駅から出す」で確かめて
 // から送る（開いただけで先頭を送らない）。取れなければサーバの1行（通信の失敗は
 // 「経路を取得できませんでした」）で地図は直線のまま。プラン（snapshot）が変わったら最初から。
+// 英語（計画6 Task 5）: 案内・エラーは今の言語の辞書で作る。サーバのエラーは error_code があれば
+// 辞書の route.err.<code>、無ければサーバの文のまま。origin_far（出発点が道路から遠い）は出発のピンを
+// 消す（退けた点から線が出ているように見せない）。
 import { useRef, useState } from "react";
 
 import { AuthError } from "./auth";
-import type { LatLon, RouteLeg, RouteOrigin, RouteOriginMode } from "./plan";
+import { t, type TKey } from "./i18n";
+import type { LatLon, RouteLeg, RouteOrigin, RouteOriginMode, RoutePayload } from "./plan";
 import { getCurrentPosition, getOrigins, postRoute } from "./route";
 
-export const TAP_HINT = "地図をタップして出発点を選んでください";
-export const NO_GEO_HINT = "位置情報が使えないので、地図をタップして出発点を選んでください";
-const FAILED = "経路を取得できませんでした";
+const tapHint = () => t("route.tap_hint");
+const noGeoHint = () => t("route.no_geo_hint");
+const failed = () => t("route.err.failed");
+
+/** サーバのエラーの1行：error_code があれば辞書、無ければサーバの文。 */
+export function routeErrorText(r: Pick<RoutePayload, "error" | "error_code">): string | null {
+  if (r.error_code) return t(`route.err.${r.error_code}` as TKey);
+  return r.error ?? null;
+}
 
 type Phase = "idle" | "locating" | "picking" | "choosing" | "loading" | "done";
 
@@ -87,18 +97,19 @@ export function useRouteSearch(
         if (mine !== seq.current || keyRef.current !== forKey) return;
         // サーバの文（「ルート検索は使えません」「このプランの道順は出せません」「一部の区間の…」）は
         // そのまま出す。通信の失敗だけ「経路を取得できませんでした」。
-        const error = r.error ?? null;
-        update({ phase: "done", legs: r.legs, origin: r.origin ?? origin, error });
+        const error = routeErrorText(r);
+        const far = r.error_code === "origin_far";
+        update({ phase: "done", legs: r.legs, origin: far ? null : (r.origin ?? origin), error });
       },
       (e: unknown) => {
         if (mine !== seq.current || keyRef.current !== forKey) return;
         if (e instanceof AuthError) onAuthError?.();
-        update({ phase: "done", legs: [], error: FAILED });
+        update({ phase: "done", legs: [], error: failed() });
       },
     );
   };
 
-  const startPicking = (hint = TAP_HINT) => {
+  const startPicking = (hint = tapHint()) => {
     seq.current++;
     update({ phase: "picking", hint, error: null, stationId: null });
   };
@@ -110,7 +121,7 @@ export function useRouteSearch(
     void getCurrentPosition().then((p) => {
       if (mine !== seq.current || keyRef.current !== forKey) return;
       if (p) run(p, null, "here");
-      else startPicking(NO_GEO_HINT);
+      else startPicking(noGeoHint());
     });
   };
 
@@ -119,7 +130,7 @@ export function useRouteSearch(
     const go = (list: RouteOrigin[]) => {
       const first = list[0];
       if (first) update({ phase: "choosing", hint: null, error: null, stationId: first.id });
-      else update({ phase: "done", error: FAILED });
+      else update({ phase: "done", error: failed() });
     };
     if (origins) {
       go(origins);
@@ -137,7 +148,7 @@ export function useRouteSearch(
       (e: unknown) => {
         if (mine !== seq.current || keyRef.current !== forKey) return;
         if (e instanceof AuthError) onAuthError?.();
-        update({ phase: "done", error: FAILED });
+        update({ phase: "done", error: failed() });
       },
     );
   };

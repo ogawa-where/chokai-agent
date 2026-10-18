@@ -15,6 +15,7 @@
 // {conversation_id, message} だけで、履歴の切り詰めもサーバが行う。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";
+import { t } from "./i18n";
 import type { PlanPayload } from "./plan";
 
 /** /chat の応答ヘッダ。conversation_id: null で送ったとき、サーバが作った会話の id が載る。 */
@@ -140,7 +141,7 @@ export async function sendChatStream(
     throw new ApiError(
       0,
       cause,
-      "サーバに接続できませんでした。通信環境を確認してください。",
+      t("err.network"),
     );
   }
 
@@ -157,10 +158,10 @@ export async function sendChatStream(
     throw new ApiError(
       response.status,
       contentType,
-      "ストリーミング応答を受け取れませんでした。",
+      t("err.stream_failed"),
     );
   }
-  if (!response.body) throw new Error("ストリーミング応答を読み取れませんでした");
+  if (!response.body) throw new Error(t("err.stream_unreadable"));
 
   // 新しい会話ならサーバが作った id をヘッダで受け取る（SSE のイベントは増やさない）。
   if (conversationId === null) {
@@ -196,7 +197,7 @@ export async function sendChatStream(
     else if (type === "done") donePayload = payload as unknown as DonePayload;
     else if (type === "error")
       throw new ChatStreamError(
-        String(payload.message ?? "エラーが発生しました。もう一度お試しください。"),
+        String(payload.message ?? t("err.server")),
         Boolean(payload.recoverable),
       );
   };
@@ -215,7 +216,7 @@ export async function sendChatStream(
 
   if (!donePayload) {
     throw new ChatStreamError(
-      "応答が最後まで届きませんでした。もう一度お試しください。",
+      t("err.stream_cut"),
       true,
     );
   }
