@@ -12,6 +12,7 @@ import hashlib
 import re
 import sys
 from datetime import date as Date
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -670,3 +671,74 @@ def test_heat_danger_text_dictionary_matches_the_data():
     dt = D.rules["GATE-WX-7"].params["danger_text"]
     for k in ("what", "do", "why"):
         assert _t(f"heat.danger_{k}") == dt[k]
+
+
+# --- 最終レビュー I1：英語のプランに、引用符の外の日本語が残らない（設計書 §7.1） ---------------
+# 不変条件の格子（test_planning_invariants）の見本：12日 × 晴れ・雨 × 3条件。利用者に見せる文を全部集め、
+# 引用符の中（データの原文）とデータの名前（体験名・場所名）を除いて、日本語の字が残らないことを見る
+
+SWEEP_DAYS = [Date(2026, 10, 12) + timedelta(days=30 * i + 5) for i in range(12)]
+SWEEP_STATES = {
+    "default": {},
+    "wheelchair_solo": {"party_size": 1, "wheelchair": True, "effort": "easy"},
+    "kids_nocar": {"party_size": 3, "youngest": "elementary_low", "has_car": False, "effort": "hard"},
+}
+_JA_CHAR = re.compile(r"[ぁ-ゖァ-ヺ一-龯々]")
+
+
+def _data_names(p) -> list[str]:
+    names = set(_titles(p))
+    names |= {a.title for e in p.excluded for a in e.alternatives}
+    names |= {s.point.label for s in p.slots if s.point}
+    names |= {d.title for d in p.dismissed_items}
+    if p.weather.text:
+        names.add(p.weather.text)  # 気象庁の天気の文（データ。英語にできない語は日本語のまま）
+    return sorted((n for n in names if n), key=len, reverse=True)
+
+
+def _user_strings(p) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    for n in _all_notices(p):
+        out += [(f"notice:{n.rule_id}", x) for x in (n.what, n.do, n.why)]
+    out += [(f"excluded:{e.activity_id}", e.reason.text) for e in p.excluded]
+    out += [(f"alt:{a.activity_id}", a.note or "") for e in p.excluded for a in e.alternatives]
+    out += [("note", x) for x in p.notes]
+    for a in p.assumptions:
+        out += [(f"assumption:{a.key}", a.label), (f"assumption:{a.key}", a.value_label)]
+        out += [(f"option:{a.key}", o.label) for o in a.options]
+    out += [("chip", c.label) for c in (*p.chips, *p.date_chips, *p.time_chips)]
+    for s in p.slots:
+        out += [(f"slot:{s.no}", x or "") for x in (s.duration_label, s.interest_label, s.free_note,
+                                                     s.reason.text if s.reason else None,
+                                                     s.tozan.note if s.tozan else None)]
+        if not s.activity_id:
+            out.append((f"slot:{s.no}", s.title))
+    out += [("dismissed", d.reason_label) for d in p.dismissed_items]
+    out.append(("change_note", p.change_note or ""))
+    out.append(("answer", plan_answer_text(p, "", D, lang="en")))
+    return out
+
+
+def _japanese_leftovers(p) -> list[tuple[str, str]]:
+    names = _data_names(p)
+    hits = []
+    for where, s in _user_strings(p):
+        rest = _QUOTED.sub("", s or "")
+        rest = re.sub(r"“[^”]*”", "", rest)
+        # 英訳の規則の文が固有名詞のあとに添える原文の読み "Ninotaki Gorge (二ノ滝渓谷)"（text_en の約束）
+        rest = re.sub(r"\([^)]*[ぁ-ゖァ-ヺ一-龯々][^)]*\)", "", rest)
+        for n in names:
+            rest = rest.replace(n, "")
+        if _JA_CHAR.search(rest):
+            hits.append((where, s))
+    return hits
+
+
+def test_english_plans_have_no_japanese_outside_quotes():
+    hits = []
+    for day in SWEEP_DAYS:
+        for wname, w in (("fair", fair), ("rain", rain)):
+            for sname, kw in SWEEP_STATES.items():
+                p = plan(state(day, **kw), NOW, w(day), lang="en")
+                hits += [(day.isoformat(), wname, sname, *h) for h in _japanese_leftovers(p)]
+    assert not hits, f"{len(hits)} 件。例: {hits[:5]}"

@@ -516,7 +516,7 @@ export default defineConfig({
 - 辞書は `src/app/lib/i18n.ts` の1ファイル（ja／en、202 キー）。外部の i18n ライブラリは入れず、`t(key, params?)` と
   `LangProvider`／`useLang()` だけを持つ。差し込みは `{name}`。テスト（`test/i18n.test.tsx`）が、全キーに ja と en があること・
   差し込みの名前が両方で同じこと・en の文に日本語の字が無いことを見る
-- 言語の決め方：ログイン前は `navigator.language`（en* なら en）。ログイン後は `/auth/me`・ログインの応答の `lang`。
+- 言語の決め方：ログイン前は `navigator.language`（ja* なら ja、ほかの言語は en、無い・空は ja）。ログイン後は `/auth/me`・ログインの応答の `lang`。
   チャットのユーザーメニューの JA | EN で `PUT /auth/lang` を送り、通ったら画面の言語を替えて「次に組むプランから
   英語になります」の1行を出す。失敗したら言語は変えず「言語を切り替えられませんでした」。`<html lang>` と `document.title`
   も今の言語にする

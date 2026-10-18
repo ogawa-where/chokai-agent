@@ -82,9 +82,14 @@ async def set_lang(repos: Repos, user_id: int, lang: str) -> None:
 
 
 def lang_from_accept_language(header: str | None) -> str:
-    """登録時の言語：Accept-Language の先頭の言語タグが en で始まれば "en"、それ以外（無い・空も）は "ja"（§7）。"""
+    """登録時の言語：Accept-Language の先頭の言語タグが ja で始まれば "ja"、ほかの言語は "en"（§7）。
+
+    無い・空のときは "ja"（今までの既定）。中国語・韓国語などの端末で日本語の画面にしない（最終レビュー I2）。
+    """
     first = (header or "").split(",", 1)[0].split(";", 1)[0].strip().lower()
-    return "en" if first.startswith("en") else "ja"
+    if not first:
+        return "ja"
+    return "ja" if first.startswith("ja") else "en"
 
 
 async def get_preferences(repos: Repos, user_id: int) -> dict:

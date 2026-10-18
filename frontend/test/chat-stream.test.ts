@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../src/app/lib/api";
 import {
+  chatErrorText,
   ChatStreamError,
   CONVERSATION_HEADER,
   sendChatStream,
@@ -12,6 +13,7 @@ import {
   type ToolEndPayload,
   type ToolStartPayload,
 } from "../src/app/lib/chat-stream";
+import { setCurrentLang } from "../src/app/lib/i18n";
 
 function eventStream(chunks: string[], headers: Record<string, string> = {}): Response {
   const encoder = new TextEncoder();
@@ -110,6 +112,45 @@ describe("sendChatStream", () => {
       ),
     );
     await expect(sendChatStream(USER, null)).rejects.toBeInstanceOf(ChatStreamError);
+  });
+
+  it("error の code から利用者の言語の文を出す（英語。知らない code はサーバの文。最終レビュー I3）", async () => {
+    const frame = (code: string) =>
+      eventStream([
+        `event: error\ndata: {"message":"AIサーバーに接続できませんでした。しばらくしてからお試しください。","recoverable":false,"code":"${code}"}\n\n`,
+      ]);
+    setCurrentLang("en");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(frame("llm_unreachable")));
+    await expect(sendChatStream(USER, null)).rejects.toThrow(
+      "Couldn't connect to the AI server. Please try again later.",
+    );
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(frame("brand_new_code")));
+    await expect(sendChatStream(USER, null)).rejects.toThrow(
+      "AIサーバーに接続できませんでした。しばらくしてからお試しください。",
+    );
+    expect(chatErrorText(undefined, "server says")).toBe("server says");
+    // 日本語はサーバの文のまま（今までと同じ）
+    setCurrentLang("ja");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(frame("llm_timeout")));
+    await expect(sendChatStream(USER, null)).rejects.toThrow(
+      "AIサーバーに接続できませんでした。しばらくしてからお試しください。",
+    );
+  });
+
+  it("SSE 開始前のエラーは X-Error-Code から英語の文（413・404）", async () => {
+    setCurrentLang("en");
+    const res = (status: number, detail: string, code: string) =>
+      new Response(JSON.stringify({ detail }), {
+        status,
+        headers: { "content-type": "application/json", "X-Error-Code": code },
+      });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res(413, "文字数の上限（30000字）を超えています", "too_long")));
+    await expect(sendChatStream(USER, null)).rejects.toThrow("Your message is too long. Please shorten it.");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res(404, "会話が見つかりません", "conversation_not_found")));
+    await expect(sendChatStream(USER, 9)).rejects.toThrow("The conversation wasn't found.");
+    setCurrentLang("ja");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(res(413, "文字数の上限（30000字）を超えています", "too_long")));
+    await expect(sendChatStream(USER, null)).rejects.toThrow("文字数の上限（30000字）を超えています");
   });
 
   it("done が来ずにストリームが閉じたら失敗として扱う", async () => {

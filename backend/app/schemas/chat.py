@@ -96,7 +96,12 @@ class DoneEvent(BaseModel):
 
 
 class ErrorEvent(BaseModel):
-    """event: error（04編 §5）。"""
+    """event: error（04編 §5）。
+
+    message は日本語の文（今までどおり）。code は変わらない識別子で、画面は code から利用者の言語の文を選ぶ
+    （無い code は message を出す。最終レビュー I3・設計書 2026-10-17 §7.1）。
+    """
 
     message: str
     recoverable: bool = False
+    code: Literal["llm_unreachable", "llm_timeout", "generic"] = "generic"

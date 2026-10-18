@@ -37,6 +37,9 @@ SSE_HEADERS = {
 }
 # サーバが作った（または続けた）会話の id を返すヘッダ（SSE のイベントは変えない）
 CONVERSATION_HEADER = "X-Conversation-Id"
+# SSE を開く前のエラーの識別子（too_long・conversation_not_found）。detail の文は日本語のまま、画面は
+# この code から利用者の言語の文を選ぶ（最終レビュー I3・設計書 2026-10-17 §7.1）
+ERROR_CODE_HEADER = "X-Error-Code"
 
 
 def validate_request(payload: ChatRequest, settings: Settings) -> None:
@@ -45,6 +48,7 @@ def validate_request(payload: ChatRequest, settings: Settings) -> None:
         raise HTTPException(
             status_code=413,  # Content Too Large
             detail=f"文字数の上限（{settings.max_request_chars}字）を超えています",
+            headers={ERROR_CODE_HEADER: "too_long"},
         )
 
 
@@ -107,7 +111,8 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -
                 except Exception:  # noqa: BLE001 - 保存の失敗は既存の error イベントで返す
                     logger.exception("会話の保存に失敗したためターンを打ち切った")
                     yield format_sse({"event": "error",
-                                      "data": ErrorEvent(message=ERROR_GENERIC, recoverable=True).model_dump()})
+                                      "data": ErrorEvent(message=ERROR_GENERIC, recoverable=True,
+                                                        code="generic").model_dump()})
                     return
                 record.observe(name, data)
                 yield format_sse(event)
@@ -129,7 +134,8 @@ async def chat(payload: ChatRequest,
         repos = get_repos()
         prep = await conversations.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow())
     except conversations.ConversationNotFound as e:
-        raise HTTPException(status_code=404, detail="会話が見つかりません") from e
+        raise HTTPException(status_code=404, detail="会話が見つかりません",
+                            headers={ERROR_CODE_HEADER: "conversation_not_found"}) from e
     except DB_ERRORS as e:  # DB の停止は 503（SSE を開く前）。プログラムの誤りは 500 のまま
         logger.exception("会話を用意できなかった（保存先の停止）")
         raise db_unavailable() from e

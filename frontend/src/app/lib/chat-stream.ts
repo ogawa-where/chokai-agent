@@ -15,7 +15,7 @@
 // {conversation_id, message} だけで、履歴の切り詰めもサーバが行う。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";
-import { t } from "./i18n";
+import { DICTIONARY, getLang, t, type TKey } from "./i18n";
 import type { PlanPayload } from "./plan";
 
 /** /chat の応答ヘッダ。conversation_id: null で送ったとき、サーバが作った会話の id が載る。 */
@@ -71,6 +71,23 @@ export interface AnswerReplacePayload {
 export interface ErrorPayload {
   message: string;
   recoverable: boolean;
+  /** 変わらない識別子（llm_unreachable・llm_timeout・generic）。古いサーバには無い。 */
+  code?: string;
+}
+
+/** SSE を開く前のエラーの code（too_long・conversation_not_found）を載せる応答ヘッダ。 */
+export const ERROR_CODE_HEADER = "X-Error-Code";
+
+/**
+ * サーバのエラーの文を利用者の言語で（最終レビュー I3・設計書 2026-10-17 §7.1）。
+ * 辞書に chat.err.<code> があれば英語はその文。日本語はサーバの文（今までと同じ。上限の字数も入る）を
+ * そのまま出し、無いときだけ辞書の文。知らない code・code が無いときはサーバの文のまま。
+ */
+export function chatErrorText(code: string | null | undefined, serverText: string): string {
+  const key = `chat.err.${code ?? ""}`;
+  if (!code || !(key in DICTIONARY)) return serverText;
+  if (getLang() === "ja" && serverText) return serverText;
+  return t(key as TKey);
 }
 
 export type ChatStreamEvent =
@@ -151,7 +168,12 @@ export async function sendChatStream(
   if (!response.ok) {
     const text = await response.text();
     const payload = text ? safeJson(text) : undefined;
-    throw new ApiError(response.status, payload, detailMessage(response.status, payload));
+    const code = response.headers.get(ERROR_CODE_HEADER);
+    throw new ApiError(
+      response.status,
+      payload,
+      chatErrorText(code, detailMessage(response.status, payload)),
+    );
   }
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.includes("text/event-stream")) {
@@ -197,7 +219,10 @@ export async function sendChatStream(
     else if (type === "done") donePayload = payload as unknown as DonePayload;
     else if (type === "error")
       throw new ChatStreamError(
-        String(payload.message ?? t("err.server")),
+        chatErrorText(
+          typeof payload.code === "string" ? payload.code : null,
+          String(payload.message ?? t("err.server")),
+        ),
         Boolean(payload.recoverable),
       );
   };

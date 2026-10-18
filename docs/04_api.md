@@ -14,13 +14,13 @@
 | `POST /chat` | チャット1ターン。SSE ストリームを返す | routers/chat.py |
 | `GET /health` | 死活＋インデックス/LLM接続状態 | routers/health.py |
 | `POST /plan` | 1日プランの組み直し（チップ・外す・固定・戻す・元に戻す）。LLM なし・JSON（Stage 2。21編 §7.2。§2.4） | routers/plan.py |
-| `POST /auth/register` | 登録。`{display_name}`（1〜40字）→ `{login_id, display_name}`。セッション Cookie を発行。言語は `Accept-Language` の先頭が en なら `en`、ほかは `ja` | routers/accounts.py |
+| `POST /auth/register` | 登録。`{display_name}`（1〜40字）→ `{login_id, display_name}`。セッション Cookie を発行。言語は `Accept-Language` の先頭が ja なら `ja`、ほかの言語なら `en`、ヘッダが無い・空なら `ja` | routers/accounts.py |
 | `POST /auth/login` | ログイン。`{login_id}` → `{login_id, display_name, lang}`。セッション Cookie を発行。知らない ID は 404 | routers/accounts.py |
 | `POST /auth/logout` | ログアウト。セッションを失効させ Cookie を消す → `{ok: true}`（未ログインでも 200） | routers/accounts.py |
 | `GET /auth/me` | ログイン中の利用者 → `{login_id, display_name, lang}`。未ログインは 401 | routers/accounts.py |
 | `PUT /auth/interests` | オンボーディングで選んだ関心を嗜好に保存。`{tags: [InterestTag, ...]}` → 204。知らないタグは 422 | routers/accounts.py |
 | `PUT /auth/lang` | 利用者の言語。`{lang: "ja" \| "en"}` → 204。それ以外は 422。以後に組むプラン・コードが作る文がこの言語になる（§1.2） | routers/accounts.py |
-| `POST /conversations` | 新しい会話（title「新しい相談」）を作る → 会話の詳細（下記） | routers/conversations.py |
+| `POST /conversations` | 新しい会話（title は利用者の言語で「新しい相談」／「New conversation」）を作る → 会話の詳細（下記） | routers/conversations.py |
 | `GET /conversations/latest` | 最新の会話の詳細。会話が無ければ 404 | routers/conversations.py |
 | `GET /conversations/{id}` | 会話の詳細。無い・他人の会話は 404 | routers/conversations.py |
 | `POST /plans/saved` | プランの登録。`{conversation_id, snapshot_id}` → 201 `{id}`。同じ内容が登録済みなら 200 `{id, duplicate: true}`（§2.5） | routers/saved_plans.py |
@@ -84,8 +84,9 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
     会話に snapshot（表示中のプラン）があるとき、その要約（600字以内）をシステムプロンプトの末尾に足す。
     要約は最新 snapshot の payload から作る（天気の再取得で変わらない）。嗜好だけで snapshot が無い会話には足さない
 - 応答ヘッダ `X-Conversation-Id`: 作った（または続けた）会話の id。SSE のイベントは変えない
-- 他人の会話・存在しない `conversation_id` は SSE を開く前に 404
-- 上限: `message` が30,000字（`max_request_chars`）を超えると 413。履歴の件数による 413 は無くなった（サーバ側で切る）
+- 他人の会話・存在しない `conversation_id` は SSE を開く前に 404（応答ヘッダ `X-Error-Code: conversation_not_found`）
+- 上限: `message` が30,000字（`max_request_chars`）を超えると 413（`X-Error-Code: too_long`）。履歴の件数による 413 は
+  無くなった（サーバ側で切る）。`detail` の文は日本語のまま。画面は `X-Error-Code` から利用者の言語の文を選ぶ
 - `messages` は user/assistant のみ・system はサーバー側で付与、という点は変わらない（保存する role も user/assistant のみ）
 - 保存: 受けた発話はストリームを開く前に保存する。`plan` イベントを流すときに snapshot（trigger `chat`）と嗜好を、
   `done` の直前に assistant の最終の文（`answer_replace` 後）を保存する。途中で保存に失敗したら `error`
@@ -113,8 +114,12 @@ event: done
 data: {"finish_reason": "stop", "citations": [{"doc": "04_主要景勝地.md", "heading_path": ["…"]}], "tool_calls": 2, "context_chars_used": 8400}
 
 event: error
-data: {"message": "vLLM に接続できません", "recoverable": false}
+data: {"message": "AIサーバーに接続できませんでした。しばらくしてからお試しください。", "recoverable": false, "code": "llm_unreachable"}
 ```
+
+`error` の `code`（2026-10-18 追加）：`llm_unreachable`（vLLM 不達）・`llm_timeout`（vLLM の時間切れ）・`generic`（そのほか）。
+`message` は日本語の文のまま。画面は `code` から利用者の言語の文を選び、知らない `code` なら `message` を出す（設計書
+2026-10-17 §7.1）
 
 | イベント | 発生元（LangGraph astream_events との対応） | UI表示（FR-1.4） |
 |---|---|---|

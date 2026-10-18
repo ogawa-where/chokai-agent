@@ -7,8 +7,8 @@
 //
 // - 辞書は1つのオブジェクト（key → {ja, en}）。差し込みは {name}。test/i18n.test.tsx が全 key の
 //   ja/en の有無と差し込みの名前の一致を確かめる。
-// - 言語の初期値：ログイン後は /auth/me の lang、ログイン前は navigator.language（en* なら en、
-//   ほかは ja）。切り替えは UserMenu の JA | EN（PUT /auth/lang）。
+// - 言語の初期値：ログイン後は /auth/me の lang、ログイン前は navigator.language（ja* なら ja、
+//   ほかの言語は en、無い・空は ja）。切り替えは UserMenu の JA | EN（PUT /auth/lang）。
 // - t() はモジュールの「今の言語」を読む。lib の中で投げるエラーの文（通信断など）もこれで作る。
 //   画面は useLang() で購読し、言語が変わったら描き直す（LangProvider の状態）。
 import {
@@ -71,7 +71,7 @@ const DICT = {
   },
   "err.no_conversation": {
     ja: "プランを更新できませんでした。会話が見つかりません。",
-    en: "Couldn't update the plan. The chat wasn't found.",
+    en: "Couldn't update the plan. The conversation wasn't found.",
   },
 
   // --- 登録 ---
@@ -83,7 +83,7 @@ const DICT = {
   "register.name": { ja: "ユーザー名", en: "User name" },
   "register.research": {
     ja: "会話とプランは研究のために保存します",
-    en: "Chats and plans are stored for research",
+    en: "Conversations and plans are stored for research",
   },
   "register.submit": { ja: "登録する", en: "Register" },
   "register.to_login": { ja: "ログイン ID をお持ちの方", en: "Already have a login ID?" },
@@ -113,7 +113,7 @@ const DICT = {
   },
   "onboarding.lead": {
     ja: "気になるものを選んでください（あとで会話の中でも変えられます）",
-    en: "Pick what appeals to you (you can change this later in the chat)",
+    en: "Pick what appeals to you (you can change this later in the conversation)",
   },
   "onboarding.count": { ja: "選んだ数：", en: "Selected: " },
   "onboarding.start": { ja: "はじめる", en: "Start" },
@@ -143,6 +143,27 @@ const DICT = {
     ja: "通信エラーが発生しました。もう一度お試しください。",
     en: "A connection error occurred. Please try again.",
   },
+  // サーバのエラーの code（ErrorEvent.code・X-Error-Code）。日本語はサーバの文と同じ（最終レビュー I3）
+  "chat.err.llm_unreachable": {
+    ja: "AIサーバーに接続できませんでした。しばらくしてからお試しください。",
+    en: "Couldn't connect to the AI server. Please try again later.",
+  },
+  "chat.err.llm_timeout": {
+    ja: "AIサーバーに接続できませんでした。しばらくしてからお試しください。",
+    en: "The AI server didn't respond in time. Please try again later.",
+  },
+  "chat.err.generic": {
+    ja: "エラーが発生しました。もう一度お試しください。",
+    en: "Something went wrong. Please try again.",
+  },
+  "chat.err.too_long": {
+    ja: "文字数の上限を超えています",
+    en: "Your message is too long. Please shorten it.",
+  },
+  "chat.err.conversation_not_found": {
+    ja: "会話が見つかりません",
+    en: "The conversation wasn't found.",
+  },
   "chat.empty_answer": {
     ja: "回答を取得できませんでした。もう一度お試しください。",
     en: "Couldn't get an answer. Please try again.",
@@ -152,7 +173,7 @@ const DICT = {
     en: "The search limit was reached, so this answer covers only what could be checked so far.",
   },
   "chat.revised": { ja: "表現を確認して一部を直しました", en: "Some wording was checked and corrected" },
-  "chat.load_failed": { ja: "前回の会話を読み込めませんでした", en: "Couldn't load your last chat" },
+  "chat.load_failed": { ja: "前回の会話を読み込めませんでした", en: "Couldn't load your last conversation" },
   "chat.reload": { ja: "再読み込み", en: "Reload" },
   "chat.open_plan": { ja: "プランを開く", en: "Open plan" },
   "chat.show_plan": { ja: "プランを表示", en: "Show plan" },
@@ -301,7 +322,7 @@ const DICT = {
   },
   "plan.updating": { ja: "更新中", en: "Updating" },
   "plan.close": { ja: "プランを閉じる", en: "Close plan" },
-  "plan.back_to_chat": { ja: "会話に戻る", en: "Back to chat" },
+  "plan.back_to_chat": { ja: "会話に戻る", en: "Back to conversation" },
   "plan.view": { ja: "表示の切り替え", en: "View" },
   "plan.tab_list": { ja: "行程", en: "Itinerary" },
   "plan.tab_map": { ja: "地図", en: "Map" },
@@ -365,7 +386,7 @@ const DICT = {
 
   // --- マイプラン ---
   "saved.gone": { ja: "このプランは削除されています", en: "This plan has been deleted" },
-  "saved.back_to_chat": { ja: "チャットへ戻る", en: "Back to chat" },
+  "saved.back_to_chat": { ja: "チャットへ戻る", en: "Back to conversation" },
   "saved.title": { ja: "マイプラン", en: "My plans" },
   "saved.empty": { ja: "登録したプランはまだありません", en: "No saved plans yet" },
   "saved.at": { ja: "{at} に登録", en: "Saved {at}" },
@@ -413,11 +434,18 @@ export function asLang(v: unknown): Lang | null {
   return v === "en" || v === "ja" ? v : null;
 }
 
-/** ログイン前の初期値：navigator.language が en* なら en、ほかは ja。 */
+/**
+ * ログイン前の初期値：navigator.language が ja* なら ja、ほかの言語は en（無い・空は ja）。
+ * 中国語・韓国語などの端末で日本語の登録画面にしない（最終レビュー I2。サーバの Accept-Language と同じ規則）。
+ */
 export function detectLang(navLang?: string | null): Lang {
-  const l =
-    navLang ?? (typeof navigator !== "undefined" ? navigator.language : undefined) ?? "";
-  return l.toLowerCase().startsWith("en") ? "en" : "ja";
+  const l = (
+    navLang ?? (typeof navigator !== "undefined" ? navigator.language : undefined) ?? ""
+  )
+    .trim()
+    .toLowerCase();
+  if (!l) return "ja";
+  return l.startsWith("ja") ? "ja" : "en";
 }
 
 interface LangValue {

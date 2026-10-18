@@ -366,6 +366,10 @@ T: dict[str, dict[str, str]] = {
                              "{rule_why} ({title}: {start} to {end}, {issuer})"),
         "why.unparsed": ("{text}", "As published: {text}"),
         "what.booking_opens": ("予約の受付は{d}からです", "Bookings open on {d}"),
+        # 最終レビュー I1：予約の締切（PLAN-BOOKING）と、期間外の曜日の直し方（PLAN-SEASON の do）
+        "what.booking_deadline": ("予約が必要です。締切は{d}までです", "Booking required. Deadline: {d}"),
+        "do.season_days": ("実施する曜日の日を選ぶか、別の体験を選んでください",
+                           "Pick a day it runs, or choose another experience"),
         "what.sunset": ("{rule_what}（日の入り {t}）", "{rule_what} Sunset: {t}."),
         # GATE-WX-7 の35℃以上の文（日本語は gate_rules.json の params.danger_text と同じ。テストで照合）
         "heat.danger_what": ("予想最高気温が35℃以上の日です。低標高の里山・海辺の午後は熱中症の危険が大きい時間です",

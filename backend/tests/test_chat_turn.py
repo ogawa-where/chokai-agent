@@ -388,6 +388,30 @@ async def test_vllm_unreachable_is_not_recoverable(store):
     assert kinds(events) == ["error"]
     assert only(events, "error")[0]["recoverable"] is False
     assert "接続" in only(events, "error")[0]["message"]
+    # 画面は code で利用者の言語の文を選ぶ（最終レビュー I3）。message は日本語のまま
+    assert only(events, "error")[0]["code"] == "llm_unreachable"
+
+
+class SlowModel(DeadModel):
+    async def _astream(self, *a, **kw):
+        import httpx
+        from openai import APITimeoutError
+
+        raise APITimeoutError(request=httpx.Request("POST", "http://vllm"))
+        yield  # pragma: no cover
+
+
+@pytest.mark.asyncio
+async def test_error_events_carry_a_stable_code(store):
+    events = await collect(messages=[{"role": "user", "content": "丸池様は？"}],
+                           llm=SlowModel(script=[{"content": "x"}]), store=store)
+    err = only(events, "error")[0]
+    assert err["code"] == "llm_timeout" and err["recoverable"] is False and "接続" in err["message"]
+    events = await collect(messages=[{"role": "user", "content": "丸池様は？"}],
+                           llm=ScriptedChatModel(script=[SEARCH_STEP, SEARCH_STEP, {"content": ANSWER}]),
+                           store=BoomStore())
+    err = only(events, "error")[0]
+    assert err["code"] == "generic" and err["message"] == "エラーが発生しました。もう一度お試しください。"
 
 
 # --- citations（04編 §4.5-4）-------------------------------------------------
