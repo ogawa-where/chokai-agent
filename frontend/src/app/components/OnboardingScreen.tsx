@@ -11,7 +11,8 @@
 import { useRef, useState } from "react";
 
 import { AuthError, authErrorMessage, setInterests } from "../lib/auth";
-import { INTEREST_TAGS, type InterestTag } from "../lib/plan";
+import { useLang } from "../lib/i18n";
+import { INTEREST_TAGS, interestLabel, type InterestTag } from "../lib/plan";
 
 export function OnboardingScreen({
   onDone,
@@ -21,6 +22,7 @@ export function OnboardingScreen({
   /** 401（セッション切れ）。App が /login へ戻す。 */
   onAuthError: () => void;
 }) {
+  const { t, lang } = useLang();
   const [selected, setSelected] = useState<ReadonlySet<InterestTag>>(new Set());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function OnboardingScreen({
     setError(null);
     try {
       // 押した順ではなく一覧の順で送る。
-      await setInterests(INTEREST_TAGS.map((t) => t.id).filter((id) => selected.has(id)));
+      await setInterests(INTEREST_TAGS.map((tag) => tag.id).filter((id) => selected.has(id)));
       onDone();
     } catch (e) {
       if (e instanceof AuthError) onAuthError();
@@ -56,21 +58,21 @@ export function OnboardingScreen({
     <div className="h-full overflow-y-auto bg-background px-5">
       <div className="mx-auto flex min-h-full w-full max-w-[400px] flex-col justify-center gap-4 py-10">
         <h1 className="text-foreground" style={{ fontSize: "24px" }}>
-          どんなことに関心がありますか？（いくつでも）
+          {t("onboarding.title")}
         </h1>
         <p className="text-muted-foreground leading-relaxed" style={{ fontSize: "14px" }}>
-          気になるものを選んでください（あとで会話の中でも変えられます）
+          {t("onboarding.lead")}
         </p>
         <div className="flex flex-wrap gap-2">
-          {INTEREST_TAGS.map((t) => {
-            const on = selected.has(t.id);
+          {INTEREST_TAGS.map((tag) => {
+            const on = selected.has(tag.id);
             return (
               <button
-                key={t.id}
+                key={tag.id}
                 type="button"
                 aria-pressed={on}
                 disabled={pending}
-                onClick={() => toggle(t.id)}
+                onClick={() => toggle(tag.id)}
                 className={
                   "rounded-full border px-4 disabled:opacity-60 " +
                   (on
@@ -79,13 +81,14 @@ export function OnboardingScreen({
                 }
                 style={{ fontSize: "15px", minHeight: "44px" }}
               >
-                {t.label}
+                {interestLabel(tag, lang)}
               </button>
             );
           })}
         </div>
         <p className="text-muted-foreground" style={{ fontSize: "13px" }}>
-          選んだ数：<span data-testid="selected-count">{selected.size}</span>
+          {t("onboarding.count")}
+          <span data-testid="selected-count">{selected.size}</span>
         </p>
         {error && (
           <p role="alert" className="text-destructive" style={{ fontSize: "13px" }}>
@@ -99,7 +102,7 @@ export function OnboardingScreen({
           className="rounded-full bg-surface-dark text-on-dark px-4 py-3 disabled:opacity-30"
           style={{ fontSize: "15px" }}
         >
-          はじめる
+          {t("onboarding.start")}
         </button>
         <button
           type="button"
@@ -108,7 +111,7 @@ export function OnboardingScreen({
           className="self-center text-muted-foreground underline disabled:opacity-60"
           style={{ fontSize: "13px", minHeight: "44px" }}
         >
-          あとで決める
+          {t("onboarding.later")}
         </button>
       </div>
     </div>

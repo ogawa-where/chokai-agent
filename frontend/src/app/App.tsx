@@ -20,6 +20,8 @@
 // 前方一致に呑まれるので使わない。チャットの右上「マイプラン」で push。詳細は /my-plans/{id}。
 // 「チャットへ戻る」は push で来たなら history.back()（/ を2つ積まない）、URL を直接開いたなら / へ
 // replace（計画3 最終レビュー M3）。
+// 画面の言語（spec §7・計画6 Task 5）: LangProvider で包む。ログイン前は navigator.language、
+// /auth/me・ログインの応答に lang があればそれに合わせる。切り替えはチャットの UserMenu。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -31,6 +33,7 @@ import { RegisterScreen } from "./components/RegisterScreen";
 import { SavedPlansScreen } from "./components/SavedPlansScreen";
 import { logout, me, type User } from "./lib/auth";
 import { sendChatStream, type ChatStreamHandlers } from "./lib/chat-stream";
+import { LangProvider, asLang, useLang } from "./lib/i18n";
 import { useRoute } from "./lib/useRoute";
 
 /** undefined は確認中（/auth/me の応答待ち）か確認に失敗、null は未ログイン。 */
@@ -39,7 +42,16 @@ type Session = User | null | undefined;
 type AuthCheck = "checking" | "ok" | "failed";
 
 export default function App() {
+  return (
+    <LangProvider>
+      <AppBody />
+    </LangProvider>
+  );
+}
+
+function AppBody() {
   const { path, navigate } = useRoute();
+  const { t, setLang } = useLang();
   const [user, setUser] = useState<Session>(undefined);
   const [authCheck, setAuthCheck] = useState<AuthCheck>("checking");
   // 再試行のたびに増やして /auth/me を呼び直す。
@@ -57,6 +69,8 @@ export default function App() {
       .then((u) => {
         if (cancelled) return;
         // me() は 401 のときだけ null を返す（未ログイン）。
+        const l = asLang(u?.lang);
+        if (l) setLang(l);
         setUser(u ? { login_id: u.login_id, display_name: u.display_name } : null);
         setAuthCheck("ok");
       })
@@ -67,7 +81,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authAttempt]);
+  }, [authAttempt, setLang]);
 
   // 未ログインで /register 以外 → /login。ログイン済みで /login・/register → チャットへ。
   // どちらも replace（戻るで行き来しない）。
@@ -104,7 +118,7 @@ export default function App() {
   );
 
   // 401（セッション切れ）。ログイン画面へ戻し、もう一度ログインしてもらう（計画2 Review Focus 4）。
-  const handleAuthError = () => setSessionAndGo(null, "もう一度ログインしてください", "/login");
+  const handleAuthError = () => setSessionAndGo(null, t("app.login_again"), "/login");
 
   // ログアウト。サーバのセッションを消す（失敗しても画面はログインへ戻す）。
   const handleLogout = async () => {
@@ -128,7 +142,7 @@ export default function App() {
         role="status"
         aria-busy="true"
       >
-        読み込み中…
+        {t("app.loading")}
       </div>
     );
   } else if (path === "/register" && !user) {
@@ -142,9 +156,11 @@ export default function App() {
     screen = (
       <LoginScreen
         notice={notice}
-        onLoggedIn={(u) =>
-          setSessionAndGo({ login_id: u.login_id, display_name: u.display_name }, null, "/")
-        }
+        onLoggedIn={(u) => {
+          const l = asLang(u.lang);
+          if (l) setLang(l);
+          setSessionAndGo({ login_id: u.login_id, display_name: u.display_name }, null, "/");
+        }}
         onRegister={() => navigate("/register")}
       />
     );
@@ -196,10 +212,11 @@ export default function App() {
 
 /** /auth/me が通信断・5xx のときの画面。未ログインとは扱わず、もう一度確かめる。 */
 function ConnectionFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useLang();
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
       <p className="text-foreground" style={{ fontSize: "15px" }}>
-        接続できませんでした。電波の良い場所でもう一度お試しください
+        {t("app.connection_failed")}
       </p>
       <button
         type="button"
@@ -207,7 +224,7 @@ function ConnectionFailed({ onRetry }: { onRetry: () => void }) {
         className="rounded-full border border-border bg-card px-5 text-foreground"
         style={{ fontSize: "15px", minHeight: "44px" }}
       >
-        もう一度試す
+        {t("app.retry")}
       </button>
     </div>
   );

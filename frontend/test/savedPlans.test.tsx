@@ -23,7 +23,7 @@ import { ChatScreen } from "../src/app/components/ChatScreen";
 import { PlanPanel, type PlanControls } from "../src/app/components/PlanPanel";
 import { SavedPlansScreen } from "../src/app/components/SavedPlansScreen";
 import { ApiError } from "../src/app/lib/api";
-import { AuthError, UNAVAILABLE_MESSAGE } from "../src/app/lib/auth";
+import { AuthError, unavailableMessage } from "../src/app/lib/auth";
 import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
 import type { ConversationDetail } from "../src/app/lib/conversations";
 import type { PlanPayload } from "../src/app/lib/plan";
@@ -224,7 +224,7 @@ describe("lib/savedPlans", () => {
     for (const [ms] of timeout.mock.calls) expect(ms).toBe(10_000);
   });
 
-  it("タイムアウトは ApiError(0, UNAVAILABLE_MESSAGE)", async () => {
+  it("タイムアウトは ApiError(0, unavailableMessage())", async () => {
     const { fire } = hangingFetch();
     const p = savePlan(5, 42);
     const caught = p.catch((e: unknown) => e);
@@ -232,7 +232,7 @@ describe("lib/savedPlans", () => {
     const e = await caught;
     expect(e).toBeInstanceOf(ApiError);
     expect((e as ApiError).status).toBe(0);
-    expect((e as ApiError).message).toBe(UNAVAILABLE_MESSAGE);
+    expect((e as ApiError).message).toBe(unavailableMessage());
   });
 });
 
@@ -526,7 +526,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
     expect(await screen.findByText("読み込み中…")).toBeInTheDocument();
     await fire();
-    expect(await screen.findByText(UNAVAILABLE_MESSAGE)).toBeInTheDocument();
+    expect(await screen.findByText(unavailableMessage())).toBeInTheDocument();
     vi.restoreAllMocks();
     fakeServer();
     fireEvent.click(screen.getByRole("button", { name: "もう一度試す" }));
@@ -630,7 +630,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
     let fail = true;
     fakeServer({ list: () => (fail ? json(503, { detail: "db" }) : json(200, LIST)) });
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
-    expect(await screen.findByText(UNAVAILABLE_MESSAGE)).toBeInTheDocument();
+    expect(await screen.findByText(unavailableMessage())).toBeInTheDocument();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "もう一度試す" }));
     expect(await screen.findAllByTestId("saved-row")).toHaveLength(3);

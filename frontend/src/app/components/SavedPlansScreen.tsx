@@ -12,7 +12,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { ApiError } from "../lib/api";
-import { AuthError, UNAVAILABLE_MESSAGE } from "../lib/auth";
+import { AuthError, unavailableMessage } from "../lib/auth";
+import { getLang, t, useLang } from "../lib/i18n";
 import {
   deleteSaved,
   getSaved,
@@ -24,8 +25,8 @@ import { useRoute } from "../lib/useRoute";
 import { PlanPanel, type PlanControls } from "./PlanPanel";
 
 const LIST_PATH = "/my-plans";
-/** 削除済みのプランを開こうとしたとき（別の端末で削除。M5）の1行。 */
-export const GONE_MESSAGE = "このプランは削除されています";
+/** 削除済みのプランを開こうとしたとき（別の端末で削除。M5）の1行。今の言語で作る。 */
+const goneMessage = (): string => t("saved.gone");
 
 /** /my-plans/{id} の id。一覧（/my-plans）なら null。 */
 function detailIdOf(path: string): number | null {
@@ -45,16 +46,16 @@ type Load<T> =
 
 /** 失敗の1行。5xx・通信断は共通の文、ほか（404 など）はサーバの detail。 */
 function failMessage(e: unknown): string {
-  if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) return UNAVAILABLE_MESSAGE;
+  if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) return unavailableMessage();
   if (e instanceof Error) return e.message;
-  return UNAVAILABLE_MESSAGE;
+  return unavailableMessage();
 }
 
-/** 登録日時（日本時間）。 */
+/** 登録日時（日本時間。英語は en-US の並び）。 */
 function savedAtLabel(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("ja-JP", {
+  return d.toLocaleString(getLang() === "en" ? "en-US" : "ja-JP", {
     timeZone: "Asia/Tokyo",
     month: "numeric",
     day: "numeric",
@@ -73,6 +74,7 @@ export function SavedPlansScreen({
   onBack: () => void;
   onAuthError: () => void;
 }) {
+  const { t } = useLang();
   const [list, setList] = useState<Load<SavedSummary[]>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
   const { path, navigate } = useRoute();
@@ -129,7 +131,7 @@ export function SavedPlansScreen({
   };
   const onGone = (id: number) => {
     removeRow(id);
-    setNotice(GONE_MESSAGE);
+    setNotice(goneMessage());
     closeDetail();
   };
 
@@ -148,11 +150,11 @@ export function SavedPlansScreen({
       <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
         <button type="button" onClick={onBack} className="back-button">
           <ArrowLeft size={18} aria-hidden />
-          チャットへ戻る
+          {t("saved.back_to_chat")}
         </button>
         <span className="flex-1" />
         <h1 className="pr-3 text-foreground" style={{ fontSize: "16px" }}>
-          マイプラン
+          {t("saved.title")}
         </h1>
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto">
@@ -169,7 +171,7 @@ export function SavedPlansScreen({
               role="status"
             >
               <Loader2 size={16} className="animate-spin" aria-hidden />
-              読み込み中…
+              {t("app.loading")}
             </p>
           )}
           {list.state === "failed" && (
@@ -177,7 +179,7 @@ export function SavedPlansScreen({
           )}
           {list.state === "ready" && list.data.length === 0 && (
             <p className="text-body" style={{ fontSize: "14px" }}>
-              登録したプランはまだありません
+              {t("saved.empty")}
             </p>
           )}
           {list.state === "ready" && list.data.length > 0 && (
@@ -200,6 +202,7 @@ export function SavedPlansScreen({
 }
 
 function Retry({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useLang();
   return (
     <div className="flex flex-col items-start gap-3">
       <p role="alert" className="text-foreground" style={{ fontSize: "14px" }}>
@@ -211,7 +214,7 @@ function Retry({ message, onRetry }: { message: string; onRetry: () => void }) {
         className="rounded-full border border-border bg-card px-5 text-foreground"
         style={{ fontSize: "14px", minHeight: "44px" }}
       >
-        もう一度試す
+        {t("app.retry")}
       </button>
     </div>
   );
@@ -229,6 +232,7 @@ function SavedRow({
   onDeleted: () => void;
   fail: (e: unknown) => string | null;
 }) {
+  const { t } = useLang();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -273,14 +277,14 @@ function SavedRow({
           ))}
         </ul>
         <p className="mt-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
-          {savedAtLabel(row.saved_at)} に登録
+          {t("saved.at", { at: savedAtLabel(row.saved_at) })}
         </p>
       </button>
       <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
         {confirming ? (
           <>
             <span className="basis-full text-right text-body" style={{ fontSize: "13px" }}>
-              このプランを削除しますか？
+              {t("saved.confirm")}
             </span>
             <button
               type="button"
@@ -289,7 +293,7 @@ function SavedRow({
               onClick={() => setConfirming(false)}
               disabled={busy}
             >
-              やめる
+              {t("saved.cancel")}
             </button>
             <button
               type="button"
@@ -299,7 +303,7 @@ function SavedRow({
               disabled={busy}
               aria-busy={busy}
             >
-              削除する
+              {t("saved.delete_confirm")}
             </button>
           </>
         ) : (
@@ -309,7 +313,7 @@ function SavedRow({
             style={{ fontSize: "13px", minHeight: "44px" }}
             onClick={() => setConfirming(true)}
           >
-            削除
+            {t("saved.delete")}
           </button>
         )}
       </div>
@@ -335,6 +339,7 @@ function SavedDetailView({
   onGone: () => void;
   fail: (e: unknown) => string | null;
 }) {
+  const { t } = useLang();
   const [detail, setDetail] = useState<Load<SavedDetail>>({ state: "loading" });
   // 読み込みのやり直しに onGone の作り直しを効かせない（毎回の描画で新しい関数になる）。
   const onGoneRef = useRef(onGone);
@@ -381,11 +386,11 @@ function SavedDetailView({
       <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
         <button type="button" onClick={onClose} className="back-button">
           <ArrowLeft size={18} aria-hidden />
-          一覧へ戻る
+          {t("saved.back_to_list")}
         </button>
         <span className="flex-1" />
         <span className="pr-3 text-muted-foreground" style={{ fontSize: "13px" }}>
-          登録したプラン
+          {t("saved.detail")}
         </span>
       </header>
       {detail.state === "loading" && (
@@ -395,7 +400,7 @@ function SavedDetailView({
           role="status"
         >
           <Loader2 size={16} className="animate-spin" aria-hidden />
-          読み込み中…
+          {t("app.loading")}
         </p>
       )}
       {detail.state === "failed" && (

@@ -5,35 +5,43 @@
   "tags": [
     {
       "id": "mountain",
-      "label_ja": "山歩き・登山"
+      "label_ja": "山歩き・登山",
+      "label_en": "Hiking & climbing"
     },
     {
       "id": "wetland_forest",
-      "label_ja": "湿原・森・花"
+      "label_ja": "湿原・森・花",
+      "label_en": "Wetlands, forests & flowers"
     },
     {
       "id": "water",
-      "label_ja": "滝・湧水・海"
+      "label_ja": "滝・湧水・海",
+      "label_en": "Waterfalls, springs & sea"
     },
     {
       "id": "faith_history",
-      "label_ja": "歴史・信仰・祭り"
+      "label_ja": "歴史・信仰・祭り",
+      "label_en": "History, faith & festivals"
     },
     {
       "id": "food",
-      "label_ja": "食・酒・牧場"
+      "label_ja": "食・酒・牧場",
+      "label_en": "Food, sake & farms"
     },
     {
       "id": "onsen",
-      "label_ja": "温泉・ひと休み"
+      "label_ja": "温泉・ひと休み",
+      "label_en": "Hot springs & rest"
     },
     {
       "id": "snow",
-      "label_ja": "雪あそび"
+      "label_ja": "雪あそび",
+      "label_en": "Snow play"
     },
     {
       "id": "drive_cycle",
-      "label_ja": "ドライブ・自転車"
+      "label_ja": "ドライブ・自転車",
+      "label_en": "Driving & cycling"
     }
   ],
   "activities": {

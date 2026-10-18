@@ -4,6 +4,8 @@
 //
 // dev は Vite の proxy 経由で同一オリジン（VITE_API_BASE 未設定＝空文字）。
 // 別オリジンのバックエンドを叩くときだけ VITE_API_BASE を設定する。
+import { t } from "./i18n";
+
 export const API_BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");
 
 /** バックエンドが返す {detail} エラーを保持する例外。UI はこれを捕捉して表示する。 */
@@ -36,7 +38,7 @@ export function detailMessage(status: number, payload: unknown): string {
       if (first?.msg) return first.msg;
     }
   }
-  return `リクエストに失敗しました (HTTP ${status})`;
+  return t("err.http", { status });
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -52,7 +54,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(
       0,
       cause,
-      "サーバに接続できませんでした。通信環境を確認してください。",
+      t("err.network"),
     );
   }
   if (resp.status === 204) return undefined as T;

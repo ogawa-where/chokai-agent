@@ -16,6 +16,11 @@
 //
 // - readOnly: マイプランの詳細。登録時の payload をそのまま描き、チップ・外す・固定・
 //   元に戻す・前提の切り替え・登録ボタンなど操作は出さない。
+//
+// 英語（spec §7・計画6 Task 5）: 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は
+// 組んだときの言語のまま出す（言語を切り替えても表示中のプランは変えない。Review Focus 5）。
+// 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest・
+// NoticeItem）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
 import {
   Suspense,
   lazy,
@@ -39,10 +44,11 @@ import {
   X,
 } from "lucide-react";
 
+import { t, useLang } from "../lib/i18n";
 import {
-  LEVEL_LABEL,
-  MAP_CAPTION,
   REMOVE_REASONS,
+  levelLabel,
+  mapCaption,
   dateLabel,
   countCautions,
   groupSlots,
@@ -106,17 +112,18 @@ function ExtLink({ link, className }: { link: Link; className?: string }) {
     >
       {link.label}
       <ExternalLink size={12} aria-hidden className="inline ml-0.5 -mt-0.5" />
-      <span className="sr-only">（新しいタブで開きます）</span>
+      <span className="sr-only">{t("plan.new_tab")}</span>
     </a>
   );
 }
 
 function LevelTag({ level }: { level: Notice["level"] }) {
-  return <span className={`level-tag level-${level}`}>{LEVEL_LABEL[level]}</span>;
+  return <span className={`level-tag level-${level}`}>{levelLabel(level)}</span>;
 }
 
 /** 注意1件（何が・どうする＋理由は開いて読む＋確認先）。 */
 export function NoticeItem({ notice, extra }: { notice: Notice; extra?: ReactNode }) {
+  useLang();
   return (
     <li
       className={`notice notice-${notice.level}`}
@@ -134,13 +141,14 @@ export function NoticeItem({ notice, extra }: { notice: Notice; extra?: ReactNod
           </p>
           {notice.why && (
             <details className="plan-why mt-0.5">
-              <summary>理由</summary>
+              <summary>{t("plan.why")}</summary>
               <p>{notice.why}</p>
             </details>
           )}
           {notice.link && (
             <p className="mt-0.5" style={{ fontSize: "12px" }}>
-              確認先: <ExtLink link={notice.link} />
+              {t("plan.check_at")}
+              <ExtLink link={notice.link} />
             </p>
           )}
           {extra}
@@ -162,7 +170,7 @@ function NoticeList({ notices, label }: { notices: Notice[]; label: string }) {
       {folded.length > 0 && (
         <details className="plan-fold mt-1.5">
           <summary>
-            {shown.length > 0 ? "ほかの確認" : "確認すること"}（{folded.length}件）
+            {t(shown.length > 0 ? "plan.fold_other" : "plan.fold_all", { n: folded.length })}
           </summary>
           <ul className="flex flex-col gap-1.5 mt-1.5">{folded.map(noticeEl)}</ul>
         </details>
@@ -174,7 +182,8 @@ function NoticeList({ notices, label }: { notices: Notice[]; label: string }) {
 const noticeEl = (n: Notice) => <NoticeItem key={n.rule_id} notice={n} />;
 
 const CIRCLED = "①②③④⑤⑥⑦⑧⑨";
-const circled = (n: number) => CIRCLED[n - 1] ?? `${n}`;
+// 番号なし（no=0：昼食・休憩など）は印を付けない（「0」と出さない）。
+const circled = (n: number) => (n <= 0 ? "" : (CIRCLED[n - 1] ?? `${n}`));
 
 // ---------------------------------------------------------------------------
 // 前提の1行（各語がボタン。押すと選択肢＝set_condition）
@@ -225,8 +234,8 @@ function AssumptionPill({
       <span className="text-muted-foreground">{item.label}</span>
       <span className="text-foreground">{item.value_label}</span>
       {item.inferred && (
-        <span className="pill-mark" title="こちらで推定・既定値にした項目です">
-          推定
+        <span className="pill-mark" title={t("plan.inferred_title")}>
+          {t("plan.inferred")}
         </span>
       )}
     </>
@@ -247,7 +256,11 @@ function AssumptionPill({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={`${item.label}: ${item.value_label}${item.inferred ? "（推定）" : ""}。押すと変えられます`}
+        aria-label={t("plan.pill_aria", {
+          label: item.label,
+          value: item.value_label,
+          inferred: item.inferred ? t("plan.pill_inferred") : "",
+        })}
         data-testid={`assumption-${item.key}`}
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
@@ -259,7 +272,7 @@ function AssumptionPill({
         <div
           id={menuId}
           role="menu"
-          aria-label={`${item.label}を選ぶ`}
+          aria-label={t("plan.choose", { label: item.label })}
           className="plan-menu"
         >
           {item.options.map((o) => {
@@ -304,8 +317,10 @@ function Assumptions({
     .map((a) => (readOnly ? { ...a, options: [] } : a));
   if (items.length === 0) return null;
   return (
-    <section aria-label="前提" data-testid="plan-assumptions">
-      <p className="plan-section-label">{readOnly ? "前提" : "前提（押すと変えられます）"}</p>
+    <section aria-label={t("plan.assumptions")} data-testid="plan-assumptions">
+      <p className="plan-section-label">
+        {t(readOnly ? "plan.assumptions" : "plan.assumptions_edit")}
+      </p>
       <div className="flex flex-wrap gap-1.5">
         {items.map((a) => (
           <AssumptionPill
@@ -327,23 +342,25 @@ function WeatherLine({ plan }: { plan: PlanPayload }) {
   const parts: string[] = [];
   if (w.available) {
     if (w.text) parts.push(w.text);
-    if (w.pop !== null && w.pop !== undefined) parts.push(`降水確率${w.pop}%`);
+    if (w.pop !== null && w.pop !== undefined) parts.push(t("plan.weather_pop", { pop: w.pop }));
     if (w.temp_max !== null && w.temp_max !== undefined)
-      parts.push(`最高${Math.round(w.temp_max)}℃`);
+      parts.push(t("plan.weather_max", { t: Math.round(w.temp_max) }));
   } else {
-    parts.push(w.note || "予報はまだ出ていません");
+    parts.push(w.note || t("plan.weather_none"));
   }
+  // 出典の既定（気象庁）は枠の語として言語に合わせる。ほかの名前はサーバの文のまま。
+  const source = !w.source || w.source === "気象庁" ? t("plan.weather_jma") : w.source;
   return (
     <p
       className="text-muted-foreground"
       style={{ fontSize: "12px" }}
       data-testid="plan-weather"
     >
-      天気: {parts.join("・")}
-      {plan.mode === "rain" && "（雨の日版）"}
+      {t("plan.weather")}
+      {parts.join(t("plan.weather_sep"))}
+      {plan.mode === "rain" && t("plan.weather_rain")}
       <span className="ml-1">
-        （{w.source || "気象庁"}
-        {at ? `・${at} 取得` : ""}）
+        {t("plan.weather_src", { source, at: at ? t("plan.weather_at", { at }) : "" })}
       </span>
     </p>
   );
@@ -357,13 +374,15 @@ export function PlanChips({
   plan,
   disabled,
   onAction,
-  label = "直し方",
+  label,
 }: {
   plan: PlanPayload;
   disabled: boolean;
   onAction: (a: PlanAction) => void;
   label?: string;
 }) {
+  const { t } = useLang();
+  const heading = label ?? t("plan.chips");
   const chips = plan.status === "ok" ? plan.chips : [];
   const dates = plan.date_chips ?? [];
   // 出発時刻を聞く（need_time）。日付のチップと同じ見た目・同じ送り方（chip_id "time:840" など）。
@@ -372,15 +391,21 @@ export function PlanChips({
   return (
     <div
       role="group"
-      aria-label={dates.length > 0 ? "行く日を選ぶ" : times.length > 0 ? "出発時刻を選ぶ" : label}
+      aria-label={
+        dates.length > 0
+          ? t("plan.choose_day")
+          : times.length > 0
+            ? t("plan.choose_time")
+            : heading
+      }
       data-testid="plan-chips"
     >
       {dates.length > 0 ? (
-        <p className="plan-section-label">行く日</p>
+        <p className="plan-section-label">{t("plan.day")}</p>
       ) : times.length > 0 ? (
-        <p className="plan-section-label">出発</p>
+        <p className="plan-section-label">{t("plan.start")}</p>
       ) : (
-        <p className="plan-section-label">{label}</p>
+        <p className="plan-section-label">{heading}</p>
       )}
       <div className="flex flex-wrap gap-1.5">
         {times.map((c) => (
@@ -472,21 +497,21 @@ function SlotCard({
       >
         <div className="flex items-center gap-2">
           <span className="slot-no is-muted" aria-hidden>
-            {slot.no > 0 ? slot.no : "・"}
+            {slot.no > 0 ? slot.no : t("sep")}
           </span>
           <h4 id={titleId} className="slot-title text-body">
             {slot.title}
           </h4>
         </div>
         <p className="mt-1 ml-9 text-muted-foreground" style={{ fontSize: "12px" }}>
-          {slot.start}〜{slot.end}
+          {t("plan.range", { a: slot.start, b: slot.end })}
         </p>
       </article>
     );
   }
 
   const meta = [
-    `${slot.start}〜${slot.end}`,
+    t("plan.range", { a: slot.start, b: slot.end }),
     slot.duration_label,
     slot.interest_label,
   ].filter(Boolean);
@@ -508,7 +533,7 @@ function SlotCard({
         <button
           type="button"
           className="slot-no"
-          aria-label={`地図で${slot.no}番を表示`}
+          aria-label={t("plan.show_on_map", { no: slot.no })}
           onClick={() => onFocus(slot.no)}
         >
           {slot.no}
@@ -522,17 +547,19 @@ function SlotCard({
               <span
                 className={`verdict verdict-${slot.verdict}`}
                 data-testid="plan-verdict"
-                title={
-                  slot.verdict === "ok" ? "条件を満たしています" : "当日の確認が必要です"
-                }
+                title={t(
+                  slot.verdict === "ok" ? "plan.verdict_ok_title" : "plan.verdict_check_title",
+                )}
               >
-                {slot.verdict === "ok" ? "成立" : "要確認"}
+                {t(slot.verdict === "ok" ? "plan.verdict_ok" : "plan.verdict_check")}
               </span>
             )}
           </div>
           <p className="text-muted-foreground mt-0.5" style={{ fontSize: "12px" }}>
-            {meta.join(" ・ ")}
-            {slot.pinned && <span className="ml-1.5 text-foreground">・固定中</span>}
+            {meta.join(` ${t("sep")} `)}
+            {slot.pinned && (
+              <span className="ml-1.5 text-foreground">{t("plan.pinned_meta")}</span>
+            )}
           </p>
           {slot.free_note && (
             <p className="free-note mt-1" data-testid="plan-free-note">
@@ -541,7 +568,7 @@ function SlotCard({
           )}
           {slot.reason && (
             <p className="mt-1.5 text-body" style={{ fontSize: "13px", lineHeight: 1.6 }}>
-              <span className="text-muted-foreground">選んだ理由: </span>
+              <span className="text-muted-foreground">{t("plan.reason")}</span>
               {slot.reason.text}
             </p>
           )}
@@ -549,19 +576,19 @@ function SlotCard({
       </div>
 
       <div className="ml-[38px]">
-        <NoticeList notices={slot.notices} label="注意" />
+        <NoticeList notices={slot.notices} label={t("plan.notices")} />
 
         {slot.access_notes.length > 0 && (
           <div className="mt-2">
-            <p className="plan-section-label">行き方</p>
-            <NoticeList notices={slot.access_notes} label="行き方" />
+            <p className="plan-section-label">{t("plan.access")}</p>
+            <NoticeList notices={slot.access_notes} label={t("plan.access")} />
           </div>
         )}
 
         {slot.tozan?.required && (
           <div className="tozan-box mt-2" data-testid="plan-tozan">
             <p className="text-foreground" style={{ fontSize: "13px" }}>
-              登山届が必要です
+              {t("plan.tozan")}
             </p>
             {slot.tozan.note && (
               <p className="text-body" style={{ fontSize: "12px" }}>
@@ -584,7 +611,7 @@ function SlotCard({
               <ul className="flex flex-col gap-0.5">
                 {slot.links.map((l) => (
                   <li key={l.url}>
-                    <span className="text-muted-foreground">公式・確認先: </span>
+                    <span className="text-muted-foreground">{t("plan.official")}</span>
                     <ExtLink link={l} />
                   </li>
                 ))}
@@ -598,12 +625,12 @@ function SlotCard({
                 className="plan-link inline-flex items-center gap-1 mt-1"
               >
                 <MapPin size={12} aria-hidden />
-                Google マップで開く
-                <span className="sr-only">（新しいタブで開きます）</span>
+                {t("plan.gmaps")}
+                <span className="sr-only">{t("plan.new_tab")}</span>
               </a>
             )}
             {slot.maps_url && slot.point?.label && (
-              <span className="ml-1 text-muted-foreground">（{slot.point.label}）</span>
+              <span className="ml-1 text-muted-foreground">{t("paren", { x: slot.point.label })}</span>
             )}
           </div>
         )}
@@ -614,9 +641,7 @@ function SlotCard({
             className={`plan-action ${slot.pinned ? "is-on" : ""}`}
             aria-pressed={slot.pinned}
             aria-label={
-              slot.pinned
-                ? `「${slot.title}」の固定を外す`
-                : `「${slot.title}」を固定する`
+              t(slot.pinned ? "plan.unpin_aria" : "plan.pin_aria", { title: slot.title })
             }
             disabled={disabled}
             onClick={() =>
@@ -628,18 +653,18 @@ function SlotCard({
             }
           >
             <Pin size={13} aria-hidden />
-            {slot.pinned ? "固定中" : "固定"}
+            {t(slot.pinned ? "plan.pinned" : "plan.pin")}
           </button>
           <button
             type="button"
             className="plan-action"
             aria-expanded={removing}
-            aria-label={`「${slot.title}」を外す`}
+            aria-label={t("plan.remove_aria", { title: slot.title })}
             disabled={disabled}
             onClick={() => setRemoving((v) => !v)}
           >
             <X size={13} aria-hidden />
-            外す
+            {t("plan.remove")}
           </button>
         </div>
 
@@ -648,11 +673,11 @@ function SlotCard({
             ref={removeRef}
             className="remove-box mt-2"
             role="group"
-            aria-label="外す理由"
+            aria-label={t("plan.remove_reasons")}
             data-testid="plan-remove-reasons"
           >
             <p className="text-body" style={{ fontSize: "12px" }}>
-              外す理由を選んでください（次の提案に使います）
+              {t("plan.remove_lead")}
             </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {REMOVE_REASONS.map((r) => (
@@ -670,7 +695,7 @@ function SlotCard({
                     });
                   }}
                 >
-                  {r.label}
+                  {t(r.key)}
                 </button>
               ))}
               <button
@@ -678,7 +703,7 @@ function SlotCard({
                 className="plan-chip is-small is-ghost"
                 onClick={() => setRemoving(false)}
               >
-                やめる
+                {t("plan.cancel")}
               </button>
             </div>
           </div>
@@ -696,7 +721,7 @@ function ExcludedList({ items }: { items: Excluded[] }) {
   if (items.length === 0) return null;
   return (
     <details className="plan-fold-section" data-testid="plan-excluded">
-      <summary>入れなかった体験（{items.length}件）</summary>
+      <summary>{t("plan.excluded", { n: items.length })}</summary>
       <ul className="flex flex-col gap-3 mt-2">
         {items.map((x) => (
           <li key={x.activity_id}>
@@ -717,10 +742,10 @@ function ExcludedList({ items }: { items: Excluded[] }) {
               >
                 {x.alternatives.map((a) => (
                   <li key={a.activity_id} className="text-body">
-                    <span className="text-muted-foreground">代わりに: </span>
+                    <span className="text-muted-foreground">{t("plan.instead")}</span>
                     {a.title}
                     {a.note && (
-                      <span className="text-muted-foreground">（{a.note}）</span>
+                      <span className="text-muted-foreground">{t("paren", { x: a.note })}</span>
                     )}
                   </li>
                 ))}
@@ -749,7 +774,7 @@ function DismissedList({
   if (items.length === 0) return null;
   return (
     <details className="plan-fold-section" data-testid="plan-dismissed">
-      <summary>外した体験（{items.length}件）</summary>
+      <summary>{t("plan.dismissed", { n: items.length })}</summary>
       <ul className="flex flex-col gap-2 mt-2">
         {items.map((x) => (
           <li
@@ -763,7 +788,8 @@ function DismissedList({
               </p>
               {x.reason_label && (
                 <p className="text-muted-foreground" style={{ fontSize: "12px" }}>
-                  外した理由: {x.reason_label}
+                  {t("plan.dismissed_reason")}
+                  {x.reason_label}
                 </p>
               )}
             </div>
@@ -772,11 +798,11 @@ function DismissedList({
               className="plan-action shrink-0"
               hidden={readOnly}
               disabled={disabled}
-              aria-label={`「${x.title}」を候補に戻す`}
+              aria-label={t("plan.restore_aria", { title: x.title })}
               onClick={() => onAction({ kind: "restore", activity_id: x.activity_id })}
             >
               <Undo2 size={13} aria-hidden />
-              戻す
+              {t("plan.restore")}
             </button>
           </li>
         ))}
@@ -789,7 +815,7 @@ function DayChecks({ items }: { items: Notice[] }) {
   if (items.length === 0) return null;
   return (
     <details className="plan-fold-section" data-testid="plan-day-checks">
-      <summary>当日に確かめること（{items.length}件）</summary>
+      <summary>{t("plan.day_checks", { n: items.length })}</summary>
       <ul className="flex flex-col gap-1.5 mt-2">
         {items.map((n) => (
           <NoticeItem
@@ -798,7 +824,8 @@ function DayChecks({ items }: { items: Notice[] }) {
             extra={
               n.applies_to && n.applies_to.length > 0 ? (
                 <p className="text-muted-foreground mt-0.5" style={{ fontSize: "11px" }}>
-                  対象: {n.applies_to.map(circled).join("")}
+                  {t("plan.applies_to")}
+                  {n.applies_to.map(circled).join("")}
                 </p>
               ) : null
             }
@@ -814,12 +841,13 @@ function DayChecks({ items }: { items: Notice[] }) {
  * チャット側のプランの塊（スマホはここでしか見えない）の両方に出す。
  */
 export function NewConversationSuggest({ controls }: { controls: PlanControls }) {
+  const { t } = useLang();
   const { plan, busy, onNewConversation } = controls;
   if (!plan.suggest_new_conversation || !onNewConversation) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="plan-new-conversation">
       <p className="text-body" style={{ fontSize: "12px" }}>
-        別の日の相談は新しい相談として始めると、前の予定と混ざりません。
+        {t("plan.new_conv_lead")}
       </p>
       <button
         type="button"
@@ -828,15 +856,16 @@ export function NewConversationSuggest({ controls }: { controls: PlanControls })
         onClick={onNewConversation}
         disabled={busy}
       >
-        新しい相談を始める
+        {t("plan.new_conv")}
       </button>
     </div>
   );
 }
 
-/** 注記。地図の下の1行と同じ内容は重ねて出さない。 */
+/** 注記。地図の下の1行と同じ内容は重ねて出さない（payload は組んだときの言語なので両方と比べる）。 */
 function Notes({ notes }: { notes: string[] }) {
-  const rest = notes.filter((n) => !MAP_CAPTION.includes(n));
+  const captions = [mapCaption("ja"), mapCaption("en")];
+  const rest = notes.filter((n) => !captions.some((c) => c.includes(n)));
   if (rest.length === 0) return null;
   return (
     <ul
@@ -888,7 +917,7 @@ function ChangeBar({
           data-testid="plan-undo"
         >
           <RotateCcw size={13} aria-hidden />
-          元に戻す
+          {t("plan.undo")}
         </button>
       )}
     </div>
@@ -924,9 +953,9 @@ function SavePlan({
           role="status"
         >
           <Check size={16} aria-hidden />
-          {saveState === "saved" ? "登録しました" : "登録済みです"}
+          {t(saveState === "saved" ? "plan.saved" : "plan.already_saved")}
           <span className="text-muted-foreground" style={{ fontSize: "12px" }}>
-            （右上の「マイプラン」で見られます）
+            {t("plan.saved_where")}
           </span>
         </p>
       ) : (
@@ -940,11 +969,11 @@ function SavePlan({
             aria-busy={saveState === "saving"}
           >
             <BookmarkPlus size={16} aria-hidden />
-            このプランを登録
+            {t("plan.save")}
           </button>
           {saveState === "error" && (
             <p role="alert" className="text-destructive" style={{ fontSize: "12px" }}>
-              登録できませんでした。もう一度お試しください
+              {t("plan.save_failed")}
             </p>
           )}
         </>
@@ -984,7 +1013,7 @@ function Itinerary({
         <WeatherLine plan={plan} />
       </div>
 
-      <section aria-label="行程" className="flex flex-col gap-4" data-testid="plan-slots">
+      <section aria-label={t("plan.itinerary")} className="flex flex-col gap-4" data-testid="plan-slots">
         {groups.map((g) => (
           <div key={`${g.slot}-${g.items[0].no}`}>
             <h3 className="slot-heading">{g.heading}</h3>
@@ -1007,7 +1036,7 @@ function Itinerary({
         ))}
         {groups.length === 0 && (
           <p className="text-muted-foreground" style={{ fontSize: "13px" }}>
-            この条件で組める体験が見つかりませんでした。前提か直し方を変えてみてください。
+            {t("plan.nothing")}
           </p>
         )}
       </section>
@@ -1076,7 +1105,7 @@ function MapBlock({
       <Suspense
         fallback={
           <div className={`${className} map-placeholder`} aria-hidden>
-            地図を読み込んでいます…
+            {t("plan.map_loading")}
           </div>
         }
       >
@@ -1094,7 +1123,7 @@ function MapBlock({
       </Suspense>
       {route && <RouteNotes route={route} />}
       <p className="map-caption" data-testid="plan-map-caption">
-        {MAP_CAPTION}
+        {mapCaption()}
       </p>
     </div>
   );
@@ -1105,7 +1134,7 @@ function PlanTitle({ plan, as = "h2" }: { plan: PlanPayload; as?: "h2" | "p" }) 
   const Tag = as;
   return (
     <div className="min-w-0">
-      <Tag className="plan-title truncate">{date ?? "プラン"}</Tag>
+      <Tag className="plan-title truncate">{date ?? t("plan.title")}</Tag>
       {plan.area?.name && (
         <p className="text-muted-foreground truncate" style={{ fontSize: "12px" }}>
           {plan.area.name}
@@ -1153,12 +1182,13 @@ export function PlanPanel({
   controls: PlanControls;
   onClose: () => void;
 }) {
+  useLang();
   const { plan, busy } = controls;
   const link = useCardMapLink();
   const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError);
   return (
     <aside
-      aria-label="プラン"
+      aria-label={t("plan.title")}
       data-testid="plan-panel"
       className="plan-panel h-full flex flex-col min-h-0 bg-background border-l border-border"
     >
@@ -1172,13 +1202,13 @@ export function PlanPanel({
             role="status"
           >
             <Loader2 size={14} className="animate-spin" aria-hidden />
-            更新中
+            {t("plan.updating")}
           </span>
         )}
         <button
           type="button"
           onClick={onClose}
-          aria-label="プランを閉じる"
+          aria-label={t("plan.close")}
           className="icon-button"
           data-testid="plan-close"
           hidden={readOnly}
@@ -1233,6 +1263,7 @@ export function PlanOverlay({
   controls: PlanControls;
   onClose: () => void;
 }) {
+  useLang();
   const { plan, busy } = controls;
   const [tab, setTab] = useState<"list" | "map">("list");
   const link = useCardMapLink();
@@ -1262,7 +1293,7 @@ export function PlanOverlay({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="プラン"
+      aria-label={t("plan.title")}
       data-testid="plan-overlay"
       className="fixed inset-0 z-50 flex flex-col bg-background"
     >
@@ -1275,7 +1306,7 @@ export function PlanOverlay({
           data-testid="plan-overlay-back"
         >
           <ArrowLeft size={18} aria-hidden />
-          会話に戻る
+          {t("plan.back_to_chat")}
         </button>
         <span className="flex-1" />
         <div className="text-right">
@@ -1285,19 +1316,19 @@ export function PlanOverlay({
           <Loader2
             size={16}
             className="animate-spin text-muted-foreground mr-1"
-            aria-label="更新中"
+            aria-label={t("plan.updating")}
           />
         )}
       </header>
       <div
         role="tablist"
-        aria-label="表示の切り替え"
+        aria-label={t("plan.view")}
         className="flex shrink-0 gap-1 px-4 pt-2"
       >
         {(
           [
-            ["list", "行程"],
-            ["map", "地図"],
+            ["list", t("plan.tab_list")],
+            ["map", t("plan.tab_map")],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -1381,17 +1412,18 @@ export function PlanSummaryCard({
   plan: PlanPayload;
   onOpen: () => void;
 }) {
+  const { lang } = useLang();
   const groups = groupSlots(plan.slots);
   const cautions = countCautions(plan);
   const checks = plan.day_checks.length;
   return (
     <section
       className="summary-card"
-      aria-label="プランの要約"
+      aria-label={t("plan.summary")}
       data-testid="plan-summary"
     >
       <p className="text-foreground" style={{ fontSize: "14px" }}>
-        {dateLabel(plan) ?? "プラン"}
+        {dateLabel(plan) ?? t("plan.title")}
         {plan.area?.name && (
           <span className="text-muted-foreground ml-2">{plan.area.name}</span>
         )}
@@ -1403,7 +1435,10 @@ export function PlanSummaryCard({
             className="flex items-baseline gap-2"
             style={{ fontSize: "13px" }}
           >
-            <span className="w-14 shrink-0 text-muted-foreground">{g.heading}</span>
+            {/* 英語の枠名（Afternoon）は長いので幅を広げる（計画6 Task 5） */}
+            <span className={`${lang === "en" ? "w-20" : "w-14"} shrink-0 text-muted-foreground`}>
+              {g.heading}
+            </span>
             <span className="min-w-0 flex-1 flex flex-col gap-0.5 text-body">
               {g.items.map((s) => (
                 <span key={s.no}>
@@ -1426,10 +1461,14 @@ export function PlanSummaryCard({
           data-testid="plan-summary-cautions"
         >
           {cautions > 0 && (
-            <span className="level-tag level-caution mr-1">注意 {cautions}件</span>
+            <span className="level-tag level-caution mr-1">
+              {t("plan.summary_cautions", { n: cautions })}
+            </span>
           )}
           {checks > 0 && (
-            <span className="level-tag level-check">当日の確認 {checks}件</span>
+            <span className="level-tag level-check">
+              {t("plan.summary_checks", { n: checks })}
+            </span>
           )}
         </p>
       )}
@@ -1440,7 +1479,7 @@ export function PlanSummaryCard({
         onClick={onOpen}
         data-testid="plan-summary-open"
       >
-        プランを見る（地図つき）
+        {t("plan.view_full")}
       </button>
     </section>
   );

@@ -9,6 +9,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { ApiError } from "./api";
 import { AuthError } from "./auth";
+import { t } from "./i18n";
 import { postPlan, type PlanAction, type PlanPayload } from "./plan";
 
 export type PostPlanFn = (
@@ -34,7 +35,6 @@ export interface UsePlan {
   clear: () => void;
 }
 
-const NO_CONVERSATION = "プランを更新できませんでした。会話が見つかりません。";
 
 export function usePlan(
   conversationId: number | null,
@@ -57,7 +57,7 @@ export function usePlan(
       const id = conversationId;
       if (id === null) {
         // プランは /chat の応答（＝会話がある）でしか出ないので、通常は来ない。
-        setError(NO_CONVERSATION);
+        setError(t("err.no_conversation"));
         return null;
       }
       busyRef.current = true;
@@ -71,8 +71,8 @@ export function usePlan(
         if (e instanceof AuthError) throw e; // 「更新できませんでした」は出さない
         setError(
           e instanceof ApiError || e instanceof Error
-            ? `プランを更新できませんでした。${e.message}`
-            : "プランを更新できませんでした。",
+            ? t("err.plan_update_detail", { detail: e.message })
+            : t("err.plan_update"),
         );
         return null;
       } finally {

@@ -9,10 +9,14 @@
 // GeoJSON。[lon, lat] を [lat, lon] に直す）を描き、区間ごとに「車 約◯分」のラベルを出す
 // （「（渋滞・規制は含みません）」を添えた全文は地図の下の一覧）。origin は番号なしの「出発」ピン。pickingOrigin の間は地図のタップを onPickOrigin へ。
 // どれも渡されなければ今までどおり。
+// 英語（計画6 Task 5）: ラベル・出典・aria は lib/i18n の辞書。区間ラベルは画面の上で区間が
+// LEG_LABEL_MIN_PX 以上の大きさのときだけ出す（短い区間・広域ではラベルがピンに重なる。英語は長い）。
+// 縮尺が変わるたびに見直す。全文は地図の下の区間の一覧（RouteNotes）にいつもある。
 import { useEffect, useRef } from "react";
 import * as LeafletNS from "leaflet";
 import "leaflet/dist/leaflet.css";
 
+import { t, useLang } from "../lib/i18n";
 import type { LatLon, RouteLeg } from "../lib/plan";
 
 // leaflet は UMD（CJS）。バンドラによって名前空間の下に default が付くので両方を受ける。
@@ -48,13 +52,35 @@ interface PlanMapProps {
 const ROUTE_STYLE = { color: "#1f5fbf", weight: 5, opacity: 0.85, interactive: false };
 
 const GSI_PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
-const GSI_ATTRIBUTION =
-  '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>';
+const gsiAttribution = () =>
+  `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">${t("map.gsi")}</a>`;
 const OSM_ATTRIBUTION =
   '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
 
 /** これより近い地点は1つのピンにまとめる（「1・3」）。重なって下の番号が隠れないように。 */
 const SAME_PLACE_METERS = 250;
+
+/** 区間ラベルを出す、画面の上の区間の大きさ（縦横の長い方、px）の下限。 */
+const LEG_LABEL_MIN_PX = 110;
+
+interface LegLine {
+  line: LeafletNS.Polyline;
+  bounds: LeafletNS.LatLngBounds;
+}
+
+/** 画面の上で小さい区間のラベルを閉じ、大きい区間のラベルを開く。 */
+function updateLegLabels(map: LeafletNS.Map, legs: LegLine[]) {
+  // テストの地図の偽物には座標の変換が無い（そのときは何もしない）。
+  if (typeof map.latLngToContainerPoint !== "function") return;
+  for (const { line, bounds } of legs) {
+    if (typeof line.openTooltip !== "function") return;
+    const a = map.latLngToContainerPoint(bounds.getSouthWest());
+    const b = map.latLngToContainerPoint(bounds.getNorthEast());
+    const size = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    if (size < LEG_LABEL_MIN_PX) line.closeTooltip();
+    else line.openTooltip();
+  }
+}
 
 interface PinGroup {
   nos: number[];
@@ -97,7 +123,7 @@ function groupPoints(points: MapPoint[]): PinGroup[] {
 function originIcon() {
   return L.divIcon({
     className: "plan-pin plan-pin-origin",
-    html: "<span>出発</span>",
+    html: `<span>${t("route.start")}</span>`,
     iconSize: [48, 28],
     iconAnchor: [24, 14],
   });
@@ -107,7 +133,7 @@ function pinIcon(nos: number[], active: boolean) {
   const width = 28 + (nos.length - 1) * 16;
   return L.divIcon({
     className: active ? "plan-pin is-active" : "plan-pin",
-    html: `<span>${nos.join("・")}</span>`,
+    html: `<span>${nos.join(t("sep"))}</span>`,
     iconSize: [width, 28],
     iconAnchor: [width / 2, 14],
   });
@@ -124,6 +150,7 @@ export default function PlanMap({
   pickingOrigin = false,
   onPickOrigin,
 }: PlanMapProps) {
+  const { t, lang } = useLang();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
   const layerRef = useRef<LeafletNS.LayerGroup | null>(null);
@@ -133,6 +160,7 @@ export default function PlanMap({
   const onSelectRef = useRef(onSelect);
 
   const pickRef = useRef<((p: LatLon) => void) | null>(null);
+  const legLinesRef = useRef<LegLine[]>([]);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -154,7 +182,7 @@ export default function PlanMap({
       '<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>',
     );
     L.tileLayer(GSI_PALE, {
-      attribution: GSI_ATTRIBUTION,
+      attribution: gsiAttribution(),
       minZoom: 5,
       maxZoom: 18,
       maxNativeZoom: 18,
@@ -167,6 +195,8 @@ export default function PlanMap({
     map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
       pickRef.current?.({ lat: e.latlng.lat, lon: e.latlng.lng });
     });
+    // 縮尺が変わったら区間ラベルを見直す（画面の上で小さくなった区間は閉じる）。
+    map.on("zoomend", () => updateLegLabels(map, legLinesRef.current));
 
     // パネルの開閉・タブ切替で大きさが変わったら測り直す（灰色の欠けを防ぐ）。
     let observer: ResizeObserver | undefined;
@@ -196,7 +226,7 @@ export default function PlanMap({
     .join("|");
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
   const key =
-    points.map((p) => `${p.no}:${p.lat},${p.lon}`).join("|") + `#${legsKey}#${originKey}`;
+    points.map((p) => `${p.no}:${p.lat},${p.lon}`).join("|") + `#${legsKey}#${originKey}#${lang}`;
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
@@ -213,27 +243,29 @@ export default function PlanMap({
     const routeLegs = legs ?? [];
     // 範囲合わせには道なりの線と出発点も入れる（出発点が遠くても画面に入るように）。
     const bounds = [...latlngs];
+    legLinesRef.current = [];
     for (const leg of routeLegs) {
       const line = leg.geometry.coordinates.map(
         ([lon, lat]) => [lat, lon] as [number, number],
       );
-      L.polyline(line, ROUTE_STYLE)
+      const pl = L.polyline(line, ROUTE_STYLE)
         // 区間ラベル（§6.3）。スマホの幅で重ならないよう地図の上は「車 約◯分」だけにし、
         // 「（渋滞・規制は含みません）」を添えた全文は地図の下の区間の一覧に出す（RouteNotes）。
-        .bindTooltip(`車 約${Math.round(leg.duration_s / 60)}分`, {
+        .bindTooltip(t("route.leg_label", { min: Math.round(leg.duration_s / 60) }), {
           permanent: true,
           direction: "center",
           className: "route-label",
           interactive: false,
         })
         .addTo(layer);
+      legLinesRef.current.push({ line: pl, bounds: L.latLngBounds(line) });
       for (const [lat, lon] of line) bounds.push(L.latLng(lat, lon));
     }
     if (origin) {
       L.marker([origin.lat, origin.lon], {
         icon: originIcon(),
-        title: "出発",
-        alt: "出発",
+        title: t("route.start"),
+        alt: t("route.start"),
         keyboard: false,
         zIndexOffset: 500,
       }).addTo(layer);
@@ -249,7 +281,7 @@ export default function PlanMap({
       }).addTo(layer);
     }
     for (const g of groupPoints(ordered)) {
-      const name = `${g.nos.join("・")} ${g.titles.join(" / ")}`;
+      const name = `${g.nos.join(t("sep"))} ${g.titles.join(" / ")}`;
       const marker = L.marker([g.lat, g.lon], {
         icon: pinIcon(g.nos, false),
         title: `${name}（${g.label}）`,
@@ -267,6 +299,7 @@ export default function PlanMap({
     map.invalidateSize();
     if (bounds.length === 1) map.setView(bounds[0], 14);
     else map.fitBounds(L.latLngBounds(bounds), { padding: [36, 36], maxZoom: 15 });
+    updateLegLabels(map, legLinesRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
   }, [key]);
 
@@ -294,7 +327,7 @@ export default function PlanMap({
       ref={containerRef}
       data-testid="plan-map"
       role="region"
-      aria-label="プランの地図（番号はカードの番号）"
+      aria-label={t("map.aria")}
       className={className}
     />
   );

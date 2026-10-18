@@ -5,6 +5,7 @@
 // 応答の形は backend/app/schemas/conversations.py の ConversationDetail が正。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";
+import { t } from "./i18n";
 import type { PlanPayload } from "./plan";
 
 export interface ConversationSummary {
@@ -55,7 +56,7 @@ async function call(
     throw new ApiError(
       0,
       cause,
-      "サーバに接続できませんでした。通信環境を確認してください。",
+      t("err.network"),
     );
   }
   if (resp.status === 401) throw new AuthError();

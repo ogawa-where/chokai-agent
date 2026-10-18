@@ -6,8 +6,7 @@ import { useRef, useState } from "react";
 
 import { ApiError } from "../lib/api";
 import { authErrorMessage, login, type Me } from "../lib/auth";
-
-const NOT_FOUND = "その ID は見つかりません";
+import { useLang } from "../lib/i18n";
 
 export function LoginScreen({
   notice = null,
@@ -19,6 +18,7 @@ export function LoginScreen({
   onLoggedIn: (user: Me) => void;
   onRegister: () => void;
 }) {
+  const { t } = useLang();
   const [loginId, setLoginId] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export function LoginScreen({
       onLoggedIn(user);
     } catch (e) {
       setError(
-        e instanceof ApiError && e.status === 404 ? NOT_FOUND : authErrorMessage(e),
+        e instanceof ApiError && e.status === 404 ? t("login.not_found") : authErrorMessage(e),
       );
     } finally {
       inFlight.current = false;
@@ -54,7 +54,7 @@ export function LoginScreen({
         }}
       >
         <h1 className="text-foreground" style={{ fontSize: "24px" }}>
-          ログイン
+          {t("login.title")}
         </h1>
         {notice && (
           <p role="status" className="text-foreground" style={{ fontSize: "14px" }}>
@@ -63,7 +63,7 @@ export function LoginScreen({
         )}
         <label className="flex flex-col gap-2">
           <span className="text-foreground" style={{ fontSize: "14px" }}>
-            ログイン ID
+            {t("login.id")}
           </span>
           <input
             type="text"
@@ -90,7 +90,7 @@ export function LoginScreen({
           className="rounded-full bg-surface-dark text-on-dark px-4 py-3 disabled:opacity-30"
           style={{ fontSize: "15px" }}
         >
-          ログイン
+          {t("login.submit")}
         </button>
         <a
           href="/register"
@@ -101,7 +101,7 @@ export function LoginScreen({
           className="self-center inline-flex items-center text-muted-foreground underline"
           style={{ fontSize: "13px", minHeight: "44px" }}
         >
-          はじめての方は登録
+          {t("login.to_register")}
         </a>
       </form>
     </div>

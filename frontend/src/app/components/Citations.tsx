@@ -5,6 +5,7 @@
 // 「ツール結果の doc 集合 ∩ 本文中の編名マッチ」（04編 §4.5-4）で機械抽出された
 // 出典を畳んだまま添える。
 import type { Citation } from "../lib/chat-stream";
+import { t, useLang } from "../lib/i18n";
 
 interface CitationsProps {
   citations: Citation[];
@@ -14,10 +15,11 @@ interface CitationsProps {
 function formatDoc(doc: string): string {
   const stem = doc.replace(/\.md$/i, "");
   const m = /^(\d+)_(.*)$/.exec(stem);
-  return m ? `${m[1]}編 ${m[2]}` : stem;
+  return m ? t("cite.doc", { no: m[1], name: m[2] }) : stem;
 }
 
 export function Citations({ citations }: CitationsProps) {
+  useLang(); // 言語が変わったら描き直す
   if (citations.length === 0) return null;
   return (
     <details
@@ -25,7 +27,9 @@ export function Citations({ citations }: CitationsProps) {
       className="rounded-2xl border border-border bg-card px-3 py-2 text-muted-foreground"
       style={{ fontSize: "13px", lineHeight: 1.6 }}
     >
-      <summary className="cursor-pointer select-none">出典 {citations.length}件</summary>
+      <summary className="cursor-pointer select-none">
+        {t("cite.summary", { n: citations.length })}
+      </summary>
       <ul className="mt-1 flex flex-col gap-0.5">
         {citations.map((c, i) => (
           <li key={`${c.doc}-${i}`} data-testid="chat-citation" className="break-words">

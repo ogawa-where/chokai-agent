@@ -36,7 +36,7 @@ MASTERS = {  # ファイル: (スキーマ, 配列キー)
 }
 ACTIVITIES = ("activities_seed.json", "activity_schema.json", "activities")
 sys.path.insert(0, str(ROOT.parent / "backend"))  # 英訳の検査は backend と同じ関数を使う（二重に持たない）
-from app.crud.activity_store import text_en_errors  # noqa: E402
+from app.crud.activity_store import interest_tag_errors, text_en_errors  # noqa: E402
 EXPIRY_WARN_DAYS = 60
 TOHOKU_LAT = (37.5, 41.5)
 TOHOKU_LON = (138.5, 142.5)
@@ -88,6 +88,7 @@ def check_activities(today: str, errors: list[str], warnings: list[str]) -> int:
     for g in geo["sites"]:
         if g.get("area") not in areas:
             errors.append(f"site_geo.json {g['id']}: area {g.get('area')} が areas に無い")
+    errors.extend(interest_tag_errors(tags))
     tagged = set(tags["activities"])
     for aid in sorted(act_set - tagged):
         errors.append(f"interest_tags.json: 体験 {aid} にタグが無い")

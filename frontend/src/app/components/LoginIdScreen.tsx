@@ -6,6 +6,8 @@
 // （計画2 Review Focus 1）。
 import { useRef, useState } from "react";
 
+import { useLang } from "../lib/i18n";
+
 type CopyState = "idle" | "copied" | "selected";
 
 export function LoginIdScreen({
@@ -15,6 +17,7 @@ export function LoginIdScreen({
   loginId: string;
   onNext: () => void;
 }) {
+  const { t } = useLang();
   const idRef = useRef<HTMLParagraphElement>(null);
   const [copy, setCopy] = useState<CopyState>("idle");
 
@@ -47,10 +50,10 @@ export function LoginIdScreen({
     <div className="h-full overflow-y-auto bg-background px-5">
       <div className="mx-auto flex min-h-full w-full max-w-[400px] flex-col justify-center gap-4 py-10">
         <h1 className="text-foreground" style={{ fontSize: "24px" }}>
-          登録しました
+          {t("loginid.title")}
         </h1>
         <p className="text-foreground leading-relaxed" style={{ fontSize: "14px" }}>
-          この ID を控えてください（アンケートにも書きます）
+          {t("loginid.keep")}
         </p>
         <p
           ref={idRef}
@@ -66,15 +69,15 @@ export function LoginIdScreen({
           className="rounded-full border border-border text-foreground px-4 py-3"
           style={{ fontSize: "15px" }}
         >
-          コピー
+          {t("loginid.copy")}
         </button>
         <p
           role="status"
           className="text-muted-foreground text-center"
           style={{ fontSize: "13px", minHeight: "1.25em" }}
         >
-          {copy === "copied" && "コピーしました"}
-          {copy === "selected" && "長押しでコピーできます"}
+          {copy === "copied" && t("loginid.copied")}
+          {copy === "selected" && t("loginid.long_press")}
         </p>
         <button
           type="button"
@@ -82,7 +85,7 @@ export function LoginIdScreen({
           className="rounded-full bg-surface-dark text-on-dark px-4 py-3"
           style={{ fontSize: "15px" }}
         >
-          次へ
+          {t("loginid.next")}
         </button>
       </div>
     </div>

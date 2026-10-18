@@ -5,6 +5,7 @@
 import { useRef, useState } from "react";
 
 import { authErrorMessage, register, type User } from "../lib/auth";
+import { useLang } from "../lib/i18n";
 
 const MAX_NAME = 40;
 
@@ -15,6 +16,7 @@ export function RegisterScreen({
   onRegistered: (user: User) => void;
   onLogin: () => void;
 }) {
+  const { t } = useLang();
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,14 +52,14 @@ export function RegisterScreen({
         }}
       >
         <h1 className="text-foreground" style={{ fontSize: "24px" }}>
-          はじめての方
+          {t("register.title")}
         </h1>
         <p className="text-muted-foreground leading-relaxed" style={{ fontSize: "14px" }}>
-          ユーザー名を入れると、ログイン ID が発行されます。
+          {t("register.lead")}
         </p>
         <label className="flex flex-col gap-2">
           <span className="text-foreground" style={{ fontSize: "14px" }}>
-            ユーザー名
+            {t("register.name")}
           </span>
           <input
             type="text"
@@ -71,7 +73,7 @@ export function RegisterScreen({
           />
         </label>
         <p className="text-muted-foreground" style={{ fontSize: "12px" }}>
-          会話とプランは研究のために保存します
+          {t("register.research")}
         </p>
         {error && (
           <p role="alert" className="text-destructive" style={{ fontSize: "13px" }}>
@@ -84,7 +86,7 @@ export function RegisterScreen({
           className="rounded-full bg-surface-dark text-on-dark px-4 py-3 disabled:opacity-30"
           style={{ fontSize: "15px" }}
         >
-          登録する
+          {t("register.submit")}
         </button>
         <a
           href="/login"
@@ -95,7 +97,7 @@ export function RegisterScreen({
           className="self-center inline-flex items-center text-muted-foreground underline"
           style={{ fontSize: "13px", minHeight: "44px" }}
         >
-          ログイン ID をお持ちの方
+          {t("register.to_login")}
         </a>
       </form>
     </div>

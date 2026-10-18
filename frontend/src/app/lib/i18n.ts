@@ -1,0 +1,462 @@
+// 画面の固定の文の辞書（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §7・計画6 Task 5）。
+//
+// §7（F）: 国際学会の参加者が英語で使えるよう、画面の枠組み（見出し・ボタン・注記・エラーの1行）を
+// ja/en の2つで持つ。サーバが作る文（プランの注意・理由・チップ・変化の1行・エラー）は組んだときの
+// 言語のまま届くので、ここでは言い換えない（表示中のプランは切り替えても言語が変わらない。
+// Review Focus 5）。ルートのエラーだけは error_code があればここの route.err.<code> で引く。
+//
+// - 辞書は1つのオブジェクト（key → {ja, en}）。差し込みは {name}。test/i18n.test.tsx が全 key の
+//   ja/en の有無と差し込みの名前の一致を確かめる。
+// - 言語の初期値：ログイン後は /auth/me の lang、ログイン前は navigator.language（en* なら en、
+//   ほかは ja）。切り替えは UserMenu の JA | EN（PUT /auth/lang）。
+// - t() はモジュールの「今の言語」を読む。lib の中で投げるエラーの文（通信断など）もこれで作る。
+//   画面は useLang() で購読し、言語が変わったら描き直す（LangProvider の状態）。
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
+export type Lang = "ja" | "en";
+
+/** 辞書（key → {ja, en}）。 */
+const DICT = {
+  // --- アプリ全体（App） ---
+  "app.name": { ja: "鳥海国定公園 体験ガイドAI", en: "Chokai Quasi-National Park Guide AI" },
+  "app.name_short": { ja: "鳥海国定公園 体験ガイドAI", en: "Chokai Guide AI" },
+  "app.loading": { ja: "読み込み中…", en: "Loading…" },
+  "app.connection_failed": {
+    ja: "接続できませんでした。電波の良い場所でもう一度お試しください",
+    en: "Couldn't connect. Please try again where the signal is better",
+  },
+  "app.retry": { ja: "もう一度試す", en: "Try again" },
+  "app.login_again": { ja: "もう一度ログインしてください", en: "Please log in again" },
+
+  // --- 通信・認証のエラー（lib） ---
+  "err.login_required": { ja: "ログインが必要です", en: "Login required" },
+  "err.unavailable": {
+    ja: "保存先に接続できません。しばらくしてからもう一度",
+    en: "Can't reach the server. Please try again in a moment",
+  },
+  "err.network": {
+    ja: "サーバに接続できませんでした。通信環境を確認してください。",
+    en: "Couldn't connect to the server. Please check your connection.",
+  },
+  "err.http": { ja: "リクエストに失敗しました (HTTP {status})", en: "Request failed (HTTP {status})" },
+  "err.stream_failed": {
+    ja: "ストリーミング応答を受け取れませんでした。",
+    en: "Couldn't receive the response.",
+  },
+  "err.stream_unreadable": {
+    ja: "ストリーミング応答を読み取れませんでした",
+    en: "Couldn't read the response",
+  },
+  "err.server": {
+    ja: "エラーが発生しました。もう一度お試しください。",
+    en: "Something went wrong. Please try again.",
+  },
+  "err.stream_cut": {
+    ja: "応答が最後まで届きませんでした。もう一度お試しください。",
+    en: "The response was cut off. Please try again.",
+  },
+  "err.plan_update": { ja: "プランを更新できませんでした。", en: "Couldn't update the plan." },
+  "err.plan_update_detail": {
+    ja: "プランを更新できませんでした。{detail}",
+    en: "Couldn't update the plan. {detail}",
+  },
+  "err.no_conversation": {
+    ja: "プランを更新できませんでした。会話が見つかりません。",
+    en: "Couldn't update the plan. The chat wasn't found.",
+  },
+
+  // --- 登録 ---
+  "register.title": { ja: "はじめての方", en: "New here" },
+  "register.lead": {
+    ja: "ユーザー名を入れると、ログイン ID が発行されます。",
+    en: "Enter a user name and we'll give you a login ID.",
+  },
+  "register.name": { ja: "ユーザー名", en: "User name" },
+  "register.research": {
+    ja: "会話とプランは研究のために保存します",
+    en: "Chats and plans are stored for research",
+  },
+  "register.submit": { ja: "登録する", en: "Register" },
+  "register.to_login": { ja: "ログイン ID をお持ちの方", en: "Already have a login ID?" },
+
+  // --- ログイン ---
+  "login.title": { ja: "ログイン", en: "Log in" },
+  "login.id": { ja: "ログイン ID", en: "Login ID" },
+  "login.not_found": { ja: "その ID は見つかりません", en: "That ID wasn't found" },
+  "login.submit": { ja: "ログイン", en: "Log in" },
+  "login.to_register": { ja: "はじめての方は登録", en: "New here? Register" },
+
+  // --- ログイン ID の表示 ---
+  "loginid.title": { ja: "登録しました", en: "You're registered" },
+  "loginid.keep": {
+    ja: "この ID を控えてください（アンケートにも書きます）",
+    en: "Please note this ID (you'll also write it on the questionnaire)",
+  },
+  "loginid.copy": { ja: "コピー", en: "Copy" },
+  "loginid.copied": { ja: "コピーしました", en: "Copied" },
+  "loginid.long_press": { ja: "長押しでコピーできます", en: "Long-press to copy" },
+  "loginid.next": { ja: "次へ", en: "Next" },
+
+  // --- 関心のオンボーディング ---
+  "onboarding.title": {
+    ja: "どんなことに関心がありますか？（いくつでも）",
+    en: "What are you interested in? (choose any)",
+  },
+  "onboarding.lead": {
+    ja: "気になるものを選んでください（あとで会話の中でも変えられます）",
+    en: "Pick what appeals to you (you can change this later in the chat)",
+  },
+  "onboarding.count": { ja: "選んだ数：", en: "Selected: " },
+  "onboarding.start": { ja: "はじめる", en: "Start" },
+  "onboarding.later": { ja: "あとで決める", en: "Decide later" },
+
+  // --- チャット ---
+  "chat.greeting": {
+    ja: "鳥海国定公園の見どころ・登山・湿原・湧水・アクセスについて\nナレッジをもとにお答えします",
+    en: "Ask about sights, hiking, wetlands, springs and access in the park.\nAnswers are based on our knowledge base",
+  },
+  "chat.starter1": { ja: "丸池様ってどんなところ？", en: "What is Maruike-sama like?" },
+  "chat.starter2": {
+    ja: "祓川ヒュッテは予約が要りますか？",
+    en: "Do I need to book the Haraigawa Hütte?",
+  },
+  "chat.starter3": {
+    ja: "8月に子どもと歩ける湿原はありますか？",
+    en: "Is there a wetland I can walk with kids in August?",
+  },
+  "chat.starter4": {
+    ja: "鳥海山の登山口はどこにありますか？",
+    en: "Where are the trailheads for Mt. Chokai?",
+  },
+  "chat.placeholder": { ja: "鳥海国定公園について質問する", en: "Ask about Chokai park" },
+  "chat.send": { ja: "送信", en: "Send" },
+  "chat.error": {
+    ja: "通信エラーが発生しました。もう一度お試しください。",
+    en: "A connection error occurred. Please try again.",
+  },
+  "chat.empty_answer": {
+    ja: "回答を取得できませんでした。もう一度お試しください。",
+    en: "Couldn't get an answer. Please try again.",
+  },
+  "chat.budget": {
+    ja: "検索の上限に達したため、ここまでに確認できた範囲で回答しています。",
+    en: "The search limit was reached, so this answer covers only what could be checked so far.",
+  },
+  "chat.revised": { ja: "表現を確認して一部を直しました", en: "Some wording was checked and corrected" },
+  "chat.load_failed": { ja: "前回の会話を読み込めませんでした", en: "Couldn't load your last chat" },
+  "chat.reload": { ja: "再読み込み", en: "Reload" },
+  "chat.open_plan": { ja: "プランを開く", en: "Open plan" },
+  "chat.show_plan": { ja: "プランを表示", en: "Show plan" },
+  "chat.my_plans": { ja: "マイプラン", en: "My plans" },
+  "chat.thinking": { ja: "考えています…", en: "Thinking…" },
+  "chat.scroll_bottom": { ja: "最下部へ移動", en: "Scroll to bottom" },
+  "chat.disclaimer": {
+    ja: "この回答はナレッジベースに基づく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。",
+    en: "Answers are for reference, based on our knowledge base. Check official sources for dates, prices and services.",
+  },
+  "chat.account": { ja: "アカウント（{id}）", en: "Account ({id})" },
+  "chat.login_id": { ja: "ログイン ID", en: "Login ID" },
+  "chat.logout": { ja: "ログアウト", en: "Log out" },
+  "chat.language": { ja: "表示の言語", en: "Language" },
+  "chat.lang_failed": {
+    ja: "言語を切り替えられませんでした",
+    en: "Couldn't change the language",
+  },
+  "lang.note.en": {
+    ja: "次に組むプランから英語になります",
+    en: "Plans you build from now on will be in English",
+  },
+  "lang.note.ja": {
+    ja: "次に組むプランから日本語になります",
+    en: "Plans you build from now on will be in Japanese",
+  },
+
+  // --- ツールのトレース・出典 ---
+  "trace.search": { ja: "ナレッジを検索中: {q}", en: "Searching the knowledge base: {q}" },
+  "trace.grep": { ja: "原文を確認中: {q}", en: "Checking the source text: {q}" },
+  "trace.other": { ja: "調べています", en: "Looking it up" },
+  "trace.no_hit": { ja: "該当なし", en: "No match" },
+  "trace.count": { ja: "{n}件", en: "{n} found" },
+  "trace.alias": {
+    ja: "別称「{from}」→「{to}」で再検索",
+    en: "searched again as “{to}” (alias of “{from}”)",
+  },
+  "trace.summary": { ja: "{n}回調べました", en: "Lookups: {n}" },
+  "cite.summary": { ja: "出典 {n}件", en: "Sources ({n})" },
+  "cite.doc": { ja: "{no}編 {name}", en: "Part {no} {name}" },
+
+  // --- プランの共通部品 ---
+  "plan.title": { ja: "プラン", en: "Plan" },
+  "paren": { ja: "（{x}）", en: " ({x})" },
+  "sep": { ja: "・", en: "·" },
+  "plan.new_tab": { ja: "（新しいタブで開きます）", en: " (opens in a new tab)" },
+  "plan.why": { ja: "理由", en: "Why" },
+  "plan.check_at": { ja: "確認先: ", en: "Check: " },
+  "plan.fold_other": { ja: "ほかの確認（{n}件）", en: "Other checks ({n})" },
+  "plan.fold_all": { ja: "確認すること（{n}件）", en: "Things to check ({n})" },
+  "plan.level.stop": { ja: "中止", en: "Stop" },
+  "plan.level.caution": { ja: "注意", en: "Caution" },
+  "plan.level.check": { ja: "確認", en: "Check" },
+  "plan.inferred_title": {
+    ja: "こちらで推定・既定値にした項目です",
+    en: "We estimated this or used a default",
+  },
+  "plan.inferred": { ja: "推定", en: "est." },
+  "plan.pill_aria": {
+    ja: "{label}: {value}{inferred}。押すと変えられます",
+    en: "{label}: {value}{inferred}. Tap to change",
+  },
+  "plan.pill_inferred": { ja: "（推定）", en: " (estimated)" },
+  "plan.choose": { ja: "{label}を選ぶ", en: "Choose {label}" },
+  "plan.assumptions": { ja: "前提", en: "Assumptions" },
+  "plan.assumptions_edit": { ja: "前提（押すと変えられます）", en: "Assumptions (tap to change)" },
+  "plan.weather": { ja: "天気: ", en: "Weather: " },
+  "plan.weather_sep": { ja: "・", en: ", " },
+  "plan.weather_pop": { ja: "降水確率{pop}%", en: "rain {pop}%" },
+  "plan.weather_max": { ja: "最高{t}℃", en: "high {t}°C" },
+  "plan.weather_none": { ja: "予報はまだ出ていません", en: "No forecast yet" },
+  "plan.weather_rain": { ja: "（雨の日版）", en: " (rainy-day version)" },
+  "plan.weather_jma": { ja: "気象庁", en: "JMA" },
+  "plan.weather_src": { ja: "（{source}{at}）", en: "({source}{at})" },
+  "plan.weather_at": { ja: "・{at} 取得", en: ", fetched {at}" },
+  "plan.chips": { ja: "直し方", en: "Adjust" },
+  "plan.choose_day": { ja: "行く日を選ぶ", en: "Choose a day" },
+  "plan.choose_time": { ja: "出発時刻を選ぶ", en: "Choose a start time" },
+  "plan.day": { ja: "行く日", en: "Day" },
+  "plan.start": { ja: "出発", en: "Start time" },
+  "plan.range": { ja: "{a}〜{b}", en: "{a}–{b}" },
+  "plan.slot.morning": { ja: "午前", en: "Morning" },
+  "plan.slot.lunch": { ja: "昼", en: "Lunch" },
+  "plan.slot.afternoon": { ja: "午後", en: "Afternoon" },
+  "plan.show_on_map": { ja: "地図で{no}番を表示", en: "Show #{no} on the map" },
+  "plan.verdict_ok": { ja: "成立", en: "OK" },
+  "plan.verdict_check": { ja: "要確認", en: "Check" },
+  "plan.verdict_ok_title": { ja: "条件を満たしています", en: "Meets the conditions" },
+  "plan.verdict_check_title": { ja: "当日の確認が必要です", en: "Needs checking on the day" },
+  "plan.pinned_meta": { ja: "・固定中", en: " · pinned" },
+  "plan.reason": { ja: "選んだ理由: ", en: "Why this: " },
+  "plan.notices": { ja: "注意", en: "Cautions" },
+  "plan.access": { ja: "行き方", en: "Getting there" },
+  "plan.tozan": { ja: "登山届が必要です", en: "A climbing plan must be submitted" },
+  "plan.official": { ja: "公式・確認先: ", en: "Official / check: " },
+  "plan.gmaps": { ja: "Google マップで開く", en: "Open in Google Maps" },
+  "plan.unpin_aria": { ja: "「{title}」の固定を外す", en: "Unpin “{title}”" },
+  "plan.pin_aria": { ja: "「{title}」を固定する", en: "Pin “{title}”" },
+  "plan.pinned": { ja: "固定中", en: "Pinned" },
+  "plan.pin": { ja: "固定", en: "Pin" },
+  "plan.remove_aria": { ja: "「{title}」を外す", en: "Remove “{title}”" },
+  "plan.remove": { ja: "外す", en: "Remove" },
+  "plan.remove_reasons": { ja: "外す理由", en: "Reason for removing" },
+  "plan.remove_lead": {
+    ja: "外す理由を選んでください（次の提案に使います）",
+    en: "Why remove it? (used for the next suggestion)",
+  },
+  "plan.reason.not_interested": { ja: "興味がない", en: "Not interested" },
+  "plan.reason.too_hard": { ja: "きつそう", en: "Looks too hard" },
+  "plan.reason.visited": { ja: "行ったことがある", en: "Been there" },
+  "plan.reason.none": { ja: "理由なしで外す", en: "Just remove" },
+  "plan.cancel": { ja: "やめる", en: "Cancel" },
+  "plan.excluded": { ja: "入れなかった体験（{n}件）", en: "Not included ({n})" },
+  "plan.instead": { ja: "代わりに: ", en: "Instead: " },
+  "plan.dismissed": { ja: "外した体験（{n}件）", en: "Removed ({n})" },
+  "plan.dismissed_reason": { ja: "外した理由: ", en: "Reason: " },
+  "plan.restore_aria": { ja: "「{title}」を候補に戻す", en: "Put “{title}” back" },
+  "plan.restore": { ja: "戻す", en: "Restore" },
+  "plan.day_checks": { ja: "当日に確かめること（{n}件）", en: "Check on the day ({n})" },
+  "plan.applies_to": { ja: "対象: ", en: "For: " },
+  "plan.new_conv_lead": {
+    ja: "別の日の相談は新しい相談として始めると、前の予定と混ざりません。",
+    en: "Start a new chat for a different day so it doesn't mix with this plan.",
+  },
+  "plan.new_conv": { ja: "新しい相談を始める", en: "Start a new chat" },
+  "plan.undo": { ja: "元に戻す", en: "Undo" },
+  "plan.saved": { ja: "登録しました", en: "Saved" },
+  "plan.already_saved": { ja: "登録済みです", en: "Already saved" },
+  "plan.saved_where": {
+    ja: "（右上の「マイプラン」で見られます）",
+    en: "(see “My plans” at the top right)",
+  },
+  "plan.save": { ja: "このプランを登録", en: "Save this plan" },
+  "plan.save_failed": {
+    ja: "登録できませんでした。もう一度お試しください",
+    en: "Couldn't save. Please try again",
+  },
+  "plan.nothing": {
+    ja: "この条件で組める体験が見つかりませんでした。前提か直し方を変えてみてください。",
+    en: "No activities fit these conditions. Try changing the assumptions or adjusting the plan.",
+  },
+  "plan.map_loading": { ja: "地図を読み込んでいます…", en: "Loading the map…" },
+  "plan.map_caption": {
+    ja: "線は目安です。移動時間は含んでいません。通行止め・季節閉鎖・クマの出没は当日に確認してください",
+    en: "The lines are approximate. No travel time is included. Check road closures, seasonal closures and bear sightings on the day",
+  },
+  "plan.updating": { ja: "更新中", en: "Updating" },
+  "plan.close": { ja: "プランを閉じる", en: "Close plan" },
+  "plan.back_to_chat": { ja: "会話に戻る", en: "Back to chat" },
+  "plan.view": { ja: "表示の切り替え", en: "View" },
+  "plan.tab_list": { ja: "行程", en: "Itinerary" },
+  "plan.tab_map": { ja: "地図", en: "Map" },
+  "plan.itinerary": { ja: "行程", en: "Itinerary" },
+  "plan.summary": { ja: "プランの要約", en: "Plan summary" },
+  "plan.summary_cautions": { ja: "注意 {n}件", en: "Cautions: {n}" },
+  "plan.summary_checks": { ja: "当日の確認 {n}件", en: "On-the-day checks: {n}" },
+  "plan.view_full": { ja: "プランを見る（地図つき）", en: "View plan (with map)" },
+  "plan.updated_note": { ja: "（プランを更新しました：{note}）", en: "(Plan updated: {note})" },
+  "plan.date": { ja: "{m}月{d}日{wd}", en: "{wd}{m} {d}" },
+  "plan.date_wd": { ja: "（{wd}）", en: "{wd}, " },
+
+  // --- 地図・ルート ---
+  "map.aria": { ja: "プランの地図（番号はカードの番号）", en: "Plan map (numbers match the cards)" },
+  "map.gsi": { ja: "地理院タイル", en: "GSI Tiles" },
+  "route.title": { ja: "ルートを出す", en: "Show route" },
+  "route.here": { ja: "現在地から", en: "From here" },
+  "route.tap": { ja: "地図をタップして選ぶ", en: "Tap the map" },
+  "route.station": { ja: "道の駅から", en: "From a roadside station" },
+  "route.origin": { ja: "出発点", en: "Start" },
+  "route.confirm_station": { ja: "この道の駅から出す", en: "Route from this station" },
+  "route.locating": { ja: "現在地を確かめています…", en: "Finding your location…" },
+  "route.loading": { ja: "道順を出しています…", en: "Getting the route…" },
+  "route.tap_hint": {
+    ja: "地図をタップして出発点を選んでください",
+    en: "Tap the map to choose a starting point",
+  },
+  "route.no_geo_hint": {
+    ja: "位置情報が使えないので、地図をタップして出発点を選んでください",
+    en: "Location isn't available, so tap the map to choose a starting point",
+  },
+  "route.start": { ja: "出発", en: "Start" },
+  "route.legs": { ja: "区間ごとの移動時間", en: "Travel time per leg" },
+  "route.leg_full": {
+    ja: "車 約{min}分（渋滞・規制は含みません）",
+    en: "approx. {min} min by car (traffic and restrictions not included)",
+  },
+  "route.leg_label": { ja: "車 約{min}分", en: "approx. {min} min by car" },
+  "route.not_in_plan": {
+    ja: "移動時間はプランの時間に含めていません",
+    en: "Travel time is not included in the plan's times",
+  },
+  "route.err.origin_far": {
+    ja: "出発点が道路から離れすぎています。道路の近くを選んでください",
+    en: "The starting point is too far from a road. Choose a point near a road",
+  },
+  "route.err.stop_far": {
+    ja: "一部の体験の地点が道路から離れています",
+    en: "Some activity locations are far from a road",
+  },
+  "route.err.partial": {
+    ja: "一部の区間の経路を取得できませんでした",
+    en: "Some sections of the route couldn't be retrieved",
+  },
+  "route.err.failed": { ja: "経路を取得できませんでした", en: "Couldn't get the route" },
+  "route.err.disabled": { ja: "ルート検索は使えません", en: "Route search isn't available" },
+  "route.err.unroutable": {
+    ja: "このプランの道順は出せません",
+    en: "No route can be shown for this plan",
+  },
+
+  // --- マイプラン ---
+  "saved.gone": { ja: "このプランは削除されています", en: "This plan has been deleted" },
+  "saved.back_to_chat": { ja: "チャットへ戻る", en: "Back to chat" },
+  "saved.title": { ja: "マイプラン", en: "My plans" },
+  "saved.empty": { ja: "登録したプランはまだありません", en: "No saved plans yet" },
+  "saved.at": { ja: "{at} に登録", en: "Saved {at}" },
+  "saved.confirm": { ja: "このプランを削除しますか？", en: "Delete this plan?" },
+  "saved.cancel": { ja: "やめる", en: "Cancel" },
+  "saved.delete_confirm": { ja: "削除する", en: "Delete" },
+  "saved.delete": { ja: "削除", en: "Delete" },
+  "saved.back_to_list": { ja: "一覧へ戻る", en: "Back to list" },
+  "saved.detail": { ja: "登録したプラン", en: "Saved plan" },
+} as const satisfies Record<string, { ja: string; en: string }>;
+
+export type TKey = keyof typeof DICT;
+export type TParams = Record<string, string | number>;
+
+/** 全 key（テストの検査用）。 */
+export const DICTIONARY: Readonly<Record<TKey, { ja: string; en: string }>> = DICT;
+
+let current: Lang = "ja";
+
+/** 今の言語（モジュール。lib の文もこれで作る）。 */
+export function getLang(): Lang {
+  return current;
+}
+
+/** モジュールの言語を変える（描き直しはしない。画面は LangProvider の setLang を使う）。 */
+export function setCurrentLang(lang: Lang): void {
+  current = lang;
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = lang;
+    document.title = DICT["app.name"][lang];
+  }
+}
+
+/** key の文。{name} を params で埋める。lang を省くと今の言語。 */
+export function t(key: TKey, params?: TParams, lang: Lang = current): string {
+  const text: string = DICT[key][lang];
+  if (!params) return text;
+  return text.replace(/\{(\w+)\}/g, (m, name: string) =>
+    name in params ? String(params[name]) : m,
+  );
+}
+
+/** "en" / "ja" 以外（null・古いサーバの欠け）は null。 */
+export function asLang(v: unknown): Lang | null {
+  return v === "en" || v === "ja" ? v : null;
+}
+
+/** ログイン前の初期値：navigator.language が en* なら en、ほかは ja。 */
+export function detectLang(navLang?: string | null): Lang {
+  const l =
+    navLang ?? (typeof navigator !== "undefined" ? navigator.language : undefined) ?? "";
+  return l.toLowerCase().startsWith("en") ? "en" : "ja";
+}
+
+interface LangValue {
+  lang: Lang;
+  setLang: (lang: Lang) => void;
+}
+
+// Provider の外（部品だけを描くテスト）では今のモジュールの言語のまま（描き直しはしない）。
+const LangContext = createContext<LangValue | null>(null);
+
+export function LangProvider({
+  initial,
+  children,
+}: {
+  /** 省くと navigator.language から決める。 */
+  initial?: Lang;
+  children: ReactNode;
+}) {
+  const [lang, setLangState] = useState<Lang>(() => {
+    const l = initial ?? detectLang();
+    setCurrentLang(l);
+    return l;
+  });
+  const setLang = useCallback((l: Lang) => {
+    // 描き直しの前にモジュールの言語を揃える（描画中の t() が新しい言語を読む）。
+    setCurrentLang(l);
+    setLangState(l);
+  }, []);
+  // 別の Provider（テスト）がモジュールの言語を変えていても、この木の言語に戻す。
+  useEffect(() => setCurrentLang(lang), [lang]);
+  const value = useMemo(() => ({ lang, setLang }), [lang, setLang]);
+  return createElement(LangContext.Provider, { value }, children);
+}
+
+/** 今の言語・切り替え・t。言語が変わるとこの部品を描き直す。 */
+export function useLang(): LangValue & { t: (key: TKey, params?: TParams) => string } {
+  const ctx = useContext(LangContext);
+  const lang = ctx?.lang ?? current;
+  const setLang = ctx?.setLang ?? setCurrentLang;
+  const tt = useCallback((key: TKey, params?: TParams) => t(key, params, lang), [lang]);
+  return { lang, setLang, t: tt };
+}
