@@ -121,12 +121,46 @@ make doctor          # 「osrm (/nearest …)」の行が OK
 外側 nginx の見本（`example.jp` は実際のホスト名に替える）：
 
 ```nginx
+# 以下の2行は http コンテキスト内（server の外）に置く。
+limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=chat:10m rate=30r/m;
+
 server {
     listen 443 ssl http2;
     server_name example.jp;              # 実際のホスト名
     ssl_certificate     /etc/letsencrypt/live/example.jp/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/example.jp/privkey.pem;
     client_max_body_size 1m;
+
+    location /auth/ {
+        limit_req zone=auth burst=20 nodelay;
+        proxy_pass http://127.0.0.1:5173;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /chat {
+        limit_req zone=chat burst=20 nodelay;
+        proxy_pass http://127.0.0.1:5173;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # /chat は SSE（frontend/nginx.conf と同じ値。ここでバッファすると token がまとまって届く）
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_request_buffering off;
+        gzip off;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+        send_timeout 600s;
+    }
 
     location / {
         proxy_pass http://127.0.0.1:5173;
@@ -148,6 +182,8 @@ server {
 }
 server { listen 80; server_name example.jp; return 301 https://$host$request_uri; }
 ```
+
+会場では参加者が1つの公開 IP を共有する場合があるため、burst は大きめにしてあり、必要に応じて引き上げられる。
 
 `frontend/nginx.conf` の `/chat` と同じ設定一式。外側で短い `proxy_read_timeout` を入れると長い生成が切れる。
 

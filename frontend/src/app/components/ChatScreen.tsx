@@ -162,6 +162,7 @@ export function ChatScreen({
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
+  const busy = pending || planner.busy;
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
   const desktop = useIsDesktop();
@@ -312,7 +313,7 @@ export function ChatScreen({
 
   const submit = async (raw: string) => {
     const text = raw.trim();
-    if (!text || pending || loadState !== "ready") return;
+    if (!text || busy || loadState !== "ready") return;
     hasSubmittedRef.current = true;
     shouldAnchorUserRef.current = true;
     spacerAdjustRunsRef.current = 0;
@@ -446,7 +447,7 @@ export function ChatScreen({
 
   const handlePlanAction = useCallback(
     (action: PlanAction) => {
-      if (pending) return;
+      if (busy) return;
       void planner.apply(action).then(
         (note) => {
           if (note !== null && mountedRef.current) appendPlanNote(note);
@@ -458,11 +459,11 @@ export function ChatScreen({
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pending, planner.apply, onAuthError],
+    [busy, planner.apply, onAuthError],
   );
 
   const handleUndo = useCallback(() => {
-    if (pending) return;
+    if (busy) return;
     void planner.undo().then(
       (note) => {
         if (note !== null && mountedRef.current) appendPlanNote(note);
@@ -473,13 +474,13 @@ export function ChatScreen({
       },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, planner.undo, onAuthError]);
+  }, [busy, planner.undo, onAuthError]);
 
   const closeOverlay = useCallback(() => setOverlayOpen(false), []);
 
   // 別の日の相談は新しい会話で（設計書 2026-10-17 §5.3）。会話を作って切り替え、発話とプランを消す
   const handleNewConversation = async () => {
-    if (pending) return;
+    if (busy) return;
     try {
       const detail = await newConversation();
       if (!mountedRef.current) return;
@@ -537,7 +538,7 @@ export function ChatScreen({
   const planControls: PlanControls | null = plan
     ? {
         plan,
-        busy: planner.busy || pending,
+        busy,
         error: planner.error,
         canUndo: planner.canUndo,
         onAction: handlePlanAction,
@@ -565,7 +566,7 @@ export function ChatScreen({
   const started = messages.some((m) => m.role === "user");
   const empty = !started && !pending;
   // 送信中か、最新の会話を読み終えていない間は入力できない。
-  const inputLocked = pending || loadState !== "ready";
+  const inputLocked = busy || loadState !== "ready";
 
   const composerBox = (
     <div className="composer">

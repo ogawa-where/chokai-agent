@@ -144,6 +144,14 @@ const DICT = {
     en: "A connection error occurred. Please try again.",
   },
   // サーバのエラーの code（ErrorEvent.code・X-Error-Code）。日本語はサーバの文と同じ（最終レビュー I3）
+  "chat.err.chat_busy": {
+    ja: "前の返答を作っています。少し待ってから送ってください",
+    en: "Still working on the previous reply. Please wait a moment and send again.",
+  },
+  "chat.err.chat_capacity": {
+    ja: "いま混み合っています。少し待ってからもう一度送ってください",
+    en: "The service is busy right now. Please wait a moment and try again.",
+  },
   "chat.err.llm_unreachable": {
     ja: "AIサーバーに接続できませんでした。しばらくしてからお試しください。",
     en: "Couldn't connect to the AI server. Please try again later.",

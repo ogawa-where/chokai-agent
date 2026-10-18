@@ -7,7 +7,8 @@ import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-l
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
-import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
+import { sendChatStream, type ChatStreamHandlers, type DonePayload } from "../src/app/lib/chat-stream";
+import { setCurrentLang } from "../src/app/lib/i18n";
 import { ApiError } from "../src/app/lib/api";
 import { AuthError } from "../src/app/lib/auth";
 import { NotLoggedInError, type ConversationDetail } from "../src/app/lib/conversations";
@@ -670,5 +671,55 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
     expect(postPlan).toHaveBeenCalledWith(12, { kind: "chip", chip_id: "easier" });
     // 「プランを更新できませんでした」の1行は出さない（ログイン画面へ戻すので）。
     expect(screen.queryByText(/プランを更新できませんでした/)).not.toBeInTheDocument();
+  });
+});
+
+describe("chat and plan serialization", () => {
+  it("disables send and ignores Enter while a plan action is pending", async () => {
+    let resolvePlan!: (plan: PlanPayload) => void;
+    const postPlan = vi.fn(() => new Promise<PlanPayload>((resolve) => { resolvePlan = resolve; }));
+    const onSend = vi.fn();
+    render(<ChatScreen onSend={onSend} postPlan={postPlan} loadLatest={vi.fn().mockResolvedValue(
+      detail({ plan: okFixture as unknown as PlanPayload, snapshot_id: 1 }),
+    )} />);
+    await screen.findByTestId("chat-plan-block");
+    type("次の質問");
+    expect(screen.getByTestId("chat-send")).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "もっと楽に" }));
+    expect(postPlan).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("chat-send")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter" });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
+    expect(screen.getByTestId("chat-input")).toHaveValue("次の質問");
+    await act(async () => resolvePlan(okFixture as unknown as PlanPayload));
+    expect(screen.getByTestId("chat-send")).toBeEnabled();
+  });
+});
+
+
+describe("chat admission errors", () => {
+  it.each([
+    ["ja", 409, "chat_busy", "前の返答を作っています。少し待ってから送ってください"],
+    ["en", 409, "chat_busy", "Still working on the previous reply. Please wait a moment and send again."],
+    ["ja", 503, "chat_capacity", "いま混み合っています。少し待ってからもう一度送ってください"],
+    ["en", 503, "chat_capacity", "The service is busy right now. Please wait a moment and try again."],
+  ] as const)("renders %s HTTP %i %s as one chat line", async (lang, status, code, message) => {
+    setCurrentLang(lang);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "server detail" }), {
+      status, headers: { "content-type": "application/json", "X-Error-Code": code },
+    })));
+    try {
+      render(<ChatScreen onSend={(text, handlers) => sendChatStream(text, null, handlers)} />);
+      type("hello");
+      fireEvent.click(screen.getByTestId("chat-send"));
+      const messages = await screen.findAllByTestId("chat-message-assistant");
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toHaveTextContent(message);
+      expect(screen.getByTestId("chat-input")).toBeEnabled();
+    } finally {
+      setCurrentLang("ja");
+    }
   });
 });
