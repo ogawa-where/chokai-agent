@@ -552,11 +552,15 @@ export function ChatScreen({
   messages.forEach((m, i) => {
     if (m.hasPlan || m.note) planAnchor = i;
   });
-  // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは
-  // 出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
+  // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは、
+  // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
+  // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
   const askInBlock = plan !== null && plan.status !== "ok" ? (plan.notes[0] ?? "") : "";
-  const repeatsAsk = (text: string | null | undefined) =>
-    askInBlock !== "" && !!text && text.startsWith(askInBlock);
+  const withoutAsk = (text: string): string => {
+    if (askInBlock === "" || !text.startsWith(askInBlock)) return text;
+    const cut = text.indexOf("\n\n");
+    return cut < 0 ? "" : text.slice(cut + 2).trim();
+  };
 
   const started = messages.some((m) => m.role === "user");
   const empty = !started && !pending;
@@ -867,7 +871,7 @@ export function ChatScreen({
                       {m.role === "assistant" && (m.toolTrace?.length ?? 0) > 0 && (
                         <ToolTrace entries={m.toolTrace!} collapsed />
                       )}
-                      {i === planAnchor && m.role === "assistant" && repeatsAsk(m.text) ? null : m.note ? (
+                      {i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
                         // /plan の操作の記録。発話ではないので吹き出しにしない。
                         <p
                           data-testid="chat-plan-note"
@@ -891,7 +895,11 @@ export function ChatScreen({
                         >
                           {/* アシスタントのみ Markdown 描画。ユーザー発話はプレーンのまま
                           ——本人の入力を勝手に解釈・装飾しない。 */}
-                          {m.role === "assistant" ? <Md>{m.text}</Md> : m.text}
+                          {m.role === "assistant" ? (
+                            <Md>{i === planAnchor ? withoutAsk(m.text) : m.text}</Md>
+                          ) : (
+                            m.text
+                          )}
                         </div>
                       )}
                       {m.revised && (
@@ -922,13 +930,13 @@ export function ChatScreen({
                   {/* 進行中のツールトレース（FR-1.4）。本文が来ても消さず、上に残す。 */}
                   {pending && toolTrace.length > 0 && <ToolTrace entries={toolTrace} />}
 
-                  {pending && streamingText !== null && !(planThisTurn && repeatsAsk(streamingText)) && (
+                  {pending && streamingText !== null && !(planThisTurn && withoutAsk(streamingText) === "") && (
                     <div
                       className="bubble-assistant"
                       style={{ fontSize: "15px", lineHeight: 1.7 }}
                       data-testid="chat-streaming"
                     >
-                      <Md>{streamingText}</Md>
+                      <Md>{planThisTurn ? withoutAsk(streamingText) : streamingText}</Md>
                     </div>
                   )}
                   {/* 進行中のターンで届いたプラン（本文より先に届く：§7.1）。 */}
