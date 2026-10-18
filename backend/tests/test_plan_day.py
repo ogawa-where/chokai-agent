@@ -864,3 +864,67 @@ def test_review_question_keeps_day_trip_hint(data, text, lang, hint):
     assert turn.question is True
     assert turn.hints == [hint]
     assert turn.payloads == []
+
+
+@pytest.mark.parametrize(('text', 'lang', 'tag', 'direction'), [
+    ('もっと歴史のある所がいい', 'ja', 'faith_history', 'like'),
+    ('温泉は避けたい', 'ja', 'onsen', 'avoid'),
+    ('I want more history', 'en', 'faith_history', 'like'),
+    ('Less food please', 'en', 'food', 'avoid'),
+])
+def test_explicit_preference_without_llm_matches_chip(data, text, lang, tag, direction):
+    """対話試験 2026-10-19 追加ラウンド：空引数でも明示の好みはチップと同じ。"""
+    from app.schemas.plan import PlanAction
+    from app.usecases.planning.preferences import apply_action
+    st = state(DAY)
+    out = apply_args(args(), st, text, TODAY, data, lang=lang)
+    chip = apply_action(st, PlanAction(kind='chip', chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
+                        today=TODAY, data=data, current_area=None, current_slots={}, lang=lang)
+    assert out.state.interests == chip.state.interests
+    assert out.notes == [chip.change_note]
+    assert out.changed
+    assert st.interests == {}
+
+
+@pytest.mark.parametrize(('text', 'lang'), [
+    ('歴史のある所', 'ja'), ('もっと歴史のある所はありますか？', 'ja'),
+    ('温泉にして一泊したい', 'ja'), ('日帰りで温泉がいい', 'ja'),
+    ('history', 'en'), ('Want more history?', 'en'), ('I want food overnight', 'en'),
+    ('I love bathrobes', 'en'),
+])
+def test_explicit_preference_guards(data, text, lang):
+    out = apply_args(args(), state(DAY), text, TODAY, data, lang=lang)
+    assert not out.state.interests
+
+
+def test_explicit_preference_does_not_double_llm_observation(data):
+    a = args(interest_changes=[dict(tag='faith_history', direction='like', strength='strong', evidence='歴史')])
+    out = apply_args(a, state(DAY), 'もっと歴史のある所がいい', TODAY, data)
+    assert out.state.interests['faith_history'].n == 0.5
+    assert out.state.interests['faith_history'].status == 'inferred'
+    assert len(out.notes) == 1
+
+
+def test_explicit_preference_ignores_words_only_in_shown_activity_name(data):
+    out = apply_args(args(), state(DAY), '元滝伏流水をもっと', TODAY, data,
+                     shown_activity_names=('元滝伏流水',))
+    assert not out.state.interests
+    out = apply_args(args(), state(DAY), '元滝伏流水よりもっと水がいい', TODAY, data,
+                     shown_activity_names=('元滝伏流水',))
+    assert out.state.interests['water'].status == 'confirmed'
+
+
+@pytest.mark.parametrize(('text', 'expected'), [
+    ('午後は温泉にして。丸池様の水はなぜ青いの？', True),
+    ('午後は温泉にできますか？', False),
+    ('Make the afternoon an onsen. Why is the water of Maruike blue?', True),
+    ('Why is the water blue?', False),
+    ('Make the afternoon an onsen. Why is the water blue', True),
+    ('温泉にして！駐車場はありますか', True),
+    ('温泉にして\nWhere is the parking', True),
+    ('温泉にして。静かな所がいい。', False),
+])
+def test_question_clause_after_request(text, expected):
+    """対話試験 2026-10-19 追加ラウンド：単節の疑問形要望は別節に数えない。"""
+    from app.usecases.plan_day import has_question_clause_after_request
+    assert has_question_clause_after_request(text) is expected

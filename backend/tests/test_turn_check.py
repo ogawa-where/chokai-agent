@@ -830,3 +830,27 @@ async def test_stream_replaces_an_answer_citing_a_doc_not_retrieved():
     rep = only(events, "answer_replace")
     assert rep and rep[-1]["reasons"] == ["citation"] and "05_" not in rep[-1]["text"]
     assert [c["doc"] for c in only(events, "done")[0]["citations"]] == ["10_事業者ガイド受入体制.md"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('user_text', [
+    '午後は温泉にして。丸池様の水はなぜ青いの？',
+    'Make the afternoon an onsen. Why is the water of Maruike blue?',
+])
+async def test_separate_question_clause_searches_after_plan(user_text, store_parking):
+    """対話試験 2026-10-19 追加ラウンド：要望の後の別節質問も検索経路に戻す。"""
+    llm = ScriptedChatModel(script=[
+        {'tool_calls': [{'name': 'plan_day', 'id': 'p1', 'args': {
+            'date_text': '10月18日',
+            'interest_changes': [{'tag': 'onsen', 'direction': 'like', 'strength': 'strong',
+                                  'evidence': '温泉' if user_text.startswith('午後') else 'onsen'}],
+        }}]},
+        FACT_STEP, {'content': '獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています。'},
+    ])
+    turn = pturn()
+    turn.plan_state = state(DAY)
+    events = await collect(messages=[{'role': 'user', 'content': user_text}], llm=llm,
+                           store=store_parking, plan_turn=turn)
+    assert [e['tool'] for e in only(events, 'tool_start')] == ['plan_day', 'search_knowledge']
+    names = [[t['function']['name'] for t in (tools or [])] for tools in llm.seen_tools]
+    assert names[1] == ['search_knowledge', 'grep_knowledge']

@@ -602,10 +602,49 @@ def _bare_number_while_asking(user_text: str, shown_status: str | None) -> bool:
     ) is not None
 
 
+_INTEREST_WORDS = {
+    "mountain": ("山|登山|山歩き", r"hik(?:e|ing)|mountain|summit"),
+    "wetland_forest": ("森|湿原|ブナ|林", "forest|wetland|beech|woods"),
+    "water": ("水|湧水|滝|海|川|池", "water|spring|waterfall|sea|coast|lake"),
+    "faith_history": ("歴史|神社|寺|信仰|史跡|文化", "history|historic|shrine|temple|heritage"),
+    "food": ("食|グルメ|ごはん|ご飯|料理|名物", "food|eat|lunch|cuisine|local dishes"),
+    "onsen": ("温泉|湯", "onsen|hot spring|bath"),
+    "snow": ("雪|スキー|スノー", "snow|ski"),
+    "drive_cycle": ("ドライブ|サイクリング|自転車", "drive|cycling|bike"),
+}
+
+
+def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[str, str]]:
+    """対話試験 2026-10-19 追加ラウンド：明示の好みだけをチップ相当で拾う。
+
+    日本語は体験名を除いた文の部分一致、英語は空白を保ち語境界で照合する。
+    """
+    text = unicodedata.normalize("NFKC", user_text or "").lower().strip()
+    if _QUESTION.search(text) or _DAY_TRIP_ONLY.search(text) or "日帰り" in text:
+        return []
+    negative = r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし"
+    positive = r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や"
+    if lang == "en":
+        negative = r"\b(?:less|fewer|no more|skip|avoid|not into)\b"
+        positive = r"\b(?:more|prefer|love|focus on|mostly|want)\b"
+    direction = "avoid" if re.search(negative, text) else "like" if re.search(positive, text) else None
+    if direction is None:
+        return []
+    return [(tag, direction) for tag, (ja, en) in _INTEREST_WORDS.items()
+            if (lang != "en" and re.search(ja, text)) or re.search(r"\b(?:" + en + r")\b", text)]
+
+
+def has_question_clause_after_request(text: str) -> bool:
+    """対話試験 2026-10-19 追加ラウンド：要望の後の独立した質問節を拾う。"""
+    clauses = [m.group().strip() for m in re.finditer(r"[^。．.!！?？\n]+[。．.!！?？\n]*", text or "")
+               if m.group().strip()]
+    return len(clauses) >= 2 and any(_QUESTION.search(c) for c in clauses[1:])
+
+
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data,
                now_minutes: int | None = None, date_from_text: bool = True,
                time_from_text: bool = False, lang: str = "ja",
-               shown_status: str | None = None) -> Applied:
+               shown_status: str | None = None, shown_activity_names: tuple[str, ...] = ()) -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
@@ -765,6 +804,23 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             continue
         # 同上。苦手の除外は利用者がチップで確かめてから（確定の除外は強いので、取り違えの害が大きい）
         out.chips.append(Chip(id=f"avoid:{a.tag}", label=tr("chip.avoid", lang, tag=lab(a.tag))))
+    # 対話試験 2026-10-19 追加ラウンド：LLM が空引数でも明示の要望を反映する。
+    raw = unicodedata.normalize("NFKC", user_text).lower()
+    stripped = raw
+    for name in sorted(shown_activity_names, key=len, reverse=True):
+        stripped = re.sub(re.escape(unicodedata.normalize("NFKC", name)), "", stripped, flags=re.I)
+    mentions = ([] if _QUESTION.search(raw) or _DAY_TRIP_ONLY.search(raw) or "日帰り" in raw
+                else explicit_interest_mentions(stripped, lang))
+    for tag, direction in mentions:
+        if tag in applied_tags or len(applied_tags) >= MAX_INTEREST_CHANGES:
+            continue
+        res = apply_action(out.state, PlanAction(kind="chip", chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
+                           today=today, data=data, current_area=None, current_slots={}, lang=lang)
+        out.state = res.state
+        if res.change_note:
+            out.notes.append(res.change_note)
+        applied_tags.append(tag)
+
     # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったか（設計書 2026-10-17 §5.3。変わらなければ
     # 質問のターンになりうる）。地域は数えない：地名の照合は発話の地名から地域を決めるので、「元滝の駐車場は？」
     # のような場所の事実の問いでも地域が替わってしまう（質問で組み直さない）
@@ -876,9 +932,17 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
+    # 対話試験 2026-10-19 追加ラウンド：表示名・別名・場所名の中だけのタグ語は好みにしない。
+    shown_names: list[str] = []
+    for slot in shown.slots if shown else ():
+        activity = data.activities.get(slot.activity_id)
+        if activity is not None:
+            shown_names.extend([slot.title, activity.title, *(activity.raw.get("aliases") or [])])
+            shown_names.extend(data.sites[sid].name for sid in activity.site_ids if sid in data.sites)
     applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
                          date_from_text=turn.plan_payload is None or asking, time_from_text=asking, lang=lang,
-                         shown_status=shown.status if shown is not None else None)
+                         shown_status=shown.status if shown is not None else None,
+                         shown_activity_names=tuple(shown_names))
     turn.hints = list(applied.hints)
     turn.dropped += applied.dropped
     if applied.dropped:
@@ -1405,7 +1469,7 @@ FACT_WORDS = re.compile(
 # 英語は「?」か、文頭・文の区切りのあとの疑問語に限る（"I want to…" や "make the afternoon an onsen" は要望。§4.3）
 _QUESTION = re.compile(
     r"[？?]|(?:です|ます|ある|あります|でしょう)か|教えて|知りたい|わかる|分かる"
-    r"|(?i:(?:^|[.!;])\s*(?:what|when|where|which|how|is\s+there|are\s+there|do\s+they|does\s+it|can\s+i"
+    r"|(?i:(?:^|[.!;])\s*(?:what|when|where|which|why|how|is\s+there|are\s+there|do\s+they|does\s+it|can\s+i"
     r"|can\s+we|could\s+you|should|tell\s+me|let\s+me\s+know|i'd\s+like\s+to\s+know|wondering)\b)"
 )
 
