@@ -2,6 +2,12 @@
 
 詳しい設計と判断は `docs/21_stage2_design.md`（Stage 2）と `docs/superpowers/specs/`・`docs/superpowers/plans/`。
 
+## 2026-10-18 配備の準備（計画9、21編 §21.9）
+
+- 出発点の既定を道の駅おおうち「ぽぽろっこ」（ORG-0006）に変更し、座標の出典を記録
+- `compose.prod.yaml` と `PROD=1`、doctor の公開用3項目、外側 nginx の見本を追加
+- `db-backup`・`db-restore`・`db-reset`・`day-end`、当日の手順書（22編）を追加。実験の記録は reset 以降の全員、終了時は累計受付数と照合
+
 ## 2026-10-18 実験データの書き出しと事実の答えの保持（計画8、21編 §21.8）
 
 - `make export-experiment`：参加者・発話・提示したプラン・操作の CSV（BOM 付き UTF-8、JST）と要約の Markdown を

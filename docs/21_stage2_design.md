@@ -1730,3 +1730,74 @@ lint・build。固定のプロンプト＋ツール定義 6,393 トークン（�
 ### 21.9 配備の準備（計画9・2026-10-18）
 
 出発点の候補の先頭を ORG-0006 道の駅おおうち「ぽぽろっこ」にした。出発点の label に英訳の仕組みは無く、計画6 の制限どおり日本語のまま表示する。
+
+設計書 `docs/superpowers/specs/2026-10-18-deployment-design.md`。
+参加者がスマホから HTTPS で使うためのアプリ側の準備。証明書・DNS・外側 nginx の設置は研究者が行う。
+
+**作ったもの**
+
+- `route_origins.json` の先頭に ORG-0006（`kind: michinoeki`）。ORG-0001 は2番目に残し、既定の説明と候補のテストを更新
+- `compose.prod.yaml`、Makefile の `PROD=1` による上書き、doctor の公開前3項目
+- README に外側 nginx の SSE 設定の見本とバックアップの案内。`docs/22_field_runbook.md` に前日・受付・トラブル・終了・翌日以降の5節
+- バックアップ・復元・初期化・日末のターゲット。`backups/` は Git の対象外
+
+**ぽぽろっこの座標と出典**
+
+採用値は緯度 **39.4430244**、経度 **140.0894962**。
+所在地は秋田県由利本荘市岩谷町字西越36。データの `sources` に取得日 2026-10-18 と照合方法を記録した。
+
+| 出典 | 採用・照合の内容 |
+| --- | --- |
+| [OSM way/436743245](https://www.openstreetmap.org/way/436743245)（OpenStreetMap contributors、ODbL） | Nominatim の道の駅おおうち、`amenity=parking` の点を採用 |
+| [国土地理院・住所検索](https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E5%B2%A9%E8%B0%B7%E7%94%BA%E5%AD%97%E8%A5%BF%E8%B6%8A36) | 町丁目「秋田県由利本荘市岩谷町」までの解決。緯度39.442162・経度140.091888、OSM と約230 m差 |
+
+地理院は建物・駐車場の点まで解けないため OSM を採用した（`note` に記載）。Task 4 では外部からの再取得はしていない。
+公園まで40 km前後あるので、ルートの移動時間は長めになる。
+
+**公開用の設定**
+
+| `compose.prod.yaml` の項目 | 内容 |
+| --- | --- |
+| backend.environment.COOKIE_SECURE | `"true"`（Secure Cookie は HTTPS でのみ送信） |
+| frontend.ports | `!override` で `127.0.0.1:5173:80` の1件に置換。元の全インターフェースのポートを残さない |
+| その他 | 変更しない。vLLM・postgres・backend の公開ポートは既に localhost に束縛 |
+
+`PROD=1` で `-f compose.yaml -f compose.prod.yaml` を使用する。
+doctor の追加3行は `COOKIE_SECURE (backend の環境変数)`、`frontend 5173 の束縛`、
+`/health (backend、compose ネットワークから)`。公開前にすべて OK を確認する。
+README の nginx 見本は HTTP/1.1、Connection 空、転送ヘッダ、SSE のバッファ・キャッシュ・gzip 無効、
+600秒のタイムアウト、`client_max_body_size 1m` を含む。アプリは転送ヘッダによるリダイレクトを追加しない。
+
+**Makefile のターゲット**
+
+| コマンド | 内容 |
+| --- | --- |
+| `PROD=1 make up` / `PROD=1 make restart` | 公開用設定で起動／down → up |
+| `PROD=1 make doctor` | 既存の診断に公開前3項目を追加 |
+| `PROD=1 make db-backup` | `pg_dump` を gzip にし `backups/<DB>-<JST日時>.sql.gz` に保存。名前・サイズを表示 |
+| `PROD=1 make db-restore FILE=backups/戻すファイル.sql.gz` | 既存 DB を drop／create して復元。`y` 確認（`CONFIRM=1` で省略）。復元後は backend の再起動が必要 |
+| `PROD=1 make db-reset` | バックアップ後、`y` 確認で users・sessions・preferences・conversations・messages・plan_snapshots・saved_plans・events を消す。表・alembic の版は残す |
+| `PROD=1 make export-experiment` | §21.8 の全員の記録を書き出す |
+| `PROD=1 make day-end` | export-experiment → db-backup。`PROD=1` を引き継ぐ |
+
+DB 操作は既定 `DB=chokai`、復元練習は `DB=chokai_test`。reset も `CONFIRM=1` で確認を省略できるが、当日の手順では確認する。
+
+**決めたこと**（設計書の裁定）
+
+- 公開設定の入れ忘れで起動拒否はしない。doctor と前日の確認で検出。`COOKIE_SECURE=false` では backend のログに警告
+- 実験の記録は「db-reset 以降の全員」。初日前だけ試用記録を消し、日末は無指定で全員を書き出す
+- 照合は当日分ではなく累計受付数。同じ ID の複数日参加は1人の行に積み上がる
+- 登録のゲートは作らない。URL は参加者に渡し、公開期間は短くする
+- 出発点の英語 label は追加しない。既存の仕組みがないため日本語表示を保つ
+
+**検証と残る確認**
+
+Task 4 は文書内の make コマンドを `make -n` で展開し、5節の見出しを確認（詳細は Task 4 report）。
+Docker・実機の操作はしていない。Task 3 の別 DB でのバックアップ・復元・初期化の実測は同タスクの report を参照。
+公開用 doctor 3行の OK とスマホの HTTPS 通しは配備時に研究者が確認する。
+
+**確かめが要るもの**（利用者。§21.7 以前からの項目も継続）
+
+- ORG-0006 ぽぽろっこの採用点（駐車場）とローマ字 Ouchi／Popolocco
+- ORG-0002 道の駅鳥海「ふらっと」の座標（OSM と国土地理院で約300 m差）
+- 判定規則の英訳の地名の読み、特に手代 Tedai／Teshiro（`eval/stage2/gate_rules_en_review.md`）
