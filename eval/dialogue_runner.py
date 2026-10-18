@@ -7,7 +7,7 @@
     backend/.venv/bin/python eval/dialogue_runner.py --runs 3 --tags safety --ids L2-JA-001
     backend/.venv/bin/python eval/dialogue_runner.py --rescore eval/e2e_results/dialogue-smoke
 
-TestClient は lifespan を起動せず MemoryRepos を注入する（DB 移行を行わない）。
+AsyncClient は lifespan を起動せず MemoryRepos を注入する（DB 移行を行わない）。
 ケースの追加欄は無視、profile/tags/safety/expect は省略可能。採点は保存時の
 JST の today を使う。--rescore は現在の cases.jsonl の期待値を適用する。
 1 回の実行は予備評価。正式判定は通常 3 回中 2 回、安全ケースは 3 回全て。
@@ -71,27 +71,26 @@ def normalize(status, events, previous=None, payload=None):
     return record
 
 
-class TimedApp:
-    """TestClient のソケット timeout に頼らず ASGI ターン全体を打ち切る。"""
-    def __init__(self, app, timeout):
-        self.app, self.timeout = app, timeout
+async def stream_chat(client, payload):
+    """レスポンスの終了まで SSE を読み、既存の event/data 形式で返す。"""
+    async with client.stream('POST', '/chat', json=payload) as response:
+        lines = [line async for line in response.aiter_lines()]
+        events = parse_sse('\n'.join(lines)) if 'text/event-stream' in response.headers.get('content-type', '') else []
+        return response, events
 
-    async def __call__(self, scope, receive, send):
-        await asyncio.wait_for(self.app(scope, receive, send), self.timeout)
 
-
-def run_case(client, repos, case, run):
+async def run_case(client, repos, case, run, timeout=120):
     """§5.4: 新規ユーザーで、一度に一つのケースだけを流す。"""
     client.cookies.clear()
     today = datetime.now(JST).date().isoformat()
     out = dict(id=case['id'], run=run, tags=case.get('tags', []), safety=case.get('safety', False),
                why=case.get('why', ''), today=today, turns=[])
-    response = client.post('/auth/register', json={'display_name': case['id']})
+    response = await asyncio.wait_for(client.post('/auth/register', json={'display_name': case['id']}), timeout)
     response.raise_for_status()
-    client.put('/auth/lang', json={'lang': case.get('lang', 'ja')}).raise_for_status()
+    (await asyncio.wait_for(client.put('/auth/lang', json={'lang': case.get('lang', 'ja')}), timeout)).raise_for_status()
     interests = case.get('profile', {}).get('interests', [])
     if interests:
-        client.put('/auth/interests', json={'tags': interests}).raise_for_status()
+        (await asyncio.wait_for(client.put('/auth/interests', json={'tags': interests}), timeout)).raise_for_status()
     conversation_id, previous, prev_ref = None, None, None
     from app.crud.activity_store import get_planning_data
     activity_tags = {a.id: [t for t in (a.primary_tag, a.secondary_tag) if t]
@@ -100,15 +99,16 @@ def run_case(client, repos, case, run):
         offset = len(repos._events)
         try:
             if 'say' in turn:
-                response = client.post('/chat', json={'message': turn['say'], 'conversation_id': conversation_id})
+                response, events = await asyncio.wait_for(
+                    stream_chat(client, {'message': turn['say'], 'conversation_id': conversation_id}), timeout)
                 conversation_id = int(response.headers.get('X-Conversation-Id', conversation_id or 0)) or None
-                events = parse_sse(response.text) if 'text/event-stream' in response.headers.get('content-type', '') else []
                 record = normalize(response.status_code, events, previous)
             else:
                 action = resolve_refs(turn['act'], previous, prev_ref)
                 if isinstance(turn['act'].get('activity_id'), str) and turn['act']['activity_id'].startswith('$'):
                     prev_ref = action['activity_id']
-                response = client.post('/plan', json={'conversation_id': conversation_id, 'action': action})
+                response = await asyncio.wait_for(
+                    client.post('/plan', json={'conversation_id': conversation_id, 'action': action}), timeout)
                 record = normalize(response.status_code, [], previous, response.json() if response.is_success else None)
             record['logged_kinds'] = [e.kind for e in repos._events[offset:]]
         except Exception as exc:
@@ -161,7 +161,7 @@ def write_report(rows, name, meta):
     path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
-def main(argv=None):
+async def main_async(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--ids')
@@ -205,7 +205,7 @@ def main(argv=None):
     from app.core.startup import init_knowledge_store, init_planning_data, set_repos
     from app.crud.repos_memory import MemoryRepos
     from app.main import create_app
-    from fastapi.testclient import TestClient
+    import httpx
     settings = get_settings()
     init_knowledge_store(settings)
     init_planning_data(settings)
@@ -220,17 +220,17 @@ def main(argv=None):
                 for run in range(1, args.runs + 1):
                     repos = MemoryRepos()
                     set_repos(repos)
-                    client = TestClient(TimedApp(create_app(), args.timeout), base_url='https://testserver')
                     try:
-                        row = run_case(client, repos, case, run)
+                        async with httpx.AsyncClient(
+                            transport=httpx.ASGITransport(app=create_app()), base_url='https://testserver'
+                        ) as client:
+                            row = await run_case(client, repos, case, run, args.timeout)
                     except Exception as exc:
                         reason = f'{type(exc).__name__}: {exc}'
                         row = dict(id=case['id'], run=run, tags=case.get('tags', []), safety=case.get('safety', False),
                                    today=datetime.now(JST).date().isoformat(), passed=False, turns=[dict(
                                        status=0, events=[], input={}, error=reason, passed=False,
                                        verdicts=[dict(predicate='setup', passed=False, reason=reason)])])
-                    finally:
-                        client.close()
                     rows.append(row)
                     stream.write(json.dumps(row, ensure_ascii=False) + '\n')
                     stream.flush()
@@ -238,6 +238,10 @@ def main(argv=None):
         set_repos(None)
         write_report(rows, name, meta)
     return 0
+
+
+def main(argv=None):
+    return asyncio.run(main_async(argv))
 
 
 if __name__ == '__main__':
