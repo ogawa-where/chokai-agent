@@ -106,6 +106,7 @@ from app.usecases.plan_day import (
     FACT_WORDS,
     PlanTurn,
     asks_fact_beyond_plan,
+    has_question_clause_after_request,
     current_plan_block,
     plan_answer_text,
 )
@@ -313,12 +314,13 @@ def build_graph(
         return bool(getattr(turn, "question", False))
 
     def _may_search_after_plan(state: TurnState, config: RunnableConfig | None) -> bool:
-        """plan_day のあとに検索を許すか（POST_PLAN_SEARCH_MAX 回まで。§5.3）。発話が個別の事実を聞いていて、予算が残っている。"""
+        """対話試験 2026-10-19 追加ラウンド：plan_day のあとに検索を許すか（POST_PLAN_SEARCH_MAX 回まで。§5.3）。発話が個別の事実を聞いていて、予算が残っている。"""
         return (settings.allow_search_after_plan
                 and state.get("post_plan_searches", 0) < POST_PLAN_SEARCH_MAX
                 and state.get("tool_call_count", 0) < settings.loop_max_tool_calls
                 and state.get("context_chars_used", 0) < settings.turn_budget_chars
-                and (asks_fact_beyond_plan(_user_text(config)) or _question_turn(config)))
+                and (asks_fact_beyond_plan(_user_text(config)) or has_question_clause_after_request(_user_text(config))
+                     or _question_turn(config)))
 
     def _model_for(state: TurnState, config: RunnableConfig | None = None):
         if state.get("forced"):  # 予算枯渇後はツール無しで書かせる
@@ -452,7 +454,8 @@ def build_graph(
         error_streak = state.get("error_streak", 0)
         planning = state.get("planned", False) or any(c["name"] == "plan_day" for c in last.tool_calls)
         post_plan_searches = state.get("post_plan_searches", 0)
-        fact = asks_fact_beyond_plan(getattr(ctx.plan_turn, "user_text", "") or "")
+        text = getattr(ctx.plan_turn, "user_text", "") or ""
+        fact = asks_fact_beyond_plan(text) or has_question_clause_after_request(text)
         out_by_id: dict[int, BaseMessage] = {}
         seen_calls: set[tuple[str, str]] = set()
         plan_seen = False
@@ -1304,7 +1307,8 @@ async def stream_chat_turn(
                 yield _event("token", TokenEvent(text=llm_text))
         else:
             fact = ""
-            if llm_text.strip() and asks_fact_beyond_plan(turn.user_text):
+            if llm_text.strip() and (asks_fact_beyond_plan(turn.user_text)
+                                     or has_question_clause_after_request(turn.user_text)):
                 fact = await _fact_paragraph(llm_text, tool_texts, turn.user_text, messages,
                                              rewrite_llm if rewrite_llm is not None else llm, settings, turn.lang)
             elif keeps_fact_before_question(payload, tools_used, text_before_plan):
