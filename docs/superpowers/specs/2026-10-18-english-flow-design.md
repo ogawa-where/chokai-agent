@@ -12,7 +12,7 @@
 
 **ゴール**
 1. 英語の日付の語句が解ける：today / tomorrow / the day after tomorrow / 曜日（this|next Saturday, on Sunday）/ Oct 25・October 25・10/25。月の無い「25th」だけは解かない（日本語の「25日」だけと同じ。§4.1）。
-2. 英語の時刻の語句が解ける：from 9 am / at 2 pm / 2pm / 14:00 / 2:30 pm / this morning（9:00）/ this afternoon・after lunch（13:00）/ by 4 pm・until 4 pm（終了）/ until sunset・before dark（終了＝日の入り）/ now・right now（今から）。
+2. 英語の時刻の語句が解ける：from 9 am / at 2 pm / 2pm / 14:00 / 2:30 pm / this morning（9:00）/ this afternoon・after lunch（13:00）/ from noon（12:00）/ by 4 pm・until 4 pm（終了）/ until sunset・before dark（終了＝日の入り）/ now・right now（今から）。
 3. 英語の「事実の質問」が判定でき、プランのあとに検索で答える（what time / when / open / close / until / parking / toilet / restroom / phone / how much / fee / reservation / bus / taxi / how far / how long / crowded / signal）。
 4. 英語の「別の日の合図」（another day / other day / one more day / also plan Sunday / a plan for Sunday as well）と「日付の提案」（how about tomorrow? / can we change it to Sunday? / is tomorrow OK?）が日本語と同じ分岐になる。
 5. LLM が `date_text` / `start_text` を渡さなかったときの控え（発話本文からの読み取り）が、日本語と同じ条件（プラン未表示か、聞き返し中）で英語にも効く。
@@ -52,7 +52,7 @@
 - `_CLOCK` の英語版を同じ関数に足す：数字は**目印があるときだけ**時刻とみなす。目印＝ am/pm（a.m./p.m. も）、`:MM`、o'clock、または直前の手がかり語（from / at / by / until / till / starting / leave / depart / back / return / finish / between … and）。目印の無い裸の数字（"2"、"We're 3 people"、"in 2 days"、"Oct 25" の 25）は時刻にしない（私の判断。聞き返しへの答えが裸の数字だけならチップで選んでもらい、§4.6 の1行を出す）。`noon`・`midday` は 12:00。am/pm が無く手がかり語だけの 1〜6（"from 2"）は午後（日本語の規則と同じ）。
 - 出発の語：from / at / start(ing) at / leave at / depart at + 時刻 → 出発。語の無い時刻も出発（日本語と同じ）。
 - 終了の語：by / until / till / back by / return by / finish by / be back at + 時刻 → 終了。
-- 語句：now・right now → NOW、this morning・in the morning・early → 9:00、this afternoon・in the afternoon・after lunch・from noon → 13:00、until sunset・until dark・before dark・till evening・until evening → 終了＝日の入り。
+- 語句：now・right now → NOW、this morning・in the morning・early → 9:00、this afternoon・in the afternoon・after lunch → 13:00、from noon → 12:00（`noon` は 12:00。台帳の裁定 2026-10-18 T2）、until sunset・until dark・before dark・till evening・until evening → 終了＝日の入り。
 - 範囲："9 am - 3 pm"、"from 9 to 3"、"between 1 and 4 pm"（右側に pm があれば左側も pm とみなす）。
 - 英語の時刻の表の語は日本語の `_CLOCK` に先に食われないよう、英語の照合を先に、残りを日本語で照合する（"2 pm" の「2」が日本語の「2時」規則に当たらないことをテストで固定）。
 

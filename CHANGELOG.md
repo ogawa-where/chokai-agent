@@ -2,6 +2,16 @@
 
 詳しい設計と判断は `docs/21_stage2_design.md`（Stage 2）と `docs/superpowers/specs/`・`docs/superpowers/plans/`。
 
+## 2026-10-18 英語フローの補強（計画7、21編 §21.7）
+
+- 英語の日付（tomorrow・next Saturday・Oct 25・in 3 days・late October）と時刻（from 2 pm・by 4 pm・this afternoon・
+  from noon・until sunset）の語句をコードが解く。日本語の解釈は変えていない
+- 英語の事実の質問（What time does … close?・parking・toilet など）、別の日の合図（a plan for Sunday as well）、
+  日付の提案（how about tomorrow?）を日本語と同じ分岐にした
+- 解けない日付・時刻の語句（"the 25th"、聞き返しへの裸の "2"）は、そのことを1行で伝える（ja・en）
+- 時刻の聞き返しへの裸の数字に LLM が補った時刻は採らない
+- プロンプト・ツール定義・API の形は変えていない
+
 ## 2026-10-18 実地実験に向けた変更（21編 §21）
 
 設計書 `docs/superpowers/specs/2026-10-17-field-experiment-design.md`、計画 `docs/superpowers/plans/2026-10-17-00-index.md` の6つ。
