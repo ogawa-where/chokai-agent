@@ -487,3 +487,47 @@ def test_too_late_start_keeps_the_earlier_confirmed_start(data):
     p = asyncio.run(run_plan_day(args(start_text="18時から"), turn))
     assert p.plan_state.conditions.start_time.value == 600
     assert TOO_LATE_NOTE in p.notes and TOO_LATE_NOTE in plan_answer_text(p, turn.user_text, data)
+
+
+# --- 英語の質問・別の日の合図（設計書 2026-10-18 §4.3–4.4） ------------------------------
+
+
+@pytest.mark.parametrize("msg", [
+    "What time does Apon Nishihama close?", "Is there parking at Mototaki?", "How much is the admission?",
+    "When does the visitor center open", "Do they have a restroom?", "Could you tell me the phone number?",
+])
+def test_english_fact_question_asks_fact_beyond_plan(msg):
+    from app.usecases.plan_day import asks_fact_beyond_plan
+
+    assert asks_fact_beyond_plan(msg) is True
+
+
+@pytest.mark.parametrize("msg", [
+    "Make the afternoon an onsen.", "I want to go to an onsen in the afternoon", "Please add a waterfall",
+    "I'd prefer something easier", "Replace the morning with Shishigahana",
+])
+def test_english_request_is_not_a_fact_question(msg):
+    from app.usecases.plan_day import asks_fact_beyond_plan
+
+    assert asks_fact_beyond_plan(msg) is False
+
+
+@pytest.mark.parametrize("msg,date_changed,expected", [
+    ("Could you also make a plan for Sunday?", True, True), ("another day as well", False, True),
+    ("one more day please", False, True), ("a plan for a different day too", False, True),
+    ("Actually, let's make it Sunday", True, False), ("Sunday instead", True, False),
+    ("I also want an onsen", False, False),
+])
+def test_english_wants_another_plan(msg, date_changed, expected):
+    from app.usecases.plan_day import wants_another_plan
+
+    assert wants_another_plan(msg, date_changed) is expected
+
+
+@pytest.mark.parametrize("msg,expected", [
+    ("What time does it close?", True), ("Make the afternoon an onsen.", False),
+])
+def test_english_asks_about_shown_plan(msg, expected):
+    from app.usecases.plan_day import asks_about_shown_plan
+
+    assert asks_about_shown_plan(msg, TODAY) is expected

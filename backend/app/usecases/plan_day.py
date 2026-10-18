@@ -1254,16 +1254,33 @@ FACT_WORDS = re.compile(
     r"駐車場|トイレ|電話|連絡先|問い?合わせ|営業時間|開館|休館|定休|料金|入館料|入場料|運賃|いくら|何台|何時|何分"
     r"|何円|何人|予約|売店|自販機|自動販売機|水場|シャワー|更衣室|授乳|おむつ|レンタル|貸し?出し|バス|タクシー"
     r"|時刻|標高|距離|何キロ|何km|所要|混雑|携帯|電波"
+    # 英語（設計書 2026-10-18 §4.3）。大文字小文字を問わず語の境界で当てる（"waterfall" は water に当たらない）
+    r"|(?i:\b(?:parking|toilets?|restrooms?|bathrooms?|phone|contact|hours|opens?|clos(?:e|es|ed|ing)|until"
+    r"|fees?|price|cost|how\s+much|how\s+many|tickets?|admission|fare|reservations?|reserve|booking|book|shops?"
+    r"|stores?|vending|water|showers?|changing\s+rooms?|nursing|diapers?|rental|rent|bus|taxi|train|timetable"
+    r"|schedule|altitude|elevation|distance|how\s+far|how\s+long|crowded|busy|signal|reception|cell|wifi)\b)"
 )
-_QUESTION = re.compile(r"[？?]|(?:です|ます|ある|あります|でしょう)か|教えて|知りたい|わかる|分かる")
+# 英語は「?」か、文頭・文の区切りのあとの疑問語に限る（"I want to…" や "make the afternoon an onsen" は要望。§4.3）
+_QUESTION = re.compile(
+    r"[？?]|(?:です|ます|ある|あります|でしょう)か|教えて|知りたい|わかる|分かる"
+    r"|(?i:(?:^|[.!;])\s*(?:what|when|where|which|how|is\s+there|are\s+there|do\s+they|does\s+it|can\s+i"
+    r"|can\s+we|could\s+you|should|tell\s+me|let\s+me\s+know|i'd\s+like\s+to\s+know|wondering)\b)"
+)
 
 
 # 新しい相談の合図（設計書 2026-10-17 §5.3「別の日のプランも作って」。LLM に判断させない）。
 # - _OTHER_DAY_CUE：それだけで別の日の追加の相談（「別の日のプラン」「他の日も」「ほかの日の分」「もう1日」）
 # - _ADDITIVE_CUE：date_text が別の日のときだけ追加の相談（「10月25日のプランも作って」「明日のもお願い」
 #   「明日の分も組んで」「もう一つ」）。「〜も」の前が日・の・分・プランのときに限る（「温泉も見たい」は要望）
-_OTHER_DAY_CUE = re.compile(r"(?:別|他|ほか)の日(?:のプラン|の分|も)|もう(?:一|1)日")
-_ADDITIVE_CUE = re.compile(r"(?:日|の|分|プラン)も(?:作|つく|組|くん|考|欲し|ほし|お願い|見たい|出し)|もう(?:一|1)つ")
+# 英語（設計書 2026-10-18 §4.4）は語の境界で当てるため、空白を消す normalize の前の文に当てる
+_OTHER_DAY_CUE = re.compile(
+    r"(?:別|他|ほか)の日(?:のプラン|の分|も)|もう(?:一|1)日"
+    r"|(?i:\b(?:another|other|a\s+different|one\s+more|an\s+extra|a\s+second)\s+day\b)"
+)
+_ADDITIVE_CUE = re.compile(
+    r"(?:日|の|分|プラン)も(?:作|つく|組|くん|考|欲し|ほし|お願い|見たい|出し)|もう(?:一|1)つ"
+    r"|(?i:\b(?:also|as\s+well|too|another\s+plan|one\s+more\s+plan)\b)"
+)
 
 
 def wants_another_plan(user_text: str, date_changed: bool) -> bool:
@@ -1273,7 +1290,9 @@ def wants_another_plan(user_text: str, date_changed: bool) -> bool:
     する」「10月25日はどう？」）は False（条件の変更として組み直す）。
     """
     t = normalize(user_text)
-    return bool(_OTHER_DAY_CUE.search(t)) or (date_changed and bool(_ADDITIVE_CUE.search(t)))
+    raw = unicodedata.normalize("NFKC", user_text or "")  # 英語の語の境界（空白）を残した文
+    return (bool(_OTHER_DAY_CUE.search(t) or _OTHER_DAY_CUE.search(raw))
+            or (date_changed and bool(_ADDITIVE_CUE.search(t) or _ADDITIVE_CUE.search(raw))))
 
 
 def asks_about_shown_plan(user_text: str, today: Date) -> bool:

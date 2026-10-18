@@ -402,6 +402,18 @@ def test_fact_question_rule():
     assert not asks_fact_beyond_plan("明日、どこに行くのがおすすめ？")
 
 
+def test_strip_plan_narration_keeps_english_fact_sentences_and_japanese_is_unchanged():
+    """FACT_WORDS に英語の語が増えても日本語の整形は同じ。英語の事実の文は残る（設計書 2026-10-18 §4.3）。"""
+    from app.usecases.chat_turn import strip_plan_narration
+
+    ja = ("10月18日のプランを組みました。カードの注意をご確認ください。"
+          "獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています。午前は滝を見ます。")
+    assert strip_plan_narration(ja) == "獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています。"
+    assert strip_plan_narration("プランはbusで回ります。") == ""
+    en = "The parking at Mototaki has about 30 spaces. It closes at 17:00."
+    assert strip_plan_narration(en) == en
+
+
 @pytest.mark.asyncio
 async def test_search_is_allowed_after_plan_day_for_a_fact(store_parking):
     answer = ("10月18日のプランを組みました。カードの注意をご確認ください。"
