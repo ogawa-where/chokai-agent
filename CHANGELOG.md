@@ -2,6 +2,15 @@
 
 詳しい設計と判断は `docs/21_stage2_design.md`（Stage 2）と `docs/superpowers/specs/`・`docs/superpowers/plans/`。
 
+## 2026-10-18 実験データの書き出しと事実の答えの保持（計画8、21編 §21.8）
+
+- `make export-experiment`：参加者・発話・提示したプラン・操作の CSV（BOM 付き UTF-8、JST）と要約の Markdown を
+  ホストの `./export/<日時>/` に書き出す（`SINCE=`・`UNTIL=`・`IDS=`・`WITH_NAMES=1` で絞る）。backend のコンテナの中で動く
+- 事実の答えを書いたあとに LLM が `plan_day` を呼び、日付・時刻の聞き返しだけが返ったターンでは、検索を経た答えを
+  聞き返しの下に残す（64問 S044 の経路。照合で根拠が無ければ付けない）
+- `interests_initial` は最初のプランの `plan_state` の関心から取る（オンボーディングの選択の近似）
+- プロンプト・ツール定義・API の形は変えていない
+
 ## 2026-10-18 英語フローの補強（計画7、21編 §21.7）
 
 - 英語の日付（tomorrow・next Saturday・Oct 25・in 3 days・late October）と時刻（from 2 pm・by 4 pm・this afternoon・

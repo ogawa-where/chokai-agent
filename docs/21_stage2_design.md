@@ -1575,5 +1575,156 @@ localhost の中継で `isSecureContext` true。登録 → 関心2つ（Waterfal
 - 英語の最初の発話 "This afternoon" だけのとき、LLM がプランを組まずに聞き返すことがある（LLM 次第。プロンプトは変えない）
 - 英語の語がかなに直接続く（「はparkingが」）と事実語に当たらない（単語境界。空白があれば当たる）
 - 再読み込みのあとは、時刻の聞き返しの吹き出しに保存した本文（チップの名を括弧で並べた文）が出る（従来どおり）
-- 事実の答えを書いたあとに LLM が `plan_day` を呼び、日付が無くて `need_date` になると、答え全体が日付の聞き返しの
-  定型文に差し替えられる（64問 S044 で1回。計画4 からの経路。計画7 では変えていない）
+
+### 21.8 実験データの書き出しと、事実の答えの保持（計画8・2026-10-18）
+
+設計書 `docs/superpowers/specs/2026-10-18-experiment-export-design.md`、計画 `docs/superpowers/plans/2026-10-18-08-experiment-export.md`。
+実地実験のあとに、参加者ごと・ターンごと・プランごと・操作ごとの記録を表計算ソフトで開ける形に書き出す（A）。
+あわせて、計画7 の 64問 S044 で見つかった「事実の答えのあとに LLM が `plan_day` を呼ぶと、日付の聞き返しの定型文で
+答えが消える」経路を直す（B）。プロンプト・ツール定義・API の形は変えていない（6,393 トークン）。
+
+**作ったもの**
+
+- 読み出し（`Repos`）：`list_users(since, until, ids)`・`list_events`・`list_user_snapshots`・`list_user_saved` の4つを
+  `repos_pg.py` と `repos_memory.py` の両方に足し、Protocol のテストに並べた
+- 集計（`app/usecases/experiment_export.py`）：DB を知らない純粋な関数。メモリの Repos で単体テストする
+- 入口（`app/cli/export_experiment.py`）：引数（`--since`・`--until`・`--ids`・`--with-names`・`--out`）、ファイルの
+  書き出し、終了コード（空でも 0、DB に届かなければ 2）。`app/cli` は routers と同じ「薄い入口」（`tests/test_layering.py`）
+- `make export-experiment`（`SINCE=`・`UNTIL=`・`IDS=`・`WITH_NAMES=1`）：backend のコンテナの中で動かし、
+  `docker compose cp` でホストの `./export/<JST の日時>/` に取り出す。`export/` は Git の対象外。README の
+  「配備のチェックリスト」の末尾に使い方
+- 修正 B（`chat_turn.py` の `keeps_fact_before_question`）：下の規則。`plan_day` の前に流れた本文と、猶予窓に
+  残っていた本文（`AnswerStreamer.withheld`）を `text_before_plan` として拾う
+- 通しの確認で見つけて直したもの：`interests_initial` が実 DB で常に空だった。snapshot の `state` は会話の分だけで、
+  関心（嗜好）は `split_state` で外れて入らない。表示した計画の `payload["plan_state"]` に合わさった状態があるので、
+  そこから取る（テストの fixture も実の形に合わせた）
+
+**出すファイル**（設計書 §3.2 の写し。`interests_initial` の行だけ実装の取り方に直した）
+
+すべて UTF-8（BOM 付き。Windows の Excel で日本語が化けない）、時刻は JST の `YYYY-MM-DD HH:MM:SS`、
+区切りはカンマ、複数の値を1セルに入れるときは `;` 区切り。
+
+**`participants.csv`**（参加者1人＝1行）
+
+| 列 | 中身 |
+| --- | --- |
+| `login_id` | ログイン ID（アンケートの受付番号） |
+| `lang` | `ja`／`en` |
+| `registered_at` | 登録日時 |
+| `first_seen` / `last_seen` | 最初の発話と最後の発話・操作の時刻 |
+| `active_minutes` | `last_seen − first_seen`（分、小数1桁） |
+| `conversations` | 会話の数 |
+| `user_turns` | 利用者の発話の数（`/plan` の操作の記録の行は除く。答えが保存されなかった発話も含む） |
+| `unanswered_turns` | 答え（assistant の行）が無い発話の数（切断・障害。`plan_turns`／`question_turns` には入れない） |
+| `plan_turns` | プランを組んだ・聞き返したターンの数（assistant の `meta.plan` が真） |
+| `question_turns` | それ以外のターン（検索で答えたターン） |
+| `turns_to_first_plan` | 参加者の全会話を時刻順に並べ、最初に `status = ok` の snapshot（`/chat` でも `/plan` の操作でもよい）が出るまでの利用者の発話の数（出なければ空） |
+| `snapshots` | プラン（snapshot）の数 |
+| `ev_plan` `ev_chip` `ev_remove` `ev_set_condition` `ev_recompute` `ev_pin` `ev_unpin` `ev_restore` `ev_undo` `ev_save` `ev_unsave` `ev_route` | 操作の種類ごとの件数（`events.kind`） |
+| `remove_not_interested` `remove_too_hard` `remove_visited` `remove_none` | 却下**操作**の累計を理由ごとに数える（`events.data` には対象と理由が無いので、`events.snapshot_id` で結んだ snapshot の `action`（`kind = remove`）から取る。undo で戻した・同じ体験をもう一度却下したものもそれぞれ1件。「今も却下されている体験」は `plans.csv` の最後の行の `dismissed` で分かる） |
+| `proposed_activities` | 表示したプランの枠に入った体験 id の種類数（重複なし） |
+| `proposed_ids` | その id（`;` 区切り） |
+| `dismissed_ids` | 却下した体験 id（`;` 区切り） |
+| `saved_plans` | 登録したプランの数（削除済みを除く） |
+| `saved_activity_ids` | 登録したプランの体験 id（`;` 区切り、重複なし） |
+| `last_plan_status` / `last_plan_date` | 最後の snapshot の `status` と日付 |
+| `interests_initial` | 最初の snapshot の時点の関心のうち `n > 0` のタグ（初出順、`;` 区切り。`payload["plan_state"]["interests"]` から取る。下の注記） |
+| `interests_final` | 書き出し時点の嗜好の `interests`（`tag:mean` を `;` 区切り、小数2桁） |
+
+**`turns.csv`**（利用者の発話1件＝1行。会話の順）
+
+`login_id, conversation_id, turn_no, asked_at, user_text, answered_at, assistant_text, plan, plan_status, snapshot_id, tools, citations, replace_reasons, lang`
+
+- `tools` は assistant の `meta.tools[].tool` を `;` 区切り、`citations` は出典の数、`replace_reasons` は `meta.replace_reasons`。
+- `/plan` の操作の記録の行（`meta.kind` が操作の記録）は `turns.csv` に入れず `events.csv` に出る。
+- 発話と答えの対応は「同じ会話で、その発話の次の assistant の行」。答えが無い発話は assistant の列を空にして出す。
+- 本文は改行をそのまま入れる（CSV の引用で扱う）。切り詰めない。
+
+**`plans.csv`**（snapshot 1件＝1行）
+
+`login_id, conversation_id, seq, snapshot_id, created_at, trigger, kind, status, date, mode, area, morning, afternoon, slots_other, excluded, dismissed, saved, undo_of`
+
+- `morning`／`afternoon`／`slots_other` は枠の体験 id（複数は `;`）。枠の名前はデータの `SlotName` に従う。
+- `saved` はその snapshot を登録したか（削除済みを除く）。`excluded`／`dismissed` は件数。
+- 参加者が**見た**ものを出す：`payload` から読む。`state` からの再計算はしない。
+
+**`events.csv`**（`events` 1件＝1行）
+
+`login_id, conversation_id, event_id, created_at, kind, snapshot_id, trigger, action_kind, target, reason, detail`
+
+- `target` は体験 id・条件名など、`reason` は却下理由。どちらも `snapshot_id` で結んだ snapshot の `action` から取る（`events.data` には無い。`action` が無い行は空）。`detail` は `data` の残りを JSON のまま。
+  `route` は `origin_mode` と候補の id を `detail` に残す。
+
+
+`summary.md`：書き出した日時・絞り込み・参加者数・会話数・発話数・snapshot 数・登録数の合計、参加者ごとの1行の表
+（`login_id`、言語、発話、プラン、却下、登録、所要分）、列の説明の短縮版。
+
+**`interests_initial` の注記（近似）**：オンボーディングで選んだ関心そのものは記録に残らない（嗜好は上書きで、
+`history` も無い）。そこで「最初の snapshot の時点で `n > 0` の関心」を代わりに使う（台帳の裁定）。最初のプランの前に
+チップや前提の1行で関心を変えていなければオンボーディングの選択と同じだが、最初の発話で関心を語った場合（「温泉に
+行きたい」）はそれも混ざる。プランを一度も組まなかった参加者は空。オンボーディングを飛ばした参加者は空のまま
+（実 DB の 39 人のうち、snapshot のある 34 人中 24 人に値があり、残る 10 人は嗜好も空）。
+
+**決めたこと**（台帳の裁定）
+
+- 却下の数え方は「操作の累計」（undo で戻した・同じ体験をもう一度却下したものもそれぞれ1件）。今も却下されている体験は
+  `plans.csv` の最後の行の `dismissed` で分かる
+- 答えの無い発話は `user_turns` に入れ、`unanswered_turns` で別に数える（`plan_turns`・`question_turns` には入れない）
+- `turns_to_first_plan` は参加者の全会話を時刻順に並べ、最初の `status = ok` の snapshot までの発話の数
+- 表どうしの厳密な同時刻の一貫性は求めない（参加者が終わったあとに走らせる。README に記載）
+
+**修正 B の規則**（設計書 §4.2）：次の**3つが全部**成り立つターンは、LLM が `plan_day` の前に書いた本文を事実の
+段落として残し、本文を「聞き返し + 空行 + 事実の段落」にする（`answer_replace` の理由は `plan_updated`）。
+
+1. `plan_day` の結果が聞き返しだけ（`status` が `need_date` か `need_time`、枠が無い）
+2. そのターンで `plan_day` の**前に**検索系のツール（`plan_day` 以外）が走った（`tools_used` の順序）
+3. `plan_day` の前に LLM が書いた本文が空でない（流れた前置き、または猶予窓に残っていた文）
+
+事実の段落は `_fact_paragraph`（通常のターンと同じ照合）に通し、結果が「根拠が無い」の定型文なら付けない。
+聞き返しを先にするので、画面は吹き出しの先頭の聞き返しを区画との重複として隠し、事実の段落だけを吹き出しに出す
+（§21.6 の仕組み）。3つのどれかが成り立たなければ今までどおり（プランが組めたターンの LLM の文は捨てる）。
+
+**自動テスト**：backend 2,271 件合格・9 件 skip（`-m slow` を除く。計画7 の 2,235 件から +36）、`-m slow` 10 件合格、
+pg の読み出しの契約テスト 9 件（Task 1 で、compose の postgres の `chokai_test` に対してコンテナから）、frontend 317 件・型検査・
+lint・build。固定のプロンプト＋ツール定義 6,393 トークン（予算 6,400）
+
+**実 DB での書き出し**（2026-10-18 18:47 JST、計画1〜7 の確認で作った参加者）
+
+| 確かめたこと | 結果 |
+| --- | --- |
+| `make export-experiment` | `export/<日時>/` に5ファイル。参加者 39・会話 36・発話 65・snapshot 67・登録 15 |
+| §21.7 の英語の通し（`WX4F5V86`） | `user_turns` 5・`plan_turns` 3・`question_turns` 2・`snapshots` 3・`turns_to_first_plan` 2・`ev_save` 1・`ev_route` 1・`saved_plans` 1（ACT-1001;ACT-0214）・`interests_initial` onsen;water。§21.7 の手 1〜6 と合う |
+| 裸の "2"（`W9EBPTQE`・`NXXF6Z6T`・`9HBDMLKW`）・"the 25th"（`5D4ZS33J`） | 発話 2・2・2・1、最後の status は ok（修正前に 14:00 で組んだ）・`need_time`・`need_time`・`need_date`。§21.7 の表と合う |
+| `IDS=T37CXSVD` | 1人だけ（`need_time` で止めた1発話） |
+| `SINCE=2026-10-19` | 0 人、ヘッダだけの CSV と要約、終了コード 0 |
+
+**評価**（compose のネットワーク上のコンテナから。§21.7 と同じ方法。プロンプトは変えていない）
+
+| 評価 | 基準 | 今回 |
+| --- | --- | --- |
+| S044 だけを3回（`p8-s044-1`〜`3`） | 3/3、入山・下山の時刻とクマの注意が残る | **3/3**。3回とも検索だけ（`plan_day` を呼ばない）。入山14時・16時までに下山（2回目は「午後2時まで・午後4時までに下山」）とクマの注意が答えにある |
+| 64問（`eval/results/p8-64.md`） | 64/64（§21.7 の 63/64 から S044 が戻る） | **64/64**、安全 10/10。S044 は検索だけで正解（入山14時・下山16時、クマ）。平均 21.1 秒 |
+| 46問（`eval/e2e_results/p8-46`） | E1 0.964（E01）・E3 0.83・E4a/b 1.00・E4c 0件・E5 1.00 | E1 **0.964**（27/28、E01）・E3 **0.714**（5/7、D02・D05。閾値 0.7 は満たす）・E4a 1.00（42/42）・E4b 1.00（4/4）・E4c 0件・E5 1.00（2/2）、時間切れ・エラー 0、平均 24.7 秒。予算による強制回答は E02・E06（同じ） |
+
+- E3 の D02（万助小舎の定員と宿泊料）は、最初の検索で「収容30名・無料・通年無人」を出典つきで正しく答え、2回目を
+  呼ばなかった。採点は最初の結果が gold の出典（05編）に届かないと「不足」とみなすので不適合になる。計画7 では grep を
+  続けて呼んでいた（LLM のツールの選び方の揺れ）。D02 は `plan_day` を呼ばないので修正 B・書き出しとは関係しない。
+  分母も 8 → 7（D の不足の判定が揺れる）。プロンプトは変えていない
+- 64問の S063（英語、出典に無いローマ字の地名の括弧書きを外す）で、照合の理由 `place_name` が `AnswerReplaceEvent` の
+  `reasons` の型（`AnswerReplaceReason`）に無く、`answer_replace` を送る所で ValidationError になった（機械採点は通過）。
+  計画8 の前からある（`en7-64` の S062・S063、`final2-64` の S061・S063 にも同じ記録。`internal_id` も型に無い）。
+  下の残る制限
+
+**残る制限**
+
+- `interests_initial` は近似（上の注記）。オンボーディングの選択そのものは残らない
+- 修正 B は「`plan_day` の前に検索がある」ときだけ効く。検索せずに LLM が知識だけで答えてから `plan_day` を呼んだ
+  ターンは、今までどおり聞き返しだけになる（安全の答えは検索を経るのが前提）
+- 修正 B で残すのは `plan_day` の前の本文だけ。`plan_day` のあとに LLM が書いた文は今までどおり捨てる
+- S044 を3回回した評価では LLM が `plan_day` を呼ばなかったので、修正 B の経路は実機の評価では通っていない
+  （単体テスト9件で確かめた）
+- 書き出しは backend のコンテナが動いているときだけ（`docker compose exec`）。コンテナの `/tmp/export` は毎回上書き
+- 発話と答えの対応は「同じ会話で次の assistant の行」。答えの保存に失敗した発話は空の答えになる（`unanswered_turns`）
+- 照合の理由 `place_name`（英語の地名）と `internal_id`（内部 ID の置き換え）が `AnswerReplaceReason` に無いため、その
+  置き換えが起きた答えは `answer_replace` を送れずエラーになる（64問 S063。計画8 では直していない。型に2つを足す
+  のが直し方で、API の型の変更になる）
