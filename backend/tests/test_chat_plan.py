@@ -818,3 +818,120 @@ def test_additive_cue_without_another_day_needs_the_other_day_words():
     assert wants_another_plan("別の日のプランも作って", date_changed=False) is True
     assert wants_another_plan("温泉も見たい", date_changed=False) is False
     assert wants_another_plan("もう一つお願い", date_changed=False) is False
+
+
+async def _english_script(*, without_llm_args: bool):
+    """設計書 2026-10-18 §6：保存済み payload を引き継いで英語の台本を通す。"""
+    import re
+    from datetime import datetime
+
+    from app.crud.repos_memory import MemoryRepos
+    from app.usecases import accounts, conversations
+    from app.usecases.planning.dates import JST
+
+    now = datetime(2026, 10, 18, 10, 0, tzinfo=JST)
+    tomorrow = date(2026, 10, 19)
+    repos = MemoryRepos()
+    user, _ = await accounts.register(repos, "English visitor", "en", now)
+    assert user.lang == "en"
+    doc, heading = "08_温泉.md", ["Apon Nishihama"]
+    source = "Apon Nishihama closes at 9 pm."
+    knowledge = FakeStore(SearchResult(hits=[hit(doc=doc, heading=heading, text=source, context=source)]))
+    utterances = [
+        "I want to go on a trip tomorrow, please make a plan.",
+        "From 2 pm.", "Make the afternoon an onsen.",
+        "What time does Apon Nishihama close?",
+        "Could you also make a plan for Sunday?",
+    ]
+    arguments = [
+        {} if without_llm_args else {"date_text": "tomorrow"},
+        {} if without_llm_args else {"start_text": "From 2 pm"},
+        {"interest_changes": [{"tag": "onsen", "direction": "like", "strength": "strong",
+                               "evidence": "Make the afternoon an onsen"}]},
+        {}, {"date_text": "Sunday"},
+    ]
+    conv_id = None
+    for index, (utterance, args) in enumerate(zip(utterances, arguments, strict=True), 1):
+        prep = await conversations.prepare_turn(repos, user, conv_id, utterance, now)
+        conv_id = prep.conversation.id
+        before = prep.plan_payload.model_dump(mode="json") if prep.plan_payload else None
+        snapshots_before = await repos.list_snapshots(conv_id)
+        prefs_before = await repos.get_preferences(user.id)
+        searches_before = len(knowledge.search_calls)
+        script = [{"tool_calls": [{"name": "plan_day", "id": f"english_{index}", "args": args}]}]
+        if index == 4:
+            script.extend([
+                {"tool_calls": [{"name": "search_knowledge", "id": "english_search",
+                                 "args": {"queries": [utterance]}}]},
+                {"content": f"{source} (出典: {doc} > {heading[0]})"},
+            ])
+        t = PlanTurn(now=now, weather=fair(tomorrow), lang=prep.lang)
+        llm = ScriptedChatModel(script=script)
+        events = await collect(messages=prep.messages, plan_state=prep.plan_state,
+                               plan_payload=prep.plan_payload, plan_turn=t, llm=llm, store=knowledge)
+        assert not only(events, "error"), (index, events)
+        text = ""
+        for event in events:
+            if event["event"] == "token":
+                text += event["data"]["text"]
+            elif event["event"] == "answer_replace":
+                text = event["data"]["text"]
+        plans = only(events, "plan")
+        if index == 4:
+            assert plans == []
+            assert t.question is True
+            assert len(knowledge.search_calls) - searches_before == 1
+            assert source in text and f"{doc} > {heading[0]}" in text
+            assert only(events, "done")[0]["citations"] == [{"doc": doc, "heading_path": heading}]
+            assert prep.plan_payload.model_dump(mode="json") == before
+        else:
+            (p,) = plans
+            assert t.question is False
+            assert len(knowledge.search_calls) == searches_before
+            if index == 1:
+                assert p["status"] == "need_time", p
+                assert p["date"] == tomorrow.isoformat()
+                assert [c["label"] for c in p["time_chips"]] == ["From 9 am", "From 1 pm", "From 2 pm", "From 3 pm"]
+            elif index == 2:
+                assert p["status"] == "ok", p
+                assert p["date"] == tomorrow.isoformat()
+                assert p["plan_state"]["conditions"]["start_time"]["value"] == 840
+                assert p["assumptions"]
+                assert all(not re.search(r"[ぁ-んァ-ヶ一-龯]", a["label"] + a["value_label"])
+                           for a in p["assumptions"])
+                assert next(a for a in p["assumptions"] if a["key"] == "visit_date")["label"] == "Date"
+            elif index == 3:
+                assert p["status"] == "ok"
+                assert p["plan_state"]["interests"]["onsen"] != before["plan_state"]["interests"].get("onsen")
+                assert p["change_note"]
+                unquoted = re.sub(r'"[^"]*"|“[^”]*”|「[^」]*」', "", p["change_note"])  # 活動名は原文のまま引用
+                assert not re.search(r"[ぁ-んァ-ヶ一-龯]", unquoted), p["change_note"]
+                assert p["change_note"].strip("().") in text
+            else:
+                assert p["suggest_new_conversation"] is True
+                assert p == {**before, "suggest_new_conversation": True, "change_note": None}
+                assert "Start a new conversation" in text
+        # router と同じ保存判定を使う。質問と別日の勧めでは snapshot・嗜好を増やさない。
+        for p in plans:
+            payload = PlanPayload.model_validate(p)
+            if conversations.should_record_plan(prep, payload):
+                await conversations.record_plan(repos, prep, payload, trigger="chat")
+        await conversations.record_answer(repos, prep, text, only(events, "done")[0])
+        snapshots_after = await repos.list_snapshots(conv_id)
+        if index <= 3:
+            assert len(snapshots_after) == len(snapshots_before) + 1
+        else:
+            assert snapshots_after == snapshots_before
+            assert await repos.get_preferences(user.id) == prefs_before
+
+
+@pytest.mark.asyncio
+async def test_english_script_end_to_end():
+    """設計書 2026-10-18 §6：LLM が英語の語句を引数で渡す台本。"""
+    await _english_script(without_llm_args=False)
+
+
+@pytest.mark.asyncio
+async def test_english_script_without_llm_args():
+    """設計書 2026-10-18 §6・§4.5：最初の2ターンは本文だけで日付・時刻を読む。"""
+    await _english_script(without_llm_args=True)
