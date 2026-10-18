@@ -10,6 +10,7 @@ from datetime import date as Date
 from datetime import timedelta
 
 from app.crud.activity_store import PREF_CODE, Activity
+from app.usecases.i18n import t as _t
 from app.usecases.planning.context import EFFORT_CAPS, Hit, PlanContext
 
 W_INTEREST = 0.40
@@ -29,10 +30,7 @@ SEASON_RANGES: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
     "sunrise": ((7, 1), (8, 31)),          # 御室参籠所の営業期間内
 }
 # 通年（sunset）・未確認（starry_sky）のタグは見ごろとして数えない（「今が見ごろ」の理由にしない）
-SEASON_LABELS = {
-    "snow": "雪", "thaw": "雪どけ", "fresh_green": "新緑", "alpine_flower": "高山植物",
-    "midsummer": "夏", "autumn_leaves": "紅葉", "salmon_run": "サケの遡上", "sunrise": "御来光",
-}
+SEASON_LABELS = {k: _t(f"season.{k}") for k in SEASON_RANGES}  # 雪・雪どけ・新緑…（英語は t(key, "en")）
 # 季節タグ無しの f_season。1年×10条件×6嗜好（21,900プラン）の感度（eval/stage2/hypotheses.py sensitivity）:
 # 0.2〜0.5 のどれでも好みの体験の数は同じ。0.25 以下ではタグ無しの体験の点が PAIR_MIN_SCORE を割って
 # 2件目が減り（体験数／プラン 3.04→2.94、27〜30%のプランが変わる）、0.35 以上では見ごろの体験の割合が

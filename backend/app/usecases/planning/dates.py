@@ -18,6 +18,8 @@ import jpholiday
 from astral import Observer
 from astral.sun import sun
 
+from app.usecases.i18n import t
+
 JST = ZoneInfo("Asia/Tokyo")
 # 09編 10.3 の基準点（酒田）
 SAKATA = Observer(latitude=38.9137, longitude=139.8436, elevation=0.0)
@@ -39,9 +41,9 @@ def is_weekend_or_holiday(d: Date) -> bool:
     return d.weekday() >= 5 or is_holiday(d)
 
 
-def md_label(d: Date) -> str:
-    """「10月18日（日）」。"""
-    return f"{d.month}月{d.day}日（{weekday_ja(d)}）"
+def md_label(d: Date, lang: str = "ja") -> str:
+    """「10月18日（日）」。英語は "Sun, Oct 18"。"""
+    return t("date.md", lang, mon=t(f"month.{d.month}", lang), d=d.day, wd=t(f"wd.{d.weekday()}", lang))
 
 
 # ---------------------------------------------------------------------------
@@ -251,14 +253,14 @@ def parse_date_text(text: str | None, today: Date) -> Date | None:
     return found[0][1]
 
 
-def date_chip_candidates(today: Date) -> list[tuple[str, Date]]:
+def date_chip_candidates(today: Date, lang: str = "ja") -> list[tuple[str, Date]]:
     """日付の候補チップ（今日・明日・今度の土曜・今度の日曜）。同じ日は1つにまとめる。"""
     out: list[tuple[str, Date]] = []
     for label, d in (
-        ("今日", today),
-        ("明日", today + timedelta(days=1)),
-        ("今度の土曜", _next_weekday(today, 5, include_today=False)),
-        ("今度の日曜", _next_weekday(today, 6, include_today=False)),
+        (t("date.today", lang), today),
+        (t("date.tomorrow", lang), today + timedelta(days=1)),
+        (t("date.next_sat", lang), _next_weekday(today, 5, include_today=False)),
+        (t("date.next_sun", lang), _next_weekday(today, 6, include_today=False)),
     ):
         if all(d != x for _, x in out):
             out.append((label, d))
@@ -359,15 +361,16 @@ def find_period(text: str | None, today: Date) -> Period | None:
     return None
 
 
-def short_label(d: Date) -> str:
-    """「1/16（土）」。祝日は「1/11（月・祝）」。"""
-    return f"{d.month}/{d.day}（{weekday_ja(d)}{'・祝' if is_holiday(d) and d.weekday() < 5 else ''}）"
+def short_label(d: Date, lang: str = "ja") -> str:
+    """「1/16（土）」。祝日は「1/11（月・祝）」。英語は "Sat 1/16"・"Mon 1/11 (holiday)"。"""
+    hol = t("date.holiday", lang) if is_holiday(d) and d.weekday() < 5 else ""
+    return t("date.short", lang, m=d.month, d=d.day, wd=t(f"wd.{d.weekday()}", lang), hol=hol)
 
 
 PERIOD_CHIPS_MAX = 4
 
 
-def period_chip_candidates(period: Period, first: Date) -> list[tuple[str, Date]]:
+def period_chip_candidates(period: Period, first: Date, lang: str = "ja") -> list[tuple[str, Date]]:
     """期間の中の候補日（first 以降）。土日・祝日を先に、日付の順に4つまで。
 
     土日・祝日が2日に満たない（お盆・来週の平日など）ときは、期間の早い日で4つまで埋める。
@@ -381,7 +384,7 @@ def period_chip_candidates(period: Period, first: Date) -> list[tuple[str, Date]
     picked = off[:PERIOD_CHIPS_MAX]
     if len(picked) < 2:
         picked = sorted({*picked, *days[: PERIOD_CHIPS_MAX - len(picked)]})
-    return [(short_label(x), x) for x in sorted(picked)[:PERIOD_CHIPS_MAX]]
+    return [(short_label(x, lang), x) for x in sorted(picked)[:PERIOD_CHIPS_MAX]]
 
 
 # ---------------------------------------------------------------------------

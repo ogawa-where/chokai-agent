@@ -14,13 +14,15 @@ from datetime import datetime
 from app.crud.repos import Repos, SavedPlanRow, SnapshotRow, UserRow
 from app.schemas.plan import PlanPayload
 from app.usecases.conversations import ConversationNotFound, get_own_conversation
+from app.usecases.i18n import T as I18N
+from app.usecases.i18n import t
 from app.usecases.planning.dates import md_label
 
 logger = logging.getLogger(__name__)
 
 SLOT_ORDER = {"morning": 0, "lunch": 1, "afternoon": 2}
-SLOT_LABELS = {"morning": "午前", "lunch": "昼", "afternoon": "午後"}
-NOT_SAVABLE = "このプランは登録できません（日付の決まったプランだけ登録できます）"
+SLOT_LABELS = {k: t(f"slot.{k}") for k in SLOT_ORDER}  # 午前・昼・午後（英語は t(f"slot.{k}", "en")）
+NOT_SAVABLE = t("err.not_savable")
 
 
 class SnapshotNotFound(LookupError):
@@ -63,13 +65,20 @@ def content_hash(payload: PlanPayload) -> str:
     return hashlib.sha256(f"{day}|{items}".encode()).hexdigest()
 
 
-def title_of(payload: PlanPayload) -> str:
-    """「10月18日（日） 遊佐（吹浦・丸池様）」。エリアが無ければ日付だけ。"""
-    label = md_label(payload.date) if payload.date is not None else ""
-    return f"{label} {payload.area.name}" if payload.area is not None else label
+def title_of(payload: PlanPayload, lang: str = "ja") -> str:
+    """「10月18日（日） 遊佐（吹浦・丸池様）」。エリアが無ければ日付だけ。英語は "Sun, Oct 18 Yuza (…)"。
+
+    地域名は英語なら辞書（area.<id>）、無ければ payload の名前のまま。
+    """
+    label = md_label(payload.date, lang) if payload.date is not None else ""
+    if payload.area is None:
+        return label
+    key = f"area.{payload.area.id}"
+    name = t(key, "en") if lang == "en" and key in I18N else payload.area.name
+    return f"{label} {name}"
 
 
-def slots_summary(payload: dict) -> list[str]:
+def slots_summary(payload: dict, lang: str = "ja") -> list[str]:
     """一覧の「午前 ◯◯」「昼 ◯◯」「午後 ◯◯」（体験のある枠だけ、同じ枠の2件は「、」でつなぐ）。"""
     try:
         p = PlanPayload.model_validate(payload)
@@ -79,7 +88,7 @@ def slots_summary(payload: dict) -> list[str]:
     by_slot: dict[str, list[str]] = {}
     for s in _activities(p):
         by_slot.setdefault(s.slot, []).append(s.title)
-    return [f"{SLOT_LABELS[k]} {'、'.join(v)}" for k, v in by_slot.items()]
+    return [f"{t(f'slot.{k}', lang)} {t('sep.clause', lang).join(v)}" for k, v in by_slot.items()]
 
 
 async def _record_event(repos: Repos, user_id: int, conversation_id: int, kind: str, row: SavedPlanRow) -> None:
@@ -101,7 +110,8 @@ async def _own_snapshot(repos: Repos, user: UserRow, conversation_id: int, snaps
     return snap
 
 
-async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int, now: datetime) -> SaveResult:
+async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int, now: datetime,
+               lang: str = "ja") -> SaveResult:
     """snapshot をマイプランへ登録する（§5.1 C）。同じ内容が登録済みならその行を duplicate=True で返す。
 
     他人の会話・その会話に無い snapshot は SnapshotNotFound。status が ok でなければ NotSavable。
@@ -109,13 +119,13 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
     snap = await _own_snapshot(repos, user, conversation_id, snapshot_id)
     payload = PlanPayload.model_validate(snap.payload)
     if payload.status != "ok" or payload.date is None:
-        raise NotSavable(NOT_SAVABLE)
+        raise NotSavable(t("err.not_savable", lang))
     digest = content_hash(payload)
     existing = await repos.find_saved_by_hash(user.id, digest)
     if existing is not None:
         return SaveResult(existing, True)
     try:
-        row = await repos.save_plan(user.id, snap.conversation_id, snap.id, title_of(payload), digest)
+        row = await repos.save_plan(user.id, snap.conversation_id, snap.id, title_of(payload, lang), digest)
     except ValueError:  # 同時に同じ内容を登録した（一意制約）：先に入った行を返す
         existing = await repos.find_saved_by_hash(user.id, digest)
         if existing is None:

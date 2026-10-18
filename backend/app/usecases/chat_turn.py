@@ -90,6 +90,7 @@ from app.usecases.answer_check import (
 from app.usecases import plan_day as plan_day_module
 from app.usecases.caveats import render_caveats, required_caveats
 from app.usecases.contact_check import fix_contacts
+from app.usecases.i18n import t
 from app.usecases.lang import EN, JA, answer_language, language_block
 from app.usecases.placeless import (
     PRESEARCH_TOP_K,
@@ -130,30 +131,16 @@ BUDGET_INSTRUCTION = (
     "回答してください。確認できなかった点は「ナレッジでは確認できませんでした」と述べ、"
     "推測で補わないでください。"
 )
-ERROR_UNREACHABLE = "AIサーバーに接続できませんでした。しばらくしてからお試しください。"
-ERROR_GENERIC = "エラーが発生しました。もう一度お試しください。"
+ERROR_UNREACHABLE = t("error.unreachable")
+ERROR_GENERIC = t("error.generic")
 # LLM が本文を1文字も返さずに終わったときの定型文（思考モデルが出力枠を推論で使い切る等）。
 # 無言で終わると「入ってよいか」等の安全の質問に答えないまま会話が止まるため、必ず何か返す
-EMPTY_ANSWER = (
-    "申し訳ありません、うまくお答えを作れませんでした。お手数ですが、もう一度質問してください。"
-    "安全に関わること（入山の可否・クマ・天候・火山）は、現地の掲示や管理者の指示、"
-    "最新の公式発表を優先してください。"
-)
+EMPTY_ANSWER = t("answer.empty")
 # 照合で本文がすべて落ちたときの定型文（通常のターン）
-NO_GROUNDED_ANSWER = (
-    "申し訳ありません、ナレッジで確かめられた内容だけでお答えを作れませんでした。"
-    "聞き方を変えて、もう一度質問してください。"
-)
+NO_GROUNDED_ANSWER = t("answer.no_grounded")
 # 日本語でない発話のターン（lang.py）で使う英語版
-EMPTY_ANSWER_EN = (
-    "Sorry, I could not put together an answer. Please ask your question again. "
-    "For anything related to safety (whether you may enter, bears, weather, the volcano), follow on-site signs, "
-    "staff instructions and the latest official announcements."
-)
-NO_GROUNDED_ANSWER_EN = (
-    "Sorry, I could not write an answer using only what I could confirm in the knowledge base. "
-    "Please try rephrasing your question."
-)
+EMPTY_ANSWER_EN = t("answer.empty", "en")
+NO_GROUNDED_ANSWER_EN = t("answer.no_grounded", "en")
 BUDGET_INSTRUCTION_EN = (
     "No more searches are possible. Answer in the user's language using only the tool results so far, "
     "with citations (編名 > 見出し). Say plainly what could not be confirmed in the knowledge base; "
@@ -177,7 +164,7 @@ POST_PLAN_SEARCH_MAX = 2
 # プランと一緒に事実を聞かれたターンで、LLM の段落に混ざったプランの説明（コードが書くので捨てる）
 _PLAN_NARRATION = re.compile(r"組みました|組んで|カード|プラン[はをでにの]|見どころ|^\s*(?:午前|午後|昼)は")
 _FACT_HINT = re.compile(r"出典|\.md|\d{1,2}編|確認できませんでした")
-FACT_NOT_GROUNDED = "お尋ねの点は、ナレッジで確かめられた内容だけではお答えできませんでした。"
+FACT_NOT_GROUNDED = t("answer.fact_not_grounded")
 
 
 # 日本語でない発話のターンの、固有名の書き方（fact_audit_r2 §5: S063 は「象潟矢島線」を「Katakai-Yajima line」と
@@ -1217,7 +1204,7 @@ async def stream_chat_turn(
                     yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed))
                     if payload is not None and plan_text_for is None:
                         # 説明文はコードが payload から組む（LLM を待たない）
-                        plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings))
+                        plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings), turn.lang)
                         plan_text_for = payload
                         answer.append(plan_text)
                         yield _event("token", TokenEvent(text=plan_text))
@@ -1273,7 +1260,7 @@ async def stream_chat_turn(
                 answer = [full]
             elif plan_text_for is not payload:
                 # 同じターンで plan_day が2回走った（または説明文をまだ流していない）。最新のプランで書き直す
-                plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings))
+                plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings), turn.lang)
                 full = plan_text + ("\n\n" + fact if fact else "")
                 if plan_text_for is None:
                     yield _event("token", TokenEvent(text=full))

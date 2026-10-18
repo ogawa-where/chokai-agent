@@ -34,6 +34,8 @@ from app.schemas.plan import (
     Youngest,
 )
 from app.schemas.weather import WeatherContext
+from app.usecases.i18n import T as I18N
+from app.usecases.i18n import t as tr
 from app.usecases.planning import render
 from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START
 from app.usecases.planning.dates import (
@@ -47,8 +49,8 @@ from app.usecases.planning.dates import (
     parse_time_text,
     sun_times,
 )
-from app.usecases.planning.engine import ASK_TIME_NOTE, DAY_OVER_NOTE_LATE, build_plan, plan
-from app.usecases.planning.preferences import ActionError, apply_action, day_end_of, observe
+from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, join_diff, plan
+from app.usecases.planning.preferences import ActionError, apply_action, area_name, day_end_of, observe, tag_label
 from app.usecases.planning.restore import attach_dismissed
 
 logger = logging.getLogger(__name__)
@@ -64,7 +66,7 @@ AreaId = Literal[
     "kisakata_nakajimadai", "nikaho_north", "honjo_yurihara", "hokodate_blueline",
     "yashima_haraigawa", "yuza", "sakata_yunodai", "tobishima",
 ]
-SLOT_JA = {"morning": "午前", "lunch": "昼", "afternoon": "午後"}
+SLOT_JA = {"morning": "午前", "lunch": "昼", "afternoon": "午後"}  # LLM 向けの要約（日本語のまま）
 
 # ---------------------------------------------------------------------------
 # 引数（§6.5。説明は短く：16k の文脈の予算。§7.3）
@@ -189,6 +191,8 @@ class PlanTurn:
     user_text: str = ""  # 最新の利用者の発話（evidence の照合先）
     now: datetime | None = None  # テスト用。None なら現在時刻（JST）
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
+    # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 2026-10-17 §7.1）。LLM の答えは発話の言語
+    lang: str = "ja"
     payloads: list[PlanPayload] = field(default_factory=list)
     # 直近の plan_day を「表示中のプランへの質問」として扱った（組み直さず payloads に積まない。§5.3）
     question: bool = False
@@ -534,21 +538,24 @@ def _area_hits(t: str, terms: dict[str, _AreaTerm]) -> tuple[set[str], bool]:
 
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data,
                now_minutes: int | None = None, date_from_text: bool = True,
-               time_from_text: bool = False) -> Applied:
+               time_from_text: bool = False, lang: str = "ja") -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
     time_from_text は、start_text・end_text が無いとき発話の時刻の語句を読むか（聞き返しへの打ち込みの答え：
     設計書 2026-10-17 §5.2・§5.3。「午後からで」）。
+    lang は注記・チップ・警告の文の言語だけ（設計書 2026-10-17 §7）。
     """
     out = Applied(state=state.model_copy(deep=True))
-    labels = data.tag_labels
+
+    def lab(tag: str) -> str:
+        return tag_label(data, tag, lang)
 
     def act(key: str, value) -> bool:
         before = out.state.model_copy(deep=True)
         try:
             res = apply_action(out.state, PlanAction(kind="set_condition", key=key, value=value),
-                               today=today, data=data, current_area=None, current_slots={})
+                               today=today, data=data, current_area=None, current_slots={}, lang=lang)
         except ActionError as e:
             out.dropped.append(f"{key}:{e}")
             return False
@@ -566,7 +573,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if d is not None and (d != out.state.conditions.visit_date.value
                           or out.state.conditions.visit_date.status != "confirmed"):
         act("visit_date", d.isoformat())
-    _apply_time_texts(args, out, today, now_minutes, act, user_text if time_from_text else None)
+    _apply_time_texts(args, out, today, now_minutes, act, user_text if time_from_text else None, lang)
 
     mentions = safety_mentions(user_text)
     # 75歳以上・車椅子は LLM の経路から外す（E1' の適合率 0.67：「70代」「ベビーカー」を取り違えた）。
@@ -609,7 +616,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if evidence_ok(args.weather_mode.evidence, user_text):
             if out.state.weather_mode != args.weather_mode.value:
                 out.state.weather_mode = args.weather_mode.value
-                out.notes.append("雨の日版にしました" if args.weather_mode.value == "rain" else "晴れの日版にしました")
+                out.notes.append(tr("change.rain_mode" if args.weather_mode.value == "rain" else "change.fair_mode", lang))
         else:
             out.dropped.append(f"weather_mode:{args.weather_mode.evidence}")
 
@@ -619,7 +626,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     area = area_mention(user_text, data)
     if area is not None and out.state.excluded_areas != [a for a in data.areas if a != area]:
         out.state.excluded_areas = [a for a in data.areas if a != area]
-        out.notes.append(f"{data.areas[area]}で組みました")
+        out.notes.append(tr("note.area", lang, area=area_name(data, area, lang)))
 
     # 関心（嗜好）。1回に2つまで。嫌い・苦手の向きは、根拠の語句に否定・嫌いの言葉があるときだけ
     # （「車がない」から「ドライブ・自転車を控える」を作った実例。車が無いことは嫌いの表明ではない）
@@ -641,14 +648,14 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             liked = cur.mean > 0 and not cur.avoid
             disliked = cur.avoid or cur.mean < 0
             if c.direction == "dislike" and liked:
-                out.chips.append(Chip(id=f"avoid:{c.tag}", label=f"{labels[c.tag]}を控えますか？"))
+                out.chips.append(Chip(id=f"avoid:{c.tag}", label=tr("chip.avoid", lang, tag=lab(c.tag))))
                 continue
             if c.direction == "like" and disliked:
-                out.chips.append(Chip(id=f"more:{c.tag}", label=f"もっと{labels[c.tag]}を"))
+                out.chips.append(Chip(id=f"more:{c.tag}", label=tr("chip.more", lang, tag=lab(c.tag))))
                 continue
         if c.direction == "dislike":
             # 嫌いの向きは E1' の適合率 0.64（「人混みは苦手」を食にした）。適用せず、確かめるチップにする
-            out.chips.append(Chip(id=f"avoid:{c.tag}", label=f"{labels[c.tag]}を控えますか？"))
+            out.chips.append(Chip(id=f"avoid:{c.tag}", label=tr("chip.avoid", lang, tag=lab(c.tag))))
             continue
         w = W_STRONG if c.strength == "strong" else W_WEAK
         observe(out.state, c.tag, V_LIKE if c.direction == "like" else V_DISLIKE, w, status="inferred")
@@ -656,14 +663,14 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                 out.state.interests[c.tag].status != "confirmed":
             out.state.interests[c.tag] = out.state.interests[c.tag].model_copy(update={"avoid": False})
         applied_tags.append(c.tag)
-        out.notes.append(f"{labels[c.tag]}を{'多め' if c.direction == 'like' else '控えめ'}にしました")
+        out.notes.append(tr("change.more" if c.direction == "like" else "change.less", lang, tag=lab(c.tag)))
 
     for a in args.avoid[:MAX_INTEREST_CHANGES]:
         if not evidence_ok(a.evidence, user_text) or not has_negative_cue(a.evidence):
             out.dropped.append(f"avoid:{a.tag}:{a.evidence}")
             continue
         # 同上。苦手の除外は利用者がチップで確かめてから（確定の除外は強いので、取り違えの害が大きい）
-        out.chips.append(Chip(id=f"avoid:{a.tag}", label=f"{labels[a.tag]}を控えますか？"))
+        out.chips.append(Chip(id=f"avoid:{a.tag}", label=tr("chip.avoid", lang, tag=lab(a.tag))))
     # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったか（設計書 2026-10-17 §5.3。変わらなければ
     # 質問のターンになりうる）。地域は数えない：地名の照合は発話の地名から地域を決めるので、「元滝の駐車場は？」
     # のような場所の事実の問いでも地域が替わってしまう（質問で組み直さない）
@@ -678,7 +685,7 @@ def _without_area(state: PlanState) -> dict:
 
 
 def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: int | None, act,
-                      user_text: str | None = None) -> None:
+                      user_text: str | None = None, lang: str = "ja") -> None:
     """出発・終了の語句をコードが解いて条件にする（設計書 2026-10-17 §5.2。LLM に計算させない）。
 
     start_text・end_text のどちらに書かれていても、出発は出発、終了は終了として読む
@@ -712,8 +719,7 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
         cap = day_end_of(day)
         if not act("start_time", start) and start > cap - DAY_OVER_MARGIN_MIN:
             # 遅すぎる出発は条件にしない（前の出発のまま）。黙って 9:00 で組まず、注記で伝える
-            out.warnings.append(f"{hm(start)} の出発ではその日の行程は組めません（終了 {hm(cap)} まで）。"
-                                "出発を早めるか別の日を選んでください")
+            out.warnings.append(tr("note.late_start", lang, start=hm(start), end=hm(cap)))
     if end is not None:
         act("end_time", end)
 
@@ -734,19 +740,20 @@ def _grouped_slots(p: PlanPayload) -> str:
     return "／".join(f"{SLOT_JA.get(k, k)}: {'・'.join(v)}" for k, v in groups.items())
 
 
-def _diff_note(before: PlanPayload | None, after: PlanPayload) -> str:
+def _diff_note(before: PlanPayload | None, after: PlanPayload, lang: str = "ja") -> str:
     """表示中のプランから替わった枠（§6.6 の後半）。"""
     if before is None or before.status != "ok" or after.status != "ok" or before.date != after.date:
         return ""
     b, a = _slot_titles(before), _slot_titles(after)
     changed = [s for s in ("morning", "lunch", "afternoon") if a.get(s) and a.get(s) != b.get(s)]
     if not changed and b == a:
-        return "（プランは変わりませんでした）"
+        return tr("diff.unchanged", lang)
     parts = []
     for s in changed[:2]:
-        new = [t for t in a[s] if t not in b.get(s, [])] or a[s]
-        parts.append(f"{SLOT_JA[s]}を「{'」「'.join(new)}」に")
-    return f"（{'、'.join(parts)}替えました）" if parts else ""
+        new = [x for x in a[s] if x not in b.get(s, [])] or a[s]
+        titles = tr("quote", lang, s=tr("diff.title_join", lang).join(new))
+        parts.append(tr("diff.slot", lang, slot=tr(f"slot_in.{s}", lang), titles=titles))
+    return tr("diff.wrap", lang, parts=tr("sep.clause", lang).join(parts)) if parts else ""
 
 
 async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
@@ -770,8 +777,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # 表示中のプラン（status ok）があるときは、日付・時刻は date_text・start_text（明示の語句）からだけ取る
     # （§5.3）。最初のプランと聞き返し（need_date・need_time・day_over）の答えは発話の語句も読む
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
+    lang = turn.lang
     applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
-                         date_from_text=turn.plan_payload is None or asking, time_from_text=asking)
+                         date_from_text=turn.plan_payload is None or asking, time_from_text=asking, lang=lang)
     turn.dropped += applied.dropped
     if applied.dropped:
         logger.info("plan_day: 照合で捨てた項目 %s", applied.dropped)
@@ -811,11 +819,11 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # （§4.3：参加者が見たカードと比べる。天気・時刻で組み直さない）。どちらも無ければ表示中のプランは無い
     before = turn.latest if turn.latest is not None else turn.plan_payload
     if turn.weather is not None:
-        payload = attach_dismissed(plan(applied.state, now, weather, data=data), data)
+        payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
-        payload = await build_plan(applied.state, now=now, settings=s)
+        payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
     if payload.status in ("need_date", "day_over"):
-        apply_period_chips(payload, turn.user_text, args.date_text, now.date())
+        apply_period_chips(payload, turn.user_text, args.date_text, now.date(), lang)
     else:
         # 時刻を聞くとき（need_time）も、遅すぎて採らなかった出発の注記を先に出す
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in applied.warnings]]
@@ -823,12 +831,11 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
     first = turn.plan_payload is None and not turn.payloads
-    note = "" if first else "、".join(applied.notes)
-    diff = _diff_note(before, payload) if applied.notes or before is not None else ""
+    note = "" if first else tr("sep.notes", lang).join(applied.notes)
+    diff = _diff_note(before, payload, lang) if applied.notes or before is not None else ""
     parts = [x for x in (note, payload.change_note) if x]
-    joined = "。".join(parts)
-    if diff:
-        joined = f"{joined}{diff}" if joined else diff.strip("（）")
+    joined = tr("sep.sentence", lang).join(parts)
+    joined = join_diff(joined, diff, lang)
     payload.change_note = joined or None
     if applied.chips:
         ids = {c.id for c in applied.chips}
@@ -863,10 +870,13 @@ def _only_date_changed(args: PlanDayArgs, prev: PlanState, user_text: str, now: 
     return not rest.changed and not rest.chips and not rest.warnings
 
 
-ASK_DATE_NOTE = "行く日を教えてください"
+ASK_DATE_NOTE = tr("note.need_date")
+_ASK_DATE_NOTES = {tr("note.need_date", x) for x in ("ja", "en")}
+_ASK_TIME_NOTES = {tr("note.ask_time", x) for x in ("ja", "en")}
 
 
-def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | None, today: Date) -> None:
+def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | None, today: Date,
+                       lang: str = "ja") -> None:
     """日付が要るとき、発話に「1月中旬」「来月」「年末」のような期間があれば、その期間の候補日を
     日付のチップにする（既定の「明日・今度の土曜…」の代わり）。期間が無ければ何もしない。"""
     period = find_period(user_text, today) or find_period(date_text, today)
@@ -874,12 +884,12 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
         return
     # 既定のチップに今日が無い＝今日の行程の時間は過ぎた（engine と同じ判断を、結果から読む）
     from_tomorrow = payload.status == "day_over" or all(c.date != today for c in payload.date_chips)
-    chips = render.period_date_chips(period, today, from_tomorrow=from_tomorrow)
+    chips = render.period_date_chips(period, today, from_tomorrow=from_tomorrow, lang=lang)
     if not chips:
         return
     payload.date_chips = chips
-    if payload.notes == [ASK_DATE_NOTE]:
-        payload.notes = [f"{period.label}の候補です。行く日を選ぶか、日付で教えてください"]
+    if len(payload.notes) == 1 and payload.notes[0] in _ASK_DATE_NOTES:
+        payload.notes = [tr("note.period", lang, label=period.label)]
 
 
 # ---------------------------------------------------------------------------
@@ -896,8 +906,8 @@ INSTRUCTION_DAY_OVER_LATE = "その日は出発が遅く組めない。出発か
 
 
 def day_over_is_today(p: PlanPayload) -> bool:
-    """day_over が今日の時間切れか（今日でない日は出発が遅すぎる。engine の注記で見分ける）。"""
-    return DAY_OVER_NOTE_LATE not in p.notes
+    """day_over が今日の時間切れか（今日でない日は出発が遅すぎる。engine の注記で見分ける。どちらの言語でも）。"""
+    return DAY_OVER_NOTE_LATE not in p.notes and tr("note.day_over_late", "en") not in p.notes
 
 
 NEGATIVE_CUES = ("嫌", "苦手", "いらな", "要らな", "外し", "はず", "やめ", "止め", "興味な", "興味がな", "関心な",
@@ -1018,38 +1028,38 @@ async def current_plan_block(state: PlanState, *, now: datetime | None = None,
 # 性質（「いずれも屋内や屋根のある施設」）を足した。照合では捕まえきれないので、plan_day が走った
 # ターンの本文はプランの JSON からコードが組み立てる。理由・注記の文は payload の文をそのまま使う。
 
-NEED_DATE_TEXT = (
-    "行く日を教えてください。「今度の土曜」「10月18日」のように書いていただくか、"
-    "日付の候補から選んでください。"
-)
-DAY_OVER_TEXT = (
-    "今日の行程の時間はもう過ぎています。ほかの日を教えていただくか、"
-    "日付の候補から選んでください。"
-)
-DAY_OVER_LATE_TEXT = (
-    "その日は、その出発時刻からでは行程を組めません。出発を早めるか、ほかの日を教えていただくか、"
-    "日付の候補から選んでください。"
-)
+NEED_DATE_TEXT = tr("answer.need_date")
+DAY_OVER_TEXT = tr("answer.day_over_today")
+DAY_OVER_LATE_TEXT = tr("answer.day_over_late")
 
 
-def need_time_text(p: PlanPayload) -> str:
+def _join_sentences(parts: list[str], lang: str = "ja") -> str:
+    """文をつなぐ（日本語は詰めて、英語は空白で）。"""
+    return ("" if lang != "en" else " ").join(parts)
+
+
+def need_time_text(p: PlanPayload, lang: str = "ja") -> str:
     """need_time の本文：「何時ごろ出発しますか？（今から／午後から／14時／15時）」（出ている候補だけ並べる）。
 
     遅すぎて採らなかった出発の注記（run_plan_day が notes の先に置く）があれば、その後に聞く。
     """
-    ask = ASK_TIME_NOTE + (f"（{'／'.join(c.label for c in p.time_chips)}）" if p.time_chips else "")
-    pre = [_sentence(n) for n in p.notes if n and n != ASK_TIME_NOTE]
-    return "".join([*pre, ask])
+    labels = tr("sep.slash", lang).join(c.label for c in p.time_chips)
+    ask = tr("note.ask_time", lang) + (tr("answer.time_choices", lang, chips=labels) if p.time_chips else "")
+    pre = [_sentence(n, lang) for n in p.notes if n and n not in _ASK_TIME_NOTES]
+    return _join_sentences([*pre, ask], lang)
 
 
-def day_over_text(p: PlanPayload) -> str:
+def day_over_text(p: PlanPayload, lang: str = "ja") -> str:
     """day_over の本文。今日のときだけ「今日」と言う。"""
-    return DAY_OVER_TEXT if day_over_is_today(p) else DAY_OVER_LATE_TEXT
-PLAN_CLOSING = "注意はカードをご確認ください。"
-EMPTY_CLOSING = "入れなかった理由と、条件を変えるチップはカードをご確認ください。"
+    return tr("answer.day_over_today" if day_over_is_today(p) else "answer.day_over_late", lang)
+
+
+PLAN_CLOSING = tr("answer.plan_closing")
+EMPTY_CLOSING = tr("answer.empty_closing")
 MAX_EXCLUDED_MENTIONS = 2  # 理由の文の数（同じ理由の体験はまとめる）
-_GENERIC_NOTES = {render.NOTE_NO_TRAVEL, render.NOTE_MAP}
+_GENERIC_NOTES = {tr(k, x) for k in ("note.no_travel", "note.map") for x in ("ja", "en")}
 _NOT_FOUND = "見つかりませんでした"
+_NOT_FOUND_EN = "No experiences matching these conditions were found"
 # 体験名・場所名の語のうち、それだけでは「その体験を名指しした」とみなさない語
 _MENTION_GENERIC = {
     "鳥海山", "鳥海山麓", "鳥海", "日帰り", "日帰り登山", "散策", "周辺散策", "園地散策", "往復", "見学", "体験",
@@ -1059,16 +1069,24 @@ _MENTION_SPLIT = re.compile(r"[\s・／/（）()「」【】〜]+")
 _CLIMB = re.compile(r"登[りるれろらっ山頂拝]")
 
 
-def _sentence(text: str) -> str:
+def _is_not_found(note: str) -> bool:
+    return _NOT_FOUND in note or note.startswith(_NOT_FOUND_EN)
+
+
+def _sentence(text: str, lang: str = "ja") -> str:
     t = (text or "").strip()
+    if lang == "en":
+        return t if not t or t.endswith((".", "!", "?")) else t + "."
     return t if not t or t.endswith(("。", "！", "？")) else t + "。"
 
 
-def _reason_clause(reason) -> str:
+def _reason_clause(reason, lang: str = "ja") -> str:
     """理由の文（render.reason_for の定型）を「〜選びました」に続く形にする。語は変えない。"""
     text = reason.text.strip()
     if reason.code == "variety":
-        return "いつもと違うものとして選びました"
+        return tr("answer.variety", lang)
+    if lang == "en":  # "In season now (autumn leaves)" → "in season now (autumn leaves)"
+        return text[:1].lower() + text[1:].rstrip(".")
     m = re.match(r"^(.*?)(なので|ので)（(.+)）$", text)
     if m:  # 「今が見ごろなので（紅葉）」→「今が見ごろ（紅葉）なので選びました」
         return f"{m.group(1)}（{m.group(3)}）{m.group(2)}選びました"
@@ -1077,25 +1095,29 @@ def _reason_clause(reason) -> str:
     return text.rstrip("。")  # 「固定した予定です」
 
 
-def _slot_sentences(p: PlanPayload) -> list[str]:
+def _slot_sentences(p: PlanPayload, lang: str = "ja") -> list[str]:
     """枠ごとの体験と理由。同じ理由の体験は1文にまとめる。体験の無い枠（昼食・自由時間）は1文。"""
     groups: dict[str, dict[str, list[str]]] = {}  # 理由 → 枠 → 体験名
     others: list[str] = []
     for s in p.slots:
-        where = SLOT_JA.get(s.slot, s.slot)
+        where = tr(f"slot_in.{s.slot}", lang) if f"slot_in.{s.slot}" in I18N else s.slot
         if s.activity_id:
-            clause = _reason_clause(s.reason) if s.reason else ""
-            groups.setdefault(clause, {}).setdefault(where, []).append(f"「{s.title}」")
+            clause = _reason_clause(s.reason, lang) if s.reason else ""
+            groups.setdefault(clause, {}).setdefault(where, []).append(tr("quote", lang, s=s.title))
         else:
-            others.append(f"{where}は{s.title}")
+            others.append(tr("answer.other", lang, where=where, title=s.title))
     out: list[str] = []
+    and_, sep = tr("sep.and", lang), tr("sep.clause", lang)
+    and_quote = and_ + tr("quote", lang, s="")[:1]  # 「と「」：体験名の中に「と」があるときは「、」でつなぐ
     for clause, by_slot in groups.items():
-        parts = [f"{where}の{'と'.join(titles)}" for where, titles in by_slot.items()]
+        parts = [tr("answer.group_part", lang, where=where, titles=and_.join(titles))
+                 for where, titles in by_slot.items()]
         names = parts[0] if len(parts) == 1 else (
-            "と".join(parts) if len(parts) == 2 and all("と「" not in x for x in parts) else "、".join(parts))
-        out.append(f"{names}は、{clause}。" if clause else f"{names}を入れました。")
+            and_.join(parts) if len(parts) == 2 and all(and_quote not in x for x in parts) else sep.join(parts))
+        out.append(tr("answer.group", lang, names=names, clause=clause) if clause
+                   else tr("answer.group_noreason", lang, names=names))
     if others:
-        out.append("、".join(others) + "です。")
+        out.append(tr("answer.others_end", lang, items=sep.join(others)))
     return out
 
 
@@ -1146,74 +1168,81 @@ def named_excluded(p: PlanPayload, user_text: str, data) -> list:
     return out
 
 
-def _excluded_sentences(items: list) -> list[str]:
+def _excluded_sentences(items: list, lang: str = "ja") -> list[str]:
     """名指しされた入れなかった体験と理由（理由の文はそのまま）。同じ理由はまとめる。"""
     by_reason: dict[str, list[str]] = {}
     for e in items:
         by_reason.setdefault(e.reason.text, []).append(e.title)
     out = []
     for text, titles in list(by_reason.items())[:MAX_EXCLUDED_MENTIONS]:
-        names = "」「".join(titles[:3])
-        out.append(f"「{names}」は入れていません。{_sentence(text)}")
+        names = tr("diff.title_join", lang).join(titles[:3])
+        out.append(tr("answer.excluded", lang, names=names, text=_sentence(text, lang)))
     return out
 
 
-def _confirmed_conditions(p: PlanPayload) -> str:
+def _confirmed_conditions(p: PlanPayload, lang: str = "ja") -> str:
     """利用者が確かめた条件（日付・天気・関心を除く）。「ペット「あり」」の形で並べる。"""
-    items = [f"{a.label}「{a.value_label}」" for a in p.assumptions
+    items = [tr("answer.cond_item", lang, label=a.label, value=a.value_label) for a in p.assumptions
              if not a.inferred and a.key not in ("visit_date", "weather", "interest")]
-    return "・".join(items)
+    return tr("sep.list", lang).join(items)
 
 
-NEW_CONVERSATION_TEXT = "別の日の相談は新しい相談として始めると、前の予定と混ざりません。"
+NEW_CONVERSATION_TEXT = tr("answer.new_conversation")
 
 
-def new_conversation_text(p: PlanPayload) -> str:
+def new_conversation_text(p: PlanPayload, lang: str = "ja") -> str:
     """別の日のプランを求められたターンの本文（§5.3 の「新しい相談」。組み直していない）。"""
-    day = md_label(p.date) if p.date else "表示中"
-    return f"画面の{day}のプランはそのままにしています。{NEW_CONVERSATION_TEXT}"
+    text = tr("answer.new_conversation", lang)
+    if p.date is None:
+        return tr("answer.kept_plan_shown", lang, text=text)
+    return tr("answer.kept_plan", lang, day=md_label(p.date, lang), text=text)
 
 
-def plan_answer_text(p: PlanPayload, user_text: str = "", data=None) -> str:
+def _unwrap(note: str, lang: str = "ja") -> str:
+    """括弧1組だけで包まれた変化の1行（「（プランは変わりませんでした）」）は括弧を外す。"""
+    o, c = ("(", ")") if lang == "en" else ("（", "）")
+    if note.startswith(o) and note.endswith(c) and note.count(o) == 1:
+        return note[1:-1]
+    return note
+
+
+def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja") -> str:
     """plan_day が走ったターンの本文（2〜5文。コードが payload から組み立てる）。"""
     if p.suggest_new_conversation:
-        return new_conversation_text(p)
+        return new_conversation_text(p, lang)
     if p.status == "day_over":
-        return day_over_text(p)
+        return day_over_text(p, lang)
     if p.status == "need_time":
-        return need_time_text(p)
+        return need_time_text(p, lang)
     if p.status != "ok" or p.date is None:
-        note = next((n for n in p.notes if n and n != ASK_DATE_NOTE), None)
-        return _sentence(note) if note else NEED_DATE_TEXT
+        note = next((n for n in p.notes if n and n not in _ASK_DATE_NOTES), None)
+        return _sentence(note, lang) if note else tr("answer.need_date", lang)
     data = data if data is not None else get_planning_data()
-    day = md_label(p.date)
+    day = md_label(p.date, lang)
     out: list[str] = []
     if p.change_note:
-        note = p.change_note.strip()
-        if note.startswith("（") and note.endswith("）") and note.count("（") == 1:
-            note = note[1:-1]
-        out.append(_sentence(note))
+        out.append(_sentence(_unwrap(p.change_note.strip(), lang), lang))
     n = sum(1 for s in p.slots if s.activity_id)
     notes = [x for x in p.notes if x and x not in _GENERIC_NOTES]
     if n == 0:
-        found = next((x for x in notes if _NOT_FOUND in x), None)
-        cond = _confirmed_conditions(p)
-        if found and not found.startswith("この条件"):
-            out.append(f"{day}は、{_sentence(found)}")  # 「象潟・中島台では、この条件で…」
+        found = next((x for x in notes if _is_not_found(x)), None)
+        cond = _confirmed_conditions(p, lang)
+        if found and not (found.startswith("この条件") or found == tr("note.none_found", "en")):
+            out.append(tr("answer.found", lang, day=day, found=_sentence(found, lang)))  # 「象潟・中島台では、この条件で…」
         elif cond:
-            out.append(f"{day}は、{cond}の条件で組める体験が{_NOT_FOUND}。")
+            out.append(tr("answer.none_cond", lang, day=day, cond=cond))
         else:
-            out.append(f"{day}は、条件に合う体験が{_NOT_FOUND}。")
-        notes = [x for x in notes if _NOT_FOUND not in x]
+            out.append(tr("answer.none", lang, day=day))
+        notes = [x for x in notes if not _is_not_found(x)]
     else:
-        mode = "雨の日版の" if p.mode == "rain" else ""
-        where = f"{p.area.name}で" if p.area else ""
-        out.append(f"{day}は、{where}{mode}プランを組みました。")
-        out += _slot_sentences(p)
-    out += _excluded_sentences(named_excluded(p, user_text, data))
-    out += [_sentence(x) for x in notes]
-    out.append(PLAN_CLOSING if n else EMPTY_CLOSING)
-    return "".join(out)
+        mode = tr("answer.made_rain", lang) if p.mode == "rain" else ""
+        where = tr("answer.made_where", lang, area=p.area.name) if p.area else ""
+        out.append(tr("answer.made", lang, day=day, where=where, mode=mode))
+        out += _slot_sentences(p, lang)
+    out += _excluded_sentences(named_excluded(p, user_text, data), lang)
+    out += [_sentence(x, lang) for x in notes]
+    out.append(tr("answer.plan_closing" if n else "answer.empty_closing", lang))
+    return _join_sentences(out, lang)
 
 
 # ---------------------------------------------------------------------------
