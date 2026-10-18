@@ -845,22 +845,42 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
 
 
 # 日付の提案（「明日はどう？」「明日にできますか」「明日にして」）。質問の形でも日付の変更として組み直す
+# 英語（設計書 2026-10-18 §4.4）は大文字小文字を問わず語の境界で当てる。"Is tomorrow sunny?" は提案ではない
 _DATE_PROPOSAL = re.compile(
     r"どう|変更|に(?:する|して|しよ|した|変え|かえ|でき|ずら)|で(?:お願い|いい|いけ|組)|でも(?:いい|いけ|大丈夫)|がいい"
+    r"|(?i:\b(?:how\s+about|what\s+about|can\s+we\s+change|change\s+(?:it\s+)?to|let'?s\s+make\s+it|let'?s\s+do"
+    r"|instead|is\b.*\b(?:ok|okay)|would\b.*\bwork|switch\s+to|move\s+(?:it\s+)?to|make\s+it|rather)\b)"
 )
 # 日付の語句だけの問い（「日曜日は？」「明日なら？」）も日付の提案
 _BARE_DATE_TAIL = re.compile(r"日?(?:は|なら|では|だと|だったら)?")  # 「日曜」の後ろの「日」も許す
+# 英語の日付の語句だけの発話（"Sunday?" "Sunday then" "Tomorrow instead?" "Saturday, please"。§4.4）
+_BARE_DATE_TAIL_EN = re.compile(r"[\s,]*(?:(?:then|instead|please|ok|okay)[\s,]*)?[?.!]*\s*")
 
 
 def _proposes_date(user_text: str, today: Date) -> bool:
-    """発話が日付の提案か（「明日はどう？」「明日に変更できますか？」「日曜日は？」）。事実の問いは False。"""
+    """発話が日付の提案か（「明日はどう？」「明日に変更できますか？」「日曜日は？」）。事実の問いは False。
+
+    英語（設計書 2026-10-18 §4.4）は日付の語句があり、提案の合図（"How about tomorrow?"）があるか、
+    日付の語句だけの発話（"Sunday?"）のとき。英語は語の境界（空白）が要るので normalize 前の文に当てる。
+    """
     t = normalize(user_text)
     if _DATE_PROPOSAL.search(t):
         return True
+    phrases = find_date_phrases(user_text, today)
     rest = t
-    for phrase, _ in find_date_phrases(user_text, today):
+    for phrase, _ in phrases:
         rest = rest.replace(normalize(phrase), "", 1)
-    return bool(t) and rest != t and _BARE_DATE_TAIL.fullmatch(rest) is not None
+    if bool(t) and rest != t and _BARE_DATE_TAIL.fullmatch(rest) is not None:
+        return True
+    raw = unicodedata.normalize("NFKC", user_text or "").lower()  # 英語の語句は小文字で返る
+    if not phrases or not raw.strip():
+        return False
+    if _DATE_PROPOSAL.search(raw):
+        return True
+    rest_raw = raw
+    for phrase, _ in phrases:
+        rest_raw = rest_raw.replace(phrase, "", 1)
+    return rest_raw != raw and _BARE_DATE_TAIL_EN.fullmatch(rest_raw) is not None
 
 
 def _only_date_changed(args: PlanDayArgs, prev: PlanState, user_text: str, now: datetime, data) -> bool:
@@ -1272,7 +1292,7 @@ _QUESTION = re.compile(
 # - _OTHER_DAY_CUE：それだけで別の日の追加の相談（「別の日のプラン」「他の日も」「ほかの日の分」「もう1日」）
 # - _ADDITIVE_CUE：date_text が別の日のときだけ追加の相談（「10月25日のプランも作って」「明日のもお願い」
 #   「明日の分も組んで」「もう一つ」）。「〜も」の前が日・の・分・プランのときに限る（「温泉も見たい」は要望）
-# 英語（設計書 2026-10-18 §4.4）は語の境界で当てるため、空白を消す normalize の前の文に当てる
+# 英語（設計書 2026-10-18 §4.4）は語の境界で当てるため、空白を消す normalize 前の文にも当てる
 _OTHER_DAY_CUE = re.compile(
     r"(?:別|他|ほか)の日(?:のプラン|の分|も)|もう(?:一|1)日"
     r"|(?i:\b(?:another|other|a\s+different|one\s+more|an\s+extra|a\s+second)\s+day\b)"
