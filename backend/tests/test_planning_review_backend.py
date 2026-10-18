@@ -331,3 +331,56 @@ async def test_capacity_allows_exactly_configured_users():
                                   'TEL 018499999999', '電話 xxxxxxxxx0184999999'])
 def test_phone_label_does_not_include_ids_dates_or_distant_numbers(text):
     assert not phone_mentions(text)
+
+
+@pytest.mark.parametrize("lengths", [(2000, 2, 2000, 2, 2000, 2, 2000), (7000,)])
+def test_default_history_limit_is_6000(lengths):
+    from app.schemas.chat import ChatMessage
+    from app.usecases.conversations import HISTORY_MAX_CHARS, trim_history
+
+    messages = [ChatMessage(role="user" if i % 2 == 0 else "assistant", content="観" * n)
+                for i, n in enumerate(lengths)]
+    trimmed = trim_history(messages)
+    assert HISTORY_MAX_CHARS == 6000
+    assert sum(len(message.content) for message in trimmed) <= 6000
+    assert trimmed[-1].content == messages[-1].content[-6000:]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("message_shape", ["dict", "chat_message", "langchain", "dict_non_string", "langchain_non_string"])
+@pytest.mark.parametrize("base, history_chars, expected", [(9500, 0, 9500), (9500, 2000, 7500),
+                                                         (9500, 6000, 3500), (9500, 7500, 2000),
+                                                         (9500, 9000, 2000), (200, 0, 200),
+                                                         (200, 2000, 200)])
+async def test_starting_tool_budget_accounts_for_history(monkeypatch, base, history_chars, expected, message_shape):
+    from langchain_core.messages import HumanMessage
+    from app.core.settings import Settings
+    from app.schemas.chat import ChatMessage
+    from app.usecases import chat_turn
+
+    class BudgetCaptured(Exception):
+        pass
+
+    original = Settings(context_char_budget=base)
+
+    def capture_graph(*args, settings, **kwargs):
+        assert settings.turn_budget_chars == expected
+        raise BudgetCaptured
+
+    monkeypatch.setattr(chat_turn, "build_graph", capture_graph)
+    # 複数の履歴メッセージをすべて数え、共有設定自体は変更しない。
+    messages = [ChatMessage(role="user", content="観" * (history_chars // 2)),
+                ChatMessage(role="assistant", content="答" * (history_chars - history_chars // 2))]
+    if message_shape == "dict":
+        messages = [message.model_dump() for message in messages]
+    elif message_shape == "langchain":
+        messages = [HumanMessage(content=message.content) for message in messages]
+    elif message_shape.endswith("non_string"):
+        content = ["観" * history_chars]
+        messages = ([{"role": "user", "content": content}] if message_shape == "dict_non_string"
+                    else [HumanMessage(content=content)])
+        expected = min(base, max(2000, base - len(str(content))))
+    with pytest.raises(BudgetCaptured):
+        async for _ in chat_turn.stream_chat_turn(messages, settings=original):
+            pass
+    assert original.turn_budget_chars == base

@@ -37,6 +37,7 @@ import logging
 import re
 import time
 import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Annotated, Any, AsyncIterator, Iterable, Sequence, TypedDict
 
@@ -1100,6 +1101,16 @@ async def stream_chat_turn(
     """
     settings = settings or get_settings()
     messages = list(messages)
+    history_chars = sum(
+        len(content) if isinstance(content, str) else len(str(content))
+        for message in messages
+        for content in [message["content"] if isinstance(message, Mapping) else message.content]
+    )
+    # 全体レビュー A-I1: 履歴の分だけ初期予算を減らす。設定値を超えず検索用に最低2,000字を残す。
+    base = settings.turn_budget_chars
+    settings = settings.model_copy(update={
+        "context_char_budget": min(base, max(2_000, base - history_chars)),
+    })
     graph = graph if graph is not None else build_graph(llm, settings=settings, store=store)
 
     turn = plan_turn or PlanTurn()
