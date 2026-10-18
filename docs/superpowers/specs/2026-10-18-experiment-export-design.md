@@ -112,7 +112,7 @@ make export-experiment IDS=K7M2P9QX,T37CXSVD # ログイン ID で絞る
 
 `login_id, conversation_id, event_id, created_at, kind, snapshot_id, trigger, action_kind, target, reason, detail`
 
-- `target` は体験 id・条件名など、`reason` は却下理由。どちらも `snapshot_id` で結んだ snapshot の `action` から取る（`events.data` には無い。`action` が無い行は空）。`detail` は `data` の残りを JSON のまま。
+- `target`・`reason` は、`data.action_kind` がある操作の記録（plan・chip・remove・set_condition など）だけ、`snapshot_id` で結んだ snapshot の `action` から取る：`target` は `activity_id`／`chip_id`／`key` の最初にあるもの、`reason` は `action.reason`。`save`・`unsave`・`route` は（結んだ snapshot に `action` があっても）どちらも空。`detail` は `data` の残り（`snapshot_id`・`trigger`・`action_kind`・`undo_of` を除く）を JSON のまま。
   `route` は `origin_mode` と候補の id を `detail` に残す。
 
 **`summary.md`**
