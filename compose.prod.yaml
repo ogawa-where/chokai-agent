@@ -1,6 +1,6 @@
 # 公開（HTTPS の外側 nginx の後ろ）で使う上書き。設計書 2026-10-18 配備 §4
 # 使い方: make up PROD=1  （= docker compose -f compose.yaml -f compose.prod.yaml up …）
-# !override のため docker compose v2.24 以降。docker compose version で確認
+# !override のため docker compose v2.24.4 以降。docker compose version で確認
 services:
   backend:
     environment:
