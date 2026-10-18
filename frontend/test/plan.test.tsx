@@ -680,6 +680,29 @@ describe("会話の画面とプラン", () => {
     expect(screen.queryByTestId("chat-message-assistant")).toBeNull();
   });
 
+  it("聞き返しのあとに同じターンの事実の段落があれば、問いは隠して段落だけ出す", async () => {
+    setDesktop(false);
+    const ask = "何時ごろ出発しますか？";
+    const NEED_TIME = {
+      ...NEED_DATE,
+      status: "need_time",
+      date_chips: [],
+      time_chips: [{ id: "time:780", label: "午後から", minutes: 780 }],
+      notes: [ask],
+    } as unknown as PlanPayload;
+    const fact = "あぽん西浜の営業時間は6:00〜21:30です。";
+    const onSend = sendWithPlan(NEED_TIME, `${ask}（午後から）\n\n${fact}`);
+    render(<ChatScreen onSend={onSend} />);
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日、あぽん西浜は何時まで？" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-plan-block");
+    await waitFor(() => expect(screen.getByTestId("chat-input")).not.toBeDisabled(), { timeout: 3000 });
+    const bubble = screen.getByTestId("chat-message-assistant");
+    expect(bubble).toHaveTextContent(fact);
+    expect(bubble).not.toHaveTextContent(ask);
+    expect(screen.getAllByText(ask, { exact: false })).toHaveLength(1);
+  });
+
   it("day_over も日付を選び直す形で出す", async () => {
     setDesktop(true);
     await startPlan(DAY_OVER);
