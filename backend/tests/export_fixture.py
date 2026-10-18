@@ -16,14 +16,16 @@ async def seed(repos):
     """3人の発話・操作・登録を作る（設計書 2026-10-18 §3.2）。"""
     a = await repos.create_user('EXPA0001', 'A', 'ja')
     conv = await repos.create_conversation(a.id, '旅')
-    state = {'interests': {'waterfalls': {'mean': 2.0, 'n': 1.0, 'status': 'inferred'}}}
+    # 実の snapshot と同じ形：state は会話の分だけ（嗜好は split_state で外れる）、関心は payload の plan_state にある
+    state = {'pinned': {}, 'history': []}
+    interests = {'waterfalls': {'mean': 2.0, 'n': 1.0, 'status': 'inferred'}, 'onsen': {'mean': 0.0, 'n': 0.0, 'status': 'inferred'}}
     async def chat(text, payload):
         await repos.add_message(conv.id, 'user', text, {})
         s = await repos.add_snapshot(conv.id, payload, state, None, 'chat', None)
         await repos.add_message(conv.id, 'assistant', '提案です', {'plan': True, 'snapshot_id': s.id, 'tools': [{'tool': 'plan_day'}], 'citations': [], 'replace_reasons': []})
         await repos.add_event(a.id, conv.id, 'plan', {'snapshot_id': s.id, 'trigger': 'chat'})
         return s
-    s1 = await chat('明日、子どもと', {'status': 'need_date', 'date': None, 'slots': []})
+    s1 = await chat('明日、子どもと', {'status': 'need_date', 'date': None, 'slots': [], 'plan_state': {**state, 'interests': interests}})
     p2 = {'status': 'ok', 'date': '2026-11-03', 'mode': 'fair', 'area': 'yuza', 'slots': [{'slot': 'morning', 'activity_id': 'ACT-1'}, {'slot': 'afternoon', 'activity_id': 'ACT-2'}], 'dismissed_items': []}
     s2 = await chat('11月3日', p2)
     p3 = {**p2, 'slots': [{'slot': 'morning', 'activity_id': 'ACT-1'}, {'slot': 'afternoon', 'activity_id': 'ACT-3'}], 'dismissed_items': [{'activity_id': 'ACT-2', 'reason': 'too_hard'}]}
