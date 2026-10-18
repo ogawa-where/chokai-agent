@@ -99,7 +99,7 @@ make doctor          # 「osrm (/nearest …)」の行が OK
 実地実験（参加者のスマホから使う）の前に確かめること。TLS はアプリに入れず、配備の設定で用意します（21編 §21.5・§21.6）。
 
 1. **`make up PROD=1`** で起動する（`compose.prod.yaml`：backend は `COOKIE_SECURE=true`、frontend は `127.0.0.1:5173` だけで待ち受ける）。
-   `COOKIE_SECURE` が `false` のままだと HTTP でログインが保たれず、backend のログに警告が出る。`make doctor PROD=1` で確かめる
+   公開時は `COOKIE_SECURE=true` にする（`Secure` 付きの Cookie は HTTPS でしか送られない。HTTP のままだとログインが保たれない）。`false` のまま公開すると Cookie が HTTP でも送られる。`false` で起動すると backend のログに警告が出る。`make doctor PROD=1` で確かめる
 2. **外側 nginx は HTTPS で待ち受け、`http://127.0.0.1:5173` へ中継**する。参加者のブラウザが開くのは HTTPS の URL だけにする（見本は下）
 
 外側 nginx の見本（`example.jp` は実際のホスト名に替える）：
@@ -147,6 +147,14 @@ server { listen 80; server_name example.jp; return 301 https://$host$request_uri
 8. 確かめること（利用者）：出発点の候補 ORG-0002 道の駅鳥海「ふらっと」の座標（OSM と国土地理院の住所検索で約300m 差。
    `chokai_knowledge/data/route_origins.json`）、ORG-0006 道の駅おおうち「ぽぽろっこ」の座標（OSM の駐車場の点。地理院は町丁目まで）とローマ字（Ouchi／Popolocco）、判定規則の英訳のローマ字の読み（手代 ほか。
    `eval/stage2/gate_rules_en_review.md` の冒頭）
+
+バックアップは `PROD=1 make db-backup`（`backups/<DB>-<JST日時>.sql.gz`）。
+終了時は `PROD=1 make day-end` で全員の記録の書き出しとバックアップを続けて行う。
+復元は `PROD=1 make db-restore FILE=backups/戻すファイル.sql.gz`（既存データを消す。`y` の確認あり）。
+復元後は `PROD=1 make restart`。初日前だけ `PROD=1 make db-reset` で試用データを消す（バックアップと確認あり）。
+`backups/` は Git の対象外。2日目以降はリセットせず、参加者数は累計で照合する。
+
+当日の手順：[docs/22_field_runbook.md](docs/22_field_runbook.md)
 
 研究者が記録を読むときは `make export-experiment` でホストの `./export/<日時>/` に書き出す。
 backend のコンテナが動いているときに使う（コンテナの中で書き出し、`docker compose cp` で取り出す）。
