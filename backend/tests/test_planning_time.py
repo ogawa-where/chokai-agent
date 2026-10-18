@@ -598,3 +598,27 @@ def test_need_time_asks_again_after_date_change():
     p = move(p, later)
     assert p.status == "ok" and not p.plan_state.prompted_time
     assert move(p, tomorrow).status == "need_time"  # 日付が変わったので、明日はまた聞く
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("early October", None), ("early in October", None),
+    ("leave early on Oct 25", None), ("early", (540, None)),
+    ("this morning early", (540, None)),
+    ("before 4 pm", (None, 960)), ("before 16:00", (None, 960)),
+    ("before dark", (None, SUNSET)),
+    ("from 2 adults", None), ("by 2 people", None),
+    ("for 3 persons", None), ("in 2 hours", None),
+    ("2 pm to sunset", (840, SUNSET)),
+    ("from 2 pm to sunset", (840, SUNSET)),
+])
+def test_fix_round_1_time(text, expected):
+    assert parse_time_text(text, sun_times(DAY)) == expected
+
+
+@pytest.mark.parametrize("unit", [
+    "people", "person", "persons", "adult", "adults", "kid", "kids",
+    "children", "hour", "hours", "day", "days", "minute", "minutes",
+    "night", "nights", "car", "cars",
+])
+def test_fix_round_1_counts(unit):
+    assert parse_time_text(f"from 2 {unit}", sun_times(DAY)) is None

@@ -166,6 +166,7 @@ _MONTH_NAMES_EN = (
 )
 _MONTH_EN = "(?:" + "|".join(_MONTH_NAMES_EN) + ")"
 _WEEKDAY_NAMES_EN = ("mon(?:day)?", "tue(?:s(?:day)?)?", "wed(?:nesday)?", "thu(?:rs(?:day)?)?", "fri(?:day)?", "sat(?:urday)?", "sun(?:day)?")
+_WEEKDAY_FULL_EN = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _WEEKDAY_WORD_EN = "(?:" + "|".join(_WEEKDAY_NAMES_EN) + ")"
 _WEEKDAY_EN = re.compile(r"\b(?:(this|next|on)\s+)?(" + _WEEKDAY_WORD_EN + r")\b")
 _MD_EN = re.compile(
@@ -173,11 +174,11 @@ _MD_EN = re.compile(
     r"|(?P<day_first>\d{1,2})(?:st|nd|rd|th)?\s+(?P<month_last>" + _MONTH_EN + r")\.?)\b",
 )
 _VAGUE_EN = re.compile(
-    r"\b(?:(?P<part>late|early|mid)\s+(?P<month>" + _MONTH_EN + r")"
+    r"\b(?:(?P<part>late|early|mid)[\s-]+(?P<month>" + _MONTH_EN + r")"
     r"|(?P<relative>next|this)\s+(?P<unit>week|month)|(?:the\s+)?\d{1,2}(?:st|nd|rd|th))\b"
 )
 _REL_PATTERN_EN = re.compile(
-    r"\b(?:the day after tomorrow|today|tonight|tomorrow|(?:this|the)\s+weekend|in\s+(?P<days>\d+)\s+days)\b"
+    r"\b(?:the day after tomorrow|today|tonight|tomorrow|(?:this|the)\s+weekend|in\s+(?P<days>\d+)\s+days?)\b"
 )
 
 
@@ -204,6 +205,10 @@ def _english_date_pass(text: str, today: Date) -> tuple[list[tuple[str, Date | N
                 else:
                     d = _next_weekday(today, 5, include_today=True)
             elif pattern is _WEEKDAY_EN:
+                # Bare abbreviations also occur in ordinary prose ("sat down").
+                if (m.group(1) is None and m.group(2) not in _WEEKDAY_FULL_EN
+                        and remaining[m.end():m.end() + 1] not in (".", ",")):
+                    continue
                 wd = next(i for i, name in enumerate(_WEEKDAY_NAMES_EN) if re.fullmatch(name, m.group(2)))
                 if m.group(1) == "next":
                     d = today - timedelta(days=today.weekday()) + timedelta(days=7 + wd)
@@ -216,8 +221,10 @@ def _english_date_pass(text: str, today: Date) -> tuple[list[tuple[str, Date | N
 
 _DATETIME_EN = re.compile(
     r"\b(?:\d+\s*[ap]\.?\s*m\.?|\d{1,2}:\d{2}|o'clock|"
-    + _WEEKDAY_WORD_EN + "|" + _MONTH_EN
-    + r"|today|tonight|tomorrow|weekend|in\s+\d+\s+days|(?:the\s+)?\d{1,2}(?:st|nd|rd|th))\b"
+    + "|".join(_WEEKDAY_FULL_EN)
+    + r"|(?:this|next|on)\s+" + _WEEKDAY_WORD_EN
+    + "|" + _MONTH_EN + r"\.?\s+\d+"
+    + r"|today|tonight|tomorrow|weekend|in\s+\d+\s+days?|(?:the\s+)?\d{1,2}(?:st|nd|rd|th))\b"
 )
 _DATETIME_JA = re.compile(r"\d+時|\d+月\d+日|曜|\d+日")
 
@@ -225,7 +232,7 @@ _DATETIME_JA = re.compile(r"\d+時|\d+月\d+日|曜|\d+日")
 def looks_like_datetime(text: str | None) -> bool:
     """日付・時刻らしい目印の有無を正規表現で返す（設計書 2026-10-18 §4.1）。"""
     normalized = unicodedata.normalize("NFKC", text or "").lower()
-    return bool(_DATETIME_EN.search(normalized) or _DATETIME_JA.search(normalized))
+    return bool(_DATETIME_EN.search(normalized) or _VAGUE_EN.search(normalized) or _DATETIME_JA.search(normalized))
 
 
 def find_date_phrases(text: str | None, today: Date) -> list[tuple[str, Date | None]]:
@@ -495,9 +502,10 @@ _END_AFTER = re.compile(r"^(?:まで|(?:に|には|頃に|ごろに|頃には|�
 
 
 # 英語は空白を消す前に照合する（設計書 2026-10-18 §4.2）。
-_CUE_EN = r"be\s+back\s+at|starting\s+at|start\s+at|leave\s+at|depart\s+at|back\s+by|return\s+by|finish\s+by|from|at|by|until|till"
-_END_CUE_EN = re.compile(r"(?:by|until|till|back\s+by|return\s+by|finish\s+by|be\s+back\s+at)\Z")
+_CUE_EN = r"be\s+back\s+at|starting\s+at|start\s+at|leave\s+at|depart\s+at|back\s+by|return\s+by|finish\s+by|from|at|by|before|until|till"
+_END_CUE_EN = re.compile(r"(?:by|before|until|till|back\s+by|return\s+by|finish\s+by|be\s+back\s+at)\Z")
 _TIME_EN = r"(?P<{0}hour>\d{{1,2}})(?::(?P<{0}minute>\d{{2}}))?(?:\s*(?P<{0}marker>[ap]\.?m\.?|o'clock))?(?![\w:])"
+_COUNT_EN = re.compile(r"\s+(?:people|persons?|adults?|kids?|children|hours?|days?|minutes?|nights?|cars?)\b")
 _CLOCK_EN = re.compile(r"\b(?:(?P<cue>" + _CUE_EN + r")\s+)?" + _TIME_EN.format(""))
 _RANGE_EN = re.compile(
     r"\b(?:(?:from|between)\s+)?" + _TIME_EN.format("left_")
@@ -505,11 +513,11 @@ _RANGE_EN = re.compile(
 )
 _START_WORDS_EN = (
     (re.compile(r"\b(?:right\s+now|now)\b"), NOW),
-    (re.compile(r"\b(?:this\s+morning|in\s+the\s+morning|early)\b"), 540),
+    (re.compile(r"\b(?:this\s+morning|in\s+the\s+morning|early(?!\s+(?:(?:in|on)\s+)?" + _MONTH_EN + r"\b))\b"), 540),
     (re.compile(r"\b(?:this\s+afternoon|in\s+the\s+afternoon|after\s+lunch)\b"), 780),
     (re.compile(r"\b(?:from\s+)?(?:noon|midday)\b"), 720),
 )
-_END_WORDS_EN = re.compile(r"\b(?:until|till|before)\s+(?:sunset|dark|evening|night)\b")
+_END_WORDS_EN = re.compile(r"\b(?:until|till|before|to)\s+(?:sunset|dark|evening|night)\b")
 
 
 def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None, str]:
@@ -551,6 +559,9 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
     # コロンだけの時刻は日本語と共通なので、既存の処理に任せる。
     for m in list(_CLOCK_EN.finditer(remaining)):
         if not (m.group("cue") or m.group("marker")):
+            continue
+        if _COUNT_EN.match(remaining, m.end()):
+            blank(m)
             continue
         v = minutes(m)
         if v is not None:
