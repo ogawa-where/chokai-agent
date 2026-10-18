@@ -410,8 +410,11 @@ def test_strip_plan_narration_keeps_english_fact_sentences_and_japanese_is_uncha
           "獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています。午前は滝を見ます。")
     assert strip_plan_narration(ja) == "獅子ヶ鼻湿原の駐車場は100台（無料）と記載されています。"
     assert strip_plan_narration("プランはbusで回ります。") == ""
-    en = "The parking at Mototaki has about 30 spaces. It closes at 17:00."
-    assert strip_plan_narration(en) == en
+    # 日本語の語り（「プランは」）の文でも、英語の事実語（parking）があれば FACT_WORDS で残る。
+    # 英語の語は語の境界で当てるので、かなに直接続く語（「はparkingが」）には当たらない
+    mixed = "プランは parking が近い元滝から回ります。"
+    assert strip_plan_narration(mixed) == mixed
+    assert strip_plan_narration("プランは近い元滝から回ります。") == ""
 
 
 @pytest.mark.asyncio

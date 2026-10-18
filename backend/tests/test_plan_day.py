@@ -525,9 +525,22 @@ def test_english_wants_another_plan(msg, date_changed, expected):
 
 
 @pytest.mark.parametrize("msg,expected", [
-    ("What time does it close?", True), ("Make the afternoon an onsen.", False),
+    ("What time does it close?", True), ("Make the afternoon an onsen.", False), ("Is tomorrow sunny?", True),
 ])
 def test_english_asks_about_shown_plan(msg, expected):
     from app.usecases.plan_day import asks_about_shown_plan
 
     assert asks_about_shown_plan(msg, TODAY) is expected
+
+
+@pytest.mark.parametrize("msg,expected", [
+    ("How about tomorrow?", True), ("Can we change it to Sunday?", True), ("Is tomorrow OK?", True),
+    ("Let's make it Saturday", True), ("Sunday?", True), ("Switch to Oct 25", True),
+    ("Sunday then", True), ("Tomorrow instead?", True), ("Next Saturday, please", True),
+    ("Is tomorrow sunny?", False), ("Will it rain on Sunday?", False),
+])
+def test_english_proposes_date(msg, expected):
+    """英語の日付の提案の合図と、日付の語句だけの発話（設計書 2026-10-18 §4.4）。天気の問いは提案ではない。"""
+    from app.usecases.plan_day import _proposes_date
+
+    assert _proposes_date(msg, TODAY) is expected
