@@ -30,9 +30,12 @@ from app.usecases.planning.preferences import ActionError
 from app.usecases.planning.render import TIME_NOW_CHIP
 from app.usecases.state_merge import merge_state, split_state
 
-# 今のフロントの trimHistory（frontend/src/app/lib/chat-stream.ts）と同じ値
+# 履歴の往復数上限
 HISTORY_MAX_TURNS = 20
-HISTORY_MAX_CHARS = 30_000
+# 全体レビュー A-I1: 日本語は最悪1字≒1 token と見積もり、履歴を6,000字に制限する。
+# ツール結果は max(2,000, 9,500−履歴字数)。固定 system/tools 6,393 tokens と合わせて
+# 6,393 + max(6,000 + 3,500, 9,500) = 15,893、返信込みで極端な場合のみ約16kとなる。
+HISTORY_MAX_CHARS = 6_000
 TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
 NEW_CONVERSATION_TITLE = t("conv.new_title")
 PLAN_NOTE_KIND = "plan_note"
