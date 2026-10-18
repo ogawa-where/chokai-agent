@@ -192,8 +192,8 @@ dev-backend: ## ホストの venv で uvicorn を起動する（--reload）
 dev-frontend: ## Vite dev サーバを起動する（http://localhost:5173）
 	cd frontend && npm run dev
 
-export-experiment: ## 実験の記録を CSV に書き出す（./export/<日時>/。SINCE=YYYY-MM-DD IDS=A,B で絞る）
-	@out=export/$$(date +%Y%m%d-%H%M%S); mkdir -p $$out; \
+export-experiment: ## 実験の記録を CSV に書き出す（./export/<日時>/。SINCE=YYYY-MM-DD UNTIL=YYYY-MM-DD IDS=A,B WITH_NAMES=1）
+	@out=export/$$(TZ=Asia/Tokyo date +%Y%m%d-%H%M%S); \
 	$(COMPOSE) exec -T backend python -m app.cli.export_experiment --out /tmp/export \
 	  $(if $(SINCE),--since $(SINCE),) $(if $(UNTIL),--until $(UNTIL),) $(if $(IDS),--ids $(IDS),) $(if $(WITH_NAMES),--with-names,) \
-	  && $(COMPOSE) cp backend:/tmp/export/. $$out && echo "書き出し: $$out"
+	  && mkdir -p $$out && $(COMPOSE) cp backend:/tmp/export/. $$out && echo "書き出し: $$out"
