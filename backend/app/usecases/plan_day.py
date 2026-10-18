@@ -44,6 +44,7 @@ from app.usecases.planning.dates import (
     find_date_phrases,
     find_period,
     hm,
+    looks_like_datetime,
     md_label,
     parse_date_text,
     parse_time_text,
@@ -242,6 +243,8 @@ class Applied:
     dropped: list[str] = field(default_factory=list)
     # プランの注記に必ず出す文（最初のプランでも。「◯◯にしました」の notes とは別）
     warnings: list[str] = field(default_factory=list)
+    # 未解決の語句の案内（警告とは別。設計書 2026-10-18 §4.6）
+    hints: list[str] = field(default_factory=list)
     # 条件・嗜好・時刻・日付のどれかが変わったか（設計書 2026-10-17 §5.3：変わらなければ質問のターン）
     changed: bool = False
 
@@ -536,9 +539,17 @@ def _area_hits(t: str, terms: dict[str, _AreaTerm]) -> tuple[set[str], bool]:
     return strong or weak, bool(found)
 
 
+def _bare_number_while_asking(user_text: str, shown_status: str | None) -> bool:
+    """日付・時刻の聞き返し中だけ裸の数字も案内対象にする（設計書 2026-10-18 §4.6）。"""
+    return shown_status in ("need_time", "need_date") and re.fullmatch(
+        r"\s*\d{1,2}\s*", unicodedata.normalize("NFKC", user_text)
+    ) is not None
+
+
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data,
                now_minutes: int | None = None, date_from_text: bool = True,
-               time_from_text: bool = False, lang: str = "ja") -> Applied:
+               time_from_text: bool = False, lang: str = "ja",
+               shown_status: str | None = None) -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
@@ -573,7 +584,14 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if d is not None and (d != out.state.conditions.visit_date.value
                           or out.state.conditions.visit_date.status != "confirmed"):
         act("visit_date", d.isoformat())
-    _apply_time_texts(args, out, today, now_minutes, act, user_text if time_from_text else None, lang)
+    time_resolved = _apply_time_texts(args, out, today, now_minutes, act,
+                                      user_text if time_from_text else None, lang)
+    # 本文を読んだが日付・時刻・期間のどれにも解けない場合だけ案内する（設計書 2026-10-18 §4.6）。
+    if ((date_from_text or time_from_text) and (looks_like_datetime(user_text)
+            or _bare_number_while_asking(user_text, shown_status))
+            and d is None and not time_resolved
+            and find_period(user_text, today) is None and find_period(args.date_text, today) is None):
+        out.hints.append(tr("answer.unparsed_datetime", lang))
 
     mentions = safety_mentions(user_text)
     # 75歳以上・車椅子は LLM の経路から外す（E1' の適合率 0.67：「70代」「ベビーカー」を取り違えた）。
@@ -685,18 +703,19 @@ def _without_area(state: PlanState) -> dict:
 
 
 def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes: int | None, act,
-                      user_text: str | None = None, lang: str = "ja") -> None:
+                      user_text: str | None = None, lang: str = "ja") -> bool:
     """出発・終了の語句をコードが解いて条件にする（設計書 2026-10-17 §5.2。LLM に計算させない）。
 
     start_text・end_text のどちらに書かれていても、出発は出発、終了は終了として読む
     （「14時に出て夕方まで」を start_text に入れることがある）。解けない語句は捨てる。
     遅すぎる出発（ActionError）は条件にせず dropped に入れ、ターンは続ける。プランを組めたときは
     warnings の注記（「18:00 の出発では…」）で伝える（黙って 9:00 で組まない）。
+    日付・時刻の未解決の案内用に、採否によらず時刻が解けたかを返す（設計書 2026-10-18 §4.6）。
     """
     texts = [("start_text", args.start_text), ("end_text", args.end_text)]
     if not args.start_text and not args.end_text:
         if not user_text:
-            return
+            return False
         # 聞き返し（need_time など）に打ち込みで答え、LLM が start_text を入れなかった（「午後からで」）。
         # 発話の時刻の語句を読む。解けなければ何もしない（捨てた項目にも入れない）
         texts = [("user_text", user_text)]
@@ -712,6 +731,7 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
         if parsed is not None:
             start = parsed[0] if start is None else start
             end = parsed[1] if end is None else end
+    resolved = start is not None or end is not None
     if start == NOW:
         start = now_minutes if day == today and now_minutes is not None else DAY_START
     if start is not None:
@@ -722,6 +742,7 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
             out.warnings.append(tr("note.late_start", lang, start=hm(start), end=hm(cap)))
     if end is not None:
         act("end_time", end)
+    return resolved
 
 
 def _slot_titles(p: PlanPayload) -> dict[str, list[str]]:
@@ -778,14 +799,15 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # （§5.3）。最初のプランと聞き返し（need_date・need_time・day_over）の答えは発話の語句も読む
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
+    shown = turn.latest if turn.latest is not None else turn.plan_payload
     applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
-                         date_from_text=turn.plan_payload is None or asking, time_from_text=asking, lang=lang)
+                         date_from_text=turn.plan_payload is None or asking, time_from_text=asking, lang=lang,
+                         shown_status=shown.status if shown is not None else None)
     turn.dropped += applied.dropped
     if applied.dropped:
         logger.info("plan_day: 照合で捨てた項目 %s", applied.dropped)
 
     turn.question = False
-    shown = turn.latest if turn.latest is not None else turn.plan_payload
     if turn.plan_payload is not None and shown is not None:
         new_day = applied.state.conditions.visit_date.value
         other_day = bool(args.date_text) and new_day is not None and new_day != shown.date
@@ -812,6 +834,10 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             turn.question = True
             return shown
 
+    # 未解決の時刻への答えでは既定の9時へ進めず、もう一度尋ねる（設計書 2026-10-18 §4.6）。
+    if applied.hints and shown is not None and shown.status == "need_time":
+        applied.state.prompted_time = False
+
     weather = turn.weather
     if weather is None:
         weather = await fetch_weather_context(settings=s)
@@ -824,9 +850,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
     if payload.status in ("need_date", "day_over"):
         apply_period_chips(payload, turn.user_text, args.date_text, now.date(), lang)
-    else:
-        # 時刻を聞くとき（need_time）も、遅すぎて採らなかった出発の注記を先に出す
-        payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in applied.warnings]]
+    # 期間の注記を組んだあとで、警告・案内の順に足す（設計書 2026-10-18 §4.6）。
+    extra_notes = [*applied.warnings, *applied.hints]
+    payload.notes = [*extra_notes, *[n for n in payload.notes if n not in extra_notes]]
 
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
@@ -1236,6 +1262,15 @@ def _unwrap(note: str, lang: str = "ja") -> str:
 
 
 def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja") -> str:
+    """既存の本文に未解決の案内を一行足す（設計書 2026-10-18 §4.6）。"""
+    hint = tr("answer.unparsed_datetime", lang)
+    if hint in p.notes:
+        base = p.model_copy(update={"notes": [n for n in p.notes if n != hint]})
+        return _plan_answer_text(base, user_text, data, lang) + "\n" + hint
+    return _plan_answer_text(p, user_text, data, lang)
+
+
+def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja") -> str:
     """plan_day が走ったターンの本文（2〜5文。コードが payload から組み立てる）。"""
     if p.suggest_new_conversation:
         return new_conversation_text(p, lang)
