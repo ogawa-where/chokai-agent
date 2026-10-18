@@ -584,8 +584,12 @@ class KnowledgeStore:
 
         taken = [False] * len(pattern)
         spans: list[tuple[int, int, str]] = []
+        # ASCII-only folding preserves offsets and Japanese literal matching.
+        ascii_lower = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+        lookup_pattern = pattern.translate(ascii_lower)
         for surface, canon in forms:
-            start = pattern.find(surface)
+            lookup_surface = surface.translate(ascii_lower)
+            start = lookup_pattern.find(lookup_surface)
             while start >= 0:
                 end = start + len(surface)
                 if not any(taken[start:end]):
@@ -593,7 +597,7 @@ class KnowledgeStore:
                         taken[i] = True
                     if canon is not None:
                         spans.append((start, end, canon))
-                start = pattern.find(surface, start + 1)
+                start = lookup_pattern.find(lookup_surface, start + 1)
         if not spans:
             return None
 
