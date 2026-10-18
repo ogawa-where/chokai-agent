@@ -960,7 +960,7 @@ def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> li
     if rows:
         fits = any(
             min(end_slot, parse_hm(r["close"])) - max(start, parse_hm(r["open"]))
-            >= min(need, parse_hm(r["close"]) - parse_hm(r["open"]))
+            >= need
             for r in rows
         )
         if not fits:

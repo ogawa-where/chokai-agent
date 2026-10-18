@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from datetime import date as Date
 from functools import lru_cache
 
+from app.crud.contact_book import phone_matches, phone_digits
 from app.schemas.plan import PlanPayload
 from app.usecases.planning.dates import md_label, weekday_ja
 
@@ -279,6 +280,7 @@ def period_violations(text: str, sources: str) -> list[str]:
 # 共通: 電話番号・人数・施設名の照合（プランのターンと通常のターンの両方）
 # ===========================================================================
 
+
 _PHONE = re.compile(r"(?<!\d)\d{2,4}-\d{2,4}-\d{3,4}(?!\d)")
 _COUNT = re.compile(r"(?<![\d.])(\d{1,3}(?:,\d{3})+|\d+)\s*(名|人)")
 # 施設名から外す語（地名・区域の言い方。施設名の照合にすると誤検出が多い）
@@ -331,8 +333,10 @@ def grounding_violations(text: str, *, sources: str, name_sources: str,
     out: list[tuple[str, str]] = []
     t = _phone_norm(text)
     src = _phone_norm(sources).replace(",", "")
-    for m in _PHONE.finditer(t):
-        if m.group(0) not in src:
+    canonical_src = re.sub(r"(?<=\d)-(?=\d)", "", src)
+    for m in phone_matches(t, _PHONE):
+        # 根拠側の区切りを除いた数字境界で比較する（番号の部分一致は認めない）。
+        if not re.search(r"(?<!\d)" + re.escape(phone_digits(m.group())) + r"(?!\d)", canonical_src):
             out.append(("phone", m.group(0)))
     for m in _COUNT.finditer(t):
         num = m.group(1).replace(",", "")
@@ -766,7 +770,7 @@ def scoped_phones(tool_texts: list[str], pref: str) -> frozenset[str]:
             elif other_label in line or head.startswith(("#", "**")):
                 under = False  # 別の県・別の見出し・別の太字の表題
             if under:
-                out.update(_PHONE.findall(line))
+                out.update(m.group() for m in phone_matches(line, _PHONE))
     return frozenset(out)
 
 
@@ -782,9 +786,9 @@ def region_violations(sentence: str, region: RegionScope, scoped: frozenset[str]
     if any(p in t for p in region.other_places):
         return []
     out = [m.group(0) for m in _org_pattern(other).finditer(t)]
-    for m in _PHONE.finditer(t):
+    for m in phone_matches(t, _PHONE):
         num = m.group(0)
-        if num.startswith(PREF_AREA_CODES[other]) or num in scoped:
+        if num.startswith(PREF_AREA_CODES[other]) or phone_digits(num) in {phone_digits(n) for n in scoped}:
             out.append(num)
     return out
 

@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import logging
+import math
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -30,6 +33,19 @@ async def lifespan(app: FastAPI):
     yield
 
 
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """拒否した非有限値をエラー本文へ再掲するときも、JSON の 422 を保つ。"""
+    def safe(value):
+        if isinstance(value, float) and not math.isfinite(value):
+            return str(value)
+        if isinstance(value, dict):
+            return {key: safe(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [safe(item) for item in value]
+        return value
+    return JSONResponse(status_code=422, content={"detail": safe(jsonable_encoder(exc.errors()))})
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
@@ -37,6 +53,7 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),

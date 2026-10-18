@@ -79,14 +79,22 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 - ログイン必須（Cookie `session`）。未ログインは SSE を開く前に 401（JSON）
 - 履歴と状態はサーバが会話から読む。クライアントは履歴も `plan_state` も送らない
   - 履歴: 保存した messages を、同じ role の連続を改行で結合したうえで直近20往復・合計30,000字に切る（今までフロントが
-    していた切り詰めをサーバへ移した）。先頭の assistant は落とす
+    していた切り詰めをサーバへ移した）。連続した user 発話は最新2,000字を残す。最後の1件だけでも上限を超える場合は末尾を残して短縮する。先頭の assistant は落とす
   - 状態: 会話の最新 snapshot の state を土台に、利用者の嗜好（会話をまたぐ）を上書きして作る。どちらも無ければ状態なし。
     会話に snapshot（表示中のプラン）があるとき、その要約（600字以内）をシステムプロンプトの末尾に足す。
     要約は最新 snapshot の payload から作る（天気の再取得で変わらない）。嗜好だけで snapshot が無い会話には足さない
 - 応答ヘッダ `X-Conversation-Id`: 作った（または続けた）会話の id。SSE のイベントは変えない
 - 他人の会話・存在しない `conversation_id` は SSE を開く前に 404（応答ヘッダ `X-Error-Code: conversation_not_found`）
-- 上限: `message` が30,000字（`max_request_chars`）を超えると 413（`X-Error-Code: too_long`）。履歴の件数による 413 は
-  無くなった（サーバ側で切る）。`detail` の文は日本語のまま。画面は `X-Error-Code` から利用者の言語の文を選ぶ
+- 上限: `message` は1〜2,000字。超過は 413。空文字・NUL は 422（スキーマ検証）。履歴はサーバ側で切る。
+- 同じ利用者の `/chat` が進行中なら 409（`detail: "chat_busy"`、`X-Error-Code: chat_busy`）。
+  全体の生成枠が埋まっているなら 503（`detail: "chat_capacity"`、`X-Error-Code: chat_capacity`）。
+  SSE を開く前・会話を保存する前に待たずに返す。枠は準備失敗・終了・切断時に解放する。
+  `CHAT_MAX_CONCURRENT` は既定4（1以上）。単一 backend プロセス内で共有する。
+  利用者が重複し全体も満杯の場合は `chat_busy` を優先する。
+- `conversation_id`・`snapshot_id`・保存プランの path ID は1〜2^63−1。範囲外は 422。
+  登録名は前後空白を除いて1〜40字、ログイン ID は前後空白除去・大文字化。両方とも NUL は 422。
+- `/plan` の action の文字列（`chip_id`・`activity_id`・`key`・文字列 `value`）は各200字まで。
+  非有限数の `value` は 422。snapshot には操作 kind に必要な欄だけを保存する。
 - `messages` は user/assistant のみ・system はサーバー側で付与、という点は変わらない（保存する role も user/assistant のみ）
 - 保存: 受けた発話はストリームを開く前に保存する。`plan` イベントを流すときに snapshot（trigger `chat`）と嗜好を、
   `done` の直前に assistant の最終の文（`answer_replace` 後）を保存する。途中で保存に失敗したら `error`
@@ -271,7 +279,8 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 | `ANSWER_REWRITE_MAX_TOKENS` / `ANSWER_REWRITE_TIMEOUT_S` | `700` / `30` | 照合に落ちた本文の LLM 書き直し（1回・温度0） |
 | `ALLOW_SEARCH_AFTER_PLAN` | `true` | プランと一緒に聞かれた事実のため、`plan_day` のあとに検索（search・grep）を `POST_PLAN_SEARCH_MAX = 2` 回まで許す |
 | `SEARCH_PROMOTE_POOL` | `10` | 上位 k 件にクエリの語のそろう行が無いとき、この件数までから1件繰り上げる（0で無効） |
-| `MAX_REQUEST_CHARS` | `30000` | `/chat` の `message` の字数上限（§2.1。超えると 413） |
+| `MAX_REQUEST_CHARS` | `2000` | `message` の文字数上限（2,000字）。超過は413 |
+| `CHAT_MAX_CONCURRENT` | `4` | 単一プロセスの `/chat` 同時生成枠（1以上）。満杯は503 `chat_capacity` |
 | `DATABASE_URL` | `postgresql+asyncpg://chokai:chokai@localhost:5433/chokai` | 保存先の PostgreSQL（compose 内の backend は `postgres:5432` に向ける） |
 | `DB_ECHO` | `false` | SQL をログに出す（開発用） |
 | `COOKIE_SECURE` | `false` | セッション Cookie の `Secure` 属性（§1.1）。HTTPS で公開するときに `true`（README「配備のチェックリスト」） |
@@ -285,7 +294,7 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 
 ## 4.5 06編（フロント調査）からの確認事項への回答（2026-08-03 確定）
 
-1. **履歴上限**（2026-10-17 改訂）: 履歴はサーバが会話から読み、直近20往復・合計30,000字に切る。クライアントは履歴を送らない。413 は1発話（`message`）の字数が30,000字を超えたときだけ（§2.1）
+1. **履歴上限**（2026-10-17 改訂）: 履歴はサーバが会話から読み、直近20往復・合計30,000字に切る。クライアントは履歴を送らない。1発話（`message`）は2,000字まで（超過は413）。連続 user の結合も最新2,000字まで（§2.1）
 2. **`tool_start`/`tool_end` の `id`**: LangGraph `astream_events` の `run_id` をそのまま使う（一意性・start/end の対応付けに十分）
 3. **`tool_end` のフィールド確定**: `{id, tool, hit_count, no_hit, top_score, docs（ヒットdocの重複排除リスト）, total_matches（grepのみ）, expanded_from（grepのみ）, elapsed_ms}`
 4. **`done.citations` は「LLM が引用した分」ではなく全ヒットに近い側へ倒さない**——**そのターンでツールが返し、かつ応答本文が出典表記（編名）で言及した doc** を送出する。実装は「ツール結果の doc 集合 ∩ 本文中の編名マッチ」の機械抽出（Stage 1 の簡易実装として十分。E4で出典100%は本文側で担保）

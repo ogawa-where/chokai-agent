@@ -49,6 +49,29 @@ PHONE_RE = re.compile(rf"(?<![\d\-])0\d{{1,4}}{_DASH}\d{{1,4}}{_DASH}\d{{3,4}}(?
 # 郵便番号（〒018-0121）は 0 始まりの3桁-4桁なので PHONE_RE に掛からない（2区切り）。
 
 
+# 区切りのない番号は電話の明示ラベルが直前8字以内にある場合だけ認識する。
+_PLAIN_PHONE = re.compile(r"(?<![\d-])0\d{9,10}(?![\d-])")
+_PHONE_LABEL = re.compile(r"電話|\bTEL\b|☎", re.IGNORECASE)
+
+
+def phone_matches(text: str, separated=PHONE_RE):
+    """日付・ID を電話扱いせず、従来の区切り番号と明示された数字列を返す。"""
+    matches = list(separated.finditer(text))
+    for match in _PLAIN_PHONE.finditer(text):
+        prefix = text[max(0, match.start() - 12):match.start()]
+        labels = list(_PHONE_LABEL.finditer(prefix))
+        if labels:
+            tail = prefix[labels[-1].end():]
+            if len(tail) <= 8 and not re.search(r"[\n\r]|\bID\b|識別|日付", tail, re.IGNORECASE):
+                matches.append(match)
+    return sorted(matches, key=lambda m: m.start())
+
+
+def phone_digits(raw: str) -> str:
+    """区切りと全角の違いを除き、番号を数字で比較する。"""
+    return "".join(re.findall(r"\d", norm_chars(raw)))
+
+
 def normalize_number(raw: str) -> str:
     """'０２３４ー７２ー５８８６' → '0234-72-5886'"""
     return "-".join(re.findall(r"\d+", norm_chars(raw)))
@@ -292,7 +315,7 @@ def phone_mentions(text: str) -> list[PhoneMention]:
     out: list[PhoneMention] = []
     prev_end = -1
     prev_names: list[str] = []
-    for m in PHONE_RE.finditer(t):
+    for m in phone_matches(t):
         if re.search(r"FAX[\s:(]*$", t[max(0, m.start() - 6):m.start()]):
             prev_end = m.end()
             continue
@@ -497,7 +520,11 @@ class ContactBook:
     suspect_departments: dict[str, str] = field(default_factory=dict)
 
     def owners_of(self, number: str) -> ContactEntry | None:
-        return self.entries.get(normalize_number(number))
+        entry = self.entries.get(normalize_number(number))
+        if entry is not None:
+            return entry
+        digits = phone_digits(number)
+        return next((e for n, e in self.entries.items() if phone_digits(n) == digits), None)
 
     def conflicts(self) -> dict[str, list[list[str]]]:
         return {n: e.groups for n, e in self.entries.items() if len(e.groups) > 1}
@@ -554,7 +581,7 @@ def build_contact_book(settings: Settings | None = None) -> ContactBook:
             if '"phone"' not in line:
                 continue
             t = norm_chars(line)
-            for m in PHONE_RE.finditer(t):
+            for m in phone_matches(t):
                 nm = name_after(t, m.end())
                 if nm and valid_owner(nm) and org_like(nm):
                     book.setdefault(normalize_number(m.group()), ContactEntry()).add(nm, ("data/access_services.json", i))

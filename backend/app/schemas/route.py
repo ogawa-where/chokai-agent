@@ -54,8 +54,8 @@ class RoutePayload(BaseModel):
 class RouteRequest(BaseModel):
     """`POST /route` の要求。点は snapshot のプランからだけ取る（任意の点は受けない。§6.3）。"""
 
-    conversation_id: int
-    snapshot_id: int
+    conversation_id: int = Field(ge=1, le=2**63-1)
+    snapshot_id: int = Field(ge=1, le=2**63-1)
     origin: LatLon | None = None
     # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない（§6.3・§4.2）
     origin_mode: OriginMode | None = None

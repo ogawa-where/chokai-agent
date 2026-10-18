@@ -8,7 +8,7 @@ DELETE /plans/saved/{id}   204（他人・無い id は 404）
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import Path, APIRouter, Depends, HTTPException, Response
 
 from app.core.startup import get_repos
 from app.routers._deps import current_user, utcnow
@@ -52,7 +52,7 @@ async def list_saved(user: accounts.UserRow = Depends(current_user)) -> list[Sav
 
 
 @router.get("/{saved_id}", response_model=SavedPlanDetail)
-async def get_one(saved_id: int, user: accounts.UserRow = Depends(current_user)) -> SavedPlanDetail:
+async def get_one(saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)) -> SavedPlanDetail:
     view = await saved_plans.get_saved(get_repos(), user, saved_id)
     if view is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
@@ -62,7 +62,7 @@ async def get_one(saved_id: int, user: accounts.UserRow = Depends(current_user))
 
 
 @router.delete("/{saved_id}", status_code=204)
-async def delete(saved_id: int, user: accounts.UserRow = Depends(current_user)) -> Response:
+async def delete(saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)) -> Response:
     if await saved_plans.delete(get_repos(), user, saved_id, utcnow()) is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
     return Response(status_code=204)
