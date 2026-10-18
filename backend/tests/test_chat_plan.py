@@ -960,6 +960,7 @@ def _fact_kept(events, t: PlanTurn, user_text: str, fact: str, status: str, lang
 
 @pytest.mark.asyncio
 async def test_fact_before_need_date_is_kept(store):
+    """日付の聞き返しでも先行する事実を残す（設計書 2026-10-18 §4.2）。"""
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
@@ -969,6 +970,7 @@ async def test_fact_before_need_date_is_kept(store):
 
 @pytest.mark.asyncio
 async def test_fact_before_need_time_is_kept(store):
+    """時刻の聞き返しでも先行する事実を残す（設計書 2026-10-18 §4.2）。"""
     t = turn()
     user = "明日、獅子ヶ鼻湿原を一人で散策したいのですが"
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_TIME_STEP}, {"content": " "}])
@@ -979,7 +981,7 @@ async def test_fact_before_need_time_is_kept(store):
 
 @pytest.mark.asyncio
 async def test_fact_held_in_grace_window_is_kept(store):
-    """猶予窓（48字）に収まる短い答えは流れずに捨てられかける → それも事実の段落として残す。"""
+    """猶予窓（48字）に収まる短い答えも事実の段落として残す（設計書 2026-10-18 §4.2）。"""
     t = turn()
     short = "入山は14時までが目安です（出典: 09_獅子ヶ鼻.md）。"
     assert len(short) < Settings().stream_token_grace_chars
@@ -993,6 +995,7 @@ async def test_fact_held_in_grace_window_is_kept(store):
 
 @pytest.mark.asyncio
 async def test_no_search_before_plan_day_keeps_old_behaviour(store):
+    """先行する検索がなければ従来の応答を保つ（設計書 2026-10-18 §4.2）。"""
     t = turn()
     llm = ScriptedChatModel(script=[{"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
@@ -1003,6 +1006,7 @@ async def test_no_search_before_plan_day_keeps_old_behaviour(store):
 
 @pytest.mark.asyncio
 async def test_narration_only_preamble_gives_question_only(store):
+    """前置きが案内だけなら聞き返しだけを返す（設計書 2026-10-18 §4.2）。"""
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": "それでは日程を決めてプランを組みますね。", **NEED_DATE_STEP},
                                     {"content": " "}])
@@ -1015,6 +1019,7 @@ async def test_narration_only_preamble_gives_question_only(store):
 
 @pytest.mark.asyncio
 async def test_ok_plan_discards_llm_text_even_after_search(store):
+    """確定プランでは検索後も LLM の本文を破棄する（設計書 2026-10-18 §4.2）。"""
     t = turn()
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **PLAN_STEP}, {"content": " "}])
     events = await collect(messages=[{"role": "user", "content": MSG}], llm=llm, store=store, plan_turn=t,
@@ -1027,6 +1032,7 @@ async def test_ok_plan_discards_llm_text_even_after_search(store):
 
 @pytest.mark.asyncio
 async def test_not_grounded_fact_is_dropped(store, monkeypatch):
+    """根拠のない事実は残さない（設計書 2026-10-18 §4.2）。"""
     from app.usecases import chat_turn as ct
 
     async def not_grounded(text, sources, **kw):
@@ -1044,6 +1050,7 @@ async def test_not_grounded_fact_is_dropped(store, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_fact_before_need_date_english(store):
+    """英語でも日付の聞き返しに先行する事実を残す（設計書 2026-10-18 §4.2）。"""
     t = turn(lang="en")
     user = "I'd like to walk Shishigahana Marsh alone early in the morning"
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT_EN, **NEED_DATE_STEP}, {"content": " "}])
@@ -1054,6 +1061,7 @@ async def test_fact_before_need_date_english(store):
 
 
 def test_keeps_fact_before_question_rules():
+    """聞き返しの前に事実を残す条件を検証する（設計書 2026-10-18 §4.2）。"""
     from app.usecases.chat_turn import keeps_fact_before_question
 
     need = PlanPayload(status="need_date", plan_state=state(DAY))

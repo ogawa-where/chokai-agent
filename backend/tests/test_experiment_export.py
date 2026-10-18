@@ -1,5 +1,6 @@
 """書き出し集計の検証（設計書 2026-10-18 §3.2）。"""
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -86,9 +87,14 @@ async def test_undo_and_restore_count_as_operations(repos, seeded):
     assert plan_rows(d)[-2]['undo_of'] == s3.id
 
 
-def test_fmt_jst():
-    assert fmt_jst(datetime(2026, 11, 3, 1, tzinfo=timezone.utc)) == '2026-11-03 10:00:00'
-    assert fmt_jst(None) == ''
+@pytest.mark.parametrize(('value', 'expected'), [
+    pytest.param(datetime(2026, 11, 3, 1, 0), '2026-11-03 10:00:00', id='naive-utc'),
+    pytest.param(datetime(2026, 11, 3, 1, 0, tzinfo=timezone.utc), '2026-11-03 10:00:00', id='aware-utc'),
+    pytest.param(datetime(2026, 11, 3, 10, 0, tzinfo=ZoneInfo('Asia/Tokyo')), '2026-11-03 10:00:00', id='aware-jst'),
+    pytest.param(None, '', id='none'),
+])
+def test_fmt_jst(value, expected):
+    assert fmt_jst(value) == expected
 
 
 @pytest.mark.asyncio
