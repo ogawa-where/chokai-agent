@@ -681,6 +681,12 @@ def test_unparsed_datetime_hint_is_separate_from_warnings(data):
     assert out.warnings == []
 
 
+def test_unparsed_datetime_without_multi_day_cue(data):
+    out = apply_args(args(), state(None), '25日に', TODAY, data, lang='ja')
+    assert out.state.conditions.visit_date.value is None
+    assert out.hints == [UNPARSED_JA]
+
+
 @pytest.mark.parametrize(('text', 'status', 'expected'), [
     ('2', 'need_time', True), (' ２５ ', 'need_date', True),
     ('2', 'ok', False), ('2', None, False),
@@ -789,6 +795,7 @@ EN_DAY_TRIP = "This assistant plans a single day trip. I'll plan one day and lea
 
 @pytest.mark.parametrize('text,lang,hint,offset', [
     ('鳥海山で一泊二日の旅行プランを作って', 'ja', JA_DAY_TRIP, None),
+    ('2泊3日で回りたい', 'ja', JA_DAY_TRIP, None),
     ('２泊３日で回りたい', 'ja', JA_DAY_TRIP, None),
     ('We want to stay overnight near Mt. Chokai, please plan 2 days', 'en', EN_DAY_TRIP, None),
     ('in 3 days', 'en', None, 3), ('3 days from now', 'en', None, 3),
@@ -798,7 +805,7 @@ EN_DAY_TRIP = "This assistant plans a single day trip. I'll plan one day and lea
 def test_round2_day_trip_hint(data, text, lang, hint, offset):
     from datetime import timedelta
     out = apply_args(args(), state(None), text, TODAY, data, lang=lang)
-    assert out.hints.count(hint) == 1 if hint else out.hints == []
+    assert out.hints == ([hint] if hint else [])
     assert out.state.conditions.visit_date.value == (None if offset is None else TODAY + timedelta(days=offset))
     turn = PlanTurn(plan_state=state(None), user_text=text, now=NOW, weather=fair(TODAY), lang=lang)
     payload = asyncio.run(run_plan_day(args(), turn))
