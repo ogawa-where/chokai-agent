@@ -75,18 +75,19 @@ export interface ErrorPayload {
   code?: string;
 }
 
-/** SSE を開く前のエラーの code（too_long・conversation_not_found）を載せる応答ヘッダ。 */
+/** SSE を開く前のエラーの code（too_long・conversation_not_found・chat_busy・chat_capacity）を載せる応答ヘッダ。 */
 export const ERROR_CODE_HEADER = "X-Error-Code";
 
 /**
  * サーバのエラーの文を利用者の言語で（最終レビュー I3・設計書 2026-10-17 §7.1）。
  * 辞書に chat.err.<code> があれば英語はその文。日本語はサーバの文（今までと同じ。上限の字数も入る）を
- * そのまま出し、無いときだけ辞書の文。知らない code・code が無いときはサーバの文のまま。
+ * そのまま出し、無いときだけ辞書の文。chat_busy/chat_capacity は両言語とも辞書の文。
+ * 知らない code・code が無いときはサーバの文のまま。
  */
 export function chatErrorText(code: string | null | undefined, serverText: string): string {
   const key = `chat.err.${code ?? ""}`;
   if (!code || !(key in DICTIONARY)) return serverText;
-  if (getLang() === "ja" && serverText) return serverText;
+  if (getLang() === "ja" && serverText && code !== "chat_busy" && code !== "chat_capacity") return serverText;
   return t(key as TKey);
 }
 
