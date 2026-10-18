@@ -150,3 +150,14 @@ def test_unknown_predicate_reason():
     verdict = evaluate({'unrecognized.key': True}, {})[0]
     assert not verdict['passed']
     assert 'unknown predicate unrecognized.key' in verdict['reason']
+
+
+@pytest.mark.parametrize('text,lang', [
+    ('See “日本語の非常に長い体験の名前”.', 'en'),
+    ('確認してね ‘Long English quotation’', 'ja'),
+    ('don’t go alone', 'en'),
+    ('確認 ‘unpaired English quotation', 'en'),
+])
+def test_review_curly_quotes(text, lang):
+    """対話試験 2026-10-19：対のある引用だけを言語判定から除く。"""
+    assert answer_language(text) == lang

@@ -197,6 +197,8 @@ class PlanTurn:
     payloads: list[PlanPayload] = field(default_factory=list)
     # 直近の plan_day を「表示中のプランへの質問」として扱った（組み直さず payloads に積まない。§5.3）
     question: bool = False
+    # 対話試験 2026-10-19：質問の早期 return でも決定的な説明を保持する。
+    hints: list[str] = field(default_factory=list)
     summaries: list[str] = field(default_factory=list)  # LLM に返した要約（照合に使う）
     dropped: list[str] = field(default_factory=list)  # 照合で捨てた項目（記録用）
 
@@ -302,6 +304,12 @@ _SAFETY_WORDS_EN: tuple[tuple[str, object, re.Pattern], ...] = (
     ("pets", True, re.compile(r"\b(?:dog|dogs|puppy|cat|cats|kitten|pet|pets)\b")),
     ("party_size", 1, re.compile(r"\b(?:alone|solo|by myself|on my own)\b")),
 )
+# 対話試験 2026-10-19：料理・施設名や solo の修飾先を同行条件と誤認しない。
+_PET_COMPOUND_BEFORE_EN = re.compile(r"\b(?:hot|corn|chili)\s+$")
+_PET_VENUE_AFTER_EN = re.compile(
+    r"^\s+(?:\w+\s+)?(?:caf[eé]|stand|food|park|show|museum|island|statue)\b")
+_SOLO_USE_AFTER_EN = re.compile(
+    r"^\s+(?:artist|exhibition|exhibit|concert|album|show|performance|climb(?:er|ing)?)\b")
 _COMPANIONS_EN = re.compile(
     r"\b(?:my|our) (?:mother|father|mom|dad|wife|husband|partner|kids?|children|son|daughter|friends?|family|parents?)\b"
     r"|\bwith (?:my|our|a|two|three)\b")
@@ -342,6 +350,12 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
             break
     for key, value, pat in _SAFETY_WORDS_EN:
         for m in pat.finditer(english):
+            if key == "pets" and (
+                    _PET_COMPOUND_BEFORE_EN.search(english[:m.start()])
+                    or _PET_VENUE_AFTER_EN.search(english[m.end():])):
+                continue
+            if key == "party_size" and m.group(0) == "solo" and _SOLO_USE_AFTER_EN.search(english[m.end():]):
+                continue
             before = " ".join(english[:m.start()].split()[-3:])
             after = " ".join(english[m.end():].split()[:6])
             if (_NEG_BEFORE_EN.search(before)
@@ -865,6 +879,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
                          date_from_text=turn.plan_payload is None or asking, time_from_text=asking, lang=lang,
                          shown_status=shown.status if shown is not None else None)
+    turn.hints = list(applied.hints)
     turn.dropped += applied.dropped
     if applied.dropped:
         logger.debug("plan_day: 照合で捨てた項目 %s", applied.dropped)

@@ -1405,6 +1405,14 @@ async def stream_chat_turn(
         if block:
             final = (current.rstrip() + "\n\n" + block,
                      sorted(set(final[1] if final is not None else []) | {"caveat"}))
+    # 対話試験 2026-10-19：事実回答の照合・注意文の後に日帰りの説明を確実に付ける。
+    if turn.question and turn.hints:
+        tail = "".join("\n\n" + item for item in turn.hints)
+        if final is not None:
+            final = (final[0] + tail, final[1])
+        else:
+            answer.append(tail)
+            yield _event("token", TokenEvent(text=tail))
     if final is not None:
         answer = [final[0]]
         yield _event("answer_replace", AnswerReplaceEvent(text=final[0], reasons=final[1]))

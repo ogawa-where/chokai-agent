@@ -824,3 +824,43 @@ def test_round2_hint_does_not_restart_time_question(data):
     payload = asyncio.run(run_plan_day(args(), turn))
     assert payload.status == 'ok'
     assert payload.notes[-1] == EN_DAY_TRIP
+
+
+@pytest.mark.parametrize('text', [
+    'hot dog', 'corn dog', 'chili dog', 'cat café', 'cat cafe', 'dog stand',
+    'dog food', 'dog park', 'dog show', 'cat museum', 'cat island', 'cat statue',
+    'cat themed café',
+    *['solo ' + word for word in ('artist', 'exhibition', 'exhibit', 'concert',
+                                  'album', 'show', 'performance', 'climb', 'climber', 'climbing')],
+])
+def test_review_safety_compounds(data, text):
+    """対話試験 2026-10-19：観光対象を確認済みの同行条件にしない。"""
+    from app.usecases.plan_day import safety_mentions
+    assert safety_mentions(text) == {}
+    previous = state(DAY, party_size=3, pets=False)
+    out = apply_args(args(), previous, text, TODAY, data)
+    assert out.state.conditions.party_size == previous.conditions.party_size
+    assert out.state.conditions.pets == previous.conditions.pets
+    assert not out.changed
+
+
+@pytest.mark.parametrize('text', ['climbing solo', 'hike alone'])
+def test_review_solo_safety_positive(text):
+    from app.usecases.plan_day import safety_mentions
+    assert safety_mentions(text)['party_size'][0] == 1
+
+
+@pytest.mark.parametrize('text,lang,hint', [
+    ('泊まりはできますか？', 'ja', JA_DAY_TRIP),
+    ('Can we stay overnight?', 'en', EN_DAY_TRIP),
+])
+def test_review_question_keeps_day_trip_hint(data, text, lang, hint):
+    """対話試験 2026-10-19：表示済みプランへの質問でも説明を保持する。"""
+    st = state(DAY)
+    shown = plan(st, NOW, fair(DAY), data=data, lang=lang)
+    turn = PlanTurn(plan_state=st, plan_payload=shown, user_text=text,
+                    now=NOW, weather=fair(DAY), lang=lang)
+    assert asyncio.run(run_plan_day(args(), turn)) == shown
+    assert turn.question is True
+    assert turn.hints == [hint]
+    assert turn.payloads == []

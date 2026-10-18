@@ -1077,3 +1077,39 @@ def test_keeps_fact_before_question_rules():
     assert not keeps_fact_before_question(ok, ["grep_knowledge", "plan_day"], "x")
     assert not keeps_fact_before_question(need.model_copy(update={"status": "day_over"}),
                                           ["grep_knowledge", "plan_day"], "x")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('replace', [False, True])
+@pytest.mark.parametrize('msg,lang,hint', [
+    ('泊まりはできますか？', 'ja',
+     'このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します'),
+    ('Can we stay overnight?', 'en',
+     "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out."),
+])
+async def test_review_question_appends_day_trip_hint(store, monkeypatch, replace, msg, lang, hint):
+    """対話試験 2026-10-19：照合後の最終回答にも説明を一度だけ付ける。"""
+    from app.usecases import chat_turn
+
+    async def repair(*args, **kwargs):
+        return ('Checked fact.', ['assertion']) if replace else None
+
+    monkeypatch.setattr(chat_turn, 'repair_turn_answer', repair)
+    monkeypatch.setattr(chat_turn, '_caveats_apply', lambda *args: True)
+    monkeypatch.setattr(chat_turn, 'caveat_block', lambda *args: 'Safety caveat.')
+    st, p = _shown_turn()
+    t = turn(lang=lang)
+    llm = ScriptedChatModel(script=[Q_STEP, {'content': 'Original fact.'}])
+    events = await collect(messages=[{'role': 'user', 'content': msg}], llm=llm, store=store,
+                           plan_state=st, plan_payload=p, plan_turn=t,
+                           settings=Settings(answer_check_enabled=True, caveats_enabled=True))
+    assert t.question is True and t.hints == [hint]
+    assert not only(events, 'plan')
+    replacements = only(events, 'answer_replace')
+    text = replacements[-1]['text'] if replacements else ''.join(
+        event['text'] for event in only(events, 'token'))
+    assert text == ('Checked fact.' if replace else 'Original fact.') + '\n\nSafety caveat.\n\n' + hint
+    assert text.count(hint) == 1
+    assert kinds(events)[-1] == 'done'
+    if replace:
+        assert kinds(events)[-2] == 'answer_replace'
