@@ -584,6 +584,12 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if d is not None and (d != out.state.conditions.visit_date.value
                           or out.state.conditions.visit_date.status != "confirmed"):
         act("visit_date", d.isoformat())
+    if _bare_number_while_asking(user_text, shown_status) and (args.start_text or args.end_text):
+        # 聞き返しへの裸の数字（"2"）に LLM が補った時刻（"2 pm"）は発話に無いので採らない。
+        # チップで選んでもらい、§4.6 の1行を出す（設計書 2026-10-18 §4.2）
+        out.dropped.extend(f"{k}:{v}" for k, v in (("start_text", args.start_text),
+                                                   ("end_text", args.end_text)) if v)
+        args = args.model_copy(update={"start_text": None, "end_text": None})
     time_resolved = _apply_time_texts(args, out, today, now_minutes, act,
                                       user_text if time_from_text else None, lang)
     # 本文を読んだが日付・時刻・期間のどれにも解けない場合だけ案内する（設計書 2026-10-18 §4.6）。
