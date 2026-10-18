@@ -215,6 +215,8 @@ def _run_case(case, store):
                                  plan_state=st, plan_payload=turn.plan_payload))
     from eval.dialogue_runner import normalize
     record = normalize(200, events, turn.plan_payload.model_dump(mode='json') if turn.plan_payload else None)
+    # 21編 §21.4：done にツール名は無い。開始イベントをすべて記録する。
+    record['tools'] = started_tools(events)
     predicates = {}
     for key, value in expected.items():
         if key in ('events', 'events_order'):
@@ -232,3 +234,18 @@ def _run_case(case, store):
             predicates[key] = value
     verdicts = evaluate(predicates, record, today=today)
     assert all(v['passed'] for v in verdicts), verdicts
+
+
+def started_tools(events):
+    """21編 §21.4：同じターンで開始した計画・検索ツールを順に保持する。"""
+    return [e['data']['tool'] for e in events if e['event'] == 'tool_start']
+
+
+def test_plan_and_search_tool_names_are_collected():
+    """21編 §21.4：done に名前がなくても、後続の検索を取り落とさない（pure test）。"""
+    events = [
+        {'event': 'tool_start', 'data': {'tool': 'plan_day'}},
+        {'event': 'tool_start', 'data': {'tool': 'search_knowledge'}},
+        {'event': 'done', 'data': {'tool_calls': 2}},
+    ]
+    assert started_tools(events) == ['plan_day', 'search_knowledge']
