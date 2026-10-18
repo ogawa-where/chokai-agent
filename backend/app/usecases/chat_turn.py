@@ -634,6 +634,14 @@ class AnswerStreamer:
     def __init__(self, grace_chars: int = 48):
         self.grace_chars = grace_chars
         self._runs: dict[str, _RunStream] = {}
+        self._withheld: dict[str, str] = {}  # tool_call が現れて捨てた、猶予窓に溜まっていた本文
+
+    def withheld(self, run_id: str) -> str:
+        """その生成で tool_call が現れたときに猶予窓から捨てた本文（流していない分）。取り出すと消える。
+
+        plan_day を呼んだ生成の前に書かれた事実の答えを残すため（設計書 2026-10-18 §4.2）。
+        """
+        return self._withheld.pop(run_id, "")
 
     def _run(self, run_id: str) -> _RunStream:
         return self._runs.setdefault(run_id, _RunStream())
@@ -641,6 +649,10 @@ class AnswerStreamer:
     def feed(self, run_id: str, chunk: Any) -> list[str]:
         run = self._run(run_id)
         if getattr(chunk, "tool_call_chunks", None) or getattr(chunk, "tool_calls", None):
+            if not run.suppressed:
+                tail = run.buffer + ("" if run.in_think else run.pending)
+                if tail:
+                    self._withheld[run_id] = tail
             run.suppressed = True
             run.buffer = run.pending = ""
         if run.suppressed:
@@ -1132,6 +1144,9 @@ async def stream_chat_turn(
     plan_text = ""
     streamed_runs: set[str] = set()  # 本文を流した生成（plan_day を呼んだ生成の前置きが流れたかを見る）
     preamble_leaked = False
+    # このターンで最初に plan_day を呼んだ生成の本文（流れた前置き＋猶予窓に残っていた文。設計書 2026-10-18 §4.2）
+    run_text: dict[str, list[str]] = {}
+    text_before_plan = ""
     tools_used: list[str] = []  # このターンで走ったツール（安全の注意を足すかの判定）
 
     def emit(text: str, run_id: str):
@@ -1142,6 +1157,7 @@ async def stream_chat_turn(
                 held_order.append(run_id)
             held[run_id].append(text)
             return None
+        run_text.setdefault(run_id, []).append(text)
         answer.append(text)
         return _event("token", TokenEvent(text=text))
 
@@ -1167,6 +1183,12 @@ async def stream_chat_turn(
                     if (ev := emit(text, run_id)) is not None:
                         yield ev
                 out_msg = (event.get("data") or {}).get("output")
+                withheld = streamer.withheld(run_id)
+                streamed_text = "".join(run_text.pop(run_id, []))
+                if not plan_mode and any(
+                        c.get("name") == "plan_day" for c in getattr(out_msg, "tool_calls", None) or []):
+                    # plan_day を呼んだ生成が書いた本文（この直後の on_tool_start で plan_mode になる）
+                    text_before_plan = streamed_text + withheld
                 if plan_mode and run_id in held and getattr(out_msg, "tool_calls", None):
                     held.pop(run_id)  # ツールを呼んだ生成の前置き（最終応答ではない）
                 if not plan_mode and run_id in streamed_runs and any(
@@ -1253,6 +1275,13 @@ async def stream_chat_turn(
             if llm_text.strip() and asks_fact_beyond_plan(turn.user_text):
                 fact = await _fact_paragraph(llm_text, tool_texts, turn.user_text, messages,
                                              rewrite_llm if rewrite_llm is not None else llm, settings)
+            elif keeps_fact_before_question(payload, tools_used, text_before_plan):
+                # 検索して答えを書いてから plan_day が日付・時刻を聞き返しただけ。答えを聞き返しの下に残す
+                # （根拠の無い定型文になったら付けない。設計書 2026-10-18 §4.2・S044）
+                fact = await _fact_paragraph(text_before_plan, tool_texts, turn.user_text, messages,
+                                             rewrite_llm if rewrite_llm is not None else llm, settings)
+                if fact == FACT_NOT_GROUNDED:
+                    fact = ""
             elif llm_text.strip():
                 logger.info("plan turn: LLM の本文を捨てた（プランの説明はコードが書く）")
             if preamble_leaked and plan_text_for is payload:
@@ -1622,6 +1651,23 @@ def strip_plan_narration(text: str) -> str:
     kept = [s for s in split_sentences(text)
             if not (_PLAN_NARRATION.search(s) and not _FACT_HINT.search(s) and not FACT_WORDS.search(s))]
     return tidy("".join(kept))
+
+
+def keeps_fact_before_question(payload: PlanPayload, tools_used: Sequence[str], text_before_plan: str) -> bool:
+    """plan_day の前に LLM が書いた本文を事実の段落として残すか（設計書 2026-10-18 §4.2 の3条件）。
+
+    1. plan_day の結果が聞き返しだけ（status が need_date か need_time で、枠が無い）。
+    2. このターンで最初の plan_day より前に検索系のツール（SEARCH_TOOL_NAMES）が走った。
+    3. plan_day の前に LLM が書いた本文が空でない。
+    """
+    if payload.status not in ("need_date", "need_time") or payload.slots:
+        return False
+    before = list(tools_used)
+    if "plan_day" in before:
+        before = before[:before.index("plan_day")]
+    if not any(name in SEARCH_TOOL_NAMES for name in before):
+        return False
+    return bool(text_before_plan.strip())
 
 
 async def _fact_paragraph(text: str, tool_texts: list[str], user_text: str, messages: Sequence[Any],

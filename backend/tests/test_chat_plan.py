@@ -935,3 +935,137 @@ async def test_english_script_end_to_end():
 async def test_english_script_without_llm_args():
     """設計書 2026-10-18 §6・§4.5：最初の2ターンは本文だけで日付・時刻を読む。"""
     await _english_script(without_llm_args=True)
+
+
+# --- 事実の答えのあとの日付・時刻の聞き返し（設計書 2026-10-18 §4.2。64問 S044） ---
+
+FACT = "獅子ヶ鼻湿原は入山14時・下山16時までが目安です（出典: 09_獅子ヶ鼻.md > 2. 注意）。"
+FACT_EN = ("Shishigahana Marsh is best entered by 14:00 and left by 16:00 "
+           "(source: 09_獅子ヶ鼻.md > 2. 注意).")
+S044 = "獅子ヶ鼻湿原を一人で早朝に散策したいのですが"
+_WALK = [{"tag": "wetland_forest", "direction": "like", "strength": "weak", "evidence": "散策"}]
+NEED_DATE_STEP = {"tool_calls": [{"name": "plan_day", "id": "c2", "args": {"interest_changes": _WALK}}]}
+NEED_TIME_STEP = {"tool_calls": [{"name": "plan_day", "id": "c2", "args": {
+    "date_text": "明日", "interest_changes": _WALK}}]}
+
+
+def _fact_kept(events, t: PlanTurn, user_text: str, fact: str, status: str, lang: str = "ja") -> None:
+    (p,) = only(events, "plan")
+    assert p["status"] == status
+    (rep,) = only(events, "answer_replace")
+    question = plan_answer_text(t.latest, user_text, get_planning_data(), lang)
+    assert rep["text"] == question + "\n\n" + fact
+    assert rep["reasons"] == ["plan_updated"]
+
+
+@pytest.mark.asyncio
+async def test_fact_before_need_date_is_kept(store):
+    t = turn()
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
+                           settings=Settings(answer_check_enabled=False))
+    _fact_kept(events, t, S044, FACT, "need_date")
+
+
+@pytest.mark.asyncio
+async def test_fact_before_need_time_is_kept(store):
+    t = turn()
+    user = "明日、獅子ヶ鼻湿原を一人で散策したいのですが"
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_TIME_STEP}, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": user}], llm=llm, store=store, plan_turn=t,
+                           settings=Settings(answer_check_enabled=False))
+    _fact_kept(events, t, user, FACT, "need_time")
+
+
+@pytest.mark.asyncio
+async def test_fact_held_in_grace_window_is_kept(store):
+    """猶予窓（48字）に収まる短い答えは流れずに捨てられかける → それも事実の段落として残す。"""
+    t = turn()
+    short = "入山は14時までが目安です（出典: 09_獅子ヶ鼻.md）。"
+    assert len(short) < Settings().stream_token_grace_chars
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": short, **NEED_DATE_STEP}, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
+                           settings=Settings(answer_check_enabled=False))
+    assert not only(events, "answer_replace")
+    text = "".join(x["text"] for x in only(events, "token"))
+    assert text == plan_answer_text(t.latest, S044) + "\n\n" + short
+
+
+@pytest.mark.asyncio
+async def test_no_search_before_plan_day_keeps_old_behaviour(store):
+    t = turn()
+    llm = ScriptedChatModel(script=[{"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
+                           settings=Settings(answer_check_enabled=False))
+    (rep,) = only(events, "answer_replace")
+    assert rep["text"] == plan_answer_text(t.latest, S044) and rep["reasons"] == ["plan_updated"]
+
+
+@pytest.mark.asyncio
+async def test_narration_only_preamble_gives_question_only(store):
+    t = turn()
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": "それでは日程を決めてプランを組みますね。", **NEED_DATE_STEP},
+                                    {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
+                           settings=Settings(answer_check_enabled=False))
+    assert not only(events, "answer_replace")
+    text = "".join(x["text"] for x in only(events, "token"))
+    assert text == plan_answer_text(t.latest, S044)
+
+
+@pytest.mark.asyncio
+async def test_ok_plan_discards_llm_text_even_after_search(store):
+    t = turn()
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **PLAN_STEP}, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": MSG}], llm=llm, store=store, plan_turn=t,
+                           settings=Settings(answer_check_enabled=False))
+    (p,) = only(events, "plan")
+    assert p["status"] == "ok"
+    (rep,) = only(events, "answer_replace")
+    assert rep["text"] == plan_answer_text(t.latest, MSG) and rep["reasons"] == ["plan_updated"]
+
+
+@pytest.mark.asyncio
+async def test_not_grounded_fact_is_dropped(store, monkeypatch):
+    from app.usecases import chat_turn as ct
+
+    async def not_grounded(text, sources, **kw):
+        return ct.FACT_NOT_GROUNDED, ["not_grounded"]
+
+    monkeypatch.setattr(ct, "repair_turn_answer", not_grounded)
+    t = turn()
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT, **NEED_DATE_STEP}, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
+                           settings=Settings(answer_check_enabled=True))
+    (rep,) = only(events, "answer_replace")
+    assert rep["text"] == plan_answer_text(t.latest, S044) and rep["reasons"] == ["plan_updated"]
+    assert ct.FACT_NOT_GROUNDED not in rep["text"]
+
+
+@pytest.mark.asyncio
+async def test_fact_before_need_date_english(store):
+    t = turn(lang="en")
+    user = "I'd like to walk Shishigahana Marsh alone early in the morning"
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"preamble": FACT_EN, **NEED_DATE_STEP}, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": user}], llm=llm, store=store, plan_turn=t,
+                           settings=Settings(answer_check_enabled=False))
+    _fact_kept(events, t, user, FACT_EN, "need_date", lang="en")
+    assert "date" in plan_answer_text(t.latest, user, get_planning_data(), "en").lower()
+
+
+def test_keeps_fact_before_question_rules():
+    from app.usecases.chat_turn import keeps_fact_before_question
+
+    need = PlanPayload(status="need_date", plan_state=state(DAY))
+    ok = shown(state(DAY))
+    assert need.status == "need_date" and not need.slots
+    assert ok.status == "ok" and ok.slots
+    assert keeps_fact_before_question(need, ["search_knowledge", "plan_day"], "x")
+    assert keeps_fact_before_question(need, ["grep_knowledge", "search_knowledge", "plan_day"], "x")
+    assert not keeps_fact_before_question(need, ["plan_day", "search_knowledge"], "x")  # 検索が後
+    assert not keeps_fact_before_question(need, ["plan_day"], "x")
+    assert not keeps_fact_before_question(need, ["scope_note", "plan_day"], "x")
+    assert not keeps_fact_before_question(need, ["grep_knowledge", "plan_day"], "  ")
+    assert not keeps_fact_before_question(ok, ["grep_knowledge", "plan_day"], "x")
+    assert not keeps_fact_before_question(need.model_copy(update={"status": "day_over"}),
+                                          ["grep_knowledge", "plan_day"], "x")
