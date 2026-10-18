@@ -52,6 +52,9 @@ def resolve_refs(value, plan=None, prev=None, *, today=None, activity_tags=None)
 
 def unquoted(text):
     """引用内のデータ名を言語判定から除く（§5.1）。英単語の apostrophe は引用開始にしない。"""
+    # 対話試験 2026-10-19：対のある curly quotes だけを除き、don't / don’t は残す。
+    text = re.sub(r'“[^“”]*”', '', text)
+    text = re.sub(r"(?<!\S)‘[^‘’]*’(?=$|[\s.,!?;:。、！？])", '', text)
     pairs = {'「': '」', '『': '』', '"': '"', "'": "'", '`': '`'}
     stack, out = [], []
     for i, ch in enumerate(text):
