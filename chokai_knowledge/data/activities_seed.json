@@ -222,8 +222,8 @@
           "year": 2026,
           "start": "2026-07-03",
           "end": "2026-08-30",
-          "basis": "planned",
-          "note": "御室参籠所の令和8年度の営業期間。9月〜6月は山中泊の手段が事実上なく、御来光目的の提案は不成立"
+          "basis": "actual",
+          "note": "御室小屋の令和8年度の営業期間。営業終了の掲示（2026-09-02）を2026-10-19に確認。令和9年度は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -400,6 +400,16 @@
           "applies_to_fields": [
             "open_windows",
             "booking"
+          ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "鳥海山登山情報",
+          "url": "https://www.yuzachokai.jp/spot/climbing-news/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],
@@ -1439,7 +1449,7 @@
           "start": "2026-08-01",
           "end": "2026-08-01",
           "basis": "planned",
-          "note": "単発開催。鉾立ビジターセンター5:00集合。悪天候のため中止（にかほ市観光協会、2026-10-12確認）"
+          "note": "単発開催。鉾立ビジターセンター5:00集合。悪天候のため中止（にかほ市観光協会、2026-10-12確認）。2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": 600,
@@ -1545,6 +1555,16 @@
           "applies_to_fields": [
             "open_windows",
             "status_note"
+          ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "2026 にかほ市のアウトドアアクティビティ情報",
+          "url": "https://nikaho-kanko.jp/event/2026-outdooractivity/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],
@@ -1797,7 +1817,7 @@
           "start": "2026-04-12",
           "end": "2026-04-12",
           "basis": "actual",
-          "note": "実施（レンタルのスノーシューは在庫切れで持参者のみ）"
+          "note": "実施（レンタルのスノーシューは在庫切れで持参者のみ）。2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -1907,6 +1927,16 @@
           "applies_to_fields": [
             "open_windows",
             "status_note"
+          ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "2026 にかほ市のアウトドアアクティビティ情報",
+          "url": "https://nikaho-kanko.jp/event/2026-outdooractivity/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],
@@ -2937,7 +2967,7 @@
           "start": "2026-08-08",
           "end": "2026-08-08",
           "basis": "actual",
-          "note": "10:00〜15:10。12:15〜13:15は休憩"
+          "note": "10:00〜15:10。12:15〜13:15は休憩。2027年（令和9年度）の期間は未公表（2026-10-19 確認）。市のページ（https://www.city.nikaho.akita.jp/gyosei/kanko_bunka_sports/sports/sportsshisetsu/1/6803.html）は404（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": 30,
@@ -3037,6 +3067,16 @@
             "open_windows",
             "status_note"
           ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "2026 にかほ市のアウトドアアクティビティ情報（小砂川 DE カヌー & サップ 2026 終了）",
+          "url": "https://nikaho-kanko.jp/event/2026-outdooractivity/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "confidence を conflicting としたのは開催日の食い違い（7月18日の回の有無）による。08編 3.1・09編 8.3 とも、にかほ市公式（2026年7月23日更新）に合わせて8月1日・8日のみを載せている（初稿にあった7月18日の回は一次情報で確認できず除外）。7月18日はにかほ市の海水浴場開設日と重なるため取り違えの可能性があり、実施の有無は象潟・金浦B&G海洋センター 0184-43-6490 への照会が必要（08編 未確認事項33）。「毎年8月に必ず開催される」という固定条件を持たせないこと。",
@@ -3067,11 +3107,18 @@
       "guide_requirement": "required",
       "open_windows": [
         {
-          "year": 2025,
-          "start": "2025-07-27",
-          "end": "2025-07-27",
-          "basis": "actual",
-          "note": "13:30〜15:30。2026年度の開催日は未確認。年度ごとに開催日が変わるため都度確認が必要"
+          "year": 2026,
+          "start": "2026-07-26",
+          "end": "2026-07-26",
+          "basis": "planned",
+          "note": "13:30〜15:30。悪天候で中止の場合あり"
+        },
+        {
+          "year": 2026,
+          "start": "2026-08-23",
+          "end": "2026-08-23",
+          "basis": "planned",
+          "note": "13:30〜15:30。悪天候で中止の場合あり。令和9年度は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": 120,
@@ -3082,9 +3129,9 @@
       "price": {
         "model": "per_person",
         "amount_jpy": 1000,
-        "as_of": "2026-07-27",
+        "as_of": "2026-10-19",
         "price_band": "P2_1000to3000",
-        "note": "保険料込。2025年開催回の額"
+        "note": "参加料1,000円（令和8年度の告知、2026-10-19 確認）"
       },
       "capacity": {
         "max_participants": 10,
@@ -3184,10 +3231,24 @@
           "applies_to_fields": [
             "accessibility"
           ]
+        },
+        {
+          "organization": "一般財団法人 由利本荘市スポーツ協会",
+          "title": "令和８年度７月／８月実施 カヌー体験教室",
+          "url": "https://yurihonjo-sports.or.jp/令和８年度７月実施-カヌー体験教室/",
+          "tier": "T3_operator",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows",
+            "price",
+            "age_policy",
+            "notes",
+            "status_note"
+          ]
         }
       ],
-      "notes": "open_windows は2025年の実績（basis:actual）であり、2026年度の開催日は未確認（08編 未確認事項25）。翌年に流用してはならない。施設としてのアクアパルは8:30〜21:30開館（水と川のミュージアムは8:30〜17:00）、月曜・年末年始休館。",
-      "status_note": "2026年度の開催告知は確認できず（ゆりほんじょうスポーツ協会のページは令和6年度の告知のまま、2026-10-12 確認）。2027年度も未公表"
+      "notes": "open_windows は令和8年度の予定（basis:planned）。実施・中止の結果は未確認。翌年に流用してはならない。施設としてのアクアパルは8:30〜21:30開館（水と川のミュージアムは8:30〜17:00）、月曜・年末年始休館。",
+      "status_note": "令和8年度は7月26日・8月23日の開催予定を確認。令和9年度は未公表（2026-10-19 確認）"
     },
     {
       "id": "ACT-0306",
@@ -3217,8 +3278,8 @@
           "year": 2026,
           "start": "2026-07-17",
           "end": "2026-08-16",
-          "basis": "planned",
-          "note": "開設期間＝監視員配置期間。期間外の遊泳は提案に適さない。日付の正本は09編 6.3（VISIT YAMAGATA 2026年版で7月17日〜8月16日を2026-10-12に再確認。遊佐鳥海観光協会のページは日付を載せていない。終了の告知は未確認のため planned のまま）。2027年は未公表"
+          "basis": "actual",
+          "note": "開設期間＝監視員配置期間。期間外の遊泳は提案に適さない。終了の告知（遊佐鳥海観光協会 2026-08-17）を2026-10-19に確認。2027年は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -3317,6 +3378,16 @@
             "open_windows",
             "notes"
           ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "2026年度の海水浴場営業終了のお知らせ",
+          "url": "https://www.yuzachokai.jp/news/20260817/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "遊佐町の3海水浴場のうち、釜磯・十里塚は花火が禁止。十里塚のみ開設が1日遅い7月18日開始。2026年8月22日・23日はSEA TO SUMMITの開催期間にあたり、周辺の宿泊・駐車場が逼迫する見込み。 ［所要区分 D2］滞在の目安（時間の公表なし）。遊泳時間は8:30〜17:00（09編 6.3）。"
@@ -3353,7 +3424,7 @@
           "exceptions": [
             "2026-07-26"
           ],
-          "note": "7月26日は秋田トライアスロン芭蕉レース当日で終日遊泳不可。2026年の遊泳期間は8月16日で終了（にかほ市観光協会「遊泳期間終了のお知らせ」、2026-10-12確認）。7月1日〜8月31日は隣接する象潟海水浴場キャンプ場の開設期間で、遊泳期間ではない。2027年の遊泳期間は未公表"
+          "note": "7月26日は秋田トライアスロン芭蕉レース当日で終日遊泳不可。2026年の遊泳期間は8月16日で終了（にかほ市観光協会「遊泳期間終了のお知らせ」、2026-10-12確認）。7月1日〜8月31日は隣接する象潟海水浴場キャンプ場の開設期間で、遊泳期間ではない。2027年の遊泳期間は未公表。2027年（令和9年度）の期間は未公表（2026-10-19 確認）。確認日追記は既存の2026-10-12確認の出典に基づく（今回の再取得なし）"
         }
       ],
       "operating_hours": [
@@ -3471,6 +3542,16 @@
           "applies_to_fields": [
             "pets"
           ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "にかほ市海水浴場 遊泳期間終了のお知らせ",
+          "url": "https://nikaho-kanko.jp/%e3%81%ab%e3%81%8b%e3%81%bb%e5%b8%82%e6%b5%b7%e6%b0%b4%e6%b5%b4%e5%a0%b4-%e9%81%8a%e6%b3%b3%e6%83%85%e5%a0%b1%e3%81%ae%e3%81%8a%e7%9f%a5%e3%82%89%e3%81%9b/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "遊泳期間（2026年7月18日〜8月16日）と、隣接する象潟海水浴場キャンプ場の開設期間（2026年7月1日〜8月31日。8月22日・23日は花火大会のため利用不可）は別物。キャンプ場の期間を遊泳できる期間として案内しないこと。平沢海水浴場も同じ遊泳期間。 ［所要区分 D2］滞在の目安（時間の公表なし）。遊泳時間は9:00〜16:00（08編 3.2・09編 6.3）。 【2026-10-12追記】ペット：遊泳区域内でのペットの入水は禁止、遊泳区域外では飼い主の管理のもと水遊び可（にかほ市観光協会。にかほ市内2つの海水浴場）。遊泳区域での海水浴という体験としては「同伴可」とも「禁止」とも言い切れないため pets は unknown のまま。"
@@ -3504,7 +3585,7 @@
           "start": "2026-07-18",
           "end": "2026-08-16",
           "basis": "planned",
-          "note": "開設期間＝監視員配置期間。日付の正本は09編 6.3（やまがた庄内観光サイト・VISIT YAMAGATA 2026年版で7月18日〜8月16日を2026-10-12に再確認。終了の告知は未確認のため planned のまま）。2027年は未公表"
+          "note": "開設期間＝監視員配置期間。日付の正本は09編 6.3（やまがた庄内観光サイト・VISIT YAMAGATA 2026年版で7月18日〜8月16日を2026-10-12に再確認。終了の告知は未確認のため planned のまま）。2027年は未公表。2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -3613,6 +3694,16 @@
             "status_note",
             "access_modes",
             "booking"
+          ]
+        },
+        {
+          "organization": "山形県",
+          "title": "海情報2026",
+          "url": "https://www.pref.yamagata.jp/documents/52956/08_2_shonaikaigan_pamphlet.pdf",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],
@@ -4546,7 +4637,8 @@
           "year": 2026,
           "start": "2026-02-08",
           "end": "2026-02-08",
-          "basis": "actual"
+          "basis": "actual",
+          "note": "2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -4637,6 +4729,16 @@
             "price",
             "booking"
           ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "2026 にかほ市のアウトドアアクティビティ情報",
+          "url": "https://nikaho-kanko.jp/event/2026-outdooractivity/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "年度限定。valid_until を過ぎたら候補から自動的に外し、翌年度の実施可否を確認するタスクを起票すること。冬期の元滝伏流水そのものは自力でも到達可能だが、積雪で遊歩道の状況が変わる。 ［所要区分 D2・推定］所要時間は未公表（08編 2.3）。元滝伏流水は駐車場から約750m・徒歩10〜15分（08編 1.4）で、積雪期のガイド付き往復として1〜3時間に区分した。 ［登山届］不要と判断。元滝伏流水は駐車場から約750mの L1 の遊歩道（08編 1.4）。",
@@ -4680,7 +4782,8 @@
           "year": 2026,
           "start": "2026-02-22",
           "end": "2026-02-22",
-          "basis": "actual"
+          "basis": "actual",
+          "note": "2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -4763,6 +4866,16 @@
             "price",
             "booking"
           ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "2026 にかほ市のアウトドアアクティビティ情報",
+          "url": "https://nikaho-kanko.jp/event/2026-outdooractivity/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "実施地は公表資料から特定できていないため site_ids は空。所要時間も未確認。年度限定のため valid_until 経過後は翌年度の日程を再取得すること。 ［所要区分 D2・推定］実施地・所要時間とも未公表（08編 2.3）。同じ主催者の元滝伏流水スノートレック（ACT-0502）と同じ区分を仮置き。",
@@ -4797,7 +4910,7 @@
           "start": "2026-01-31",
           "end": "2026-01-31",
           "basis": "actual",
-          "note": "9:00〜13:00"
+          "note": "9:00〜13:00。2027年（令和9年度）の期間は未公表（2026-10-19 確認）。ゆざツアーで11月以降の企画を準備中"
         }
       ],
       "duration_minutes_min": 240,
@@ -4916,6 +5029,26 @@
           "applies_to_fields": [
             "status_note"
           ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "スノーシューハイク",
+          "url": "https://www.yuzachokai.jp/spot/snowhike/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "ゆざツアー・鳥海山登山ツアー",
+          "url": "https://www.yuzachokai.jp/travel/tour/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "2026年1月31日回の定員・最少催行・対象は令和7年度冬のツアーチラシで確認（2026-10-12）。2027年の回は未告知（08編 未確認事項22）。チラシPDFは開催の約2か月前（11〜12月）に協会サイトの当該イベントページへ掲載される運用のため、その時期に再取得するのが最短。遊佐鳥海観光協会の募集型企画旅行は15歳未満に保護者同行、15〜18歳未満の単独参加に保護者同意書を要する（GATE-AGE-5／GATE-AGE-6）。 ［登山届］不要と判断。集合・解散は農林漁業体験実習館さんゆうの麓のミニハイク（08編 2.3）。",
@@ -4950,7 +5083,7 @@
           "start": "2026-03-07",
           "end": "2026-03-07",
           "basis": "actual",
-          "note": "9:00〜15:00"
+          "note": "9:00〜15:00。2027年（令和9年度）の期間は未公表（2026-10-19 確認）。ゆざツアーで11月以降の企画を準備中"
         }
       ],
       "duration_minutes_min": 360,
@@ -5067,6 +5200,26 @@
           "applies_to_fields": [
             "status_note"
           ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "スノーシューハイク",
+          "url": "https://www.yuzachokai.jp/spot/snowhike/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "ゆざツアー・鳥海山登山ツアー",
+          "url": "https://www.yuzachokai.jp/travel/tour/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "3月末〜4月末は滝の小屋付近での立木衝突・笙ヶ岳付近での足首負傷などバックカントリー事案が実際に発生している時期で、ヘリが他事案対応で飛べない例もある（SAFE-20）。 ［登山届］鳥海山の山腹（2025年度は標高約600m・900mの2班、08編 2.3）を歩く積雪期のスノーシュー行程のため要とする（11編 4.5・SAFE-09、雪原ハイクは SAFE-07）。",
@@ -5106,7 +5259,8 @@
           "year": 2026,
           "start": "2026-04-11",
           "end": "2026-04-11",
-          "basis": "actual"
+          "basis": "actual",
+          "note": "2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -5212,6 +5366,16 @@
           "quote": "ペットを連れての入山は動植物を守るため、禁止されています。",
           "applies_to_fields": [
             "pets"
+          ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "2026 にかほ市のアウトドアアクティビティ情報",
+          "url": "https://nikaho-kanko.jp/event/2026-outdooractivity/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],
@@ -8025,7 +8189,7 @@
           "start": "2026-07-25",
           "end": "2026-07-25",
           "basis": "actual",
-          "note": "18:00〜"
+          "note": "18:00〜。2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -8109,6 +8273,16 @@
           "retrieved_at": "2026-07-27",
           "applies_to_fields": [
             "notes"
+          ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "【2026年7月25日】十六羅漢まつり",
+          "url": "https://www.yuzachokai.jp/spot/event0731/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],
@@ -8989,7 +9163,7 @@
           "start": "2026-04-17",
           "end": "2026-10-31",
           "basis": "planned",
-          "note": "令和8年は鳥海ブルーライン秋田県側の部分開通に合わせ4月17日10時から、鉾立口駐車場・トイレ・稲倉山荘とともにオープン。終了日10月31日は設置者である秋田県の「主な利用期間」（4月28日〜10月31日）による。2026-10-12時点で令和8年の閉館日の個別告知・ブルーラインの冬期閉鎖日の発表はなく、閉鎖が早まれば前倒しになる。令和9年度は未公表"
+          "note": "令和8年は鳥海ブルーライン秋田県側の部分開通に合わせ4月17日10時から、鉾立口駐車場・トイレ・稲倉山荘とともにオープン。終了日10月31日は設置者である秋田県の「主な利用期間」（4月28日〜10月31日）による。2026-10-12時点で令和8年の閉館日の個別告知・ブルーラインの冬期閉鎖日の発表はなく、閉鎖が早まれば前倒しになる。令和9年度は未公表。2027年（令和9年度）の期間は未公表（2026-10-19 確認）。2026-10-19時点でも閉館日の個別告知なし"
         },
         {
           "year": 2025,
@@ -9117,6 +9291,26 @@
           "applies_to_fields": [
             "open_windows",
             "operating_hours"
+          ]
+        },
+        {
+          "organization": "秋田県",
+          "title": "生活環境部自然保護課 自然保護課が所管する（公の施設）の紹介（県営祓川山荘・県営鉾立山荘・県営鉾立ビジターセンター 主な利用期間 4月28日〜10月31日。2025年3月17日更新）",
+          "url": "https://www.pref.akita.lg.jp/pages/archive/514",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "鳥海山登山情報",
+          "url": "https://www.yuzachokai.jp/spot/climbing-news/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],
@@ -9752,8 +9946,8 @@
           "year": 2026,
           "start": "2026-06-22",
           "end": "2026-10-12",
-          "basis": "planned",
-          "note": "令和8年度の開設期間（遊佐町。2026-10-12再確認、早期終了の告知なし）。2026-10-12が最終日。水枯れ等で終了が早まる場合あり。令和9年度は未公表"
+          "basis": "actual",
+          "note": "令和8年度の開設期間（遊佐町）。営業終了の掲示（遊佐鳥海観光協会 2026-10-15）を2026-10-19に確認。管理人不在の期間は避難小屋として開放。令和9年度は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -9872,9 +10066,20 @@
           "applies_to_fields": [
             "capacity"
           ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "鳥海山登山情報",
+          "url": "https://www.yuzachokai.jp/spot/climbing-news/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows",
+            "notes"
+          ]
         }
       ],
-      "notes": "confidence を conflicting としたのは定員の食い違いによる。05編・遊佐町は20名、遊佐鳥海観光協会「登山コース・山小屋案内」は40人としており、遊佐町役場企画課観光物産係（0234-72-5886）への確認が必要（08編 未確認事項2）。capacity は安全側の20名を採用。主表記は「滝の小屋」（遊佐町の宿泊予約ページ・山形県環境審議会資料）、別称「滝ノ小屋」（遊佐鳥海観光協会・県道の区間名）。"
+      "notes": "confidence を conflicting としたのは定員の食い違いによる。05編・遊佐町は20名、遊佐鳥海観光協会「登山コース・山小屋案内」は40人としており、遊佐町役場企画課観光物産係（0234-72-5886）への確認が必要（08編 未確認事項2）。capacity は安全側の20名を採用。主表記は「滝の小屋」（遊佐町の宿泊予約ページ・山形県環境審議会資料）、別称「滝ノ小屋」（遊佐鳥海観光協会・県道の区間名）。 遊佐町の宿泊予約ページ（https://www.town.yuza.yamagata.jp/archive/p20250327181712）は404（2026-10-19 確認）。"
     },
     {
       "id": "ACT-1005",
@@ -9910,7 +10115,7 @@
           "start": "2026-04-24",
           "end": "2026-10-31",
           "basis": "planned",
-          "note": "令和8年度の利用期間（通年一部開放。由利本荘市 2026年9月4日更新ページで2026-10-12再確認）。宿直は4月24日開始・10月3日終了予定で、10月4日以降は宿泊できない。令和9年度は未公表"
+          "note": "令和8年度の利用期間（通年一部開放。由利本荘市 2026年9月4日更新ページで2026-10-12再確認）。宿直は4月24日開始・10月3日終了予定で、10月4日以降は宿泊できない。令和9年度は未公表。2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -10029,6 +10234,16 @@
           "applies_to_fields": [
             "capacity"
           ]
+        },
+        {
+          "organization": "由利本荘市",
+          "title": "祓川山荘（祓川ヒュッテ）",
+          "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002038/1003971.html",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "収容63名は鳥海国定公園観光開発協議会の山小屋一覧の値（鉾立山荘の40名と同じ資料。05・08・09編）で、**由利本荘市・秋田県の公式ページには定員の記載がない**ため、団体受入の可否は必ず事前照会すること。72名は古い登山記録サイトの値で採らない。10月4日〜31日は開設期間内だが宿直がおらず宿泊できない（GATE-FAC-5）。ガス・電気は管理人（宿直）滞在時のみで発電機のため容量制限あり。毛布は緊急時の貸出のみ。主表記は「祓川ヒュッテ」。"
@@ -10062,7 +10277,7 @@
           "start": "2026-04-24",
           "end": "2026-10-31",
           "basis": "planned",
-          "note": "令和8年の宿泊可能期間は4月24日（金）から（にかほ市）。終了日10月31日は設置者である秋田県の「主な利用期間」（4月28日〜10月31日）による。にかほ市のページには終了日の記載がなく、2026-10-12時点でブルーラインの冬期閉鎖日も未発表。令和9年度は未公表"
+          "note": "令和8年の宿泊可能期間は4月24日（金）から（にかほ市）。終了日10月31日は設置者である秋田県の「主な利用期間」（4月28日〜10月31日）による。にかほ市のページには終了日の記載がなく、2026-10-12時点でブルーラインの冬期閉鎖日も未発表。令和9年度は未公表。2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -10180,6 +10395,26 @@
           "tier": "T1_government",
           "retrieved_at": "2026-10-12",
           "quote": "秋田県営鉾立山荘 山小屋（宿泊可） 4月28日～10月31日 終日 2,200円／1泊",
+          "applies_to_fields": [
+            "open_windows"
+          ]
+        },
+        {
+          "organization": "にかほ市",
+          "title": "鳥海山5合目鉾立山荘の宿泊予約について",
+          "url": "https://www.city.nikaho.akita.jp/soshikikarasagasu/kankoka/gyomuannai/2/1/6153.html",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
+        },
+        {
+          "organization": "秋田県",
+          "title": "生活環境部自然保護課 自然保護課が所管する（公の施設）の紹介（県営祓川山荘・県営鉾立山荘・県営鉾立ビジターセンター 主な利用期間 4月28日〜10月31日。2025年3月17日更新）",
+          "url": "https://www.pref.akita.lg.jp/pages/archive/514",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-19",
           "applies_to_fields": [
             "open_windows"
           ]
@@ -10606,7 +10841,7 @@
           "start": "2026-08-22",
           "end": "2026-08-23",
           "basis": "planned",
-          "note": "雨天決行。シンポジウム会場はリッチ＆ガーデン酒田"
+          "note": "雨天決行。シンポジウム会場はリッチ＆ガーデン酒田。2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -10747,6 +10982,16 @@
           "applies_to_fields": [
             "pets"
           ]
+        },
+        {
+          "organization": "SEA TO SUMMIT",
+          "title": "鳥海山 SEA TO SUMMIT 2026 大会情報＆エントリー",
+          "url": "https://www.seatosummit.jp/menu117/contents1487",
+          "tier": "T3_operator",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "elevation_gain_m の2,160mは主催者表現の「標高差 最大2,160m」であり、獲得標高（累積標高差）ではない。スタートが海抜0mであるため第2ゴール（山頂部）の標高にほぼ相当する値だが、2,160mを山頂大物忌神社そのものの標高と明記した資料はなく、御室の標高は2,100／2,150／2,160mと割れている（08編 未確認事項5）。2026年8月22日は「にかほの花火」と重なり、宿泊・駐車場の逼迫を前提に提案すること。 【2026-10-12追記】主催者がペット同伴を控えるよう求めている（大会情報の注意事項。原文は「国立公園特別保護地区」だが鳥海山は国定公園）。 ［2026-10-12 データ監査］fitness を F4 から F5 に直した（12編の F5 の該当例に SEA TO SUMMIT が挙がる）。",
@@ -10775,7 +11020,8 @@
           "year": 2026,
           "start": "2026-07-26",
           "end": "2026-07-26",
-          "basis": "actual"
+          "basis": "actual",
+          "note": "2027年（令和9年度）の期間は未公表（2026-10-19 確認）"
         }
       ],
       "duration_minutes_min": null,
@@ -10866,6 +11112,16 @@
           "applies_to_fields": [
             "open_windows"
           ]
+        },
+        {
+          "organization": "にかほ市観光協会",
+          "title": "秋田トライアスロン芭蕉レース 象潟大会",
+          "url": "https://nikaho-kanko.jp/akitatriathlon/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "confidence を reported としたのは、開催日は行政の海水浴場告知から確認できるものの、参加費・定員・申込方法を示す主催者の一次情報が確認できていないためである。参加を提案する場合は主催者への照会を促すこと。本レコードは「参加する体験」よりも「その日は象潟海水浴場が使えない」という制約情報としての価値が大きい。",
@@ -10908,7 +11164,7 @@
           "start": "2026-08-02",
           "end": "2026-08-02",
           "basis": "actual",
-          "note": "2ndステージ＝マスドスタートレース（栩木田→花立→祓川 27km・標高差1,100m）"
+          "note": "2ndステージ＝マスドスタートレース（栩木田→花立→祓川 27km・標高差1,100m）。2027年（令和9年度）の期間は未公表（2026-10-19 確認）。令和9年度は第40回"
         }
       ],
       "duration_minutes_min": null,
@@ -11008,6 +11264,16 @@
             "status_note"
           ],
           "quote": "2026年8月3日【ご報告】第39回大会は終了いたしました。"
+        },
+        {
+          "organization": "由利本荘市",
+          "title": "矢島カップ Mt.鳥海バイシクルクラシック",
+          "url": "https://www.city.yurihonjo.lg.jp/yashima/roadrace/cycle%20hp/top/newindex.html",
+          "tier": "T1_government",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
+          ]
         }
       ],
       "notes": "由利本荘市観光協会の告知は「8月2日月曜日」と表記するが、2026年8月2日は日曜。開催日は7月下旬〜8月上旬の祓川方面の交通規制につながるため、同時期に矢島口の登山・竜ヶ原湿原・桑ノ木台湿原を提案する場合は規制情報を確認すること（GATE-ROAD-6）。「鳥海山グランフォンド」は2026年時点の開催を示す主催者の一次情報が確認できず、現存イベントとして提示してはならない。",
@@ -11043,7 +11309,8 @@
           "year": 2026,
           "start": "2026-08-29",
           "end": "2026-08-29",
-          "basis": "planned"
+          "basis": "planned",
+          "note": "2027年（令和9年度）の期間は未公表（2026-10-19 確認）。実施結果は未確認"
         }
       ],
       "duration_minutes_min": null,
@@ -11130,6 +11397,16 @@
           "applies_to_fields": [
             "open_windows",
             "status_note"
+          ]
+        },
+        {
+          "organization": "遊佐鳥海観光協会",
+          "title": "ゆざツアー・鳥海山登山ツアー",
+          "url": "https://www.yuzachokai.jp/travel/tour/",
+          "tier": "T2_official_body",
+          "retrieved_at": "2026-10-19",
+          "applies_to_fields": [
+            "open_windows"
           ]
         }
       ],
