@@ -116,6 +116,7 @@ make doctor          # 「osrm (/nearest …)」の行が OK
    `eval/stage2/gate_rules_en_review.md` の冒頭）
 
 研究者が記録を読むときは `make export-experiment` でホストの `./export/<日時>/` に書き出す。
+backend のコンテナが動いているときに使う（コンテナの中で書き出し、`docker compose cp` で取り出す）。
 参加者が終わったあとに走らせる。その時点の記録であり、表どうしの厳密な同時刻の一貫性は保証しない。
 
 ```bash
@@ -130,6 +131,7 @@ make export-experiment WITH_NAMES=1
 CSV は BOM 付き UTF-8、時刻は JST。空でもヘッダと要約を出す。
 `SINCE`・`UNTIL` は登録日の JST 日付（UNTIL の当日を含む）、`IDS` はカンマ区切りのログイン ID。
 表示名は既定では含まず、`WITH_NAMES=1` で追加する。`export/` は Git の対象外。
+列の定義は 21編 §21.8（`interests_initial` は最初のプランの時点の関心で、オンボーディングの選択の近似）。
 
 生で見たいとき（読むだけ。`docker exec` で compose の postgres に入る）：
 
