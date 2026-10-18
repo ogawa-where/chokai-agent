@@ -392,11 +392,11 @@ def test_post_route_happy_path_uses_only_the_snapshot_points_and_records_origin(
     calls = osrm_calls["calls"]
     assert calls[0] == [(ORIGIN.lat, ORIGIN.lon), MOTOTAKI]
     assert {p for c in calls for p in c} == {(ORIGIN.lat, ORIGIN.lon), MOTOTAKI, HOKODATE, (39.0991, 139.9300)}
-    events = [e for e in mrepos._events if e["kind"] == "route"]
+    events = [e for e in mrepos._events if e.kind == "route"]
     assert len(events) == 1
     ev = events[0]
-    assert ev["conversation_id"] == conv_id
-    assert ev["data"] == {"snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
+    assert ev.conversation_id == conv_id
+    assert ev.data == {"snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
                           "origin_mode": None, "origin_ref": None,
                           "legs": 3, "error": None, "error_code": None}
 
@@ -407,8 +407,8 @@ def test_post_route_without_origin_records_none(api, mrepos, osrm_calls):
     res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id})
     assert res.status_code == 200
     assert [(l["from_no"], l["to_no"]) for l in res.json()["legs"]] == [(1, 2), (2, 3)]
-    ev = [e for e in mrepos._events if e["kind"] == "route"][-1]
-    assert ev["data"]["origin"] is None and ev["data"]["legs"] == 2
+    ev = [e for e in mrepos._events if e.kind == "route"][-1]
+    assert ev.data["origin"] is None and ev.data["legs"] == 2
 
 
 def test_post_route_requires_login(api, mrepos, osrm_calls):
@@ -423,7 +423,7 @@ def test_post_route_foreign_conversation_is_404(api, mrepos, osrm_calls):
     res = api.post("/route", json={"conversation_id": other_conv, "snapshot_id": other_snap})
     assert res.status_code == 404
     assert osrm_calls["calls"] == []
-    assert not [e for e in mrepos._events if e["kind"] == "route"]
+    assert not [e for e in mrepos._events if e.kind == "route"]
 
 
 def test_post_route_snapshot_of_another_conversation_is_404(api, mrepos, osrm_calls):
@@ -446,8 +446,8 @@ def test_post_route_osrm_disabled_is_200_with_the_ruled_error(api, mrepos, osrm_
     out = res.json()
     assert out["legs"] == [] and out["error"] == DISABLED
     assert osrm_calls["calls"] == []
-    ev = [e for e in mrepos._events if e["kind"] == "route"][-1]
-    assert ev["data"]["error"] == DISABLED and ev["data"]["legs"] == 0
+    ev = [e for e in mrepos._events if e.kind == "route"][-1]
+    assert ev.data["error"] == DISABLED and ev.data["legs"] == 0
 
 
 def test_post_route_event_write_failure_still_200(api, mrepos, osrm_calls, monkeypatch):
@@ -696,8 +696,8 @@ def test_post_route_records_origin_mode_and_ref(api, mrepos, osrm_calls, mode, r
                                    "origin_mode": mode, "origin_ref": ref})
     assert res.status_code == 200, res.text
     assert res.json()["error_code"] is None
-    ev = [e for e in mrepos._events if e["kind"] == "route"][-1]
-    assert ev["data"]["origin_mode"] == mode and ev["data"]["origin_ref"] == ref
+    ev = [e for e in mrepos._events if e.kind == "route"][-1]
+    assert ev.data["origin_mode"] == mode and ev.data["origin_ref"] == ref
 
 
 def test_post_route_far_origin_is_200_with_code_and_recorded(api, mrepos, monkeypatch):
@@ -716,9 +716,9 @@ def test_post_route_far_origin_is_200_with_code_and_recorded(api, mrepos, monkey
     assert res.status_code == 200
     out = res.json()
     assert out["legs"] == [] and out["error"] == ORIGIN_FAR and out["error_code"] == "origin_far"
-    ev = [e for e in mrepos._events if e["kind"] == "route"][-1]
-    assert ev["data"]["legs"] == 0 and ev["data"]["error_code"] == "origin_far"
-    assert ev["data"]["origin_mode"] == "here"
+    ev = [e for e in mrepos._events if e.kind == "route"][-1]
+    assert ev.data["legs"] == 0 and ev.data["error_code"] == "origin_far"
+    assert ev.data["origin_mode"] == "here"
 
 
 def test_post_route_disabled_and_non_ok_plan_have_codes(api, mrepos, osrm_calls):

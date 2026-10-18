@@ -115,8 +115,8 @@ def test_undo_after_chip_restores_the_state_before_the_chip(client, repos, chat_
     assert body["plan"]["change_note"] == "1つ前のプランに戻しました"
     notes = [m.content for m in run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
     assert notes[-1] == "（プランを更新しました：1つ前のプランに戻しました）"
-    assert repos._events[-1]["kind"] == "undo"
-    assert repos._events[-1]["data"]["undo_of"] == s2.id
+    assert repos._events[-1].kind == "undo"
+    assert repos._events[-1].data["undo_of"] == s2.id
 
 
 def test_chip_after_undo_applies_to_the_undone_state(client, repos, chat_plan):
@@ -417,12 +417,12 @@ def test_save_and_delete_write_one_event_each(client, repos, chat_plan):
     first = _snaps(repos, conv_id)[0]
     n = len(repos._events)
     saved_id = _save(client, conv_id, first.id).json()["id"]
-    assert [e["kind"] for e in repos._events[n:]] == ["save"]
-    assert repos._events[-1]["data"] == {"saved_id": saved_id, "snapshot_id": first.id}
-    assert repos._events[-1]["conversation_id"] == conv_id
+    assert [e.kind for e in repos._events[n:]] == ["save"]
+    assert repos._events[-1].data == {"saved_id": saved_id, "snapshot_id": first.id}
+    assert repos._events[-1].conversation_id == conv_id
     client.delete(f"/plans/saved/{saved_id}")
-    assert [e["kind"] for e in repos._events[n:]] == ["save", "unsave"]
-    assert repos._events[-1]["data"] == {"saved_id": saved_id, "snapshot_id": first.id}
+    assert [e.kind for e in repos._events[n:]] == ["save", "unsave"]
+    assert repos._events[-1].data == {"saved_id": saved_id, "snapshot_id": first.id}
 
 
 def test_event_failure_does_not_fail_the_save(client, repos, chat_plan, monkeypatch):

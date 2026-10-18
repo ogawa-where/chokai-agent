@@ -508,10 +508,10 @@ def test_chat_plan_turn_writes_one_plan_event(client, repos, scripted):
     snap = asyncio_run(repos.latest_snapshot(conv_id))
     assert len(repos._events) == 1
     ev = repos._events[0]
-    assert ev["kind"] == "plan"
-    assert ev["user_id"] == next(iter(repos._users))
-    assert ev["conversation_id"] == conv_id
-    assert ev["data"] == {"snapshot_id": snap.id, "trigger": "chat", "action_kind": None, "undo_of": None}
+    assert ev.kind == "plan"
+    assert ev.user_id == next(iter(repos._users))
+    assert ev.conversation_id == conv_id
+    assert ev.data == {"snapshot_id": snap.id, "trigger": "chat", "action_kind": None, "undo_of": None}
 
 
 def test_plan_chip_writes_one_chip_event(client, repos, scripted):
@@ -523,10 +523,10 @@ def test_plan_chip_writes_one_chip_event(client, repos, scripted):
     assert res.status_code == 200, res.text
     assert len(repos._events) == 1
     ev = repos._events[0]
-    assert ev["kind"] == "chip"
-    assert ev["conversation_id"] == conv_id
-    assert ev["user_id"] == next(iter(repos._users))
-    assert ev["data"] == {"snapshot_id": res.json()["snapshot_id"], "trigger": "plan", "action_kind": "chip",
+    assert ev.kind == "chip"
+    assert ev.conversation_id == conv_id
+    assert ev.user_id == next(iter(repos._users))
+    assert ev.data == {"snapshot_id": res.json()["snapshot_id"], "trigger": "plan", "action_kind": "chip",
                           "undo_of": None}
 
 
@@ -536,7 +536,7 @@ def test_plan_without_action_writes_plan_event(client, repos, scripted):
     repos._events.clear()
     res = client.post("/plan", json={"conversation_id": conv_id})
     assert res.status_code == 200
-    assert [(e["kind"], e["data"]["action_kind"]) for e in repos._events] == [("plan", None)]
+    assert [(e.kind, e.data["action_kind"]) for e in repos._events] == [("plan", None)]
 
 
 def test_event_write_failure_does_not_fail_the_turn(client, repos, scripted, monkeypatch):

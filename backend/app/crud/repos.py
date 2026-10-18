@@ -72,6 +72,18 @@ class SavedPlanRow:
     content_hash: str
 
 
+@dataclass(frozen=True)
+class EventRow:
+    """実験データのイベント行（設計書 2026-10-18 §3.3）。"""
+
+    id: int
+    user_id: int
+    conversation_id: int | None
+    kind: str
+    data: dict
+    created_at: datetime
+
+
 class Repos(Protocol):
     # users / sessions
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow: ...
@@ -124,3 +136,22 @@ class Repos(Protocol):
     async def add_event(
         self, user_id: int, conversation_id: int | None, kind: str, data: dict
     ) -> None: ...
+
+    # 実験データの書き出し
+    async def list_users(
+        self, since: datetime | None, until: datetime | None, login_ids: list[str] | None
+    ) -> list[UserRow]:
+        """作成日時 since 以上 until 未満・ログインIDで絞り、作成日時昇順（設計書 2026-10-18 §3.3）。"""
+        ...
+
+    async def list_events(self, user_id: int) -> list[EventRow]:
+        """利用者のイベントを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        ...
+
+    async def list_user_snapshots(self, user_id: int) -> list[SnapshotRow]:
+        """利用者の全会話のスナップショットを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        ...
+
+    async def list_user_saved(self, user_id: int) -> list[SavedPlanRow]:
+        """利用者の登録を削除済みも含め id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        ...

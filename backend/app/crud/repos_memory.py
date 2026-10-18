@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from app.crud.repos import (
     ConversationRow,
+    EventRow,
     MessageRow,
     SavedPlanRow,
     SessionRow,
@@ -46,7 +47,7 @@ class MemoryRepos:
         self._messages: dict[int, MessageRow] = {}
         self._snapshots: dict[int, SnapshotRow] = {}
         self._saved: dict[int, SavedPlanRow] = {}
-        self._events: list[dict] = []
+        self._events: list[EventRow] = []
         self._next: dict[str, int] = {}
 
     def _id(self, kind: str) -> int:
@@ -218,11 +219,45 @@ class MemoryRepos:
         self, user_id: int, conversation_id: int | None, kind: str, data: dict
     ) -> None:
         self._events.append(
-            {
-                "user_id": user_id,
-                "conversation_id": conversation_id,
-                "kind": kind,
-                "data": copy.deepcopy(data),
-                "created_at": _now(),
-            }
+            EventRow(
+                self._id("event"), user_id, conversation_id, kind, copy.deepcopy(data), _now()
+            )
+        )
+
+    async def list_users(
+        self, since: datetime | None, until: datetime | None, login_ids: list[str] | None
+    ) -> list[UserRow]:
+        """作成日時 since 以上 until 未満・ログインIDで絞り、作成日時昇順（設計書 2026-10-18 §3.3）。"""
+        return sorted(
+            (
+                u for u in self._users.values()
+                if (since is None or u.created_at >= since)
+                and (until is None or u.created_at < until)
+                and (login_ids is None or u.login_id in login_ids)
+            ),
+            key=lambda u: (u.created_at, u.id),
+        )
+
+    async def list_events(self, user_id: int) -> list[EventRow]:
+        """利用者のイベントを id 昇順で複製して返す（設計書 2026-10-18 §3.3）。"""
+        return [
+            dataclasses.replace(e, data=copy.deepcopy(e.data))
+            for e in sorted(self._events, key=lambda e: e.id)
+            if e.user_id == user_id
+        ]
+
+    async def list_user_snapshots(self, user_id: int) -> list[SnapshotRow]:
+        """利用者の全会話のスナップショットを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        conv_ids = {c.id for c in self._convs.values() if c.user_id == user_id}
+        return [
+            _snap_out(s)
+            for s in sorted(self._snapshots.values(), key=lambda s: s.id)
+            if s.conversation_id in conv_ids
+        ]
+
+    async def list_user_saved(self, user_id: int) -> list[SavedPlanRow]:
+        """利用者の登録を削除済みも含め id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        return sorted(
+            (p for p in self._saved.values() if p.user_id == user_id),
+            key=lambda p: p.id,
         )

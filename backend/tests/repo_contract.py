@@ -160,6 +160,77 @@ async def duplicate_saved_hash_is_rejected(r: Repos) -> None:
     assert (await r.find_saved_by_hash(u.id, "h1")) == p3
 
 
+async def export_listing(r: Repos) -> None:
+    a = await r.create_user("EXPA0001", "A", "ja")
+    b = await r.create_user("EXPB0002", "B", "en")
+    conv = await r.create_conversation(a.id, "t")
+    s1 = await r.add_snapshot(conv.id, {"status": "need_date"}, {}, None, "chat", None)
+    s2 = await r.add_snapshot(conv.id, {"status": "ok"}, {}, {"kind": "remove", "reason": "too_hard"}, "plan", None)
+    await r.add_event(a.id, conv.id, "plan", {"snapshot_id": s1.id})
+    await r.add_event(a.id, conv.id, "remove", {"snapshot_id": s2.id})
+    await r.add_event(b.id, None, "route", {})
+    saved = await r.save_plan(a.id, conv.id, s2.id, "title", "h1")
+    await r.delete_saved(saved.id, dt.datetime.now(dt.timezone.utc))
+
+    users = await r.list_users(None, None, None)
+    assert [u.login_id for u in users][-2:] == ["EXPA0001", "EXPB0002"]
+    assert [u.login_id for u in await r.list_users(None, None, ["EXPB0002"])] == ["EXPB0002"]
+    assert await r.list_users(b.created_at + dt.timedelta(seconds=1), None, None) == []
+    ev = await r.list_events(a.id)
+    assert [e.kind for e in ev] == ["plan", "remove"] and ev[0].id < ev[1].id and ev[0].data == {"snapshot_id": s1.id}
+    assert [s.id for s in await r.list_user_snapshots(a.id)] == [s1.id, s2.id]
+    (sv,) = await r.list_user_saved(a.id)
+    assert sv.id == saved.id and sv.deleted_at is not None
+    assert await r.list_user_saved(b.id) == []
+    # 日時境界は作成日時で判定し、空のID指定は全件指定と区別する。
+    assert await r.list_users(None, None, []) == []
+    assert await r.list_users(a.created_at, None, [a.login_id]) == [a]
+    assert await r.list_users(None, a.created_at, [a.login_id]) == []
+    assert await r.list_users(a.created_at, a.created_at, None) == []
+    assert await r.list_users(
+        a.created_at, b.created_at + dt.timedelta(seconds=1), [b.login_id]
+    ) == [b]
+    assert [u.created_at for u in users] == sorted(u.created_at for u in users)
+    assert a.created_at.utcoffset() == dt.timedelta(0)
+
+    assert (ev[0].user_id, ev[0].conversation_id) == (a.id, conv.id)
+    assert ev[0].created_at.utcoffset() == dt.timedelta(0)
+    (route,) = await r.list_events(b.id)
+    assert route.kind == "route" and route.conversation_id is None
+    assert await r.list_events(MISSING) == []
+    ev[0].data["snapshot_id"] = MISSING
+    assert (await r.list_events(a.id))[0].data == {"snapshot_id": s1.id}
+    data = {"nested": {"value": 1}}
+    assert await r.add_event(a.id, None, "route", data) is None
+    data["nested"]["value"] = 99
+    events = await r.list_events(a.id)
+    assert events[-1].data == {"nested": {"value": 1}}
+    events[-1].data["nested"]["value"] = 98
+    assert (await r.list_events(a.id))[-1].data == {"nested": {"value": 1}}
+
+    # 別会話・別利用者を交互に挿入し、会話内の seq ではなく id 順を検証する。
+    conv2 = await r.create_conversation(a.id, "t2")
+    other_conv = await r.create_conversation(b.id, "other")
+    other_snap = await r.add_snapshot(other_conv.id, {}, {}, None, "chat", None)
+    s3 = await r.add_snapshot(conv2.id, {"p": 1}, {"s": 1}, {"a": 1}, "plan", None)
+    s4 = await r.add_snapshot(conv.id, {}, {}, None, "chat", None)
+    snaps = await r.list_user_snapshots(a.id)
+    assert [s.id for s in snaps] == [s1.id, s2.id, s3.id, s4.id]
+    assert [s.id for s in await r.list_user_snapshots(b.id)] == [other_snap.id]
+    assert await r.list_user_snapshots(MISSING) == []
+    snaps[2].payload["p"] = 99
+    snaps[2].state["s"] = 99
+    snaps[2].action["a"] = 99
+    again = (await r.list_user_snapshots(a.id))[2]
+    assert (again.payload, again.state, again.action) == ({"p": 1}, {"s": 1}, {"a": 1})
+    active = await r.save_plan(a.id, conv2.id, s3.id, "active", "h2")
+    other_saved = await r.save_plan(b.id, other_conv.id, other_snap.id, "other", "h1")
+    assert [p.id for p in await r.list_user_saved(a.id)] == [saved.id, active.id]
+    assert [p.id for p in await r.list_user_saved(b.id)] == [other_saved.id]
+    assert await r.list_user_saved(MISSING) == []
+
+
+
 CONTRACT = [
     users_and_sessions_roundtrip,
     duplicate_login_is_rejected,
@@ -168,4 +239,5 @@ CONTRACT = [
     snapshots_seq_and_latest,
     saved_plans_and_events,
     duplicate_saved_hash_is_rejected,
+    export_listing,
 ]
