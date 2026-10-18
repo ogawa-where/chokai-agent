@@ -493,9 +493,86 @@ _RANGE_DASH = "-~〜～–—"
 _END_AFTER = re.compile(r"^(?:まで|(?:に|には|頃に|ごろに|頃には|ごろには)?(?:戻|帰|終))")
 
 
+
+# 英語は空白を消す前に照合する（設計書 2026-10-18 §4.2）。
+_CUE_EN = r"be\s+back\s+at|starting\s+at|start\s+at|leave\s+at|depart\s+at|back\s+by|return\s+by|finish\s+by|from|at|by|until|till"
+_END_CUE_EN = re.compile(r"(?:by|until|till|back\s+by|return\s+by|finish\s+by|be\s+back\s+at)\Z")
+_TIME_EN = r"(?P<{0}hour>\d{{1,2}})(?::(?P<{0}minute>\d{{2}}))?(?:\s*(?P<{0}marker>[ap]\.?m\.?|o'clock))?(?![\w:])"
+_CLOCK_EN = re.compile(r"\b(?:(?P<cue>" + _CUE_EN + r")\s+)?" + _TIME_EN.format(""))
+_RANGE_EN = re.compile(
+    r"\b(?:(?:from|between)\s+)?" + _TIME_EN.format("left_")
+    + r"\s*(?P<separator>to\b|and\b|[-~〜～–—])\s*" + _TIME_EN.format("right_")
+)
+_START_WORDS_EN = (
+    (re.compile(r"\b(?:right\s+now|now)\b"), NOW),
+    (re.compile(r"\b(?:this\s+morning|in\s+the\s+morning|early)\b"), 540),
+    (re.compile(r"\b(?:this\s+afternoon|in\s+the\s+afternoon|after\s+lunch)\b"), 780),
+    (re.compile(r"\b(?:from\s+)?(?:noon|midday)\b"), 720),
+)
+_END_WORDS_EN = re.compile(r"\b(?:until|till|before)\s+(?:sunset|dark|evening|night)\b")
+
+
+def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None, str]:
+    """英語の時刻を解き、同じ長さで伏せた残りを返す（設計書 2026-10-18 §4.2）。"""
+    remaining = unicodedata.normalize("NFKC", text).lower()
+    start = end = None
+
+    def blank(m: re.Match) -> None:
+        nonlocal remaining
+        remaining = remaining[:m.start()] + "＿" * (m.end() - m.start()) + remaining[m.end():]
+
+    def minutes(m: re.Match, prefix: str = "", inherit_pm: bool = False) -> int | None:
+        h = int(m.group(prefix + "hour"))
+        minute = int(m.group(prefix + "minute") or 0)
+        marker = (m.group(prefix + "marker") or "").replace(".", "")
+        if minute >= 60 or h > 24 or (marker in ("am", "pm") and not 1 <= h <= 12):
+            return None
+        if marker == "am":
+            h %= 12
+        elif marker == "pm":
+            h = h % 12 + 12
+        elif 1 <= h <= 6 and (not marker or inherit_pm):
+            h += 12
+        return h * 60 + minute
+
+    for m in list(_RANGE_EN.finditer(remaining)):
+        # and は between と組み合わせたときだけ範囲の目印にする。
+        if m.group("separator") == "and" and not m.group(0).startswith("between"):
+            continue
+        if not (m.group(0).startswith(("from", "between")) or m.group("separator") == "to"
+                or m.group("left_marker") or m.group("right_marker")):
+            continue
+        left = minutes(m, "left_", (m.group("right_marker") or "").replace(".", "") == "pm")
+        right = minutes(m, "right_")
+        if left is not None and right is not None:
+            start = left if start is None else start
+            end = right if end is None else end
+        blank(m)
+    # コロンだけの時刻は日本語と共通なので、既存の処理に任せる。
+    for m in list(_CLOCK_EN.finditer(remaining)):
+        if not (m.group("cue") or m.group("marker")):
+            continue
+        v = minutes(m)
+        if v is not None:
+            if m.group("cue") and _END_CUE_EN.fullmatch(m.group("cue")):
+                end = v if end is None else end
+            else:
+                start = v if start is None else start
+        blank(m)
+    for pattern, value in _START_WORDS_EN:
+        for m in list(pattern.finditer(remaining)):
+            start = value if start is None else start
+            blank(m)
+    for m in list(_END_WORDS_EN.finditer(remaining)):
+        end = sun.sunset if end is None else end
+        blank(m)
+    return start, end, remaining
+
+
 def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | None] | None:
     """出発・終了の語句を（出発, 終了）の分にする。言っていない側は None。何も解けなければ None。
 
+    英語は目印つきの時刻・範囲・語句を先に読む（設計書 2026-10-18 §4.2）。
     解くもの（§5.2 の表）: 今から → NOW、朝イチ・朝一・朝から・午前中に出る → 9:00、
     お昼過ぎ・昼から・午後から・午後に → 13:00、N時（半・M分）・N:MM → その時刻（あとに「まで」
     「までに帰る・戻る」が続けば終了）、夕方まで・日没まで・暗くなる前・夜まで → 終了 日の入り。
@@ -504,9 +581,8 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
     """
     if not text:
         return None
-    t = _KANJI_HOUR.sub(lambda m: str(_kanji_to_int(m.group(0))), _normalize(text))
-    start: int | None = None
-    end: int | None = None
+    start, end, remaining = _english_time_pass(text, sun)
+    t = _KANJI_HOUR.sub(lambda m: str(_kanji_to_int(m.group(0))), _normalize(remaining))
     for m in _CLOCK.finditer(t):
         prefix, h = m.group(1), int(m.group(2))
         mins = 30 if m.group(3) == "半" else int(m.group(4) or m.group(5) or 0)

@@ -354,6 +354,34 @@ SUN = sun_times(DAY)
     ("13:00-16:00", (780, 960)),
     ("13時〜16時", (780, 960)),
     ("10時~15時", (600, 900)),
+    ("from 2 pm", (840, None)), ("From 2 pm.", (840, None)), ("at 2pm", (840, None)), ("2 pm", (840, None)),
+    ("2:30 pm", (870, None)), ("14:00", (840, None)), ("9 o'clock", (540, None)), ("from 9 am", (540, None)),
+    ("from 2", (840, None)),            # 手がかり語あり・am/pm なしの 1〜6 は午後
+    ("by 4 pm", (None, 960)), ("until 4 pm", (None, 960)), ("back by 4", (None, 960)), ("be back at 3 pm", (None, 900)),
+    ("from 9 am to 3 pm", (540, 900)), ("9 am - 3 pm", (540, 900)), ("between 1 and 4 pm", (780, 960)),
+    ("now", (NOW_MARK, None)), ("right now", (NOW_MARK, None)), ("this morning", (540, None)), ("this afternoon", (780, None)),
+    ("after lunch", (780, None)), ("from noon", (720, None)), ("until sunset", (None, 1018)), ("before dark", (None, 1018)),
+    ("till evening", (None, 1018)), ("from 2 pm until sunset", (840, 1018)),
+    ("2", None), ("We're 3 people", None), ("in 2 days", None), ("Oct 25", None),   # 目印なし
+    ("I know the way", None), ("the sunset is nice", None),                         # now/sun の部分一致なし
+    ("14:00まで", (None, 840)), ("2時から", (840, None)),                            # 日本語は不変
+    # 設計書 2026-10-18 §4.2 の残りの語句・境界・既存処理との共存。
+    ("2 p.m.", (840, None)), ("9a.m.", (540, None)),
+    ("starting at 2", (840, None)), ("start at 2", (840, None)),
+    ("leave at 2", (840, None)), ("depart at 2", (840, None)),
+    ("return by 4", (None, 960)), ("finish by 4", (None, 960)),
+    ("till 4", (None, 960)), ("at 12 am", (0, None)),
+    ("12 pm", (720, None)), ("from 9 to 3", (540, 900)),
+    ("1 to 4 pm", (780, 960)), ("between 7 and 9 pm", (420, 1260)),
+    ("in the morning", (540, None)), ("early", (540, None)),
+    ("in the afternoon", (780, None)), ("noon", (720, None)),
+    ("midday", (720, None)), ("until dark", (None, 1018)),
+    ("until evening", (None, 1018)), ("before night", (None, 1018)),
+    ("Ｆｒｏｍ ２ ｐｍ", (840, None)), ("unknown", None),
+    ("afternoon", None), ("2-3", None), ("2 pmish", None),
+    ("25 pm", None), ("2:99 pm", None),
+    ("10時~15:00", (600, 900)), ("午後2:00", (840, None)),
+    ("14:00 まで", (None, 840)),
 ])
 def test_parse_time_text_table(text, expected):
     assert parse_time_text(text, SUN) == expected
