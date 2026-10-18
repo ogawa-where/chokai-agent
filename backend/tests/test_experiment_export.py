@@ -18,8 +18,8 @@ async def test_participant_row_counts(repos, seeded):
     assert (a['login_id'], a['lang']) == ('EXPA0001', 'ja')
     assert tuple(a) == PARTICIPANT_COLUMNS
     assert (a['conversations'], a['user_turns'], a['unanswered_turns'], a['plan_turns'], a['question_turns']) == (1, 4, 1, 2, 1)
-    assert (a['turns_to_first_plan'], a['snapshots']) == (2, 3)
-    assert [a['ev_' + k] for k in ('plan', 'remove', 'save', 'route', 'unsave')] == [2, 1, 1, 1, 0]
+    assert (a['turns_to_first_plan'], a['snapshots']) == (2, 5)
+    assert [a['ev_' + k] for k in ('plan', 'remove', 'save', 'route', 'unsave', 'chip', 'set_condition')] == [2, 1, 1, 1, 0, 1, 1]
     assert (a['remove_too_hard'], a['remove_not_interested']) == (1, 0)
     assert (a['proposed_activities'], a['proposed_ids'], a['dismissed_ids']) == (3, 'ACT-1;ACT-2;ACT-3', 'ACT-2')
     assert (a['saved_plans'], a['saved_activity_ids']) == (1, 'ACT-1;ACT-3')
@@ -53,7 +53,7 @@ async def test_turn_rows(repos, seeded):
 async def test_plan_rows(repos, seeded):
     rows = plan_rows(await load_participant(repos, seeded['a']))
     assert tuple(rows[0]) == PLAN_COLUMNS
-    assert [(r['seq'], r['trigger'], r['kind'], r['status']) for r in rows] == [(1, 'chat', 'plan', 'need_date'), (2, 'chat', 'plan', 'ok'), (3, 'plan', 'remove', 'ok')]
+    assert [(r['seq'], r['trigger'], r['kind'], r['status']) for r in rows] == [(1, 'chat', 'plan', 'need_date'), (2, 'chat', 'plan', 'ok'), (3, 'plan', 'remove', 'ok'), (4, 'plan', 'chip', 'ok'), (5, 'plan', 'set_condition', 'ok')]
     assert (rows[2]['afternoon'], rows[2]['dismissed'], rows[2]['saved'], rows[1]['saved']) == ('ACT-3', 1, True, False)
 
 
@@ -61,8 +61,10 @@ async def test_plan_rows(repos, seeded):
 async def test_event_rows(repos, seeded):
     rows = event_rows(await load_participant(repos, seeded['a']))
     assert tuple(rows[0]) == EVENT_COLUMNS
-    assert [r['kind'] for r in rows] == ['plan', 'plan', 'remove', 'save', 'route']
+    assert [r['kind'] for r in rows] == ['plan', 'plan', 'remove', 'save', 'route', 'chip', 'set_condition']
     assert (rows[2]['target'], rows[2]['reason'], rows[2]['action_kind']) == ('ACT-2', 'too_hard', 'remove')
+    assert [(r['target'], r['reason']) for r in rows[3:]] == [('', ''), ('', ''), ('rain', ''), ('effort', '')]
+    assert '"saved_id"' in rows[3]['detail']
     assert '"origin_mode": "station"' in rows[4]['detail'] and rows[0]['target'] == ''
 
 
@@ -102,7 +104,7 @@ async def test_summary_markdown(repos, seeded):
     rows = [participant_row(d) for d in await load_participants(repos, None, None, None)]
     md = summary_markdown(rows, generated_at=seeded['a'].created_at, filters={'since': '2026-11-03'})
     assert '2026-11-03 10:00:00 JST' in md and 'since: 2026-11-03' in md
-    assert '参加者: 3・会話: 2・発話: 5・snapshot: 4・登録: 1' in md
+    assert '参加者: 3・会話: 2・発話: 5・snapshot: 6・登録: 1' in md
     assert '| EXPA0001 | ja | 4 | 2 | 1 | 1 |' in md
     assert '| EXPB0002 | en |' in md and '| EXPC0003 | ja |' in md
     assert 'unanswered_turns' in md
@@ -139,7 +141,7 @@ async def test_missing_action_unknown_event_and_other_slots(repos, seeded):
             {'slot': 'lunch', 'activity_id': 'ACT-5'},
             {'slot': 'afternoon', 'activity_id': None},
         ], 'excluded': ['x', 'y'],
-    }, {}, {'kind': 'set_condition', 'name': '雨天'}, 'plan', None)
+    }, {}, {'kind': 'set_condition', 'key': 'effort', 'value': 'easy'}, 'plan', None)
     await repos.add_event(a.id, conv.id, 'set_condition', {'snapshot_id': snapshot.id, 'action_kind': 'set_condition'})
     await repos.add_event(a.id, None, 'remove', {'snapshot_id': 999999})
     await repos.add_event(a.id, None, 'future_kind', {'undo_of': 123, 'note': '日本語'})
@@ -150,7 +152,7 @@ async def test_missing_action_unknown_event_and_other_slots(repos, seeded):
     plan = plan_rows(d)[-1]
     assert (plan['morning'], plan['afternoon'], plan['slots_other'], plan['excluded']) == ('ACT-1;ACT-4', '', 'ACT-5', 2)
     events = event_rows(d)
-    assert events[-3]['target'] == '雨天'
+    assert events[-3]['target'] == 'effort'
     assert events[-2]['conversation_id'] == events[-2]['reason'] == ''
     assert events[-1]['detail'] == '{"note": "日本語"}'
 
@@ -159,3 +161,17 @@ def test_summary_empty():
     md = summary_markdown([], generated_at=datetime(2026, 11, 3, tzinfo=timezone.utc), filters={})
     assert '参加者: 0・会話: 0・発話: 0・snapshot: 0・登録: 0' in md
     assert '絞り込み: なし' in md
+
+
+@pytest.mark.asyncio
+async def test_plan_note_does_not_end_pending_turn(repos):
+    """操作メモを挟んでも次の答えと対応する（設計書 2026-10-18 §3.2）。"""
+    user = await repos.create_user('NOTE0001', 'A', 'ja')
+    conv = await repos.create_conversation(user.id, '旅')
+    await repos.add_message(conv.id, 'user', '質問', {})
+    await repos.add_message(conv.id, 'user', '操作', {'kind': 'plan_note'})
+    await repos.add_message(conv.id, 'assistant', '回答', {})
+    data = await load_participant(repos, user)
+    rows = turn_rows(data)
+    assert len(rows) == 1 and rows[0]['assistant_text'] == '回答'
+    assert participant_row(data)['unanswered_turns'] == 0

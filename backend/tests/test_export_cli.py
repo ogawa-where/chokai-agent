@@ -131,3 +131,31 @@ def test_invalid_arguments(argv):
     with pytest.raises(SystemExit) as exc:
         parse_args(argv)
     assert exc.value.code == 2
+
+
+@pytest.mark.asyncio
+async def test_unknown_ids_warn_once(tmp_path, repos, seeded, capsys):
+    """未知の受付番号を一行で知らせる（設計書 2026-10-18 §3.1）。"""
+    args = parse_args(['--out', str(tmp_path), '--ids', 'NOPE,EXPA0001,MISSING'])
+    assert await run(args, repos) == 0
+    assert capsys.readouterr().err == '見つからないログイン ID: NOPE, MISSING\n'
+    assert [r['login_id'] for r in read_rows(tmp_path / 'participants.csv')] == ['EXPA0001']
+
+
+def test_out_existing_file_is_argument_error(tmp_path, capsys):
+    """ファイルの出力先を引数エラーにする（設計書 2026-10-18 §3.1）。"""
+    out = tmp_path / 'file'
+    out.write_text('keep')
+    with pytest.raises(SystemExit) as exc:
+        parse_args(['--out', str(out)])
+    assert exc.value.code == 2
+    assert capsys.readouterr().err.splitlines()[-1].endswith('--out はディレクトリを指定してください')
+    assert out.read_text() == 'keep'
+
+
+def test_reversed_dates_are_argument_error(tmp_path, capsys):
+    """登録日の逆転を引数エラーにする（設計書 2026-10-18 §3.1）。"""
+    with pytest.raises(SystemExit) as exc:
+        parse_args(['--out', str(tmp_path), '--since', '2026-11-05', '--until', '2026-11-01'])
+    assert exc.value.code == 2
+    assert capsys.readouterr().err.splitlines()[-1].endswith('--since は --until 以前を指定してください')

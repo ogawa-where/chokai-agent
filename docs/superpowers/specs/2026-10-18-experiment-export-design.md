@@ -50,7 +50,7 @@ make export-experiment IDS=K7M2P9QX,T37CXSVD # ログイン ID で絞る
 ```
 
 - 中身は `docker compose exec -T backend python -m app.cli.export_experiment --out /tmp/export ...` と
-  `docker compose cp backend:/tmp/export ./export/<日時>`。ホストから postgres のポートには届かないので
+  `docker compose cp backend:/tmp/export/. ./export/<日時>`。ホストから postgres のポートには届かないので
   backend のコンテナの中で動かす（評価の実行と同じ考え方）。compose の変更は不要。
 - `export/` は `.gitignore` に入れる（参加者の記録はリポジトリに入れない）。
 - オプション：`--since YYYY-MM-DD`・`--until YYYY-MM-DD`（登録日、JST、until はその日を含む）、`--ids A,B`、
@@ -125,8 +125,8 @@ make export-experiment IDS=K7M2P9QX,T37CXSVD # ログイン ID で絞る
 
 - 集計は `app/usecases/experiment_export.py`：行（dataclass）の列から上の表を作る**純粋な関数**。DB を知らない。
   メモリの Repos（`repos_memory.py`）で単体テストできる。
-- 読み出しは `Repos` の追加（`list_users(since, until, ids)`、`list_events(user_id)`、`list_all_snapshots(user_id)`、
-  `list_all_saved(user_id)` など、必要な最小限）。`repos_pg.py` と `repos_memory.py` の両方に実装し、既存の
+- 読み出しは `Repos` の追加（`list_users(since, until, ids)`、`list_events(user_id)`、`list_user_snapshots(user_id)`、
+  `list_user_saved(user_id)` など、必要な最小限）。`repos_pg.py` と `repos_memory.py` の両方に実装し、既存の
   Protocol のテストに並べる。
 - 入口は `app/cli/export_experiment.py`（引数の解釈・ファイルの書き出し・終了コード）。`app/cli` は routers と同じ
   「薄い入口」として扱い、`app.crud` を直接 import しない（Repos は `app.core.startup.get_repos` 相当の作り方で得る）。

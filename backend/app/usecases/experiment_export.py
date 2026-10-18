@@ -102,12 +102,13 @@ def _turn_pairs(d):
         number = 0
         for message in messages:
             if message.role == 'user':
+                if message.meta.get('kind') == PLAN_NOTE_KIND:
+                    continue
                 if pending is not None:
                     yield conv.id, number, pending, None
                     pending = None
-                if message.meta.get('kind') != PLAN_NOTE_KIND:
-                    number += 1
-                    pending = message
+                number += 1
+                pending = message
             elif message.role == 'assistant' and pending is not None:
                 yield conv.id, number, pending, message
                 pending = None
@@ -216,13 +217,13 @@ def event_rows(d: ParticipantData) -> list[dict[str, object]]:
     for e in sorted(d.events, key=lambda e: e.id):
         data = e.data
         snapshot = snapshots.get(data.get('snapshot_id'))
-        action = (snapshot.action or {}) if snapshot else {}
+        action = (snapshot.action or {}) if snapshot and data.get('action_kind') else {}
         detail = {k: v for k, v in data.items() if k not in ('snapshot_id', 'trigger', 'action_kind', 'undo_of')}
         row = dict.fromkeys(EVENT_COLUMNS, '')
         row.update(login_id=d.user.login_id, conversation_id=_value(e.conversation_id), event_id=e.id,
                    created_at=fmt_jst(e.created_at), kind=e.kind,
                    **{k: _value(data.get(k)) for k in ('snapshot_id', 'trigger', 'action_kind')},
-                   target=action.get('activity_id') or action.get('name') or action.get('condition') or '',
+                   target=action.get('activity_id') or action.get('chip_id') or action.get('key') or '',
                    reason=action.get('reason') or '', detail=json.dumps(detail, ensure_ascii=False) if detail else '')
         rows.append(row)
     return rows

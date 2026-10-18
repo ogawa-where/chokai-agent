@@ -29,6 +29,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.until == date.max:
         parser.error("--until は 9999-12-30 以前を指定してください")
+    if args.out.exists() and not args.out.is_dir():
+        parser.error('--out はディレクトリを指定してください')
+    if args.since and args.until and args.since > args.until:
+        parser.error('--since は --until 以前を指定してください')
     return args
 
 
@@ -60,6 +64,11 @@ async def run(args: argparse.Namespace, repos: Repos, *, now: datetime | None = 
         participants = await export.load_participants(repos, since, until, ids)
     except DB_ERRORS as error:
         return _db_error(error)
+    if ids is not None:
+        found = {d.user.login_id for d in participants}
+        missing = list(dict.fromkeys(item for item in ids if item not in found))
+        if missing:
+            print('見つからないログイン ID: ' + ', '.join(missing), file=sys.stderr)
     args.out.mkdir(parents=True, exist_ok=True)
     rows = [export.participant_row(d, args.with_names) for d in participants]
     write_csv(args.out / "participants.csv", export.participant_columns(args.with_names), rows)
