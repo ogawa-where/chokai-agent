@@ -307,6 +307,17 @@ _COMPANIONS_EN = re.compile(
     r"|\bwith (?:my|our|a|two|three)\b")
 _NEG_BEFORE_EN = re.compile(r"\b(?:no|not|without|won't|will not|can't|leave|leaving|isn't|aren't)\b")
 
+_NEG_AFTER_EN = re.compile(
+    r"\b(?:stay(?:s|ing)?\s+(?:at\s+)?(?:home|behind)|be\s+left|is(?:n't| not)\s+coming|"
+    r"won't\s+(?:come|be\s+(?:coming|there))|not\s+coming|can't\s+come|will\s+not\s+come)\b"
+)
+_DAY_TRIP_ONLY = re.compile(
+    r"泊|宿泊|連泊|\d+泊\d*日?"
+    r"|\bovernight\b|\bstay(?:ing)?\s+(?:over|the\s+night|a\s+night|\d+\s+nights?)\b"
+    r"|\b(?:[2-9]|two|three|four|five)[- ]?(?:nights?|days?)\s+(?:trip|tour|plan|itinerary)\b"
+    r"|\bplan\s+(?:[2-9]|two|three|four|five)\s+days?\b"
+)
+
 
 def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
     """発話から安全に関わる条件を拾う。{key: (value, 根拠の語句)}。
@@ -332,9 +343,11 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
     for key, value, pat in _SAFETY_WORDS_EN:
         for m in pat.finditer(english):
             before = " ".join(english[:m.start()].split()[-3:])
-            if _NEG_BEFORE_EN.search(before):
+            after = " ".join(english[m.end():].split()[:6])
+            if (_NEG_BEFORE_EN.search(before)
+                    or (isinstance(value, bool) and _NEG_AFTER_EN.search(after))):
                 if isinstance(value, bool) and key not in out:
-                    out[key] = (False, before + " " + m.group(0))
+                    out[key] = (False, before + " " + m.group(0) + " " + after)
                 continue
             if key == "party_size" and _COMPANIONS_EN.search(english):
                 break
@@ -587,6 +600,8 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     lang は注記・チップ・警告の文の言語だけ（設計書 2026-10-17 §7）。
     """
     out = Applied(state=state.model_copy(deep=True))
+    if _DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", user_text).lower()):
+        out.hints.append(tr("answer.day_trip_only", lang))
 
     def lab(tag: str) -> str:
         return tag_label(data, tag, lang)
@@ -880,7 +895,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             return shown
 
     # 未解決の時刻への答えでは既定の9時へ進めず、もう一度尋ねる（設計書 2026-10-18 §4.6）。
-    if applied.hints and shown is not None and shown.status == "need_time":
+    if (tr("answer.unparsed_datetime", lang) in applied.hints
+            and shown is not None and shown.status == "need_time"):
         applied.state.prompted_time = False
 
     weather = turn.weather
