@@ -80,3 +80,8 @@ def test_settings_defaults_match_design_docs():
     assert s.dense_model == "cl-nagoya/ruri-v3-310m"
     assert s.sparse_model == "BAAI/bge-m3"
     assert s.knowledge_dir.is_dir()
+
+
+def test_cli_goes_through_usecases():
+    """CLI も薄い入口に保つ（設計書 2026-10-18 §3.3）。"""
+    _assert_layer("cli", FORBIDDEN_IN_ROUTERS)

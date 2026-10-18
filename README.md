@@ -115,7 +115,23 @@ make doctor          # 「osrm (/nearest …)」の行が OK
    `chokai_knowledge/data/route_origins.json`）、判定規則の英訳のローマ字の読み（手代 ほか。
    `eval/stage2/gate_rules_en_review.md` の冒頭）
 
-研究者が記録を読むとき（読むだけ。`docker exec` で compose の postgres に入る）：
+研究者が記録を読むときは `make export-experiment` でホストの `./export/<日時>/` に書き出す。
+参加者が終わったあとに走らせる。その時点の記録であり、表どうしの厳密な同時刻の一貫性は保証しない。
+
+```bash
+make export-experiment
+make export-experiment SINCE=2026-11-01 UNTIL=2026-11-03
+make export-experiment IDS=K7M2P9QX,T37CXSVD
+make export-experiment WITH_NAMES=1
+```
+
+`participants.csv`（参加者）、`turns.csv`（発話）、`plans.csv`（提示したプラン）、
+`events.csv`（操作）、`summary.md`（要約）の5ファイルが出る。
+CSV は BOM 付き UTF-8、時刻は JST。空でもヘッダと要約を出す。
+`SINCE`・`UNTIL` は登録日の JST 日付（UNTIL の当日を含む）、`IDS` はカンマ区切りのログイン ID。
+表示名は既定では含まず、`WITH_NAMES=1` で追加する。`export/` は Git の対象外。
+
+生で見たいとき（読むだけ。`docker exec` で compose の postgres に入る）：
 
 ```bash
 # 操作の記録（G1。プランを組むたび・登録・ルートで1件）
