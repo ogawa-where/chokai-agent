@@ -113,3 +113,40 @@ def test_sse_replacement_and_action():
     assert r['answer'] == 'new' and r['replace_reasons'] == ['plan_updated'] and r['done'] == {}
     r = normalize(200, [], {'snapshot_id': 1}, {'plan': {'snapshot_id': 2}, 'snapshot_id': 2})
     assert check('rebuild', True, r)
+
+
+def test_readme_refs(record):
+    p = record['plan']
+    assert resolve_refs('$date_chip.0', p) == 'date:tomorrow'
+    assert resolve_refs('$date_id.next:sat', today='2026-10-19') == 'date:2026-10-24'
+    assert resolve_refs({'chip_id': '$avoid_prev_tag'}, p, 'ACT-1',
+                        activity_tags={'ACT-1': ['water', 'onsen']}) == {'chip_id': 'avoid:water'}
+    with pytest.raises((KeyError, ValueError)):
+        resolve_refs('$avoid_prev_tag', p)
+
+
+@pytest.mark.parametrize('name,expected,passed', [
+    ('plan.dismissed_excludes', 'ACT-X', True),
+    ('plan.dismissed_excludes', '$prev', False),
+    ('plan.pinned', {'slot': 'morning', 'ref': None}, True),
+    ('plan.start', None, False),
+    ('plan.end', None, False),
+    ('plan.interest_liked', 'onsen', True),
+    ('plan.interest_liked', 'water', False),
+    ('plan.interest_liked', 'missing', False),
+    ('plan.slot_has_tag', {'slot': '*', 'tag': 'water'}, True),
+    ('saved.count', 2, True), ('saved.count', 1, False),
+    ('http.statuses_include', [200, 409], True),
+    ('http.statuses_include', [503], False),
+])
+def test_readme_predicates(record, name, expected, passed):
+    record['plan']['plan_state']['interests'] = {
+        'onsen': {'mean': 1, 'avoid': False}, 'water': {'mean': 1, 'avoid': True}}
+    record.update(saved_count=2, statuses=[200, 409])
+    assert check(name, expected, record) == passed
+
+
+def test_unknown_predicate_reason():
+    verdict = evaluate({'unrecognized.key': True}, {})[0]
+    assert not verdict['passed']
+    assert 'unknown predicate unrecognized.key' in verdict['reason']

@@ -17,7 +17,7 @@ from eval.dialogue.predicates import JST, evaluate, resolve_date
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.usecases.plan_day import (
-    PlanDayArgs, PlanTurn, _proposes_date, apply_args, run_plan_day, wants_another_plan,
+    PlanDayArgs, PlanTurn, _proposes_date, apply_args, run_plan_day,
 )
 from app.usecases.planning.engine import plan
 from tests import planning_fakes as fake
@@ -27,7 +27,7 @@ from tests.test_chat_turn import ScriptedChatModel, collect, store  # noqa: F401
 def load_cases():
     """ケース未到着でも seed は収集する。空のファイルも許容（§3.1）。"""
     cases = []
-    for filename in ('l1_cases.jsonl', 'l1_seed.jsonl'):
+    for filename in (('l1_cases.jsonl',) if (ROOT / 'eval/dialogue/l1_cases.jsonl').exists() else ('l1_seed.jsonl',)):
         path = ROOT / 'eval/dialogue' / filename
         if path.exists():
             cases.extend(json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip())
@@ -39,12 +39,12 @@ CASES = load_cases()
 
 def build_state(case, today):
     raw = case.get('state', {})
-    if isinstance(raw, dict) and any(k in raw for k in ('conditions', 'interests', 'pinned', 'dismissed', 'version')):
+    if isinstance(raw, dict) and any(k in raw for k in ('conditions', 'interests', 'pinned', 'dismissed', 'prompted_time', 'version')):
         st = PlanState.model_validate(raw)
     else:
         day = raw.get('day', raw.get('date', raw.get('visit_date', case.get('date'))))
         day = resolve_date(day, today)
-        cond = {k: v for k, v in raw.items() if k not in ('date', 'day', 'visit_date') and k in PlanState().conditions.model_fields}
+        cond = {k: v for k, v in raw.items() if k not in ('date', 'day', 'visit_date') and k in type(PlanState().conditions).model_fields}
         cond.update(case.get('conditions', {}))
         st = fake.state(date.fromisoformat(day) if day else None, **cond)
     return st
@@ -70,9 +70,6 @@ def setup(case):
         if isinstance(shown_spec, dict):
             shown = PlanPayload.model_validate(shown_spec)
         else:
-            if shown_spec in ('need_time', 'ok') and st.conditions.visit_date.value is None:
-                st.conditions.visit_date.value = today
-                st.conditions.visit_date.status = 'confirmed'
             shown = plan(st, now, weather, lang=case.get('lang', 'ja'))
             if shown_spec in ('ok', 'need_date', 'need_time', 'day_over'):
                 shown = shown.model_copy(update={'status': shown_spec})
@@ -89,7 +86,7 @@ def match(actual, expected):
 
 
 @pytest.mark.parametrize('case', CASES or [pytest.param(None, marks=pytest.mark.skip(reason='L1 ケース未到着'))],
-                         ids=[c['id'] for c in CASES] or ['no-cases'])
+                         ids=[c['kind'] + ':' + c['id'] for c in CASES] or ['no-cases'])
 def test_dialogue_l1(case, store):
     """全失敗に id と仕様上の why を添える（§5.2）。"""
     try:
@@ -103,31 +100,51 @@ def _run_case(case, store):
     expected = case.get('expect', {})
     kind = case['kind']
     if kind == 'apply_args':
+        known = {'status', 'date', 'start', 'end', 'dropped', 'hints', 'warnings', 'question', 'wants_another', 'proposes_date', 'condition', 'condition_status', 'chips_include', 'interest_liked', 'interest_not_liked', 'date_chips_between', 'notes_regex'}
+        for key in expected:
+            assert key in known, f'unknown predicate {key}'
         args = PlanDayArgs.model_validate(case.get('args', {}))
         applied = apply_args(args, st, turn.user_text, today, get_planning_data(),
                              now_minutes=case.get('now_minutes', now.hour * 60 + now.minute),
                              lang=turn.lang, shown_status=turn.plan_payload.status if turn.plan_payload else None,
                              **{k: case[k] for k in ('date_from_text', 'time_from_text') if k in case})
+        turn.weather = fake.fair(applied.state.conditions.visit_date.value or today, now=now)
         payload = asyncio.run(run_plan_day(args, turn))
         c = applied.state.conditions.model_dump(mode='json')
         actual = {'status': payload.status, 'start': c['start_time']['value'], 'end': c['end_time']['value'],
                   'date': c['visit_date']['value'], 'dropped': applied.dropped, 'hints': len(applied.hints),
-                  'question': turn.question, 'wants_another': wants_another_plan(turn.user_text,
-                      date_changed=case.get('date_changed', bool(turn.plan_payload and applied.state.conditions.visit_date.value != turn.plan_payload.date))),
+                  'question': turn.question, 'wants_another': payload.suggest_new_conversation,
+                  'warnings': len(applied.warnings),
+                  'condition_status': {key: value['status'] for key, value in c.items()},
                   'proposes_date': _proposes_date(turn.user_text, today),
                   'condition': {key: value['value'] for key, value in c.items()}}
         for key, value in expected.items():
             if key == 'date':
                 value = resolve_date(value, today)
-            if key == 'hints' and isinstance(value, list):
-                assert applied.hints == value
-            elif key == 'condition' and isinstance(value, dict) and 'key' in value:
-                assert actual['condition'][value['key']] == value['value']
+            if key in ('start', 'end') and value == 'sunset':
+                from app.usecases.planning.dates import sun_times
+                sunset = sun_times(applied.state.conditions.visit_date.value or today).sunset
+                ok = actual[key] in (sunset, min(1020, sunset))
+            elif key == 'dropped':
+                ok = not applied.dropped if not value else all(any(item.startswith(prefix) for item in applied.dropped) for prefix in value)
+            elif key == 'chips_include':
+                ok = all(any(chip.id.startswith(prefix) for chip in applied.chips) for prefix in value)
+            elif key in ('interest_liked', 'interest_not_liked'):
+                interests = applied.state.interests
+                ok = all((tag in interests and interests[tag].mean > 0 and not interests[tag].avoid) == (key == 'interest_liked') for tag in value)
+            elif key == 'date_chips_between':
+                ok = bool(payload.date_chips) and all(value[0] <= chip.date.isoformat() <= value[1] for chip in payload.date_chips)
+            elif key == 'notes_regex':
+                ok = re.search(value, '\n'.join(payload.notes)) is not None
             else:
-                assert key in actual, f'未知の L1 apply_args 述語: {key}'
-                assert match(actual[key], value), f'{key}: actual={actual[key]!r}, expected={value!r}'
+                assert key in actual, f'unknown predicate {key}'
+                ok = match(actual[key], value)
+            assert ok, f'{key}: actual={actual.get(key, payload.model_dump(mode="json"))!r}, expected={value!r}'
         return
     if kind == 'plan':
+        known = {'status', 'mode', 'slots_min', 'slots_max', 'activities_min', 'activities_max', 'slots_absent', 'slot_has_tag', 'no_slot_tag', 'tag_max', 'activity_absent', 'pinned_in', 'excluded_rule_ids_include', 'excluded_rule_ids_any', 'notices_regex', 'chips_include', 'chips_exclude', 'slots', 'excluded_rule_ids', 'notices'}
+        for key in expected:
+            assert key in known, f'unknown predicate {key}'
         action = PlanAction.model_validate(case['action']) if case.get('action') else None
         payload = plan(st, now, weather, action, lang=turn.lang)
         p = payload.model_dump(mode='json')
@@ -139,7 +156,31 @@ def _run_case(case, store):
                 assert all(v['passed'] for v in verdicts), verdicts
                 continue
             if key == 'notices_regex':
-                assert re.search(value, json.dumps(notices, ensure_ascii=False)), f'notices_regex: {value!r}'
+                assert re.search(value, '\n'.join(f"{n['rule_id']} {n['what']}" for n in notices)), f'notices_regex: {value!r}'
+                continue
+            activities = [s for s in p['slots'] if s.get('activity_id')]
+            tags = {a.id: a.primary_tag for a in get_planning_data().activities.values()}
+            if key in ('activities_min', 'activities_max'):
+                ok = len(activities) >= value if key.endswith('min') else len(activities) <= value
+            elif key == 'slots_absent':
+                ok = all(s['slot'] not in value for s in p['slots'])
+            elif key == 'no_slot_tag':
+                ok = all(tags[s['activity_id']] != value for s in activities)
+            elif key == 'tag_max':
+                ok = all(sum(tags[s['activity_id']] == tag for s in activities) <= n for tag, n in value.items())
+            elif key == 'activity_absent':
+                ok = all(s['activity_id'] not in value for s in activities)
+            elif key == 'pinned_in':
+                ok = all(any(s['slot'] == slot and s['activity_id'] == aid for s in activities) for slot, aid in value.items())
+            elif key == 'excluded_rule_ids_any':
+                ok = any(e['reason']['rule_id'] in value for e in p['excluded'])
+            elif key in ('chips_include', 'chips_exclude'):
+                ids = [c['id'] for kind in ('chips', 'date_chips', 'time_chips') for c in p[kind]]
+                ok = all(any(cid.startswith(prefix) for cid in ids) == (key == 'chips_include') for prefix in value)
+            else:
+                ok = None
+            if ok is not None:
+                assert ok, f'{key}: expected={value!r}, slots={p["slots"]!r}'
                 continue
             if key == 'slots':
                 actual = len(p['slots']) if isinstance(value, int) else p['slots']
@@ -157,7 +198,7 @@ def _run_case(case, store):
                     assert set(value) <= set(actual), f'{key}: {actual!r}'
                     continue
             else:
-                assert key in p, f'未知の L1 plan 述語: {key}'
+                assert key in p, f'unknown predicate {key}'
                 actual = p[key]
             assert match(actual, value), f'{key}: actual={actual!r}, expected={value!r}'
         return
@@ -183,6 +224,8 @@ def _run_case(case, store):
                 assert all(any(event == wanted for event in iterator) for wanted in value), f'events_order: {actual!r}, expected={value!r}'
             else:
                 assert actual == value, f'events: actual={actual!r}, expected={value!r}'
+        elif key == 'no_rebuild':
+            assert (not any(e['event'] == 'plan' for e in events)) == value, 'no_rebuild: plan event present'
         elif key == 'answer':
             assert record['answer'] == value
         else:

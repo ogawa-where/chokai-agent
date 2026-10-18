@@ -27,12 +27,18 @@ def resolve_date(value, today=None):
     return date.fromisoformat(value).isoformat()
 
 
-def resolve_refs(value, plan=None, prev=None):
+def resolve_refs(value, plan=None, prev=None, *, today=None, activity_tags=None):
     """§3.2 の体験参照。未解決の参照は黙って通さない。"""
     if isinstance(value, dict):
-        return {k: resolve_refs(v, plan, prev) for k, v in value.items()}
+        return {k: resolve_refs(v, plan, prev, today=today, activity_tags=activity_tags) for k, v in value.items()}
     if isinstance(value, list):
-        return [resolve_refs(v, plan, prev) for v in value]
+        return [resolve_refs(v, plan, prev, today=today, activity_tags=activity_tags) for v in value]
+    if isinstance(value, str) and value.startswith('$date_chip.'):
+        return (plan or {})['date_chips'][int(value.rsplit('.', 1)[1])]['id']
+    if isinstance(value, str) and value.startswith('$date_id.'):
+        return 'date:' + resolve_date(value[len('$date_id.'):], today)
+    if value == '$avoid_prev_tag':
+        return 'avoid:' + (activity_tags or {})[resolve_refs('$prev', plan, prev)][0]
     if value == '$prev':
         if prev is None:
             raise ValueError('$prev に対応する直前の参照がありません')
@@ -80,7 +86,7 @@ def check(name, expected, record, *, today=None, prev=None):
     conditions = st.get('conditions') or {}
     slots = p.get('slots', [])
     answer = record.get('answer', '')
-    expected = resolve_refs(expected, record.get('prev_plan'), prev if prev is not None else record.get('prev_ref'))
+    expected = resolve_refs(expected, record.get('prev_plan'), prev if prev is not None else record.get('prev_ref'), today=today, activity_tags=record.get('activity_tags'))
     if name == 'plan.status':
         return p.get('status', 'none') == expected
     if name == 'plan.date':
@@ -92,15 +98,23 @@ def check(name, expected, record, *, today=None, prev=None):
     if name == 'plan.slots_max':
         return len(slots) <= expected
     if name == 'plan.slot_has_tag':
-        return any(s.get('slot') == expected['slot'] and expected['tag'] in s.get('tags', s.get('interest_tags', record.get('activity_tags', {}).get(s.get('activity_id'), []))) for s in slots)
-    if name == 'plan.dismissed_includes':
+        return any((expected['slot'] == '*' or s.get('slot') == expected['slot']) and expected['tag'] in s.get('tags', s.get('interest_tags', record.get('activity_tags', {}).get(s.get('activity_id'), []))) for s in slots)
+    if name in ('plan.dismissed_includes', 'plan.dismissed_excludes'):
         ids = [d.get('id', d.get('activity_id')) for d in st.get('dismissed', p.get('dismissed_items', []))]
-        return all(v in ids for v in _list(expected))
+        return all((v in ids) == (name == 'plan.dismissed_includes') for v in _list(expected))
+    if name == 'plan.interest_liked':
+        return all((st.get('interests', {}).get(tag) or {}).get('mean', 0) > 0
+                   and not (st.get('interests', {}).get(tag) or {}).get('avoid', False)
+                   for tag in _list(expected))
+    if name == 'saved.count':
+        return record.get('saved_count') == expected
+    if name == 'http.statuses_include':
+        return all(v in record.get('statuses', []) for v in _list(expected))
     if name == 'plan.pinned':
         return st.get('pinned', {}).get(expected['slot']) == expected['ref']
     if name == 'plan.condition':
         return conditions.get(expected['key'], {}).get('value') == expected['value']
-    if name.startswith('plan.party.'):
+    if name in ('plan.party.party_size', 'plan.party.youngest', 'plan.party.has_75plus', 'plan.party.has_car', 'plan.party.pets', 'plan.party.wheelchair', 'plan.party.effort'):
         value = conditions.get(name.split('.')[-1], {}).get('value')
         return value not in (None, 'none') if expected == 'set' else value == expected
     if name == 'plan.assumption_inferred':
@@ -141,7 +155,7 @@ def check(name, expected, record, *, today=None, prev=None):
         return record.get('status') == expected
     if name == 'event.kind_logged':
         return all(v in record.get('logged_kinds', []) for v in _list(expected))
-    raise ValueError(f'未知の述語: {name}')
+    raise ValueError(f'unknown predicate {name}')
 
 
 def evaluate(expect, record, *, today=None, prev=None):
