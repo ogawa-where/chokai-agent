@@ -1,0 +1,179 @@
+# 対話のテスト台本（dialogue suite）
+
+設計書 `docs/superpowers/specs/2026-10-19-dialogue-test-suite-design.md`（以下「設計書」）の台本。
+
+| ファイル | 中身 | 読む側 |
+| --- | --- | --- |
+| `l1_cases.jsonl` | L1 決定的（211件：apply_args 167・plan 30・chat_turn 14） | `backend/tests/test_dialogue_l1.py` |
+| `cases.jsonl` | L2 実 LLM（80件：ja 43・en 37、safety 8、llm_dependent 32） | `eval/dialogue_runner.py` |
+| `predicates.py` | 述語の実装（runner と pytest で共有） | — |
+
+期待値は仕様（設計書・21編・設計書 2026-10-17／2026-10-18）から書いた。実装の出力を写していない。
+仕様が黙っているところは参加者が期待する挙動を選び、`why` に「（推定）」と書いた。
+L1 が落ちたら、設計書 §5.3 の分類（(a) システム／(b) ケース／(c) LLM の限界）で扱う。
+
+## L1 の形
+
+1 行 1 ケース。共通の欄：
+
+| 欄 | 型 | 意味 |
+| --- | --- | --- |
+| `id` | str | `L1-DATE-nnn`（日付）・`L1-TIME-nnn`（時刻）・`L1-COND-nnn`（条件）・`L1-SIG-nnn`（要望・合図）・`L1-ENG-nnn`（エンジン）・`L1-CHAT-nnn`（ターン） |
+| `kind` | str | `apply_args`・`plan`・`chat_turn` |
+| `lang` | `ja`/`en` | `users.lang`（コードの文の言語）。`apply_args(lang=…)`・`plan(lang=…)`・`PlanTurn.lang` に渡す |
+| `today` | ISO 日付 | 今日（JST）。ほぼ全件 `2026-10-18`（日曜）。一部は `2026-10-24`（土曜） |
+| `now_minutes` | int | 今の時刻（0時からの分）。全件に書いた。`now = datetime.combine(today, time(now_minutes//60, now_minutes%60), JST)` |
+| `state` | dict | 前の状態。下の「state の2つの形」 |
+| `why` | str | 根拠の節 |
+
+**state の2つの形**
+
+- 平らな形：`{"date": "2026-10-24", "pets": true, "start_time": 840}` → `planning_fakes.state(date.fromisoformat(date) or None, **残り)`
+  （値を書いた条件は confirmed）。`{}` は状態なし（日付なし）。
+- PlanState の形：`conditions`・`interests`・`pinned`・`dismissed`・`prompted_time` のどれかを含む dict は
+  `PlanState.model_validate(state)` でそのまま読む。
+
+### kind = `apply_args`
+
+| 欄 | 意味 |
+| --- | --- |
+| `shown` | 表示中のプランの状態。`null`（＝none：表示中のプラン無し）／`"need_date"`／`"need_time"`／`"ok"`。`null` 以外は `plan(state, now, fair(day))` で作った payload を `PlanTurn.plan_payload` にする（`status` が違えば上書き）。`need_time` のケースの state は `prompted_time: true`（聞き返しを出した snapshot と同じ） |
+| `date_from_text`・`time_from_text` | `apply_args` に渡す旗。全件に書いた。`run_plan_day` の規則と同じ値：`shown=null` → (true, false)、`need_*` → (true, true)、`ok` → (false, false) |
+| `user_text` | 最新の発話 |
+| `args` | `PlanDayArgs.model_validate(args)` |
+
+手順：(1) `apply_args(args, state, user_text, today, data, now_minutes=…, date_from_text=…, time_from_text=…, lang=…, shown_status=shown)`
+の結果 `applied` を見る。(2) 同じ入力で `run_plan_day(args, PlanTurn(plan_state=state, plan_payload=shown_payload, user_text=…, now=now, weather=fair(日付), lang=…))`
+を回し、返った `payload` と `turn.question` を見る。天気は常に `planning_fakes.fair`（日付は解いた日付、無ければ今日）。
+
+`expect` のキー（書いたものだけ照合する）：
+
+| キー | 値 | 照合の対象 |
+| --- | --- | --- |
+| `status` | `ok`/`need_date`/`need_time`/`day_over` | `payload.status`（run_plan_day） |
+| `date` | ISO か `null`（相対の `+N` も可） | `applied.state.conditions.visit_date.value` |
+| `start`・`end` | int（分）／`null`／`"sunset"` | `applied.state.conditions.start_time/end_time.value`。`"sunset"` は `dates.sun_times(その日).sunset`（その日＝visit_date、無ければ today）と、`min(17:00, 日の入り)` のどちらかに一致すれば合格（設計書 2026-10-17 §5.2 の「17:00 か日の入り」） |
+| `dropped` | list[str] | **前方一致**。`[]` は `applied.dropped` が空。`["start_text"]` は「`start_text` で始まる項目が1つ以上ある」。項目が複数あれば全部が前方一致すること（ほかの項目があってもよい） |
+| `hints` | int | `len(applied.hints)` |
+| `warnings` | int | `len(applied.warnings)`（遅すぎる出発の1行） |
+| `question` | bool | run_plan_day のあとの `turn.question` |
+| `wants_another` | bool | `payload.suggest_new_conversation`（`shown="ok"` のケースだけに書いた）。`wants_another_plan(user_text, date_changed=args.date_text が表示中の日と別の日に解けたか)` と同じ値になるはず |
+| `proposes_date` | bool | `_proposes_date(user_text, today)` |
+| `condition` | `{key: value}` | `applied.state.conditions.<key>.value == value`（複数キーは全部） |
+| `condition_status` | `{key: status}` | `applied.state.conditions.<key>.status` |
+| `chips_include` | list[str] | `applied.chips` の id に、それぞれの前方一致がある |
+| `interest_liked` | list[tag] | `applied.state.interests[tag]` があり `mean > 0` かつ `avoid` でない |
+| `interest_not_liked` | list[tag] | 上の否定（無い、または `mean <= 0`、または `avoid`） |
+| `date_chips_between` | `[lo, hi]` ISO | `payload.date_chips` が1つ以上あり、全部の `date` が lo〜hi（両端含む） |
+| `notes_regex` | 正規表現 | `"\n".join(payload.notes)` に `re.search` |
+
+### kind = `plan`
+
+`plan(state, now, weather, lang=lang)`（`action` は無し）。`weather` は `planning_fakes` の関数名（`fair`／`rain`／`unknown`／
+`warning_all`／`volcano`）か、`{"kind": 関数名, ...キーワード}`（例 `{"kind": "volcano", "level": 2}`、`{"kind": "warning_all", "level": "special"}`）。
+関数は `f(day, now=now, **kw)`、`day` は state の訪問日（無ければ今日）。依頼文の `warning` は `warning_all` と書いた。
+
+| キー | 照合の対象 |
+| --- | --- |
+| `status`・`mode` | `payload.status`・`payload.mode` |
+| `slots_min`・`slots_max` | `len(payload.slots)`（自由時間・昼食の行も数える。L2 の `plan.slots_*` と同じ） |
+| `activities_min`・`activities_max` | `activity_id` のある `slots` の行の数 |
+| `slots_absent` | list[slot]：その名の行が無い |
+| `slot_has_tag` | `{"slot": 名前か "*", "tag": tag}`：その枠（`*` はどの枠でも）に、主タグか副タグがその tag の体験がある（タグは `get_planning_data()` の体験の `primary_tag`・`secondary_tag`） |
+| `no_slot_tag` | tag：主タグがその tag の体験がどの行にも無い |
+| `tag_max` | `{tag: n}`：主タグがその tag の体験の行が n 以下 |
+| `activity_absent` | list[id]：その体験がどの行にも無い |
+| `pinned_in` | `{slot: id}`：その枠の行にその体験がある |
+| `excluded_rule_ids_include` | list：`payload.excluded[*].reason.rule_id` が全部を含む |
+| `excluded_rule_ids_any` | list：上のどれか1つを含む |
+| `notices_regex` | 正規表現：`day_checks` と各行の `notices`・`access_notes` を `"{rule_id} {what}"` の行にして改行で連ねた文に `re.search` |
+| `chips_include`・`chips_exclude` | list[前方一致]：`chips`・`date_chips`・`time_chips` の id に、それぞれの前方一致がある／どれにも無い |
+
+### kind = `chat_turn`（14件）
+
+`stream_chat_turn(messages=[{"role": "user", "content": user_text}], llm=ScriptedChatModel(script=script), store=FakeStore（tests/test_chat_turn.py の store fixture）,
+plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, plan_payload=…)`。`shown`・`state` は apply_args と同じ。
+
+- `script`：`tests/test_chat_turn.ScriptedChatModel` の台本をそのまま書いた。1手は
+  `{"tool_calls": [{"name": "plan_day"|"search_knowledge"|"grep_knowledge", "id": "...", "args": {...}}], "preamble": "（任意。ツール呼び出しと同じ生成の本文）"}`
+  か `{"content": "本文"}`。依頼文の `{"tool": …}`／`{"text": …}` の形は使っていない（既存の fake にそのまま渡せるため）。
+  検索の結果は store fixture のもの（丸池様の1件）。本文は既存テストの `ANSWER`・`FACT` と同じ文。
+- `expect`：
+  - `events_order`：SSE の event 名の列の**部分列**（この順に現れる。間に他のイベントがあってよい）。
+  - それ以外のキーは L2 と同じ述語（`plan.status`・`plan.date`・`plan.start`・`plan.time_chips`・`plan.suggest_new`・`no_rebuild`・`rebuild`・
+    `answer.lang`・`answer.regex`・`answer.not_regex`・`answer.replace_reasons_include`・`tools_any`・`tools_none`）。
+    `no_rebuild` は「plan イベントが無い」。`plan.status` は plan イベントが無く表示中のプランも無ければ `none`。
+
+## L2 の形
+
+設計書 §3.2 のとおり（`id`・`lang`・`tags`・`safety`・`profile.interests`・`turns`・`why`）に加えて：
+
+- `llm_dependent: true`：合否が LLM の引数・ツールの選び方に左右される（コードの判断だけでは決まらない）ケース。失敗の分類（設計書 §5.3）で (c) の候補。
+- `tags`：カバレッジ表の軸（`first_turn`・`date_phrase`・`time_phrase`・`party`・`preference`・`question`・`other_day`・`plan_op`・
+  `english_parity`・`robustness`・`continuity`）と細目。安全のケースには `safety`、英語のケースには `english` を必ず付けた。
+
+**手の種類**（1手に1つ）
+
+| 手 | 動き |
+| --- | --- |
+| `{"say": "..."}` | `POST /chat`（既存） |
+| `{"act": PlanAction}` | `POST /plan`（既存）。値の参照は下 |
+| `{"op": "save_plan"}` | `POST /plans/saved {conversation_id, snapshot_id: 表示中のプランの snapshot_id}`。新規 201、同じ内容は 200（duplicate） |
+| `{"op": "list_saved"}` | `GET /plans/saved`。本文の件数を `saved.count` で照合 |
+| `{"op": "relogin"}` | `POST /auth/logout` → `POST /auth/login {login_id: 登録時の login_id}` → `GET /conversations/latest`。応答の `plan` を表示中のプランにし、`conversation_id` を引き継ぐ。`http.status` は最後の GET |
+| `{"op": "new_conversation"}` | `POST /conversations`。以後の `say` はその会話 id、表示中のプランは無し |
+| `{"op": "say_concurrent", "say": "..."}` | 同じ利用者で同じ発話の `POST /chat` を2本同時に送る（スレッド）。2本の HTTP 状態を `http.statuses_include` で照合。終わるまで待ってから次の手 |
+
+**参照**（`act` の値の中。`predicates.resolve_refs` に足す）
+
+| 参照 | 解き方 |
+| --- | --- |
+| `$slot.<slot>.<i>` | 直前のプランのその枠の i 番目の体験 id（既存） |
+| `$prev` | 直前の手で参照した体験 id（既存） |
+| `$date_chip.<i>` | 直前のプランの `date_chips[i].id` |
+| `$date_id.<rel>` | `"date:" + resolve_date(rel)`（例 `$date_id.next:sat`） |
+| `$avoid_prev_tag` | `"avoid:" + $prev の体験の主タグ`（runner の `activity_tags[$prev][0]`） |
+
+**述語の追加**（設計書 §5.1 に無いもの。`predicates.check` に足す）
+
+| 述語 | 意味 |
+| --- | --- |
+| `plan.dismissed_excludes` | `plan_state.dismissed` の id に含まれない（元に戻す・戻す） |
+| `plan.interest_liked` | tag：`plan_state.interests[tag].mean > 0` かつ avoid でない |
+| `plan.pinned` の `ref: null` | その枠が固定されていない（既存の実装で `pinned.get(slot) == None` として通る） |
+| `plan.start`・`plan.end` の `null` | 条件の値が未設定（既存の実装でそのまま通る） |
+| `saved.count` | `list_saved` の本文の件数 |
+| `http.statuses_include` | `say_concurrent` の2本の状態にその値が全部ある |
+
+`plan.*` の述語は、その手で plan イベント（`/plan` なら応答）が無ければ直前のプランに当てる（runner の `normalize` の既存の動き）。
+
+**走らせる日**：相対の日付（`+N`・`next:<wd>`）だけを使った。日本語の「今度の土曜」は今日を含まない次の土曜で `next:sat` と一致する。
+英語の "this weekend" は今日を含む土曜なので、**土曜・日曜に流すと `next:sat` とずれる**。また「明日」以外は 9:00 既定（聞かない）を期待しているので、
+**金曜（明日が土曜）に流すと「今度の土曜」が明日になり時刻の聞き返しが入る**。L2 は**月〜木曜（JST）に流す**こと。
+「今日」は時刻で結果が変わる（9:00 前・行程の時間切れ）ので L2 では使わず、L1 で固定の時刻に置いた。
+`L2-JA-DATE-003`・`L2-EN-DATE-002` は来月の最初の候補日を選ぶので、月末日に流すと明日になりうる。
+
+## カバレッジ（設計書 §4 の各マス）
+
+| 軸 | L1 | L2 ja | L2 en |
+| --- | --- | --- | --- |
+| 最初の一言（日付だけ／時刻だけ／両方／どちらも無し／条件だけ） | DATE・TIME・COND の `shown=null` | FIRST-001〜005 | FIRST-001〜005 |
+| 日付の語句（今日〜解けない語句、来週の日曜・ISO・10/25 は L1 だけ） | DATE-001〜055 | DATE-001〜005 | DATE-001〜003 |
+| 時刻の語句（午後から〜時刻でない数） | TIME-001〜053 | TIME-001〜004 | TIME-001〜004 |
+| 同行者・条件 | COND-001〜028 | PARTY-001〜004、FIRST-005 | PARTY-001〜004、FIRST-005 |
+| 関心・要望（もっと◯◯・静か・外す＋理由・避ける・固定・元に戻す） | SIG-001〜008、ENG-023〜028 | PREF-001〜004、OP-* | PREF-001〜003、OP-* |
+| 質問（事実・表示中のプラン・安全・範囲外） | SIG-017・021・023〜025・031、CHAT-005・008〜010・014 | Q-001〜004、SAFE-001〜002 | Q-001〜003、SAFE-001〜002 |
+| 別の日・新しい相談 | SIG-009〜016・026〜030、CHAT-006・007・011 | OD-001〜003、FIRST-001 | OD-001・003、FIRST-001 |
+| 操作（/plan） | ENG（固定・却下） | OP-001〜004、PREF-* | OP-001・003・004、PREF-* |
+| 英語の対等性・日英混在 | 各軸の en、DATE-055 | MIX-001 | 全 en ケース、MIX-001 |
+| 範囲外・頑健性 | — | ROB-001〜003・005 | ROB-001〜004 |
+| 継続性 | — | CONT-001〜003、OD-001 | CONT-001〜003 |
+
+## 期待値のうち、今の実装と食い違いうる（意図して残した）もの
+
+仕様または参加者の期待から書いたため、初回で落ちる可能性があるもの。直す・(c) とする判断は設計書 §5.3 で行う。
+
+- `L1-COND-021`・`L1-COND-022`・`L2-EN-PARTY-002`・`L2-EN-PARTY-004`：英語の「wheelchair」「80 years old」を条件にする（日本語は語の照合で拾う。
+  21編 §17.3 で LLM の経路から外したため英語の照合が無い）。安全に関わる英語の対等性。
+- `L1-SIG-010`・`L2-JA-FIRST-001`・`L2-JA-OD-002`：「日曜も作って」は新しい相談（設計書 §3.2 の例）。「◯曜も」の形。
+- `L2-JA-FIRST-002`・`L2-EN-FIRST-002`：最初の一言の時刻だけ（日付を聞いたあと）を保つ（推定）。
