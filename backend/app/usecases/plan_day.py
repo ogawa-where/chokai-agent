@@ -1059,7 +1059,7 @@ EMPTY_CLOSING = tr("answer.empty_closing")
 MAX_EXCLUDED_MENTIONS = 2  # 理由の文の数（同じ理由の体験はまとめる）
 _GENERIC_NOTES = {tr(k, x) for k in ("note.no_travel", "note.map") for x in ("ja", "en")}
 _NOT_FOUND = "見つかりませんでした"
-_NOT_FOUND_EN = "No experiences matching these conditions were found"
+_NOT_FOUND_EN = tr("note.none_found", "en").split(".")[0]  # "No experiences matching these conditions were found"
 # 体験名・場所名の語のうち、それだけでは「その体験を名指しした」とみなさない語
 _MENTION_GENERIC = {
     "鳥海山", "鳥海山麓", "鳥海", "日帰り", "日帰り登山", "散策", "周辺散策", "園地散策", "往復", "見学", "体験",
@@ -1184,7 +1184,7 @@ def _confirmed_conditions(p: PlanPayload, lang: str = "ja") -> str:
     """利用者が確かめた条件（日付・天気・関心を除く）。「ペット「あり」」の形で並べる。"""
     items = [tr("answer.cond_item", lang, label=a.label, value=a.value_label) for a in p.assumptions
              if not a.inferred and a.key not in ("visit_date", "weather", "interest")]
-    return tr("sep.list", lang).join(items)
+    return tr("answer.cond_sep", lang).join(items)
 
 
 NEW_CONVERSATION_TEXT = tr("answer.new_conversation")
@@ -1228,6 +1228,7 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
         found = next((x for x in notes if _is_not_found(x)), None)
         cond = _confirmed_conditions(p, lang)
         if found and not (found.startswith("この条件") or found == tr("note.none_found", "en")):
+            found = found[:1].lower() + found[1:] if lang == "en" else found
             out.append(tr("answer.found", lang, day=day, found=_sentence(found, lang)))  # 「象潟・中島台では、この条件で…」
         elif cond:
             out.append(tr("answer.none_cond", lang, day=day, cond=cond))

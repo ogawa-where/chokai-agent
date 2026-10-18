@@ -75,7 +75,7 @@ def title_of(payload: PlanPayload, lang: str = "ja") -> str:
         return label
     key = f"area.{payload.area.id}"
     name = t(key, "en") if lang == "en" and key in I18N else payload.area.name
-    return f"{label} {name}"
+    return t("saved.title", lang, label=label, name=name)
 
 
 def slots_summary(payload: dict, lang: str = "ja") -> list[str]:
