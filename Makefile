@@ -4,7 +4,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-# PROD=1 で公開用の上書き（compose.prod.yaml）を重ねる。make up PROD=1 など
+# PROD=1 で公開用の上書き（compose.prod.yaml）を重ねる。make up PROD=1 など（設計書 2026-10-18 配備 §4）
 PROD ?=
 COMPOSE_FILES := -f compose.yaml $(if $(PROD),-f compose.prod.yaml,)
 COMPOSE := docker compose $(COMPOSE_FILES)
@@ -125,6 +125,7 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 			'http://osrm:5000/nearest/v1/driving/139.9,39.1' 2>/dev/null | grep -q '"code":"Ok"'; then echo "OK"; \
 		elif [ ! -f $(OSRM_DIR)/tohoku-latest.osrm.mldgr ]; then echo "WARN 未構築（make osrm-build。ルートは任意機能）"; \
 		else echo "WARN 未起動（docker compose up -d osrm。ルートは任意機能）"; fi
+# PROD=1 のときだけ公開用の設定を診断する（設計書 2026-10-18 配備 §4）
 	@$(if $(PROD),\
 		printf '  %-52s ' "COOKIE_SECURE (backend の環境変数)"; \
 		if [ "$$($(COMPOSE) exec -T backend sh -c 'echo $$COOKIE_SECURE' 2>/dev/null | tr -d '\r')" = "true" ]; then echo "OK"; \
@@ -215,7 +216,7 @@ export-experiment: ## 実験の記録を CSV に書き出す（./export/<日時>
 	  $(if $(SINCE),--since $(SINCE),) $(if $(UNTIL),--until $(UNTIL),) $(if $(IDS),--ids $(IDS),) $(if $(WITH_NAMES),--with-names,) \
 	  && mkdir -p $$out && $(COMPOSE) cp backend:/tmp/export/. $$out && echo "書き出し: $$out"
 
-# --- DB のバックアップ・復元・初期化（計画9）-----------------------------------
+# --- DB のバックアップ・復元・初期化（計画9。設計書 2026-10-18 配備 §5）---------
 # 操作は postgres コンテナの中で行う。DB= で対象を変えられる（検証は DB=chokai_test）
 
 DB ?= chokai
@@ -242,7 +243,7 @@ db-restore: ## FILE=backups/….sql.gz を DB に戻す（既存データを消�
 	@set -o pipefail; \
 	$(COMPOSE) exec -T postgres dropdb -U chokai --if-exists --force $(DB) \
 	&& $(COMPOSE) exec -T postgres createdb -U chokai $(DB) \
-	&& gunzip -c $(FILE) | $(COMPOSE) exec -T postgres psql -U chokai -d $(DB) -q -v ON_ERROR_STOP=1 >/dev/null \
+	&& gunzip -c -- "$(FILE)" | $(COMPOSE) exec -T postgres psql -U chokai -d $(DB) -q -v ON_ERROR_STOP=1 >/dev/null \
 	|| { echo "!! 復元に失敗した（DB=$(DB)）"; exit 1; }
 	@echo "==> $(DB) に $(FILE) を戻した。接続が切れているので backend を再起動する（make restart PROD=1 または $(COMPOSE) restart backend）"
 
