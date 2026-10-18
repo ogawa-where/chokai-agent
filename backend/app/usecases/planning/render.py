@@ -28,7 +28,7 @@ from app.schemas.plan import (
     Tozan,
     WeatherSummary,
 )
-from app.usecases.i18n import t
+from app.usecases.i18n import msg_text, t
 from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref
 from app.usecases.planning.context import (
     BAND_DEFAULT_MINUTES,
@@ -81,18 +81,33 @@ def _link(ctx: PlanContext, link_id: str | None, lang: str = "ja") -> Link | Non
     return Link(label=label, url=l["url"])
 
 
+def why_text(h: Hit, lang: str = "ja") -> str | None:
+    """判定が組み立てた why（h.why_key があれば辞書から lang で、無ければ h.why のまま）。"""
+    if h.why_key is None:
+        return h.why
+    _, _, rule_why = rule_text(h.rule, lang)
+    return msg_text(h.why_key, h.why_args, lang, rule_why=rule_why)
+
+
+def what_text(h: Hit, lang: str = "ja") -> str | None:
+    """判定が組み立てた what（h.what_key があれば辞書から lang で、無ければ h.what のまま）。"""
+    if h.what_key is None:
+        return h.what
+    return msg_text(h.what_key, h.what_args, lang)
+
+
 def notice_of(h: Hit, ctx: PlanContext, act: Activity | None, lang: str = "ja") -> Notice:
     r = h.rule
     link_id = h.link_id or r.check_link_id
     by_pref = r.params.get("check_link_ids_by_pref") if r.params else None
     if by_pref and act is not None:
         link_id = by_pref.get(PREF_KEY.get(ctx.data.site_of(act).prefecture, ""), link_id)
-    # 判定が組み立てた文（h.what など）は日本語のまま。規則の文だけ lang で選ぶ
+    # 判定が組み立てた文は、辞書の key（what_key・why_key）があれば lang で、無ければ日本語のまま
     what, do, why = rule_text(r, lang)
     return Notice(
-        rule_id=r.id, level=r.level, what=h.what if h.what is not None else what,
+        rule_id=r.id, level=r.level, what=what_text(h, lang) if h.what is not None else what,
         do=h.do if h.do is not None else do,
-        why=h.why if h.why is not None else why, link=_link(ctx, link_id, lang),
+        why=why_text(h, lang) if h.why is not None else why, link=_link(ctx, link_id, lang),
     )
 
 
@@ -348,14 +363,16 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
     for _, _, aid, ev in rows[:5]:
         a = ev.act
         h = ev.block
-        # 判定が組み立てた文（h.what）は日本語なので、続く理由も日本語にして1文の中で言語を混ぜない
-        r_what, _, r_why = rule_text(h.rule, lang if h.what is None else "ja")
-        text = h.what if h.what is not None else r_what
-        why = h.why if h.why is not None else r_why
+        # 1文の中で言語を混ぜない：判定が組み立てた what（日本語）や英訳の無い規則は、理由も日本語にする
+        keyed = (h.what is None or h.what_key is not None) and (h.why is None or h.why_key is not None)
+        en_what = lang == "en" and keyed and bool(h.rule.text_en)
+        sl = "en" if en_what else "ja"
+        r_what, _, r_why = rule_text(h.rule, sl)
+        text = what_text(h, sl) if h.what is not None else r_what
+        why = why_text(h, sl) if h.why is not None else r_why
         if why:
             # 英語のプランで英訳の what を使ったときは空白で続ける。日本語の文のあとは「。」
-            en_what = lang == "en" and h.what is None and bool(h.rule.text_en)
-            text = f"{text} {why}" if en_what else f"{text}。{why}"
+            text = f"{text}{' ' if text.endswith(('.', '!', '?')) else '. '}{why}" if en_what else f"{text}。{why}"
         alts = []
         for alt in a.raw.get("alternatives") or []:
             alt_id = alt.get("activity_id")

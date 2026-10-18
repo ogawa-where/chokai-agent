@@ -25,6 +25,7 @@ from app.usecases.planning.context import (
     PlanContext,
 )
 from app.usecases.planning.dates import JST, hm, is_holiday, parse_hm
+from app.usecases.i18n import arg_text, msg_text
 from app.usecases.planning.templates import T
 
 # 体験の gating_rule_ids に無くても全体に当てる判定（§4.3 の表で対象が条件で決まるもの）
@@ -147,7 +148,13 @@ def window_season_matches(s: Date, e: Date, d: Date) -> bool:
 
 
 def season_check(act: Activity, d: Date) -> tuple[str, str | None]:
-    """期間の判定。("ok"|"typical_short"|"edge"|"out"|"unknown", 境目の文)。
+    """期間の判定。("ok"|"typical_short"|"edge"|"out"|"unknown", 境目の文)。"""
+    status, msg = season_check_msg(act, d)
+    return status, msg_text(*msg) if msg else None
+
+
+def season_check_msg(act: Activity, d: Date) -> tuple[str, tuple | None]:
+    """season_check の本体。境目の文は (辞書の key, 値) で返す（render が言語に合わせて文にする）。
 
     年度の値（日付つきの窓）が訪問日の年を覆っていればそれだけを使い、境目の扱いはしない。
     無ければ例年の窓（year=null）を使い、TYPICAL_SHORT_DAYS より長い窓の境目 ±TYPICAL_EDGE_DAYS 日は "edge"（§4.4）。
@@ -168,7 +175,7 @@ def season_check(act: Activity, d: Date) -> tuple[str, str | None]:
         return "out", None
     if not typical:
         return "unknown", None
-    edge_text = None
+    edge = None
     for w in typical:
         rng = _typical_dates(w, d)
         if rng is None or not _weekday_ok(w, d) or d.isoformat() in (w.get("exceptions") or []):
@@ -180,31 +187,23 @@ def season_check(act: Activity, d: Date) -> tuple[str, str | None]:
         if length <= TYPICAL_SHORT_DAYS:
             return "typical_short", None
         if (d - s).days < TYPICAL_EDGE_DAYS:
-            edge_text = f"例年は{s.month}月{s.day}日ごろから。今年の日程を確認してください"
+            edge = ("what.edge_from", (("m", s.month), ("d", s.day)))
             continue
         if (e - d).days < TYPICAL_EDGE_DAYS:
-            edge_text = f"例年は{e.month}月{e.day}日ごろまで。今年の日程を確認してください"
+            edge = ("what.edge_until", (("m", e.month), ("d", e.day)))
             continue
         return "ok", None
-    return ("edge", edge_text) if edge_text else ("out", None)
+    return ("edge", edge) if edge else ("out", None)
 
 
-WD_SUN0 = "日月火水木金土"  # weekdays_only（日曜=0）
-WD_MON0 = "月火水木金土日"  # closed_rule（月曜=0）
-
-
-def _days_label(days: list[int], names: str) -> str:
-    """曜日の一覧 → 「平日（月〜金）」「土日」「月・水曜」。names は 0 番目からの曜日名。"""
-    order = (lambda i: i) if names is WD_MON0 else (lambda i: (i - 1) % 7)  # 月曜から並べる
-    labels = [names[i] for i in sorted(set(days), key=order)]
-    if set(labels) == set("月火水木金"):
-        return "平日（月〜金）"
-    if set(labels) == set("土日"):
-        return "土日"
-    return "・".join(labels) + "曜"
 
 
 def season_out_text(act: Activity, d: Date) -> str | None:
+    msg = season_out_msg(act, d)
+    return msg_text(*msg) if msg else None
+
+
+def season_out_msg(act: Activity, d: Date) -> tuple | None:
     """期間の外の理由が曜日（weekdays_only）だけのとき、その文。期間そのものの外なら None。
 
     窓が訪問日を覆っているのに曜日で外れる（例: 天寿酒造は月〜金のみ・土曜に計画）。祝日は、日曜を含む
@@ -224,51 +223,67 @@ def season_out_text(act: Activity, d: Date) -> str | None:
     only = sorted({i for w in covering for i in (w.get("weekdays_only") or [])})
     if not only:
         return None
+    days = (("days", ("days", tuple(only), True)),)
     if is_holiday(d) and (d.weekday() + 1) % 7 in only:
-        return f"この体験は{_days_label(only, WD_SUN0)}のみで、祝日は実施していません"
-    return f"この体験は{_days_label(only, WD_SUN0)}のみです"
+        return "what.only_days_holiday", days
+    return "what.only_days", days
 
 
 def closed_text(act: Activity, d: Date) -> str | None:
     """休業日の理由の文（「月曜は休みです」など）。読めなければ None（定型の「この日は休業日です」）。"""
-    texts = []
+    msg = closed_msg(act, d)
+    return arg_text(msg) if msg else None
+
+
+def closed_msg(act: Activity, d: Date) -> tuple | None:
+    """closed_text の本体（("msgs", (文, ...), 区切り) の組。i18n.arg_text が言語に合わせて文にする）。"""
+    msgs = []
     for row in hours_rows(act, d):
         rule = row.get("closed_rule")
         if rule is None or not _closed_by_rule(rule, d):
             continue
-        t = _closed_rule_text(rule, d)
-        if t:
-            texts.append(t)
-    return "／".join(dict.fromkeys(texts)) or None
+        m = _closed_rule_msg(rule, d)
+        if m:
+            msgs.append(m)
+    msgs = list(dict.fromkeys(msgs))
+    return ("msgs", tuple(msgs), "closed.sep") if msgs else None
 
 
-def _closed_rule_text(rule: dict, d: Date) -> str | None:
+def _days(days, sunday_first: bool = False) -> tuple:
+    return ("days", tuple(days), sunday_first)
+
+
+def _closed_rule_msg(rule: dict, d: Date) -> tuple | None:
     wd = d.weekday()
     for r in rule.get("closed_ranges") or []:
         if _md_range_contains(_md(r["start"]), _md(r["end"]), d):
             (sm, sd), (em, ed) = _md(r["start"]), _md(r["end"])
-            return f"{sm}月{sd}日〜{em}月{ed}日は休みです" if (sm, sd) != (em, ed) else f"{sm}月{sd}日は休みです"
+            if (sm, sd) != (em, ed):
+                return ("msg", "closed.range", (("sm", sm), ("sd", sd), ("em", em), ("ed", ed)))
+            return ("msg", "closed.day", (("sm", sm), ("sd", sd)))
     for x in rule.get("extra") or []:
         if d.month in (x.get("months") or range(1, 13)):
             months = x.get("months")
-            pre = f"{'・'.join(str(m) for m in months)}月の" if months else ""
+            pre = ("msg", "closed.months", (("months", ("msgs", tuple(str(m) for m in months), "sep.list")),)) \
+                if months else ""
             if wd in (x.get("weekdays") or []):
-                return f"{pre}{_days_label(x['weekdays'], WD_MON0)}は休みです"
+                return ("msg", "closed.extra_days", (("pre", pre), ("days", _days(x["weekdays"]))))
             if x.get("holidays") and is_holiday(d):
-                return f"{pre}祝日は休みです"
+                return ("msg", "closed.extra_holidays", (("pre", pre),))
     only = rule.get("open_weekdays_only")
     if only is not None and wd not in only:
-        return f"{_days_label(only, WD_MON0)}だけの営業です" if only else None
+        return ("msg", "closed.only", (("days", _days(only)),)) if only else None
     shift = rule.get("holiday_shift") == "next_weekday"
-    note = "（祝日の場合は翌日）" if shift else ""
+    note = ("t", "closed.shift_note") if shift else ""
     if wd in (rule.get("weekdays") or []):
-        return f"{_days_label(rule['weekdays'], WD_MON0)}{note}は休みです"
+        return ("msg", "closed.weekdays", (("days", _days(rule["weekdays"])), ("note", note)))
     nth = [n for n in rule.get("nth_weekdays") or [] if n["weekday"] == wd and n["nth"] == _nth_weekday(d)]
     if nth:
-        alln = "・".join(f"第{n['nth']}{WD_MON0[n['weekday']]}曜" for n in rule.get("nth_weekdays") or [])
-        return f"{alln}{note}は休みです"
+        alln = ("msgs", tuple(("msg", "closed.nth_item", (("n", ("ord", n["nth"])), ("wd", ("wd", n["weekday"]))))
+                              for n in rule.get("nth_weekdays") or []), "sep.list")
+        return ("msg", "closed.nth", (("alln", alln), ("note", note)))
     if shift:
-        return "祝日の翌日（振替の休み）です"
+        return ("t", "closed.shifted")
     return None
 
 
@@ -667,7 +682,8 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     if act.band >= 5:
         return block(Hit(T["PLAN-STAY"], block=True))
     if act.valid_until and ctx.day > Date.fromisoformat(act.valid_until):
-        return block(Hit(T["PLAN-EXPIRED"], block=True, why=f"有効期限は{act.valid_until}です"))
+        return block(Hit(T["PLAN-EXPIRED"], block=True, why=f"有効期限は{act.valid_until}です",
+                         why_key="why.expired", why_args=(("d", act.valid_until),)))
 
     attached = attached_rules(act, ctx)
 
@@ -753,20 +769,25 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     stage_attached(5)
 
     # --- ⑥ 時間: 期間・休業日・時刻 ---
-    season, edge_text = season_check(act, ctx.day)
+    season, edge = season_check_msg(act, ctx.day)
     if season == "out":
-        wtxt = season_out_text(act, ctx.day)
+        wmsg = season_out_msg(act, ctx.day)
+        wtxt = msg_text(*wmsg) if wmsg else None
         return block(Hit(T["PLAN-SEASON"], block=True, what=wtxt,
-                         do="実施する曜日の日を選ぶか、別の体験を選んでください" if wtxt else None))
+                         do="実施する曜日の日を選ぶか、別の体験を選んでください" if wtxt else None,
+                         what_key=wmsg[0] if wmsg else None, what_args=wmsg[1] if wmsg else ()))
     if season == "unknown":
         return block(Hit(T["PLAN-SEASON-UNKNOWN"], block=True))
     if season == "edge":
-        return block(Hit(T["PLAN-SEASON-EDGE"], block=True, what=edge_text))
+        return block(Hit(T["PLAN-SEASON-EDGE"], block=True, what=msg_text(*edge), what_key=edge[0],
+                         what_args=edge[1]))
     if season == "typical_short":
         notices.append(Hit(T["PLAN-SEASON-TYPICAL"]))
     closed, unparsed = hours_check(act, ctx.day)
     if closed:
-        return block(Hit(T["PLAN-HOURS-CLOSED"], block=True, what=closed_text(act, ctx.day)))
+        cmsg = closed_msg(act, ctx.day)
+        return block(Hit(T["PLAN-HOURS-CLOSED"], block=True, what=arg_text(cmsg) if cmsg else None,
+                         what_key="what.closed" if cmsg else None, what_args=(("text", cmsg),) if cmsg else ()))
     if unparsed:
         rows = hours_rows(act, ctx.day)
         txt = "／".join(dict.fromkeys(
@@ -783,7 +804,8 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     b = act.raw.get("booking") or {}
     dl = booking_deadline(act, ctx.day)
     if dl is not None and ctx.now > dl:
-        return block(Hit(R["GATE-LEAD-1"], block=True, why=f"{R['GATE-LEAD-1'].why}（締切 {_dt_label(dl)}）"))
+        return block(Hit(R["GATE-LEAD-1"], block=True, why=f"{R['GATE-LEAD-1'].why}（締切 {_dt_label(dl)}）",
+                         why_key="why.deadline", why_args=(("d", ("dt", dl)),)))
     cap = act.raw.get("capacity") or {}
     if cap.get("max_participants") and ctx.party > int(cap["max_participants"]):
         return block(Hit(R["GATE-CAP-1"], block=True))
@@ -838,7 +860,8 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
         return block(Hit(T["PLAN-L5"], block=True))
     fcap, lcap = EFFORT_CAPS[ctx.effort]
     if act.fitness > fcap or act.difficulty > lcap:
-        return block(Hit(T["PLAN-EFFORT"], block=True, why=f"今の目安は「{EFFORT_LABELS[ctx.effort]}」です"))
+        return block(Hit(T["PLAN-EFFORT"], block=True, why=f"今の目安は「{EFFORT_LABELS[ctx.effort]}」です",
+                         why_key="why.effort_now", why_args=(("label", ("t", f"effort.{ctx.effort}")),)))
     if ctx.difficulty_cap is not None and act.difficulty > ctx.difficulty_cap:
         return block(Hit(T["PLAN-STEEP"], block=True))
     if not ctx.has_car:
@@ -865,7 +888,8 @@ def _time_placements(act: Activity, ctx: PlanContext) -> dict[tuple[int, int], l
     if not opts:
         if "GATE-DAY-3" in act.rule_ids:
             return Hit(R["GATE-DAY-3"], block=True)
-        return Hit(T["PLAN-HOURS-TIME"], block=True, what="所要時間が、プランの時間帯（出発から終了まで）に収まりません")
+        return Hit(T["PLAN-HOURS-TIME"], block=True, what=msg_text("what.duration_window"),
+                   what_key="what.duration_window")
     out: dict[tuple[int, int], list[Hit]] = {}
     first_fail: Hit | None = None
     for s, n in opts:
@@ -909,7 +933,8 @@ def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> li
         )
         if not fits:
             hrs = "、".join(f"{r['open']}〜{r['close']}" for r in rows)
-            return Hit(T["PLAN-HOURS-TIME"], block=True, why=f"営業時間は{hrs}です")
+            return Hit(T["PLAN-HOURS-TIME"], block=True, why=f"営業時間は{hrs}です", why_key="why.hours",
+                       why_args=(("hrs", ("hours", tuple((r["open"], r["close"]) for r in rows))),))
     if "GATE-DAY-3" in act.rule_ids and start > ctx.sun.dawn:
         return Hit(R["GATE-DAY-3"], block=True)
     if "GATE-DAY-5" in act.rule_ids:

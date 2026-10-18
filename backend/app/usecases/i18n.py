@@ -288,7 +288,7 @@ T: dict[str, dict[str, str]] = {
         "reason.pinned": ("固定した予定です", "Pinned by you"),
         "reason.rain": ("雨でも楽しめるので", "Enjoyable even in the rain"),
         "reason.variety": ("いつもと違うものを1つ", "Something different for a change"),
-        "reason.interest_inferred": ("{tag}に関心がありそうなので（推定）", "You seem interested in {tag} (inferred)"),
+        "reason.interest_inferred": ("{tag}に関心がありそうなので（推定）", "You may like {tag} (inferred)"),
         "reason.interest": ("{tag}がお好きとのことなので", "You said you like {tag}"),
         "reason.season": ("今が見ごろなので（{season}）", "In season now ({season})"),
         "reason.lunch": ("昼の休憩をかねて", "Doubles as a lunch break"),
@@ -309,6 +309,39 @@ T: dict[str, dict[str, str]] = {
         "free.hours": ("約{h}時間", "about {h} h"),
         "free.hours_half": ("約{h}時間半", "about {h}.5 h"),
         "free.note": ("この枠は短めです（自由時間 {free}）", "This slot is short (free time {free})"),
+        # --- 判定が組み立てた理由（gates の Hit.why_key。{rule_why} は規則の why） ---
+        "why.effort_now": ("今の目安は「{label}」です", 'Your current level is "{label}".'),
+        "why.deadline": ("{rule_why}（締切 {d}）", "{rule_why} (Deadline: {d}.)"),
+        "why.hours": ("営業時間は{hrs}です", "Opening hours: {hrs}."),
+        "why.expired": ("有効期限は{d}です", "Valid until {d}."),
+        "hours.sep": ("、", ", "),
+        # 判定が組み立てた what（期間の境目・曜日・休業日・所要時間）
+        "what.edge_from": ("例年は{m}月{d}日ごろから。今年の日程を確認してください",
+                           "Usually starts around {m}/{d}. Check this year's schedule"),
+        "what.edge_until": ("例年は{m}月{d}日ごろまで。今年の日程を確認してください",
+                            "Usually runs until around {m}/{d}. Check this year's schedule"),
+        "what.only_days": ("この体験は{days}のみです", "This experience runs on {days} only"),
+        "what.only_days_holiday": ("この体験は{days}のみで、祝日は実施していません",
+                                   "This experience runs on {days} only, not on holidays"),
+        "what.duration_window": ("所要時間が、プランの時間帯（出発から終了まで）に収まりません",
+                                 "The time needed does not fit the plan's time window (from start to end)"),
+        "closed.range": ("{sm}月{sd}日〜{em}月{ed}日は休みです", "Closed {sm}/{sd}–{em}/{ed}"),
+        "closed.day": ("{sm}月{sd}日は休みです", "Closed on {sm}/{sd}"),
+        "closed.months": ("{months}月の", " in months {months}"),
+        "closed.extra_days": ("{pre}{days}は休みです", "Closed on {days}{pre}"),
+        "closed.extra_holidays": ("{pre}祝日は休みです", "Closed on holidays{pre}"),
+        "closed.only": ("{days}だけの営業です", "Open on {days} only"),
+        "closed.weekdays": ("{days}{note}は休みです", "Closed on {days}{note}"),
+        "closed.nth": ("{alln}{note}は休みです", "Closed on the {alln}{note}"),
+        "closed.nth_item": ("第{n}{wd}曜", "{n} {wd}"),
+        "closed.shift_note": ("（祝日の場合は翌日）", " (the next day if it is a holiday)"),
+        "closed.shifted": ("祝日の翌日（振替の休み）です", "Closed the day after a holiday (substitute closing)"),
+        "closed.sep": ("／", "; "),
+        "what.closed": ("{text}", "{text}"),
+        "days.weekdays": ("平日（月〜金）", "weekdays (Mon–Fri)"),
+        "days.weekend": ("土日", "weekends"),
+        "days.list": ("{names}曜", "{names}"),
+        "hours.range": ("{open}〜{close}", "{open}–{close}"),
         # --- 直し方のチップ（§6.4） ---
         "chip.no_pets": ("ペットを連れずに", "Without pets"),
         "chip.focus": ("{tag}を中心に", "Focus on {tag}"),
@@ -336,7 +369,7 @@ T: dict[str, dict[str, str]] = {
                              'The pinned "{title}" was removed: it does not fit the current conditions'),
         "note.uncombined": ("{missing}は、この日に同じ地域で一緒に組める体験がありませんでした。"
                             "{focus}で、中心にする関心を選べます{other}",
-                            "{missing}: nothing could be combined in the same area on this date. "
+                            "Could not combine {missing} in one area on this date. "
                             "Choose which interest to focus on with {focus}{other}"),
         "note.focus_chip": ("「{chip}」", '"{chip}"'),
         "note.other_area": ("。「ほかの地域で」で地域を切り替えることもできます",
@@ -371,11 +404,11 @@ T: dict[str, dict[str, str]] = {
         "diff.wrap": ("（{parts}替えました）", "(Changed {parts})"),
         "diff.title_join": ("」「", '", "'),
         "change.not_interested": ("『興味がない』を受けて、{tag}の体験を控えめにしました",
-                                  'Got "Not interested": less {tag}'),
+                                  'Noted "Not interested": less {tag}'),
         "change.too_hard_steep": ("『きつそう』を受けて、急な道を避けて組み直しました",
-                                  'Got "Too hard": rebuilt avoiding steep paths'),
+                                  'Noted "Too hard": rebuilt avoiding steep paths'),
         "change.too_hard_effort": ("『きつそう』を受けて、体力の目安を「{effort}」にしました",
-                                   'Got "Too hard": fitness set to "{effort}"'),
+                                   'Noted "Too hard": fitness set to "{effort}"'),
         "change.removed_visited": ("行ったことがある「{title}」を外しました", 'Removed "{title}" (been there)'),
         "change.removed": ("「{title}」を外しました", 'Removed "{title}"'),
         "change.unpin": ("{slot}の固定を外しました", "Unpinned {slot}"),
@@ -394,7 +427,7 @@ T: dict[str, dict[str, str]] = {
         "change.avoid": ("{tag}の体験を外しました", "Removed {tag}"),
         "change.date": ("日付を{date}にしました", "Date set to {date}"),
         "change.pins_removed": ("。固定を外しました", ". Pins removed"),
-        "change.party": ("人数を{n}人にしました", "Party size set to {n}"),
+        "change.party": ("人数を{n}人にしました", "People set to {n}"),
         "change.youngest": ("同行者を「{v}」にしました", 'Group set to "{v}"'),
         "change.condition": ("「{word}」で組み直しました", 'Rebuilt with "{word}"'),
         "cond.has_75plus.yes": ("75歳以上の方あり", "someone aged 75+"),
@@ -421,7 +454,7 @@ T: dict[str, dict[str, str]] = {
         "err.interest": ("関心が不正です", "Invalid interest"),
         "err.action": ("操作が不正です: {kind}", "Invalid action: {kind}"),
         "err.date": ("日付を読めません: {v}", "Cannot read the date: {v}"),
-        "err.party": ("人数が不正です", "Invalid party size"),
+        "err.party": ("人数が不正です", "Invalid number of people"),
         "err.youngest": ("同行者が不正です", "Invalid group"),
         "err.effort": ("体力が不正です", "Invalid fitness level"),
         "err.key": ("項目が不正です: {item}", "Invalid item: {item}"),
@@ -460,12 +493,13 @@ T: dict[str, dict[str, str]] = {
         "answer.made": ("{day}は、{where}{mode}プランを組みました。", "For {day}, I made a {mode}plan{where}."),
         "answer.made_where": ("{area}で", " in {area}"),
         "answer.made_rain": ("雨の日版の", "rainy-day "),
-        "answer.found": ("{day}は、{found}", "For {day}: {found}"),
+        "answer.found": ("{day}は、{found}", "For {day}, {found}"),
         "answer.none_cond": ("{day}は、{cond}の条件で組める体験が見つかりませんでした。",
                              "For {day}, no experiences were found for these conditions: {cond}."),
         "answer.none": ("{day}は、条件に合う体験が見つかりませんでした。",
                         "For {day}, no experiences matched the conditions."),
-        "answer.cond_item": ("{label}「{value}」", '{label} "{value}"'),
+        "answer.cond_item": ("{label}「{value}」", "{label}: {value}"),
+        "answer.cond_sep": ("・", "; "),
         "answer.group": ("{names}は、{clause}。", "{names}: {clause}."),
         "answer.group_noreason": ("{names}を入れました。", "Added {names}."),
         "answer.group_part": ("{where}の{titles}", "{titles} in {where}"),
@@ -498,6 +532,7 @@ T: dict[str, dict[str, str]] = {
                               "Could not connect to the AI server. Please try again later."),
         "error.generic": ("エラーが発生しました。もう一度お試しください。", "An error occurred. Please try again."),
         "conv.new_title": ("新しい相談", "New conversation"),
+        "saved.title": ("{label} {name}", "{label} · {name}"),
         # --- 道順（routes。error_code ごと） ---
         "route.partial": ("一部の区間の経路を取得できませんでした", "Some route sections could not be retrieved"),
         "route.failed": ("経路を取得できませんでした", "The route could not be retrieved"),
@@ -526,6 +561,68 @@ def t(key: str, lang: str = "ja", **kw) -> str:
         logger.warning("i18n: 言語 %s が無い（%s）。日本語で出す", lang, key)
         text = entry["ja"]
     return text.format(**kw) if kw else text
+
+
+def _dt_text(dt, lang: str) -> str:
+    """締切の日時。日本語「10月4日」（日の終わり）・「10月4日16時」・「5月8日10時30分」、英語 "10/4"・"10/4 16:00"。"""
+    day_end = (dt.hour, dt.minute) == (23, 59)
+    if lang != "en":
+        if day_end:
+            return f"{dt.month}月{dt.day}日"
+        return f"{dt.month}月{dt.day}日{dt.hour}時{'' if dt.minute == 0 else f'{dt.minute}分'}"
+    return f"{dt.month}/{dt.day}" if day_end else f"{dt.month}/{dt.day} {dt.hour}:{dt.minute:02d}"
+
+
+def _days_text(days, sunday_first: bool, lang: str) -> str:
+    """曜日の一覧 → 「平日（月〜金）」「土日」「月・水曜」（英語 "weekdays (Mon–Fri)"・"weekends"・"Mon / Wed"）。"""
+    mon0 = sorted({(i - 1) % 7 if sunday_first else i for i in days})
+    if set(mon0) == {0, 1, 2, 3, 4}:
+        return t("days.weekdays", lang)
+    if set(mon0) == {5, 6}:
+        return t("days.weekend", lang)
+    names = t("sep.list", lang).join(t(f"wd.{i}", lang) for i in mon0)
+    return t("days.list", lang, names=names)
+
+
+def _ordinal(n: int, lang: str) -> str:
+    if lang != "en":
+        return str(n)
+    suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10 if n > 20 else n, "th")
+    return f"{n}{suffix}"
+
+
+def arg_text(v, lang: str = "ja"):
+    """判定が組み立てた文の値（Hit.what_args・why_args）を lang の文字列にする。
+
+    ("t", key) 辞書の語／("msg", key, args) 入れ子の文／("msgs", (msg, ...), sep_key) 文の並び／
+    ("dt", datetime) 締切の日時／("hours", ((開, 閉), ...)) 営業時間／("days", (曜日, ...), 日曜始まりか)／
+    ("ord", n) 第n／("wd", i) 曜日（月曜=0）。それ以外はそのまま。
+    """
+    if not isinstance(v, tuple) or not v:
+        return v
+    kind = v[0]
+    if kind == "t":
+        return t(v[1], lang)
+    if kind == "msg":
+        return msg_text(v[1], v[2], lang)
+    if kind == "msgs":
+        return t(v[2], lang).join(arg_text(m, lang) for m in v[1])
+    if kind == "dt":
+        return _dt_text(v[1], lang)
+    if kind == "hours":
+        return t("hours.sep", lang).join(t("hours.range", lang, open=o, close=c) for o, c in v[1])
+    if kind == "days":
+        return _days_text(v[1], v[2], lang)
+    if kind == "ord":
+        return _ordinal(v[1], lang)
+    if kind == "wd":
+        return t(f"wd.{v[1]}", lang)
+    return v
+
+
+def msg_text(key: str, args: tuple = (), lang: str = "ja", **extra) -> str:
+    """key と値の組（((名前, 値), ...)）から文を作る。値は arg_text で言語に合わせる。"""
+    return t(key, lang, **extra, **{k: arg_text(v, lang) for k, v in args})
 
 
 def norm_lang(lang: str | None) -> str:

@@ -438,7 +438,7 @@ def test_saved_title_english():
 
     p = PlanPayload(status="ok", plan_state=PlanState(), date=OCT18, area=Area(id="yuza", name="遊佐（吹浦・丸池様）"))
     assert title_of(p) == "10月18日（日） 遊佐（吹浦・丸池様）"
-    assert title_of(p, "en") == "Sun, Oct 18 Yuza (Fukura & Maruike-sama)"
+    assert title_of(p, "en") == "Sun, Oct 18 · Yuza (Fukura & Maruike-sama)"
     day = Date(2027, 5, 15)
     pe = plan(state(day, effort="normal"), NOW, fair(day), lang="en")
     assert all(x.split(" ")[0] in ("Morning", "Midday", "Afternoon") for x in slots_summary(pe.model_dump(), "en"))
@@ -465,3 +465,71 @@ def test_chat_fallbacks_from_dictionary():
     assert chat_turn.NO_GROUNDED_ANSWER_EN == tr("answer.no_grounded", "en")
     assert chat_turn.EMPTY_ANSWER_EN == tr("answer.empty", "en")
 
+
+
+# --- 修正1回目：判定が組み立てた理由も英語に（レビューの6例：10/24 × 3条件 × 晴れ・雨） ---
+
+OCT24 = Date(2026, 10, 24)
+
+
+@pytest.mark.parametrize("kw", [{}, {"effort": "easy", "party_size": 2}, {"has_car": False}], ids=str)
+@pytest.mark.parametrize("wname", ["fair", "rain"])
+def test_excluded_reasons_and_answer_have_no_japanese(kw, wname):
+    w = {"fair": fair, "rain": rain}[wname]
+    p = plan(state(OCT24, **kw), NOW, w(OCT24), lang="en")
+    for e in p.excluded:
+        assert not JA.search(e.reason.text), (e.activity_id, e.reason.text)
+    assert _no_ja(_strip_titles(plan_answer_text(p, "", D, lang="en"), p))
+
+
+def test_dynamic_why_keys_round_trip_in_japanese():
+    from datetime import datetime as DT
+
+    from app.usecases.planning.context import Hit as H
+
+    r = D.rules["GATE-LEAD-1"]
+    dl = DT(2026, 10, 10, 23, 59)
+    h = H(r, block=True, why=f"{r.why}（締切 10月10日）", why_key="why.deadline", why_args=(("d", ("dt", dl)),))
+    assert render.why_text(h) == h.why
+    en = render.why_text(h, "en")
+    assert en.startswith(r.text_en["why"]) and en.endswith("(Deadline: 10/10.)")
+    h = H(D.rules["PLAN-HOURS-TIME"] if "PLAN-HOURS-TIME" in D.rules else __import__(
+        "app.usecases.planning.templates", fromlist=["T"]).T["PLAN-HOURS-TIME"], block=True,
+          why="営業時間は9:00〜16:00、10:00〜15:00です", why_key="why.hours",
+          why_args=(("hrs", ("hours", (("9:00", "16:00"), ("10:00", "15:00")))),))
+    assert render.why_text(h) == h.why
+    assert render.why_text(h, "en") == "Opening hours: 9:00–16:00, 10:00–15:00."
+
+
+def test_effort_exclusion_reason_is_english():
+    p = plan(state(OCT24, effort="easy"), NOW, fair(OCT24), lang="en")
+    texts = [e.reason.text for e in p.excluded if e.reason.rule_id == "PLAN-EFFORT"]
+    assert all('Your current level is "Easy".' in x for x in texts)
+
+
+def test_not_found_prefix_matches_the_dictionary():
+    from app.usecases import plan_day as PD
+
+    assert tr("note.none_found", "en").startswith(PD._NOT_FOUND_EN)
+    assert tr("note.none_in_areas", "en", names="X").startswith(PD._NOT_FOUND_EN)
+
+
+def test_closed_and_season_texts_have_english_versions():
+    # 休業日・曜日・境目の文は辞書から作る：日本語は gates の文と同じ、英語に日本語が残らない
+    from datetime import timedelta
+
+    from app.usecases.i18n import arg_text, msg_text
+    from app.usecases.planning import gates
+
+    seen = 0
+    for i in range(0, 366, 3):
+        d = Date(2026, 1, 1) + timedelta(days=i)
+        for a in D.activities.values():
+            m = gates.closed_msg(a, d)
+            if m:
+                seen += 1
+                assert arg_text(m) == gates.closed_text(a, d) and not JA.search(arg_text(m, "en"))
+            for msg in (gates.season_out_msg(a, d), gates.season_check_msg(a, d)[1]):
+                if msg:
+                    assert not JA.search(msg_text(*msg, lang="en")), msg
+    assert seen

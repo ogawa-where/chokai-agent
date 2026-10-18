@@ -40,6 +40,12 @@ class Hit:
     do: str | None = None
     why: str | None = None
     link_id: str | None = None
+    # 判定が組み立てた why の、辞書の key と値（render が lang で文にする。why は同じ日本語の文）。
+    # 値は文字列か、i18n.arg_text が読む組（("t", key)・("dt", datetime)・("days", …) など）
+    why_key: str | None = None
+    why_args: tuple = ()
+    what_key: str | None = None  # 同じく what（what は日本語の文。i18n.msg_text(what_key, what_args, lang)）
+    what_args: tuple = ()
 
     @property
     def level(self) -> str:
