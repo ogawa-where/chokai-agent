@@ -1,0 +1,23 @@
+# 変更の記録
+
+詳しい設計と判断は `docs/21_stage2_design.md`（Stage 2）と `docs/superpowers/specs/`・`docs/superpowers/plans/`。
+
+## 2026-10-18 実地実験に向けた変更（21編 §21）
+
+設計書 `docs/superpowers/specs/2026-10-17-field-experiment-design.md`、計画 `docs/superpowers/plans/2026-10-17-00-index.md` の6つ。
+
+- **保存**（計画1、§21.1）：PostgreSQL（SQLAlchemy・Alembic）に利用者・セッション・会話・発話・プランの snapshot・
+  嗜好・登録したプラン・操作の記録（`events`）を保存する。`/chat` は `{conversation_id, message}` だけを受け、履歴と状態は
+  サーバが読む。ログインはサーバが発行するログイン ID だけ（パスワード・個人情報なし）
+- **登録・ログイン・関心のオンボーディング**（計画2、§21.2）：`/register`・`/login-id`・`/onboarding`・`/login` の画面
+- **プランの登録・マイプラン・元に戻す**（計画3、§21.3）：`/plans/saved`、`/my-plans` の画面、`PlanAction.kind = "undo"`
+- **出発・終了時刻と計画中の対話**（計画4、§21.4）：今日・明日は出発時刻を聞いてから組む（`need_time`）、終了は 17:00 と
+  日の入りの早い方まで。表示中のプランへの質問では組み直さない。要望＋質問には両方に応える。「別の日のプランも」で
+  新しい相談を勧める
+- **ルート検索**（計画5、§21.5）：OSRM（compose の `osrm`）、`POST /route`・`GET /route/origins`。移動時間は表示だけ
+- **英語対応**（計画6、§21.6）：判定規則 103 件・確認先 31 件の英訳（`text_en`・`label_en`）、画面とコードが作る文の
+  ja／en の辞書、`users.lang` と `PUT /auth/lang`、画面右上の JA | EN
+
+互換性：`/chat` の要求の形が変わった（履歴と `plan_state` を送らない）。`/chat`・`/plan`・`/conversations`・`/plans/saved`・
+`/route` はログイン必須。設定 `MAX_REQUEST_MESSAGES`・`PLAN_LOG_PATH` は廃止、`DATABASE_URL`・`COOKIE_SECURE`・
+`OSRM_BASE_URL`・`OSRM_TIMEOUT_S`・`OSRM_ENABLED` を追加（04編 §4）。配備の前に README「配備のチェックリスト」を見る。

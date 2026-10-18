@@ -2,6 +2,7 @@
 
 - ステータス: 確定（2026-08-03）
 - 改訂: 2026-10-17（実地実験に向けた保存の導入。登録・ログイン・会話の保存、`/chat`・`/plan` の新しい契約。21編 §21.1）
+- 改訂: 2026-10-18（プランの登録・マイプラン・元に戻す、出発・終了時刻、ルート検索、言語。21編 §21.3〜§21.6。§1 の表が全エンドポイント）
 - 前提: `03_tools_and_eval.md`（R10 LangGraph / R11 レイヤード構成）
 
 ---
@@ -12,15 +13,22 @@
 |---|---|---|
 | `POST /chat` | チャット1ターン。SSE ストリームを返す | routers/chat.py |
 | `GET /health` | 死活＋インデックス/LLM接続状態 | routers/health.py |
-| `POST /plan` | 1日プランの組み直し（チップ・外す・固定・元に戻す）。LLM なし・JSON（Stage 2。21編 §7.2） | routers/plan.py |
-| `POST /auth/register` | 登録。`{display_name}`（1〜40字）→ `{login_id, display_name}`。セッション Cookie を発行 | routers/accounts.py |
+| `POST /plan` | 1日プランの組み直し（チップ・外す・固定・戻す・元に戻す）。LLM なし・JSON（Stage 2。21編 §7.2。§2.4） | routers/plan.py |
+| `POST /auth/register` | 登録。`{display_name}`（1〜40字）→ `{login_id, display_name}`。セッション Cookie を発行。言語は `Accept-Language` の先頭が en なら `en`、ほかは `ja` | routers/accounts.py |
 | `POST /auth/login` | ログイン。`{login_id}` → `{login_id, display_name, lang}`。セッション Cookie を発行。知らない ID は 404 | routers/accounts.py |
 | `POST /auth/logout` | ログアウト。セッションを失効させ Cookie を消す → `{ok: true}`（未ログインでも 200） | routers/accounts.py |
 | `GET /auth/me` | ログイン中の利用者 → `{login_id, display_name, lang}`。未ログインは 401 | routers/accounts.py |
 | `PUT /auth/interests` | オンボーディングで選んだ関心を嗜好に保存。`{tags: [InterestTag, ...]}` → 204。知らないタグは 422 | routers/accounts.py |
+| `PUT /auth/lang` | 利用者の言語。`{lang: "ja" \| "en"}` → 204。それ以外は 422。以後に組むプラン・コードが作る文がこの言語になる（§1.2） | routers/accounts.py |
 | `POST /conversations` | 新しい会話（title「新しい相談」）を作る → 会話の詳細（下記） | routers/conversations.py |
 | `GET /conversations/latest` | 最新の会話の詳細。会話が無ければ 404 | routers/conversations.py |
 | `GET /conversations/{id}` | 会話の詳細。無い・他人の会話は 404 | routers/conversations.py |
+| `POST /plans/saved` | プランの登録。`{conversation_id, snapshot_id}` → 201 `{id}`。同じ内容が登録済みなら 200 `{id, duplicate: true}`（§2.5） | routers/saved_plans.py |
+| `GET /plans/saved` | 本人の登録したプランの一覧（新しい順） | routers/saved_plans.py |
+| `GET /plans/saved/{id}` | 登録したプラン1件（登録時の payload のまま）。他人・無い id は 404 | routers/saved_plans.py |
+| `DELETE /plans/saved/{id}` | 削除 → 204。他人・無い id は 404 | routers/saved_plans.py |
+| `POST /route` | プランの道順（OSRM）。`{conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?}` → `RoutePayload`（§2.6） | routers/route.py |
+| `GET /route/origins` | 出発点の候補（道の駅・主な施設）`[{id, label, lat, lon, kind}]`。先頭が既定（道の駅象潟） | routers/route.py |
 
 Stage 1 は `/chat`・`/health` の2つのみ。認証なし（非スコープ）、セッション管理なし。
 （2026-10-17 改訂）実地実験に向けて登録・ログインと会話の保存を入れた。`/health`・`/auth/register`・`/auth/login`・`/auth/logout`
@@ -46,6 +54,16 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 - `Secure` 属性は設定 `cookie_secure`（HTTPS で公開するときに `true`）
 - パスワードは無い。ログイン ID（登録時にサーバが発行）だけでログインする。個人情報は集めない
 - ログインが必要なエンドポイントは Cookie から利用者を引く。無い・無効・期限切れは 401
+
+### 1.2 言語（2026-10-18。21編 §21.6）
+
+- 利用者の言語 `users.lang`（`ja`／`en`）。`/auth/login`・`/auth/me` が返す。`PUT /auth/lang` で変える
+- `users.lang` に従うもの：プランの payload の文（前提の語・チップ・注記・理由・判定の注意・日付と時刻のチップ・変化の1行）、
+  プランのターンの説明文、新しい会話の題（「新しい相談」／「New conversation」）、登録したプランの題と一覧の枠の見出し、
+  `POST /route` の `error`
+- 発話の言語に従うもの：LLM の答えと、通常のターンでコードが答えに足す文（安全の注意の見出しなど）
+- 言語を変えても、保存済みの payload（表示中のプラン・登録したプラン）は組んだときの言語のまま
+- 体験名・施設名などのデータの文は英語でも日本語のまま（英語の文の中では引用符で囲む）
 
 ## 2. POST /chat
 
@@ -166,12 +184,51 @@ data: {
 応答（JSON）: { "plan": { ...PlanPayload... }, "snapshot_id": 35, "conversation_id": 12 }
 ```
 
-`action.kind`: `chip` / `remove`（`activity_id`, `reason`）/ `pin`・`unpin`（`slot`）/ `set_condition`（`key`, `value`。`start_time`・`end_time` は `"HH:MM"`・分・`"sunset"`）/ `recompute`。
+`action.kind`: `chip` / `remove`（`activity_id`, `reason`）/ `pin`・`unpin`（`slot`）/ `set_condition`（`key`, `value`。`start_time`・`end_time` は `"HH:MM"`・分・`"sunset"`）/ `recompute` / `restore`（`activity_id`。外した体験を候補に戻す）/ `undo`（会話の1つ前の snapshot から組み直す。最初の snapshot では 422。21編 §21.3）。
 ログイン必須（未ログインは 401）。状態はクライアントから受けず、サーバが会話の最新 snapshot と嗜好から合成し（§2.1 と同じ）、
 操作を適用して組み直す。成功すると新しい snapshot（trigger `plan`）・嗜好・会話の1行
 （role=user、`meta.kind == "plan_note"`、「（プランを更新しました：…）」）を保存する。
 他人の会話・存在しない `conversation_id` は 404。不正な操作は 422（何も保存しない）。
-LLM を使わない（目標 1秒以内）。フロントの nginx は `/chat`・`/plan`・`/health`・`/auth/`・`/conversations` を backend へ中継する。
+LLM を使わない（目標 1秒以内）。フロントの nginx は `/chat`・`/plan`・`/health`・`/auth/`・`/conversations`・`/plans/saved`・`/route`・`/route/` を backend へ中継する。
+
+### 2.5 プランの登録・マイプラン（2026-10-18。21編 §21.3）
+
+```
+POST   /plans/saved       { "conversation_id": 12, "snapshot_id": 35 } → 201 { "id": 7 } ／ 登録済みなら 200 { "id": 7, "duplicate": true }
+GET    /plans/saved       → [ { "id": 7, "title": "10月18日（日） 象潟・中島台", "saved_at": "...", "date": "2026-10-18",
+                               "area": {"id": "...", "name": "..."} | null, "slots_summary": ["午後 元滝伏流水 散策、…"] } ]
+GET    /plans/saved/{id}  → { "id", "title", "saved_at", "conversation_id", "snapshot_id", "payload": { ...PlanPayload... } }
+DELETE /plans/saved/{id}  → 204
+```
+
+- ログイン必須。本人のものだけ（他人・無い id は 404）。snapshot が本人の会話のものでなければ 404、登録できない payload
+  （`status` が `ok` でない等）は 422
+- 二重登録は内容のハッシュ（日付・枠の体験 ID の並び・開始〜終了）で判定する。削除したものは再登録できる
+- `title` と `slots_summary` の枠の見出しは利用者の言語（`title` は登録時に決まる）
+- 詳細の `payload` は登録時の snapshot のまま（再計算しない）。`conversation_id`・`snapshot_id` は詳細から `POST /route` を呼ぶため
+
+### 2.6 ルート検索（2026-10-18。21編 §21.5）
+
+```
+POST /route  { "conversation_id": 12, "snapshot_id": 35,
+               "origin": {"lat": 39.21, "lon": 139.90} | null,     // 省略時は道順を体験どうしだけ
+               "origin_mode": "here" | "tap" | "station" | null,   // events に残すだけ
+               "origin_ref": "ORG-0001" | null }                    // station のときの候補の id（64字まで）
+→ { "legs": [ { "from_no": 0, "to_no": 1, "geometry": {GeoJSON LineString}, "distance_m": 9800, "duration_s": 1020 }, ... ],
+    "origin": {"lat": ..., "lon": ...} | null,
+    "error": "…" | null,
+    "error_code": "origin_far" | "stop_far" | "partial" | "failed" | "disabled" | "unroutable" | null }
+GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむの丘」", "lat": ..., "lon": ..., "kind": "michinoeki" }, ... ]
+```
+
+- ログイン必須。点は本人の会話の snapshot のプランからだけ取る（任意の点は受けない）。会話が他人のもの・snapshot がその
+  会話のものでなければ 404。座標の範囲外・NaN は 422
+- OSRM が取れなくても 200。取れなかった区間は `legs` に入れず、`error`（利用者の言語の1行）と `error_code` に書く。
+  `origin_far`：出発点が道路から 1,000 m より遠い（区間をすべて出さない）、`stop_far`：体験の地点が道路から 300 m より遠い
+  （その区間だけ出さない）、`partial`：一部の区間が取れなかった、`failed`：1区間も取れなかった、`disabled`：`OSRM_ENABLED=false`、
+  `unroutable`：道でつながらない・このプランは道順を出せない。画面は `error_code` を辞書で引き、知らない code はサーバの文を出す
+- 100 m 未満の2点は同じ場所として区間を作らない。移動時間は表示だけで、プランの計算には使わない
+- 呼び出しは区間ごとに並行、各 `OSRM_TIMEOUT_S`（既定 5 秒）
 
 ### 2.3 途中切断
 
@@ -212,7 +269,11 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 | `MAX_REQUEST_CHARS` | `30000` | `/chat` の `message` の字数上限（§2.1。超えると 413） |
 | `DATABASE_URL` | `postgresql+asyncpg://chokai:chokai@localhost:5433/chokai` | 保存先の PostgreSQL（compose 内の backend は `postgres:5432` に向ける） |
 | `DB_ECHO` | `false` | SQL をログに出す（開発用） |
-| `COOKIE_SECURE` | `false` | セッション Cookie の `Secure` 属性（§1.1）。HTTPS で公開するときに `true` |
+| `COOKIE_SECURE` | `false` | セッション Cookie の `Secure` 属性（§1.1）。HTTPS で公開するときに `true`（README「配備のチェックリスト」） |
+| `OSRM_BASE_URL` | `http://localhost:5000` | ルート検索の OSRM（compose 内の backend は `http://osrm:5000`） |
+| `OSRM_TIMEOUT_S` | `5` | OSRM への1回の問い合わせのタイムアウト（秒） |
+| `OSRM_ENABLED` | `true` | `false` で問い合わせず `error_code: "disabled"` を返す（OSRM を立てない開発・評価用） |
+| `JMA_ENABLED` / `JMA_TIMEOUT_S` | `true` / `5` | 気象庁の予報の取得（`false` で天気「不明」として計画する） |
 
 （2026-10-17）`MAX_REQUEST_MESSAGES`（履歴の件数上限）と `PLAN_LOG_PATH`（G1 の JSONL）は廃止した。
 履歴はサーバ側で切り詰め（§2.1）、G1 の記録は DB の `events` 表に置き換えた（21編 §21.1）。
