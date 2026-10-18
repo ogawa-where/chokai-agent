@@ -438,6 +438,7 @@ def build_graph(
         return {"messages": out, "forced": True}
 
     async def run_tools(state: TurnState, config: RunnableConfig) -> dict:
+        """対話試験 2026-10-19（L2-JA-PREF-002）：同じバッチの重複と plan_day の多重実行を防ぐ。"""
         last = state["messages"][-1]
         ctx = ToolContext(
             settings=settings,
@@ -453,8 +454,28 @@ def build_graph(
         post_plan_searches = state.get("post_plan_searches", 0)
         fact = asks_fact_beyond_plan(getattr(ctx.plan_turn, "user_text", "") or "")
         out_by_id: dict[int, BaseMessage] = {}
+        seen_calls: set[tuple[str, str]] = set()
+        plan_seen = False
+        calls = []
+        for idx, call in enumerate(last.tool_calls):
+            key = (call["name"], json.dumps(call["args"], sort_keys=True,
+                                            ensure_ascii=False, separators=(",", ":")))
+            reason = None
+            if call["name"] == "plan_day" and plan_seen:
+                reason = "同じターンで plan_day は1回だけ"
+            elif key in seen_calls:
+                reason = "同じバッチの重複呼び出しは省略しました"
+            if reason is not None:
+                out_by_id[idx] = ToolMessage(
+                    content=reason, tool_call_id=call["id"], name=call["name"])
+                continue
+            seen_calls.add(key)
+            plan_seen = plan_seen or call["name"] == "plan_day"
+            calls.append((idx, call))
+        if out_by_id:
+            logger.debug("同じバッチのツール呼び出しを %d 件省略", len(out_by_id))
         # plan_day を同じ生成の検索より先に実行する（plan イベントを先に出す。21編 §7.1）
-        calls = sorted(enumerate(last.tool_calls), key=lambda ic: ic[1]["name"] != "plan_day")
+        calls.sort(key=lambda ic: ic[1]["name"] != "plan_day")
         with use_tool_context(ctx):
             for idx, call in calls:
                 if planning and call["name"] in SEARCH_TOOL_NAMES:
@@ -473,7 +494,6 @@ def build_graph(
                             tool_call_id=call["id"], name=call["name"])
                         continue
                     post_plan_searches += 1
-                ctx.tool_call_count += 1  # 2回目以降は top_k を縮小（03編 §3）
                 tool = tools_by_name.get(call["name"])
                 if tool is None:
                     out_by_id[idx] = ToolMessage(
@@ -490,6 +510,7 @@ def build_graph(
                     out_by_id[idx] = ToolMessage(content='{"skipped": true}', tool_call_id=call["id"],
                                                         name=call["name"])
                     continue
+                ctx.tool_call_count += 1  # 実行分だけ数える。2回目以降は top_k を縮小（03編 §3）
                 failures = len(ctx.errors)
                 try:
                     message = await tool.ainvoke(call, config)

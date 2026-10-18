@@ -35,6 +35,38 @@ def shown(st) -> PlanPayload:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("second_args", [{}, {"date_text": "10月25日"}])
+async def test_plan_day_batch_runs_only_first_call(store, second_args):
+    """対話試験 2026-10-19（L2-JA-PREF-002）：同一・別引数でも plan_day はバッチで1回。"""
+    step = {"tool_calls": [
+        {"name": "plan_day", "id": "p1", "args": {}},
+        {"name": "plan_day", "id": "p2", "args": second_args},
+    ]}
+    llm = ScriptedChatModel(script=[step, {"content": ANSWER}])
+    events = await collect(messages=[{"role": "user", "content": "丸池様の駐車場は？"}],
+                           llm=llm, store=store, plan_turn=turn())
+    assert len(only(events, "plan")) == 1
+    assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day"]
+    assert only(events, "done")[0]["tool_calls"] == 1
+    replies = [m for m in llm.seen_messages[1] if getattr(m, "tool_call_id", None)]
+    assert [m.tool_call_id for m in replies] == ["p1", "p2"]
+    assert replies[1].content == "同じターンで plan_day は1回だけ"
+
+
+@pytest.mark.asyncio
+async def test_search_and_plan_day_batch_both_run(store):
+    """対話試験 2026-10-19（L2-JA-PREF-002）：異なるツールの併用は従来どおり。"""
+    step = {"tool_calls": [*SEARCH_STEP["tool_calls"], *PLAN_STEP["tool_calls"]]}
+    llm = ScriptedChatModel(script=[step, {"content": ANSWER}])
+    events = await collect(
+        messages=[{"role": "user", "content": MSG + "。丸池様の駐車場は？"}],
+        llm=llm, store=store, plan_turn=turn())
+    assert [e["tool"] for e in only(events, "tool_start")] == ["plan_day", "search_knowledge"]
+    assert len(only(events, "plan")) == 1
+    assert only(events, "done")[0]["tool_calls"] == 2
+
+
+@pytest.mark.asyncio
 async def test_plan_event_comes_before_tool_end_and_tokens(store):
     t = turn()
     llm = ScriptedChatModel(script=[PLAN_STEP, {"content": "カードの注意をご確認ください。よい1日を。"}])
