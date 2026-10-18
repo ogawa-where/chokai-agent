@@ -28,6 +28,7 @@ from app.crud.models import (
 )
 from app.crud.repos import (
     ConversationRow,
+    EventRow,
     MessageRow,
     SavedPlanRow,
     SessionRow,
@@ -306,3 +307,36 @@ class PgRepos:
                     user_id=user_id, conversation_id=conversation_id, kind=kind, data=data
                 )
             )
+
+    async def list_users(
+        self, since: datetime | None, until: datetime | None, login_ids: list[str] | None
+    ) -> list[UserRow]:
+        """作成日時 since 以上 until 未満・ログインIDで絞り、作成日時昇順（設計書 2026-10-18 §3.3）。"""
+        stmt = select(_users)
+        if since is not None:
+            stmt = stmt.where(_users.c.created_at >= since)
+        if until is not None:
+            stmt = stmt.where(_users.c.created_at < until)
+        if login_ids is not None:
+            stmt = stmt.where(_users.c.login_id.in_(login_ids))
+        return await self._all(stmt.order_by(_users.c.created_at, _users.c.id), UserRow)
+
+    async def list_events(self, user_id: int) -> list[EventRow]:
+        """利用者のイベントを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        stmt = select(_events).where(_events.c.user_id == user_id).order_by(_events.c.id)
+        return await self._all(stmt, EventRow)
+
+    async def list_user_snapshots(self, user_id: int) -> list[SnapshotRow]:
+        """利用者の全会話のスナップショットを id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        stmt = (
+            select(_snapshots)
+            .join(_convs, _snapshots.c.conversation_id == _convs.c.id)
+            .where(_convs.c.user_id == user_id)
+            .order_by(_snapshots.c.id)
+        )
+        return await self._all(stmt, SnapshotRow)
+
+    async def list_user_saved(self, user_id: int) -> list[SavedPlanRow]:
+        """利用者の登録を削除済みも含め id 昇順で返す（設計書 2026-10-18 §3.3）。"""
+        stmt = select(_saved).where(_saved.c.user_id == user_id).order_by(_saved.c.id)
+        return await self._all(stmt, SavedPlanRow)
