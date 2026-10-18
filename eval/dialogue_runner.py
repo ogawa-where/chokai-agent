@@ -19,6 +19,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -87,6 +88,7 @@ async def run_case(client, repos, case, run, timeout=120):
                why=case.get('why', ''), today=today, turns=[])
     response = await asyncio.wait_for(client.post('/auth/register', json={'display_name': case['id']}), timeout)
     response.raise_for_status()
+    login_id = response.json()['login_id']
     (await asyncio.wait_for(client.put('/auth/lang', json={'lang': case.get('lang', 'ja')}), timeout)).raise_for_status()
     interests = case.get('profile', {}).get('interests', [])
     if interests:
@@ -98,13 +100,59 @@ async def run_case(client, repos, case, run, timeout=120):
     for turn in case.get('turns', []):
         offset = len(repos._events)
         try:
-            if 'say' in turn:
+            op = turn.get('op')
+            if op == 'say_concurrent':
+                # Two sending threads submit onto the ASGI application's owning loop:
+                # the shared asyncio limiter must not run on separate event loops.
+                loop = asyncio.get_running_loop()
+                barrier = threading.Barrier(2)
+                chat_payload = {'message': turn['say'], 'conversation_id': conversation_id}
+                def send():
+                    barrier.wait(timeout=timeout)
+                    future = asyncio.run_coroutine_threadsafe(stream_chat(client, chat_payload), loop)
+                    try:
+                        return future.result(timeout=timeout)
+                    except BaseException:
+                        future.cancel()
+                        raise
+                results = await asyncio.wait_for(asyncio.gather(
+                    asyncio.to_thread(send), asyncio.to_thread(send)), timeout)
+                response, events = next((r for r in results if r[0].status_code == 200), results[0])
+                conversation_id = int(response.headers.get('X-Conversation-Id', conversation_id or 0)) or None
+                record = normalize(response.status_code, events, previous)
+                record['statuses'] = [r.status_code for r, _ in results]
+                record['concurrent'] = [dict(status=r.status_code, events=e) for r, e in results]
+            elif op:
+                if op == 'save_plan':
+                    response = await asyncio.wait_for(client.post('/plans/saved', json={
+                        'conversation_id': conversation_id, 'snapshot_id': (previous or {}).get('snapshot_id')}), timeout)
+                elif op == 'list_saved':
+                    response = await asyncio.wait_for(client.get('/plans/saved'), timeout)
+                elif op == 'relogin':
+                    (await asyncio.wait_for(client.post('/auth/logout'), timeout)).raise_for_status()
+                    (await asyncio.wait_for(client.post('/auth/login', json={'login_id': login_id}), timeout)).raise_for_status()
+                    response = await asyncio.wait_for(client.get('/conversations/latest'), timeout)
+                elif op == 'new_conversation':
+                    response = await asyncio.wait_for(client.post('/conversations'), timeout)
+                else:
+                    raise ValueError(f'unknown operation {op}')
+                record = normalize(response.status_code, [], previous)
+                record['body'] = response.json()
+                if response.is_success:
+                    if op == 'list_saved':
+                        record['saved_count'] = len(record['body'])
+                    elif op in ('relogin', 'new_conversation'):
+                        conversation_id = record['body']['conversation']['id']
+                        record.update(plan=record['body'].get('plan'), snapshot_id=record['body'].get('snapshot_id'))
+                        if op == 'new_conversation':
+                            prev_ref = None
+            elif 'say' in turn:
                 response, events = await asyncio.wait_for(
                     stream_chat(client, {'message': turn['say'], 'conversation_id': conversation_id}), timeout)
                 conversation_id = int(response.headers.get('X-Conversation-Id', conversation_id or 0)) or None
                 record = normalize(response.status_code, events, previous)
             else:
-                action = resolve_refs(turn['act'], previous, prev_ref)
+                action = resolve_refs(turn['act'], previous, prev_ref, today=today, activity_tags=activity_tags)
                 if isinstance(turn['act'].get('activity_id'), str) and turn['act']['activity_id'].startswith('$'):
                     prev_ref = action['activity_id']
                 response = await asyncio.wait_for(
@@ -118,6 +166,8 @@ async def run_case(client, repos, case, run, timeout=120):
         if 'say' in turn and record['status'] == 200 and record['done'] is None and not record.get('error'):
             record['error'] = 'SSE の done がありません'
         record['verdicts'] = evaluate(turn.get('expect', {}), record, today=today)
+        if any(e['event'] == 'error' for r in record.get('concurrent', []) for e in r['events']):
+            record['error'] = 'concurrent SSE error'
         if record.get('error') or any(e['event'] == 'error' for e in record['events']):
             record['verdicts'].append(dict(predicate='transport', passed=False, reason=record.get('error', 'SSE error')))
         record['passed'] = all(v['passed'] for v in record['verdicts'])
