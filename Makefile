@@ -4,7 +4,10 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-COMPOSE := docker compose
+# PROD=1 で公開用の上書き（compose.prod.yaml）を重ねる。make up PROD=1 など
+PROD ?=
+COMPOSE_FILES := -f compose.yaml $(if $(PROD),-f compose.prod.yaml,)
+COMPOSE := docker compose $(COMPOSE_FILES)
 # up --wait の上限（秒）。インデックスキャッシュが無い初回は構築に約18分かかる
 WAIT_TIMEOUT ?= 1200
 # ホストの HF キャッシュ（vLLM のモデル・ruri・bge を再ダウンロードしないため）
@@ -38,6 +41,7 @@ help: ## ターゲット一覧を表示する
 		| awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  例: make up / make logs-backend / make eval RUN=v8"
+	@echo "  PROD=1 を付けると公開用の上書き（compose.prod.yaml）を重ねる（例: make up PROD=1）"
 	@echo "  手動起動（venv 直叩き）は docs/08_eval_report.md §7"
 
 # --- Docker 一括起動 -------------------------------------------------------
@@ -121,6 +125,19 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 			'http://osrm:5000/nearest/v1/driving/139.9,39.1' 2>/dev/null | grep -q '"code":"Ok"'; then echo "OK"; \
 		elif [ ! -f $(OSRM_DIR)/tohoku-latest.osrm.mldgr ]; then echo "WARN 未構築（make osrm-build。ルートは任意機能）"; \
 		else echo "WARN 未起動（docker compose up -d osrm。ルートは任意機能）"; fi
+	@$(if $(PROD),\
+		printf '  %-52s ' "COOKIE_SECURE (backend の環境変数)"; \
+		if [ "$$($(COMPOSE) exec -T backend sh -c 'echo $$COOKIE_SECURE' 2>/dev/null | tr -d '\r')" = "true" ]; then echo "OK"; \
+		else echo "NG  make restart PROD=1"; fi; \
+		printf '  %-52s ' "frontend 5173 の束縛"; \
+		if ss -ltnH 2>/dev/null | awk '{print $$4}' | grep -qE '^127\.0\.0\.1:5173$$' \
+			&& ! ss -ltnH 2>/dev/null | awk '{print $$4}' | grep -qE '^(\*|0\.0\.0\.0|\[::\]):5173$$'; then echo "OK  (127.0.0.1 のみ)"; \
+		else echo "NG  0.0.0.0 で待ち受けている（compose.prod.yaml が効いていない）"; fi; \
+		printf '  %-52s ' "/health（127.0.0.1:8100）"; \
+		if ! command -v curl >/dev/null 2>&1; then echo "SKIP  ホストに curl が無い"; \
+		elif curl -fsS --max-time 5 http://127.0.0.1:8100/health >/dev/null 2>&1; then echo "OK"; \
+		else echo "NG  応答が無い（make ps / make logs-backend）"; fi,\
+		:)
 	@echo "==> 診断おわり（NG が無ければ make up）"
 
 osrm-build: ## ルート検索用に東北の道路網を取得・前処理する（data/osrm/。済んだ段は飛ばす。FORCE=1 で全部やり直す）

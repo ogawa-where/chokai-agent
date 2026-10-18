@@ -98,10 +98,43 @@ make doctor          # 「osrm (/nearest …)」の行が OK
 
 実地実験（参加者のスマホから使う）の前に確かめること。TLS はアプリに入れず、配備の設定で用意します（21編 §21.5・§21.6）。
 
-1. **HTTPS のリバースプロキシ**を frontend（nginx、コンテナの 80 番）の前に置く（Caddy、または証明書を入れた nginx）。
-   参加者のブラウザが開くのは HTTPS の URL だけにする
-2. backend の環境変数に **`COOKIE_SECURE=true`**（セッション Cookie に `Secure` を付ける。HTTP のままだとログインが保たれない）。
-   `false` のまま起動すると backend のログに警告が出る
+1. **`make up PROD=1`** で起動する（`compose.prod.yaml`：backend は `COOKIE_SECURE=true`、frontend は `127.0.0.1:5173` だけで待ち受ける）。
+   `COOKIE_SECURE` が `false` のままだと HTTP でログインが保たれず、backend のログに警告が出る。`make doctor PROD=1` で確かめる
+2. **外側 nginx は HTTPS で待ち受け、`http://127.0.0.1:5173` へ中継**する。参加者のブラウザが開くのは HTTPS の URL だけにする（見本は下）
+
+外側 nginx の見本（`example.jp` は実際のホスト名に替える）：
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name example.jp;              # 実際のホスト名
+    ssl_certificate     /etc/letsencrypt/live/example.jp/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.jp/privkey.pem;
+    client_max_body_size 1m;
+
+    location / {
+        proxy_pass http://127.0.0.1:5173;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # /chat は SSE（frontend/nginx.conf と同じ値。ここでバッファすると token がまとまって届く）
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_request_buffering off;
+        gzip off;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+        send_timeout 600s;
+    }
+}
+server { listen 80; server_name example.jp; return 301 https://$host$request_uri; }
+```
+
+`frontend/nginx.conf` の `/chat` と同じ設定一式。外側で短い `proxy_read_timeout` を入れると長い生成が切れる。
+
 3. **現在地（「現在地から」）は安全な origin（HTTPS か localhost）でしか取れない**。HTTP で開くと地図のタップに切り替わる
 4. **`make osrm-build` を `make up` より先に**済ませる（前処理の無いまま `osrm` を起動すると再起動を繰り返し、`up --wait` が失敗する）
 5. **`data/osrm/` の所有者**を make を動かす利用者にしておく（`make osrm-build` のコンテナはその uid・gid で書く。
