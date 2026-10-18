@@ -72,6 +72,26 @@ def test_grep_english_apon_alias_finds_actual_hours(corpus_grep_store, pattern):
                and "6:00〜21:30" in m["line"] for m in out["matches"])
 
 
+@pytest.mark.parametrize("pattern", ["アポン西浜", "あぽん西浜"])
+def test_grep_kana_apon_finds_actual_hours(corpus_grep_store, pattern):
+    out = run_grep(ToolContext(store=corpus_grep_store), pattern=pattern, max_matches=20)
+    assert any(m["doc"].startswith("08") and "あぽん西浜" in m["line"]
+               and "6:00〜21:30" in m["line"] for m in out["matches"])
+    if pattern == "アポン西浜":
+        assert out["expanded_from"]["展開"] == "あぽん西浜"
+    else:
+        assert out["expanded_from"] is None
+
+
+def test_grep_non_alias_katakana_is_literal(corpus_grep_store):
+    pattern = "サウナ"
+    assert corpus_grep_store._expand_aliases(pattern) is None
+    out = run_grep(ToolContext(store=corpus_grep_store), pattern=pattern, max_matches=20)
+    assert out["expanded_from"] is None
+    assert out["matches"]
+    assert all(pattern in m["line"] for m in out["matches"])
+
+
 @pytest.mark.parametrize("pattern, canonical", [
     ("Hokodate", "鉾立"),
     ("hokodate", "鉾立"),
