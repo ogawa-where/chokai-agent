@@ -1,0 +1,10 @@
+# 公開（HTTPS の外側 nginx の後ろ）で使う上書き。設計書 2026-10-18 配備 §4
+# 使い方: make up PROD=1  （= docker compose -f compose.yaml -f compose.prod.yaml up …）
+services:
+  backend:
+    environment:
+      COOKIE_SECURE: "true"
+  frontend:
+    # !override で compose.yaml の "5173:80"（全インターフェース）を置き換える（追加にしない）
+    ports: !override
+      - "127.0.0.1:5173:80"
