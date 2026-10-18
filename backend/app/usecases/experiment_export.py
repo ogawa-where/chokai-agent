@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from app.crud.repos import (
@@ -42,8 +42,12 @@ class ParticipantData:
 
 
 def fmt_jst(d: datetime | None) -> str:
-    """日時を JST の秒までに整える（設計書 2026-10-18 §3.2）。"""
-    return d.astimezone(JST).strftime('%Y-%m-%d %H:%M:%S') if d is not None else ''
+    """タイムゾーンなしの日時は UTC とみなし、JST の秒までに整える（設計書 2026-10-18 §3.2）。"""
+    if d is None:
+        return ''
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    return d.astimezone(JST).strftime('%Y-%m-%d %H:%M:%S')
 
 
 def participant_columns(with_names: bool = False) -> tuple[str, ...]:
