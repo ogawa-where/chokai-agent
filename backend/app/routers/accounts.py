@@ -5,20 +5,16 @@ docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1。パスワ�
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import SESSION_COOKIE, current_user, utcnow
-from app.schemas.accounts import LoginRequest, MeResponse, RegisterRequest, RegisterResponse
+from app.schemas.accounts import LangRequest, LoginRequest, MeResponse, RegisterRequest, RegisterResponse
 from app.schemas.plan import InterestTag
 from app.usecases import accounts
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-# 登録時の言語。会話の言語は会話ごとに判定するので、ここでは既定の日本語で始める
-DEFAULT_LANG = "ja"
-
 
 def _set_session_cookie(response: Response, token: str) -> None:
     response.set_cookie(
@@ -33,8 +29,11 @@ def _set_session_cookie(response: Response, token: str) -> None:
 
 
 @router.post("/register", response_model=RegisterResponse)
-async def register(payload: RegisterRequest, response: Response) -> RegisterResponse:
-    user, token = await accounts.register(get_repos(), payload.display_name, DEFAULT_LANG, utcnow())
+async def register(payload: RegisterRequest, response: Response,
+                   accept_language: str | None = Header(default=None)) -> RegisterResponse:
+    """登録。言語は Accept-Language の先頭のタグが en なら en、それ以外は ja（設計書 2026-10-17 §7）。"""
+    lang = accounts.lang_from_accept_language(accept_language)
+    user, token = await accounts.register(get_repos(), payload.display_name, lang, utcnow())
     _set_session_cookie(response, token)
     return RegisterResponse(login_id=user.login_id, display_name=user.display_name)
 
@@ -72,4 +71,11 @@ async def put_interests(tags: list[InterestTag] = Body(embed=True),
     本文は {tags: list[InterestTag]}。知らないタグは 422。
     """
     await accounts.set_onboarding_interests(get_repos(), user.id, list(tags))
+    return Response(status_code=204)
+
+
+@router.put("/lang", status_code=204)
+async def put_lang(payload: LangRequest, user: accounts.UserRow = Depends(current_user)) -> Response:
+    """利用者の言語を変える（設計書 2026-10-17 §7）。本文は {lang: "ja"|"en"}。それ以外は 422。ログイン必須。"""
+    await accounts.set_lang(get_repos(), user.id, payload.lang)
     return Response(status_code=204)

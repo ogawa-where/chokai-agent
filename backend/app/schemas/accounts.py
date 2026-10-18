@@ -4,6 +4,8 @@
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -24,3 +26,9 @@ class MeResponse(BaseModel):
     login_id: str
     display_name: str
     lang: str
+
+
+class LangRequest(BaseModel):
+    """PUT /auth/lang の本文。コードが書く文（プラン・注記・見出し）の言語（設計書 2026-10-17 §7）。"""
+
+    lang: Literal["ja", "en"]

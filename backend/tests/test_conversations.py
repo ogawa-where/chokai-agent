@@ -51,7 +51,7 @@ def fixed_build_plan(monkeypatch):
     data = get_planning_data()
 
     async def fake_build_plan(st, action=None, *, now=None, settings=None, lang="ja"):
-        return attach_dismissed(plan(st, NOW, fair(DAY), action, data=data), data)
+        return attach_dismissed(plan(st, NOW, fair(DAY), action, data=data, lang=lang), data, lang)
 
     monkeypatch.setattr(conversations, "build_plan", fake_build_plan)
 
@@ -606,3 +606,183 @@ async def test_prepare_turn_ignores_a_snapshot_payload_it_cannot_read(repos):
     prep = await conversations.prepare_turn(repos, user, conv.id, "こんにちは", T0)
     assert prep.plan_payload is None
     assert prep.messages[-1].content == "こんにちは"
+
+
+
+# --- 利用者の言語（計画6 Task 4。設計書 2026-10-17 §7） -------------------------------------
+# users.lang はプラン・注記・見出し・道順の誤り・登録名などコードが書く文の言語。LLM の答えは発話の言語のまま。
+
+import re  # noqa: E402
+
+from app.core.settings import Settings  # noqa: E402
+from app.routers import route as route_router  # noqa: E402
+from tests.test_chat_plan import MSG, PLAN_STEP  # noqa: E402
+from tests.test_chat_turn import ANSWER, SEARCH_STEP, ScriptedChatModel, store  # noqa: E402,F401
+
+JA_CHARS = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
+EN_HEADERS = {"Accept-Language": "en-US,en;q=0.9"}
+
+
+def _no_ja(s: str, titles=()) -> bool:
+    for title in sorted(titles, key=len, reverse=True):
+        s = s.replace(title, "")
+    return not JA_CHARS.search(re.sub(r'"[^"]*"', "", s))
+
+
+def _register_en(client, name: str = "Haruka") -> dict:
+    res = client.post("/auth/register", json={"display_name": name}, headers=EN_HEADERS)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+@pytest.mark.parametrize("header,lang", [
+    ("en-US,en;q=0.9", "en"), ("en", "en"), ("EN-gb", "en"), ("ja-JP", "ja"), ("ja,en;q=0.8", "ja"),
+    ("fr-FR,en;q=0.5", "ja"), (None, "ja"), ("", "ja"),
+])
+def test_register_lang_follows_the_first_accept_language_tag(client, header, lang):
+    headers = {"Accept-Language": header} if header is not None else {}
+    assert client.post("/auth/register", json={"display_name": "x"}, headers=headers).status_code == 200
+    assert client.get("/auth/me").json()["lang"] == lang
+
+
+def test_put_lang_switches_and_validates(client, repos):
+    assert client.put("/auth/lang", json={"lang": "en"}).status_code == 401
+    _register(client)
+    assert client.get("/auth/me").json()["lang"] == "ja"
+    res = client.put("/auth/lang", json={"lang": "en"})
+    assert res.status_code == 204 and res.content == b""
+    assert client.get("/auth/me").json()["lang"] == "en"
+    for bad in ("fr", "", "EN", None):
+        assert client.put("/auth/lang", json={"lang": bad}).status_code == 422
+    assert client.put("/auth/lang", json={}).status_code == 422
+    assert client.get("/auth/me").json()["lang"] == "en"
+    assert client.put("/auth/lang", json={"lang": "ja"}).status_code == 204
+    assert client.get("/auth/me").json()["lang"] == "ja"
+
+
+@pytest.mark.asyncio
+async def test_set_lang_usecase(repos):
+    user = await _user(repos)
+    await accounts.set_lang(repos, user.id, "en")
+    assert (await repos.get_user(user.id)).lang == "en"
+
+
+def test_plan_payload_and_note_follow_user_lang(client, repos, scripted):
+    """users.lang=en → /plan の前提・チップ・注記・変化の1行と、会話に残す1行が英語（Review Focus 1）。"""
+    _register(client)
+    assert client.put("/auth/lang", json={"lang": "en"}).status_code == 204
+    conv_id = _chat_with_plan(client, scripted)
+    res = client.post("/plan", json={"conversation_id": conv_id,
+                                     "action": {"kind": "chip", "chip_id": "more:water"}})
+    assert res.status_code == 200, res.text
+    p = res.json()["plan"]
+    titles = {s["title"] for s in p["slots"] if s["activity_id"]} | {e["title"] for e in p["excluded"]}
+    by = {a["key"]: a for a in p["assumptions"]}
+    assert by["visit_date"]["label"] == "Date" and by["visit_date"]["value_label"] == "Sun, Oct 18"
+    assert by["weather"]["label"] == "Weather" and by["weather"]["value_label"] == "Sunny (rain 10%)"
+    assert all(_no_ja(a["label"]) and _no_ja(a["value_label"]) for a in p["assumptions"])
+    assert p["chips"] and all(_no_ja(c["label"]) for c in p["chips"])
+    assert p["notes"] and all(_no_ja(n) for n in p["notes"])
+    assert p["change_note"] and _no_ja(p["change_note"])
+    for s in p["slots"]:
+        assert s["reason"] is None or _no_ja(s["reason"]["text"], titles)
+    notes = [m for m in asyncio_run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
+    assert [n.content for n in notes] == [f"(Plan updated: {p['change_note']})"]
+
+
+def test_plan_stays_japanese_for_a_japanese_user(client, repos, scripted):
+    _register(client)
+    conv_id = _chat_with_plan(client, scripted)
+    p = client.post("/plan", json={"conversation_id": conv_id,
+                                   "action": {"kind": "chip", "chip_id": "more:water"}}).json()["plan"]
+    by = {a["key"]: a for a in p["assumptions"]}
+    assert by["visit_date"]["label"] == "日付" and by["weather"]["value_label"] == "晴れ（降水確率10%）"
+
+
+@pytest.fixture
+def real_chat(monkeypatch, store):  # noqa: F811
+    """router から本物の stream_chat_turn を通す（LLM はフェイク、時刻・天気は固定）。router が渡す PlanTurn を見る。"""
+    from app.usecases import chat_turn
+
+    box: dict = {"llm": None, "turns": []}
+    real = chat_turn.stream_chat_turn
+
+    def wrapped(messages, **kw):
+        turn = kw.pop("plan_turn", None)
+        assert turn is not None, "router は利用者の言語を PlanTurn で渡す"
+        turn.now, turn.weather = NOW, fair(DAY)
+        box["turns"].append(turn)
+        return real(messages, llm=box["llm"], store=store, plan_turn=turn, **kw)
+
+    monkeypatch.setattr(chat_router, "stream_chat_turn", wrapped)
+    return box
+
+
+def _texts(events) -> str:
+    out = ""
+    for name, data in events:
+        if name == "token":
+            out += data["text"]
+        elif name == "answer_replace":
+            out = data["text"]
+    return out
+
+
+def test_chat_plan_text_follows_user_lang_but_llm_answer_follows_the_utterance(client, repos, real_chat):
+    """Review Focus 1：en の利用者が日本語で話すと、プランと説明文は英語、LLM の答え（と指示）は日本語。"""
+    _register_en(client)
+    # 1ターン目：プランのターン（説明文はコードが書く＝users.lang）
+    llm = ScriptedChatModel(script=[PLAN_STEP, {"content": "カードの注意をご確認ください。"}])
+    real_chat["llm"] = llm
+    res = client.post("/chat", json={"message": MSG})
+    assert res.status_code == 200, res.text
+    conv_id = int(res.headers["x-conversation-id"])
+    assert real_chat["turns"][-1].lang == "en"
+    events = parse_sse(res.text)
+    (p,) = [d for n, d in events if n == "plan"]
+    titles = {s["title"] for s in p["slots"] if s["activity_id"]} | {e["title"] for e in p["excluded"]}
+    assert {a["key"]: a["label"] for a in p["assumptions"]}["visit_date"] == "Date"
+    text = _texts(events)
+    assert text and _no_ja(text, titles), text
+    # 答えの言語の指示は足さない（日本語の発話なので LLM は日本語で答える）
+    assert "## Answer language" not in llm.seen_messages[0][0].content
+    # 会話の題は最初の発話のまま
+    assert asyncio_run(repos.get_conversation(conv_id)).title == MSG[:30]
+    # 2ターン目：検索のターン。LLM の日本語の答えがそのまま流れる
+    llm2 = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
+    real_chat["llm"] = llm2
+    res = client.post("/chat", json={"conversation_id": conv_id, "message": "丸池様はなぜ青いの？"})
+    assert res.status_code == 200, res.text
+    assert real_chat["turns"][-1].lang == "en"
+    answer = _texts(parse_sse(res.text))
+    assert "丸池様の水が青く見える" in answer
+    assert "## Answer language" not in llm2.seen_messages[0][0].content
+
+
+def test_new_conversation_title_follows_user_lang(client, repos):
+    _register_en(client)
+    assert client.post("/conversations").json()["conversation"]["title"] == "New conversation"
+    assert client.put("/auth/lang", json={"lang": "ja"}).status_code == 204
+    assert client.post("/conversations").json()["conversation"]["title"] == "新しい相談"
+
+
+def test_saved_plan_title_and_summary_follow_user_lang(client, repos, scripted):
+    _register_en(client)
+    conv_id = _chat_with_plan(client, scripted)
+    snap = asyncio_run(repos.latest_snapshot(conv_id))
+    res = client.post("/plans/saved", json={"conversation_id": conv_id, "snapshot_id": snap.id})
+    assert res.status_code == 201, res.text
+    (item,) = client.get("/plans/saved").json()
+    assert item["title"].startswith("Sun, Oct 18") and _no_ja(item["title"]), item["title"]
+    assert item["slots_summary"]
+    assert all(s.split(" ", 1)[0] in ("Morning", "Midday", "Afternoon") for s in item["slots_summary"])
+
+
+def test_route_error_follows_user_lang(client, repos, scripted, monkeypatch):
+    monkeypatch.setattr(route_router, "get_settings", lambda: Settings(osrm_enabled=False))
+    _register_en(client)
+    conv_id = _chat_with_plan(client, scripted)
+    snap = asyncio_run(repos.latest_snapshot(conv_id))
+    res = client.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap.id})
+    assert res.status_code == 200, res.text
+    assert res.json()["error"] == "Route search is not available"

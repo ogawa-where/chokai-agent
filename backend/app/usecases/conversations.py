@@ -23,7 +23,7 @@ from app.crud.repos import ConversationRow, MessageRow, Repos, SnapshotRow, User
 from app.schemas.chat import ChatMessage
 from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.usecases.accounts import get_preferences
-from app.usecases.i18n import t
+from app.usecases.i18n import norm_lang, t
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import build_plan
 from app.usecases.planning.preferences import ActionError
@@ -59,6 +59,8 @@ class TurnPrep:
     # 表示中のプラン＝最新 snapshot の payload（無ければ None）。「現在のプラン」の要約と変化の1行はこれから作る
     # （§4.3：参加者が見たものと一致させる。plan_state は嗜好があれば snapshot が無くても None にならない）
     plan_payload: PlanPayload | None = None
+    # コードが書く文（プラン・説明文）の言語＝利用者の users.lang（§7。LLM の答えは発話の言語のまま）
+    lang: str = "ja"
 
 
 async def get_own_conversation(repos: Repos, user: UserRow, conversation_id: int) -> ConversationRow:
@@ -69,9 +71,9 @@ async def get_own_conversation(repos: Repos, user: UserRow, conversation_id: int
     return conv
 
 
-async def create_conversation(repos: Repos, user: UserRow, title: str = NEW_CONVERSATION_TITLE) -> ConversationRow:
-    """新しい会話（「新しい相談」）を作る。"""
-    return await repos.create_conversation(user.id, title)
+async def create_conversation(repos: Repos, user: UserRow, title: str | None = None) -> ConversationRow:
+    """新しい会話（「新しい相談」）を作る。題を渡さなければ利用者の言語の「新しい相談」（§7）。"""
+    return await repos.create_conversation(user.id, title if title is not None else t("conv.new_title", user.lang))
 
 
 async def current_state(repos: Repos, user_id: int, conversation_id: int) -> tuple[PlanState | None, SnapshotRow | None]:
@@ -112,7 +114,8 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
                        now: datetime) -> TurnPrep:
     """会話を用意して user message を保存し、usecase へ渡す履歴と状態を作る。
 
-    conversation_id が無ければ会話を作る（title=text の先頭30字）。他人の会話なら ConversationNotFound。
+    conversation_id が無ければ会話を作る（title=text の先頭30字。発話そのものなので利用者の言語に訳さない）。
+    他人の会話なら ConversationNotFound。TurnPrep.lang は利用者の言語（§7。プランと説明文の言語）。
     """
     if conversation_id is None:
         conv = await repos.create_conversation(user.id, text[:TITLE_MAX_CHARS])
@@ -134,7 +137,7 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         except ValidationError as e:  # スキーマが変わった古い snapshot でターンを落とさず、プランの要約なしで進める
             logger.warning("snapshot %s の payload を読めないためプランの要約を付けない: %s", snap.id, e)
     return TurnPrep(conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
-                    plan_payload=plan_payload)
+                    plan_payload=plan_payload, lang=norm_lang(user.lang))
 
 
 class _HistoryRow(Protocol):
