@@ -94,6 +94,41 @@ make doctor          # 「osrm (/nearest …)」の行が OK
   `docker run --rm --network chokai-agent_default curlimages/curl:8.10.1 -s 'http://osrm:5000/route/v1/driving/139.9,39.1;139.95,39.15?overview=false'` → `"code":"Ok"`。
 - backend は `OSRM_BASE_URL`（compose では `http://osrm:5000`）・`OSRM_TIMEOUT_S`（既定5秒）・`OSRM_ENABLED`（既定 true）で設定します。
 
+## 配備のチェックリスト（実地実験）
+
+実地実験（参加者のスマホから使う）の前に確かめること。TLS はアプリに入れず、配備の設定で用意します（21編 §21.5・§21.6）。
+
+1. **HTTPS のリバースプロキシ**を frontend（nginx、コンテナの 80 番）の前に置く（Caddy、または証明書を入れた nginx）。
+   参加者のブラウザが開くのは HTTPS の URL だけにする
+2. backend の環境変数に **`COOKIE_SECURE=true`**（セッション Cookie に `Secure` を付ける。HTTP のままだとログインが保たれない）。
+   `false` のまま起動すると backend のログに警告が出る
+3. **現在地（「現在地から」）は安全な origin（HTTPS か localhost）でしか取れない**。HTTP で開くと地図のタップに切り替わる
+4. **`make osrm-build` を `make up` より先に**済ませる（前処理の無いまま `osrm` を起動すると再起動を繰り返し、`up --wait` が失敗する）
+5. **`data/osrm/` の所有者**を make を動かす利用者にしておく（`make osrm-build` のコンテナはその uid・gid で書く。
+   Makefile の `DOCKER_UID`／`DOCKER_GID`）。先に `make up` すると docker がバインドマウントのために `data/osrm/` を root で
+   作り、前処理が書けなくなる。そのときは `sudo chown -R $(id -u):$(id -g) data/osrm`
+6. **`backend/.cache/`**（検索インデックス）を残しておく。無いと backend の初回起動で約18分かけて作り直す。compose は
+   `./backend/.cache` を書き込みでマウントし、backend のイメージはビルド時の `DOCKER_UID`／`DOCKER_GID` で動くので、
+   所有者をそれにそろえる
+7. PostgreSQL のデータは compose のボリュームにある。`make down` は消さない（`docker compose down -v` は消す）
+8. 確かめること（利用者）：出発点の候補 ORG-0002 道の駅鳥海「ふらっと」の座標（OSM と国土地理院の住所検索で約300m 差。
+   `chokai_knowledge/data/route_origins.json`）、判定規則の英訳のローマ字の読み（手代 ほか。
+   `eval/stage2/gate_rules_en_review.md` の冒頭）
+
+研究者が記録を読むとき（読むだけ。`docker exec` で compose の postgres に入る）：
+
+```bash
+# 操作の記録（G1。プランを組むたび・登録・ルートで1件）
+docker exec chokai-postgres psql -U chokai -d chokai -c \
+  "select u.login_id, e.conversation_id, e.kind, e.data, e.created_at
+     from events e join users u on u.id = e.user_id order by e.id;"
+# 提示したプラン（snapshot。payload が参加者の見たもの、state が条件・嗜好）
+docker exec chokai-postgres psql -U chokai -d chokai -c \
+  "select u.login_id, s.conversation_id, s.seq, s.trigger, s.payload->>'date' as date, s.created_at
+     from plan_snapshots s join conversations c on c.id = s.conversation_id join users u on u.id = c.user_id
+    order by s.id;"
+```
+
 ## 手動起動（Docker を使わない）
 
 venv を直接叩く従来手順は **[docs/08_eval_report.md §7](docs/08_eval_report.md#7-起動手順運用の最小手順)** にあります
