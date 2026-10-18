@@ -214,3 +214,47 @@ export-experiment: ## 実験の記録を CSV に書き出す（./export/<日時>
 	$(COMPOSE) exec -T backend python -m app.cli.export_experiment --out /tmp/export \
 	  $(if $(SINCE),--since $(SINCE),) $(if $(UNTIL),--until $(UNTIL),) $(if $(IDS),--ids $(IDS),) $(if $(WITH_NAMES),--with-names,) \
 	  && mkdir -p $$out && $(COMPOSE) cp backend:/tmp/export/. $$out && echo "書き出し: $$out"
+
+# --- DB のバックアップ・復元・初期化（計画9）-----------------------------------
+# 操作は postgres コンテナの中で行う。DB= で対象を変えられる（検証は DB=chokai_test）
+
+DB ?= chokai
+BACKUP_DIR := backups
+PSQL_USER_TABLES := users, sessions, preferences, conversations, messages, plan_snapshots, saved_plans, events
+
+.PHONY: db-backup db-restore db-reset day-end
+
+db-backup: ## backups/<DB>-<JST日時>.sql.gz に pg_dump する（DB=chokai を変えられる）
+	@set -o pipefail; mkdir -p $(BACKUP_DIR); \
+	f=$(BACKUP_DIR)/$(DB)-$$(TZ=Asia/Tokyo date +%Y%m%d-%H%M%S).sql.gz; \
+	if $(COMPOSE) exec -T postgres pg_dump -U chokai -d $(DB) --no-owner --no-privileges | gzip > $$f; then \
+		ls -l $$f; \
+	else \
+		rm -f $$f; echo "!! バックアップに失敗した（DB=$(DB)）"; exit 1; fi
+
+db-restore: ## FILE=backups/….sql.gz を DB に戻す（既存データを消す。y を求める。CONFIRM=1 で飛ばす）
+	@test -n "$(FILE)" || { echo "使い方: make db-restore FILE=backups/<名前>.sql.gz [DB=chokai] [CONFIRM=1]"; exit 1; }
+	@test -f "$(FILE)" || { echo "!! ファイルが無い: $(FILE)"; exit 1; }
+	@case "$(FILE)" in *.sql.gz) ;; *) echo "!! .sql.gz のファイルを指定する: $(FILE)"; exit 1;; esac
+	@if [ -z "$(CONFIRM)" ]; then \
+		read -r -p "DB $(DB) の既存データを消して $(FILE) を戻す。よいか [y/N] " a; \
+		[ "$$a" = "y" ] || { echo "中止した"; exit 1; }; fi
+	@set -o pipefail; \
+	$(COMPOSE) exec -T postgres dropdb -U chokai --if-exists --force $(DB) \
+	&& $(COMPOSE) exec -T postgres createdb -U chokai $(DB) \
+	&& gunzip -c $(FILE) | $(COMPOSE) exec -T postgres psql -U chokai -d $(DB) -q -v ON_ERROR_STOP=1 >/dev/null \
+	|| { echo "!! 復元に失敗した（DB=$(DB)）"; exit 1; }
+	@echo "==> $(DB) に $(FILE) を戻した。接続が切れているので backend を再起動する（make restart PROD=1 または $(COMPOSE) restart backend）"
+
+db-reset: ## 実験の前に一度：db-backup のあと利用者のデータを全部消す（表は残す。y を求める。CONFIRM=1 で飛ばす）
+	$(MAKE) db-backup DB=$(DB)
+	@if [ -z "$(CONFIRM)" ]; then \
+		read -r -p "利用者のデータ（users ほか 8 表）を全部消す。バックアップは取った。よいか [y/N] " a; \
+		[ "$$a" = "y" ] || { echo "中止した"; exit 1; }; fi
+	$(COMPOSE) exec -T postgres psql -U chokai -d $(DB) -v ON_ERROR_STOP=1 \
+		-c "TRUNCATE $(PSQL_USER_TABLES) RESTART IDENTITY CASCADE"
+	@echo "==> $(DB) の利用者のデータを消した（表と alembic の版は残してある。backend の再起動は不要）"
+
+day-end: ## 一日の終わり：export-experiment → db-backup（PROD=1 を引き継ぐ）
+	$(MAKE) export-experiment
+	$(MAKE) db-backup

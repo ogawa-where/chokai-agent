@@ -33,3 +33,6 @@ data/osrm/
 
 # 実験参加者の書き出し記録
 export/
+
+# DB のバックアップ
+backups/
