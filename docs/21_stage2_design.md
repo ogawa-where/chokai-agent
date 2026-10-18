@@ -1486,8 +1486,8 @@ API の契約は 04編 §1・§2.1・§2.4（2026-10-17 改訂）。
 
 **作ったもの**
 
-- 日付（`planning/dates.py`）：today / tomorrow / the day after tomorrow、曜日（this・next Saturday、on Sunday、sat. など
-  略語は this・next・on の後か句読点つきだけ）、Oct 25・October 25・10/25、in N days、期間（late October・mid-October）。
+- 日付（`planning/dates.py`）：today / tomorrow / the day after tomorrow、曜日（this・next Saturday、on Sunday、Sat. など
+  略語は this・next・on の後か、大文字で始まる句読点つきだけ）、Oct 25・October 25・10/25、in N days、期間（late October・mid-October）。
   月の無い "the 25th" は解かない（日本語の「25日」だけと同じ）。`looks_like_datetime`（日付・時刻らしい語があるか）
 - 時刻（同）：英語を先に、小文字化した NFKC の原文で照合し、食った部分を伏せて日本語の照合へ渡す。数字は目印
   （am/pm、`:MM`、o'clock、手がかり語 from・at・by・until・before など）があるときだけ時刻。手がかり語だけの 1〜6 は午後
@@ -1554,13 +1554,13 @@ localhost の中継で `isSecureContext` true。登録 → 関心2つ（Waterfal
 
 **残る制限**
 
+- "What about Sunday's weather?" などは天気の質問でも日付の提案と判定し、組み直すことがある（M1、日本語と共通）
+- "Oct 5 2025" のような月名つき日付の明示年は解釈せず、今日以降の直近の月日にする（M3）
+- "Is the onsen open on Monday" や "I want to know …" は疑問符が無いと質問と判定しないことがある（M5）
 - 英語の画面でもデータの文（体験名・施設名・受付時間・料金の注記・気象庁の天気の文の一部）は日本語のまま（引用符の中）
 - 同行者の値は LLM の取り出しで揺れる（「子どもと」→「未就学の子ども」／「小学1〜3年生」）
 - 英語の最初の発話 "This afternoon" だけのとき、LLM がプランを組まずに聞き返すことがある（LLM 次第。プロンプトは変えない）
-- "I'd rather go there on Sunday" は日付の提案と判定しない（安全側。別の日の勧めにも組み直しにもならない）
 - 英語の語がかなに直接続く（「はparkingが」）と事実語に当たらない（単語境界。空白があれば当たる）
-- 解けなかったことの1行が、吹き出しとプランの区画の両方に出る（区画は注記を「　」でつないで出すので、英語では
-  全角の空きが見える）。聞き返しの文の重複を隠す仕組み（§21.6）は、区画の文が1行で始まるため効かない。見た目だけの問題
 - 再読み込みのあとは、時刻の聞き返しの吹き出しに保存した本文（チップの名を括弧で並べた文）が出る（従来どおり）
 - 事実の答えを書いたあとに LLM が `plan_day` を呼び、日付が無くて `need_date` になると、答え全体が日付の聞き返しの
   定型文に差し替えられる（64問 S044 で1回。計画4 からの経路。計画7 では変えていない）

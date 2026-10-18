@@ -622,3 +622,18 @@ def test_fix_round_1_time(text, expected):
 ])
 def test_fix_round_1_counts(unit):
     assert parse_time_text(f"from 2 {unit}", sun_times(DAY)) is None
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("from 2 o'clock", (840, None)), ("until 3 o'clock", (None, 900)),
+    ("Let's start in the early afternoon", (780, None)),
+    ("early afternoon", (780, None)), ("early evening", None), ("early night", None),
+    ("not too early please", None), ("no need to start early", None),
+    ("too early", None), ("not early", None), ("early", (540, None)),
+    ("We want to hike 1 to 2 hours", None), ("2 to 3 hours", None),
+    ("between 2 and 3 hours", None), ("we have 2 to 4 people", None),
+    ("at 14:00", (840, None)), ("by 14:00", (None, 840)),
+])
+def test_final_review_english_time(text, expected):
+    """誤った時刻を確定せず、目印を解釈する（設計書 2026-10-18 §2・§4.2）。"""
+    assert parse_time_text(text, sun_times(DAY)) == expected

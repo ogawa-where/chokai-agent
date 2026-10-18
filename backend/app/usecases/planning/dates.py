@@ -205,9 +205,10 @@ def _english_date_pass(text: str, today: Date) -> tuple[list[tuple[str, Date | N
                 else:
                     d = _next_weekday(today, 5, include_today=True)
             elif pattern is _WEEKDAY_EN:
-                # Bare abbreviations also occur in ordinary prose ("sat down").
+                # 通常の散文と混同しないよう、句読点つき略記は大文字だけ（設計書 2026-10-18 §4.1）。
                 if (m.group(1) is None and m.group(2) not in _WEEKDAY_FULL_EN
-                        and remaining[m.end():m.end() + 1] not in (".", ",")):
+                        and (remaining[m.end():m.end() + 1] not in (".", ",")
+                             or not remaining[m.start()].isupper())):
                     continue
                 wd = next(i for i, name in enumerate(_WEEKDAY_NAMES_EN) if re.fullmatch(name, m.group(2)))
                 if m.group(1) == "next":
@@ -224,7 +225,9 @@ _DATETIME_EN = re.compile(
     + "|".join(_WEEKDAY_FULL_EN)
     + r"|(?:this|next|on)\s+" + _WEEKDAY_WORD_EN
     + "|" + _MONTH_EN + r"\.?\s+\d+"
-    + r"|today|tonight|tomorrow|weekend|in\s+\d+\s+days?|(?:the\s+)?\d{1,2}(?:st|nd|rd|th))\b"
+    + r"|\d{1,2}/\d{1,2}|\d{4}-\d{1,2}-\d{1,2}"
+    + r"|\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH_EN
+    + r"|today|tonight|tomorrow|weekend|in\s+\d+\s+days?)\b"
 )
 _DATETIME_JA = re.compile(r"\d+時|\d+月\d+日|曜|\d+日")
 
@@ -500,7 +503,6 @@ _RANGE_DASH = "-~〜～–—"
 _END_AFTER = re.compile(r"^(?:まで|(?:に|には|頃に|ごろに|頃には|ごろには)?(?:戻|帰|終))")
 
 
-
 # 英語は空白を消す前に照合する（設計書 2026-10-18 §4.2）。
 _CUE_EN = r"be\s+back\s+at|starting\s+at|start\s+at|leave\s+at|depart\s+at|back\s+by|return\s+by|finish\s+by|from|at|by|before|until|till"
 _END_CUE_EN = re.compile(r"(?:by|before|until|till|back\s+by|return\s+by|finish\s+by|be\s+back\s+at)\Z")
@@ -513,8 +515,8 @@ _RANGE_EN = re.compile(
 )
 _START_WORDS_EN = (
     (re.compile(r"\b(?:right\s+now|now)\b"), NOW),
-    (re.compile(r"\b(?:this\s+morning|in\s+the\s+morning|early(?!\s+(?:(?:in|on)\s+)?" + _MONTH_EN + r"\b))\b"), 540),
-    (re.compile(r"\b(?:this\s+afternoon|in\s+the\s+afternoon|after\s+lunch)\b"), 780),
+    (re.compile(r"\b(?:this\s+morning|in\s+the\s+morning|early(?!\s+(?:afternoon|evening|night)\b)(?!\s+(?:(?:in|on)\s+)?" + _MONTH_EN + r"\b))\b"), 540),
+    (re.compile(r"\b(?:early\s+afternoon|this\s+afternoon|in\s+the\s+afternoon|after\s+lunch)\b"), 780),
     (re.compile(r"\b(?:from\s+)?(?:noon|midday)\b"), 720),
 )
 _END_WORDS_EN = re.compile(r"\b(?:until|till|before|to)\s+(?:sunset|dark|evening|night)\b")
@@ -539,11 +541,15 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
             h %= 12
         elif marker == "pm":
             h = h % 12 + 12
-        elif 1 <= h <= 6 and (not marker or inherit_pm):
+        elif 1 <= h <= 6 and (marker in ("", "o'clock") or inherit_pm):
             h += 12
         return h * 60 + minute
 
     for m in list(_RANGE_EN.finditer(remaining)):
+        # 人数・所要時間を時刻の範囲にしない（設計書 2026-10-18 §2・§4.2）。
+        if _COUNT_EN.match(remaining, m.end()):
+            blank(m)
+            continue
         # and は between と組み合わせたときだけ範囲の目印にする。
         if m.group("separator") == "and" and not m.group(0).startswith("between"):
             continue
@@ -572,6 +578,10 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
         blank(m)
     for pattern, value in _START_WORDS_EN:
         for m in list(pattern.finditer(remaining)):
+            # 否定・程度の early を出発時刻にしない（設計書 2026-10-18 §2・§4.2）。
+            if m.group(0) == "early" and re.search(
+                    r"\b(?:too|not|no\s+need\s+to(?:\s+start)?)\s+$", remaining[:m.start()]):
+                continue
             start = value if start is None else start
             blank(m)
     for m in list(_END_WORDS_EN.finditer(remaining)):

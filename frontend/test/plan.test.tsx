@@ -11,6 +11,7 @@ import needDateFixture from "./fixtures/plan_need_date.json";
 import tozanFixture from "./fixtures/plan_tozan.json";
 import dayOverFixture from "./fixtures/plan_day_over.json";
 
+import { LangProvider } from "../src/app/lib/i18n";
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import {
   PlanPanel,
@@ -677,6 +678,30 @@ describe("会話の画面とプラン", () => {
     expect(screen.queryByTestId("chat-streaming")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(ask);
     expect(screen.getAllByText(ask, { exact: false })).toHaveLength(1);
+    expect(screen.queryByTestId("chat-message-assistant")).toBeNull();
+  });
+
+  it.each(["en", "ja"] as const)("%s の聞き返しとヒントは区画に一度ずつ出す（設計書 §4.6）", async (lang) => {
+    setDesktop(false);
+    const ask = lang === "en" ? "What time will you set off?" : "何時ごろ出発しますか？";
+    const hint = lang === "en"
+      ? "I couldn't read the date or time in your message. Please tap a chip or write it like 'tomorrow' or 'from 2 pm'."
+      : "日付や時刻の語句を読み取れませんでした。チップを押すか『明日』『14時から』のように書いてください";
+    const payload = {
+      ...NEED_DATE, status: "need_time", date_chips: [],
+      time_chips: [{ id: "time:840", label: "2 pm", minutes: 840 }],
+      notes: [ask, hint],
+    } as unknown as PlanPayload;
+    render(<LangProvider initial={lang}><ChatScreen loadLatest={noConversationNow}
+      onSend={sendWithPlan(payload, `${ask}\n${hint}`)} /></LangProvider>);
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "2" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-plan-block");
+    await waitFor(() => expect(screen.getByTestId("chat-input")).not.toBeDisabled(), { timeout: 3000 });
+    expect(screen.getByTestId("chat-plan-notes").textContent).toBe(`${ask}${lang === "en" ? " " : "　"}${hint}`);
+    expect(screen.getAllByText(ask, { exact: false })).toHaveLength(1);
+    expect(screen.getAllByText(hint, { exact: false })).toHaveLength(1);
+    expect(screen.queryByTestId("chat-streaming")).toBeNull();
     expect(screen.queryByTestId("chat-message-assistant")).toBeNull();
   });
 

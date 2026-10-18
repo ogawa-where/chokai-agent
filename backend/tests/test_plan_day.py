@@ -517,6 +517,13 @@ def test_english_request_is_not_a_fact_question(msg):
     ("one more day please", False, True), ("a plan for a different day too", False, True),
     ("Actually, let's make it Sunday", True, False), ("Sunday instead", True, False),
     ("I also want an onsen", False, False),
+    ("Tomorrow is too rainy, how about Saturday?", True, False),
+    ("Saturday is too busy for us, can we change it to Sunday?", True, False),
+    ("Also, can we do it on Saturday instead?", True, False),
+    ("Can we also do Sunday instead?", True, False),
+    ("Sunday instead as well", True, False),
+    ("A plan for Sunday too!", True, True),
+    ("A plan for Sunday as well", True, True),
 ])
 def test_english_wants_another_plan(msg, date_changed, expected):
     from app.usecases.plan_day import wants_another_plan
@@ -564,7 +571,8 @@ def test_unparsed_datetime_without_shown_plan(data, text, lang, hint):
     turn = PlanTurn(user_text=text, now=NOW, weather=fair(DAY), lang=lang)
     p = asyncio.run(run_plan_day(args(), turn))
     assert p.status == 'need_date'
-    assert hint in p.notes
+    assert p.notes[-1] == hint
+    assert p.notes[0] != hint
     answer = plan_answer_text(p, text, data, lang=lang)
     assert answer.splitlines()[-1] == hint
     assert len(answer.splitlines()) == 2
@@ -591,6 +599,8 @@ def test_unparsed_datetime_need_time(data, text, has_hint, start):
     assert (UNPARSED_EN in answer) is has_hint
     if has_hint:
         assert p.status == 'need_time'
+        assert p.notes[0] == shown.notes[0]
+        assert p.notes[-1] == UNPARSED_EN
         assert answer.splitlines()[-1] == UNPARSED_EN
     if start is not None:
         assert p.status == 'ok'
@@ -598,20 +608,32 @@ def test_unparsed_datetime_need_time(data, text, has_hint, start):
 
 
 @pytest.mark.parametrize('lang', ['en', 'ja'])
-@pytest.mark.parametrize('start_text', ['2 pm', '14:00', '14時', 'from 2'])
-def test_bare_number_answer_ignores_llm_start_text(data, lang, start_text):
+@pytest.mark.parametrize('status', ['need_time', 'need_date'])
+@pytest.mark.parametrize('time_args', [
+    {'start_text': '2 pm'}, {'start_text': '14:00'},
+    {'start_text': '14時'}, {'start_text': 'from 2'},
+    {'end_text': '4 pm'}, {'start_text': '2 pm', 'end_text': '4 pm'},
+])
+def test_bare_number_answer_ignores_llm_start_text(data, lang, status, time_args):
     """聞き返しへの裸の数字の答えに LLM が時刻を補っても採らない（設計書 2026-10-18 §4.2・§4.6）。
 
     実機（計画7 Task 6）で、need_time への "2" に LLM が start_text を入れ、14:00 で組んでいた。
     """
-    st = state(date(2026, 10, 12))
+    from app.usecases.plan_day import plan_answer_text
+
+    st = state(date(2026, 10, 12)) if status == 'need_time' else state(None)
     shown = plan(st, NOW, fair(TODAY), data=data, lang=lang)
-    assert shown.status == 'need_time'
+    assert shown.status == status
     turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='2',
                     now=NOW, weather=fair(TODAY), lang=lang)
-    p = asyncio.run(run_plan_day(args(start_text=start_text), turn))
-    assert p.status == 'need_time'
+    original_args = args(**time_args)
+    p = asyncio.run(run_plan_day(original_args, turn))
+    assert p.status == status
     assert (UNPARSED_EN if lang == 'en' else UNPARSED_JA) in p.notes
+    assert set(turn.dropped) == {f'{key}:{value}' for key, value in time_args.items()}
+    assert original_args == args(**time_args)
+    visible = '\n'.join(p.notes) + plan_answer_text(p, '2', data, lang=lang) + plan_block_text(p, p.plan_state, data)
+    assert 'start_text:' not in visible and 'end_text:' not in visible
 
 
 @pytest.mark.parametrize('text', ["We'll be back by 4 pm", 'What time on the 25th?'])
@@ -668,3 +690,36 @@ def test_unparsed_datetime_bare_number_only_while_asking(text, status, expected)
     from app.usecases.plan_day import _bare_number_while_asking
 
     assert _bare_number_while_asking(text, status) is expected
+
+
+@pytest.mark.parametrize('text', ['25/10', '13/10'])
+def test_final_review_unresolved_numeric_date_keeps_asking(data, text):
+    """解けない月日で既定の9時に進まない（設計書 2026-10-18 §4.6）。"""
+    shown = plan(state(date(2026, 10, 12)), NOW, fair(TODAY), data=data, lang='en')
+    turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text=text,
+                    now=NOW, weather=fair(TODAY), lang='en')
+    p = asyncio.run(run_plan_day(args(), turn))
+    assert p.status == 'need_time'
+    assert p.notes[-1] == UNPARSED_EN
+
+
+@pytest.mark.parametrize('lang,hint', [('en', UNPARSED_EN), ('ja', UNPARSED_JA)])
+@pytest.mark.parametrize('warnings', [[], ['warning']])
+def test_final_review_need_time_notes_order(data, monkeypatch, lang, hint, warnings):
+    """警告・問い・ヒントの順を守る（設計書 2026-10-18 §4.6）。"""
+    import app.usecases.plan_day as module
+
+    original = module.apply_args
+
+    def with_warnings(*a, **kw):
+        applied = original(*a, **kw)
+        applied.warnings.extend(warnings)
+        return applied
+
+    monkeypatch.setattr(module, 'apply_args', with_warnings)
+    shown = plan(state(date(2026, 10, 12)), NOW, fair(TODAY), data=data, lang=lang)
+    turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='2',
+                    now=NOW, weather=fair(TODAY), lang=lang)
+    p = asyncio.run(run_plan_day(args(), turn))
+    assert p.status == 'need_time'
+    assert p.notes == [*warnings, *shown.notes, hint]
