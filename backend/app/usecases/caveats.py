@@ -205,7 +205,7 @@ class Caveat:
     note: str | None = None  # 随時情報（クマの警報・注意報）
     source: str = ""
     note_en: str | None = None  # note の英語版（英語のターン）
-    lead_en: str | None = None  # 規則の英訳の what（text_en。無い規則は None＝英語のターンも日本語だけ）
+    lead_en: str | None = None  # 規則の英訳の what＋do（text_en。無い規則は None＝英語のターンも日本語だけ）
     link_label_en: str | None = None  # 確認先の英語の名前（label_en）
 
     def ja_text(self) -> str:
@@ -216,7 +216,7 @@ class Caveat:
         return "".join(parts)
 
     def text(self, lang: str = "ja") -> str:
-        """規則の文。lang="en"（日本語でない発話のターン）は英語の文（規則の text_en の what）のあとに規則の文を
+        """規則の文。lang="en"（日本語でない発話のターン）は英語の文（規則の text_en の what＋do）のあとに規則の文を
         括弧で添え、確認先も英語の書き方にする。英訳の無い規則は規則の文だけ。"""
         body = self.ja_text()
         if lang == "en":
@@ -676,7 +676,7 @@ def _caveat(rule, ctx: _Ctx, data) -> Caveat:
         rule_id=rule.id, level=rule.level, what=rule.what, do=rule.do, why=rule.why,
         link_label=(link or {}).get("label"), link_url=(link or {}).get("url"),
         note=note[0] if note else None, note_en=note[1] if note else None,
-        lead_en=rule_text(rule, "en")[0] if rule.text_en else None,
+        lead_en=" ".join(rule_text(rule, "en")[:2]) if rule.text_en else None,
         link_label_en=(link or {}).get("label_en"),
     )
 
@@ -728,7 +728,7 @@ CAVEAT_HEADER = {"ja": "【注意】", "en": "Caution: "}
 def render_caveats(caveats: list[Caveat], lang: str = "ja") -> str:
     """答えの末尾に足す短い注意のまとまり（1件1行）。無ければ空文字。
 
-    lang="en"（日本語でない発話のターン）は見出しを "Caution: " にし、英語の文（規則の text_en の what）のあとに
+    lang="en"（日本語でない発話のターン）は見出しを "Caution: " にし、英語の文（規則の text_en の what＋do）のあとに
     規則の文（日本語のまま）を括弧で添える。
     """
     header = CAVEAT_HEADER.get(lang, CAVEAT_HEADER["ja"])

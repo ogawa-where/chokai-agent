@@ -29,8 +29,8 @@
     "why": "噴火警戒レベル1の間も、山頂・新山周辺は火山の影響を受ける場所のためです"
    },
    "text_en": {
-    "what": "Mt. Chokai is an active volcano. Around the summit and Shinzan, bringing and wearing a helmet is required. Bring and wear a helmet, and get a briefing about volcanic gases.",
-    "do": "Please bring and wear a helmet, and get a briefing about volcanic gases.",
+    "what": "Mt. Chokai is an active volcano. Around the summit and Shinzan, bringing and wearing a helmet is required.",
+    "do": "Bring and wear a helmet, and get a briefing about volcanic gases.",
     "why": "Even while the volcanic alert level is 1, the area around the summit and Shinzan (新山) is affected by the volcano."
    },
    "check_link_id": "jma_volcano_chokai",
@@ -502,8 +502,8 @@
     "why": "雪崩に巻き込まれるのを避けるためです"
    },
    "text_en": {
-    "what": "Right after snowfall, or when the temperature rises sharply, snow-covered slopes are at risk of avalanches. At those times, stop any activity on snow-covered slopes.",
-    "do": "Right after snowfall or when the temperature rises sharply, please stop any activity on snow-covered slopes.",
+    "what": "Right after snowfall, or when the temperature rises sharply, snow-covered slopes are at risk of avalanches.",
+    "do": "At those times, stop any activity on snow-covered slopes.",
     "why": "This is to avoid being caught in an avalanche."
    },
    "check_link_id": null,
@@ -700,8 +700,8 @@
     "why": "県が「鈴やラジオ等の一般的な対策では事故を防ぐことが困難」としているためです"
    },
    "text_en": {
-    "what": "This place is inside a bear no-entry area set by Akita Prefecture. Cancel this activity, and do not enter even by switching to another course.",
-    "do": "Please cancel this activity. Do not enter even if you switch to another course.",
+    "what": "This place is inside a bear no-entry area set by Akita Prefecture.",
+    "do": "Cancel this activity, and do not enter even by switching to another course.",
     "why": "The prefecture states that \"it is difficult to prevent accidents with general measures such as bells or radios.\""
    },
    "check_link_id": "kumadas",
@@ -735,8 +735,8 @@
     "why": "クマとの遭遇を避けるためです。ゴミは持ち帰ってください"
    },
    "text_en": {
-    "what": "April to November is the season when Asian black bears appear in the mountains and satoyama (village woodlands). Check recent sightings on Kumadas, carry a bear bell, and move in a group.",
-    "do": "Please check recent sightings on Kumadas (クマダス), carry a bear bell, and move in a group.",
+    "what": "April to November is the season when Asian black bears appear in the mountains and satoyama (village woodlands).",
+    "do": "Check recent sightings on Kumadas, carry a bear bell, and move in a group.",
     "why": "This is to avoid encounters with bears. Please take your garbage home."
    },
    "check_link_id": "kumadas",
@@ -791,8 +791,8 @@
     "why": "出没の多い時間帯と、山に入る人が増える時期が重なるためです"
    },
    "text_en": {
-    "what": "In spring and autumn, bear sightings concentrate in the early morning and evening, which also overlaps with the wild-vegetable and mushroom seasons. Avoid mountain walks in the early morning and evening, or move in a group.",
-    "do": "Please avoid mountain walks in the early morning and evening, or move in a group.",
+    "what": "In spring and autumn, bear sightings concentrate in the early morning and evening, which also overlaps with the wild-vegetable and mushroom seasons.",
+    "do": "Avoid mountain walks in the early morning and evening, or move in a group.",
     "why": "The hours with the most sightings coincide with the season when more people go into the mountains."
    },
    "check_link_id": "kumadas",
@@ -988,7 +988,7 @@
     "why": "往復に概ね2〜3時間かかり、下山の時刻に間に合わないためです"
    },
    "text_en": {
-    "what": "Entry to the Shishigahana Wetland (Nakajimadai Recreation Forest) trail is until 14:00 and you must be out by 16:00. Do not plan to enter in the afternoon.",
+    "what": "Entry to the Shishigahana Wetland (Nakajimadai Recreation Forest) trail is until 14:00 and you must be out by 16:00.",
     "do": "Do not plan to enter in the afternoon.",
     "why": "The round trip takes roughly 2-3 hours, so you would not be out by the closing time."
    },
@@ -1057,8 +1057,8 @@
     "why": "1人では、遭難したときに助けを求めにくいためです"
    },
    "text_en": {
-    "what": "In mountain accidents, the rate of death or going missing is 15.3% for solo climbers, about 2.8 times that of groups (5.5%). If you are alone, find a companion or arrange a guide.",
-    "do": "If you are alone, please find a companion or arrange a guide.",
+    "what": "In mountain accidents, the rate of death or going missing is 15.3% for solo climbers, about 2.8 times that of groups (5.5%).",
+    "do": "If you are alone, find a companion or arrange a guide.",
     "why": "When you are alone, it is hard to get help if you have an accident."
    },
    "check_link_id": null,
@@ -1155,8 +1155,8 @@
     "why": "地元の観光協会が、自粛を求めているためです"
    },
    "text_en": {
-    "what": "The Nikaho City Tourism Association asks visitors to refrain from entering Shishigahana Wetland alone or in the early morning or late at night. Do not enter alone, or in the early morning or late at night.",
-    "do": "Do not enter alone, and do not enter in the early morning or late at night.",
+    "what": "The Nikaho City Tourism Association asks visitors to refrain from entering Shishigahana Wetland alone or in the early morning or late at night.",
+    "do": "Do not enter alone, or in the early morning or late at night.",
     "why": "The local tourism association asks visitors to refrain from this."
    },
    "check_link_id": null,
@@ -1203,8 +1203,8 @@
     "why": ""
    },
    "text_en": {
-    "what": "Children in 3rd grade of elementary school or younger need a guardian with them to take part in paddle sports. If a child in 3rd grade or younger takes part, a guardian must accompany them.",
-    "do": "If a child in 3rd grade of elementary school or younger takes part, please have a guardian accompany them.",
+    "what": "Children in 3rd grade of elementary school or younger need a guardian with them to take part in paddle sports.",
+    "do": "If a child in 3rd grade or younger takes part, a guardian must accompany them.",
     "why": ""
    },
    "check_link_id": null,
@@ -1701,8 +1701,8 @@
     "why": ""
    },
    "text_en": {
-    "what": "The Tobishima ferry may be cancelled due to weather, and the number of sailings changes by season (one sailing per day from October to March). Before you go, check the day's information from the Sakata City ferry office.",
-    "do": "Before you go, please check the day's information from the Sakata City Regular Ferry Office (酒田市定期航路事業所).",
+    "what": "The Tobishima ferry may be cancelled due to weather, and the number of sailings changes by season (one sailing per day from October to March).",
+    "do": "Before you go, check the day's information from the Sakata City ferry office.",
     "why": ""
    },
    "check_link_id": "tobishima_ferry",
@@ -1733,8 +1733,8 @@
     "why": "1日1航海のため、日帰りでは島でほとんど時間が取れないためです"
    },
    "text_en": {
-    "what": "From October to March the Tobishima ferry runs one sailing per day, and your time on the island is about 3 hours. Plan to stay overnight on the island instead of a day trip.",
-    "do": "Please plan to stay overnight on the island instead of making a day trip.",
+    "what": "From October to March the Tobishima ferry runs one sailing per day, and your time on the island is about 3 hours.",
+    "do": "Plan to stay overnight on the island instead of a day trip.",
     "why": "With only one sailing per day, a day trip leaves almost no time on the island."
    },
    "check_link_id": "tobishima_ferry",
@@ -1922,8 +1922,8 @@
     "why": "携帯電話の実効通信エリアを示す公的資料がないためです"
    },
    "text_en": {
-    "what": "In the mountains, plan on the assumption that your cell phone will have no signal. Before you go, share with someone the time by which you will report that you are back down, and the steps for calling for help if that time passes.",
-    "do": "Please share in advance the time by which you will report that you are back down, and the steps for calling for help if that time passes.",
+    "what": "In the mountains, plan on the assumption that your cell phone will have no signal.",
+    "do": "Before you go, share with someone the time by which you will report that you are back down, and the steps for calling for help if that time passes.",
     "why": "There is no official data showing where mobile phones actually have coverage."
    },
    "check_link_id": null,
@@ -2478,8 +2478,8 @@
     "why": "携帯電話の実効通信エリアを示す公的資料がないためです"
    },
    "text_en": {
-    "what": "In the mountains, you need to plan on the assumption that your mobile phone will have no signal.",
-    "do": "Please share in advance the time by which you will report that you are back down, and the steps for calling for help if that time passes.",
+    "what": "In the mountains, plan on the assumption that your cell phone will have no signal.",
+    "do": "Before you go, share with someone the time by which you will report that you are back down, and the steps for calling for help if that time passes.",
     "why": "There is no official data showing where mobile phones actually have coverage."
    },
    "check_link_id": null,
