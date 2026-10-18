@@ -36,8 +36,13 @@ def test_hit_shape(indexed_store, settings):
 
 
 def test_no_hit_out_of_knowledge(indexed_store):
-    """ナレッジ外（銀山温泉）で no_hit=true・hits空・suggestion付きになること。"""
-    res = indexed_store.search(["銀山温泉の旅館の空室"], top_k=5)
+    """ナレッジ外（銀山温泉）で no_hit=true・hits空・suggestion付きになること。
+
+    2026-10-18: 元のクエリ「銀山温泉の旅館の空室」は、ナレッジが増えて（09編 4章 山小屋の予約）密コサインの最大が
+    0.851 になり、閾値 0.85 をすり抜けるようになった（下の感度テストの「予約」と同じ型）。閾値は変えず、語彙が
+    汎用的でないクエリ（最大 0.820）に替えた。
+    """
+    res = indexed_store.search(["銀山温泉の街並み"], top_k=5)
     assert res.no_hit is True
     assert res.hits == []
     assert res.suggestion and "grep_knowledge" in res.suggestion
@@ -57,6 +62,8 @@ def test_no_hit_threshold_sensitivity(indexed_store, settings):
     leak = indexed_store.search(["銀山温泉の予約"], top_k=5)
     assert leak.no_hit is False
     assert leak.hits[0].score > settings.no_hit_threshold
+    # 2026-10-18 から同じ型（「空室」で 09編 4章 山小屋の予約に 0.851）
+    assert indexed_store.search(["銀山温泉の旅館の空室"], top_k=5).no_hit is False
     # 逆に、ナレッジ内でも記述がない論点は no_hit になる（本コーパスに丸池様の水色の説明はない）
     absent = indexed_store.search(["丸池様はなぜ青い"], top_k=5)
     assert absent.no_hit is True

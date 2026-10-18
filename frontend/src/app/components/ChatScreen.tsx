@@ -552,6 +552,11 @@ export function ChatScreen({
   messages.forEach((m, i) => {
     if (m.hasPlan || m.note) planAnchor = i;
   });
+  // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは
+  // 出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
+  const askInBlock = plan !== null && plan.status !== "ok" ? (plan.notes[0] ?? "") : "";
+  const repeatsAsk = (text: string | null | undefined) =>
+    askInBlock !== "" && !!text && text.startsWith(askInBlock);
 
   const started = messages.some((m) => m.role === "user");
   const empty = !started && !pending;
@@ -862,7 +867,7 @@ export function ChatScreen({
                       {m.role === "assistant" && (m.toolTrace?.length ?? 0) > 0 && (
                         <ToolTrace entries={m.toolTrace!} collapsed />
                       )}
-                      {m.note ? (
+                      {i === planAnchor && m.role === "assistant" && repeatsAsk(m.text) ? null : m.note ? (
                         // /plan の操作の記録。発話ではないので吹き出しにしない。
                         <p
                           data-testid="chat-plan-note"
@@ -917,7 +922,7 @@ export function ChatScreen({
                   {/* 進行中のツールトレース（FR-1.4）。本文が来ても消さず、上に残す。 */}
                   {pending && toolTrace.length > 0 && <ToolTrace entries={toolTrace} />}
 
-                  {pending && streamingText !== null && (
+                  {pending && streamingText !== null && !(planThisTurn && repeatsAsk(streamingText)) && (
                     <div
                       className="bubble-assistant"
                       style={{ fontSize: "15px", lineHeight: 1.7 }}

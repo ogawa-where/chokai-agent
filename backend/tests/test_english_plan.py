@@ -554,7 +554,12 @@ from app.usecases.planning import gates as G  # noqa: E402
     ("晴れ後時々くもり", "Sunny, later occasionally cloudy"),
     ("雨時々止む", "Rain, occasionally stopping"),
     ("大雨", "Heavy rain"),
-    ("晴れ所により霧", "Sunny, locally 霧"),  # 知らない語はそのまま
+    ("晴れ午後くもり", "Sunny, in the afternoon cloudy"),  # 「午後」を「後」で切らない
+    ("晴れ夜くもり", "Sunny, at night cloudy"),
+    ("くもり夕方から雨", "Cloudy, from the evening rain"),
+    ("雨で雷を伴う", "Rain with thunder"),
+    ("晴れ所により霧", "晴れ所により霧"),  # 表に無い語が残る文は日本語のまま（半端に訳さない）
+    ("くもり昼過ぎまで雨", "くもり昼過ぎまで雨"),
     ("不明", "不明"),
 ])
 def test_weather_words_map_to_english(ja, en):
@@ -643,6 +648,20 @@ def test_keyed_access_texts_in_english():
     assert render.what_text(h, "en") == 'Walk about 15 min from "JR羽越本線 吹浦駅"'
     h = G._svc_hit(walk, act, "SITE-0040")
     assert render.what_text(h, "en") == 'Walkable from "JR羽越本線 吹浦駅" (minutes not given)'
+
+
+def test_taxi_hit_without_fares_uses_the_rule_why():
+    """PLAN-TAXI：タクシーの運賃の参考が無い体験は why を持たず、render が規則の why を lang で出す。"""
+    act = next(a for a in D.activities.values() if not any(
+        "タクシー" in c.get("label", "") for c in a.raw.get("additional_costs") or []))
+    ctx = PlanContext.build(D, state(OCT18, has_car=False), NOW, fair(OCT18))
+    taxis = [s for s in D.services if s["mode"] == "taxi"]
+    h = G._taxi_hit(act, ctx, taxis)
+    assert h.rule.id == "PLAN-TAXI"
+    assert h.why is None and h.why_key is None and h.why_args == ()
+    assert render.notice_of(h, ctx, act, "en").why == "Shared transport to this place could not be confirmed."
+    assert render.notice_of(h, ctx, act).why == "乗合交通で行けることを確認できない場所のためです"
+    assert h.do_key == "do.taxi" and render.do_text(h, "en").startswith("Check the pickup time and fare")
 
 
 def test_heat_danger_text_dictionary_matches_the_data():

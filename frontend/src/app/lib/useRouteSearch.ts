@@ -6,12 +6,12 @@
 // から送る（開いただけで先頭を送らない）。取れなければサーバの1行（通信の失敗は
 // 「経路を取得できませんでした」）で地図は直線のまま。プラン（snapshot）が変わったら最初から。
 // 英語（計画6 Task 5）: 案内・エラーは今の言語の辞書で作る。サーバのエラーは error_code があれば
-// 辞書の route.err.<code>、無ければサーバの文のまま。origin_far（出発点が道路から遠い）は出発のピンを
+// 辞書の route.err.<code>、無ければ（辞書に無い code も）サーバの文のまま。origin_far（出発点が道路から遠い）は出発のピンを
 // 消す（退けた点から線が出ているように見せない）。
 import { useRef, useState } from "react";
 
 import { AuthError } from "./auth";
-import { t, type TKey } from "./i18n";
+import { DICTIONARY, t, type TKey } from "./i18n";
 import type { LatLon, RouteLeg, RouteOrigin, RouteOriginMode, RoutePayload } from "./plan";
 import { getCurrentPosition, getOrigins, postRoute } from "./route";
 
@@ -19,9 +19,10 @@ const tapHint = () => t("route.tap_hint");
 const noGeoHint = () => t("route.no_geo_hint");
 const failed = () => t("route.err.failed");
 
-/** サーバのエラーの1行：error_code があれば辞書、無ければサーバの文。 */
+/** サーバのエラーの1行：error_code が辞書にあればその文、無ければ（知らない code も）サーバの文。 */
 export function routeErrorText(r: Pick<RoutePayload, "error" | "error_code">): string | null {
-  if (r.error_code) return t(`route.err.${r.error_code}` as TKey);
+  const key = `route.err.${r.error_code ?? ""}`;
+  if (r.error_code && key in DICTIONARY) return t(key as TKey);
   return r.error ?? null;
 }
 
