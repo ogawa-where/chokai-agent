@@ -650,7 +650,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if ((date_from_text or time_from_text) and (looks_like_datetime(user_text)
             or _bare_number_while_asking(user_text, shown_status))
             and d is None and not time_resolved
-            and find_period(user_text, today) is None and find_period(args.date_text, today) is None):
+            and find_period(user_text, today) is None and find_period(args.date_text, today) is None
+            # 宿泊・複数日の案内が出る手では、数字（2泊3日）の説明はその案内に任せる（対話試験 2026-10-19）
+            and tr("answer.day_trip_only", lang) not in out.hints):
         out.hints.append(tr("answer.unparsed_datetime", lang))
 
     mentions = safety_mentions(user_text)
