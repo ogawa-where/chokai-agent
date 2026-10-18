@@ -188,3 +188,38 @@ def test_english_date_masking_and_normalization():
         ("oct. 25th", Date(2026, 10, 25)), ("明日", Date(2026, 10, 19)),
     ]
     assert find_date_phrases("the 25th", SUN) == [("the 25th", None)]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("I sat down", []), ("sun hat", []),
+    ("on sat", [("on sat", Date(2026, 10, 24))]),
+    ("Sat.", [("sat", Date(2026, 10, 24))]),
+    ("Sun,", [("sun", Date(2026, 10, 18))]),
+    ("in 1 day", [("in 1 day", Date(2026, 10, 19))]),
+])
+def test_fix_round_1_date_phrases(text, expected):
+    from app.usecases.planning.dates import find_date_phrases
+
+    assert find_date_phrases(text, Date(2026, 10, 18)) == expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("I may go", False), ("mar", False), ("sat", False), ("sun", False),
+    ("on sat", True), ("next sun", True), ("this mar", False),
+    ("Oct 25", True), ("March 25", True), ("in 1 day", True),
+    ("mid-October", True),
+])
+def test_fix_round_1_datetime_detector(text, expected):
+    from app.usecases.planning.dates import looks_like_datetime
+
+    assert looks_like_datetime(text) is expected
+
+
+def test_fix_round_1_hyphenated_period():
+    from app.usecases.planning.dates import find_period
+
+    today = Date(2026, 10, 18)
+    actual = find_period("mid-October", today)
+    expected = find_period("10月中旬", today)
+    assert actual is not None and expected is not None
+    assert (actual.start, actual.end) == (expected.start, expected.end)
