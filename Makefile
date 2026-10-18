@@ -131,9 +131,10 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 		if [ "$$($(COMPOSE) exec -T backend sh -c 'echo $$COOKIE_SECURE' 2>/dev/null | tr -d '\r')" = "true" ]; then echo "OK"; \
 		else echo "NG  make restart PROD=1"; fi; \
 		printf '  %-52s ' "frontend 5173 の束縛"; \
-		if ss -ltnH 2>/dev/null | awk '{print $$4}' | grep -qE '^127\.0\.0\.1:5173$$' \
-			&& ! ss -ltnH 2>/dev/null | awk '{print $$4}' | grep -qE '^(\*|0\.0\.0\.0|\[::\]):5173$$'; then echo "OK  (127.0.0.1 のみ)"; \
-		else echo "NG  0.0.0.0 で待ち受けている（compose.prod.yaml が効いていない）"; fi; \
+		if ss -ltnH 2>/dev/null | awk '{print $$4}' | grep -E ':5173$$' | grep -qvE '^127\.0\.0\.1:5173$$'; then \
+			echo "NG  0.0.0.0 で待ち受けている（compose.prod.yaml が効いていない）"; \
+		elif ss -ltnH 2>/dev/null | awk '{print $$4}' | grep -qE '^127\.0\.0\.1:5173$$'; then echo "OK  (127.0.0.1 のみ)"; \
+		else echo "NG  5173 で待ち受けていない（make up PROD=1）"; fi; \
 		printf '  %-52s ' "/health (backend、compose ネットワークから)"; \
 		if docker run --rm --network chokai-agent_default $(CURL_IMAGE) -fsS --max-time 5 \
 			http://backend:8100/health 2>/dev/null | grep -q '"status":"ok"'; then echo "OK"; \
@@ -159,6 +160,7 @@ osrm-build: ## ルート検索用に東北の道路網を取得・前処理す�
 	@echo "==> 完了。docker compose up -d osrm で起動する（make doctor で疎通を確認）"
 
 db-shell: ## postgres に psql で入る
+	@case "$(DB)" in ""|*[!a-zA-Z0-9_]*) echo "DB= は英数字と _ だけ"; exit 1;; esac
 	$(COMPOSE) exec postgres psql -U chokai -d chokai
 
 # --- テスト・評価（ホストの venv で実行する） -------------------------------
@@ -226,6 +228,7 @@ PSQL_USER_TABLES := users, sessions, preferences, conversations, messages, plan_
 .PHONY: db-backup db-restore db-reset day-end
 
 db-backup: ## backups/<DB>-<JST日時>.sql.gz に pg_dump する（DB=chokai を変えられる）
+	@case "$(DB)" in ""|*[!a-zA-Z0-9_]*) echo "DB= は英数字と _ だけ"; exit 1;; esac
 	@set -o pipefail; mkdir -p $(BACKUP_DIR); \
 	f=$(BACKUP_DIR)/$(DB)-$$(TZ=Asia/Tokyo date +%Y%m%d-%H%M%S).sql.gz; \
 	if $(COMPOSE) exec -T postgres pg_dump -U chokai -d $(DB) --no-owner --no-privileges | gzip > $$f; then \
@@ -234,9 +237,11 @@ db-backup: ## backups/<DB>-<JST日時>.sql.gz に pg_dump する（DB=chokai を
 		rm -f $$f; echo "!! バックアップに失敗した（DB=$(DB)）"; exit 1; fi
 
 db-restore: ## FILE=backups/….sql.gz を DB に戻す（既存データを消す。y を求める。CONFIRM=1 で飛ばす）
+	@case "$(DB)" in ""|*[!a-zA-Z0-9_]*) echo "DB= は英数字と _ だけ"; exit 1;; esac
 	@test -n "$(FILE)" || { echo "使い方: make db-restore FILE=backups/<名前>.sql.gz [DB=chokai] [CONFIRM=1]"; exit 1; }
 	@test -f "$(FILE)" || { echo "!! ファイルが無い: $(FILE)"; exit 1; }
 	@case "$(FILE)" in *.sql.gz) ;; *) echo "!! .sql.gz のファイルを指定する: $(FILE)"; exit 1;; esac
+	@gzip -t -- "$(FILE)" || { echo "!! 壊れた・空のファイル: $(FILE)"; exit 1; }
 	@if [ -z "$(CONFIRM)" ]; then \
 		read -r -p "DB $(DB) の既存データを消して $(FILE) を戻す。よいか [y/N] " a; \
 		[ "$$a" = "y" ] || { echo "中止した"; exit 1; }; fi
@@ -248,6 +253,7 @@ db-restore: ## FILE=backups/….sql.gz を DB に戻す（既存データを消�
 	@echo "==> $(DB) に $(FILE) を戻した。接続が切れているので backend を再起動する（make restart PROD=1 または $(COMPOSE) restart backend）"
 
 db-reset: ## 実験の前に一度：db-backup のあと利用者のデータを全部消す（表は残す。y を求める。CONFIRM=1 で飛ばす）
+	@case "$(DB)" in ""|*[!a-zA-Z0-9_]*) echo "DB= は英数字と _ だけ"; exit 1;; esac
 	$(MAKE) db-backup DB=$(DB)
 	@if [ -z "$(CONFIRM)" ]; then \
 		read -r -p "利用者のデータ（users ほか 8 表）を全部消す。バックアップは取った。よいか [y/N] " a; \
@@ -256,6 +262,6 @@ db-reset: ## 実験の前に一度：db-backup のあと利用者のデータを
 		-c "TRUNCATE $(PSQL_USER_TABLES) RESTART IDENTITY CASCADE"
 	@echo "==> $(DB) の利用者のデータを消した（表と alembic の版は残してある。backend の再起動は不要）"
 
-day-end: ## 一日の終わり：export-experiment → db-backup（PROD=1 を引き継ぐ）
-	$(MAKE) export-experiment
+day-end: ## 一日の終わり：バックアップ → 書き出し（db-backup → export-experiment。PROD=1 を引き継ぐ）
 	$(MAKE) db-backup
+	$(MAKE) export-experiment

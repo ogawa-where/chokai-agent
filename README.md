@@ -98,7 +98,7 @@ make doctor          # 「osrm (/nearest …)」の行が OK
 
 実地実験（参加者のスマホから使う）の前に確かめること。TLS はアプリに入れず、配備の設定で用意します（21編 §21.5・§21.6）。
 
-1. **`make up PROD=1`** で起動する（`compose.prod.yaml`：backend は `COOKIE_SECURE=true`、frontend は `127.0.0.1:5173` だけで待ち受ける）。
+1. **`make up PROD=1`** で起動する（`!override` のため docker compose v2.24 以降。`docker compose version` で確認）（`compose.prod.yaml`：backend は `COOKIE_SECURE=true`、frontend は `127.0.0.1:5173` だけで待ち受ける）。
    公開時は `COOKIE_SECURE=true` にする（`Secure` 付きの Cookie は HTTPS でしか送られない。HTTP のままだとログインが保たれない）。`false` のまま公開すると Cookie が HTTP でも送られる。`false` で起動すると backend のログに警告が出る。`make doctor PROD=1` で確かめる
 2. **外側 nginx は HTTPS で待ち受け、`http://127.0.0.1:5173` へ中継**する。参加者のブラウザが開くのは HTTPS の URL だけにする（見本は下）
 
