@@ -63,7 +63,7 @@ class RouteRequest(BaseModel):
 
 
 class RouteOriginItem(BaseModel):
-    """`GET /route/origins` の1件（§6.3「道の駅を選ぶ」）。先頭が既定（実験会場の道の駅象潟）。"""
+    """`GET /route/origins` の1件（§6.3「道の駅を選ぶ」）。先頭が既定（実験会場の道の駅おおうち「ぽぽろっこ」）。"""
 
     id: str
     label: str

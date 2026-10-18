@@ -469,9 +469,11 @@ def test_get_route_origins(api, mrepos):
     res = api.get("/route/origins")
     assert res.status_code == 200
     items = res.json()
-    assert items[0]["label"].startswith("道の駅象潟")
+    assert items[0]["label"].startswith("道の駅おおうち")
+    assert items[0]["id"] == "ORG-0006"
+    assert items[1]["id"] == "ORG-0001"
     assert items[0]["kind"] == "michinoeki"
-    assert len(items) >= 5
+    assert len(items) >= 6
     assert len({i["id"] for i in items}) == len(items)
     for i in items:
         assert set(i) == {"id", "label", "lat", "lon", "kind"}
@@ -479,8 +481,10 @@ def test_get_route_origins(api, mrepos):
         assert i["kind"] in ("michinoeki", "facility")
         assert TOHOKU["lat"][0] <= i["lat"] <= TOHOKU["lat"][1]
         assert TOHOKU["lon"][0] <= i["lon"] <= TOHOKU["lon"][1]
+    # ぽぽろっこは出典の駐車場の点
+    assert (items[0]["lat"], items[0]["lon"]) == (39.4430244, 140.0894962)
     # site_id の点は site_geo.json の点と同じ
-    assert (items[0]["lat"], items[0]["lon"]) == (39.220182, 139.900623)
+    assert (items[1]["lat"], items[1]["lon"]) == (39.220182, 139.900623)
 
 
 def _copy_origins(tmp_path):

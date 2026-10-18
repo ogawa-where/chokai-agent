@@ -112,7 +112,7 @@ make doctor          # 「osrm (/nearest …)」の行が OK
    所有者をそれにそろえる
 7. PostgreSQL のデータは compose のボリュームにある。`make down` は消さない（`docker compose down -v` は消す）
 8. 確かめること（利用者）：出発点の候補 ORG-0002 道の駅鳥海「ふらっと」の座標（OSM と国土地理院の住所検索で約300m 差。
-   `chokai_knowledge/data/route_origins.json`）、判定規則の英訳のローマ字の読み（手代 ほか。
+   `chokai_knowledge/data/route_origins.json`）、ORG-0006 道の駅おおうち「ぽぽろっこ」の座標（OSM の駐車場の点。地理院は町丁目まで）とローマ字（Ouchi／Popolocco）、判定規則の英訳のローマ字の読み（手代 ほか。
    `eval/stage2/gate_rules_en_review.md` の冒頭）
 
 研究者が記録を読むときは `make export-experiment` でホストの `./export/<日時>/` に書き出す。
