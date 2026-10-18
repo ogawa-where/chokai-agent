@@ -597,6 +597,23 @@ def test_unparsed_datetime_need_time(data, text, has_hint, start):
         assert p.plan_state.conditions.start_time.value == start
 
 
+@pytest.mark.parametrize('lang', ['en', 'ja'])
+@pytest.mark.parametrize('start_text', ['2 pm', '14:00', '14時', 'from 2'])
+def test_bare_number_answer_ignores_llm_start_text(data, lang, start_text):
+    """聞き返しへの裸の数字の答えに LLM が時刻を補っても採らない（設計書 2026-10-18 §4.2・§4.6）。
+
+    実機（計画7 Task 6）で、need_time への "2" に LLM が start_text を入れ、14:00 で組んでいた。
+    """
+    st = state(date(2026, 10, 12))
+    shown = plan(st, NOW, fair(TODAY), data=data, lang=lang)
+    assert shown.status == 'need_time'
+    turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='2',
+                    now=NOW, weather=fair(TODAY), lang=lang)
+    p = asyncio.run(run_plan_day(args(start_text=start_text), turn))
+    assert p.status == 'need_time'
+    assert (UNPARSED_EN if lang == 'en' else UNPARSED_JA) in p.notes
+
+
 @pytest.mark.parametrize('text', ["We'll be back by 4 pm", 'What time on the 25th?'])
 def test_unparsed_datetime_shown_ok_does_not_read_text(data, text):
     st = state(DAY)
