@@ -118,7 +118,7 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 		else echo "OK  空き"; fi; \
 	done
 	@printf '  %-52s ' "postgres (127.0.0.1:5433)"; \
-		if docker compose exec -T postgres pg_isready -U chokai -d chokai >/dev/null 2>&1; then echo "OK"; \
+		if $(COMPOSE) exec -T postgres pg_isready -U chokai -d chokai >/dev/null 2>&1; then echo "OK"; \
 		else echo "WARN 未起動（docker compose up -d postgres）"; fi
 	@printf '  %-52s ' "osrm (/nearest、compose ネットワークから)"; \
 		if docker run --rm --network chokai-agent_default $(CURL_IMAGE) -fsS --max-time 5 \
@@ -133,10 +133,10 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 		if ss -ltnH 2>/dev/null | awk '{print $$4}' | grep -qE '^127\.0\.0\.1:5173$$' \
 			&& ! ss -ltnH 2>/dev/null | awk '{print $$4}' | grep -qE '^(\*|0\.0\.0\.0|\[::\]):5173$$'; then echo "OK  (127.0.0.1 のみ)"; \
 		else echo "NG  0.0.0.0 で待ち受けている（compose.prod.yaml が効いていない）"; fi; \
-		printf '  %-52s ' "/health（127.0.0.1:8100）"; \
-		if ! command -v curl >/dev/null 2>&1; then echo "SKIP  ホストに curl が無い"; \
-		elif curl -fsS --max-time 5 http://127.0.0.1:8100/health >/dev/null 2>&1; then echo "OK"; \
-		else echo "NG  応答が無い（make ps / make logs-backend）"; fi,\
+		printf '  %-52s ' "/health (backend、compose ネットワークから)"; \
+		if docker run --rm --network chokai-agent_default $(CURL_IMAGE) -fsS --max-time 5 \
+			http://backend:8100/health 2>/dev/null | grep -q '"status":"ok"'; then echo "OK"; \
+		else echo "NG  backend が応答しない（make logs-backend）"; fi,\
 		:)
 	@echo "==> 診断おわり（NG が無ければ make up）"
 
