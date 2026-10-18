@@ -1513,8 +1513,21 @@ API の契約は 04編 §1・§2.1・§2.4（2026-10-17 改訂）。
 - 英語の時刻のチップは "From 9 am / From 1 pm / From 2 pm / From 3 pm"（計画6 の辞書のまま）
 - 英語の日付の提案の合図は、発話に日付の語句があるときだけ見る（"Is it OK to bring a dog tomorrow?" は提案ではない）
 
-**自動テスト**：backend 2,151 件合格・8 件 skip（`-m slow` を除く。計画6 の終わりの 1,900 件から +251）、`-m slow` 10 件合格、
-frontend 315 件・型検査・lint・build。固定のプロンプト＋ツール定義 6,393 トークン（予算 6,400）
+**最終レビューの修正**（2026-10-18。`.superpowers/sdd/_archive/2026-10-18-07-english-flow/final-review.md` の I1〜I6 と M2・M4・M6）
+
+- I1：解けなかったことの1行を質問の**後ろ**に付ける（区画の先頭が質問のままなので、吹き出しとの重複を消す仕組みが
+  効く）。英語の注記の区切りは半角の空白（日本語は全角のまま）。画面で再確認：質問と1行が一度ずつ出る
+- I2："2 o'clock" のように am/pm の無い o'clock も 1〜6 時は午後（"from 2 o'clock" → 14:00）
+- I3："early afternoon" は 13:00、"early evening"・"not too early"・"no need to start early" は時刻にしない（裸の early は 9:00）
+- I4：範囲（"1 to 2 hours"・"2 to 4 people"・"between 2 and 3 hours"）も数え名詞が続けば時刻にしない
+- I5："too" は文末のときだけ「別の日も」の合図。"instead" を伴う also は合図にしない（"Tomorrow is too rainy, how about
+  Saturday?" は組み直し）
+- I6：句読点つきの曜日略語（"Sun."・"Sat,"）は元の文で大文字のときだけ日付（"relax in the sun." は日付ではない）
+- M2：N/N・ISO の日付らしさ（"25/10"）も「日付らしい」に含め、解けなければ1行を出す。M6：重複した正規表現の整理。
+  英語の「日付・時刻にしてはいけない語句」の表テストを追加。need_date・end_text の回帰を追加
+
+**自動テスト**：backend 2,235 件合格・8 件 skip（`-m slow` を除く。計画6 の終わりの 1,900 件から +335）、`-m slow` 10 件合格、
+frontend 317 件・型検査・lint・build。固定のプロンプト＋ツール定義 6,393 トークン（予算 6,400）
 
 **英語の通し**（設計書 §6 の録画の台本。2026-10-18 16:20 JST・日曜、390×844・light、Playwright 1.47.2 をコンテナ内で、
 localhost の中継で `isSecureContext` true。登録 → 関心2つ（Waterfalls, springs & sea／Hot springs & rest））
