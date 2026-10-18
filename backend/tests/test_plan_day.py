@@ -547,3 +547,107 @@ def test_english_proposes_date(msg, expected):
     from app.usecases.plan_day import _proposes_date
 
     assert _proposes_date(msg, TODAY) is expected
+
+
+UNPARSED_EN = "I couldn't read the date or time in your message. Please tap a chip or write it like 'tomorrow' or 'from 2 pm'."
+UNPARSED_JA = "日付や時刻の語句を読み取れませんでした。チップを押すか『明日』『14時から』のように書いてください"
+
+
+@pytest.mark.parametrize(('text', 'lang', 'hint'), [
+    ("Let's go on the 25th", 'en', UNPARSED_EN),
+    ('２５日に行きたい', 'ja', UNPARSED_JA),
+])
+def test_unparsed_datetime_without_shown_plan(data, text, lang, hint):
+    """未解決の語句は既存の答えに一行足す（設計書 2026-10-18 §4.6）。"""
+    from app.usecases.plan_day import plan_answer_text
+
+    turn = PlanTurn(user_text=text, now=NOW, weather=fair(DAY), lang=lang)
+    p = asyncio.run(run_plan_day(args(), turn))
+    assert p.status == 'need_date'
+    assert hint in p.notes
+    answer = plan_answer_text(p, text, data, lang=lang)
+    assert answer.splitlines()[-1] == hint
+    assert len(answer.splitlines()) == 2
+
+
+@pytest.mark.parametrize(('text', 'has_hint', 'start'), [
+    ('2', True, None), (' ２ ', True, None), ('the 25th', True, None),
+    ('From 2 pm', False, 840),
+    ('tomorrow', False, None), ('hello', False, None),
+    ('18:00', False, None),
+])
+def test_unparsed_datetime_need_time(data, text, has_hint, start):
+    from app.usecases.plan_day import plan_answer_text
+
+    st = state(date(2026, 10, 12))
+    shown = plan(st, NOW, fair(TODAY), data=data, lang='en')
+    assert shown.status == 'need_time'
+    assert shown.plan_state.prompted_time is True
+    turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text=text,
+                    now=NOW, weather=fair(TODAY), lang='en')
+    p = asyncio.run(run_plan_day(args(), turn))
+    assert (UNPARSED_EN in p.notes) is has_hint
+    answer = plan_answer_text(p, text, data, lang='en')
+    assert (UNPARSED_EN in answer) is has_hint
+    if has_hint:
+        assert p.status == 'need_time'
+        assert answer.splitlines()[-1] == UNPARSED_EN
+    if start is not None:
+        assert p.status == 'ok'
+        assert p.plan_state.conditions.start_time.value == start
+
+
+@pytest.mark.parametrize('text', ["We'll be back by 4 pm", 'What time on the 25th?'])
+def test_unparsed_datetime_shown_ok_does_not_read_text(data, text):
+    st = state(DAY)
+    shown = plan(st, NOW, fair(DAY), data=data, lang='en')
+    assert shown.status == 'ok'
+    turn = PlanTurn(plan_state=st, plan_payload=shown, user_text=text,
+                    now=NOW, weather=fair(DAY), lang='en')
+    p = asyncio.run(run_plan_day(args(), turn))
+    assert UNPARSED_EN not in p.notes
+    assert turn.question is text.startswith('What')
+    assert p.plan_state.conditions.end_time == shown.plan_state.conditions.end_time
+
+
+def test_unparsed_datetime_period_chips_have_no_hint():
+    turn = PlanTurn(user_text='late October', now=NOW, weather=fair(DAY), lang='en')
+    p = asyncio.run(run_plan_day(args(), turn))
+    assert p.status == 'need_date' and p.date_chips
+    assert all(c.date.month == 10 and c.date.day >= 21 for c in p.date_chips)
+    assert UNPARSED_EN not in p.notes
+
+
+@pytest.mark.parametrize('lang,hint', [('en', UNPARSED_EN), ('ja', UNPARSED_JA)])
+def test_unparsed_datetime_keeps_existing_answer(data, lang, hint):
+    from app.usecases.plan_day import plan_answer_text
+
+    p = plan(state(DAY), NOW, fair(DAY), data=data, lang=lang)
+    p.change_note = '(The plan did not change)' if lang == 'en' else '（プランは変わりませんでした）'
+    before = plan_answer_text(p, '', data, lang=lang)
+    p.notes.insert(0, hint)
+    assert plan_answer_text(p, '', data, lang=lang) == before + '\n' + hint
+
+
+def test_unparsed_datetime_resolved_unchanged_time_has_no_hint(data):
+    st = state(DAY, start_time=840)
+    out = apply_args(args(), st, 'From 2 pm', TODAY, data, time_from_text=True, lang='en')
+    assert out.state.conditions.start_time.value == 840
+    assert not out.hints
+
+
+def test_unparsed_datetime_hint_is_separate_from_warnings(data):
+    out = apply_args(args(), state(None), 'the 25th', TODAY, data, lang='en')
+    assert out.hints == [UNPARSED_EN]
+    assert out.warnings == []
+
+
+@pytest.mark.parametrize(('text', 'status', 'expected'), [
+    ('2', 'need_time', True), (' ２５ ', 'need_date', True),
+    ('2', 'ok', False), ('2', None, False),
+    ('123', 'need_time', False), ('go 2', 'need_date', False),
+])
+def test_unparsed_datetime_bare_number_only_while_asking(text, status, expected):
+    from app.usecases.plan_day import _bare_number_while_asking
+
+    assert _bare_number_while_asking(text, status) is expected
