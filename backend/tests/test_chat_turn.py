@@ -241,6 +241,26 @@ async def test_two_tools_in_one_turn(store):
 
 
 @pytest.mark.asyncio
+async def test_identical_search_calls_in_one_batch_run_once(store):
+    """対話試験 2026-10-19（L2-JA-PREF-002）：重複検索も全 ID に応答し、実行は1回。"""
+    step = {"tool_calls": [
+        {"name": "search_knowledge", "id": f"s{i}", "args": args}
+        for i, args in enumerate([
+            {"queries": ["丸池様の水が青い理由"], "top_k": 5},
+            {"top_k": 5, "queries": ["丸池様の水が青い理由"]},
+            {"queries": ["丸池様の水が青い理由"], "top_k": 5},
+        ])
+    ]}
+    llm = ScriptedChatModel(script=[step, {"content": ANSWER}])
+    events = await collect(messages=[{"role": "user", "content": "丸池様はなぜ青いの？"}],
+                           llm=llm, store=store)
+    assert len(only(events, "tool_start")) == 1
+    assert only(events, "done")[0]["tool_calls"] == 1
+    replies = [m for m in llm.seen_messages[1] if getattr(m, "tool_call_id", None)]
+    assert [m.tool_call_id for m in replies] == ["s0", "s1", "s2"]
+
+
+@pytest.mark.asyncio
 async def test_tool_argument_tokens_are_not_streamed(store):
     step = dict(SEARCH_STEP, preamble="検索します。少々お待ちください。")
     llm = ScriptedChatModel(script=[step, {"content": ANSWER}])
