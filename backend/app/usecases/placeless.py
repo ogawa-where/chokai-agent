@@ -32,6 +32,7 @@ from app.crud.activity_store import get_planning_data
 from app.crud.knowledge_store import corpus_files
 from app.schemas.plan import PlanPayload
 from app.usecases.answer_check import fact_name_groups
+from app.usecases.i18n import t
 
 logger = logging.getLogger(__name__)
 
@@ -137,15 +138,10 @@ class PlacelessHint:
 
     def clarification(self, lang: str = "ja") -> str:
         """本文に聞き返しが無いときにコードが足す1文（lang="en" は日本語でない発話のターン。lang.py）。"""
-        if lang == "en":
-            if self.from_plan:
-                return "If you mean another place, please tell me its name."
-            return (f"Which place do you mean? (e.g., {' / '.join(self.places)}) "
-                    "If you tell me the place name, I will look it up in detail.")
+        lang = "en" if lang == "en" else "ja"
         if self.from_plan:
-            return "ほかの場所のことでしたら、場所の名前を教えてください。"
-        names = "・".join(self.places)
-        return f"どちらの場所のことですか？（例: {names}）場所の名前を教えていただければ、詳しくお調べします。"
+            return t("clarify.from_plan", lang)
+        return t("clarify.ask", lang, names=t("clarify.names_sep", lang).join(self.places))
 
 
 def topic_of(text: str) -> tuple[str, str] | None:

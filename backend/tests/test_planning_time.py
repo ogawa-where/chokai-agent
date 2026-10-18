@@ -491,7 +491,7 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
     at = datetime(2026, 10, 18, 10, 25, tzinfo=JST)
     seen: list[PlanAction | None] = []
 
-    async def fake_build_plan(st, action=None, *, now=None, settings=None) -> PlanPayload:
+    async def fake_build_plan(st, action=None, *, now=None, settings=None, lang="ja") -> PlanPayload:
         seen.append(action)
         return _plan_at(st, now, action)
 

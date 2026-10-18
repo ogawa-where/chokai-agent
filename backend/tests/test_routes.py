@@ -352,8 +352,8 @@ def osrm_calls(monkeypatch):
 
     real = routes.build_route
 
-    async def with_mock(payload, origin, settings, *, transport=None):
-        return await real(payload, origin, settings, transport=httpx.MockTransport(handler))
+    async def with_mock(payload, origin, settings, *, transport=None, lang="ja"):
+        return await real(payload, origin, settings, transport=httpx.MockTransport(handler), lang=lang)
 
     monkeypatch.setattr(routes, "build_route", with_mock)
     box = {"settings": _settings()}
@@ -703,9 +703,9 @@ def test_post_route_records_origin_mode_and_ref(api, mrepos, osrm_calls, mode, r
 def test_post_route_far_origin_is_200_with_code_and_recorded(api, mrepos, monkeypatch):
     real = routes.build_route
 
-    async def with_mock(payload, origin, settings, *, transport=None):
+    async def with_mock(payload, origin, settings, *, transport=None, lang="ja"):
         t = httpx.MockTransport(lambda r: httpx.Response(200, json=_ok_snap(141_700.0, 10.0)))
-        return await real(payload, origin, settings, transport=t)
+        return await real(payload, origin, settings, transport=t, lang=lang)
 
     monkeypatch.setattr(routes, "build_route", with_mock)
     monkeypatch.setattr(route_router, "get_settings", lambda: _settings())

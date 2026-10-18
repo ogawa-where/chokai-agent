@@ -29,20 +29,31 @@ from app.crud.repos import Repos, UserRow
 from app.schemas.plan import PlanPayload
 from app.schemas.route import LatLon, RouteLeg, RouteOriginItem, RoutePayload
 from app.usecases.conversations import get_own_conversation
+from app.usecases.i18n import t
 
 logger = logging.getLogger(__name__)
 
 SAME_PLACE_M = 100
-PARTIAL_ERROR = "一部の区間の経路を取得できませんでした"
-FAILED_ERROR = "経路を取得できませんでした"  # 1区間も取れなかった（最終レビュー Minor #1）
-ORIGIN_FAR_ERROR = "出発点が道路から離れすぎています。道路の近くを選んでください"
-STOP_FAR_ERROR = "一部の体験の地点が道路から離れています"
+# error の文は error_code ごとに辞書（route.<code>。ja/en）。下の定数は日本語（既存の呼び出し・テスト用）
+PARTIAL_ERROR = t("route.partial")
+FAILED_ERROR = t("route.failed")  # 1区間も取れなかった（最終レビュー Minor #1）
+ORIGIN_FAR_ERROR = t("route.origin_far")
+STOP_FAR_ERROR = t("route.stop_far")
 ORIGIN_SNAP_MAX_M = 1_000  # 出発点から寄せた道路までの上限（海・東京などの誤った出発点を拒む）
 STOP_SNAP_MAX_M = 300  # 体験の地点から寄せた道路までの上限
-DISABLED_ERROR = "ルート検索は使えません"  # osrm_enabled=False（計画5 の裁定）
-NO_ROUTE_ERROR = "このプランの道順は出せません"  # 壊れた snapshot・status が ok でないプラン（計画5 Task 4）
+DISABLED_ERROR = t("route.disabled")  # osrm_enabled=False（計画5 の裁定）
+NO_ROUTE_ERROR = t("route.unroutable")  # 壊れた snapshot・status が ok でないプラン（計画5 Task 4）
 _SLOT_ORDER = {"morning": 0, "lunch": 1, "afternoon": 2}
 _EARTH_R_M = 6_371_000.0
+
+
+def route_error(code: str, lang: str = "ja") -> str:
+    """error_code（origin_far・stop_far・partial・failed・disabled・unroutable）の文。"""
+    return t(f"route.{code}", lang)
+
+
+def _err(legs: list, origin, code: str, lang: str) -> RoutePayload:
+    return RoutePayload(legs=legs, origin=origin, error=route_error(code, lang), error_code=code)
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -66,6 +77,7 @@ async def build_route(
     settings: Any,
     *,
     transport: Any = None,
+    lang: str = "ja",
 ) -> RoutePayload:
     """出発点（あれば）と体験の地点を順につないだ区間を返す（§6.2・§6.3・§6.4）。例外は投げない。
 
@@ -77,7 +89,7 @@ async def build_route(
     - `osrm_enabled=False` → 問い合わせず disabled
     """
     if not getattr(settings, "osrm_enabled", True):
-        return RoutePayload(legs=[], origin=origin, error=DISABLED_ERROR, error_code="disabled")
+        return _err([], origin, "disabled", lang)
     seq: list[tuple[int, float, float]] = []
     if origin is not None:
         seq.append((0, origin.lat, origin.lon))
@@ -92,16 +104,16 @@ async def build_route(
     legs = [leg for leg, _ in results if leg is not None]
     outcomes = [why for _, why in results]
     if "origin_far" in outcomes:
-        return RoutePayload(legs=[], origin=origin, error=ORIGIN_FAR_ERROR, error_code="origin_far")
+        return _err([], origin, "origin_far", lang)
     if "stop_far" in outcomes:
-        return RoutePayload(legs=legs, origin=origin, error=STOP_FAR_ERROR, error_code="stop_far")
+        return _err(legs, origin, "stop_far", lang)
     if all(why == "ok" for why in outcomes):
         return RoutePayload(legs=legs, origin=origin)
     if legs:
-        return RoutePayload(legs=legs, origin=origin, error=PARTIAL_ERROR, error_code="partial")
+        return _err(legs, origin, "partial", lang)
     if all(why == "not_ok" for why in outcomes):
-        return RoutePayload(legs=[], origin=origin, error=NO_ROUTE_ERROR, error_code="unroutable")
-    return RoutePayload(legs=[], origin=origin, error=FAILED_ERROR, error_code="failed")
+        return _err([], origin, "unroutable", lang)
+    return _err([], origin, "failed", lang)
 
 
 async def _fetch_leg(
@@ -153,6 +165,7 @@ async def route_for_snapshot(
     *,
     origin_mode: str | None = None,
     origin_ref: str | None = None,
+    lang: str = "ja",
 ) -> RoutePayload:
     """本人の会話の snapshot のプランから道順を組む（§6.3）。OSRM の失敗は例外にせず error に書く。
 
@@ -173,11 +186,11 @@ async def route_for_snapshot(
         logger.warning("snapshot %s の payload が読めない: %s", snap.id, e)
         payload = None
     if payload is None or payload.status != "ok":
-        result = RoutePayload(legs=[], origin=origin, error=NO_ROUTE_ERROR, error_code="unroutable")
+        result = _err([], origin, "unroutable", lang)
     elif not getattr(settings, "osrm_enabled", True):
-        result = RoutePayload(legs=[], origin=origin, error=DISABLED_ERROR, error_code="disabled")
+        result = _err([], origin, "disabled", lang)
     else:
-        result = await build_route(payload, origin, settings)
+        result = await build_route(payload, origin, settings, lang=lang)
     data = {
         "snapshot_id": snap.id,
         "origin": {"lat": origin.lat, "lon": origin.lon} if origin is not None else None,

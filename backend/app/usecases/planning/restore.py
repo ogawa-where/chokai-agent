@@ -9,33 +9,30 @@ from __future__ import annotations
 from datetime import date as Date
 
 from app.schemas.plan import DismissedItem, HistoryEntry, PlanAction, PlanPayload, PlanState
+from app.usecases.i18n import t
 from app.usecases.planning.preferences import HISTORY_MAX, ActionError, ActionResult
 
-REASON_LABELS = {
-    "not_interested": "興味がない",
-    "too_hard": "きつそう",
-    "visited": "行ったことがある",
-    "none": "理由なし",
-}
+REASON_KEYS = ("not_interested", "too_hard", "visited", "none")
+REASON_LABELS = {k: t(f"dismiss.{k}") for k in REASON_KEYS}  # 日本語（英語は t(f"dismiss.{k}", "en")）
 
 
 def apply_restore(state: PlanState, action: PlanAction, *, today: Date, data, current_area: str | None = None,
-                  current_slots: dict[str, str] | None = None) -> ActionResult:
+                  current_slots: dict[str, str] | None = None, lang: str = "ja") -> ActionResult:
     """外した体験 action.activity_id を候補に戻す（元の state は変えない）。"""
     del today, current_area, current_slots  # apply_action と同じ呼び方にそろえるため
     aid = action.activity_id
     if not aid or all(d.id != aid for d in state.dismissed):
-        raise ActionError("戻す体験が、外した体験の中にありません")
+        raise ActionError(t("err.restore", lang))
     st = state.model_copy(deep=True)
     st.dismissed = [d for d in st.dismissed if d.id != aid]
     act = data.activities.get(aid)
     title = act.title if act is not None else aid
     seq = (st.history[-1].seq + 1) if st.history else 1
     st.history = [*st.history, HistoryEntry(seq=seq, kind="restore", target=aid)][-HISTORY_MAX:]
-    return ActionResult(state=st, change_note=f"「{title}」を候補に戻しました")
+    return ActionResult(state=st, change_note=t("change.restored", lang, title=title))
 
 
-def dismissed_items(state: PlanState, data) -> list[DismissedItem]:
+def dismissed_items(state: PlanState, data, lang: str = "ja") -> list[DismissedItem]:
     """外した体験の一覧（新しい順）。データに無い ID は出さない。"""
     out: list[DismissedItem] = []
     for d in reversed(state.dismissed):
@@ -43,11 +40,11 @@ def dismissed_items(state: PlanState, data) -> list[DismissedItem]:
         if act is None:
             continue
         out.append(DismissedItem(activity_id=d.id, title=act.title, reason=d.reason,
-                                 reason_label=REASON_LABELS.get(d.reason, "")))
+                                 reason_label=t(f"dismiss.{d.reason}", lang) if d.reason in REASON_KEYS else ""))
     return out
 
 
-def attach_dismissed(payload: PlanPayload, data) -> PlanPayload:
+def attach_dismissed(payload: PlanPayload, data, lang: str = "ja") -> PlanPayload:
     """応答に外した体験の一覧を添える（plan_state から作る。何度呼んでも同じ）。"""
-    payload.dismissed_items = dismissed_items(payload.plan_state, data)
+    payload.dismissed_items = dismissed_items(payload.plan_state, data, lang)
     return payload

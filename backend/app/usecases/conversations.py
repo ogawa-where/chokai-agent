@@ -23,6 +23,7 @@ from app.crud.repos import ConversationRow, MessageRow, Repos, SnapshotRow, User
 from app.schemas.chat import ChatMessage
 from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.usecases.accounts import get_preferences
+from app.usecases.i18n import t
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import build_plan
 from app.usecases.planning.preferences import ActionError
@@ -33,12 +34,12 @@ from app.usecases.state_merge import merge_state, split_state
 HISTORY_MAX_TURNS = 20
 HISTORY_MAX_CHARS = 30_000
 TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
-NEW_CONVERSATION_TITLE = "新しい相談"
+NEW_CONVERSATION_TITLE = t("conv.new_title")
 PLAN_NOTE_KIND = "plan_note"
 UNDO_TRIGGER = "undo"
-UNDO_NOTE = "1つ前のプランに戻しました"
-UNDO_WEATHER_NOTE = "天気の情報が更新されました"
-NOTHING_TO_UNDO = "戻せるプランがありません"
+UNDO_NOTE = t("change.undo")
+UNDO_WEATHER_NOTE = t("note.weather_updated")
+NOTHING_TO_UNDO = t("err.nothing_to_undo")
 
 logger = logging.getLogger(__name__)
 
@@ -273,14 +274,18 @@ async def record_answer(repos: Repos, prep: TurnPrep, final_text: str, meta: dic
     return await repos.add_message(prep.conversation.id, "assistant", final_text, meta)
 
 
-def plan_note_text(change_note: str | None) -> str | None:
-    """/plan 成功時に会話へ残す1行。変化の文が None・空白だけなら残さない（None）。フロントの表示と同じ文面。"""
+def plan_note_text(change_note: str | None, lang: str = "ja") -> str | None:
+    """/plan 成功時に会話へ残す1行。変化の文が None・空白だけなら残さない（None）。フロントの表示と同じ文面。
+
+    lang は書く時の利用者の言語（保存した文は後で言語を切り替えても変わらない。設計書 2026-10-17 §7）。
+    """
     note = (change_note or "").strip()
-    return f"（プランを更新しました：{note}）" if note else None
+    return t("note.plan_updated", lang, note=note) if note else None
 
 
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
-                            now: datetime, settings: Settings | None = None) -> tuple[PlanPayload, SnapshotRow]:
+                            now: datetime, settings: Settings | None = None,
+                            lang: str = "ja") -> tuple[PlanPayload, SnapshotRow]:
     """/plan：合成した最新状態に操作を適用して組み直し、snapshot（trigger="plan"）と plan_note を書く。
 
     他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
@@ -290,16 +295,17 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     """
     conv = await get_own_conversation(repos, user, conversation_id)
     if action is not None and action.kind == UNDO_TRIGGER:
-        payload, snap = await _undo(repos, user, conv.id, action, now, settings)
+        payload, snap = await _undo(repos, user, conv.id, action, now, settings, lang)
     else:
         state, _ = await current_state(repos, user.id, conv.id)
         if action is not None and action.kind == "chip" and action.chip_id == TIME_NOW_CHIP:
             # 「今から」は今の時刻（JST）の出発にする。計画エンジンは純粋なので、時刻を知るここで直す
             j = now.astimezone(JST)
             action = action.model_copy(update={"chip_id": f"time:{j.hour * 60 + j.minute}"})
-        payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings)
+        payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings,
+                                   lang=lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
-    note = plan_note_text(payload.change_note)
+    note = plan_note_text(payload.change_note, lang)
     if note is not None:
         await repos.add_message(conv.id, "user", note, {"kind": PLAN_NOTE_KIND})
     await repos.touch_conversation(conv.id, now)
@@ -307,21 +313,21 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
 
 
 async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction, now: datetime,
-                settings: Settings | None) -> tuple[PlanPayload, SnapshotRow]:
+                settings: Settings | None, lang: str = "ja") -> tuple[PlanPayload, SnapshotRow]:
     """元に戻す（§4.3）：1つ前のプランの state を操作なしで組み直す。天気が変わっていればそれも1行に足す。"""
     latest = await repos.latest_snapshot(conversation_id)
     prev = await previous_state(repos, conversation_id)
     if latest is None or prev is None:
-        raise ActionError(NOTHING_TO_UNDO)
+        raise ActionError(t("err.nothing_to_undo", lang))
     prev_state, _ = prev
     if "interests" not in prev_state:  # 会話の項目だけの古い行：嗜好は今のものを使う（消さない）
         restored = merge_state(prev_state, await get_preferences(repos, user.id) or None)
     else:
         restored = PlanState.model_validate(prev_state)
-    payload = await build_plan(restored, None, now=now.astimezone(JST), settings=settings)
-    note = UNDO_NOTE
+    payload = await build_plan(restored, None, now=now.astimezone(JST), settings=settings, lang=lang)
+    note = t("change.undo", lang)
     if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
-        note = f"{note}。{UNDO_WEATHER_NOTE}"
+        note = f"{note}{t('sep.sentence', lang)}{t('note.weather_updated', lang)}"
     payload.change_note = note
     snap = await _save_snapshot(repos, user.id, conversation_id, payload, UNDO_TRIGGER, action, latest.id)
     return payload, snap

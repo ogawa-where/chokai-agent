@@ -14,9 +14,10 @@ from app.crud.activity_store import PlanningData, get_planning_data
 from app.crud.jma_client import fetch_weather_context
 from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
+from app.usecases.i18n import t
 from app.usecases.planning import render
 from app.usecases.planning.assemble import AssembleResult, assemble
-from app.usecases.planning.context import DAY_START, SLOT_LABELS, SLOT_NAMES, PlanContext
+from app.usecases.planning.context import DAY_START, SLOT_NAMES, PlanContext
 from app.usecases.planning.dates import JST, weekday_ja
 from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
 from app.usecases.planning.restore import apply_restore, attach_dismissed
@@ -48,18 +49,29 @@ def slot_map(items) -> dict[str, str]:
             for it in sorted(items, key=lambda x: (x.start, x.order)) if it.act}
 
 
-def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData) -> str:
+def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData, lang: str = "ja") -> str:
     """変化の1行の後半（どの枠が何に替わったか）。変わらなければそう書く。"""
     after = slot_map(res.plan.items)
     changed = [s for s in after if before.get(s) != after[s] and after[s] not in before.values()]
     if not changed and set(after.values()) == set(before.values()):
-        return "（この日の地域の候補では、プランは変わりませんでした）"
+        return t("diff.unchanged_area", lang)
     # 同じ枠の1件目と2件目は1つにまとめる（「午前を「A」に、午前を「B」に」と書かない）
     by_slot: dict[str, list[str]] = {}
     for s in changed:
-        by_slot.setdefault(s.split("#")[0], []).append(f"「{data.activities[after[s]].title}」")
-    parts = [f"{SLOT_LABELS[k]}を{''.join(v)}に" for k, v in list(by_slot.items())[:2]]
-    return f"（{'、'.join(parts)}替えました）" if parts else ""
+        by_slot.setdefault(s.split("#")[0], []).append(data.activities[after[s]].title)
+    titles_sep = "" if lang != "en" else t("sep.and", lang)
+    parts = [t("diff.slot", lang, slot=t(f"slot_in.{k}", lang),
+               titles=titles_sep.join(t("quote", lang, s=x) for x in v)) for k, v in list(by_slot.items())[:2]]
+    return t("diff.wrap", lang, parts=t("sep.clause", lang).join(parts)) if parts else ""
+
+
+def join_diff(note: str | None, diff: str, lang: str = "ja") -> str | None:
+    """変化の1行に、枠の差分（「（午前を「A」に替えました）」）を続ける。差分だけなら括弧を外す。"""
+    if not diff:
+        return note
+    if note:
+        return f"{note}{diff}" if lang != "en" else f"{note} {diff}"
+    return diff.strip("（）") if lang != "en" else diff.strip("()")
 
 
 def _needs_date(state: PlanState, today) -> bool:
@@ -67,7 +79,7 @@ def _needs_date(state: PlanState, today) -> bool:
     return d is None or d < today
 
 
-ASK_TIME_NOTE = "何時ごろ出発しますか？"
+ASK_TIME_NOTE = t("note.ask_time")
 
 
 def _needs_time(state: PlanState, now: datetime) -> bool:
@@ -89,8 +101,8 @@ def _is_time_chip(action: PlanAction) -> bool:
     return action.kind == "chip" and (action.chip_id or "").startswith("time:")
 
 
-DAY_OVER_NOTE_TODAY = "今日の行程の時間は過ぎています。ほかの日を選んでください"
-DAY_OVER_NOTE_LATE = "その時間からは組めません。出発を早めるか、別の日を選んでください"
+DAY_OVER_NOTE_TODAY = t("note.day_over_today")
+DAY_OVER_NOTE_LATE = t("note.day_over_late")
 
 
 def _day_over(state: PlanState, now: datetime, data: PlanningData) -> bool:
@@ -152,7 +164,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                 cur_slots = slot_map(before.plan.items)
         handler = apply_restore if action.kind == "restore" else apply_action
         result = handler(state, action, today=today, data=data, current_area=cur_area,
-                         current_slots=cur_slots)
+                         current_slots=cur_slots, lang=lang)
     st = result.state
     apply_weakest_member(st, state)
 
@@ -160,8 +172,9 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         past = st.conditions.visit_date.value is not None
         return PlanPayload(
             status="need_date", plan_state=st,
-            assumptions=render.assumptions(st, today, data), date_chips=render.date_chips(today, from_tomorrow=_today_over(now, data)),
-            notes=["過ぎた日付です。日付を選び直してください"] if past else ["行く日を教えてください"],
+            assumptions=render.assumptions(st, today, data, lang),
+            date_chips=render.date_chips(today, from_tomorrow=_today_over(now, data), lang=lang),
+            notes=[t("note.past_date" if past else "note.need_date", lang)],
             change_note=result.change_note,
         )
 
@@ -170,8 +183,8 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         day = st.conditions.visit_date.value
         return PlanPayload(
             status="need_time", date=day, weekday_ja=weekday_ja(day), plan_state=st,
-            assumptions=render.assumptions(st, today, data), time_chips=render.time_chips(day == today),
-            notes=[ASK_TIME_NOTE], change_note=result.change_note,
+            assumptions=render.assumptions(st, today, data, lang), time_chips=render.time_chips(day == today, lang),
+            notes=[t("note.ask_time", lang)], change_note=result.change_note,
         )
 
     if _day_over(st, now, data):
@@ -179,9 +192,9 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         is_today = day == today
         return PlanPayload(
             status="day_over", date=day, weekday_ja=weekday_ja(day), plan_state=st,
-            assumptions=render.assumptions(st, today, data),
-            date_chips=render.date_chips(today, from_tomorrow=is_today or _today_over(now, data)),
-            notes=[DAY_OVER_NOTE_TODAY if is_today else DAY_OVER_NOTE_LATE],
+            assumptions=render.assumptions(st, today, data, lang),
+            date_chips=render.date_chips(today, from_tomorrow=is_today or _today_over(now, data), lang=lang),
+            notes=[t("note.day_over_today" if is_today else "note.day_over_late", lang)],
             change_note=result.change_note,
         )
 
@@ -190,15 +203,15 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         st.pinned = {s: a for s, a in st.pinned.items() if a not in res.dropped_pins}
     sig = weather_signature(weather, ctx.day)
     note = result.change_note
-    wnote = weather_changed_note(state.weather_sig, sig)
+    wnote = weather_changed_note(state.weather_sig, sig, lang)
     if wnote and state.conditions.visit_date.value == st.conditions.visit_date.value:
-        note = f"{note}。{wnote}" if note else wnote
+        note = f"{note}{t('sep.sentence', lang)}{wnote}" if note else wnote
     st.weather_sig = sig
 
     if action is not None and action.kind not in ("pin", "unpin") and cur_slots and res.plan is not None \
             and state.conditions.visit_date.value == st.conditions.visit_date.value:
-        diff = slot_diff_note(cur_slots, res, data)
-        note = f"{note}{diff}" if note else diff.strip("（）") if diff else note
+        diff = slot_diff_note(cur_slots, res, data, lang)
+        note = join_diff(note, diff, lang)
 
     slots, checks, excluded = [], [], []
     if res.plan is not None:
@@ -209,13 +222,13 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         excluded = render.build_excluded(res, ctx, placed, lang)
     else:
         excluded = render.build_excluded(res, ctx, set(), lang)
-    weather_sum = render.weather_summary(res, ctx)
+    weather_sum = render.weather_summary(res, ctx, lang)
     mode = res.plan.mode if res.plan else "fair"
     return PlanPayload(
-        status="ok", date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx),
-        assumptions=[*render.assumptions(st, today, data), render.weather_assumption(weather_sum, mode)],
+        status="ok", date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx, lang),
+        assumptions=[*render.assumptions(st, today, data, lang), render.weather_assumption(weather_sum, mode, lang)],
         slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
-        chips=render.chips(res, ctx, result.extra_chips), change_note=note, notes=render.notes(res, ctx),
+        chips=render.chips(res, ctx, result.extra_chips, lang), change_note=note, notes=render.notes(res, ctx, lang),
         plan_state=st,
     )
 
@@ -227,4 +240,4 @@ async def build_plan(state: PlanState, action: PlanAction | None = None, *, now:
     now = now or datetime.now(JST)
     weather = await fetch_weather_context(settings=s)
     data = get_planning_data(s)
-    return attach_dismissed(plan(state, now, weather, action, data=data, lang=lang), data)
+    return attach_dismissed(plan(state, now, weather, action, data=data, lang=lang), data, lang)

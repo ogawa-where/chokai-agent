@@ -50,7 +50,7 @@ def fixed_build_plan(monkeypatch):
     """/plan の build_plan を、固定の現在時刻・晴れの気象で組む決定的なものに差し替える。"""
     data = get_planning_data()
 
-    async def fake_build_plan(st, action=None, *, now=None, settings=None):
+    async def fake_build_plan(st, action=None, *, now=None, settings=None, lang="ja"):
         return attach_dismissed(plan(st, NOW, fair(DAY), action, data=data), data)
 
     monkeypatch.setattr(conversations, "build_plan", fake_build_plan)

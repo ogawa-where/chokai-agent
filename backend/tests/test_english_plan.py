@@ -229,3 +229,239 @@ def test_english_plan_keeps_required_notices(day):
         assert verify_payload(p, ctx) == []
         assert all(t != "None" for t in _texts(p))
         assert [s.activity_id for s in p.slots] == [s.activity_id for s in plan(st, NOW, fair(day)).slots]
+
+
+# --- コードが作る文（計画6 Task 3） --------------------------------------------------
+# 体験名・場所名・気象庁の天気の文はデータのまま（日本語）。それ以外の枠組みの文は英語
+
+
+from datetime import datetime  # noqa: E402
+
+from app.schemas.plan import Area, PlanAction, PlanPayload, PlanState  # noqa: E402
+from app.usecases.i18n import t as tr  # noqa: E402
+from app.usecases.plan_day import plan_answer_text  # noqa: E402
+from app.usecases.planning.dates import JST  # noqa: E402
+
+_QUOTED = re.compile(r'"[^"]*"|「[^」]*」')
+
+
+def _no_ja(s: str) -> bool:
+    return not JA.search(_QUOTED.sub("", s))
+
+
+def _titles(p) -> set[str]:
+    return {s.title for s in p.slots if s.activity_id} | {e.title for e in p.excluded}
+
+
+def _strip_titles(s: str, p) -> str:
+    for title in sorted(_titles(p), key=len, reverse=True):
+        s = s.replace(title, "")
+    return s
+
+
+def test_english_assumptions_chips_notes_and_reasons():
+    day = Date(2027, 5, 15)
+    p = plan(state(day, effort="normal", has_car=True), NOW, fair(day), lang="en")
+    by = {a.key: a for a in p.assumptions}
+    assert by["visit_date"].label == "Date" and by["visit_date"].value_label == "Sat, May 15"
+    assert by["party_size"].label == "People" and by["youngest"].label == "Group"
+    assert by["has_car"].label == "Car" and by["has_car"].value_label == "With car"
+    assert by["effort"].label == "Fitness" and by["effort"].value_label.startswith("Moderate (")
+    assert by["interest"].label == "Interests" and by["start_time"].label == "Start"
+    assert by["end_time"].label == "End" and by["end_time"].value_label.startswith("until ")
+    assert by["weather"].label == "Weather"
+    for a in p.assumptions:
+        if a.key != "weather":  # 天気の文は気象庁の日本語（データ）
+            assert _no_ja(a.label) and _no_ja(a.value_label), a.key
+            assert all(_no_ja(o.label) for o in a.options), a.key
+    assert p.chips and all(_no_ja(c.label) for c in p.chips)
+    assert p.notes and all(_no_ja(n) for n in p.notes)
+    assert "No travel time is included" in p.notes[0]
+    for s in p.slots:
+        assert s.reason is None or _no_ja(s.reason.text), s.reason
+        assert _no_ja(s.title) or s.activity_id, s.title  # 昼食・自由時間の枠の見出し
+        if s.activity_id:
+            assert _no_ja(s.duration_label or "") and _no_ja(s.interest_label or "")
+    assert p.area and _no_ja(p.area.name)
+
+
+def test_english_reason_texts():
+    assert tr("reason.season", "en", season="autumn leaves") == "In season now (autumn leaves)"
+    p = plan(state(OCT18), NOW, fair(OCT18), lang="en")
+    codes = {s.reason.code: s.reason.text for s in p.slots if s.reason}
+    assert codes and all(_no_ja(x) for x in codes.values())
+
+
+def test_english_date_chips_are_weekday_and_md():
+    chips = render.date_chips(OCT18, lang="en")
+    assert [c.label for c in chips] == ["Today 10/18", "Tomorrow 10/19", "Sat 10/24", "Sun 10/25"]
+    assert [c.label for c in render.date_chips(OCT18)] == [
+        "今日（10/18）", "明日（10/19）", "今度の土曜（10/24）", "今度の日曜（10/25）"]
+
+
+def test_english_period_chips():
+    from app.usecases.planning.dates import find_period
+
+    period = find_period("1月中旬", OCT18)
+    labels = [c.label for c in render.period_date_chips(period, OCT18, lang="en")]
+    assert labels and all(re.fullmatch(r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun) 1/\d+( \(holiday\))?", x) for x in labels)
+    assert all("（" in c.label for c in render.period_date_chips(period, OCT18))
+
+
+def test_english_time_chips():
+    assert [c.label for c in render.time_chips(False, "en")] == ["From 9 am", "From 1 pm", "From 2 pm", "From 3 pm"]
+    assert [c.label for c in render.time_chips(True, "en")][0] == "Now"
+    assert [c.label for c in render.time_chips(True)] == ["今から", "午後から", "14時", "15時"]
+
+
+def test_english_change_note_after_chip():
+    day = Date(2027, 5, 15)
+    st = state(day, effort="normal", has_car=True)
+    p = plan(st, NOW, fair(day), PlanAction(kind="chip", chip_id="easier"), lang="en")
+    assert p.change_note.startswith('Fitness set to "Easy"')
+    assert _no_ja(_strip_titles(p.change_note, p))
+    ja = plan(st, NOW, fair(day), PlanAction(kind="chip", chip_id="easier"))
+    assert ja.change_note.startswith("体力の目安を「らく」にしました")
+
+
+def test_english_change_note_for_date_and_time():
+    st = state(OCT18)
+    st.pinned = {"morning": "ACT-0205"}
+    p = plan(st, NOW, fair(Date(2026, 10, 25)), PlanAction(kind="set_condition", key="visit_date",
+                                                          value="2026-10-25"), lang="en")
+    assert p.change_note.startswith("Date set to Sun, Oct 25. Pins removed")
+    p = plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="14:00"),
+             lang="en")
+    assert p.change_note.startswith("Start set to 14:00")
+
+
+def test_english_action_errors():
+    from app.usecases.planning.preferences import ActionError
+
+    with pytest.raises(ActionError, match="Start is too late"):
+        plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="16:50"),
+             lang="en")
+    with pytest.raises(ActionError, match="出発が遅すぎます"):
+        plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="16:50"))
+    with pytest.raises(ActionError, match="Invalid time"):
+        plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="end_time", value="xx"),
+             lang="en")
+
+
+def test_english_dismissed_items_and_restore():
+    day = Date(2027, 5, 15)
+    st = state(day, effort="normal")
+    p = plan(st, NOW, fair(day), lang="en")
+    aid = next(s.activity_id for s in p.slots if s.activity_id)
+    p = plan(p.plan_state, NOW, fair(day), PlanAction(kind="remove", activity_id=aid, reason="too_hard"), lang="en")
+    from app.usecases.planning.restore import attach_dismissed
+
+    attach_dismissed(p, D, "en")
+    assert p.dismissed_items[0].reason_label == "Too hard"
+    p2 = plan(p.plan_state, NOW, fair(day), PlanAction(kind="restore", activity_id=aid), lang="en")
+    assert p2.change_note.startswith("Put ")
+
+
+def _need_time():
+    return plan(state(Date(2026, 10, 12)), NOW, fair(Date(2026, 10, 12)), lang="en")
+
+
+def test_plan_answer_text_english_ok():
+    day = Date(2027, 5, 15)
+    p = plan(state(day, effort="normal", has_car=True), NOW, fair(day), lang="en")
+    text = plan_answer_text(p, "", D, lang="en")
+    assert text.startswith("For Sat, May 15, I made a plan in ")
+    assert text.endswith("See the cards for cautions.")
+    assert _no_ja(_strip_titles(text, p)), text
+    ja = plan(state(day, effort="normal", has_car=True), NOW, fair(day))
+    assert plan_answer_text(ja, "", D).startswith("5月15日（土）は、")
+
+
+def test_plan_answer_text_english_need_date_time_day_over():
+    p = plan(state(None), NOW, fair(OCT18), lang="en")
+    assert p.status == "need_date" and p.notes == ["Please tell me the date you want to go"]
+    text = plan_answer_text(p, "", D, lang="en")
+    assert text.startswith("Please tell me the date") and _no_ja(text)
+
+    p = _need_time()
+    assert p.status == "need_time"
+    text = plan_answer_text(p, "", D, lang="en")
+    assert text == "What time will you set off? (From 9 am / From 1 pm / From 2 pm / From 3 pm)"
+
+    late = datetime(2026, 10, 11, 16, 30, tzinfo=JST)
+    p = plan(state(Date(2026, 10, 11)), late, fair(Date(2026, 10, 11), now=late), lang="en")
+    assert p.status == "day_over"
+    assert plan_answer_text(p, "", D, lang="en").startswith("It is already too late to plan today")
+    assert p.date_chips and all(_no_ja(c.label) for c in p.date_chips)
+
+    p = plan(state(Date(2026, 10, 13), start_time=16 * 60 + 30), NOW, fair(Date(2026, 10, 13)), lang="en")
+    assert p.status == "day_over"
+    assert plan_answer_text(p, "", D, lang="en").startswith("A plan cannot be made from that start time")
+    from app.usecases.plan_day import day_over_is_today
+
+    assert not day_over_is_today(p)
+
+
+def test_new_conversation_text_english():
+    from app.usecases.plan_day import new_conversation_text
+
+    p = PlanPayload(status="ok", plan_state=PlanState(), date=OCT18, suggest_new_conversation=True)
+    assert new_conversation_text(p, "en").startswith("I kept the plan for Sun, Oct 18 on screen as is.")
+    assert new_conversation_text(p) == ("画面の10月18日（日）のプランはそのままにしています。"
+                                        "別の日の相談は新しい相談として始めると、前の予定と混ざりません。")
+
+
+def test_late_start_warning_english():
+    from app.usecases.plan_day import PlanDayArgs, apply_args
+
+    out = apply_args(PlanDayArgs(start_text="18時"), state(OCT18), "18時から", OCT18, D, lang="en")
+    assert out.warnings and out.warnings[0].startswith("A start at 18:00")
+
+
+@pytest.mark.asyncio
+async def test_route_errors_english_by_code():
+    from app.core.settings import Settings
+    from app.usecases import routes
+
+    s = Settings(osrm_base_url="http://osrm:5000", osrm_timeout_s=1.0, osrm_enabled=False)
+    p = PlanPayload(status="ok", plan_state=PlanState())
+    out = await routes.build_route(p, None, s, lang="en")
+    assert out.error_code == "disabled" and out.error == "Route search is not available"
+    out = await routes.build_route(p, None, s)
+    assert out.error == "ルート検索は使えません"
+    for code in ("origin_far", "stop_far", "partial", "failed", "disabled", "unroutable"):
+        assert _no_ja(routes.route_error(code, "en")) and JA.search(routes.route_error(code))
+
+
+def test_saved_title_english():
+    from app.usecases.saved_plans import slots_summary, title_of
+
+    p = PlanPayload(status="ok", plan_state=PlanState(), date=OCT18, area=Area(id="yuza", name="遊佐（吹浦・丸池様）"))
+    assert title_of(p) == "10月18日（日） 遊佐（吹浦・丸池様）"
+    assert title_of(p, "en") == "Sun, Oct 18 Yuza (Fukura & Maruike-sama)"
+    day = Date(2027, 5, 15)
+    pe = plan(state(day, effort="normal"), NOW, fair(day), lang="en")
+    assert all(x.split(" ")[0] in ("Morning", "Midday", "Afternoon") for x in slots_summary(pe.model_dump(), "en"))
+
+
+def test_plan_note_text_english():
+    from app.usecases.conversations import plan_note_text
+
+    assert plan_note_text("Start set to 14:00", "en") == "(Plan updated: Start set to 14:00)"
+    assert plan_note_text("出発を14:00にしました") == "（プランを更新しました：出発を14:00にしました）"
+
+
+def test_placeless_clarification_from_dictionary():
+    from app.usecases.placeless import PlacelessHint  # noqa: F401
+
+    assert tr("clarify.from_plan", "en") == "If you mean another place, please tell me its name."
+    assert tr("clarify.from_plan") == "ほかの場所のことでしたら、場所の名前を教えてください。"
+
+
+def test_chat_fallbacks_from_dictionary():
+    from app.usecases import chat_turn
+
+    assert chat_turn.NO_GROUNDED_ANSWER == tr("answer.no_grounded")
+    assert chat_turn.NO_GROUNDED_ANSWER_EN == tr("answer.no_grounded", "en")
+    assert chat_turn.EMPTY_ANSWER_EN == tr("answer.empty", "en")
+

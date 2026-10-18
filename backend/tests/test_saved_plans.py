@@ -53,7 +53,7 @@ def weather(monkeypatch):
     data = get_planning_data()
     box = {"w": fair(DAY)}
 
-    async def fake_build_plan(st, action=None, *, now=None, settings=None):
+    async def fake_build_plan(st, action=None, *, now=None, settings=None, lang="ja"):
         return attach_dismissed(plan(st, NOW, box["w"], action, data=data), data)
 
     monkeypatch.setattr(conversations, "build_plan", fake_build_plan)

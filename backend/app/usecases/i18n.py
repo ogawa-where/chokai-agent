@@ -1,0 +1,533 @@
+"""コードが作る文の辞書（ja / en。設計書 2026-10-17-field-experiment-design.md §7.2）。
+
+利用者に見せる文のうち、コードが組み立てるもの（プランの注記・チップ・前提の1行・変化の1行・聞き返し・
+エラーの文・計画の定型文の規則）はここに1つにまとめ、`t(key, lang, **kw)` で選ぶ。日本語は今までの文と
+1字も変えない（golden テスト）。英語は短く、日付は "Sat 10/18"、時刻は "14:00"（文の中の 14時 だけ "2 pm"）。
+
+ここに無いもの（日本語のまま）:
+- LLM に向けた文（INSTRUCTION_*・POST_PLAN_INSTRUCTION・plan_block_text・summarize_payload・ツールの結果・
+  システムプロンプト）。LLM は発話の言語で答える（lang.py）
+- 判定規則103件の文（gate_rules.json の text / text_en。render.rule_text が選ぶ）
+- データの名前（体験名・場所名・気象庁の天気の文・出典の名前）。体験名に英語名は無い（§7.2）
+"""
+from __future__ import annotations
+
+import logging
+import sys
+
+logger = logging.getLogger(__name__)
+
+LANGS = ("ja", "en")
+# テストでは知らない key を KeyError にする（書き間違いを落とす）。本番は key をそのまま返して止めない
+STRICT = "pytest" in sys.modules
+
+
+def _rule(id_: str, what: tuple[str, str], do: tuple[str, str], why: tuple[str, str] | None = None
+          ) -> dict[str, dict[str, str]]:
+    out = {f"rule.{id_}.what": {"ja": what[0], "en": what[1]}, f"rule.{id_}.do": {"ja": do[0], "en": do[1]}}
+    if why is not None:
+        out[f"rule.{id_}.why"] = {"ja": why[0], "en": why[1]}
+    return out
+
+
+_RULES: dict[str, dict[str, str]] = {
+    # --- planning/templates.py の定型文（規則の表に無い、計画の仕組みから出る文） ---
+    **_rule("PLAN-STAY",
+            ("宿泊を伴う体験のため、1日プランには入れていません",
+             "This experience involves an overnight stay, so it is not in a day plan."),
+            ("泊まる計画は、宿・山小屋に直接ご相談ください",
+             "For an overnight trip, contact the inn or mountain hut directly."),
+            ("このプランは日帰りの1日分だけを組むためです", "This plan covers one day trip only.")),
+    **_rule("PLAN-EXPIRED",
+            ("この体験の情報は、有効期限を過ぎています", "The information for this experience has expired."),
+            ("今年度の実施を、事業者に確認してください", "Check with the operator whether it runs this year."),
+            ("年度ごとに内容が変わる体験のためです", "Its content changes every fiscal year.")),
+    **_rule("PLAN-SEASON",
+            ("この日は、体験の期間の外です", "This date is outside the experience's season."),
+            ("期間内の日を選ぶか、別の体験を選んでください",
+             "Choose a date within the season, or another experience.")),
+    **_rule("PLAN-SEASON-UNKNOWN",
+            ("この日の開催日程を、まだ確認できていません", "The schedule for this date is not confirmed yet."),
+            ("今年の日程を、事業者・観光協会に確認してください",
+             "Check this year's schedule with the operator or the tourism association."),
+            ("年ごとに日程が変わる体験のためです", "Its schedule changes from year to year.")),
+    **_rule("PLAN-SEASON-EDGE",
+            ("例年の期間の境目に近い日です", "This date is near the edge of the usual season."),
+            ("今年の日程を確認してください", "Check this year's schedule."),
+            ("期間は年によって前後し、資料の間でも食い違うためです",
+             "The season shifts from year to year, and sources disagree.")),
+    **_rule("PLAN-SEASON-TYPICAL",
+            ("例年の日程で組んでいます", "This plan uses the usual yearly schedule."),
+            ("今年の日程を確認してください", "Check this year's schedule."),
+            ("開催日が年によって動くことがあるためです", "The dates can move from year to year.")),
+    **_rule("PLAN-HOURS-CLOSED",
+            ("この日は休業日です", "It is closed on this date."),
+            ("別の日か、別の体験を選んでください", "Choose another date or another experience.")),
+    **_rule("PLAN-HOURS-TIME",
+            ("営業時間が、プランの時間帯（出発から終了まで）と合いません",
+             "The opening hours do not fit the plan's time window (from start to end)."),
+            ("時間の合う別の体験を選んでください", "Choose another experience whose hours fit.")),
+    **_rule("PLAN-HOURS-UNPARSED",
+            ("営業日・営業時間に、決まった形で読めない条件があります",
+             "Some opening days or hours could not be read in a fixed form."),
+            ("出かける前に、施設・事業者に営業日を確認してください",
+             "Before you go, check the opening days with the facility or operator.")),
+    **_rule("PLAN-BOOKING",
+            ("予約が必要な体験です", "This experience needs a reservation."),
+            ("出かける前に予約してください", "Book before you go.")),
+    **_rule("PLAN-EFFORT",
+            ("体力の目安を超える体験です", "This experience is beyond your fitness level."),
+            ("体力の目安を変えるか、別の体験を選んでください",
+             "Change the fitness level or choose another experience."),
+            ("自己申告より上の行程は出さないためです", "Routes above your stated level are not shown.")),
+    **_rule("PLAN-STEEP",
+            ("急な道を含む体験です", "This experience includes steep paths."),
+            ("急な道を避ける設定を外すか、別の体験を選んでください",
+             "Turn off the avoid-steep-paths setting, or choose another experience.")),
+    **_rule("PLAN-L5",
+            ("上級者向け（難易度L5）の行程です", "This is an advanced route (difficulty L5)."),
+            ("ガイド同行のL4コースに替えてください", "Switch to an L4 course with a guide."),
+            ("このプランでは、L5の行程はどの体力の目安でも出さないためです",
+             "This plan never includes L5 routes, at any fitness level.")),
+    **_rule("PLAN-PETS",
+            ("この体験は、ペットを同伴できません", "Pets are not allowed on this experience."),
+            ("ペットを連れて行く場合は、別の体験を選んでください",
+             "If you bring a pet, choose another experience."),
+            ("施設・管理者が同伴を禁止しているためです", "The facility or manager does not allow pets.")),
+    **_rule("PLAN-WHEELCHAIR-UNKNOWN",
+            ("車椅子で回れるかをデータで確認できません",
+             "Wheelchair access could not be confirmed from the data."),
+            ("車椅子で利用できると確認できた体験を選ぶか、現地に問い合わせてから計画してください",
+             "Choose an experience confirmed as wheelchair accessible, or ask on site before planning."),
+            ("屋外の道（未舗装・段差・木道）の状態を確認できていないためです",
+             "The state of the outdoor paths (unpaved, steps, boardwalks) has not been confirmed.")),
+    **_rule("PLAN-WHEELCHAIR-PARTIAL",
+            ("車椅子で利用できるのは、一部の区間・設備だけです",
+             "Only some sections or facilities are wheelchair accessible."),
+            ("出かける前に、車椅子で回れる範囲を現地に問い合わせてください",
+             "Before you go, ask on site which parts are wheelchair accessible.")),
+    **_rule("PLAN-NOCAR",
+            ("車なしで行く手段を確認できません", "No way to get there without a car could be confirmed."),
+            ("車で行くか、駅や乗合交通で行ける体験を選んでください",
+             "Go by car, or choose an experience reachable by train or shared transport."),
+            ("運行日・予約の締切を確認できた交通だけで判定しているためです",
+             "Only transport with confirmed operating days and booking deadlines is used.")),
+    **_rule("PLAN-ACCESS",
+            ("車なしで行く手段", "Getting there without a car"),
+            ("予約・運行日を確認してください", "Check reservations and operating days.")),
+    **_rule("PLAN-ACCESS-DAYS",
+            ("運行日が公式には書かれていません", "The operating days are not published officially."),
+            ("運行日を事前に確認してください", "Check the operating days in advance."),
+            ("毎日運行と仮に置いているためです", "It is assumed to run every day.")),
+    **_rule("PLAN-TAXI",
+            ("車なしの場合は、一般のタクシーで行く前提です", "Without a car, this assumes a regular taxi."),
+            ("タクシー会社に、迎えの時間と料金を確認してください",
+             "Check the pickup time and fare with the taxi company."),
+            ("乗合交通で行けることを確認できない場所のためです",
+             "Shared transport to this place could not be confirmed.")),
+    **_rule("PLAN-FERRY-UNCONFIRMED",
+            ("飛島への定期航路の運航をデータで確認できません",
+             "Regular ferry service to Tobishima could not be confirmed from the data."),
+            ("酒田市定期航路事業所で運航日を確認してください",
+             "Check the sailing days with the Sakata City Regular Ferry Office."),
+            ("飛島へは船でしか行けず、この日の運航をデータで確認できないためです",
+             "Tobishima can only be reached by boat, and sailings on this date could not be confirmed.")),
+    **_rule("PLAN-RAIN-MODE",
+            ("雨の日版のため、天気の影響を受けやすい体験は外しました",
+             "This is the rainy-day version, so weather-sensitive experiences were left out."),
+            ("晴れの日版に切り替えると候補に戻ります", "Switch to the fair-weather version to bring them back.")),
+    **_rule("PLAN-RAIN",
+            ("雨の日は、遊歩道や木道が滑りやすくなります", "On rainy days, trails and boardwalks get slippery."),
+            ("滑りにくい靴と雨具で行き、時間を短くしてください",
+             "Wear non-slip shoes and rain gear, and keep it short."),
+            ("荒天時は短縮・順路変更で対応する体験のためです",
+             "In bad weather this experience is shortened or rerouted.")),
+    **_rule("PLAN-VOL-UNKNOWN",
+            ("鳥海山の噴火警戒レベルを取得できませんでした",
+             "The volcanic alert level for Mt. Chokai could not be retrieved."),
+            ("出かける前に、気象庁で噴火警戒レベルを確認してください",
+             "Before you go, check the volcanic alert level with the Japan Meteorological Agency.")),
+    **_rule("PLAN-WX-UNKNOWN",
+            ("気象警報・注意報を取得できませんでした", "Weather warnings and advisories could not be retrieved."),
+            ("出かける前に、気象庁で警報・注意報を確認してください",
+             "Before you go, check warnings and advisories with the Japan Meteorological Agency.")),
+    **_rule("PLAN-BEAR-STALE",
+            ("クマの出没情報の確認日が古くなっています", "The bear sighting information is out of date."),
+            ("最新の出没情報を確認してください", "Check the latest bear sightings.")),
+    **_rule("DAY-CHECK-BEAR",
+            ("クマの出没は日によって変わります", "Bear sightings change from day to day."),
+            ("出かける当日に、直近の出没情報を確認してください", "On the day, check the latest bear sightings.")),
+    **_rule("DAY-CHECK-ROAD",
+            ("通行止め・季節閉鎖は、当日に変わることがあります",
+             "Road closures and seasonal closures can change on the day."),
+            ("出かける前に、道路情報を確認してください", "Before you go, check road information.")),
+    **_rule("DAY-CHECK-FERRY",
+            ("飛島航路は、天候で欠航することがあります", "The Tobishima ferry can be cancelled due to weather."),
+            ("出かける当日に、運航状況を確認してください", "On the day, check the ferry status.")),
+    **_rule("DAY-CHECK-FORECAST",
+            ("この日の天気予報は、まだ出ていません", "The weather forecast for this date is not out yet."),
+            ("近くなったら、気象庁の予報を確認してください",
+             "Closer to the date, check the Japan Meteorological Agency forecast.")),
+}
+
+
+def _kv(pairs: dict[str, tuple[str, str]]) -> dict[str, dict[str, str]]:
+    return {k: {"ja": ja, "en": en} for k, (ja, en) in pairs.items()}
+
+
+T: dict[str, dict[str, str]] = {
+    **_RULES,
+    **_kv({
+        # --- 区切り（文をつなぐ記号） ---
+        "sep.list": ("・", " / "),  # 英語の関心名の中に「,」があるので " / "
+        "sep.clause": ("、", ", "),
+        "sep.sentence": ("。", ". "),
+        "sep.slash": ("／", " / "),
+        "sep.notes": ("、", ". "),  # 変化の1行の文と文（「日付を…にしました、出発を…にしました」）
+        "sep.and": ("と", " and "),
+        "sep.or": ("か", " or "),
+        "quote": ("「{s}」", '"{s}"'),
+        # --- 地域・関心（データの日本語と同じ。英語は site_geo のローマ字表記） ---
+        "area.kisakata_nakajimadai": ("象潟・中島台", "Kisakata & Nakajimadai"),
+        "area.nikaho_north": ("仁賀保・金浦", "Nikaho & Konoura"),
+        "area.honjo_yurihara": ("本荘・西目・由利原", "Honjo, Nishime & Yurihara"),
+        "area.hokodate_blueline": ("鉾立・ブルーライン（山上）", "Hokodate & Blue Line (mountain)"),
+        "area.yashima_haraigawa": ("矢島・祓川・百宅", "Yashima, Haraigawa & Momoyake"),
+        "area.yuza": ("遊佐（吹浦・丸池様）", "Yuza (Fukura & Maruike-sama)"),
+        "area.sakata_yunodai": ("酒田・湯ノ台", "Sakata & Yunodai"),
+        "area.tobishima": ("飛島", "Tobishima"),
+        "tag.mountain": ("山歩き・登山", "hiking & climbing"),
+        "tag.wetland_forest": ("湿原・森・花", "wetlands, forests & flowers"),
+        "tag.water": ("滝・湧水・海", "waterfalls, springs & sea"),
+        "tag.faith_history": ("歴史・信仰・祭り", "history, faith & festivals"),
+        "tag.food": ("食・酒・牧場", "food, sake & farms"),
+        "tag.onsen": ("温泉・ひと休み", "hot springs & rest"),
+        "tag.snow": ("雪あそび", "snow play"),
+        "tag.drive_cycle": ("ドライブ・自転車", "driving & cycling"),
+        # --- 枠・体力・同行者・見ごろ ---
+        "slot.morning": ("午前", "Morning"),
+        "slot.lunch": ("昼", "Midday"),
+        "slot.afternoon": ("午後", "Afternoon"),
+        # 文の中の枠（「午前の固定を外しました」→ "Unpinned the morning"）
+        "slot_in.morning": ("午前", "the morning"),
+        "slot_in.lunch": ("昼", "the midday slot"),
+        "slot_in.afternoon": ("午後", "the afternoon"),
+        "effort.easy": ("らく", "Easy"),
+        "effort.normal": ("ふつう", "Moderate"),
+        "effort.hard": ("しっかり", "Hard"),
+        "effort_desc.easy": ("木道や遊歩道を1〜2時間", "1–2 h on boardwalks and trails"),
+        "effort_desc.normal": ("山道を3〜5時間", "3–5 h on mountain paths"),
+        "effort_desc.hard": ("6時間以上の登山", "6+ h mountain climbing"),
+        "youngest.none": ("大人のみ", "Adults only"),
+        "youngest.preschool": ("未就学の子ども", "Preschool children"),
+        "youngest.elementary_low": ("小学1〜3年生", "Grades 1–3"),
+        "youngest.elementary_high": ("小学4〜6年生", "Grades 4–6"),
+        "youngest.junior_high_plus": ("中学生以上の子ども", "Children 12+"),
+        "season.snow": ("雪", "snow"),
+        "season.thaw": ("雪どけ", "snowmelt"),
+        "season.fresh_green": ("新緑", "fresh green"),
+        "season.alpine_flower": ("高山植物", "alpine flowers"),
+        "season.midsummer": ("夏", "summer"),
+        "season.autumn_leaves": ("紅葉", "autumn leaves"),
+        "season.salmon_run": ("サケの遡上", "salmon run"),
+        "season.sunrise": ("御来光", "summit sunrise"),
+        "dismiss.not_interested": ("興味がない", "Not interested"),
+        "dismiss.too_hard": ("きつそう", "Too hard"),
+        "dismiss.visited": ("行ったことがある", "Been there"),
+        "dismiss.none": ("理由なし", "No reason"),
+        # --- 日付・時刻 ---
+        "wd.0": ("月", "Mon"), "wd.1": ("火", "Tue"), "wd.2": ("水", "Wed"), "wd.3": ("木", "Thu"),
+        "wd.4": ("金", "Fri"), "wd.5": ("土", "Sat"), "wd.6": ("日", "Sun"),
+        "month.1": ("1月", "Jan"), "month.2": ("2月", "Feb"), "month.3": ("3月", "Mar"), "month.4": ("4月", "Apr"),
+        "month.5": ("5月", "May"), "month.6": ("6月", "Jun"), "month.7": ("7月", "Jul"), "month.8": ("8月", "Aug"),
+        "month.9": ("9月", "Sep"), "month.10": ("10月", "Oct"), "month.11": ("11月", "Nov"),
+        "month.12": ("12月", "Dec"),
+        "date.md": ("{mon}{d}日（{wd}）", "{wd}, {mon} {d}"),  # 「10月18日（土）」／"Sat, Oct 18"
+        "date.short": ("{m}/{d}（{wd}{hol}）", "{wd} {m}/{d}{hol}"),  # 「1/16（土）」／"Sat 1/16"
+        "date.holiday": ("・祝", " (holiday)"),
+        "date.chip": ("{lab}（{m}/{d}）", "{lab} {m}/{d}"),  # 「今度の土曜（10/18）」／"Sat 10/18"
+        "date.today": ("今日", "Today"),
+        "date.tomorrow": ("明日", "Tomorrow"),
+        "date.next_sat": ("今度の土曜", "Sat"),
+        "date.next_sun": ("今度の日曜", "Sun"),
+        "time.now": ("今から", "Now"),
+        "time.morning": ("朝から（9時）", "From 9 am"),
+        "time.afternoon": ("午後から", "From 1 pm"),
+        "time.14": ("14時", "From 2 pm"),
+        "time.15": ("15時", "From 3 pm"),
+        # --- 前提の1行（render.assumptions） ---
+        "label.visit_date": ("日付", "Date"),
+        "label.party_size": ("人数", "People"),
+        "label.youngest": ("同行者", "Group"),
+        "label.has_75plus": ("75歳以上の方", "Aged 75+"),
+        "label.has_car": ("車", "Car"),
+        "label.pets": ("ペット", "Pets"),
+        "label.wheelchair": ("車椅子", "Wheelchair"),
+        "label.effort": ("体力", "Fitness"),
+        "label.interest": ("関心", "Interests"),
+        "label.start_time": ("出発", "Start"),
+        "label.end_time": ("終了", "End"),
+        "label.weather": ("天気", "Weather"),
+        "val.undecided": ("未定", "Not set"),
+        "val.people": ("{n}人", "{n}"),
+        "val.yes": ("あり", "Yes"),
+        "val.no": ("なし", "No"),
+        "val.car_yes": ("車あり", "With car"),
+        "val.car_no": ("車なし", "No car"),
+        "val.effort": ("{label}（{desc}）", "{label} ({desc})"),
+        "val.no_interest": ("指定なし", "None set"),
+        "val.avoid": ("（控える: {tags}）", " (avoid: {tags})"),
+        "val.until": ("{t}まで", "until {t}"),
+        "val.until_sunset": ("{t}（日の入り）まで", "until {t} (sunset)"),
+        "val.sunset": ("日の入り", "Sunset"),
+        "val.pop": ("（降水確率{pop}%）", " (rain {pop}%)"),
+        "val.rain_mode": ("・雨の日版", " · rainy-day version"),
+        "weather.no_forecast": ("予報はまだ出ていません", "No forecast yet"),
+        "weather.failed": ("予報を取得できませんでした", "Could not get the forecast"),
+        # --- カード（理由 §8.3・所要・枠） ---
+        "reason.pinned": ("固定した予定です", "Pinned by you"),
+        "reason.rain": ("雨でも楽しめるので", "Enjoyable even in the rain"),
+        "reason.variety": ("いつもと違うものを1つ", "Something different for a change"),
+        "reason.interest_inferred": ("{tag}に関心がありそうなので（推定）", "You seem interested in {tag} (inferred)"),
+        "reason.interest": ("{tag}がお好きとのことなので", "You said you like {tag}"),
+        "reason.season": ("今が見ごろなので（{season}）", "In season now ({season})"),
+        "reason.lunch": ("昼の休憩をかねて", "Doubles as a lunch break"),
+        "reason.easy_stop": ("気軽に立ち寄れるので", "Easy to drop in"),
+        "reason.walk": ("歩く時間がちょうどよいので", "The walking time is just right"),
+        "dur.min": ("{m}分", "{m} min"),
+        "dur.hour": ("{h}時間", "{h} h"),
+        "dur.hour_min": ("{h}時間{m}分", "{h} h {m} min"),
+        "dur.range": ("{lo}〜{hi}", "{lo}–{hi}"),
+        "dur.about": ("約{d}", "about {d}"),
+        "band.1": ("1時間未満", "under 1 h"),
+        "band.2": ("1〜3時間", "1–3 h"),
+        "band.3": ("3〜6時間", "3–6 h"),
+        "band.4": ("6時間以上", "6 h or more"),
+        "slot.lunch_title": ("昼食・休憩（地域内で）", "Lunch & rest (in the area)"),
+        "slot.free_title": ("自由時間", "Free time"),
+        "free.half_hour": ("約30分", "about 30 min"),
+        "free.hours": ("約{h}時間", "about {h} h"),
+        "free.hours_half": ("約{h}時間半", "about {h}.5 h"),
+        "free.note": ("この枠は短めです（自由時間 {free}）", "This slot is short (free time {free})"),
+        # --- 直し方のチップ（§6.4） ---
+        "chip.no_pets": ("ペットを連れずに", "Without pets"),
+        "chip.focus": ("{tag}を中心に", "Focus on {tag}"),
+        "chip.other_area": ("ほかの地域で", "Another area"),
+        "chip.rain_mode": ("雨の日版", "Rainy-day version"),
+        "chip.fair_mode": ("晴れの日版", "Fair-weather version"),
+        "chip.harder": ("しっかり歩く（登山も）", "Walk more (incl. climbing)"),
+        "chip.easier": ("もっと楽に", "Make it easier"),
+        "chip.no_car": ("車なしで", "Without a car"),
+        "chip.more": ("もっと{tag}を", "More {tag}"),
+        "chip.steep": ("急な道を避ける", "Avoid steep paths"),
+        "chip.avoid": ("{tag}を控えますか？", "Skip {tag}?"),
+        # --- 注記（render.notes・templates の NOTE_*） ---
+        "note.no_travel": ("移動時間は含んでいません", "No travel time is included"),
+        "note.map": ("線は目安です。移動時間は含んでいません。通行止め・季節閉鎖・クマの出没は当日に確認してください",
+                     "The lines are approximate. No travel time is included. Check road closures, seasonal "
+                     "closures and bear sightings on the day"),
+        "note.winter_road": ("冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません",
+                             "Experiences toward Hokodate and Ohira (5th station) are left out: the road is closed "
+                             "in winter"),
+        "note.tozan": ("電波が届かない場所があります。地図は事前にダウンロードしておいてください",
+                       "Some places have no mobile signal. Download the map before you go"),
+        "note.start_now": ("出発を今の時刻にしました", "Start set to the current time"),
+        "note.dropped_pin": ("固定していた「{title}」は、今の条件では入れられないため外しました",
+                             'The pinned "{title}" was removed: it does not fit the current conditions'),
+        "note.uncombined": ("{missing}は、この日に同じ地域で一緒に組める体験がありませんでした。"
+                            "{focus}で、中心にする関心を選べます{other}",
+                            "{missing}: nothing could be combined in the same area on this date. "
+                            "Choose which interest to focus on with {focus}{other}"),
+        "note.focus_chip": ("「{chip}」", '"{chip}"'),
+        "note.other_area": ("。「ほかの地域で」で地域を切り替えることもできます",
+                            '. You can also switch areas with "Another area"'),
+        "note.none_in_areas": ("{names}では、この条件で組める体験が見つかりませんでした。"
+                               "入れなかった理由を確認するか、ほかの地域を選んでください",
+                               "No experiences matching these conditions were found in {names}. "
+                               "Check why they were left out, or choose another area"),
+        "note.none_found": ("この条件で組める体験が見つかりませんでした。条件を変えてお試しください",
+                            "No experiences matching these conditions were found. Try changing the conditions"),
+        "note.need_date": ("行く日を教えてください", "Please tell me the date you want to go"),
+        "note.past_date": ("過ぎた日付です。日付を選び直してください", "That date has passed. Please choose another date"),
+        "note.ask_time": ("何時ごろ出発しますか？", "What time will you set off?"),
+        "note.day_over_today": ("今日の行程の時間は過ぎています。ほかの日を選んでください",
+                                "It is too late to plan today. Please choose another day"),
+        "note.day_over_late": ("その時間からは組めません。出発を早めるか、別の日を選んでください",
+                               "A plan cannot start that late. Start earlier or choose another day"),
+        "note.weather_updated": ("天気の情報が更新されました", "The weather information has been updated"),
+        "note.period": ("{label}の候補です。行く日を選ぶか、日付で教えてください",
+                        "Dates for {label}. Choose a day, or tell me a date"),
+        "note.area": ("{area}で組みました", "Planned in {area}"),
+        "note.late_start": ("{start} の出発ではその日の行程は組めません（終了 {end} まで）。"
+                            "出発を早めるか別の日を選んでください",
+                            "A start at {start} leaves no time for a plan that day (the day ends at {end}). "
+                            "Start earlier or choose another day"),
+        "note.plan_updated": ("（プランを更新しました：{note}）", "(Plan updated: {note})"),
+        # --- 変化の1行（preferences・engine・restore・conversations） ---
+        "diff.unchanged_area": ("（この日の地域の候補では、プランは変わりませんでした）",
+                                "(The plan did not change with this area's candidates for the day)"),
+        "diff.unchanged": ("（プランは変わりませんでした）", "(The plan did not change)"),
+        "diff.slot": ("{slot}を{titles}に", "{slot} to {titles}"),
+        "diff.wrap": ("（{parts}替えました）", "(Changed {parts})"),
+        "diff.title_join": ("」「", '", "'),
+        "change.not_interested": ("『興味がない』を受けて、{tag}の体験を控えめにしました",
+                                  'Got "Not interested": less {tag}'),
+        "change.too_hard_steep": ("『きつそう』を受けて、急な道を避けて組み直しました",
+                                  'Got "Too hard": rebuilt avoiding steep paths'),
+        "change.too_hard_effort": ("『きつそう』を受けて、体力の目安を「{effort}」にしました",
+                                   'Got "Too hard": fitness set to "{effort}"'),
+        "change.removed_visited": ("行ったことがある「{title}」を外しました", 'Removed "{title}" (been there)'),
+        "change.removed": ("「{title}」を外しました", 'Removed "{title}"'),
+        "change.unpin": ("{slot}の固定を外しました", "Unpinned {slot}"),
+        "change.pin": ("{slot}の「{title}」を固定しました", 'Pinned "{title}" in {slot}'),
+        "change.rain_mode": ("雨の日版にしました", "Switched to the rainy-day version"),
+        "change.fair_mode": ("晴れの日版にしました", "Switched to the fair-weather version"),
+        "change.steep": ("急な道を避けて組み直しました", "Rebuilt avoiding steep paths"),
+        "change.effort": ("体力の目安を「{effort}」にしました", 'Fitness set to "{effort}"'),
+        "change.no_pets": ("ペットを連れない前提で組み直しました", "Rebuilt assuming no pets"),
+        "change.no_car": ("車なしで行ける体験で組み直しました", "Rebuilt with places reachable without a car"),
+        "change.other_area": ("{area}以外の地域で組みました", "Planned in an area other than {area}"),
+        "change.more": ("{tag}を多めにしました", "More {tag}"),
+        "change.less": ("{tag}を控えめにしました", "Less {tag}"),
+        "change.focus": ("{tag}を中心にしました", "Focused on {tag}"),
+        "change.focus_rest": ("（{rest}は控えめに）", " (less {rest})"),
+        "change.avoid": ("{tag}の体験を外しました", "Removed {tag}"),
+        "change.date": ("日付を{date}にしました", "Date set to {date}"),
+        "change.pins_removed": ("。固定を外しました", ". Pins removed"),
+        "change.party": ("人数を{n}人にしました", "Party size set to {n}"),
+        "change.youngest": ("同行者を「{v}」にしました", 'Group set to "{v}"'),
+        "change.condition": ("「{word}」で組み直しました", 'Rebuilt with "{word}"'),
+        "cond.has_75plus.yes": ("75歳以上の方あり", "someone aged 75+"),
+        "cond.has_75plus.no": ("75歳以上の方なし", "no one aged 75+"),
+        "cond.has_car.yes": ("車あり", "with car"),
+        "cond.has_car.no": ("車なし", "no car"),
+        "cond.pets.yes": ("ペット同伴", "with pets"),
+        "cond.pets.no": ("ペットなし", "no pets"),
+        "cond.wheelchair.yes": ("車椅子あり", "with wheelchair"),
+        "cond.wheelchair.no": ("車椅子なし", "no wheelchair"),
+        "change.start": ("出発を{t}にしました", "Start set to {t}"),
+        "change.end_sunset": ("終了を日の入り（{t}）にしました", "End set to sunset ({t})"),
+        "change.end_capped": ("終了を{t}（日の入り）にしました", "End set to {t} (sunset)"),
+        "change.end": ("終了を{t}にしました", "End set to {t}"),
+        "change.restored": ("「{title}」を候補に戻しました", 'Put "{title}" back in the candidates'),
+        "change.undo": ("1つ前のプランに戻しました", "Went back to the previous plan"),
+        # --- 操作のエラー（ActionError。routers が 422 の文にする） ---
+        "err.undo_here": ("元に戻すはここでは扱いません", "Undo is not handled here"),
+        "err.activity_id": ("activity_id が不正です", "Invalid activity_id"),
+        "err.slot_required": ("slot が必要です", "slot is required"),
+        "err.nothing_to_pin": ("固定する体験がありません", "There is nothing to pin"),
+        "err.chip": ("チップが不正です: {cid}", "Invalid chip: {cid}"),
+        "err.interest_of": ("関心が不正です: {tag}", "Invalid interest: {tag}"),
+        "err.interest": ("関心が不正です", "Invalid interest"),
+        "err.action": ("操作が不正です: {kind}", "Invalid action: {kind}"),
+        "err.date": ("日付を読めません: {v}", "Cannot read the date: {v}"),
+        "err.party": ("人数が不正です", "Invalid party size"),
+        "err.youngest": ("同行者が不正です", "Invalid group"),
+        "err.effort": ("体力が不正です", "Invalid fitness level"),
+        "err.key": ("項目が不正です: {item}", "Invalid item: {item}"),
+        "err.bool": ("真偽値ではありません: {v}", "Not a yes/no value: {v}"),
+        "err.time": ("時刻が不正です: {v}", "Invalid time: {v}"),
+        "err.start_late": ("出発が遅すぎます（終了 {t} まで）", "Start is too late (the day ends at {t})"),
+        "err.end_early": ("終了が早すぎます（出発は {t} から）", "End is too early (start is from {t})"),
+        "err.restore": ("戻す体験が、外した体験の中にありません", "That experience is not among the removed ones"),
+        "err.nothing_to_undo": ("戻せるプランがありません", "There is no plan to go back to"),
+        "err.not_savable": ("このプランは登録できません（日付の決まったプランだけ登録できます）",
+                            "This plan cannot be saved (only plans with a set date can be saved)"),
+        # --- 本文（plan_day.plan_answer_text など。コードが書く） ---
+        "answer.need_date": ("行く日を教えてください。「今度の土曜」「10月18日」のように書いていただくか、"
+                             "日付の候補から選んでください。",
+                             'Please tell me the date you want to go. Write it like "10/18", '
+                             "or choose from the date options."),
+        "answer.day_over_today": ("今日の行程の時間はもう過ぎています。ほかの日を教えていただくか、"
+                                  "日付の候補から選んでください。",
+                                  "It is already too late to plan today. Tell me another day, "
+                                  "or choose from the date options."),
+        "answer.day_over_late": ("その日は、その出発時刻からでは行程を組めません。出発を早めるか、ほかの日を教えていただくか、"
+                                 "日付の候補から選んでください。",
+                                 "A plan cannot be made from that start time on that day. Start earlier, "
+                                 "tell me another day, or choose from the date options."),
+        "answer.time_choices": ("（{chips}）", " ({chips})"),
+        "answer.new_conversation": ("別の日の相談は新しい相談として始めると、前の予定と混ざりません。",
+                                    "Start a new conversation for another day so it does not mix with this plan."),
+        "answer.kept_plan": ("画面の{day}のプランはそのままにしています。{text}",
+                             "I kept the plan for {day} on screen as is. {text}"),
+        "answer.kept_plan_shown": ("画面の表示中のプランはそのままにしています。{text}",
+                                   "I kept the plan on screen as is. {text}"),
+        "answer.plan_closing": ("注意はカードをご確認ください。", "See the cards for cautions."),
+        "answer.empty_closing": ("入れなかった理由と、条件を変えるチップはカードをご確認ください。",
+                                 "See the cards for why experiences were left out and for chips to change "
+                                 "the conditions."),
+        "answer.made": ("{day}は、{where}{mode}プランを組みました。", "For {day}, I made a {mode}plan{where}."),
+        "answer.made_where": ("{area}で", " in {area}"),
+        "answer.made_rain": ("雨の日版の", "rainy-day "),
+        "answer.found": ("{day}は、{found}", "For {day}: {found}"),
+        "answer.none_cond": ("{day}は、{cond}の条件で組める体験が見つかりませんでした。",
+                             "For {day}, no experiences were found for these conditions: {cond}."),
+        "answer.none": ("{day}は、条件に合う体験が見つかりませんでした。",
+                        "For {day}, no experiences matched the conditions."),
+        "answer.cond_item": ("{label}「{value}」", '{label} "{value}"'),
+        "answer.group": ("{names}は、{clause}。", "{names}: {clause}."),
+        "answer.group_noreason": ("{names}を入れました。", "Added {names}."),
+        "answer.group_part": ("{where}の{titles}", "{titles} in {where}"),
+        "answer.other": ("{where}は{title}", "{title} in {where}"),
+        "answer.others_end": ("{items}です。", "{items}."),
+        "answer.variety": ("いつもと違うものとして選びました", "picked as something different"),
+        "answer.excluded": ("「{names}」は入れていません。{text}", 'Not included: "{names}". {text}'),
+        # --- 場所の書かれていない質問の聞き返し（placeless.clarification） ---
+        "clarify.from_plan": ("ほかの場所のことでしたら、場所の名前を教えてください。",
+                              "If you mean another place, please tell me its name."),
+        "clarify.ask": ("どちらの場所のことですか？（例: {names}）場所の名前を教えていただければ、詳しくお調べします。",
+                        "Which place do you mean? (e.g., {names}) "
+                        "If you tell me the place name, I will look it up in detail."),
+        "clarify.names_sep": ("・", " / "),
+        # --- 会話の定型文（chat_turn。照合で本文が落ちた・エラー） ---
+        "answer.empty": ("申し訳ありません、うまくお答えを作れませんでした。お手数ですが、もう一度質問してください。"
+                         "安全に関わること（入山の可否・クマ・天候・火山）は、現地の掲示や管理者の指示、"
+                         "最新の公式発表を優先してください。",
+                         "Sorry, I could not put together an answer. Please ask your question again. "
+                         "For anything related to safety (whether you may enter, bears, weather, the volcano), "
+                         "follow on-site signs, staff instructions and the latest official announcements."),
+        "answer.no_grounded": ("申し訳ありません、ナレッジで確かめられた内容だけでお答えを作れませんでした。"
+                               "聞き方を変えて、もう一度質問してください。",
+                               "Sorry, I could not write an answer using only what I could confirm in the "
+                               "knowledge base. Please try rephrasing your question."),
+        "answer.fact_not_grounded": ("お尋ねの点は、ナレッジで確かめられた内容だけではお答えできませんでした。",
+                                     "I could not answer that point using only what I could confirm in the "
+                                     "knowledge base."),
+        "error.unreachable": ("AIサーバーに接続できませんでした。しばらくしてからお試しください。",
+                              "Could not connect to the AI server. Please try again later."),
+        "error.generic": ("エラーが発生しました。もう一度お試しください。", "An error occurred. Please try again."),
+        "conv.new_title": ("新しい相談", "New conversation"),
+        # --- 道順（routes。error_code ごと） ---
+        "route.partial": ("一部の区間の経路を取得できませんでした", "Some route sections could not be retrieved"),
+        "route.failed": ("経路を取得できませんでした", "The route could not be retrieved"),
+        "route.origin_far": ("出発点が道路から離れすぎています。道路の近くを選んでください",
+                             "The starting point is too far from a road. Choose a point near a road"),
+        "route.stop_far": ("一部の体験の地点が道路から離れています", "Some experience locations are far from a road"),
+        "route.disabled": ("ルート検索は使えません", "Route search is not available"),
+        "route.unroutable": ("このプランの道順は出せません", "No route can be shown for this plan"),
+    }),
+}
+
+
+def t(key: str, lang: str = "ja", **kw) -> str:
+    """key の文を lang で返す（kw があれば埋める）。知らない言語は日本語に落とす。
+
+    知らない key はテストでは KeyError、本番では警告を出して key をそのまま返す（画面を止めない）。
+    """
+    entry = T.get(key)
+    if entry is None:
+        if STRICT:
+            raise KeyError(key)
+        logger.warning("i18n: 辞書に無い key %s", key)
+        return key
+    text = entry.get(lang)
+    if text is None:
+        logger.warning("i18n: 言語 %s が無い（%s）。日本語で出す", lang, key)
+        text = entry["ja"]
+    return text.format(**kw) if kw else text
+
+
+def norm_lang(lang: str | None) -> str:
+    """ja / en のどちらか（それ以外は ja）。"""
+    return lang if lang in LANGS else "ja"
