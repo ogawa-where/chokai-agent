@@ -1581,7 +1581,7 @@ localhost の中継で `isSecureContext` true。登録 → 関心2つ（Waterfal
 設計書 `docs/superpowers/specs/2026-10-18-experiment-export-design.md`、計画 `docs/superpowers/plans/2026-10-18-08-experiment-export.md`。
 実地実験のあとに、参加者ごと・ターンごと・プランごと・操作ごとの記録を表計算ソフトで開ける形に書き出す（A）。
 あわせて、計画7 の 64問 S044 で見つかった「事実の答えのあとに LLM が `plan_day` を呼ぶと、日付の聞き返しの定型文で
-答えが消える」経路を直す（B）。プロンプト・ツール定義・API の形は変えていない（6,393 トークン）。
+答えが消える」経路を直す（B）。プロンプト・ツール定義・API のイベントの形は変えていない（6,393 トークン。最終レビュー後に `answer_replace` の `reasons` の値に `place_name`・`internal_id` を**足した**だけ。下の「残る制限」の前の修正の記録）。
 
 **作ったもの**
 
@@ -1653,7 +1653,7 @@ localhost の中継で `isSecureContext` true。登録 → 関心2つ（Waterfal
 
 `login_id, conversation_id, event_id, created_at, kind, snapshot_id, trigger, action_kind, target, reason, detail`
 
-- `target` は体験 id・条件名など、`reason` は却下理由。どちらも `snapshot_id` で結んだ snapshot の `action` から取る（`events.data` には無い。`action` が無い行は空）。`detail` は `data` の残りを JSON のまま。
+- `target`・`reason` は、`data.action_kind` がある操作の記録（plan・chip・remove・set_condition など）だけ、`snapshot_id` で結んだ snapshot の `action` から取る：`target` は `activity_id`／`chip_id`／`key` の最初にあるもの、`reason` は `action.reason`。`save`・`unsave`・`route` は（結んだ snapshot に `action` があっても）どちらも空。`detail` は `data` の残り（`snapshot_id`・`trigger`・`action_kind`・`undo_of` を除く）を JSON のまま。
   `route` は `origin_mode` と候補の id を `detail` に残す。
 
 
@@ -1685,7 +1685,7 @@ localhost の中継で `isSecureContext` true。登録 → 関心2つ（Waterfal
 聞き返しを先にするので、画面は吹き出しの先頭の聞き返しを区画との重複として隠し、事実の段落だけを吹き出しに出す
 （§21.6 の仕組み）。3つのどれかが成り立たなければ今までどおり（プランが組めたターンの LLM の文は捨てる）。
 
-**自動テスト**：backend 2,271 件合格・9 件 skip（`-m slow` を除く。計画7 の 2,235 件から +36）、`-m slow` 10 件合格、
+**自動テスト**（最終レビューの修正後。Task 5 の時点は 2,271 件）：backend 2,279 件合格・9 件 skip（`-m slow` を除く。計画7 の 2,235 件から +44）、`-m slow` 10 件合格、
 pg の読み出しの契約テスト 9 件（Task 1 で、compose の postgres の `chokai_test` に対してコンテナから）、frontend 317 件・型検査・
 lint・build。固定のプロンプト＋ツール定義 6,393 トークン（予算 6,400）
 
