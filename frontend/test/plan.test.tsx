@@ -658,6 +658,28 @@ describe("会話の画面とプラン", () => {
     await screen.findByTestId("plan-panel");
   });
 
+  it("聞き返しの文はプランの区画だけに出し、同じ文の吹き出しは出さない（スマホで2回並べない）", async () => {
+    setDesktop(false);
+    const ask = "何時ごろ出発しますか？";
+    const NEED_TIME = {
+      ...NEED_DATE,
+      status: "need_time",
+      date_chips: [],
+      time_chips: [{ id: "time:780", label: "午後から", minutes: 780 }],
+      notes: [ask],
+    } as unknown as PlanPayload;
+    const onSend = sendWithPlan(NEED_TIME, `${ask}（午後から）`);
+    render(<ChatScreen onSend={onSend} />);
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日" } });
+    fireEvent.click(screen.getByTestId("chat-send"));
+    await screen.findByTestId("chat-plan-block");
+    await waitFor(() => expect(screen.getByTestId("chat-input")).not.toBeDisabled(), { timeout: 3000 });
+    expect(screen.queryByTestId("chat-streaming")).toBeNull();
+    expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(ask);
+    expect(screen.getAllByText(ask, { exact: false })).toHaveLength(1);
+    expect(screen.queryByTestId("chat-message-assistant")).toBeNull();
+  });
+
   it("day_over も日付を選び直す形で出す", async () => {
     setDesktop(true);
     await startPlan(DAY_OVER);

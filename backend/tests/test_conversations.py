@@ -759,6 +759,17 @@ def test_chat_plan_text_follows_user_lang_but_llm_answer_follows_the_utterance(c
     assert "## Answer language" not in llm2.seen_messages[0][0].content
 
 
+def test_en_user_writing_english_gets_the_answer_language_block(client, repos, real_chat):
+    """Review Focus 1 の反対の場合：en の利用者が英語で話すと、答えの言語の指示が入る（発話の言語で決まる）。"""
+    _register_en(client)
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": "Maruike-sama looks blue because of the spring water."}])
+    real_chat["llm"] = llm
+    res = client.post("/chat", json={"message": "Why is Maruike-sama blue?"})
+    assert res.status_code == 200, res.text
+    assert real_chat["turns"][-1].lang == "en"
+    assert "## Answer language" in llm.seen_messages[0][0].content
+
+
 def test_new_conversation_title_follows_user_lang(client, repos):
     _register_en(client)
     assert client.post("/conversations").json()["conversation"]["title"] == "New conversation"

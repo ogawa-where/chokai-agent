@@ -529,8 +529,6 @@
     display: none;
   }
 
-
-
   /* キーボード操作の見える印（プラン部品全体） */
   .plan-chip:focus-visible,
   .plan-action:focus-visible,

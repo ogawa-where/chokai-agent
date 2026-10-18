@@ -411,6 +411,31 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     expect(screen.getByText("プランを組みました。")).toBeInTheDocument();
   });
 
+  it("<html lang> は今の言語に合わせる", async () => {
+    stubApi();
+    await renderChat(false);
+    expect(document.documentElement.lang).toBe("ja");
+    switchTo("EN");
+    await screen.findByTestId("chat-lang-note");
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("PUT /auth/lang が失敗したら言語は変えず、1行のエラーを出す", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) =>
+        url.endsWith("/auth/lang") && init?.method === "PUT" ? json(500, { detail: "x" }) : json(404, {}),
+      ),
+    );
+    await renderChat(false);
+    switchTo("EN");
+    expect(await screen.findByText("言語を切り替えられませんでした")).toBeInTheDocument();
+    expect(getLang()).toBe("ja");
+    expect(document.documentElement.lang).toBe("ja");
+    expect(screen.getByRole("button", { name: "マイプラン" })).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-lang-note")).toBeNull();
+  });
+
   it("JA に戻すと日本語の注記", async () => {
     const puts = stubApi();
     await renderChat(false);
@@ -534,5 +559,13 @@ describe("ルート（en）", () => {
     stubRoute({ legs: [], origin: null, error: "サーバの1行" });
     await tapRoute();
     expect(await screen.findByText("サーバの1行")).toBeInTheDocument();
+  });
+
+  it("辞書に無い error_code はサーバの文のまま（例外で止めない）", async () => {
+    // 新しいサーバが足した code（型の外）を古い画面が受けた場合
+    const route = { legs: [], origin: null, error: "新しい種類のエラー", error_code: "brand_new_code" };
+    stubRoute(route as unknown as RoutePayload);
+    await tapRoute();
+    expect(await screen.findByText("新しい種類のエラー")).toBeInTheDocument();
   });
 });

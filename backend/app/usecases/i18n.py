@@ -683,40 +683,45 @@ def _data_en(kind: str, s: str) -> str:
 
 
 # 気象庁の天気の文の語（英語の前提の1行「天気」だけ。計画6 Task 4。日本語の文は変えない）。
-# 長い語から照合する。知らない語はそのまま残す。つなぎの語（時々・後・一時…）の前に「, 」を入れる
+# 文の頭から、表の語だけで切り分ける（長い語が先。「午後」を「後」で切らない）。表の語で切り分け
+# られない字が残ったら、英語にせず日本語の文のまま返す（「午 later」のような半端な訳を出さない。T6）。
+# つなぎの語（時々・後・一時・時刻…）の前に「, 」を入れる
 _WX_WORDS = {
     "晴れ": "sunny", "晴": "sunny", "くもり": "cloudy", "曇り": "cloudy", "曇": "cloudy",
     "大雨": "heavy rain", "大雪": "heavy snow", "暴風雪": "snowstorm", "雨": "rain", "雪": "snow",
-    "みぞれ": "sleet", "雷を伴い": "with thunder", "雷を伴う": "with thunder", "雷": "thunder",
-    "激しく降る": "(heavy)", "強く降る": "(heavy)", "止む": "stopping",
+    "みぞれ": "sleet", "雷を伴い": "with thunder", "雷を伴う": "with thunder", "で雷を伴う": "with thunder",
+    "雷": "thunder", "激しく降る": "(heavy)", "強く降る": "(heavy)", "止む": "stopping",
+}
+_WX_TIMES = {
+    "夜": "at night", "夜遅く": "late at night", "朝": "in the morning", "昼前": "before noon",
+    "昼過ぎ": "in the afternoon", "午前": "in the morning", "午後": "in the afternoon",
+    "夕方": "in the evening", "明け方": "at dawn", "日中": "during the day",
 }
 _WX_LINKS = {
     "時々": "occasionally", "一時": "briefly", "後": "later", "のち": "later", "所により": "locally",
-    "夜": "at night", "朝": "in the morning", "昼前": "before noon", "昼過ぎ": "in the afternoon",
-    "夕方": "in the evening", "明け方": "at dawn", "日中": "during the day",
+    **_WX_TIMES,
+    # 「夕方から雨」：時刻＋から
+    **{f"{k}から": "from " + v.removeprefix("at ").removeprefix("in ").removeprefix("during ")
+       for k, v in _WX_TIMES.items()},
 }
 _WX_KEYS = sorted({**_WX_WORDS, **_WX_LINKS}, key=len, reverse=True)
 
 
 def weather_text(text: str, lang: str = "ja") -> str:
-    """天気の文（気象庁の「晴れ時々くもり」）を lang で。英語は "Sunny, occasionally cloudy"。日本語はそのまま。"""
+    """天気の文（気象庁の「晴れ時々くもり」）を lang で。英語は "Sunny, occasionally cloudy"。日本語はそのまま。
+
+    英語でも、表の語で切り分けられない字が残る文（知らない語・助詞）は日本語のまま返す。
+    """
     if lang != "en" or not text:
         return text
     words: list[tuple[str, bool]] = []  # (語, つなぎの語か)
-    i, raw = 0, ""
+    i = 0
     while i < len(text):
         key = next((k for k in _WX_KEYS if text.startswith(k, i)), None)
         if key is None:
-            raw += text[i]
-            i += 1
-            continue
-        if raw:
-            words.append((raw, False))
-            raw = ""
+            return text
         words.append((_WX_LINKS[key], True) if key in _WX_LINKS else (_WX_WORDS[key], False))
         i += len(key)
-    if raw:
-        words.append((raw, False))
     s, prev_link = "", True
     for w, link in words:
         s += w if not s else (", " if link and not prev_link else " ") + w
