@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
 SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error"]
@@ -35,8 +35,16 @@ class ChatRequest(BaseModel):
     応答ヘッダ `X-Conversation-Id` で返す。
     """
 
-    conversation_id: int | None = None
+    conversation_id: int | None = Field(default=None, ge=1, le=2**63-1)
     message: str = Field(min_length=1)
+
+    @field_validator("message")
+    @classmethod
+    def reject_nul(cls, value: str) -> str:
+        """DB に保存できない NUL を拒否する。"""
+        if "\x00" in value:
+            raise ValueError("NUL is not allowed")
+        return value
 
 
 class Citation(BaseModel):

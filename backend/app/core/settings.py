@@ -8,6 +8,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # .../backend/app/core/settings.py → parents[2] = backend, parents[3] = リポジトリルート
@@ -147,7 +148,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
 
     # --- API（04編 §1・06編） ---
-    max_request_chars: int = 30000
+    chat_max_concurrent: int = Field(default=4, ge=1)
+    max_request_chars: int = 2000
     cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
 
     @property

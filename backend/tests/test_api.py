@@ -119,14 +119,14 @@ def test_empty_message_is_rejected(chat_client):
 
 
 def test_too_many_chars(chat_client):
-    res = chat_client.post("/chat", json={"message": "あ" * 30001})
+    res = chat_client.post("/chat", json={"message": "あ" * 2001})
     assert res.status_code == 413
-    assert "30000" in res.json()["detail"]
+    assert "2000" in res.json()["detail"]
     assert res.headers["X-Error-Code"] == "too_long"  # 画面は code で利用者の言語の文を選ぶ（最終レビュー I3）
 
 
 def test_at_the_limit_is_accepted(fake_turn, chat_client):
-    assert chat_client.post("/chat", json={"message": "あ" * 30000}).status_code == 200
+    assert chat_client.post("/chat", json={"message": "あ" * 2000}).status_code == 200
 
 
 # --- /health -----------------------------------------------------------------

@@ -93,7 +93,8 @@ def merge_same_role(messages: list[ChatMessage]) -> list[ChatMessage]:
     out: list[ChatMessage] = []
     for m in messages:
         if out and out[-1].role == m.role:
-            out[-1] = ChatMessage(role=m.role, content=f"{out[-1].content}\n{m.content}")
+            out[-1] = ChatMessage(role=m.role, content=(f"{out[-1].content}\n{m.content}"[-2000:] if m.role == "user"
+                                                     else f"{out[-1].content}\n{m.content}"))
         else:
             out.append(ChatMessage(role=m.role, content=m.content))
     return out
@@ -107,6 +108,8 @@ def trim_history(messages: list[ChatMessage], max_turns: int = HISTORY_MAX_TURNS
         out = out[1:]
     while len(out) > 1 and out[0].role == "assistant":
         out = out[1:]
+    if out and len(out[-1].content) > max_chars:
+        out[-1] = out[-1].model_copy(update={"content": out[-1].content[-max_chars:] if max_chars else ""})
     return out
 
 
@@ -223,7 +226,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
         conversation_id,
         payload.model_dump(mode="json"),
         conv_state,
-        action.model_dump(mode="json") if action is not None else None,
+        action.storage_fields() if action is not None else None,
         trigger,
         undo_of,
     )

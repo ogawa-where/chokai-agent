@@ -434,8 +434,7 @@ def test_plan_chip_adds_a_snapshot_and_one_plan_note(client, repos, scripted):
     assert [s.seq for s in snaps] == [1, 2]
     assert snaps[-1].id == body["snapshot_id"]
     assert snaps[-1].trigger == "plan"
-    assert snaps[-1].action == {"kind": "chip", "chip_id": "more:water", "activity_id": None, "reason": None,
-                                "slot": None, "key": None, "value": None}
+    assert snaps[-1].action == {"kind": "chip", "chip_id": "more:water"}
     # 保存した payload は応答と同じ（snapshot_id は書いた後に立てるので保存側には入らない）
     assert snaps[-1].payload == {**body["plan"], "snapshot_id": None}
     assert body["plan"]["snapshot_id"] == snaps[-1].id

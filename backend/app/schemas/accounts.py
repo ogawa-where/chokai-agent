@@ -6,11 +6,21 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class RegisterRequest(BaseModel):
     display_name: str = Field(min_length=1, max_length=40)
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def clean_name(cls, value):
+        """空白を除き、保存できない文字は入口で拒否する。"""
+        if isinstance(value, str):
+            if "\x00" in value:
+                raise ValueError("NUL is not allowed")
+            return value.strip()
+        return value
 
 
 class RegisterResponse(BaseModel):
@@ -20,6 +30,16 @@ class RegisterResponse(BaseModel):
 
 class LoginRequest(BaseModel):
     login_id: str
+
+    @field_validator("login_id", mode="before")
+    @classmethod
+    def clean_login_id(cls, value):
+        """手入力の空白・小文字を正規化する。"""
+        if isinstance(value, str):
+            if "\x00" in value:
+                raise ValueError("NUL is not allowed")
+            return value.strip().upper()
+        return value
 
 
 class MeResponse(BaseModel):

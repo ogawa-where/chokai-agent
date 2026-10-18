@@ -22,6 +22,7 @@ from app.routers._deps import current_user, db_unavailable, utcnow
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
 from app.usecases import accounts, conversations
+from app.usecases.chat_limit import ChatBusy, ChatCapacity, get_chat_limiter
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.plan_day import PlanTurn
 
@@ -124,6 +125,21 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -
         raise
 
 
+class _ChatResponse(StreamingResponse):
+    """送信処理全体を囲み、ストリーム開始前の切断でも枠を返す。"""
+
+    def __init__(self, *args, lease, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lease = lease
+
+    async def __call__(self, scope, receive, send):
+        try:
+            async with aclosing(self.body_iterator):
+                await super().__call__(scope, receive, send)
+        finally:
+            self.lease.release()
+
+
 @router.post("/chat")
 async def chat(payload: ChatRequest,
                user: accounts.UserRow = Depends(current_user)) -> StreamingResponse:
@@ -131,16 +147,31 @@ async def chat(payload: ChatRequest,
     settings = get_settings()
     validate_request(payload, settings)
     try:
+        lease = await get_chat_limiter(settings.chat_max_concurrent).acquire(user.id)
+    except ChatBusy as e:
+        raise HTTPException(status_code=409, detail="chat_busy",
+                            headers={ERROR_CODE_HEADER: "chat_busy"}) from e
+    except ChatCapacity as e:
+        raise HTTPException(status_code=503, detail="chat_capacity",
+                            headers={ERROR_CODE_HEADER: "chat_capacity"}) from e
+    response_ready = False
+    try:
         repos = get_repos()
         prep = await conversations.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow())
+        response = _ChatResponse(
+            _sse_stream(repos, prep, settings), lease=lease,
+            media_type="text/event-stream",
+            headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},
+        )
+        response_ready = True
     except conversations.ConversationNotFound as e:
         raise HTTPException(status_code=404, detail="会話が見つかりません",
                             headers={ERROR_CODE_HEADER: "conversation_not_found"}) from e
     except DB_ERRORS as e:  # DB の停止は 503（SSE を開く前）。プログラムの誤りは 500 のまま
         logger.exception("会話を用意できなかった（保存先の停止）")
         raise db_unavailable() from e
-    return StreamingResponse(
-        _sse_stream(repos, prep, settings),
-        media_type="text/event-stream",
-        headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},
-    )
+    finally:
+        # 応答の送信まで進めない場合（例外・準備中の切断）も必ず返す。
+        if not response_ready:
+            lease.release()
+    return response

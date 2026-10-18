@@ -130,7 +130,7 @@ def _hours_fit(act, d: Date, start: int, end_limit: int, need: int) -> bool:
     rows = [(o, c) for o, c in rows if o is not None and c is not None]
     if not rows:
         return True
-    return any(min(end_limit, c) - max(start, o) >= min(need, c - o) for o, c in rows)
+    return any(min(end_limit, c) - max(start, o) >= need for o, c in rows)
 
 
 def verify_plan(plan, ctx) -> list[str]:

@@ -1274,13 +1274,13 @@ async def stream_chat_turn(
             fact = ""
             if llm_text.strip() and asks_fact_beyond_plan(turn.user_text):
                 fact = await _fact_paragraph(llm_text, tool_texts, turn.user_text, messages,
-                                             rewrite_llm if rewrite_llm is not None else llm, settings)
+                                             rewrite_llm if rewrite_llm is not None else llm, settings, turn.lang)
             elif keeps_fact_before_question(payload, tools_used, text_before_plan):
                 # 検索して答えを書いてから plan_day が日付・時刻を聞き返しただけ。答えを聞き返しの下に残す
                 # （根拠の無い定型文になったら付けない。設計書 2026-10-18 §4.2・S044）
                 fact = await _fact_paragraph(text_before_plan, tool_texts, turn.user_text, messages,
-                                             rewrite_llm if rewrite_llm is not None else llm, settings)
-                if fact == FACT_NOT_GROUNDED:
+                                             rewrite_llm if rewrite_llm is not None else llm, settings, turn.lang)
+                if fact == t("answer.fact_not_grounded", turn.lang):
                     fact = ""
             elif llm_text.strip():
                 logger.info("plan turn: LLM の本文を捨てた（プランの説明はコードが書く）")
@@ -1671,7 +1671,7 @@ def keeps_fact_before_question(payload: PlanPayload, tools_used: Sequence[str], 
 
 
 async def _fact_paragraph(text: str, tool_texts: list[str], user_text: str, messages: Sequence[Any],
-                          rewrite_llm, settings: Settings) -> str:
+                          rewrite_llm, settings: Settings, lang: str = "ja") -> str:
     """プランと一緒に聞かれた事実の段落（LLM が書いたもの）を、通常のターンと同じ照合に通す。"""
     fact = strip_plan_narration(dedupe_repeated_answer(text))
     if not fact.strip():
@@ -1682,7 +1682,7 @@ async def _fact_paragraph(text: str, tool_texts: list[str], user_text: str, mess
     try:
         replaced = await repair_turn_answer(fact, sources, data=get_planning_data(settings),
                                             rewrite_llm=rewrite_llm, settings=settings,
-                                            empty_text=FACT_NOT_GROUNDED)
+                                            empty_text=t("answer.fact_not_grounded", lang))
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001 - 照合の失敗で会話を止めない

@@ -376,7 +376,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             continue
         area = ctx.data.site_of(act).area
         ev = evaluator.all(_mode_for(ctx, area)).get(aid)
-        ok = ev is not None and ev.block is None and any(k[0] == s for k in ev.placements) and (
+        ok = ev is not None and _usable(ev, ctx) and any(k[0] == s for k in ev.placements) and (
             pin_area is None or pin_area == area)
         if not ok:
             dropped.append(aid)

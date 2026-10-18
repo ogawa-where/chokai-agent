@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from datetime import date as Date
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 CondStatus = Literal["confirmed", "inferred", "default", "unknown"]
 Youngest = Literal["none", "preschool", "elementary_low", "elementary_high", "junior_high_plus"]
@@ -125,18 +125,33 @@ class PlanAction(BaseModel):
     kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "recompute", "restore", "undo"] = Field(
         description="restore は外した体験（activity_id）を候補に戻す。undo は会話の1つ前のプランに戻す（§4.3）"
     )
-    chip_id: str | None = None
-    activity_id: str | None = None
+    chip_id: str | None = Field(default=None, max_length=200)
+    activity_id: str | None = Field(default=None, max_length=200)
     reason: DismissReason | None = None
     slot: SlotName | None = None
-    key: str | None = Field(default=None, description="set_condition の項目（visit_date・effort・interest など）")
-    value: str | int | bool | None = None
+    key: str | None = Field(default=None, max_length=200, description="set_condition の項目（visit_date・effort・interest など）")
+    value: Annotated[str, Field(max_length=200)] | int | bool | None = None
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def finite_value(cls, value):
+        """非有限値は JSON 保存やエラー応答へ流さない。"""
+        if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+            raise ValueError("value must be finite")
+        return value
+
+    def storage_fields(self) -> dict:
+        """操作に必要な欄だけを保存する。"""
+        fields = {"chip": {"chip_id"}, "remove": {"activity_id", "reason"},
+                  "pin": {"activity_id", "slot"}, "unpin": {"slot"},
+                  "set_condition": {"key", "value"}, "restore": {"activity_id"}}
+        return self.model_dump(mode="json", include={"kind"} | fields.get(self.kind, set()), exclude_none=True)
 
 
 class PlanRequest(BaseModel):
     """POST /plan（設計書 2026-10-17 §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
 
-    conversation_id: int
+    conversation_id: int = Field(ge=1, le=2**63-1)
     action: PlanAction | None = None
 
 

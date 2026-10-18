@@ -91,7 +91,7 @@ def phone_owner_violations(text: str, book: ContactBook) -> list[Violation]:
     out: list[Violation] = []
     t = norm_chars(text)
     for pm in phone_mentions(text):
-        entry = book.entries.get(pm.number)
+        entry = book.owners_of(pm.number)
         if entry is None:
             continue  # ナレッジに無い番号は別の検査（照合）の範囲
         # 前の名前・直後の括弧書き（「A または B（X／Y）」は X・Y の両方）。市町村名だけのものは照合しない

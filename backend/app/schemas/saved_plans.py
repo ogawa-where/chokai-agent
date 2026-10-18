@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 
 
 class SaveRequest(BaseModel):
-    conversation_id: int
-    snapshot_id: int
+    conversation_id: int = Field(ge=1, le=2**63-1)
+    snapshot_id: int = Field(ge=1, le=2**63-1)
 
 
 class SaveResponse(BaseModel):

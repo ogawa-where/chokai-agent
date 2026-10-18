@@ -6,7 +6,7 @@ GET  /conversations/{id}     会話・messages・最新 snapshot の payload と
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Path, APIRouter, Depends, HTTPException
 
 from app.core.startup import get_repos
 from app.routers._deps import current_user
@@ -53,5 +53,5 @@ async def latest(user: accounts.UserRow = Depends(current_user)) -> Conversation
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetail)
-async def get_one(conversation_id: int, user: accounts.UserRow = Depends(current_user)) -> ConversationDetail:
+async def get_one(conversation_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)) -> ConversationDetail:
     return await _load(user, conversation_id)

@@ -590,6 +590,16 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         out.dropped.extend(f"{k}:{v}" for k, v in (("start_text", args.start_text),
                                                    ("end_text", args.end_text)) if v)
         args = args.model_copy(update={"start_text": None, "end_text": None})
+    # 最新発話に時刻の根拠が無ければ、LLM の補った時刻を確定しない。
+    parsed_utterance = parse_time_text(user_text, sun_times(out.state.conditions.visit_date.value or today))
+    updates = {}
+    for key in ("start_text", "end_text"):
+        value = getattr(args, key)
+        if value and not parsed_utterance and value not in user_text:
+            out.dropped.append(f"{key}:{value}")
+            updates[key] = None
+    if updates:
+        args = args.model_copy(update=updates)
     time_resolved = _apply_time_texts(args, out, today, now_minutes, act,
                                       user_text if time_from_text else None, lang)
     # 本文を読んだが日付・時刻・期間のどれにも解けない場合だけ案内する（設計書 2026-10-18 §4.6）。
@@ -630,7 +640,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if key == "youngest" and cond.value == "preschool":
             cond.status = "confirmed"
             continue
-        logger.info("plan_day: 発話の語から %s=%s（%s）", key, value, ev)
+        logger.debug("plan_day: 発話の語から %s=%s（%s）", key, value, ev)
         act(key, value)
 
     if args.weather_mode is not None and args.weather_mode.value == "fair":
@@ -811,7 +821,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                          shown_status=shown.status if shown is not None else None)
     turn.dropped += applied.dropped
     if applied.dropped:
-        logger.info("plan_day: 照合で捨てた項目 %s", applied.dropped)
+        logger.debug("plan_day: 照合で捨てた項目 %s", applied.dropped)
 
     turn.question = False
     if turn.plan_payload is not None and shown is not None:
