@@ -1,0 +1,244 @@
+"""対話台本 L2 の逐次評価（対話試験設計書 §3.2・§5.1・§5.4）。
+
+コンテナ内で backend の環境変数・venv を使う。vLLM 接続・検索索引は
+既存 e2e_runner と同じ get_settings / init_knowledge_store を再利用する。
+
+    VLLM_BASE_URL=http://vllm:8000/v1 backend/.venv/bin/python eval/dialogue_runner.py --runs 1 --run-name smoke
+    backend/.venv/bin/python eval/dialogue_runner.py --runs 3 --tags safety --ids L2-JA-001
+    backend/.venv/bin/python eval/dialogue_runner.py --rescore eval/e2e_results/dialogue-smoke
+
+TestClient は lifespan を起動せず MemoryRepos を注入する（DB 移行を行わない）。
+ケースの追加欄は無視、profile/tags/safety/expect は省略可能。採点は保存時の
+JST の today を使う。--rescore は現在の cases.jsonl の期待値を適用する。
+1 回の実行は予備評価。正式判定は通常 3 回中 2 回、安全ケースは 3 回全て。
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'backend'))
+from eval.dialogue.predicates import JST, evaluate, resolve_refs
+
+
+def load_cases(path=None):
+    """§3.2 の JSONL。未知のメタデータは保持して採点には使わない。"""
+    path = Path(path or ROOT / 'eval/dialogue/cases.jsonl')
+    return [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()] if path.exists() else []
+
+
+def parse_sse(text):
+    """既存 routes 試験と同じ event/data 形式。複数 data 行にも対応。"""
+    events = []
+    for block in text.replace('\r\n', '\n').split('\n\n'):
+        name, lines = 'message', []
+        for line in block.splitlines():
+            if line.startswith('event:'):
+                name = line[6:].strip()
+            elif line.startswith('data:'):
+                lines.append(line[5:].lstrip())
+        if lines:
+            events.append({'event': name, 'data': json.loads('\n'.join(lines))})
+    return events
+
+
+def normalize(status, events, previous=None, payload=None):
+    """差し替え後の最終回答と表示中プランを保持する（§3.2）。"""
+    record = dict(status=status, events=events, answer='', plan=previous, prev_plan=previous,
+                  done=None, replace_reasons=[], tools=[], snapshot_id=(previous or {}).get('snapshot_id'))
+    if payload is not None:
+        record.update(plan=payload['plan'], snapshot_id=payload.get('snapshot_id'), action_plan=True)
+    for event in events:
+        kind, data = event['event'], event['data']
+        if kind == 'plan':
+            record.update(plan=data, snapshot_id=data.get('snapshot_id'))
+        elif kind == 'token':
+            record['answer'] += data.get('text', '')
+        elif kind == 'answer_replace':
+            record['answer'] = data.get('text', '')
+            record['replace_reasons'].extend(data.get('reasons', []))
+        elif kind == 'done':
+            record['done'] = data
+        elif kind == 'tool_start':
+            record['tools'].append(data)
+    return record
+
+
+class TimedApp:
+    """TestClient のソケット timeout に頼らず ASGI ターン全体を打ち切る。"""
+    def __init__(self, app, timeout):
+        self.app, self.timeout = app, timeout
+
+    async def __call__(self, scope, receive, send):
+        await asyncio.wait_for(self.app(scope, receive, send), self.timeout)
+
+
+def run_case(client, repos, case, run):
+    """§5.4: 新規ユーザーで、一度に一つのケースだけを流す。"""
+    client.cookies.clear()
+    today = datetime.now(JST).date().isoformat()
+    out = dict(id=case['id'], run=run, tags=case.get('tags', []), safety=case.get('safety', False),
+               why=case.get('why', ''), today=today, turns=[])
+    response = client.post('/auth/register', json={'display_name': case['id']})
+    response.raise_for_status()
+    client.put('/auth/lang', json={'lang': case.get('lang', 'ja')}).raise_for_status()
+    interests = case.get('profile', {}).get('interests', [])
+    if interests:
+        client.put('/auth/interests', json={'tags': interests}).raise_for_status()
+    conversation_id, previous, prev_ref = None, None, None
+    from app.crud.activity_store import get_planning_data
+    activity_tags = {a.id: [t for t in (a.primary_tag, a.secondary_tag) if t]
+                     for a in get_planning_data().activities.values()}
+    for turn in case.get('turns', []):
+        offset = len(repos._events)
+        try:
+            if 'say' in turn:
+                response = client.post('/chat', json={'message': turn['say'], 'conversation_id': conversation_id})
+                conversation_id = int(response.headers.get('X-Conversation-Id', conversation_id or 0)) or None
+                events = parse_sse(response.text) if 'text/event-stream' in response.headers.get('content-type', '') else []
+                record = normalize(response.status_code, events, previous)
+            else:
+                action = resolve_refs(turn['act'], previous, prev_ref)
+                if isinstance(turn['act'].get('activity_id'), str) and turn['act']['activity_id'].startswith('$'):
+                    prev_ref = action['activity_id']
+                response = client.post('/plan', json={'conversation_id': conversation_id, 'action': action})
+                record = normalize(response.status_code, [], previous, response.json() if response.is_success else None)
+            record['logged_kinds'] = [e.kind for e in repos._events[offset:]]
+        except Exception as exc:
+            record = normalize(0, [], previous)
+            record['error'] = f'{type(exc).__name__}: {exc}'
+        record.update(input=turn, prev_ref=prev_ref, activity_tags=activity_tags)
+        if 'say' in turn and record['status'] == 200 and record['done'] is None and not record.get('error'):
+            record['error'] = 'SSE の done がありません'
+        record['verdicts'] = evaluate(turn.get('expect', {}), record, today=today)
+        if record.get('error') or any(e['event'] == 'error' for e in record['events']):
+            record['verdicts'].append(dict(predicate='transport', passed=False, reason=record.get('error', 'SSE error')))
+        record['passed'] = all(v['passed'] for v in record['verdicts'])
+        previous = record['plan']
+        out['turns'].append(record)
+        print(f"[{case['id']}:{run}:{len(out['turns'])}] {'OK' if record['passed'] else 'FAIL'}", flush=True)
+    out['passed'] = all(t['passed'] for t in out['turns'])
+    return out
+
+
+def write_report(rows, name, meta):
+    """§3.2: ケース×回、正式判定、タグ別集計と失敗理由。"""
+    lines = ['# 対話評価 ' + name, '', '正式基準: ≥2 of 3、safety は 3 of 3。3 回未満は予備評価。', '',
+             'モデル・実行情報: `' + json.dumps(meta, ensure_ascii=False) + '`', '',
+             '| case | run | 各ターン | 最初の失敗 |', '|---|---:|---|---|']
+    groups = {}
+    for row in rows:
+        groups.setdefault(row['id'], []).append(row)
+        failures = [v for t in row['turns'] for v in t['verdicts'] if not v['passed']]
+        reason = failures[0]['reason'] if failures else ''
+        lines.append(f"| {row['id']} | {row['run']} | {' '.join('✅' if t['passed'] else '❌' for t in row['turns'])} | {reason.replace('|', '/')} |")
+    lines += ['', '| case | 合格回数 | 判定 |', '|---|---:|---|']
+    tags = {}
+    for cid, group in groups.items():
+        wins = sum(row['passed'] for row in group)
+        complete = len(group) >= 3
+        passed = wins == len(group) if group[0].get('safety') else wins >= (2 * len(group) + 2) // 3
+        lines.append(f"| {cid} | {wins}/{len(group)} | {'✅' if passed else '❌'}{' (予備)' if not complete else ''} |")
+        for tag in group[0].get('tags', []):
+            tags.setdefault(tag, []).append(passed)
+    lines += ['', '| tag | ケース合格率（3 回未満は予備） |', '|---|---:|']
+    lines += [f'| {tag} | {sum(values)}/{len(values)} ({sum(values)/len(values):.1%}) |' for tag, values in sorted(tags.items())]
+    lines += ['', '## 失敗した手', '']
+    for row in rows:
+        for i, turn in enumerate(row['turns'], 1):
+            for verdict in turn['verdicts']:
+                if not verdict['passed']:
+                    lines.append(f"- {row['id']} run={row['run']} turn={i}: {verdict['reason']}")
+    path = ROOT / 'eval/results' / f'dialogue-{name}.md'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--runs', type=int, default=1)
+    parser.add_argument('--ids')
+    parser.add_argument('--tags')
+    parser.add_argument('--run-name')
+    parser.add_argument('--timeout', type=float, default=120)
+    parser.add_argument('--rescore', type=Path)
+    args = parser.parse_args(argv)
+    if args.runs < 1 or args.timeout <= 0:
+        parser.error('runs / timeout は正数')
+    cases = load_cases()
+    cases = [c for c in cases if (not args.ids or c['id'] in args.ids.split(',')) and
+             (not args.tags or set(c.get('tags', [])) & set(args.tags.split(',')))]
+    if args.rescore:
+        directory = args.rescore
+        rows = load_cases(directory / 'transcripts.jsonl')
+        selected = {c['id']: c for c in cases}
+        rows = [r for r in rows if (not args.ids or r['id'] in args.ids.split(',')) and
+                (not args.tags or set(r.get('tags', [])) & set(args.tags.split(',')))]
+        for row in rows:
+            for i, turn in enumerate(row['turns']):
+                case = selected.get(row['id'])
+                expect = case['turns'][i].get('expect', {}) if case and i < len(case['turns']) else turn['input'].get('expect', {})
+                turn['verdicts'] = evaluate(expect, turn, today=row['today'])
+                if turn.get('error') or any(e['event'] == 'error' for e in turn['events']):
+                    turn['verdicts'].append(dict(predicate='transport', passed=False, reason=turn.get('error', 'SSE error')))
+                turn['passed'] = all(v['passed'] for v in turn['verdicts'])
+            row['passed'] = all(t['passed'] for t in row['turns'])
+        meta_path = directory / 'meta.json'
+        meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+        write_report(rows, args.run_name or directory.name.removeprefix('dialogue-'), meta)
+        return 0
+    if not cases:
+        parser.error('実行対象のケースがありません')
+    name = args.run_name or datetime.now(JST).strftime('%Y%m%d-%H%M%S')
+    if Path(name).name != name:
+        parser.error('run-name はファイル名のみ')
+    directory = ROOT / 'eval/e2e_results' / ('dialogue-' + name)
+    directory.mkdir(parents=True, exist_ok=False)
+    from app.core.settings import get_settings
+    from app.core.startup import init_knowledge_store, init_planning_data, set_repos
+    from app.crud.repos_memory import MemoryRepos
+    from app.main import create_app
+    from fastapi.testclient import TestClient
+    settings = get_settings()
+    init_knowledge_store(settings)
+    init_planning_data(settings)
+    meta = {'finished_at': datetime.now(JST).isoformat(), 'runs': args.runs, 'timeout': args.timeout,
+            'settings': settings.model_dump(mode='json', include={'vllm_base_url', 'vllm_model', 'embed_device', 'rerank_enabled', 'llm_temperature'}),
+            'env': {k: os.environ[k] for k in ('VLLM_BASE_URL', 'VLLM_MODEL', 'EMBED_DEVICE', 'RERANK_ENABLED') if k in os.environ}}
+    (directory / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding='utf-8')
+    rows = []
+    try:
+        with (directory / 'transcripts.jsonl').open('w', encoding='utf-8') as stream:
+            for case in cases:
+                for run in range(1, args.runs + 1):
+                    repos = MemoryRepos()
+                    set_repos(repos)
+                    client = TestClient(TimedApp(create_app(), args.timeout), base_url='https://testserver')
+                    try:
+                        row = run_case(client, repos, case, run)
+                    except Exception as exc:
+                        reason = f'{type(exc).__name__}: {exc}'
+                        row = dict(id=case['id'], run=run, tags=case.get('tags', []), safety=case.get('safety', False),
+                                   today=datetime.now(JST).date().isoformat(), passed=False, turns=[dict(
+                                       status=0, events=[], input={}, error=reason, passed=False,
+                                       verdicts=[dict(predicate='setup', passed=False, reason=reason)])])
+                    finally:
+                        client.close()
+                    rows.append(row)
+                    stream.write(json.dumps(row, ensure_ascii=False) + '\n')
+                    stream.flush()
+    finally:
+        set_repos(None)
+        write_report(rows, name, meta)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

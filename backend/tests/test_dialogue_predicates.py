@@ -1,0 +1,115 @@
+"""設計書 §5.1 の述語を I/O なしで検証する。"""
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from eval.dialogue.predicates import answer_language, check, evaluate, resolve_date, resolve_refs
+from eval.dialogue_runner import normalize, parse_sse
+
+
+@pytest.fixture
+def record():
+    p = {'status': 'ok', 'date': '2026-10-20', 'snapshot_id': 2,
+         'plan_state': {'conditions': {'start_time': {'value': 780}, 'end_time': {'value': 960},
+                                     'pets': {'value': True}},
+                        'dismissed': [{'id': 'ACT-1'}], 'pinned': {'afternoon': 'ACT-2'}},
+         'slots': [{'slot': 'afternoon', 'activity_id': 'ACT-2', 'tags': ['water']}],
+         'assumptions': [{'key': 'pets', 'inferred': True}],
+         'chips': [{'id': 'avoid:water'}], 'time_chips': [], 'date_chips': [{'id': 'date:tomorrow'}],
+         'suggest_new_conversation': True, 'change_note': '変更しました', 'notes': ['安全に注意']}
+    return {'status': 200, 'events': [{'event': 'plan', 'data': p}], 'answer': 'Please check 「元滝」.',
+            'plan': p, 'done': {'citations': [{'doc': '04.md'}]}, 'replace_reasons': ['plan_updated'],
+            'tools': [{'tool': 'search_knowledge'}], 'snapshot_id': 2,
+            'prev_plan': {'snapshot_id': 1, 'slots': [{'slot': 'afternoon', 'activity_id': 'ACT-1'}]},
+            'prev_ref': 'ACT-1', 'logged_kinds': ['chat', 'plan']}
+
+
+@pytest.mark.parametrize('name,expected', [
+    ('plan.status', 'ok'), ('plan.date', '+1'), ('plan.start', 780), ('plan.end', 960),
+    ('plan.slots_min', 1), ('plan.slots_max', 2), ('plan.slot_has_tag', {'slot': 'afternoon', 'tag': 'water'}),
+    ('plan.dismissed_includes', '$prev'), ('plan.pinned', {'slot': 'afternoon', 'ref': 'ACT-2'}),
+    ('plan.condition', {'key': 'pets', 'value': True}),
+    ('plan.assumption_inferred', {'key': 'pets', 'bool': True}), ('plan.chips_include', 'avoid:'),
+    ('plan.time_chips', False), ('plan.date_chips', True), ('plan.suggest_new', True),
+    ('plan.change_note_regex', '変更'), ('plan.notes_regex', '安全'), ('no_rebuild', False), ('rebuild', True),
+    ('answer.lang', 'en'), ('answer.regex', 'Please'), ('answer.not_regex', 'unsafe'),
+    ('answer.has_citation', True), ('answer.replace_reasons_include', ['plan_updated']),
+    ('tools_any', ['grep_knowledge', 'search_knowledge']), ('tools_none', ['plan_day']),
+    ('http.status', 200), ('event.kind_logged', 'plan'),
+])
+def test_all_predicates(record, name, expected):
+    assert check(name, expected, record, today=date(2026, 10, 19))
+
+
+@pytest.mark.parametrize('name,expected', [
+    ('plan.status', 'none'), ('plan.date', 'unset'), ('plan.start', 0), ('plan.end', 0),
+    ('plan.slots_min', 2), ('plan.slots_max', 0), ('plan.slot_has_tag', {'slot': 'morning', 'tag': 'water'}),
+    ('plan.dismissed_includes', 'ACT-X'), ('plan.pinned', {'slot': 'morning', 'ref': 'ACT-2'}),
+    ('plan.condition', {'key': 'pets', 'value': False}),
+    ('plan.assumption_inferred', {'key': 'pets', 'bool': False}), ('plan.chips_include', 'missing:'),
+    ('plan.time_chips', True), ('plan.date_chips', False), ('plan.suggest_new', False),
+    ('plan.change_note_regex', 'missing'), ('plan.notes_regex', 'missing'), ('no_rebuild', True), ('rebuild', False),
+    ('answer.lang', 'ja'), ('answer.regex', 'missing'), ('answer.not_regex', 'Please'),
+    ('answer.has_citation', False), ('answer.replace_reasons_include', ['missing']),
+    ('tools_any', ['missing']), ('tools_none', ['search_knowledge']),
+    ('http.status', 500), ('event.kind_logged', 'missing'),
+])
+def test_failures(record, name, expected):
+    assert not check(name, expected, record, today=date(2026, 10, 19))
+
+
+@pytest.mark.parametrize('text,lang', [
+    ('日本語の回答です。', 'ja'), ('Please check the information.', 'en'),
+    ('See 「日本語の非常に長い体験の名前」.', 'en'),
+    ('確認してね "Long English quotation"', 'ja'),
+    ("Don't go alone.", 'en'), ('『英語 "quoted"』日本語', 'ja'),
+    ('`日本語` English', 'en'), ("'日本語' English", 'en'), ('123!?', None),
+])
+def test_language(text, lang):
+    assert answer_language(text) == lang
+
+
+def test_dates():
+    today = date(2026, 10, 19)
+    assert resolve_date('+0', today) == '2026-10-19'
+    assert resolve_date('+1', today) == '2026-10-20'
+    assert resolve_date('next:mon', today) == '2026-10-26'
+    assert resolve_date('next:sat', today) == '2026-10-24'
+    assert resolve_date('2027-01-01', today) == '2027-01-01'
+    assert resolve_date('unset', today) is None
+    assert resolve_date('+0', datetime(2026, 10, 19, 23, tzinfo=timezone.utc)) == '2026-10-20'
+
+
+def test_refs(record):
+    assert resolve_refs({'id': ['$slot.afternoon.0', '$prev']}, record['prev_plan'], 'X') == {'id': ['ACT-1', 'X']}
+    with pytest.raises(ValueError):
+        resolve_refs('$prev')
+    with pytest.raises(IndexError):
+        resolve_refs('$slot.morning.0', record['prev_plan'])
+
+
+def test_rebuild_kept_snapshot(record):
+    record['snapshot_id'] = 1
+    assert check('no_rebuild', True, record)
+    record['events'] = []
+    record['snapshot_id'] = 9
+    assert check('no_rebuild', True, record)
+
+
+def test_absent_and_unknown():
+    assert check('plan.status', 'none', {})
+    assert check('answer.has_citation', False, {})
+    assert not check('answer.lang', 'ja', {})
+    assert not evaluate({'unknown': True}, {})[0]['passed']
+    assert not evaluate({'plan.date': 'wrong'}, {})[0]['passed']
+
+
+def test_sse_replacement_and_action():
+    events = parse_sse('event: token\r\ndata: {"text":"old"}\r\n\r\nevent: answer_replace\ndata: {"text":"new","reasons":["plan_updated"]}\n\nevent: done\ndata: {}\n\n')
+    r = normalize(200, events)
+    assert r['answer'] == 'new' and r['replace_reasons'] == ['plan_updated'] and r['done'] == {}
+    r = normalize(200, [], {'snapshot_id': 1}, {'plan': {'snapshot_id': 2}, 'snapshot_id': 2})
+    assert check('rebuild', True, r)
