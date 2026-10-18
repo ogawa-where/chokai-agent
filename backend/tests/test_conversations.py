@@ -312,7 +312,9 @@ def test_chat_with_another_users_conversation_is_404(client, repos, scripted):
     other = TestClient(client.app)
     _register(other, "B")
     assert other.post("/chat", json={"conversation_id": conv_id, "message": "x"}).status_code == 404
-    assert other.post("/chat", json={"conversation_id": 9999, "message": "x"}).status_code == 404
+    res = other.post("/chat", json={"conversation_id": 9999, "message": "x"})
+    assert res.status_code == 404 and res.json()["detail"] == "会話が見つかりません"
+    assert res.headers["X-Error-Code"] == "conversation_not_found"  # 最終レビュー I3
 
 
 class FailingRepos(MemoryRepos):
@@ -637,7 +639,9 @@ def _register_en(client, name: str = "Haruka") -> dict:
 
 @pytest.mark.parametrize("header,lang", [
     ("en-US,en;q=0.9", "en"), ("en", "en"), ("EN-gb", "en"), ("ja-JP", "ja"), ("ja,en;q=0.8", "ja"),
-    ("fr-FR,en;q=0.5", "ja"), (None, "ja"), ("", "ja"),
+    # 最終レビュー I2：ja* だけが日本語。ほかの言語（中・韓・独・仏・でたらめな値）は英語。無い・空は日本語
+    ("fr-FR,en;q=0.5", "en"), ("zh-CN,zh;q=0.9", "en"), ("ko-KR", "en"), ("de-DE,de;q=0.9", "en"),
+    ("JA", "ja"), ("garbage!!", "en"), ("*", "en"), (None, "ja"), ("", "ja"), ("   ", "ja"),
 ])
 def test_register_lang_follows_the_first_accept_language_tag(client, header, lang):
     headers = {"Accept-Language": header} if header is not None else {}

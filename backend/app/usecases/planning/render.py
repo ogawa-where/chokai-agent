@@ -28,7 +28,7 @@ from app.schemas.plan import (
     Tozan,
     WeatherSummary,
 )
-from app.usecases.i18n import msg_text, t, weather_text
+from app.usecases.i18n import arg_text, msg_text, t, weather_text
 from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref
 from app.usecases.planning.context import (
     BAND_DEFAULT_MINUTES,
@@ -387,8 +387,10 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
             alt_id = alt.get("activity_id")
             alt_ev = evals.get(alt_id)
             if alt_id in placed or (alt_ev is not None and alt_ev.block is None and alt_id not in ctx.dismissed):
+                # 代わりの案の注記はデータの原文。英語では引用符に入れる（最終レビュー I1・§7.1）
+                note = alt.get("note")
                 alts.append(Alternative(activity_id=alt_id, title=ctx.data.activities[alt_id].title,
-                                        note=alt.get("note")))
+                                        note=arg_text(("q", note), lang) if note else note))
         out.append(Excluded(activity_id=aid, title=a.title,
                             reason=ExcludedReason(rule_id=h.rule.id, level=h.rule.level, text=text),
                             alternatives=alts))

@@ -189,11 +189,24 @@ describe("辞書", () => {
     expect(t("route.leg_label", { min: 15 }, "ja")).toBe("車 約15分");
   });
 
-  it("ログイン前の初期値：navigator.language が en* なら en、ほかは ja", () => {
+  it("ログイン前の初期値：navigator.language が ja* なら ja、ほかの言語は en（無い・空は ja）", () => {
     expect(detectLang("en-US")).toBe("en");
     expect(detectLang("en")).toBe("en");
     expect(detectLang("ja-JP")).toBe("ja");
-    expect(detectLang("fr-FR")).toBe("ja");
+    expect(detectLang("ja")).toBe("ja");
+    expect(detectLang("JA")).toBe("ja");
+    expect(detectLang("fr-FR")).toBe("en");
+    expect(detectLang("zh-CN")).toBe("en");
+    expect(detectLang("ko-KR")).toBe("en");
+    expect(detectLang("de")).toBe("en");
+    expect(detectLang("garbage!!")).toBe("en");
+    expect(detectLang("")).toBe("ja");
+    // 引数が無いときは navigator.language（無い・空なら ja）
+    const spy = vi.spyOn(navigator, "language", "get").mockReturnValue("");
+    expect(detectLang()).toBe("ja");
+    spy.mockReturnValue("zh-TW");
+    expect(detectLang(null)).toBe("en");
+    spy.mockRestore();
   });
 });
 
@@ -204,7 +217,7 @@ describe("en で各画面の固定の文が英語", () => {
     inLang("en", <RegisterScreen onRegistered={() => {}} onLogin={() => {}} />);
     expect(screen.getByRole("heading", { name: "New here" })).toBeInTheDocument();
     expect(screen.getByText("User name")).toBeInTheDocument();
-    expect(screen.getByText("Chats and plans are stored for research")).toBeInTheDocument();
+    expect(screen.getByText("Conversations and plans are stored for research")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Register" })).toBeInTheDocument();
     expect(screen.getByText("Already have a login ID?")).toBeInTheDocument();
   });
@@ -298,7 +311,7 @@ describe("en で各画面の固定の文が英語", () => {
     inLang("en", <SavedPlansScreen onBack={() => {}} onAuthError={() => {}} />);
     expect(await screen.findByText("No saved plans yet")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "My plans" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Back to chat" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to conversation" })).toBeInTheDocument();
   });
 
   it("マイプラン（1行：登録日時と削除）", async () => {

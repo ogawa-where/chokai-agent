@@ -174,8 +174,12 @@ _JA_NUM = re.compile(
 # 数の後ろ（〜11・2 のような範囲・並列を飛ばして）に来る単位
 _JA_UNIT = re.compile(
     r"(?P<chain>(?:[〜～・、]\d[\d,.:]*)*)"
-    r"(?P<u>万|割|時間|時|か月|ヶ月|月|m/s|mm|km|m(?![a-zA-Z])|℃|％|%|円|人|名|日)?"
+    r"(?P<u>万|割|時間|時|分|か月|ヶ月|月|m/s|mm|km|m(?![a-zA-Z])|℃|％|%|円|人|名|日)?"
 )
+# 時のすぐ後の分（「4時25分」「9時半」）。この分は時刻の一部として時の書き方（4:25）で見る
+_JA_HOUR_MIN = re.compile(r"(?P<m>\d{1,2})分|(?P<half>半)")
+_AM = r"\s*(?:am|a\.m\.)"
+_PM = r"\s*(?:pm|p\.m\.)"
 _EN_WORDS = {w: str(i) for i, w in enumerate(
     "one two three four five six seven eight nine ten eleven twelve".split(), start=1)}
 _MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
@@ -184,6 +188,7 @@ _SUFFIX = {  # 数のすぐ後ろに要る英語の単位
     "m/s": r"\s*(?:m/s|meters? per second)", "mm": r"\s*(?:mm|millimet(?:er|re)s?)\b",
     "km": r"\s*(?:km|kilomet(?:er|re)s?)\b", "m": r"\s*(?:m|met(?:er|re)s?)\b",
     "℃": r"\s*(?:°c|℃|degrees)", "％": r"\s*(?:%|percent)", "%": r"\s*(?:%|percent)",
+    "分": r"\s*-?\s*(?:min|minutes?)\b",
 }
 
 
@@ -197,7 +202,27 @@ def _en_norm(en: str) -> str:
     return re.sub(r"\b(" + "|".join(_EN_WORDS) + r")\b", lambda m: _EN_WORDS[m.group(1)], t)
 
 
-def _ja_forms(num: str, unit: str | None, direct: bool) -> list[str]:
+def _hour_forms(n: int, minute: int | None) -> list[str]:
+    """「N時（M分）」の英訳の書き方（最終レビュー M1。24時制 N:00 か、12時制の am・pm。am・pm を取り違えない）。
+
+    N<12 は "N am"・"N a.m."・"N:00"（pm を後ろに付けない）。N≥12 は "(N−12) pm"・"N:00"。
+    12時は "12 pm"・"noon"、0時・24時は "0:00"・"24:00"・"12 am"・"midnight"。分は ":MM" で（時だけなら ":00" のみ）。
+    """
+    mm = f"{minute:02d}" if minute is not None else "00"
+    lb = r"(?<![\d.:])"
+    h24 = [rf"{lb}{n}:{mm}(?!\d)"] + ([rf"{lb}0?{n}:{mm}(?!\d)"] if n < 10 else [])
+    if n in (0, 24):
+        return h24 + [rf"{lb}{'0' if n == 0 else '24'}:{mm}(?!\d)", rf"{lb}12(?::{mm})?{_AM}"] + (
+            [r"\bmidnight\b"] if minute is None else [])
+    if n < 12:
+        # 24時制の "9:00" は後ろに pm が付かないこと（"9:00 pm" を9時と認めない）
+        return [f"{f}(?!{_PM})" for f in h24] + [rf"{lb}{n}" + (rf":{mm}" if minute else r"(?::00)?") + _AM]
+    h12 = n - 12 if n > 12 else 12
+    return h24 + [rf"{lb}{h12}" + (rf":{mm}" if minute else r"(?::00)?") + _PM] + (
+        [r"\bnoon\b"] if n == 12 and minute is None else [])
+
+
+def _ja_forms(num: str, unit: str | None, direct: bool, minute: int | None = None) -> list[str]:
     """原文の数1つが英訳で取り得る書き方（正規化した英文に当てる正規表現）。"""
     if ":" in num:  # 17:00 のような時刻
         h, mm = num.split(":", 1)
@@ -210,11 +235,7 @@ def _ja_forms(num: str, unit: str | None, direct: bool) -> list[str]:
         return forms
     plain = num.replace(",", "")
     if unit == "時":
-        n = int(float(plain))
-        forms = [_num_re(plain)]
-        if n > 12:
-            forms.append(rf"(?<![\d.]){n - 12}(?::\d\d)?\s*(?:pm|p\.m\.)")
-        return forms
+        return _hour_forms(int(float(plain)), minute)
     if unit == "万":
         v = int(float(plain) * 10000)
         forms = [_num_re(str(v))]
@@ -240,19 +261,32 @@ def en_number_gaps(text: dict[str, Any], text_en: dict[str, Any]) -> list[str]:
     missing: list[str] = []
     for k in ("what", "do", "why"):
         ja = str(text.get(k) or "")
+        skip_until = -1  # 「4時25分」の25分は時刻の一部（時の書き方で見た）
         for m in _JA_NUM.finditer(ja):
+            if m.start() < skip_until:
+                continue
             num = str(_KANJI_NUM[m.group("k")]) if m.group("k") else m.group("d").rstrip(",.:")
             um = _JA_UNIT.match(ja, m.end())
             unit = um.group("u") if um else None
             direct = bool(um) and not um.group("chain")
             if unit in ("か月", "ヶ月", "時間"):
                 unit = None  # 「1か月半」「11〜12時間」は期間（数そのもの）
+            minute = None
+            if unit == "時" and direct and ":" not in num:
+                hm = _JA_HOUR_MIN.match(ja, um.end())
+                if hm:
+                    minute = 30 if hm.group("half") else int(hm.group("m"))
+                    skip_until = hm.end()
+                if ja[max(0, m.start() - 2):m.start()] == "午後" and int(float(num)) < 12:
+                    num = str(int(float(num)) + 12)  # 午後2時 → 14時（"2 pm"）
+            elif unit == "時" and not direct:
+                unit = None  # 「11〜12時」の11は範囲の頭（数そのもの。後ろの12時で時刻を見る）
             if unit == "月":
                 n = int(float(num))
                 ok = 1 <= n <= 12 and re.search(
                     rf"\b(?:{_MONTHS_EN[n - 1]}|{_MONTHS_EN[n - 1][:3]}{'|Sept' if n == 9 else ''})\b", en_raw)
             else:
-                ok = any(re.search(f, en) for f in _ja_forms(num, unit, direct))
+                ok = any(re.search(f, en) for f in _ja_forms(num, unit, direct, minute))
             if not ok:
                 tok = ja[m.start():um.end()] if um and um.group("u") else num
                 missing.append(tok)

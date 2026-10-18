@@ -796,8 +796,9 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
         wmsg = season_out_msg(act, ctx.day)
         wtxt = msg_text(*wmsg) if wmsg else None
         return block(Hit(T["PLAN-SEASON"], block=True, what=wtxt,
-                         do="実施する曜日の日を選ぶか、別の体験を選んでください" if wtxt else None,
-                         what_key=wmsg[0] if wmsg else None, what_args=wmsg[1] if wmsg else ()))
+                         do=msg_text("do.season_days") if wtxt else None,
+                         what_key=wmsg[0] if wmsg else None, what_args=wmsg[1] if wmsg else (),
+                         do_key="do.season_days" if wtxt else None))
     if season == "unknown":
         return block(Hit(T["PLAN-SEASON-UNKNOWN"], block=True))
     if season == "edge":
@@ -839,10 +840,15 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
         notices.append(Hit(R["GATE-LEAD-2"], what=f"予約の受付は{_dt_label(opens)}からです",
                            what_key="what.booking_opens", what_args=(("d", ("dt", opens)),)))
     if b.get("required"):
+        # 締切の文は辞書の key で lang に合わせ、予約の注記（データの原文）は英語では引用符に入れる（最終レビュー I1・§7.1）
+        bnote = b.get("note") or ""
         notices.append(Hit(
             T["PLAN-BOOKING"],
             what=f"予約が必要です。締切は{_dt_label(dl)}までです" if dl else None,
-            why=b.get("note") or "",
+            what_key="what.booking_deadline" if dl else None,
+            what_args=(("d", ("dt", dl)),) if dl else (),
+            why=bnote, why_key="text.plain" if bnote else None,
+            why_args=(("text", ("q", bnote)),) if bnote else (),
         ))
     stage_attached(7)
 
@@ -870,8 +876,10 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
             return block(Hit(T["PLAN-WHEELCHAIR-UNKNOWN"], block=True))
         notices.append(Hit(R["GATE-MOBILITY-2"]))
     if ctx.wheelchair and wc == "partial":
-        notices.append(Hit(T["PLAN-WHEELCHAIR-PARTIAL"],
-                           why=(act.raw.get("accessibility") or {}).get("note") or ""))
+        # 車椅子の注記はデータの原文。英語では引用符に入れる（最終レビュー I1・§7.1）
+        wnote = (act.raw.get("accessibility") or {}).get("note") or ""
+        notices.append(Hit(T["PLAN-WHEELCHAIR-PARTIAL"], why=wnote, why_key="text.plain" if wnote else None,
+                           why_args=(("text", ("q", wnote)),) if wnote else ()))
     pets = act.raw.get("pets", "unknown")
     if ctx.pets and pets == "prohibited":
         r3 = R["GATE-MOBILITY-3"]

@@ -1223,7 +1223,7 @@ async def stream_chat_turn(
         raise
     except ToolFailure:
         logger.warning("同一ツールが連続で失敗したためターンを打ち切った")
-        yield _event("error", ErrorEvent(message=ERROR_GENERIC, recoverable=True))
+        yield _event("error", ErrorEvent(message=ERROR_GENERIC, recoverable=True, code="generic"))
         return
     except Exception as exc:  # noqa: BLE001 - 内部例外文字列は流さない（06編 §5）
         logger.exception("チャットターンが失敗した")
@@ -1233,6 +1233,8 @@ async def stream_chat_turn(
             ErrorEvent(
                 message=ERROR_UNREACHABLE if unreachable else ERROR_GENERIC,
                 recoverable=not unreachable,
+                # 画面は code で利用者の言語の文を選ぶ（message は日本語のまま。最終レビュー I3・§7.1）
+                code=_error_code(exc) if unreachable else "generic",
             ),
         )
         return
@@ -1648,6 +1650,12 @@ def _looks_unreachable(exc: BaseException) -> bool:
     names = {type(e).__name__ for e in _causes(exc)}
     return bool(names & {"APIConnectionError", "APITimeoutError", "ConnectError",
                          "ConnectTimeout", "ConnectionError"})
+
+
+def _error_code(exc: BaseException) -> str:
+    """不達のうち、時間切れは llm_timeout、ほかは llm_unreachable（ErrorEvent.code。最終レビュー I3）。"""
+    names = {type(e).__name__ for e in _causes(exc)}
+    return "llm_timeout" if names & {"APITimeoutError", "ConnectTimeout"} else "llm_unreachable"
 
 
 def _causes(exc: BaseException) -> list[BaseException]:
