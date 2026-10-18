@@ -19,6 +19,17 @@ WED = Date(2026, 10, 14)  # 水曜
 
 
 @pytest.mark.parametrize("text,today,expected", [
+    ("tomorrow", "2026-10-18", "2026-10-19"), ("Tomorrow.", "2026-10-18", "2026-10-19"),
+    ("the day after tomorrow", "2026-10-18", "2026-10-20"), ("today", "2026-10-18", "2026-10-18"),
+    ("tonight", "2026-10-18", "2026-10-18"),
+    ("this Saturday", "2026-10-20", "2026-10-24"), ("on Saturday", "2026-10-20", "2026-10-24"), ("Saturday", "2026-10-20", "2026-10-24"),
+    ("next Saturday", "2026-10-20", "2026-10-31"),   # = 「来週の土曜」（_WEEKDAY の 来週 と同じ計算）
+    ("this weekend", "2026-10-20", "2026-10-24"), ("the weekend", "2026-10-20", "2026-10-24"),
+    ("in 3 days", "2026-10-18", "2026-10-21"), ("Oct 25", "2026-10-18", "2026-10-25"),
+    ("October 25", "2026-10-18", "2026-10-25"), ("Oct. 25th", "2026-10-18", "2026-10-25"),
+    ("25 Oct", "2026-10-18", "2026-10-25"), ("10/25", "2026-10-18", "2026-10-25"),
+    ("2026-10-25", "2026-10-18", "2026-10-25"), ("Jan 5", "2026-10-18", "2027-01-05"),
+    ("I want to go on a trip tomorrow, please make a plan.", "2026-10-18", "2026-10-19"),
     ("今日", SUN, Date(2026, 10, 11)),
     ("明日、子どもと", SUN, Date(2026, 10, 12)),
     ("あさって", SUN, Date(2026, 10, 13)),
@@ -44,10 +55,13 @@ WED = Date(2026, 10, 14)  # 水曜
     ("2027年5月3日", SUN, Date(2027, 5, 3)),
 ])
 def test_parse_date_text(text, today, expected):
+    if isinstance(today, str):
+        today = Date.fromisoformat(today)
+        expected = Date.fromisoformat(expected)
     assert parse_date_text(text, today) == expected
 
 
-@pytest.mark.parametrize("text", ["そのうち", "", None, "2月30日", "紅葉のころ"])
+@pytest.mark.parametrize("text", ["そのうち", "", None, "2月30日", "紅葉のころ", "25th", "the 25th", "late October", "next week", "someday"])
 def test_parse_date_text_unresolvable(text):
     assert parse_date_text(text, SUN) is None
 
@@ -110,3 +124,67 @@ def test_month_expressions(text, expected):
 def test_vague_month_expressions_never_fall_back_to_another_date(text):
     """月の語句が解けなければ、中の「土曜」などを拾って別の日にしない（日付を聞く）。"""
     assert parse_date_text(text, SUN) is None
+
+
+def test_find_date_phrases_english():
+    from app.usecases.planning.dates import find_date_phrases
+    from app.usecases.plan_day import resolve_date
+
+    today = Date(2026, 10, 18)
+    assert find_date_phrases("tomorrow or Saturday", today) == [
+        ("tomorrow", Date(2026, 10, 19)), ("saturday", Date(2026, 10, 24)),
+    ]
+    assert resolve_date("tomorrow", "I want to go tomorrow", today) == Date(2026, 10, 19)
+
+
+@pytest.mark.parametrize("text,japanese", [
+    ("late October", "10月下旬"), ("early November", "11月上旬"),
+    ("mid October", "10月中旬"), ("next week", "来週"),
+    ("this week", "今週"), ("this month", "今月"), ("next month", "来月"),
+])
+def test_find_period_english(text, japanese):
+    from app.usecases.planning.dates import find_period
+
+    today = Date(2026, 10, 18)
+    english = find_period(text, today)
+    expected = find_period(japanese, today)
+    assert english is not None and expected is not None
+    assert (english.start, english.end) == (expected.start, expected.end)
+    assert english.label == text.lower()
+
+
+@pytest.mark.parametrize("text", ["this weekend", "the weekend", "Oct 25", "next Saturday"])
+def test_english_dates_are_not_periods(text):
+    from app.usecases.planning.dates import find_period
+
+    assert find_period(text, Date(2026, 10, 20)) is None
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("from 2 pm", True), ("Saturday?", True), ("Oct 25", True),
+    ("the 25th", True), ("in 2 days", True), ("14時", True), ("25日", True),
+    ("We're 3 people", False), ("onsen", False), ("I know the way", False), ("2", False),
+    ("2p.m.", True), ("2 a.m.", True), ("14:30", True), ("o'clock", True),
+    ("tonight", True), ("10月25日", True), ("月曜", True), (None, False),
+])
+def test_looks_like_datetime(text, expected):
+    from app.usecases.planning.dates import looks_like_datetime
+
+    assert looks_like_datetime(text) is expected
+
+
+@pytest.mark.parametrize("text", ["sunshine", "someday", "I know the way", "afternoon", "Octopus"])
+def test_english_date_word_boundaries(text):
+    from app.usecases.planning.dates import find_date_phrases, find_period
+
+    assert find_date_phrases(text, SUN) == []
+    assert find_period(text, SUN) is None
+
+
+def test_english_date_masking_and_normalization():
+    from app.usecases.planning.dates import find_date_phrases
+
+    assert find_date_phrases("Ｏｃｔ． ２５ｔｈ と明日", Date(2026, 10, 18)) == [
+        ("oct. 25th", Date(2026, 10, 25)), ("明日", Date(2026, 10, 19)),
+    ]
+    assert find_date_phrases("the 25th", SUN) == [("the 25th", None)]

@@ -158,6 +158,76 @@ _VAGUE = re.compile(
 _WEEKDAY = re.compile(r"(再来週|来週|今週|今度|次|この)?の?([月火水木金土日])曜")
 
 
+# 英語は空白を消す前に単語境界で照合する（設計書 2026-10-18 §4.1）。
+_REL_EN = {"today": 0, "tonight": 0, "tomorrow": 1, "the day after tomorrow": 2}
+_MONTH_NAMES_EN = (
+    "jan(?:uary)?", "feb(?:ruary)?", "mar(?:ch)?", "apr(?:il)?", "may", "jun(?:e)?",
+    "jul(?:y)?", "aug(?:ust)?", "sep(?:t(?:ember)?)?", "oct(?:ober)?", "nov(?:ember)?", "dec(?:ember)?",
+)
+_MONTH_EN = "(?:" + "|".join(_MONTH_NAMES_EN) + ")"
+_WEEKDAY_NAMES_EN = ("mon(?:day)?", "tue(?:s(?:day)?)?", "wed(?:nesday)?", "thu(?:rs(?:day)?)?", "fri(?:day)?", "sat(?:urday)?", "sun(?:day)?")
+_WEEKDAY_WORD_EN = "(?:" + "|".join(_WEEKDAY_NAMES_EN) + ")"
+_WEEKDAY_EN = re.compile(r"\b(?:(this|next|on)\s+)?(" + _WEEKDAY_WORD_EN + r")\b")
+_MD_EN = re.compile(
+    r"\b(?:(?P<month>" + _MONTH_EN + r")\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?"
+    r"|(?P<day_first>\d{1,2})(?:st|nd|rd|th)?\s+(?P<month_last>" + _MONTH_EN + r")\.?)\b",
+)
+_VAGUE_EN = re.compile(
+    r"\b(?:(?P<part>late|early|mid)\s+(?P<month>" + _MONTH_EN + r")"
+    r"|(?P<relative>next|this)\s+(?P<unit>week|month)|(?:the\s+)?\d{1,2}(?:st|nd|rd|th))\b"
+)
+_REL_PATTERN_EN = re.compile(
+    r"\b(?:the day after tomorrow|today|tonight|tomorrow|(?:this|the)\s+weekend|in\s+(?P<days>\d+)\s+days)\b"
+)
+
+
+def _english_date_pass(text: str, today: Date) -> tuple[list[tuple[str, Date | None]], str]:
+    """英語の語句を解き、同じ長さで伏せた残りを返す（設計書 2026-10-18 §4.1）。"""
+    remaining = unicodedata.normalize("NFKC", text)
+    out: list[tuple[str, Date | None]] = []
+    for pattern in (_MD_EN, _VAGUE_EN, _REL_PATTERN_EN, _WEEKDAY_EN):
+        for m in list(pattern.finditer(remaining.lower())):
+            word = m.group(0)
+            d = None
+            if pattern is _MD_EN:
+                month = m.group("month") or m.group("month_last")
+                mo = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, month))
+                d = _md(today, mo, int(m.group("day") or m.group("day_first")))
+            elif pattern is _REL_PATTERN_EN:
+                if m.group("days") is not None:
+                    try:
+                        d = today + timedelta(days=int(m.group("days")))
+                    except OverflowError:
+                        d = None
+                elif word in _REL_EN:
+                    d = today + timedelta(days=_REL_EN[word])
+                else:
+                    d = _next_weekday(today, 5, include_today=True)
+            elif pattern is _WEEKDAY_EN:
+                wd = next(i for i, name in enumerate(_WEEKDAY_NAMES_EN) if re.fullmatch(name, m.group(2)))
+                if m.group(1) == "next":
+                    d = today - timedelta(days=today.weekday()) + timedelta(days=7 + wd)
+                else:
+                    d = _next_weekday(today, wd, include_today=True)
+            out.append((word, d))
+            remaining = remaining[:m.start()] + "＿" * len(word) + remaining[m.end():]
+    return out, remaining
+
+
+_DATETIME_EN = re.compile(
+    r"\b(?:\d+\s*[ap]\.?\s*m\.?|\d{1,2}:\d{2}|o'clock|"
+    + _WEEKDAY_WORD_EN + "|" + _MONTH_EN
+    + r"|today|tonight|tomorrow|weekend|in\s+\d+\s+days|(?:the\s+)?\d{1,2}(?:st|nd|rd|th))\b"
+)
+_DATETIME_JA = re.compile(r"\d+時|\d+月\d+日|曜|\d+日")
+
+
+def looks_like_datetime(text: str | None) -> bool:
+    """日付・時刻らしい目印の有無を正規表現で返す（設計書 2026-10-18 §4.1）。"""
+    normalized = unicodedata.normalize("NFKC", text or "").lower()
+    return bool(_DATETIME_EN.search(normalized) or _DATETIME_JA.search(normalized))
+
+
 def find_date_phrases(text: str | None, today: Date) -> list[tuple[str, Date | None]]:
     """発話の中の日付の語句と、解いた日付（解けない・幅のある語句は None）。
 
@@ -167,8 +237,8 @@ def find_date_phrases(text: str | None, today: Date) -> list[tuple[str, Date | N
     """
     if not text:
         return []
-    t = _normalize(text)
-    out: list[tuple[str, Date | None]] = []
+    out, remaining = _english_date_pass(text, today)
+    t = _normalize(remaining)
 
     def take(m: re.Match, d: Date | None) -> None:
         nonlocal t
@@ -318,7 +388,22 @@ def find_period(text: str | None, today: Date) -> Period | None:
     """
     if not text:
         return None
-    t = _normalize(text)
+    english, remaining = _english_date_pass(text, today)
+    for word, d in english:
+        m = _VAGUE_EN.fullmatch(word)
+        if d is not None or m is None:
+            continue
+        japanese = None
+        if m.group("part"):
+            mo = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, m.group("month")))
+            japanese = f"{mo}月" + {"late": "下旬", "early": "上旬", "mid": "中旬"}[m.group("part")]
+        elif m.group("relative"):
+            japanese = {"this": "今", "next": "来"}[m.group("relative")] + {"week": "週", "month": "月"}[m.group("unit")]
+        if japanese:
+            period = find_period(japanese, today)
+            if period is not None:
+                return Period(word, period.start, period.end)
+    t = _normalize(remaining)
     # 1日に決まる語句・曜日つきの語句は伏せる（「1月の第3土曜」の「1月」を期間にしない）
     for pat in (_YMD, _MONTH_NTH, _MD):
         t = pat.sub(lambda m: "＿" * len(m.group(0)), t)
