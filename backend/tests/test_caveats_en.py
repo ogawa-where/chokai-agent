@@ -26,9 +26,9 @@ OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)
 JAN = datetime(2027, 1, 15, 10, 0, tzinfo=JST)
 JUL = datetime(2026, 7, 20, 10, 0, tzinfo=JST)
 
-# 英語の文（旧 EN_LEADS。計画6 Task 2 で gate_rules.json の text_en.what に一本化）
-EN_LEADS = {rid: get_planning_data().rules[rid].text_en["what"] for rid, _ in CATALOG
-            if get_planning_data().rules[rid].text_en}
+# 英語の文（旧 EN_LEADS。計画6 Task 2 で gate_rules.json の text_en の what＋do に一本化）
+EN_LEADS = {rid: get_planning_data().rules[rid].text_en["what"] + " " + get_planning_data().rules[rid].text_en["do"]
+            for rid, _ in CATALOG if get_planning_data().rules[rid].text_en}
 
 S044 = "I'd like to walk around Shishigahana Wetland alone early in the morning."
 E02 = ("I want to go to Kuwanokidai Wetland. When does the shuttle bus run and how do I book it? "

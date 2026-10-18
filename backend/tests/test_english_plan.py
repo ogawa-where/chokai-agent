@@ -1,8 +1,9 @@
-"""英語のプラン（計画6 Task 2）: 判定の文・確認先を lang="en" で英語にする（text_en・label_en）。
+"""英語のプラン（計画6 Task 2。設計書 2026-10-17-field-experiment-design.md §7）:
+判定の文・確認先を lang="en" で英語にする（text_en・label_en）。
 
 - 英訳の無い規則は日本語のまま出て、空文字や "None" にならない（Review Focus 3）
 - lang="ja"（既定）は今までと1字も変わらない（golden）
-- EN_LEADS の12規則は text_en.what に指示まで入っているので、do が what に含まれるときは do を出さない
+- 旧 EN_LEADS の12規則は text_en の what（状況）と do（指示）に分けてあり、答えの注意の英語の文は what＋do
 """
 from __future__ import annotations
 
@@ -92,25 +93,35 @@ def test_rule_text_english_and_fallback():
     assert render.rule_text(r, "ja") == (r.what, r.do, r.why)
     what, do, why = render.rule_text(r, "en")
     assert what == r.text_en["what"] and "14:00" in what and "16:00" in what
-    assert do == ""  # what に含まれる do は重ねない（EN_LEADS の規則）
+    assert do == r.text_en["do"] == "Do not plan to enter in the afternoon."  # 指示は do だけにある
     assert why == r.text_en["why"]
     bare = dataclasses.replace(r, text_en=None)
     assert render.rule_text(bare, "en") == (r.what, r.do, r.why)
 
 
-def test_rule_text_keeps_do_that_is_not_in_what():
-    # EN_LEADS 以外の規則（what は状況だけ）の do は出す
-    kept = [r for r in D.rules.values() if r.text_en and render.rule_text(r, "en")[1]]
-    assert len(kept) >= 80
-    for r in kept:
-        assert render.rule_text(r, "en")[1] == r.text_en["do"]
+def test_rule_text_always_keeps_do_and_does_not_repeat_it():
+    # do は常に出す（空にしない）。指示が what に重ねて入っている規則は無い
+    for r in D.rules.values():
+        if not r.text_en:
+            continue
+        what, do, _ = render.rule_text(r, "en")
+        assert do == r.text_en["do"] and do.strip(), r.id
+        assert do.rstrip(".") not in what, r.id
+
+
+def test_same_japanese_merges_in_english_too():
+    # SAFE-13 と GATE-FAC-4 は日本語が同じ → 英語でも同じ文にして merge_notices で1つにまとめる
+    ctx = PlanContext.build(D, state(OCT18), NOW, fair(OCT18))
+    ns = [render.notice_of(Hit(D.rules[i]), ctx, None, "en") for i in ("SAFE-13", "GATE-FAC-4")]
+    merged = render.merge_notices(ns)
+    assert len(merged) == 1 and set([merged[0].rule_id, *merged[0].merged_rule_ids]) == {"SAFE-13", "GATE-FAC-4"}
 
 
 def test_day5_notice_is_english():
     ctx = PlanContext.build(D, state(OCT18, **DAY5_STATE), NOW, fair(OCT18))
     n = render.notice_of(Hit(D.rules["GATE-DAY-5"]), ctx, None, "en")
     assert n.what.startswith("Entry to the Shishigahana Wetland") and "14:00" in n.what
-    assert n.do == "" and n.why.startswith("The round trip")
+    assert n.do == "Do not plan to enter in the afternoon." and n.why.startswith("The round trip")
     ja = render.notice_of(Hit(D.rules["GATE-DAY-5"]), ctx, None)
     assert ja.what == D.rules["GATE-DAY-5"].what
 
@@ -191,7 +202,8 @@ def test_english_caveat_uses_text_en_and_label_en():
     cs = required_caveats(E.E06, "", E.OCT, D)
     out = render_caveats(cs, lang="en").splitlines()
     for c, line in zip(cs, out):
-        assert line.startswith("Caution: " + D.rules[c.rule_id].text_en["what"])
+        en = D.rules[c.rule_id].text_en
+        assert line.startswith(f"Caution: {en['what']} {en['do']}")
         assert f"(Japanese: {c.ja_text()})" in line
     assert out[1].endswith(f"(Check: {D.links['kumadas']['label_en']} https://kumadas.net/)")
 

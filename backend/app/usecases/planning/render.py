@@ -7,7 +7,6 @@
 """
 from __future__ import annotations
 
-import re
 from datetime import timedelta
 
 from app.crud.activity_store import PREF_KEY, Activity, Rule
@@ -55,19 +54,10 @@ MAPS_URL = "https://www.google.com/maps/search/?api=1&query={lat},{lon}"
 # ---------------------------------------------------------------------------
 
 
-_EN_PAREN = re.compile(r"\s*\([^)]*\)")
-
-
-def _en_words(s: str) -> str:
-    """英文の照合用の形（括弧の注記・please・句読点を落とし、小文字の語の並び）。"""
-    s = re.sub(r"\bplease\b", " ", _EN_PAREN.sub("", s).lower())
-    return " " + " ".join(re.findall(r"[a-z0-9]+", s)) + " "
-
-
 def rule_text(rule: Rule, lang: str = "ja") -> tuple[str, str, str]:
     """規則の文 (what, do, why)。lang="en" で英訳（text_en）があれば英語、無ければ日本語のまま（空にしない）。
 
-    英語の do が what にすでに含まれる（旧 EN_LEADS の規則は what に指示まで入っている）ときは do を出さない。
+    設計書 docs/superpowers/specs/2026-10-17-field-experiment-design.md §7（英語対応。英訳の無い規則は日本語のまま）。
     """
     en = rule.text_en if lang == "en" else None
     if not en:
@@ -75,8 +65,6 @@ def rule_text(rule: Rule, lang: str = "ja") -> tuple[str, str, str]:
     what = en.get("what") or rule.what
     do = en.get("do") or rule.do
     why = en.get("why") or rule.why
-    if en.get("what") and en.get("do") and _en_words(do).strip() and _en_words(do) in _en_words(what):
-        do = ""
     return what, do, why
 
 
@@ -358,8 +346,8 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
         text = h.what if h.what is not None else r_what
         why = h.why if h.why is not None else r_why
         if why:
-            # 英語の文（英訳の what）のあとは空白で続ける。日本語の文のあとは「。」
-            en_what = h.what is None and r_what != h.rule.what
+            # 英語のプランで英訳の what を使ったときは空白で続ける。日本語の文のあとは「。」
+            en_what = lang == "en" and h.what is None and bool(h.rule.text_en)
             text = f"{text} {why}" if en_what else f"{text}。{why}"
         alts = []
         for alt in a.raw.get("alternatives") or []:
