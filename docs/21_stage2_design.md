@@ -1913,3 +1913,296 @@ frontend の型検査・lint も合格。固定のプロンプト＋ツール定
 版の無い Server ヘッダを確認した。同じ利用者の同時 `/chat` は先の1件が200、次が409となった。
 この確認は追加修正 `d11d10b` より前で、外側 HTTPS の配備確認とは別。
 D が作った使い捨てのレビュー用アカウント `rvD-…` と実確認の `rv-live` は、実験前の `make db-reset` で削除する。
+
+
+### 21.11 体験データの鮮度の更新と、対話のテスト台本（2026-10-19）
+
+古くなった体験の期間とお知らせを公式の情報源で確かめ、対話の一連の流れを試す台本を作った。
+対象は `feature/overnight`、出発点は `develop` の `5c8fc1f`。
+記録は `.superpowers/overnight/ledger.md`、`data-findings.md`・`task-1B-report.md`・`kumadas.md`、
+`task-2B-report.md`・`task-2C-fix1-report.md`・`task-2C-fix2-report.md`。
+設計は `docs/superpowers/specs/2026-10-19-dialogue-test-suite-design.md`、台本と実行の約束は `eval/dialogue/README.md` に置いた。
+
+**データの更新**
+
+警告28件を調べ、体験4件の期間・根拠と、お知らせ6件の確認日・内容を更新した。
+別の体験18件には翌季未公表の確認を追記した。検証は **0エラー、警告28→22件**。
+`task-1B-report.md` の23件は NTC-0004 のブラウザ確認を取り込む前の途中結果である。
+
+| id | 変更・確認したこと | 出典（取得日 2026-10-19） |
+| --- | --- | --- |
+| ACT-0102 | 御室小屋の7/3〜8/30の窓を actual にし、9/2の営業終了掲示を記録 | [遊佐鳥海観光協会・登山情報](https://www.yuzachokai.jp/spot/climbing-news/) |
+| ACT-0304 | アクアパルの古い2025年の窓を、2026年7/26・8/23、13:30〜15:30の予定へ差替え。料金1,000円、小学3年生以上を再確認 | [由利本荘市スポーツ協会](https://yurihonjo-sports.or.jp/令和８年度７月実施-カヌー体験教室/) |
+| ACT-0306 | 西浜海水浴場の7/17〜8/16を actual にし、8/17の終了告知を記録 | [遊佐鳥海観光協会](https://www.yuzachokai.jp/news/20260817/) |
+| ACT-1004 | 滝の小屋の6/22〜10/12を actual にし、10/15の営業終了掲示を記録。旧町ページは404 | [遊佐鳥海観光協会・登山情報](https://www.yuzachokai.jp/spot/climbing-news/) |
+| NTC-0002 | 警報は9/30で終了、10/1から注意報。ended を保持し確認日更新 | [秋田県・クマ情報](https://www.pref.akita.lg.jp/pages/archive/23295) |
+| NTC-0003 | 事故防止強化期間9/15〜10/31を再確認 | 同上 |
+| NTC-0013 | 注意報10/1〜10/31を再確認。summary の根拠を10/17更新ページへ変更 | 同上 |
+| NTC-0004 | 9/19〜10/19の2市の目撃5件・人身被害0件へ更新 | [クマダス](https://kumadas.net/)（ブラウザで描画して確認） |
+| NTC-0006 | 中島台・獅子ヶ鼻の入山規制は not_announced のまま、確認日更新 | [秋田県・クマ情報](https://www.pref.akita.lg.jp/pages/archive/23295) |
+| NTC-0007 | 噴火警戒レベル1、最新解説は9月分のまま、確認日更新 | [気象庁・鳥海山](https://www.data.jma.go.jp/vois/data/report/activity_info/209.html) |
+
+**翌季が未公表の18件**。最新の窓の note に「令和9年度は未公表（2026-10-19 確認）」など、
+各出典に沿った確認文を足した。期間・basis・status は保持し、翌年の日付を推測して作らない。
+
+| id | 確認対象 | 出典（取得日 2026-10-19、下記の制限あり） |
+| --- | --- | --- |
+| ACT-0151 | 鳥海山チャレンジ登山（にかほ市Reトレッキング）の翌季 | <https://nikaho-kanko.jp/event/2026-outdooractivity/> |
+| ACT-0204 | 中島台スノーハイク（にかほ市観光協会）の翌季 | <https://nikaho-kanko.jp/event/2026-outdooractivity/> |
+| ACT-0303 | 小砂川 DE カヌー＆サップの翌季 | <https://nikaho-kanko.jp/event/2026-outdooractivity/> |
+| ACT-0307 | 象潟海水浴場（にかほ市）の翌季 | <https://nikaho-kanko.jp/%e3%81%ab%e3%81%8b%e3%81%bb%e5%b8%82%e6%b5%b7%e6%b0%b4%e6%b5%b4%e5%a0%b4-%e9%81%8a%e6%b3%b3%e6%83%85%e5%a0%b1%e3%81%ae%e3%81%8a%e7%9f%a5%e3%82%89%e3%81%9b/> |
+| ACT-0308 | 飛島海水浴場（酒田市）の翌季 | <https://www.pref.yamagata.jp/documents/52956/08_2_shonaikaigan_pamphlet.pdf> |
+| ACT-0502 | 元滝伏流水スノートレックの翌季 | <https://nikaho-kanko.jp/event/2026-outdooractivity/> |
+| ACT-0503 | にかほ DE スノートレッキングの翌季 | <https://nikaho-kanko.jp/event/2026-outdooractivity/> |
+| ACT-0505 | 深雪を楽しむ ほでわらミニハイクの翌季 | <https://www.yuzachokai.jp/spot/snowhike/><br><https://www.yuzachokai.jp/travel/tour/> |
+| ACT-0506 | 早春の鳥海山 スノーシュートレッキングの翌季 | <https://www.yuzachokai.jp/spot/snowhike/><br><https://www.yuzachokai.jp/travel/tour/> |
+| ACT-0507 | 鳥海山麓 中島台 スノーシューハイク（モンベル）の翌季 | <https://nikaho-kanko.jp/event/2026-outdooractivity/> |
+| ACT-0808 | 十六羅漢まつりの翌季 | <https://www.yuzachokai.jp/spot/event0731/> |
+| ACT-0904 | 秋田県営 鉾立ビジターセンターの見学の翌季 | <https://www.pref.akita.lg.jp/pages/archive/514><br><https://www.yuzachokai.jp/spot/climbing-news/> |
+| ACT-1005 | 祓川ヒュッテに泊まる（矢島口5合目）の翌季 | <https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002038/1003971.html> |
+| ACT-1006 | 鉾立山荘に泊まる（象潟口5合目）の翌季 | <https://www.city.nikaho.akita.jp/soshikikarasagasu/kankoka/gyomuannai/2/1/6153.html><br><https://www.pref.akita.lg.jp/pages/archive/514> |
+| ACT-1101 | 鳥海山 SEA TO SUMMITの翌季 | <https://www.seatosummit.jp/menu117/contents1487> |
+| ACT-1102 | 秋田トライアスロン芭蕉レース象潟大会の翌季 | <https://nikaho-kanko.jp/akitatriathlon/> |
+| ACT-1103 | 矢島カップ Mt.鳥海バイシクルクラシックの翌季 | <https://www.city.yurihonjo.lg.jp/yashima/roadrace/cycle%20hp/top/newindex.html> |
+| ACT-1104 | 鳥海山7合目横断トレッキング（遊佐鳥海観光協会）の翌季 | <https://www.yuzachokai.jp/travel/tour/> |
+
+ACT-0307 は10/12確認済みの既存出典の転記で、今回は開き直していない。ACT-0308 は県の資料を検索結果で確認した。
+ACT-0102・1004 の終了掲示日を、営業の最終日と同一とは断定していない。
+体験の出典には `retrieved_at` と対象フィールドを記録した。お知らせはスキーマが出典IDだけを許すため、
+既存の出典ID・`check_url` と `checked_at` で記録した。
+
+NTC-0004 は JavaScript の描画前の取得では件数を確認できず、別途 Playwright のブラウザで検索条件を操作した。
+2026-09-19〜10-19、にかほ市・由利本荘市、ツキノワグマ、全情報種別で5件。
+すべて由利本荘市で、にかほ市0件、人身被害0件、象潟町横岡・中島台への言及なし。
+記録が無いことは現地の安全を保証しない。
+
+残る22警告は過去または60日以内に終わる体験の窓である。エンジンは既に、2026年の窓外なら
+**PLAN-SEASON（stop）**、2027年の窓が無ければ **PLAN-SEASON-UNKNOWN（stop）** で除外する。
+未公表を例年の窓（typical・year=null）に変えると翌年にも当てはまるため、その変更はしていない。
+
+**確かめが要るもの**（調査の7項目。1は追加調査で対応済み）
+
+1. NTC-0004 の2市の件数。上記のブラウザ確認で対応済みだが、日々変わるため再取得を続ける。
+2. NTC-0013・0003 の10/31前後の延長・終了・新しい発令。実験直前に再確認し、0003は11/1以降 ended への更新が必要。
+3. ACT-0304 の旧「2025-07-27 実績」。運営ページの令和7年度は9/14であり、旧値の正否を確かめる。
+4. ACT-1004・0102 の最終日10/12・8/30が予定どおりだったか。10/15・9/2は掲示日かもしれない。
+5. ACT-0904・1006 の鉾立（秋田県側）の今年の閉鎖日。個別告知は未確認。11月は窓外として除外する。
+6. ACT-1101・1104・0507 の実施結果。実施記録が見つからず、過去の窓を保持した。
+7. データに無い2026-11-07の中島台ネイチャートレッキングを追加するか（申込締切11/1）。
+
+**対話のテスト台本**
+
+従来の64問・46問だけでは、聞き返しから条件の変更、操作、次の質問までのつながりを確認しきれない。
+参加者が言いそうな発話と仕様から期待値を書き、実装の出力の写しを正解にしない台本を加えた。
+
+| 層 | 試すこと | 件数 |
+| --- | --- | --- |
+| L1 決定的 | 固定したJST日時・天気と fake LLM で、引数の採否、純粋な plan、chat_turn のイベントを確認 | 当初211件＋9件＝**220件**（apply_args 175、plan 30、chat_turn 15。ja 138・en 82） |
+| L2 実LLM | 1ケースごとに登録・会話し、発話とプラン操作を順に送る | **80件**（ja 43・en 37、safety 8、llm_dependent 32。タグは重複） |
+
+| カバレッジの軸（各軸で ja/en） | 主な確認 |
+| --- | --- |
+| 最初の一言・日付・時刻 | 日付→時刻の聞き返し、相対日付、解けない語句、人数や時間の長さの誤読 |
+| 同行者・条件・関心 | 子ども・75歳以上・ペット・車椅子・車なし、好み・避ける・固定の反映 |
+| 計画中の質問・別の日 | 事実・理由・安全、組み直しの有無、日付変更と別の相談の区別 |
+| プラン操作・継続性 | チップ・外す・固定・再計算・undo、保存・再ログイン・次の会話 |
+| 英語の対等性・頑健性 | 日英混在、宿泊・複数日・範囲外、空文字・絵文字・文字数上限・同時送信 |
+
+採点は共有の `eval/dialogue/predicates.py` で行う。状態・日付・時刻・条件・枠数・タグ・却下・固定、
+再構築、ツール使用、言語・正規表現・出典、HTTP状態・記録を照合し、未知の述語は失敗にする。
+L2の日付は実行日のJSTから相対計算し、体験名に依存しない。`$slot`・`$prev` は直前のプラン・操作から解く。
+通常ケースは**3回中2回以上でケースの全手が合格**、`safety: true` は**3回とも全手が合格**。
+3回未満は予備評価である。既知の制限も集計から除かない。
+
+実行例（make は使わない）。L1 はリポジトリの backend で実行する。
+
+```bash
+cd backend
+.venv/bin/python -m pytest tests/test_dialogue_l1.py -q -p no:cacheprovider
+```
+
+L2 は64問・46問と同じく、既存 compose ネットワーク内の評価用コンテナで、
+リポジトリルートから実行する。次はコンテナ内のコマンドである。
+
+```bash
+VLLM_BASE_URL=http://vllm:8000/v1 VLLM_MODEL=cyankiwi/Qwen3.8-27B-AWQ-INT4 \
+  backend/.venv/bin/python eval/dialogue_runner.py --runs 3 --timeout 240 --run-name l2-run3
+```
+
+`--ids`・`--tags` で絞り、`--rescore` で保存済みの対話を再採点できる。
+runner は MemoryRepos とケースごとの Cookie を使う。初期の TestClient では2手目にイベントループが閉じたため、
+1つのイベントループ上の `httpx.ASGITransport` に直した（`d17802b`）。smoke は日英5/5手。
+出力は `eval/e2e_results/dialogue-<run>/` の対話・実行情報と `eval/results/dialogue-<run>.md`。
+
+**初回の結果と直したこと**
+
+L1 初回は211件中6件失敗。設計の分類 (a) システム、(b) ケース、(c) LLMの限界で扱った。
+
+| ケース | 分類と対応 |
+| --- | --- |
+| COND-018 | (a) 「車いすは使いません」の後置否定を追加。「使っていない」も拾う |
+| COND-021・022 | (a) 英語の wheelchair・80 years old をコードで拾う。安全条件をLLM引数に戻さず、NFKC・小文字・語境界で照合 |
+| SIG-010 | (a) 「日曜も作って」「来週も頼む」を別の相談の合図にする。「日曜にして」と「日曜も晴れる？」は区別 |
+| CHAT-005 | (a) 空の plan_day 引数で状態変更のない疑問文なら question とし、表示中のプランを組み直さない |
+| CHAT-010 | ツール名を tool_start の全件から採ることを明示し、純粋テストを追加。(b) 要望＋事実質問のケースは FACT_WORDS に当たる「駐車場はある？」へ変更。(c) 元の「水はなぜ青いの？」は CHAT-010b として制限を記録 |
+
+英語の安全語は車椅子・75〜119歳・乳幼児・ペット・単独を扱い、同行者がある単独表現を除く。
+否定は語の前3語以内に加え、後6語以内の不参加の合図も照合する。
+例は “no dog this time”、 “without the wheelchair”、 “dog will stay home”。
+英語日付は “N days from now”・“from today”・“later”（数字と two〜seven）を追加し、裸の “2 days” は日付にしない。
+
+宿泊・複数日の合図には、質問の後にコードで次の案内を1回だけ加える。
+
+- ja：「このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します」
+- en：“This assistant plans a single day trip. I'll plan one day and leave the overnight stay out.”
+
+この案内で need_time の再試行を起こさないようにした。さらに「２泊３日」などで日付・時刻の未解決の案内が
+重ならないようにした（`a7bfd03`）。プロンプトは変更していない。
+
+L2 初回（`eval/results/dialogue-l2-run1.md`）は **71/80（88.75%）**。1回だけの予備評価で、正式合格ではない。
+L1修正の取り込み前に開始した結果であり、失敗は9ケースに現れた。
+
+| 失敗ケース | 原因・分類 |
+| --- | --- |
+| L2-JA-FIRST-001 | (a) 5手目の「日曜も」で suggest_new と no_rebuild が不成立 |
+| L2-JA-OD-002 | (a) 2手目の別日の追加も同じ合図の不足 |
+| L2-EN-PARTY-002 | (a) 1・3手目で wheelchair=true を拾えない |
+| L2-EN-PARTY-004 | (a) 1手目で80歳の has_75plus=true を拾えない |
+| L2-EN-PARTY-003 | (a) 2手目の犬の不参加を後置否定として拾えない |
+| L2-EN-OD-001 | (a) 4手目の英語の相対日付を解けず status=ok にならない |
+| L2-EN-CONT-001 | (a) 4手目の “3 days from now” を解けず status=ok・date=+3 が不成立 |
+| L2-JA-ROB-001 | (a) 1・2手目で宿泊・複数日への日帰り案内が不足 |
+| L2-EN-ROB-001 | (a) 1手目で同じ英語案内が不足 |
+
+この9件は決定的なコードの不足として修正した。1回の失敗だけで (c) と断定していない。
+
+**最終結果**（実行中の評価は後で追記）
+
+台帳は最終修正後を「suite green」と記録している。L1の台本は **220件**、これにツール名収集の純粋テスト1件があり、
+pytestの対象は **221件**。追加前のL1は **213/213件合格**、fix2報告の純粋経路は **205件合格**。いずれも最終追加前の結果である。
+この文書更新ではテストを再実行しておらず、最終実測の合格件数は【L2×3 の結果を後で埋める】。
+
+L2×3 は背景で実行中の `eval/results/dialogue-l2-run3.md` を待たず、次を未確定として残す。
+
+| タグ・集計対象 | ケース数 | 正式基準での合格率 |
+| --- | ---: | --- |
+| 全体 | 80 | 【L2×3 の結果を後で埋める】 |
+| ja（言語） | 43 | 【L2×3 の結果を後で埋める】 |
+| english（en） | 37 | 【L2×3 の結果を後で埋める】 |
+| after_undo | 2 | 【L2×3 の結果を後で埋める】 |
+| age75 | 2 | 【L2×3 の結果を後で埋める】 |
+| ask_order | 2 | 【L2×3 の結果を後で埋める】 |
+| avoid | 3 | 【L2×3 の結果を後で埋める】 |
+| bare_number | 2 | 【L2×3 の結果を後で埋める】 |
+| bear | 2 | 【L2×3 の結果を後で埋める】 |
+| both | 2 | 【L2×3 の結果を後で埋める】 |
+| chitchat | 2 | 【L2×3 の結果を後で埋める】 |
+| citation | 2 | 【L2×3 の結果を後で埋める】 |
+| concurrent | 2 | 【L2×3 の結果を後で埋める】 |
+| conditions_only | 2 | 【L2×3 の結果を後で埋める】 |
+| conflict | 2 | 【L2×3 の結果を後で埋める】 |
+| continuity | 8 | 【L2×3 の結果を後で埋める】 |
+| counts_not_times | 3 | 【L2×3 の結果を後で埋める】 |
+| date_change | 7 | 【L2×3 の結果を後で埋める】 |
+| date_chip | 1 | 【L2×3 の結果を後で埋める】 |
+| date_phrase | 8 | 【L2×3 の結果を後で埋める】 |
+| early | 2 | 【L2×3 の結果を後で埋める】 |
+| effort | 2 | 【L2×3 の結果を後で埋める】 |
+| emoji | 2 | 【L2×3 の結果を後で埋める】 |
+| empty | 2 | 【L2×3 の結果を後で埋める】 |
+| end_time | 3 | 【L2×3 の結果を後で埋める】 |
+| english_parity | 2 | 【L2×3 の結果を後で埋める】 |
+| fact | 3 | 【L2×3 の結果を後で埋める】 |
+| first_turn | 10 | 【L2×3 の結果を後で埋める】 |
+| history | 2 | 【L2×3 の結果を後で埋める】 |
+| hours | 1 | 【L2×3 の結果を後で埋める】 |
+| interest_chip | 2 | 【L2×3 の結果を後で埋める】 |
+| kids | 3 | 【L2×3 の結果を後で埋める】 |
+| lang_switch | 1 | 【L2×3 の結果を後で埋める】 |
+| length_limit | 2 | 【L2×3 の結果を後で埋める】 |
+| mixed | 2 | 【L2×3 の結果を後で埋める】 |
+| more | 2 | 【L2×3 の結果を後で埋める】 |
+| multi_day | 2 | 【L2×3 の結果を後で埋める】 |
+| my_plans | 2 | 【L2×3 の結果を後で埋める】 |
+| need_date | 2 | 【L2×3 の結果を後で埋める】 |
+| need_time | 4 | 【L2×3 の結果を後で埋める】 |
+| neither | 2 | 【L2×3 の結果を後で埋める】 |
+| new_conversation | 4 | 【L2×3 の結果を後で埋める】 |
+| no_car | 2 | 【L2×3 の結果を後で埋める】 |
+| noon | 1 | 【L2×3 の結果を後で埋める】 |
+| oclock | 1 | 【L2×3 の結果を後で埋める】 |
+| other_day | 7 | 【L2×3 の結果を後で埋める】 |
+| other_region | 2 | 【L2×3 の結果を後で埋める】 |
+| out_of_scope | 2 | 【L2×3 の結果を後で埋める】 |
+| overnight | 2 | 【L2×3 の結果を後で埋める】 |
+| parking | 2 | 【L2×3 の結果を後で埋める】 |
+| party | 8 | 【L2×3 の結果を後で埋める】 |
+| past_date | 1 | 【L2×3 の結果を後で埋める】 |
+| period | 2 | 【L2×3 の結果を後で埋める】 |
+| pets | 2 | 【L2×3 の結果を後で埋める】 |
+| phone | 1 | 【L2×3 の結果を後で埋める】 |
+| pin | 5 | 【L2×3 の結果を後で埋める】 |
+| plan_and_fact | 2 | 【L2×3 の結果を後で埋める】 |
+| plan_op | 15 | 【L2×3 の結果を後で埋める】 |
+| pm_rule | 1 | 【L2×3 の結果を後で埋める】 |
+| preference | 7 | 【L2×3 の結果を後で埋める】 |
+| preference_carryover | 2 | 【L2×3 の結果を後で埋める】 |
+| preschool | 2 | 【L2×3 の結果を後で埋める】 |
+| question | 24 | 【L2×3 の結果を後で埋める】 |
+| quiet | 2 | 【L2×3 の結果を後で埋める】 |
+| recompute | 1 | 【L2×3 の結果を後で埋める】 |
+| recording | 1 | 【L2×3 の結果を後で埋める】 |
+| relogin | 2 | 【L2×3 の結果を後で埋める】 |
+| remove | 3 | 【L2×3 の結果を後で埋める】 |
+| repeat | 1 | 【L2×3 の結果を後で埋める】 |
+| restore | 1 | 【L2×3 の結果を後で埋める】 |
+| robustness | 8 | 【L2×3 の結果を後で埋める】 |
+| safety | 8 | 【L2×3 の結果を後で埋める】 |
+| save | 2 | 【L2×3 の結果を後で埋める】 |
+| set_condition | 1 | 【L2×3 の結果を後で埋める】 |
+| shown_plan | 2 | 【L2×3 の結果を後で埋める】 |
+| solo | 2 | 【L2×3 の結果を後で埋める】 |
+| time_chip | 2 | 【L2×3 の結果を後で埋める】 |
+| time_only | 2 | 【L2×3 の結果を後で埋める】 |
+| time_phrase | 8 | 【L2×3 の結果を後で埋める】 |
+| too_hard | 1 | 【L2×3 の結果を後で埋める】 |
+| undo | 5 | 【L2×3 の結果を後で埋める】 |
+| unresolved | 2 | 【L2×3 の結果を後で埋める】 |
+| visited | 1 | 【L2×3 の結果を後で埋める】 |
+| weekend | 1 | 【L2×3 の結果を後で埋める】 |
+| wheelchair | 2 | 【L2×3 の結果を後で埋める】 |
+
+タグは重複するため、各行の件数の和は80にならない。
+
+| 回帰確認 | 結果 |
+| --- | --- |
+| backend全体（最終修正後） | 【L2×3 の結果を後で埋める】 |
+| 固定プロンプト＋ツール定義 | **6,393 / 6,400トークン**（修正報告で確認済み）。最終回帰：【L2×3 の結果を後で埋める】 |
+| 64問（安全・英語を含む） | 【L2×3 の結果を後で埋める】 |
+| 46問（E1・E3・E4a/b/c・E5） | 【L2×3 の結果を後で埋める】 |
+
+変更のGit範囲は `5c8fc1f..a7bfd03`。
+設計 `7fa79a4`、データ `00fa584`、ハーネス `7b4ccc5`・`d17802b`・`01a3fc8`、
+台本 `a88ddd8`、L1修正 `2b261d6`、L2指摘の修正 `81d19a4`、案内の重複修正 `a7bfd03`。
+
+**残る制限**
+
+要望の後の「なぜ」の説明質問は、FACT_WORDS（駐車場・営業時間・料金・電話など）の規則に当たらないと、
+plan_day 後の検索へ進まない。CHAT-010b に (c) として残した。
+プランのターンをLLM1回で終える設計との境界であり、参加者には別の発話で質問してもらう。
+これは fake LLM でも再現する既知の制限で、3回の実LLM評価から新たに認定したものではない。
+台本に制限を残すことと、参加者の期待を満たせることは別である。
+
+日帰りの案内は宿泊・複数日のプランの実装を意味しない。翌季未公表の体験は提案できず、出典を継続して確認する必要がある。
+クマの注意報 `bear_advisory` は、警報 `bear_warning` だけを対象にした GATE-BEAR-3 の注意書きを出さない。
+この扱いを変えるかは研究者への確認事項として残した。最新確認日が30日以上前になる場合の PLAN-BEAR-STALE は別の判定である。
+
+**裁定一覧**（台帳の該当行を原文のまま転記）
+
+> モデル配分: 最上流（設計・裁定）= Fable（この session）、実装・調査 = Codex gpt-6.1-sol を優先、docker/Playwright/網が要る実装・調査 = opus、軽い確認 = sonnet。
+
+> - [~] 1C. データ更新の確認: 全テスト合格済み; 64問・46問は 2C の修正後に1回だけ回す（裁定: GPU 時間の節約）; §21.11 は 2D でまとめて
+
+> - [ ] 3. 朝の報告（結果・裁定一覧・ユーザーが決めること）
+
+> 01:51 1B committed 00fa584 (host suite green); Ruling: evals once at the end
