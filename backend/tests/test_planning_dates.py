@@ -250,3 +250,13 @@ def test_final_review_numeric_datetime_markers(text):
     from app.usecases.planning.dates import looks_like_datetime
 
     assert looks_like_datetime(text)
+
+
+@pytest.mark.parametrize('text,offset', [
+    ('Plan for 3 days from now please', 3), ('three days from today', 3),
+    ('2 days later', 2), ('seven days later', 7), ('in 3 days', 3),
+    ('the day after tomorrow', 2), ('2 days', None),
+])
+def test_round2_relative_days(text, offset):
+    from datetime import timedelta
+    assert parse_date_text(text, SUN) == (None if offset is None else SUN + timedelta(days=offset))

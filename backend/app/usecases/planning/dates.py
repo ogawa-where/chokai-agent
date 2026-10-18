@@ -177,8 +177,10 @@ _VAGUE_EN = re.compile(
     r"\b(?:(?P<part>late|early|mid)[\s-]+(?P<month>" + _MONTH_EN + r")"
     r"|(?P<relative>next|this)\s+(?P<unit>week|month)|(?:the\s+)?\d{1,2}(?:st|nd|rd|th))\b"
 )
+_DAY_COUNTS_EN = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7}
 _REL_PATTERN_EN = re.compile(
-    r"\b(?:the day after tomorrow|today|tonight|tomorrow|(?:this|the)\s+weekend|in\s+(?P<days>\d+)\s+days?)\b"
+    r"\b(?:the day after tomorrow|today|tonight|tomorrow|(?:this|the)\s+weekend|in\s+(?P<days>\d+)\s+days?"
+    r"|(?P<days_after>\d{1,2}|two|three|four|five|six|seven)\s+days?\s+(?:from\s+(?:now|today)|later))\b"
 )
 
 
@@ -195,9 +197,10 @@ def _english_date_pass(text: str, today: Date) -> tuple[list[tuple[str, Date | N
                 mo = next(i for i, name in enumerate(_MONTH_NAMES_EN, 1) if re.fullmatch(name, month))
                 d = _md(today, mo, int(m.group("day") or m.group("day_first")))
             elif pattern is _REL_PATTERN_EN:
-                if m.group("days") is not None:
+                if m.group("days") is not None or m.group("days_after") is not None:
+                    count = m.group("days") or m.group("days_after")
                     try:
-                        d = today + timedelta(days=int(m.group("days")))
+                        d = today + timedelta(days=_DAY_COUNTS_EN[count] if count in _DAY_COUNTS_EN else int(count))
                     except OverflowError:
                         d = None
                 elif word in _REL_EN:

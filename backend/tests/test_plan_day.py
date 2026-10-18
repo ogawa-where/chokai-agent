@@ -769,3 +769,51 @@ def test_round1_fact_question_keeps_shown_payload(data):
     assert turn.question is True
     assert payload == shown
     assert turn.payloads == []
+
+
+@pytest.mark.parametrize('text,key,value', [
+    ('the dog will stay home', 'pets', False),
+    ('our dog stays behind this time', 'pets', False),
+    ("my mother's wheelchair won't be coming", 'wheelchair', False),
+    ('the dog is coming with us', 'pets', True),
+    ('the dog is coming with us but will stay home', 'pets', True),
+])
+def test_round2_safety_after(data, text, key, value):
+    out = apply_args(args(), state(DAY, **{key: True}), text, TODAY, data)
+    assert getattr(out.state.conditions, key).value is value
+
+
+JA_DAY_TRIP = 'このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します'
+EN_DAY_TRIP = "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out."
+
+
+@pytest.mark.parametrize('text,lang,hint,offset', [
+    ('鳥海山で一泊二日の旅行プランを作って', 'ja', JA_DAY_TRIP, None),
+    ('２泊３日で回りたい', 'ja', JA_DAY_TRIP, None),
+    ('We want to stay overnight near Mt. Chokai, please plan 2 days', 'en', EN_DAY_TRIP, None),
+    ('in 3 days', 'en', None, 3), ('3 days from now', 'en', None, 3),
+    ('the day after tomorrow', 'en', None, 2), ('2 adults', 'en', None, None),
+    ('明後日に一泊で', 'ja', JA_DAY_TRIP, 2),
+])
+def test_round2_day_trip_hint(data, text, lang, hint, offset):
+    from datetime import timedelta
+    out = apply_args(args(), state(None), text, TODAY, data, lang=lang)
+    assert out.hints.count(hint) == 1 if hint else out.hints == []
+    assert out.state.conditions.visit_date.value == (None if offset is None else TODAY + timedelta(days=offset))
+    turn = PlanTurn(plan_state=state(None), user_text=text, now=NOW, weather=fair(TODAY), lang=lang)
+    payload = asyncio.run(run_plan_day(args(), turn))
+    if hint:
+        assert hint in payload.notes[1:]
+        assert payload.notes.count(hint) == 1
+        if offset is None:
+            assert payload.status == 'need_date'
+            assert len(payload.notes) >= 2
+
+
+def test_round2_hint_does_not_restart_time_question(data):
+    shown = plan(state(TODAY), NOW, fair(TODAY), data=data, lang='en')
+    turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown,
+                    user_text='From 2 pm, staying overnight', now=NOW, weather=fair(TODAY), lang='en')
+    payload = asyncio.run(run_plan_day(args(), turn))
+    assert payload.status == 'ok'
+    assert payload.notes[-1] == EN_DAY_TRIP

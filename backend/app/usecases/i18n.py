@@ -511,6 +511,9 @@ T: dict[str, dict[str, str]] = {
         "err.not_savable": ("このプランは登録できません（日付の決まったプランだけ登録できます）",
                             "This plan cannot be saved (only plans with a set date can be saved)"),
         # --- 本文（plan_day.plan_answer_text など。コードが書く） ---
+        "answer.day_trip_only": (
+            "このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します",
+            "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out."),
         "answer.unparsed_datetime": (
             "日付や時刻の語句を読み取れませんでした。チップを押すか『明日』『14時から』のように書いてください",
             "I couldn't read the date or time in your message. Please tap a chip or write it like 'tomorrow' or 'from 2 pm'."),
