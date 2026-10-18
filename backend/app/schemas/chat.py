@@ -14,9 +14,10 @@ SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replac
 # period＝根拠に無い時期の言い方、relation＝根拠に無い位置の関係（「管理棟付近の」）、
 # plan_updated＝同じターンでプランを組み直した・前置きが流れた、phone_owner＝電話番号に付けた組織名の
 # 取り違え、name_form＝市町村名・部署名の字の誤り（contact_check.py）、caveat＝安全上の注意を末尾に足した（caveats.py））
+# 21編 §21.8：地名・内部 ID の置き換え理由も型に含める。
 AnswerReplaceReason = Literal["assertion", "out_of_scope", "phone", "count", "name", "period", "relation",
                               "citation", "duplicate", "plan_updated", "region", "volcano", "absence_recheck",
-                              "phone_owner", "name_form", "caveat"]
+                              "phone_owner", "name_form", "caveat", "place_name", "internal_id"]
 FinishReason = Literal["stop", "budget", "error"]
 
 

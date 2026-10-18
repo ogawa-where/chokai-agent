@@ -1622,6 +1622,7 @@ localhost の中継で `isSecureContext` true。登録 → 関心2つ（Waterfal
 | `snapshots` | プラン（snapshot）の数 |
 | `ev_plan` `ev_chip` `ev_remove` `ev_set_condition` `ev_recompute` `ev_pin` `ev_unpin` `ev_restore` `ev_undo` `ev_save` `ev_unsave` `ev_route` | 操作の種類ごとの件数（`events.kind`） |
 | `remove_not_interested` `remove_too_hard` `remove_visited` `remove_none` | 却下**操作**の累計を理由ごとに数える（`events.data` には対象と理由が無いので、`events.snapshot_id` で結んだ snapshot の `action`（`kind = remove`）から取る。undo で戻した・同じ体験をもう一度却下したものもそれぞれ1件。「今も却下されている体験」は `plans.csv` の最後の行の `dismissed` で分かる） |
+| `remove_none` | snapshot に `action` が無い `remove` の記録も含まれる |
 | `proposed_activities` | 表示したプランの枠に入った体験 id の種類数（重複なし） |
 | `proposed_ids` | その id（`;` 区切り） |
 | `dismissed_ids` | 却下した体験 id（`;` 区切り） |
@@ -1713,7 +1714,7 @@ lint・build。固定のプロンプト＋ツール定義 6,393 トークン（�
 - 64問の S063（英語、出典に無いローマ字の地名の括弧書きを外す）で、照合の理由 `place_name` が `AnswerReplaceEvent` の
   `reasons` の型（`AnswerReplaceReason`）に無く、`answer_replace` を送る所で ValidationError になった（機械採点は通過）。
   計画8 の前からある（`en7-64` の S062・S063、`final2-64` の S061・S063 にも同じ記録。`internal_id` も型に無い）。
-  下の残る制限
+  計画8 の最終レビュー後に修正：`place_name`・`internal_id` を型に足した
 
 **残る制限**
 
@@ -1725,6 +1726,3 @@ lint・build。固定のプロンプト＋ツール定義 6,393 トークン（�
   （単体テスト9件で確かめた）
 - 書き出しは backend のコンテナが動いているときだけ（`docker compose exec`）。コンテナの `/tmp/export` は毎回上書き
 - 発話と答えの対応は「同じ会話で次の assistant の行」。答えの保存に失敗した発話は空の答えになる（`unanswered_turns`）
-- 照合の理由 `place_name`（英語の地名）と `internal_id`（内部 ID の置き換え）が `AnswerReplaceReason` に無いため、その
-  置き換えが起きた答えは `answer_replace` を送れずエラーになる（64問 S063。計画8 では直していない。型に2つを足す
-  のが直し方で、API の型の変更になる）

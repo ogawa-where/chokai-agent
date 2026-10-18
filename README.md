@@ -129,6 +129,7 @@ make export-experiment WITH_NAMES=1
 `participants.csv`（参加者）、`turns.csv`（発話）、`plans.csv`（提示したプラン）、
 `events.csv`（操作）、`summary.md`（要約）の5ファイルが出る。
 CSV は BOM 付き UTF-8、時刻は JST。空でもヘッダと要約を出す。
+Excel で開くときは「データ → テキストまたは CSV から」で読み込む（自由記述が `=`・`+`・`-`・`@` で始まることがあり、ダブルクリックで開くと数式として解釈されうる。R で読む場合は問題ない）。
 `SINCE`・`UNTIL` は登録日の JST 日付（UNTIL の当日を含む）、`IDS` はカンマ区切りのログイン ID。
 表示名は既定では含まず、`WITH_NAMES=1` で追加する。`export/` は Git の対象外。
 列の定義は 21編 §21.8（`interests_initial` は最初のプランの時点の関心で、オンボーディングの選択の近似）。
