@@ -131,6 +131,16 @@ def turn_rows(d: ParticipantData) -> list[dict[str, object]]:
     return rows
 
 
+def _initial_interests(snap) -> str:
+    """最初の snapshot の時点で n > 0 の関心タグ（初出順）。
+
+    snapshot の state は会話の分だけで、関心（嗜好）は split_state で外れて入らない。
+    表示した計画の payload["plan_state"] に合わさった状態が入っているので、そこから取る。
+    """
+    state = snap.payload.get('plan_state') or snap.state or {}
+    return _join(k for k, v in (state.get('interests') or {}).items() if v.get('n', 0) > 0)
+
+
 def participant_row(d: ParticipantData, with_names: bool = False) -> dict[str, object]:
     """参加者の累計と現在の登録・嗜好を集計する（設計書 2026-10-18 §3.2）。"""
     pairs = list(_turn_pairs(d))
@@ -165,7 +175,7 @@ def participant_row(d: ParticipantData, with_names: bool = False) -> dict[str, o
                saved_activity_ids=_join(_unique(v for s in saved if s.snapshot_id in by_id for v in _activity_ids(by_id[s.snapshot_id]))),
                last_plan_status=_value(snaps[-1].payload.get('status')) if snaps else '',
                last_plan_date=_value(snaps[-1].payload.get('date')) if snaps else '',
-               interests_initial=_join(k for k, v in snaps[0].state.get('interests', {}).items() if v.get('n', 0) > 0) if snaps else '',
+               interests_initial=_initial_interests(snaps[0]) if snaps else '',
                interests_final=_join(f"{k}:{v.get('mean', 0):.2f}" for k, v in (d.preferences or {}).get('interests', {}).items()))
     row.update({f'ev_{k}': counts[k] for k in EVENT_KINDS})
     row.update({f'remove_{k}': reasons[k] for k in REMOVE_REASONS})
