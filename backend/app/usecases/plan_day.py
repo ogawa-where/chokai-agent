@@ -272,7 +272,7 @@ def resolve_date(date_text: str | None, user_text: str, today: Date) -> Date | N
 # 直後に続く否定（「犬は連れていかない」「車椅子は不要」「一人ではなく」）
 _NEG_AFTER = re.compile(
     r"^(?:は|も|を|が|と|て|で)?(?:(?:い|行|来|こ)?(?:か(?:ない|ず|ね)|きません|ません)|ず|"
-    r"な[いくし]|無[いくし]|じゃな|ではな|不要|必要な|いらな|いりませ|要らな|使わ|しな|しませ|"
+    r"な[いくし]|無[いくし]|じゃな|ではな|不要|必要な|いらな|いりませ|要らな|使わ|使いませ|使って(?:は)?(?:い)?な|しな|しませ|"
     r"留守番|置いて|預け)"
 )
 _COMPANIONS = re.compile(r"家族|子|娘|息子|母|父|両親|親|友|妻|夫|嫁|旦那|彼氏|彼女|孫|祖|仲間|同僚|兄|姉|弟|妹|みんな|皆で")
@@ -291,6 +291,23 @@ _SAFETY_WORDS: tuple[tuple[str, object, re.Pattern], ...] = (
 )
 
 
+# 21編 §17.3・英語設計 §4：安全条件は LLM に任せず、空白と語境界を残して照合する。
+_SAFETY_WORDS_EN: tuple[tuple[str, object, re.Pattern], ...] = (
+    ("wheelchair", True, re.compile(r"\bwheel\s?chair\b")),
+    ("has_75plus", True, re.compile(
+        r"\b(?:7[5-9]|[89]\d|1[01]\d)[\s-]*(?:years?[\s-]*old|y/?o)\b"
+        r"|\bover 75\b|\bin (?:his|her|their|my) (?:late seventies|seventies|eighties|nineties)\b")),
+    ("youngest", "preschool", re.compile(
+        r"\b(?:toddler|baby|infant|preschool(?:er)?|stroller)\b|(?<![\d.])\b[0-5][\s-]*years?[\s-]*old\b")),
+    ("pets", True, re.compile(r"\b(?:dog|dogs|puppy|cat|cats|kitten|pet|pets)\b")),
+    ("party_size", 1, re.compile(r"\b(?:alone|solo|by myself|on my own)\b")),
+)
+_COMPANIONS_EN = re.compile(
+    r"\b(?:my|our) (?:mother|father|mom|dad|wife|husband|partner|kids?|children|son|daughter|friends?|family|parents?)\b"
+    r"|\bwith (?:my|our|a|two|three)\b")
+_NEG_BEFORE_EN = re.compile(r"\b(?:no|not|without|won't|will not|can't|leave|leaving|isn't|aren't)\b")
+
+
 def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
     """発話から安全に関わる条件を拾う。{key: (value, 根拠の語句)}。
 
@@ -298,6 +315,7 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
     ほかの項目は拾わない。「一人で」は同行者の語（家族・母…）があれば拾わない。
     """
     t = unicodedata.normalize("NFKC", user_text or "")
+    english = t.lower().replace("’", "'")
     t = re.sub(r"\s+", "", t)
     out: dict[str, tuple[object, str]] = {}
     for key, value, pat in _SAFETY_WORDS:
@@ -308,6 +326,17 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
                     out[key] = (False, t[m.start(): m.end() + 6])
                 continue
             if key == "party_size" and _COMPANIONS.search(t):
+                break
+            out[key] = (value, m.group(0))
+            break
+    for key, value, pat in _SAFETY_WORDS_EN:
+        for m in pat.finditer(english):
+            before = " ".join(english[:m.start()].split()[-3:])
+            if _NEG_BEFORE_EN.search(before):
+                if isinstance(value, bool) and key not in out:
+                    out[key] = (False, before + " " + m.group(0))
+                continue
+            if key == "party_size" and _COMPANIONS_EN.search(english):
                 break
             out[key] = (value, m.group(0))
             break
@@ -836,8 +865,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             turn.payloads.append(payload)
             return payload
         if (not applied.changed and not applied.chips and not applied.warnings and not args.date_text
-                and asks_about_shown_plan(turn.user_text, now.date())):
-            # 表示中のプランへの質問（§5.3）：何も変わらない plan_day は組み直さず、積まない
+                and (asks_about_shown_plan(turn.user_text, now.date()) or is_question(turn.user_text))):
+            # 表示中のプランへの質問・変更のない事実質問（21編 §21.4）：何も変わらない plan_day は組み直さず、積まない
             # （plan イベントが出ない＝保存もされない）。ツールは今のプランの要約と検索の指示を返す
             turn.question = True
             return shown
@@ -1351,14 +1380,14 @@ _QUESTION = re.compile(
 # 新しい相談の合図（設計書 2026-10-17 §5.3「別の日のプランも作って」。LLM に判断させない）。
 # - _OTHER_DAY_CUE：それだけで別の日の追加の相談（「別の日のプラン」「他の日も」「ほかの日の分」「もう1日」）
 # - _ADDITIVE_CUE：date_text が別の日のときだけ追加の相談（「10月25日のプランも作って」「明日のもお願い」
-#   「明日の分も組んで」「もう一つ」）。「〜も」の前が日・の・分・プランのときに限る（「温泉も見たい」は要望）
+#   「明日の分も組んで」「もう一つ」）。「〜も」の前が日・曜・週・末・の・分・プランのときに限る（「温泉も見たい」は要望）
 # 英語（設計書 2026-10-18 §4.4）は語の境界で当てるため、空白を消す normalize 前の文にも当てる
 _OTHER_DAY_CUE = re.compile(
     r"(?:別|他|ほか)の日(?:のプラン|の分|も)|もう(?:一|1)日"
     r"|(?i:\b(?:another|other|a\s+different|one\s+more|an\s+extra|a\s+second)\s+day\b)"
 )
 _ADDITIVE_CUE = re.compile(
-    r"(?:日|の|分|プラン)も(?:作|つく|組|くん|考|欲し|ほし|お願い|見たい|出し)|もう(?:一|1)つ"
+    r"(?:日|曜|週|末|の|分|プラン)も(?:作|つく|組|くん|考|欲し|ほし|お願い|頼|見たい|出し)|もう(?:一|1)つ"
     r"|(?i:\b(?:also|as\s+well|another\s+plan|one\s+more\s+plan)\b|\btoo\b(?=\s*[.!?,;:]*\s*$))"
 )
 
@@ -1372,9 +1401,17 @@ def wants_another_plan(user_text: str, date_changed: bool) -> bool:
     """
     t = normalize(user_text)
     raw = unicodedata.normalize("NFKC", user_text or "")  # 英語の語の境界（空白）を残した文
+    # 21編 §21.4：日本語の追加の合図より質問を優先する。
+    if re.search(r"[日曜週末]も", t) and is_question(raw):
+        return False
     return (bool(_OTHER_DAY_CUE.search(t) or _OTHER_DAY_CUE.search(raw))
             or (date_changed and not re.search(r"\binstead\b", raw, re.I)
                 and bool(_ADDITIVE_CUE.search(t) or _ADDITIVE_CUE.search(raw))))
+
+
+def is_question(user_text: str) -> bool:
+    """英語設計 §4.3 の既存の疑問表現を照合する。"""
+    return bool(_QUESTION.search(user_text or ""))
 
 
 def asks_about_shown_plan(user_text: str, today: Date) -> bool:

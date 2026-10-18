@@ -723,3 +723,49 @@ def test_final_review_need_time_notes_order(data, monkeypatch, lang, hint, warni
     p = asyncio.run(run_plan_day(args(), turn))
     assert p.status == 'need_time'
     assert p.notes == [*warnings, *shown.notes, hint]
+
+
+@pytest.mark.parametrize('text,expected', [
+    ('車いすは使いません', {'wheelchair': False}),
+    ('車いすは使っていない', {'wheelchair': False}),
+    ('My mother uses a wheelchair', {'wheelchair': True}),
+    ('My father is 80 years old', {'has_75plus': True}),
+    ('my 80-year-old father', {'has_75plus': True}),
+    ('no dog this time', {'pets': False}),
+    ('without the wheelchair', {'wheelchair': False}),
+    ("we’re leaving the dog at home", {'pets': False}),
+    ('5 years old', {'youngest': 'preschool'}),
+    ("I'm travelling alone", {'party_size': 1}),
+    ('alone with my mother', {}),
+    # 21編 §17.3：アクセシビリティの質問も車椅子の条件を示すものとして扱う。
+    ('Is the trail wheelchair accessible?', {'wheelchair': True}),
+])
+def test_round1_safety_word_parity(data, text, expected):
+    """21編 §17.3・英語設計 §4：安全条件は空の LLM 引数でも語から決める。"""
+    from app.usecases.plan_day import safety_mentions
+    assert {k: v[0] for k, v in safety_mentions(text).items()} == expected
+    out = apply_args(args(), state(DAY), text, TODAY, data)
+    for key, value in expected.items():
+        assert getattr(out.state.conditions, key).value == value
+
+
+@pytest.mark.parametrize('text,expected', [
+    ('日曜も作って', True), ('来週も頼む', True), ('土曜日も組んで', True),
+    ('日曜にして', False), ('日曜も晴れる？', False),
+])
+def test_round1_additional_day(text, expected):
+    """21編 §21.4：曜日・週も追加の合図にし、質問は優先する。"""
+    from app.usecases.plan_day import wants_another_plan
+    assert wants_another_plan(text, date_changed=True) is expected
+
+
+def test_round1_fact_question_keeps_shown_payload(data):
+    """21編 §21.4：変更のない事実質問は plan イベント用の payload を積まない。"""
+    st = state(DAY)
+    shown = plan(st, NOW, fair(DAY), data=data)
+    turn = PlanTurn(plan_state=st, plan_payload=shown, user_text='丸池様の水はなぜ青いの？',
+                    now=NOW, weather=fair(DAY))
+    payload = asyncio.run(run_plan_day(args(), turn))
+    assert turn.question is True
+    assert payload == shown
+    assert turn.payloads == []
