@@ -4,6 +4,7 @@ POST   /plans/saved        {conversation_id, snapshot_id} → 201 {id}／同じ�
 GET    /plans/saved        本人の一覧（新しい順）
 GET    /plans/saved/{id}   1件（payload は登録時の snapshot のまま）
 DELETE /plans/saved/{id}   204（他人・無い id は 404）
+題（登録時）と一覧の枠の見出しは利用者の言語（users.lang。設計書 2026-10-17 §7）。
 """
 from __future__ import annotations
 
@@ -20,12 +21,12 @@ _NOT_FOUND = "登録したプランが見つかりません"
 _SNAPSHOT_NOT_FOUND = "プランが見つかりません"
 
 
-def _item(view: saved_plans.SavedView) -> SavedPlanItem:
+def _item(view: saved_plans.SavedView, lang: str = "ja") -> SavedPlanItem:
     p = view.payload
     area = p.get("area")
     return SavedPlanItem(
         id=view.row.id, title=view.row.title, saved_at=view.row.saved_at, date=p.get("date"),
-        area=SavedArea(**area) if area else None, slots_summary=saved_plans.slots_summary(p),
+        area=SavedArea(**area) if area else None, slots_summary=saved_plans.slots_summary(p, lang),
     )
 
 
@@ -33,7 +34,8 @@ def _item(view: saved_plans.SavedView) -> SavedPlanItem:
 async def save(req: SaveRequest, response: Response,
                user: accounts.UserRow = Depends(current_user)) -> SaveResponse:
     try:
-        result = await saved_plans.save(get_repos(), user, req.conversation_id, req.snapshot_id, utcnow())
+        result = await saved_plans.save(get_repos(), user, req.conversation_id, req.snapshot_id, utcnow(),
+                                        lang=user.lang)
     except saved_plans.SnapshotNotFound as e:
         raise HTTPException(status_code=404, detail=_SNAPSHOT_NOT_FOUND) from e
     except saved_plans.NotSavable as e:
@@ -46,7 +48,7 @@ async def save(req: SaveRequest, response: Response,
 
 @router.get("", response_model=list[SavedPlanItem])
 async def list_saved(user: accounts.UserRow = Depends(current_user)) -> list[SavedPlanItem]:
-    return [_item(v) for v in await saved_plans.list_saved(get_repos(), user)]
+    return [_item(v, user.lang) for v in await saved_plans.list_saved(get_repos(), user)]
 
 
 @router.get("/{saved_id}", response_model=SavedPlanDetail)

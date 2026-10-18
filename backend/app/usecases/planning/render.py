@@ -28,7 +28,7 @@ from app.schemas.plan import (
     Tozan,
     WeatherSummary,
 )
-from app.usecases.i18n import msg_text, t
+from app.usecases.i18n import msg_text, t, weather_text
 from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref
 from app.usecases.planning.context import (
     BAND_DEFAULT_MINUTES,
@@ -93,7 +93,16 @@ def what_text(h: Hit, lang: str = "ja") -> str | None:
     """判定が組み立てた what（h.what_key があれば辞書から lang で、無ければ h.what のまま）。"""
     if h.what_key is None:
         return h.what
-    return msg_text(h.what_key, h.what_args, lang)
+    rule_what, _, _ = rule_text(h.rule, lang)
+    return msg_text(h.what_key, h.what_args, lang, rule_what=rule_what)
+
+
+def do_text(h: Hit, lang: str = "ja") -> str | None:
+    """判定が組み立てた do（h.do_key があれば辞書から lang で、無ければ h.do のまま。設計書 2026-10-17 §7）。"""
+    if h.do_key is None:
+        return h.do
+    _, rule_do, _ = rule_text(h.rule, lang)
+    return msg_text(h.do_key, h.do_args, lang, rule_do=rule_do)
 
 
 def notice_of(h: Hit, ctx: PlanContext, act: Activity | None, lang: str = "ja") -> Notice:
@@ -106,7 +115,7 @@ def notice_of(h: Hit, ctx: PlanContext, act: Activity | None, lang: str = "ja") 
     what, do, why = rule_text(r, lang)
     return Notice(
         rule_id=r.id, level=r.level, what=what_text(h, lang) if h.what is not None else what,
-        do=h.do if h.do is not None else do,
+        do=do_text(h, lang) if h.do is not None else do,
         why=why_text(h, lang) if h.why is not None else why, link=_link(ctx, link_id, lang),
     )
 
@@ -492,10 +501,11 @@ def time_assumptions(c, today, lang: str = "ja") -> list[Assumption]:
 def weather_assumption(w: WeatherSummary, mode: str, lang: str = "ja") -> Assumption:
     """前提の1行の「天気」（気象庁の予報。8日以上先は「予報はまだ出ていません」：§5.3）。
 
-    天気の文（w.text）は気象庁の日本語のまま（データ）。
+    天気の文（w.text）は気象庁の日本語のデータ。英語では語の表で訳す（i18n.weather_text。知らない語はそのまま。
+    設計書 2026-10-17 §7）。
     """
     if w.available:
-        val = f"{w.text}" + (t("val.pop", lang, pop=w.pop) if w.pop is not None else "")
+        val = f"{weather_text(w.text, lang)}" + (t("val.pop", lang, pop=w.pop) if w.pop is not None else "")
     else:
         val = w.note or t("weather.no_forecast", lang)
     val += t("val.rain_mode", lang) if mode == "rain" else ""

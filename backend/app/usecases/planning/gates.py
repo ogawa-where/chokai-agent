@@ -469,42 +469,59 @@ def service_usable(svc: dict, ctx: PlanContext) -> tuple[bool, list[str]]:
 
 
 def _svc_hit(svc: dict, act: Activity, site_id: str) -> Hit:
+    """車なしで使える交通1件の注意。文は辞書の key と値（render が lang で文にする。データの名前・受付・運賃は
+    日本語のまま。英語では引用符に入れる。設計書 2026-10-17 §7）。what・do・why は同じ日本語の文。"""
     b = svc.get("booking") or {}
-    parts = []
+    parts: list[tuple] = []
     walk = next((w for w in svc.get("walk_access") or [] if w.get("site_id") == site_id), None)
-    what = f"{svc['name']}"
+    name = ("name", ("q", svc["name"]))
     if svc["mode"] == "train" and walk:
         m = str(walk.get("minutes") or "")
         if m.startswith("0"):
-            what += "のすぐそば（駅舎内）です"
+            what = ("what.svc_station", (name,))
         elif re.match(r"^約?\d", m):
-            what += f"から歩いて{m}分です"
+            what = ("what.svc_walk_min", (name, ("m", ("min", m))))
         else:
-            what += f"から歩いて行けます（{m}）"
+            what = ("what.svc_walk", (name, ("m", ("min", m))))
     else:
-        what += "で行けます"
+        what = ("what.svc_by", (name,))
     if b.get("required") and b.get("days_before") is not None:
         dl = b.get("deadline_time") or ""
-        parts.append(f"予約は{b['days_before']}日前の{dl}まで" if dl else f"予約は{b['days_before']}日前まで")
+        n = ("n", str(b["days_before"]))
+        parts.append(("msg", "do.svc_book_by", (n, ("t", dl))) if dl else ("msg", "do.svc_book_days", (n,)))
     elif b.get("required"):
-        parts.append("予約が必要です")
+        parts.append(("msg", "do.svc_book", ()))
     if svc.get("phone"):
-        parts.append(f"電話 {svc['phone']}")
+        parts.append(("msg", "do.phone", (("phone", ("tel", svc["phone"])),)))
     if svc.get("reception"):
-        parts.append(f"受付 {svc['reception']}")
-    do = "。".join(parts) if parts else "時刻表を確認してください"
-    return Hit(T["PLAN-ACCESS"], what=what, do=do, why=svc.get("fare_note") or "")
+        parts.append(("msg", "do.reception", (("text", ("q", svc["reception"])),)))
+    do = (("text", ("msgs", tuple(parts), "sep.sentence")),) if parts else ()
+    do_key = "text.plain" if parts else "do.timetable"
+    fare = svc.get("fare_note") or ""
+    return Hit(T["PLAN-ACCESS"], what=msg_text(*what), what_key=what[0], what_args=what[1],
+               do=msg_text(do_key, do), do_key=do_key, do_args=do,
+               why=fare, why_key="why.fare" if fare else None, why_args=(("text", ("q", fare)),) if fare else ())
 
 
 def _taxi_hit(act: Activity, ctx: PlanContext, taxis: list[dict]) -> Hit:
     muni = {ctx.data.sites[s].municipality for s in act.site_ids if s in ctx.data.sites}
     picked = [t for t in taxis if any(
         w in t["name"] and set(m) & muni for w, m in TAXI_AREA_WORDS.items())] or taxis
-    phones = "／".join(f"{t['name'].replace('タクシー ', '')} {t['phone']}" for t in picked if t.get("phone"))
-    fares = [f"{c['label']} {c['amount_jpy']:,}円" for c in act.raw.get("additional_costs") or []
-             if "タクシー" in c.get("label", "") and c.get("amount_jpy")]
-    why = T["PLAN-TAXI"].why + (f"（参考: {'、'.join(fares)}）" if fares else "")
-    return Hit(T["PLAN-TAXI"], do=f"{T['PLAN-TAXI'].do}。電話 {phones}" if phones else None, why=why)
+    phones = tuple(("msg", "taxi.item", (("name", ("q", t["name"].replace("タクシー ", ""))),
+                                         ("phone", ("tel", t["phone"]))))
+                   for t in picked if t.get("phone"))
+    fares = tuple(("msg", "fare.item", (("label", ("q", c["label"])), ("amount", f"{c['amount_jpy']:,}")))
+                  for c in act.raw.get("additional_costs") or []
+                  if "タクシー" in c.get("label", "") and c.get("amount_jpy"))
+    # 文は辞書の key と値（render が lang で文にする。設計書 2026-10-17 §7）。do・why は同じ日本語の文
+    do_args = (("phones", ("msgs", phones, "sep.slash")),) if phones else ()
+    why_args = (("fares", ("msgs", fares, "sep.clause")),) if fares else ()
+    r = T["PLAN-TAXI"]
+    return Hit(r, do=msg_text("do.taxi", do_args, rule_do=r.do) if phones else None,
+               do_key="do.taxi" if phones else None, do_args=do_args,
+               # 運賃の参考が無ければ why は規則の文のまま（None：render が lang で規則の why を出す）
+               why=msg_text("why.taxi_fares", why_args, rule_why=r.why) if fares else None,
+               why_key="why.taxi_fares" if fares else None, why_args=why_args)
 
 
 def access_without_car(act: Activity, ctx: PlanContext) -> list[Hit] | None:
@@ -535,7 +552,9 @@ def access_without_car(act: Activity, ctx: PlanContext) -> list[Hit] | None:
             continue
         hits.append(_svc_hit(svc, act, site))
         if svc.get("operating_days_confirmed") is False:
-            hits.append(Hit(T["PLAN-ACCESS-DAYS"], what=f"{svc['name']}の運行日（営業日）が公式には書かれていません"))
+            args = (("name", ("q", svc["name"])),)
+            hits.append(Hit(T["PLAN-ACCESS-DAYS"], what=msg_text("what.svc_days", args),
+                            what_key="what.svc_days", what_args=args))
     if hits:
         return hits
     road = any(m in act.access_modes for m in ("car", "rental_car", "taxi"))
@@ -651,7 +670,10 @@ def _bear_notices(act: Activity, ctx: PlanContext, outdoor: bool) -> tuple[Hit |
             if n.get("type") == "bear_warning" and n.get("status") == "active" and p.get("start") and p.get("end"):
                 if Date.fromisoformat(p["start"]) <= ctx.day <= Date.fromisoformat(p["end"]):
                     r = data.rules["GATE-BEAR-3"]
-                    notices.append(Hit(r, why=f"{r.why}（{n['title']}：{p['start']}〜{p['end']}、{n.get('issuer', '')}）"))
+                    args = (("title", ("q", n["title"])), ("start", p["start"]), ("end", p["end"]),
+                            ("issuer", ("q", n.get("issuer", ""))))
+                    notices.append(Hit(r, why=msg_text("why.bear_warning", args, rule_why=r.why),
+                                       why_key="why.bear_warning", why_args=args))
                     break
     # 情報不足: クマの情報の確認日が古い（§4.5。30日［仮説］）
     if mountainous and 4 <= ctx.day.month <= 11:
@@ -794,7 +816,8 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
             (r.get("closed_rule") or {}).get("unparsed") or "、".join(r.get("closed_days") or [])
             for r in rows if (r.get("closed_rule") or {}).get("unparsed") or (
                 r.get("closed_rule") is None and r.get("closed_days"))))
-        notices.append(Hit(T["PLAN-HOURS-UNPARSED"], why=txt))
+        notices.append(Hit(T["PLAN-HOURS-UNPARSED"], why=txt, why_key="why.unparsed",
+                           why_args=(("text", ("q", txt)),)))
     placements = _time_placements(act, ctx)
     if isinstance(placements, Hit):
         return block(placements)
@@ -813,7 +836,8 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
         return block(Hit(R["GATE-SOLO-4"], block=True))
     opens = booking_opens(act, ctx.day)
     if opens is not None and ctx.now < opens:
-        notices.append(Hit(R["GATE-LEAD-2"], what=f"予約の受付は{_dt_label(opens)}からです"))
+        notices.append(Hit(R["GATE-LEAD-2"], what=f"予約の受付は{_dt_label(opens)}からです",
+                           what_key="what.booking_opens", what_args=(("d", ("dt", opens)),)))
     if b.get("required"):
         notices.append(Hit(
             T["PLAN-BOOKING"],
@@ -944,9 +968,14 @@ def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> li
     if act.difficulty >= 2 and end > ctx.sun.dusk:
         return Hit(R["GATE-DAY-2"], block=True)
     if outdoor and end > ctx.sun.sunset - 60:
-        hits.append(Hit(R["GATE-DAY-1"], what=f"{R['GATE-DAY-1'].what}（日の入り {hm(ctx.sun.sunset)}）"))
+        hits.append(Hit(R["GATE-DAY-1"], what=f"{R['GATE-DAY-1'].what}（日の入り {hm(ctx.sun.sunset)}）",
+                        what_key="what.sunset", what_args=(("t", hm(ctx.sun.sunset)),)))
     if outdoor and hot and zones & set(R["GATE-WX-7"].params.get("zones", [])) and end > 13 * 60:
         dt = heat.get("danger_text") or {}
-        hits.append(Hit(R["GATE-WX-7"], what=dt.get("what"), do=dt.get("do"), why=dt.get("why")) if danger
+        # 35℃以上の文はデータ（params.danger_text）。英語は辞書の heat.danger_*（日本語はデータと同じ。テストで照合）
+        hits.append(Hit(R["GATE-WX-7"], what=dt.get("what"), do=dt.get("do"), why=dt.get("why"),
+                        what_key="heat.danger_what" if dt.get("what") else None,
+                        do_key="heat.danger_do" if dt.get("do") else None,
+                        why_key="heat.danger_why" if dt.get("why") else None) if danger
                     else Hit(R["GATE-WX-7"]))
     return hits

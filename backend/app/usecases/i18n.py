@@ -9,10 +9,13 @@
   システムプロンプト）。LLM は発話の言語で答える（lang.py）
 - 判定規則103件の文（gate_rules.json の text / text_en。render.rule_text が選ぶ）
 - データの名前（体験名・場所名・気象庁の天気の文・出典の名前）。体験名に英語名は無い（§7.2）
+  （気象庁の天気の文は、英語の前提の1行でだけ weather_text の語の表で訳す。判定の文に入るデータの文
+  ——交通の名前・受付・運賃・休業日の原文——は英語の文の中で引用符に入れる：arg_text の ("q", …)）
 """
 from __future__ import annotations
 
 import logging
+import re
 import sys
 
 logger = logging.getLogger(__name__)
@@ -338,6 +341,43 @@ T: dict[str, dict[str, str]] = {
         "closed.shifted": ("祝日の翌日（振替の休み）です", "Closed the day after a holiday (substitute closing)"),
         "closed.sep": ("／", "; "),
         "what.closed": ("{text}", "{text}"),
+        # 計画6 Task 4：残っていた判定の文（交通・タクシー・運行日・クマ警報・休業日の原文・予約の受付・日の入り・
+        # 猛暑）。{name} などデータの値は arg_text の ("q", …) で英語では引用符に入れる（データは日本語のまま）
+        "what.svc_station": ("{name}のすぐそば（駅舎内）です", "Right next to {name} (inside the station building)"),
+        "what.svc_walk_min": ("{name}から歩いて{m}分です", "Walk {m} min from {name}"),
+        "what.svc_walk": ("{name}から歩いて行けます（{m}）", "Walkable from {name} ({m})"),
+        "walk.minutes_unknown": ("分数の記載なし", "minutes not given"),
+        "what.svc_by": ("{name}で行けます", "Reachable by {name}"),
+        "do.svc_book_by": ("予約は{n}日前の{t}まで", "Book by {t}, {n} day(s) before"),
+        "do.svc_book_days": ("予約は{n}日前まで", "Book at least {n} day(s) before"),
+        "do.svc_book": ("予約が必要です", "Booking required"),
+        "do.phone": ("電話 {phone}", "Phone {phone}"),
+        "do.reception": ("受付 {text}", "Reception: {text}"),
+        "do.timetable": ("時刻表を確認してください", "Check the timetable"),
+        "text.plain": ("{text}", "{text}"),
+        "why.fare": ("{text}", "Fare: {text}"),
+        "do.taxi": ("{rule_do}。電話 {phones}", "{rule_do} Phone: {phones}"),
+        "taxi.item": ("{name} {phone}", "{name} {phone}"),
+        "why.taxi_fares": ("{rule_why}（参考: {fares}）", "{rule_why} (For reference: {fares})"),
+        "fare.item": ("{label} {amount}円", "{label} ¥{amount}"),
+        "what.svc_days": ("{name}の運行日（営業日）が公式には書かれていません",
+                          "The operating days of {name} are not published officially"),
+        "why.bear_warning": ("{rule_why}（{title}：{start}〜{end}、{issuer}）",
+                             "{rule_why} ({title}: {start} to {end}, {issuer})"),
+        "why.unparsed": ("{text}", "As published: {text}"),
+        "what.booking_opens": ("予約の受付は{d}からです", "Bookings open on {d}"),
+        "what.sunset": ("{rule_what}（日の入り {t}）", "{rule_what} Sunset: {t}."),
+        # GATE-WX-7 の35℃以上の文（日本語は gate_rules.json の params.danger_text と同じ。テストで照合）
+        "heat.danger_what": ("予想最高気温が35℃以上の日です。低標高の里山・海辺の午後は熱中症の危険が大きい時間です",
+                             "The forecast high is 35°C or above. Afternoons in low-lying satoyama and seaside "
+                             "areas carry a high risk of heatstroke."),
+        "heat.danger_do": ("午後の屋外の体験は取りやめ、屋内の体験に替えてください",
+                           "Cancel outdoor activities in the afternoon and switch to indoor ones."),
+        "heat.danger_why": ("気温35℃以上は暑さ指数（WBGT）31以上の「運動は原則中止」に当たる目安です"
+                            "（日本スポーツ協会の熱中症予防運動指針）",
+                            "A high of 35°C or above corresponds to a heat index (WBGT) of 31 or above, at which "
+                            "exercise should in principle be stopped (Japan Sport Association guidelines for "
+                            "preventing heatstroke during exercise)."),
         "days.weekdays": ("平日（月〜金）", "weekdays (Mon–Fri)"),
         "days.weekend": ("土日", "weekends"),
         "days.list": ("{names}曜", "{names}"),
@@ -596,7 +636,8 @@ def arg_text(v, lang: str = "ja"):
 
     ("t", key) 辞書の語／("msg", key, args) 入れ子の文／("msgs", (msg, ...), sep_key) 文の並び／
     ("dt", datetime) 締切の日時／("hours", ((開, 閉), ...)) 営業時間／("days", (曜日, ...), 日曜始まりか)／
-    ("ord", n) 第n／("wd", i) 曜日（月曜=0）。それ以外はそのまま。
+    ("ord", n) 第n／("wd", i) 曜日（月曜=0）／("q", 文) データの文（英語では日本語なら引用符に入れる）／
+    ("tel", 番号) 電話（英語では番号だけ）／("min", 分) 徒歩の分（英語は "about 15–25"）。それ以外はそのまま。
     """
     if not isinstance(v, tuple) or not v:
         return v
@@ -617,7 +658,70 @@ def arg_text(v, lang: str = "ja"):
         return _ordinal(v[1], lang)
     if kind == "wd":
         return t(f"wd.{v[1]}", lang)
+    if kind in ("q", "tel", "min"):
+        return v[1] if lang != "en" else _data_en(kind, v[1])
     return v
+
+
+_JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯々〜（）「」。、]")
+_PHONE = re.compile(r"0\d[\d-]{6,}\d")
+
+
+def _quote(s: str) -> str:
+    """英語の文の中のデータの文：日本語を含めば引用符に入れる（訳さない。体験名と同じくデータのまま）。"""
+    return f'"{s}"' if s and _JA.search(s) else s
+
+
+def _data_en(kind: str, s: str) -> str:
+    if kind == "tel":  # 「0234-72-5666（遊佐鳥海観光協会）／…」→ "0234-72-5666 / …"（括弧の注記は落とす）
+        nums = _PHONE.findall(re.sub(r"（[^）]*）", "", s or ""))
+        return " / ".join(nums) if nums else _quote(s)
+    if kind == "min":  # 「約15〜25」→ "about 15–25"
+        m = (s or "").replace("約", "about ").replace("〜", "–").strip()
+        return t("walk.minutes_unknown", "en") if _JA.search(m) else m
+    return _quote(s or "")
+
+
+# 気象庁の天気の文の語（英語の前提の1行「天気」だけ。計画6 Task 4。日本語の文は変えない）。
+# 長い語から照合する。知らない語はそのまま残す。つなぎの語（時々・後・一時…）の前に「, 」を入れる
+_WX_WORDS = {
+    "晴れ": "sunny", "晴": "sunny", "くもり": "cloudy", "曇り": "cloudy", "曇": "cloudy",
+    "大雨": "heavy rain", "大雪": "heavy snow", "暴風雪": "snowstorm", "雨": "rain", "雪": "snow",
+    "みぞれ": "sleet", "雷を伴い": "with thunder", "雷を伴う": "with thunder", "雷": "thunder",
+    "激しく降る": "(heavy)", "強く降る": "(heavy)", "止む": "stopping",
+}
+_WX_LINKS = {
+    "時々": "occasionally", "一時": "briefly", "後": "later", "のち": "later", "所により": "locally",
+    "夜": "at night", "朝": "in the morning", "昼前": "before noon", "昼過ぎ": "in the afternoon",
+    "夕方": "in the evening", "明け方": "at dawn", "日中": "during the day",
+}
+_WX_KEYS = sorted({**_WX_WORDS, **_WX_LINKS}, key=len, reverse=True)
+
+
+def weather_text(text: str, lang: str = "ja") -> str:
+    """天気の文（気象庁の「晴れ時々くもり」）を lang で。英語は "Sunny, occasionally cloudy"。日本語はそのまま。"""
+    if lang != "en" or not text:
+        return text
+    words: list[tuple[str, bool]] = []  # (語, つなぎの語か)
+    i, raw = 0, ""
+    while i < len(text):
+        key = next((k for k in _WX_KEYS if text.startswith(k, i)), None)
+        if key is None:
+            raw += text[i]
+            i += 1
+            continue
+        if raw:
+            words.append((raw, False))
+            raw = ""
+        words.append((_WX_LINKS[key], True) if key in _WX_LINKS else (_WX_WORDS[key], False))
+        i += len(key)
+    if raw:
+        words.append((raw, False))
+    s, prev_link = "", True
+    for w, link in words:
+        s += w if not s else (", " if link and not prev_link else " ") + w
+        prev_link = link
+    return s[:1].upper() + s[1:]
 
 
 def msg_text(key: str, args: tuple = (), lang: str = "ja", **extra) -> str:

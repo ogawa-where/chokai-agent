@@ -545,7 +545,9 @@ def chat_client(monkeypatch):
     box: dict = {}
 
     def real_stream(messages, **kwargs):
-        return stream_chat_turn(messages, llm=box["llm"], store=box["store"], plan_turn=turn(), **kwargs)
+        pt = turn()  # 時刻・気象は固定。言語は router が渡す PlanTurn（users.lang）のもの
+        pt.lang = kwargs.pop("plan_turn").lang
+        return stream_chat_turn(messages, llm=box["llm"], store=box["store"], plan_turn=pt, **kwargs)
 
     monkeypatch.setattr(chat_router, "stream_chat_turn", real_stream)
     client = TestClient(create_app())

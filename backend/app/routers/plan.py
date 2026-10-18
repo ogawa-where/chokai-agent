@@ -3,6 +3,7 @@
 ログイン必須。{conversation_id, action} を受け、サーバが合成した最新状態（会話の最新 snapshot＋嗜好）に
 操作を適用して組み直し、新しい snapshot（trigger="plan"）と「（プランを更新しました：…）」の1行を保存する。
 応答は JSON（SSE ではない）。目標は1秒以内（気象庁はキャッシュ）。
+プラン・変化の1行・会話に残す1行は利用者の言語（users.lang。設計書 2026-10-17 §7）。
 """
 from __future__ import annotations
 
@@ -22,7 +23,8 @@ router = APIRouter(tags=["plan"])
 async def post_plan(payload: PlanRequest, user: accounts.UserRow = Depends(current_user)) -> PlanResponse:
     try:
         plan, snap = await conversations.apply_plan_action(
-            get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings())
+            get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),
+            lang=user.lang)
     except conversations.ConversationNotFound as e:
         raise HTTPException(status_code=404, detail="会話が見つかりません") from e
     except ActionError as e:

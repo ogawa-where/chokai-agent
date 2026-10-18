@@ -73,6 +73,20 @@ async def resolve_session(repos: Repos, token: str | None, now: datetime) -> Use
     return await repos.get_user(session.user_id)
 
 
+async def set_lang(repos: Repos, user_id: int, lang: str) -> None:
+    """利用者の言語（ja / en）を変える（設計書 2026-10-17 §7）。値の妥当性は routers の入力で検査済み。
+
+    以後のプラン・注記・見出し・道順の誤り・登録名がこの言語になる。LLM の答えは発話の言語のまま。
+    """
+    await repos.set_user_lang(user_id, lang)
+
+
+def lang_from_accept_language(header: str | None) -> str:
+    """登録時の言語：Accept-Language の先頭の言語タグが en で始まれば "en"、それ以外（無い・空も）は "ja"（§7）。"""
+    first = (header or "").split(",", 1)[0].split(";", 1)[0].strip().lower()
+    return "en" if first.startswith("en") else "ja"
+
+
 async def get_preferences(repos: Repos, user_id: int) -> dict:
     """保存した嗜好（§4.3 の preferences の dict）。まだ無ければ {}。"""
     return await repos.get_preferences(user_id) or {}

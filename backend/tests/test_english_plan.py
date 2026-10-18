@@ -533,3 +533,121 @@ def test_closed_and_season_texts_have_english_versions():
                 if msg:
                     assert not JA.search(msg_text(*msg, lang="en")), msg
     assert seen
+
+
+# --- 計画6 Task 4：天気の語の英訳・残っていた判定の文の key -----------------------------------
+
+from app.usecases.i18n import weather_text  # noqa: E402
+from app.usecases.planning import gates as G  # noqa: E402
+
+
+@pytest.mark.parametrize("ja,en", [
+    ("晴れ", "Sunny"),
+    ("くもり", "Cloudy"),
+    ("曇り", "Cloudy"),
+    ("雨", "Rain"),
+    ("雪", "Snow"),
+    ("晴れ時々くもり", "Sunny, occasionally cloudy"),
+    ("くもり一時雨", "Cloudy, briefly rain"),
+    ("晴れ後くもり", "Sunny, later cloudy"),
+    ("くもりのち雨", "Cloudy, later rain"),
+    ("晴れ後時々くもり", "Sunny, later occasionally cloudy"),
+    ("雨時々止む", "Rain, occasionally stopping"),
+    ("大雨", "Heavy rain"),
+    ("晴れ所により霧", "Sunny, locally 霧"),  # 知らない語はそのまま
+    ("不明", "不明"),
+])
+def test_weather_words_map_to_english(ja, en):
+    assert weather_text(ja, "en") == en
+    assert weather_text(ja, "ja") == ja == weather_text(ja)
+
+
+def test_weather_assumption_value_is_english():
+    by = {a.key: a for a in plan(state(OCT18), NOW, fair(OCT18), lang="en").assumptions}
+    assert by["weather"].value_label == "Sunny (rain 10%)"
+    by = {a.key: a for a in plan(state(OCT18), NOW, rain(OCT18), lang="en").assumptions}
+    assert by["weather"].value_label.startswith("Rain (rain 80%)")
+    by = {a.key: a for a in plan(state(OCT18), NOW, fair(OCT18)).assumptions}
+    assert by["weather"].value_label == "晴れ（降水確率10%）"
+
+
+KEYED_T4 = {"PLAN-ACCESS", "PLAN-TAXI", "PLAN-ACCESS-DAYS", "GATE-BEAR-3", "PLAN-HOURS-UNPARSED", "GATE-LEAD-2",
+            "GATE-DAY-1", "GATE-WX-7"}
+# 秋田県のクマ出没警報（今のデータは終了済み）を発令中にした材料
+BEAR_WARNING = {"id": "NTC-T4", "site_ids": ["*"], "type": "bear_warning", "status": "active",
+                "title": "ツキノワグマ出没警報（秋田県全域）", "issuer": "秋田県",
+                "period": {"start": "2026-10-01", "end": "2026-10-31"}}
+
+
+def _t4_contexts():
+    data = dataclasses.replace(D, notices=[*D.notices, BEAR_WARNING])
+    for day, temp in ((OCT18, 20.0), (Date(2027, 5, 15), 20.0), (Date(2027, 7, 24), 36.0),
+                      (Date(2027, 8, 7), 33.0), (Date(2026, 12, 5), 5.0)):
+        for kw in ({"has_car": False}, {"has_car": False, "start_time": 13 * 60}, {"has_car": True}):
+            yield PlanContext.build(data, state(day, **kw), NOW, fair(day, temp=temp))
+    # 予約の受付がまだ始まっていない体験（今のデータで受付開始日のある3件は宿泊・期間外で外れる）：
+    # 10月18日に入る体験の1つに、受付開始 10月15日10時 を足した材料
+    ctx = PlanContext.build(data, state(OCT18, has_car=True), NOW, fair(OCT18))
+    act = next(a for a in data.activities.values()
+               if G.evaluate(a, ctx, rain_mode=False).block is None and not (a.raw.get("booking") or {}).get("required"))
+    raw = {**act.raw, "booking": {**(act.raw.get("booking") or {}), "opens_at": "2026-10-15T10:00"}}
+    acts = {**data.activities, act.id: dataclasses.replace(act, raw=raw)}
+    yield PlanContext.build(dataclasses.replace(data, activities=acts), state(OCT18, has_car=True), NOW, fair(OCT18))
+
+
+def _t4_hits(ctx):
+    for a in ctx.data.activities.values():
+        ev = G.evaluate(a, ctx, rain_mode=False)
+        hs = [*ev.notices, *ev.access, *(h for v in ev.placements.values() for h in v)]
+        if ev.block is not None:
+            hs.append(ev.block)
+        for h in hs:
+            yield a, h
+
+
+def test_newly_keyed_reasons_round_trip_in_japanese_and_are_english():
+    """8つの判定の文（PLAN-ACCESS ほか）は key を持ち、日本語は gates の文と同じ、英語は英語の文（データは引用）。"""
+    seen = set()
+    for ctx in _t4_contexts():
+        for a, h in _t4_hits(ctx):
+            rid = h.rule.id
+            if rid not in KEYED_T4:
+                continue
+            seen.add(rid)
+            assert h.what is None or h.what_key, (rid, h.what)
+            assert h.do is None or h.do_key, (rid, h.do)
+            assert h.why is None or h.why == "" or h.why_key, (rid, h.why)
+            assert render.what_text(h) == h.what and render.do_text(h) == h.do and render.why_text(h) == h.why
+            n = render.notice_of(h, ctx, a, "en")
+            for s in (n.what, n.do, n.why):
+                for part in render.rule_text(h.rule, "en"):  # 規則の英訳の地名の注記「(秋田県)」は Task 1 の文
+                    s = (s or "").replace(part, "")
+                assert _no_ja(s), (rid, s)
+    assert seen == KEYED_T4
+
+
+def test_keyed_access_texts_in_english():
+    svc = next(s for s in D.services if s["id"] == "SVC-0002")
+    act = next(iter(D.activities.values()))
+    h = G._svc_hit(svc, act, "")
+    assert render.what_text(h, "en").startswith('Reachable by "乗合登山バス')
+    assert render.do_text(h, "en") == "Book by 17:00, 1 day(s) before. Phone 0184-43-2033. Reception: \"年中無休 8:00〜18:00。同社サイトの「乗合登山バス予約」フォームも可\""
+    assert render.why_text(h, "en").startswith('Fare: "大人1名')
+    station = next(s for s in D.services if s["id"] == "SVC-0010")
+    h = G._svc_hit(station, act, "SITE-0054")
+    assert h.what == "JR羽越本線 遊佐駅のすぐそば（駅舎内）です"
+    assert render.what_text(h, "en") == 'Right next to "JR羽越本線 遊佐駅" (inside the station building)'
+    walk = next(s for s in D.services if s["id"] == "SVC-0009")
+    h = G._svc_hit(walk, act, "SITE-0055")
+    assert h.what == "JR羽越本線 吹浦駅から歩いて約15分です"
+    assert render.what_text(h, "en") == 'Walk about 15 min from "JR羽越本線 吹浦駅"'
+    h = G._svc_hit(walk, act, "SITE-0040")
+    assert render.what_text(h, "en") == 'Walkable from "JR羽越本線 吹浦駅" (minutes not given)'
+
+
+def test_heat_danger_text_dictionary_matches_the_data():
+    from app.usecases.i18n import t as _t
+
+    dt = D.rules["GATE-WX-7"].params["danger_text"]
+    for k in ("what", "do", "why"):
+        assert _t(f"heat.danger_{k}") == dt[k]

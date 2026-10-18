@@ -23,6 +23,7 @@ from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
 from app.usecases import accounts, conversations
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
+from app.usecases.plan_day import PlanTurn
 
 logger = logging.getLogger(__name__)
 
@@ -82,8 +83,9 @@ class _TurnRecord:
 
 async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -> AsyncIterator[str]:
     record = _TurnRecord()
+    # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま（設計書 §7）
     stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state,
-                              plan_payload=prep.plan_payload)
+                              plan_payload=prep.plan_payload, plan_turn=PlanTurn(lang=prep.lang))
     try:
         async with aclosing(stream):
             async for event in stream:

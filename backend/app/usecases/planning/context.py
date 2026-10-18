@@ -46,6 +46,8 @@ class Hit:
     why_args: tuple = ()
     what_key: str | None = None  # 同じく what（what は日本語の文。i18n.msg_text(what_key, what_args, lang)）
     what_args: tuple = ()
+    do_key: str | None = None  # 同じく do（計画6 Task 4：交通・タクシー・猛暑の do。{rule_do} は規則の do）
+    do_args: tuple = ()
 
     @property
     def level(self) -> str:
