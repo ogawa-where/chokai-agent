@@ -40,7 +40,7 @@
         "end": "2026-09-30"
       },
       "issuer": "秋田県",
-      "checked_at": "2026-10-12",
+      "checked_at": "2026-10-19",
       "recheck": "毎日",
       "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
       "sources": [
@@ -62,7 +62,7 @@
         "end": "2026-10-31"
       },
       "issuer": "秋田県",
-      "checked_at": "2026-10-12",
+      "checked_at": "2026-10-19",
       "recheck": "毎日",
       "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
       "sources": [
@@ -78,14 +78,14 @@
       "type": "bear_advisory",
       "title": "ツキノワグマ出没注意報（秋田県全域）",
       "status": "active",
-      "summary": "出没警報（9月30日まで）を、2026年10月1日から10月31日まで出没注意報へ切り替えて発令（秋田県、2026年9月28日更新）。9月23日に北秋田市森吉山の登山道で人身事故",
+      "summary": "出没警報（9月30日まで）を、2026年10月1日から10月31日まで出没注意報へ切り替えて発令（秋田県、2026年10月17日更新のページで確認）。9月23日に北秋田市森吉山の登山道で人身事故",
       "issued_at": "2026-10-01",
       "period": {
         "start": "2026-10-01",
         "end": "2026-10-31"
       },
       "issuer": "秋田県",
-      "checked_at": "2026-10-12",
+      "checked_at": "2026-10-19",
       "recheck": "毎日",
       "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
       "sources": [
@@ -101,12 +101,12 @@
       "type": "bear_sightings",
       "title": "クマ目撃情報（中島台周辺）",
       "status": "info",
-      "summary": "2026年8月1日〜9月23日のクマダスの記録で、にかほ市・由利本荘市の目撃30件・人身被害0件。象潟町横岡（中島台周辺）の目撃記録は見当たらない",
+      "summary": "2026年9月19日〜10月19日のクマダスの記録で、にかほ市・由利本荘市のツキノワグマ目撃5件（すべて由利本荘市）・人身被害0件。象潟町横岡（中島台周辺）の目撃記録は見当たらない（2026-10-19 にブラウザで確認）",
       "period": {
-        "start": "2026-08-01",
-        "end": "2026-09-23"
+        "start": "2026-09-19",
+        "end": "2026-10-19"
       },
-      "checked_at": "2026-09-23",
+      "checked_at": "2026-10-19",
       "recheck": "毎日",
       "check_url": "https://kumadas.net/",
       "sources": [
@@ -146,7 +146,7 @@
       "status": "not_announced",
       "summary": "中島台・獅子ヶ鼻湿原そのものへの入山規制の発表は確認できていない（県の入山禁止は鹿角市八幡平〜仙北市玉川地区のみ）",
       "agent_guidance": "県が入山禁止地域を指定した場合は、代替コースではなく入山しない判断を案内する",
-      "checked_at": "2026-10-12",
+      "checked_at": "2026-10-19",
       "recheck": "毎日",
       "check_url": "https://www.pref.akita.lg.jp/pages/archive/23295",
       "sources": [
@@ -165,7 +165,7 @@
       "summary": "レベル1（活火山であることに留意）。最新の火山活動解説資料は2026年9月分（10月8日発表）",
       "level": 1,
       "agent_guidance": "にかほ市の保存活用計画書の基準により、レベル2で立入の自粛を推奨、レベル3以上で即時退避。レベル2以上では入山を勧めない",
-      "checked_at": "2026-10-12",
+      "checked_at": "2026-10-19",
       "recheck": "毎日",
       "check_url": "https://www.data.jma.go.jp/vois/data/report/activity_info/209.html",
       "sources": [
