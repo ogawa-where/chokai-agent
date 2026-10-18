@@ -75,7 +75,7 @@ PROD=1 make db-reset
 
 ## 4. 終了
 
-全員の操作が終わってから、絞り込みを指定せず実行する。
+全員の操作が終わってから、絞り込みを指定せず実行する（順序：バックアップ → 書き出し）。
 
 ```bash
 PROD=1 make day-end
@@ -87,7 +87,7 @@ PROD=1 make day-end
 足りなければ未登録の人、多ければ試し登録がないか ID を確認。
 `summary.md` の参加者数でも照合できる。
 `backups/chokai-<JST日時>.sql.gz` の名前・サイズが表示されたことを確認して控える。
-書き出しとバックアップの両方が成功したか確認する。
+バックアップと書き出しの両方が成功したか確認する。
 
 ## 5. 翌日以降
 
@@ -101,11 +101,12 @@ PROD=1 make db-backup
 ls -lh backups/*.sql.gz
 read -r -p '復元するファイルのパス: ' backup_file
 PROD=1 make db-restore FILE="$backup_file"
-PROD=1 make restart
+docker compose -f compose.yaml -f compose.prod.yaml restart backend
 PROD=1 make doctor
 ```
 
 確認文の DB とファイル名を読み、正しければ `y`。
+backend の再起動で復旧しなければ `make restart PROD=1` で全体を再起動する。
 再起動後、スマホでログイン・会話・マイプランを確認する。
 事前の復元練習は別 DB に戻す（本番 DB は変えない）。
 
