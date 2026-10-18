@@ -57,6 +57,33 @@ def run_grep(ctx: ToolContext, **kwargs) -> dict:
         return json.loads(grep_knowledge.invoke(kwargs))
 
 
+@pytest.fixture(scope="module")
+def corpus_grep_store():
+    from app.crud.knowledge_store import KnowledgeStore
+
+    return KnowledgeStore()
+
+
+@pytest.mark.parametrize("pattern", ["Apon Nishihama", "apon nishihama", "APON NISHIHAMA"])
+def test_grep_english_apon_alias_finds_actual_hours(corpus_grep_store, pattern):
+    out = run_grep(ToolContext(store=corpus_grep_store), pattern=pattern, max_matches=20)
+    assert out["expanded_from"]["展開"] == "あぽん西浜"
+    assert any(m["doc"].startswith("08") and "あぽん西浜" in m["line"]
+               and "6:00〜21:30" in m["line"] for m in out["matches"])
+
+
+@pytest.mark.parametrize("pattern, canonical", [
+    ("Hokodate", "鉾立"),
+    ("hokodate", "鉾立"),
+    ("滝ノ小屋", "滝の小屋"),
+    ("Nemunooka", "ねむの丘"),
+])
+def test_grep_alias_finds_corpus_lines(corpus_grep_store, pattern, canonical):
+    out = run_grep(ToolContext(store=corpus_grep_store), pattern=pattern)
+    assert out["expanded_from"]["展開"] == canonical
+    assert any(canonical in m["line"] for m in out["matches"])
+
+
 # --- docstring（LLM が読む最重要テキスト）------------------------------------
 
 
