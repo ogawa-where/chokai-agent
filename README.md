@@ -1,10 +1,22 @@
-# chokai-agent — 鳥海国定公園 観光AIエージェント（Stage 1）
+# chokai-agent — 鳥海国定公園 観光AIエージェント
 
-鳥海国定公園のナレッジベース（`chokai_knowledge/` 01〜12編と15編）に**接地した回答だけ**を返すチャットです。
-LLM が自分で検索ツール（ハイブリッド検索 / grep）を選んで複数回呼ぶ Agentic RAG で、出典（編名・見出し）つきで答えます。
-ローカル完結（vLLM + Qwen3.8-27B〈`cyankiwi/Qwen3.8-27B-AWQ-INT4`、thinking OFF〉）で、外部 API は使いません。モデルの選定経緯は `docs/05_llm.md`（§8 が Qwen3.8 への切替）。
+鳥海国定公園のナレッジベース（`chokai_knowledge/` 01〜15編）に**接地した回答だけ**を返し、利用者の条件と嗜好から
+**1日のプラン（午前・昼・午後）を組んで提案し、反応（チップ・「外す」・自由文）から嗜好を学ぶ**エージェントです。
+商業化が進んでいない自然公園で「自分に合う体験に出会えない」ミスマッチを減らせるかを、汎用 LLM（ChatGPT）との比較で
+検証するための研究用の試作で、道の駅での実地実験（参加者のスマホから利用、英語対応）に使います。
 
-構成は **vLLM（GPU）/ FastAPI バックエンド（CPU 埋め込み）/ React + nginx フロント** の3サービスです。
+- **質問応答（Stage 1）**：LLM が検索ツール（ハイブリッド検索 / grep）を自分で選んで複数回呼ぶ Agentic RAG。出典（編名・見出し）つき。
+  本文は照合（名前・数字・URL・言い切り）に通し、根拠の無い文は差し替える
+- **プランの提案（Stage 2）**：`plan_day` ツールが発話から条件・嗜好の差分を取り出し、**コードだけの計画エンジン**
+  （状態の検査 → 判定規則 103 件 → 採点 → 3枠への割り当て → 再判定）が組む。気象庁の予報・警報・火山情報を反映。
+  タップ操作は LLM を通さない `POST /plan`
+- **実地実験の機能**：ログイン ID だけの登録、関心のオンボーディング、PostgreSQL への保存（会話・プラン・操作の記録・嗜好）、
+  プランの登録と「マイプラン」、元に戻す、出発・終了時刻の聞き取り、計画中の質問・要望・別の日の相談、
+  OSRM の道順（道の駅・現在地・地図のタップから）、英語の画面と英語の語句の解釈、記録の CSV 書き出し
+- **ローカル完結**：vLLM + Qwen3.8-27B（`cyankiwi/Qwen3.8-27B-AWQ-INT4`、thinking OFF）。外部に出るのは気象庁の予報・警報と国土地理院の地図タイルだけ
+
+構成は compose の 5 サービス：**vLLM（GPU）/ PostgreSQL / FastAPI バックエンド（CPU 埋め込み・計画エンジン）/ OSRM / React + nginx フロント**。
+設計の全体は `docs/21_stage2_design.md`、実地実験の設計は `docs/superpowers/specs/`、変更の記録は `CHANGELOG.md`。
 
 ---
 
@@ -24,7 +36,7 @@ newgrp docker
 # 前提の診断（docker 権限・GPU・HF キャッシュ・ポートの空きを1つずつ確認）
 make doctor
 
-# 起動（初回は vLLM イメージ約9GB の取得あり）
+# 起動（初回は vLLM イメージ約9GB の取得あり。ルートも使うなら先に make osrm-build）
 make up
 ```
 
@@ -32,7 +44,7 @@ make up
 
 | | URL |
 |---|---|
-| チャット UI | http://localhost:5173 |
+| 画面（登録 → 関心 → チャット、マイプラン） | http://localhost:5173 |
 | API ヘルス | http://localhost:8100/health |
 | vLLM | http://localhost:8000/v1/models |
 
@@ -52,17 +64,21 @@ make up
 
 | ターゲット | 内容 |
 |---|---|
-| `make up` | 3サービスをビルド＋起動し、ヘルシーになるまで待つ |
+| `make up` | 5サービスをビルド＋起動し、ヘルシーになるまで待つ（`PROD=1` で公開用の上書き） |
 | `make down` | 停止・削除 |
 | `make restart` | `down` → `up` |
 | `make build` | backend / frontend のイメージだけビルド |
 | `make ps` | コンテナの状態 |
 | `make logs` / `logs-vllm` / `logs-backend` / `logs-frontend` | ログ追尾 |
-| `make doctor` | 前提診断（docker 権限・nvidia-ctk・GPU コンテナ疎通・HF キャッシュ・ポート・postgres・osrm） |
+| `make doctor` | 前提診断（docker 権限・nvidia-ctk・GPU コンテナ疎通・HF キャッシュ・ポート・postgres・osrm。`PROD=1` で公開用の確認も） |
 | `make test` | backend pytest（fast）＋ frontend vitest（ホストの venv / node_modules で実行） |
+| `make validate` | `chokai_knowledge/data` をスキーマと参照で検証（鮮度の警告つき） |
 | `make eval RUN=<名前>` | 46問 E2E 評価（ホストの `backend/.venv`、vLLM はコンテナのものを使う） |
 | `make index` | ナレッジ更新後に検索インデックスを GPU で作り直す（vLLM を一時停止→数分で構築→再開。CPU だと約20分）。`FORCE=1` で強制再構築 |
 | `make osrm-build` | ルート検索用に東北の道路網（OSM）を取得し OSRM で前処理する（`data/osrm/`。済んだ段は飛ばす。`FORCE=1` でやり直し） |
+| `make db-shell` | postgres に psql で入る |
+| `make export-experiment` | 実験の記録を CSV に書き出す（`./export/<日時>/`。`SINCE=`・`UNTIL=`・`IDS=`・`WITH_NAMES=1`） |
+| `make db-backup` / `db-restore FILE=` / `db-reset` / `day-end` | バックアップ・復元・実験前の初期化・日末（バックアップ → 書き出し） |
 | `make dev-vllm` / `dev-backend` / `dev-frontend` | Docker を使わないホスト起動（開発用） |
 
 ## ルート検索（OSRM）
@@ -194,13 +210,25 @@ docker exec chokai-postgres psql -U chokai -d chokai -c \
 venv を直接叩く従来手順は **[docs/08_eval_report.md §7](docs/08_eval_report.md#7-起動手順運用の最小手順)** にあります
 （`make dev-vllm` / `make dev-backend` / `make dev-frontend` はその手順をそのまま呼ぶだけです）。
 
+## 評価
+
+| 評価 | 内容 | 場所 |
+|---|---|---|
+| 46問 E2E | 質問応答の正確さ・出典・言い切りの検査（E1〜E5）。`make eval RUN=<名前>` | `eval/e2e_runner.py`、結果は `eval/e2e_results/` |
+| 64問 | 獅子ヶ鼻湿原の現地案内（安全の注意を含む） | `eval/shishigahana_qa.jsonl`・`eval/shishigahana_eval.py`、結果は `eval/results/` |
+| Stage 2 | 条件の取り出し・地域の言及・判定規則・データ監査・嗜好の保持 | `eval/stage2/` |
+| 安全の不変条件 | 43,800 プランで違反 0（`pytest -m slow tests/test_planning_invariants.py`） | `backend/tests/` |
+
+自動テストは backend 2,279 件・frontend 317 件（`make test`）。固定のプロンプト＋ツール定義は 6,400 トークン以内（`tests/test_prompt_budget.py`）。
+
 ## ドキュメント
 
 | 種別 | 場所 |
 |---|---|
-| 設計・要件 | `docs/00_design_overview.md` 〜 `docs/06_frontend.md` |
-| 検索の実測 | `docs/02R_retrieval_results.md` |
-| LLM 選定 | `docs/05_llm.md` |
-| 最終評価 | `docs/08_eval_report.md` |
-| 獅子ヶ鼻湿原 現地案内の評価（64問） | `eval/shishigahana_qa.jsonl`・`eval/shishigahana_eval.py`・結果は `eval/results/` |
-| ナレッジ本体 | `chokai_knowledge/`（整備計画と進捗は `chokai_knowledge/HANDOVER_ナレッジ整備計画.md`） |
+| Stage 1（質問応答）の設計・要件・API・評価 | `docs/00_design_overview.md` 〜 `docs/08_eval_report.md`（`04_api.md` が API、`05_llm.md` が LLM 選定） |
+| 調査（検索・旅行 AI サービス・嗜好学習・地図・自然公園） | `docs/09_…` 〜 `docs/20b_…` |
+| Stage 2（プランの提案）の要件と詳細設計 | `docs/12_stage2_requirements.md`、`docs/21_stage2_design.md`（§21 が実地実験に向けた変更の記録） |
+| 実地実験・当日の手順書 | `docs/22_field_runbook.md` |
+| 実地実験の設計書と実装計画（計画 1〜9） | `docs/superpowers/specs/`、`docs/superpowers/plans/` |
+| 変更の記録 | `CHANGELOG.md` |
+| ナレッジ本体（01〜15編、構造化データは `data/`） | `chokai_knowledge/`（整備計画と進捗は `chokai_knowledge/HANDOVER_ナレッジ整備計画.md`） |
