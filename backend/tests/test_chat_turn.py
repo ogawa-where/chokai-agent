@@ -491,11 +491,11 @@ def test_default_model_is_qwen38():
 
 
 @pytest.mark.asyncio
-async def test_h01_grep_tool_message_ends_with_combo_hint(store):
-    """The model sees the nudge on the result, with the fixed prompt untouched."""
+async def test_non_h_grep_tool_message_ends_with_combo_hint(store):
+    """対話試験 2026-10-19 E5: 事前grep対象外でも既存の併用案内を残す。"""
     from langchain_core.messages import ToolMessage
 
-    question = "祓川ヒュッテって予約が要りますか？あと、どんな雰囲気の小屋なんでしょう。"
+    question = "祓川ヒュッテってどんな雰囲気の小屋なんでしょう。"
     llm = ScriptedChatModel(script=[
         {"tool_calls": [{"name": "grep_knowledge", "args": {"pattern": "祓川ヒュッテ"},
                          "id": "h01_grep"}]},
@@ -507,3 +507,38 @@ async def test_h01_grep_tool_message_ends_with_combo_hint(store):
     assert results
     assert results[0].content.endswith("\n※ 雰囲気・景色などの説明は search_knowledge で補えます。")
     assert results[0].content.count("※ 雰囲気・景色などの説明は") == 1
+
+
+@pytest.mark.asyncio
+async def test_h_shape_grep_before_first_model_call(store):
+    """対話試験 2026-10-19 E5: H01の事前grepのイベントとToolMessageを生成前に届ける。"""
+    from langchain_core.messages import ToolMessage
+
+    llm = ScriptedChatModel(script=[
+        {"tool_calls": [{"name": "search_knowledge",
+                         "args": {"queries": ["祓川ヒュッテ 雰囲気"]}, "id": "describe_h01"}]},
+        # 「確認できませんでした」と書くと既存の裏取り（recheck）がツールをもう一度走らせるので、普通の答えにする
+        {"content": "祓川ヒュッテは通年開放の小屋と記載されています（出典: 09_年間カレンダーと運行営業期間.md > 5. 山小屋の開設期間）。"},
+    ])
+    events = []
+    async for event in stream_chat_turn(
+        messages=[{"role": "user", "content":
+                   "祓川ヒュッテって予約が要りますか？あと、どんな雰囲気の小屋なんでしょう。"}],
+        llm=llm, store=store,
+    ):
+        events.append(event)
+
+    starts = only(events, "tool_start")
+    assert [e["tool"] for e in starts] == ["grep_knowledge", "search_knowledge"]
+    assert starts[0]["pattern"] == "祓川ヒュッテ"
+    assert kinds(events)[:2] == ["tool_start", "tool_end"]
+    first = llm.seen_messages[0]
+    grep_message = next(m for m in first if isinstance(m, ToolMessage))
+    assert grep_message.name == "grep_knowledge"
+    assert "祓川ヒュッテ" in grep_message.content
+    assert grep_message.tool_call_id == "presearch_grep_1"
+    assert any(t["function"]["name"] == "search_knowledge" for t in llm.seen_tools[0])
+    assert llm.seen_tool_choice[0] is None
+    done = only(events, "done")[0]
+    assert done["tool_calls"] == 2
+    assert done["context_chars_used"] >= len(grep_message.content)
