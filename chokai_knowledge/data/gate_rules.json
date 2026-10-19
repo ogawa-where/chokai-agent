@@ -1535,7 +1535,7 @@
    },
    "text_en": {
     "what": "The Chokai Blue Line (鳥海ブルーライン) is in its winter closure period (usually from early November to late April).",
-    "do": "Do not plan anything that starts or ends at the 5th station (5合目) (Hokodate (鉾立) or Ohira (大平)).",
+    "do": "Do not plan anything that starts or ends at the 5th station (5合目) (Hokodate (鉾立) or Odaira (大平)).",
     "why": "While the road is closed, you cannot drive up to the 5th station."
    },
    "check_link_id": "blueline",
@@ -2326,7 +2326,7 @@
     "why": "旧道には落石の危険があるためです"
    },
    "text_en": {
-    "what": "On the Hokodate (鉾立) and Ohira (大平) courses, Shimekake (七五三掛) has an old trail and a new trail (boardwalk).",
+    "what": "On the Hokodate (鉾立) and Odaira (大平) courses, Shimekake (七五三掛) has an old trail and a new trail (boardwalk).",
     "do": "Do not use the old trail; please use the new trail (boardwalk).",
     "why": "The old trail has a risk of falling rocks."
    },
@@ -2577,7 +2577,7 @@
     "why": "植生を踏み荒らさないためです"
    },
    "text_en": {
-    "what": "Leaving the boardwalks and trails to take photos or shortcuts is prohibited (the section on the Ohira (大平) route from Kawarajuku (河原宿) to the three peaks of Mt. Shogagatake (笙ヶ岳) is allowed only in the lingering-snow season).",
+    "what": "Leaving the boardwalks and trails to take photos or shortcuts is prohibited (the section on the Odaira (大平) route from Kawarajuku (河原宿) to the three peaks of Mt. Shogagatake (笙ヶ岳) is allowed only in the lingering-snow season).",
     "do": "Do not leave the boardwalks and trails.",
     "why": "This is to avoid trampling the vegetation."
    },

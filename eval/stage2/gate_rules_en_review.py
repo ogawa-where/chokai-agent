@@ -29,9 +29,9 @@ def main() -> None:
         "数・月・時刻は起動時の検査（`text_en_errors`）で一致を確かめてある。"
         "原文の why が空の規則は英訳も空（—）。",
         "",
-        "**ナレッジの出典で確かめていないローマ字表記**（読みを確認してください）：手代 Tedai（Teshiro の可能性）、大清水 Oshimizu、"
-        "観音森 Kannonmori、升川 Masukawa、三ノ俣 Sannomata、滝の小屋 Takinokoya、御浜 Ohama、鶯川 Uguisu、高瀬峡 Takase、"
-        "七五三掛 Shimekake、河原宿 Kawarajuku、笙ヶ岳 Shogagatake、長坂道 Nagasaka、大平 Ohira、御室 Omuro、第五平成 Daigo Heisei。",
+        "**公式資料で確認済み**（2026-10-19）：大平 Odaira（Ōdaira）・滝の小屋 Takinokoya・御浜 Ohama・河原宿 Kawarajuku（https://www.tohokukanko.jp/en/attractions/detail_1577.html ）、御浜 Ohama（https://chokaitobishima.com/en/sites/chokai-lake ）、御室 Omuro（https://chokaitobishima.com/en/sites/shinzan-lava-dome-and-volcanic-bombs ）、高瀬峡 Takase Gorge（https://chokaitobishima.com/en/sites/takase-gorge-and-waterfalls ）。",
+        "",
+        "**未確認のローマ字表記**：手代 Tedai（Teshiro の可能性。公式のふりがなが無く、由利本荘市への問い合わせが必要）、七五三掛 Shimekake（民間サイトのみ。公式資料なし）、大清水 Oshimizu、観音森 Kannonmori、升川 Masukawa、三ノ俣 Sannomata、鶯川 Uguisu、笙ヶ岳 Shogagatake、長坂道 Nagasaka、第五平成 Daigo Heisei（公式の英語表記が見つからない）。",
         "",
         f"## 判定規則（{len(rules)}件）",
         "",
