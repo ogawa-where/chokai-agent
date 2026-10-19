@@ -111,6 +111,7 @@ from app.usecases.plan_day import (
     has_question_clause_after_request,
     current_plan_block,
     plan_answer_text,
+    wants_plan_first,
 )
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.tools import (
@@ -326,6 +327,16 @@ def llm_extra_body(settings: Settings) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _bind_plan_first(llm, tools):
+    """対話試験 2026-10-19（L2-EN-DATE-003）：OpenAI 互換の名前指定、非対応なら従来束縛。"""
+    try:
+        return llm.bind_tools(
+            tools, tool_choice={"type": "function", "function": {"name": "plan_day"}},
+        )
+    except (ValueError, TypeError, NotImplementedError):
+        return llm.bind_tools(tools, tool_choice="required")
+
+
 def build_graph(
     llm=None,
     *,
@@ -385,6 +396,11 @@ def build_graph(
             # POST_PLAN_SEARCH_MAX 回まで渡す（21編 §17・§5.3。事実を次のターンに回さない）
             return post_plan if _may_search_after_plan(state, config) else llm
         if not state.get("tool_call_count", 0):
+            turn = (config.get("configurable") or {}).get("plan_turn") if config else None
+            # 対話試験 2026-10-19（L2-EN-DATE-003）：表示済みプランでは判定しない。
+            if (turn is not None and turn.plan_payload is None
+                    and "plan_day" in tools_by_name and wants_plan_first(turn.user_text)):
+                return _bind_plan_first(llm, tools)
             return forced_first
         return bound
 

@@ -1524,3 +1524,26 @@ def asks_about_shown_plan(user_text: str, today: Date) -> bool:
 def asks_fact_beyond_plan(user_text: str) -> bool:
     """発話がプランの相談に加えて個別の事実を聞いているか（単純な規則。21編 §17）。"""
     return bool(FACT_WORDS.search(user_text or "")) and bool(_QUESTION.search(user_text or ""))
+
+
+_TRIP_REQUEST = re.compile(
+    r"プラン|日帰り|行きたい|行こう|行ける|行って|出かけ|過ごし|コース|組んで|予定"
+    r"|\b(?:go|going|visit|trip|travel|head|plan|itinerary|day out)\b", re.IGNORECASE,
+)
+_WEATHER_REQUEST = re.compile(r"天気|予報|雨|\b(?:weather|forecast|rain)\b", re.IGNORECASE)
+
+
+def wants_plan_first(user_text: str) -> bool:
+    """対話試験 2026-10-19（L2-EN-DATE-003）：日時付き旅行相談を初回 plan_day に送る。
+
+    placeless._PLAN_REQUEST の日付だけの語は旅行意図に含めず、事実・天気の問いを除く。
+    日付解析の基準日は固定し、現在時刻や外部サービスに依存しない純粋判定とする。
+    """
+    return bool(
+        _TRIP_REQUEST.search(user_text)
+        and not asks_fact_beyond_plan(user_text)
+        and not FACT_WORDS.search(user_text)
+        and not _WEATHER_REQUEST.search(user_text)
+        and (looks_like_datetime(user_text)
+             or any(d is not None for _, d in find_date_phrases(user_text, Date(2000, 1, 1))))
+    )
