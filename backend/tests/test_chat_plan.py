@@ -1145,3 +1145,28 @@ async def test_review_question_appends_day_trip_hint(store, monkeypatch, replace
     assert kinds(events)[-1] == 'done'
     if replace:
         assert kinds(events)[-2] == 'answer_replace'
+
+
+@pytest.mark.asyncio
+async def test_dated_trip_first_binding_forces_plan_day(store):
+    """対話試験 2026-10-19（L2-EN-DATE-003）：検索を選ぶ台本でも初回束縛は plan_day 指定。"""
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
+    await collect(messages=[{"role": "user", "content": "Can we go on the 25th?"}],
+                  llm=llm, store=store, plan_turn=turn())
+    assert llm.seen_tool_choice[0] == {
+        "type": "function", "function": {"name": "plan_day"},
+    }
+    assert llm.seen_tool_choice[1] is None
+
+
+@pytest.mark.asyncio
+async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatch):
+    """対話試験 2026-10-19（L2-EN-DATE-003）：表示中のプランがあれば既存経路を保つ。"""
+    def unexpected(_):
+        raise AssertionError("表示済みプランでは日時付き旅行判定を呼ばない")
+
+    monkeypatch.setattr("app.usecases.chat_turn.wants_plan_first", unexpected)
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
+    await collect(messages=[{"role": "user", "content": "Can we go on the 25th?"}],
+                  llm=llm, store=store, plan_turn=turn(plan_payload=shown(state(DAY))))
+    assert llm.seen_tool_choice[0] == "required"
