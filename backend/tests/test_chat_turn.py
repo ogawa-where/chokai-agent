@@ -488,3 +488,22 @@ def test_llm_extra_body_disables_thinking_by_default():
 
 def test_default_model_is_qwen38():
     assert Settings().vllm_model == "cyankiwi/Qwen3.8-27B-AWQ-INT4"
+
+
+@pytest.mark.asyncio
+async def test_h01_grep_tool_message_ends_with_combo_hint(store):
+    """The model sees the nudge on the result, with the fixed prompt untouched."""
+    from langchain_core.messages import ToolMessage
+
+    question = "祓川ヒュッテって予約が要りますか？あと、どんな雰囲気の小屋なんでしょう。"
+    llm = ScriptedChatModel(script=[
+        {"tool_calls": [{"name": "grep_knowledge", "args": {"pattern": "祓川ヒュッテ"},
+                         "id": "h01_grep"}]},
+        {"content": "ナレッジでは確認できませんでした。"},
+    ])
+    await collect(messages=[{"role": "user", "content": question}], llm=llm, store=store)
+    results = [m for messages in llm.seen_messages for m in messages
+               if isinstance(m, ToolMessage) and m.tool_call_id == "h01_grep"]
+    assert results
+    assert results[0].content.endswith("\n※ 雰囲気・景色などの説明は search_knowledge で補えます。")
+    assert results[0].content.count("※ 雰囲気・景色などの説明は") == 1

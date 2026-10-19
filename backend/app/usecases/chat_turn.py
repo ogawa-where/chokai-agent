@@ -55,6 +55,7 @@ from langgraph.graph.message import add_messages
 
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import get_planning_data
+from app.crud.knowledge_store import load_aliases
 from app.schemas.chat import (
     AnswerReplaceEvent,
     Citation,
@@ -180,6 +181,33 @@ EN_NAME_RULES = (
 
 def english_turn_block(settings: Settings | None = None) -> str:
     return language_block(settings) + "\n" + EN_NAME_RULES
+
+
+_DESCRIPTIVE_CUE = re.compile(
+    r"どんな|雰囲気|景色|様子|特徴|魅力|見どころ|おすすめ(?:の|は)|とは|"
+    r"what is it like|what's it like|atmosphere|scenery|view|what can (?:we|i) see|highlights",
+    re.I,
+)
+_FACILITY_DETAIL_CUE = re.compile(
+    r"予約|料金|電話|営業時間|収容|定員|price|phone|hours|reservation|capacity", re.I,
+)
+
+
+def tool_combo_hint(user_text: str, tools_so_far: Sequence[str], lang: str) -> str | None:
+    """最初のツール結果だけに添える併用の案内（履歴は現在の呼び出しを含む）。"""
+    if len(tools_so_far) != 1:
+        return None
+    if tools_so_far[0] == "grep_knowledge" and _DESCRIPTIVE_CUE.search(user_text):
+        return ("Note: use search_knowledge for the descriptive part (atmosphere, scenery)."
+                if lang == EN else "※ 雰囲気・景色などの説明は search_knowledge で補えます。")
+    if tools_so_far[0] == "search_knowledge" and _FACILITY_DETAIL_CUE.search(user_text):
+        text = unicodedata.normalize("NFKC", user_text).casefold()
+        aliases = load_aliases()
+        if any(unicodedata.normalize("NFKC", name).casefold() in text
+               for head, alts in aliases.items() for name in (head, *alts)):
+            return ("Note: use grep_knowledge for the facility details (reservation, price, phone)."
+                    if lang == EN else "※ 予約・料金・電話などの諸元は grep_knowledge で確かめられます。")
+    return None
 
 
 class TurnState(TypedDict, total=False):
@@ -455,6 +483,13 @@ def build_graph(
         planning = state.get("planned", False) or any(c["name"] == "plan_day" for c in last.tool_calls)
         post_plan_searches = state.get("post_plan_searches", 0)
         text = getattr(ctx.plan_turn, "user_text", "") or ""
+        conf = (config.get("configurable") or {}) if config else {}
+        # 同じ生成で併用済み・プランありの場合も案内は不要。履歴の過去ターンは数えない。
+        batch_names = {c["name"] for c in last.tool_calls}
+        combo_hint = None
+        if not planning and not ctx.tool_call_count and not SEARCH_TOOL_NAMES <= batch_names:
+            combo_hint = tool_combo_hint(
+                text, [last.tool_calls[0]["name"]], conf.get("lang", answer_language(text)))
         fact = asks_fact_beyond_plan(text) or has_question_clause_after_request(text)
         out_by_id: dict[int, BaseMessage] = {}
         seen_calls: set[tuple[str, str]] = set()
@@ -528,6 +563,8 @@ def build_graph(
                         name=call["name"],
                         status="error",
                     )
+                if idx == 0 and combo_hint and len(ctx.errors) == failures:
+                    message = message.model_copy(update={"content": str(message.content) + "\n" + combo_hint})
                 ctx.context_chars_used += len(str(message.content))
                 out_by_id[idx] = message
                 if len(ctx.errors) > failures:
