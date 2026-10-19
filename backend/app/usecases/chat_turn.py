@@ -96,6 +96,7 @@ from app.usecases.i18n import t
 from app.usecases.lang import EN, JA, answer_language, language_block
 from app.usecases.placeless import (
     PRESEARCH_TOP_K,
+    _PLAN_REQUEST,
     PlacelessHint,
     _site_terms,
     asks_back,
@@ -193,6 +194,29 @@ _FACILITY_DETAIL_CUE = re.compile(
 )
 
 
+def facility_alias_heads(user_text: str) -> set[str]:
+    """対話試験 2026-10-19 E5: 併用案内と事前 grep で同じ施設別名を解決する。"""
+    text = unicodedata.normalize("NFKC", user_text).casefold()
+    return {head for head, alts in load_aliases().items()
+            if any(unicodedata.normalize("NFKC", name).casefold() in text
+                   for name in (head, *alts))}
+
+
+_H_DESCRIPTIVE_CUE = re.compile(
+    r"どんな|雰囲気|景色|様子|特徴|魅力|見どころ|what is it like|what's it like|atmosphere|scenery|view", re.I)
+_H_PLAN_CUE = re.compile(r"\b(?:plan|itinerary|trip|course)\b", re.I)
+
+
+def h_shape_head(user_text: str) -> str | None:
+    """対話試験 2026-10-19 E5: 単一施設の諸元と描写を聞くH型だけ事前 grep する。"""
+    if (_PLAN_REQUEST.search(user_text) or _H_PLAN_CUE.search(user_text)
+            or not _FACILITY_DETAIL_CUE.search(user_text)
+            or not _H_DESCRIPTIVE_CUE.search(user_text)):
+        return None
+    heads = facility_alias_heads(user_text)
+    return next(iter(heads)) if len(heads) == 1 else None
+
+
 def tool_combo_hint(user_text: str, tools_so_far: Sequence[str], lang: str) -> str | None:
     """最初のツール結果だけに添える併用の案内（履歴は現在の呼び出しを含む）。"""
     if len(tools_so_far) != 1:
@@ -201,10 +225,7 @@ def tool_combo_hint(user_text: str, tools_so_far: Sequence[str], lang: str) -> s
         return ("Note: use search_knowledge for the descriptive part (atmosphere, scenery)."
                 if lang == EN else "※ 雰囲気・景色などの説明は search_knowledge で補えます。")
     if tools_so_far[0] == "search_knowledge" and _FACILITY_DETAIL_CUE.search(user_text):
-        text = unicodedata.normalize("NFKC", user_text).casefold()
-        aliases = load_aliases()
-        if any(unicodedata.normalize("NFKC", name).casefold() in text
-               for head, alts in aliases.items() for name in (head, *alts)):
+        if facility_alias_heads(user_text):
             return ("Note: use grep_knowledge for the facility details (reservation, price, phone)."
                     if lang == EN else "※ 予約・料金・電話などの諸元は grep_knowledge で確かめられます。")
     return None
@@ -416,6 +437,14 @@ def build_graph(
         ツールは通常の経路（tool.ainvoke）で呼ぶので、SSE の tool_start／tool_end も普段どおり出る。
         結果が空・失敗なら何も足さず、従来どおり LLM に検索させる。
         """
+        # 対話試験 2026-10-19 E5: 通常の実行経路で記録し、描写用のツールは残す。
+        head = h_shape_head(_user_text(config))
+        if head and "grep_knowledge" in tools_by_name and not state.get("planned"):
+            call = {"name": "grep_knowledge", "args": {"pattern": head},
+                    "id": "presearch_grep_1", "type": "tool_call"}
+            request = AIMessage(content="", tool_calls=[call])
+            result = await run_tools({**state, "messages": [*state["messages"], request]}, config)
+            return {**result, "messages": [request, *result["messages"]]}
         queries = list(state.get("presearch_queries") or [])
         tool = tools_by_name.get("search_knowledge")
         if not queries or tool is None:
@@ -603,7 +632,10 @@ def build_graph(
     graph.add_node("tools", run_tools)
     graph.add_node("force_answer", force_answer)
     graph.add_node("presearch", presearch)
-    graph.add_conditional_edges(START, lambda st: "presearch" if st.get("presearch_queries") else "agent",
+    def route_start(state: TurnState, config: RunnableConfig) -> str:
+        return "presearch" if (state.get("presearch_queries") or h_shape_head(_user_text(config))) else "agent"
+
+    graph.add_conditional_edges(START, route_start,
                                 {"presearch": "presearch", "agent": "agent"})
     graph.add_edge("presearch", "agent")
     graph.add_conditional_edges("agent", route_agent, {"budget_check": "budget_check", END: END})
