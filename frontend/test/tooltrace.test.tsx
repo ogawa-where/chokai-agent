@@ -125,3 +125,27 @@ describe("plan decisions", () => {
     expect(trace.querySelector("summary")).toHaveTextContent(lang === "ja" ? "どう調べたか" : "How I looked into it");
   });
 });
+
+describe("ToolTrace: 聞き返しのターン（実機の確認 2026-10-21）", () => {
+  const ask = (status: "need_date" | "need_time" | "day_over"): ToolTraceEntry => ({
+    id: "p",
+    tool: "plan_day",
+    label: "",
+    status: "done",
+    planStatus: status,
+    result: { id: "p", tool: "plan_day", hit_count: 0, no_hit: true, docs: [], elapsed_ms: 1 },
+  });
+  it("時刻を聞いただけなら「組めませんでした」とは言わず、見出しは「どう調べたか」", () => {
+    render(<ToolTrace entries={[ask("need_time")]} collapsed />);
+    const row = screen.getByTestId("tool-trace-entry");
+    expect(row).toHaveTextContent("出発の時刻を聞きました");
+    expect(row).not.toHaveTextContent("組めませんでした");
+    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("どう調べたか");
+  });
+  it("日付・日の終わりも同じ", () => {
+    render(<ToolTrace entries={[ask("need_date"), { ...ask("day_over"), id: "q" }]} />);
+    const rows = screen.getAllByTestId("tool-trace-entry");
+    expect(rows[0]).toHaveTextContent("いつ行くかを聞きました");
+    expect(rows[1]).toHaveTextContent("別の日を聞きました");
+  });
+});
