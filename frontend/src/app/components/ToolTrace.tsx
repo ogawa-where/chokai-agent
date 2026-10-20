@@ -147,7 +147,7 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
 
   // 検索も照合も無く、プランを組んだだけのターンは「まとめています」より「プランの説明を書いています」
   const planOnly =
-    entries.some((e) => e.tool === "plan_day") &&
+    entries.some((e) => e.tool === "plan_day" && (e.planStatus ?? "ok") === "ok") &&
     !entries.some((e) => e.tool === "search_knowledge" || e.tool === "grep_knowledge");
   const rows = (
     <ul className="flex flex-col">
