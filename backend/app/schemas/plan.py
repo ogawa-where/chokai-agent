@@ -316,6 +316,11 @@ class DismissedItem(BaseModel):
     reason_label: str = ""
 
 
+class Decision(BaseModel):
+    key: str
+    text: str
+
+
 class PlanPayload(BaseModel):
     status: Literal["ok", "need_date", "need_time", "day_over"] = Field(
         description="day_over は今日の行程の時間が過ぎた（date_chips は明日から）。need_time は出発時刻を聞く（time_chips）"
@@ -333,6 +338,7 @@ class PlanPayload(BaseModel):
     date_chips: list[DateChip] = Field(default_factory=list)
     time_chips: list[TimeChip] = Field(default_factory=list)
     change_note: str | None = None
+    decisions: list[Decision] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
     dismissed_items: list[DismissedItem] = Field(
         default_factory=list, description="外した体験（新しい順）。plan_state.dismissed に体験名と理由の文を添えたもの"

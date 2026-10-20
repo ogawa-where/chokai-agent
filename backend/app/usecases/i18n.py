@@ -600,6 +600,43 @@ T: dict[str, dict[str, str]] = {
 }
 
 
+T.update(_kv({
+    "decision.forecast": ("{day}の予報を気象庁から取りました：{forecast}。", "Retrieved the JMA forecast for {day}: {forecast}. "),
+    "decision.pop": ("降水確率{pop}%", "{pop}% chance of rain"),
+    "decision.no_forecast": ("{day}は予報がまだ無いので、", "The forecast for {day} is not available yet, so "),
+    "decision.failed": ("予報を取得できなかったので、", "The forecast could not be retrieved, so "),
+    "decision.mode": ("{instruction}{mode}の日版で組みます{rain}", "{instruction}I am building a {mode} day plan{rain}"),
+    "decision.instruction": ("指示どおり", "As requested, "),
+    "decision.rain": ("雨", "rainy"),
+    "decision.fair": ("晴れ", "fair-weather"),
+    "decision.rain_reason": ("（屋内と短い散策を優先）", " (prioritizing indoor activities and short walks)"),
+    "decision.check_forecast": ("。当日の確認に予報を入れます", ". Check the forecast on the day"),
+    "decision.safety": ("警報・火山・クマの出没を確かめました：{parts}", "Checked weather warnings, volcano status and bear notices: {parts}"),
+    "decision.warnings_unknown": ("警報は取得できませんでした（当日の確認に入れます）", "Weather warnings could not be retrieved (check on the day)"),
+    "decision.warnings_later": ("警報は当日に確認します", "Check weather warnings on the day"),
+    "decision.no_warnings": ("警報なし", "No weather warnings"),
+    "decision.volcano": ("鳥海山はレベル{level}", "Mt. Chokai is at level {level}"),
+    "decision.volcano_unknown": ("火山情報は取得できませんでした（当日の確認に入れます）", "Volcano status could not be retrieved (check on the day)"),
+    "decision.volcano_assumed": ("鳥海山の警戒レベルは不明のためレベル{level}として判定しました", "Mt. Chokai's warning level is unknown; evaluated as level {level}"),
+    "decision.bear": ("秋田県はクマの出没警報の期間中です", "The date is within an active bear warning period in Akita"),
+    "decision.conditions": ("条件：{party}人・{youngest}・{car}・体力{effort}{inferred}。{constraints}", "Conditions: {party} people, {youngest}, {car}, effort {effort}{inferred}. {constraints}"),
+    "decision.inferred": ("（推定の値は話から）", " (inferred values come from the conversation)"),
+    "decision.mountain": ("体力{effort}なので登山は入れません。", "With {effort} effort, mountain climbs are excluded. "),
+    "decision.steep": ("急な道は避けます。", "Steep paths are avoided. "),
+    "decision.no_car": ("車なしなので、公共交通で行ける体験に絞ります。", "Without a car, only experiences accessible by public transport are considered. "),
+    "decision.interests": ("関心は{tags}。", "Interests: {tags}. "),
+    "decision.no_interests": ("関心はまだ聞いていないので、条件に合う地域を探しました。", "No interests have been specified, so I searched for an area matching the conditions. "),
+    "decision.area": ("候補の地域のうち{area}で関心と条件に合う体験を組めました", "Among the candidate areas, {area} accommodated experiences matching the interests and conditions"),
+    "decision.pinned": ("固定した体験のある{area}で組みました", "Built the plan in {area}, where the pinned experience is located"),
+    "decision.other_area": ("{excluded}を除いて{area}で組みました", "Excluded {excluded} and built the plan in {area}"),
+    "decision.no_area": ("この条件で組める地域が見つかりませんでした", "No area could accommodate a plan under these conditions"),
+    "decision.excluded": ("入れなかった体験 {count} 件。主な理由：{reasons}", "{count} experiences excluded. Main reasons: {reasons}"),
+    "decision.placed": ("{count} 件を {start}〜{end} に並べました{lunch}", "Placed {count} experiences from {start} to {end}{lunch}"),
+    "decision.lunch": ("。昼食を {time} に入れました", "; lunch at {time}"),
+    "decision.none": ("この条件で組める体験が見つかりませんでした", "No experiences could be placed under these conditions"),
+}))
+
+
 def t(key: str, lang: str = "ja", **kw) -> str:
     """key の文を lang で返す（kw があれば埋める）。知らない言語は日本語に落とす。
 

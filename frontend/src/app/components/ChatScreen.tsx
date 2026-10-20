@@ -329,6 +329,7 @@ export function ChatScreen({
     replacedRef.current = null;
     revisedNoteRef.current = true;
     finalizingRef.current = false;
+    let pendingDecisions: ToolTraceEntry["decisions"];
     const controller = new AbortController();
     abortRef.current = controller;
     try {
@@ -341,6 +342,16 @@ export function ChatScreen({
             onConversation?.(id);
           },
           onPlan: (payload) => {
+            const decisions = payload.status === "ok" ? payload.decisions : undefined;
+            const planEntry = [...toolTraceRef.current].reverse().find((entry) => entry.tool === "plan_day");
+            if (planEntry) {
+              toolTraceRef.current = toolTraceRef.current.map((entry) =>
+                entry.id === planEntry.id ? { ...entry, decisions } : entry,
+              );
+              setToolTrace(toolTraceRef.current);
+            } else {
+              pendingDecisions = decisions;
+            }
             planner.receive(payload);
             planThisTurnRef.current = true;
             setPlanThisTurn(true);
@@ -375,11 +386,18 @@ export function ChatScreen({
             // 次の本文で末尾に足し直す（行を時間の順に保つ。実機 2026-10-20）。
             toolTraceRef.current = [
               ...toolTraceRef.current.filter((entry) => entry.tool !== "_compose"),
-              { ...payload, status: "running" },
+              { ...payload, status: "running", ...(payload.tool === "plan_day" ? { decisions: pendingDecisions } : {}) },
             ];
+            if (payload.tool === "plan_day") pendingDecisions = undefined;
             setToolTrace(toolTraceRef.current);
           },
           onToolEnd: (payload) => {
+            if (payload.tool === "plan_day" && pendingDecisions && !toolTraceRef.current.some((entry) => entry.id === payload.id)) {
+              toolTraceRef.current = [...toolTraceRef.current, {
+                id: payload.id, tool: payload.tool, label: "", status: "running", decisions: pendingDecisions,
+              }];
+              pendingDecisions = undefined;
+            }
             toolTraceRef.current = toolTraceRef.current.map((entry) =>
               entry.id === payload.id
                 ? { ...entry, status: "done", result: payload }

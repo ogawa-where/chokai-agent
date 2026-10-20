@@ -229,7 +229,14 @@ export interface TimeChip extends Chip {
 /** ok＝プランあり／need_date＝日付だけ聞く／need_time＝出発時刻だけ聞く／day_over＝今日はもう組めない（日付を選び直す）。 */
 export type PlanStatus = "ok" | "need_date" | "need_time" | "day_over";
 
+export interface Decision {
+  key: "weather" | "safety" | "conditions" | "area" | "excluded" | "placed";
+  text: string;
+}
+
 export interface PlanPayload {
+  /** 組んだ理由。文はサーバが利用者の言語で作る。古い応答には無い。 */
+  decisions?: Decision[];
   status: PlanStatus;
   date?: string | null;
   weekday_ja?: string | null;

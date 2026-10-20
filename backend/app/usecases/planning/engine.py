@@ -229,6 +229,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         assumptions=[*render.assumptions(st, today, data, lang), render.weather_assumption(weather_sum, mode, lang)],
         slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
         chips=render.chips(res, ctx, result.extra_chips, lang), change_note=note, notes=render.notes(res, ctx, lang),
+        decisions=render.decisions(res, ctx, st, weather_sum, excluded, slots, lang),
         plan_state=st,
     )
 

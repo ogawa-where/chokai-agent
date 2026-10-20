@@ -7,15 +7,18 @@
 """
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date as Date, timedelta
 
 from app.crud.activity_store import PREF_KEY, Activity, Rule
+from app.crud.jma_client import warnings_for
 from app.schemas.plan import (
     Alternative,
     Area,
     Assumption,
     Chip,
     DateChip,
+    Decision,
+    PlanState,
     Excluded,
     ExcludedReason,
     Link,
@@ -679,3 +682,100 @@ def area_of(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Area | N
     if res.plan is None:
         return None
     return Area(id=res.plan.area, name=area_name(ctx.data, res.plan.area, lang))
+
+
+def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
+              weather: WeatherSummary, excluded: list[Excluded], slots: list[Slot],
+              lang: str = "ja") -> list[Decision]:
+    """Describe the actual result without changing planning or gate decisions."""
+    def tr(key: str, **args) -> str:
+        return t("decision." + key, lang, **args)
+
+    mode = res.plan.mode if res.plan else "fair"
+    if weather.available:
+        forecast = weather_text(weather.text or "", lang)
+        if weather.pop is not None:
+            forecast += t("sep.list", lang) + tr("pop", pop=weather.pop)
+        weather_line = tr("forecast", day=md_label(ctx.day, lang), forecast=forecast)
+    elif ctx.weather is not None and ((ctx.day - ctx.now.date()).days >= 7 or ctx.weather.forecast_ok):
+        weather_line = tr("no_forecast", day=md_label(ctx.day, lang))
+    else:
+        weather_line = tr("failed")
+    # An empty result has no selected mode: do not claim a rainy plan was built.
+    if res.plan is None:
+        weather_line += tr("none")
+    else:
+        weather_line += tr("mode", instruction=tr("instruction") if state.weather_mode != "auto" else "",
+                           mode=tr(mode), rain=tr("rain_reason") if mode == "rain" else "")
+    if not weather.available:
+        weather_line += tr("check_forecast")
+
+    areas = {res.plan.area} if res.plan else set(res.search_areas)
+    municipalities = sorted({s.municipality for s in ctx.data.sites.values() if s.area in areas})
+    safety = []
+    if not ctx.warnings_known:
+        safety.append(tr("warnings_unknown"))
+    elif not ctx.warnings_apply:
+        safety.append(tr("warnings_later"))
+    else:
+        warnings = [w for m in municipalities for w in warnings_for(ctx.weather, m)
+                    if w.level in ("special", "warning")]
+        safety.append(t("sep.list", lang).join(dict.fromkeys(
+            f"{w.municipality}: {w.name}" for w in warnings)) if warnings else tr("no_warnings"))
+    level = ctx.volcano_level()
+    if level is None:
+        safety.append(tr("volcano_unknown"))
+    else:
+        key = "volcano_assumed" if ctx.weather.volcano.level is None else "volcano"
+        safety.append(tr(key, level=level))
+    for notice in ctx.data.notices:
+        period = notice.get("period") or {}
+        if notice.get("type") == "bear_warning" and notice.get("status") == "active" and \
+                period.get("start") and period.get("end") and \
+                Date.fromisoformat(period["start"]) <= ctx.day <= Date.fromisoformat(period["end"]):
+            safety.append(tr("bear"))
+            break
+
+    constraints = []
+    mountain = ctx.interests.get("mountain")
+    if ctx.effort != "hard" and mountain and mountain.mean > 0 and not mountain.avoid:
+        constraints.append(tr("mountain", effort=t(f"effort.{ctx.effort}", lang)))
+    if ctx.difficulty_cap is not None:
+        constraints.append(tr("steep"))
+    if not ctx.has_car:
+        constraints.append(tr("no_car"))
+    inferred = any(getattr(state.conditions, k).status == "inferred"
+                   for k in type(state.conditions).model_fields)
+    conditions = tr("conditions", party=ctx.party, youngest=t(f"youngest.{ctx.youngest}", lang),
+                    car=t("val.car_yes" if ctx.has_car else "val.car_no", lang),
+                    effort=t(f"effort.{ctx.effort}", lang),
+                    inferred=tr("inferred") if inferred else "", constraints="".join(constraints))
+
+    liked = _liked(ctx)
+    area_line = tr("interests", tags=t("sep.list", lang).join(
+        tag_label(ctx.data, tag, lang) for tag in liked)) if liked else tr("no_interests")
+    if res.plan is None:
+        area_line += tr("no_area")
+    else:
+        area = area_name(ctx.data, res.plan.area, lang)
+        if any(it.pinned for it in res.plan.items):
+            area_line += tr("pinned", area=area)
+        elif state.excluded_areas:
+            area_line += tr("other_area", area=area, excluded=t("sep.list", lang).join(
+                area_name(ctx.data, a, lang) for a in state.excluded_areas))
+        else:
+            area_line += tr("area", area=area)
+    out = [Decision(key="weather", text=weather_line),
+           Decision(key="safety", text=tr("safety", parts=t("sep.list", lang).join(safety))),
+           Decision(key="conditions", text=conditions), Decision(key="area", text=area_line)]
+    if excluded:
+        reasons = list(dict.fromkeys(e.reason.text for e in excluded))[:2]
+        out.append(Decision(key="excluded", text=tr("excluded", count=len(excluded), reasons="／".join(reasons))))
+    activities = [s for s in slots if s.kind == "activity"]
+    placed = tr("none")
+    if activities:
+        lunch = next((s for s in slots if s.slot == "lunch"), None)
+        placed = tr("placed", count=len(activities), start=min(s.start for s in slots),
+                    end=max(s.end for s in slots), lunch=tr("lunch", time=lunch.start) if lunch else "")
+    out.append(Decision(key="placed", text=placed))
+    return out
