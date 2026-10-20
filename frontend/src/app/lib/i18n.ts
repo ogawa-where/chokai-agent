@@ -296,7 +296,7 @@ const DICT = {
   "plan.level.stop": { ja: "中止", en: "Stop" },
   "plan.level.caution": { ja: "注意", en: "Caution" },
   "plan.level.check": { ja: "確認", en: "Check" },
-  "chat.cancel_failed": { ja: "送信は取り消せませんでした。答えが届いたら表示します", en: "Couldn't cancel; showing what the server has" },
+  "chat.cancel_failed": { ja: "送信を取り消せませんでした。この発話は履歴に残ります", en: "Couldn't cancel; this message stays in the history" },
   "chat.stop": { ja: "止める", en: "Stop" },
   "chat.free_answer": { ja: "文章で答えていただいてもかまいません", en: "You can also just type your answer" },
   "plan.forecast_rain": { ja: "☂ 雨の予報", en: "☂ Rain forecast" },

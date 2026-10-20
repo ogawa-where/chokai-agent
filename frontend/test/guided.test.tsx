@@ -144,7 +144,7 @@ it.each([false, true])("reconciles server history after unsuccessful cancellatio
   expect(screen.getByTestId("chat-plan-block")).toBeInTheDocument();
   expect(screen.getByTestId("chat-input")).toHaveValue("");
   expect(screen.getByTestId("chat-input")).toBeEnabled();
-  expect(screen.getByRole("status")).toHaveTextContent("送信は取り消せませんでした。答えが届いたら表示します");
+  expect(screen.getByRole("status")).toHaveTextContent("送信を取り消せませんでした。この発話は履歴に残ります");
   await act(async () => { handlers.onToken?.("古い本文"); resolve(done); });
   expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("サーバに保存された回答");
 });
@@ -183,7 +183,7 @@ it("keeps send locked if reconciliation fails, then retries the server restore",
   expect(screen.getByTestId("chat-input")).toBeEnabled();
   expect(screen.getByTestId("chat-input")).toHaveValue("");
   expect(screen.getByTestId("chat-message-user")).toHaveTextContent("明日、滝へ");
-  expect(screen.getByRole("status")).toHaveTextContent("送信は取り消せませんでした。");
+  expect(screen.getByRole("status")).toHaveTextContent("送信を取り消せませんでした。");
 });
 
 it("stop during typewriter drain immediately finalizes the completed exchange", async () => {
