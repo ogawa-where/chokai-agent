@@ -28,5 +28,7 @@ async def post_plan(payload: PlanRequest, user: accounts.UserRow = Depends(curre
     except conversations.ConversationNotFound as e:
         raise HTTPException(status_code=404, detail="会話が見つかりません") from e
     except ActionError as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+        # 設計書 2026-10-20 計画11：複数条件の意味的な不正は400。既存操作の422は維持。
+        status = 400 if payload.action is not None and payload.action.kind == "set_conditions" else 422
+        raise HTTPException(status_code=status, detail=str(e)) from e
     return PlanResponse(plan=plan, snapshot_id=snap.id, conversation_id=snap.conversation_id)

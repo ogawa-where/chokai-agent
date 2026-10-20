@@ -800,3 +800,86 @@ def test_route_error_follows_user_lang(client, repos, scripted, monkeypatch):
     res = client.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap.id})
     assert res.status_code == 200, res.text
     assert res.json()["error"] == "Route search is not available"
+
+
+# 設計書 2026-10-20 計画11：1回の要求で保存・イベント・更新行を1つだけ増やす。
+def test_plan_set_conditions_saves_once(client, repos, scripted):
+    _register(client)
+    conv_id = _chat_with_plan(client, scripted)
+    repos._events.clear()
+    action = {"kind": "set_conditions", "items": [
+        {"key": "party_size", "value": 4}, {"key": "youngest", "value": "preschool"}]}
+    response = client.post("/plan", json={"conversation_id": conv_id, "action": action})
+    assert response.status_code == 200, response.text
+    payload = response.json()["plan"]
+    assert payload["plan_state"]["conditions"]["party_size"]["value"] == 4
+    assert payload["plan_state"]["conditions"]["youngest"]["value"] == "preschool"
+    snaps = asyncio_run(repos.list_snapshots(conv_id))
+    assert len(snaps) == 2 and snaps[-1].action == action
+    assert len(repos._events) == 1
+    assert repos._events[0].data["action_kind"] == "set_conditions"
+    notes = [m for m in asyncio_run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
+    assert len(notes) == 1
+    assert "人数を4人" in notes[0].content and "未就学" in notes[0].content
+    assert notes[0].content == f"（プランを更新しました：{payload['change_note']}）"
+
+
+@pytest.mark.parametrize("items,status", [
+    ([{"key": "party_size", "value": 4}, {"key": "invalid", "value": True}], 400),
+    ([], 422), ([{"key": "pets", "value": True}] * 9, 422)])
+def test_plan_set_conditions_invalid_saves_nothing(client, repos, scripted, items, status):
+    _register(client)
+    conv_id = _chat_with_plan(client, scripted)
+    before = asyncio_run(repos.list_snapshots(conv_id))
+    messages = asyncio_run(repos.list_messages(conv_id))
+    prefs = asyncio_run(repos.get_preferences(next(iter(repos._users))))
+    repos._events.clear()
+    response = client.post("/plan", json={"conversation_id": conv_id,
+        "action": {"kind": "set_conditions", "items": items}})
+    assert response.status_code == status, response.text
+    assert asyncio_run(repos.list_snapshots(conv_id)) == before
+    assert asyncio_run(repos.list_messages(conv_id)) == messages
+    assert asyncio_run(repos.get_preferences(next(iter(repos._users)))) == prefs
+    assert repos._events == []
+
+
+@pytest.mark.asyncio
+async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
+    """設計書 2026-10-20 計画11：TestClientなしでも組み直し・保存の回数を検証する。"""
+    from app.schemas.plan import PlanAction
+    from app.usecases.planning.preferences import ActionError
+
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, "条件のテスト")
+    await conversations.apply_plan_action(repos, user, conv.id, None, T0)
+    before = await repos.list_snapshots(conv.id)
+    repos._events.clear()
+    build = conversations.build_plan
+    calls = []
+
+    async def counted(*args, **kwargs):
+        calls.append(True)
+        return await build(*args, **kwargs)
+
+    monkeypatch.setattr(conversations, "build_plan", counted)
+    action = PlanAction(kind="set_conditions", items=[
+        {"key": "party_size", "value": 4}, {"key": "youngest", "value": "preschool"}])
+    payload, snap = await conversations.apply_plan_action(repos, user, conv.id, action, T0)
+    assert len(calls) == 1
+    assert len(await repos.list_snapshots(conv.id)) == len(before) + 1
+    assert len(repos._events) == 1
+    assert snap.action == action.storage_fields()
+    notes = [m for m in await repos.list_messages(conv.id) if m.meta.get("kind") == "plan_note"]
+    assert len(notes) == 1
+    assert notes[0].content == f"（プランを更新しました：{payload.change_note}）"
+    assert "人数を4人" in notes[0].content and "未就学" in notes[0].content
+    snapshots = await repos.list_snapshots(conv.id)
+    prefs = await repos.get_preferences(user.id)
+    events = list(repos._events)
+    with pytest.raises(ActionError):
+        await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind="set_conditions", items=[
+            {"key": "party_size", "value": 5}, {"key": "invalid", "value": True}]), T0)
+    assert await repos.list_snapshots(conv.id) == snapshots
+    assert await repos.get_preferences(user.id) == prefs
+    assert repos._events == events
+    assert [m for m in await repos.list_messages(conv.id) if m.meta.get("kind") == "plan_note"] == notes
