@@ -44,7 +44,7 @@
   プランと発話は残し、本文だけ無しにする（入力欄は空）。
 - **L1** `need_date` の「来週の候補です。行く日を選ぶか、日付で教えてください」→「来週のどの日に行きますか？ 下のカレンダーで選ぶか、
   「25日」のように教えてください」（G3 の選ぶ画面が下に出る）。`answer.need_date` も同じ形に。
-- **L2** 英語の "with my kids" / "children" / "son" / "daughter"（否定なし）で、LLM が `youngest` を渡さない（`none`）ときは
+- **L2** 英語の "with my kids" / "children" / "son" / "daughter"（否定なし。"my kids aren't coming" "I won't be bringing my kids" "without the children" は否定）で、LLM が `youngest` を渡さない（`none`）ときは
   `youngest=elementary_low`（推定）・人数 ≥ 2 にする（日本語の「子ども」と同じ扱い。G4-1 で年齢を聞く）。
 - 日本語・英語。
 
@@ -69,9 +69,15 @@
   日本語の golden ハッシュ（`test_english_plan.py`）は意図した変更として更新し、コミットの説明に書く。
 - G3 の部品：`ConditionSheet` の中身を `ConditionForm`（kind・値・確定の関数）に切り出し、シートと会話の中の両方で使う。
 - G4 の形：`Question{key: str, text: str, options: [{label: str, action: PlanAction}], free_text: true}`。`state.asked: list[str]`（足すだけ）。
+  元に戻す・復元では聞かず、`asked` は復元前後の和集合（会話で各 1 回を守る）。
   質問は `status="ok"` の応答にだけ載せ、`/plan` の操作の応答にも載せる（答えたら次の 1 つが出る）。
-- G5 の backend：`POST /conversations/{id}/cancel` は、その会話の最後のメッセージが user で、その後に assistant が無いときだけ消して
-  `{deleted: true}`、それ以外は `{deleted: false}`（冪等）。ストリームの中断（CancelledError）は今までどおり何も保存しない。
+- G5 の backend（レビュー後に精密化）：チャットのストリームは最初に `turn` イベント `{user_message_id}` を流す。
+  `POST /conversations/{id}/cancel` は本文 `{message_id}` を取り、その id が会話の最後のメッセージで、user で、`plan_note` でなく、
+  後ろに assistant が無いときだけ消して `{deleted: true}`、それ以外は `{deleted: false}`（冪等。別の発話や更新の行を消さない）。
+  frontend は cancel を待ってから送り直しを許す。ストリームの中断（CancelledError）は、そのターンでプランを保存済みなら
+  assistant のメッセージ（受け取った本文か、コードの説明文。meta に plan=true・cancelled=true）を保存してから閉じる
+  （再読み込みでプランの位置が残る）。プラン未保存なら何も保存しない。サーバの `done` を受けたあと（本文の流し終わりの演出中）の
+  「止める」は、演出を終えるだけで取り消さない。
 
 ## 4. 作り手に任せること
 
