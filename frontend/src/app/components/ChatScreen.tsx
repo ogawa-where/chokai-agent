@@ -54,7 +54,7 @@ import { planUpdateNote, type PlanAction } from "../lib/plan";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { Citations } from "./Citations";
-import { Md } from "./Md";
+import { AssistantAnswer } from "./AssistantAnswer";
 import {
   NewConversationSuggest,
   PlanChips,
@@ -897,7 +897,7 @@ export function ChatScreen({
                           {/* アシスタントのみ Markdown 描画。ユーザー発話はプレーンのまま
                           ——本人の入力を勝手に解釈・装飾しない。 */}
                           {m.role === "assistant" ? (
-                            <Md>{i === planAnchor ? withoutAsk(m.text) : m.text}</Md>
+                            <AssistantAnswer>{i === planAnchor ? withoutAsk(m.text) : m.text}</AssistantAnswer>
                           ) : (
                             m.text
                           )}
@@ -937,7 +937,7 @@ export function ChatScreen({
                       style={{ fontSize: "15px", lineHeight: 1.7 }}
                       data-testid="chat-streaming"
                     >
-                      <Md>{planThisTurn ? withoutAsk(streamingText) : streamingText}</Md>
+                      <AssistantAnswer>{planThisTurn ? withoutAsk(streamingText) : streamingText}</AssistantAnswer>
                     </div>
                   )}
                   {/* 進行中のターンで届いたプラン（本文より先に届く：§7.1）。 */}
