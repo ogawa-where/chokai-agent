@@ -34,6 +34,8 @@ T0 = datetime(2026, 10, 17, 1, 0, tzinfo=timezone.utc)
 
 @pytest.fixture
 def repos():
+    conversations._cancelled_turns.clear()
+    conversations._completed_cancellations.clear()
     r = MemoryRepos()
     set_repos(r)
     yield r
@@ -1004,9 +1006,9 @@ async def test_client_cancel_http_auth_and_idempotence(repos):
         user = await repos.get_user_by_login(response.json()['login_id'])
         prep = await conversations.prepare_turn(repos, user, None, 'hello', T0,
                                                 client_turn_id=CLIENT_TURN_ID)
-        assert (await client.post('/conversations/cancel', json=body)).json() == {'deleted': True}
+        assert (await client.post('/conversations/cancel', json=body)).json() == {'deleted': True, 'pending': False}
         assert await repos.list_messages(prep.conversation.id) == []
-        assert (await client.post('/conversations/cancel', json=body)).json() == {'deleted': False}
+        assert (await client.post('/conversations/cancel', json=body)).json() == {'deleted': False, 'pending': False}
 
 
 @pytest.mark.asyncio
@@ -1033,3 +1035,67 @@ def test_client_turn_id_validation(invalid):
         ChatRequest(message='hello', client_turn_id=invalid)
     with pytest.raises(ValidationError):
         CancelByClientTurnRequest(client_turn_id=invalid)
+
+
+@pytest.mark.asyncio
+async def test_cancel_before_insert_aborts_chat(repos, scripted, monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+    inserted = asyncio.Event()
+    release = asyncio.Event()
+    original = repos.add_message
+
+    async def paused(*args, **kwargs):
+        inserted.set()
+        await release.wait()
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(repos, 'add_message', paused)
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url='http://test') as client:
+        await client.post('/auth/register', json={'display_name': 'Test'})
+        conv = (await client.post('/conversations')).json()['conversation']['id']
+        task = asyncio.create_task(client.post('/chat', json={
+            'message': 'original', 'conversation_id': conv, 'client_turn_id': CLIENT_TURN_ID}))
+        await inserted.wait()
+        body = {'client_turn_id': CLIENT_TURN_ID}
+        assert (await client.post('/conversations/cancel', json=body)).json() == {
+            'deleted': False, 'pending': True}
+        assert (await client.get(f'/conversations/{conv}')).json()['messages'] == []
+        release.set()
+        response = await task
+        assert response.status_code == 409
+        assert response.json() == {'detail': {'code': 'cancelled'}}
+        assert await repos.list_messages(conv) == []
+        assert scripted[0] == []
+        assert not conversations._cancelled_turns
+        assert (await client.post('/conversations/cancel', json=body)).json() == {
+            'deleted': False, 'pending': False}
+
+
+@pytest.mark.asyncio
+async def test_pending_cancel_expiry_and_user_scope(repos, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(conversations, 'monotonic', lambda: clock[0])
+    user = await _user(repos)
+    other = await _user(repos, 'Other')
+    assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, True)
+    prep = await conversations.prepare_turn(repos, other, None, 'other', T0,
+                                            client_turn_id=CLIENT_TURN_ID)
+    assert len(await repos.list_messages(prep.conversation.id)) == 1
+    clock[0] += 600
+    prep = await conversations.prepare_turn(repos, user, None, 'normal', T0,
+                                            client_turn_id=CLIENT_TURN_ID)
+    assert len(await repos.list_messages(prep.conversation.id)) == 1
+    assert not conversations._cancelled_turns
+
+
+@pytest.mark.asyncio
+async def test_prepare_turn_consumes_early_cancel(repos):
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, 'Trip')
+    assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, True)
+    with pytest.raises(conversations.TurnCancelled):
+        await conversations.prepare_turn(repos, user, conv.id, 'original', T0,
+                                         client_turn_id=CLIENT_TURN_ID)
+    assert await repos.list_messages(conv.id) == []
+    assert not conversations._cancelled_turns
+    assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, False)

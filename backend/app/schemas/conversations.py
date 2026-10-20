@@ -46,3 +46,4 @@ class CancelByClientTurnRequest(BaseModel):
 
 class CancelResponse(BaseModel):
     deleted: bool
+    pending: bool = False

@@ -24,7 +24,7 @@
 | `GET /conversations/latest` | 最新の会話の詳細。会話が無ければ 404 | routers/conversations.py |
 | `GET /conversations/{id}` | 会話の詳細。無い・他人の会話は 404 | routers/conversations.py |
 | `POST /conversations/{id}/cancel` | JSON body `{ "message_id": 123 }`（必須の整数）。指定の message がこの会話に属する最後の user 発話で、`meta.kind` が `plan_note` でなく、後続の assistant が無い場合だけ削除し `{ "deleted": true }`。対象が無い・条件を満たさない・削除済みなら `{ "deleted": false }`（冪等）。ログイン必須、無い・他人の会話は404（計画13 G5） | routers/conversations.py |
-| `POST /conversations/cancel` | JSON body `{ "client_turn_id": "…" }`。ログイン必須。呼び出した利用者の全会話から `meta.client_turn_id` が一致する message を探し、その会話の最後の message で user、`meta.kind` が `plan_note` でなく、後続の assistant が無い場合だけ削除し `{ "deleted": true }`。不明な id・他人の id・条件不成立・削除済みは `{ "deleted": false }`（404 にしない、冪等）。`turn` イベントが届く前に止めたときに使う（計画13 最終レビュー） | routers/conversations.py |
+| `POST /conversations/cancel` | JSON body `{ "client_turn_id": "…" }`。ログイン必須。呼び出した利用者の全会話から `meta.client_turn_id` が一致する message を探し、その会話の最後の message で user、`meta.kind` が `plan_note` でなく、後続の assistant が無い場合だけ削除し `{ "deleted": true, "pending": false }`。一致する保存済み message が無ければ利用者単位で取消を 10 分間記録し `{ "deleted": false, "pending": true }`。条件不成立・削除済みは `{ "deleted": false, "pending": false }`（404 にしない）。他人の id には作用しない。停止時は応答ヘッダや `turn` の到着前も含めこの経路を使う（計画13 R1） | routers/conversations.py |
 | `POST /plans/saved` | プランの登録。`{conversation_id, snapshot_id}` → 201 `{id}`。同じ内容が登録済みなら 200 `{id, duplicate: true}`（§2.5） | routers/saved_plans.py |
 | `GET /plans/saved` | 本人の登録したプランの一覧（新しい順） | routers/saved_plans.py |
 | `GET /plans/saved/{id}` | 登録したプラン1件（登録時の payload のまま）。他人・無い id は 404 | routers/saved_plans.py |
@@ -107,10 +107,14 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 `POST /chat` の本文に任意の `client_turn_id`（最大 64 字、UUID 形式）を入れられる。送信前にクライアントが発話ごとに作り、
 保存する user message の `meta.client_turn_id` に記録する（省略・null は従来どおり。形式不正・長さ超過は 422）。
 応答ヘッダや最初の `turn` を受け取る前に止めた場合も、この id で `POST /conversations/cancel` に取り消しを頼める。
-どちらの cancel も `{deleted: false}` は削除の成功ではないので、クライアントは会話を読み直して履歴と照合する。
+`pending: true` は保存前の取消を受け付けたことを表す。`prepare_turn` は user message の保存直後に取消の記録を確かめ、該当すれば同じ条件つきの
+削除をしてターンを中止する（モデル呼び出し・assistant の保存はしない）。この確認は StreamingResponse を作る前なので、`POST /chat` は
+SSE ではなく HTTP 409（`{"detail": {"code": "cancelled"}}`、`X-Error-Code: cancelled`）を返す。取消の記録は利用者単位のプロセス内の
+レジストリで 10 分で失効する（単一プロセスの構成でのみ有効。複数 worker にするなら共有ストアが要る）。client_turn_id は発話ごとに新しく作る。
+どちらの cancel も `{deleted: false, pending: false}` は削除の成功ではないので、クライアントは会話を読み直して履歴と照合する。
 
 ストリームの最初のイベントは必ず `turn`。`user_message_id` は、このターンの開始前に保存した user message の整数 ID。
-停止時はこの ID を `POST /conversations/{id}/cancel` の JSON body `message_id` に指定する（計画13 G5）。
+`POST /conversations/{id}/cancel` にこの ID を JSON body `message_id` として指定する経路は、ID が分かっている場合の既存の代替手段として残す（計画13 G5）。
 既存のイベントに足したもので、以後のイベントの意味は変わらない。中断（クライアント切断）のとき、そのターンでプランを保存済みなら
 assistant のメッセージ（受け取った本文か、コードの説明文。`meta.plan=true`・`cancelled=true`）を保存して閉じる。
 
@@ -147,7 +151,7 @@ data: {"message": "AIサーバーに接続できませんでした。しばら�
 
 | イベント | 発生元（LangGraph astream_events との対応） | UI表示（FR-1.4） |
 |---|---|---|
-| `turn` | router（`prepare_turn` で user message を保存した後、他の全イベントより先に1回） | `user_message_id` を保持し、停止時の cancel body に使う |
+| `turn` | router（`prepare_turn` で user message を保存した後、他の全イベントより先に1回） | `user_message_id` を保持し、既存の代替手段である message_id 指定の cancel に使える。停止時は通常 client_turn_id の経路を使う |
 | `tool_start` | `on_tool_start` | 「🔍 ナレッジを探しています：…」の行（文言は frontend。`presearch` なら「場所が書かれていないので…」） |
 | `plan` | `on_tool_end`（`plan_day` のみ。`tool_end` の直前） | プランのカード・地図をクライアントが描く。状態（`plan_state`）はサーバが会話ごとに保存する（§2.1。クライアントは保存しない） |
 | `tool_end` | `on_tool_end` | バッジを完了状態に（`plan_day` は `hit_count`＝体験を置いた枠の数） |

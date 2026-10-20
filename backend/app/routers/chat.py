@@ -174,6 +174,9 @@ async def chat(payload: ChatRequest,
             headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},
         )
         response_ready = True
+    except conversations.TurnCancelled as e:
+        raise HTTPException(status_code=409, detail={"code": "cancelled"},
+                            headers={ERROR_CODE_HEADER: "cancelled"}) from e
     except conversations.ConversationNotFound as e:
         raise HTTPException(status_code=404, detail="会話が見つかりません",
                             headers={ERROR_CODE_HEADER: "conversation_not_found"}) from e

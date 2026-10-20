@@ -72,5 +72,5 @@ async def cancel(payload: CancelRequest, conversation_id: int = Path(ge=1, le=2*
 @router.post("/cancel", response_model=CancelResponse)
 async def cancel_by_client_turn(payload: CancelByClientTurnRequest,
                                 user: accounts.UserRow = Depends(current_user)) -> CancelResponse:
-    return CancelResponse(deleted=await conversations.cancel_client_turn(
-        get_repos(), user, payload.client_turn_id))
+    deleted, pending = await conversations.cancel_client_turn(get_repos(), user, payload.client_turn_id)
+    return CancelResponse(deleted=deleted, pending=pending)

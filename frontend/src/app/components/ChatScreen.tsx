@@ -573,7 +573,11 @@ export function ChatScreen({
         }
       };
       let deleted = false;
-      try { deleted = (await cancelTurn({ clientTurnId: turn.clientTurnId })).deleted === true; }
+      try {
+        const result = await cancelTurn({ clientTurnId: turn.clientTurnId });
+        // Pending guarantees deletion once the in-flight prompt is saved.
+        deleted = result.deleted === true || result.pending === true;
+      }
       catch { /* Reconcile uncertain cancellation with persisted history. */ }
       if (!mountedRef.current) return;
       if (deleted) {

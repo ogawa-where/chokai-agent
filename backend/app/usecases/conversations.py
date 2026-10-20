@@ -10,6 +10,7 @@ plan_payload で渡す：§4.3「今のプラン」の要約は保存済み snap
 from __future__ import annotations
 
 import logging
+from time import monotonic
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -49,6 +50,36 @@ logger = logging.getLogger(__name__)
 
 class ConversationNotFound(LookupError):
     """会話が無い、または別の利用者の会話（routers は 404 にする）。"""
+
+
+class TurnCancelled(Exception):
+    """A client cancelled before turn preparation completed."""
+
+
+# Single-process backend only: multiple workers need a shared cancellation store.
+# Pending IDs and completed-deletion tombstones both expire after ten minutes.
+_CANCEL_TTL = 600
+_cancelled_turns: dict[int, dict[str, float]] = {}
+_completed_cancellations: dict[int, dict[str, float]] = {}
+
+
+def _expire_cancellations() -> None:
+    cutoff = monotonic() - _CANCEL_TTL
+    for registry in (_cancelled_turns, _completed_cancellations):
+        for user_id, entries in list(registry.items()):
+            for turn_id, timestamp in list(entries.items()):
+                if timestamp <= cutoff:
+                    del entries[turn_id]
+            if not entries:
+                del registry[user_id]
+
+
+def _complete_cancellation(user_id: int, turn_id: str) -> None:
+    entries = _cancelled_turns.get(user_id, {})
+    entries.pop(turn_id, None)
+    if not entries:
+        _cancelled_turns.pop(user_id, None)
+    _completed_cancellations.setdefault(user_id, {})[turn_id] = monotonic()
 
 
 @dataclass
@@ -129,6 +160,12 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         conv = await get_own_conversation(repos, user, conversation_id)
     meta = {"client_turn_id": client_turn_id} if client_turn_id is not None else {}
     msg = await repos.add_message(conv.id, "user", text, meta)
+    if client_turn_id is not None:
+        _expire_cancellations()
+        if client_turn_id in _cancelled_turns.get(user.id, {}):
+            await repos.delete_unanswered_user_message(conv.id, msg.id)
+            _complete_cancellation(user.id, client_turn_id)
+            raise TurnCancelled(client_turn_id)
     await repos.touch_conversation(conv.id, now)
     rows = await repos.list_messages(conv.id)
     # 答えが付かなかった user 発話が続いても、merge_same_role が次の発話へ改行でつなぐ（意図した動作）
@@ -363,9 +400,16 @@ async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int, message
     return await repos.delete_unanswered_user_message(conv.id, message_id)
 
 
-async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -> bool:
-    """Cancel a client-known turn across the calling user's conversations."""
+async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -> tuple[bool, bool]:
+    """Return (deleted, pending), scoped to the caller, including pre-insert stops."""
+    _expire_cancellations()
+    if client_turn_id in _completed_cancellations.get(user.id, {}):
+        return False, False
+    # Publish before the lookup awaits, so an insert completing during it sees the stop.
+    _cancelled_turns.setdefault(user.id, {})[client_turn_id] = monotonic()
     msg = await repos.find_message_by_client_turn_id(user.id, client_turn_id)
     if msg is None:
-        return False
-    return await repos.delete_unanswered_user_message(msg.conversation_id, msg.id)
+        return False, client_turn_id in _cancelled_turns.get(user.id, {})
+    deleted = await repos.delete_unanswered_user_message(msg.conversation_id, msg.id)
+    _complete_cancellation(user.id, client_turn_id)
+    return deleted, False
