@@ -34,9 +34,12 @@ export function BottomSheet({
           'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]',
         ) ?? [],
       ).filter(
+        // 閉じた details の中身は見えない（summary は自分の details の外側だけを見る）。
         (el) =>
           !el.closest("[hidden]") &&
-          !(el.tagName !== "SUMMARY" && el.closest("details:not([open])")),
+          !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest(
+            "details:not([open])",
+          ),
       );
       const first = elements[0];
       const last = elements.at(-1);
