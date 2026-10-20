@@ -19,8 +19,7 @@
 //
 // 英語（spec §7・計画6 Task 5）: 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は
 // 組んだときの言語のまま出す（言語を切り替えても表示中のプランは変えない。Review Focus 5）。
-// 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest・
-// NoticeItem）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
+// 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
 import {
   Suspense,
   lazy,
@@ -51,7 +50,6 @@ import {
   type PlanPayload,
 } from "../lib/plan";
 import { PlanItinerary } from "./PlanItinerary";
-export { NoticeItem } from "./ActivitySheet";
 import type { MapPoint } from "./PlanMap";
 import { RouteControls, RouteNotes } from "./RouteControls";
 import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";

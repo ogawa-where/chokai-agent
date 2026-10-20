@@ -101,8 +101,14 @@ export function ConditionSheet({
       const items =
         kind === "interest"
           ? [
+              // 新しく付けた関心と、推定のまま確定した関心（今のチップ「もっと◯◯を」と同じ重み）。
               ...selected
-                .filter((id) => !liked.includes(id as (typeof liked)[number]))
+                .filter(
+                  (id) =>
+                    !liked.includes(id as (typeof liked)[number]) ||
+                    plan.plan_state.interests[id as (typeof liked)[number]]?.status !==
+                      "confirmed",
+                )
                 .map((id) => ({ key: "interest", value: id })),
               ...liked
                 .filter((id) => !selected.includes(id))

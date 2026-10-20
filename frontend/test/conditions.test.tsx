@@ -324,3 +324,18 @@ it("英語のチップは人数に people、時間は – でつなぐ", () => {
     "10:00 – 16:54 (sunset)",
   );
 });
+it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば送る", (lang) => {
+  plan.plan_state.interests = {
+    water: { mean: 0.5, n: 1, status: "inferred", avoid: false },
+    onsen: { mean: 1, n: 1, status: "confirmed", avoid: false },
+  };
+  const action = setup(lang);
+  open("♨");
+  fireEvent.click(
+    screen.getByRole("button", { name: lang === "ja" ? "これで組み直す" : "Rebuild with these conditions" }),
+  );
+  expect(action).toHaveBeenCalledWith({
+    kind: "set_conditions",
+    items: [{ key: "interest", value: "water" }],
+  });
+});

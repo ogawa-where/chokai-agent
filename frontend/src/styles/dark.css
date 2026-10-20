@@ -72,8 +72,6 @@
     --level-check-line: #4a4640;
     --level-check-tag-bg: #3a3732;
     --level-check-ink: #dcd7ce;
-    --verdict-ok-bg: #1d3a31;
-    --verdict-ok-ink: #b4e2d1;
   }
 
   /* カードの中の「確認」の地（明るいテーマは白っぽく抜いている） */
@@ -102,9 +100,5 @@
   .plan-map .leaflet-control-attribution,
   .plan-map .leaflet-control-attribution a {
     color: #3d3d3a;
-  }
-
-  .plan-menu {
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   }
 }
