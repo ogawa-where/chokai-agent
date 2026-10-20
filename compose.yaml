@@ -112,8 +112,6 @@ services:
       # ルートは表示だけの任意機能（計画5）。OSRM が落ちていても backend は起動する
       osrm:
         condition: service_started
-      osrm-foot:
-        condition: service_started
     volumes:
       - ./chokai_knowledge:/knowledge:ro
       # ホストで構築済みのインデックスキャッシュを再利用する（初回も約10秒で起動）。

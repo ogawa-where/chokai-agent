@@ -95,7 +95,9 @@ make doctor          # 「osrm (/nearest …)」「osrm-foot (/nearest …)」�
 ```
 
 - 徒歩は `osrm-foot` サービス（`127.0.0.1:5001`、`/data/foot/tohoku-latest.osrm`）。同じ pbf を `foot.lua` で前処理し、`data/osrm/foot/` に置きます（pbf はハードリンク、だめならコピー）。
-  `make osrm-build PROFILE=foot` で徒歩だけ作れます。徒歩が無くても backend は起動します（徒歩の線が出ないだけ）。
+  `make osrm-build PROFILE=foot` で徒歩だけ作れます。backend は `osrm-foot` に起動依存せず、徒歩が無くても起動します（徒歩の線が出ないだけ）。
+  車だけで使う場合は `make osrm-build PROFILE=car` の後に `docker compose up -d` で起動します。
+  未構築の `osrm-foot` は徒歩データを構築するまで再起動を繰り返します。
 - 前処理の出力は `data/osrm/`（バインドマウント、`.gitignore` 済み）。済んだ段は飛ばすので再実行は一瞬です。
   地図データを新しくするときは `make osrm-build FORCE=1`（pbf から取り直す）。
 - `make osrm-build` より前に `make up` すると `osrm` が再起動を繰り返し、`up --wait` が失敗します。先に前処理を済ませてください。

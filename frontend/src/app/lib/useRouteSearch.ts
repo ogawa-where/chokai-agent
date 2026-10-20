@@ -22,6 +22,18 @@ import type {
 } from "./plan";
 import { getCurrentPosition, getOrigins, postRoute } from "./route";
 
+// Automatic (origin-null) requests survive panel unmounts. Keep only the latest
+// requested snapshot per conversation; user-origin requests stay local to the hook.
+const automaticRoutes = new Map<number, {
+  snapshotId: number;
+  entries: Map<RouteProfile, Promise<RoutePayload>>;
+}>();
+
+/** Reset module state between independent sessions/tests. */
+export function clearAutomaticRouteCache() {
+  automaticRoutes.clear();
+}
+
 const tapHint = () => t("route.tap_hint");
 const noGeoHint = () => t("route.no_geo_hint");
 const failed = () => t("route.err.failed");
@@ -120,7 +132,21 @@ export function useRouteSearch(
     mode: RouteProfile,
   ) => {
     const cacheKey = JSON.stringify([mode, origin]);
-    let pending = cache.current.entries.get(cacheKey);
+    const entries = cache.current.entries;
+    if (origin === null) {
+      let automaticCache = automaticRoutes.get(conversationId!);
+      if (!automaticCache || automaticCache.snapshotId !== snapshotId) {
+        automaticCache = { snapshotId: snapshotId!, entries: new Map() };
+        automaticRoutes.set(conversationId!, automaticCache);
+      }
+      let pending = automaticCache.entries.get(mode);
+      if (!pending) {
+        pending = postRoute(conversationId!, snapshotId!, null, how, mode, "auto");
+        automaticCache.entries.set(mode, pending);
+      }
+      return pending;
+    }
+    let pending = entries.get(cacheKey);
     if (!pending) {
       pending = postRoute(
         conversationId!,
