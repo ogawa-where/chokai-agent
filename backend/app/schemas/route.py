@@ -27,6 +27,8 @@ class RouteLeg(BaseModel):
     geometry: dict  # GeoJSON LineString（OSRM の geometries=geojson をそのまま）
     distance_m: int
     duration_s: int
+    # 設計書 2026-10-20 §4：区間ラベルの移動手段。
+    profile: Literal["driving", "foot"] = "driving"
 
 
 RouteErrorCode = Literal["origin_far", "stop_far", "partial", "failed", "disabled", "unroutable"]
@@ -46,6 +48,7 @@ class RoutePayload(BaseModel):
     """`POST /route` の応答。取れなかった区間は legs に入れず error に書く（§6.2）。"""
 
     legs: list[RouteLeg]
+    warnings: list[str] = Field(default_factory=list)
     origin: LatLon | None = None
     error: str | None = None
     error_code: RouteErrorCode | None = None
@@ -56,6 +59,9 @@ class RouteRequest(BaseModel):
 
     conversation_id: int = Field(ge=1, le=2**63-1)
     snapshot_id: int = Field(ge=1, le=2**63-1)
+    # 設計書 2026-10-20 §4：省略した既存の要求は車・利用者の操作。
+    profile: Literal["driving", "foot"] = "driving"
+    trigger: Literal["auto", "user"] = "user"
     origin: LatLon | None = None
     # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない（§6.3・§4.2）
     origin_mode: OriginMode | None = None

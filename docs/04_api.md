@@ -27,7 +27,7 @@
 | `GET /plans/saved` | 本人の登録したプランの一覧（新しい順） | routers/saved_plans.py |
 | `GET /plans/saved/{id}` | 登録したプラン1件（登録時の payload のまま）。他人・無い id は 404 | routers/saved_plans.py |
 | `DELETE /plans/saved/{id}` | 削除 → 204。他人・無い id は 404 | routers/saved_plans.py |
-| `POST /route` | プランの道順（OSRM）。`{conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?}` → `RoutePayload`（§2.6） | routers/route.py |
+| `POST /route` | プランの道順（OSRM）。`{conversation_id, snapshot_id, origin?, origin_mode?, origin_ref?, profile?, trigger?}` → `RoutePayload`（§2.6） | routers/route.py |
 | `GET /route/origins` | 出発点の候補（道の駅・主な施設）`[{id, label, lat, lon, kind}]`。先頭が既定（道の駅象潟） | routers/route.py |
 
 Stage 1 は `/chat`・`/health` の2つのみ。認証なし（非スコープ）、セッション管理なし。
@@ -224,11 +224,14 @@ DELETE /plans/saved/{id}  → 204
 
 ```
 POST /route  { "conversation_id": 12, "snapshot_id": 35,
+               "profile": "driving" | "foot",                       // 省略時 driving
+               "trigger": "auto" | "user",                          // 省略時 user
                "origin": {"lat": 39.21, "lon": 139.90} | null,     // 省略時は道順を体験どうしだけ
                "origin_mode": "here" | "tap" | "station" | null,   // events に残すだけ
                "origin_ref": "ORG-0001" | null }                    // station のときの候補の id（64字まで）
-→ { "legs": [ { "from_no": 0, "to_no": 1, "geometry": {GeoJSON LineString}, "distance_m": 9800, "duration_s": 1020 }, ... ],
+→ { "legs": [ { "from_no": 0, "to_no": 1, "geometry": {GeoJSON LineString}, "distance_m": 9800, "duration_s": 1020, "profile": "driving" }, ... ],
     "origin": {"lat": ..., "lon": ...} | null,
+    "warnings": ["walk_long"] | [],
     "error": "…" | null,
     "error_code": "origin_far" | "stop_far" | "partial" | "failed" | "disabled" | "unroutable" | null }
 GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむの丘」", "lat": ..., "lon": ..., "kind": "michinoeki" }, ... ]
@@ -240,6 +243,13 @@ GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむ
   `origin_far`：出発点が道路から 1,000 m より遠い（区間をすべて出さない）、`stop_far`：体験の地点が道路から 300 m より遠い
   （その区間だけ出さない）、`partial`：一部の区間が取れなかった、`failed`：1区間も取れなかった、`disabled`：`OSRM_ENABLED=false`、
   `unroutable`：道でつながらない・このプランは道順を出せない。画面は `error_code` を辞書で引き、知らない code はサーバの文を出す
+- 設計書 2026-10-20 §3・§4：`profile` は車 `driving`／徒歩 `foot`（既定 `driving`）。`RouteLeg.profile` にも同じ手段を返す。
+  徒歩は `OSRM_FOOT_BASE_URL`（既定 `http://localhost:5001`）、車は `OSRM_BASE_URL` に問い合わせる。
+- `trigger` は自動表示 `auto`／利用者の操作 `user`（既定 `user`）。events に `profile` と `trigger` を記録する。
+  同じ会話・snapshot・profile で origin なしの `auto` は2回目以降の記録を省く。`user` と出発点つきは毎回記録する。
+- 徒歩の区間の直線距離が 8,000 m を超えれば `warnings: ["walk_long"]`。区間の線は通常どおり返す。車や閾値以下は `[]`。
+  `route.walk_long` の文は ja「徒歩では遠い区間があります（車の利用を想定した行程です）」／
+  en "Some legs are long on foot; this plan assumes a car."。
 - 100 m 未満の2点は同じ場所として区間を作らない。移動時間は表示だけで、プランの計算には使わない
 - 呼び出しは区間ごとに並行、各 `OSRM_TIMEOUT_S`（既定 5 秒）
 
