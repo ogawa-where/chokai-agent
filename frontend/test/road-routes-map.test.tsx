@@ -1,0 +1,295 @@
+// ルート検索の画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §6.3、計画5 Task 4）。
+// - lib/route.ts: postRoute の本文、getOrigins、getCurrentPosition が null になる場合（Review Focus 4）
+// - PlanPanel の「ルートを出す」: 現在地が使えなければタップに切り替える／道なりの線と区間ラベル／
+//   取れなければ直線のまま注記／道の駅の既定は先頭
+// Leaflet は jsdom で動かないので、描いた線・ラベル・地図のクリックを記録する偽物に差し替える。
+import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import okFixture from "./fixtures/plan_ok.json";
+import { PlanPanel, type PlanControls } from "../src/app/components/PlanPanel";
+
+import type { PlanPayload, RoutePayload } from "../src/app/lib/plan";
+import { setCurrentLang } from "../src/app/lib/i18n";
+
+const leaflet = vi.hoisted(() => {
+  type Line = { latlngs: unknown; opts: { dashArray?: string }; tooltip?: string };
+  const drawn = { lines: [] as Line[], markers: [] as { title: string }[] };
+  const mapHandlers = new Map<string, (e: unknown) => void>();
+  const map = {
+    attributionControl: { setPrefix: vi.fn(), addAttribution: vi.fn() },
+    setView: vi.fn(),
+    fitBounds: vi.fn(),
+    panTo: vi.fn(),
+    invalidateSize: vi.fn(),
+    remove: vi.fn(),
+    on: vi.fn((ev: string, fn: (e: unknown) => void) => {
+      mapHandlers.set(ev, fn);
+      return map;
+    }),
+    off: vi.fn(),
+  };
+  const layer = {
+    addTo: () => layer,
+    clearLayers: vi.fn(() => {
+      drawn.lines = [];
+      drawn.markers = [];
+    }),
+  };
+  const api = {
+    // 本物の Leaflet と同じく、地図を作った節に自分のクラスを足す（React に消されないことを確かめる）
+    map: vi.fn((el: HTMLElement) => {
+      el.classList.add("leaflet-container", "leaflet-touch");
+      return map;
+    }),
+    tileLayer: vi.fn(() => ({ addTo: () => undefined })),
+    layerGroup: vi.fn(() => layer),
+    divIcon: vi.fn((o: { html: string }) => o),
+    latLng: vi.fn((lat: number, lon: number) => ({ lat, lng: lon })),
+    latLngBounds: vi.fn((x: unknown) => x),
+    polyline: vi.fn((latlngs: unknown, opts: { dashArray?: string }) => {
+      const rec: Line = { latlngs, opts };
+      const pl = {
+        bindTooltip: (text: string) => {
+          rec.tooltip = text;
+          return pl;
+        },
+        addTo: () => {
+          drawn.lines.push(rec);
+          return pl;
+        },
+      };
+      return pl;
+    }),
+    marker: vi.fn((_latlng: unknown, opts: { title: string }) => {
+      const m = {
+        on: () => m,
+        addTo: () => {
+          drawn.markers.push({ title: opts.title });
+          return m;
+        },
+        setIcon: vi.fn(),
+        setZIndexOffset: vi.fn(),
+        getLatLng: () => ({ lat: 0, lng: 0 }),
+      };
+      return m;
+    }),
+  };
+  return { api, drawn, map, mapHandlers };
+});
+
+vi.mock("leaflet", () => ({ ...leaflet.api, default: leaflet.api }));
+vi.mock("leaflet/dist/leaflet.css", () => ({}));
+
+const OK = okFixture as unknown as PlanPayload;
+
+const ORIGINS = [
+  {
+    id: "ORG-0001",
+    label: "道の駅象潟「ねむの丘」",
+    lat: 39.220182,
+    lon: 139.900623,
+    kind: "michinoeki",
+  },
+  {
+    id: "ORG-0002",
+    label: "道の駅鳥海「ふらっと」",
+    lat: 39.0,
+    lon: 139.86,
+    kind: "michinoeki",
+  },
+];
+const LEGS: RoutePayload = {
+  legs: [
+    {
+      from_no: 0,
+      to_no: 1,
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [139.9, 39.2],
+          [139.88, 39.07],
+        ],
+      },
+      distance_m: 15000,
+      duration_s: 900,
+    },
+    {
+      from_no: 1,
+      to_no: 2,
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [139.88, 39.07],
+          [139.95, 39.16],
+        ],
+      },
+      distance_m: 12000,
+      duration_s: 640,
+    },
+  ],
+  origin: { lat: 39.2, lon: 139.9 },
+  error: null,
+};
+
+function controls(plan: PlanPayload): PlanControls {
+  return {
+    plan,
+    busy: false,
+    error: null,
+    canUndo: false,
+    onAction: vi.fn(),
+    onUndo: vi.fn(),
+  };
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/** /route/origins と POST /route に答える fetch。POST の本文を記録する。 */
+function stubFetch(route: RoutePayload = LEGS) {
+  const posts: unknown[] = [];
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/route/origins")) return jsonResponse(ORIGINS);
+    if (url.endsWith("/route") && init?.method === "POST") {
+      posts.push(JSON.parse(String(init.body)));
+      return jsonResponse(route);
+    }
+    return jsonResponse({ detail: "not found" }, 404);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return { fetchMock, posts };
+}
+
+function setGeolocation(geo: unknown, secure = true) {
+  Object.defineProperty(window, "isSecureContext", { value: secure, configurable: true });
+  Object.defineProperty(navigator, "geolocation", { value: geo, configurable: true });
+}
+
+const straightLines = () => leaflet.drawn.lines.filter((l) => l.opts.dashArray);
+const routeLines = () => leaflet.drawn.lines.filter((l) => !l.opts.dashArray);
+
+beforeEach(() => {
+  leaflet.drawn.lines = [];
+  leaflet.drawn.markers = [];
+  leaflet.mapHandlers.clear();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  setGeolocation(undefined, false);
+  setCurrentLang("ja");
+});
+
+// 設計書 2026-10-20 §5：表示中の線・ラベル・失敗時の補完を実際のパネルで確かめる。
+it.each(["ja", "en"] as const)("%s：徒歩ラベルと長距離の注記は1行", async (lang) => {
+  setCurrentLang(lang);
+  const route: RoutePayload = {
+    ...LEGS,
+    origin: null,
+    warnings: ["walk_long"],
+    legs: [{ ...LEGS.legs[1], profile: "foot" }],
+  };
+  const { posts } = stubFetch(route);
+  const plan = structuredClone(OK);
+  plan.plan_state.conditions.has_car.value = false;
+  render(
+    <PlanPanel
+      controls={controls(plan)}
+      onClose={() => {}}
+      conversationId={5}
+      snapshotId={42}
+    />,
+  );
+  await waitFor(() => expect(routeLines()).toHaveLength(1));
+  expect(posts[0]).toMatchObject({ origin: null, profile: "foot", trigger: "auto" });
+  expect(routeLines()[0].tooltip).toBe(
+    lang === "ja" ? "徒歩 約11分" : "approx. 11 min on foot",
+  );
+  expect(
+    screen.getAllByText(
+      lang === "ja"
+        ? "徒歩では遠い区間があります（車の利用を想定した行程です）"
+        : "Some legs are long on foot; this plan assumes a car.",
+    ),
+  ).toHaveLength(1);
+});
+it("一部失敗は欠けた区間だけ点線", async () => {
+  // 既存2点に3点目を足し、片方だけ成功させる。
+  const { default: PlanMap } = await import("../src/app/components/PlanMap");
+  render(
+    <PlanMap
+      points={[
+        { no: 1, lat: 39.07, lon: 139.88, title: "a", label: "a" },
+        { no: 2, lat: 39.16, lon: 139.95, title: "b", label: "b" },
+        { no: 3, lat: 39.2, lon: 140, title: "c", label: "c" },
+      ]}
+      legs={[LEGS.legs[1]]}
+    />,
+  );
+  await waitFor(() => expect(routeLines()).toHaveLength(1));
+  expect(straightLines()).toHaveLength(1);
+});
+it.each(["disabled", "failed"] as const)(
+  "%s：全区間が失敗しても点線と案内1行",
+  async (code) => {
+    stubFetch({ legs: [], origin: null, error: "fallback", error_code: code });
+    render(
+      <PlanPanel
+        controls={controls(OK)}
+        onClose={() => {}}
+        conversationId={5}
+        snapshotId={42}
+      />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      code === "disabled" ? "ルート検索は使えません" : "経路を取得できませんでした",
+    );
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(straightLines()).toHaveLength(1);
+    expect(routeLines()).toHaveLength(0);
+  },
+);
+
+it.each(["ja", "en"] as const)("%s：車の既存ラベルを保つ", async (lang) => {
+  setCurrentLang(lang);
+  stubFetch({ ...LEGS, origin: null, legs: [{ ...LEGS.legs[1], profile: "driving" }] });
+  render(
+    <PlanPanel
+      controls={controls(OK)}
+      onClose={() => {}}
+      conversationId={5}
+      snapshotId={42}
+    />,
+  );
+  await waitFor(() => expect(routeLines()).toHaveLength(1));
+  expect(routeLines()[0].tooltip).toBe(
+    lang === "ja" ? "車 約11分" : "approx. 11 min by car",
+  );
+  expect(
+    screen.getByRole("button", { name: lang === "ja" ? "車" : "Car" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+it("出発点つきの部分成功でも欠けた出発区間を点線で補う", async () => {
+  const { default: PlanMap } = await import("../src/app/components/PlanMap");
+  render(
+    <PlanMap
+      origin={{ lat: 39.2, lon: 139.9 }}
+      points={[
+        { no: 1, lat: 39.07, lon: 139.88, title: "a", label: "a" },
+        { no: 2, lat: 39.16, lon: 139.95, title: "b", label: "b" },
+      ]}
+      legs={[LEGS.legs[1]]}
+    />,
+  );
+  await waitFor(() => expect(routeLines()).toHaveLength(1));
+  expect(straightLines()).toHaveLength(1);
+  expect(straightLines()[0].latlngs).toEqual([
+    { lat: 39.2, lng: 139.9 },
+    { lat: 39.07, lng: 139.88 },
+  ]);
+});

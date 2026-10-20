@@ -24,6 +24,20 @@ export function RouteControls({ route }: { route: RouteSearch }) {
   const { busy } = route;
   return (
     <div className="route-controls" data-testid="route-controls">
+      {/* 設計書 2026-10-20 §5：手段を2択で示す。 */}
+      <div className="route-buttons">
+        {(["driving", "foot"] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            className="route-button"
+            aria-pressed={route.profile === mode}
+            onClick={() => route.setProfile(mode)}
+          >
+            {t(mode === "foot" ? "route.mode_walk" : "route.mode_car")}
+          </button>
+        ))}
+      </div>
       <span className="route-controls-label" aria-hidden>
         {t("route.title")}
       </span>
@@ -84,7 +98,10 @@ export function RouteControls({ route }: { route: RouteSearch }) {
         </div>
       )}
       {busy && (
-        <p className="route-line flex items-center gap-1.5 text-muted-foreground" role="status">
+        <p
+          className="route-line flex items-center gap-1.5 text-muted-foreground"
+          role="status"
+        >
           <Loader2 size={14} className="animate-spin" aria-hidden />
           {route.locating ? t("route.locating") : t("route.loading")}
         </p>
@@ -92,6 +109,11 @@ export function RouteControls({ route }: { route: RouteSearch }) {
       {route.picking && route.hint && (
         <p className="route-line route-hint" role="status">
           {route.hint}
+        </p>
+      )}
+      {route.warnings.includes("walk_long") && (
+        <p className="route-line" role="status">
+          {t("route.walk_long")}
         </p>
       )}
       {route.error && (
@@ -120,7 +142,9 @@ export function RouteNotes({ route }: { route: RouteSearch }) {
           <li key={`${l.from_no}-${l.to_no}`}>
             {stopName(l.from_no)} → {stopName(l.to_no)}{" "}
             <span className="text-foreground">
-              {t("route.leg_full", { min: Math.round(l.duration_s / 60) })}
+              {t(l.profile === "foot" ? "route.leg_label_walk" : "route.leg_full", {
+                min: Math.round(l.duration_s / 60),
+              })}
             </span>
           </li>
         ))}

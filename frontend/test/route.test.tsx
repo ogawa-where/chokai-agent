@@ -120,18 +120,22 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 /** /route/origins と POST /route に答える fetch。POST の本文を記録する。 */
-function stubFetch(route: RoutePayload = LEGS) {
-  const posts: unknown[] = [];
+function stubFetch(
+  route: RoutePayload = LEGS,
+  automatic: RoutePayload = { legs: [], origin: null, error: null },
+) {
+  const posts: Record<string, unknown>[] = [];
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith("/route/origins")) return jsonResponse(ORIGINS);
     if (url.endsWith("/route") && init?.method === "POST") {
-      posts.push(JSON.parse(String(init.body)));
-      return jsonResponse(route);
+      const body = JSON.parse(String(init.body));
+      posts.push(body);
+      return jsonResponse(body.trigger === "auto" ? automatic : route);
     }
     return jsonResponse({ detail: "not found" }, 404);
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, posts };
+  return { fetchMock, posts, userPosts: () => posts.filter((body) => body.trigger === "user") };
 }
 
 function setGeolocation(geo: unknown, secure = true) {
@@ -159,6 +163,8 @@ describe("lib/route", () => {
     const out = await postRoute(5, 42, { lat: 39.2, lon: 139.9 }, { mode: "station", ref: "ORG-0002" });
     expect(out.legs).toHaveLength(2);
     expect(posts[0]).toEqual({
+      profile: "driving",
+      trigger: "user",
       conversation_id: 5,
       snapshot_id: 42,
       origin: { lat: 39.2, lon: 139.9 },
@@ -174,6 +180,8 @@ describe("lib/route", () => {
     const { posts } = stubFetch();
     await postRoute(5, 42);
     expect(posts[0]).toEqual({
+      profile: "driving",
+      trigger: "user",
       conversation_id: 5,
       snapshot_id: 42,
       origin: null,
@@ -237,19 +245,22 @@ describe("PlanPanel の「ルートを出す」", () => {
 
   it("現在地が使えない → タップのモードに切り替えて案内、地図をタップしたらそこから道順", async () => {
     setGeolocation(undefined, true);
-    const { posts } = stubFetch();
-    render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
+    const { userPosts } = stubFetch(LEGS, { legs: [], origin: null, error: "自動検索は使えません" });
+    // 出発点→1→2 の成功応答に合わせ、全区間が取得できる2地点のプランを使う。
+    render(<PlanPanel controls={controls({ ...OK, slots: OK.slots.slice(0, 2) })} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await screen.findByTestId("plan-map");
     expect(straightLines()).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "現在地から" }));
     expect(await screen.findByText(TAP_MESSAGE)).toBeInTheDocument();
     expect(screen.getByTestId("plan-map")).toHaveClass("is-picking");
-    expect(posts).toHaveLength(0);
+    expect(userPosts()).toHaveLength(0);
 
     act(() => leaflet.mapHandlers.get("click")!({ latlng: { lat: 39.2, lng: 139.9 } }));
-    await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toEqual({
+    await waitFor(() => expect(userPosts()).toHaveLength(1));
+    expect(userPosts()[0]).toEqual({
+      profile: "driving",
+      trigger: "user",
       conversation_id: 5,
       snapshot_id: 42,
       origin: { lat: 39.2, lon: 139.9 },
@@ -303,11 +314,11 @@ describe("PlanPanel の「ルートを出す」", () => {
     setGeolocation({
       getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: 39.21, longitude: 139.9 } }),
     });
-    const { posts } = stubFetch();
+    const { userPosts } = stubFetch();
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     fireEvent.click(screen.getByRole("button", { name: "現在地から" }));
-    await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toMatchObject({ origin: { lat: 39.21, lon: 139.9 }, origin_mode: "here", origin_ref: null });
+    await waitFor(() => expect(userPosts()).toHaveLength(1));
+    expect(userPosts()[0]).toMatchObject({ origin: { lat: 39.21, lon: 139.9 }, origin_mode: "here", origin_ref: null });
   });
 
   it("「地図をタップして選ぶ」はそのままタップのモード", async () => {
@@ -320,12 +331,12 @@ describe("PlanPanel の「ルートを出す」", () => {
   });
 
   it("サーバの error（区間なし）はその文を出し、線は直線のまま", async () => {
-    const { posts } = stubFetch({ legs: [], origin: null, error: "ルート検索は使えません" });
+    const { userPosts } = stubFetch({ legs: [], origin: null, error: "ルート検索は使えません" });
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await screen.findByTestId("plan-map");
     fireEvent.click(screen.getByRole("button", { name: "地図をタップして選ぶ" }));
     act(() => leaflet.mapHandlers.get("click")!({ latlng: { lat: 39.2, lng: 139.9 } }));
-    await waitFor(() => expect(posts).toHaveLength(1));
+    await waitFor(() => expect(userPosts()).toHaveLength(1));
     expect(await screen.findByText("ルート検索は使えません")).toBeInTheDocument();
     expect(screen.queryByText("経路を取得できませんでした")).toBeNull();
     expect(straightLines()).toHaveLength(1);
@@ -333,7 +344,12 @@ describe("PlanPanel の「ルートを出す」", () => {
   });
 
   it("通信が失敗したら「経路を取得できませんでした」、線は直線のまま", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ detail: "x" }, 502)));
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.body && JSON.parse(String(init.body)).trigger === "auto") {
+        return jsonResponse({ legs: [], origin: null, error: "自動検索は使えません" });
+      }
+      return jsonResponse({ detail: "x" }, 502);
+    }));
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await screen.findByTestId("plan-map");
     fireEvent.click(screen.getByRole("button", { name: "地図をタップして選ぶ" }));
@@ -344,7 +360,7 @@ describe("PlanPanel の「ルートを出す」", () => {
   });
 
   it("道の駅から: 開いただけでは送らない。先頭（道の駅象潟）が選ばれ、「この道の駅から出す」で送る", async () => {
-    const { posts } = stubFetch();
+    const { userPosts } = stubFetch();
     render(
       <PlanPanel controls={controls(OK)} onClose={() => {}} readOnly conversationId={5} snapshotId={42} />,
     );
@@ -357,10 +373,12 @@ describe("PlanPanel の「ルートを出す」", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(posts).toHaveLength(0);
+    expect(userPosts()).toHaveLength(0);
     fireEvent.click(confirm);
-    await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toEqual({
+    await waitFor(() => expect(userPosts()).toHaveLength(1));
+    expect(userPosts()[0]).toEqual({
+      profile: "driving",
+      trigger: "user",
       conversation_id: 5,
       snapshot_id: 42,
       origin: { lat: 39.220182, lon: 139.900623 },
@@ -371,16 +389,16 @@ describe("PlanPanel の「ルートを出す」", () => {
   });
 
   it("道の駅から: 選び直しても送らず、確かめてから選んだ候補で送る", async () => {
-    const { posts } = stubFetch();
+    const { userPosts } = stubFetch();
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     fireEvent.click(screen.getByRole("button", { name: "道の駅から" }));
     const select = (await screen.findByLabelText("出発点")) as HTMLSelectElement;
     fireEvent.change(select, { target: { value: "ORG-0002" } });
     expect(select.value).toBe("ORG-0002");
-    expect(posts).toHaveLength(0);
+    expect(userPosts()).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "この道の駅から出す" }));
-    await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toMatchObject({
+    await waitFor(() => expect(userPosts()).toHaveLength(1));
+    expect(userPosts()[0]).toMatchObject({
       origin: { lat: 39.0, lon: 139.86 },
       origin_mode: "station",
       origin_ref: "ORG-0002",
@@ -389,12 +407,12 @@ describe("PlanPanel の「ルートを出す」", () => {
 
   it("出発点が道路から遠い（サーバの error）はその文を出し、線は直線のまま", async () => {
     const far = "出発点が道路から離れすぎています。道路の近くを選んでください";
-    const { posts } = stubFetch({ legs: [], origin: { lat: 39.1, lon: 139.5 }, error: far, error_code: "origin_far" });
+    const { userPosts } = stubFetch({ legs: [], origin: { lat: 39.1, lon: 139.5 }, error: far, error_code: "origin_far" });
     render(<PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await screen.findByTestId("plan-map");
     fireEvent.click(screen.getByRole("button", { name: "地図をタップして選ぶ" }));
     act(() => leaflet.mapHandlers.get("click")!({ latlng: { lat: 39.1, lng: 139.5 } }));
-    await waitFor(() => expect(posts).toHaveLength(1));
+    await waitFor(() => expect(userPosts()).toHaveLength(1));
     expect(await screen.findByText(far)).toBeInTheDocument();
     expect(routeLines()).toHaveLength(0);
     expect(straightLines()).toHaveLength(1);

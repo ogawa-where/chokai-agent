@@ -222,11 +222,14 @@ export default function PlanMap({
 
   // ピンと線（点が変わったときだけ作り直す）。
   const legsKey = (legs ?? [])
-    .map((l) => `${l.from_no}>${l.to_no}:${l.duration_s}:${l.geometry.coordinates.length}`)
+    .map(
+      (l) => `${l.from_no}>${l.to_no}:${l.duration_s}:${l.geometry.coordinates.length}`,
+    )
     .join("|");
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
   const key =
-    points.map((p) => `${p.no}:${p.lat},${p.lon}`).join("|") + `#${legsKey}#${originKey}#${lang}`;
+    points.map((p) => `${p.no}:${p.lat},${p.lon}`).join("|") +
+    `#${legsKey}#${originKey}#${lang}`;
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
@@ -251,12 +254,17 @@ export default function PlanMap({
       const pl = L.polyline(line, ROUTE_STYLE)
         // 区間ラベル（§6.3）。スマホの幅で重ならないよう地図の上は「車 約◯分」だけにし、
         // 「（渋滞・規制は含みません）」を添えた全文は地図の下の区間の一覧に出す（RouteNotes）。
-        .bindTooltip(t("route.leg_label", { min: Math.round(leg.duration_s / 60) }), {
-          permanent: true,
-          direction: "center",
-          className: "route-label",
-          interactive: false,
-        })
+        .bindTooltip(
+          t(leg.profile === "foot" ? "route.leg_label_walk" : "route.leg_label", {
+            min: Math.round(leg.duration_s / 60),
+          }),
+          {
+            permanent: true,
+            direction: "center",
+            className: "route-label",
+            interactive: false,
+          },
+        )
         .addTo(layer);
       legLinesRef.current.push({ line: pl, bounds: L.latLngBounds(line) });
       for (const [lat, lon] of line) bounds.push(L.latLng(lat, lon));
@@ -271,14 +279,30 @@ export default function PlanMap({
       }).addTo(layer);
       bounds.push(L.latLng(origin.lat, origin.lon));
     }
-    if (latlngs.length > 1 && routeLegs.length === 0) {
-      L.polyline(latlngs, {
-        color: "#3d3d3a",
-        weight: 2,
-        opacity: 0.7,
-        dashArray: "6 6",
-        interactive: false,
-      }).addTo(layer);
+    // 設計書 2026-10-20 §5：取れない区間だけ点線で補い、順路を途切れさせない。
+    const stops = origin ? [{ no: 0, ...origin }, ...ordered] : ordered;
+    const style = {
+      color: "#3d3d3a",
+      weight: 2,
+      opacity: 0.7,
+      dashArray: "6 6",
+      interactive: false,
+    };
+    if (routeLegs.length === 0 && stops.length > 1) {
+      L.polyline(
+        stops.map((p) => L.latLng(p.lat, p.lon)),
+        style,
+      ).addTo(layer);
+    } else {
+      for (let i = 1; i < stops.length; i++) {
+        const a = stops[i - 1],
+          b = stops[i];
+        if (!routeLegs.some((l) => l.from_no === a.no && l.to_no === b.no)) {
+          L.polyline([L.latLng(a.lat, a.lon), L.latLng(b.lat, b.lon)], style).addTo(
+            layer,
+          );
+        }
+      }
     }
     for (const g of groupPoints(ordered)) {
       const name = `${g.nos.join(t("sep"))} ${g.titles.join(" / ")}`;

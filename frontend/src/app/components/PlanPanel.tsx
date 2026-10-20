@@ -1185,7 +1185,7 @@ export function PlanPanel({
   useLang();
   const { plan, busy } = controls;
   const link = useCardMapLink();
-  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError);
+  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError, plan.plan_state.conditions.has_car.value !== false);
   return (
     <aside
       aria-label={t("plan.title")}
@@ -1267,7 +1267,7 @@ export function PlanOverlay({
   const { plan, busy } = controls;
   const [tab, setTab] = useState<"list" | "map">("list");
   const link = useCardMapLink();
-  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError);
+  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError, plan.plan_state.conditions.has_car.value !== false);
   const backRef = useRef<HTMLButtonElement>(null);
   const tabsId = useId();
 
