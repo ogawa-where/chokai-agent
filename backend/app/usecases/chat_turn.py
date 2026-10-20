@@ -918,7 +918,7 @@ def _event(name: str, model: Any) -> dict:
     return {"event": name, "data": model.model_dump(exclude_none=True)}
 
 
-def _tool_start_event(run_id: str, tool: str, args: Any) -> ToolStartEvent:
+def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = False) -> ToolStartEvent:
     args = args if isinstance(args, dict) else {}
     queries = args.get("queries")
     pattern = args.get("pattern")
@@ -938,6 +938,7 @@ def _tool_start_event(run_id: str, tool: str, args: Any) -> ToolStartEvent:
         label=label,
         queries=[str(q) for q in queries] if queries else None,
         pattern=str(pattern) if pattern else None,
+        presearch=presearch,
     )
 
 
@@ -1323,7 +1324,10 @@ async def stream_chat_turn(
                     plan_mode = True
                 yield _event(
                     "tool_start",
-                    _tool_start_event(run_id, event["name"], event["data"].get("input")),
+                    _tool_start_event(
+                        run_id, event["name"], event["data"].get("input"),
+                        presearch=(event.get("metadata") or {}).get("langgraph_node") == "presearch",
+                    ),
                 )
 
             elif kind == "on_tool_end":

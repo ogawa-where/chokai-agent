@@ -7,7 +7,7 @@
 //
 // ツール名→日本語ラベルの変換はここ（フロント）で行う。バックエンドが送るのは
 // name と引数という事実だけ、表示文言は UI の関心事（06編 F6）。
-// 英語（計画6 Task 5）: 見出し・件数は lib/i18n の辞書。描き直しは ToolTrace の useLang で受ける。
+// 英語（計画6 Task 5）: 見出し・結果は lib/i18n の辞書。描き直しは ToolTrace の useLang で受ける。
 import type { ToolEndPayload, ToolStartPayload } from "../lib/chat-stream";
 import { t, useLang } from "../lib/i18n";
 
@@ -28,12 +28,14 @@ function describeEntry(entry: ToolTraceEntry): { icon: string; text: string } {
   if (entry.tool === "search_knowledge") {
     const queries = entry.queries?.filter(Boolean) ?? [];
     const label = queries.length > 0 ? queries.join(" / ") : stripLabel(entry.label);
-    return { icon: "🔍", text: t("trace.search", { q: label }) };
+    return { icon: "🔍", text: t(entry.status === "done" ? "trace.search.done" : entry.presearch ? "trace.search.presearch" : "trace.search.running", { q: label }) };
   }
   if (entry.tool === "grep_knowledge") {
     const pattern = entry.pattern || stripLabel(entry.label);
-    return { icon: "📖", text: t("trace.grep", { q: pattern }) };
+    return { icon: "📖", text: t(entry.status === "done" ? "trace.grep.done" : "trace.grep.running", { q: pattern }) };
   }
+  if (entry.tool === "_compose") return { icon: "✍", text: t(entry.status === "done" ? "trace.compose.done" : "trace.compose.running") };
+  if (entry.tool === "_revise") return { icon: "✎", text: t("trace.revise") };
   return { icon: "🛠", text: entry.label || t("trace.other") };
 }
 
@@ -43,17 +45,14 @@ function stripLabel(label: string): string {
   return i >= 0 ? label.slice(i + 2) : label;
 }
 
-/** 結果要約（右端の小さな注記）。件数だけを出し、生の検索結果は見せない。 */
-function summarizeResult(entry: ToolTraceEntry): string | null {
+/** Outcome text deliberately excludes hit counts. */
+function summarizeResult(entry: ToolTraceEntry, hasNextTool: boolean): string | null {
   const r = entry.result;
   if (!r) return null;
-  if (r.no_hit) return t("trace.no_hit");
-  const count =
-    entry.tool === "grep_knowledge" ? (r.total_matches ?? r.hit_count) : r.hit_count;
-  return t("trace.count", { n: count });
+  return r.no_hit ? t(hasNextTool ? "trace.retry" : "trace.no_hit") : t("trace.found");
 }
 
-/** grep のエイリアス展開（例: 別称「滝ノ小屋」→「滝の小屋」で再検索）。 */
+/** grep の別称展開の理由を説明する。 */
 function expansionNote(entry: ToolTraceEntry): string | null {
   const expanded = entry.result?.expanded_from;
   if (!expanded) return null;
@@ -63,9 +62,9 @@ function expansionNote(entry: ToolTraceEntry): string | null {
   return t("trace.alias", { from, to });
 }
 
-function ToolTraceRow({ entry }: { entry: ToolTraceEntry }) {
+function ToolTraceRow({ entry, hasNextTool }: { entry: ToolTraceEntry; hasNextTool: boolean }) {
   const { icon, text } = describeEntry(entry);
-  const result = summarizeResult(entry);
+  const result = summarizeResult(entry, hasNextTool);
   const note = expansionNote(entry);
   return (
     <li
@@ -96,8 +95,8 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
 
   const rows = (
     <ul className="flex flex-col">
-      {entries.map((entry) => (
-        <ToolTraceRow key={entry.id} entry={entry} />
+      {entries.map((entry, index) => (
+        <ToolTraceRow key={entry.id} entry={entry} hasNextTool={entries.slice(index + 1).some((next) => !next.tool.startsWith("_"))} />
       ))}
     </ul>
   );
@@ -116,7 +115,7 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   return (
     <details data-testid="chat-tool-trace" className={className} style={style}>
       <summary className="cursor-pointer select-none">
-        {t("trace.summary", { n: entries.length })}
+        {t("trace.summary")}
       </summary>
       <div className="mt-1">{rows}</div>
     </details>

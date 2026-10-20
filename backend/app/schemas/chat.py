@@ -62,6 +62,9 @@ class ToolStartEvent(BaseModel):
     label: str
     queries: list[str] | None = None
     pattern: str | None = None
+    # 場所の書かれていない質問で、LLM より先にコードが候補の場所ごとに検索した（placeless.py）。画面はこれを
+    # 「場所が書かれていないので、候補の場所ごとに探しています」と出す（2026-10-20、足すだけ）
+    presearch: bool = False
 
 
 class ToolEndEvent(BaseModel):

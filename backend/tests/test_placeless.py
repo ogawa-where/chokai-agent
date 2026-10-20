@@ -151,6 +151,7 @@ async def test_placeless_candidates_are_searched_by_code_in_one_tool_result(stor
     hint = placeless_hint("トイレはどこにありますか", [])
     starts, ends = only(events, "tool_start"), only(events, "tool_end")
     assert len(starts) == 1 and starts[0]["tool"] == "search_knowledge"
+    assert starts[0]["presearch"] is True  # 画面が「場所が書かれていないので…」と出すための印
     assert starts[0]["queries"] == hint.queries() and len(hint.queries()) >= 2
     assert len(ends) == 1 and ends[0]["docs"] == ["04_主要景勝地.md"]
     # クエリは融合せず1本ずつ別に検索した

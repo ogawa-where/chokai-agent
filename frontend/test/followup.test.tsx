@@ -376,10 +376,11 @@ describe("会話の画面と answer_replace", () => {
     expect(msg).toHaveTextContent("獅子ヶ鼻湿原の車椅子での利用は、現地にご確認ください。");
     expect(msg).not.toHaveTextContent("回れます");
     expect(msg).not.toHaveTextContent("後から来た");
-    expect(screen.getByTestId("chat-revised-note")).toHaveTextContent(
-      "表現を確認して一部を直しました",
+    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(
+      "ナレッジと突き合わせて言い直しました",
     );
-    expect(screen.getAllByTestId("chat-citation")).toHaveLength(1);
+    expect(screen.queryByTestId("chat-citation")).toBeNull();
+    expect(document.querySelector('[data-tool="_revise"]')).toHaveAttribute("data-status", "done");
   });
 
   it("流している途中に届いたら、表示中のバブルの中身をその場で替える", async () => {
@@ -405,7 +406,7 @@ describe("会話の画面と answer_replace", () => {
     expect(await screen.findByTestId("chat-message-assistant")).toHaveTextContent(
       "直した本文です。",
     );
-    expect(screen.getByTestId("chat-revised-note")).toBeInTheDocument();
+    expect(screen.getByTestId("chat-tool-trace")).toBeInTheDocument();
   });
 
   it("注意の書き足しだけなら差し替えても「直しました」は出さない", async () => {
@@ -417,7 +418,7 @@ describe("会話の画面と answer_replace", () => {
       "質問",
     );
     expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("【注意】クマの出没期です。");
-    expect(screen.queryByTestId("chat-revised-note")).toBeNull();
+    expect(document.querySelector('[data-tool="_revise"]')).toBeNull();
   });
 
   it("届かなければ何も変えない（注記も出さない）", async () => {
@@ -425,7 +426,7 @@ describe("会話の画面と answer_replace", () => {
     expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent(
       "そのままの本文です。",
     );
-    expect(screen.queryByTestId("chat-revised-note")).toBeNull();
+    expect(document.querySelector('[data-tool="_revise"]')).toBeNull();
   });
 });
 
