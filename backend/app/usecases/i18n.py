@@ -630,7 +630,7 @@ T.update(_kv({
     "decision.pinned": ("固定した体験のある{area}で組みました", "Built the plan in {area}, where the pinned experience is located"),
     "decision.other_area": ("{excluded}を除いて{area}で組みました", "Excluded {excluded} and built the plan in {area}"),
     "decision.no_area": ("この条件で組める地域が見つかりませんでした", "No area could accommodate a plan under these conditions"),
-    "decision.excluded": ("入れなかった体験 {count} 件。主な理由：{reasons}", "{count} experiences excluded. Main reasons: {reasons}"),
+    "decision.excluded": ("入れなかった体験の主な理由：{reasons}", "Main reasons some experiences were left out: {reasons}"),
     "decision.placed": ("{count} 件を {start}〜{end} に並べました{lunch}", "Arranged {count} experiences from {start} to {end}{lunch}"),
     "decision.lunch": ("。昼食を {time} に入れました", "; lunch at {time}"),
     "decision.none": ("この条件で組める体験が見つかりませんでした", "No experiences could be placed under these conditions"),

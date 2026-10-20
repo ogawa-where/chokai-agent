@@ -133,7 +133,7 @@ def test_excluded_reasons_keep_order_and_deduplicate():
     result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), excluded,
                               render.build_slots(res, ctx))
     text = next(d.text for d in result if d.key == 'excluded')
-    assert text == '入れなかった体験 4 件。主な理由：first／second'
+    assert text == '入れなかった体験の主な理由：first／second'
 
 
 @pytest.mark.parametrize('lang,expected', [
@@ -195,8 +195,8 @@ def test_exclusion_total_before_display_limit(lang, limit):
     assert len(excluded) == min(expected_count, 5)
     result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), excluded, slots, lang)
     reasons = ('／' if lang == 'ja' else '; ').join(list(dict.fromkeys(e.reason.text for e in excluded))[:2])
-    expected = (f'入れなかった体験 {expected_count} 件。主な理由：{reasons}' if lang == 'ja'
-                else f'{expected_count} experiences excluded. Main reasons: {reasons}')
+    expected = (f'入れなかった体験の主な理由：{reasons}' if lang == 'ja'
+                else f'Main reasons some experiences were left out: {reasons}')
     assert next(d.text for d in result if d.key == 'excluded') == expected
 
 

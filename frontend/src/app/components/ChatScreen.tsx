@@ -330,6 +330,7 @@ export function ChatScreen({
     revisedNoteRef.current = true;
     finalizingRef.current = false;
     let pendingDecisions: ToolTraceEntry["decisions"];
+    let pendingPlanStatus: ToolTraceEntry["planStatus"];
     const controller = new AbortController();
     abortRef.current = controller;
     try {
@@ -346,11 +347,12 @@ export function ChatScreen({
             const planEntry = [...toolTraceRef.current].reverse().find((entry) => entry.tool === "plan_day");
             if (planEntry) {
               toolTraceRef.current = toolTraceRef.current.map((entry) =>
-                entry.id === planEntry.id ? { ...entry, decisions } : entry,
+                entry.id === planEntry.id ? { ...entry, decisions, planStatus: payload.status } : entry,
               );
               setToolTrace(toolTraceRef.current);
             } else {
               pendingDecisions = decisions;
+              pendingPlanStatus = payload.status;
             }
             planner.receive(payload);
             planThisTurnRef.current = true;
@@ -386,17 +388,28 @@ export function ChatScreen({
             // 次の本文で末尾に足し直す（行を時間の順に保つ。実機 2026-10-20）。
             toolTraceRef.current = [
               ...toolTraceRef.current.filter((entry) => entry.tool !== "_compose"),
-              { ...payload, status: "running", ...(payload.tool === "plan_day" ? { decisions: pendingDecisions } : {}) },
+              {
+                ...payload,
+                status: "running",
+                ...(payload.tool === "plan_day"
+                  ? { decisions: pendingDecisions, planStatus: pendingPlanStatus }
+                  : {}),
+              },
             ];
-            if (payload.tool === "plan_day") pendingDecisions = undefined;
+            if (payload.tool === "plan_day") {
+              pendingDecisions = undefined;
+              pendingPlanStatus = undefined;
+            }
             setToolTrace(toolTraceRef.current);
           },
           onToolEnd: (payload) => {
             if (payload.tool === "plan_day" && pendingDecisions && !toolTraceRef.current.some((entry) => entry.id === payload.id)) {
               toolTraceRef.current = [...toolTraceRef.current, {
                 id: payload.id, tool: payload.tool, label: "", status: "running", decisions: pendingDecisions,
+                planStatus: pendingPlanStatus,
               }];
               pendingDecisions = undefined;
+              pendingPlanStatus = undefined;
             }
             toolTraceRef.current = toolTraceRef.current.map((entry) =>
               entry.id === payload.id

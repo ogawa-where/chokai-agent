@@ -17,6 +17,8 @@ export interface ToolTraceEntry extends ToolStartPayload {
   /** tool_end の要約（04編 §4.5-3）。running のあいだは未定義。 */
   result?: ToolEndPayload;
   decisions?: Decision[];
+  /** plan_day の結果の状態（聞き返しなら、組めなかったのではなく聞いたと出す）。 */
+  planStatus?: "ok" | "need_date" | "need_time" | "day_over";
 }
 
 interface ToolTraceProps {
@@ -41,7 +43,13 @@ function describeEntry(entry: ToolTraceEntry, planOnly = false): { icon: string;
         : "trace.search.running";
     return { icon: "🔍", text: t(key, { q: label }) };
   }
-  if (entry.tool === "plan_day") return { icon: "🗓", text: t(done ? "trace.plan.done" : "trace.plan.running") };
+  if (entry.tool === "plan_day") {
+    const ask = entry.planStatus && entry.planStatus !== "ok" ? entry.planStatus : null;
+    return {
+      icon: "🗓",
+      text: t(!done ? "trace.plan.running" : ask ? `trace.plan.${ask}` : "trace.plan.done"),
+    };
+  }
   if (entry.tool === "scope_note") return { icon: "📚", text: t(done ? "trace.scope.done" : "trace.scope.running") };
   if (entry.tool === "_compose" && planOnly)
     return { icon: "✍", text: t(done ? "trace.compose_plan.done" : "trace.compose_plan.running") };
@@ -65,7 +73,8 @@ function summarizeResult(entry: ToolTraceEntry, hasNextTool: boolean): string | 
   const r = entry.result;
   if (!r) return null;
   // プランは「見つかりました」ではない。組めなかったときだけ一言
-  if (entry.tool === "plan_day") return r.no_hit ? t("trace.plan.none") : null;
+  if (entry.tool === "plan_day")
+    return r.no_hit && (!entry.planStatus || entry.planStatus === "ok") ? t("trace.plan.none") : null;
   if (entry.tool === "scope_note") return null;
   return r.no_hit ? t(hasNextTool ? "trace.retry" : "trace.no_hit") : t("trace.found");
 }
@@ -167,7 +176,7 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   return (
     <details data-testid="chat-tool-trace" className={className} style={style}>
       <summary className="cursor-pointer select-none">
-        {t(entries.some((entry) => entry.tool === "plan_day") ? "trace.summary_plan" : "trace.summary")}
+        {t(entries.some((entry) => entry.tool === "plan_day" && entry.decisions?.length) ? "trace.summary_plan" : "trace.summary")}
       </summary>
       <div className="mt-1">{rows}</div>
     </details>
