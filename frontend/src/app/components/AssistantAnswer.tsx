@@ -1,22 +1,9 @@
-import { t, useLang } from "../lib/i18n";
 import { splitInlineSources } from "../lib/sources";
 import { Md } from "./Md";
 
+// 本文中の「（出典: …）」は表示から取り除く。出典は吹き出しの下の折りたたみ（Citations）だけに出す
+// （利用者の指示 2026-10-20：文末にまとめた一覧も重複になるので出さない。保存する本文・照合は不変）。
 export function AssistantAnswer({ children }: { children: string }) {
-  useLang();
-  const { body, sources } = splitInlineSources(children);
-  return <>
-    <Md>{body}</Md>
-    {sources.length > 0 && (
-      <div data-testid="chat-end-sources" className="mt-2 text-muted-foreground" style={{ fontSize: "13px", lineHeight: 1.6 }}>
-        <div>{t("cite.end_title")}</div>
-        <ul>
-          {sources.map((source) => <li key={source} className="break-words">
-            {source.replace(/^(\d+)編 ([^>]*)(.*)$/, (_, no: string, name: string, rest: string) =>
-              t("cite.doc", { no, name: name.trimEnd() }) + (rest ? ` ${rest}` : ""))}
-          </li>)}
-        </ul>
-      </div>
-    )}
-  </>;
+  const { body } = splitInlineSources(children);
+  return <Md>{body}</Md>;
 }

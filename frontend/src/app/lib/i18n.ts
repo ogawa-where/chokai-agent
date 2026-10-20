@@ -220,7 +220,6 @@ const DICT = {
     en: "Searched again as \"{to}\" (alias of \"{from}\")",
   },
   "trace.summary": { ja: "{n}回調べました", en: "Lookups: {n}" },
-  "cite.end_title": { ja: "出典", en: "Sources" },
   "cite.summary": { ja: "出典 {n}件", en: "Sources ({n})" },
   "cite.doc": { ja: "{no}編 {name}", en: "Part {no} {name}" },
 
