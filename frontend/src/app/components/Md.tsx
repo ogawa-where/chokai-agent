@@ -15,6 +15,19 @@ interface MdProps {
   children: string;
 }
 
+// CommonMark の強調は「**」の両隣の文字で開閉を決めるため、全角の括弧や句読点に接した「**」は
+// 太字にならず記号のまま残る（例「…指定）**です」。実機 2026-10-21）。日本語の約物に接した「**」の内側に
+// ゼロ幅スペース（U+200B。空白でも約物でもない）を挟んで、開閉が成り立つようにする。表示には出ない。
+const CJK_PUNCT = "）」』】》〕｝。、・：；！？（「『【《〔｛";
+export function cjkSafeEmphasis(text: string): string {
+  const cls = `[${CJK_PUNCT.replace(/[\]^\\-]/g, "\\$&")}]`;
+  return text
+    // 閉じる「**」の直前が約物 → 約物と「**」の間にゼロ幅スペース
+    .replace(new RegExp(`(${cls})(\\*\\*|\\*)(?=[^\\s*])`, "g"), "$1\u200B$2")
+    // 開く「**」の直後が約物（直前は空白以外） → 「**」と約物の間にゼロ幅スペース
+    .replace(new RegExp(`(?<=[^\\s*])(\\*\\*|\\*)(${cls})`, "g"), "$1\u200B$2");
+}
+
 /** アシスタント発話の本文を Markdown として整形描画する。ユーザー発話には使わない。 */
 export function Md({ children }: MdProps): ReactNode {
   return (
@@ -38,7 +51,7 @@ export function Md({ children }: MdProps): ReactNode {
         ),
       }}
     >
-      {children}
+      {cjkSafeEmphasis(children)}
     </ReactMarkdown>
   );
 }

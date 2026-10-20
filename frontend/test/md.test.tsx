@@ -57,3 +57,16 @@ describe("Md", () => {
     expect(container.textContent).toContain("code");
   });
 });
+
+describe("全角の約物に接した強調（実機 2026-10-21）", () => {
+  it("「…）**です」のように閉じが約物の直後でも太字になり、** は残らない", () => {
+    render(<Md>{"正しくは**遊佐町指定天然記念物「丸池神社の池・社叢」（昭和56年8月1日指定）**です。"}</Md>);
+    expect(screen.getByText(/遊佐町指定天然記念物/).tagName).toBe("STRONG");
+    expect(document.body.textContent).not.toContain("**");
+  });
+  it("開きが約物の直前でも太字になる", () => {
+    render(<Md>{"指定は**「丸池様」**ではありません。"}</Md>);
+    expect(screen.getByText(/丸池様/).tagName).toBe("STRONG");
+    expect(document.body.textContent).not.toContain("**");
+  });
+});
