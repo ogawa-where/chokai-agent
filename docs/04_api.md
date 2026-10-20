@@ -23,7 +23,7 @@
 | `POST /conversations` | 新しい会話（title は利用者の言語で「新しい相談」／「New conversation」）を作る → 会話の詳細（下記） | routers/conversations.py |
 | `GET /conversations/latest` | 最新の会話の詳細。会話が無ければ 404 | routers/conversations.py |
 | `GET /conversations/{id}` | 会話の詳細。無い・他人の会話は 404 | routers/conversations.py |
-| `POST /conversations/{id}/cancel` | 答えの付いていない最後の user 発話を1件削除 → `{ "deleted": true }`。対象が無ければ `{ "deleted": false }`。ログイン必須、無い・他人の会話は404（計画13 G5） | routers/conversations.py |
+| `POST /conversations/{id}/cancel` | JSON body `{ "message_id": 123 }`（必須の整数）。指定の message がこの会話に属する最後の user 発話で、`meta.kind` が `plan_note` でなく、後続の assistant が無い場合だけ削除し `{ "deleted": true }`。対象が無い・条件を満たさない・削除済みなら `{ "deleted": false }`（冪等）。ログイン必須、無い・他人の会話は404（計画13 G5） | routers/conversations.py |
 | `POST /plans/saved` | プランの登録。`{conversation_id, snapshot_id}` → 201 `{id}`。同じ内容が登録済みなら 200 `{id, duplicate: true}`（§2.5） | routers/saved_plans.py |
 | `GET /plans/saved` | 本人の登録したプランの一覧（新しい順） | routers/saved_plans.py |
 | `GET /plans/saved/{id}` | 登録したプラン1件（登録時の payload のまま）。他人・無い id は 404 | routers/saved_plans.py |
@@ -84,7 +84,7 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
   - 状態: 会話の最新 snapshot の state を土台に、利用者の嗜好（会話をまたぐ）を上書きして作る。どちらも無ければ状態なし。
     会話に snapshot（表示中のプラン）があるとき、その要約（600字以内）をシステムプロンプトの末尾に足す。
     要約は最新 snapshot の payload から作る（天気の再取得で変わらない）。嗜好だけで snapshot が無い会話には足さない
-- 応答ヘッダ `X-Conversation-Id`: 作った（または続けた）会話の id。SSE のイベントは変えない
+- 応答ヘッダ `X-Conversation-Id`: 作った（または続けた）会話の id。最初の SSE `turn` イベントで、このターンの `user_message_id` も返す
 - 他人の会話・存在しない `conversation_id` は SSE を開く前に 404（応答ヘッダ `X-Error-Code: conversation_not_found`）
 - 上限: `message` は1〜2,000字。超過は 413。空文字・NUL は 422（スキーマ検証）。履歴はサーバ側で切る。
 - 同じ利用者の `/chat` が進行中なら 409（`detail: "chat_busy"`、`X-Error-Code: chat_busy`）。
@@ -103,7 +103,15 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 
 ### 2.2 レスポンス: `text/event-stream`
 
+ストリームの最初のイベントは必ず `turn`。`user_message_id` は、このターンの開始前に保存した user message の整数 ID。
+停止時はこの ID を `POST /conversations/{id}/cancel` の JSON body `message_id` に指定する（計画13 G5）。
+既存のイベントに足したもので、以後のイベントの意味は変わらない。中断（クライアント切断）のとき、そのターンでプランを保存済みなら
+assistant のメッセージ（受け取った本文か、コードの説明文。`meta.plan=true`・`cancelled=true`）を保存して閉じる。
+
 ```
+event: turn
+data: {"user_message_id": 123}
+
 event: tool_start
 data: {"id": "tc_1", "tool": "search_knowledge", "label": "ナレッジを検索中: 獅子ヶ鼻湿原 冬期の入域", "queries": ["..."], "presearch": false}
                        ← presearch: 場所の書かれていない質問で、LLM より先にコードが候補の場所ごとに検索したとき true（§4.5-2）
@@ -133,6 +141,7 @@ data: {"message": "AIサーバーに接続できませんでした。しばら�
 
 | イベント | 発生元（LangGraph astream_events との対応） | UI表示（FR-1.4） |
 |---|---|---|
+| `turn` | router（`prepare_turn` で user message を保存した後、他の全イベントより先に1回） | `user_message_id` を保持し、停止時の cancel body に使う |
 | `tool_start` | `on_tool_start` | 「🔍 ナレッジを探しています：…」の行（文言は frontend。`presearch` なら「場所が書かれていないので…」） |
 | `plan` | `on_tool_end`（`plan_day` のみ。`tool_end` の直前） | プランのカード・地図をクライアントが描く。状態（`plan_state`）はサーバが会話ごとに保存する（§2.1。クライアントは保存しない） |
 | `tool_end` | `on_tool_end` | バッジを完了状態に（`plan_day` は `hit_count`＝体験を置いた枠の数） |

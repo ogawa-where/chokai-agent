@@ -92,7 +92,10 @@ export function chatErrorText(code: string | null | undefined, serverText: strin
   return t(key as TKey);
 }
 
+export interface TurnPayload { user_message_id: number }
+
 export type ChatStreamEvent =
+  | ({ type: "turn" } & TurnPayload)
   | ({ type: "token" } & { text: string })
   | ({ type: "tool_start" } & ToolStartPayload)
   | ({ type: "tool_end" } & ToolEndPayload)
@@ -102,6 +105,9 @@ export type ChatStreamEvent =
   | ({ type: "error" } & ErrorPayload);
 
 export interface ChatStreamHandlers {
+  onTurn?: (payload: TurnPayload) => void;
+  /** Server persistence is complete, independently of typewriter animation. */
+  onDone?: (payload: DonePayload) => void;
   onToken?: (text: string) => void;
   onToolStart?: (payload: ToolStartPayload) => void;
   onToolEnd?: (payload: ToolEndPayload) => void;
@@ -204,7 +210,8 @@ export async function sendChatStream(
     const payload = JSON.parse(data) as Record<string, unknown>;
     // event: 行があればそれが正。無ければ data 側の type を見る（06編 §3.2 互換）。
     const type = name || (typeof payload.type === "string" ? payload.type : "");
-    if (type === "token") handlers.onToken?.(String(payload.text ?? ""));
+    if (type === "turn") handlers.onTurn?.(payload as unknown as TurnPayload);
+    else if (type === "token") handlers.onToken?.(String(payload.text ?? ""));
     else if (type === "tool_start")
       handlers.onToolStart?.(payload as unknown as ToolStartPayload);
     else if (type === "tool_end")
@@ -218,7 +225,10 @@ export async function sendChatStream(
           reasons: Array.isArray(payload.reasons) ? payload.reasons.map(String) : [],
         });
     }
-    else if (type === "done") donePayload = payload as unknown as DonePayload;
+    else if (type === "done") {
+      donePayload = payload as unknown as DonePayload;
+      handlers.onDone?.(donePayload);
+    }
     else if (type === "error")
       throw new ChatStreamError(
         chatErrorText(

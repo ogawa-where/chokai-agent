@@ -12,6 +12,8 @@ import logging
 from contextlib import aclosing
 from typing import AsyncIterator
 
+import anyio
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
@@ -21,7 +23,7 @@ from app.core.startup import get_repos
 from app.routers._deps import current_user, db_unavailable, utcnow
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
-from app.usecases import accounts, conversations
+from app.usecases import accounts, conversations, plan_day
 from app.usecases.chat_limit import ChatBusy, ChatCapacity, get_chat_limiter
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.plan_day import PlanTurn
@@ -36,7 +38,7 @@ SSE_HEADERS = {
     "X-Accel-Buffering": "no",
     "Connection": "keep-alive",
 }
-# サーバが作った（または続けた）会話の id を返すヘッダ（SSE のイベントは変えない）
+# サーバが作った（または続けた）会話の id を返すヘッダ。発話の id は最初の turn イベントで返す。
 CONVERSATION_HEADER = "X-Conversation-Id"
 # SSE を開く前のエラーの識別子（too_long・conversation_not_found）。detail の文は日本語のまま、画面は
 # この code から利用者の言語の文を選ぶ（最終レビュー I3・設計書 2026-10-17 §7.1）
@@ -64,6 +66,8 @@ class _TurnRecord:
         self.parts: list[str] = []
         self.replace_reasons: list[str] = []
         self.snapshot_id: int | None = None
+        self.payload: PlanPayload | None = None
+        self.answer_saved = False
         self.queries: dict[str, list[str]] = {}
         self.tools: list[dict] = []
 
@@ -92,6 +96,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -
     stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state,
                               plan_payload=prep.plan_payload, plan_turn=PlanTurn(lang=prep.lang))
     try:
+        yield format_sse({"event": "turn", "data": {"user_message_id": prep.user_message_id}})
         async with aclosing(stream):
             async for event in stream:
                 name, data = event["event"], event["data"]
@@ -102,6 +107,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -
                         # 同じ payload なので保存しない（snapshot を増やさない。設計書 2026-10-17 §5.3）
                         if conversations.should_record_plan(prep, payload):
                             snap = await conversations.record_plan(repos, prep, payload, trigger="chat")
+                            record.payload = payload
                             record.snapshot_id = snap.id  # payload.can_undo / snapshot_id は _save_snapshot が立てる
                         # 保存しないとき: payload は prep.plan_payload の写しで、最新の snapshot_id（prepare_turn が
                         # 入れる）と保存済みの can_undo をそのまま持つ。record.snapshot_id は None のまま
@@ -109,6 +115,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -
                         event = {**event, "data": data}
                     elif name == "done":
                         await conversations.record_answer(repos, prep, "".join(record.parts), record.meta(data))
+                        record.answer_saved = True
                 except Exception:  # noqa: BLE001 - 保存の失敗は既存の error イベントで返す
                     logger.exception("会話の保存に失敗したためターンを打ち切った")
                     yield format_sse({"event": "error",
@@ -117,11 +124,13 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings) -
                     return
                 record.observe(name, data)
                 yield format_sse(event)
-    except asyncio.CancelledError:  # クライアント切断（04編 §2.3）
-        logger.info("クライアント切断によりターンをキャンセルした")
-        raise
-    except GeneratorExit:
-        logger.info("クライアント切断によりストリームを閉じた")
+    except (asyncio.CancelledError, GeneratorExit):
+        if record.snapshot_id is not None and not record.answer_saved:
+            text = "".join(record.parts) or plan_day.plan_answer_text(record.payload, lang=prep.lang)
+            with anyio.CancelScope(shield=True):
+                await conversations.record_answer(
+                    repos, prep, text, {**record.meta({}), "plan": True,
+                                        "snapshot_id": record.snapshot_id, "cancelled": True})
         raise
 
 

@@ -71,7 +71,10 @@ def test_chat_streams_sse_with_required_headers(fake_turn, chat_client):
     assert int(res.headers["x-conversation-id"]) > 0
 
     events = parse_sse(res.text)
-    assert [name for name, _ in events] == ["tool_start", "tool_end", "token", "done"]
+    # 計画13 G5: 最初に turn（このターンの user message の id。停止時の cancel に使う）
+    assert [name for name, _ in events] == ["turn", "tool_start", "tool_end", "token", "done"]
+    assert int(events[0][1]["user_message_id"]) > 0
+    events = events[1:]  # 以降は従来の並び
     assert events[0][1]["queries"] == ["鳥海山の標高"]
     assert events[-1][1]["finish_reason"] == "stop"
 

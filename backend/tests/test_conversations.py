@@ -225,10 +225,10 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     assert res.status_code == 200
     events = parse_sse(res.text)
     # イベントはそのまま流す
-    assert [n for n, _ in events] == ["tool_start", "plan", "tool_end", "token", "token", "answer_replace", "done"]
+    assert [n for n, _ in events] == ["turn", "tool_start", "plan", "tool_end", "token", "token", "answer_replace", "done"]
     # 流す plan には書いた snapshot の id が載る（登録で使う：§5.1 C）。それ以外は usecase のまま
-    assert events[1][1] == {**payload.model_dump(mode="json"), "snapshot_id": events[1][1]["snapshot_id"]}
-    assert events[1][1]["snapshot_id"] is not None
+    assert events[2][1] == {**payload.model_dump(mode="json"), "snapshot_id": events[2][1]["snapshot_id"]}
+    assert events[2][1]["snapshot_id"] is not None
     conv_id = int(res.headers["x-conversation-id"])
 
     user_id = next(iter(repos._users))
@@ -282,7 +282,7 @@ def test_chat_error_event_saves_no_answer(client, repos, scripted):
     script.append([{"event": "token", "data": {"text": "途中"}},
                    {"event": "error", "data": {"message": "失敗", "recoverable": True}}])
     res = client.post("/chat", json={"message": "質問"})
-    assert [n for n, _ in parse_sse(res.text)] == ["token", "error"]
+    assert [n for n, _ in parse_sse(res.text)] == ["turn", "token", "error"]
     msgs = asyncio_run(repos.list_messages(int(res.headers["x-conversation-id"])))
     assert [m.role for m in msgs] == ["user"]
 
@@ -299,7 +299,7 @@ def test_chat_mid_stream_save_failure_is_an_error_event_and_saves_nothing(client
     res = client.post("/chat", json={"message": "10月18日に"})
     assert res.status_code == 200
     names = [n for n, _ in parse_sse(res.text)]
-    assert names == ["tool_start", "error"]
+    assert names == ["turn", "tool_start", "error"]
     conv_id = int(res.headers["x-conversation-id"])
     assert asyncio_run(repos.latest_snapshot(conv_id)) is None
     assert [m.role for m in asyncio_run(repos.list_messages(conv_id))] == ["user"]
@@ -883,3 +883,73 @@ async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
     assert await repos.get_preferences(user.id) == prefs
     assert repos._events == events
     assert [m for m in await repos.list_messages(conv.id) if m.meta.get("kind") == "plan_note"] == notes
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('ending', ['close', 'cancel'])
+@pytest.mark.parametrize('text', ['', 'partial answer'])
+async def test_cancelled_plan_stream_keeps_durable_anchor(repos, scripted, ending, text):
+    from app.core.settings import get_settings
+    from app.usecases.plan_day import plan_answer_text
+    user = await _user(repos)
+    prep = await conversations.prepare_turn(repos, user, None, 'plan', T0)
+    payload = _payload()
+
+    async def events(*args, **kwargs):
+        yield {'event': 'plan', 'data': payload.model_dump(mode='json')}
+        if text:
+            yield {'event': 'token', 'data': {'text': text}}
+        if ending == 'cancel':
+            raise asyncio.CancelledError
+
+    from unittest.mock import patch
+    with patch.object(chat_router, 'stream_chat_turn', events):
+        stream = chat_router._sse_stream(repos, prep, get_settings())
+        first = parse_sse(await anext(stream))
+        assert first == [('turn', {'user_message_id': prep.user_message_id})]
+        await anext(stream)  # snapshot saved and plan delivered
+        if text:
+            await anext(stream)
+        if ending == 'cancel':
+            with pytest.raises(asyncio.CancelledError):
+                await anext(stream)
+        else:
+            await stream.aclose()
+    messages = await repos.list_messages(prep.conversation.id)
+    anchor = messages[-1]
+    assert anchor.role == 'assistant'
+    assert anchor.content == (text or plan_answer_text(payload, lang=prep.lang))
+    assert anchor.meta['plan'] is True and anchor.meta['cancelled'] is True
+    assert anchor.meta['snapshot_id'] == (await repos.latest_snapshot(prep.conversation.id)).id
+
+
+@pytest.mark.asyncio
+async def test_closed_stream_without_plan_saves_no_answer(repos, scripted):
+    from app.core.settings import get_settings
+    user = await _user(repos)
+    prep = await conversations.prepare_turn(repos, user, None, 'hello', T0)
+    stream = chat_router._sse_stream(repos, prep, get_settings())
+    await anext(stream)
+    await anext(stream)
+    await stream.aclose()
+    assert [m.role for m in await repos.list_messages(prep.conversation.id)] == ['user']
+
+
+@pytest.mark.asyncio
+async def test_cancel_endpoint_targets_message_and_checks_ownership(repos):
+    from fastapi import HTTPException
+    from app.routers.conversations import cancel
+    from app.schemas.conversations import CancelRequest
+    user = await _user(repos)
+    conv = await repos.create_conversation(user.id, 'Trip')
+    other = await _user(repos, 'Other')
+    foreign = await repos.create_conversation(other.id, 'Other trip')
+    msg = await repos.add_message(conv.id, 'user', 'hello', {})
+    body = CancelRequest(message_id=msg.id)
+    with pytest.raises(HTTPException) as error:
+        await cancel(body, foreign.id, user)
+    assert error.value.status_code == 404
+    assert (await cancel(body, conv.id, user)).deleted is True
+    assert (await cancel(body, conv.id, user)).deleted is False
+    with pytest.raises(HTTPException) as error:
+        await cancel(body, 999999, user)
+    assert error.value.status_code == 404

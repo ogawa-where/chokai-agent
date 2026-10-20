@@ -90,9 +90,10 @@ def test_english_children_inferred_without_llm_age(text):
     assert plan(out.state, NOW, fair(DAY)).question.key == 'youngest'
 
 
-@pytest.mark.parametrize('text', ['without my kids', 'my children are not coming', 'my daughter stays home'])
+@pytest.mark.parametrize('text', ["my kids aren't coming", "I won't be bringing my kids", 'without the children', 'without my kids', 'my children are not coming', 'my daughter stays home', "my kids won't come", "my kids can't come", 'my kids will be left behind', 'leaving my kids behind'])
 def test_negated_children_do_not_infer_age(text):
-    out = apply_args(PlanDayArgs(), state(DAY), text, NOW.date(), DATA)
+    out = apply_args(PlanDayArgs(), state(DAY, party_size=1), text, NOW.date(), DATA)
+    assert out.state.conditions.party_size.value == 1
     assert out.state.conditions.youngest.value == 'none'
 
 
@@ -110,19 +111,25 @@ async def test_cancel_unanswered_owned_turn_and_idempotence():
     user = await repos.create_user('owner', 'Owner', 'ja')
     other = await repos.create_user('other', 'Other', 'ja')
     conv = await repos.create_conversation(user.id, 'Trip')
-    assert not await cancel_turn(repos, user, conv.id)
-    await repos.add_message(conv.id, 'user', 'tomorrow', {})
+    msg = await repos.add_message(conv.id, 'user', 'note', {'kind': 'plan_note'})
+    assert not await cancel_turn(repos, user, conv.id, msg.id)
+    old = await repos.add_message(conv.id, 'user', 'old prompt', {})
+    msg = await repos.add_message(conv.id, 'user', 'tomorrow', {})
+    assert not await cancel_turn(repos, user, conv.id, old.id)
+    another = await repos.create_conversation(user.id, 'Another trip')
+    foreign = await repos.add_message(another.id, 'user', 'another prompt', {})
+    assert not await cancel_turn(repos, user, conv.id, foreign.id)
     with pytest.raises(ConversationNotFound):
-        await cancel_turn(repos, other, conv.id)
-    assert len(await repos.list_messages(conv.id)) == 1
-    assert await cancel_turn(repos, user, conv.id)
-    assert not await cancel_turn(repos, user, conv.id)
-    await repos.add_message(conv.id, 'user', 'tomorrow', {})
+        await cancel_turn(repos, other, conv.id, msg.id)
+    assert len(await repos.list_messages(conv.id)) == 3
+    assert await cancel_turn(repos, user, conv.id, msg.id)
+    assert not await cancel_turn(repos, user, conv.id, msg.id)
+    msg = await repos.add_message(conv.id, 'user', 'tomorrow', {})
     await repos.add_message(conv.id, 'assistant', 'planned', {})
-    assert not await cancel_turn(repos, user, conv.id)
-    assert len(await repos.list_messages(conv.id)) == 2
+    assert not await cancel_turn(repos, user, conv.id, msg.id)
+    assert len(await repos.list_messages(conv.id)) == 4
     with pytest.raises(ConversationNotFound):
-        await cancel_turn(repos, user, 999)
+        await cancel_turn(repos, user, 999, msg.id)
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
@@ -160,7 +167,11 @@ async def test_undo_does_not_repeat_questions(monkeypatch):
     assert second.question.key == 'interest'
     undone, _ = await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind='undo'), now=NOW)
     assert undone.question is None
-    assert undone.plan_state == first.plan_state
+    expected = first.plan_state.model_copy(deep=True)
+    expected.asked = list(dict.fromkeys([*second.plan_state.asked, *first.plan_state.asked]))
+    assert undone.plan_state == expected
+    again, _ = await conversations.apply_plan_action(repos, user, conv.id, first.question.options[0].action, now=NOW)
+    assert again.question is None
 
 
 def test_day_over_has_no_optional_question():

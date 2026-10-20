@@ -334,6 +334,8 @@ async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanA
         restored = merge_state(prev_state, await get_preferences(repos, user.id) or None)
     else:
         restored = PlanState.model_validate(prev_state)
+    current, _ = await current_state(repos, user.id, conversation_id)
+    restored.asked = list(dict.fromkeys([*(current.asked if current else []), *restored.asked]))
     payload = await build_plan(restored, action, now=now.astimezone(JST), settings=settings, lang=lang)
     note = t("change.undo", lang)
     if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
@@ -354,7 +356,7 @@ async def latest_conversation(repos: Repos, user: UserRow) -> ConversationRow | 
     return await repos.latest_conversation(user.id)
 
 
-async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int) -> bool:
+async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int, message_id: int) -> bool:
     """Remove the final unanswered user message from an owned conversation."""
     conv = await get_own_conversation(repos, user, conversation_id)
-    return await repos.cancel_last_user_message(conv.id)
+    return await repos.delete_unanswered_user_message(conv.id, message_id)
