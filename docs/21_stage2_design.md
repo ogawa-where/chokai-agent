@@ -2203,3 +2203,80 @@ L2-JA-PREF-002 は **1/3→3/3**。新たな失敗は L2-EN-FIRST-001 の4手目
 - entity guard は既存3テストの誤検出があるため取り込まず、試作差分を保持して今後の検討に回す。
 - 英語・ローマ字別名は13施設に追加し、地名は回答照合への影響から除外する（`8ca754e`）。表記の妥当性は研究者が確認する。
 - 別名修正を取り込んだ最終コードで対象3ケース×3・64問・46問を再実行する。別名修正前の結果とは分け、最終数値は上表の1行に記入する。
+
+### 21.12 地図の線を道なりに、車と徒歩（計画10・2026-10-20）
+
+設計は `docs/superpowers/specs/2026-10-20-road-routes-design.md`、計画は `docs/superpowers/plans/2026-10-20-10-road-routes.md`。
+記録は `.superpowers/sdd/2026-10-20-10-road-routes/`（`progress.md`・`task-1〜4-report.md`）。
+研究者が開発環境で触り、「最初から道なりの線で、車と歩きの経路が出てほしい」と判断したことによる変更。
+線と所要時間は今までどおり**表示だけ**で、プランの組み立て（時刻・移動時間の見積もり）には使わない（§21.5）。
+
+**作ったもの**
+
+- OSRM の徒歩データ（`2512d14`）：`make osrm-build` に `PROFILE=car|foot|all`（既定 all）。徒歩は同じ
+  `tohoku-latest.osm.pbf` を `data/osrm/foot/` にハードリンク（だめならコピー）して `foot.lua` で extract・partition・
+  customize。済んだ段は飛ばし、`FORCE=1` は選んだ手段だけやり直す。compose に `osrm-foot`（`127.0.0.1:5001`）、
+  backend は `OSRM_FOOT_BASE_URL=http://osrm-foot:5000`、depends_on は `service_started`（落ちていても起動する）。
+  `make doctor` に徒歩の疎通の行（WARN 扱い）。完了の案内は選んだ手段のサービスだけを起動するよう出す（Task 4）
+- API（`2fc2bef`）：`POST /route` に `profile: driving|foot`（既定 driving）と `trigger: auto|user`（既定 user）。
+  応答の区間に `profile`、全体に `warnings`。徒歩で直線 8,000 m を超える区間の線を返したときだけ `walk_long`
+  （ja「徒歩では遠い区間があります（車の利用を想定した行程です）」／en "Some legs are long on foot; this plan assumes a car."）。
+  events の `route` に `profile`・`trigger`。同じ会話・snapshot・profile の origin なしの `auto` は1回だけ記録する（docs/04）
+- 画面（`282b87a`・`75da8a0`）：地図を出すと origin なしの `auto` の要求を出し、届いたら直線を道なりの線に替える
+  （届くまでは直線。スマホではプランの「地図」タブを開いたとき）。地図の上に「車｜徒歩」（`aria-pressed`）、既定は条件の
+  「車あり」なら車、「車なし」なら徒歩。結果は（snapshot・手段・出発点）ごとに覚え、行き来で再要求しない。
+  ラベルは「車 約N分」／「徒歩 約N分」（en "approx. N min by car" / "approx. N min on foot"）。出発点つきの結果を
+  出しているあいだに切り替えると同じ出発点で引き直す。一部の区間が取れないときは、その区間だけ点線の直線で補う
+
+**判断**
+
+| 判断 | 理由・費用 |
+| --- | --- |
+| Task 1〜3 を並行（OSRM＝sonnet・worktree、backend・frontend＝Codex） | ファイルが重ならない。誤りでも rebase の費用だけ |
+| **設計書が「既存のテストは変えない」より優先** | 自動の要求と `profile`・`trigger` の追加は、要求の本文・件数・events の完全一致を見る既存テスト（backend 1件・frontend 8件）と両立しない。期待値に新しいキーと自動の要求を足すだけにし、元の検証の意図（件数・出発点・選び方・文言）は残した。誤りでもテストの手直しだけ |
+| 出発点の取得中（現在地・道の駅の候補）に手段を切り替えても操作中のままにしない | Task 3 のレビュー I1。取得が終わったら最新の手段で1回だけ送る（`75da8a0`、テスト3件） |
+| 徒歩の線が1本も出ないときは `walk_long` を出さない | 実機の確認で、`osrm-foot` を止めて徒歩に切り替えると誤りの行と「徒歩では遠い」の2行になった。設計の「直線にもどり 1 行で伝える」と「線を出すが warnings に」に合わせ、線を返した長い区間があるときだけにした（`dde9849`、テスト1件） |
+| 地図の上のラベルが出ない区間がある | 計画5 の規則（画面上で 110px 以上ある区間だけ）のまま。道の駅おおうちからの全体表示では短い区間のラベルは隠れ、全文は地図の下の一覧に出る。不具合として扱わない |
+| 自動の要求は地図を出したときに送る | スマホではチャットのプランの箱に地図が無く、地図タブ（またはパネル）を開いたときに初めて要求する。地図を見ない人の分の OSRM と events を増やさない |
+| Task 1 のレビューの軽微2件 | README の表の `PROFILE=car\|foot\|all` は統合時に1本のバックスラッシュになっていたことを確認。完了の案内は `PROFILE` に合わせて `osrm`／`osrm-foot`／両方を出す（Task 4） |
+
+**実測（Task 1、2026-10-20、pbf は取得済み）**
+
+| 項目 | 値 |
+| --- | --- |
+| 徒歩の前処理（extract・partition・customize の合計） | 約1分4秒 |
+| 最大メモリ（`docker stats` の1秒ごと） | 約3.0GiB（OSRM 自己申告は customize で 1.43GB） |
+| ディスク `data/osrm/foot/` | 1.8GB（pbf のハードリンクを含む。`data/osrm` 全体で 2.9G） |
+| `osrm-foot` の常駐メモリ（起動直後） | 約0.9GiB |
+| 疎通 | `route/v1/foot` で Ok（16.6 km）、`make doctor` で osrm・osrm-foot ともに OK |
+
+**実機の確認（Playwright、390×844、日英、`p10.mjs`）**
+
+日英とも同じ順で通した。会話は「明日の朝から、車で」→「朝から（9時）」→（プラン：遊佐、①サケの遡上・採捕見学 →
+②旧青山本邸 → ③丸池様。①と③は近く、区間は2つ）→「やっぱり車なしで」（新しい snapshot、`has_car=false`）。
+
+| 画面（日・英とも） | 確かめたこと |
+| --- | --- |
+| `01-car-auto` | 地図タブを開くと `POST /route {profile: driving, trigger: auto, origin: null}` が1回。道なりの線2本、「車 約10分」×2、点線なし、「車」が押された状態 |
+| `02-walk-switched` | 「徒歩」で `profile: foot` の要求が1回。「徒歩 約133分」「徒歩 約132分」と注記「徒歩では遠い区間があります…」。「車」に戻すと再要求なし（キャッシュ） |
+| `03-nocar-default-walk` | 「車なし」の新しい snapshot では既定が「徒歩」、自動の要求も `foot` |
+| `04-station-walk` | 「道の駅から」→ぽぽろっこ（ORG-0006）→「この道の駅から出す」で `trigger: user`・`profile: foot`。出発点のピン、「出発 → ① 徒歩 約765分」 |
+| `05-station-car-switched`・`06` | 「車」に切り替えると同じ出発点（ORG-0006）で `driving` を引き直す。出発点のピンは残り、一覧は「出発 → ① 車 約48分」ほか |
+| `osrm-foot` 停止 `02-walk-osrm-foot-down` | 徒歩に切り替えると点線の直線1本と「経路を取得できませんでした」（en "Couldn't get the route"）の1行だけ（修正後。修正前は注記と2行） |
+| 同 `03-car-still-works` | 車に戻すと道なりの線と「車 約10分」。確認後に `osrm-foot` を起動し直した |
+
+スクリーンショットは作業用のスクラッチの `pw/shots-p10-{ja,en}-{main,down}/`。全画面で横スクロールなし、ページの誤りなし。
+
+**回帰**
+
+| 確認 | 結果 |
+| --- | --- |
+| backend 全体 | 2,878 passed・9 skipped（`-m slow` 以外） |
+| backend `-m slow` | 10 passed |
+| プロンプト＋ツール | 6,393 トークン（予算 6,400。変化なし） |
+| frontend | typecheck・lint・build 成功、18 ファイル 335 件 passed |
+| 64問（`p10-64`） | **64/64**、safety 10/10 |
+| 46問（`p10-46`） | E1 0.964・E3 1.00・E4a 1.00・E4b 1.00・E4c 0・E5 1.00（基準 E1≥0.964・E3≥0.7・E4c 0・E5≥0.5） |
+| 対話の台本 L2 `--tags plan_op,continuity --runs 3`（`p10-l2`） | **23/23 ケースが 3/3**（全 69 回の全手が合格。`eval/results/dialogue-p10-l2.md`） |
+
+64問・46問・L2 は backend の `dde9849` で回した。ルートは評価の経路に関わらず、確認のための実行である。

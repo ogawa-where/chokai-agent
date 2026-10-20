@@ -28,6 +28,7 @@ doctor の公開用3行がすべて OK か確認：
 「Make the afternoon an onsen.」→「What time does Apon Nishihama close?」→
 「Could you also make a plan for Sunday?」。別の日は新しい相談へ案内される。
 ルートの「道の駅から」がぽぽろっこになっているか確認。
+地図の線が最初から道なりで、「車｜徒歩」を切り替えると線と「車 約◯分」／「徒歩 約◯分」が替わるか確認（徒歩が出なければ `make doctor` の osrm-foot の行）。
 公園まで40 km前後あり、移動時間は長めに出る。
 ログインし直して会話と登録したプランが戻るか確認。
 
