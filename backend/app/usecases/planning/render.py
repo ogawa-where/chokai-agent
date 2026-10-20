@@ -42,7 +42,7 @@ from app.usecases.planning.context import (
     Hit,
     PlanContext,
 )
-from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, period_chip_candidates
+from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, parse_hm, period_chip_candidates
 from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, area_name, day_end_of, tag_label
 from app.usecases.planning.scoring import W_EFFORT, W_INTEREST, W_SEASON, interest_fit, season_fit
 from app.usecases.planning.templates import NOTE_MAP, NOTE_NO_TRAVEL, NOTE_WINTER_ROAD, T, TOZAN_NOTE  # noqa: F401
@@ -356,15 +356,21 @@ def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted:
     return merge_notices(lifted) + out
 
 
+def _excluded_candidates(res: AssembleResult, ctx: PlanContext, placed: set[str]):
+    # The decision count is all candidates considered by build_excluded BEFORE its
+    # five-row display limit, excluding dismissed, avoided and already placed IDs.
+    return [(aid, ev) for aid, ev in res.evals.items()
+            if ev.block is not None and aid not in ctx.dismissed
+            and ev.act.primary_tag not in ctx.avoid and aid not in placed]
+
+
 def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang: str = "ja") -> list[Excluded]:
     """入れなかった体験（判定で除外したもの）を、嗜好の点の高い順に最大5件。"""
     evals = res.evals
     focus = set(res.search_areas) if res.search_areas and set(res.search_areas) != set(ctx.data.areas) else set()
     rows = []
-    for aid, ev in evals.items():
+    for aid, ev in _excluded_candidates(res, ctx, placed):
         a = ev.act
-        if ev.block is None or aid in ctx.dismissed or a.primary_tag in ctx.avoid or aid in placed:
-            continue
         fs, _ = season_fit(a, ctx.day)
         near = 0.0 if ev.block.rule.id in ("PLAN-SEASON", "PLAN-SEASON-UNKNOWN", "PLAN-EXPIRED") else 0.3
         # 地域を絞って組んだとき（「飛島で」など）は、その地域の体験の理由を先に出す（§13.5）
@@ -760,9 +766,9 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
         area = area_name(ctx.data, res.plan.area, lang)
         if any(it.pinned for it in res.plan.items):
             area_line += tr("pinned", area=area)
-        elif state.excluded_areas:
+        elif res.search_areas and set(res.search_areas) != set(ctx.data.areas):
             area_line += tr("other_area", area=area, excluded=t("sep.list", lang).join(
-                area_name(ctx.data, a, lang) for a in state.excluded_areas))
+                area_name(ctx.data, a, lang) for a in ctx.data.areas if a not in res.search_areas))
         else:
             area_line += tr("area", area=area)
     out = [Decision(key="weather", text=weather_line),
@@ -770,12 +776,13 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
            Decision(key="conditions", text=conditions), Decision(key="area", text=area_line)]
     if excluded:
         reasons = list(dict.fromkeys(e.reason.text for e in excluded))[:2]
-        out.append(Decision(key="excluded", text=tr("excluded", count=len(excluded), reasons="／".join(reasons))))
+        out.append(Decision(key="excluded", text=tr("excluded", count=len(_excluded_candidates(
+            res, ctx, {s.activity_id for s in slots if s.activity_id})), reasons="／".join(reasons))))
     activities = [s for s in slots if s.kind == "activity"]
     placed = tr("none")
     if activities:
-        lunch = next((s for s in slots if s.slot == "lunch"), None)
-        placed = tr("placed", count=len(activities), start=min(s.start for s in slots),
-                    end=max(s.end for s in slots), lunch=tr("lunch", time=lunch.start) if lunch else "")
+        lunch = next((s for s in slots if s.kind == "lunch_placeholder"), None)
+        placed = tr("placed", count=len(activities), start=min(slots, key=lambda s: parse_hm(s.start)).start,
+                    end=max(slots, key=lambda s: parse_hm(s.end)).end, lunch=tr("lunch", time=lunch.start) if lunch else "")
     out.append(Decision(key="placed", text=placed))
     return out

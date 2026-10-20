@@ -48,12 +48,6 @@ def test_constraints_and_placed_and_excluded():
         reasons = list(dict.fromkeys(e.reason.text for e in p.excluded))
         assert all(x in r['excluded'] for x in reasons[:2])
         assert all(x not in r['excluded'] for x in reasons[2:] if x not in reasons[:2])
-    lunch = next((s for s in p.slots if s.slot == 'lunch'), None)
-    if lunch:
-        assert lunch.start in r['placed']
-    if p.slots:
-        assert min(s.start for s in p.slots) in r['placed']
-        assert max(s.end for s in p.slots) in r['placed']
 
 
 def test_fixed_and_excluded_areas():
@@ -132,6 +126,7 @@ def test_excluded_reasons_keep_order_and_deduplicate():
     st = state(DAY)
     ctx = PlanContext.build(get_planning_data(), st, NOW, fair(DAY))
     res = assemble(ctx, {}, [], verify_plan)
+    res.evals = dict([(aid, ev) for aid, ev in res.evals.items() if ev.block is not None][:4])
     excluded = [Excluded(activity_id=str(i), title=str(i),
                          reason=ExcludedReason(rule_id=str(i), level='stop', text=reason))
                 for i, reason in enumerate(['first', 'first', 'second', 'third'])]
@@ -139,3 +134,99 @@ def test_excluded_reasons_keep_order_and_deduplicate():
                               render.build_slots(res, ctx))
     text = next(d.text for d in result if d.key == 'excluded')
     assert text == '入れなかった体験 4 件。主な理由：first／second'
+
+
+@pytest.mark.parametrize('lang,expected', [
+    ('ja', '4 件を 9:00〜16:58 に並べました'),
+    ('en', 'Arranged 4 experiences from 9:00 to 16:58'),
+])
+def test_chronological_times_and_non_meal_lunch_band(lang, expected):
+    p = plan(state(DAY), NOW, fair(DAY), lang=lang)
+    assert any(s.slot == 'lunch' and s.kind == 'activity' for s in p.slots)
+    assert rows(p)['placed'] == expected
+
+
+def decision_context(st):
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.assemble import assemble
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.verify import verify_plan
+
+    ctx = PlanContext.build(get_planning_data(), st, NOW, fair(DAY))
+    return ctx, assemble(ctx, {}, [], verify_plan)
+
+
+@pytest.mark.parametrize('lang,lunch_text', [
+    ('ja', '。昼食を 12:00 に入れました'), ('en', '; lunch at 12:00'),
+])
+def test_lunch_placeholder_clause(lang, lunch_text):
+    from app.usecases.planning import render
+
+    st = state(DAY)
+    ctx, res = decision_context(st)
+    slots = render.build_slots(res, ctx, lang)
+    # Keep a midday activity's times, but explicitly model a lunch placeholder.
+    lunch = next(s for s in slots if s.slot == 'lunch')
+    lunch.kind = 'lunch_placeholder'
+    lunch.activity_id = None
+    result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), [], slots, lang)
+    text = next(d.text for d in result if d.key == 'placed')
+    assert text.endswith(lunch_text)
+    assert text.startswith('3 件' if lang == 'ja' else 'Arranged 3 experiences')
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('limit', [None, 3])
+def test_exclusion_total_before_display_limit(lang, limit):
+    from app.usecases.planning import render
+
+    st = state(DAY, has_car=False)
+    ctx, res = decision_context(st)
+    slots = render.build_slots(res, ctx, lang)
+    placed = {s.activity_id for s in slots if s.activity_id}
+    eligible = [aid for aid, ev in res.evals.items()
+                if ev.block is not None and aid not in ctx.dismissed
+                and ev.act.primary_tag not in ctx.avoid and aid not in placed]
+    assert len(eligible) > 5
+    if limit:
+        res.evals = {aid: res.evals[aid] for aid in eligible[:limit]}
+    expected_count = limit or len(eligible)
+    excluded = render.build_excluded(res, ctx, placed, lang)
+    assert len(excluded) == min(expected_count, 5)
+    result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), excluded, slots, lang)
+    reasons = '／'.join(list(dict.fromkeys(e.reason.text for e in excluded))[:2])
+    expected = (f'入れなかった体験 {expected_count} 件。主な理由：{reasons}' if lang == 'ja'
+                else f'{expected_count} experiences excluded. Main reasons: {reasons}')
+    assert next(d.text for d in result if d.key == 'excluded') == expected
+
+
+@pytest.mark.parametrize('lang,expected', [
+    ('ja', '車なしなので、公共交通やタクシー、自転車で行ける体験に絞ります（行き方は当日の確認に入れます）'),
+    ('en', 'Without a car, only experiences reachable by public transport, taxi or bicycle are considered (how to get there is added to the on-the-day checks)'),
+])
+def test_no_car_policy(lang, expected):
+    p = plan(state(DAY, has_car=False), NOW, fair(DAY), lang=lang)
+    assert expected in rows(p)['conditions']
+    from app.usecases.planning.gates import access_without_car
+
+    ctx, _ = decision_context(state(DAY, has_car=False))
+    assert any(h.rule.id == 'PLAN-TAXI' for s in p.slots if s.activity_id
+               for h in (access_without_car(ctx.data.activities[s.activity_id], ctx) or []))
+    assert expected not in rows(plan(state(DAY), NOW, fair(DAY), lang=lang))['conditions']
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_area_text_uses_actual_search_restriction_and_fallback(lang):
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.preferences import area_name
+
+    data = get_planning_data()
+    ordinary = plan(state(DAY), NOW, fair(DAY), lang=lang)
+    st = state(DAY)
+    st.excluded_areas = [ordinary.area.id]
+    restricted = plan(st, NOW, fair(DAY), lang=lang)
+    name = area_name(data, ordinary.area.id, lang)
+    assert (name + 'を除いて' if lang == 'ja' else 'Excluded ' + name) in rows(restricted)['area']
+    st.excluded_areas = list(data.areas)
+    fallback = plan(st, NOW, fair(DAY), lang=lang)
+    assert rows(fallback)['area'] == rows(ordinary)['area']

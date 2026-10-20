@@ -623,7 +623,7 @@ T.update(_kv({
     "decision.inferred": ("（推定の値は話から）", " (inferred values come from the conversation)"),
     "decision.mountain": ("体力{effort}なので登山は入れません。", "With {effort} effort, mountain climbs are excluded. "),
     "decision.steep": ("急な道は避けます。", "Steep paths are avoided. "),
-    "decision.no_car": ("車なしなので、公共交通で行ける体験に絞ります。", "Without a car, only experiences accessible by public transport are considered. "),
+    "decision.no_car": ("車なしなので、公共交通やタクシー、自転車で行ける体験に絞ります（行き方は当日の確認に入れます）", "Without a car, only experiences reachable by public transport, taxi or bicycle are considered (how to get there is added to the on-the-day checks)"),
     "decision.interests": ("関心は{tags}。", "Interests: {tags}. "),
     "decision.no_interests": ("関心はまだ聞いていないので、条件に合う地域を探しました。", "No interests have been specified, so I searched for an area matching the conditions. "),
     "decision.area": ("候補の地域のうち{area}で関心と条件に合う体験を組めました", "Among the candidate areas, {area} accommodated experiences matching the interests and conditions"),
@@ -631,7 +631,7 @@ T.update(_kv({
     "decision.other_area": ("{excluded}を除いて{area}で組みました", "Excluded {excluded} and built the plan in {area}"),
     "decision.no_area": ("この条件で組める地域が見つかりませんでした", "No area could accommodate a plan under these conditions"),
     "decision.excluded": ("入れなかった体験 {count} 件。主な理由：{reasons}", "{count} experiences excluded. Main reasons: {reasons}"),
-    "decision.placed": ("{count} 件を {start}〜{end} に並べました{lunch}", "Placed {count} experiences from {start} to {end}{lunch}"),
+    "decision.placed": ("{count} 件を {start}〜{end} に並べました{lunch}", "Arranged {count} experiences from {start} to {end}{lunch}"),
     "decision.lunch": ("。昼食を {time} に入れました", "; lunch at {time}"),
     "decision.none": ("この条件で組める体験が見つかりませんでした", "No experiences could be placed under these conditions"),
 }))
