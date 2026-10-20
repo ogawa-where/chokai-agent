@@ -91,7 +91,9 @@ export function PlanItinerary({
                   ? "stop"
                   : levels.includes("caution")
                     ? "caution"
-                    : levels.length || s.verdict === "check" || s.tozan?.required
+                    : // 判定だけの「確認」（当日の確認が必要です、の一般論）は印にしない。全カードに付いて印にならないため
+                      // （研究者の判断 2026-10-20）。詳細には「要確認」の1行を残す。
+                      levels.length || s.tozan?.required
                       ? "check"
                       : null;
                 const activity = s.kind === "activity" && !!s.activity_id;

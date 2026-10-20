@@ -666,9 +666,9 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
       />,
     );
     await screen.findByTestId("chat-plan-block");
-    fireEvent.click(screen.getByRole("button", { name: "もっと楽に" }));
+    fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
     await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
-    expect(postPlan).toHaveBeenCalledWith(12, { kind: "chip", chip_id: "easier" });
+    expect(postPlan).toHaveBeenCalledWith(12, { kind: "chip", chip_id: "other_area" });
     // 「プランを更新できませんでした」の1行は出さない（ログイン画面へ戻すので）。
     expect(screen.queryByText(/プランを更新できませんでした/)).not.toBeInTheDocument();
   });
@@ -685,7 +685,7 @@ describe("chat and plan serialization", () => {
     await screen.findByTestId("chat-plan-block");
     type("次の質問");
     expect(screen.getByTestId("chat-send")).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "もっと楽に" }));
+    fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
     expect(postPlan).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("chat-send")).toBeDisabled();
     fireEvent.click(screen.getByTestId("chat-send"));
