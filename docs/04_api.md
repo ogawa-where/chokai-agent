@@ -154,6 +154,13 @@ LLM にはその事実の答えだけを書かせる。その段落は通常の�
 `PlanPayload.status` は `ok` / `need_date`（日付を聞く。`date_chips` あり）/ `need_time`（今日・明日で出発が未定。
 `time_chips` あり：id は `time:<分>`（例 `time:540`＝朝から（9時）、`time:780`＝午後から）と今日だけの `time:now`
 （`/plan` が今の時刻の `time:<分>` に直す））/ `day_over`（今日の行程の時間が過ぎた）。
+`PlanPayload.decisions` はプランの判断理由の配列（既定 `[]`）。各要素は `{ "key": "weather", "text": "…" }`。
+`status="ok"` のとき、`weather`・`safety`・`conditions`・`area`・`excluded`・`placed` の順で最大6件。
+`excluded` は除外0件なら省略し、既存 `excluded[].reason.text` の出現順で異なる理由を最大2つ使う。
+文はプランを組んだ時点の利用者の言語（日本語・英語）で backend が作る。
+`need_date`・`need_time`・`day_over` は空配列。既存 snapshot にこのフィールドが無い場合も空配列として扱う。
+SSE `plan` と `POST /plan` の応答は同じ形。frontend は key でアイコンを選び、text をそのまま表示する。
+
 `plan_day` の引数に `date_text`（日付の語句。例「今度の土曜」、英語 "tomorrow"）・`start_text`・`end_text`（出発・終了の語句。例「午後から」、英語 "from 2 pm"）がある。どれも発話のままの語句で、コードが解く（英語の語句は計画7・21編 §21.7）。
 表示中のプランがあり発話が別の日のプランを求める（「別の日のプランも作って」）と、プランは変えずに
 `suggest_new_conversation: true` の `plan` を出す（snapshot は増やさない）。ただの日付の変更（「やっぱり明日にする」）は組み直す。

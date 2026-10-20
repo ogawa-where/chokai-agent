@@ -1,7 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ToolTrace, type ToolTraceEntry } from "../src/app/components/ToolTrace";
 import { setCurrentLang } from "../src/app/lib/i18n";
+
+import okFixture from "./fixtures/plan_ok.json";
+import type { Decision } from "../src/app/lib/plan";
 
 const running: ToolTraceEntry = { id: "search", tool: "search_knowledge", label: "検索中: 丸池様", queries: ["丸池様"], status: "running" };
 const done: ToolTraceEntry = { ...running, status: "done", result: { id: "search", tool: "search_knowledge", hit_count: 5, no_hit: false, docs: [], elapsed_ms: 1 } };
@@ -92,5 +95,33 @@ describe("ToolTrace: プラン・先回り・順序（実機の確認 2026-10-20
     expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(
       "場所が書かれていないので、候補の場所ごとに探しました：祓川のトイレ",
     );
+  });
+});
+
+describe("plan decisions", () => {
+  it.each(["ja", "en"] as const)("keeps six child rows and the plan heading in %s", (lang) => {
+    setCurrentLang(lang);
+    const decisions: Decision[] = (okFixture.decisions as Decision[]).map((decision) => ({
+      ...decision, text: lang === "en" ? `Backend explanation: ${decision.key}` : decision.text,
+    }));
+    const entry: ToolTraceEntry = { id: "p", tool: "plan_day", label: "", status: "done", decisions };
+    const { rerender } = render(<ToolTrace entries={[entry]} />);
+    const icons = ["🗓", "⚠", "👪", "♨", "🚫", "✓"];
+    screen.getAllByTestId("tool-trace-decision").forEach((row, i) => {
+      expect(row).toHaveAttribute("data-key", decisions[i].key);
+      expect(row.textContent).toBe(icons[i] + decisions[i].text);
+      expect(screen.getByTestId("tool-trace-entry")).toContainElement(row);
+    });
+    expect(screen.getAllByTestId("tool-trace-decision")).toHaveLength(6);
+    rerender(<ToolTrace entries={[done, entry]} collapsed />);
+    const trace = screen.getByTestId("chat-tool-trace");
+    expect(trace).not.toHaveAttribute("open");
+    expect(trace.querySelector("summary")).toHaveTextContent(lang === "ja" ? "どう組んだか" : "How I built it");
+    fireEvent.click(trace.querySelector("summary")!);
+    expect(screen.getAllByTestId("tool-trace-decision")).toHaveLength(6);
+    rerender(<ToolTrace entries={[{ ...entry, decisions: undefined }]} collapsed />);
+    expect(screen.queryByTestId("tool-trace-decision")).not.toBeInTheDocument();
+    rerender(<ToolTrace entries={[done]} collapsed />);
+    expect(trace.querySelector("summary")).toHaveTextContent(lang === "ja" ? "どう調べたか" : "How I looked into it");
   });
 });

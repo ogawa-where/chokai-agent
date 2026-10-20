@@ -818,3 +818,49 @@ it("hides streaming source tails and completed inline sources", async () => {
   await act(async () => d.resolve());
   expect(screen.getByTestId("chat-message-assistant")).not.toHaveTextContent("（出典");
 });
+
+describe("plan decision event ordering", () => {
+  it.each(["before-start", "before-end", "after-end", "end-only"])("attaches decisions %s and retains them on finalization", async (order) => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("プランを組んで");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    const plan = () => d.handlers?.onPlan?.(okFixture as PlanPayload);
+    const start = () => d.handlers?.onToolStart?.({ id: "p", tool: "plan_day", label: "" });
+    const end = () => d.handlers?.onToolEnd?.({ id: "p", tool: "plan_day", hit_count: 4, no_hit: false, docs: [], elapsed_ms: 1 });
+    act(() => {
+      if (order === "before-start" || order === "end-only") plan();
+      if (order !== "end-only") start();
+      if (order === "before-end") plan();
+      end();
+      if (order === "after-end") plan();
+    });
+    expect(screen.getAllByTestId("tool-trace-decision")).toHaveLength(6);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveAttribute("data-status", "done");
+    act(() => d.resolve());
+    await waitFor(() => expect(screen.getByTestId("chat-tool-trace").tagName).toBe("DETAILS"));
+    expect(screen.getAllByTestId("tool-trace-decision")).toHaveLength(6);
+    expect(screen.getByTestId("chat-tool-trace").querySelector("summary")).toHaveTextContent("どう組んだか");
+  });
+});
+
+describe("plan decision compatibility", () => {
+  it.each(["legacy", "need_date", "need_time", "day_over"] as const)("omits decision rows for %s", async (status) => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("プランを組んで");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    act(() => {
+      d.handlers?.onToolStart?.({ id: "p", tool: "plan_day", label: "" });
+      d.handlers?.onPlan?.({
+        ...okFixture as PlanPayload,
+        status: status === "legacy" ? "ok" : status,
+        decisions: status === "legacy" ? undefined : okFixture.decisions as PlanPayload["decisions"],
+      });
+    });
+    expect(screen.queryByTestId("tool-trace-decision")).not.toBeInTheDocument();
+    act(() => d.resolve());
+    await waitFor(() => expect(screen.getByTestId("chat-tool-trace").tagName).toBe("DETAILS"));
+    expect(screen.queryByTestId("tool-trace-decision")).not.toBeInTheDocument();
+  });
+});

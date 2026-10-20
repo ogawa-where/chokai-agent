@@ -9,12 +9,14 @@
 // name と引数という事実だけ、表示文言は UI の関心事（06編 F6）。
 // 英語（計画6 Task 5）: 見出し・結果は lib/i18n の辞書。描き直しは ToolTrace の useLang で受ける。
 import type { ToolEndPayload, ToolStartPayload } from "../lib/chat-stream";
+import type { Decision } from "../lib/plan";
 import { t, useLang } from "../lib/i18n";
 
 export interface ToolTraceEntry extends ToolStartPayload {
   status: "running" | "done";
   /** tool_end の要約（04編 §4.5-3）。running のあいだは未定義。 */
   result?: ToolEndPayload;
+  decisions?: Decision[];
 }
 
 interface ToolTraceProps {
@@ -78,6 +80,10 @@ function expansionNote(entry: ToolTraceEntry): string | null {
   return t("trace.alias", { from, to });
 }
 
+const DECISION_ICONS: Record<Decision["key"], string> = {
+  weather: "🗓", safety: "⚠", conditions: "👪", area: "♨", excluded: "🚫", placed: "✓",
+};
+
 function ToolTraceRow({
   entry,
   hasNextTool,
@@ -95,21 +101,33 @@ function ToolTraceRow({
       data-testid="tool-trace-entry"
       data-tool={entry.tool}
       data-status={entry.status}
-      className="flex items-start gap-2 py-0.5"
+      className="py-0.5"
     >
-      <span aria-hidden className="shrink-0 leading-6">
-        {entry.status === "done" ? "✓" : icon}
-      </span>
-      <span className="min-w-0 flex-1 break-words">
-        {text}
-        {note && <span className="ml-1 text-muted-soft">{t("paren", { x: note })}</span>}
-        {/* 結果の文は長い（「見つからなかったので、別の言葉で探し直します」）ので、右端に詰めず次の行に出す。 */}
-        {result && (
-          <span data-testid="tool-trace-result" className="block text-muted-soft">
-            {result}
-          </span>
-        )}
-      </span>
+      <div className="flex items-start gap-2">
+        <span aria-hidden className="shrink-0 leading-6">
+          {entry.status === "done" ? "✓" : icon}
+        </span>
+        <span className="min-w-0 flex-1 break-words">
+          {text}
+          {note && <span className="ml-1 text-muted-soft">{t("paren", { x: note })}</span>}
+          {/* 結果の文は長い（「見つからなかったので、別の言葉で探し直します」）ので、右端に詰めず次の行に出す。 */}
+          {result && (
+            <span data-testid="tool-trace-result" className="block text-muted-soft">
+              {result}
+            </span>
+          )}
+        </span>
+      </div>
+      {entry.tool === "plan_day" && !!entry.decisions?.length && (
+        <ul className="ml-6 text-muted-foreground">
+          {entry.decisions.slice(0, 6).map((decision) => (
+            <li key={decision.key} data-testid="tool-trace-decision" data-key={decision.key} className="flex items-start gap-2 py-0.5">
+              <span aria-hidden className="shrink-0">{DECISION_ICONS[decision.key]}</span>
+              <span className="min-w-0 break-words">{decision.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
@@ -149,7 +167,7 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   return (
     <details data-testid="chat-tool-trace" className={className} style={style}>
       <summary className="cursor-pointer select-none">
-        {t("trace.summary")}
+        {t(entries.some((entry) => entry.tool === "plan_day") ? "trace.summary_plan" : "trace.summary")}
       </summary>
       <div className="mt-1">{rows}</div>
     </details>

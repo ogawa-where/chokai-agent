@@ -276,6 +276,7 @@ const DICT = {
   "trace.compose.running": { ja: "調べた内容をまとめています", en: "Putting together what I found" },
   "trace.compose.done": { ja: "調べた内容をまとめました", en: "Put together what I found" },
   "trace.revise": { ja: "ナレッジと突き合わせて言い直しました", en: "Re-checked against the knowledge base and reworded" },
+  "trace.summary_plan": { ja: "どう組んだか", en: "How I built it" },
   "trace.summary": { ja: "どう調べたか", en: "How I looked into it" },
 
   // --- プランの共通部品 ---
