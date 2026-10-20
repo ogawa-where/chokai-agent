@@ -35,9 +35,10 @@ export function ConditionForm({
   const last = new Date(today);
   last.setDate(last.getDate() + 60);
   const max = calendarDate(last);
+  const isToday = (c.visit_date.value ?? plan.date) === min;
   const initial: Record<string, Value> = {
-    visit_date: c.visit_date.value ?? min,
-    start_time: c.start_time?.value ?? (c.visit_date.value === min ? "now" : 540),
+    visit_date: c.visit_date.value ?? "",
+    start_time: c.start_time?.value ?? (isToday ? "now" : 540),
     end_time: c.end_time?.value ?? "sunset",
     party_size: c.party_size.value,
     youngest: c.youngest.value,
@@ -163,7 +164,7 @@ export function ConditionForm({
         <>
           {label(t("conditions.start"))}
           <div className="flex flex-wrap gap-2">
-            {option("start_time", "now", t("conditions.now"))}
+            {isToday && option("start_time", "now", t("conditions.now"))}
             {[540, 780, 840].map((v) => option("start_time", v, `${v / 60}:00`))}
           </div>
           {timeInput("start_time")}
@@ -279,7 +280,7 @@ export function ConditionForm({
         disabled={
           disabled ||
           (kind === "date" &&
-            (String(values.visit_date) < min || String(values.visit_date) > max))
+            (!values.visit_date || String(values.visit_date) < min || String(values.visit_date) > max))
         }
         className="mt-5 min-h-11 w-full rounded-xl bg-surface-dark p-3 font-semibold text-on-dark disabled:opacity-50"
         onClick={apply}

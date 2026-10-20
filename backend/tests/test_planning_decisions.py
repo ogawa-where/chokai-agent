@@ -115,7 +115,11 @@ def test_bear_period_and_unknown_volcano_level():
     assert 'クマの出没警報の期間中' not in rows(p)['safety']
 
 
-def test_excluded_reasons_keep_order_and_deduplicate():
+@pytest.mark.parametrize('lang,expected', [
+    ('ja', '入れなかった体験の主な理由：first.／second.'),
+    ('en', 'Main reasons some experiences were left out: first; second'),
+])
+def test_excluded_reasons_keep_order_and_deduplicate(lang, expected):
     from app.crud.activity_store import get_planning_data
     from app.schemas.plan import Excluded, ExcludedReason
     from app.usecases.planning import render
@@ -129,11 +133,11 @@ def test_excluded_reasons_keep_order_and_deduplicate():
     res.evals = dict([(aid, ev) for aid, ev in res.evals.items() if ev.block is not None][:4])
     excluded = [Excluded(activity_id=str(i), title=str(i),
                          reason=ExcludedReason(rule_id=str(i), level='stop', text=reason))
-                for i, reason in enumerate(['first', 'first', 'second', 'third'])]
+                for i, reason in enumerate(['first.', 'first.', 'second.', 'third.'])]
     result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), excluded,
-                              render.build_slots(res, ctx))
+                              render.build_slots(res, ctx, lang), lang)
     text = next(d.text for d in result if d.key == 'excluded')
-    assert text == '入れなかった体験の主な理由：first／second'
+    assert text == expected
 
 
 @pytest.mark.parametrize('lang,expected', [
@@ -194,7 +198,9 @@ def test_exclusion_total_before_display_limit(lang, limit):
     excluded = render.build_excluded(res, ctx, placed, lang)
     assert len(excluded) == min(expected_count, 5)
     result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), excluded, slots, lang)
-    reasons = ('／' if lang == 'ja' else '; ').join(list(dict.fromkeys(e.reason.text for e in excluded))[:2])
+    reason_texts = list(dict.fromkeys(e.reason.text for e in excluded))[:2]
+    reasons = ('／' if lang == 'ja' else '; ').join(
+        reason if lang == 'ja' else reason.removesuffix('.') for reason in reason_texts)
     expected = (f'入れなかった体験の主な理由：{reasons}' if lang == 'ja'
                 else f'Main reasons some experiences were left out: {reasons}')
     assert next(d.text for d in result if d.key == 'excluded') == expected

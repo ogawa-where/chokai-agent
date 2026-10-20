@@ -783,6 +783,8 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
            Decision(key="conditions", text=conditions), Decision(key="area", text=area_line)]
     if excluded:
         reasons = list(dict.fromkeys(e.reason.text for e in excluded))[:2]
+        if lang == "en":
+            reasons = [reason.removesuffix(".") for reason in reasons]
         # 件数は出さない：候補の総数（他の地域も含む）は利用者に意味が薄く、行程の「入れなかった体験 N 件」（表示した数）と
         # 食い違って見える（実機の確認 2026-10-21）
         out.append(Decision(key="excluded", text=tr("excluded", reasons=("／" if lang == "ja" else "; ").join(reasons))))

@@ -388,7 +388,7 @@ def test_plan_answer_text_english_need_date_time_day_over():
     p = _need_time()
     assert p.status == "need_time"
     text = plan_answer_text(p, "", D, lang="en")
-    assert text == "What time will you set off? (From 9 am / From 1 pm / From 2 pm / From 3 pm)"
+    assert text == "What time will you set off?"
 
     late = datetime(2026, 10, 11, 16, 30, tzinfo=JST)
     p = plan(state(Date(2026, 10, 11)), late, fair(Date(2026, 10, 11), now=late), lang="en")

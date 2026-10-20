@@ -529,7 +529,6 @@ T: dict[str, dict[str, str]] = {
                                  "日付の候補から選んでください。",
                                  "A plan cannot be made from that start time on that day. Start earlier, "
                                  "tell me another day, or choose from the date options."),
-        "answer.time_choices": ("（{chips}）", " ({chips})"),
         "answer.new_conversation": ("別の日の相談は新しい相談として始めると、前の予定と混ざりません。",
                                     "Start a new conversation for another day so it does not mix with this plan."),
         "answer.kept_plan": ("画面の{day}のプランはそのままにしています。{text}",

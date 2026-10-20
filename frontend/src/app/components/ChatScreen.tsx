@@ -851,7 +851,7 @@ export function ChatScreen({
     if (!container) return;
     const update = () => {
       setShowScrollBottom(
-        isFarFromChatBottom(
+        messages.length > 0 && isFarFromChatBottom(
           container.scrollHeight,
           container.clientHeight,
           container.scrollTop,
@@ -861,7 +861,7 @@ export function ChatScreen({
     update();
     container.addEventListener("scroll", update, { passive: true });
     return () => container.removeEventListener("scroll", update);
-  }, [desktopEmptyLayout]);
+  }, [desktopEmptyLayout, messages.length]);
 
   // メッセージ追加で scrollHeight が変わっても、スクロールイベント無しでボタンを
   // 更新する。応答時に行うのは判定だけで、スクロール位置自体は変更しない。
@@ -869,7 +869,7 @@ export function ChatScreen({
     const container = scrollContainerRef.current;
     if (!container) return;
     setShowScrollBottom(
-      isFarFromChatBottom(
+      messages.length > 0 && isFarFromChatBottom(
         container.scrollHeight,
         container.clientHeight,
         container.scrollTop,
@@ -1152,7 +1152,7 @@ export function ChatScreen({
               data-testid="chat-composer-bar"
               className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background/95 backdrop-blur"
             >
-              {showScrollBottom && (
+              {messages.length > 0 && showScrollBottom && (
                 <button
                   type="button"
                   onClick={() =>

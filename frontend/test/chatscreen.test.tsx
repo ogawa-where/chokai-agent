@@ -545,7 +545,10 @@ describe("チャットのスクロール制御", () => {
   });
 
   it("最下部から離れると↓ボタンを表示し、押すと末尾へスムーススクロールする", async () => {
-    render(<ChatScreen onSend={vi.fn()} />);
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("丸池様");
+    fireEvent.click(screen.getByTestId("chat-send"));
 
     const container = screen.getByTestId("chat-scroll-container");
     Object.defineProperties(container, {
