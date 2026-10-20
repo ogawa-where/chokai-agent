@@ -243,6 +243,32 @@ describe("送信と応答", () => {
     expect(tools).toEqual(["search_knowledge", "grep_knowledge", "_compose", "_revise"]);
   });
 
+  it("聞き返しの plan が tool_start より先に届き、tool_end だけが来ても「時刻を聞きました」の行になる", async () => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("滝を見に行きたい");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    act(() =>
+      d.handlers?.onPlan?.({
+        ...(okFixture as unknown as PlanPayload),
+        status: "need_time",
+        slots: [],
+        decisions: [],
+        time_chips: [{ id: "time:780", label: "午後から", minutes: 780 }],
+      }),
+    );
+    act(() =>
+      d.handlers?.onToolEnd?.({ id: "p1", tool: "plan_day", hit_count: 0, no_hit: true, docs: [], elapsed_ms: 1 }),
+    );
+    act(() => d.handlers?.onToken?.("何時ごろ出発しますか？"));
+    act(() => d.resolve());
+    await screen.findByTestId("chat-message-assistant");
+    const row = screen.getAllByTestId("tool-trace-entry").find((e) => e.getAttribute("data-tool") === "plan_day")!;
+    expect(row).toHaveTextContent("出発の時刻を聞きました");
+    expect(row).not.toHaveTextContent("組めませんでした");
+    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("どう調べたか");
+  });
+
   it("途中で切れたターンでも「まとめています」の行を進行中のまま残さない", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);

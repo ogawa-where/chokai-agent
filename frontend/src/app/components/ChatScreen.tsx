@@ -403,7 +403,11 @@ export function ChatScreen({
             setToolTrace(toolTraceRef.current);
           },
           onToolEnd: (payload) => {
-            if (payload.tool === "plan_day" && pendingDecisions && !toolTraceRef.current.some((entry) => entry.id === payload.id)) {
+            if (
+              payload.tool === "plan_day" &&
+              (pendingDecisions || pendingPlanStatus) &&
+              !toolTraceRef.current.some((entry) => entry.id === payload.id)
+            ) {
               toolTraceRef.current = [...toolTraceRef.current, {
                 id: payload.id, tool: payload.tool, label: "", status: "running", decisions: pendingDecisions,
                 planStatus: pendingPlanStatus,
