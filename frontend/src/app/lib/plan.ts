@@ -61,6 +61,8 @@ export interface Conditions {
   pets: Cond<boolean>;
   wheelchair: Cond<boolean>;
   effort: Cond<Effort>;
+  start_time?: Cond<number | null>;
+  end_time?: Cond<number | null>;
 }
 
 export interface Interest {
@@ -98,6 +100,8 @@ export type PlanAction =
   | { kind: "pin"; slot: SlotName; activity_id?: string }
   | { kind: "unpin"; slot: SlotName }
   | { kind: "set_condition"; key: string; value: string | number | boolean }
+  // 設計書 2026-10-20 計画11：複数の条件を一度に更新する。
+  | { kind: "set_conditions"; items: { key: string; value: string | number | boolean }[] }
   | { kind: "recompute" }
   /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
   | { kind: "restore"; activity_id: string }

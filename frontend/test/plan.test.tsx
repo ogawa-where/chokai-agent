@@ -612,13 +612,12 @@ describe("会話の画面とプラン", () => {
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(
       "行く日を教えてください",
     );
-    const chips = within(screen.getByTestId("chat-plan-block")).getByRole("group", {
-      name: "行く日を選ぶ",
-    });
-    fireEvent.click(within(chips).getByRole("button", { name: "今度の日曜（10/18）" }));
+    // 設計書 2026-10-20 計画11：日付の近道はシートへ移す。
+    fireEvent.click(screen.getByRole("button", { name: /📅/ }));
+    fireEvent.click(screen.getByRole("button", { name: "明日" }));
+    fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
-      kind: "chip",
-      chip_id: "date:2026-10-18",
+      kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
     await screen.findByTestId("plan-panel");
   });
@@ -643,18 +642,14 @@ describe("会話の画面とプラン", () => {
     await startPlan(NEED_TIME, postPlanMock);
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent("何時ごろ出発しますか？");
-    const group = within(screen.getByTestId("chat-plan-block")).getByRole("group", {
-      name: "出発時刻を選ぶ",
-    });
-    expect(
-      within(group)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["今から", "午後から", "14時", "15時"]);
-    fireEvent.click(within(group).getByRole("button", { name: "14時" }));
+    // 設計書 2026-10-20 計画11：時刻はシートで選び一度に送る。
+    const group = screen.getByRole("group", { name: "条件を選ぶ" });
+    expect(within(group).getAllByRole("button")[0]).toHaveTextContent("🕙");
+    fireEvent.click(within(group).getByRole("button", { name: /🕙/ }));
+    fireEvent.click(screen.getByRole("button", { name: "14:00" }));
+    fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
-      kind: "chip",
-      chip_id: "time:840",
+      kind: "set_conditions", items: [{ key: "start_time", value: 840 }, { key: "end_time", value: "sunset" }],
     });
     await screen.findByTestId("plan-panel");
   });
@@ -734,12 +729,10 @@ describe("会話の画面とプラン", () => {
     expect(DAY_OVER.status).toBe("day_over");
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(DAY_OVER.notes[0]);
-    const group = screen.getByRole("group", { name: "行く日を選ぶ" });
-    expect(
-      within(group)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(DAY_OVER.date_chips.map((c) => c.label));
+    const group = screen.getByRole("group", { name: "条件を選ぶ" });
+    expect(within(group).getAllByRole("button")[0]).toHaveTextContent("📅");
+    fireEvent.click(within(group).getByRole("button", { name: /📅/ }));
+    expect(screen.getByRole("dialog", { name: "いつ行きますか？" })).toBeInTheDocument();
   });
 
   it("スマホ: 会話の中に要約カード、押すと全画面（行程／地図）", async () => {
