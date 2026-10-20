@@ -127,7 +127,9 @@ function ActivityDetails({
       {slot.reason && <p className="text-body text-sm mt-2">{slot.reason.text}</p>}
       {slot.verdict === "check" && (
         <p className="text-body text-sm mt-2" data-testid="plan-verdict-detail">
-          {t("plan.verdict_check")}：{t("plan.verdict_check_title")}
+          {t("plan.verdict_check")}
+          {t("colon")}
+          {t("plan.verdict_check_title")}
         </p>
       )}
       <div>
