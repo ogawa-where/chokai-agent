@@ -74,7 +74,10 @@
 - G5 の backend（レビュー後に精密化）：チャットのストリームは最初に `turn` イベント `{user_message_id}` を流す。
   `POST /conversations/{id}/cancel` は本文 `{message_id}` を取り、その id が会話の最後のメッセージで、user で、`plan_note` でなく、
   後ろに assistant が無いときだけ消して `{deleted: true}`、それ以外は `{deleted: false}`（冪等。別の発話や更新の行を消さない）。
-  frontend は cancel を待ってから送り直しを許す。ストリームの中断（CancelledError）は、そのターンでプランを保存済みなら
+  frontend は cancel を待ってから送り直しを許す。最終レビュー後：`turn` が届く前に止めた場合に備え、`POST /chat` の本文に
+  `client_turn_id`（frontend が作る uuid、足すだけ）を入れ、backend は user 発話の meta に保存する。`POST /conversations/cancel {client_turn_id}`
+  は会話 id なしでその発話を同じ条件で消す。取り消しが `{deleted: false}` か失敗なら、画面は会話をサーバから読み直して実際の履歴を出し、
+  発話がサーバに無いときだけ入力欄に文を戻す。ストリームの中断（CancelledError）は、そのターンでプランを保存済みなら
   assistant のメッセージ（受け取った本文か、コードの説明文。meta に plan=true・cancelled=true）を保存してから閉じる
   （再読み込みでプランの位置が残る）。プラン未保存なら何も保存しない。サーバの `done` を受けたあと（本文の流し終わりの演出中）の
   「止める」は、演出を終えるだけで取り消さない。
