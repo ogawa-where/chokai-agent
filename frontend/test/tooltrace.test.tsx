@@ -1,139 +1,58 @@
-// ToolTrace の表示テスト（FR-1.4 / 06編 §4.3）。ツール名→日本語ラベルの変換が
-// フロント側にあること（F6）と、結果要約・畳み表示を固定する。
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-
 import { ToolTrace, type ToolTraceEntry } from "../src/app/components/ToolTrace";
+import { setCurrentLang } from "../src/app/lib/i18n";
 
-const searchRunning: ToolTraceEntry = {
-  id: "run-1",
-  tool: "search_knowledge",
-  label: "ナレッジを検索中: 丸池様の水が青い理由",
-  queries: ["丸池様の水が青い理由"],
-  status: "running",
-};
-
-const searchDone: ToolTraceEntry = {
-  ...searchRunning,
-  id: "run-2",
-  status: "done",
-  result: {
-    id: "run-2",
-    tool: "search_knowledge",
-    hit_count: 5,
-    no_hit: false,
-    top_score: 0.91,
-    docs: ["06_水環境と湧水.md"],
-    elapsed_ms: 240,
-  },
-};
+const running: ToolTraceEntry = { id: "search", tool: "search_knowledge", label: "検索中: 丸池様", queries: ["丸池様"], status: "running" };
+const done: ToolTraceEntry = { ...running, status: "done", result: { id: "search", tool: "search_knowledge", hit_count: 5, no_hit: false, docs: [], elapsed_ms: 1 } };
+const miss: ToolTraceEntry = { ...done, result: { ...done.result!, no_hit: true, hit_count: 0 } };
 
 describe("ToolTrace", () => {
-  it("エントリが無ければ何も描かない", () => {
-    const { container } = render(<ToolTrace entries={[]} />);
-    expect(container).toBeEmptyDOMElement();
+  it("renders nothing without entries", () => {
+    expect(render(<ToolTrace entries={[]} />).container).toBeEmptyDOMElement();
   });
-
-  it("search_knowledge は 🔍 とクエリを出す", () => {
-    render(<ToolTrace entries={[searchRunning]} />);
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(
-      "🔍ナレッジを検索中: 丸池様の水が青い理由",
-    );
-    expect(screen.getByTestId("tool-trace-entry")).toHaveAttribute(
-      "data-status",
-      "running",
-    );
+  it.each(["ja", "en"] as const)("renders search running/done and presearch in %s", (lang) => {
+    setCurrentLang(lang);
+    const { rerender } = render(<ToolTrace entries={[running]} />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "🔍ナレッジを探しています：丸池様" : "🔍Searching the knowledge base: 丸池様");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveAttribute("data-status", "running");
+    rerender(<ToolTrace entries={[{ ...running, presearch: true }]} />);
+    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(lang === "ja" ? "場所が書かれていないので、候補の場所ごとに探しています：丸池様" : "No place was named, so I'm searching each likely place: 丸池様");
+    rerender(<ToolTrace entries={[done]} />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "✓ナレッジを探しました：丸池様" : "✓Searched the knowledge base: 丸池様");
+    expect(screen.getByTestId("tool-trace-result")).toHaveTextContent(lang === "ja" ? "見つかりました" : "Found");
+    expect(screen.getByTestId("tool-trace-result").textContent).not.toMatch(/\d/);
   });
-
-  it("grep_knowledge は 📖 と pattern を出す", () => {
-    render(
-      <ToolTrace
-        entries={[
-          {
-            id: "run-3",
-            tool: "grep_knowledge",
-            label: "表記で検索中: 丸池様",
-            pattern: "丸池様",
-            status: "running",
-          },
-        ]}
-      />,
-    );
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(
-      "📖原文を確認中: 丸池様",
-    );
+  it.each(["search_knowledge", "grep_knowledge"])("uses the next tool to explain a failed %s", (tool) => {
+    const { rerender } = render(<ToolTrace entries={[{ ...miss, tool }, { ...running, id: "next" }]} />);
+    expect(screen.getByTestId("tool-trace-result")).toHaveTextContent("見つからなかったので、別の言葉で探し直します");
+    rerender(<ToolTrace entries={[{ ...miss, tool }, { id: "compose", tool: "_compose", label: "", status: "running" }]} />);
+    expect(screen.getByTestId("tool-trace-result")).toHaveTextContent("見つかりませんでした");
   });
-
-  it("完了した検索はヒット件数を、no_hit は「該当なし」を出す", () => {
-    render(
-      <ToolTrace
-        entries={[
-          searchDone,
-          {
-            ...searchRunning,
-            id: "run-4",
-            status: "done",
-            result: {
-              id: "run-4",
-              tool: "search_knowledge",
-              hit_count: 0,
-              no_hit: true,
-              docs: [],
-              elapsed_ms: 100,
-            },
-          },
-        ]}
-      />,
-    );
-    const results = screen.getAllByTestId("tool-trace-result");
-    expect(results.map((r) => r.textContent)).toEqual(["5件", "該当なし"]);
+  it("checks source text and explains aliases without match counts", () => {
+    const grep: ToolTraceEntry = { ...running, tool: "grep_knowledge", pattern: "滝ノ小屋" };
+    const { rerender } = render(<ToolTrace entries={[grep]} />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("📖原文で確かめています：滝ノ小屋");
+    rerender(<ToolTrace entries={[{ ...grep, status: "done", result: { ...done.result!, total_matches: 7, expanded_from: { 入力: "滝ノ小屋", 展開: "滝の小屋" } } }]} />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("✓原文で確かめました：滝ノ小屋");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("「滝ノ小屋」は別称なので「滝の小屋」で確かめました");
+    expect(screen.getByTestId("tool-trace-result").textContent).toBe("見つかりました");
   });
-
-  it("grep は total_matches を件数に使い、エイリアス展開を注記する", () => {
-    render(
-      <ToolTrace
-        entries={[
-          {
-            id: "run-5",
-            tool: "grep_knowledge",
-            label: "表記で検索中: 滝ノ小屋",
-            pattern: "滝ノ小屋",
-            status: "done",
-            result: {
-              id: "run-5",
-              tool: "grep_knowledge",
-              hit_count: 2,
-              no_hit: false,
-              docs: ["05_登山.md"],
-              total_matches: 7,
-              expanded_from: { 入力: "滝ノ小屋", 展開: "滝の小屋" },
-              elapsed_ms: 30,
-            },
-          },
-        ]}
-      />,
-    );
-    expect(screen.getByTestId("tool-trace-result")).toHaveTextContent("7件");
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(
-      "別称「滝ノ小屋」→「滝の小屋」で再検索",
-    );
-  });
-
-  it("未知のツールはバックエンドの label をそのまま出す", () => {
-    render(
-      <ToolTrace
-        entries={[{ id: "run-6", tool: "future_tool", label: "調査中", status: "running" }]}
-      />,
-    );
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("調査中");
-  });
-
-  it("collapsed では <details> に畳み、回数をラベルにする", () => {
-    render(<ToolTrace entries={[searchDone, searchRunning]} collapsed />);
+  it("renders compose, revise, and a count-free collapsed heading", () => {
+    const compose: ToolTraceEntry = { id: "compose", tool: "_compose", label: "", status: "running" };
+    const { rerender } = render(<ToolTrace entries={[compose]} />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("✍調べた内容をまとめています");
+    rerender(<ToolTrace entries={[{ ...compose, status: "done" }, { id: "revise", tool: "_revise", label: "", status: "done" }]} collapsed />);
     const trace = screen.getByTestId("chat-tool-trace");
     expect(trace.tagName).toBe("DETAILS");
-    expect(trace.querySelector("summary")).toHaveTextContent("2回調べました");
-    // 畳んでいても行は残す（事後に辿れることに価値がある）。
+    expect(trace).not.toHaveAttribute("open");
+    expect(trace.querySelector("summary")?.textContent).toBe("どう調べたか");
+    expect(trace).toHaveTextContent("✓調べた内容をまとめました");
+    expect(trace).toHaveTextContent("✓ナレッジと突き合わせて言い直しました");
     expect(screen.getAllByTestId("tool-trace-entry")).toHaveLength(2);
+  });
+  it("preserves unknown tool labels", () => {
+    render(<ToolTrace entries={[{ ...running, tool: "future", label: "調査中" }]} />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("調査中");
   });
 });

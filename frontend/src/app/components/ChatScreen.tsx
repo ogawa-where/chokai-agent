@@ -54,7 +54,6 @@ import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans"
 import { planUpdateNote, type PlanAction } from "../lib/plan";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
-import { Citations } from "./Citations";
 import { AssistantAnswer } from "./AssistantAnswer";
 import {
   NewConversationSuggest,
@@ -73,7 +72,7 @@ export interface ChatMessage {
   text: string;
   /** そのターンのツール実行トレース（表示専用。LLM へは送らない）。 */
   toolTrace?: ToolTraceEntry[];
-  /** done.citations（04編 §4.5-4）。本文の出典表記の補助。 */
+  /** done.citations（04編 §4.5-4）。データとして保持し、画面には表示しない。 */
   citations?: Citation[];
   finishReason?: FinishReason;
   /** 通信・サーバ側の失敗を会話の中に置いたバブル（表示専用。サーバには残らない）。 */
@@ -85,7 +84,7 @@ export interface ChatMessage {
   note?: boolean;
   /** このターンで plan イベントを受け取った（要約カード・チップをこの後ろに出す）。 */
   hasPlan?: boolean;
-  /** サーバが answer_replace で本文を直した（小さな注記を出す）。 */
+  /** サーバが answer_replace で本文を直した（トレースに記録）。 */
   revised?: boolean;
 }
 
@@ -350,6 +349,10 @@ export function ChatScreen({
           },
           onToken: (token) => {
             if (replacedRef.current !== null) return;
+            if (toolTraceRef.current.length > 0 && !toolTraceRef.current.some((entry) => entry.tool === "_compose")) {
+              toolTraceRef.current = [...toolTraceRef.current, { id: "compose", tool: "_compose", label: "", status: "running" }];
+              setToolTrace(toolTraceRef.current);
+            }
             answerRef.current += token;
             setStreamingText((current) => current ?? "");
             streamBufferRef.current += token;
@@ -395,6 +398,11 @@ export function ChatScreen({
         });
       }
       if (!mountedRef.current) return;
+      toolTraceRef.current = toolTraceRef.current.map((entry) => entry.tool === "_compose" ? { ...entry, status: "done" } : entry);
+      if (replacedRef.current !== null && revisedNoteRef.current) {
+        toolTraceRef.current = [...toolTraceRef.current, { id: "revise", tool: "_revise", label: "", status: "done" }];
+      }
+      setToolTrace(toolTraceRef.current);
       setStreamingText(null);
       setMessages((m) => [
         ...m,
@@ -965,15 +973,6 @@ export function ChatScreen({
                           )}
                         </div>
                       )}
-                      {m.revised && (
-                        <p
-                          data-testid="chat-revised-note"
-                          className="text-muted-foreground"
-                          style={{ fontSize: "11px" }}
-                        >
-                          {t("chat.revised")}
-                        </p>
-                      )}
                       {m.finishReason === "budget" && (
                         <p
                           data-testid="chat-budget-note"
@@ -982,9 +981,6 @@ export function ChatScreen({
                         >
                           {t("chat.budget")}
                         </p>
-                      )}
-                      {m.citations && m.citations.length > 0 && (
-                        <Citations citations={m.citations} />
                       )}
                       {i === planAnchor && !(pending && planThisTurn) && planBlock}
                     </div>

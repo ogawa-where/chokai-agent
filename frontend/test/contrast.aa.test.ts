@@ -83,7 +83,6 @@ describe("画面コンポーネントに文字色のコーラルが残らない"
     "app/App.tsx",
     "app/components/ChatScreen.tsx",
     "app/components/ToolTrace.tsx",
-    "app/components/Citations.tsx",
     "app/components/Md.tsx",
   ];
 

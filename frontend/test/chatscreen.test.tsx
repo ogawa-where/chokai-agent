@@ -216,12 +216,12 @@ describe("ツール実行トレース (FR-1.4)", () => {
       d.handlers?.onToolStart?.({
         id: "run-1",
         tool: "search_knowledge",
-        label: "ナレッジを検索中: 丸池様の水が青い理由",
+        label: "ナレッジを探しています：丸池様の水が青い理由",
         queries: ["丸池様の水が青い理由"],
       }),
     );
     const trace = await screen.findByTestId("chat-tool-trace");
-    expect(trace).toHaveTextContent("ナレッジを検索中: 丸池様の水が青い理由");
+    expect(trace).toHaveTextContent("ナレッジを探しています：丸池様の水が青い理由");
     expect(screen.getByTestId("tool-trace-entry")).toHaveAttribute(
       "data-status",
       "running",
@@ -244,19 +244,22 @@ describe("ツール実行トレース (FR-1.4)", () => {
         "done",
       ),
     );
-    expect(screen.getByTestId("tool-trace-result")).toHaveTextContent("5件");
+    expect(screen.getByTestId("tool-trace-result")).toHaveTextContent("見つかりました");
 
     // 本文が流れてもトレースは消えない（試行錯誤の可視化）。
     act(() => d.handlers?.onToken?.("水が青いのは"));
     await waitFor(() => expect(screen.getByTestId("chat-streaming")).toBeInTheDocument());
-    expect(screen.getByTestId("chat-tool-trace")).toBeInTheDocument();
+    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("調べた内容をまとめています");
+    act(() => d.handlers?.onToken?.("理由です"));
+    expect(document.querySelectorAll('[data-tool="_compose"]')).toHaveLength(1);
 
     // 確定後は <details> で畳んで、そのターンの中に残す。
     act(() => d.resolve());
     await screen.findByTestId("chat-message-assistant");
     const collapsed = screen.getByTestId("chat-tool-trace");
     expect(collapsed.tagName).toBe("DETAILS");
-    expect(collapsed).toHaveTextContent("1回調べました");
+    expect(collapsed).toHaveTextContent("どう調べたか");
+    expect(collapsed.querySelector('[data-tool="_compose"]')).toHaveAttribute("data-status", "done");
   });
 
   it("複数回のツール呼び出しは行として積み上がる（1行上書きにしない）", async () => {
@@ -295,14 +298,14 @@ describe("ツール実行トレース (FR-1.4)", () => {
 
     const entries = await screen.findAllByTestId("tool-trace-entry");
     expect(entries).toHaveLength(2);
-    expect(entries[0]).toHaveTextContent("該当なし");
-    expect(entries[1]).toHaveTextContent("原文を確認中: 祓川ヒュッテ");
+    expect(entries[0]).toHaveTextContent("見つからなかったので、別の言葉で探し直します");
+    expect(entries[1]).toHaveTextContent("原文で確かめています：祓川ヒュッテ");
     expect(entries[1]).toHaveAttribute("data-status", "running");
   });
 });
 
 describe("出典と予算の注記", () => {
-  it("done.citations を折りたたみの出典リストにする", async () => {
+  it("done.citations を受け取っても出典は表示しない", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
 
@@ -318,11 +321,9 @@ describe("出典と予算の注記", () => {
       }),
     );
 
-    const citations = await screen.findByTestId("chat-citations");
-    expect(citations).toHaveTextContent("出典 1件");
-    expect(screen.getByTestId("chat-citation")).toHaveTextContent(
-      "06編 水環境と湧水 / 4. 主要湧水地 > 4.3 丸池様",
-    );
+    await screen.findByTestId("chat-message-assistant");
+    expect(screen.queryByTestId("chat-citations")).toBeNull();
+    expect(screen.queryByTestId("chat-citation")).toBeNull();
   });
 
   it("finish_reason=budget のときだけ控えめな注記を出す", async () => {
