@@ -566,6 +566,11 @@ export function ChatScreen({
           setCancelNote(Boolean(present));
           reconcileRef.current = null;
           setLoadState("ready");
+          // 読み直した履歴の末尾（残った発話と注記）が見えるように下へ送る（実機 2026-10-21）
+          requestAnimationFrame(() => {
+            const el = scrollContainerRef.current;
+            el?.scrollTo({ top: el.scrollHeight });
+          });
         } catch (e) {
           if (!mountedRef.current) return;
           if (e instanceof AuthError) onAuthError?.();
