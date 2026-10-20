@@ -112,6 +112,8 @@ services:
       # ルートは表示だけの任意機能（計画5）。OSRM が落ちていても backend は起動する
       osrm:
         condition: service_started
+      osrm-foot:
+        condition: service_started
     volumes:
       - ./chokai_knowledge:/knowledge:ro
       # ホストで構築済みのインデックスキャッシュを再利用する（初回も約10秒で起動）。
@@ -124,6 +126,7 @@ services:
       VLLM_BASE_URL: http://vllm:8000/v1
       DATABASE_URL: postgresql+asyncpg://chokai:chokai@postgres:5432/chokai
       OSRM_BASE_URL: http://osrm:5000
+      OSRM_FOOT_BASE_URL: http://osrm-foot:5000
       # COOKIE_SECURE=true  # 実験(HTTPS)では有効にする
       EMBED_DEVICE: cpu
       KNOWLEDGE_DIR: /knowledge
@@ -173,6 +176,28 @@ services:
         - >-
           bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000
           && printf "GET /nearest/v1/driving/139.9,39.1 HTTP/1.0\r\nConnection: close\r\n\r\n" >&3
+          && grep -q "\"code\":\"Ok\"" <&3'
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # 徒歩（同じ東北の pbf を foot.lua で前処理したもの。make osrm-build PROFILE=foot）
+  osrm-foot:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    container_name: chokai-osrm-foot
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld /data/foot/tohoku-latest.osrm --max-table-size 100
+    volumes:
+      - ./data/osrm:/data
+    ports:
+      - "127.0.0.1:5001:5000"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000
+          && printf "GET /nearest/v1/foot/139.9,39.1 HTTP/1.0\r\nConnection: close\r\n\r\n" >&3
           && grep -q "\"code\":\"Ok\"" <&3'
       interval: 30s
       timeout: 5s
