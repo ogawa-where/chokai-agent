@@ -311,6 +311,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             # 「今から」は今の時刻（JST）の出発にする。計画エンジンは純粋なので、時刻を知るここで直す
             j = now.astimezone(JST)
             action = action.model_copy(update={"chip_id": f"time:{j.hour * 60 + j.minute}"})
+        # 設計書 2026-10-20 計画11：set_conditions も1回で組み直し、成功後だけ保存する。
         payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings,
                                    lang=lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
