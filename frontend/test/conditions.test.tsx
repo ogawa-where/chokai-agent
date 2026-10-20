@@ -443,3 +443,45 @@ it("チップの値は短く（日の入りの但し書きと体力の説明を�
   const chips = within(screen.getByTestId("plan-chips")).getAllByRole("button");
   expect(chips.map((b) => b.textContent)).toEqual(["ほかの地域で"]);
 });
+
+it.each(["sheet", "inline"])("%s: unset date has no selection and cannot be applied", async (mode) => {
+  plan.status = "need_date";
+  plan.plan_state.conditions.visit_date.value = null;
+  const action = vi.fn();
+  if (mode === "sheet") {
+    render(<LangProvider initial="ja"><ConditionChips plan={plan} disabled={false} onAction={action} /></LangProvider>);
+    open("📅");
+  } else {
+    const { InlineAnswer } = await import("../src/app/components/InlineAnswer");
+    render(<LangProvider initial="ja"><InlineAnswer plan={plan} disabled={false} onAction={action} /></LangProvider>);
+  }
+  expect(screen.getByRole("button", { name: "今日" })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "これで組み直す" })).toBeDisabled();
+  apply();
+  expect(action).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "明日" }));
+  expect(screen.getByRole("button", { name: "これで組み直す" })).toBeEnabled();
+  apply();
+  expect(action).toHaveBeenCalledWith({ kind: "set_condition", key: "visit_date", value: "2026-10-21" });
+});
+
+it.each(["sheet", "inline"])("%s: now is offered only for today's plan date", async (mode) => {
+  const { InlineAnswer } = await import("../src/app/components/InlineAnswer");
+  for (const [visitDate, planDate, visible] of [
+    ["2026-10-21", "2026-10-21", false],
+    [null, "2026-10-21", false],
+    ["2026-10-20", "2026-10-21", true],
+    [null, "2026-10-20", true],
+  ] as const) {
+    plan.status = "need_time";
+    plan.date = planDate;
+    plan.plan_state.conditions.visit_date.value = visitDate;
+    render(<LangProvider initial="ja">{mode === "sheet"
+      ? <ConditionChips plan={plan} disabled={false} onAction={vi.fn()} />
+      : <InlineAnswer plan={plan} disabled={false} onAction={vi.fn()} />}</LangProvider>);
+    if (mode === "sheet") open("🕙");
+    expect(Boolean(screen.queryByRole("button", { name: "今から" }))).toBe(visible);
+    cleanup();
+  }
+});

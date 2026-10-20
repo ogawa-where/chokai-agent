@@ -224,3 +224,21 @@ it("stop after the done event but before transport close keeps the answered turn
   expect(screen.getByTestId("chat-input")).toHaveValue("");
   expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/cancel"))).toHaveLength(0);
 });
+
+it("hides the scroll button after stopping the first message, including later empty-screen scrolls", async () => {
+  const { resolve } = await setup(false);
+  const container = screen.getByTestId("chat-scroll-container");
+  Object.defineProperties(container, {
+    scrollHeight: { configurable: true, value: 1000 },
+    clientHeight: { configurable: true, value: 500 },
+    scrollTop: { configurable: true, value: 0 },
+  });
+  fireEvent.scroll(container);
+  expect(screen.getByTestId("chat-scroll-bottom")).toBeInTheDocument();
+  await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
+  expect(screen.queryByTestId("chat-message-user")).toBeNull();
+  expect(screen.queryByTestId("chat-scroll-bottom")).toBeNull();
+  fireEvent.scroll(screen.getByTestId("chat-scroll-container"));
+  expect(screen.queryByTestId("chat-scroll-bottom")).toBeNull();
+  await act(async () => resolve(done));
+});

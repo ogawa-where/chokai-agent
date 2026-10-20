@@ -1248,12 +1248,11 @@ def _join_sentences(parts: list[str], lang: str = "ja") -> str:
 
 
 def need_time_text(p: PlanPayload, lang: str = "ja") -> str:
-    """need_time の本文：「何時ごろ出発しますか？（今から／午後から／14時／15時）」（出ている候補だけ並べる）。
+    """need_time の本文：出発時刻を質問する（時刻の選択肢はピッカーに表示）。
 
     遅すぎて採らなかった出発の注記（run_plan_day が notes の先に置く）があれば、その後に聞く。
     """
-    labels = tr("sep.slash", lang).join(c.label for c in p.time_chips)
-    ask = tr("note.ask_time", lang) + (tr("answer.time_choices", lang, chips=labels) if p.time_chips else "")
+    ask = tr("note.ask_time", lang)
     pre = [_sentence(n, lang) for n in p.notes if n and n not in _ASK_TIME_NOTES]
     return _join_sentences([*pre, ask], lang)
 

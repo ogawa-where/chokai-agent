@@ -41,3 +41,16 @@ describe("splitInlineSources", () => {
     expect(splitInlineSources("README.md を読む").body).toBe("README.md を読む");
   });
 });
+
+it.each([
+  ["（出典: 06_水環境と湧水.md > 指定状況（天然記念物） > 丸池様の指定状況（要注意ポイント））", "06編 水環境と湧水 > 丸池様の指定状況（要注意ポイント）"],
+  ["(Sources: 06_水環境と湧水.md > Status (notes) > Maruike (cautions))", "06編 水環境と湧水 > Maruike (cautions)"],
+])("strips nested citation headings cleanly: %s", (citation, source) => {
+  expect(splitInlineSources(`照会をおすすめします。${citation}`)).toEqual({
+    body: "照会をおすすめします。", sources: [source],
+  });
+});
+
+it.each(["**出典:**", "**出典**:", "**Sources:**", "**Sources**:"])("strips bold inline labels: %s", (prefix) => {
+  expect(splitInlineSources(`本文（${prefix} ${doc}）。`)).toEqual({ body: "本文。", sources: [label] });
+});

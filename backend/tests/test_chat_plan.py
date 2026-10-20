@@ -358,7 +358,7 @@ def test_text_and_summary_need_time(data):
     p = _payload(state(TOMORROW), fair(TOMORROW), data)
     assert p.status == "need_time"
     text = plan_answer_text(p, "", data)
-    assert text == "何時ごろ出発しますか？（朝から（9時）／午後から／14時／15時）"
+    assert text == "何時ごろ出発しますか？"
     assert "今から" not in text
     assert fallback_text(p) == text
     body = json.loads(summarize_payload(p))
@@ -368,7 +368,7 @@ def test_text_and_summary_need_time(data):
     assert "出発時刻" in plan_block_text(p, p.plan_state, data)
 
 
-def test_text_need_time_today_lists_now(data):
+def test_text_need_time_today_omits_choices(data):
     from datetime import datetime
 
     from app.usecases.planning.dates import JST
@@ -376,7 +376,7 @@ def test_text_need_time_today_lists_now(data):
 
     early = datetime(2026, 10, 11, 8, 0, tzinfo=JST)
     p = plan(state(early.date()), early, fair(early.date()), data=data)
-    assert plan_answer_text(p, "", data) == "何時ごろ出発しますか？（今から／午後から／14時／15時）"
+    assert plan_answer_text(p, "", data) == "何時ごろ出発しますか？"
 
 
 @pytest.mark.asyncio
@@ -413,7 +413,7 @@ def test_need_time_keeps_the_too_late_start_note_first():
     assert p.status == "need_time" and p.date_chips == []
     text = plan_answer_text(p, "", None)
     assert text.startswith("18:00 の出発ではその日の行程は組めません")
-    assert text.endswith("何時ごろ出発しますか？（朝から（9時）／午後から／14時／15時）")
+    assert text.endswith("何時ごろ出発しますか？")
 
 
 # --- 計画中の質問・要望・検索回数・新しい相談（設計書 2026-10-17 §5.3） -------------------
