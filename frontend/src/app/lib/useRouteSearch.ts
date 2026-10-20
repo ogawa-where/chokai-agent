@@ -138,6 +138,9 @@ export function useRouteSearch(
     automatic?.key === key && automatic.profile === profile ? automatic.route : null;
   const [origins, setOrigins] = useState<RouteOrigin[] | null>(null);
   const seq = useRef(0);
+  const pendingOrigin = useRef<number | null>(null);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
   const keyRef = useRef(key);
   keyRef.current = key;
 
@@ -210,8 +213,11 @@ export function useRouteSearch(
 
   const setProfile = (next: RouteProfile) => {
     if (next === profile) return;
-    seq.current++;
+    profileRef.current = next;
     setSelection({ key, profile: next });
+    // 設計書 2026-10-20 §5：出発点の取得は続け、解決時の手段で検索する。
+    if (pendingOrigin.current === seq.current) return;
+    seq.current++;
     const chosen = selectedOrigin.current;
     if (chosen?.key === key) run(chosen.origin, chosen.stationId, chosen.mode, next);
   };
@@ -224,10 +230,12 @@ export function useRouteSearch(
   const fromHere = () => {
     const mine = ++seq.current;
     const forKey = key;
+    pendingOrigin.current = mine;
     update({ phase: "locating", hint: null, error: null, stationId: null });
     void getCurrentPosition().then((p) => {
       if (mine !== seq.current || keyRef.current !== forKey) return;
-      if (p) run(p, null, "here");
+      pendingOrigin.current = null;
+      if (p) run(p, null, "here", profileRef.current);
       else startPicking(noGeoHint());
     });
   };
@@ -246,15 +254,18 @@ export function useRouteSearch(
     }
     const mine = ++seq.current;
     const forKey = key;
+    pendingOrigin.current = mine;
     update({ phase: "loading", hint: null, error: null });
     getOrigins().then(
       (list) => {
         setOrigins(list);
         if (mine !== seq.current || keyRef.current !== forKey) return;
+        pendingOrigin.current = null;
         go(list);
       },
       (e: unknown) => {
         if (mine !== seq.current || keyRef.current !== forKey) return;
+        pendingOrigin.current = null;
         if (e instanceof AuthError) onAuthError?.();
         update({ phase: "done", error: failed() });
       },
