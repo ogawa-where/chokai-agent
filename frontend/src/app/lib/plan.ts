@@ -264,7 +264,10 @@ export interface LatLon {
 }
 
 /** 1つの区間。from_no=0 は出発点、1以降はカードの番号。geometry は GeoJSON の LineString（[lon, lat]）。 */
+// 設計書 2026-10-20 §5：旧応答では車として扱う。
+export type RouteProfile = "driving" | "foot";
 export interface RouteLeg {
+  profile?: RouteProfile;
   from_no: number;
   to_no: number;
   geometry: { type: string; coordinates: [number, number][] };
@@ -274,6 +277,7 @@ export interface RouteLeg {
 
 /** POST /route の応答。取れなかった区間は legs に無く、error に1行（error_code はその種類。計画6 の言い換え用）。 */
 export interface RoutePayload {
+  warnings?: string[];
   legs: RouteLeg[];
   origin: LatLon | null;
   error: string | null;

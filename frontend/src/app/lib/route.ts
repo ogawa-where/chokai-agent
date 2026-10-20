@@ -8,7 +8,13 @@
 // 401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError（savedPlans.ts と同じ考え）。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError, unavailableMessage } from "./auth";
-import type { LatLon, RouteOrigin, RouteOriginMode, RoutePayload } from "./plan";
+import type {
+  LatLon,
+  RouteOrigin,
+  RouteOriginMode,
+  RoutePayload,
+  RouteProfile,
+} from "./plan";
 
 /** 山道の弱い電波で「出しています…」のまま止まらないよう、超えたら通信断と同じ扱い。 */
 const ROUTE_TIMEOUT_MS = 10_000;
@@ -36,7 +42,8 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
     throw new ApiError(0, cause, unavailableMessage());
   }
   const payload: unknown = text ? safeJson(text) : undefined;
-  if (!resp.ok) throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
+  if (!resp.ok)
+    throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
   return payload as T;
 }
 
@@ -46,8 +53,13 @@ export function postRoute(
   snapshotId: number,
   origin?: LatLon | null,
   how?: { mode: RouteOriginMode; ref?: string | null },
+  profile: RouteProfile = "driving",
+  trigger: "auto" | "user" = "user",
 ): Promise<RoutePayload> {
+  // 設計書 2026-10-20 §4：手段と検索の契機を記録する。
   return call<RoutePayload>("POST", "/route", {
+    profile,
+    trigger,
     conversation_id: conversationId,
     snapshot_id: snapshotId,
     origin: origin ? { lat: origin.lat, lon: origin.lon } : null,
@@ -63,7 +75,8 @@ export function getOrigins(): Promise<RouteOrigin[]> {
 
 /** 現在地。非対応・安全でない文脈（HTTP）・拒否・10秒で返事なし → null。 */
 export function getCurrentPosition(): Promise<LatLon | null> {
-  if (typeof window === "undefined" || !window.isSecureContext) return Promise.resolve(null);
+  if (typeof window === "undefined" || !window.isSecureContext)
+    return Promise.resolve(null);
   const geo = typeof navigator !== "undefined" ? navigator.geolocation : undefined;
   if (!geo) return Promise.resolve(null);
   return new Promise((resolve) => {

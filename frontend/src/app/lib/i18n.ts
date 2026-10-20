@@ -346,6 +346,14 @@ const DICT = {
   // --- 地図・ルート ---
   "map.aria": { ja: "プランの地図（番号はカードの番号）", en: "Plan map (numbers match the cards)" },
   "map.gsi": { ja: "地理院タイル", en: "GSI Tiles" },
+  // 設計書 2026-10-20 §5：車・徒歩の表示。
+  "route.mode_car": { ja: "車", en: "Car" },
+  "route.mode_walk": { ja: "徒歩", en: "Walk" },
+  "route.leg_label_walk": { ja: "徒歩 約{min}分", en: "approx. {min} min on foot" },
+  "route.walk_long": {
+    ja: "徒歩では遠い区間があります（車の利用を想定した行程です）",
+    en: "Some legs are long on foot; this plan assumes a car.",
+  },
   "route.title": { ja: "ルートを出す", en: "Show route" },
   "route.here": { ja: "現在地から", en: "From here" },
   "route.tap": { ja: "地図をタップして選ぶ", en: "Tap the map" },
