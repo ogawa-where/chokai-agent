@@ -120,3 +120,17 @@ it("要確認の判定は、詳細にも理由の1行を出す", () => {
   fireEvent.click(within(card).getByRole("button"));
   expect(screen.getByTestId("plan-verdict-detail")).toHaveTextContent("当日の確認が必要です");
 });
+it("英語の要確認の理由はコロンを半角にする", () => {
+  const plan = structuredClone(fixture) as unknown as PlanPayload;
+  const i = plan.slots.findIndex((s) => s.kind === "activity");
+  plan.slots[i] = { ...plan.slots[i], verdict: "check", notices: [], access_notes: [] };
+  render(
+    <LangProvider initial="en">
+      <PlanItinerary plan={plan} onAction={vi.fn()} />
+    </LangProvider>,
+  );
+  fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[i]).getByRole("button"));
+  expect(screen.getByTestId("plan-verdict-detail")).toHaveTextContent(
+    "Check: Needs checking on the day",
+  );
+});

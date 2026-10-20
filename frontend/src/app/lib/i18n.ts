@@ -269,6 +269,7 @@ const DICT = {
   "plan.title": { ja: "プラン", en: "Plan" },
   "paren": { ja: "（{x}）", en: " ({x})" },
   "sep": { ja: "・", en: "·" },
+  "colon": { ja: "：", en: ": " },
   "plan.new_tab": { ja: "（新しいタブで開きます）", en: " (opens in a new tab)" },
   "plan.why": { ja: "理由", en: "Why" },
   "plan.check_at": { ja: "確認先: ", en: "Check: " },
