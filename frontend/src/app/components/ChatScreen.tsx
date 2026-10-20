@@ -399,7 +399,13 @@ export function ChatScreen({
         });
       }
       if (!mountedRef.current) return;
+      // あとからのツール呼び出しで外した「まとめています」が、本文が一括で差し替わって戻らないことがある。
+      // ツールを使ったターンなら、確定時に必ず「まとめました」を（言い直しの行の前に）置く（実機 2026-10-20）。
+      const usedTools = toolTraceRef.current.some((entry) => !entry.tool.startsWith("_"));
       toolTraceRef.current = toolTraceRef.current.map((entry) => entry.tool === "_compose" ? { ...entry, status: "done" } : entry);
+      if (usedTools && !toolTraceRef.current.some((entry) => entry.tool === "_compose")) {
+        toolTraceRef.current = [...toolTraceRef.current, { id: "compose", tool: "_compose", label: "", status: "done" }];
+      }
       if (replacedRef.current !== null && revisedNoteRef.current) {
         toolTraceRef.current = [...toolTraceRef.current, { id: "revise", tool: "_revise", label: "", status: "done" }];
       }
