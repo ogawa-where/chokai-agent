@@ -31,4 +31,13 @@ describe("splitInlineSources", () => {
   it.each(["`（出典: example）`", "``(Sources: example)``", "```text\n出典: example\n```\n", "~~~text\nSources: example\n~~~\n"])("protects code", (code) => {
     expect(splitInlineSources(`${code}\n本文（出典: ${doc}）。`)).toEqual({ body: `${code}\n本文。`, sources: [label] });
   });
+  it("「出典:」の無いファイル名だけの行も表示から除く（2026-10-20）", () => {
+    const text = "照会をおすすめします。\n\n06_水環境と湧水.md > 主要な湧水地 — 実測値と指定状況\n06_水環境と湧水.md";
+    expect(splitInlineSources(text)).toEqual({
+      body: "照会をおすすめします。",
+      sources: ["06編 水環境と湧水 > 主要な湧水地 — 実測値と指定状況", "06編 水環境と湧水"],
+    });
+    // 本文の途中の「.md」は触らない
+    expect(splitInlineSources("README.md を読む").body).toBe("README.md を読む");
+  });
 });

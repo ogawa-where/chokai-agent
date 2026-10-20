@@ -203,6 +203,26 @@ describe("送信と応答", () => {
     expect(screen.getByTestId("chat-input")).not.toBeDisabled();
   });
 
+  it("前置きの本文のあとにまたツールを呼んだら、「まとめています」は末尾に移る（時間の順）", async () => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("祓川ヒュッテは予約が要りますか？");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    const tool = (id: string, tool: string) => {
+      act(() => d.handlers?.onToolStart?.({ id, tool, label: "", queries: ["q"] }));
+      act(() => d.handlers?.onToolEnd?.({ id, tool, hit_count: 1, no_hit: false, docs: [], elapsed_ms: 1 }));
+    };
+    tool("run-1", "search_knowledge");
+    act(() => d.handlers?.onToken?.("まず、"));
+    await screen.findByTestId("chat-streaming");
+    tool("run-2", "grep_knowledge");
+    act(() => d.handlers?.onToken?.("祓川ヒュッテは"));
+    act(() => d.resolve());
+    await screen.findByTestId("chat-message-assistant");
+    const tools = screen.getAllByTestId("tool-trace-entry").map((e) => e.getAttribute("data-tool"));
+    expect(tools).toEqual(["search_knowledge", "grep_knowledge", "_compose"]);
+  });
+
   it("途中で切れたターンでも「まとめています」の行を進行中のまま残さない", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);

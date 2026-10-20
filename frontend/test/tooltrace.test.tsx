@@ -56,3 +56,41 @@ describe("ToolTrace", () => {
     expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("調査中");
   });
 });
+
+describe("ToolTrace: プラン・先回り・順序（実機の確認 2026-10-20）", () => {
+  const start = (id: string, tool: string, extra: Partial<ToolTraceEntry> = {}): ToolTraceEntry => ({
+    id,
+    tool,
+    label: "",
+    status: "running",
+    ...extra,
+  });
+  const end = (e: ToolTraceEntry, no_hit = false): ToolTraceEntry => ({
+    ...e,
+    status: "done",
+    result: { id: e.id, tool: e.tool, hit_count: no_hit ? 0 : 3, no_hit, docs: [], elapsed_ms: 1 },
+  });
+  it("plan_day は「プランを組んでいます／組みました」で、「見つかりました」は付けない", () => {
+    render(<ToolTrace entries={[end(start("p", "plan_day")), end(start("c", "_compose"))]} />);
+    const rows = screen.getAllByTestId("tool-trace-entry");
+    expect(rows[0]).toHaveTextContent("プランを組みました");
+    expect(rows[0]).not.toHaveTextContent("見つかりました");
+    expect(rows[1]).toHaveTextContent("プランの説明を書きました");
+  });
+  it("組めなかったプランは一言、検索を伴うプランの本文は「まとめています」", () => {
+    render(
+      <ToolTrace
+        entries={[end(start("p", "plan_day"), true), end(start("s", "search_knowledge", { queries: ["昼食"] })), start("c", "_compose")]}
+      />,
+    );
+    const rows = screen.getAllByTestId("tool-trace-entry");
+    expect(rows[0]).toHaveTextContent("この条件では組めませんでした");
+    expect(rows[2]).toHaveTextContent("調べた内容をまとめています");
+  });
+  it("先回りの検索は終わったあとも理由を残す", () => {
+    render(<ToolTrace entries={[end(start("s", "search_knowledge", { queries: ["祓川のトイレ"], presearch: true }))]} />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(
+      "場所が書かれていないので、候補の場所ごとに探しました：祓川のトイレ",
+    );
+  });
+});
