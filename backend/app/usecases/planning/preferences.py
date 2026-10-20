@@ -261,6 +261,19 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         _push_history(st, "chip", cid, None, None)
         return res
 
+    if k == "set_conditions":
+        # 設計書 2026-10-20 計画11：コピーへ順に適用し、失敗時は全体を捨てる。組み直しは呼び出し側で1回。
+        notes = []
+        for item in action.items or []:
+            _set_condition(st, res, item.key, item.value, today, lang)
+            note = res.change_note
+            if note is None and item.key == "interest":
+                note = t("change.more", lang, tag=lab(str(item.value)))
+            if note:
+                notes.append(note)
+        res.change_note = "・".join(notes) or None
+        return res
+
     if k == "set_condition":
         return _set_condition(st, res, action.key or "", action.value, today, lang)
     raise ActionError(t("err.action", lang, kind=k))
@@ -317,11 +330,18 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
     elif key in ("start_time", "end_time"):
         _set_time(st, res, key, value, lang)
     elif key == "interest":
-        tag = str(value)
+        # 設計書 2026-10-20 計画11：中立化でも avoid と観測数は維持する。
+        neutral = isinstance(value, str) and value.endswith(":neutral")
+        tag = value[:-8] if neutral else str(value)
         if tag not in ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle"):
             raise ActionError(t("err.interest", lang))
-        observe(st, tag, 2.0, W_CHIP)
-        res.change_note = None
+        if neutral:
+            cur = st.interests.get(tag) or Interest()
+            st.interests[tag] = cur.model_copy(update={"mean": 0.0, "status": "confirmed"})
+            res.change_note = t("change.interest_reset", lang, tag=t(f"tag.{tag}", lang))
+        else:
+            observe(st, tag, 2.0, W_CHIP)
+            res.change_note = None
     else:
         raise ActionError(t("err.key", lang, item=key))
     _push_history(st, "set_condition", key, None, str(value))

@@ -321,3 +321,18 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
   （ログインが必要なすべてのエンドポイント）と、`/chat` が会話を用意するとき（SSE 開始前）に返す。
   SSE を開いたあとの保存の失敗は `error`（recoverable: true）
 - G1 の記録（`events`）の書き込みに失敗しても、ターン・`/plan` は失敗にしない（警告のログだけ）
+
+
+### 複数条件の更新（設計書 2026-10-20 計画11）
+
+`POST /plan` は `action.kind: "set_conditions"` も受け付ける。
+例：`{"conversation_id": 1, "action": {"kind": "set_conditions", "items": [{"key": "party_size", "value": 4}, {"key": "youngest", "value": "preschool"}]}}`。
+`items` は必須で1〜8件。各項目は `key`（文字列40字以内）と `value`（文字列200字以内・整数・真偽値）。
+順に条件を適用して1回だけ組み直し、snapshot・events・会話の更新行を各1件保存する。
+`change_note` は各変更の文を「・」でつなぐ。途中の項目が不正なら400で全体を取り消し、状態や保存内容は変わらない。
+配列の件数や型などの形式違反は422。既存の `set_condition` の要求・応答とエラーの扱いは維持する。
+
+関心の `key: "interest", value: "<tag>:neutral"` は、その関心の平均を0、statusをconfirmedに戻す。
+観測数とavoidは維持する（避けるの解除はしない）。`value: "<tag>"` は従来どおり関心を加算する。
+これは `set_condition` と `set_conditions` の両方で使える。中立化の変更文は
+日本語「◯◯の関心を元に戻しました」、英語「Reset the interest in …」。

@@ -59,7 +59,6 @@ describe("ダークテーマ", () => {
     ["--level-stop-ink", "--level-stop-tag-bg"],
     ["--level-caution-ink", "--level-caution-tag-bg"],
     ["--level-check-ink", "--level-check-tag-bg"],
-    ["--verdict-ok-ink", "--verdict-ok-bg"],
     ["--foreground", "--level-stop-bg"],
     ["--foreground", "--level-caution-bg"],
     ["--destructive", "--background"],

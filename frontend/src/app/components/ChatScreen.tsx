@@ -1,3 +1,4 @@
+import { ConditionChips } from "./ConditionChips";
 // チャット画面（oc2026 frontend/src/app/components/ChatScreen.tsx の移植・06編 §5 Step 6）。
 //
 // 残したもの: メッセージ列・composer（日本語 IME 対策込み）・タイプライター・
@@ -722,6 +723,8 @@ export function ChatScreen({
   const planBlock =
     plan && planControls ? (
       <div className="flex flex-col gap-3" data-testid="chat-plan-block">
+        {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
+        <ConditionChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
         {plan.status === "ok" ? (
           <>
             {!desktop && (
@@ -749,10 +752,9 @@ export function ChatScreen({
             </p>
           )
         )}
-        {/* パソコンでパネルが開いているときは、直し方のチップと新しい相談の勧めはパネルだけに出す（二重にしない）。
-            スマホはパネルが無いので、勧めはここに出す（計画4 最終レビュー I4）。 */}
+        {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
-        {!showPanel && (
+        {plan.status === "ok" && (
           <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
         )}
         {planner.error && !showPanel && !overlayOpen && (
