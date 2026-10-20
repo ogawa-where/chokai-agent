@@ -109,7 +109,13 @@ export function ConditionSheet({
                 .map((id) => ({ key: "interest", value: `${id}:neutral` })),
             ]
           : keys
-              .filter((key) => kind === "time" || values[key] !== initial[key])
+              .filter(
+                (key) =>
+                  kind === "time" ||
+                  key === "party_size" ||
+                  key === "youngest" ||
+                  values[key] !== initial[key],
+              )
               .map((key) => ({
                 key,
                 value:

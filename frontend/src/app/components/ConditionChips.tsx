@@ -45,8 +45,21 @@ export function ConditionChips({
         {groups.map((group) => {
           const assumptions = plan.assumptions.filter((a) => group.keys.includes(a.key));
           const estimated = assumptions.some((a) => a.inferred);
-          const value = assumptions
-            .map((a) => a.value_label)
+          const flags = {
+            has_75plus: "conditions.senior",
+            wheelchair: "conditions.wheelchair",
+            pets: "conditions.pets",
+          } as const;
+          const flagLabels =
+            group.kind === "party"
+              ? (Object.keys(flags) as (keyof typeof flags)[])
+                  .filter((k) => plan.plan_state.conditions[k]?.value === true)
+                  .map((k) => t(flags[k]))
+              : [];
+          const value = [
+            ...assumptions.filter((a) => !(a.key in flags)).map((a) => a.value_label),
+            ...flagLabels,
+          ]
             .filter(Boolean)
             .join(group.kind === "time" ? "〜" : "・");
           return (
