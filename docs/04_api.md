@@ -247,7 +247,7 @@ GET  /route/origins → [ { "id": "ORG-0001", "label": "道の駅象潟「ねむ
   徒歩は `OSRM_FOOT_BASE_URL`（既定 `http://localhost:5001`）、車は `OSRM_BASE_URL` に問い合わせる。
 - `trigger` は自動表示 `auto`／利用者の操作 `user`（既定 `user`）。events に `profile` と `trigger` を記録する。
   同じ会話・snapshot・profile で origin なしの `auto` は2回目以降の記録を省く。`user` と出発点つきは毎回記録する。
-- 徒歩の区間の直線距離が 8,000 m を超えれば `warnings: ["walk_long"]`。区間の線は通常どおり返す。車や閾値以下は `[]`。
+- 徒歩の区間の直線距離が 8,000 m を超え、その区間の線を返したときに `warnings: ["walk_long"]`。区間の線は通常どおり返す。車・閾値以下・その区間が取れなかったとき（徒歩の OSRM が落ちているなど）は `[]`（誤りの行と2行にしない）。
   `route.walk_long` の文は ja「徒歩では遠い区間があります（車の利用を想定した行程です）」／
   en "Some legs are long on foot; this plan assumes a car."。
 - 100 m 未満の2点は同じ場所として区間を作らない。移動時間は表示だけで、プランの計算には使わない
