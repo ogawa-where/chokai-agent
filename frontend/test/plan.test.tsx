@@ -291,30 +291,16 @@ describe("PlanPanel（パソコン）", () => {
       "10月18日（日）",
     );
     expect(within(panel).getByText("遊佐（吹浦・丸池様）")).toBeInTheDocument();
-    // 推定の印は inferred の語にだけ付く（人数・車・体力・関心）。
-    expect(
-      within(screen.getByTestId("plan-assumptions")).getAllByText("推定"),
-    ).toHaveLength(4);
-    expect(screen.getByTestId("plan-weather")).toHaveTextContent(
-      "晴れ・降水確率10%・最高20℃",
-    );
-    expect(screen.getByTestId("plan-weather")).toHaveTextContent(
-      "気象庁・10/11 10:00 取得",
-    );
+    // 設計書 2026-10-20 計画11：条件と詳細は行程から移す。
+    expect(screen.queryByTestId("plan-assumptions")).toBeNull();
+    expect(screen.getByTestId("plan-weather")).toHaveTextContent("☀ 晴れの日版 · 降水確率10%");
     const cards = screen.getAllByTestId("plan-slot-card");
     expect(cards.map((c) => c.getAttribute("data-no"))).toEqual(["1", "2", "3", "4"]);
-    expect(
-      within(cards[0]).getByText("サケの遡上・採捕見学（月光川水系）"),
-    ).toBeInTheDocument();
-    expect(within(cards[0]).getByText("成立")).toBeInTheDocument();
-    expect(
-      within(cards[0]).getByText("今が見ごろなので（サケの遡上）"),
-    ).toBeInTheDocument();
-    expect(
-      within(cards[0])
-        .getByText(/Google マップで開く/)
-        .closest("a"),
-    ).toHaveAttribute("href", OK.slots[0].maps_url!);
+    expect(cards[0]).toHaveTextContent(OK.slots[0].reason!.text);
+    expect(within(cards[0]).queryByRole("link")).toBeNull();
+    expect(screen.getByTestId("plan-notices-line")).toHaveTextContent(`当日の注意 ${OK.day_checks.length} 件`);
+    expect(screen.getByTestId("plan-map-caption")).toHaveTextContent(mapCaption());
+
     // 見出しは 午前／昼／午後。午後は2件（order_in_slot 1・2）を同じ見出しの下に並べる。
     expect(
       screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
@@ -325,24 +311,11 @@ describe("PlanPanel（パソコン）", () => {
         .getAllByTestId("plan-slot-card")
         .map((c) => c.getAttribute("data-no")),
     ).toEqual(["3", "4"]);
-    expect(screen.getByTestId("plan-map-caption")).toHaveTextContent(mapCaption());
-    // 地図と重なる注記は notes に重ねて出さない
-    expect(screen.queryByTestId("plan-notes")).toBeNull();
-    // 折りたたみ
-    expect(screen.getByTestId("plan-day-checks")).not.toHaveAttribute("open");
-    expect(
-      screen.getByText(`入れなかった体験（${OK.excluded.length}件）`),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(`当日に確かめること（${OK.day_checks.length}件）`),
-    ).toBeInTheDocument();
-    // 直し方のチップ
-    expect(
-      within(screen.getByTestId("plan-chips"))
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(OK.chips.map((c) => c.label));
-
+    // 設計書 2026-10-20 計画11：公式・地図リンクは詳細へ移る。
+    fireEvent.click(within(cards[0]).getByRole("button"));
+    expect(within(screen.getByRole("dialog")).getByRole("link", { name: /Google マップで開く/ }))
+      .toHaveAttribute("href", OK.slots[0].maps_url!);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "閉じる" }));
     // 地図（遅延読み込み）: 番号ピン・直線・範囲合わせ・地理院と OSM の出典。
     // ①（サケの採捕場）と③（丸池様）は約60m なので1つのピン「1・3」にまとめる。
     await screen.findByTestId("plan-map");
@@ -366,7 +339,8 @@ describe("PlanPanel（パソコン）", () => {
 
   it("注意は3段階の色分けで、理由は開いて読む。たたまれた確認は件数で出す", () => {
     render(<PlanPanel controls={controls(TOZAN)} onClose={vi.fn()} />);
-    const card = screen.getByTestId("plan-slot-card");
+    fireEvent.click(within(screen.getByTestId("plan-slot-card")).getByRole("button"));
+    const card = screen.getByRole("dialog");
     const caution = within(card)
       .getAllByTestId("plan-notice")
       .find((n) => n.getAttribute("data-level") === "caution")!;
@@ -374,7 +348,7 @@ describe("PlanPanel（パソコン）", () => {
     expect(within(caution).getByText("注意")).toBeInTheDocument();
     expect(within(caution).getByText("理由").tagName).toBe("SUMMARY");
     expect(within(card).getByText("ほかの確認（7件）")).toBeInTheDocument();
-    expect(within(card).getByText("要確認")).toBeInTheDocument();
+    expect(screen.getByTestId("plan-verdict")).toHaveTextContent("注意");
     // 登山届
     expect(
       within(screen.getByTestId("plan-tozan")).getByText("登山届が必要です"),
@@ -382,24 +356,10 @@ describe("PlanPanel（パソコン）", () => {
     expect(within(screen.getByTestId("plan-tozan")).getAllByRole("link")).toHaveLength(4);
   });
 
-  it("前提の語を押すと選択肢が開き、選ぶと set_condition を送る", () => {
-    const onAction = vi.fn();
-    render(<PlanPanel controls={controls(OK, { onAction })} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByTestId("assumption-effort"));
-    const menu = screen.getByRole("menu", { name: "体力を選ぶ" });
-    expect(within(menu).getByRole("menuitemradio", { name: /ふつう/ })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    fireEvent.click(within(menu).getByRole("menuitemradio", { name: /らく/ }));
-    expect(onAction).toHaveBeenCalledWith({
-      kind: "set_condition",
-      key: "effort",
-      value: "easy",
-    });
+  it("行程には前提の選択肢を出さない", () => {
+    render(<PlanPanel controls={controls(OK)} onClose={vi.fn()} />);
+    expect(screen.queryByTestId("assumption-effort")).toBeNull();
     expect(screen.queryByRole("menu")).toBeNull();
-    // 天気は語のボタンにせず、気象庁・取得時刻つきの天気の行で出す
-    expect(screen.queryByTestId("assumption-weather")).toBeNull();
   });
 
   it("固定は pin（枠と体験）、固定中なら unpin", () => {
@@ -409,6 +369,7 @@ describe("PlanPanel（パソコン）", () => {
       slots: OK.slots.map((s, i) => (i === 2 ? { ...s, pinned: true } : s)),
     };
     render(<PlanPanel controls={controls(pinned, { onAction })} onClose={vi.fn()} />);
+    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
     fireEvent.click(
       screen.getByRole("button", {
         name: "「サケの遡上・採捕見学（月光川水系）」を固定する",
@@ -419,6 +380,7 @@ describe("PlanPanel（パソコン）", () => {
       slot: "morning",
       activity_id: "ACT-0905",
     });
+    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"));
     const unpin = screen.getByRole("button", {
       name: "「丸池様・牛渡川 周辺散策」の固定を外す",
     });
@@ -435,7 +397,7 @@ describe("PlanPanel（パソコン）", () => {
     const cards = screen.getAllByTestId("plan-slot-card");
     expect(scroll.mock.instances.at(-1)).toBe(cards[1]);
     expect(cards[1]).toHaveClass("is-active");
-    fireEvent.click(within(cards[0]).getByRole("button", { name: "地図で1番を表示" }));
+    fireEvent.click(within(cards[0]).getByRole("button"));
     expect(leaflet.map.panTo).toHaveBeenCalled();
     scroll.mockRestore();
   });
@@ -446,11 +408,9 @@ describe("会話の画面とプラン", () => {
     setDesktop(true);
     await startPlan(OK);
     expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
-    // パネルが開いている間、直し方のチップはパネルだけ（会話の下に重ねて出さない）
+    // 設計書 2026-10-20 計画11：直し方は会話に一度だけ。
     expect(screen.getAllByTestId("plan-chips")).toHaveLength(1);
-    expect(
-      within(screen.getByTestId("plan-panel")).getByTestId("plan-chips"),
-    ).toBeInTheDocument();
+    expect(within(screen.getByTestId("plan-panel")).queryByTestId("plan-chips")).toBeNull();
     fireEvent.click(screen.getByTestId("plan-close"));
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     // 閉じたら会話の下に出す
@@ -479,8 +439,9 @@ describe("会話の画面とプラン", () => {
     const postPlanMock = vi.fn().mockResolvedValue(REMOVED);
     const { onSend } = await startPlan(OK, postPlanMock);
     const panel = screen.getByTestId("plan-panel");
+    fireEvent.click(within(within(panel).getAllByTestId("plan-slot-card")[0]).getByRole("button"));
     fireEvent.click(
-      within(panel).getByRole("button", {
+      screen.getByRole("button", {
         name: "「サケの遡上・採捕見学（月光川水系）」を外す",
       }),
     );
@@ -527,8 +488,9 @@ describe("会話の画面とプラン", () => {
     await startPlan(OK, postPlanMock);
     // 最初のプラン（can_undo が無い・false）は戻せない。
     expect(screen.queryByTestId("plan-undo")).toBeNull();
+    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
     fireEvent.click(
-      within(screen.getByTestId("plan-panel")).getAllByRole("button", {
+      screen.getAllByRole("button", {
         name: /を外す$/,
       })[0],
     );
@@ -557,8 +519,9 @@ describe("会話の画面とプラン", () => {
     fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "今度の日曜、子どもと" } });
     fireEvent.click(screen.getByTestId("chat-send"));
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
+    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
     fireEvent.click(
-      within(screen.getByTestId("plan-panel")).getAllByRole("button", { name: /を外す$/ })[0],
+      screen.getAllByRole("button", { name: /を外す$/ })[0],
     );
     fireEvent.click(screen.getByRole("button", { name: "行ったことがある" }));
     fireEvent.click(await screen.findByTestId("plan-undo"));
@@ -573,9 +536,7 @@ describe("会話の画面とプラン", () => {
       .fn()
       .mockResolvedValue({ ...OK, change_note: "体力の目安を「らく」にしました" });
     const { onSend } = await startPlan(OK, postPlanMock);
-    const panelChips = within(screen.getByTestId("plan-panel")).getByTestId(
-      "plan-chips",
-    );
+    const panelChips = screen.getByTestId("plan-chips");
     fireEvent.click(within(panelChips).getByRole("button", { name: "もっと楽に" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "chip",
@@ -592,7 +553,7 @@ describe("会話の画面とプラン", () => {
       .mockRejectedValue(new Error("サーバに接続できませんでした。"));
     await startPlan(OK, postPlanMock);
     fireEvent.click(
-      within(screen.getByTestId("plan-panel")).getByRole("button", {
+      screen.getByRole("button", {
         name: "ほかの地域で",
       }),
     );
@@ -767,6 +728,15 @@ describe("会話の画面とプラン", () => {
       "aria-selected",
       "true",
     );
+    // 設計書 2026-10-20 計画11：詳細を閉じても行程は開いたまま、カードへフォーカスを戻す。
+    const activity = within(within(overlay).getAllByTestId("plan-slot-card")[0]).getByRole("button");
+    activity.focus();
+    fireEvent.click(activity);
+    const detail = screen.getByRole("dialog", { name: OK.slots[0].title });
+    fireEvent.keyDown(detail, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: OK.slots[0].title })).toBeNull();
+    expect(overlay).toBeInTheDocument();
+    expect(activity).toHaveFocus();
     fireEvent.click(within(overlay).getByTestId("plan-overlay-back"));
     expect(screen.queryByTestId("plan-overlay")).toBeNull();
   });
@@ -810,7 +780,7 @@ describe("会話の復元とプラン", () => {
     expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
       OK.slots[0].title,
     );
-    fireEvent.click(within(panel).getByRole("button", { name: "もっと楽に" }));
+    fireEvent.click(screen.getByRole("button", { name: "もっと楽に" }));
     expect(postPlanMock).toHaveBeenCalledWith(31, { kind: "chip", chip_id: "easier" });
   });
 });

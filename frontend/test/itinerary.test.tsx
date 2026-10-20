@@ -1,0 +1,98 @@
+// 設計書 2026-10-20 計画11：日英の行程と詳細、安全の入口を確認する。
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { PlanItinerary } from "../src/app/components/PlanItinerary";
+import { LangProvider } from "../src/app/lib/i18n";
+import type { PlanPayload } from "../src/app/lib/plan";
+import fixture from "./fixtures/plan_ok.json";
+const plan = fixture as unknown as PlanPayload;
+describe("行程だけのプラン", () => {
+  it.each(["ja", "en"] as const)("%s: カードから詳細を開き、理由を選んで外す", (lang) => {
+    const onAction = vi.fn();
+    render(
+      <LangProvider initial={lang}>
+        <PlanItinerary plan={plan} onAction={onAction} />
+      </LangProvider>,
+    );
+    expect(screen.queryByTestId("plan-assumptions")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+    const card = screen.getAllByTestId("plan-slot-card")[2];
+    expect(card).toHaveTextContent(plan.slots[2].title);
+    expect(card).toHaveTextContent(plan.slots[2].start);
+    expect(card).toHaveTextContent(plan.slots[2].reason!.text);
+    expect(within(card).getByTestId("plan-verdict")).toBeInTheDocument();
+    expect(within(card).queryByTestId("plan-notice")).toBeNull();
+    fireEvent.click(within(card).getByRole("button"));
+    const sheet = screen.getByRole("dialog", { name: plan.slots[2].title });
+    expect(within(sheet).getAllByTestId("plan-notice").length).toBeGreaterThan(0);
+    expect(within(sheet).getAllByRole("link").length).toBeGreaterThan(0);
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: lang === "ja" ? /を外す$/ : /Remove/ }),
+    );
+    const reasons = screen.getByTestId("plan-remove-reasons");
+    fireEvent.click(within(reasons).getAllByRole("button")[0]);
+    expect(onAction).toHaveBeenCalledWith({
+      kind: "remove",
+      activity_id: plan.slots[2].activity_id,
+      reason: "not_interested",
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("中止を強調し、件数の行から全文を読む", () => {
+    const p = {
+      ...plan,
+      day_checks: [{ ...plan.day_checks[0], level: "stop" as const }],
+    };
+    render(
+      <LangProvider initial="ja">
+        <PlanItinerary plan={p} onAction={vi.fn()} />
+      </LangProvider>,
+    );
+    const line = screen.getByTestId("plan-notices-line");
+    expect(line).toHaveTextContent(
+      `当日の注意 1 件・入れなかった体験 ${p.excluded.length} 件`,
+    );
+    expect(line).toHaveAttribute("data-level", "stop");
+    fireEvent.click(line);
+    expect(screen.getByRole("dialog")).toHaveTextContent(p.day_checks[0].what);
+    expect(screen.getByTestId("plan-excluded")).toBeInTheDocument();
+  });
+  it("0件なら注意の行を出さず、昼食は時刻付きの行", () => {
+    const lunch = {
+      ...plan.slots[0],
+      no: 0,
+      kind: "lunch_placeholder" as const,
+      activity_id: null,
+      title: "昼食・休憩",
+    };
+    render(
+      <PlanItinerary
+        plan={{ ...plan, day_checks: [], excluded: [], slots: [lunch] }}
+        onAction={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId("plan-notices-line")).toBeNull();
+    expect(screen.getByTestId("plan-slot-card")).toHaveTextContent(
+      `${lunch.start} 昼食・休憩`,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+  it.each(["ja", "en"] as const)("%s: 雨の日版と読み取り専用の詳細", (lang) => {
+    render(
+      <LangProvider initial={lang}>
+        <PlanItinerary plan={{ ...plan, mode: "rain" }} readOnly onAction={vi.fn()} />
+      </LangProvider>,
+    );
+    expect(screen.getByTestId("plan-weather")).toHaveTextContent(
+      lang === "ja" ? "☂ 雨の日版" : "☂ Rainy-day plan",
+    );
+    fireEvent.click(
+      within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"),
+    );
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getAllByRole("link").length).toBeGreaterThan(0);
+    expect(
+      within(sheet).queryByRole("button", { name: lang === "ja" ? /を外す$/ : /Remove/ }),
+    ).toBeNull();
+  });
+});

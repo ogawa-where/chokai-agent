@@ -31,7 +31,7 @@ export function BottomSheet({
       if (event.key !== "Tab") return;
       const elements = Array.from(
         ref.current?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]',
+          'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]',
         ) ?? [],
       );
       const first = elements[0];

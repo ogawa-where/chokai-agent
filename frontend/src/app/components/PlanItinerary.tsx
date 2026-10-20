@@ -1,0 +1,173 @@
+import { useState } from "react";
+import { useLang } from "../lib/i18n";
+import {
+  dateLabel,
+  groupSlots,
+  levelLabel,
+  type PlanAction,
+  type PlanPayload,
+} from "../lib/plan";
+import { ActivitySheet } from "./ActivitySheet";
+import { NoticesSheet } from "./NoticesSheet";
+
+// 設計書 2026-10-20 計画11：行程には短い理由と注意の印だけ残し、全文はシートで読む。
+export function PlanItinerary({
+  plan,
+  onAction,
+  busy = false,
+  readOnly = false,
+  activeNo,
+  registerCard,
+  onFocusCard,
+  showHeading = true,
+}: {
+  plan: PlanPayload;
+  onAction: (action: PlanAction) => void;
+  busy?: boolean;
+  readOnly?: boolean;
+  showHeading?: boolean;
+  activeNo?: number | null;
+  registerCard?: (no: number, el: HTMLElement | null) => void;
+  onFocusCard?: (no: number) => void;
+}) {
+  const { t, lang } = useLang();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const slot =
+    selected === null ? undefined : plan.slots.find((s) => s.activity_id === selected);
+  const stop =
+    plan.day_checks.some((n) => n.level === "stop") ||
+    plan.excluded.some((x) => x.reason.level === "stop");
+  const count = plan.day_checks.length + plan.excluded.length;
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        {showHeading && (
+          <h3 className="font-semibold">
+            {dateLabel(plan) ?? t("plan.title")} {plan.area?.name}
+          </h3>
+        )}
+        <p className="text-muted-foreground text-sm" data-testid="plan-weather">
+          {plan.mode === "rain"
+            ? lang === "ja"
+              ? "☂ 雨の日版"
+              : "☂ Rainy-day plan"
+            : lang === "ja"
+              ? "☀ 晴れの日版"
+              : "☀ Fair-weather plan"}
+          {plan.weather.available &&
+            plan.weather.pop != null &&
+            ` · ${t("plan.weather_pop", { pop: plan.weather.pop })}`}
+          {!plan.weather.available && ` · ${t("plan.weather_none")}`}
+        </p>
+        {count > 0 && (
+          <button
+            type="button"
+            className={`text-left text-sm rounded-lg p-2 ${stop ? "notice notice-stop" : "text-body bg-muted"}`}
+            data-testid="plan-notices-line"
+            data-level={stop ? "stop" : undefined}
+            onClick={() => setNoticesOpen(true)}
+          >
+            {lang === "ja"
+              ? `⚠ 当日の注意 ${plan.day_checks.length} 件・入れなかった体験 ${plan.excluded.length} 件`
+              : `⚠ Day notices: ${plan.day_checks.length} · Excluded activities: ${plan.excluded.length}`}
+          </button>
+        )}
+      </div>
+      <section
+        aria-label={t("plan.itinerary")}
+        data-testid="plan-slots"
+        className="flex flex-col gap-4"
+      >
+        {groupSlots(plan.slots).map((g) => (
+          <div key={`${g.slot}-${g.items[0].no}`}>
+            <h3 className="slot-heading">{g.heading}</h3>
+            <div className="flex flex-col gap-2">
+              {g.items.map((s) => {
+                const levels = [...s.notices, ...s.access_notes].map((n) => n.level);
+                const level = levels.includes("stop")
+                  ? "stop"
+                  : levels.includes("caution")
+                    ? "caution"
+                    : levels.length || s.verdict === "check" || s.tozan?.required
+                      ? "check"
+                      : null;
+                const activity = s.kind === "activity" && !!s.activity_id;
+                return (
+                  <article
+                    key={`${s.no}-${s.activity_id ?? s.kind}`}
+                    ref={(el) => registerCard?.(s.no, el)}
+                    className={`${activity ? "slot-card" : "py-3 text-muted-foreground text-sm"} ${activeNo === s.no ? "is-active" : ""}`}
+                    data-testid="plan-slot-card"
+                    data-no={s.no}
+                  >
+                    {activity ? (
+                      <button
+                        type="button"
+                        className="w-full text-left"
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          setSelected(s.activity_id!);
+                          onFocusCard?.(s.no);
+                        }}
+                      >
+                        <span className="flex items-start gap-2">
+                          <span className="slot-no" aria-hidden>
+                            {s.no}
+                          </span>
+                          <span className="slot-title flex-1">{s.title}</span>
+                          {level && (
+                            <span
+                              className={`level-tag level-${level}`}
+                              data-testid="plan-verdict"
+                            >
+                              {levelLabel(level)}
+                            </span>
+                          )}
+                        </span>
+                        <span className="block ml-9 text-xs text-muted-foreground">
+                          {t("plan.range", { a: s.start, b: s.end })}
+                        </span>
+                        {s.reason && (
+                          <span className="block ml-9 text-sm text-body truncate">
+                            {s.reason.text}
+                          </span>
+                        )}
+                        {s.free_note && (
+                          <span
+                            className="block ml-9 free-note"
+                            data-testid="plan-free-note"
+                          >
+                            {s.free_note}
+                          </span>
+                        )}
+                      </button>
+                    ) : (
+                      <p>
+                        {s.start} {s.title}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        {plan.slots.length === 0 && (
+          <p className="text-muted-foreground text-sm">{t("plan.nothing")}</p>
+        )}
+      </section>
+      {slot && (
+        <ActivitySheet
+          key={slot.activity_id}
+          slot={slot}
+          busy={busy}
+          readOnly={readOnly}
+          onAction={onAction}
+          onClose={() => setSelected(null)}
+        />
+      )}
+      {noticesOpen && <NoticesSheet plan={plan} onClose={() => setNoticesOpen(false)} />}
+    </>
+  );
+}

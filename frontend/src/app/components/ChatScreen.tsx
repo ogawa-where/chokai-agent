@@ -752,10 +752,9 @@ export function ChatScreen({
             </p>
           )
         )}
-        {/* パソコンでパネルが開いているときは、直し方のチップと新しい相談の勧めはパネルだけに出す（二重にしない）。
-            スマホはパネルが無いので、勧めはここに出す（計画4 最終レビュー I4）。 */}
+        {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
-        {!showPanel && plan.status === "ok" && (
+        {plan.status === "ok" && (
           <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
         )}
         {planner.error && !showPanel && !overlayOpen && (
