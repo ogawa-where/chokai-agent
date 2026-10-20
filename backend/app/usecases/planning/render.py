@@ -755,7 +755,7 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     conditions = tr("conditions", party=ctx.party, youngest=t(f"youngest.{ctx.youngest}", lang),
                     car=t("val.car_yes" if ctx.has_car else "val.car_no", lang),
                     effort=t(f"effort.{ctx.effort}", lang),
-                    inferred=tr("inferred") if inferred else "", constraints="".join(constraints))
+                    inferred=tr("inferred") if inferred else "", constraints="".join(constraints)).rstrip()
 
     liked = _liked(ctx)
     area_line = tr("interests", tags=t("sep.list", lang).join(
@@ -777,7 +777,7 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     if excluded:
         reasons = list(dict.fromkeys(e.reason.text for e in excluded))[:2]
         out.append(Decision(key="excluded", text=tr("excluded", count=len(_excluded_candidates(
-            res, ctx, {s.activity_id for s in slots if s.activity_id})), reasons="／".join(reasons))))
+            res, ctx, {s.activity_id for s in slots if s.activity_id})), reasons=("／" if lang == "ja" else "; ").join(reasons))))
     activities = [s for s in slots if s.kind == "activity"]
     placed = tr("none")
     if activities:
