@@ -24,12 +24,25 @@ interface ToolTraceProps {
 }
 
 /** ツールごとの見出し（アイコン＋何を調べているか）。未知のツールは事実だけ出す。 */
-function describeEntry(entry: ToolTraceEntry): { icon: string; text: string } {
+function describeEntry(entry: ToolTraceEntry, planOnly = false): { icon: string; text: string } {
+  const done = entry.status === "done";
   if (entry.tool === "search_knowledge") {
     const queries = entry.queries?.filter(Boolean) ?? [];
     const label = queries.length > 0 ? queries.join(" / ") : stripLabel(entry.label);
-    return { icon: "🔍", text: t(entry.status === "done" ? "trace.search.done" : entry.presearch ? "trace.search.presearch" : "trace.search.running", { q: label }) };
+    // 先回りの検索は、終わったあとも「場所が書かれていないので」の理由を残す
+    const key = entry.presearch
+      ? done
+        ? "trace.search.presearch_done"
+        : "trace.search.presearch"
+      : done
+        ? "trace.search.done"
+        : "trace.search.running";
+    return { icon: "🔍", text: t(key, { q: label }) };
   }
+  if (entry.tool === "plan_day") return { icon: "🗓", text: t(done ? "trace.plan.done" : "trace.plan.running") };
+  if (entry.tool === "scope_note") return { icon: "📚", text: t(done ? "trace.scope.done" : "trace.scope.running") };
+  if (entry.tool === "_compose" && planOnly)
+    return { icon: "✍", text: t(done ? "trace.compose_plan.done" : "trace.compose_plan.running") };
   if (entry.tool === "grep_knowledge") {
     const pattern = entry.pattern || stripLabel(entry.label);
     return { icon: "📖", text: t(entry.status === "done" ? "trace.grep.done" : "trace.grep.running", { q: pattern }) };
@@ -49,6 +62,9 @@ function stripLabel(label: string): string {
 function summarizeResult(entry: ToolTraceEntry, hasNextTool: boolean): string | null {
   const r = entry.result;
   if (!r) return null;
+  // プランは「見つかりました」ではない。組めなかったときだけ一言
+  if (entry.tool === "plan_day") return r.no_hit ? t("trace.plan.none") : null;
+  if (entry.tool === "scope_note") return null;
   return r.no_hit ? t(hasNextTool ? "trace.retry" : "trace.no_hit") : t("trace.found");
 }
 
@@ -62,8 +78,16 @@ function expansionNote(entry: ToolTraceEntry): string | null {
   return t("trace.alias", { from, to });
 }
 
-function ToolTraceRow({ entry, hasNextTool }: { entry: ToolTraceEntry; hasNextTool: boolean }) {
-  const { icon, text } = describeEntry(entry);
+function ToolTraceRow({
+  entry,
+  hasNextTool,
+  planOnly,
+}: {
+  entry: ToolTraceEntry;
+  hasNextTool: boolean;
+  planOnly: boolean;
+}) {
+  const { icon, text } = describeEntry(entry, planOnly);
   const result = summarizeResult(entry, hasNextTool);
   const note = expansionNote(entry);
   return (
@@ -94,10 +118,19 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   useLang(); // 言語が変わったら描き直す（行の文はモジュールの t で作る）
   if (entries.length === 0) return null;
 
+  // 検索も照合も無く、プランを組んだだけのターンは「まとめています」より「プランの説明を書いています」
+  const planOnly =
+    entries.some((e) => e.tool === "plan_day") &&
+    !entries.some((e) => e.tool === "search_knowledge" || e.tool === "grep_knowledge");
   const rows = (
     <ul className="flex flex-col">
       {entries.map((entry, index) => (
-        <ToolTraceRow key={entry.id} entry={entry} hasNextTool={entries.slice(index + 1).some((next) => !next.tool.startsWith("_"))} />
+        <ToolTraceRow
+          key={entry.id}
+          entry={entry}
+          planOnly={planOnly}
+          hasNextTool={entries.slice(index + 1).some((next) => !next.tool.startsWith("_"))}
+        />
       ))}
     </ul>
   );

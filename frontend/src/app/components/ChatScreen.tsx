@@ -371,8 +371,10 @@ export function ChatScreen({
           onToolStart: (payload) => {
             // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので
             // 対応付けは id（= run_id）で行う（04編 §4.5-2）。
+            // 前置きの本文のあとにまたツールを呼んだら、「まとめています」の行はいったん外し、
+            // 次の本文で末尾に足し直す（行を時間の順に保つ。実機 2026-10-20）。
             toolTraceRef.current = [
-              ...toolTraceRef.current,
+              ...toolTraceRef.current.filter((entry) => entry.tool !== "_compose"),
               { ...payload, status: "running" },
             ];
             setToolTrace(toolTraceRef.current);

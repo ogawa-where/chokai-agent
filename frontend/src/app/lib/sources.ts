@@ -25,6 +25,16 @@ export function splitInlineSources(text: string): { body: string; sources: strin
     else if (/[）)]$/.test(match)) collect(inline ?? "");
     return "";
   });
+  // 「出典:」の前置きが無く、ファイル名だけの行（例: 06_水環境と湧水.md > 主要な湧水地）も表示から除く
+  // （研究者の指示 2026-10-20：利用者にナレッジのファイル名は要らない）。
+  body = body.replace(
+    /^[ \t]*(?:[-+*][ \t]+)?(\d+_[^\n>`]*?\.md(?:[ \t]*>[^\n]*)?)[ \t]*(?:\n|$)/gim,
+    (_, line: string) => {
+      changed = true;
+      collect(line);
+      return "";
+    },
+  );
   if (changed) {
     body = body.replace(/[ \t]{2,}/g, " ").replace(/[ \t]+([。、，,.!?！？])/g, "$1")
       .replace(/[（(][ \t]*[）)]/g, "").replace(/[ \t]+$/gm, "").replace(/\n+$/, "");
