@@ -142,6 +142,14 @@ describe("ToolTrace: 聞き返しのターン（実機の確認 2026-10-21）", 
     expect(row).not.toHaveTextContent("組めませんでした");
     expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("どう調べたか");
   });
+  it("聞き返しのターンの本文の行は「プランの説明」ではなく「まとめました」", () => {
+    render(
+      <ToolTrace
+        entries={[ask("need_date"), { id: "c", tool: "_compose", label: "", status: "done" }]}
+      />,
+    );
+    expect(screen.getAllByTestId("tool-trace-entry")[1]).toHaveTextContent("調べた内容をまとめました");
+  });
   it("日付・日の終わりも同じ", () => {
     render(<ToolTrace entries={[ask("need_date"), { ...ask("day_over"), id: "q" }]} />);
     const rows = screen.getAllByTestId("tool-trace-entry");
