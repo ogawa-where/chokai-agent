@@ -1,5 +1,5 @@
 // 設計書 2026-10-20 計画11：シートの編集・確定・取消と API 操作を確認する。
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ConditionChips } from "../src/app/components/ConditionChips";
 import { Calendar } from "../src/app/components/Calendar";
@@ -320,7 +320,7 @@ it("英語のチップは人数に people、時間は – でつなぐ", () => {
   ];
   setup("en");
   expect(screen.getByRole("button", { name: /👪/ })).toHaveTextContent("2 people");
-  expect(screen.getByRole("button", { name: /🕙/ })).toHaveTextContent("10:00 – 16:54");
+  expect(screen.getByRole("button", { name: /🕙/ })).toHaveTextContent(/^🕙 10:00 – 16:54$/);
 });
 it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば送る", (lang) => {
   plan.plan_state.interests = {
@@ -414,8 +414,26 @@ it("en: 組み直し中の文", async () => {
 });
 it("チップの値は短く（日の入りの但し書きと体力の説明を外す）、直し方は条件と重ならないものだけ", async () => {
   setup();
-  expect(screen.getByRole("button", { name: /💪/ })).toHaveTextContent("💪 ふつう");
-  expect(screen.getByRole("button", { name: /💪/ })).not.toHaveTextContent("山道");
+  expect(screen.getByRole("button", { name: /💪/ })).toHaveTextContent(/^💪 ふつう$/);
+  cleanup();
+  plan.assumptions = plan.assumptions.map((a) =>
+    a.key === "effort"
+      ? { ...a, value_label: "Moderate (3–5 h on trails)" }
+      : a.key === "end_time"
+        ? { ...a, value_label: "16:49（日の入り）まで" }
+        : a,
+  );
+  plan.assumptions.push({
+    key: "end_time",
+    label: "終了",
+    value_label: "16:49（日の入り）まで",
+    inferred: false,
+    options: [],
+  });
+  setup();
+  expect(screen.getByRole("button", { name: /💪/ })).toHaveTextContent(/^💪 Moderate$/);
+  expect(screen.getByRole("button", { name: /🕙/ })).toHaveTextContent(/16:49$/);
+  expect(screen.getByRole("button", { name: /🕙/ })).not.toHaveTextContent("日の入り");
   const { PlanChips } = await import("../src/app/components/PlanPanel");
   render(
     <LangProvider initial="ja">
