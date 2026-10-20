@@ -202,6 +202,27 @@ describe("送信と応答", () => {
     expect(await screen.findByText("サーバに接続できませんでした。")).toBeInTheDocument();
     expect(screen.getByTestId("chat-input")).not.toBeDisabled();
   });
+
+  it("途中で切れたターンでも「まとめています」の行を進行中のまま残さない", async () => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("丸池様ってどんなところ？");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    act(() =>
+      d.handlers?.onToolStart?.({ id: "run-1", tool: "search_knowledge", label: "", queries: ["丸池様"] }),
+    );
+    act(() =>
+      d.handlers?.onToolEnd?.({ id: "run-1", tool: "search_knowledge", hit_count: 3, no_hit: false, docs: [], elapsed_ms: 10 }),
+    );
+    act(() => d.handlers?.onToken?.("丸池様は"));
+    await screen.findByTestId("chat-streaming");
+    act(() => d.reject(new Error("切れました。")));
+    await screen.findByText("切れました。");
+    const compose = screen
+      .getAllByTestId("tool-trace-entry")
+      .find((e) => e.getAttribute("data-tool") === "_compose");
+    expect(compose).toHaveAttribute("data-status", "done");
+  });
 });
 
 describe("ツール実行トレース (FR-1.4)", () => {

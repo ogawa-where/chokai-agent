@@ -85,7 +85,6 @@ export interface ChatMessage {
   /** このターンで plan イベントを受け取った（要約カード・チップをこの後ろに出す）。 */
   hasPlan?: boolean;
   /** サーバが answer_replace で本文を直した（トレースに記録）。 */
-  revised?: boolean;
 }
 
 interface ChatScreenProps {
@@ -413,7 +412,6 @@ export function ChatScreen({
           citations: done.citations ?? [],
           finishReason: done.finish_reason,
           hasPlan: planThisTurnRef.current,
-          revised: replacedRef.current !== null && revisedNoteRef.current,
         },
       ]);
     } catch (e) {
@@ -425,6 +423,10 @@ export function ChatScreen({
         return;
       }
       // 通信失敗は会話の中に置く（トーストで流さない）。再送は入力バーから。
+      // 「まとめています」のまま残さない（途中で切れたターンでも進行中の行にしない）。
+      toolTraceRef.current = toolTraceRef.current.map((entry) =>
+        entry.tool === "_compose" ? { ...entry, status: "done" } : entry,
+      );
       setStreamingText(null);
       setMessages((m) => [
         ...m,
