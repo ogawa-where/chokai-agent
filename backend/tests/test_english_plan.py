@@ -72,7 +72,8 @@ def test_japanese_plan_is_byte_identical(key):
     day, cond, wname = key
     w = {"fair": fair, "rain": rain}[wname]
     p = plan(state(day, **_COND[cond]), NOW, w(day))
-    assert _hash(p.model_dump_json()) == GOLDEN_PLAN[key]
+    # decisions（計画12で足した「どう組んだか」の文）は別のテストで見る。ここは既存の項目が不変であることを固定する
+    assert _hash(p.model_dump_json(exclude={"decisions"})) == GOLDEN_PLAN[key]
     assert plan(state(day, **_COND[cond]), NOW, w(day), lang="ja") == p
 
 
