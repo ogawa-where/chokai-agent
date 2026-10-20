@@ -20,6 +20,7 @@
 // 英語（spec §7・計画6 Task 5）: 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は
 // 組んだときの言語のまま出す（言語を切り替えても表示中のプランは変えない。Review Focus 5）。
 // 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
+import { activityImage, useImageManifest } from "../lib/images";
 import {
   Suspense,
   lazy,
@@ -743,6 +744,11 @@ export function PlanSummaryCard({
   onOpen: () => void;
 }) {
   const { lang } = useLang();
+  useImageManifest();
+  const image = plan.slots
+    .filter((slot) => slot.kind === "activity")
+    .map((slot) => activityImage(slot.activity_id))
+    .find((image) => image !== null);
   const groups = groupSlots(plan.slots);
   const cautions = countCautions(plan);
   const checks = plan.day_checks.length;
@@ -752,6 +758,16 @@ export function PlanSummaryCard({
       aria-label={t("plan.summary")}
       data-testid="plan-summary"
     >
+      {image && (
+        <img
+          src={image.url}
+          alt={image.alt}
+          width={64}
+          height={48}
+          loading="lazy"
+          className="float-left mr-2 mb-1 rounded-lg object-cover"
+        />
+      )}
       <p className="text-foreground" style={{ fontSize: "14px" }}>
         {dateLabel(plan) ?? t("plan.title")}
         {plan.area?.name && (
@@ -766,7 +782,9 @@ export function PlanSummaryCard({
             style={{ fontSize: "13px" }}
           >
             {/* 英語の枠名（Afternoon）は長いので幅を広げる（計画6 Task 5） */}
-            <span className={`${lang === "en" ? "w-20" : "w-14"} shrink-0 text-muted-foreground`}>
+            <span
+              className={`${lang === "en" ? "w-20" : "w-14"} shrink-0 text-muted-foreground`}
+            >
               {g.heading}
             </span>
             <span className="min-w-0 flex-1 flex flex-col gap-0.5 text-body">

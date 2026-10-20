@@ -1,0 +1,106 @@
+import * as React from "react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import fixture from "./fixtures/plan_ok.json";
+import type { PlanPayload } from "../src/app/lib/plan";
+
+const plan = fixture as unknown as PlanPayload;
+const id = plan.slots[2].activity_id!;
+const manifest = {
+  [id]: {
+    alt: "景色",
+    generated_at: "2026-10-21",
+    model: "gpt-image-2 (Codex image_gen)",
+    prompt: "Landscape",
+  },
+};
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.doMock("react", () => React);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.doUnmock("react");
+});
+
+async function setup(lang: "ja" | "en" = "ja", readOnly = false) {
+  const { PlanItinerary } = await import("../src/app/components/PlanItinerary");
+  const { PlanSummaryCard } = await import("../src/app/components/PlanPanel");
+  const { LangProvider } = await import("../src/app/lib/i18n");
+  render(
+    <LangProvider initial={lang}>
+      <PlanItinerary plan={plan} onAction={vi.fn()} readOnly={readOnly} />
+      <PlanSummaryCard plan={plan} onOpen={vi.fn()} />
+    </LangProvider>,
+  );
+  return import("../src/app/lib/images");
+}
+
+it.each(["ja", "en"] as const)(
+  "%s: arrival updates cards and summary; read-only sheet has image and caption",
+  async (lang) => {
+    let deliver!: (value: unknown) => void;
+    const fetcher = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          deliver = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const images = await setup(lang, true);
+    expect(screen.queryByRole("img")).toBeNull();
+    await act(async () => {
+      deliver({ ok: true, json: async () => manifest });
+      await images.loadImageManifest();
+    });
+    const alt =
+      lang === "ja" ? "イメージ（AI 生成）" : "Illustrative image (AI-generated)";
+    expect(screen.getAllByRole("img", { name: alt })).toHaveLength(2);
+    expect(within(screen.getByTestId("plan-summary")).getByRole("img")).toHaveAttribute(
+      "src",
+      `/images/activities/${id}.jpg`,
+    );
+    const cards = screen.getAllByTestId("plan-slot-card");
+    expect(within(cards[0]).queryByRole("img")).toBeNull();
+    const thumbnail = within(cards[2]).getByRole("img");
+    expect(thumbnail).toHaveAttribute("width", "64");
+    expect(thumbnail).toHaveAttribute("height", "48");
+    fireEvent.click(within(cards[2]).getByRole("button"));
+    const sheet = screen.getByRole("dialog", { name: plan.slots[2].title });
+    expect(within(sheet).getByRole("img", { name: alt })).toHaveAttribute(
+      "loading",
+      "lazy",
+    );
+    expect(within(sheet).getByText(alt)).toBeInTheDocument();
+    await images.loadImageManifest();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledWith("/images/activities/manifest.json");
+    expect(images.activityImage(null)).toBeNull();
+    expect(images.activityImage(undefined)).toBeNull();
+  },
+);
+
+it.each(["empty", "network", "http", "invalid"])(
+  "%s manifest leaves itinerary, summary and sheet usable",
+  async (mode) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        if (mode === "network") throw new Error("offline");
+        return {
+          ok: mode !== "http",
+          json: async () => (mode === "invalid" ? null : {}),
+        };
+      }),
+    );
+    const images = await setup();
+    await act(() => images.loadImageManifest());
+    fireEvent.click(
+      within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"),
+    );
+    expect(screen.getByRole("dialog", { name: plan.slots[2].title })).toBeInTheDocument();
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByText("イメージ（AI 生成）")).toBeNull();
+  },
+);

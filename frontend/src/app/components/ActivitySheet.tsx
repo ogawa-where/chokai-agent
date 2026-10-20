@@ -1,3 +1,4 @@
+import { activityImage, useImageManifest } from "../lib/images";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, MapPin, Pin, X } from "lucide-react";
 import { t, useLang } from "../lib/i18n";
@@ -286,8 +287,23 @@ export function ActivitySheet({
   onClose: () => void;
 }) {
   useLang();
+  useImageManifest();
+  const image = activityImage(slot.activity_id);
   return (
     <BottomSheet open title={slot.title} onClose={onClose}>
+      {image && (
+        <figure className="mb-3">
+          <img
+            src={image.url}
+            alt={image.alt}
+            loading="lazy"
+            className="w-full aspect-[4/3] rounded-lg object-cover"
+          />
+          <figcaption className="mt-1 text-xs text-muted-foreground">
+            {t("image.ai_generated")}
+          </figcaption>
+        </figure>
+      )}
       <ActivityDetails
         slot={slot}
         disabled={busy}

@@ -1,3 +1,4 @@
+import { activityImage, useImageManifest } from "../lib/images";
 import { useState } from "react";
 import { useLang } from "../lib/i18n";
 import {
@@ -32,6 +33,7 @@ export function PlanItinerary({
   onFocusCard?: (no: number) => void;
 }) {
   const { t, lang } = useLang();
+  useImageManifest();
   const [selected, setSelected] = useState<string | null>(null);
   const [noticesOpen, setNoticesOpen] = useState(false);
   const slot =
@@ -90,6 +92,7 @@ export function PlanItinerary({
                       levels.length || s.tozan?.required
                       ? "check"
                       : null;
+                const image = s.kind === "activity" ? activityImage(s.activity_id) : null;
                 const activity = s.kind === "activity" && !!s.activity_id;
                 return (
                   <article
@@ -109,36 +112,48 @@ export function PlanItinerary({
                           onFocusCard?.(s.no);
                         }}
                       >
-                        <span className="flex items-start gap-2">
-                          <span className="slot-no" aria-hidden>
-                            {s.no}
+                        {image && (
+                          <img
+                            src={image.url}
+                            alt={image.alt}
+                            width={64}
+                            height={48}
+                            loading="lazy"
+                            className="float-left mr-2 rounded-lg object-cover"
+                          />
+                        )}
+                        <span className="block overflow-hidden">
+                          <span className="flex items-start gap-2">
+                            <span className="slot-no" aria-hidden>
+                              {s.no}
+                            </span>
+                            <span className="slot-title flex-1">{s.title}</span>
+                            {level && (
+                              <span
+                                className={`level-tag level-${level}`}
+                                data-testid="plan-verdict"
+                              >
+                                {levelLabel(level)}
+                              </span>
+                            )}
                           </span>
-                          <span className="slot-title flex-1">{s.title}</span>
-                          {level && (
+                          <span className="block ml-9 text-xs text-muted-foreground">
+                            {t("plan.range", { a: s.start, b: s.end })}
+                          </span>
+                          {s.reason && (
+                            <span className="block ml-9 text-sm text-body truncate">
+                              {s.reason.text}
+                            </span>
+                          )}
+                          {s.free_note && (
                             <span
-                              className={`level-tag level-${level}`}
-                              data-testid="plan-verdict"
+                              className="block ml-9 free-note"
+                              data-testid="plan-free-note"
                             >
-                              {levelLabel(level)}
+                              {s.free_note}
                             </span>
                           )}
                         </span>
-                        <span className="block ml-9 text-xs text-muted-foreground">
-                          {t("plan.range", { a: s.start, b: s.end })}
-                        </span>
-                        {s.reason && (
-                          <span className="block ml-9 text-sm text-body truncate">
-                            {s.reason.text}
-                          </span>
-                        )}
-                        {s.free_note && (
-                          <span
-                            className="block ml-9 free-note"
-                            data-testid="plan-free-note"
-                          >
-                            {s.free_note}
-                          </span>
-                        )}
                       </button>
                     ) : (
                       <p>
@@ -176,7 +191,10 @@ function PlanNotes({ notes }: { notes: string[] }) {
   const rest = notes.filter((n) => !captions.some((c) => c.includes(n)));
   if (rest.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground" data-testid="plan-notes">
+    <ul
+      className="flex flex-col gap-0.5 text-xs text-muted-foreground"
+      data-testid="plan-notes"
+    >
       {rest.map((n) => (
         <li key={n}>※ {n}</li>
       ))}
