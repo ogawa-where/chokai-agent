@@ -293,7 +293,7 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByRole("button", { name: "Tap the map" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "From a roadside station" })).toBeInTheDocument();
     expect(screen.getByTestId("plan-map-caption")).toHaveTextContent(/^The lines are approximate/);
-    expect(screen.getByTestId("plan-weather")).toHaveTextContent("☀ Fair-weather plan · rain 10%");
+    expect(screen.getByTestId("plan-weather")).toHaveTextContent("☀ Fair forecast · 10%");
     expect(screen.getByRole("button", { name: "Close plan" })).toBeInTheDocument();
     // サーバの文（payload）はそのまま
     expect(screen.getByText("サケの遡上・採捕見学（月光川水系）")).toBeInTheDocument();

@@ -73,6 +73,7 @@ export interface Interest {
 }
 
 export interface PlanState {
+  asked?: string[];
   version: number;
   conditions: Conditions;
   interests: Partial<Record<InterestTag, Interest>>;
@@ -234,7 +235,15 @@ export interface Decision {
   text: string;
 }
 
+export interface Question {
+  key: string;
+  text: string;
+  options: { label: string; action: PlanAction }[];
+  free_text: boolean;
+}
+
 export interface PlanPayload {
+  question?: Question | null;
   /** 組んだ理由。文はサーバが利用者の言語で作る。古い応答には無い。 */
   decisions?: Decision[];
   status: PlanStatus;
@@ -455,4 +464,14 @@ export function countChecks(plan: PlanPayload): number {
 export function planUpdateNote(changeNote?: string | null): string | null {
   const note = changeNote?.trim();
   return note ? t("plan.updated_note", { note }) : null;
+}
+
+export async function cancelTurn(conversationId: number): Promise<{ deleted: boolean }> {
+  const resp = await fetch(`${API_BASE}/conversations/${conversationId}/cancel`, {
+    method: "POST", credentials: "include",
+  });
+  if (resp.status === 401) throw new AuthError();
+  const payload: unknown = safeJson(await resp.text());
+  if (!resp.ok) throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
+  return payload as { deleted: boolean };
 }

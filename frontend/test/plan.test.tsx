@@ -293,7 +293,7 @@ describe("PlanPanel（パソコン）", () => {
     expect(within(panel).getByText("遊佐（吹浦・丸池様）")).toBeInTheDocument();
     // 設計書 2026-10-20 計画11：条件と詳細は行程から移す。
     expect(screen.queryByTestId("plan-assumptions")).toBeNull();
-    expect(screen.getByTestId("plan-weather")).toHaveTextContent("☀ 晴れの日版 · 降水確率10%");
+    expect(screen.getByTestId("plan-weather")).toHaveTextContent("☀ 晴れの予報・降水確率10%");
     const cards = screen.getAllByTestId("plan-slot-card");
     expect(cards.map((c) => c.getAttribute("data-no"))).toEqual(["1", "2", "3", "4"]);
     expect(cards[0]).toHaveTextContent(OK.slots[0].reason!.text);
@@ -563,7 +563,7 @@ describe("会話の画面とプラン", () => {
     expect(screen.queryByTestId("chat-plan-note")).toBeNull();
   });
 
-  it("日付が無いときは日付のチップを出し、押すと /plan で日付を決める", async () => {
+  it("日付が無いときは会話内の日付フォームから /plan で日付を決める", async () => {
     setDesktop(true);
     const postPlanMock = vi
       .fn()
@@ -573,8 +573,7 @@ describe("会話の画面とプラン", () => {
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(
       "行く日を教えてください",
     );
-    // 設計書 2026-10-20 計画11：日付の近道はシートへ移す。
-    fireEvent.click(screen.getByRole("button", { name: /📅/ }));
+    // 計画13：聞き返しには会話内にフォームを出す。
     fireEvent.click(screen.getByRole("button", { name: "明日" }));
     fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
@@ -583,7 +582,7 @@ describe("会話の画面とプラン", () => {
     await screen.findByTestId("plan-panel");
   });
 
-  it("need_time は出発時刻のチップを出し、押すと /plan で出発を決める", async () => {
+  it("need_time は会話内の時刻フォームから /plan で出発と終了を決める", async () => {
     setDesktop(true);
     const NEED_TIME = {
       ...NEED_DATE,
@@ -603,11 +602,10 @@ describe("会話の画面とプラン", () => {
     await startPlan(NEED_TIME, postPlanMock);
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent("何時ごろ出発しますか？");
-    // 設計書 2026-10-20 計画11：時刻はシートで選び一度に送る。
+    // 計画13：条件チップは残し、会話内の時刻フォームで一度に送る。
     const group = screen.getByRole("group", { name: "条件を選ぶ" });
     expect(within(group).getAllByRole("button")[0]).toHaveTextContent("🕙");
-    fireEvent.click(within(group).getByRole("button", { name: /🕙/ }));
-    fireEvent.click(screen.getByRole("button", { name: "14:00" }));
+    fireEvent.click(within(screen.getByTestId("inline-answer")).getByRole("button", { name: "14:00" }));
     fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "set_conditions", items: [{ key: "start_time", value: 840 }, { key: "end_time", value: "sunset" }],

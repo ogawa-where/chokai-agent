@@ -97,14 +97,14 @@ describe("行程だけのプラン", () => {
     );
     expect(screen.queryByRole("button")).toBeNull();
   });
-  it.each(["ja", "en"] as const)("%s: 雨の日版と読み取り専用の詳細", (lang) => {
+  it.each(["ja", "en"] as const)("%s: 雨の予報と読み取り専用の詳細", (lang) => {
     render(
       <LangProvider initial={lang}>
         <PlanItinerary plan={{ ...plan, mode: "rain" }} readOnly onAction={vi.fn()} />
       </LangProvider>,
     );
     expect(screen.getByTestId("plan-weather")).toHaveTextContent(
-      lang === "ja" ? "☂ 雨の日版" : "☂ Rainy-day plan",
+      lang === "ja" ? "☂ 雨の予報" : "☂ Rain forecast",
     );
     fireEvent.click(
       within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"),

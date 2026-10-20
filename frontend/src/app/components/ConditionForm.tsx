@@ -1,0 +1,291 @@
+import { useState } from "react";
+import { useLang } from "../lib/i18n";
+import {
+  INTEREST_TAGS,
+  interestLabel,
+  type PlanAction,
+  type PlanPayload,
+} from "../lib/plan";
+import { Calendar } from "./Calendar";
+
+export type ConditionKind = "date" | "time" | "party" | "car" | "effort" | "interest";
+type Value = string | number | boolean;
+function calendarDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+// 設計書 2026-10-20 計画11：編集はシート内に留め、確定時だけ一度送る。
+export function ConditionForm({
+  kind,
+  plan,
+  disabled,
+  onClose = () => {},
+  onAction,
+}: {
+  kind: ConditionKind;
+  plan: PlanPayload;
+  disabled: boolean;
+  onClose?: () => void;
+  onAction: (action: PlanAction) => void;
+}) {
+  const { t, lang } = useLang();
+  const c = plan.plan_state.conditions;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const min = calendarDate(today);
+  const last = new Date(today);
+  last.setDate(last.getDate() + 60);
+  const max = calendarDate(last);
+  const initial: Record<string, Value> = {
+    visit_date: c.visit_date.value ?? min,
+    start_time: c.start_time?.value ?? (c.visit_date.value === min ? "now" : 540),
+    end_time: c.end_time?.value ?? "sunset",
+    party_size: c.party_size.value,
+    youngest: c.youngest.value,
+    has_75plus: c.has_75plus.value,
+    wheelchair: c.wheelchair.value,
+    pets: c.pets.value,
+    has_car: c.has_car.value,
+    effort: c.effort.value,
+  };
+  const [values, setValues] = useState(initial);
+  const liked = INTEREST_TAGS.filter((tag) => {
+    const i = plan.plan_state.interests[tag.id];
+    return i && i.mean > 0 && !i.avoid;
+  }).map((tag) => tag.id);
+  const [selected, setSelected] = useState<string[]>(liked);
+  const set = (key: string, value: Value) =>
+    setValues((old) => ({ ...old, [key]: value }));
+  const option = (key: string, value: Value, label: string) => (
+    <button
+      type="button"
+      key={String(value)}
+      aria-pressed={values[key] === value}
+      className={`min-h-11 rounded-xl border border-border px-3 py-2 text-sm ${values[key] === value ? "bg-surface-dark text-on-dark" : "bg-card"}`}
+      onClick={() => set(key, value)}
+    >
+      {label}
+    </button>
+  );
+  const label = (text: string) => (
+    <p className="mb-2 mt-4 text-sm text-muted-foreground">{text}</p>
+  );
+  const timeInput = (key: string) => (
+    <input
+      aria-label={t(key === "start_time" ? "conditions.start" : "conditions.end")}
+      type="time"
+      className="mt-2 rounded-lg border border-border bg-card p-2"
+      value={
+        typeof values[key] === "number"
+          ? `${String(Math.floor(Number(values[key]) / 60)).padStart(2, "0")}:${String(Number(values[key]) % 60).padStart(2, "0")}`
+          : ""
+      }
+      onChange={(e) => {
+        if (e.target.value) {
+          const [h, m] = e.target.value.split(":").map(Number);
+          set(key, h * 60 + m);
+        }
+      }}
+    />
+  );
+  const apply = () => {
+    let action: PlanAction;
+    if (kind === "date" || kind === "car" || kind === "effort") {
+      const key = kind === "date" ? "visit_date" : kind === "car" ? "has_car" : "effort";
+      action = { kind: "set_condition", key, value: values[key] };
+    } else {
+      const keys =
+        kind === "time"
+          ? ["start_time", "end_time"]
+          : ["party_size", "youngest", "has_75plus", "wheelchair", "pets"];
+      const items =
+        kind === "interest"
+          ? [
+              // 新しく付けた関心と、推定のまま確定した関心（今のチップ「もっと◯◯を」と同じ重み）。
+              ...selected
+                .filter(
+                  (id) =>
+                    !liked.includes(id as (typeof liked)[number]) ||
+                    plan.plan_state.interests[id as (typeof liked)[number]]?.status !==
+                      "confirmed",
+                )
+                .map((id) => ({ key: "interest", value: id })),
+              ...liked
+                .filter((id) => !selected.includes(id))
+                .map((id) => ({ key: "interest", value: `${id}:neutral` })),
+            ]
+          : keys
+              .filter(
+                (key) =>
+                  kind === "time" ||
+                  key === "party_size" ||
+                  key === "youngest" ||
+                  values[key] !== initial[key],
+              )
+              .map((key) => ({
+                key,
+                value:
+                  key === "start_time" && values[key] === "now"
+                    ? new Date().getHours() * 60 + new Date().getMinutes()
+                    : values[key],
+              }));
+      if (!items.length) {
+        onClose();
+        return;
+      }
+      action = { kind: "set_conditions", items };
+    }
+    onAction(action);
+    onClose();
+  };
+  return (
+    <fieldset disabled={disabled} aria-label={t(`conditions.${kind}`)}>
+      {kind === "date" && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {(["today", "tomorrow", "saturday", "sunday"] as const).map((key, i) => {
+              const date = new Date(today);
+              date.setDate(
+                date.getDate() +
+                  (i < 2 ? i : ((i === 2 ? 6 : 0) - date.getDay() + 7) % 7 || 7),
+              );
+              return option("visit_date", calendarDate(date), t(`conditions.${key}`));
+            })}
+          </div>
+          <Calendar
+            value={String(values.visit_date)}
+            min={min}
+            max={max}
+            onSelect={(v) => set("visit_date", v)}
+          />
+        </>
+      )}
+      {kind === "time" && (
+        <>
+          {label(t("conditions.start"))}
+          <div className="flex flex-wrap gap-2">
+            {option("start_time", "now", t("conditions.now"))}
+            {[540, 780, 840].map((v) => option("start_time", v, `${v / 60}:00`))}
+          </div>
+          {timeInput("start_time")}
+          {label(t("conditions.end"))}
+          <div className="flex flex-wrap gap-2">
+            {option("end_time", "sunset", t("conditions.sunset"))}
+            {[900, 960, 1020].map((v) => option("end_time", v, `${v / 60}:00`))}
+          </div>
+          {timeInput("end_time")}
+        </>
+      )}
+      {kind === "party" && (
+        <>
+          {label(t("conditions.size"))}
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              aria-label="−"
+              disabled={Number(values.party_size) <= 1}
+              className="h-11 w-11 rounded-xl border border-border disabled:opacity-30"
+              onClick={() => set("party_size", Number(values.party_size) - 1)}
+            >
+              −
+            </button>
+            <b>{t("conditions.people", { n: Number(values.party_size) })}</b>
+            <button
+              type="button"
+              aria-label="＋"
+              disabled={Number(values.party_size) >= 6}
+              className="h-11 w-11 rounded-xl border border-border disabled:opacity-30"
+              onClick={() => set("party_size", Number(values.party_size) + 1)}
+            >
+              ＋
+            </button>
+          </div>
+          {label(t("conditions.youngest"))}
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                "none",
+                "preschool",
+                "elementary_low",
+                "elementary_high",
+                "junior_high_plus",
+              ] as const
+            ).map((v) =>
+              option("youngest", v, t(`conditions.${v === "none" ? "adults" : v}`)),
+            )}
+          </div>
+          {label(t("conditions.other"))}
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["has_75plus", "senior"],
+                ["wheelchair", "wheelchair"],
+                ["pets", "pets"],
+              ] as const
+            ).map(([key, translation]) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={Boolean(values[key])}
+                className={`min-h-11 rounded-xl border border-border px-3 ${values[key] ? "bg-surface-dark text-on-dark" : "bg-card"}`}
+                onClick={() => set(key, !values[key])}
+              >
+                {t(`conditions.${translation}`)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {kind === "car" && (
+        <div className="flex gap-2">
+          {option("has_car", true, t("conditions.available"))}
+          {option("has_car", false, t("conditions.no_car"))}
+        </div>
+      )}
+      {kind === "effort" && (
+        <div className="flex gap-2">
+          {(["easy", "normal", "hard"] as const).map((v) =>
+            option("effort", v, t(`conditions.${v}`)),
+          )}
+        </div>
+      )}
+      {kind === "interest" && (
+        <div className="flex flex-wrap gap-2">
+          {INTEREST_TAGS.map((tag) => {
+            const avoid = plan.plan_state.interests[tag.id]?.avoid;
+            return (
+              <button
+                type="button"
+                key={tag.id}
+                disabled={avoid}
+                aria-pressed={selected.includes(tag.id)}
+                className={`min-h-11 rounded-xl border border-border px-3 py-2 text-sm disabled:opacity-50 ${selected.includes(tag.id) ? "bg-surface-dark text-on-dark" : "bg-card"}`}
+                onClick={() =>
+                  setSelected((old) =>
+                    old.includes(tag.id)
+                      ? old.filter((v) => v !== tag.id)
+                      : [...old, tag.id],
+                  )
+                }
+              >
+                {interestLabel(tag, lang)}
+                {avoid && ` · ${t("conditions.avoid")}`}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <button
+        type="button"
+        disabled={
+          disabled ||
+          (kind === "date" &&
+            (String(values.visit_date) < min || String(values.visit_date) > max))
+        }
+        className="mt-5 min-h-11 w-full rounded-xl bg-surface-dark p-3 font-semibold text-on-dark disabled:opacity-50"
+        onClick={apply}
+      >
+        {t("conditions.apply")}
+      </button>
+    </fieldset>
+  );
+}
