@@ -368,7 +368,42 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
   fireEvent.click(screen.getByRole("button", { name: "なし" }));
   apply();
   expect(await screen.findByTestId("chat-plan-busy")).toHaveTextContent("組み直しています");
+  const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
   finish({ ...plan, change_note: "車なしにしました" });
-  expect(await screen.findByTestId("chat-plan-note")).toHaveTextContent("車なしにしました");
+  const note = await screen.findByTestId("chat-plan-note");
+  expect(note).toHaveTextContent("車なしにしました");
   expect(screen.queryByTestId("chat-plan-busy")).toBeNull();
+  // 更新の行だけを、見えていなければ最小限（nearest）送る。上下の余白はヘッダーと入力欄のぶん。
+  expect(scrolled).toHaveBeenCalledTimes(1);
+  expect(scrolled.mock.instances[0]).toBe(note);
+  expect(scrolled.mock.calls[0][0]).toMatchObject({ block: "nearest" });
+  expect(note.style.scrollMarginTop).not.toBe("");
+  expect(note.style.scrollMarginBottom).not.toBe("");
+  scrolled.mockRestore();
+});
+it("en: 組み直し中の文", async () => {
+  vi.useRealTimers();
+  const { ChatScreen } = await import("../src/app/components/ChatScreen");
+  const action = vi.fn().mockImplementation(() => new Promise<PlanPayload>(() => {}));
+  render(
+    <LangProvider initial="en">
+      <ChatScreen
+        onSend={vi.fn()}
+        postPlan={action}
+        loadLatest={async () => ({
+          conversation: { id: 12, title: "Chat", started_at: "2026-10-20", last_at: "2026-10-20" },
+          snapshot_id: 1,
+          plan,
+          messages: [
+            { id: 1, role: "assistant", content: "Plan", created_at: "2026-10-20", meta: { plan: true } },
+          ],
+        })}
+      />
+    </LangProvider>,
+  );
+  await screen.findByTestId("condition-chips");
+  open("🚗");
+  fireEvent.click(screen.getByRole("button", { name: "No car" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rebuild with these conditions" }));
+  expect(await screen.findByTestId("chat-plan-busy")).toHaveTextContent("Rebuilding the plan…");
 });

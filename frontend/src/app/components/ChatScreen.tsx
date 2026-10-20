@@ -909,7 +909,9 @@ export function ChatScreen({
                           style={{
                             fontSize: "12px",
                             lineHeight: 1.6,
+                            // 上は固定ヘッダー、下は重なる入力欄のぶん手前で止める。
                             scrollMarginTop: `${TOP_OFFSET}px`,
+                            scrollMarginBottom: `${composerInset}px`,
                           }}
                         >
                           {m.text.replace(/^[（(]|[）)]$/g, "")}
