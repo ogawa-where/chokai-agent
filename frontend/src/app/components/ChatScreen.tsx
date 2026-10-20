@@ -446,6 +446,17 @@ export function ChatScreen({
     revealNoteRef.current = true;
     setMessages((m) => [...m, { role: "user", text, note: true }]);
   };
+  // 組み直しは普段 0.2 秒ほどで終わる（実機 2026-10-20）。すぐ出すと一瞬のちらつきになるので、
+  // 0.3 秒を超えて待つときだけ「組み直しています…」を出す。
+  const [showRebuilding, setShowRebuilding] = useState(false);
+  useEffect(() => {
+    if (!planner.busy) {
+      setShowRebuilding(false);
+      return;
+    }
+    const id = window.setTimeout(() => setShowRebuilding(true), 300);
+    return () => window.clearTimeout(id);
+  }, [planner.busy]);
   // 更新の行が固定ヘッダーの下や画面の外に出ないように、足した直後だけ最小限だけ送る
   // （見えていれば動かさない。実機の確認 2026-10-20）。
   const revealNoteRef = useRef(false);
@@ -740,8 +751,8 @@ export function ChatScreen({
       <div className="flex flex-col gap-3" data-testid="chat-plan-block">
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
         <ConditionChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
-        {/* 組み直しの約3秒は、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
-        {planner.busy && !pending && (
+        {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
+        {showRebuilding && !pending && (
           <p
             role="status"
             className="flex items-center gap-2 text-muted-foreground"

@@ -367,6 +367,9 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
   open("🚗");
   fireEvent.click(screen.getByRole("button", { name: "なし" }));
   apply();
+  // 0.3 秒までは出さない（普段の組み直しは 0.2 秒ほどで終わり、ちらつきになる）
+  await new Promise((r) => setTimeout(r, 150));
+  expect(screen.queryByTestId("chat-plan-busy")).toBeNull();
   expect(await screen.findByTestId("chat-plan-busy")).toHaveTextContent("組み直しています");
   const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
   finish({ ...plan, change_note: "車なしにしました" });
