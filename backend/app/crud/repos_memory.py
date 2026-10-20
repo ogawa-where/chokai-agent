@@ -124,6 +124,14 @@ class MemoryRepos:
         self._messages[row.id] = row
         return _msg_out(row)
 
+    async def cancel_last_user_message(self, conversation_id: int) -> bool:
+        last = max((m for m in self._messages.values() if m.conversation_id == conversation_id),
+                   key=lambda m: m.id, default=None)
+        if last is None or last.role != "user":
+            return False
+        del self._messages[last.id]
+        return True
+
     async def list_messages(self, conversation_id: int) -> list[MessageRow]:
         return [
             _msg_out(m)

@@ -2,7 +2,7 @@
 判定の文・確認先を lang="en" で英語にする（text_en・label_en）。
 
 - 英訳の無い規則は日本語のまま出て、空文字や "None" にならない（Review Focus 3）
-- lang="ja"（既定）は今までと1字も変わらない（golden）
+- lang="ja"（既定）のpayloadは計画13の文言・追加フィールドを含むgoldenで固定する
 - 旧 EN_LEADS の12規則は text_en の what（状況）と do（指示）に分けてあり、答えの注意の英語の文は what＋do
 """
 from __future__ import annotations
@@ -32,16 +32,16 @@ OCT18 = Date(2026, 10, 18)
 JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5 で入らない
 
-# 実装前（3ab6491）の日本語の出力の sha256 の先頭16字。日本語の出力が1字でも変われば落ちる
+# 計画13の予報表現・質問/askedを含む日本語payloadのsha256先頭16字。旧値はtask-1-report.md。
 GOLDEN_PLAN = {
-    (OCT18, "start_time", "fair"): "0a10b9d430c5f635",
-    (OCT18, "start_time", "rain"): "0668b1f2e7330059",
-    (Date(2027, 5, 15), "effort", "fair"): "c01b01392c46c156",
-    (Date(2027, 5, 15), "effort", "rain"): "d2f6c683de9d1bba",
-    (Date(2027, 7, 24), "effort+car", "fair"): "a046157c9039f4a0",
-    (Date(2027, 7, 24), "effort+car", "rain"): "dbfb6eb614b486df",
-    (OCT18, "none", "fair"): "c85d82af131168a3",
-    (OCT18, "none", "rain"): "cc407e3f582143b4",
+    (OCT18, "start_time", "fair"): "7842b25b11500c2a",
+    (OCT18, "start_time", "rain"): "acb5846dc4389d59",
+    (Date(2027, 5, 15), "effort", "fair"): "85d44fd1e05f9baa",
+    (Date(2027, 5, 15), "effort", "rain"): "b1e1a1db308503c8",
+    (Date(2027, 7, 24), "effort+car", "fair"): "3fc056382931c6d6",
+    (Date(2027, 7, 24), "effort+car", "rain"): "ad7fba3bf9a28519",
+    (OCT18, "none", "fair"): "ae78f663b6e972e0",
+    (OCT18, "none", "rain"): "8628ec2118b54a49",
 }
 _COND = {"start_time": DAY5_STATE, "effort": dict(effort="normal"), "effort+car": dict(effort="hard", has_car=True),
          "none": {}}
@@ -372,18 +372,18 @@ def test_plan_answer_text_english_ok():
     day = Date(2027, 5, 15)
     p = plan(state(day, effort="normal", has_car=True), NOW, fair(day), lang="en")
     text = plan_answer_text(p, "", D, lang="en")
-    assert text.startswith("For Sat, May 15, I made a plan in ")
-    assert text.endswith("See the cards for cautions.")
+    assert text.startswith("For Sat, May 15, I planned 3 experiences in ")
+    assert not text.endswith("See the cards for cautions.")
     assert _no_ja(_strip_titles(text, p)), text
     ja = plan(state(day, effort="normal", has_car=True), NOW, fair(day))
-    assert plan_answer_text(ja, "", D).startswith("5月15日（土）は、")
+    assert plan_answer_text(ja, "", D).startswith("5月15日（土）、")
 
 
 def test_plan_answer_text_english_need_date_time_day_over():
     p = plan(state(None), NOW, fair(OCT18), lang="en")
     assert p.status == "need_date" and p.notes == ["Please tell me the date you want to go"]
     text = plan_answer_text(p, "", D, lang="en")
-    assert text.startswith("Please tell me the date") and _no_ja(text)
+    assert text.startswith("When would you like to go?") and _no_ja(text)
 
     p = _need_time()
     assert p.status == "need_time"

@@ -23,6 +23,7 @@
 | `POST /conversations` | 新しい会話（title は利用者の言語で「新しい相談」／「New conversation」）を作る → 会話の詳細（下記） | routers/conversations.py |
 | `GET /conversations/latest` | 最新の会話の詳細。会話が無ければ 404 | routers/conversations.py |
 | `GET /conversations/{id}` | 会話の詳細。無い・他人の会話は 404 | routers/conversations.py |
+| `POST /conversations/{id}/cancel` | 答えの付いていない最後の user 発話を1件削除 → `{ "deleted": true }`。対象が無ければ `{ "deleted": false }`。ログイン必須、無い・他人の会話は404（計画13 G5） | routers/conversations.py |
 | `POST /plans/saved` | プランの登録。`{conversation_id, snapshot_id}` → 201 `{id}`。同じ内容が登録済みなら 200 `{id, duplicate: true}`（§2.5） | routers/saved_plans.py |
 | `GET /plans/saved` | 本人の登録したプランの一覧（新しい順） | routers/saved_plans.py |
 | `GET /plans/saved/{id}` | 登録したプラン1件（登録時の payload のまま）。他人・無い id は 404 | routers/saved_plans.py |
@@ -142,9 +143,10 @@ data: {"message": "AIサーバーに接続できませんでした。しばら�
 
 `finish_reason`: `stop`（通常）/ `budget`（二重予算による強制回答）/ `error`。
 
-`plan_day` が走ったターンでは、本文（プランの説明）を**コードが `PlanPayload` から組み立て**（日付・地域、枠ごとの体験と
-理由の文、発話が名指しした入れなかった体験とその理由の文をそのまま、注記、「注意はカードをご確認ください。」）、`plan` と
-`tool_end` の直後に `token` 1回で流す。LLM はプランの説明を書かない（入れなかった理由を言い換えて誤ったため。17編 §3.5）。
+`plan_day` が走ったターンでは、本文（プランの説明）を**コードが `PlanPayload` から組み立て**る。
+組めたときは日付・地域・体験の件数の1文と、雨の予報／予報未提供の場合の1文を基本とし、枠ごとの体験名・理由の列挙と「注意はカードをご確認ください」は出さない（計画13 G1）。
+変化の1文、発話が名指しした入れなかった体験とその理由、未解決の日付・時刻の案内は残す。組めなかったときの文は従来どおり。
+`plan` と `tool_end` の直後に `token` 1回で流す。LLM はプランの説明を書かない（入れなかった理由を言い換えて誤ったため。17編 §3.5）。
 プランだけのターンは `plan_day` のあとに LLM を呼ばずに `done` まで進む
 （`tool_start(plan_day)` → `plan` → `tool_end` → `token` → `done`）。`need_date`・`day_over` は定型文。
 それ以外のターンは従来どおり逐次で流し、流し終えてから照合して、違反があれば `answer_replace`（下記）で差し替える。
@@ -161,6 +163,27 @@ LLM にはその事実の答えだけを書かせる。その段落は通常の�
 文はプランを組んだ時点の利用者の言語（日本語・英語）で backend が作る。
 `need_date`・`need_time`・`day_over` は空配列。既存 snapshot にこのフィールドが無い場合も空配列として扱う。
 SSE `plan` と `POST /plan` の応答は同じ形。frontend は key でアイコンを選び、text をそのまま表示する。
+
+`PlanPayload.question` は任意の確認の問い（既定 `null`。計画13 G4）。`status="ok"` の応答だけに最大1件載せる。
+SSE `plan` と `POST /plan` の応答の両方で同じ形を使い、文とラベルは利用者の言語（日本語・英語）で返す。
+
+```json
+{
+  "key": "has_car",
+  "text": "車で行きますか？",
+  "options": [
+    { "label": "車あり", "action": { "kind": "set_condition", "key": "has_car", "value": true } },
+    { "label": "車なし", "action": { "kind": "set_condition", "key": "has_car", "value": false } }
+  ],
+  "free_text": true
+}
+```
+
+`options[].action` は既存の `PlanAction`。選択すると `/plan` で組み直し、次の未確認項目があれば次の問いを返す。
+文章で答えたり、問いを無視して相談を続けたりしてもよい。
+優先順は、推定の `youngest`、既定の `has_car`、山に関心があり既定の `effort`、関心が無い場合の `interest`。
+`interest` は選ばれた地域に多いタグを最大4つ使う。
+`PlanState.asked: string[]`（既定 `[]`）に出した問いのキーを記録し、各項目は会話で1回だけ聞く。
 
 `plan_day` の引数に `date_text`（日付の語句。例「今度の土曜」、英語 "tomorrow"）・`start_text`・`end_text`（出発・終了の語句。例「午後から」、英語 "from 2 pm"）がある。どれも発話のままの語句で、コードが解く（英語の語句は計画7・21編 §21.7）。
 表示中のプランがあり発話が別の日のプランを求める（「別の日のプランも作って」）と、プランは変えずに

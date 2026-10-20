@@ -107,7 +107,7 @@ def test_rain_forecast_gives_rain_version_first_and_chip_switches():
         a = act(aid)
         assert a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1)
     p2 = plan(p.plan_state, NOW, rain(day), PlanAction(kind="chip", chip_id="fair_mode"))
-    assert p2.mode == "fair" and p2.change_note.startswith("晴れの日版にしました")
+    assert p2.mode == "fair" and p2.change_note.startswith("晴れの前提で組み直しました")
 
 
 def test_notices_are_verbatim_and_sorted():
@@ -156,7 +156,10 @@ def test_pin_survives_recompute_and_other_changes():
 
 def test_undo_by_resending_previous_state_gives_same_plan():
     w = fair(OCT18)
-    p1 = plan(state(OCT18), NOW, w)
+    st = state(OCT18)
+    # Keep this itinerary restoration test independent of optional questions.
+    st.asked = ["youngest", "has_car", "effort", "interest"]
+    p1 = plan(st, NOW, w)
     first = acts_of(p1)[0]
     p2 = plan(p1.plan_state, NOW, w, PlanAction(kind="remove", activity_id=first, reason="not_interested"))
     assert first not in acts_of(p2)

@@ -94,7 +94,7 @@ def test_vague_month_message_gives_period_date_chips():
     assert p.status == "need_date"
     assert [c.label for c in p.date_chips] == ["1/11（月・祝）", "1/16（土）", "1/17（日）"]
     assert all(c.id == f"date:{c.date.isoformat()}" for c in p.date_chips)
-    assert p.notes and p.notes[0].startswith("1月中旬の候補です")
+    assert p.notes and p.notes[0] == "1月中旬のどの日に行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください"
 
 
 def test_message_without_period_keeps_default_date_chips():

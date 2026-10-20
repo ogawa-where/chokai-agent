@@ -151,7 +151,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     today = now.date()
     result = ActionResult(state=state.model_copy(deep=True))
     cur_slots: dict[str, str] = {}
-    if action is not None:
+    if action is not None and action.kind != "undo":
         cur_area = None
         # 時刻のチップは need_time の問いへの答え（表示中のプランは無いので、比べない）
         if not _needs_date(state, today) and not _day_over(state, now, data) and not _is_time_chip(action):
@@ -167,6 +167,9 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                          current_slots=cur_slots, lang=lang)
     st = result.state
     apply_weakest_member(st, state)
+    if (action is not None and action.kind == "set_condition" and action.key == "interest"
+            and "interest" in state.asked and result.change_note is None):
+        result.change_note = t("change.interest_selected", lang, tag=render.tag_label(data, str(action.value), lang))
 
     if _needs_date(st, today):
         past = st.conditions.visit_date.value is not None
@@ -230,7 +233,8 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
         chips=render.chips(res, ctx, result.extra_chips, lang), change_note=note, notes=render.notes(res, ctx, lang),
         decisions=render.decisions(res, ctx, st, weather_sum, excluded, slots, lang),
-        plan_state=st,
+        question=(None if action is not None and action.kind in ("undo", "restore")
+                  else render.question(st, res, ctx, lang)), plan_state=st,
     )
 
 

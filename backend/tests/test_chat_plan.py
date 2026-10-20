@@ -125,7 +125,7 @@ async def test_need_date_turn(store):
                            llm=llm, store=store, plan_turn=t)
     (p,) = only(events, "plan")
     assert p["status"] == "need_date" and p["date_chips"]
-    assert "行く日を教えてください" in "".join(x["text"] for x in only(events, "token"))
+    assert "いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。" in "".join(x["text"] for x in only(events, "token"))
     assert len(llm.seen_messages) == 1
 
 
@@ -246,22 +246,22 @@ def test_text_ok_with_two_items_in_a_slot(data):
             by_slot.setdefault(s.slot, []).append(s)
     assert any(len(v) == 2 for v in by_slot.values())  # 前提: 2件の枠がある
     text = plan_answer_text(p, "今度の日曜に行きたい", data)
-    assert text.startswith("10月18日（日）は、") and p.area.name in text
+    assert text.startswith("10月18日（日）、") and p.area.name in text
     for s in p.slots:
         if s.activity_id:
-            assert f"「{s.title}」" in text
-    assert text.endswith("注意はカードをご確認ください。")
+            assert s.title not in text
+    assert f"{sum(bool(s.activity_id) for s in p.slots)} 件のプランを組みました。" in text
     assert "入れていません" not in text  # 名指ししていない体験の理由は言わない
     assert "移動時間は含んでいません" not in text  # どのプランにも付く注記は繰り返さない
 
 
 def test_text_reason_clauses_keep_the_payload_words(data):
     p = _payload(state(DAY), fair(DAY), data)
-    text = plan_answer_text(p, "", data)
-    for s in p.slots:
-        if s.activity_id and s.reason and s.reason.code == "season":
-            head, _, season = s.reason.text.partition("なので（")
-            assert f"{head}（{season.rstrip('）')}）なので選びました" in text
+    assert p.excluded
+    excluded = p.excluded[0]
+    text = plan_answer_text(p, excluded.title, data)
+    assert f"「{excluded.title}」は入れていません。" in text
+    assert excluded.reason.text in text
 
 
 def test_text_rain_mode(data):
@@ -270,8 +270,8 @@ def test_text_rain_mode(data):
     p = _payload(state(DAY), rain(DAY), data)
     assert p.mode == "rain"
     text = plan_answer_text(p, "雨でも楽しめるところ", data)
-    assert "雨の日版のプランを組みました" in text and "雨でも楽しめるので選びました" in text
-    assert "屋根" not in text and "屋内" not in text
+    assert "雨の予報なので、屋内と短い散策を優先しています。" in text
+    assert "屋根" not in text
 
 
 def test_text_empty_plan_with_pets_states_the_named_place_reason(data):
