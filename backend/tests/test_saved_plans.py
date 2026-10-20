@@ -109,8 +109,10 @@ def test_undo_after_chip_restores_the_state_before_the_chip(client, repos, chat_
     assert s3.undo_of == chip["snapshot_id"] == s2.id
     assert s3.action["kind"] == "undo"
     # 会話の state も嗜好（interests）も chip の前に戻る
-    assert s3.state == s1.state
-    assert body["plan"]["plan_state"] == s1.payload["plan_state"]
+    asked = list(dict.fromkeys([*s2.payload["plan_state"]["asked"], *s1.payload["plan_state"]["asked"]]))
+    assert s3.state == {**s1.state, "asked": asked}
+    assert body["plan"]["plan_state"] == {**s1.payload["plan_state"], "asked": asked}
+    assert body["plan"]["question"] is None
     assert body["plan"]["slots"] == s1.payload["slots"]
     assert body["plan"]["change_note"] == "1つ前のプランに戻しました"
     notes = [m.content for m in run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]

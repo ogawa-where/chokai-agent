@@ -316,7 +316,7 @@ _COMPANIONS_EN = re.compile(
 _NEG_BEFORE_EN = re.compile(r"\b(?:no|not|without|won't|will not|can't|leave|leaving|isn't|aren't)\b")
 
 _NEG_AFTER_EN = re.compile(
-    r"\b(?:stay(?:s|ing)?\s+(?:at\s+)?(?:home|behind)|be\s+left|is(?:n't| not)\s+coming|"
+    r"\b(?:stay(?:s|ing)?\s+(?:at\s+)?(?:home|behind)|be\s+left|(?:is|are)(?:n't| not)\s+coming|"
     r"won't\s+(?:come|be\s+(?:coming|there))|not\s+coming|can't\s+come|will\s+not\s+come)\b"
 )
 _DAY_TRIP_ONLY = re.compile(
@@ -744,8 +744,8 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
 
     child = re.search(r"\b(?:kids?|children|son|daughter)\b", user_text, re.I)
     if (child
-            and not _NEG_BEFORE_EN.search(" ".join(user_text[:child.start()].lower().split()[-3:]))
-            and not _NEG_AFTER_EN.search(" ".join(user_text[child.end():].lower().split()[:6]))):
+            and not _NEG_BEFORE_EN.search(" ".join(user_text[:child.start()].lower().split()[-5:]))
+            and not _NEG_AFTER_EN.search(" ".join(user_text[child.end():].lower().split()[:5]))):
         if out.state.conditions.youngest.value == "none" and (args.youngest is None or args.youngest.value == "none"):
             act("youngest", "elementary_low")
             out.state.conditions.youngest.status = "inferred"

@@ -125,7 +125,8 @@ const TOP_OFFSET = CHAT_ANCHOR_TOP_OFFSET;
 
 const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
 
-/** 保存された会話を画面のメッセージ列に戻す。 */
+/** 保存された会話を画面のメッセージ列に戻す。
+ * cancelled assistant messages are normal replies, including their durable plan anchor. */
 function restoredMessages(detail: ConversationDetail): ChatMessage[] {
   return detail.messages.map((m) =>
     isPlanNote(m)
@@ -183,7 +184,7 @@ export function ChatScreen({
   const composerBarRef = useRef<HTMLDivElement>(null);
   const shouldAnchorUserRef = useRef(false);
   const hasSubmittedRef = useRef(false);
-  const turnRef = useRef<{ text: string; user: ChatMessage; conversationId: number | null } | null>(null);
+  const turnRef = useRef<{ text: string; user: ChatMessage; conversationId: number | null; messageId: number | null; serverDone: boolean } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const streamBufferRef = useRef("");
   const answerRef = useRef("");
@@ -320,7 +321,7 @@ export function ChatScreen({
     shouldAnchorUserRef.current = true;
     spacerAdjustRunsRef.current = 0;
     const userMessage: ChatMessage = { role: "user", text };
-    turnRef.current = { text: raw, user: userMessage, conversationId };
+    turnRef.current = { text: raw, user: userMessage, conversationId, messageId: null, serverDone: false };
     setMessages((m) => [...m, userMessage]);
     setInput("");
     setPending(true);
@@ -343,6 +344,12 @@ export function ChatScreen({
         text,
         {
           signal: controller.signal,
+          onTurn: ({ user_message_id }) => {
+            if (!controller.signal.aborted && turnRef.current) turnRef.current.messageId = user_message_id;
+          },
+          onDone: () => {
+            if (!controller.signal.aborted && turnRef.current) turnRef.current.serverDone = true;
+          },
           onConversation: (id) => {
             if (controller.signal.aborted) return;
             if (turnRef.current) turnRef.current.conversationId = id;
@@ -437,6 +444,7 @@ export function ChatScreen({
         },
       );
       if (controller.signal.aborted) return;
+      if (turnRef.current) turnRef.current.serverDone = true;
       finalizingRef.current = true;
       // 吐き切りを待ってから確定バブルへ差し替える。これが無いと done の瞬間に
       // 未表示分が飛ぶ。
@@ -504,10 +512,20 @@ export function ChatScreen({
     }
   };
 
-  const stop = () => {
+  const stop = async () => {
     const controller = abortRef.current;
     const turn = turnRef.current;
     if (!controller || !turn) return;
+    if (turn.serverDone) {
+      // Finish the animation; submit owns final bubble creation and cleanup.
+      if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
+      typewriterTimerRef.current = null;
+      streamBufferRef.current = "";
+      setStreamingText(answerRef.current);
+      drainedRef.current?.();
+      drainedRef.current = null;
+      return;
+    }
     controller.abort();
     abortRef.current = null;
     if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
@@ -518,15 +536,20 @@ export function ChatScreen({
     setStreamingText(null);
     setToolTrace([]);
     toolTraceRef.current = [];
-    setPending(false);
     setPlanThisTurn(false);
     if (planThisTurnRef.current) {
       setMessages((m) => m.map((message) => message === turn.user ? { ...message, hasPlan: true } : message));
     } else {
       setMessages((m) => m.filter((message) => message !== turn.user));
       setInput(turn.text);
-      if (turn.conversationId !== null) void cancelTurn(turn.conversationId).catch(() => {});
+      // An abort before the first turn event has no stable message id: skip
+      // cancellation and restore the text; never target the last message.
+      if (turn.conversationId !== null && turn.messageId !== null) {
+        await cancelTurn(turn.conversationId, turn.messageId).catch(() => {});
+      }
     }
+    if (!mountedRef.current) return;
+    setPending(false);
     inputRef.current?.focus();
   };
 

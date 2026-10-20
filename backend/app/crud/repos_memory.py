@@ -124,10 +124,11 @@ class MemoryRepos:
         self._messages[row.id] = row
         return _msg_out(row)
 
-    async def cancel_last_user_message(self, conversation_id: int) -> bool:
+    async def delete_unanswered_user_message(self, conversation_id: int, message_id: int) -> bool:
         last = max((m for m in self._messages.values() if m.conversation_id == conversation_id),
                    key=lambda m: m.id, default=None)
-        if last is None or last.role != "user":
+        if (last is None or last.id != message_id or last.role != "user"
+                or last.meta.get("kind") == "plan_note"):
             return False
         del self._messages[last.id]
         return True

@@ -33,5 +33,9 @@ class ConversationDetail(BaseModel):
     snapshot_id: int | None = None
 
 
+class CancelRequest(BaseModel):
+    message_id: int
+
+
 class CancelResponse(BaseModel):
     deleted: bool
