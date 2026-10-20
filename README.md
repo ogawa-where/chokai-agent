@@ -15,7 +15,7 @@
   OSRM の道順（道の駅・現在地・地図のタップから）、英語の画面と英語の語句の解釈、記録の CSV 書き出し
 - **ローカル完結**：vLLM + Qwen3.8-27B（`cyankiwi/Qwen3.8-27B-AWQ-INT4`、thinking OFF）。外部に出るのは気象庁の予報・警報と国土地理院の地図タイルだけ
 
-構成は compose の 5 サービス：**vLLM（GPU）/ PostgreSQL / FastAPI バックエンド（CPU 埋め込み・計画エンジン）/ OSRM / React + nginx フロント**。
+構成は compose の 6 サービス：**vLLM（GPU）/ PostgreSQL / FastAPI バックエンド（CPU 埋め込み・計画エンジン）/ OSRM（車・徒歩の 2 つ）/ React + nginx フロント**。
 設計の全体は `docs/21_stage2_design.md`、実地実験の設計は `docs/superpowers/specs/`、変更の記録は `CHANGELOG.md`。
 
 ---
@@ -75,7 +75,7 @@ make up
 | `make validate` | `chokai_knowledge/data` をスキーマと参照で検証（鮮度の警告つき） |
 | `make eval RUN=<名前>` | 46問 E2E 評価（ホストの `backend/.venv`、vLLM はコンテナのものを使う） |
 | `make index` | ナレッジ更新後に検索インデックスを GPU で作り直す（vLLM を一時停止→数分で構築→再開。CPU だと約20分）。`FORCE=1` で強制再構築 |
-| `make osrm-build` | ルート検索用に東北の道路網（OSM）を取得し OSRM で前処理する（`data/osrm/`。済んだ段は飛ばす。`FORCE=1` でやり直し） |
+| `make osrm-build` | ルート検索用に東北の道路網（OSM）を取得し OSRM で前処理する（`data/osrm/`。`PROFILE=car\|foot\|all`、既定 all。済んだ段は飛ばす。`FORCE=1` で選んだ手段をやり直し） |
 | `make db-shell` | postgres に psql で入る |
 | `make export-experiment` | 実験の記録を CSV に書き出す（`./export/<日時>/`。`SINCE=`・`UNTIL=`・`IDS=`・`WITH_NAMES=1`） |
 | `make db-backup` / `db-restore FILE=` / `db-reset` / `day-end` | バックアップ・復元・実験前の初期化・日末（バックアップ → 書き出し） |
@@ -88,12 +88,14 @@ make up
 
 ```bash
 # 一度だけ: 東北の pbf（Geofabrik、約300MB）を取得し、extract → partition → customize
-make osrm-build
+make osrm-build                  # 車と徒歩の両方（PROFILE=car / PROFILE=foot で片方だけ）
 # 起動（make up でも一緒に上がる）と疎通確認
-docker compose up -d osrm
-make doctor          # 「osrm (/nearest …)」の行が OK
+docker compose up -d osrm osrm-foot
+make doctor          # 「osrm (/nearest …)」「osrm-foot (/nearest …)」の行が OK
 ```
 
+- 徒歩は `osrm-foot` サービス（`127.0.0.1:5001`、`/data/foot/tohoku-latest.osrm`）。同じ pbf を `foot.lua` で前処理し、`data/osrm/foot/` に置きます（pbf はハードリンク、だめならコピー）。
+  `make osrm-build PROFILE=foot` で徒歩だけ作れます。徒歩が無くても backend は起動します（徒歩の線が出ないだけ）。
 - 前処理の出力は `data/osrm/`（バインドマウント、`.gitignore` 済み）。済んだ段は飛ばすので再実行は一瞬です。
   地図データを新しくするときは `make osrm-build FORCE=1`（pbf から取り直す）。
 - `make osrm-build` より前に `make up` すると `osrm` が再起動を繰り返し、`up --wait` が失敗します。先に前処理を済ませてください。
@@ -105,10 +107,11 @@ make doctor          # 「osrm (/nearest …)」の行が OK
   | 最大メモリ（前処理） | extract 約2.1GiB（`docker stats` の1〜2秒ごとの標本）、OSRM 自己申告 2.34GB。partition 1.7GB、customize 1.4GB |
   | 常駐メモリ（`osrm-routed`） | 起動直後 約0.8GiB |
   | ディスク | `data/osrm/` 計 1.5GB（pbf 296MB を含む） |
+  | 徒歩（`PROFILE=foot`、2026-10-20、pbf は取得済み） | 所要時間 約1分4秒（extract・partition・customize の合計）。最大メモリ 約3.0GiB（`docker stats` の1秒ごとの標本。OSRM 自己申告は customize で 1.43GB）。ディスク `data/osrm/foot/` 1.8GB（pbf のハードリンクを含む）。常駐メモリ（`osrm-foot`）起動直後 約0.9GiB |
 
 - ホストから公開ポート（127.0.0.1:5000）に届かない環境があるため、疎通は compose のネットワークから確かめます:
-  `docker run --rm --network chokai-agent_default curlimages/curl:8.10.1 -s 'http://osrm:5000/route/v1/driving/139.9,39.1;139.95,39.15?overview=false'` → `"code":"Ok"`。
-- backend は `OSRM_BASE_URL`（compose では `http://osrm:5000`）・`OSRM_TIMEOUT_S`（既定5秒）・`OSRM_ENABLED`（既定 true）で設定します。
+  `docker run --rm --network chokai-agent_default curlimages/curl:8.10.1 -s 'http://osrm:5000/route/v1/driving/139.9,39.1;139.95,39.15?overview=false'` → `"code":"Ok"`（徒歩は `http://osrm-foot:5000/route/v1/foot/…`）。
+- backend は `OSRM_BASE_URL`（compose では `http://osrm:5000`）・`OSRM_FOOT_BASE_URL`（徒歩。`http://osrm-foot:5000`）・`OSRM_TIMEOUT_S`（既定5秒）・`OSRM_ENABLED`（既定 true）で設定します。
 
 ## 配備のチェックリスト（実地実験）
 
@@ -188,7 +191,7 @@ server { listen 80; server_name example.jp; return 301 https://$host$request_uri
 `frontend/nginx.conf` の `/chat` と同じ設定一式。外側で短い `proxy_read_timeout` を入れると長い生成が切れる。
 
 3. **現在地（「現在地から」）は安全な origin（HTTPS か localhost）でしか取れない**。HTTP で開くと地図のタップに切り替わる
-4. **`make osrm-build` を `make up` より先に**済ませる（前処理の無いまま `osrm` を起動すると再起動を繰り返し、`up --wait` が失敗する）
+4. **`make osrm-build` を `make up` より先に**済ませる（前処理の無いまま `osrm`／`osrm-foot` を起動すると再起動を繰り返し、`up --wait` が失敗する）
 5. **`data/osrm/` の所有者**を make を動かす利用者にしておく（`make osrm-build` のコンテナはその uid・gid で書く。
    Makefile の `DOCKER_UID`／`DOCKER_GID`）。先に `make up` すると docker がバインドマウントのために `data/osrm/` を root で
    作り、前処理が書けなくなる。そのときは `sudo chown -R $(id -u):$(id -g) data/osrm`

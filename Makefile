@@ -20,6 +20,7 @@ export DOCKER_GID := $(shell id -g)
 # ルート検索（OSRM。計画5）。前処理済みのグラフは data/osrm/（.gitignore 済み）に置き、compose がバインドする
 OSRM_IMAGE := ghcr.io/project-osrm/osrm-backend:v5.27.1
 OSRM_DIR := data/osrm
+OSRM_FOOT_DIR := $(OSRM_DIR)/foot
 OSRM_PBF_URL := https://download.geofabrik.de/asia/japan/tohoku-latest.osm.pbf
 OSRM_RUN := docker run --rm --user $(DOCKER_UID):$(DOCKER_GID) -v $(CURDIR)/$(OSRM_DIR):/data $(OSRM_IMAGE)
 # docker の一時ネットワークから compose のサービス名で叩く（ホストから公開ポートに届かない環境があるため）
@@ -125,6 +126,11 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 			'http://osrm:5000/nearest/v1/driving/139.9,39.1' 2>/dev/null | grep -q '"code":"Ok"'; then echo "OK"; \
 		elif [ ! -f $(OSRM_DIR)/tohoku-latest.osrm.mldgr ]; then echo "WARN 未構築（make osrm-build。ルートは任意機能）"; \
 		else echo "WARN 未起動（docker compose up -d osrm。ルートは任意機能）"; fi
+	@printf '  %-52s ' "osrm-foot (/nearest、compose ネットワークから)"; \
+		if docker run --rm --network chokai-agent_default $(CURL_IMAGE) -fsS --max-time 5 \
+			'http://osrm-foot:5000/nearest/v1/foot/139.9,39.1' 2>/dev/null | grep -q '"code":"Ok"'; then echo "OK"; \
+		elif [ ! -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.mldgr ]; then echo "WARN 未構築（make osrm-build PROFILE=foot）"; \
+		else echo "WARN 未起動（docker compose up -d osrm-foot。ルートは任意機能）"; fi
 # PROD=1 のときだけ公開用の設定を診断する（設計書 2026-10-18 配備 §4）
 	@$(if $(PROD),\
 		printf '  %-52s ' "COOKIE_SECURE (backend の環境変数)"; \
@@ -142,22 +148,38 @@ doctor: ## 起動に必要な前提を1つずつ診断する
 		:)
 	@echo "==> 診断おわり（NG が無ければ make up）"
 
-osrm-build: ## ルート検索用に東北の道路網を取得・前処理する（data/osrm/。済んだ段は飛ばす。FORCE=1 で全部やり直す）
+osrm-build: ## ルート検索用に東北の道路網を取得・前処理する（data/osrm/。PROFILE=car|foot|all（既定 all）。済んだ段は飛ばす。FORCE=1 で選んだ手段をやり直す）
+	@case "$(or $(PROFILE),all)" in car|foot|all) ;; *) echo "PROFILE= は car / foot / all"; exit 1;; esac
 	@mkdir -p $(OSRM_DIR)
-	@if [ -n "$(FORCE)" ]; then echo "==> FORCE=1: pbf と前処理の出力を消す"; rm -f $(OSRM_DIR)/tohoku-latest.*; fi
+	@# FORCE=1 は選んだ手段の出力だけ消す（車は pbf も消して取り直す。徒歩の pbf は車のものへのリンク／コピー）
+	@if [ -n "$(FORCE)" ]; then \
+		case "$(or $(PROFILE),all)" in car|all) echo "==> FORCE=1: 車の pbf と前処理の出力を消す"; rm -f $(OSRM_DIR)/tohoku-latest.*;; esac; \
+		case "$(or $(PROFILE),all)" in foot|all) echo "==> FORCE=1: 徒歩の前処理の出力を消す"; rm -rf $(OSRM_FOOT_DIR);; esac; fi
 	@# 取得途中は .part に書き、終わってから名前を変える（中断しても curl -C - で続きから取れる）
 	@if [ -f $(OSRM_DIR)/tohoku-latest.osm.pbf ]; then echo "==> pbf 取得済み（飛ばす）"; \
 	else echo "==> pbf の取得（$(OSRM_PBF_URL)）"; \
 		curl -fL -C - -o $(OSRM_DIR)/tohoku-latest.osm.pbf.part $(OSRM_PBF_URL) || exit 1; \
 		mv $(OSRM_DIR)/tohoku-latest.osm.pbf.part $(OSRM_DIR)/tohoku-latest.osm.pbf; fi
-	@if [ -f $(OSRM_DIR)/tohoku-latest.osrm.ebg ] && [ -f $(OSRM_DIR)/tohoku-latest.osrm.fileIndex ]; then echo "==> extract 済み（飛ばす）"; \
-	else echo "==> osrm-extract（車）"; $(OSRM_RUN) osrm-extract -p /opt/car.lua /data/tohoku-latest.osm.pbf || exit 1; fi
-	@if [ -f $(OSRM_DIR)/tohoku-latest.osrm.partition ] && [ -f $(OSRM_DIR)/tohoku-latest.osrm.cells ]; then echo "==> partition 済み（飛ばす）"; \
-	else echo "==> osrm-partition"; $(OSRM_RUN) osrm-partition /data/tohoku-latest.osrm || exit 1; fi
-	@if [ -f $(OSRM_DIR)/tohoku-latest.osrm.mldgr ] && [ -f $(OSRM_DIR)/tohoku-latest.osrm.cell_metrics ]; then echo "==> customize 済み（飛ばす）"; \
-	else echo "==> osrm-customize"; $(OSRM_RUN) osrm-customize /data/tohoku-latest.osrm || exit 1; fi
-	@du -sh $(OSRM_DIR)
-	@echo "==> 完了。docker compose up -d osrm で起動する（make doctor で疎通を確認）"
+	@case "$(or $(PROFILE),all)" in car|all) \
+	if [ -f $(OSRM_DIR)/tohoku-latest.osrm.ebg ] && [ -f $(OSRM_DIR)/tohoku-latest.osrm.fileIndex ]; then echo "==> extract 済み（車、飛ばす）"; \
+	else echo "==> osrm-extract（車）"; $(OSRM_RUN) osrm-extract -p /opt/car.lua /data/tohoku-latest.osm.pbf || exit 1; fi; \
+	if [ -f $(OSRM_DIR)/tohoku-latest.osrm.partition ] && [ -f $(OSRM_DIR)/tohoku-latest.osrm.cells ]; then echo "==> partition 済み（車、飛ばす）"; \
+	else echo "==> osrm-partition（車）"; $(OSRM_RUN) osrm-partition /data/tohoku-latest.osrm || exit 1; fi; \
+	if [ -f $(OSRM_DIR)/tohoku-latest.osrm.mldgr ] && [ -f $(OSRM_DIR)/tohoku-latest.osrm.cell_metrics ]; then echo "==> customize 済み（車、飛ばす）"; \
+	else echo "==> osrm-customize（車）"; $(OSRM_RUN) osrm-customize /data/tohoku-latest.osrm || exit 1; fi;; esac
+	@case "$(or $(PROFILE),all)" in foot|all) \
+	mkdir -p $(OSRM_FOOT_DIR); \
+	if [ ! -f $(OSRM_FOOT_DIR)/tohoku-latest.osm.pbf ]; then echo "==> 徒歩用に pbf を置く（ハードリンク、だめならコピー）"; \
+		ln -f $(OSRM_DIR)/tohoku-latest.osm.pbf $(OSRM_FOOT_DIR)/tohoku-latest.osm.pbf 2>/dev/null \
+		|| cp $(OSRM_DIR)/tohoku-latest.osm.pbf $(OSRM_FOOT_DIR)/tohoku-latest.osm.pbf || exit 1; fi; \
+	if [ -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.ebg ] && [ -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.fileIndex ]; then echo "==> extract 済み（徒歩、飛ばす）"; \
+	else echo "==> osrm-extract（徒歩）"; $(OSRM_RUN) osrm-extract -p /opt/foot.lua /data/foot/tohoku-latest.osm.pbf || exit 1; fi; \
+	if [ -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.partition ] && [ -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.cells ]; then echo "==> partition 済み（徒歩、飛ばす）"; \
+	else echo "==> osrm-partition（徒歩）"; $(OSRM_RUN) osrm-partition /data/foot/tohoku-latest.osrm || exit 1; fi; \
+	if [ -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.mldgr ] && [ -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.cell_metrics ]; then echo "==> customize 済み（徒歩、飛ばす）"; \
+	else echo "==> osrm-customize（徒歩）"; $(OSRM_RUN) osrm-customize /data/foot/tohoku-latest.osrm || exit 1; fi;; esac
+	@du -sh $(OSRM_DIR) $(OSRM_FOOT_DIR) 2>/dev/null || du -sh $(OSRM_DIR)
+	@echo "==> 完了。docker compose up -d osrm osrm-foot で起動する（make doctor で疎通を確認）"
 
 db-shell: ## postgres に psql で入る
 	@case "$(DB)" in ""|*[!a-zA-Z0-9_]*) echo "DB= は英数字と _ だけ"; exit 1;; esac
