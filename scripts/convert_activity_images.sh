@@ -18,12 +18,12 @@ for png in sorted(src.glob("ACT-*.png")):
     aid = png.stem
     im = Image.open(png).convert("RGB")
     w, h = im.size
-    if w > 1280:
-        im = im.resize((1280, round(h * 1280 / w)), Image.LANCZOS)
+    if w > 1120:
+        im = im.resize((1120, round(h * 1120 / w)), Image.LANCZOS)
     q = 82
     while True:
         im.save(dst / f"{aid}.jpg", "JPEG", quality=q, optimize=True, progressive=True)
-        if (dst / f"{aid}.jpg").stat().st_size <= 300_000 or q <= 60:
+        if (dst / f"{aid}.jpg").stat().st_size <= 250_000 or q <= 60:
             break
         q -= 6
     m = manifest_in.get(aid, {})
@@ -31,5 +31,6 @@ for png in sorted(src.glob("ACT-*.png")):
                 "prompt": m.get("prompt", ""), "bytes": (dst / f"{aid}.jpg").stat().st_size, "quality": q}
 json.dump(out, open(dst / "manifest.json", "w"), ensure_ascii=False, indent=1)
 total = sum(v["bytes"] for v in out.values())
-print(f"{len(out)} images, total {total/1e6:.1f} MB, max {max(v['bytes'] for v in out.values())/1e3:.0f} KB")
+biggest = max(v["bytes"] for v in out.values()) if out else 0
+print(f"{len(out)} images, total {total/1e6:.1f} MB, max {biggest/1e3:.0f} KB")
 PY'

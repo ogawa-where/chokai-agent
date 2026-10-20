@@ -758,22 +758,25 @@ export function PlanSummaryCard({
       aria-label={t("plan.summary")}
       data-testid="plan-summary"
     >
-      {image && (
-        <img
-          src={image.url}
-          alt={image.alt}
-          width={64}
-          height={48}
-          loading="lazy"
-          className="float-left mr-2 mb-1 rounded-lg object-cover"
-        />
-      )}
-      <p className="text-foreground" style={{ fontSize: "14px" }}>
-        {dateLabel(plan) ?? t("plan.title")}
-        {plan.area?.name && (
-          <span className="text-muted-foreground ml-2">{plan.area.name}</span>
+      {/* サムネイルは見出しの右端（行程の一覧を右に押さない。実機 2026-10-21） */}
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-foreground" style={{ fontSize: "14px" }}>
+          {dateLabel(plan) ?? t("plan.title")}
+          {plan.area?.name && (
+            <span className="text-muted-foreground ml-2">{plan.area.name}</span>
+          )}
+        </p>
+        {image && (
+          <img
+            src={image.url}
+            alt={image.alt}
+            width={64}
+            height={48}
+            loading="lazy"
+            className="shrink-0 rounded-lg object-cover"
+          />
         )}
-      </p>
+      </div>
       <ul className="mt-2 flex flex-col gap-1">
         {groups.map((g) => (
           <li

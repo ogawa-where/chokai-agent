@@ -112,6 +112,7 @@ export function PlanItinerary({
                           onFocusCard?.(s.no);
                         }}
                       >
+                        {/* サムネイルは右端（番号と本文の位置を画像の無いカードと揃える。実機 2026-10-21） */}
                         {image && (
                           <img
                             src={image.url}
@@ -119,7 +120,7 @@ export function PlanItinerary({
                             width={64}
                             height={48}
                             loading="lazy"
-                            className="float-left mr-2 rounded-lg object-cover"
+                            className="float-right ml-2 rounded-lg object-cover"
                           />
                         )}
                         <span className="block overflow-hidden">
