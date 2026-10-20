@@ -87,7 +87,7 @@ export function BottomSheet({
         aria-modal="true"
         aria-labelledby={id}
         tabIndex={-1}
-        className="w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-background p-5 pb-8 shadow-xl"
+        className="w-full max-w-[32rem] max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-background p-5 pb-8 shadow-xl"
       >
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
         <div className="mb-3 flex items-center justify-between">

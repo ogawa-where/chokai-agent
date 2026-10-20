@@ -125,6 +125,11 @@ function ActivityDetails({
     <div>
       <p className="text-muted-foreground text-sm">{meta.join(` ${t("sep")} `)}</p>
       {slot.reason && <p className="text-body text-sm mt-2">{slot.reason.text}</p>}
+      {slot.verdict === "check" && (
+        <p className="text-body text-sm mt-2" data-testid="plan-verdict-detail">
+          {t("plan.verdict_check")}：{t("plan.verdict_check_title")}
+        </p>
+      )}
       <div>
         <NoticeList notices={slot.notices} label={t("plan.notices")} />
 
