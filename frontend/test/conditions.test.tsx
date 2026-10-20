@@ -1,5 +1,5 @@
 // 設計書 2026-10-20 計画11：シートの編集・確定・取消と API 操作を確認する。
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ConditionChips } from "../src/app/components/ConditionChips";
 import { Calendar } from "../src/app/components/Calendar";
@@ -375,7 +375,11 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
   finish({ ...plan, change_note: "車なしにしました" });
   const note = await screen.findByTestId("chat-plan-note");
   expect(note).toHaveTextContent("車なしにしました");
-  expect(screen.queryByTestId("chat-plan-busy")).toBeNull();
+  // 出した表示は最短 0.5 秒残してから消す
+  expect(screen.getByTestId("chat-plan-busy")).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByTestId("chat-plan-busy")).toBeNull(), {
+    timeout: 1500,
+  });
   // 更新の行だけを、見えていなければ最小限（nearest）送る。上下の余白はヘッダーと入力欄のぶん。
   expect(scrolled).toHaveBeenCalledTimes(1);
   expect(scrolled.mock.instances[0]).toBe(note);

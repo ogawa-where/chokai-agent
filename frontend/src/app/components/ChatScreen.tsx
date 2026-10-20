@@ -448,13 +448,29 @@ export function ChatScreen({
   };
   // 組み直しは普段 0.2 秒ほどで終わる（実機 2026-10-20）。すぐ出すと一瞬のちらつきになるので、
   // 0.3 秒を超えて待つときだけ「組み直しています…」を出す。
+  // 出したあとは最短 0.5 秒は残す（0.3〜0.5 秒の組み直しで 0.1 秒だけ出るのもちらつき）。
   const [showRebuilding, setShowRebuilding] = useState(false);
+  const rebuildShownAtRef = useRef(0);
   useEffect(() => {
-    if (!planner.busy) {
+    if (planner.busy) {
+      const id = window.setTimeout(() => {
+        rebuildShownAtRef.current = Date.now();
+        setShowRebuilding(true);
+      }, 300);
+      return () => window.clearTimeout(id);
+    }
+    const hide = () => {
+      rebuildShownAtRef.current = 0;
       setShowRebuilding(false);
+    };
+    const remaining = rebuildShownAtRef.current
+      ? 500 - (Date.now() - rebuildShownAtRef.current)
+      : 0;
+    if (remaining <= 0) {
+      hide();
       return;
     }
-    const id = window.setTimeout(() => setShowRebuilding(true), 300);
+    const id = window.setTimeout(hide, remaining);
     return () => window.clearTimeout(id);
   }, [planner.busy]);
   // 更新の行が固定ヘッダーの下や画面の外に出ないように、足した直後だけ最小限だけ送る
@@ -920,9 +936,9 @@ export function ChatScreen({
                           style={{
                             fontSize: "12px",
                             lineHeight: 1.6,
-                            // 上は固定ヘッダー、下は重なる入力欄のぶん手前で止める。
+                            // 上は固定ヘッダー、下は重なる入力欄と「↓」のボタン（入力欄の上 48px・高さ 40px）のぶん手前で止める。
                             scrollMarginTop: `${TOP_OFFSET}px`,
-                            scrollMarginBottom: `${composerInset}px`,
+                            scrollMarginBottom: `${composerInset + 56}px`,
                           }}
                         >
                           {m.text.replace(/^[（(]|[）)]$/g, "")}
