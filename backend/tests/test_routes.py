@@ -398,7 +398,8 @@ def test_post_route_happy_path_uses_only_the_snapshot_points_and_records_origin(
     assert ev.conversation_id == conv_id
     assert ev.data == {"snapshot_id": snap_id, "origin": {"lat": ORIGIN.lat, "lon": ORIGIN.lon},
                           "origin_mode": None, "origin_ref": None,
-                          "legs": 3, "error": None, "error_code": None}
+                          "legs": 3, "error": None, "error_code": None,
+                          "profile": "driving", "trigger": "user"}
 
 
 def test_post_route_without_origin_records_none(api, mrepos, osrm_calls):
@@ -735,3 +736,116 @@ def test_post_route_disabled_and_non_ok_plan_have_codes(api, mrepos, osrm_calls)
     snap = _run(mrepos.add_snapshot(conv.id, {"slots": "壊れた"}, {}, None, "chat", None))
     out = api.post("/route", json={"conversation_id": conv.id, "snapshot_id": snap.id}).json()
     assert out["error"] == UNROUTABLE and out["error_code"] == "unroutable"
+
+
+# 設計書 2026-10-20 §3・§4：徒歩・長距離の注記・自動要求の記録。
+def test_road_profiles_defaults_and_validation():
+    req = RouteRequest(conversation_id=1, snapshot_id=2)
+    assert req.profile == "driving" and req.trigger == "user"
+    assert RoutePayload(legs=[]).warnings == []
+    assert Settings(_env_file=None).osrm_foot_base_url == "http://localhost:5001"
+    for extra in ({"profile": "bike"}, {"trigger": "timer"}):
+        with pytest.raises(ValueError):
+            RouteRequest(conversation_id=1, snapshot_id=2, **extra)
+
+
+@pytest.mark.asyncio
+async def test_road_profiles_foot_url_and_base():
+    seen = []
+    transport = httpx.MockTransport(lambda r: (seen.append(r.url), httpx.Response(200, json=OK))[1])
+    settings = _settings(osrm_foot_base_url="http://foot:5001/")
+    assert await osrm_client.route([MOTOTAKI, HOKODATE], settings, profile="foot", transport=transport)
+    assert str(seen[0]).startswith("http://foot:5001/route/v1/foot/")
+    assert osrm_client.route_url("http://foot/", [MOTOTAKI, HOKODATE], profile="foot").startswith(
+        "http://foot/route/v1/foot/")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("profile", ["driving", "foot"])
+@pytest.mark.parametrize("distance", [8000, 8001])
+async def test_road_profiles_warning_boundary(monkeypatch, profile, distance):
+    monkeypatch.setattr(routes, "haversine_m", lambda *a: distance)
+    out = await routes.build_route(_three_stops(), None, _settings(), profile=profile,
+                                  transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
+    assert len(out.legs) == 2 and all(leg.profile == profile for leg in out.legs)
+    assert out.warnings == (["walk_long"] if profile == "foot" and distance > 8000 else [])
+
+
+@pytest.mark.asyncio
+async def test_road_profiles_snapshot_events_and_dedup(monkeypatch):
+    repos = MemoryRepos()
+    user = await repos.create_user("road-profile", "テスト", "ja")
+    conv = await repos.create_conversation(user.id, "テスト")
+    snap = await repos.add_snapshot(conv.id, _three_stops().model_dump(mode="json"), {}, None, "chat", None)
+    conv_id, snap_id = conv.id, snap.id
+    real = routes.build_route
+
+    async def mocked(payload, origin, settings, **kwargs):
+        return await real(payload, origin, settings, **kwargs,
+                          transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
+
+    monkeypatch.setattr(routes, "build_route", mocked)
+    async def call(profile="foot", trigger="auto", origin=None, snapshot_id=snap_id, conversation_id=conv_id):
+        return await routes.route_for_snapshot(repos, user, conversation_id, snapshot_id, origin, _settings(),
+                                               profile=profile, trigger=trigger)
+
+    out = await call()
+    assert all(leg.profile == "foot" for leg in out.legs)
+    await call()
+    assert len(repos._events) == 1
+    assert repos._events[0].data["profile"] == "foot"
+    assert repos._events[0].data["trigger"] == "auto"
+    await call(profile="driving")
+    await call(trigger="user")
+    await call(trigger="user")
+    await call(origin=ORIGIN)
+    await call(origin=ORIGIN)
+    other = await repos.create_conversation(user.id, "別の会話")
+    other_snap = await repos.add_snapshot(other.id, _three_stops().model_dump(mode="json"), {}, None, "chat", None)
+    await call(snapshot_id=other_snap.id, conversation_id=other.id)
+    assert len(repos._events) == 7
+
+
+def test_road_profiles_post_route(api, mrepos, monkeypatch):
+    async def mocked(*args, **kwargs):
+        assert kwargs["profile"] == "foot" and kwargs["trigger"] == "auto"
+        return RoutePayload(legs=[], warnings=["walk_long"])
+
+    monkeypatch.setattr(routes, "route_for_snapshot", mocked)
+    _login(api)
+    res = api.post("/route", json={"conversation_id": 1, "snapshot_id": 1,
+                                   "profile": "foot", "trigger": "auto"})
+    assert res.status_code == 200 and res.json()["warnings"] == ["walk_long"]
+
+
+@pytest.mark.asyncio
+async def test_road_profiles_default_snapshot_and_user_then_auto(monkeypatch):
+    repos = MemoryRepos()
+    user = await repos.create_user("road-default", "テスト", "en")
+    conv = await repos.create_conversation(user.id, "テスト")
+    snap = await repos.add_snapshot(conv.id, _three_stops().model_dump(mode="json"), {}, None, "chat", None)
+    real = routes.build_route
+
+    async def mocked(payload, origin, settings, **kwargs):
+        return await real(payload, origin, settings, **kwargs,
+                          transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
+
+    monkeypatch.setattr(routes, "build_route", mocked)
+    args = (repos, user, conv.id, snap.id, None, _settings())
+    out = await routes.route_for_snapshot(*args)
+    assert all(leg.profile == "driving" for leg in out.legs) and out.warnings == []
+    assert repos._events[0].data["profile"] == "driving" and repos._events[0].data["trigger"] == "user"
+    await routes.route_for_snapshot(*args, trigger="auto")
+    await routes.route_for_snapshot(*args, trigger="auto")
+    assert len(repos._events) == 2
+    snap2 = await repos.add_snapshot(conv.id, _three_stops().model_dump(mode="json"), {}, None, "chat", None)
+    await routes.route_for_snapshot(repos, user, conv.id, snap2.id, None, _settings(), trigger="auto")
+    assert len(repos._events) == 3
+
+
+def test_road_profiles_warning_translations():
+    from app.usecases.i18n import t
+
+    assert routes.WALK_LONG_M == 8000
+    assert t("route.walk_long", "ja") == "徒歩では遠い区間があります（車の利用を想定した行程です）"
+    assert t("route.walk_long", "en") == "Some legs are long on foot; this plan assumes a car."

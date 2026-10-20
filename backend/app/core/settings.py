@@ -132,6 +132,8 @@ class Settings(BaseSettings):
     # --- ルート検索（OSRM。計画5・設計書 §6 (E)。crud 層が使う。ルートは表示だけで計画には使わない） ---
     # ホストから使う既定は compose の公開ポート 5000。compose 内の backend は OSRM_BASE_URL で osrm:5000 に向ける
     osrm_base_url: str = "http://localhost:5000"
+    # 設計書 2026-10-20 §3：徒歩は別の OSRM サービスを使う。
+    osrm_foot_base_url: str = "http://localhost:5001"
     osrm_timeout_s: float = 5.0
     # False にすると問い合わせず「ルートは出せない」として扱う（OSRM を立てない開発・評価用）
     osrm_enabled: bool = True

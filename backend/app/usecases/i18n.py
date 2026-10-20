@@ -584,6 +584,9 @@ T: dict[str, dict[str, str]] = {
         "conv.new_title": ("新しい相談", "New conversation"),
         "saved.title": ("{label} {name}", "{label} · {name}"),
         # --- 道順（routes。error_code ごと） ---
+        # 設計書 2026-10-20 §4：徒歩の長距離の注記。
+        "route.walk_long": ("徒歩では遠い区間があります（車の利用を想定した行程です）",
+                            "Some legs are long on foot; this plan assumes a car."),
         "route.partial": ("一部の区間の経路を取得できませんでした", "Some route sections could not be retrieved"),
         "route.failed": ("経路を取得できませんでした", "The route could not be retrieved"),
         "route.origin_far": ("出発点が道路から離れすぎています。道路の近くを選んでください",

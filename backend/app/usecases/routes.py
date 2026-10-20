@@ -19,7 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import ValidationError
 
@@ -34,6 +34,8 @@ from app.usecases.i18n import t
 logger = logging.getLogger(__name__)
 
 SAME_PLACE_M = 100
+# 設計書 2026-10-20 §4：直線で 8 km を超える徒歩の区間に注記する。
+WALK_LONG_M = 8000
 # error の文は error_code ごとに辞書（route.<code>。ja/en）。下の定数は日本語（既存の呼び出し・テスト用）
 PARTIAL_ERROR = t("route.partial")
 FAILED_ERROR = t("route.failed")  # 1区間も取れなかった（最終レビュー Minor #1）
@@ -76,6 +78,7 @@ async def build_route(
     origin: LatLon | None,
     settings: Any,
     *,
+    profile: Literal["driving", "foot"] = "driving",
     transport: Any = None,
     lang: str = "ja",
 ) -> RoutePayload:
@@ -99,31 +102,40 @@ async def build_route(
         (a, b) for a, b in zip(seq, seq[1:])
         if haversine_m(a[1], a[2], b[1], b[2]) >= SAME_PLACE_M  # 同じ場所（丸池様とサケ採捕場など）は線を引かない
     ]
-    results = await asyncio.gather(*(_fetch_leg(a, b, settings, transport) for a, b in pairs))
+    results = await asyncio.gather(*(_fetch_leg(a, b, settings, transport, profile) for a, b in pairs))
+
+    warnings = ["walk_long"] if profile == "foot" and any(
+        haversine_m(a[1], a[2], b[1], b[2]) > WALK_LONG_M for a, b in pairs
+    ) else []
+
+    def finish(result: RoutePayload) -> RoutePayload:
+        result.warnings = warnings
+        return result
 
     legs = [leg for leg, _ in results if leg is not None]
     outcomes = [why for _, why in results]
     if "origin_far" in outcomes:
-        return _err([], origin, "origin_far", lang)
+        return finish(_err([], origin, "origin_far", lang))
     if "stop_far" in outcomes:
-        return _err(legs, origin, "stop_far", lang)
+        return finish(_err(legs, origin, "stop_far", lang))
     if all(why == "ok" for why in outcomes):
-        return RoutePayload(legs=legs, origin=origin)
+        return finish(RoutePayload(legs=legs, origin=origin))
     if legs:
-        return _err(legs, origin, "partial", lang)
+        return finish(_err(legs, origin, "partial", lang))
     if all(why == "not_ok" for why in outcomes):
-        return _err([], origin, "unroutable", lang)
-    return _err([], origin, "failed", lang)
+        return finish(_err([], origin, "unroutable", lang))
+    return finish(_err([], origin, "failed", lang))
 
 
 async def _fetch_leg(
-    a: tuple[int, float, float], b: tuple[int, float, float], settings: Any, transport: Any
+    a: tuple[int, float, float], b: tuple[int, float, float], settings: Any, transport: Any,
+    profile: Literal["driving", "foot"] = "driving",
 ) -> tuple[RouteLeg | None, str]:
     """1区間を問い合わせ、(区間, 結果) を返す。結果は ok・not_ok・failed・origin_far・stop_far（§6.2）。"""
     (a_no, a_lat, a_lon), (b_no, b_lat, b_lon) = a, b
     try:
         body, why = await osrm_client.route_with_reason(
-            [(a_lat, a_lon), (b_lat, b_lon)], settings=settings, transport=transport
+            [(a_lat, a_lon), (b_lat, b_lon)], settings=settings, profile=profile, transport=transport
         )
         if body is None:
             return None, "not_ok" if why == "not_ok" else "failed"
@@ -134,15 +146,16 @@ async def _fetch_leg(
         if (a_no != 0 and d_from > STOP_SNAP_MAX_M) or d_to > STOP_SNAP_MAX_M:
             logger.info("route leg %s->%s stop far from the road (%.0f m, %.0f m)", a_no, b_no, d_from, d_to)
             return None, "stop_far"
-        return _leg(a_no, b_no, body), "ok"
+        return _leg(a_no, b_no, body, profile=profile), "ok"
     except Exception as e:  # noqa: BLE001  応答の形が想定外でもプランは止めない
         logger.warning("route leg %s->%s failed: %s", a_no, b_no, e)
         return None, "failed"
 
 
-def _leg(from_no: int, to_no: int, body: dict) -> RouteLeg:
+def _leg(from_no: int, to_no: int, body: dict, *, profile: Literal["driving", "foot"] = "driving") -> RouteLeg:
     r = body["routes"][0]
     return RouteLeg(
+        profile=profile,
         from_no=from_no,
         to_no=to_no,
         geometry=r["geometry"],
@@ -163,6 +176,8 @@ async def route_for_snapshot(
     origin: LatLon | None,
     settings: Any,
     *,
+    profile: Literal["driving", "foot"] = "driving",
+    trigger: Literal["auto", "user"] = "user",
     origin_mode: str | None = None,
     origin_ref: str | None = None,
     lang: str = "ja",
@@ -190,9 +205,13 @@ async def route_for_snapshot(
     elif not getattr(settings, "osrm_enabled", True):
         result = _err([], origin, "disabled", lang)
     else:
-        result = await build_route(payload, origin, settings, lang=lang)
+        # 設計書 2026-10-20 §4：既定の車は既存の呼び出し方を維持する。
+        result = await build_route(payload, origin, settings, lang=lang,
+                                   **({"profile": profile} if profile != "driving" else {}))
     data = {
         "snapshot_id": snap.id,
+        "profile": profile,
+        "trigger": trigger,
         "origin": {"lat": origin.lat, "lon": origin.lon} if origin is not None else None,
         "origin_mode": origin_mode,
         "origin_ref": origin_ref,
@@ -201,7 +220,16 @@ async def route_for_snapshot(
         "error_code": result.error_code,
     }
     try:
-        await repos.add_event(user.id, conv.id, "route", data)
+        # 設計書 2026-10-20 §4：同じ会話の events で自動要求の重複を抑える。
+        duplicate = trigger == "auto" and origin is None and any(
+            e.conversation_id == conv.id and e.kind == "route"
+            and e.data.get("snapshot_id") == snap.id
+            and e.data.get("profile") == profile
+            and e.data.get("trigger") == "auto" and e.data.get("origin") is None
+            for e in await repos.list_events(user.id)
+        )
+        if not duplicate:
+            await repos.add_event(user.id, conv.id, "route", data)
     except Exception as e:  # noqa: BLE001 - 記録の失敗で道順を止めない
         logger.warning("events（route）の書き込みに失敗: %s", e)
     return result

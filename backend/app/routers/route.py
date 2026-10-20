@@ -26,7 +26,8 @@ async def post_route(req: RouteRequest, user: accounts.UserRow = Depends(current
     try:
         return await routes.route_for_snapshot(
             get_repos(), user, req.conversation_id, req.snapshot_id, req.origin, get_settings(),
-            origin_mode=req.origin_mode, origin_ref=req.origin_ref, lang=user.lang)
+            # 設計書 2026-10-20 §4：手段と要求のきっかけを usecases に渡す。
+            profile=req.profile, trigger=req.trigger, origin_mode=req.origin_mode, origin_ref=req.origin_ref, lang=user.lang)
     except (conversations.ConversationNotFound, routes.SnapshotNotFound) as e:
         raise HTTPException(status_code=404, detail=_NOT_FOUND) from e
 
