@@ -2216,15 +2216,18 @@ L2-JA-PREF-002 は **1/3→3/3**。新たな失敗は L2-EN-FIRST-001 の4手目
 - OSRM の徒歩データ（`2512d14`）：`make osrm-build` に `PROFILE=car|foot|all`（既定 all）。徒歩は同じ
   `tohoku-latest.osm.pbf` を `data/osrm/foot/` にハードリンク（だめならコピー）して `foot.lua` で extract・partition・
   customize。済んだ段は飛ばし、`FORCE=1` は選んだ手段だけやり直す。compose に `osrm-foot`（`127.0.0.1:5001`）、
-  backend は `OSRM_FOOT_BASE_URL=http://osrm-foot:5000`、depends_on は `service_started`（落ちていても起動する）。
+  backend は `OSRM_FOOT_BASE_URL=http://osrm-foot:5000` を使うが `osrm-foot` に起動依存せず、徒歩が無くても起動する。
+  既存の `osrm` への起動依存は維持。車だけで使う場合は `make osrm-build PROFILE=car` の後に
+  `docker compose up -d`。未構築の `osrm-foot` は徒歩データを構築するまで再起動を繰り返す。
   `make doctor` に徒歩の疎通の行（WARN 扱い）。完了の案内は選んだ手段のサービスだけを起動するよう出す（Task 4）
 - API（`2fc2bef`）：`POST /route` に `profile: driving|foot`（既定 driving）と `trigger: auto|user`（既定 user）。
   応答の区間に `profile`、全体に `warnings`。徒歩で直線 8,000 m を超える区間の線を返したときだけ `walk_long`
   （ja「徒歩では遠い区間があります（車の利用を想定した行程です）」／en "Some legs are long on foot; this plan assumes a car."）。
   events の `route` に `profile`・`trigger`。同じ会話・snapshot・profile の origin なしの `auto` は1回だけ記録する（docs/04）
-- 画面（`282b87a`・`75da8a0`）：地図を出すと origin なしの `auto` の要求を出し、届いたら直線を道なりの線に替える
-  （届くまでは直線。スマホではプランの「地図」タブを開いたとき）。地図の上に「車｜徒歩」（`aria-pressed`）、既定は条件の
+- 画面（`282b87a`・`75da8a0`）：プランパネルを開くと origin なしの `auto` の要求を出し、届いたら直線を道なりの線に替える
+  （届くまでは直線。スマホでもプランパネルを開いたときに開始し、「地図」タブの表示を待たない）。地図の上に「車｜徒歩」（`aria-pressed`）、既定は条件の
   「車あり」なら車、「車なし」なら徒歩。結果は（snapshot・手段・出発点）ごとに覚え、行き来で再要求しない。
+  origin なしの自動要求は会話・snapshot・手段ごとにパネルを閉じても保持し、同じ会話で別の snapshot を要求すると古い分を破棄する。
   ラベルは「車 約N分」／「徒歩 約N分」（en "approx. N min by car" / "approx. N min on foot"）。出発点つきの結果を
   出しているあいだに切り替えると同じ出発点で引き直す。一部の区間が取れないときは、その区間だけ点線の直線で補う
 
@@ -2237,7 +2240,7 @@ L2-JA-PREF-002 は **1/3→3/3**。新たな失敗は L2-EN-FIRST-001 の4手目
 | 出発点の取得中（現在地・道の駅の候補）に手段を切り替えても操作中のままにしない | Task 3 のレビュー I1。取得が終わったら最新の手段で1回だけ送る（`75da8a0`、テスト3件） |
 | 徒歩の線が1本も出ないときは `walk_long` を出さない | 実機の確認で、`osrm-foot` を止めて徒歩に切り替えると誤りの行と「徒歩では遠い」の2行になった。設計の「直線にもどり 1 行で伝える」と「線を出すが warnings に」に合わせ、線を返した長い区間があるときだけにした（`dde9849`、テスト1件） |
 | 地図の上のラベルが出ない区間がある | 計画5 の規則（画面上で 110px 以上ある区間だけ）のまま。道の駅おおうちからの全体表示では短い区間のラベルは隠れ、全文は地図の下の一覧に出る。不具合として扱わない |
-| 自動の要求は地図を出したときに送る | スマホではチャットのプランの箱に地図が無く、地図タブ（またはパネル）を開いたときに初めて要求する。地図を見ない人の分の OSRM と events を増やさない |
+| 自動の要求はプランパネルを開いたときに送る | スマホでも初期の行程タブを表示した時点で要求する。地図タブを開かなくても OSRM の処理と events の記録が発生する（同一会話・snapshot・手段の自動要求は再利用・記録の重複排除あり） |
 | Task 1 のレビューの軽微2件 | README の表の `PROFILE=car\|foot\|all` は統合時に1本のバックスラッシュになっていたことを確認。完了の案内は `PROFILE` に合わせて `osrm`／`osrm-foot`／両方を出す（Task 4） |
 
 **実測（Task 1、2026-10-20、pbf は取得済み）**

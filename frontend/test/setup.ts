@@ -7,8 +7,10 @@ import { afterEach } from "vitest";
 
 import { setCurrentLang } from "../src/app/lib/i18n";
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  const { clearAutomaticRouteCache } = await import("../src/app/lib/useRouteSearch");
+  clearAutomaticRouteCache();
   // 画面の言語（lib/i18n のモジュールの状態）をテストごとに日本語へ戻す。
   setCurrentLang("ja");
 });
