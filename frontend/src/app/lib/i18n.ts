@@ -229,6 +229,7 @@ const DICT = {
   "chat.show_plan": { ja: "プランを表示", en: "Show plan" },
   "chat.my_plans": { ja: "マイプラン", en: "My plans" },
   "chat.thinking": { ja: "考えています…", en: "Thinking…" },
+  "chat.rebuilding": { ja: "プランを組み直しています…", en: "Rebuilding the plan…" },
   "chat.scroll_bottom": { ja: "最下部へ移動", en: "Scroll to bottom" },
   "chat.disclaimer": {
     ja: "この回答はナレッジベースに基づく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。",

@@ -36,9 +36,9 @@ export function PlanItinerary({
   const [noticesOpen, setNoticesOpen] = useState(false);
   const slot =
     selected === null ? undefined : plan.slots.find((s) => s.activity_id === selected);
-  const stop =
-    plan.day_checks.some((n) => n.level === "stop") ||
-    plan.excluded.some((x) => x.reason.level === "stop");
+  // 赤にするのは当日の注意の中止だけ。入れなかった体験は中止の規則で外れるのが普通なので、
+  // そちらを含めるとほぼ毎回赤くなり、印にならない（実機の確認 2026-10-20）。
+  const stop = plan.day_checks.some((n) => n.level === "stop");
   const count = plan.day_checks.length + plan.excluded.length;
   return (
     <>

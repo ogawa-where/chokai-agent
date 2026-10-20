@@ -443,8 +443,23 @@ export function ChatScreen({
   const appendPlanNote = (changeNote: string) => {
     const text = planUpdateNote(changeNote);
     if (text === null) return; // 変化の文が空ならサーバも保存しない
+    revealNoteRef.current = true;
     setMessages((m) => [...m, { role: "user", text, note: true }]);
   };
+  // 更新の行が固定ヘッダーの下や画面の外に出ないように、足した直後だけ最小限だけ送る
+  // （見えていれば動かさない。実機の確認 2026-10-20）。
+  const revealNoteRef = useRef(false);
+  useEffect(() => {
+    if (!revealNoteRef.current) return;
+    revealNoteRef.current = false;
+    const notes = scrollContainerRef.current?.querySelectorAll<HTMLElement>(
+      '[data-testid="chat-plan-note"]',
+    );
+    notes?.[notes.length - 1]?.scrollIntoView({
+      behavior: resolveScrollBehavior(prefersReducedMotion()),
+      block: "nearest",
+    });
+  }, [messages]);
 
   const handlePlanAction = useCallback(
     (action: PlanAction) => {
@@ -725,6 +740,18 @@ export function ChatScreen({
       <div className="flex flex-col gap-3" data-testid="chat-plan-block">
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
         <ConditionChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
+        {/* 組み直しの約3秒は、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
+        {planner.busy && !pending && (
+          <p
+            role="status"
+            className="flex items-center gap-2 text-muted-foreground"
+            style={{ fontSize: "12px" }}
+            data-testid="chat-plan-busy"
+          >
+            <ThinkingDots />
+            {t("chat.rebuilding")}
+          </p>
+        )}
         {plan.status === "ok" ? (
           <>
             {!desktop && (
@@ -879,7 +906,11 @@ export function ChatScreen({
                         <p
                           data-testid="chat-plan-note"
                           className="self-center text-center text-muted-foreground px-3"
-                          style={{ fontSize: "12px", lineHeight: 1.6 }}
+                          style={{
+                            fontSize: "12px",
+                            lineHeight: 1.6,
+                            scrollMarginTop: `${TOP_OFFSET}px`,
+                          }}
                         >
                           {m.text.replace(/^[（(]|[）)]$/g, "")}
                         </p>
