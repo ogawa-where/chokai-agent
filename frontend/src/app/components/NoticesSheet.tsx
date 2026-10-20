@@ -53,7 +53,7 @@ function ExcludedList({ items }: { items: Excluded[] }) {
 function DayChecks({ items }: { items: Notice[] }) {
   if (items.length === 0) return null;
   return (
-    <details className="plan-fold-section" data-testid="plan-day-checks">
+    <details className="plan-fold-section" data-testid="plan-day-checks" open>
       <summary>{t("plan.day_checks", { n: items.length })}</summary>
       <ul className="flex flex-col gap-1.5 mt-2">
         {items.map((n) => (

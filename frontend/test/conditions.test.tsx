@@ -339,3 +339,36 @@ it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば�
     items: [{ key: "interest", value: "water" }],
   });
 });
+it("組み直しのあいだは「組み直しています」を出し、終わると消える", async () => {
+  vi.useRealTimers();
+  const { ChatScreen } = await import("../src/app/components/ChatScreen");
+  let finish: (v: PlanPayload) => void = () => {};
+  const action = vi.fn().mockImplementation(
+    () => new Promise<PlanPayload>((resolve) => (finish = resolve)),
+  );
+  render(
+    <LangProvider initial="ja">
+      <ChatScreen
+        onSend={vi.fn()}
+        postPlan={action}
+        loadLatest={async () => ({
+          conversation: { id: 12, title: "相談", started_at: "2026-10-20", last_at: "2026-10-20" },
+          snapshot_id: 1,
+          plan,
+          messages: [
+            { id: 1, role: "assistant", content: "プラン", created_at: "2026-10-20", meta: { plan: true } },
+          ],
+        })}
+      />
+    </LangProvider>,
+  );
+  await screen.findByTestId("condition-chips");
+  expect(screen.queryByTestId("chat-plan-busy")).toBeNull();
+  open("🚗");
+  fireEvent.click(screen.getByRole("button", { name: "なし" }));
+  apply();
+  expect(await screen.findByTestId("chat-plan-busy")).toHaveTextContent("組み直しています");
+  finish({ ...plan, change_note: "車なしにしました" });
+  expect(await screen.findByTestId("chat-plan-note")).toHaveTextContent("車なしにしました");
+  expect(screen.queryByTestId("chat-plan-busy")).toBeNull();
+});

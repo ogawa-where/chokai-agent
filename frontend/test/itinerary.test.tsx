@@ -57,6 +57,26 @@ describe("行程だけのプラン", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent(p.day_checks[0].what);
     expect(screen.getByTestId("plan-excluded")).toBeInTheDocument();
   });
+  it("入れなかった体験の中止だけでは赤くせず、一覧は当日の注意を開いて出す", () => {
+    const p = {
+      ...plan,
+      day_checks: [{ ...plan.day_checks[0], level: "check" as const }],
+      excluded: plan.excluded.map((x) => ({
+        ...x,
+        reason: { ...x.reason, level: "stop" as const },
+      })),
+    };
+    render(
+      <LangProvider initial="ja">
+        <PlanItinerary plan={p} onAction={vi.fn()} />
+      </LangProvider>,
+    );
+    const line = screen.getByTestId("plan-notices-line");
+    expect(line).not.toHaveAttribute("data-level");
+    fireEvent.click(line);
+    expect(screen.getByTestId("plan-day-checks")).toHaveAttribute("open");
+    expect(screen.getByTestId("plan-excluded")).not.toHaveAttribute("open");
+  });
   it("0件なら注意の行を出さず、昼食は時刻付きの行", () => {
     const lunch = {
       ...plan.slots[0],
