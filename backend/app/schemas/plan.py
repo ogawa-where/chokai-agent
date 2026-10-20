@@ -112,6 +112,7 @@ class PlanState(BaseModel):
         default_factory=list, description="「◯◯を控えますか？」を出した関心（1回だけ出す）"
     )
     prompted_time: bool = Field(default=False, description="出発時刻を聞いたか（会話で1回だけ。§5.2）")
+    asked: list[str] = Field(default_factory=list)
     weather_sig: str | None = Field(default=None, description="前回の計画に使った気象の要約（変化の1行用）")
     history: list[HistoryEntry] = Field(default_factory=list, max_length=20)
 
@@ -160,6 +161,18 @@ class PlanAction(BaseModel):
                   "pin": {"activity_id", "slot"}, "unpin": {"slot"},
                   "set_condition": {"key", "value"}, "set_conditions": {"items"}, "restore": {"activity_id"}}
         return self.model_dump(mode="json", include={"kind"} | fields.get(self.kind, set()), exclude_none=True)
+
+
+class QuestionOption(BaseModel):
+    label: str
+    action: PlanAction
+
+
+class Question(BaseModel):
+    key: str
+    text: str
+    options: list[QuestionOption]
+    free_text: bool = True
 
 
 class PlanRequest(BaseModel):
@@ -344,6 +357,7 @@ class PlanPayload(BaseModel):
         default_factory=list, description="外した体験（新しい順）。plan_state.dismissed に体験名と理由の文を添えたもの"
     )
     plan_state: PlanState
+    question: Question | None = None
     can_undo: bool = Field(default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる。§4.3）")
     snapshot_id: int | None = Field(
         default=None, description="このプランを書いた snapshot の id（保存後にサーバが立てる。登録で使う：§5.1 C）"

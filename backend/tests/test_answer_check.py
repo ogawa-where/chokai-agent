@@ -82,7 +82,7 @@ def test_fallback_texts(payload):
     text = fallback_text(payload)
     assert text.startswith("10月18日（日）、") and "つの体験を組みました" in text
     need = payload.model_copy(update={"status": "need_date", "date": None, "slots": []})
-    assert "行く日を教えてください" in fallback_text(need)
+    assert "いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。" in fallback_text(need)
 
 
 # --- ライブ試験で見逃した書き方 ---------------------------------------------------

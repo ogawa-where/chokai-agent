@@ -11,7 +11,7 @@ import logging
 import random
 from datetime import datetime
 
-from sqlalchemy import func, insert, literal, select, update
+from sqlalchemy import delete, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -181,6 +181,16 @@ class PgRepos:
             .returning(*_messages.c)
         )
         return await self._one(stmt, MessageRow)
+
+    async def cancel_last_user_message(self, conversation_id: int) -> bool:
+        async with self._sm.begin() as session:
+            last_id = (select(_messages.c.id)
+                       .where(_messages.c.conversation_id == conversation_id)
+                       .order_by(_messages.c.id.desc()).limit(1).scalar_subquery())
+            deleted = await session.execute(delete(_messages).where(
+                _messages.c.id == last_id, _messages.c.role == "user"
+            ).returning(_messages.c.id))
+            return deleted.first() is not None
 
     async def list_messages(self, conversation_id: int) -> list[MessageRow]:
         stmt = (

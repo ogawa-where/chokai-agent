@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date as Date, timedelta
 
 from app.crud.activity_store import PREF_KEY, Activity, Rule
@@ -18,7 +19,10 @@ from app.schemas.plan import (
     Chip,
     DateChip,
     Decision,
+    PlanAction,
     PlanState,
+    Question,
+    QuestionOption,
     Excluded,
     ExcludedReason,
     Link,
@@ -519,7 +523,6 @@ def weather_assumption(w: WeatherSummary, mode: str, lang: str = "ja") -> Assump
         val = f"{weather_text(w.text, lang)}" + (t("val.pop", lang, pop=w.pop) if w.pop is not None else "")
     else:
         val = w.note or t("weather.no_forecast", lang)
-    val += t("val.rain_mode", lang) if mode == "rain" else ""
     return Assumption(key="weather", label=t("label.weather", lang), value_label=val, inferred=False)
 
 
@@ -711,8 +714,12 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     if res.plan is None:
         weather_line += tr("none")
     else:
-        weather_line += tr("mode", instruction=tr("instruction") if state.weather_mode != "auto" else "",
-                           mode=tr(mode), rain=tr("rain_reason") if mode == "rain" else "")
+        if state.weather_mode != "auto":
+            weather_line += tr(f"request_{mode}")
+        elif not weather.available:
+            weather_line += tr("assume_fair")
+        else:
+            weather_line += tr(f"mode_{mode}")
     if not weather.available:
         weather_line += tr("check_forecast")
 
@@ -787,3 +794,30 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
                     end=max(slots, key=lambda s: parse_hm(s.end)).end, lunch=tr("lunch", time=lunch.start) if lunch else "")
     out.append(Decision(key="placed", text=placed))
     return out
+
+
+def question(state: PlanState, res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Question | None:
+    """Ask one useful, previously unasked condition; persist its key in this conversation."""
+    c = state.conditions
+    mountain = state.interests.get("mountain")
+    candidates = [
+        ("youngest", c.youngest.status == "inferred",
+         [(v, t(f"youngest.{v}", lang)) for v in ("preschool", "elementary_low", "elementary_high", "junior_high_plus")]),
+        ("has_car", c.has_car.status == "default",
+         [(True, t("question.car_yes", lang)), (False, t("question.car_no", lang))]),
+        ("effort", c.effort.status == "default" and mountain is not None and mountain.mean > 0 and not mountain.avoid,
+         [(v, t(f"effort.{v}", lang)) for v in ("easy", "normal", "hard")]),
+    ]
+    counts = Counter(tag for a in ctx.data.activities.values()
+                     if res.plan is None or ctx.data.site_of(a).area == res.plan.area
+                     for tag in (a.primary_tag, a.secondary_tag) if tag is not None)
+    tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:4]
+    candidates.append(("interest", not any(i.n > 0 or i.mean != 0 or i.avoid for i in state.interests.values()),
+                       [(tag, tag_label(ctx.data, tag, lang)) for tag in tags]))
+    for key, needed, options in candidates:
+        if needed and key not in state.asked and options:
+            state.asked.append(key)
+            return Question(key=key, text=t(f"question.{key}", lang), options=[
+                QuestionOption(label=label, action=PlanAction(kind="set_condition", key=key, value=value))
+                for value, label in options])
+    return None

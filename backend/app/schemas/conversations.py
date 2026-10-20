@@ -31,3 +31,7 @@ class ConversationDetail(BaseModel):
     messages: list[MessageOut] = Field(default_factory=list)
     plan: dict | None = None
     snapshot_id: int | None = None
+
+
+class CancelResponse(BaseModel):
+    deleted: bool

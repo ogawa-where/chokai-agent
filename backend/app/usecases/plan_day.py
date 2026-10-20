@@ -742,6 +742,18 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         logger.debug("plan_day: 発話の語から %s=%s（%s）", key, value, ev)
         act(key, value)
 
+    child = re.search(r"\b(?:kids?|children|son|daughter)\b", user_text, re.I)
+    if (child
+            and not _NEG_BEFORE_EN.search(" ".join(user_text[:child.start()].lower().split()[-3:]))
+            and not _NEG_AFTER_EN.search(" ".join(user_text[child.end():].lower().split()[:6]))):
+        if out.state.conditions.youngest.value == "none" and (args.youngest is None or args.youngest.value == "none"):
+            act("youngest", "elementary_low")
+            out.state.conditions.youngest.status = "inferred"
+        if out.state.conditions.party_size.value < 2:
+            act("party_size", 2)
+        elif out.state.conditions.party_size.status == "default":
+            out.state.conditions.party_size.status = "inferred"
+
     if args.weather_mode is not None and args.weather_mode.value == "fair":
         # 「晴れの日版」の指定は E1' で 1/7 しか正しくなかった。雨だけを受ける
         out.dropped.append(f"weather_mode:fair:{args.weather_mode.evidence}")
@@ -1413,7 +1425,7 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
 
 
 def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja") -> str:
-    """plan_day が走ったターンの本文（2〜5文。コードが payload から組み立てる）。"""
+    """plan_day が走ったターンの本文（基本1〜2文に、変更・名指しの除外・未解決の案内を足す）。"""
     if p.suggest_new_conversation:
         return new_conversation_text(p, lang)
     if p.status == "day_over":
@@ -1442,13 +1454,16 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
             out.append(tr("answer.none", lang, day=day))
         notes = [x for x in notes if not _is_not_found(x)]
     else:
-        mode = tr("answer.made_rain", lang) if p.mode == "rain" else ""
         where = tr("answer.made_where", lang, area=p.area.name) if p.area else ""
-        out.append(tr("answer.made", lang, day=day, where=where, mode=mode))
-        out += _slot_sentences(p, lang)
+        out.append(tr("answer.made", lang, day=day, where=where, n=n))
+        if p.mode == "rain":
+            out.append(tr("answer.made_rain", lang))
+        elif not p.weather.available:
+            out.append(tr("answer.made_no_forecast", lang))
     out += _excluded_sentences(named_excluded(p, user_text, data), lang)
     out += [_sentence(x, lang) for x in notes]
-    out.append(tr("answer.plan_closing" if n else "answer.empty_closing", lang))
+    if not n:
+        out.append(tr("answer.empty_closing", lang))
     return _join_sentences(out, lang)
 
 

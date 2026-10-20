@@ -324,7 +324,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
 
 async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction, now: datetime,
                 settings: Settings | None, lang: str = "ja") -> tuple[PlanPayload, SnapshotRow]:
-    """元に戻す（§4.3）：1つ前のプランの state を操作なしで組み直す。天気が変わっていればそれも1行に足す。"""
+    """元に戻す（§4.3）：1つ前のプランの state を undo 操作で組み直す。天気が変わっていればそれも1行に足す。"""
     latest = await repos.latest_snapshot(conversation_id)
     prev = await previous_state(repos, conversation_id)
     if latest is None or prev is None:
@@ -334,7 +334,7 @@ async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanA
         restored = merge_state(prev_state, await get_preferences(repos, user.id) or None)
     else:
         restored = PlanState.model_validate(prev_state)
-    payload = await build_plan(restored, None, now=now.astimezone(JST), settings=settings, lang=lang)
+    payload = await build_plan(restored, action, now=now.astimezone(JST), settings=settings, lang=lang)
     note = t("change.undo", lang)
     if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
         note = f"{note}{t('sep.sentence', lang)}{t('note.weather_updated', lang)}"
@@ -352,3 +352,9 @@ async def conversation_detail(repos: Repos, user: UserRow, conversation_id: int
 
 async def latest_conversation(repos: Repos, user: UserRow) -> ConversationRow | None:
     return await repos.latest_conversation(user.id)
+
+
+async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int) -> bool:
+    """Remove the final unanswered user message from an owned conversation."""
+    conv = await get_own_conversation(repos, user, conversation_id)
+    return await repos.cancel_last_user_message(conv.id)
