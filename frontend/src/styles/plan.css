@@ -16,8 +16,6 @@
   --level-check-line: #d6cec2;
   --level-check-tag-bg: #e8e0d2;
   --level-check-ink: #3d3d3a;
-  --verdict-ok-bg: #e1efe9;
-  --verdict-ok-ink: #1d5546;
 }
 
 @layer components {
@@ -57,72 +55,6 @@
     letter-spacing: 0.04em;
     color: var(--muted-foreground);
     margin-bottom: 6px;
-  }
-
-  /* 前提の1行の各語 */
-  .assumption-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    border: 1px solid var(--border);
-    background: var(--background);
-    border-radius: 9999px;
-    padding: 3px 10px;
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 1.6;
-    /* 長い値（英語の関心など）が折り返したとき中央寄せにしない */
-    text-align: left;
-    transition: border-color 0.15s ease, background 0.15s ease;
-  }
-  button.assumption-pill:hover:not(:disabled) {
-    border-color: var(--muted-soft);
-    background: var(--surface-soft);
-  }
-  .assumption-pill.is-static {
-    background: var(--surface-soft);
-  }
-  .assumption-pill:disabled {
-    opacity: 0.6;
-  }
-  .pill-mark {
-    font-size: 10px;
-    line-height: 1.4;
-    color: var(--level-caution-ink);
-    background: var(--level-caution-tag-bg);
-    border-radius: 4px;
-    padding: 0 4px;
-  }
-
-  .plan-menu {
-    position: absolute;
-    z-index: 40;
-    top: calc(100% + 4px);
-    left: 0;
-    min-width: 180px;
-    max-width: min(320px, calc(100vw - 32px));
-    background: var(--popover);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(20, 20, 19, 0.12);
-    padding: 4px;
-    display: flex;
-    flex-direction: column;
-  }
-  .plan-menu-item {
-    text-align: left;
-    font-size: 13px;
-    font-weight: 400;
-    padding: 7px 10px;
-    border-radius: 8px;
-    color: var(--foreground);
-  }
-  .plan-menu-item:hover {
-    background: var(--surface-soft);
-  }
-  .plan-menu-item[aria-checked="true"] {
-    background: var(--surface-cream-strong);
-    font-weight: 500;
   }
 
   /* チップ（直し方・日付・外す理由） */
@@ -194,23 +126,6 @@
   .slot-no.is-muted {
     background: var(--surface-cream-strong);
     color: var(--body);
-  }
-
-  .verdict {
-    flex-shrink: 0;
-    font-size: 11px;
-    font-weight: 500;
-    border-radius: 9999px;
-    padding: 2px 8px;
-    line-height: 1.6;
-  }
-  .verdict-ok {
-    background: var(--verdict-ok-bg);
-    color: var(--verdict-ok-ink);
-  }
-  .verdict-check {
-    background: var(--level-caution-tag-bg);
-    color: var(--level-caution-ink);
   }
 
   /* 注意（3段階） */
@@ -532,8 +447,6 @@
   /* キーボード操作の見える印（プラン部品全体） */
   .plan-chip:focus-visible,
   .plan-action:focus-visible,
-  .assumption-pill:focus-visible,
-  .plan-menu-item:focus-visible,
   .slot-no:focus-visible,
   .icon-button:focus-visible,
   .back-button:focus-visible,

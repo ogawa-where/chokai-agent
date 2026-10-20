@@ -9,7 +9,7 @@ from datetime import date as Date
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 CondStatus = Literal["confirmed", "inferred", "default", "unknown"]
 Youngest = Literal["none", "preschool", "elementary_low", "elementary_high", "junior_high_plus"]
@@ -121,8 +121,14 @@ class PlanState(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+# 設計書 2026-10-20 計画11：シートの複数条件を1回の操作にまとめる。
+class ConditionItem(BaseModel):
+    key: str = Field(max_length=40)
+    value: Annotated[str, Field(max_length=200)] | int | bool
+
+
 class PlanAction(BaseModel):
-    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "recompute", "restore", "undo"] = Field(
+    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "set_conditions", "recompute", "restore", "undo"] = Field(
         description="restore は外した体験（activity_id）を候補に戻す。undo は会話の1つ前のプランに戻す（§4.3）"
     )
     chip_id: str | None = Field(default=None, max_length=200)
@@ -131,6 +137,14 @@ class PlanAction(BaseModel):
     slot: SlotName | None = None
     key: str | None = Field(default=None, max_length=200, description="set_condition の項目（visit_date・effort・interest など）")
     value: Annotated[str, Field(max_length=200)] | int | bool | None = None
+
+    items: list[ConditionItem] | None = Field(default=None, min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def require_condition_items(self):
+        if self.kind == "set_conditions" and self.items is None:
+            raise ValueError("set_conditions requires items")
+        return self
 
     @field_validator("value", mode="before")
     @classmethod
@@ -144,7 +158,7 @@ class PlanAction(BaseModel):
         """操作に必要な欄だけを保存する。"""
         fields = {"chip": {"chip_id"}, "remove": {"activity_id", "reason"},
                   "pin": {"activity_id", "slot"}, "unpin": {"slot"},
-                  "set_condition": {"key", "value"}, "restore": {"activity_id"}}
+                  "set_condition": {"key", "value"}, "set_conditions": {"items"}, "restore": {"activity_id"}}
         return self.model_dump(mode="json", include={"kind"} | fields.get(self.kind, set()), exclude_none=True)
 
 

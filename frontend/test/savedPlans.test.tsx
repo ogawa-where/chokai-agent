@@ -351,7 +351,9 @@ describe("ChatScreen: 「このプランを登録」", () => {
     const overlay = await openPlan({ savePlan: save, postPlan: post });
     fireEvent.click(within(overlay).getByRole("button", { name: "このプランを登録" }));
     await within(overlay).findByText("登録しました");
-    fireEvent.click(within(overlay).getByRole("button", { name: "もっと楽に" }));
+    // 設計書 2026-10-20 計画11：組み直す操作はカードの詳細から。
+    fireEvent.click(within(within(overlay).getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: /を固定する$/ }));
     const again = await within(overlay).findByRole("button", { name: "このプランを登録" });
     fireEvent.click(again);
     expect(save).toHaveBeenLastCalledWith(CONV_ID, 43);
@@ -421,7 +423,9 @@ describe("ChatScreen: 「このプランを登録」", () => {
     const overlay = await openPlan({ savePlan: save, postPlan: post });
     fireEvent.click(within(overlay).getByRole("button", { name: "このプランを登録" }));
     expect(save).toHaveBeenCalledWith(CONV_ID, 42);
-    fireEvent.click(within(overlay).getByRole("button", { name: "もっと楽に" }));
+    // 設計書 2026-10-20 計画11：組み直す操作はカードの詳細から。
+    fireEvent.click(within(within(overlay).getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: /を固定する$/ }));
     await waitFor(() => expect(post).toHaveBeenCalled());
     const again = await within(overlay).findByRole("button", { name: "このプランを登録" });
     await act(async () => d.resolve({ id: 1, duplicate: false }));

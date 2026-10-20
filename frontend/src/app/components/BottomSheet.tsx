@@ -1,0 +1,111 @@
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useLang } from "../lib/i18n";
+
+// 設計書 2026-10-20 計画11：下から開き、フォーカスと閉じる操作を一枚に閉じ込める。
+export function BottomSheet({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const { t } = useLang();
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    ref.current?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+      if (event.key !== "Tab") return;
+      const elements = Array.from(
+        ref.current?.querySelectorAll<HTMLElement>(
+          'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]',
+        ) ?? [],
+      ).filter(
+        // 閉じた details の中身は見えない（summary は自分の details の外側だけを見る）。
+        (el) =>
+          !el.closest("[hidden]") &&
+          !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest(
+            "details:not([open])",
+          ),
+      );
+      const first = elements[0];
+      const last = elements.at(-1);
+      if (!first) {
+        event.preventDefault();
+        return;
+      }
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || document.activeElement === ref.current)
+      ) {
+        event.preventDefault();
+        last?.focus();
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === last || document.activeElement === ref.current)
+      ) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const focus = (event: FocusEvent) => {
+      if (!ref.current?.contains(event.target as Node)) ref.current?.focus();
+    };
+    document.addEventListener("keydown", key);
+    document.addEventListener("focusin", focus);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("focusin", focus);
+      previous?.focus();
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        tabIndex={-1}
+        className="w-full max-w-[32rem] max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-background p-5 pb-8 shadow-xl"
+      >
+        <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
+        <div className="mb-3 flex items-center justify-between">
+          <h2 id={id} className="font-semibold">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label={t("conditions.close")}
+            className="h-11 w-11"
+            onClick={onClose}
+          >
+            ×
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}

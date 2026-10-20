@@ -464,6 +464,8 @@ T: dict[str, dict[str, str]] = {
         "change.no_pets": ("ペットを連れない前提で組み直しました", "Rebuilt assuming no pets"),
         "change.no_car": ("車なしで行ける体験で組み直しました", "Rebuilt with places reachable without a car"),
         "change.other_area": ("{area}以外の地域で組みました", "Planned in an area other than {area}"),
+        # 設計書 2026-10-20 計画11：関心を外すと中立に戻す。
+        "change.interest_reset": ("{tag}の関心を元に戻しました", "Reset the interest in {tag}"),
         "change.more": ("{tag}を多めにしました", "More {tag}"),
         "change.less": ("{tag}を控えめにしました", "Less {tag}"),
         "change.focus": ("{tag}を中心にしました", "Focused on {tag}"),

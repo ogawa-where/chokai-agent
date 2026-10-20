@@ -284,7 +284,7 @@ describe("en で各画面の固定の文が英語", () => {
       />,
     );
     await screen.findByTestId("plan-map");
-    expect(screen.getByText("Assumptions (tap to change)")).toBeInTheDocument();
+    expect(screen.queryByText("Assumptions (tap to change)")).toBeNull();
     expect(screen.getByText("Sun, Oct 18")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Morning" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Afternoon" })).toBeInTheDocument();
@@ -293,7 +293,7 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByRole("button", { name: "Tap the map" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "From a roadside station" })).toBeInTheDocument();
     expect(screen.getByTestId("plan-map-caption")).toHaveTextContent(/^The lines are approximate/);
-    expect(screen.getByTestId("plan-weather")).toHaveTextContent("Weather: 晴れ, rain 10%, high 20°C");
+    expect(screen.getByTestId("plan-weather")).toHaveTextContent("☀ Fair-weather plan · rain 10%");
     expect(screen.getByRole("button", { name: "Close plan" })).toBeInTheDocument();
     // サーバの文（payload）はそのまま
     expect(screen.getByText("サケの遡上・採捕見学（月光川水系）")).toBeInTheDocument();
@@ -407,8 +407,6 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     const panel = screen.getByTestId("plan-panel");
     const payloadTexts = [
       OK.slots[0].title,
-      OK.assumptions[1].value_label,
-      OK.chips[0].label,
       OK.slots[0].reason!.text,
     ];
     for (const s of payloadTexts) expect(within(panel).getAllByText(s, { exact: false }).length).toBeGreaterThan(0);
@@ -417,7 +415,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     switchTo("EN");
     await screen.findByTestId("chat-lang-note");
     // 枠は英語
-    expect(within(panel).getByText("Assumptions (tap to change)")).toBeInTheDocument();
+    expect(within(panel).queryByText("Assumptions (tap to change)")).toBeNull();
     // payload の文は組んだときの日本語のまま
     for (const s of payloadTexts) expect(within(panel).getAllByText(s, { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("chat-plan-note")).toHaveTextContent("プランを更新しました：水辺を増やしました");
