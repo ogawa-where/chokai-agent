@@ -4,6 +4,7 @@ import {
   dateLabel,
   groupSlots,
   levelLabel,
+  mapCaption,
   type PlanAction,
   type PlanPayload,
 } from "../lib/plan";
@@ -73,6 +74,7 @@ export function PlanItinerary({
               : `⚠ Day notices: ${plan.day_checks.length} · Excluded activities: ${plan.excluded.length}`}
           </button>
         )}
+        <PlanNotes notes={plan.notes} />
       </div>
       <section
         aria-label={t("plan.itinerary")}
@@ -169,5 +171,19 @@ export function PlanItinerary({
       )}
       {noticesOpen && <NoticesSheet plan={plan} onClose={() => setNoticesOpen(false)} />}
     </>
+  );
+}
+
+// 冬の通行止めなど、地図の注記以外の短い注意は行程にそのまま残す（安全の情報は消さない）。
+function PlanNotes({ notes }: { notes: string[] }) {
+  const captions = [mapCaption("ja"), mapCaption("en")];
+  const rest = notes.filter((n) => !captions.some((c) => c.includes(n)));
+  if (rest.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground" data-testid="plan-notes">
+      {rest.map((n) => (
+        <li key={n}>※ {n}</li>
+      ))}
+    </ul>
   );
 }
