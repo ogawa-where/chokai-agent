@@ -194,7 +194,7 @@ def test_exclusion_total_before_display_limit(lang, limit):
     excluded = render.build_excluded(res, ctx, placed, lang)
     assert len(excluded) == min(expected_count, 5)
     result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), excluded, slots, lang)
-    reasons = '／'.join(list(dict.fromkeys(e.reason.text for e in excluded))[:2])
+    reasons = ('／' if lang == 'ja' else '; ').join(list(dict.fromkeys(e.reason.text for e in excluded))[:2])
     expected = (f'入れなかった体験 {expected_count} 件。主な理由：{reasons}' if lang == 'ja'
                 else f'{expected_count} experiences excluded. Main reasons: {reasons}')
     assert next(d.text for d in result if d.key == 'excluded') == expected
@@ -230,3 +230,13 @@ def test_area_text_uses_actual_search_restriction_and_fallback(lang):
     st.excluded_areas = list(data.areas)
     fallback = plan(st, NOW, fair(DAY), lang=lang)
     assert rows(fallback)['area'] == rows(ordinary)['area']
+
+
+def test_english_rows_have_no_trailing_space_and_use_ascii_separators():
+    """英語の文は末尾に空白を残さず、理由の区切りは「; 」（実機の確認 2026-10-21）。"""
+    p = plan(state(date(2026, 10, 18)), NOW, fair(date(2026, 10, 18)), lang="en")
+    rows = {d.key: d.text for d in p.decisions}
+    for text in rows.values():
+        assert text == text.rstrip()
+    if "excluded" in rows:
+        assert "／" not in rows["excluded"]
