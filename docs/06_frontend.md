@@ -132,7 +132,7 @@ UI 側は `{status ?? "考えています"}…` の**1行を上書き表示す�
 | `src/app/components/ToolTrace.tsx` | **本フェーズの主役**。FR-1.4 の可視化。ターン内のツール呼び出しを時系列リストで表示（§4.3） |
 | `src/app/lib/chat-stream.ts` | SSE イベントの TypeScript 型定義（`token`/`tool_start`/`tool_end`/`done`/`error`）。バックエンド `schemas/chat.py` のミラー |
 | `src/app/lib/chat-layout.ts` | §2.1 の純粋関数3つの置き場（テスト容易性のため ChatScreen から分離） |
-| `src/app/components/Citations.tsx`（任意・Stage 1 後半） | `done` に載せる出典一覧（`doc` + `heading_path`）の折りたたみ表示。FR-4.1 の裏取り用。**本文中の出典表記（LLM が書く）が一次で、これは補助** |
+| ~~`src/app/components/Citations.tsx`~~（2026-10-20 に廃止） | `done` の `citations` は画面に出さない（研究者の判断：利用者にどのナレッジを使ったかは要らない。データは API・保存に残り、E4 の確認に使う）。本文中の「（出典: …）」も表示からは除く（`lib/sources.ts`） |
 
 ### 2.4 削除（コピーしない）
 
@@ -253,7 +253,12 @@ export function takeTypewriterStep(buffer: string, fast = false): [string, strin
 
 - 結果要約（`tool_end.summary`）: `search` は `no_hit ? "該当なし" : "N件"`、`grep` は `total_matches` 件＋`expanded_from` があれば「別称『滝ノ小屋』→『滝の小屋』で再検索」。
 - 状態: `running` はスピナー（`animate-spin` か既存の `ThinkingDots`）、`done` は `Check`（lucide）、`ok:false` は `AlertTriangle`。
-- 進行中は展開、`done` 到着後は **`<details>` で畳む**（既定は閉、ラベル「N回調べました」）。会話ログが検索ログで埋まらないようにする。
+- 進行中は展開、`done` 到着後は **`<details>` で畳む**（既定は閉、見出しは「どう調べたか」/ "How I looked into it"）。会話ログが検索ログで埋まらないようにする。
+- 行の文は **AI の判断** として書く（2026-10-20、研究者の指示「どういうことをやってアウトプットしているのかの方が大事」。件数は出さない）：
+  「ナレッジを探しています：…」→「見つかりました」／「見つからなかったので、別の言葉で探し直します」（次の検索が続くとき）／「見つかりませんでした」、
+  「原文で確かめています：…」（別称の展開は「「A」は別称なので「B」で確かめました」）、場所の書かれていない質問は
+  「場所が書かれていないので、候補の場所ごとに探しています」（`tool_start.presearch`）、本文が流れ始めたら「調べた内容をまとめています」、
+  サーバが本文を言い直したら「ナレッジと突き合わせて言い直しました」（以前の吹き出しの下の注記の代わり）。
 - 過去ターンのトレースも `messages[i].toolTrace` として保持し、畳んだ状態で残す（FR-1.4 の「可視化」は事後にも辿れて価値がある）。
 - スタイルは既存トークンで賄う: `bg-card` / `border-border` / `text-muted-foreground` / `rounded-2xl`。**新規 CSS は不要。**
 

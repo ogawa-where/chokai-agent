@@ -132,7 +132,7 @@ data: {"message": "AIサーバーに接続できませんでした。しばら�
 
 | イベント | 発生元（LangGraph astream_events との対応） | UI表示（FR-1.4） |
 |---|---|---|
-| `tool_start` | `on_tool_start` | 「🔍 ナレッジを検索中: …」バッジ |
+| `tool_start` | `on_tool_start` | 「🔍 ナレッジを探しています：…」の行（文言は frontend。`presearch` なら「場所が書かれていないので…」） |
 | `plan` | `on_tool_end`（`plan_day` のみ。`tool_end` の直前） | プランのカード・地図をクライアントが描く。状態（`plan_state`）はサーバが会話ごとに保存する（§2.1。クライアントは保存しない） |
 | `tool_end` | `on_tool_end` | バッジを完了状態に（`plan_day` は `hit_count`＝体験を置いた枠の数） |
 | `token` | `on_chat_model_stream`（最終応答のみ。ツール引数生成中のトークンは流さない）。`plan_day` のターンはコードが書いた説明文（`tool_end` の直後に1回） | 本文の逐次描画 |
