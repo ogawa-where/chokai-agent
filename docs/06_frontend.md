@@ -259,6 +259,8 @@ export function takeTypewriterStep(buffer: string, fast = false): [string, strin
   「原文で確かめています：…」（別称の展開は「「A」は別称なので「B」で確かめました」）、場所の書かれていない質問は
   「場所が書かれていないので、候補の場所ごとに探しています」（`tool_start.presearch`）、本文が流れ始めたら「調べた内容をまとめています」、
   サーバが本文を言い直したら「ナレッジと突き合わせて言い直しました」（以前の吹き出しの下の注記の代わり）。
+- プランを組んだターンは「プランを組みました」の行の下に、`plan.decisions`（backend が作る最大 6 行：天気・安全・条件・関心と地域・
+  入れなかった体験・並べ方）を子の行で出し、見出しは「どう組んだか」/ "How I built it"（計画12、2026-10-21）。
 - 過去ターンのトレースも `messages[i].toolTrace` として保持し、畳んだ状態で残す（FR-1.4 の「可視化」は事後にも辿れて価値がある）。
 - スタイルは既存トークンで賄う: `bg-card` / `border-border` / `text-muted-foreground` / `rounded-2xl`。**新規 CSS は不要。**
 
