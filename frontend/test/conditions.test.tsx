@@ -305,3 +305,22 @@ it("今日の今からは、確定時の時刻の分に変換する", () => {
     ],
   });
 });
+it("英語のチップは人数に people、時間は – でつなぐ", () => {
+  plan.assumptions = [
+    ...plan.assumptions.filter((a) => a.key !== "party_size"),
+    { key: "party_size", label: "Party", value_label: "2", inferred: false, options: [] },
+    { key: "start_time", label: "Start", value_label: "10:00", inferred: false, options: [] },
+    {
+      key: "end_time",
+      label: "End",
+      value_label: "until 16:54 (sunset)",
+      inferred: false,
+      options: [],
+    },
+  ];
+  setup("en");
+  expect(screen.getByRole("button", { name: /👪/ })).toHaveTextContent("2 people");
+  expect(screen.getByRole("button", { name: /🕙/ })).toHaveTextContent(
+    "10:00 – 16:54 (sunset)",
+  );
+});

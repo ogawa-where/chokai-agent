@@ -13,7 +13,7 @@ export function ConditionChips({
   disabled: boolean;
   onAction: (action: PlanAction) => void;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [open, setOpen] = useState<ConditionKind | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const groups: { kind: ConditionKind; icon: string; keys: string[] }[] = [
@@ -57,11 +57,27 @@ export function ConditionChips({
                   .map((k) => t(flags[k]))
               : [];
           const value = [
-            ...assumptions.filter((a) => !(a.key in flags)).map((a) => a.value_label),
+            ...assumptions
+              .filter((a) => !(a.key in flags))
+              .map((a) =>
+                lang === "en" && a.key === "party_size" && /^\d+$/.test(a.value_label)
+                  ? `${a.value_label} ${a.value_label === "1" ? "person" : "people"}`
+                  : lang === "en" && a.key === "end_time"
+                    ? a.value_label.replace(/^until /, "")
+                    : a.value_label,
+              ),
             ...flagLabels,
           ]
             .filter(Boolean)
-            .join(group.kind === "time" ? "〜" : "・");
+            .join(
+              group.kind === "time"
+                ? lang === "en"
+                  ? " – "
+                  : "〜"
+                : lang === "en"
+                  ? ", "
+                  : "・",
+            );
           return (
             <button
               type="button"

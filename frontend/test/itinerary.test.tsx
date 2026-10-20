@@ -107,3 +107,16 @@ it("地図の注記以外の注意（冬の通行止めなど）は行程に残�
   );
   expect(screen.getByTestId("plan-notes")).toHaveTextContent("冬期は鳥海ブルーライン");
 });
+it("要確認の判定は、詳細にも理由の1行を出す", () => {
+  const plan = structuredClone(fixture) as unknown as PlanPayload;
+  const i = plan.slots.findIndex((s) => s.kind === "activity");
+  plan.slots[i] = { ...plan.slots[i], verdict: "check", notices: [], access_notes: [] };
+  render(
+    <LangProvider initial="ja">
+      <PlanItinerary plan={plan} onAction={vi.fn()} />
+    </LangProvider>,
+  );
+  const card = screen.getAllByTestId("plan-slot-card")[i];
+  fireEvent.click(within(card).getByRole("button"));
+  expect(screen.getByTestId("plan-verdict-detail")).toHaveTextContent("当日の確認が必要です");
+});
