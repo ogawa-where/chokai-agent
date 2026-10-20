@@ -179,7 +179,8 @@ osrm-build: ## ルート検索用に東北の道路網を取得・前処理す�
 	if [ -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.mldgr ] && [ -f $(OSRM_FOOT_DIR)/tohoku-latest.osrm.cell_metrics ]; then echo "==> customize 済み（徒歩、飛ばす）"; \
 	else echo "==> osrm-customize（徒歩）"; $(OSRM_RUN) osrm-customize /data/foot/tohoku-latest.osrm || exit 1; fi;; esac
 	@du -sh $(OSRM_DIR) $(OSRM_FOOT_DIR) 2>/dev/null || du -sh $(OSRM_DIR)
-	@echo "==> 完了。docker compose up -d osrm osrm-foot で起動する（make doctor で疎通を確認）"
+	@case "$(or $(PROFILE),all)" in car) svc="osrm";; foot) svc="osrm-foot";; *) svc="osrm osrm-foot";; esac; \
+	echo "==> 完了。docker compose up -d $$svc で起動する（make doctor で疎通を確認）"
 
 db-shell: ## postgres に psql で入る
 	@case "$(DB)" in ""|*[!a-zA-Z0-9_]*) echo "DB= は英数字と _ だけ"; exit 1;; esac
