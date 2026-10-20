@@ -118,6 +118,21 @@ it("4人・未就学・ペットを3件で送る", () => {
     ],
   });
 });
+it("推定のままの人数・同行者も、確定すれば送る", () => {
+  const action = setup();
+  open("👪");
+  apply();
+  expect(action).toHaveBeenCalledTimes(1);
+  const items = action.mock.calls[0][0].items as { key: string }[];
+  expect(items.map((i) => i.key)).toEqual(["party_size", "youngest"]);
+});
+it("人数のチップは同行者の印を名前で出す", () => {
+  plan.plan_state.conditions.pets.value = true;
+  setup();
+  const chip = screen.getByRole("button", { name: /👪/ });
+  expect(chip).toHaveTextContent("ペット");
+  expect(chip).not.toHaveTextContent("はい");
+});
 it.each([
   ["🚗", "なし", "has_car", false],
   ["💪", "らく", "effort", "easy"],
