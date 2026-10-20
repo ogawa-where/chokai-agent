@@ -279,12 +279,12 @@ describe("直し方のチップの置き場所", () => {
       }),
       "1月中旬に家族で雪遊び",
     );
-    const group = screen.getByRole("group", { name: "行く日を選ぶ" });
-    expect(
-      within(group)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["1/16（土）", "1/17（日）"]);
+    // 設計書 2026-10-20 計画11：日付の候補は条件シートにまとめる。
+    const group = screen.getByRole("group", { name: "条件を選ぶ" });
+    expect(within(group).getAllByRole("button")).toHaveLength(6);
+    expect(within(group).getAllByRole("button")[0]).toHaveTextContent("📅");
+    fireEvent.click(within(group).getByRole("button", { name: /📅/ }));
+    expect(screen.getByRole("dialog", { name: "いつ行きますか？" })).toBeInTheDocument();
   });
 });
 
