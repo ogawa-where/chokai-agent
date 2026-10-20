@@ -170,7 +170,7 @@
     {
       "key": "weather",
       "label": "天気",
-      "value_label": "雨（降水確率80%）・雨の日版",
+      "value_label": "雨（降水確率80%）・雨の予報",
       "inferred": false,
       "options": []
     }
@@ -259,7 +259,7 @@
       "reason": {
         "rule_id": "PLAN-RAIN-MODE",
         "level": "stop",
-        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+        "text": "雨の予報のため、天気の影響を受けやすい体験は外しました"
       },
       "alternatives": []
     },
@@ -269,7 +269,7 @@
       "reason": {
         "rule_id": "PLAN-RAIN-MODE",
         "level": "stop",
-        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+        "text": "雨の予報のため、天気の影響を受けやすい体験は外しました"
       },
       "alternatives": [
         {
@@ -285,7 +285,7 @@
       "reason": {
         "rule_id": "PLAN-RAIN-MODE",
         "level": "stop",
-        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+        "text": "雨の予報のため、天気の影響を受けやすい体験は外しました"
       },
       "alternatives": []
     },
@@ -295,7 +295,7 @@
       "reason": {
         "rule_id": "PLAN-RAIN-MODE",
         "level": "stop",
-        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+        "text": "雨の予報のため、天気の影響を受けやすい体験は外しました"
       },
       "alternatives": []
     },
@@ -305,7 +305,7 @@
       "reason": {
         "rule_id": "PLAN-RAIN-MODE",
         "level": "stop",
-        "text": "雨の日版のため、天気の影響を受けやすい体験は外しました"
+        "text": "雨の予報のため、天気の影響を受けやすい体験は外しました"
       },
       "alternatives": []
     }
@@ -341,7 +341,7 @@
   "chips": [
     {
       "id": "fair_mode",
-      "label": "晴れの日版"
+      "label": "晴れの予報"
     },
     {
       "id": "easier",

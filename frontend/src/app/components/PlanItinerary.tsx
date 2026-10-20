@@ -49,16 +49,10 @@ export function PlanItinerary({
           </h3>
         )}
         <p className="text-muted-foreground text-sm" data-testid="plan-weather">
-          {plan.mode === "rain"
-            ? lang === "ja"
-              ? "☂ 雨の日版"
-              : "☂ Rainy-day plan"
-            : lang === "ja"
-              ? "☀ 晴れの日版"
-              : "☀ Fair-weather plan"}
+          {t(plan.mode === "rain" ? "plan.forecast_rain" : "plan.forecast_fair")}
           {plan.weather.available &&
             plan.weather.pop != null &&
-            ` · ${t("plan.weather_pop", { pop: plan.weather.pop })}`}
+            `${lang === "ja" ? "・" : " · "}${t("plan.weather_pop", { pop: plan.weather.pop })}`}
           {!plan.weather.available && ` · ${t("plan.weather_none")}`}
         </p>
         {count > 0 && (

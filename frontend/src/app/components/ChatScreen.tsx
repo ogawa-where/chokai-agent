@@ -1,3 +1,5 @@
+import { InlineAnswer } from "./InlineAnswer";
+import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
 // チャット画面（oc2026 frontend/src/app/components/ChatScreen.tsx の移植・06編 §5 Step 6）。
 //
@@ -51,7 +53,7 @@ import {
   type ConversationDetail,
 } from "../lib/conversations";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
-import { planUpdateNote, type PlanAction } from "../lib/plan";
+import { cancelTurn, planUpdateNote, type PlanAction } from "../lib/plan";
 import { useIsDesktop } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { AssistantAnswer } from "./AssistantAnswer";
@@ -181,6 +183,7 @@ export function ChatScreen({
   const composerBarRef = useRef<HTMLDivElement>(null);
   const shouldAnchorUserRef = useRef(false);
   const hasSubmittedRef = useRef(false);
+  const turnRef = useRef<{ text: string; user: ChatMessage; conversationId: number | null } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const streamBufferRef = useRef("");
   const answerRef = useRef("");
@@ -316,7 +319,9 @@ export function ChatScreen({
     hasSubmittedRef.current = true;
     shouldAnchorUserRef.current = true;
     spacerAdjustRunsRef.current = 0;
-    setMessages((m) => [...m, { role: "user", text }]);
+    const userMessage: ChatMessage = { role: "user", text };
+    turnRef.current = { text: raw, user: userMessage, conversationId };
+    setMessages((m) => [...m, userMessage]);
     setInput("");
     setPending(true);
     setStreamingText(null);
@@ -339,10 +344,13 @@ export function ChatScreen({
         {
           signal: controller.signal,
           onConversation: (id) => {
+            if (controller.signal.aborted) return;
+            if (turnRef.current) turnRef.current.conversationId = id;
             setConversationId(id);
             onConversation?.(id);
           },
           onPlan: (payload) => {
+            if (controller.signal.aborted) return;
             const decisions = payload.status === "ok" ? payload.decisions : undefined;
             const planEntry = [...toolTraceRef.current].reverse().find((entry) => entry.tool === "plan_day");
             if (planEntry) {
@@ -360,6 +368,7 @@ export function ChatScreen({
             setPanelOpen(true);
           },
           onToken: (token) => {
+            if (controller.signal.aborted) return;
             if (replacedRef.current !== null) return;
             if (toolTraceRef.current.length > 0 && !toolTraceRef.current.some((entry) => entry.tool === "_compose")) {
               toolTraceRef.current = [...toolTraceRef.current, { id: "compose", tool: "_compose", label: "", status: "running" }];
@@ -371,6 +380,7 @@ export function ChatScreen({
             ensureTypewriter();
           },
           onAnswerReplace: ({ text: replaced, reasons }) => {
+            if (controller.signal.aborted) return;
             // 注意の書き足し・重複の除去・プランの更新だけなら「直しました」は出さない（表現を直していない）
             const rs = reasons ?? [];
             revisedNoteRef.current = rs.length === 0 || rs.some((r) => !NOTE_SILENT_REASONS.has(r));
@@ -382,6 +392,7 @@ export function ChatScreen({
             setStreamingText(replaced);
           },
           onToolStart: (payload) => {
+            if (controller.signal.aborted) return;
             // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので
             // 対応付けは id（= run_id）で行う（04編 §4.5-2）。
             // 前置きの本文のあとにまたツールを呼んだら、「まとめています」の行はいったん外し、
@@ -403,6 +414,7 @@ export function ChatScreen({
             setToolTrace(toolTraceRef.current);
           },
           onToolEnd: (payload) => {
+            if (controller.signal.aborted) return;
             if (
               payload.tool === "plan_day" &&
               (pendingDecisions || pendingPlanStatus) &&
@@ -424,6 +436,7 @@ export function ChatScreen({
           },
         },
       );
+      if (controller.signal.aborted) return;
       finalizingRef.current = true;
       // 吐き切りを待ってから確定バブルへ差し替える。これが無いと done の瞬間に
       // 未表示分が飛ぶ。
@@ -433,7 +446,7 @@ export function ChatScreen({
           drainedRef.current = resolve;
         });
       }
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || controller.signal.aborted) return;
       // あとからのツール呼び出しで外した「まとめています」が、本文が一括で差し替わって戻らないことがある。
       // ツールを使ったターンなら、確定時に必ず「まとめました」を（言い直しの行の前に）置く（実機 2026-10-20）。
       const usedTools = toolTraceRef.current.some((entry) => !entry.tool.startsWith("_"));
@@ -458,7 +471,7 @@ export function ChatScreen({
         },
       ]);
     } catch (e) {
-      if (!mountedRef.current || (e instanceof Error && e.name === "AbortError")) return;
+      if (!mountedRef.current || controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
       if (e instanceof AuthError) {
         // セッション切れ。失敗の吹き出しは出さず、App がログイン画面へ戻す。
         setStreamingText(null);
@@ -482,13 +495,39 @@ export function ChatScreen({
         },
       ]);
     } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-      if (mountedRef.current) {
+      if (abortRef.current === controller && mountedRef.current) {
+        abortRef.current = null;
         setPending(false);
         setToolTrace([]);
         setPlanThisTurn(false);
       }
     }
+  };
+
+  const stop = () => {
+    const controller = abortRef.current;
+    const turn = turnRef.current;
+    if (!controller || !turn) return;
+    controller.abort();
+    abortRef.current = null;
+    if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
+    typewriterTimerRef.current = null;
+    streamBufferRef.current = "";
+    drainedRef.current?.();
+    drainedRef.current = null;
+    setStreamingText(null);
+    setToolTrace([]);
+    toolTraceRef.current = [];
+    setPending(false);
+    setPlanThisTurn(false);
+    if (planThisTurnRef.current) {
+      setMessages((m) => m.map((message) => message === turn.user ? { ...message, hasPlan: true } : message));
+    } else {
+      setMessages((m) => m.filter((message) => message !== turn.user));
+      setInput(turn.text);
+      if (turn.conversationId !== null) void cancelTurn(turn.conversationId).catch(() => {});
+    }
+    inputRef.current?.focus();
   };
 
   // --- プランの操作（/plan。LLM を通さない） ---------------------------------
@@ -689,13 +728,13 @@ export function ChatScreen({
       <div className="flex items-center gap-2 pt-1.5">
         <span className="flex-1" />
         <button
-          onClick={() => void submit(input)}
-          disabled={inputLocked || input.trim().length === 0}
-          aria-label={t("chat.send")}
-          data-testid="chat-send"
+          onClick={() => pending ? stop() : void submit(input)}
+          disabled={!pending && (inputLocked || input.trim().length === 0)}
+          aria-label={t(pending ? "chat.stop" : "chat.send")}
+          data-testid={pending ? "chat-stop" : "chat-send"}
           className="composer-button bg-surface-dark text-on-dark disabled:opacity-30"
         >
-          <ArrowUp size={18} />
+          {pending ? <span aria-hidden>■</span> : <ArrowUp size={18} />}
         </button>
       </div>
     </div>
@@ -815,6 +854,9 @@ export function ChatScreen({
     );
   }, [desktopEmptyLayout, messages, pending, tailSpacerHeight]);
 
+  const latestReply = messages.reduce((last, m, i) => m.role === "assistant" || m.note || m.hasPlan ? i : last, -1);
+  const guidedVisible = (!pending && planAnchor === latestReply) || (pending && planThisTurn);
+
   const planBlock =
     plan && planControls ? (
       <div className="flex flex-col gap-3" data-testid="chat-plan-block">
@@ -859,6 +901,8 @@ export function ChatScreen({
             </p>
           )
         )}
+        {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
+        {guidedVisible && plan.status === "ok" && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
         {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
         {plan.status === "ok" && (

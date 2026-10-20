@@ -111,11 +111,11 @@ export function PlanChips({
   const { t } = useLang();
   const heading = label ?? t("plan.chips");
   // 条件のチップ（💪 体力・🚗 車・♨ 関心）と同じ操作のものは出さない（研究者の判断 2026-10-20）。
-  // 残るのは晴れ／雨の日版・ほかの地域で・どれを中心に・ペットなし・急な道を避ける。
+  // 残るのはほかの地域で・どれを中心に・ペットなし・急な道を避ける。
   const chips =
     plan.status === "ok"
       ? plan.chips.filter(
-          (c) => !["easier", "harder", "no_car"].includes(c.id) && !c.id.startsWith("more:"),
+          (c) => !["easier", "harder", "no_car", "rain_mode", "fair_mode"].includes(c.id) && !c.id.startsWith("more:"),
         )
       : [];
   const dates = plan.date_chips ?? [];
