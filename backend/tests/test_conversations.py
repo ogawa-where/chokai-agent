@@ -1072,6 +1072,40 @@ async def test_cancel_before_insert_aborts_chat(repos, scripted, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_cancel_that_consumes_the_marker_after_insert_still_aborts_chat(repos, scripted, monkeypatch):
+    """保存の直後に cancel が発話を見つけて消し、予約を消費する順序でも、prepare_turn は取消済みの記録を見て中止する
+    （再レビュー 2026-10-21：見逃すとモデルを呼んで宙に浮いた assistant を保存する）。"""
+    from httpx import ASGITransport, AsyncClient
+    inserted = asyncio.Event()
+    release = asyncio.Event()
+    original = repos.add_message
+
+    async def paused_after(*args, **kwargs):
+        row = await original(*args, **kwargs)
+        inserted.set()
+        await release.wait()  # 保存は済んだが prepare_turn にはまだ戻っていない
+        return row
+
+    monkeypatch.setattr(repos, 'add_message', paused_after)
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url='http://test') as client:
+        await client.post('/auth/register', json={'display_name': 'Test'})
+        conv = (await client.post('/conversations')).json()['conversation']['id']
+        task = asyncio.create_task(client.post('/chat', json={
+            'message': 'original', 'conversation_id': conv, 'client_turn_id': CLIENT_TURN_ID}))
+        await inserted.wait()
+        body = {'client_turn_id': CLIENT_TURN_ID}
+        # cancel は保存済みの発話を見つけて消す（予約ではなく削除）
+        assert (await client.post('/conversations/cancel', json=body)).json() == {
+            'deleted': True, 'pending': False}
+        release.set()
+        response = await task
+        assert response.status_code == 409
+        assert response.json() == {'detail': {'code': 'cancelled'}}
+        assert await repos.list_messages(conv) == []
+        assert scripted[0] == []  # モデルは呼ばれない
+
+
+@pytest.mark.asyncio
 async def test_pending_cancel_expiry_and_user_scope(repos, monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(conversations, 'monotonic', lambda: clock[0])

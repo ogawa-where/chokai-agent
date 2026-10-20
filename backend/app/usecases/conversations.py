@@ -162,8 +162,11 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     msg = await repos.add_message(conv.id, "user", text, meta)
     if client_turn_id is not None:
         _expire_cancellations()
-        if client_turn_id in _cancelled_turns.get(user.id, {}):
-            await repos.delete_unanswered_user_message(conv.id, msg.id)
+        # 取消の予約（pending）だけでなく、取消済みの記録（tombstone）も見る：保存の直後に cancel が先に発話を見つけて
+        # 消し、予約を消費してしまう順序があり、それを見逃すとモデルを呼んで宙に浮いた assistant を保存する（再レビュー 2026-10-21）
+        if client_turn_id in _cancelled_turns.get(user.id, {}) or \
+                client_turn_id in _completed_cancellations.get(user.id, {}):
+            await repos.delete_unanswered_user_message(conv.id, msg.id)  # 消えていれば False が返るだけ
             _complete_cancellation(user.id, client_turn_id)
             raise TurnCancelled(client_turn_id)
     await repos.touch_conversation(conv.id, now)
