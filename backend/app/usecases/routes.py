@@ -104,12 +104,13 @@ async def build_route(
     ]
     results = await asyncio.gather(*(_fetch_leg(a, b, settings, transport, profile) for a, b in pairs))
 
-    warnings = ["walk_long"] if profile == "foot" and any(
-        haversine_m(a[1], a[2], b[1], b[2]) > WALK_LONG_M for a, b in pairs
-    ) else []
-
     def finish(result: RoutePayload) -> RoutePayload:
-        result.warnings = warnings
+        # 注記は線を出した長い区間があるときだけ（線が1本も無いと誤りの行と2行になる。計画10 Task 4）。
+        drawn = {(leg.from_no, leg.to_no) for leg in result.legs}
+        long_drawn = any(
+            (a[0], b[0]) in drawn and haversine_m(a[1], a[2], b[1], b[2]) > WALK_LONG_M for a, b in pairs
+        )
+        result.warnings = ["walk_long"] if profile == "foot" and long_drawn else []
         return result
 
     legs = [leg for leg, _ in results if leg is not None]

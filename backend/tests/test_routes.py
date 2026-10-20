@@ -771,6 +771,25 @@ async def test_road_profiles_warning_boundary(monkeypatch, profile, distance):
     assert out.warnings == (["walk_long"] if profile == "foot" and distance > 8000 else [])
 
 
+# 計画10 Task 4 の実機の確認：徒歩の OSRM が落ちて線が1本も出ないとき、walk_long の行が誤りの行と並んで
+# 2行になった。注記は「線を出した長い区間」があるときだけ（設計書 2026-10-20 §4「線を出すが warnings に」）。
+@pytest.mark.asyncio
+async def test_road_profiles_walk_long_only_for_drawn_legs(monkeypatch):
+    monkeypatch.setattr(routes, "haversine_m", lambda *a: 9000)
+    down = await routes.build_route(_three_stops(), None, _settings(), profile="foot",
+                                    transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+    assert down.legs == [] and down.error_code == "failed" and down.warnings == []
+    calls = []
+
+    def half(r):
+        calls.append(r)
+        return httpx.Response(200, json=OK) if len(calls) == 1 else httpx.Response(503)
+
+    partial = await routes.build_route(_three_stops(), None, _settings(), profile="foot",
+                                       transport=httpx.MockTransport(half))
+    assert len(partial.legs) == 1 and partial.error_code == "partial" and partial.warnings == ["walk_long"]
+
+
 @pytest.mark.asyncio
 async def test_road_profiles_snapshot_events_and_dedup(monkeypatch):
     repos = MemoryRepos()
