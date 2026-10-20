@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { splitInlineSources } from "../src/app/lib/sources";
+const doc = "06_水環境と湧水.md > 4. 主要湧水地 > 4.3 丸池様";
+const label = "06編 水環境と湧水 > 4.3 丸池様";
+describe("splitInlineSources", () => {
+  it("preserves Japanese punctuation", () => {
+    expect(splitInlineSources(`記載されています（出典: ${doc}）。`)).toEqual({ body: "記載されています。", sources: [label] });
+  });
+  it.each(["、", "，", ";", "／"])("splits %s", (sep) => {
+    expect(splitInlineSources(`本文（出典：${doc}${sep}07_登山.md > 山頂）。`).sources).toEqual([label, "07編 登山 > 山頂"]);
+  });
+  it("handles English and trailing lines in order", () => {
+    expect(splitInlineSources("Stay here (sOuRcE: 10_宿泊.md > 宿泊).\nSource: 11_交通.md > バス")).toEqual({ body: "Stay here.", sources: ["10編 宿泊 > 宿泊", "11編 交通 > バス"] });
+  });
+  it.each(["**出典:**", "- 出典: ", "- **出典：**"])("handles %s", (prefix) => {
+    expect(splitInlineSources(`本文。\n${prefix}${doc}`)).toEqual({ body: "本文。", sources: [label] });
+  });
+  it("deduplicates normalized sources", () => {
+    expect(splitInlineSources(`本文（出典: ${doc}）。\n出典: ${label}`).sources).toEqual([label]);
+  });
+  it.each(["本文  のまま。  \n", "料金（大人500円）。"])("preserves ordinary text exactly", (text) => {
+    expect(splitInlineSources(text)).toEqual({ body: text, sources: [] });
+  });
+  it("protects an unfinished code block", () => {
+    const text = "```text\n出典: partial";
+    expect(splitInlineSources(text)).toEqual({ body: text, sources: [] });
+  });
+  it("hides partial streaming sources", () => {
+    expect(splitInlineSources("本文（出典: 06_")).toEqual({ body: "本文", sources: [] });
+  });
+  it.each(["`（出典: example）`", "``(Sources: example)``", "```text\n出典: example\n```\n", "~~~text\nSources: example\n~~~\n"])("protects code", (code) => {
+    expect(splitInlineSources(`${code}\n本文（出典: ${doc}）。`)).toEqual({ body: `${code}\n本文。`, sources: [label] });
+  });
+});

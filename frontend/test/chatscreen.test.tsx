@@ -723,3 +723,38 @@ describe("chat admission errors", () => {
     }
   });
 });
+
+describe("answer end sources", () => {
+  it.each(["ja", "en"] as const)("renders end sources in %s and preserves user text", async (lang) => {
+    setCurrentLang(lang);
+    const text = "記載されています（出典: 06_水環境と湧水.md > 4. 主要湧水地 > 4.3 丸池様）。";
+    try {
+      render(<ChatScreen onSend={vi.fn()} loadLatest={vi.fn().mockResolvedValue(detail({ messages: [
+        { id: 1, role: "user", content: text, created_at: "2026-10-17T01:00:00Z", meta: {} },
+        { id: 2, role: "assistant", content: text, created_at: "2026-10-17T01:00:05Z", meta: { plan: false } },
+      ] }))} />);
+      const bubble = await screen.findByTestId("chat-message-assistant");
+      expect(bubble).not.toHaveTextContent("（出典");
+      expect(bubble).toHaveTextContent("記載されています。");
+      const sources = screen.getByTestId("chat-end-sources");
+      expect(bubble).toContainElement(sources);
+      expect(sources).toHaveTextContent(lang === "ja" ? "出典" : "Sources");
+      expect(sources).toHaveTextContent(`${lang === "ja" ? "06編" : "Part 06"} 水環境と湧水 > 4.3 丸池様`);
+      expect(screen.getByTestId("chat-message-user")).toHaveTextContent(text);
+    } finally { setCurrentLang("ja"); }
+  });
+});
+
+it("hides streaming source tails and shows completed end sources", async () => {
+  const d = deferredSend();
+  render(<ChatScreen onSend={d.onSend} />);
+  type("丸池様");
+  fireEvent.click(screen.getByTestId("chat-send"));
+  act(() => d.handlers?.onToken?.("本文（出典: 06_"));
+  await waitFor(() => expect(screen.getByTestId("chat-streaming")).toHaveTextContent("本文"));
+  expect(screen.getByTestId("chat-streaming")).not.toHaveTextContent("出典");
+  act(() => d.handlers?.onToken?.("水環境と湧水.md > 丸池様）。"));
+  await waitFor(() => expect(screen.getByTestId("chat-end-sources")).toHaveTextContent("06編 水環境と湧水 > 丸池様"));
+  await act(async () => d.resolve());
+  expect(screen.getByTestId("chat-message-assistant")).not.toHaveTextContent("（出典");
+});
