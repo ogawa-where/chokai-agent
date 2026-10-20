@@ -124,6 +124,13 @@ class MemoryRepos:
         self._messages[row.id] = row
         return _msg_out(row)
 
+    async def find_message_by_client_turn_id(self, user_id: int, client_turn_id: str) -> MessageRow | None:
+        for msg in sorted(self._messages.values(), key=lambda m: m.id):
+            conv = self._convs.get(msg.conversation_id)
+            if conv is not None and conv.user_id == user_id and msg.meta.get("client_turn_id") == client_turn_id:
+                return _msg_out(msg)
+        return None
+
     async def delete_unanswered_user_message(self, conversation_id: int, message_id: int) -> bool:
         last = max((m for m in self._messages.values() if m.conversation_id == conversation_id),
                    key=lambda m: m.id, default=None)

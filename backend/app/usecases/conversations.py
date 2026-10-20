@@ -1,6 +1,6 @@
 """会話・プランの保存（usecases層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.3）。
 
-/chat は {conversation_id, message} だけを受ける。ここで会話の履歴を messages から読み、履歴の切り詰め
+/chat は {conversation_id, message, client_turn_id?} を受ける。ここで会話の履歴を messages から読み、履歴の切り詰め
 （20往復／30,000字）と同じロールの結合をサーバ側で行う（今までフロントの trimHistory・mergeSameRole が
 していたこと）。状態は「最新 snapshot の state を土台に preferences を上書き」して作り、プランが組まれる
 たびに嗜好側は preferences へ、残りは新しい snapshot へ書く（state_merge.split_state）。
@@ -117,7 +117,7 @@ def trim_history(messages: list[ChatMessage], max_turns: int = HISTORY_MAX_TURNS
 
 
 async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None, text: str,
-                       now: datetime) -> TurnPrep:
+                       now: datetime, client_turn_id: str | None = None) -> TurnPrep:
     """会話を用意して user message を保存し、usecase へ渡す履歴と状態を作る。
 
     conversation_id が無ければ会話を作る（title=text の先頭30字。発話そのものなので利用者の言語に訳さない）。
@@ -127,7 +127,8 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         conv = await repos.create_conversation(user.id, text[:TITLE_MAX_CHARS])
     else:
         conv = await get_own_conversation(repos, user, conversation_id)
-    msg = await repos.add_message(conv.id, "user", text, {})
+    meta = {"client_turn_id": client_turn_id} if client_turn_id is not None else {}
+    msg = await repos.add_message(conv.id, "user", text, meta)
     await repos.touch_conversation(conv.id, now)
     rows = await repos.list_messages(conv.id)
     # 答えが付かなかった user 発話が続いても、merge_same_role が次の発話へ改行でつなぐ（意図した動作）
@@ -360,3 +361,11 @@ async def cancel_turn(repos: Repos, user: UserRow, conversation_id: int, message
     """Remove the final unanswered user message from an owned conversation."""
     conv = await get_own_conversation(repos, user, conversation_id)
     return await repos.delete_unanswered_user_message(conv.id, message_id)
+
+
+async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -> bool:
+    """Cancel a client-known turn across the calling user's conversations."""
+    msg = await repos.find_message_by_client_turn_id(user.id, client_turn_id)
+    if msg is None:
+        return False
+    return await repos.delete_unanswered_user_message(msg.conversation_id, msg.id)

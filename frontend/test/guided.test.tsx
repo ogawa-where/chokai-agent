@@ -7,7 +7,7 @@ import { PlanChips } from "../src/app/components/PlanPanel";
 import { PlanItinerary } from "../src/app/components/PlanItinerary";
 import { cancelTurn, type PlanPayload, type Question } from "../src/app/lib/plan";
 import { setCurrentLang } from "../src/app/lib/i18n";
-import { sendChatStream, type ChatStreamHandlers, type DonePayload } from "../src/app/lib/chat-stream";
+import { createClientTurnId, sendChatStream, type ChatStreamHandlers, type DonePayload } from "../src/app/lib/chat-stream";
 import fixture from "./fixtures/plan_ok.json";
 const OK = fixture as PlanPayload;
 const done: DonePayload = { finish_reason: "stop", citations: [], tool_calls: 0, context_chars_used: 0 };
@@ -33,7 +33,7 @@ it.each(["ja", "en"] as const)("%s: inline date/time and question send structure
   expect(screen.getByTestId("chat-question")).toHaveTextContent(lang === "ja" ? "文章で答えていただいてもかまいません" : "You can also just type your answer");
 });
 
-async function setup(receiveTurn = true) {
+async function setup(receiveTurn = true, receiveConversation = true) {
   let handlers!: ChatStreamHandlers;
   let resolve!: (d: DonePayload) => void;
   const onSend = vi.fn((_text: string, h: ChatStreamHandlers) => { handlers = h; return new Promise<DonePayload>((r) => { resolve = r; }); });
@@ -41,7 +41,7 @@ async function setup(receiveTurn = true) {
   await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
   fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日、滝へ" } });
   fireEvent.click(screen.getByTestId("chat-send"));
-  act(() => { handlers.onConversation?.(8); if (receiveTurn) handlers.onTurn?.({ user_message_id: 42 }); });
+  act(() => { if (receiveConversation) handlers.onConversation?.(8); if (receiveTurn) handlers.onTurn?.({ user_message_id: 42 }); });
   return { handlers, resolve };
 }
 
@@ -62,9 +62,9 @@ it.each([false, true])("stop keeps plan iff received (%s), ignores late events a
   expect(Boolean(screen.queryByTestId("chat-message-user"))).toBe(received);
   expect(Boolean(screen.queryByTestId("chat-plan-block"))).toBe(received);
   // Optional image-manifest GET is independent of cancelling a conversation.
-  const cancellations = fetchMock.mock.calls.filter(([url]) => String(url).includes("/conversations/8/cancel"));
+  const cancellations = fetchMock.mock.calls.filter(([url]) => String(url).includes("/conversations/cancel"));
   expect(cancellations).toHaveLength(received ? 0 : 1);
-  if (!received) expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/conversations/8/cancel"), expect.objectContaining({ method: "POST", credentials: "include", body: JSON.stringify({ message_id: 42 }) }));
+  if (!received) expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/conversations/cancel"), expect.objectContaining({ method: "POST", credentials: "include", body: JSON.stringify({ client_turn_id: handlers.clientTurnId }) }));
   await act(async () => { handlers.onToken?.("遅延"); handlers.onPlan?.(OK); resolve(done); });
   expect(screen.queryByTestId("chat-message-assistant")).toBeNull();
   expect(screen.queryByTestId("chat-streaming")).toBeNull();
@@ -100,8 +100,8 @@ it.each(["ja", "en"] as const)("%s: forecast heading and no weather switch chips
 
 it("cancel helper returns deleted and surfaces HTTP failures", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response('{"deleted":false}')).mockResolvedValueOnce(new Response('{"detail":"failed"}', { status: 500 })));
-  await expect(cancelTurn(8, 42)).resolves.toEqual({ deleted: false });
-  await expect(cancelTurn(8, 42)).rejects.toThrow("failed");
+  await expect(cancelTurn({ clientTurnId: "client-42" })).resolves.toEqual({ deleted: false });
+  await expect(cancelTurn({ clientTurnId: "client-42" })).rejects.toThrow("failed");
 });
 
 it("question selections post the exact supplied action and show the next question", async () => {
@@ -120,20 +120,70 @@ it("question selections post the exact supplied action and show the next questio
   expect(screen.getByTestId("chat-plan-note")).toHaveTextContent("車なしにしました");
 });
 
-it("failed cancellation is ignored and old completion cannot reset a resent turn", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+it.each([false, true])("reconciles server history after unsuccessful cancellation (transport failure=%s)", async (fails) => {
+  const detail = {
+    conversation: { id: 8, title: "相談", started_at: "", last_at: "" },
+    messages: [
+      { id: 42, role: "user", content: "明日、滝へ", created_at: "", meta: {} },
+      { id: 43, role: "assistant", content: "サーバに保存された回答", created_at: "", meta: { plan: true } },
+    ], plan: OK, snapshot_id: 1,
+  };
+  let reload!: () => void;
+  const fetchMock = vi.fn((url: string) => {
+    if (String(url).endsWith("/cancel")) return fails ? Promise.reject(new Error("offline")) : Promise.resolve(new Response('{"deleted":false}'));
+    if (String(url).endsWith("/conversations/8")) return new Promise<Response>((resolve) => { reload = () => resolve(new Response(JSON.stringify(detail))); });
+    return Promise.resolve(new Response('{}'));
+  });
+  vi.stubGlobal("fetch", fetchMock);
   const { handlers, resolve } = await setup();
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
-  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明後日、滝へ" } });
-  fireEvent.click(screen.getByTestId("chat-send"));
-  await act(async () => { resolve(done); });
-  expect(screen.getByTestId("chat-stop")).toBeEnabled();
-  expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
-  expect(screen.getByTestId("chat-message-user")).toHaveTextContent("明後日、滝へ");
-  act(() => handlers.onToken?.("古い本文"));
-  expect(screen.queryByTestId("chat-streaming")).toBeNull();
+  expect(screen.getByTestId("chat-input")).toBeDisabled();
+  await act(async () => reload());
+  expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("サーバに保存された回答");
+  expect(screen.getByTestId("chat-message-user")).toHaveTextContent("明日、滝へ");
+  expect(screen.getByTestId("chat-plan-block")).toBeInTheDocument();
+  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(screen.getByTestId("chat-input")).toBeEnabled();
+  expect(screen.getByRole("status")).toHaveTextContent("送信は取り消せませんでした。答えが届いたら表示します");
+  await act(async () => { handlers.onToken?.("古い本文"); resolve(done); });
+  expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("サーバに保存された回答");
+});
+
+it("reloads latest without a conversation id and restores text only when absent", async () => {
+  const fetchMock = vi.fn((url: string) => Promise.resolve(String(url).endsWith("/cancel")
+    ? new Response('{"deleted":false}')
+    : new Response(JSON.stringify({ conversation: { id: 9, title: "相談", started_at: "", last_at: "" }, messages: [
+      { id: 2, role: "assistant", content: "以前の回答", created_at: "", meta: {} },
+    ], plan: null, snapshot_id: null }))));
+  vi.stubGlobal("fetch", fetchMock);
+  await setup(false, false);
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
-  expect(screen.getByTestId("chat-input")).toHaveValue("明後日、滝へ");
+  expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/conversations/latest"), expect.objectContaining({ method: "GET", credentials: "include" }));
+  expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("以前の回答");
+  expect(screen.getByTestId("chat-input")).toHaveValue("明日、滝へ");
+  expect(screen.getByTestId("chat-input")).toBeEnabled();
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("keeps send locked if reconciliation fails, then retries the server restore", async () => {
+  let attempts = 0;
+  vi.stubGlobal("fetch", vi.fn((url: string) => {
+    if (String(url).endsWith("/cancel")) return Promise.reject(new Error("offline"));
+    if (attempts++ === 0) return Promise.reject(new Error("offline"));
+    return Promise.resolve(new Response(JSON.stringify({ conversation: { id: 8, title: "相談", started_at: "", last_at: "" }, messages: [
+      { id: 42, role: "user", content: "明日、滝へ", created_at: "", meta: {} },
+    ], plan: null, snapshot_id: null })));
+  }));
+  await setup();
+  await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
+  expect(screen.getByTestId("chat-input")).toBeDisabled();
+  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(screen.getByTestId("chat-send")).toBeDisabled();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "再読み込み" })));
+  expect(screen.getByTestId("chat-input")).toBeEnabled();
+  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(screen.getByTestId("chat-message-user")).toHaveTextContent("明日、滝へ");
+  expect(screen.getByRole("status")).toHaveTextContent("送信は取り消せませんでした。");
 });
 
 it("stop during typewriter drain immediately finalizes the completed exchange", async () => {
@@ -153,10 +203,10 @@ it("stop during typewriter drain immediately finalizes the completed exchange", 
 });
 
 
-it.each([false, true])("awaits cancellation before allowing resend (failure=%s)", async (fails) => {
+it("awaits successful cancellation before allowing resend", async () => {
   let settle!: () => void;
   const fetchMock = vi.fn((url: string) => String(url).includes("/cancel")
-    ? new Promise<Response>((resolve, reject) => { settle = () => fails ? reject(new Error("offline")) : resolve(new Response('{"deleted":true}')); })
+    ? new Promise<Response>((resolve) => { settle = () => resolve(new Response('{"deleted":true}')); })
     : Promise.resolve(new Response('{}')));
   vi.stubGlobal("fetch", fetchMock);
   const { resolve } = await setup();
@@ -169,16 +219,18 @@ it.each([false, true])("awaits cancellation before allowing resend (failure=%s)"
   expect(screen.getByTestId("chat-input")).toHaveValue("明日、滝へ");
 });
 
-it("restores input without cancelling when stopped before turn identity arrives", async () => {
-  const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
+it("cancels by client id before turn identity or conversation header arrives", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response('{"deleted":true}'));
   vi.stubGlobal("fetch", fetchMock);
-  const { handlers, resolve } = await setup(false);
+  const { handlers, resolve } = await setup(false, false);
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
+  expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/conversations/cancel"), expect.objectContaining({ body: JSON.stringify({ client_turn_id: handlers.clientTurnId }) }));
+  expect(handlers.clientTurnId).toEqual(expect.any(String));
   act(() => handlers.onTurn?.({ user_message_id: 99 }));
   await act(async () => resolve(done));
   expect(screen.getByTestId("chat-input")).toBeEnabled();
   expect(screen.getByTestId("chat-input")).toHaveValue("明日、滝へ");
-  expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/cancel"))).toHaveLength(0);
+  expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/cancel"))).toHaveLength(1);
 });
 
 it("restores a cancelled assistant explanation as a normal reply with its plan anchor", async () => {
@@ -209,6 +261,7 @@ it("dispatches turn identity and server done before the SSE transport closes", a
   expect(onTurn).toHaveBeenCalledWith({ user_message_id: 42 });
   stream.close();
   await expect(result).resolves.toEqual(done);
+  expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({ conversation_id: 8, message: "相談", client_turn_id: expect.any(String) });
 });
 
 it("stop after the done event but before transport close keeps the answered turn", async () => {
@@ -226,6 +279,7 @@ it("stop after the done event but before transport close keeps the answered turn
 });
 
 it("hides the scroll button after stopping the first message, including later empty-screen scrolls", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('{"deleted":true}')));
   const { resolve } = await setup(false);
   const container = screen.getByTestId("chat-scroll-container");
   Object.defineProperties(container, {
@@ -241,4 +295,22 @@ it("hides the scroll button after stopping the first message, including later em
   fireEvent.scroll(screen.getByTestId("chat-scroll-container"));
   expect(screen.queryByTestId("chat-scroll-bottom")).toBeNull();
   await act(async () => resolve(done));
+});
+
+it("uses a fresh random fallback when randomUUID is unavailable", () => {
+  vi.stubGlobal("crypto", {});
+  const first = createClientTurnId();
+  expect(first.length).toBeGreaterThan(0);
+  expect(createClientTurnId()).not.toBe(first);
+});
+
+it("sends the same client turn id supplied by the composer", async () => {
+  const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(
+    `event: done\ndata: ${JSON.stringify(done)}\n\n`, { headers: { "Content-Type": "text/event-stream" } },
+  )));
+  vi.stubGlobal("fetch", fetchMock);
+  await sendChatStream("相談", null, { clientTurnId: "client-known-turn" });
+  expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({
+    conversation_id: null, message: "相談", client_turn_id: "client-known-turn",
+  });
 });

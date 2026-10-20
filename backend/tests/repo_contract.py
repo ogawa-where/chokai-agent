@@ -231,7 +231,28 @@ async def export_listing(r: Repos) -> None:
 
 
 
+async def client_turn_lookup_is_owned_and_cross_conversation(r: Repos) -> None:
+    user = await r.create_user("client01", "A", "ja")
+    other = await r.create_user("client02", "B", "ja")
+    conv = await r.create_conversation(user.id, "First")
+    second = await r.create_conversation(user.id, "Second")
+    foreign = await r.create_conversation(other.id, "Foreign")
+    client_id = "12345678-1234-1234-1234-123456789abc"
+    await r.add_message(foreign.id, "user", "foreign", {"client_turn_id": client_id})
+    await r.add_message(conv.id, "user", "unrelated", {})
+    target = await r.add_message(second.id, "user", "target", {"client_turn_id": client_id})
+    assert await r.find_message_by_client_turn_id(user.id, client_id) == target
+    assert await r.find_message_by_client_turn_id(user.id, "unknown") is None
+    assert await r.find_message_by_client_turn_id(MISSING, client_id) is None
+    found = await r.find_message_by_client_turn_id(user.id, client_id)
+    found.meta["changed"] = True
+    assert await r.find_message_by_client_turn_id(user.id, client_id) == target
+    assert await r.delete_unanswered_user_message(second.id, target.id)
+    assert await r.find_message_by_client_turn_id(user.id, client_id) is None
+
+
 CONTRACT = [
+    client_turn_lookup_is_owned_and_cross_conversation,
     users_and_sessions_roundtrip,
     duplicate_login_is_rejected,
     preferences_roundtrip,

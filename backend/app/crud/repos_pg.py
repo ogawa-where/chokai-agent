@@ -182,6 +182,13 @@ class PgRepos:
         )
         return await self._one(stmt, MessageRow)
 
+    async def find_message_by_client_turn_id(self, user_id: int, client_turn_id: str) -> MessageRow | None:
+        stmt = (select(_messages).join(_convs, _messages.c.conversation_id == _convs.c.id)
+                .where(_convs.c.user_id == user_id,
+                       _messages.c.meta["client_turn_id"].astext == client_turn_id)
+                .order_by(_messages.c.id).limit(1))
+        return await self._one(stmt, MessageRow)
+
     async def delete_unanswered_user_message(self, conversation_id: int, message_id: int) -> bool:
         async with self._sm.begin() as session:
             last_id = (select(_messages.c.id)

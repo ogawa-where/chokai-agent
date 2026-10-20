@@ -188,7 +188,7 @@ describe("sendChatStream", () => {
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("include");
     // 履歴・plan_state はサーバが会話から組み立てる（spec §4）。
-    expect(JSON.parse(String(init.body))).toEqual({ conversation_id: 7, message: USER });
+    expect(JSON.parse(String(init.body))).toEqual({ conversation_id: 7, message: USER, client_turn_id: expect.any(String) });
     expect((init.headers as Record<string, string>).accept).toBe("text/event-stream");
   });
 
@@ -202,7 +202,7 @@ describe("sendChatStream", () => {
     await sendChatStream(USER, null, { onConversation });
 
     const init = fetchMock.mock.calls[0][1] as RequestInit;
-    expect(JSON.parse(String(init.body))).toEqual({ conversation_id: null, message: USER });
+    expect(JSON.parse(String(init.body))).toEqual({ conversation_id: null, message: USER, client_turn_id: expect.any(String) });
     expect(onConversation).toHaveBeenCalledExactlyOnceWith(42);
   });
 

@@ -126,6 +126,7 @@ async def test_prepare_turn_creates_a_conversation_with_title_and_one_user_messa
     assert prep.plan_state is None  # 嗜好も snapshot も無い
     rows = await repos.list_messages(prep.conversation.id)
     assert [(r.id, r.role, r.content) for r in rows] == [(prep.user_message_id, "user", text)]
+    assert rows[0].meta == {}
 
 
 @pytest.mark.asyncio
@@ -953,3 +954,82 @@ async def test_cancel_endpoint_targets_message_and_checks_ownership(repos):
     with pytest.raises(HTTPException) as error:
         await cancel(body, 999999, user)
     assert error.value.status_code == 404
+
+
+CLIENT_TURN_ID = '12345678-1234-1234-1234-123456789abc'
+
+
+@pytest.mark.asyncio
+async def test_prepare_turn_stores_optional_client_turn_id(repos):
+    user = await _user(repos)
+    prep = await conversations.prepare_turn(repos, user, None, 'hello', T0,
+                                            client_turn_id=CLIENT_TURN_ID)
+    rows = await repos.list_messages(prep.conversation.id)
+    assert rows[0].meta == {'client_turn_id': CLIENT_TURN_ID}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('case', ['unanswered', 'answered', 'plan_note', 'unknown', 'other_user', 'later_user', 'assistant'])
+async def test_cancel_by_client_id_only_matching_unanswered_prompt(repos, case):
+    from app.routers.conversations import cancel_by_client_turn
+    from app.schemas.conversations import CancelByClientTurnRequest
+    user = await _user(repos)
+    owner = await _user(repos, 'Other') if case == 'other_user' else user
+    conv = await repos.create_conversation(owner.id, 'Trip')
+    meta = {'client_turn_id': CLIENT_TURN_ID}
+    if case == 'plan_note':
+        meta['kind'] = 'plan_note'
+    await repos.add_message(conv.id, 'assistant' if case == 'assistant' else 'user', 'target', meta)
+    if case in ('answered', 'later_user'):
+        await repos.add_message(conv.id, 'assistant' if case == 'answered' else 'user', 'later', {})
+    unrelated = await repos.create_conversation(user.id, 'Unrelated')
+    untouched = await repos.add_message(unrelated.id, 'user', 'keep', {})
+    before = await repos.list_messages(conv.id)
+    body = CancelByClientTurnRequest(client_turn_id=(
+        '00000000-0000-0000-0000-000000000000' if case == 'unknown' else CLIENT_TURN_ID))
+    assert (await cancel_by_client_turn(body, user)).deleted is (case == 'unanswered')
+    assert await repos.list_messages(conv.id) == ([] if case == 'unanswered' else before)
+    assert await repos.list_messages(unrelated.id) == [untouched]
+    assert (await cancel_by_client_turn(body, user)).deleted is False
+
+
+@pytest.mark.asyncio
+async def test_client_cancel_http_auth_and_idempotence(repos):
+    from httpx import ASGITransport, AsyncClient
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
+        body = {'client_turn_id': CLIENT_TURN_ID}
+        assert (await client.post('/conversations/cancel', json=body)).status_code == 401
+        response = await client.post('/auth/register', json={'display_name': 'Test'})
+        assert response.status_code == 200
+        user = await repos.get_user_by_login(response.json()['login_id'])
+        prep = await conversations.prepare_turn(repos, user, None, 'hello', T0,
+                                                client_turn_id=CLIENT_TURN_ID)
+        assert (await client.post('/conversations/cancel', json=body)).json() == {'deleted': True}
+        assert await repos.list_messages(prep.conversation.id) == []
+        assert (await client.post('/conversations/cancel', json=body)).json() == {'deleted': False}
+
+
+@pytest.mark.asyncio
+async def test_chat_client_turn_id_reaches_storage_and_turn_event(repos, scripted):
+    from httpx import ASGITransport, AsyncClient
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
+        assert (await client.post('/auth/register', json={'display_name': 'Test'})).status_code == 200
+        response = await client.post('/chat', json={'message': 'hello', 'client_turn_id': CLIENT_TURN_ID})
+        assert response.status_code == 200
+        events = parse_sse(response.text)
+        turn = events[0]
+        assert turn[0] == 'turn'
+        rows = await repos.list_messages(int(response.headers['X-Conversation-Id']))
+        assert rows[0].id == turn[1]['user_message_id']
+        assert rows[0].meta['client_turn_id'] == CLIENT_TURN_ID
+
+
+@pytest.mark.parametrize('invalid', ['', 'not a uuid', 'a' * 65])
+def test_client_turn_id_validation(invalid):
+    from pydantic import ValidationError
+    from app.schemas.chat import ChatRequest
+    from app.schemas.conversations import CancelByClientTurnRequest
+    with pytest.raises(ValidationError):
+        ChatRequest(message='hello', client_turn_id=invalid)
+    with pytest.raises(ValidationError):
+        CancelByClientTurnRequest(client_turn_id=invalid)
