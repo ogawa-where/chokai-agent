@@ -157,6 +157,7 @@ LLM にはその事実の答えだけを書かせる。その段落は通常の�
 `PlanPayload.decisions` はプランの判断理由の配列（既定 `[]`）。各要素は `{ "key": "weather", "text": "…" }`。
 `status="ok"` のとき、`weather`・`safety`・`conditions`・`area`・`excluded`・`placed` の順で最大6件。
 `excluded` は除外0件なら省略し、既存 `excluded[].reason.text` の出現順で異なる理由を最大2つ使う。
+`excluded` の件数は `build_excluded` が表示上限5件に切り詰める前の候補数（判定で除外され、非表示・回避タグ・配置済みでない体験）で、表示された `excluded` 配列の長さとは異なることがある。
 文はプランを組んだ時点の利用者の言語（日本語・英語）で backend が作る。
 `need_date`・`need_time`・`day_over` は空配列。既存 snapshot にこのフィールドが無い場合も空配列として扱う。
 SSE `plan` と `POST /plan` の応答は同じ形。frontend は key でアイコンを選び、text をそのまま表示する。
