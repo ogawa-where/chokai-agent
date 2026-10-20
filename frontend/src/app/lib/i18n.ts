@@ -26,6 +26,7 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "image.ai_generated": { ja: "イメージ（AI 生成）", en: "Illustrative image (AI-generated)" },
   // 設計書 2026-10-20 計画11：条件シートの日本語・英語。
   "conditions.adults": { ja: "大人だけ", en: "Adults only" },
   "conditions.preschool": { ja: "未就学", en: "Preschool" },
