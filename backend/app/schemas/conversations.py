@@ -37,5 +37,12 @@ class CancelRequest(BaseModel):
     message_id: int
 
 
+class CancelByClientTurnRequest(BaseModel):
+    client_turn_id: str = Field(
+        max_length=64,
+        pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+    )
+
+
 class CancelResponse(BaseModel):
     deleted: bool

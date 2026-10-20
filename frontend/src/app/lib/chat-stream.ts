@@ -12,7 +12,7 @@
 //
 // 会話の履歴とプランの状態はサーバが持つ（spec
 // docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。送るのは
-// {conversation_id, message} だけで、履歴の切り詰めもサーバが行う。
+// {conversation_id, message, client_turn_id} で、履歴の切り詰めもサーバが行う。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";
 import { DICTIONARY, getLang, t, type TKey } from "./i18n";
@@ -104,7 +104,12 @@ export type ChatStreamEvent =
   | ({ type: "done" } & DonePayload)
   | ({ type: "error" } & ErrorPayload);
 
+export function createClientTurnId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 export interface ChatStreamHandlers {
+  clientTurnId?: string;
   onTurn?: (payload: TurnPayload) => void;
   /** Server persistence is complete, independently of typewriter animation. */
   onDone?: (payload: DonePayload) => void;
@@ -158,7 +163,7 @@ export async function sendChatStream(
       headers: { "content-type": "application/json", accept: "text/event-stream" },
       // セッションの Cookie で本人を確かめる。履歴・プランの状態はサーバが会話から組み立てる。
       credentials: "include",
-      body: JSON.stringify({ conversation_id: conversationId, message: text }),
+      body: JSON.stringify({ conversation_id: conversationId, message: text, client_turn_id: handlers.clientTurnId ?? createClientTurnId() }),
       signal: handlers.signal,
     });
   } catch (cause) {

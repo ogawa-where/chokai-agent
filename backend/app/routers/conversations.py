@@ -10,7 +10,10 @@ from fastapi import Path, APIRouter, Depends, HTTPException
 
 from app.core.startup import get_repos
 from app.routers._deps import current_user
-from app.schemas.conversations import CancelRequest, CancelResponse, ConversationDetail, ConversationOut, MessageOut
+from app.schemas.conversations import (
+    CancelByClientTurnRequest, CancelRequest, CancelResponse,
+    ConversationDetail, ConversationOut, MessageOut,
+)
 from app.usecases import accounts, conversations
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
@@ -64,3 +67,10 @@ async def cancel(payload: CancelRequest, conversation_id: int = Path(ge=1, le=2*
         return CancelResponse(deleted=await conversations.cancel_turn(get_repos(), user, conversation_id, payload.message_id))
     except conversations.ConversationNotFound as e:
         raise HTTPException(status_code=404, detail=_NOT_FOUND) from e
+
+
+@router.post("/cancel", response_model=CancelResponse)
+async def cancel_by_client_turn(payload: CancelByClientTurnRequest,
+                                user: accounts.UserRow = Depends(current_user)) -> CancelResponse:
+    return CancelResponse(deleted=await conversations.cancel_client_turn(
+        get_repos(), user, payload.client_turn_id))

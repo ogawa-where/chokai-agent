@@ -466,11 +466,11 @@ export function planUpdateNote(changeNote?: string | null): string | null {
   return note ? t("plan.updated_note", { note }) : null;
 }
 
-export async function cancelTurn(conversationId: number, messageId: number): Promise<{ deleted: boolean }> {
-  const resp = await fetch(`${API_BASE}/conversations/${conversationId}/cancel`, {
+export async function cancelTurn({ clientTurnId }: { clientTurnId: string }): Promise<{ deleted: boolean }> {
+  const resp = await fetch(`${API_BASE}/conversations/cancel`, {
     method: "POST", credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message_id: messageId }),
+    body: JSON.stringify({ client_turn_id: clientTurnId }),
   });
   if (resp.status === 401) throw new AuthError();
   const payload: unknown = safeJson(await resp.text());

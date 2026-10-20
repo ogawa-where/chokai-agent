@@ -24,6 +24,7 @@
 | `GET /conversations/latest` | 最新の会話の詳細。会話が無ければ 404 | routers/conversations.py |
 | `GET /conversations/{id}` | 会話の詳細。無い・他人の会話は 404 | routers/conversations.py |
 | `POST /conversations/{id}/cancel` | JSON body `{ "message_id": 123 }`（必須の整数）。指定の message がこの会話に属する最後の user 発話で、`meta.kind` が `plan_note` でなく、後続の assistant が無い場合だけ削除し `{ "deleted": true }`。対象が無い・条件を満たさない・削除済みなら `{ "deleted": false }`（冪等）。ログイン必須、無い・他人の会話は404（計画13 G5） | routers/conversations.py |
+| `POST /conversations/cancel` | JSON body `{ "client_turn_id": "…" }`。ログイン必須。呼び出した利用者の全会話から `meta.client_turn_id` が一致する message を探し、その会話の最後の message で user、`meta.kind` が `plan_note` でなく、後続の assistant が無い場合だけ削除し `{ "deleted": true }`。不明な id・他人の id・条件不成立・削除済みは `{ "deleted": false }`（404 にしない、冪等）。`turn` イベントが届く前に止めたときに使う（計画13 最終レビュー） | routers/conversations.py |
 | `POST /plans/saved` | プランの登録。`{conversation_id, snapshot_id}` → 201 `{id}`。同じ内容が登録済みなら 200 `{id, duplicate: true}`（§2.5） | routers/saved_plans.py |
 | `GET /plans/saved` | 本人の登録したプランの一覧（新しい順） | routers/saved_plans.py |
 | `GET /plans/saved/{id}` | 登録したプラン1件（登録時の payload のまま）。他人・無い id は 404 | routers/saved_plans.py |
@@ -102,6 +103,11 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
   （recoverable: true）を流して打ち切る
 
 ### 2.2 レスポンス: `text/event-stream`
+
+`POST /chat` の本文に任意の `client_turn_id`（最大 64 字、UUID 形式）を入れられる。送信前にクライアントが発話ごとに作り、
+保存する user message の `meta.client_turn_id` に記録する（省略・null は従来どおり。形式不正・長さ超過は 422）。
+応答ヘッダや最初の `turn` を受け取る前に止めた場合も、この id で `POST /conversations/cancel` に取り消しを頼める。
+どちらの cancel も `{deleted: false}` は削除の成功ではないので、クライアントは会話を読み直して履歴と照合する。
 
 ストリームの最初のイベントは必ず `turn`。`user_message_id` は、このターンの開始前に保存した user message の整数 ID。
 停止時はこの ID を `POST /conversations/{id}/cancel` の JSON body `message_id` に指定する（計画13 G5）。

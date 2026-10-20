@@ -38,6 +38,7 @@ import {
   resolveScrollBehavior,
   takeTypewriterStep,
 } from "../lib/chat-layout";
+import { createClientTurnId } from "../lib/chat-stream";
 import type {
   ChatStreamHandlers,
   Citation,
@@ -49,6 +50,7 @@ import { t, useLang, type Lang, type TKey } from "../lib/i18n";
 import {
   createConversation,
   getLatestConversation,
+  getConversation,
   isPlanNote,
   type ConversationDetail,
 } from "../lib/conversations";
@@ -156,6 +158,8 @@ export function ChatScreen({
   // 競って新しい会話を作らせない）。失敗したら空の会話ではなく「再読み込み」を出す。
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
   const [loadEpoch, setLoadEpoch] = useState(0);
+  const [cancelNote, setCancelNote] = useState(false);
+  const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
   // 進行中のターンで plan イベントを受け取ったか（要約カードを応答の下に出す）。
   const [planThisTurn, setPlanThisTurn] = useState(false);
@@ -184,7 +188,7 @@ export function ChatScreen({
   const composerBarRef = useRef<HTMLDivElement>(null);
   const shouldAnchorUserRef = useRef(false);
   const hasSubmittedRef = useRef(false);
-  const turnRef = useRef<{ text: string; user: ChatMessage; conversationId: number | null; messageId: number | null; serverDone: boolean } | null>(null);
+  const turnRef = useRef<{ text: string; clientTurnId: string; user: ChatMessage; conversationId: number | null; messageId: number | null; serverDone: boolean } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const streamBufferRef = useRef("");
   const answerRef = useRef("");
@@ -235,6 +239,10 @@ export function ChatScreen({
   // /chat でサーバが会話を作る。読み終える前に送信が始まっていたら上書きしない。
   // 「再読み込み」は loadEpoch を進めて読み直す。
   useEffect(() => {
+    if (reconcileRef.current) {
+      void reconcileRef.current();
+      return;
+    }
     let cancelled = false;
     loadLatest().then(
       (detail) => {
@@ -321,7 +329,9 @@ export function ChatScreen({
     shouldAnchorUserRef.current = true;
     spacerAdjustRunsRef.current = 0;
     const userMessage: ChatMessage = { role: "user", text };
-    turnRef.current = { text: raw, user: userMessage, conversationId, messageId: null, serverDone: false };
+    const clientTurnId = createClientTurnId();
+    setCancelNote(false);
+    turnRef.current = { text: raw, clientTurnId, user: userMessage, conversationId, messageId: null, serverDone: false };
     setMessages((m) => [...m, userMessage]);
     setInput("");
     setPending(true);
@@ -343,6 +353,7 @@ export function ChatScreen({
       const done = await onSend(
         text,
         {
+          clientTurnId,
           signal: controller.signal,
           onTurn: ({ user_message_id }) => {
             if (!controller.signal.aborted && turnRef.current) turnRef.current.messageId = user_message_id;
@@ -540,12 +551,37 @@ export function ChatScreen({
     if (planThisTurnRef.current) {
       setMessages((m) => m.map((message) => message === turn.user ? { ...message, hasPlan: true } : message));
     } else {
-      setMessages((m) => m.filter((message) => message !== turn.user));
-      setInput(turn.text);
-      // An abort before the first turn event has no stable message id: skip
-      // cancellation and restore the text; never target the last message.
-      if (turn.conversationId !== null && turn.messageId !== null) {
-        await cancelTurn(turn.conversationId, turn.messageId).catch(() => {});
+      const reconcile = async () => {
+        try {
+          const detail = await (turn.conversationId === null ? getLatestConversation() : getConversation(turn.conversationId));
+          if (!mountedRef.current) return;
+          setMessages(detail ? restoredMessages(detail) : []);
+          setConversationId(detail?.conversation.id ?? null);
+          if (detail) onConversation?.(detail.conversation.id);
+          if (detail?.plan) planner.receive(detail.plan);
+          else planner.clear();
+          const present = detail?.messages.some((m) => m.role === "user" && !isPlanNote(m) &&
+            (turn.messageId !== null ? m.id === turn.messageId : m.content === turn.text.trim()));
+          setInput(present ? "" : turn.text);
+          setCancelNote(Boolean(present));
+          reconcileRef.current = null;
+          setLoadState("ready");
+        } catch (e) {
+          if (!mountedRef.current) return;
+          if (e instanceof AuthError) onAuthError?.();
+          setLoadState("failed");
+        }
+      };
+      let deleted = false;
+      try { deleted = (await cancelTurn({ clientTurnId: turn.clientTurnId })).deleted === true; }
+      catch { /* Reconcile uncertain cancellation with persisted history. */ }
+      if (!mountedRef.current) return;
+      if (deleted) {
+        setMessages((m) => m.filter((message) => message !== turn.user));
+        setInput(turn.text);
+      } else {
+        reconcileRef.current = reconcile;
+        await reconcile();
       }
     }
     if (!mountedRef.current) return;
@@ -1123,6 +1159,8 @@ export function ChatScreen({
                       {t("chat.thinking")}
                     </div>
                   )}
+                  {loadState === "failed" && !empty && loadFailedBlock}
+                  {cancelNote && <p role="status" className="text-muted-foreground text-xs">{t("chat.cancel_failed")}</p>}
                   {langNote && (
                     <p
                       data-testid="chat-lang-note"
