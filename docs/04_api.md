@@ -107,7 +107,7 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 `POST /chat` の本文に任意の `client_turn_id`（最大 64 字、UUID 形式）を入れられる。送信前にクライアントが発話ごとに作り、
 保存する user message の `meta.client_turn_id` に記録する（省略・null は従来どおり。形式不正・長さ超過は 422）。
 応答ヘッダや最初の `turn` を受け取る前に止めた場合も、この id で `POST /conversations/cancel` に取り消しを頼める。
-`pending: true` は保存前の取消を受け付けたことを表す。`prepare_turn` は user message の保存直後に取消の記録を確かめ、該当すれば同じ条件つきの
+`pending: true` は保存前の取消を受け付けたことを表す。`prepare_turn` は user message の保存直後に取消の記録（予約と取消済みの両方）を確かめ、該当すれば同じ条件つきの
 削除をしてターンを中止する（モデル呼び出し・assistant の保存はしない）。この確認は StreamingResponse を作る前なので、`POST /chat` は
 SSE ではなく HTTP 409（`{"detail": {"code": "cancelled"}}`、`X-Error-Code: cancelled`）を返す。取消の記録は利用者単位のプロセス内の
 レジストリで 10 分で失効する（単一プロセスの構成でのみ有効。複数 worker にするなら共有ストアが要る）。client_turn_id は発話ごとに新しく作る。
