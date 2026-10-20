@@ -297,10 +297,11 @@ it("hides the scroll button after stopping the first message, including later em
   await act(async () => resolve(done));
 });
 
-it("uses a fresh random fallback when randomUUID is unavailable", () => {
-  vi.stubGlobal("crypto", {});
+it.each([false, true])("uses a UUID v4 fallback without randomUUID (getRandomValues=%s)", (useCrypto) => {
+  vi.stubGlobal("crypto", useCrypto ? { getRandomValues: crypto.getRandomValues.bind(crypto) } : {});
   const first = createClientTurnId();
-  expect(first.length).toBeGreaterThan(0);
+  expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+  expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   expect(createClientTurnId()).not.toBe(first);
 });
 
@@ -313,4 +314,38 @@ it("sends the same client turn id supplied by the composer", async () => {
   expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({
     conversation_id: null, message: "相談", client_turn_id: "client-known-turn",
   });
+});
+
+
+it.each(["sse", "http", "done"])("pending cancellation restores input without reload and ignores late %s", async (outcome) => {
+  vi.stubGlobal("crypto", {});
+  let respond!: (response: Response) => void;
+  const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
+    void _init;
+    if (String(url).endsWith("/chat")) return new Promise<Response>((resolve) => { respond = resolve; });
+    return Promise.resolve(new Response(String(url).endsWith("/cancel") ? '{"deleted":false,"pending":true}' : '{}'));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<ChatScreen onSend={(text, handlers) => sendChatStream(text, null, handlers)} loadLatest={async () => null} />);
+  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日、滝へ" } });
+  fireEvent.click(screen.getByTestId("chat-send"));
+  await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
+  const chatCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/chat"))!;
+  const cancelCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/cancel"))!;
+  const sent = JSON.parse(String((chatCall as unknown as [string, RequestInit])[1].body));
+  const cancelled = JSON.parse(String((cancelCall as unknown as [string, RequestInit])[1].body));
+  expect(sent.client_turn_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+  expect(cancelled.client_turn_id).toBe(sent.client_turn_id);
+  await act(async () => respond(outcome === "http"
+    ? new Response('{"detail":"cancelled","code":"cancelled"}', { status: 409, headers: { "X-Error-Code": "cancelled" } })
+    : new Response(outcome === "sse"
+      ? 'event: error\ndata: {"message":"cancelled","code":"cancelled","recoverable":false}\n\n'
+      : `event: done\ndata: ${JSON.stringify(done)}\n\n`, { headers: { "Content-Type": "text/event-stream" } })));
+  expect(screen.queryByTestId("chat-message-user")).toBeNull();
+  expect(screen.queryByTestId("chat-message-assistant")).toBeNull();
+  expect(screen.getByTestId("chat-input")).toHaveValue("明日、滝へ");
+  expect(screen.getByTestId("chat-input")).toBeEnabled();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(fetchMock.mock.calls.some(([url]) => /\/conversations(?:\/latest|\/\d+)$/.test(String(url)))).toBe(false);
 });
