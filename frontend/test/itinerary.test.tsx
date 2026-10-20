@@ -96,3 +96,14 @@ describe("行程だけのプラン", () => {
     ).toBeNull();
   });
 });
+
+it("地図の注記以外の注意（冬の通行止めなど）は行程に残す", () => {
+  const plan = structuredClone(fixture) as unknown as PlanPayload;
+  plan.notes = [...plan.notes, "冬期は鳥海ブルーラインが通行止めのため、山の体験は入れていません。"];
+  render(
+    <LangProvider initial="ja">
+      <PlanItinerary plan={plan} onAction={vi.fn()} />
+    </LangProvider>,
+  );
+  expect(screen.getByTestId("plan-notes")).toHaveTextContent("冬期は鳥海ブルーライン");
+});

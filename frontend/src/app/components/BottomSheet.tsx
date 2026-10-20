@@ -33,6 +33,10 @@ export function BottomSheet({
         ref.current?.querySelectorAll<HTMLElement>(
           'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]',
         ) ?? [],
+      ).filter(
+        (el) =>
+          !el.closest("[hidden]") &&
+          !(el.tagName !== "SUMMARY" && el.closest("details:not([open])")),
       );
       const first = elements[0];
       const last = elements.at(-1);
