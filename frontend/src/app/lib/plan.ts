@@ -440,14 +440,6 @@ export function countChecks(plan: PlanPayload): number {
   );
 }
 
-/** 取得時刻を「10/11 10:00」に。読めなければ null。 */
-export function shortTime(iso?: string | null): string | null {
-  if (!iso) return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
-  if (!m) return null;
-  return `${Number(m[2])}/${Number(m[3])} ${m[4]}:${m[5]}`;
-}
-
 /**
  * 変化の1行を会話に出す形（§7.2）。会話への保存はサーバが同じ文面で行う
  * （plan_note）ので、ここは操作の直後に画面へ出す表示専用。変化の文が空（null・空白）なら
