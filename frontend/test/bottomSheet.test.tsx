@@ -1,0 +1,34 @@
+// 設計書 2026-10-20 計画11：シートの Tab は見えている操作だけを巡る。
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { BottomSheet } from "../src/app/components/BottomSheet";
+import { LangProvider } from "../src/app/lib/i18n";
+
+it("閉じた折りたたみの中（入れ子の summary・リンク）と hidden は Tab の対象にしない", () => {
+  render(
+    <LangProvider initial="ja">
+      <BottomSheet open title="注意" onClose={vi.fn()}>
+        <details>
+          <summary>当日の注意</summary>
+          <details>
+            <summary>理由</summary>
+            <a href="https://example.com">公式</a>
+          </details>
+        </details>
+        <div hidden>
+          <button type="button">外す</button>
+        </div>
+      </BottomSheet>
+    </LangProvider>,
+  );
+  const outer = screen.getByText("当日の注意");
+  const dialog = screen.getByRole("dialog");
+  const buttons = Array.from(dialog.querySelectorAll("button"));
+  const first = buttons.find((b) => !b.closest("[hidden]"))!;
+  first.focus();
+  fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(outer);
+  outer.focus();
+  fireEvent.keyDown(document, { key: "Tab" });
+  expect(document.activeElement).toBe(first);
+});
