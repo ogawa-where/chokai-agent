@@ -62,9 +62,7 @@ export function ConditionChips({
               .map((a) =>
                 lang === "en" && a.key === "party_size" && /^\d+$/.test(a.value_label)
                   ? `${a.value_label} ${a.value_label === "1" ? "person" : "people"}`
-                  : lang === "en" && a.key === "end_time"
-                    ? a.value_label.replace(/^until /, "")
-                    : a.value_label,
+                  : shortValue(a.key, a.value_label),
               ),
             ...flagLabels,
           ]
@@ -105,4 +103,16 @@ export function ConditionChips({
       )}
     </div>
   );
+}
+
+// チップの中では短く（「16:49（日の入り）まで」→「16:49」、「ふつう（山道を3〜5時間）」→「ふつう」）。
+// 6つのチップがスマホ幅で5段になり、返答の本文を押し出していた（実機 2026-10-20）。長い説明はシートの中に残す。
+function shortValue(key: string, label: string): string {
+  if (key === "end_time")
+    return label
+      .replace(/^until\s+/i, "")
+      .replace(/\s*\(sunset\)|（日の入り）/i, "")
+      .replace(/まで$/, "");
+  if (key === "effort") return label.replace(/\s*\([^)]*\)|（[^）]*）/g, "");
+  return label;
 }

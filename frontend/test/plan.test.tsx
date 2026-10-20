@@ -537,10 +537,10 @@ describe("会話の画面とプラン", () => {
       .mockResolvedValue({ ...OK, change_note: "体力の目安を「らく」にしました" });
     const { onSend } = await startPlan(OK, postPlanMock);
     const panelChips = screen.getByTestId("plan-chips");
-    fireEvent.click(within(panelChips).getByRole("button", { name: "もっと楽に" }));
+    fireEvent.click(within(panelChips).getByRole("button", { name: "ほかの地域で" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "chip",
-      chip_id: "easier",
+      chip_id: "other_area",
     });
     expect(onSend).toHaveBeenCalledTimes(1);
     await screen.findByText("プランを更新しました：体力の目安を「らく」にしました");
@@ -780,7 +780,7 @@ describe("会話の復元とプラン", () => {
     expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
       OK.slots[0].title,
     );
-    fireEvent.click(screen.getByRole("button", { name: "もっと楽に" }));
-    expect(postPlanMock).toHaveBeenCalledWith(31, { kind: "chip", chip_id: "easier" });
+    fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
+    expect(postPlanMock).toHaveBeenCalledWith(31, { kind: "chip", chip_id: "other_area" });
   });
 });

@@ -320,9 +320,7 @@ it("英語のチップは人数に people、時間は – でつなぐ", () => {
   ];
   setup("en");
   expect(screen.getByRole("button", { name: /👪/ })).toHaveTextContent("2 people");
-  expect(screen.getByRole("button", { name: /🕙/ })).toHaveTextContent(
-    "10:00 – 16:54 (sunset)",
-  );
+  expect(screen.getByRole("button", { name: /🕙/ })).toHaveTextContent("10:00 – 16:54");
 });
 it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば送る", (lang) => {
   plan.plan_state.interests = {
@@ -413,4 +411,17 @@ it("en: 組み直し中の文", async () => {
   fireEvent.click(screen.getByRole("button", { name: "No car" }));
   fireEvent.click(screen.getByRole("button", { name: "Rebuild with these conditions" }));
   expect(await screen.findByTestId("chat-plan-busy")).toHaveTextContent("Rebuilding the plan…");
+});
+it("チップの値は短く（日の入りの但し書きと体力の説明を外す）、直し方は条件と重ならないものだけ", async () => {
+  setup();
+  expect(screen.getByRole("button", { name: /💪/ })).toHaveTextContent("💪 ふつう");
+  expect(screen.getByRole("button", { name: /💪/ })).not.toHaveTextContent("山道");
+  const { PlanChips } = await import("../src/app/components/PlanPanel");
+  render(
+    <LangProvider initial="ja">
+      <PlanChips plan={plan} disabled={false} onAction={vi.fn()} />
+    </LangProvider>,
+  );
+  const chips = within(screen.getByTestId("plan-chips")).getAllByRole("button");
+  expect(chips.map((b) => b.textContent)).toEqual(["ほかの地域で"]);
 });

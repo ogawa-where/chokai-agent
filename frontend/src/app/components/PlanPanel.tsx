@@ -110,7 +110,14 @@ export function PlanChips({
 }) {
   const { t } = useLang();
   const heading = label ?? t("plan.chips");
-  const chips = plan.status === "ok" ? plan.chips : [];
+  // 条件のチップ（💪 体力・🚗 車・♨ 関心）と同じ操作のものは出さない（研究者の判断 2026-10-20）。
+  // 残るのは晴れ／雨の日版・ほかの地域で・どれを中心に・ペットなし・急な道を避ける。
+  const chips =
+    plan.status === "ok"
+      ? plan.chips.filter(
+          (c) => !["easier", "harder", "no_car"].includes(c.id) && !c.id.startsWith("more:"),
+        )
+      : [];
   const dates = plan.date_chips ?? [];
   // 出発時刻を聞く（need_time）。日付のチップと同じ見た目・同じ送り方（chip_id "time:840" など）。
   const times = plan.status === "need_time" ? (plan.time_chips ?? []) : [];
