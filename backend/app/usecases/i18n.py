@@ -309,7 +309,7 @@ T: dict[str, dict[str, str]] = {
         "fit.pinned": ("固定", "Pinned"),
         "reason.pinned": ("固定した予定です", "Pinned by you"),
         "reason.rain": ("雨の予報でも楽しめます", "Enjoyable even with rain forecast"),
-        "reason.variety": ("{tag}のほかに、この地域ならではの体験を1つ", "Alongside {tag}, a local experience for variety"),
+        "reason.variety": ("{tag}のほかに、この地域ならではの体験を1つ", "For variety alongside {tag}"),
         "reason.interest_inferred": ("{tag}に関心がありそうなので", "You may be interested in {tag}"),
         "reason.interest": ("{tag}がお好きとのことなので", "You said you like {tag}"),
         "reason.season": ("今が見ごろなので（{season}）", "In season now ({season})"),
