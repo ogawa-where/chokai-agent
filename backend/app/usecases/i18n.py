@@ -472,6 +472,7 @@ T: dict[str, dict[str, str]] = {
         "change.focus_rest": ("（{rest}は控えめに）", " (less {rest})"),
         "change.avoid": ("{tag}の体験を外しました", "Removed {tag}"),
         "change.date": ("日付を{date}にしました", "Date set to {date}"),
+        "change.date_period": ("日付を{label}で選び直します", "Let's pick a day in {label}"),
         "change.pins_removed": ("。固定を外しました", ". Pins removed"),
         "change.party": ("人数を{n}人にしました", "People set to {n}"),
         "change.youngest": ("同行者を「{v}」にしました", 'Group set to "{v}"'),
