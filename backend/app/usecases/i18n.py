@@ -432,8 +432,8 @@ T: dict[str, dict[str, str]] = {
         "note.day_over_late": ("その時間からは組めません。出発を早めるか、別の日を選んでください",
                                "A plan cannot start that late. Start earlier or choose another day"),
         "note.weather_updated": ("天気の情報が更新されました", "The weather information has been updated"),
-        "note.period": ("{label}のどの日に行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください",
-                        "Which day in {label} would you like to go? Choose from the calendar below, or tell me a date such as the 25th"),
+        "note.period": ("{label}のどの日に行きますか？ 下のカレンダーで選ぶか、「{example}」のように教えてください",
+                        "Which day in {label} would you like to go? Choose from the calendar below, or tell me a date such as {example}"),
         "note.area": ("{area}で組みました", "Planned in {area}"),
         "note.late_start": ("{start} の出発ではその日の行程は組めません（終了 {end} まで）。"
                             "出発を早めるか別の日を選んでください",

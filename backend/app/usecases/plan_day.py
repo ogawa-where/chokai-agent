@@ -1113,7 +1113,10 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
         return
     payload.date_chips = chips
     if len(payload.notes) == 1 and payload.notes[0] in _ASK_DATE_NOTES:
-        payload.notes = [tr("note.period", lang, label=period.label)]
+        # 例の日付は期間の中の候補から（「25日」が期間の外にならないように。実機 2026-10-21）
+        first = chips[0].date
+        example = f"{first.day}日" if lang == "ja" else f"{first.month}/{first.day}"
+        payload.notes = [tr("note.period", lang, label=period.label, example=example)]
 
 
 # ---------------------------------------------------------------------------

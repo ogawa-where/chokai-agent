@@ -9,21 +9,25 @@ export function Calendar({
   value,
   min,
   max,
+  initial,
   onSelect,
 }: {
   value: string;
   min: string;
   max: string;
+  /** 値が無いときに開く月の日（期間の候補の最初の日。無ければ min）。 */
+  initial?: string;
   onSelect: (date: string) => void;
 }) {
   const { lang, t } = useLang();
-  const [month, setMonth] = useState(
-    () => new Date(`${value >= min && value <= max ? value : min}T00:00:00`),
-  );
+  const start = (v: string) =>
+    v >= min && v <= max ? v : initial && initial >= min && initial <= max ? initial : min;
+  const [month, setMonth] = useState(() => new Date(`${start(value)}T00:00:00`));
   // 設計書 2026-10-20 計画11：近道で日を変えたら、その月へ戻す。
   useEffect(() => {
-    setMonth(new Date(`${value >= min && value <= max ? value : min}T00:00:00`));
-  }, [value, min, max]);
+    setMonth(new Date(`${start(value)}T00:00:00`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, min, max, initial]);
   const year = month.getFullYear(),
     m = month.getMonth();
   const count = new Date(year, m + 1, 0).getDate();
