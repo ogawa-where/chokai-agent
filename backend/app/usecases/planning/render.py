@@ -168,6 +168,17 @@ _ONCE_PER_PLAN = {"child", "effort", "transit", "accessibility"}
 _MAIN_CLAUSE_MAX = (40, 60)
 
 
+def clip_words(text: str, limit: int) -> str:
+    """limit 字で切る。英語は語の途中で切らない（plan_day.clip_words と同じ。循環 import を避けて写す）。"""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    if " " in text.strip():
+        head = cut.rsplit(" ", 1)[0]
+        cut = head if head.strip() else cut
+    return cut.rstrip(" ,;:")
+
+
 def _quotable(evidence: str, lang: str) -> bool:
     return len(evidence.split()) >= 2 if lang == "en" else len(evidence) >= 4
 
@@ -197,7 +208,7 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
         # ただし一語だけ（『滝』）は引かずタグで言う。主句は日本語 40 字・英語 60 字まで（引用は枠の分を引いて切る）
         if interest.evidence and _quotable(interest.evidence, lang):
             budget = _MAIN_CLAUSE_MAX[lang == "en"] - len(t("reason.quote", lang, evidence=""))
-            evidence = interest.evidence[:budget]
+            evidence = clip_words(interest.evidence, budget)
             clauses.append(add(code, "reason.quote", label, fit_key=tag_hit, evidence=evidence))
         else:
             clauses.append(add(code, f"reason.{code}", label, fit_key=tag_hit, tag=label))
