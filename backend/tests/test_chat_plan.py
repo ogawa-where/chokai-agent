@@ -1243,3 +1243,40 @@ async def test_time_proposal_without_start_text_sets_the_start(store):
     q = await run_plan_day(PlanDayArgs(), t)
     assert q.plan_state.conditions.start_time.value == 840
     assert q.plan_state.conditions.start_time.status == "confirmed"
+
+
+# --- 日本語の子どもの語：LLM が年齢を渡さなくても推定する（実機 2026-10-21） ---------------------------
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("明日、子どもと滝を見に行きたい。10時から", "elementary_low"),
+    ("明日、子供と滝を見に行きたい", "elementary_low"),
+    ("娘と温泉に行きたい", "elementary_low"),
+    ("小学生の息子と", "elementary_low"),
+    ("中学生の子と登山", "junior_high_plus"),
+    ("幼児を連れて", "preschool"),
+    ("子ども抜きで夫婦で", "none"),
+    ("子どもは留守番なので大人だけで", "none"),
+    ("夫婦で温泉に行きたい", "none"),
+])
+def test_japanese_child_words_infer_the_youngest(text, expected):
+    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.schemas.plan import PlanState
+    a = apply_args(PlanDayArgs(), PlanState(), text, DAY, get_planning_data(), now_minutes=600,
+                   date_from_text=True, time_from_text=True, lang="ja")
+    c = a.state.conditions
+    assert c.youngest.value == expected
+    if expected != "none":
+        # 幼児・赤ちゃんの語は既存の安全の語で「確定」になる（未就学は判定が強い）。ほかは推定
+        assert c.youngest.status == ("confirmed" if expected == "preschool" else "inferred")
+        assert c.party_size.value >= 2
+
+
+@pytest.mark.asyncio
+async def test_first_plan_reads_the_time_phrase_when_the_llm_omits_start_text(store):
+    """最初のプランの発話に時刻があり LLM が start_text を入れなくても、出発を読む（「from 10 am」が落ちた実機の例）。"""
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    t = turn(plan_state=state(DAY), plan_payload=None, user_text="Tomorrow, just me and my wife, from 10 am")
+    q = await run_plan_day(PlanDayArgs(date_text="Tomorrow"), t)
+    assert q.plan_state.conditions.start_time.value == 600
+    assert q.plan_state.conditions.youngest.value == "none"

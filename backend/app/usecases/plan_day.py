@@ -311,6 +311,8 @@ _PET_VENUE_AFTER_EN = re.compile(
     r"^\s+(?:\w+\s+)?(?:caf[eé]|stand|food|park|show|museum|island|statue)\b")
 _SOLO_USE_AFTER_EN = re.compile(
     r"^\s+(?:artist|exhibition|exhibit|concert|album|show|performance|climb(?:er|ing)?)\b")
+_CHILD_JA = re.compile(r"子ども|子供|こども|キッズ|娘|息子|小学生|中学生|高校生|幼児|園児|幼稚園|保育園|赤ちゃん|乳児|未就学")
+_CHILD_NEG_JA = re.compile(r"抜き|なし|無し|いない|いません|連れて(?:行|い)か|置いて|預け|留守番|大人だけ|大人のみ|は来な|不在|以外")
 _COMPANIONS_EN = re.compile(
     r"\b(?:my|our) (?:mother|father|mom|dad|wife|husband|partner|kids?|children|son|daughter|friends?|family|parents?)\b"
     r"|\bwith (?:my|our|a|two|three)\b")
@@ -756,11 +758,25 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         act(key, value)
 
     child = re.search(r"\b(?:kids?|children|son|daughter)\b", user_text, re.I)
+    child_guess: str | None = None
     if (child
             and not _NEG_BEFORE_EN.search(" ".join(user_text[:child.start()].lower().split()[-5:]))
             and not _NEG_AFTER_EN.search(" ".join(user_text[child.end():].lower().split()[:5]))):
+        child_guess = "elementary_low"
+    # 日本語の子どもの語（実機 2026-10-21：「子どもと」で LLM が年齢を渡さない回に「大人のみ」になった）。
+    # 否定（「子ども抜きで」「子どもは留守番」「大人だけ」）は推定しない。年齢の区分は語から（小学生→小1〜3、中学生→中学生以上、幼児→未就学）
+    t_ja = re.sub(r"\s+", "", unicodedata.normalize("NFKC", user_text or ""))
+    m_ja = _CHILD_JA.search(t_ja)
+    if (m_ja and child_guess is None
+            and not _CHILD_NEG_JA.search(t_ja[m_ja.end():m_ja.end() + 8])
+            and not _CHILD_NEG_JA.search(t_ja[max(0, m_ja.start() - 6):m_ja.start()])):
+        word = m_ja.group(0)
+        child_guess = ("junior_high_plus" if "中学" in word or "高校" in word
+                       else "preschool" if re.search(r"幼|園|赤ちゃん|乳児|未就学", word)
+                       else "elementary_low")
+    if child_guess is not None:
         if out.state.conditions.youngest.value == "none" and (args.youngest is None or args.youngest.value == "none"):
-            act("youngest", "elementary_low")
+            act("youngest", child_guess)
             out.state.conditions.youngest.status = "inferred"
         if out.state.conditions.party_size.value < 2:
             act("party_size", 2)
@@ -967,8 +983,11 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # 時刻の提案（「from 2 pm」「14時から」）は、表示中のプランがあっても発話から読む（LLM の start_text が無い回の保険）
     time_proposal = (turn.plan_payload is not None and not asking
                      and _looks_like_time_proposal(turn.user_text, sun_times(prev.conditions.visit_date.value or now.date())))
+    # 最初のプランの発話（「明日、夫婦で、from 10 am」）も、LLM が start_text を入れなければ発話の時刻の語句を読む
+    # （実機 2026-10-21：「from 10 am」が落ちて聞き返しになった）。数え名詞（3人・2時間）は parse_time_text が時刻にしない
     applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
-                         date_from_text=turn.plan_payload is None or asking, time_from_text=asking or time_proposal, lang=lang,
+                         date_from_text=turn.plan_payload is None or asking,
+                         time_from_text=asking or time_proposal or turn.plan_payload is None, lang=lang,
                          shown_status=shown.status if shown is not None else None,
                          shown_activity_names=tuple(shown_names))
     turn.hints = list(applied.hints)
