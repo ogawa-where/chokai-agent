@@ -1218,3 +1218,28 @@ async def test_vague_period_with_additive_cue_suggests_a_new_conversation(store)
                            plan_state=st, plan_payload=p, plan_turn=turn())
     (ev,) = only(events, "plan")
     assert ev["suggest_new_conversation"] is True and ev["date"] == DAY.isoformat()
+
+
+# --- 時刻の提案は、表示中のプランがあっても発話から読む（対話試験 2026-10-21：LLM が start_text を入れない回） ---
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("from 2 pm", True), ("14時から", True), ("午後2時に出発", True), ("2時からでお願いします", True),
+    ("From 2 pm, please", True), ("14時のバスは何時ですか？", False), ("明日は14時から晴れますか", False),
+    ("14時に着く電車で行きたい", False), ("2時間歩きたい", False), ("温泉に行きたい", False),
+])
+def test_looks_like_time_proposal(text, expected):
+    from app.usecases.plan_day import _looks_like_time_proposal
+    from app.usecases.planning.dates import sun_times
+    assert _looks_like_time_proposal(text, sun_times(DAY)) is expected
+
+
+@pytest.mark.asyncio
+async def test_time_proposal_without_start_text_sets_the_start(store):
+    """「from 2 pm」に LLM が start_text を入れなくても、出発を 14:00 にする。"""
+    st, p = _shown_turn()
+    t = turn(plan_state=st, plan_payload=p, user_text="from 2 pm")
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    q = await run_plan_day(PlanDayArgs(), t)
+    assert q.plan_state.conditions.start_time.value == 840
+    assert q.plan_state.conditions.start_time.status == "confirmed"
