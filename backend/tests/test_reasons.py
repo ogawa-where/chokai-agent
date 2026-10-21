@@ -31,17 +31,20 @@ def render(lang='ja', *, cond=None, interests=None, start=2, pinned=False, mode=
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_main_priority_and_evidence(lang):
-    likes = {'water': Interest(mean=2, status='confirmed', evidence='もっと滝を')}
+    said = 'もっと滝を' if lang == 'ja' else 'more waterfalls'
+    likes = {'water': Interest(mean=2, status='confirmed', evidence=said)}
     r = render(lang, interests=likes, mode='rain', weather=1, season_tags=('autumn_leaves',))
-    assert r.codes == ['interest', 'rain'] and 'もっと滝を' in r.clauses[0]
+    assert r.codes == ['interest', 'rain'] and said in r.clauses[0]
     assert len(r.clauses) == 2 and r.fits[0].key == "water"  # 主句＋副句1つ（別々の文）
     assert render(lang, interests=likes, pinned=True).codes == ['pinned']
     likes['water'].evidence = 'あ' * 40 if lang == 'ja' else 'I love waterfalls and quiet forest walks'
     assert len(render(lang, interests=likes).clauses[0]) <= MAX[lang]
     likes['water'].status = 'inferred'
+    r = render(lang, interests=likes)  # 推定でも発話にある言葉は引く（code は推定のまま）
+    assert r.code == 'interest_inferred' and ('あ' * 10 if lang == 'ja' else 'I love') in r.clauses[0]
+    likes['water'].evidence = '滝' if lang == 'ja' else 'waterfall'  # 一語だけは引かない
     r = render(lang, interests=likes)
-    assert r.code == 'interest_inferred' and 'あ' * 10 not in r.text
-    assert ('ありそう' if lang == 'ja' else 'may') in r.text
+    assert ('ありそう' if lang == 'ja' else 'may') in r.text and '『' not in r.text and '“' not in r.text
     likes['water'].evidence = None
     likes['water'].status = 'confirmed'
     assert render(lang, interests=likes).code == 'interest'
@@ -209,6 +212,12 @@ def test_llm_inferred_change_plus_explicit_cue_is_confirmed_and_quoted():
     args = PlanDayArgs(interest_changes=[InterestChange(tag='onsen', direction='like', strength='strong', evidence='温泉')])
     out = apply_args(args, state(DAY), '温泉に行きたい', DAY, D)  # 合図が無ければ推定のまま
     assert out.state.interests['onsen'].status == 'inferred'
+    args = PlanDayArgs(interest_changes=[InterestChange(tag='water', direction='like', strength='strong', evidence='子どもと滝を見たい')])
+    out = apply_args(args, state(DAY), '明日、子どもと滝を見たい', DAY, D)
+    ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
+    a = replace(D.activities['ACT-0214'], primary_tag='water', secondary_tag=None, season_tags=())
+    r = reason_for(Item(act=a, start=2, span=1), ctx, 'fair')  # 推定でも発話の言葉は引く
+    assert r.code == 'interest_inferred' and r.clauses[0] == '『子どもと滝を見たい』とのことなので'
 
 
 def test_rain_plan_keeps_preference_main_clause():
