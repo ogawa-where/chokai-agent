@@ -164,6 +164,8 @@ def _liked(ctx: PlanContext) -> list[str]:
 
 # プランの中で 1 回だけ言えばよい副句（同行者・体力・交通・段差）。全カードで繰り返すと単調になる（統括の判断 2026-10-21）
 _ONCE_PER_PLAN = {"child", "effort", "transit", "accessibility"}
+# 主句の長さの上限（日本語の全角 40 字、英語は半角 60 字でほぼ同じ幅）
+_MAIN_CLAUSE_MAX = (40, 60)
 
 
 def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True, lang: str = "ja",
@@ -187,9 +189,10 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
         interest = ctx.interests[tag_hit]
         code = "interest" if interest.status == "confirmed" else "interest_inferred"
         label = tag_label(ctx.data, tag_hit, lang)
-        # The complete Japanese card clause is capped at 40 characters, including its wrapper.
+        # 主句は日本語 40 字・英語 60 字まで（カードの 1 行。引用は枠の分を引いて切る）
         if interest.status == "confirmed" and interest.evidence:
-            evidence = interest.evidence[:29] if lang == "ja" else interest.evidence
+            budget = _MAIN_CLAUSE_MAX[lang == "en"] - len(t("reason.quote", lang, evidence=""))
+            evidence = interest.evidence[:budget]
             clauses.append(add(code, "reason.quote", label, fit_key=tag_hit, evidence=evidence))
         else:
             clauses.append(add(code, f"reason.{code}", label, fit_key=tag_hit, tag=label))

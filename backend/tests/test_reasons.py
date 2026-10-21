@@ -15,6 +15,7 @@ from planning_fakes import NOW, fair, rain, state
 
 D = get_planning_data()
 DAY = date(2026, 10, 18)
+MAX = {'ja': 40, 'en': 60}  # 主句の長さ（カードの 1 行）
 
 
 def render(lang='ja', *, cond=None, interests=None, start=2, pinned=False, mode='fair', **changes):
@@ -35,8 +36,8 @@ def test_main_priority_and_evidence(lang):
     assert r.codes == ['interest', 'rain'] and 'もっと滝を' in r.clauses[0]
     assert len(r.clauses) == 2 and r.fits[0].key == "water"  # 主句＋副句1つ（別々の文）
     assert render(lang, interests=likes, pinned=True).codes == ['pinned']
-    likes['water'].evidence = 'あ' * 40
-    assert lang == 'en' or len(render(lang, interests=likes).clauses[0]) <= 40
+    likes['water'].evidence = 'あ' * 40 if lang == 'ja' else 'I love waterfalls and quiet forest walks'
+    assert len(render(lang, interests=likes).clauses[0]) <= MAX[lang]
     likes['water'].status = 'inferred'
     r = render(lang, interests=likes)
     assert r.code == 'interest_inferred' and 'あ' * 10 not in r.text
@@ -112,6 +113,70 @@ def test_evidence_saved_only_from_speech_latest_and_chip_has_no_new_quote():
     assert p.plan_state.interests['water'].evidence is None
     out = apply_args(PlanDayArgs(), out.state, '滝が好き', DAY, D)
     assert out.state.interests['water'].evidence == '滝が好き'
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_main_clause_fits_one_card_line_in_both_languages(lang):
+    long_tag = Interest(mean=2, status='confirmed', evidence='x' * 40)
+    for r in (render(lang, interests={'water': long_tag}),
+              render(lang, interests={'water': Interest(mean=2, status='confirmed')}),
+              render(lang, interests={'water': Interest(mean=1)}),
+              render(lang, interests={'food': Interest(mean=1)}, season_tags=('autumn_leaves',)),
+              render(lang, interests={'drive_cycle': Interest(mean=1)}),
+              render(lang, pinned=True)):
+        assert len(r.clauses[0]) <= MAX[lang], r.clauses[0]
+
+
+@pytest.mark.parametrize('lang,text,quoted', [
+    ('ja', '滝は昨日見た。もっと滝を', 'もっと滝を'),
+    ('ja', '温泉は昨日行った、温泉が好き', '温泉が好き'),
+    ('en', 'We saw a waterfall yesterday. We prefer waterfall hikes', 'We prefer waterfall hikes'),
+])
+def test_explicit_preference_quotes_the_preference_sentence_not_the_first_mention(lang, text, quoted):
+    out = apply_args(PlanDayArgs(), state(DAY), text, DAY, D, lang=lang)
+    tag = 'onsen' if '温泉' in text else 'water'
+    assert out.state.interests[tag].evidence == quoted
+
+
+def test_explicit_preference_without_a_preference_sentence_keeps_no_quote():
+    out = apply_args(PlanDayArgs(), state(DAY), '滝は昨日見た。もっと歩きたい', DAY, D)
+    assert out.state.interests.get('water') is None or out.state.interests['water'].evidence is None
+
+
+def test_once_per_plan_secondary_clauses_and_order_independence():
+    st = state(DAY, youngest='preschool', effort='easy', has_car=False)
+    st.interests = {'water': Interest(mean=1, status='confirmed'), 'food': Interest(mean=2, status='confirmed')}
+    ctx = PlanContext.build(D, st, NOW, fair(DAY))
+    a = replace(D.activities['ACT-0214'], season_tags=(), difficulty=1, indoor_outdoor='indoor',
+                access_modes=('route_bus',), raw={})
+    used = set()
+    first = reason_for(Item(act=a, start=0, span=1), ctx, 'fair', used=used)
+    assert first.codes == ['interest', 'child', 'effort'] and used == {'child', 'effort'}  # 副句は 2 つまで
+    second = reason_for(Item(act=a, start=2, span=1), ctx, 'fair', used=used)
+    assert second.codes == ['interest', 'transit'] and used == {'child', 'effort', 'transit'}  # 言い残した交通だけ
+    pinned = reason_for(Item(act=a, start=1, span=1, pinned=True), ctx, 'fair', used=used)
+    assert pinned.codes == ['pinned'] and used == {'child', 'effort', 'transit'}
+    # 関心の辞書の順を逆にしても同じ文（決定的）
+    st2 = st.model_copy(deep=True)
+    st2.interests = dict(reversed(list(st.interests.items())))
+    ctx2 = PlanContext.build(D, st2, NOW, fair(DAY))
+    assert reason_for(Item(act=a, start=0, span=1), ctx2, 'fair', used=set()) == first
+    assert st.model_dump() == state(DAY, youngest='preschool', effort='easy', has_car=False).model_copy(
+        update={'interests': st.interests}).model_dump()
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('cond', ['wheelchair', 'has_75plus'])
+def test_inferred_accessibility_is_qualified_and_needs_data(lang, cond):
+    st = state(DAY, **{cond: True})
+    getattr(st.conditions, cond).status = 'inferred'
+    ctx = PlanContext.build(D, st, NOW, fair(DAY))
+    base = replace(D.activities['ACT-0214'], season_tags=(), indoor_outdoor='indoor', difficulty=2)
+    r = reason_for(Item(act=replace(base, raw={'accessibility': {'wheelchair': 'accessible'}}), start=2, span=1),
+                   ctx, 'fair', lang=lang)
+    assert r.codes == ['accessibility'] and ('よさそう' if lang == 'ja' else 'may suit') in r.text
+    assert ('推定' if lang == 'ja' else 'inferred') in r.fits[0].label
+    assert 'accessibility' not in reason_for(Item(act=replace(base, raw={}), start=2, span=1), ctx, 'fair', lang=lang).codes
 
 
 def test_rain_plan_keeps_preference_main_clause():

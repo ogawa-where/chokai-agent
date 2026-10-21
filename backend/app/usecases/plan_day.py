@@ -634,6 +634,26 @@ _INTEREST_WORDS = {
 }
 
 
+_NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし", r"\b(?:less|fewer|no more|skip|avoid|not into)\b")
+_POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want)\b")
+
+
+def explicit_preference_phrase(tag: str, user_text: str, lang: str = "ja") -> str:
+    """明示の好みの語句（「もっと滝を」「温泉が好き」）を発話の文の部分から取る（計画15）。
+
+    タグの語と好みの合図（もっと・好き…）が同じ文の部分にあるものだけ。「滝は昨日見た。もっと滝を」で
+    「滝は昨日見た」を引かない（レビューの指摘 2026-10-21）。無ければ空（本人の言葉は残さない）。
+    """
+    ja, en = _INTEREST_WORDS[tag]
+    word = ja if lang != "en" else r"\b(?:" + en + r")\b"
+    cue = _POSITIVE_CUE[lang == "en"]
+    for part in re.split(r"[。！？.!?、,\n]", user_text):
+        norm = unicodedata.normalize("NFKC", part).lower()
+        if re.search(word, norm, re.I) and re.search(cue, norm):
+            return part
+    return ""
+
+
 def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[str, str]]:
     """対話試験 2026-10-19 追加ラウンド：明示の好みだけをチップ相当で拾う。
 
@@ -642,11 +662,7 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[s
     text = unicodedata.normalize("NFKC", user_text or "").lower().strip()
     if _QUESTION.search(text) or _DAY_TRIP_ONLY.search(text) or "日帰り" in text:
         return []
-    negative = r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし"
-    positive = r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や"
-    if lang == "en":
-        negative = r"\b(?:less|fewer|no more|skip|avoid|not into)\b"
-        positive = r"\b(?:more|prefer|love|focus on|mostly|want)\b"
+    negative, positive = _NEGATIVE_CUE[lang == "en"], _POSITIVE_CUE[lang == "en"]
     direction = "avoid" if re.search(negative, text) else "like" if re.search(positive, text) else None
     if direction is None:
         return []
@@ -877,10 +893,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                            today=today, data=data, current_area=None, current_slots={}, lang=lang)
         out.state = res.state
         if direction == "like":
-            ja, en = _INTEREST_WORDS[tag]
-            pattern = ja if lang != "en" else r"\b(?:" + en + r")\b"
-            phrase = next((part for part in re.split(r"[。！？.!?、,\n]", user_text)
-                           if re.search(pattern, unicodedata.normalize("NFKC", part), re.I)), "")
+            phrase = explicit_preference_phrase(tag, user_text, lang)
             if phrase:
                 out.state.interests[tag].evidence = interest_evidence(phrase, user_text)
         if res.change_note:
