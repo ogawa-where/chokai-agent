@@ -347,6 +347,37 @@ _DAY_TRIP_ONLY = re.compile(
 )
 
 
+# 車の有無も LLM が引数を埋めない回がある（実機 2026-10-21：「車あり」「we have a car」で車を聞き返した）。
+# 否定（なし・ない・公共交通）を先に見る。「電車で」「駐車場」「車椅子」の「車」は拾わない
+_CAR_NO_JA = re.compile(
+    r"(?<!電)(?<!列)(?<!駐)(?<!転)車(?:が|は|を)?(?:ない|無い|なし|無し|使わない|持ってない|持っていない|出せない)"
+    r"|レンタカー(?:は|も)?(?:なし|ない|借りない)|公共交通(?:機関)?(?:で|を使|のみ|だけ)|電車(?:とバス)?で|バスと電車で|バスで(?:行|回|移動)")
+_CAR_YES_JA = re.compile(
+    r"(?<!電)(?<!列)(?<!駐)(?<!転)車(?:あり|有り|で(?!は|も|なく|ない|きな)|を(?:使|出)|が(?:ある|あります))"
+    r"|レンタカー(?!(?:は|も)?(?:なし|ない|借りない))|マイカー|自家用車|運転して")
+_CAR_NO_EN = re.compile(
+    r"\b(?:no car|without a car|car[- ]?free|(?:don'?t|do not|won'?t|will not) have a car|not driving|"
+    r"by (?:public transport|train|bus)|public transport)\b")
+_CAR_YES_EN = re.compile(
+    r"\b(?:by car|(?:we|i) (?:have|got|'ve got) a car|have a car|rental car|rent(?:ing)? a car|driving|"
+    r"(?:we|i)(?:'ll| will) drive|(?:our|my) car)\b")
+
+
+def car_mention(user_text: str) -> tuple[bool, str] | None:
+    """発話から車の有無を拾う。(値, 根拠の語句)。無ければ None。否定が勝つ。"""
+    t = re.sub(r"\s+", "", unicodedata.normalize("NFKC", user_text or ""))
+    english = unicodedata.normalize("NFKC", user_text or "").lower().replace("’", "'")
+    for pat, value in ((_CAR_NO_JA, False), (_CAR_YES_JA, True)):
+        m = pat.search(t)
+        if m:
+            return value, m.group(0)
+    for pat, value in ((_CAR_NO_EN, False), (_CAR_YES_EN, True)):
+        m = pat.search(english)
+        if m:
+            return value, m.group(0)
+    return None
+
+
 def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
     """発話から安全に関わる条件を拾う。{key: (value, 根拠の語句)}。
 
@@ -794,6 +825,12 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             continue
         logger.debug("plan_day: 発話の語から %s=%s（%s）", key, value, ev)
         act(key, value)
+
+    car = car_mention(user_text)
+    if car is not None and not (out.state.conditions.has_car.value == car[0]
+                                and out.state.conditions.has_car.status == "confirmed"):
+        logger.debug("plan_day: 発話の語から has_car=%s（%s）", car[0], car[1])
+        act("has_car", car[0])
 
     child = re.search(r"\b(?:kids?|children|son|daughter)\b", user_text, re.I)
     child_guess: str | None = None
