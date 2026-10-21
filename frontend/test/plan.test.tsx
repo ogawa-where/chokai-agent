@@ -296,7 +296,7 @@ describe("PlanPanel（パソコン）", () => {
     expect(screen.getByTestId("plan-weather")).toHaveTextContent("☀ 晴れの予報・降水確率10%");
     const cards = screen.getAllByTestId("plan-slot-card");
     expect(cards.map((c) => c.getAttribute("data-no"))).toEqual(["1", "2", "3", "4"]);
-    expect(cards[0]).toHaveTextContent(OK.slots[0].reason!.text);
+    expect(cards[0]).toHaveTextContent(OK.slots[0].reason!.clauses![0]);
     expect(within(cards[0]).queryByRole("link")).toBeNull();
     expect(screen.getByTestId("plan-notices-line")).toHaveTextContent(`当日の注意 ${OK.day_checks.length} 件`);
     expect(screen.getByTestId("plan-map-caption")).toHaveTextContent(mapCaption());

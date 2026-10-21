@@ -19,7 +19,7 @@ describe("行程だけのプラン", () => {
     const card = screen.getAllByTestId("plan-slot-card")[2];
     expect(card).toHaveTextContent(plan.slots[2].title);
     expect(card).toHaveTextContent(plan.slots[2].start);
-    expect(card).toHaveTextContent(plan.slots[2].reason!.text);
+    expect(card).toHaveTextContent(plan.slots[2].reason!.clauses![0]);
     expect(within(card).getByTestId("plan-verdict")).toBeInTheDocument();
     expect(within(card).queryByTestId("plan-notice")).toBeNull();
     fireEvent.click(within(card).getByRole("button"));
@@ -153,4 +153,49 @@ it("英語の要確認の理由はコロンを半角にする", () => {
   expect(screen.getByTestId("plan-verdict-detail")).toHaveTextContent(
     "Check: Needs checking on the day",
   );
+});
+
+
+describe("嗜好に結びついた理由", () => {
+  it.each(["ja", "en"] as const)("%s: カードは最初の句、詳細は全文と条件の印", (lang) => {
+    const p = structuredClone(plan);
+    const clauses = lang === "ja"
+      ? ["滝・湧水がお好きとのことなので", "体力『らく』に合わせて平らな道です"]
+      : ["You like waterfalls and springs", "A flat path matches your easy pace"];
+    const fits = lang === "ja"
+      ? [{ key: "interest", label: "滝・湧水" }, { key: "effort", label: "らく" }]
+      : [{ key: "interest", label: "Waterfalls & springs" }, { key: "effort", label: "Easy" }];
+    const text = clauses.join(lang === "ja" ? "。" : ". ");
+    p.slots[0].reason = { code: "interest", text, clauses, fits, codes: ["interest", "effort"] };
+    render(<LangProvider initial={lang}><PlanItinerary plan={p} onAction={vi.fn()} /></LangProvider>);
+    const card = screen.getAllByTestId("plan-slot-card")[0];
+    expect(within(card).getByText(clauses[0])).toHaveClass("truncate");
+    expect(card).not.toHaveTextContent(clauses[1]);
+    expect(within(card).queryByTestId("plan-reason-fits")).toBeNull();
+    fireEvent.click(within(card).getByRole("button"));
+    const sheet = within(screen.getByRole("dialog"));
+    expect(sheet.getByText(text)).toBeInTheDocument();
+    expect(sheet.getByText(lang === "ja" ? "合っている条件" : "Matches")).toBeInTheDocument();
+    const row = sheet.getByTestId("plan-reason-fits");
+    for (const fit of fits) {
+      expect(within(row).getByText(`✓ ${fit.label}`)).toHaveAttribute("data-key", fit.key);
+    }
+  });
+
+  it.each(["ja", "en"] as const)("%s: 古い理由と空の句・条件でも表示できる", (lang) => {
+    const p = structuredClone(plan);
+    const text = lang === "ja" ? "所要時間が行程に収まるので" : "Fits the time available";
+    p.slots[0].reason = { code: "none", text };
+    p.slots[1].reason = { code: "none", text, clauses: [], fits: [], codes: [] };
+    render(<LangProvider initial={lang}><PlanItinerary plan={p} onAction={vi.fn()} /></LangProvider>);
+    for (const card of screen.getAllByTestId("plan-slot-card").slice(0, 2)) {
+      expect(card).toHaveTextContent(text);
+      fireEvent.click(within(card).getByRole("button"));
+      const sheet = within(screen.getByRole("dialog"));
+      expect(sheet.getByText(text)).toBeInTheDocument();
+      expect(sheet.queryByTestId("plan-reason-fits")).toBeNull();
+      expect(sheet.queryByText(lang === "ja" ? "合っている条件" : "Matches")).toBeNull();
+      fireEvent.keyDown(document, { key: "Escape" });
+    }
+  });
 });

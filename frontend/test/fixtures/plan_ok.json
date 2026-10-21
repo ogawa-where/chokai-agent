@@ -216,7 +216,21 @@
       "interest_label": "滝・湧水・海",
       "reason": {
         "code": "season",
-        "text": "今が見ごろなので（サケの遡上）"
+        "text": "今が見ごろなので（サケの遡上）。午前の明るいうちに",
+        "clauses": [
+          "今が見ごろなので（サケの遡上）",
+          "午前の明るいうちに"
+        ],
+        "fits": [
+          {
+            "key": "season",
+            "label": "見ごろ"
+          }
+        ],
+        "codes": [
+          "season",
+          "morning"
+        ]
       },
       "verdict": "ok",
       "pinned": false,
@@ -249,8 +263,15 @@
       "duration_label": "30分〜1時間",
       "interest_label": "歴史・信仰・祭り",
       "reason": {
-        "code": "lunch",
-        "text": "昼の休憩をかねて"
+        "code": "none",
+        "text": "昼の休憩をかねて",
+        "clauses": [
+          "昼の休憩をかねて"
+        ],
+        "fits": [],
+        "codes": [
+          "lunch"
+        ]
       },
       "verdict": "ok",
       "pinned": false,
@@ -284,7 +305,14 @@
       "interest_label": "滝・湧水・海",
       "reason": {
         "code": "season",
-        "text": "今が見ごろなので（サケの遡上）"
+        "text": "今が見ごろなので（サケの遡上）",
+        "clauses": [
+          "今が見ごろなので（サケの遡上）"
+        ],
+        "fits": [],
+        "codes": [
+          "season"
+        ]
       },
       "verdict": "ok",
       "pinned": false,
@@ -334,7 +362,14 @@
       "interest_label": "ドライブ・自転車",
       "reason": {
         "code": "season",
-        "text": "今が見ごろなので（紅葉）"
+        "text": "今が見ごろなので（紅葉）",
+        "clauses": [
+          "今が見ごろなので（紅葉）"
+        ],
+        "fits": [],
+        "codes": [
+          "season"
+        ]
       },
       "verdict": "check",
       "pinned": false,

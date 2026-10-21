@@ -28,7 +28,7 @@ def test_preference_keys():
 
 def test_split_state_puts_preferences_and_visited_in_prefs():
     prefs, conv = split_state(_state())
-    assert prefs["interests"] == {"water": {"mean": 1.5, "n": 2.0, "status": "confirmed", "avoid": False}}
+    assert prefs["interests"] == {"water": {"mean": 1.5, "n": 2.0, "status": "confirmed", "avoid": False, "evidence": None}}
     assert prefs["dismissed"] == [{"id": "a1", "reason": "visited"}]
     assert prefs["prompted_avoid"] == ["snow"]
     assert set(prefs) == {"interests", "dismissed", "prompted_avoid"}

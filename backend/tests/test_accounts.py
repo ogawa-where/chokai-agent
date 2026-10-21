@@ -183,7 +183,7 @@ async def test_set_onboarding_interests_keeps_existing_preferences(repos):
         "dismissed": [{"id": "a1", "reason": "visited"}], "prompted_avoid": ["snow"]})
     await accounts.set_onboarding_interests(repos, user.id, ["water"])
     prefs = await accounts.get_preferences(repos, user.id)
-    assert prefs["interests"]["mountain"] == {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True}
+    assert prefs["interests"]["mountain"] == {"mean": -1.0, "n": 1.0, "status": "confirmed", "avoid": True, "evidence": None}  # evidence は計画15で足した項目
     assert prefs["interests"]["water"]["mean"] == 2.0
     assert prefs["dismissed"] == [{"id": "a1", "reason": "visited"}]
     assert prefs["prompted_avoid"] == ["snow"]
@@ -203,7 +203,7 @@ async def test_put_interests_with_login_is_204_and_saved(client, repos):
     user = await repos.get_user_by_login(login_id)
     prefs = await accounts.get_preferences(repos, user.id)
     assert set(prefs["interests"]) == {"water", "onsen"}
-    assert prefs["interests"]["water"] == {"mean": 2.0, "n": 1.0, "status": "inferred", "avoid": False}
+    assert prefs["interests"]["water"] == {"mean": 2.0, "n": 1.0, "status": "inferred", "avoid": False, "evidence": None}
 
 
 def test_put_interests_rejects_unknown_tag(client):

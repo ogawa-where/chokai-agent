@@ -70,7 +70,7 @@ def observe(state: PlanState, tag: str, v: float, w: float, status: str = "confi
     mean = (cur.mean * cur.n + v * w) / n if n > 0 else 0.0
     # confirmed は inferred より強い。一度 confirmed になった関心は confirmed のまま
     st = "confirmed" if "confirmed" in (cur.status, status) else status
-    state.interests[tag] = Interest(mean=max(-1.0, min(2.0, mean)), n=n, status=st, avoid=cur.avoid)
+    state.interests[tag] = Interest(mean=max(-1.0, min(2.0, mean)), n=n, status=st, avoid=cur.avoid, evidence=cur.evidence)
 
 
 def _effort_down(state: PlanState) -> str | None:

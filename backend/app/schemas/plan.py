@@ -80,6 +80,7 @@ class Interest(BaseModel):
     n: float = Field(default=0.0, ge=0.0)
     status: CondStatus = "unknown"
     avoid: bool = False
+    evidence: str | None = Field(default=None, max_length=40)
 
 
 class Dismissed(BaseModel):
@@ -219,9 +220,17 @@ class Assumption(BaseModel):
     options: list[OptionItem] = Field(default_factory=list)
 
 
+class ReasonFit(BaseModel):
+    key: str
+    label: str
+
+
 class Reason(BaseModel):
-    code: Literal["interest", "interest_inferred", "season", "effort", "variety", "rain", "pinned", "lunch"]
+    code: Literal["interest", "interest_inferred", "season", "effort", "variety", "rain", "pinned", "lunch", "none"]
     text: str
+    codes: list[str] = Field(default_factory=list)
+    clauses: list[str] = Field(default_factory=list)
+    fits: list[ReasonFit] = Field(default_factory=list)
 
 
 class Point(BaseModel):

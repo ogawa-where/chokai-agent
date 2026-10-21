@@ -32,16 +32,16 @@ OCT18 = Date(2026, 10, 18)
 JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5 で入らない
 
-# 計画13の予報表現・質問/askedを含む日本語payloadのsha256先頭16字。旧値はtask-1-report.md。
+# 計画15の理由・追加フィールドを含む日本語payloadのsha256先頭16字。旧値はtask-1-report.md。
 GOLDEN_PLAN = {
-    (OCT18, "start_time", "fair"): "7842b25b11500c2a",
-    (OCT18, "start_time", "rain"): "acb5846dc4389d59",
-    (Date(2027, 5, 15), "effort", "fair"): "85d44fd1e05f9baa",
-    (Date(2027, 5, 15), "effort", "rain"): "b1e1a1db308503c8",
-    (Date(2027, 7, 24), "effort+car", "fair"): "3fc056382931c6d6",
-    (Date(2027, 7, 24), "effort+car", "rain"): "ad7fba3bf9a28519",
-    (OCT18, "none", "fair"): "ae78f663b6e972e0",
-    (OCT18, "none", "rain"): "8628ec2118b54a49",
+    (OCT18, "start_time", "fair"): "f1c73b4a1f3aec68",
+    (OCT18, "start_time", "rain"): "d824e98037910740",
+    (Date(2027, 5, 15), "effort", "fair"): "bad5325d234f31ef",
+    (Date(2027, 5, 15), "effort", "rain"): "1df322b284eae987",
+    (Date(2027, 7, 24), "effort+car", "fair"): "58f75644761e959f",
+    (Date(2027, 7, 24), "effort+car", "rain"): "80a428af67bc70bc",
+    (OCT18, "none", "fair"): "54b0f30574607916",
+    (OCT18, "none", "rain"): "465de519c087a18c",
 }
 _COND = {"start_time": DAY5_STATE, "effort": dict(effort="normal"), "effort+car": dict(effort="hard", has_car=True),
          "none": {}}

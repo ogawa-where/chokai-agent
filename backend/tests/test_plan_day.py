@@ -888,7 +888,11 @@ def test_explicit_preference_without_llm_matches_chip(data, text, lang, tag, dir
     out = apply_args(args(), st, text, TODAY, data, lang=lang)
     chip = apply_action(st, PlanAction(kind='chip', chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
                         today=TODAY, data=data, current_area=None, current_slots={}, lang=lang)
-    assert out.state.interests == chip.state.interests
+    # Plan 15: spoken preferences retain evidence; chips have no spoken words.
+    assert {k: v.model_dump(exclude={"evidence"}) for k, v in out.state.interests.items()} == {
+        k: v.model_dump(exclude={"evidence"}) for k, v in chip.state.interests.items()}
+    assert out.state.interests[tag].evidence == (text if direction == 'like' else None)
+    assert chip.state.interests[tag].evidence is None
     assert out.notes == [chip.change_note]
     assert out.changed
     assert st.interests == {}
