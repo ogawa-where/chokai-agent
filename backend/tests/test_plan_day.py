@@ -290,12 +290,20 @@ def test_safety_conditions_are_picked_up_without_llm_args(data, msg, key, value)
 
 @pytest.mark.parametrize("msg", [
     "犬は連れていかない", "犬は連れて行きません", "車椅子は不要です", "70代の父と", "15歳の子と",
-    "一人ではなく家族で", "子どもを一人で連れて", "犬が苦手",
+    "一人ではなく家族で", "犬が苦手",
 ])
 def test_negations_and_near_misses_do_not_raise_conditions(data, msg):
     c = apply_args(args(), state(DAY), msg, TODAY, data).state.conditions
     assert c.pets.value is False and c.wheelchair.value is False and c.has_75plus.value is False
     assert c.youngest.value == "none" and c.party_size.value == 2
+
+
+def test_child_with_one_adult_keeps_the_party_and_infers_the_child(data):
+    """「子どもを一人で連れて」：「一人で」で人数を 1 にしない。子どもの語は年齢未確定の子ども（推定）にする（2026-10-21）。"""
+    from app.schemas.plan import PlanState
+    c = apply_args(PlanDayArgs(), PlanState(), "子どもを一人で連れて", TODAY, data, now_minutes=600).state.conditions
+    assert c.party_size.value == 2
+    assert c.youngest.value == "elementary_low" and c.youngest.status == "inferred"
 
 
 def test_confirmed_safety_condition_is_not_lowered_without_explicit_negation(data):
