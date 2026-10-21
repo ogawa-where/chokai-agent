@@ -168,6 +168,10 @@ _ONCE_PER_PLAN = {"child", "effort", "transit", "accessibility"}
 _MAIN_CLAUSE_MAX = (40, 60)
 
 
+def _quotable(evidence: str, lang: str) -> bool:
+    return len(evidence.split()) >= 2 if lang == "en" else len(evidence) >= 4
+
+
 def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True, lang: str = "ja",
                used: set[str] | None = None) -> Reason:
     a = it.act
@@ -189,8 +193,9 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
         interest = ctx.interests[tag_hit]
         code = "interest" if interest.status == "confirmed" else "interest_inferred"
         label = tag_label(ctx.data, tag_hit, lang)
-        # 主句は日本語 40 字・英語 60 字まで（カードの 1 行。引用は枠の分を引いて切る）
-        if interest.status == "confirmed" and interest.evidence:
+        # 本人の言葉は発話に実在する語句（evidence_ok 済み）なので、推定の関心でも引く（研究者の指示 2026-10-21）。
+        # ただし一語だけ（『滝』）は引かずタグで言う。主句は日本語 40 字・英語 60 字まで（引用は枠の分を引いて切る）
+        if interest.evidence and _quotable(interest.evidence, lang):
             budget = _MAIN_CLAUSE_MAX[lang == "en"] - len(t("reason.quote", lang, evidence=""))
             evidence = interest.evidence[:budget]
             clauses.append(add(code, "reason.quote", label, fit_key=tag_hit, evidence=evidence))
