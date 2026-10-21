@@ -634,6 +634,11 @@ _INTEREST_WORDS = {
 }
 
 
+def _en_word(en: str) -> str:
+    """英語の関心の語を語境界で、複数形（waterfalls・lakes）も拾う（実機の指摘 2026-10-21）。"""
+    return r"\b(?:" + en + r")s?\b"
+
+
 _NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし", r"\b(?:less|fewer|no more|skip|avoid|not into)\b")
 _POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want)\b")
 
@@ -645,7 +650,7 @@ def explicit_preference_phrase(tag: str, user_text: str, lang: str = "ja") -> st
     「滝は昨日見た」を引かない（レビューの指摘 2026-10-21）。無ければ空（本人の言葉は残さない）。
     """
     ja, en = _INTEREST_WORDS[tag]
-    word = ja if lang != "en" else r"\b(?:" + en + r")\b"
+    word = ja if lang != "en" else _en_word(en)
     cue = _POSITIVE_CUE[lang == "en"]
     for part in re.split(r"[。！？.!?、,\n]", user_text):
         norm = unicodedata.normalize("NFKC", part).lower()
@@ -667,7 +672,7 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[s
     if direction is None:
         return []
     return [(tag, direction) for tag, (ja, en) in _INTEREST_WORDS.items()
-            if (lang != "en" and re.search(ja, text)) or re.search(r"\b(?:" + en + r")\b", text)]
+            if (lang != "en" and re.search(ja, text)) or re.search(_en_word(en), text)]
 
 
 def has_question_clause_after_request(text: str) -> bool:

@@ -131,6 +131,7 @@ def test_main_clause_fits_one_card_line_in_both_languages(lang):
     ('ja', '滝は昨日見た。もっと滝を', 'もっと滝を'),
     ('ja', '温泉は昨日行った、温泉が好き', '温泉が好き'),
     ('en', 'We saw a waterfall yesterday. We prefer waterfall hikes', 'We prefer waterfall hikes'),
+    ('en', 'Next Saturday from 10 am, by car. I love waterfalls', 'I love waterfalls'),  # 複数形
 ])
 def test_explicit_preference_quotes_the_preference_sentence_not_the_first_mention(lang, text, quoted):
     out = apply_args(PlanDayArgs(), state(DAY), text, DAY, D, lang=lang)
