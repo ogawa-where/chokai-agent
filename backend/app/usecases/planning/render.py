@@ -221,10 +221,13 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
     if ctx.youngest != "none" and a.difficulty == 1:
         suffix = "_inferred" if ctx.youngest_status != "confirmed" else ""
         secondary("child", "reason.child" + suffix, t("fit.child" + suffix, lang), duration=duration_label(a, lang))
-    if ctx.effort == "easy" and a.difficulty == 1:
-        secondary("effort", "reason.easy", t("effort.easy", lang))
-    elif ctx.effort == "hard" and a.difficulty >= 3:
-        secondary("effort", "reason.hard", t("effort.hard", lang))
+    # 体力の句は歩く体験にだけ（入浴・ひと休みに「平らな道」は合わない）。推定の体力は言い切らない（実機の指摘 2026-10-21）
+    walk = a.category != "rest" and "onsen" not in (a.primary_tag, a.secondary_tag)
+    inferred = "" if ctx.effort_status == "confirmed" else "_inferred"
+    if walk and ctx.effort == "easy" and a.difficulty == 1:
+        secondary("effort", "reason.easy" + inferred, t("fit.easy" + inferred, lang))
+    elif walk and ctx.effort == "hard" and a.difficulty >= 3:
+        secondary("effort", "reason.hard" + inferred, t("fit.hard" + inferred, lang))
     if not ctx.has_car and set(a.access_modes) & {"train", "route_bus", "shuttle_bus", "shared_taxi", "ferry"}:
         secondary("transit", "reason.transit", t("fit.transit", lang))
     if it.start == 1 and it.span == 1:

@@ -887,7 +887,16 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     mentions = ([] if _QUESTION.search(raw) or _DAY_TRIP_ONLY.search(raw) or "日帰り" in raw
                 else explicit_interest_mentions(stripped, lang))
     for tag, direction in mentions:
-        if tag in applied_tags or len(applied_tags) >= MAX_INTEREST_CHANGES:
+        if tag in applied_tags:
+            # LLM が同じ関心を推定で入れた回でも、明示の好み（「温泉が好き」）は確定にして本人の言葉を残す
+            # （観測は二重にしない。実機の指摘 2026-10-21：引用が出ず「関心がありそう」になっていた）
+            phrase = explicit_preference_phrase(tag, user_text, lang) if direction == "like" else ""
+            cur = out.state.interests.get(tag)
+            if phrase and cur is not None and not cur.avoid:
+                out.state.interests[tag] = cur.model_copy(
+                    update={"status": "confirmed", "evidence": interest_evidence(phrase, user_text)})
+            continue
+        if len(applied_tags) >= MAX_INTEREST_CHANGES:
             continue
         res = apply_action(out.state, PlanAction(kind="chip", chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
                            today=today, data=data, current_area=None, current_slots={}, lang=lang)
