@@ -679,7 +679,25 @@ export function ChatScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, planner.undo, onAuthError]);
 
+  // 「プランを見る」の開閉で会話のスクロール位置が動かないように、開くときの位置を覚えて閉じたら戻す
+  // （実機 2026-10-21：戻ると 12 → 316 に動いた）。
+  const overlayScrollRef = useRef<number | null>(null);
+  const openOverlay = useCallback(() => {
+    overlayScrollRef.current = scrollContainerRef.current?.scrollTop ?? null;
+    setOverlayOpen(true);
+  }, []);
   const closeOverlay = useCallback(() => setOverlayOpen(false), []);
+  useLayoutEffect(() => {
+    if (overlayOpen || overlayScrollRef.current === null) return;
+    const top = overlayScrollRef.current;
+    overlayScrollRef.current = null;
+    const restore = () => {
+      const el = scrollContainerRef.current;
+      if (el) el.scrollTop = top;
+    };
+    restore();
+    requestAnimationFrame(restore);
+  }, [overlayOpen]);
 
   // 別の日の相談は新しい会話で（設計書 2026-10-17 §5.3）。会話を作って切り替え、発話とプランを消す
   const handleNewConversation = async () => {
@@ -945,7 +963,7 @@ export function ChatScreen({
         {plan.status === "ok" ? (
           <>
             {!desktop && (
-              <PlanSummaryCard plan={plan} onOpen={() => setOverlayOpen(true)} />
+              <PlanSummaryCard plan={plan} onOpen={openOverlay} />
             )}
             {desktop && !panelOpen && (
               <button
