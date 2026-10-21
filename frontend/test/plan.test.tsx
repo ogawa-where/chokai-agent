@@ -782,3 +782,20 @@ describe("会話の復元とプラン", () => {
     expect(postPlanMock).toHaveBeenCalledWith(31, { kind: "chip", chip_id: "other_area" });
   });
 });
+
+describe("プランを見るの開閉と会話のスクロール（実機 2026-10-21）", () => {
+  it("閉じたあと、会話のスクロール位置が開く前に戻る", async () => {
+    setDesktop(false);
+    await startPlan(OK);
+    const container = screen.getByTestId("chat-scroll-container");
+    Object.defineProperty(container, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(container, "clientHeight", { value: 600, configurable: true });
+    container.scrollTop = 300;
+    fireEvent.click(screen.getByTestId("plan-summary-open"));
+    await screen.findByTestId("plan-overlay");
+    container.scrollTop = 0; // 開いているあいだに動いても
+    fireEvent.click(screen.getByTestId("plan-overlay-back"));
+    await waitFor(() => expect(screen.queryByTestId("plan-overlay")).toBeNull());
+    expect(container.scrollTop).toBe(300);
+  });
+});

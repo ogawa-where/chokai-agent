@@ -600,7 +600,7 @@ export function PlanOverlay({
   const tabsId = useId();
 
   useEffect(() => {
-    backRef.current?.focus();
+    backRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       // 設計書 2026-10-20 計画11：詳細の Escape は詳細だけを閉じる。
       const target = e.target instanceof Element ? e.target : document.activeElement;
