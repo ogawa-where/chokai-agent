@@ -981,6 +981,9 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
         # 聞き返し（need_time など）に打ち込みで答え、LLM が start_text を入れなかった（「午後からで」）。
         # 発話の時刻の語句を読む。解けなければ何もしない（捨てた項目にも入れない）
         texts = [("user_text", user_text)]
+    elif user_text:
+        # LLM の語句が解けない回（start_text「午前」）の保険に、発話そのものも最後に読む（実機 2026-10-21）
+        texts.append(("user_text", user_text))
     day = out.state.conditions.visit_date.value
     sun = sun_times(day or today)
     start = end = None

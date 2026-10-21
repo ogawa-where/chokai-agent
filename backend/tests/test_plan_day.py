@@ -976,3 +976,10 @@ def test_morning_start_words_set_nine(data):
         assert out.state.conditions.start_time.value == 9 * 60, text
     out = apply_args(args(), state(DAY), "午前中には戻りたい", TODAY, data, time_from_text=True)
     assert out.state.conditions.start_time.value != 9 * 60 or out.state.conditions.start_time.status == "default"
+
+
+@pytest.mark.parametrize("start_text", ["午前", "明日の午前", "morning"])
+def test_unparsable_llm_time_text_falls_back_to_the_utterance(data, start_text):
+    out = apply_args(args(start_text=start_text), state(DAY), "車なしで、明日の午前から", TODAY, data, time_from_text=True)
+    assert out.state.conditions.start_time.value == 9 * 60
+    assert f"start_text:{start_text}" in out.dropped
