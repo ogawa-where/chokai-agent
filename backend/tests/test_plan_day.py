@@ -943,3 +943,36 @@ def test_question_clause_after_request(text, expected):
     """対話試験 2026-10-19 追加ラウンド：単節の疑問形要望は別節に数えない。"""
     from app.usecases.plan_day import has_question_clause_after_request
     assert has_question_clause_after_request(text) is expected
+
+
+# --- 車の有無と「午前から」を発話の語から拾う（実機 2026-10-21） ----------------------------
+
+@pytest.mark.parametrize("text,value", [
+    ("来週の土曜、雨でも子どもと滝を見たい。車あり", True),
+    ("車で行きます", True), ("レンタカーを借ります", True), ("マイカーで", True),
+    ("車なしで、明日の午前から", False), ("車がないので", False), ("電車で行きます", False),
+    ("公共交通機関で回りたい", False), ("レンタカーはなし", False),
+    ("Next Saturday, rainy day, waterfall with kids, we have a car", True),
+    ("We'll be driving", True), ("by car", True),
+    ("without a car", False), ("We don't have a car", False), ("by train and bus", False),
+])
+def test_car_is_read_from_words_when_llm_omits_it(data, text, value):
+    from app.usecases.plan_day import car_mention
+    assert car_mention(text)[0] is value
+    out = apply_args(args(), state(DAY), text, TODAY, data)
+    assert out.state.conditions.has_car.value is value
+    assert out.state.conditions.has_car.status == "confirmed"
+
+
+@pytest.mark.parametrize("text", ["電車で行きます", "駐車場はありますか", "車椅子で行きます", "自転車で回る", "明日、子どもと滝を見たい"])
+def test_car_words_do_not_fire_on_other_vehicles(text):
+    from app.usecases.plan_day import car_mention
+    assert car_mention(text) in (None, (False, "電車で"))
+
+
+def test_morning_start_words_set_nine(data):
+    for text in ("車なしで、明日の午前から", "明日は午前中から回りたい", "午前中に出発したい"):
+        out = apply_args(args(), state(DAY), text, TODAY, data, time_from_text=True)
+        assert out.state.conditions.start_time.value == 9 * 60, text
+    out = apply_args(args(), state(DAY), "午前中には戻りたい", TODAY, data, time_from_text=True)
+    assert out.state.conditions.start_time.value != 9 * 60 or out.state.conditions.start_time.status == "default"
