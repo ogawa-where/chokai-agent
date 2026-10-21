@@ -349,3 +349,33 @@ it.each(["sse", "http", "done"])("pending cancellation restores input without re
   expect(screen.queryByRole("status")).toBeNull();
   expect(fetchMock.mock.calls.some(([url]) => /\/conversations(?:\/latest|\/\d+)$/.test(String(url)))).toBe(false);
 });
+
+it("need_date の候補（期間の日）があれば、会話の中の選ぶ画面の近道はそれになり、カレンダーはその月を開く", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 9, 21, 10));
+  const { InlineAnswer } = await import("../src/app/components/InlineAnswer");
+  const { LangProvider } = await import("../src/app/lib/i18n");
+  const fixture = (await import("./fixtures/plan_ok.json")).default as unknown as PlanPayload;
+  const plan: PlanPayload = {
+    ...structuredClone(fixture),
+    status: "need_date",
+    date: null,
+    date_chips: [
+      { id: "date:2026-10-31", label: "10/31（土）", date: "2026-10-31" },
+      { id: "date:2026-11-01", label: "11/1（日）", date: "2026-11-01" },
+    ],
+  };
+  plan.plan_state.conditions.visit_date = { value: null, status: "unknown" };
+  const onAction = vi.fn();
+  render(
+    <LangProvider initial="ja">
+      <InlineAnswer plan={plan} disabled={false} onAction={onAction} />
+    </LangProvider>,
+  );
+  expect(screen.getByRole("button", { name: "10/31（土）" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "今度の土曜" })).toBeNull();
+  expect(screen.getByTestId("inline-answer")).toHaveTextContent("2026年10月");
+  fireEvent.click(screen.getByRole("button", { name: "11/1（日）" }));
+  expect(screen.getByTestId("inline-answer")).toHaveTextContent("2026年11月");
+  vi.useRealTimers();
+});

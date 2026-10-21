@@ -574,7 +574,7 @@ describe("会話の画面とプラン", () => {
       "行く日を教えてください",
     );
     // 計画13：聞き返しには会話内にフォームを出す。
-    fireEvent.click(screen.getByRole("button", { name: "明日" }));
+    fireEvent.click(screen.getByRole("button", { name: "明日（10/12）" }));  // サーバの候補の名前（計画13の直し：期間の候補を優先）
     fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),

@@ -143,19 +143,24 @@ export function ConditionForm({
       {kind === "date" && (
         <>
           <div className="flex flex-wrap gap-2">
-            {(["today", "tomorrow", "saturday", "sunday"] as const).map((key, i) => {
-              const date = new Date(today);
-              date.setDate(
-                date.getDate() +
-                  (i < 2 ? i : ((i === 2 ? 6 : 0) - date.getDay() + 7) % 7 || 7),
-              );
-              return option("visit_date", calendarDate(date), t(`conditions.${key}`));
-            })}
+            {/* サーバの候補（「来週」「11月中旬」のような期間の日。need_date のとき）があればそれを近道にし、
+                無ければ今日・明日・今度の土日（実機 2026-10-21：期間の候補が画面に出ていなかった）。 */}
+            {plan.date_chips && plan.date_chips.length > 0
+              ? plan.date_chips.map((c) => option("visit_date", c.date, c.label))
+              : (["today", "tomorrow", "saturday", "sunday"] as const).map((key, i) => {
+                  const date = new Date(today);
+                  date.setDate(
+                    date.getDate() +
+                      (i < 2 ? i : ((i === 2 ? 6 : 0) - date.getDay() + 7) % 7 || 7),
+                  );
+                  return option("visit_date", calendarDate(date), t(`conditions.${key}`));
+                })}
           </div>
           <Calendar
             value={String(values.visit_date)}
             min={min}
             max={max}
+            initial={plan.date_chips?.[0]?.date}
             onSelect={(v) => set("visit_date", v)}
           />
         </>
@@ -280,7 +285,10 @@ export function ConditionForm({
         disabled={
           disabled ||
           (kind === "date" &&
-            (!values.visit_date || String(values.visit_date) < min || String(values.visit_date) > max))
+            (!values.visit_date ||
+              // サーバの候補（期間の日）はサーバが有効性を見ているので範囲の確認は省く
+              (!(plan.date_chips ?? []).some((c) => c.date === String(values.visit_date)) &&
+                (String(values.visit_date) < min || String(values.visit_date) > max))))
         }
         className="mt-5 min-h-11 w-full rounded-xl bg-surface-dark p-3 font-semibold text-on-dark disabled:opacity-50"
         onClick={apply}
