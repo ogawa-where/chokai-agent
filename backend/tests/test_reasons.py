@@ -179,6 +179,37 @@ def test_inferred_accessibility_is_qualified_and_needs_data(lang, cond):
     assert 'accessibility' not in reason_for(Item(act=replace(base, raw={}), start=2, span=1), ctx, 'fair', lang=lang).codes
 
 
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_effort_clause_is_qualified_when_inferred_and_skipped_on_baths(lang):
+    st = state(DAY, effort='easy')
+    st.conditions.effort.status = 'inferred'
+    ctx = PlanContext.build(D, st, NOW, fair(DAY))
+    base = replace(D.activities['ACT-0214'], primary_tag='water', secondary_tag=None, season_tags=(),
+                   indoor_outdoor='indoor', difficulty=1, raw={}, access_modes=())
+    r = reason_for(Item(act=base, start=2, span=1), ctx, 'fair', lang=lang)
+    assert r.codes == ['effort'] and ('よさそう' if lang == 'ja' else 'seems') in r.text
+    assert ('推定' if lang == 'ja' else 'inferred') in r.fits[0].label
+    for bath in (replace(base, primary_tag='onsen'), replace(base, category='rest')):
+        assert 'effort' not in reason_for(Item(act=bath, start=2, span=1), ctx, 'fair', lang=lang).codes
+    st.conditions.effort.status = 'confirmed'
+    ctx = PlanContext.build(D, st, NOW, fair(DAY))
+    r = reason_for(Item(act=base, start=2, span=1), ctx, 'fair', lang=lang)
+    assert r.clauses == [('体力『らく』に合わせて平らな道です', 'A flat route for your easy effort setting')[lang == 'en']]
+
+
+def test_llm_inferred_change_plus_explicit_cue_is_confirmed_and_quoted():
+    args = PlanDayArgs(interest_changes=[InterestChange(tag='onsen', direction='like', strength='strong', evidence='温泉が好き')])
+    out = apply_args(args, state(DAY), '温泉が好き', DAY, D)
+    i = out.state.interests['onsen']
+    assert i.status == 'confirmed' and i.evidence == '温泉が好き' and i.n == 0.5
+    ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
+    a = replace(D.activities['ACT-0214'], primary_tag='onsen', secondary_tag=None, season_tags=())
+    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '『温泉が好き』とのことなので'
+    args = PlanDayArgs(interest_changes=[InterestChange(tag='onsen', direction='like', strength='strong', evidence='温泉')])
+    out = apply_args(args, state(DAY), '温泉に行きたい', DAY, D)  # 合図が無ければ推定のまま
+    assert out.state.interests['onsen'].status == 'inferred'
+
+
 def test_rain_plan_keeps_preference_main_clause():
     st = state(DAY)
     st.interests['food'] = Interest(mean=2, status='confirmed')

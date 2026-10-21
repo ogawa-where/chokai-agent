@@ -75,7 +75,8 @@ def test_at_most_two_interest_changes(data):
     ])
     out = apply_args(a, state(DAY), msg, TODAY, data)
     assert set(out.state.interests) == {"faith_history", "water"}
-    assert all(i.status == "inferred" for i in out.state.interests.values())
+    # 「〜が好き」と明示しているので確定にし、本人の言葉を残す（計画15。以前は inferred）
+    assert all(i.status == "confirmed" and i.evidence == msg for i in out.state.interests.values())
     # 強い提案は w=W_STRONG（E3 で 0.5）、好き v=+2
     assert out.state.interests["water"].n == 0.5 and out.state.interests["water"].mean == 2.0
 
@@ -912,8 +913,10 @@ def test_explicit_preference_guards(data, text, lang):
 def test_explicit_preference_does_not_double_llm_observation(data):
     a = args(interest_changes=[dict(tag='faith_history', direction='like', strength='strong', evidence='歴史')])
     out = apply_args(a, state(DAY), 'もっと歴史のある所がいい', TODAY, data)
-    assert out.state.interests['faith_history'].n == 0.5
-    assert out.state.interests['faith_history'].status == 'inferred'
+    assert out.state.interests['faith_history'].n == 0.5  # 観測は 1 回
+    # 明示の好みの語があるので確定にし、本人の言葉を残す（計画15。以前は inferred のまま）
+    assert out.state.interests['faith_history'].status == 'confirmed'
+    assert out.state.interests['faith_history'].evidence == 'もっと歴史のある所がいい'
     assert len(out.notes) == 1
 
 
