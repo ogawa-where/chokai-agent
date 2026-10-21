@@ -279,3 +279,21 @@ def test_prompt_rules_for_readings_and_english_names():
     assert "読み仮名は、ツール結果に書かれているものだけを付ける" in SYSTEM_PROMPT
     block = english_turn_block()
     assert block.endswith(EN_NAME_RULES) and "Never invent" in block
+
+
+def test_repeated_sentence_in_the_repair_is_kept_once():
+    """代わりの文の中で同じ文が2回出ても（LLM の繰り返し。実機 2026-10-21 祓川ヒュッテ）、1回だけ残す。"""
+    original = ("祓川ヒュッテは、「予約が必要かどうか」はナレッジでは確認できていません。\n\n"
+                "確認できたのは次の点です。\n\n利用期間: 4月24日〜10月31日。")
+    s2 = "予約開始日・予約方法の記載が由利本荘市の公式ページにもなく、「予約開始日が公表されていないのか、開始日を設けず随時受付なのか」が未確認とされています。"
+    reply = f"[1] 「予約が必要かどうか」は資料で確かめられませんでした。{s2}{s2}"
+    fixed = repair_absence(original, reply, "予約開始日 予約方法 由利本荘市")
+    assert fixed is not None
+    assert fixed.count(s2) == 1
+    assert "利用期間: 4月24日〜10月31日。" in fixed
+
+
+def test_dedupe_sentences_keeps_short_and_first():
+    from app.usecases.answer_check import dedupe_sentences
+    text = "はい。はい。長めの文がここにあります、これは長い。長めの文がここにあります、これは長い。終わり。"
+    assert dedupe_sentences(text) == "はい。はい。長めの文がここにあります、これは長い。終わり。"

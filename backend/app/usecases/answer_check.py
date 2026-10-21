@@ -1703,18 +1703,41 @@ def repair_absence(original: str, reply: str, new_sources: str, tool_sources: st
         else:
             para = new_fact_sentences(original, body, new_sources)
             return append_paragraph(original, para) if para else None
-    # ほかの文と同じ文は繰り返さない
+    # ほかの文と同じ文は繰り返さない。代わりの文の中で同じ文が2回出たら（LLM の繰り返し。実機 2026-10-21：
+    # 祓川ヒュッテで「予約開始日・予約方法の記載が…」が2回）1回にする
     rest = re.sub(r"\s+", "", _nfkc("".join(s for i, s in enumerate(sents) if i not in set(idx))))
-    repairs = {k: "".join(x for x in split_sentences(v) if re.sub(r"\s+", "", _nfkc(x)) not in rest).strip()
-               for k, v in repairs.items()}
+    seen: set[str] = set()
+
+    def keep(x: str) -> bool:
+        key = re.sub(r"\s+", "", _nfkc(x))
+        if not key or key in rest or key in seen:
+            return False
+        seen.add(key)
+        return True
+
+    repairs = {k: "".join(x for x in split_sentences(v) if keep(x)).strip() for k, v in sorted(repairs.items())}
     repairs = {k: v for k, v in repairs.items() if v}
     if not repairs:
         return None
     fixed = splice_absence_repairs(original, idx, repairs)
     if missing_key_facts(original, idx, fixed, tool_sources):
         para = "\n".join(repairs[k] for k in sorted(repairs))
-        return append_paragraph(original, para)
-    return fixed
+        return dedupe_sentences(append_paragraph(original, para))
+    return dedupe_sentences(fixed)
+
+
+def dedupe_sentences(text: str) -> str:
+    """同じ文（15 字以上）が 2 回以上あれば、最初の 1 回だけ残す（言い直しの差し込みで重なった文の保険）。"""
+    seen: set[str] = set()
+    out: list[str] = []
+    for s in split_sentences(text):
+        key = re.sub(r"\s+", "", _nfkc(s))
+        if len(key) >= 15:
+            if key in seen:
+                continue
+            seen.add(key)
+        out.append(s)
+    return "".join(out)
 
 
 # ---------------------------------------------------------------------------
