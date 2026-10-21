@@ -233,6 +233,23 @@ def evidence_ok(evidence: str | None, user_text: str) -> bool:
     return bool(ev) and ev in normalize(user_text)
 
 
+def interest_evidence(evidence: str, user_text: str) -> str | None:
+    """Recover the actual spoken substring even when evidence_ok normalizes width/case."""
+    target = normalize(evidence)
+    if not target:
+        return None
+    chars, indices = [], []
+    for index, char in enumerate(user_text):
+        normalized = normalize(char)
+        chars.extend(normalized)
+        indices.extend([index] * len(normalized))
+    start = "".join(chars).find(target)
+    if start < 0:
+        return None
+    spoken = user_text[indices[start]:indices[start + len(target) - 1] + 1]
+    return "".join(c for c in spoken if not unicodedata.category(c).startswith("P")).strip()[:40] or None
+
+
 # ---------------------------------------------------------------------------
 # 引数 → 状態
 # ---------------------------------------------------------------------------
@@ -836,6 +853,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if c.direction == "like" and out.state.interests[c.tag].avoid and \
                 out.state.interests[c.tag].status != "confirmed":
             out.state.interests[c.tag] = out.state.interests[c.tag].model_copy(update={"avoid": False})
+        out.state.interests[c.tag].evidence = interest_evidence(c.evidence, user_text)
         applied_tags.append(c.tag)
         out.notes.append(tr("change.more" if c.direction == "like" else "change.less", lang, tag=lab(c.tag)))
 
@@ -858,6 +876,13 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         res = apply_action(out.state, PlanAction(kind="chip", chip_id=f"{'more' if direction == 'like' else 'avoid'}:{tag}"),
                            today=today, data=data, current_area=None, current_slots={}, lang=lang)
         out.state = res.state
+        if direction == "like":
+            ja, en = _INTEREST_WORDS[tag]
+            pattern = ja if lang != "en" else r"\b(?:" + en + r")\b"
+            phrase = next((part for part in re.split(r"[。！？.!?、,\n]", user_text)
+                           if re.search(pattern, unicodedata.normalize("NFKC", part), re.I)), "")
+            if phrase:
+                out.state.interests[tag].evidence = interest_evidence(phrase, user_text)
         if res.change_note:
             out.notes.append(res.change_note)
         applied_tags.append(tag)

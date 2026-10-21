@@ -407,7 +407,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     const panel = screen.getByTestId("plan-panel");
     const payloadTexts = [
       OK.slots[0].title,
-      OK.slots[0].reason!.text,
+      OK.slots[0].reason!.clauses![0],
     ];
     for (const s of payloadTexts) expect(within(panel).getAllByText(s, { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("chat-plan-note")).toHaveTextContent("プランを更新しました：水辺を増やしました");

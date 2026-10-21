@@ -89,6 +89,9 @@ class PlanContext:
     weather_mode: str
     sun: SunTimes
     holiday: bool
+    youngest_status: str = "default"
+    has_75plus_status: str = "default"
+    wheelchair_status: str = "default"
     earliest: int | None = None  # 今日の計画で、組み始める時刻（分）。今日でなければ None
     start_time: int | None = None  # 出発時刻（分）。None は 9:00（§5.2）
     end_time: int | None = None  # 終了時刻（分）。None は 17:00 と日の入りの早い方（§5.2）
@@ -115,6 +118,8 @@ class PlanContext:
             pets=c.pets.value, wheelchair=c.wheelchair.value, effort=c.effort.value,
             difficulty_cap=1 if state.difficulty_cap == "L1" else None,
             interests=dict(state.interests),
+            youngest_status=c.youngest.status, has_75plus_status=c.has_75plus.status,
+            wheelchair_status=c.wheelchair.status,
             avoid=frozenset(t for t, i in state.interests.items() if i.avoid),
             dismissed=frozenset(d.id for d in state.dismissed),
             weather=weather, weather_mode=state.weather_mode, sun=sun_times(day), holiday=is_holiday(day),

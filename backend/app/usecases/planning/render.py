@@ -46,9 +46,10 @@ from app.usecases.planning.context import (
     Hit,
     PlanContext,
 )
+from app.usecases.planning.gates import rain_ok
 from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, parse_hm, period_chip_candidates
 from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, area_name, day_end_of, tag_label
-from app.usecases.planning.scoring import W_EFFORT, W_INTEREST, W_SEASON, interest_fit, season_fit
+from app.usecases.planning.scoring import interest_fit, season_fit
 from app.usecases.planning.templates import NOTE_MAP, NOTE_NO_TRAVEL, NOTE_WINTER_ROAD, T, TOZAN_NOTE  # noqa: F401
 
 LEVEL_ORDER = {"stop": 0, "caution": 1, "check": 2}
@@ -161,36 +162,87 @@ def _liked(ctx: PlanContext) -> list[str]:
     return [t for t, i in sorted(ctx.interests.items(), key=lambda x: (-x[1].mean, x[0])) if i.mean > 0 and not i.avoid]
 
 
-def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True, lang: str = "ja") -> Reason:
+# プランの中で 1 回だけ言えばよい副句（同行者・体力・交通・段差）。全カードで繰り返すと単調になる（統括の判断 2026-10-21）
+_ONCE_PER_PLAN = {"child", "effort", "transit", "accessibility"}
+
+
+def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True, lang: str = "ja",
+               used: set[str] | None = None) -> Reason:
     a = it.act
+    codes, fits, clauses = [], [], []
+
+    def add(code, key, label=None, fit_key=None, **args):
+        codes.append(code)
+        if label:
+            fits.append({"key": fit_key or code, "label": label})
+        return t(key, lang, **args)
+
     if it.pinned:
-        return Reason(code="pinned", text=t("reason.pinned", lang))
-    if mode == "rain":
-        return Reason(code="rain", text=t("reason.rain", lang))
+        text = add("pinned", "reason.pinned", t("fit.pinned", lang))
+        return Reason(code="pinned", text=text, codes=codes, clauses=[text], fits=fits)
     liked = _liked(ctx)
-    tag_hit = next((t for t in (a.primary_tag, a.secondary_tag) if t and t in liked), None)
-    fs, season_tag = season_fit(a, ctx.day)
-    contrib = {
-        "interest": W_INTEREST * interest_fit(a, ctx) if tag_hit else -1.0,
-        "season": W_SEASON * fs if season_tag else -1.0,
-        "effort": W_EFFORT * it.factors.get("effort", 0.0),
-    }
-    if liked and not tag_hit and contrib["season"] < 0 and allow_variety:
-        return Reason(code="variety", text=t("reason.variety", lang))
-    best = max(contrib, key=lambda k: (contrib[k], k == "interest", k == "season"))
-    if best == "interest":
-        st = ctx.interests[tag_hit].status
-        code = "interest_inferred" if st == "inferred" else "interest"
-        return Reason(code=code, text=t(f"reason.{code}", lang, tag=tag_label(ctx.data, tag_hit, lang)))
-    if best == "season":
-        return Reason(code="season", text=t("reason.season", lang, season=t(f"season.{season_tag}", lang)))
-    if liked and not tag_hit and allow_variety:
-        return Reason(code="variety", text=t("reason.variety", lang))
+    tag_hit = next((tag for tag in (a.primary_tag, a.secondary_tag) if tag in liked), None)
+    _, season_tag = season_fit(a, ctx.day)
+    if tag_hit:
+        interest = ctx.interests[tag_hit]
+        code = "interest" if interest.status == "confirmed" else "interest_inferred"
+        label = tag_label(ctx.data, tag_hit, lang)
+        # The complete Japanese card clause is capped at 40 characters, including its wrapper.
+        if interest.status == "confirmed" and interest.evidence:
+            evidence = interest.evidence[:29] if lang == "ja" else interest.evidence
+            clauses.append(add(code, "reason.quote", label, fit_key=tag_hit, evidence=evidence))
+        else:
+            clauses.append(add(code, f"reason.{code}", label, fit_key=tag_hit, tag=label))
+    elif season_tag:
+        clauses.append(add("season", "reason.season", t(f"season.{season_tag}", lang),
+                           season=t(f"season.{season_tag}", lang)))
+    elif liked and allow_variety:
+        clauses.append(add("variety", "reason.variety", tag=tag_label(ctx.data, liked[0], lang)))
+    main_code = codes[0] if codes else None
+    sub = []
+
+    def secondary(code, key, label=None, **args):
+        if len(sub) >= 2:
+            return
+        if code in _ONCE_PER_PLAN and used is not None:
+            if code in used:
+                return
+            used.add(code)
+        sub.append(add(code, key, label, **args))
+
+    if mode == "rain":
+        if a.indoor_outdoor == "indoor" or a.weather <= 1:
+            secondary("rain", "reason.rain", t("fit.rain", lang))
+        elif a.weather == 2 and rain_ok(a):
+            secondary("rain", "reason.rain_walk", t("fit.rain", lang))
+    if ctx.youngest != "none" and a.difficulty == 1:
+        suffix = "_inferred" if ctx.youngest_status != "confirmed" else ""
+        secondary("child", "reason.child" + suffix, t("fit.child" + suffix, lang), duration=duration_label(a, lang))
+    if ctx.effort == "easy" and a.difficulty == 1:
+        secondary("effort", "reason.easy", t("effort.easy", lang))
+    elif ctx.effort == "hard" and a.difficulty >= 3:
+        secondary("effort", "reason.hard", t("effort.hard", lang))
+    if not ctx.has_car and set(a.access_modes) & {"train", "route_bus", "shuttle_bus", "shared_taxi", "ferry"}:
+        secondary("transit", "reason.transit", t("fit.transit", lang))
     if it.start == 1 and it.span == 1:
-        return Reason(code="lunch", text=t("reason.lunch", lang))
-    if a.indoor_outdoor != "outdoor" and a.difficulty <= 1:
-        return Reason(code="effort", text=t("reason.easy_stop", lang))
-    return Reason(code="effort", text=t("reason.walk", lang))
+        secondary("lunch", "reason.lunch")
+    elif it.start == 2 and ("onsen" in (a.primary_tag, a.secondary_tag) or a.category == "rest"):
+        secondary("afternoon", "reason.afternoon")
+    elif it.start == 0 and a.indoor_outdoor == "outdoor":
+        secondary("morning", "reason.morning")
+    accessibility = a.raw.get("accessibility") or {}
+    if (ctx.has_75plus or ctx.wheelchair) and accessibility.get("wheelchair") == "accessible":
+        confirmed = ((ctx.has_75plus and ctx.has_75plus_status == "confirmed") or
+                     (ctx.wheelchair and ctx.wheelchair_status == "confirmed"))
+        suffix = "" if confirmed else "_inferred"
+        secondary("accessibility", "reason.accessibility" + suffix, t("fit.accessibility" + suffix, lang))
+    # 副句は別々の文にする（「、」でつなぐと読みにくい）。主句が無ければ最初の副句がカードの 1 行になる
+    clauses.extend(sub)
+    if not clauses:
+        clauses.append(add("duration", "reason.duration", duration=duration_label(a, lang)))
+    code = main_code or "none"
+    return Reason(code=code, text=(". " if lang == "en" else "。").join(clauses),
+                  codes=codes, clauses=clauses, fits=fits)
 
 
 def duration_label(a: Activity, lang: str = "ja") -> str:
@@ -241,6 +293,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
     slots: list[Slot] = []
     no = 0
     variety_used = False
+    used_secondary: set[str] = set()  # 同行者・体力・交通の副句はプランで1回だけ
     for it in sorted(plan.items, key=lambda x: (x.start, x.order)):
         name = SLOT_NAMES[it.start]
         # 1枠に2件のときは、それぞれの時刻（1件目＝枠の開始〜所要、2件目＝その後〜枠の終わり）
@@ -257,7 +310,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
         a = it.act
         no += 1
         site = ctx.data.site_of(a)
-        reason = reason_for(it, ctx, plan.mode, allow_variety=not variety_used, lang=lang)
+        reason = reason_for(it, ctx, plan.mode, allow_variety=not variety_used, lang=lang, used=used_secondary)
         variety_used = variety_used or reason.code == "variety"
         notices = merge_notices([notice_of(h, ctx, a, lang) for h in it.hits])
         access = [notice_of(h, ctx, a, lang) for h in it.access]

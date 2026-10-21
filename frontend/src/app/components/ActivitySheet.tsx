@@ -126,6 +126,16 @@ function ActivityDetails({
     <div>
       <p className="text-muted-foreground text-sm">{meta.join(` ${t("sep")} `)}</p>
       {slot.reason && <p className="text-body text-sm mt-2">{slot.reason.text}</p>}
+      {!!slot.reason?.fits?.length && (
+        <div className="mt-2">
+          <p className="text-xs text-muted-foreground">{t("plan.reason_matches")}</p>
+          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-body" data-testid="plan-reason-fits">
+            {slot.reason.fits.map((fit) => (
+              <li key={fit.key} data-key={fit.key}>✓ {fit.label}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {slot.verdict === "check" && (
         <p className="text-body text-sm mt-2" data-testid="plan-verdict-detail">
           {t("plan.verdict_check")}

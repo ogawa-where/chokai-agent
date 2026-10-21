@@ -204,6 +204,22 @@ SSE `plan` と `POST /plan` の応答の両方で同じ形を使い、文とラ�
 `interest` は選ばれた地域に多いタグを最大4つ使う。
 `PlanState.asked: string[]`（既定 `[]`）に出した問いのキーを記録し、各項目は会話で1回だけ聞く。
 
+### 体験カードの理由（計画15）
+
+`plan.slots[].reason` は、従来の `code`・`text` に次を足す（旧応答に無い場合は `text` を表示する）。
+
+| フィールド | 型 | 意味 |
+| --- | --- | --- |
+| `code` | string | 主句のコード。既存の値に `none`（主句なし）を追加 |
+| `text` | string | 理由の全文。`clauses` を日本語は「。」、英語は ". " でつないだもの |
+| `clauses` | string[] | 主句（好みに合う理由）＋副句（この日・この枠に置いた理由。最大 2 つ）。それぞれ 1 文。カードは `clauses[0]`、詳細は全文 |
+| `codes` | string[] | 使った材料（優先順）：`interest` / `interest_inferred` / `season` / `variety` / `pinned` / `rain` / `child` / `effort` / `transit` / `lunch` / `afternoon` / `morning` / `accessibility` / `duration` |
+| `fits` | {key, label}[] | 合っている条件の印（関心タグ・条件のコードと表示言語のラベル）。詳細で表示 |
+
+同行者・体力・交通・段差の副句は、プランの中で最初に当てはまるカードにだけ出す（全カードで繰り返さない）。
+`plan_state.interests[tag].evidence: string | null`（既定 null、40 字まで）に、関心を聞き取った発話の語句を残す（チップは残さない）。
+理由に引くのは `status="confirmed"` の関心だけ。推定の関心・同行者は「〜のようなので」。理由は判定の材料から決定的に作り、LLM には書かせない。
+
 `plan_day` の引数に `date_text`（日付の語句。例「今度の土曜」、英語 "tomorrow"）・`start_text`・`end_text`（出発・終了の語句。例「午後から」、英語 "from 2 pm"）がある。どれも発話のままの語句で、コードが解く（英語の語句は計画7・21編 §21.7）。
 表示中のプランがあり発話が別の日のプランを求める（「別の日のプランも作って」）と、プランは変えずに
 `suggest_new_conversation: true` の `plan` を出す（snapshot は増やさない）。ただの日付の変更（「やっぱり明日にする」）は組み直す。

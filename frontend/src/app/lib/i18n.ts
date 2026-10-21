@@ -289,6 +289,7 @@ const DICT = {
   "sep": { ja: "・", en: "·" },
   "colon": { ja: "：", en: ": " },
   "plan.new_tab": { ja: "（新しいタブで開きます）", en: " (opens in a new tab)" },
+  "plan.reason_matches": { ja: "合っている条件", en: "Matches" },
   "plan.why": { ja: "理由", en: "Why" },
   "plan.check_at": { ja: "確認先: ", en: "Check: " },
   "plan.fold_other": { ja: "ほかの確認（{n}件）", en: "Other checks ({n})" },

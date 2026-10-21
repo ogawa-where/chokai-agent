@@ -144,6 +144,10 @@ export interface Assumption {
 export interface Reason {
   code: string;
   text: string;
+  /** Older payloads provide only code and the full text. */
+  clauses?: string[];
+  fits?: { key: string; label: string }[];
+  codes?: string[];
 }
 
 export interface Point {

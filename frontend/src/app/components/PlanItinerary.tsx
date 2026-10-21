@@ -143,7 +143,7 @@ export function PlanItinerary({
                           </span>
                           {s.reason && (
                             <span className="block ml-9 text-sm text-body truncate">
-                              {s.reason.text}
+                              {s.reason.clauses?.[0] ?? s.reason.text}
                             </span>
                           )}
                           {s.free_note && (
