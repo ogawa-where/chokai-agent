@@ -1170,3 +1170,51 @@ async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatc
     await collect(messages=[{"role": "user", "content": "Can we go on the 25th?"}],
                   llm=llm, store=store, plan_turn=turn(plan_payload=shown(state(DAY))))
     assert llm.seen_tool_choice[0] == "required"
+
+
+# --- 「やっぱり来週」：幅のある別の期間は日付を未定に戻して聞き直す（実機 2026-10-21） ---------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("msg,date_text,label", [
+    ("やっぱり再来週にする", "再来週", "再来週"),
+    ("11月中旬にしたい", "11月中旬", "11月中旬"),
+    ("やっぱり10月下旬に行きたい", "10月下旬", "10月下旬"),
+    ("Actually, mid November would be better", "mid November", "mid November"),
+])
+async def test_vague_other_period_resets_the_date_and_asks(store, msg, date_text, label):
+    """表示中のプラン（10/18）と重ならない幅のある期間（再来週・11月中旬）が言われ、1日に解けないときは、
+    日付を未定に戻して聞き直す（期間の候補のチップ。固定は外す）。来週（10/12〜18）は 10/18 を含むので対象外。"""
+    st, p = _pinned_shown()
+    step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": date_text}}]}
+    llm = ScriptedChatModel(script=[step, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store,
+                           plan_state=st, plan_payload=p, plan_turn=turn())
+    (ev,) = only(events, "plan")
+    assert ev["status"] == "need_date" and ev["date"] is None
+    assert ev["suggest_new_conversation"] is False and ev["plan_state"]["pinned"] == {}
+    assert ev["plan_state"]["conditions"]["visit_date"]["status"] == "unknown"
+    assert ev["date_chips"] and all(c["date"] > DAY.isoformat() for c in ev["date_chips"])
+    assert label.lower() in ev["notes"][0].lower()  # 英語の期間名は find_period が小文字にする
+
+
+@pytest.mark.asyncio
+async def test_vague_period_question_keeps_the_plan(store):
+    """「再来週は雨ですか？」は質問：日付を未定に戻さない（組み直さない）。"""
+    st, p = _pinned_shown()
+    t = turn(plan_state=st, plan_payload=p, user_text="再来週は雨ですか？")
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    q = await run_plan_day(PlanDayArgs(date_text="再来週"), t)
+    assert q.status == "ok" and q.date == DAY and q.plan_state.pinned == st.pinned
+
+
+@pytest.mark.asyncio
+async def test_vague_period_with_additive_cue_suggests_a_new_conversation(store):
+    """「再来週のプランも作って」は追加の相談：表示中のプランは変えず、新しい相談を勧める。"""
+    st, p = _pinned_shown()
+    step = {"tool_calls": [{"name": "plan_day", "id": "call_d", "args": {"date_text": "再来週"}}]}
+    llm = ScriptedChatModel(script=[step, {"content": " "}])
+    events = await collect(messages=[{"role": "user", "content": "再来週のプランも作って"}], llm=llm, store=store,
+                           plan_state=st, plan_payload=p, plan_turn=turn())
+    (ev,) = only(events, "plan")
+    assert ev["suggest_new_conversation"] is True and ev["date"] == DAY.isoformat()

@@ -25,6 +25,7 @@ from app.crud.activity_store import get_planning_data
 from app.crud.jma_client import fetch_weather_context
 from app.schemas.plan import (
     Chip,
+    DateCond,
     Effort,
     Interest,
     InterestTag,
@@ -681,6 +682,18 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if d is not None and (d != out.state.conditions.visit_date.value
                           or out.state.conditions.visit_date.status != "confirmed"):
         act("visit_date", d.isoformat())
+    elif (d is None and shown_status == "ok" and out.state.conditions.visit_date.value is not None
+            and not is_question(user_text)):
+        # 「やっぱり来週」「11月中旬にしたい」：表示中のプランの日付と重ならない幅のある期間が言われ、1日に解けない
+        # ときは、日付を未定に戻して聞き直す（期間の候補のチップと会話の中のカレンダー。実機 2026-10-21）。
+        # 質問（「来週は雨ですか？」）は対象外
+        period = find_period(user_text, today) or find_period(args.date_text, today)
+        current = out.state.conditions.visit_date.value
+        if period is not None and not (period.start <= current <= period.end):
+            out.state.conditions.visit_date = DateCond()
+            out.state.pinned = {}
+            out.changed = True
+            out.notes.append(tr("change.date_period", lang, label=period.label))
     if _bare_number_while_asking(user_text, shown_status) and (args.start_text or args.end_text):
         # 聞き返しへの裸の数字（"2"）に LLM が補った時刻（"2 pm"）は発話に無いので採らない。
         # チップで選んでもらい、§4.6 の1行を出す（設計書 2026-10-18 §4.2）
@@ -963,7 +976,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     turn.question = False
     if turn.plan_payload is not None and shown is not None:
         new_day = applied.state.conditions.visit_date.value
-        other_day = bool(args.date_text) and new_day is not None and new_day != shown.date
+        other_day = (bool(args.date_text) and new_day is not None and new_day != shown.date) or (
+            # 幅のある別の期間で日付を未定に戻した（「来週のプランも作って」は追加の相談になる）
+            shown.date is not None and new_day is None and prev.conditions.visit_date.value is not None)
         if (shown.status == "ok" and shown.date is not None
                 and wants_another_plan(turn.user_text, date_changed=other_day)):
             # 新しい相談（§5.3「別の日のプランも作って」）：組み直さず、新しい相談を勧める。プランは変えない
