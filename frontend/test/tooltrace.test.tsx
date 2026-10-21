@@ -50,8 +50,12 @@ describe("ToolTrace", () => {
     expect(trace.tagName).toBe("DETAILS");
     expect(trace).not.toHaveAttribute("open");
     expect(trace.querySelector("summary")?.textContent).toBe("どう調べたか");
+    // 言い直しの行は完了しても ✎ のまま（実機 2026-10-21：✓ になっていた）
+    const rows = screen.getAllByTestId("tool-trace-entry");
+    expect(rows[1]).toHaveTextContent("✎ナレッジと突き合わせて言い直しました");
+    expect(rows[1]).not.toHaveTextContent("✓");
     expect(trace).toHaveTextContent("✓調べた内容をまとめました");
-    expect(trace).toHaveTextContent("✓ナレッジと突き合わせて言い直しました");
+    expect(trace).toHaveTextContent("✎ナレッジと突き合わせて言い直しました");
     expect(screen.getAllByTestId("tool-trace-entry")).toHaveLength(2);
   });
   it("preserves unknown tool labels", () => {

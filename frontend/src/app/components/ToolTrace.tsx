@@ -114,7 +114,8 @@ function ToolTraceRow({
     >
       <div className="flex items-start gap-2">
         <span aria-hidden className="shrink-0 leading-6">
-          {entry.status === "done" ? "✓" : icon}
+          {/* 言い直しの行は「✎」のまま（設計 §21.14。完了の ✓ にすると判断の種類が見えない） */}
+          {entry.status === "done" && entry.tool !== "_revise" ? "✓" : icon}
         </span>
         <span className="min-w-0 flex-1 break-words">
           {text}
