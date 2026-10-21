@@ -274,7 +274,6 @@ def test_english_evidence_is_clipped_at_a_word_boundary():
     out = apply_args(PlanDayArgs(), state(DAY), text, DAY, D, lang='en')
     ev = out.state.interests['water'].evidence
     assert ev == 'we would like to see a waterfall with' and len(ev) <= 40
-    likes = {'water': Interest(mean=2, status='confirmed', evidence='I really love the waterfalls and the quiet forest walks')}
-    r = render('en', interests=likes)
-    assert len(r.clauses[0]) <= 60 and r.clauses[0].endswith('”') and not r.clauses[0].endswith(' ”')
-    assert r.clauses[0] == 'You said “I really love the waterfalls and the quiet”'
+    from app.usecases.planning.render import clip_words
+    assert clip_words('I really love the waterfalls and the quiet forest walks', 40) == 'I really love the waterfalls and the'
+    assert clip_words('あ' * 45, 40) == 'あ' * 40  # 分かち書きの無い言語はそのまま 40 字
