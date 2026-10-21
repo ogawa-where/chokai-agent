@@ -964,12 +964,16 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         if activity is not None:
             shown_names.extend([slot.title, activity.title, *(activity.raw.get("aliases") or [])])
             shown_names.extend(data.sites[sid].name for sid in activity.site_ids if sid in data.sites)
+    # 時刻の提案（「from 2 pm」「14時から」）は、表示中のプランがあっても発話から読む（LLM の start_text が無い回の保険）
+    time_proposal = (turn.plan_payload is not None and not asking
+                     and _looks_like_time_proposal(turn.user_text, sun_times(prev.conditions.visit_date.value or now.date())))
     applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
-                         date_from_text=turn.plan_payload is None or asking, time_from_text=asking, lang=lang,
+                         date_from_text=turn.plan_payload is None or asking, time_from_text=asking or time_proposal, lang=lang,
                          shown_status=shown.status if shown is not None else None,
                          shown_activity_names=tuple(shown_names))
     turn.hints = list(applied.hints)
     turn.dropped += applied.dropped
+    logger.debug("plan_day: args %s user_text=%r", args.model_dump(exclude_none=True), turn.user_text[:80])
     if applied.dropped:
         logger.debug("plan_day: 照合で捨てた項目 %s", applied.dropped)
 
@@ -1056,6 +1060,30 @@ _DATE_SPAN_PROPOSAL_EN = (
 _BARE_DATE_TAIL = re.compile(r"日?(?:は|なら|では|だと|だったら)?")  # 「日曜」の後ろの「日」も許す
 # 英語の日付の語句だけの発話（"Sunday?" "Sunday then" "Tomorrow instead?" "Saturday, please"。§4.4）
 _BARE_DATE_TAIL_EN = re.compile(r"[\s,]*(?:(?:then|instead|please|ok|okay)[\s,]*)?[?.!]*\s*")
+
+
+_TIME_PROPOSAL_FILLER = re.compile(
+    r"\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.|o'clock|時(?:半|\d{1,2}分)?|:\d{2})?"
+    r"|午前|午後|朝(?:イチ|一|から)?|お?昼(?:過ぎ|から)?|夕方|日没|日の入り|今から|いまから|今日|明日"
+    r"|から|まで|に|で|出発|スタート|頃|ごろ|くらい|ぐらい|お願いします|お願い|します|したい|です|ます|ね|よ|の"
+    r"|\b(?:from|at|to|until|till|by|start(?:ing)?|leave|leaving|depart(?:ing)?|onwards?|then|ok|okay|please|let's|lets"
+    r"|we|i|will|would|like|want|go|set|off|in|the|morning|afternoon|evening|noon|midday|sunset|dusk|now|today|tomorrow)\b"
+    r"|[\s、。,.!！?？〜~\-–]"
+)
+
+
+def _looks_like_time_proposal(user_text: str, sun) -> bool:
+    """発話が出発・終了の時刻の提案か（「14時から」「午後2時に出発」「from 2 pm」）。
+
+    表示中のプランがあるときは時刻を LLM の start_text からだけ読むが、LLM が入れない回があり
+    「from 2 pm」が無視された（対話試験 2026-10-21）。質問でなく、時刻が解け、時刻と決まり文句を除いた
+    残りがほぼ無い発話だけを提案と見る（「14時のバスは何時ですか？」「14時に着く電車で行きたい」は違う）。
+    """
+    t = unicodedata.normalize("NFKC", user_text or "")
+    if not t or is_question(t) or parse_time_text(t, sun) is None:
+        return False
+    rest = _TIME_PROPOSAL_FILLER.sub("", t.lower())
+    return len(rest.strip()) <= 2
 
 
 def _proposes_date(user_text: str, today: Date) -> bool:
