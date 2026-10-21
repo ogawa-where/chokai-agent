@@ -267,3 +267,14 @@ def test_exact_rain_clause_and_text_join(lang, expected):
     assert r.clauses[1].startswith(expected)
     assert r.text == ('. ' if lang == 'en' else '。').join(r.clauses)
     assert len(r.codes) == 3
+
+
+def test_english_evidence_is_clipped_at_a_word_boundary():
+    text = "Next Saturday, rainy day, we would like to see a waterfall with the kids, we have a car"
+    out = apply_args(PlanDayArgs(), state(DAY), text, DAY, D, lang='en')
+    ev = out.state.interests['water'].evidence
+    assert ev == 'we would like to see a waterfall with' and len(ev) <= 40
+    likes = {'water': Interest(mean=2, status='confirmed', evidence='I really love the waterfalls and the quiet forest walks')}
+    r = render('en', interests=likes)
+    assert len(r.clauses[0]) <= 60 and r.clauses[0].endswith('”') and not r.clauses[0].endswith(' ”')
+    assert r.clauses[0] == 'You said “I really love the waterfalls and the quiet”'

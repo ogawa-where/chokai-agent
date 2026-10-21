@@ -247,7 +247,18 @@ def interest_evidence(evidence: str, user_text: str) -> str | None:
     if start < 0:
         return None
     spoken = user_text[indices[start]:indices[start + len(target) - 1] + 1]
-    return "".join(c for c in spoken if not unicodedata.category(c).startswith("P")).strip()[:40] or None
+    return clip_words("".join(c for c in spoken if not unicodedata.category(c).startswith("P")).strip(), 40) or None
+
+
+def clip_words(text: str, limit: int) -> str:
+    """limit 字で切る。空白で分かち書きする言語（英語）は語の途中で切らない（"with th" にしない）。"""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    if " " in text.strip():
+        head = cut.rsplit(" ", 1)[0]
+        cut = head if head.strip() else cut
+    return cut.rstrip(" ,;:")
 
 
 # ---------------------------------------------------------------------------
