@@ -671,7 +671,9 @@ def _en_word(en: str) -> str:
 
 
 _NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし", r"\b(?:less|fewer|no more|skip|avoid|not into)\b")
-_POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want)\b")
+# 「見たい・行きたい」も好みの合図（研究者の指示 2026-10-21：「子どもと滝を見たい」を確定の関心にして言葉を引く）
+_POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や|見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい",
+                 r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?|would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b")
 
 
 def explicit_preference_phrase(tag: str, user_text: str, lang: str = "ja") -> str:

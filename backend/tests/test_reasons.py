@@ -210,14 +210,19 @@ def test_llm_inferred_change_plus_explicit_cue_is_confirmed_and_quoted():
     a = replace(D.activities['ACT-0214'], primary_tag='onsen', secondary_tag=None, season_tags=())
     assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '『温泉が好き』とのことなので'
     args = PlanDayArgs(interest_changes=[InterestChange(tag='onsen', direction='like', strength='strong', evidence='温泉')])
-    out = apply_args(args, state(DAY), '温泉に行きたい', DAY, D)  # 合図が無ければ推定のまま
+    out = apply_args(args, state(DAY), '温泉も候補に', DAY, D)  # 合図が無ければ推定のまま
     assert out.state.interests['onsen'].status == 'inferred'
-    args = PlanDayArgs(interest_changes=[InterestChange(tag='water', direction='like', strength='strong', evidence='子どもと滝を見たい')])
-    out = apply_args(args, state(DAY), '明日、子どもと滝を見たい', DAY, D)
+    args = PlanDayArgs(interest_changes=[InterestChange(tag='water', direction='like', strength='strong', evidence='滝')])
+    out = apply_args(args, state(DAY), '明日、滝の近くで', DAY, D)
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
     a = replace(D.activities['ACT-0214'], primary_tag='water', secondary_tag=None, season_tags=())
-    r = reason_for(Item(act=a, start=2, span=1), ctx, 'fair')  # 推定でも発話の言葉は引く
-    assert r.code == 'interest_inferred' and r.clauses[0] == '『子どもと滝を見たい』とのことなので'
+    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '滝・湧水・海に関心がありそうなので'  # 一語は引かない
+    out = apply_args(PlanDayArgs(), state(DAY), '明日、子どもと滝を見たい', DAY, D)  # 「見たい」は好みの合図（確定）
+    assert out.state.interests['water'].status == 'confirmed' and out.state.interests['water'].evidence == '子どもと滝を見たい'
+    ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
+    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '『子どもと滝を見たい』とのことなので'
+    out = apply_args(PlanDayArgs(), state(DAY), "Next Saturday, we'd like to see a waterfall with the kids", DAY, D, lang='en')
+    assert out.state.interests['water'].status == 'confirmed' and "like to see a waterfall" in out.state.interests['water'].evidence
 
 
 def test_rain_plan_keeps_preference_main_clause():
