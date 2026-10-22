@@ -187,6 +187,8 @@ export function ChatScreen({
   const planThisTurnRef = useRef(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [overlayOpen, setOverlayOpen] = useState(false);
+  // 質問モードは次の1発話だけに適用する。
+  const [askOnly, setAskOnly] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const busy = pending || planner.busy;
@@ -380,6 +382,7 @@ export function ChatScreen({
         text,
         {
           clientTurnId,
+          ...(askOnly ? { askOnly: true } : {}),
           signal: controller.signal,
           onTurn: ({ user_message_id }) => {
             if (!controller.signal.aborted && turnRef.current) turnRef.current.messageId = user_message_id;
@@ -479,7 +482,9 @@ export function ChatScreen({
             setToolTrace(toolTraceRef.current);
           },
         },
-      );
+      ).finally(() => {
+        if (mountedRef.current && !controller.signal.aborted) setAskOnly(false);
+      });
       if (controller.signal.aborted) return;
       if (turnRef.current) turnRef.current.serverDone = true;
       finalizingRef.current = true;
@@ -540,6 +545,7 @@ export function ChatScreen({
         },
       ]);
     } finally {
+      if (mountedRef.current && !controller.signal.aborted) setAskOnly(false);
       if (firstTurn && turnRef.current?.conversationId != null && mountedRef.current && !controller.signal.aborted) setRefreshKey((k) => k + 1);
       if (abortRef.current === controller && mountedRef.current) {
         abortRef.current = null;
@@ -554,6 +560,7 @@ export function ChatScreen({
     const controller = abortRef.current;
     const turn = turnRef.current;
     if (!controller || !turn) return;
+    setAskOnly(false);
     if (turn.serverDone) {
       // Finish the animation; submit owns final bubble creation and cleanup.
       if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
@@ -796,6 +803,8 @@ export function ChatScreen({
   }, [conversationId, currentSnapshotId, savePlan, onAuthError]);
 
   const planReady = plan !== null && plan.status === "ok";
+  // 会話の切り替えと、表示できるプランが無くなったときに解除する。
+  useEffect(() => { setAskOnly(false); }, [conversationId, planReady]);
   const planControls: PlanControls | null = plan
     ? {
         plan,
@@ -845,7 +854,7 @@ export function ChatScreen({
           void submit(input);
         }}
         disabled={inputLocked}
-        placeholder={t("chat.placeholder")}
+        placeholder={t(askOnly ? "chat.ask_placeholder" : "chat.placeholder")}
         aria-label={t("chat.placeholder")}
         data-testid="chat-input"
         className="composer-input disabled:opacity-60"
@@ -1032,7 +1041,15 @@ export function ChatScreen({
         {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
         {plan.status === "ok" && (
-          <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
+          <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction}
+            extra={
+              <button type="button" className="plan-chip max-w-full whitespace-normal"
+                data-testid="ask-only-chip" aria-pressed={askOnly} disabled={busy}
+                onClick={() => setAskOnly((value) => !value)}>
+                {t("chat.ask_only")}
+              </button>
+            }
+          />
         )}
         {planner.error && !showPanel && !overlayOpen && (
           <p role="alert" className="text-destructive" style={{ fontSize: "12px" }}>
@@ -1301,6 +1318,15 @@ export function ChatScreen({
                   >
                     {t("chat.disclaimer")}
                   </p>
+                )}
+                {planReady && (
+                  <div data-testid="chat-state" className="flex items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
+                    <span className="min-w-0 flex-1">{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
+                    {askOnly && (
+                      <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline"
+                        onClick={() => setAskOnly(false)}>{t("chat.cancel")}</button>
+                    )}
+                  </div>
                 )}
                 {composerBox}
               </div>

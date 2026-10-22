@@ -1097,3 +1097,78 @@ it.each([390, 1280])("%ipx のヘッダーはタイトルの幅を左右の操�
   expect(actions).not.toHaveClass("absolute");
   expect(header.firstElementChild).toHaveClass("shrink-0");
 });
+
+describe("質問モード", () => {
+  const ready = () => detail({ plan: okFixture as PlanPayload });
+
+  it("プランが無いと状態も質問チップも出さない", () => {
+    render(<ChatScreen onSend={vi.fn()} />);
+    expect(screen.queryByTestId("chat-state")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("ask-only-chip")).not.toBeInTheDocument();
+  });
+
+  it.each(["ja", "en"] as const)("%s の状態・チップ・解除・placeholder", async (lang) => {
+    setCurrentLang(lang);
+    try {
+      render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ready()} />);
+      const chip = await screen.findByTestId("ask-only-chip");
+      const input = screen.getByTestId("chat-input");
+      const placeholder = input.getAttribute("placeholder");
+      const ariaLabel = input.getAttribute("aria-label");
+      const normal = lang === "ja" ? "● プランを表示中。質問には組み直さずに答えます" : "● Plan shown. Questions are answered without changing it";
+      expect(screen.getByTestId("chat-state")).toHaveTextContent(normal);
+      expect(chip).toHaveTextContent(lang === "ja" ? "プランはそのままで質問する" : "Ask without changing the plan");
+      expect(chip).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(chip);
+      expect(chip).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByTestId("chat-state")).toHaveTextContent(lang === "ja" ? "● 次の発話はプランを変えません" : "● Your next message won't change the plan");
+      expect(input).toHaveAttribute("placeholder", lang === "ja" ? "このプランについて質問…" : "Ask about this plan…");
+      expect(input).toHaveAttribute("aria-label", ariaLabel);
+      expect(screen.getByTestId("ask-only-cancel")).toHaveTextContent(lang === "ja" ? "やめる" : "Cancel");
+      fireEvent.click(screen.getByTestId("ask-only-cancel"));
+      expect(chip).toHaveAttribute("aria-pressed", "false");
+      expect(input).toHaveAttribute("placeholder", placeholder);
+      fireEvent.click(chip);
+      fireEvent.click(chip);
+      expect(screen.getByTestId("chat-state")).toHaveTextContent(normal);
+    } finally { setCurrentLang("ja"); }
+  });
+
+  it.each([["successful", false], ["failed", true]] as const)("ask mode resets after a %s send", async (_result, failed) => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} loadLatest={async () => ready()} />);
+    const chip = await screen.findByTestId("ask-only-chip");
+    const placeholder = screen.getByTestId("chat-input").getAttribute("placeholder");
+    fireEvent.click(chip);
+    type("駐車場は？");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(d.onSend).toHaveBeenCalledWith("駐車場は？", expect.objectContaining({ askOnly: true }));
+    expect(chip).toBeDisabled();
+    await act(async () => { if (failed) d.reject(new Error("offline")); else d.resolve(); });
+    await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "false"));
+    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", placeholder);
+  });
+
+  it("新しい相談で質問モードを解除する", async () => {
+    const next = detail({ conversation: { ...detail().conversation, id: 99 }, messages: [] });
+    render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ready()} newConversation={async () => next} />);
+    fireEvent.click(await screen.findByTestId("ask-only-chip"));
+    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
+    fireEvent.click(screen.getByTestId("sidebar-new"));
+    await waitFor(() => expect(screen.queryByTestId("chat-state")).not.toBeInTheDocument());
+    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "鳥海国定公園について質問する");
+  });
+
+  it("ok でないプランを受け取ると質問モードを解除する", async () => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} loadLatest={async () => ready()} />);
+    fireEvent.click(await screen.findByTestId("ask-only-chip"));
+    type("駐車場は？");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    act(() => d.handlers?.onPlan?.({ ...okFixture, status: "need_date" } as PlanPayload));
+    expect(screen.queryByTestId("chat-state")).not.toBeInTheDocument();
+    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "鳥海国定公園について質問する");
+    await act(async () => d.resolve());
+  });
+
+});
