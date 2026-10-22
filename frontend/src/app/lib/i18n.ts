@@ -242,7 +242,6 @@ const DICT = {
   "chat.state_plan": { ja: "● プランを表示中。質問には組み直さずに答えます", en: "● Plan shown. Questions are answered without changing it" },
   "chat.state_ask": { ja: "● 次の発話はプランを変えません", en: "● Your next message won't change the plan" },
   "chat.cancel": { ja: "やめる", en: "Cancel" },
-
   "chat.thinking": { ja: "考えています…", en: "Thinking…" },
   "chat.rebuilding": { ja: "プランを組み直しています…", en: "Rebuilding the plan…" },
   "chat.scroll_bottom": { ja: "最下部へ移動", en: "Scroll to bottom" },

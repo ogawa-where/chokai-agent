@@ -117,6 +117,7 @@ export function createClientTurnId(): string {
 
 export interface ChatStreamHandlers {
   clientTurnId?: string;
+  /** 今回の発話はプランを変更せず、質問への回答だけを求める。 */
   askOnly?: boolean;
   onTurn?: (payload: TurnPayload) => void;
   /** Server persistence is complete, independently of typewriter animation. */
@@ -171,7 +172,12 @@ export async function sendChatStream(
       headers: { "content-type": "application/json", accept: "text/event-stream" },
       // セッションの Cookie で本人を確かめる。履歴・プランの状態はサーバが会話から組み立てる。
       credentials: "include",
-      body: JSON.stringify({ conversation_id: conversationId, message: text, client_turn_id: handlers.clientTurnId ?? createClientTurnId(), ...(handlers.askOnly ? { ask_only: true } : {}) }),
+      body: JSON.stringify({
+        conversation_id: conversationId,
+        message: text,
+        client_turn_id: handlers.clientTurnId ?? createClientTurnId(),
+        ...(handlers.askOnly ? { ask_only: true } : {}),
+      }),
       signal: handlers.signal,
     });
   } catch (cause) {

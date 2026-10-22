@@ -1,4 +1,4 @@
-// プランの登録とマイプラン（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1・
+// プランの登録と登録したプラン（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1・
 // 計画3 Task 3）のテスト。
 // 器: backend の計画エンジンで作った本物の応答（test/fixtures/plan_ok.json）。
 // Leaflet は jsdom で動かないので、地図は何もしない偽物に差し替える。
@@ -434,10 +434,10 @@ describe("ChatScreen: 「このプランを登録」", () => {
   });
 });
 
-describe("ChatScreen: 右上の「マイプラン」とメニュー", () => {
+describe("ChatScreen: 右上の「登録したプラン」とメニュー", () => {
   const USER = { login_id: "K7M2P9QX", display_name: "はるか" };
 
-  it("「マイプラン」（44px 以上）が右の並びの先頭、押すと onOpenPlans", () => {
+  it("「登録したプラン」（44px 以上）が右の並びの先頭、押すと onOpenPlans", () => {
     const onOpenPlans = vi.fn();
     render(
       <ChatScreen onSend={vi.fn()} user={USER} onLogout={vi.fn()} onOpenPlans={onOpenPlans} />,
@@ -686,7 +686,7 @@ describe("App: /my-plans", () => {
     });
   }
 
-  it("チャットから「マイプラン」で push、「チャットへ戻る」は history.back()（/ が2つ積まれない。M3）", async () => {
+  it("チャットから「登録したプラン」で push、「チャットへ戻る」は history.back()（/ が2つ積まれない。M3）", async () => {
     appServer();
     render(<App />);
     const push = vi.spyOn(window.history, "pushState");
