@@ -589,6 +589,27 @@ function detail(overrides: Partial<ConversationDetail> = {}): ConversationDetail
 }
 
 describe("会話の復元", () => {
+  it("restores the initial conversation instead of latest", async () => {
+    const loadConversation = vi.fn().mockResolvedValue(detail());
+    const loadLatest = vi.fn();
+    const onConversation = vi.fn();
+    render(<ChatScreen onSend={vi.fn()} initialConversationId={7} loadConversation={loadConversation} loadLatest={loadLatest} onConversation={onConversation} />);
+    await waitFor(() => expect(onConversation).toHaveBeenCalledWith(detail().conversation.id));
+    expect(loadConversation).toHaveBeenCalledWith(7);
+    expect(loadLatest).not.toHaveBeenCalled();
+    expect(screen.getByTestId("chat-message-user")).toHaveTextContent(detail().messages[0].content);
+  });
+
+  it("falls back to latest when the initial conversation returns null", async () => {
+    const loadConversation = vi.fn().mockResolvedValue(null);
+    const loadLatest = vi.fn().mockResolvedValue(detail());
+    const onConversation = vi.fn();
+    render(<ChatScreen onSend={vi.fn()} initialConversationId={7} loadConversation={loadConversation} loadLatest={loadLatest} onConversation={onConversation} />);
+    await waitFor(() => expect(onConversation).toHaveBeenCalledWith(detail().conversation.id));
+    expect(loadConversation).toHaveBeenCalledWith(7);
+    expect(loadLatest).toHaveBeenCalledTimes(1);
+  });
+
   it("起動時に最新の会話を読み、発話・応答・プランの更新の1行を並べ直す", async () => {
     const loadLatest = vi.fn().mockResolvedValue(detail());
     const onConversation = vi.fn();

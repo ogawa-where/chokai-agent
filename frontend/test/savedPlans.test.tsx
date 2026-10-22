@@ -442,7 +442,7 @@ describe("ChatScreen: 右上の「マイプラン」とメニュー", () => {
     render(
       <ChatScreen onSend={vi.fn()} user={USER} onLogout={vi.fn()} onOpenPlans={onOpenPlans} />,
     );
-    const button = screen.getByRole("button", { name: "マイプラン" });
+    const button = screen.getByRole("button", { name: "登録したプラン" });
     expect(button).toHaveClass("min-h-[44px]");
     const group = screen.getByTestId("chat-header-actions");
     expect(group.querySelector("button")).toBe(button);
@@ -690,7 +690,7 @@ describe("App: /my-plans", () => {
     appServer();
     render(<App />);
     const push = vi.spyOn(window.history, "pushState");
-    fireEvent.click(await screen.findByRole("button", { name: "マイプラン" }));
+    fireEvent.click(await screen.findByRole("button", { name: "登録したプラン" }));
     expect(await screen.findAllByTestId("saved-row")).toHaveLength(3);
     expect(window.location.pathname).toBe("/my-plans");
     expect(push).toHaveBeenCalledTimes(1);

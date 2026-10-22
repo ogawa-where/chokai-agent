@@ -266,7 +266,7 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByText("Chokai Guide AI")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Ask about Chokai park")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "My plans" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Saved plans" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "What is Maruike-sama like?" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account (K7M2P9QX)" })).toBeInTheDocument();
   });
@@ -389,7 +389,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
   it("EN を押すと PUT /auth/lang {lang: en}、枠の文が英語になり、1行の注記が出る", async () => {
     const puts = stubApi();
     await renderChat(false);
-    expect(screen.getByRole("button", { name: "マイプラン" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "登録したプラン" })).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("chat-user-menu"));
     expect(screen.getByRole("button", { name: "JA" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
@@ -397,7 +397,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     expect(await screen.findByTestId("chat-lang-note")).toHaveTextContent(
       "Plans you build from now on will be in English",
     );
-    expect(screen.getByRole("button", { name: "My plans" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Saved plans" })).toBeInTheDocument();
     expect(getLang()).toBe("en");
   });
 
@@ -443,7 +443,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     expect(await screen.findByText("言語を切り替えられませんでした")).toBeInTheDocument();
     expect(getLang()).toBe("ja");
     expect(document.documentElement.lang).toBe("ja");
-    expect(screen.getByRole("button", { name: "マイプラン" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "登録したプラン" })).toBeInTheDocument();
     expect(screen.queryByTestId("chat-lang-note")).toBeNull();
   });
 
