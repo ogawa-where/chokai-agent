@@ -96,11 +96,11 @@
 
   /* --- Surface --- */
   --background: #15201A;
-  --surface-soft: #1A251E;
-  --card: #1F2C23;
-  --surface-cream-strong: #2C3B28;
-  --popover: #1F2C23;
-  --user-bubble: #1F2C23;
+  --surface-soft: #1C2922;
+  --card: #243329;
+  --surface-cream-strong: #2E3F32;
+  --popover: #243329;
+  --user-bubble: #243329;
   /* 濃色のボタンは反転（明るい面＋濃い字） */
   --surface-dark: #EEF1E8;
   --surface-dark-elevated: #D4DCCB;
@@ -121,10 +121,10 @@
   --accent-amber: #D99A2B;
   --accent-amber-text: #D99A2B;
   --accent-teal: #3F9C9A;
-  --success: #A7B3A2;
+  --success: #8FBF95;
   --warning: #D99A2B;
-  --primary: #A7B3A2;
-  --primary-active: #EEF1E8;
+  --primary: #8FBF95;
+  --primary-active: #A9D1AE;
   --primary-disabled: #3B4A37;
   --primary-foreground: #15201A;
 
@@ -140,12 +140,12 @@
   --destructive-foreground: #FFFFFF;
 
   /* --- Line / Input --- */
-  --border: #3B4A37;
-  --border-soft: #2C3B28;
+  --border: #627561;
+  --border-soft: #4D5E49;
   --input: #1F2C23;
-  --input-background: #1A251E;
+  --input-background: #1F2C23;
   --switch-background: #3B4A37;
-  --ring: #A7B3A2;
+  --ring: #8FBF95;
 
   /* --- 注意の3段階（plan.css） --- */
   --level-stop-bg: #1A251E;
@@ -160,6 +160,10 @@
   --level-check-line: #3B4A37;
   --level-check-tag-bg: #3B4A37;
   --level-check-ink: #D4DCCB;
+
+  /* 地図の所要時間と確認欄を暗い面に揃える。 */
+  --route-label-overlay: rgba(21, 32, 26, 0.9);
+  --notice-check-overlay: rgba(31, 44, 35, 0.7);
 }
 
 @theme inline {

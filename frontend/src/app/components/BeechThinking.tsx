@@ -1,10 +1,10 @@
 // 思考中のブナ。状態は呼び出し側の事実を受け取り、読み上げは既存の文に任せる。
 import { useEffect, useRef } from "react";
-import { BeechScene, DEFAULT_BEECH_PALETTE } from "../lib/beech";
+import { BeechScene, DARK_BEECH_PALETTE, DEFAULT_BEECH_PALETTE } from "../lib/beech";
 import type { BeechPalette, BeechStatus } from "../lib/beech";
 export type { BeechStatus } from "../lib/beech";
 
-export function BeechThinking({ status, size = "md", reducedMotion, className, palette = DEFAULT_BEECH_PALETTE }: {
+export function BeechThinking({ status, size = "md", reducedMotion, className, palette }: {
   status: BeechStatus;
   size?: "md" | "sm";
   reducedMotion?: boolean;
@@ -26,7 +26,10 @@ export function BeechThinking({ status, size = "md", reducedMotion, className, p
     element.width = Math.round(width * dpr);
     element.height = Math.round(height * dpr);
     ctx.setTransform(element.width / width, 0, 0, element.height / height, 0, 0);
-    const tree = new BeechScene(ctx, width, height, currentPalette.current);
+    const theme = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : undefined;
+    // 明示された配色を優先し、未指定なら OS のテーマに追従する。
+    const resolvedPalette = () => currentPalette.current ?? (theme?.matches ? DARK_BEECH_PALETTE : DEFAULT_BEECH_PALETTE);
+    const tree = new BeechScene(ctx, width, height, resolvedPalette());
     tree.setStatus(currentStatus.current);
     const mq = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : undefined;
     let frame: number | null = null, last: number | null = null, visible = true;
@@ -65,19 +68,23 @@ export function BeechThinking({ status, size = "md", reducedMotion, className, p
       if (frame === null) sync();
     };
     restart.current = update;
-    let appliedPalette = currentPalette.current;
+    let appliedPalette = resolvedPalette();
     repaint.current = () => {
-      if (appliedPalette === currentPalette.current) return;
-      appliedPalette = currentPalette.current;
+      const nextPalette = resolvedPalette();
+      if (appliedPalette === nextPalette) return;
+      appliedPalette = nextPalette;
       tree.setPalette(appliedPalette);
       if (reduced()) tree.drawStatic();
       else tree.draw();
     };
+    const syncPalette = () => repaint.current?.();
+    theme?.addEventListener?.("change", syncPalette);
     document.addEventListener("visibilitychange", sync);
     mq?.addEventListener?.("change", sync);
     sync();
     return () => {
       stop();
+      theme?.removeEventListener?.("change", syncPalette);
       observer?.disconnect();
       document.removeEventListener("visibilitychange", sync);
       mq?.removeEventListener?.("change", sync);

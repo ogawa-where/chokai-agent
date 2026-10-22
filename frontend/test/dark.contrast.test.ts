@@ -78,7 +78,30 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (s
     expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("主色は補助文字と区別でき、輪郭は背景に対して 3:1 以上", () => {
+    expect(t["--primary"]).toBe("#8FBF95");
+    expect(t["--primary-active"]).toBe("#A9D1AE");
+    expect(t["--primary-foreground"]).toBe("#15201A");
+    expect(t["--muted-foreground"]).toBe("#A7B3A2");
+    expect(t["--ring"]).toBe(t["--primary"]);
+    expect(t["--success"]).toBe(t["--primary"]);
+    expect(contrast(t["--border"], t["--background"])).toBeGreaterThanOrEqual(3);
+  });
+
   it("濃色のボタン（surface-dark）は暗い地の上で地と区別できる", () => {
     expect(contrast(t["--surface-dark"], t["--background"])).toBeGreaterThanOrEqual(3);
   });
+});
+
+// 半透明のトークンも含め、手動テーマと OS テーマの値を揃える。
+it("ダークテーマのトークンが両ファイルで一致する", () => {
+  const tokens = (source: string, pattern: RegExp) => {
+    const block = pattern.exec(readFileSync(source, "utf8"))![1];
+    return Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
+  };
+  const os = tokens(DARK_CSS, /:root\s*\{([\s\S]*?)\n {2}\}/);
+  const manual = tokens(path.join(SRC, "styles/theme.css"), /\.dark\s*\{([\s\S]*?)\n\}/);
+  expect(os).toEqual(manual);
+  expect(os["--route-label-overlay"]).toBe("rgba(21, 32, 26, 0.9)");
+  expect(os["--notice-check-overlay"]).toBe("rgba(31, 44, 35, 0.7)");
 });

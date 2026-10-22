@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BeechThinking } from "../src/app/components/BeechThinking";
-import { BeechScene, DEFAULT_BEECH_PALETTE } from "../src/app/lib/beech";
+import { BeechScene, DARK_BEECH_PALETTE, DEFAULT_BEECH_PALETTE } from "../src/app/lib/beech";
 
 const context = Object.fromEntries([
   "clearRect", "setTransform", "save", "restore", "scale", "translate", "rotate",
@@ -122,6 +122,28 @@ describe("BeechThinking", () => {
     expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
     tree.draw();
     expect(context.strokeStyle).toBe("rgba(239,242,223,.65)");
+  });
+  it("uses the dark palette and follows OS theme changes without rebuilding", () => {
+    const theme = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.stubGlobal("matchMedia", vi.fn(query => query === "(prefers-color-scheme: dark)"
+      ? theme : { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const draw = vi.spyOn(BeechScene.prototype, "drawStatic");
+    const setPalette = vi.spyOn(BeechScene.prototype, "setPalette");
+    const initialize = vi.spyOn(context, "setTransform");
+    const { unmount } = render(<BeechThinking status="thinking" reducedMotion />);
+    expect(context.fillStyle).toBe(DARK_BEECH_PALETTE.leaves[2]);
+    const tree = draw.mock.contexts[0];
+    const change = theme.addEventListener.mock.calls[0][1];
+    theme.matches = false;
+    act(() => change());
+    expect(setPalette).toHaveBeenLastCalledWith(DEFAULT_BEECH_PALETTE);
+    theme.matches = true;
+    act(() => change());
+    expect(setPalette).toHaveBeenLastCalledWith(DARK_BEECH_PALETTE);
+    expect(draw.mock.contexts.every(scene => scene === tree)).toBe(true);
+    expect(initialize).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(theme.removeEventListener).toHaveBeenCalledWith("change", change);
   });
   it("reads the OS motion preference", () => {
     vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
