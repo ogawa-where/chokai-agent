@@ -85,7 +85,7 @@ export function ConditionChips({
               data-estimated={estimated}
               aria-label={`${group.icon} ${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
               onClick={() => setOpen(group.kind)}
-              className={`plan-chip min-h-11 border px-3 py-2 text-xs disabled:opacity-50 ${estimated ? "border-dashed" : "border-solid"} ${priority === group.kind ? "border-border bg-surface-cream-strong text-foreground" : "border-border bg-card text-foreground"}`}
+              className={`plan-chip min-h-11 border px-3 py-2 text-xs disabled:opacity-50 ${estimated ? "border-dashed" : "border-solid"} ${priority === group.kind ? "border-primary bg-surface-cream-strong text-[var(--primary-active)]" : "border-border bg-card text-foreground"}`}
             >
               {group.icon} {value || t(`conditions.${group.kind}`)}
             </button>

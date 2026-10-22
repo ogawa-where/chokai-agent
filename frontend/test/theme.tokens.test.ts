@@ -49,6 +49,11 @@ const FOREST_TOKENS: Record<string, string> = {
 
 /** 旧 Claude 風パレットは実装に残さない。 */
 const LEGACY_PALETTE = [
+  "#1f5fbf",
+  "#3d3d3a",
+  "#141413",
+  "rgba(250, 249, 245",
+  "rgba(250,249,245",
   "#faf9f5",
   "#f5f0e8",
   "#efe9de",

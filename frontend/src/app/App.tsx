@@ -223,7 +223,7 @@ function ConnectionFailed({ onRetry }: { onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-full border border-border bg-card px-5 text-foreground"
+        className="rounded-lg border border-border bg-card px-5 text-foreground"
         style={{ fontSize: "15px", minHeight: "44px" }}
       >
         {t("app.retry")}
