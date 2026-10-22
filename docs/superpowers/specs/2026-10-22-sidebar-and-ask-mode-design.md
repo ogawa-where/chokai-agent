@@ -39,9 +39,11 @@
    - 押すと質問モード：入力欄の placeholder を「このプランについて質問…」/"Ask about this plan…" に、状態の行を上の文に。
      もう一度押すか「やめる」で解除。
    - 送信時に `POST /chat` の本文に `ask_only: true` を付ける。送ったら（完了・中断・エラーのどれでも）質問モードは解除。
-   - backend：`ChatRequest.ask_only: bool = False`。`run_plan_day` で `turn.ask_only` が真で表示中のプラン（`shown`）があれば、
-     既存の質問の経路と同じく `turn.question = True` にして `shown` を返す（組み直さない。LLM が plan_day を呼んでも状態は変えない）。
-     表示中のプランが無ければ無視（普通のターン）。答えの文は既存の `INSTRUCTION_QUESTION` の経路。
+   - backend：`ChatRequest.ask_only: bool = False`。`run_plan_day` で `turn.ask_only` が真で、表示中のプラン `shown` が
+     **status `ok`** なら、`apply_args` より前に `turn.question = True` にして `shown` を返す。**学習した嗜好・条件・時刻・日付も
+     更新しない**（研究者の選択：「そのままで」を字面どおりに。「静かな所が好き。駐車場は？」の好みは、次の普通の発話で言い直せば
+     学習される）。`shown` が無いか `ok` でなければ無視（普通のターン）。答えの文は既存の `INSTRUCTION_QUESTION` の経路。
+     LLM が plan_day を呼ばなければ今までどおり（保険なので十分）。
    - 固定プロンプトは変えない（6,393/6,400 トークン）。ツールの引数も変えない。
 4. **GET /conversations**：ログイン中の利用者の会話を `last_at` の新しい順に最大 50 件。発話が 1 つも無い会話は出さない
    （「新しい相談」を押しただけの空の会話が並ばないように）。1 行＝`{id, title, started_at, last_at, has_plan}`。
@@ -63,6 +65,16 @@
 - 会話を切り替えたあとに古い会話の plan overlay・チップ・質問カードが残る（復元は既存の処理を通す）。
 
 ## 3. 私の判断
+
+- **登録したプランの詳細から戻ったとき**は、開く前の会話に戻る（`App` が今の会話 id を持ち、`ChatScreen` は id があればそれを、
+  無ければ `GET /conversations/latest` で復元）。サイドバーはチャット画面だけに出す（`SavedPlansScreen` では出さない）。
+- 登録したプランの行は `date`・`area` が両方あれば「M/D（曜） 地域名」、どちらか無ければ `SavedPlanItem.title` をそのまま。
+- **パソコンの 3 列**（サイドバー 240px・チャット・`PlanPanel`）：サイドバーを常時表示するのは幅 **1024px 以上**。それ未満
+  （`sm`〜`lg`）は引き出し式。`PlanPanel` の幅は今のまま、チャットが縮む（最小幅 420px は既存の plan.css）。
+- サイドバーは `ChatScreen` の中に置く（送信中の判定・保存のコールバック・会話の切り替えを同じ状態で扱う）。保存（`handleSave`）
+  と新しい相談・最初の発話のあとに再取得の合図（カウンタ）を送る。
+- `GET /conversations` は `Repos` に `list_conversation_rows(user_id, limit)` のような新しいメソッドを memory・pg の両方に足す
+  （空の会話の除外と `ok` の snapshot の有無を含む）。フロントの行の型は新しく `ConversationItem {id,title,started_at,last_at,has_plan}`。
 
 - サイドバーは新しいコンポーネント `Sidebar.tsx`（一覧の取得と表示）と、`ChatScreen` 側の引き出しの開閉。一覧の取得は開いたとき・
   会話が増えたとき（新しい相談・最初の発話のあと）・登録したプランが増えたときに再取得（`GET` 2 本。キャッシュしない）。
