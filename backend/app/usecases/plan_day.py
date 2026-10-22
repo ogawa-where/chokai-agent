@@ -682,20 +682,21 @@ def _en_word(en: str) -> str:
 
 
 _NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし", r"\b(?:less|fewer|no more|skip|avoid|not into)\b")
-# 「見たい・行きたい」も好みの合図（研究者の指示 2026-10-21：「子どもと滝を見たい」を確定の関心にして言葉を引く）
-_POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や|見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい",
-                 r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?|would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b")
+_POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?)\b")
+# 「見たい・行きたい」は願望の合図（研究者の指示 2026-10-22）：確定ではなく推定の重み（W_STRONG）で観測し、言葉は残す
+_WISH_CUE = (r"見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい",
+             r"\b(?:would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b")
 
 
-def explicit_preference_phrase(tag: str, user_text: str, lang: str = "ja") -> str:
+def explicit_preference_phrase(tag: str, user_text: str, lang: str = "ja", wish: bool = False) -> str:
     """明示の好みの語句（「もっと滝を」「温泉が好き」）を発話の文の部分から取る（計画15）。
 
-    タグの語と好みの合図（もっと・好き…）が同じ文の部分にあるものだけ。「滝は昨日見た。もっと滝を」で
-    「滝は昨日見た」を引かない（レビューの指摘 2026-10-21）。無ければ空（本人の言葉は残さない）。
+    タグの語と好みの合図（もっと・好き…。wish=True なら「見たい・行きたい」も）が同じ文の部分にあるものだけ。
+    「滝は昨日見た。もっと滝を」で「滝は昨日見た」を引かない（レビューの指摘 2026-10-21）。無ければ空（本人の言葉は残さない）。
     """
     ja, en = _INTEREST_WORDS[tag]
     word = ja if lang != "en" else _en_word(en)
-    cue = _POSITIVE_CUE[lang == "en"]
+    cue = _POSITIVE_CUE[lang == "en"] + ("|" + _WISH_CUE[lang == "en"] if wish else "")
     for part in re.split(r"[。！？.!?、,\n]", user_text):
         norm = unicodedata.normalize("NFKC", part).lower()
         if re.search(word, norm, re.I) and re.search(cue, norm):
@@ -717,6 +718,16 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[s
         return []
     return [(tag, direction) for tag, (ja, en) in _INTEREST_WORDS.items()
             if (lang != "en" and re.search(ja, text)) or re.search(_en_word(en), text)]
+
+
+def wish_interest_mentions(user_text: str, lang: str = "ja") -> list[str]:
+    """「〜を見たい・行きたい」の願望だけの関心（明示の好みの合図が無いもの）。推定の重みで観測する。"""
+    text = unicodedata.normalize("NFKC", user_text or "").lower().strip()
+    if _QUESTION.search(text) or _DAY_TRIP_ONLY.search(text) or "日帰り" in text:
+        return []
+    if re.search(_NEGATIVE_CUE[lang == "en"], text) or not re.search(_WISH_CUE[lang == "en"], text):
+        return []
+    return [tag for tag in _INTEREST_WORDS if explicit_preference_phrase(tag, user_text, lang, wish=True)]
 
 
 def has_question_clause_after_request(text: str) -> bool:
@@ -963,6 +974,17 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if res.change_note:
             out.notes.append(res.change_note)
         applied_tags.append(tag)
+    for tag in ([] if _QUESTION.search(raw) or _DAY_TRIP_ONLY.search(raw) or "日帰り" in raw
+                else wish_interest_mentions(stripped, lang)):
+        # 願望（「子どもと滝を見たい」）：LLM が入れていなければ推定の重みで観測し、言葉は残す（確定にはしない）
+        phrase = explicit_preference_phrase(tag, user_text, lang, wish=True)
+        if tag not in applied_tags and len(applied_tags) < MAX_INTEREST_CHANGES:
+            observe(out.state, tag, V_LIKE, W_STRONG, status="inferred")
+            applied_tags.append(tag)
+            out.notes.append(tr("change.more", lang, tag=lab(tag)))
+        cur = out.state.interests.get(tag)
+        if phrase and cur is not None and not cur.avoid and not cur.evidence:
+            cur.evidence = interest_evidence(phrase, user_text)
 
     # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったか（設計書 2026-10-17 §5.3。変わらなければ
     # 質問のターンになりうる）。地域は数えない：地名の照合は発話の地名から地域を決めるので、「元滝の駐車場は？」
