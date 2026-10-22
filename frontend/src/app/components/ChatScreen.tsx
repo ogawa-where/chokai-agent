@@ -101,6 +101,8 @@ interface ChatScreenProps {
   postPlan?: PostPlanFn;
   /** 起動時に最新の会話を読む。テストで差し替える。既定は lib/conversations.ts。 */
   loadLatest?: () => Promise<ConversationDetail | null>;
+  initialConversationId?: number | null;
+  loadConversation?: (id: number) => Promise<ConversationDetail | null>;
   /** 今の会話の id が決まった（復元した・サーバが作った）ことを親へ知らせる。 */
   onConversation?: (conversationId: number) => void;
   /** ログイン中の利用者。右上に名前と ID を出す（spec §3.3）。 */
@@ -141,6 +143,8 @@ export function ChatScreen({
   onSend,
   postPlan,
   loadLatest = getLatestConversation,
+  initialConversationId,
+  loadConversation = getConversation,
   onConversation,
   user,
   onLogout,
@@ -244,7 +248,10 @@ export function ChatScreen({
       return;
     }
     let cancelled = false;
-    loadLatest().then(
+    const restoration = initialConversationId != null
+      ? loadConversation(initialConversationId).then((detail) => detail ?? (cancelled ? null : loadLatest()))
+      : loadLatest();
+    restoration.then(
       (detail) => {
         if (cancelled) return;
         setLoadState("ready");

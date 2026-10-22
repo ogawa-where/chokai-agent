@@ -196,6 +196,7 @@ function AppBody() {
       <ChatScreen
         onSend={handleSend}
         onConversation={setConversationId}
+        initialConversationId={conversationId}
         user={user}
         onLogout={() => void handleLogout()}
         onAuthError={handleAuthError}
