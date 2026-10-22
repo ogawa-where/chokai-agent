@@ -58,15 +58,15 @@ export function LoginIdScreen({
         <p
           ref={idRef}
           data-testid="login-id"
-          className="rounded-lg bg-primary text-primary-foreground px-4 py-6 text-center font-mono select-all selection:bg-primary-foreground selection:text-primary"
-          style={{ fontSize: "32px", letterSpacing: "0.12em" }}
+          className="rounded-lg border border-border bg-card text-foreground px-4 py-6 text-center font-serif select-all selection:bg-primary-foreground selection:text-primary"
+          style={{ fontSize: "28px", letterSpacing: "0.08em" }}
         >
           {loginId}
         </p>
         <button
           type="button"
           onClick={() => void onCopy()}
-          className="rounded-lg border border-border text-foreground px-4 py-3"
+          className="rounded-lg border border-primary bg-card text-primary px-4 py-3"
           style={{ fontSize: "15px" }}
         >
           {t("loginid.copy")}
