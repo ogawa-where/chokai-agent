@@ -129,6 +129,7 @@ UI 側は `{status ?? "考えています"}…` の**1行を上書き表示す�
 | ファイル | 内容 |
 |---|---|
 | `src/app/App.tsx` | **oc2026 の App.tsx（636行）は流用しない。** 新規に約40行。`<ChatScreen />` を1つ置くだけ（認証・オンボーディング・スレッド管理・プラン・地図がすべて無いため） |
+| `src/app/components/Sidebar.tsx`（計画16） | 新しい相談・登録したプラン・これまでの相談。幅 1024px 以上は常時表示、それ未満は ≡ の引き出し（21編 §21.19） |
 | `src/app/components/ToolTrace.tsx` | **本フェーズの主役**。FR-1.4 の可視化。ターン内のツール呼び出しを時系列リストで表示（§4.3） |
 | `src/app/lib/chat-stream.ts` | SSE イベントの TypeScript 型定義（`token`/`tool_start`/`tool_end`/`done`/`error`）。バックエンド `schemas/chat.py` のミラー |
 | `src/app/lib/chat-layout.ts` | §2.1 の純粋関数3つの置き場（テスト容易性のため ChatScreen から分離） |
