@@ -1347,7 +1347,7 @@ export function ChatScreen({
                   <div data-testid="chat-state" className="chat-state flex items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
                     <span className="min-w-0 flex-1 inline-flex items-center gap-1"><span aria-hidden="true" className="chat-state-dot" />{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
                     {askOnly && (
-                      <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline"
+                      <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline text-xs"
                         onClick={() => setAskOnly(false)}>{t("chat.cancel")}</button>
                     )}
                   </div>
