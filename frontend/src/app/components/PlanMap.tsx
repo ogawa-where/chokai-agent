@@ -328,11 +328,12 @@ export default function PlanMap({
     map.invalidateSize();
     if (allBounds.length === 1) map.setView(allBounds[0], 14);
     else {
-      map.fitBounds(L.latLngBounds(allBounds), { padding: [36, 36], maxZoom: 15 });
-      // 遠い出発点で広域になるときは、行程のピンが読める範囲に合わせ直す。
-      if (map.getZoom() < 10) {
-        map.fitBounds(L.latLngBounds(planBounds), { padding: [36, 36], maxZoom: 15 });
-      }
+      // 遠い出発点で広域（縮尺 10 未満）になるなら、行程のピンが読める範囲だけに合わせる。
+      // fitBounds は動きつきで次のフレームに反映されるので、合わせたあとの getZoom は当てにならない
+      // → 合わせる前に getBoundsZoom で縮尺を求めて決める（実機の指摘 2026-10-23）。
+      const all = L.latLngBounds(allBounds);
+      const wide = map.getBoundsZoom(all, false, [36, 36] as unknown as L.Point) < 10; // Leaflet は配列も Point に読む
+      map.fitBounds(wide ? L.latLngBounds(planBounds) : all, { padding: [36, 36], maxZoom: 15 });
     }
     updateLegLabels(map, legLinesRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する

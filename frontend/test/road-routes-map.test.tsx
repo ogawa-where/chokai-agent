@@ -21,6 +21,7 @@ const leaflet = vi.hoisted(() => {
     setView: vi.fn(),
     fitBounds: vi.fn(),
     getZoom: vi.fn(() => 12),
+    getBoundsZoom: vi.fn(() => 12),
     panTo: vi.fn(),
     invalidateSize: vi.fn(),
     remove: vi.fn(),
@@ -180,6 +181,7 @@ beforeEach(() => {
   leaflet.mapHandlers.clear();
   leaflet.map.fitBounds.mockClear();
   leaflet.map.getZoom.mockReset().mockReturnValue(12);
+  leaflet.map.getBoundsZoom.mockReset().mockReturnValue(12);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -300,7 +302,7 @@ it("出発点つきの部分成功でも欠けた出発区間を点線で補う"
 // 広域になったときだけ、出発点と出発区間を除いて合わせ直す。
 it.each([8, 12])("出発点を含む縮尺が %i のときの範囲合わせ", async (zoom) => {
   const { default: PlanMap } = await import("../src/app/components/PlanMap");
-  leaflet.map.getZoom.mockReturnValueOnce(zoom);
+  leaflet.map.getBoundsZoom.mockReturnValueOnce(zoom);
   const points = [
     { no: 1, lat: 39.07, lon: 139.88, title: "a", label: "a" },
     { no: 2, lat: 39.16, lon: 139.95, title: "b", label: "b" },
@@ -316,14 +318,14 @@ it.each([8, 12])("出発点を含む縮尺が %i のときの範囲合わせ", a
   const route = interSlotLeg.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
   render(<PlanMap points={points} origin={LEGS.origin} legs={[LEGS.legs[0], interSlotLeg]} />);
   const options = { padding: [36, 36], maxZoom: 15 };
-  expect(leaflet.map.fitBounds).toHaveBeenCalledTimes(zoom < 10 ? 2 : 1);
-  expect(leaflet.map.fitBounds).toHaveBeenNthCalledWith(1, [
+  const all = [
     ...pins,
     ...LEGS.legs[0].geometry.coordinates.map(([lng, lat]) => ({ lat, lng })),
     ...route,
     { lat: 39.2, lng: 139.9 },
-  ], options);
-  if (zoom < 10) {
-    expect(leaflet.map.fitBounds).toHaveBeenNthCalledWith(2, [...pins, ...route], options);
-  }
+  ];
+  // 合わせる前に全体の縮尺を getBoundsZoom で求め、広域（10 未満）なら行程だけに 1 回で合わせる
+  expect(leaflet.map.getBoundsZoom).toHaveBeenCalledWith(all, false, expect.anything());
+  expect(leaflet.map.fitBounds).toHaveBeenCalledTimes(1);
+  expect(leaflet.map.fitBounds).toHaveBeenCalledWith(zoom < 10 ? [...pins, ...route] : all, options);
 });
