@@ -59,7 +59,7 @@ export function Sidebar({
   const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-sm disabled:opacity-50 hover:bg-background";
   return (
     <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden border-r border-border bg-[var(--surface-soft)] p-3 text-foreground">
-      <p className="mb-5 hidden text-sm lg:block">{t("app.name_short")}</p>
+      <p className="mb-5 hidden text-sm lg:block font-[family-name:var(--font-serif)]">{t("app.name_short")}</p>
       <button type="button" data-testid="sidebar-new" disabled={busy} onClick={onNew} className={`${rowClass} sidebar-new`}>{t("side.new")}</button>
       {failed && <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>}
       <h2 className="mt-5 px-3 text-sm font-medium">{t("side.saved")}</h2>

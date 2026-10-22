@@ -768,7 +768,7 @@ export function PlanSummaryCard({
         <p className="text-foreground font-[family-name:var(--font-serif)]" style={{ fontSize: "14px" }}>
           {dateLabel(plan) ?? t("plan.title")}
           {plan.area?.name && (
-            <span className="text-muted-foreground ml-2">{plan.area.name}</span>
+            <span className="block text-muted-foreground font-[family-name:var(--font-sans)] text-[13px]">{plan.area.name}</span>
           )}
         </p>
         {image && (
