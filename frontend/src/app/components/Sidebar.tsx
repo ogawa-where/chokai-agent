@@ -59,16 +59,16 @@ export function Sidebar({
   const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-sm disabled:opacity-50 hover:bg-background";
   return (
     <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden border-r border-border bg-[var(--surface-soft)] p-3 text-foreground">
-      <p className="mb-5 hidden text-sm lg:block font-[family-name:var(--font-serif)]">{t("app.name_short")}</p>
+      <p className="mb-5 text-sm font-[family-name:var(--font-serif)]">{t("app.name_short")}</p>
       <button type="button" data-testid="sidebar-new" disabled={busy} onClick={onNew} className={`${rowClass} sidebar-new`}>{t("side.new")}</button>
       {failed && <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>}
-      <h2 className="mt-5 px-3 text-sm font-medium">{t("side.saved")}</h2>
+      <h2 className="mt-[18px] px-3 text-[14px] tracking-[0.02em] font-medium font-[family-name:var(--font-serif)]">{t("side.saved")}</h2>
       {loaded && !failed && saved.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.saved_empty")}</p>}
       {saved.map((item) => <button type="button" key={item.id} data-testid="sidebar-saved-row" disabled={busy} onClick={() => onOpenSaved(item.id)} className={rowClass}>
         <span className="block truncate">{savedTitle(item)}</span>
         <span className="block truncate text-xs text-muted-foreground">{item.slots_summary.join(" → ")}</span>
       </button>)}
-      <h2 className="mt-5 px-3 text-sm font-medium">{t("side.past")}</h2>
+      <h2 className="mt-[18px] px-3 text-[14px] tracking-[0.02em] font-medium font-[family-name:var(--font-serif)]">{t("side.past")}</h2>
       {loaded && !failed && conversations.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.past_empty")}</p>}
       {conversations.map((item) => <button type="button" key={item.id} data-testid="sidebar-conv-row" aria-current={item.id === currentId ? "true" : undefined} disabled={busy} onClick={() => onOpenConversation(item.id)} className={`${rowClass} ${item.id === currentId ? "sidebar-current font-medium" : ""}`}>
         <span className="block truncate">{item.title}</span>

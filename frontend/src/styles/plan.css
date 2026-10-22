@@ -4,6 +4,31 @@
  * （中止＝赤／注意＝琥珀／確認＝灰。文字色は AA を満たす濃さにする）。
  */
 
+/* Leaflet の非レイヤースタイルより優先し、地図もアプリの配色と書体に揃える。 */
+.plan-map .route-label {
+  padding: 1px 5px;
+  background: var(--route-label-overlay);
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  color: var(--foreground);
+  font: 600 12px/1.4 var(--font-sans);
+  white-space: nowrap;
+}
+.plan-map .route-label::before {
+  display: none;
+}
+.plan-map .leaflet-bar {
+  border-radius: 8px;
+  box-shadow: none;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.plan-map .leaflet-bar a {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
 @layer components {
   .plan-panel {
     width: 45%;
@@ -411,19 +436,9 @@
   }
   .plan-pin-origin span {
     background: var(--accent-amber);
-  }
-  .plan-map .route-label {
-    padding: 1px 5px;
-    border-radius: 6px;
-    border: 1px solid var(--primary);
-    background: var(--route-label-overlay);
     color: var(--foreground);
-    font: 600 11px/1.4 var(--font-sans);
-    white-space: nowrap;
   }
-  .plan-map .route-label::before {
-    display: none;
-  }
+
 }
 
 @layer components {
@@ -540,3 +555,12 @@
 
 /* 入力欄のフォーカスは外側の composer が一つの枠で示す。 */
 .composer-input:focus-visible { outline: none; }
+
+/* 引き出しの新規相談は押しやすい高さを保ち、見出しより重くしない。 */
+@media (width < 1024px) {
+  [data-testid="sidebar"] .sidebar-new {
+    height: 44px;
+    padding-block: 0;
+    font-size: 15px;
+  }
+}

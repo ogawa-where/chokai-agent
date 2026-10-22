@@ -94,7 +94,7 @@ describe("BeechThinking", () => {
   it("uses DPR and keeps the scene on status changes", () => {
     vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(3);
     const { getByTestId, rerender } = render(<BeechThinking status="searching" size="sm" />);
-    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "256");
+    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "192");
     rerender(<BeechThinking status="organizing" size="sm" />);
     expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
   });

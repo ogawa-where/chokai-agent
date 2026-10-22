@@ -91,7 +91,7 @@ export class BeechScene {
         l.y += l.vy * dt;
         l.angle += l.spin * dt * (.75 + Math.sin(this.elapsed + l.seed) * .19);
       }
-      this.leaves = this.leaves.filter(l => l.x > -8 && l.x < 168 && l.y < 105 && l.y > -20 && l.age < 18);
+      this.leaves = this.leaves.filter(l => l.x > -8 && l.x < this.w / (this.h / 100) * .6 + 51 && l.y < 105 && l.y > -20 && l.age < 18);
     }
   }
   draw() { this.paint(false); }
@@ -100,9 +100,9 @@ export class BeechScene {
     const c = this.ctx, p = this.palette;
     c.clearRect(0, 0, this.w, this.h);
     c.save();
-    c.scale(this.w / 160, this.h / 100);
-    // 幹の中心を幅の約34%に固定し、右側を舞う葉の空間にする。
-    c.translate(160 * .34 - 51, 0);
+    c.scale(this.h / 100, this.h / 100);
+    // 樹形の縦横比を保ち、幹を幅の約40%に置く。右へ舞う葉は端で消す。
+    c.translate(this.w / (this.h / 100) * .4 - 51, 0);
     const sway = still ? 0 : Math.sin(this.elapsed * .85) * Math.min(1.1, .45 + this.wind * .55);
     c.lineCap = "round";
     c.lineJoin = "round";
