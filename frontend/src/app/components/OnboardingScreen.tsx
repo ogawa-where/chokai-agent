@@ -77,7 +77,7 @@ export function OnboardingScreen({
                 className={
                   "rounded-[6px] border px-4 disabled:opacity-60 " +
                   (on
-                    ? "border-primary bg-primary text-primary-foreground"
+                    ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
                     : "border-border bg-card text-foreground")
                 }
                 style={{ fontSize: "15px", minHeight: "44px" }}

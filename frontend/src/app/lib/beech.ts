@@ -100,6 +100,8 @@ export class BeechScene {
     c.clearRect(0, 0, this.w, this.h);
     c.save();
     c.scale(this.w / 160, this.h / 100);
+    // 幹の中心を幅の約34%に固定し、右側を舞う葉の空間にする。
+    c.translate(160 * .34 - 51, 0);
     const sway = still ? 0 : Math.sin(this.elapsed * .85) * Math.min(1.1, .45 + this.wind * .55);
     c.lineCap = "round";
     c.lineJoin = "round";
