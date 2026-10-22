@@ -244,8 +244,9 @@ export default function PlanMap({
     const ordered = [...points].sort((a, b) => a.no - b.no);
     const latlngs = ordered.map((p) => L.latLng(p.lat, p.lon));
     const routeLegs = legs ?? [];
-    // 範囲合わせには道なりの線と出発点も入れる（出発点が遠くても画面に入るように）。
-    const bounds = [...latlngs];
+    // 行程と、出発点・出発区間も含めた範囲を分ける。
+    const planBounds = [...latlngs];
+    const allBounds = [...latlngs];
     legLinesRef.current = [];
     for (const leg of routeLegs) {
       const line = leg.geometry.coordinates.map(
@@ -267,7 +268,11 @@ export default function PlanMap({
         )
         .addTo(layer);
       legLinesRef.current.push({ line: pl, bounds: L.latLngBounds(line) });
-      for (const [lat, lon] of line) bounds.push(L.latLng(lat, lon));
+      for (const [lat, lon] of line) {
+        const point = L.latLng(lat, lon);
+        allBounds.push(point);
+        if (leg.from_no !== 0) planBounds.push(point);
+      }
     }
     if (origin) {
       L.marker([origin.lat, origin.lon], {
@@ -277,7 +282,7 @@ export default function PlanMap({
         keyboard: false,
         zIndexOffset: 500,
       }).addTo(layer);
-      bounds.push(L.latLng(origin.lat, origin.lon));
+      allBounds.push(L.latLng(origin.lat, origin.lon));
     }
     // 設計書 2026-10-20 §5：取れない区間だけ点線で補い、順路を途切れさせない。
     const stops = origin ? [{ no: 0, ...origin }, ...ordered] : ordered;
@@ -321,8 +326,14 @@ export default function PlanMap({
     // ボタンの下の行（出発点の選択・「道順を出しています…」）の出し入れで地図の高さが変わった直後でも
     // 正しく収まるよう、Leaflet が覚えている大きさを測り直してから合わせる。
     map.invalidateSize();
-    if (bounds.length === 1) map.setView(bounds[0], 14);
-    else map.fitBounds(L.latLngBounds(bounds), { padding: [36, 36], maxZoom: 15 });
+    if (allBounds.length === 1) map.setView(allBounds[0], 14);
+    else {
+      map.fitBounds(L.latLngBounds(allBounds), { padding: [36, 36], maxZoom: 15 });
+      // 遠い出発点で広域になるときは、行程のピンが読める範囲に合わせ直す。
+      if (map.getZoom() < 10) {
+        map.fitBounds(L.latLngBounds(planBounds), { padding: [36, 36], maxZoom: 15 });
+      }
+    }
     updateLegLabels(map, legLinesRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
   }, [key]);
