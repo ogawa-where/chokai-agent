@@ -64,6 +64,7 @@ function type(text: string) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("挨拶と入力バー", () => {
@@ -947,7 +948,10 @@ describe("サイドバー", () => {
     await screen.findByText("以前の発話");
     expect(screen.getByTestId("chat-header-actions")).not.toHaveTextContent("登録したプラン");
     fireEvent.click(screen.getByTestId("sidebar-menu"));
+    expect(screen.getByRole("dialog", { name: "メニュー" })).toHaveAttribute("aria-modal", "true");
+    expect(screen.getByTestId("sidebar-new")).toHaveFocus();
     fireEvent.click(screen.getByTestId("sidebar-drawer"));
+    expect(screen.getByTestId("sidebar-menu")).toHaveFocus();
     expect(screen.queryByTestId("sidebar-drawer")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("sidebar-menu"));
     fireEvent.keyDown(document, { key: "Escape" });
@@ -968,7 +972,6 @@ describe("サイドバー", () => {
     expect(await screen.findByTestId("sidebar")).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector("header")).toHaveTextContent("現在の題"));
     expect(screen.queryByTestId("sidebar-menu")).not.toBeInTheDocument();
-    vi.restoreAllMocks();
   });
 });
 
@@ -997,4 +1000,100 @@ it("送信中はサイドバーから切り替えず、完了後の新しい相�
   fireEvent.click(screen.getByTestId("sidebar-new"));
   await waitFor(() => expect(screen.queryByTestId("sidebar-drawer")).not.toBeInTheDocument());
   expect(newConversation).toHaveBeenCalledTimes(1);
+});
+
+function desktopLists() {
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query === "(min-width: 1024px)", media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
+  const listConversations = vi.fn().mockResolvedValue([{ id: 12, title: "サーバーが決めた題", last_at: "2026-10-22T00:00:00Z", has_plan: true }]);
+  const listSaved = vi.fn().mockResolvedValue([]);
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(await (url === "/conversations" ? listConversations() : url === "/plans/saved" ? listSaved() : [])))));
+  return { listConversations, listSaved };
+}
+it.each(["success", "error", "cancel"])("最初の発話の %s 後に両一覧を再取得しサーバーの題を使う", async (outcome) => {
+  const lists = desktopLists();
+  const d = deferredSend();
+  render(<ChatScreen onSend={d.onSend} />);
+  await waitFor(() => expect(lists.listSaved).toHaveBeenCalledTimes(1));
+  type("クライアントの発話");
+  fireEvent.click(screen.getByTestId("chat-send"));
+  act(() => d.handlers?.onConversation?.(12));
+  if (outcome === "cancel") {
+    act(() => d.handlers?.onPlan?.(okFixture as PlanPayload));
+    fireEvent.click(screen.getByTestId("chat-stop"));
+  } else {
+    await act(async () => outcome === "success" ? d.resolve() : d.reject(new Error("offline")));
+  }
+  await waitFor(() => expect(lists.listSaved).toHaveBeenCalledTimes(2));
+  expect(lists.listConversations).toHaveBeenCalledTimes(2);
+  expect(document.querySelector("header")).toHaveTextContent("サーバーが決めた題");
+});
+it("保存成功後に両一覧を再取得する", async () => {
+  const lists = desktopLists();
+  const savePlan = vi.fn().mockResolvedValue({ id: 3, duplicate: false });
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail({ plan: { ...okFixture, snapshot_id: 42 } as PlanPayload })} savePlan={savePlan} />);
+  await waitFor(() => expect(lists.listSaved).toHaveBeenCalledTimes(1));
+  fireEvent.click(await screen.findByRole("button", { name: "このプランを登録" }));
+  await waitFor(() => expect(lists.listSaved).toHaveBeenCalledTimes(2));
+  expect(lists.listConversations).toHaveBeenCalledTimes(2);
+  expect(savePlan).toHaveBeenCalledWith(12, 42);
+});
+it("新しい相談でも入力中の下書きを保持する", async () => {
+  const lists = desktopLists();
+  render(<ChatScreen onSend={vi.fn()} newConversation={async () => detail({ messages: [] })} />);
+  await waitFor(() => expect(lists.listSaved).toHaveBeenCalledTimes(1));
+  type("書きかけ");
+  fireEvent.click(screen.getByTestId("sidebar-new"));
+  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+  expect(screen.getByTestId("chat-input")).toHaveValue("書きかけ");
+});
+it.each(["new", "row"])("読み込み失敗後も %s から相談を開ける", async (action) => {
+  desktopLists();
+  const newConversation = vi.fn().mockResolvedValue(detail());
+  const loadConversation = vi.fn().mockResolvedValue(detail());
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => { throw new Error("offline"); }} newConversation={newConversation} loadConversation={loadConversation} />);
+  await screen.findByTestId("chat-load-failed");
+  const button = await screen.findByTestId(action === "new" ? "sidebar-new" : "sidebar-conv-row");
+  expect(button).toBeEnabled();
+  fireEvent.click(button);
+  await waitFor(() => expect(action === "new" ? newConversation : loadConversation).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+});
+it("再照合に失敗した後の会話切替で前の再照合を再実行しない", async () => {
+  desktopLists();
+  let reads = 0;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === "/conversations/12") {
+      reads++;
+      throw new Error("offline");
+    }
+    return new Response(JSON.stringify(url === "/conversations" ? [{ id: 99, title: "切替先", last_at: "", has_plan: false }] : []));
+  }));
+  const d = deferredSend();
+  const next = detail({ conversation: { ...detail().conversation, id: 99, title: "切替先" }, messages: [{ ...detail().messages[0], content: "新しい履歴" }] });
+  render(<ChatScreen onSend={d.onSend} loadConversation={async () => next} />);
+  type("古い発話");
+  fireEvent.click(screen.getByTestId("chat-send"));
+  act(() => d.handlers?.onConversation?.(12));
+  fireEvent.click(screen.getByTestId("chat-stop"));
+  await screen.findByTestId("chat-load-failed");
+  fireEvent.click(await screen.findByTestId("sidebar-conv-row"));
+  await screen.findByText("新しい履歴");
+  expect(reads).toBe(1);
+  expect(screen.getByText("新しい履歴")).toBeInTheDocument();
+  expect(screen.queryByText("丸池様ってどんなところ？")).not.toBeInTheDocument();
+});
+it.each([390, 1280])("%ipx のヘッダーはタイトルの幅を左右の操作領域の残りに制限する", async (width) => {
+  desktopLists();
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: width >= 1024 && query === "(min-width: 1024px)", media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
+  const view = render(<ChatScreen onSend={vi.fn()} user={{ login_id: "ABCDEFGH", display_name: "利用者" }} loadLatest={async () => detail({ conversation: { ...detail().conversation, title: "あ".repeat(30) } })} />);
+  view.container.style.width = `${width}px`;
+  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+  const actions = screen.getByTestId("chat-header-actions");
+  const header = actions.parentElement!;
+  const title = actions.previousElementSibling!;
+  expect(header).toHaveClass("flex");
+  expect(title).toHaveClass("flex-1", "min-w-0", "truncate");
+  expect(actions).toHaveClass("shrink-0");
+  expect(actions).not.toHaveClass("absolute");
+  expect(header.firstElementChild).toHaveClass("shrink-0");
 });

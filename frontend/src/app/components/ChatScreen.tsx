@@ -1,4 +1,3 @@
-import { Sidebar } from "./Sidebar";
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
@@ -7,9 +6,9 @@ import { ConditionChips } from "./ConditionChips";
 // 残したもの: メッセージ列・composer（日本語 IME 対策込み）・タイプライター・
 // スクロールアンカリング＆末尾スペーサー・最下部ボタン・思考中表示・
 // エラーの会話内表示・空状態の挨拶とスターター。
-// 落としたもの: 認証（publicId）・スレッド切替・推薦カード・プラン案・
+// 落としたもの: 認証（publicId）・推薦カード・プラン案・
 // 初期嗜好パネル・縮退帯（oc2026 固有。06編 §2.4）。
-// 足したもの: ツール実行トレース（FR-1.4）・出典リスト。
+// 足したもの: サイドバーでの会話切替・ツール実行トレース（FR-1.4）・出典リスト。
 // 会話はサーバが持つ（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。
 // 起動時に GET /conversations/latest で最新の会話（発話・プラン・会話の id）を並べ直し、
 // 送信は今回の発話だけ（履歴・プランの状態はサーバが会話から組み立てる）。
@@ -19,13 +18,14 @@ import { ConditionChips } from "./ConditionChips";
 // 「（プランを更新しました：…）」として会話に出す（§7.2。保存はサーバが行う）。
 // ログイン（spec §3.3・計画2 Task 4）: 右上に名前・ID・「ログアウト」。401 は onAuthError で
 // App へ返し、ログイン画面へ戻す。最新の会話を読み終えるまでは入力できない。
-// 登録とマイプラン（spec §5.1・計画3 Task 3）: 右上の並びの先頭に「マイプラン」。名前・ID・
+// 登録とマイプラン（spec §5.1・計画3 Task 3）: 登録したプランはサイドバーから開く。名前・ID・
 // 「ログアウト」は ID のボタン（44px）で開く小さなメニューへ移した（390px 幅に収めるため）。
 // 「このプランを登録」は今のプランの plan.snapshot_id を POST /plans/saved へ送る（/plan・/chat・
 // 会話の読み込みのどれもサーバが plan に snapshot_id を載せる。計画3 最終レビュー M1）。
 // 英語（spec §7・計画6 Task 5）: 固定の文は lib/i18n の t。UserMenu の中に JA | EN（44px）を置き、
 // 押したら PUT /auth/lang → 画面の言語を替え、会話の末尾に「次に組むプランから英語になります」の
 // 1行を出す。表示中のプラン・会話の文（payload）は組んだときの言語のまま（Review Focus 5）。
+import { Sidebar } from "./Sidebar";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
 
@@ -170,11 +170,14 @@ export function ChatScreen({
   const [conversationTitle, setConversationTitle] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!drawerOpen) return;
+    drawerRef.current?.querySelector<HTMLButtonElement>('[data-testid="sidebar-new"]')?.focus();
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") setDrawerOpen(false); };
     document.addEventListener("keydown", close);
-    return () => document.removeEventListener("keydown", close);
+    return () => { document.removeEventListener("keydown", close); menuRef.current?.focus(); };
   }, [drawerOpen]);
   const [cancelNote, setCancelNote] = useState(false);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
@@ -500,10 +503,6 @@ export function ChatScreen({
         toolTraceRef.current = [...toolTraceRef.current, { id: "revise", tool: "_revise", label: "", status: "done" }];
       }
       setToolTrace(toolTraceRef.current);
-      if (firstTurn) {
-        setRefreshKey((k) => k + 1);
-        setConversationTitle(text.slice(0, 30));
-      }
       setStreamingText(null);
       setMessages((m) => [
         ...m,
@@ -541,6 +540,7 @@ export function ChatScreen({
         },
       ]);
     } finally {
+      if (firstTurn && turnRef.current?.conversationId != null && mountedRef.current && !controller.signal.aborted) setRefreshKey((k) => k + 1);
       if (abortRef.current === controller && mountedRef.current) {
         abortRef.current = null;
         setPending(false);
@@ -565,6 +565,7 @@ export function ChatScreen({
       return;
     }
     controller.abort();
+    if (messages.filter((m) => m.role === "user").length === 1 && turn.conversationId !== null) setRefreshKey((k) => k + 1);
     abortRef.current = null;
     if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
     typewriterTimerRef.current = null;
@@ -581,7 +582,7 @@ export function ChatScreen({
       const reconcile = async () => {
         try {
           const detail = await (turn.conversationId === null ? getLatestConversation() : getConversation(turn.conversationId));
-          if (!mountedRef.current) return;
+          if (!mountedRef.current || reconcileRef.current !== reconcile) return;
           setMessages(detail ? restoredMessages(detail) : []);
           setConversationId(detail?.conversation.id ?? null);
           if (detail) onConversation?.(detail.conversation.id);
@@ -599,7 +600,7 @@ export function ChatScreen({
             if (el && typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight });
           });
         } catch (e) {
-          if (!mountedRef.current) return;
+          if (!mountedRef.current || reconcileRef.current !== reconcile) return;
           if (e instanceof AuthError) onAuthError?.();
           setLoadState("failed");
         }
@@ -728,8 +729,10 @@ export function ChatScreen({
 
   // 別の日の相談は新しい会話で（設計書 2026-10-17 §5.3）。会話を作って切り替え、発話とプランを消す
   const handleNewConversation = async () => {
-    if (busy || loadState !== "ready") return;
+    if (busy || loadState === "loading") return;
     setDrawerOpen(false);
+    // 前の会話の再照合を、新しい会話へ適用しない。
+    reconcileRef.current = null;
     setLoadState("loading");
     try {
       const detail = await newConversation();
@@ -739,7 +742,6 @@ export function ChatScreen({
       selectedIdRef.current = detail.conversation.id;
       setConversationTitle(detail.conversation.title);
       setRefreshKey((k) => k + 1);
-      setInput("");
       setCancelNote(false);
       setLangNote(null);
       setTailSpacerHeight(0);
@@ -1058,11 +1060,13 @@ export function ChatScreen({
   };
 
   const openConversation = (id: number) => {
-    if (busy || loadState !== "ready") return;
+    if (busy || loadState === "loading") return;
     setDrawerOpen(false);
     selectedIdRef.current = id;
     hasSubmittedRef.current = false;
+    // 前の会話の再照合を、切り替え先へ適用しない。
     reconcileRef.current = null;
+    setConversationId(null);
     setMessages([]);
     planner.clear();
     setOverlayOpen(false);
@@ -1077,9 +1081,9 @@ export function ChatScreen({
     setLoadState("loading");
     setLoadEpoch((k) => k + 1);
   };
-  const sidebar = <Sidebar currentId={conversationId} busy={busy || loadState !== "ready"} refreshKey={refreshKey}
+  const sidebar = <Sidebar currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={refreshKey} onCurrentTitle={setConversationTitle}
     onNew={() => void handleNewConversation()} onOpenConversation={openConversation}
-    onOpenSaved={(id) => { if (busy || loadState !== "ready") return; setDrawerOpen(false); onOpenPlans?.(id); }} />;
+    onOpenSaved={(id) => { if (busy || loadState === "loading") return; setDrawerOpen(false); onOpenPlans?.(id); }} />;
 
   return (
     // 高さは h-full で確定させる（min-h-full だと内容で伸び、flex-1 の
@@ -1088,19 +1092,19 @@ export function ChatScreen({
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
       {desktop && sidebar}
       {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
-        <div className="h-full w-[78%] overflow-hidden bg-card shadow-xl [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
+        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[78%] overflow-hidden bg-card shadow-xl [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
       </div>}
       <div
         className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
-        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center px-14 bg-background/95 backdrop-blur">
-          {!desktop && <button type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="absolute left-2 min-h-[44px] min-w-[44px] text-xl">≡</button>}
-          <span className="min-w-0 truncate text-foreground text-center max-w-[calc(100%-100px)]" style={{ fontSize: "14px" }}>
+        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background/95 backdrop-blur">
+          {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] text-xl">≡</button>}
+          <span className="flex-1 min-w-0 truncate text-foreground text-center" style={{ fontSize: "14px" }}>
             {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div
-            className="absolute right-4 flex items-center gap-3 max-sm:gap-1"
+            className="shrink-0 flex items-center gap-3 max-sm:gap-1"
             data-testid="chat-header-actions"
           >
             {desktop && planReady && !panelOpen && (

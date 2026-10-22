@@ -7,11 +7,12 @@ import { useLang } from "../lib/i18n";
 const jstDay = (value: string | number) => Math.floor((new Date(value).getTime() + 9 * 3600_000) / 86400_000);
 
 export function Sidebar({
-  currentId, busy, refreshKey, onNew, onOpenConversation, onOpenSaved,
+  currentId, busy, refreshKey, onNew, onOpenConversation, onOpenSaved, onCurrentTitle,
   listConversations = defaultListConversations, listSaved = defaultListSaved,
 }: {
   currentId: number | null; busy: boolean; refreshKey: number;
   onNew: () => void; onOpenConversation: (id: number) => void; onOpenSaved: (id: number) => void;
+  onCurrentTitle?: (title: string) => void;
   listConversations?: () => Promise<ConversationItem[]>;
   listSaved?: () => Promise<SavedSummary[]>;
 }): JSX.Element {
@@ -19,15 +20,25 @@ export function Sidebar({
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [saved, setSaved] = useState<SavedSummary[]>([]);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
     setFailed(false);
+    setLoaded(false);
     // 古い取得結果が、新しい再取得の結果を上書きしないようにする。
-    void Promise.all([listConversations(), listSaved()]).then(([c, s]) => {
-      if (!cancelled) { setConversations(c); setSaved(s); }
-    }).catch(() => { if (!cancelled) setFailed(true); });
+    void Promise.allSettled([listConversations(), listSaved()]).then(([c, s]) => {
+      if (cancelled) return;
+      setConversations(c.status === "fulfilled" ? c.value : []);
+      setSaved(s.status === "fulfilled" ? s.value : []);
+      setFailed(c.status === "rejected" || s.status === "rejected");
+      setLoaded(true);
+    });
     return () => { cancelled = true; };
   }, [refreshKey, listConversations, listSaved]);
+  useEffect(() => {
+    const current = conversations.find((item) => item.id === currentId);
+    if (current) onCurrentTitle?.(current.title);
+  }, [conversations, currentId, onCurrentTitle]);
   const relativeDate = (value: string) => {
     const difference = jstDay(Date.now()) - jstDay(value);
     if (difference === 0) return t("side.today");
@@ -51,13 +62,13 @@ export function Sidebar({
       <button type="button" data-testid="sidebar-new" disabled={busy} onClick={onNew} className={rowClass}>{t("side.new")}</button>
       {failed && <p role="alert" className="p-3 text-sm">{t("chat.load_failed")}</p>}
       <h2 className="mt-5 px-3 text-sm font-medium">{t("side.saved")}</h2>
-      {saved.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.saved_empty")}</p>}
+      {loaded && !failed && saved.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.saved_empty")}</p>}
       {saved.map((item) => <button type="button" key={item.id} data-testid="sidebar-saved-row" disabled={busy} onClick={() => onOpenSaved(item.id)} className={rowClass}>
         <span className="block truncate">{savedTitle(item)}</span>
         <span className="block truncate text-xs text-muted-foreground">{item.slots_summary.join(" → ")}</span>
       </button>)}
       <h2 className="mt-5 px-3 text-sm font-medium">{t("side.past")}</h2>
-      {conversations.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.past_empty")}</p>}
+      {loaded && !failed && conversations.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.past_empty")}</p>}
       {conversations.map((item) => <button type="button" key={item.id} data-testid="sidebar-conv-row" aria-current={item.id === currentId ? "true" : undefined} disabled={busy} onClick={() => onOpenConversation(item.id)} className={`${rowClass} ${item.id === currentId ? "bg-background font-medium" : ""}`}>
         <span className="block truncate">{item.title}</span>
         <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{relativeDate(item.last_at)}{item.has_plan && <span className="rounded border border-border px-1">{t("side.has_plan")}</span>}</span>
