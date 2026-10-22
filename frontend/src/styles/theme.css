@@ -25,7 +25,7 @@
   --card-foreground: #22301F;
   --popover-foreground: #22301F;
   --muted-foreground: #4F5E4B; /* muted */
-  --muted-soft: #6C7A68; /* muted-soft */
+  --muted-soft: #5A6957; /* §3 の #6C7A68 は AA を割るため #5A6957 に */
   --on-dark: #EEF1E8; /* on-dark */
   --on-dark-soft: #A7B3A2; /* on-dark-soft */
 
@@ -133,18 +133,18 @@
   --ring: #A7B3A2;
 
   /* --- 注意の3段階（plan.css） --- */
-  --level-stop-bg: #34201e;
+  --level-stop-bg: #1A251E;
   --level-stop-line: #d46a6a;
-  --level-stop-tag-bg: #552826;
+  --level-stop-tag-bg: #2C3B28;
   --level-stop-ink: #f7cdc9;
   --level-caution-bg: #33291a;
   --level-caution-line: #D99A2B;
   --level-caution-tag-bg: #4f3c1d;
   --level-caution-ink: #f6dcb0;
-  --level-check-bg: #23211e;
-  --level-check-line: #4a4640;
+  --level-check-bg: #1A251E;
+  --level-check-line: #3B4A37;
   --level-check-tag-bg: #3B4A37;
-  --level-check-ink: #dcd7ce;
+  --level-check-ink: #D4DCCB;
 }
 
 @theme inline {
