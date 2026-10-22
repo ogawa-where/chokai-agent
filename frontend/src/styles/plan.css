@@ -74,6 +74,7 @@
 
   /* チップ（直し方・日付・外す理由） */
   .plan-chip {
+    min-height: 40px;
     border: 1px solid var(--border);
     background: var(--card);
     color: var(--foreground);
@@ -304,6 +305,7 @@
   }
 
   .plan-tab {
+    min-height: 44px;
     flex: 1;
     padding: 6px 0;
     font-size: 14px;
@@ -480,7 +482,7 @@
   }
   .composer:focus-within {
     outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline-offset: 0;
   }
   .plan-chip:active:not(:disabled) { background: var(--surface-cream-strong); }
   /* 選択中は面に加えて文字と罫でも示す。 */
@@ -566,7 +568,7 @@
 :focus-visible,
 .input-pill:focus {
   outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
 
 /* 入力欄のフォーカスは外側の composer が一つの枠で示す。 */
@@ -601,4 +603,9 @@
 .plan-map.leaflet-container .leaflet-control-attribution a,
 .plan-map .leaflet-container .leaflet-control-attribution a {
   color: var(--muted-foreground);
+}
+
+/* 最下部へ戻る操作は影を使わず、44px の領域を確保する。 */
+[data-testid="chat-scroll-bottom"] {
+  box-shadow: none;
 }

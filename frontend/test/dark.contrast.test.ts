@@ -35,8 +35,13 @@ function darkTokens(source = DARK_CSS): Record<string, string> {
       : /\.dark\s*\{([\s\S]*?)\n\}/.exec(css);
   if (!block) throw new Error("dark.css に :root が見つからない");
   const out: Record<string, string> = {};
-  for (const m of block[1].matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi))
+  for (const m of block[1].matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6}|var\(--[\w-]+\))\s*;/gi))
     out[m[1]] = m[2];
+  // 参照先の色も解決し、部品用トークンのコントラストを検証する。
+  for (const key of Object.keys(out)) {
+    const ref = /^var\((--[\w-]+)\)$/.exec(out[key]);
+    if (ref) out[key] = out[ref[1]];
+  }
   return out;
 }
 
@@ -79,8 +84,8 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (s
     expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("無効な主ボタンの文字が 3:1 以上", () => {
-    expect(contrast(t["--muted-foreground"], t["--primary-disabled"])).toBeGreaterThanOrEqual(3);
+  it("無効な主ボタンの文字が 4.5:1 以上", () => {
+    expect(contrast(t["--primary-disabled-foreground"], t["--primary-disabled"])).toBeGreaterThanOrEqual(4.5);
   });
 
   it("主色は補助文字と区別でき、輪郭は背景に対して 3:1 以上", () => {

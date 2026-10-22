@@ -44,7 +44,9 @@
     --warning: #D99A2B;
     --primary: #8FBF95;
     --primary-active: #A9D1AE;
-    --primary-disabled: #3A4D3E;
+    --primary-disabled: var(--card);
+    --primary-disabled-foreground: var(--muted-foreground);
+    --primary-disabled-border: var(--border);
     --primary-foreground: #15201A;
 
     /* --- 補助面 --- */
