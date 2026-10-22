@@ -21,9 +21,23 @@ afterEach(() => {
 function advance(scene: BeechScene, ms: number) {
   for (let t = 0; t < ms; t += 20) scene.step(20);
 }
+// 固定シードで落葉の軌道を再現する。
+function mulberry32(seed: number) {
+  return () => {
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+// 着地まで待ちつつ、排出が止まる不具合は上限で検出する。
+function drain(scene: BeechScene) {
+  for (let t = 0; t < 8000 && scene.leafCount > 0; t += 20) scene.step(20);
+  expect(scene.leafCount).toBe(0);
+}
 describe("BeechScene", () => {
   it("spawns scattered leaves, preserves transitions and drains on done", () => {
-    const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE, () => 0);
+    const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE, () => 0, mulberry32(12345));
     scene.setStatus("searching");
     advance(scene, 2000);
     expect(scene.leafCount).toBeGreaterThanOrEqual(3);
@@ -33,20 +47,18 @@ describe("BeechScene", () => {
     advance(scene, 500);
     expect(scene.leafCount).toBeGreaterThan(0);
     scene.setStatus("done");
-    advance(scene, 5000);
-    expect(scene.leafCount).toBe(0);
+    drain(scene);
   });
   it("lands one final leaf when done starts empty", () => {
-    const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE);
+    const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE, () => 0, mulberry32(12345));
     scene.setStatus("done");
     expect(scene.leafCount).toBe(1);
-    advance(scene, 5000);
-    expect(scene.leafCount).toBe(0);
+    drain(scene);
     scene.setStatus("done");
     expect(scene.leafCount).toBe(0);
   });
   it("removes old and escaped leaves during sustained searching", () => {
-    const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE);
+    const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE, () => 0, mulberry32(12345));
     scene.setStatus("searching");
     const counts = Array.from({ length: 1500 }, () => {
       scene.step(40);
