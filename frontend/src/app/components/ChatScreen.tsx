@@ -900,11 +900,11 @@ export function ChatScreen({
 
   const greetingBlock = (
     <>
-      <h1 className="text-foreground" style={{ fontSize: "26px" }}>
+      <h1 className="text-foreground balanced-text" style={{ fontSize: "26px" }}>
         {t("app.name")}
       </h1>
       <p
-        className="mt-3 text-muted-foreground leading-relaxed whitespace-pre-line"
+        className="mt-3 text-muted-foreground leading-relaxed whitespace-pre-line balanced-text"
         style={{ fontSize: "14px" }}
       >
         {t("chat.greeting")}
@@ -919,7 +919,7 @@ export function ChatScreen({
           key={s}
           onClick={() => void submit(s)}
           disabled={inputLocked}
-          className="rounded-lg border border-border bg-card text-foreground px-4 py-3 disabled:opacity-60"
+          className="rounded-[8px] min-h-[44px] border border-border bg-card text-foreground px-4 py-3 hover:bg-[var(--surface-soft)] active:bg-[var(--surface-soft)] disabled:opacity-60"
           style={{ fontSize: "14px" }}
         >
           {s}

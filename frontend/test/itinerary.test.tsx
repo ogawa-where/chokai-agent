@@ -169,7 +169,7 @@ describe("嗜好に結びついた理由", () => {
     p.slots[0].reason = { code: "interest", text, clauses, fits, codes: ["interest", "effort"] };
     render(<LangProvider initial={lang}><PlanItinerary plan={p} onAction={vi.fn()} /></LangProvider>);
     const card = screen.getAllByTestId("plan-slot-card")[0];
-    expect(within(card).getByText(clauses[0])).toHaveClass("truncate");
+    expect(within(card).getByText(clauses[0])).toHaveClass("line-clamp-2");
     expect(card).not.toHaveTextContent(clauses[1]);
     expect(within(card).queryByTestId("plan-reason-fits")).toBeNull();
     fireEvent.click(within(card).getByRole("button"));
