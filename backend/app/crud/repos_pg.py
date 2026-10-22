@@ -181,6 +181,13 @@ class PgRepos:
         )
         return await self._all(stmt, ConversationItemRow)
 
+    async def set_conversation_title(self, conversation_id: int, title: str) -> None:
+        await self._update_existing(
+            update(_convs).where(_convs.c.id == conversation_id)
+            .values(title=title).returning(_convs.c.id),
+            conversation_id,
+        )
+
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
         await self._update_existing(
             update(_convs)

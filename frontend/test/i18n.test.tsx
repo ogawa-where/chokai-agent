@@ -310,8 +310,8 @@ describe("en で各画面の固定の文が英語", () => {
     window.history.replaceState(null, "", "/my-plans");
     inLang("en", <SavedPlansScreen onBack={() => {}} onAuthError={() => {}} />);
     expect(await screen.findByText("No saved plans yet")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "My plans" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Back to conversation" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Saved plans" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to chat" })).toBeInTheDocument();
   });
 
   it("マイプラン（1行：登録日時と削除）", async () => {
@@ -470,7 +470,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     );
     window.history.replaceState(null, "", "/my-plans");
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "My plans" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Saved plans" })).toBeInTheDocument();
   });
 
   it("App：ログイン前は navigator.language（en-US なら英語のログイン画面）", async () => {

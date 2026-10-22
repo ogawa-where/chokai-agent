@@ -60,7 +60,7 @@ export function Sidebar({
     <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden border-r border-border bg-card p-3 text-foreground">
       <p className="mb-5 hidden text-sm lg:block">{t("app.name_short")}</p>
       <button type="button" data-testid="sidebar-new" disabled={busy} onClick={onNew} className={rowClass}>{t("side.new")}</button>
-      {failed && <p role="alert" className="p-3 text-sm">{t("chat.load_failed")}</p>}
+      {failed && <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>}
       <h2 className="mt-5 px-3 text-sm font-medium">{t("side.saved")}</h2>
       {loaded && !failed && saved.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.saved_empty")}</p>}
       {saved.map((item) => <button type="button" key={item.id} data-testid="sidebar-saved-row" disabled={busy} onClick={() => onOpenSaved(item.id)} className={rowClass}>

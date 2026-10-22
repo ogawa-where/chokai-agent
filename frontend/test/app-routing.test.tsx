@@ -420,7 +420,7 @@ it("サイドバーの登録行は /my-plans/{id} を push し、戻ると元の
   fireEvent.click(await screen.findByTestId("sidebar-saved-row"));
   await waitFor(() => expect(window.location.pathname).toBe("/my-plans/12"));
   await waitFor(() => expect(fetched).toContain("/plans/saved/12"));
-  act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  fireEvent.click(await screen.findByRole("button", { name: "チャットへ戻る" }));
   expect(await screen.findByText("元の発話")).toBeInTheDocument();
   expect(fetched).toContain("/conversations/7");
 });

@@ -69,9 +69,12 @@ const noop = () => {};
 export function SavedPlansScreen({
   onBack,
   onAuthError,
+  enteredFromChat = false,
 }: {
   /** 「チャットへ戻る」（App がチャットから push で来たなら history.back()、ほかは / へ replace）。 */
   onBack: () => void;
+  /** サイドバーから詳細を開いたときは、元のチャットへ直接戻す。 */
+  enteredFromChat?: boolean;
   onAuthError: () => void;
 }) {
   const { t } = useLang();
@@ -139,7 +142,8 @@ export function SavedPlansScreen({
     return (
       <SavedDetailView
         id={openId}
-        onClose={closeDetail}
+        onClose={enteredFromChat ? onBack : closeDetail}
+        backToChat={enteredFromChat}
         onGone={() => onGone(openId)}
         fail={fail}
       />
@@ -329,11 +333,13 @@ function SavedRow({
 /** 登録したプラン1件。payload をそのまま読み取り専用で描く。 */
 function SavedDetailView({
   id,
+  backToChat,
   onClose,
   onGone,
   fail,
 }: {
   id: number;
+  backToChat: boolean;
   onClose: () => void;
   /** 404（削除済み）。一覧へ戻してその行を消す（M5）。 */
   onGone: () => void;
@@ -386,7 +392,7 @@ function SavedDetailView({
       <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
         <button type="button" onClick={onClose} className="back-button">
           <ArrowLeft size={18} aria-hidden />
-          {t("saved.back_to_list")}
+          {t(backToChat ? "saved.back_to_chat" : "saved.back_to_list")}
         </button>
         <span className="flex-1" />
         <span className="pr-3 text-muted-foreground" style={{ fontSize: "13px" }}>

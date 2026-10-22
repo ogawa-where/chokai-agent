@@ -17,7 +17,7 @@
 // 使っている途中の 401（/chat・/plan・会話の読み込み・関心の送信）は /login へ戻し、
 // 「もう一度ログインしてください」を1回だけ出す。ログアウトはチャット画面の右上から。
 // マイプラン（spec §5.1・計画3 Task 3）は /my-plans（要ログイン）。/plans は /plan の中継の
-// 前方一致に呑まれるので使わない。チャットの右上「マイプラン」で push。詳細は /my-plans/{id}。
+// 前方一致に呑まれるので使わない。チャットのサイドバーから push。詳細は /my-plans/{id}。
 // 「チャットへ戻る」は push で来たなら history.back()（/ を2つ積まない）、URL を直接開いたなら / へ
 // replace（計画3 最終レビュー M3）。
 // 画面の言語（spec §7・計画6 Task 5）: LangProvider で包む。ログイン前は navigator.language、
@@ -182,6 +182,7 @@ function AppBody() {
   } else if ((path === "/my-plans" || path.startsWith("/my-plans/")) && user) {
     screen = (
       <SavedPlansScreen
+        enteredFromChat={plansPushedRef.current && path.startsWith("/my-plans/")}
         onBack={() => {
           if (plansPushedRef.current) {
             plansPushedRef.current = false;

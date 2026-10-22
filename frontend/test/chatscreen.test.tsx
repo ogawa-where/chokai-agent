@@ -1147,6 +1147,22 @@ describe("質問モード", () => {
     await act(async () => { if (failed) d.reject(new Error("offline")); else d.resolve(); });
     await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "false"));
     expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", placeholder);
+    type("次は普通に送信");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(d.onSend.mock.calls[1][1]).not.toHaveProperty("askOnly");
+    await act(async () => { d.resolve(); });
+  });
+
+  it("質問モードの送信を停止すると解除する", async () => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} loadLatest={async () => ready()} />);
+    const chip = await screen.findByTestId("ask-only-chip");
+    fireEvent.click(chip);
+    type("駐車場は？");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(screen.getByRole("button", { name: "止める" }));
+    await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "false"));
+    await act(async () => { d.resolve(); });
   });
 
   it("新しい相談で質問モードを解除する", async () => {
