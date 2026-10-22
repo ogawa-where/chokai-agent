@@ -99,8 +99,8 @@ describe("BeechThinking", () => {
     expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
     expect(getByTestId("beech-thinking")).toHaveAttribute("height", "160");
     rerender(<BeechThinking status="organizing" size="md" />);
-    expect(getByTestId("beech-thinking")).toHaveStyle({ width: "104px", height: "100px" });
-    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "208");
+    expect(getByTestId("beech-thinking")).toHaveStyle({ width: "100px", height: "100px" });
+    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "200");
     expect(getByTestId("beech-thinking")).toHaveAttribute("height", "200");
   });
   it("updates fresh palettes without rebuilding or losing leaves", () => {
