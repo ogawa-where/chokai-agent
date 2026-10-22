@@ -578,7 +578,9 @@ def chat_client(monkeypatch):
 
     def real_stream(messages, **kwargs):
         pt = turn()  # 時刻・気象は固定。言語は router が渡す PlanTurn（users.lang）のもの
-        pt.lang = kwargs.pop("plan_turn").lang
+        supplied = kwargs.pop("plan_turn")
+        pt.lang = supplied.lang
+        pt.ask_only = supplied.ask_only
         return stream_chat_turn(messages, llm=box["llm"], store=box["store"], plan_turn=pt, **kwargs)
 
     monkeypatch.setattr(chat_router, "stream_chat_turn", real_stream)
@@ -1280,3 +1282,65 @@ async def test_first_plan_reads_the_time_phrase_when_the_llm_omits_start_text(st
     q = await run_plan_day(PlanDayArgs(date_text="Tomorrow"), t)
     assert q.plan_state.conditions.start_time.value == 600
     assert q.plan_state.conditions.youngest.value == "none"
+
+
+@pytest.mark.asyncio
+async def test_ask_only_returns_shown_plan_and_changes_nothing():
+    from app.usecases.plan_day import InterestChange, PlanDayArgs, run_plan_day
+
+    t = PlanTurn(user_text="明日18時から", now=NOW, weather=fair(TOMORROW))
+    await run_plan_day(PlanDayArgs(date_text="明日"), t)
+    assert t.latest.status == "need_time"  # 18時は遅すぎるため、出発時刻を答えてプランを用意する
+    t.user_text = "午前10時から"
+    await run_plan_day(PlanDayArgs(start_text="午前10時から"), t)
+    shown = t.latest
+    assert shown.status == "ok"
+    before = shown.model_dump()
+    t2 = PlanTurn(plan_state=shown.plan_state, plan_payload=shown,
+                  user_text="静かな所が好き。駐車場はありますか？",
+                  now=NOW, weather=fair(TOMORROW), ask_only=True)
+    out = await run_plan_day(PlanDayArgs(interest_changes=[InterestChange(
+        tag="wetland_forest", direction="like", strength="strong", evidence="静かな所が好き")]), t2)
+    assert out is shown and t2.question is True and t2.payloads == []
+    assert t2.hints == []
+    assert t2.current_state().model_dump() == shown.plan_state.model_dump()
+    assert shown.model_dump() == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("has_payload", [False, True])
+async def test_ask_only_is_ignored_without_an_ok_plan(has_payload):
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+
+    q = plan(state(TOMORROW), NOW, fair(TOMORROW), data=get_planning_data())
+    assert q.status == "need_time"
+    t = PlanTurn(plan_state=q.plan_state if has_payload else None,
+                 plan_payload=q if has_payload else None, user_text="明日午後からで",
+                 now=NOW, weather=fair(TOMORROW), ask_only=True)
+    out = await run_plan_day(PlanDayArgs(date_text="明日", start_text="午後から"), t)
+    assert out.status == "ok" and t.payloads == [out] and t.question is False
+
+
+def test_router_ask_only_turn_adds_no_snapshot(chat_client, store_mototaki):
+    import asyncio
+
+    client, repos, box = chat_client
+    box["store"] = store_mototaki
+    # 好みを変更する引数があっても、質問モードなら学習・組み直しをしない。
+    change = {"tool_calls": [{"name": "plan_day", "id": "call_q", "args": {
+        "interest_changes": [{"tag": "wetland_forest", "direction": "like", "strength": "strong",
+                              "evidence": "静かな所が好き"}],
+    }}]}
+    box["llm"] = ScriptedChatModel(script=[PLAN_STEP, change, MOTOTAKI_STEP, {"content": MOTOTAKI_ANSWER}])
+    res = client.post("/chat", json={"message": MSG})
+    cid = int(res.headers["x-conversation-id"])
+    assert "plan" in [n for n, _ in _sse(res.text)]
+    before = client.get(f"/conversations/{cid}").json()
+    snapshots = asyncio.run(repos.list_snapshots(cid))
+    res = client.post("/chat", json={"conversation_id": cid,
+                                    "message": "静かな所が好き。元滝の駐車場は？", "ask_only": True})
+    assert res.status_code == 200
+    assert "plan" not in [n for n, _ in _sse(res.text)]
+    after = client.get(f"/conversations/{cid}").json()
+    assert after["snapshot_id"] == before["snapshot_id"]
+    assert len(asyncio.run(repos.list_snapshots(cid))) == len(snapshots) == 1
