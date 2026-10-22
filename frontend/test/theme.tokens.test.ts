@@ -86,11 +86,11 @@ describe("theme.css は設計書 §3 の値を持つ", () => {
   });
 
   it("角丸トークンが 4/6/8/12/16px 段階を持つ", () => {
-    expect(css).toMatch(/--radius-xs:\s*4px/);
-    expect(css).toMatch(/--radius-sm:\s*6px/);
-    expect(css).toMatch(/--radius-md:\s*8px/);
-    expect(css).toMatch(/--radius-lg:\s*12px/);
-    expect(css).toMatch(/--radius-xl:\s*16px/);
+    expect(css).toMatch(/--radius-sm:\s*4px\s*;/);
+    expect(css).toMatch(/--radius-md:\s*6px\s*;/);
+    expect(css).toMatch(/--radius-lg:\s*8px\s*;/);
+    expect(css).toMatch(/--radius-xl:\s*12px\s*;/);
+    expect(css).toMatch(/--radius-2xl:\s*16px\s*;/);
   });
 
   it("余白トークンが 4px 基底スケールを持つ", () => {

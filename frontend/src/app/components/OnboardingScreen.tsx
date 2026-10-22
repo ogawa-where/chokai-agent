@@ -100,7 +100,7 @@ export function OnboardingScreen({
           type="button"
           onClick={() => void submit()}
           disabled={pending || selected.size === 0}
-          className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:opacity-30"
+          className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--muted-foreground)] disabled:opacity-100"
           style={{ fontSize: "15px" }}
         >
           {t("onboarding.start")}

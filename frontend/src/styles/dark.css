@@ -17,7 +17,7 @@
     --background: #15201A;
     --surface-soft: #1C2922;
     --card: #243329;
-    --surface-cream-strong: #2E3F32;
+    --surface-cream-strong: #34473A;
     --popover: #243329;
     --user-bubble: #243329;
     /* 濃色のボタンは反転（明るい面＋濃い字） */
@@ -44,7 +44,7 @@
     --warning: #D99A2B;
     --primary: #8FBF95;
     --primary-active: #A9D1AE;
-    --primary-disabled: #3B4A37;
+    --primary-disabled: #3A4D3E;
     --primary-foreground: #15201A;
 
     /* --- 補助面 --- */

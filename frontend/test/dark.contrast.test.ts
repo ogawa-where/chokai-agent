@@ -49,6 +49,7 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (s
   });
 
   const pairs: [string, string][] = [
+    ["--primary-active", "--surface-cream-strong"],
     ["--primary", "--background"],
     ["--primary", "--card"],
     ["--primary-foreground", "--primary"],
@@ -76,6 +77,10 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (s
     expect(t[fg]).toBeDefined();
     expect(t[bg]).toBeDefined();
     expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("無効な主ボタンの文字が 3:1 以上", () => {
+    expect(contrast(t["--muted-foreground"], t["--primary-disabled"])).toBeGreaterThanOrEqual(3);
   });
 
   it("主色は補助文字と区別でき、輪郭は背景に対して 3:1 以上", () => {

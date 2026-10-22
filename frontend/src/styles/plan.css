@@ -13,6 +13,7 @@
   color: var(--foreground);
   font: 600 12px/1.4 var(--font-sans);
   white-space: nowrap;
+  box-shadow: none;
 }
 .plan-map .route-label::before {
   display: none;
@@ -44,7 +45,6 @@
     width: 100%;
     min-width: 0;
     max-width: none;
-    border-left-width: 0;
   }
 
   .plan-title {
@@ -395,6 +395,7 @@
     align-items: center;
     justify-content: center;
     min-height: 44px;
+    min-width: 44px;
     padding: 0 10px;
     border-radius: 8px;
     border: 1px solid var(--border);
@@ -405,6 +406,7 @@
   }
   .route-button[aria-pressed="true"] {
     background: var(--surface-cream-strong);
+    border-color: var(--primary);
     font-weight: 500;
   }
   .route-button:disabled {
@@ -588,4 +590,15 @@
 .itinerary-reason {
   text-wrap: pretty;
   overflow-wrap: anywhere;
+}
+
+/* 詳細画面ではユーティリティの左罫線も外す。 */
+.saved-detail .plan-panel {
+  border-left-width: 0;
+}
+
+/* Leaflet のリンク色より優先して出典を補助文字色に揃える。 */
+.plan-map.leaflet-container .leaflet-control-attribution a,
+.plan-map .leaflet-container .leaflet-control-attribution a {
+  color: var(--muted-foreground);
 }

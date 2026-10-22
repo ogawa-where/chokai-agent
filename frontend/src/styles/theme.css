@@ -98,7 +98,7 @@
   --background: #15201A;
   --surface-soft: #1C2922;
   --card: #243329;
-  --surface-cream-strong: #2E3F32;
+  --surface-cream-strong: #34473A;
   --popover: #243329;
   --user-bubble: #243329;
   /* 濃色のボタンは反転（明るい面＋濃い字） */
@@ -125,7 +125,7 @@
   --warning: #D99A2B;
   --primary: #8FBF95;
   --primary-active: #A9D1AE;
-  --primary-disabled: #3B4A37;
+  --primary-disabled: #3A4D3E;
   --primary-foreground: #15201A;
 
   /* --- 補助面 --- */
@@ -213,10 +213,11 @@
 
   /* DESIGN.md rounded スケール（calc 由来の中間値ではなく実値で持つ） */
   --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
 
   /* DESIGN.md spacing スケール（基底 4px）。数値系ユーティリティとは併存する */
   --spacing-xxs: 4px;
@@ -242,10 +243,6 @@
     padding: 12px 20px;
     color: var(--foreground);
     outline: none;
-    transition: border-color 0.15s ease;
-  }
-  .input-pill:focus {
-    border-color: var(--primary);
   }
   .input-pill::placeholder {
     color: var(--muted-foreground);
@@ -285,14 +282,13 @@
   .composer-input::placeholder {
     color: var(--muted-foreground);
   }
-  /* composer 内の小さな円形ボタン（＋ / 送信）。44px の外側タップ目標を保ちつつ
-     見た目は 36px に収める。 */
+  /* composer の操作ボタンは 44px のタップ領域を確保する。 */
   .composer-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     border-radius: 8px;
     flex-shrink: 0;
   }
