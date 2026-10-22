@@ -43,6 +43,7 @@ const leaflet = vi.hoisted(() => {
     invalidateSize: () => {},
     remove: () => {},
     getZoom: () => 12,
+    getBoundsZoom: () => 12,
     // 1度 = 1000px（区間ラベルの出し入れを確かめる）
     latLngToContainerPoint: (ll: { lat: number; lng: number }) => ({ x: ll.lng * 1000, y: -ll.lat * 1000 }),
     on: (ev: string, fn: (e: unknown) => void) => {
