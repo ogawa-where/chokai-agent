@@ -200,9 +200,9 @@ function AppBody() {
         user={user}
         onLogout={() => void handleLogout()}
         onAuthError={handleAuthError}
-        onOpenPlans={() => {
+        onOpenPlans={(id?: number) => {
           plansPushedRef.current = true;
-          navigate("/my-plans");
+          navigate(id ? `/my-plans/${id}` : "/my-plans");
         }}
       />
     );

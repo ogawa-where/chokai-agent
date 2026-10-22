@@ -437,17 +437,10 @@ describe("ChatScreen: 「このプランを登録」", () => {
 describe("ChatScreen: 右上の「登録したプラン」とメニュー", () => {
   const USER = { login_id: "K7M2P9QX", display_name: "はるか" };
 
-  it("「登録したプラン」（44px 以上）が右の並びの先頭、押すと onOpenPlans", () => {
-    const onOpenPlans = vi.fn();
-    render(
-      <ChatScreen onSend={vi.fn()} user={USER} onLogout={vi.fn()} onOpenPlans={onOpenPlans} />,
-    );
-    const button = screen.getByRole("button", { name: "登録したプラン" });
-    expect(button).toHaveClass("min-h-[44px]");
-    const group = screen.getByTestId("chat-header-actions");
-    expect(group.querySelector("button")).toBe(button);
-    fireEvent.click(button);
-    expect(onOpenPlans).toHaveBeenCalledTimes(1);
+  it("登録したプランの旧ボタンをヘッダーから除きメニューを表示", () => {
+    render(<ChatScreen onSend={vi.fn()} user={USER} onOpenPlans={vi.fn()} />);
+    expect(within(screen.getByTestId("chat-header-actions")).queryByRole("button", { name: "登録したプラン" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("メニュー");
   });
 
   it("ID のボタンでメニューを開くと名前・ID・「ログアウト」、Escape で閉じる", () => {
@@ -671,6 +664,7 @@ describe("App: /my-plans", () => {
       vi.fn(async (url: string) => {
         if (url === "/auth/me") return json(200, ME);
         if (url === "/plans/saved") return json(200, LIST);
+        if (url === "/conversations") return json(200, []);
         const m = url.match(/^\/plans\/saved\/(\d+)$/);
         if (m) return json(200, { id: Number(m[1]), title: "t", saved_at: "x", payload: PAST });
         return json(404, { detail: "no conversation" });
@@ -690,10 +684,13 @@ describe("App: /my-plans", () => {
     appServer();
     render(<App />);
     const push = vi.spyOn(window.history, "pushState");
-    fireEvent.click(await screen.findByRole("button", { name: "登録したプラン" }));
-    expect(await screen.findAllByTestId("saved-row")).toHaveLength(3);
-    expect(window.location.pathname).toBe("/my-plans");
+    fireEvent.click(await screen.findByTestId("sidebar-menu"));
+    fireEvent.click((await screen.findAllByTestId("sidebar-saved-row"))[0]);
+    await screen.findByTestId("plan-panel");
+    expect(window.location.pathname).toBe(`/my-plans/${LIST[0].id}`);
     expect(push).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "一覧へ戻る" }));
+    await screen.findAllByTestId("saved-row");
     const replace = vi.spyOn(window.history, "replaceState");
     const back = vi.spyOn(window.history, "back").mockImplementation(() => browserBack("/"));
     fireEvent.click(screen.getByRole("button", { name: "チャットへ戻る" }));
