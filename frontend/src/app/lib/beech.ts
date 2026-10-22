@@ -16,6 +16,11 @@ export const DEFAULT_BEECH_PALETTE: BeechPalette = {
   trunkDark: "#756E5C", trunkLight: "#A59B83", crown: "#779276", crownHighlight: "#9AAE88",
   leaves: ["#3F6E46", "#D99A2B", "#B68B56"],
 };
+// 夜の森では幹と葉を明るくして背景から浮かせる。
+export const DARK_BEECH_PALETTE: BeechPalette = {
+  trunkDark: "#8C8470", trunkLight: "#B5AB93", crown: "#8AA98A", crownHighlight: "#A9BE9C",
+  leaves: ["#8FBF95", "#D99A2B", "#C9A06A"],
+};
 const TAU = Math.PI * 2;
 // thinking は漂い、searching は散開、organizing は整流、generating は少数、done は着地へ。
 const SETTINGS = {

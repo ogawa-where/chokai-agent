@@ -889,7 +889,7 @@ export function ChatScreen({
             disabled={!pending && (inputLocked || input.trim().length === 0)}
             aria-label={t(pending ? "chat.stop" : "chat.send")}
             data-testid={pending ? "chat-stop" : "chat-send"}
-            className="composer-button bg-primary text-primary-foreground disabled:opacity-30"
+            className="composer-button bg-primary text-primary-foreground disabled:opacity-50"
           >
             {pending ? <span aria-hidden>■</span> : <ArrowUp size={18} />}
           </button>
