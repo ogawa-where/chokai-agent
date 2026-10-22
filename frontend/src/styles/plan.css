@@ -161,7 +161,9 @@
     background: var(--level-caution-bg);
   }
   .slot-card .notice-check {
-    background: var(--notice-check-overlay);
+    background: var(--surface-cream-strong);
+    color: var(--foreground);
+    border-radius: 6px;
   }
   .level-tag {
     display: inline-block;
@@ -174,6 +176,12 @@
     margin-top: 1px;
     background: var(--level-check-tag-bg);
     color: var(--level-check-ink);
+  }
+  /* 確認バッジはカードと同じ暖色系のトークンに揃える。 */
+  .level-check {
+    background: var(--surface-cream-strong);
+    color: var(--foreground);
+    border-radius: 6px;
   }
   .level-stop {
     background: var(--level-stop-tag-bg);
