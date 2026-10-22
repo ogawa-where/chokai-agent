@@ -108,11 +108,13 @@
   .plan-map .leaflet-tile-pane {
     filter: brightness(0.78) contrast(1.05);
   }
-  .plan-map .leaflet-control-attribution {
+  .plan-map.leaflet-container .leaflet-control-attribution,
+  .plan-map .leaflet-container .leaflet-control-attribution {
     background: rgba(21, 32, 26, 0.8);
     color: #A7B3A2;
   }
-  .plan-map .leaflet-control-attribution a {
+  .plan-map.leaflet-container .leaflet-control-attribution a,
+  .plan-map .leaflet-container .leaflet-control-attribution a {
     color: inherit;
   }
 }

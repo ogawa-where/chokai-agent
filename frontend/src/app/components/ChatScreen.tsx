@@ -1328,7 +1328,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute bottom-[calc(100%+12px)] right-4 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-primary shadow-none max-lg:group-focus-within/composer:hidden"
+                  className="absolute bottom-[calc(100%+12px)] right-4 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-primary shadow-none max-lg:group-focus-within/composer:hidden"
                 >
                   <ArrowDown size={18} />
                 </button>
