@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -1133,3 +1133,79 @@ async def test_prepare_turn_consumes_early_cancel(repos):
     assert await repos.list_messages(conv.id) == []
     assert not conversations._cancelled_turns
     assert await conversations.cancel_client_turn(repos, user, CLIENT_TURN_ID) == (False, False)
+
+
+# --- GET /conversations ---------------------------------------------------------
+
+
+def test_list_conversations_orders_by_last_at_and_hides_empty_and_others(client, repos):
+    user = _register(client)
+
+    async def seed():
+        owner = await repos.get_user_by_login(user["login_id"])
+        first = await repos.create_conversation(owner.id, "最初の相談")
+        second = await repos.create_conversation(owner.id, "次の相談")
+        await repos.create_conversation(owner.id, "空の相談")
+        other = await _user(repos, "別の利用者")
+        foreign = await repos.create_conversation(other.id, "他人の相談")
+        for conv in (first, second, foreign):
+            await repos.add_message(conv.id, "user", "相談", {})
+        await repos.add_snapshot(first.id, {"status": "ok"}, {}, None, "chat", None)
+        # 最新 snapshot が need_date でも、過去に ok があればプランあり。
+        await repos.add_snapshot(first.id, {"status": "need_date"}, {}, None, "chat", None)
+        await repos.touch_conversation(first.id, T0)
+        await repos.touch_conversation(second.id, T0 + timedelta(days=1))
+        return first, second
+
+    first, second = asyncio.run(seed())
+    response = client.get("/conversations")
+    assert response.status_code == 200
+    rows = response.json()
+    assert [row["id"] for row in rows] == [second.id, first.id]
+    assert rows[0]["has_plan"] is False
+    assert rows[1]["has_plan"] is True
+    assert set(rows[1]) == {"id", "title", "started_at", "last_at", "has_plan"}
+    assert rows[1]["title"] == first.title
+    assert datetime.fromisoformat(rows[1]["started_at"]) == first.started_at
+    assert datetime.fromisoformat(rows[1]["last_at"]) == T0
+
+
+def test_list_conversations_need_date_snapshot_is_not_a_plan(client, repos):
+    user = _register(client)
+
+    async def seed():
+        owner = await repos.get_user_by_login(user["login_id"])
+        conv = await repos.create_conversation(owner.id, "日付待ち")
+        await repos.add_message(conv.id, "user", "相談", {})
+        await repos.add_snapshot(conv.id, {"status": "need_date"}, {}, None, "chat", None)
+        return conv
+
+    conv = asyncio.run(seed())
+    response = client.get("/conversations")
+    assert response.status_code == 200
+    assert [(row["id"], row["has_plan"]) for row in response.json()] == [(conv.id, False)]
+
+
+def test_list_conversations_requires_login(client):
+    assert client.get("/conversations").status_code == 401
+
+
+def test_list_conversations_limit_50(client, repos):
+    user = _register(client)
+    assert client.get("/conversations").json() == []
+
+    async def seed():
+        owner = await repos.get_user_by_login(user["login_id"])
+        ids = []
+        for _ in range(51):
+            conv = await repos.create_conversation(owner.id, "相談")
+            await repos.add_message(conv.id, "user", "相談", {})
+            await repos.touch_conversation(conv.id, T0)
+            ids.append(conv.id)
+        return ids
+
+    ids = asyncio.run(seed())
+    response = client.get("/conversations")
+    assert response.status_code == 200
+    # 同じ last_at は id 降順。
+    assert [row["id"] for row in response.json()] == list(reversed(ids))[:50]

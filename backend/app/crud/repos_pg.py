@@ -27,6 +27,7 @@ from app.crud.models import (
     User,
 )
 from app.crud.repos import (
+    ConversationItemRow,
     ConversationRow,
     EventRow,
     MessageRow,
@@ -162,6 +163,23 @@ class PgRepos:
     async def list_conversations(self, user_id: int) -> list[ConversationRow]:
         stmt = select(_convs).where(_convs.c.user_id == user_id).order_by(_convs.c.id)
         return await self._all(stmt, ConversationRow)
+
+    async def list_conversation_items(self, user_id: int, limit: int = 50) -> list[ConversationItemRow]:
+        has_messages = select(_messages.c.id).where(
+            _messages.c.conversation_id == _convs.c.id
+        ).exists()
+        has_plan = select(_snapshots.c.id).where(
+            _snapshots.c.conversation_id == _convs.c.id,
+            _snapshots.c.payload["status"].as_string() == "ok",
+        ).exists()
+        stmt = (
+            select(_convs.c.id, _convs.c.title, _convs.c.started_at, _convs.c.last_at,
+                   has_plan.label("has_plan"))
+            .where(_convs.c.user_id == user_id, has_messages)
+            .order_by(_convs.c.last_at.desc(), _convs.c.id.desc())
+            .limit(limit)
+        )
+        return await self._all(stmt, ConversationItemRow)
 
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
         await self._update_existing(

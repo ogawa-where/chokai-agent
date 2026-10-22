@@ -10,6 +10,7 @@ import dataclasses
 from datetime import datetime, timezone
 
 from app.crud.repos import (
+    ConversationItemRow,
     ConversationRow,
     EventRow,
     MessageRow,
@@ -109,6 +110,21 @@ class MemoryRepos:
     async def latest_conversation(self, user_id: int) -> ConversationRow | None:
         mine = await self.list_conversations(user_id)
         return max(mine, key=lambda c: (c.last_at, c.id), default=None)
+
+    async def list_conversation_items(self, user_id: int, limit: int = 50) -> list[ConversationItemRow]:
+        with_messages = {m.conversation_id for m in self._messages.values()}
+        with_plans = {
+            s.conversation_id for s in self._snapshots.values()
+            if s.payload.get("status") == "ok"
+        }
+        rows = sorted(
+            (c for c in self._convs.values() if c.user_id == user_id and c.id in with_messages),
+            key=lambda c: (c.last_at, c.id), reverse=True,
+        )
+        return [
+            ConversationItemRow(c.id, c.title, c.started_at, c.last_at, c.id in with_plans)
+            for c in rows[:limit]
+        ]
 
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
         self._convs[conversation_id] = dataclasses.replace(

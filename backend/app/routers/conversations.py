@@ -1,5 +1,6 @@
 """会話の作成・読み出し（routers層。設計書 2026-10-17 §4.3）。ログイン必須、他人の会話は 404。
 
+GET  /conversations          発話のある会話の一覧（最大50件）
 POST /conversations          新しい会話（「新しい相談」）
 GET  /conversations/latest   最新の会話（無ければ 404）。ログインしたときはこれを続ける
 GET  /conversations/{id}     会話・messages・最新 snapshot の payload と id
@@ -12,7 +13,7 @@ from app.core.startup import get_repos
 from app.routers._deps import current_user
 from app.schemas.conversations import (
     CancelByClientTurnRequest, CancelRequest, CancelResponse,
-    ConversationDetail, ConversationOut, MessageOut,
+    ConversationDetail, ConversationItem, ConversationOut, MessageOut,
 )
 from app.usecases import accounts, conversations
 
@@ -45,6 +46,11 @@ async def _load(user: accounts.UserRow, conversation_id: int) -> ConversationDet
 @router.post("", response_model=ConversationDetail)
 async def create(user: accounts.UserRow = Depends(current_user)) -> ConversationDetail:
     return _detail(await conversations.create_conversation(get_repos(), user))
+
+
+@router.get("", response_model=list[ConversationItem])
+async def list_items(user: accounts.UserRow = Depends(current_user)) -> list[conversations.ConversationItemRow]:
+    return await conversations.list_conversation_items(get_repos(), user)
 
 
 @router.get("/latest", response_model=ConversationDetail)
