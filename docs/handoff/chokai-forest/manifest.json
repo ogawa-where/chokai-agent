@@ -1,0 +1,9 @@
+{
+  "name": "chokai-forest-thinking-animation-handoff",
+  "version": "1.0.0",
+  "language": "ja",
+  "purpose": "Chat thinking animation handoff from design to Codex and Claude Code",
+  "framework": "agnostic",
+  "entrypoint": "README.md",
+  "preview": "demo/index.html"
+}
