@@ -158,6 +158,10 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         conv = await repos.create_conversation(user.id, text[:TITLE_MAX_CHARS])
     else:
         conv = await get_own_conversation(repos, user, conversation_id)
+        # 「新しい相談」で先に作った会話も、最初の利用者の発話を題にする。
+        if not any(row.role == "user" for row in await repos.list_messages(conv.id)):
+            await repos.set_conversation_title(conv.id, text[:TITLE_MAX_CHARS])
+            conv = await get_own_conversation(repos, user, conv.id)
     meta = {"client_turn_id": client_turn_id} if client_turn_id is not None else {}
     msg = await repos.add_message(conv.id, "user", text, meta)
     if client_turn_id is not None:

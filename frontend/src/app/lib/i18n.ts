@@ -223,11 +223,11 @@ const DICT = {
     ja: "検索の上限に達したため、ここまでに確認できた範囲で回答しています。",
     en: "The search limit was reached, so this answer covers only what could be checked so far.",
   },
+  "side.load_failed": { ja: "一覧を読み込めませんでした", en: "Couldn't load the lists" },
   "chat.load_failed": { ja: "前回の会話を読み込めませんでした", en: "Couldn't load your last conversation" },
   "chat.reload": { ja: "再読み込み", en: "Reload" },
   "chat.open_plan": { ja: "プランを開く", en: "Open plan" },
   "chat.show_plan": { ja: "プランを表示", en: "Show plan" },
-  "chat.my_plans": { ja: "登録したプラン", en: "Saved plans" },
   "side.new": { ja: "＋ 新しい相談", en: "+ New conversation" },
   "side.saved": { ja: "登録したプラン", en: "Saved plans" },
   "side.past": { ja: "これまでの相談", en: "Past conversations" },
@@ -368,7 +368,7 @@ const DICT = {
   "plan.already_saved": { ja: "登録済みです", en: "Already saved" },
   "plan.saved_where": {
     ja: "（右上の「マイプラン」で見られます）",
-    en: "(see \"My plans\" at the top right)",
+    en: "(see \"Saved plans\" at the top right)",
   },
   "plan.save": { ja: "このプランを登録", en: "Save this plan" },
   "plan.save_failed": {
@@ -386,7 +386,7 @@ const DICT = {
   },
   "plan.updating": { ja: "更新中", en: "Updating" },
   "plan.close": { ja: "プランを閉じる", en: "Close plan" },
-  "plan.back_to_chat": { ja: "会話に戻る", en: "Back to conversation" },
+  "plan.back_to_chat": { ja: "会話に戻る", en: "Back to chat" },
   "plan.view": { ja: "表示の切り替え", en: "View" },
   "plan.tab_list": { ja: "行程", en: "Itinerary" },
   "plan.tab_map": { ja: "地図", en: "Map" },
@@ -458,8 +458,8 @@ const DICT = {
 
   // --- マイプラン ---
   "saved.gone": { ja: "このプランは削除されています", en: "This plan has been deleted" },
-  "saved.back_to_chat": { ja: "チャットへ戻る", en: "Back to conversation" },
-  "saved.title": { ja: "マイプラン", en: "My plans" },
+  "saved.back_to_chat": { ja: "チャットへ戻る", en: "Back to chat" },
+  "saved.title": { ja: "登録したプラン", en: "Saved plans" },
   "saved.empty": { ja: "登録したプランはまだありません", en: "No saved plans yet" },
   "saved.at": { ja: "{at} に登録", en: "Saved {at}" },
   "saved.confirm": { ja: "このプランを削除しますか？", en: "Delete this plan?" },

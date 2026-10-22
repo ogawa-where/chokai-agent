@@ -1082,6 +1082,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     """引数を照合して状態に当て、計画エンジンで組む。結果は turn.payloads に積む。
 
     表示中のプランがあるとき（設計書 2026-10-17 §5.3）:
+    - ask_only が真で表示中のプランが ok → 条件・嗜好を更新せず、質問として表示中のプランを返す。
     - 日付の変更（date_text が別の日。「やっぱり明日にする」）→ 条件の変更として組み直す（日が変われば固定を
       外す：preferences の visit_date。変化の1行「日付を…にしました。固定を外しました」）。
     - 新しい相談（「別の日のプランも作って」：wants_another_plan の追加の合図）→ 組み直さず、表示中のプランの
