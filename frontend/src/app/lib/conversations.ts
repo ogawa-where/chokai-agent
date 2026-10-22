@@ -87,7 +87,12 @@ export async function getConversation(id: number): Promise<ConversationDetail> {
   return (await call("GET", `/conversations/${id}`, false)) as ConversationDetail;
 }
 
+/** GET /conversations/{id}。他人の会話・無い id は 404 → null。 */
+export function getConversationOrNull(id: number): Promise<ConversationDetail | null> {
+  return call("GET", `/conversations/${id}`, true);
+}
+
 /** GET /conversations。発話のある会話を更新日時の新しい順に最大50件。 */
 export async function listConversations(): Promise<ConversationItem[]> {
-  return (await call<ConversationItem[]>("GET", "/conversations", false))!;
+  return (await call<ConversationItem[]>("GET", "/conversations", false)) as ConversationItem[];
 }

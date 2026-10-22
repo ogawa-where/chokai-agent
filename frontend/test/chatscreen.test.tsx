@@ -610,6 +610,21 @@ describe("会話の復元", () => {
     expect(loadLatest).toHaveBeenCalledTimes(1);
   });
 
+  it("falls back to latest when the default initial loader receives HTTP 404", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("", { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const loadLatest = vi.fn().mockResolvedValue(detail());
+    const onConversation = vi.fn();
+    render(<ChatScreen onSend={vi.fn()} initialConversationId={7} loadLatest={loadLatest} onConversation={onConversation} />);
+
+    await waitFor(() => expect(onConversation).toHaveBeenCalledWith(detail().conversation.id));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/conversations\/7$/), {
+      method: "GET", credentials: "include",
+    });
+    expect(loadLatest).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("chat-message-user")).toHaveTextContent(detail().messages[0].content);
+  });
+
   it("起動時に最新の会話を読み、発話・応答・プランの更新の1行を並べ直す", async () => {
     const loadLatest = vi.fn().mockResolvedValue(detail());
     const onConversation = vi.fn();

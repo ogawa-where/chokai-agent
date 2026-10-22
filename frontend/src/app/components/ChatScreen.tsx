@@ -51,6 +51,7 @@ import {
   createConversation,
   getLatestConversation,
   getConversation,
+  getConversationOrNull,
   isPlanNote,
   type ConversationDetail,
 } from "../lib/conversations";
@@ -101,7 +102,9 @@ interface ChatScreenProps {
   postPlan?: PostPlanFn;
   /** 起動時に最新の会話を読む。テストで差し替える。既定は lib/conversations.ts。 */
   loadLatest?: () => Promise<ConversationDetail | null>;
+  /** 起動時に復元する会話の id。無ければ最新の会話を読む。 */
   initialConversationId?: number | null;
+  /** id で会話を読む。404 は null。既定は getConversationOrNull。テストで差し替える。 */
   loadConversation?: (id: number) => Promise<ConversationDetail | null>;
   /** 今の会話の id が決まった（復元した・サーバが作った）ことを親へ知らせる。 */
   onConversation?: (conversationId: number) => void;
@@ -144,7 +147,7 @@ export function ChatScreen({
   postPlan,
   loadLatest = getLatestConversation,
   initialConversationId,
-  loadConversation = getConversation,
+  loadConversation = getConversationOrNull,
   onConversation,
   user,
   onLogout,
