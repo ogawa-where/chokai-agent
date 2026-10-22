@@ -1,3 +1,4 @@
+// 森と湧水：ヘッダ・状態・入力を罫と面で区別し、送信だけ苔色で塗る。
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
@@ -867,7 +868,7 @@ export function ChatScreen({
           disabled={!pending && (inputLocked || input.trim().length === 0)}
           aria-label={t(pending ? "chat.stop" : "chat.send")}
           data-testid={pending ? "chat-stop" : "chat-send"}
-          className="composer-button bg-surface-dark text-on-dark disabled:opacity-30"
+          className="composer-button bg-primary text-primary-foreground disabled:opacity-30"
         >
           {pending ? <span aria-hidden>■</span> : <ArrowUp size={18} />}
         </button>
@@ -896,7 +897,7 @@ export function ChatScreen({
           key={s}
           onClick={() => void submit(s)}
           disabled={inputLocked}
-          className="rounded-full border border-border bg-card text-foreground px-4 py-3 disabled:opacity-60"
+          className="rounded-lg border border-border bg-card text-foreground px-4 py-3 disabled:opacity-60"
           style={{ fontSize: "14px" }}
         >
           {s}
@@ -917,7 +918,7 @@ export function ChatScreen({
           setLoadState("loading");
           setLoadEpoch((n) => n + 1);
         }}
-        className="rounded-full border border-border bg-card text-foreground px-4 py-2"
+        className="rounded-lg border border-border bg-card text-foreground px-4 py-2"
         style={{ fontSize: "14px" }}
       >
         {t("chat.reload")}
@@ -1043,7 +1044,7 @@ export function ChatScreen({
         {plan.status === "ok" && (
           <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction}
             extra={
-              <button type="button" className="plan-chip max-w-full whitespace-normal"
+              <button type="button" className="plan-chip plan-chip--ask max-w-full whitespace-normal"
                 data-testid="ask-only-chip" aria-pressed={askOnly} disabled={busy}
                 onClick={() => setAskOnly((value) => !value)}>
                 {t("chat.ask_only")}
@@ -1109,15 +1110,15 @@ export function ChatScreen({
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
       {desktop && sidebar}
       {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
-        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[78%] overflow-hidden bg-card shadow-xl [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
+        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[78%] overflow-hidden bg-card border-r border-border [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
       </div>}
       <div
         className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
-        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background/95 backdrop-blur">
+        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background border-b border-border">
           {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] text-xl">≡</button>}
-          <span className="flex-1 min-w-0 truncate text-foreground text-center" style={{ fontSize: "14px" }}>
+          <span className="flex-1 min-w-0 truncate text-foreground text-center font-[family-name:var(--font-serif)]" style={{ fontSize: "14px" }}>
             {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div
@@ -1305,7 +1306,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md"
+                  className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground"
                 >
                   <ArrowDown size={18} />
                 </button>
@@ -1320,8 +1321,8 @@ export function ChatScreen({
                   </p>
                 )}
                 {planReady && (
-                  <div data-testid="chat-state" className="flex items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
-                    <span className="min-w-0 flex-1">{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
+                  <div data-testid="chat-state" className="chat-state flex items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
+                    <span className="min-w-0 flex-1"><span className="inline-block size-1.5 rounded-full bg-[var(--accent-amber)] text-[0px] align-middle">{t(askOnly ? "chat.state_ask" : "chat.state_plan").slice(0, 1)}</span>{t(askOnly ? "chat.state_ask" : "chat.state_plan").slice(1)}</span>
                     {askOnly && (
                       <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline"
                         onClick={() => setAskOnly(false)}>{t("chat.cancel")}</button>
@@ -1421,7 +1422,7 @@ function UserMenu({
       {open && (
         <div
           id={menuId}
-          className="absolute right-0 top-full mt-1 w-56 rounded-xl border border-border bg-background p-3 shadow-lg"
+          className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-border bg-background p-3"
           data-testid="chat-user-menu-panel"
         >
           <div className="flex flex-col gap-0.5 text-muted-foreground" data-testid="chat-user">
@@ -1486,7 +1487,7 @@ function UserMenu({
                 setOpen(false);
                 onLogout();
               }}
-              className="mt-2 min-h-[44px] w-full rounded-full border border-border text-foreground"
+              className="mt-2 min-h-[44px] w-full rounded-lg border border-border text-foreground"
               style={{ fontSize: "13px" }}
             >
               {t("chat.logout")}
