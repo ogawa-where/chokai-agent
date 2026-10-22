@@ -81,7 +81,7 @@ export function Calendar({
               disabled={disabled}
               aria-pressed={date === value}
               onClick={() => onSelect(date)}
-              className={`min-h-11 rounded-lg disabled:opacity-30 ${date === value ? "bg-surface-dark text-on-dark" : "hover:bg-muted"}`}
+              className={`min-h-11 rounded-lg disabled:opacity-30 ${date === value ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
             >
               {i + 1}
             </button>

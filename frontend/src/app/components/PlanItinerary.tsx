@@ -1,3 +1,4 @@
+// 森と湧水：全行の左帯を時間帯で色分けし、画像の角丸は6pxに揃える。
 import { activityImage, useImageManifest } from "../lib/images";
 import { useState } from "react";
 import { useLang } from "../lib/i18n";
@@ -46,7 +47,7 @@ export function PlanItinerary({
     <>
       <div className="flex flex-col gap-2">
         {showHeading && (
-          <h3 className="font-semibold">
+          <h3 className="font-[family-name:var(--font-serif)]">
             {dateLabel(plan) ?? t("plan.title")} {plan.area?.name}
           </h3>
         )}
@@ -101,6 +102,7 @@ export function PlanItinerary({
                     className={`${activity ? "slot-card" : "py-3 text-muted-foreground text-sm"} ${activeNo === s.no ? "is-active" : ""}`}
                     data-testid="plan-slot-card"
                     data-no={s.no}
+                    data-slot={s.slot}
                   >
                     {activity ? (
                       <button
@@ -120,7 +122,7 @@ export function PlanItinerary({
                             width={64}
                             height={48}
                             loading="lazy"
-                            className="float-right ml-2 rounded-lg object-cover"
+                            className="float-right ml-2 rounded-[6px] object-cover"
                           />
                         )}
                         <span className="block overflow-hidden">

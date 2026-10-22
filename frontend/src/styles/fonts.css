@@ -1,8 +1,5 @@
 /**
- * 書体（Requirements 1.2 / DESIGN.md Typography）。
- * 見出し = セリフ: Cormorant Garamond（Copernicus/Tiempos の代替。DESIGN.md の
- *   "Note on Font Substitutes" が指定）＋ 日本語は Noto Serif JP。
- * 本文・ラベル = ヒューマニストサンス: Inter（StyreneB の代替）＋ 日本語は Noto Sans JP。
- * 表示サイズは weight 400 を使うため、セリフは 400/500/600 のみ読み込む。
+ * 「森と湧水」の字体（計画17 設計書 §4）。
+ * 本文・ラベルは BIZ UDPGothic（400/700）、見出しは Noto Serif JP（500/600）。
  */
-@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Noto+Serif+JP:wght@400;500;600&family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Serif+JP:wght@500;600&display=swap");

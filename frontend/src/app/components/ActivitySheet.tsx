@@ -254,7 +254,7 @@ function ActivityDetails({
                 <button
                   key={r.reason}
                   type="button"
-                  className="plan-chip is-small"
+                  className="min-h-11 rounded-lg border border-destructive bg-card px-3 py-1 text-xs text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
                   disabled={disabled}
                   onClick={() => {
                     setRemoving(false);

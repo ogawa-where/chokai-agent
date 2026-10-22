@@ -199,3 +199,17 @@ describe("嗜好に結びついた理由", () => {
     }
   });
 });
+
+// 森と湧水：活動・昼食とも時間帯の帯を表示する。
+it("各行に午前・昼・午後の時間帯を付ける", () => {
+  render(<PlanItinerary plan={plan} onAction={vi.fn()} />);
+  const rows = screen.getAllByTestId("plan-slot-card");
+  expect(rows).toHaveLength(plan.slots.length);
+  for (const row of rows) {
+    const slot = plan.slots.find((s) => String(s.no) === row.dataset.no)!;
+    expect(row).toHaveAttribute("data-slot", slot.slot);
+  }
+  expect(new Set(rows.map((row) => row.dataset.slot))).toEqual(
+    new Set(["morning", "lunch", "afternoon"]),
+  );
+});

@@ -1,3 +1,7 @@
+import { BeechThinking } from "./BeechThinking";
+import { statusFromTool, type BeechPalette, type BeechStatus } from "../lib/beech";
+
+// 森と湧水：ヘッダ・状態・入力を罫と面で区別し、送信だけ苔色で塗る。
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
@@ -72,6 +76,12 @@ import {
 } from "./PlanPanel";
 import { ToolTrace, type ToolTraceEntry } from "./ToolTrace";
 
+
+// 設計書 §9 に従い、この Canvas パレットに限り色の hex 直書きを許可する。
+const BEECH_PALETTE: BeechPalette = {
+  trunkDark: "#756E5C", trunkLight: "#A59B83", crown: "#779276", crownHighlight: "#9AAE88",
+  leaves: ["#3F6E46", "#D99A2B", "#B68B56"],
+};
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -191,6 +201,7 @@ export function ChatScreen({
   const [askOnly, setAskOnly] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
+  const [thinkingStatus, setThinkingStatus] = useState<BeechStatus>("thinking");
   const busy = pending || planner.busy;
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
@@ -362,6 +373,7 @@ export function ChatScreen({
     turnRef.current = { text: raw, clientTurnId, user: userMessage, conversationId, messageId: null, serverDone: false };
     setMessages((m) => [...m, userMessage]);
     setInput("");
+    setThinkingStatus("thinking");
     setPending(true);
     setStreamingText(null);
     setToolTrace([]);
@@ -377,6 +389,7 @@ export function ChatScreen({
     let pendingPlanStatus: ToolTraceEntry["planStatus"];
     const controller = new AbortController();
     abortRef.current = controller;
+    const isCurrentTurn = () => !controller.signal.aborted && turnRef.current?.clientTurnId === clientTurnId;
     try {
       const done = await onSend(
         text,
@@ -385,19 +398,21 @@ export function ChatScreen({
           ...(askOnly ? { askOnly: true } : {}),
           signal: controller.signal,
           onTurn: ({ user_message_id }) => {
-            if (!controller.signal.aborted && turnRef.current) turnRef.current.messageId = user_message_id;
+            if (isCurrentTurn() && turnRef.current) turnRef.current.messageId = user_message_id;
           },
           onDone: () => {
-            if (!controller.signal.aborted && turnRef.current) turnRef.current.serverDone = true;
+            if (!isCurrentTurn()) return;
+            setThinkingStatus("done");
+            if (turnRef.current) turnRef.current.serverDone = true;
           },
           onConversation: (id) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             if (turnRef.current) turnRef.current.conversationId = id;
             setConversationId(id);
             onConversation?.(id);
           },
           onPlan: (payload) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             const decisions = payload.status === "ok" ? payload.decisions : undefined;
             const planEntry = [...toolTraceRef.current].reverse().find((entry) => entry.tool === "plan_day");
             if (planEntry) {
@@ -415,8 +430,9 @@ export function ChatScreen({
             setPanelOpen(true);
           },
           onToken: (token) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             if (replacedRef.current !== null) return;
+            setThinkingStatus("generating");
             if (toolTraceRef.current.length > 0 && !toolTraceRef.current.some((entry) => entry.tool === "_compose")) {
               toolTraceRef.current = [...toolTraceRef.current, { id: "compose", tool: "_compose", label: "", status: "running" }];
               setToolTrace(toolTraceRef.current);
@@ -427,7 +443,7 @@ export function ChatScreen({
             ensureTypewriter();
           },
           onAnswerReplace: ({ text: replaced, reasons }) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             // 注意の書き足し・重複の除去・プランの更新だけなら「直しました」は出さない（表現を直していない）
             const rs = reasons ?? [];
             revisedNoteRef.current = rs.length === 0 || rs.some((r) => !NOTE_SILENT_REASONS.has(r));
@@ -439,7 +455,8 @@ export function ChatScreen({
             setStreamingText(replaced);
           },
           onToolStart: (payload) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
+            setThinkingStatus(statusFromTool(payload.tool));
             // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので
             // 対応付けは id（= run_id）で行う（04編 §4.5-2）。
             // 前置きの本文のあとにまたツールを呼んだら、「まとめています」の行はいったん外し、
@@ -461,7 +478,7 @@ export function ChatScreen({
             setToolTrace(toolTraceRef.current);
           },
           onToolEnd: (payload) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             if (
               payload.tool === "plan_day" &&
               (pendingDecisions || pendingPlanStatus) &&
@@ -485,8 +502,9 @@ export function ChatScreen({
       ).finally(() => {
         if (mountedRef.current && !controller.signal.aborted) setAskOnly(false);
       });
-      if (controller.signal.aborted) return;
+      if (!isCurrentTurn()) return;
       if (turnRef.current) turnRef.current.serverDone = true;
+      setThinkingStatus("done");
       finalizingRef.current = true;
       // 吐き切りを待ってから確定バブルへ差し替える。これが無いと done の瞬間に
       // 未表示分が飛ぶ。
@@ -522,6 +540,8 @@ export function ChatScreen({
       ]);
     } catch (e) {
       if (!mountedRef.current || controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
+      if (!isCurrentTurn()) return;
+      setThinkingStatus("done");
       if (e instanceof AuthError) {
         // セッション切れ。失敗の吹き出しは出さず、App がログイン画面へ戻す。
         setStreamingText(null);
@@ -560,6 +580,7 @@ export function ChatScreen({
     const controller = abortRef.current;
     const turn = turnRef.current;
     if (!controller || !turn) return;
+    setThinkingStatus("done");
     setAskOnly(false);
     if (turn.serverDone) {
       // Finish the animation; submit owns final bubble creation and cleanup.
@@ -838,41 +859,49 @@ export function ChatScreen({
   // 送信中か、最新の会話を読み終えていない間は入力できない。
   const inputLocked = busy || loadState !== "ready";
 
+  // 鳥海山の稜線は、発話もプランも無い入力欄の上だけに一本描く。
   const composerBox = (
-    <div className="composer">
-      <textarea
-        ref={inputRef}
-        rows={1}
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" || e.shiftKey) return;
-          // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
-          // かな（「まるいけ」等）がそのまま飛ぶ。
-          if (e.nativeEvent.isComposing) return;
-          e.preventDefault();
-          void submit(input);
-        }}
-        disabled={inputLocked}
-        placeholder={t(askOnly ? "chat.ask_placeholder" : "chat.placeholder")}
-        aria-label={t("chat.placeholder")}
-        data-testid="chat-input"
-        className="composer-input disabled:opacity-60"
-        style={{ fontSize: "15px", lineHeight: 1.6 }}
-      />
-      <div className="flex items-center gap-2 pt-1.5">
-        <span className="flex-1" />
-        <button
-          onClick={() => pending ? stop() : void submit(input)}
-          disabled={!pending && (inputLocked || input.trim().length === 0)}
-          aria-label={t(pending ? "chat.stop" : "chat.send")}
-          data-testid={pending ? "chat-stop" : "chat-send"}
-          className="composer-button bg-surface-dark text-on-dark disabled:opacity-30"
-        >
-          {pending ? <span aria-hidden>■</span> : <ArrowUp size={18} />}
-        </button>
+    <>
+      {empty && plan === null && (
+        <svg data-testid="empty-ridge" aria-hidden="true" viewBox="0 0 300 34" className="empty-ridge" fill="none">
+          <path d="M1 31 L35 29 L60 26 L82 23 L103 18 L121 15 L138 8 L148 10 L158 3 L166 7 L175 6 L188 15 L207 19 L227 24 L251 27 L278 29 L299 31" stroke="var(--primary)" strokeWidth="1.2" />
+        </svg>
+      )}
+      <div className="composer">
+        <textarea
+          ref={inputRef}
+          rows={1}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.shiftKey) return;
+            // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
+            // かな（「まるいけ」等）がそのまま飛ぶ。
+            if (e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            void submit(input);
+          }}
+          disabled={inputLocked}
+          placeholder={t(askOnly ? "chat.ask_placeholder" : "chat.placeholder")}
+          aria-label={t("chat.placeholder")}
+          data-testid="chat-input"
+          className="composer-input disabled:opacity-60"
+          style={{ fontSize: "15px", lineHeight: 1.6 }}
+        />
+        <div className="flex items-center gap-2 pt-1.5">
+          <span className="flex-1" />
+          <button
+            onClick={() => pending ? stop() : void submit(input)}
+            disabled={!pending && (inputLocked || input.trim().length === 0)}
+            aria-label={t(pending ? "chat.stop" : "chat.send")}
+            data-testid={pending ? "chat-stop" : "chat-send"}
+            className="composer-button bg-primary text-primary-foreground disabled:opacity-30"
+          >
+            {pending ? <span aria-hidden>■</span> : <ArrowUp size={18} />}
+          </button>
+        </div>
       </div>
-    </div>
+    </>
   );
 
   const greetingBlock = (
@@ -896,7 +925,7 @@ export function ChatScreen({
           key={s}
           onClick={() => void submit(s)}
           disabled={inputLocked}
-          className="rounded-full border border-border bg-card text-foreground px-4 py-3 disabled:opacity-60"
+          className="rounded-lg border border-border bg-card text-foreground px-4 py-3 disabled:opacity-60"
           style={{ fontSize: "14px" }}
         >
           {s}
@@ -917,7 +946,7 @@ export function ChatScreen({
           setLoadState("loading");
           setLoadEpoch((n) => n + 1);
         }}
-        className="rounded-full border border-border bg-card text-foreground px-4 py-2"
+        className="rounded-lg border border-border bg-card text-foreground px-4 py-2"
         style={{ fontSize: "14px" }}
       >
         {t("chat.reload")}
@@ -1043,7 +1072,7 @@ export function ChatScreen({
         {plan.status === "ok" && (
           <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction}
             extra={
-              <button type="button" className="plan-chip max-w-full whitespace-normal"
+              <button type="button" className="plan-chip plan-chip--ask max-w-full whitespace-normal"
                 data-testid="ask-only-chip" aria-pressed={askOnly} disabled={busy}
                 onClick={() => setAskOnly((value) => !value)}>
                 {t("chat.ask_only")}
@@ -1109,15 +1138,15 @@ export function ChatScreen({
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
       {desktop && sidebar}
       {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
-        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[78%] overflow-hidden bg-card shadow-xl [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
+        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[78%] overflow-hidden bg-card border-r border-border [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
       </div>}
       <div
         className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
-        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background/95 backdrop-blur">
+        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background border-b border-border">
           {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] text-xl">≡</button>}
-          <span className="flex-1 min-w-0 truncate text-foreground text-center" style={{ fontSize: "14px" }}>
+          <span className="flex-1 min-w-0 truncate text-foreground text-center font-[family-name:var(--font-serif)]" style={{ fontSize: "14px" }}>
             {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div
@@ -1255,11 +1284,11 @@ export function ChatScreen({
                   {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}
                   {pending && streamingText === null && (
                     <div
-                      className="bubble-assistant flex items-center gap-2 text-muted-foreground"
+                      className="bubble-assistant flex items-center gap-[10px] overflow-hidden text-muted-foreground"
                       style={{ fontSize: "14px" }}
                       data-testid="chat-thinking"
                     >
-                      <ThinkingDots />
+                      <BeechThinking status={thinkingStatus} size={desktop ? "md" : "sm"} palette={BEECH_PALETTE} />
                       {t("chat.thinking")}
                     </div>
                   )}
@@ -1305,7 +1334,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md"
+                  className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground"
                 >
                   <ArrowDown size={18} />
                 </button>
@@ -1320,8 +1349,8 @@ export function ChatScreen({
                   </p>
                 )}
                 {planReady && (
-                  <div data-testid="chat-state" className="flex items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
-                    <span className="min-w-0 flex-1">{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
+                  <div data-testid="chat-state" className="chat-state flex items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
+                    <span className="min-w-0 flex-1 inline-flex items-center gap-1"><span aria-hidden="true" className="chat-state-dot" />{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
                     {askOnly && (
                       <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline"
                         onClick={() => setAskOnly(false)}>{t("chat.cancel")}</button>
@@ -1421,7 +1450,7 @@ function UserMenu({
       {open && (
         <div
           id={menuId}
-          className="absolute right-0 top-full mt-1 w-56 rounded-xl border border-border bg-background p-3 shadow-lg"
+          className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-border bg-background p-3"
           data-testid="chat-user-menu-panel"
         >
           <div className="flex flex-col gap-0.5 text-muted-foreground" data-testid="chat-user">
@@ -1462,10 +1491,10 @@ function UserMenu({
                     );
                   }}
                   className={
-                    "flex-1 rounded-full disabled:opacity-60 " +
+                    "flex-1 rounded-[6px] border border-border text-foreground disabled:opacity-60 " +
                     (lang === l
-                      ? "bg-surface-dark text-on-dark"
-                      : "border border-border text-foreground")
+                      ? "bg-[var(--surface-cream-strong)]"
+                      : "bg-card")
                   }
                   style={{ fontSize: "13px", minHeight: "44px" }}
                 >
@@ -1486,7 +1515,7 @@ function UserMenu({
                 setOpen(false);
                 onLogout();
               }}
-              className="mt-2 min-h-[44px] w-full rounded-full border border-border text-foreground"
+              className="mt-2 min-h-[44px] w-full rounded-lg border border-border text-foreground"
               style={{ fontSize: "13px" }}
             >
               {t("chat.logout")}
