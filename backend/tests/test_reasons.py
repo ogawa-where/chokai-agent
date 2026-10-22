@@ -217,12 +217,21 @@ def test_llm_inferred_change_plus_explicit_cue_is_confirmed_and_quoted():
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
     a = replace(D.activities['ACT-0214'], primary_tag='water', secondary_tag=None, season_tags=())
     assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '滝・湧水・海に関心がありそうなので'  # 一語は引かない
-    out = apply_args(PlanDayArgs(), state(DAY), '明日、子どもと滝を見たい', DAY, D)  # 「見たい」は好みの合図（確定）
-    assert out.state.interests['water'].status == 'confirmed' and out.state.interests['water'].evidence == '子どもと滝を見たい'
+    out = apply_args(PlanDayArgs(), state(DAY), '明日、子どもと滝を見たい', DAY, D)  # 「見たい」は願望：推定の重みで観測し、言葉は残す
+    w = out.state.interests['water']
+    assert w.status == 'inferred' and w.n == 0.5 and w.mean == 2 and w.evidence == '子どもと滝を見たい'
     ctx = PlanContext.build(D, out.state, NOW, fair(DAY))
-    assert reason_for(Item(act=a, start=2, span=1), ctx, 'fair').clauses[0] == '『子どもと滝を見たい』とのことなので'
+    r = reason_for(Item(act=a, start=2, span=1), ctx, 'fair')
+    assert r.code == 'interest_inferred' and r.clauses[0] == '『子どもと滝を見たい』とのことなので'
     out = apply_args(PlanDayArgs(), state(DAY), "Next Saturday, we'd like to see a waterfall with the kids", DAY, D, lang='en')
-    assert out.state.interests['water'].status == 'confirmed' and "like to see a waterfall" in out.state.interests['water'].evidence
+    w = out.state.interests['water']
+    assert w.status == 'inferred' and w.n == 0.5 and "like to see a waterfall" in w.evidence
+    # LLM が同じ関心を入れた回は二重に観測しない（言葉だけ足す）
+    args = PlanDayArgs(interest_changes=[InterestChange(tag='water', direction='like', strength='strong', evidence='滝')])
+    out = apply_args(args, state(DAY), '明日、子どもと滝を見たい', DAY, D)
+    w = out.state.interests['water']
+    assert w.status == 'inferred' and w.n == 0.5 and w.evidence == '滝'  # LLM の言葉があればそのまま
+    assert apply_args(PlanDayArgs(), state(DAY), '滝は見たくない', DAY, D).state.interests.get('water') is None
 
 
 def test_rain_plan_keeps_preference_main_clause():
@@ -274,6 +283,7 @@ def test_english_evidence_is_clipped_at_a_word_boundary():
     out = apply_args(PlanDayArgs(), state(DAY), text, DAY, D, lang='en')
     ev = out.state.interests['water'].evidence
     assert ev == 'we would like to see a waterfall with' and len(ev) <= 40
+    assert out.state.interests['water'].status == 'inferred'
     from app.usecases.planning.render import clip_words
     assert clip_words('I really love the waterfalls and the quiet forest walks', 40) == 'I really love the waterfalls and the'
     assert clip_words('あ' * 45, 40) == 'あ' * 40  # 分かち書きの無い言語はそのまま 40 字
