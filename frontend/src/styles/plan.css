@@ -495,7 +495,7 @@
   }
   .plan-action.is-on {
     background: var(--surface-cream-strong);
-    border-color: var(--border);
+    border-color: var(--primary);
     color: var(--primary);
   }
   .plan-chip:active:not(:disabled),
@@ -505,16 +505,21 @@
     color: var(--primary);
   }
   /* 昼食の簡素な行も同じ3pxの帯を持たせる。 */
-  [data-testid="plan-slot-card"][data-slot] {
+  [data-slot] {
     border-left: 3px solid var(--primary);
     line-height: 1.5;
   }
-  [data-testid="plan-slot-card"][data-slot="lunch"] {
+  [data-slot="lunch"] {
     border-left-color: var(--accent-amber);
   }
-  [data-testid="plan-slot-card"]:not(.slot-card) { padding-left: 14px; }
-  /* 状態の点は文字色ではなく山吹の小さな面で表示する。 */
-  .chat-state { color: var(--muted-foreground); }
+  [data-slot]:not(.slot-card) { padding-left: 14px; }
+  .chat-state-dot {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--accent-amber);
+  }
 }
 
 /* 森と湧水：ユーティリティより優先し、共有フォームも同じ面と形に揃える。 */

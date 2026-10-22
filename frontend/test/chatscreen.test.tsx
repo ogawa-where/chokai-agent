@@ -1118,13 +1118,13 @@ describe("質問モード", () => {
       const input = screen.getByTestId("chat-input");
       const placeholder = input.getAttribute("placeholder");
       const ariaLabel = input.getAttribute("aria-label");
-      const normal = lang === "ja" ? "● プランを表示中。質問には組み直さずに答えます" : "● Plan shown. Questions are answered without changing it";
+      const normal = lang === "ja" ? "プランを表示中。質問には組み直さずに答えます" : "Plan shown. Questions are answered without changing it";
       expect(screen.getByTestId("chat-state")).toHaveTextContent(normal);
       expect(chip).toHaveTextContent(lang === "ja" ? "プランはそのままで質問する" : "Ask without changing the plan");
       expect(chip).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(chip);
       expect(chip).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByTestId("chat-state")).toHaveTextContent(lang === "ja" ? "● 次の発話はプランを変えません" : "● Your next message won't change the plan");
+      expect(screen.getByTestId("chat-state")).toHaveTextContent(lang === "ja" ? "次の発話はプランを変えません" : "Your next message won't change the plan");
       expect(input).toHaveAttribute("placeholder", lang === "ja" ? "このプランについて質問…" : "Ask about this plan…");
       expect(input).toHaveAttribute("aria-label", ariaLabel);
       expect(screen.getByTestId("ask-only-cancel")).toHaveTextContent(lang === "ja" ? "やめる" : "Cancel");

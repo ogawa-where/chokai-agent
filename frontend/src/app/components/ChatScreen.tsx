@@ -1330,7 +1330,7 @@ export function ChatScreen({
                 )}
                 {planReady && (
                   <div data-testid="chat-state" className="chat-state flex items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
-                    <span className="min-w-0 flex-1"><span className="inline-block size-1.5 rounded-full bg-[var(--accent-amber)] text-[0px] align-middle">{t(askOnly ? "chat.state_ask" : "chat.state_plan").slice(0, 1)}</span>{t(askOnly ? "chat.state_ask" : "chat.state_plan").slice(1)}</span>
+                    <span className="min-w-0 flex-1 inline-flex items-center gap-1"><span aria-hidden="true" className="chat-state-dot" />{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
                     {askOnly && (
                       <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline"
                         onClick={() => setAskOnly(false)}>{t("chat.cancel")}</button>
@@ -1471,10 +1471,10 @@ function UserMenu({
                     );
                   }}
                   className={
-                    "flex-1 rounded-full disabled:opacity-60 " +
+                    "flex-1 rounded-[6px] border border-border text-foreground disabled:opacity-60 " +
                     (lang === l
-                      ? "bg-surface-dark text-on-dark"
-                      : "border border-border text-foreground")
+                      ? "bg-[var(--surface-cream-strong)]"
+                      : "bg-card")
                   }
                   style={{ fontSize: "13px", minHeight: "44px" }}
                 >
