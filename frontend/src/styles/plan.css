@@ -574,6 +574,13 @@
 /* 入力欄のフォーカスは外側の composer が一つの枠で示す。 */
 .composer-input:focus-visible { outline: none; }
 
+/* 苔色で塗ったボタンは枠が地と同じ色になるので、2px 離して見せる（磨き 9）。 */
+.bg-primary:focus-visible,
+.sidebar-new:focus-visible,
+.composer-button:focus-visible {
+  outline-offset: 2px;
+}
+
 /* 引き出しの新規相談は押しやすい高さを保ち、見出しより重くしない。 */
 @media (width < 1024px) {
   [data-testid="sidebar"] .sidebar-new {
