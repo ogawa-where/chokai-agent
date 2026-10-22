@@ -75,6 +75,8 @@ describe("本文・見出しインクは明色面すべてで AA(4.5:1) を満�
     ["--muted-foreground", "--background"],
     ["--muted-foreground", "--surface-soft"],
     ["--muted-foreground", "--card"],
+    ["--muted-soft", "--background"],
+    ["--muted-soft", "--surface-soft"],
     ["--primary-foreground", "--primary"],
     ["--accent-amber-text", "--background"],
   ];
@@ -95,9 +97,16 @@ it("装飾用 --accent-amber を文字色に使わない", () => {
   const files = walk(SRC);
   expect(files.length).toBeGreaterThan(5);
   const hits = files.filter((file) =>
-    /text-\[var\(--accent-amber\)\]|(?:^|[;{\s])color\s*:\s*var\(--accent-amber\)/m.test(
+    /text-accent-amber(?![-\w])|text-\[var\(--accent-amber\)\]|(?:^|[;{\s])color\s*:\s*var\(--accent-amber\)/m.test(
       readFileSync(file, "utf8"),
     ),
   );
   expect(hits).toEqual([]);
+});
+
+it("共通表示規約ユーティリティが定義されている", () => {
+  const css = readFileSync(THEME_CSS, "utf8");
+  for (const selector of ["input-pill", "bubble-user", "bubble-assistant", "composer"]) {
+    expect(css).toMatch(new RegExp(`\\.${selector}\\s*\\{`));
+  }
 });
