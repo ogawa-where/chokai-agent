@@ -56,6 +56,7 @@ const leaflet = vi.hoisted(() => {
   const map = {
     attributionControl: chain({ setPrefix: vi.fn(), addAttribution: vi.fn() }),
     setView: vi.fn(),
+    getZoom: () => 12,
     fitBounds: vi.fn(() => {
       calls.fitBounds += 1;
     }),

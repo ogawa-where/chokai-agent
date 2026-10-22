@@ -20,6 +20,7 @@ const leaflet = vi.hoisted(() => {
     attributionControl: { setPrefix: vi.fn(), addAttribution: vi.fn() },
     setView: vi.fn(),
     fitBounds: vi.fn(),
+    getZoom: vi.fn(() => 12),
     panTo: vi.fn(),
     invalidateSize: vi.fn(),
     remove: vi.fn(),
@@ -177,6 +178,8 @@ beforeEach(() => {
   leaflet.drawn.lines = [];
   leaflet.drawn.markers = [];
   leaflet.mapHandlers.clear();
+  leaflet.map.fitBounds.mockClear();
+  leaflet.map.getZoom.mockReset().mockReturnValue(12);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -292,4 +295,35 @@ it("出発点つきの部分成功でも欠けた出発区間を点線で補う"
     { lat: 39.2, lng: 139.9 },
     { lat: 39.07, lng: 139.88 },
   ]);
+});
+
+// 広域になったときだけ、出発点と出発区間を除いて合わせ直す。
+it.each([8, 12])("出発点を含む縮尺が %i のときの範囲合わせ", async (zoom) => {
+  const { default: PlanMap } = await import("../src/app/components/PlanMap");
+  leaflet.map.getZoom.mockReturnValueOnce(zoom);
+  const points = [
+    { no: 1, lat: 39.07, lon: 139.88, title: "a", label: "a" },
+    { no: 2, lat: 39.16, lon: 139.95, title: "b", label: "b" },
+  ];
+  const interSlotLeg = {
+    ...LEGS.legs[1],
+    geometry: {
+      ...LEGS.legs[1].geometry,
+      coordinates: [[139.88, 39.07], [140, 39.1], [139.95, 39.16]] as [number, number][],
+    },
+  };
+  const pins = points.map(({ lat, lon }) => ({ lat, lng: lon }));
+  const route = interSlotLeg.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
+  render(<PlanMap points={points} origin={LEGS.origin} legs={[LEGS.legs[0], interSlotLeg]} />);
+  const options = { padding: [36, 36], maxZoom: 15 };
+  expect(leaflet.map.fitBounds).toHaveBeenCalledTimes(zoom < 10 ? 2 : 1);
+  expect(leaflet.map.fitBounds).toHaveBeenNthCalledWith(1, [
+    ...pins,
+    ...LEGS.legs[0].geometry.coordinates.map(([lng, lat]) => ({ lat, lng })),
+    ...route,
+    { lat: 39.2, lng: 139.9 },
+  ], options);
+  if (zoom < 10) {
+    expect(leaflet.map.fitBounds).toHaveBeenNthCalledWith(2, [...pins, ...route], options);
+  }
 });
