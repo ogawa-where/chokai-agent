@@ -16,6 +16,10 @@ class ConversationOut(BaseModel):
     last_at: datetime
 
 
+class ConversationItem(ConversationOut):
+    has_plan: bool
+
+
 class MessageOut(BaseModel):
     id: int
     role: str

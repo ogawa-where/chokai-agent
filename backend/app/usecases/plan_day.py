@@ -195,6 +195,7 @@ class PlanTurn:
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
     # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 2026-10-17 §7.1）。LLM の答えは発話の言語
     lang: str = "ja"
+    ask_only: bool = False  # 表示中の ok のプランがあれば、状態もプランも変えず質問として扱う
     payloads: list[PlanPayload] = field(default_factory=list)
     # 直近の plan_day を「表示中のプランへの質問」として扱った（組み直さず payloads に積まない。§5.3）
     question: bool = False
@@ -1100,6 +1101,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
+    if turn.ask_only and shown is not None and shown.status == "ok":
+        turn.question = True
+        return shown
     # 対話試験 2026-10-19 追加ラウンド：表示名・別名・場所名の中だけのタグ語は好みにしない。
     shown_names: list[str] = []
     for slot in shown.slots if shown else ():

@@ -20,7 +20,7 @@ from typing import Protocol
 from pydantic import ValidationError
 
 from app.core.settings import Settings
-from app.crud.repos import ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
+from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
 from app.schemas.chat import ChatMessage
 from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.usecases.accounts import get_preferences
@@ -416,3 +416,7 @@ async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -
     deleted = await repos.delete_unanswered_user_message(msg.conversation_id, msg.id)
     _complete_cancellation(user.id, client_turn_id)
     return deleted, False
+
+
+async def list_conversation_items(repos: Repos, user: UserRow) -> list[ConversationItemRow]:
+    return await repos.list_conversation_items(user.id)
