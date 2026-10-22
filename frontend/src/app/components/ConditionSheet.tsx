@@ -1,3 +1,4 @@
+// シートの白地・ボタン・フォーカスはBottomSheetの共通規則を使う。
 import { useLang } from "../lib/i18n";
 import type { PlanAction, PlanPayload } from "../lib/plan";
 import { BottomSheet } from "./BottomSheet";

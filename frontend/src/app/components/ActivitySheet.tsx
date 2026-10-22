@@ -1,3 +1,4 @@
+// シートの白地・ボタン・フォーカスはBottomSheetの共通規則を使う。
 import { activityImage, useImageManifest } from "../lib/images";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, MapPin, Pin, X } from "lucide-react";

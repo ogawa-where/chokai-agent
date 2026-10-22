@@ -3,6 +3,7 @@ import { listConversations as defaultListConversations, type ConversationItem } 
 import { listSaved as defaultListSaved, type SavedSummary } from "../lib/savedPlans";
 import { useLang } from "../lib/i18n";
 
+// サイドバーは淡い森の面、現在の相談だけ白地と左罫で示す。
 // 日付の境界は端末のタイムゾーンによらず日本時間に揃える。
 const jstDay = (value: string | number) => Math.floor((new Date(value).getTime() + 9 * 3600_000) / 86400_000);
 
@@ -57,9 +58,9 @@ export function Sidebar({
   };
   const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-sm disabled:opacity-50 hover:bg-background focus-visible:outline focus-visible:outline-2";
   return (
-    <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden border-r border-border bg-card p-3 text-foreground">
+    <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden border-r border-border bg-[var(--surface-soft)] p-3 text-foreground">
       <p className="mb-5 hidden text-sm lg:block">{t("app.name_short")}</p>
-      <button type="button" data-testid="sidebar-new" disabled={busy} onClick={onNew} className={rowClass}>{t("side.new")}</button>
+      <button type="button" data-testid="sidebar-new" disabled={busy} onClick={onNew} className={`${rowClass} sidebar-new`}>{t("side.new")}</button>
       {failed && <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>}
       <h2 className="mt-5 px-3 text-sm font-medium">{t("side.saved")}</h2>
       {loaded && !failed && saved.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.saved_empty")}</p>}
@@ -69,9 +70,9 @@ export function Sidebar({
       </button>)}
       <h2 className="mt-5 px-3 text-sm font-medium">{t("side.past")}</h2>
       {loaded && !failed && conversations.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.past_empty")}</p>}
-      {conversations.map((item) => <button type="button" key={item.id} data-testid="sidebar-conv-row" aria-current={item.id === currentId ? "true" : undefined} disabled={busy} onClick={() => onOpenConversation(item.id)} className={`${rowClass} ${item.id === currentId ? "bg-background font-medium" : ""}`}>
+      {conversations.map((item) => <button type="button" key={item.id} data-testid="sidebar-conv-row" aria-current={item.id === currentId ? "true" : undefined} disabled={busy} onClick={() => onOpenConversation(item.id)} className={`${rowClass} ${item.id === currentId ? "sidebar-current font-medium" : ""}`}>
         <span className="block truncate">{item.title}</span>
-        <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{relativeDate(item.last_at)}{item.has_plan && <span className="rounded border border-border px-1">{t("side.has_plan")}</span>}</span>
+        <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{relativeDate(item.last_at)}{item.has_plan && <span className="rounded-[6px] border border-border bg-card px-1">{t("side.has_plan")}</span>}</span>
       </button>)}
     </nav>
   );

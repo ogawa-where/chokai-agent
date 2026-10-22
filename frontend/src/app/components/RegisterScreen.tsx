@@ -1,3 +1,4 @@
+// 入力は10px、主要ボタンは苔色、選択肢は6pxの角丸で揃える。
 // 新規登録の画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1・§3.3）。
 //
 // ユーザー名（1〜40文字。前後の空白は除く）だけを入れる。氏名・連絡先の欄は作らない。
@@ -83,7 +84,7 @@ export function RegisterScreen({
         <button
           type="submit"
           disabled={pending || !valid}
-          className="rounded-full bg-surface-dark text-on-dark px-4 py-3 disabled:opacity-30"
+          className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:opacity-30"
           style={{ fontSize: "15px" }}
         >
           {t("register.submit")}
