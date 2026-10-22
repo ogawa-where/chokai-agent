@@ -2684,8 +2684,9 @@ L1 台本 `L1-PERIOD-001〜004`、`test_chat_plan` に 6 件。聞き直しの�
 推定の引用（`8e1cbda`、`p21s.mjs` Q1〜Q3）：「来週の土曜、10時から、車で滝を見に行きたい」→ water は推定のまま evidence 「滝を見に行きたい」、カードは
 「『滝を見に行きたい』とのことなので。午前の明るいうちに」。「雨でも子どもと滝を見たい。車あり」（日英）では LLM が関心の語句を渡さず
 （water は初期設定の関心だけ、evidence なし）「関心がありそうなので」のまま——言葉を引けるのは LLM が `interest_changes.evidence` を渡した回だけ。
-→ 研究者の指示で「見たい・行きたい・入りたい・食べたい・歩きたい」「'd like to・hoping to・interested in」も好みの合図に足した（確定の関心、
-チップと同じ重み）。「子どもと滝を見たい」→ water 確定・evidence「子どもと滝を見たい」→『子どもと滝を見たい』とのことなので。英語の言葉は語の途中で切らない
+→ 研究者の指示で「見たい・行きたい・入りたい・食べたい・歩きたい」「'd like to・hoping to・interested in」も合図に足した。当初は確定
+（チップの重み）にしたが、「鳥海山に行きたい」の一言で確定になるのは強すぎるとして**推定の重み（W_STRONG=0.5、`wish_interest_mentions`）**に落とした
+（2026-10-22）。好き・もっと などの明示の合図は確定のまま。「子どもと滝を見たい」→ water 確定・evidence「子どもと滝を見たい」→『子どもと滝を見たい』とのことなので。英語の言葉は語の途中で切らない
 （`clip_words`：“we would like to see a waterfall with th” → “…with”）。実機（`b22920c`・`d9e0f92`）：「来週の土曜、雨でも子どもと滝を見たい。車あり」
 → 『雨でも子どもと滝を見たい』とのことなので（water 確定）、"we would like to see a waterfall with the kids" → You said “we would like to see a waterfall with”。
 
@@ -2697,7 +2698,9 @@ start_text が解けない回（「午前」だけ）は発話そのものも読
 **対話の台本**：80 本 × 1 回、`4111b67` で 80/80、`b3c0314` で 80/80（`eval/results/dialogue-reasons.md`・`dialogue-reasons2.md`）。
 推定の引用・車・午前・見たい の直しのあと（`8e1cbda`〜`d9e0f92`、`dialogue-reasons3〜5.md`）：78/80・77/80・79/80。落ちた手はすべて vLLM の 120 秒の
 時間切れ（3 本の評価と実機確認が同時に走っていた）か、LLM が質問で plan_day を呼んだ回（L2-JA-SAFE-002）で、その 2 本を最終の build で単独に
-2 回ずつ流して 4/4（`dialogue-reasons5-retry.md`）。
+2 回ずつ流して 4/4（`dialogue-reasons5-retry.md`）。「見たい」を推定の重みに落とした `c4b2a82` で 77/80（`dialogue-reasons6.md`）：落ちた 3 手は
+日付が 10/22（木）に変わって「明後日」と「今度の土曜」が同じ 10/24 になったため（変更なし・固定のままが正しい。台本の前提の都合で、10/21 の
+3 回はすべて合格）。
 
 **回帰**：backend 3,135 passed（slow 10 件を含む全件）、frontend 465 passed。置き換えた期待値：`test_reasons.py` の句数、golden ハッシュ
 （2026-10-18・none・rain、2027-07-24・effort+car・fair）、`test_accounts.py` 2 件・`test_state_merge.py` 1 件の Interest の比較に `evidence`。
