@@ -1,4 +1,3 @@
-// シートの白地・ボタン・フォーカスはBottomSheetの共通規則を使う。
 import { t, useLang } from "../lib/i18n";
 import { levelLabel, type Notice, type Excluded, type PlanPayload } from "../lib/plan";
 import { NoticeItem } from "./ActivitySheet";
