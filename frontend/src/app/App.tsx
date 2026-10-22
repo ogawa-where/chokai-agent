@@ -196,12 +196,13 @@ function AppBody() {
       <ChatScreen
         onSend={handleSend}
         onConversation={setConversationId}
+        initialConversationId={conversationId}
         user={user}
         onLogout={() => void handleLogout()}
         onAuthError={handleAuthError}
-        onOpenPlans={() => {
+        onOpenPlans={(id?: number) => {
           plansPushedRef.current = true;
-          navigate("/my-plans");
+          navigate(id ? `/my-plans/${id}` : "/my-plans");
         }}
       />
     );

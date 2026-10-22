@@ -15,6 +15,10 @@ export interface ConversationSummary {
   last_at: string;
 }
 
+export interface ConversationItem extends ConversationSummary {
+  has_plan: boolean;
+}
+
 export interface ConversationMessage {
   id: number;
   role: "user" | "assistant";
@@ -44,11 +48,11 @@ export function isPlanNote(m: ConversationMessage): boolean {
 }
 
 /** Cookie 付きで叩き、JSON を返す。404 は null（notFoundAsNull のとき）、401 は AuthError（= NotLoggedInError）。 */
-async function call(
+async function call<T = ConversationDetail>(
   method: "GET" | "POST",
   path: string,
   notFoundAsNull: boolean,
-): Promise<ConversationDetail | null> {
+): Promise<T | null> {
   let resp: Response;
   try {
     resp = await fetch(`${API_BASE}${path}`, { method, credentials: "include" });
@@ -65,7 +69,7 @@ async function call(
   const payload: unknown = text ? safeJson(text) : undefined;
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
-  return payload as ConversationDetail;
+  return payload as T;
 }
 
 /** GET /conversations/latest。会話がまだ無ければ（404）null。 */
@@ -81,4 +85,14 @@ export async function createConversation(): Promise<ConversationDetail> {
 /** GET /conversations/{id}。他人の会話・無い id は 404 → ApiError。 */
 export async function getConversation(id: number): Promise<ConversationDetail> {
   return (await call("GET", `/conversations/${id}`, false)) as ConversationDetail;
+}
+
+/** GET /conversations/{id}。他人の会話・無い id は 404 → null。 */
+export function getConversationOrNull(id: number): Promise<ConversationDetail | null> {
+  return call("GET", `/conversations/${id}`, true);
+}
+
+/** GET /conversations。発話のある会話を更新日時の新しい順に最大50件。 */
+export async function listConversations(): Promise<ConversationItem[]> {
+  return (await call<ConversationItem[]>("GET", "/conversations", false)) as ConversationItem[];
 }

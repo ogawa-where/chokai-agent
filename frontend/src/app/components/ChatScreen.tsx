@@ -6,9 +6,9 @@ import { ConditionChips } from "./ConditionChips";
 // 残したもの: メッセージ列・composer（日本語 IME 対策込み）・タイプライター・
 // スクロールアンカリング＆末尾スペーサー・最下部ボタン・思考中表示・
 // エラーの会話内表示・空状態の挨拶とスターター。
-// 落としたもの: 認証（publicId）・スレッド切替・推薦カード・プラン案・
+// 落としたもの: 認証（publicId）・推薦カード・プラン案・
 // 初期嗜好パネル・縮退帯（oc2026 固有。06編 §2.4）。
-// 足したもの: ツール実行トレース（FR-1.4）・出典リスト。
+// 足したもの: サイドバーでの会話切替・ツール実行トレース（FR-1.4）・出典リスト。
 // 会話はサーバが持つ（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。
 // 起動時に GET /conversations/latest で最新の会話（発話・プラン・会話の id）を並べ直し、
 // 送信は今回の発話だけ（履歴・プランの状態はサーバが会話から組み立てる）。
@@ -18,13 +18,14 @@ import { ConditionChips } from "./ConditionChips";
 // 「（プランを更新しました：…）」として会話に出す（§7.2。保存はサーバが行う）。
 // ログイン（spec §3.3・計画2 Task 4）: 右上に名前・ID・「ログアウト」。401 は onAuthError で
 // App へ返し、ログイン画面へ戻す。最新の会話を読み終えるまでは入力できない。
-// 登録とマイプラン（spec §5.1・計画3 Task 3）: 右上の並びの先頭に「マイプラン」。名前・ID・
+// 登録とマイプラン（spec §5.1・計画3 Task 3）: 登録したプランはサイドバーから開く。名前・ID・
 // 「ログアウト」は ID のボタン（44px）で開く小さなメニューへ移した（390px 幅に収めるため）。
 // 「このプランを登録」は今のプランの plan.snapshot_id を POST /plans/saved へ送る（/plan・/chat・
 // 会話の読み込みのどれもサーバが plan に snapshot_id を載せる。計画3 最終レビュー M1）。
 // 英語（spec §7・計画6 Task 5）: 固定の文は lib/i18n の t。UserMenu の中に JA | EN（44px）を置き、
 // 押したら PUT /auth/lang → 画面の言語を替え、会話の末尾に「次に組むプランから英語になります」の
 // 1行を出す。表示中のプラン・会話の文（payload）は組んだときの言語のまま（Review Focus 5）。
+import { Sidebar } from "./Sidebar";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
 
@@ -51,6 +52,7 @@ import {
   createConversation,
   getLatestConversation,
   getConversation,
+  getConversationOrNull,
   isPlanNote,
   type ConversationDetail,
 } from "../lib/conversations";
@@ -101,6 +103,10 @@ interface ChatScreenProps {
   postPlan?: PostPlanFn;
   /** 起動時に最新の会話を読む。テストで差し替える。既定は lib/conversations.ts。 */
   loadLatest?: () => Promise<ConversationDetail | null>;
+  /** 起動時に復元する会話の id。無ければ最新の会話を読む。 */
+  initialConversationId?: number | null;
+  /** id で会話を読む。404 は null。既定は getConversationOrNull。テストで差し替える。 */
+  loadConversation?: (id: number) => Promise<ConversationDetail | null>;
   /** 今の会話の id が決まった（復元した・サーバが作った）ことを親へ知らせる。 */
   onConversation?: (conversationId: number) => void;
   /** ログイン中の利用者。右上に名前と ID を出す（spec §3.3）。 */
@@ -109,8 +115,8 @@ interface ChatScreenProps {
   onLogout?: () => void;
   /** 401（セッション切れ）を受けた（/chat・/plan・会話の読み込み）。App がログイン画面へ戻す。 */
   onAuthError?: () => void;
-  /** 右上の「マイプラン」（/my-plans へ。spec §5.1）。 */
-  onOpenPlans?: () => void;
+  /** サイドバーの登録したプラン（id があれば詳細へ）。 */
+  onOpenPlans?: (id?: number) => void;
   /** POST /plans/saved。テストで差し替える。既定は lib/savedPlans.ts。 */
   savePlan?: (conversationId: number, snapshotId: number) => Promise<SaveResult>;
   /** POST /conversations（「新しい相談を始める」）。テストで差し替える。既定は lib/conversations.ts。 */
@@ -141,6 +147,8 @@ export function ChatScreen({
   onSend,
   postPlan,
   loadLatest = getLatestConversation,
+  initialConversationId,
+  loadConversation = getConversationOrNull,
   onConversation,
   user,
   onLogout,
@@ -158,6 +166,19 @@ export function ChatScreen({
   // 競って新しい会話を作らせない）。失敗したら空の会話ではなく「再読み込み」を出す。
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
   const [loadEpoch, setLoadEpoch] = useState(0);
+  const selectedIdRef = useRef(initialConversationId);
+  const [conversationTitle, setConversationTitle] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    drawerRef.current?.querySelector<HTMLButtonElement>('[data-testid="sidebar-new"]')?.focus();
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setDrawerOpen(false); };
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("keydown", close); menuRef.current?.focus(); };
+  }, [drawerOpen]);
   const [cancelNote, setCancelNote] = useState(false);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
@@ -166,6 +187,8 @@ export function ChatScreen({
   const planThisTurnRef = useRef(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [overlayOpen, setOverlayOpen] = useState(false);
+  // 質問モードは次の1発話だけに適用する。
+  const [askOnly, setAskOnly] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const busy = pending || planner.busy;
@@ -244,11 +267,15 @@ export function ChatScreen({
       return;
     }
     let cancelled = false;
-    loadLatest().then(
+    const restoration = selectedIdRef.current != null
+      ? loadConversation(selectedIdRef.current).then((detail) => detail ?? (cancelled ? null : loadLatest()))
+      : loadLatest();
+    restoration.then(
       (detail) => {
         if (cancelled) return;
         setLoadState("ready");
         if (!detail || hasSubmittedRef.current) return;
+        setConversationTitle(detail.conversation.title);
         setMessages(restoredMessages(detail));
         setConversationId(detail.conversation.id);
         onConversation?.(detail.conversation.id);
@@ -325,6 +352,7 @@ export function ChatScreen({
   const submit = async (raw: string) => {
     const text = raw.trim();
     if (!text || busy || loadState !== "ready") return;
+    const firstTurn = !messages.some((message) => message.role === "user");
     hasSubmittedRef.current = true;
     shouldAnchorUserRef.current = true;
     spacerAdjustRunsRef.current = 0;
@@ -354,6 +382,7 @@ export function ChatScreen({
         text,
         {
           clientTurnId,
+          ...(askOnly ? { askOnly: true } : {}),
           signal: controller.signal,
           onTurn: ({ user_message_id }) => {
             if (!controller.signal.aborted && turnRef.current) turnRef.current.messageId = user_message_id;
@@ -453,7 +482,9 @@ export function ChatScreen({
             setToolTrace(toolTraceRef.current);
           },
         },
-      );
+      ).finally(() => {
+        if (mountedRef.current && !controller.signal.aborted) setAskOnly(false);
+      });
       if (controller.signal.aborted) return;
       if (turnRef.current) turnRef.current.serverDone = true;
       finalizingRef.current = true;
@@ -514,6 +545,8 @@ export function ChatScreen({
         },
       ]);
     } finally {
+      if (mountedRef.current && !controller.signal.aborted) setAskOnly(false);
+      if (firstTurn && turnRef.current?.conversationId != null && mountedRef.current && !controller.signal.aborted) setRefreshKey((k) => k + 1);
       if (abortRef.current === controller && mountedRef.current) {
         abortRef.current = null;
         setPending(false);
@@ -527,6 +560,7 @@ export function ChatScreen({
     const controller = abortRef.current;
     const turn = turnRef.current;
     if (!controller || !turn) return;
+    setAskOnly(false);
     if (turn.serverDone) {
       // Finish the animation; submit owns final bubble creation and cleanup.
       if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
@@ -538,6 +572,7 @@ export function ChatScreen({
       return;
     }
     controller.abort();
+    if (messages.filter((m) => m.role === "user").length === 1 && turn.conversationId !== null) setRefreshKey((k) => k + 1);
     abortRef.current = null;
     if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
     typewriterTimerRef.current = null;
@@ -554,7 +589,7 @@ export function ChatScreen({
       const reconcile = async () => {
         try {
           const detail = await (turn.conversationId === null ? getLatestConversation() : getConversation(turn.conversationId));
-          if (!mountedRef.current) return;
+          if (!mountedRef.current || reconcileRef.current !== reconcile) return;
           setMessages(detail ? restoredMessages(detail) : []);
           setConversationId(detail?.conversation.id ?? null);
           if (detail) onConversation?.(detail.conversation.id);
@@ -572,7 +607,7 @@ export function ChatScreen({
             if (el && typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight });
           });
         } catch (e) {
-          if (!mountedRef.current) return;
+          if (!mountedRef.current || reconcileRef.current !== reconcile) return;
           if (e instanceof AuthError) onAuthError?.();
           setLoadState("failed");
         }
@@ -701,11 +736,23 @@ export function ChatScreen({
 
   // 別の日の相談は新しい会話で（設計書 2026-10-17 §5.3）。会話を作って切り替え、発話とプランを消す
   const handleNewConversation = async () => {
-    if (busy) return;
+    if (busy || loadState === "loading") return;
+    setDrawerOpen(false);
+    // 前の会話の再照合を、新しい会話へ適用しない。
+    reconcileRef.current = null;
+    setLoadState("loading");
     try {
       const detail = await newConversation();
       if (!mountedRef.current) return;
       setMessages([]);
+      hasSubmittedRef.current = false;
+      selectedIdRef.current = detail.conversation.id;
+      setConversationTitle(detail.conversation.title);
+      setRefreshKey((k) => k + 1);
+      setCancelNote(false);
+      setLangNote(null);
+      setTailSpacerHeight(0);
+      setPanelOpen(true);
       setConversationId(detail.conversation.id);
       onConversation?.(detail.conversation.id);
       planner.clear();
@@ -715,7 +762,7 @@ export function ChatScreen({
     } catch (e) {
       if (e instanceof AuthError) onAuthError?.();
       else setMessages((m) => [...m, { role: "assistant", text: t("chat.error"), failed: true }]);
-    }
+    } finally { if (mountedRef.current) setLoadState("ready"); }
   };
   const plan = planner.plan;
 
@@ -745,7 +792,7 @@ export function ChatScreen({
       setSave((cur) => (cur.snapshotId === snapshotId ? { snapshotId, state } : cur));
     };
     savePlan(conversationId, snapshotId).then(
-      (r) => settle(r.duplicate ? "duplicate" : "saved"),
+      (r) => { settle(r.duplicate ? "duplicate" : "saved"); if (mountedRef.current) setRefreshKey((k) => k + 1); },
       (e: unknown) => {
         if (e instanceof AuthError) {
           if (savingRef.current === snapshotId) savingRef.current = null;
@@ -756,6 +803,8 @@ export function ChatScreen({
   }, [conversationId, currentSnapshotId, savePlan, onAuthError]);
 
   const planReady = plan !== null && plan.status === "ok";
+  // 会話の切り替えと、表示できるプランが無くなったときに解除する。
+  useEffect(() => { setAskOnly(false); }, [conversationId, planReady]);
   const planControls: PlanControls | null = plan
     ? {
         plan,
@@ -805,7 +854,7 @@ export function ChatScreen({
           void submit(input);
         }}
         disabled={inputLocked}
-        placeholder={t("chat.placeholder")}
+        placeholder={t(askOnly ? "chat.ask_placeholder" : "chat.placeholder")}
         aria-label={t("chat.placeholder")}
         data-testid="chat-input"
         className="composer-input disabled:opacity-60"
@@ -992,7 +1041,15 @@ export function ChatScreen({
         {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
         {plan.status === "ok" && (
-          <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
+          <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction}
+            extra={
+              <button type="button" className="plan-chip max-w-full whitespace-normal"
+                data-testid="ask-only-chip" aria-pressed={askOnly} disabled={busy}
+                onClick={() => setAskOnly((value) => !value)}>
+                {t("chat.ask_only")}
+              </button>
+            }
+          />
         )}
         {planner.error && !showPanel && !overlayOpen && (
           <p role="alert" className="text-destructive" style={{ fontSize: "12px" }}>
@@ -1019,34 +1076,54 @@ export function ChatScreen({
     setLangNote(next);
   };
 
+  const openConversation = (id: number) => {
+    if (busy || loadState === "loading") return;
+    setDrawerOpen(false);
+    selectedIdRef.current = id;
+    hasSubmittedRef.current = false;
+    // 前の会話の再照合を、切り替え先へ適用しない。
+    reconcileRef.current = null;
+    setConversationId(null);
+    setMessages([]);
+    planner.clear();
+    setOverlayOpen(false);
+    setPanelOpen(true);
+    setInput("");
+    setCancelNote(false);
+    setLangNote(null);
+    setConversationTitle("");
+    setPlanThisTurn(false);
+    planThisTurnRef.current = false;
+    setTailSpacerHeight(0);
+    setLoadState("loading");
+    setLoadEpoch((k) => k + 1);
+  };
+  const sidebar = <Sidebar currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={refreshKey} onCurrentTitle={setConversationTitle}
+    onNew={() => void handleNewConversation()} onOpenConversation={openConversation}
+    onOpenSaved={(id) => { if (busy || loadState === "loading") return; setDrawerOpen(false); onOpenPlans?.(id); }} />;
+
   return (
     // 高さは h-full で確定させる（min-h-full だと内容で伸び、flex-1 の
     // スクロール領域が内容高さのまま＝スクロールせず、はみ出しは親の
     // overflow-hidden に切られて下端が読めなくなる）。
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
+      {desktop && sidebar}
+      {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
+        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[78%] overflow-hidden bg-card shadow-xl [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
+      </div>}
       <div
         className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
-        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center max-sm:justify-start max-sm:px-4 bg-background/95 backdrop-blur">
-          <span className="truncate text-foreground" style={{ fontSize: "14px" }}>
-            {t("app.name_short")}
+        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background/95 backdrop-blur">
+          {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] text-xl">≡</button>}
+          <span className="flex-1 min-w-0 truncate text-foreground text-center" style={{ fontSize: "14px" }}>
+            {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div
-            className="absolute right-4 flex items-center gap-3 max-sm:gap-1"
+            className="shrink-0 flex items-center gap-3 max-sm:gap-1"
             data-testid="chat-header-actions"
           >
-            {/* 先頭に「マイプラン」（spec §5.1。/my-plans）。 */}
-            {onOpenPlans && (
-              <button
-                type="button"
-                onClick={onOpenPlans}
-                className="min-h-[44px] px-2 text-foreground underline underline-offset-4"
-                style={{ fontSize: "13px" }}
-              >
-                {t("chat.my_plans")}
-              </button>
-            )}
             {desktop && planReady && !panelOpen && (
               <button
                 type="button"
@@ -1241,6 +1318,15 @@ export function ChatScreen({
                   >
                     {t("chat.disclaimer")}
                   </p>
+                )}
+                {planReady && (
+                  <div data-testid="chat-state" className="flex items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
+                    <span className="min-w-0 flex-1">{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
+                    {askOnly && (
+                      <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline"
+                        onClick={() => setAskOnly(false)}>{t("chat.cancel")}</button>
+                    )}
+                  </div>
                 )}
                 {composerBox}
               </div>
