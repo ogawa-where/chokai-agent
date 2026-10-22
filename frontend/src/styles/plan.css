@@ -576,3 +576,8 @@
   text-wrap: pretty;
   text-wrap: balance;
 }
+
+.itinerary-reason {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
