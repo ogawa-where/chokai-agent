@@ -516,3 +516,79 @@
   /* 状態の点は文字色ではなく山吹の小さな面で表示する。 */
   .chat-state { color: var(--muted-foreground); }
 }
+
+/* 森と湧水：ユーティリティより優先し、共有フォームも同じ面と形に揃える。 */
+[data-testid="sidebar"] .sidebar-new,
+[data-testid="sidebar"] .sidebar-new:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+[data-testid="sidebar"] .sidebar-current,
+[data-testid="sidebar"] .sidebar-current:hover {
+  background: var(--card);
+  border-left: 3px solid var(--primary);
+  border-radius: 0 8px 8px 0;
+}
+.forest-sheet,
+.forest-answer { line-height: 1.5; }
+:is(.forest-sheet, .forest-answer) button {
+  border-radius: 8px;
+}
+:is(.forest-sheet, .forest-answer) button[aria-pressed],
+.forest-answer .question-option {
+  border-radius: 6px;
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+:is(.forest-sheet, .forest-answer) button[aria-pressed="true"],
+.forest-answer .question-option:active:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+/* 既存フォームの確定操作は主要ボタン、取消は文字だけ。 */
+:is(.forest-sheet, .forest-answer) fieldset > button:last-child {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+:is(.forest-sheet, .forest-answer) .is-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--primary);
+}
+.input-pill,
+:is(.forest-sheet, .forest-answer) :is(input, select, textarea) {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.back-button,
+.icon-button { border-radius: 8px; }
+[data-testid="saved-row"] {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+[data-testid="saved-row"] .plan-title { font-family: var(--font-serif); }
+/* 装飾は一本の稜線だけ。入力の幅に収め、読み上げから外す。 */
+.empty-ridge {
+  display: block;
+  width: min(300px, 100%);
+  height: 34px;
+  margin: 0 auto 16px;
+}
+/* 入力自身やシート本体も含め、キーボードの位置を常に見せる。 */
+:focus-visible,
+.input-pill:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* 開閉以外の動きを減らす設定を共通部品でも尊重する。 */
+@media (prefers-reduced-motion: reduce) {
+  :is(.forest-sheet, .forest-answer) *,
+  .input-pill {
+    animation: none;
+    transition: none;
+    scroll-behavior: auto;
+  }
+}

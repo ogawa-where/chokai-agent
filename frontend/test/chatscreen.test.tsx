@@ -79,6 +79,7 @@ describe("挨拶と入力バー", () => {
       "placeholder",
       "鳥海国定公園について質問する",
     );
+    expect(screen.getByTestId("empty-ridge")).toHaveAttribute("aria-hidden", "true");
     // 送信ボタンは未入力では押せない。
     expect(screen.getByTestId("chat-send")).toBeDisabled();
   });
@@ -96,6 +97,7 @@ describe("送信と応答", () => {
       "丸池様ってどんなところ？",
     );
     expect(await screen.findByTestId("chat-thinking")).toBeInTheDocument();
+    expect(screen.queryByTestId("empty-ridge")).not.toBeInTheDocument();
     // 履歴・プランの状態は送らない（サーバが会話から組み立てる。spec §4）。
     expect(d.onSend).toHaveBeenCalledWith("丸池様ってどんなところ？", expect.any(Object));
     // 送信済みの入力は消える。挨拶も消える（会話が始まった）。
@@ -1188,4 +1190,15 @@ describe("質問モード", () => {
     await act(async () => d.resolve());
   });
 
+});
+
+// 稜線はプランだけが復元された場合にも表示しない。
+it("プランがあれば空状態の稜線を表示しない", async () => {
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ({
+    conversation: { id: 1, title: "相談", created_at: "", updated_at: "" },
+    messages: [],
+    plan: okFixture as PlanPayload,
+  } as unknown as ConversationDetail)} />);
+  await screen.findByTestId("chat-state");
+  expect(screen.queryByTestId("empty-ridge")).not.toBeInTheDocument();
 });

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../lib/i18n";
 
+// 白いシートは上端12pxの角丸と細い罫で区切る。
 // 設計書 2026-10-20 計画11：下から開き、フォーカスと閉じる操作を一枚に閉じ込める。
 export function BottomSheet({
   open,
@@ -87,7 +88,7 @@ export function BottomSheet({
         aria-modal="true"
         aria-labelledby={id}
         tabIndex={-1}
-        className="w-full max-w-[32rem] max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-background p-5 pb-8 shadow-xl"
+        className="w-full max-w-[32rem] max-h-[85dvh] overflow-y-auto forest-sheet rounded-t-[12px] border-t border-border bg-card p-5 pb-8"
       >
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
         <div className="mb-3 flex items-center justify-between">
@@ -97,7 +98,7 @@ export function BottomSheet({
           <button
             type="button"
             aria-label={t("conditions.close")}
-            className="h-11 w-11"
+            className="h-11 w-11 rounded-lg text-primary"
             onClick={onClose}
           >
             ×

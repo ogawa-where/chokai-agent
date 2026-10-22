@@ -839,41 +839,49 @@ export function ChatScreen({
   // 送信中か、最新の会話を読み終えていない間は入力できない。
   const inputLocked = busy || loadState !== "ready";
 
+  // 鳥海山の稜線は、発話もプランも無い入力欄の上だけに一本描く。
   const composerBox = (
-    <div className="composer">
-      <textarea
-        ref={inputRef}
-        rows={1}
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" || e.shiftKey) return;
-          // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
-          // かな（「まるいけ」等）がそのまま飛ぶ。
-          if (e.nativeEvent.isComposing) return;
-          e.preventDefault();
-          void submit(input);
-        }}
-        disabled={inputLocked}
-        placeholder={t(askOnly ? "chat.ask_placeholder" : "chat.placeholder")}
-        aria-label={t("chat.placeholder")}
-        data-testid="chat-input"
-        className="composer-input disabled:opacity-60"
-        style={{ fontSize: "15px", lineHeight: 1.6 }}
-      />
-      <div className="flex items-center gap-2 pt-1.5">
-        <span className="flex-1" />
-        <button
-          onClick={() => pending ? stop() : void submit(input)}
-          disabled={!pending && (inputLocked || input.trim().length === 0)}
-          aria-label={t(pending ? "chat.stop" : "chat.send")}
-          data-testid={pending ? "chat-stop" : "chat-send"}
-          className="composer-button bg-primary text-primary-foreground disabled:opacity-30"
-        >
-          {pending ? <span aria-hidden>■</span> : <ArrowUp size={18} />}
-        </button>
+    <>
+      {messages.length === 0 && plan === null && (
+        <svg data-testid="empty-ridge" aria-hidden="true" viewBox="0 0 300 34" className="empty-ridge" fill="none">
+          <path d="M1 31 L35 29 L60 26 L82 23 L103 18 L121 15 L138 8 L148 10 L158 3 L166 7 L175 6 L188 15 L207 19 L227 24 L251 27 L278 29 L299 31" stroke="var(--primary)" strokeWidth="1.2" />
+        </svg>
+      )}
+      <div className="composer">
+        <textarea
+          ref={inputRef}
+          rows={1}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.shiftKey) return;
+            // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
+            // かな（「まるいけ」等）がそのまま飛ぶ。
+            if (e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            void submit(input);
+          }}
+          disabled={inputLocked}
+          placeholder={t(askOnly ? "chat.ask_placeholder" : "chat.placeholder")}
+          aria-label={t("chat.placeholder")}
+          data-testid="chat-input"
+          className="composer-input disabled:opacity-60"
+          style={{ fontSize: "15px", lineHeight: 1.6 }}
+        />
+        <div className="flex items-center gap-2 pt-1.5">
+          <span className="flex-1" />
+          <button
+            onClick={() => pending ? stop() : void submit(input)}
+            disabled={!pending && (inputLocked || input.trim().length === 0)}
+            aria-label={t(pending ? "chat.stop" : "chat.send")}
+            data-testid={pending ? "chat-stop" : "chat-send"}
+            className="composer-button bg-primary text-primary-foreground disabled:opacity-30"
+          >
+            {pending ? <span aria-hidden>■</span> : <ArrowUp size={18} />}
+          </button>
+        </div>
       </div>
-    </div>
+    </>
   );
 
   const greetingBlock = (

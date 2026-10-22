@@ -1,3 +1,4 @@
+// 入力は10px、主要ボタンは苔色、選択肢は6pxの角丸で揃える。
 // ログインの画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1・§3.3）。
 //
 // ログイン ID だけを入れる（パスワードは無い）。小文字・全角・空白混じりでも通すため、
@@ -87,7 +88,7 @@ export function LoginScreen({
         <button
           type="submit"
           disabled={pending || !valid}
-          className="rounded-full bg-surface-dark text-on-dark px-4 py-3 disabled:opacity-30"
+          className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:opacity-30"
           style={{ fontSize: "15px" }}
         >
           {t("login.submit")}

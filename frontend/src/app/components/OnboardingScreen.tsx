@@ -1,3 +1,4 @@
+// 入力は10px、主要ボタンは苔色、選択肢は6pxの角丸で揃える。
 // 関心のオンボーディング（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.2）。
 //
 // 登録直後に1回だけ出す画面。関心8種のチップをいくつでも選び、「はじめる」で
@@ -74,10 +75,10 @@ export function OnboardingScreen({
                 disabled={pending}
                 onClick={() => toggle(tag.id)}
                 className={
-                  "rounded-full border px-4 disabled:opacity-60 " +
+                  "rounded-[6px] border px-4 disabled:opacity-60 " +
                   (on
-                    ? "border-transparent bg-surface-dark text-on-dark"
-                    : "border-border text-foreground")
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground")
                 }
                 style={{ fontSize: "15px", minHeight: "44px" }}
               >
@@ -99,7 +100,7 @@ export function OnboardingScreen({
           type="button"
           onClick={() => void submit()}
           disabled={pending || selected.size === 0}
-          className="rounded-full bg-surface-dark text-on-dark px-4 py-3 disabled:opacity-30"
+          className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:opacity-30"
           style={{ fontSize: "15px" }}
         >
           {t("onboarding.start")}
