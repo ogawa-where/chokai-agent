@@ -830,7 +830,7 @@ export function PlanSummaryCard({
       )}
       <button
         type="button"
-        className="mt-3 w-full rounded-lg border border-primary bg-card text-primary py-2.5"
+        className="mt-3 min-h-[44px] w-full rounded-lg border border-primary bg-card text-primary py-2.5"
         style={{ fontSize: "14px" }}
         onClick={onOpen}
         data-testid="plan-summary-open"

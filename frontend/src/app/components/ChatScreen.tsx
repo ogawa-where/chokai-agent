@@ -889,7 +889,7 @@ export function ChatScreen({
             disabled={!pending && (inputLocked || input.trim().length === 0)}
             aria-label={t(pending ? "chat.stop" : "chat.send")}
             data-testid={pending ? "chat-stop" : "chat-send"}
-            className="composer-button bg-primary text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--muted-foreground)] disabled:opacity-100"
+            className="composer-button bg-primary text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           >
             {pending ? <span aria-hidden>■</span> : <ArrowUp size={18} />}
           </button>
@@ -1328,7 +1328,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute bottom-[calc(100%+12px)] right-4 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-primary shadow-none max-lg:group-focus-within/composer:hidden"
+                  className="absolute bottom-[calc(100%+12px)] right-4 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-primary shadow-none max-lg:group-focus-within/composer:hidden"
                 >
                   <ArrowDown size={18} />
                 </button>

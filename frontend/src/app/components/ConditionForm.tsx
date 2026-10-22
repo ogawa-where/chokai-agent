@@ -290,7 +290,7 @@ export function ConditionForm({
               (!(plan.date_chips ?? []).some((c) => c.date === String(values.visit_date)) &&
                 (String(values.visit_date) < min || String(values.visit_date) > max))))
         }
-        className="mt-5 min-h-11 w-full rounded-lg bg-primary p-3 font-semibold text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--muted-foreground)] disabled:opacity-100"
+        className="mt-5 min-h-11 w-full rounded-lg bg-primary p-3 font-semibold text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
         onClick={apply}
       >
         {t("conditions.apply")}

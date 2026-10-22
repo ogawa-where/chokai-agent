@@ -84,7 +84,7 @@ export function RegisterScreen({
         <button
           type="submit"
           disabled={pending || !valid}
-          className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--muted-foreground)] disabled:opacity-100"
+          className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           style={{ fontSize: "15px" }}
         >
           {t("register.submit")}
