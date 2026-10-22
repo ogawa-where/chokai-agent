@@ -626,6 +626,13 @@
 
 /* 横向きの携帯では装飾と余白を縮め、候補と入力を同時に見せる。 */
 @media (max-height: 480px) {
+  .sheet-body { display: flex; flex-direction: column; }
+  .sheet-details,
+  .sheet-details-content { display: contents; }
+  .sheet-body > *,
+  .sheet-details > *,
+  .sheet-details-content > * { flex-shrink: 0; }
+  .sheet-actions { order: -1; }
   [data-testid="empty-ridge"],
   .chat-disclaimer { display: none; }
   [data-testid="chat-screen"] > header { height: 48px; }

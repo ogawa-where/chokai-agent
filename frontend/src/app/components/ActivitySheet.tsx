@@ -123,7 +123,7 @@ function ActivityDetails({
     slot.interest_label,
   ].filter(Boolean);
   return (
-    <div>
+    <div className="sheet-details">
       <p className="text-muted-foreground text-sm">{meta.join(` ${t("sep")} `)}</p>
       {slot.reason && <p className="text-body text-sm mt-2">{slot.reason.text}</p>}
       {!!slot.reason?.fits?.length && (
@@ -143,7 +143,7 @@ function ActivityDetails({
           {t("plan.verdict_check_title")}
         </p>
       )}
-      <div>
+      <div className="sheet-details-content">
         <NoticeList notices={slot.notices} label={t("plan.notices")} />
 
         {slot.access_notes.length > 0 && (
@@ -173,111 +173,113 @@ function ActivityDetails({
           </div>
         )}
 
-        {(slot.links.length > 0 || slot.maps_url) && (
-          <div className="mt-2" style={{ fontSize: "12px" }}>
-            {slot.links.length > 0 && (
-              <ul className="flex flex-col gap-0.5">
-                {slot.links.map((l) => (
-                  <li key={l.url}>
-                    <span className="text-muted-foreground">{t("plan.official")}</span>
-                    <ExtLink link={l} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {slot.maps_url && (
-              <a
-                href={slot.maps_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="plan-link inline-flex items-center gap-1 mt-1"
-              >
-                <MapPin size={12} aria-hidden />
-                {t("plan.gmaps")}
-                <span className="sr-only">{t("plan.new_tab")}</span>
-              </a>
-            )}
-            {slot.maps_url && slot.point?.label && (
-              <span className="ml-1 text-muted-foreground">
-                {t("paren", { x: slot.point.label })}
-              </span>
-            )}
-          </div>
-        )}
-
-        <div className="mt-3 flex flex-wrap items-center gap-2" hidden={readOnly}>
-          <button
-            type="button"
-            className={`plan-action ${slot.pinned ? "is-on" : ""}`}
-            aria-pressed={slot.pinned}
-            aria-label={t(slot.pinned ? "plan.unpin_aria" : "plan.pin_aria", {
-              title: slot.title,
-            })}
-            disabled={disabled}
-            onClick={() =>
-              onAction(
-                slot.pinned
-                  ? { kind: "unpin", slot: slot.slot }
-                  : { kind: "pin", slot: slot.slot, activity_id: slot.activity_id! },
-              )
-            }
-          >
-            <Pin size={13} aria-hidden />
-            {t(slot.pinned ? "plan.pinned" : "plan.pin")}
-          </button>
-          <button
-            type="button"
-            className="plan-action"
-            aria-expanded={removing}
-            aria-label={t("plan.remove_aria", { title: slot.title })}
-            disabled={disabled}
-            onClick={() => setRemoving((v) => !v)}
-          >
-            <X size={13} aria-hidden />
-            {t("plan.remove")}
-          </button>
-        </div>
-
-        {removing && !readOnly && (
-          <div
-            ref={removeRef}
-            className="remove-box mt-2"
-            role="group"
-            aria-label={t("plan.remove_reasons")}
-            data-testid="plan-remove-reasons"
-          >
-            <p className="text-body" style={{ fontSize: "12px" }}>
-              {t("plan.remove_lead")}
-            </p>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {REMOVE_REASONS.map((r) => (
-                <button
-                  key={r.reason}
-                  type="button"
-                  className="min-h-11 rounded-lg border border-destructive bg-card px-3 py-1 text-xs text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
-                  disabled={disabled}
-                  onClick={() => {
-                    setRemoving(false);
-                    onAction({
-                      kind: "remove",
-                      activity_id: slot.activity_id!,
-                      reason: r.reason,
-                    });
-                  }}
+        <div className="sheet-actions">
+          {(slot.links.length > 0 || slot.maps_url) && (
+            <div className="mt-2" style={{ fontSize: "12px" }}>
+              {slot.links.length > 0 && (
+                <ul className="flex flex-col gap-0.5">
+                  {slot.links.map((l) => (
+                    <li key={l.url}>
+                      <span className="text-muted-foreground">{t("plan.official")}</span>
+                      <ExtLink link={l} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {slot.maps_url && (
+                <a
+                  href={slot.maps_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="plan-link inline-flex items-center gap-1 mt-1"
                 >
-                  {t(r.key)}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="plan-chip is-small is-ghost"
-                onClick={() => setRemoving(false)}
-              >
-                {t("plan.cancel")}
-              </button>
+                  <MapPin size={12} aria-hidden />
+                  {t("plan.gmaps")}
+                  <span className="sr-only">{t("plan.new_tab")}</span>
+                </a>
+              )}
+              {slot.maps_url && slot.point?.label && (
+                <span className="ml-1 text-muted-foreground">
+                  {t("paren", { x: slot.point.label })}
+                </span>
+              )}
             </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-2" hidden={readOnly}>
+            <button
+              type="button"
+              className={`plan-action ${slot.pinned ? "is-on" : ""}`}
+              aria-pressed={slot.pinned}
+              aria-label={t(slot.pinned ? "plan.unpin_aria" : "plan.pin_aria", {
+                title: slot.title,
+              })}
+              disabled={disabled}
+              onClick={() =>
+                onAction(
+                  slot.pinned
+                    ? { kind: "unpin", slot: slot.slot }
+                    : { kind: "pin", slot: slot.slot, activity_id: slot.activity_id! },
+                )
+              }
+            >
+              <Pin size={13} aria-hidden />
+              {t(slot.pinned ? "plan.pinned" : "plan.pin")}
+            </button>
+            <button
+              type="button"
+              className="plan-action"
+              aria-expanded={removing}
+              aria-label={t("plan.remove_aria", { title: slot.title })}
+              disabled={disabled}
+              onClick={() => setRemoving((v) => !v)}
+            >
+              <X size={13} aria-hidden />
+              {t("plan.remove")}
+            </button>
           </div>
-        )}
+
+          {removing && !readOnly && (
+            <div
+              ref={removeRef}
+              className="remove-box mt-2"
+              role="group"
+              aria-label={t("plan.remove_reasons")}
+              data-testid="plan-remove-reasons"
+            >
+              <p className="text-body" style={{ fontSize: "12px" }}>
+                {t("plan.remove_lead")}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {REMOVE_REASONS.map((r) => (
+                  <button
+                    key={r.reason}
+                    type="button"
+                    className="min-h-11 rounded-lg border border-destructive bg-card px-3 py-1 text-xs text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
+                    disabled={disabled}
+                    onClick={() => {
+                      setRemoving(false);
+                      onAction({
+                        kind: "remove",
+                        activity_id: slot.activity_id!,
+                        reason: r.reason,
+                      });
+                    }}
+                  >
+                    {t(r.key)}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="plan-chip is-small is-ghost"
+                  onClick={() => setRemoving(false)}
+                >
+                  {t("plan.cancel")}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -301,28 +303,30 @@ export function ActivitySheet({
   const image = activityImage(slot.activity_id);
   return (
     <BottomSheet open title={slot.title} onClose={onClose}>
-      {image && (
-        <figure className="mb-3">
-          <img
-            src={image.url}
-            alt={image.alt}
-            loading="lazy"
-            className="activity-hero w-full aspect-[4/3] rounded-lg object-cover"
-          />
-          <figcaption className="mt-1 text-xs text-muted-foreground">
-            {t("image.ai_generated")}
-          </figcaption>
-        </figure>
-      )}
-      <ActivityDetails
-        slot={slot}
-        disabled={busy}
-        readOnly={readOnly}
-        onAction={(action) => {
-          onAction(action);
-          onClose();
-        }}
-      />
+      <div className="sheet-body">
+        {image && (
+          <figure className="mb-3">
+            <img
+              src={image.url}
+              alt={image.alt}
+              loading="lazy"
+              className="activity-hero w-full aspect-[4/3] rounded-lg object-cover"
+            />
+            <figcaption className="mt-1 text-xs text-muted-foreground">
+              {t("image.ai_generated")}
+            </figcaption>
+          </figure>
+        )}
+        <ActivityDetails
+          slot={slot}
+          disabled={busy}
+          readOnly={readOnly}
+          onAction={(action) => {
+            onAction(action);
+            onClose();
+          }}
+        />
+      </div>
     </BottomSheet>
   );
 }
