@@ -20,6 +20,7 @@
 | `GET /auth/me` | ログイン中の利用者 → `{login_id, display_name, lang}`。未ログインは 401 | routers/accounts.py |
 | `PUT /auth/interests` | オンボーディングで選んだ関心を嗜好に保存。`{tags: [InterestTag, ...]}` → 204。知らないタグは 422 | routers/accounts.py |
 | `PUT /auth/lang` | 利用者の言語。`{lang: "ja" \| "en"}` → 204。それ以外は 422。以後に組むプラン・コードが作る文がこの言語になる（§1.2） | routers/accounts.py |
+| `GET /conversations` | これまでの相談の一覧（§1.3）。最新から最大50件 | routers/conversations.py |
 | `POST /conversations` | 新しい会話（title は利用者の言語で「新しい相談」／「New conversation」）を作る → 会話の詳細（下記） | routers/conversations.py |
 | `GET /conversations/latest` | 最新の会話の詳細。会話が無ければ 404 | routers/conversations.py |
 | `GET /conversations/{id}` | 会話の詳細。無い・他人の会話は 404 | routers/conversations.py |
@@ -66,6 +67,29 @@ role=user・`meta.kind == "plan_note"` の1行（「（プランを更新しま�
 - 発話の言語に従うもの：LLM の答えと、通常のターンでコードが答えに足す文（安全の注意の見出しなど）
 - 言語を変えても、保存済みの payload（表示中のプラン・登録したプラン）は組んだときの言語のまま
 - 体験名・施設名などのデータの文は英語でも日本語のまま（英語の文の中では引用符で囲む）
+
+### 1.3 GET /conversations（これまでの相談）
+
+ログイン中の利用者の会話を最大50件返す。未ログインは401。
+`last_at` 降順、同じ時刻なら `id` 降順。発話（messages）が1つも無い会話と他人の会話は除く。
+該当する会話が無ければ `[]`。
+
+```json
+[
+  {
+    "id": 12,
+    "title": "鳥海山の近くで遊びたい",
+    "started_at": "2026-10-22T01:00:00Z",
+    "last_at": "2026-10-22T02:00:00Z",
+    "has_plan": true
+  }
+]
+```
+
+応答の各行は `id`（会話ID）、`title`（会話の題）、`started_at`（開始日時）、
+`last_at`（最終更新日時）、`has_plan`（プランの有無）の5項目。
+`has_plan` は payload の `status` が `"ok"` の snapshot が1つ以上あるときだけ真。
+`"need_date"` の snapshot だけなら偽。最新の snapshot に限らず判定する。
 
 ## 2. POST /chat
 

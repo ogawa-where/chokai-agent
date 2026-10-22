@@ -38,6 +38,15 @@ class ConversationRow:
 
 
 @dataclass(frozen=True)
+class ConversationItemRow:
+    id: int
+    title: str
+    started_at: datetime
+    last_at: datetime
+    has_plan: bool
+
+
+@dataclass(frozen=True)
 class MessageRow:
     id: int
     conversation_id: int
@@ -103,6 +112,7 @@ class Repos(Protocol):
     async def get_conversation(self, conversation_id: int) -> ConversationRow | None: ...
     async def latest_conversation(self, user_id: int) -> ConversationRow | None: ...
     async def list_conversations(self, user_id: int) -> list[ConversationRow]: ...
+    async def list_conversation_items(self, user_id: int, limit: int = 50) -> list[ConversationItemRow]: ...
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None: ...
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
