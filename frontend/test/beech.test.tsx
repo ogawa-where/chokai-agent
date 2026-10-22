@@ -94,9 +94,14 @@ describe("BeechThinking", () => {
   it("uses DPR and keeps the scene on status changes", () => {
     vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(3);
     const { getByTestId, rerender } = render(<BeechThinking status="searching" size="sm" />);
-    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "192");
+    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "168");
     rerender(<BeechThinking status="organizing" size="sm" />);
     expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
+    expect(getByTestId("beech-thinking")).toHaveAttribute("height", "160");
+    rerender(<BeechThinking status="organizing" size="md" />);
+    expect(getByTestId("beech-thinking")).toHaveStyle({ width: "104px", height: "100px" });
+    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "208");
+    expect(getByTestId("beech-thinking")).toHaveAttribute("height", "200");
   });
   it("updates fresh palettes without rebuilding or losing leaves", () => {
     const setPalette = vi.spyOn(BeechScene.prototype, "setPalette");

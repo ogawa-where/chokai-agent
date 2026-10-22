@@ -144,7 +144,7 @@ export function PlanItinerary({
                             {t("plan.range", { a: s.start, b: s.end })}
                           </span>
                           {s.reason && (
-                            <span className="block ml-9 text-sm text-body truncate">
+                            <span className="block ml-9 text-sm text-body line-clamp-2">
                               {s.reason.clauses?.[0] ?? s.reason.text}
                             </span>
                           )}

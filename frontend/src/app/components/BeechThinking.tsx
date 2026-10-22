@@ -18,7 +18,7 @@ export function BeechThinking({ status, size = "md", reducedMotion, className, p
   const currentPalette = useRef(palette);
   currentPalette.current = palette;
   const repaint = useRef<(() => void) | null>(null);
-  const width = size === "sm" ? 96 : 120, height = size === "sm" ? 80 : 100;
+  const width = size === "sm" ? 84 : 104, height = size === "sm" ? 80 : 100;
   useEffect(() => {
     const element = canvas.current, ctx = element?.getContext("2d");
     if (!element || !ctx) return;

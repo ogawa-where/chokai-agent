@@ -92,7 +92,7 @@ export function BottomSheet({
       >
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
         <div className="mb-3 flex items-center justify-between">
-          <h2 id={id} className="font-semibold">
+          <h2 id={id} className="font-semibold balanced-text">
             {title}
           </h2>
           <button

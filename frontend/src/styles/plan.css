@@ -17,13 +17,17 @@
 .plan-map .route-label::before {
   display: none;
 }
-.plan-map .leaflet-bar {
+.plan-map .leaflet-touch .leaflet-bar,
+.plan-map .leaflet-control-zoom.leaflet-bar {
   border-radius: 8px;
   box-shadow: none;
   border: 1px solid var(--border);
   overflow: hidden;
 }
-.plan-map .leaflet-bar a {
+.plan-map .leaflet-touch .leaflet-bar a,
+.plan-map .leaflet-control-zoom.leaflet-bar a {
+  height: 30px;
+  line-height: 30px;
   background: var(--card);
   color: var(--foreground);
   border-color: var(--border);
@@ -113,6 +117,8 @@
     border: 1px dashed var(--border);
   }
   .slot-title {
+    text-wrap: pretty;
+    text-wrap: balance;
     font-family: var(--font-sans);
     font-size: 15px;
     font-weight: 500;
@@ -563,4 +569,10 @@
     padding-block: 0;
     font-size: 15px;
   }
+}
+
+/* 見出しと案内文の改行を均し、短い行だけが残るのを避ける。 */
+.balanced-text {
+  text-wrap: pretty;
+  text-wrap: balance;
 }
