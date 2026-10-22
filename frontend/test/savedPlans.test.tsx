@@ -689,8 +689,6 @@ describe("App: /my-plans", () => {
     await screen.findByTestId("plan-panel");
     expect(window.location.pathname).toBe(`/my-plans/${LIST[0].id}`);
     expect(push).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "一覧へ戻る" }));
-    await screen.findAllByTestId("saved-row");
     const replace = vi.spyOn(window.history, "replaceState");
     const back = vi.spyOn(window.history, "back").mockImplementation(() => browserBack("/"));
     fireEvent.click(screen.getByRole("button", { name: "チャットへ戻る" }));

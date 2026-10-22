@@ -126,6 +126,11 @@ class MemoryRepos:
             for c in rows[:limit]
         ]
 
+    async def set_conversation_title(self, conversation_id: int, title: str) -> None:
+        self._convs[conversation_id] = dataclasses.replace(
+            self._convs[conversation_id], title=title
+        )
+
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
         self._convs[conversation_id] = dataclasses.replace(
             self._convs[conversation_id], last_at=at

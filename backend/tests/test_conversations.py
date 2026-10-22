@@ -1209,3 +1209,37 @@ def test_list_conversations_limit_50(client, repos):
     assert response.status_code == 200
     # 同じ last_at は id 降順。
     assert [row["id"] for row in response.json()] == list(reversed(ids))[:50]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lang", ["ja", "en"])
+async def test_precreated_conversation_title_uses_first_chat(repos, scripted, lang):
+    from httpx import ASGITransport, AsyncClient
+
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as client:
+        response = await client.post("/auth/register", json={"display_name": "Title"},
+                                     headers={"Accept-Language": lang})
+        assert response.status_code == 200
+        conv = (await client.post("/conversations")).json()["conversation"]
+        assert conv["title"] == ("新しい相談" if lang == "ja" else "New conversation")
+        text = "最初の相談として鳥海山周辺の観光について詳しく教えてください。"
+        response = await client.post("/chat", json={"conversation_id": conv["id"], "message": text})
+        assert response.status_code == 200
+        assert (await client.get("/conversations")).json()[0]["title"] == text[:30]
+        response = await client.post("/chat", json={"conversation_id": conv["id"], "message": "次の相談"})
+        assert response.status_code == 200
+        assert (await client.get("/conversations")).json()[0]["title"] == text[:30]
+
+
+@pytest.mark.asyncio
+async def test_prepare_precreated_title_only_changes_before_first_user_message(repos):
+    user = await _user(repos)
+    conv = await conversations.create_conversation(repos, user)
+    # assistant だけの履歴でも、最初の利用者の発話を題にする。
+    await repos.add_message(conv.id, "assistant", "こんにちは", {})
+    text = "鳥海山の近くで子どもと楽しめるところを教えてください。水辺がいいです"
+    prep = await conversations.prepare_turn(repos, user, conv.id, text, T0)
+    assert prep.conversation.title == text[:30]
+    prep = await conversations.prepare_turn(repos, user, conv.id, "次の質問", T0)
+    assert prep.conversation.title == text[:30]
+    assert (await repos.get_conversation(conv.id)).title == text[:30]
