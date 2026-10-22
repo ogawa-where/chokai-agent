@@ -56,7 +56,7 @@ export function Sidebar({
       ? `${prefix}（${"日月火水木金土"[day]}） ${item.area.name}`
       : `${prefix} (${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day]}) ${item.area.name}`;
   };
-  const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-sm disabled:opacity-50 hover:bg-background focus-visible:outline focus-visible:outline-2";
+  const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-sm disabled:opacity-50 hover:bg-background";
   return (
     <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden border-r border-border bg-[var(--surface-soft)] p-3 text-foreground">
       <p className="mb-5 hidden text-sm lg:block">{t("app.name_short")}</p>

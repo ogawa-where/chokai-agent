@@ -385,10 +385,6 @@
   .route-button:disabled {
     opacity: 0.6;
   }
-  .route-button:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
   .route-station select {
     min-height: 44px;
     max-width: 100%;
@@ -441,19 +437,6 @@
   }
   .plan-map .route-label::before {
     display: none;
-  }
-
-  /* キーボード操作の見える印（プラン部品全体） */
-  .plan-chip:focus-visible,
-  .plan-action:focus-visible,
-  .slot-no:focus-visible,
-  .icon-button:focus-visible,
-  .back-button:focus-visible,
-  .plan-tab:focus-visible,
-  .plan-link:focus-visible,
-  .plan-fold-section > summary:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
   }
 }
 
@@ -532,29 +515,20 @@
 [data-testid="sidebar"] .sidebar-current:hover {
   background: var(--card);
   border-left: 3px solid var(--primary);
+  padding-left: calc(0.75rem - 3px);
   border-radius: 0 8px 8px 0;
 }
 .forest-sheet,
 .forest-answer { line-height: 1.5; }
-:is(.forest-sheet, .forest-answer) button {
-  border-radius: 8px;
-}
-:is(.forest-sheet, .forest-answer) button[aria-pressed],
 .forest-answer .question-option {
   border-radius: 6px;
   background: var(--card);
   border-color: var(--border);
   color: var(--foreground);
 }
-:is(.forest-sheet, .forest-answer) button[aria-pressed="true"],
 .forest-answer .question-option:active:not(:disabled) {
   background: var(--primary);
   border-color: var(--primary);
-  color: var(--primary-foreground);
-}
-/* 既存フォームの確定操作は主要ボタン、取消は文字だけ。 */
-:is(.forest-sheet, .forest-answer) fieldset > button:last-child {
-  background: var(--primary);
   color: var(--primary-foreground);
 }
 :is(.forest-sheet, .forest-answer) .is-ghost {
@@ -587,13 +561,4 @@
 .input-pill:focus {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-/* 開閉以外の動きを減らす設定を共通部品でも尊重する。 */
-@media (prefers-reduced-motion: reduce) {
-  :is(.forest-sheet, .forest-answer) *,
-  .input-pill {
-    animation: none;
-    transition: none;
-    scroll-behavior: auto;
-  }
 }

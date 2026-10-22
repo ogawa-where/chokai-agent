@@ -61,7 +61,7 @@ export function ConditionForm({
       type="button"
       key={String(value)}
       aria-pressed={values[key] === value}
-      className={`min-h-11 rounded-xl border border-border px-3 py-2 text-sm ${values[key] === value ? "bg-surface-dark text-on-dark" : "bg-card"}`}
+      className="plan-chip min-h-11 px-3 py-2 text-sm"
       onClick={() => set(key, value)}
     >
       {label}
@@ -232,7 +232,7 @@ export function ConditionForm({
                 type="button"
                 key={key}
                 aria-pressed={Boolean(values[key])}
-                className={`min-h-11 rounded-xl border border-border px-3 ${values[key] ? "bg-surface-dark text-on-dark" : "bg-card"}`}
+                className="plan-chip min-h-11 px-3"
                 onClick={() => set(key, !values[key])}
               >
                 {t(`conditions.${translation}`)}
@@ -264,7 +264,7 @@ export function ConditionForm({
                 key={tag.id}
                 disabled={avoid}
                 aria-pressed={selected.includes(tag.id)}
-                className={`min-h-11 rounded-xl border border-border px-3 py-2 text-sm disabled:opacity-50 ${selected.includes(tag.id) ? "bg-surface-dark text-on-dark" : "bg-card"}`}
+                className="plan-chip min-h-11 px-3 py-2 text-sm disabled:opacity-50"
                 onClick={() =>
                   setSelected((old) =>
                     old.includes(tag.id)
@@ -290,7 +290,7 @@ export function ConditionForm({
               (!(plan.date_chips ?? []).some((c) => c.date === String(values.visit_date)) &&
                 (String(values.visit_date) < min || String(values.visit_date) > max))))
         }
-        className="mt-5 min-h-11 w-full rounded-xl bg-surface-dark p-3 font-semibold text-on-dark disabled:opacity-50"
+        className="mt-5 min-h-11 w-full rounded-lg bg-primary p-3 font-semibold text-primary-foreground disabled:opacity-50"
         onClick={apply}
       >
         {t("conditions.apply")}

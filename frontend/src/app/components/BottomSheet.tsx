@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../lib/i18n";
 
-// 白いシートは上端12pxの角丸と細い罫で区切る。
+// 各シートで共有する白地・上端12pxの角丸・細い罫。ボタンとフォーカスも共通規則に揃える。
 // 設計書 2026-10-20 計画11：下から開き、フォーカスと閉じる操作を一枚に閉じ込める。
 export function BottomSheet({
   open,

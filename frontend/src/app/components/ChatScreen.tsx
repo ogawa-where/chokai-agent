@@ -842,7 +842,7 @@ export function ChatScreen({
   // 鳥海山の稜線は、発話もプランも無い入力欄の上だけに一本描く。
   const composerBox = (
     <>
-      {messages.length === 0 && plan === null && (
+      {empty && plan === null && (
         <svg data-testid="empty-ridge" aria-hidden="true" viewBox="0 0 300 34" className="empty-ridge" fill="none">
           <path d="M1 31 L35 29 L60 26 L82 23 L103 18 L121 15 L138 8 L148 10 L158 3 L166 7 L175 6 L188 15 L207 19 L227 24 L251 27 L278 29 L299 31" stroke="var(--primary)" strokeWidth="1.2" />
         </svg>

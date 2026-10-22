@@ -302,7 +302,7 @@ function SavedRow({
             </button>
             <button
               type="button"
-              className="rounded-lg border border-primary bg-card px-4 text-primary"
+              className="rounded-lg border border-destructive bg-card px-4 text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground"
               style={{ fontSize: "13px", minHeight: "44px" }}
               onClick={doDelete}
               disabled={busy}
