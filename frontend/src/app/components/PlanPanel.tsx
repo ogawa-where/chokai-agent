@@ -22,6 +22,7 @@
 // 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
 import { activityImage, useImageManifest } from "../lib/images";
 import {
+  type ReactNode,
   Suspense,
   lazy,
   useEffect,
@@ -103,11 +104,13 @@ export function PlanChips({
   disabled,
   onAction,
   label,
+  extra,
 }: {
   plan: PlanPayload;
   disabled: boolean;
   onAction: (a: PlanAction) => void;
   label?: string;
+  extra?: ReactNode;
 }) {
   const { t } = useLang();
   const heading = label ?? t("plan.chips");
@@ -122,7 +125,7 @@ export function PlanChips({
   const dates = plan.date_chips ?? [];
   // 出発時刻を聞く（need_time）。日付のチップと同じ見た目・同じ送り方（chip_id "time:840" など）。
   const times = plan.status === "need_time" ? (plan.time_chips ?? []) : [];
-  if (chips.length === 0 && dates.length === 0 && times.length === 0) return null;
+  if (chips.length === 0 && dates.length === 0 && times.length === 0 && !extra) return null;
   return (
     <div
       role="group"
@@ -176,6 +179,7 @@ export function PlanChips({
             {c.label}
           </button>
         ))}
+        {extra}
       </div>
     </div>
   );

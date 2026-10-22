@@ -38,6 +38,16 @@ const DONE_FRAME =
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sendChatStream", () => {
+  it.each([true, false, undefined])("askOnly=%s is serialized only when true", async (askOnly) => {
+    const fetchMock = vi.fn().mockResolvedValue(eventStream([DONE_FRAME]));
+    vi.stubGlobal("fetch", fetchMock);
+    await sendChatStream("q", 3, { askOnly });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toMatchObject({ conversation_id: 3, message: "q" });
+    if (askOnly) expect(body.ask_only).toBe(true);
+    else expect(body).not.toHaveProperty("ask_only");
+  });
+
   it("行とJSONをまたぐチャンクを復元し、token/tool_start/tool_end/done を処理する", async () => {
     const onToken = vi.fn();
     const onToolStart = vi.fn();

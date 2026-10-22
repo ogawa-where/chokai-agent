@@ -9,6 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/app/App";
+import okFixture from "./fixtures/plan_ok.json";
 import { me } from "../src/app/lib/auth";
 
 function json(status: number, body?: unknown): Response {
@@ -401,4 +402,25 @@ describe("useRoute: popstate", () => {
     });
     expect(await screen.findByLabelText("ユーザー名")).toBeInTheDocument();
   });
+});
+
+it("サイドバーの登録行は /my-plans/{id} を push し、戻ると元の会話を復元する", async () => {
+  const detail = { conversation: { id: 7, title: "元の相談", started_at: "", last_at: "" }, messages: [{ id: 1, role: "user", content: "元の発話", created_at: "", meta: {} }], plan: null, snapshot_id: null };
+  const fetched: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    fetched.push(url);
+    return json(200, url === "/auth/me" ? ME :
+      url === "/conversations/latest" || url === "/conversations/7" ? detail :
+      url === "/plans/saved" ? [{ id: 12, title: "保存した旅", date: null, area: null, saved_at: "", slots_summary: [] }] :
+      url === "/plans/saved/12" ? { id: 12, title: "保存した旅", saved_at: "", payload: okFixture } : []);
+  }));
+  render(<App />);
+  await screen.findByText("元の発話");
+  fireEvent.click(screen.getByTestId("sidebar-menu"));
+  fireEvent.click(await screen.findByTestId("sidebar-saved-row"));
+  await waitFor(() => expect(window.location.pathname).toBe("/my-plans/12"));
+  await waitFor(() => expect(fetched).toContain("/plans/saved/12"));
+  act(() => { window.history.replaceState(null, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  expect(await screen.findByText("元の発話")).toBeInTheDocument();
+  expect(fetched).toContain("/conversations/7");
 });
