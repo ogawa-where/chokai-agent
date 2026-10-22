@@ -58,3 +58,12 @@ it("英語の日付とメニュー", async () => {
   expect(await screen.findByText("10/24 (Sat) 遊佐（吹浦・丸池様）")).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Menu" })).toBeInTheDocument();
 });
+it.each(["conversations", "saved"])("%s の取得失敗でも他方を表示し、空表示を隠す", async (failed) => {
+  const p = props();
+  (failed === "conversations" ? p.listConversations : p.listSaved).mockRejectedValue(new Error("offline"));
+  render(<Sidebar {...p} />);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.getAllByTestId(failed === "conversations" ? "sidebar-saved-row" : "sidebar-conv-row")[0]).toBeInTheDocument();
+  expect(screen.queryByText("まだ登録したプランはありません")).not.toBeInTheDocument();
+  expect(screen.queryByText("まだ相談はありません")).not.toBeInTheDocument();
+});
