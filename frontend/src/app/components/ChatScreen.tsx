@@ -1315,7 +1315,7 @@ export function ChatScreen({
             <div
               ref={composerBarRef}
               data-testid="chat-composer-bar"
-              className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background/95 backdrop-blur"
+              className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background/95 backdrop-blur group/composer"
             >
               {messages.length > 0 && showScrollBottom && (
                 <button
@@ -1328,7 +1328,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground"
+                  className="absolute bottom-[calc(100%+12px)] right-4 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-primary shadow-none max-lg:group-focus-within/composer:hidden"
                 >
                   <ArrowDown size={18} />
                 </button>
@@ -1430,7 +1430,7 @@ function UserMenu({
       <button
         ref={toggleRef}
         type="button"
-        className="min-h-[44px] px-2 font-mono text-muted-foreground"
+        className="min-h-[44px] px-2 font-[family-name:var(--font-sans)] text-muted-foreground tracking-[0.04em] rounded-[6px] hover:outline hover:outline-1 hover:outline-border focus:outline focus:outline-1 focus:outline-border focus:outline-offset-0"
         style={{ fontSize: "12px" }}
         aria-haspopup="true"
         aria-expanded={open}
