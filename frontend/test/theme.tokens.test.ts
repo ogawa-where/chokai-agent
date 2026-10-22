@@ -1,5 +1,4 @@
-// デザイントークンの機械的ガード（oc2026 test/theme.tokens.test.ts の流用）。
-// 移植時に色を据え置いた事実を固定する。旧・和/緑パレットの混入も 0 件で強制する。
+// 「森と湧水」のトークン・字体と旧 Claude 風配色の除去を固定する。
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -8,35 +7,58 @@ const SRC = path.resolve(__dirname, "../src");
 const THEME_CSS = path.join(SRC, "styles/theme.css");
 const FONTS_CSS = path.join(SRC, "styles/fonts.css");
 
-/** 移植元（oc2026）から据え置いたトークンの値。 */
-const CLAUDE_TOKENS: Record<string, string> = {
-  "--background": "#faf9f5", // colors.canvas
-  "--foreground": "#141413", // colors.ink
-  "--primary": "#cc785c", // colors.primary（コーラル）
-  "--primary-active": "#a9583e", // colors.primary-active
-  "--primary-foreground": "#ffffff", // colors.on-primary
-  "--muted-foreground": "#6c6a64", // colors.muted
-  "--border": "#e6dfd8", // colors.hairline
-  "--card": "#efe9de", // colors.surface-card
-  "--surface-dark": "#181715", // colors.surface-dark
-  "--destructive": "#c64545", // colors.error
+/** 設計書 §3「森と湧水」の全指定値。 */
+const FOREST_TOKENS: Record<string, string> = {
+  "--background": "#EEF1E8",
+  "--surface-soft": "#E1E7D9",
+  "--secondary": "#E1E7D9",
+  "--muted": "#E1E7D9",
+  "--card": "#FFFFFF",
+  "--surface-cream-strong": "#D4DCCB",
+  "--accent": "#D4DCCB",
+  "--user-bubble": "#E1E7D9",
+  "--foreground": "#22301F",
+  "--card-foreground": "#22301F",
+  "--popover-foreground": "#22301F",
+  "--body-strong": "#2C3B28",
+  "--body": "#3B4A37",
+  "--muted-foreground": "#4F5E4B",
+  "--muted-soft": "#6C7A68",
+  "--primary": "#3F6E46",
+  "--primary-active": "#2F5636",
+  "--primary-disabled": "#C9D4C4",
+  "--primary-foreground": "#F4F7EE",
+  "--accent-amber": "#D99A2B",
+  "--accent-amber-text": "#8A5E12",
+  "--accent-teal": "#3F9C9A",
+  "--destructive": "#A4482A",
+  "--destructive-foreground": "#FFFFFF",
+  "--success": "#3F6E46",
+  "--warning": "#D99A2B",
+  "--border": "#D4DCCB",
+  "--border-soft": "#E1E7D9",
+  "--input-background": "#FFFFFF",
+  "--ring": "#3F6E46",
+  "--surface-dark": "#15201A",
+  "--surface-dark-elevated": "#1F2C23",
+  "--surface-dark-soft": "#1A251E",
+  "--on-dark": "#EEF1E8",
+  "--on-dark-soft": "#A7B3A2",
+  "--radius": "8px",
 };
 
-/** 旧・和/緑パレット。frontend のどこにも残してはならない。 */
+/** 旧 Claude 風パレットは実装に残さない。 */
 const LEGACY_PALETTE = [
-  "#2f5d43", // 旧 primary（深緑）
-  "#f5f3ec", // 旧 background
-  "#2a2e29", // 旧 foreground
-  "#fbfaf5", // 旧 card
-  "#e4ead9", // 旧 secondary
-  "#dbe6d3", // 旧 accent
-  "#eceae1", // 旧 muted
-  "#6e746a", // 旧 muted-foreground
-  "#b23b3b", // 旧 destructive
-  "#f7f6f0", // 旧 primary-foreground
-  "#7c3f2e", // 旧マップマーカー（茶）
-  "rgba(47, 93, 67", // 旧 border（深緑アルファ）
-  "rgba(47,93,67",
+  "#faf9f5",
+  "#f5f0e8",
+  "#efe9de",
+  "#e8e0d2",
+  "#cc785c",
+  "#a9583e",
+  "#e6dfd8",
+  "#ece9e3",
+  "rgba(204, 120, 92",
+  "rgba(204,120,92",
 ];
 
 /** 走査対象: src 配下の実装ファイル。生成物（画像）は対象外。 */
@@ -50,12 +72,12 @@ function walk(dir: string): string[] {
   });
 }
 
-describe("theme.css は移植元のトークンを据え置いている", () => {
+describe("theme.css は設計書 §3 の値を持つ", () => {
   const css = readFileSync(THEME_CSS, "utf8");
 
-  it.each(Object.entries(CLAUDE_TOKENS))("%s は %s である", (token, value) => {
+  it.each(Object.entries(FOREST_TOKENS))("%s は %s である", (token, value) => {
     const re = new RegExp(`${token}\\s*:\\s*${value}\\s*;`, "i");
-    expect(css).toMatch(re);
+    expect(/:root\s*\{([\s\S]*?)\n\}/.exec(css)![1]).toMatch(re);
   });
 
   it("角丸トークンが 4/6/8/12/16px 段階を持つ", () => {
@@ -74,7 +96,7 @@ describe("theme.css は移植元のトークンを据え置いている", () => 
   });
 
   it("ユーザー発話バブルの淡色トークンを持つ", () => {
-    expect(css).toMatch(/--user-bubble:\s*#ece9e3/i);
+    expect(css).toMatch(/--user-bubble:\s*#E1E7D9/i);
   });
 });
 
@@ -82,30 +104,21 @@ describe("fonts.css は見出しセリフ＋本文サンスを読み込む", () 
   const fonts = readFileSync(FONTS_CSS, "utf8");
   const theme = readFileSync(THEME_CSS, "utf8");
 
-  it("セリフ（Latin + 日本語）を読み込む", () => {
-    expect(fonts).toMatch(/Cormorant\+Garamond/);
-    expect(fonts).toMatch(/Noto\+Serif\+JP/);
+  it("指定した字体とウェイトだけを読み込む", () => {
+    expect(fonts).toMatch(/family=BIZ\+UDPGothic:wght@400;700/);
+    expect(fonts).toMatch(/family=Noto\+Serif\+JP:wght@500;600/);
+    expect(fonts).not.toMatch(/Cormorant|Inter|Noto\+Sans\+JP/);
   });
 
-  it("サンス（Latin + 日本語）を読み込む", () => {
-    expect(fonts).toMatch(/Inter/);
-    expect(fonts).toMatch(/Noto\+Sans\+JP/);
-  });
-
-  it("旧・明朝（Shippori Mincho）を読み込まない", () => {
-    expect(fonts).not.toMatch(/Shippori/i);
-    expect(theme).not.toMatch(/Shippori/i);
-  });
-
-  it("--font-serif / --font-sans が新しい書体スタックを指す", () => {
-    expect(theme).toMatch(/--font-serif:[^;]*Cormorant Garamond/);
-    expect(theme).toMatch(/--font-serif:[^;]*Noto Serif JP/);
-    expect(theme).toMatch(/--font-sans:[^;]*Inter/);
-    expect(theme).toMatch(/--font-sans:[^;]*Noto Sans JP/);
+  it("本文と見出しが指定のスタックを指す", () => {
+    expect(theme).toMatch(/--font-sans:\s*"BIZ UDPGothic"/);
+    expect(theme).toMatch(
+      /--font-serif:\s*"Noto Serif JP", "Hiragino Mincho ProN", serif/,
+    );
   });
 });
 
-describe("旧・和/緑パレットが frontend に残存しない", () => {
+describe("旧 Claude 風パレットが frontend に残存しない", () => {
   const files = walk(SRC);
 
   it("走査対象ファイルが存在する（走査の空振り防止）", () => {

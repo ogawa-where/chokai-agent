@@ -12,10 +12,10 @@
   --level-caution-line: #e8a55a;
   --level-caution-tag-bg: #f6e2c2;
   --level-caution-ink: #6f4310;
-  --level-check-bg: #f5f0e8;
+  --level-check-bg: #E1E7D9;
   --level-check-line: #d6cec2;
-  --level-check-tag-bg: #e8e0d2;
-  --level-check-ink: #3d3d3a;
+  --level-check-tag-bg: #D4DCCB;
+  --level-check-ink: #3B4A37;
 }
 
 @layer components {
@@ -96,7 +96,7 @@
   }
   .slot-card.is-active {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(204, 120, 92, 0.18);
+    box-shadow: 0 0 0 3px rgba(63, 110, 70, 0.18);
   }
   .slot-card.is-placeholder {
     background: transparent;
