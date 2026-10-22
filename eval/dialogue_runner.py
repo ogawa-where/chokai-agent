@@ -20,7 +20,7 @@ import json
 import os
 import sys
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta, date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,10 +80,32 @@ async def stream_chat(client, payload):
         return response, events
 
 
+_WD_JA = ['月曜', '火曜', '水曜', '木曜', '金曜', '土曜', '日曜']
+_WD_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+_WD_KEY = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+
+
+def resolve_placeholders(obj, today):
+    """台本の `{far_wd_ja}`・`{far_wd_en}`・`{far_wd}` を、今日から 5 日後の曜日に置き換える（2026-10-22）。
+
+    「明後日」のあとに「やっぱり今度の土曜にする」と言う台本は、木曜に流すと明後日＝土曜で日付が変わらず落ちた。
+    5 日後の曜日なら「明日」（時刻の聞き返し）にも「明後日」にも重ならない。
+    """
+    if isinstance(obj, dict):
+        return {k: resolve_placeholders(v, today) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [resolve_placeholders(v, today) for v in obj]
+    if isinstance(obj, str) and '{far_wd' in obj:
+        wd = (date.fromisoformat(today) + timedelta(days=5)).weekday()
+        return obj.replace('{far_wd_ja}', _WD_JA[wd]).replace('{far_wd_en}', _WD_EN[wd]).replace('{far_wd}', _WD_KEY[wd])
+    return obj
+
+
 async def run_case(client, repos, case, run, timeout=120):
     """§5.4: 新規ユーザーで、一度に一つのケースだけを流す。"""
     client.cookies.clear()
     today = datetime.now(JST).date().isoformat()
+    case = resolve_placeholders(case, today)
     out = dict(id=case['id'], run=run, tags=case.get('tags', []), safety=case.get('safety', False),
                why=case.get('why', ''), today=today, turns=[])
     response = await asyncio.wait_for(client.post('/auth/register', json={'display_name': case['id']}), timeout)
@@ -233,7 +255,7 @@ async def main_async(argv=None):
                 (not args.tags or set(r.get('tags', [])) & set(args.tags.split(',')))]
         for row in rows:
             for i, turn in enumerate(row['turns']):
-                case = selected.get(row['id'])
+                case = resolve_placeholders(selected.get(row['id']), row['today'])
                 expect = case['turns'][i].get('expect', {}) if case and i < len(case['turns']) else turn['input'].get('expect', {})
                 turn['verdicts'] = evaluate(expect, turn, today=row['today'])
                 if turn.get('error') or any(e['event'] == 'error' for e in turn['events']):
