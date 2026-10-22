@@ -327,7 +327,7 @@ describe("en で各画面の固定の文が英語", () => {
     window.history.replaceState(null, "", "/my-plans");
     inLang("en", <SavedPlansScreen onBack={() => {}} onAuthError={() => {}} />);
     const row = await screen.findByTestId("saved-row");
-    expect(row).toHaveTextContent(/Saved 10\/17/);
+    expect(row).toHaveTextContent(/Saved Oct 17/);
     fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
     expect(within(row).getByText("Delete this plan?")).toBeInTheDocument();
     expect(within(row).getByRole("button", { name: "Cancel" })).toBeInTheDocument();

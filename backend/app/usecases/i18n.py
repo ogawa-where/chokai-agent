@@ -209,7 +209,7 @@ T: dict[str, dict[str, str]] = {
         "tag.drive_cycle": ("ドライブ・自転車", "driving & cycling"),
         # --- 枠・体力・同行者・見ごろ ---
         "slot.morning": ("午前", "Morning"),
-        "slot.lunch": ("昼", "Midday"),
+        "slot.lunch": ("昼", "Lunch"),
         "slot.afternoon": ("午後", "Afternoon"),
         # 文の中の枠（「午前の固定を外しました」→ "Unpinned the morning"）
         "slot_in.morning": ("午前", "the morning"),

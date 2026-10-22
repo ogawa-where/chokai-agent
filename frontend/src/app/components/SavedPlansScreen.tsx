@@ -58,9 +58,9 @@ function savedAtLabel(iso: string): string {
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleString(getLang() === "en" ? "en-US" : "ja-JP", {
     timeZone: "Asia/Tokyo",
-    month: "numeric",
+    month: getLang() === "en" ? "short" : "numeric",
     day: "numeric",
-    hour: "2-digit",
+    hour: getLang() === "en" ? "numeric" : "2-digit",
     minute: "2-digit",
   });
 }

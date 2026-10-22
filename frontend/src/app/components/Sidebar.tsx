@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listConversations as defaultListConversations, type ConversationItem } from "../lib/conversations";
 import { listSaved as defaultListSaved, type SavedSummary } from "../lib/savedPlans";
+import { dateLabel } from "../lib/plan";
 import { useLang } from "../lib/i18n";
 
 // サイドバーは淡い森の面、現在の相談だけ白地と左罫で示す。
@@ -54,7 +55,7 @@ export function Sidebar({
     const prefix = `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
     return lang === "ja"
       ? `${prefix}（${"日月火水木金土"[day]}） ${item.area.name}`
-      : `${prefix} (${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day]}) ${item.area.name}`;
+      : `${dateLabel({ date: item.date, weekday_ja: null })} ${item.area.name}`;
   };
   const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-sm disabled:opacity-50 hover:bg-background";
   return (
@@ -71,7 +72,7 @@ export function Sidebar({
       <h2 className="mt-[18px] px-3 text-[14px] tracking-[0.02em] font-medium font-[family-name:var(--font-serif)]">{t("side.past")}</h2>
       {loaded && !failed && conversations.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.past_empty")}</p>}
       {conversations.map((item) => <button type="button" key={item.id} data-testid="sidebar-conv-row" aria-current={item.id === currentId ? "true" : undefined} disabled={busy} onClick={() => onOpenConversation(item.id)} className={`${rowClass} ${item.id === currentId ? "sidebar-current font-medium" : ""}`}>
-        <span className="block truncate">{item.title}</span>
+        <span className="flex min-w-0"><span className="truncate">{item.title}</span>{item.title.length >= 30 && <span aria-hidden="true" className="shrink-0">…</span>}</span>
         <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{relativeDate(item.last_at)}{item.has_plan && <span className="rounded-[6px] border border-border bg-card px-1">{t("side.has_plan")}</span>}</span>
       </button>)}
     </nav>
