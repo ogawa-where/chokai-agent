@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100" viewBox="0 0 160 100" role="img" aria-labelledby="title desc">
+  <title id="title">鳥海のブナ</title>
+  <desc id="desc">小さなブナの木と舞う葉を描いた静止画</desc>
+  <path d="M52 93 C54 82 52 72 51 64 C49 52 38 49 30 35 M52 67 C65 54 66 43 67 31 M52 75 C57 56 75 52 85 45 M51 65 C47 48 49 35 52 22" fill="none" stroke="#827B69" stroke-width="5" stroke-linecap="round" />
+  <path d="M46 94 Q51 80 50 69 Q54 77 60 94" fill="#9A927B" />
+  <path d="M12 37 C10 26 20 18 32 18 C40 6 55 6 65 13 C78 8 88 18 86 28 C96 33 96 46 82 50 C78 61 61 64 52 56 C40 63 28 57 24 51 C13 53 8 45 12 37 Z" fill="#779276" />
+  <path d="M19 34 C23 22 35 25 42 24 C44 12 59 16 64 21 C80 18 84 32 80 39 C72 51 62 47 55 47 C39 56 30 46 25 44" fill="none" stroke="#ACC19A" stroke-width="5" opacity=".65" stroke-linecap="round" />
+  <path d="M110 33 Q116 30 119 37 Q114 45 110 33Z" fill="#9FAF83" />
+  <path d="M136 58 Q143 55 144 65 Q138 68 136 58Z" fill="#B68B56" />
+  <path d="M106 80 Q113 75 114 85 Q108 90 106 80Z" fill="#76916D" />
+  <path d="M18 95 Q52 90 90 95" fill="none" stroke="#8C947E" stroke-width="1.3" opacity=".6" />
+</svg>

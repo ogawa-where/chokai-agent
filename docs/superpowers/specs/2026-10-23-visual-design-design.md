@@ -79,9 +79,9 @@
 | ボタン全般 | 主要＝苔色の塗り、次点＝白地＋苔色の文字と罫、取り消し＝文字だけ。角丸 8px |
 | フォーカス | `--ring` 2px、必ず見える |
 | 空の画面 | 鳥海山の稜線の SVG（1.2px、`--primary`）を入力欄の上に 1 本。文は今のまま |
-| 動き | 追加しない。引き出し・シートの開閉だけ今の動きを残す。`prefers-reduced-motion` を尊重 |
+| 動き | 思考中の表示だけ §9 の「ブナの木」に置き換える。ほかは引き出し・シートの開閉だけ今の動きを残す。`prefers-reduced-motion` を尊重 |
 
-やらないこと：レイアウト・情報の並び・文言・`data-testid`・API・backend の変更。アイコンの追加。グラデーション・影・装飾の追加。
+やらないこと：レイアウト・情報の並び・文言・`data-testid`・API・backend の変更。アイコンの追加。グラデーション・影・装飾の追加（§9 の木を除く）。
 
 ## 6. テストの置き換え（意図した変更。`frontend/test`）
 
@@ -107,3 +107,31 @@
 - 苔色 `#3F6E46` は文字色にも使える濃さにした（コーラルは使えなかった）。もっと明るい緑が好みなら `#4C7A4F` だが、地の上で 4.4:1 で AA を割る。
 - 山吹を「昼の枠」と「状態の点」「固定の印」の 3 か所に限定。広げると暖色が勝って落ち着きが失われる。
 - 影を全廃。面の段差と罫だけで十分に区別できる。
+
+## 9. 思考中の表示「ブナの木」（研究者が用意した引き継ぎ一式 `docs/handoff/chokai-forest/` を実装する）
+
+研究者の指示（2026-10-23）：「全体 UI と、思考中のブナの木（Chokai_Forest_Handoff）の実装を完了させる」。引き継ぎの仕様は
+`docs/handoff/chokai-forest/docs/beech-thinking-animation.md`（マスター仕様）・`state-mapping.md`（状態の対応）・`visual-qa-checklist.md`（確認項目）、
+参考実装は `demo/chokai-forest.js`（依存なしの Canvas 2D）と `demo/index.html`。**引き継ぎの `prompts/` と `scripts/` は、この計画の
+Codex 実装依頼の材料として読むだけで、そのまま実行しない**（実行場所・ファイル配置が本リポジトリと違う）。
+
+**何を作るか**
+- `frontend/src/app/components/BeechThinking.tsx`：160×100px（スマホは 128×80 に縮小）、背景透明、`aria-hidden`、Canvas 2D。
+  公開インターフェース `status: "thinking" | "searching" | "organizing" | "generating" | "done"` と `reducedMotion` を props で受ける。
+  物理（葉ごとの位置・速度・回転・寿命、重力・風・揺らぎ、突風での上昇）は `demo/chokai-forest.js` を TypeScript に移植する。
+  状態が変わっても葉を一斉に消さず、風と発生頻度を補間する。非表示・アンマウントで requestAnimationFrame と監視を確実に解放。
+  `prefers-reduced-motion` なら `assets/beech-static.svg` 相当の静止画を描く。色は §3 のトークンに合わせる
+  （幹 `#756E5C`/`#A59B83`、樹冠 `#779276`/`#9AAE88` はそのまま使ってよい。飛ぶ葉は苔色と山吹 `#D99A2B`・`#B68B56` の少数）。
+- `ChatScreen.tsx` の既存の思考中表示（`data-testid="chat-thinking"`、`ThinkingDots` ＋「考えています…」）を、木＋既存の文に置き換える。
+  文は今までどおり `ToolTrace` の行（「ナレッジを検索中: …」「プランを組んでいます」）と「考えています…」が担い、**読み上げは既存の文だけ**。
+  木はその左に並べる（本文に被らないようクリップ）。本文のトークンが届き始めたら木は `generating`、`done` で最後の 1 枚が着地して閉じる。
+- 状態の対応（**取得できる事実だけ**。`lib/chat-stream.ts` の SSE イベント）：送信直後〜最初のイベントまで `thinking`、
+  `tool_start` の `tool` が `search_knowledge`／`grep_knowledge` なら `searching`、`plan_day` なら `organizing`（プランを組む＝情報をまとめる。
+  これは実際のツール名に基づく）、最初の `token` で `generating`、`done` で `done`。`error`・中断（止める）は非表示。
+  前のターンのイベントが新しいターンに混ざらないよう `client_turn_id`（`message_id`）で区別。
+
+**確認**
+- 部品テスト（`frontend/test/beech.test.tsx`）：status の切り替えで葉を破棄しない（内部状態の件数が続く）、アンマウントで rAF が解放される（`cancelAnimationFrame` が呼ばれる）、
+  reduced-motion で静止描画、`aria-hidden`。`chatscreen.test.tsx`：思考中に木が出て、`done` で閉じる、testid `chat-thinking` は不変。
+- Playwright：30 秒以上表示してテレポート・硬いループが無い（動画でなくスクリーンショットを 3 枚）、本文に被らない、390px で横スクロールなし。
+- 引き継ぎの `visual-qa-checklist.md` を実装の最後に一通り見る。
