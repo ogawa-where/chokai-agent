@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -1154,7 +1154,7 @@ def test_list_conversations_orders_by_last_at_and_hides_empty_and_others(client,
         # 最新 snapshot が need_date でも、過去に ok があればプランあり。
         await repos.add_snapshot(first.id, {"status": "need_date"}, {}, None, "chat", None)
         await repos.touch_conversation(first.id, T0)
-        await repos.touch_conversation(second.id, T0.replace(day=18))
+        await repos.touch_conversation(second.id, T0 + timedelta(days=1))
         return first, second
 
     first, second = asyncio.run(seed())

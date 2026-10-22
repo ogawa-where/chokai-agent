@@ -39,6 +39,7 @@ class ConversationRow:
 
 @dataclass(frozen=True)
 class ConversationItemRow:
+    """一覧用。発話のある会話だけ。"""
     id: int
     title: str
     started_at: datetime

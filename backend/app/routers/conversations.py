@@ -49,7 +49,7 @@ async def create(user: accounts.UserRow = Depends(current_user)) -> Conversation
 
 
 @router.get("", response_model=list[ConversationItem])
-async def list_items(user: accounts.UserRow = Depends(current_user)):
+async def list_items(user: accounts.UserRow = Depends(current_user)) -> list[conversations.ConversationItemRow]:
     return await conversations.list_conversation_items(get_repos(), user)
 
 
