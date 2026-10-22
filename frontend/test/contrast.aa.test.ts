@@ -1,9 +1,5 @@
-// コーラル文字のコントラスト回帰ガード（oc2026 test/contrast.aa.test.ts の流用）。
-// 本テストは
-//   (1) トークン組（本文インク×明色面、リンク色×canvas）が AA(4.5:1) を満たすこと
-//   (2) 画面コンポーネントに文字色としての `text-primary`（≈3.11:1）が残らないこと
-// を機械的に固定する。コーラルは主要アクションの「面」にだけ使う。
-import { readFileSync } from "node:fs";
+// 「森と湧水」の文字色は AA を満たし、山吹の装飾色は文字に使わない。
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -73,35 +69,35 @@ describe("本文・見出しインクは明色面すべてで AA(4.5:1) を満�
     );
   });
 
-  it("回帰の記録: コーラル --primary は canvas 上で AA を満たさない（＝文字色に使えない）", () => {
-    expect(contrast(t["--primary"], t["--background"])).toBeLessThan(4.5);
+  const pairs = [
+    ["--primary", "--background"],
+    ["--primary", "--card"],
+    ["--muted-foreground", "--background"],
+    ["--muted-foreground", "--surface-soft"],
+    ["--muted-foreground", "--card"],
+    ["--primary-foreground", "--primary"],
+    ["--accent-amber-text", "--background"],
+  ];
+  it.each(pairs)("%s × %s が AA を満たす", (fg, bg) => {
+    expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
   });
 });
 
-describe("画面コンポーネントに文字色のコーラルが残らない", () => {
-  const SURVIVING = [
-    "app/App.tsx",
-    "app/components/ChatScreen.tsx",
-    "app/components/ToolTrace.tsx",
-    "app/components/Md.tsx",
-  ];
-
-  // 裸の text-primary（コーラル文字）のみ禁止。text-primary-foreground（コーラル面上の
-  // 白文字）と text-primary-active（AA 合格の濃コーラルリンク）は許容。
-  const BARE_TEXT_PRIMARY = /text-primary(?![-\w])/;
-
-  it.each(SURVIVING)("%s に裸の text-primary が 0 件", (rel) => {
-    const text = readFileSync(path.join(SRC, rel), "utf8");
-    const hits = text
-      .split("\n")
-      .flatMap((line, i) => (BARE_TEXT_PRIMARY.test(line) ? [`${rel}:${i + 1}`] : []));
-    expect(hits).toEqual([]);
+/** src 全体を走査し、装飾用山吹の文字への流用を防ぐ。 */
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return walk(full);
+    return /\.(tsx?|jsx?|css|html)$/.test(full) ? [full] : [];
   });
-
-  it("共通表示規約ユーティリティが定義されている", () => {
-    const css = readFileSync(THEME_CSS, "utf8");
-    for (const cls of [".input-pill", ".bubble-user", ".bubble-assistant", ".composer"]) {
-      expect(css).toContain(cls);
-    }
-  });
+}
+it("装飾用 --accent-amber を文字色に使わない", () => {
+  const files = walk(SRC);
+  expect(files.length).toBeGreaterThan(5);
+  const hits = files.filter((file) =>
+    /text-\[var\(--accent-amber\)\]|(?:^|[;{\s])color\s*:\s*var\(--accent-amber\)/m.test(
+      readFileSync(file, "utf8"),
+    ),
+  );
+  expect(hits).toEqual([]);
 });
