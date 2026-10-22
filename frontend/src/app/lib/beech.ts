@@ -17,7 +17,6 @@ export const DEFAULT_BEECH_PALETTE: BeechPalette = {
   leaves: ["#3F6E46", "#D99A2B", "#B68B56"],
 };
 const TAU = Math.PI * 2;
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
 // thinking は漂い、searching は散開、organizing は整流、generating は少数、done は着地へ。
 const SETTINGS = {
   thinking: { spawn: 1, wind: .7, gust: .34, max: 5 },
@@ -47,7 +46,8 @@ export class BeechScene {
   private timer = 0;
   private elapsed: number;
   constructor(private ctx: CanvasRenderingContext2D, private w: number, private h: number,
-    private palette: BeechPalette, now: () => number = () => 0) { this.elapsed = now() / 1000; }
+    private palette: BeechPalette, now: () => number = () => 0,
+    private random: () => number = Math.random) { this.elapsed = now() / 1000; }
   get leafCount() { return this.leaves.length; }
   setPalette(p: BeechPalette) { this.palette = p; }
   setStatus(s: BeechStatus) {
@@ -55,12 +55,13 @@ export class BeechScene {
     if (s === "done" && this.status !== "done" && this.leaves.length === 0) this.spawnLeaf();
     this.status = s;
   }
+  private rand(a: number, b: number) { return a + this.random() * (b - a); }
   private spawnLeaf() {
     const anchors = [[19,36],[30,19],[42,15],[58,17],[73,24],[79,39],[64,45],[43,47],[30,48],[56,31]];
-    const [x, y] = anchors[Math.floor(rand(0, anchors.length))];
-    this.leaves.push({ x: x + rand(-5,5), y: y + rand(-4,4), vx: rand(2,12), vy: rand(-8,7),
-      angle: rand(0,TAU), spin: rand(-3.3,3.3), size: rand(2.4,4.2), seed: rand(0,TAU), age: 0,
-      tone: Math.floor(rand(0, Math.max(1, this.palette.leaves.length))) });
+    const [x, y] = anchors[Math.floor(this.rand(0, anchors.length))];
+    this.leaves.push({ x: x + this.rand(-5,5), y: y + this.rand(-4,4), vx: this.rand(2,12), vy: this.rand(-8,7),
+      angle: this.rand(0,TAU), spin: this.rand(-3.3,3.3), size: this.rand(2.4,4.2), seed: this.rand(0,TAU), age: 0,
+      tone: Math.floor(this.rand(0, Math.max(1, this.palette.leaves.length))) });
   }
   step(dtMs: number) {
     if (!Number.isFinite(dtMs) || dtMs <= 0) return;
