@@ -86,6 +86,37 @@ async def conversations_and_messages(r: Repos) -> None:
     assert (await r.list_messages(c1.id))[1].meta == {"k": 1}
 
 
+async def list_conversation_items(r: Repos) -> None:
+    user = await r.create_user("a", "A", "ja")
+    other = await r.create_user("b", "B", "ja")
+    assert await r.list_conversation_items(user.id) == []
+    await r.create_conversation(user.id, "empty")
+    foreign = await r.create_conversation(other.id, "foreign")
+    await r.add_message(foreign.id, "user", "hi", {})
+    rows = []
+    at = T0
+    for i in range(4):
+        conv = await r.create_conversation(user.id, str(i))
+        await r.add_message(conv.id, "user", "hi", {})
+        await r.touch_conversation(conv.id, at)
+        rows.append(conv)
+    await r.add_snapshot(rows[-1].id, {"status": "ok"}, {}, None, "chat", None)
+    for conv in rows[-2:]:
+        await r.add_snapshot(conv.id, {"status": "need_date"}, {}, None, "chat", None)
+    items = await r.list_conversation_items(user.id, limit=3)
+    assert [r.id for r in items] == [r.id for r in reversed(rows)][:3]
+    assert items[0].has_plan is True
+    assert all(not r.has_plan for r in items[1:])
+    assert items[0].title == rows[-1].title
+    assert items[0].started_at == rows[-1].started_at
+    assert items[0].last_at == at
+    assert await r.list_conversation_items(user.id, limit=1) == items[:1]
+    assert await r.list_conversation_items(user.id, limit=0) == []
+    # last_at takes precedence over id.
+    await r.touch_conversation(rows[0].id, at + dt.timedelta(days=1))
+    assert (await r.list_conversation_items(user.id, limit=1))[0].id == rows[0].id
+
+
 async def snapshots_seq_and_latest(r: Repos) -> None:
     u = await r.create_user("a01", "A", "ja")
     c1 = await r.create_conversation(u.id, "t")
@@ -257,6 +288,7 @@ CONTRACT = [
     duplicate_login_is_rejected,
     preferences_roundtrip,
     conversations_and_messages,
+    list_conversation_items,
     snapshots_seq_and_latest,
     saved_plans_and_events,
     duplicate_saved_hash_is_rejected,
