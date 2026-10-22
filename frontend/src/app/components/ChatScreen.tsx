@@ -1,3 +1,6 @@
+import { BeechThinking } from "./BeechThinking";
+import { statusFromTool, type BeechPalette, type BeechStatus } from "../lib/beech";
+
 // 森と湧水：ヘッダ・状態・入力を罫と面で区別し、送信だけ苔色で塗る。
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
@@ -73,6 +76,12 @@ import {
 } from "./PlanPanel";
 import { ToolTrace, type ToolTraceEntry } from "./ToolTrace";
 
+
+// 設計書 §9 に従い、この Canvas パレットに限り色の hex 直書きを許可する。
+const BEECH_PALETTE: BeechPalette = {
+  trunkDark: "#756E5C", trunkLight: "#A59B83", crown: "#779276", crownHighlight: "#9AAE88",
+  leaves: ["#3F6E46", "#D99A2B", "#B68B56"],
+};
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -192,6 +201,7 @@ export function ChatScreen({
   const [askOnly, setAskOnly] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
+  const [thinkingStatus, setThinkingStatus] = useState<BeechStatus>("thinking");
   const busy = pending || planner.busy;
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
@@ -363,6 +373,7 @@ export function ChatScreen({
     turnRef.current = { text: raw, clientTurnId, user: userMessage, conversationId, messageId: null, serverDone: false };
     setMessages((m) => [...m, userMessage]);
     setInput("");
+    setThinkingStatus("thinking");
     setPending(true);
     setStreamingText(null);
     setToolTrace([]);
@@ -378,6 +389,7 @@ export function ChatScreen({
     let pendingPlanStatus: ToolTraceEntry["planStatus"];
     const controller = new AbortController();
     abortRef.current = controller;
+    const isCurrentTurn = () => !controller.signal.aborted && turnRef.current?.clientTurnId === clientTurnId;
     try {
       const done = await onSend(
         text,
@@ -386,19 +398,21 @@ export function ChatScreen({
           ...(askOnly ? { askOnly: true } : {}),
           signal: controller.signal,
           onTurn: ({ user_message_id }) => {
-            if (!controller.signal.aborted && turnRef.current) turnRef.current.messageId = user_message_id;
+            if (isCurrentTurn() && turnRef.current) turnRef.current.messageId = user_message_id;
           },
           onDone: () => {
-            if (!controller.signal.aborted && turnRef.current) turnRef.current.serverDone = true;
+            if (!isCurrentTurn()) return;
+            setThinkingStatus("done");
+            if (turnRef.current) turnRef.current.serverDone = true;
           },
           onConversation: (id) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             if (turnRef.current) turnRef.current.conversationId = id;
             setConversationId(id);
             onConversation?.(id);
           },
           onPlan: (payload) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             const decisions = payload.status === "ok" ? payload.decisions : undefined;
             const planEntry = [...toolTraceRef.current].reverse().find((entry) => entry.tool === "plan_day");
             if (planEntry) {
@@ -416,8 +430,9 @@ export function ChatScreen({
             setPanelOpen(true);
           },
           onToken: (token) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             if (replacedRef.current !== null) return;
+            setThinkingStatus("generating");
             if (toolTraceRef.current.length > 0 && !toolTraceRef.current.some((entry) => entry.tool === "_compose")) {
               toolTraceRef.current = [...toolTraceRef.current, { id: "compose", tool: "_compose", label: "", status: "running" }];
               setToolTrace(toolTraceRef.current);
@@ -428,7 +443,7 @@ export function ChatScreen({
             ensureTypewriter();
           },
           onAnswerReplace: ({ text: replaced, reasons }) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             // 注意の書き足し・重複の除去・プランの更新だけなら「直しました」は出さない（表現を直していない）
             const rs = reasons ?? [];
             revisedNoteRef.current = rs.length === 0 || rs.some((r) => !NOTE_SILENT_REASONS.has(r));
@@ -440,7 +455,8 @@ export function ChatScreen({
             setStreamingText(replaced);
           },
           onToolStart: (payload) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
+            setThinkingStatus(statusFromTool(payload.tool));
             // 行は積む（消さない）。同一ターンで同じツールが何度も呼ばれるので
             // 対応付けは id（= run_id）で行う（04編 §4.5-2）。
             // 前置きの本文のあとにまたツールを呼んだら、「まとめています」の行はいったん外し、
@@ -462,7 +478,7 @@ export function ChatScreen({
             setToolTrace(toolTraceRef.current);
           },
           onToolEnd: (payload) => {
-            if (controller.signal.aborted) return;
+            if (!isCurrentTurn()) return;
             if (
               payload.tool === "plan_day" &&
               (pendingDecisions || pendingPlanStatus) &&
@@ -486,8 +502,9 @@ export function ChatScreen({
       ).finally(() => {
         if (mountedRef.current && !controller.signal.aborted) setAskOnly(false);
       });
-      if (controller.signal.aborted) return;
+      if (!isCurrentTurn()) return;
       if (turnRef.current) turnRef.current.serverDone = true;
+      setThinkingStatus("done");
       finalizingRef.current = true;
       // 吐き切りを待ってから確定バブルへ差し替える。これが無いと done の瞬間に
       // 未表示分が飛ぶ。
@@ -523,6 +540,8 @@ export function ChatScreen({
       ]);
     } catch (e) {
       if (!mountedRef.current || controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
+      if (!isCurrentTurn()) return;
+      setThinkingStatus("done");
       if (e instanceof AuthError) {
         // セッション切れ。失敗の吹き出しは出さず、App がログイン画面へ戻す。
         setStreamingText(null);
@@ -561,6 +580,7 @@ export function ChatScreen({
     const controller = abortRef.current;
     const turn = turnRef.current;
     if (!controller || !turn) return;
+    setThinkingStatus("done");
     setAskOnly(false);
     if (turn.serverDone) {
       // Finish the animation; submit owns final bubble creation and cleanup.
@@ -1264,11 +1284,11 @@ export function ChatScreen({
                   {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}
                   {pending && streamingText === null && (
                     <div
-                      className="bubble-assistant flex items-center gap-2 text-muted-foreground"
+                      className="bubble-assistant flex items-center gap-[10px] overflow-hidden text-muted-foreground"
                       style={{ fontSize: "14px" }}
                       data-testid="chat-thinking"
                     >
-                      <ThinkingDots />
+                      <BeechThinking status={thinkingStatus} size={desktop ? "md" : "sm"} palette={BEECH_PALETTE} />
                       {t("chat.thinking")}
                     </div>
                   )}
