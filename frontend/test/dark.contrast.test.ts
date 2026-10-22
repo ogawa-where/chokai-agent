@@ -27,17 +27,21 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-function darkTokens(): Record<string, string> {
-  const css = readFileSync(DARK_CSS, "utf8");
-  const block = /prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\n {2}\}/.exec(css);
+function darkTokens(source = DARK_CSS): Record<string, string> {
+  const css = readFileSync(source, "utf8");
+  const block =
+    source === DARK_CSS
+      ? /prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([\s\S]*?)\n {2}\}/.exec(css)
+      : /\.dark\s*\{([\s\S]*?)\n\}/.exec(css);
   if (!block) throw new Error("dark.css に :root が見つからない");
   const out: Record<string, string> = {};
-  for (const m of block[1].matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi)) out[m[1]] = m[2];
+  for (const m of block[1].matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6})\s*;/gi))
+    out[m[1]] = m[2];
   return out;
 }
 
-describe("ダークテーマ", () => {
-  const t = darkTokens();
+describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (source) => {
+  const t = darkTokens(source);
 
   it("index.css が plan.css の後に読み込む（トークンを上書きできる順）", () => {
     const css = readFileSync(INDEX_CSS, "utf8");
@@ -45,6 +49,10 @@ describe("ダークテーマ", () => {
   });
 
   const pairs: [string, string][] = [
+    ["--primary", "--background"],
+    ["--primary", "--card"],
+    ["--primary-foreground", "--primary"],
+    ["--accent-amber-text", "--background"],
     ["--foreground", "--background"],
     ["--foreground", "--card"],
     ["--foreground", "--surface-soft"],

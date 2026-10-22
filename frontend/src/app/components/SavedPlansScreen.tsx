@@ -1,3 +1,4 @@
+// 登録した題名は明朝、操作は8pxの角丸と苔色の罫で揃える。
 // マイプラン（/my-plans。spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1）。
 //
 // 登録したプランの一覧（サーバの並び＝登録の新しい順）。1行は題（日付・地域）・登録日時・
@@ -157,7 +158,7 @@ export function SavedPlansScreen({
           {t("saved.back_to_chat")}
         </button>
         <span className="flex-1" />
-        <h1 className="pr-3 text-foreground" style={{ fontSize: "16px" }}>
+        <h1 className="pr-3 font-serif text-foreground" style={{ fontSize: "16px" }}>
           {t("saved.title")}
         </h1>
       </header>
@@ -215,7 +216,7 @@ function Retry({ message, onRetry }: { message: string; onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-full border border-border bg-card px-5 text-foreground"
+        className="rounded-lg border border-primary bg-card px-5 text-primary"
         style={{ fontSize: "14px", minHeight: "44px" }}
       >
         {t("app.retry")}
@@ -292,7 +293,7 @@ function SavedRow({
             </span>
             <button
               type="button"
-              className="rounded-full border border-border px-4 text-foreground"
+              className="rounded-lg px-4 text-primary"
               style={{ fontSize: "13px", minHeight: "44px" }}
               onClick={() => setConfirming(false)}
               disabled={busy}
@@ -301,7 +302,7 @@ function SavedRow({
             </button>
             <button
               type="button"
-              className="rounded-full border border-destructive bg-background px-4 text-destructive"
+              className="rounded-lg border border-destructive bg-card px-4 text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground"
               style={{ fontSize: "13px", minHeight: "44px" }}
               onClick={doDelete}
               disabled={busy}
@@ -313,7 +314,7 @@ function SavedRow({
         ) : (
           <button
             type="button"
-            className="rounded-full px-4 text-muted-foreground underline"
+            className="rounded-lg px-4 text-muted-foreground underline"
             style={{ fontSize: "13px", minHeight: "44px" }}
             onClick={() => setConfirming(true)}
           >

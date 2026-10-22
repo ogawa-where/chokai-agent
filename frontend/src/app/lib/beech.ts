@@ -1,5 +1,10 @@
 // ブナの樹形と落葉の物理。React・DOM に依存せず論理座標 160×100 で描く。
 export type BeechStatus = "thinking" | "searching" | "organizing" | "generating" | "done";
+export function statusFromTool(tool: string): BeechStatus {
+  if (tool === "search_knowledge" || tool === "grep_knowledge") return "searching";
+  if (tool === "plan_day") return "organizing";
+  return "thinking";
+}
 export interface BeechPalette {
   trunkDark: string;
   trunkLight: string;

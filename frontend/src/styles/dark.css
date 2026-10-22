@@ -1,5 +1,5 @@
 /**
- * ダークテーマ（OS の設定 prefers-color-scheme: dark に従う。切り替えのボタンは置かない）。
+ * 森の夜のダークテーマ（OS の設定に従う。手動トグルは未配線）。
  *
  * theme.css の濃色面（surface-dark ファミリ）を地にして、トークンの値だけを差し替える。
  * 部品のクラス・ユーティリティは明るいテーマと同じものを使う。
@@ -14,64 +14,71 @@
     color-scheme: dark;
 
     /* --- Surface --- */
-    --background: #181715;
-    --surface-soft: #1f1e1b;
-    --card: #252320;
-    --surface-cream-strong: #34312c;
-    --popover: #252320;
-    --user-bubble: #2e2b27;
+    --background: #15201A;
+    --surface-soft: #1A251E;
+    --card: #1F2C23;
+    --surface-cream-strong: #2C3B28;
+    --popover: #1F2C23;
+    --user-bubble: #1F2C23;
     /* 濃色のボタンは反転（明るい面＋濃い字） */
-    --surface-dark: #ece7de;
-    --surface-dark-elevated: #dcd6cb;
-    --surface-dark-soft: #e4ded4;
+    --surface-dark: #EEF1E8;
+    --surface-dark-elevated: #D4DCCB;
+    --surface-dark-soft: #E1E7D9;
 
     /* --- Text --- */
-    --foreground: #faf9f5;
-    --body-strong: #ece8e0;
-    --body: #d6d2c9;
-    --card-foreground: #faf9f5;
-    --popover-foreground: #faf9f5;
-    --muted-foreground: #aaa69e;
-    --muted-soft: #8c887f;
-    --on-dark: #181715;
-    --on-dark-soft: #4a4740;
+    --foreground: #EEF1E8;
+    --body-strong: #E1E7D9;
+    --body: #D4DCCB;
+    --card-foreground: #EEF1E8;
+    --popover-foreground: #EEF1E8;
+    --muted-foreground: #A7B3A2;
+    --muted-soft: #A7B3A2;
+    --on-dark: #15201A;
+    --on-dark-soft: #3B4A37;
 
-    /* --- Brand（コーラルは面だけに使う。文字色にしない） --- */
-    --primary: #cc785c;
-    --primary-active: #e09a80;
-    --primary-disabled: #3a3631;
-    --primary-foreground: #ffffff;
+    /* --- Brand（暗い地で文字にも使える苔の明色） --- */
+    --accent-amber: #D99A2B;
+    --accent-amber-text: #D99A2B;
+    --accent-teal: #3F9C9A;
+    --success: #A7B3A2;
+    --warning: #D99A2B;
+    --primary: #A7B3A2;
+    --primary-active: #EEF1E8;
+    --primary-disabled: #3B4A37;
+    --primary-foreground: #15201A;
 
     /* --- 補助面 --- */
-    --secondary: #1f1e1b;
-    --secondary-foreground: #faf9f5;
-    --muted: #1f1e1b;
-    --accent: #34312c;
-    --accent-foreground: #faf9f5;
+    --secondary: #1A251E;
+    --secondary-foreground: #EEF1E8;
+    --muted: #1A251E;
+    --accent: #2C3B28;
+    --accent-foreground: #EEF1E8;
 
     /* --- Semantic --- */
     --destructive: #f08a84;
+    --destructive-foreground: #FFFFFF;
 
     /* --- Line / Input --- */
-    --border: #3a3732;
-    --border-soft: #2c2a26;
-    --input-background: #1f1e1b;
-    --switch-background: #3a3732;
-    --ring: #cc785c;
+    --border: #3B4A37;
+    --border-soft: #2C3B28;
+    --input: #1F2C23;
+    --input-background: #1A251E;
+    --switch-background: #3B4A37;
+    --ring: #A7B3A2;
 
     /* --- 注意の3段階（plan.css） --- */
-    --level-stop-bg: #34201e;
+    --level-stop-bg: #1A251E;
     --level-stop-line: #d46a6a;
-    --level-stop-tag-bg: #552826;
+    --level-stop-tag-bg: #2C3B28;
     --level-stop-ink: #f7cdc9;
     --level-caution-bg: #33291a;
-    --level-caution-line: #e8a55a;
+    --level-caution-line: #D99A2B;
     --level-caution-tag-bg: #4f3c1d;
     --level-caution-ink: #f6dcb0;
-    --level-check-bg: #23211e;
-    --level-check-line: #4a4640;
-    --level-check-tag-bg: #3a3732;
-    --level-check-ink: #dcd7ce;
+    --level-check-bg: #1A251E;
+    --level-check-line: #3B4A37;
+    --level-check-tag-bg: #3B4A37;
+    --level-check-ink: #D4DCCB;
   }
 
   /* カードの中の「確認」の地（明るいテーマは白っぽく抜いている） */
@@ -81,24 +88,24 @@
 
   /* 地図（タイルは明るいまま）: ピンは濃色・白縁に固定、出典表示も明るい地のまま */
   .plan-pin span {
-    background: #181715;
-    color: #faf9f5;
-    border-color: #faf9f5;
+    background: #15201A;
+    color: #EEF1E8;
+    border-color: #EEF1E8;
   }
   .plan-pin.is-active span {
-    background: #a9583e;
+    background: #3F6E46;
   }
   .plan-pin-origin span {
-    background: #1f5fbf;
+    background: #3F6E46;
   }
   .plan-map.leaflet-container {
-    background: #b9b3a8;
+    background: #C9D4C4;
   }
   .plan-map .leaflet-tile-pane {
     filter: brightness(0.78) contrast(1.05);
   }
   .plan-map .leaflet-control-attribution,
   .plan-map .leaflet-control-attribution a {
-    color: #3d3d3a;
+    color: #3B4A37;
   }
 }

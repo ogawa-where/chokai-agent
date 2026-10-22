@@ -55,7 +55,7 @@ it("need_date は日付を先頭で強調する", () => {
   expect(within(screen.getByRole("group")).getAllByRole("button")[0]).toHaveTextContent(
     "📅",
   );
-  expect(screen.getByRole("button", { name: /📅/ })).toHaveClass("bg-primary");
+  expect(screen.getByRole("button", { name: /📅/ })).toHaveClass("bg-surface-cream-strong");
 });
 it("近道とカレンダーから10/25を選び、単一の条件を送る", () => {
   const action = setup();

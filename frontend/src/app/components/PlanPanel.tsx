@@ -1,3 +1,4 @@
+// 森と湧水：直し方は白地のチップ、要約の日付は明朝、操作は苔色の罫で示す。
 // プランのパネル（18編 §4.1・§4.2、21編 §8）。
 //
 // - PlanPanel: パソコン（幅1024px以上）の右側のパネル。上に地図、下に枠ごとのカード。
@@ -346,7 +347,7 @@ function SavePlan({
         <>
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 rounded-full bg-surface-dark text-on-dark px-5"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-card text-primary px-5"
             style={{ fontSize: "14px", minHeight: "44px" }}
             onClick={onSave}
             disabled={disabled || saveState === "saving"}
@@ -764,7 +765,7 @@ export function PlanSummaryCard({
     >
       {/* サムネイルは見出しの右端（行程の一覧を右に押さない。実機 2026-10-21） */}
       <div className="flex items-start justify-between gap-2">
-        <p className="text-foreground" style={{ fontSize: "14px" }}>
+        <p className="text-foreground font-[family-name:var(--font-serif)]" style={{ fontSize: "14px" }}>
           {dateLabel(plan) ?? t("plan.title")}
           {plan.area?.name && (
             <span className="text-muted-foreground ml-2">{plan.area.name}</span>
@@ -777,7 +778,7 @@ export function PlanSummaryCard({
             width={64}
             height={48}
             loading="lazy"
-            className="shrink-0 rounded-lg object-cover"
+            className="shrink-0 rounded-[6px] object-cover"
           />
         )}
       </div>
@@ -829,7 +830,7 @@ export function PlanSummaryCard({
       )}
       <button
         type="button"
-        className="mt-3 w-full rounded-full bg-surface-dark text-on-dark py-2.5"
+        className="mt-3 w-full rounded-lg border border-primary bg-card text-primary py-2.5"
         style={{ fontSize: "14px" }}
         onClick={onOpen}
         data-testid="plan-summary-open"

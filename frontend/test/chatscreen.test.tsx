@@ -4,7 +4,7 @@
 // 新規: ツールトレース（FR-1.4）・履歴の全量送信・出典リスト。
 import { cloneElement, isValidElement, type ReactElement } from "react";
 import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import { sendChatStream, type ChatStreamHandlers, type DonePayload } from "../src/app/lib/chat-stream";
@@ -62,6 +62,14 @@ function type(text: string) {
   fireEvent.change(screen.getByTestId("chat-input"), { target: { value: text } });
 }
 
+beforeEach(() => {
+  const context = Object.fromEntries([
+    "clearRect", "setTransform", "save", "restore", "scale", "translate", "rotate",
+    "beginPath", "moveTo", "lineTo", "quadraticCurveTo", "bezierCurveTo", "stroke", "fill", "closePath", "ellipse",
+  ].map(key => [key, vi.fn()])) as unknown as CanvasRenderingContext2D;
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(vi.fn(() => context));
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -79,6 +87,7 @@ describe("挨拶と入力バー", () => {
       "placeholder",
       "鳥海国定公園について質問する",
     );
+    expect(screen.getByTestId("empty-ridge")).toHaveAttribute("aria-hidden", "true");
     // 送信ボタンは未入力では押せない。
     expect(screen.getByTestId("chat-send")).toBeDisabled();
   });
@@ -96,6 +105,7 @@ describe("送信と応答", () => {
       "丸池様ってどんなところ？",
     );
     expect(await screen.findByTestId("chat-thinking")).toBeInTheDocument();
+    expect(screen.queryByTestId("empty-ridge")).not.toBeInTheDocument();
     // 履歴・プランの状態は送らない（サーバが会話から組み立てる。spec §4）。
     expect(d.onSend).toHaveBeenCalledWith("丸池様ってどんなところ？", expect.any(Object));
     // 送信済みの入力は消える。挨拶も消える（会話が始まった）。
@@ -1112,16 +1122,17 @@ describe("質問モード", () => {
     try {
       render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ready()} />);
       const chip = await screen.findByTestId("ask-only-chip");
+      expect(chip).toHaveClass("plan-chip--ask");
       const input = screen.getByTestId("chat-input");
       const placeholder = input.getAttribute("placeholder");
       const ariaLabel = input.getAttribute("aria-label");
-      const normal = lang === "ja" ? "● プランを表示中。質問には組み直さずに答えます" : "● Plan shown. Questions are answered without changing it";
+      const normal = lang === "ja" ? "プランを表示中。質問には組み直さずに答えます" : "Plan shown. Questions are answered without changing it";
       expect(screen.getByTestId("chat-state")).toHaveTextContent(normal);
       expect(chip).toHaveTextContent(lang === "ja" ? "プランはそのままで質問する" : "Ask without changing the plan");
       expect(chip).toHaveAttribute("aria-pressed", "false");
       fireEvent.click(chip);
       expect(chip).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByTestId("chat-state")).toHaveTextContent(lang === "ja" ? "● 次の発話はプランを変えません" : "● Your next message won't change the plan");
+      expect(screen.getByTestId("chat-state")).toHaveTextContent(lang === "ja" ? "次の発話はプランを変えません" : "Your next message won't change the plan");
       expect(input).toHaveAttribute("placeholder", lang === "ja" ? "このプランについて質問…" : "Ask about this plan…");
       expect(input).toHaveAttribute("aria-label", ariaLabel);
       expect(screen.getByTestId("ask-only-cancel")).toHaveTextContent(lang === "ja" ? "やめる" : "Cancel");
@@ -1187,4 +1198,72 @@ describe("質問モード", () => {
     await act(async () => d.resolve());
   });
 
+});
+
+// 稜線はプランだけが復元された場合にも表示しない。
+it("プランがあれば空状態の稜線を表示しない", async () => {
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ({
+    conversation: { id: 1, title: "相談", created_at: "", updated_at: "" },
+    messages: [],
+    plan: okFixture as PlanPayload,
+  } as unknown as ConversationDetail)} />);
+  await screen.findByTestId("chat-state");
+  expect(screen.queryByTestId("empty-ridge")).not.toBeInTheDocument();
+});
+
+describe("思考中のブナ", () => {
+  it("ツール状態から本文のバブルへ切り替える", async () => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("相談");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(screen.getByTestId("chat-thinking")).toHaveTextContent("考えています…");
+    expect(screen.getByTestId("beech-thinking")).toHaveAttribute("data-status", "thinking");
+    for (const [tool, status] of [["search_knowledge", "searching"], ["grep_knowledge", "searching"], ["plan_day", "organizing"], ["other", "thinking"]]) {
+      act(() => d.handlers?.onToolStart?.({ id: tool, tool, label: "" }));
+      expect(screen.getByTestId("beech-thinking")).toHaveAttribute("data-status", status);
+    }
+    act(() => d.handlers?.onToken?.("湧水池です。"));
+    expect(screen.queryByTestId("chat-thinking")).not.toBeInTheDocument();
+    expect(screen.getByTestId("chat-streaming")).toBeInTheDocument();
+    await act(async () => { d.handlers?.onDone?.(DONE); d.resolve(); });
+    await screen.findByTestId("chat-message-assistant");
+    expect(screen.queryByTestId("beech-thinking")).not.toBeInTheDocument();
+  });
+  it("本文なしの完了で閉じ、次のターンは古いイベントを無視する", async () => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("相談");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    act(() => d.handlers?.onToolStart?.({ id: "p", tool: "plan_day", label: "" }));
+    await act(async () => { d.handlers?.onDone?.(DONE); d.resolve(); });
+    expect(screen.queryByTestId("beech-thinking")).not.toBeInTheDocument();
+    const old = d.handlers!;
+    type("次の相談");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(d.handlers?.clientTurnId).not.toBe(old.clientTurnId);
+    act(() => {
+      old.onToolStart?.({ id: "old", tool: "search_knowledge", label: "" });
+      old.onToken?.("古い本文");
+      old.onDone?.(DONE);
+    });
+    expect(screen.getByTestId("beech-thinking")).toHaveAttribute("data-status", "thinking");
+    expect(screen.queryByTestId("chat-streaming")).not.toBeInTheDocument();
+    await act(async () => d.resolve());
+  });
+  it.each(["stop", "error"])("%s で木を閉じる", async (action) => {
+    const d = deferredSend();
+    render(<ChatScreen onSend={d.onSend} />);
+    type("相談");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(screen.getByTestId("beech-thinking")).toBeInTheDocument();
+    if (action === "stop") {
+      fireEvent.click(screen.getByRole("button", { name: "止める" }));
+      await waitFor(() => expect(screen.queryByTestId("beech-thinking")).not.toBeInTheDocument());
+      await act(async () => d.resolve());
+    } else {
+      await act(async () => d.reject(new Error("offline")));
+      expect(screen.queryByTestId("beech-thinking")).not.toBeInTheDocument();
+    }
+  });
 });

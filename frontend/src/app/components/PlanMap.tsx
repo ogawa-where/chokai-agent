@@ -49,7 +49,7 @@ interface PlanMapProps {
   onPickOrigin?: (p: LatLon) => void;
 }
 
-const ROUTE_STYLE = { color: "#1f5fbf", weight: 5, opacity: 0.85, interactive: false };
+const ROUTE_STYLE = { color: "#3F6E46", weight: 5, opacity: 0.85, interactive: false };
 
 const GSI_PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
 const gsiAttribution = () =>
@@ -282,7 +282,7 @@ export default function PlanMap({
     // 設計書 2026-10-20 §5：取れない区間だけ点線で補い、順路を途切れさせない。
     const stops = origin ? [{ no: 0, ...origin }, ...ordered] : ordered;
     const style = {
-      color: "#3d3d3a",
+      color: "#3B4A37",
       weight: 2,
       opacity: 0.7,
       dashArray: "6 6",
