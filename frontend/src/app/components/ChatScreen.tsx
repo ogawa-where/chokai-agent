@@ -1,3 +1,4 @@
+import { Sidebar } from "./Sidebar";
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
@@ -114,8 +115,8 @@ interface ChatScreenProps {
   onLogout?: () => void;
   /** 401（セッション切れ）を受けた（/chat・/plan・会話の読み込み）。App がログイン画面へ戻す。 */
   onAuthError?: () => void;
-  /** 右上の「マイプラン」（/my-plans へ。spec §5.1）。 */
-  onOpenPlans?: () => void;
+  /** サイドバーの登録したプラン（id があれば詳細へ）。 */
+  onOpenPlans?: (id?: number) => void;
   /** POST /plans/saved。テストで差し替える。既定は lib/savedPlans.ts。 */
   savePlan?: (conversationId: number, snapshotId: number) => Promise<SaveResult>;
   /** POST /conversations（「新しい相談を始める」）。テストで差し替える。既定は lib/conversations.ts。 */
@@ -165,6 +166,16 @@ export function ChatScreen({
   // 競って新しい会話を作らせない）。失敗したら空の会話ではなく「再読み込み」を出す。
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
   const [loadEpoch, setLoadEpoch] = useState(0);
+  const selectedIdRef = useRef(initialConversationId);
+  const [conversationTitle, setConversationTitle] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setDrawerOpen(false); };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [drawerOpen]);
   const [cancelNote, setCancelNote] = useState(false);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
@@ -251,14 +262,15 @@ export function ChatScreen({
       return;
     }
     let cancelled = false;
-    const restoration = initialConversationId != null
-      ? loadConversation(initialConversationId).then((detail) => detail ?? (cancelled ? null : loadLatest()))
+    const restoration = selectedIdRef.current != null
+      ? loadConversation(selectedIdRef.current).then((detail) => detail ?? (cancelled ? null : loadLatest()))
       : loadLatest();
     restoration.then(
       (detail) => {
         if (cancelled) return;
         setLoadState("ready");
         if (!detail || hasSubmittedRef.current) return;
+        setConversationTitle(detail.conversation.title);
         setMessages(restoredMessages(detail));
         setConversationId(detail.conversation.id);
         onConversation?.(detail.conversation.id);
@@ -335,6 +347,7 @@ export function ChatScreen({
   const submit = async (raw: string) => {
     const text = raw.trim();
     if (!text || busy || loadState !== "ready") return;
+    const firstTurn = !messages.some((message) => message.role === "user");
     hasSubmittedRef.current = true;
     shouldAnchorUserRef.current = true;
     spacerAdjustRunsRef.current = 0;
@@ -487,6 +500,10 @@ export function ChatScreen({
         toolTraceRef.current = [...toolTraceRef.current, { id: "revise", tool: "_revise", label: "", status: "done" }];
       }
       setToolTrace(toolTraceRef.current);
+      if (firstTurn) {
+        setRefreshKey((k) => k + 1);
+        setConversationTitle(text.slice(0, 30));
+      }
       setStreamingText(null);
       setMessages((m) => [
         ...m,
@@ -711,11 +728,22 @@ export function ChatScreen({
 
   // 別の日の相談は新しい会話で（設計書 2026-10-17 §5.3）。会話を作って切り替え、発話とプランを消す
   const handleNewConversation = async () => {
-    if (busy) return;
+    if (busy || loadState !== "ready") return;
+    setDrawerOpen(false);
+    setLoadState("loading");
     try {
       const detail = await newConversation();
       if (!mountedRef.current) return;
       setMessages([]);
+      hasSubmittedRef.current = false;
+      selectedIdRef.current = detail.conversation.id;
+      setConversationTitle(detail.conversation.title);
+      setRefreshKey((k) => k + 1);
+      setInput("");
+      setCancelNote(false);
+      setLangNote(null);
+      setTailSpacerHeight(0);
+      setPanelOpen(true);
       setConversationId(detail.conversation.id);
       onConversation?.(detail.conversation.id);
       planner.clear();
@@ -725,7 +753,7 @@ export function ChatScreen({
     } catch (e) {
       if (e instanceof AuthError) onAuthError?.();
       else setMessages((m) => [...m, { role: "assistant", text: t("chat.error"), failed: true }]);
-    }
+    } finally { if (mountedRef.current) setLoadState("ready"); }
   };
   const plan = planner.plan;
 
@@ -755,7 +783,7 @@ export function ChatScreen({
       setSave((cur) => (cur.snapshotId === snapshotId ? { snapshotId, state } : cur));
     };
     savePlan(conversationId, snapshotId).then(
-      (r) => settle(r.duplicate ? "duplicate" : "saved"),
+      (r) => { settle(r.duplicate ? "duplicate" : "saved"); if (mountedRef.current) setRefreshKey((k) => k + 1); },
       (e: unknown) => {
         if (e instanceof AuthError) {
           if (savingRef.current === snapshotId) savingRef.current = null;
@@ -1029,34 +1057,52 @@ export function ChatScreen({
     setLangNote(next);
   };
 
+  const openConversation = (id: number) => {
+    if (busy || loadState !== "ready") return;
+    setDrawerOpen(false);
+    selectedIdRef.current = id;
+    hasSubmittedRef.current = false;
+    reconcileRef.current = null;
+    setMessages([]);
+    planner.clear();
+    setOverlayOpen(false);
+    setPanelOpen(true);
+    setInput("");
+    setCancelNote(false);
+    setLangNote(null);
+    setConversationTitle("");
+    setPlanThisTurn(false);
+    planThisTurnRef.current = false;
+    setTailSpacerHeight(0);
+    setLoadState("loading");
+    setLoadEpoch((k) => k + 1);
+  };
+  const sidebar = <Sidebar currentId={conversationId} busy={busy || loadState !== "ready"} refreshKey={refreshKey}
+    onNew={() => void handleNewConversation()} onOpenConversation={openConversation}
+    onOpenSaved={(id) => { if (busy || loadState !== "ready") return; setDrawerOpen(false); onOpenPlans?.(id); }} />;
+
   return (
     // 高さは h-full で確定させる（min-h-full だと内容で伸び、flex-1 の
     // スクロール領域が内容高さのまま＝スクロールせず、はみ出しは親の
     // overflow-hidden に切られて下端が読めなくなる）。
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
+      {desktop && sidebar}
+      {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
+        <div className="h-full w-[78%] overflow-hidden bg-card shadow-xl [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
+      </div>}
       <div
         className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
-        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center max-sm:justify-start max-sm:px-4 bg-background/95 backdrop-blur">
-          <span className="truncate text-foreground" style={{ fontSize: "14px" }}>
-            {t("app.name_short")}
+        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center justify-center px-14 bg-background/95 backdrop-blur">
+          {!desktop && <button type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="absolute left-2 min-h-[44px] min-w-[44px] text-xl">≡</button>}
+          <span className="min-w-0 truncate text-foreground text-center max-w-[calc(100%-100px)]" style={{ fontSize: "14px" }}>
+            {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div
             className="absolute right-4 flex items-center gap-3 max-sm:gap-1"
             data-testid="chat-header-actions"
           >
-            {/* 先頭に「マイプラン」（spec §5.1。/my-plans）。 */}
-            {onOpenPlans && (
-              <button
-                type="button"
-                onClick={onOpenPlans}
-                className="min-h-[44px] px-2 text-foreground underline underline-offset-4"
-                style={{ fontSize: "13px" }}
-              >
-                {t("chat.my_plans")}
-              </button>
-            )}
             {desktop && planReady && !panelOpen && (
               <button
                 type="button"

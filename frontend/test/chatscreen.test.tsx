@@ -929,3 +929,72 @@ describe("plan decision compatibility", () => {
     expect(screen.queryByTestId("tool-trace-decision")).not.toBeInTheDocument();
   });
 });
+
+describe("サイドバー", () => {
+  const detail = (id: number, content: string, plan: PlanPayload | null = null): ConversationDetail => ({
+    conversation: { id, title: content, started_at: "", last_at: "" },
+    messages: [{ id, role: "user", content, created_at: "", meta: {} }],
+    plan, snapshot_id: null,
+  });
+  const mockLists = () => vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
+    url === "/conversations" ? [{ id: 2, title: "別の相談", last_at: "2026-10-22T00:00:00Z", has_plan: false }] : []
+  ), { status: 200 })));
+  it("引き出しを外側・Escape・会話選択で閉じ、同じ復元経路でメッセージとプランを置き換える", async () => {
+    mockLists();
+    const onConversation = vi.fn();
+    const loadConversation = vi.fn().mockResolvedValue(detail(2, "復元した発話"));
+    render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(1, "以前の発話", okFixture as PlanPayload)} loadConversation={loadConversation} onConversation={onConversation} onOpenPlans={vi.fn()} />);
+    await screen.findByText("以前の発話");
+    expect(screen.getByTestId("chat-header-actions")).not.toHaveTextContent("登録したプラン");
+    fireEvent.click(screen.getByTestId("sidebar-menu"));
+    fireEvent.click(screen.getByTestId("sidebar-drawer"));
+    expect(screen.queryByTestId("sidebar-drawer")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("sidebar-menu"));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("sidebar-drawer")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("sidebar-menu"));
+    fireEvent.click(await screen.findByTestId("sidebar-conv-row"));
+    expect(await screen.findByText("復元した発話")).toBeInTheDocument();
+    expect(screen.queryByText("以前の発話")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("plan-summary")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("sidebar-drawer")).not.toBeInTheDocument();
+    expect(loadConversation).toHaveBeenCalledWith(2);
+    expect(onConversation).toHaveBeenLastCalledWith(2);
+  });
+  it("デスクトップは常設で、中央に会話の題を表示", async () => {
+    mockLists();
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query === "(min-width: 1024px)", media: query, addEventListener() {}, removeEventListener() {}, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; } }) as MediaQueryList);
+    render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(1, "現在の題")} />);
+    expect(await screen.findByTestId("sidebar")).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector("header")).toHaveTextContent("現在の題"));
+    expect(screen.queryByTestId("sidebar-menu")).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+});
+
+it("送信中はサイドバーから切り替えず、完了後の新しい相談で引き出しを閉じる", async () => {
+  const d = deferredSend();
+  const newConversation = vi.fn().mockResolvedValue({
+    conversation: { id: 9, title: "新しい相談", started_at: "", last_at: "" },
+    messages: [], plan: null, snapshot_id: null,
+  });
+  const loadConversation = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
+    url === "/conversations" ? [{ id: 2, title: "過去", last_at: "2026-10-22T00:00:00Z", has_plan: false }] : []
+  ))));
+  render(<ChatScreen onSend={d.onSend} newConversation={newConversation} loadConversation={loadConversation} />);
+  type("最初の相談");
+  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(screen.getByTestId("sidebar-menu"));
+  const row = await screen.findByTestId("sidebar-conv-row");
+  fireEvent.click(row);
+  fireEvent.click(screen.getByTestId("sidebar-new"));
+  expect(row).toBeDisabled();
+  expect(loadConversation).not.toHaveBeenCalled();
+  expect(newConversation).not.toHaveBeenCalled();
+  await act(async () => { d.handlers?.onConversation?.(1); d.resolve(); });
+  await waitFor(() => expect(screen.getByTestId("sidebar-new")).toBeEnabled());
+  fireEvent.click(screen.getByTestId("sidebar-new"));
+  await waitFor(() => expect(screen.queryByTestId("sidebar-drawer")).not.toBeInTheDocument());
+  expect(newConversation).toHaveBeenCalledTimes(1);
+});
