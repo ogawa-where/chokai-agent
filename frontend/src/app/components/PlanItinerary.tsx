@@ -99,7 +99,7 @@ export function PlanItinerary({
                   <article
                     key={`${s.no}-${s.activity_id ?? s.kind}`}
                     ref={(el) => registerCard?.(s.no, el)}
-                    className={`${activity ? "slot-card" : "py-3 text-muted-foreground text-sm"} ${activeNo === s.no ? "is-active" : ""}`}
+                    className={`itinerary-row ${activity ? "slot-card" : "py-3 text-muted-foreground text-sm"} ${activeNo === s.no ? "is-active" : ""}`}
                     data-testid="plan-slot-card"
                     data-no={s.no}
                     data-slot={s.slot}

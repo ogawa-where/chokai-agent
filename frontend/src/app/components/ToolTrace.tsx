@@ -164,7 +164,7 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   );
 
   const className =
-    "rounded-2xl border border-border bg-card px-3 py-2 text-muted-foreground";
+    "rounded-lg border border-border bg-card px-3 py-2 text-muted-foreground";
   const style = { fontSize: "13px", lineHeight: 1.6 } as const;
 
   if (!collapsed) {

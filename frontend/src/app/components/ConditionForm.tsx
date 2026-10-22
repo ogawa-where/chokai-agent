@@ -189,7 +189,7 @@ export function ConditionForm({
               type="button"
               aria-label="−"
               disabled={Number(values.party_size) <= 1}
-              className="h-11 w-11 rounded-xl border border-border disabled:opacity-30"
+              className="h-11 w-11 rounded-lg border border-border disabled:opacity-30"
               onClick={() => set("party_size", Number(values.party_size) - 1)}
             >
               −
@@ -199,7 +199,7 @@ export function ConditionForm({
               type="button"
               aria-label="＋"
               disabled={Number(values.party_size) >= 6}
-              className="h-11 w-11 rounded-xl border border-border disabled:opacity-30"
+              className="h-11 w-11 rounded-lg border border-border disabled:opacity-30"
               onClick={() => set("party_size", Number(values.party_size) + 1)}
             >
               ＋

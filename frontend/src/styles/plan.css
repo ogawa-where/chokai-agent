@@ -3,20 +3,6 @@
  * 森と湧水：面と罫・時間帯の帯で区別し、影を使わない。注意の3段階だけ色を持つ
  * （中止＝赤／注意＝琥珀／確認＝灰。文字色は AA を満たす濃さにする）。
  */
-:root {
-  --level-stop-bg: #fbeceb;
-  --level-stop-line: #c64545;
-  --level-stop-tag-bg: #f6d9d7;
-  --level-stop-ink: #8f2a2a;
-  --level-caution-bg: #fcf3e4;
-  --level-caution-line: #D99A2B;
-  --level-caution-tag-bg: #f6e2c2;
-  --level-caution-ink: #6f4310;
-  --level-check-bg: #E1E7D9;
-  --level-check-line: #D4DCCB;
-  --level-check-tag-bg: #D4DCCB;
-  --level-check-ink: #3B4A37;
-}
 
 @layer components {
   .plan-panel {
@@ -117,8 +103,8 @@
     width: 28px;
     height: 28px;
     border-radius: 9999px;
-    background: var(--surface-dark);
-    color: var(--on-dark);
+    background: var(--primary);
+    color: var(--primary-foreground);
     font-size: 13px;
     font-weight: 600;
   }
@@ -144,7 +130,7 @@
     background: var(--level-caution-bg);
   }
   .slot-card .notice-check {
-    background: rgba(250, 249, 245, 0.7);
+    background: var(--notice-check-overlay);
   }
   .level-tag {
     display: inline-block;
@@ -207,10 +193,10 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    border: 1px solid var(--border);
-    background: var(--background);
-    color: var(--body-strong);
-    border-radius: 9999px;
+    border: 1px solid var(--primary);
+    background: var(--card);
+    color: var(--primary);
+    border-radius: 8px;
     padding: 4px 12px;
     font-size: 12px;
     font-weight: 500;
@@ -220,9 +206,9 @@
     background: var(--surface-soft);
   }
   .plan-action.is-on {
-    background: var(--surface-dark);
-    border-color: var(--surface-dark);
-    color: var(--on-dark);
+    background: var(--surface-cream-strong);
+    border-color: var(--primary);
+    color: var(--primary);
   }
   .plan-action:disabled {
     opacity: 0.5;
@@ -283,7 +269,7 @@
     padding: 6px 0;
     font-size: 14px;
     font-weight: 400;
-    border-radius: 9999px;
+    border-radius: 8px;
     color: var(--muted-foreground);
   }
   .plan-tab[aria-selected="true"] {
@@ -302,7 +288,7 @@
 
   /* 地図 */
   .plan-map {
-    border-radius: 12px;
+    border-radius: 8px;
     overflow: hidden;
     border: 1px solid var(--border);
     background: var(--surface-soft);
@@ -312,7 +298,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 12px;
+    border-radius: 8px;
     background: var(--surface-soft);
     color: var(--muted-foreground);
     font-size: 12px;
@@ -337,8 +323,8 @@
     white-space: nowrap;
     height: 28px;
     border-radius: 9999px;
-    background: var(--surface-dark);
-    color: var(--on-dark);
+    background: var(--primary);
+    color: var(--primary-foreground);
     border: 2px solid var(--background);
     font: 600 13px/1 var(--font-sans);
   }
@@ -371,7 +357,7 @@
     justify-content: center;
     min-height: 44px;
     padding: 0 10px;
-    border-radius: 9999px;
+    border-radius: 8px;
     border: 1px solid var(--border);
     background: var(--card);
     color: var(--foreground);
@@ -424,14 +410,14 @@
     outline-offset: -3px;
   }
   .plan-pin-origin span {
-    background: #1f5fbf;
+    background: var(--accent-amber);
   }
   .plan-map .route-label {
     padding: 1px 5px;
     border-radius: 6px;
-    border: 1px solid #1f5fbf;
-    background: rgba(255, 255, 255, 0.92);
-    color: #141413;
+    border: 1px solid var(--primary);
+    background: var(--route-label-overlay);
+    color: var(--foreground);
     font: 600 11px/1.4 var(--font-sans);
     white-space: nowrap;
   }
@@ -455,47 +441,36 @@
 }
 
 @layer components {
-  /* 会話の面と角丸。既存トークンを保ち、形だけ上書きする。 */
-  .bubble-user {
-    border-radius: 10px 10px 2px 10px;
-  }
+  /* 会話の本文と入力欄のフォーカスを揃える。 */
   .bubble-assistant {
     color: var(--body);
     background: transparent;
     border: 0;
   }
-  .composer { border-radius: 10px; }
   .composer:focus-within {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  .composer-button { border-radius: 8px; }
-  .plan-action {
-    border-radius: 8px;
-    background: var(--card);
-    border-color: var(--primary);
-    color: var(--primary);
-  }
-  .plan-action.is-on {
+  .plan-chip:active:not(:disabled) { background: var(--surface-cream-strong); }
+  /* 選択中は面に加えて文字と罫でも示す。 */
+  .plan-chip[aria-pressed="true"] {
     background: var(--surface-cream-strong);
     border-color: var(--primary);
-    color: var(--primary);
+    color: var(--primary-active);
   }
-  .plan-chip:active:not(:disabled),
-  .plan-chip[aria-pressed="true"] { background: var(--surface-cream-strong); }
   .plan-chip--ask {
     border-style: dashed;
     color: var(--primary);
   }
   /* 昼食の簡素な行も同じ3pxの帯を持たせる。 */
-  [data-slot] {
+  .itinerary-row[data-slot] {
     border-left: 3px solid var(--primary);
     line-height: 1.5;
   }
-  [data-slot="lunch"] {
+  .itinerary-row[data-slot="lunch"] {
     border-left-color: var(--accent-amber);
   }
-  [data-slot]:not(.slot-card) { padding-left: 14px; }
+  .itinerary-row[data-slot]:not(.slot-card) { padding-left: 14px; }
   .chat-state-dot {
     width: 7px;
     height: 7px;
@@ -510,6 +485,7 @@
 [data-testid="sidebar"] .sidebar-new:hover {
   background: var(--primary);
   color: var(--primary-foreground);
+  border-radius: 8px;
 }
 [data-testid="sidebar"] .sidebar-current,
 [data-testid="sidebar"] .sidebar-current:hover {
@@ -536,7 +512,6 @@
   border-color: transparent;
   color: var(--primary);
 }
-.input-pill,
 :is(.forest-sheet, .forest-answer) :is(input, select, textarea) {
   border-radius: 10px;
   border: 1px solid var(--border);
@@ -562,3 +537,6 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+/* 入力欄のフォーカスは外側の composer が一つの枠で示す。 */
+.composer-input:focus-visible { outline: none; }

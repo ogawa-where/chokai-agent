@@ -1,6 +1,3 @@
-import { BeechThinking } from "./BeechThinking";
-import { statusFromTool, type BeechPalette, type BeechStatus } from "../lib/beech";
-
 // 森と湧水：ヘッダ・状態・入力を罫と面で区別し、送信だけ苔色で塗る。
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
@@ -29,6 +26,9 @@ import { ConditionChips } from "./ConditionChips";
 // 英語（spec §7・計画6 Task 5）: 固定の文は lib/i18n の t。UserMenu の中に JA | EN（44px）を置き、
 // 押したら PUT /auth/lang → 画面の言語を替え、会話の末尾に「次に組むプランから英語になります」の
 // 1行を出す。表示中のプラン・会話の文（payload）は組んだときの言語のまま（Review Focus 5）。
+import { BeechThinking } from "./BeechThinking";
+import { statusFromTool, type BeechStatus } from "../lib/beech";
+
 import { Sidebar } from "./Sidebar";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
@@ -76,12 +76,6 @@ import {
 } from "./PlanPanel";
 import { ToolTrace, type ToolTraceEntry } from "./ToolTrace";
 
-
-// 設計書 §9 に従い、この Canvas パレットに限り色の hex 直書きを許可する。
-const BEECH_PALETTE: BeechPalette = {
-  trunkDark: "#756E5C", trunkLight: "#A59B83", crown: "#779276", crownHighlight: "#9AAE88",
-  leaves: ["#3F6E46", "#D99A2B", "#B68B56"],
-};
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -1288,7 +1282,7 @@ export function ChatScreen({
                       style={{ fontSize: "14px" }}
                       data-testid="chat-thinking"
                     >
-                      <BeechThinking status={thinkingStatus} size={desktop ? "md" : "sm"} palette={BEECH_PALETTE} />
+                      <BeechThinking status={thinkingStatus} size={desktop ? "md" : "sm"} />
                       {t("chat.thinking")}
                     </div>
                   )}
@@ -1334,7 +1328,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground"
+                  className="absolute -top-12 left-1/2 -translate-x-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground"
                 >
                   <ArrowDown size={18} />
                 </button>
@@ -1491,10 +1485,10 @@ function UserMenu({
                     );
                   }}
                   className={
-                    "flex-1 rounded-[6px] border border-border text-foreground disabled:opacity-60 " +
+                    "flex-1 rounded-[6px] border disabled:opacity-60 " +
                     (lang === l
-                      ? "bg-[var(--surface-cream-strong)]"
-                      : "bg-card")
+                      ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
+                      : "border-border bg-card text-foreground")
                   }
                   style={{ fontSize: "13px", minHeight: "44px" }}
                 >
