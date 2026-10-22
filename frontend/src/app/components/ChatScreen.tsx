@@ -62,7 +62,7 @@ import {
 } from "../lib/conversations";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
 import { cancelTurn, planUpdateNote, type PlanAction } from "../lib/plan";
-import { useIsDesktop } from "../lib/useIsDesktop";
+import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { AssistantAnswer } from "./AssistantAnswer";
 import {
@@ -200,6 +200,7 @@ export function ChatScreen({
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
   const desktop = useIsDesktop();
+  const wide = useIsWide();
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [tailSpacerHeight, setTailSpacerHeight] = useState(0);
   // composer は会話ログの上に重なる（absolute）。覆われた分をスクロール領域の
@@ -831,7 +832,7 @@ export function ChatScreen({
         onNewConversation: () => void handleNewConversation(),
       }
     : null;
-  const showPanel = desktop && panelOpen && planReady && planControls !== null;
+  const showPanel = wide && panelOpen && planReady && planControls !== null;
   // 要約カード・チップは、プランに関わった最後のメッセージ（plan を受けた応答か
   // /plan の1行）の直後に1つだけ出す。
   let planAnchor = -1;
@@ -1034,10 +1035,10 @@ export function ChatScreen({
         )}
         {plan.status === "ok" ? (
           <>
-            {!desktop && (
+            {!wide && (
               <PlanSummaryCard plan={plan} onOpen={openOverlay} />
             )}
-            {desktop && !panelOpen && (
+            {wide && !panelOpen && (
               <button
                 type="button"
                 className="plan-action self-start"
@@ -1132,7 +1133,7 @@ export function ChatScreen({
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
       {desktop && sidebar}
       {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
-        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[78%] overflow-hidden bg-card border-r border-border [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
+        <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[min(78%,320px)] overflow-hidden bg-card border-r border-border [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
       </div>}
       <div
         className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
@@ -1147,7 +1148,7 @@ export function ChatScreen({
             className="shrink-0 flex items-center gap-3 max-sm:gap-1"
             data-testid="chat-header-actions"
           >
-            {desktop && planReady && !panelOpen && (
+            {wide && planReady && !panelOpen && (
               <button
                 type="button"
                 className="plan-action"
@@ -1328,7 +1329,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute bottom-[calc(100%+12px)] right-4 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-primary shadow-none max-lg:group-focus-within/composer:hidden"
+                  className="absolute bottom-[calc(100%+16px)] right-4 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-primary shadow-none max-lg:group-focus-within/composer:hidden"
                 >
                   <ArrowDown size={18} />
                 </button>
@@ -1336,7 +1337,7 @@ export function ChatScreen({
               <div className="w-full lg:max-w-[720px] lg:mx-auto">
                 {started && (
                   <p
-                    className="text-muted-foreground text-center pb-1.5"
+                    className="chat-disclaimer text-muted-foreground text-center pb-1.5"
                     style={{ fontSize: "11px" }}
                   >
                     {t("chat.disclaimer")}
@@ -1368,7 +1369,7 @@ export function ChatScreen({
           onAuthError={onAuthError}
         />
       )}
-      {!desktop && overlayOpen && planReady && planControls && (
+      {!wide && overlayOpen && planReady && planControls && (
         <PlanOverlay
           controls={planControls}
           onClose={closeOverlay}
