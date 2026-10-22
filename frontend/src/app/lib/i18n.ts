@@ -367,8 +367,8 @@ const DICT = {
   "plan.saved": { ja: "登録しました", en: "Saved" },
   "plan.already_saved": { ja: "登録済みです", en: "Already saved" },
   "plan.saved_where": {
-    ja: "（右上の「マイプラン」で見られます）",
-    en: "(see \"Saved plans\" at the top right)",
+    ja: "（メニューの「登録したプラン」で見られます）",
+    en: "(see \"Saved plans\" in the menu)",
   },
   "plan.save": { ja: "このプランを登録", en: "Save this plan" },
   "plan.save_failed": {
