@@ -616,3 +616,34 @@
 [data-testid="chat-scroll-bottom"] {
   box-shadow: none;
 }
+
+/* 詳細の写真は短い画面でも操作領域を残す。旧ブラウザには vh を使う。 */
+.activity-hero {
+  max-height: 40vh;
+  max-height: 40dvh;
+  object-fit: cover;
+}
+
+/* 横向きの携帯では装飾と余白を縮め、候補と入力を同時に見せる。 */
+@media (max-height: 480px) {
+  [data-testid="empty-ridge"],
+  .chat-disclaimer { display: none; }
+  [data-testid="chat-screen"] > header { height: 48px; }
+  .composer-input { min-height: 44px; }
+  .chat-state { margin-block: 4px; padding-bottom: 0; }
+  [data-testid="chat-screen"] h1 { font-size: 20px !important; }
+  [data-testid="chat-screen"] h1 + p {
+    font-size: 13px !important;
+    margin-top: 4px;
+  }
+  [data-testid="chat-scroll-container"] { padding-top: 56px; }
+  [data-testid="chat-scroll-container"] .mt-16 { margin-top: 0; }
+  [data-testid="chat-screen"] h1 ~ .mt-8 {
+    margin-top: 8px;
+    flex-direction: row;
+  }
+  [data-testid="chat-screen"] h1 ~ .mt-8 > button {
+    flex: 1;
+    padding-block: 4px;
+  }
+}

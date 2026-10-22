@@ -977,7 +977,7 @@ describe("サイドバー", () => {
   });
   it("デスクトップは常設で、中央に会話の題を表示", async () => {
     mockLists();
-    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query === "(min-width: 1024px)", media: query, addEventListener() {}, removeEventListener() {}, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; } }) as MediaQueryList);
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: ["(min-width: 1024px)", "(min-width: 1080px)"].includes(query), media: query, addEventListener() {}, removeEventListener() {}, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; } }) as MediaQueryList);
     render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(1, "現在の題")} />);
     expect(await screen.findByTestId("sidebar")).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector("header")).toHaveTextContent("現在の題"));
@@ -1013,7 +1013,7 @@ it("送信中はサイドバーから切り替えず、完了後の新しい相�
 });
 
 function desktopLists() {
-  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query === "(min-width: 1024px)", media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: ["(min-width: 1024px)", "(min-width: 1080px)"].includes(query), media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
   const listConversations = vi.fn().mockResolvedValue([{ id: 12, title: "サーバーが決めた題", last_at: "2026-10-22T00:00:00Z", has_plan: true }]);
   const listSaved = vi.fn().mockResolvedValue([]);
   vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(await (url === "/conversations" ? listConversations() : url === "/plans/saved" ? listSaved() : [])))));
@@ -1094,7 +1094,7 @@ it("再照合に失敗した後の会話切替で前の再照合を再実行し�
 });
 it.each([390, 1280])("%ipx のヘッダーはタイトルの幅を左右の操作領域の残りに制限する", async (width) => {
   desktopLists();
-  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: width >= 1024 && query === "(min-width: 1024px)", media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: (width >= 1024 && query === "(min-width: 1024px)") || (width >= 1080 && query === "(min-width: 1080px)"), media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
   const view = render(<ChatScreen onSend={vi.fn()} user={{ login_id: "ABCDEFGH", display_name: "利用者" }} loadLatest={async () => detail({ conversation: { ...detail().conversation, title: "あ".repeat(30) } })} />);
   view.container.style.width = `${width}px`;
   await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
@@ -1266,4 +1266,18 @@ describe("思考中のブナ", () => {
       expect(screen.queryByTestId("beech-thinking")).not.toBeInTheDocument();
     }
   });
+});
+
+// 1024px ではサイドバーだけを常設し、行程は重ねて開く。
+it("1024px はパネルを出さずプランをオーバーレイで開く", async () => {
+  desktopLists();
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query === "(min-width: 1024px)", media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail({ plan: okFixture as PlanPayload })} />);
+  await screen.findByTestId("plan-summary");
+  expect(screen.getByTestId("sidebar")).toBeInTheDocument();
+  expect(screen.queryByTestId("plan-panel")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("plan-reopen")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTestId("plan-summary-open"));
+  expect(await screen.findByTestId("plan-overlay")).toBeInTheDocument();
+  expect(screen.queryByTestId("plan-panel")).not.toBeInTheDocument();
 });

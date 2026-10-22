@@ -21,3 +21,21 @@ export function useIsDesktop(): boolean {
 
   return desktop;
 }
+
+// サイドパネルは会話の最小幅を確保できる幅から表示する。jsdom は false。
+export function useIsWide(): boolean {
+  const [wide, setWide] = useState(() => {
+    if (typeof window.matchMedia !== "function") return false;
+    return window.matchMedia("(min-width: 1080px)").matches;
+  });
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(min-width: 1080px)");
+    const onChange = () => setWide(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  return wide;
+}

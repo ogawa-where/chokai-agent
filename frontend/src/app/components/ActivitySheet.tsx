@@ -307,7 +307,7 @@ export function ActivitySheet({
             src={image.url}
             alt={image.alt}
             loading="lazy"
-            className="w-full aspect-[4/3] rounded-lg object-cover"
+            className="activity-hero w-full aspect-[4/3] rounded-lg object-cover"
           />
           <figcaption className="mt-1 text-xs text-muted-foreground">
             {t("image.ai_generated")}
