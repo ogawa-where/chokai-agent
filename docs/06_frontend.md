@@ -112,6 +112,8 @@ UI 側は `{status ?? "考えています"}…` の**1行を上書き表示す�
 | `vitest.config.ts` / `.prettierrc` / `.prettierignore` / `.nvmrc` | — | ルート | `.nvmrc` = `22`（実機に v22.23.2 あり） |
 | `ChatScreen.tsx` 内の純粋関数3つ | — | `src/app/lib/chat-layout.ts`（切り出し推奨） | `calculateChatTailSpacerHeight` / `isFarFromChatBottom` / `takeTypewriterStep`。テスト済みロジック。**`takeTypewriterStep` のみ §4.2 で適応化** |
 
+計画17でスタイルは「森と湧水」（BIZ UDPGothic＋Noto Serif JP、影なし・罫と面の段差）へ刷新し、思考中に装飾の `BeechThinking`（Canvas 2D）を追加した（21編 §21.20）。
+
 ### 2.2 改修（コピーしてから書き換え）
 
 | 元ファイル | 行数 | 改修規模 | 内容 |

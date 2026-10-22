@@ -29,7 +29,7 @@
 | `--body-strong` | `#2C3B28` | 強い本文 | ≥ 10:1 |
 | `--body` | `#3B4A37` | 本文 | ≥ 7:1 |
 | `--muted-foreground` | `#4F5E4B` | 補助の文字（理由・日付） | 6.1:1 on 地、5.5:1 on surface-soft |
-| `--muted-soft` | `#6C7A68` | さらに薄い補助 | ≥ 4.5:1 on 地 |
+| `--muted-soft` | `#5A6957`（当初 #6C7A68 は AA を割るため変更） | さらに薄い補助 | ≥ 4.5:1 on 地 |
 | `--primary` | `#3F6E46` | 苔色。ボタン・新しい相談・罫・リンク。**文字色にも使える** | 5.0:1 on 地、5.6:1 on card |
 | `--primary-active` | `#2F5636` | 押下・リンクの濃色 | ≥ 7:1 |
 | `--primary-disabled` | `#C9D4C4` | 無効 | — |
