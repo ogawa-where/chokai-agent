@@ -792,7 +792,7 @@ def test_saved_plan_title_and_summary_follow_user_lang(client, repos, scripted):
     (item,) = client.get("/plans/saved").json()
     assert item["title"].startswith("Sun, Oct 18") and _no_ja(item["title"]), item["title"]
     assert item["slots_summary"]
-    assert all(s.split(" ", 1)[0] in ("Morning", "Midday", "Afternoon") for s in item["slots_summary"])
+    assert all(s.split(" ", 1)[0] in ("Morning", "Lunch", "Afternoon") for s in item["slots_summary"])
 
 
 def test_route_error_follows_user_lang(client, repos, scripted, monkeypatch):

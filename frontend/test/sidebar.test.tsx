@@ -54,8 +54,8 @@ it.each([{ ...saved, date: null }, { ...saved, area: null }])("日付か地域�
 });
 it("英語の日付とメニュー", async () => {
   setCurrentLang("en");
-  render(<Sidebar {...props()} />);
-  expect(await screen.findByText("10/24 (Sat) 遊佐（吹浦・丸池様）")).toBeInTheDocument();
+  render(<Sidebar {...props()} listSaved={async () => [{ ...saved, date: "2026-10-31" }]} />);
+  expect(await screen.findByText("Sat, Oct 31 遊佐（吹浦・丸池様）")).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Menu" })).toBeInTheDocument();
 });
 it.each(["conversations", "saved"])("%s の取得失敗でも他方を表示し、空表示を隠す", async (failed) => {
@@ -66,4 +66,17 @@ it.each(["conversations", "saved"])("%s の取得失敗でも他方を表示し�
   expect(screen.getAllByTestId(failed === "conversations" ? "sidebar-saved-row" : "sidebar-conv-row")[0]).toBeInTheDocument();
   expect(screen.queryByText("まだ登録したプランはありません")).not.toBeInTheDocument();
   expect(screen.queryByText("まだ相談はありません")).not.toBeInTheDocument();
+});
+
+it.each(["en", "ja"] as const)("marks server-cut titles in %s without changing accessible titles", async (lang) => {
+  setCurrentLang(lang);
+  const title = "A".repeat(30);
+  render(<Sidebar {...props()} listConversations={async () => [
+    { ...rows[0], title }, { ...rows[1], title: "B".repeat(29) },
+  ]} />);
+  const cutTitle = await screen.findByText(title);
+  expect(cutTitle).toHaveClass("truncate");
+  expect(cutTitle.parentElement).toHaveTextContent(`${title}…`);
+  expect(cutTitle.nextElementSibling).toHaveAttribute("aria-hidden", "true");
+  expect(screen.getByText("B".repeat(29)).nextElementSibling).toBeNull();
 });

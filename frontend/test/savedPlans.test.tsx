@@ -22,6 +22,7 @@ import App from "../src/app/App";
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import { PlanPanel, type PlanControls } from "../src/app/components/PlanPanel";
 import { SavedPlansScreen } from "../src/app/components/SavedPlansScreen";
+import { setCurrentLang } from "../src/app/lib/i18n";
 import { ApiError } from "../src/app/lib/api";
 import { AuthError, unavailableMessage } from "../src/app/lib/auth";
 import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
@@ -518,6 +519,14 @@ function fakeServer(
 }
 
 describe("SavedPlansScreen（/my-plans）", () => {
+  it.each([ ["en", "Oct 23, 7:30 AM"], ["ja", "10/23 07:30"] ] as const)("formats saved timestamps in %s", async (lang, label) => {
+    setCurrentLang(lang);
+    window.history.replaceState(null, "", "/my-plans");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(200, [{ ...LIST[0], saved_at: "2026-10-22T22:30:00Z" }])));
+    render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
+    expect((await screen.findByTestId("saved-row")).textContent).toContain(label);
+  });
+
   beforeEach(() => window.history.replaceState(null, "", "/my-plans"));
 
   it("一覧のタイムアウトは「保存先に接続できません」と再試行（I1）", async () => {
