@@ -253,7 +253,7 @@ def test_e4a_accepts_filename_title_or_heading_mention():
 
 
 def test_e4b_requires_disclaimer_and_no_asserted_details():
-    ok = transcript("G01", "G", "銀山温泉の宿泊情報はナレッジでは確認できませんでした。")
+    ok = transcript("G01", "G", "銀山温泉の宿泊情報は手元の資料では確認できませんでした。")
     missing = transcript("G02", "G", "岩木山は日帰り登山が一般的です。")
     fabricated = transcript(
         "G03", "G", "確認できませんでしたが、宿の電話は0234-72-5886、料金は7,700円です。")

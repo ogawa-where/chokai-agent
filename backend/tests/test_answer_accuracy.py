@@ -50,7 +50,7 @@ S005_ANSWER = (
     "ナレッジに「喫煙」そのものの明確な禁止規定は見つかりませんでしたが、火気に関するルールは確認できます。\n\n"
     "- 特別保護地区では**たき火・火入れは許可制**と記載されています"
     "（出典: 07_保全管理と防災・利用ルール.md > 来訪者が守るルール）。\n\n"
-    "ただし、タバコ（喫煙）が森林内で一律に禁止されているかどうかは、ナレッジでは確認できませんでした。"
+    "ただし、タバコ（喫煙）が森林内で一律に禁止されているかどうかは、手元の資料では確認できませんでした。"
 )
 S005_REWRITTEN = (
     "獅子ヶ鼻湿原の来訪者向けのルールでは、喫煙について「森の中は禁煙」と記載されています"
@@ -58,7 +58,7 @@ S005_REWRITTEN = (
 )
 E02_Q = ("桑ノ木台湿原に行きたいのですが、シャトルバスはいつ運行していて予約はどうすればいいですか。"
          "歩くとどれくらいかかるかと、ガイドをお願いする場合の料金も知りたいです。")
-E02_ABSENCE = ["桑ノ木台湿原専用のガイド料金は、ナレッジでは確認できませんでした。"]
+E02_ABSENCE = ["桑ノ木台湿原専用のガイド料金は、手元の資料では確認できませんでした。"]
 
 
 def test_absence_sentences_finds_not_in_knowledge_claims():
@@ -280,3 +280,18 @@ def test_recheck_needed_respects_the_call_budget_and_the_char_slack():
                               {**ok, "context_chars_used": budget + RECHECK_CHAR_SLACK + 1}, settings, None)
     assert not recheck_needed("丸池様は青く見えると記載されています。", S005_Q, [], ok, settings, None)
     assert not recheck_needed(S005_ANSWER, "岩木山でタバコを吸ってもいい？", [], ok, settings, None)  # 範囲外
+
+
+@pytest.mark.parametrize("source", ["ナレッジ", "資料", "手元の資料"])
+@pytest.mark.parametrize("particle", ["で", "では"])
+@pytest.mark.parametrize("ending", ["確認できませんでした", "確認できない", "確認できなかった"])
+def test_absence_detector_accepts_legacy_and_materials_wording(source, particle, ending):
+    sentence = f"トイレの数は{source}{particle}{ending}。"
+    assert absence_sentences(sentence) == [sentence]
+
+
+def test_recheck_terms_exclude_materials_wording():
+    terms, grep_terms = recheck_topic_terms(
+        "トイレの数は？", ["トイレの数は手元の資料では確認できませんでした。"], []
+    )
+    assert not ({"ナレッジ", "資料", "手元"} & set(terms + grep_terms))

@@ -336,7 +336,7 @@ TOPIC_SYNONYMS: tuple[tuple[str, ...], ...] = (
     ("飲み水", "飲料水", "水道"),
 )
 _WIDE_TERMS = {"円"}
-_RECHECK_STOP = _TERM_STOP | {"ナレッジ", "記載", "記述", "明確", "規定", "一律", "対象", "専用", "公園", "全域",
+_RECHECK_STOP = _TERM_STOP | {"ナレッジ", "資料", "手元", "記載", "記述", "明確", "規定", "一律", "対象", "専用", "公園", "全域",
                               "一次情報", "問合", "問い合", "直接"}
 
 
@@ -836,7 +836,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
               chunk_text（ヒット本文）、section_context（所属セクション全文。表の続きや前提条件が
               ここに入っていることが多い）、truncated、score（密コサイン。1.0に近いほど確か）。
       no_hit: true なら一致なし（hits は空）。low_confidence: true なら一致の弱い候補だけ。
-              suggestion に従い、答えが無ければ「ナレッジでは確認できない」と回答。推測で補わない。
+              suggestion に従い、答えが無ければ「手元の資料では確認できない」と回答。推測で補わない。
       budget_remaining: このターンで残り何文字ぶん検索できるか。0 に近づいたら検索をやめて回答する。
 
     同一ターンで既に返したチャンクは本文を再送せず「(既出: 編 > 見出し)」に置換される。

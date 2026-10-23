@@ -331,7 +331,7 @@ def test_english_assertions_are_hedged_without_false_positives(data):
     assert fixed == ("The boardwalk is about 2.5 km. It is not necessarily safe for children. "
                      "You may be able to see Mt. Chokai. Is it safe?")
     for ok in ("It is not safe to walk after dark.", "Parking is free, with about 100 spaces.",
-               "I could not confirm this in the knowledge base."):
+               "I couldn't confirm this in the materials I have."):
         assert check_turn_answer(ok, src, name_groups=groups).ok, ok
 
 
@@ -390,3 +390,9 @@ def test_store_keeps_low_hits_on_no_hit():
     import inspect
     src = inspect.getsource(KnowledgeStore.search)
     assert "low_hits=hits" in src
+
+
+def test_english_turn_block_uses_materials_wording():
+    from app.usecases.chat_turn import english_turn_block
+
+    assert "I couldn't confirm this in the materials I have" in english_turn_block()

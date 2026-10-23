@@ -89,7 +89,7 @@ async def test_prefs_only_new_conversation_has_no_current_plan_block(repos, stor
 async def test_placeless_question_without_a_snapshot_gets_no_plan_places(repos, store, weather_calls):
     user = await _prefs_only_user(repos)
     prep = await conversations.prepare_turn(repos, user, None, "トイレはありますか？", T0)
-    llm = ScriptedChatModel(script=[{"content": "ナレッジでは確認できませんでした。"}])
+    llm = ScriptedChatModel(script=[{"content": "手元の資料では確認できませんでした。"}])
     system = await _system_prompt(prep, llm, store, PlanTurn(now=NOW))
     assert "## 現在のプラン" not in system and "表示中のプランの場所" not in system
     assert weather_calls == []

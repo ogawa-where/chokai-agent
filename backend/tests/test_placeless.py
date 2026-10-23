@@ -171,7 +171,7 @@ async def test_placeless_candidates_are_searched_by_code_in_one_tool_result(stor
 @pytest.mark.asyncio
 async def test_placeless_falls_back_to_llm_searches_when_the_presearch_finds_nothing():
     empty = FakeStore(SearchResult(hits=[], no_hit=True))
-    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": "ナレッジでは確認できませんでした。"}])
+    llm = ScriptedChatModel(script=[TOILET_SEARCH, {"content": "手元の資料では確認できませんでした。"}])
     await collect(messages=[{"role": "user", "content": "トイレはどこにありますか"}], llm=llm, store=empty)
     system = llm.seen_messages[0][0].content
     assert "1回ずつ" in system  # 従来の指示（LLM が場所ごとに検索する）
@@ -207,7 +207,7 @@ async def test_question_with_a_place_gets_no_hint(store_toilet):
 @pytest.mark.asyncio
 async def test_plan_state_turns_the_hint_to_the_plan_places(store_toilet, data):
     st = state(DAY)
-    llm = ScriptedChatModel(script=[{"content": "ナレッジでは確認できませんでした。"}])
+    llm = ScriptedChatModel(script=[{"content": "手元の資料では確認できませんでした。"}])
     events = await collect(messages=[{"role": "user", "content": "トイレはありますか？"}], llm=llm,
                            store=store_toilet, plan_state=st, plan_payload=plan(st, NOW, fair(DAY), data=data),
                            plan_turn=PlanTurn(now=NOW, weather=fair(DAY)))

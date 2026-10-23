@@ -158,7 +158,7 @@ async def test_turn_replaces_only_the_absence_sentence():
     text = replace["text"]
     assert "「森の中は禁煙」と記載されています" in text
     assert "たき火・火入れは許可制" in text  # ほかの行はそのまま
-    assert "一律に禁止されているかどうかは、ナレッジでは確認できませんでした" not in text
+    assert "一律に禁止されているかどうかは、手元の資料では確認できませんでした" not in text
     last = llm.seen_messages[-1][-1]
     assert isinstance(last, HumanMessage) and "[1]" in last.content and "[2]" in last.content
     # 元の本文は裏取りの呼び出しと1つの AIMessage で見せる（ほかの文の事実を繰り返さないため）
