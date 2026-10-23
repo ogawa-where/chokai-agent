@@ -157,8 +157,8 @@ const DICT = {
 
   // --- チャット ---
   "chat.greeting": {
-    ja: "鳥海国定公園の見どころ・登山・湿原・湧水・アクセスについて\n公園の資料をもとにお答えします",
-    en: "Ask about sights, hiking, wetlands, springs and access in the park.\nAnswers are based on the park's materials",
+    ja: "行きたい場所や、やってみたいことを気軽に話しかけてください。鳥海国定公園での一日をいっしょに考えます。",
+    en: "Tell me where you'd like to go or what you'd like to do. I'll help you plan a day in Chokai Quasi-National Park.",
   },
   "chat.starter1": { ja: "丸池様ってどんなところ？", en: "What is Maruike-sama like?" },
   "chat.starter2": {

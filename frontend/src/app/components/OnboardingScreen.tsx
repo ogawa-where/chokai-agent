@@ -1,4 +1,4 @@
-// 入力と操作は6pxの角丸、主ボタンだけ緑の塗りにする。
+// 入力は12px、主ボタンは丸く揃える。
 // 関心のオンボーディング（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.2）。
 //
 // 登録直後に1回だけ出す画面。関心8種のチップをいくつでも選び、「はじめる」で
@@ -58,7 +58,7 @@ export function OnboardingScreen({
   return (
     <div className="h-full overflow-y-auto bg-background px-5">
       <div className="mx-auto flex min-h-full w-full max-w-[400px] flex-col justify-center gap-4 py-10">
-        <h1 className="text-foreground" style={{ fontSize: "24px" }}>
+        <h1 className="text-foreground font-bold" style={{ fontSize: "24px" }}>
           {t("onboarding.title")}
         </h1>
         <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "14px" }}>
@@ -95,7 +95,7 @@ export function OnboardingScreen({
           type="button"
           onClick={() => void submit()}
           disabled={pending || selected.size === 0}
-          className="rounded-[6px] bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+          className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           style={{ fontSize: "16px" }}
         >
           {t("onboarding.start")}

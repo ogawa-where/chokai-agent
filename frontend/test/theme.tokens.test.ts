@@ -159,12 +159,12 @@ describe("道標の角丸・フォーカス・字組", () => {
     expect(plan).toContain("outline: 2px solid var(--ring)");
   });
 
-  it("角丸は注意16px、地図8px、選択肢は丸くする", () => {
+  it("角丸は注意16px、地図16px、選択肢は丸くする", () => {
     for (const selector of [".notice", ".remove-box", ".tozan-box"]) {
       expect(block(plan, selector)).toContain("border-radius: 16px;");
     }
     for (const selector of [".plan-map", ".map-placeholder"]) {
-      expect(block(plan, selector)).toContain("border-radius: 8px;");
+      expect(block(plan, selector)).toContain("border-radius: 16px;");
     }
     for (const selector of [".input-pill"]) {
       expect(block(theme, selector)).toContain("border-radius: 12px;");

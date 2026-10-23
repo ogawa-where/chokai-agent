@@ -1139,9 +1139,9 @@ export function ChatScreen({
         className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
-        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background border-b border-border">
-          {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] text-xl">≡</button>}
-          <span className="flex-1 min-w-0 whitespace-normal text-foreground text-center font-bold font-sans" style={{ fontSize: "16px" }}>
+        <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background">
+          {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] rounded-full hover:bg-surface-soft text-xl">≡</button>}
+          <span className="flex-1 min-w-0 chat-header-title truncate whitespace-nowrap text-foreground text-center font-bold font-sans" style={{ fontSize: "16px" }}>
             {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div
@@ -1432,7 +1432,7 @@ function UserMenu({
       <button
         ref={toggleRef}
         type="button"
-        className="min-h-[44px] px-2 font-[family-name:var(--font-sans)] text-muted-foreground tracking-[0.04em] rounded-[6px] hover:outline hover:outline-1 hover:outline-border "
+        className="min-h-[44px] min-w-11 max-w-[30vw] truncate whitespace-nowrap px-2 font-[family-name:var(--font-sans)] text-muted-foreground rounded-full hover:bg-surface-soft"
         style={{ fontSize: "14px" }}
         aria-haspopup="true"
         aria-expanded={open}
@@ -1446,7 +1446,7 @@ function UserMenu({
       {open && (
         <div
           id={menuId}
-          className="absolute right-0 top-full mt-1 w-56 rounded-sm border border-border bg-background p-3"
+          className="absolute right-0 top-full mt-1 w-56 max-w-[calc(100vw-16px)] rounded-[16px] border border-border-soft bg-card p-3"
           data-testid="chat-user-menu-panel"
         >
           <div className="flex flex-col gap-0.5 text-muted-foreground" data-testid="chat-user">
@@ -1484,10 +1484,10 @@ function UserMenu({
                     );
                   }}
                   className={
-                    "flex-1 rounded-[6px] border disabled:opacity-60 " +
+                    "flex-1 rounded-[12px] border disabled:opacity-60 " +
                     (lang === l
                       ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
-                      : "border-border bg-card text-foreground")
+                      : "border-input-border bg-card text-foreground")
                   }
                   style={{ fontSize: "14px", minHeight: "44px" }}
                 >
@@ -1508,7 +1508,7 @@ function UserMenu({
                 setOpen(false);
                 onLogout();
               }}
-              className="mt-2 min-h-[44px] w-full rounded-lg border border-border text-foreground"
+              className="mt-2 min-h-[44px] w-full rounded-lg border border-input-border text-foreground"
               style={{ fontSize: "14px" }}
             >
               {t("chat.logout")}

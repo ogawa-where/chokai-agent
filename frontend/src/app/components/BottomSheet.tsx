@@ -91,9 +91,9 @@ export function BottomSheet({
         aria-modal="true"
         aria-labelledby={id}
         tabIndex={-1}
-        className="w-full max-w-[32rem] max-h-[85dvh] overflow-y-auto forest-sheet rounded-t-[12px] border-t border-border bg-card p-5 pb-8"
+        className="w-full max-w-[32rem] max-h-[85dvh] overflow-y-auto forest-sheet rounded-t-[24px] sm:rounded-[24px] bg-card p-5 pb-8"
       >
-        <div aria-hidden className="mx-auto mb-3 h-1 w-10 bg-border" />
+        <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-border" />
         <div className="mb-3 flex items-center justify-between">
           <h2 id={id} className={`text-[20px] font-bold balanced-text${placeTitle ? " sheet-title-place" : ""}`}>
             {title}
@@ -101,7 +101,7 @@ export function BottomSheet({
           <button
             type="button"
             aria-label={t("conditions.close")}
-            className="h-11 w-11 rounded-[6px] text-primary"
+            className="h-11 w-11 rounded-full border border-input-border text-primary"
             onClick={onClose}
           >
             ×

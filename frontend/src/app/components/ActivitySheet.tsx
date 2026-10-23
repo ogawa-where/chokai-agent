@@ -252,7 +252,7 @@ function ActivityDetails({
                   <button
                     key={r.reason}
                     type="button"
-                    className="min-h-11 rounded-[6px] border border-destructive bg-card px-3 py-1 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
+                    className="min-h-11 rounded-[12px] border border-destructive bg-card px-3 py-1 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
                     disabled={disabled}
                     onClick={() => {
                       setRemoving(false);
@@ -307,7 +307,7 @@ export function ActivitySheet({
               src={image.url}
               alt={image.alt}
               loading="lazy"
-              className="activity-hero w-full aspect-[4/3] rounded-sm object-cover"
+              className="activity-hero w-full aspect-[4/3] rounded-[16px] object-cover"
             />
             <figcaption className="mt-1 text-sm text-muted-foreground">
               {t("image.ai_generated")}

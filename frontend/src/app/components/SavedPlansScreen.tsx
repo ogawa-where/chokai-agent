@@ -188,7 +188,7 @@ export function SavedPlansScreen({
             </p>
           )}
           {list.state === "ready" && list.data.length > 0 && (
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-0">
               {list.data.map((row) => (
                 <SavedRow
                   key={row.id}
@@ -216,7 +216,7 @@ function Retry({ message, onRetry }: { message: string; onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-[6px] border border-primary bg-card px-5 text-primary"
+        className="rounded-[12px] border border-primary bg-card px-5 text-primary"
         style={{ fontSize: "14px", minHeight: "44px" }}
       >
         {t("app.retry")}
@@ -293,7 +293,7 @@ function SavedRow({
             </span>
             <button
               type="button"
-              className="rounded-[6px] px-4 text-primary"
+              className="rounded-[12px] px-4 text-primary"
               style={{ fontSize: "14px", minHeight: "44px" }}
               onClick={() => setConfirming(false)}
               disabled={busy}
@@ -302,7 +302,7 @@ function SavedRow({
             </button>
             <button
               type="button"
-              className="rounded-[6px] border border-destructive bg-card px-4 text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground"
+              className="rounded-[12px] border border-destructive bg-card px-4 text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground"
               style={{ fontSize: "14px", minHeight: "44px" }}
               onClick={doDelete}
               disabled={busy}
@@ -314,7 +314,7 @@ function SavedRow({
         ) : (
           <button
             type="button"
-            className="rounded-[6px] px-4 text-muted-foreground underline"
+            className="rounded-[12px] px-4 text-muted-foreground underline"
             style={{ fontSize: "14px", minHeight: "44px" }}
             onClick={() => setConfirming(true)}
           >
