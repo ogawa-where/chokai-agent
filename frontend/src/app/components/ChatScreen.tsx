@@ -196,13 +196,6 @@ export function ChatScreen({
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [thinkingStatus, setThinkingStatus] = useState<BeechStatus>("thinking");
-  const [thinkingTextKey, setThinkingTextKey] = useState<"chat.thinking" | "chat.thinking_search" | "chat.thinking_plan">("chat.thinking");
-  // 本文生成・完了時は、直前の案内文を保つ。
-  useEffect(() => {
-    if (thinkingStatus === "thinking") setThinkingTextKey("chat.thinking");
-    if (thinkingStatus === "searching") setThinkingTextKey("chat.thinking_search");
-    if (thinkingStatus === "organizing") setThinkingTextKey("chat.thinking_plan");
-  }, [thinkingStatus]);
   const busy = pending || planner.busy;
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
@@ -378,8 +371,9 @@ export function ChatScreen({
     setThinkingStatus("thinking");
     setPending(true);
     setStreamingText(null);
-    setToolTrace([]);
-    toolTraceRef.current = [];
+    // 読み取りも同じログに積み、最初のツールか本文で完了にする。
+    toolTraceRef.current = [{ id: `${clientTurnId}-read`, tool: "_read", label: "", status: "running" }];
+    setToolTrace(toolTraceRef.current);
     planThisTurnRef.current = false;
     setPlanThisTurn(false);
     streamBufferRef.current = "";
@@ -435,6 +429,7 @@ export function ChatScreen({
             if (!isCurrentTurn()) return;
             if (replacedRef.current !== null) return;
             setThinkingStatus("generating");
+            toolTraceRef.current = toolTraceRef.current.map((entry) => entry.tool === "_read" ? { ...entry, status: "done" } : entry);
             if (toolTraceRef.current.length > 0 && !toolTraceRef.current.some((entry) => entry.tool === "_compose")) {
               toolTraceRef.current = [...toolTraceRef.current, { id: "compose", tool: "_compose", label: "", status: "running" }];
               setToolTrace(toolTraceRef.current);
@@ -464,7 +459,7 @@ export function ChatScreen({
             // 前置きの本文のあとにまたツールを呼んだら、「まとめています」の行はいったん外し、
             // 次の本文で末尾に足し直す（行を時間の順に保つ。実機 2026-10-20）。
             toolTraceRef.current = [
-              ...toolTraceRef.current.filter((entry) => entry.tool !== "_compose"),
+              ...toolTraceRef.current.filter((entry) => entry.tool !== "_compose").map((entry) => entry.tool === "_read" ? { ...entry, status: "done" as const } : entry),
               {
                 ...payload,
                 status: "running",
@@ -520,7 +515,7 @@ export function ChatScreen({
       // あとからのツール呼び出しで外した「まとめています」が、本文が一括で差し替わって戻らないことがある。
       // ツールを使ったターンなら、確定時に必ず「まとめました」を（言い直しの行の前に）置く（実機 2026-10-20）。
       const usedTools = toolTraceRef.current.some((entry) => !entry.tool.startsWith("_"));
-      toolTraceRef.current = toolTraceRef.current.map((entry) => entry.tool === "_compose" ? { ...entry, status: "done" } : entry);
+      toolTraceRef.current = toolTraceRef.current.map((entry) => (entry.tool === "_compose" || entry.tool === "_read") ? { ...entry, status: "done" } : entry);
       if (usedTools && !toolTraceRef.current.some((entry) => entry.tool === "_compose")) {
         toolTraceRef.current = [...toolTraceRef.current, { id: "compose", tool: "_compose", label: "", status: "done" }];
       }
@@ -553,7 +548,7 @@ export function ChatScreen({
       // 通信失敗は会話の中に置く（トーストで流さない）。再送は入力バーから。
       // 「まとめています」のまま残さない（途中で切れたターンでも進行中の行にしない）。
       toolTraceRef.current = toolTraceRef.current.map((entry) =>
-        entry.tool === "_compose" ? { ...entry, status: "done" } : entry,
+        (entry.tool === "_compose" || entry.tool === "_read") ? { ...entry, status: "done" } : entry,
       );
       setStreamingText(null);
       setMessages((m) => [
@@ -1270,7 +1265,7 @@ export function ChatScreen({
                   ))}
 
                   {/* 進行中のツールトレース（FR-1.4）。本文が来ても消さず、上に残す。 */}
-                  {pending && toolTrace.length > 0 && <ToolTrace entries={toolTrace} />}
+                  {pending && streamingText !== null && <ToolTrace entries={toolTrace} />}
 
                   {pending && streamingText !== null && !(planThisTurn && withoutAsk(streamingText) === "") && (
                     <div
@@ -1286,12 +1281,14 @@ export function ChatScreen({
                   {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}
                   {pending && streamingText === null && (
                     <div
-                      className="bubble-assistant flex items-center gap-[10px] overflow-hidden text-muted-foreground"
+                      className="bubble-assistant flex items-start gap-[10px] overflow-hidden text-muted-foreground"
                       style={{ fontSize: "14px" }}
                       data-testid="chat-thinking"
                     >
                       <BeechThinking status={thinkingStatus} size={desktop ? "md" : "sm"} />
-                      <span role="status" aria-live="polite">{t(thinkingTextKey)}</span>
+                      <div className="min-w-0 flex-1" role="status" aria-live="polite">
+                        <ToolTrace entries={toolTrace} />
+                      </div>
                     </div>
                   )}
                   {loadState === "failed" && !empty && loadFailedBlock}
