@@ -293,6 +293,8 @@ const DICT = {
     ja: "「{from}」は別称なので「{to}」で確かめました",
     en: "\"{from}\" is an alias, so I checked \"{to}\"",
   },
+  "trace.read.running": { ja: "ご要望を読んでいます…", en: "Reading your request…" },
+  "trace.read.done": { ja: "ご要望を読みました", en: "Read your request" },
   "trace.compose.running": { ja: "調べた内容をまとめています", en: "Putting together what I found" },
   "trace.compose.done": { ja: "調べた内容をまとめました", en: "Put together what I found" },
   "trace.revise": { ja: "資料と突き合わせて言い直しました", en: "Re-checked against the park's materials and reworded" },

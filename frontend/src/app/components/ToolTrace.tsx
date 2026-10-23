@@ -30,6 +30,7 @@ interface ToolTraceProps {
 /** ツールごとの見出し（アイコン＋何を調べているか）。未知のツールは事実だけ出す。 */
 function describeEntry(entry: ToolTraceEntry, planOnly = false): { icon: string; text: string } {
   const done = entry.status === "done";
+  if (entry.tool === "_read") return { icon: "📝", text: t(done ? "trace.read.done" : "trace.read.running") };
   if (entry.tool === "search_knowledge") {
     const queries = entry.queries?.filter(Boolean) ?? [];
     const label = queries.length > 0 ? queries.join(" / ") : stripLabel(entry.label);

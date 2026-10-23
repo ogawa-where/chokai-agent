@@ -58,6 +58,15 @@ describe("ToolTrace", () => {
     expect(trace).toHaveTextContent("✎資料と突き合わせて言い直しました");
     expect(screen.getAllByTestId("tool-trace-entry")).toHaveLength(2);
   });
+  it.each(["ja", "en"] as const)("renders the reading row in %s", (lang) => {
+    setCurrentLang(lang);
+    const read: ToolTraceEntry = { id: "turn-read", tool: "_read", label: "", status: "running" };
+    const { rerender } = render(<ToolTrace entries={[read]} />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "📝ご要望を読んでいます…" : "📝Reading your request…");
+    rerender(<ToolTrace entries={[{ ...read, status: "done" }]} collapsed />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "✓ご要望を読みました" : "✓Read your request");
+    expect(screen.getByTestId("chat-tool-trace")).not.toHaveAttribute("open");
+  });
   it("preserves unknown tool labels", () => {
     render(<ToolTrace entries={[{ ...running, tool: "future", label: "調査中" }]} />);
     expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("調査中");
