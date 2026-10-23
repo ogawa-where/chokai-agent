@@ -158,7 +158,7 @@ def test_undo_by_resending_previous_state_gives_same_plan():
     w = fair(OCT18)
     st = state(OCT18)
     # Keep this itinerary restoration test independent of optional questions.
-    st.asked = ["youngest", "has_car", "effort", "interest"]
+    st.asked = ["party", "youngest", "has_car", "effort", "interest"]
     p1 = plan(st, NOW, w)
     first = acts_of(p1)[0]
     p2 = plan(p1.plan_state, NOW, w, PlanAction(kind="remove", activity_id=first, reason="not_interested"))

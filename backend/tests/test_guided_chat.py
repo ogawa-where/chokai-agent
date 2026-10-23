@@ -71,7 +71,7 @@ def test_question_priority_once_and_answers(lang):
 
 
 def test_effort_before_interests_and_ignored_questions_do_not_repeat():
-    st = state(DAY, has_car=True)
+    st = state(DAY, has_car=True, youngest="none")
     st.interests['mountain'] = Interest(mean=2, n=1)
     p = plan(st, NOW, fair(DAY))
     assert p.question.key == 'effort'
@@ -162,16 +162,17 @@ async def test_undo_does_not_repeat_questions(monkeypatch):
     monkeypatch.setattr(conversations, 'build_plan', build)
     first, _ = await conversations.apply_plan_action(
         repos, user, conv.id, PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), now=NOW)
-    assert first.question.key == 'has_car'
+    assert first.question.key == 'party'
     second, _ = await conversations.apply_plan_action(repos, user, conv.id, first.question.options[0].action, now=NOW)
-    assert second.question.key == 'interest'
+    assert second.question.key == 'has_car'
     undone, _ = await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind='undo'), now=NOW)
     assert undone.question is None
     expected = first.plan_state.model_copy(deep=True)
     expected.asked = list(dict.fromkeys([*second.plan_state.asked, *first.plan_state.asked]))
     assert undone.plan_state == expected
     again, _ = await conversations.apply_plan_action(repos, user, conv.id, first.question.options[0].action, now=NOW)
-    assert again.question is None
+    assert again.question.key == 'interest'
+    assert 'party' in again.plan_state.asked
 
 
 def test_day_over_has_no_optional_question():
@@ -183,7 +184,7 @@ def test_day_over_has_no_optional_question():
 @pytest.mark.parametrize('kind', ['undo', 'restore'])
 def test_restored_plan_preserves_asked_without_asking(kind):
     st = plan(state(DAY), NOW, fair(DAY)).plan_state
-    assert st.asked == ['has_car']
+    assert st.asked == ['party']
     if kind == 'restore':
         from app.schemas.plan import Dismissed
         aid = next(iter(DATA.activities))
