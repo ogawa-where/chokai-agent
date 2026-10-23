@@ -1,6 +1,6 @@
 import { activityImage, useImageManifest } from "../lib/images";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ExternalLink, MapPin, Pin, X } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { t, useLang } from "../lib/i18n";
 import {
   REMOVE_REASONS,
@@ -191,9 +191,8 @@ function ActivityDetails({
                   href={slot.maps_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="plan-link inline-flex items-center gap-1 mt-1"
+                  className="plan-link inline-block mt-1"
                 >
-                  <MapPin size={12} aria-hidden />
                   {t("plan.gmaps")}
                   <span className="sr-only">{t("plan.new_tab")}</span>
                 </a>
@@ -223,7 +222,6 @@ function ActivityDetails({
                 )
               }
             >
-              <Pin size={13} aria-hidden />
               {t(slot.pinned ? "plan.pinned" : "plan.pin")}
             </button>
             <button
@@ -234,7 +232,6 @@ function ActivityDetails({
               disabled={disabled}
               onClick={() => setRemoving((v) => !v)}
             >
-              <X size={13} aria-hidden />
               {t("plan.remove")}
             </button>
           </div>

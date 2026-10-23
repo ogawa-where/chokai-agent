@@ -80,3 +80,12 @@ it.each(["en", "ja"] as const)("marks server-cut titles in %s without changing a
   expect(cutTitle.nextElementSibling).toHaveAttribute("aria-hidden", "true");
   expect(screen.getByText("B".repeat(29)).nextElementSibling).toBeNull();
 });
+
+it.each([['ja', '新しい相談'], ['en', 'New conversation']] as const)("%s の新しい相談は記号とアイコンなし", async (lang, label) => {
+  setCurrentLang(lang);
+  render(<Sidebar {...props()} />);
+  await screen.findAllByTestId("sidebar-conv-row");
+  const button = screen.getByTestId("sidebar-new");
+  expect(button.textContent).toBe(label);
+  expect(button.querySelector("svg")).toBeNull();
+});

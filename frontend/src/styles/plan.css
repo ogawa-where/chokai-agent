@@ -160,6 +160,16 @@
     line-height: 1.5;
     color: var(--foreground);
   }
+  /* 要約の番号も枠なしの明朝にする。 */
+  .summary-no {
+    font-family: var(--font-serif);
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+    min-width: 1em;
+    display: inline-block;
+    margin-right: 4px;
+  }
+
   .slot-no {
     display: inline-flex;
     align-items: center;

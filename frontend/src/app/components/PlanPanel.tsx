@@ -31,15 +31,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  ArrowLeft,
-  BookmarkPlus,
-  Check,
-  Loader2,
-  RotateCcw,
-  Undo2,
-  X,
-} from "lucide-react";
+import { Loader2, X } from "lucide-react";
 
 import { t, useLang } from "../lib/i18n";
 import {
@@ -87,14 +79,6 @@ export interface PlanSaveProps {
   /** ルート検索が 401 のとき（ログインへ戻す）。 */
   onAuthError?: () => void;
 }
-
-// ---------------------------------------------------------------------------
-// 共通の小部品
-// ---------------------------------------------------------------------------
-
-const CIRCLED = "①②③④⑤⑥⑦⑧⑨";
-// 番号なし（no=0：昼食・休憩など）は印を付けない（「0」と出さない）。
-const circled = (n: number) => (n <= 0 ? "" : (CIRCLED[n - 1] ?? `${n}`));
 
 // ---------------------------------------------------------------------------
 // 直し方のチップ（日付のチップを含む）
@@ -229,7 +213,6 @@ function DismissedList({
               aria-label={t("plan.restore_aria", { title: x.title })}
               onClick={() => onAction({ kind: "restore", activity_id: x.activity_id })}
             >
-              <Undo2 size={13} aria-hidden />
               {t("plan.restore")}
             </button>
           </li>
@@ -301,7 +284,6 @@ function ChangeBar({
           disabled={busy}
           data-testid="plan-undo"
         >
-          <RotateCcw size={13} aria-hidden />
           {t("plan.undo")}
         </button>
       )}
@@ -337,7 +319,6 @@ function SavePlan({
           style={{ fontSize: "14px", minHeight: "44px" }}
           role="status"
         >
-          <Check size={16} aria-hidden />
           {t(saveState === "saved" ? "plan.saved" : "plan.already_saved")}
           <span className="text-muted-foreground" style={{ fontSize: "12px" }}>
             {t("plan.saved_where")}
@@ -347,13 +328,12 @@ function SavePlan({
         <>
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-card text-primary px-5"
+            className="inline-flex items-center rounded-lg border border-primary bg-card text-primary px-5"
             style={{ fontSize: "14px", minHeight: "44px" }}
             onClick={onSave}
             disabled={disabled || saveState === "saving"}
             aria-busy={saveState === "saving"}
           >
-            <BookmarkPlus size={16} aria-hidden />
             {t("plan.save")}
           </button>
           {saveState === "error" && (
@@ -641,7 +621,6 @@ export function PlanOverlay({
           className="back-button"
           data-testid="plan-overlay-back"
         >
-          <ArrowLeft size={18} aria-hidden />
           {t("plan.back_to_chat")}
         </button>
         <span className="flex-1" />
@@ -727,7 +706,7 @@ export function PlanOverlay({
               .filter((s) => s.kind === "activity")
               .map((s) => (
                 <li key={s.no} className="text-body truncate">
-                  {circled(s.no)} {s.title}
+                  {s.no > 0 && <span className="summary-no">{s.no}</span>}{" "}{s.title}
                 </li>
               ))}
           </ol>
@@ -798,7 +777,7 @@ export function PlanSummaryCard({
             <span className="min-w-0 flex-1 flex flex-col gap-0.5 text-body">
               {g.items.map((s) => (
                 <span key={s.no}>
-                  {circled(s.no)} {s.title}
+                  {s.no > 0 && <span className="summary-no">{s.no}</span>}{" "}{s.title}
                 </span>
               ))}
               {slotFreeNote(g.items) && (

@@ -372,6 +372,9 @@ describe("PlanPanel（パソコン）", () => {
     };
     render(<PlanPanel controls={controls(pinned, { onAction })} onClose={vi.fn()} />);
     fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    for (const button of screen.getAllByRole("button", { name: /を固定する$|を外す$/ })) {
+      expect(button.querySelector("svg")).toBeNull();
+    }
     fireEvent.click(
       screen.getByRole("button", {
         name: "「サケの遡上・採捕見学（月光川水系）」を固定する",
@@ -419,6 +422,9 @@ describe("会話の画面とプラン", () => {
     expect(
       within(screen.getByTestId("chat-plan-block")).getByTestId("plan-chips"),
     ).toBeInTheDocument();
+    for (const button of screen.getAllByRole("button", { name: /^プランを(?:開く|表示)$/ })) {
+      expect(button.querySelector("svg")).toBeNull();
+    }
     fireEvent.click(screen.getByTestId("plan-reopen"));
     expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
     expect(screen.getAllByTestId("plan-chips")).toHaveLength(1);
@@ -702,10 +708,13 @@ describe("会話の画面とプラン", () => {
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     const summary = screen.getByTestId("plan-summary");
     expect(summary).toHaveTextContent("10月18日（日）");
-    expect(summary).toHaveTextContent("午前① サケの遡上・採捕見学（月光川水系）");
-    expect(summary).toHaveTextContent("昼② 旧青山本邸の見学");
+    expect(summary).not.toHaveTextContent(/[①-⑨]/);
+    expect([...summary.querySelectorAll(".summary-no")].map(n => n.textContent)).toEqual(["1", "2", "3", "4"]);
+    expect(screen.getByTestId("chat-send").querySelector("svg")).not.toBeNull();
+    expect(summary).toHaveTextContent("午前1 サケの遡上・採捕見学（月光川水系）");
+    expect(summary).toHaveTextContent("昼2 旧青山本邸の見学");
     expect(summary).toHaveTextContent(
-      "午後③ 丸池様・牛渡川 周辺散策④ 遊佐町の無料レンタサイクル",
+      "午後3 丸池様・牛渡川 周辺散策4 遊佐町の無料レンタサイクル",
     );
     expect(screen.getByTestId("plan-summary-cautions")).toHaveTextContent(
       `当日の確認 ${OK.day_checks.length}件`,
@@ -722,6 +731,9 @@ describe("会話の画面とプラン", () => {
     expect(within(overlay).getByTestId("plan-map-caption")).toHaveTextContent(
       mapCaption(),
     );
+    const mapList = within(overlay).getByRole("list");
+    expect(mapList).not.toHaveTextContent(/[①-⑨]/);
+    expect([...mapList.querySelectorAll(".summary-no")].map(n => n.textContent)).toEqual(["1", "2", "3", "4"]);
     // ピンを押すと行程タブのカードへ
     act(() => leaflet.handlers.get(2)!());
     expect(within(overlay).getAllByRole("tab")[0]).toHaveAttribute(
