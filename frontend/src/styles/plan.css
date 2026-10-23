@@ -527,10 +527,10 @@
     background: transparent;
     border: 0;
   }
-  /* 入力中は罫色、キーボード操作時は外周の線も示す。 */
+  /* 入力中は丸い外周の線で示す。 */
   .composer:focus-within {
-    outline: none;
-    border-color: var(--foreground);
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   .plan-chip:active:not(:disabled) { background: var(--surface-cream-strong); }
   /* 選択中は面に加えて文字と罫でも示す。 */
@@ -577,31 +577,50 @@
 .back-button,
 .icon-button { border-radius: 12px; }
 [data-testid="saved-row"] .plan-title { font-family: var(--font-sans); }
-/* 稜線を見出しの直下に小さく添える。 */
+/* 挨拶と稜線を中央に揃える。 */
+.empty-tree { display: flex; justify-content: center; margin-bottom: 12px; }
 .empty-ridge {
   display: block;
-  width: min(240px, 100%);
+  width: min(160px, 100%);
   height: auto;
-  margin: 8px 0 12px;
+  margin: 12px auto 0;
+  opacity: .35;
 }
-/* 最初の質問は下線つきの縦の一覧にする。 */
-.empty-ridge + .empty-guidance { margin-top: 0; }
-.starters { flex-direction: column; }
+.empty-column { display: flex; flex-direction: column; min-height: 100%; }
+.empty-mobile { margin-block: auto; padding-block: 24px; }
+.starters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
 .starter {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 0;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  min-width: 0;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--foreground);
   text-align: left;
-  font-size: 16px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
 }
 .starter:hover,
-.starter:active { text-decoration-thickness: 2px; }
+.starter:active { background: var(--surface-soft); }
+.tool-trace-summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  font-size: 14px;
+}
+.tool-trace-summary:hover { background: var(--surface-soft); }
+.tool-trace-content {
+  background: var(--surface-soft);
+  border-radius: 16px;
+  padding: 12px 16px;
+}
 /* 入力自身やシート本体も含め、キーボードの位置を常に見せる。 */
 :focus-visible,
 .composer:has(:focus-visible) {
@@ -643,9 +662,9 @@
   color: var(--muted-foreground);
 }
 
-/* 最下部へ戻る操作は影を使わず、44px の領域を確保する。 */
+/* 最下部へ戻る丸い操作に薄い影を添える。 */
 [data-testid="chat-scroll-bottom"] {
-  box-shadow: none;
+  box-shadow: var(--shadow-card);
 }
 
 /* 詳細の写真は短い画面でも操作領域を残す。旧ブラウザには vh を使う。 */
@@ -665,6 +684,7 @@
   .sheet-details-content > * { flex-shrink: 0; }
   .sheet-actions { order: -1; margin-bottom: 10px; } /* 低い画面：操作を写真の上に、写真との間に余白 */
   [data-testid="empty-ridge"],
+  .empty-tree,
   .chat-disclaimer { display: none; }
   [data-testid="chat-screen"] > header { height: 48px; }
   /* 状態行だけを隠し、会話内の質問チップは引き続き操作できる。 */
@@ -683,7 +703,7 @@
   [data-testid="chat-scroll-container"] .mt-16 { margin-top: 0; }
   .starters {
     margin-top: 8px;
-    flex-direction: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -719,13 +739,8 @@ body { font-variant-numeric: tabular-nums; }
 .chat-state { flex-wrap: wrap; }
 .plan-title, .summary-card, .chat-state { overflow-wrap: anywhere; }
 
-/* 会話のターンの間隔を揃える。 */
-[data-testid="chat-message-user"].chat-turn-divider {
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
-}
-/* 思考中は木と記録だけを置く。 */
-.chat-thinking { border-top: 1px solid var(--border); }
+/* 思考中は木と記録を上端で揃える。 */
+.chat-thinking { border: 0; }
 .chat-thinking [data-testid="chat-tool-trace"] { border: 0; }
 
 /* 条件の文は折り返しても操作領域が重ならない高さにする。 */

@@ -90,6 +90,10 @@ describe("挨拶と入力バー", () => {
     expect(screen.getByTestId("empty-ridge")).toHaveAttribute("aria-hidden", "true");
     // 送信ボタンは未入力では押せない。
     expect(screen.getByTestId("chat-send")).toBeDisabled();
+    expect(screen.getByTestId("chat-send")).toHaveAccessibleName("送信");
+    expect(screen.getByTestId("chat-send").textContent).toBe("");
+    expect(screen.getByTestId("chat-send").querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("group", { name: "たとえば" })).toHaveClass("starters");
   });
   it.each([390, 1280])("%ipx の空画面は見出し直下に稜線と案内文を置き、4行の質問から送信できる", async (width) => {
     if (width >= 1024) desktopLists();
@@ -98,9 +102,9 @@ describe("挨拶と入力バー", () => {
     const { container } = render(<ChatScreen onSend={d.onSend} />);
     const heading = screen.getByRole("heading", { level: 1 });
     const ridge = screen.getByTestId("empty-ridge");
-    expect(heading.nextElementSibling).toBe(ridge);
-    expect(ridge.nextElementSibling).toHaveTextContent(/公園の資料をもとにお答えします/);
-    expect(heading.parentElement).toHaveClass("w-full", "text-left");
+    expect(heading.nextElementSibling?.nextElementSibling).toBe(ridge);
+    expect(heading.nextElementSibling).toHaveTextContent(/公園の資料をもとにお答えします/);
+    expect(heading.parentElement).toHaveClass("w-full", "text-center");
     expect(ridge.parentElement).not.toBe(container.querySelector(".composer")?.parentElement);
     const starters = container.querySelectorAll<HTMLButtonElement>(".starters > button");
     expect(starters).toHaveLength(4);
@@ -1346,15 +1350,15 @@ it("1024px はパネルを出さずプランをオーバーレイで開く", asy
 });
 
 
-it.each([ ["ja", "送る", "送信", "たとえば"], ["en", "Send", "Send", "For example"] ] as const)(
-  "%s: 送信は文字で示し、読み上げ名と最初の質問を保つ", (lang, label, aria, examples) => {
+it.each([ ["ja", "", "送信", "たとえば"], ["en", "", "Send", "For example"] ] as const)(
+  "%s: 送信は矢印で示し、読み上げ名と最初の質問を保つ", (lang, label, aria, examples) => {
     setCurrentLang(lang);
     const { container } = render(<ChatScreen onSend={deferredSend().onSend} />);
     const button = screen.getByTestId("chat-send");
     expect(button.textContent).toBe(label);
     expect(button).toHaveAttribute("aria-label", aria);
-    expect(button.querySelector("svg")).toBeNull();
-    expect(container.querySelector(".starters > p")?.textContent).toBe(examples);
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("group", { name: examples })).toHaveClass("starters");
     expect(container.querySelector(".chat-state-dot")).toBeNull();
   },
 );

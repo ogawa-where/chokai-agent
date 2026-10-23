@@ -160,7 +160,7 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   );
 
   const className =
-    "border-t border-border pt-2 text-muted-foreground";
+    "tool-trace text-muted-foreground";
   const style = { fontSize: "14px", lineHeight: 1.6 } as const;
 
   if (!collapsed) {
@@ -172,10 +172,10 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   }
   return (
     <details data-testid="chat-tool-trace" className={className} style={style}>
-      <summary className="cursor-pointer select-none">
+      <summary className="tool-trace-summary cursor-pointer select-none">
         {t(entries.some((entry) => entry.tool === "plan_day" && entry.decisions?.length) ? "trace.summary_plan" : "trace.summary")}
       </summary>
-      <div className="mt-1">{rows}</div>
+      <div className="tool-trace-content mt-1">{rows}</div>
     </details>
   );
 }

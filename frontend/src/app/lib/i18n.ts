@@ -173,7 +173,6 @@ const DICT = {
     en: "Where are the trailheads for Mt. Chokai?",
   },
   "chat.placeholder": { ja: "鳥海国定公園について質問する", en: "Ask about Chokai park" },
-  "chat.send_label": { ja: "送る", en: "Send" },
   "chat.examples": { ja: "たとえば", en: "For example" },
   "chat.send": { ja: "送信", en: "Send" },
   "chat.error": {

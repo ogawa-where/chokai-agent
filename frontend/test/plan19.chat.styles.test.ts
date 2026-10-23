@@ -5,34 +5,27 @@ const src = path.resolve(__dirname, "../src");
 const theme = readFileSync(path.join(src, "styles/theme.css"), "utf8");
 const plan = readFileSync(path.join(src, "styles/plan.css"), "utf8");
 const rule = (css: string, selector: string) => css.slice(css.indexOf(`${selector} {`)).split("}")[0];
-it("問答の印は読み上げない固定列で、利用者の行に面・角丸・最大幅を持たない", () => {
-  for (const [selector, mark] of [[".bubble-user", "Q"], [".bubble-assistant", "A"]]) {
-    const before = rule(theme, `${selector}::before`);
-    expect(before).toContain(`content: "${mark}" / ""`);
-    for (const declaration of ["width: 1.5em", "font-weight: 700", "font-size: 16px", "color: var(--muted-foreground)"]) expect(before).toContain(declaration);
-  }
-  expect(rule(theme, ".bubble-user")).not.toMatch(/background|border-radius|max-width|flex-end/);
-  expect(rule(plan, '[data-testid="chat-message-user"].chat-turn-divider')).toContain("border-top: 1px solid var(--border)");
+it("計画21の吹き出しと地の文にQ/Aやターン罫を付けない", () => {
+  expect(theme + plan).not.toMatch(/content: ["'](?:Q|A)["']/);
+  expect(plan).not.toContain("chat-turn-divider");
+  for (const declaration of ["max-width: 85%", "align-self: flex-end", "background: var(--user-bubble)", "border-radius: 20px", "padding: 10px 16px", "white-space: pre-wrap", "overflow-wrap: anywhere"]) expect(rule(theme, ".bubble-user")).toContain(declaration);
+  expect(rule(theme, ".bubble-assistant")).toContain("padding: 0");
 });
-it("入力と主ボタンは6pxの角と44px以上の操作領域を保つ", () => {
-  for (const declaration of ["border: 1px solid var(--input-border)", "border-radius: 12px", "box-shadow: none"]) expect(rule(theme, ".composer")).toContain(declaration);
-  for (const declaration of ["min-height: 44px", "padding: 0 16px", "font-size: 16px", "font-weight: 700", "border-radius: 12px"]) expect(rule(theme, ".composer-button")).toContain(declaration);
+it("丸い入力欄は縦並びで200pxまで伸び、44pxの丸い操作を持つ", () => {
+  for (const declaration of ["border: 1px solid var(--input-border)", "border-radius: var(--radius-composer)", "box-shadow: var(--shadow-composer)", "flex-direction: column"]) expect(rule(theme, ".composer")).toContain(declaration);
+  expect(rule(theme, ".composer-input")).toContain("max-height: 200px");
+  for (const declaration of ["min-height: 44px", "min-width: 44px", "border-radius: 9999px"]) expect(rule(theme, ".composer-button")).toContain(declaration);
+  expect(rule(plan, ".composer:focus-within")).toContain("outline: 2px solid var(--ring)");
 });
-it("思考中の木は常にsmで、点滅と状態の点を使わない", () => {
+it("会話と入力の読み幅を680pxに揃え、思考中に罫を付けない", () => {
   const chat = readFileSync(path.join(src, "app/components/ChatScreen.tsx"), "utf8");
+  expect(chat).not.toContain("720px");
+  expect(chat.match(/max-w-\[680px\]/g)?.length).toBe(3);
   expect(chat).toContain('<BeechThinking status={thinkingStatus} size="sm" />');
-  expect(chat).not.toMatch(/ThinkingDots|chat-state-dot/);
-  expect(rule(plan, ".chat-thinking")).toContain("border-top: 1px solid var(--border)");
-  const scan = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const file = path.join(dir, entry.name);
-      if (entry.isDirectory()) scan(file);
-      else expect(readFileSync(file, "utf8"), file).not.toContain("animate-pulse");
-    }
-  };
-  scan(path.join(src, "app"));
+  expect(chat).not.toMatch(/ThinkingDots|chat-state-dot|chat-turn-divider|chat.send_label/);
+  expect(rule(plan, ".chat-thinking")).toContain("border: 0");
+  expect(readFileSync(path.join(src, "app/lib/i18n.ts"), "utf8")).not.toContain("chat.send_label");
 });
-
 it("通常のボタンは400、ラベルと選択状態は明示の700を保つ", () => {
   const base = theme.slice(theme.indexOf("@layer base"));
   expect(rule(base, "button")).toContain("font-weight: var(--font-weight-normal)");
@@ -41,15 +34,6 @@ it("通常のボタンは400、ラベルと選択状態は明示の700を保つ"
   for (const selector of ['.plan-tab[aria-selected="true"]', '.plan-chip[aria-pressed="true"]', '.route-button[aria-pressed="true"]']) {
     expect(rule(plan, selector)).toContain("font-weight: 700");
   }
-});
-it("入力欄は常に横並びで伸縮し、空の操作行を作らない", () => {
-  for (const declaration of ["display: flex", "align-items: flex-end", "gap: 8px"]) expect(rule(theme, ".composer")).toContain(declaration);
-  for (const declaration of ["flex: 1", "min-width: 0", "min-height: 44px", "max-height: 120px"]) expect(rule(theme, ".composer-input")).toContain(declaration);
-  const chat = readFileSync(path.join(src, "app/components/ChatScreen.tsx"), "utf8");
-  expect(chat).not.toContain("pt-1.5");
-  expect(chat).toContain('messages.slice(0, i).some((message) => message.role === "user")');
-  expect(chat).not.toContain("chat-disclaimer text-muted-foreground text-center");
-  expect(rule(plan, ".chat-disclaimer, .chat-state")).toContain("text-align: left");
 });
 it("推定と後続の区切りを一緒に保ち、補助情報を14px・400で示す", () => {
   expect(rule(plan, ".condition-estimated")).toContain("white-space: nowrap");
@@ -65,4 +49,9 @@ it("推定と後続の区切りを一緒に保ち、補助情報を14px・400で
   expect(rule(plan, ".itinerary-range")).toContain("color: var(--muted-foreground)");
   expect(plan).toContain(".itinerary-reason { color: var(--body); }");
   expect(rule(plan, ".free-note")).toContain("color: var(--muted-foreground)");
+});
+
+it("操作の記録は丸い札と淡い面で開閉する", () => {
+  for (const declaration of ["min-height: 44px", "padding: 6px 12px", "border-radius: 9999px", "font-size: 14px"]) expect(rule(plan, ".tool-trace-summary")).toContain(declaration);
+  for (const declaration of ["background: var(--surface-soft)", "border-radius: 16px", "padding: 12px 16px"]) expect(rule(plan, ".tool-trace-content")).toContain(declaration);
 });

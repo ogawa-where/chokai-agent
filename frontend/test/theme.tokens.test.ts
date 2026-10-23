@@ -151,7 +151,7 @@ describe("道標の角丸・フォーカス・字組", () => {
   it("共通フォーカスと composer の外周に不透明な線を出す", () => {
     expect(plan).toMatch(/:focus-visible,\s*\.composer:has\(:focus-visible\)\s*\{\s*outline: 2px solid var\(--ring\);\s*outline-offset: 2px;/);
     expect(plan).toContain(".composer-input:focus-visible { outline: none; }");
-    expect(plan).toMatch(/\.composer:focus-within\s*\{[^}]*border-color: var\(--foreground\)/);
+    expect(plan).toMatch(/\.composer:focus-within\s*\{[^}]*outline: 2px solid var\(--ring\)/);
     expect(plan).not.toContain(".input-pill:focus {");
     expect(plan).not.toContain(".bg-primary:focus-visible");
     const implementation = walk(SRC).map((file) => readFileSync(file, "utf8")).join("\n");
@@ -163,14 +163,16 @@ describe("道標の角丸・フォーカス・字組", () => {
     for (const selector of [".notice", ".remove-box", ".tozan-box", ".plan-map", ".map-placeholder"]) {
       expect(block(plan, selector)).toContain("border-radius: 8px;");
     }
-    for (const selector of [".composer", ".composer-button", ".input-pill"]) {
+    for (const selector of [".input-pill"]) {
       expect(block(theme, selector)).toContain("border-radius: 12px;");
     }
     expect(block(plan, ".plan-chip")).toContain("border-radius: 12px;");
     for (const file of ["InlineAnswer.tsx", "QuestionCard.tsx"]) {
       expect(readFileSync(path.join(SRC, "app/components", file), "utf8")).toContain("forest-answer border-t border-border py-3");
     }
-    expect(block(theme, ".bubble-user")).not.toContain("border-radius");
+    expect(block(theme, ".bubble-user")).toContain("border-radius: 20px");
+    expect(block(theme, ".composer")).toContain("border-radius: var(--radius-composer)");
+    expect(block(theme, ".composer-button")).toContain("border-radius: 9999px");
   });
 
   it("見出しの約物、本文の字間と段落、時刻の桁を揃える", () => {
