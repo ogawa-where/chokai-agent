@@ -196,6 +196,13 @@ export function ChatScreen({
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [thinkingStatus, setThinkingStatus] = useState<BeechStatus>("thinking");
+  const [thinkingTextKey, setThinkingTextKey] = useState<"chat.thinking" | "chat.thinking_search" | "chat.thinking_plan">("chat.thinking");
+  // 本文生成・完了時は、直前の案内文を保つ。
+  useEffect(() => {
+    if (thinkingStatus === "thinking") setThinkingTextKey("chat.thinking");
+    if (thinkingStatus === "searching") setThinkingTextKey("chat.thinking_search");
+    if (thinkingStatus === "organizing") setThinkingTextKey("chat.thinking_plan");
+  }, [thinkingStatus]);
   const busy = pending || planner.busy;
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
@@ -1284,7 +1291,7 @@ export function ChatScreen({
                       data-testid="chat-thinking"
                     >
                       <BeechThinking status={thinkingStatus} size={desktop ? "md" : "sm"} />
-                      {t("chat.thinking")}
+                      <span role="status" aria-live="polite">{t(thinkingTextKey)}</span>
                     </div>
                   )}
                   {loadState === "failed" && !empty && loadFailedBlock}

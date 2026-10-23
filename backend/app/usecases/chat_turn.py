@@ -925,11 +925,11 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
     if tool == "plan_day":
         label = "プランを組んでいます"
     elif queries:
-        label = "ナレッジを検索中: " + " / ".join(str(q) for q in queries)
+        label = "鳥海の情報を探しています: " + " / ".join(str(q) for q in queries)
     elif pattern:
         label = f"表記で検索中: {pattern}"
     elif tool == "scope_note":
-        label = "ナレッジの範囲を確認中"
+        label = "ご案内できる範囲かを確かめています"
     else:
         label = "検索中"
     return ToolStartEvent(
