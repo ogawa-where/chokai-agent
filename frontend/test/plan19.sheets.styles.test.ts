@@ -23,13 +23,13 @@ it("シートとプランの題に明朝を使わない", () => {
   for (const rule of rules) expect(rule[2]).not.toMatch(/font-family:[^;]*(?:font-serif|\bserif\b|Mincho)/i);
 });
 
-it("アプリに影・ぼかし・丸いボタン・半透明の面を残さない", () => {
+it("アプリに未指定の影・ぼかし・半透明の面を残さない", () => {
   const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
   const files = walk(path.join(src, "app")).filter(f => /\.(tsx?|css)$/.test(f));
   expect(files.length).toBeGreaterThan(10);
   for (const file of files) {
     const text = readFileSync(file, "utf8");
-    expect(text, file).not.toMatch(/shadow-|backdrop-blur|rounded-full/);
+    expect(text, file).not.toMatch(/shadow-|backdrop-blur/);
     expect(text.replace(/bg-black\/30/g, ""), file).not.toMatch(/\bbg-[\w[\]()-]+\/\d+/);
   }
 });

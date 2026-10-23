@@ -173,10 +173,10 @@ describe("ToolTrace: 聞き返しのターン（実機の確認 2026-10-21）", 
 });
 
 describe("ToolTrace の書面表示", () => {
-  it.each([false, true])("開閉どちらも上罫と小さな文字だけにする (collapsed=%s)", (collapsed) => {
+  it.each([false, true])("開閉どちらも罫なしの14pxの記録にする (collapsed=%s)", (collapsed) => {
     render(<ToolTrace entries={[done]} collapsed={collapsed} />);
     const trace = screen.getByTestId("chat-tool-trace");
-    expect(trace).toHaveClass("border-t", "border-border", "pt-2", "text-muted-foreground");
+    expect(trace).toHaveClass("tool-trace", "text-muted-foreground");
     for (const name of ["bg-card", "rounded-lg", "border"]) expect(trace).not.toHaveClass(name);
     expect(trace).toHaveStyle({ fontSize: "14px" });
   });

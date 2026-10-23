@@ -46,7 +46,7 @@ it("用途別角丸とTailwindの段階を固定する", () => {
   for (const [key, value] of Object.entries({ chip: 9999, control: 12, card: 16, panel: 20, sheet: 24, composer: 26 })) expect(t[`--radius-${key}`]).toBe(`${value}px`);
   const scale = tokens(/@theme inline \{([\s\S]*?)\n\}/.exec(theme)![1]);
   for (const [key, value] of Object.entries({ xs: 8, sm: 8, md: 12, lg: 12, xl: 16, "2xl": 20, "3xl": 24 })) expect(scale[`--radius-${key}`]).toBe(`${value}px`);
-  for (const css of [theme, read("styles/plan.css")]) expect(css).not.toMatch(/border-radius:\s*[0-6](?:px)?\s*;|rounded-sm\b|rounded-\[[2-6]px\]/);
+  for (const css of [theme, read("styles/plan.css")]) expect(css.replace(/\.composer-stop\s*\{[^}]*\}/g, "")).not.toMatch(/border-radius:\s*[0-6](?:px)?\s*;|rounded-sm\b|rounded-\[[2-6]px\]/);
 });
 
 it("影は指定の2種類を用意し、暗では消す", () => {
@@ -55,4 +55,8 @@ it("影は指定の2種類を用意し、暗では消す", () => {
   for (const css of [dark, osDark]) for (const token of ["--shadow-composer", "--shadow-card"]) expect(tokens(css)[token]).toBe("none");
   expect(theme).toContain("--color-accent-soft: var(--accent-soft)");
   expect(theme).toContain("--color-accent-soft-foreground: var(--accent-soft-foreground)");
+});
+
+it("停止の印だけは指定の12px角と3pxの角丸にする", () => {
+ expect(theme).toMatch(/\.composer-stop\s*\{\s*width: 12px;\s*height: 12px;\s*border-radius: 3px;/);
 });

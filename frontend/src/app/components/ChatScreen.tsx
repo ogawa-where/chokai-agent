@@ -1,4 +1,4 @@
-// ヘッダ・状態・入力を罫と面で区別し、送信は緑で示す。
+// 丸い入力欄と吹き出しで会話を整える。
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
@@ -31,7 +31,7 @@ import { statusFromTool, type BeechStatus } from "../lib/beech";
 
 import { Sidebar } from "./Sidebar";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 
 import {
   CHAT_ANCHOR_TOP_OFFSET,
@@ -880,6 +880,7 @@ export function ChatScreen({
           className="composer-input disabled:opacity-60"
           style={{ fontSize: "16px", lineHeight: 1.6 }}
         />
+        <div className="composer-actions">
           <button
             onClick={() => pending ? stop() : void submit(input)}
             disabled={!pending && (inputLocked || input.trim().length === 0)}
@@ -887,34 +888,36 @@ export function ChatScreen({
             data-testid={pending ? "chat-stop" : "chat-send"}
             className="composer-button bg-primary text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           >
-            {pending ? <span aria-hidden>■</span> : t("chat.send_label")}
+            {pending ? <span aria-hidden className="composer-stop" /> : <ArrowUp aria-hidden size={20} strokeWidth={2.25} />}
           </button>
+        </div>
       </div>
     </>
   );
 
   const greetingBlock = (
-    <div className="empty-greeting w-full text-left">
-      <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "26px" }}>
+    <div className="empty-greeting w-full text-center">
+      <div className="empty-tree"><BeechThinking status="done" size="sm" /></div>
+      <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "24px" }}>
         {t("app.name")}
       </h1>
-      {empty && plan === null && (
-        <svg data-testid="empty-ridge" aria-hidden="true" viewBox="0 0 300 34" className="empty-ridge" fill="none">
-          <path d="M1 31 L35 29 L60 26 L82 23 L103 18 L121 15 L138 8 L148 10 L158 3 L166 7 L175 6 L188 15 L207 19 L227 24 L251 27 L278 29 L299 31" stroke="var(--primary)" strokeWidth="1.2" />
-        </svg>
-      )}
       <p
         className="empty-guidance mt-3 text-muted-foreground leading-[1.8] whitespace-pre-line balanced-text"
         style={{ fontSize: "16px" }}
       >
         {t("chat.greeting")}
       </p>
+      {empty && plan === null && (
+        <svg data-testid="empty-ridge" aria-hidden="true" viewBox="0 0 300 34" className="empty-ridge" fill="none">
+          <path d="M1 31 L35 29 L60 26 L82 23 L103 18 L121 15 L138 8 L148 10 L158 3 L166 7 L175 6 L188 15 L207 19 L227 24 L251 27 L278 29 L299 31" stroke="var(--primary)" strokeWidth="1.2" />
+        </svg>
+      )}
+
     </div>
   );
 
   const startersBlock = (
-    <div className="starters mt-8 flex flex-col w-full">
-      <p className="text-sm font-bold">{t("chat.examples")}</p>
+    <div className="starters mt-8 w-full" role="group" aria-label={t("chat.examples")}>
       {STARTERS.map((key) => t(key)).map((s) => (
         <button
           key={s}
@@ -1169,7 +1172,7 @@ export function ChatScreen({
 
         {desktopEmptyLayout ? (
           <div className="flex-1 flex items-center justify-center px-5">
-            <div className="w-full max-w-[560px] flex flex-col items-start text-left">
+            <div className="w-full max-w-[680px] flex flex-col items-center text-center">
               {loadState === "failed" ? loadFailedBlock : greetingBlock}
               <div className="mt-8 w-full">{composerBox}</div>
               {loadState !== "failed" && startersBlock}
@@ -1187,9 +1190,9 @@ export function ChatScreen({
               style={{ paddingBottom: `${composerInset}px` }}
             >
               {/* デスクトップでは本文を中央の読み幅カラムへ寄せる。モバイルは全幅。 */}
-              <div className="w-full lg:max-w-[720px] lg:mx-auto">
+              <div className={`w-full max-w-[680px] mx-auto ${empty ? "empty-column" : ""}`}>
                 {empty && (
-                  <div className="flex flex-col items-start text-left mt-16">
+                  <div className="empty-mobile flex flex-col items-center text-center">
                     {loadState === "failed" ? (
                       loadFailedBlock
                     ) : (
@@ -1228,7 +1231,7 @@ export function ChatScreen({
                           ref={m.role === "user" ? latestUserRef : undefined}
                           data-testid={`chat-message-${m.role}`}
                           className={
-                            m.role === "user" ? `bubble-user ${messages.slice(0, i).some((message) => message.role === "user") ? "chat-turn-divider" : ""}` : "bubble-assistant"
+                            m.role === "user" ? "bubble-user" : "bubble-assistant"
                           }
                           style={{
                             fontSize: "16px",
@@ -1327,12 +1330,12 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute bottom-[calc(100%+16px)] right-4 flex h-11 w-11 items-center justify-center rounded-[6px] border border-[var(--input-border)] bg-[var(--input-background)] text-primary max-lg:group-focus-within/composer:hidden"
+                  className="absolute bottom-[calc(100%+16px)] right-4 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--input-background)] text-foreground max-lg:group-focus-within/composer:hidden"
                 >
                   <ArrowDown size={18} />
                 </button>
               )}
-              <div className="w-full lg:max-w-[720px] lg:mx-auto">
+              <div className="w-full max-w-[680px] mx-auto">
                 {started && (
                   <p
                     className="chat-disclaimer text-muted-foreground text-left pb-1.5"
