@@ -480,9 +480,11 @@
     background: transparent;
     border: 0;
   }
+  /* 入力中の印は「光る枠」でなく、罫の色が苔色に変わるだけ（研究者の指摘 2026-10-23：光る淵は AI っぽい）。
+     キーボードの :focus-visible は中の要素が別に持つ。 */
   .composer:focus-within {
-    outline: 1.5px solid var(--ring);
-    outline-offset: 0;
+    outline: none;
+    border-color: var(--primary);
   }
   .plan-chip:active:not(:disabled) { background: var(--surface-cream-strong); }
   /* 選択中は面に加えて文字と罫でも示す。 */
