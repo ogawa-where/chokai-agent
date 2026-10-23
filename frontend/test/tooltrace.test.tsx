@@ -86,7 +86,7 @@ describe("ToolTrace: プラン・先回り・順序（実機の確認 2026-10-20
     status: "done",
     result: { id: e.id, tool: e.tool, hit_count: no_hit ? 0 : 3, no_hit, docs: [], elapsed_ms: 1 },
   });
-  it("plan_day は「プランを組んでいます／組みました」で、「見つかりました」は付けない", () => {
+  it("plan_day は「プランを組み立てています…／組みました」で、「見つかりました」は付けない", () => {
     render(<ToolTrace entries={[end(start("p", "plan_day")), end(start("c", "_compose"))]} />);
     const rows = screen.getAllByTestId("tool-trace-entry");
     expect(rows[0]).toHaveTextContent("プランを組みました");
