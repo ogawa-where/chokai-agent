@@ -1,8 +1,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /**
- * 「森と湧水」のデザイントークン（計画17 設計書 §3・§4）。
- * 暖かな緑の地と苔色。山吹は装飾用と文字用を分け、文字の AA を保つ。
+ * 「紙と苔」のデザイントークン（計画17 設計書 §3・§4）。
+ * 暖かな紙の地と苔色。山吹は装飾用と文字用を分け、文字の AA を保つ。
  */
 :root {
   --notice-check-overlay: rgba(255, 255, 255, 0.7);
@@ -13,69 +13,69 @@
   --level-stop-tag-bg: #f6d9d7;
   --level-stop-ink: #8f2a2a;
   --level-caution-bg: #fcf3e4;
-  --level-caution-line: #D99A2B;
+  --level-caution-line: #C99A3B;
   --level-caution-tag-bg: #f6e2c2;
   --level-caution-ink: #6f4310;
-  --level-check-bg: #E1E7D9;
-  --level-check-line: #D4DCCB;
-  --level-check-tag-bg: #D4DCCB;
-  --level-check-ink: #3B4A37;
+  --level-check-bg: #EAE9DF;
+  --level-check-line: #DEDDD0;
+  --level-check-tag-bg: #DEDDD0;
+  --level-check-ink: #3E443B;
   --font-size: 16px;
 
   /* --- Surface（森の明色面の3段階＋濃色） --- */
-  --background: #EEF1E8; /* canvas: 既定の地 */
-  --surface-soft: #E1E7D9; /* surface-soft: 帯・区切り */
-  --card: #FFFFFF; /* surface-card: コンテンツカード */
-  --surface-cream-strong: #D4DCCB; /* surface-cream-strong: 選択タブ等 */
-  --surface-dark: #15201A; /* surface-dark: 濃色面 */
-  --surface-dark-elevated: #1F2C23; /* surface-dark-elevated */
-  --surface-dark-soft: #1A251E; /* surface-dark-soft */
-  --popover: #FFFFFF;
-  --user-bubble: #E1E7D9; /* ユーザー発話の淡色バブル（1.3） */
+  --background: #F4F3EC; /* canvas: 既定の地 */
+  --surface-soft: #EAE9DF; /* surface-soft: 帯・区切り */
+  --card: #FCFBF7; /* surface-card: コンテンツカード */
+  --surface-cream-strong: #DEDDD0; /* surface-cream-strong: 選択タブ等 */
+  --surface-dark: #1B1F1A; /* surface-dark: 濃色面 */
+  --surface-dark-elevated: #262B25; /* surface-dark-elevated */
+  --surface-dark-soft: #21261F; /* surface-dark-soft */
+  --popover: #FCFBF7;
+  --user-bubble: #ECEBE1; /* ユーザー発話の淡色バブル（1.3） */
 
   /* --- Text（森の緑墨） --- */
-  --foreground: #22301F; /* ink */
-  --body-strong: #2C3B28; /* body-strong */
-  --body: #3B4A37; /* body */
-  --card-foreground: #22301F;
-  --popover-foreground: #22301F;
-  --muted-foreground: #4F5E4B; /* muted */
-  --muted-soft: #5A6957; /* §3 の #6C7A68 は AA を割るため #5A6957 に */
-  --on-dark: #EEF1E8; /* on-dark */
-  --on-dark-soft: #A7B3A2; /* on-dark-soft */
+  --foreground: #2A2E27; /* ink */
+  --body-strong: #343A31; /* body-strong */
+  --body: #3E443B; /* body */
+  --card-foreground: #2A2E27;
+  --popover-foreground: #2A2E27;
+  --muted-foreground: #5F665B; /* muted */
+  --muted-soft: #656D60; /* canvas / card 上の補助色。帯上の文字には muted-foreground を使う */
+  --on-dark: #ECEBE2; /* on-dark */
+  --on-dark-soft: #AEB5A8; /* on-dark-soft */
 
   /* --- Brand / Accent（苔色と山吹・湧水） --- */
-  --primary: #3F6E46; /* primary: 苔色 */
-  --primary-active: #2F5636; /* primary-active */
-  --primary-disabled: #C9D4C4; /* primary-disabled */
+  --primary: #4F7355; /* primary: 苔色 */
+  --primary-active: #3C5A42; /* primary-active */
+  --primary-disabled: #CFD6CB; /* primary-disabled */
   /* 無効時も文字のコントラストを保ち、明色では面と罫を揃える。 */
   --primary-disabled-foreground: var(--body);
   --primary-disabled-border: var(--primary-disabled);
-  --primary-foreground: #F4F7EE; /* on-primary */
-  --accent-teal: #3F9C9A;
-  --accent-amber-text: #8A5E12; /* 文字用の山吹 */
-  --accent-amber: #D99A2B;
+  --primary-foreground: #F7F7F1; /* on-primary */
+  --accent-teal: #4F8F8C;
+  --accent-amber-text: #7F5E14; /* 文字用の山吹 */
+  --accent-amber: #C99A3B;
 
   /* --- 補助面（緑の淡色面） --- */
-  --secondary: #E1E7D9; /* surface-soft */
-  --secondary-foreground: #22301F;
-  --muted: #E1E7D9;
-  --accent: #D4DCCB; /* surface-cream-strong */
-  --accent-foreground: #22301F;
+  --secondary: #EAE9DF; /* surface-soft */
+  --secondary-foreground: #2A2E27;
+  --muted: #EAE9DF;
+  --accent: #DEDDD0; /* surface-cream-strong */
+  --accent-foreground: #2A2E27;
 
   /* --- Semantic --- */
   --destructive: #A4482A; /* error */
   --destructive-foreground: #FFFFFF;
-  --success: #3F6E46;
-  --warning: #D99A2B;
+  --success: #4F7355;
+  --warning: #C99A3B;
 
   /* --- Line / Input --- */
-  --border: #D4DCCB; /* hairline */
-  --border-soft: #E1E7D9; /* hairline-soft */
+  --border: #D9D8CC; /* hairline */
+  --border-soft: #E6E5DA; /* hairline-soft */
   --input: transparent;
-  --input-background: #FFFFFF; /* 入力欄は白地 */
-  --switch-background: #D4DCCB;
-  --ring: #3F6E46;
+  --input-background: #FCFBF7; /* 入力欄も紙の色 */
+  --switch-background: #DEDDD0;
+  --ring: #4F7355;
 
   --font-weight-medium: 500;
   --font-weight-normal: 400;
@@ -98,77 +98,77 @@
   color-scheme: dark;
 
   /* --- Surface --- */
-  --background: #15201A;
-  --surface-soft: #1C2922;
-  --card: #243329;
-  --surface-cream-strong: #34473A;
-  --popover: #243329;
-  --user-bubble: #243329;
+  --background: #1B1F1A;
+  --surface-soft: #21261F;
+  --card: #262B25;
+  --surface-cream-strong: #33392F;
+  --popover: #262B25;
+  --user-bubble: #262B25;
   /* 濃色のボタンは反転（明るい面＋濃い字） */
-  --surface-dark: #EEF1E8;
-  --surface-dark-elevated: #D4DCCB;
-  --surface-dark-soft: #E1E7D9;
+  --surface-dark: #ECEBE2;
+  --surface-dark-elevated: #DEDDD0;
+  --surface-dark-soft: #EAE9DF;
 
   /* --- Text --- */
-  --foreground: #EEF1E8;
-  --body-strong: #E1E7D9;
-  --body: #D4DCCB;
-  --card-foreground: #EEF1E8;
-  --popover-foreground: #EEF1E8;
-  --muted-foreground: #A7B3A2;
-  --muted-soft: #A7B3A2;
-  --on-dark: #15201A;
-  --on-dark-soft: #3B4A37;
+  --foreground: #ECEBE2;
+  --body-strong: #E2E3D9;
+  --body: #D6D8CE;
+  --card-foreground: #ECEBE2;
+  --popover-foreground: #ECEBE2;
+  --muted-foreground: #AEB5A8;
+  --muted-soft: #99A094;
+  --on-dark: #1B1F1A;
+  --on-dark-soft: #3E443B;
 
   /* --- Brand（暗い地で文字にも使える苔の明色） --- */
-  --accent-amber: #D99A2B;
-  --accent-amber-text: #D99A2B;
-  --accent-teal: #3F9C9A;
-  --success: #8FBF95;
-  --warning: #D99A2B;
-  --primary: #8FBF95;
-  --primary-active: #A9D1AE;
-  --primary-disabled: var(--card);
+  --accent-amber: #C99A3B;
+  --accent-amber-text: #C99A3B;
+  --accent-teal: #4F8F8C;
+  --success: #93BB97;
+  --warning: #C99A3B;
+  --primary: #93BB97;
+  --primary-active: #AFD0B2;
+  --primary-disabled: #33392F;
   --primary-disabled-foreground: var(--muted-foreground);
   --primary-disabled-border: var(--border);
-  --primary-foreground: #15201A;
+  --primary-foreground: #1B1F1A;
 
   /* --- 補助面 --- */
-  --secondary: #1A251E;
-  --secondary-foreground: #EEF1E8;
-  --muted: #1A251E;
-  --accent: #2C3B28;
-  --accent-foreground: #EEF1E8;
+  --secondary: #21261F;
+  --secondary-foreground: #ECEBE2;
+  --muted: #21261F;
+  --accent: #33392F;
+  --accent-foreground: #ECEBE2;
 
   /* --- Semantic --- */
-  --destructive: #f08a84;
+  --destructive: #F08A84;
   --destructive-foreground: #FFFFFF;
 
   /* --- Line / Input --- */
-  --border: #627561;
-  --border-soft: #4D5E49;
-  --input: #1F2C23;
-  --input-background: #1F2C23;
-  --switch-background: #3B4A37;
-  --ring: #8FBF95;
+  --border: #5B6457;
+  --border-soft: #3F4639;
+  --input: #262B25;
+  --input-background: #262B25;
+  --switch-background: #3F4639;
+  --ring: #93BB97;
 
   /* --- 注意の3段階（plan.css） --- */
-  --level-stop-bg: #1A251E;
+  --level-stop-bg: #21261F;
   --level-stop-line: #d46a6a;
-  --level-stop-tag-bg: #2C3B28;
+  --level-stop-tag-bg: #33392F;
   --level-stop-ink: #f7cdc9;
-  --level-caution-bg: #33291a;
-  --level-caution-line: #D99A2B;
-  --level-caution-tag-bg: #4f3c1d;
+  --level-caution-bg: #29271F;
+  --level-caution-line: #C99A3B;
+  --level-caution-tag-bg: #403B2D;
   --level-caution-ink: #f6dcb0;
-  --level-check-bg: #1A251E;
-  --level-check-line: #3B4A37;
-  --level-check-tag-bg: #3B4A37;
-  --level-check-ink: #D4DCCB;
+  --level-check-bg: #21261F;
+  --level-check-line: #3F4639;
+  --level-check-tag-bg: #3F4639;
+  --level-check-ink: #D6D8CE;
 
   /* 地図の所要時間と確認欄を暗い面に揃える。 */
-  --route-label-overlay: rgba(21, 32, 26, 0.9);
-  --notice-check-overlay: rgba(31, 44, 35, 0.7);
+  --route-label-overlay: rgba(27, 31, 26, 0.9);
+  --notice-check-overlay: rgba(38, 43, 37, 0.7);
 }
 
 @theme inline {

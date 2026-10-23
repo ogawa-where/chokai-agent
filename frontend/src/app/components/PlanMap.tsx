@@ -49,7 +49,7 @@ interface PlanMapProps {
   onPickOrigin?: (p: LatLon) => void;
 }
 
-const ROUTE_STYLE = { color: "#3F6E46", weight: 5, opacity: 0.85, interactive: false };
+const ROUTE_STYLE = { color: "#4F7355", weight: 5, opacity: 0.85, interactive: false };
 
 const GSI_PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
 const gsiAttribution = () =>

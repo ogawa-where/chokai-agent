@@ -120,10 +120,10 @@ function ToolTraceRow({
         </span>
         <span className="min-w-0 flex-1 break-words">
           {text}
-          {note && <span className="ml-1 text-muted-soft">{t("paren", { x: note })}</span>}
+          {note && <span className="ml-1 text-muted-foreground">{t("paren", { x: note })}</span>}
           {/* 結果の文は長い（「見つからなかったので、別の言葉で探し直します」）ので、右端に詰めず次の行に出す。 */}
           {result && (
-            <span data-testid="tool-trace-result" className="block text-muted-soft">
+            <span data-testid="tool-trace-result" className="block text-muted-foreground">
               {result}
             </span>
           )}

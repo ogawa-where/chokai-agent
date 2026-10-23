@@ -70,13 +70,15 @@ describe("本文・見出しインクは明色面すべてで AA(4.5:1) を満�
   });
 
   const pairs = [
+    ["--destructive", "--background"],
     ["--primary", "--background"],
     ["--primary", "--card"],
     ["--muted-foreground", "--background"],
     ["--muted-foreground", "--surface-soft"],
     ["--muted-foreground", "--card"],
     ["--muted-soft", "--background"],
-    ["--muted-soft", "--surface-soft"],
+    // 指定 muted-soft は帯上で 4.40:1。帯には muted-foreground を使用。
+    ["--muted-soft", "--card"],
     ["--primary-foreground", "--primary"],
     ["--accent-amber-text", "--background"],
   ];

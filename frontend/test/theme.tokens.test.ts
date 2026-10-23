@@ -1,4 +1,4 @@
-// 「森と湧水」のトークン・字体と旧 Claude 風配色の除去を固定する。
+// 「紙と苔」のトークン・字体と旧 Claude 風配色の除去を固定する。
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,48 +7,50 @@ const SRC = path.resolve(__dirname, "../src");
 const THEME_CSS = path.join(SRC, "styles/theme.css");
 const FONTS_CSS = path.join(SRC, "styles/fonts.css");
 
-/** 設計書 §3「森と湧水」の全指定値。 */
+/** 設計書 §3「紙と苔」の全指定値。 */
 const FOREST_TOKENS: Record<string, string> = {
-  "--background": "#EEF1E8",
-  "--surface-soft": "#E1E7D9",
-  "--secondary": "#E1E7D9",
-  "--muted": "#E1E7D9",
-  "--card": "#FFFFFF",
-  "--surface-cream-strong": "#D4DCCB",
-  "--accent": "#D4DCCB",
-  "--user-bubble": "#E1E7D9",
-  "--foreground": "#22301F",
-  "--card-foreground": "#22301F",
-  "--popover-foreground": "#22301F",
-  "--body-strong": "#2C3B28",
-  "--body": "#3B4A37",
-  "--muted-foreground": "#4F5E4B",
-  "--muted-soft": "#5A6957",
-  "--primary": "#3F6E46",
-  "--primary-active": "#2F5636",
-  "--primary-disabled": "#C9D4C4",
-  "--primary-foreground": "#F4F7EE",
-  "--accent-amber": "#D99A2B",
-  "--accent-amber-text": "#8A5E12",
-  "--accent-teal": "#3F9C9A",
+  "--background": "#F4F3EC",
+  "--surface-soft": "#EAE9DF",
+  "--secondary": "#EAE9DF",
+  "--muted": "#EAE9DF",
+  "--card": "#FCFBF7",
+  "--popover": "#FCFBF7",
+  "--surface-cream-strong": "#DEDDD0",
+  "--accent": "#DEDDD0",
+  "--user-bubble": "#ECEBE1",
+  "--foreground": "#2A2E27",
+  "--card-foreground": "#2A2E27",
+  "--popover-foreground": "#2A2E27",
+  "--body-strong": "#343A31",
+  "--body": "#3E443B",
+  "--muted-foreground": "#5F665B",
+  "--muted-soft": "#656D60",
+  "--primary": "#4F7355",
+  "--primary-active": "#3C5A42",
+  "--primary-disabled": "#CFD6CB",
+  "--primary-foreground": "#F7F7F1",
+  "--accent-amber": "#C99A3B",
+  "--accent-amber-text": "#7F5E14",
+  "--accent-teal": "#4F8F8C",
   "--destructive": "#A4482A",
   "--destructive-foreground": "#FFFFFF",
-  "--success": "#3F6E46",
-  "--warning": "#D99A2B",
-  "--border": "#D4DCCB",
-  "--border-soft": "#E1E7D9",
-  "--input-background": "#FFFFFF",
-  "--ring": "#3F6E46",
-  "--surface-dark": "#15201A",
-  "--surface-dark-elevated": "#1F2C23",
-  "--surface-dark-soft": "#1A251E",
-  "--on-dark": "#EEF1E8",
-  "--on-dark-soft": "#A7B3A2",
+  "--success": "#4F7355",
+  "--warning": "#C99A3B",
+  "--border": "#D9D8CC",
+  "--border-soft": "#E6E5DA",
+  "--input-background": "#FCFBF7",
+  "--ring": "#4F7355",
+  "--surface-dark": "#1B1F1A",
+  "--surface-dark-elevated": "#262B25",
+  "--surface-dark-soft": "#21261F",
+  "--on-dark": "#ECEBE2",
+  "--on-dark-soft": "#AEB5A8",
   "--radius": "8px",
 };
 
 /** 旧 Claude 風パレットは実装に残さない。 */
 const LEGACY_PALETTE = [
+  "#EEF1E8", "#E1E7D9", "#3F6E46", "#22301F", "#15201A", "#243329", "#8FBF95",
   "#1f5fbf",
   "#3d3d3a",
   "#141413",
@@ -101,7 +103,7 @@ describe("theme.css は設計書 §3 の値を持つ", () => {
   });
 
   it("ユーザー発話バブルの淡色トークンを持つ", () => {
-    expect(css).toMatch(/--user-bubble:\s*#E1E7D9/i);
+    expect(css).toMatch(/--user-bubble:\s*#ECEBE1/i);
   });
 });
 

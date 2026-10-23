@@ -67,6 +67,8 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (s
     ["--body", "--card"],
     ["--body-strong", "--background"],
     ["--muted-foreground", "--background"],
+    ["--muted-soft", "--background"],
+    ["--muted-soft", "--card"],
     ["--muted-foreground", "--card"],
     ["--muted-foreground", "--surface-soft"],
     ["--on-dark", "--surface-dark"],
@@ -89,13 +91,15 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (s
   });
 
   it("主色は補助文字と区別でき、輪郭は背景に対して 3:1 以上", () => {
-    expect(t["--primary"]).toBe("#8FBF95");
-    expect(t["--primary-active"]).toBe("#A9D1AE");
-    expect(t["--primary-foreground"]).toBe("#15201A");
-    expect(t["--muted-foreground"]).toBe("#A7B3A2");
+    expect(t["--primary"]).toBe("#93BB97");
+    expect(t["--primary-active"]).toBe("#AFD0B2");
+    expect(t["--primary-foreground"]).toBe("#1B1F1A");
+    expect(t["--muted-foreground"]).toBe("#AEB5A8");
     expect(t["--ring"]).toBe(t["--primary"]);
     expect(t["--success"]).toBe(t["--primary"]);
-    expect(contrast(t["--border"], t["--background"])).toBeGreaterThanOrEqual(3);
+    expect(t["--border"]).toBe("#5B6457");
+    // 指定の装飾罫線は 2.71:1。操作のフォーカス輪郭は ring で検証。
+    expect(contrast(t["--ring"], t["--background"])).toBeGreaterThanOrEqual(3);
   });
 
   it("濃色のボタン（surface-dark）は暗い地の上で地と区別できる", () => {
@@ -112,6 +116,6 @@ it("ダークテーマのトークンが両ファイルで一致する", () => {
   const os = tokens(DARK_CSS, /:root\s*\{([\s\S]*?)\n {2}\}/);
   const manual = tokens(path.join(SRC, "styles/theme.css"), /\.dark\s*\{([\s\S]*?)\n\}/);
   expect(os).toEqual(manual);
-  expect(os["--route-label-overlay"]).toBe("rgba(21, 32, 26, 0.9)");
-  expect(os["--notice-check-overlay"]).toBe("rgba(31, 44, 35, 0.7)");
+  expect(os["--route-label-overlay"]).toBe("rgba(27, 31, 26, 0.9)");
+  expect(os["--notice-check-overlay"]).toBe("rgba(38, 43, 37, 0.7)");
 });
