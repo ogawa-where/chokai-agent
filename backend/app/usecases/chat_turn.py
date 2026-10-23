@@ -133,7 +133,7 @@ BUDGET_TOOL_MESSAGE = (
 )
 BUDGET_INSTRUCTION = (
     "これ以上の検索はできません。ここまでのツール結果だけを根拠に、出典（編・見出し）を添えて"
-    "回答してください。確認できなかった点は「ナレッジでは確認できませんでした」と述べ、"
+    "回答してください。確認できなかった点は「手元の資料では確認できませんでした」と述べ、"
     "推測で補わないでください。"
 )
 ERROR_UNREACHABLE = t("error.unreachable")
@@ -148,7 +148,7 @@ EMPTY_ANSWER_EN = t("answer.empty", "en")
 NO_GROUNDED_ANSWER_EN = t("answer.no_grounded", "en")
 BUDGET_INSTRUCTION_EN = (
     "No more searches are possible. Answer in the user's language using only the tool results so far, "
-    "with citations (編名 > 見出し). Say plainly what could not be confirmed in the knowledge base; "
+    "with citations (編名 > 見出し). For unconfirmed points, say \"I couldn't confirm this in the materials I have\"; "
     "do not fill gaps with guesses."
 )
 # 21編 §17: 照合に落ちた本文の書き直し（LLM 1回。温度0・短い出力枠）
@@ -161,7 +161,7 @@ REWRITE_INSTRUCTION = (
 POST_PLAN_INSTRUCTION = (
     "これ以上の検索はできません。プランの説明は画面に表示済みなので書かないでください。"
     "聞かれた事実だけを、ここまでの検索結果を根拠に出典（編名 > 見出し）を添えて1〜2文で答えてください。"
-    "見つからなければ「ナレッジでは確認できませんでした」と書いてください。"
+    "見つからなければ「手元の資料では確認できませんでした」と書いてください。"
 )
 # plan_day と同時・以後に実行できる検索（search・grep）の回数（設計書 2026-10-17 §5.3）。3回目は実行せず
 # POST_PLAN_INSTRUCTION を返す
@@ -182,7 +182,9 @@ EN_NAME_RULES = (
 
 
 def english_turn_block(settings: Settings | None = None) -> str:
-    return language_block(settings) + "\n" + EN_NAME_RULES
+    return (language_block(settings)
+            + '\nFor unconfirmed points, say "I couldn\'t confirm this in the materials I have".\n'
+            + EN_NAME_RULES)
 
 
 _DESCRIPTIVE_CUE = re.compile(
@@ -1052,12 +1054,12 @@ def _turn_sources(tool_texts: list[str], user_text: str, messages: Sequence[Any]
 # 「ナレッジに無い」と答えた点の裏取り（fact_audit S005・E02）
 # ---------------------------------------------------------------------------
 RECHECK_INSTRUCTION = (
-    "直前の回答の次の文では「ナレッジで確認できない」としていましたが、追加の検索結果（直前のツール結果）があります。\n"
+    "直前の回答の次の文では「手元の資料で確認できない」としていましたが、追加の検索結果（直前のツール結果）があります。\n"
     "{numbered}\n"
     "これまでのツール結果と追加の結果にその点の答えがあれば、その文の代わりに入れる文を、出典（編名 > 見出し）を"
     "添えて元の文と同じ言語で書いてください。答えが無い文は書かない。ほかの文は書かない（回答全体を書き直さない）。"
     "回答のほかの文にすでにある事実は繰り返さない。追加の結果でも答えが無かった点は、"
-    "代わりの文の中でも「ナレッジでは確認できませんでした」と残す（確認できなかった点を消さない）。"
+    "代わりの文の中でも「手元の資料では確認できませんでした」と残す（確認できなかった点を消さない）。"
     "形式は1つにつき1行「[番号] 代わりの文」。前置きや説明は書かない。これ以上の検索はできません。"
 )
 # 裏取りの結果（行＋意味検索）の上限と、文字数の予算を超えていても裏取りをする幅
@@ -1440,7 +1442,7 @@ async def stream_chat_turn(
     absence = (recheck_needed("".join(answer), turn.user_text, tool_texts, final_state, settings, hint)
                if not plan_mode and "".join(answer).strip() else [])
     if absence:
-        # 「ナレッジでは確認できませんでした」の裏取り（1ターン1回。fact_audit S005・E02）
+        # 「手元の資料では確認できませんでした」の裏取り（1ターン1回。fact_audit S005・E02）
         t0 = time.monotonic()
         try:
             rc = run_recheck(turn.user_text, absence, tool_texts, settings, store)

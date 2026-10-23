@@ -215,7 +215,7 @@ async def test_second_plan_day_in_the_same_turn_replaces_the_text(store):
     second = {"tool_calls": [{"name": "plan_day", "id": "call_q", "args": {
         "has_car": {"value": True, "evidence": "車"}}}]}
     t = turn()
-    llm = ScriptedChatModel(script=[PLAN_STEP, second, {"content": "駐車場はナレッジでは確認できませんでした。"}])
+    llm = ScriptedChatModel(script=[PLAN_STEP, second, {"content": "駐車場は手元の資料では確認できませんでした。"}])
     events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store, plan_turn=t)
     k = kinds(events)
     assert k.count("plan") == 2 and k.count("token") >= 1
@@ -479,7 +479,7 @@ async def test_request_and_question_rebuild_once_then_at_most_two_searches(store
         {"tag": "onsen", "direction": "like", "strength": "strong", "evidence": "温泉にして"}]}}]}
     grep = {"tool_calls": [{"name": "grep_knowledge", "id": "call_g", "args": {"pattern": "あぽん西浜"}}]}
     third = {"tool_calls": [{"name": "search_knowledge", "id": "call_s3", "args": {"queries": ["あぽん西浜"]}}]}
-    llm = ScriptedChatModel(script=[req, MOTOTAKI_STEP, grep, third, {"content": "ナレッジでは確認できませんでした。"}])
+    llm = ScriptedChatModel(script=[req, MOTOTAKI_STEP, grep, third, {"content": "手元の資料では確認できませんでした。"}])
     events = await collect(messages=[{"role": "user", "content": msg}], llm=llm, store=store_mototaki,
                            plan_state=st, plan_payload=p, plan_turn=turn())
     assert kinds(events).count("plan") == 1

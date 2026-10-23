@@ -499,7 +499,7 @@ async def test_non_h_grep_tool_message_ends_with_combo_hint(store):
     llm = ScriptedChatModel(script=[
         {"tool_calls": [{"name": "grep_knowledge", "args": {"pattern": "祓川ヒュッテ"},
                          "id": "h01_grep"}]},
-        {"content": "ナレッジでは確認できませんでした。"},
+        {"content": "手元の資料では確認できませんでした。"},
     ])
     await collect(messages=[{"role": "user", "content": question}], llm=llm, store=store)
     results = [m for messages in llm.seen_messages for m in messages
