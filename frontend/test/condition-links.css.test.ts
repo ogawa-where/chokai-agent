@@ -13,7 +13,7 @@ it("条件リンクは下線と44pxの操作領域を持つ", () => {
 it("選択肢と操作は44pxの中立の枠ボタンにする", () => {
   for (const selector of [".plan-chip", ".plan-action"]) {
     const button = rule(selector);
-    for (const declaration of ["min-height: 44px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 6px", "font-size: 16px", "color: var(--foreground)"])
+    for (const declaration of ["min-height: 44px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 12px", "font-size: 16px", "color: var(--foreground)"])
       expect(button).toContain(declaration);
   }
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

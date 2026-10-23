@@ -1,4 +1,4 @@
-// 「案内所の行程表」のトークン・字体と旧 Claude 風配色の除去を固定する。
+// 「やわらかい対話」のトークン・字体と旧 Claude 風配色の除去を固定する。
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,45 +7,45 @@ const SRC = path.resolve(__dirname, "../src");
 const THEME_CSS = path.join(SRC, "styles/theme.css");
 const FONTS_CSS = path.join(SRC, "styles/fonts.css");
 
-/** 設計書 §3「案内所の行程表」の全指定値。 */
+/** 計画21「やわらかい対話」の全指定値。 */
 const FOREST_TOKENS: Record<string, string> = {
-  "--background": "#F7F7F5",
-  "--surface-soft": "#EEEEEB",
-  "--secondary": "#EEEEEB",
-  "--muted": "#EEEEEB",
-  "--card": "#FCFCFB",
-  "--popover": "#FCFCFB",
-  "--surface-cream-strong": "#E4E4E0",
-  "--accent": "#E4E4E0",
-  "--user-bubble": "#F7F7F5",
-  "--foreground": "#333333",
-  "--card-foreground": "#333333",
-  "--popover-foreground": "#333333",
-  "--body-strong": "#3D3D3D",
-  "--body": "#3D3D3D",
-  "--muted-foreground": "#5C5C5A",
-  "--muted-soft": "#666663",
-  "--primary": "#2F6A4A",
-  "--primary-active": "#255A3D",
-  "--primary-disabled": "#E4E4E0",
+  "--background": "#FAF9F6",
+  "--surface-soft": "#F2F0EB",
+  "--secondary": "#F2F0EB",
+  "--muted": "#F2F0EB",
+  "--card": "#FFFFFF",
+  "--popover": "#FFFFFF",
+  "--surface-cream-strong": "#E9EEE6",
+  "--accent": "#E9EEE6",
+  "--user-bubble": "#EDF2EA",
+  "--foreground": "#2E2C29",
+  "--card-foreground": "#2E2C29",
+  "--popover-foreground": "#2E2C29",
+  "--body-strong": "#3A3834",
+  "--body": "#3A3834",
+  "--muted-foreground": "#66625B",
+  "--muted-soft": "#66625B",
+  "--primary": "#3E7656",
+  "--primary-active": "#33664A",
+  "--primary-disabled": "#ECEAE5",
   "--primary-foreground": "#FFFFFF",
-  "--accent-amber": "#C99A3B",
-  "--accent-amber-text": "#7F5E14",
+  "--accent-amber": "#B07A2E",
+  "--accent-amber-text": "#8E5A1C",
   "--accent-teal": "#4F8F8C",
   "--destructive": "#A4482A",
   "--destructive-foreground": "#FFFFFF",
-  "--success": "#2F6A4A",
-  "--warning": "#C99A3B",
-  "--border": "#DADAD6",
-  "--border-soft": "#E4E4E0",
+  "--success": "#3E7656",
+  "--warning": "#B07A2E",
+  "--border": "#E3DFD7",
+  "--border-soft": "#ECE9E3",
   "--input-background": "#FFFFFF",
-  "--ring": "#2F6A4A",
-  "--surface-dark": "#1F201F",
-  "--surface-dark-elevated": "#2B2C2B",
-  "--surface-dark-soft": "#272827",
-  "--on-dark": "#E0E0DC",
-  "--on-dark-soft": "#ADADA8",
-  "--radius": "8px",
+  "--ring": "#3E7656",
+  "--surface-dark": "#2E2C29",
+  "--surface-dark-elevated": "#3A3834",
+  "--surface-dark-soft": "#363430",
+  "--on-dark": "#ECE8E1",
+  "--on-dark-soft": "#B2ACA2",
+  "--radius": "16px",
 };
 
 /** 旧 Claude 風パレットは実装に残さない。 */
@@ -63,7 +63,6 @@ const LEGACY_PALETTE = [
   "#cc785c",
   "#a9583e",
   "#e6dfd8",
-  "#ece9e3",
   "rgba(204, 120, 92",
   "rgba(204,120,92",
 ];
@@ -79,7 +78,7 @@ function walk(dir: string): string[] {
   });
 }
 
-describe("theme.css は設計書 §3 の値を持つ", () => {
+describe("theme.css は計画21 の値を持つ", () => {
   const css = readFileSync(THEME_CSS, "utf8");
 
   it.each(Object.entries(FOREST_TOKENS))("%s は %s である", (token, value) => {
@@ -87,12 +86,12 @@ describe("theme.css は設計書 §3 の値を持つ", () => {
     expect(/:root\s*\{([\s\S]*?)\n\}/.exec(css)![1]).toMatch(re);
   });
 
-  it("角丸トークンが 4/6/8/12/16px 段階を持つ", () => {
-    expect(css).toMatch(/--radius-sm:\s*4px\s*;/);
-    expect(css).toMatch(/--radius-md:\s*6px\s*;/);
-    expect(css).toMatch(/--radius-lg:\s*8px\s*;/);
-    expect(css).toMatch(/--radius-xl:\s*12px\s*;/);
-    expect(css).toMatch(/--radius-2xl:\s*16px\s*;/);
+  it("角丸トークンが 8/12/16/20/24px 段階を持つ", () => {
+    expect(css).toMatch(/--radius-sm:\s*8px\s*;/);
+    expect(css).toMatch(/--radius-md:\s*12px\s*;/);
+    expect(css).toMatch(/--radius-lg:\s*12px\s*;/);
+    expect(css).toMatch(/--radius-xl:\s*16px\s*;/);
+    expect(css).toMatch(/--radius-2xl:\s*20px\s*;/);
   });
 
   it("余白トークンが 4px 基底スケールを持つ", () => {
@@ -103,22 +102,22 @@ describe("theme.css は設計書 §3 の値を持つ", () => {
   });
 
   it("ユーザー発話バブルの淡色トークンを持つ", () => {
-    expect(css).toMatch(/--user-bubble:\s*#F7F7F5/i);
+    expect(css).toMatch(/--user-bubble:\s*#EDF2EA/i);
   });
 });
 
-describe("fonts.css はUD ゴシックのみを読み込む", () => {
+describe("fonts.css は丸いゴシックのみを読み込む", () => {
   const fonts = readFileSync(FONTS_CSS, "utf8");
   const theme = readFileSync(THEME_CSS, "utf8");
 
   it("指定した字体とウェイトだけを読み込む", () => {
-    expect(fonts).toMatch(/family=BIZ\+UDPGothic:wght@400;700/);
+    expect(fonts).toMatch(/family=Zen\+Maru\+Gothic:wght@400;500;700/);
     expect(fonts).not.toMatch(/Noto\+Serif|Mincho/);
     expect(fonts).not.toMatch(/Cormorant|Inter|Noto\+Sans\+JP/);
   });
 
   it("本文と見出しが指定のスタックを指す", () => {
-    expect(theme).toMatch(/--font-sans:\s*"BIZ UDPGothic"/);
+    expect(theme).toMatch(/--font-sans:\s*"Zen Maru Gothic"/);
     expect(theme).toMatch(
       /--font-serif:\s*var\(--font-sans\)/,
     );
@@ -150,24 +149,24 @@ describe("道標の角丸・フォーカス・字組", () => {
     css.slice(css.indexOf(selector + " {")).split("}")[0];
 
   it("共通フォーカスと composer の外周に不透明な線を出す", () => {
-    expect(plan).toMatch(/:focus-visible,\s*\.composer:has\(:focus-visible\)\s*\{\s*outline: 2px solid var\(--foreground\);\s*outline-offset: 2px;/);
+    expect(plan).toMatch(/:focus-visible,\s*\.composer:has\(:focus-visible\)\s*\{\s*outline: 2px solid var\(--ring\);\s*outline-offset: 2px;/);
     expect(plan).toContain(".composer-input:focus-visible { outline: none; }");
     expect(plan).toMatch(/\.composer:focus-within\s*\{[^}]*border-color: var\(--foreground\)/);
     expect(plan).not.toContain(".input-pill:focus {");
     expect(plan).not.toContain(".bg-primary:focus-visible");
     const implementation = walk(SRC).map((file) => readFileSync(file, "utf8")).join("\n");
     expect(implementation).not.toMatch(/outline-ring\/50|\bfocus(?:-visible)?:ring-|\bfocus(?:-visible)?:shadow-/);
-    expect(plan).toContain("outline: 3px solid var(--ring)");
+    expect(plan).toContain("outline: 2px solid var(--ring)");
   });
 
-  it("角丸は既存の情報面4px、入力と送信6pxを使う", () => {
+  it("角丸は情報面8px、入力と送信12pxを使う", () => {
     for (const selector of [".notice", ".remove-box", ".tozan-box", ".plan-map", ".map-placeholder"]) {
-      expect(block(plan, selector)).toContain("border-radius: 4px;");
+      expect(block(plan, selector)).toContain("border-radius: 8px;");
     }
     for (const selector of [".composer", ".composer-button", ".input-pill"]) {
-      expect(block(theme, selector)).toContain("border-radius: 6px;");
+      expect(block(theme, selector)).toContain("border-radius: 12px;");
     }
-    expect(block(plan, ".plan-chip")).toContain("border-radius: 6px;");
+    expect(block(plan, ".plan-chip")).toContain("border-radius: 12px;");
     for (const file of ["InlineAnswer.tsx", "QuestionCard.tsx"]) {
       expect(readFileSync(path.join(SRC, "app/components", file), "utf8")).toContain("forest-answer border-t border-border py-3");
     }
