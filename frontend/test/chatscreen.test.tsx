@@ -91,6 +91,29 @@ describe("挨拶と入力バー", () => {
     // 送信ボタンは未入力では押せない。
     expect(screen.getByTestId("chat-send")).toBeDisabled();
   });
+  it.each([390, 1280])("%ipx の空画面は見出し直下に稜線と案内文を置き、4行の質問から送信できる", async (width) => {
+    if (width >= 1024) desktopLists();
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: width >= 1024 && ["(min-width: 1024px)", "(min-width: 1080px)"].includes(query), media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
+    const d = deferredSend();
+    const { container } = render(<ChatScreen onSend={d.onSend} />);
+    const heading = screen.getByRole("heading", { level: 1 });
+    const ridge = screen.getByTestId("empty-ridge");
+    expect(heading.nextElementSibling).toBe(ridge);
+    expect(ridge.nextElementSibling).toHaveTextContent(/公園の資料をもとにお答えします/);
+    expect(heading.parentElement).toHaveClass("w-full", "text-left");
+    expect(ridge.parentElement).not.toBe(container.querySelector(".composer")?.parentElement);
+    const starters = container.querySelectorAll<HTMLButtonElement>(".starters > button");
+    expect(starters).toHaveLength(4);
+    for (const button of starters) {
+      expect(button.className).not.toMatch(/rounded|bg-card/);
+      expect(button).toBeEnabled();
+    }
+    const question = starters[0].textContent;
+    fireEvent.click(starters[0]);
+    expect(d.onSend).toHaveBeenCalledWith(question, expect.any(Object));
+    await act(async () => d.resolve());
+  });
+
 });
 
 describe("送信と応答", () => {
@@ -725,6 +748,7 @@ describe("読み込み中の入力バー（計画2 Task 4）", () => {
     render(<ChatScreen onSend={vi.fn()} loadLatest={loadLatest} onAuthError={onAuthError} />);
 
     expect(await screen.findByText("前回の会話を読み込めませんでした")).toBeInTheDocument();
+    expect(screen.queryByTestId("empty-ridge")).not.toBeInTheDocument();
     // 空の会話（挨拶・スターター）は出さず、入力欄も押せない（新しい会話を作らせない）。
     expect(screen.queryByText(/公園の資料をもとにお答えします/)).not.toBeInTheDocument();
     expect(screen.queryByText("丸池様ってどんなところ？")).not.toBeInTheDocument();

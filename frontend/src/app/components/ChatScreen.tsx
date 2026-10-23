@@ -856,14 +856,9 @@ export function ChatScreen({
   // 送信中か、最新の会話を読み終えていない間は入力できない。
   const inputLocked = busy || loadState !== "ready";
 
-  // 鳥海山の稜線は、発話もプランも無い入力欄の上だけに一本描く。
+  // 入力欄は空の画面と会話中で共用する。
   const composerBox = (
     <>
-      {empty && plan === null && (
-        <svg data-testid="empty-ridge" aria-hidden="true" viewBox="0 0 300 34" className="empty-ridge" fill="none">
-          <path d="M1 31 L35 29 L60 26 L82 23 L103 18 L121 15 L138 8 L148 10 L158 3 L166 7 L175 6 L188 15 L207 19 L227 24 L251 27 L278 29 L299 31" stroke="var(--primary)" strokeWidth="1.2" />
-        </svg>
-      )}
       <div className="composer">
         <textarea
           ref={inputRef}
@@ -902,28 +897,32 @@ export function ChatScreen({
   );
 
   const greetingBlock = (
-    <>
+    <div className="empty-greeting w-full text-left">
       <h1 className="text-foreground balanced-text" style={{ fontSize: "26px" }}>
         {t("app.name")}
       </h1>
+      {empty && plan === null && (
+        <svg data-testid="empty-ridge" aria-hidden="true" viewBox="0 0 300 34" className="empty-ridge" fill="none">
+          <path d="M1 31 L35 29 L60 26 L82 23 L103 18 L121 15 L138 8 L148 10 L158 3 L166 7 L175 6 L188 15 L207 19 L227 24 L251 27 L278 29 L299 31" stroke="var(--primary)" strokeWidth="1.2" />
+        </svg>
+      )}
       <p
-        className="mt-3 text-muted-foreground leading-[1.8] whitespace-pre-line balanced-text"
+        className="empty-guidance mt-3 text-muted-foreground leading-[1.8] whitespace-pre-line balanced-text"
         style={{ fontSize: "14px" }}
       >
         {t("chat.greeting")}
       </p>
-    </>
+    </div>
   );
 
   const startersBlock = (
-    <div className="mt-8 flex flex-col gap-2 w-full">
+    <div className="starters mt-8 flex flex-col w-full">
       {STARTERS.map((key) => t(key)).map((s) => (
         <button
           key={s}
           onClick={() => void submit(s)}
           disabled={inputLocked}
-          className="rounded-[8px] min-h-[44px] border border-border bg-card text-foreground px-4 py-3 hover:bg-[var(--surface-soft)] active:bg-[var(--surface-soft)] disabled:opacity-60"
-          style={{ fontSize: "14px" }}
+          className="starter disabled:opacity-60"
         >
           {s}
         </button>
@@ -1175,7 +1174,7 @@ export function ChatScreen({
 
         {desktopEmptyLayout ? (
           <div className="flex-1 flex items-center justify-center px-5">
-            <div className="w-full max-w-[560px] flex flex-col items-center text-center">
+            <div className="w-full max-w-[560px] flex flex-col items-start text-left">
               {loadState === "failed" ? loadFailedBlock : greetingBlock}
               <div className="mt-8 w-full">{composerBox}</div>
               {loadState !== "failed" && startersBlock}
@@ -1195,7 +1194,7 @@ export function ChatScreen({
               {/* デスクトップでは本文を中央の読み幅カラムへ寄せる。モバイルは全幅。 */}
               <div className="w-full lg:max-w-[720px] lg:mx-auto">
                 {empty && (
-                  <div className="flex flex-col items-center text-center mt-16">
+                  <div className="flex flex-col items-start text-left mt-16">
                     {loadState === "failed" ? (
                       loadFailedBlock
                     ) : (
