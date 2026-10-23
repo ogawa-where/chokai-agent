@@ -4,7 +4,7 @@ import { listSaved as defaultListSaved, type SavedSummary } from "../lib/savedPl
 import { dateLabel } from "../lib/plan";
 import { useLang } from "../lib/i18n";
 
-// サイドバーは淡い森の面、現在の相談だけ白地と左罫で示す。
+// サイドバーは淡い森の面、現在の相談だけ少し濃い面で示す。
 // 日付の境界は端末のタイムゾーンによらず日本時間に揃える。
 const jstDay = (value: string | number) => Math.floor((new Date(value).getTime() + 9 * 3600_000) / 86400_000);
 

@@ -73,6 +73,13 @@ describe("本文・見出しインクは明色面すべてで AA(4.5:1) を満�
     expect(contrast(t["--muted-foreground"], t["--primary-disabled"])).toBeGreaterThanOrEqual(3);
   });
 
+  it("現在行の文字は濃い面上で4.5:1、時間軸は地に対して3:1以上", () => {
+    expect(contrast(t["--foreground"], t["--surface-cream-strong"])).toBeGreaterThanOrEqual(4.5);
+    for (const surface of ["--background", "--card"])
+      expect(contrast(t["--muted-soft"], t[surface])).toBeGreaterThanOrEqual(3);
+    expect(t["--surface-cream-strong"]).not.toBe(t["--surface-soft"]);
+  });
+
   const pairs = [
     ["--destructive", "--background"],
     ["--primary", "--background"],

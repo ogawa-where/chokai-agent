@@ -76,7 +76,7 @@ export function PlanItinerary({
       <section
         aria-label={t("plan.itinerary")}
         data-testid="plan-slots"
-        className="flex flex-col gap-4"
+        className="itinerary-timeline flex flex-col gap-4"
       >
         {groupSlots(plan.slots).map((g) => (
           <div key={`${g.slot}-${g.items[0].no}`}>
