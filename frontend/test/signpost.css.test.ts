@@ -5,50 +5,48 @@ import { expect, it } from "vitest";
 const read = (name: string) => readFileSync(path.resolve(__dirname, "../src", name), "utf8");
 const plan = read("styles/plan.css");
 const rule = (css: string, selector: string) => {
-  const start = css.indexOf(selector + " {");
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const start = css.search(new RegExp("^ *" + escaped + " \\{", "m"));
   expect(start, selector).toBeGreaterThanOrEqual(0);
-  return css.slice(start + selector.length + 2, css.indexOf("}", start));
+  return css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
 };
 
 it("3pxの帯は注意行だけに残す", () => {
   const stripes = [...plan.matchAll(/([^{}]+)\{[^{}]*border-left:\s*3px[^{}]*\}/g)];
   expect(stripes.map(m => m[1].replace(/\/\*[\s\S]*?\*\//g, "").trim())).toEqual([".notice"]);
   expect(plan).not.toContain('data-slot="lunch"');
-  expect(rule(plan, ".itinerary-row[data-slot]:not(.slot-card)")).toContain("padding-left: 15px");
+  expect(rule(plan, ".slot-layout, .summary-row")).toContain("grid-template-columns: 3.5em minmax(0, 1fr)");
 });
 
-it("時間軸は全高の1px線と8px目盛りで、内側16pxに収まる", () => {
-  const axis = rule(plan, ".itinerary-timeline::before");
-  for (const value of ['content: ""', "top: 0", "bottom: 0", "left: 0", "width: 1px", "background: var(--muted-soft)"])
-    expect(axis).toContain(value);
-  const tick = rule(plan, ".itinerary-timeline .slot-heading::before");
-  for (const value of ["left: -16px", "top: 50%", "width: 8px", "height: 1px", "background: var(--muted-soft)"])
-    expect(tick).toContain(value);
-  expect(rule(plan, ".itinerary-timeline")).toContain("padding-left: 16px");
+it("時間軸と目盛りを使わず横罫で行を区切る", () => {
+  expect(plan).not.toMatch(/\.itinerary-timeline::before|\.slot-heading::before/);
   expect(rule(plan, ".itinerary-timeline")).toContain("min-width: 0");
-  expect(read("app/components/PlanItinerary.tsx")).toMatch(/data-testid="plan-slots"\s+className="itinerary-timeline/);
+  expect(rule(plan, ".itinerary-row")).toContain("border-top: 1px solid var(--border)");
+  for (const match of plan.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (match[1].split(",").some(selector => /^\s*\.(slot-card|itinerary-row)(?:\.is-active)?\s*$/.test(selector))) {
+      expect(match[2]).not.toMatch(/background|border-radius|box-shadow/);
+    }
+  }
+  expect(rule(plan, ".itinerary-row.is-active .slot-time")).toContain("color: var(--primary)");
+  expect(rule(plan, ".itinerary-row.is-active .slot-title")).toContain("font-weight: 700");
+  expect(rule(plan, ".slot-card button:hover .slot-title")).toContain("text-decoration: underline");
 });
 
-it("枠番号は28px幅の明朝数字で、地図のピンは塗り丸を保つ", () => {
-  const number = rule(plan, ".slot-no");
-  for (const value of ["width: 28px", "font-family: var(--font-sans)", "font-size: 18px", "font-variant-numeric: tabular-nums", "color: var(--foreground)"])
-    expect(number).toContain(value);
-  expect(number).not.toMatch(/background|border/);
-  expect(rule(plan, ".slot-no.is-muted")).toContain("color: var(--muted-foreground)");
+it("時刻は16pxの太い等幅数字、番号は14pxの補助文字", () => {
+  for (const value of ["width: 3.5em", "font-size: 16px", "font-weight: 700", "font-variant-numeric: tabular-nums", "color: var(--foreground)"])
+    expect(rule(plan, ".slot-time")).toContain(value);
+  for (const value of ["font-family: var(--font-sans)", "font-size: 14px", "font-variant-numeric: tabular-nums", "color: var(--muted-foreground)"])
+    expect(rule(plan, ".summary-no, .slot-no")).toContain(value);
   expect(rule(plan, ".plan-pin span")).toContain("border-radius: 9999px");
   expect(rule(plan, ".plan-pin span")).toContain("background: var(--primary)");
 });
 
-it("要約と保存済み行は共通の1px罫、現在行は濃い面と8px角丸", () => {
-  expect(rule(plan, ".summary-card")).toContain("border: 1px solid var(--border)");
-  expect(rule(plan, ".summary-card")).toContain("border-radius: 4px");
-  expect(plan).not.toMatch(/\[data-testid="saved-row"\]\s*\{/);
-  const current = rule(plan, '[data-testid="sidebar"] .sidebar-current:hover');
-  expect(current).toContain("background: var(--surface-cream-strong)");
-  expect(current).toContain("color: var(--foreground)");
-  expect(current).toContain("border-radius: 8px");
-  expect(current).not.toMatch(/border-left|padding-left/);
-  expect(rule(plan, '[data-testid="sidebar"] .sidebar-current .text-muted-foreground')).toContain("color: var(--foreground)");
+it("要約と保存済み行は上罫だけで、開く操作は44pxの枠ボタン", () => {
+  const summary = rule(plan, ".summary-card");
+  expect(summary).toContain("border-top: 1px solid var(--border)");
+  expect(summary).not.toMatch(/background|border-radius|box-shadow|border:/);
+  for (const value of ["min-height: 44px", "font-size: 16px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 6px", "color: var(--foreground)"])
+    expect(rule(plan, ".summary-open")).toContain(value);
 });
 
 it("明暗とも確認の札は透明な地と1px罫", () => {
@@ -64,7 +62,7 @@ it("明暗とも確認の札は透明な地と1px罫", () => {
   }
 });
 
-it("明暗とも自由時間の注記は箱なしの小さな補助文字と細い下線", () => {
+it("明暗とも自由時間の注記は箱も下線もない14pxの補助文字", () => {
   for (const note of [
     rule(plan, ".free-note"),
     rule(read("styles/dark.css"), ".free-note"),
@@ -72,11 +70,9 @@ it("明暗とも自由時間の注記は箱なしの小さな補助文字と細�
   ]) {
     for (const value of [
       "background: transparent", "border: none", "padding: 0;", "font-size: 14px",
-      "color: var(--muted-foreground)", "text-decoration: underline",
-      "text-decoration-thickness: 1px", "text-decoration-color: var(--border)",
-      "text-underline-offset: 3px",
+      "color: var(--muted-foreground)",
     ]) expect(note).toContain(value);
-    expect(note).not.toContain("border-radius");
+    expect(note).not.toMatch(/border-radius|text-decoration|text-underline/);
   }
   expect(read("styles/dark.css")).not.toMatch(/\.free-note,\s*\.level-check\s*\{/);
   expect(read("styles/theme.css")).not.toMatch(/\.dark \.free-note,\s*\.dark \.level-check\s*\{/);
@@ -89,13 +85,10 @@ it("行程の題は語のまとまりで折り返し、既存のtext-wrapを保�
   expect(title).toContain("text-wrap: balance");
 });
 
-it("要約番号は明朝の等幅数字で、丸・面・枠を付けない", () => {
-  const number = rule(plan, ".summary-no");
-  for (const value of ["font-family: var(--font-sans)", "font-variant-numeric: tabular-nums", "color: var(--foreground)", "min-width: 1em", "display: inline-block", "margin-right: 4px"])
-    expect(number).toContain(value);
-  expect(number).not.toMatch(/background|border|radius/);
+it("要約番号は枠も面もない補助文字", () => {
+  expect(rule(plan, ".summary-no, .slot-no")).not.toMatch(/background|border|radius/);
+  expect(rule(plan, ".summary-no")).toContain("display: inline-block");
 });
-
 
 it("ズームは枠なしの縦並びと44px・四隅8pxのボタンにする", () => {
   const selectors = [".plan-map .leaflet-touch .leaflet-bar", ".plan-map .leaflet-control-zoom.leaflet-bar"];
@@ -117,4 +110,14 @@ it("ズームは枠なしの縦並びと44px・四隅8pxのボタンにする", 
   const focus = rule(plan, ".composer:has(:focus-visible)");
   expect(focus).toContain("outline: 2px solid var(--foreground);");
   expect(focus).toContain("outline-offset: 2px;");
+});
+
+it("現在の相談行は既存の面と角丸を保つ", () => {
+  expect(plan).not.toMatch(/\[data-testid="saved-row"\]\s*\{/);
+  const current = rule(plan, '[data-testid="sidebar"] .sidebar-current:hover');
+  expect(current).toContain("background: var(--surface-cream-strong)");
+  expect(current).toContain("color: var(--foreground)");
+  expect(current).toContain("border-radius: 8px");
+  expect(current).not.toMatch(/border-left|padding-left/);
+  expect(rule(plan, '[data-testid="sidebar"] .sidebar-current .text-muted-foreground')).toContain("color: var(--foreground)");
 });

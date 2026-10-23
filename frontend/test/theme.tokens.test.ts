@@ -161,7 +161,7 @@ describe("道標の角丸・フォーカス・字組", () => {
   });
 
   it("角丸は既存の情報面4px、入力と送信6pxを使う", () => {
-    for (const selector of [".slot-card", ".summary-card", ".notice", ".remove-box", ".tozan-box", ".plan-map", ".map-placeholder", ".plan-chip"]) {
+    for (const selector of [".notice", ".remove-box", ".tozan-box", ".plan-map", ".map-placeholder", ".plan-chip"]) {
       expect(block(plan, selector)).toContain("border-radius: 4px;");
     }
     for (const selector of [".composer", ".composer-button", ".input-pill"]) {

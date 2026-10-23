@@ -47,7 +47,7 @@ export function PlanItinerary({
     <>
       <div className="flex flex-col gap-2">
         {showHeading && (
-          <h3 className="font-bold font-sans">
+          <h3 className="itinerary-title font-bold font-sans">
             {dateLabel(plan) ?? t("plan.title")} {plan.area?.name}
           </h3>
         )}
@@ -61,7 +61,7 @@ export function PlanItinerary({
         {count > 0 && (
           <button
             type="button"
-            className={`text-left text-sm rounded-sm p-2 ${stop ? "notice notice-stop" : "text-body bg-muted"}`}
+            className={`min-h-[44px] text-left text-sm rounded-sm p-2 ${stop ? "notice notice-stop" : "text-body bg-muted"}`}
             data-testid="plan-notices-line"
             data-level={stop ? "stop" : undefined}
             onClick={() => setNoticesOpen(true)}
@@ -76,12 +76,12 @@ export function PlanItinerary({
       <section
         aria-label={t("plan.itinerary")}
         data-testid="plan-slots"
-        className="itinerary-timeline flex flex-col gap-4"
+        className="itinerary-timeline flex flex-col"
       >
         {groupSlots(plan.slots).map((g) => (
           <div key={`${g.slot}-${g.items[0].no}`}>
             <h3 className="slot-heading">{g.heading}</h3>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col">
               {g.items.map((s) => {
                 const levels = [...s.notices, ...s.access_notes].map((n) => n.level);
                 const level = levels.includes("stop")
@@ -99,7 +99,7 @@ export function PlanItinerary({
                   <article
                     key={`${s.no}-${s.activity_id ?? s.kind}`}
                     ref={(el) => registerCard?.(s.no, el)}
-                    className={`itinerary-row ${activity ? "slot-card" : "py-3 text-muted-foreground text-sm"} ${activeNo === s.no ? "is-active" : ""}`}
+                    className={`itinerary-row ${activity ? "slot-card" : "text-muted-foreground text-sm"} ${activeNo === s.no ? "is-active" : ""}`}
                     data-testid="plan-slot-card"
                     data-no={s.no}
                     data-slot={s.slot}
@@ -107,60 +107,64 @@ export function PlanItinerary({
                     {activity ? (
                       <button
                         type="button"
-                        className="w-full text-left"
+                        className="slot-layout w-full text-left"
                         aria-haspopup="dialog"
                         onClick={() => {
                           setSelected(s.activity_id!);
                           onFocusCard?.(s.no);
                         }}
                       >
-                        {/* サムネイルは右端（番号と本文の位置を画像の無いカードと揃える。実機 2026-10-21） */}
-                        {image && (
-                          <img
-                            src={image.url}
-                            alt={image.alt}
-                            width={64}
-                            height={48}
-                            loading="lazy"
-                            className="float-right ml-2 rounded-[4px] object-cover"
-                          />
-                        )}
-                        <span className="block overflow-hidden">
-                          <span className="flex items-start gap-2">
-                            <span className="slot-no" aria-hidden>
-                              {s.no}
+                        <span className="slot-clock">
+                          <span className="slot-time">{s.start}</span>
+                          <span className="slot-no" aria-hidden>{s.no}</span>
+                        </span>
+                        <span className="slot-content">
+                          {/* サムネイルは右端（番号と本文の位置を画像の無いカードと揃える。実機 2026-10-21） */}
+                          {image && (
+                            <img
+                              src={image.url}
+                              alt={image.alt}
+                              width={64}
+                              height={48}
+                              loading="lazy"
+                              className="float-right ml-2 rounded-[4px] object-cover"
+                            />
+                          )}
+                          <span className="block overflow-hidden">
+                            <span className="flex items-start gap-2">
+                              <span className="slot-title flex-1">{s.title}</span>
+                              {level && (
+                                <span
+                                  className={`level-tag level-${level}`}
+                                  data-testid="plan-verdict"
+                                >
+                                  {levelLabel(level)}
+                                </span>
+                              )}
                             </span>
-                            <span className="slot-title flex-1">{s.title}</span>
-                            {level && (
+                            <span className="block text-sm text-muted-foreground">
+                              {t("plan.range", { a: s.start, b: s.end })}
+                            </span>
+                            {s.reason && (
+                              <span className="itinerary-reason block text-sm text-body line-clamp-2">
+                                {s.reason.clauses?.[0] ?? s.reason.text}
+                              </span>
+                            )}
+                            {s.free_note && (
                               <span
-                                className={`level-tag level-${level}`}
-                                data-testid="plan-verdict"
+                                className="block free-note"
+                                data-testid="plan-free-note"
                               >
-                                {levelLabel(level)}
+                                {s.free_note}
                               </span>
                             )}
                           </span>
-                          <span className="block ml-9 text-sm text-muted-foreground">
-                            {t("plan.range", { a: s.start, b: s.end })}
-                          </span>
-                          {s.reason && (
-                            <span className="itinerary-reason block ml-9 text-sm text-body line-clamp-2">
-                              {s.reason.clauses?.[0] ?? s.reason.text}
-                            </span>
-                          )}
-                          {s.free_note && (
-                            <span
-                              className="block ml-9 free-note"
-                              data-testid="plan-free-note"
-                            >
-                              {s.free_note}
-                            </span>
-                          )}
                         </span>
                       </button>
                     ) : (
-                      <p>
-                        {s.start} {s.title}
+                      <p className="slot-layout">
+                        <span className="slot-time">{s.start}</span>{" "}
+                        <span>{s.title}</span>
                       </p>
                     )}
                   </article>

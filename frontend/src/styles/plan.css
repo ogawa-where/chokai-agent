@@ -80,42 +80,15 @@
     letter-spacing: 0.02em;
   }
 
-  /* 時間軸は内側の余白に描き、狭い画面でも幅を増やさない。 */
-  .itinerary-timeline {
-    position: relative;
-    min-width: 0;
-    padding-left: 16px;
-    overflow-wrap: anywhere;
-  }
-  .itinerary-timeline::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 1px;
-    background: var(--muted-soft);
-    pointer-events: none;
-  }
-  .itinerary-timeline .slot-heading {
-    position: relative;
-  }
-  .itinerary-timeline .slot-heading::before {
-    content: "";
-    position: absolute;
-    left: -16px;
-    top: 50%;
-    width: 8px;
-    height: 1px;
-    background: var(--muted-soft);
-    pointer-events: none;
-  }
+  /* 時刻と本文を横罫の行に揃える。 */
+  .itinerary-timeline { min-width: 0; overflow-wrap: anywhere; }
+  .itinerary-title { font-size: 20px; font-weight: 700; }
   .slot-heading {
-    font-family: var(--font-sans);
     font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0;
     color: var(--muted-foreground);
+    margin-top: 20px;
     margin-bottom: 6px;
   }
 
@@ -148,59 +121,56 @@
     color: var(--muted-foreground);
   }
 
-  /* カード */
-  .slot-card {
-    background: var(--card);
-    border: 1px solid transparent;
-    border-radius: 4px;
-    padding: 12px 14px;
+  /* 行全体を押せる時刻表。 */
+  .itinerary-row {
+    border-top: 1px solid var(--border);
     scroll-margin: 12px;
-    transition: border-color 0.2s ease;
+    line-height: 1.5;
   }
-  .slot-card.is-active {
-    border-color: var(--primary);
+  .slot-layout, .summary-row {
+    display: grid;
+    grid-template-columns: 3.5em minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 0;
+    min-height: 44px;
+    font-size: 16px;
+    line-height: 1.5;
   }
-  .slot-card.is-placeholder {
-    background: transparent;
-    border: 1px dashed var(--border);
+  .slot-content { min-width: 0; }
+  .slot-content img, .summary-card img { width: 64px; height: 48px; }
+  .slot-time {
+    display: block;
+    width: 3.5em;
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
   }
+  .itinerary-row.is-active .slot-time { color: var(--primary); }
+  .itinerary-row.is-active .slot-title { font-weight: 700; }
+  .slot-card button:hover .slot-title { text-decoration: underline; }
+  .itinerary-row:not(.slot-card) .slot-layout > :last-child { font-size: 14px; }
   .slot-title {
     word-break: auto-phrase;
     text-wrap: pretty;
     text-wrap: balance;
     font-family: var(--font-sans);
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 400;
     letter-spacing: 0;
     line-height: 1.5;
     color: var(--foreground);
   }
   /* 要約の番号も枠なしのゴシックにする。 */
-  .summary-no {
+  .summary-no, .slot-no {
     font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 400;
     font-variant-numeric: tabular-nums;
-    color: var(--foreground);
-    min-width: 1em;
-    display: inline-block;
-    margin-right: 4px;
-  }
-
-  .slot-no {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    font-family: var(--font-sans);
-    font-size: 18px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--foreground);
-  }
-  .slot-no.is-muted {
     color: var(--muted-foreground);
   }
+  .summary-no { display: inline-block; margin-right: 4px; }
+  .slot-no { display: block; }
 
   /* 注意（3段階） */
   .notice {
@@ -378,11 +348,24 @@
   }
 
   .summary-card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 4px;
+    border-top: 1px solid var(--border);
     line-height: 1.5;
-    padding: 14px 16px;
+    padding: 14px 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .summary-heading { font-size: 14px; color: var(--muted-foreground); margin-top: 12px; }
+  .summary-row { border-top: 1px solid var(--border); }
+  .summary-free-note { margin-left: calc(3.5 * 16px + 12px); }
+  .summary-open {
+    min-height: 44px;
+    padding: 8px 16px;
+    font-size: 16px;
+    color: var(--foreground);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: 6px;
   }
 
   /* 地図 */
@@ -528,10 +511,6 @@
     padding: 0;
     font-size: 14px;
     color: var(--muted-foreground);
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-decoration-color: var(--border);
-    text-underline-offset: 3px;
   }
 }
 
@@ -558,11 +537,11 @@
     border-style: dashed;
     color: var(--primary);
   }
-  /* 昼食の簡素な行もカード本文の左端に揃える。 */
+  /* 移動や昼食も同じ行送りにする。 */
   .itinerary-row[data-slot] {
     line-height: 1.5;
   }
-  .itinerary-row[data-slot]:not(.slot-card) { padding-left: 15px; }
+
 
 }
 
