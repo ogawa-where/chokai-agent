@@ -1371,5 +1371,5 @@ it.each([390, 1280])("%ipx: 思考中は印なしで小さい木を表示する"
   type("相談");
   fireEvent.click(screen.getByTestId("chat-send"));
   expect(screen.getByTestId("chat-thinking")).not.toHaveClass("bubble-assistant");
-  expect(screen.getByTestId("beech-thinking")).toHaveStyle({ width: "84px", height: "80px" });
+  expect(screen.getByTestId("beech-thinking")).toHaveStyle({ width: "40px", height: "32px" });
 });

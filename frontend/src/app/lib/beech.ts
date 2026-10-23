@@ -13,14 +13,26 @@ export interface BeechPalette {
   leaves: string[];
 }
 export const DEFAULT_BEECH_PALETTE: BeechPalette = {
-  trunkDark: "#707070", trunkLight: "#A0A09C", crown: "#80807C", crownHighlight: "#ABABA6",
-  leaves: ["#2F6A4A", "#C99A3B", "#90908C"],
+  trunkDark: "#8A7F72", trunkLight: "#A89C8C", crown: "#7FA486", crownHighlight: "#A3C2A6",
+  leaves: ["#3E7656", "#B07A2E", "#9CB59F"],
 };
 // 夜の森では幹と葉を明るくして背景から浮かせる。
 export const DARK_BEECH_PALETTE: BeechPalette = {
-  trunkDark: "#90908C", trunkLight: "#B8B8B3", crown: "#9B9B96", crownHighlight: "#B9B9B4",
-  leaves: ["#8CC3A0", "#C99A3B", "#A5A5A0"],
+  trunkDark: "#A39886", trunkLight: "#BDB2A2", crown: "#6E9479", crownHighlight: "#8DB096",
+  leaves: ["#9CCBA8", "#D9A85A", "#7FA486"],
 };
+export interface BeechDetail {
+  stroke?: number;
+  leaf?: number;
+  crownLobes?: "full" | "simple";
+  ground?: boolean;
+  veins?: boolean;
+  maxLeaves?: number;
+}
+export const BEECH_DETAILS = {
+  xs: { stroke: 1.6, leaf: 1.8, crownLobes: "simple", ground: false, veins: false, maxLeaves: 3 },
+  md: { stroke: 1.2, leaf: 1.3 },
+} satisfies Record<"xs" | "md", BeechDetail>;
 const TAU = Math.PI * 2;
 // thinking は漂い、searching は散開、organizing は整流、generating は少数、done は着地へ。
 const SETTINGS = {
@@ -52,7 +64,7 @@ export class BeechScene {
   private elapsed: number;
   constructor(private ctx: CanvasRenderingContext2D, private w: number, private h: number,
     private palette: BeechPalette, now: () => number = () => 0,
-    private random: () => number = Math.random) { this.elapsed = now() / 1000; }
+    private random: () => number = Math.random, private detail: BeechDetail = {}) { this.elapsed = now() / 1000; }
   get leafCount() { return this.leaves.length; }
   setPalette(p: BeechPalette) { this.palette = p; }
   setStatus(s: BeechStatus) {
@@ -81,7 +93,7 @@ export class BeechScene {
       this.spawn += (s.spawn - this.spawn) * blend;
       this.gust += (s.gust - this.gust) * blend;
       this.timer = Math.min(1, this.timer + dt * this.spawn);
-      if (this.status !== "done" && this.leaves.length < s.max && this.timer >= 1) {
+      if (this.status !== "done" && this.leaves.length < Math.min(s.max, this.detail.maxLeaves ?? s.max) && this.timer >= 1) {
         this.timer = 0;
         this.spawnLeaf();
       }
@@ -119,7 +131,7 @@ export class BeechScene {
     ];
     for (const [color,width,x,y,cx,cy,ex,ey] of strokes) {
       c.strokeStyle = color;
-      c.lineWidth = width;
+      c.lineWidth = width * (this.detail.stroke ?? 1);
       c.beginPath();
       c.moveTo(x,y);
       c.quadraticCurveTo(cx,cy,ex + sway * .32,ey);
@@ -145,21 +157,25 @@ export class BeechScene {
       c.ellipse(x,y,rx,ry,0,0,TAU);
       c.fill();
     }
-    c.globalAlpha = .45;
-    c.fillStyle = p.crownHighlight;
-    for (const [x,y,rx,ry] of [[27,30,8,4],[43,17,8,5],[68,25,8,4],[79,38,8,4],[39,42,8,5],[58,37,10,5]]) {
-      c.beginPath();
-      c.ellipse(x,y,rx,ry,-.4,0,TAU);
-      c.fill();
+    if (this.detail.crownLobes !== "simple") {
+      c.globalAlpha = .45;
+      c.fillStyle = p.crownHighlight;
+      for (const [x,y,rx,ry] of [[27,30,8,4],[43,17,8,5],[68,25,8,4],[79,38,8,4],[39,42,8,5],[58,37,10,5]]) {
+        c.beginPath();
+        c.ellipse(x,y,rx,ry,-.4,0,TAU);
+        c.fill();
+      }
     }
     c.restore();
-    c.strokeStyle = p.crown;
-    c.globalAlpha = .36;
-    c.lineWidth = 1.3;
-    c.beginPath();
-    c.moveTo(13,96);
-    c.quadraticCurveTo(50,92,91,96);
-    c.stroke();
+    if (this.detail.ground !== false) {
+      c.strokeStyle = p.crown;
+      c.globalAlpha = .36;
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.moveTo(13,96);
+      c.quadraticCurveTo(50,92,91,96);
+      c.stroke();
+    }
     c.globalAlpha = 1;
     const leaves = still ? [
       { x: 102, y: 94, angle: .65, size: 3, tone: 0 },
@@ -171,18 +187,20 @@ export class BeechScene {
       c.translate(l.x,l.y);
       c.rotate(l.angle);
       c.fillStyle = p.leaves[l.tone % p.leaves.length] ?? p.crown;
-      const z = l.size;
+      const z = l.size * (this.detail.leaf ?? 1);
       c.beginPath();
       c.moveTo(0,-z);
       c.bezierCurveTo(z*1.15,-z*.75,z*1.2,z*.25,0,z*1.35);
       c.bezierCurveTo(-z*.98,z*.65,-z*1.3,-z*.55,0,-z);
       c.fill();
-      c.strokeStyle = "rgba(239,239,235,.65)";
-      c.lineWidth = .45;
-      c.beginPath();
-      c.moveTo(0,-z*.7);
-      c.lineTo(0,z*.85);
-      c.stroke();
+      if (this.detail.veins !== false) {
+        c.strokeStyle = "rgba(239,239,235,.65)";
+        c.lineWidth = .45;
+        c.beginPath();
+        c.moveTo(0,-z*.7);
+        c.lineTo(0,z*.85);
+        c.stroke();
+      }
       c.restore();
     }
     c.restore();

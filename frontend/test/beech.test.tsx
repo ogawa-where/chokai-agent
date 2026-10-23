@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BeechThinking } from "../src/app/components/BeechThinking";
-import { BeechScene, DARK_BEECH_PALETTE, DEFAULT_BEECH_PALETTE } from "../src/app/lib/beech";
+import { BEECH_DETAILS, BeechScene, DARK_BEECH_PALETTE, DEFAULT_BEECH_PALETTE } from "../src/app/lib/beech";
 
 const context = Object.fromEntries([
   "clearRect", "setTransform", "save", "restore", "scale", "translate", "rotate",
@@ -36,9 +36,38 @@ function drain(scene: BeechScene) {
   expect(scene.leafCount).toBe(0);
 }
 describe("BeechScene", () => {
-  it("uses the neutral palettes", () => {
-    expect(DEFAULT_BEECH_PALETTE).toMatchObject({ crown: "#80807C", crownHighlight: "#ABABA6", leaves: ["#2F6A4A", "#C99A3B", "#90908C"] });
-    expect(DARK_BEECH_PALETTE.leaves).toEqual(["#8CC3A0", "#C99A3B", "#A5A5A0"]);
+  it("uses warm beech palettes", () => {
+    expect(DEFAULT_BEECH_PALETTE).toMatchObject({ trunkDark: "#8A7F72", trunkLight: "#A89C8C", crown: "#7FA486", crownHighlight: "#A3C2A6", leaves: ["#3E7656", "#B07A2E", "#9CB59F"] });
+    expect(DARK_BEECH_PALETTE).toMatchObject({ trunkDark: "#A39886", trunkLight: "#BDB2A2", crown: "#6E9479", crownHighlight: "#8DB096" });
+    expect(DARK_BEECH_PALETTE.leaves).toEqual(["#9CCBA8", "#D9A85A", "#7FA486"]);
+  });
+  it("caps xs leaves at three throughout all animated states", () => {
+    const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE, () => 0, mulberry32(12345), BEECH_DETAILS.xs);
+    let peak = 0;
+    for (const status of ["searching", "thinking", "organizing", "generating", "done"] as const) {
+      scene.setStatus(status);
+      for (let i = 0; i < 1500; i++) {
+        scene.step(40);
+        peak = Math.max(peak, scene.leafCount);
+        expect(scene.leafCount).toBeLessThanOrEqual(3);
+      }
+    }
+    expect(peak).toBe(3);
+  });
+  it("omits six crown highlights, ground and veins in xs", () => {
+    const ellipse = vi.mocked(context.ellipse);
+    const stroke = vi.mocked(context.stroke);
+    ellipse.mockClear();
+    stroke.mockClear();
+    new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE).drawStatic();
+    expect(ellipse).toHaveBeenCalledTimes(14);
+    expect(stroke).toHaveBeenCalledTimes(9);
+    ellipse.mockClear();
+    stroke.mockClear();
+    new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE, undefined, undefined, BEECH_DETAILS.xs).drawStatic();
+    expect(ellipse).toHaveBeenCalledTimes(8);
+    expect(stroke).toHaveBeenCalledTimes(5);
+    expect(context.lineWidth).toBe(2.3 * 1.6);
   });
   it("spawns scattered leaves, preserves transitions and drains on done", () => {
     const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE, () => 0, mulberry32(12345));
@@ -77,7 +106,7 @@ describe("BeechThinking", () => {
     const { getByTestId, unmount } = render(<BeechThinking status="thinking" />);
     expect(getByTestId("beech-thinking")).toHaveAttribute("aria-hidden", "true");
     expect(getByTestId("beech-thinking")).toHaveAttribute("data-status", "thinking");
-    expect(getByTestId("beech-thinking")).toHaveStyle({ width: "84px", height: "80px" });
+    expect(getByTestId("beech-thinking")).toHaveStyle({ width: "40px", height: "32px" });
     unmount();
     expect(cancelAnimationFrame).toHaveBeenCalledWith(7);
   });
@@ -98,28 +127,28 @@ describe("BeechThinking", () => {
   });
   it("uses DPR and keeps the scene on status changes", () => {
     vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(3);
-    const { getByTestId, rerender } = render(<BeechThinking status="searching" size="sm" />);
-    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "168");
-    rerender(<BeechThinking status="organizing" size="sm" />);
+    const { getByTestId, rerender } = render(<BeechThinking status="searching" size="xs" />);
+    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "80");
+    rerender(<BeechThinking status="organizing" size="xs" />);
     expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
-    expect(getByTestId("beech-thinking")).toHaveAttribute("height", "160");
+    expect(getByTestId("beech-thinking")).toHaveAttribute("height", "64");
     rerender(<BeechThinking status="organizing" size="md" />);
-    expect(getByTestId("beech-thinking")).toHaveStyle({ width: "100px", height: "100px" });
-    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "200");
-    expect(getByTestId("beech-thinking")).toHaveAttribute("height", "200");
+    expect(getByTestId("beech-thinking")).toHaveStyle({ width: "88px", height: "72px" });
+    expect(getByTestId("beech-thinking")).toHaveAttribute("width", "176");
+    expect(getByTestId("beech-thinking")).toHaveAttribute("height", "144");
   });
   it("updates fresh palettes without rebuilding or losing leaves", () => {
     const setPalette = vi.spyOn(BeechScene.prototype, "setPalette");
     const initialize = vi.spyOn(context, "setTransform");
     const draw = vi.spyOn(BeechScene.prototype, "draw");
-    const { rerender } = render(<BeechThinking status="searching" palette={{ ...DEFAULT_BEECH_PALETTE }} />);
+    const { rerender } = render(<BeechThinking status="searching" size="md" palette={{ ...DEFAULT_BEECH_PALETTE }} />);
     const scenes = draw.mock.contexts as unknown as BeechScene[];
     const tree = scenes[0];
     act(() => advance(tree, 2000));
     const count = tree.leafCount;
     expect(count).toBeGreaterThan(0);
     const palette = { ...DEFAULT_BEECH_PALETTE, crown: "#abcdef" };
-    rerender(<BeechThinking status="searching" palette={palette} />);
+    rerender(<BeechThinking status="searching" size="md" palette={palette} />);
     expect(tree.leafCount).toBe(count);
     expect(scenes.every(instance => instance === tree)).toBe(true);
     expect(initialize).toHaveBeenCalledTimes(1);

@@ -1,12 +1,12 @@
 // 思考中のブナ。状態は呼び出し側の事実を受け取り、読み上げは既存の文に任せる。
 import { useEffect, useRef } from "react";
-import { BeechScene, DARK_BEECH_PALETTE, DEFAULT_BEECH_PALETTE } from "../lib/beech";
+import { BEECH_DETAILS, BeechScene, DARK_BEECH_PALETTE, DEFAULT_BEECH_PALETTE } from "../lib/beech";
 import type { BeechPalette, BeechStatus } from "../lib/beech";
 export type { BeechStatus } from "../lib/beech";
 
-export function BeechThinking({ status, size = "sm", reducedMotion, className, palette }: {
+export function BeechThinking({ status, size = "xs", reducedMotion, className, palette }: {
   status: BeechStatus;
-  size?: "md" | "sm";
+  size?: "xs" | "md";
   reducedMotion?: boolean;
   className?: string;
   palette?: BeechPalette;
@@ -18,7 +18,7 @@ export function BeechThinking({ status, size = "sm", reducedMotion, className, p
   const currentPalette = useRef(palette);
   currentPalette.current = palette;
   const repaint = useRef<(() => void) | null>(null);
-  const width = size === "sm" ? 84 : 100, height = size === "sm" ? 80 : 100;
+  const width = size === "xs" ? 40 : 88, height = size === "xs" ? 32 : 72;
   useEffect(() => {
     const element = canvas.current, ctx = element?.getContext("2d");
     if (!element || !ctx) return;
@@ -29,7 +29,7 @@ export function BeechThinking({ status, size = "sm", reducedMotion, className, p
     const theme = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : undefined;
     // 明示された配色を優先し、未指定なら OS のテーマに追従する。
     const resolvedPalette = () => currentPalette.current ?? (theme?.matches ? DARK_BEECH_PALETTE : DEFAULT_BEECH_PALETTE);
-    const tree = new BeechScene(ctx, width, height, resolvedPalette());
+    const tree = new BeechScene(ctx, width, height, resolvedPalette(), undefined, undefined, BEECH_DETAILS[size]);
     tree.setStatus(currentStatus.current);
     const mq = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : undefined;
     let frame: number | null = null, last: number | null = null, visible = true;
@@ -91,7 +91,7 @@ export function BeechThinking({ status, size = "sm", reducedMotion, className, p
       restart.current = null;
       repaint.current = null;
     };
-  }, [width, height, reducedMotion]);
+  }, [width, height, size, reducedMotion]);
   useEffect(() => {
     restart.current?.();
   }, [status]);
