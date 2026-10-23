@@ -17,7 +17,7 @@ describe("ToolTrace", () => {
   it.each(["ja", "en"] as const)("renders search running/done and presearch in %s", (lang) => {
     setCurrentLang(lang);
     const { rerender } = render(<ToolTrace entries={[running]} />);
-    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "🔍鳥海の情報を探しています：丸池様" : "🔍Looking through Chōkai's information: 丸池様");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "鳥海の情報を探しています：丸池様" : "Looking through Chōkai's information: 丸池様");
     expect(screen.getByTestId("tool-trace-entry")).toHaveAttribute("data-status", "running");
     rerender(<ToolTrace entries={[{ ...running, presearch: true }]} />);
     expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(lang === "ja" ? "場所が書かれていないので、候補の場所ごとに探しています：丸池様" : "No place was named, so I'm searching each likely place: 丸池様");
@@ -35,7 +35,7 @@ describe("ToolTrace", () => {
   it("checks source text and explains aliases without match counts", () => {
     const grep: ToolTraceEntry = { ...running, tool: "grep_knowledge", pattern: "滝ノ小屋" };
     const { rerender } = render(<ToolTrace entries={[grep]} />);
-    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("📖原文で確かめています：滝ノ小屋");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("原文で確かめています：滝ノ小屋");
     rerender(<ToolTrace entries={[{ ...grep, status: "done", result: { ...done.result!, total_matches: 7, expanded_from: { 入力: "滝ノ小屋", 展開: "滝の小屋" } } }]} />);
     expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("✓原文で確かめました：滝ノ小屋");
     expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("「滝ノ小屋」は別称なので「滝の小屋」で確かめました");
@@ -44,25 +44,25 @@ describe("ToolTrace", () => {
   it("renders compose, revise, and a count-free collapsed heading", () => {
     const compose: ToolTraceEntry = { id: "compose", tool: "_compose", label: "", status: "running" };
     const { rerender } = render(<ToolTrace entries={[compose]} />);
-    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("✍調べた内容をまとめています");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("調べた内容をまとめています");
     rerender(<ToolTrace entries={[{ ...compose, status: "done" }, { id: "revise", tool: "_revise", label: "", status: "done" }]} collapsed />);
     const trace = screen.getByTestId("chat-tool-trace");
     expect(trace.tagName).toBe("DETAILS");
     expect(trace).not.toHaveAttribute("open");
     expect(trace.querySelector("summary")?.textContent).toBe("どう調べたか");
-    // 言い直しの行は完了しても ✎ のまま（実機 2026-10-21：✓ になっていた）
+    // 言い直しは完了しても先頭の記号を付けない。
     const rows = screen.getAllByTestId("tool-trace-entry");
-    expect(rows[1]).toHaveTextContent("✎資料と突き合わせて言い直しました");
+    expect(rows[1]).toHaveTextContent("資料と突き合わせて言い直しました");
     expect(rows[1]).not.toHaveTextContent("✓");
     expect(trace).toHaveTextContent("✓調べた内容をまとめました");
-    expect(trace).toHaveTextContent("✎資料と突き合わせて言い直しました");
+    expect(trace).toHaveTextContent("資料と突き合わせて言い直しました");
     expect(screen.getAllByTestId("tool-trace-entry")).toHaveLength(2);
   });
   it.each(["ja", "en"] as const)("renders the reading row in %s", (lang) => {
     setCurrentLang(lang);
     const read: ToolTraceEntry = { id: "turn-read", tool: "_read", label: "", status: "running" };
     const { rerender } = render(<ToolTrace entries={[read]} />);
-    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "📝ご要望を読んでいます…" : "📝Reading your request…");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "ご要望を読んでいます…" : "Reading your request…");
     rerender(<ToolTrace entries={[{ ...read, status: "done" }]} collapsed />);
     expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "✓ご要望を読みました" : "✓Read your request");
     expect(screen.getByTestId("chat-tool-trace")).not.toHaveAttribute("open");
@@ -119,10 +119,11 @@ describe("plan decisions", () => {
     }));
     const entry: ToolTraceEntry = { id: "p", tool: "plan_day", label: "", status: "done", decisions };
     const { rerender } = render(<ToolTrace entries={[entry]} />);
-    const icons = ["🗓", "⚠", "👪", "♨", "🚫", "✓"];
+    const icons = Array(6).fill("・");
     screen.getAllByTestId("tool-trace-decision").forEach((row, i) => {
       expect(row).toHaveAttribute("data-key", decisions[i].key);
       expect(row.textContent).toBe(icons[i] + decisions[i].text);
+      expect(row.querySelector("[aria-hidden]")).toHaveTextContent("・");
       expect(screen.getByTestId("tool-trace-entry")).toContainElement(row);
     });
     expect(screen.getAllByTestId("tool-trace-decision")).toHaveLength(6);
@@ -168,5 +169,37 @@ describe("ToolTrace: 聞き返しのターン（実機の確認 2026-10-21）", 
     const rows = screen.getAllByTestId("tool-trace-entry");
     expect(rows[0]).toHaveTextContent("いつ行くかを聞きました");
     expect(rows[1]).toHaveTextContent("別の日を聞きました");
+  });
+});
+
+describe("ToolTrace の書面表示", () => {
+  it.each([false, true])("開閉どちらも上罫と小さな文字だけにする (collapsed=%s)", (collapsed) => {
+    render(<ToolTrace entries={[done]} collapsed={collapsed} />);
+    const trace = screen.getByTestId("chat-tool-trace");
+    expect(trace).toHaveClass("border-t", "border-border", "pt-2", "text-muted-foreground");
+    for (const name of ["bg-card", "rounded-lg", "border"]) expect(trace).not.toHaveClass(name);
+    expect(trace).toHaveStyle({ fontSize: "13px" });
+  });
+  it.each(["ja", "en"] as const)("完了印と進行中の末尾だけを表示する (%s)", (lang) => {
+    setCurrentLang(lang);
+    const tools = ["_read", "search_knowledge", "plan_day", "scope_note", "_compose", "grep_knowledge", "_revise", "future"];
+    const entries = tools.flatMap((tool) => (["running", "done"] as const).map((status) => ({ id: `${tool}-${status}`, tool, status, label: "調査中" })));
+    render(<ToolTrace entries={entries} />);
+    screen.getAllByTestId("tool-trace-entry").forEach((row, index) => {
+      const entry = entries[index];
+      const text = row.textContent!;
+      expect(text.replace(/^✓/, "")).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
+      if (entry.status === "running") {
+        expect(text).toMatch(/…$/);
+        expect(text).not.toMatch(/……|\.\.\.…/);
+        expect(row.querySelector("[aria-hidden]")?.textContent ?? "").toBe("");
+      } else if (entry.tool === "_revise") {
+        expect(row.querySelector("[aria-hidden]")?.textContent ?? "").toBe("");
+      } else expect(text).toMatch(/^✓/);
+    });
+  });
+  it.each(["調査中…", "Investigating..."])("既存の末尾記号を重ねない (%s)", (label) => {
+    render(<ToolTrace entries={[{ ...running, tool: "future", label }]} />);
+    expect(screen.getByTestId("tool-trace-entry").textContent).toBe(label);
   });
 });

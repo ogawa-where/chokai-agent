@@ -67,8 +67,8 @@ export function PlanItinerary({
             onClick={() => setNoticesOpen(true)}
           >
             {lang === "ja"
-              ? `⚠ 当日の注意 ${plan.day_checks.length} 件・入れなかった体験 ${plan.excluded.length} 件`
-              : `⚠ Day notices: ${plan.day_checks.length} · Excluded activities: ${plan.excluded.length}`}
+              ? `当日の注意 ${plan.day_checks.length} 件・入れなかった体験 ${plan.excluded.length} 件`
+              : `Day notices: ${plan.day_checks.length} · Excluded activities: ${plan.excluded.length}`}
           </button>
         )}
         <PlanNotes notes={plan.notes} />
