@@ -142,7 +142,7 @@ export function PlanItinerary({
                                 </span>
                               )}
                             </span>
-                            <span className="block text-sm text-muted-foreground">
+                            <span className="itinerary-range block text-sm text-muted-foreground">
                               {t("plan.range", { a: s.start, b: s.end })}
                             </span>
                             {s.reason && (
