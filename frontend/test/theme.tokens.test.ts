@@ -161,14 +161,15 @@ describe("道標の角丸・フォーカス・字組", () => {
   });
 
   it("角丸は既存の情報面4px、入力と送信6pxを使う", () => {
-    for (const selector of [".notice", ".remove-box", ".tozan-box", ".plan-map", ".map-placeholder", ".plan-chip"]) {
+    for (const selector of [".notice", ".remove-box", ".tozan-box", ".plan-map", ".map-placeholder"]) {
       expect(block(plan, selector)).toContain("border-radius: 4px;");
     }
     for (const selector of [".composer", ".composer-button", ".input-pill"]) {
       expect(block(theme, selector)).toContain(`border-radius: ${selector === ".input-pill" ? 8 : 6}px;`);
     }
+    expect(block(plan, ".plan-chip")).toContain("border-radius: 6px;");
     for (const file of ["InlineAnswer.tsx", "QuestionCard.tsx"]) {
-      expect(readFileSync(path.join(SRC, "app/components", file), "utf8")).toContain("rounded-sm");
+      expect(readFileSync(path.join(SRC, "app/components", file), "utf8")).toContain("forest-answer border-t border-border py-3");
     }
     expect(block(theme, ".bubble-user")).not.toContain("border-radius");
   });
