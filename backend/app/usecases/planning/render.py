@@ -832,12 +832,10 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
         constraints.append(tr("steep"))
     if not ctx.has_car:
         constraints.append(tr("no_car"))
-    inferred = any(getattr(state.conditions, k).status == "inferred"
-                   for k in type(state.conditions).model_fields)
     conditions = tr("conditions", party=ctx.party, youngest=t(f"youngest.{ctx.youngest}", lang),
                     car=t("val.car_yes" if ctx.has_car else "val.car_no", lang),
                     effort=t(f"effort.{ctx.effort}", lang),
-                    inferred=tr("inferred") if inferred else "", constraints="".join(constraints)).rstrip()
+                    constraints="".join(constraints)).rstrip()
 
     liked = _liked(ctx)
     area_line = tr("interests", tags=t("sep.list", lang).join(
@@ -877,8 +875,21 @@ def question(state: PlanState, res: AssembleResult, ctx: PlanContext, lang: str 
     """Ask one useful, previously unasked condition; persist its key in this conversation."""
     c = state.conditions
     mountain = state.interests.get("mountain")
+    # The children option confirms only the party size: leave age unanswered,
+    # then use the existing age question without assigning a guessed age.
+    party_options = []
+    for size, label_key, adults_only in (
+        (1, "solo", True), (2, "two", True), (3, "group", True), (3, "children", False),
+    ):
+        items = [{"key": "party_size", "value": size}]
+        if adults_only:
+            items.append({"key": "youngest", "value": "none"})
+        party_options.append((PlanAction(kind="set_conditions", items=items),
+                              t(f"question.party_{label_key}", lang)))
     candidates = [
-        ("youngest", c.youngest.status == "inferred",
+        ("party", c.party_size.status == "default" and c.youngest.status == "default", party_options),
+        ("youngest", c.youngest.status == "inferred" or (
+            c.youngest.status == "default" and c.party_size.status == "confirmed" and "party" in state.asked),
          [(v, t(f"youngest.{v}", lang)) for v in ("preschool", "elementary_low", "elementary_high", "junior_high_plus")]),
         ("has_car", c.has_car.status == "default",
          [(True, t("question.car_yes", lang)), (False, t("question.car_no", lang))]),
@@ -895,6 +906,7 @@ def question(state: PlanState, res: AssembleResult, ctx: PlanContext, lang: str 
         if needed and key not in state.asked and options:
             state.asked.append(key)
             return Question(key=key, text=t(f"question.{key}", lang), options=[
-                QuestionOption(label=label, action=PlanAction(kind="set_condition", key=key, value=value))
+                QuestionOption(label=label, action=(value if isinstance(value, PlanAction)
+                    else PlanAction(kind="set_condition", key=key, value=value)))
                 for value, label in options])
     return None

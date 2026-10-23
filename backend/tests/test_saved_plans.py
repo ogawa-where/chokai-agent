@@ -146,10 +146,14 @@ def test_undo_twice_goes_two_steps_back(client, repos, chat_plan):
     u1 = _ok(client, conv_id, UNDO)
     assert u1["plan"]["plan_state"] == s2.payload["plan_state"]
     u2 = _ok(client, conv_id, UNDO)
-    assert u2["plan"]["plan_state"] == s1.payload["plan_state"]
+    # §21.16: undo restores the plan but retains asked questions to never re-ask.
+    expected = {**s1.payload["plan_state"], "asked": ["party", "has_car"]}
+    assert u2["plan"]["plan_state"] == expected
     rows = _snaps(repos, conv_id)
     assert rows[-1].undo_of == u1["snapshot_id"]
-    assert rows[-1].state == s1.state
+    # 保存される状態も同じ：asked だけは和集合（§21.16）
+    assert {**rows[-1].state, "asked": None} == {**s1.state, "asked": None}
+    assert rows[-1].state["asked"] == ["party", "has_car"]
     # 最初より前には戻れない
     assert _post(client, conv_id, UNDO).status_code == 422
     assert len(_snaps(repos, conv_id)) == 5

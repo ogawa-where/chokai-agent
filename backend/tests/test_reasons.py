@@ -171,7 +171,7 @@ def test_once_per_plan_secondary_clauses_and_order_independence():
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('cond', ['wheelchair', 'has_75plus'])
-def test_inferred_accessibility_is_qualified_and_needs_data(lang, cond):
+def test_inferred_accessibility_has_hedged_reason_and_plain_labels_and_needs_data(lang, cond):
     st = state(DAY, **{cond: True})
     getattr(st.conditions, cond).status = 'inferred'
     ctx = PlanContext.build(D, st, NOW, fair(DAY))
@@ -179,12 +179,14 @@ def test_inferred_accessibility_is_qualified_and_needs_data(lang, cond):
     r = reason_for(Item(act=replace(base, raw={'accessibility': {'wheelchair': 'accessible'}}), start=2, span=1),
                    ctx, 'fair', lang=lang)
     assert r.codes == ['accessibility'] and ('よさそう' if lang == 'ja' else 'may suit') in r.text
-    assert ('推定' if lang == 'ja' else 'inferred') in r.fits[0].label
+    assert r.fits
+    assert all(word not in fit.label.lower()
+               for fit in r.fits for word in ('推定', 'inferred', 'estimated'))
     assert 'accessibility' not in reason_for(Item(act=replace(base, raw={}), start=2, span=1), ctx, 'fair', lang=lang).codes
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
-def test_effort_clause_is_qualified_when_inferred_and_skipped_on_baths(lang):
+def test_inferred_effort_has_hedged_reason_and_plain_labels_and_is_skipped_on_baths(lang):
     st = state(DAY, effort='easy')
     st.conditions.effort.status = 'inferred'
     ctx = PlanContext.build(D, st, NOW, fair(DAY))
@@ -192,7 +194,9 @@ def test_effort_clause_is_qualified_when_inferred_and_skipped_on_baths(lang):
                    indoor_outdoor='indoor', difficulty=1, raw={}, access_modes=())
     r = reason_for(Item(act=base, start=2, span=1), ctx, 'fair', lang=lang)
     assert r.codes == ['effort'] and ('よさそう' if lang == 'ja' else 'seems') in r.text
-    assert ('推定' if lang == 'ja' else 'inferred') in r.fits[0].label
+    assert r.fits
+    assert all(word not in fit.label.lower()
+               for fit in r.fits for word in ('推定', 'inferred', 'estimated'))
     for bath in (replace(base, primary_tag='onsen'), replace(base, category='rest')):
         assert 'effort' not in reason_for(Item(act=bath, start=2, span=1), ctx, 'fair', lang=lang).codes
     st.conditions.effort.status = 'confirmed'
@@ -244,14 +248,16 @@ def test_rain_plan_keeps_preference_main_clause():
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
-def test_inferred_party_uses_qualified_words(lang):
+def test_inferred_party_has_hedged_reason_and_plain_labels(lang):
     st = state(DAY, youngest='preschool')
     st.conditions.youngest.status = 'inferred'
     ctx = PlanContext.build(D, st, NOW, fair(DAY))
     a = replace(D.activities['ACT-0214'], season_tags=(), difficulty=1, indoor_outdoor='indoor')
     r = reason_for(Item(act=a, start=2, span=1), ctx, 'fair', lang=lang)
     assert ('ようなので' if lang == 'ja' else 'seem') in r.text
-    assert ('推定' if lang == 'ja' else 'inferred') in r.fits[0].label
+    assert r.fits
+    assert all(word not in fit.label.lower()
+               for fit in r.fits for word in ('推定', 'inferred', 'estimated'))
     assert 'rain' not in render(lang, mode='rain', weather=2, difficulty=1,
                                 band=3, indoor_outdoor='outdoor').codes
     assert 'rain' not in render(lang, mode='rain', weather=2, difficulty=1,
