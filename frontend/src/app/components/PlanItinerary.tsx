@@ -1,4 +1,4 @@
-// 森と湧水：全行の左帯を時間帯で色分けし、画像の角丸は6pxに揃える。
+// 行程の文字はゴシックで揃え、時刻の桁を揃える。
 import { activityImage, useImageManifest } from "../lib/images";
 import { useState } from "react";
 import { useLang } from "../lib/i18n";
@@ -47,7 +47,7 @@ export function PlanItinerary({
     <>
       <div className="flex flex-col gap-2">
         {showHeading && (
-          <h3 className="font-[family-name:var(--font-serif)]">
+          <h3 className="font-bold font-sans">
             {dateLabel(plan) ?? t("plan.title")} {plan.area?.name}
           </h3>
         )}
@@ -140,7 +140,7 @@ export function PlanItinerary({
                               </span>
                             )}
                           </span>
-                          <span className="block ml-9 text-xs text-muted-foreground">
+                          <span className="block ml-9 text-sm text-muted-foreground">
                             {t("plan.range", { a: s.start, b: s.end })}
                           </span>
                           {s.reason && (
@@ -195,7 +195,7 @@ function PlanNotes({ notes }: { notes: string[] }) {
   if (rest.length === 0) return null;
   return (
     <ul
-      className="flex flex-col gap-0.5 text-xs text-muted-foreground"
+      className="flex flex-col gap-0.5 text-sm text-muted-foreground"
       data-testid="plan-notes"
     >
       {rest.map((n) => (

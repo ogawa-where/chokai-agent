@@ -80,19 +80,19 @@ export function OnboardingScreen({
                     ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
                     : "border-border bg-card text-foreground")
                 }
-                style={{ fontSize: "15px", minHeight: "44px" }}
+                style={{ fontSize: "16px", minHeight: "44px" }}
               >
                 {interestLabel(tag, lang)}
               </button>
             );
           })}
         </div>
-        <p className="text-muted-foreground" style={{ fontSize: "13px" }}>
+        <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
           {t("onboarding.count")}
           <span data-testid="selected-count">{selected.size}</span>
         </p>
         {error && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "13px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
             {error}
           </p>
         )}
@@ -101,7 +101,7 @@ export function OnboardingScreen({
           onClick={() => void submit()}
           disabled={pending || selected.size === 0}
           className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          style={{ fontSize: "15px" }}
+          style={{ fontSize: "16px" }}
         >
           {t("onboarding.start")}
         </button>
@@ -110,7 +110,7 @@ export function OnboardingScreen({
           onClick={onDone}
           disabled={pending}
           className="self-center text-muted-foreground underline disabled:opacity-60"
-          style={{ fontSize: "13px", minHeight: "44px" }}
+          style={{ fontSize: "14px", minHeight: "44px" }}
         >
           {t("onboarding.later")}
         </button>

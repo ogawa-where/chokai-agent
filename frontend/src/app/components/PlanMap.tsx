@@ -50,7 +50,7 @@ interface PlanMapProps {
 }
 
 const routeStyle = () => ({
-  color: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4F7355",
+  color: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#2F6A4A",
   weight: 5,
   opacity: 0.85,
   interactive: false,
@@ -292,7 +292,7 @@ export default function PlanMap({
     // 設計書 2026-10-20 §5：取れない区間だけ点線で補い、順路を途切れさせない。
     const stops = origin ? [{ no: 0, ...origin }, ...ordered] : ordered;
     const style = {
-      color: "#3B4A37",
+      color: "#3D3D3D",
       weight: 2,
       opacity: 0.7,
       dashArray: "6 6",

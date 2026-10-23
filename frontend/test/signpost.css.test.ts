@@ -31,7 +31,7 @@ it("時間軸は全高の1px線と8px目盛りで、内側16pxに収まる", () 
 
 it("枠番号は28px幅の明朝数字で、地図のピンは塗り丸を保つ", () => {
   const number = rule(plan, ".slot-no");
-  for (const value of ["width: 28px", "font-family: var(--font-serif)", "font-size: 18px", "font-variant-numeric: tabular-nums", "color: var(--foreground)"])
+  for (const value of ["width: 28px", "font-family: var(--font-sans)", "font-size: 18px", "font-variant-numeric: tabular-nums", "color: var(--foreground)"])
     expect(number).toContain(value);
   expect(number).not.toMatch(/background|border/);
   expect(rule(plan, ".slot-no.is-muted")).toContain("color: var(--muted-foreground)");
@@ -71,7 +71,7 @@ it("明暗とも自由時間の注記は箱なしの小さな補助文字と細�
     rule(read("styles/theme.css"), ".dark .free-note"),
   ]) {
     for (const value of [
-      "background: transparent", "border: none", "padding: 0;", "font-size: 11px",
+      "background: transparent", "border: none", "padding: 0;", "font-size: 14px",
       "color: var(--muted-foreground)", "text-decoration: underline",
       "text-decoration-thickness: 1px", "text-decoration-color: var(--border)",
       "text-underline-offset: 3px",
@@ -91,7 +91,7 @@ it("行程の題は語のまとまりで折り返し、既存のtext-wrapを保�
 
 it("要約番号は明朝の等幅数字で、丸・面・枠を付けない", () => {
   const number = rule(plan, ".summary-no");
-  for (const value of ["font-family: var(--font-serif)", "font-variant-numeric: tabular-nums", "color: var(--foreground)", "min-width: 1em", "display: inline-block", "margin-right: 4px"])
+  for (const value of ["font-family: var(--font-sans)", "font-variant-numeric: tabular-nums", "color: var(--foreground)", "min-width: 1em", "display: inline-block", "margin-right: 4px"])
     expect(number).toContain(value);
   expect(number).not.toMatch(/background|border|radius/);
 });

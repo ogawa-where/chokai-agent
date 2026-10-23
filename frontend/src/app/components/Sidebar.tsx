@@ -60,20 +60,20 @@ export function Sidebar({
   const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-sm disabled:opacity-50 hover:bg-background";
   return (
     <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden border-r border-border bg-[var(--surface-soft)] p-3 text-foreground">
-      <p className="mb-5 text-sm font-[family-name:var(--font-serif)]">{t("app.name_short")}</p>
+      <p className="mb-5 text-sm font-bold font-sans">{t("app.name_short")}</p>
       <button type="button" data-testid="sidebar-new" disabled={busy} onClick={onNew} className={`${rowClass} sidebar-new`}>{t("side.new")}</button>
       {failed && <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>}
-      <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-medium font-[family-name:var(--font-sans)]">{t("side.saved")}</h2>
-      {loaded && !failed && saved.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.saved_empty")}</p>}
+      <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.saved")}</h2>
+      {loaded && !failed && saved.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.saved_empty")}</p>}
       {saved.map((item) => <button type="button" key={item.id} data-testid="sidebar-saved-row" disabled={busy} onClick={() => onOpenSaved(item.id)} className={rowClass}>
         <span className="block truncate">{savedTitle(item)}</span>
-        <span className="block truncate text-xs text-muted-foreground">{item.slots_summary.join(" → ")}</span>
+        <span className="block truncate text-sm text-muted-foreground">{item.slots_summary.join(" → ")}</span>
       </button>)}
-      <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-medium font-[family-name:var(--font-sans)]">{t("side.past")}</h2>
-      {loaded && !failed && conversations.length === 0 && <p className="p-3 text-xs text-muted-foreground">{t("side.past_empty")}</p>}
-      {conversations.map((item) => <button type="button" key={item.id} data-testid="sidebar-conv-row" aria-current={item.id === currentId ? "true" : undefined} disabled={busy} onClick={() => onOpenConversation(item.id)} className={`${rowClass} ${item.id === currentId ? "sidebar-current font-medium" : ""}`}>
+      <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.past")}</h2>
+      {loaded && !failed && conversations.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.past_empty")}</p>}
+      {conversations.map((item) => <button type="button" key={item.id} data-testid="sidebar-conv-row" aria-current={item.id === currentId ? "true" : undefined} disabled={busy} onClick={() => onOpenConversation(item.id)} className={`${rowClass} ${item.id === currentId ? "sidebar-current font-bold" : ""}`}>
         <span className="flex min-w-0"><span className="truncate">{item.title}</span>{item.title.length >= 30 && <span aria-hidden="true" className="shrink-0">…</span>}</span>
-        <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{relativeDate(item.last_at)}{item.has_plan && <span className="rounded-[4px] border border-border bg-card px-1">{t("side.has_plan")}</span>}</span>
+        <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{relativeDate(item.last_at)}{item.has_plan && <span className="rounded-[4px] border border-border bg-card px-1">{t("side.has_plan")}</span>}</span>
       </button>)}
     </nav>
   );

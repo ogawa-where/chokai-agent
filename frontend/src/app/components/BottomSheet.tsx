@@ -13,7 +13,7 @@ export function BottomSheet({
 }: {
   open: boolean;
   title: string;
-  /** 題が地名（体験の名前）のときだけ明朝にする（計画18：明朝は地名と日付だけ）。 */
+  /** 題が地名（体験の名前）のときの表示クラス。 */
   placeTitle?: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -95,7 +95,7 @@ export function BottomSheet({
       >
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
         <div className="mb-3 flex items-center justify-between">
-          <h2 id={id} className={`font-semibold balanced-text${placeTitle ? " sheet-title-place" : ""}`}>
+          <h2 id={id} className={`font-bold balanced-text${placeTitle ? " sheet-title-place" : ""}`}>
             {title}
           </h2>
           <button

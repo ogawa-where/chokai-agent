@@ -1,6 +1,6 @@
 /**
  * プランのパネル・カード・地図（docs/21 §8、18編 §4）。
- * 森と湧水：面と罫・時間軸で区別し、影を使わない。注意の3段階だけ色を持つ
+ * 案内所の行程表：面と罫・時間軸で区別し、影を使わない。注意の3段階だけ色を持つ
  * （中止＝赤／注意＝琥珀／確認＝灰。文字色は AA を満たす濃さにする）。
  */
 
@@ -11,7 +11,7 @@
   border: 1px solid var(--primary);
   border-radius: 4px;
   color: var(--foreground);
-  font: 600 12px/1.4 var(--font-sans);
+  font: 700 14px/1.4 var(--font-sans);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   box-shadow: none;
@@ -65,16 +65,16 @@
   }
 
   .plan-title {
-    font-family: var(--font-serif);
+    font-family: var(--font-sans);
     font-size: 16px;
-    font-weight: 500;
+    font-weight: 700;
     letter-spacing: 0;
     color: var(--foreground);
     line-height: 1.4;
   }
 
   .plan-section-label {
-    font-size: 11px;
+    font-size: 14px;
     color: var(--muted-foreground);
     margin-bottom: 6px;
     letter-spacing: 0.02em;
@@ -112,8 +112,8 @@
   }
   .slot-heading {
     font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--muted-foreground);
     margin-bottom: 6px;
@@ -122,12 +122,12 @@
   /* チップ（直し方・日付・外す理由） */
   .plan-chip {
     min-height: 40px;
-    border: 1px solid var(--border);
-    background: var(--card);
+    border: 1px solid var(--input-border);
+    background: var(--input-background);
     color: var(--foreground);
     border-radius: 4px;
     padding: 6px 14px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
     line-height: 1.5;
     transition: background 0.15s ease, border-color 0.15s ease;
@@ -140,7 +140,7 @@
   }
   .plan-chip.is-small {
     padding: 4px 12px;
-    font-size: 12px;
+    font-size: 14px;
   }
   .plan-chip.is-ghost {
     background: transparent;
@@ -169,15 +169,15 @@
     text-wrap: pretty;
     text-wrap: balance;
     font-family: var(--font-sans);
-    font-size: 15px;
-    font-weight: 500;
+    font-size: 16px;
+    font-weight: 700;
     letter-spacing: 0;
     line-height: 1.5;
     color: var(--foreground);
   }
-  /* 要約の番号も枠なしの明朝にする。 */
+  /* 要約の番号も枠なしのゴシックにする。 */
   .summary-no {
-    font-family: var(--font-serif);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
     color: var(--foreground);
     min-width: 1em;
@@ -192,9 +192,9 @@
     flex-shrink: 0;
     width: 28px;
     height: 28px;
-    font-family: var(--font-serif);
+    font-family: var(--font-sans);
     font-size: 18px;
-    font-weight: 500;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--foreground);
   }
@@ -226,8 +226,8 @@
   .level-tag {
     display: inline-block;
     flex-shrink: 0;
-    font-size: 11px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 700;
     line-height: 1.6;
     border-radius: 4px;
     padding: 0 6px;
@@ -254,12 +254,12 @@
   .plan-why summary,
   .plan-fold summary {
     cursor: pointer;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted-foreground);
     width: fit-content;
   }
   .plan-why p {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--body);
     margin-top: 2px;
@@ -296,8 +296,8 @@
     color: var(--primary);
     border-radius: 8px;
     padding: 4px 12px;
-    font-size: 12px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 700;
     line-height: 1.5;
   }
   .plan-action:hover:not(:disabled) {
@@ -374,7 +374,7 @@
   .plan-tab[aria-selected="true"] {
     background: var(--surface-cream-strong);
     color: var(--foreground);
-    font-weight: 500;
+    font-weight: 700;
   }
 
   .summary-card {
@@ -400,11 +400,11 @@
     border-radius: 4px;
     background: var(--surface-soft);
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: 14px;
   }
   .map-caption {
     margin-top: 6px;
-    font-size: 11px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--muted-foreground);
   }
@@ -425,13 +425,13 @@
     background: var(--primary);
     color: var(--primary-foreground);
     border: 2px solid var(--background);
-    font: 600 13px/1 var(--font-sans);
+    font: 700 14px/1 var(--font-sans);
   }
   .plan-pin.is-active span {
     background: var(--primary-active);
   }
   .plan-map .leaflet-control-attribution {
-    font-size: 10px;
+    font-size: 14px;
   }
 
   /* ルート検索（spec 2026-10-17 §6.3）: 地図の上のボタン群・道なりの線のラベル・出発点のピン */
@@ -441,10 +441,10 @@
   .route-controls-label {
     display: block;
     margin-bottom: 4px;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted-foreground);
   }
-  /* スマホの幅（390px）で3つが1行に収まるように（アイコンなし・13px）。狭ければ折り返す */
+  /* スマホの幅（390px）で3つが1行に収まるように（補助文字14px）。狭ければ折り返す */
   .route-buttons {
     display: flex;
     flex-wrap: wrap;
@@ -458,16 +458,16 @@
     min-width: 44px;
     padding: 0 10px;
     border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--card);
+    border: 1px solid var(--input-border);
+    background: var(--input-background);
     color: var(--foreground);
-    font-size: 13px;
+    font-size: 14px;
     white-space: nowrap;
   }
   .route-button[aria-pressed="true"] {
     background: var(--surface-cream-strong);
     border-color: var(--primary);
-    font-weight: 500;
+    font-weight: 700;
   }
   .route-button:disabled {
     opacity: 0.6;
@@ -479,25 +479,25 @@
     min-width: 0;
     padding: 0 8px;
     border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--card);
+    border: 1px solid var(--input-border);
+    background: var(--input-background);
     color: var(--foreground);
     font-size: 14px;
   }
   .route-line {
     margin-top: 6px;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
   }
   .route-hint {
     color: var(--foreground);
-    font-weight: 500;
+    font-weight: 700;
   }
   .route-notes {
     margin-top: 6px;
     display: flex;
     flex-direction: column;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--muted-foreground);
   }
@@ -526,7 +526,7 @@
     background: transparent;
     border: none;
     padding: 0;
-    font-size: 11px;
+    font-size: 14px;
     color: var(--muted-foreground);
     text-decoration: underline;
     text-decoration-thickness: 1px;
@@ -572,7 +572,7 @@
   }
 }
 
-/* 森と湧水：ユーティリティより優先し、共有フォームも同じ面と形に揃える。 */
+/* 案内所の行程表：ユーティリティより優先し、共有フォームも同じ面と形に揃える。 */
 [data-testid="sidebar"] .sidebar-new,
 [data-testid="sidebar"] .sidebar-new:hover {
   background: var(--primary);
@@ -609,12 +609,12 @@
 }
 :is(.forest-sheet, .forest-answer) :is(input, select, textarea) {
   border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--card);
+  border: 1px solid var(--input-border);
+  background: var(--input-background);
 }
 .back-button,
 .icon-button { border-radius: 8px; }
-[data-testid="saved-row"] .plan-title { font-family: var(--font-serif); }
+[data-testid="saved-row"] .plan-title { font-family: var(--font-sans); }
 /* 稜線を見出しの直下に小さく添える。 */
 .empty-ridge {
   display: block;
@@ -634,7 +634,7 @@
   background: transparent;
   color: var(--foreground);
   text-align: left;
-  font-size: 15px;
+  font-size: 16px;
 }
 .starter + .starter { border-top: 1px solid var(--border); }
 .starter:hover,
@@ -654,7 +654,7 @@
   [data-testid="sidebar"] .sidebar-new {
     height: 44px;
     padding-block: 0;
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 
@@ -723,7 +723,7 @@
   [data-testid="chat-scroll-bottom"] { bottom: calc(100% + 8px); }
   [data-testid="chat-screen"] h1 { font-size: 20px !important; }
   .empty-greeting .empty-guidance {
-    font-size: 13px !important;
+    font-size: 14px !important;
     margin-top: 4px;
   }
   [data-testid="chat-scroll-container"] { padding-top: 56px; }
@@ -741,7 +741,7 @@
 
 /* 段落はゆったり、行程や記録の詰めた行は保つ。base 層に置き、leading-* のユーティリティが勝つようにする。 */
 @layer base {
-  p { line-height: 1.8; }
+  p { line-height: 1.75; }
   .slot-card p,
   .itinerary-row p,
   .summary-card p,
@@ -754,8 +754,8 @@
 .forest-sheet h2,
 .forest-sheet h3,
 .forest-sheet h4 { font-family: var(--font-sans); }
-/* シートの題が体験の名前（地名）のときは明朝のまま。 */
-.forest-sheet h2.sheet-title-place { font-family: var(--font-serif); }
+/* 体験名の題もゴシックに揃える。 */
+.forest-sheet h2.sheet-title-place { font-family: var(--font-sans); }
 
 /* 時刻の桁を揃える。 */
 .itinerary-timeline,
@@ -765,3 +765,8 @@
 .route-line,
 [data-testid="chat-tool-trace"],
 input[type="time"] { font-variant-numeric: tabular-nums; }
+
+/* 数字の桁と狭い画面の折り返し。 */
+body { font-variant-numeric: tabular-nums; }
+.chat-state { flex-wrap: wrap; }
+.plan-title, .summary-card, .chat-state { overflow-wrap: anywhere; }

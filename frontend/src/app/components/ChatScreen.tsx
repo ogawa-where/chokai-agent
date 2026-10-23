@@ -1,4 +1,4 @@
-// 森と湧水：ヘッダ・状態・入力を罫と面で区別し、送信だけ苔色で塗る。
+// ヘッダ・状態・入力を罫と面で区別し、送信は緑で示す。
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
@@ -878,7 +878,7 @@ export function ChatScreen({
           aria-label={t("chat.placeholder")}
           data-testid="chat-input"
           className="composer-input disabled:opacity-60"
-          style={{ fontSize: "15px", lineHeight: 1.6 }}
+          style={{ fontSize: "16px", lineHeight: 1.6 }}
         />
         <div className="flex items-center gap-2 pt-1.5">
           <span className="flex-1" />
@@ -1027,7 +1027,7 @@ export function ChatScreen({
           <p
             role="status"
             className="flex items-center gap-2 text-muted-foreground"
-            style={{ fontSize: "12px" }}
+            style={{ fontSize: "14px" }}
             data-testid="chat-plan-busy"
           >
             <ThinkingDots />
@@ -1076,7 +1076,7 @@ export function ChatScreen({
           />
         )}
         {planner.error && !showPanel && !overlayOpen && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "12px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
             {planner.error}
           </p>
         )}
@@ -1141,7 +1141,7 @@ export function ChatScreen({
       >
         <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background border-b border-border">
           {desktop ? <span className="w-11 shrink-0" aria-hidden="true" /> : <button ref={menuRef} type="button" data-testid="sidebar-menu" aria-label={t("side.menu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} className="shrink-0 min-h-[44px] min-w-[44px] text-xl">≡</button>}
-          <span className="flex-1 min-w-0 truncate text-foreground text-center font-[family-name:var(--font-serif)]" style={{ fontSize: "14px" }}>
+          <span className="flex-1 min-w-0 whitespace-normal text-foreground text-center font-bold font-sans" style={{ fontSize: "16px" }}>
             {desktop ? conversationTitle || t("app.name_short") : t("app.name_short")}
           </span>
           <div
@@ -1217,7 +1217,7 @@ export function ChatScreen({
                           data-testid="chat-plan-note"
                           className="self-center text-center text-muted-foreground px-3"
                           style={{
-                            fontSize: "12px",
+                            fontSize: "14px",
                             lineHeight: 1.6,
                             // 上は固定ヘッダー、下は重なる入力欄と「↓」のボタン（入力欄の上 48px・高さ 40px）のぶん手前で止める。
                             scrollMarginTop: `${TOP_OFFSET}px`,
@@ -1234,8 +1234,8 @@ export function ChatScreen({
                             m.role === "user" ? "bubble-user" : "bubble-assistant"
                           }
                           style={{
-                            fontSize: "15px",
-                            lineHeight: 1.7,
+                            fontSize: "16px",
+                            lineHeight: 1.75,
                             scrollMarginTop: `${TOP_OFFSET}px`,
                           }}
                         >
@@ -1252,7 +1252,7 @@ export function ChatScreen({
                         <p
                           data-testid="chat-budget-note"
                           className="text-muted-foreground"
-                          style={{ fontSize: "12px" }}
+                          style={{ fontSize: "14px" }}
                         >
                           {t("chat.budget")}
                         </p>
@@ -1267,7 +1267,7 @@ export function ChatScreen({
                   {pending && streamingText !== null && !(planThisTurn && withoutAsk(streamingText) === "") && (
                     <div
                       className="bubble-assistant"
-                      style={{ fontSize: "15px", lineHeight: 1.7 }}
+                      style={{ fontSize: "16px", lineHeight: 1.75 }}
                       data-testid="chat-streaming"
                     >
                       <AssistantAnswer>{planThisTurn ? withoutAsk(streamingText) : streamingText}</AssistantAnswer>
@@ -1289,13 +1289,13 @@ export function ChatScreen({
                     </div>
                   )}
                   {loadState === "failed" && !empty && loadFailedBlock}
-                  {cancelNote && <p role="status" className="text-muted-foreground text-xs">{t("chat.cancel_failed")}</p>}
+                  {cancelNote && <p role="status" className="text-muted-foreground text-sm">{t("chat.cancel_failed")}</p>}
                   {langNote && (
                     <p
                       data-testid="chat-lang-note"
                       role="status"
                       className="self-center text-center text-muted-foreground px-3"
-                      style={{ fontSize: "12px", lineHeight: 1.6 }}
+                      style={{ fontSize: "14px", lineHeight: 1.6 }}
                     >
                       {t(langNote === "en" ? "lang.note.en" : "lang.note.ja")}
                     </p>
@@ -1339,16 +1339,16 @@ export function ChatScreen({
                 {started && (
                   <p
                     className="chat-disclaimer text-muted-foreground text-center pb-1.5"
-                    style={{ fontSize: "11px" }}
+                    style={{ fontSize: "14px" }}
                   >
                     {t("chat.disclaimer")}
                   </p>
                 )}
                 {planReady && (
-                  <div data-testid="chat-state" className="chat-state flex items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
+                  <div data-testid="chat-state" className="chat-state flex flex-wrap items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "14px" }}>
                     <span className="min-w-0 flex-1 inline-flex items-center gap-1"><span aria-hidden="true" className="chat-state-dot" />{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
                     {askOnly && (
-                      <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline text-xs"
+                      <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline text-sm"
                         onClick={() => setAskOnly(false)}>{t("chat.cancel")}</button>
                     )}
                   </div>
@@ -1433,7 +1433,7 @@ function UserMenu({
         ref={toggleRef}
         type="button"
         className="min-h-[44px] px-2 font-[family-name:var(--font-sans)] text-muted-foreground tracking-[0.04em] rounded-[8px] hover:outline hover:outline-1 hover:outline-border "
-        style={{ fontSize: "12px" }}
+        style={{ fontSize: "14px" }}
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -1450,10 +1450,10 @@ function UserMenu({
           data-testid="chat-user-menu-panel"
         >
           <div className="flex flex-col gap-0.5 text-muted-foreground" data-testid="chat-user">
-            <span className="truncate text-foreground" style={{ fontSize: "14px" }}>
+            <span className="whitespace-normal text-foreground" style={{ fontSize: "14px" }}>
               {user.display_name}
             </span>
-            <span style={{ fontSize: "12px" }}>
+            <span style={{ fontSize: "14px" }}>
               {t("chat.login_id")} <span className="font-mono">{user.login_id}</span>
             </span>
           </div>
@@ -1492,7 +1492,7 @@ function UserMenu({
                       ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
                       : "border-border bg-card text-foreground")
                   }
-                  style={{ fontSize: "13px", minHeight: "44px" }}
+                  style={{ fontSize: "14px", minHeight: "44px" }}
                 >
                   {l.toUpperCase()}
                 </button>
@@ -1500,7 +1500,7 @@ function UserMenu({
             ))}
           </div>
           {langFailed && (
-            <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "12px" }}>
+            <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "14px" }}>
               {t("chat.lang_failed")}
             </p>
           )}
@@ -1512,7 +1512,7 @@ function UserMenu({
                 onLogout();
               }}
               className="mt-2 min-h-[44px] w-full rounded-lg border border-border text-foreground"
-              style={{ fontSize: "13px" }}
+              style={{ fontSize: "14px" }}
             >
               {t("chat.logout")}
             </button>

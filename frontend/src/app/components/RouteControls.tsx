@@ -71,7 +71,7 @@ export function RouteControls({ route }: { route: RouteSearch }) {
       {route.stationId && route.origins && (
         <div className="route-station mt-1.5 flex flex-wrap items-center gap-2">
           <label className="flex min-w-0 flex-1 items-center gap-2 max-[400px]:basis-full">
-            <span className="text-muted-foreground" style={{ fontSize: "12px" }}>
+            <span className="text-muted-foreground" style={{ fontSize: "14px" }}>
               {t("route.origin")}
             </span>
             <select

@@ -98,13 +98,13 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (s
   });
 
   it("主色は補助文字と区別でき、輪郭は背景に対して 3:1 以上", () => {
-    expect(t["--primary"]).toBe("#93BB97");
-    expect(t["--primary-active"]).toBe("#AFD0B2");
-    expect(t["--primary-foreground"]).toBe("#1B1F1A");
-    expect(t["--muted-foreground"]).toBe("#AEB5A8");
+    expect(t["--primary"]).toBe("#8CC3A0");
+    expect(t["--primary-active"]).toBe("#A6D3B6");
+    expect(t["--primary-foreground"]).toBe("#1F201F");
+    expect(t["--muted-foreground"]).toBe("#ADADA8");
     expect(t["--ring"]).toBe(t["--primary"]);
     expect(t["--success"]).toBe(t["--primary"]);
-    expect(t["--border"]).toBe("#5B6457");
+    expect(t["--border"]).toBe("#3E3F3D");
     // 指定の装飾罫線は 2.71:1。操作のフォーカス輪郭は ring で検証。
     expect(contrast(t["--ring"], t["--background"])).toBeGreaterThanOrEqual(3);
   });
@@ -123,6 +123,6 @@ it("ダークテーマのトークンが両ファイルで一致する", () => {
   const os = tokens(DARK_CSS, /:root\s*\{([\s\S]*?)\n {2}\}/);
   const manual = tokens(path.join(SRC, "styles/theme.css"), /\.dark\s*\{([\s\S]*?)\n\}/);
   expect(os).toEqual(manual);
-  expect(os["--route-label-overlay"]).toBe("rgba(27, 31, 26, 0.9)");
-  expect(os["--notice-check-overlay"]).toBe("rgba(38, 43, 37, 0.7)");
+  expect(os["--route-label-overlay"]).toBe("rgba(31, 32, 31, 0.9)");
+  expect(os["--notice-check-overlay"]).toBe("rgba(43, 44, 43, 0.7)");
 });

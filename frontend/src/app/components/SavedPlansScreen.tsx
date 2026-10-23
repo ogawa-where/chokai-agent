@@ -1,4 +1,4 @@
-// 登録した題名は明朝、操作は8pxの角丸と苔色の罫で揃える。
+// 登録した題名はゴシック、操作は角丸と輪郭で示す。
 // マイプラン（/my-plans。spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1）。
 //
 // 登録したプランの一覧（サーバの並び＝登録の新しい順）。1行は題（日付・地域）・登録日時・
@@ -266,7 +266,7 @@ function SavedRow({
         onClick={onOpen}
         data-testid="saved-open"
       >
-        <h2 className="plan-title" style={{ fontSize: "15px" }}>
+        <h2 className="plan-title" style={{ fontSize: "16px" }}>
           {row.title}
         </h2>
         <ul className="mt-1.5 flex flex-col gap-0.5">
@@ -274,27 +274,27 @@ function SavedRow({
             <li
               key={line}
               className="text-body"
-              style={{ fontSize: "13px" }}
+              style={{ fontSize: "14px" }}
               data-testid="saved-slot-line"
             >
               {line}
             </li>
           ))}
         </ul>
-        <p className="mt-1.5 text-muted-foreground" style={{ fontSize: "12px" }}>
+        <p className="mt-1.5 text-muted-foreground" style={{ fontSize: "14px" }}>
           {t("saved.at", { at: savedAtLabel(row.saved_at) })}
         </p>
       </button>
       <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
         {confirming ? (
           <>
-            <span className="basis-full text-right text-body" style={{ fontSize: "13px" }}>
+            <span className="basis-full text-right text-body" style={{ fontSize: "14px" }}>
               {t("saved.confirm")}
             </span>
             <button
               type="button"
               className="rounded-lg px-4 text-primary"
-              style={{ fontSize: "13px", minHeight: "44px" }}
+              style={{ fontSize: "14px", minHeight: "44px" }}
               onClick={() => setConfirming(false)}
               disabled={busy}
             >
@@ -303,7 +303,7 @@ function SavedRow({
             <button
               type="button"
               className="rounded-lg border border-destructive bg-card px-4 text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground"
-              style={{ fontSize: "13px", minHeight: "44px" }}
+              style={{ fontSize: "14px", minHeight: "44px" }}
               onClick={doDelete}
               disabled={busy}
               aria-busy={busy}
@@ -315,7 +315,7 @@ function SavedRow({
           <button
             type="button"
             className="rounded-lg px-4 text-muted-foreground underline"
-            style={{ fontSize: "13px", minHeight: "44px" }}
+            style={{ fontSize: "14px", minHeight: "44px" }}
             onClick={() => setConfirming(true)}
           >
             {t("saved.delete")}
@@ -323,7 +323,7 @@ function SavedRow({
         )}
       </div>
       {error && (
-        <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "12px" }}>
+        <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "14px" }}>
           {error}
         </p>
       )}
@@ -396,7 +396,7 @@ function SavedDetailView({
           {t(backToChat ? "saved.back_to_chat" : "saved.back_to_list")}
         </button>
         <span className="flex-1" />
-        <span className="pr-3 text-muted-foreground" style={{ fontSize: "13px" }}>
+        <span className="pr-3 text-muted-foreground" style={{ fontSize: "14px" }}>
           {t("saved.detail")}
         </span>
       </header>

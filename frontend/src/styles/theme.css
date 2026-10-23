@@ -1,9 +1,6 @@
 @custom-variant dark (&:is(.dark *));
 
-/**
- * 「紙と苔」のデザイントークン（計画17 設計書 §3・§4）。
- * 暖かな紙の地と苔色。山吹は装飾用と文字用を分け、文字の AA を保つ。
- */
+/* 中立の地と読みやすい文字色。 */
 :root {
   --notice-check-overlay: rgba(255, 255, 255, 0.7);
   --route-label-overlay: rgba(255, 255, 255, 0.92);
@@ -16,75 +13,74 @@
   --level-caution-line: #C99A3B;
   --level-caution-tag-bg: #f6e2c2;
   --level-caution-ink: #6f4310;
-  --level-check-bg: #EAE9DF;
-  --level-check-line: #DEDDD0;
-  --level-check-tag-bg: #DEDDD0;
-  --level-check-ink: #3E443B;
+  --level-check-bg: #EEEEEB;
+  --level-check-line: #DADAD6;
+  --level-check-tag-bg: #E4E4E0;
+  --level-check-ink: #3D3D3D;
   --font-size: 16px;
 
-  /* --- Surface（森の明色面の3段階＋濃色） --- */
-  --background: #F4F3EC; /* canvas: 既定の地 */
-  --surface-soft: #EAE9DF; /* surface-soft: 帯・区切り */
-  --card: #FCFBF7; /* surface-card: コンテンツカード */
-  --surface-cream-strong: #DEDDD0; /* surface-cream-strong: 選択タブ等 */
-  --surface-dark: #1B1F1A; /* surface-dark: 濃色面 */
-  --surface-dark-elevated: #262B25; /* surface-dark-elevated */
-  --surface-dark-soft: #21261F; /* surface-dark-soft */
-  --popover: #FCFBF7;
-  --user-bubble: #ECEBE1; /* ユーザー発話の淡色バブル（1.3） */
+  /* --- Surface（中立の面の3段階＋濃色） --- */
+  --background: #F7F7F5; /* canvas: 既定の地 */
+  --surface-soft: #EEEEEB; /* surface-soft: 帯・区切り */
+  --card: #FCFCFB; /* surface-card: コンテンツカード */
+  --surface-cream-strong: #E4E4E0; /* surface-cream-strong: 選択タブ等 */
+  --surface-dark: #1F201F; /* surface-dark: 濃色面 */
+  --surface-dark-elevated: #2B2C2B; /* surface-dark-elevated */
+  --surface-dark-soft: #272827; /* surface-dark-soft */
+  --popover: #FCFCFB;
+  --user-bubble: #F7F7F5; /* ユーザー発話の淡色バブル（1.3） */
 
-  /* --- Text（森の緑墨） --- */
-  --foreground: #2A2E27; /* ink */
-  --body-strong: #343A31; /* body-strong */
-  --body: #3E443B; /* body */
-  --card-foreground: #2A2E27;
-  --popover-foreground: #2A2E27;
-  --muted-foreground: #5F665B; /* muted */
-  --muted-soft: #656D60; /* canvas / card 上の補助色。帯上の文字には muted-foreground を使う */
-  --on-dark: #ECEBE2; /* on-dark */
-  --on-dark-soft: #AEB5A8; /* on-dark-soft */
+  /* --- Text（中立の文字） --- */
+  --foreground: #333333; /* ink */
+  --body-strong: #3D3D3D; /* body-strong */
+  --body: #3D3D3D; /* body */
+  --card-foreground: #333333;
+  --popover-foreground: #333333;
+  --muted-foreground: #5C5C5A; /* muted */
+  --muted-soft: #666663; /* canvas / card 上の補助色。帯上の文字には muted-foreground を使う */
+  --on-dark: #E0E0DC; /* on-dark */
+  --on-dark-soft: #ADADA8; /* on-dark-soft */
 
-  /* --- Brand / Accent（苔色と山吹・湧水） --- */
-  --primary: #4F7355; /* primary: 苔色 */
-  --primary-active: #3C5A42; /* primary-active */
-  --primary-disabled: #DEDDD0; /* primary-disabled */
+  /* --- Brand / Accent（緑と山吹） --- */
+  --primary: #2F6A4A; /* primary: 緑 */
+  --primary-active: #255A3D; /* primary-active */
+  --primary-disabled: #E4E4E0; /* primary-disabled */
   /* 無効時も文字のコントラストを保ち、明色では面と罫を揃える。 */
   --primary-disabled-foreground: var(--muted-foreground);
   --primary-disabled-border: var(--primary-disabled);
-  --primary-foreground: #F7F7F1; /* on-primary */
+  --primary-foreground: #FFFFFF; /* on-primary */
   --accent-teal: #4F8F8C;
   --accent-amber-text: #7F5E14; /* 文字用の山吹 */
   --accent-amber: #C99A3B;
 
-  /* --- 補助面（緑の淡色面） --- */
-  --secondary: #EAE9DF; /* surface-soft */
-  --secondary-foreground: #2A2E27;
-  --muted: #EAE9DF;
-  --accent: #DEDDD0; /* surface-cream-strong */
-  --accent-foreground: #2A2E27;
+  /* --- 補助面（中立の面） --- */
+  --secondary: #EEEEEB; /* surface-soft */
+  --secondary-foreground: #333333;
+  --muted: #EEEEEB;
+  --accent: #E4E4E0; /* surface-cream-strong */
+  --accent-foreground: #333333;
 
   /* --- Semantic --- */
   --destructive: #A4482A; /* error */
   --destructive-foreground: #FFFFFF;
-  --success: #4F7355;
+  --success: #2F6A4A;
   --warning: #C99A3B;
 
   /* --- Line / Input --- */
-  --border: #D9D8CC; /* hairline */
-  --border-soft: #E6E5DA; /* hairline-soft */
+  --border: #DADAD6; /* hairline */
+  --border-soft: #E4E4E0; /* hairline-soft */
   --input: transparent;
-  --input-background: #FCFBF7; /* 入力欄も紙の色 */
-  --switch-background: #DEDDD0;
-  --ring: #4F7355;
+  --input-background: #FFFFFF;
+  --input-border: #858580; /* 操作の輪郭 */
+  --switch-background: #E4E4E0;
+  --ring: #2F6A4A;
 
-  --font-weight-medium: 500;
+  --font-weight-medium: 700;
   --font-weight-normal: 400;
 
-  /* --- Typography: 見出しセリフ / 本文サンス（1.2） --- */
-  --font-serif: "Noto Serif JP", "Hiragino Mincho ProN", serif;
-  --font-sans:
-    "BIZ UDPGothic", "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    sans-serif;
+  /* --- 字組：UD ゴシック --- */
+  --font-serif: var(--font-sans);
+  --font-sans: "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius: 8px; /* カードの既定 */
@@ -98,59 +94,60 @@
   color-scheme: dark;
 
   /* --- Surface --- */
-  --background: #1B1F1A;
-  --surface-soft: #21261F;
-  --card: #262B25;
-  --surface-cream-strong: #33392F;
-  --popover: #262B25;
-  --user-bubble: #262B25;
+  --background: #1F201F;
+  --surface-soft: #272827;
+  --card: #2B2C2B;
+  --surface-cream-strong: #333432;
+  --popover: #2B2C2B;
+  --user-bubble: #1F201F;
   /* 濃色のボタンは反転（明るい面＋濃い字） */
-  --surface-dark: #ECEBE2;
-  --surface-dark-elevated: #DEDDD0;
-  --surface-dark-soft: #EAE9DF;
+  --surface-dark: #E0E0DC;
+  --surface-dark-elevated: #E4E4E0;
+  --surface-dark-soft: #EEEEEB;
 
   /* --- Text --- */
-  --foreground: #ECEBE2;
-  --body-strong: #E2E3D9;
-  --body: #D6D8CE;
-  --card-foreground: #ECEBE2;
-  --popover-foreground: #ECEBE2;
-  --muted-foreground: #AEB5A8;
-  --muted-soft: #99A094;
-  --on-dark: #1B1F1A;
-  --on-dark-soft: #3E443B;
+  --foreground: #E0E0DC;
+  --body-strong: #D4D4D0;
+  --body: #D4D4D0;
+  --card-foreground: #E0E0DC;
+  --popover-foreground: #E0E0DC;
+  --muted-foreground: #ADADA8;
+  --muted-soft: #9E9E99;
+  --on-dark: #1F201F;
+  --on-dark-soft: #3D3D3D;
 
-  /* --- Brand（暗い地で文字にも使える苔の明色） --- */
+  /* --- Brand（暗い地のリンク色） --- */
   --accent-amber: #C99A3B;
   --accent-amber-text: #C99A3B;
   --accent-teal: #4F8F8C;
-  --success: #93BB97;
+  --success: #8CC3A0;
   --warning: #C99A3B;
-  --primary: #93BB97;
-  --primary-active: #AFD0B2;
-  --primary-disabled: #33392F;
+  --primary: #8CC3A0;
+  --primary-active: #A6D3B6;
+  --primary-disabled: #333432;
   --primary-disabled-foreground: var(--muted-foreground);
   --primary-disabled-border: var(--border);
-  --primary-foreground: #1B1F1A;
+  --primary-foreground: #1F201F;
 
   /* --- 補助面 --- */
-  --secondary: #21261F;
-  --secondary-foreground: #ECEBE2;
-  --muted: #21261F;
-  --accent: #33392F;
-  --accent-foreground: #ECEBE2;
+  --secondary: #272827;
+  --secondary-foreground: #E0E0DC;
+  --muted: #272827;
+  --accent: #333432;
+  --accent-foreground: #E0E0DC;
 
   /* --- Semantic --- */
   --destructive: #F08A84;
   --destructive-foreground: #FFFFFF;
 
   /* --- Line / Input --- */
-  --border: #5B6457;
-  --border-soft: #3F4639;
-  --input: #262B25;
-  --input-background: #262B25;
-  --switch-background: #3F4639;
-  --ring: #93BB97;
+  --border: #3E3F3D;
+  --border-soft: #3E3F3D;
+  --input: #2B2C2B;
+  --input-background: #2B2C2B;
+  --input-border: #7A7B77;
+  --switch-background: #3E3F3D;
+  --ring: #8CC3A0;
 
   /* --- 注意の3段階（plan.css） --- */
   --level-stop-bg: #21261F;
@@ -161,21 +158,21 @@
   --level-caution-line: #C99A3B;
   --level-caution-tag-bg: #403B2D;
   --level-caution-ink: #f6dcb0;
-  --level-check-bg: #21261F;
-  --level-check-line: #3F4639;
-  --level-check-tag-bg: #3F4639;
-  --level-check-ink: #D6D8CE;
+  --level-check-bg: #272827;
+  --level-check-line: #3E3F3D;
+  --level-check-tag-bg: #333432;
+  --level-check-ink: #D4D4D0;
 
   /* 地図の所要時間と確認欄を暗い面に揃える。 */
-  --route-label-overlay: rgba(27, 31, 26, 0.9);
-  --notice-check-overlay: rgba(38, 43, 37, 0.7);
+  --route-label-overlay: rgba(31, 32, 31, 0.9);
+  --notice-check-overlay: rgba(43, 44, 43, 0.7);
 }
 
 .dark .free-note {
   background: transparent;
   border: none;
   padding: 0;
-  font-size: 11px;
+  font-size: 14px;
   color: var(--muted-foreground);
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -219,6 +216,7 @@
   --color-border: var(--border);
   --color-border-soft: var(--border-soft);
   --color-input: var(--input);
+  --color-input-border: var(--input-border);
   --color-input-background: var(--input-background);
   --color-switch-background: var(--switch-background);
   --color-ring: var(--ring);
@@ -232,7 +230,6 @@
   --color-user-bubble: var(--user-bubble);
 
   --font-sans: var(--font-sans);
-  --font-serif: var(--font-serif);
   --font-mono: var(--font-mono);
 
   /* DESIGN.md rounded スケール（calc 由来の中間値ではなく実値で持つ） */
@@ -262,8 +259,8 @@
   .input-pill {
     width: 100%;
     border-radius: 8px;
-    background: var(--card);
-    border: 1px solid var(--border);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
     padding: 12px 20px;
     color: var(--foreground);
     outline: none;
@@ -288,12 +285,13 @@
   /* チャットの入力欄（Claude モバイルの composer）。丸角の面の中にテキスト行と
      操作行を積む。入力そのものは枠を持たず、面の側が枠になる。 */
   .composer {
-    background: var(--card);
-    border: 1px solid var(--border);
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
     border-radius: 8px;
     padding: 12px 12px 8px;
   }
   .composer-input {
+    font-size: 16px;
     width: 100%;
     background: transparent;
     border: 0;
@@ -327,24 +325,23 @@
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
     letter-spacing: 0.02em;
+    font-size: 16px;
+    line-height: 1.75;
   }
 
   /**
-  * 見出しは明朝。約物を詰め、字間は重ねて詰めない。
+  * 見出しはゴシック。約物を詰め、字間は重ねて詰めない。
   */
   h1,
   h2,
   h3,
   h4 {
-    font-family: var(--font-serif);
-    font-weight: var(--font-weight-normal);
+    font-family: var(--font-sans);
+    font-weight: 700;
     letter-spacing: 0;
     font-feature-settings: "palt";
   }
 
-  .font-serif {
-    font-family: var(--font-serif);
-  }
 
   /**
   * Default typography styles for HTML elements (h1-h4, p, label, button, input).
@@ -357,17 +354,17 @@
 
   h1 {
     font-size: var(--text-2xl);
-    line-height: 1.2;
+    line-height: 1.4;
   }
 
   h2 {
     font-size: var(--text-xl);
-    line-height: 1.25;
+    line-height: 1.4;
   }
 
   h3 {
     font-size: var(--text-lg);
-    line-height: 1.3;
+    line-height: 1.4;
   }
 
   h4 {

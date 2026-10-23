@@ -1,4 +1,4 @@
-// 森と湧水：条件チップは白地と4pxの角丸、優先条件も面色で示す。
+// 条件は中立の面に載せ、優先条件は面色で示す。
 import { useCallback, useState } from "react";
 import { useLang } from "../lib/i18n";
 import type { PlanAction, PlanPayload } from "../lib/plan";
@@ -85,14 +85,14 @@ export function ConditionChips({
               data-kind={group.kind}
               aria-label={`${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
               onClick={() => setOpen(group.kind)}
-              className={`plan-chip min-h-11 border px-3 py-2 text-xs disabled:opacity-50 ${estimated ? "border-dashed" : "border-solid"} ${priority === group.kind ? "border-primary bg-surface-cream-strong text-[var(--primary-active)]" : "border-border bg-card text-foreground"}`}
+              className={`plan-chip min-h-11 border px-3 py-2 text-sm disabled:opacity-50 ${estimated ? "border-dashed" : "border-solid"} ${priority === group.kind ? "border-primary bg-surface-cream-strong text-[var(--primary-active)]" : "border-border bg-card text-foreground"}`}
             >
               {value || t(`conditions.${group.kind}`)}
             </button>
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">{t("conditions.hint")}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{t("conditions.hint")}</p>
       {open && (
         <ConditionSheet
           kind={open}

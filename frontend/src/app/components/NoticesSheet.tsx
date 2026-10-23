@@ -15,12 +15,12 @@ function ExcludedList({ items }: { items: Excluded[] }) {
       <ul className="flex flex-col gap-3 mt-2">
         {items.map((x) => (
           <li key={x.activity_id}>
-            <p className="text-foreground" style={{ fontSize: "13px" }}>
+            <p className="text-foreground" style={{ fontSize: "14px" }}>
               {x.title}
             </p>
             <p
               className="mt-0.5 flex items-start gap-1.5 text-body"
-              style={{ fontSize: "12px", lineHeight: 1.8 }}
+              style={{ fontSize: "14px", lineHeight: 1.8 }}
             >
               <LevelTag level={x.reason.level} />
               <span className="min-w-0 flex-1">{x.reason.text}</span>
@@ -28,7 +28,7 @@ function ExcludedList({ items }: { items: Excluded[] }) {
             {x.alternatives.length > 0 && (
               <ul
                 className="mt-1 ml-1 flex flex-col gap-0.5"
-                style={{ fontSize: "12px" }}
+                style={{ fontSize: "14px" }}
               >
                 {x.alternatives.map((a) => (
                   <li key={a.activity_id} className="text-body">
@@ -62,7 +62,7 @@ function DayChecks({ items }: { items: Notice[] }) {
             notice={n}
             extra={
               n.applies_to && n.applies_to.length > 0 ? (
-                <p className="text-muted-foreground mt-0.5" style={{ fontSize: "11px" }}>
+                <p className="text-muted-foreground mt-0.5" style={{ fontSize: "14px" }}>
                   {t("plan.applies_to")}
                   {n.applies_to.map(circled).join("")}
                 </p>

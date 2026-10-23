@@ -81,7 +81,7 @@ export function LoginScreen({
           />
         </label>
         {error && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "13px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
             {error}
           </p>
         )}
@@ -89,7 +89,7 @@ export function LoginScreen({
           type="submit"
           disabled={pending || !valid}
           className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          style={{ fontSize: "15px" }}
+          style={{ fontSize: "16px" }}
         >
           {t("login.submit")}
         </button>
@@ -100,7 +100,7 @@ export function LoginScreen({
             onRegister();
           }}
           className="self-center inline-flex items-center text-muted-foreground underline"
-          style={{ fontSize: "13px", minHeight: "44px" }}
+          style={{ fontSize: "14px", minHeight: "44px" }}
         >
           {t("login.to_register")}
         </a>
