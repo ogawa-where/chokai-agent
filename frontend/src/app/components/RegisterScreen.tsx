@@ -73,11 +73,11 @@ export function RegisterScreen({
             style={{ fontSize: "16px" }}
           />
         </label>
-        <p className="text-muted-foreground" style={{ fontSize: "12px" }}>
+        <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
           {t("register.research")}
         </p>
         {error && (
-          <p role="alert" className="text-destructive" style={{ fontSize: "13px" }}>
+          <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
             {error}
           </p>
         )}
@@ -85,7 +85,7 @@ export function RegisterScreen({
           type="submit"
           disabled={pending || !valid}
           className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
-          style={{ fontSize: "15px" }}
+          style={{ fontSize: "16px" }}
         >
           {t("register.submit")}
         </button>
@@ -96,7 +96,7 @@ export function RegisterScreen({
             onLogin();
           }}
           className="self-center inline-flex items-center text-muted-foreground underline"
-          style={{ fontSize: "13px", minHeight: "44px" }}
+          style={{ fontSize: "14px", minHeight: "44px" }}
         >
           {t("register.to_login")}
         </a>

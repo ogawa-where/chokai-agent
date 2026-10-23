@@ -1,4 +1,4 @@
-// 「紙と苔」のトークン・字体と旧 Claude 風配色の除去を固定する。
+// 「案内所の行程表」のトークン・字体と旧 Claude 風配色の除去を固定する。
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,44 +7,44 @@ const SRC = path.resolve(__dirname, "../src");
 const THEME_CSS = path.join(SRC, "styles/theme.css");
 const FONTS_CSS = path.join(SRC, "styles/fonts.css");
 
-/** 設計書 §3「紙と苔」の全指定値。 */
+/** 設計書 §3「案内所の行程表」の全指定値。 */
 const FOREST_TOKENS: Record<string, string> = {
-  "--background": "#F4F3EC",
-  "--surface-soft": "#EAE9DF",
-  "--secondary": "#EAE9DF",
-  "--muted": "#EAE9DF",
-  "--card": "#FCFBF7",
-  "--popover": "#FCFBF7",
-  "--surface-cream-strong": "#DEDDD0",
-  "--accent": "#DEDDD0",
-  "--user-bubble": "#ECEBE1",
-  "--foreground": "#2A2E27",
-  "--card-foreground": "#2A2E27",
-  "--popover-foreground": "#2A2E27",
-  "--body-strong": "#343A31",
-  "--body": "#3E443B",
-  "--muted-foreground": "#5F665B",
-  "--muted-soft": "#656D60",
-  "--primary": "#4F7355",
-  "--primary-active": "#3C5A42",
-  "--primary-disabled": "#DEDDD0",
-  "--primary-foreground": "#F7F7F1",
+  "--background": "#F7F7F5",
+  "--surface-soft": "#EEEEEB",
+  "--secondary": "#EEEEEB",
+  "--muted": "#EEEEEB",
+  "--card": "#FCFCFB",
+  "--popover": "#FCFCFB",
+  "--surface-cream-strong": "#E4E4E0",
+  "--accent": "#E4E4E0",
+  "--user-bubble": "#F7F7F5",
+  "--foreground": "#333333",
+  "--card-foreground": "#333333",
+  "--popover-foreground": "#333333",
+  "--body-strong": "#3D3D3D",
+  "--body": "#3D3D3D",
+  "--muted-foreground": "#5C5C5A",
+  "--muted-soft": "#666663",
+  "--primary": "#2F6A4A",
+  "--primary-active": "#255A3D",
+  "--primary-disabled": "#E4E4E0",
+  "--primary-foreground": "#FFFFFF",
   "--accent-amber": "#C99A3B",
   "--accent-amber-text": "#7F5E14",
   "--accent-teal": "#4F8F8C",
   "--destructive": "#A4482A",
   "--destructive-foreground": "#FFFFFF",
-  "--success": "#4F7355",
+  "--success": "#2F6A4A",
   "--warning": "#C99A3B",
-  "--border": "#D9D8CC",
-  "--border-soft": "#E6E5DA",
-  "--input-background": "#FCFBF7",
-  "--ring": "#4F7355",
-  "--surface-dark": "#1B1F1A",
-  "--surface-dark-elevated": "#262B25",
-  "--surface-dark-soft": "#21261F",
-  "--on-dark": "#ECEBE2",
-  "--on-dark-soft": "#AEB5A8",
+  "--border": "#DADAD6",
+  "--border-soft": "#E4E4E0",
+  "--input-background": "#FFFFFF",
+  "--ring": "#2F6A4A",
+  "--surface-dark": "#1F201F",
+  "--surface-dark-elevated": "#2B2C2B",
+  "--surface-dark-soft": "#272827",
+  "--on-dark": "#E0E0DC",
+  "--on-dark-soft": "#ADADA8",
   "--radius": "8px",
 };
 
@@ -103,24 +103,24 @@ describe("theme.css は設計書 §3 の値を持つ", () => {
   });
 
   it("ユーザー発話バブルの淡色トークンを持つ", () => {
-    expect(css).toMatch(/--user-bubble:\s*#ECEBE1/i);
+    expect(css).toMatch(/--user-bubble:\s*#F7F7F5/i);
   });
 });
 
-describe("fonts.css は見出しセリフ＋本文サンスを読み込む", () => {
+describe("fonts.css はUD ゴシックのみを読み込む", () => {
   const fonts = readFileSync(FONTS_CSS, "utf8");
   const theme = readFileSync(THEME_CSS, "utf8");
 
   it("指定した字体とウェイトだけを読み込む", () => {
     expect(fonts).toMatch(/family=BIZ\+UDPGothic:wght@400;700/);
-    expect(fonts).toMatch(/family=Noto\+Serif\+JP:wght@500;600/);
+    expect(fonts).not.toMatch(/Noto\+Serif|Mincho/);
     expect(fonts).not.toMatch(/Cormorant|Inter|Noto\+Sans\+JP/);
   });
 
   it("本文と見出しが指定のスタックを指す", () => {
     expect(theme).toMatch(/--font-sans:\s*"BIZ UDPGothic"/);
     expect(theme).toMatch(
-      /--font-serif:\s*"Noto Serif JP", "Hiragino Mincho ProN", serif/,
+      /--font-serif:\s*var\(--font-sans\)/,
     );
   });
 });
@@ -176,8 +176,8 @@ describe("道標の角丸・フォーカス・字組", () => {
   it("見出しの約物、本文の字間と段落、時刻の桁を揃える", () => {
     expect(theme).toMatch(/h1,\s*h2,\s*h3,\s*h4\s*\{[^}]*letter-spacing: 0;[^}]*font-feature-settings: "palt";/);
     expect(block(theme, "body")).toContain("letter-spacing: 0.02em;");
-    expect(plan).toMatch(/@layer base \{\s*p \{ line-height: 1\.8; \}/);
-    expect(plan).toContain(".forest-sheet h2.sheet-title-place { font-family: var(--font-serif); }");
+    expect(plan).toMatch(/@layer base \{\s*p \{ line-height: 1\.75; \}/);
+    expect(plan).toContain(".forest-sheet h2.sheet-title-place { font-family: var(--font-sans); }");
     expect(plan).toMatch(/\.route-label,[\s\S]*font-variant-numeric: tabular-nums;/);
     expect(plan).toMatch(/\.plan-section-label,\s*\.plan-fold-section > summary,[^}]*font-family: var\(--font-sans\)/);
   });

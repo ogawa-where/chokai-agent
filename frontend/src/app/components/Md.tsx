@@ -37,7 +37,7 @@ export function Md({ children }: MdProps): ReactNode {
       unwrapDisallowed
       components={{
         p: ({ children: c }) => <p className="my-1 first:mt-0 last:mb-0">{c}</p>,
-        strong: ({ children: c }) => <strong className="font-semibold">{c}</strong>,
+        strong: ({ children: c }) => <strong className="font-bold">{c}</strong>,
         em: ({ children: c }) => <em className="italic">{c}</em>,
         ul: ({ children: c }) => <ul className="my-1 pl-4 list-disc space-y-0.5">{c}</ul>,
         ol: ({ children: c }) => (

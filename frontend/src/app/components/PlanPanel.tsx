@@ -1,4 +1,4 @@
-// 森と湧水：直し方は白地のチップ、要約の日付は明朝、操作は苔色の罫で示す。
+// 行程の題はゴシック、操作は輪郭で示す。
 // プランのパネル（18編 §4.1・§4.2、21編 §8）。
 //
 // - PlanPanel: パソコン（幅1024px以上）の右側のパネル。上に地図、下に枠ごとのカード。
@@ -195,11 +195,11 @@ function DismissedList({
             data-testid="plan-dismissed-item"
           >
             <div className="min-w-0 flex-1">
-              <p className="text-foreground" style={{ fontSize: "13px" }}>
+              <p className="text-foreground" style={{ fontSize: "14px" }}>
                 {x.title}
               </p>
               {x.reason_label && (
-                <p className="text-muted-foreground" style={{ fontSize: "12px" }}>
+                <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
                   {t("plan.dismissed_reason")}
                   {x.reason_label}
                 </p>
@@ -232,7 +232,7 @@ export function NewConversationSuggest({ controls }: { controls: PlanControls })
   if (!plan.suggest_new_conversation || !onNewConversation) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="plan-new-conversation">
-      <p className="text-body" style={{ fontSize: "12px" }}>
+      <p className="text-body" style={{ fontSize: "14px" }}>
         {t("plan.new_conv_lead")}
       </p>
       <button
@@ -262,14 +262,14 @@ function ChangeBar({
         <p
           role="alert"
           className="flex-1 min-w-0 text-destructive"
-          style={{ fontSize: "12px" }}
+          style={{ fontSize: "14px" }}
         >
           {error}
         </p>
       ) : (
         <p
           className="flex-1 min-w-0 text-body"
-          style={{ fontSize: "12px" }}
+          style={{ fontSize: "14px" }}
           aria-live="polite"
           data-testid="plan-change-note"
         >
@@ -320,7 +320,7 @@ function SavePlan({
           role="status"
         >
           {t(saveState === "saved" ? "plan.saved" : "plan.already_saved")}
-          <span className="text-muted-foreground" style={{ fontSize: "12px" }}>
+          <span className="text-muted-foreground" style={{ fontSize: "14px" }}>
             {t("plan.saved_where")}
           </span>
         </p>
@@ -337,7 +337,7 @@ function SavePlan({
             {t("plan.save")}
           </button>
           {saveState === "error" && (
-            <p role="alert" className="text-destructive" style={{ fontSize: "12px" }}>
+            <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
               {t("plan.save_failed")}
             </p>
           )}
@@ -447,9 +447,9 @@ function PlanTitle({ plan, as = "h2" }: { plan: PlanPayload; as?: "h2" | "p" }) 
   const Tag = as;
   return (
     <div className="min-w-0">
-      <Tag className="plan-title truncate">{date ?? t("plan.title")}</Tag>
+      <Tag className="plan-title whitespace-normal">{date ?? t("plan.title")}</Tag>
       {plan.area?.name && (
-        <p className="text-muted-foreground truncate" style={{ fontSize: "12px" }}>
+        <p className="text-muted-foreground whitespace-normal" style={{ fontSize: "14px" }}>
           {plan.area.name}
         </p>
       )}
@@ -511,7 +511,7 @@ export function PlanPanel({
         {busy && (
           <span
             className="flex items-center gap-1 text-muted-foreground"
-            style={{ fontSize: "12px" }}
+            style={{ fontSize: "14px" }}
             role="status"
           >
             <Loader2 size={14} className="animate-spin" aria-hidden />
@@ -701,11 +701,11 @@ export function PlanOverlay({
             fill
             route={route}
           />
-          <ol className="mt-2 flex flex-col gap-0.5" style={{ fontSize: "12px" }}>
+          <ol className="mt-2 flex flex-col gap-0.5" style={{ fontSize: "14px" }}>
             {plan.slots
               .filter((s) => s.kind === "activity")
               .map((s) => (
-                <li key={s.no} className="text-body truncate">
+                <li key={s.no} className="text-body whitespace-normal">
                   {s.no > 0 && <span className="summary-no">{s.no}</span>}{" "}{s.title}
                 </li>
               ))}
@@ -744,10 +744,10 @@ export function PlanSummaryCard({
     >
       {/* サムネイルは見出しの右端（行程の一覧を右に押さない。実機 2026-10-21） */}
       <div className="flex items-start justify-between gap-2">
-        <p className="text-foreground font-[family-name:var(--font-serif)]" style={{ fontSize: "14px" }}>
+        <p className="text-foreground font-bold font-sans" style={{ fontSize: "14px" }}>
           {dateLabel(plan) ?? t("plan.title")}
           {plan.area?.name && (
-            <span className="block text-muted-foreground font-[family-name:var(--font-sans)] text-[13px]">{plan.area.name}</span>
+            <span className="block text-muted-foreground font-[family-name:var(--font-sans)] text-sm">{plan.area.name}</span>
           )}
         </p>
         {image && (
@@ -766,7 +766,7 @@ export function PlanSummaryCard({
           <li
             key={`${g.slot}-${g.items[0].no}`}
             className="flex items-baseline gap-2"
-            style={{ fontSize: "13px" }}
+            style={{ fontSize: "14px" }}
           >
             {/* 英語の枠名（Afternoon）は長いので幅を広げる（計画6 Task 5） */}
             <span
@@ -792,7 +792,7 @@ export function PlanSummaryCard({
       {(cautions > 0 || checks > 0) && (
         <p
           className="mt-2 text-body"
-          style={{ fontSize: "12px" }}
+          style={{ fontSize: "14px" }}
           data-testid="plan-summary-cautions"
         >
           {cautions > 0 && (

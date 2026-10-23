@@ -1126,7 +1126,7 @@ it.each([390, 1280])("%ipx のヘッダーはタイトルの幅を左右の操�
   const header = actions.parentElement!;
   const title = actions.previousElementSibling!;
   expect(header).toHaveClass("flex");
-  expect(title).toHaveClass("flex-1", "min-w-0", "truncate");
+  expect(title).toHaveClass("flex-1", "min-w-0", "whitespace-normal");
   expect(actions).toHaveClass("shrink-0");
   expect(actions).not.toHaveClass("absolute");
   expect(header.firstElementChild).toHaveClass("shrink-0");

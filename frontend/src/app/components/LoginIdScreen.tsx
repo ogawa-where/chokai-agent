@@ -67,14 +67,14 @@ export function LoginIdScreen({
           type="button"
           onClick={() => void onCopy()}
           className="rounded-lg border border-primary bg-card text-primary px-4 py-3"
-          style={{ fontSize: "15px" }}
+          style={{ fontSize: "16px" }}
         >
           {t("loginid.copy")}
         </button>
         <p
           role="status"
           className="text-muted-foreground text-center"
-          style={{ fontSize: "13px", minHeight: "1.25em" }}
+          style={{ fontSize: "14px", minHeight: "1.25em" }}
         >
           {copy === "copied" && t("loginid.copied")}
           {copy === "selected" && t("loginid.long_press")}
@@ -83,7 +83,7 @@ export function LoginIdScreen({
           type="button"
           onClick={onNext}
           className="rounded-lg bg-primary text-primary-foreground px-4 py-3"
-          style={{ fontSize: "15px" }}
+          style={{ fontSize: "16px" }}
         >
           {t("loginid.next")}
         </button>

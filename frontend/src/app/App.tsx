@@ -217,14 +217,14 @@ function ConnectionFailed({ onRetry }: { onRetry: () => void }) {
   const { t } = useLang();
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-      <p className="text-foreground" style={{ fontSize: "15px" }}>
+      <p className="text-foreground" style={{ fontSize: "16px" }}>
         {t("app.connection_failed")}
       </p>
       <button
         type="button"
         onClick={onRetry}
         className="rounded-lg border border-border bg-card px-5 text-foreground"
-        style={{ fontSize: "15px", minHeight: "44px" }}
+        style={{ fontSize: "16px", minHeight: "44px" }}
       >
         {t("app.retry")}
       </button>

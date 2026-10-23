@@ -43,10 +43,10 @@ export function NoticeItem({ notice, extra }: { notice: Notice; extra?: ReactNod
       <div className="flex items-start gap-2">
         <LevelTag level={notice.level} />
         <div className="min-w-0 flex-1">
-          <p className="text-foreground" style={{ fontSize: "13px", lineHeight: 1.8 }}>
+          <p className="text-foreground" style={{ fontSize: "14px", lineHeight: 1.8 }}>
             {notice.what}
           </p>
-          <p className="text-body" style={{ fontSize: "13px", lineHeight: 1.8 }}>
+          <p className="text-body" style={{ fontSize: "14px", lineHeight: 1.8 }}>
             {notice.do}
           </p>
           {notice.why && (
@@ -56,7 +56,7 @@ export function NoticeItem({ notice, extra }: { notice: Notice; extra?: ReactNod
             </details>
           )}
           {notice.link && (
-            <p className="mt-0.5" style={{ fontSize: "12px" }}>
+            <p className="mt-0.5" style={{ fontSize: "14px" }}>
               {t("plan.check_at")}
               <ExtLink link={notice.link} />
             </p>
@@ -128,8 +128,8 @@ function ActivityDetails({
       {slot.reason && <p className="text-body text-sm mt-2">{slot.reason.text}</p>}
       {!!slot.reason?.fits?.length && (
         <div className="mt-2">
-          <p className="text-xs text-muted-foreground">{t("plan.reason_matches")}</p>
-          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-body" data-testid="plan-reason-fits">
+          <p className="text-sm text-muted-foreground">{t("plan.reason_matches")}</p>
+          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-body" data-testid="plan-reason-fits">
             {slot.reason.fits.map((fit) => (
               <li key={fit.key} data-key={fit.key}>✓ {fit.label}</li>
             ))}
@@ -155,15 +155,15 @@ function ActivityDetails({
 
         {slot.tozan?.required && (
           <div className="tozan-box mt-2" data-testid="plan-tozan">
-            <p className="text-foreground" style={{ fontSize: "13px" }}>
+            <p className="text-foreground" style={{ fontSize: "14px" }}>
               {t("plan.tozan")}
             </p>
             {slot.tozan.note && (
-              <p className="text-body" style={{ fontSize: "12px" }}>
+              <p className="text-body" style={{ fontSize: "14px" }}>
                 {slot.tozan.note}
               </p>
             )}
-            <ul className="mt-1 flex flex-col gap-0.5" style={{ fontSize: "12px" }}>
+            <ul className="mt-1 flex flex-col gap-0.5" style={{ fontSize: "14px" }}>
               {slot.tozan.links.map((l) => (
                 <li key={l.url}>
                   <ExtLink link={l} />
@@ -175,7 +175,7 @@ function ActivityDetails({
 
         <div className="sheet-actions">
           {(slot.links.length > 0 || slot.maps_url) && (
-            <div className="mt-2" style={{ fontSize: "12px" }}>
+            <div className="mt-2" style={{ fontSize: "14px" }}>
               {slot.links.length > 0 && (
                 <ul className="flex flex-col gap-0.5">
                   {slot.links.map((l) => (
@@ -244,7 +244,7 @@ function ActivityDetails({
               aria-label={t("plan.remove_reasons")}
               data-testid="plan-remove-reasons"
             >
-              <p className="text-body" style={{ fontSize: "12px" }}>
+              <p className="text-body" style={{ fontSize: "14px" }}>
                 {t("plan.remove_lead")}
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -252,7 +252,7 @@ function ActivityDetails({
                   <button
                     key={r.reason}
                     type="button"
-                    className="min-h-11 rounded-lg border border-destructive bg-card px-3 py-1 text-xs text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
+                    className="min-h-11 rounded-lg border border-destructive bg-card px-3 py-1 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
                     disabled={disabled}
                     onClick={() => {
                       setRemoving(false);
@@ -309,7 +309,7 @@ export function ActivitySheet({
               loading="lazy"
               className="activity-hero w-full aspect-[4/3] rounded-sm object-cover"
             />
-            <figcaption className="mt-1 text-xs text-muted-foreground">
+            <figcaption className="mt-1 text-sm text-muted-foreground">
               {t("image.ai_generated")}
             </figcaption>
           </figure>

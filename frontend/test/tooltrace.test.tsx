@@ -178,7 +178,7 @@ describe("ToolTrace の書面表示", () => {
     const trace = screen.getByTestId("chat-tool-trace");
     expect(trace).toHaveClass("border-t", "border-border", "pt-2", "text-muted-foreground");
     for (const name of ["bg-card", "rounded-lg", "border"]) expect(trace).not.toHaveClass(name);
-    expect(trace).toHaveStyle({ fontSize: "13px" });
+    expect(trace).toHaveStyle({ fontSize: "14px" });
   });
   it.each(["ja", "en"] as const)("完了印と進行中の末尾だけを表示する (%s)", (lang) => {
     setCurrentLang(lang);

@@ -1,5 +1,2 @@
-/**
- * 「森と湧水」の字体（計画17 設計書 §4）。
- * 本文・ラベルは BIZ UDPGothic（400/700）、見出しは Noto Serif JP（500/600）。
- */
-@import url("https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Serif+JP:wght@500;600&display=swap");
+/* UD ゴシックの標準と太字。 */
+@import url("https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap");

@@ -13,13 +13,13 @@ export interface BeechPalette {
   leaves: string[];
 }
 export const DEFAULT_BEECH_PALETTE: BeechPalette = {
-  trunkDark: "#756E5C", trunkLight: "#A59B83", crown: "#7F9A7D", crownHighlight: "#A3B898",
-  leaves: ["#4F7355", "#C99A3B", "#B68B56"],
+  trunkDark: "#707070", trunkLight: "#A0A09C", crown: "#80807C", crownHighlight: "#ABABA6",
+  leaves: ["#2F6A4A", "#C99A3B", "#90908C"],
 };
 // 夜の森では幹と葉を明るくして背景から浮かせる。
 export const DARK_BEECH_PALETTE: BeechPalette = {
-  trunkDark: "#8C8470", trunkLight: "#B5AB93", crown: "#8AA98A", crownHighlight: "#A9BE9C",
-  leaves: ["#93BB97", "#C99A3B", "#C9A06A"],
+  trunkDark: "#90908C", trunkLight: "#B8B8B3", crown: "#9B9B96", crownHighlight: "#B9B9B4",
+  leaves: ["#8CC3A0", "#C99A3B", "#A5A5A0"],
 };
 const TAU = Math.PI * 2;
 // thinking は漂い、searching は散開、organizing は整流、generating は少数、done は着地へ。
@@ -177,7 +177,7 @@ export class BeechScene {
       c.bezierCurveTo(z*1.15,-z*.75,z*1.2,z*.25,0,z*1.35);
       c.bezierCurveTo(-z*.98,z*.65,-z*1.3,-z*.55,0,-z);
       c.fill();
-      c.strokeStyle = "rgba(239,242,223,.65)";
+      c.strokeStyle = "rgba(239,239,235,.65)";
       c.lineWidth = .45;
       c.beginPath();
       c.moveTo(0,-z*.7);

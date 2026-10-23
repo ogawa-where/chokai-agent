@@ -1,72 +1,63 @@
-/**
- * 森の夜のダークテーマ（OS の設定に従う。手動トグルは未配線）。
- *
- * theme.css の濃色面（surface-dark ファミリ）を地にして、トークンの値だけを差し替える。
- * 部品のクラス・ユーティリティは明るいテーマと同じものを使う。
- * - 「濃色のボタン」（bg-surface-dark＋text-on-dark：送信・プランを見る・固定中・番号）は、
- *   暗い地の上では明るい面＋濃い字に反転する（地と同じ色にして消えないように）
- * - 地図のタイル（国土地理院の淡色地図）は色を反転せず、明るさだけ落とす（暗い画面で眩しくならないように）。
- *   反転すると地図記号・水域の色の意味が崩れるため。ピンと線は落とした地図の上でも読める濃色に固定する
- * - 注意の3段階の色は、暗い地で字が AA（4.5:1）を満たす組にする（test/dark.contrast.test.ts）
- */
+/* 中立の地と読みやすい文字色。 */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
 
     /* --- Surface --- */
-    --background: #1B1F1A;
-    --surface-soft: #21261F;
-    --card: #262B25;
-    --surface-cream-strong: #33392F;
-    --popover: #262B25;
-    --user-bubble: #262B25;
+    --background: #1F201F;
+    --surface-soft: #272827;
+    --card: #2B2C2B;
+    --surface-cream-strong: #333432;
+    --popover: #2B2C2B;
+    --user-bubble: #1F201F;
     /* 濃色のボタンは反転（明るい面＋濃い字） */
-    --surface-dark: #ECEBE2;
-    --surface-dark-elevated: #DEDDD0;
-    --surface-dark-soft: #EAE9DF;
+    --surface-dark: #E0E0DC;
+    --surface-dark-elevated: #E4E4E0;
+    --surface-dark-soft: #EEEEEB;
 
     /* --- Text --- */
-    --foreground: #ECEBE2;
-    --body-strong: #E2E3D9;
-    --body: #D6D8CE;
-    --card-foreground: #ECEBE2;
-    --popover-foreground: #ECEBE2;
-    --muted-foreground: #AEB5A8;
-    --muted-soft: #99A094;
-    --on-dark: #1B1F1A;
-    --on-dark-soft: #3E443B;
+    --foreground: #E0E0DC;
+    --body-strong: #D4D4D0;
+    --body: #D4D4D0;
+    --card-foreground: #E0E0DC;
+    --popover-foreground: #E0E0DC;
+    --muted-foreground: #ADADA8;
+    --muted-soft: #9E9E99;
+    --on-dark: #1F201F;
+    --on-dark-soft: #3D3D3D;
 
-    /* --- Brand（暗い地で文字にも使える苔の明色） --- */
+    /* --- Brand（暗い地のリンク色） --- */
     --accent-amber: #C99A3B;
     --accent-amber-text: #C99A3B;
     --accent-teal: #4F8F8C;
-    --success: #93BB97;
+    --success: #8CC3A0;
     --warning: #C99A3B;
-    --primary: #93BB97;
-    --primary-active: #AFD0B2;
-    --primary-disabled: #33392F;
+    --primary: #8CC3A0;
+    --primary-active: #A6D3B6;
+    --primary-disabled: #333432;
     --primary-disabled-foreground: var(--muted-foreground);
     --primary-disabled-border: var(--border);
-    --primary-foreground: #1B1F1A;
+    --primary-foreground: #1F201F;
 
     /* --- 補助面 --- */
-    --secondary: #21261F;
-    --secondary-foreground: #ECEBE2;
-    --muted: #21261F;
-    --accent: #33392F;
-    --accent-foreground: #ECEBE2;
+    --secondary: #272827;
+    --secondary-foreground: #E0E0DC;
+    --muted: #272827;
+    --accent: #333432;
+    --accent-foreground: #E0E0DC;
 
     /* --- Semantic --- */
     --destructive: #F08A84;
     --destructive-foreground: #FFFFFF;
 
     /* --- Line / Input --- */
-    --border: #5B6457;
-    --border-soft: #3F4639;
-    --input: #262B25;
-    --input-background: #262B25;
-    --switch-background: #3F4639;
-    --ring: #93BB97;
+    --border: #3E3F3D;
+    --border-soft: #3E3F3D;
+    --input: #2B2C2B;
+    --input-background: #2B2C2B;
+    --input-border: #7A7B77;
+    --switch-background: #3E3F3D;
+    --ring: #8CC3A0;
 
     /* --- 注意の3段階（plan.css） --- */
     --level-stop-bg: #21261F;
@@ -77,21 +68,21 @@
     --level-caution-line: #C99A3B;
     --level-caution-tag-bg: #403B2D;
     --level-caution-ink: #f6dcb0;
-    --level-check-bg: #21261F;
-    --level-check-line: #3F4639;
-    --level-check-tag-bg: #3F4639;
-    --level-check-ink: #D6D8CE;
+    --level-check-bg: #272827;
+    --level-check-line: #3E3F3D;
+    --level-check-tag-bg: #333432;
+    --level-check-ink: #D4D4D0;
 
     /* 地図の所要時間と確認欄を暗い面に揃える。 */
-    --route-label-overlay: rgba(27, 31, 26, 0.9);
-    --notice-check-overlay: rgba(38, 43, 37, 0.7);
+    --route-label-overlay: rgba(31, 32, 31, 0.9);
+    --notice-check-overlay: rgba(43, 44, 43, 0.7);
   }
 
   .free-note {
     background: transparent;
     border: none;
     padding: 0;
-    font-size: 11px;
+    font-size: 14px;
     color: var(--muted-foreground);
     text-decoration: underline;
     text-decoration-thickness: 1px;
@@ -131,7 +122,7 @@
   }
   .plan-map.leaflet-container .leaflet-control-attribution,
   .plan-map .leaflet-container .leaflet-control-attribution {
-    background: rgba(27, 31, 26, 0.8);
+    background: rgba(31, 32, 31, 0.8);
     color: var(--muted-foreground);
   }
   .plan-map.leaflet-container .leaflet-control-attribution a,
