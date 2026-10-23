@@ -58,7 +58,7 @@ export function LoginIdScreen({
         <p
           ref={idRef}
           data-testid="login-id"
-          className="rounded-lg border border-border bg-card text-foreground px-4 py-6 text-center font-serif select-all selection:bg-primary-foreground selection:text-primary"
+          className="rounded-sm border border-border bg-card text-foreground px-4 py-6 text-center font-sans select-all selection:bg-primary-foreground selection:text-primary"
           style={{ fontSize: "28px", letterSpacing: "0.08em" }}
         >
           {loginId}

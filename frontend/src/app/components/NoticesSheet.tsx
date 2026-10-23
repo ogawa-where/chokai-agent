@@ -20,7 +20,7 @@ function ExcludedList({ items }: { items: Excluded[] }) {
             </p>
             <p
               className="mt-0.5 flex items-start gap-1.5 text-body"
-              style={{ fontSize: "12px", lineHeight: 1.6 }}
+              style={{ fontSize: "12px", lineHeight: 1.8 }}
             >
               <LevelTag level={x.reason.level} />
               <span className="min-w-0 flex-1">{x.reason.text}</span>

@@ -9,9 +9,10 @@
   padding: 1px 5px;
   background: var(--route-label-overlay);
   border: 1px solid var(--primary);
-  border-radius: 6px;
+  border-radius: 4px;
   color: var(--foreground);
   font: 600 12px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   box-shadow: none;
 }
@@ -23,7 +24,7 @@
   border-radius: 8px;
   box-shadow: none;
   border: 1px solid var(--border);
-  overflow: hidden;
+  padding: 4px;
 }
 .plan-map .leaflet-touch .leaflet-bar a,
 .plan-map .leaflet-control-zoom.leaflet-bar a {
@@ -32,6 +33,7 @@
   background: var(--card);
   color: var(--foreground);
   border-color: var(--border);
+  border-radius: 8px;
 }
 
 @layer components {
@@ -108,7 +110,7 @@
     border: 1px solid var(--border);
     background: var(--card);
     color: var(--foreground);
-    border-radius: 6px;
+    border-radius: 4px;
     padding: 6px 14px;
     font-size: 13px;
     font-weight: 400;
@@ -135,7 +137,7 @@
   .slot-card {
     background: var(--card);
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: 4px;
     padding: 12px 14px;
     scroll-margin: 12px;
     transition: border-color 0.2s ease;
@@ -178,7 +180,7 @@
   .notice {
     border-left: 3px solid var(--level-check-line);
     background: var(--level-check-bg);
-    border-radius: 4px 8px 8px 4px;
+    border-radius: 4px;
     padding: 6px 10px;
     list-style: none;
   }
@@ -193,7 +195,7 @@
   .slot-card .notice-check {
     background: var(--surface-cream-strong);
     color: var(--foreground);
-    border-radius: 6px;
+    border-radius: 4px;
   }
   .level-tag {
     display: inline-block;
@@ -287,14 +289,14 @@
   .remove-box {
     background: var(--background);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 4px;
     padding: 8px 10px;
   }
 
   .tozan-box {
     border: 1px solid var(--level-caution-line);
     background: var(--level-caution-bg);
-    border-radius: 8px;
+    border-radius: 4px;
     padding: 8px 10px;
   }
 
@@ -314,7 +316,7 @@
     justify-content: center;
     width: 36px;
     height: 36px;
-    border-radius: 9999px;
+    border-radius: 8px;
     color: var(--body-strong);
   }
   .icon-button:hover {
@@ -326,7 +328,7 @@
     gap: 4px;
     padding: 6px 10px;
     min-height: 44px; /* 押しやすさ（「チャットへ戻る」「一覧へ戻る」「会話に戻る」。M4） */
-    border-radius: 9999px;
+    border-radius: 8px;
     font-size: 14px;
     color: var(--foreground);
   }
@@ -359,7 +361,7 @@
 
   /* 地図 */
   .plan-map {
-    border-radius: 8px;
+    border-radius: 4px;
     overflow: hidden;
     border: 1px solid var(--border);
     background: var(--surface-soft);
@@ -369,7 +371,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
+    border-radius: 4px;
     background: var(--surface-soft);
     color: var(--muted-foreground);
     font-size: 12px;
@@ -511,8 +513,7 @@
     background: transparent;
     border: 0;
   }
-  /* 入力中の印は「光る枠」でなく、罫の色が苔色に変わるだけ（研究者の指摘 2026-10-23：光る淵は AI っぽい）。
-     キーボードの :focus-visible は中の要素が別に持つ。 */
+  /* 入力中は罫色、キーボード操作時は外周の線も示す。 */
   .composer:focus-within {
     outline: none;
     border-color: var(--primary);
@@ -553,7 +554,7 @@
 [data-testid="sidebar"] .sidebar-current:hover {
   background: var(--surface-cream-strong);
   color: var(--foreground);
-  border-radius: 4px;
+  border-radius: 8px;
 }
 /* 現在行の日付も濃い面の上で読みやすくする。 */
 [data-testid="sidebar"] .sidebar-current .text-muted-foreground {
@@ -562,7 +563,7 @@
 .forest-sheet,
 .forest-answer { line-height: 1.5; }
 .forest-answer .question-option {
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--card);
   border-color: var(--border);
   color: var(--foreground);
@@ -578,7 +579,7 @@
   color: var(--primary);
 }
 :is(.forest-sheet, .forest-answer) :is(input, select, textarea) {
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--card);
 }
@@ -594,20 +595,13 @@
 }
 /* 入力自身やシート本体も含め、キーボードの位置を常に見せる。 */
 :focus-visible,
-.input-pill:focus {
-  outline: 2px solid var(--ring);
-  outline-offset: 0;
+.composer:has(:focus-visible) {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
 }
 
 /* 入力欄のフォーカスは外側の composer が一つの枠で示す。 */
 .composer-input:focus-visible { outline: none; }
-
-/* 苔色で塗ったボタンは枠が地と同じ色になるので、2px 離して見せる（磨き 9）。 */
-.bg-primary:focus-visible,
-.sidebar-new:focus-visible,
-.composer-button:focus-visible {
-  outline-offset: 2px;
-}
 
 /* 引き出しの新規相談は押しやすい高さを保ち、見出しより重くしない。 */
 @media (width < 1024px) {
@@ -697,3 +691,30 @@
     padding-block: 4px;
   }
 }
+
+/* 段落はゆったり、行程や記録の詰めた行は保つ。base 層に置き、leading-* のユーティリティが勝つようにする。 */
+@layer base {
+  p { line-height: 1.8; }
+  .slot-card p,
+  .itinerary-row p,
+  .summary-card p,
+  [data-testid="chat-tool-trace"] p { line-height: inherit; }
+}
+
+/* 節の見出しは本文と同じゴシックにする。 */
+.plan-section-label,
+.plan-fold-section > summary,
+.forest-sheet h2,
+.forest-sheet h3,
+.forest-sheet h4 { font-family: var(--font-sans); }
+/* シートの題が体験の名前（地名）のときは明朝のまま。 */
+.forest-sheet h2.sheet-title-place { font-family: var(--font-serif); }
+
+/* 時刻の桁を揃える。 */
+.itinerary-timeline,
+.summary-card,
+.plan-chip,
+.route-label,
+.route-line,
+[data-testid="chat-tool-trace"],
+input[type="time"] { font-variant-numeric: tabular-nums; }

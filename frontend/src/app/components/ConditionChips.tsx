@@ -1,4 +1,4 @@
-// 森と湧水：条件チップは白地と6pxの角丸、優先条件も面色で示す。
+// 森と湧水：条件チップは白地と4pxの角丸、優先条件も面色で示す。
 import { useCallback, useState } from "react";
 import { useLang } from "../lib/i18n";
 import type { PlanAction, PlanPayload } from "../lib/plan";

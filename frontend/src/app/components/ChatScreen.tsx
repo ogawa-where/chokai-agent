@@ -907,7 +907,7 @@ export function ChatScreen({
         {t("app.name")}
       </h1>
       <p
-        className="mt-3 text-muted-foreground leading-relaxed whitespace-pre-line balanced-text"
+        className="mt-3 text-muted-foreground leading-[1.8] whitespace-pre-line balanced-text"
         style={{ fontSize: "14px" }}
       >
         {t("chat.greeting")}
@@ -1333,7 +1333,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute bottom-[calc(100%+16px)] right-4 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-primary shadow-none max-lg:group-focus-within/composer:hidden"
+                  className="absolute bottom-[calc(100%+16px)] right-4 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-primary shadow-none max-lg:group-focus-within/composer:hidden"
                 >
                   <ArrowDown size={18} />
                 </button>
@@ -1435,7 +1435,7 @@ function UserMenu({
       <button
         ref={toggleRef}
         type="button"
-        className="min-h-[44px] px-2 font-[family-name:var(--font-sans)] text-muted-foreground tracking-[0.04em] rounded-[6px] hover:outline hover:outline-1 hover:outline-border focus:outline focus:outline-1 focus:outline-border focus:outline-offset-0"
+        className="min-h-[44px] px-2 font-[family-name:var(--font-sans)] text-muted-foreground tracking-[0.04em] rounded-[8px] hover:outline hover:outline-1 hover:outline-border "
         style={{ fontSize: "12px" }}
         aria-haspopup="true"
         aria-expanded={open}
@@ -1449,7 +1449,7 @@ function UserMenu({
       {open && (
         <div
           id={menuId}
-          className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-border bg-background p-3"
+          className="absolute right-0 top-full mt-1 w-56 rounded-sm border border-border bg-background p-3"
           data-testid="chat-user-menu-panel"
         >
           <div className="flex flex-col gap-0.5 text-muted-foreground" data-testid="chat-user">
@@ -1490,7 +1490,7 @@ function UserMenu({
                     );
                   }}
                   className={
-                    "flex-1 rounded-[6px] border disabled:opacity-60 " +
+                    "flex-1 rounded-[8px] border disabled:opacity-60 " +
                     (lang === l
                       ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
                       : "border-border bg-card text-foreground")

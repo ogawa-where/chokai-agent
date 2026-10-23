@@ -61,7 +61,7 @@ export function OnboardingScreen({
         <h1 className="text-foreground" style={{ fontSize: "24px" }}>
           {t("onboarding.title")}
         </h1>
-        <p className="text-muted-foreground leading-relaxed" style={{ fontSize: "14px" }}>
+        <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "14px" }}>
           {t("onboarding.lead")}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -75,7 +75,7 @@ export function OnboardingScreen({
                 disabled={pending}
                 onClick={() => toggle(tag.id)}
                 className={
-                  "rounded-[6px] border px-4 disabled:opacity-60 " +
+                  "rounded-[8px] border px-4 disabled:opacity-60 " +
                   (on
                     ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
                     : "border-border bg-card text-foreground")
