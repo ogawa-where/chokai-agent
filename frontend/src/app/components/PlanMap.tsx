@@ -49,7 +49,12 @@ interface PlanMapProps {
   onPickOrigin?: (p: LatLon) => void;
 }
 
-const ROUTE_STYLE = { color: "#4F7355", weight: 5, opacity: 0.85, interactive: false };
+const routeStyle = () => ({
+  color: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#4F7355",
+  weight: 5,
+  opacity: 0.85,
+  interactive: false,
+});
 
 const GSI_PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
 const gsiAttribution = () =>
@@ -252,7 +257,7 @@ export default function PlanMap({
       const line = leg.geometry.coordinates.map(
         ([lon, lat]) => [lat, lon] as [number, number],
       );
-      const pl = L.polyline(line, ROUTE_STYLE)
+      const pl = L.polyline(line, routeStyle())
         // 区間ラベル（§6.3）。スマホの幅で重ならないよう地図の上は「車 約◯分」だけにし、
         // 「（渋滞・規制は含みません）」を添えた全文は地図の下の区間の一覧に出す（RouteNotes）。
         .bindTooltip(

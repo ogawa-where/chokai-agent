@@ -47,9 +47,9 @@
   /* --- Brand / Accent（苔色と山吹・湧水） --- */
   --primary: #4F7355; /* primary: 苔色 */
   --primary-active: #3C5A42; /* primary-active */
-  --primary-disabled: #CFD6CB; /* primary-disabled */
+  --primary-disabled: #DEDDD0; /* primary-disabled */
   /* 無効時も文字のコントラストを保ち、明色では面と罫を揃える。 */
-  --primary-disabled-foreground: var(--body);
+  --primary-disabled-foreground: var(--muted-foreground);
   --primary-disabled-border: var(--primary-disabled);
   --primary-foreground: #F7F7F1; /* on-primary */
   --accent-teal: #4F8F8C;
@@ -169,6 +169,13 @@
   /* 地図の所要時間と確認欄を暗い面に揃える。 */
   --route-label-overlay: rgba(27, 31, 26, 0.9);
   --notice-check-overlay: rgba(38, 43, 37, 0.7);
+}
+
+.dark .free-note,
+.dark .level-check {
+  background: var(--surface-cream-strong);
+  border: 1px solid var(--border-soft);
+  color: var(--muted-foreground);
 }
 
 @theme inline {

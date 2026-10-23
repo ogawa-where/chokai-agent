@@ -87,6 +87,13 @@
     --notice-check-overlay: rgba(38, 43, 37, 0.7);
   }
 
+  .free-note,
+  .level-check {
+    background: var(--surface-cream-strong);
+    border: 1px solid var(--border-soft);
+    color: var(--muted-foreground);
+  }
+
   /* カードの中の「確認」の地（明るいテーマは白っぽく抜いている） */
   .slot-card .notice-check {
     background: rgba(0, 0, 0, 0.18);
