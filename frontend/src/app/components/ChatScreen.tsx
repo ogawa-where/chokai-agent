@@ -897,7 +897,7 @@ export function ChatScreen({
 
   const greetingBlock = (
     <div className="empty-greeting w-full text-center">
-      <div className="empty-tree"><BeechThinking status="done" size="sm" /></div>
+      <div className="empty-tree"><BeechThinking status="done" size="md" /></div>
       <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "24px" }}>
         {t("app.name")}
       </h1>
@@ -1282,7 +1282,7 @@ export function ChatScreen({
                       style={{ fontSize: "14px" }}
                       data-testid="chat-thinking"
                     >
-                      <BeechThinking status={thinkingStatus} size="sm" />
+                      <BeechThinking status={thinkingStatus} size="xs" />
                       <div className="min-w-0 flex-1" role="status" aria-live="polite">
                         <ToolTrace entries={toolTrace} />
                       </div>

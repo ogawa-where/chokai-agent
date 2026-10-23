@@ -21,7 +21,7 @@ it("会話と入力の読み幅を680pxに揃え、思考中に罫を付けな�
   const chat = readFileSync(path.join(src, "app/components/ChatScreen.tsx"), "utf8");
   expect(chat).not.toContain("720px");
   expect(chat.match(/max-w-\[680px\]/g)?.length).toBe(3);
-  expect(chat).toContain('<BeechThinking status={thinkingStatus} size="sm" />');
+  expect(chat).toContain('<BeechThinking status={thinkingStatus} size="xs" />');
   expect(chat).not.toMatch(/ThinkingDots|chat-state-dot|chat-turn-divider|chat.send_label/);
   expect(rule(plan, ".chat-thinking")).toContain("border: 0");
   expect(readFileSync(path.join(src, "app/lib/i18n.ts"), "utf8")).not.toContain("chat.send_label");
@@ -49,4 +49,14 @@ it("条件は丸チップ、行程の補助情報は14pxで示す", () => {
 it("操作の記録は丸い札と淡い面で開閉する", () => {
   for (const declaration of ["min-height: 44px", "padding: 6px 12px", "border-radius: 9999px", "font-size: 14px"]) expect(rule(plan, ".tool-trace-summary")).toContain(declaration);
   for (const declaration of ["background: var(--surface-soft)", "border-radius: 16px", "padding: 12px 16px"]) expect(rule(plan, ".tool-trace-content")).toContain(declaration);
+});
+
+it("木は固定サイズで挨拶の中央に置き、記録の最初の行に揃える", () => {
+  const chat = readFileSync(path.join(src, "app/components/ChatScreen.tsx"), "utf8");
+  expect(chat).toContain('<div className="empty-tree"><BeechThinking status="done" size="md" /></div>');
+  expect(rule(plan, ".empty-tree")).toContain("justify-content: center");
+  expect(rule(plan, ".empty-tree")).toContain("margin-bottom: 12px");
+  expect(rule(plan, ".chat-thinking")).toContain("gap: 10px");
+  // 14px × 1.6 の行高と上下2pxの行余白を32pxの中央に合わせる。
+  expect(rule(plan, '.chat-thinking > [role="status"]')).toContain("padding-top: 2.8px");
 });

@@ -752,7 +752,9 @@ body { font-variant-numeric: tabular-nums; }
 .plan-title, .summary-card, .chat-state { overflow-wrap: anywhere; }
 
 /* 思考中は木と記録を上端で揃える。 */
-.chat-thinking { border: 0; }
+/* 木と記録の最初の行を中央で揃える。 */
+.chat-thinking { border: 0; gap: 10px; }
+.chat-thinking > [role="status"] { padding-top: 2.8px; }
 .chat-thinking [data-testid="chat-tool-trace"] { border: 0; }
 
 /* 条件は値ごとに折り返し、長い値も画面内に収める。 */
