@@ -107,12 +107,12 @@ it("ズームは枠なしの縦並びと44px・四隅12pxのボタンにする",
   expect(focus).toContain("outline-offset: 2px;");
 });
 
-it("現在の相談行は選択面、登録プランは横罫の行にする", () => {
-  expect(rule(plan, '[data-testid="saved-row"]')).toContain("border-top: 1px solid var(--border)");
+it("現在の相談行は選択面、登録プランはカードにする", () => {
+  expect(rule(plan, '[data-testid="saved-row"]')).toContain("border: 1px solid var(--border-soft)");
   const current = rule(plan, '[data-testid="sidebar"] .sidebar-current:hover');
-  expect(current).toContain("background: var(--surface-cream-strong)");
-  expect(current).toContain("color: var(--foreground)");
+  expect(current).toContain("background: var(--accent-soft)");
+  expect(current).toContain("color: var(--accent-soft-foreground)");
   expect(current).toContain("border-radius: 12px");
   expect(current).not.toMatch(/border-left|padding-left/);
-  expect(rule(plan, '[data-testid="sidebar"] .sidebar-current .text-muted-foreground')).toContain("color: var(--foreground)");
+  expect(rule(plan, '[data-testid="sidebar"] .sidebar-current .text-muted-foreground')).toContain("color: var(--accent-soft-foreground)");
 });

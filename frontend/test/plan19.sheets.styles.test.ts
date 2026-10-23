@@ -49,13 +49,13 @@ it("日付と関心は共通の選択ボタン、選択は面・罫・太字で�
   expect(component("Calendar")).toContain('className="plan-chip min-h-11 min-w-0 p-0');
   expect(component("OnboardingScreen")).toContain('className="plan-chip px-4');
   const selected = block(plan, '.plan-chip[aria-pressed="true"]');
-  for (const declaration of ["background: var(--surface-cream-strong)", "border-color: var(--foreground)", "font-weight: 700"]) expect(selected).toContain(declaration);
+  for (const declaration of ["background: var(--accent-soft)", "border: 1.5px solid var(--primary)", "font-weight: 700"]) expect(selected).toContain(declaration);
 });
 
-it("シートの題は20px、登録プランは面や角丸のない横罫の行", () => {
+it("シートの題は20px、登録プランは16pxのカード", () => {
   expect(block(plan, ".forest-sheet h2")).toContain("font-size: 20px");
   const saved = block(plan, '[data-testid="saved-row"]');
-  for (const declaration of ["border-top: 1px solid var(--border)", "background: transparent", "border-radius: 12px"]) expect(saved).toContain(declaration);
+  for (const declaration of ["border: 1px solid var(--border-soft)", "background: var(--card)", "border-radius: 16px", "padding: 16px", "margin-bottom: 10px"]) expect(saved).toContain(declaration);
 });
 
 it("認証と導入は主ボタンを各画面一つにする", () => {

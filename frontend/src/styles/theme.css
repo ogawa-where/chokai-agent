@@ -149,7 +149,7 @@
 
   /* --- Semantic --- */
   --destructive: #F08A84;
-  --destructive-foreground: #FFFFFF;
+  --destructive-foreground: #22211F;
 
   /* --- Line / Input --- */
   --border: #3A3936;
@@ -335,6 +335,7 @@
     justify-content: flex-end;
     padding: 6px 8px 8px;
   }
+  /* 停止記号は12pxの内側の印なので3pxを保つ。 */
   .composer-stop {
     width: 12px;
     height: 12px;

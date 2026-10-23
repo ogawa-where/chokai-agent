@@ -1,4 +1,4 @@
-// 入力と操作は6pxの角丸、主ボタンだけ緑の塗りにする。
+// 入力は12px、主ボタンは丸く揃える。
 // ログインの画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1・§3.3）。
 //
 // 呼び名をそのまま送り、照合はサーバで行う。
@@ -53,7 +53,7 @@ export function LoginScreen({
           void submit();
         }}
       >
-        <h1 className="text-foreground" style={{ fontSize: "24px" }}>
+        <h1 className="text-foreground font-bold" style={{ fontSize: "24px" }}>
           {t("login.title")}
         </h1>
         {notice && (
@@ -85,7 +85,7 @@ export function LoginScreen({
         <button
           type="submit"
           disabled={pending || !valid}
-          className="rounded-[6px] bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+          className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           style={{ fontSize: "16px" }}
         >
           {t("login.submit")}

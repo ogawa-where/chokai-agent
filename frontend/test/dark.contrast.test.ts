@@ -68,6 +68,9 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("暗い配色 %s",
     ["--accent-amber-text", "--background"],
     ["--foreground", "--background"],
     ["--foreground", "--card"],
+    ["--accent-soft-foreground", "--accent-soft"],
+    ["--muted-foreground", "--popover"],
+    ["--foreground", "--input-background"],
     ["--foreground", "--surface-soft"],
     ["--foreground", "--user-bubble"],
     ["--foreground", "--surface-cream-strong"],
@@ -85,6 +88,7 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("暗い配色 %s",
     ["--foreground", "--level-stop-bg"],
     ["--foreground", "--level-caution-bg"],
     ["--destructive", "--background"],
+    ["--destructive-foreground", "--destructive"],
   ];
 
   it.each(pairs)("%s × %s が 4.5:1 以上", (fg, bg) => {

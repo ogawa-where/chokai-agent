@@ -1,4 +1,4 @@
-// 入力と操作は6pxの角丸、主ボタンだけ緑の塗りにする。
+// 入力は12px、主ボタンは丸く揃える。
 // 新規登録の画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1・§3.3）。
 //
 // ユーザー名（1〜40文字。前後の空白は除く）だけを入れる。氏名・連絡先の欄は作らない。
@@ -52,7 +52,7 @@ export function RegisterScreen({
           void submit();
         }}
       >
-        <h1 className="text-foreground" style={{ fontSize: "24px" }}>
+        <h1 className="text-foreground font-bold" style={{ fontSize: "24px" }}>
           {t("register.title")}
         </h1>
         <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "14px" }}>
@@ -87,7 +87,7 @@ export function RegisterScreen({
         <button
           type="submit"
           disabled={pending || !valid}
-          className="rounded-[6px] bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+          className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           style={{ fontSize: "16px" }}
         >
           {t("register.submit")}

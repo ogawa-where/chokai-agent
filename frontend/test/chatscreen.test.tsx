@@ -80,7 +80,7 @@ describe("挨拶と入力バー", () => {
     render(<ChatScreen onSend={vi.fn()} />);
 
     expect(
-      await screen.findByText(/公園の資料をもとにお答えします/),
+      await screen.findByText(/鳥海国定公園での一日をいっしょに考えます。/),
     ).toBeInTheDocument();
     expect(screen.getByText("丸池様ってどんなところ？")).toBeInTheDocument();
     expect(screen.getByTestId("chat-input")).toHaveAttribute(
@@ -103,7 +103,7 @@ describe("挨拶と入力バー", () => {
     const heading = screen.getByRole("heading", { level: 1 });
     const ridge = screen.getByTestId("empty-ridge");
     expect(heading.nextElementSibling?.nextElementSibling).toBe(ridge);
-    expect(heading.nextElementSibling).toHaveTextContent(/公園の資料をもとにお答えします/);
+    expect(heading.nextElementSibling).toHaveTextContent(/鳥海国定公園での一日をいっしょに考えます。/);
     expect(heading.parentElement).toHaveClass("w-full", "text-center");
     expect(ridge.parentElement).not.toBe(container.querySelector(".composer")?.parentElement);
     const starters = container.querySelectorAll<HTMLButtonElement>(".starters > button");
@@ -137,7 +137,7 @@ describe("送信と応答", () => {
     expect(d.onSend).toHaveBeenCalledWith("丸池様ってどんなところ？", expect.any(Object));
     // 送信済みの入力は消える。挨拶も消える（会話が始まった）。
     expect(screen.getByTestId("chat-input")).toHaveValue("");
-    expect(screen.queryByText(/公園の資料をもとにお答えします/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/鳥海国定公園での一日をいっしょに考えます。/)).not.toBeInTheDocument();
 
     act(() => d.handlers?.onToken?.("神秘的な湧水池です。"));
     act(() => d.resolve());
@@ -682,7 +682,7 @@ describe("会話の復元", () => {
       "プランを更新しました：水辺を増やしました",
     );
     // 会話が始まっているので挨拶は出さない。
-    expect(screen.queryByText(/公園の資料をもとにお答えします/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/鳥海国定公園での一日をいっしょに考えます。/)).not.toBeInTheDocument();
     expect(onConversation).toHaveBeenCalledWith(12);
   });
 
@@ -690,7 +690,7 @@ describe("会話の復元", () => {
     const loadLatest = vi.fn().mockResolvedValue(null);
     render(<ChatScreen onSend={vi.fn()} loadLatest={loadLatest} />);
     await waitFor(() => expect(loadLatest).toHaveBeenCalled());
-    expect(await screen.findByText(/公園の資料をもとにお答えします/)).toBeInTheDocument();
+    expect(await screen.findByText(/鳥海国定公園での一日をいっしょに考えます。/)).toBeInTheDocument();
     expect(screen.queryByTestId("chat-message-user")).not.toBeInTheDocument();
   });
 
@@ -754,7 +754,7 @@ describe("読み込み中の入力バー（計画2 Task 4）", () => {
     expect(await screen.findByText("前回の会話を読み込めませんでした")).toBeInTheDocument();
     expect(screen.queryByTestId("empty-ridge")).not.toBeInTheDocument();
     // 空の会話（挨拶・スターター）は出さず、入力欄も押せない（新しい会話を作らせない）。
-    expect(screen.queryByText(/公園の資料をもとにお答えします/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/鳥海国定公園での一日をいっしょに考えます。/)).not.toBeInTheDocument();
     expect(screen.queryByText("丸池様ってどんなところ？")).not.toBeInTheDocument();
     expect(screen.getByTestId("chat-input")).toBeDisabled();
     expect(onAuthError).not.toHaveBeenCalled();
@@ -1130,7 +1130,7 @@ it.each([390, 1280])("%ipx のヘッダーはタイトルの幅を左右の操�
   const header = actions.parentElement!;
   const title = actions.previousElementSibling!;
   expect(header).toHaveClass("flex");
-  expect(title).toHaveClass("flex-1", "min-w-0", "whitespace-normal");
+  expect(title).toHaveClass("flex-1", "min-w-0", "whitespace-nowrap", "truncate");
   expect(actions).toHaveClass("shrink-0");
   expect(actions).not.toHaveClass("absolute");
   expect(header.firstElementChild).toHaveClass("shrink-0");

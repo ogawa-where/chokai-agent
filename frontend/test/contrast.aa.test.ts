@@ -82,6 +82,10 @@ describe("本文・見出しインクは明色面すべてで AA(4.5:1) を満�
 
   const pairs = [
     ["--destructive", "--background"],
+    ["--destructive-foreground", "--destructive"],
+    ["--accent-soft-foreground", "--accent-soft"],
+    ["--muted-foreground", "--popover"],
+    ["--foreground", "--input-background"],
     ["--primary", "--background"],
     ["--primary", "--card"],
     ["--muted-foreground", "--background"],

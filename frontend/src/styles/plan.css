@@ -9,7 +9,7 @@
   padding: 1px 5px;
   background: var(--route-label-overlay);
   border: 1px solid var(--primary);
-  border-radius: 8px;
+  border-radius: 9999px;
   color: var(--foreground);
   font: 700 14px/1.4 var(--font-sans);
   font-variant-numeric: tabular-nums;
@@ -389,7 +389,7 @@
 
   /* 地図 */
   .plan-map {
-    border-radius: 8px;
+    border-radius: 16px;
     overflow: hidden;
     border: 1px solid var(--border);
     background: var(--surface-soft);
@@ -399,7 +399,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
+    border-radius: 16px;
     background: var(--surface-soft);
     color: var(--muted-foreground);
     font-size: 14px;
@@ -548,9 +548,9 @@
   .plan-chip:active:not(:disabled) { background: var(--surface-cream-strong); }
   /* 選択中は面に加えて文字と罫でも示す。 */
   .plan-chip[aria-pressed="true"] {
-    background: var(--surface-cream-strong);
-    border-color: var(--foreground);
-    color: var(--foreground);
+    background: var(--accent-soft);
+    border: 1.5px solid var(--primary);
+    color: var(--accent-soft-foreground);
     font-weight: 700;
   }
   /* 移動や昼食も同じ行送りにする。 */
@@ -567,18 +567,18 @@
   background: var(--input-background);
   color: var(--foreground);
   border: 1px solid var(--input-border);
-  border-radius: 12px;
+  border-radius: 9999px;
   min-height: 44px;
 }
 [data-testid="sidebar"] .sidebar-current,
 [data-testid="sidebar"] .sidebar-current:hover {
-  background: var(--surface-cream-strong);
-  color: var(--foreground);
+  background: var(--accent-soft);
+  color: var(--accent-soft-foreground);
   border-radius: 12px;
 }
 /* 現在行の日付も濃い面の上で読みやすくする。 */
 [data-testid="sidebar"] .sidebar-current .text-muted-foreground {
-  color: var(--foreground);
+  color: var(--accent-soft-foreground);
 }
 .forest-sheet,
 .forest-answer { line-height: 1.5; }
@@ -587,7 +587,7 @@
   border: 1px solid var(--input-border);
   background: var(--input-background);
 }
-.icon-button { border-radius: 12px; }
+.icon-button { border-radius: 9999px; }
 [data-testid="saved-row"] .plan-title { font-family: var(--font-sans); }
 /* 挨拶と稜線を中央に揃える。 */
 .empty-tree { display: flex; justify-content: center; margin-bottom: 12px; }
@@ -786,12 +786,13 @@ body { font-variant-numeric: tabular-nums; }
 .conditions-hint { margin-top: 8px; font-size: 14px; color: var(--muted-foreground); }
 .forest-answer { background: transparent; border-radius: 12px; }
 
-/* 登録したプランの一覧は余白と区切りで読む。 */
+/* 登録したプランを余白のあるカードにする。 */
 [data-testid="saved-row"] {
-  border-top: 1px solid var(--border);
-  background: transparent;
-  border-radius: 12px;
-  padding-block: 16px;
+  border: 1px solid var(--border-soft);
+  background: var(--card);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 10px;
 }
 .forest-sheet h2 { font-size: 20px; font-weight: 700; }
 /* 地図の帰属も不透明な中立の面で読む。 */
@@ -827,3 +828,17 @@ body { font-variant-numeric: tabular-nums; }
   .plan-tab[aria-selected="true"] { background: var(--accent-soft); }
 }
 .plan-link { border-radius: 9999px; }
+
+/* シートとヘッダーの面を暖かく揃える。 */
+.forest-sheet {
+  border-radius: 24px 24px 0 0;
+  background: var(--card);
+  box-shadow: 0 -1px 3px rgb(46 44 41 / .06);
+}
+@media (min-width: 640px) { .forest-sheet { border-radius: 24px; } }
+:is(.forest-sheet, .forest-answer) :is(input, select, textarea) { min-height: 44px; min-width: 0; max-width: 100%; }
+.activity-hero { border-radius: 16px; }
+.chat-header-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-testid="chat-user-menu-panel"] { box-shadow: var(--shadow-card); }
+.dark .forest-sheet { box-shadow: none; }
+@media (prefers-color-scheme: dark) { .forest-sheet { box-shadow: none; } }
