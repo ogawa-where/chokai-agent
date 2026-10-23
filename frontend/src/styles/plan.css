@@ -42,8 +42,8 @@
   line-height: 44px;
   background: var(--card);
   color: var(--foreground);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
   font-size: 20px;
 }
 .plan-map .leaflet-touch .leaflet-bar a.leaflet-disabled,
@@ -248,9 +248,13 @@
   }
 
   .plan-link {
-    color: var(--body-strong);
+    display: inline-block;
+    min-height: 44px;
+    padding-block: 8px;
+    font-size: 16px;
+    color: var(--primary);
     text-decoration: underline;
-    text-decoration-color: var(--muted-soft);
+    text-decoration-color: currentColor;
     text-underline-offset: 2px;
     word-break: break-word;
   }
@@ -312,9 +316,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
     color: var(--body-strong);
   }
   .icon-button:hover {
@@ -326,7 +330,7 @@
     gap: 4px;
     padding: 6px 10px;
     min-height: 44px; /* 押しやすさ（「チャットへ戻る」「一覧へ戻る」「会話に戻る」。M4） */
-    border-radius: 8px;
+    border-radius: 6px;
     font-size: 14px;
     color: var(--foreground);
   }
@@ -340,7 +344,7 @@
     padding: 6px 0;
     font-size: 14px;
     font-weight: 400;
-    border-radius: 8px;
+    border-radius: 6px;
     color: var(--muted-foreground);
   }
   .plan-tab[aria-selected="true"] {
@@ -442,7 +446,7 @@
     min-height: 44px;
     min-width: 44px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: 6px;
     border: 1px solid var(--input-border);
     background: var(--input-background);
     color: var(--foreground);
@@ -463,7 +467,7 @@
     flex: 1;
     min-width: 0;
     padding: 0 8px;
-    border-radius: 8px;
+    border-radius: 6px;
     border: 1px solid var(--input-border);
     background: var(--input-background);
     color: var(--foreground);
@@ -547,15 +551,17 @@
 /* 案内所の行程表：ユーティリティより優先し、共有フォームも同じ面と形に揃える。 */
 [data-testid="sidebar"] .sidebar-new,
 [data-testid="sidebar"] .sidebar-new:hover {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border-radius: 8px;
+  background: var(--input-background);
+  color: var(--foreground);
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  min-height: 44px;
 }
 [data-testid="sidebar"] .sidebar-current,
 [data-testid="sidebar"] .sidebar-current:hover {
   background: var(--surface-cream-strong);
   color: var(--foreground);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 /* 現在行の日付も濃い面の上で読みやすくする。 */
 [data-testid="sidebar"] .sidebar-current .text-muted-foreground {
@@ -564,12 +570,12 @@
 .forest-sheet,
 .forest-answer { line-height: 1.5; }
 :is(.forest-sheet, .forest-answer) :is(input, select, textarea) {
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid var(--input-border);
   background: var(--input-background);
 }
 .back-button,
-.icon-button { border-radius: 8px; }
+.icon-button { border-radius: 6px; }
 [data-testid="saved-row"] .plan-title { font-family: var(--font-sans); }
 /* 稜線を見出しの直下に小さく添える。 */
 .empty-ridge {
@@ -755,3 +761,18 @@ body { font-variant-numeric: tabular-nums; }
 .plan-correction-list { display: flex; flex-direction: column; align-items: flex-start; }
 .plan-correction-link { display: block; }
 .forest-answer { background: transparent; border-radius: 0; }
+
+/* 登録したプランも行程表と同じ横罫の行にする。 */
+[data-testid="saved-row"] {
+  border-top: 1px solid var(--border);
+  background: transparent;
+  border-radius: 0;
+  padding-block: 16px;
+}
+.forest-sheet h2 { font-size: 20px; font-weight: 700; }
+/* 地図の帰属も不透明な中立の面で読む。 */
+.plan-map.leaflet-container .leaflet-control-attribution,
+.plan-map .leaflet-container .leaflet-control-attribution {
+  background: var(--card);
+  color: var(--muted-foreground);
+}

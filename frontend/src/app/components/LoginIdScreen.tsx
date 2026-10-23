@@ -66,7 +66,7 @@ export function LoginIdScreen({
         <button
           type="button"
           onClick={() => void onCopy()}
-          className="rounded-lg border border-primary bg-card text-primary px-4 py-3"
+          className="rounded-[6px] border border-primary bg-card text-primary px-4 py-3"
           style={{ fontSize: "16px" }}
         >
           {t("loginid.copy")}
@@ -82,7 +82,7 @@ export function LoginIdScreen({
         <button
           type="button"
           onClick={onNext}
-          className="rounded-lg bg-primary text-primary-foreground px-4 py-3"
+          className="rounded-[6px] bg-primary text-primary-foreground px-4 py-3"
           style={{ fontSize: "16px" }}
         >
           {t("loginid.next")}

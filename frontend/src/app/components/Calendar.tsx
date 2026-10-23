@@ -36,7 +36,7 @@ export function Calendar({
       <div className="my-3 flex items-center justify-between">
         <button
           type="button"
-          className="h-11 w-11"
+          className="plan-chip h-11 w-11 p-0"
           aria-label={t("conditions.previous")}
           onClick={() => setMonth(new Date(year, m - 1, 1))}
         >
@@ -50,7 +50,7 @@ export function Calendar({
         </b>
         <button
           type="button"
-          className="h-11 w-11"
+          className="plan-chip h-11 w-11 p-0"
           aria-label={t("conditions.next")}
           onClick={() => setMonth(new Date(year, m + 1, 1))}
         >
@@ -81,7 +81,7 @@ export function Calendar({
               disabled={disabled}
               aria-pressed={date === value}
               onClick={() => onSelect(date)}
-              className={`min-h-11 rounded-lg disabled:opacity-30 ${date === value ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+              className="plan-chip min-h-11 min-w-0 p-0 disabled:opacity-30"
             >
               {i + 1}
             </button>

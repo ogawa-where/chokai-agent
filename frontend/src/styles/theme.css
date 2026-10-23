@@ -2,8 +2,8 @@
 
 /* 中立の地と読みやすい文字色。 */
 :root {
-  --notice-check-overlay: rgba(255, 255, 255, 0.7);
-  --route-label-overlay: rgba(255, 255, 255, 0.92);
+  --notice-check-overlay: var(--card);
+  --route-label-overlay: var(--card);
   /* 行程の注意表示に使う三段階の色。 */
   --level-stop-bg: #fbeceb;
   --level-stop-line: #c64545;
@@ -150,13 +150,13 @@
   --ring: #8CC3A0;
 
   /* --- 注意の3段階（plan.css） --- */
-  --level-stop-bg: #21261F;
+  --level-stop-bg: #272827;
   --level-stop-line: #d46a6a;
-  --level-stop-tag-bg: #33392F;
+  --level-stop-tag-bg: #333432;
   --level-stop-ink: #f7cdc9;
-  --level-caution-bg: #29271F;
+  --level-caution-bg: #272827;
   --level-caution-line: #C99A3B;
-  --level-caution-tag-bg: #403B2D;
+  --level-caution-tag-bg: #333432;
   --level-caution-ink: #f6dcb0;
   --level-check-bg: #272827;
   --level-check-line: #3E3F3D;
@@ -164,8 +164,8 @@
   --level-check-ink: #D4D4D0;
 
   /* 地図の所要時間と確認欄を暗い面に揃える。 */
-  --route-label-overlay: rgba(31, 32, 31, 0.9);
-  --notice-check-overlay: rgba(43, 44, 43, 0.7);
+  --route-label-overlay: var(--card);
+  --notice-check-overlay: var(--card);
 }
 
 .dark .free-note {
@@ -254,7 +254,7 @@
 @layer components {
   .input-pill {
     width: 100%;
-    border-radius: 8px;
+    border-radius: 6px;
     background: var(--input-background);
     border: 1px solid var(--input-border);
     padding: 12px 20px;

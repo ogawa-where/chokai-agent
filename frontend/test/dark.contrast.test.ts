@@ -45,7 +45,7 @@ function darkTokens(source = DARK_CSS): Record<string, string> {
   return out;
 }
 
-describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (source) => {
+describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("暗い配色 %s", (source) => {
   const t = darkTokens(source);
 
   it("index.css が plan.css の後に読み込む（トークンを上書きできる順）", () => {
@@ -109,12 +109,17 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("森の夜 %s", (s
     expect(contrast(t["--ring"], t["--background"])).toBeGreaterThanOrEqual(3);
   });
 
+  it("入力と枠ボタンの輪郭は各面に対して3:1以上", () => {
+    for (const surface of ["--background", "--surface-soft", "--card", "--input-background"])
+      expect(contrast(t["--input-border"], t[surface])).toBeGreaterThanOrEqual(3);
+  });
+
   it("濃色のボタン（surface-dark）は暗い地の上で地と区別できる", () => {
     expect(contrast(t["--surface-dark"], t["--background"])).toBeGreaterThanOrEqual(3);
   });
 });
 
-// 半透明のトークンも含め、手動テーマと OS テーマの値を揃える。
+// 地図の面のトークンも含め、手動テーマと OS テーマの値を揃える。
 it("ダークテーマのトークンが両ファイルで一致する", () => {
   const tokens = (source: string, pattern: RegExp) => {
     const block = pattern.exec(readFileSync(source, "utf8"))![1];
@@ -123,6 +128,6 @@ it("ダークテーマのトークンが両ファイルで一致する", () => {
   const os = tokens(DARK_CSS, /:root\s*\{([\s\S]*?)\n {2}\}/);
   const manual = tokens(path.join(SRC, "styles/theme.css"), /\.dark\s*\{([\s\S]*?)\n\}/);
   expect(os).toEqual(manual);
-  expect(os["--route-label-overlay"]).toBe("rgba(31, 32, 31, 0.9)");
-  expect(os["--notice-check-overlay"]).toBe("rgba(43, 44, 43, 0.7)");
+  expect(os["--route-label-overlay"]).toBe("var(--card)");
+  expect(os["--notice-check-overlay"]).toBe("var(--card)");
 });

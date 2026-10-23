@@ -1317,7 +1317,7 @@ export function ChatScreen({
             <div
               ref={composerBarRef}
               data-testid="chat-composer-bar"
-              className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background/95 backdrop-blur group/composer"
+              className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background group/composer"
             >
               {messages.length > 0 && showScrollBottom && (
                 <button
@@ -1330,7 +1330,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute bottom-[calc(100%+16px)] right-4 flex h-11 w-11 items-center justify-center rounded-[6px] border border-[var(--input-border)] bg-[var(--input-background)] text-primary shadow-none max-lg:group-focus-within/composer:hidden"
+                  className="absolute bottom-[calc(100%+16px)] right-4 flex h-11 w-11 items-center justify-center rounded-[6px] border border-[var(--input-border)] bg-[var(--input-background)] text-primary max-lg:group-focus-within/composer:hidden"
                 >
                   <ArrowDown size={18} />
                 </button>
@@ -1432,7 +1432,7 @@ function UserMenu({
       <button
         ref={toggleRef}
         type="button"
-        className="min-h-[44px] px-2 font-[family-name:var(--font-sans)] text-muted-foreground tracking-[0.04em] rounded-[8px] hover:outline hover:outline-1 hover:outline-border "
+        className="min-h-[44px] px-2 font-[family-name:var(--font-sans)] text-muted-foreground tracking-[0.04em] rounded-[6px] hover:outline hover:outline-1 hover:outline-border "
         style={{ fontSize: "14px" }}
         aria-haspopup="true"
         aria-expanded={open}
@@ -1487,7 +1487,7 @@ function UserMenu({
                     );
                   }}
                   className={
-                    "flex-1 rounded-[8px] border disabled:opacity-60 " +
+                    "flex-1 rounded-[6px] border disabled:opacity-60 " +
                     (lang === l
                       ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
                       : "border-border bg-card text-foreground")

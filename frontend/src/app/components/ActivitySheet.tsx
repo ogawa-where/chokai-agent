@@ -252,7 +252,7 @@ function ActivityDetails({
                   <button
                     key={r.reason}
                     type="button"
-                    className="min-h-11 rounded-lg border border-destructive bg-card px-3 py-1 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
+                    className="min-h-11 rounded-[6px] border border-destructive bg-card px-3 py-1 text-sm text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground disabled:opacity-50"
                     disabled={disabled}
                     onClick={() => {
                       setRemoving(false);

@@ -4,7 +4,7 @@ import { listSaved as defaultListSaved, type SavedSummary } from "../lib/savedPl
 import { dateLabel } from "../lib/plan";
 import { useLang } from "../lib/i18n";
 
-// サイドバーは淡い森の面、現在の相談だけ少し濃い面で示す。
+// サイドバーは中立の面、現在の相談だけ少し濃い面で示す。
 // 日付の境界は端末のタイムゾーンによらず日本時間に揃える。
 const jstDay = (value: string | number) => Math.floor((new Date(value).getTime() + 9 * 3600_000) / 86400_000);
 
@@ -57,7 +57,7 @@ export function Sidebar({
       ? `${prefix}（${"日月火水木金土"[day]}） ${item.area.name}`
       : `${dateLabel({ date: item.date, weekday_ja: null })} ${item.area.name}`;
   };
-  const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-sm disabled:opacity-50 hover:bg-background";
+  const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-base disabled:opacity-50 hover:bg-background";
   return (
     <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden border-r border-border bg-[var(--surface-soft)] p-3 text-foreground">
       <p className="mb-5 text-sm font-bold font-sans">{t("app.name_short")}</p>

@@ -1,4 +1,4 @@
-// 入力は10px、主要ボタンは苔色、選択肢は6pxの角丸で揃える。
+// 入力と操作は6pxの角丸、主ボタンだけ緑の塗りにする。
 // ログインの画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1・§3.3）。
 //
 // ログイン ID だけを入れる（パスワードは無い）。小文字・全角・空白混じりでも通すため、
@@ -88,7 +88,7 @@ export function LoginScreen({
         <button
           type="submit"
           disabled={pending || !valid}
-          className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+          className="rounded-[6px] bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           style={{ fontSize: "16px" }}
         >
           {t("login.submit")}
@@ -99,7 +99,7 @@ export function LoginScreen({
             e.preventDefault();
             onRegister();
           }}
-          className="self-center inline-flex items-center text-muted-foreground underline"
+          className="plan-chip self-center inline-flex items-center px-4"
           style={{ fontSize: "14px", minHeight: "44px" }}
         >
           {t("login.to_register")}
