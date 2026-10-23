@@ -36,6 +36,10 @@ function drain(scene: BeechScene) {
   expect(scene.leafCount).toBe(0);
 }
 describe("BeechScene", () => {
+  it("uses the paper and moss palettes", () => {
+    expect(DEFAULT_BEECH_PALETTE).toMatchObject({ crown: "#7F9A7D", crownHighlight: "#A3B898", leaves: ["#4F7355", "#C99A3B", "#B68B56"] });
+    expect(DARK_BEECH_PALETTE.leaves).toEqual(["#93BB97", "#C99A3B", "#C9A06A"]);
+  });
   it("spawns scattered leaves, preserves transitions and drains on done", () => {
     const scene = new BeechScene(context, 160, 100, DEFAULT_BEECH_PALETTE, () => 0, mulberry32(12345));
     scene.setStatus("searching");
