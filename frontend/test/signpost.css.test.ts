@@ -95,3 +95,26 @@ it("要約番号は明朝の等幅数字で、丸・面・枠を付けない", (
     expect(number).toContain(value);
   expect(number).not.toMatch(/background|border|radius/);
 });
+
+
+it("ズームは枠なしの縦並びと44px・四隅8pxのボタンにする", () => {
+  const selectors = [".plan-map .leaflet-touch .leaflet-bar", ".plan-map .leaflet-control-zoom.leaflet-bar"];
+  const block = (selector: string) => {
+    const start = plan.indexOf(selector);
+    expect(start).toBeGreaterThanOrEqual(0);
+    return plan.slice(plan.indexOf("{", start) + 1, plan.indexOf("}", start));
+  };
+  for (const selector of selectors) {
+    for (const value of ["border: none;", "background: none;", "padding: 0;", "overflow: visible;", "box-shadow: none;", "display: flex;", "flex-direction: column;", "gap: 4px;"])
+      expect(block(selector)).toContain(value);
+    for (const suffix of [" a,", " a:first-child,", " a:last-child"]) {
+      for (const value of ["width: 44px;", "height: 44px;", "line-height: 44px;", "border-radius: 8px;", "border: 1px solid var(--border);", "background: var(--card);", "color: var(--foreground);", "font-size: 20px;"])
+        expect(block(selector + suffix)).toContain(value);
+    }
+    expect(block(selector + " a.leaflet-disabled")).toContain("color: var(--muted-foreground);");
+  }
+  expect(plan.indexOf(selectors[0])).toBeLessThan(plan.indexOf("@layer"));
+  const focus = rule(plan, ".composer:has(:focus-visible)");
+  expect(focus).toContain("outline: 2px solid var(--foreground);");
+  expect(focus).toContain("outline-offset: 2px;");
+});
