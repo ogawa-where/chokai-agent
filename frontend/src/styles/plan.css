@@ -667,15 +667,6 @@
   [data-testid="empty-ridge"],
   .chat-disclaimer { display: none; }
   [data-testid="chat-screen"] > header { height: 48px; }
-  /* 入力欄と44pxの送信操作を横に並べ、カードの高さを約56pxに収める。 */
-  .composer {
-    display: flex;
-    align-items: end;
-    gap: 8px;
-    padding: 5px;
-  }
-  .composer-input { flex: 1; min-width: 0; min-height: 44px; }
-  .composer > div { flex-shrink: 0; padding-top: 0; }
   /* 状態行だけを隠し、会話内の質問チップは引き続き操作できる。 */
   [data-testid="chat-state"] { display: none; }
   .activity-hero {
@@ -729,7 +720,7 @@ body { font-variant-numeric: tabular-nums; }
 .plan-title, .summary-card, .chat-state { overflow-wrap: anywhere; }
 
 /* ターンは利用者の行の上の罫で区切る。 */
-[data-testid="chat-message-user"] {
+[data-testid="chat-message-user"].chat-turn-divider {
   border-top: 1px solid var(--border);
   padding-top: 16px;
 }
@@ -739,7 +730,9 @@ body { font-variant-numeric: tabular-nums; }
 
 /* 条件の文は折り返しても操作領域が重ならない高さにする。 */
 .conditions-paragraph { font-size: 16px; line-height: 1.9; }
+.condition-item { display: inline-flex; align-items: baseline; max-width: 100%; }
 .condition-link {
+  min-width: 0;
   display: inline-block;
   min-height: 44px;
   max-width: 100%;
@@ -757,7 +750,8 @@ body { font-variant-numeric: tabular-nums; }
 }
 .condition-link:hover { text-decoration-thickness: 2px; }
 .condition-link:disabled { opacity: 0.5; }
-.condition-estimated { font-size: 14px; color: var(--muted-foreground); }
+.condition-estimated { font-size: 14px; color: var(--muted-foreground); white-space: nowrap; flex-shrink: 0; }
+.condition-separator { white-space: nowrap; flex-shrink: 0; }
 .plan-correction-list { display: flex; flex-direction: column; align-items: flex-start; }
 .plan-correction-link { display: block; }
 .forest-answer { background: transparent; border-radius: 0; }
@@ -776,3 +770,9 @@ body { font-variant-numeric: tabular-nums; }
   background: var(--card);
   color: var(--muted-foreground);
 }
+
+/* 行程の補助情報は通常の太さで揃える。 */
+.itinerary-range, .itinerary-reason, .free-note { font-size: 14px; font-weight: 400; }
+.itinerary-range { color: var(--muted-foreground); }
+.itinerary-reason { color: var(--body); }
+.chat-disclaimer, .chat-state { text-align: left; }

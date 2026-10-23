@@ -506,6 +506,9 @@ it("条件は区切りのある段落で、推定だけを値の直後に示す"
   expect(buttons.map(b => b.dataset.kind)).toEqual(["date", "time", "party", "car", "effort", "interest"]);
   for (const button of buttons) {
     expect(button).toHaveClass("condition-link");
+    expect(button.parentElement).toHaveClass("condition-item");
+    const separator = button.parentElement?.querySelector(".condition-separator");
+    if (separator) expect(button.parentElement?.lastChild).toBe(separator);
     expect(button).not.toHaveClass("plan-chip");
     expect(button.getAttribute("aria-label")).toBeTruthy();
     if (button.dataset.estimated === "true") {

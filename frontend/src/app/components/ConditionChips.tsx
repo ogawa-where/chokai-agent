@@ -1,5 +1,5 @@
 // 条件は一つの文にし、推定は文字で示す。
-import { Fragment, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { useLang } from "../lib/i18n";
 import type { PlanAction, PlanPayload } from "../lib/plan";
 import { ConditionSheet, type ConditionKind } from "./ConditionSheet";
@@ -78,22 +78,22 @@ export function ConditionChips({
                   : "・",
             );
           return (
-            <Fragment key={group.kind}>
-              {index > 0 && (lang === "en" ? ", " : "・")}
-            <button
-              type="button"
-              key={group.kind}
-              disabled={disabled}
-              data-estimated={estimated}
-              data-kind={group.kind}
-              aria-label={`${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
-              onClick={() => setOpen(group.kind)}
-              className={`condition-link disabled:opacity-50 ${priority === group.kind ? "font-bold" : ""}`}
-            >
-              {value || t(`conditions.${group.kind}`)}
-            </button>
-            {estimated && <span className="condition-estimated">{t("conditions.estimated")}</span>}
-            </Fragment>
+            <span className="condition-item" key={group.kind}>
+              <button
+                type="button"
+                key={group.kind}
+                disabled={disabled}
+                data-estimated={estimated}
+                data-kind={group.kind}
+                aria-label={`${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
+                onClick={() => setOpen(group.kind)}
+                className={`condition-link disabled:opacity-50 ${priority === group.kind ? "font-bold" : ""}`}
+              >
+                {value || t(`conditions.${group.kind}`)}
+              </button>
+              {estimated && <span className="condition-estimated">{t("conditions.estimated")}</span>}
+              {index < groups.length - 1 && <span className="condition-separator">{lang === "en" ? ", " : "・"}</span>}
+            </span>
           );
         })}
       </p>

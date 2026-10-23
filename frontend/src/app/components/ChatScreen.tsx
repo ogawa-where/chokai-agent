@@ -880,8 +880,6 @@ export function ChatScreen({
           className="composer-input disabled:opacity-60"
           style={{ fontSize: "16px", lineHeight: 1.6 }}
         />
-        <div className="flex items-center gap-2 pt-1.5">
-          <span className="flex-1" />
           <button
             onClick={() => pending ? stop() : void submit(input)}
             disabled={!pending && (inputLocked || input.trim().length === 0)}
@@ -891,7 +889,6 @@ export function ChatScreen({
           >
             {pending ? <span aria-hidden>■</span> : t("chat.send_label")}
           </button>
-        </div>
       </div>
     </>
   );
@@ -1231,7 +1228,7 @@ export function ChatScreen({
                           ref={m.role === "user" ? latestUserRef : undefined}
                           data-testid={`chat-message-${m.role}`}
                           className={
-                            m.role === "user" ? "bubble-user" : "bubble-assistant"
+                            m.role === "user" ? `bubble-user ${messages.slice(0, i).some((message) => message.role === "user") ? "chat-turn-divider" : ""}` : "bubble-assistant"
                           }
                           style={{
                             fontSize: "16px",
@@ -1338,7 +1335,7 @@ export function ChatScreen({
               <div className="w-full lg:max-w-[720px] lg:mx-auto">
                 {started && (
                   <p
-                    className="chat-disclaimer text-muted-foreground text-center pb-1.5"
+                    className="chat-disclaimer text-muted-foreground text-left pb-1.5"
                     style={{ fontSize: "14px" }}
                   >
                     {t("chat.disclaimer")}
