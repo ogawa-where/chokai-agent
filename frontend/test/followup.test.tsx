@@ -379,7 +379,7 @@ describe("会話の画面と answer_replace", () => {
     expect(msg).not.toHaveTextContent("回れます");
     expect(msg).not.toHaveTextContent("後から来た");
     expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(
-      "ナレッジと突き合わせて言い直しました",
+      "資料と突き合わせて言い直しました",
     );
     expect(screen.queryByTestId("chat-citation")).toBeNull();
     expect(document.querySelector('[data-tool="_revise"]')).toHaveAttribute("data-status", "done");

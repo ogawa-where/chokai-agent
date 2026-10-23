@@ -62,7 +62,7 @@ function describeEntry(entry: ToolTraceEntry, planOnly = false): { icon: string;
   return { icon: "🛠", text: entry.label || t("trace.other") };
 }
 
-/** バックエンドの label は「ナレッジを検索中: …」の完成形。前置きだけ剥がして再利用する。 */
+/** バックエンドの label は「鳥海の情報を探しています: …」の完成形。前置きだけ剥がして再利用する。 */
 function stripLabel(label: string): string {
   const i = label.indexOf(": ");
   return i >= 0 ? label.slice(i + 2) : label;

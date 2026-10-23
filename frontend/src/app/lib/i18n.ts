@@ -164,8 +164,8 @@ const DICT = {
 
   // --- チャット ---
   "chat.greeting": {
-    ja: "鳥海国定公園の見どころ・登山・湿原・湧水・アクセスについて\nナレッジをもとにお答えします",
-    en: "Ask about sights, hiking, wetlands, springs and access in the park.\nAnswers are based on our knowledge base",
+    ja: "鳥海国定公園の見どころ・登山・湿原・湧水・アクセスについて\n公園の資料をもとにお答えします",
+    en: "Ask about sights, hiking, wetlands, springs and access in the park.\nAnswers are based on the park's materials",
   },
   "chat.starter1": { ja: "丸池様ってどんなところ？", en: "What is Maruike-sama like?" },
   "chat.starter2": {
@@ -242,12 +242,14 @@ const DICT = {
   "chat.state_plan": { ja: "プランを表示中。質問には組み直さずに答えます", en: "Plan shown. Questions are answered without changing it" },
   "chat.state_ask": { ja: "次の発話はプランを変えません", en: "Your next message won't change the plan" },
   "chat.cancel": { ja: "やめる", en: "Cancel" },
-  "chat.thinking": { ja: "考えています…", en: "Thinking…" },
+  "chat.thinking": { ja: "ご要望を読んでいます…", en: "Reading your request…" },
+  "chat.thinking_search": { ja: "鳥海の情報を探しています…", en: "Looking through Chōkai's information…" },
+  "chat.thinking_plan": { ja: "プランを組み立てています…", en: "Putting your plan together…" },
   "chat.rebuilding": { ja: "プランを組み直しています…", en: "Rebuilding the plan…" },
   "chat.scroll_bottom": { ja: "最下部へ移動", en: "Scroll to bottom" },
   "chat.disclaimer": {
-    ja: "この回答はナレッジベースに基づく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。",
-    en: "Answers are for reference, based on our knowledge base. Check official sources for dates, prices and services.",
+    ja: "この回答は公園の資料にもとづく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。",
+    en: "Answers are for reference, based on the park's materials. Check official sources for dates, prices and services.",
   },
   "chat.account": { ja: "アカウント（{id}）", en: "Account ({id})" },
   "chat.login_id": { ja: "ログイン ID", en: "Login ID" },
@@ -267,9 +269,9 @@ const DICT = {
   },
 
   // --- ツールのトレース・出典 ---
-  "trace.search.running": { ja: "ナレッジを探しています：{q}", en: "Searching the knowledge base: {q}" },
+  "trace.search.running": { ja: "鳥海の情報を探しています：{q}", en: "Looking through Chōkai's information: {q}" },
   "trace.search.presearch": { ja: "場所が書かれていないので、候補の場所ごとに探しています：{q}", en: "No place was named, so I'm searching each likely place: {q}" },
-  "trace.search.done": { ja: "ナレッジを探しました：{q}", en: "Searched the knowledge base: {q}" },
+  "trace.search.done": { ja: "鳥海の情報を探しました：{q}", en: "Looked through Chōkai's information: {q}" },
   "trace.search.presearch_done": { ja: "場所が書かれていないので、候補の場所ごとに探しました：{q}", en: "No place was named, so I searched each likely place: {q}" },
   "trace.plan.running": { ja: "プランを組んでいます", en: "Building the plan" },
   "trace.plan.done": { ja: "プランを組みました", en: "Built the plan" },
@@ -277,8 +279,8 @@ const DICT = {
   "trace.plan.need_time": { ja: "出発の時刻を聞きました", en: "Asked what time to start" },
   "trace.plan.day_over": { ja: "その日はもう終わるので、別の日を聞きました", en: "That day is almost over, so I asked for another day" },
   "trace.plan.none": { ja: "この条件では組めませんでした", en: "Couldn't build one under these conditions" },
-  "trace.scope.running": { ja: "ナレッジの範囲を確かめています", en: "Checking what the knowledge base covers" },
-  "trace.scope.done": { ja: "ナレッジの範囲を確かめました", en: "Checked what the knowledge base covers" },
+  "trace.scope.running": { ja: "ご案内できる範囲かを確かめています", en: "Checking whether this is something we can help with" },
+  "trace.scope.done": { ja: "ご案内できる範囲かを確かめました", en: "Checked whether this is something we can help with" },
   "trace.compose_plan.running": { ja: "プランの説明を書いています", en: "Writing up the plan" },
   "trace.compose_plan.done": { ja: "プランの説明を書きました", en: "Wrote up the plan" },
   "trace.grep.running": { ja: "原文で確かめています：{q}", en: "Checking the source text: {q}" },
@@ -293,7 +295,7 @@ const DICT = {
   },
   "trace.compose.running": { ja: "調べた内容をまとめています", en: "Putting together what I found" },
   "trace.compose.done": { ja: "調べた内容をまとめました", en: "Put together what I found" },
-  "trace.revise": { ja: "ナレッジと突き合わせて言い直しました", en: "Re-checked against the knowledge base and reworded" },
+  "trace.revise": { ja: "資料と突き合わせて言い直しました", en: "Re-checked against the park's materials and reworded" },
   "trace.summary_plan": { ja: "どう組んだか", en: "How I built it" },
   "trace.summary": { ja: "どう調べたか", en: "How I looked into it" },
 

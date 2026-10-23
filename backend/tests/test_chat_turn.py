@@ -148,7 +148,7 @@ async def test_tool_call_then_answer(store):
     (start,) = only(events, "tool_start")
     assert start["tool"] == "search_knowledge"
     assert start["queries"] == ["丸池様の水が青い理由"]
-    assert start["label"].startswith("ナレッジを検索中: ")
+    assert start["label"].startswith("鳥海の情報を探しています: ")
 
     (end,) = only(events, "tool_end")
     assert end["id"] == start["id"]  # run_id で start/end が対応する（04編 §4.5-2）
@@ -204,7 +204,7 @@ async def test_scope_note_reports_out_of_scope_without_searching(store):
     events = await collect(messages=[{"role": "user", "content": "こんにちは"}],
                            llm=llm, store=store)
     (start,) = only(events, "tool_start")
-    assert start["tool"] == "scope_note" and start["label"] == "ナレッジの範囲を確認中"
+    assert start["tool"] == "scope_note" and start["label"] == "ご案内できる範囲かを確かめています"
     assert store.search_calls == [] and store.grep_calls == []
     assert only(events, "done")[0]["citations"] == []
 

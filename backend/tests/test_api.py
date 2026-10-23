@@ -22,7 +22,7 @@ def fake_turn(monkeypatch):
     """usecases 層を差し替え、routers 層だけを見る。"""
     events = [
         {"event": "tool_start", "data": {"id": "r1", "tool": "search_knowledge",
-                                         "label": "ナレッジを検索中: 鳥海山の標高",
+                                         "label": "鳥海の情報を探しています: 鳥海山の標高",
                                          "queries": ["鳥海山の標高"]}},
         {"event": "tool_end", "data": {"id": "r1", "tool": "search_knowledge", "hit_count": 5,
                                        "no_hit": False, "elapsed_ms": 240}},

@@ -17,12 +17,12 @@ describe("ToolTrace", () => {
   it.each(["ja", "en"] as const)("renders search running/done and presearch in %s", (lang) => {
     setCurrentLang(lang);
     const { rerender } = render(<ToolTrace entries={[running]} />);
-    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "🔍ナレッジを探しています：丸池様" : "🔍Searching the knowledge base: 丸池様");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "🔍鳥海の情報を探しています：丸池様" : "🔍Looking through Chōkai's information: 丸池様");
     expect(screen.getByTestId("tool-trace-entry")).toHaveAttribute("data-status", "running");
     rerender(<ToolTrace entries={[{ ...running, presearch: true }]} />);
     expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(lang === "ja" ? "場所が書かれていないので、候補の場所ごとに探しています：丸池様" : "No place was named, so I'm searching each likely place: 丸池様");
     rerender(<ToolTrace entries={[done]} />);
-    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "✓ナレッジを探しました：丸池様" : "✓Searched the knowledge base: 丸池様");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "✓鳥海の情報を探しました：丸池様" : "✓Looked through Chōkai's information: 丸池様");
     expect(screen.getByTestId("tool-trace-result")).toHaveTextContent(lang === "ja" ? "見つかりました" : "Found");
     expect(screen.getByTestId("tool-trace-result").textContent).not.toMatch(/\d/);
   });
@@ -52,10 +52,10 @@ describe("ToolTrace", () => {
     expect(trace.querySelector("summary")?.textContent).toBe("どう調べたか");
     // 言い直しの行は完了しても ✎ のまま（実機 2026-10-21：✓ になっていた）
     const rows = screen.getAllByTestId("tool-trace-entry");
-    expect(rows[1]).toHaveTextContent("✎ナレッジと突き合わせて言い直しました");
+    expect(rows[1]).toHaveTextContent("✎資料と突き合わせて言い直しました");
     expect(rows[1]).not.toHaveTextContent("✓");
     expect(trace).toHaveTextContent("✓調べた内容をまとめました");
-    expect(trace).toHaveTextContent("✎ナレッジと突き合わせて言い直しました");
+    expect(trace).toHaveTextContent("✎資料と突き合わせて言い直しました");
     expect(screen.getAllByTestId("tool-trace-entry")).toHaveLength(2);
   });
   it("preserves unknown tool labels", () => {

@@ -54,7 +54,7 @@ describe("sendChatStream", () => {
     const onToolEnd = vi.fn();
     const wire = [
       'event: tool_start\ndata: {"id":"run-1","tool":"search_knowledge",',
-      '"label":"ナレッジを検索中: 丸池様","queries":["丸池様"]}\n\n',
+      '"label":"鳥海の情報を探しています: 丸池様","queries":["丸池様"]}\n\n',
       'event: tool_end\ndata: {"id":"run-1","tool":"search_knowledge","hit_count":5,',
       '"no_hit":false,"top_score":0.91,"docs":["06_水環境と湧水.md"],"elapsed_ms":240}\n\n',
       'event: token\ndata: {"text":"丸池',
