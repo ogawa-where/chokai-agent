@@ -228,7 +228,7 @@ const DICT = {
   "chat.reload": { ja: "再読み込み", en: "Reload" },
   "chat.open_plan": { ja: "プランを開く", en: "Open plan" },
   "chat.show_plan": { ja: "プランを表示", en: "Show plan" },
-  "side.new": { ja: "＋ 新しい相談", en: "+ New conversation" },
+  "side.new": { ja: "新しい相談", en: "New conversation" },
   "side.saved": { ja: "登録したプラン", en: "Saved plans" },
   "side.past": { ja: "これまでの相談", en: "Past conversations" },
   "side.saved_empty": { ja: "まだ登録したプランはありません", en: "No saved plans yet" },

@@ -88,3 +88,10 @@ it("行程の題は語のまとまりで折り返し、既存のtext-wrapを保�
   expect(title).toContain("text-wrap: pretty");
   expect(title).toContain("text-wrap: balance");
 });
+
+it("要約番号は明朝の等幅数字で、丸・面・枠を付けない", () => {
+  const number = rule(plan, ".summary-no");
+  for (const value of ["font-family: var(--font-serif)", "font-variant-numeric: tabular-nums", "color: var(--foreground)", "min-width: 1em", "display: inline-block", "margin-right: 4px"])
+    expect(number).toContain(value);
+  expect(number).not.toMatch(/background|border|radius/);
+});

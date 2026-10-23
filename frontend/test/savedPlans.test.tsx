@@ -247,6 +247,7 @@ describe("PlanPanel: 登録ボタンと読み取り専用", () => {
     render(<PlanPanel controls={controls(OK)} onClose={vi.fn()} onSave={onSave} saveState="idle" />);
     const button = screen.getByRole("button", { name: "このプランを登録" });
     expect(button).toHaveStyle({ minHeight: "44px" });
+    expect(button.querySelector("svg")).toBeNull();
     fireEvent.click(button);
     expect(onSave).toHaveBeenCalledTimes(1);
   });

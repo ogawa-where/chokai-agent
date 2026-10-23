@@ -10,7 +10,7 @@
 // 「一覧へ戻る」は一覧から push で来たなら history.back()、URL を直接開いたなら /my-plans へ replace
 // （履歴に一覧を2つ積まない）。別の端末で削除済み（詳細・削除の 404）は一覧へ戻してその行を消す（M5）。
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { ApiError } from "../lib/api";
 import { AuthError, unavailableMessage } from "../lib/auth";
@@ -154,7 +154,7 @@ export function SavedPlansScreen({
     <div className="h-full flex flex-col bg-background" data-testid="saved-plans">
       <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
         <button type="button" onClick={onBack} className="back-button">
-          <ArrowLeft size={18} aria-hidden />
+
           {t("saved.back_to_chat")}
         </button>
         <span className="flex-1" />
@@ -392,7 +392,7 @@ function SavedDetailView({
     <div className="saved-detail h-full flex flex-col bg-background" data-testid="saved-detail">
       <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
         <button type="button" onClick={onClose} className="back-button">
-          <ArrowLeft size={18} aria-hidden />
+
           {t(backToChat ? "saved.back_to_chat" : "saved.back_to_list")}
         </button>
         <span className="flex-1" />

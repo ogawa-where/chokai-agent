@@ -31,7 +31,7 @@ import { statusFromTool, type BeechStatus } from "../lib/beech";
 
 import { Sidebar } from "./Sidebar";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Map as MapIcon } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 
 import {
   CHAT_ANCHOR_TOP_OFFSET,
@@ -1045,7 +1045,6 @@ export function ChatScreen({
                 className="plan-action self-start"
                 onClick={() => setPanelOpen(true)}
               >
-                <MapIcon size={13} aria-hidden />
                 {t("chat.open_plan")}
               </button>
             )}
@@ -1156,7 +1155,6 @@ export function ChatScreen({
                 onClick={() => setPanelOpen(true)}
                 data-testid="plan-reopen"
               >
-                <MapIcon size={13} aria-hidden />
                 {t("chat.show_plan")}
               </button>
             )}
