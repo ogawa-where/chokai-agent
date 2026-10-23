@@ -123,7 +123,7 @@ describe("I1: 401・ログアウトの遷移の順序（act の外）", () => {
   });
 
   // 計画2 Task 5 で直した登録の順序（もとの見張りは act の中で、入れ替わりを再現できなかった）。
-  it("登録の応答が act の外で返っても /login・/ を経由せず /login-id へ", async () => {
+  it("登録の応答が act の外で返っても /login・/ を経由せず /onboarding へ", async () => {
     window.history.replaceState(null, "", "/register");
     const fetched: string[] = [];
     vi.stubGlobal(
@@ -156,11 +156,10 @@ describe("I1: 401・ログアウトの遷移の順序（act の外）", () => {
     ).click();
     await sleep(100);
 
-    expect(navs).toEqual(["replace:/login-id"]);
-    expect(window.location.pathname).toBe("/login-id");
-    expect(document.querySelector("[data-testid=login-id]")?.textContent).toContain(
-      "K7M2P9QX",
-    );
+    expect(navs).toEqual(["replace:/onboarding"]);
+    expect(window.location.pathname).toBe("/onboarding");
+    expect(document.querySelector("h1")?.textContent).toBe("どんなことに関心がありますか？（いくつでも）");
+    expect(document.body.textContent).not.toContain("K7M2P9QX");
     expect(fetched).not.toContain("/conversations/latest");
   });
 });
@@ -186,7 +185,7 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
       expect(retry.style.minHeight).toBe("44px");
       expect(window.location.pathname).toBe("/");
       expect(navs).toEqual([]);
-      expect(screen.queryByLabelText("ログイン ID")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("登録した呼び名")).not.toBeInTheDocument();
     });
   }
 
@@ -257,7 +256,7 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
     );
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "もう一度試す" }));
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
   });
 
@@ -268,12 +267,12 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
     );
     render(<App />);
     expect(screen.getByRole("status")).toHaveTextContent("読み込み中…");
-    expect(screen.queryByLabelText("ログイン ID")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("登録した呼び名")).not.toBeInTheDocument();
   });
 });
 
 describe("I3: リダイレクトと認証まわりの移動は履歴を積まない", () => {
-  it("登録 → 次へ → はじめる：/register・/login-id・/onboarding が履歴に残らない", async () => {
+  it("登録 → 関心の選択 → はじめる：/register・/onboarding が履歴に残らない", async () => {
     window.history.replaceState(null, "", "/register");
     const fetchMock = vi.fn((url: string) =>
       Promise.resolve(
@@ -288,17 +287,16 @@ describe("I3: リダイレクトと認証まわりの移動は履歴を積まな
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
-    fireEvent.change(await screen.findByLabelText("ユーザー名"), {
+    fireEvent.change(await screen.findByLabelText("呼び名（次回のログインに使います）"), {
       target: { value: "はるか" },
     });
     recordHistory();
     fireEvent.click(screen.getByRole("button", { name: "登録する" }));
-    fireEvent.click(await screen.findByRole("button", { name: "次へ" }));
     fireEvent.click(await screen.findByRole("button", { name: "食・酒・牧場" }));
     fireEvent.click(screen.getByRole("button", { name: "はじめる" }));
     expect(await screen.findByTestId("chat-layout")).toBeInTheDocument();
 
-    expect(navs).toEqual(["replace:/login-id", "replace:/onboarding", "replace:/"]);
+    expect(navs).toEqual(["replace:/onboarding", "replace:/"]);
     expect(navs.some((n) => n.startsWith("push:"))).toBe(false);
     expect(window.location.pathname).toBe("/");
   });
@@ -328,7 +326,7 @@ describe("I3: リダイレクトと認証まわりの移動は履歴を積まな
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
     recordHistory();
     render(<App />);
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(navs).toEqual(["replace:/login"]);
   });
 
@@ -345,16 +343,16 @@ describe("I3: リダイレクトと認証まわりの移動は履歴を積まな
     expect(await screen.findByTestId("chat-layout")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
     expect(navs).toEqual(["replace:/"]);
-    expect(screen.queryByLabelText("ユーザー名")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("登録した呼び名")).not.toBeInTheDocument();
   });
 
-  it("未ログインで /login-id・/onboarding を開く → replace で /login", async () => {
-    for (const start of ["/login-id", "/onboarding"]) {
+  it("未ログインで /onboarding を開く → replace で /login", async () => {
+    for (const start of ["/onboarding"]) {
       window.history.replaceState(null, "", start);
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
       recordHistory();
       const { unmount } = render(<App />);
-      expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+      expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
       expect(navs).toEqual(["replace:/login"]);
       unmount();
       vi.restoreAllMocks();
@@ -379,9 +377,9 @@ describe("I3: リダイレクトと認証まわりの移動は履歴を積まな
     recordHistory();
     fireEvent.click(await screen.findByRole("link", { name: "はじめての方は登録" }));
     expect(navs).toEqual(["push:/register"]);
-    fireEvent.click(screen.getByRole("link", { name: "ログイン ID をお持ちの方" }));
+    fireEvent.click(screen.getByRole("link", { name: "登録済みの方" }));
     navs = [];
-    fireEvent.change(await screen.findByLabelText("ログイン ID"), {
+    fireEvent.change(await screen.findByLabelText("登録した呼び名"), {
       target: { value: "k7m2p9qx" },
     });
     fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
@@ -395,12 +393,12 @@ describe("useRoute: popstate", () => {
     window.history.replaceState(null, "", "/login");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
     render(<App />);
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     act(() => {
       window.history.pushState(null, "", "/register");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    expect(await screen.findByLabelText("ユーザー名")).toBeInTheDocument();
+    expect(await screen.findByLabelText("呼び名（次回のログインに使います）")).toBeInTheDocument();
   });
 });
 

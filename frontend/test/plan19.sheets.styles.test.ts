@@ -59,7 +59,7 @@ it("シートの題は20px、登録プランは面や角丸のない横罫の行
 });
 
 it("認証と導入は主ボタンを各画面一つにする", () => {
-  for (const name of ["LoginScreen", "RegisterScreen", "LoginIdScreen", "OnboardingScreen"]) {
+  for (const name of ["LoginScreen", "RegisterScreen", "OnboardingScreen"]) {
     expect(component(name).match(/(?:^|\s)bg-primary(?=\s|"|$)/g)).toHaveLength(1);
     expect(component(name)).toMatch(/plan-chip|border border-primary/);
     expect(component(name)).not.toMatch(/rounded-lg|rounded-\[8px\]/);

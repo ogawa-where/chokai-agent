@@ -5,7 +5,6 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "../src/app/App";
-import { LoginIdScreen } from "../src/app/components/LoginIdScreen";
 import { LoginScreen } from "../src/app/components/LoginScreen";
 import { RegisterScreen } from "../src/app/components/RegisterScreen";
 import {
@@ -15,7 +14,6 @@ import {
   AuthError,
   login,
   me,
-  normalizeLoginId,
   register,
   setInterests,
 } from "../src/app/lib/auth";
@@ -32,18 +30,6 @@ function json(status: number, body?: unknown): Response {
 
 beforeEach(() => window.history.replaceState(null, "", "/"));
 afterEach(() => vi.unstubAllGlobals());
-
-describe("normalizeLoginId", () => {
-  it("全角空白・小文字・途中の空白を直す", () => {
-    expect(normalizeLoginId("　k7m2 p9qx ")).toBe("K7M2P9QX");
-  });
-  it("全角英数字を半角にする（NFKC）", () => {
-    expect(normalizeLoginId("ｋ７ｍ２ｐ９ｑｘ")).toBe("K7M2P9QX");
-  });
-  it("タブや改行も除く", () => {
-    expect(normalizeLoginId("K7M2\tP9QX\n")).toBe("K7M2P9QX");
-  });
-});
 
 describe("auth client", () => {
   it("register は display_name を POST し、Cookie を付ける", async () => {
@@ -62,18 +48,18 @@ describe("auth client", () => {
     expect(JSON.parse(init.body)).toEqual({ display_name: "はるか" });
   });
 
-  it("login は正規化した ID を送る", async () => {
+  it("login は呼び名を変換せず送る", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(
         json(200, { login_id: "K7M2P9QX", display_name: "はるか", lang: "ja" }),
       );
     vi.stubGlobal("fetch", fetchMock);
-    await login("k7m2 p9qx");
+    await login("　Ｔａｒｏ  山田 ");
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/auth/login");
     expect(init.credentials).toBe("include");
-    expect(JSON.parse(init.body)).toEqual({ login_id: "K7M2P9QX" });
+    expect(JSON.parse(init.body)).toEqual({ name: "　Ｔａｒｏ  山田 " });
   });
 
   it("me は 401 で null", async () => {
@@ -120,7 +106,7 @@ describe("RegisterScreen", () => {
     render(<RegisterScreen onRegistered={onRegistered} onLogin={() => {}} />);
     expect(screen.getByText("会話とプランは研究のために保存します")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("ユーザー名"), {
+    fireEvent.change(screen.getByLabelText("呼び名（次回のログインに使います）"), {
       target: { value: "  はるか " },
     });
     const button = screen.getByRole("button", { name: "登録する" });
@@ -146,7 +132,7 @@ describe("RegisterScreen", () => {
   it("空白だけ・41文字以上は送れない", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<RegisterScreen onRegistered={() => {}} onLogin={() => {}} />);
-    const input = screen.getByLabelText("ユーザー名");
+    const input = screen.getByLabelText("呼び名（次回のログインに使います）");
     const button = screen.getByRole("button", { name: "登録する" });
     expect(button).toBeDisabled();
     fireEvent.change(input, { target: { value: "   " } });
@@ -160,7 +146,7 @@ describe("RegisterScreen", () => {
   it("5xx は接続できない旨を出す", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(500, { detail: "boom" })));
     render(<RegisterScreen onRegistered={() => {}} onLogin={() => {}} />);
-    fireEvent.change(screen.getByLabelText("ユーザー名"), {
+    fireEvent.change(screen.getByLabelText("呼び名（次回のログインに使います）"), {
       target: { value: "はるか" },
     });
     fireEvent.click(screen.getByRole("button", { name: "登録する" }));
@@ -170,29 +156,42 @@ describe("RegisterScreen", () => {
   });
 });
 
+it("登録の409を既存のエラー行に表示する", async () => {
+  const detail = "その名前はもう使われています。ほかの名前にしてください";
+  vi.stubGlobal("fetch", vi.fn(async () => json(409, { detail })));
+  const onRegistered = vi.fn();
+  render(<RegisterScreen onRegistered={onRegistered} onLogin={() => {}} />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Taro" } });
+  expect(screen.getByRole("textbox")).toHaveAttribute("autoComplete", "nickname");
+  expect(screen.getByText("ほかの人と重ならない名前にしてください。アンケートにもこの名前を書きます")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "登録する" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+  expect(onRegistered).not.toHaveBeenCalled();
+});
+
 describe("LoginScreen", () => {
-  it("404 で「その ID は見つかりません」", async () => {
+  it("404 で「その名前は見つかりませんでした」", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(json(404, { detail: "unknown login_id" }));
     vi.stubGlobal("fetch", fetchMock);
     const onLoggedIn = vi.fn();
     render(<LoginScreen onLoggedIn={onLoggedIn} onRegister={() => {}} />);
-    fireEvent.change(screen.getByLabelText("ログイン ID"), {
+    fireEvent.change(screen.getByLabelText("登録した呼び名"), {
       target: { value: "zzzz zzzz" },
     });
     fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "その ID は見つかりません",
+      "その名前は見つかりませんでした",
     );
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ login_id: "ZZZZZZZZ" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: "zzzz zzzz" });
     expect(onLoggedIn).not.toHaveBeenCalled();
   });
 
   it("5xx は接続できない旨を出す", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(503, { detail: "db down" })));
     render(<LoginScreen onLoggedIn={() => {}} onRegister={() => {}} />);
-    fireEvent.change(screen.getByLabelText("ログイン ID"), {
+    fireEvent.change(screen.getByLabelText("登録した呼び名"), {
       target: { value: "K7M2P9QX" },
     });
     fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
@@ -214,7 +213,7 @@ describe("App の入口", () => {
   it("セッションが無ければログイン画面（/login）", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
     render(<App />);
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
     expect(screen.queryByTestId("chat-layout")).not.toBeInTheDocument();
   });
@@ -225,7 +224,7 @@ describe("App の入口", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(await screen.findByLabelText("ユーザー名")).toBeInTheDocument();
+    expect(await screen.findByLabelText("呼び名（次回のログインに使います）")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/register");
   });
 
@@ -241,7 +240,7 @@ describe("App の入口", () => {
     render(<App />);
     expect(await screen.findByTestId("chat-layout")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
-    expect(screen.queryByLabelText("ログイン ID")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("登録した呼び名")).not.toBeInTheDocument();
   });
 
   it("ログイン後はチャットへ進む", async () => {
@@ -257,7 +256,7 @@ describe("App の入口", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
-    fireEvent.change(await screen.findByLabelText("ログイン ID"), {
+    fireEvent.change(await screen.findByLabelText("登録した呼び名"), {
       target: { value: "k7m2p9qx" },
     });
     fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
@@ -273,63 +272,8 @@ describe("登録画面の注記", () => {
   });
 });
 
-describe("LoginIdScreen", () => {
-  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-  afterEach(() => {
-    if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
-    else delete (navigator as unknown as Record<string, unknown>).clipboard;
-    window.getSelection()?.removeAllRanges();
-  });
-
-  it("ID と固定の文言を表示する", () => {
-    render(<LoginIdScreen loginId="K7M2P9QX" onNext={() => {}} />);
-    expect(screen.getByTestId("login-id")).toHaveTextContent("K7M2P9QX");
-    expect(
-      screen.getByText("この ID を控えてください（アンケートにも書きます）"),
-    ).toBeInTheDocument();
-  });
-
-  it("clipboard があればコピーして「コピーしました」", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
-    render(<LoginIdScreen loginId="K7M2P9QX" onNext={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "コピー" }));
-    expect(writeText).toHaveBeenCalledWith("K7M2P9QX");
-    expect(await screen.findByText("コピーしました")).toBeInTheDocument();
-  });
-
-  it("clipboard が無ければ ID を選択して「長押しでコピーできます」", async () => {
-    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
-    render(<LoginIdScreen loginId="K7M2P9QX" onNext={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "コピー" }));
-    expect(await screen.findByText("長押しでコピーできます")).toBeInTheDocument();
-    expect(window.getSelection()?.toString()).toBe("K7M2P9QX");
-  });
-
-  it("writeText が失敗しても選択にフォールバックする", async () => {
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
-      configurable: true,
-    });
-    render(<LoginIdScreen loginId="K7M2P9QX" onNext={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "コピー" }));
-    expect(await screen.findByText("長押しでコピーできます")).toBeInTheDocument();
-    expect(window.getSelection()?.toString()).toBe("K7M2P9QX");
-  });
-
-  it("「次へ」で onNext", () => {
-    const onNext = vi.fn();
-    render(<LoginIdScreen loginId="K7M2P9QX" onNext={onNext} />);
-    fireEvent.click(screen.getByRole("button", { name: "次へ" }));
-    expect(onNext).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("登録から ID の表示へ", () => {
-  it("登録に成功すると /login-id に ID が出る", async () => {
+describe("登録から関心の選択へ", () => {
+  it("登録に成功すると ID 表示なしで /onboarding へ進む", async () => {
     window.history.replaceState(null, "", "/register");
     const fetchMock = vi.fn((url: string) =>
       Promise.resolve(
@@ -340,12 +284,13 @@ describe("登録から ID の表示へ", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
-    fireEvent.change(await screen.findByLabelText("ユーザー名"), {
+    fireEvent.change(await screen.findByLabelText("呼び名（次回のログインに使います）"), {
       target: { value: "はるか" },
     });
     fireEvent.click(screen.getByRole("button", { name: "登録する" }));
-    expect(await screen.findByTestId("login-id")).toHaveTextContent("K7M2P9QX");
-    expect(window.location.pathname).toBe("/login-id");
+    expect(await screen.findByRole("heading", { name: "どんなことに関心がありますか？（いくつでも）" })).toBeInTheDocument();
+    expect(screen.queryByText("K7M2P9QX")).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe("/onboarding");
   });
   // act の外で応答が返るときの順序（/login・/ を経由しない）は test/app-routing.test.tsx。
 });
@@ -386,7 +331,7 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     fireEvent.change(input, { target: { value: "こんにちは" } });
     fireEvent.click(screen.getByTestId("chat-send"));
 
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
     expect(screen.getByText("もう一度ログインしてください")).toBeInTheDocument();
     expect(screen.queryByTestId("chat-layout")).not.toBeInTheDocument();
@@ -398,7 +343,7 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
       window.history.pushState(null, "", "/login");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(screen.queryByText("もう一度ログインしてください")).not.toBeInTheDocument();
   });
 
@@ -410,12 +355,12 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
       ),
     );
     render(<App />);
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
     expect(screen.getByText("もう一度ログインしてください")).toBeInTheDocument();
   });
 
-  it("右上にユーザー名と ID、「ログアウト」で POST /auth/logout → /login（注記は出さない）", async () => {
+  it("右上に呼び名、「ログアウト」で POST /auth/logout → /login（注記は出さない）", async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) =>
       Promise.resolve(
         url === "/auth/me"
@@ -431,10 +376,10 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     fireEvent.click(await screen.findByTestId("chat-user-menu"));
     const userBox = await screen.findByTestId("chat-user");
     expect(userBox).toHaveTextContent("はるか");
-    expect(userBox).toHaveTextContent("K7M2P9QX");
+    expect(userBox).not.toHaveTextContent("K7M2P9QX");
 
     fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
     const call = fetchMock.mock.calls.find(([u]) => u === "/auth/logout");
     expect(call?.[1]?.method).toBe("POST");
@@ -454,7 +399,7 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     render(<App />);
     fireEvent.click(await screen.findByTestId("chat-user-menu"));
     fireEvent.click(await screen.findByRole("button", { name: "ログアウト" }));
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
   });
 });

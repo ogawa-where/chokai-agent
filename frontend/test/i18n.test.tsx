@@ -13,7 +13,6 @@ import tagsFixture from "./fixtures/interest_tags.json";
 
 import App from "../src/app/App";
 import { ChatScreen } from "../src/app/components/ChatScreen";
-import { LoginIdScreen } from "../src/app/components/LoginIdScreen";
 import { LoginScreen } from "../src/app/components/LoginScreen";
 import { OnboardingScreen } from "../src/app/components/OnboardingScreen";
 import { PlanPanel, PlanSummaryCard, type PlanControls } from "../src/app/components/PlanPanel";
@@ -217,10 +216,10 @@ describe("en で各画面の固定の文が英語", () => {
   it("登録", () => {
     inLang("en", <RegisterScreen onRegistered={() => {}} onLogin={() => {}} />);
     expect(screen.getByRole("heading", { name: "New here" })).toBeInTheDocument();
-    expect(screen.getByText("User name")).toBeInTheDocument();
+    expect(screen.getByText("Name (you'll use it to sign in next time)")).toBeInTheDocument();
     expect(screen.getByText("Conversations and plans are stored for research")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Register" })).toBeInTheDocument();
-    expect(screen.getByText("Already have a login ID?")).toBeInTheDocument();
+    expect(screen.getByText("Already registered?")).toBeInTheDocument();
   });
 
   it("ログイン（ID が無いときの1行も）", async () => {
@@ -230,15 +229,7 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByText("New here? Register")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "AAAA1111" } });
     fireEvent.click(screen.getByRole("button", { name: "Log in" }));
-    expect(await screen.findByText("That ID wasn't found")).toBeInTheDocument();
-  });
-
-  it("ログイン ID の表示", () => {
-    inLang("en", <LoginIdScreen loginId="K7M2P9QX" onNext={() => {}} />);
-    expect(screen.getByText("You're registered")).toBeInTheDocument();
-    expect(screen.getByText(/write it on the questionnaire/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
+    expect(await screen.findByText("No one is registered with that name.")).toBeInTheDocument();
   });
 
   it("関心のオンボーディング：チップは label_en（interest_tags.json）", () => {
@@ -269,7 +260,7 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
     expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("Menu");
     expect(screen.getByRole("button", { name: "What is Maruike-sama like?" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Account (K7M2P9QX)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account: Haruka" })).toBeInTheDocument();
   });
 
   it("プランのパネル（見出し・前提・登録・ルート・地図の下の1行）", async () => {

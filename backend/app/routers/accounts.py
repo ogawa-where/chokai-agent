@@ -13,6 +13,7 @@ from app.routers._deps import SESSION_COOKIE, current_user, utcnow
 from app.schemas.accounts import LangRequest, LoginRequest, MeResponse, RegisterRequest, RegisterResponse
 from app.schemas.plan import InterestTag
 from app.usecases import accounts
+from app.usecases.i18n import t
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -31,18 +32,23 @@ def _set_session_cookie(response: Response, token: str) -> None:
 @router.post("/register", response_model=RegisterResponse)
 async def register(payload: RegisterRequest, response: Response,
                    accept_language: str | None = Header(default=None)) -> RegisterResponse:
-    """登録。言語は Accept-Language の先頭のタグが en なら en、それ以外は ja（設計書 2026-10-17 §7）。"""
+    """登録。言語は Accept-Language の先頭のタグが ja なら ja、ほかは en（無指定は ja）（設計書 2026-10-17 §7）。"""
     lang = accounts.lang_from_accept_language(accept_language)
-    user, token = await accounts.register(get_repos(), payload.display_name, lang, utcnow())
+    try:
+        user, token = await accounts.register(get_repos(), payload.display_name, lang, utcnow())
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=t("auth.name_taken", lang)) from exc
     _set_session_cookie(response, token)
     return RegisterResponse(login_id=user.login_id, display_name=user.display_name)
 
 
 @router.post("/login", response_model=MeResponse)
-async def login(payload: LoginRequest, response: Response) -> MeResponse:
-    result = await accounts.login(get_repos(), payload.login_id, utcnow())
+async def login(payload: LoginRequest, response: Response,
+                accept_language: str | None = Header(default=None)) -> MeResponse:
+    lang = accounts.lang_from_accept_language(accept_language)
+    result = await accounts.login(get_repos(), payload.name, utcnow())
     if result is None:
-        raise HTTPException(status_code=404, detail="ログイン ID が見つかりません")
+        raise HTTPException(status_code=404, detail=t("auth.name_not_found", lang))
     user, token = result
     _set_session_cookie(response, token)
     return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang)
