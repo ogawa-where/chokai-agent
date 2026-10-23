@@ -1,81 +1,85 @@
-/* 中立の地と読みやすい文字色。 */
+/* 暖かい炭色の地と読みやすい文字色。 */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
 
     /* --- Surface --- */
-    --background: #1F201F;
-    --surface-soft: #272827;
-    --card: #2B2C2B;
-    --surface-cream-strong: #333432;
-    --popover: #2B2C2B;
-    --user-bubble: #1F201F;
+    --background: #22211F;
+    --surface-soft: #292826;
+    --card: #2C2B28;
+    --surface-cream-strong: #343A33;
+    --popover: #2C2B28;
+    --user-bubble: #343A33;
     /* 濃色のボタンは反転（明るい面＋濃い字） */
-    --surface-dark: #E0E0DC;
-    --surface-dark-elevated: #E4E4E0;
-    --surface-dark-soft: #EEEEEB;
+    --surface-dark: #ECE8E1;
+    --surface-dark-elevated: #E9E6DF;
+    --surface-dark-soft: #F2F0EB;
 
     /* --- Text --- */
-    --foreground: #E0E0DC;
-    --body-strong: #D4D4D0;
-    --body: #D4D4D0;
-    --card-foreground: #E0E0DC;
-    --popover-foreground: #E0E0DC;
-    --muted-foreground: #ADADA8;
-    --muted-soft: #9E9E99;
-    --on-dark: #1F201F;
-    --on-dark-soft: #3D3D3D;
+    --foreground: #ECE8E1;
+    --body-strong: #E0DBD3;
+    --body: #E0DBD3;
+    --card-foreground: #ECE8E1;
+    --popover-foreground: #ECE8E1;
+    --muted-foreground: #B2ACA2;
+    --muted-soft: #A8A298;
+    --on-dark: #22211F;
+    --on-dark-soft: #3A3834;
 
     /* --- Brand（暗い地のリンク色） --- */
-    --accent-amber: #C99A3B;
-    --accent-amber-text: #C99A3B;
+    --accent-amber: #D9A85A;
+    --accent-amber-text: #D9A85A;
     --accent-teal: #4F8F8C;
-    --success: #8CC3A0;
-    --warning: #C99A3B;
-    --primary: #8CC3A0;
-    --primary-active: #A6D3B6;
-    --primary-disabled: #333432;
+    --success: #9CCBA8;
+    --warning: #D9A85A;
+    --primary: #9CCBA8;
+    --primary-active: #B2D8BC;
+    --primary-disabled: #343330;
     --primary-disabled-foreground: var(--muted-foreground);
     --primary-disabled-border: var(--border);
-    --primary-foreground: #1F201F;
+    --primary-foreground: #1D2620;
 
     /* --- 補助面 --- */
-    --secondary: #272827;
-    --secondary-foreground: #E0E0DC;
-    --muted: #272827;
-    --accent: #333432;
-    --accent-foreground: #E0E0DC;
+    --secondary: #292826;
+    --secondary-foreground: #ECE8E1;
+    --muted: #292826;
+    --accent: #343A33;
+    --accent-foreground: #ECE8E1;
 
     /* --- Semantic --- */
     --destructive: #F08A84;
     --destructive-foreground: #FFFFFF;
 
     /* --- Line / Input --- */
-    --border: #3E3F3D;
-    --border-soft: #3E3F3D;
-    --input: #2B2C2B;
-    --input-background: #2B2C2B;
-    --input-border: #7A7B77;
-    --switch-background: #3E3F3D;
-    --ring: #8CC3A0;
+    --border: #3A3936;
+    --border-soft: #3A3936;
+    --input: #2C2B28;
+    --input-background: #2C2B28;
+    --input-border: #8A857C;
+    --switch-background: #3A3936;
+    --ring: #9CCBA8;
 
     /* --- 注意の3段階（plan.css） --- */
-    --level-stop-bg: #272827;
+    --level-stop-bg: #292826;
     --level-stop-line: #d46a6a;
-    --level-stop-tag-bg: #333432;
+    --level-stop-tag-bg: #343330;
     --level-stop-ink: #f7cdc9;
-    --level-caution-bg: #272827;
-    --level-caution-line: #C99A3B;
-    --level-caution-tag-bg: #333432;
+    --level-caution-bg: #292826;
+    --level-caution-line: #D9A85A;
+    --level-caution-tag-bg: #343330;
     --level-caution-ink: #f6dcb0;
-    --level-check-bg: #272827;
-    --level-check-line: #3E3F3D;
-    --level-check-tag-bg: #333432;
-    --level-check-ink: #D4D4D0;
+    --level-check-bg: #292826;
+    --level-check-line: #3A3936;
+    --level-check-tag-bg: #343330;
+    --level-check-ink: #E0DBD3;
 
     /* 地図の所要時間と確認欄を暗い面に揃える。 */
     --route-label-overlay: var(--card);
     --notice-check-overlay: var(--card);
+    --accent-soft: #2F3A31;
+    --accent-soft-foreground: #C9E2CF;
+    --shadow-composer: none;
+    --shadow-card: none;
   }
 
   .free-note {
@@ -89,7 +93,7 @@
   .level-check {
     background: transparent;
     border: 1px solid var(--border);
-    border-radius: 2px;
+    border-radius: 8px;
     color: var(--muted-foreground);
   }
 

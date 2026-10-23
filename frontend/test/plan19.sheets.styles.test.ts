@@ -55,7 +55,7 @@ it("日付と関心は共通の選択ボタン、選択は面・罫・太字で�
 it("シートの題は20px、登録プランは面や角丸のない横罫の行", () => {
   expect(block(plan, ".forest-sheet h2")).toContain("font-size: 20px");
   const saved = block(plan, '[data-testid="saved-row"]');
-  for (const declaration of ["border-top: 1px solid var(--border)", "background: transparent", "border-radius: 0"]) expect(saved).toContain(declaration);
+  for (const declaration of ["border-top: 1px solid var(--border)", "background: transparent", "border-radius: 12px"]) expect(saved).toContain(declaration);
 });
 
 it("認証と導入は主ボタンを各画面一つにする", () => {

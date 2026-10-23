@@ -45,7 +45,7 @@ it("要約と保存済み行は上罫だけで、開く操作は44pxの枠ボタ
   const summary = rule(plan, ".summary-card");
   expect(summary).toContain("border-top: 1px solid var(--border)");
   expect(summary).not.toMatch(/background|border-radius|box-shadow|border:/);
-  for (const value of ["min-height: 44px", "font-size: 16px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 6px", "color: var(--foreground)"])
+  for (const value of ["min-height: 44px", "font-size: 16px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 12px", "color: var(--foreground)"])
     expect(rule(plan, ".summary-open")).toContain(value);
 });
 
@@ -57,7 +57,7 @@ it("明暗とも確認の札は透明な地と1px罫", () => {
   ]) {
     expect(badge).toContain("background: transparent");
     expect(badge).toContain("border: 1px solid var(--border)");
-    expect(badge).toContain("border-radius: 2px");
+    expect(badge).toContain("border-radius: 8px");
     expect(badge).toContain("color: var(--muted-foreground)");
   }
 });
@@ -101,14 +101,14 @@ it("ズームは枠なしの縦並びと44px・四隅6pxのボタンにする", 
     for (const value of ["border: none;", "background: none;", "padding: 0;", "overflow: visible;", "box-shadow: none;", "display: flex;", "flex-direction: column;", "gap: 4px;"])
       expect(block(selector)).toContain(value);
     for (const suffix of [" a,", " a:first-child,", " a:last-child"]) {
-      for (const value of ["width: 44px;", "height: 44px;", "line-height: 44px;", "border-radius: 6px;", "border: 1px solid var(--input-border);", "background: var(--card);", "color: var(--foreground);", "font-size: 20px;"])
+      for (const value of ["width: 44px;", "height: 44px;", "line-height: 44px;", "border-radius: 12px;", "border: 1px solid var(--input-border);", "background: var(--card);", "color: var(--foreground);", "font-size: 20px;"])
         expect(block(selector + suffix)).toContain(value);
     }
     expect(block(selector + " a.leaflet-disabled")).toContain("color: var(--muted-foreground);");
   }
   expect(plan.indexOf(selectors[0])).toBeLessThan(plan.indexOf("@layer"));
   const focus = rule(plan, ".composer:has(:focus-visible)");
-  expect(focus).toContain("outline: 2px solid var(--foreground);");
+  expect(focus).toContain("outline: 2px solid var(--ring);");
   expect(focus).toContain("outline-offset: 2px;");
 });
 
@@ -117,7 +117,7 @@ it("現在の相談行は選択面、登録プランは横罫の行にする", (
   const current = rule(plan, '[data-testid="sidebar"] .sidebar-current:hover');
   expect(current).toContain("background: var(--surface-cream-strong)");
   expect(current).toContain("color: var(--foreground)");
-  expect(current).toContain("border-radius: 6px");
+  expect(current).toContain("border-radius: 12px");
   expect(current).not.toMatch(/border-left|padding-left/);
   expect(rule(plan, '[data-testid="sidebar"] .sidebar-current .text-muted-foreground')).toContain("color: var(--foreground)");
 });

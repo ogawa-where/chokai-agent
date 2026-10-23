@@ -13,7 +13,7 @@ describe("空画面の行と稜線", () => {
     expect(rule(".empty-ridge + .empty-guidance")).toContain("margin-top: 0");
   });
   it("質問は44px以上の緑の下線リンクで、罫と背景の変化を持たない", () => {
-    for (const declaration of ["width: 100%", "min-height: 44px", "border: 0", "border-radius: 0", "background: transparent", "color: var(--primary)", "text-decoration: underline", "text-underline-offset: 0.2em", "text-align: left", "font-size: 16px"]) {
+    for (const declaration of ["width: 100%", "min-height: 44px", "border: 0", "border-radius: 12px", "background: transparent", "color: var(--primary)", "text-decoration: underline", "text-underline-offset: 0.2em", "text-align: left", "font-size: 16px"]) {
       expect(rule(".starter")).toContain(declaration);
     }
     expect(rule(".starters")).not.toContain("border");

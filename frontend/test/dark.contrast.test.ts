@@ -98,14 +98,14 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("暗い配色 %s",
   });
 
   it("主色は補助文字と区別でき、輪郭は背景に対して 3:1 以上", () => {
-    expect(t["--primary"]).toBe("#8CC3A0");
-    expect(t["--primary-active"]).toBe("#A6D3B6");
-    expect(t["--primary-foreground"]).toBe("#1F201F");
-    expect(t["--muted-foreground"]).toBe("#ADADA8");
+    expect(t["--primary"]).toBe("#9CCBA8");
+    expect(t["--primary-active"]).toBe("#B2D8BC");
+    expect(t["--primary-foreground"]).toBe("#1D2620");
+    expect(t["--muted-foreground"]).toBe("#B2ACA2");
     expect(t["--ring"]).toBe(t["--primary"]);
     expect(t["--success"]).toBe(t["--primary"]);
-    expect(t["--border"]).toBe("#3E3F3D");
-    // 指定の装飾罫線は 2.71:1。操作のフォーカス輪郭は ring で検証。
+    expect(t["--border"]).toBe("#3A3936");
+    // 飾りの罫と操作の輪郭を分け、フォーカスは ring で検証。
     expect(contrast(t["--ring"], t["--background"])).toBeGreaterThanOrEqual(3);
   });
 

@@ -15,8 +15,8 @@ it("問答の印は読み上げない固定列で、利用者の行に面・角�
   expect(rule(plan, '[data-testid="chat-message-user"].chat-turn-divider')).toContain("border-top: 1px solid var(--border)");
 });
 it("入力と主ボタンは6pxの角と44px以上の操作領域を保つ", () => {
-  for (const declaration of ["border: 1px solid var(--input-border)", "border-radius: 6px", "box-shadow: none"]) expect(rule(theme, ".composer")).toContain(declaration);
-  for (const declaration of ["min-height: 44px", "padding: 0 16px", "font-size: 16px", "font-weight: 700", "border-radius: 6px"]) expect(rule(theme, ".composer-button")).toContain(declaration);
+  for (const declaration of ["border: 1px solid var(--input-border)", "border-radius: 12px", "box-shadow: none"]) expect(rule(theme, ".composer")).toContain(declaration);
+  for (const declaration of ["min-height: 44px", "padding: 0 16px", "font-size: 16px", "font-weight: 700", "border-radius: 12px"]) expect(rule(theme, ".composer-button")).toContain(declaration);
 });
 it("思考中の木は常にsmで、点滅と状態の点を使わない", () => {
   const chat = readFileSync(path.join(src, "app/components/ChatScreen.tsx"), "utf8");
@@ -61,7 +61,7 @@ it("推定と後続の区切りを一緒に保ち、補助情報を14px・400で
   expect(rule(plan, ".condition-separator")).toContain("white-space: nowrap");
   const notes = rule(plan, ".itinerary-range, .itinerary-reason, .free-note");
   expect(notes).toContain("font-size: 14px");
-  expect(notes).toContain("font-weight: 400");
+  expect(notes).toContain("font-weight: 500");
   expect(rule(plan, ".itinerary-range")).toContain("color: var(--muted-foreground)");
   expect(plan).toContain(".itinerary-reason { color: var(--body); }");
   expect(rule(plan, ".free-note")).toContain("color: var(--muted-foreground)");

@@ -1,89 +1,99 @@
 @custom-variant dark (&:is(.dark *));
 
-/* 中立の地と読みやすい文字色。 */
+/* 暖かい地と読みやすい文字色。 */
 :root {
   --notice-check-overlay: var(--card);
   --route-label-overlay: var(--card);
   /* 行程の注意表示に使う三段階の色。 */
-  --level-stop-bg: #fbeceb;
+  --level-stop-bg: #FBEDEA;
   --level-stop-line: #c64545;
-  --level-stop-tag-bg: #f6d9d7;
+  --level-stop-tag-bg: #F6DCD7;
   --level-stop-ink: #8f2a2a;
-  --level-caution-bg: #fcf3e4;
-  --level-caution-line: #C99A3B;
-  --level-caution-tag-bg: #f6e2c2;
+  --level-caution-bg: #FBF1E2;
+  --level-caution-line: #B07A2E;
+  --level-caution-tag-bg: #F3E0C0;
   --level-caution-ink: #6f4310;
-  --level-check-bg: #EEEEEB;
-  --level-check-line: #DADAD6;
-  --level-check-tag-bg: #E4E4E0;
-  --level-check-ink: #3D3D3D;
+  --level-check-bg: #F2F0EB;
+  --level-check-line: #D6D1C7;
+  --level-check-tag-bg: #E9E6DF;
+  --level-check-ink: #3A3834;
   --font-size: 16px;
 
-  /* --- Surface（中立の面の3段階＋濃色） --- */
-  --background: #F7F7F5; /* canvas: 既定の地 */
-  --surface-soft: #EEEEEB; /* surface-soft: 帯・区切り */
-  --card: #FCFCFB; /* surface-card: コンテンツカード */
-  --surface-cream-strong: #E4E4E0; /* surface-cream-strong: 選択タブ等 */
-  --surface-dark: #1F201F; /* surface-dark: 濃色面 */
-  --surface-dark-elevated: #2B2C2B; /* surface-dark-elevated */
-  --surface-dark-soft: #272827; /* surface-dark-soft */
-  --popover: #FCFCFB;
-  --user-bubble: #F7F7F5; /* ユーザー発話の淡色バブル（1.3） */
+  /* 暖かい白と淡い緑の面。 */
+  --background: #FAF9F6; /* canvas: 既定の地 */
+  --surface-soft: #F2F0EB; /* surface-soft: 帯・区切り */
+  --card: #FFFFFF; /* surface-card: コンテンツカード */
+  --surface-cream-strong: #E9EEE6; /* surface-cream-strong: 選択タブ等 */
+  --surface-dark: #2E2C29; /* surface-dark: 濃色面 */
+  --surface-dark-elevated: #3A3834; /* surface-dark-elevated */
+  --surface-dark-soft: #363430; /* surface-dark-soft */
+  --popover: #FFFFFF;
+  --user-bubble: #EDF2EA; /* ユーザー発話の淡色バブル（1.3） */
 
-  /* --- Text（中立の文字） --- */
-  --foreground: #333333; /* ink */
-  --body-strong: #3D3D3D; /* body-strong */
-  --body: #3D3D3D; /* body */
-  --card-foreground: #333333;
-  --popover-foreground: #333333;
-  --muted-foreground: #5C5C5A; /* muted */
-  --muted-soft: #666663; /* canvas / card 上の補助色。帯上の文字には muted-foreground を使う */
-  --on-dark: #E0E0DC; /* on-dark */
-  --on-dark-soft: #ADADA8; /* on-dark-soft */
+  /* 暖かい墨色の文字。 */
+  --foreground: #2E2C29; /* ink */
+  --body-strong: #3A3834; /* body-strong */
+  --body: #3A3834; /* body */
+  --card-foreground: #2E2C29;
+  --popover-foreground: #2E2C29;
+  --muted-foreground: #66625B; /* muted */
+  --muted-soft: #66625B; /* canvas / card 上の補助色。帯上の文字には muted-foreground を使う */
+  --on-dark: #ECE8E1; /* on-dark */
+  --on-dark-soft: #B2ACA2; /* on-dark-soft */
 
   /* --- Brand / Accent（緑と山吹） --- */
-  --primary: #2F6A4A; /* primary: 緑 */
-  --primary-active: #255A3D; /* primary-active */
-  --primary-disabled: #E4E4E0; /* primary-disabled */
+  --primary: #3E7656; /* primary: 緑 */
+  --primary-active: #33664A; /* primary-active */
+  --primary-disabled: #ECEAE5; /* primary-disabled */
   /* 無効時も文字のコントラストを保ち、明色では面と罫を揃える。 */
   --primary-disabled-foreground: var(--muted-foreground);
   --primary-disabled-border: var(--primary-disabled);
   --primary-foreground: #FFFFFF; /* on-primary */
   --accent-teal: #4F8F8C;
-  --accent-amber-text: #7F5E14; /* 文字用の山吹 */
-  --accent-amber: #C99A3B;
+  --accent-amber-text: #8E5A1C; /* 文字用の山吹 */
+  --accent-amber: #B07A2E;
 
-  /* --- 補助面（中立の面） --- */
-  --secondary: #EEEEEB; /* surface-soft */
-  --secondary-foreground: #333333;
-  --muted: #EEEEEB;
-  --accent: #E4E4E0; /* surface-cream-strong */
-  --accent-foreground: #333333;
+  /* 補助の面。 */
+  --secondary: #F2F0EB; /* surface-soft */
+  --secondary-foreground: #2E2C29;
+  --muted: #F2F0EB;
+  --accent: #E9EEE6; /* surface-cream-strong */
+  --accent-foreground: #2E2C29;
 
   /* --- Semantic --- */
   --destructive: #A4482A; /* error */
   --destructive-foreground: #FFFFFF;
-  --success: #2F6A4A;
-  --warning: #C99A3B;
+  --success: #3E7656;
+  --warning: #B07A2E;
 
   /* --- Line / Input --- */
-  --border: #DADAD6; /* hairline */
-  --border-soft: #E4E4E0; /* hairline-soft */
+  --border: #E3DFD7; /* hairline */
+  --border-soft: #ECE9E3; /* hairline-soft */
   --input: transparent;
   --input-background: #FFFFFF;
-  --input-border: #858580; /* 操作の輪郭 */
-  --switch-background: #E4E4E0;
-  --ring: #2F6A4A;
+  --input-border: #8C877D; /* 操作の輪郭 */
+  --switch-background: #E3DFD7;
+  --ring: #3E7656;
 
   --font-weight-medium: 700;
-  --font-weight-normal: 400;
+  --font-weight-normal: 500;
 
-  /* --- 字組：UD ゴシック --- */
+  /* --- 丸いゴシックの字組 --- */
   --font-serif: var(--font-sans);
-  --font-sans: "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  --font-sans: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --radius: 8px; /* カードの既定 */
+  --radius: 16px; /* カードの既定 */
+  --accent-soft: #E9EEE6;
+  --accent-soft-foreground: #2F5D43;
+  --radius-chip: 9999px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --radius-sheet: 24px;
+  --radius-composer: 26px;
+  --shadow-composer: 0 1px 2px rgb(46 44 41 / .04), 0 4px 16px rgb(46 44 41 / .06);
+  --shadow-card: 0 1px 3px rgb(46 44 41 / .06);
 }
 
 /**
@@ -94,78 +104,82 @@
   color-scheme: dark;
 
   /* --- Surface --- */
-  --background: #1F201F;
-  --surface-soft: #272827;
-  --card: #2B2C2B;
-  --surface-cream-strong: #333432;
-  --popover: #2B2C2B;
-  --user-bubble: #1F201F;
+  --background: #22211F;
+  --surface-soft: #292826;
+  --card: #2C2B28;
+  --surface-cream-strong: #343A33;
+  --popover: #2C2B28;
+  --user-bubble: #343A33;
   /* 濃色のボタンは反転（明るい面＋濃い字） */
-  --surface-dark: #E0E0DC;
-  --surface-dark-elevated: #E4E4E0;
-  --surface-dark-soft: #EEEEEB;
+  --surface-dark: #ECE8E1;
+  --surface-dark-elevated: #E9E6DF;
+  --surface-dark-soft: #F2F0EB;
 
   /* --- Text --- */
-  --foreground: #E0E0DC;
-  --body-strong: #D4D4D0;
-  --body: #D4D4D0;
-  --card-foreground: #E0E0DC;
-  --popover-foreground: #E0E0DC;
-  --muted-foreground: #ADADA8;
-  --muted-soft: #9E9E99;
-  --on-dark: #1F201F;
-  --on-dark-soft: #3D3D3D;
+  --foreground: #ECE8E1;
+  --body-strong: #E0DBD3;
+  --body: #E0DBD3;
+  --card-foreground: #ECE8E1;
+  --popover-foreground: #ECE8E1;
+  --muted-foreground: #B2ACA2;
+  --muted-soft: #A8A298;
+  --on-dark: #22211F;
+  --on-dark-soft: #3A3834;
 
   /* --- Brand（暗い地のリンク色） --- */
-  --accent-amber: #C99A3B;
-  --accent-amber-text: #C99A3B;
+  --accent-amber: #D9A85A;
+  --accent-amber-text: #D9A85A;
   --accent-teal: #4F8F8C;
-  --success: #8CC3A0;
-  --warning: #C99A3B;
-  --primary: #8CC3A0;
-  --primary-active: #A6D3B6;
-  --primary-disabled: #333432;
+  --success: #9CCBA8;
+  --warning: #D9A85A;
+  --primary: #9CCBA8;
+  --primary-active: #B2D8BC;
+  --primary-disabled: #343330;
   --primary-disabled-foreground: var(--muted-foreground);
   --primary-disabled-border: var(--border);
-  --primary-foreground: #1F201F;
+  --primary-foreground: #1D2620;
 
   /* --- 補助面 --- */
-  --secondary: #272827;
-  --secondary-foreground: #E0E0DC;
-  --muted: #272827;
-  --accent: #333432;
-  --accent-foreground: #E0E0DC;
+  --secondary: #292826;
+  --secondary-foreground: #ECE8E1;
+  --muted: #292826;
+  --accent: #343A33;
+  --accent-foreground: #ECE8E1;
 
   /* --- Semantic --- */
   --destructive: #F08A84;
   --destructive-foreground: #FFFFFF;
 
   /* --- Line / Input --- */
-  --border: #3E3F3D;
-  --border-soft: #3E3F3D;
-  --input: #2B2C2B;
-  --input-background: #2B2C2B;
-  --input-border: #7A7B77;
-  --switch-background: #3E3F3D;
-  --ring: #8CC3A0;
+  --border: #3A3936;
+  --border-soft: #3A3936;
+  --input: #2C2B28;
+  --input-background: #2C2B28;
+  --input-border: #8A857C;
+  --switch-background: #3A3936;
+  --ring: #9CCBA8;
 
   /* --- 注意の3段階（plan.css） --- */
-  --level-stop-bg: #272827;
+  --level-stop-bg: #292826;
   --level-stop-line: #d46a6a;
-  --level-stop-tag-bg: #333432;
+  --level-stop-tag-bg: #343330;
   --level-stop-ink: #f7cdc9;
-  --level-caution-bg: #272827;
-  --level-caution-line: #C99A3B;
-  --level-caution-tag-bg: #333432;
+  --level-caution-bg: #292826;
+  --level-caution-line: #D9A85A;
+  --level-caution-tag-bg: #343330;
   --level-caution-ink: #f6dcb0;
-  --level-check-bg: #272827;
-  --level-check-line: #3E3F3D;
-  --level-check-tag-bg: #333432;
-  --level-check-ink: #D4D4D0;
+  --level-check-bg: #292826;
+  --level-check-line: #3A3936;
+  --level-check-tag-bg: #343330;
+  --level-check-ink: #E0DBD3;
 
   /* 地図の所要時間と確認欄を暗い面に揃える。 */
   --route-label-overlay: var(--card);
   --notice-check-overlay: var(--card);
+  --accent-soft: #2F3A31;
+  --accent-soft-foreground: #C9E2CF;
+  --shadow-composer: none;
+  --shadow-card: none;
 }
 
 .dark .free-note {
@@ -179,7 +193,7 @@
 .dark .level-check {
   background: transparent;
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: 8px;
   color: var(--muted-foreground);
 }
 
@@ -202,6 +216,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-muted-soft: var(--muted-soft);
   --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-foreground: var(--accent-soft-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-teal: var(--accent-teal);
   --color-accent-amber: var(--accent-amber);
@@ -228,13 +244,14 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 
-  /* DESIGN.md rounded スケール（calc 由来の中間値ではなく実値で持つ） */
-  --radius-xs: 4px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
+  /* やわらかい角丸の共通スケール。 */
+  --radius-xs: 8px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
 
   /* DESIGN.md spacing スケール（基底 4px）。数値系ユーティリティとは併存する */
   --spacing-xxs: 4px;
@@ -254,7 +271,7 @@
 @layer components {
   .input-pill {
     width: 100%;
-    border-radius: 6px;
+    border-radius: 12px;
     background: var(--input-background);
     border: 1px solid var(--input-border);
     padding: 12px 20px;
@@ -265,7 +282,7 @@
     color: var(--muted-foreground);
   }
 
-  /* 問答は左の固定列に印を置く。印は読み上げない。 */
+  /* 会話の印は読み上げない。 */
   .bubble-user {
     color: var(--foreground);
     position: relative;
@@ -301,7 +318,7 @@
   .composer {
     background: var(--input-background);
     border: 1px solid var(--input-border);
-    border-radius: 6px;
+    border-radius: 12px;
     box-shadow: none;
     display: flex;
     align-items: flex-end;
@@ -335,7 +352,7 @@
     padding: 0 16px;
     font-size: 16px;
     font-weight: 700;
-    border-radius: 6px;
+    border-radius: 12px;
     flex-shrink: 0;
   }
 }
@@ -348,6 +365,7 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
+    font-weight: var(--font-weight-normal);
     letter-spacing: 0.02em;
     font-size: 16px;
     line-height: 1.75;
