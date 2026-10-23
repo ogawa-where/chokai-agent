@@ -77,6 +77,7 @@ describe("BeechThinking", () => {
     const { getByTestId, unmount } = render(<BeechThinking status="thinking" />);
     expect(getByTestId("beech-thinking")).toHaveAttribute("aria-hidden", "true");
     expect(getByTestId("beech-thinking")).toHaveAttribute("data-status", "thinking");
+    expect(getByTestId("beech-thinking")).toHaveStyle({ width: "84px", height: "80px" });
     unmount();
     expect(cancelAnimationFrame).toHaveBeenCalledWith(7);
   });

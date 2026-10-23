@@ -545,7 +545,7 @@
   /* 入力中は罫色、キーボード操作時は外周の線も示す。 */
   .composer:focus-within {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--foreground);
   }
   .plan-chip:active:not(:disabled) { background: var(--surface-cream-strong); }
   /* 選択中は面に加えて文字と罫でも示す。 */
@@ -563,13 +563,7 @@
     line-height: 1.5;
   }
   .itinerary-row[data-slot]:not(.slot-card) { padding-left: 15px; }
-  .chat-state-dot {
-    width: 7px;
-    height: 7px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background: var(--accent-amber);
-  }
+
 }
 
 /* 案内所の行程表：ユーティリティより優先し、共有フォームも同じ面と形に揃える。 */
@@ -622,9 +616,9 @@
   height: auto;
   margin: 8px 0 12px;
 }
-/* 質問は面を持たない行と罫で並べる。 */
+/* 最初の質問は下線つきの縦の一覧にする。 */
 .empty-ridge + .empty-guidance { margin-top: 0; }
-.starters { border-block: 1px solid var(--border); }
+.starters { flex-direction: column; }
 .starter {
   width: 100%;
   min-height: 44px;
@@ -632,13 +626,14 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--foreground);
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   text-align: left;
   font-size: 16px;
 }
-.starter + .starter { border-top: 1px solid var(--border); }
 .starter:hover,
-.starter:active { background: var(--surface-soft); }
+.starter:active { text-decoration-thickness: 2px; }
 /* 入力自身やシート本体も含め、キーボードの位置を常に見せる。 */
 :focus-visible,
 .composer:has(:focus-visible) {
@@ -721,22 +716,16 @@
   }
   /* 入力バーの8px上に置き、末尾の文章との重なりを抑える。 */
   [data-testid="chat-scroll-bottom"] { bottom: calc(100% + 8px); }
-  [data-testid="chat-screen"] h1 { font-size: 20px !important; }
   .empty-greeting .empty-guidance {
-    font-size: 14px !important;
+    font-size: 16px;
     margin-top: 4px;
   }
   [data-testid="chat-scroll-container"] { padding-top: 56px; }
   [data-testid="chat-scroll-container"] .mt-16 { margin-top: 0; }
   .starters {
     margin-top: 8px;
-    flex-direction: row;
+    flex-direction: column;
   }
-  .starters > .starter {
-    flex: 1;
-    padding: 4px 8px;
-  }
-  .starter + .starter { border-top: 0; border-left: 1px solid var(--border); }
 }
 
 /* 段落はゆったり、行程や記録の詰めた行は保つ。base 層に置き、leading-* のユーティリティが勝つようにする。 */
@@ -770,3 +759,12 @@ input[type="time"] { font-variant-numeric: tabular-nums; }
 body { font-variant-numeric: tabular-nums; }
 .chat-state { flex-wrap: wrap; }
 .plan-title, .summary-card, .chat-state { overflow-wrap: anywhere; }
+
+/* ターンは利用者の行の上の罫で区切る。 */
+[data-testid="chat-message-user"] {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+/* 思考中は木と記録だけを置く。 */
+.chat-thinking { border-top: 1px solid var(--border); }
+.chat-thinking [data-testid="chat-tool-trace"] { border: 0; }

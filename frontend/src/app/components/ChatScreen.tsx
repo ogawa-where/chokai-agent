@@ -31,7 +31,7 @@ import { statusFromTool, type BeechStatus } from "../lib/beech";
 
 import { Sidebar } from "./Sidebar";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 
 import {
   CHAT_ANCHOR_TOP_OFFSET,
@@ -889,7 +889,7 @@ export function ChatScreen({
             data-testid={pending ? "chat-stop" : "chat-send"}
             className="composer-button bg-primary text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           >
-            {pending ? <span aria-hidden>■</span> : <ArrowUp size={18} />}
+            {pending ? <span aria-hidden>■</span> : t("chat.send_label")}
           </button>
         </div>
       </div>
@@ -898,7 +898,7 @@ export function ChatScreen({
 
   const greetingBlock = (
     <div className="empty-greeting w-full text-left">
-      <h1 className="text-foreground balanced-text" style={{ fontSize: "26px" }}>
+      <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "26px" }}>
         {t("app.name")}
       </h1>
       {empty && plan === null && (
@@ -908,7 +908,7 @@ export function ChatScreen({
       )}
       <p
         className="empty-guidance mt-3 text-muted-foreground leading-[1.8] whitespace-pre-line balanced-text"
-        style={{ fontSize: "14px" }}
+        style={{ fontSize: "16px" }}
       >
         {t("chat.greeting")}
       </p>
@@ -917,6 +917,7 @@ export function ChatScreen({
 
   const startersBlock = (
     <div className="starters mt-8 flex flex-col w-full">
+      <p className="text-sm font-bold">{t("chat.examples")}</p>
       {STARTERS.map((key) => t(key)).map((s) => (
         <button
           key={s}
@@ -1030,7 +1031,6 @@ export function ChatScreen({
             style={{ fontSize: "14px" }}
             data-testid="chat-plan-busy"
           >
-            <ThinkingDots />
             {t("chat.rebuilding")}
           </p>
         )}
@@ -1215,7 +1215,7 @@ export function ChatScreen({
                         // /plan の操作の記録。発話ではないので吹き出しにしない。
                         <p
                           data-testid="chat-plan-note"
-                          className="self-center text-center text-muted-foreground px-3"
+                          className="text-left text-muted-foreground"
                           style={{
                             fontSize: "14px",
                             lineHeight: 1.6,
@@ -1278,11 +1278,11 @@ export function ChatScreen({
                   {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}
                   {pending && streamingText === null && (
                     <div
-                      className="bubble-assistant flex items-start gap-[10px] overflow-hidden text-muted-foreground"
+                      className="chat-thinking flex items-start gap-[10px] overflow-hidden text-muted-foreground"
                       style={{ fontSize: "14px" }}
                       data-testid="chat-thinking"
                     >
-                      <BeechThinking status={thinkingStatus} size={desktop ? "md" : "sm"} />
+                      <BeechThinking status={thinkingStatus} size="sm" />
                       <div className="min-w-0 flex-1" role="status" aria-live="polite">
                         <ToolTrace entries={toolTrace} />
                       </div>
@@ -1294,7 +1294,7 @@ export function ChatScreen({
                     <p
                       data-testid="chat-lang-note"
                       role="status"
-                      className="self-center text-center text-muted-foreground px-3"
+                      className="text-left text-muted-foreground"
                       style={{ fontSize: "14px", lineHeight: 1.6 }}
                     >
                       {t(langNote === "en" ? "lang.note.en" : "lang.note.ja")}
@@ -1330,7 +1330,7 @@ export function ChatScreen({
                   }
                   aria-label={t("chat.scroll_bottom")}
                   data-testid="chat-scroll-bottom"
-                  className="absolute bottom-[calc(100%+16px)] right-4 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-primary shadow-none max-lg:group-focus-within/composer:hidden"
+                  className="absolute bottom-[calc(100%+16px)] right-4 flex h-11 w-11 items-center justify-center rounded-[6px] border border-[var(--input-border)] bg-[var(--input-background)] text-primary shadow-none max-lg:group-focus-within/composer:hidden"
                 >
                   <ArrowDown size={18} />
                 </button>
@@ -1346,7 +1346,7 @@ export function ChatScreen({
                 )}
                 {planReady && (
                   <div data-testid="chat-state" className="chat-state flex flex-wrap items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "14px" }}>
-                    <span className="min-w-0 flex-1 inline-flex items-center gap-1"><span aria-hidden="true" className="chat-state-dot" />{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
+                    <span className="min-w-0 flex-1 inline-flex items-center gap-1">{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
                     {askOnly && (
                       <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline text-sm"
                         onClick={() => setAskOnly(false)}>{t("chat.cancel")}</button>
@@ -1520,19 +1520,5 @@ function UserMenu({
         </div>
       )}
     </div>
-  );
-}
-
-function ThinkingDots() {
-  return (
-    <span className="flex items-center gap-1">
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"
-          style={{ animationDelay: `${i * 0.15}s` }}
-        />
-      ))}
-    </span>
   );
 }
