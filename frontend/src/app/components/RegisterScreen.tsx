@@ -74,6 +74,9 @@ export function RegisterScreen({
           />
         </label>
         <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
+          {t("register.help")}
+        </p>
+        <p className="text-muted-foreground" style={{ fontSize: "14px" }}>
           {t("register.research")}
         </p>
         {error && (

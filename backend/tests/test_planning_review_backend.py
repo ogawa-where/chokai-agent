@@ -48,7 +48,9 @@ def test_invalid_request(cls, kw):
 
 def test_account_normalization():
     assert RegisterRequest(display_name='  花子  ').display_name == '花子'
-    assert LoginRequest(login_id=' abcd1234 ').login_id == 'ABCD1234'
+    # 計画20：ログインは呼び名。旧 ID の正規化は usecases.accounts.login が行う（schema は値を保つ）。
+    assert LoginRequest(login_id=' abcd1234 ').name == ' abcd1234 '
+    assert LoginRequest(name='花子').name == '花子'
     assert len(ChatRequest(message='a'*2000).message) == 2000
     # Length rejection belongs to the router (413), not schema validation (422).
     assert len(ChatRequest(message='a'*2001).message) == 2001

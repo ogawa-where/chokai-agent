@@ -1,8 +1,7 @@
 // 入力と操作は6pxの角丸、主ボタンだけ緑の塗りにする。
 // ログインの画面（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1・§3.3）。
 //
-// ログイン ID だけを入れる（パスワードは無い）。小文字・全角・空白混じりでも通すため、
-// 送る前に normalizeLoginId で整える（lib/auth.ts の login が行う。計画2 Review Focus 2）。
+// 呼び名をそのまま送り、照合はサーバで行う。
 import { useRef, useState } from "react";
 
 import { ApiError } from "../lib/api";
@@ -20,12 +19,12 @@ export function LoginScreen({
   onRegister: () => void;
 }) {
   const { t } = useLang();
-  const [loginId, setLoginId] = useState("");
+  const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
 
-  const valid = loginId.trim().length > 0;
+  const valid = name.trim().length > 0;
 
   const submit = async () => {
     if (inFlight.current || !valid) return;
@@ -33,7 +32,7 @@ export function LoginScreen({
     setPending(true);
     setError(null);
     try {
-      const user = await login(loginId);
+      const user = await login(name);
       onLoggedIn(user);
     } catch (e) {
       setError(
@@ -64,20 +63,18 @@ export function LoginScreen({
         )}
         <label className="flex flex-col gap-2">
           <span className="text-foreground" style={{ fontSize: "14px" }}>
-            {t("login.id")}
+            {t("login.name")}
           </span>
           <input
             type="text"
-            value={loginId}
-            onChange={(e) => setLoginId(e.target.value)}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
             disabled={pending}
-            autoComplete="username"
-            autoCapitalize="characters"
+            autoComplete="nickname"
             autoCorrect="off"
             spellCheck={false}
-            placeholder="K7M2P9QX"
             className="input-pill disabled:opacity-60"
-            style={{ fontSize: "16px", letterSpacing: "0.08em" }}
+            style={{ fontSize: "16px" }}
           />
         </label>
         {error && (

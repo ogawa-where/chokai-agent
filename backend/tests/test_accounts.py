@@ -42,22 +42,30 @@ def _register(client, name: str = "はるか") -> dict:
     return res.json()
 
 
-def test_new_login_id_is_8_chars_from_alphabet():
-    for _ in range(200):
-        lid = accounts.new_login_id()
-        assert len(lid) == 8
-        assert set(lid) <= set(accounts.LOGIN_ALPHABET)
-    assert not set("0O1I") & set(accounts.LOGIN_ALPHABET)
+@pytest.mark.asyncio
+@pytest.mark.parametrize("variant", ["ｔａｒｏ", "TARO", "  taro  "])
+async def test_duplicate_name_key(repos, variant):
+    now = datetime.now(timezone.utc)
+    await accounts.register(repos, "Taro", "ja", now)
+    with pytest.raises(ValueError):
+        await accounts.register(repos, variant, "ja", now)
 
 
 @pytest.mark.asyncio
-async def test_register_regenerates_login_id_on_collision(repos, monkeypatch):
-    await repos.create_user("AAAAAAAA", "先客", "ja")
-    ids = iter(["AAAAAAAA", "BBBBBBBB"])
-    monkeypatch.setattr(accounts, "new_login_id", lambda: next(ids))
-    user, token = await accounts.register(repos, "後客", "ja", datetime.now(timezone.utc))
-    assert user.login_id == "BBBBBBBB"
-    assert token
+async def test_name_login_normalization_and_legacy_fallback(repos):
+    now = datetime.now(timezone.utc)
+    user, _ = await accounts.register(repos, "  Taro   山田  ", "ja", now)
+    assert user.login_id == "taro 山田"
+    assert user.display_name == "Taro   山田"
+    assert (await accounts.login(repos, "ｔＡＲＯ　 山田", now))[0] == user
+    with pytest.raises(ValueError):
+        await accounts.register(repos, "taro 山田", "ja", now)
+    old = await repos.create_user("K7M2P9QX", "旧利用者", "ja")
+    assert (await accounts.login(repos, " ｋ７ｍ２ p9qx ", now))[0] == old
+    assert await accounts.login(repos, "unknown", now) is None
+    # 名前を優先する（旧IDとの衝突時も）。
+    named, _ = await accounts.register(repos, "K7M2P9QX", "ja", now)
+    assert (await accounts.login(repos, "K7M2P9QX", now))[0] == named
 
 
 def test_register_returns_login_id_and_httponly_cookie(client, repos):
@@ -65,7 +73,7 @@ def test_register_returns_login_id_and_httponly_cookie(client, repos):
     assert res.status_code == 200
     body = res.json()
     assert body["display_name"] == "はるか"
-    assert len(body["login_id"]) == 8
+    assert body["login_id"] == "はるか"
     cookie = _session_cookie_header(res)
     attrs = [a.strip().lower() for a in cookie.split(";")]
     assert "httponly" in attrs
@@ -91,8 +99,9 @@ def test_login_with_known_id_sets_cookie(client):
 
 
 def test_login_with_unknown_id_is_404(client):
-    res = client.post("/auth/login", json={"login_id": "ZZZZZZZZ"})
+    res = client.post("/auth/login", json={"name": "未登録の名前"})
     assert res.status_code == 404
+    assert res.json()["detail"] == "その名前は見つかりませんでした"
     assert "session=" not in res.headers.get("set-cookie", "")
 
 
@@ -209,3 +218,54 @@ async def test_put_interests_with_login_is_204_and_saved(client, repos):
 def test_put_interests_rejects_unknown_tag(client):
     _register(client)
     assert client.put("/auth/interests", json={"tags": ["karaoke"]}).status_code == 422
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lang,taken,missing", [
+    ("ja", "その名前はもう使われています。ほかの名前にしてください", "その名前は見つかりませんでした"),
+    ("en", "That name is already in use. Please choose another.", "No one is registered with that name."),
+])
+async def test_name_auth_router_direct(repos, lang, taken, missing):
+    """HTTPの境界を直接呼ぶ。TestClientやASGIスレッドは使わない。"""
+    from fastapi import HTTPException, Response
+    from app.routers import accounts as router
+    from app.schemas.accounts import LoginRequest, RegisterRequest
+
+    response = Response()
+    registered = await router.register(RegisterRequest(display_name=" Taro  山田 "), response, lang)
+    assert registered.login_id == "taro 山田"
+    assert registered.display_name == "Taro  山田"
+    assert "HttpOnly" in response.headers["set-cookie"]
+    for name in ("ｔａｒｏ　山田", " TARO   山田 "):
+        response = Response()
+        with pytest.raises(HTTPException) as exc:
+            await router.register(RegisterRequest(display_name=name), response, lang)
+        assert exc.value.status_code == 409
+        assert exc.value.detail == taken
+        assert "set-cookie" not in response.headers
+    for body in ({"name": "ＴＡＲＯ 山田"}, {"login_id": "ＴＡＲＯ 山田"}):
+        logged_in = await router.login(LoginRequest(**body), Response(), lang)
+        assert logged_in.login_id == registered.login_id
+    await repos.create_user("K7M2P9QX", "旧利用者", "ja")
+    for field in ("name", "login_id"):
+        logged_in = await router.login(LoginRequest(**{field: " ｋ７ｍ２ p9qx "}), Response(), lang)
+        assert logged_in.display_name == "旧利用者"
+    with pytest.raises(HTTPException) as exc:
+        await router.login(LoginRequest(name="未登録"), Response(), lang)
+    assert exc.value.status_code == 404
+    assert exc.value.detail == missing
+
+
+def test_name_request_validation():
+    from pydantic import ValidationError
+    from app.schemas.accounts import LoginRequest, RegisterRequest
+
+    # NFKCで展開され、入力40文字以内でもキーは64文字を超えうる。
+    for name in ("", "  ", "あ" * 41, "㍿" * 17, "\x00"):
+        with pytest.raises(ValidationError):
+            RegisterRequest(display_name=name)
+    assert len(accounts.name_key(RegisterRequest(display_name="㍿" * 16).display_name)) == 64
+    for body in ({}, {"name": " "}, {"name": "\x00"}):
+        with pytest.raises(ValidationError):
+            LoginRequest(**body)
+    assert LoginRequest(name="Taro", login_id="OTHER").name == "Taro"

@@ -776,7 +776,7 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
     fireEvent.click(screen.getByTestId("chat-user-menu"));
     const header = screen.getByTestId("chat-user");
     expect(header).toHaveTextContent("はるか");
-    expect(header).toHaveTextContent("K7M2P9QX");
+    expect(header).not.toHaveTextContent("K7M2P9QX");
     // タップ領域は 44px 以上。
     expect(screen.getByRole("button", { name: "ログアウト" })).toHaveClass("min-h-[44px]");
     fireEvent.click(screen.getByRole("button", { name: "ログアウト" }));

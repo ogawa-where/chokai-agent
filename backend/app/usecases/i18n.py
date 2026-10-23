@@ -34,6 +34,10 @@ def _rule(id_: str, what: tuple[str, str], do: tuple[str, str], why: tuple[str, 
 
 
 _RULES: dict[str, dict[str, str]] = {
+    "auth.name_taken": {"ja": "その名前はもう使われています。ほかの名前にしてください",
+                        "en": "That name is already in use. Please choose another."},
+    "auth.name_not_found": {"ja": "その名前は見つかりませんでした",
+                            "en": "No one is registered with that name."},
     # --- planning/templates.py の定型文（規則の表に無い、計画の仕組みから出る文） ---
     **_rule("PLAN-STAY",
             ("宿泊を伴う体験のため、1日プランには入れていません",

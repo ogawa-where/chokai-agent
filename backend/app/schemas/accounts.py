@@ -1,12 +1,13 @@
 """登録・ログインの入出力（schemas層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1）。
 
-個人情報は集めない：入力はユーザー名（重複可）とログイン ID だけ。
+入力は呼び名。旧クライアントの login_id も受け付ける。
 """
 from __future__ import annotations
 
+import unicodedata
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 
 
 class RegisterRequest(BaseModel):
@@ -19,7 +20,11 @@ class RegisterRequest(BaseModel):
         if isinstance(value, str):
             if "\x00" in value:
                 raise ValueError("NUL is not allowed")
-            return value.strip()
+            value = value.strip()
+            key = " ".join(unicodedata.normalize("NFKC", value).split()).casefold()
+            if not key or len(key) > 64:
+                raise ValueError("Name key must contain 1–64 characters")
+            return value
         return value
 
 
@@ -29,16 +34,13 @@ class RegisterResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    login_id: str
+    name: str = Field(validation_alias=AliasChoices("name", "login_id"), min_length=1)
 
-    @field_validator("login_id", mode="before")
+    @field_validator("name")
     @classmethod
-    def clean_login_id(cls, value):
-        """手入力の空白・小文字を正規化する。"""
-        if isinstance(value, str):
-            if "\x00" in value:
-                raise ValueError("NUL is not allowed")
-            return value.strip().upper()
+    def clean_name(cls, value: str) -> str:
+        if "\x00" in value or not value.strip():
+            raise ValueError("A nonempty name without NUL is required")
         return value
 
 

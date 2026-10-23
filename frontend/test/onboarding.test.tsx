@@ -149,7 +149,7 @@ describe("OnboardingScreen の送信中", () => {
   });
 });
 
-describe("App: ID の表示 → オンボーディング → チャット", () => {
+describe("App: オンボーディング → チャット", () => {
   const loggedIn = () =>
     vi.fn((url: string) =>
       Promise.resolve(
@@ -161,12 +161,11 @@ describe("App: ID の表示 → オンボーディング → チャット", () =
       ),
     );
 
-  it("/login-id →「次へ」→ /onboarding →「あとで決める」→ /", async () => {
-    window.history.replaceState(null, "", "/login-id");
+  it("/onboarding →「あとで決める」→ /", async () => {
+    window.history.replaceState(null, "", "/onboarding");
     const fetchMock = loggedIn();
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "次へ" }));
     expect(window.location.pathname).toBe("/onboarding");
     fireEvent.click(await screen.findByRole("button", { name: "あとで決める" }));
     expect(window.location.pathname).toBe("/");
@@ -180,7 +179,7 @@ describe("App: ID の表示 → オンボーディング → チャット", () =
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "食・酒・牧場" }));
     fireEvent.click(screen.getByRole("button", { name: "はじめる" }));
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
   });
 });

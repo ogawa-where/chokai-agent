@@ -122,34 +122,24 @@ const DICT = {
   // --- 登録 ---
   "register.title": { ja: "はじめての方", en: "New here" },
   "register.lead": {
-    ja: "ユーザー名を入れると、ログイン ID が発行されます。",
-    en: "Enter a user name and we'll give you a login ID.",
+    ja: "呼び名を決めて登録してください。",
+    en: "Choose a name to register.",
   },
-  "register.name": { ja: "ユーザー名", en: "User name" },
+  "register.name": { ja: "呼び名（次回のログインに使います）", en: "Name (you'll use it to sign in next time)" },
+  "register.help": { ja: "ほかの人と重ならない名前にしてください。アンケートにもこの名前を書きます", en: "Pick a name others are unlikely to use. You'll also write it on the survey." },
   "register.research": {
     ja: "会話とプランは研究のために保存します",
     en: "Conversations and plans are stored for research",
   },
   "register.submit": { ja: "登録する", en: "Register" },
-  "register.to_login": { ja: "ログイン ID をお持ちの方", en: "Already have a login ID?" },
+  "register.to_login": { ja: "登録済みの方", en: "Already registered?" },
 
   // --- ログイン ---
   "login.title": { ja: "ログイン", en: "Log in" },
-  "login.id": { ja: "ログイン ID", en: "Login ID" },
-  "login.not_found": { ja: "その ID は見つかりません", en: "That ID wasn't found" },
+  "login.name": { ja: "登録した呼び名", en: "The name you registered with" },
+  "login.not_found": { ja: "その名前は見つかりませんでした", en: "No one is registered with that name." },
   "login.submit": { ja: "ログイン", en: "Log in" },
   "login.to_register": { ja: "はじめての方は登録", en: "New here? Register" },
-
-  // --- ログイン ID の表示 ---
-  "loginid.title": { ja: "登録しました", en: "You're registered" },
-  "loginid.keep": {
-    ja: "この ID を控えてください（アンケートにも書きます）",
-    en: "Please note this ID (you'll also write it on the questionnaire)",
-  },
-  "loginid.copy": { ja: "コピー", en: "Copy" },
-  "loginid.copied": { ja: "コピーしました", en: "Copied" },
-  "loginid.long_press": { ja: "長押しでコピーできます", en: "Long-press to copy" },
-  "loginid.next": { ja: "次へ", en: "Next" },
 
   // --- 関心のオンボーディング ---
   "onboarding.title": {
@@ -255,8 +245,7 @@ const DICT = {
     ja: "この回答は公園の資料にもとづく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。",
     en: "Answers are for reference, based on the park's materials. Check official sources for dates, prices and services.",
   },
-  "chat.account": { ja: "アカウント（{id}）", en: "Account ({id})" },
-  "chat.login_id": { ja: "ログイン ID", en: "Login ID" },
+  "chat.account": { ja: "{name} さんのアカウント", en: "Account: {name}" },
   "chat.logout": { ja: "ログアウト", en: "Log out" },
   "chat.language": { ja: "表示の言語", en: "Language" },
   "chat.lang_failed": {

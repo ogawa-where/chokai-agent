@@ -451,7 +451,9 @@ describe("ChatScreen: 右上の「登録したプラン」とメニュー", () =
     render(<ChatScreen onSend={vi.fn()} user={USER} onLogout={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "ログアウト" })).not.toBeInTheDocument();
     const toggle = screen.getByTestId("chat-user-menu");
-    expect(toggle).toHaveTextContent("K7M2P9QX");
+    expect(toggle).toHaveTextContent("はるか");
+    expect(toggle).toHaveAccessibleName("はるか さんのアカウント");
+    expect(toggle).not.toHaveTextContent("K7M2P9QX");
     expect(toggle).toHaveClass("min-h-[44px]");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -665,7 +667,7 @@ describe("App: /my-plans", () => {
     window.history.replaceState(null, "", "/my-plans");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
     render(<App />);
-    expect(await screen.findByLabelText("ログイン ID")).toBeInTheDocument();
+    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
   });
 

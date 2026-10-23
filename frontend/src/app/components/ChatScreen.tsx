@@ -1434,11 +1434,11 @@ function UserMenu({
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={t("chat.account", { id: user.login_id })}
+        aria-label={t("chat.account", { name: user.display_name })}
         data-testid="chat-user-menu"
         onClick={() => setOpen((v) => !v)}
       >
-        {user.login_id}
+        {user.display_name}
       </button>
       {open && (
         <div
@@ -1449,9 +1449,6 @@ function UserMenu({
           <div className="flex flex-col gap-0.5 text-muted-foreground" data-testid="chat-user">
             <span className="whitespace-normal text-foreground" style={{ fontSize: "14px" }}>
               {user.display_name}
-            </span>
-            <span style={{ fontSize: "14px" }}>
-              {t("chat.login_id")} <span className="font-mono">{user.login_id}</span>
             </span>
           </div>
           <div

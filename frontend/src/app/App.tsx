@@ -7,12 +7,12 @@
 // だけを持ち、/chat には {conversation_id, message} を送る。id は ChatScreen が復元した
 // 会話か、新しい会話でサーバが返したもの（応答ヘッダ）を onConversation で受け取る。
 //
-// 登録・ログイン（同 §3.1〜§3.3）。画面は /register・/login・/login-id（ID の表示）・
+// 登録・ログイン（同 §3.1〜§3.3）。画面は /register・/login・
 // /onboarding（関心のチップ）・/（チャット、要ログイン）。
 // ルーターは入れず useRoute（pathname + pushState/replaceState + popstate）で切り替える。
 // 起動時に GET /auth/me で判定し、未ログイン（401）なら /login へ（/register はそのまま開ける）。
 // 通信断・5xx は未ログインと見なさず「接続できませんでした」と再試行を出す。電波の悪い
-// 場所で /login に落ちると、ID を控えていない人が登録し直して2つ目の ID を作ってしまう（最終レビュー I2）。
+// 場所で /login に落ちると、登録し直してしまう（最終レビュー I2）。
 // リダイレクトと認証まわりの移動は replace（戻るで登録フォームへ戻らない。最終レビュー I3）。
 // 使っている途中の 401（/chat・/plan・会話の読み込み・関心の送信）は /login へ戻し、
 // 「もう一度ログインしてください」を1回だけ出す。ログアウトはチャット画面の右上から。
@@ -26,7 +26,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { ChatScreen } from "./components/ChatScreen";
-import { LoginIdScreen } from "./components/LoginIdScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { OnboardingScreen } from "./components/OnboardingScreen";
 import { RegisterScreen } from "./components/RegisterScreen";
@@ -148,7 +147,7 @@ function AppBody() {
   } else if (path === "/register" && !user) {
     screen = (
       <RegisterScreen
-        onRegistered={(u) => setSessionAndGo(u, null, "/login-id")}
+        onRegistered={(u) => setSessionAndGo(u, null, "/onboarding")}
         onLogin={() => navigate("/login")}
       />
     );
@@ -162,14 +161,6 @@ function AppBody() {
           setSessionAndGo({ login_id: u.login_id, display_name: u.display_name }, null, "/");
         }}
         onRegister={() => navigate("/register")}
-      />
-    );
-  } else if (path === "/login-id" && user) {
-    // 登録でセッションができているのでログイン済みの画面（再読込しても /auth/me で戻る）。
-    screen = (
-      <LoginIdScreen
-        loginId={user.login_id}
-        onNext={() => navigate("/onboarding", { replace: true })}
       />
     );
   } else if (path === "/onboarding" && user) {

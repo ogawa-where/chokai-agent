@@ -1,10 +1,10 @@
 // 登録・ログインの API クライアント（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1）。
 //
-// パスワードは無く、ログイン ID（英大文字＋数字の8文字）だけでログインする。セッションは
+// パスワードは無く、呼び名でログインする。セッションは
 // サーバが HttpOnly Cookie に入れるので、ここでは全 fetch に credentials: "include" を付ける
 // だけで、トークンには触らない。応答の形は backend/app/schemas の auth が正。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
-import { t, type Lang } from "./i18n";
+import { getLang, t, type Lang } from "./i18n";
 import type { InterestTag } from "./plan";
 
 /** 401（未ログイン・セッション切れ）。conversations.ts の NotLoggedInError はこれの別名。 */
@@ -27,14 +27,6 @@ export interface Me extends User {
 /** 5xx・通信断のときに画面へ出す1行（DB が落ちていると /auth/* は 5xx を返す）。今の言語で作る。 */
 export const unavailableMessage = (): string => t("err.unavailable");
 
-/**
- * 打ち込まれたログイン ID を整える（クライアント側だけ。サーバは完全一致で照合する）。
- * NFKC（全角英数字・全角空白を半角へ）→ 前後の空白を除く → 途中の空白も除く → 大文字。
- */
-export function normalizeLoginId(s: string): string {
-  return s.normalize("NFKC").trim().replace(/\s+/g, "").toUpperCase();
-}
-
 /** 認証 API の待ち時間の上限。つながるのに応答しない Wi-Fi（キャプティブポータル等）で
  * 「読み込み中…」のまま止まらないよう、超えたら通信断と同じ扱い（ApiError(0)）にする。 */
 const AUTH_TIMEOUT_MS = 10_000;
@@ -50,7 +42,7 @@ async function call<T>(
     resp = await fetch(`${API_BASE}${path}`, {
       method,
       credentials: "include",
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      headers: { "Accept-Language": getLang(), ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
     });
@@ -72,14 +64,14 @@ async function call<T>(
   return payload as T;
 }
 
-/** POST /auth/register。ログイン ID が発行され、そのままログイン状態になる（Cookie）。 */
+/** POST /auth/register。呼び名を登録し、そのままログイン状態になる（Cookie）。 */
 export function register(displayName: string): Promise<User> {
   return call<User>("POST", "/auth/register", { display_name: displayName });
 }
 
-/** POST /auth/login。ID は normalizeLoginId を通してから送る。無い ID は 404（ApiError）。 */
-export function login(loginId: string): Promise<Me> {
-  return call<Me>("POST", "/auth/login", { login_id: normalizeLoginId(loginId) });
+/** POST /auth/login。呼び名をそのまま送る。無い名前は 404（ApiError）。 */
+export function login(name: string): Promise<Me> {
+  return call<Me>("POST", "/auth/login", { name });
 }
 
 /** POST /auth/logout。サーバ側のセッションを無効にし、Cookie を消す。 */
