@@ -216,7 +216,7 @@ function Retry({ message, onRetry }: { message: string; onRetry: () => void }) {
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-lg border border-primary bg-card px-5 text-primary"
+        className="rounded-[6px] border border-primary bg-card px-5 text-primary"
         style={{ fontSize: "14px", minHeight: "44px" }}
       >
         {t("app.retry")}
@@ -293,7 +293,7 @@ function SavedRow({
             </span>
             <button
               type="button"
-              className="rounded-lg px-4 text-primary"
+              className="rounded-[6px] px-4 text-primary"
               style={{ fontSize: "14px", minHeight: "44px" }}
               onClick={() => setConfirming(false)}
               disabled={busy}
@@ -302,7 +302,7 @@ function SavedRow({
             </button>
             <button
               type="button"
-              className="rounded-lg border border-destructive bg-card px-4 text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground"
+              className="rounded-[6px] border border-destructive bg-card px-4 text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground"
               style={{ fontSize: "14px", minHeight: "44px" }}
               onClick={doDelete}
               disabled={busy}
@@ -314,7 +314,7 @@ function SavedRow({
         ) : (
           <button
             type="button"
-            className="rounded-lg px-4 text-muted-foreground underline"
+            className="rounded-[6px] px-4 text-muted-foreground underline"
             style={{ fontSize: "14px", minHeight: "44px" }}
             onClick={() => setConfirming(true)}
           >

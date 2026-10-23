@@ -1,4 +1,4 @@
-// 入力は10px、主要ボタンは苔色、選択肢は6pxの角丸で揃える。
+// 入力と操作は6pxの角丸、主ボタンだけ緑の塗りにする。
 // 関心のオンボーディング（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.2）。
 //
 // 登録直後に1回だけ出す画面。関心8種のチップをいくつでも選び、「はじめる」で
@@ -74,12 +74,7 @@ export function OnboardingScreen({
                 aria-pressed={on}
                 disabled={pending}
                 onClick={() => toggle(tag.id)}
-                className={
-                  "rounded-[8px] border px-4 disabled:opacity-60 " +
-                  (on
-                    ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
-                    : "border-border bg-card text-foreground")
-                }
+                className="plan-chip px-4 disabled:opacity-60"
                 style={{ fontSize: "16px", minHeight: "44px" }}
               >
                 {interestLabel(tag, lang)}
@@ -100,7 +95,7 @@ export function OnboardingScreen({
           type="button"
           onClick={() => void submit()}
           disabled={pending || selected.size === 0}
-          className="rounded-lg bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+          className="rounded-[6px] bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           style={{ fontSize: "16px" }}
         >
           {t("onboarding.start")}
@@ -109,7 +104,7 @@ export function OnboardingScreen({
           type="button"
           onClick={onDone}
           disabled={pending}
-          className="self-center text-muted-foreground underline disabled:opacity-60"
+          className="plan-chip self-center px-4 disabled:opacity-60"
           style={{ fontSize: "14px", minHeight: "44px" }}
         >
           {t("onboarding.later")}

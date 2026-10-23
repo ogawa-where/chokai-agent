@@ -165,7 +165,7 @@ describe("道標の角丸・フォーカス・字組", () => {
       expect(block(plan, selector)).toContain("border-radius: 4px;");
     }
     for (const selector of [".composer", ".composer-button", ".input-pill"]) {
-      expect(block(theme, selector)).toContain(`border-radius: ${selector === ".input-pill" ? 8 : 6}px;`);
+      expect(block(theme, selector)).toContain("border-radius: 6px;");
     }
     expect(block(plan, ".plan-chip")).toContain("border-radius: 6px;");
     for (const file of ["InlineAnswer.tsx", "QuestionCard.tsx"]) {

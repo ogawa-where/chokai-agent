@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../lib/i18n";
 
-// 各シートで共有する白地・上端12pxの角丸・細い罫。ボタンとフォーカスも共通規則に揃える。
+// 各シートで共有する中立の面・上端12pxの角丸・細い罫。ボタンとフォーカスも共通規則に揃える。
 // 設計書 2026-10-20 計画11：下から開き、フォーカスと閉じる操作を一枚に閉じ込める。
 export function BottomSheet({
   open,
@@ -93,15 +93,15 @@ export function BottomSheet({
         tabIndex={-1}
         className="w-full max-w-[32rem] max-h-[85dvh] overflow-y-auto forest-sheet rounded-t-[12px] border-t border-border bg-card p-5 pb-8"
       >
-        <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
+        <div aria-hidden className="mx-auto mb-3 h-1 w-10 bg-border" />
         <div className="mb-3 flex items-center justify-between">
-          <h2 id={id} className={`font-bold balanced-text${placeTitle ? " sheet-title-place" : ""}`}>
+          <h2 id={id} className={`text-[20px] font-bold balanced-text${placeTitle ? " sheet-title-place" : ""}`}>
             {title}
           </h2>
           <button
             type="button"
             aria-label={t("conditions.close")}
-            className="h-11 w-11 rounded-lg text-primary"
+            className="h-11 w-11 rounded-[6px] text-primary"
             onClick={onClose}
           >
             ×
