@@ -778,7 +778,7 @@ export function PlanSummaryCard({
             width={64}
             height={48}
             loading="lazy"
-            className="shrink-0 rounded-[6px] object-cover"
+            className="shrink-0 rounded-[4px] object-cover"
           />
         )}
       </div>

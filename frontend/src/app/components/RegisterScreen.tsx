@@ -55,7 +55,7 @@ export function RegisterScreen({
         <h1 className="text-foreground" style={{ fontSize: "24px" }}>
           {t("register.title")}
         </h1>
-        <p className="text-muted-foreground leading-relaxed" style={{ fontSize: "14px" }}>
+        <p className="text-muted-foreground leading-[1.8]" style={{ fontSize: "14px" }}>
           {t("register.lead")}
         </p>
         <label className="flex flex-col gap-2">

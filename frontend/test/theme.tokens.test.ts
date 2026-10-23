@@ -142,3 +142,43 @@ describe("旧 Claude 風パレットが frontend に残存しない", () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe("道標の角丸・フォーカス・字組", () => {
+  const theme = readFileSync(THEME_CSS, "utf8");
+  const plan = readFileSync(path.join(SRC, "styles/plan.css"), "utf8");
+  const block = (css: string, selector: string) =>
+    css.slice(css.indexOf(selector + " {")).split("}")[0];
+
+  it("共通フォーカスと composer の外周に不透明な線を出す", () => {
+    expect(plan).toMatch(/:focus-visible,\s*\.composer:has\(:focus-visible\)\s*\{\s*outline: 2px solid var\(--foreground\);\s*outline-offset: 2px;/);
+    expect(plan).toContain(".composer-input:focus-visible { outline: none; }");
+    expect(plan).toMatch(/\.composer:focus-within\s*\{[^}]*border-color: var\(--primary\)/);
+    expect(plan).not.toContain(".input-pill:focus {");
+    expect(plan).not.toContain(".bg-primary:focus-visible");
+    const implementation = walk(SRC).map((file) => readFileSync(file, "utf8")).join("\n");
+    expect(implementation).not.toMatch(/outline-ring\/50|\bfocus(?:-visible)?:ring-|\bfocus(?:-visible)?:shadow-/);
+    expect(plan).toContain("outline: 3px solid var(--ring)");
+  });
+
+  it("角丸は情報面4px、チップ4px、操作8pxを使う", () => {
+    for (const selector of [".slot-card", ".summary-card", ".notice", ".remove-box", ".tozan-box", ".plan-map", ".map-placeholder", ".plan-chip"]) {
+      expect(block(plan, selector)).toContain("border-radius: 4px;");
+    }
+    for (const selector of [".composer", ".composer-button", ".input-pill"]) {
+      expect(block(theme, selector)).toContain("border-radius: 8px;");
+    }
+    for (const file of ["InlineAnswer.tsx", "QuestionCard.tsx"]) {
+      expect(readFileSync(path.join(SRC, "app/components", file), "utf8")).toContain("rounded-sm");
+    }
+    expect(theme).toContain("border-radius: 8px 8px 2px 8px;");
+  });
+
+  it("見出しの約物、本文の字間と段落、時刻の桁を揃える", () => {
+    expect(theme).toMatch(/h1,\s*h2,\s*h3,\s*h4\s*\{[^}]*letter-spacing: 0;[^}]*font-feature-settings: "palt";/);
+    expect(block(theme, "body")).toContain("letter-spacing: 0.02em;");
+    expect(plan).toMatch(/@layer base \{\s*p \{ line-height: 1\.8; \}/);
+    expect(plan).toContain(".forest-sheet h2.sheet-title-place { font-family: var(--font-serif); }");
+    expect(plan).toMatch(/\.route-label,[\s\S]*font-variant-numeric: tabular-nums;/);
+    expect(plan).toMatch(/\.plan-section-label,\s*\.plan-fold-section > summary,[^}]*font-family: var\(--font-sans\)/);
+  });
+});

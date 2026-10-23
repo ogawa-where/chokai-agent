@@ -43,10 +43,10 @@ export function NoticeItem({ notice, extra }: { notice: Notice; extra?: ReactNod
       <div className="flex items-start gap-2">
         <LevelTag level={notice.level} />
         <div className="min-w-0 flex-1">
-          <p className="text-foreground" style={{ fontSize: "13px", lineHeight: 1.6 }}>
+          <p className="text-foreground" style={{ fontSize: "13px", lineHeight: 1.8 }}>
             {notice.what}
           </p>
-          <p className="text-body" style={{ fontSize: "13px", lineHeight: 1.6 }}>
+          <p className="text-body" style={{ fontSize: "13px", lineHeight: 1.8 }}>
             {notice.do}
           </p>
           {notice.why && (
@@ -302,7 +302,7 @@ export function ActivitySheet({
   useImageManifest();
   const image = activityImage(slot.activity_id);
   return (
-    <BottomSheet open title={slot.title} onClose={onClose}>
+    <BottomSheet open placeTitle title={slot.title} onClose={onClose}>
       <div className="sheet-body">
         {image && (
           <figure className="mb-3">
@@ -310,7 +310,7 @@ export function ActivitySheet({
               src={image.url}
               alt={image.alt}
               loading="lazy"
-              className="activity-hero w-full aspect-[4/3] rounded-lg object-cover"
+              className="activity-hero w-full aspect-[4/3] rounded-sm object-cover"
             />
             <figcaption className="mt-1 text-xs text-muted-foreground">
               {t("image.ai_generated")}

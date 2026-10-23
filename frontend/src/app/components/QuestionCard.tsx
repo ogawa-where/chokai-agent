@@ -6,7 +6,7 @@ export function QuestionCard({ question, disabled, onAction }: {
   question: Question; disabled: boolean; onAction: (action: PlanAction) => void;
 }) {
   const { t } = useLang();
-  return <div data-testid="chat-question" className="forest-answer rounded-lg border border-border bg-card p-3">
+  return <div data-testid="chat-question" className="forest-answer rounded-sm border border-border bg-card p-3">
     <p>{question.text}</p>
     <div className="mt-2 flex flex-wrap gap-2">
       {question.options.map((option, index) => <button key={index} type="button" disabled={disabled} className="plan-chip question-option" onClick={() => onAction(option.action)}>{option.label}</button>)}

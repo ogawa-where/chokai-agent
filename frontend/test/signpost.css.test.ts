@@ -39,14 +39,14 @@ it("枠番号は28px幅の明朝数字で、地図のピンは塗り丸を保つ
   expect(rule(plan, ".plan-pin span")).toContain("background: var(--primary)");
 });
 
-it("要約と保存済み行は共通の1px罫、現在行は濃い面と4px角丸", () => {
+it("要約と保存済み行は共通の1px罫、現在行は濃い面と8px角丸", () => {
   expect(rule(plan, ".summary-card")).toContain("border: 1px solid var(--border)");
   expect(rule(plan, ".summary-card")).toContain("border-radius: 4px");
   expect(plan).not.toMatch(/\[data-testid="saved-row"\]\s*\{/);
   const current = rule(plan, '[data-testid="sidebar"] .sidebar-current:hover');
   expect(current).toContain("background: var(--surface-cream-strong)");
   expect(current).toContain("color: var(--foreground)");
-  expect(current).toContain("border-radius: 4px");
+  expect(current).toContain("border-radius: 8px");
   expect(current).not.toMatch(/border-left|padding-left/);
   expect(rule(plan, '[data-testid="sidebar"] .sidebar-current .text-muted-foreground')).toContain("color: var(--foreground)");
 });

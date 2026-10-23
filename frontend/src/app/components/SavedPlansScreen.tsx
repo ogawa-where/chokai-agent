@@ -158,7 +158,7 @@ export function SavedPlansScreen({
           {t("saved.back_to_chat")}
         </button>
         <span className="flex-1" />
-        <h1 className="pr-3 font-serif text-foreground" style={{ fontSize: "16px" }}>
+        <h1 className="pr-3 font-sans text-foreground" style={{ fontSize: "16px" }}>
           {t("saved.title")}
         </h1>
       </header>
