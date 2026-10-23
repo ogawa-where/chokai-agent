@@ -1146,7 +1146,7 @@ describe("質問モード", () => {
     try {
       render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ready()} />);
       const chip = await screen.findByTestId("ask-only-chip");
-      expect(chip).toHaveClass("plan-chip--ask");
+      expect(chip).toHaveClass("plan-chip");
       const input = screen.getByTestId("chat-input");
       const placeholder = input.getAttribute("placeholder");
       const ariaLabel = input.getAttribute("aria-label");

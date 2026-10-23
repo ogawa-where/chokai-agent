@@ -1,5 +1,5 @@
-// 条件は中立の面に載せ、優先条件は面色で示す。
-import { useCallback, useState } from "react";
+// 条件は一つの文にし、推定は文字で示す。
+import { Fragment, useCallback, useState } from "react";
 import { useLang } from "../lib/i18n";
 import type { PlanAction, PlanPayload } from "../lib/plan";
 import { ConditionSheet, type ConditionKind } from "./ConditionSheet";
@@ -37,12 +37,13 @@ export function ConditionChips({
   groups.sort((a, b) => Number(b.kind === priority) - Number(a.kind === priority));
   return (
     <div data-testid="condition-chips">
-      <div
+      <p
         role="group"
         aria-label={t("conditions.title")}
-        className="flex flex-wrap gap-1.5"
+        className="conditions-paragraph"
       >
-        {groups.map((group) => {
+        {t("conditions.lead")}
+        {groups.map((group, index) => {
           const assumptions = plan.assumptions.filter((a) => group.keys.includes(a.key));
           const estimated = assumptions.some((a) => a.inferred);
           const flags = {
@@ -77,6 +78,8 @@ export function ConditionChips({
                   : "・",
             );
           return (
+            <Fragment key={group.kind}>
+              {index > 0 && (lang === "en" ? ", " : "・")}
             <button
               type="button"
               key={group.kind}
@@ -85,13 +88,15 @@ export function ConditionChips({
               data-kind={group.kind}
               aria-label={`${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
               onClick={() => setOpen(group.kind)}
-              className={`plan-chip min-h-11 border px-3 py-2 text-sm disabled:opacity-50 ${estimated ? "border-dashed" : "border-solid"} ${priority === group.kind ? "border-primary bg-surface-cream-strong text-[var(--primary-active)]" : "border-border bg-card text-foreground"}`}
+              className={`condition-link disabled:opacity-50 ${priority === group.kind ? "font-bold" : ""}`}
             >
               {value || t(`conditions.${group.kind}`)}
             </button>
+            {estimated && <span className="condition-estimated">{t("conditions.estimated")}</span>}
+            </Fragment>
           );
         })}
-      </div>
+      </p>
       <p className="mt-2 text-sm text-muted-foreground">{t("conditions.hint")}</p>
       {open && (
         <ConditionSheet

@@ -1067,7 +1067,7 @@ export function ChatScreen({
         {plan.status === "ok" && (
           <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction}
             extra={
-              <button type="button" className="plan-chip plan-chip--ask max-w-full whitespace-normal"
+              <button type="button" className="plan-chip max-w-full whitespace-normal"
                 data-testid="ask-only-chip" aria-pressed={askOnly} disabled={busy}
                 onClick={() => setAskOnly((value) => !value)}>
                 {t("chat.ask_only")}

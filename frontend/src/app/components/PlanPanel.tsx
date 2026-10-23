@@ -130,7 +130,7 @@ export function PlanChips({
       ) : (
         <p className="plan-section-label">{heading}</p>
       )}
-      <div className="flex flex-wrap gap-1.5">
+      <div className={dates.length || times.length ? "flex flex-wrap gap-1.5" : "plan-correction-list"}>
         {times.map((c) => (
           <button
             key={c.id}
@@ -157,7 +157,7 @@ export function PlanChips({
           <button
             key={c.id}
             type="button"
-            className="plan-chip"
+            className="condition-link plan-correction-link"
             disabled={disabled}
             onClick={() => onAction({ kind: "chip", chip_id: c.id })}
           >

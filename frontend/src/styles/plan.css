@@ -77,6 +77,7 @@
     font-size: 14px;
     color: var(--muted-foreground);
     margin-bottom: 6px;
+    font-weight: 700;
     letter-spacing: 0.02em;
   }
 
@@ -92,15 +93,15 @@
     margin-bottom: 6px;
   }
 
-  /* チップ（直し方・日付・外す理由） */
+  /* 日付・時刻・回答の選択肢。 */
   .plan-chip {
-    min-height: 40px;
+    min-height: 44px;
     border: 1px solid var(--input-border);
     background: var(--input-background);
     color: var(--foreground);
-    border-radius: 4px;
+    border-radius: 6px;
     padding: 6px 14px;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 400;
     line-height: 1.5;
     transition: background 0.15s ease, border-color 0.15s ease;
@@ -113,12 +114,12 @@
   }
   .plan-chip.is-small {
     padding: 4px 12px;
-    font-size: 14px;
+    font-size: 16px;
   }
   .plan-chip.is-ghost {
-    background: transparent;
-    border-color: transparent;
-    color: var(--muted-foreground);
+    background: var(--input-background);
+    border-color: var(--input-border);
+    color: var(--foreground);
   }
 
   /* 行全体を押せる時刻表。 */
@@ -258,15 +259,16 @@
   }
 
   .plan-action {
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    border: 1px solid var(--primary);
-    background: var(--card);
-    color: var(--primary);
-    border-radius: 8px;
+    border: 1px solid var(--input-border);
+    background: var(--input-background);
+    color: var(--foreground);
+    border-radius: 6px;
     padding: 4px 12px;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1.5;
   }
@@ -275,8 +277,8 @@
   }
   .plan-action.is-on {
     background: var(--surface-cream-strong);
-    border-color: var(--primary);
-    color: var(--primary);
+    border-color: var(--foreground);
+    color: var(--foreground);
   }
   .plan-action:disabled {
     opacity: 0.5;
@@ -530,12 +532,9 @@
   /* 選択中は面に加えて文字と罫でも示す。 */
   .plan-chip[aria-pressed="true"] {
     background: var(--surface-cream-strong);
-    border-color: var(--primary);
-    color: var(--primary-active);
-  }
-  .plan-chip--ask {
-    border-style: dashed;
-    color: var(--primary);
+    border-color: var(--foreground);
+    color: var(--foreground);
+    font-weight: 700;
   }
   /* 移動や昼食も同じ行送りにする。 */
   .itinerary-row[data-slot] {
@@ -564,22 +563,6 @@
 }
 .forest-sheet,
 .forest-answer { line-height: 1.5; }
-.forest-answer .question-option {
-  border-radius: 4px;
-  background: var(--card);
-  border-color: var(--border);
-  color: var(--foreground);
-}
-.forest-answer .question-option:active:not(:disabled) {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-foreground);
-}
-:is(.forest-sheet, .forest-answer) .is-ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--primary);
-}
 :is(.forest-sheet, .forest-answer) :is(input, select, textarea) {
   border-radius: 8px;
   border: 1px solid var(--input-border);
@@ -747,3 +730,28 @@ body { font-variant-numeric: tabular-nums; }
 /* 思考中は木と記録だけを置く。 */
 .chat-thinking { border-top: 1px solid var(--border); }
 .chat-thinking [data-testid="chat-tool-trace"] { border: 0; }
+
+/* 条件の文は折り返しても操作領域が重ならない高さにする。 */
+.conditions-paragraph { font-size: 16px; line-height: 1.9; }
+.condition-link {
+  display: inline-block;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 7px 0;
+  line-height: 1.9;
+  background: transparent;
+  border: 0;
+  color: var(--primary);
+  font-size: 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+.condition-link:hover { text-decoration-thickness: 2px; }
+.condition-link:disabled { opacity: 0.5; }
+.condition-estimated { font-size: 14px; color: var(--muted-foreground); }
+.plan-correction-list { display: flex; flex-direction: column; align-items: flex-start; }
+.plan-correction-link { display: block; }
+.forest-answer { background: transparent; border-radius: 0; }
