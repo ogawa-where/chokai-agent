@@ -727,7 +727,7 @@ export function PlanSummaryCard({
   plan: PlanPayload;
   onOpen: () => void;
 }) {
-  const { lang } = useLang();
+  useLang();
   useImageManifest();
   const image = plan.slots
     .filter((slot) => slot.kind === "activity")
@@ -744,10 +744,10 @@ export function PlanSummaryCard({
     >
       {/* サムネイルは見出しの右端（行程の一覧を右に押さない。実機 2026-10-21） */}
       <div className="flex items-start justify-between gap-2">
-        <p className="text-foreground font-bold font-sans" style={{ fontSize: "14px" }}>
+        <p className="text-foreground font-bold font-sans" style={{ fontSize: "18px" }}>
           {dateLabel(plan) ?? t("plan.title")}
           {plan.area?.name && (
-            <span className="block text-muted-foreground font-[family-name:var(--font-sans)] text-sm">{plan.area.name}</span>
+            <span className="block text-muted-foreground font-normal text-sm">{plan.area.name}</span>
           )}
         </p>
         {image && (
@@ -765,27 +765,24 @@ export function PlanSummaryCard({
         {groups.map((g) => (
           <li
             key={`${g.slot}-${g.items[0].no}`}
-            className="flex items-baseline gap-2"
-            style={{ fontSize: "14px" }}
+            className="summary-group"
           >
-            {/* 英語の枠名（Afternoon）は長いので幅を広げる（計画6 Task 5） */}
-            <span
-              className={`${lang === "en" ? "w-20" : "w-14"} shrink-0 text-muted-foreground`}
-            >
-              {g.heading}
-            </span>
-            <span className="min-w-0 flex-1 flex flex-col gap-0.5 text-body">
+            <p className="summary-heading">{g.heading}</p>
+            <ul>
               {g.items.map((s) => (
-                <span key={s.no}>
-                  {s.no > 0 && <span className="summary-no">{s.no}</span>}{" "}{s.title}
-                </span>
+                <li key={s.no} className="summary-row">
+                  <span className="slot-time">{s.start}</span>
+                  <span className="min-w-0 text-body">
+                    {s.no > 0 && <span className="summary-no">{s.no}</span>}{" "}{s.title}
+                  </span>
+                </li>
               ))}
-              {slotFreeNote(g.items) && (
-                <span className="free-note" data-testid="plan-summary-free-note">
-                  {slotFreeNote(g.items)}
-                </span>
-              )}
-            </span>
+            </ul>
+            {slotFreeNote(g.items) && (
+              <p className="free-note summary-free-note" data-testid="plan-summary-free-note">
+                {slotFreeNote(g.items)}
+              </p>
+            )}
           </li>
         ))}
       </ul>
@@ -809,8 +806,7 @@ export function PlanSummaryCard({
       )}
       <button
         type="button"
-        className="mt-3 min-h-[44px] w-full rounded-lg border border-primary bg-card text-primary py-2.5"
-        style={{ fontSize: "14px" }}
+        className="summary-open mt-3 self-start"
         onClick={onOpen}
         data-testid="plan-summary-open"
       >

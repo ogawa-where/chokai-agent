@@ -712,10 +712,10 @@ describe("会話の画面とプラン", () => {
     expect([...summary.querySelectorAll(".summary-no")].map(n => n.textContent)).toEqual(["1", "2", "3", "4"]);
     expect(screen.getByTestId("chat-send").querySelector("svg")).toBeNull();
     expect(screen.getByTestId("chat-send").textContent).toBe("送る");
-    expect(summary).toHaveTextContent("午前1 サケの遡上・採捕見学（月光川水系）");
-    expect(summary).toHaveTextContent("昼2 旧青山本邸の見学");
+    expect(summary).toHaveTextContent("午前9:001 サケの遡上・採捕見学（月光川水系）");
+    expect(summary).toHaveTextContent("昼12:002 旧青山本邸の見学");
     expect(summary).toHaveTextContent(
-      "午後3 丸池様・牛渡川 周辺散策4 遊佐町の無料レンタサイクル",
+      "午後13:003 丸池様・牛渡川 周辺散策13:454 遊佐町の無料レンタサイクル",
     );
     expect(screen.getByTestId("plan-summary-cautions")).toHaveTextContent(
       `当日の確認 ${OK.day_checks.length}件`,
@@ -813,4 +813,21 @@ describe("プランを見るの開閉と会話のスクロール（実機 2026-1
     await waitFor(() => expect(screen.queryByTestId("plan-overlay")).toBeNull());
     expect(container.scrollTop).toBe(300);
   });
+});
+
+it("要約は各項目の開始時刻と体験名を列にし、グループ名を上に置く", () => {
+  render(<LangProvider initial="ja"><PlanSummaryCard plan={OK} onOpen={vi.fn()} /></LangProvider>);
+  const summary = screen.getByTestId("plan-summary");
+  const rows = summary.querySelectorAll(".summary-row");
+  expect(rows).toHaveLength(OK.slots.length);
+  rows.forEach((row, i) => {
+    expect(row.querySelector(".slot-time")?.textContent).toBe(OK.slots[i].start);
+    expect(row).toHaveTextContent(OK.slots[i].title);
+  });
+  for (const group of summary.querySelectorAll(".summary-group")) {
+    expect(group.firstElementChild).toHaveClass("summary-heading");
+    expect(group.querySelector(".w-14, .w-20")).toBeNull();
+  }
+  expect(screen.getByTestId("plan-summary-open")).toHaveClass("self-start");
+  expect(screen.getByTestId("plan-summary-open")).not.toHaveClass("w-full");
 });

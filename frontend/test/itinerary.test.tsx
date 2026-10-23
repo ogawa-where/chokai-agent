@@ -213,3 +213,15 @@ it("各行に午前・昼・午後の時間帯を付ける", () => {
     new Set(["morning", "lunch", "afternoon"]),
   );
 });
+
+it("活動・移動・昼食の全行に開始時刻の列がある", () => {
+  render(<LangProvider initial="ja"><PlanItinerary plan={plan} onAction={vi.fn()} /></LangProvider>);
+  const rows = screen.getAllByTestId("plan-slot-card");
+  expect(rows).toHaveLength(plan.slots.length);
+  rows.forEach((row, i) => {
+    expect(row.querySelector(".slot-time")?.textContent).toBe(plan.slots[i].start);
+    expect(row).toHaveTextContent(plan.slots[i].title);
+    const no = row.querySelector(".slot-no");
+    if (no) expect(no).toHaveAttribute("aria-hidden", "true");
+  });
+});
