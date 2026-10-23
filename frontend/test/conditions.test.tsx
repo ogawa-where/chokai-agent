@@ -512,7 +512,7 @@ it.each(["ja", "en"] as const)("%s: 条件は見出しと6つの項目名・値�
   expect(screen.getByText(lang === "ja" ? "このプランの条件" : "Conditions for this plan")).toHaveClass("conditions-heading");
   expect(screen.getByText(lang === "ja" ? "押すと変えられます" : "Tap a condition to change it")).toHaveClass("conditions-hint");
   const labels = ["いつ行きますか？", "時間を選ぶ", "だれと行きますか？", "車", "体力", "関心"];
-  if (lang === "ja") buttons.forEach((button, i) => expect(button).toHaveAttribute("aria-label", `${labels[i]}：${button.querySelector(".condition-pill-value")!.textContent}`));
+  if (lang === "ja") buttons.forEach((button, i) => expect(button).toHaveAttribute("aria-label", `${labels[i]}：${i === 3 ? plan.assumptions.find(a => a.key === "has_car")!.value_label : button.querySelector(".condition-pill-value")!.textContent}`));
 });
 it("空の値は項目名だけを表示する", () => {
   plan.assumptions = [];
@@ -520,4 +520,17 @@ it("空の値は項目名だけを表示する", () => {
   expect(chip("date")).toHaveTextContent(/^日にち$/);
   expect(chip("date").querySelector(".condition-pill-value")).toBeNull();
   expect(chip("date")).toHaveAttribute("aria-label", "いつ行きますか？");
+});
+
+it.each([
+  ["ja", "車あり", "あり"], ["ja", "車なし", "なし"],
+  ["en", "Car available", "available"], ["en", "Car unavailable", "unavailable"],
+  ["ja", "車", "車"], ["en", "Car", "Car"],
+  ["ja", "あり（車）", "あり（車）"], ["en", "No car", "No car"],
+  ["ja", "車   ", "車   "],
+] as const)("%s: チップの先頭の項目名だけ省き、読み上げは元の値を保つ (%s)", (lang, original, visible) => {
+  plan.assumptions = [{ key: "has_car", label: "車", value_label: original, inferred: false, options: [] }];
+  setup(lang);
+  expect(chip("car").querySelector(".condition-pill-value")?.textContent).toBe(visible);
+  expect(chip("car")).toHaveAttribute("aria-label", `${lang === "ja" ? "車" : "Car"}：${original}`);
 });

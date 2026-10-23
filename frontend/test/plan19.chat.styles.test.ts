@@ -11,8 +11,8 @@ it("計画21の吹き出しと地の文にQ/Aやターン罫を付けない", ()
   for (const declaration of ["max-width: 85%", "align-self: flex-end", "background: var(--user-bubble)", "border-radius: 20px", "padding: 10px 16px", "white-space: pre-wrap", "overflow-wrap: anywhere"]) expect(rule(theme, ".bubble-user")).toContain(declaration);
   expect(rule(theme, ".bubble-assistant")).toContain("padding: 0");
 });
-it("丸い入力欄は縦並びで200pxまで伸び、44pxの丸い操作を持つ", () => {
-  for (const declaration of ["border: 1px solid var(--input-border)", "border-radius: var(--radius-composer)", "box-shadow: var(--shadow-composer)", "flex-direction: column"]) expect(rule(theme, ".composer")).toContain(declaration);
+it("丸い入力欄は一段で200pxまで伸び、右下に44pxの当たりと40pxの円を持つ", () => {
+  for (const declaration of ["border: 1px solid var(--input-border)", "border-radius: var(--radius-composer)", "box-shadow: var(--shadow-composer)", "position: relative"]) expect(rule(theme, ".composer")).toContain(declaration);
   expect(rule(theme, ".composer-input")).toContain("max-height: 200px");
   for (const declaration of ["min-height: 44px", "min-width: 44px", "border-radius: 9999px"]) expect(rule(theme, ".composer-button")).toContain(declaration);
   expect(rule(plan, ".composer:focus-within")).toContain("outline: 2px solid var(--ring)");
@@ -56,7 +56,20 @@ it("木は固定サイズで挨拶の中央に置き、記録の最初の行に�
   expect(chat).toContain('<div className="empty-tree"><BeechThinking status="done" size="md" /></div>');
   expect(rule(plan, ".empty-tree")).toContain("justify-content: center");
   expect(rule(plan, ".empty-tree")).toContain("margin-bottom: 12px");
-  expect(rule(plan, ".chat-thinking")).toContain("gap: 10px");
+  expect(rule(plan, ".chat-thinking")).toContain("gap: 8px");
   // 14px × 1.6 の行高と上下2pxの行余白を32pxの中央に合わせる。
   expect(rule(plan, '.chat-thinking > [role="status"]')).toContain("padding-top: 2.8px");
+});
+
+it("一行の入力は54pxで右下の操作と文字を重ねない", () => {
+  for (const d of ["min-height: 54px", "padding: 14px 60px 14px 18px", "line-height: 26px", "display: block", "overflow-y: auto"]) expect(rule(theme, ".composer-input")).toContain(d);
+  for (const d of ["position: absolute", "right: 7px", "bottom: 7px"]) expect(rule(theme, ".composer-actions")).toContain(d);
+  for (const d of ["width: 44px", "height: 44px", "border: 2px solid transparent", "background-clip: padding-box"]) expect(rule(theme, ".composer-button")).toContain(d);
+});
+it("思考中だけ記録と印の列の左余白をなくす", () => {
+  for (const selector of ['.chat-thinking [data-testid="chat-tool-trace"]', '.chat-thinking [data-testid="chat-tool-trace"] > ul']) for (const d of ["padding-left: 0", "margin-left: 0"]) expect(rule(plan, selector)).toContain(d);
+});
+it("本文と操作はpaltと字間0.04em、時刻は等幅を保つ", () => {
+  for (const selector of ["body", "button, input, textarea"]) for (const d of ['font-feature-settings: "palt"', "letter-spacing: 0.04em"]) expect(rule(theme, selector)).toContain(d);
+  expect(plan).toContain("font-variant-numeric: tabular-nums");
 });
