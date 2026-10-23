@@ -180,7 +180,8 @@ describe("道標の角丸・フォーカス・字組", () => {
 
   it("見出しの約物、本文の字間と段落、時刻の桁を揃える", () => {
     expect(theme).toMatch(/h1,\s*h2,\s*h3,\s*h4\s*\{[^}]*letter-spacing: 0;[^}]*font-feature-settings: "palt";/);
-    expect(block(theme, "body")).toContain("letter-spacing: 0.02em;");
+    expect(block(theme, "body")).toContain("letter-spacing: 0.04em;");
+    expect(block(theme, "body")).toContain('font-feature-settings: "palt";');
     expect(plan).toMatch(/@layer base \{\s*p \{ line-height: 1\.75; \}/);
     expect(plan).toContain(".forest-sheet h2.sheet-title-place { font-family: var(--font-sans); }");
     expect(plan).toMatch(/\.route-label,[\s\S]*font-variant-numeric: tabular-nums;/);

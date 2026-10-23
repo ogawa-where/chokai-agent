@@ -72,6 +72,9 @@ export function ConditionChips({
                   ? ", "
                   : "・",
             );
+          const label = t(group.kind === "date" ? "conditions.label_date" : group.kind === "time" ? "conditions.label_time" : group.kind === "party" ? "conditions.size" : `conditions.${group.kind}`);
+          const remainder = value.startsWith(label) ? value.slice(label.length).trimStart() : "";
+          const displayValue = remainder || value;
           return (
             <button
               type="button"
@@ -82,8 +85,8 @@ export function ConditionChips({
               onClick={() => setOpen(group.kind)}
               className={`condition-pill disabled:opacity-50 ${priority === group.kind ? "font-bold" : ""}`}
             >
-              <span className="condition-pill-label">{t(group.kind === "date" ? "conditions.label_date" : group.kind === "time" ? "conditions.label_time" : group.kind === "party" ? "conditions.size" : `conditions.${group.kind}`)}</span>
-              {value && <span className="condition-pill-value">{value}</span>}
+              <span className="condition-pill-label">{label}</span>
+              {displayValue && <span className="condition-pill-value">{displayValue}</span>}
             </button>
           );
         })}

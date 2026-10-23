@@ -1278,7 +1278,7 @@ export function ChatScreen({
                   {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}
                   {pending && streamingText === null && (
                     <div
-                      className="chat-thinking flex items-start gap-[10px] overflow-hidden text-muted-foreground"
+                      className="chat-thinking flex items-start gap-2 overflow-hidden text-muted-foreground"
                       style={{ fontSize: "14px" }}
                       data-testid="chat-thinking"
                     >
