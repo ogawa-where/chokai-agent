@@ -2910,3 +2910,12 @@ theme.tokens の角丸・フォーカス・字組、明暗のコントラスト�
 **画面**：`docs/images/plan18/before-after-{empty,chat,record,overlay,detail,drawer}-{light,dark}.jpg`。
 
 **回帰**：frontend 638 passed（612 から +26）、tsc・build。
+
+**追補（残り 4 件を統括で決めた）**：
+(1) 要約カードと地図の下の一覧の ①②③ を、行程と同じ枠も面もない明朝の数字に（`.summary-no`）。注意の対象・経路のラベルの丸数字は文中の参照なので残す。
+(2) 文字の横の線画アイコンを外す（このプランを登録・登録済み・戻す・固定・外す・Google マップで開く・プランを見る・戻る、「＋ 新しい相談」の＋）。
+文字のない aria-label つきの操作（送信・最下部へ・閉じる・メニュー）、外部リンクの印、読み込み中は残す——研究者の異議は語の横の飾りの絵記号で、ラベルつきのアイコンだけの操作は慣用の形。
+(3) 注意の行の帯は安全の段階なので残す。
+(4) 地図を明暗・パソコンで撮ると、ズームの外の箱（padding と罫）が残って入れ子に見え、「+」2px／「−」8px と角が不揃い、30×30 でタップ領域も不足 →
+外の箱をやめ、44×44・四隅 8px の 2 つのボタンに。フォーカス線（2px・offset 2px）は切れず、経路の線・所要時間のラベル・ピンは不変。
+画面は `docs/images/plan18/map-light.png`・`map-dark.png`・`desktop-map.png`・`summary-after.png`。frontend 642 passed、tsc・build。
