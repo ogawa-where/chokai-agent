@@ -51,9 +51,9 @@ it("要約と保存済み行は共通の1px罫、現在行は濃い面と8px角�
   expect(rule(plan, '[data-testid="sidebar"] .sidebar-current .text-muted-foreground')).toContain("color: var(--foreground)");
 });
 
-it("明暗とも自由時間と確認の札は透明な地と1px罫", () => {
+it("明暗とも確認の札は透明な地と1px罫", () => {
   for (const badge of [
-    rule(plan, ".free-note"), rule(plan, ".level-check"),
+    rule(plan, ".level-check"),
     rule(read("styles/dark.css"), ".level-check"),
     rule(read("styles/theme.css"), ".dark .level-check"),
   ]) {
@@ -62,6 +62,29 @@ it("明暗とも自由時間と確認の札は透明な地と1px罫", () => {
     expect(badge).toContain("border-radius: 2px");
     expect(badge).toContain("color: var(--muted-foreground)");
   }
-  expect(read("styles/dark.css")).toMatch(/\.free-note,\s*\.level-check\s*\{/);
-  expect(read("styles/theme.css")).toMatch(/\.dark \.free-note,\s*\.dark \.level-check\s*\{/);
+});
+
+it("明暗とも自由時間の注記は箱なしの小さな補助文字と細い下線", () => {
+  for (const note of [
+    rule(plan, ".free-note"),
+    rule(read("styles/dark.css"), ".free-note"),
+    rule(read("styles/theme.css"), ".dark .free-note"),
+  ]) {
+    for (const value of [
+      "background: transparent", "border: none", "padding: 0;", "font-size: 11px",
+      "color: var(--muted-foreground)", "text-decoration: underline",
+      "text-decoration-thickness: 1px", "text-decoration-color: var(--border)",
+      "text-underline-offset: 3px",
+    ]) expect(note).toContain(value);
+    expect(note).not.toContain("border-radius");
+  }
+  expect(read("styles/dark.css")).not.toMatch(/\.free-note,\s*\.level-check\s*\{/);
+  expect(read("styles/theme.css")).not.toMatch(/\.dark \.free-note,\s*\.dark \.level-check\s*\{/);
+});
+
+it("行程の題は語のまとまりで折り返し、既存のtext-wrapを保つ", () => {
+  const title = rule(plan, ".slot-title");
+  expect(title).toContain("word-break: auto-phrase");
+  expect(title).toContain("text-wrap: pretty");
+  expect(title).toContain("text-wrap: balance");
 });
