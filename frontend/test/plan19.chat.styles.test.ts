@@ -35,14 +35,9 @@ it("通常のボタンは400、ラベルと選択状態は明示の700を保つ"
     expect(rule(plan, selector)).toContain("font-weight: 700");
   }
 });
-it("推定と後続の区切りを一緒に保ち、補助情報を14px・400で示す", () => {
-  expect(rule(plan, ".condition-estimated")).toContain("white-space: nowrap");
-  const conditions = readFileSync(path.join(src, "app/components/ConditionChips.tsx"), "utf8");
-  expect(conditions).not.toContain("index > 0");
-  expect(conditions).toContain('className="condition-item"');
-  expect(rule(plan, ".condition-item")).toContain("display: inline-flex");
-  expect(conditions.indexOf('className="condition-separator"')).toBeGreaterThan(conditions.indexOf('className="condition-estimated"'));
-  expect(rule(plan, ".condition-separator")).toContain("white-space: nowrap");
+it("条件は丸チップ、行程の補助情報は14pxで示す", () => {
+  expect(rule(plan, ".condition-pill")).toContain("border-radius: 9999px");
+  expect(plan).not.toContain(".condition-estimated");
   const notes = rule(plan, ".itinerary-range, .itinerary-reason, .free-note");
   expect(notes).toContain("font-size: 14px");
   expect(notes).toContain("font-weight: 500");

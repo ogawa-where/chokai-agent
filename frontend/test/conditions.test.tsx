@@ -37,20 +37,13 @@ function open(kind: string) {
 function apply() {
   fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
 }
-it("6つの値と推定の文字を表示し、need_time は先頭にする", () => {
+it("6つの条件を同じ見た目で表示し、need_time は先頭にする", () => {
   plan.status = "need_time";
   setup();
   const chips = within(screen.getByRole("group")).getAllByRole("button");
   expect(chips).toHaveLength(6);
   expect(chips[0]).toHaveAttribute("data-kind", "time");
-  expect(chips.find((b) => b.dataset.kind === "car")).toHaveAttribute(
-    "data-estimated",
-    "true",
-  );
-  expect(chips.find((b) => b.dataset.kind === "date")).toHaveAttribute(
-    "data-estimated",
-    "false",
-  );
+  for (const button of chips) expect(button).not.toHaveAttribute("data-estimated");
 });
 it("need_date は日付を先頭で強調する", () => {
   plan.status = "need_date";
@@ -323,7 +316,7 @@ it("英語のチップは人数に people、時間は – でつなぐ", () => {
   ];
   setup("en");
   expect(chip("party")).toHaveTextContent("2 people");
-  expect(chip("time")).toHaveTextContent(/^10:00 – 16:54$/);
+  expect(chip("time")).toHaveTextContent(/^Time10:00 – 16:54$/);
 });
 it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば送る", (lang) => {
   plan.plan_state.interests = {
@@ -417,7 +410,7 @@ it("en: 組み直し中の文", async () => {
 });
 it("チップの値は短く（日の入りの但し書きと体力の説明を外す）、直し方は条件と重ならないものだけ", async () => {
   setup();
-  expect(chip("effort")).toHaveTextContent(/^ふつう$/);
+  expect(chip("effort")).toHaveTextContent(/^体力ふつう$/);
   cleanup();
   plan.assumptions = plan.assumptions.map((a) =>
     a.key === "effort"
@@ -434,7 +427,7 @@ it("チップの値は短く（日の入りの但し書きと体力の説明を�
     options: [],
   });
   setup();
-  expect(chip("effort")).toHaveTextContent(/^Moderate$/);
+  expect(chip("effort")).toHaveTextContent(/^体力Moderate$/);
   expect(chip("time")).toHaveTextContent(/16:49$/);
   expect(chip("time")).not.toHaveTextContent("日の入り");
   const { PlanChips } = await import("../src/app/components/PlanPanel");
@@ -497,38 +490,34 @@ it.each(["ja", "en"] as const)("条件チップの本文とラベルに絵文字
   }
 });
 
-it("条件は区切りのある段落で、推定だけを値の直後に示す", () => {
-  setup();
-  const paragraph = screen.getByRole("group");
-  expect(paragraph.tagName).toBe("P");
-  expect(paragraph.textContent).toMatch(/^条件：/);
-  const buttons = within(paragraph).getAllByRole("button");
+it.each(["ja", "en"] as const)("%s: 条件は見出しと6つの項目名・値のチップ", (lang) => {
+  plan.assumptions.push({ key: "start_time", label: "開始", value_label: "10:00", inferred: true, options: [] });
+  setup(lang);
+  const group = screen.getByRole("group");
+  expect(group.tagName).toBe("DIV");
+  expect(group).toHaveClass("condition-pills");
+  const buttons = within(group).getAllByRole("button");
   expect(buttons.map(b => b.dataset.kind)).toEqual(["date", "time", "party", "car", "effort", "interest"]);
+  expect(buttons).toHaveLength(6);
   for (const button of buttons) {
-    expect(button).toHaveClass("condition-link");
-    expect(button.parentElement).toHaveClass("condition-item");
-    const separator = button.parentElement?.querySelector(".condition-separator");
-    if (separator) expect(button.parentElement?.lastChild).toBe(separator);
-    expect(button).not.toHaveClass("plan-chip");
+    expect(button).toHaveClass("condition-pill");
+    expect(button.querySelector(".condition-pill-label")?.textContent).toBeTruthy();
+    const value = button.querySelector(".condition-pill-value")?.textContent;
+    expect(value).toBeTruthy();
     expect(button.getAttribute("aria-label")).toBeTruthy();
-    if (button.dataset.estimated === "true") {
-      expect(button.nextSibling?.textContent).toBe("（推定）");
-      expect(button.nextSibling).not.toHaveAttribute("aria-hidden");
-    } else {
-      expect(button.nextSibling?.textContent).not.toBe("（推定）");
-    }
+    expect(button).not.toHaveAttribute("data-estimated");
   }
-  const expected = "条件：" + buttons.map(button => button.textContent + (button.dataset.estimated === "true" ? "（推定）" : "")).join("・");
-  expect(paragraph.textContent).toBe(expected);
+  expect(group.querySelector(".condition-separator")).toBeNull();
+  expect(group.querySelector(".condition-estimated")).toBeNull();
+  expect(screen.getByText(lang === "ja" ? "このプランの条件" : "Conditions for this plan")).toHaveClass("conditions-heading");
+  expect(screen.getByText(lang === "ja" ? "押すと変えられます" : "Tap a condition to change it")).toHaveClass("conditions-hint");
   const labels = ["いつ行きますか？", "時間を選ぶ", "だれと行きますか？", "車", "体力", "関心"];
-  buttons.forEach((button, index) => expect(button).toHaveAttribute("aria-label", labels[index] + (button.textContent === labels[index] ? "" : `：${button.textContent}`)));
-  expect(chip("car")).toHaveAttribute("aria-label", "車：車あり");
+  if (lang === "ja") buttons.forEach((button, i) => expect(button).toHaveAttribute("aria-label", `${labels[i]}：${button.querySelector(".condition-pill-value")!.textContent}`));
 });
-
-it("英語の条件文と推定の表記を表示する", () => {
-  setup("en");
-  const paragraph = screen.getByRole("group");
-  expect(paragraph.textContent).toMatch(/^Conditions: /);
-  expect(paragraph.textContent).toContain(" (estimated)");
-  expect(paragraph.textContent).toContain(", ");
+it("空の値は項目名だけを表示する", () => {
+  plan.assumptions = [];
+  setup();
+  expect(chip("date")).toHaveTextContent(/^日にち$/);
+  expect(chip("date").querySelector(".condition-pill-value")).toBeNull();
+  expect(chip("date")).toHaveAttribute("aria-label", "いつ行きますか？");
 });

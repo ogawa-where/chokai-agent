@@ -130,12 +130,12 @@ export function PlanChips({
       ) : (
         <p className="plan-section-label">{heading}</p>
       )}
-      <div className={dates.length || times.length ? "flex flex-wrap gap-1.5" : "plan-correction-list"}>
+      <div className="plan-correction-list">
         {times.map((c) => (
           <button
             key={c.id}
             type="button"
-            className="plan-chip"
+            className="condition-pill"
             disabled={disabled}
             onClick={() => onAction({ kind: "chip", chip_id: c.id })}
           >
@@ -146,7 +146,7 @@ export function PlanChips({
           <button
             key={c.id}
             type="button"
-            className="plan-chip"
+            className="condition-pill"
             disabled={disabled}
             onClick={() => onAction({ kind: "chip", chip_id: c.id })}
           >
@@ -157,7 +157,7 @@ export function PlanChips({
           <button
             key={c.id}
             type="button"
-            className="condition-link plan-correction-link"
+            className="condition-pill plan-correction-link"
             disabled={disabled}
             onClick={() => onAction({ kind: "chip", chip_id: c.id })}
           >
@@ -638,7 +638,7 @@ export function PlanOverlay({
       <div
         role="tablist"
         aria-label={t("plan.view")}
-        className="flex shrink-0 gap-1 px-4 pt-2"
+        className="plan-tabs flex shrink-0 gap-1 mx-4 mt-2"
       >
         {(
           [
@@ -757,7 +757,7 @@ export function PlanSummaryCard({
             width={64}
             height={48}
             loading="lazy"
-            className="shrink-0 rounded-[4px] object-cover"
+            className="shrink-0 rounded-[12px] object-cover"
           />
         )}
       </div>

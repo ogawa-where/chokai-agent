@@ -51,3 +51,9 @@ it.each(variants.map((value, i) => [i, value] as const))("明暗の文字と入�
   for (const surface of ["#FFFFFF", t["--background"], t["--input-background"]]) expect(contrast(t["--input-border"], surface)).toBeGreaterThanOrEqual(3);
   expect(contrast(t["--level-check-ink"], t["--level-check-tag-bg"])).toBeGreaterThanOrEqual(4.5);
 });
+
+it.each(variants.map((value, i) => [i, value] as const))("条件と番号の文字・選択枠は明暗でAA (%s)", (_i, value) => {
+  const t = tokens(value);
+  for (const surface of ["--accent-soft", "--condition-hover"]) expect(contrast(t["--accent-soft-foreground"], t[surface])).toBeGreaterThanOrEqual(4.5);
+  for (const surface of ["--card", "--accent-soft", "--condition-hover"]) expect(contrast(t["--primary"], t[surface])).toBeGreaterThanOrEqual(3);
+});

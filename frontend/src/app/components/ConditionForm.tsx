@@ -74,7 +74,7 @@ export function ConditionForm({
     <input
       aria-label={t(key === "start_time" ? "conditions.start" : "conditions.end")}
       type="time"
-      className="mt-2 rounded-[6px] border border-input-border bg-input-background min-h-11 text-base p-2"
+      className="mt-2 rounded-[12px] border border-input-border bg-input-background min-h-11 text-base p-2"
       value={
         typeof values[key] === "number"
           ? `${String(Math.floor(Number(values[key]) / 60)).padStart(2, "0")}:${String(Number(values[key]) % 60).padStart(2, "0")}`
@@ -189,7 +189,7 @@ export function ConditionForm({
               type="button"
               aria-label="−"
               disabled={Number(values.party_size) <= 1}
-              className="h-11 w-11 rounded-[6px] border border-input-border disabled:opacity-30"
+              className="h-11 w-11 rounded-[12px] border border-input-border disabled:opacity-30"
               onClick={() => set("party_size", Number(values.party_size) - 1)}
             >
               −
@@ -199,7 +199,7 @@ export function ConditionForm({
               type="button"
               aria-label="＋"
               disabled={Number(values.party_size) >= 6}
-              className="h-11 w-11 rounded-[6px] border border-input-border disabled:opacity-30"
+              className="h-11 w-11 rounded-[12px] border border-input-border disabled:opacity-30"
               onClick={() => set("party_size", Number(values.party_size) + 1)}
             >
               ＋
@@ -290,7 +290,7 @@ export function ConditionForm({
               (!(plan.date_chips ?? []).some((c) => c.date === String(values.visit_date)) &&
                 (String(values.visit_date) < min || String(values.visit_date) > max))))
         }
-        className="mt-5 min-h-11 w-full rounded-[6px] bg-primary p-3 font-bold text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+        className="mt-5 min-h-11 w-full rounded-full bg-primary p-3 font-bold text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
         onClick={apply}
       >
         {t("conditions.apply")}

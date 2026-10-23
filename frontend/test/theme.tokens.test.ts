@@ -159,16 +159,19 @@ describe("道標の角丸・フォーカス・字組", () => {
     expect(plan).toContain("outline: 2px solid var(--ring)");
   });
 
-  it("角丸は情報面8px、入力と送信12pxを使う", () => {
-    for (const selector of [".notice", ".remove-box", ".tozan-box", ".plan-map", ".map-placeholder"]) {
+  it("角丸は注意16px、地図8px、選択肢は丸くする", () => {
+    for (const selector of [".notice", ".remove-box", ".tozan-box"]) {
+      expect(block(plan, selector)).toContain("border-radius: 16px;");
+    }
+    for (const selector of [".plan-map", ".map-placeholder"]) {
       expect(block(plan, selector)).toContain("border-radius: 8px;");
     }
     for (const selector of [".input-pill"]) {
       expect(block(theme, selector)).toContain("border-radius: 12px;");
     }
-    expect(block(plan, ".plan-chip")).toContain("border-radius: 12px;");
+    expect(block(plan, ".plan-chip")).toContain("border-radius: 9999px;");
     for (const file of ["InlineAnswer.tsx", "QuestionCard.tsx"]) {
-      expect(readFileSync(path.join(SRC, "app/components", file), "utf8")).toContain("forest-answer border-t border-border py-3");
+      expect(readFileSync(path.join(SRC, "app/components", file), "utf8")).toContain("forest-answer py-3");
     }
     expect(block(theme, ".bubble-user")).toContain("border-radius: 20px");
     expect(block(theme, ".composer")).toContain("border-radius: var(--radius-composer)");

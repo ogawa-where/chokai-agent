@@ -77,6 +77,7 @@
     --route-label-overlay: var(--card);
     --notice-check-overlay: var(--card);
     --accent-soft: #2F3A31;
+    --condition-hover: #3A493D;
     --accent-soft-foreground: #C9E2CF;
     --shadow-composer: none;
     --shadow-card: none;
@@ -93,7 +94,7 @@
   .level-check {
     background: transparent;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 9999px;
     color: var(--muted-foreground);
   }
 

@@ -85,6 +85,7 @@
 
   --radius: 16px; /* カードの既定 */
   --accent-soft: #E9EEE6;
+  --condition-hover: #DCE6D8;
   --accent-soft-foreground: #2F5D43;
   --radius-chip: 9999px;
   --radius-control: 12px;
@@ -177,6 +178,7 @@
   --route-label-overlay: var(--card);
   --notice-check-overlay: var(--card);
   --accent-soft: #2F3A31;
+  --condition-hover: #3A493D;
   --accent-soft-foreground: #C9E2CF;
   --shadow-composer: none;
   --shadow-card: none;
@@ -193,7 +195,7 @@
 .dark .level-check {
   background: transparent;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9999px;
   color: var(--muted-foreground);
 }
 
