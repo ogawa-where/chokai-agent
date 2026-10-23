@@ -3,21 +3,44 @@ import path from "node:path";
 import { expect, it } from "vitest";
 const css = readFileSync(path.resolve(__dirname, "../src/styles/plan.css"), "utf8");
 const rule = (selector: string) => css.slice(css.indexOf(selector + " {")).split("}")[0];
-it("条件リンクは下線と44pxの操作領域を持つ", () => {
-  const link = rule(".condition-link");
-  for (const declaration of ["min-height: 44px", "text-decoration: underline", "text-underline-offset: 0.2em", "text-decoration-thickness: 1px", "font-size: 16px", "max-width: 100%", "overflow-wrap: anywhere"])
-    expect(link).toContain(declaration);
-  expect(rule(".condition-link:hover")).toContain("text-decoration-thickness: 2px");
-  expect(rule(".conditions-paragraph")).toContain("line-height: 1.9");
+it("条件チップは丸い淡い面と44pxの操作領域を持つ", () => {
+  const pill = rule(".condition-pill");
+  for (const declaration of ["min-height: 44px", "border-radius: 9999px", "border: none", "background: var(--accent-soft)", "color: var(--accent-soft-foreground)", "font-size: 15px", "max-width: 100%", "overflow-wrap: anywhere"])
+    expect(pill).toContain(declaration);
+  expect(rule(".condition-pill:hover:not(:disabled)")).toContain("background: var(--condition-hover)");
+  for (const selector of [".condition-pills, .plan-correction-list"]) {
+    expect(rule(selector)).toContain("flex-wrap: wrap");
+    expect(rule(selector)).toContain("gap: 8px");
+  }
 });
 it("選択肢と操作は44pxの中立の枠ボタンにする", () => {
   for (const selector of [".plan-chip", ".plan-action"]) {
     const button = rule(selector);
-    for (const declaration of ["min-height: 44px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 12px", "font-size: 16px", "color: var(--foreground)"])
+    for (const declaration of ["min-height: 44px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 9999px", "font-size: 16px", "color: var(--foreground)"])
       expect(button).toContain(declaration);
   }
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (match[1].includes(".plan-chip")) expect(match[2]).not.toMatch(/border-style:\s*dashed/);
   }
   expect(rule('.plan-chip[aria-pressed="true"]')).toContain("font-weight: 700");
+});
+
+it("UIの翻訳に推定の語を残さない", () => {
+  const i18n = readFileSync(path.resolve(__dirname, "../src/app/lib/i18n.ts"), "utf8");
+  expect(i18n).not.toMatch(/推定|estimated/i);
+  expect(i18n).not.toContain("conditions.lead");
+});
+
+it("行程の行に上罫を残さず、注意とタブも丸くする", () => {
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (match[1].includes(".itinerary-row")) expect(match[2]).not.toContain("border-top");
+  }
+  expect(rule(".notice")).toContain("border-radius: 16px");
+  expect(rule(".notice")).not.toContain("border-left");
+  expect(rule('.plan-tab[aria-selected="true"]')).toContain("border-color: var(--input-border)");
+  expect(rule('.plan-tab[aria-selected="true"]')).not.toContain("outline:");
+  expect(rule(".plan-tabs")).toContain("border-radius: 9999px");
+  expect(rule('.plan-tab[aria-selected="true"]')).toContain("box-shadow: var(--shadow-card)");
+  expect(rule(".plan-chip")).toContain("padding: 8px 16px");
+  expect(rule(".plan-chip:hover:not(:disabled)")).toContain("background: var(--surface-soft)");
 });

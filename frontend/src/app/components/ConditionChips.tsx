@@ -1,10 +1,10 @@
-// 条件は一つの文にし、推定は文字で示す。
+// 条件は項目名と値の丸いチップで示す。
 import { useCallback, useState } from "react";
 import { useLang } from "../lib/i18n";
 import type { PlanAction, PlanPayload } from "../lib/plan";
 import { ConditionSheet, type ConditionKind } from "./ConditionSheet";
 
-// 設計書 2026-10-20 計画11：最新の返答だけに配置し、推定と聞き返しを示す。
+// 最新の返答に条件と編集の入口を置く。
 export function ConditionChips({
   plan,
   disabled,
@@ -37,15 +37,10 @@ export function ConditionChips({
   groups.sort((a, b) => Number(b.kind === priority) - Number(a.kind === priority));
   return (
     <div data-testid="condition-chips">
-      <p
-        role="group"
-        aria-label={t("conditions.title")}
-        className="conditions-paragraph"
-      >
-        {t("conditions.lead")}
-        {groups.map((group, index) => {
+      <p className="conditions-heading">{t("conditions.heading")}</p>
+      <div role="group" aria-label={t("conditions.title")} className="condition-pills">
+        {groups.map((group) => {
           const assumptions = plan.assumptions.filter((a) => group.keys.includes(a.key));
-          const estimated = assumptions.some((a) => a.inferred);
           const flags = {
             has_75plus: "conditions.senior",
             wheelchair: "conditions.wheelchair",
@@ -78,26 +73,22 @@ export function ConditionChips({
                   : "・",
             );
           return (
-            <span className="condition-item" key={group.kind}>
-              <button
-                type="button"
-                key={group.kind}
-                disabled={disabled}
-                data-estimated={estimated}
-                data-kind={group.kind}
-                aria-label={`${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
-                onClick={() => setOpen(group.kind)}
-                className={`condition-link disabled:opacity-50 ${priority === group.kind ? "font-bold" : ""}`}
-              >
-                {value || t(`conditions.${group.kind}`)}
-              </button>
-              {estimated && <span className="condition-estimated">{t("conditions.estimated")}</span>}
-              {index < groups.length - 1 && <span className="condition-separator">{lang === "en" ? ", " : "・"}</span>}
-            </span>
+            <button
+              type="button"
+              key={group.kind}
+              disabled={disabled}
+              data-kind={group.kind}
+              aria-label={`${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
+              onClick={() => setOpen(group.kind)}
+              className={`condition-pill disabled:opacity-50 ${priority === group.kind ? "font-bold" : ""}`}
+            >
+              <span className="condition-pill-label">{t(group.kind === "date" ? "conditions.label_date" : group.kind === "time" ? "conditions.label_time" : group.kind === "party" ? "conditions.size" : `conditions.${group.kind}`)}</span>
+              {value && <span className="condition-pill-value">{value}</span>}
+            </button>
           );
         })}
-      </p>
-      <p className="mt-2 text-sm text-muted-foreground">{t("conditions.hint")}</p>
+      </div>
+      <p className="conditions-hint">{t("conditions.hint")}</p>
       {open && (
         <ConditionSheet
           kind={open}

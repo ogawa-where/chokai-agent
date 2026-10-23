@@ -61,7 +61,7 @@ export function PlanItinerary({
         {count > 0 && (
           <button
             type="button"
-            className={`min-h-[44px] text-left text-sm rounded-sm p-2 ${stop ? "notice notice-stop" : "text-body bg-muted"}`}
+            className={`min-h-[44px] text-left text-sm rounded-[16px] p-2 ${stop ? "notice notice-stop" : "text-body bg-surface-soft"}`}
             data-testid="plan-notices-line"
             data-level={stop ? "stop" : undefined}
             onClick={() => setNoticesOpen(true)}
@@ -127,7 +127,7 @@ export function PlanItinerary({
                               width={64}
                               height={48}
                               loading="lazy"
-                              className="float-right ml-2 rounded-[4px] object-cover"
+                              className="float-right ml-2 rounded-[12px] object-cover"
                             />
                           )}
                           <span className="block overflow-hidden">
