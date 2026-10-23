@@ -1344,3 +1344,28 @@ it("1024px はパネルを出さずプランをオーバーレイで開く", asy
   expect(await screen.findByTestId("plan-overlay")).toBeInTheDocument();
   expect(screen.queryByTestId("plan-panel")).not.toBeInTheDocument();
 });
+
+
+it.each([ ["ja", "送る", "送信", "たとえば"], ["en", "Send", "Send", "For example"] ] as const)(
+  "%s: 送信は文字で示し、読み上げ名と最初の質問を保つ", (lang, label, aria, examples) => {
+    setCurrentLang(lang);
+    const { container } = render(<ChatScreen onSend={deferredSend().onSend} />);
+    const button = screen.getByTestId("chat-send");
+    expect(button.textContent).toBe(label);
+    expect(button).toHaveAttribute("aria-label", aria);
+    expect(button.querySelector("svg")).toBeNull();
+    expect(container.querySelector(".starters > p")?.textContent).toBe(examples);
+    expect(container.querySelector(".chat-state-dot")).toBeNull();
+  },
+);
+
+
+it.each([390, 1280])("%ipx: 思考中は印なしで小さい木を表示する", (width) => {
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: width >= 1024 && ["(min-width: 1024px)", "(min-width: 1080px)"].includes(query), media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
+  const d = deferredSend();
+  render(<ChatScreen onSend={d.onSend} />);
+  type("相談");
+  fireEvent.click(screen.getByTestId("chat-send"));
+  expect(screen.getByTestId("chat-thinking")).not.toHaveClass("bubble-assistant");
+  expect(screen.getByTestId("beech-thinking")).toHaveStyle({ width: "84px", height: "80px" });
+});

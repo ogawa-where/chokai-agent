@@ -152,7 +152,7 @@ describe("道標の角丸・フォーカス・字組", () => {
   it("共通フォーカスと composer の外周に不透明な線を出す", () => {
     expect(plan).toMatch(/:focus-visible,\s*\.composer:has\(:focus-visible\)\s*\{\s*outline: 2px solid var\(--foreground\);\s*outline-offset: 2px;/);
     expect(plan).toContain(".composer-input:focus-visible { outline: none; }");
-    expect(plan).toMatch(/\.composer:focus-within\s*\{[^}]*border-color: var\(--primary\)/);
+    expect(plan).toMatch(/\.composer:focus-within\s*\{[^}]*border-color: var\(--foreground\)/);
     expect(plan).not.toContain(".input-pill:focus {");
     expect(plan).not.toContain(".bg-primary:focus-visible");
     const implementation = walk(SRC).map((file) => readFileSync(file, "utf8")).join("\n");
@@ -160,17 +160,17 @@ describe("道標の角丸・フォーカス・字組", () => {
     expect(plan).toContain("outline: 3px solid var(--ring)");
   });
 
-  it("角丸は情報面4px、チップ4px、操作8pxを使う", () => {
+  it("角丸は既存の情報面4px、入力と送信6pxを使う", () => {
     for (const selector of [".slot-card", ".summary-card", ".notice", ".remove-box", ".tozan-box", ".plan-map", ".map-placeholder", ".plan-chip"]) {
       expect(block(plan, selector)).toContain("border-radius: 4px;");
     }
     for (const selector of [".composer", ".composer-button", ".input-pill"]) {
-      expect(block(theme, selector)).toContain("border-radius: 8px;");
+      expect(block(theme, selector)).toContain(`border-radius: ${selector === ".input-pill" ? 8 : 6}px;`);
     }
     for (const file of ["InlineAnswer.tsx", "QuestionCard.tsx"]) {
       expect(readFileSync(path.join(SRC, "app/components", file), "utf8")).toContain("rounded-sm");
     }
-    expect(theme).toContain("border-radius: 8px 8px 2px 8px;");
+    expect(block(theme, ".bubble-user")).not.toContain("border-radius");
   });
 
   it("見出しの約物、本文の字間と段落、時刻の桁を揃える", () => {

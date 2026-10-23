@@ -1,4 +1,4 @@
-// 森と湧水：本文は親の枠なし .bubble-assistant から --body を継承する。
+// 問答の本文：本文は親の枠なし .bubble-assistant から --body を継承する。
 import { splitInlineSources } from "../lib/sources";
 import { Md } from "./Md";
 

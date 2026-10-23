@@ -710,7 +710,8 @@ describe("会話の画面とプラン", () => {
     expect(summary).toHaveTextContent("10月18日（日）");
     expect(summary).not.toHaveTextContent(/[①-⑨]/);
     expect([...summary.querySelectorAll(".summary-no")].map(n => n.textContent)).toEqual(["1", "2", "3", "4"]);
-    expect(screen.getByTestId("chat-send").querySelector("svg")).not.toBeNull();
+    expect(screen.getByTestId("chat-send").querySelector("svg")).toBeNull();
+    expect(screen.getByTestId("chat-send").textContent).toBe("送る");
     expect(summary).toHaveTextContent("午前1 サケの遡上・採捕見学（月光川水系）");
     expect(summary).toHaveTextContent("昼2 旧青山本邸の見学");
     expect(summary).toHaveTextContent(

@@ -269,25 +269,44 @@
     color: var(--muted-foreground);
   }
 
+  /* 問答は左の固定列に印を置く。印は読み上げない。 */
   .bubble-user {
-    background: var(--user-bubble);
     color: var(--foreground);
-    border-radius: 8px 8px 2px 8px;
-    padding: 10px 14px;
-    max-width: 80%;
-    align-self: flex-end;
+    position: relative;
+    padding-left: 2em;
+    overflow-wrap: anywhere;
   }
   .bubble-assistant {
-    background: transparent;
     color: var(--foreground);
+    position: relative;
+    padding-left: 2em;
+    overflow-wrap: anywhere;
+  }
+  .bubble-user::before {
+    content: "Q" / "";
+    position: absolute;
+    left: 0;
+    width: 1.5em;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--muted-foreground);
+  }
+  .bubble-assistant::before {
+    content: "A" / "";
+    position: absolute;
+    left: 0;
+    width: 1.5em;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--muted-foreground);
   }
 
-  /* チャットの入力欄（Claude モバイルの composer）。丸角の面の中にテキスト行と
-     操作行を積む。入力そのものは枠を持たず、面の側が枠になる。 */
+  /* 入力欄は白い面と一つの枠で示す。 */
   .composer {
     background: var(--input-background);
     border: 1px solid var(--input-border);
-    border-radius: 8px;
+    border-radius: 6px;
+    box-shadow: none;
     padding: 12px 12px 8px;
   }
   .composer-input {
@@ -309,9 +328,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 8px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 6px;
     flex-shrink: 0;
   }
 }

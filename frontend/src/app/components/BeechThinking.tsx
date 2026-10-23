@@ -4,7 +4,7 @@ import { BeechScene, DARK_BEECH_PALETTE, DEFAULT_BEECH_PALETTE } from "../lib/be
 import type { BeechPalette, BeechStatus } from "../lib/beech";
 export type { BeechStatus } from "../lib/beech";
 
-export function BeechThinking({ status, size = "md", reducedMotion, className, palette }: {
+export function BeechThinking({ status, size = "sm", reducedMotion, className, palette }: {
   status: BeechStatus;
   size?: "md" | "sm";
   reducedMotion?: boolean;
