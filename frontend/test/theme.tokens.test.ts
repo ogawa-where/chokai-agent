@@ -27,7 +27,7 @@ const FOREST_TOKENS: Record<string, string> = {
   "--muted-soft": "#656D60",
   "--primary": "#4F7355",
   "--primary-active": "#3C5A42",
-  "--primary-disabled": "#CFD6CB",
+  "--primary-disabled": "#DEDDD0",
   "--primary-foreground": "#F7F7F1",
   "--accent-amber": "#C99A3B",
   "--accent-amber-text": "#7F5E14",

@@ -481,7 +481,7 @@
     border: 0;
   }
   .composer:focus-within {
-    outline: 2px solid var(--ring);
+    outline: 1.5px solid var(--ring);
     outline-offset: 0;
   }
   .plan-chip:active:not(:disabled) { background: var(--surface-cream-strong); }
