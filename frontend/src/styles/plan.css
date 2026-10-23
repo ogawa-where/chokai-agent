@@ -1,6 +1,6 @@
 /**
  * プランのパネル・カード・地図（docs/21 §8、18編 §4）。
- * 森と湧水：面と罫・時間帯の帯で区別し、影を使わない。注意の3段階だけ色を持つ
+ * 森と湧水：面と罫・時間軸で区別し、影を使わない。注意の3段階だけ色を持つ
  * （中止＝赤／注意＝琥珀／確認＝灰。文字色は AA を満たす濃さにする）。
  */
 
@@ -63,6 +63,36 @@
     letter-spacing: 0.02em;
   }
 
+  /* 時間軸は内側の余白に描き、狭い画面でも幅を増やさない。 */
+  .itinerary-timeline {
+    position: relative;
+    min-width: 0;
+    padding-left: 16px;
+    overflow-wrap: anywhere;
+  }
+  .itinerary-timeline::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    background: var(--muted-soft);
+    pointer-events: none;
+  }
+  .itinerary-timeline .slot-heading {
+    position: relative;
+  }
+  .itinerary-timeline .slot-heading::before {
+    content: "";
+    position: absolute;
+    left: -16px;
+    top: 50%;
+    width: 8px;
+    height: 1px;
+    background: var(--muted-soft);
+    pointer-events: none;
+  }
   .slot-heading {
     font-family: var(--font-sans);
     font-size: 12px;
@@ -134,15 +164,14 @@
     flex-shrink: 0;
     width: 28px;
     height: 28px;
-    border-radius: 9999px;
-    background: var(--primary);
-    color: var(--primary-foreground);
-    font-size: 13px;
-    font-weight: 600;
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
   }
   .slot-no.is-muted {
-    background: var(--surface-cream-strong);
-    color: var(--body);
+    color: var(--muted-foreground);
   }
 
   /* 注意（3段階） */
@@ -178,11 +207,12 @@
     background: var(--level-check-tag-bg);
     color: var(--level-check-ink);
   }
-  /* 確認バッジはカードと同じ暖色系のトークンに揃える。 */
+  /* 確認は塗らず、細い罫で示す。 */
   .level-check {
-    background: var(--surface-cream-strong);
-    color: var(--foreground);
-    border-radius: 6px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted-foreground);
+    border-radius: 2px;
   }
   .level-stop {
     background: var(--level-stop-tag-bg);
@@ -321,8 +351,8 @@
 
   .summary-card {
     background: var(--card);
-    border-left: 3px solid var(--primary);
-    border-radius: 0 8px 8px 0;
+    border: 1px solid var(--border);
+    border-radius: 4px;
     line-height: 1.5;
     padding: 14px 16px;
   }
@@ -467,8 +497,9 @@
     font-size: 11px;
     line-height: 1.6;
     color: var(--muted-foreground);
-    background: var(--surface-soft);
-    border-radius: 4px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 2px;
     padding: 0 6px;
   }
 }
@@ -497,15 +528,11 @@
     border-style: dashed;
     color: var(--primary);
   }
-  /* 昼食の簡素な行も同じ3pxの帯を持たせる。 */
+  /* 昼食の簡素な行もカード本文の左端に揃える。 */
   .itinerary-row[data-slot] {
-    border-left: 3px solid var(--primary);
     line-height: 1.5;
   }
-  .itinerary-row[data-slot="lunch"] {
-    border-left-color: var(--accent-amber);
-  }
-  .itinerary-row[data-slot]:not(.slot-card) { padding-left: 14px; }
+  .itinerary-row[data-slot]:not(.slot-card) { padding-left: 15px; }
   .chat-state-dot {
     width: 7px;
     height: 7px;
@@ -524,10 +551,13 @@
 }
 [data-testid="sidebar"] .sidebar-current,
 [data-testid="sidebar"] .sidebar-current:hover {
-  background: var(--card);
-  border-left: 3px solid var(--primary);
-  padding-left: calc(0.75rem - 3px);
-  border-radius: 0 8px 8px 0;
+  background: var(--surface-cream-strong);
+  color: var(--foreground);
+  border-radius: 4px;
+}
+/* 現在行の日付も濃い面の上で読みやすくする。 */
+[data-testid="sidebar"] .sidebar-current .text-muted-foreground {
+  color: var(--foreground);
 }
 .forest-sheet,
 .forest-answer { line-height: 1.5; }
@@ -554,10 +584,6 @@
 }
 .back-button,
 .icon-button { border-radius: 8px; }
-[data-testid="saved-row"] {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
 [data-testid="saved-row"] .plan-title { font-family: var(--font-serif); }
 /* 装飾は一本の稜線だけ。入力の幅に収め、読み上げから外す。 */
 .empty-ridge {

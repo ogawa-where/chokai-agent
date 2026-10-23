@@ -89,8 +89,9 @@
 
   .free-note,
   .level-check {
-    background: var(--surface-cream-strong);
-    border: 1px solid var(--border-soft);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 2px;
     color: var(--muted-foreground);
   }
 
