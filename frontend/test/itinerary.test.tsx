@@ -104,7 +104,7 @@ describe("行程だけのプラン", () => {
       </LangProvider>,
     );
     expect(screen.getByTestId("plan-weather")).toHaveTextContent(
-      lang === "ja" ? "☂ 雨の予報" : "☂ Rain forecast",
+      lang === "ja" ? "雨の予報" : "Rain forecast",
     );
     fireEvent.click(
       within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"),

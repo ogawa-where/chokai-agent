@@ -27,10 +27,10 @@ interface ToolTraceProps {
   collapsed?: boolean;
 }
 
-/** ツールごとの見出し（アイコン＋何を調べているか）。未知のツールは事実だけ出す。 */
-function describeEntry(entry: ToolTraceEntry, planOnly = false): { icon: string; text: string } {
+/** ツールごとの見出し（何を調べているか）。未知のツールは事実だけ出す。 */
+function describeEntry(entry: ToolTraceEntry, planOnly = false): string {
   const done = entry.status === "done";
-  if (entry.tool === "_read") return { icon: "📝", text: t(done ? "trace.read.done" : "trace.read.running") };
+  if (entry.tool === "_read") return t(done ? "trace.read.done" : "trace.read.running");
   if (entry.tool === "search_knowledge") {
     const queries = entry.queries?.filter(Boolean) ?? [];
     const label = queries.length > 0 ? queries.join(" / ") : stripLabel(entry.label);
@@ -42,25 +42,22 @@ function describeEntry(entry: ToolTraceEntry, planOnly = false): { icon: string;
       : done
         ? "trace.search.done"
         : "trace.search.running";
-    return { icon: "🔍", text: t(key, { q: label }) };
+    return t(key, { q: label });
   }
   if (entry.tool === "plan_day") {
     const ask = entry.planStatus && entry.planStatus !== "ok" ? entry.planStatus : null;
-    return {
-      icon: "🗓",
-      text: t(!done ? "trace.plan.running" : ask ? `trace.plan.${ask}` : "trace.plan.done"),
-    };
+    return t(!done ? "trace.plan.running" : ask ? `trace.plan.${ask}` : "trace.plan.done");
   }
-  if (entry.tool === "scope_note") return { icon: "📚", text: t(done ? "trace.scope.done" : "trace.scope.running") };
+  if (entry.tool === "scope_note") return t(done ? "trace.scope.done" : "trace.scope.running");
   if (entry.tool === "_compose" && planOnly)
-    return { icon: "✍", text: t(done ? "trace.compose_plan.done" : "trace.compose_plan.running") };
+    return t(done ? "trace.compose_plan.done" : "trace.compose_plan.running");
   if (entry.tool === "grep_knowledge") {
     const pattern = entry.pattern || stripLabel(entry.label);
-    return { icon: "📖", text: t(entry.status === "done" ? "trace.grep.done" : "trace.grep.running", { q: pattern }) };
+    return t(entry.status === "done" ? "trace.grep.done" : "trace.grep.running", { q: pattern });
   }
-  if (entry.tool === "_compose") return { icon: "✍", text: t(entry.status === "done" ? "trace.compose.done" : "trace.compose.running") };
-  if (entry.tool === "_revise") return { icon: "✎", text: t("trace.revise") };
-  return { icon: "🛠", text: entry.label || t("trace.other") };
+  if (entry.tool === "_compose") return t(entry.status === "done" ? "trace.compose.done" : "trace.compose.running");
+  if (entry.tool === "_revise") return t("trace.revise");
+  return entry.label || t("trace.other");
 }
 
 /** バックエンドの label は「鳥海の情報を探しています: …」の完成形。前置きだけ剥がして再利用する。 */
@@ -90,9 +87,6 @@ function expansionNote(entry: ToolTraceEntry): string | null {
   return t("trace.alias", { from, to });
 }
 
-const DECISION_ICONS: Record<Decision["key"], string> = {
-  weather: "🗓", safety: "⚠", conditions: "👪", area: "♨", excluded: "🚫", placed: "✓",
-};
 
 function ToolTraceRow({
   entry,
@@ -103,7 +97,8 @@ function ToolTraceRow({
   hasNextTool: boolean;
   planOnly: boolean;
 }) {
-  const { icon, text } = describeEntry(entry, planOnly);
+  const text = describeEntry(entry, planOnly);
+  const ongoing = entry.status === "running" && !/(?:…|\.\.\.)$/.test(text);
   const result = summarizeResult(entry, hasNextTool);
   const note = expansionNote(entry);
   return (
@@ -114,12 +109,12 @@ function ToolTraceRow({
       className="py-0.5"
     >
       <div className="flex items-start gap-2">
-        <span aria-hidden className="shrink-0 leading-6">
-          {/* 言い直しの行は「✎」のまま（設計 §21.14。完了の ✓ にすると判断の種類が見えない） */}
-          {entry.status === "done" && entry.tool !== "_revise" ? "✓" : icon}
+        {/* 印の幅は常に取る（進行中→完了で文が横にずれないように）。言い直しの行は印なし */}
+        <span aria-hidden className="w-[1em] shrink-0 leading-6">
+          {entry.status === "done" && entry.tool !== "_revise" ? "✓" : ""}
         </span>
         <span className="min-w-0 flex-1 break-words">
-          {text}
+          {text}{ongoing ? "…" : ""}
           {note && <span className="ml-1 text-muted-foreground">{t("paren", { x: note })}</span>}
           {/* 結果の文は長い（「見つからなかったので、別の言葉で探し直します」）ので、右端に詰めず次の行に出す。 */}
           {result && (
@@ -133,7 +128,7 @@ function ToolTraceRow({
         <ul className="ml-6 text-muted-foreground">
           {entry.decisions.slice(0, 6).map((decision) => (
             <li key={decision.key} data-testid="tool-trace-decision" data-key={decision.key} className="flex items-start gap-2 py-0.5">
-              <span aria-hidden className="shrink-0">{DECISION_ICONS[decision.key]}</span>
+              <span aria-hidden className="shrink-0">・</span>
               <span className="min-w-0 break-words">{decision.text}</span>
             </li>
           ))}
@@ -165,7 +160,7 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   );
 
   const className =
-    "rounded-lg border border-border bg-card px-3 py-2 text-muted-foreground";
+    "border-t border-border pt-2 text-muted-foreground";
   const style = { fontSize: "13px", lineHeight: 1.6 } as const;
 
   if (!collapsed) {

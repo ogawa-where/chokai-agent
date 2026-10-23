@@ -295,7 +295,7 @@ describe("PlanPanel（パソコン）", () => {
     expect(within(panel).getByText("遊佐（吹浦・丸池様）")).toBeInTheDocument();
     // 設計書 2026-10-20 計画11：条件と詳細は行程から移す。
     expect(screen.queryByTestId("plan-assumptions")).toBeNull();
-    expect(screen.getByTestId("plan-weather")).toHaveTextContent("☀ 晴れの予報・降水確率10%");
+    expect(screen.getByTestId("plan-weather")).toHaveTextContent("晴れの予報・降水確率10%");
     const cards = screen.getAllByTestId("plan-slot-card");
     expect(cards.map((c) => c.getAttribute("data-no"))).toEqual(["1", "2", "3", "4"]);
     expect(cards[0]).toHaveTextContent(OK.slots[0].reason!.clauses![0]);
@@ -606,7 +606,7 @@ describe("会話の画面とプラン", () => {
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent("何時ごろ出発しますか？");
     // 計画13：条件チップは残し、会話内の時刻フォームで一度に送る。
     const group = screen.getByRole("group", { name: "条件を選ぶ" });
-    expect(within(group).getAllByRole("button")[0]).toHaveTextContent("🕙");
+    expect(within(group).getAllByRole("button")[0]).toHaveAttribute("data-kind", "time");
     fireEvent.click(within(screen.getByTestId("inline-answer")).getByRole("button", { name: "14:00" }));
     fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
@@ -691,8 +691,8 @@ describe("会話の画面とプラン", () => {
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(DAY_OVER.notes[0]);
     const group = screen.getByRole("group", { name: "条件を選ぶ" });
-    expect(within(group).getAllByRole("button")[0]).toHaveTextContent("📅");
-    fireEvent.click(within(group).getByRole("button", { name: /📅/ }));
+    expect(within(group).getAllByRole("button")[0]).toHaveAttribute("data-kind", "date");
+    fireEvent.click(group.querySelector<HTMLButtonElement>('button[data-kind="date"]')!);
     expect(screen.getByRole("dialog", { name: "いつ行きますか？" })).toBeInTheDocument();
   });
 

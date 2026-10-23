@@ -17,17 +17,16 @@ export function ConditionChips({
   const { t, lang } = useLang();
   const [open, setOpen] = useState<ConditionKind | null>(null);
   const close = useCallback(() => setOpen(null), []);
-  const groups: { kind: ConditionKind; icon: string; keys: string[] }[] = [
-    { kind: "date", icon: "📅", keys: ["visit_date"] },
-    { kind: "time", icon: "🕙", keys: ["start_time", "end_time"] },
+  const groups: { kind: ConditionKind; keys: string[] }[] = [
+    { kind: "date", keys: ["visit_date"] },
+    { kind: "time", keys: ["start_time", "end_time"] },
     {
       kind: "party",
-      icon: "👪",
       keys: ["party_size", "youngest", "has_75plus", "wheelchair", "pets"],
     },
-    { kind: "car", icon: "🚗", keys: ["has_car"] },
-    { kind: "effort", icon: "💪", keys: ["effort"] },
-    { kind: "interest", icon: "♨", keys: ["interest", "interests"] },
+    { kind: "car", keys: ["has_car"] },
+    { kind: "effort", keys: ["effort"] },
+    { kind: "interest", keys: ["interest", "interests"] },
   ];
   const priority =
     plan.status === "need_time"
@@ -83,11 +82,12 @@ export function ConditionChips({
               key={group.kind}
               disabled={disabled}
               data-estimated={estimated}
-              aria-label={`${group.icon} ${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
+              data-kind={group.kind}
+              aria-label={`${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
               onClick={() => setOpen(group.kind)}
               className={`plan-chip min-h-11 border px-3 py-2 text-xs disabled:opacity-50 ${estimated ? "border-dashed" : "border-solid"} ${priority === group.kind ? "border-primary bg-surface-cream-strong text-[var(--primary-active)]" : "border-border bg-card text-foreground"}`}
             >
-              {group.icon} {value || t(`conditions.${group.kind}`)}
+              {value || t(`conditions.${group.kind}`)}
             </button>
           );
         })}

@@ -27,8 +27,11 @@ function setup(lang: "ja" | "en" = "ja") {
   );
   return action;
 }
-function open(icon: string) {
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(icon) }));
+function chip(kind: string) {
+  return screen.getByTestId("condition-chips").querySelector<HTMLButtonElement>(`button[data-kind="${kind}"]`)!;
+}
+function open(kind: string) {
+  fireEvent.click(chip(kind));
   return screen.getByRole("dialog");
 }
 function apply() {
@@ -39,12 +42,12 @@ it("6つの値と推定の点線を表示し、need_time は先頭にする", ()
   setup();
   const chips = within(screen.getByRole("group")).getAllByRole("button");
   expect(chips).toHaveLength(6);
-  expect(chips[0]).toHaveTextContent("🕙");
-  expect(chips.find((b) => b.textContent?.includes("🚗"))).toHaveAttribute(
+  expect(chips[0]).toHaveAttribute("data-kind", "time");
+  expect(chips.find((b) => b.dataset.kind === "car")).toHaveAttribute(
     "data-estimated",
     "true",
   );
-  expect(chips.find((b) => b.textContent?.includes("📅"))).toHaveAttribute(
+  expect(chips.find((b) => b.dataset.kind === "date")).toHaveAttribute(
     "data-estimated",
     "false",
   );
@@ -52,14 +55,14 @@ it("6つの値と推定の点線を表示し、need_time は先頭にする", ()
 it("need_date は日付を先頭で強調する", () => {
   plan.status = "need_date";
   setup();
-  expect(within(screen.getByRole("group")).getAllByRole("button")[0]).toHaveTextContent(
-    "📅",
+  expect(within(screen.getByRole("group")).getAllByRole("button")[0]).toHaveAttribute(
+    "data-kind", "date",
   );
-  expect(screen.getByRole("button", { name: /📅/ })).toHaveClass("bg-surface-cream-strong");
+  expect(chip("date")).toHaveClass("bg-surface-cream-strong");
 });
 it("近道とカレンダーから10/25を選び、単一の条件を送る", () => {
   const action = setup();
-  open("📅");
+  open("date");
   for (const name of ["今日", "明日", "今度の土曜", "今度の日曜"])
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "2026-10-25" }));
@@ -89,7 +92,7 @@ it("過去と61日目は選べず、月送りができる", () => {
 });
 it("出発と終了をまとめる", () => {
   const action = setup();
-  open("🕙");
+  open("time");
   fireEvent.click(screen.getByRole("button", { name: "13:00" }));
   fireEvent.click(screen.getByRole("button", { name: "16:00" }));
   apply();
@@ -103,7 +106,7 @@ it("出発と終了をまとめる", () => {
 });
 it("4人・未就学・ペットを3件で送る", () => {
   const action = setup();
-  open("👪");
+  open("party");
   fireEvent.click(screen.getByRole("button", { name: "＋" }));
   fireEvent.click(screen.getByRole("button", { name: "＋" }));
   fireEvent.click(screen.getByRole("button", { name: "未就学" }));
@@ -120,7 +123,7 @@ it("4人・未就学・ペットを3件で送る", () => {
 });
 it("推定のままの人数・同行者も、確定すれば送る", () => {
   const action = setup();
-  open("👪");
+  open("party");
   apply();
   expect(action).toHaveBeenCalledTimes(1);
   const items = action.mock.calls[0][0].items as { key: string }[];
@@ -129,13 +132,13 @@ it("推定のままの人数・同行者も、確定すれば送る", () => {
 it("人数のチップは同行者の印を名前で出す", () => {
   plan.plan_state.conditions.pets.value = true;
   setup();
-  const chip = screen.getByRole("button", { name: /👪/ });
-  expect(chip).toHaveTextContent("ペット");
-  expect(chip).not.toHaveTextContent("はい");
+  const partyChip = chip("party");
+  expect(partyChip).toHaveTextContent("ペット");
+  expect(partyChip).not.toHaveTextContent("はい");
 });
 it.each([
-  ["🚗", "なし", "has_car", false],
-  ["💪", "らく", "effort", "easy"],
+  ["car", "なし", "has_car", false],
+  ["effort", "らく", "effort", "easy"],
 ])("%s は1条件", (icon, choice, key, value) => {
   const action = setup();
   open(String(icon));
@@ -149,7 +152,7 @@ it("関心の追加と中立への解除、苦手の無効化", () => {
     mountain: { mean: -1, n: 1, status: "confirmed", avoid: true },
   };
   const action = setup();
-  open("♨");
+  open("interest");
   expect(screen.getByRole("button", { name: /山歩き.*苦手/ })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
   fireEvent.click(screen.getByRole("button", { name: "滝・湧水・海" }));
@@ -164,9 +167,9 @@ it("関心の追加と中立への解除、苦手の無効化", () => {
 });
 it("閉じる・背景・Escで取消し、フォーカスを戻す", () => {
   const action = setup();
-  const trigger = screen.getByRole("button", { name: /📅/ });
+  const trigger = chip("date");
   trigger.focus();
-  let dialog = open("📅");
+  let dialog = open("date");
   expect(dialog).toHaveAttribute("aria-modal", "true");
   fireEvent.keyDown(document, { key: "Tab" });
   const close = screen.getByRole("button", { name: "閉じる" });
@@ -175,16 +178,16 @@ it("閉じる・背景・Escで取消し、フォーカスを戻す", () => {
   expect(screen.getByRole("button", { name: "これで組み直す" })).toHaveFocus();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(trigger).toHaveFocus();
-  open("📅");
+  open("date");
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
-  dialog = open("📅");
+  dialog = open("date");
   fireEvent.click(dialog.parentElement!);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(action).not.toHaveBeenCalled();
 });
 it("英語のシート", () => {
   setup("en");
-  open("👪");
+  open("party");
   expect(screen.getByRole("dialog", { name: "Who is coming?" })).toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Rebuild with these conditions" }),
@@ -209,7 +212,7 @@ it("fetchはset_conditionsを一回の要求にする", async () => {
 });
 it("人数の上下限と、無効中のチップ", () => {
   const action = setup();
-  open("👪");
+  open("party");
   for (let n = 0; n < 6; n++) fireEvent.click(screen.getByRole("button", { name: "＋" }));
   expect(screen.getByRole("button", { name: "＋" })).toBeDisabled();
   for (let n = 0; n < 6; n++) fireEvent.click(screen.getByRole("button", { name: "−" }));
@@ -259,7 +262,7 @@ it("再構成後も条件チップは最新の返答だけに置き、更新の�
   expect(screen.getAllByTestId("condition-chips")).toHaveLength(1);
   const block = screen.getByTestId("chat-plan-block");
   expect(block.previousElementSibling).toHaveTextContent("新しいプラン");
-  open("🚗");
+  open("car");
   fireEvent.click(screen.getByRole("button", { name: "なし" }));
   apply();
   expect(await screen.findByTestId("chat-plan-note")).toHaveTextContent(
@@ -279,7 +282,7 @@ it("処理中は全ての条件チップを無効にする", () => {
 });
 it("手入力の時刻と日の入りを送れる", () => {
   const action = setup();
-  open("🕙");
+  open("time");
   fireEvent.change(screen.getByLabelText("出発"), { target: { value: "10:30" } });
   fireEvent.click(screen.getByRole("button", { name: "日の入りまで" }));
   apply();
@@ -294,7 +297,7 @@ it("手入力の時刻と日の入りを送れる", () => {
 it("今日の今からは、確定時の時刻の分に変換する", () => {
   plan.plan_state.conditions.visit_date.value = "2026-10-20";
   const action = setup();
-  open("🕙");
+  open("time");
   fireEvent.click(screen.getByRole("button", { name: "今から" }));
   apply();
   expect(action).toHaveBeenCalledWith({
@@ -319,8 +322,8 @@ it("英語のチップは人数に people、時間は – でつなぐ", () => {
     },
   ];
   setup("en");
-  expect(screen.getByRole("button", { name: /👪/ })).toHaveTextContent("2 people");
-  expect(screen.getByRole("button", { name: /🕙/ })).toHaveTextContent(/^🕙 10:00 – 16:54$/);
+  expect(chip("party")).toHaveTextContent("2 people");
+  expect(chip("time")).toHaveTextContent(/^10:00 – 16:54$/);
 });
 it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば送る", (lang) => {
   plan.plan_state.interests = {
@@ -328,7 +331,7 @@ it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば�
     onsen: { mean: 1, n: 1, status: "confirmed", avoid: false },
   };
   const action = setup(lang);
-  open("♨");
+  open("interest");
   fireEvent.click(
     screen.getByRole("button", { name: lang === "ja" ? "これで組み直す" : "Rebuild with these conditions" }),
   );
@@ -362,7 +365,7 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
   );
   await screen.findByTestId("condition-chips");
   expect(screen.queryByTestId("chat-plan-busy")).toBeNull();
-  open("🚗");
+  open("car");
   fireEvent.click(screen.getByRole("button", { name: "なし" }));
   apply();
   // 0.3 秒までは出さない（普段の組み直しは 0.2 秒ほどで終わり、ちらつきになる）
@@ -407,14 +410,14 @@ it("en: 組み直し中の文", async () => {
     </LangProvider>,
   );
   await screen.findByTestId("condition-chips");
-  open("🚗");
+  open("car");
   fireEvent.click(screen.getByRole("button", { name: "No car" }));
   fireEvent.click(screen.getByRole("button", { name: "Rebuild with these conditions" }));
   expect(await screen.findByTestId("chat-plan-busy")).toHaveTextContent("Rebuilding the plan…");
 });
 it("チップの値は短く（日の入りの但し書きと体力の説明を外す）、直し方は条件と重ならないものだけ", async () => {
   setup();
-  expect(screen.getByRole("button", { name: /💪/ })).toHaveTextContent(/^💪 ふつう$/);
+  expect(chip("effort")).toHaveTextContent(/^ふつう$/);
   cleanup();
   plan.assumptions = plan.assumptions.map((a) =>
     a.key === "effort"
@@ -431,9 +434,9 @@ it("チップの値は短く（日の入りの但し書きと体力の説明を�
     options: [],
   });
   setup();
-  expect(screen.getByRole("button", { name: /💪/ })).toHaveTextContent(/^💪 Moderate$/);
-  expect(screen.getByRole("button", { name: /🕙/ })).toHaveTextContent(/16:49$/);
-  expect(screen.getByRole("button", { name: /🕙/ })).not.toHaveTextContent("日の入り");
+  expect(chip("effort")).toHaveTextContent(/^Moderate$/);
+  expect(chip("time")).toHaveTextContent(/16:49$/);
+  expect(chip("time")).not.toHaveTextContent("日の入り");
   const { PlanChips } = await import("../src/app/components/PlanPanel");
   render(
     <LangProvider initial="ja">
@@ -450,7 +453,7 @@ it.each(["sheet", "inline"])("%s: unset date has no selection and cannot be appl
   const action = vi.fn();
   if (mode === "sheet") {
     render(<LangProvider initial="ja"><ConditionChips plan={plan} disabled={false} onAction={action} /></LangProvider>);
-    open("📅");
+    open("date");
   } else {
     const { InlineAnswer } = await import("../src/app/components/InlineAnswer");
     render(<LangProvider initial="ja"><InlineAnswer plan={plan} disabled={false} onAction={action} /></LangProvider>);
@@ -480,8 +483,16 @@ it.each(["sheet", "inline"])("%s: now is offered only for today's plan date", as
     render(<LangProvider initial="ja">{mode === "sheet"
       ? <ConditionChips plan={plan} disabled={false} onAction={vi.fn()} />
       : <InlineAnswer plan={plan} disabled={false} onAction={vi.fn()} />}</LangProvider>);
-    if (mode === "sheet") open("🕙");
+    if (mode === "sheet") open("time");
     expect(Boolean(screen.queryByRole("button", { name: "今から" }))).toBe(visible);
     cleanup();
+  }
+});
+
+it.each(["ja", "en"] as const)("条件チップの本文とラベルに絵文字を出さない (%s)", (lang) => {
+  setup(lang);
+  for (const button of within(screen.getByTestId("condition-chips")).getAllByRole("button")) {
+    expect(button.textContent).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
+    expect(button.getAttribute("aria-label")).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
   }
 });
