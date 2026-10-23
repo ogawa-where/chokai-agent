@@ -273,7 +273,7 @@ const DICT = {
   "trace.search.presearch": { ja: "場所が書かれていないので、候補の場所ごとに探しています：{q}", en: "No place was named, so I'm searching each likely place: {q}" },
   "trace.search.done": { ja: "鳥海の情報を探しました：{q}", en: "Looked through Chōkai's information: {q}" },
   "trace.search.presearch_done": { ja: "場所が書かれていないので、候補の場所ごとに探しました：{q}", en: "No place was named, so I searched each likely place: {q}" },
-  "trace.plan.running": { ja: "プランを組んでいます", en: "Building the plan" },
+  "trace.plan.running": { ja: "プランを組み立てています…", en: "Putting your plan together…" },
   "trace.plan.done": { ja: "プランを組みました", en: "Built the plan" },
   "trace.plan.need_date": { ja: "いつ行くかを聞きました", en: "Asked which day" },
   "trace.plan.need_time": { ja: "出発の時刻を聞きました", en: "Asked what time to start" },
