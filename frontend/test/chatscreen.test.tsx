@@ -663,7 +663,7 @@ describe("会話の復元", () => {
     expect(screen.getByTestId("chat-message-user")).toHaveTextContent(detail().messages[0].content);
   });
 
-  it("起動時に最新の会話を読み、発話・応答・プランの更新の1行を並べ直す", async () => {
+  it("起動時に最新の会話を読み、発話・応答を復元してプランの更新記録を隠す", async () => {
     const loadLatest = vi.fn().mockResolvedValue(detail());
     const onConversation = vi.fn();
     render(
@@ -674,13 +674,12 @@ describe("会話の復元", () => {
       "神秘的な湧水池です。",
     );
     expect(loadLatest).toHaveBeenCalledTimes(1);
-    // plan_note は user の吹き出しにせず、淡い注記の1行で出す。
+    // plan_note は非表示のアンカーとして復元する。
     const users = screen.getAllByTestId("chat-message-user");
     expect(users).toHaveLength(1);
     expect(users[0]).toHaveTextContent("丸池様ってどんなところ？");
-    expect(screen.getByTestId("chat-plan-note")).toHaveTextContent(
-      "プランを更新しました：水辺を増やしました",
-    );
+    expect(screen.getByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
+    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
     // 会話が始まっているので挨拶は出さない。
     expect(screen.queryByText(/鳥海国定公園での一日をいっしょに考えます。/)).not.toBeInTheDocument();
     expect(onConversation).toHaveBeenCalledWith(12);
@@ -837,6 +836,58 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
     expect(postPlan).toHaveBeenCalledWith(12, { kind: "chip", chip_id: "other_area" });
     // 「プランを更新できませんでした」の1行は出さない（ログイン画面へ戻すので）。
     expect(screen.queryByText(/プランを更新できませんでした/)).not.toBeInTheDocument();
+  });
+});
+
+describe("invisible plan updates", () => {
+  it.each([false, true])("plan moves down only with plan changes, never back up; no update text (wide/reduced=%s)", async (wide) => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      matches: wide && ["(min-width: 1024px)", "(min-width: 1080px)", "(prefers-reduced-motion: reduce)"].includes(query),
+      media: query, onchange: null, addListener() {}, removeListener() {},
+      dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {},
+    }) as MediaQueryList);
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    const d = deferredSend();
+    const restored = detail({ plan: okFixture as unknown as PlanPayload, snapshot_id: 1 });
+    restored.messages.push({ id: 4, role: "assistant", content: "その後の返答", created_at: "", meta: {} });
+    const postPlan = vi.fn().mockResolvedValue({ ...okFixture, change_note: "日付を10月25日にしました" });
+    render(<ChatScreen onSend={d.onSend} postPlan={postPlan} loadLatest={async () => restored} />);
+    const block = () => screen.getByTestId("chat-plan-block");
+    await screen.findByTestId("chat-plan-block");
+    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const one = () => {
+      expect(screen.getAllByTestId("chat-plan-block")).toHaveLength(1);
+      expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
+    };
+    // 質問だけの返答はプランの後ろに続く（時系列）
+    one();
+    expect(follows(block(), screen.getByText("その後の返答"))).toBe(true);
+    expect(scroll).not.toHaveBeenCalled();
+    // /plan の操作：見えない印が最下部に足され、プランも最下部へ。上へは戻さない
+    fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
+    await waitFor(() => expect(screen.getAllByTestId("chat-plan-anchor")).toHaveLength(2));
+    one();
+    expect(follows(screen.getByText("その後の返答"), block())).toBe(true);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.instances[0]).toBe(block());
+    expect(block()).toHaveStyle({ scrollMarginTop: "68px" });
+    for (const marker of screen.getAllByTestId("chat-plan-anchor")) {
+      expect(marker).toBeEmptyDOMElement();
+      expect(marker).not.toBeVisible();
+      expect(marker).toHaveAttribute("aria-hidden", "true");
+    }
+    // 文で話しかける：プランはその場に残り、発話と返答は下に続く
+    type("さらに条件を追加");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    const user = screen.getAllByTestId("chat-message-user").at(-1)!;
+    one();
+    expect(follows(block(), user)).toBe(true);
+    act(() => d.handlers?.onToken?.("新しい返答"));
+    expect(follows(block(), screen.getByTestId("chat-streaming"))).toBe(true);
+    act(() => d.resolve());
+    await screen.findByText("新しい返答");
+    one();
+    expect(follows(block(), screen.getByText("新しい返答"))).toBe(true);
   });
 });
 

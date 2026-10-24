@@ -26,7 +26,7 @@ export function BottomSheet({
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true }); // 開いたときに後ろの会話を動かさない（実機：会話が先頭へ飛んだ）
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -66,7 +66,7 @@ export function BottomSheet({
       }
     };
     const focus = (event: FocusEvent) => {
-      if (!ref.current?.contains(event.target as Node)) ref.current?.focus();
+      if (!ref.current?.contains(event.target as Node)) ref.current?.focus({ preventScroll: true });
     };
     document.addEventListener("keydown", key);
     document.addEventListener("focusin", focus);
@@ -74,7 +74,7 @@ export function BottomSheet({
       document.body.style.overflow = overflow;
       document.removeEventListener("keydown", key);
       document.removeEventListener("focusin", focus);
-      previous?.focus();
+      previous?.focus({ preventScroll: true });
     };
   }, [open, onClose]);
   if (!open) return null;

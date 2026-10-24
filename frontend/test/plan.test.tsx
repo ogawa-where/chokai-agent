@@ -442,7 +442,7 @@ describe("会話の画面とプラン", () => {
     expect(onSend.mock.calls[1]).toEqual(["もっと静かなところ", expect.any(Object)]);
   });
 
-  it("外す→理由のチップ4つ→選ぶと /plan に remove を送り、変化の1行を会話に残す", async () => {
+  it("外す→理由のチップ4つ→選ぶと /plan に remove を送り、変化の記録を非表示のアンカーとして残す", async () => {
     setDesktop(true);
     const postPlanMock = vi.fn().mockResolvedValue(REMOVED);
     const { onSend } = await startPlan(OK, postPlanMock);
@@ -467,10 +467,8 @@ describe("会話の画面とプラン", () => {
     });
     // /chat には送らない
     expect(onSend).toHaveBeenCalledTimes(1);
-    await screen.findByTestId("chat-plan-note");
-    expect(screen.getByTestId("chat-plan-note")).toHaveTextContent(
-      `プランを更新しました：${REMOVED.change_note}`,
-    );
+    expect(await screen.findByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
+    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
     expect(screen.getByTestId("plan-change-note")).toHaveTextContent(
       REMOVED.change_note!,
     );
@@ -505,11 +503,8 @@ describe("会話の画面とプラン", () => {
     fireEvent.click(screen.getByRole("button", { name: "行ったことがある" }));
     fireEvent.click(await screen.findByTestId("plan-undo"));
     expect(postPlanMock).toHaveBeenLastCalledWith(CONV_ID, { kind: "undo" });
-    await waitFor(() =>
-      expect(
-        screen.getAllByTestId("chat-plan-note").map((n) => n.textContent),
-      ).toContainEqual(expect.stringContaining("プランを更新しました：1つ前のプランに戻しました")),
-    );
+    await waitFor(() => expect(screen.getAllByTestId("chat-plan-anchor")).toHaveLength(2));
+    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
     // 戻した先が最初のプランなら、もう戻せない。
     expect(screen.queryByTestId("plan-undo")).toBeNull();
   });
@@ -551,7 +546,8 @@ describe("会話の画面とプラン", () => {
       chip_id: "other_area",
     });
     expect(onSend).toHaveBeenCalledTimes(1);
-    await screen.findByText("プランを更新しました：体力の目安を「らく」にしました");
+    await screen.findByTestId("chat-plan-anchor");
+    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
   });
 
   it("/plan が失敗したら会話を汚さずにエラーを出す", async () => {
@@ -568,7 +564,7 @@ describe("会話の画面とプラン", () => {
     expect(
       await within(screen.getByTestId("plan-panel")).findByRole("alert"),
     ).toHaveTextContent("プランを更新できませんでした");
-    expect(screen.queryByTestId("chat-plan-note")).toBeNull();
+    expect(screen.queryByTestId("chat-plan-anchor")).toBeNull();
   });
 
   it("日付が無いときは会話内の日付フォームから /plan で日付を決める", async () => {

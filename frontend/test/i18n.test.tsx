@@ -367,7 +367,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
         onOpenPlans={() => {}}
       />,
     );
-    await screen.findByTestId("chat-plan-note");
+    await screen.findByTestId("chat-plan-anchor");
   }
 
   function switchTo(label: "EN" | "JA") {
@@ -402,7 +402,8 @@ describe("JA | EN の切り替え（UserMenu）", () => {
       OK.slots[0].reason!.clauses![0],
     ];
     for (const s of payloadTexts) expect(within(panel).getAllByText(s, { exact: false }).length).toBeGreaterThan(0);
-    expect(screen.getByTestId("chat-plan-note")).toHaveTextContent("プランを更新しました：水辺を増やしました");
+    expect(screen.getByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
+    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
 
     switchTo("EN");
     await screen.findByTestId("chat-lang-note");
@@ -410,7 +411,8 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     expect(within(panel).queryByText("Assumptions (tap to change)")).toBeNull();
     // payload の文は組んだときの日本語のまま
     for (const s of payloadTexts) expect(within(panel).getAllByText(s, { exact: false }).length).toBeGreaterThan(0);
-    expect(screen.getByTestId("chat-plan-note")).toHaveTextContent("プランを更新しました：水辺を増やしました");
+    expect(screen.getByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
+    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
     expect(screen.getByText("プランを組みました。")).toBeInTheDocument();
   });
 

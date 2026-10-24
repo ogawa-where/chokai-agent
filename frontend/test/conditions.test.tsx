@@ -213,7 +213,7 @@ it("人数の上下限と、無効中のチップ", () => {
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
   expect(action).not.toHaveBeenCalled();
 });
-it("再構成後も条件チップは最新の返答だけに置き、更新の行を残す", async () => {
+it("再構成後も条件チップは会話末尾に1つだけ置き、更新の行を隠す", async () => {
   vi.useRealTimers();
   const { ChatScreen } = await import("../src/app/components/ChatScreen");
   const action = vi.fn().mockResolvedValue({ ...plan, change_note: "車なしにしました" });
@@ -254,14 +254,16 @@ it("再構成後も条件チップは最新の返答だけに置き、更新の�
   await screen.findByTestId("condition-chips");
   expect(screen.getAllByTestId("condition-chips")).toHaveLength(1);
   const block = screen.getByTestId("chat-plan-block");
-  expect(block.previousElementSibling).toHaveTextContent("新しいプラン");
+  expect(screen.getByText("新しいプラン").compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   open("car");
   fireEvent.click(screen.getByRole("button", { name: "なし" }));
   apply();
-  expect(await screen.findByTestId("chat-plan-note")).toHaveTextContent(
-    "車なしにしました",
-  );
+  expect(await screen.findByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
+    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
   expect(screen.getAllByTestId("condition-chips")).toHaveLength(1);
+  const moved = screen.getByTestId("chat-plan-block");
+  expect(screen.getByTestId("chat-plan-anchor").compareDocumentPosition(moved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getAllByTestId("chat-plan-block")).toHaveLength(1);
   expect(action).toHaveBeenCalledTimes(1);
 });
 it("処理中は全ての条件チップを無効にする", () => {
@@ -367,19 +369,20 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
   expect(await screen.findByTestId("chat-plan-busy")).toHaveTextContent("組み直しています");
   const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
   finish({ ...plan, change_note: "車なしにしました" });
-  const note = await screen.findByTestId("chat-plan-note");
-  expect(note).toHaveTextContent("車なしにしました");
+  await screen.findByTestId("chat-plan-anchor");
+  expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
+  const block = screen.getByTestId("chat-plan-block");
   // 出した表示は最短 0.5 秒残してから消す
   expect(screen.getByTestId("chat-plan-busy")).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByTestId("chat-plan-busy")).toBeNull(), {
     timeout: 1500,
   });
-  // 更新の行だけを、見えていなければ最小限（nearest）送る。上下の余白はヘッダーと入力欄のぶん。
+  // 移動したプラン本体の先頭をヘッダー下へ送る。
   expect(scrolled).toHaveBeenCalledTimes(1);
-  expect(scrolled.mock.instances[0]).toBe(note);
-  expect(scrolled.mock.calls[0][0]).toMatchObject({ block: "nearest" });
-  expect(note.style.scrollMarginTop).not.toBe("");
-  expect(note.style.scrollMarginBottom).not.toBe("");
+  expect(scrolled.mock.instances[0]).toBe(block);
+  expect(scrolled.mock.calls[0][0]).toMatchObject({ behavior: "smooth", block: "start" });
+  expect(block.style.scrollMarginTop).not.toBe("");
+  expect(block.style.scrollMarginBottom).not.toBe("");
   scrolled.mockRestore();
 });
 it("en: 組み直し中の文", async () => {

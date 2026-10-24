@@ -204,7 +204,7 @@ describe("外した体験", () => {
       expect(b).toBeDisabled();
   });
 
-  it("「戻す」は /plan の restore を送り、変化の1行を会話に残す", async () => {
+  it("「戻す」は /plan の restore を送り、変化の記録を非表示のアンカーとして残す", async () => {
     setDesktop(true);
     const postPlanMock = vi
       .fn()
@@ -224,9 +224,8 @@ describe("外した体験", () => {
       kind: "restore",
       activity_id: "ACT-0202",
     });
-    expect(await screen.findByTestId("chat-plan-note")).toHaveTextContent(
-      "プランを更新しました：「元滝伏流水 散策」を候補に戻しました",
-    );
+    expect(await screen.findByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
+    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
   });
 
   it("変化の文が null・空白なら会話に注記を出さない（サーバも plan_note を保存しない）", async () => {
@@ -245,7 +244,7 @@ describe("外した体験", () => {
     );
     await waitFor(() => expect(postPlanMock).toHaveBeenCalledTimes(1));
     await act(async () => {});
-    expect(screen.queryByTestId("chat-plan-note")).toBeNull();
+    expect(screen.queryByTestId("chat-plan-anchor")).toBeNull();
     expect(planUpdateNote(null)).toBeNull();
     expect(planUpdateNote("  ")).toBeNull();
     expect(planUpdateNote(" 水辺を増やしました ")).toBe("（プランを更新しました：水辺を増やしました）");
