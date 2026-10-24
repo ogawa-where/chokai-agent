@@ -250,7 +250,7 @@ def test_text_ok_with_two_items_in_a_slot(data):
     for s in p.slots:
         if s.activity_id:
             assert s.title not in text
-    assert f"{sum(bool(s.activity_id) for s in p.slots)} 件のプランを組みました。" in text
+    assert f"{sum(bool(s.activity_id) for s in p.slots)} 件組みました。" in text
     assert "入れていません" not in text  # 名指ししていない体験の理由は言わない
     assert "移動時間は含んでいません" not in text  # どのプランにも付く注記は繰り返さない
 

@@ -92,7 +92,7 @@ export function chatErrorText(code: string | null | undefined, serverText: strin
   return t(key as TKey);
 }
 
-export interface TurnPayload { user_message_id: number }
+export interface TurnPayload { user_message_id: number; question_message?: string | null }
 
 export type ChatStreamEvent =
   | ({ type: "turn" } & TurnPayload)

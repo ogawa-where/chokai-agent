@@ -1275,7 +1275,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
 
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
-    first = turn.plan_payload is None and not turn.payloads
+    first = (turn.plan_payload is None or turn.plan_payload.status != "ok") and not turn.payloads
     note = "" if first else tr("sep.notes", lang).join(applied.notes)
     diff = _diff_note(before, payload, lang) if applied.notes or before is not None else ""
     parts = [x for x in (note, payload.change_note) if x]
@@ -1753,6 +1753,14 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
     return clean_english_answer(text) if lang == "en" else text
 
 
+def pending_question_text(p: PlanPayload, lang: str = "ja") -> str | None:
+    if p.status in ("need_date", "need_time", "day_over"):
+        return plan_answer_text(p, lang=lang)
+    if p.status in ("ok", "need_experience") and p.question:
+        return p.question.text
+    return None
+
+
 def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """plan_day が走ったターンの本文（基本1〜2文に、変更・名指しの除外・未解決の案内を足す）。"""
     if p.status == "need_experience":
@@ -1786,7 +1794,8 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
         notes = [x for x in notes if not _is_not_found(x)]
     else:
         where = tr("answer.made_where", lang, area=p.area.name) if p.area else ""
-        out.append(tr("answer.made", lang, day=day, where=where, n=n))
+        if not first_ok:
+            out.append(tr("answer.made", lang, day=day, where=where, n=n))
         if first_ok:
             choices = {h.target for h in p.plan_state.history if h.kind == "choose"}
             focused = next((s for s in p.slots if s.activity_id in choices and s.reason and s.reason.code == "pinned"), None)
@@ -1795,12 +1804,32 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
             interested = next((s for s in reasoned if s.activity_id in data.activities and s.reason.fits
                                and data.activities[s.activity_id].primary_tag == s.reason.fits[0].key),
                               reasoned[0] if reasoned else None)
-            if any(n.endswith(tr("note.focus_unavailable", lang, title="")[-8:]) for n in p.notes):
-                pass  # 選んだ体験が置けなかった日は「中心」を言わない（置けなかった 1 文が出る）
-            elif focused:
-                out.append(tr("answer.why_focus", lang, title=focused.title))
-            elif interested:
-                out.append(tr("answer.why_interest", lang, title=interested.title, clause=interested.reason.clauses[0]))
+            unavailable = any(n.endswith(tr("note.focus_unavailable", lang, title="")[-8:]) for n in p.notes)
+            slot = None if unavailable else focused or interested
+            time = p.plan_state.conditions.start_time
+            start = ""
+            if time.status == "confirmed" and time.value is not None:
+                h, m = divmod(time.value, 60)
+                start = f" from {h:02d}:{m:02d}" if lang == "en" else f"{h}時" + (f"{m}分" if m else "") + "から"
+            area = p.area.name if p.area else ""
+            why = ""
+            if slot is not None and slot is interested and not focused:
+                clause = slot.reason.clauses[0]
+                tag = slot.reason.fits[0].label if slot.reason.fits else ""
+                if lang == "en":
+                    quote = re.search('“(.+?)”', clause)
+                    why = f'You mentioned “{quote[1]}”, so ' if quote else f"Since you like {tag}, "
+                else:
+                    quote = re.search('『(.+?)』', clause)
+                    why = f'『{quote[1]}』とのことなので、' if quote else f"{tag}がお好きと伺ったので、"
+            if lang == "en":
+                centre = f', centred on “{slot.title}”' if slot else ""
+                sentence = (f"{why}I planned {n} experiences in {area} for {day}{start}{centre}." if why
+                            else f"For {day}{start}, I planned {n} experiences in {area}{centre}.")
+            else:
+                centre = f'「{slot.title}」を中心に' if slot else ""
+                sentence = f"{day}{start}、{why}{centre}{area}で {n} 件組みました。"
+            out.append(sentence)
         if p.mode == "rain":
             out.append(tr("answer.made_rain", lang))
         elif not p.weather.available:

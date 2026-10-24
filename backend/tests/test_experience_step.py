@@ -181,13 +181,13 @@ def test_first_ok_explains_focus_and_interest(lang):
     st = action(st, PlanAction(kind='set_condition', key='focus', value=aid)).state
     p = plan(st, NOW, fair(DAY), data=D, lang=lang)
     text = plan_answer_text(p, data=D, lang=lang)
-    expected = 'を中心に組みました。' if lang == 'ja' else 'The day centres on'
+    expected = 'を中心に象潟・中島台で' if lang == 'ja' else 'centred on'
     assert expected in text
     assert expected not in plan_answer_text(p, data=D, lang=lang, first_ok=False)
     st = liked('water'); st.conditions.start_time.value=540; st.conditions.start_time.status='confirmed'
     p = plan(st, NOW, fair(DAY), data=D, lang=lang)
     text = plan_answer_text(p, data=D, lang=lang)
-    assert ('を中心にしました。' if lang == 'ja' else 'so the day centres on') in text
+    assert ('がお好きと伺ったので、' if lang == 'ja' else 'Since you like') in text
     if lang == 'en':
         assert not JA.search(re.sub('“[^”]*”', '', text))
 

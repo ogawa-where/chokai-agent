@@ -101,7 +101,10 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                                   # 「（◯◯を選びました）」から関心や地域を拾った。計画30 の実機）
                                   user_text=user_text))
     try:
-        yield format_sse({"event": "turn", "data": {"user_message_id": prep.user_message_id}})
+        turn_data = {"user_message_id": prep.user_message_id}
+        if prep.question_message:  # 計画30：保留中の問いを会話に残した（画面は発話の前に出す）
+            turn_data["question_message"] = prep.question_message
+        yield format_sse({"event": "turn", "data": turn_data})
         async with aclosing(stream):
             async for event in stream:
                 name, data = event["event"], event["data"]

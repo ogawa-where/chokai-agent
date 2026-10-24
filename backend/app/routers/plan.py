@@ -22,7 +22,7 @@ router = APIRouter(tags=["plan"])
 @router.post("/plan", response_model=PlanResponse)
 async def post_plan(payload: PlanRequest, user: accounts.UserRow = Depends(current_user)) -> PlanResponse:
     try:
-        plan, snap = await conversations.apply_plan_action(
+        result = await conversations.apply_plan_action(
             get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),
             lang=user.lang, answer=payload.answer)
     except conversations.ConversationNotFound as e:
@@ -31,4 +31,6 @@ async def post_plan(payload: PlanRequest, user: accounts.UserRow = Depends(curre
         # 設計書 2026-10-20 計画11：複数条件の意味的な不正は400。既存操作の422は維持。
         status = 400 if payload.action is not None and payload.action.kind == "set_conditions" else 422
         raise HTTPException(status_code=status, detail=str(e)) from e
-    return PlanResponse(plan=plan, snapshot_id=snap.id, conversation_id=snap.conversation_id)
+    plan, snap = result
+    return PlanResponse(plan=plan, snapshot_id=snap.id, conversation_id=snap.conversation_id,
+                        question_message=result.question_message, reply_message=result.reply_message)
