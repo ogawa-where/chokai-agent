@@ -1,6 +1,8 @@
 """Pure, deterministic experience choices before asking for travel conditions."""
 from __future__ import annotations
 
+import re
+
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -112,9 +114,14 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         reason = render.reason_for(assemble.Item(start=start, span=1, act=act), ctx, mode,
                                    allow_variety=False, lang=lang)
         options.append(QuestionOption(label=act.title, action=PlanAction(kind='set_condition', key='focus', value=act.id),
-            activity_id=act.id, detail=reason.clauses[0] if reason.clauses else t("reason.duration", lang, duration=render.duration_label(act, lang)),
+            activity_id=act.id, detail=_card_line(reason.clauses[0] if reason.clauses else t("reason.duration", lang, duration=render.duration_label(act, lang))),
             area=area_name(data, act_area, lang), duration=render.duration_label(act, lang)))
     result.kind = 'options'
     result.option_ids = [c[1].act.id for c in picks]
     result.question = Question(kind='experience', key='experience', text=text, options=[*options, omakase])
     return result
+
+
+def _card_line(clause: str) -> str:
+    """札の理由の1行は言い切りに（「…関心がありそうなので」→「…関心がありそう」。文の途中で切れて見えた。計画30 の実機）。"""
+    return re.sub(r"(?:な)?ので(?=（|$)", "", clause)

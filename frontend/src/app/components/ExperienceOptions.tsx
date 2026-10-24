@@ -20,12 +20,13 @@ export function ExperienceOptions({ question, disabled, onAction }: {
           onClick={() => onAction(option.action, option.label)}>
           {image && <span className="experience-image">
             <img src={image.url} alt="" loading="lazy" />
-            <span className="text-muted-foreground">{t("image.ai_generated")}</span>
           </span>}
           {experience && !omakase ? <span className="experience-copy">
             <strong>{option.label}</strong>
-            {option.detail && <span className="experience-detail text-muted-foreground" title={option.detail}>{option.detail}</span>}
+            {option.detail && <span className="experience-detail text-muted-foreground">{option.detail}</span>}
             {(option.area || option.duration) && <span className="text-muted-foreground">{[option.area, option.duration].filter(Boolean).join("・")}</span>}
+            {/* 画像の注記は文字の列の最後に1行で（72px の画像の下では3行に折れた。計画30 の実機） */}
+            {image && <span className="experience-credit text-muted-foreground">{t("image.ai_generated")}</span>}
           </span> : option.label}
         </button>;
       })}
