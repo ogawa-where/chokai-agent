@@ -16,7 +16,7 @@ from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import render
-from app.usecases.planning.assemble import AssembleResult, assemble
+from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
 from app.usecases.planning.context import DAY_START, SLOT_NAMES, PlanContext
 from app.usecases.planning.dates import JST, weekday_ja
 from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
@@ -171,13 +171,22 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             and "interest" in state.asked and result.change_note is None):
         result.change_note = t("change.interest_selected", lang, tag=render.tag_label(data, str(action.value), lang))
 
+    warm = ""
+    choice = next((h for h in reversed(st.history) if h.kind in ("choose", "experience")), None)
+    if st.focus in data.activities:
+        warm = t("note.choice", lang, what=data.activities[st.focus].title)
+    elif choice and choice.kind == "choose" and choice.target == "omakase":
+        warm = t("note.omakase", lang)
+    elif choice and choice.kind == "choose" and choice.target in data.tag_labels:
+        warm = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
+
     if _needs_date(st, today):
         past = st.conditions.visit_date.value is not None
         return PlanPayload(
             status="need_date", plan_state=st,
             assumptions=render.assumptions(st, today, data, lang),
             date_chips=render.date_chips(today, from_tomorrow=_today_over(now, data), lang=lang),
-            notes=[t("note.past_date" if past else "note.need_date", lang)],
+            notes=[warm + t("note.past_date" if past else "note.need_date", lang)],
             change_note=result.change_note,
         )
 
@@ -187,7 +196,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         return PlanPayload(
             status="need_time", date=day, weekday_ja=weekday_ja(day), plan_state=st,
             assumptions=render.assumptions(st, today, data, lang), time_chips=render.time_chips(day == today, lang),
-            notes=[t("note.ask_time", lang)], change_note=result.change_note,
+            notes=[warm + t("note.ask_time", lang)], change_note=result.change_note,
         )
 
     if _day_over(st, now, data):
@@ -201,6 +210,19 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             change_note=result.change_note,
         )
 
+    focus_notes = []
+    if st.focus:
+        aid = st.focus
+        act = data.activities.get(aid)
+        ctx = PlanContext.build(data, st, now, weather)
+        if act is not None:
+            ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[aid]
+            slot = next((s for s in (0, 2, 1) if any(k[0] == s for k in ev.placements)), None)
+            if _usable(ev, ctx) and slot is not None:
+                st.pinned = {**{s: a for s, a in st.pinned.items() if a != aid}, SLOT_NAMES[slot]: aid}
+            else:
+                focus_notes.append(t("note.focus_unavailable", lang, title=act.title))
+        st.focus = None
     ctx, res = _assemble(st, now, weather, data)
     if res.dropped_pins:
         st.pinned = {s: a for s, a in st.pinned.items() if a not in res.dropped_pins}
@@ -231,7 +253,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         status="ok", date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx, lang),
         assumptions=[*render.assumptions(st, today, data, lang), render.weather_assumption(weather_sum, mode, lang)],
         slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
-        chips=render.chips(res, ctx, result.extra_chips, lang), change_note=note, notes=render.notes(res, ctx, lang),
+        chips=render.chips(res, ctx, result.extra_chips, lang), change_note=note, notes=[*focus_notes, *render.notes(res, ctx, lang)],
         decisions=render.decisions(res, ctx, st, weather_sum, excluded, slots, lang),
         question=(None if action is not None and action.kind in ("undo", "restore")
                   else render.question(st, res, ctx, lang)), plan_state=st,

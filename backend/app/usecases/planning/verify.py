@@ -323,7 +323,7 @@ def verify_plan(plan, ctx) -> list[str]:
 def verify_payload(payload: PlanPayload, ctx) -> list[str]:
     """出力（カード）に必須の注意が出ているか。たたんだ注意・共通の注意（day_checks）も数える。"""
     v: list[str] = []
-    if payload.status in ("need_date", "need_time"):
+    if payload.status in ("need_date", "need_time", "need_experience"):
         if payload.slots:
             v.append("日付・出発時刻を聞いているのに枠がある")
         if payload.status == "need_time" and not payload.time_chips:

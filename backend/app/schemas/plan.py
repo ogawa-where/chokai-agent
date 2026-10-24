@@ -103,6 +103,7 @@ class PlanState(BaseModel):
     weather_mode: Literal["auto", "rain", "fair"] = "auto"
     dismissed: list[Dismissed] = Field(default_factory=list)
     pinned: dict[SlotName, str] = Field(default_factory=dict)
+    focus: str | None = Field(default=None, max_length=200, description="日時が決まったら中心に置く体験ID（会話側の項目）")
     difficulty_cap: Literal["L1"] | None = Field(
         default=None, description="チップ「急な道を避ける」で足す難易度の上限（体力は変えない）"
     )
@@ -167,9 +168,14 @@ class PlanAction(BaseModel):
 class QuestionOption(BaseModel):
     label: str
     action: PlanAction
+    activity_id: str | None = None
+    detail: str | None = None
+    area: str | None = None
+    duration: str | None = None
 
 
 class Question(BaseModel):
+    kind: Literal["condition", "experience", "interest"] = "condition"
     key: str
     text: str
     options: list[QuestionOption]
@@ -180,6 +186,7 @@ class PlanRequest(BaseModel):
     """POST /plan（設計書 2026-10-17 §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
 
     conversation_id: int = Field(ge=1, le=2**63-1)
+    answer: str | None = Field(default=None, max_length=80)
     action: PlanAction | None = None
 
 
@@ -344,8 +351,8 @@ class Decision(BaseModel):
 
 
 class PlanPayload(BaseModel):
-    status: Literal["ok", "need_date", "need_time", "day_over"] = Field(
-        description="day_over は今日の行程の時間が過ぎた（date_chips は明日から）。need_time は出発時刻を聞く（time_chips）"
+    status: Literal["ok", "need_date", "need_time", "need_experience", "day_over"] = Field(
+        description="need_experience は体験の候補を選ぶ（question）。day_over は今日の行程の時間が過ぎた（date_chips は明日から）。need_time は出発時刻を聞く（time_chips）"
     )
     date: Date | None = None
     weekday_ja: str | None = None

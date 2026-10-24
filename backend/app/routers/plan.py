@@ -24,7 +24,7 @@ async def post_plan(payload: PlanRequest, user: accounts.UserRow = Depends(curre
     try:
         plan, snap = await conversations.apply_plan_action(
             get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),
-            lang=user.lang)
+            lang=user.lang, answer=payload.answer)
     except conversations.ConversationNotFound as e:
         raise HTTPException(status_code=404, detail="会話が見つかりません") from e
     except ActionError as e:

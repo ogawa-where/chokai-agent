@@ -95,7 +95,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
     record = _TurnRecord()
     # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま（設計書 §7）
     stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state,
-                              plan_payload=prep.plan_payload, plan_turn=PlanTurn(lang=prep.lang, ask_only=ask_only))
+                              plan_payload=prep.plan_payload, plan_turn=PlanTurn(lang=prep.lang, ask_only=ask_only, offer_options=get_settings().experience_options))
     try:
         yield format_sse({"event": "turn", "data": {"user_message_id": prep.user_message_id}})
         async with aclosing(stream):
