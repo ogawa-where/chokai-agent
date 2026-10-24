@@ -74,7 +74,7 @@ def test_plan_narration_cleaned_without_changing_japanese(monkeypatch):
     from app.schemas.plan import PlanPayload
 
     text = 'Visit Maruike Shrine (丸池神社).'
-    monkeypatch.setattr(plan_day, '_plan_answer_text', lambda *args: text)
+    monkeypatch.setattr(plan_day, '_plan_answer_text', lambda *args, **kwargs: text)
     payload = PlanPayload(status='need_date', plan_state={})
     assert plan_day.plan_answer_text(payload, lang='en') == 'Visit Maruike Shrine.'
     assert plan_day.plan_answer_text(payload, lang='ja') == text

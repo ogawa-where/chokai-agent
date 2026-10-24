@@ -109,6 +109,7 @@ from app.usecases.plan_day import (
     FACT_WORDS,
     PlanTurn,
     asks_fact_beyond_plan,
+    bare_recommendation,
     has_question_clause_after_request,
     current_plan_block,
     plan_answer_text,
@@ -400,9 +401,14 @@ def build_graph(
             return post_plan if _may_search_after_plan(state, config) else llm
         if not state.get("tool_call_count", 0):
             turn = (config.get("configurable") or {}).get("plan_turn") if config else None
+            if (turn is not None and turn.plan_payload is not None
+                    and turn.plan_payload.status == "need_experience"
+                    and not FACT_WORDS.search(turn.user_text) and not asks_fact_beyond_plan(turn.user_text)
+                    and "plan_day" in tools_by_name):
+                return _bind_plan_first(llm, tools)
             # 対話試験 2026-10-19（L2-EN-DATE-003）：表示済みプランでは判定しない。
             if (turn is not None and turn.plan_payload is None
-                    and "plan_day" in tools_by_name and wants_plan_first(turn.user_text)):
+                    and "plan_day" in tools_by_name and (wants_plan_first(turn.user_text) or bare_recommendation(turn.user_text))):
                 return _bind_plan_first(llm, tools)
             return forced_first
         return bound
@@ -1244,7 +1250,7 @@ async def stream_chat_turn(
     if turn.plan_payload is not None:  # 表示中のプランがあるときだけ（§4.3。保存済み payload の要約）
         try:
             plan_block = await current_plan_block(turn.plan_payload.plan_state, payload=turn.plan_payload,
-                                                  settings=settings)
+                                                  settings=settings, lang=turn.lang)
         except Exception:  # noqa: BLE001 - 要約が作れなくても会話は続ける
             logger.exception("今のプランの要約を作れなかった")
     hint = await _placeless_hint(turn, messages, settings)
@@ -1353,7 +1359,8 @@ async def stream_chat_turn(
                     yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed))
                     if payload is not None and plan_text_for is None:
                         # 説明文はコードが payload から組む（LLM を待たない）
-                        plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings), turn.lang)
+                        plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings), turn.lang,
+                                                     first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
                         plan_text_for = payload
                         answer.append(plan_text)
                         yield _event("token", TokenEvent(text=plan_text))
@@ -1419,7 +1426,8 @@ async def stream_chat_turn(
                 answer = [full]
             elif plan_text_for is not payload:
                 # 同じターンで plan_day が2回走った（または説明文をまだ流していない）。最新のプランで書き直す
-                plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings), turn.lang)
+                plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings), turn.lang,
+                                                     first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
                 full = plan_text + ("\n\n" + fact if fact else "")
                 if plan_text_for is None:
                     yield _event("token", TokenEvent(text=full))
@@ -1803,7 +1811,7 @@ def keeps_fact_before_question(payload: PlanPayload, tools_used: Sequence[str], 
     2. このターンで最初の plan_day より前に検索系のツール（SEARCH_TOOL_NAMES）が走った。
     3. plan_day の前に LLM が書いた本文が空でない。
     """
-    if payload.status not in ("need_date", "need_time") or payload.slots:
+    if payload.status not in ("need_date", "need_time", "need_experience") or payload.slots:
         return False
     before = list(tools_used)
     if "plan_day" in before:

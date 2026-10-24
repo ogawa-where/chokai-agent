@@ -184,6 +184,9 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
 
     if k == "chip":
         cid = action.chip_id or ""
+        if cid == "omakase":
+            _push_history(st, "choose", "omakase", "tap", None)
+            return res
         if cid.startswith("date:"):
             return _set_condition(st, res, "visit_date", cid[5:], today, lang)
         if cid.startswith("time:"):
@@ -274,6 +277,16 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         res.change_note = "・".join(notes) or None
         return res
 
+    if k == "set_condition" and action.key == "focus":
+        aid = action.value
+        if not isinstance(aid, str) or aid not in data.activities:
+            raise ActionError(t("err.focus", lang))
+        st.focus = aid
+        tag = data.activities[aid].primary_tag
+        observe(st, tag, 2.0, W_CHIP)
+        st.interests[tag].avoid = False
+        _push_history(st, "choose", aid, "tap", None)
+        return res
     if k == "set_condition":
         return _set_condition(st, res, action.key or "", action.value, today, lang)
     raise ActionError(t("err.action", lang, kind=k))
@@ -341,6 +354,9 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
             res.change_note = t("change.interest_reset", lang, tag=t(f"tag.{tag}", lang))
         else:
             observe(st, tag, 2.0, W_CHIP)
+            steps = [h for h in st.history if h.kind in ("experience", "choose")]
+            if steps and steps[-1].kind == "experience":
+                _push_history(st, "choose", tag, "tap", None)
             res.change_note = None
     else:
         raise ActionError(t("err.key", lang, item=key))
