@@ -425,3 +425,42 @@ def test_bare_recommendation_drops_llm_interest_guesses():
     p = asyncio.run(run_plan_day(args, turn))
     assert p.status == 'need_experience' and 'wetland_forest' not in p.plan_state.interests
     assert 'interest:wetland_forest:bare_recommendation' in turn.dropped
+
+
+def _period_options():
+    turn = PlanTurn(plan_state=state(None), user_text='来月上旬に行きたい', now=NOW, weather=fair(DAY), offer_options=True)
+    p = asyncio.run(run_plan_day(PlanDayArgs.model_validate({'date_text': '来月上旬'}), turn))
+    assert p.status == 'need_experience' and p.notes and '上旬' in p.notes[0]
+    assert p.date_chips and all(c.date.month == 11 and c.date.day <= 10 for c in p.date_chips)
+    return p
+
+
+def test_period_survives_text_choice():
+    shown = _period_options()
+    turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='おまかせで', now=NOW,
+                    weather=fair(DAY), offer_options=True)
+    p = asyncio.run(run_plan_day(PlanDayArgs(), turn))
+    assert p.status == 'need_date' and '上旬' in p.notes[0] and p.notes[0].startswith('おまかせ')
+    assert [c.date for c in p.date_chips] == [c.date for c in shown.date_chips]
+
+
+def test_period_survives_tap(monkeypatch):
+    from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations
+
+    async def build(st, action=None, *, now=None, settings=None, lang='ja'):
+        return plan(st, NOW, fair(DAY), action, data=D, lang=lang)
+    monkeypatch.setattr(conversations, 'build_plan', build)
+
+    shown = _period_options()
+
+    async def check():
+        repos = MemoryRepos()
+        user = await repos.create_user('period-user', 'User', 'ja')
+        conv = await repos.create_conversation(user.id, 'Trip')
+        await conversations._save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
+        p, _ = await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind='chip', chip_id='omakase'),
+                                                     NOW, lang='ja', answer='おまかせで組む')
+        assert p.status == 'need_date' and '上旬' in p.notes[0]
+        assert [c.date for c in p.date_chips] == [c.date for c in shown.date_chips]
+    asyncio.run(check())

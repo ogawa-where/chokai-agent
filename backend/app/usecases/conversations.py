@@ -386,6 +386,10 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         # 設計書 2026-10-20 計画11：set_conditions も1回で組み直し、成功後だけ保存する。
         payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings,
                                    lang=lang)
+        prev = await repos.latest_snapshot(conv.id)
+        if prev is not None and prev.payload.get("status") == "need_experience":
+            from app.usecases.plan_day import carry_period
+            carry_period(PlanPayload.model_validate(prev.payload), payload, lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
