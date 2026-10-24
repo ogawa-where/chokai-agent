@@ -17,7 +17,7 @@ SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replac
 # 21編 §21.8：地名・内部 ID の置き換え理由も型に含める。
 AnswerReplaceReason = Literal["assertion", "out_of_scope", "phone", "count", "name", "period", "relation",
                               "citation", "duplicate", "plan_updated", "region", "volcano", "absence_recheck",
-                              "phone_owner", "name_form", "caveat", "place_name", "internal_id"]
+                              "phone_owner", "name_form", "caveat", "place_name", "internal_id", "language_cleanup"]
 FinishReason = Literal["stop", "budget", "error"]
 
 

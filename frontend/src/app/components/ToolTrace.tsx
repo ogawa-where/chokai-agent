@@ -10,7 +10,7 @@
 // 英語（計画6 Task 5）: 見出し・結果は lib/i18n の辞書。描き直しは ToolTrace の useLang で受ける。
 import type { ToolEndPayload, ToolStartPayload } from "../lib/chat-stream";
 import type { Decision } from "../lib/plan";
-import { t, useLang } from "../lib/i18n";
+import { getLang, t, useLang, type TKey } from "../lib/i18n";
 
 export interface ToolTraceEntry extends ToolStartPayload {
   status: "running" | "done";
@@ -25,6 +25,11 @@ interface ToolTraceProps {
   entries: ToolTraceEntry[];
   /** ターン確定後は畳む（会話ログが検索ログで埋まらないように）。 */
   collapsed?: boolean;
+}
+
+function queryLabel(key: TKey, query: string): string {
+  const hide = getLang() === "en" && /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(query);
+  return t(hide ? `${key}.no_query` as TKey : key, { q: query });
 }
 
 /** ツールごとの見出し（何を調べているか）。未知のツールは事実だけ出す。 */
@@ -42,7 +47,7 @@ function describeEntry(entry: ToolTraceEntry, planOnly = false): string {
       : done
         ? "trace.search.done"
         : "trace.search.running";
-    return t(key, { q: label });
+    return queryLabel(key, label);
   }
   if (entry.tool === "plan_day") {
     const ask = entry.planStatus && entry.planStatus !== "ok" ? entry.planStatus : null;
@@ -53,7 +58,7 @@ function describeEntry(entry: ToolTraceEntry, planOnly = false): string {
     return t(done ? "trace.compose_plan.done" : "trace.compose_plan.running");
   if (entry.tool === "grep_knowledge") {
     const pattern = entry.pattern || stripLabel(entry.label);
-    return t(entry.status === "done" ? "trace.grep.done" : "trace.grep.running", { q: pattern });
+    return queryLabel(done ? "trace.grep.done" : "trace.grep.running", pattern);
   }
   if (entry.tool === "_compose") return t(entry.status === "done" ? "trace.compose.done" : "trace.compose.running");
   if (entry.tool === "_revise") return t("trace.revise");

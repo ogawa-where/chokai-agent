@@ -17,12 +17,12 @@ describe("ToolTrace", () => {
   it.each(["ja", "en"] as const)("renders search running/done and presearch in %s", (lang) => {
     setCurrentLang(lang);
     const { rerender } = render(<ToolTrace entries={[running]} />);
-    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "鳥海の情報を探しています：丸池様" : "Looking through Chōkai's information: 丸池様");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "鳥海の情報を探しています：丸池様" : "Looking through Chōkai's information");
     expect(screen.getByTestId("tool-trace-entry")).toHaveAttribute("data-status", "running");
     rerender(<ToolTrace entries={[{ ...running, presearch: true }]} />);
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(lang === "ja" ? "場所が書かれていないので、候補の場所ごとに探しています：丸池様" : "No place was named, so I'm searching each likely place: 丸池様");
+    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(lang === "ja" ? "場所が書かれていないので、候補の場所ごとに探しています：丸池様" : "No place was named, so I'm searching each likely place");
     rerender(<ToolTrace entries={[done]} />);
-    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "✓鳥海の情報を探しました：丸池様" : "✓Looked through Chōkai's information: 丸池様");
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent(lang === "ja" ? "✓鳥海の情報を探しました：丸池様" : "✓Looked through Chōkai's information");
     expect(screen.getByTestId("tool-trace-result")).toHaveTextContent(lang === "ja" ? "見つかりました" : "Found");
     expect(screen.getByTestId("tool-trace-result").textContent).not.toMatch(/\d/);
   });
@@ -202,4 +202,29 @@ describe("ToolTrace の書面表示", () => {
     render(<ToolTrace entries={[{ ...running, tool: "future", label }]} />);
     expect(screen.getByTestId("tool-trace-entry").textContent).toBe(label);
   });
+});
+
+// All six query-bearing row variants share the same language rule.
+describe("trace query language", () => {
+  const variants = [
+    { tool: "search_knowledge", presearch: false },
+    { tool: "search_knowledge", presearch: true },
+    { tool: "grep_knowledge", presearch: false },
+  ];
+  it.each(variants.flatMap(v => (["running", "done"] as const).map(status => ({ ...v, status }))))(
+    "filters queries for $tool/$presearch/$status", (variant) => {
+      const { rerender } = render(<ToolTrace entries={[]} />);
+      for (const lang of ["en", "ja"] as const) {
+        setCurrentLang(lang);
+        for (const query of ["丸池様はどんな湧水か", "マルイケ", "まるいけ", "Maruike-sama"]) {
+          rerender(<ToolTrace entries={[{ ...running, ...variant, queries: [query], pattern: query }]} />);
+          const row = screen.getByTestId("tool-trace-entry").textContent!;
+          if (lang === "en" && query !== "Maruike-sama") {
+            expect(row).not.toContain(query);
+            expect(row).not.toContain(":");
+          } else expect(row).toContain(query);
+        }
+      }
+    },
+  );
 });

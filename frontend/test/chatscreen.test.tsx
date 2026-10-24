@@ -1251,7 +1251,7 @@ describe("思考中のブナ", () => {
     expect(status).toHaveTextContent(lang === "ja" ? "ご要望を読んでいます…" : "Reading your request…");
     expect(screen.getByTestId("chat-thinking")).toContainElement(screen.getByTestId("beech-thinking"));
     act(() => d.handlers?.onToolStart?.({ id: "s", tool: "search_knowledge", label: "", queries: ["丸池様"] }));
-    expect(status).toHaveTextContent(lang === "ja" ? "鳥海の情報を探しています：丸池様" : "Looking through Chōkai's information: 丸池様");
+    expect(status).toHaveTextContent(lang === "ja" ? "鳥海の情報を探しています：丸池様" : "Looking through Chōkai's information");
     const read = status!.querySelector('[data-tool="_read"]');
     expect(read).toHaveTextContent("✓");
     expect(read).toHaveAttribute("data-status", "done");

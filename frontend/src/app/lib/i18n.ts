@@ -263,9 +263,13 @@ const DICT = {
 
   // --- ツールのトレース・出典 ---
   "trace.search.running": { ja: "鳥海の情報を探しています：{q}", en: "Looking through Chōkai's information: {q}" },
+  "trace.search.running.no_query": { ja: "鳥海の情報を探しています", en: "Looking through Chōkai's information" },
   "trace.search.presearch": { ja: "場所が書かれていないので、候補の場所ごとに探しています：{q}", en: "No place was named, so I'm searching each likely place: {q}" },
+  "trace.search.presearch.no_query": { ja: "場所が書かれていないので、候補の場所ごとに探しています", en: "No place was named, so I'm searching each likely place" },
   "trace.search.done": { ja: "鳥海の情報を探しました：{q}", en: "Looked through Chōkai's information: {q}" },
+  "trace.search.done.no_query": { ja: "鳥海の情報を探しました", en: "Looked through Chōkai's information" },
   "trace.search.presearch_done": { ja: "場所が書かれていないので、候補の場所ごとに探しました：{q}", en: "No place was named, so I searched each likely place: {q}" },
+  "trace.search.presearch_done.no_query": { ja: "場所が書かれていないので、候補の場所ごとに探しました", en: "No place was named, so I searched each likely place" },
   "trace.plan.running": { ja: "プランを組み立てています…", en: "Putting your plan together…" },
   "trace.plan.done": { ja: "プランを組みました", en: "Built the plan" },
   "trace.plan.need_date": { ja: "いつ行くかを聞きました", en: "Asked which day" },
@@ -277,7 +281,9 @@ const DICT = {
   "trace.compose_plan.running": { ja: "プランの説明を書いています", en: "Writing up the plan" },
   "trace.compose_plan.done": { ja: "プランの説明を書きました", en: "Wrote up the plan" },
   "trace.grep.running": { ja: "原文で確かめています：{q}", en: "Checking the source text: {q}" },
+  "trace.grep.running.no_query": { ja: "原文で確かめています", en: "Checking the source text" },
   "trace.grep.done": { ja: "原文で確かめました：{q}", en: "Checked the source text: {q}" },
+  "trace.grep.done.no_query": { ja: "原文で確かめました", en: "Checked the source text" },
   "trace.other": { ja: "調べています", en: "Looking it up" },
   "trace.found": { ja: "見つかりました", en: "Found" },
   "trace.no_hit": { ja: "見つかりませんでした", en: "Nothing found" },

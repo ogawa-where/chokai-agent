@@ -1613,11 +1613,15 @@ def _unwrap(note: str, lang: str = "ja") -> str:
 
 def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja") -> str:
     """既存の本文に未解決の案内を一行足す（設計書 2026-10-18 §4.6）。"""
+    from app.usecases.answer_display import clean_english_answer
+
     hint = tr("answer.unparsed_datetime", lang)
     if hint in p.notes:
         base = p.model_copy(update={"notes": [n for n in p.notes if n != hint]})
-        return _plan_answer_text(base, user_text, data, lang) + "\n" + hint
-    return _plan_answer_text(p, user_text, data, lang)
+        text = _plan_answer_text(base, user_text, data, lang) + "\n" + hint
+    else:
+        text = _plan_answer_text(p, user_text, data, lang)
+    return clean_english_answer(text) if lang == "en" else text
 
 
 def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja") -> str:
