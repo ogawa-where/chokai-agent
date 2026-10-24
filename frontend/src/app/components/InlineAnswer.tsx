@@ -4,7 +4,7 @@ import { ConditionForm } from "./ConditionForm";
 
 // 回答の選択肢は丸いチップで示す。
 export function InlineAnswer({ plan, disabled, onAction }: {
-  plan: PlanPayload; disabled: boolean; onAction: (action: PlanAction) => void;
+  plan: PlanPayload; disabled: boolean; onAction: (action: PlanAction, answer?: string) => void;
 }) {
   const { t } = useLang();
   if (plan.status !== "need_date" && plan.status !== "need_time") return null;

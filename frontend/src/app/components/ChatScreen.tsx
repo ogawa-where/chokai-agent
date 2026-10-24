@@ -1,3 +1,4 @@
+import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
@@ -142,7 +143,9 @@ const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
 function restoredMessages(detail: ConversationDetail): ChatMessage[] {
   return detail.messages.map((m) =>
     isPlanNote(m)
-      ? { role: "user", text: m.content, note: true }
+      ? typeof m.meta.answer === "string"
+        ? { role: "user", text: m.meta.answer, hasPlan: true }
+        : { role: "user", text: m.content, note: true }
       : { role: m.role, text: m.content, hasPlan: m.meta?.plan === true },
   );
 }
@@ -707,14 +710,22 @@ export function ChatScreen({
   }, [messages]);
 
   const handlePlanAction = useCallback(
-    (action: PlanAction) => {
+    (action: PlanAction, answer?: string) => {
       if (busy) return;
-      void planner.apply(action).then(
+      const bubble: ChatMessage | undefined = answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
+      if (bubble) {
+        revealPlanRef.current = true;
+        setMessages(messages => [...messages, bubble]);
+      }
+      const removeBubble = () => { if (bubble && mountedRef.current) setMessages(messages => messages.filter(m => m !== bubble)); };
+      void planner.apply(action, answer).then(
         (note) => {
-          if (note !== null && mountedRef.current) appendPlanNote(note);
+          if (note === null) removeBubble();
+          else if (!bubble && mountedRef.current) appendPlanNote(note);
         },
         // usePlan が投げ直すのは AuthError だけ（ほかの失敗は planner.error に出る）。
         (e: unknown) => {
+          removeBubble();
           if (e instanceof AuthError && mountedRef.current) onAuthError?.();
         },
       );
@@ -1030,7 +1041,7 @@ export function ChatScreen({
         style={{ scrollMarginTop: `${TOP_OFFSET}px`, scrollMarginBottom: `${composerInset + 56}px` }}
       >
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
-        <ConditionChips resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
+        {plan.status !== "need_experience" && <ConditionChips resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {showRebuilding && !pending && (
           <p
@@ -1058,7 +1069,7 @@ export function ChatScreen({
             )}
           </>
         ) : (
-          plan.notes.length > 0 && (
+          plan.status !== "need_experience" && plan.notes.length > 0 && (
             <p
               className="text-body"
               style={{ fontSize: "14px" }}
@@ -1068,6 +1079,7 @@ export function ChatScreen({
             </p>
           )
         )}
+        {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && plan.status === "ok" && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
         {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}
@@ -1088,7 +1100,7 @@ export function ChatScreen({
             {planner.error}
           </p>
         )}
-        {plan.status !== "ok" && planner.canUndo && (
+        {plan.status !== "ok" && plan.status !== "need_experience" && planner.canUndo && (
           <button
             type="button"
             className="plan-action self-start"
