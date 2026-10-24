@@ -249,6 +249,9 @@ export interface Question {
 }
 
 export interface PlanPayload {
+  /** Transient /plan response messages, merged by postPlan for usePlan callers. */
+  question_message?: string | null;
+  reply_message?: string | null;
   question?: Question | null;
   /** 組んだ理由。文はサーバが利用者の言語で作る。古い応答には無い。 */
   decisions?: Decision[];
@@ -323,6 +326,8 @@ export interface RouteOrigin {
 }
 
 export interface PlanResponse {
+  question_message?: string | null;
+  reply_message?: string | null;
   plan: PlanPayload;
   snapshot_id: number;
   conversation_id: number;
@@ -362,7 +367,8 @@ export async function postPlan(
   const payload: unknown = text ? safeJson(text) : undefined;
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
-  return (payload as PlanResponse).plan;
+  const result = payload as PlanResponse;
+  return { ...result.plan, question_message: result.question_message, reply_message: result.reply_message };
 }
 
 // --- 表示の補助 ---------------------------------------------------------------

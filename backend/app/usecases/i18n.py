@@ -184,7 +184,7 @@ def _kv(pairs: dict[str, tuple[str, str]]) -> dict[str, dict[str, str]]:
 
 T: dict[str, dict[str, str]] = {
     'option.omakase': {"ja": 'おまかせで組む', "en": 'Leave it to me'},
-    'experience.liked': {"ja": '{tags}がお好きとのことなので、合いそうな過ごし方を選びました。どれが気になりますか？', "en": 'Since you like {tags}, I picked some experiences you may enjoy. Which appeals to you?'},
+    'experience.liked': {"ja": '{tags}がお好きと伺ったので、合いそうな過ごし方を選びました。どれが気になりますか？', "en": 'Since you like {tags}, I picked some experiences you may enjoy. Which appeals to you?'},
     'experience.season': {"ja": 'この時期は、{tags}の多くが季節外です。', "en": 'Many experiences involving {tags} are out of season now.'},
     'experience.now': {"ja": 'いまの時期に楽しめる過ごし方を選びました。どれが気になりますか？', "en": 'I picked experiences you can enjoy this time of year. Which appeals to you?'},
     'experience.area': {"ja": '{place}なら、こんな過ごし方があります。どれが気になりますか？', "en": 'Here are some ways to spend your time in {place}. Which appeals to you?'},

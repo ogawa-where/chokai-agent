@@ -175,3 +175,18 @@ async def test_plan_note_does_not_end_pending_turn(repos):
     rows = turn_rows(data)
     assert len(rows) == 1 and rows[0]['assistant_text'] == '回答'
     assert participant_row(data)['unanswered_turns'] == 0
+
+@pytest.mark.asyncio
+async def test_plan_assistant_rows_do_not_answer_typed_turns(repos):
+    user = await repos.create_user('PAIR0001', 'User', 'ja')
+    conv = await repos.create_conversation(user.id, 'Trip')
+    await repos.add_message(conv.id, 'user', 'typed request', {})
+    await repos.add_message(conv.id, 'assistant', 'pending question', {'kind': 'plan_question'})
+    await repos.add_message(conv.id, 'user', 'tap answer', {'kind': 'plan_note', 'answer': 'tomorrow'})
+    await repos.add_message(conv.id, 'assistant', 'plan sentence', {'kind': 'plan_reply'})
+    await repos.add_message(conv.id, 'assistant', 'real answer', {})
+    d = await load_participant(repos, user)
+    rows = list(turn_rows(d))
+    assert len(rows) == 1
+    assert rows[0]['user_text'] == 'typed request'
+    assert rows[0]['assistant_text'] == 'real answer'

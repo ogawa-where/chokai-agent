@@ -607,9 +607,8 @@ describe("会話の画面とプラン", () => {
     await startPlan(NEED_TIME, postPlanMock);
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent("何時ごろ出発しますか？");
-    // 計画13：条件チップは残し、会話内の時刻フォームで一度に送る。
-    const group = screen.getByRole("group", { name: "条件を選ぶ" });
-    expect(within(group).getAllByRole("button")[0]).toHaveAttribute("data-kind", "time");
+    expect(screen.queryByTestId("condition-chips")).toBeNull();
+    expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
     fireEvent.click(within(screen.getByTestId("inline-answer")).getByRole("button", { name: "14:00" }));
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
@@ -694,10 +693,8 @@ describe("会話の画面とプラン", () => {
     expect(DAY_OVER.status).toBe("day_over");
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(DAY_OVER.notes[0]);
-    const group = screen.getByRole("group", { name: "条件を選ぶ" });
-    expect(within(group).getAllByRole("button")[0]).toHaveAttribute("data-kind", "date");
-    fireEvent.click(group.querySelector<HTMLButtonElement>('button[data-kind="date"]')!);
-    expect(screen.getByRole("dialog", { name: "いつ行きますか？" })).toBeInTheDocument();
+    expect(screen.queryByTestId("condition-chips")).toBeNull();
+    expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   });
 
   it("スマホ: 会話の中に要約カード、押すと全画面（行程／地図）", async () => {

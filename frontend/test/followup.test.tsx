@@ -280,12 +280,8 @@ describe("直し方のチップの置き場所", () => {
       }),
       "1月中旬に家族で雪遊び",
     );
-    // 設計書 2026-10-20 計画11：日付の候補は条件シートにまとめる。
-    const group = screen.getByRole("group", { name: "条件を選ぶ" });
-    expect(within(group).getAllByRole("button")).toHaveLength(6);
-    expect(within(group).getAllByRole("button")[0]).toHaveAttribute("data-kind", "date");
-    fireEvent.click(group.querySelector<HTMLButtonElement>('button[data-kind="date"]')!);
-    expect(screen.getByRole("dialog", { name: "いつ行きますか？" })).toBeInTheDocument();
+    expect(screen.queryByTestId("condition-chips")).toBeNull();
+    expect(screen.getByTestId("inline-answer")).toHaveTextContent("1/16（土）");
   });
 });
 

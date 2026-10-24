@@ -117,3 +117,55 @@ it.each(["ja", "en"] as const)("%s: inline now uses the localized answer label",
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
   expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ kind: "set_conditions" }), answer);
 });
+
+it("inserts persisted question before a tapped answer and reply before the plan", async () => {
+  const before = { ...plan(), status: "ok", question: { ...question, kind: "condition", text: "何人ですか？", options: [{ label: "2人", action: { kind: "set_condition", key: "party_size", value: 2 } }] } } as PlanPayload;
+  const next = { ...before, question: null, question_message: "何人ですか？", reply_message: "2件組みました。" };
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(before)} postPlan={vi.fn().mockResolvedValue(next)} />);
+  fireEvent.click(await screen.findByRole("button", { name: "2人" }));
+  await screen.findByText("2件組みました。");
+  const bubbles = screen.getAllByTestId(/chat-message-(user|assistant)/);
+  expect(bubbles.slice(-3).map(b => b.textContent)).toEqual(["何人ですか？", "2人", "2件組みました。"]);
+  expect(screen.getAllByText("何人ですか？")).toHaveLength(1);
+  expect(bubbles.at(-1)!.compareDocumentPosition(screen.getByTestId("chat-plan-block")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("inserts a turn question before the typed user bubble", async () => {
+  const onSend = vi.fn(async (_text, handlers) => {
+    handlers.onTurn?.({ user_message_id: 8, question_message: "行く日を教えてください。" });
+    handlers.onPlan?.({ ...fixture, question: null });
+    handlers.onToken?.("組みました。");
+    return { finish_reason: "stop" as const, citations: [], tool_calls: 0, context_chars_used: 0 };
+  });
+  render(<ChatScreen onSend={onSend} loadLatest={async () => detail()} />);
+  await screen.findByTestId("experience-options");
+  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日10時" } });
+  fireEvent.click(screen.getByTestId("chat-send"));
+  await screen.findByText("組みました。");
+  const bubbles = screen.getAllByTestId(/chat-message-(user|assistant)/);
+  expect(bubbles.slice(-3).map(b => b.textContent)).toEqual(["行く日を教えてください。", "明日10時", "組みました。"]);
+});
+
+it("restores plan questions and replies as ordinary assistant bubbles", async () => {
+  const saved = detail({ ...fixture, question: null } as PlanPayload);
+  saved.messages.push(
+    { id: 3, role: "assistant", content: "行く日を教えてください。", meta: { kind: "plan_question" }, created_at: "" },
+    { id: 4, role: "user", content: "internal", meta: { kind: "plan_note", answer: "明日" }, created_at: "" },
+    { id: 5, role: "assistant", content: "2件組みました。", meta: { kind: "plan_reply" }, created_at: "" },
+  );
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => saved} />);
+  await screen.findByText("2件組みました。");
+  expect(screen.getAllByTestId(/chat-message-(user|assistant)/).slice(-3).map(b => b.textContent)).toEqual(["行く日を教えてください。", "明日", "2件組みました。"]);
+  expect(screen.queryByTestId("tool-trace")).toBeNull();
+});
+
+it.each(["need_date", "need_time", "need_experience", "day_over", "ok"] as const)("condition controls only appear for ok: %s", async status => {
+  const payload = { ...plan(), status, question: status === "need_experience" ? question : null };
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(payload)} />);
+  await screen.findByTestId("chat-plan-block");
+  if (status === "ok") expect(screen.getByTestId("condition-chips")).toBeInTheDocument();
+  else {
+    expect(screen.queryByTestId("condition-chips")).toBeNull();
+    expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
+  }
+});

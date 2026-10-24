@@ -383,6 +383,8 @@ class PlanPayload(BaseModel):
 
 
 class PlanResponse(BaseModel):
+    question_message: str | None = None
+    reply_message: str | None = None
     plan: PlanPayload
     snapshot_id: int
     conversation_id: int

@@ -113,8 +113,11 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         start = sorted(ev.placements)[0][0]
         reason = render.reason_for(assemble.Item(start=start, span=1, act=act), ctx, mode,
                                    allow_variety=False, lang=lang)
+        liked_tag = next((tag for tag in (act.primary_tag, act.secondary_tag) if tag in liked), None)
+        detail = ((f"For {render.tag_label(data, liked_tag, lang)} lovers" if lang == "en" else f"{render.tag_label(data, liked_tag, lang)}がお好きな方に")
+                  if liked_tag else _card_line(reason.clauses[0] if reason.clauses else t("reason.duration", lang, duration=render.duration_label(act, lang))))
         options.append(QuestionOption(label=act.title, action=PlanAction(kind='set_condition', key='focus', value=act.id),
-            activity_id=act.id, detail=_card_line(reason.clauses[0] if reason.clauses else t("reason.duration", lang, duration=render.duration_label(act, lang))),
+            activity_id=act.id, detail=detail,
             area=area_name(data, act_area, lang), duration=render.duration_label(act, lang)))
     result.kind = 'options'
     result.option_ids = [c[1].act.id for c in picks]

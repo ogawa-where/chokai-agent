@@ -146,7 +146,7 @@ function restoredMessages(detail: ConversationDetail): ChatMessage[] {
       ? typeof m.meta.answer === "string"
         ? { role: "user", text: m.meta.answer, hasPlan: true }
         : { role: "user", text: m.content, note: true }
-      : { role: m.role, text: m.content, hasPlan: m.meta?.plan === true },
+      : { role: m.role, text: m.content, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" },
   );
 }
 
@@ -397,7 +397,10 @@ export function ChatScreen({
           clientTurnId,
           ...(askOnly ? { askOnly: true } : {}),
           signal: controller.signal,
-          onTurn: ({ user_message_id }) => {
+          onTurn: ({ user_message_id, question_message }) => {
+            if (isCurrentTurn() && question_message) {
+              setMessages(messages => messages.flatMap(m => m === userMessage ? [{ role: "assistant" as const, text: question_message }, m] : [m]));
+            }
             if (isCurrentTurn() && turnRef.current) turnRef.current.messageId = user_message_id;
           },
           onDone: () => {
@@ -718,7 +721,14 @@ export function ChatScreen({
         setMessages(messages => [...messages, bubble]);
       }
       const removeBubble = () => { if (bubble && mountedRef.current) setMessages(messages => messages.filter(m => m !== bubble)); };
-      void planner.apply(action, answer).then(
+      void planner.apply(action, answer, (payload) => {
+        if (!bubble || !mountedRef.current) return;
+        setMessages(messages => messages.flatMap(m => m === bubble ? [
+          ...(payload.question_message ? [{ role: "assistant" as const, text: payload.question_message }] : []),
+          m,
+          ...(payload.reply_message ? [{ role: "assistant" as const, text: payload.reply_message, hasPlan: true }] : []),
+        ] : [m]));
+      }).then(
         (note) => {
           if (note === null) removeBubble();
           else if (!bubble && mountedRef.current) appendPlanNote(note);
@@ -1041,7 +1051,7 @@ export function ChatScreen({
         style={{ scrollMarginTop: `${TOP_OFFSET}px`, scrollMarginBottom: `${composerInset + 56}px` }}
       >
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
-        {plan.status !== "need_experience" && <ConditionChips resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
+        {plan.status === "ok" && <ConditionChips resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {showRebuilding && !pending && (
           <p

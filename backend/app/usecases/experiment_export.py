@@ -109,7 +109,7 @@ def _turn_pairs(d):
                     pending = None
                 number += 1
                 pending = message
-            elif message.role == 'assistant' and pending is not None:
+            elif message.role == 'assistant' and pending is not None and message.meta.get('kind') not in ('plan_question', 'plan_reply'):
                 yield conv.id, number, pending, message
                 pending = None
         if pending is not None:

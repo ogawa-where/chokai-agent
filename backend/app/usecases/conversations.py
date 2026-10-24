@@ -95,6 +95,7 @@ class TurnPrep:
     plan_payload: PlanPayload | None = None
     # コードが書く文（プラン・説明文）の言語＝利用者の users.lang（§7。LLM の答えは発話の言語のまま）
     lang: str = "ja"
+    question_message: str | None = None
 
 
 async def get_own_conversation(repos: Repos, user: UserRow, conversation_id: int) -> ConversationRow:
@@ -147,6 +148,28 @@ def trim_history(messages: list[ChatMessage], max_turns: int = HISTORY_MAX_TURNS
     return out
 
 
+async def persist_pending_question(repos: Repos, conv_id: int, payload: PlanPayload, lang: str) -> str | None:
+    from app.usecases.plan_day import pending_question_text
+    text = pending_question_text(payload, lang)
+    if not text:
+        return None
+    rows = await repos.list_messages(conv_id)
+    if rows and rows[-1].role == "assistant" and text.rstrip("。.") in rows[-1].content.rstrip("。."):
+        return None
+    await repos.add_message(conv_id, "assistant", text, {"kind": "plan_question"})
+    return text
+
+
+async def _snapshot_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
+    snap = await repos.latest_snapshot(conv_id)
+    if snap is not None:
+        try:
+            return PlanPayload.model_validate(snap.payload)
+        except ValidationError:
+            pass
+    return None
+
+
 async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None, text: str,
                        now: datetime, client_turn_id: str | None = None) -> TurnPrep:
     """会話を用意して user message を保存し、usecase へ渡す履歴と状態を作る。
@@ -162,6 +185,8 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         if not any(row.role == "user" for row in await repos.list_messages(conv.id)):
             await repos.set_conversation_title(conv.id, text[:TITLE_MAX_CHARS])
             conv = await get_own_conversation(repos, user, conv.id)
+    previous_payload = await _snapshot_payload(repos, conv.id)
+    question_message = await persist_pending_question(repos, conv.id, previous_payload, user.lang) if previous_payload else None
     meta = {"client_turn_id": client_turn_id} if client_turn_id is not None else {}
     msg = await repos.add_message(conv.id, "user", text, meta)
     if client_turn_id is not None:
@@ -188,7 +213,7 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         except ValidationError as e:  # スキーマが変わった古い snapshot でターンを落とさず、プランの要約なしで進める
             logger.warning("snapshot %s の payload を読めないためプランの要約を付けない: %s", snap.id, e)
     return TurnPrep(conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
-                    plan_payload=plan_payload, lang=norm_lang(user.lang))
+                    plan_payload=plan_payload, lang=norm_lang(user.lang), question_message=question_message)
 
 
 class _HistoryRow(Protocol):
@@ -364,9 +389,21 @@ def plan_note_text(change_note: str | None, lang: str = "ja") -> str | None:
     return t("note.plan_updated", lang, note=note) if note else None
 
 
+@dataclass
+class PlanActionResult:
+    payload: PlanPayload
+    snapshot: SnapshotRow
+    question_message: str | None = None
+    reply_message: str | None = None
+
+    def __iter__(self):
+        yield self.payload
+        yield self.snapshot
+
+
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
-                            lang: str = "ja", answer: str | None = None) -> tuple[PlanPayload, SnapshotRow]:
+                            lang: str = "ja", answer: str | None = None) -> PlanActionResult:
     """/plan：合成した最新状態に操作を適用して組み直し、snapshot（trigger="plan"）と plan_note を書く。
 
     他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
@@ -375,6 +412,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     それ以外で chip_id が「今から」（TIME_NOW_CHIP）なら、今の時刻（JST）の time:<分> に置き換えてから組み直す。
     """
     conv = await get_own_conversation(repos, user, conversation_id)
+    previous_payload = await _snapshot_payload(repos, conv.id)
     if action is not None and action.kind == UNDO_TRIGGER:
         payload, snap = await _undo(repos, user, conv.id, action, now, settings, lang)
     else:
@@ -393,13 +431,19 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
+    question_message = await persist_pending_question(repos, conv.id, previous_payload, lang) if answer and previous_payload else None
+    reply_message = None
     if note is not None or answer:
         meta = {"kind": PLAN_NOTE_KIND}
         if answer:
             meta["answer"] = answer
         await repos.add_message(conv.id, "user", note if note is not None else t("note.answered", lang, answer=answer), meta)
+    if answer and payload.status == "ok" and (previous_payload is None or previous_payload.status != "ok"):
+        from app.usecases.plan_day import plan_answer_text
+        reply_message = plan_answer_text(payload, lang=lang, first_ok=True)
+        await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply"})
     await repos.touch_conversation(conv.id, now)
-    return payload, snap
+    return PlanActionResult(payload, snap, question_message, reply_message)
 
 
 async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction, now: datetime,

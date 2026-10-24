@@ -257,7 +257,8 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     assert res2.status_code == 200
     second = calls[1]
     assert [(m.role, m.content) for m in second["messages"]] == [
-        ("user", "10月18日に水辺へ"), ("assistant", "最終の文"), ("user", "駐車場は？")]
+        # 計画30：保留中の問い（何人で行きますか？）は次の発話の前に assistant として残り、履歴では前の答えに合わさる
+        ("user", "10月18日に水辺へ"), ("assistant", "最終の文\n何人で行きますか？"), ("user", "駐車場は？")]
     assert second["plan_state"].conditions.visit_date.value == DAY
     assert "water" in second["plan_state"].interests
     # 表示中のプラン＝保存した snapshot の payload（§4.3）。1ターン目は snapshot が無いので None
