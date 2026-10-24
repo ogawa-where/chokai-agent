@@ -183,6 +183,32 @@ def _kv(pairs: dict[str, tuple[str, str]]) -> dict[str, dict[str, str]]:
 
 
 T: dict[str, dict[str, str]] = {
+    'option.omakase': {"ja": 'おまかせで組む', "en": 'Leave it to me'},
+    'experience.liked': {"ja": '{tags}がお好きとのことなので、合いそうな過ごし方を選びました。どれが気になりますか？', "en": 'Since you like {tags}, I picked some experiences you may enjoy. Which appeals to you?'},
+    'experience.season': {"ja": 'この時期は、{tags}の多くが季節外です。', "en": 'Many experiences involving {tags} are out of season now.'},
+    'experience.now': {"ja": 'いまの時期に楽しめる過ごし方を選びました。どれが気になりますか？', "en": 'I picked experiences you can enjoy this time of year. Which appeals to you?'},
+    'experience.area': {"ja": '{place}なら、こんな過ごし方があります。どれが気になりますか？', "en": 'Here are some ways to spend your time in {place}. Which appeals to you?'},
+    'experience.ask': {"ja": '{place}では、いろいろな過ごし方ができます。どんな体験がしてみたいですか？', "en": 'There are many ways to enjoy {place}. What would you like to experience?'},
+    'experience.place': {"ja": '鳥海山', "en": 'Mt. Chokai'},
+    'experience.and': {"ja": 'や', "en": ' and '},
+    'err.focus': {"ja": 'その体験は選べません', "en": 'That experience is not available to choose.'},
+    'note.focus_unavailable': {"ja": '「{title}」はこの日は組めないため、ほかの体験で組みました', "en": '“{title}” cannot be included on this date, so I planned other experiences.'},
+    'note.choice': {"ja": '{what}ですね。', "en": '“{what}” it is. '},
+    'note.omakase': {"ja": 'おまかせで組みますね。', "en": 'I’ll put the day together for you. '},
+    'note.answered': {"ja": '（{answer}を選びました）', "en": '(Chose: {answer})'},
+    'answer.why_focus': {"ja": '「{title}」を中心に組みました。', "en": 'The day centres on “{title}”.'},
+    'answer.why_interest': {"ja": '{clause}、「{title}」を中心にしました。', "en": '{clause}, so the day centres on “{title}”.'},
+    'answer.follow_more': {"ja": '{word}も入れたいときは「{word}も入れて」と送ってください。', "en": 'If you’d like {word} too, just say “add {word}”.'},
+    'experience.block': {"ja": '体験の候補を出して選んでもらっている（候補：{options}）。選んだ・日付や条件を言ったら plan_day を呼ぶ', "en": 'The user is choosing an experience (options: {options}). Call plan_day when they choose or give a date or conditions.'},
+    'follow.mountain': {"ja": '山歩き', "en": 'a hike'},
+    'follow.wetland_forest': {"ja": '湿原', "en": 'wetlands'},
+    'follow.water': {"ja": '滝', "en": 'a waterfall'},
+    'follow.faith_history': {"ja": '神社', "en": 'a shrine'},
+    'follow.food': {"ja": '食事', "en": 'local food'},
+    'follow.onsen': {"ja": '温泉', "en": 'an onsen'},
+    'follow.snow': {"ja": '雪あそび', "en": 'snow play'},
+    'follow.drive_cycle': {"ja": 'ドライブ', "en": 'a drive'},
+
     **_RULES,
     **_kv({
         # --- 区切り（文をつなぐ記号） ---

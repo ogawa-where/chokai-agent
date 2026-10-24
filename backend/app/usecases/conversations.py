@@ -267,6 +267,9 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     payload.can_undo は、この行が最新になったときに元に戻せるか（§4.3）。書く前に求めて payload に立てる。
     payload.snapshot_id は書いた後に立てる（保存した payload には入らない：行の id は書くまで決まらない）。
     """
+    previous = await repos.latest_snapshot(conversation_id)
+    previous_history = ((previous.payload.get("plan_state") or {}).get("history") or []) if previous else []
+    previous_seq = max((h["seq"] for h in previous_history), default=0)
     payload.can_undo = await _can_undo_after(repos, conversation_id, trigger, undo_of)
     payload.snapshot_id = None  # 写した payload の古い id を保存しない（計画3 最終レビュー M1）
     prefs, conv_state = split_state(payload.plan_state)
@@ -281,6 +284,30 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る（§5.1 C）
     await repos.set_preferences(user_id, prefs)
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
+    liked = sorted(tag for tag, i in payload.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid)
+    for h in payload.plan_state.history:
+        if h.seq <= previous_seq or h.kind not in ("experience", "choose"):
+            continue
+        event = {"snapshot_id": snap.id}
+        if h.kind == "experience":
+            event["liked"] = liked
+            if h.target in ("options", "ask"):
+                kind = "options_shown"
+                event.update(decision=h.target, options=h.change.split(",") if h.change else [])
+            elif h.target == "clear":
+                kind = "experience_clear"
+            else:
+                continue
+        elif h.target in ("omakase", "skip"):
+            kind = "option_omakase" if h.target == "omakase" else "option_skipped"
+            event["via"] = h.reason
+        else:
+            kind = "option_chosen"
+            event.update(choice=h.target, via=h.reason)
+        try:
+            await repos.add_event(user_id, conversation_id, kind, event)
+        except Exception as e:
+            logger.warning("experience event write failed: %s", e)
     return snap
 
 
@@ -339,7 +366,7 @@ def plan_note_text(change_note: str | None, lang: str = "ja") -> str | None:
 
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
-                            lang: str = "ja") -> tuple[PlanPayload, SnapshotRow]:
+                            lang: str = "ja", answer: str | None = None) -> tuple[PlanPayload, SnapshotRow]:
     """/plan：合成した最新状態に操作を適用して組み直し、snapshot（trigger="plan"）と plan_note を書く。
 
     他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
@@ -361,8 +388,12 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
                                    lang=lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
     note = plan_note_text(payload.change_note, lang)
-    if note is not None:
-        await repos.add_message(conv.id, "user", note, {"kind": PLAN_NOTE_KIND})
+    answer = answer.strip() if answer else None
+    if note is not None or answer:
+        meta = {"kind": PLAN_NOTE_KIND}
+        if answer:
+            meta["answer"] = answer
+        await repos.add_message(conv.id, "user", note if note is not None else t("note.answered", lang, answer=answer), meta)
     await repos.touch_conversation(conv.id, now)
     return payload, snap
 

@@ -1,0 +1,400 @@
+"""Experience choices, code-driven dialogue, focus and event persistence (no HTTP client)."""
+import asyncio
+import re
+from datetime import date, datetime
+
+import pytest
+
+from app.crud.activity_store import get_planning_data
+from app.schemas.plan import Interest, PlanAction, PlanState
+from app.usecases.plan_day import (PlanDayArgs, PlanTurn, apply_args, bare_recommendation,
+    run_plan_day, plan_answer_text, summarize_payload)
+from app.usecases.planning.experience import decide
+from app.usecases.planning.engine import plan
+from app.usecases.planning.preferences import ActionError, apply_action, _push_history
+from app.usecases.planning.dates import JST
+from planning_fakes import fair, state
+
+D = get_planning_data()
+NOW = datetime(2026, 10, 24, 20, tzinfo=JST)
+DAY = date(2026, 10, 25)
+JA = re.compile(r'[ぁ-ゖァ-ヺ一-龯]')
+
+
+def liked(*tags):
+    st = state(DAY)
+    st.interests = {t: Interest(mean=2, n=1, status='confirmed') for t in tags}
+    return st
+
+
+def decision(st=None, area=None, lang='ja'):
+    return decide(st or state(DAY), NOW, None, D, lang, area=area, place_label=None)
+
+
+def test_no_interests_asks_and_never_mutates_input():
+    st = state(DAY)
+    before = st.model_dump()
+    d = decision(st)
+    assert d.kind == 'ask' and d.question.kind == 'interest'
+    assert len(d.option_ids) >= 3
+    assert d.question.options[-1].action.chip_id == 'omakase'
+    assert before == st.model_dump()
+    assert decision(st) == d
+
+
+def test_mountain_in_late_october():
+    d = decision(liked('mountain'))
+    assert d.kind == 'options' and d.season_out == ['mountain']
+    assert '鉾立ビジターセンター' in d.question.options[0].label
+    assert len({o.area for o in d.question.options if o.activity_id}) >= 2
+
+
+def test_food_and_onsen_options():
+    d = decision(liked('food', 'onsen'))
+    assert d.kind == 'options' and len(d.question.options) == 4
+    assert any('土田牧場' in o.label for o in d.question.options)
+    assert any(D.activities[i].primary_tag == 'onsen' for i in d.option_ids)
+    assert all(o.detail and o.duration and o.area for o in d.question.options if o.activity_id)
+
+
+@pytest.mark.parametrize('tag', ['wetland_forest', 'water'])
+def test_multi_area_likes_offer_options(tag):
+    assert decision(liked(tag)).kind == 'options'
+
+
+def test_area_options_and_clear():
+    d = decision(area='kisakata_nakajimadai')
+    assert d.kind == 'options'
+    assert all(D.site_of(D.activities[i]).area == 'kisakata_nakajimadai' for i in d.option_ids)
+    clear = [decision(liked(tag), area=area) for tag in D.tag_labels for area in D.areas]
+    assert any(d.kind == 'clear' for d in clear)
+
+
+@pytest.mark.parametrize('tags,area', [((), None), (('mountain',), None), (('food','onsen'), None), ((), 'kisakata_nakajimadai')])
+def test_english_question_text(tags, area):
+    d = decision(liked(*tags), area=area, lang='en')
+    assert d.question and not JA.search(d.question.text)
+    for o in d.question.options:
+        assert not JA.search(o.detail or '')
+        assert not JA.search(o.area or '')
+        assert not JA.search(o.duration or '')
+
+
+@pytest.mark.parametrize('text,tags', [('鳥海山に行きたい', []), ('鳥海山の滝を見たい', ['water']), ('鳥海山に登りたい', ['mountain']), ('湯ノ台に行きたい', []), ('I want to visit Mt. Chokai', [])])
+def test_place_names_are_not_interests(text,tags):
+    out = apply_args(PlanDayArgs(), PlanState(), text, NOW.date(), D)
+    assert sorted(out.state.interests) == tags
+
+
+def test_llm_place_only_evidence_is_dropped():
+    a = PlanDayArgs(interest_changes=[dict(tag='mountain', direction='like', strength='strong', evidence='鳥海山')])
+    out = apply_args(a, PlanState(), '鳥海山に行きたい', NOW.date(), D)
+    assert not out.state.interests
+    assert 'interest:mountain:place_name' in out.dropped
+
+
+def run(text, st=None, shown=None, offer=True):
+    turn = PlanTurn(plan_state=st, plan_payload=shown, offer_options=offer,
+                    user_text=text, now=NOW, weather=fair(DAY))
+    return asyncio.run(run_plan_day(PlanDayArgs(), turn)), turn
+
+
+def test_first_step_and_explicit_wish_bypass():
+    p, turn = run('鳥海山に行きたい')
+    assert p.status == 'need_experience' and not p.plan_state.interests
+    assert {'experience', 'interest'} <= set(p.plan_state.asked)
+    assert summarize_payload(p).find('need_experience') >= 0
+    assert plan_answer_text(p) == p.question.text
+    assert run('明日、子どもと滝を見に行きたい')[0].status != 'need_experience'
+    assert run('鳥海山に行きたい', offer=False)[0].status == 'need_date'
+
+
+@pytest.mark.parametrize('text,target', [('おまかせで', 'omakase'), ('明日', 'skip'), ('温泉が好き', 'onsen')])
+def test_free_text_omakase_skip_interest(text,target):
+    shown, _ = run('鳥海山に行きたい')
+    p, _ = run(text, shown.plan_state, shown)
+    assert p.status in ('need_date', 'need_time')
+    assert any(h.kind == 'choose' and h.target == target and h.reason == 'text' for h in p.plan_state.history)
+    if target != 'skip':
+        assert 'ですね。' in p.notes[0] or 'おまかせで組みますね。' in p.notes[0]
+
+
+def test_text_option_becomes_focus_with_warm_followup():
+    shown, _ = run('鳥海山に行きたい', liked('water').model_copy(update={'conditions': PlanState().conditions}))
+    assert shown.question.kind == 'experience'
+    option = next(o for o in shown.question.options if '元滝' in o.label)
+    p, _ = run('元滝がいい', shown.plan_state, shown)
+    assert p.plan_state.focus == option.activity_id and p.status == 'need_date'
+    assert 'ですね。' in plan_answer_text(p)
+    assert any(h.kind == 'choose' and h.target == option.activity_id and h.reason == 'text' for h in p.plan_state.history)
+
+
+def action(st, a):
+    return apply_action(st, a, today=NOW.date(), data=D, current_area=None, current_slots={})
+
+
+def test_focus_omakase_and_invalid_action():
+    aid = next(a.id for a in D.activities.values() if '元滝伏流水 散策' == a.title)
+    st = action(PlanState(), PlanAction(kind='set_condition', key='focus', value=aid)).state
+    assert st.focus == aid and st.interests['water'].mean == 2
+    assert st.history[-1].kind == 'choose' and st.history[-1].reason == 'tap'
+    res = action(st, PlanAction(kind='chip', chip_id='omakase'))
+    assert res.state.focus == aid and res.state.history[-1].target == 'omakase' and res.change_note is None
+    with pytest.raises(ActionError):
+        action(st, PlanAction(kind='set_condition', key='focus', value='invalid'))
+
+
+def test_focus_pin_and_unavailable_are_pure():
+    aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
+    st = state(DAY, start_time=540)
+    st.focus = aid
+    before = st.model_dump()
+    p = plan(st, NOW, fair(DAY), data=D)
+    assert p.plan_state.focus is None and aid in p.plan_state.pinned.values()
+    assert any(s.activity_id == aid and s.reason.code == 'pinned' for s in p.slots)
+    assert plan(st, NOW, fair(DAY), data=D) == p and before == st.model_dump()
+    # Find an actually season-blocked activity in the representative date.
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.assemble import Evaluator
+    ctx = PlanContext.build(D, st, NOW, None)
+    bad = next(ev.act.id for ev in Evaluator(ctx).all('fair').values() if ev.block and ev.block.rule.id == 'PLAN-SEASON')
+    st.focus = bad
+    p = plan(st, NOW, fair(DAY), data=D)
+    assert p.plan_state.focus is None
+    assert any('この日は組めない' in n for n in p.notes)
+
+
+@pytest.mark.parametrize('text', ['おすすめは？', '何かおすすめ', 'Any recommendations?', 'What would you recommend?'])
+def test_bare_recommendations(text):
+    assert bare_recommendation(text)
+
+
+@pytest.mark.parametrize('text', ['おすすめの温泉は？', 'Any onsen recommendations?', '鳥海山のおすすめは？'])
+def test_object_recommendations_remain_fact_questions(text):
+    assert not bare_recommendation(text)
+
+
+@pytest.mark.parametrize('lang', ['ja','en'])
+def test_first_ok_explains_focus_and_interest(lang):
+    aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
+    st = state(DAY, start_time=540)
+    st = action(st, PlanAction(kind='set_condition', key='focus', value=aid)).state
+    p = plan(st, NOW, fair(DAY), data=D, lang=lang)
+    text = plan_answer_text(p, data=D, lang=lang)
+    expected = 'を中心に組みました。' if lang == 'ja' else 'The day centres on'
+    assert expected in text
+    assert expected not in plan_answer_text(p, data=D, lang=lang, first_ok=False)
+    st = liked('water'); st.conditions.start_time.value=540; st.conditions.start_time.status='confirmed'
+    p = plan(st, NOW, fair(DAY), data=D, lang=lang)
+    text = plan_answer_text(p, data=D, lang=lang)
+    assert ('を中心にしました。' if lang == 'ja' else 'so the day centres on') in text
+    if lang == 'en':
+        assert not JA.search(re.sub('“[^”]*”', '', text))
+
+
+@pytest.mark.parametrize('lang', ['ja','en'])
+def test_follow_more_uses_liked_missing_tag_and_existing_chip(lang):
+    from app.schemas.plan import Chip
+    # Controlled response: an existing onsen chip, a liked onsen and no onsen in slots.
+    st = state(DAY, start_time=540)
+    st.interests['onsen'] = Interest(mean=2, n=1)
+    p = plan(st, NOW, fair(DAY), data=D, lang=lang)
+    p.slots = [s for s in p.slots if not s.activity_id or 'onsen' not in
+               (D.activities[s.activity_id].primary_tag, D.activities[s.activity_id].secondary_tag)]
+    assert any(s.activity_id for s in p.slots)
+    p.question = None
+    p.chips = [Chip(id='more:onsen', label='onsen')]
+    text = plan_answer_text(p, data=D, lang=lang)
+    assert text.endswith('温泉も入れたいときは「温泉も入れて」と送ってください。' if lang == 'ja'
+                         else 'If you’d like an onsen too, just say “add an onsen”.')
+    p.chips = []
+    assert ('温泉も入れたい' if lang == 'ja' else 'If you’d like') not in plan_answer_text(p, data=D, lang=lang)
+
+
+def test_interest_tap_records_choice_once():
+    st = PlanState()
+    _push_history(st, 'experience', 'ask', None, 'water,onsen')
+    a = PlanAction(kind='set_condition', key='interest', value='onsen')
+    st = action(st,a).state
+    assert [(h.target,h.reason) for h in st.history if h.kind == 'choose'] == [('onsen','tap')]
+    st = action(st,a).state
+    assert len([h for h in st.history if h.kind == 'choose']) == 1
+
+
+@pytest.mark.parametrize('target,kind', [('omakase','option_omakase'), ('skip','option_skipped')])
+def test_text_choice_events_are_saved_once(target,kind):
+    from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations
+    async def check():
+        repos = MemoryRepos()
+        user = await repos.create_user('experience-user', 'User', 'ja')
+        conv = await repos.create_conversation(user.id,'Trip')
+        p, _ = run_sync_payload()
+        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        _push_history(p.plan_state, 'choose', target, 'text', None)
+        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        evs = await repos.list_events(user.id)
+        assert len([e for e in evs if e.kind == 'options_shown']) == 1
+        choices = [e for e in evs if e.kind == kind]
+        assert len(choices) == 1 and choices[0].data['via'] == 'text'
+    asyncio.run(check())
+
+
+def run_sync_payload():
+    from app.schemas.plan import PlanPayload
+    st = PlanState()
+    d = decision()
+    _push_history(st, 'experience', 'ask', None, ','.join(d.option_ids))
+    st.asked = ['experience','interest']
+    return PlanPayload(status='need_experience',question=d.question,plan_state=st), st
+
+
+@pytest.mark.parametrize('lang', ['ja','en'])
+def test_tap_events_and_answer_plan_note(monkeypatch,lang):
+    from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations
+    async def build(st, action=None, *, now=None, settings=None, lang='ja'):
+        return plan(st,NOW,fair(DAY),action,data=D,lang=lang)
+    monkeypatch.setattr(conversations,'build_plan',build)
+    async def check():
+        repos = MemoryRepos()
+        user = await repos.create_user('tap-user', 'User', lang)
+        conv = await repos.create_conversation(user.id,'Trip')
+        p, st = run_sync_payload()
+        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
+        p, _ = await conversations.apply_plan_action(repos,user,conv.id,
+            PlanAction(kind='set_condition',key='focus',value=aid), NOW,lang=lang,answer='  元滝  ')
+        messages = await repos.list_messages(conv.id)
+        assert messages[-1].meta == {'kind':'plan_note','answer':'元滝'}
+        assert messages[-1].content == ('（元滝を選びました）' if lang == 'ja' else '(Chose: 元滝)')
+        events = await repos.list_events(user.id)
+        chosen = [e for e in events if e.kind == 'option_chosen']
+        assert len(chosen) == 1
+        assert chosen[0].data['choice'] == aid and chosen[0].data['via'] == 'tap'
+        assert p.plan_state.focus == aid
+        # answer is also retained when there is an existing change note.
+        await conversations.apply_plan_action(repos,user,conv.id,
+            PlanAction(kind='set_condition',key='party_size',value=3),NOW,lang=lang,answer='3人')
+        messages = await repos.list_messages(conv.id)
+        assert messages[-1].meta['answer'] == '3人'
+        assert '3' in messages[-1].content
+    asyncio.run(check())
+
+
+def test_unknown_date_does_not_fetch_weather(monkeypatch):
+    from app.usecases import plan_day
+    async def unexpected(**kwargs):
+        raise AssertionError('Unknown visit date must not fetch weather before offering experiences')
+    monkeypatch.setattr(plan_day,'fetch_weather_context',unexpected)
+    t = PlanTurn(offer_options=True,now=NOW,user_text='鳥海山に行きたい')
+    p = asyncio.run(run_plan_day(PlanDayArgs(),t))
+    assert p.status == 'need_experience' and p.date is None
+
+
+def test_known_date_passes_fetched_weather_to_decision(monkeypatch):
+    from app.usecases import plan_day
+    from app.usecases.planning import experience
+    weather = fair(DAY)
+    calls = []
+    original = experience.decide
+    async def fetch(**kwargs):
+        calls.append('fetch')
+        return weather
+    def spy(st,now,w,*args,**kwargs):
+        assert w is weather and st.conditions.visit_date.value == DAY
+        return original(st,now,w,*args,**kwargs)
+    monkeypatch.setattr(plan_day,'fetch_weather_context',fetch)
+    monkeypatch.setattr(experience,'decide',spy)
+    p = asyncio.run(run_plan_day(PlanDayArgs(),PlanTurn(offer_options=True,now=NOW,user_text='明日、鳥海山に行きたい')))
+    assert p.status == 'need_experience' and p.date == DAY and calls == ['fetch']
+
+
+@pytest.mark.parametrize('text', ['鳥海山の駐車場は？', '元滝に行きたい', '一泊して鳥海山に行きたい'])
+def test_facts_named_activity_and_stay_do_not_offer_step(text):
+    assert run(text)[0].status != 'need_experience'
+
+
+def test_selected_title_is_observed_once_not_as_words_within_its_name():
+    shown,_ = run('鳥海山に行きたい',liked('water').model_copy(update={'conditions':PlanState().conditions}))
+    option = next(o for o in shown.question.options if '元滝' in o.label)
+    before = shown.plan_state.interests['water'].n
+    p,_ = run(option.label + 'がいい',shown=shown)
+    assert p.plan_state.focus == option.activity_id
+    assert p.plan_state.interests['water'].n == before + 1
+
+
+def test_focus_is_conversation_state_and_request_has_answer_limit():
+    from app.schemas.plan import PlanRequest
+    from app.usecases.state_merge import split_state,merge_state,PREFERENCE_KEYS
+    from pydantic import ValidationError
+    st = PlanState(focus='ACT-0106')
+    prefs,conv = split_state(st)
+    assert 'focus' not in PREFERENCE_KEYS and 'focus' not in prefs and conv['focus'] == st.focus
+    assert merge_state(conv,prefs).focus == st.focus
+    with pytest.raises(ValidationError):
+        PlanRequest(conversation_id=1,answer='a'*81)
+
+
+def test_unknown_date_probes_tomorrow_after_today_is_over():
+    assert decision(PlanState()) == decision(state(DAY))
+
+
+def test_fewer_than_two_usable_candidates_skips_step():
+    from app.schemas.plan import Dismissed
+    st = state(DAY)
+    st.dismissed = [Dismissed(id=aid) for aid in D.activities]
+    assert decision(st).kind == 'none'
+
+
+def test_clear_and_tap_omakase_events_and_logging_failure(monkeypatch):
+    from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations
+    from app.schemas.plan import PlanPayload
+    async def check():
+        repos = MemoryRepos()
+        user = await repos.create_user('clear-user','User','ja')
+        conv = await repos.create_conversation(user.id,'Trip')
+        st = liked('onsen')
+        _push_history(st,'experience','clear',None,'onsen')
+        p = PlanPayload(status='need_date',plan_state=st)
+        await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        p.plan_state = action(p.plan_state,PlanAction(kind='chip',chip_id='omakase')).state
+        await conversations._save_snapshot(repos,user.id,conv.id,p,'plan',None,None)
+        evs = await repos.list_events(user.id)
+        assert [e.data['liked'] for e in evs if e.kind == 'experience_clear'] == [['onsen']]
+        assert [e.data['via'] for e in evs if e.kind == 'option_omakase'] == ['tap']
+        async def fail(*args):
+            raise RuntimeError('event store unavailable')
+        monkeypatch.setattr(repos,'add_event',fail)
+        _push_history(p.plan_state,'choose','skip','text',None)
+        snap = await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+        assert (await repos.latest_snapshot(conv.id)).id == snap.id
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize('lang', ['ja','en'])
+def test_focus_and_interest_taps_warm_need_time_once(lang):
+    from app.usecases.i18n import t
+    aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
+    st = state(DAY)
+    _push_history(st,'experience','ask',None,'water,onsen')
+    st.asked = ['experience','interest']
+    for a in [PlanAction(kind='set_condition',key='focus',value=aid),
+              PlanAction(kind='set_condition',key='interest',value='onsen'),
+              PlanAction(kind='chip',chip_id='omakase')]:
+        p = plan(st,NOW,fair(DAY),a,data=D,lang=lang)
+        assert p.status == 'need_time'
+        text = plan_answer_text(p,data=D,lang=lang)
+        assert text.count(t('note.ask_time',lang)) == 1
+        assert text != t('note.ask_time',lang)
+        if lang == 'en':
+            assert not JA.search(re.sub('“[^”]*”','',text))
+
+
+def test_area_only_request_offers_local_options():
+    p,_ = run('象潟で過ごしたい')
+    assert p.status == 'need_experience' and p.question.kind == 'experience'
+    assert all(D.site_of(D.activities[o.activity_id]).area == 'kisakata_nakajimadai'
+               for o in p.question.options if o.activity_id)
