@@ -20,7 +20,9 @@ export function ConditionForm({
   disabled,
   onClose = () => {},
   onAction,
+  pending = [],
 }: {
+  pending?: { key: string; value: Value }[];
   kind: ConditionKind;
   plan: PlanPayload;
   disabled: boolean;
@@ -35,7 +37,7 @@ export function ConditionForm({
   const last = new Date(today);
   last.setDate(last.getDate() + 60);
   const max = calendarDate(last);
-  const isToday = (c.visit_date.value ?? plan.date) === min;
+  const isToday = (pending.find(i => i.key === "visit_date")?.value ?? c.visit_date.value ?? plan.date) === min;
   const initial: Record<string, Value> = {
     visit_date: c.visit_date.value ?? "",
     start_time: c.start_time?.value ?? (isToday ? "now" : 540),
@@ -48,12 +50,21 @@ export function ConditionForm({
     has_car: c.has_car.value,
     effort: c.effort.value,
   };
-  const [values, setValues] = useState(initial);
+  const [values, setValues] = useState({ ...initial, ...Object.fromEntries(pending.filter(i => i.key !== "interest").map(i => [i.key, i.value])) });
   const liked = INTEREST_TAGS.filter((tag) => {
     const i = plan.plan_state.interests[tag.id];
     return i && i.mean > 0 && !i.avoid;
   }).map((tag) => tag.id);
-  const [selected, setSelected] = useState<string[]>(liked);
+  const [selected, setSelected] = useState<string[]>(() => {
+    const result: string[] = [...liked];
+    for (const item of pending.filter(i => i.key === "interest")) {
+      const [id, mode] = String(item.value).split(":");
+      const index = result.indexOf(id);
+      if (mode === "neutral") { if (index >= 0) result.splice(index, 1); }
+      else if (index < 0) result.push(id);
+    }
+    return result;
+  });
   const set = (key: string, value: Value) =>
     setValues((old) => ({ ...old, [key]: value }));
   const option = (key: string, value: Value, label: string) => (
@@ -129,7 +140,7 @@ export function ConditionForm({
                     ? new Date().getHours() * 60 + new Date().getMinutes()
                     : values[key],
               }));
-      if (!items.length) {
+      if (!items.length && !pending.some(i => i.key === "interest")) {
         onClose();
         return;
       }

@@ -886,3 +886,5 @@ body { font-variant-numeric: tabular-nums; }
   .top-actions { margin-top: 24px; }
   .top-footer { padding-top: 32px; }
 }
+
+.condition-pill-pending:not(:focus-visible) { outline: 1.5px solid var(--primary); outline-offset: 1px; }

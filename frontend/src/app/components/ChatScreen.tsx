@@ -723,8 +723,10 @@ export function ChatScreen({
     [busy, planner.apply, onAuthError],
   );
 
+  const [conditionReset, setConditionReset] = useState(0);
   const handleUndo = useCallback(() => {
     if (busy) return;
+    setConditionReset(n => n + 1);
     void planner.undo().then(
       (note) => {
         if (note !== null && mountedRef.current) appendPlanNote(note);
@@ -1028,7 +1030,7 @@ export function ChatScreen({
         style={{ scrollMarginTop: `${TOP_OFFSET}px`, scrollMarginBottom: `${composerInset + 56}px` }}
       >
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
-        <ConditionChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
+        <ConditionChips resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {showRebuilding && !pending && (
           <p

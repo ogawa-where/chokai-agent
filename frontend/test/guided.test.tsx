@@ -20,12 +20,12 @@ it.each(["ja", "en"] as const)("%s: inline date/time and question send structure
   const { rerender } = render(<InlineAnswer plan={{ ...OK, status: "need_date" }} disabled={false} onAction={onAction} />);
   const box = screen.getByTestId("inline-answer");
   fireEvent.click(within(box).getByRole("button", { name: lang === "ja" ? "明日" : "Tomorrow" }));
-  fireEvent.click(within(box).getByRole("button", { name: lang === "ja" ? "これで組み直す" : "Rebuild with these conditions" }));
+  fireEvent.click(within(box).getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
   expect(onAction).toHaveBeenLastCalledWith({ kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   rerender(<InlineAnswer plan={{ ...OK, status: "need_time" }} disabled={false} onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "13:00" }));
   fireEvent.click(screen.getByRole("button", { name: "16:00" }));
-  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "これで組み直す" : "Rebuild with these conditions" }));
+  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
   expect(onAction).toHaveBeenLastCalledWith({ kind: "set_conditions", items: [{ key: "start_time", value: 780 }, { key: "end_time", value: 960 }] });
   rerender(<QuestionCard question={question} disabled={false} onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "車なし" }));

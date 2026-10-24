@@ -34,8 +34,15 @@ function open(kind: string) {
   fireEvent.click(chip(kind));
   return screen.getByRole("dialog");
 }
+function done() {
+  fireEvent.click(screen.getByRole("button", { name: /^(決定|Done)$/ }));
+}
+function rebuild() {
+  fireEvent.click(screen.getByTestId("conditions-rebuild"));
+}
 function apply() {
-  fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
+  done();
+  if (!screen.queryByRole("dialog") && screen.queryByTestId("conditions-rebuild")) rebuild();
 }
 it("6つの条件を同じ見た目で表示し、need_time は先頭にする", () => {
   plan.status = "need_time";
@@ -61,9 +68,8 @@ it("近道とカレンダーから10/25を選び、単一の条件を送る", ()
   fireEvent.click(screen.getByRole("button", { name: "2026-10-25" }));
   apply();
   expect(action).toHaveBeenCalledWith({
-    kind: "set_condition",
-    key: "visit_date",
-    value: "2026-10-25",
+    kind: "set_conditions",
+    items: [{ key: "visit_date", value: "2026-10-25" }],
   });
 });
 it("過去と61日目は選べず、月送りができる", () => {
@@ -137,7 +143,7 @@ it.each([
   open(String(icon));
   fireEvent.click(screen.getByRole("button", { name: String(choice) }));
   apply();
-  expect(action).toHaveBeenCalledWith({ kind: "set_condition", key, value });
+  expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key, value }] });
 });
 it("関心の追加と中立への解除、苦手の無効化", () => {
   plan.plan_state.interests = {
@@ -168,7 +174,7 @@ it("閉じる・背景・Escで取消し、フォーカスを戻す", () => {
   const close = screen.getByRole("button", { name: "閉じる" });
   expect(close).toHaveFocus();
   fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-  expect(screen.getByRole("button", { name: "これで組み直す" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "決定" })).toHaveFocus();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(trigger).toHaveFocus();
   open("date");
@@ -183,7 +189,7 @@ it("英語のシート", () => {
   open("party");
   expect(screen.getByRole("dialog", { name: "Who is coming?" })).toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: "Rebuild with these conditions" }),
+    screen.getByRole("button", { name: "Done" }),
   ).toBeInTheDocument();
 });
 it("fetchはset_conditionsを一回の要求にする", async () => {
@@ -257,7 +263,10 @@ it("再構成後も条件チップは会話末尾に1つだけ置き、更新の
   expect(screen.getByText("新しいプラン").compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   open("car");
   fireEvent.click(screen.getByRole("button", { name: "なし" }));
-  apply();
+  done();
+  expect(action).not.toHaveBeenCalled();
+  expect(chip("car")).toHaveTextContent("なし");
+  rebuild();
   expect(await screen.findByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
   expect(screen.getAllByTestId("condition-chips")).toHaveLength(1);
@@ -328,8 +337,9 @@ it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば�
   const action = setup(lang);
   open("interest");
   fireEvent.click(
-    screen.getByRole("button", { name: lang === "ja" ? "これで組み直す" : "Rebuild with these conditions" }),
+    screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" }),
   );
+  rebuild();
   expect(action).toHaveBeenCalledWith({
     kind: "set_conditions",
     items: [{ key: "interest", value: "water" }],
@@ -408,7 +418,8 @@ it("en: 組み直し中の文", async () => {
   await screen.findByTestId("condition-chips");
   open("car");
   fireEvent.click(screen.getByRole("button", { name: "No car" }));
-  fireEvent.click(screen.getByRole("button", { name: "Rebuild with these conditions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  rebuild();
   expect(await screen.findByTestId("chat-plan-busy")).toHaveTextContent("Rebuilding the plan…");
 });
 it("チップの値は短く（日の入りの但し書きと体力の説明を外す）、直し方は条件と重ならないものだけ", async () => {
@@ -456,13 +467,13 @@ it.each(["sheet", "inline"])("%s: unset date has no selection and cannot be appl
   }
   expect(screen.getByRole("button", { name: "今日" })).toHaveAttribute("aria-pressed", "false");
   expect(screen.queryAllByRole("button", { pressed: true })).toHaveLength(0);
-  expect(screen.getByRole("button", { name: "これで組み直す" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "決定" })).toBeDisabled();
   apply();
   expect(action).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "明日" }));
-  expect(screen.getByRole("button", { name: "これで組み直す" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "決定" })).toBeEnabled();
   apply();
-  expect(action).toHaveBeenCalledWith({ kind: "set_condition", key: "visit_date", value: "2026-10-21" });
+  expect(action).toHaveBeenCalledWith(mode === "inline" ? { kind: "set_condition", key: "visit_date", value: "2026-10-21" } : { kind: "set_conditions", items: [{ key: "visit_date", value: "2026-10-21" }] });
 });
 
 it.each(["sheet", "inline"])("%s: now is offered only for today's plan date", async (mode) => {
@@ -489,7 +500,7 @@ it.each(["ja", "en"] as const)("条件チップの本文とラベルに絵文字
   setup(lang);
   for (const button of within(screen.getByTestId("condition-chips")).getAllByRole("button")) {
     expect(button.textContent).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
-    expect(button.getAttribute("aria-label")).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
+    expect((button.getAttribute("aria-label") ?? button.textContent)).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
   }
 });
 
@@ -536,4 +547,77 @@ it.each([
   setup(lang);
   expect(chip("car").querySelector(".condition-pill-value")?.textContent).toBe(visible);
   expect(chip("car")).toHaveAttribute("aria-label", `${lang === "ja" ? "車" : "Car"}：${original}`);
+});
+
+it("drafts date and time, reopens with draft, and rebuilds once in order", () => {
+  const action = setup();
+  expect(screen.getByTestId("conditions-rebuild")).toBeDisabled();
+  open("date");
+  fireEvent.click(screen.getByRole("button", { name: "2026-10-25" }));
+  done();
+  expect(action).not.toHaveBeenCalled();
+  expect(chip("date")).toHaveTextContent("10月25日（日）");
+  expect(chip("date")).toHaveAttribute("aria-label", expect.stringContaining("（未反映）"));
+  expect(chip("date")).toHaveClass("condition-pill-pending");
+  expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
+  open("date");
+  expect(screen.getByRole("button", { name: "2026-10-25" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "2026-10-26" }));
+  done();
+  open("time");
+  fireEvent.click(screen.getByRole("button", { name: "13:00" }));
+  fireEvent.click(screen.getByRole("button", { name: "16:00" }));
+  done();
+  expect(action).not.toHaveBeenCalled();
+  open("time");
+  expect(screen.getByLabelText("出発")).toHaveValue("13:00");
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+  rebuild();
+  expect(action).toHaveBeenCalledExactlyOnceWith({ kind: "set_conditions", items: [
+    { key: "visit_date", value: "2026-10-26" },
+    { key: "start_time", value: 780 }, { key: "end_time", value: 960 },
+  ] });
+  expect(screen.getByTestId("conditions-rebuild")).toBeDisabled();
+  expect(chip("date")).not.toHaveClass("condition-pill-pending");
+});
+it("clears pending edits for a new payload, conversation, or undo reset", () => {
+  const action = vi.fn();
+  const view = (payload: PlanPayload, resetKey: string) => <LangProvider initial="ja"><ConditionChips plan={payload} resetKey={resetKey} disabled={false} onAction={action} /></LangProvider>;
+  const { rerender } = render(view(plan, "12:0"));
+  for (const [payload, resetKey] of [[{ ...plan }, "12:0"], [plan, "13:0"], [plan, "13:1"]] as const) {
+    open("car");
+    fireEvent.click(screen.getByRole("button", { name: "なし" }));
+    done();
+    expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
+    rerender(view(payload, resetKey));
+    expect(screen.getByTestId("conditions-rebuild")).toBeDisabled();
+    expect(chip("car")).not.toHaveClass("condition-pill-pending");
+  }
+  expect(action).not.toHaveBeenCalled();
+});
+
+it("interest drafts preserve multiple item semantics and can be reverted", () => {
+  plan.plan_state.interests = { water: { mean: 1, n: 1, status: "confirmed", avoid: false } };
+  const action = setup();
+  open("interest");
+  fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
+  fireEvent.click(screen.getByRole("button", { name: "滝・湧水・海" }));
+  done();
+  expect(chip("interest")).toHaveTextContent("温泉・ひと休み");
+  expect(chip("interest")).not.toHaveTextContent("滝・湧水・海");
+  open("interest");
+  expect(screen.getByRole("button", { name: "温泉・ひと休み" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "滝・湧水・海" })).toHaveAttribute("aria-pressed", "false");
+  done();
+  rebuild();
+  expect(action).toHaveBeenCalledExactlyOnceWith({ kind: "set_conditions", items: [
+    { key: "interest", value: "onsen" }, { key: "interest", value: "water:neutral" },
+  ] });
+  open("interest");
+  fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
+  done();
+  open("interest");
+  fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
+  done();
+  expect(screen.getByTestId("conditions-rebuild")).toBeDisabled();
 });
