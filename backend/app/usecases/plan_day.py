@@ -16,6 +16,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import datetime
+from functools import lru_cache
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -50,9 +51,12 @@ from app.usecases.planning.dates import (
     parse_date_text,
     parse_time_text,
     sun_times,
+    weekday_ja,
 )
 from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, join_diff, plan
-from app.usecases.planning.preferences import ActionError, apply_action, area_name, day_end_of, observe, tag_label
+from app.usecases.planning.preferences import (
+    W_CHIP, ActionError, _push_history, apply_action, area_name, day_end_of, observe, tag_label,
+)
 from app.usecases.planning.restore import attach_dismissed
 
 logger = logging.getLogger(__name__)
@@ -195,6 +199,7 @@ class PlanTurn:
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
     # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 2026-10-17 §7.1）。LLM の答えは発話の言語
     lang: str = "ja"
+    offer_options: bool = False
     ask_only: bool = False  # 表示中の ok のプランがあれば、状態もプランも変えず質問として扱う
     payloads: list[PlanPayload] = field(default_factory=list)
     # 直近の plan_day を「表示中のプランへの質問」として扱った（組み直さず payloads に積まない。§5.3）
@@ -211,7 +216,9 @@ class PlanTurn:
     def current_state(self) -> PlanState:
         if self.latest is not None:
             return self.latest.plan_state
-        return self.plan_state.model_copy(deep=True) if self.plan_state else PlanState()
+        if self.plan_state is not None:
+            return self.plan_state.model_copy(deep=True)
+        return self.plan_payload.plan_state.model_copy(deep=True) if self.plan_payload else PlanState()
 
 
 # ---------------------------------------------------------------------------
@@ -666,7 +673,7 @@ def _bare_number_while_asking(user_text: str, shown_status: str | None) -> bool:
 
 
 _INTEREST_WORDS = {
-    "mountain": ("山|登山|山歩き", r"hik(?:e|ing)|mountain|summit"),
+    "mountain": ("山|登山|山歩き|登[りるれろ]", r"hik(?:e|ing)|mountain|summit"),
     "wetland_forest": ("森|湿原|ブナ|林", "forest|wetland|beech|woods"),
     "water": ("水|湧水|滝|海|川|池", "water|spring|waterfall|sea|coast|lake"),
     "faith_history": ("歴史|神社|寺|信仰|史跡|文化", "history|historic|shrine|temple|heritage"),
@@ -677,6 +684,13 @@ _INTEREST_WORDS = {
 }
 
 
+_PLACE_NAMES = re.compile(r"鳥海(?:山麓|山|高原|ブルーライン)?|湯ノ台|祓川|\b(?:mt\.?|mount)\s*chokai\b|\bchokai(?:san|-san)?\b", re.I)
+
+
+def mask_place_names(text: str) -> str:
+    return _PLACE_NAMES.sub(lambda m: " " * len(m.group()), text)
+
+
 def _en_word(en: str) -> str:
     """英語の関心の語を語境界で、複数形（waterfalls・lakes）も拾う（実機の指摘 2026-10-21）。"""
     return r"\b(?:" + en + r")s?\b"
@@ -685,7 +699,7 @@ def _en_word(en: str) -> str:
 _NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし", r"\b(?:less|fewer|no more|skip|avoid|not into)\b")
 _POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?)\b")
 # 「見たい・行きたい」は願望の合図（研究者の指示 2026-10-22）：確定ではなく推定の重み（W_STRONG）で観測し、言葉は残す
-_WISH_CUE = (r"見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい",
+_WISH_CUE = (r"見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい|登[りるれろ]",
              r"\b(?:would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b")
 
 
@@ -699,7 +713,7 @@ def explicit_preference_phrase(tag: str, user_text: str, lang: str = "ja", wish:
     word = ja if lang != "en" else _en_word(en)
     cue = _POSITIVE_CUE[lang == "en"] + ("|" + _WISH_CUE[lang == "en"] if wish else "")
     for part in re.split(r"[。！？.!?、,\n]", user_text):
-        norm = unicodedata.normalize("NFKC", part).lower()
+        norm = mask_place_names(unicodedata.normalize("NFKC", part).lower())
         if re.search(word, norm, re.I) and re.search(cue, norm):
             return part
     return ""
@@ -710,7 +724,7 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[s
 
     日本語は体験名を除いた文の部分一致、英語は空白を保ち語境界で照合する。
     """
-    text = unicodedata.normalize("NFKC", user_text or "").lower().strip()
+    text = mask_place_names(unicodedata.normalize("NFKC", user_text or "").lower()).strip()
     if _QUESTION.search(text) or _DAY_TRIP_ONLY.search(text) or "日帰り" in text:
         return []
     negative, positive = _NEGATIVE_CUE[lang == "en"], _POSITIVE_CUE[lang == "en"]
@@ -723,7 +737,7 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[s
 
 def wish_interest_mentions(user_text: str, lang: str = "ja") -> list[str]:
     """「〜を見たい・行きたい」の願望だけの関心（明示の好みの合図が無いもの）。推定の重みで観測する。"""
-    text = unicodedata.normalize("NFKC", user_text or "").lower().strip()
+    text = mask_place_names(unicodedata.normalize("NFKC", user_text or "").lower()).strip()
     if _QUESTION.search(text) or _DAY_TRIP_ONLY.search(text) or "日帰り" in text:
         return []
     if re.search(_NEGATIVE_CUE[lang == "en"], text) or not re.search(_WISH_CUE[lang == "en"], text):
@@ -912,6 +926,11 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     out.dropped += [f"interest:{c.tag}:{c.evidence}" for c in args.interest_changes if c not in changes]
     applied_tags: list[str] = []
     for c in changes:
+        ev = unicodedata.normalize("NFKC", c.evidence)
+        ja, en = _INTEREST_WORDS[c.tag]
+        if _PLACE_NAMES.search(ev) and not re.search(ja + "|" + _en_word(en), mask_place_names(ev), re.I):
+            out.dropped.append(f"interest:{c.tag}:place_name")
+            continue
         if c.tag in applied_tags:
             continue
         if len(applied_tags) >= MAX_INTEREST_CHANGES:
@@ -948,7 +967,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         out.chips.append(Chip(id=f"avoid:{a.tag}", label=tr("chip.avoid", lang, tag=lab(a.tag))))
     # 対話試験 2026-10-19 追加ラウンド：LLM が空引数でも明示の要望を反映する。
     raw = unicodedata.normalize("NFKC", user_text).lower()
-    stripped = raw
+    stripped = mask_place_names(raw)
     for name in sorted(shown_activity_names, key=len, reverse=True):
         stripped = re.sub(re.escape(unicodedata.normalize("NFKC", name)), "", stripped, flags=re.I)
     mentions = ([] if _QUESTION.search(raw) or _DAY_TRIP_ONLY.search(raw) or "日帰り" in raw
@@ -1112,6 +1131,12 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         if activity is not None:
             shown_names.extend([slot.title, activity.title, *(activity.raw.get("aliases") or [])])
             shown_names.extend(data.sites[sid].name for sid in activity.site_ids if sid in data.sites)
+    if shown is not None and shown.status == "need_experience" and shown.question:
+        for option in shown.question.options:
+            activity = data.activities.get(option.activity_id)
+            if activity is not None:
+                title_terms, site_terms = _mention_terms(activity, data)
+                shown_names.extend(title_terms | site_terms)
     # 時刻の提案（「from 2 pm」「14時から」）は、表示中のプランがあっても発話から読む（LLM の start_text が無い回の保険）
     time_proposal = (turn.plan_payload is not None and not asking
                      and _looks_like_time_proposal(turn.user_text, sun_times(prev.conditions.visit_date.value or now.date())))
@@ -1128,6 +1153,56 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     if applied.dropped:
         logger.debug("plan_day: 照合で捨てた項目 %s", applied.dropped)
 
+    added_tags = [tag for tag, i in applied.state.interests.items()
+                  if i.mean > prev.interests.get(tag, Interest()).mean or i.n > prev.interests.get(tag, Interest()).n]
+    normalized = unicodedata.normalize("NFKC", turn.user_text).casefold()
+    def mentioned(act):
+        titles, sites = _mention_terms(act, data)
+        return any(term.casefold() in normalized for term in titles | sites)
+
+    if shown is not None and shown.status == "need_experience":
+        choice = next((data.activities[o.activity_id] for o in shown.question.options
+                       if o.activity_id in data.activities and mentioned(data.activities[o.activity_id])), None) if shown.question else None
+        if choice is not None:
+            applied.state.focus = choice.id
+            observe(applied.state, choice.primary_tag, 2.0, W_CHIP)
+            applied.state.interests[choice.primary_tag].avoid = False
+            target = choice.id
+        elif re.search(r"おまかせ|お任せ|任せ|どれでも|なんでも|何でも|\b(?:surprise me|you choose|up to you|anything|whatever)\b", normalized, re.I):
+            target = "omakase"
+        else:
+            target = added_tags[0] if added_tags else "skip"
+        _push_history(applied.state, "choose", target, "text", None)
+
+    decision_weather = turn.weather
+    if (turn.offer_options and turn.plan_payload is None and not turn.payloads
+            and "experience" not in applied.state.asked and not applied.state.pinned
+            and applied.state.focus is None and not added_tags
+            and not any(mentioned(a) for a in data.activities.values())
+            and not FACT_WORDS.search(turn.user_text) and not asks_fact_beyond_plan(turn.user_text)
+            and not applied.warnings and not applied.hints):
+        from app.usecases.planning.experience import decide
+        remaining = [a for a in data.areas if a not in applied.state.excluded_areas]
+        area = remaining[0] if len(remaining) == 1 and area_mention(turn.user_text, data) else None
+        if applied.state.conditions.visit_date.value is not None and decision_weather is None:
+            decision_weather = await fetch_weather_context(settings=s)
+        decision = decide(applied.state, now, decision_weather, data, lang, area=area,
+                          place_label=area_name(data, area, lang) if area else None)
+        st = applied.state
+        st.asked.append("experience")
+        if decision.kind != "none":
+            _push_history(st, "experience", decision.kind, None,
+                          ",".join(decision.option_ids if decision.kind in ("options", "ask") else decision.liked)[:200])
+        if decision.kind in ("options", "ask"):
+            if decision.kind == "ask" and "interest" not in st.asked:
+                st.asked.append("interest")
+            day = st.conditions.visit_date.value
+            payload = PlanPayload(status="need_experience", date=day,
+                weekday_ja=weekday_ja(day) if day else None, plan_state=st,
+                assumptions=render.assumptions(st, now.date(), data, lang), question=decision.question, notes=[])
+            turn.payloads.append(payload)
+            return payload
+
     turn.question = False
     if turn.plan_payload is not None and shown is not None:
         new_day = applied.state.conditions.visit_date.value
@@ -1142,7 +1217,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             payload = shown.model_copy(deep=True, update={"suggest_new_conversation": True, "change_note": None})
             turn.payloads.append(payload)
             return payload
-        if (not applied.changed and not applied.chips and not applied.warnings and not args.date_text
+        if (shown.status != "need_experience" and not applied.changed and not applied.chips and not applied.warnings and not args.date_text
                 and (asks_about_shown_plan(turn.user_text, now.date()) or is_question(turn.user_text))):
             # 表示中のプランへの質問・変更のない事実質問（21編 §21.4）：何も変わらない plan_day は組み直さず、積まない
             # （plan イベントが出ない＝保存もされない）。ツールは今のプランの要約と検索の指示を返す
@@ -1162,13 +1237,13 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             and shown is not None and shown.status == "need_time"):
         applied.state.prompted_time = False
 
-    weather = turn.weather
+    weather = decision_weather
     if weather is None:
         weather = await fetch_weather_context(settings=s)
     # 変化の1行の基準：このターンで組んだプランがあればそれ、無ければ保存済み snapshot の payload
     # （§4.3：参加者が見たカードと比べる。天気・時刻で組み直さない）。どちらも無ければ表示中のプランは無い
     before = turn.latest if turn.latest is not None else turn.plan_payload
-    if turn.weather is not None:
+    if weather is not None:
         payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
@@ -1327,12 +1402,18 @@ def has_negative_cue(evidence: str) -> bool:
     return any(c in t for c in NEGATIVE_CUES)
 
 
+INSTRUCTION_NEED_EXPERIENCE = "体験の候補の札はシステムが表示済み。あなたは書かない"
+
+
 def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
     """LLM に返す要約。カードの全体は送らない（文脈の予算）。
 
     本文はコードが書くので、ここに載せるのは「何を組んだか」の骨組みだけ（日付・地域・枠の体験名・
     前提）。入れなかった体験の理由は載せない（LLM が言い換えて誤った：ライブ試験）。
     """
+    if p.status == "need_experience":
+        return json.dumps({"status": p.status, "options": [o.label for o in p.question.options] if p.question else [],
+                           "instruction": INSTRUCTION_NEED_EXPERIENCE}, ensure_ascii=False)[:limit]
     if p.status == "need_time":
         out = {"status": p.status, "date": md_label(p.date) if p.date else None,
                "time_chips": [c.label for c in p.time_chips], "instruction": INSTRUCTION_NEED_TIME}
@@ -1379,7 +1460,10 @@ def question_summary(p: PlanPayload, data=None) -> str:
     return json.dumps(out, ensure_ascii=False)
 
 
-def plan_block_text(p: PlanPayload, state: PlanState, data) -> str:
+def plan_block_text(p: PlanPayload, state: PlanState, data, lang: str = "ja") -> str:
+    if p.status == "need_experience":
+        return tr("experience.block", lang, options=(" / " if lang == "en" else "／").join(
+            o.label for o in p.question.options) if p.question else "")
     lines = ["## 現在のプラン（利用者の画面に表示中）"]
     if p.status == "day_over" and day_over_is_today(p):
         lines.append("- 日付: 今日（行程の時間は過ぎた。プランは無い。別の日が要る）")
@@ -1410,7 +1494,7 @@ def plan_block_text(p: PlanPayload, state: PlanState, data) -> str:
 async def current_plan_block(state: PlanState, *, now: datetime | None = None,
                              weather: WeatherContext | None = None,
                              settings: Settings | None = None,
-                             payload: PlanPayload | None = None) -> str:
+                             payload: PlanPayload | None = None, lang: str = "ja") -> str:
     """今のプランの要約。payload（保存済み snapshot の payload）があればそれを要約し、組み直さない
     （§4.3：参加者が見たものと一致させる。天気の再取得で変わらない）。
 
@@ -1419,7 +1503,7 @@ async def current_plan_block(state: PlanState, *, now: datetime | None = None,
     s = settings or get_settings()
     data = get_planning_data(s)
     if payload is not None:
-        return plan_block_text(payload, payload.plan_state, data)
+        return plan_block_text(payload, payload.plan_state, data, lang)
     now = (now or datetime.now(JST)).astimezone(JST)
     if weather is None:
         weather = await fetch_weather_context(settings=s)
@@ -1450,6 +1534,9 @@ def need_time_text(p: PlanPayload, lang: str = "ja") -> str:
     遅すぎて採らなかった出発の注記（run_plan_day が notes の先に置く）があれば、その後に聞く。
     """
     ask = tr("note.ask_time", lang)
+    warm = next((n for n in p.notes if n.endswith(ask) and n != ask), None)
+    if warm:
+        return _join_sentences([*[_sentence(n, lang) for n in p.notes if n != warm and n not in _ASK_TIME_NOTES], warm], lang)
     pre = [_sentence(n, lang) for n in p.notes if n and n not in _ASK_TIME_NOTES]
     return _join_sentences([*pre, ask], lang)
 
@@ -1526,11 +1613,18 @@ def _slot_sentences(p: PlanPayload, lang: str = "ja") -> list[str]:
     return out
 
 
+@lru_cache(maxsize=1)
+def _place_aliases():
+    from app.crud.knowledge_store import load_aliases
+    return load_aliases()
+
+
 def _mention_terms(act, data) -> tuple[set[str], set[str]]:
     """（体験名の語, 場所名の語）。3字以上で、一般的すぎる語を除く。"""
     def parts(name: str) -> set[str]:
         n = unicodedata.normalize("NFKC", name)
-        cands = {n, _PAREN_RE.sub("", n).strip(), *_MENTION_SPLIT.split(n)}
+        bare = re.sub(r"(?:周辺散策|園地散策|日帰り入浴|散策|見学|往復|体験)$", "", n).strip()
+        cands = {n, bare, _PAREN_RE.sub("", n).strip(), *_MENTION_SPLIT.split(n)}
         return {c.strip() for c in cands if len(c.strip()) >= 3 and c.strip() not in _MENTION_GENERIC}
 
     title_terms = parts(act.title)
@@ -1542,6 +1636,11 @@ def _mention_terms(act, data) -> tuple[set[str], set[str]]:
         whole = unicodedata.normalize("NFKC", site.name).strip()
         if len(whole) >= 2 and whole not in _MENTION_GENERIC:
             site_terms.add(whole)
+    if site is not None:
+        for alias in _place_aliases().get(site.name, []):
+            term = unicodedata.normalize("NFKC", alias).strip()
+            if len(term) >= 2 and term not in _MENTION_GENERIC:
+                site_terms.add(term)
     return title_terms, site_terms
 
 
@@ -1611,21 +1710,23 @@ def _unwrap(note: str, lang: str = "ja") -> str:
     return note
 
 
-def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja") -> str:
+def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """既存の本文に未解決の案内を一行足す（設計書 2026-10-18 §4.6）。"""
     from app.usecases.answer_display import clean_english_answer
 
     hint = tr("answer.unparsed_datetime", lang)
     if hint in p.notes:
         base = p.model_copy(update={"notes": [n for n in p.notes if n != hint]})
-        text = _plan_answer_text(base, user_text, data, lang) + "\n" + hint
+        text = _plan_answer_text(base, user_text, data, lang, first_ok=first_ok) + "\n" + hint
     else:
-        text = _plan_answer_text(p, user_text, data, lang)
+        text = _plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
     return clean_english_answer(text) if lang == "en" else text
 
 
-def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja") -> str:
+def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """plan_day が走ったターンの本文（基本1〜2文に、変更・名指しの除外・未解決の案内を足す）。"""
+    if p.status == "need_experience":
+        return p.question.text if p.question else ""
     if p.suggest_new_conversation:
         return new_conversation_text(p, lang)
     if p.status == "day_over":
@@ -1656,6 +1757,14 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     else:
         where = tr("answer.made_where", lang, area=p.area.name) if p.area else ""
         out.append(tr("answer.made", lang, day=day, where=where, n=n))
+        if first_ok:
+            choices = {h.target for h in p.plan_state.history if h.kind == "choose"}
+            focused = next((s for s in p.slots if s.activity_id in choices and s.reason and s.reason.code == "pinned"), None)
+            interested = next((s for s in p.slots if s.reason and s.reason.code in ("interest", "interest_inferred") and s.reason.clauses), None)
+            if focused:
+                out.append(tr("answer.why_focus", lang, title=focused.title))
+            elif interested:
+                out.append(tr("answer.why_interest", lang, title=interested.title, clause=interested.reason.clauses[0]))
         if p.mode == "rain":
             out.append(tr("answer.made_rain", lang))
         elif not p.weather.available:
@@ -1664,6 +1773,14 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     out += [_sentence(x, lang) for x in notes]
     if not n:
         out.append(tr("answer.empty_closing", lang))
+    if n and p.question is None:
+        present = {tag for s in p.slots if s.activity_id in data.activities
+                   for tag in (data.activities[s.activity_id].primary_tag, data.activities[s.activity_id].secondary_tag)}
+        liked = sorted((tag for tag, i in p.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid),
+                       key=lambda tag: (-p.plan_state.interests[tag].mean, tag))
+        follow = next((tag for tag in liked if tag not in present and any(c.id == f"more:{tag}" for c in p.chips)), None)
+        if follow:
+            out.append(tr("answer.follow_more", lang, word=tr(f"follow.{follow}", lang)))
     return _join_sentences(out, lang)
 
 
@@ -1762,3 +1879,13 @@ def wants_plan_first(user_text: str) -> bool:
         and (looks_like_datetime(user_text)
              or any(d is not None for _, d in find_date_phrases(user_text, Date(2000, 1, 1))))
     )
+
+
+_BARE_RECOMMENDATION = re.compile(
+    r"^\s*(?:何か|なにか)?(?:おすすめ|オススメ|お勧め)(?:は|って|ある|ありますか|を教えて(?:ください)?)?\s*[？?！!。]*\s*$"
+    r"|^\s*(?:any\s+)?(?:recommendations?|suggestions?)\s*\??\s*$"
+    r"|^\s*what\s+(?:do|would)\s+you\s+(?:recommend|suggest)\s*\??\s*$", re.I)
+
+
+def bare_recommendation(text: str) -> bool:
+    return bool(_BARE_RECOMMENDATION.fullmatch(text))
