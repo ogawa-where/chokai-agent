@@ -47,7 +47,6 @@ export function TopScreen({
             </div>
             <h1 id="top-title">{t("app.name")}</h1>
           </div>
-          <p className="top-caption">{t("top.hero_caption")}</p>
         </section>
 
         <div className="top-controls">
