@@ -1210,6 +1210,14 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             payload = PlanPayload(status="need_experience", date=day,
                 weekday_ja=weekday_ja(day) if day else None, plan_state=st,
                 assumptions=render.assumptions(st, now.date(), data, lang), question=decision.question, notes=[])
+            if day is None:
+                # 期間の相談（「来月上旬に行きたい」）は、体験を選んだあとの日付の候補に期間を引き継ぐ（carry_period）。
+                # 画面は need_experience の notes・date_chips を出さない
+                probe = PlanPayload(status="need_date", plan_state=st, notes=[tr("note.need_date", lang)],
+                                    date_chips=render.date_chips(now.date(), from_tomorrow=True, lang=lang))
+                apply_period_chips(probe, turn.user_text, args.date_text, now.date(), lang)
+                if probe.notes != [tr("note.need_date", lang)]:
+                    payload.date_chips, payload.notes = probe.date_chips, probe.notes
             turn.payloads.append(payload)
             return payload
 
@@ -1259,6 +1267,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
     if payload.status in ("need_date", "day_over"):
         apply_period_chips(payload, turn.user_text, args.date_text, now.date(), lang)
+    if shown is not None:
+        carry_period(shown, payload, lang)
     # 警告・エンジンの問い・案内の順にし、問いの重複を画面で隠せるようにする（設計書 2026-10-18 §4.6）。
     extra_notes = [*applied.warnings, *applied.hints]
     payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
@@ -1394,6 +1404,16 @@ INSTRUCTION_NEED_DATE = "行く日が未定。日付を聞く文と候補のチ�
 INSTRUCTION_NEED_TIME = "出発時刻が未定。出発時刻を聞く1つの問いと候補のチップはシステムが表示済み。あなたはプランを作らず、書かない"
 INSTRUCTION_DAY_OVER = "今日の行程の時間は過ぎた。別の日を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
 INSTRUCTION_DAY_OVER_LATE = "その日は出発が遅く組めない。出発か日を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
+
+
+def carry_period(prev: PlanPayload, payload: PlanPayload, lang: str = "ja") -> None:
+    """体験を選ぶ段（need_experience）の前に言われた期間（「来月上旬」）を、選んだあとの日付の聞き返しに引き継ぐ（計画30）。"""
+    if prev.status != "need_experience" or not prev.notes or payload.status != "need_date" or not payload.notes:
+        return
+    generic = tr("note.need_date", lang)
+    if payload.notes[0].endswith(generic):
+        payload.date_chips = list(prev.date_chips)
+        payload.notes = [payload.notes[0][:-len(generic)] + prev.notes[0], *payload.notes[1:]]
 
 
 def day_over_is_today(p: PlanPayload) -> bool:
