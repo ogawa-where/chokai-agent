@@ -73,6 +73,7 @@ export interface Interest {
 }
 
 export interface PlanState {
+  focus?: string | null;
   asked?: string[];
   version: number;
   conditions: Conditions;
@@ -232,7 +233,7 @@ export interface TimeChip extends Chip {
 }
 
 /** ok＝プランあり／need_date＝日付だけ聞く／need_time＝出発時刻だけ聞く／day_over＝今日はもう組めない（日付を選び直す）。 */
-export type PlanStatus = "ok" | "need_date" | "need_time" | "day_over";
+export type PlanStatus = "ok" | "need_date" | "need_time" | "day_over" | "need_experience";
 
 export interface Decision {
   key: "weather" | "safety" | "conditions" | "area" | "excluded" | "placed";
@@ -240,9 +241,10 @@ export interface Decision {
 }
 
 export interface Question {
+  kind?: "condition" | "experience" | "interest";
   key: string;
   text: string;
-  options: { label: string; action: PlanAction }[];
+  options: { label: string; action: PlanAction; activity_id?: string; detail?: string; area?: string; duration?: string }[];
   free_text: boolean;
 }
 
@@ -335,6 +337,7 @@ export async function postPlan(
   conversationId: number,
   action: PlanAction | null,
   signal?: AbortSignal,
+  answer?: string,
 ): Promise<PlanPayload> {
   let resp: Response;
   try {
@@ -342,7 +345,7 @@ export async function postPlan(
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ conversation_id: conversationId, action }),
+      body: JSON.stringify({ conversation_id: conversationId, action, ...(answer !== undefined ? { answer } : {}) }),
       signal,
     });
   } catch (cause) {

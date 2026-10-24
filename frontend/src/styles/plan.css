@@ -888,3 +888,21 @@ body { font-variant-numeric: tabular-nums; }
 }
 
 .condition-pill-pending:not(:focus-visible) { outline: 1.5px solid var(--primary); outline-offset: 1px; }
+
+/* Dialogue options use the same surfaces and ink in light and dark mode. */
+.experience-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.experience-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0;
+  min-height: 44px; padding: 12px; border: 1px solid var(--border);
+  border-radius: 16px; background: var(--card); color: var(--foreground); text-align: left;
+}
+.experience-image { flex: 0 0 72px; width: 72px; }
+.experience-image img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
+.experience-image > span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.experience-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.experience-copy > strong { font-weight: 700; }
+.experience-copy > span { font-size: 14px; }
+.experience-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.experience-pill { align-self: flex-start; max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: anywhere; background: transparent; }
+.experience-card:focus-visible, .experience-pill:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.experience-card:disabled { opacity: .6; }
