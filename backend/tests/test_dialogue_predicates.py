@@ -161,3 +161,32 @@ def test_unknown_predicate_reason():
 def test_review_curly_quotes(text, lang):
     """対話試験 2026-10-19：対のある引用だけを言語判定から除く。"""
     assert answer_language(text) == lang
+
+
+# 計画30：体験・関心の札の述語と、段を期待していない手の「おまかせ」
+def _options_plan():
+    return {'status': 'need_experience', 'plan_state': {'pinned': {}},
+            'question': {'kind': 'experience', 'key': 'experience', 'text': 'どれが気になりますか？', 'options': [
+                {'label': '元滝伏流水 散策', 'action': {'kind': 'set_condition', 'key': 'focus', 'value': 'ACT-0601'}},
+                {'label': '水の旅', 'action': {'kind': 'set_condition', 'key': 'interest', 'value': 'water'}},
+                {'label': 'おまかせで組む', 'action': {'kind': 'chip', 'chip_id': 'omakase'}}]}}
+
+
+def test_option_refs_and_predicates():
+    from eval.dialogue_runner import needs_auto_omakase, option_placeholders
+    p = _options_plan()
+    assert resolve_refs('$option.0', p) == 'ACT-0601'
+    assert resolve_refs('$option.1', p) == 'water'
+    assert resolve_refs('$option.2', p) == 'omakase'
+    rec = {'plan': p, 'prev_plan': p}
+    assert check('plan.question_kind', 'experience', rec)
+    assert check('plan.options_min', 3, rec) and not check('plan.options_min', 4, rec)
+    pinned = {'plan': {'plan_state': {'pinned': {'morning': 'ACT-0601'}}}, 'prev_plan': p}
+    assert check('plan.pinned_any', '$option.0', pinned)
+    assert not check('plan.pinned_any', 'ACT-9999', pinned)
+    assert check('plan.question_kind', 'condition', {'plan': {'question': {'key': 'party'}}})
+    assert option_placeholders('{option.0}がいいです', p) == '元滝伏流水 散策がいいです'
+    assert needs_auto_omakase({'expect': {'plan.status': 'ok'}}, {'status': 200, 'plan': p})
+    assert not needs_auto_omakase({'expect': {'plan.status': 'need_experience'}}, {'status': 200, 'plan': p})
+    assert not needs_auto_omakase({'expect': {}, 'keep_options': True}, {'status': 200, 'plan': p})
+    assert not needs_auto_omakase({'expect': {}}, {'status': 200, 'plan': {'status': 'ok'}})

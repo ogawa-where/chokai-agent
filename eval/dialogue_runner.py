@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import re
 import json
 import os
 import sys
@@ -101,6 +102,21 @@ def resolve_placeholders(obj, today):
     return obj
 
 
+def needs_auto_omakase(turn, record):
+    """計画30：段（need_experience）が出たが、手の期待が段を見ていない。"""
+    plan = record.get('plan') or {}
+    expect = turn.get('expect', {})
+    return (record.get('status') == 200 and plan.get('status') == 'need_experience'
+            and expect.get('plan.status') != 'need_experience' and not turn.get('keep_options'))
+
+
+def option_placeholders(text, plan):
+    """台本の発話の `{option.N}` を、表示中の札の N 番目の文字に置き換える（計画30）。"""
+    def label(match):
+        return ((plan or {}).get('question') or {})['options'][int(match[1])]['label']
+    return re.sub(r'\{option\.(\d+)\}', label, text)
+
+
 async def run_case(client, repos, case, run, timeout=120):
     """§5.4: 新規ユーザーで、一度に一つのケースだけを流す。"""
     client.cookies.clear()
@@ -169,14 +185,27 @@ async def run_case(client, repos, case, run, timeout=120):
                         if op == 'new_conversation':
                             prev_ref = None
             elif 'say' in turn:
+                say = option_placeholders(turn['say'], previous)
                 response, events = await asyncio.wait_for(
-                    stream_chat(client, {'message': turn['say'], 'conversation_id': conversation_id}), timeout)
+                    stream_chat(client, {'message': say, 'conversation_id': conversation_id}), timeout)
                 conversation_id = int(response.headers.get('X-Conversation-Id', conversation_id or 0)) or None
                 record = normalize(response.status_code, events, previous)
+                if needs_auto_omakase(turn, record):
+                    # 計画30：体験を選ぶ段を期待していない手は「おまかせ」を押して続ける（利用者が選んだのと同じ）。
+                    # 手の plan.* の期待はそのあとのプランで照合する。本文（answer.*）は段の文のまま
+                    option = next(o for o in record['plan']['question']['options']
+                                  if o['action'].get('chip_id') == 'omakase')
+                    tapped = await asyncio.wait_for(client.post('/plan', json={
+                        'conversation_id': conversation_id, 'action': option['action'], 'answer': option['label']}), timeout)
+                    tapped.raise_for_status()
+                    body = tapped.json()
+                    record.update(plan=body['plan'], snapshot_id=body.get('snapshot_id'), auto_omakase=True)
             else:
                 action = resolve_refs(turn['act'], previous, prev_ref, today=today, activity_tags=activity_tags)
                 if isinstance(turn['act'].get('activity_id'), str) and turn['act']['activity_id'].startswith('$'):
                     prev_ref = action['activity_id']
+                if isinstance(turn['act'].get('value'), str) and turn['act']['value'].startswith('$option.'):
+                    prev_ref = action['value']
                 response = await asyncio.wait_for(
                     client.post('/plan', json={'conversation_id': conversation_id, 'action': action}), timeout)
                 record = normalize(response.status_code, [], previous, response.json() if response.is_success else None)
