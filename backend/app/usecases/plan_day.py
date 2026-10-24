@@ -1142,6 +1142,10 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                      and _looks_like_time_proposal(turn.user_text, sun_times(prev.conditions.visit_date.value or now.date())))
     # 最初のプランの発話（「明日、夫婦で、from 10 am」）も、LLM が start_text を入れなければ発話の時刻の語句を読む
     # （実機 2026-10-21：「from 10 am」が落ちて聞き返しになった）。数え名詞（3人・2時間）は parse_time_text が時刻にしない
+    if bare_recommendation(turn.user_text) and (args.interest_changes or args.avoid):
+        # 「おすすめは？」には関心の手がかりが無い。LLM の推した関心（実機：湿原を「おすすめは」から）は捨て、段で聞く（計画30）
+        turn.dropped += [f"interest:{c.tag}:bare_recommendation" for c in args.interest_changes]
+        args = args.model_copy(update={"interest_changes": [], "avoid": []})
     applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
                          date_from_text=turn.plan_payload is None or asking,
                          time_from_text=asking or time_proposal or turn.plan_payload is None, lang=lang,
@@ -1153,12 +1157,18 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     if applied.dropped:
         logger.debug("plan_day: 照合で捨てた項目 %s", applied.dropped)
 
-    added_tags = [tag for tag, i in applied.state.interests.items()
-                  if i.mean > prev.interests.get(tag, Interest()).mean or i.n > prev.interests.get(tag, Interest()).n]
     normalized = unicodedata.normalize("NFKC", turn.user_text).casefold()
+    masked = mask_place_names(normalized)
+    # 発話に関心の語がある関心だけを「この発話で言った体験」と数える（LLM が「おすすめ」から滝を推した回を除く。計画30 の実機）
+    added_tags = [tag for tag, i in applied.state.interests.items()
+                  if (i.mean > prev.interests.get(tag, Interest()).mean or i.n > prev.interests.get(tag, Interest()).n)
+                  and re.search(_INTEREST_WORDS[tag][0] + "|" + _en_word(_INTEREST_WORDS[tag][1]), masked, re.I)]
+
     def mentioned(act):
         titles, sites = _mention_terms(act, data)
-        return any(term.casefold() in normalized for term in titles | sites)
+        # 体験名の切れ端（「から鳥海山」）や地名だけの語は体験の名指しに数えない
+        terms = [term for term in titles | sites if len(mask_place_names(term.casefold()).strip(" ・から")) >= 2]
+        return any(term.casefold() in normalized for term in terms)
 
     if shown is not None and shown.status == "need_experience":
         choice = next((data.activities[o.activity_id] for o in shown.question.options
@@ -1760,8 +1770,14 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
         if first_ok:
             choices = {h.target for h in p.plan_state.history if h.kind == "choose"}
             focused = next((s for s in p.slots if s.activity_id in choices and s.reason and s.reason.code == "pinned"), None)
-            interested = next((s for s in p.slots if s.reason and s.reason.code in ("interest", "interest_inferred") and s.reason.clauses), None)
-            if focused:
+            reasoned = [s for s in p.slots if s.reason and s.reason.code in ("interest", "interest_inferred") and s.reason.clauses]
+            # 主タグが好みに合う体験を先に（「おいしいもの」で副タグだけ食のサケの遡上を挙げない）
+            interested = next((s for s in reasoned if s.activity_id in data.activities and s.reason.fits
+                               and data.activities[s.activity_id].primary_tag == s.reason.fits[0].key),
+                              reasoned[0] if reasoned else None)
+            if any(n.endswith(tr("note.focus_unavailable", lang, title="")[-8:]) for n in p.notes):
+                pass  # 選んだ体験が置けなかった日は「中心」を言わない（置けなかった 1 文が出る）
+            elif focused:
                 out.append(tr("answer.why_focus", lang, title=focused.title))
             elif interested:
                 out.append(tr("answer.why_interest", lang, title=interested.title, clause=interested.reason.clauses[0]))

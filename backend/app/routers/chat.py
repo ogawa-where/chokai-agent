@@ -91,11 +91,15 @@ class _TurnRecord:
 
 
 async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
-                      ask_only: bool = False) -> AsyncIterator[str]:
+                      ask_only: bool = False, user_text: str = "") -> AsyncIterator[str]:
     record = _TurnRecord()
     # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま（設計書 §7）
     stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state,
-                              plan_payload=prep.plan_payload, plan_turn=PlanTurn(lang=prep.lang, ask_only=ask_only, offer_options=get_settings().experience_options))
+                              plan_payload=prep.plan_payload, plan_turn=PlanTurn(
+                                  lang=prep.lang, ask_only=ask_only, offer_options=get_settings().experience_options,
+                                  # 根拠の照合は今の発話だけに当てる（直前の plan_note と同じ役割の行が合わさると、
+                                  # 「（◯◯を選びました）」から関心や地域を拾った。計画30 の実機）
+                                  user_text=user_text))
     try:
         yield format_sse({"event": "turn", "data": {"user_message_id": prep.user_message_id}})
         async with aclosing(stream):
@@ -170,7 +174,7 @@ async def chat(payload: ChatRequest,
         prep = await conversations.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow(),
                                                 client_turn_id=payload.client_turn_id)
         response = _ChatResponse(
-            _sse_stream(repos, prep, settings, ask_only=payload.ask_only), lease=lease,
+            _sse_stream(repos, prep, settings, ask_only=payload.ask_only, user_text=payload.message), lease=lease,
             media_type="text/event-stream",
             headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},
         )

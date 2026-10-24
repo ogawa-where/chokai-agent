@@ -398,3 +398,30 @@ def test_area_only_request_offers_local_options():
     assert p.status == 'need_experience' and p.question.kind == 'experience'
     assert all(D.site_of(D.activities[o.activity_id]).area == 'kisakata_nakajimadai'
                for o in p.question.options if o.activity_id)
+
+
+# 実機の確認（2026-10-24）で直したこと
+def test_water_is_not_reported_out_of_season_when_several_remain():
+    d = decision(liked('water', 'onsen'))
+    assert d.kind == 'options' and d.season_out == []
+
+
+@pytest.mark.parametrize('text', ['明日、10時から鳥海山に行きたい', 'おすすめは？'])
+def test_title_fragments_and_inferred_tags_do_not_skip_step(text):
+    st = liked('water')
+    turn = PlanTurn(plan_state=st, user_text=text, now=NOW, weather=fair(DAY), offer_options=True)
+    # LLM が発話に語の無い関心（「おすすめ」→滝）を入れても、段は飛ばさない
+    args = PlanDayArgs.model_validate({'interest_changes': [
+        {'tag': 'water', 'direction': 'like', 'strength': 'weak', 'evidence': text[:4]}]})
+    p = asyncio.run(run_plan_day(args, turn))
+    assert p.status == 'need_experience'
+
+
+def test_bare_recommendation_drops_llm_interest_guesses():
+    st = liked('water')
+    turn = PlanTurn(plan_state=st, user_text='おすすめは？', now=NOW, weather=fair(DAY), offer_options=True)
+    args = PlanDayArgs.model_validate({'interest_changes': [
+        {'tag': 'wetland_forest', 'direction': 'like', 'strength': 'weak', 'evidence': 'おすすめは'}]})
+    p = asyncio.run(run_plan_day(args, turn))
+    assert p.status == 'need_experience' and 'wetland_forest' not in p.plan_state.interests
+    assert 'interest:wetland_forest:bare_recommendation' in turn.dropped

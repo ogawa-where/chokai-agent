@@ -58,8 +58,11 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     candidates.sort(key=lambda c: (-c[0], c[1].act.id))
     liked = sorted((tag for tag, i in state.interests.items() if i.mean >= assemble.LIKED_MIN and not i.avoid),
                    key=lambda tag: (-state.interests[tag].mean, tag))
+    # 季節外：その関心が主タグの体験が期間外で2件以上外れ、組める体験（主・副タグ）が1件以下（実機：滝が5件組めるのに
+    # 「多くが季節外」と出た。2026-10-24）
     counts = Counter(c[1].act.primary_tag for c in candidates)
-    season = [tag for tag in liked if blocked[tag] > counts[tag]]
+    usable = Counter(tag for c in candidates for tag in {c[1].act.primary_tag, c[1].act.secondary_tag} if tag)
+    season = [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1]
     result = ExperienceDecision('none', liked=liked, season_out=season)
     if len(candidates) < 2:
         return result
