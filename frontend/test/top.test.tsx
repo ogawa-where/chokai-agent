@@ -40,7 +40,7 @@ describe("TopScreen", () => {
       expect(images[0]).toHaveAttribute("srcset", "/images/top/hero-watercolor-800.webp 800w, /images/top/hero-watercolor-1600.webp 1600w");
       expect(images[0]).toHaveAttribute("width", "1600");
       expect(images[0]).toHaveAttribute("height", "2133");
-      expect(screen.getByText(lang === "ja" ? "イラスト（AI生成）" : "Illustration (AI-generated)")).toHaveClass("top-caption");
+      expect(screen.queryByText(/AI生成|AI-generated/)).not.toBeInTheDocument();
       expect(screen.queryAllByRole("link")).toHaveLength(0);
       expect(container.querySelector(".top-credit")).toBeNull();
       expect(container).not.toHaveTextContent("CC BY");
