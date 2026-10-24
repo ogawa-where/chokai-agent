@@ -27,7 +27,7 @@ export function ConditionForm({
   plan: PlanPayload;
   disabled: boolean;
   onClose?: () => void;
-  onAction: (action: PlanAction) => void;
+  onAction: (action: PlanAction, answer?: string) => void;
 }) {
   const { t, lang } = useLang();
   const c = plan.plan_state.conditions;
@@ -146,7 +146,19 @@ export function ConditionForm({
       }
       action = { kind: "set_conditions", items };
     }
-    onAction(action);
+    let answer: string | undefined;
+    if (kind === "date") {
+      const date = new Date(`${values.visit_date}T12:00:00`);
+      answer = lang === "en"
+        ? date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
+        : `${date.getMonth() + 1}月${date.getDate()}日（${["日", "月", "火", "水", "木", "金", "土"][date.getDay()]}）`;
+    } else if (kind === "time") {
+      const clock = (value: Value) => `${String(Math.floor(Number(value) / 60)).padStart(2, "0")}:${String(Number(value) % 60).padStart(2, "0")}`;
+      answer = values.start_time === "now" ? t("conditions.now") : clock(values.start_time);
+      if (typeof values.end_time === "number") answer += `〜${clock(values.end_time)}`;
+    }
+    if (answer === undefined) onAction(action);
+    else onAction(action, answer);
     onClose();
   };
   return (

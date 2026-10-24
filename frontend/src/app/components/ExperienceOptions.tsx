@@ -1,0 +1,35 @@
+import { useLang } from "../lib/i18n";
+import { activityImage, useImageManifest } from "../lib/images";
+import type { PlanAction, Question } from "../lib/plan";
+
+export function ExperienceOptions({ question, disabled, onAction }: {
+  question: Question;
+  disabled: boolean;
+  onAction: (action: PlanAction, answer: string) => void;
+}) {
+  const { t } = useLang();
+  useImageManifest();
+  const experience = question.kind === "experience";
+  return <div className="forest-answer py-3" data-testid="experience-options">
+    <div role="group" aria-label={question.text || t(experience ? "experience.options" : "interest.options")} className={experience ? "experience-list" : "flex flex-wrap gap-2"}>
+      {question.options.map((option, index) => {
+        const omakase = option.action.kind === "chip" && option.action.chip_id === "omakase";
+        const image = experience && !omakase ? activityImage(option.activity_id) : null;
+        return <button key={index} type="button" disabled={disabled}
+          className={experience && !omakase ? "experience-card" : "plan-chip question-option experience-pill"}
+          onClick={() => onAction(option.action, option.label)}>
+          {image && <span className="experience-image">
+            <img src={image.url} alt="" loading="lazy" />
+            <span className="text-muted-foreground">{t("image.ai_generated")}</span>
+          </span>}
+          {experience && !omakase ? <span className="experience-copy">
+            <strong>{option.label}</strong>
+            {option.detail && <span className="experience-detail text-muted-foreground" title={option.detail}>{option.detail}</span>}
+            {(option.area || option.duration) && <span className="text-muted-foreground">{[option.area, option.duration].filter(Boolean).join("・")}</span>}
+          </span> : option.label}
+        </button>;
+      })}
+    </div>
+    {question.free_text && <p className="mt-2 text-sm text-muted-foreground">{t("chat.free_answer")}</p>}
+  </div>;
+}
