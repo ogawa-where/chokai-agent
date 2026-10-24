@@ -90,6 +90,7 @@ from app.usecases.answer_check import (
     tidy,
 )
 from app.usecases import plan_day as plan_day_module
+from app.usecases.answer_display import clean_english_answer
 from app.usecases.caveats import render_caveats, required_caveats
 from app.usecases.contact_check import fix_contacts
 from app.usecases.i18n import t
@@ -1529,6 +1530,13 @@ async def stream_chat_turn(
         else:
             answer.append(tail)
             yield _event("token", TokenEvent(text=tail))
+    # Grounding/repairs above must see the original Japanese names. This final
+    # replacement also reaches the router's saved message and plan narration.
+    current = final[0] if final is not None else "".join(answer)
+    cleaned = clean_english_answer(current)
+    if cleaned != current:
+        final = (cleaned, list(dict.fromkeys(
+            (final[1] if final is not None else []) + ["language_cleanup"])))
     if final is not None:
         answer = [final[0]]
         yield _event("answer_replace", AnswerReplaceEvent(text=final[0], reasons=final[1]))
