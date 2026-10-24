@@ -1,6 +1,6 @@
 // 設計書 2026-10-20 計画11：シートの Tab は見えている操作だけを巡る。
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BottomSheet } from "../src/app/components/BottomSheet";
 import { LangProvider } from "../src/app/lib/i18n";
 
@@ -31,4 +31,21 @@ it("閉じた折りたたみの中（入れ子の summary・リンク）と hidd
   outer.focus();
   fireEvent.keyDown(document, { key: "Tab" });
   expect(document.activeElement).toBe(first);
+});
+
+describe("BottomSheet focus does not scroll the conversation behind it", () => {
+  it("focuses the sheet and returns focus with preventScroll", () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    focus.mockClear();
+    const { rerender } = render(<LangProvider initial="ja"><BottomSheet open title="時間を選ぶ" onClose={() => {}}><p>x</p></BottomSheet></LangProvider>);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockClear();
+    rerender(<LangProvider initial="ja"><BottomSheet open={false} title="時間を選ぶ" onClose={() => {}}><p>x</p></BottomSheet></LangProvider>);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(focus.mock.instances.at(-1)).toBe(opener);
+    opener.remove();
+  });
 });

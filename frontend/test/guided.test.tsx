@@ -117,7 +117,8 @@ it("question selections post the exact supplied action and show the next questio
   await screen.findByText("山歩きは？");
   expect(postPlan).toHaveBeenCalledWith(8, question.options[0].action);
   expect(screen.getAllByTestId("chat-question")).toHaveLength(1);
-  expect(screen.getByTestId("chat-plan-note")).toHaveTextContent("車なしにしました");
+  expect(screen.getByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
+    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
 });
 
 it.each([false, true])("reconciles server history after unsuccessful cancellation (transport failure=%s)", async (fails) => {

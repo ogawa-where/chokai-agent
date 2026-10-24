@@ -89,10 +89,10 @@ export interface ChatMessage {
   failed?: boolean;
   /**
    * /plan の操作の「（プランを更新しました：…）」の1行（role は user・meta.kind plan_note）。
-   * 画面では吹き出しにせず淡い注記として出す。会話への保存はサーバが行う（§7.2）。
+   * 画面には表示せず、プランを移動するアンカーとして保持する。会話への保存はサーバが行う（§7.2）。
    */
   note?: boolean;
-  /** このターンで plan イベントを受け取った（要約カード・チップをこの後ろに出す）。 */
+  /** このターンで plan イベントを受け取った（聞き返しの表示判定に使う）。 */
   hasPlan?: boolean;
   /** サーバが answer_replace で本文を直した（トレースに記録）。 */
 }
@@ -212,6 +212,7 @@ export function ChatScreen({
   const [viewportEpoch, setViewportEpoch] = useState(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const latestUserRef = useRef<HTMLDivElement>(null);
+  const planBlockRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const composerBarRef = useRef<HTMLDivElement>(null);
@@ -652,11 +653,11 @@ export function ChatScreen({
   };
 
   // --- プランの操作（/plan。LLM を通さない） ---------------------------------
-  // 変化の1行はサーバが会話に保存する（plan_note）。ここは同じ文面を画面に出すだけ。
+  // 変化の1行はサーバが会話に保存する（plan_note）。ここでは非表示のアンカーとして保持する。
   const appendPlanNote = (changeNote: string) => {
     const text = planUpdateNote(changeNote);
     if (text === null) return; // 変化の文が空ならサーバも保存しない
-    revealNoteRef.current = true;
+    revealPlanRef.current = true;
     setMessages((m) => [...m, { role: "user", text, note: true }]);
   };
   // 組み直しは普段 0.2 秒ほどで終わる（実機 2026-10-20）。すぐ出すと一瞬のちらつきになるので、
@@ -686,19 +687,23 @@ export function ChatScreen({
     const id = window.setTimeout(hide, remaining);
     return () => window.clearTimeout(id);
   }, [planner.busy]);
-  // 更新の行が固定ヘッダーの下や画面の外に出ないように、足した直後だけ最小限だけ送る
-  // （見えていれば動かさない。実機の確認 2026-10-20）。
-  const revealNoteRef = useRef(false);
+  // 最新メッセージの後ろへ移動したプランの先頭をヘッダー下へ表示する。
+  const revealPlanRef = useRef(false);
   useEffect(() => {
-    if (!revealNoteRef.current) return;
-    revealNoteRef.current = false;
-    const notes = scrollContainerRef.current?.querySelectorAll<HTMLElement>(
-      '[data-testid="chat-plan-note"]',
-    );
-    notes?.[notes.length - 1]?.scrollIntoView({
-      behavior: resolveScrollBehavior(prefersReducedMotion()),
-      block: "nearest",
-    });
+    if (!revealPlanRef.current) return;
+    revealPlanRef.current = false;
+    const block = planBlockRef.current;
+    const box = scrollContainerRef.current;
+    if (!block || !box) return;
+    // 上へは戻さない：プランの先頭が画面の下に隠れているときだけ、先頭が見えるところまで下へ送る。
+    const top = block.getBoundingClientRect().top;
+    const visibleBottom = box.getBoundingClientRect().bottom - composerInset - 56;
+    if (top > visibleBottom - 48) {
+      block.scrollIntoView({
+        behavior: resolveScrollBehavior(prefersReducedMotion()),
+        block: "start",
+      });
+    }
   }, [messages]);
 
   const handlePlanAction = useCallback(
@@ -835,12 +840,8 @@ export function ChatScreen({
       }
     : null;
   const showPanel = wide && panelOpen && planReady && planControls !== null;
-  // 要約カード・チップは、プランに関わった最後のメッセージ（plan を受けた応答か
-  // /plan の1行）の直後に1つだけ出す。
-  let planAnchor = -1;
-  messages.forEach((m, i) => {
-    if (m.hasPlan || m.note) planAnchor = i;
-  });
+  // 最後にプランを更新したターン。聞き返しの表示判定に使う。
+  const planAnchor = messages.reduce((last, m, i) => m.hasPlan || m.note ? i : last, -1);
   // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは、
   // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
   // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
@@ -1020,7 +1021,12 @@ export function ChatScreen({
 
   const planBlock =
     plan && planControls ? (
-      <div className="flex flex-col gap-3" data-testid="chat-plan-block">
+      <div
+        ref={planBlockRef}
+        className="flex flex-col gap-3"
+        data-testid="chat-plan-block"
+        style={{ scrollMarginTop: `${TOP_OFFSET}px`, scrollMarginBottom: `${composerInset + 56}px` }}
+      >
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
         <ConditionChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
@@ -1212,20 +1218,8 @@ export function ChatScreen({
                         <ToolTrace entries={m.toolTrace!} collapsed />
                       )}
                       {i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
-                        // /plan の操作の記録。発話ではないので吹き出しにしない。
-                        <p
-                          data-testid="chat-plan-note"
-                          className="text-left text-muted-foreground"
-                          style={{
-                            fontSize: "14px",
-                            lineHeight: 1.6,
-                            // 上は固定ヘッダー、下は重なる入力欄と「↓」のボタン（入力欄の上 48px・高さ 40px）のぶん手前で止める。
-                            scrollMarginTop: `${TOP_OFFSET}px`,
-                            scrollMarginBottom: `${composerInset + 56}px`,
-                          }}
-                        >
-                          {m.text.replace(/^[（(]|[）)]$/g, "")}
-                        </p>
+                        // 記録は state に残し、レイアウト上の余白も作らない。
+                        <div data-testid="chat-plan-anchor" aria-hidden="true" hidden style={{ height: 0 }} />
                       ) : (
                         <div
                           ref={m.role === "user" ? latestUserRef : undefined}
@@ -1257,6 +1251,8 @@ export function ChatScreen({
                           {t("chat.budget")}
                         </p>
                       )}
+                      {/* プランは、プランに関わった最後のメッセージ（plan を受けた応答か、見えない /plan の印）の直後に1つだけ。
+                          質問だけのやり取りではプランは動かず、会話は下へ続く。/plan の操作では印が最下部に足されるのでプランも最下部へ。 */}
                       {i === planAnchor && !(pending && planThisTurn) && planBlock}
                     </div>
                   ))}
