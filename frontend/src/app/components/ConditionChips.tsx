@@ -1,7 +1,7 @@
 // 条件は項目名と値の丸いチップで示す。
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLang } from "../lib/i18n";
-import type { PlanAction, PlanPayload } from "../lib/plan";
+import { INTEREST_TAGS, dateLabel, interestLabel, type PlanAction, type PlanPayload } from "../lib/plan";
 import { ConditionSheet, type ConditionKind } from "./ConditionSheet";
 
 // 最新の返答に条件と編集の入口を置く。
@@ -9,13 +9,40 @@ export function ConditionChips({
   plan,
   disabled,
   onAction,
+  resetKey,
 }: {
+  resetKey?: string;
   plan: PlanPayload;
   disabled: boolean;
   onAction: (action: PlanAction) => void;
 }) {
   const { t, lang } = useLang();
   const [open, setOpen] = useState<ConditionKind | null>(null);
+  type Item = { key: string; value: string | number | boolean };
+  const [draft, setDraft] = useState<Item[]>([]);
+  useEffect(() => { setDraft([]); setOpen(null); }, [plan, resetKey]);
+  const saveDraft = (action: PlanAction) => {
+    const items = action.kind === "set_condition" ? [{ key: action.key, value: action.value }]
+      : action.kind === "set_conditions" ? action.items : [];
+    const identity = (item: Item) => item.key === "interest" ? `interest:${String(item.value).split(":")[0]}` : item.key;
+    const editedKeys = open === "party" ? ["party_size", "youngest", "has_75plus", "wheelchair", "pets"] : open === "interest" ? ["interest"] : [];
+    setDraft(old => [...old.filter(i => !editedKeys.includes(i.key) && !items.some(next => identity(next) === identity(i))), ...items]);
+  };
+  const draftLabel = (item: Item): string => {
+    const v = item.value;
+    if (item.key === "visit_date") {
+      // 反映済みの表示（「10月26日（月）」／"Mon, Oct 26"）と同じ形にする
+      const [y, m, d] = String(v).split("-").map(Number);
+      const wd = Number.isFinite(y) ? "日月火水木金土"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] : undefined;
+      return dateLabel({ date: String(v), weekday_ja: wd }) ?? String(v);
+    }
+    if (item.key === "start_time" || item.key === "end_time") return typeof v === "number" ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}` : t("conditions.sunset");
+    if (item.key === "party_size") return t("conditions.people", { n: Number(v) });
+    if (item.key === "youngest") return t(`conditions.${v === "none" ? "adults" : v}` as Parameters<typeof t>[0]);
+    if (item.key === "has_car") return t(v ? "conditions.available" : "conditions.no_car");
+    if (item.key === "effort") return t(`conditions.${v}` as Parameters<typeof t>[0]);
+    return String(v);
+  };
   const close = useCallback(() => setOpen(null), []);
   const groups: { kind: ConditionKind; keys: string[] }[] = [
     { kind: "date", keys: ["visit_date"] },
@@ -40,7 +67,18 @@ export function ConditionChips({
       <p className="conditions-heading">{t("conditions.heading")}</p>
       <div role="group" aria-label={t("conditions.title")} className="condition-pills">
         {groups.map((group) => {
-          const assumptions = plan.assumptions.filter((a) => group.keys.includes(a.key));
+          const pending = draft.filter(i => group.keys.includes(i.key));
+          const assumptions = plan.assumptions.filter(a => group.keys.includes(a.key) && !pending.some(i => i.key === a.key));
+          assumptions.push(...pending.filter(i => i.key !== "interest").map(i => ({ key: i.key, label: "", value_label: draftLabel(i), inferred: false, options: [] })));
+          if (group.kind === "interest" && pending.length) {
+            assumptions.splice(0);
+            const selected = INTEREST_TAGS.filter(tag => {
+              const item = pending.find(i => String(i.value).split(":")[0] === tag.id);
+              const original = plan.plan_state.interests[tag.id];
+              return item ? !String(item.value).endsWith(":neutral") : original && original.mean > 0 && !original.avoid;
+            });
+            assumptions.push({ key: "interest", label: "", value_label: selected.map(tag => interestLabel(tag, lang)).join(lang === "en" ? ", " : "・"), inferred: false, options: [] });
+          }
           const flags = {
             has_75plus: "conditions.senior",
             wheelchair: "conditions.wheelchair",
@@ -49,7 +87,7 @@ export function ConditionChips({
           const flagLabels =
             group.kind === "party"
               ? (Object.keys(flags) as (keyof typeof flags)[])
-                  .filter((k) => plan.plan_state.conditions[k]?.value === true)
+                  .filter((k) => (draft.find(i => i.key === k)?.value ?? plan.plan_state.conditions[k]?.value) === true)
                   .map((k) => t(flags[k]))
               : [];
           const value = [
@@ -81,9 +119,9 @@ export function ConditionChips({
               key={group.kind}
               disabled={disabled}
               data-kind={group.kind}
-              aria-label={`${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}`}
+              aria-label={`${t(`conditions.${group.kind}`)}${value ? `：${value}` : ""}${pending.length ? t("conditions.pending_suffix") : ""}`}
               onClick={() => setOpen(group.kind)}
-              className={`condition-pill disabled:opacity-50 ${priority === group.kind ? "font-bold" : ""}`}
+              className={`condition-pill ${pending.length ? "condition-pill-pending" : ""} disabled:opacity-50 ${priority === group.kind ? "font-bold" : ""}`}
             >
               <span className="condition-pill-label">{label}</span>
               {displayValue && <span className="condition-pill-value">{displayValue}</span>}
@@ -92,13 +130,22 @@ export function ConditionChips({
         })}
       </div>
       <p className="conditions-hint">{t("conditions.hint")}</p>
+      <button type="button" data-testid="conditions-rebuild"
+        disabled={disabled || draft.length === 0}
+        className="min-h-11 rounded-full bg-primary p-3 font-bold text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+        onClick={() => {
+          const order = ["visit_date", "start_time", "end_time", "party_size", "youngest", "has_75plus", "wheelchair", "pets", "has_car", "effort", "interest"];
+          onAction({ kind: "set_conditions", items: [...draft].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)) });
+          setDraft([]);
+        }}>{t("conditions.rebuild")}</button>
       {open && (
         <ConditionSheet
           kind={open}
           plan={plan}
           disabled={disabled}
           onClose={close}
-          onAction={onAction}
+          pending={draft}
+          onAction={saveDraft}
         />
       )}
     </div>

@@ -579,7 +579,7 @@ describe("会話の画面とプラン", () => {
     );
     // 計画13：聞き返しには会話内にフォームを出す。
     fireEvent.click(screen.getByRole("button", { name: "明日（10/12）" }));  // サーバの候補の名前（計画13の直し：期間の候補を優先）
-    fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
@@ -610,7 +610,7 @@ describe("会話の画面とプラン", () => {
     const group = screen.getByRole("group", { name: "条件を選ぶ" });
     expect(within(group).getAllByRole("button")[0]).toHaveAttribute("data-kind", "time");
     fireEvent.click(within(screen.getByTestId("inline-answer")).getByRole("button", { name: "14:00" }));
-    fireEvent.click(screen.getByRole("button", { name: "これで組み直す" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "set_conditions", items: [{ key: "start_time", value: 840 }, { key: "end_time", value: "sunset" }],
     });
