@@ -842,3 +842,41 @@ body { font-variant-numeric: tabular-nums; }
 [data-testid="chat-user-menu-panel"] { box-shadow: var(--shadow-card); }
 .dark .forest-sheet { box-shadow: none; }
 @media (prefers-color-scheme: dark) { .forest-sheet { box-shadow: none; } }
+
+/* Public day-trip introduction, sharing the chat's palette and bubbles. */
+.top-screen { height: 100%; overflow-y: auto; color: var(--foreground); font-size: 16px; line-height: 1.75; }
+.top-column { max-width: 720px; margin-inline: auto; padding: 12px 24px 32px; }
+.top-header { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+.top-languages { display: flex; gap: 8px; }
+.top-screen button { min-height: 44px; min-width: 44px; cursor: pointer; border-radius: 9999px; }
+.top-screen button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.top-languages button { padding: 6px 14px; color: var(--muted-foreground); }
+.top-languages button[aria-pressed="true"] { background: var(--user-bubble); color: var(--foreground); font-weight: 700; }
+.top-hero { text-align: center; }
+.top-tree { display: flex; justify-content: center; margin-bottom: 16px; }
+.top-hero h1 { font-size: 26px; font-weight: 700; line-height: 1.5; text-wrap: balance; }
+.top-lead { margin-top: 24px; text-align: left; }
+.top-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.top-start { background: var(--primary); color: var(--primary-foreground); padding: 12px 24px; font-weight: 700; }
+.top-login { color: var(--primary); padding: 10px 12px; text-decoration: underline; text-underline-offset: 4px; }
+.top-example { margin-top: 40px; }
+.top-example h2 { font-size: 14px; font-weight: 500; color: var(--muted-foreground); margin-bottom: 16px; }
+.top-example .bubble-user { width: fit-content; max-width: 100%; margin-left: auto; word-break: auto-phrase; text-wrap: pretty; }
+.top-example .bubble-assistant, .top-lead { word-break: auto-phrase; text-wrap: pretty; }
+.top-example .bubble-assistant { margin-top: 20px; }
+.top-features { margin-top: 44px; }
+.top-features h2 { font-size: 20px; font-weight: 700; margin-bottom: 16px; }
+.top-features dl { display: flex; flex-direction: column; gap: 10px; }
+.top-features dl > div { background: var(--surface-soft); border-radius: 20px; padding: 18px 20px; }
+.top-features dt { font-weight: 700; margin-bottom: 4px; }
+.top-features dd { margin: 0; }
+.top-footer { margin-top: 32px; font-size: 14px; color: var(--muted-foreground); }
+.top-footer p + p { margin-top: 12px; }
+@media (min-width: 760px) {
+  .top-column { padding: 20px 24px 40px; }
+  .top-header { margin-bottom: 32px; }
+  .top-intro { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: center; }
+  .top-example { margin-top: 0; }
+  .top-features dl > div { display: grid; grid-template-columns: 160px 1fr; gap: 16px; }
+  .top-features dt { margin-bottom: 0; }
+}

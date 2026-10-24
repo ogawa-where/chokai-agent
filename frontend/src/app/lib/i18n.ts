@@ -26,6 +26,23 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "top.lead": { ja: "行きたい場所や、やってみたいことを話しかけるだけ。あなたの好みに合わせて、鳥海での一日をいっしょに考えます。", en: "Just tell me where you'd like to go or what you'd like to do. I'll plan a day in Chōkai around what you enjoy." },
+  "top.start": { ja: "はじめる", en: "Get started" },
+  "top.login": { ja: "登録済みの方はこちら", en: "Already registered? Sign in" },
+  "top.example": { ja: "たとえば、こんな相談から", en: "A conversation could start like this" },
+  "top.user": { ja: "明日、子どもと滝を見に行きたい", en: "I'd like to see a waterfall with my kids tomorrow" },
+  "top.assistant": { ja: "いいですね。元滝伏流水なら、森の中を短く歩いて湧き水の滝に出会えます。何時ごろ出発しますか？", en: "Lovely. At Mototaki, a short walk through the forest leads to a spring-fed fall. What time would you like to set off?" },
+  "top.features": { ja: "できること", en: "What you can do" },
+  "top.talk": { ja: "話して相談", en: "Talk it through" },
+  "top.talk_body": { ja: "会話で行き先や過ごし方を決められます", en: "Decide where to go and how to spend your time through conversation." },
+  "top.plan": { ja: "好みに合うプラン", en: "A plan for you" },
+  "top.plan_body": { ja: "関心や同行者に合わせて一日の行程を組みます", en: "Build a day trip around your interests and who you’re travelling with." },
+  "top.map": { ja: "地図とルート", en: "Maps and routes" },
+  "top.map_body": { ja: "行程を地図で確かめ、出発地からの道順を見られます", en: "Check your itinerary on a map and see directions from your starting point." },
+  "top.research": { ja: "会話とプランは研究のために保存します。氏名や連絡先は入力しません。", en: "Conversations and plans are saved for research. Do not enter your real name or contact details." },
+  "top.ja": { ja: "JA", en: "JA" },
+  "top.en": { ja: "EN", en: "EN" },
+
   "image.ai_generated": { ja: "イメージ（AI 生成）", en: "Illustrative image (AI-generated)" },
   // 設計書 2026-10-20 計画11：条件シートの日本語・英語。
   "conditions.adults": { ja: "大人だけ", en: "Adults only" },
