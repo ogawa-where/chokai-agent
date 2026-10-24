@@ -189,11 +189,11 @@ export function TopScreen({
         <ul className="top-credits">
           {Object.entries(topPhotos).map(([id, photo]) => (
             <li key={id}>
-              {t(photo.subject)} — {photo.author},{" "}
+              {t(photo.subject)} — {photo.author} ·{" "}
               <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer">
                 {photo.license}
               </a>
-              ,{" "}
+              {" · "}
               <a href={photo.commonsPage} target="_blank" rel="noopener noreferrer">
                 Wikimedia Commons
               </a>
