@@ -2,14 +2,13 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../src/app/App";
 import { TopScreen } from "../src/app/components/TopScreen";
-import { topAreas } from "../src/app/lib/topContent";
 import { DICTIONARY, LangProvider, type Lang } from "../src/app/lib/i18n";
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("TopScreen", () => {
   for (const lang of ["ja", "en"] as const) {
-    it(`renders the introduction, example and notes in ${lang}`, () => {
+    it(`renders the start screen and research note in ${lang}`, () => {
       render(
         <LangProvider initial={lang}>
           <TopScreen onRegister={vi.fn()} onLogin={vi.fn()} />
@@ -18,78 +17,53 @@ describe("TopScreen", () => {
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
         DICTIONARY["app.name"][lang],
       );
-      for (const key of [
-        "top.lead",
-        "top.user",
-        "top.assistant",
-        "top.talk_body",
-        "top.plan_body",
-        "top.map_body",
-        "top.research",
-        "chat.disclaimer",
-      ] as const) {
+      for (const key of ["top.lead", "top.research"] as const) {
         expect(screen.getByText(DICTIONARY[key][lang])).toBeVisible();
       }
-      expect(screen.getByText(DICTIONARY["top.user"][lang])).toHaveClass("bubble-user");
-      expect(screen.getByText(DICTIONARY["top.assistant"][lang])).toHaveClass(
-        "bubble-assistant",
-      );
       expect(document.title).toBe(DICTIONARY["app.name"][lang]);
     });
   }
 
   for (const lang of ["ja", "en"] as const) {
-    it(`renders accessible landscapes, areas, seasons and credits in ${lang}`, () => {
+    it(`renders the hero and its credit without removed section headings in ${lang}`, () => {
       const { container } = render(
         <LangProvider initial={lang}>
           <TopScreen onRegister={vi.fn()} onLogin={vi.fn()} />
         </LangProvider>,
       );
       const images = screen.getAllByRole("img");
-      expect(images).toHaveLength(6);
+      expect(images).toHaveLength(1);
+      expect(images[0]).toHaveAttribute("alt", DICTIONARY["top.hero_alt"][lang]);
       expect(images[0]).toHaveAttribute("fetchpriority", "high");
       expect(images[0]).not.toHaveAttribute("loading", "lazy");
-      expect(images[0]).toHaveAttribute("sizes", "100vw");
       expect(images[0]).toHaveAttribute("srcset", expect.stringContaining("800w"));
-      for (const [i, image] of images.entries()) {
-        expect(image.getAttribute("alt")?.trim()).toBeTruthy();
-        expect(Number(image.getAttribute("width"))).toBeGreaterThan(0);
-        expect(Number(image.getAttribute("height"))).toBeGreaterThan(0);
-        if (i > 0) expect(image).toHaveAttribute("loading", "lazy");
+      const links = within(container.querySelector("footer")!).getAllByRole("link");
+      expect(links).toHaveLength(2);
+      expect(links[0].getAttribute("href")).toMatch(/^https:\/\/creativecommons.org\//);
+      expect(links[1].getAttribute("href")).toMatch(
+        /^https:\/\/commons.wikimedia.org\/wiki\/File:/,
+      );
+      for (const link of links) {
+        expect(link).toHaveAttribute("target", "_blank");
+        expect(link).toHaveAttribute("rel", "noopener noreferrer");
       }
-      for (const area of topAreas) {
-        expect(
-          screen.getByRole("heading", { name: DICTIONARY[area.name][lang] }),
-        ).toBeVisible();
-        for (const act of DICTIONARY[area.acts][lang].split("|")) {
-          expect(screen.getAllByText(act).length).toBeGreaterThan(0);
-        }
-      }
-      for (const season of ["spring", "summer", "autumn", "winter"] as const) {
-        expect(
-          screen.getByText(DICTIONARY[`top.season_${season}_name`][lang]),
-        ).toBeVisible();
-        expect(screen.getByText(DICTIONARY[`top.season_${season}`][lang])).toBeVisible();
-      }
-      const scroller = screen
-        .getAllByRole("region", { name: DICTIONARY["top.areas"][lang] })
-        .find((element) => element.hasAttribute("tabindex"))!;
-      expect(scroller).toHaveAttribute("tabindex", "0");
-      const footer = container.querySelector("footer")!;
-      const credits = within(footer).getAllByRole("listitem");
-      expect(credits).toHaveLength(6);
-      for (const credit of credits) {
-        const links = within(credit).getAllByRole("link");
-        expect(links).toHaveLength(2);
-        expect(links[0].getAttribute("href")).toMatch(/^https:\/\/creativecommons.org\//);
-        expect(links[1].getAttribute("href")).toMatch(
-          /^https:\/\/commons.wikimedia.org\/wiki\/File:/,
-        );
-        for (const link of links) {
-          expect(link).toHaveAttribute("target", "_blank");
-          expect(link).toHaveAttribute("rel", "noopener noreferrer");
-        }
-      }
+      expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
+      expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+      for (const heading of [
+        "話しかけるだけで、一日の計画に",
+        "プランの例（時刻は目安）",
+        "鳥海のエリア",
+        "四季の鳥海",
+        "できること",
+        "鳥海での一日を、話しながら決めましょう",
+        "Just talk, and get a plan for the day",
+        "Example plan (times are approximate)",
+        "Areas around Chōkai",
+        "Chōkai through the seasons",
+        "What you can do",
+        "Let's plan your day in Chōkai together",
+      ])
+        expect(screen.queryByText(heading)).not.toBeInTheDocument();
       if (lang === "en") {
         expect(container.textContent!.replace(/らんで/g, "")).not.toMatch(
           /[\u3040-\u30ff\u3400-\u9fff]/u,
@@ -98,7 +72,7 @@ describe("TopScreen", () => {
     });
   }
 
-  it("uses the same registration and login actions in the hero and closing band", () => {
+  it("has one registration action and one login action", () => {
     const onRegister = vi.fn(),
       onLogin = vi.fn();
     render(
@@ -111,9 +85,9 @@ describe("TopScreen", () => {
       ["top.login", onLogin],
     ] as const) {
       const buttons = screen.getAllByRole("button", { name: DICTIONARY[key].ja });
-      expect(buttons).toHaveLength(2);
+      expect(buttons).toHaveLength(1);
       buttons.forEach((button) => fireEvent.click(button));
-      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenCalledTimes(1);
     }
   });
 
