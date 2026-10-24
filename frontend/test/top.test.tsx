@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../src/app/App";
 import { TopScreen } from "../src/app/components/TopScreen";
@@ -25,7 +25,7 @@ describe("TopScreen", () => {
   }
 
   for (const lang of ["ja", "en"] as const) {
-    it(`renders the hero and its credit without removed section headings in ${lang}`, () => {
+    it(`renders the AI illustration and caption without photo credits or removed section headings in ${lang}`, () => {
       const { container } = render(
         <LangProvider initial={lang}>
           <TopScreen onRegister={vi.fn()} onLogin={vi.fn()} />
@@ -36,17 +36,15 @@ describe("TopScreen", () => {
       expect(images[0]).toHaveAttribute("alt", DICTIONARY["top.hero_alt"][lang]);
       expect(images[0]).toHaveAttribute("fetchpriority", "high");
       expect(images[0]).not.toHaveAttribute("loading", "lazy");
-      expect(images[0]).toHaveAttribute("srcset", expect.stringContaining("800w"));
-      const links = within(container.querySelector("footer")!).getAllByRole("link");
-      expect(links).toHaveLength(2);
-      expect(links[0].getAttribute("href")).toMatch(/^https:\/\/creativecommons.org\//);
-      expect(links[1].getAttribute("href")).toMatch(
-        /^https:\/\/commons.wikimedia.org\/wiki\/File:/,
-      );
-      for (const link of links) {
-        expect(link).toHaveAttribute("target", "_blank");
-        expect(link).toHaveAttribute("rel", "noopener noreferrer");
-      }
+      expect(images[0]).toHaveAttribute("src", "/images/top/hero-watercolor-1600.webp");
+      expect(images[0]).toHaveAttribute("srcset", "/images/top/hero-watercolor-800.webp 800w, /images/top/hero-watercolor-1600.webp 1600w");
+      expect(images[0]).toHaveAttribute("width", "1600");
+      expect(images[0]).toHaveAttribute("height", "2133");
+      expect(screen.getByText(lang === "ja" ? "イラスト（AI生成）" : "Illustration (AI-generated)")).toHaveClass("top-caption");
+      expect(screen.queryAllByRole("link")).toHaveLength(0);
+      expect(container.querySelector(".top-credit")).toBeNull();
+      expect(container).not.toHaveTextContent("CC BY");
+      expect(container).not.toHaveTextContent("Commons");
       expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
       expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
       for (const heading of [

@@ -1,5 +1,5 @@
 import { useLang } from "../lib/i18n";
-import { topPhotos } from "../lib/topContent";
+import { topIllustration } from "../lib/topContent";
 import { BeechThinking } from "./BeechThinking";
 
 export function TopScreen({
@@ -17,11 +17,11 @@ export function TopScreen({
           <picture>
             <img
               className="top-background"
-              src={topPhotos.kisakata.src}
-              srcSet={topPhotos.kisakata.srcSet}
+              src={topIllustration.src}
+              srcSet={topIllustration.srcSet}
               sizes="100vw"
-              width={topPhotos.kisakata.width}
-              height={topPhotos.kisakata.height}
+              width={topIllustration.width}
+              height={topIllustration.height}
               fetchPriority="high"
               decoding="async"
               alt={t("top.hero_alt")}
@@ -62,24 +62,6 @@ export function TopScreen({
           </div>
           <footer className="top-footer">
             <p>{t("top.research")}</p>
-            <p className="top-credit">
-              {topPhotos.kisakata.author} ·{" "}
-              <a
-                href={topPhotos.kisakata.licenseUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {topPhotos.kisakata.license}
-              </a>
-              {" · "}
-              <a
-                href={topPhotos.kisakata.commonsPage}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Commons
-              </a>
-            </p>
           </footer>
         </div>
       </main>
