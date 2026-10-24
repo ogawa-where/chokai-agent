@@ -385,6 +385,14 @@
     letter-spacing: 0.04em;
   }
 
+  /* 字間は仮名のためのもの。英語の画面では欧文が間延びするので付けない。 */
+  html:lang(en) body,
+  html:lang(en) button,
+  html:lang(en) input,
+  html:lang(en) textarea {
+    letter-spacing: 0;
+  }
+
   /**
   * 見出しはゴシック。約物を詰め、字間は重ねて詰めない。
   */

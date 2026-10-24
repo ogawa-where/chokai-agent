@@ -465,11 +465,11 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     expect(await screen.findByRole("heading", { name: "Saved plans" })).toBeInTheDocument();
   });
 
-  it("App：ログイン前は navigator.language（en-US なら英語のログイン画面）", async () => {
+  it("App：ログイン前は navigator.language（en-US なら英語のトップ画面）", async () => {
     const spy = vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
     vi.stubGlobal("fetch", vi.fn(async () => json(401, { detail: "no" })));
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Chokai Quasi-National Park Guide AI" })).toBeInTheDocument();
     spy.mockRestore();
   });
 });

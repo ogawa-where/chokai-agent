@@ -240,7 +240,7 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
     expect(window.location.pathname).toBe("/");
   });
 
-  it("再試行でも 401 なら /login", async () => {
+  it("再試行でも 401 ならトップ画面", async () => {
     let meCalls = 0;
     vi.stubGlobal(
       "fetch",
@@ -256,8 +256,8 @@ describe("I2: /auth/me の通信断・5xx は未ログインと扱わない", ()
     );
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "もう一度試す" }));
-    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/login");
+    expect(await screen.findByTestId("top-screen")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
   });
 
   it("確認中はログイン画面を出さず「読み込み中…」", async () => {
@@ -322,12 +322,13 @@ describe("I3: リダイレクトと認証まわりの移動は履歴を積まな
     expect(screen.getByTestId("chat-layout")).toBeInTheDocument();
   });
 
-  it("未ログインで / を開く → replace で /login（戻るで / と /login を行き来しない）", async () => {
+  it("未ログインで / を開く → トップ画面、リダイレクトしない", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
     recordHistory();
     render(<App />);
-    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
-    expect(navs).toEqual(["replace:/login"]);
+    expect(await screen.findByTestId("top-screen")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
+    expect(navs).toEqual([]);
   });
 
   it("ログイン済みで /register を開く → replace で /（登録フォームは出さない）", async () => {
@@ -346,8 +347,8 @@ describe("I3: リダイレクトと認証まわりの移動は履歴を積まな
     expect(screen.queryByLabelText("登録した呼び名")).not.toBeInTheDocument();
   });
 
-  it("未ログインで /onboarding を開く → replace で /login", async () => {
-    for (const start of ["/onboarding"]) {
+  it("未ログインで保護されたパスを開く → replace で /login", async () => {
+    for (const start of ["/onboarding", "/my-plans", "/my-plans/12"]) {
       window.history.replaceState(null, "", start);
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
       recordHistory();

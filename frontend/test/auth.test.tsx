@@ -210,11 +210,11 @@ describe("LoginScreen", () => {
 });
 
 describe("App の入口", () => {
-  it("セッションが無ければログイン画面（/login）", async () => {
+  it("セッションが無ければトップ画面（/）", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "no" })));
     render(<App />);
-    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/login");
+    expect(await screen.findByTestId("top-screen")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
     expect(screen.queryByTestId("chat-layout")).not.toBeInTheDocument();
   });
 

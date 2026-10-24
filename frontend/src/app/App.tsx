@@ -10,7 +10,7 @@
 // 登録・ログイン（同 §3.1〜§3.3）。画面は /register・/login・
 // /onboarding（関心のチップ）・/（チャット、要ログイン）。
 // ルーターは入れず useRoute（pathname + pushState/replaceState + popstate）で切り替える。
-// 起動時に GET /auth/me で判定し、未ログイン（401）なら /login へ（/register はそのまま開ける）。
+// 起動時に GET /auth/me で判定。未ログインの / は TOP、保護されたパスは /login へ。
 // 通信断・5xx は未ログインと見なさず「接続できませんでした」と再試行を出す。電波の悪い
 // 場所で /login に落ちると、登録し直してしまう（最終レビュー I2）。
 // リダイレクトと認証まわりの移動は replace（戻るで登録フォームへ戻らない。最終レビュー I3）。
@@ -26,6 +26,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { ChatScreen } from "./components/ChatScreen";
+import { TopScreen } from "./components/TopScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { OnboardingScreen } from "./components/OnboardingScreen";
 import { RegisterScreen } from "./components/RegisterScreen";
@@ -82,10 +83,10 @@ function AppBody() {
     };
   }, [authAttempt, setLang]);
 
-  // 未ログインで /register 以外 → /login。ログイン済みで /login・/register → チャットへ。
+  // 未ログインで /・/register・/login 以外 → /login。ログイン済みで /login・/register → チャットへ。
   // どちらも replace（戻るで行き来しない）。
   useEffect(() => {
-    if (user === null && path !== "/register" && path !== "/login")
+    if (user === null && path !== "/" && path !== "/register" && path !== "/login")
       navigate("/login", { replace: true });
     else if (user && (path === "/login" || path === "/register"))
       navigate("/", { replace: true });
@@ -144,6 +145,8 @@ function AppBody() {
         {t("app.loading")}
       </div>
     );
+  } else if (path === "/" && !user) {
+    screen = <TopScreen onRegister={() => navigate("/register")} onLogin={() => navigate("/login")} />;
   } else if (path === "/register" && !user) {
     screen = (
       <RegisterScreen
