@@ -37,6 +37,11 @@ def resolve_refs(value, plan=None, prev=None, *, today=None, activity_tags=None)
         return (plan or {})['date_chips'][int(value.rsplit('.', 1)[1])]['id']
     if isinstance(value, str) and value.startswith('$date_id.'):
         return 'date:' + resolve_date(value[len('$date_id.'):], today)
+    if isinstance(value, str) and value.startswith('$option.'):
+        # 計画30：体験・関心の札の N 番目（action の value か chip_id）
+        option = ((plan or {}).get('question') or {})['options'][int(value.rsplit('.', 1)[1])]
+        action = option['action']
+        return action.get('value') if action.get('value') is not None else action.get('chip_id')
     if value == '$avoid_prev_tag':
         return 'avoid:' + (activity_tags or {})[resolve_refs('$prev', plan, prev)][0]
     if value == '$prev':
@@ -115,6 +120,12 @@ def check(name, expected, record, *, today=None, prev=None):
         return all(v in record.get('statuses', []) for v in _list(expected))
     if name == 'plan.pinned':
         return st.get('pinned', {}).get(expected['slot']) == expected['ref']
+    if name == 'plan.pinned_any':
+        return expected in st.get('pinned', {}).values()
+    if name == 'plan.question_kind':
+        return ((p.get('question') or {}).get('kind') or 'condition') == expected
+    if name == 'plan.options_min':
+        return len((p.get('question') or {}).get('options', [])) >= expected
     if name == 'plan.condition':
         return conditions.get(expected['key'], {}).get('value') == expected['value']
     if name in ('plan.party.party_size', 'plan.party.youngest', 'plan.party.has_75plus', 'plan.party.has_car', 'plan.party.pets', 'plan.party.wheelchair', 'plan.party.effort'):

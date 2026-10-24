@@ -5,7 +5,7 @@
 | ファイル | 中身 | 読む側 |
 | --- | --- | --- |
 | `l1_cases.jsonl` | L1 決定的（211件：apply_args 167・plan 30・chat_turn 14） | `backend/tests/test_dialogue_l1.py` |
-| `cases.jsonl` | L2 実 LLM（80件：ja 43・en 37、safety 8、llm_dependent 32） | `eval/dialogue_runner.py` |
+| `cases.jsonl` | L2 実 LLM（87件：ja 49・en 38、safety 8、llm_dependent 39。計画30 の段 `EXP` 7件を含む） | `eval/dialogue_runner.py` |
 | `predicates.py` | 述語の実装（runner と pytest で共有） | — |
 
 期待値は仕様（設計書・21編・設計書 2026-10-17／2026-10-18）から書いた。実装の出力を写していない。
@@ -133,6 +133,7 @@ plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, pl
 | `$date_chip.<i>` | 直前のプランの `date_chips[i].id` |
 | `$date_id.<rel>` | `"date:" + resolve_date(rel)`（例 `$date_id.next:sat`） |
 | `$avoid_prev_tag` | `"avoid:" + $prev の体験の主タグ`（runner の `activity_tags[$prev][0]`） |
+| `$option.<i>` | 直前のプランの札（`question.options[i]`）の action の `value`（無ければ `chip_id`）。`act` の `value` に書くと `$prev` にもなる（計画30） |
 
 **述語の追加**（設計書 §5.1 に無いもの。`predicates.check` に足す）
 
@@ -144,6 +145,14 @@ plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, pl
 | `plan.start`・`plan.end` の `null` | 条件の値が未設定（既存の実装でそのまま通る） |
 | `saved.count` | `list_saved` の本文の件数 |
 | `http.statuses_include` | `say_concurrent` の2本の状態にその値が全部ある |
+| `plan.question_kind` | `question.kind`（無ければ `condition`）がその値（計画30：`experience`・`interest`） |
+| `plan.options_min` | `question.options` の数（おまかせを含む）がその値以上 |
+| `plan.pinned_any` | 体験 id（参照可）が `plan_state.pinned` のどこかの枠にある |
+
+**体験を選ぶ段（計画30）**：会話の最初の広い相談には `need_experience`（体験・関心の札）が出る。手の期待が
+`plan.status: need_experience` でなく `keep_options` も無ければ、runner は「おまかせ」の札を押して（`POST /plan`、`answer` 付き）続け、
+その手の `plan.*` はそのあとのプランで照合する（利用者が「おまかせ」を選んだのと同じ）。`answer.*` は段の文のまま照合する。
+`say` の `{option.<i>}` は表示中の札の i 番目の文字に置き換える（文章で選ぶ台本）。段そのものは `L2-*-EXP-*` で見る。
 
 `plan.*` の述語は、その手で plan イベント（`/plan` なら応答）が無ければ直前のプランに当てる（runner の `normalize` の既存の動き）。
 
