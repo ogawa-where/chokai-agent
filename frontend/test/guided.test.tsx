@@ -21,15 +21,15 @@ it.each(["ja", "en"] as const)("%s: inline date/time and question send structure
   const box = screen.getByTestId("inline-answer");
   fireEvent.click(within(box).getByRole("button", { name: lang === "ja" ? "明日" : "Tomorrow" }));
   fireEvent.click(within(box).getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
-  expect(onAction).toHaveBeenLastCalledWith({ kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+  expect(onAction).toHaveBeenLastCalledWith({ kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }, expect.any(String));
   rerender(<InlineAnswer plan={{ ...OK, status: "need_time" }} disabled={false} onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "13:00" }));
   fireEvent.click(screen.getByRole("button", { name: "16:00" }));
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
-  expect(onAction).toHaveBeenLastCalledWith({ kind: "set_conditions", items: [{ key: "start_time", value: 780 }, { key: "end_time", value: 960 }] });
+  expect(onAction).toHaveBeenLastCalledWith({ kind: "set_conditions", items: [{ key: "start_time", value: 780 }, { key: "end_time", value: 960 }] }, "13:00〜16:00");
   rerender(<QuestionCard question={question} disabled={false} onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "車なし" }));
-  expect(onAction).toHaveBeenLastCalledWith(question.options[0].action);
+  expect(onAction).toHaveBeenLastCalledWith(question.options[0].action, "車なし");
   expect(screen.getByTestId("chat-question")).toHaveTextContent(lang === "ja" ? "文章で答えていただいてもかまいません" : "You can also just type your answer");
 });
 
@@ -115,9 +115,10 @@ it("question selections post the exact supplied action and show the next questio
   await waitFor(() => expect(within(screen.getByTestId("chat-question")).getByRole("button", { name: "車なし" })).toBeEnabled());
   fireEvent.click(within(screen.getByTestId("chat-question")).getByRole("button", { name: "車なし" }));
   await screen.findByText("山歩きは？");
-  expect(postPlan).toHaveBeenCalledWith(8, question.options[0].action);
+  expect(postPlan).toHaveBeenCalledWith(8, question.options[0].action, "車なし");
   expect(screen.getAllByTestId("chat-question")).toHaveLength(1);
-  expect(screen.getByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
+  expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("車なし");
+  expect(screen.queryByTestId("chat-plan-anchor")).toBeNull();
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
 });
 

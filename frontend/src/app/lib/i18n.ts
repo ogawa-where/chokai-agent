@@ -35,6 +35,9 @@ const DICT = {
   "top.ja": { ja: "JA", en: "JA" },
   "top.en": { ja: "EN", en: "EN" },
 
+  "experience.options": { ja: "体験の候補", en: "Experience options" },
+  "interest.options": { ja: "関心の候補", en: "Interest options" },
+  "trace.plan.need_experience": { ja: "どんな体験にするかを聞きました", en: "Asked what kind of experience you'd like" },
   "image.ai_generated": { ja: "イメージ（AI 生成）", en: "Illustrative image (AI-generated)" },
   // 設計書 2026-10-20 計画11：条件シートの日本語・英語。
   "conditions.adults": { ja: "大人だけ", en: "Adults only" },
