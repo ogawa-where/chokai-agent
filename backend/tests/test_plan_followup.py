@@ -129,32 +129,29 @@ def test_free_label(minutes, label):
 
 
 def test_short_single_item_slot_gets_free_note(data):
-    p = plan(state(DAY, effort="normal"), NOW, fair(DAY), data=data)
+    from dataclasses import replace
+    short=replace(data.activities["ACT-0214"], dmax=30, band=1)
+    p = plan(state(DAY, effort="normal"), NOW, fair(DAY), data=replace(data,activities={short.id:short}))
     marked = [s for s in p.slots if s.free_minutes]
     assert marked, "午前に短い体験1件の日（2026-10-16）で印が出ない"
     s = marked[0]
     assert s.slot in ("morning", "afternoon")
-    assert s.free_note == f"この枠は短めです（自由時間 {free_label(s.free_minutes)}）"
+    assert s.kind == "free" and s.free_note is None
     assert s.free_minutes >= 60
 
 
 def test_free_note_only_on_single_short_items(data):
-    """印は、午前・午後に体験1件だけで、所要の上限が枠の半分以下のときだけ。"""
-    for i in range(0, 60, 4):
-        d = TODAY + timedelta(days=i)
-        for eff in ("easy", "normal", "hard"):
-            p = plan(state(d, effort=eff), NOW, fair(d), data=data)
+    """Free time is a timed row, rather than a note on a short activity."""
+    from app.usecases.planning.dates import parse_hm
+    for i in range(0,60,4):
+        d=TODAY+timedelta(days=i)
+        for eff in ("easy","normal","hard"):
+            p=plan(state(d,effort=eff),NOW,fair(d),data=data)
             for s in p.slots:
-                if not s.free_minutes:
-                    continue
-                same = [x for x in p.slots if x.slot == s.slot and x.kind == "activity"]
-                assert s.slot != "lunch" and len(same) == 1 and s.span == 1
-                act = data.activities[s.activity_id]
-                h0, m0 = map(int, s.start.split(":"))
-                h1, m1 = map(int, s.end.split(":"))
-                length = (h1 * 60 + m1) - (h0 * 60 + m0)
-                if act.dmax:
-                    assert act.dmax * 2 <= length and s.free_minutes == length - act.dmax
+                assert s.free_note is None
+                if s.free_minutes:
+                    assert s.kind=="free" and s.activity_id is None and s.slot!="lunch"
+                    assert s.free_minutes==parse_hm(s.end)-parse_hm(s.start)>=60
 
 
 # --- 外した体験を戻す ------------------------------------------------------------

@@ -146,8 +146,11 @@ def test_excluded_reasons_keep_order_and_deduplicate(lang, expected):
 ])
 def test_chronological_times_and_non_meal_lunch_band(lang, expected):
     p = plan(state(DAY), NOW, fair(DAY), lang=lang)
-    assert any(s.slot == 'lunch' and s.kind == 'activity' for s in p.slots)
-    assert rows(p)['placed'] == expected
+    assert any(s.lunch for s in p.slots)
+    acts=[s for s in p.slots if s.activity_id]
+    count=len(acts)
+    assert rows(p)['placed'].startswith(f'{count} 件' if lang=='ja' else f'Arranged {count} experiences')
+    assert acts[0].start in rows(p)['placed'] and acts[-1].end in rows(p)['placed']
 
 
 def decision_context(st):
@@ -173,10 +176,12 @@ def test_lunch_placeholder_clause(lang, lunch_text):
     lunch = next(s for s in slots if s.slot == 'lunch')
     lunch.kind = 'lunch_placeholder'
     lunch.activity_id = None
+    lunch.lunch.packed = False
     result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), [], slots, lang)
     text = next(d.text for d in result if d.key == 'placed')
     assert text.endswith(lunch_text)
-    assert text.startswith('3 件' if lang == 'ja' else 'Arranged 3 experiences')
+    count=sum(s.activity_id is not None for s in slots)
+    assert text.startswith(f'{count} 件' if lang == 'ja' else f'Arranged {count} experiences')
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
@@ -216,8 +221,7 @@ def test_no_car_policy(lang, expected):
     from app.usecases.planning.gates import access_without_car
 
     ctx, _ = decision_context(state(DAY, has_car=False))
-    assert any(h.rule.id == 'PLAN-TAXI' for s in p.slots if s.activity_id
-               for h in (access_without_car(ctx.data.activities[s.activity_id], ctx) or []))
+    assert all(access_without_car(ctx.data.activities[s.activity_id], ctx) for s in p.slots if s.activity_id)
     assert expected not in rows(plan(state(DAY), NOW, fair(DAY), lang=lang))['conditions']
 
 

@@ -26,6 +26,8 @@ from app.schemas.plan import (
     Excluded,
     ExcludedReason,
     Link,
+    LunchInfo,
+    LunchOption,
     Notice,
     OptionItem,
     Point,
@@ -39,7 +41,6 @@ from app.schemas.plan import (
 from app.usecases.i18n import arg_text, msg_text, t, weather_text
 from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref
 from app.usecases.planning.context import (
-    BAND_DEFAULT_MINUTES,
     DAY_END_MAX,
     DAY_START,
     EFFORT_LABELS,
@@ -331,17 +332,38 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
     no = 0
     variety_used = False
     used_secondary: set[str] = set()  # 同行者・体力・交通の副句はプランで1回だけ
-    for it in sorted(plan.items, key=lambda x: (x.start, x.order)):
+    for it in sorted(plan.items, key=lambda x: (x.begin, x.start, x.order)):
         name = SLOT_NAMES[it.start]
         # 1枠に2件のときは、それぞれの時刻（1件目＝枠の開始〜所要、2件目＝その後〜枠の終わり）
         start = hm(it.begin if it.begin is not None else bounds[it.start])
         end = hm(it.end if it.end is not None else bounds[it.start + it.span])
         if it.act is None:
-            lunch = it.start == 1
+            lunch = it.kind == "lunch"
+            spot = it.spot
+            site = ctx.data.sites[spot.site_id] if spot else None
+            info = None
+            if lunch:
+                checks = [t(k, lang) for k in it.lunch_checks]
+                if it.packed:
+                    owner = next((x.act for x in plan.items if x.act and x.begin <= 720 and x.end >= 780), None)
+                    included = owner and any(w in str({k: owner.raw.get(k) for k in ("subcategory", "summary", "notes", "price")}) for w in ("昼食付", "昼食つき"))
+                    checks.append(t("lunch.included" if included else "lunch.packed", lang))
+                pos = ctx.day_shape.lunch_position or "between"
+                info = LunchInfo(spot_id=spot.id if spot else None, name=spot.name[lang] if spot else None,
+                    food=spot.food[lang] if spot else None, experience=spot.experience[lang] if spot else None,
+                    hours=" / ".join(r["open"]+"–"+r["close"] for r in (spot.hours or []) if not r.get("months") or ctx.day.month in r["months"]) or None if spot else None,
+                    checks=checks, packed=it.packed, position=pos,
+                    near_label=ctx.data.sites[ctx.day_shape.lunch_near].name if ctx.day_shape.lunch_near else None,
+                    options=[LunchOption(position=p, label=t("lunch.position."+p, lang),
+                             spot_name=s.name[lang] if s else None, selected=p == pos) for p, s in it.lunch_options.items()])
             slots.append(Slot(
-                slot=name, no=0, span=1, start=start, end=end,
-                kind="lunch_placeholder" if lunch else "free",
-                title=t("slot.lunch_title" if lunch else "slot.free_title", lang),
+                slot=name, no=sum(x.act is not None for x in plan.items)+1 if spot else 0, span=1, start=start, end=end, order_in_slot=it.order,
+                kind=("lunch" if spot else "lunch_placeholder") if lunch else "free",
+                title=spot.name[lang] if spot else t("slot.lunch_title" if lunch else "slot.free_title", lang),
+                lunch=info, travel_minutes=it.travel, travel_estimated=it.travel_est,
+                free_minutes=it.end-it.begin if not lunch else None,
+                point=Point(lat=site.lat, lon=site.lon, label=spot.name[lang]) if site else None,
+                maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon) if site else None,
             ))
             continue
         a = it.act
@@ -355,7 +377,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
             h.rule.id in ("PLAN-TAXI", "PLAN-ACCESS-DAYS") for h in it.access) else "ok"
         slots.append(Slot(
             slot=name, no=no, span=it.span, start=start, end=end, kind="activity", activity_id=a.id,
-            order_in_slot=it.order,
+            order_in_slot=it.order, travel_minutes=it.travel, travel_estimated=it.travel_est,
             title=a.title, duration_label=duration_label(a, lang),
             interest_label=_cap(tag_label(ctx.data, a.primary_tag, lang)),
             experience=ctx.data.experience_lines.get(a.id, {}).get(lang),
@@ -364,7 +386,6 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
             access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.name),
             maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=_source_links(a), tozan=_tozan(a, ctx, lang),
         ))
-    _mark_short_slots(plan.items, slots, bounds, lang)
     return slots
 
 
@@ -398,10 +419,6 @@ def theme(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Theme | No
         a=labels[0], b=labels[-1]))
 
 
-SHORT_SLOT_RATIO = 0.5  # ［仮説］所要の上限が枠の長さのこれ以下なら「短め」
-SHORT_SLOT_MIN_FREE = 60  # 自由時間がこれより短ければ出さない（今日の計画で枠が短いとき）
-
-
 def free_label(minutes: int, lang: str = "ja") -> str:
     """自由時間の目安（30分単位に丸める）。「約2時間」「約1時間半」「約30分」。"""
     q = max(1, round(minutes / 30))
@@ -409,27 +426,6 @@ def free_label(minutes: int, lang: str = "ja") -> str:
     if h == 0:
         return t("free.half_hour", lang)
     return t("free.hours_half" if half else "free.hours", lang, h=h)
-
-
-def _mark_short_slots(items: list[Item], slots: list[Slot], bounds, lang: str = "ja") -> None:
-    """午前・午後に体験が1件だけで、所要の上限が枠の半分以下なら、自由時間の目安を添える（§15.2）。"""
-    per_start: dict[int, list[Item]] = {}
-    for it in items:
-        if it.act is not None:
-            per_start.setdefault(it.start, []).append(it)
-    for start, its in per_start.items():
-        if start not in (0, 2) or len(its) != 1 or its[0].span != 1:
-            continue
-        a = its[0].act
-        length = bounds[start + 1] - bounds[start]
-        need = a.dmax or BAND_DEFAULT_MINUTES.get(a.band, 360)
-        free = length - need
-        if need > length * SHORT_SLOT_RATIO or free < SHORT_SLOT_MIN_FREE:
-            continue
-        for s in slots:
-            if s.activity_id == a.id:
-                s.free_minutes = free
-                s.free_note = t("free.note", lang, free=free_label(free, lang))
 
 
 def lift_common(slots: list[Slot]) -> list[Notice]:
@@ -783,14 +779,20 @@ def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> 
 
 
 def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
-    out = [t("note.no_travel", lang), t("note.map", lang)]
+    out = [t("note.travel", lang), t("note.map", lang)]
+    if not ctx.has_car:
+        out.append(t("note.travel_no_car", lang))
     if ctx.start_time is not None and ctx.earliest is not None and ctx.earliest > ctx.start_time:
         out.append(t("note.start_now", lang))  # 今日で、出発時刻が今より前（§5.2）
+    if res.plan:
+        out.extend(t(k, lang) for it in res.plan.items for k in it.lunch_checks if k in ("lunch.named_unavailable", "lunch.none_near"))
+    if res.count_unavailable:
+        out.append(t("note.count_unavailable", lang))
     if res.winter_road_closed:
         out.append(t("note.winter_road", lang))
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
-        out.append(t("note.dropped_pin", lang, title=a.title if a else aid))
+        out.append(t("note.pin_dropped", lang, title=a.title if a else aid))
     # 好みが2つ以上あるのに、この日の地域では全部を入れられないとき（「〜も入れて」で前の好みが消えたように見えないように）
     liked, missing = uncombined_liked(res, ctx)
     if missing:
@@ -911,7 +913,7 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     activities = [s for s in slots if s.kind == "activity"]
     placed = tr("none")
     if activities:
-        lunch = next((s for s in slots if s.kind == "lunch_placeholder"), None)
+        lunch = next((s for s in slots if s.lunch and not s.lunch.packed), None)
         placed = tr("placed", count=len(activities), start=min(slots, key=lambda s: parse_hm(s.start)).start,
                     end=max(slots, key=lambda s: parse_hm(s.end)).end, lunch=tr("lunch", time=lunch.start) if lunch else "")
     out.append(Decision(key="placed", text=placed))

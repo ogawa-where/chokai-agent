@@ -328,13 +328,84 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         # 設計書 2026-10-20 計画11：コピーへ順に適用し、失敗時は全体を捨てる。組み直しは呼び出し側で1回。
         notes = []
         for item in action.items or []:
-            _set_condition(st, res, item.key, item.value, today, lang)
+            if item.key in {"pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
+                applied = apply_action(st, PlanAction(kind="set_condition", key=item.key, value=item.value),
+                                       today=today, data=data, current_area=current_area, current_slots=current_slots, lang=lang)
+                st = res.state = applied.state
+                res.change_note = applied.change_note
+            else:
+                _set_condition(st, res, item.key, item.value, today, lang)
             note = res.change_note
             if note is None and item.key == "interest":
                 note = t("change.more", lang, tag=lab(str(item.value)))
             if note:
                 notes.append(note)
         res.change_note = "・".join(notes) or None
+        return res
+
+    if k == "set_condition" and action.key in {"pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
+        key, value = action.key, action.value
+        d = st.day
+        if key == "pace":
+            if value not in (None, "slow", "normal", "full"):
+                raise ActionError("invalid pace")
+            d.pace = value
+        elif key.startswith("count_"):
+            shown = {p: sum(k.split("#")[0] == p for k in current_slots) for p in ("morning", "afternoon")}
+            period = key[6:]
+            relative = isinstance(value, str) and value in ("+1", "-1")
+            if not relative and (type(value) is not int or not 0 <= value <= 4):
+                raise ActionError("count must be an integer 0..4 or +1/-1")
+            if period == "total":
+                target = sum(shown.values()) + int(value) if relative else value
+                if not 0 <= target <= 4:
+                    raise ActionError("total count must be 0..4")
+                # Displayed durations determine which period has more free time.
+                free = {p: (max(0, 720-max(540,st.conditions.start_time.value or 540)) if p == "morning" else max(0,min(day_end_of(st.conditions.visit_date.value),st.conditions.end_time.value or 1020)-780)) - sum((data.activities[a].dmax or 60) for k, a in current_slots.items() if k.split("#")[0] == p and a in data.activities) for p in shown}
+                while sum(shown.values()) != target:
+                    adding = sum(shown.values()) < target
+                    p = max(shown, key=lambda p: (free[p], p == "afternoon")) if adding else max(shown, key=lambda p: (shown[p], p == "afternoon"))
+                    shown[p] += 1 if adding else -1
+                    free[p] += -60 if adding else 60
+                d.counts = shown
+            else:
+                target = shown[period] + int(value) if relative else value
+                if not 0 <= target <= 4:
+                    raise ActionError("period count must be 0..4")
+                d.counts[period] = target
+        elif key == "period_tag":
+            if not isinstance(value, str) or ":" not in value:
+                raise ActionError("period_tag requires period:tag")
+            period, tag = value.split(":", 1)
+            if period not in ("morning", "afternoon") or (tag and tag not in data.tag_labels):
+                raise ActionError("invalid period/tag")
+            if tag:
+                d.period_tags[period] = tag
+            else:
+                d.period_tags.pop(period, None)
+        elif key == "lunch_position":
+            if value not in (None, "between", "morning", "afternoon"):
+                raise ActionError("invalid lunch position")
+            d.lunch_position = value
+        elif key == "lunch_spot":
+            if value is not None and value not in data.lunch_spots:
+                raise ActionError("unknown lunch spot")
+            d.lunch_spot = value
+        else:
+            if value in data.activities:
+                value = data.activities[value].first_site
+            elif value in data.lunch_spots:
+                value = data.lunch_spots[value].site_id
+            if value is not None and value not in data.sites:
+                raise ActionError("unknown lunch location")
+            d.lunch_near = value
+        res.change_note = t("change.day." + key, lang)
+        if key == "lunch_position":
+            res.change_note = t("change.day.lunch_position_to", lang, position=t("lunch.position."+(value or "between"),lang))
+        elif key in ("count_morning", "count_afternoon"):
+            period=key[6:]
+            res.change_note = t("change.day.count",lang,period=t("slot."+period,lang),count=d.counts[period])
+        _push_history(st, "set_condition", key, None, str(value))
         return res
 
     if k == "set_condition" and action.key == "focus":

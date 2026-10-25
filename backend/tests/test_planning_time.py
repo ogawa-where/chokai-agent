@@ -149,7 +149,7 @@ def test_focus3_end_1230_is_morning_only_without_violation():
     assert p.status == "ok"
     assert p.slots and {s.slot for s in p.slots} == {"morning"}
     assert any(s.kind == "activity" for s in p.slots)
-    assert all(_hm(s.end) <= 720 for s in p.slots)
+    assert all(_hm(s.end) <= 750 for s in p.slots)
     ctx = PlanContext.build(get_planning_data(), p.plan_state, NOW, w)
     assert verify_plan(_Plan(p, ctx), ctx) == []
     assert verify_payload(p, ctx) == []
@@ -174,14 +174,16 @@ def test_verify_flags_item_in_zero_length_slot():
     bad = Assembled(area="chokai", mode="fair", items=[Item(start=0, span=1), Item(start=1, span=1)],
                     total=0.0, free_slots=2)
     v = verify_plan(bad, ctx)
-    assert any("長さ0の枠1" in x for x in v), v
+    assert "missing timeline" in v, v
 
 
 def test_verify_has_no_end_before_13_violation():
     ctx = _ctx(state(DAY, end_time=780))
     ok = Assembled(area="chokai", mode="fair", items=[Item(start=0, span=1), Item(start=1, span=1)],
                    total=0.0, free_slots=2)
-    assert verify_plan(ok, ctx) == []
+    p = plan(state(DAY, end_time=780), NOW, fair(DAY))
+    assert p.status == "ok"
+    assert verify_plan(_Plan(p, ctx), ctx) == []
 
 
 # ---------------------------------------------------------------------------

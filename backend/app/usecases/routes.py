@@ -1,7 +1,7 @@
 """プランの体験の地点から区間ごとの道順と移動時間を組み立てる（設計書 §6.2・§6.4）。
 
-- 点は snapshot のプランの体験（`kind == "activity"` かつ `point` あり）だけ。昼の自由時間・空きの枠は飛ばす
-- 順は 午前 → 昼 → 午後、同じ枠の中は `order_in_slot`（§6.4「1枠2件は no 順」）
+- 点は snapshot の体験とお昼の場所（point あり）。場所なしの昼と自由時間は飛ばす
+- 順は開始時刻、同時刻なら order_in_slot
 - 出発点があれば no=0 として先頭に足す（§6.3）
 - 連続する2点ごとに OSRM に1回問い合わせる（区間は同時に問い合わせ、最悪でもタイムアウト1回分。§6.3 の
   画面は 10 秒で諦めるので、それより先に答える）。100m 未満は同じ場所として区間を作らない
@@ -12,7 +12,7 @@
 `route_for_snapshot` は `POST /route` の本体（§6.3）：本人の会話の snapshot の点だけを使い（任意の点は
 受けない）、出発点の座標ごと events に1件残す（§4.2）。`origin_candidates` は「道の駅を選ぶ」の候補。
 
-移動時間は表示だけに使う。プランの枠の計算・判定・検査はこれを読まない（§6.1）。
+経路取得は表示用。計画の計算と検査には前計算の travel_times.json を使う。
 """
 from __future__ import annotations
 
@@ -68,8 +68,8 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 def stops_from_payload(payload: PlanPayload) -> list[tuple[int, float, float]]:
     """プランの体験の地点を (no, lat, lon) の列にする（§6.4）。出発点（no=0）は含めない。"""
-    slots = [s for s in payload.slots if s.kind == "activity" and s.point is not None]
-    slots.sort(key=lambda s: (_SLOT_ORDER.get(s.slot, 99), s.order_in_slot))
+    slots = [s for s in payload.slots if s.kind in ("activity", "lunch") and s.point is not None]
+    slots.sort(key=lambda s: (tuple(map(int, s.start.split(":"))), s.order_in_slot))
     return [(s.no, s.point.lat, s.point.lon) for s in slots]
 
 

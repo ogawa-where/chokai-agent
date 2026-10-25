@@ -26,14 +26,14 @@ def context(values=(), data=D):
 
 
 def result(*ids):
-    items = [Item(start=i * 2, span=1, act=D.activities[aid]) for i, aid in enumerate(ids)]
+    items = [Item(start=i * 2, span=1, act=D.activities[aid], begin=540+i*240, end=540+i*240+(D.activities[aid].dmax or 60)) for i, aid in enumerate(ids)]
     return AssembleResult(Assembled("kisakata", "fair", items, 0, 0), {}, False, [], {}, False)
 
 
 @pytest.mark.parametrize("lang", ["ja", "en"])
 def test_slots_copy_data_and_leave_placeholders_empty(lang):
     res = result("ACT-0106")
-    res.plan.items.append(Item(start=1, span=1))
+    res.plan.items.append(Item(start=1, span=1, kind="lunch", begin=720, end=780))
     slots = render.build_slots(res, context(), lang)
     s = slots[0]
     assert s.experience == D.experience_lines[s.activity_id][lang]
@@ -128,6 +128,7 @@ def test_first_reply_prepends_theme_and_replans_keep_existing_text(lang, weather
 @pytest.mark.parametrize("weather", [fair, rain])
 def test_pillar_one_unchanged_for_same_slots(weather):
     st = state(DAY, effort="normal", has_car=True)
+    st.day.pace = "normal"  # Hold pace fixed while testing value explanations.
     base = plan(st, NOW, weather(DAY))
     st.chosen_values = ["view", "rest"]  # No observations: same scoring and slots.
     got = plan(st, NOW, weather(DAY))

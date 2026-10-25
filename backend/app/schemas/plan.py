@@ -99,7 +99,17 @@ class HistoryEntry(BaseModel):
     change: str | None = None
 
 
+class DayShape(BaseModel):
+    pace: Literal["slow", "normal", "full"] | None = None
+    counts: dict[Literal["morning", "afternoon"], Annotated[int, Field(ge=0, le=4, strict=True)]] = Field(default_factory=dict)
+    period_tags: dict[Literal["morning", "afternoon"], InterestTag] = Field(default_factory=dict)
+    lunch_position: Literal["between", "morning", "afternoon"] | None = None
+    lunch_near: str | None = None
+    lunch_spot: str | None = None
+
+
 class PlanState(BaseModel):
+    day: DayShape = Field(default_factory=DayShape)
     intake: bool = False
     version: int = 1
     conditions: Conditions = Field(default_factory=Conditions)
@@ -186,7 +196,7 @@ class QuestionOption(BaseModel):
 
 
 class Question(BaseModel):
-    kind: Literal["condition", "experience", "interest", "values"] = "condition"
+    kind: Literal["condition", "experience", "interest", "values", "lunch"] = "condition"
     key: str
     text: str
     options: list[QuestionOption]
@@ -264,6 +274,26 @@ class Tozan(BaseModel):
     note: str | None = None
 
 
+class LunchOption(BaseModel):
+    position: Literal["between", "morning", "afternoon"]
+    label: str
+    spot_name: str | None = None
+    selected: bool = False
+
+
+class LunchInfo(BaseModel):
+    spot_id: str | None = None
+    name: str | None = None
+    food: str | None = None
+    hours: str | None = None
+    checks: list[str] = Field(default_factory=list)
+    experience: str | None = None
+    position: str = "between"
+    near_label: str | None = None
+    packed: bool = False
+    options: list[LunchOption] = Field(default_factory=list)
+
+
 class Slot(BaseModel):
     experience: str | None = None
     value_tags: dict[ValueId, int] | None = None
@@ -272,10 +302,11 @@ class Slot(BaseModel):
     span: int = Field(ge=1, le=3)
     start: str
     end: str
-    order_in_slot: Literal[1, 2] = Field(
-        default=1, description="同じ枠の中の順番。午前・午後は2件まで（同じ slot の行が2つ続く。実装メモ §13.x）"
-    )
-    kind: Literal["activity", "free", "lunch_placeholder"]
+    order_in_slot: int = Field(default=1, ge=1, le=6)
+    kind: Literal["activity", "free", "lunch", "lunch_placeholder"]
+    travel_minutes: int | None = None
+    travel_estimated: bool = False
+    lunch: LunchInfo | None = None
     activity_id: str | None = None
     title: str
     duration_label: str | None = None
@@ -372,7 +403,7 @@ class Theme(BaseModel):
 
 class PlanPayload(BaseModel):
     theme: Theme | None = None
-    status: Literal["ok", "need_date", "need_time", "need_experience", "need_question", "day_over"] = Field(
+    status: Literal["ok", "need_date", "need_time", "need_experience", "need_question", "day_over", "no_plan"] = Field(
         description="need_question はプランの前に条件を1つ聞く（question）。need_experience は体験の候補を選ぶ（question）。day_over は今日の行程の時間が過ぎた（date_chips は明日から）。need_time は出発時刻を聞く（time_chips）"
     )
     date: Date | None = None
