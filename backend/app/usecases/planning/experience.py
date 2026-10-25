@@ -172,7 +172,13 @@ def payload(state, before, now, weather, data, lang="ja", *, area=None, place_la
         state.asked.append("interest")
     ack = values_ack(before, state, data, lang)
     if ack:
-        decision.question.text = ack + (" " if lang == "en" else "") + decision.question.text
+        # 確認の1文のあとで価値を繰り返さない（「景色と、のんびりを大事にしますね。景色とのんびりを…」。計画32 の実機）
+        text = decision.question.text
+        if state.chosen_values:
+            shorts = (" and " if lang == "en" else "と").join(
+                data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in state.chosen_values)
+            text = text.replace(t("values.cards", lang, values=shorts), t("values.cards_after_ack", lang))
+        decision.question.text = ack + (" " if lang == "en" else "") + text
     day = state.conditions.visit_date.value
     return PlanPayload(status="need_experience", date=day, weekday_ja=weekday_ja(day) if day else None,
                        plan_state=state, assumptions=render.assumptions(state, now.date(), data, lang),

@@ -776,6 +776,8 @@ export function PlanSummaryCard({
                   <span className="slot-time">{s.start}</span>
                   <span className="min-w-0 text-body">
                     {s.no > 0 && <span className="summary-no">{s.no}</span>}{" "}{s.title}
+                    {/* 計画32：何をして、何に気づくか（データの2文）。体験として読めるように一覧にも出す */}
+                    {s.experience && <span className="slot-experience block text-sm text-muted-foreground" data-testid="slot-experience">{s.experience}</span>}
                   </span>
                 </li>
               ))}
