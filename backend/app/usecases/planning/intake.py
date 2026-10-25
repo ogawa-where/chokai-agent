@@ -6,6 +6,10 @@ from app.usecases.planning.dates import weekday_ja
 KEYS = {"visit_date", "start_time", "party", "youngest", "has_car", "effort", "interest"}
 
 
+def active(state):
+    return state.intake and "intake_done" not in state.asked
+
+
 def fill_answers(q, lang):
     for i, o in enumerate(q.options):
         a = o.action
@@ -37,11 +41,12 @@ def date_label(d, lang):
 
 def clock(n, lang):
     if lang == "en":
-        return f"{n//60}:{n%60:02d}"
+        from app.usecases.planning.dates import hm
+        return hm(n)
     return f"{n//60}時" + ("半" if n%60 == 30 else f"{n%60}分" if n%60 else "")
 
 
-def utterance(p, before, now, weather, data, lang="ja", action=None):
+def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), question_text=None):
     """Compose a single question; never include a change note. Mutate only result state."""
     from app.usecases.planning import render
     from app.usecases.planning.context import PlanContext
@@ -91,15 +96,19 @@ def utterance(p, before, now, weather, data, lang="ja", action=None):
         ack = t(f"intake.skip{index}", lang)
     touch = ""
     if date_changed and weather and weather.forecast_ok:
-        fc = next((f for fs in weather.forecasts.values() for f in fs if f.date == c.visit_date.value), None)
-        if fc:
-            # Use the leading category, never JMA's multi-clause prose.
-            match = re.match(r"\s*(晴れ?|くもり|曇り?|雨|雪)", fc.weather_text)
-            if match:
-                category = match[1]
+        from app.usecases.planning.engine import _assemble
+        forecast_ctx, res = _assemble(st, now, weather, data)
+        summary = render.weather_summary(res, forecast_ctx, lang)
+        if summary.available:
+            # Match the selected plan's prefecture and rain mode, not the first forecast.
+            rainy = res.plan.mode == "rain" if res.plan else summary.rainy
+            match = re.match(r"\s*(晴れ?|くもり|曇り?|雨|雪)", summary.text or "")
+            if rainy or match:
+                category = "雨" if rainy else match[1]
+                fc_pop = summary.pop
                 category = "晴れ" if category.startswith("晴") else "くもり" if category.startswith("曇") else category
                 text = {"晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow"}[category] if lang == "en" else category
-                pop = t("intake.pop", lang, pop=fc.pop) if fc.pop is not None and category in ("雨", "雪") else ""
+                pop = t("intake.pop", lang, pop=fc_pop) if fc_pop is not None and category in ("雨", "雪") else ""
                 touch = t("intake.forecast", lang, weather=text, pop=pop)
                 if lang == "en" and category in ("晴れ", "くもり"):
                     touch = touch.replace(" is forecast", " are forecast")
@@ -112,10 +121,19 @@ def utterance(p, before, now, weather, data, lang="ja", action=None):
                      else t("intake.duration", lang, title=act.title, duration=dur))
             st.asked.append("focus_duration")
     key = p.question.key if p.question else "start_time" if p.status == "need_time" else "visit_date"
-    question = t("intake.time" if key == "start_time" else "note.need_date" if key == "visit_date" else "intake.effort" if key == "effort" else f"question.{key}", lang)
+    question = question_text or t("intake.time" if key == "start_time" else "note.need_date" if key == "visit_date" else "intake.effort" if key == "effort" else f"question.{key}", lang)
+    if key == "visit_date" and c.visit_date.value and c.visit_date.value < now.date():
+        question = t("note.past_date", lang)
     if not question.endswith(("。", "？") if lang != "en" else (".", "?")):
         question += "." if lang == "en" else "。"
-    text = (" " if lang == "en" else "").join(x for x in (ack, touch, question) if x)
+    sentences = []
+    for part in (ack, *hints, touch, question):
+        part = part.strip()
+        if part:
+            if not part.endswith((".", "?", "。", "？")):
+                part += "." if lang == "en" else "。"
+            sentences.append(part)
+    text = (" " if lang == "en" else "").join(sentences)
     if p.question:
         p.question.text = text
     else:

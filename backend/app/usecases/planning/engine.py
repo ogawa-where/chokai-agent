@@ -16,6 +16,7 @@ from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import render
+from app.usecases.planning.intake import active
 from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
 from app.usecases.planning.context import DAY_START, SLOT_NAMES, PlanContext
 from app.usecases.planning.dates import JST, weekday_ja
@@ -92,7 +93,7 @@ def _needs_time(state: PlanState, now: datetime) -> bool:
     if d is None or state.prompted_time or c.start_time.status not in ("default", "unknown"):
         return False
     today = now.date()
-    if state.intake:
+    if active(state):
         return True
     if d == today:
         return now.hour * 60 + now.minute < DAY_START
@@ -168,7 +169,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         result = handler(state, action, today=today, data=data, current_area=cur_area,
                          current_slots=cur_slots, lang=lang)
     st = result.state
-    if (st.intake and action and action.kind == "set_conditions" and action.items
+    if (active(st) and action and action.kind == "set_conditions" and action.items
             and [(i.key, i.value) for i in action.items] == [("party_size", 3)]
             and "party" in state.asked and "party_children" not in st.asked):
         st.asked.append("party_children")
@@ -186,7 +187,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     elif choice and choice.kind == "choose" and choice.target in data.tag_labels:
         warm = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
 
-    if st.intake:
+    if active(st):
         from app.usecases.planning.intake import utterance
 
     if _needs_date(st, today):
@@ -199,13 +200,13 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             change_note=result.change_note,
         )
 
-        if st.intake:
+        if active(st):
             st.asked = list(dict.fromkeys([*st.asked, "visit_date"]))
             payload.assumptions = []
             utterance(payload, state, now, weather, data, lang, action)
         return payload
 
-    if _needs_time(st, now) and not (st.intake and _day_over(st, now, data)):
+    if _needs_time(st, now) and not (active(st) and _day_over(st, now, data)):
         st.prompted_time = True  # 会話で1回だけ聞く（state は snapshot と一緒に保存される）
         day = st.conditions.visit_date.value
         payload = PlanPayload(
@@ -215,7 +216,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             sunset=render.hm(PlanContext.build(data, st, now, weather).sun.sunset),
         )
 
-        if st.intake:
+        if active(st):
             st.asked = list(dict.fromkeys([*st.asked, "start_time"]))
             payload.assumptions = []
             utterance(payload, state, now, weather, data, lang, action)
@@ -232,7 +233,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             change_note=result.change_note,
         )
 
-    if st.intake:
+    if active(st):
         ctx = PlanContext.build(data, st, now, weather)
         # No assembly before intake: counts cover all activities.
         q = render.intake_question(st, ctx, lang)
@@ -281,6 +282,8 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         excluded = render.build_excluded(res, ctx, set(), lang)
     weather_sum = render.weather_summary(res, ctx, lang)
     mode = res.plan.mode if res.plan else "fair"
+    if active(st):
+        st.asked.append("intake_done")
     return PlanPayload(
         status="ok", date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx, lang),
         assumptions=[*render.assumptions(st, today, data, lang), render.weather_assumption(weather_sum, mode, lang)],

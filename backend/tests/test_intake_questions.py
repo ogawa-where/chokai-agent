@@ -340,3 +340,94 @@ def test_model_effort_takes_precedence_over_pace_cue():
     args = PlanDayArgs(effort={'value':'hard', 'evidence':'しっかり歩きたい'})
     result = apply_args(args, state(DAY), 'ゆっくりしたいけどしっかり歩きたい', DAY, D)
     assert result.state.conditions.effort.value == 'hard'
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_completed_intake_date_changes_follow_legacy(lang):
+    st = intake(date(2026, 10, 28))
+    st.asked = ['party', 'has_car', 'effort', 'interest']
+    st.prompted_time = True
+    original = st.model_copy(deep=True)
+    p = call(st, lang=lang)
+    assert p.status == 'ok' and 'intake_done' in p.plan_state.asked
+    assert st == original  # completion belongs to the returned copy
+    action = PlanAction(kind='set_condition', key='visit_date', value='2026-10-30')
+    changed = call(p.plan_state, action, lang)
+    legacy = p.plan_state.model_copy(deep=True)
+    legacy.intake = False
+    expected = call(legacy, action, lang)
+    assert changed.status == expected.status == 'ok'
+    assert changed.change_note == expected.change_note and changed.change_note
+    assert changed.question is None
+    async def run():
+        turn = PlanTurn(plan_state=p.plan_state, plan_payload=p, user_text='やっぱり今度の金曜にする' if lang == 'ja' else "Actually, let's make it next Saturday", now=NOW, weather=fair(DAY), lang=lang)
+        result = await run_plan_day(PlanDayArgs(date_text='今度の金曜' if lang == 'ja' else 'next Saturday'), turn)
+        assert result.status == 'ok' and result.change_note and result.question is None
+    asyncio.run(run())
+    past = call(p.plan_state, PlanAction(kind='set_condition', key='visit_date', value='2025-10-01'), lang)
+    assert past.status == 'need_date' and past.change_note
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_intake_past_date_and_repeated_unparsed_time(lang):
+    p = call(intake(date(2025, 10, 1)), lang=lang)
+    assert ('過ぎた日付' if lang == 'ja' else 'date has passed') in plan_answer_text(p, lang=lang)
+    async def run():
+        shown = call(intake(), lang=lang)
+        for _ in range(2):
+            turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='2', now=NOW, weather=fair(DAY), lang=lang)
+            shown = await run_plan_day(PlanDayArgs(), turn)
+            assert shown.status == 'need_time' and shown.time_chips
+            assert shown.plan_state.conditions.start_time.value is None
+            assert ('読み取れ' if lang == 'ja' else "couldn't read") in plan_answer_text(shown, lang=lang)
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_intake_warning_and_period_survive_composition(lang):
+    async def run():
+        shown = call(intake(None), lang=lang)
+        for _ in range(2):
+            turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='2泊3日で回りたい' if lang == 'ja' else 'Please plan 2 days overnight', now=NOW, weather=fair(DAY), lang=lang)
+            shown = await run_plan_day(PlanDayArgs(), turn)
+            text = plan_answer_text(shown, lang=lang)
+            assert ('日帰り' if lang == 'ja' else 'day trip') in text
+            assert text.endswith(('。', '？') if lang == 'ja' else ('.', '?'))
+        from app.schemas.plan import PlanPayload
+        from app.usecases.plan_day import apply_period_chips
+        st = intake(None)
+        st.asked = ['experience']
+        experience = PlanPayload(status='need_experience', plan_state=st, notes=[''])
+        probe = call(st, lang=lang)
+        from app.usecases.i18n import t
+        probe.notes = [t('note.need_date', lang)]
+        apply_period_chips(probe, '来月上旬に行きたい', None, NOW.date(), lang)
+        experience.notes, experience.date_chips = probe.notes, probe.date_chips
+        turn = PlanTurn(plan_state=st, plan_payload=experience, user_text='おまかせ' if lang == 'ja' else 'Any is fine', now=NOW, weather=fair(DAY), lang=lang)
+        result = await run_plan_day(PlanDayArgs(), turn)
+        assert result.status == 'need_date'
+        assert probe.notes[0] in plan_answer_text(result, lang=lang)
+        assert result.date_chips == probe.date_chips
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_rain_judgement_spacing_and_clock_style(lang):
+    weather = rain(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_code, fc.weather_text, fc.pop = '200', 'くもり時々雨', 70
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    assert ('その日は雨の予報（降水確率70%）' if lang == 'ja' else 'Rain is forecast that day (70% chance)') in p.notes[0]
+    st = p.plan_state.model_copy(deep=True)
+    st.asked += ['party', 'has_car', 'effort', 'interest']
+    assert call(st, lang=lang, weather=weather).mode == 'rain'
+    st = intake(None)
+    p = call(st, PlanAction(kind='chip', chip_id='omakase'), lang)
+    text = plan_answer_text(p, lang=lang)
+    assert ('  ' not in text) and (lang == 'en' or ' ' not in text)
+    p = call(intake(), PlanAction(kind='set_condition', key='start_time', value=840), lang)
+    if lang == 'en':
+        from app.usecases.planning.dates import hm
+        assert f'From {hm(840)}' in p.question.text
+        assert 'From 09:' not in p.question.text
