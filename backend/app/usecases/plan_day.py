@@ -56,6 +56,7 @@ from app.usecases.planning.dates import (
 )
 from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, join_diff, plan
 from app.usecases.planning.preferences import (
+    observe_value,
     W_CHIP, ActionError, _push_history, apply_action, area_name, day_end_of, observe, tag_label,
 )
 from app.usecases.planning.restore import attach_dismissed
@@ -843,8 +844,12 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             hard = r"しっかり歩きたい|がっつり|きつくても|\b(?:more hiking|harder|challenging)\b"
             if re.search(easy, pace_text):
                 act("effort", "easy")
+                observe_value(out.state, "rest", 2, 1, source="refine")
+                observe_value(out.state, "move", -1, 1, source="refine")
             elif re.search(hard, pace_text):
                 act("effort", "hard")
+                observe_value(out.state, "move", 2, 1, source="refine")
+                observe_value(out.state, "rest", -1, 1, source="refine")
 
     mentions = safety_mentions(user_text)
     # 75歳以上・車椅子は LLM の経路から外す（E1' の適合率 0.67：「70代」「ベビーカー」を取り違えた）。

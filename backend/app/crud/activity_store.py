@@ -37,6 +37,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.core.settings import Settings, get_settings
+from app.schemas.plan import VALUE_IDS, ValueId
 
 logger = logging.getLogger(__name__)
 
@@ -142,8 +143,21 @@ class PlanningData:
     skipped: tuple[str, ...]  # 場所の無い体験（計画に使えない）
     origins: tuple[RouteOrigin, ...] = ()  # ルート検索の出発点の候補（先頭が既定＝実験会場）
 
+    value_tags: dict[str, dict[ValueId, int]] = field(default_factory=dict)
+    value_why: dict[str, dict[ValueId, str]] = field(default_factory=dict)
+    experience_lines: dict[str, dict[str, str]] = field(default_factory=dict)
+    value_labels: dict[ValueId, dict[str, str]] = field(default_factory=dict)
+    narratives: dict[str, dict[str, Any]] = field(default_factory=dict)
+
     def site_of(self, act: Activity) -> Site:
         return self.sites[act.first_site]
+
+
+def _optional_read(path: Path) -> dict:
+    if not path.exists():
+        logger.warning("Optional planning data missing: %s", path)
+        return {}
+    return _read(path)
 
 
 def _read(path: Path) -> Any:
@@ -428,6 +442,25 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             if w.get("site_id") not in sites:
                 errors.append(f"access_services {svc['id']}: 徒歩の場所 {w.get('site_id')} が無い")
 
+    experience = _optional_read(data_dir / "experience_tags.json")
+    narratives = _optional_read(data_dir / "narratives.json").get("narratives", {})
+    activity_ids = {a["id"] for a in acts_raw}
+    value_tags = {aid: dict.fromkeys(VALUE_IDS, 0) for aid in activity_ids} if experience else {}
+    value_why, experience_lines = {}, {}
+    for aid, row in experience.get("activities", {}).items():
+        if aid not in activity_ids:
+            errors.append(f"experience_tags: unknown activity {aid}")
+        vals = row.get("values", {})
+        if any(d not in VALUE_IDS or type(v) is not int or v not in (0, 1, 2) for d, v in vals.items()):
+            errors.append(f"experience_tags {aid}: values must be known dimensions with integers 0..2")
+        value_tags[aid] = {**dict.fromkeys(VALUE_IDS, 0), **vals}
+        value_why[aid] = row.get("why", {})
+        experience_lines[aid] = row.get("lines", {})
+    for nid, row in narratives.items():
+        for aid in row.get("phrases", {}):
+            if aid not in activity_ids:
+                errors.append(f"narratives {nid}: unknown activity {aid}")
+
     origins = _load_origins(_read(data_dir / "route_origins.json").get("origins", []), sites, errors)
 
     if errors:
@@ -435,7 +468,8 @@ def load_planning_data(data_dir: Path) -> PlanningData:
     return PlanningData(
         activities=activities, sites=sites, areas=areas, tag_labels=tag_labels, rules=rules,
         links=links, services=services, notices=notices, facilities=facilities, skipped=tuple(skipped),
-        origins=tuple(origins),
+        origins=tuple(origins), value_tags=value_tags, value_why=value_why,
+        experience_lines=experience_lines, value_labels=experience.get("dimensions", {}), narratives=narratives,
     )
 
 

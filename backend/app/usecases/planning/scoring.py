@@ -14,6 +14,8 @@ from app.usecases.i18n import t as _t
 from app.usecases.planning.context import EFFORT_CAPS, Hit, PlanContext
 
 W_INTEREST = 0.40
+# Design §4.4; check this split with the coverage eval.
+W_EXP_SPLIT = 0.5
 W_SEASON = 0.27
 W_EFFORT = 0.20
 W_NARRATIVE = 0.13
@@ -140,12 +142,25 @@ def penalty(act: Activity, ctx: PlanContext, notices: list[Hit], rain_mode: bool
     return p
 
 
-def base_score(act: Activity, ctx: PlanContext) -> dict[str, float]:
+def experience_fit(act: Activity, ctx: PlanContext) -> float | None:
+    known = {d: i.mean for d, i in ctx.values.items() if i.n > 0}
+    if not known:
+        return None
+    tags = ctx.data.value_tags.get(act.id, {})
+    denominator = sum(abs(m) for m in known.values())
+    f = sum(m * tags.get(d, 0) / 2 for d, m in known.items()) / denominator if denominator else 0.0
+    return max(0.0, min(1.0, f))
+
+
+def base_score(act: Activity, ctx: PlanContext) -> dict[str, float | None]:
     """物語を除いた因子（重みをかける前）。"""
     fs, _ = season_fit(act, ctx.day)
-    return {"interest": interest_fit(act, ctx), "season": fs, "effort": effort_fit(act, ctx)}
+    return {"interest": interest_fit(act, ctx), "season": fs, "effort": effort_fit(act, ctx), "experience": experience_fit(act, ctx)}
 
 
-def weighted(f: dict[str, float], narrative: float) -> float:
-    return W_INTEREST * f["interest"] + W_SEASON * f["season"] + W_EFFORT * f["effort"] + W_NARRATIVE * narrative
+def weighted(f: dict[str, float | None], narrative: float) -> float:
+    interest = f["interest"]
+    if f.get("experience") is not None:
+        interest = W_EXP_SPLIT * interest + (1 - W_EXP_SPLIT) * f["experience"]
+    return W_INTEREST * interest + W_SEASON * f["season"] + W_EFFORT * f["effort"] + W_NARRATIVE * narrative
 

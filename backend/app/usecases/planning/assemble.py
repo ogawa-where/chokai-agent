@@ -38,7 +38,7 @@ class Item:
     act: Activity | None = None  # None は空き（午前・午後＝自由時間、昼＝昼食・休憩）
     hits: list[Hit] = field(default_factory=list)  # 体験の注意（枠によらないもの＋枠の時刻のもの）
     access: list[Hit] = field(default_factory=list)
-    factors: dict[str, float] = field(default_factory=dict)
+    factors: dict[str, float | None] = field(default_factory=dict)
     narrative: float = 0.0
     score: float = 0.0
     pinned: bool = False

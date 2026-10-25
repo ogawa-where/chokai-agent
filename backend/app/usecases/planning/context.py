@@ -89,6 +89,8 @@ class PlanContext:
     weather_mode: str
     sun: SunTimes
     holiday: bool
+    values: dict[str, Interest] = field(default_factory=dict)
+    chosen_values: list[str] = field(default_factory=list)
     youngest_status: str = "default"
     has_75plus_status: str = "default"
     wheelchair_status: str = "default"
@@ -119,6 +121,8 @@ class PlanContext:
             pets=c.pets.value, wheelchair=c.wheelchair.value, effort=c.effort.value,
             difficulty_cap=1 if state.difficulty_cap == "L1" else None,
             interests=dict(state.interests),
+            values={k: v.model_copy(deep=True) for k, v in state.values.items()},
+            chosen_values=list(state.chosen_values),
             youngest_status=c.youngest.status, has_75plus_status=c.has_75plus.status,
             wheelchair_status=c.wheelchair.status, effort_status=c.effort.status,
             avoid=frozenset(t for t, i in state.interests.items() if i.avoid),

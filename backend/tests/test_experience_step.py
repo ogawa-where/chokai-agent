@@ -338,7 +338,8 @@ def test_focus_is_conversation_state_and_request_has_answer_limit():
     assert 'focus' not in PREFERENCE_KEYS and 'focus' not in prefs and conv['focus'] == st.focus
     assert merge_state(conv,prefs).focus == st.focus
     with pytest.raises(ValidationError):
-        PlanRequest(conversation_id=1,answer='a'*81)
+        PlanRequest(conversation_id=1,answer='a'*161)
+    assert PlanRequest(conversation_id=1,answer='a'*160).answer == 'a'*160
 
 
 def test_unknown_date_probes_tomorrow_after_today_is_over():
