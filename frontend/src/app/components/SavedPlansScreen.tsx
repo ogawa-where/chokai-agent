@@ -2,7 +2,7 @@
 // マイプラン（/my-plans。spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1）。
 //
 // 登録したプランの一覧（サーバの並び＝登録の新しい順）。1行は題（日付・地域）・登録日時・
-// 3枠までの体験名。開くと登録時の snapshot の payload をそのまま PlanPanel（readOnly）で描く
+// 保存時の行程の名前。開くと登録時の snapshot の payload をそのまま PlanPanel（readOnly）で描く
 // （再計算しない。日付が過ぎていてもそのときのカードが出る。計画3 Review Focus 4）。
 // 削除はその行の中で2段階（「削除」→「削除する」／「やめる」。confirm() は使わない）。
 // 401 は onAuthError（App がログインへ戻す）、5xx・通信断は共通の1行と「もう一度試す」。
@@ -270,7 +270,7 @@ function SavedRow({
           {row.title}
         </h2>
         <ul className="mt-1.5 flex flex-col gap-0.5">
-          {row.slots_summary.slice(0, 3).map((line) => (
+          {row.slots_summary.map((line) => (
             <li
               key={line}
               className="text-body"

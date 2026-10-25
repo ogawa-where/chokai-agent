@@ -167,15 +167,25 @@ export interface Tozan {
   note?: string | null;
 }
 
+export type LunchPosition = "between" | "morning" | "afternoon" | "near";
+export interface LunchOption { position: Exclude<LunchPosition, "near">; label: string; spot_name: string | null; selected: boolean }
+export interface LunchInfo {
+  spot_id: string | null; name: string | null; food: string | null; hours: string | null;
+  checks: string[]; experience: string | null; position: LunchPosition;
+  near_label: string | null; packed: boolean; options: LunchOption[];
+}
 export interface Slot {
   slot: SlotName;
   no: number;
-  /** 同じ枠に2件入るときの順番（1|2）。無ければ1件だけ。 */
+  /** 同じ枠に入るときの順番（1〜6）。無ければ1件だけ。 */
   order_in_slot?: number | null;
   span: number;
   start: string;
   end: string;
-  kind: "activity" | "free" | "lunch_placeholder";
+  kind: "activity" | "free" | "lunch_placeholder" | "lunch";
+  lunch?: LunchInfo | null;
+  travel_minutes?: number | null;
+  travel_estimated?: boolean;
   activity_id?: string | null;
   title: string;
   experience?: string | null;
@@ -239,7 +249,7 @@ export interface TimeChip extends Chip {
 }
 
 /** ok＝プランあり／need_date＝日付だけ聞く／need_time＝出発時刻だけ聞く／day_over＝今日はもう組めない（日付を選び直す）。 */
-export type PlanStatus = "ok" | "need_date" | "need_time" | "day_over" | "need_experience" | "need_question";
+export type PlanStatus = "no_plan" | "ok" | "need_date" | "need_time" | "day_over" | "need_experience" | "need_question";
 
 export interface Decision {
   key: "weather" | "safety" | "conditions" | "area" | "excluded" | "placed";
@@ -420,12 +430,22 @@ export interface SlotGroup {
   items: Slot[];
 }
 
-/** 枠ごとにまとめる。同じ枠に2件（order_in_slot 1|2）入っても1つの見出しの下に並べる。 */
+/** 開始時刻で並べて、続く同じ時間帯を1つの見出しにまとめる。 */
+export function timeMinutes(time: string): number {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+export function freeDuration(minutes: number): string {
+  if (minutes % 60 === 0) return t("plan.free_hours", { n: minutes / 60 });
+  if (minutes > 60 && minutes % 60 === 30) return t("plan.free_half_hours", { n: getLang() === "ja" ? Math.floor(minutes / 60) : minutes / 60 });
+  return t("plan.free_minutes", { n: minutes });
+}
+
 export function groupSlots(slots: Slot[]): SlotGroup[] {
-  // 時間の順（午前→昼→午後、同じ枠は order_in_slot 順）。昼食・自由時間は no=0 なので no では並べない
+  // 開始時刻の順。同時刻は枠内順序で決め、元の配列は変更しない。
   const sorted = [...slots].sort(
     (a, b) =>
-      SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot) ||
+      timeMinutes(a.start) - timeMinutes(b.start) ||
       (a.order_in_slot ?? 1) - (b.order_in_slot ?? 1) ||
       a.no - b.no,
   );
