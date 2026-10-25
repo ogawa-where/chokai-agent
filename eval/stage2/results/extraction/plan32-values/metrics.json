@@ -1,0 +1,217 @@
+{
+ "n": 20,
+ "errors": 0,
+ "plan_day_called": 14,
+ "parse_errors": 0,
+ "no_evidence_items_before": 0,
+ "no_evidence_items_applied_after": 0,
+ "values_items": 20,
+ "values_no_evidence_before": 0,
+ "values_no_evidence_applied_after": 0,
+ "before": {
+  "date": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "party_size": {
+   "tp": 3,
+   "fp": 1,
+   "fn": 0,
+   "precision": 0.75,
+   "recall": 1.0
+  },
+  "youngest": {
+   "tp": 1,
+   "fp": 0,
+   "fn": 1,
+   "precision": 1.0,
+   "recall": 0.5
+  },
+  "has_75plus": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "has_car": {
+   "tp": 1,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "pets": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "wheelchair": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "effort": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "weather_mode": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "area_hint": {
+   "tp": 0,
+   "fp": 1,
+   "fn": 0,
+   "precision": 0.0,
+   "recall": null
+  },
+  "interest_like": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "interest_neg": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "value_like": {
+   "tp": 10,
+   "fp": 1,
+   "fn": 8,
+   "precision": 0.909,
+   "recall": 0.556
+  },
+  "value_dislike": {
+   "tp": 1,
+   "fp": 0,
+   "fn": 1,
+   "precision": 1.0,
+   "recall": 0.5
+  }
+ },
+ "after": {
+  "date": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "party_size": {
+   "tp": 3,
+   "fp": 2,
+   "fn": 0,
+   "precision": 0.6,
+   "recall": 1.0
+  },
+  "youngest": {
+   "tp": 2,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "has_75plus": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "has_car": {
+   "tp": 1,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "pets": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "wheelchair": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "effort": {
+   "tp": 0,
+   "fp": 1,
+   "fn": 0,
+   "precision": 0.0,
+   "recall": null
+  },
+  "weather_mode": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "area_hint": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "interest_like": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "interest_neg": {
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null
+  },
+  "value_like": {
+   "tp": 12,
+   "fp": 1,
+   "fn": 6,
+   "precision": 0.923,
+   "recall": 0.667
+  },
+  "value_dislike": {
+   "tp": 2,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0
+  }
+ },
+ "mean_latency_s": 9.45,
+ "settings": {
+  "model": "cyankiwi/Qwen3.8-27B-AWQ-INT4",
+  "temperature": 0.2,
+  "now": "2026-10-12T10:00:00+09:00"
+ }
+}

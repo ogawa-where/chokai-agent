@@ -806,6 +806,10 @@ def _apply_values(args, out, state, text, lang, data, *, explicit):
     likes, dislikes = value_mentions(text, lang)
     for item in args.values:
         evidence = _mask_value_names(item.evidence, data).strip()
+        if _OMAKASE_VALUES.search(item.evidence or ""):
+            # 「おまかせで」から価値を推さない（計画32 の対話の台本 EXP-003：「景色を大事にしますね」と出た）
+            out.dropped.append("values:" + item.value)
+            continue
         if evidence_ok(item.evidence, text) and evidence and evidence_ok(evidence, _mask_value_names(text, data)):
             dest = likes if item.direction == "like" else dislikes
             if item.value not in dest:
@@ -1309,7 +1313,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     if first and intake_active(applied.state) and not eligible and "experience" not in applied.state.asked:
         applied.state.asked.append("experience")
     if first and intake_active(applied.state) and not FACT_WORDS.search(turn.user_text) and not asks_fact_beyond_plan(turn.user_text):
-        if "values" not in applied.state.asked:
+        # 読み取れない語句・日帰りだけ等の案内があるターンは、先にその問い（日付など）へ。価値は条件の前に聞く（安全網）
+        # （計画32 の対話の台本 DATE-005・ROB-001：案内が価値の問いのあとで消えた）
+        if "values" not in applied.state.asked and not applied.warnings and not applied.hints:
             from app.usecases.planning.intake import values_question
             payload = PlanPayload(status="need_question", plan_state=applied.state,
                                   question=values_question(applied.state, data, lang))
