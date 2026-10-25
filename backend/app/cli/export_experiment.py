@@ -76,6 +76,7 @@ async def run(args: argparse.Namespace, repos: Repos, *, now: datetime | None = 
         ("turns.csv", export.TURN_COLUMNS, export.turn_rows),
         ("plans.csv", export.PLAN_COLUMNS, export.plan_rows),
         ("events.csv", export.EVENT_COLUMNS, export.event_rows),
+        ("value_plans.csv", export.VALUE_PLAN_COLUMNS, export.value_plan_rows),
     ):
         write_csv(args.out / filename, columns, (row for d in participants for row in build(d)))
     filters = {}

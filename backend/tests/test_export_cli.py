@@ -22,7 +22,7 @@ async def test_writes_five_files_with_bom_and_jst(tmp_path, repos, seeded):
     out = tmp_path / "new"
     now = datetime(2026, 11, 4, tzinfo=ZoneInfo("Asia/Tokyo"))
     assert await run(parse_args(["--out", str(out)]), repos, now=now) == 0
-    assert sorted(p.name for p in out.iterdir()) == ["events.csv", "participants.csv", "plans.csv", "summary.md", "turns.csv"]
+    assert sorted(p.name for p in out.iterdir()) == ["events.csv", "participants.csv", "plans.csv", "summary.md", "turns.csv", "value_plans.csv"]
     for name in ("participants", "turns", "plans", "events"):
         assert (out / f"{name}.csv").read_bytes().startswith(b"\xef\xbb\xbf")
     rows = read_rows(out / "participants.csv")

@@ -951,6 +951,20 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
     )
 
 
+def _chat_plan_text(payload, turn, settings):
+    """Add the values acknowledgement to a completed plan's first reply."""
+    data = get_planning_data(settings)
+    text = plan_answer_text(payload, turn.user_text, data, turn.lang,
+                            first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
+    if payload.status == "ok" and payload.plan_state.intake:
+        from app.usecases.planning.intake import values_ack
+        before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
+        ack = values_ack(before, payload.plan_state, data, turn.lang)
+        if ack:
+            text = ack + (" " if turn.lang == "en" else "") + text
+    return text
+
+
 def _plan_tool_end(run_id: str, payload: Any, elapsed_ms: int) -> ToolEndEvent:
     """plan_day の tool_end（hit_count＝体験を置いた枠の数、no_hit＝プランが無い）。"""
     if payload is None:
@@ -1359,8 +1373,7 @@ async def stream_chat_turn(
                     yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed))
                     if payload is not None and plan_text_for is None:
                         # 説明文はコードが payload から組む（LLM を待たない）
-                        plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings), turn.lang,
-                                                     first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
+                        plan_text = _chat_plan_text(payload, turn, settings)
                         plan_text_for = payload
                         answer.append(plan_text)
                         yield _event("token", TokenEvent(text=plan_text))
@@ -1426,8 +1439,7 @@ async def stream_chat_turn(
                 answer = [full]
             elif plan_text_for is not payload:
                 # 同じターンで plan_day が2回走った（または説明文をまだ流していない）。最新のプランで書き直す
-                plan_text = plan_answer_text(payload, turn.user_text, get_planning_data(settings), turn.lang,
-                                                     first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
+                plan_text = _chat_plan_text(payload, turn, settings)
                 full = plan_text + ("\n\n" + fact if fact else "")
                 if plan_text_for is None:
                     yield _event("token", TokenEvent(text=full))

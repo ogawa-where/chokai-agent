@@ -28,6 +28,7 @@ def call(st, action=None, lang='ja', weather=None):
 def intake(day=DAY, **kwargs):
     st = state(day, **kwargs)
     st.intake = True
+    st.asked = ["values"]  # Values already answered; these tests isolate condition intake.
     return st
 
 
@@ -52,7 +53,7 @@ def test_already_given_and_experience_skip_interest():
     p = call(p.plan_state, p.question.options[-1].action)
     assert p.status == 'ok'
     st.interests = {}
-    st.asked = ['experience']
+    st.asked = ['values', 'experience']
     p = call(st)
     assert call(p.plan_state, p.question.options[-1].action).status == 'ok'
 
@@ -83,7 +84,7 @@ def test_legacy_unchanged_and_intake_has_no_ok_question():
     p = call(state(DAY, start_time=600))
     assert p.status == 'ok' and p.question.key == 'party'
     st = intake(start_time=600)
-    st.asked = ['party', 'has_car', 'effort', 'interest']
+    st.asked = ['values', 'party', 'has_car', 'effort', 'interest']
     assert call(st).question is None
 
 
@@ -258,7 +259,7 @@ def test_typed_adult_party_does_not_ask_child_age():
 def test_change_note_suppression_only_for_first_intake_plan(enabled, first_ok):
     st = state(DAY, start_time=600)
     st.intake = enabled
-    st.asked = ['party', 'has_car', 'effort', 'interest']
+    st.asked = ['values', 'party', 'has_car', 'effort', 'interest']
     p = call(st)
     assert p.status == 'ok'
     p.change_note = '出発を9:00にしました'
@@ -345,7 +346,7 @@ def test_model_effort_takes_precedence_over_pace_cue():
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_completed_intake_date_changes_follow_legacy(lang):
     st = intake(date(2026, 10, 28))
-    st.asked = ['party', 'has_car', 'effort', 'interest']
+    st.asked = ['values', 'party', 'has_car', 'effort', 'interest']
     st.prompted_time = True
     original = st.model_copy(deep=True)
     p = call(st, lang=lang)
@@ -396,7 +397,7 @@ def test_intake_warning_and_period_survive_composition(lang):
         from app.schemas.plan import PlanPayload
         from app.usecases.plan_day import apply_period_chips
         st = intake(None)
-        st.asked = ['experience']
+        st.asked = ['values', 'experience']
         experience = PlanPayload(status='need_experience', plan_state=st, notes=[''])
         probe = call(st, lang=lang)
         from app.usecases.i18n import t

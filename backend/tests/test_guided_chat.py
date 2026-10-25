@@ -227,6 +227,12 @@ async def test_intake_undo_only_after_plans_and_does_not_repeat_questions(monkey
     with pytest.raises(ActionError):
         await act(PlanAction(kind='undo'))
     p = await act(PlanAction(kind='skip_question', key='start_time'))
+    # 計画32：日付から入った会話でも、条件の前に体験価値の問いを1回だけ聞く（安全網）。おまかせ → 体験の札もおまかせ
+    assert p.status == 'need_question' and p.question.key == 'values' and not p.slots and not p.can_undo
+    p = await act(next(o.action for o in p.question.options if o.value_id is None))
+    if p.status == 'need_experience':
+        assert not p.can_undo
+        p = await act(PlanAction(kind='chip', chip_id='omakase'))
     assert p.status == 'need_question' and p.question.key == 'party' and not p.slots
     while p.status == 'need_question':
         assert not p.can_undo

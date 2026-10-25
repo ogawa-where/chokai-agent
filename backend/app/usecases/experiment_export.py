@@ -23,6 +23,8 @@ PARTICIPANT_COLUMNS = (
     *(f'remove_{k}' for k in REMOVE_REASONS),
     'proposed_activities', 'proposed_ids', 'dismissed_ids', 'saved_plans',
     'saved_activity_ids', 'last_plan_status', 'last_plan_date', 'interests_initial', 'interests_final',
+    'values_selected', 'values_selected_via', 'values_final', 'value_observations', 'value_sources',
+    'first_plan_central', 'first_plan_value_tags', 'first_plan_covered', 'last_plan_central', 'last_plan_covered',
 )
 TURN_COLUMNS = ('login_id', 'conversation_id', 'turn_no', 'asked_at', 'user_text', 'answered_at', 'assistant_text', 'plan', 'plan_status', 'snapshot_id', 'tools', 'citations', 'replace_reasons', 'lang')
 PLAN_COLUMNS = ('login_id', 'conversation_id', 'seq', 'snapshot_id', 'created_at', 'trigger', 'kind', 'status', 'date', 'mode', 'area', 'morning', 'afternoon', 'slots_other', 'excluded', 'dismissed', 'saved', 'undo_of')
@@ -182,6 +184,7 @@ def participant_row(d: ParticipantData, with_names: bool = False) -> dict[str, o
                last_plan_date=_value(snaps[-1].payload.get('date')) if snaps else '',
                interests_initial=_initial_interests(snaps[0]) if snaps else '',
                interests_final=_join(f"{k}:{v.get('mean', 0):.2f}" for k, v in (d.preferences or {}).get('interests', {}).items()))
+    row.update(_values_summary(d, snaps))
     row.update({f'ev_{k}': counts[k] for k in EVENT_KINDS})
     row.update({f'remove_{k}': reasons[k] for k in REMOVE_REASONS})
     if with_names:
@@ -247,3 +250,75 @@ def summary_markdown(rows: list[dict], *, generated_at: datetime, filters: dict[
               '- turns_to_first_plan: 最初の完成プランまでの発話数。active_minutes: 最初から最後の記録までの分。',
               '- interests_initial / interests_final: 最初の snapshot の関心タグ／現在の嗜好値。時刻は JST、複数値は ; 区切り。']
     return '\n'.join(lines) + '\n'
+
+
+VALUE_PLAN_COLUMNS = ('login_id', 'conversation_id', 'snapshot_id', 'created_at', 'trigger',
+                      'chosen_values', 'central_ids', 'value_tags', 'covered_any', 'covered_all', 'theme_kind', 'theme_id')
+
+
+def _state(s):
+    return s.payload.get('plan_state') or s.state or {}
+
+
+def _tags(s):
+    return {slot['activity_id']: slot['value_tags'] for slot in s.payload.get('slots', [])
+            if slot.get('activity_id') and slot.get('value_tags') is not None}
+
+
+def _coverage(s, selected):
+    tags = _tags(s)
+    return {v: int(any(t.get(v) == 2 for t in tags.values())) for v in selected}
+
+
+def _json(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def _values_summary(d, snaps):
+    selected, via = [], ''
+    by_id = {s.id: s for s in snaps}
+    for e in sorted(d.events, key=lambda e: (e.created_at, e.id)):
+        if e.kind == 'question_answered' and e.data.get('key') == 'values':
+            via = e.data.get('via') or 'text'
+            snap = by_id.get(e.data.get('snapshot_id'))
+            if snap is None:
+                snap = next((s for s in snaps if s.created_at >= e.created_at), None)
+            if snap:
+                selected = _state(snap).get('chosen_values', [])
+            break
+    if not via:
+        for snap in snaps:
+            history = _state(snap).get('history', [])
+            marker = next((h for h in history if h.get('kind') == 'choose' and h.get('reason') == 'values'), None)
+            if marker:
+                selected = _state(snap).get('chosen_values', [])
+                via = 'tap' if snap.action else ('text' if any((s.payload.get('question') or {}).get('key') == 'values' for s in snaps if s.id < snap.id) else 'words')
+                break
+    observations = [e for e in d.events if e.kind == 'value_observed']
+    sources = Counter(e.data.get('source', '') for e in observations)
+    plans = [s for s in snaps if s.payload.get('status') == 'ok']
+    result = dict(values_selected=_join(selected) if selected else 'omakase' if via else '',
+                  values_selected_via=via,
+                  values_final=_json({k: v.get('mean', 0) for k, v in (_state(snaps[-1]).get('values') or {}).items()}) if snaps else '{}',
+                  value_observations=len(observations), value_sources=_join(f'{k}:{v}' for k, v in sorted(sources.items())))
+    for prefix, snap in [('first', plans[0] if plans else None), ('last', plans[-1] if plans else None)]:
+        result[prefix + '_plan_central'] = _join(_activity_ids(snap)) if snap else ''
+        result[prefix + '_plan_covered'] = _join(f'{k}:{v}' for k, v in _coverage(snap, selected).items()) if snap else ''
+    result['first_plan_value_tags'] = _json(_tags(plans[0])) if plans else '{}'
+    return result
+
+
+def value_plan_rows(d: ParticipantData) -> list[dict[str, object]]:
+    rows = []
+    for s in _snapshots(d):
+        if s.payload.get('status') != 'ok':
+            continue
+        chosen = _state(s).get('chosen_values', [])
+        covered = _coverage(s, chosen)
+        theme = s.payload.get('theme') or {}
+        rows.append(dict(login_id=d.user.login_id, conversation_id=s.conversation_id,
+            snapshot_id=s.id, created_at=fmt_jst(s.created_at), trigger=s.trigger,
+            chosen_values=_join(chosen), central_ids=_join(_activity_ids(s)), value_tags=_json(_tags(s)),
+            covered_any=int(any(covered.values())), covered_all=int(bool(chosen) and all(covered.values())),
+            theme_kind=theme.get('kind') or '', theme_id=theme.get('id') or ''))
+    return rows
