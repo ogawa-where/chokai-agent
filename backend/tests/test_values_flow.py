@@ -175,3 +175,13 @@ def test_values_argument_reaches_tool():
         assert turn.latest.plan_state.chosen_values == ['rest']
         assert not ctx.errors
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('text,likes,dislikes', [
+    ('のんびりはしたくないです', [], ['rest']),          # 「は」を挟んだ打ち消し（計画32 の抽出の例 V006）
+    ('地元の友だちと4人で行きます', [], []),             # 「地元の」だけでは土地の暮らしにしない（V009）
+    ('地元の食や祭りにふれたい', ['local'], []),
+])
+def test_value_mentions_negation_and_local(text, likes, dislikes):
+    from app.usecases.plan_day import value_mentions
+    assert value_mentions(text) == (likes, dislikes)

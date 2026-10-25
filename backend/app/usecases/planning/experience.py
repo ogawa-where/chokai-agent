@@ -83,12 +83,15 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
                       action=PlanAction(kind='set_condition', key='interest', value=tag)) for tag in tags], omakase])
         return result
     picks = []
-    def pick(pool, fill=False):
+    def pick(pool, fill=False, also=()):
         pool = [c for c in pool if c not in picks]
         if pool:
             areas = {c[2] for c in picks}
             tags = {c[1].act.primary_tag for c in picks}
+            # 2つ選んだ人には、もう一方の価値も持つ体験を先に（札が1つの価値だけに寄ると、組んだ日にもう一方が入らない。
+            # 計画32 の被覆率の評価：両方の被覆が A 30% → C 37%）
             pool.sort(key=lambda c: (c[2] in areas, c[1].act.primary_tag in tags if fill else False,
+                                     -sum(data.value_tags.get(c[1].act.id, {}).get(v, 0) for v in also),
                                      -c[0], c[1].act.id))
             picks.append(pool[0])
     value_picks = {}
@@ -96,7 +99,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         for strength in (2, 1):
             pool = [c for c in candidates if data.value_tags.get(c[1].act.id, {}).get(value) == strength and c not in picks]
             if pool:
-                pick(pool)
+                pick(pool, also=[v for v in state.chosen_values if v != value])
                 value_picks[picks[-1][1].act.id] = value
                 break
     for tag in liked:

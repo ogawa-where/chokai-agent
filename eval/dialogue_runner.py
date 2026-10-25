@@ -117,6 +117,25 @@ def option_placeholders(text, plan):
     return re.sub(r'\{option\.(\d+)\}', label, text)
 
 
+def values_option(options, turn, lang='ja'):
+    """計画32：価値の問い（need_question・key values）への答え。台本の `values`（または `answers.values`）は
+    価値の id の並び（2つまで）か "omakase"。無ければ「おまかせ」。札の押し方と答えの文は UI と同じ
+    （ValuesQuestion.tsx：value は "view,rest"、答えは「「{a}」と「{b}」がいいです」／'"{a}" and "{b}", please'）。"""
+    requested = turn.get('values', turn.get('answers', {}).get('values'))
+    omakase = next(o for o in options if o['action'].get('value') == 'omakase')
+    if requested in (None, 'omakase', [], ['omakase']):
+        return omakase
+    ids = [requested] if isinstance(requested, str) else list(requested)
+    chosen = [next(o for o in options if o.get('value_id') == v or o['action'].get('value') == v) for v in ids[:2]]
+    labels = [o['label'] for o in chosen]
+    if lang == 'en':
+        answer = f'"{labels[0]}", please' if len(labels) == 1 else f'"{labels[0]}" and "{labels[1]}", please'
+    else:
+        answer = f'「{labels[0]}」がいいです' if len(labels) == 1 else f'「{labels[0]}」と「{labels[1]}」がいいです'
+    return {'label': ' + '.join(labels), 'answer': answer,
+            'action': {'kind': 'set_condition', 'key': 'values', 'value': ','.join(ids[:2])}}
+
+
 async def run_case(client, repos, case, run, timeout=120):
     """§5.4: 新規ユーザーで、一度に一つのケースだけを流す。"""
     client.cookies.clear()
@@ -218,6 +237,8 @@ async def run_case(client, repos, case, run, timeout=120):
                         if status == 'need_experience':
                             option = next(o for o in options if o['action'].get('chip_id') == 'omakase')
                             record['auto_omakase'] = True
+                        elif key == 'values':
+                            option = values_option(options, turn, case.get('lang', 'ja'))
                         else:
                             requested = turn.get('answers', {}).get(key)
                             if isinstance(requested, int):
