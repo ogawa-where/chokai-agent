@@ -34,14 +34,25 @@ DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5
 
 # 計画15の理由・追加フィールドを含む日本語payloadのsha256先頭16字。旧値はtask-1-report.md。
 GOLDEN_PLAN = {
-    (OCT18, "start_time", "fair"): "df2bc5b9ce0d0656",
-    (OCT18, "start_time", "rain"): "e27b4de17699c2d0",
-    (Date(2027, 5, 15), "effort", "fair"): "31409ca007a97313",
-    (Date(2027, 5, 15), "effort", "rain"): "e9d3a1f1d4bb58cf",
-    (Date(2027, 7, 24), "effort+car", "fair"): "a6cc1826498912ea",
-    (Date(2027, 7, 24), "effort+car", "rain"): "a0e6b8df93f992e2",
-    (OCT18, "none", "fair"): "c2e13b717231723a",
-    (OCT18, "none", "rain"): "03531395c7323553",
+    (OCT18, "start_time", "fair"): "cc2224e28510cce0",
+    (OCT18, "start_time", "rain"): "8bd8c835793153c9",
+    (Date(2027, 5, 15), "effort", "fair"): "d2b5b99185097cd3",
+    (Date(2027, 5, 15), "effort", "rain"): "8db8b7311d6c4262",
+    (Date(2027, 7, 24), "effort+car", "fair"): "d86611766b296365",
+    (Date(2027, 7, 24), "effort+car", "rain"): "e8eb7379b779efae",
+    (OCT18, "none", "fair"): "4f51be3dec0537ab",
+    (OCT18, "none", "rain"): "13cbb9c691f2ed8f",
+}
+# Plan 32 Task 2 payloads, before rendering lines/tags/theme.
+GOLDEN_PLAN_TASK2 = {
+    (Date(2026, 10, 18), 'start_time', 'fair'): 'df2bc5b9ce0d0656',
+    (Date(2026, 10, 18), 'start_time', 'rain'): 'e27b4de17699c2d0',
+    (Date(2027, 5, 15), 'effort', 'fair'): '31409ca007a97313',
+    (Date(2027, 5, 15), 'effort', 'rain'): 'e9d3a1f1d4bb58cf',
+    (Date(2027, 7, 24), 'effort+car', 'fair'): 'a6cc1826498912ea',
+    (Date(2027, 7, 24), 'effort+car', 'rain'): 'a0e6b8df93f992e2',
+    (Date(2026, 10, 18), 'none', 'fair'): 'c2e13b717231723a',
+    (Date(2026, 10, 18), 'none', 'rain'): '03531395c7323553',
 }
 GOLDEN_PLAN_LEGACY = {
     (OCT18, "start_time", "fair"): "27b22c4ceeea575c",
@@ -88,6 +99,15 @@ def test_japanese_plan_is_byte_identical(key):
         "decisions": True, "sunset": True, "plan_state": {"intake"},
         "question": {"options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN[key]
+    # Restoring Task 2's empty output fields reproduces the entire prior payload.
+    old = p.model_copy(deep=True)
+    old.theme = None
+    for slot in old.slots:
+        slot.experience = slot.value_tags = None
+    assert _hash(old.model_dump_json(exclude={
+        "decisions": True, "sunset": True, "plan_state": {"intake"},
+        "question": {"options": {"__all__": {"answer", "skip"}}},
+    })) == GOLDEN_PLAN_TASK2[key]
     # Only the new default fields differ; retain the previous byte-level golden too.
     assert _hash(p.model_dump_json(exclude={
         "decisions": True, "sunset": True, "theme": True,
@@ -393,11 +413,12 @@ def test_plan_answer_text_english_ok():
     day = Date(2027, 5, 15)
     p = plan(state(day, effort="normal", has_car=True), NOW, fair(day), lang="en")
     text = plan_answer_text(p, "", D, lang="en")
-    assert text.startswith("For Sat, May 15, I planned 3 experiences in ")
+    assert p.theme and text.startswith(p.theme.text + ". ")
+    assert text.removeprefix(p.theme.text + ". ").startswith("For Sat, May 15, I planned 3 experiences in ")
     assert not text.endswith("See the cards for cautions.")
     assert _no_ja(_strip_titles(text, p)), text
     ja = plan(state(day, effort="normal", has_car=True), NOW, fair(day))
-    assert plan_answer_text(ja, "", D).startswith("5月15日（土）、")
+    assert plan_answer_text(ja, "", D).removeprefix(ja.theme.text + "。").startswith("5月15日（土）、")
 
 
 def test_plan_answer_text_english_need_date_time_day_over():

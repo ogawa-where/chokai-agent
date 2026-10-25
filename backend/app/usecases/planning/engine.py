@@ -285,7 +285,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if active(st):
         st.asked.append("intake_done")
     return PlanPayload(
-        status="ok", date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx, lang),
+        status="ok", theme=render.theme(res, ctx, lang), date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx, lang),
         assumptions=[*render.assumptions(st, today, data, lang), render.weather_assumption(weather_sum, mode, lang)],
         slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
         chips=render.chips(res, ctx, result.extra_chips, lang), change_note=note, notes=[*focus_notes, *render.notes(res, ctx, lang)],

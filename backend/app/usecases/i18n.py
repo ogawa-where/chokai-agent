@@ -901,3 +901,18 @@ T.update({'intake.skip': {'ja': '決めずに進める', 'en': 'Skip for now'},
 def norm_lang(lang: str | None) -> str:
     """ja / en のどちらか（それ以外は ja）。"""
     return lang if lang in LANGS else "ja"
+
+
+# 計画32 Task 5
+T.update({
+    "theme.narrative": {"ja": "{title}：{first}から、{last}へ", "en": "{title}: from {first} to {last}"},
+    "theme.values.one": {"ja": "{a}を大事にした1日", "en": "A day built around {a}"},
+    "theme.values.two": {"ja": "{a}と、{b}を大事にした1日", "en": "A day built around {a} and {b}"},
+    "reason.value": {"ja": "{wish}、に合わせて選びました", "en": "Chosen for your wish to {wish}"},
+    "value.wish.view": {"ja": "景色を眺めたい", "en": "take in the scenery"},
+    "value.wish.learn": {"ja": "なるほどと思いたい", "en": "learn something and see why"},
+    "value.wish.move": {"ja": "体を動かしたい", "en": "get moving"},
+    "value.wish.rest": {"ja": "のんびりしたい", "en": "slow down and catch your breath"},
+    "value.wish.local": {"ja": "土地の暮らしにふれたい", "en": "touch local life and faith"},
+    "value.wish.unique": {"ja": "ここでしかできないことをしたい", "en": "do something you can only do here"},
+})

@@ -1824,6 +1824,8 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     data = data if data is not None else get_planning_data()
     day = md_label(p.date, lang)
     out: list[str] = []
+    if first_ok and p.theme:
+        out.append(_sentence(p.theme.text, lang))
     if p.change_note and not (first_ok and p.plan_state.intake):
         out.append(_sentence(_unwrap(p.change_note.strip(), lang), lang))
     n = sum(1 for s in p.slots if s.activity_id)
