@@ -339,3 +339,24 @@ def test_slot_map_numbers_activities_even_after_free_rows(small_data):
     rows=[Item(0,1,kind='free',begin=540,end=600),Item(0,1,a,begin=600,end=660,order=2),
           Item(0,1,b,begin=670,end=730,order=3),Item(0,1,c,begin=740,end=800,order=4)]
     assert slot_map(rows)=={'morning':a.id,'morning#2':b.id,'morning#3':c.id}
+
+
+def test_lunch_wish_prefers_a_plan_with_a_lunch_spot_over_a_packed_lunch():
+    """計画33 の台本 L2-JA-DAY-003：行程の途中のお昼の日に「お昼は九十九島の近くで」と言われたら、
+    お昼の場所が入る組に組み直す（「見つかりませんでした」と答えない）。"""
+    import sys
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "eval" / "stage2"))
+    import value_coverage as vc
+    from app.schemas.plan import PlanAction as A
+    day = date(2027, 5, 15)
+    st = vc.base_state(day, "car")
+    for a in (A(kind="set_condition", key="values", value="view"),
+              A(kind="set_condition", key="interest", value="water"),
+              A(kind="set_condition", key="interest", value="onsen"),
+              A(kind="set_condition", key="end_time", value="17:00")):
+        st = vc._act(st, a, day)
+    before = plan(st, vc.now_for(day), None, data=vc.D)
+    assert any(s.lunch and s.lunch.packed for s in before.slots)
+    st = vc._act(st, A(kind="set_condition", key="lunch_near", value="SITE-0008"), day)
+    after = plan(st, vc.now_for(day), None, data=vc.D)
+    assert any(s.kind == "lunch" and s.lunch.spot_id for s in after.slots)

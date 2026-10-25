@@ -96,7 +96,8 @@ def check(name, expected, record, *, today=None, prev=None):
     answer = record.get('answer', '')
     expected = resolve_refs(expected, record.get('prev_plan'), prev if prev is not None else record.get('prev_ref'), today=today, activity_tags=record.get('activity_tags'))
     if name == 'plan.status':
-        return p.get('status', 'none') == expected
+        # 一覧なら、どれか（計画33：天気しだいで no_plan が正直な答えになる日）
+        return p.get('status', 'none') in expected if isinstance(expected, list) else p.get('status', 'none') == expected
     if name == 'plan.date':
         return p.get('date') == resolve_date(expected, today)
     if name in ('plan.start', 'plan.end'):

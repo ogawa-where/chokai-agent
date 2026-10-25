@@ -204,3 +204,9 @@ def test_day_predicates_count_only_activities(record):
     assert not check('plan.count_increased', 'afternoon', record)
     record['plan']['slots'].append({'slot':'afternoon','activity_id':'ACT-3'})
     assert check('plan.count_increased', 'afternoon', record)
+
+
+def test_plan_status_accepts_a_list(record):
+    """計画33：天気しだいで no_plan も正しい答えになる台本（犬連れ・雨）。"""
+    assert check('plan.status', ['ok', 'no_plan'], record)
+    assert not check('plan.status', ['need_date', 'no_plan'], record)
