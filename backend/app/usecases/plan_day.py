@@ -38,6 +38,7 @@ from app.schemas.plan import (
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t as tr
+from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning import render
 from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START
 from app.usecases.planning.dates import (
@@ -879,7 +880,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         logger.debug("plan_day: 発話の語から %s=%s（%s）", key, value, ev)
         act(key, value)
 
-    if state.intake and args.party_size is None:
+    if intake_active(state) and args.party_size is None:
         count = re.search(r"(?:大人)?(\d+)人|\b(\d+) (?:adults?|people)\b", unicodedata.normalize("NFKC", user_text), re.I)
         if count:
             size = int(count.group(1) or count.group(2))
@@ -1276,7 +1277,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             return shown
 
     # 未解決の時刻への答えでは既定の9時へ進めず、もう一度尋ねる（設計書 2026-10-18 §4.6）。
-    if (not applied.state.intake and tr("answer.unparsed_datetime", lang) in applied.hints
+    if (tr("answer.unparsed_datetime", lang) in applied.hints
             and shown is not None and shown.status == "need_time"):
         applied.state.prompted_time = False
 
@@ -1290,19 +1291,20 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
-    if payload.plan_state.intake and payload.status in ("need_date", "need_time", "need_question"):
-        from app.usecases.planning.intake import utterance
-        if "focus_duration" not in prev.asked:
-            payload.plan_state.asked = [k for k in payload.plan_state.asked if k != "focus_duration"]
-        utterance(payload, prev, now, weather, data, lang)
+    gathering = intake_active(payload.plan_state)
+    if gathering and payload.status == "need_date":
+        payload.notes = [tr("note.past_date" if payload.plan_state.conditions.visit_date.value else "note.need_date", lang)]
     if payload.status in ("need_date", "day_over"):
         apply_period_chips(payload, turn.user_text, args.date_text, now.date(), lang)
     if shown is not None:
         carry_period(shown, payload, lang)
-    # 警告・エンジンの問い・案内の順にし、問いの重複を画面で隠せるようにする（設計書 2026-10-18 §4.6）。
     extra_notes = [*applied.warnings, *applied.hints]
-    if payload.plan_state.intake and payload.status in ("need_date", "need_time"):
-        payload.notes = [*payload.notes, *extra_notes]
+    if gathering and payload.status in ("need_date", "need_time", "need_question"):
+        from app.usecases.planning.intake import utterance
+        if "focus_duration" not in prev.asked:
+            payload.plan_state.asked = [k for k in payload.plan_state.asked if k != "focus_duration"]
+        utterance(payload, prev, now, weather, data, lang, hints=extra_notes,
+                  question_text=payload.notes[0] if payload.status == "need_date" else None)
     elif payload.status != "need_question":
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
 
@@ -1310,12 +1312,12 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
     first = (turn.plan_payload is None or turn.plan_payload.status != "ok") and not turn.payloads
     note = "" if first else tr("sep.notes", lang).join(applied.notes)
-    diff = _diff_note(before, payload, lang) if not (first and payload.plan_state.intake) and (applied.notes or before is not None) else ""
+    diff = _diff_note(before, payload, lang) if not (first and intake_active(prev)) and (applied.notes or before is not None) else ""
     parts = [x for x in (note, payload.change_note) if x]
     joined = tr("sep.sentence", lang).join(parts)
     joined = join_diff(joined, diff, lang)
     payload.change_note = joined or None
-    if payload.plan_state.intake and (first or payload.status != "ok"):
+    if intake_active(prev) and payload.plan_state.intake:
         payload.change_note = None
     if applied.chips and payload.status != "need_question":
         ids = {c.id for c in applied.chips}
@@ -1598,7 +1600,7 @@ def need_time_text(p: PlanPayload, lang: str = "ja") -> str:
 
     遅すぎて採らなかった出発の注記（run_plan_day が notes の先に置く）があれば、その後に聞く。
     """
-    if p.plan_state.intake and p.notes:
+    if intake_active(p.plan_state) and p.notes:
         return p.notes[0]
     ask = tr("note.ask_time", lang)
     warm = next((n for n in p.notes if n.endswith(ask) and n != ask), None)
@@ -1802,7 +1804,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     """plan_day が走ったターンの本文（基本1〜2文に、変更・名指しの除外・未解決の案内を足す）。"""
     if p.status in ("need_experience", "need_question"):
         return p.question.text if p.question else ""
-    if p.plan_state.intake and p.status in ("need_date", "need_time") and p.notes:
+    if intake_active(p.plan_state) and p.status in ("need_date", "need_time") and p.notes:
         return p.notes[0]
     if p.suggest_new_conversation:
         return new_conversation_text(p, lang)
