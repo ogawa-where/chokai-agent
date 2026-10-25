@@ -387,10 +387,12 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
             if value not in (None, "between", "morning", "afternoon"):
                 raise ActionError("invalid lunch position")
             d.lunch_position = value
+            d.lunch_spot = d.lunch_near = None
         elif key == "lunch_spot":
             if value is not None and value not in data.lunch_spots:
                 raise ActionError("unknown lunch spot")
             d.lunch_spot = value
+            d.lunch_near = None
         else:
             if value in data.activities:
                 value = data.activities[value].first_site
@@ -399,6 +401,7 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
             if value is not None and value not in data.sites:
                 raise ActionError("unknown lunch location")
             d.lunch_near = value
+            d.lunch_spot = None
         res.change_note = t("change.day." + key, lang)
         if key == "lunch_position":
             res.change_note = t("change.day.lunch_position_to", lang, position=t("lunch.position."+(value or "between"),lang))
@@ -406,6 +409,13 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
             period=key[6:]
             res.change_note = t("change.day.count",lang,period=t("slot."+period,lang),count=d.counts[period])
         _push_history(st, "set_condition", key, None, str(value))
+        if key.startswith("lunch_"):
+            source = "control"
+            if "lunch" not in st.asked:
+                st.asked.append("lunch")
+            import json
+            _push_history(st, "lunch", str(value) if value is not None else None, source,
+                json.dumps({"position": d.lunch_position or "between", "spot_id": d.lunch_spot, "near": d.lunch_near}))
         return res
 
     if k == "set_condition" and action.key == "focus":

@@ -101,6 +101,15 @@ def check(name, expected, record, *, today=None, prev=None):
         return p.get('date') == resolve_date(expected, today)
     if name in ('plan.start', 'plan.end'):
         return conditions.get(name[5:] + '_time', {}).get('value') == expected
+    if name == 'plan.count_min':
+        return all(sum(bool(s.get('activity_id')) and s.get('slot') == period for s in slots) >= count for period, count in expected.items())
+    if name == 'plan.lunch_kind':
+        return any(s.get('kind') == expected and s.get('lunch') for s in slots)
+    if name == 'plan.day':
+        return all(st.get('day', {}).get(key) == value for key, value in expected.items())
+    if name == 'plan.count_increased':
+        before = (record.get('prev_plan') or {}).get('slots', [])
+        return sum(bool(s.get('activity_id')) and s.get('slot') == expected for s in slots) > sum(bool(s.get('activity_id')) and s.get('slot') == expected for s in before)
     if name == 'plan.slots_min':
         return len(slots) >= expected
     if name == 'plan.slots_max':

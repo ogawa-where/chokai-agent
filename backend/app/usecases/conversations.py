@@ -303,6 +303,10 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     previous_seq = max((h["seq"] for h in previous_history), default=0)
     payload.can_undo = payload.status == "ok" and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload)
     payload.snapshot_id = None  # 写した payload の古い id を保存しない（計画3 最終レビュー M1）
+    if answer_via and previous and (previous.payload.get("question") or {}).get("key") == "lunch":
+        for h in payload.plan_state.history:
+            if h.seq > previous_seq and h.kind == "lunch":
+                h.reason = "question"
     prefs, conv_state = split_state(payload.plan_state)
     snap = await repos.add_snapshot(
         conversation_id,
@@ -318,7 +322,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     def question_key(raw):
         status = raw.get("status")
         return ("visit_date" if status == "need_date" else "start_time" if status == "need_time"
-                else (raw.get("question") or {}).get("key") if status == "need_question" else None)
+                else (raw.get("question") or {}).get("key") if status == "need_question" or (raw.get("question") or {}).get("kind") == "lunch" else None)
 
     key = question_key(payload.model_dump(mode="json"))
     old_key = question_key(previous.payload) if previous else None
@@ -336,12 +340,22 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
         logger.warning("intake event write failed: %s", e)
     liked = sorted(tag for tag, i in payload.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid)
     for h in payload.plan_state.history:
-        if h.seq <= previous_seq or h.kind not in ("experience", "choose", "value"):
+        if h.seq <= previous_seq or h.kind not in ("experience", "choose", "value", "lunch"):
             continue
         if h.kind == "choose" and h.reason == "values":
             continue  # 価値の問いへの答えは question_answered と value_observed に残る（体験の札の選択と混ぜない）
         event = {"snapshot_id": snap.id}
-        if h.kind == "value":
+        if h.kind == "lunch":
+            import json
+            kind = "lunch_chosen"
+            event.update(json.loads(h.change or "{}"))
+            selected_lunch = next((x.lunch for x in payload.slots if x.lunch), None)
+            if event.get("spot_id") is None and selected_lunch:
+                event["spot_id"] = selected_lunch.spot_id
+            old_question = (previous.payload.get("question") or {}) if previous else {}
+            source = "question" if answer_via and old_question.get("key") == "lunch" else h.reason
+            event["source"] = source
+        elif h.kind == "value":
             parts = (h.change or "").split()
             if len(parts) != 3:
                 continue
@@ -373,6 +387,22 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
             await repos.add_event(user_id, conversation_id, kind, event)
         except Exception as e:
             logger.warning("experience event write failed: %s", e)
+    if payload.status == "ok":
+        from app.usecases.planning.assemble import pace_for
+        from types import SimpleNamespace
+        st = payload.plan_state
+        activities = [x for x in payload.slots if x.activity_id]
+        lunch = next((x.lunch for x in payload.slots if x.lunch), None)
+        event = {
+            "snapshot_id": snap.id, "total": len(activities),
+            "morning": sum(x.slot == "morning" for x in activities),
+            "afternoon": sum(x.slot == "afternoon" for x in activities),
+            "pace": pace_for(SimpleNamespace(day_shape=st.day, chosen_values=st.chosen_values, effort=st.conditions.effort.value)),
+            "lunch_spot_id": lunch.spot_id if lunch else None, "packed": bool(lunch and lunch.packed)}
+        try:
+            await repos.add_event(user_id, conversation_id, "activity_count", event)
+        except Exception as e:
+            logger.warning("activity count event write failed: %s", e)
     return snap
 
 

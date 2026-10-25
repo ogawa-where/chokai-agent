@@ -179,7 +179,7 @@ def test_lunch_placeholder_clause(lang, lunch_text):
     lunch.lunch.packed = False
     result = render.decisions(res, ctx, st, render.weather_summary(res, ctx), [], slots, lang)
     text = next(d.text for d in result if d.key == 'placed')
-    assert text.endswith(lunch_text)
+    assert text.endswith(lunch_text.replace('12:00', lunch.start))
     count=sum(s.activity_id is not None for s in slots)
     assert text.startswith(f'{count} 件' if lang == 'ja' else f'Arranged {count} experiences')
 

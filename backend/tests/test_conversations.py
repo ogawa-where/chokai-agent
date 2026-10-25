@@ -102,6 +102,11 @@ def scripted(monkeypatch):
     return calls, script
 
 
+def _acts(repos):
+    """計画33 で ok のプランごとに activity_count が1件増えた。操作の event だけを数える。"""
+    return [e for e in repos._events if e.kind != "activity_count"]
+
+
 def _plan_turn_events(payload: PlanPayload) -> list[dict]:
     return [
         {"event": "tool_start", "data": {"id": "r1", "tool": "plan_day", "label": "プランを組んでいます"}},
@@ -509,8 +514,8 @@ def test_chat_plan_turn_writes_one_plan_event(client, repos, scripted):
     _register(client)
     conv_id = _chat_with_plan(client, scripted)
     snap = asyncio_run(repos.latest_snapshot(conv_id))
-    assert len(repos._events) == 1
-    ev = repos._events[0]
+    assert len(_acts(repos)) == 1
+    ev = _acts(repos)[0]
     assert ev.kind == "plan"
     assert ev.user_id == next(iter(repos._users))
     assert ev.conversation_id == conv_id
@@ -524,8 +529,8 @@ def test_plan_chip_writes_one_chip_event(client, repos, scripted):
     res = client.post("/plan", json={"conversation_id": conv_id,
                                      "action": {"kind": "chip", "chip_id": "more:water"}})
     assert res.status_code == 200, res.text
-    assert len(repos._events) == 1
-    ev = repos._events[0]
+    assert len(_acts(repos)) == 1
+    ev = _acts(repos)[0]
     assert ev.kind == "chip"
     assert ev.conversation_id == conv_id
     assert ev.user_id == next(iter(repos._users))
@@ -539,7 +544,7 @@ def test_plan_without_action_writes_plan_event(client, repos, scripted):
     repos._events.clear()
     res = client.post("/plan", json={"conversation_id": conv_id})
     assert res.status_code == 200
-    assert [(e.kind, e.data["action_kind"]) for e in repos._events] == [("plan", None)]
+    assert [(e.kind, e.data["action_kind"]) for e in _acts(repos)] == [("plan", None)]
 
 
 def test_event_write_failure_does_not_fail_the_turn(client, repos, scripted, monkeypatch):
@@ -822,8 +827,8 @@ def test_plan_set_conditions_saves_once(client, repos, scripted):
     assert payload["plan_state"]["conditions"]["youngest"]["value"] == "preschool"
     snaps = asyncio_run(repos.list_snapshots(conv_id))
     assert len(snaps) == 2 and snaps[-1].action == action
-    assert len(repos._events) == 1
-    assert repos._events[0].data["action_kind"] == "set_conditions"
+    assert len(_acts(repos)) == 1
+    assert _acts(repos)[0].data["action_kind"] == "set_conditions"
     notes = [m for m in asyncio_run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
     assert len(notes) == 1
     assert "人数を4人" in notes[0].content and "未就学" in notes[0].content

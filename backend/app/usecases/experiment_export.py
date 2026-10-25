@@ -13,7 +13,7 @@ from app.crud.repos import (
 from app.usecases.conversations import PLAN_NOTE_KIND
 
 JST = ZoneInfo('Asia/Tokyo')
-EVENT_KINDS = ('plan', 'chip', 'remove', 'set_condition', 'recompute', 'pin', 'unpin', 'restore', 'undo', 'save', 'unsave', 'route')
+EVENT_KINDS = ('plan', 'chip', 'remove', 'set_condition', 'recompute', 'pin', 'unpin', 'restore', 'undo', 'save', 'unsave', 'route', 'lunch_chosen', 'activity_count')
 REMOVE_REASONS = ('not_interested', 'too_hard', 'visited', 'none')
 PARTICIPANT_COLUMNS = (
     'login_id', 'lang', 'registered_at', 'first_seen', 'last_seen', 'active_minutes',
@@ -28,7 +28,7 @@ PARTICIPANT_COLUMNS = (
 )
 TURN_COLUMNS = ('login_id', 'conversation_id', 'turn_no', 'asked_at', 'user_text', 'answered_at', 'assistant_text', 'plan', 'plan_status', 'snapshot_id', 'tools', 'citations', 'replace_reasons', 'lang')
 PLAN_COLUMNS = ('login_id', 'conversation_id', 'seq', 'snapshot_id', 'created_at', 'trigger', 'kind', 'status', 'date', 'mode', 'area', 'morning', 'afternoon', 'slots_other', 'excluded', 'dismissed', 'saved', 'undo_of')
-EVENT_COLUMNS = ('login_id', 'conversation_id', 'event_id', 'created_at', 'kind', 'snapshot_id', 'trigger', 'action_kind', 'target', 'reason', 'detail')
+EVENT_COLUMNS = ('login_id', 'conversation_id', 'event_id', 'created_at', 'kind', 'snapshot_id', 'trigger', 'action_kind', 'target', 'reason', 'detail', 'position', 'spot_id', 'near', 'source', 'total', 'morning', 'afternoon', 'pace', 'lunch_spot_id', 'packed')
 
 
 @dataclass(frozen=True)
@@ -228,6 +228,8 @@ def event_rows(d: ParticipantData) -> list[dict[str, object]]:
                    **{k: _value(data.get(k)) for k in ('snapshot_id', 'trigger', 'action_kind')},
                    target=action.get('activity_id') or action.get('chip_id') or action.get('key') or '',
                    reason=action.get('reason') or '', detail=json.dumps(detail, ensure_ascii=False) if detail else '')
+        for field in ('position', 'spot_id', 'near', 'source', 'total', 'morning', 'afternoon', 'pace', 'lunch_spot_id', 'packed'):
+            row[field] = _value(data.get(field))
         rows.append(row)
     return rows
 

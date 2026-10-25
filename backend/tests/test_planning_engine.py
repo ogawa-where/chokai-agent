@@ -150,7 +150,7 @@ def test_pin_survives_recompute_and_other_changes():
     for chip in ("more:faith_history", "easier", "no_car"):
         p3 = plan(p2.plan_state, NOW, w, PlanAction(kind="chip", chip_id=chip))
         if p3.plan_state.pinned:
-            assert next(s for s in p3.slots if s.slot == "morning").activity_id == morning.activity_id, chip
+            assert any(s.activity_id == morning.activity_id and s.pinned and s.slot == "morning" for s in p3.slots), chip
     p4 = plan(p2.plan_state, NOW, w, PlanAction(kind="unpin", slot="morning"))
     assert p4.plan_state.pinned == {}
 

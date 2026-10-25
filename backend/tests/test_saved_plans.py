@@ -117,8 +117,9 @@ def test_undo_after_chip_restores_the_state_before_the_chip(client, repos, chat_
     assert body["plan"]["change_note"] == "1つ前のプランに戻しました"
     notes = [m.content for m in run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
     assert notes[-1] == "（プランを更新しました：1つ前のプランに戻しました）"
-    assert repos._events[-1].kind == "undo"
-    assert repos._events[-1].data["undo_of"] == s2.id
+    undo = [e for e in repos._events if e.kind != "activity_count"][-1]  # 計画33: ok ごとに activity_count
+    assert undo.kind == "undo"
+    assert undo.data["undo_of"] == s2.id
 
 
 def test_chip_after_undo_applies_to_the_undone_state(client, repos, chat_plan):

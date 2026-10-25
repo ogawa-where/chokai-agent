@@ -251,7 +251,7 @@ def test_text_ok_with_two_items_in_a_slot(data):
     assert text.removeprefix(prefix).startswith("10月18日（日）、") and p.area.name in text
     for s in p.slots:
         if s.activity_id:
-            assert s.title not in text
+            assert s.title in text
     assert f"{sum(bool(s.activity_id) for s in p.slots)} 件組みました。" in text
     assert "入れていません" not in text  # 名指ししていない体験の理由は言わない
     assert "移動時間は含んでいません" not in text  # どのプランにも付く注記は繰り返さない
@@ -328,7 +328,7 @@ def test_text_need_date_and_day_over(data):
 def test_text_change_note_comes_first(data):
     p = _payload(state(DAY), fair(DAY), data)
     p = PlanPayload.model_validate({**p.model_dump(), "change_note": "体力を「らく」にしました（午前を「X」に替えました）"})
-    assert plan_answer_text(p, "", data).removeprefix(p.theme.text + "。" if p.theme else "").startswith("体力を「らく」にしました（午前を「X」に替えました）。10月18日")
+    assert plan_answer_text(p, "", data).startswith("体力を「らく」にしました（午前を「X」に替えました）。")
 
 
 def test_text_empty_island_plan_states_the_reasons(data):

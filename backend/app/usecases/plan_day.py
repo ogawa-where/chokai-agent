@@ -835,11 +835,80 @@ def _apply_values(args, out, state, text, lang, data, *, explicit):
                 out.state.chosen_values.append(value)
 
 
+def day_shape_request(text: str) -> bool:
+    return bool(_day_shape_actions(text))
+
+
+def _day_shape_actions(text: str, data=None, state=None, current_slots=None) -> list[tuple[str, object]]:
+    text = unicodedata.normalize("NFKC", text).lower()
+    if is_question(text) or re.search(r"しなくていい|なくていい|入れない|追加しない|増やさない|減らさない|don't|do not|\bnot\b", text):
+        return []
+    actions = []
+    period = "morning" if re.search(r"午前|morning", text) else "afternoon" if re.search(r"午後|afternoon", text) else None
+    lunch = bool(re.search(r"お昼|昼食|lunch", text))
+    if lunch:
+        if re.search(r"午前の近く|near.*morning", text):
+            return [("lunch_position", "morning")]
+        if re.search(r"午後の近く|near.*afternoon", text):
+            return [("lunch_position", "afternoon")]
+        if re.search(r"途中|中間|between|halfway", text):
+            return [("lunch_position", "between")]
+        if data is None:
+            return [("lunch_near", None)] if re.search(r"近く|near|で|\bat\b", text) else []
+        if re.search(r"近く|near", text):
+            matches = []
+            from app.usecases.caveats import EN_PLACE_ALIASES
+            for alias, name in sorted(EN_PLACE_ALIASES.items(), key=lambda x: -len(x[0])):
+                if re.search(r"\b" + re.escape(alias) + r"\b", text):
+                    text = text.replace(alias, name)
+            for a in data.activities.values():
+                ja, en = _mention_terms(a, data)
+                en |= {a.raw.get("title_en", ""), a.raw.get("name_en", "")} - {""}
+                for term in ja | en:
+                    if len(term) >= 2 and term.lower() in text:
+                        matches.append((len(term), a.id))
+            for spot in data.lunch_spots.values():
+                for name in spot.name.values():
+                    if name.lower() in text:
+                        matches.append((len(name), spot.id))
+            if matches:
+                return [("lunch_near", max(matches)[1])]
+            for sid, site in data.sites.items():
+                if site.name.lower() in text or any(alias.lower() in text for alias in _place_aliases().get(site.name, [])):
+                    return [("lunch_near", sid)]
+        kinds = {"farm": r"牧場|farm", "michinoeki": r"道の駅|roadside station", "visitor_center": r"ビジターセンター|visitor cent(?:er|re)", "lodge": r"山荘|小屋|lodge|hut", "onsen": r"温泉|onsen|hot spring", "food_experience": r"そば|soba"}
+        spots = [x for x in data.lunch_spots.values() if any(n.lower() in text for n in x.name.values()) or re.search(kinds.get(x.kind, r"(?!)"), text)]
+        if spots:
+            from app.usecases.planning.travel import travel_minutes
+            rows = current_slots or {}
+            before = [a for k, a in rows.items() if k.split("#")[0] == "morning" and a in data.activities]
+            after = [a for k, a in rows.items() if k.split("#")[0] == "afternoon" and a in data.activities]
+            sites = [data.activities[a].first_site for a in before[-1:] + after[:1]]
+            named = [x for x in spots if any(n.lower() in text for n in x.name.values())]
+            spots = named or spots
+            spot = min(spots, key=lambda x: (sum(travel_minutes(data, x.site_id, site)[0] for site in sites), x.id))
+            return [("lunch_spot", spot.id)]
+        return []
+    if period and re.search(r"だけ|\bonly\b", text):
+        for tag, patterns in _INTEREST_WORDS.items():
+            if any(re.search(p, text, re.I) for p in patterns):
+                return [("period_tag", period+":"+tag), ("count_"+period, 1)]
+    if re.search(r"もう(?:1|一)つ|もっと入れ|詰め込|(?:add|one more|another).*?(?:stop|morning|afternoon)|one more", text):
+        actions.append(("count_"+(period or "total"), "+1"))
+        if "詰め込" in text or "pack" in text:
+            actions.append(("pace", "full"))
+    elif re.search(r"もっと少なく|減らして|少なめ|fewer stops|less stops|remove.*stop", text):
+        actions.append(("count_total", "-1"))
+        if re.search(r"ゆっくり|のんびり|relax|slow|easy", text):
+            actions.append(("pace", "slow"))
+    return actions
+
+
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data,
                now_minutes: int | None = None, date_from_text: bool = True,
                time_from_text: bool = False, lang: str = "ja",
                shown_status: str | None = None, shown_activity_names: tuple[str, ...] = (),
-               explicit_values: bool = False) -> Applied:
+               explicit_values: bool = False, current_slots: dict | None = None) -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
@@ -924,7 +993,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if not negated:
             easy = r"ゆっくり(?:したい|歩きたい|回りたい|過ごしたい|め)|のんびり(?:したい|過ごしたい|歩きたい)|楽に|らくに|無理なく|疲れない|\b(?:take it easy|slower pace|more relaxed|less walking|easier)\b"
             hard = r"しっかり歩きたい|がっつり|きつくても|\b(?:more hiking|harder|challenging)\b"
-            if re.search(easy, pace_text):
+            if re.search(easy, pace_text) or (re.search(r"少なく|減らして|少なめ|fewer|less stops", pace_text) and re.search(r"ゆっくり|のんびり", pace_text)):
                 if args.effort is None:
                     act("effort", "easy")
                 if not explicit_values:
@@ -936,6 +1005,18 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                 if not explicit_values:
                     observe_value(out.state, "move", 2, 1, source="refine")
                     observe_value(out.state, "rest", -1, 1, source="refine")
+
+    if shown_status in ("ok", "no_plan"):
+        for key, value in _day_shape_actions(user_text, data, out.state, current_slots):
+            result = apply_action(out.state, PlanAction(kind="set_condition", key=key, value=value),
+                today=today, data=data, current_area=None, current_slots=current_slots or {}, lang=lang)
+            out.state = result.state
+            for h in out.state.history[-1:]:
+                if h.kind == "lunch":
+                    h.reason = "text"
+            out.changed = True
+            if result.change_note:
+                out.notes.insert(0, result.change_note)
 
     mentions = safety_mentions(user_text)
     # 75歳以上・車椅子は LLM の経路から外す（E1' の適合率 0.67：「70代」「ベビーカー」を取り違えた）。
@@ -1193,7 +1274,10 @@ def _slot_titles(p: PlanPayload) -> dict[str, list[str]]:
 def _grouped_slots(p: PlanPayload) -> str:
     groups: dict[str, list[str]] = {}
     for s in p.slots:
-        groups.setdefault(s.slot, []).append(s.title)
+        title = (s.start + " " if s.start else "") + s.title
+        if s.lunch and s.lunch.experience:
+            title += "（" + s.lunch.experience + "）"
+        groups.setdefault(s.slot, []).append(title)
     return "／".join(f"{SLOT_JA.get(k, k)}: {'・'.join(v)}" for k, v in groups.items())
 
 
@@ -1264,13 +1348,23 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         # 「おすすめは？」には関心の手がかりが無い。LLM の推した関心（実機：湿原を「おすすめは」から）は捨て、段で聞く（計画30）
         turn.dropped += [f"interest:{c.tag}:bare_recommendation" for c in args.interest_changes]
         args = args.model_copy(update={"interest_changes": [], "avoid": []})
-    applied = apply_args(args, prev, turn.user_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
+    request_text = turn.user_text
+    lunch_answer = bool(shown and shown.question and shown.question.kind == "lunch"
+        and not is_question(request_text) and re.search(r"午前|午後|中間|途中|morning|afternoon|between", request_text, re.I))
+    if lunch_answer and not re.search(r"お昼|昼食|lunch", request_text, re.I):
+        request_text = "lunch " + request_text
+    applied = apply_args(args, prev, request_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
                          date_from_text=turn.plan_payload is None or asking,
                          time_from_text=asking or time_proposal or turn.plan_payload is None, lang=lang,
                          shown_status=shown.status if shown is not None else None,
                          shown_activity_names=tuple(shown_names),
+                         current_slots={f"{x.slot}#{i}": x.activity_id for i, x in enumerate(shown.slots) if x.activity_id} if shown else {},
                          explicit_values=(turn.plan_payload is None and not turn.payloads) or bool(
                              shown and shown.status == "need_question" and shown.question and shown.question.key == "values"))
+    if lunch_answer:
+        for h in applied.state.history:
+            if h.kind == "lunch" and h.seq > max((x.seq for x in prev.history), default=0):
+                h.reason = "question"
     first = turn.plan_payload is None and not turn.payloads
     answering_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
     applied.changed = applied.changed or _without_area(applied.state) != _without_area(prev)
@@ -1575,12 +1669,29 @@ def has_negative_cue(evidence: str) -> bool:
 INSTRUCTION_NEED_EXPERIENCE = "体験の候補の札はシステムが表示済み。あなたは書かない"
 
 
-def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
+def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str = "ja") -> str:
     """LLM に返す要約。カードの全体は送らない（文脈の予算）。
 
     本文はコードが書くので、ここに載せるのは「何を組んだか」の骨組みだけ（日付・地域・枠の体験名・
     前提）。入れなかった体験の理由は載せない（LLM が言い換えて誤った：ライブ試験）。
     """
+    if lang == "en":
+        rows = []
+        for row in sorted(p.slots, key=lambda x: tuple(map(int, x.start.split(":"))) if x.start else (99, 99)):
+            title = row.title
+            if re.search(r"[ぁ-ゖァ-ヺ一-龯]", title):
+                title = row.experience or row.activity_id or "Lunch and rest"
+            detail = row.lunch.experience if row.lunch else None
+            rows.append([row.start, row.slot, title, detail])
+        out = {"status": p.status, "date": str(p.date) if p.date else None, "rows": rows,
+               "instruction": "The system displays the itinerary. Answer only the requested facts."}
+        text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+        while len(text) > limit and any(len(r[2]) > 12 or len(r[3] or "") > 12 for r in rows):
+            longest = max(((r, i) for r in rows for i in (2, 3)), key=lambda x: len(x[0][x[1]] or ""))
+            row, index = longest
+            row[index] = row[index][:-8]
+            text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+        return text[:limit]
     if p.status in ("need_experience", "need_question"):
         return json.dumps({"status": p.status, "options": [o.label for o in p.question.options] if p.question else [],
                            "instruction": INSTRUCTION_NEED_EXPERIENCE}, ensure_ascii=False)[:limit]
@@ -1596,11 +1707,11 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
     assumptions = [f"{a.label}:{a.value_label}{'(仮)' if a.inferred else ''}"
                    for a in p.assumptions if a.key != "visit_date"]
     out: dict = {
-        "status": "ok",
+        "status": p.status,
         "date": f"{md_label(p.date)}" if p.date else None,
         "area": p.area.name if p.area else None,
         "assumptions": assumptions,
-        "slots": [{"slot": SLOT_JA.get(s.slot, s.slot), "title": s.title} for s in p.slots],
+        "slots": [{"slot": SLOT_JA.get(s.slot, s.slot), "title": s.title, "start": s.start, "kind": s.kind, **({"experience": s.lunch.experience} if s.lunch and s.lunch.experience else {})} for s in p.slots],
         "excluded": [e.title for e in p.excluded],
         "instruction": INSTRUCTION_OK,
     }
@@ -1634,6 +1745,12 @@ def plan_block_text(p: PlanPayload, state: PlanState, data, lang: str = "ja") ->
     if p.status in ("need_experience", "need_question"):
         return tr("experience.block", lang, options=(" / " if lang == "en" else "／").join(
             o.label for o in p.question.options) if p.question else "")
+    if lang == "en":
+        lines = [f"Current plan: {p.status}; {p.date}"]
+        if p.change_note:
+            lines.append(p.change_note)
+        lines.extend(_slot_sentences(p, lang))
+        return "\n".join(lines)[:PLAN_BLOCK_MAX_CHARS]
     lines = ["## 現在のプラン（利用者の画面に表示中）"]
     if p.status == "day_over" and day_over_is_today(p):
         lines.append("- 日付: 今日（行程の時間は過ぎた。プランは無い。別の日が要る）")
@@ -1760,28 +1877,23 @@ def _reason_clause(reason, lang: str = "ja") -> str:
 
 
 def _slot_sentences(p: PlanPayload, lang: str = "ja") -> list[str]:
-    """枠ごとの体験と理由。同じ理由の体験は1文にまとめる。体験の無い枠（昼食・自由時間）は1文。"""
-    groups: dict[str, dict[str, list[str]]] = {}  # 理由 → 枠 → 体験名
-    others: list[str] = []
-    for s in p.slots:
-        where = tr(f"slot_in.{s.slot}", lang) if f"slot_in.{s.slot}" in I18N else s.slot
-        if s.activity_id:
-            clause = _reason_clause(s.reason, lang) if s.reason else ""
-            groups.setdefault(clause, {}).setdefault(where, []).append(tr("quote", lang, s=s.title))
-        else:
-            others.append(tr("answer.other", lang, where=where, title=s.title))
-    out: list[str] = []
-    and_, sep = tr("sep.and", lang), tr("sep.clause", lang)
-    and_quote = and_ + tr("quote", lang, s="")[:1]  # 「と「」：体験名の中に「と」があるときは「、」でつなぐ
-    for clause, by_slot in groups.items():
-        parts = [tr("answer.group_part", lang, where=where, titles=and_.join(titles))
-                 for where, titles in by_slot.items()]
-        names = parts[0] if len(parts) == 1 else (
-            and_.join(parts) if len(parts) == 2 and all(and_quote not in x for x in parts) else sep.join(parts))
-        out.append(tr("answer.group", lang, names=names, clause=clause) if clause
-                   else tr("answer.group_noreason", lang, names=names))
-    if others:
-        out.append(tr("answer.others_end", lang, items=sep.join(others)))
+    out = []
+    for row in sorted(p.slots, key=lambda x: tuple(map(int, x.start.split(":"))) if x.start else (99,99)):
+        if row.activity_id:
+            where = {"morning": "Morning", "afternoon": "Afternoon"}.get(row.slot, "Day") if lang == "en" else SLOT_JA.get(row.slot, row.slot)
+            title = row.title
+            if lang == "en" and re.search(r"[ぁ-ゖァ-ヺ一-龯]", title):
+                title = row.experience or f"Experience {row.activity_id}"
+            out.append(f"{where} at {row.start}: {title.rstrip(chr(46))}." if lang == "en" else f"{where}{row.start}は「{row.title}」。")
+        elif row.lunch:
+            info = row.lunch
+            if info.packed:
+                out.append("Lunch is during the activity." if lang == "en" else "お昼は行程の途中で取ります。")
+            elif info.spot_id:
+                experience = (info.experience or "").rstrip("。.")
+                out.append(f"Lunch at {row.title}" + (f" ({experience})" if experience else "") + "." if lang == "en" else f"お昼は{row.title}で" + (f"（{experience}）" if experience else "") + "。")
+            else:
+                out.append("Lunch and a break in the area; no suitable experience-linked lunch spot was found nearby." if lang == "en" else "お昼は地域内で自由に休憩します。この近くに体験と結びついたお昼の場所は見つかりませんでした。")
     return out
 
 
@@ -1921,10 +2033,10 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     data = data if data is not None else get_planning_data()
     day = md_label(p.date, lang)
     out: list[str] = []
-    if first_ok and p.theme:
-        out.append(_sentence(p.theme.text, lang))
     if p.change_note and not (first_ok and p.plan_state.intake):
         out.append(_sentence(_unwrap(p.change_note.strip(), lang), lang))
+    if first_ok and p.theme:
+        out.append(_sentence(p.theme.text, lang))
     n = sum(1 for s in p.slots if s.activity_id)
     notes = [x for x in p.notes if x and x not in _GENERIC_NOTES]
     if n == 0:
@@ -1980,6 +2092,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
             out.append(tr("answer.made_rain", lang))
         elif not p.weather.available:
             out.append(tr("answer.made_no_forecast", lang))
+    out += _slot_sentences(p, lang)
     out += _excluded_sentences(named_excluded(p, user_text, data), lang)
     out += [_sentence(x, lang) for x in notes]
     if not n:
