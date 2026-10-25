@@ -355,7 +355,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                 pos = ctx.day_shape.lunch_position or "between"
                 info = LunchInfo(spot_id=spot.id if spot else None, name=spot.name[lang] if spot else None,
                     food=spot.food[lang] if spot else None, experience=spot.experience[lang] if spot else None,
-                    hours=" / ".join(r["open"]+"–"+r["close"] for r in (spot.hours or []) if not r.get("months") or ctx.day.month in r["months"]) or None if spot else None,
+                    hours=" / ".join(r["open"]+("–" if lang == "en" else "〜")+r["close"] for r in (spot.hours or []) if not r.get("months") or ctx.day.month in r["months"]) or None if spot else None,
                     checks=checks, packed=it.packed, position=pos,
                     near_label=ctx.data.sites[ctx.day_shape.lunch_near].name if ctx.day_shape.lunch_near else None,
                     options=[LunchOption(position=p, label=t("lunch.position."+p, lang),
