@@ -133,8 +133,10 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         liked_tag = next((tag for tag in (act.primary_tag, act.secondary_tag) if tag in liked), None)
         detail = ((f"For {render.tag_label(data, liked_tag, lang)} lovers" if lang == "en" else f"{render.tag_label(data, liked_tag, lang)}がお好きな方に")
                   if liked_tag else _card_line(reason.clauses[0] if reason.clauses else t("reason.duration", lang, duration=render.duration_label(act, lang))))
-        if act.id in value_picks:
-            detail = t("values.detail." + value_picks[act.id], lang)
+        central = next((v for v in state.chosen_values if data.value_tags.get(act.id, {}).get(v) == 2), None)
+        if act.id in value_picks or (central and reason.code == "value"):
+            # 札の1行は「◯◯したい方に」でそろえる（理由の文「…に合わせて選びました」を札に出さない。計画32 の実機）
+            detail = t("values.detail." + value_picks.get(act.id, central), lang)
         options.append(QuestionOption(answer=(t("answer.experience_unnamed", lang) if lang == "en" else t("answer.experience", lang, title=act.title)), label=act.title, action=PlanAction(kind='set_condition', key='focus', value=act.id),
             activity_id=act.id, detail=detail,
             area=area_name(data, act_area, lang), duration=render.duration_label(act, lang)))
