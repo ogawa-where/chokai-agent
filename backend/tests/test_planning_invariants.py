@@ -37,6 +37,7 @@ class _Plan:
         from app.usecases.planning.assemble import Item
         from app.usecases.planning.context import Hit
         from app.usecases.planning.templates import T
+        from app.usecases.planning.dates import parse_hm
 
         self.mode = payload.mode
         self.items = []
@@ -48,7 +49,10 @@ class _Plan:
             hits = [Hit(ctx.data.rules.get(r) or T[r]) for r in sorted(ids)]
             access = [Hit(T["PLAN-ACCESS"])] * len(s.access_notes)
             self.items.append(Item(start=idx[s.slot], span=s.span, act=act, hits=hits, access=access,
-                                   order=s.order_in_slot))
+                                   order=s.order_in_slot, begin=parse_hm(s.start), end=parse_hm(s.end),
+                                   kind="lunch" if s.lunch else s.kind, packed=bool(s.lunch and s.lunch.packed),
+                                   spot=ctx.data.lunch_spots.get(s.lunch.spot_id) if s.lunch else None,
+                                   travel=s.travel_minutes, travel_est=s.travel_estimated))
 
 
 def _run(days_step: int):
@@ -69,7 +73,8 @@ def _run(days_step: int):
                         w = wf(day, now=now)
                         p = plan(st, now, w, data=data)
                         ctx = PlanContext.build(data, p.plan_state, now, w)
-                        v = verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx)
+                        v = (verify_plan(_Plan(p, ctx), ctx) if p.status == "ok" else []) + verify_payload(p, ctx)
+                        assert p.status != "ok" or any(s.activity_id for s in p.slots)
                         key = (day.isoformat(), car, pname, effort, wname)
                         if v:
                             violations.append((key, v[:3]))
@@ -120,7 +125,8 @@ def _run_time_grid(days_step: int):
                     w = WEATHER[wname](day, now=now)
                     p = plan(st, now, w, data=data)
                     ctx = PlanContext.build(data, p.plan_state, now, w)
-                    v = verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx)
+                    v = (verify_plan(_Plan(p, ctx), ctx) if p.status == "ok" else []) + verify_payload(p, ctx)
+                    assert p.status != "ok" or any(s.activity_id for s in p.slots)
                     n += 1
                     if v:
                         violations.append(((day.isoformat(), car, wname, start, end), v[:3]))
@@ -168,7 +174,8 @@ def test_safety_invariants_hot_days():
                     w = fair(day, temp=temp, now=now)
                     p = plan(st, now, w, data=data)
                     ctx = PlanContext.build(data, p.plan_state, now, w)
-                    v = verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx)
+                    v = (verify_plan(_Plan(p, ctx), ctx) if p.status == "ok" else []) + verify_payload(p, ctx)
+                    assert p.status != "ok" or any(s.activity_id for s in p.slots)
                     if v:
                         violations.append(((day.isoformat(), car, pname, temp), v[:3]))
                     for s in p.slots:

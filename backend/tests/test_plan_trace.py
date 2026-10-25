@@ -32,7 +32,7 @@ def test_intake_transitions_and_persisted_trace(monkeypatch):
         await conversations._save_snapshot(repos, user.id, conv.id, previous, 'chat', None, None)
         # Experience selection does not re-score experience candidates.
         from app.crud.activity_store import get_planning_data
-        aid = next(iter(get_planning_data().activities))
+        aid = "ACT-0106"  # A feasible focus keeps this test about the ordinary intake trace.
         actions = [PlanAction(kind='set_condition', key='focus', value=aid),
                    PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()),
                    PlanAction(kind='skip_question', key='start_time')]

@@ -46,8 +46,14 @@ def _assemble(state: PlanState, now: datetime, weather: WeatherContext | None,
 
 def slot_map(items) -> dict[str, str]:
     """枠 → 体験 ID。1枠に2件なら2件目は「morning#2」のキー（固定には1件目の「morning」を使う）。"""
-    return {SLOT_NAMES[it.start] + ("#2" if it.order == 2 else ""): it.act.id
-            for it in sorted(items, key=lambda x: (x.start, x.order)) if it.act}
+    out, counts = {}, {}
+    for it in sorted(items,key=lambda it: (it.begin if it.begin is not None else it.start*720,it.order)):
+        if it.act:
+            period=SLOT_NAMES[it.start]
+            counts[period]=counts.get(period,0)+1
+            key=period+(f"#{counts[period]}" if counts[period]>1 else "")
+            out[key]=it.act.id
+    return out
 
 
 def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData, lang: str = "ja") -> str:
@@ -261,9 +267,18 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             if _usable(ev, ctx) and slot is not None:
                 st.pinned = {**{s: a for s, a in st.pinned.items() if a != aid}, SLOT_NAMES[slot]: aid}
             else:
+                from app.usecases.planning.experience import unavailable
+                alternative = unavailable(st, ctx, act, ev, lang)
+                if alternative:
+                    return alternative
                 focus_notes.append(t("note.focus_unavailable", lang, title=act.title))
         st.focus = None
     ctx, res = _assemble(st, now, weather, data)
+    if res.plan is None and st.pinned:
+        dropped = list(st.pinned.values())
+        st.pinned = {}
+        ctx, res = _assemble(st, now, weather, data)
+        res.dropped_pins = list(dict.fromkeys([*res.dropped_pins, *dropped]))
     if res.dropped_pins:
         st.pinned = {s: a for s, a in st.pinned.items() if a not in res.dropped_pins}
     sig = weather_signature(weather, ctx.day)
@@ -292,9 +307,10 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if active(st):
         st.asked.append("intake_done")
     return PlanPayload(
-        status="ok", theme=render.theme(res, ctx, lang), date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx, lang),
+        status="ok" if res.plan and any(it.act for it in res.plan.items) else "no_plan", theme=render.theme(res, ctx, lang), date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx, lang),
         assumptions=[*render.assumptions(st, today, data, lang), render.weather_assumption(weather_sum, mode, lang)],
         slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
+        date_chips=render.date_chips(today, lang=lang) if res.plan is None else [],
         chips=render.chips(res, ctx, result.extra_chips, lang), change_note=note, notes=[*focus_notes, *render.notes(res, ctx, lang)],
         decisions=render.decisions(res, ctx, st, weather_sum, excluded, slots, lang),
         question=(None if st.intake or (action is not None and action.kind in ("undo", "restore"))

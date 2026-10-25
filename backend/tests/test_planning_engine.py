@@ -78,13 +78,14 @@ def test_hard_allows_l4():
 def test_slots_cover_three_parts_with_times_and_maps():
     p = plan(state(OCT18), NOW, fair(OCT18))
     assert [s.slot for s in p.slots][0] == "morning"
-    covered = sum(s.span for s in p.slots if s.order_in_slot == 1)
-    assert covered == 3
+    from test_planning_invariants import _Plan
+    ctx = _ctx(OCT18)
+    assert not verify_plan(_Plan(p,ctx),ctx)
     for s in p.slots:
         if s.kind == "activity":
             assert s.maps_url.startswith("https://www.google.com/maps/search/?api=1&query=")
             assert s.point and s.reason and s.verdict in ("ok", "check")
-    assert "移動時間は含んでいません" in p.notes
+    assert any("移動時間は道路の距離" in n for n in p.notes)
 
 
 def test_same_primary_tag_at_most_two():
@@ -178,7 +179,7 @@ def test_pinned_activity_that_becomes_invalid_is_dropped_with_note():
     st.pinned = {"morning": "ACT-0101"}  # 山頂日帰りは置けない
     p = plan(st, NOW, fair(OCT18))
     assert "ACT-0101" not in acts_of(p) and p.plan_state.pinned == {}
-    assert any("固定していた" in n for n in p.notes)
+    assert any("固定を外しました" in n for n in p.notes)
 
 
 # --- 嗜好の更新（§6.3・§6.4） ---------------------------------------------------
@@ -258,9 +259,13 @@ def _ctx(day, **cond):
 
 
 def _plan_with(aid, start, span, ctx, hits=None, mode="fair"):
-    items = [Item(start=i, span=1) for i in range(3) if not (start <= i < start + span)]
-    items.append(Item(start=start, span=span, act=act(aid), hits=hits or []))
-    return Assembled(area="x", mode=mode, items=sorted(items, key=lambda i: i.start), total=0, free_slots=0)
+    from app.usecases.planning.gates import required_minutes
+    activity=act(aid); begin=ctx.bounds[start]; end=begin+required_minutes(activity)
+    items=[Item(start=start,span=span,act=activity,hits=hits or [],begin=begin,end=end)]
+    if ctx.start<720 and ctx.end>=810:
+        packed=activity.band in (3,4) and begin<=720 and end>=780
+        items.append(Item(start=1,span=1,kind="lunch",begin=720,end=780,packed=packed))
+    return Assembled(area="x",mode=mode,items=items,total=0,free_slots=0)
 
 
 def test_verify_detects_forbidden_items():

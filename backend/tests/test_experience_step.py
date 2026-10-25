@@ -161,7 +161,8 @@ def test_focus_pin_and_unavailable_are_pure():
     st.focus = bad
     p = plan(st, NOW, fair(DAY), data=D)
     assert p.plan_state.focus is None
-    assert any('この日は組めない' in n for n in p.notes)
+    assert p.status == 'need_experience' and 'この日は組めません' in p.question.text
+    assert any(o.activity_id for o in p.question.options)
 
 
 @pytest.mark.parametrize('text', ['おすすめは？', '何かおすすめ', 'Any recommendations?', 'What would you recommend?'])
