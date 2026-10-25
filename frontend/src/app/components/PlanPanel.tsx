@@ -45,7 +45,7 @@ import {
   type PlanPayload,
 } from "../lib/plan";
 import { PlanTheme } from "./PlanTheme";
-import { PlanItinerary } from "./PlanItinerary";
+import { NoPlanDetails, PlanItinerary } from "./PlanItinerary";
 import type { MapPoint } from "./PlanMap";
 import { RouteControls, RouteNotes } from "./RouteControls";
 import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
@@ -103,7 +103,7 @@ export function PlanChips({
   // 条件のチップ（💪 体力・🚗 車・♨ 関心）と同じ操作のものは出さない（研究者の判断 2026-10-20）。
   // 残るのはほかの地域で・どれを中心に・ペットなし・急な道を避ける。
   const chips =
-    plan.status === "ok"
+    (plan.status === "ok" || plan.status === "no_plan")
       ? plan.chips.filter(
           (c) => !["easier", "harder", "no_car", "rain_mode", "fair_mode"].includes(c.id) && !c.id.startsWith("more:"),
         )
@@ -383,10 +383,11 @@ function Itinerary({
 }
 
 function mapPoints(plan: PlanPayload): MapPoint[] {
-  return plan.slots
+  return groupSlots(plan.slots).flatMap(g => g.items)
     .filter((s) => s.point)
     .map((s) => ({
       no: s.no,
+      lunch: s.kind === "lunch",
       lat: s.point!.lat,
       lon: s.point!.lon,
       title: s.title,
@@ -435,7 +436,7 @@ function MapBlock({
           onPickOrigin={route?.pick}
         />
       </Suspense>
-      {route && <RouteNotes route={route} />}
+      {route && <RouteNotes route={route} plan={plan} />}
       <p className="map-caption" data-testid="plan-map-caption">
         {mapCaption()}
       </p>
@@ -703,11 +704,11 @@ export function PlanOverlay({
             route={route}
           />
           <ol className="mt-2 flex flex-col gap-0.5" style={{ fontSize: "14px" }}>
-            {plan.slots
-              .filter((s) => s.kind === "activity")
+            {groupSlots(plan.slots).flatMap(g => g.items)
+              .filter((s) => s.kind === "activity" || s.kind === "lunch")
               .map((s) => (
                 <li key={s.no} className="text-body whitespace-normal">
-                  {s.no > 0 && <span className="summary-no">{s.no}</span>}{" "}{s.title}
+                  {(s.kind === "lunch" || s.no > 0) && <span className="summary-no">{s.kind === "lunch" ? t("plan.lunch_pin") : s.no}</span>}{" "}{s.title}
                 </li>
               ))}
           </ol>
@@ -735,6 +736,7 @@ export function PlanSummaryCard({
     .map((slot) => activityImage(slot.activity_id))
     .find((image) => image !== null);
   const groups = groupSlots(plan.slots);
+  if (plan.status === "no_plan") return <NoPlanDetails plan={plan} />;
   const cautions = countCautions(plan);
   const checks = plan.day_checks.length;
   return (
@@ -772,10 +774,10 @@ export function PlanSummaryCard({
             <p className="summary-heading">{g.heading}</p>
             <ul>
               {g.items.map((s) => (
-                <li key={s.no} className="summary-row">
+                <li key={`${s.start}-${s.kind}-${s.no}`} className="summary-row">
                   <span className="slot-time">{s.start}</span>
                   <span className="min-w-0 text-body">
-                    {s.no > 0 && <span className="summary-no">{s.no}</span>}{" "}{s.title}
+                    {(s.kind === "lunch" || s.no > 0) && <span className="summary-no">{s.kind === "lunch" ? t("plan.lunch_pin") : s.no}</span>}{" "}{s.title}
                     {/* 計画32：何をして、何に気づくか（データの2文）。体験として読めるように一覧にも出す */}
                     {s.experience && <span className="slot-experience block text-sm text-muted-foreground" data-testid="slot-experience">{s.experience}</span>}
                   </span>

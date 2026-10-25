@@ -1,3 +1,4 @@
+import { NoPlanDetails } from "./PlanItinerary";
 import { useReveal, useTraceBeat } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
@@ -397,6 +398,7 @@ export function ChatScreen({
     finalizingRef.current = false;
     let pendingDecisions: ToolTraceEntry["decisions"];
     let pendingPlanStatus: ToolTraceEntry["planStatus"];
+    let noPlanText: string | undefined;
     const controller = new AbortController();
     abortRef.current = controller;
     const isCurrentTurn = () => !controller.signal.aborted && turnRef.current?.clientTurnId === clientTurnId;
@@ -438,6 +440,7 @@ export function ChatScreen({
               pendingDecisions = decisions;
               pendingPlanStatus = payload.status;
             }
+            noPlanText = payload.status === "no_plan" ? payload.notes[0] : undefined;
             planner.receive(payload);
             planThisTurnRef.current = true;
             setPlanThisTurn(true);
@@ -546,7 +549,7 @@ export function ChatScreen({
         ...m,
         {
           role: "assistant",
-          text: answerRef.current || t("chat.empty_answer"),
+          text: noPlanText ?? (answerRef.current || t("chat.empty_answer")),
           toolTrace: toolTraceRef.current,
           citations: done.citations ?? [],
           finishReason: done.finish_reason,
@@ -738,19 +741,20 @@ export function ChatScreen({
         const text = payload.status === "ok" ? payload.reply_message
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
           : payload.notes[0];
+        const reply = payload.status === "no_plan" ? payload.notes[0] : payload.reply_message;
         // Streaming /chat and restored snapshots never enter this live /plan reveal.
         if ((answer !== undefined || payload.trace?.length) && text) setRevealRequest({ text, payload });
         if (!bubble) {
-          if (payload.reply_message) {
+          if (reply) {
             storedReply = true;
-            setMessages(messages => [...messages, { role: "assistant", text: payload.reply_message!, hasPlan: true, toolTrace: planTraceEntries(payload.trace) }]);
+            setMessages(messages => [...messages, { role: "assistant", text: reply, hasPlan: true, toolTrace: planTraceEntries(payload.trace) }]);
           }
           return;
         }
         setMessages(messages => messages.flatMap((m, index) => m === bubble ? [
           ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message, hasPlan: true, toolTrace: planTraceEntries(planner.plan?.trace) }] : []),
           m,
-          ...(payload.reply_message ? [{ role: "assistant" as const, text: payload.reply_message, hasPlan: true, toolTrace: planTraceEntries(payload.trace) }] : []),
+          ...(reply ? [{ role: "assistant" as const, text: reply, hasPlan: true, toolTrace: planTraceEntries(payload.trace) }] : []),
         ] : [m]));
       }).then(
         (note) => {
@@ -1095,7 +1099,7 @@ export function ChatScreen({
         {!revealing && <div className="contents">
         {!messages.some(m => m.role === "assistant" && m.toolTrace?.length && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} collapsed />}
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
-        {plan.status === "ok" && <ConditionChips resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
+        {(plan.status === "ok" || plan.status === "no_plan") && <ConditionChips resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {showRebuilding && !pending && (
           <p
@@ -1123,7 +1127,7 @@ export function ChatScreen({
             )}
           </>
         ) : (
-          plan.status !== "need_experience" && plan.status !== "need_question" && plan.notes.length > 0 && (
+          plan.status !== "no_plan" && plan.status !== "need_experience" && plan.status !== "need_question" && plan.notes.length > 0 && (
             <p
               className="bubble-assistant"
               aria-live={revealRequest?.payload === plan ? "polite" : undefined}
@@ -1133,13 +1137,14 @@ export function ChatScreen({
             </p>
           )
         )}
+        {plan.status === "no_plan" && <NoPlanDetails plan={plan} />}
         {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{plan.question.text}</p>}
         {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
         {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
-        {plan.status === "ok" && (
+        {(plan.status === "ok" || plan.status === "no_plan") && (
           <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction}
             extra={
               <button type="button" className="plan-chip max-w-full whitespace-normal"

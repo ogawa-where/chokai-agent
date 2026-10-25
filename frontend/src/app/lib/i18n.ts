@@ -43,6 +43,18 @@ const DICT = {
 
   "experience.options": { ja: "体験の候補", en: "Experience options" },
   "interest.options": { ja: "関心の候補", en: "Interest options" },
+  "trace.plan.no_plan": { ja: "この条件では組めませんでした", en: "Couldn't build a plan under these conditions" },
+  "plan.travel": { ja: "車で約{n}分", en: "About {n} min by car" },
+  "plan.free_hours": { ja: "約{n}時間", en: "about {n} hr" },
+  "plan.free_half_hours": { ja: "約{n}時間半", en: "about {n} hr" },
+  "plan.free_minutes": { ja: "約{n}分", en: "about {n} min" },
+  "plan.free_duration": { ja: "{title}（{duration}）", en: "{title} ({duration})" },
+  "plan.lunch_food": { ja: "食事: {food}", en: "Food: {food}" },
+  "plan.lunch_hours": { ja: "営業: {hours}", en: "Hours: {hours}" },
+  "plan.lunch_position": { ja: "お昼の場所", en: "Where to have lunch" },
+  "plan.lunch_no_spot": { ja: "場所なし", en: "No spot" },
+  "plan.lunch_pin": { ja: "昼", en: "L" },
+  "plan.excluded_heading": { ja: "入れなかった体験", en: "Excluded activities" },
   "trace.plan.need_experience": { ja: "あなたに合いそうな体験を探しました", en: "Looked for experiences that might suit you" },
   "image.ai_generated": { ja: "イメージ（AI 生成）", en: "Illustrative image (AI-generated)" },
   // 設計書 2026-10-20 計画11：条件シートの日本語・英語。
