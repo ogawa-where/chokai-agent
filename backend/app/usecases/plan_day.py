@@ -54,6 +54,7 @@ from app.usecases.planning.dates import (
     sun_times,
     weekday_ja,
 )
+from app.usecases.planning.change_notes import join_notes, outcome_notes
 from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, join_diff, plan
 from app.usecases.planning.preferences import (
     observe_value, choose_values, apply_value_words,
@@ -898,7 +899,7 @@ def _day_shape_actions(text: str, data=None, state=None, current_slots=None) -> 
         if "詰め込" in text or "pack" in text:
             actions.append(("pace", "full"))
     elif re.search(r"もっと少なく|減らして|少なめ|fewer stops|less stops|remove.*stop", text):
-        actions.append(("count_total", "-1"))
+        actions.append(("count_"+(period or "total"), "-1"))
         if re.search(r"ゆっくり|のんびり|relax|slow|easy", text):
             actions.append(("pace", "slow"))
     return actions
@@ -916,6 +917,15 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     設計書 2026-10-17 §5.2・§5.3。「午後からで」）。
     lang は注記・チップ・警告の文の言語だけ（設計書 2026-10-17 §7）。
     """
+    # Mask only the lunch clause, preserving independent wishes in other clauses.
+    lunch_pattern = r"(?:お昼|昼食|\blunch\b)[^。、,.;；!！\n]*?(?=[。、,.;；!！\n]|\s+\b(?:and|but)\b|$)"
+    lunch_matches = list(re.finditer(lunch_pattern, user_text, re.I)) if any(k.startswith('lunch_') for k, _ in _day_shape_actions(user_text, data, state, current_slots)) else []
+    preference_text = user_text
+    if lunch_matches:
+        def outside(item):
+            return not any(item.evidence and item.evidence.lower() in m.group().lower() for m in lunch_matches)
+        args = args.model_copy(update={k: [x for x in getattr(args, k) if outside(x)] for k in ('interest_changes', 'values', 'avoid')})
+        preference_text = re.sub(lunch_pattern, '', user_text, flags=re.I)
     out = Applied(state=state.model_copy(deep=True))
     if _DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", user_text).lower()):
         out.hints.append(tr("answer.day_trip_only", lang))
@@ -1107,7 +1117,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if args.area_hint is not None:
         # 地域の指定は E1' の適合率 0.60（「象潟の方」を鉾立にした）。LLM の経路から外し、下の地名の照合で決める
         out.dropped.append(f"area_hint:{args.area_hint.value}:{args.area_hint.evidence}")
-    area = area_mention(user_text, data)
+    area = area_mention(preference_text, data)
     if area is not None and out.state.excluded_areas != [a for a in data.areas if a != area]:
         out.state.excluded_areas = [a for a in data.areas if a != area]
         out.notes.append(tr("note.area", lang, area=area_name(data, area, lang)))
@@ -1162,7 +1172,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         # 同上。苦手の除外は利用者がチップで確かめてから（確定の除外は強いので、取り違えの害が大きい）
         out.chips.append(Chip(id=f"avoid:{a.tag}", label=tr("chip.avoid", lang, tag=lab(a.tag))))
     # 対話試験 2026-10-19 追加ラウンド：LLM が空引数でも明示の要望を反映する。
-    raw = unicodedata.normalize("NFKC", user_text).lower()
+    raw = unicodedata.normalize("NFKC", preference_text).lower()
     stripped = mask_place_names(raw)
     for name in sorted(shown_activity_names, key=len, reverse=True):
         stripped = re.sub(re.escape(unicodedata.normalize("NFKC", name)), "", stripped, flags=re.I)
@@ -1205,7 +1215,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったか（設計書 2026-10-17 §5.3。変わらなければ
     # 質問のターンになりうる）。地域は数えない：地名の照合は発話の地名から地域を決めるので、「元滝の駐車場は？」
     # のような場所の事実の問いでも地域が替わってしまう（質問で組み直さない）
-    _apply_values(args, out, state, user_text, lang, data, explicit=explicit_values)
+    _apply_values(args, out, state, preference_text, lang, data, explicit=explicit_values)
     out.changed = _without_area(out.state) != _without_area(state)
     return out
 
@@ -1507,11 +1517,20 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
     first = (turn.plan_payload is None or turn.plan_payload.status != "ok") and not turn.payloads
-    note = "" if first else tr("sep.notes", lang).join(applied.notes)
+    requests = _day_shape_actions(request_text, data, prev, {f"{x.slot}#{i}": x.activity_id for i, x in enumerate(before.slots) if x.activity_id} if before else {})
+    targets = dict(applied.state.day.counts)
+    outcome = outcome_notes(before, payload, requests, targets, data, lang) if before and requests else ''
+    if outcome:
+        generic = {tr('change.day.' + key, lang) for key, _ in requests}
+        generic.update(tr('change.day.count', lang, period=tr('slot.'+p, lang), count=targets.get(p, 0)) for p in ('morning', 'afternoon'))
+        generic.update(tr('change.day.lunch_position_to', lang, position=tr('lunch.position.'+p, lang)) for p in ('morning','afternoon','between'))
+        applied.notes = [n for n in applied.notes if n not in generic]
+        applied.notes.insert(0, outcome)
+    note = "" if first else join_notes(applied.notes, lang)
     diff = _diff_note(before, payload, lang) if not (first and intake_active(prev)) and (applied.notes or before is not None) else ""
     parts = [x for x in (note, payload.change_note) if x]
-    joined = tr("sep.sentence", lang).join(parts)
-    joined = join_diff(joined, diff, lang)
+    joined = join_notes(parts, lang, tr("sep.sentence", lang))
+    joined = join_diff(joined, "" if outcome else diff, lang)
     payload.change_note = joined or None
     if intake_active(prev) and payload.plan_state.intake:
         payload.change_note = None

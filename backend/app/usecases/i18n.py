@@ -967,3 +967,12 @@ T.update(_kv({
     "change.day.lunch_position_to": ("お昼を{position}にしました。", "Set lunch to {position}."),
     "change.day.count": ("{period}の体験数を{count}件にしました。", "Set the {period} activity count to {count}."),
 }))
+
+T.update(_kv({
+    "change.day.count_unavailable": ("{period}にもう1つ入れようとしましたが、この日の時間と条件に合う体験が見つかりませんでした", "I tried to add one more stop {period}, but nothing else fits the time and conditions that day."),
+    "change.day.added": ("{period}に{titles}を足しました", "I added {titles} {period}."),
+    "change.day.reduced": ("{titles}を外して、ゆとりを持たせました", "I removed {titles} to leave more breathing room."),
+    "change.day.lunch_unavailable": ("{place}の近くに、体験と結びついたお昼の場所が見つかりませんでした", "I could not find an activity-linked lunch spot near {place}."),
+    "change.day.lunch_already": ("お昼はすでに{place}の近くです（{name}{travel}）", "Lunch is already near {place} ({name}{travel})."),
+    "change.day.lunch_selected": ("お昼は{place}の近くの{name}にしました{travel}", "I set lunch at {name} near {place}{travel}."),
+}))

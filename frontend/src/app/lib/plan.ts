@@ -435,7 +435,9 @@ export function timeMinutes(time: string): number {
   const [hours, minutes] = time.split(":").map(Number);
   return hours * 60 + minutes;
 }
-export function freeDuration(minutes: number): string {
+export function freeDuration(raw: number): string {
+  // 30分単位に丸める（「約221分」ではなく「約3時間半」。60分未満は分のまま）
+  const minutes = raw >= 60 ? Math.round(raw / 30) * 30 : raw;
   if (minutes % 60 === 0) return t("plan.free_hours", { n: minutes / 60 });
   if (minutes > 60 && minutes % 60 === 30) return t("plan.free_half_hours", { n: getLang() === "ja" ? Math.floor(minutes / 60) : minutes / 60 });
   return t("plan.free_minutes", { n: minutes });

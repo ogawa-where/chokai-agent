@@ -16,6 +16,7 @@ from app.schemas.plan import PlanAction, PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import render
+from app.usecases.planning.change_notes import join_notes, outcome_notes
 from app.usecases.planning.intake import active
 from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
 from app.usecases.planning.context import DAY_START, SLOT_NAMES, PlanContext
@@ -285,7 +286,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     note = result.change_note
     wnote = weather_changed_note(state.weather_sig, sig, lang)
     if wnote and state.conditions.visit_date.value == st.conditions.visit_date.value:
-        note = f"{note}{t('sep.sentence', lang)}{wnote}" if note else wnote
+        note = join_notes([note, wnote], lang, t("sep.sentence", lang))
     st.weather_sig = sig
 
     if action is not None and action.kind not in ("pin", "unpin") and cur_slots and res.plan is not None \
@@ -306,7 +307,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     mode = res.plan.mode if res.plan else "fair"
     if active(st):
         st.asked.append("intake_done")
-    return PlanPayload(
+    payload = PlanPayload(
         status="ok" if res.plan and any(it.act for it in res.plan.items) else "no_plan", theme=render.theme(res, ctx, lang), date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx, lang),
         assumptions=[*render.assumptions(st, today, data, lang), render.weather_assumption(weather_sum, mode, lang)],
         slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
@@ -316,6 +317,26 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         question=(None if st.intake or (action is not None and action.kind in ("undo", "restore"))
                   else render.question(st, res, ctx, lang)), plan_state=st,
     )
+
+    if action and cur_slots:
+        from types import SimpleNamespace
+        requests = [(action.key, action.value)] if action.kind == 'set_condition' else [(i.key, i.value) for i in action.items or []] if action.kind == 'set_conditions' else []
+        previous = SimpleNamespace(slots=render.build_slots(before, PlanContext.build(data, state, now, weather), lang))
+        targets = dict(st.day.counts)
+        outcome = outcome_notes(previous, payload, requests, targets, data, lang, count_unavailable=res.count_unavailable)
+        if outcome:
+            generic = {t('change.day.' + key, lang) for key, _ in requests if key}
+            generic.update(t('change.day.count', lang, period=t('slot.' + p, lang), count=targets.get(p, 0)) for p in ('morning', 'afternoon'))
+            generic.update(t('change.day.lunch_position_to', lang, position=t('lunch.position.' + p, lang)) for p in ('morning', 'afternoon', 'between'))
+            remaining = [n for n in (result.change_note or '').split('・') if n not in generic]
+            payload.change_note = join_notes([outcome, *remaining, wnote], lang)
+    # An unachievable stored target must not keep driving later edits.
+    if st.day.counts:
+        for period, target in list(st.day.counts.items()):
+            actual = sum(s.slot == period and bool(s.activity_id) for s in slots)
+            if actual < target:
+                st.day.counts[period] = actual
+    return payload
 
 
 async def build_plan(state: PlanState, action: PlanAction | None = None, *, now: datetime | None = None,
