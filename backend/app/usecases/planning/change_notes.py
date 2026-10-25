@@ -1,6 +1,6 @@
 """Describe requested day changes using the assembled result."""
 from app.usecases.i18n import t
-from app.usecases.planning.travel import travel_minutes
+from app.usecases.planning.travel import round5, travel_minutes
 
 
 def join_notes(parts, lang='ja', separator=None):
@@ -46,7 +46,7 @@ def outcome_notes(before, after, requests, targets, data, lang='ja', *, count_un
                 notes.append(t('change.day.lunch_unavailable', lang, place=label))
                 continue
             spot = data.lunch_spots[row.lunch.spot_id]
-            minutes = travel_minutes(data, near, spot.site_id)[0] if near else row.travel_minutes
+            minutes = (round5(travel_minutes(data, near, spot.site_id)[0]) or None) if near else row.travel_minutes
             travel = (f'、車で約{minutes}分' if lang == 'ja' else f', about {minutes} minutes by car') if minutes is not None and after.plan_state.conditions.has_car.value else ''
             name = spot.name[lang]
             same = previous and not previous.lunch.packed and previous.lunch.spot_id == spot.id

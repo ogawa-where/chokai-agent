@@ -926,7 +926,17 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             return not any(item.evidence and item.evidence.lower() in m.group().lower() for m in lunch_matches)
         args = args.model_copy(update={k: [x for x in getattr(args, k) if outside(x)] for k in ('interest_changes', 'values', 'avoid')})
         preference_text = re.sub(lunch_pattern, '', user_text, flags=re.I)
+    shape = _day_shape_actions(user_text, data, state, current_slots)
+    if shape and not any(k == "period_tag" for k, _ in shape) and not explicit_interest_mentions(user_text, lang) \
+            and args.interest_changes:
+        # 「午前にもう1つ入れたい」「Add one more stop in the morning」に LLM が関心を付けた（実機：More wetlands…）。
+        # 一日の形の言葉で、関心の語が無ければ関心は変えない（計画33）
+        out_dropped = [f"interest:{x.tag}" for x in args.interest_changes]
+        args = args.model_copy(update={"interest_changes": []})
+    else:
+        out_dropped = []
     out = Applied(state=state.model_copy(deep=True))
+    out.dropped.extend(out_dropped)
     if _DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", user_text).lower()):
         out.hints.append(tr("answer.day_trip_only", lang))
 

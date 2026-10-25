@@ -330,3 +330,18 @@ async def test_live_rain_morning_unavailable_is_one_honest_sentence(lang):
         assert result.plan_state.day.counts['morning'] == 2
         later = plan(result.plan_state, NOW, rain(day), PlanAction(kind='set_condition', key='lunch_position', value='morning'), lang=lang)
         assert later.plan_state.day.counts['morning'] == 2
+
+
+def test_count_request_ignores_llm_interest_without_interest_words():
+    """実機（計画33）: "Add one more stop in the morning" で LLM が wetland を付け「More wetlands…」が出た。"""
+    from datetime import date
+    from app.crud.activity_store import get_planning_data
+    from app.schemas.plan import PlanState
+    from app.usecases.plan_day import InterestChange, PlanDayArgs, apply_args
+    st = PlanState()
+    st.conditions.visit_date.value = date(2027, 5, 15)
+    args = PlanDayArgs(interest_changes=[InterestChange(tag="wetland_forest", direction="like", strength="strong", evidence="morning")])
+    out = apply_args(args, st, "Add one more stop in the morning", date(2027, 5, 14), get_planning_data(),
+                     lang="en", current_slots={"morning": "ACT-0106"})
+    assert "wetland_forest" not in out.state.interests
+    assert any(d.startswith("interest:") for d in out.dropped)

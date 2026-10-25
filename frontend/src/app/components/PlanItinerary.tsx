@@ -244,7 +244,7 @@ function LunchDetails({ slot, busy, onAction }: { slot: Slot; busy: boolean; onA
       {lunch.hours && <p>{t("plan.lunch_hours", { hours: lunch.hours })}</p>}
     </>}
     {lunch.checks.map((check, i) => <p key={i}>{check}</p>)}
-    {!lunch.packed && lunch.options.length >= 2 && <div role="radiogroup" aria-label={t("plan.lunch_position")}>
+    {!lunch.packed && lunch.options.length >= 2 && <div role="radiogroup" aria-label={t("plan.lunch_position")} className="flex flex-col gap-2">
       <p>{t("plan.lunch_position")}</p>
       {lunch.options.map((option, index) => <button key={option.position} type="button" role="radio"
         aria-checked={option.selected} disabled={busy}
