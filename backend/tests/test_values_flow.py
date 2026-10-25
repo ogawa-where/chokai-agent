@@ -8,7 +8,7 @@ import pytest
 
 from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
-from app.schemas.plan import PlanAction, PlanState, VALUE_IDS
+from app.schemas.plan import PlanAction, PlanPayload, PlanState, VALUE_IDS
 from app.usecases import conversations, experiment_export as export
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, apply_args, run_plan_day, value_mentions
 from app.usecases.planning.dates import JST
@@ -196,3 +196,14 @@ def test_values_question_keeps_hints_and_omakase_is_not_a_value():
     from app.usecases.plan_day import ValueArg
     q = chat('おまかせで', args=PlanDayArgs(values=[ValueArg(value='view', direction='like', evidence='おまかせ')]))
     assert 'view' not in q.plan_state.chosen_values
+
+
+def test_pace_wish_shifts_values_even_when_llm_gives_effort():
+    from app.usecases.plan_day import EffortArg
+    first = chat()
+    st = first.plan_state
+    st.asked += ['values', 'experience', 'intake_done']
+    shown = PlanPayload(status='ok', plan_state=st)
+    p = chat('もっとゆっくりしたい', shown=shown,
+             args=PlanDayArgs(effort=EffortArg(value='easy', evidence='ゆっくりしたい')))
+    assert p.plan_state.values['rest'].mean > 0 and p.plan_state.values['move'].mean < 0

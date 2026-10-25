@@ -917,19 +917,22 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
 
     # Pace wishes only: 「ゆっくり休める温泉」 describes a facility, not pace.
     # Explicit model effort wins. Questions and negated wishes never infer effort.
-    if args.effort is None and not is_question(user_text):
+    # 価値の移り（rest↔move）は LLM が体力を渡したときも同じに当てる（計画32 の実機：「もっとゆっくりしたい」で move が下がらなかった）
+    if not is_question(user_text):
         pace_text = unicodedata.normalize("NFKC", user_text).lower()
         negated = re.search(r"ない|なく|ません|ではなく|じゃなく|not\b|don't\b|do not\b|no\b", pace_text.replace("無理なく", "").replace("疲れない", ""))
         if not negated:
             easy = r"ゆっくり(?:したい|歩きたい|回りたい|過ごしたい|め)|のんびり(?:したい|過ごしたい|歩きたい)|楽に|らくに|無理なく|疲れない|\b(?:take it easy|slower pace|more relaxed|less walking|easier)\b"
             hard = r"しっかり歩きたい|がっつり|きつくても|\b(?:more hiking|harder|challenging)\b"
             if re.search(easy, pace_text):
-                act("effort", "easy")
+                if args.effort is None:
+                    act("effort", "easy")
                 if not explicit_values:
                     observe_value(out.state, "rest", 2, 1, source="refine")
                     observe_value(out.state, "move", -1, 1, source="refine")
             elif re.search(hard, pace_text):
-                act("effort", "hard")
+                if args.effort is None:
+                    act("effort", "hard")
                 if not explicit_values:
                     observe_value(out.state, "move", 2, 1, source="refine")
                     observe_value(out.state, "rest", -1, 1, source="refine")
