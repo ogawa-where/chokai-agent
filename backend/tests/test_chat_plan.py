@@ -246,7 +246,8 @@ def test_text_ok_with_two_items_in_a_slot(data):
             by_slot.setdefault(s.slot, []).append(s)
     assert any(len(v) == 2 for v in by_slot.values())  # 前提: 2件の枠がある
     text = plan_answer_text(p, "今度の日曜に行きたい", data)
-    assert text.startswith("10月18日（日）、") and p.area.name in text
+    assert p.theme and text.startswith(p.theme.text + "。")
+    assert text.removeprefix(p.theme.text + "。").startswith("10月18日（日）、") and p.area.name in text
     for s in p.slots:
         if s.activity_id:
             assert s.title not in text
@@ -326,7 +327,7 @@ def test_text_need_date_and_day_over(data):
 def test_text_change_note_comes_first(data):
     p = _payload(state(DAY), fair(DAY), data)
     p = PlanPayload.model_validate({**p.model_dump(), "change_note": "体力を「らく」にしました（午前を「X」に替えました）"})
-    assert plan_answer_text(p, "", data).startswith("体力を「らく」にしました（午前を「X」に替えました）。10月18日")
+    assert plan_answer_text(p, "", data).removeprefix(p.theme.text + "。").startswith("体力を「らく」にしました（午前を「X」に替えました）。10月18日")
 
 
 def test_text_empty_island_plan_states_the_reasons(data):
