@@ -287,7 +287,12 @@ def _finish(items, ctx):
     lunch = next((it for it in items if it.kind == "lunch"), None)
     if lunch and not lunch.packed:
         pos = ctx.day_shape.lunch_position or "between"
-        choices = {p: _lunch_choice(items, ctx, p) for p in ("between", "morning", "afternoon")}
+        i = items.index(lunch)
+        has_prev = any(it.act for it in items[:i])
+        has_next = any(it.act for it in items[i + 1:])
+        # 前（午前）か次（午後）の体験が無い位置は選択肢にしない（午後が自由時間の日に「午後の近く」を出さない）
+        want = [p for p, ok in (("between", has_prev and has_next), ("morning", has_prev), ("afternoon", has_next)) if ok]
+        choices = {p: _lunch_choice(items, ctx, p) for p in ("between", "morning", "afternoon") if p in want or p == pos}
         lunch.lunch_options = {p: c[1] if c else None for p, c in choices.items()}
         choice = _lunch_choice(items, ctx, pos, ctx.day_shape.lunch_spot) if ctx.day_shape.lunch_spot else choices[pos]
         if choice:
