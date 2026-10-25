@@ -9,7 +9,7 @@
 // name と引数という事実だけ、表示文言は UI の関心事（06編 F6）。
 // 英語（計画6 Task 5）: 見出し・結果は lib/i18n の辞書。描き直しは ToolTrace の useLang で受ける。
 import type { ToolEndPayload, ToolStartPayload } from "../lib/chat-stream";
-import type { Decision } from "../lib/plan";
+import type { Decision, PlanTraceRow } from "../lib/plan";
 import { getLang, t, useLang, type TKey } from "../lib/i18n";
 
 export interface ToolTraceEntry extends ToolStartPayload {
@@ -17,6 +17,7 @@ export interface ToolTraceEntry extends ToolStartPayload {
   /** tool_end の要約（04編 §4.5-3）。running のあいだは未定義。 */
   result?: ToolEndPayload;
   decisions?: Decision[];
+  planKey?: string;
   /** plan_day の結果の状態（聞き返しなら、組めなかったのではなく聞いたと出す）。 */
   planStatus?: "ok" | "need_date" | "need_time" | "day_over" | "need_experience" | "need_question";
 }
@@ -35,6 +36,7 @@ function queryLabel(key: TKey, query: string): string {
 /** ツールごとの見出し（何を調べているか）。未知のツールは事実だけ出す。 */
 function describeEntry(entry: ToolTraceEntry, planOnly = false): string {
   const done = entry.status === "done";
+  if (entry.planKey) return t(`trace.action.${entry.planKey}.${done ? "done" : "running"}` as TKey);
   if (entry.tool === "_read") return t(done ? "trace.read.done" : "trace.read.running");
   if (entry.tool === "search_knowledge") {
     const queries = entry.queries?.filter(Boolean) ?? [];
@@ -178,9 +180,17 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
   return (
     <details data-testid="chat-tool-trace" className={className} style={style}>
       <summary className="tool-trace-summary cursor-pointer select-none">
-        {t(entries.some((entry) => entry.tool === "plan_day" && entry.decisions?.length) ? "trace.summary_plan" : "trace.summary")}
+        {t(entries.some((entry) => entry.planKey || (entry.tool === "plan_day" && (entry.decisions?.length || entry.planStatus))) ? "trace.summary_plan" : "trace.summary")}
       </summary>
       <div className="tool-trace-content mt-1">{rows}</div>
     </details>
   );
+}
+
+/** API keys are localized here, including durable meta.trace on reload. */
+export function planTraceEntries(rows: unknown): ToolTraceEntry[] {
+  if (!Array.isArray(rows)) return [];
+  const keys = new Set(["read", "experience", "weather", "availability", "next_question", "plan", "compose"]);
+  return rows.filter((row): row is PlanTraceRow => !!row && typeof row.key === "string" && keys.has(row.key))
+    .map((row, index) => ({ id: `plan-${index}`, tool: "_plan_action", label: "", planKey: row.key, status: "done" }));
 }

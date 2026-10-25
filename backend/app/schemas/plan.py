@@ -388,7 +388,12 @@ class PlanPayload(BaseModel):
     suggest_new_conversation: bool = False
 
 
+class PlanTraceRow(BaseModel):
+    key: str
+
+
 class PlanResponse(BaseModel):
+    trace: list[PlanTraceRow] = Field(default_factory=list)
     question_message: str | None = None
     reply_message: str | None = None
     plan: PlanPayload

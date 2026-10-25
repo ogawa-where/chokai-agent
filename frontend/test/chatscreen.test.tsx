@@ -281,7 +281,7 @@ describe("送信と応答", () => {
     expect(tools).toEqual(["_read", "search_knowledge", "grep_knowledge", "_compose", "_revise"]);
   });
 
-  it("聞き返しの plan が tool_start より先に届き、tool_end だけが来ても「時刻を聞きました」の行になる", async () => {
+  it("聞き返しの plan が tool_start より先に届き、tool_end だけが来ても「次に伺うことを決めました」の行になる", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("滝を見に行きたい");
@@ -302,9 +302,9 @@ describe("送信と応答", () => {
     act(() => d.resolve());
     await screen.findByTestId("chat-message-assistant");
     const row = screen.getAllByTestId("tool-trace-entry").find((e) => e.getAttribute("data-tool") === "plan_day")!;
-    expect(row).toHaveTextContent("出発の時刻を聞きました");
+    expect(row).toHaveTextContent("次に伺うことを決めました");
     expect(row).not.toHaveTextContent("組めませんでした");
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("どう調べたか");
+    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("どう組んだか");
   });
 
   it("途中で切れたターンでも「まとめています」の行を進行中のまま残さない", async () => {

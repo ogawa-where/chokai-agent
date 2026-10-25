@@ -1,3 +1,5 @@
+export interface PlanTraceRow { key: string }
+
 // 1日プランの型と POST /plan（docs/21_stage2_design.md §3.3・§6.1・§7.2）。
 //
 // 型は backend/app/schemas/plan.py の写し。PlanState はサーバが会話のスナップショット
@@ -255,6 +257,7 @@ export interface Question {
 
 export interface PlanPayload {
   /** Transient /plan response messages, merged by postPlan for usePlan callers. */
+  trace?: PlanTraceRow[];
   question_message?: string | null;
   reply_message?: string | null;
   question?: Question | null;
@@ -332,6 +335,7 @@ export interface RouteOrigin {
 }
 
 export interface PlanResponse {
+  trace?: PlanTraceRow[];
   question_message?: string | null;
   reply_message?: string | null;
   plan: PlanPayload;
@@ -374,7 +378,7 @@ export async function postPlan(
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
   const result = payload as PlanResponse;
-  return { ...result.plan, question_message: result.question_message, reply_message: result.reply_message };
+  return { ...result.plan, trace: result.trace, question_message: result.question_message, reply_message: result.reply_message };
 }
 
 // --- 表示の補助 ---------------------------------------------------------------

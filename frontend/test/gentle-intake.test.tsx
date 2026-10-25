@@ -81,7 +81,7 @@ it("keeps live questions, answers and the first plan reply in chronological orde
     kind: "condition", key: "has_car", text: "車で行きますか？", free_text: true,
     options: [{ label: "車あり", answer: "車で行きます", action: { kind: "set_condition", key: "has_car", value: true } }],
   } } as PlanPayload;
-  const second = { ...first, question_message: first.question!.text, question: {
+  const second = { ...first, trace: [{ key: "read" }, { key: "next_question" }, { key: "compose" }], question_message: first.question!.text, question: {
     kind: "condition", key: "effort", text: "どのくらい歩きますか？", free_text: true,
     options: [{ label: "決めずに進める", answer: "おまかせします", skip: true, action: { kind: "skip_question", key: "effort" } }],
   } } as PlanPayload;
@@ -95,8 +95,12 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   vi.useFakeTimers();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "車あり" })); });
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
+  expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("ご要望を読んでいます…");
+  expect(screen.getAllByTestId("tool-trace-entry")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "決めずに進める" })).toBeNull();
   act(() => vi.advanceTimersByTime(800));
+  expect(screen.getByTestId("chat-tool-trace").tagName).toBe("DETAILS");
+  expect(screen.getAllByTestId("tool-trace-entry").every(row => row.dataset.status === "done")).toBe(true);
   expect(screen.queryByRole("button", { name: "決めずに進める" })).toBeNull();
   act(() => vi.advanceTimersByTime(1200));
   expect(screen.getAllByText(second.question!.text)).toHaveLength(1);

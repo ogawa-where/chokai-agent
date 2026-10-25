@@ -7,7 +7,7 @@ export function QuestionCard({ question, disabled, onAction }: {
 }) {
   const { t } = useLang();
   return <div data-testid="chat-question" className="forest-answer py-3">
-    <p aria-live="polite">{question.text}</p>
+    <p className="bubble-assistant" aria-live="polite">{question.text}</p>
     <div className="mt-2 flex flex-wrap gap-2">
       {question.options.map((option, index) => <button key={index} type="button" disabled={disabled} className="plan-chip question-option" onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>)}
     </div>

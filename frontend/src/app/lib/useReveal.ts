@@ -25,3 +25,16 @@ export function useReveal(request: { text: string } | null) {
   const current = state.request === request ? state : { count: 0, phase: "beat" as const };
   return { phase: current.phase, text: Array.from(request.text).slice(0, current.count).join(""), done: current.phase === "done" };
 }
+
+/** Each row runs, finishes, then the next grows beside the tree within 800ms. */
+export function useTraceBeat(request: object | null, count: number, active: boolean) {
+  const [tick, setTick] = useState({ request, step: 0 });
+  useEffect(() => {
+    if (!request || !active || !count) return;
+    setTick({ request, step: 0 });
+    let step = 0;
+    const timer = setInterval(() => setTick({ request, step: ++step }), 800 / (count * 2));
+    return () => clearInterval(timer);
+  }, [request, count, active]);
+  return active ? (tick.request === request ? tick.step : 0) : count * 2;
+}

@@ -176,7 +176,7 @@ def test_focus_duration_once_and_experience_answers(lang):
         assert all(not JA.search(o.answer) for o in q.options)
     aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
     p = call(st, PlanAction(kind='set_condition', key='focus', value=aid), lang)
-    assert ('元滝伏流水' if lang == 'ja' else 'That experience') in p.notes[0]
+    assert ('元滝伏流水' if lang == 'ja' else 'Good choice.') in p.notes[0]
     p = call(p.plan_state, PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang)
     assert ('予報' if lang == 'ja' else 'forecast') in p.notes[0]
     assert 'focus_duration' not in p.plan_state.asked
@@ -264,3 +264,79 @@ def test_change_note_suppression_only_for_first_intake_plan(enabled, first_ok):
     p.change_note = '出発を9:00にしました'
     text = plan_answer_text(p, first_ok=first_ok)
     assert (p.change_note in text) is not (enabled and first_ok)
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('raw,ja,en,pop', [
+    ('晴れ所により昼前まで霧', '晴れ', 'Clear skies', 60),
+    ('くもり昼過ぎから晴れ', 'くもり', 'Cloudy skies', None),
+    ('雨昼過ぎから晴れ', '雨', 'Rain', 60),
+    ('雪所によりふぶく', '雪', 'Snow', 60),
+])
+def test_forecast_touch_uses_only_leading_category(lang, raw, ja, en, pop):
+    weather = fair(DAY)
+    for forecasts in weather.forecasts.values():
+        for fc in forecasts:
+            fc.weather_text, fc.pop = raw, pop
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, weather)
+    probability = ('（降水確率60%）' if lang == 'ja' else ' (60% chance)') if ja in ('雨', '雪') else ''
+    expected = f'その日は{ja}の予報{probability}です。' if lang == 'ja' else f'{en} are forecast that day.' if ja in ('晴れ', 'くもり') else f'{en} is forecast that day{probability}.'
+    assert expected in p.notes[0]
+    assert raw not in p.notes[0]
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_entire_chosen_experience_intake_language_and_punctuation(lang):
+    aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
+    p = call(intake(None), PlanAction(kind='set_condition', key='focus', value=aid), lang)
+    for action in [PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()),
+                   PlanAction(kind='set_conditions', items=[{'key':'start_time','value':540}, {'key':'end_time','value':900}])]:
+        text = pending_question_text(p, lang)
+        assert text.endswith(('。', '？') if lang == 'ja' else ('.', '?'))
+        if lang == 'en':
+            assert not JA.search(text)
+        p = call(p.plan_state, action, lang)
+    if lang == 'en':
+        assert 'It takes about ' in p.question.text
+        assert 'This experience' not in p.question.text
+    while p.status != 'ok':
+        text = pending_question_text(p, lang)
+        assert text.endswith(('。', '？') if lang == 'ja' else ('.', '?'))
+        if lang == 'en':
+            assert not JA.search(text)
+        p = call(p.plan_state, p.question.options[-1].action, lang)
+    text = plan_answer_text(p, lang=lang)
+    if lang == 'en':
+        assert not JA.search(text)
+        assert 'from 9:00' in text and '09:00' not in text
+        assert ', built around the experience you chose' in text
+
+
+@pytest.mark.parametrize('text,expected', [
+    ('もっとゆっくりしたい', 'easy'), ('のんびり歩きたい', 'easy'),
+    ('ゆっくり回りたい', 'easy'), ('ゆっくり過ごしたい', 'easy'), ('ゆっくりめ', 'easy'),
+    ('のんびりしたい', 'easy'), ('のんびり過ごしたい', 'easy'),
+    ('楽に回りたい', 'easy'), ('らくに歩きたい', 'easy'), ('無理なく歩きたい', 'easy'),
+    ('疲れないコースで', 'easy'), ('しっかり歩きたい', 'hard'),
+    ('がっつり歩きたい', 'hard'), ('きつくてもいい', 'hard'),
+    ('take it easy', 'easy'), ('slower pace', 'easy'), ('more relaxed', 'easy'),
+    ('less walking', 'easy'), ('easier', 'easy'), ('more hiking', 'hard'),
+    ('harder', 'hard'), ('challenging', 'hard'),
+    ('ゆっくり休める温泉', None), ('ゆっくりしたいわけではない', None),
+    ('ゆっくりしたいですか？', None), ("I do not want a slower pace", None),
+    ('Can we take it easy?', None),
+])
+def test_explicit_pace_cues_without_model_effort(text, expected):
+    from app.usecases.plan_day import apply_args
+    st = state(DAY, effort='normal')
+    result = apply_args(PlanDayArgs(), st, text, DAY, D)
+    assert result.state.conditions.effort.value == (expected or 'normal')
+    assert result.state.conditions.effort.status == 'confirmed'
+    assert st.conditions.effort.value == 'normal'
+
+
+def test_model_effort_takes_precedence_over_pace_cue():
+    from app.usecases.plan_day import apply_args
+    args = PlanDayArgs(effort={'value':'hard', 'evidence':'しっかり歩きたい'})
+    result = apply_args(args, state(DAY), 'ゆっくりしたいけどしっかり歩きたい', DAY, D)
+    assert result.state.conditions.effort.value == 'hard'

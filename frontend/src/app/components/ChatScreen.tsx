@@ -1,4 +1,4 @@
-import { useReveal } from "../lib/useReveal";
+import { useReveal, useTraceBeat } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
 import { InlineAnswer } from "./InlineAnswer";
@@ -76,7 +76,7 @@ import {
   type PlanControls,
   type SaveState,
 } from "./PlanPanel";
-import { ToolTrace, type ToolTraceEntry } from "./ToolTrace";
+import { ToolTrace, planTraceEntries, type ToolTraceEntry } from "./ToolTrace";
 
 
 export interface ChatMessage {
@@ -147,7 +147,7 @@ function restoredMessages(detail: ConversationDetail): ChatMessage[] {
       ? typeof m.meta.answer === "string"
         ? { role: "user", text: m.meta.answer, hasPlan: true }
         : { role: "user", text: m.content, note: true }
-      : { role: m.role, text: m.content, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
+      : { role: m.role, text: m.content, toolTrace: planTraceEntries(m.meta?.trace), hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
   );
 }
 
@@ -192,6 +192,11 @@ export function ChatScreen({
   const planner = usePlan(conversationId, postPlan);
   const [revealRequest, setRevealRequest] = useState<{ text: string; payload: PlanPayload } | null>(null);
   const reveal = useReveal(revealRequest);
+  const planTrace = planTraceEntries(revealRequest?.payload.trace);
+  const traceStep = useTraceBeat(revealRequest, planTrace.length, reveal.phase === "beat");
+  const livePlanTrace = planTrace.slice(0, Math.floor(traceStep / 2) + 1).map((entry, index) => ({
+    ...entry, status: (traceStep > index * 2 ? "done" : "running") as "done" | "running",
+  }));
   useEffect(() => { setRevealRequest(null); }, [conversationId]);
   // 進行中のターンで plan イベントを受け取ったか（要約カードを応答の下に出す）。
   const [planThisTurn, setPlanThisTurn] = useState(false);
@@ -727,23 +732,30 @@ export function ChatScreen({
         setMessages(messages => [...messages, bubble]);
       }
       const removeBubble = () => { if (bubble && mountedRef.current) setMessages(messages => messages.filter(m => m !== bubble)); };
+      let storedReply = false;
       void planner.apply(action, answer, (payload) => {
         if (!mountedRef.current) return;
-        const text = payload.status === "ok" ? (planner.plan?.status !== "ok" ? payload.reply_message : null)
+        const text = payload.status === "ok" ? payload.reply_message
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
           : payload.notes[0];
         // Streaming /chat and restored snapshots never enter this live /plan reveal.
-        if (answer !== undefined && text) setRevealRequest({ text, payload });
-        if (!bubble) return;
+        if ((answer !== undefined || payload.trace?.length) && text) setRevealRequest({ text, payload });
+        if (!bubble) {
+          if (payload.reply_message) {
+            storedReply = true;
+            setMessages(messages => [...messages, { role: "assistant", text: payload.reply_message!, hasPlan: true, toolTrace: planTraceEntries(payload.trace) }]);
+          }
+          return;
+        }
         setMessages(messages => messages.flatMap((m, index) => m === bubble ? [
-          ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message }] : []),
+          ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message, hasPlan: true, toolTrace: planTraceEntries(planner.plan?.trace) }] : []),
           m,
-          ...(payload.reply_message ? [{ role: "assistant" as const, text: payload.reply_message, hasPlan: true }] : []),
+          ...(payload.reply_message ? [{ role: "assistant" as const, text: payload.reply_message, hasPlan: true, toolTrace: planTraceEntries(payload.trace) }] : []),
         ] : [m]));
       }).then(
         (note) => {
           if (note === null) removeBubble();
-          else if (!bubble && mountedRef.current) appendPlanNote(note);
+          else if (!bubble && !storedReply && mountedRef.current) appendPlanNote(note);
         },
         // usePlan が投げ直すのは AuthError だけ（ほかの失敗は planner.error に出る）。
         (e: unknown) => {
@@ -1077,10 +1089,11 @@ export function ChatScreen({
       >
         {revealing && <div>
           {reveal.phase === "beat" ? <div className="chat-thinking flex items-start gap-2 overflow-hidden text-muted-foreground" data-testid="chat-thinking">
-            <BeechThinking status="thinking" size="xs" /><div role="status" aria-live="polite"><span className="sr-only">{t("chat.thinking")}</span></div>
-          </div> : <p aria-hidden="true">{reveal.text}</p>}
+            <BeechThinking status="thinking" size="xs" /><ToolTrace entries={livePlanTrace} /><div role="status" aria-live="polite"><span className="sr-only">{t("chat.thinking")}</span></div>
+          </div> : <><ToolTrace entries={planTrace} collapsed /><p className="bubble-assistant" aria-hidden="true">{reveal.text}</p></>}
         </div>}
         {!revealing && <div className="contents">
+        {!messages.some(m => m.role === "assistant" && m.toolTrace?.length && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} collapsed />}
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
         {plan.status === "ok" && <ConditionChips resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
@@ -1112,8 +1125,7 @@ export function ChatScreen({
         ) : (
           plan.status !== "need_experience" && plan.status !== "need_question" && plan.notes.length > 0 && (
             <p
-              className="text-body"
-              style={{ fontSize: "14px" }}
+              className="bubble-assistant"
               aria-live={revealRequest?.payload === plan ? "polite" : undefined}
               data-testid="chat-plan-notes"
             >
@@ -1121,7 +1133,7 @@ export function ChatScreen({
             </p>
           )
         )}
-        {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p aria-live="polite">{plan.question.text}</p>}
+        {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{plan.question.text}</p>}
         {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
@@ -1263,7 +1275,7 @@ export function ChatScreen({
                   {messages.map((m, i) => (
                     <div key={i} className="contents">
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
-                      {m.role === "assistant" && (m.toolTrace?.length ?? 0) > 0 && (
+                      {m.role === "assistant" && (m.toolTrace?.length ?? 0) > 0 && !(revealing && m.text === revealRequest?.text) && (
                         <ToolTrace entries={m.toolTrace!} collapsed />
                       )}
                       {revealing && i === planAnchor && m.role === "assistant" && m.text === revealRequest?.text ? null : i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
