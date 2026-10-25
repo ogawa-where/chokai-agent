@@ -423,11 +423,16 @@ def test_save_and_delete_write_one_event_each(client, repos, chat_plan):
     first = _snaps(repos, conv_id)[0]
     n = len(repos._events)
     saved_id = _save(client, conv_id, first.id).json()["id"]
-    assert [e.kind for e in repos._events[n:]] == ["save"]
-    assert repos._events[-1].data == {"saved_id": saved_id, "snapshot_id": first.id}
-    assert repos._events[-1].conversation_id == conv_id
+    # 計画32：登録は体験価値の観測（value_observed, source save）も書く。登録の行は1件だけ
+    values = [e for e in repos._events[n:] if e.kind == "value_observed"]
+    assert all(e.data["source"] == "save" for e in values)
+    kinds = [e.kind for e in repos._events[n:] if e.kind != "value_observed"]
+    assert kinds == ["save"]
+    save_event = next(e for e in repos._events[n:] if e.kind == "save")
+    assert save_event.data == {"saved_id": saved_id, "snapshot_id": first.id}
+    assert save_event.conversation_id == conv_id
     client.delete(f"/plans/saved/{saved_id}")
-    assert [e.kind for e in repos._events[n:]] == ["save", "unsave"]
+    assert [e.kind for e in repos._events[n:] if e.kind != "value_observed"] == ["save", "unsave"]
     assert repos._events[-1].data == {"saved_id": saved_id, "snapshot_id": first.id}
 
 
