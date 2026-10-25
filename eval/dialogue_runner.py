@@ -95,7 +95,10 @@ def resolve_placeholders(obj, today):
     if isinstance(obj, dict):
         return {k: resolve_placeholders(v, today) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [resolve_placeholders(v, today) for v in obj]
+        ambiguous = date.fromisoformat(today).weekday() < 2  # far weekday is five days ahead
+        return [resolve_placeholders(v, today) for v in obj
+                if not isinstance(v, dict) or not v.get('when')
+                or v['when'] == ('ambiguous_far_weekday' if ambiguous else 'unambiguous_far_weekday')]
     if isinstance(obj, str) and '{far_wd' in obj:
         wd = (date.fromisoformat(today) + timedelta(days=5)).weekday()
         return obj.replace('{far_wd_ja}', _WD_JA[wd]).replace('{far_wd_en}', _WD_EN[wd]).replace('{far_wd}', _WD_KEY[wd])

@@ -18,7 +18,7 @@ from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 from app.usecases.planning.assemble import LIKED_MIN
 from app.usecases.planning.context import DAY_END_MAX, DAY_OVER_MARGIN_MIN, DAY_START
-from app.usecases.planning.dates import hm, md_label, parse_date_text, parse_hm, sun_times
+from app.usecases.planning.dates import ambiguous_date_choices, hm, md_label, parse_date_text, parse_hm, sun_times
 
 # E3（eval/stage2・規則の模擬利用者 18型×365日）で {1,2,4} から決めた。往復数 1 は 1.31〜1.32、2 は 1.37〜1.38、
 # 4 は 1.40。「チップでは湿原を選んだが実際は神社」型が早く直る分が、好きな関心の中で1件ずつ外す人の遅れを上回った
@@ -449,6 +449,10 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
         _push_history(st, "choose", "omakase" if value == "omakase" else str(value), "values", None)
         res.change_note = None
     elif key == "visit_date":
+        choices = ambiguous_date_choices(value, today) if isinstance(value, str) else []
+        if choices:
+            st.pending_date_choices = choices
+            return res
         d = None
         if isinstance(value, str):
             try:
@@ -457,6 +461,7 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
                 d = parse_date_text(value, today)
         if d is None:
             raise ActionError(t("err.date", lang, v=repr(value)))
+        st.pending_date_choices = []
         changed = d != c.visit_date.value
         c.visit_date.value, c.visit_date.status = d, "confirmed"
         st.excluded_areas = []

@@ -44,6 +44,7 @@ from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START
 from app.usecases.planning.dates import (
     JST,
     NOW,
+    ambiguous_date_choices,
     find_date_phrases,
     find_period,
     hm,
@@ -311,6 +312,8 @@ def resolve_date(date_text: str | None, user_text: str, today: Date) -> Date | N
     語句があれば、別の日付に読み替えず None（日付を聞く）。
     """
     phrases = find_date_phrases(user_text, today)
+    if ambiguous_date_choices(user_text, today):
+        return None
     if date_text:
         d = parse_date_text(date_text, today)
         if d is not None and d in {x for _, x in phrases if x is not None}:
@@ -960,8 +963,14 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     # date_from_text=False（表示中のプランがある）なら、date_text の無い発話の日付の語句は日付にしない
     # （設計書 2026-10-17 §5.3：「明日は雨ですか？」「10月25日の駐車場は？」は質問。明日で組み直さない）
     d = resolve_date(args.date_text, user_text, today) if args.date_text or date_from_text else None
+    choices = ambiguous_date_choices(user_text, today) if (date_from_text or args.date_text or _proposes_date(user_text, today)) else []
+    if choices:
+        out.state.pending_date_choices = choices
+        out.changed = True
     if args.date_text and d is None:
         out.dropped.append(f"date_text:{args.date_text}")
+    if d is not None:
+        out.state.pending_date_choices = []
     if d is not None and (d != out.state.conditions.visit_date.value
                           or out.state.conditions.visit_date.status != "confirmed"):
         act("visit_date", d.isoformat())
@@ -998,7 +1007,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     # 本文を読んだが日付・時刻・期間のどれにも解けない場合だけ案内する（設計書 2026-10-18 §4.6）。
     if ((date_from_text or time_from_text) and (looks_like_datetime(user_text)
             or _bare_number_while_asking(user_text, shown_status))
-            and d is None and not time_resolved
+            and d is None and not choices and not time_resolved
             and find_period(user_text, today) is None and find_period(args.date_text, today) is None
             # 宿泊・複数日の案内が出る手では、数字（2泊3日）の説明はその案内に任せる（対話試験 2026-10-19）
             and tr("answer.day_trip_only", lang) not in out.hints):
@@ -1508,14 +1517,14 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     else:
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
     gathering = intake_active(payload.plan_state)
-    if gathering and payload.status == "need_date":
+    if gathering and payload.status == "need_date" and not payload.plan_state.pending_date_choices:
         payload.notes = [tr("note.past_date" if payload.plan_state.conditions.visit_date.value else "note.need_date", lang)]
     if payload.status in ("need_date", "day_over"):
         apply_period_chips(payload, turn.user_text, args.date_text, now.date(), lang)
     if shown is not None:
         carry_period(shown, payload, lang)
     extra_notes = [*applied.warnings, *applied.hints]
-    if gathering and payload.status in ("need_date", "need_time", "need_question"):
+    if gathering and payload.status in ("need_date", "need_time", "need_question") and not payload.plan_state.pending_date_choices:
         from app.usecases.planning.intake import utterance
         if "focus_duration" not in prev.asked:
             payload.plan_state.asked = [k for k in payload.plan_state.asked if k != "focus_duration"]
@@ -1639,6 +1648,8 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
                        lang: str = "ja") -> None:
     """日付が要るとき、発話に「1月中旬」「来月」「年末」のような期間があれば、その期間の候補日を
     日付のチップにする（既定の「明日・今度の土曜…」の代わり）。期間が無ければ何もしない。"""
+    if payload.plan_state.pending_date_choices:
+        return
     period = find_period(user_text, today) or find_period(date_text, today)
     if period is None:
         return

@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import PlanningData, get_planning_data
 from app.crud.jma_client import fetch_weather_context
-from app.schemas.plan import PlanAction, PlanPayload, PlanState
+from app.schemas.plan import DateChip, PlanAction, PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import render
@@ -20,7 +20,7 @@ from app.usecases.planning.change_notes import join_notes, outcome_notes
 from app.usecases.planning.intake import active
 from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
 from app.usecases.planning.context import DAY_START, SLOT_NAMES, PlanContext
-from app.usecases.planning.dates import JST, weekday_ja
+from app.usecases.planning.dates import JST, date_choice_question, md_label, weekday_ja
 from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
 from app.usecases.planning.restore import apply_restore, attach_dismissed
 from app.usecases.planning.verify import verify_plan
@@ -84,7 +84,7 @@ def join_diff(note: str | None, diff: str, lang: str = "ja") -> str | None:
 
 def _needs_date(state: PlanState, today) -> bool:
     d = state.conditions.visit_date.value
-    return d is None or d < today
+    return bool(state.pending_date_choices) or d is None or d < today
 
 
 ASK_TIME_NOTE = t("note.ask_time")
@@ -218,6 +218,14 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             st.asked = list(dict.fromkeys([*st.asked, "visit_date"]))
             payload.assumptions = []
             utterance(payload, state, now, weather, data, lang, action)
+        if st.pending_date_choices:
+            payload.date_chips = [
+                DateChip(id=f"date:{d.isoformat()}", label=md_label(d, lang), date=d)
+                for d in st.pending_date_choices
+            ]
+            payload.notes = [date_choice_question(st.pending_date_choices, lang)]
+            if payload.question:
+                payload.question.text = payload.notes[0]
         return payload
 
     if _needs_time(st, now) and not (active(st) and _day_over(st, now, data)):

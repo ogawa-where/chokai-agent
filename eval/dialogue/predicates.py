@@ -146,6 +146,8 @@ def check(name, expected, record, *, today=None, prev=None):
     if name == 'plan.chips_include':
         ids = [c['id'] for key in ('chips', 'date_chips', 'time_chips') for c in p.get(key, [])]
         return all(any(i.startswith(prefix) for i in ids) for prefix in _list(expected))
+    if name == 'plan.date_chips_count':
+        return len(p.get('date_chips', [])) == expected
     if name in ('plan.time_chips', 'plan.date_chips'):
         return bool(p.get(name[5:])) == expected
     if name == 'plan.suggest_new':

@@ -96,7 +96,7 @@ def test_japanese_plan_is_byte_identical(key):
     # decisions（計画12で足した「どう組んだか」の文）は別のテストで見る。ここは既存の項目が不変であることを固定する
     # Lock the flexible-day payload while omitting conversation-only fields.
     assert _hash(p.model_dump_json(exclude={
-        "decisions": True, "sunset": True, "plan_state": {"intake"},
+        "decisions": True, "sunset": True, "plan_state": {"intake", "pending_date_choices"},
         "question": {"options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN[key]
     # Lock the projection with optional value outputs reset.
@@ -105,13 +105,13 @@ def test_japanese_plan_is_byte_identical(key):
     for slot in old.slots:
         slot.experience = slot.value_tags = None
     assert _hash(old.model_dump_json(exclude={
-        "decisions": True, "sunset": True, "plan_state": {"intake"},
+        "decisions": True, "sunset": True, "plan_state": {"intake", "pending_date_choices"},
         "question": {"options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN_TASK2[key]
     # Lock the projection that omits optional value fields too.
     assert _hash(p.model_dump_json(exclude={
         "decisions": True, "sunset": True, "theme": True,
-        "plan_state": {"intake", "values", "chosen_values"},
+        "plan_state": {"intake", "pending_date_choices", "values", "chosen_values"},
         "slots": {"__all__": {"experience", "value_tags"}},
         "question": {"max_choices": True, "options": {"__all__": {"answer", "skip", "value_id"}}},
     })) == GOLDEN_PLAN_LEGACY[key]
