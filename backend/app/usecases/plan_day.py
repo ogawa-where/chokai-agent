@@ -33,7 +33,7 @@ from app.schemas.plan import (
     PlanAction,
     PlanPayload,
     PlanState,
-    Youngest,
+    Youngest, ValueId, VALUE_IDS,
 )
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import T as I18N
@@ -56,7 +56,7 @@ from app.usecases.planning.dates import (
 )
 from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, join_diff, plan
 from app.usecases.planning.preferences import (
-    observe_value,
+    observe_value, choose_values, apply_value_words,
     W_CHIP, ActionError, _push_history, apply_action, area_name, day_end_of, observe, tag_label,
 )
 from app.usecases.planning.restore import attach_dismissed
@@ -125,7 +125,14 @@ class AreaArg(BaseModel):
     evidence: str
 
 
+class ValueArg(BaseModel):
+    value: ValueId
+    direction: Literal["like", "dislike"]
+    evidence: str
+
+
 class PlanDayArgs(BaseModel):
+    values: list[ValueArg] = Field(default_factory=list)
     date_text: str | None = Field(default=None, description="日付の語句を発話のまま（今度の土曜/10月18日）。計算しない")
     start_text: str | None = Field(default=None, description="出発の語句を発話のまま（午後から/10時）")
     end_text: str | None = Field(default=None, description="終了の語句を発話のまま（15時までに帰る/夕方まで）")
@@ -180,6 +187,9 @@ PLAN_DAY_SCHEMA: dict = {
         },
         "weather_mode": _ev_obj({"enum": ["rain", "fair"]}),
         "area_hint": _ev_obj({"enum": AREA_IDS}),
+        "values": {"type": "array", "items": {"type": "object", "properties": {
+            "value": {"enum": list(VALUE_IDS)}, "direction": {"enum": ["like", "dislike"]},
+            "evidence": {"type": "string"}}, "required": ["value", "direction", "evidence"]}},
     },
 }
 
@@ -755,10 +765,77 @@ def has_question_clause_after_request(text: str) -> bool:
     return len(clauses) >= 2 and any(_QUESTION.search(c) for c in clauses[1:])
 
 
+_VALUE_CUES = {
+    "view": r"景色|眺め|絶景|五感|自然を感じ|\bscenery\b|\bviews?\b",
+    "learn": r"知りたい|学びたい|学べる|なるほど|歴史を知|仕組みを知|\blearn\b|\bdiscover\b",
+    "move": r"体を動かし|運動したい|アクティブ|しっかり歩|思い切り|やりきり|\bget active\b|\bwork out\b|\bchallenge\b",
+    "rest": r"のんびり|ひと息|ひといき|癒(?:し|され)|静かに過ご|静かに(?=自然)|リラックス|\brelax\b|\btake it easy\b|\bunwind\b|\bslow down\b",
+    "local": r"地元の|暮らし|信仰|祭り|郷土|土地の|\blocal (?:life|culture|people)\b|\btraditions?\b",
+    "unique": r"ここでしか|ここだけ|この季節だけ|今だけ|\bonly here\b|\bunique to\b",
+}
+_OMAKASE_VALUES = re.compile(r"おまかせ|お任せ|任せ|なんでも|何でも|surprise me|up to you|leave it to you", re.I)
+
+
+def _mask_value_names(text, data=None):
+    text = mask_place_names(unicodedata.normalize("NFKC", text or "").lower())
+    data = data or get_planning_data()
+    names = {a.title for a in data.activities.values()} | {s.name for s in data.sites.values()}
+    names.update(alias for a in data.activities.values() for alias in (a.raw.get("aliases") or []))
+    for name in sorted(names, key=lambda n: (-len(n), n)):
+        term = unicodedata.normalize("NFKC", name).lower()
+        if len(term) >= 2:
+            text = text.replace(term, " " * len(term))
+    return text
+
+
+def value_mentions(text: str, lang: str = "ja") -> tuple[list[ValueId], list[ValueId]]:
+    text = _mask_value_names(text)
+    # Pace wishes are already observed together with effort (計画31).
+    text = re.sub(r"しっかり歩(?:きたい|きたくない)?|体を動かしたい|ゆっくり歩きたい", "", text)
+    likes, dislikes = [], []
+    hits = sorted((m.start(), v, m) for v, cue in _VALUE_CUES.items() for m in re.finditer(cue, text, re.I))
+    for _, value, match in hits:
+        neg = re.match(r"(?:したく|たく)?ない|しない", text[match.end():]) or re.search(r"\b(?:not|no|don't)\s+(?:\w+\s+){0,2}$", text[:match.start()])
+        dest = dislikes if neg else likes
+        if value not in dest:
+            dest.append(value)
+    return [v for v in likes if v not in dislikes], dislikes
+
+
+def _apply_values(args, out, state, text, lang, data, *, explicit):
+    likes, dislikes = value_mentions(text, lang)
+    for item in args.values:
+        evidence = _mask_value_names(item.evidence, data).strip()
+        if evidence_ok(item.evidence, text) and evidence and evidence_ok(evidence, _mask_value_names(text, data)):
+            dest = likes if item.direction == "like" else dislikes
+            if item.value not in dest:
+                dest.append(item.value)
+        else:
+            out.dropped.append("values:" + item.value)
+    if explicit and (likes or _OMAKASE_VALUES.search(text)):
+        out.state.chosen_values = []
+        if likes:
+            choose_values(out.state, likes[:2], source="text")
+        if "values" not in out.state.asked:
+            out.state.asked.append("values")
+        _push_history(out.state, "choose", ",".join(likes[:2]) or "omakase", "values", None)
+        if dislikes:
+            apply_value_words(out.state, [], dislikes, source="text")
+    else:
+        recent = [h for h in out.state.history if h.seq > max((h.seq for h in state.history), default=0) and h.kind == "value" and h.reason == "refine"]
+        observed = {h.target for h in recent}
+        apply_value_words(out.state, [v for v in likes if v not in observed],
+                          [v for v in dislikes if v not in observed], source="refine")
+        for value in likes:
+            if value not in out.state.chosen_values and len(out.state.chosen_values) < 2:
+                out.state.chosen_values.append(value)
+
+
 def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date, data,
                now_minutes: int | None = None, date_from_text: bool = True,
                time_from_text: bool = False, lang: str = "ja",
-               shown_status: str | None = None, shown_activity_names: tuple[str, ...] = ()) -> Applied:
+               shown_status: str | None = None, shown_activity_names: tuple[str, ...] = (),
+               explicit_values: bool = False) -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
@@ -844,12 +921,14 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             hard = r"しっかり歩きたい|がっつり|きつくても|\b(?:more hiking|harder|challenging)\b"
             if re.search(easy, pace_text):
                 act("effort", "easy")
-                observe_value(out.state, "rest", 2, 1, source="refine")
-                observe_value(out.state, "move", -1, 1, source="refine")
+                if not explicit_values:
+                    observe_value(out.state, "rest", 2, 1, source="refine")
+                    observe_value(out.state, "move", -1, 1, source="refine")
             elif re.search(hard, pace_text):
                 act("effort", "hard")
-                observe_value(out.state, "move", 2, 1, source="refine")
-                observe_value(out.state, "rest", -1, 1, source="refine")
+                if not explicit_values:
+                    observe_value(out.state, "move", 2, 1, source="refine")
+                    observe_value(out.state, "rest", -1, 1, source="refine")
 
     mentions = safety_mentions(user_text)
     # 75歳以上・車椅子は LLM の経路から外す（E1' の適合率 0.67：「70代」「ベビーカー」を取り違えた）。
@@ -1038,6 +1117,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     # 条件・嗜好・時刻・日付（と雨の日版）のどれかが変わったか（設計書 2026-10-17 §5.3。変わらなければ
     # 質問のターンになりうる）。地域は数えない：地名の照合は発話の地名から地域を決めるので、「元滝の駐車場は？」
     # のような場所の事実の問いでも地域が替わってしまう（質問で組み直さない）
+    _apply_values(args, out, state, user_text, lang, data, explicit=explicit_values)
     out.changed = _without_area(out.state) != _without_area(state)
     return out
 
@@ -1181,7 +1261,12 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                          date_from_text=turn.plan_payload is None or asking,
                          time_from_text=asking or time_proposal or turn.plan_payload is None, lang=lang,
                          shown_status=shown.status if shown is not None else None,
-                         shown_activity_names=tuple(shown_names))
+                         shown_activity_names=tuple(shown_names),
+                         explicit_values=(turn.plan_payload is None and not turn.payloads) or bool(
+                             shown and shown.status == "need_question" and shown.question and shown.question.key == "values"))
+    first = turn.plan_payload is None and not turn.payloads
+    answering_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
+    applied.changed = applied.changed or _without_area(applied.state) != _without_area(prev)
     turn.hints = list(applied.hints)
     turn.dropped += applied.dropped
     logger.debug("plan_day: args %s user_text=%r", args.model_dump(exclude_none=True), turn.user_text[:80])
@@ -1216,31 +1301,32 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         _push_history(applied.state, "choose", target, "text", None)
 
     decision_weather = turn.weather
-    if (turn.offer_options and turn.plan_payload is None and not turn.payloads
-            and "experience" not in applied.state.asked and not applied.state.pinned
-            and applied.state.focus is None and not added_tags
-            and not any(mentioned(a) for a in data.activities.values())
-            and not FACT_WORDS.search(turn.user_text) and not asks_fact_beyond_plan(turn.user_text)
-            and not applied.warnings and not applied.hints):
-        from app.usecases.planning.experience import decide
-        remaining = [a for a in data.areas if a not in applied.state.excluded_areas]
-        area = remaining[0] if len(remaining) == 1 and area_mention(turn.user_text, data) else None
-        if applied.state.conditions.visit_date.value is not None and decision_weather is None:
-            decision_weather = await fetch_weather_context(settings=s)
-        decision = decide(applied.state, now, decision_weather, data, lang, area=area,
-                          place_label=area_name(data, area, lang) if area else None)
+    from app.usecases.planning import experience
+    eligible = experience.allowed(applied.state, offer_options=turn.offer_options, first=first,
+        added_tags=added_tags, named=any(mentioned(a) for a in data.activities.values()),
+        fact=bool(FACT_WORDS.search(turn.user_text) or asks_fact_beyond_plan(turn.user_text)),
+        warnings=applied.warnings, hints=applied.hints)
+    if first and intake_active(applied.state) and not eligible and "experience" not in applied.state.asked:
+        applied.state.asked.append("experience")
+    if first and intake_active(applied.state) and not FACT_WORDS.search(turn.user_text) and not asks_fact_beyond_plan(turn.user_text):
+        if "values" not in applied.state.asked:
+            from app.usecases.planning.intake import values_question
+            payload = PlanPayload(status="need_question", plan_state=applied.state,
+                                  question=values_question(applied.state, data, lang))
+            probe = PlanPayload(status="need_date", plan_state=applied.state, notes=[tr("note.need_date", lang)],
+                                date_chips=render.date_chips(now.date(), from_tomorrow=True, lang=lang))
+            apply_period_chips(probe, turn.user_text, args.date_text, now.date(), lang)
+            if probe.notes != [tr("note.need_date", lang)]:
+                payload.notes, payload.date_chips = probe.notes, probe.date_chips
+            turn.payloads.append(payload)
+            return payload
+    if eligible or (answering_values and intake_active(applied.state) and "experience" not in applied.state.asked):
         st = applied.state
-        st.asked.append("experience")
-        if decision.kind != "none":
-            _push_history(st, "experience", decision.kind, None,
-                          ",".join(decision.option_ids if decision.kind in ("options", "ask") else decision.liked)[:200])
-        if decision.kind in ("options", "ask"):
-            if decision.kind == "ask" and "interest" not in st.asked:
-                st.asked.append("interest")
+        if st.conditions.visit_date.value is not None and decision_weather is None:
+            decision_weather = await fetch_weather_context(settings=s)
+        payload = experience.payload(st, prev, now, decision_weather, data, lang)
+        if payload is not None:
             day = st.conditions.visit_date.value
-            payload = PlanPayload(status="need_experience", date=day,
-                weekday_ja=weekday_ja(day) if day else None, plan_state=st,
-                assumptions=render.assumptions(st, now.date(), data, lang), question=decision.question, notes=[])
             if day is None:
                 # 期間の相談（「来月上旬に行きたい」）は、体験を選んだあとの日付の候補に期間を引き継ぐ（carry_period）。
                 # 画面は need_experience の notes・date_chips を出さない
@@ -1249,6 +1335,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                 apply_period_chips(probe, turn.user_text, args.date_text, now.date(), lang)
                 if probe.notes != [tr("note.need_date", lang)]:
                     payload.date_chips, payload.notes = probe.date_chips, probe.notes
+            if answering_values and shown.notes and not payload.notes:
+                payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)
             turn.payloads.append(payload)
             return payload
 
@@ -1450,7 +1538,7 @@ INSTRUCTION_DAY_OVER_LATE = "その日は出発が遅く組めない。出発か
 
 def carry_period(prev: PlanPayload, payload: PlanPayload, lang: str = "ja") -> None:
     """体験を選ぶ段（need_experience）の前に言われた期間（「来月上旬」）を、選んだあとの日付の聞き返しに引き継ぐ（計画30）。"""
-    if prev.status != "need_experience" or not prev.notes or payload.status != "need_date" or not payload.notes:
+    if prev.status not in ("need_experience", "need_question") or not prev.notes or payload.status != "need_date" or not payload.notes:
         return
     generic = tr("note.need_date", lang)
     head = payload.notes[0].rstrip("。.")  # 聞き取りの文は句点で終わる（計画31）

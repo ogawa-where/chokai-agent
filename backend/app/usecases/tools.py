@@ -1003,9 +1003,10 @@ async def plan_day(
     avoid: Any = None,
     weather_mode: Any = None,
     area_hint: Any = None,
+    values: Any = None,
 ) -> str:
-    """鳥海国定公園での1日のプラン（午前・昼・午後の体験）を組む／組み直す。旅行・日帰り・何をするかの相談と、表示中のプランを自由文で直す依頼に使う。体験と時間はコードが決め、カードで画面に出る。
-    引数は直前の利用者の発話に書かれていることだけ（無い項目は省略）。evidence は発話の語句をそのまま写す。
+    """鳥海国定公園の1日（午前・昼・午後）を計画・再計画。旅行・日帰り・何をするかの相談、表示中のプランの自由文修正に使う。体験・時間はコードが決めて表示。
+    引数は最新発話の内容だけ（無い項目は省略）。evidence は発話の逐語引用。
     youngest: none=大人のみ preschool=未就学 elementary_low=小1〜3 elementary_high=小4〜6 junior_high_plus=中学生以上。effort: easy=木道1〜2時間 normal=山道3〜5時間 hard=6時間以上の登山。
     tag: mountain=山歩き・登山 wetland_forest=湿原・森・花 water=滝・湧水・海 faith_history=歴史・信仰・祭り food=食・酒・牧場 onsen=温泉 snow=雪あそび drive_cycle=ドライブ・自転車。"""
     ctx = current_context()
@@ -1016,7 +1017,7 @@ async def plan_day(
         "date_text": date_text, "start_text": start_text, "end_text": end_text, "party_size": party_size, "youngest": youngest,
         "has_75plus": has_75plus, "has_car": has_car, "pets": pets, "wheelchair": wheelchair,
         "effort": effort, "interest_changes": interest_changes or [], "avoid": avoid or [],
-        "weather_mode": weather_mode, "area_hint": area_hint,
+        "weather_mode": weather_mode, "area_hint": area_hint, "values": values or [],
     }
     raw = {k: _plain(v) for k, v in raw.items()}
     try:

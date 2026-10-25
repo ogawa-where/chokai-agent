@@ -155,6 +155,9 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
     if k == "skip_question":
         if action.key not in st.asked:
             st.asked.append(action.key)
+        if action.key == "values":
+            st.chosen_values = []
+            _push_history(st, "choose", "omakase", "values", None)
         if action.key == "start_time":
             st.prompted_time = True
         return res
@@ -362,6 +365,7 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
             raise ActionError("invalid values")
         if "values" not in st.asked:
             st.asked.append("values")
+        _push_history(st, "choose", "omakase" if value == "omakase" else str(value), "values", None)
         res.change_note = None
     elif key == "visit_date":
         d = None

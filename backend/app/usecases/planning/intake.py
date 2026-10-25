@@ -3,7 +3,7 @@ import re
 from app.usecases.i18n import t
 from app.usecases.planning.dates import weekday_ja
 
-KEYS = {"visit_date", "start_time", "party", "youngest", "has_car", "effort", "interest"}
+KEYS = {"visit_date", "start_time", "party", "youngest", "has_car", "effort", "interest", "values"}
 
 
 def active(state):
@@ -94,6 +94,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
             ack = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
     if not ack and KEYS.intersection(before.asked):
         ack = t(f"intake.skip{index}", lang)
+    ack = values_ack(before, st, data, lang) or ack
     touch = ""
     if date_changed and weather and weather.forecast_ok:
         from app.usecases.planning.engine import _assemble
@@ -139,3 +140,29 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     else:
         p.notes = [text]
     p.change_note = None
+
+
+def values_ack(before, state, data, lang="ja"):
+    seq = max((h.seq for h in before.history), default=0)
+    new = [h for h in state.history if h.seq > seq]
+    answered = any(h.kind == "choose" and h.reason == "values" for h in new)
+    observed = any(h.kind == "value" and h.reason == "text" for h in new)
+    if not (answered or observed or state.chosen_values != before.chosen_values):
+        return ""
+    if not state.chosen_values:
+        return t("values.omakase_ack", lang) if answered else ""
+    labels = [data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in state.chosen_values]
+    return t("values.ack", lang, values=(" and " if lang == "en" else "と、").join(labels))
+
+
+def values_question(state, data, lang="ja"):
+    from app.schemas.plan import Question, QuestionOption, PlanAction, VALUE_IDS
+    state.asked.append("values")
+    opts = []
+    for v in VALUE_IDS:
+        label = data.value_labels[v][lang]
+        opts.append(QuestionOption(value_id=v, label=label, answer=t("values.answer", lang, label=label),
+                    action=PlanAction(kind="set_condition", key="values", value=v)))
+    opts.append(QuestionOption(label=t("values.omakase", lang), answer=t("values.omakase_answer", lang),
+                action=PlanAction(kind="set_condition", key="values", value="omakase")))
+    return Question(kind="values", key="values", max_choices=2, text=t("question.values", lang), options=opts)

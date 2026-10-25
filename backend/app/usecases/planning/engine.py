@@ -190,6 +190,13 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if active(st):
         from app.usecases.planning.intake import utterance
 
+    if (active(st) and action and action.key == "values"
+            and action.kind in ("set_condition", "skip_question") and "experience" not in st.asked):
+        from app.usecases.planning.experience import payload as experience_payload
+        cards = experience_payload(st, state, now, weather, data, lang)
+        if cards is not None:
+            return cards
+
     if _needs_date(st, today):
         past = st.conditions.visit_date.value is not None
         payload = PlanPayload(

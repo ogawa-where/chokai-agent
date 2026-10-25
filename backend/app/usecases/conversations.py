@@ -329,15 +329,17 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
         if key and key not in logged:
             await repos.add_event(user_id, conversation_id, "question_asked",
                                   {"key": key, "index": len(logged - {None})})
-        if old_key and (trigger == "chat" or answer_via or (action and action.kind == "skip_question")):
-            via = "skip" if action and action.kind == "skip_question" else "text" if trigger == "chat" else answer_via
-            await repos.add_event(user_id, conversation_id, "question_answered", {"key": old_key, "via": via})
+        if old_key and (trigger == "chat" or answer_via or (action and (action.kind == "skip_question" or action.key == "values"))):
+            via = "skip" if action and action.kind == "skip_question" else "text" if trigger == "chat" else answer_via or "tap"
+            await repos.add_event(user_id, conversation_id, "question_answered", {"key": old_key, "via": via, **({"snapshot_id": snap.id, "chosen_values": payload.plan_state.chosen_values} if old_key == "values" else {})})
     except Exception as e:
         logger.warning("intake event write failed: %s", e)
     liked = sorted(tag for tag, i in payload.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid)
     for h in payload.plan_state.history:
         if h.seq <= previous_seq or h.kind not in ("experience", "choose", "value"):
             continue
+        if h.kind == "choose" and h.reason == "values":
+            continue  # 価値の問いへの答えは question_answered と value_observed に残る（体験の札の選択と混ぜない）
         event = {"snapshot_id": snap.id}
         if h.kind == "value":
             parts = (h.change or "").split()
@@ -346,6 +348,12 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
             kind = "value_observed"
             event.update(value=h.target, v=float(parts[0].removeprefix("v=")),
                          w=float(parts[1].removeprefix("w=")), status=parts[2], source=h.reason)
+        elif h.kind == "choose" and h.reason == "values":
+            if not previous and trigger == "chat":
+                await repos.add_event(user_id, conversation_id, "question_answered", {
+                    "key": "values", "via": "words", "snapshot_id": snap.id,
+                    "chosen_values": payload.plan_state.chosen_values})
+            continue
         elif h.kind == "experience":
             event["liked"] = liked
             if h.target in ("options", "ask"):
@@ -445,7 +453,7 @@ def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
     keys = ["read"] if answered else []
     if payload.status == "need_experience" and payload.question and payload.question.options:
         keys.append("experience")
-    if payload.date is not None:
+    if payload.date is not None and not (payload.question and payload.question.key == "values"):
         keys.append("weather")
     # An existing completed plan may also be assembled for change comparisons.
     compared = (previous is not None and previous.status == "ok" and action is not None
@@ -496,9 +504,13 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         payload = await build_plan(state, action, now=now.astimezone(JST), settings=settings,
                                    lang=lang)
         prev = await repos.latest_snapshot(conv.id)
-        if prev is not None and prev.payload.get("status") == "need_experience":
+        if prev is not None and prev.payload.get("status") in ("need_experience", "need_question"):
             from app.usecases.plan_day import carry_period
-            carry_period(PlanPayload.model_validate(prev.payload), payload, lang)
+            prior = PlanPayload.model_validate(prev.payload)
+            if payload.status == "need_experience" and (prior.question and prior.question.key == "values"):
+                payload.notes, payload.date_chips = list(prior.notes), list(prior.date_chips)
+            else:
+                carry_period(prior, payload, lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="tap" if answer else None)
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
@@ -526,6 +538,12 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     if answer and payload.status == "ok" and (previous_payload is None or previous_payload.status != "ok"):
         from app.usecases.plan_day import plan_answer_text
         reply_message = plan_answer_text(payload, lang=lang, first_ok=True)
+        from app.usecases.planning.intake import values_ack
+        from app.crud.activity_store import get_planning_data
+        ack = values_ack(previous_payload.plan_state if previous_payload else PlanState(), payload.plan_state,
+                         get_planning_data(settings), lang)
+        if ack:
+            reply_message = ack + (" " if lang == "en" else "") + reply_message
         await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply", "trace": [r.model_dump() for r in trace]})
     if payload.status != "ok" and answer:
         await persist_pending_question(repos, conv.id, payload, lang, trace)

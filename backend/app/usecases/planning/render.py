@@ -923,4 +923,7 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
 
 def intake_question(state: PlanState, ctx: PlanContext, lang: str = "ja") -> Question | None:
     """Ask before assembly, counting interests over all activities."""
+    if state.intake and "values" not in state.asked:
+        from app.usecases.planning.intake import values_question
+        return values_question(state, ctx.data, lang)
     return question(state, None, ctx, lang)

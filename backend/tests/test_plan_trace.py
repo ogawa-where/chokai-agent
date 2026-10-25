@@ -26,6 +26,7 @@ def test_intake_transitions_and_persisted_trace(monkeypatch):
         conv = await repos.create_conversation(user.id, 'Trace')
         st = state(None)
         st.intake = True
+        st.asked = ["values"]  # Condition transitions start after the values question.
         st.interests['water'] = Interest(mean=2, n=1)
         previous = plan(st, NOW, fair(DAY))
         await conversations._save_snapshot(repos, user.id, conv.id, previous, 'chat', None, None)
@@ -125,6 +126,7 @@ def test_natural_tapped_answers_are_saved_verbatim(monkeypatch, lang, step):
         conv = await repos.create_conversation(user.id, 'Trip')
         st = state(None if step in ('experience', 'date') else DAY)
         st.intake = True
+        st.asked = ["values"]  # Condition transitions start after the values question.
         if step == 'experience':
             st.interests['water'] = Interest(mean=2, n=1)
             q = decide(st, NOW, fair(DAY), data, lang, area=None, place_label=None).question

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from app.crud.activity_store import PlanningData
-from app.schemas.plan import PlanAction, PlanState, Question, QuestionOption
+from app.schemas.plan import PlanAction, PlanState, PlanPayload, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import assemble, render, scoring
@@ -69,12 +69,12 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     if len(candidates) < 2:
         return result
     matching = [c for c in candidates if {c[1].act.primary_tag, c[1].act.secondary_tag} & set(liked)]
-    if liked and not season and (len(matching) == 1 or len({c[2] for c in matching}) == 1):
+    if not (state.intake and "values" in state.asked) and liked and not season and (len(matching) == 1 or len({c[2] for c in matching}) == 1):
         result.kind = 'clear'
         return result
     omakase = QuestionOption(answer=t('answer.omakase', lang), label=t('option.omakase', lang), action=PlanAction(kind='chip', chip_id='omakase'))
     place = place_label or t('experience.place', lang)
-    if not liked and area is None:
+    if not liked and area is None and not (state.intake and "values" in state.asked):
         tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:6]
         result.kind = 'ask'
         result.option_ids = tags
@@ -91,6 +91,14 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
             pool.sort(key=lambda c: (c[2] in areas, c[1].act.primary_tag in tags if fill else False,
                                      -c[0], c[1].act.id))
             picks.append(pool[0])
+    value_picks = {}
+    for value in state.chosen_values:
+        for strength in (2, 1):
+            pool = [c for c in candidates if data.value_tags.get(c[1].act.id, {}).get(value) == strength and c not in picks]
+            if pool:
+                pick(pool)
+                value_picks[picks[-1][1].act.id] = value
+                break
     for tag in liked:
         if len(picks) == 3:
             break
@@ -103,10 +111,16 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     tags = t('experience.and', lang).join(render.tag_label(data, tag, lang) for tag in (season or liked)[:2])
     if season:
         text = t('experience.season', lang, tags=tags) + (' ' if lang == 'en' else '') + t('experience.now', lang)
+    elif state.chosen_values:
+        shorts = (" and " if lang == "en" else "と").join(data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in state.chosen_values)
+        text = t("values.cards", lang, values=shorts)
     elif liked:
         text = t('experience.liked', lang, tags=tags)
     else:
         text = t('experience.area', lang, place=place)
+    if season and state.chosen_values:
+        shorts = (" and " if lang == "en" else "と").join(data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in state.chosen_values)
+        text = t('experience.season', lang, tags=tags) + (' ' if lang == 'en' else '') + t('values.cards', lang, values=shorts)
     options = []
     for _, ev, act_area, mode in picks:
         act = ev.act
@@ -116,6 +130,8 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         liked_tag = next((tag for tag in (act.primary_tag, act.secondary_tag) if tag in liked), None)
         detail = ((f"For {render.tag_label(data, liked_tag, lang)} lovers" if lang == "en" else f"{render.tag_label(data, liked_tag, lang)}がお好きな方に")
                   if liked_tag else _card_line(reason.clauses[0] if reason.clauses else t("reason.duration", lang, duration=render.duration_label(act, lang))))
+        if act.id in value_picks:
+            detail = t("values.detail." + value_picks[act.id], lang)
         options.append(QuestionOption(answer=(t("answer.experience_unnamed", lang) if lang == "en" else t("answer.experience", lang, title=act.title)), label=act.title, action=PlanAction(kind='set_condition', key='focus', value=act.id),
             activity_id=act.id, detail=detail,
             area=area_name(data, act_area, lang), duration=render.duration_label(act, lang)))
@@ -128,3 +144,36 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
 def _card_line(clause: str) -> str:
     """札の理由の1行は言い切りに（「…関心がありそうなので」→「…関心がありそう」。文の途中で切れて見えた。計画30 の実機）。"""
     return re.sub(r"(?:な)?ので(?=（|$)", "", clause)
+
+
+def allowed(state, *, offer_options, first, added_tags, named, fact, warnings, hints):
+    """One gate shared by values-first intake and the original experience step."""
+    return (offer_options and first and "experience" not in state.asked and not state.pinned
+            and state.focus is None and not added_tags and not named and not fact and not warnings and not hints)
+
+
+def payload(state, before, now, weather, data, lang="ja", *, area=None, place_label=None):
+    """Pure card selection shared by chat and /plan; no weather fetch here."""
+    from app.usecases.planning.preferences import _push_history
+    from app.usecases.planning.intake import values_ack
+    from app.usecases.planning.dates import weekday_ja
+    if area is None:
+        remaining = [a for a in data.areas if a not in state.excluded_areas]
+        area = remaining[0] if len(remaining) == 1 else None
+    decision = decide(state, now, weather, data, lang, area=area, place_label=place_label)
+    if "experience" not in state.asked:
+        state.asked.append("experience")
+    if decision.kind != "none":
+        _push_history(state, "experience", decision.kind, None,
+                      ",".join(decision.option_ids if decision.kind in ("options", "ask") else decision.liked)[:200])
+    if decision.kind not in ("options", "ask"):
+        return None
+    if decision.kind == "ask" and "interest" not in state.asked:
+        state.asked.append("interest")
+    ack = values_ack(before, state, data, lang)
+    if ack:
+        decision.question.text = ack + (" " if lang == "en" else "") + decision.question.text
+    day = state.conditions.visit_date.value
+    return PlanPayload(status="need_experience", date=day, weekday_ja=weekday_ja(day) if day else None,
+                       plan_state=state, assumptions=render.assumptions(state, now.date(), data, lang),
+                       question=decision.question)

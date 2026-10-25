@@ -183,6 +183,21 @@ def _kv(pairs: dict[str, tuple[str, str]]) -> dict[str, dict[str, str]]:
 
 
 T: dict[str, dict[str, str]] = {
+    # 計画32 Task 4
+    "question.values": {"ja": "その日を、どんな時間にしたいですか？近いものを2つまで選んでください。", "en": "How would you like to spend the day? Choose up to two."},
+    "values.answer": {"ja": "「{label}」がいいです", "en": '"{label}", please'},
+    "values.omakase": {"ja": "おまかせ", "en": "Leave it to you"},
+    "values.omakase_answer": {"ja": "おまかせします", "en": "I'll leave it to you"},
+    "values.ack": {"ja": "{values}を大事にしますね。", "en": "I'll keep {values} at the heart of the day."},
+    "values.omakase_ack": {"ja": "おまかせですね。季節に合う過ごし方から選びます。", "en": "Leaving it to me — I'll pick from what suits the season."},
+    "values.cards": {"ja": "{values}を大事にした過ごし方を選びました。どれが気になりますか？", "en": "Here are ways to spend the day with {values} in mind. Which appeals to you?"},
+    "values.detail.view": {"ja": "景色を味わいたい方に", "en": "For taking in the scenery"},
+    "values.detail.learn": {"ja": "なるほどと思いたい方に", "en": "For learning something new"},
+    "values.detail.move": {"ja": "体を動かしたい方に", "en": "For getting active"},
+    "values.detail.rest": {"ja": "のんびりしたい方に", "en": "For taking it easy"},
+    "values.detail.local": {"ja": "土地の暮らしにふれたい方に", "en": "For a taste of local life"},
+    "values.detail.unique": {"ja": "ここでしかできないことを求める方に", "en": "For something found only here"},
+
     'option.omakase': {"ja": 'おまかせで組む', "en": 'Leave it to me'},
     'experience.liked': {"ja": '{tags}がお好きと伺ったので、合いそうな過ごし方を選びました。どれが気になりますか？', "en": 'Since you like {tags}, I picked some experiences you may enjoy. Which appeals to you?'},
     'experience.season': {"ja": 'この時期は、{tags}の多くが季節外です。', "en": 'Many experiences involving {tags} are out of season now.'},
