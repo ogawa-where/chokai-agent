@@ -231,3 +231,13 @@ def test_sunset_gate_rejects_best_match_at_late_placement():
     res = assemble(ctx, {}, [], verify_plan)
     if res.plan:
         assert act.id not in [it.act.id for it in res.plan.items if it.act]
+
+
+@pytest.mark.parametrize("lang", ["ja", "en"])
+def test_pinned_chosen_card_also_names_the_value(lang):
+    # 札で選んで固定した体験も、選んだ価値に触れる（計画32 の実機）。価値を選んでいなければ従来どおり
+    it = Item(start=0, span=1, act=D.activities["ACT-1002"], pinned=True)
+    r = render.reason_for(it, context(["rest"]), "fair", lang=lang)
+    assert r.code == "pinned" and len(r.clauses) == 2
+    assert r.clauses[1] == ("のんびりしたい、に合わせて選びました" if lang == "ja" else "Chosen for your wish to slow down and catch your breath")
+    assert len(render.reason_for(it, context(), "fair", lang=lang).clauses) == 1

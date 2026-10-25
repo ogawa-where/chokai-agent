@@ -197,7 +197,14 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
 
     if it.pinned:
         text = add("pinned", "reason.pinned", t("fit.pinned", lang))
-        return Reason(code="pinned", text=text, codes=codes, clauses=[text], fits=fits)
+        clauses = [text]
+        # 選んだ価値が中心の体験を固定したときは、その価値にも触れる（計画32 の実機：札で選んだ体験が「固定した予定です」だけだった）
+        pinned_value = next((v for v in ctx.chosen_values if ctx.data.value_tags.get(a.id, {}).get(v) == 2), None)
+        if pinned_value:
+            clauses.append(add("value", "reason.value", ctx.data.value_labels[pinned_value][f"short_{lang}"],
+                               fit_key=f"value:{pinned_value}", wish=t(f"value.wish.{pinned_value}", lang)))
+        return Reason(code="pinned", text=(". " if lang == "en" else "。").join(clauses), codes=codes,
+                      clauses=clauses, fits=fits)
     liked = _liked(ctx)
     tag_hit = next((tag for tag in (a.primary_tag, a.secondary_tag) if tag in liked), None)
     _, season_tag = season_fit(a, ctx.day)
