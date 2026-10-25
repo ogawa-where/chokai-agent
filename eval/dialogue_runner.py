@@ -264,6 +264,9 @@ async def run_case(client, repos, case, run, timeout=120):
                     final_reply = body.get('reply_message') or ''
                 if record.get('auto_answers') and (record.get('plan') or {}).get('status') == 'ok':
                     record['answer'] = original_answer + "\n" + final_reply
+                elif record.get('auto_answers') and ((record.get('plan') or {}).get('question') or {}).get('text'):
+                    # 計画32：価値の問いに自動で答えて札（など）で止まったら、その問いの文も照合する
+                    record['answer'] = original_answer + "\n" + record['plan']['question']['text']
             record['logged_kinds'] = [e.kind for e in repos._events[offset:]]
         except Exception as exc:
             record = normalize(0, [], previous)
