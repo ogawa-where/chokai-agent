@@ -336,10 +336,17 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
         logger.warning("intake event write failed: %s", e)
     liked = sorted(tag for tag, i in payload.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid)
     for h in payload.plan_state.history:
-        if h.seq <= previous_seq or h.kind not in ("experience", "choose"):
+        if h.seq <= previous_seq or h.kind not in ("experience", "choose", "value"):
             continue
         event = {"snapshot_id": snap.id}
-        if h.kind == "experience":
+        if h.kind == "value":
+            parts = (h.change or "").split()
+            if len(parts) != 3:
+                continue
+            kind = "value_observed"
+            event.update(value=h.target, v=float(parts[0].removeprefix("v=")),
+                         w=float(parts[1].removeprefix("w=")), status=parts[2], source=h.reason)
+        elif h.kind == "experience":
             event["liked"] = liked
             if h.target in ("options", "ask"):
                 kind = "options_shown"

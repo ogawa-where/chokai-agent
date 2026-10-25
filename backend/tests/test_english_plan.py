@@ -34,6 +34,16 @@ DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5
 
 # 計画15の理由・追加フィールドを含む日本語payloadのsha256先頭16字。旧値はtask-1-report.md。
 GOLDEN_PLAN = {
+    (OCT18, "start_time", "fair"): "df2bc5b9ce0d0656",
+    (OCT18, "start_time", "rain"): "e27b4de17699c2d0",
+    (Date(2027, 5, 15), "effort", "fair"): "31409ca007a97313",
+    (Date(2027, 5, 15), "effort", "rain"): "e9d3a1f1d4bb58cf",
+    (Date(2027, 7, 24), "effort+car", "fair"): "a6cc1826498912ea",
+    (Date(2027, 7, 24), "effort+car", "rain"): "a0e6b8df93f992e2",
+    (OCT18, "none", "fair"): "c2e13b717231723a",
+    (OCT18, "none", "rain"): "03531395c7323553",
+}
+GOLDEN_PLAN_LEGACY = {
     (OCT18, "start_time", "fair"): "27b22c4ceeea575c",
     (OCT18, "start_time", "rain"): "6c1b0a45585c1eb5",
     (Date(2027, 5, 15), "effort", "fair"): "7f186dee073110c0",
@@ -78,6 +88,13 @@ def test_japanese_plan_is_byte_identical(key):
         "decisions": True, "sunset": True, "plan_state": {"intake"},
         "question": {"options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN[key]
+    # Only the new default fields differ; retain the previous byte-level golden too.
+    assert _hash(p.model_dump_json(exclude={
+        "decisions": True, "sunset": True, "theme": True,
+        "plan_state": {"intake", "values", "chosen_values"},
+        "slots": {"__all__": {"experience", "value_tags"}},
+        "question": {"max_choices": True, "options": {"__all__": {"answer", "skip", "value_id"}}},
+    })) == GOLDEN_PLAN_LEGACY[key]
     assert plan(state(day, **_COND[cond]), NOW, w(day), lang="ja") == p
 
 

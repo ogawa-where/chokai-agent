@@ -11,6 +11,9 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+ValueId = Literal["view", "learn", "move", "rest", "local", "unique"]
+VALUE_IDS: tuple[ValueId, ...] = ("view", "learn", "move", "rest", "local", "unique")
+
 CondStatus = Literal["confirmed", "inferred", "default", "unknown"]
 Youngest = Literal["none", "preschool", "elementary_low", "elementary_high", "junior_high_plus"]
 Effort = Literal["easy", "normal", "hard"]
@@ -101,6 +104,8 @@ class PlanState(BaseModel):
     version: int = 1
     conditions: Conditions = Field(default_factory=Conditions)
     interests: dict[InterestTag, Interest] = Field(default_factory=dict)
+    values: dict[ValueId, Interest] = Field(default_factory=dict)
+    chosen_values: list[ValueId] = Field(default_factory=list, max_length=2)
     weather_mode: Literal["auto", "rain", "fair"] = "auto"
     dismissed: list[Dismissed] = Field(default_factory=list)
     pinned: dict[SlotName, str] = Field(default_factory=dict)
@@ -117,7 +122,7 @@ class PlanState(BaseModel):
     prompted_time: bool = Field(default=False, description="出発時刻を聞いたか（会話で1回だけ。§5.2）")
     asked: list[str] = Field(default_factory=list)
     weather_sig: str | None = Field(default=None, description="前回の計画に使った気象の要約（変化の1行用）")
-    history: list[HistoryEntry] = Field(default_factory=list, max_length=20)
+    history: list[HistoryEntry] = Field(default_factory=list, max_length=40)
 
 
 # ---------------------------------------------------------------------------
@@ -148,7 +153,7 @@ class PlanAction(BaseModel):
     def require_condition_items(self):
         if self.kind == "set_conditions" and self.items is None:
             raise ValueError("set_conditions requires items")
-        if self.kind == "skip_question" and self.key not in {"start_time", "party", "youngest", "has_car", "effort", "interest"}:
+        if self.kind == "skip_question" and self.key not in {"start_time", "party", "youngest", "has_car", "effort", "interest", "values"}:
             raise ValueError("invalid skip_question key")
         return self
 
@@ -169,6 +174,7 @@ class PlanAction(BaseModel):
 
 
 class QuestionOption(BaseModel):
+    value_id: ValueId | None = None
     answer: str | None = None
     skip: bool = False
     label: str
@@ -180,18 +186,19 @@ class QuestionOption(BaseModel):
 
 
 class Question(BaseModel):
-    kind: Literal["condition", "experience", "interest"] = "condition"
+    kind: Literal["condition", "experience", "interest", "values"] = "condition"
     key: str
     text: str
     options: list[QuestionOption]
     free_text: bool = True
+    max_choices: int | None = None
 
 
 class PlanRequest(BaseModel):
     """POST /plan（設計書 2026-10-17 §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
 
     conversation_id: int = Field(ge=1, le=2**63-1)
-    answer: str | None = Field(default=None, max_length=80)
+    answer: str | None = Field(default=None, max_length=160)
     action: PlanAction | None = None
 
 
@@ -238,7 +245,7 @@ class ReasonFit(BaseModel):
 
 
 class Reason(BaseModel):
-    code: Literal["interest", "interest_inferred", "season", "effort", "variety", "rain", "pinned", "lunch", "none"]
+    code: Literal["value", "interest", "interest_inferred", "season", "effort", "variety", "rain", "pinned", "lunch", "none"]
     text: str
     codes: list[str] = Field(default_factory=list)
     clauses: list[str] = Field(default_factory=list)
@@ -258,6 +265,8 @@ class Tozan(BaseModel):
 
 
 class Slot(BaseModel):
+    experience: str | None = None
+    value_tags: dict[ValueId, int] | None = None
     slot: SlotName
     no: int
     span: int = Field(ge=1, le=3)
@@ -355,7 +364,14 @@ class Decision(BaseModel):
     text: str
 
 
+class Theme(BaseModel):
+    kind: Literal["narrative", "values"]
+    id: str | None = None
+    text: str
+
+
 class PlanPayload(BaseModel):
+    theme: Theme | None = None
     status: Literal["ok", "need_date", "need_time", "need_experience", "need_question", "day_over"] = Field(
         description="need_question はプランの前に条件を1つ聞く（question）。need_experience は体験の候補を選ぶ（question）。day_over は今日の行程の時間が過ぎた（date_chips は明日から）。need_time は出発時刻を聞く（time_chips）"
     )

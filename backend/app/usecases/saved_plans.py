@@ -11,6 +11,9 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.crud.activity_store import get_planning_data
+from app.usecases.planning.preferences import central_values, observe_value, W_VALUE_SAVE
+from app.usecases.state_merge import merge_state, split_state
 from app.crud.repos import Repos, SavedPlanRow, SnapshotRow, UserRow
 from app.schemas.plan import PlanPayload
 from app.usecases.conversations import ConversationNotFound, get_own_conversation
@@ -131,6 +134,21 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
         if existing is None:
             raise
         return SaveResult(existing, True)
+    state = merge_state(None, await repos.get_preferences(user.id))
+    data = get_planning_data()
+    observations = []
+    for slot in _activities(payload):
+        for value in central_values(data, slot.activity_id):
+            observe_value(state, value, 2, W_VALUE_SAVE, "inferred", "save", record=False)
+            observations.append(value)
+    await repos.set_preferences(user.id, split_state(state)[0])
+    for value in observations:
+        try:
+            await repos.add_event(user.id, row.conversation_id, "value_observed", {
+                "value": value, "v": 2, "w": W_VALUE_SAVE, "status": "inferred",
+                "source": "save", "snapshot_id": snap.id})
+        except Exception as e:  # Events are best effort, as for save/unsave.
+            logger.warning("value event write failed: %s", e)
     await _record_event(repos, user.id, row.conversation_id, "save", row)
     return SaveResult(row, False)
 

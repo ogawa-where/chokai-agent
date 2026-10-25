@@ -13,7 +13,7 @@ from __future__ import annotations
 from app.schemas.plan import Dismissed, PlanState
 
 # preferences に丸ごと置く項目。dismissed は reason == "visited" のものだけが preferences
-PREFERENCE_KEYS = ("interests", "prompted_avoid")
+PREFERENCE_KEYS = ("interests", "values", "prompted_avoid")
 _VISITED = "visited"
 
 

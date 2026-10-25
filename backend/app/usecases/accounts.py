@@ -5,13 +5,19 @@
 """
 from __future__ import annotations
 
+import logging
 import secrets
 import unicodedata
 from datetime import datetime, timedelta
 
 from app.crud.repos import Repos, UserRow
+from app.crud.activity_store import get_planning_data
+from app.schemas.plan import VALUE_IDS
+from app.usecases.planning.preferences import observe_value, W_VALUE_IMPLICIT
 from app.usecases.planning.preferences import W_CHIP, observe
 from app.usecases.state_merge import merge_state, split_state
+
+logger = logging.getLogger(__name__)
 
 SESSION_TTL = timedelta(days=7)
 # オンボーディングで選んだ関心の観測値（チップ「もっと◯◯を」と同じ v=+2。ただし status は inferred）
@@ -97,6 +103,19 @@ async def set_onboarding_interests(repos: Repos, user_id: int, tags: list[str]) 
     タグの妥当性は routers の入力（InterestTag）で検査済み。
     """
     state = merge_state(None, await repos.get_preferences(user_id))
+    data = get_planning_data()
+    observations = []
     for tag in tags:
         observe(state, tag, ONBOARDING_V, W_CHIP, status="inferred")
+        activities = [a for a in data.activities.values() if a.primary_tag == tag]
+        for value in VALUE_IDS:
+            if activities and sum(data.value_tags.get(a.id, {}).get(value) == 2 for a in activities) * 2 >= len(activities):
+                observe_value(state, value, 2, W_VALUE_IMPLICIT, "inferred", "onboarding", record=False)
+                observations.append(value)
     await repos.set_preferences(user_id, split_state(state)[0])
+    for value in observations:
+        try:
+            await repos.add_event(user_id, None, "value_observed", {
+                "value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"})
+        except Exception as e:
+            logger.warning("value event write failed: %s", e)

@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date as Date
 
-from app.schemas.plan import Dismissed, HistoryEntry, Interest, PlanAction, PlanState
+from app.schemas.plan import Dismissed, HistoryEntry, Interest, PlanAction, PlanState, ValueId, VALUE_IDS
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 from app.usecases.planning.assemble import LIKED_MIN
@@ -28,7 +28,13 @@ W_REACTION = 1.0
 # （0 より上なので、空いた枠では引き続き点が上がる）。好みから「1段」外す、という意味で 0.5
 FOCUS_LOWERED = LIKED_MIN - 0.5
 EFFORT_ORDER = ("easy", "normal", "hard")
-HISTORY_MAX = 20
+HISTORY_MAX = 40
+W_VALUE_EXPLICIT = 2.0
+W_VALUE_TEXT = 1.0
+W_VALUE_IMPLICIT = 0.5
+W_VALUE_SAVE = 0.25
+W_VALUE_REACTION = 1.0
+VALUE_SOURCES = {"question", "text", "focus", "pin", "save", "remove", "refine", "onboarding"}
 YOUNGEST_LABELS = {k: t(f"youngest.{k}") for k in
                    ("none", "preschool", "elementary_low", "elementary_high", "junior_high_plus")}
 CONDITION_LABELS = {k: t(f"label.{k}") for k in (
@@ -71,6 +77,41 @@ def observe(state: PlanState, tag: str, v: float, w: float, status: str = "confi
     # confirmed は inferred より強い。一度 confirmed になった関心は confirmed のまま
     st = "confirmed" if "confirmed" in (cur.status, status) else status
     state.interests[tag] = Interest(mean=max(-1.0, min(2.0, mean)), n=n, status=st, avoid=cur.avoid, evidence=cur.evidence)
+
+
+def observe_value(state: PlanState, value: ValueId, v: float, w: float,
+                  status: str = "confirmed", source: str = "text", *, record: bool = True) -> None:
+    if value not in VALUE_IDS or source not in VALUE_SOURCES:
+        raise ActionError("invalid value observation")
+    cur = state.values.get(value) or Interest()
+    n = cur.n + w
+    mean = (cur.mean * cur.n + v * w) / n if n > 0 else 0.0
+    st = "confirmed" if "confirmed" in (cur.status, status) else status
+    state.values[value] = Interest(mean=max(-1.0, min(2.0, mean)), n=n, status=st,
+                                   avoid=cur.avoid, evidence=cur.evidence)
+    if record:
+        _push_history(state, "value", value, source, f"v={v:+g} w={w:g} {status}")
+
+
+def central_values(data, act_id: str) -> list[ValueId]:
+    tags = data.value_tags.get(act_id, {})
+    return [v for v in VALUE_IDS if tags.get(v, 0) == 2]
+
+
+def choose_values(state: PlanState, ids: list[ValueId], source: str = "question") -> None:
+    if not 1 <= len(ids) <= 2 or len(set(ids)) != len(ids) or any(v not in VALUE_IDS for v in ids):
+        raise ActionError("choose one or two known values")
+    state.chosen_values = list(ids)
+    for value in ids:
+        observe_value(state, value, 2, W_VALUE_EXPLICIT, source=source)
+
+
+def apply_value_words(state: PlanState, values_like: list[ValueId], values_dislike: list[ValueId],
+                      source: str = "text") -> None:
+    for value in values_like:
+        observe_value(state, value, 2, W_VALUE_TEXT, source=source)
+    for value in values_dislike:
+        observe_value(state, value, -1, W_VALUE_TEXT, source=source)
 
 
 def _effort_down(state: PlanState) -> str | None:
@@ -147,9 +188,12 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         tag = act.primary_tag
         if reason == "not_interested":
             observe(st, tag, -1.0, W_REACTION)
+            for value in central_values(data, aid):
+                observe_value(st, value, -1, W_VALUE_REACTION, source="remove")
             change = f"{tag} −1（観測1回分）"
             res.change_note = t("change.not_interested", lang, tag=lab(tag))
         elif reason == "too_hard":
+            observe_value(st, "move", -1, W_VALUE_REACTION, source="remove")
             new = _effort_down(st)
             if new is None:
                 st.difficulty_cap = "L1"
@@ -186,6 +230,8 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
             raise ActionError(t("err.nothing_to_pin", lang))
         st.pinned = {**{s: a for s, a in st.pinned.items() if a != aid}, slot: aid}
         res.change_note = t("change.pin", lang, slot=slot_in(slot), title=data.activities[aid].title)
+        for value in central_values(data, aid):
+            observe_value(st, value, 2, W_VALUE_IMPLICIT, "inferred", "pin")
         _push_history(st, "pin", aid, slot, None)
         return res
 
@@ -205,6 +251,8 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
             st.weather_mode = "rain" if cid == "rain_mode" else "fair"
             res.change_note = t("change.rain_mode" if cid == "rain_mode" else "change.fair_mode", lang)
         elif cid == "easier":
+            observe_value(st, "rest", 2, W_VALUE_REACTION, source="refine")
+            observe_value(st, "move", -1, W_VALUE_REACTION, source="refine")
             new = _effort_down(st)
             if new is None:
                 st.difficulty_cap = "L1"
@@ -216,6 +264,8 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
             st.conditions.pets.status = "confirmed"
             res.change_note = t("change.no_pets", lang)
         elif cid == "harder":
+            observe_value(st, "move", 2, W_VALUE_REACTION, source="refine")
+            observe_value(st, "rest", -1, W_VALUE_REACTION, source="refine")
             st.conditions.effort.value = "hard"
             st.conditions.effort.status = "confirmed"
             st.difficulty_cap = None
@@ -289,6 +339,8 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         if not isinstance(aid, str) or aid not in data.activities:
             raise ActionError(t("err.focus", lang))
         st.focus = aid
+        for value in central_values(data, aid):
+            observe_value(st, value, 2, W_VALUE_IMPLICIT, "inferred", "focus")
         tag = data.activities[aid].primary_tag
         observe(st, tag, 2.0, W_CHIP)
         st.interests[tag].avoid = False
@@ -301,7 +353,17 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
 
 def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Date, lang: str = "ja") -> ActionResult:
     c = st.conditions
-    if key == "visit_date":
+    if key == "values":
+        if value == "omakase":
+            st.chosen_values = []
+        elif isinstance(value, str):
+            choose_values(st, value.split(","), "question")
+        else:
+            raise ActionError("invalid values")
+        if "values" not in st.asked:
+            st.asked.append("values")
+        res.change_note = None
+    elif key == "visit_date":
         d = None
         if isinstance(value, str):
             try:
