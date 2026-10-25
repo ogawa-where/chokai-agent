@@ -1,0 +1,362 @@
+{
+ "narratives": {
+  "NAR-0001": {
+   "title": {
+    "ja": "溶岩がつくった水の道",
+    "en": "Water routes shaped by lava"
+   },
+   "source": "12編 6.2",
+   "certainty_note": "ノード1・2・4・5はestablished。3（霧の機序）・6（海底湧水）はplausible。7は漁期がestablished、湧水との因果はplausible。因果を述べる場合は「〜とされています」。",
+   "members": [
+    "ACT-0106",
+    "ACT-0203",
+    "ACT-0204",
+    "ACT-0205",
+    "ACT-0311",
+    "ACT-0502",
+    "ACT-0507",
+    "ACT-0901",
+    "ACT-0907"
+   ],
+   "phrases": {
+    "ACT-0106": {
+     "ja": "苔むした岩肌の元滝伏流水",
+     "en": "Mototaki spring on moss-covered rock"
+    },
+    "ACT-0203": {
+     "ja": "鳥海マリモとあがりこ大王",
+     "en": "Chokai marimo and Agariko Daio"
+    },
+    "ACT-0204": {
+     "ja": "冬の中島台",
+     "en": "Winter Nakajimadai"
+    },
+    "ACT-0205": {
+     "ja": "あがりこ大王と鳥海マリモ",
+     "en": "Agariko Daio and Chokai marimo"
+    },
+    "ACT-0311": {
+     "ja": "漁師と天然岩ガキ",
+     "en": "Fishers and wild rock oysters"
+    },
+    "ACT-0502": {
+     "ja": "積雪期の元滝伏流水",
+     "en": "Mototaki spring in the snow"
+    },
+    "ACT-0507": {
+     "ja": "中島台のスノーシューハイク",
+     "en": "Snowshoe hiking in Nakajimadai"
+    },
+    "ACT-0901": {
+     "ja": "元滝伏流水と奈曽の白滝",
+     "en": "Mototaki spring and Naso Falls"
+    },
+    "ACT-0907": {
+     "ja": "鳥海山麓の湧水",
+     "en": "Springs at the foot of Mount Chokai"
+    }
+   },
+   "phrase_sources": {
+    "ACT-0106": [
+     "summary"
+    ],
+    "ACT-0203": [
+     "summary"
+    ],
+    "ACT-0204": [
+     "summary"
+    ],
+    "ACT-0205": [
+     "summary"
+    ],
+    "ACT-0311": [
+     "summary"
+    ],
+    "ACT-0502": [
+     "summary"
+    ],
+    "ACT-0507": [
+     "summary"
+    ],
+    "ACT-0901": [
+     "summary"
+    ],
+    "ACT-0907": [
+     "name"
+    ]
+   }
+  },
+  "NAR-0002": {
+   "title": {
+    "ja": "水と命の循環",
+    "en": "The cycle of water and life"
+   },
+   "source": "12編 6.3",
+   "certainty_note": "表のノードはestablished。丸池様は神域で立入・遊泳は前提としない。",
+   "members": [
+    "ACT-0211",
+    "ACT-0214",
+    "ACT-0306",
+    "ACT-0411",
+    "ACT-0808",
+    "ACT-0905",
+    "ACT-0907",
+    "ACT-1101"
+   ],
+   "phrases": {
+    "ACT-0211": {
+     "ja": "二ノ滝渓谷",
+     "en": "Ninotaki Gorge"
+    },
+    "ACT-0214": {
+     "ja": "梅花藻が揺れる牛渡川",
+     "en": "The Ushiwatari River with swaying water crowfoot"
+    },
+    "ACT-0306": {
+     "ja": "西浜海水浴場",
+     "en": "Nishihama beach"
+    },
+    "ACT-0411": {
+     "ja": "天寿酒造の仕込み水",
+     "en": "Brewing water at Tenju brewery"
+    },
+    "ACT-0808": {
+     "ja": "十六羅漢岩の海上安全祈願",
+     "en": "Prayers for safety at sea at Juroku Rakan Iwa"
+    },
+    "ACT-0905": {
+     "ja": "サケの遡上と人工孵化事業",
+     "en": "Salmon migration and artificial hatchery work"
+    },
+    "ACT-0907": {
+     "ja": "雪や雨が湧き出す鳥海山麓",
+     "en": "Springs from snow and rain at the foot of Mount Chokai"
+    },
+    "ACT-1101": {
+     "ja": "西浜海岸から鳥海山大物忌神社",
+     "en": "Nishihama coast to Chokaisan Omonoimi Shrine"
+    }
+   },
+   "phrase_sources": {
+    "ACT-0211": [
+     "name"
+    ],
+    "ACT-0214": [
+     "summary"
+    ],
+    "ACT-0306": [
+     "name"
+    ],
+    "ACT-0411": [
+     "summary"
+    ],
+    "ACT-0808": [
+     "summary"
+    ],
+    "ACT-0905": [
+     "NAR-0002#5"
+    ],
+    "ACT-0907": [
+     "summary"
+    ],
+    "ACT-1101": [
+     "summary"
+    ]
+   }
+  },
+  "NAR-0003": {
+   "title": {
+    "ja": "山体崩壊がつくった風景",
+    "en": "Landscapes shaped by a mountain collapse"
+   },
+   "source": "12編 6.4",
+   "certainty_note": "表のノードはestablished。水鏡は田植え期の季節景観。",
+   "members": [
+    "ACT-0216",
+    "ACT-0605",
+    "ACT-0903",
+    "ACT-0904",
+    "ACT-1002"
+   ],
+   "phrases": {
+    "ACT-0216": {
+     "ja": "水田に浮かぶ流れ山",
+     "en": "Hummocks amid rice fields"
+    },
+    "ACT-0605": {
+     "ja": "日本海と奈曽渓谷の展望",
+     "en": "Views of the Sea of Japan and Naso Gorge"
+    },
+    "ACT-0903": {
+     "ja": "イヌワシの保護・調査拠点",
+     "en": "A golden eagle conservation and research center"
+    },
+    "ACT-0904": {
+     "ja": "鉾立のジオパーク学習",
+     "en": "Geopark learning at Hokodate"
+    },
+    "ACT-1002": {
+     "ja": "日本海と鳥海山を望む展望温泉",
+     "en": "A hot spring with views of the Sea of Japan and Mount Chokai"
+    }
+   },
+   "phrase_sources": {
+    "ACT-0216": [
+     "summary"
+    ],
+    "ACT-0605": [
+     "summary"
+    ],
+    "ACT-0903": [
+     "summary"
+    ],
+    "ACT-0904": [
+     "summary"
+    ],
+    "ACT-1002": [
+     "summary"
+    ]
+   }
+  },
+  "NAR-0004": {
+   "title": {
+    "ja": "畏怖から芸能へ",
+    "en": "From awe to performing arts"
+   },
+   "source": "12編 6.5",
+   "certainty_note": "表のノードはestablished。7は指定がestablished、観覧はrestricted。「水の恵み」への感謝という解釈はplausibleで、断定しない。",
+   "members": [
+    "ACT-0101",
+    "ACT-0102",
+    "ACT-0104",
+    "ACT-0131",
+    "ACT-0802",
+    "ACT-0803",
+    "ACT-0804",
+    "ACT-0805",
+    "ACT-0808",
+    "ACT-1101"
+   ],
+   "phrases": {
+    "ACT-0101": {
+     "ja": "鉾立から新山への登山",
+     "en": "The climb from Hokodate to Shinzan"
+    },
+    "ACT-0102": {
+     "ja": "社務所を兼ねる御室の参籠所",
+     "en": "Omuro pilgrim lodge and shrine office"
+    },
+    "ACT-0104": {
+     "ja": "鳥海湖を望む御浜",
+     "en": "Ohama overlooking Lake Chokai"
+    },
+    "ACT-0131": {
+     "ja": "ガイドと山頂への登山",
+     "en": "A guided summit climb"
+    },
+    "ACT-0802": {
+     "ja": "滝沢修験の参道",
+     "en": "The approach of Takizawa mountain ascetic practice"
+    },
+    "ACT-0803": {
+     "ja": "高建寺の座禅・写経・法話",
+     "en": "Meditation, sutra copying and Buddhist talks at Kokenji"
+    },
+    "ACT-0804": {
+     "ja": "杉沢熊野神社の杉沢比山",
+     "en": "Sugisawa Hiyama at Sugisawa Kumano Shrine"
+    },
+    "ACT-0805": {
+     "ja": "金峰神社の土舞台",
+     "en": "The earthen stage at Kinpo Shrine"
+    },
+    "ACT-0808": {
+     "ja": "十六羅漢岩の海上安全祈願",
+     "en": "Prayers for safety at sea at Juroku Rakan Iwa"
+    },
+    "ACT-1101": {
+     "ja": "海・里・山をつなぐ登山",
+     "en": "A climb connecting sea, countryside and mountain"
+    }
+   },
+   "phrase_sources": {
+    "ACT-0101": [
+     "summary"
+    ],
+    "ACT-0102": [
+     "summary"
+    ],
+    "ACT-0104": [
+     "summary"
+    ],
+    "ACT-0131": [
+     "summary"
+    ],
+    "ACT-0802": [
+     "summary"
+    ],
+    "ACT-0803": [
+     "summary"
+    ],
+    "ACT-0804": [
+     "summary"
+    ],
+    "ACT-0805": [
+     "summary"
+    ],
+    "ACT-0808": [
+     "summary"
+    ],
+    "ACT-1101": [
+     "summary"
+    ]
+   }
+  },
+  "NAR-0005": {
+   "title": {
+    "ja": "対馬暖流と島",
+    "en": "The Tsushima Warm Current and the island"
+   },
+   "source": "12編 6.6",
+   "certainty_note": "表のノードはestablished。航路の成立確認が必要。タイトルの暖流から個々の生態への因果は補わない。",
+   "members": [
+    "ACT-0308",
+    "ACT-0602",
+    "ACT-0809",
+    "ACT-0902"
+   ],
+   "phrases": {
+    "ACT-0308": {
+     "ja": "泳ぐ魚が見える飛島の海",
+     "en": "Clear waters with visible fish at Tobishima"
+    },
+    "ACT-0602": {
+     "ja": "自転車で回る飛島",
+     "en": "Tobishima by bicycle"
+    },
+    "ACT-0809": {
+     "ja": "ニシン漁で成功した青山留吉",
+     "en": "Tomekichi Aoyama and herring fishing"
+    },
+    "ACT-0902": {
+     "ja": "渡り鳥の重要中継地・飛島",
+     "en": "Tobishima, a migratory bird stopover"
+    }
+   },
+   "phrase_sources": {
+    "ACT-0308": [
+     "summary"
+    ],
+    "ACT-0602": [
+     "summary"
+    ],
+    "ACT-0809": [
+     "summary"
+    ],
+    "ACT-0902": [
+     "summary"
+    ]
+   }
+  }
+ }
+}
