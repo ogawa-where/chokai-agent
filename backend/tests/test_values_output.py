@@ -130,7 +130,11 @@ def test_pillar_one_unchanged_for_same_slots(weather):
     st = state(DAY, effort="normal", has_car=True)
     st.day.pace = "normal"  # Hold pace fixed while testing value explanations.
     base = plan(st, NOW, weather(DAY))
-    st.chosen_values = ["view", "rest"]  # No observations: same scoring and slots.
+    # 計画33: 選んだ価値は順位（value_cover）に効く。base のプランがすでに中心の体験を持つ価値を選べば、組は同じ
+    data = get_planning_data()
+    covered = [v for v in ("view", "rest", "learn", "local", "unique", "move")
+               if any(data.value_tags.get(s.activity_id, {}).get(v) == 2 for s in base.slots if s.activity_id)]
+    st.chosen_values = covered[:2]  # No observations: same scoring and slots.
     got = plan(st, NOW, weather(DAY))
     assert [s.activity_id for s in got.slots] == [s.activity_id for s in base.slots]
     for key in ("day_checks", "excluded", "weather", "assumptions"):
