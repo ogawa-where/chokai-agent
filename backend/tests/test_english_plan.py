@@ -34,34 +34,34 @@ DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5
 
 # 計画33のタイムライン・移動・昼食を含む日本語payloadのsha256先頭16字。
 GOLDEN_PLAN = {
-    (OCT18, "start_time", "fair"): "041dcce7e6622239",
-    (OCT18, "start_time", "rain"): "080b9d09c98b2cd9",
-    (Date(2027, 5, 15), "effort", "fair"): "046eee48d2ea784b",
+    (OCT18, "start_time", "fair"): "cecaddca9a2874b3",
+    (OCT18, "start_time", "rain"): "e3f3cd43a230798b",
+    (Date(2027, 5, 15), "effort", "fair"): "a9c9dd2829ddb77d",
     (Date(2027, 5, 15), "effort", "rain"): "2e93180c1abda148",
-    (Date(2027, 7, 24), "effort+car", "fair"): "ef7ff707f5ec643b",
+    (Date(2027, 7, 24), "effort+car", "fair"): "ca6b2752fb2686b1",
     (Date(2027, 7, 24), "effort+car", "rain"): "537d0a76066ca8fb",
-    (OCT18, "none", "fair"): "f2e56fac2dab7221",
+    (OCT18, "none", "fair"): "c20b24df0c07fd3a",
     (OCT18, "none", "rain"): "8f98e4a3c7773d32",
 }
 # Compatibility projection with value lines/tags/theme reset.
 GOLDEN_PLAN_TASK2 = {
-    (Date(2026, 10, 18), 'start_time', 'fair'): 'e6711fd257927bc1',
-    (Date(2026, 10, 18), 'start_time', 'rain'): 'fe4f6f332135b483',
-    (Date(2027, 5, 15), 'effort', 'fair'): 'da7fe4613339f1cf',
+    (Date(2026, 10, 18), 'start_time', 'fair'): '2c4e157fce1a7e24',
+    (Date(2026, 10, 18), 'start_time', 'rain'): '7253be9f1ad5faf6',
+    (Date(2027, 5, 15), 'effort', 'fair'): '584cf8199f5d06a3',
     (Date(2027, 5, 15), 'effort', 'rain'): 'e3f832e160a5e435',
-    (Date(2027, 7, 24), 'effort+car', 'fair'): '12801f2f7430cbcb',
+    (Date(2027, 7, 24), 'effort+car', 'fair'): 'ffadc780464ff170',
     (Date(2027, 7, 24), 'effort+car', 'rain'): '3fed26fd87d5a465',
-    (Date(2026, 10, 18), 'none', 'fair'): '2f6c1769e236dac9',
+    (Date(2026, 10, 18), 'none', 'fair'): '8f2b707f02267c4f',
     (Date(2026, 10, 18), 'none', 'rain'): '6ee351a2ceece88f',
 }
 GOLDEN_PLAN_LEGACY = {
-    (OCT18, "start_time", "fair"): "745bc77a90b7171c",
-    (OCT18, "start_time", "rain"): "9ce30ee444ca49b9",
-    (Date(2027, 5, 15), "effort", "fair"): "e5a657a7ef18fb52",
+    (OCT18, "start_time", "fair"): "428d8a71794fd716",
+    (OCT18, "start_time", "rain"): "6f49db7ff9d20ebf",
+    (Date(2027, 5, 15), "effort", "fair"): "3d1036fecc3defcb",
     (Date(2027, 5, 15), "effort", "rain"): "142519d1c3185088",
-    (Date(2027, 7, 24), "effort+car", "fair"): "9a8fe7dff4aac7d9",
+    (Date(2027, 7, 24), "effort+car", "fair"): "ebe2b6cf0a413d00",
     (Date(2027, 7, 24), "effort+car", "rain"): "df55e4b591da6b48",
-    (OCT18, "none", "fair"): "53bc64afedc7bf23",
+    (OCT18, "none", "fair"): "13476c99bbf61094",
     (OCT18, "none", "rain"): "52d356d32ef50dae",
 }
 _COND = {"start_time": DAY5_STATE, "effort": dict(effort="normal"), "effort+car": dict(effort="hard", has_car=True),

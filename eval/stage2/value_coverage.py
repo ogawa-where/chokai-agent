@@ -93,7 +93,9 @@ def _plan_row(st: PlanState, day: Date) -> dict:
         for aid in ids:
             e = ev.all(assemble._mode_for(ctx, D.site_of(D.activities[aid]).area))[aid]
             blocked += e.block is not None
-    return {"status": p.status, "ids": ids, "blocked": blocked}
+    lunch = next((s for s in p.slots if s.kind in ("lunch", "lunch_placeholder")), None) if p.status == "ok" else None
+    return {"status": p.status, "ids": ids, "blocked": blocked,
+            "lunch": None if lunch is None else (lunch.kind, bool(lunch.lunch and lunch.lunch.packed))}
 
 
 def job(args) -> dict:
@@ -176,9 +178,28 @@ def run(dates=DATES, visitors=None, conds=tuple(COND_SETS), pool=None, progress=
         return out
 
     keys_all = sorted(base)
+    # 計画33: 体験0件の ok（あってはならない）と、プランの体験の数・お昼の行の分布
+    all_rows = [r["A"] for r in base.values()] + [r[k] for r in by_vis.values() for k in ("B", "C")]
+    empty_ok = sum(1 for r in all_rows if r["status"] == "ok" and not r["ids"])
+    hist: dict = {}
+    for r in by_vis.values():
+        v = ",".join(r["key"][2])
+        for k in ("B", "C"):
+            if r[k]["status"] == "ok":
+                hist.setdefault(v, {}).setdefault(k, {}).setdefault(str(len(r[k]["ids"])), 0)
+                hist[v][k][str(len(r[k]["ids"]))] += 1
+    lunch_kinds: dict = {}
+    for r in all_rows:
+        if r.get("lunch"):
+            kname = "packed" if r["lunch"][1] else r["lunch"][0]
+            lunch_kinds[kname] = lunch_kinds.get(kname, 0) + 1
+    statuses: dict = {}
+    for r in all_rows:
+        statuses[r["status"]] = statuses.get(r["status"], 0) + 1
     metrics: dict = {"dates": [d.isoformat() for d in dates], "conds": list(conds), "blocked_placed": blocked,
                      "plans": len(base) + 2 * len(by_vis), "seconds": round(time.time() - t0, 1),
-                     "overall": {}, "by_cond": {}, "by_season": {}, "pairs": {}}
+                     "overall": {}, "by_cond": {}, "by_season": {}, "pairs": {},
+                     "empty_ok": empty_ok, "count_hist": hist, "lunch_kinds": lunch_kinds, "statuses": statuses}
     for v in visitors:
         name = ",".join(v)
         target = metrics["overall"] if len(v) == 1 else metrics["pairs"]
@@ -232,6 +253,15 @@ def report(m: dict) -> str:
         L += ["", f"組の平均: any A {_f(avg('A_any'))} → B {_f(avg('B_any'))} → C {_f(avg('C_any'))}（天井 "
                   f"{_f(avg('ceiling_any'))}）、all A {_f(avg('A_all'))} → B {_f(avg('B_all'))} → C "
                   f"{_f(avg('C_all'))}（天井 {_f(avg('ceiling_all'))}）"]
+    if "empty_ok" in m:
+        L += ["", "## 一日の形（計画33）", "",
+              f"体験0件の ok: {m['empty_ok']} 件。status: {m['statuses']}。お昼の行: {m['lunch_kinds']}"
+              "（lunch＝体験に絡むお昼の場所、lunch_placeholder＝場所なし、packed＝行程の途中）", "",
+              "| 価値 | B 体験の数（件数: プラン数） | C 体験の数 |", "| --- | --- | --- |"]
+        for v in [x for x in m["count_hist"] if "," not in x]:
+            h = m["count_hist"][v]
+            fmt = lambda d: " ".join(f"{k}:{d[k]}" for k in sorted(d))  # noqa: E731
+            L.append(f"| {v} | {fmt(h.get('B', {}))} | {fmt(h.get('C', {}))} |")
     return "\n".join(L) + "\n"
 
 

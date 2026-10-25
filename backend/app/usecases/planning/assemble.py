@@ -102,11 +102,14 @@ def _usable(ev: Evaluated, ctx: PlanContext) -> bool:
 def _finalize(items, ctx, mode):
     from app.usecases.planning.scoring import W_NARRATIVE
     acts = [it for it in items if it.act]
-    total = 0.0
+    parts = []
     for it in acts:
         narrative = float(any(set(it.act.narrative_ids) & set(o.act.narrative_ids) for o in acts if o is not it))
-        total += (it.score + W_NARRATIVE * narrative * it.multiplier) * time_weight(it.act, ctx)
-    return total
+        parts.append((it.score + W_NARRATIVE * narrative * it.multiplier) * time_weight(it.act, ctx))
+    # 3件目・4件目は点の低い順に EXTRA_WEIGHT 倍（計画21 までの「1枠の2件目は 0.5」と同じ考え）。数で埋めるだけの
+    # 体験が、価値に合う体験に勝たないように（計画33 の被覆率：learn・local の B が大きく下がった）
+    parts.sort(reverse=True)
+    return sum(p * (1.0 if i < 2 else EXTRA_WEIGHT) for i, p in enumerate(parts))
 
 
 LIKED_MIN = 1.0  # この平均以上の関心を「好み」として数える。E3 で 0.5 は往復数が悪化、1.5 は同点 → そのまま
@@ -136,6 +139,16 @@ def pref_match(items: list[Item], ctx: PlanContext) -> float:
         w = time_weight(a, ctx)
         total += m * w
     return total
+
+
+def value_cover(items: list[Item], ctx: PlanContext) -> float:
+    """本人が選んだ体験価値（chosen_values）のうち、中心（タグ 2）の体験がプランにあるものの数。
+
+    計画33 で一日の体験が増えると、価値に合う1件の点が数で薄まり、「知る」「土地の暮らし」を選んだ人のプランに
+    中心の体験が入らなくなった（被覆率 B: learn 75%→34%）。関心の好みの一致（pref_match）と同じ段で数える。
+    成立判定は先に済んでいる（嗜好は順位だけ）。"""
+    tags = ctx.data.value_tags
+    return float(sum(any(tags.get(it.act.id, {}).get(v, 0) >= 2 for it in items if it.act) for v in ctx.chosen_values))
 
 
 def pref_coverage(items: list[Item], ctx: PlanContext) -> float:
@@ -168,25 +181,24 @@ def rain_fullness(items: list[Item], mode: str) -> int:
     雨の日は「1日を屋内などで過ごせる」ことを点より先に比べる。晴れの日版の地域とは比べ方を変えない（3）。
     """
     if mode != "rain":
-        return 3
+        return 24 * 60  # 晴れの日版は「埋まっている」とみなす（雨の日版の分と比べて負けないように）
     return sum(required_minutes(it.act) for it in items if it.act and (it.act.indoor_outdoor == "indoor" or it.act.weather <= 1))
 
 
 def time_weight(act, ctx=None) -> float:
-    """所要の重み。ふつう・のんびりは √(所要/120) を 0.6〜2.0 に切る。所要に比例させると6時間の体験が1日を
-    必ず占めた（計画33 の確認：5月・7月・10月のどの価値でも湧水めぐり6時間）。短い体験3つ（1時間×3＝2.1）が
-    6時間1本（1.73）に同じ点なら勝つ。体を動かす日（full）は所要に比例（/120 を 0.5〜3）させ、1日の山歩き1本が
-    短い体験の数に負けないようにする［仮説］。"""
-    need = required_minutes(act)
-    if ctx is not None and pace_for(ctx) == "full":
-        return min(3.0, max(0.5, need / 120))
-    return min(2.0, max(0.6, (need / 120) ** 0.5))
+    """体験の重み＝計画21 までの枠の重み（D1・D2＝1、D3＝2、D4＝3）。
+
+    所要に比例（/120）や √ にすると、6時間の体験が1日を必ず占めたり、1時間の見学が2時間の散策に負けたりした
+    （計画33 の確認・被覆率）。3件目からは EXTRA_WEIGHT、価値の中心は value_cover で先に比べる。"""
+    return {1: 1.0, 2: 1.0, 3: 2.0, 4: 3.0}.get(act.band, 1.0)
 
 
 # 体験に絡むお昼の場所が入る組に足す点（研究者の希望：ねむの丘のような場所をルートに組み込む）［仮説］
+EXTRA_WEIGHT = 0.5  # 3件目からの重み［仮説］
 W_LUNCH_SPOT = 0.3
-LUNCH_RERANK = 40  # お昼の場所まで決めて比べ直す上位の組の数（速さのため）
+LUNCH_RERANK_PER_AREA = 12  # お昼の場所まで決めて比べ直す、地域ごとの上位の組の数（速さのため）
 LUNCH_LATEST = 13 * 60  # 組むときのお昼の開始の遅い側（お昼の場所への寄り道で 13:30 までずれてよい）［仮説］
+PACKED_MIN_MINUTES = 300  # これ以上の体験だけ「行程の途中でお昼」。短い体験は昼の前か後に置く（3時間のガイド散策が 10:35〜13:35 でお昼を飛ばした）［仮説］
 SLOW_MAX_MINUTES = 240  # のんびりの日に入れる体験の所要の上限（固定した体験は別）［仮説］
 
 # ［仮説］Pace caps, recovery gaps and minimum occupied minutes; evaluate against use.
@@ -304,7 +316,7 @@ def _finish(items, ctx):
         out.append(it)
         clock = it.end
     if ctx.end - clock >= 90:
-        out.append(Item(start=2, span=1, kind="free", begin=clock, end=ctx.end))
+        out.append(Item(start=0 if clock < 720 else 2, span=1, kind="free", begin=clock, end=ctx.end))
     orders = {}
     for it in out:
         orders[it.start] = orders.get(it.start, 0) + 1
@@ -368,7 +380,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                     diff = sum(abs(sum(it.start == (0 if p == "morning" else 2) for it in acts) - n) for p, n in counts.items())
                     total = _finalize(items, ctx, mode)
                     occupied = sum(required_minutes(it.act) for it in acts)
-                    key = (diff, occupied < minimum, -pref_coverage(items, ctx), -pref_match(items, ctx),
+                    key = (diff, occupied < minimum, -pref_coverage(items, ctx), -pref_match(items, ctx) - value_cover(items, ctx),
                            -rain_fullness(items, mode), -total, tuple((it.act.id, it.begin) for it in acts), area)
                     ranked.append((key, Assembled(area, mode, list(items), total, 0)))
             if not ate and lunch_required:
@@ -399,7 +411,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                         break
                 if hit is None:
                     continue
-                packed = not ate and a.band in (3, 4) and begin <= 720 and begin+need >= 780
+                packed = not ate and a.band in (3, 4) and need >= PACKED_MIN_MINUTES and begin <= 720 and begin+need >= 780
                 if lunch_required and not ate and not packed and begin+need > LUNCH_LATEST:
                     continue
                 period = "afternoon" if ate else "morning"
@@ -423,14 +435,23 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         rec([], ctx.start, None, set(), set(), {}, False)
     ranked.sort(key=lambda x: x[0])
     # 上位の組はお昼の場所まで決めてから比べ直す（体験に絡むお昼が入る組に W_LUNCH_SPOT を足す）
-    head = []
-    for key, candidate in ranked[:LUNCH_RERANK]:
+    head, per_area, rest = [], {}, []
+    for key, candidate in ranked:
+        # 地域ごとに上位 LUNCH_RERANK_PER_AREA 組（同じ体験の並べ替えで上位が1つの地域に埋まり、ほかの地域の組が
+        # お昼の点を受けられなかった。計画33 の被覆率）
+        if per_area.get(candidate.area, 0) < LUNCH_RERANK_PER_AREA:
+            per_area[candidate.area] = per_area.get(candidate.area, 0) + 1
+            head.append((key, candidate))
+        else:
+            rest.append((key, candidate))
+    rerank, head = head, []
+    for key, candidate in rerank:
         candidate.items = _finish(candidate.items, ctx)
         bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot for it in candidate.items) else 0.0
         candidate.total += bonus
         head.append(((*key[:5], -round(-key[5] + bonus, 9), *key[6:]), candidate))
     head.sort(key=lambda x: x[0])
-    ranked = head + ranked[LUNCH_RERANK:]
+    ranked = head + sorted(rest, key=lambda x: x[0])
     chosen, chosen_key = None, None
     for i, (key, candidate) in enumerate(ranked):
         if i >= len(head):
