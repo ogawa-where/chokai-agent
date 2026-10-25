@@ -199,6 +199,7 @@ class PlanTurn:
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
     # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 2026-10-17 §7.1）。LLM の答えは発話の言語
     lang: str = "ja"
+    intake_questions: bool = False
     offer_options: bool = False
     ask_only: bool = False  # 表示中の ok のプランがあれば、状態もプランも変えず質問として扱う
     payloads: list[PlanPayload] = field(default_factory=list)
@@ -667,7 +668,7 @@ def _area_hits(t: str, terms: dict[str, _AreaTerm]) -> tuple[set[str], bool]:
 
 def _bare_number_while_asking(user_text: str, shown_status: str | None) -> bool:
     """日付・時刻の聞き返し中だけ裸の数字も案内対象にする（設計書 2026-10-18 §4.6）。"""
-    return shown_status in ("need_time", "need_date") and re.fullmatch(
+    return shown_status in ("need_time", "need_date", "need_question") and re.fullmatch(
         r"\s*\d{1,2}\s*", unicodedata.normalize("NFKC", user_text)
     ) is not None
 
@@ -864,6 +865,15 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             continue
         logger.debug("plan_day: 発話の語から %s=%s（%s）", key, value, ev)
         act(key, value)
+
+    if state.intake and args.party_size is None:
+        count = re.search(r"(?:大人)?(\d+)人|\b(\d+) (?:adults?|people)\b", unicodedata.normalize("NFKC", user_text), re.I)
+        if count:
+            size = int(count.group(1) or count.group(2))
+            if 1 <= size <= 50:
+                act("party_size", size)
+                if not _CHILD_JA.search(user_text) and not re.search(r"\b(?:kids?|children|son|daughter)\b", user_text, re.I):
+                    act("youngest", "none")
 
     car = car_mention(user_text)
     if car is not None and not (out.state.conditions.has_car.value == car[0]
@@ -1116,6 +1126,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     data = get_planning_data(s)
     prev = turn.current_state()
+    if turn.plan_payload is None and not turn.payloads and turn.intake_questions:
+        prev.intake = True
     # 表示中のプラン（status ok）があるときは、日付・時刻は date_text・start_text（明示の語句）からだけ取る
     # （§5.3）。最初のプランと聞き返し（need_date・need_time・day_over）の答えは発話の語句も読む
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
@@ -1235,7 +1247,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             payload = shown.model_copy(deep=True, update={"suggest_new_conversation": True, "change_note": None})
             turn.payloads.append(payload)
             return payload
-        if (shown.status != "need_experience" and not applied.changed and not applied.chips and not applied.warnings and not args.date_text
+        if (shown.status not in ("need_experience", "need_question") and not applied.changed and not applied.chips and not applied.warnings and not args.date_text
                 and (asks_about_shown_plan(turn.user_text, now.date()) or is_question(turn.user_text))):
             # 表示中のプランへの質問・変更のない事実質問（21編 §21.4）：何も変わらない plan_day は組み直さず、積まない
             # （plan イベントが出ない＝保存もされない）。ツールは今のプランの要約と検索の指示を返す
@@ -1251,7 +1263,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             return shown
 
     # 未解決の時刻への答えでは既定の9時へ進めず、もう一度尋ねる（設計書 2026-10-18 §4.6）。
-    if (tr("answer.unparsed_datetime", lang) in applied.hints
+    if (not applied.state.intake and tr("answer.unparsed_datetime", lang) in applied.hints
             and shown is not None and shown.status == "need_time"):
         applied.state.prompted_time = False
 
@@ -1265,24 +1277,34 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
+    if payload.plan_state.intake and payload.status in ("need_date", "need_time", "need_question"):
+        from app.usecases.planning.intake import utterance
+        if "focus_duration" not in prev.asked:
+            payload.plan_state.asked = [k for k in payload.plan_state.asked if k != "focus_duration"]
+        utterance(payload, prev, now, weather, data, lang)
     if payload.status in ("need_date", "day_over"):
         apply_period_chips(payload, turn.user_text, args.date_text, now.date(), lang)
     if shown is not None:
         carry_period(shown, payload, lang)
     # 警告・エンジンの問い・案内の順にし、問いの重複を画面で隠せるようにする（設計書 2026-10-18 §4.6）。
     extra_notes = [*applied.warnings, *applied.hints]
-    payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
+    if payload.plan_state.intake and payload.status in ("need_date", "need_time"):
+        payload.notes = [*payload.notes, *extra_notes]
+    elif payload.status != "need_question":
+        payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
 
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
     first = (turn.plan_payload is None or turn.plan_payload.status != "ok") and not turn.payloads
     note = "" if first else tr("sep.notes", lang).join(applied.notes)
-    diff = _diff_note(before, payload, lang) if applied.notes or before is not None else ""
+    diff = _diff_note(before, payload, lang) if not (first and payload.plan_state.intake) and (applied.notes or before is not None) else ""
     parts = [x for x in (note, payload.change_note) if x]
     joined = tr("sep.sentence", lang).join(parts)
     joined = join_diff(joined, diff, lang)
     payload.change_note = joined or None
-    if applied.chips:
+    if payload.plan_state.intake and (first or payload.status != "ok"):
+        payload.change_note = None
+    if applied.chips and payload.status != "need_question":
         ids = {c.id for c in applied.chips}
         payload.chips = [*applied.chips, *[c for c in payload.chips if c.id not in ids]][:4]
     turn.payloads.append(payload)
@@ -1441,7 +1463,7 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS) -> str:
     本文はコードが書くので、ここに載せるのは「何を組んだか」の骨組みだけ（日付・地域・枠の体験名・
     前提）。入れなかった体験の理由は載せない（LLM が言い換えて誤った：ライブ試験）。
     """
-    if p.status == "need_experience":
+    if p.status in ("need_experience", "need_question"):
         return json.dumps({"status": p.status, "options": [o.label for o in p.question.options] if p.question else [],
                            "instruction": INSTRUCTION_NEED_EXPERIENCE}, ensure_ascii=False)[:limit]
     if p.status == "need_time":
@@ -1491,7 +1513,7 @@ def question_summary(p: PlanPayload, data=None) -> str:
 
 
 def plan_block_text(p: PlanPayload, state: PlanState, data, lang: str = "ja") -> str:
-    if p.status == "need_experience":
+    if p.status in ("need_experience", "need_question"):
         return tr("experience.block", lang, options=(" / " if lang == "en" else "／").join(
             o.label for o in p.question.options) if p.question else "")
     lines = ["## 現在のプラン（利用者の画面に表示中）"]
@@ -1563,6 +1585,8 @@ def need_time_text(p: PlanPayload, lang: str = "ja") -> str:
 
     遅すぎて採らなかった出発の注記（run_plan_day が notes の先に置く）があれば、その後に聞く。
     """
+    if p.plan_state.intake and p.notes:
+        return p.notes[0]
     ask = tr("note.ask_time", lang)
     warm = next((n for n in p.notes if n.endswith(ask) and n != ask), None)
     if warm:
@@ -1756,15 +1780,17 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
 def pending_question_text(p: PlanPayload, lang: str = "ja") -> str | None:
     if p.status in ("need_date", "need_time", "day_over"):
         return plan_answer_text(p, lang=lang)
-    if p.status in ("ok", "need_experience") and p.question:
+    if p.status in ("ok", "need_experience", "need_question") and p.question:
         return p.question.text
     return None
 
 
 def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """plan_day が走ったターンの本文（基本1〜2文に、変更・名指しの除外・未解決の案内を足す）。"""
-    if p.status == "need_experience":
+    if p.status in ("need_experience", "need_question"):
         return p.question.text if p.question else ""
+    if p.plan_state.intake and p.status in ("need_date", "need_time") and p.notes:
+        return p.notes[0]
     if p.suggest_new_conversation:
         return new_conversation_text(p, lang)
     if p.status == "day_over":
@@ -1777,7 +1803,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     data = data if data is not None else get_planning_data()
     day = md_label(p.date, lang)
     out: list[str] = []
-    if p.change_note:
+    if p.change_note and not (first_ok and p.plan_state.intake):
         out.append(_sentence(_unwrap(p.change_note.strip(), lang), lang))
     n = sum(1 for s in p.slots if s.activity_id)
     notes = [x for x in p.notes if x and x not in _GENERIC_NOTES]

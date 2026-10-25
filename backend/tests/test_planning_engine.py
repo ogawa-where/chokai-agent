@@ -319,7 +319,9 @@ def _conversation(client, st: PlanState | None = None) -> int:
     return conv_id
 
 
-def test_post_plan_returns_plan_json(client):
+def test_post_plan_returns_plan_json(client, monkeypatch):
+    from app.core.settings import get_settings
+    monkeypatch.setattr(get_settings(), "intake_questions", False)
     conv_id = _conversation(client, state(OCT18))
     res = client.post("/plan", json={"conversation_id": conv_id})
     assert res.status_code == 200

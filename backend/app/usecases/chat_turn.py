@@ -402,7 +402,7 @@ def build_graph(
         if not state.get("tool_call_count", 0):
             turn = (config.get("configurable") or {}).get("plan_turn") if config else None
             if (turn is not None and turn.plan_payload is not None
-                    and turn.plan_payload.status == "need_experience"
+                    and turn.plan_payload.status in ("need_experience", "need_question", "need_date", "need_time")
                     and not FACT_WORDS.search(turn.user_text) and not asks_fact_beyond_plan(turn.user_text)
                     and "plan_day" in tools_by_name):
                 return _bind_plan_first(llm, tools)
@@ -1406,7 +1406,7 @@ async def stream_chat_turn(
                 yield _event("token", TokenEvent(text=llm_text))
         else:
             fact = ""
-            if llm_text.strip() and (asks_fact_beyond_plan(turn.user_text)
+            if payload.status != "need_question" and llm_text.strip() and (asks_fact_beyond_plan(turn.user_text)
                                      or has_question_clause_after_request(turn.user_text)):
                 fact = await _fact_paragraph(llm_text, tool_texts, turn.user_text, messages,
                                              rewrite_llm if rewrite_llm is not None else llm, settings, turn.lang)

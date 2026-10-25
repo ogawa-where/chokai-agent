@@ -855,6 +855,44 @@ def msg_text(key: str, args: tuple = (), lang: str = "ja", **extra) -> str:
     return t(key, lang, **extra, **{k: arg_text(v, lang) for k, v in args})
 
 
+T.update({
+    "intake.car_yes0": {"ja": "車で行くんですね。", "en": "You'll drive — got it."},
+    "intake.car_yes1": {"ja": "車での移動ですね。", "en": "By car, then."},
+    "intake.car_yes2": {"ja": "車ありですね。", "en": "Driving sounds good."},
+    "intake.car_no0": {"ja": "車なしですね。", "en": "No car — got it."},
+    "intake.car_no1": {"ja": "車は使わないんですね。", "en": "Without a car, then."},
+    "intake.car_no2": {"ja": "車なしで考えますね。", "en": "I'll plan around travelling without a car."},
+})
+
+T.update({'intake.skip': {'ja': '決めずに進める', 'en': 'Skip for now'},
+ 'answer.skip': {'ja': 'おまかせします', 'en': 'Any is fine'},
+ 'answer.omakase': {'ja': 'おまかせします', 'en': "I'll leave it to you"},
+ 'answer.party_solo': {'ja': 'ひとりで行きます', 'en': 'Just me'},
+ 'answer.party_two': {'ja': '大人2人で行きます', 'en': 'Two adults'},
+ 'answer.party_group': {'ja': '大人3人以上で行きます', 'en': 'Three or more adults'},
+ 'answer.party_children': {'ja': '子どもと一緒に行きます', 'en': 'With children'},
+ 'answer.youngest': {'ja': 'いちばん下は{label}です', 'en': 'The youngest is {label}'},
+ 'answer.car_yes': {'ja': '車で行きます', 'en': "We'll drive"},
+ 'answer.car_no': {'ja': '車はありません', 'en': 'No car'},
+ 'answer.effort_easy': {'ja': 'ゆっくり歩ける程度がいいです', 'en': 'Easy walking, please'},
+ 'answer.effort_normal': {'ja': 'ふつうに歩けます', 'en': 'Normal walking is fine'},
+ 'answer.effort_hard': {'ja': 'しっかり歩きたいです', 'en': "We'd like a good hike"},
+ 'answer.interest': {'ja': '{tag}が気になります', 'en': "I'm interested in {tag}"},
+ 'answer.experience': {'ja': '{title}がいいです', 'en': '{title}, please'},
+ 'intake.time': {'ja': '何時ごろ出発して、何時ごろまで過ごしますか？',
+                 'en': 'What time would you like to set off, and until when?'},
+ 'intake.effort': {'ja': '歩くのはどのくらいがよいですか？', 'en': 'How much walking would you like?'},
+ 'intake.ack0': {'ja': '{value}ですね。', 'en': '{value} — got it.'},
+ 'intake.ack1': {'ja': '{value}、承知しました。', 'en': '{value}, then.'},
+ 'intake.ack2': {'ja': '{value}、いいですね。', 'en': '{value} sounds good.'},
+ 'intake.skip0': {'ja': 'わかりました。', 'en': 'Got it.'},
+ 'intake.skip1': {'ja': '承知しました。', 'en': 'Understood.'},
+ 'intake.skip2': {'ja': 'では、そのまま進めます。', 'en': "Let's carry on."},
+ 'intake.forecast': {'ja': 'その日は{weather}の予報{pop}です。', 'en': '{weather} is forecast that day{pop}.'},
+ 'intake.pop': {'ja': '（降水確率{pop}%）', 'en': ' ({pop}% chance of rain)'},
+ 'intake.duration': {'ja': '{title}は{duration}ほどです。', 'en': '{title} takes about {duration}.'}})
+
+
 def norm_lang(lang: str | None) -> str:
     """ja / en のどちらか（それ以外は ja）。"""
     return lang if lang in LANGS else "ja"

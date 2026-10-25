@@ -190,16 +190,6 @@ async def run_case(client, repos, case, run, timeout=120):
                     stream_chat(client, {'message': say, 'conversation_id': conversation_id}), timeout)
                 conversation_id = int(response.headers.get('X-Conversation-Id', conversation_id or 0)) or None
                 record = normalize(response.status_code, events, previous)
-                if needs_auto_omakase(turn, record):
-                    # 計画30：体験を選ぶ段を期待していない手は「おまかせ」を押して続ける（利用者が選んだのと同じ）。
-                    # 手の plan.* の期待はそのあとのプランで照合する。本文（answer.*）は段の文のまま
-                    option = next(o for o in record['plan']['question']['options']
-                                  if o['action'].get('chip_id') == 'omakase')
-                    tapped = await asyncio.wait_for(client.post('/plan', json={
-                        'conversation_id': conversation_id, 'action': option['action'], 'answer': option['label']}), timeout)
-                    tapped.raise_for_status()
-                    body = tapped.json()
-                    record.update(plan=body['plan'], snapshot_id=body.get('snapshot_id'), auto_omakase=True)
             else:
                 action = resolve_refs(turn['act'], previous, prev_ref, today=today, activity_tags=activity_tags)
                 if isinstance(turn['act'].get('activity_id'), str) and turn['act']['activity_id'].startswith('$'):
@@ -209,6 +199,50 @@ async def run_case(client, repos, case, run, timeout=120):
                 response = await asyncio.wait_for(
                     client.post('/plan', json={'conversation_id': conversation_id, 'action': action}), timeout)
                 record = normalize(response.status_code, [], previous, response.json() if response.is_success else None)
+            if 'say' in turn or 'act' in turn:
+                original_answer = record.get('answer', '')
+                final_reply = ''
+                for _ in range(8):
+                    plan = record.get('plan') or {}
+                    status = plan.get('status')
+                    if (record.get('status') != 200 or status not in ('need_experience', 'need_time', 'need_question')
+                            or turn.get('expect', {}).get('plan.status') == status or turn.get('keep_options')):
+                        break
+                    if status == 'need_time':
+                        key, label = 'start_time', 'Skip for now'
+                        action = {'kind': 'skip_question', 'key': key}
+                        answer = 'Any is fine'
+                    else:
+                        question = plan['question']
+                        key, options = question['key'], question['options']
+                        if status == 'need_experience':
+                            option = next(o for o in options if o['action'].get('chip_id') == 'omakase')
+                            record['auto_omakase'] = True
+                        else:
+                            requested = turn.get('answers', {}).get(key)
+                            if isinstance(requested, int):
+                                option = options[requested]
+                            elif requested is not None:
+                                option = next(o for o in options if o['label'] == requested)
+                            elif key == 'party':
+                                option = options[1]
+                            elif key == 'has_car':
+                                option = next(o for o in options if o['action'].get('value') is True)
+                            elif key == 'youngest':
+                                option = next(o for o in options if o['action'].get('value') == 'elementary_low')
+                            else:
+                                option = next((o for o in options if o.get('skip')), options[0])
+                        action, label = option['action'], option['label']
+                        answer = option.get('answer') or label
+                    tapped = await asyncio.wait_for(client.post('/plan', json={
+                        'conversation_id': conversation_id, 'action': action, 'answer': answer}), timeout)
+                    tapped.raise_for_status()
+                    body = tapped.json()
+                    record.setdefault('auto_answers', []).append({'key': key, 'label': label})
+                    record.update(plan=body['plan'], snapshot_id=body.get('snapshot_id'))
+                    final_reply = body.get('reply_message') or ''
+                if record.get('auto_answers') and (record.get('plan') or {}).get('status') == 'ok':
+                    record['answer'] = original_answer + "\n" + final_reply
             record['logged_kinds'] = [e.kind for e in repos._events[offset:]]
         except Exception as exc:
             record = normalize(0, [], previous)

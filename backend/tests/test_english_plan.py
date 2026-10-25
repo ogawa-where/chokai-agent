@@ -73,7 +73,11 @@ def test_japanese_plan_is_byte_identical(key):
     w = {"fair": fair, "rain": rain}[wname]
     p = plan(state(day, **_COND[cond]), NOW, w(day))
     # decisions（計画12で足した「どう組んだか」の文）は別のテストで見る。ここは既存の項目が不変であることを固定する
-    assert _hash(p.model_dump_json(exclude={"decisions"})) == GOLDEN_PLAN[key]
+    # Plan 31 adds API fields; preserve the golden for every pre-existing field.
+    assert _hash(p.model_dump_json(exclude={
+        "decisions": True, "sunset": True, "plan_state": {"intake"},
+        "question": {"options": {"__all__": {"answer", "skip"}}},
+    })) == GOLDEN_PLAN[key]
     assert plan(state(day, **_COND[cond]), NOW, w(day), lang="ja") == p
 
 

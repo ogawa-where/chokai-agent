@@ -111,6 +111,13 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
     res = ActionResult(state=st)
     k = action.kind
 
+    if k == "skip_question":
+        if action.key not in st.asked:
+            st.asked.append(action.key)
+        if action.key == "start_time":
+            st.prompted_time = True
+        return res
+
     labels = data.tag_labels
 
     def lab(x: str) -> str:
