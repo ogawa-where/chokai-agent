@@ -26,7 +26,7 @@ it.each(["ja", "en"] as const)("%s: inline date/time and question send structure
   fireEvent.click(screen.getByRole("button", { name: "13:00" }));
   fireEvent.click(screen.getByRole("button", { name: "16:00" }));
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
-  expect(onAction).toHaveBeenLastCalledWith({ kind: "set_conditions", items: [{ key: "start_time", value: 780 }, { key: "end_time", value: 960 }] }, "13:00〜16:00");
+  expect(onAction).toHaveBeenLastCalledWith({ kind: "set_conditions", items: [{ key: "start_time", value: 780 }, { key: "end_time", value: 960 }] }, lang === "ja" ? "13時から16時まで" : "From 13:00 to 16:00");
   rerender(<QuestionCard question={question} disabled={false} onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "車なし" }));
   expect(onAction).toHaveBeenLastCalledWith(question.options[0].action, "車なし");

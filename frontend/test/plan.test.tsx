@@ -582,8 +582,8 @@ describe("会話の画面とプラン", () => {
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-    }, "10月12日（月）");
-    expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("10月12日（月）");
+    }, "10月12日（月）に行きます");
+    expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("10月12日（月）に行きます");
     await screen.findByTestId("plan-panel");
   });
 
@@ -613,8 +613,8 @@ describe("会話の画面とプラン", () => {
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "set_conditions", items: [{ key: "start_time", value: 840 }, { key: "end_time", value: "sunset" }],
-    }, "14:00");
-    expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("14:00");
+    }, "14時に出発して、日の入りごろまで");
+    expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("14時に出発して、日の入りごろまで");
     await screen.findByTestId("plan-panel");
   });
 

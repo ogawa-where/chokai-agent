@@ -1,3 +1,4 @@
+import { useReveal } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
 import { InlineAnswer } from "./InlineAnswer";
@@ -62,7 +63,7 @@ import {
   type ConversationDetail,
 } from "../lib/conversations";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
-import { cancelTurn, planUpdateNote, type PlanAction } from "../lib/plan";
+import { cancelTurn, planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
 import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { AssistantAnswer } from "./AssistantAnswer";
@@ -146,7 +147,7 @@ function restoredMessages(detail: ConversationDetail): ChatMessage[] {
       ? typeof m.meta.answer === "string"
         ? { role: "user", text: m.meta.answer, hasPlan: true }
         : { role: "user", text: m.content, note: true }
-      : { role: m.role, text: m.content, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" },
+      : { role: m.role, text: m.content, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
   );
 }
 
@@ -189,6 +190,9 @@ export function ChatScreen({
   const [cancelNote, setCancelNote] = useState(false);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
+  const [revealRequest, setRevealRequest] = useState<{ text: string; payload: PlanPayload } | null>(null);
+  const reveal = useReveal(revealRequest);
+  useEffect(() => { setRevealRequest(null); }, [conversationId]);
   // 進行中のターンで plan イベントを受け取ったか（要約カードを応答の下に出す）。
   const [planThisTurn, setPlanThisTurn] = useState(false);
   const planThisTurnRef = useRef(false);
@@ -362,6 +366,7 @@ export function ChatScreen({
   const submit = async (raw: string) => {
     const text = raw.trim();
     if (!text || busy || loadState !== "ready") return;
+    setRevealRequest(null);
     const firstTurn = !messages.some((message) => message.role === "user");
     hasSubmittedRef.current = true;
     shouldAnchorUserRef.current = true;
@@ -399,7 +404,8 @@ export function ChatScreen({
           signal: controller.signal,
           onTurn: ({ user_message_id, question_message }) => {
             if (isCurrentTurn() && question_message) {
-              setMessages(messages => messages.flatMap(m => m === userMessage ? [{ role: "assistant" as const, text: question_message }, m] : [m]));
+              setMessages(messages => messages.flatMap((m, index) => m === userMessage && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === question_message)
+                ? [{ role: "assistant" as const, text: question_message }, m] : [m]));
             }
             if (isCurrentTurn() && turnRef.current) turnRef.current.messageId = user_message_id;
           },
@@ -722,9 +728,15 @@ export function ChatScreen({
       }
       const removeBubble = () => { if (bubble && mountedRef.current) setMessages(messages => messages.filter(m => m !== bubble)); };
       void planner.apply(action, answer, (payload) => {
-        if (!bubble || !mountedRef.current) return;
-        setMessages(messages => messages.flatMap(m => m === bubble ? [
-          ...(payload.question_message ? [{ role: "assistant" as const, text: payload.question_message }] : []),
+        if (!mountedRef.current) return;
+        const text = payload.status === "ok" ? (planner.plan?.status !== "ok" ? payload.reply_message : null)
+          : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
+          : payload.notes[0];
+        // Streaming /chat and restored snapshots never enter this live /plan reveal.
+        if (answer !== undefined && text) setRevealRequest({ text, payload });
+        if (!bubble) return;
+        setMessages(messages => messages.flatMap((m, index) => m === bubble ? [
+          ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message }] : []),
           m,
           ...(payload.reply_message ? [{ role: "assistant" as const, text: payload.reply_message, hasPlan: true }] : []),
         ] : [m]));
@@ -741,7 +753,7 @@ export function ChatScreen({
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [busy, planner.apply, onAuthError],
+    [busy, planner.apply, planner.plan, onAuthError],
   );
 
   const [conditionReset, setConditionReset] = useState(0);
@@ -848,15 +860,28 @@ export function ChatScreen({
     );
   }, [conversationId, currentSnapshotId, savePlan, onAuthError]);
 
-  const planReady = plan !== null && plan.status === "ok";
+  // Even an older server must not offer undo before a plan has appeared here.
+  const shownOk = useRef<{ id: number | null; shown: boolean }>({ id: conversationId, shown: false });
+  if (shownOk.current.id !== conversationId) shownOk.current = { id: conversationId, shown: false };
+  if (plan?.status === "ok") shownOk.current.shown = true;
+  const revealing = revealRequest?.payload === plan && !reveal.done;
+  useEffect(() => {
+    if (!revealRequest || revealRequest.payload !== plan) return;
+    const box = scrollContainerRef.current;
+    const block = planBlockRef.current;
+    if (!box || !block) return;
+    const overflow = block.getBoundingClientRect().bottom - (box.getBoundingClientRect().bottom - composerInset - 56);
+    if (overflow > 0) box.scrollTop += overflow;
+  }, [revealing, reveal.text, revealRequest, plan, composerInset]);
+  const planReady = plan !== null && plan.status === "ok" && !revealing;
   // 会話の切り替えと、表示できるプランが無くなったときに解除する。
   useEffect(() => { setAskOnly(false); }, [conversationId, planReady]);
   const planControls: PlanControls | null = plan
     ? {
         plan,
-        busy,
+        busy: busy || revealing,
         error: planner.error,
-        canUndo: planner.canUndo,
+        canUndo: planner.canUndo && shownOk.current.shown && plan.status === "ok",
         onAction: handlePlanAction,
         onUndo: handleUndo,
         onNewConversation: () => void handleNewConversation(),
@@ -868,7 +893,7 @@ export function ChatScreen({
   // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは、
   // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
   // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
-  const askInBlock = plan !== null && plan.status !== "ok" ? (plan.notes[0] ?? "") : "";
+  const askInBlock = plan !== null && plan.status !== "ok" ? (plan.status === "need_question" ? plan.question?.text ?? "" : plan.notes[0] ?? "") : "";
   const withoutAsk = (text: string): string => {
     if (askInBlock === "" || !text.startsWith(askInBlock)) return text;
     const cut = text.indexOf("\n\n");
@@ -1050,6 +1075,12 @@ export function ChatScreen({
         data-testid="chat-plan-block"
         style={{ scrollMarginTop: `${TOP_OFFSET}px`, scrollMarginBottom: `${composerInset + 56}px` }}
       >
+        {revealing && <div>
+          {reveal.phase === "beat" ? <div className="chat-thinking flex items-start gap-2 overflow-hidden text-muted-foreground" data-testid="chat-thinking">
+            <BeechThinking status="thinking" size="xs" /><div role="status" aria-live="polite"><span className="sr-only">{t("chat.thinking")}</span></div>
+          </div> : <p aria-hidden="true">{reveal.text}</p>}
+        </div>}
+        {!revealing && <div className="contents">
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
         {plan.status === "ok" && <ConditionChips resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
@@ -1079,19 +1110,21 @@ export function ChatScreen({
             )}
           </>
         ) : (
-          plan.status !== "need_experience" && plan.notes.length > 0 && (
+          plan.status !== "need_experience" && plan.status !== "need_question" && plan.notes.length > 0 && (
             <p
               className="text-body"
               style={{ fontSize: "14px" }}
+              aria-live={revealRequest?.payload === plan ? "polite" : undefined}
               data-testid="chat-plan-notes"
             >
               {plan.notes.join(lang === "en" ? " " : "　")}
             </p>
           )
         )}
+        {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p aria-live="polite">{plan.question.text}</p>}
         {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
-        {guidedVisible && plan.status === "ok" && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
+        {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
         {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
         {plan.status === "ok" && (
@@ -1110,16 +1143,8 @@ export function ChatScreen({
             {planner.error}
           </p>
         )}
-        {plan.status !== "ok" && plan.status !== "need_experience" && planner.canUndo && (
-          <button
-            type="button"
-            className="plan-action self-start"
-            onClick={handleUndo}
-            disabled={planControls.busy}
-          >
-            {t("plan.undo")}
-          </button>
-        )}
+
+        </div>}
       </div>
     ) : null;
 
@@ -1241,12 +1266,13 @@ export function ChatScreen({
                       {m.role === "assistant" && (m.toolTrace?.length ?? 0) > 0 && (
                         <ToolTrace entries={m.toolTrace!} collapsed />
                       )}
-                      {i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
+                      {revealing && i === planAnchor && m.role === "assistant" && m.text === revealRequest?.text ? null : i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
                         // 記録は state に残し、レイアウト上の余白も作らない。
                         <div data-testid="chat-plan-anchor" aria-hidden="true" hidden style={{ height: 0 }} />
                       ) : (
                         <div
                           ref={m.role === "user" ? latestUserRef : undefined}
+                          aria-live={m.role === "assistant" && m.text === revealRequest?.text ? "polite" : undefined}
                           data-testid={`chat-message-${m.role}`}
                           className={
                             m.role === "user" ? "bubble-user" : "bubble-assistant"

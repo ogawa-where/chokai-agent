@@ -10,6 +10,8 @@ export function InlineAnswer({ plan, disabled, onAction }: {
   if (plan.status !== "need_date" && plan.status !== "need_time") return null;
   return <div data-testid="inline-answer" className="forest-answer py-3">
     <ConditionForm key={`${plan.status}:${plan.plan_state.version}`} kind={plan.status === "need_date" ? "date" : "time"} plan={plan} disabled={disabled} onAction={onAction} />
+    {plan.status === "need_time" && <button type="button" className="plan-chip min-h-11 px-3 mt-3" disabled={disabled}
+      onClick={() => onAction({ kind: "skip_question", key: "start_time" }, t("intake.any_time"))}>{t("intake.skip")}</button>}
     <p className="mt-2 text-sm text-muted-foreground">{t("chat.free_answer")}</p>
   </div>;
 }

@@ -473,7 +473,7 @@ it.each(["sheet", "inline"])("%s: unset date has no selection and cannot be appl
   fireEvent.click(screen.getByRole("button", { name: "明日" }));
   expect(screen.getByRole("button", { name: "決定" })).toBeEnabled();
   apply();
-  expect(action.mock.calls[0]).toEqual(mode === "inline" ? [{ kind: "set_condition", key: "visit_date", value: "2026-10-21" }, "10月21日（水）"] : [{ kind: "set_conditions", items: [{ key: "visit_date", value: "2026-10-21" }] }]);
+  expect(action.mock.calls[0]).toEqual(mode === "inline" ? [{ kind: "set_condition", key: "visit_date", value: "2026-10-21" }, "10月21日（水）に行きます"] : [{ kind: "set_conditions", items: [{ key: "visit_date", value: "2026-10-21" }] }]);
 });
 
 it.each(["sheet", "inline"])("%s: now is offered only for today's plan date", async (mode) => {

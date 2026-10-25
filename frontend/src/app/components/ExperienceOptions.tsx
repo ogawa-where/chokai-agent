@@ -17,7 +17,7 @@ export function ExperienceOptions({ question, disabled, onAction }: {
         const image = experience && !omakase ? activityImage(option.activity_id) : null;
         return <button key={index} type="button" disabled={disabled}
           className={experience && !omakase ? "experience-card" : "plan-chip question-option experience-pill"}
-          onClick={() => onAction(option.action, option.label)}>
+          onClick={() => onAction(option.action, option.answer ?? option.label)}>
           {image && <span className="experience-image">
             <img src={image.url} alt="" loading="lazy" />
           </span>}

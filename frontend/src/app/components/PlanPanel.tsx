@@ -276,7 +276,7 @@ function ChangeBar({
           {plan.change_note ?? ""}
         </p>
       )}
-      {canUndo && (
+      {canUndo && plan.status === "ok" && (
         <button
           type="button"
           className="plan-action shrink-0"

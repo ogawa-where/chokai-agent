@@ -1,3 +1,4 @@
+import { dateAnswer, timeAnswer } from "../lib/intakeAnswer";
 import { useState } from "react";
 import { useLang } from "../lib/i18n";
 import {
@@ -148,14 +149,9 @@ export function ConditionForm({
     }
     let answer: string | undefined;
     if (kind === "date") {
-      const date = new Date(`${values.visit_date}T12:00:00`);
-      answer = lang === "en"
-        ? date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
-        : `${date.getMonth() + 1}月${date.getDate()}日（${["日", "月", "火", "水", "木", "金", "土"][date.getDay()]}）`;
+      answer = dateAnswer(String(values.visit_date), lang);
     } else if (kind === "time") {
-      const clock = (value: Value) => `${String(Math.floor(Number(value) / 60)).padStart(2, "0")}:${String(Number(value) % 60).padStart(2, "0")}`;
-      answer = values.start_time === "now" ? t("conditions.now") : clock(values.start_time);
-      if (typeof values.end_time === "number") answer += `〜${clock(values.end_time)}`;
+      answer = timeAnswer(values.start_time, values.end_time, plan.sunset, lang);
     }
     if (answer === undefined) onAction(action);
     else onAction(action, answer);
