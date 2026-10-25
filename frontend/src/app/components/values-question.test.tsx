@@ -74,6 +74,8 @@ it("shows theme and experience while preserving value reasons, fits and notices"
   cleanup();
   render(<LangProvider initial="en"><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);
   expect(screen.getByText(plan.theme.text)).toBeInTheDocument();
+  // 計画32 実機：チャットの一覧にも「すること・気づくこと」
+  expect(screen.getByTestId("slot-experience")).toHaveTextContent(slot.experience);
   cleanup();
   render(<LangProvider initial="en"><PlanItinerary plan={fixture as PlanPayload} onAction={vi.fn()} /></LangProvider>);
   expect(screen.queryByTestId("plan-theme")).toBeNull();
