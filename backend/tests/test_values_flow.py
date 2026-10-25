@@ -44,6 +44,8 @@ def test_first_values_question_and_tap_cards(lang):
     assert p.plan_state.model_dump() == before
     assert cards.status == 'need_experience' and cards.question.kind == 'experience'
     assert cards.question.text.startswith('景色と、のんびりを大事にしますね。' if lang == 'ja' else "I'll keep the scenery and taking it easy at the heart of the day.")
+    # 確認の1文のあとで価値を繰り返さない（計画32 の実機）
+    assert cards.question.text.count('のんびり' if lang == 'ja' else 'taking it easy') == 1
     details = [o.detail for o in cards.question.options if o.activity_id]
     assert ('景色を味わいたい方に' if lang == 'ja' else 'For taking in the scenery') in details
     assert ('のんびりしたい方に' if lang == 'ja' else 'For taking it easy') in details

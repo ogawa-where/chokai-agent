@@ -191,6 +191,7 @@ T: dict[str, dict[str, str]] = {
     "values.ack": {"ja": "{values}を大事にしますね。", "en": "I'll keep {values} at the heart of the day."},
     "values.omakase_ack": {"ja": "おまかせですね。季節に合う過ごし方から選びます。", "en": "Leaving it to me — I'll pick from what suits the season."},
     "values.cards": {"ja": "{values}を大事にした過ごし方を選びました。どれが気になりますか？", "en": "Here are ways to spend the day with {values} in mind. Which appeals to you?"},
+    "values.cards_after_ack": {"ja": "合いそうな過ごし方を選びました。どれが気になりますか？", "en": "Here are a few ways to spend the day that fit. Which appeals to you?"},
     "values.detail.view": {"ja": "景色を味わいたい方に", "en": "For taking in the scenery"},
     "values.detail.learn": {"ja": "なるほどと思いたい方に", "en": "For learning something new"},
     "values.detail.move": {"ja": "体を動かしたい方に", "en": "For getting active"},
