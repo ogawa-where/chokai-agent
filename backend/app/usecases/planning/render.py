@@ -32,6 +32,7 @@ from app.schemas.plan import (
     Reason,
     Slot,
     TimeChip,
+    Theme,
     Tozan,
     WeatherSummary,
 )
@@ -200,6 +201,10 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
     liked = _liked(ctx)
     tag_hit = next((tag for tag in (a.primary_tag, a.secondary_tag) if tag in liked), None)
     _, season_tag = season_fit(a, ctx.day)
+    value_hit = next((v for v in ctx.chosen_values if ctx.data.value_tags.get(a.id, {}).get(v) == 2), None)
+    if value_hit:
+        clauses.append(add("value", "reason.value", ctx.data.value_labels[value_hit][f"short_{lang}"],
+                           fit_key=f"value:{value_hit}", wish=t(f"value.wish.{value_hit}", lang)))
     if tag_hit:
         interest = ctx.interests[tag_hit]
         code = "interest" if interest.status == "confirmed" else "interest_inferred"
@@ -212,13 +217,16 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
             clauses.append(add(code, "reason.quote", label, fit_key=tag_hit, evidence=evidence))
         else:
             clauses.append(add(code, f"reason.{code}", label, fit_key=tag_hit, tag=label))
-    elif season_tag:
+    elif not value_hit and season_tag:
         clauses.append(add("season", "reason.season", t(f"season.{season_tag}", lang),
                            season=t(f"season.{season_tag}", lang)))
-    elif liked and allow_variety:
+    elif not value_hit and liked and allow_variety:
         clauses.append(add("variety", "reason.variety", tag=tag_label(ctx.data, liked[0], lang)))
     main_code = codes[0] if codes else None
-    sub = []
+    # Interest becomes the first secondary clause when an explicit value leads.
+    sub = clauses[1:] if value_hit else []
+    if value_hit:
+        clauses = clauses[:1]
 
     def secondary(code, key, label=None, **args):
         if len(sub) >= 2:
@@ -343,12 +351,44 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
             order_in_slot=it.order,
             title=a.title, duration_label=duration_label(a, lang),
             interest_label=_cap(tag_label(ctx.data, a.primary_tag, lang)),
+            experience=ctx.data.experience_lines.get(a.id, {}).get(lang),
+            value_tags=dict(ctx.data.value_tags[a.id]) if a.id in ctx.data.value_tags else None,
             reason=reason, verdict=verdict, pinned=it.pinned, notices=notices,
             access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.name),
             maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=_source_links(a), tozan=_tozan(a, ctx, lang),
         ))
     _mark_short_slots(plan.items, slots, bounds, lang)
     return slots
+
+
+def theme(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Theme | None:
+    """Use only phrases belonging to the scheduled activities, in their time order."""
+    if res.plan is None:
+        return None
+    acts = [it.act for it in sorted(res.plan.items, key=lambda it: (it.start, it.order)) if it.act]
+    candidates = []
+    for nid, row in ctx.data.narratives.items():
+        phrases = row.get("phrases", {})
+        members = [a for a in acts if nid in a.narrative_ids and phrases.get(a.id, {}).get(lang)]
+        if len(members) < 2 or not row.get("title", {}).get(lang):
+            continue
+        matching = sum(any(ctx.data.value_tags.get(a.id, {}).get(v, 0) >= 1
+                           for v in ctx.chosen_values) for a in members)
+        candidates.append((-len(members), -matching, nid, row, members))
+    if candidates:
+        _, _, nid, row, members = min(candidates, key=lambda x: x[:3])
+        return Theme(kind="narrative", id=nid, text=t("theme.narrative", lang,
+                     title=row["title"][lang], first=row["phrases"][members[0].id][lang],
+                     last=row["phrases"][members[-1].id][lang]))
+    values = list(dict.fromkeys(v for v in ctx.chosen_values
+                  if ctx.data.value_labels.get(v, {}).get(f"short_{lang}") and
+                  any(ctx.data.value_tags.get(a.id, {}).get(v, 0) >= 1 for a in acts)))
+    if not values:
+        return None
+    labels = [ctx.data.value_labels[v][f"short_{lang}"] for v in values]
+    return Theme(kind="values", id=",".join(values), text=t(
+        "theme.values.two" if len(labels) > 1 else "theme.values.one", lang,
+        a=labels[0], b=labels[-1]))
 
 
 SHORT_SLOT_RATIO = 0.5  # ［仮説］所要の上限が枠の長さのこれ以下なら「短め」
