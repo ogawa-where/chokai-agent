@@ -44,6 +44,7 @@ import {
   type PlanAction,
   type PlanPayload,
 } from "../lib/plan";
+import { PlanTheme } from "./PlanTheme";
 import { PlanItinerary } from "./PlanItinerary";
 import type { MapPoint } from "./PlanMap";
 import { RouteControls, RouteNotes } from "./RouteControls";
@@ -742,6 +743,7 @@ export function PlanSummaryCard({
       aria-label={t("plan.summary")}
       data-testid="plan-summary"
     >
+      <PlanTheme theme={plan.theme} />
       {/* サムネイルは見出しの右端（行程の一覧を右に押さない。実機 2026-10-21） */}
       <div className="flex items-start justify-between gap-2">
         <p className="text-foreground font-bold font-sans" style={{ fontSize: "18px" }}>

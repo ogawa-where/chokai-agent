@@ -11,6 +11,7 @@ import {
   type PlanPayload,
 } from "../lib/plan";
 import { ActivitySheet } from "./ActivitySheet";
+import { PlanTheme } from "./PlanTheme";
 import { NoticesSheet } from "./NoticesSheet";
 
 // 設計書 2026-10-20 計画11：行程には短い理由と注意の印だけ残し、全文はシートで読む。
@@ -46,6 +47,7 @@ export function PlanItinerary({
   return (
     <>
       <div className="flex flex-col gap-2">
+        <PlanTheme theme={plan.theme} />
         {showHeading && (
           <h3 className="itinerary-title font-bold font-sans">
             {dateLabel(plan) ?? t("plan.title")} {plan.area?.name}
@@ -142,6 +144,7 @@ export function PlanItinerary({
                                 </span>
                               )}
                             </span>
+                            {s.experience && <span className="slot-experience block text-sm text-muted-foreground" data-testid="slot-experience">{s.experience}</span>}
                             <span className="itinerary-range block text-sm text-muted-foreground">
                               {t("plan.range", { a: s.start, b: s.end })}
                             </span>

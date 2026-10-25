@@ -1,3 +1,4 @@
+import { ValuesQuestion } from "./ValuesQuestion";
 import { useLang } from "../lib/i18n";
 import { activityImage, useImageManifest } from "../lib/images";
 import type { PlanAction, Question } from "../lib/plan";
@@ -9,6 +10,7 @@ export function ExperienceOptions({ question, disabled, onAction }: {
 }) {
   const { t } = useLang();
   useImageManifest();
+  if (question.kind === "values" || (question.max_choices ?? 0) > 1) return <ValuesQuestion key={JSON.stringify(question)} question={question} disabled={disabled} onAction={onAction} />;
   const experience = question.kind === "experience";
   return <div className="forest-answer py-3" data-testid="experience-options">
     <div role="group" aria-label={question.text || t(experience ? "experience.options" : "interest.options")} className={experience ? "experience-list" : "flex flex-wrap gap-2"}>

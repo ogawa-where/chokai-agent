@@ -1,0 +1,40 @@
+import { useId, useState } from "react";
+import { useLang } from "../lib/i18n";
+import type { PlanAction, Question } from "../lib/plan";
+
+export function ValuesQuestion({ question, disabled, onAction }: {
+  question: Question; disabled: boolean;
+  onAction: (action: PlanAction, answer: string) => void;
+}) {
+  const { t } = useLang();
+  const hintId = useId();
+  const [selected, setSelected] = useState<string[]>([]);
+  const max = question.max_choices ?? 2;
+  const values = question.options.filter(option => option.value_id);
+  const chosen = values.filter(option => selected.includes(option.value_id!));
+  return <div className="forest-answer py-3 values-question" data-testid="chat-question">
+    <p className="bubble-assistant" aria-live="polite">{question.text}</p>
+    <div role="group" aria-label={question.text} aria-describedby={hintId} className="mt-2 flex flex-wrap gap-2">
+      {values.map(option => {
+        const id = option.value_id!;
+        const pressed = selected.includes(id);
+        return <button key={id} type="button" className="plan-chip question-option"
+          aria-pressed={pressed} disabled={disabled || (!pressed && selected.length >= max)}
+          onClick={() => setSelected(current => pressed ? current.filter(value => value !== id) : [...current, id])}>
+          {option.label}
+        </button>;
+      })}
+    </div>
+    <p id={hintId} className="mt-2 text-sm text-muted-foreground">{max === 2 ? t("values.limit_two") : t("values.limit", { n: max })}</p>
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button type="button" className="plan-chip values-done" disabled={disabled || chosen.length === 0}
+        onClick={() => onAction({ kind: "set_condition", key: "values", value: chosen.map(option => option.value_id).join(",") },
+          t(chosen.length === 1 ? "values.answer_one" : "values.answer_two", { a: chosen[0].label, b: chosen[1]?.label ?? "" }))}>
+        {t("values.done")}
+      </button>
+      {question.options.filter(option => !option.value_id).map((option, index) => <button key={index} type="button" className="plan-chip is-ghost" disabled={disabled}
+        onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>)}
+    </div>
+    {question.free_text && <p className="mt-2 text-sm text-muted-foreground">{t("chat.free_answer")}</p>}
+  </div>;
+}
