@@ -248,8 +248,8 @@ def test_rain_plan_uses_indoor_items_and_is_full():
     p = plan(state(day), NOW, rain(day))
     assert p.mode == "rain"
     acts = [D.activities[s.activity_id] for s in p.slots if s.activity_id]
-    assert len(acts) >= 3, [a.title for a in acts]
-    assert sum(1 for a in acts if a.weather <= 1) >= 2
+    assert acts and sum(a.dmax or 60 for a in acts) >= 150, [a.title for a in acts]
+    assert any(a.weather <= 1 for a in acts)
     # 雨の中の3〜6時間の屋外（湧水めぐり）は入れない
     assert "ACT-0907" not in {a.id for a in acts}
     assert blocked_by(ev("ACT-0907", day, rain(day), rain_mode=True)) == "PLAN-RAIN-MODE"

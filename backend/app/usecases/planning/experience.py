@@ -188,3 +188,37 @@ def payload(state, before, now, weather, data, lang="ja", *, area=None, place_la
     return PlanPayload(status="need_experience", date=day, weekday_ja=weekday_ja(day) if day else None,
                        plan_state=state, assumptions=render.assumptions(state, now.date(), data, lang),
                        question=decision.question)
+
+
+def unavailable(state, ctx, act, ev, lang="ja"):
+    """Offer nearby usable experiences once for a blocked focus."""
+    from app.schemas.plan import HistoryEntry
+    if any(h.kind == "experience" and h.target == "unavailable" and h.reason == act.id for h in state.history):
+        return None
+    evaluator = assemble.Evaluator(ctx)
+    pool = []
+    original = ctx.data.value_tags.get(act.id, {})
+    area = ctx.data.site_of(act).area
+    for other in ctx.data.activities.values():
+        mode = assemble._mode_for(ctx, ctx.data.site_of(other).area)
+        candidate = evaluator.all(mode)[other.id]
+        if other.id == act.id or not assemble._usable(candidate, ctx) or not candidate.placements:
+            continue
+        shared = sum(min(v, ctx.data.value_tags.get(other.id, {}).get(k, 0)) for k, v in original.items())
+        score = scoring.weighted(scoring.base_score(other, ctx), 0) * scoring.penalty(other, ctx, candidate.notices, rain_mode=mode == "rain", access=candidate.access)
+        pool.append(((-shared, other.primary_tag != act.primary_tag, ctx.data.site_of(other).area != area, -score, other.id), other))
+    if not pool:
+        return None
+    pool.sort(key=lambda x: x[0])
+    rid = ev.block.rule.id if ev.block else ""
+    reason = "rain" if "WX" in rid or "RAIN" in rid else "season" if "SEASON" in rid else "closed" if "CLOSED" in rid else "conditions"
+    options = [QuestionOption(label=a.title, activity_id=a.id, action=PlanAction(kind="set_condition", key="focus", value=a.id),
+                detail=ctx.data.experience_lines.get(a.id, {}).get(lang) or render.duration_label(a, lang),
+                area=area_name(ctx.data, ctx.data.site_of(a).area, lang), duration=render.duration_label(a, lang)) for _, a in pool[:3]]
+    options.append(QuestionOption(label=t("option.omakase", lang), action=PlanAction(kind="chip", chip_id="omakase")))
+    state.history = [*state.history, HistoryEntry(seq=state.history[-1].seq+1 if state.history else 1,
+                                                kind="experience", target="unavailable", reason=act.id)][-40:]
+    state.focus = None
+    return PlanPayload(status="need_experience", date=ctx.day, plan_state=state,
+        question=Question(kind="experience", key="experience", text=t("experience.unavailable", lang, title=act.title,
+                          reason=t("experience.reason."+reason, lang)), options=options))

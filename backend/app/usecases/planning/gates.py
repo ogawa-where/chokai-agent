@@ -915,24 +915,21 @@ def _time_placements(act: Activity, ctx: PlanContext) -> dict[tuple[int, int], l
     枠の時刻は ctx.bounds（出発・終了時刻と今の時刻を織り込んだ境目。設計書 2026-10-17 §5.2）。
     """
     R = ctx.data.rules
-    bounds = ctx.bounds
-    opts = [o for o in candidate_placements(act, bounds) if not ctx.passed & set(range(o[0], o[0] + o[1]))]
-    if not opts:
-        if "GATE-DAY-3" in act.rule_ids:
-            return Hit(R["GATE-DAY-3"], block=True)
-        return Hit(T["PLAN-HOURS-TIME"], block=True, what=msg_text("what.duration_window"),
-                   what_key="what.duration_window")
-    out: dict[tuple[int, int], list[Hit]] = {}
-    first_fail: Hit | None = None
-    for s, n in opts:
-        r = time_check(act, ctx, bounds[s], bounds[s + n])
-        if isinstance(r, Hit):
-            first_fail = first_fail or r
-            continue
-        out[(s, n)] = r
-    if not out:
-        return first_fail or Hit(T["PLAN-HOURS-TIME"], block=True)
-    return out
+    if "GATE-DAY-3" in act.rule_ids and ctx.start > ctx.sun.dawn:
+        return Hit(R["GATE-DAY-3"], block=True)
+    out = {}
+    first_fail = None
+    need = required_minutes(act)
+    starts = {ctx.start, 780}
+    starts.update(parse_hm(r.get("open")) for r in hours_rows(act, ctx.day))
+    for begin in sorted(x for x in starts if x is not None and ctx.start <= x and x+need <= ctx.end):
+        result = time_check(act, ctx, begin, begin+need)
+        if isinstance(result, Hit):
+            first_fail = first_fail or result
+        else:
+            period = 0 if begin < 720 else 2
+            out[(period, min(3-period, 1+int(begin < 720 < begin+need)+int(begin < 780 < begin+need)))] = result
+    return out or first_fail or Hit(T["PLAN-HOURS-TIME"], block=True)
 
 
 def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> list[Hit] | Hit:

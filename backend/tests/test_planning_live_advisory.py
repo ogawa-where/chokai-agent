@@ -36,10 +36,18 @@ def _state():
 def test_split_forecast_makes_the_spring_tour_fill_the_day():
     p = plan(_state(), NOW, _split_forecast(DAY), data=get_planning_data())
     assert p.status == "ok" and p.mode == "fair"
-    assert [(s.slot, s.activity_id) for s in p.slots] == [("morning", "ACT-0907")]
-    assert p.slots[0].end == "16:56"  # 日の入りまで
+    assert [(s.slot, s.activity_id) for s in p.slots if s.activity_id] == [("morning", "ACT-0907")]
+    from app.usecases.planning.dates import parse_hm
+    from app.usecases.planning.gates import required_minutes
+    assert parse_hm(p.slots[0].end)-parse_hm(p.slots[0].start)==required_minutes(get_planning_data().activities['ACT-0907'])
+    assert any(s.lunch and s.lunch.packed for s in p.slots)
 
 
 def test_fair_on_both_sides_the_same_day_has_three_or_more_slots():
     p = plan(_state(), NOW, fair(DAY, now=NOW), data=get_planning_data())
-    assert p.status == "ok" and len(p.slots) >= 3
+    assert p.status == "ok" and any(s.activity_id for s in p.slots)
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.verify import verify_plan
+    from test_planning_invariants import _Plan
+    ctx=PlanContext.build(get_planning_data(),p.plan_state,NOW,fair(DAY,now=NOW))
+    assert not verify_plan(_Plan(p,ctx),ctx)

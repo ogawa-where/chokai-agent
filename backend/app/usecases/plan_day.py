@@ -1721,7 +1721,7 @@ def day_over_text(p: PlanPayload, lang: str = "ja") -> str:
 PLAN_CLOSING = tr("answer.plan_closing")
 EMPTY_CLOSING = tr("answer.empty_closing")
 MAX_EXCLUDED_MENTIONS = 2  # 理由の文の数（同じ理由の体験はまとめる）
-_GENERIC_NOTES = {tr(k, x) for k in ("note.no_travel", "note.map") for x in ("ja", "en")}
+_GENERIC_NOTES = {tr(k, x) for k in ("note.no_travel", "note.travel", "note.travel_no_car", "note.map") for x in ("ja", "en")}
 _NOT_FOUND = "見つかりませんでした"
 _NOT_FOUND_EN = tr("note.none_found", "en").split(".")[0]  # "No experiences matching these conditions were found"
 # 体験名・場所名の語のうち、それだけでは「その体験を名指しした」とみなさない語
@@ -1915,7 +1915,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
         return day_over_text(p, lang)
     if p.status == "need_time":
         return need_time_text(p, lang)
-    if p.status != "ok" or p.date is None:
+    if p.status not in ("ok", "no_plan") or p.date is None:
         note = next((n for n in p.notes if n and n not in _ASK_DATE_NOTES), None)
         return _sentence(note, lang) if note else tr("answer.need_date", lang)
     data = data if data is not None else get_planning_data()
