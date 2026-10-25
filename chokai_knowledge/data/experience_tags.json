@@ -3,6 +3,23 @@
  "status": "draft",
  "generated_at": "2026-10-26",
  "method": "rules + LLM draft (one activity at a time, evidence quotes required); human review pending",
+ "metadata": {
+  "version": 2,
+  "coding_guide": "docs/research/experience_tags_coding_guide.md（第2版「判定規則」）",
+  "method_v2": "2つの独立した盲検AIコーディング（A: Claude Opus、B: Claude Sonnet。手引き第2版と活動資料だけを参照、下書きと相互を見ない）。一致はそのまま採用、不一致21件は手引きで裁定（docs/research/experience_tags_v2_adjudication.csv）",
+  "ai_alpha": {
+   "view": 0.956,
+   "learn": 0.947,
+   "move": 0.986,
+   "rest": 1.0,
+   "local": 0.937,
+   "unique": 0.918,
+   "overall": 0.958
+  },
+  "ai_alpha_note": "順序尺度 Krippendorff α、AI対AI（A対B、各n=76、overall はプール参考値）。人のコーダー1・2の一致ではない。論文には人の確認が必要",
+  "unreliable_dimensions": [],
+  "human_review": "pending"
+ },
  "dimensions": {
   "view": {
    "ja": "景色を眺め、五感で味わう",
@@ -48,13 +65,14 @@
     "learn": 0,
     "move": 2,
     "rest": 0,
-    "local": 0,
-    "unique": 1
+    "local": 1,
+    "unique": 2
    },
    "why": {
     "view": "alpine_flower",
     "move": "山頂往復",
-    "unique": "alpine_flower"
+    "unique": "新山（2,236m）を往復します",
+    "local": "山そのものが御神体"
    },
    "source": {
     "view": "llm",
@@ -62,7 +80,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "鉾立から新山を往復します。御浜を経て山頂へ登ります。",
@@ -79,23 +97,23 @@
   "ACT-0102": {
    "values": {
     "view": 1,
-    "learn": 1,
-    "move": 2,
-    "rest": 0,
-    "local": 1,
+    "learn": 0,
+    "move": 1,
+    "rest": 1,
+    "local": 2,
     "unique": 2
    },
    "why": {
     "view": "御来光",
-    "learn": "参籠所",
     "move": "約5〜6時間登り",
-    "local": "鳥海山大物忌神社の社務所",
-    "unique": "参籠・御来光"
+    "local": "鳥海山大物忌神社の社務所を兼ねる参籠所",
+    "unique": "参籠・御来光",
+    "rest": "御室参籠所に泊まる"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
     "unique": "rule+llm"
@@ -151,7 +169,7 @@
     "view": 2,
     "learn": 1,
     "move": 1,
-    "rest": 1,
+    "rest": 0,
     "local": 0,
     "unique": 2
    },
@@ -159,7 +177,6 @@
     "view": "幅30mの苔むした岩肌",
     "learn": "幅30mの末端崖から湧出",
     "move": "遊歩道を歩きます",
-    "rest": "真夏でも冷気に包まれます",
     "unique": "鳥海山の伏流水"
    },
    "source": {
@@ -189,12 +206,12 @@
     "move": 2,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 2
    },
    "why": {
     "view": "眺望コース",
     "move": "山頂往復",
-    "unique": "thaw"
+    "unique": "鳥海山・七高山 日帰り登山"
    },
    "source": {
     "view": "llm",
@@ -202,7 +219,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "祓川から七高山を往復します。賽の河原や七ツ釜を経て登ります。",
@@ -252,17 +269,18 @@
   },
   "ACT-0131": {
    "values": {
-    "view": 0,
-    "learn": 1,
+    "view": 1,
+    "learn": 0,
     "move": 2,
     "rest": 0,
-    "local": 0,
-    "unique": 1
+    "local": 1,
+    "unique": 2
    },
    "why": {
-    "learn": "ガイド付き登山",
     "move": "山頂日帰りコース",
-    "unique": "alpine_flower"
+    "unique": "鳥海山ガイド 登山【山頂】",
+    "view": "alpine_flower",
+    "local": "遊佐町鳥海山ガイド"
    },
    "source": {
     "view": "llm",
@@ -270,7 +288,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "遊佐町鳥海山ガイドと山頂を日帰りで往復します。",
@@ -287,17 +305,17 @@
   "ACT-0132": {
    "values": {
     "view": 1,
-    "learn": 1,
+    "learn": 0,
     "move": 2,
     "rest": 0,
-    "local": 0,
+    "local": 1,
     "unique": 1
    },
    "why": {
     "view": "鳥海湖を望む",
-    "learn": "ガイド付き登山",
     "move": "御浜を経て象潟口（鉾立）へ抜ける",
-    "unique": "alpine_flower"
+    "unique": "alpine_flower",
+    "local": "遊佐町鳥海山ガイド"
    },
    "source": {
     "view": "llm",
@@ -321,17 +339,17 @@
   },
   "ACT-0141": {
    "values": {
-    "view": 0,
-    "learn": 1,
+    "view": 1,
+    "learn": 0,
     "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 1
    },
    "why": {
-    "learn": "ガイド付き登山",
     "move": "6時間の鳥海山登山",
-    "unique": "thaw"
+    "unique": "alpine_flower",
+    "view": "alpine_flower"
    },
    "source": {
     "view": "llm",
@@ -339,7 +357,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "ロンドのプログラムで鳥海山を登ります。",
@@ -355,16 +373,18 @@
   },
   "ACT-0151": {
    "values": {
-    "view": 0,
+    "view": 1,
     "learn": 0,
     "move": 2,
     "rest": 0,
-    "local": 0,
-    "unique": 1
+    "local": 1,
+    "unique": 2
    },
    "why": {
     "move": "山頂登山プログラム",
-    "unique": "alpine_flower"
+    "unique": "2026年8月1日に開催する単発の山頂登山",
+    "view": "alpine_flower",
+    "local": "にかほ登山ガイド協会が"
    },
    "source": {
     "view": "llm",
@@ -372,7 +392,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "山頂登山を行う企画です。掲載の回は悪天候のため中止となりました。",
@@ -389,18 +409,19 @@
   },
   "ACT-0203": {
    "values": {
-    "view": 1,
+    "view": 2,
     "learn": 2,
     "move": 1,
     "rest": 0,
-    "local": 0,
-    "unique": 2
+    "local": 1,
+    "unique": 1
    },
    "why": {
-    "view": "奇形ブナ巨木群",
+    "view": "奇形ブナ巨木群（あがりこ大王）",
     "learn": "ジオパーク認定ガイドの解説付き",
     "move": "歩きます",
-    "unique": "酸性湧水に育つ鳥海マリモ"
+    "unique": "国指定天然記念物の奇形ブナ",
+    "local": "ジオパーク ガイドの会"
    },
    "source": {
     "view": "llm",
@@ -408,7 +429,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule+llm"
+    "unique": "llm"
    },
    "lines": {
     "ja": "ガイドの解説を聞きながら獅子ヶ鼻湿原を歩きます。奇形ブナの巨木や鳥海マリモを観察します。",
@@ -424,26 +445,25 @@
   },
   "ACT-0204": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 1,
-    "move": 2,
+    "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 2
    },
    "why": {
-    "view": "冬の中島台",
     "learn": "ガイド付きプログラム",
-    "move": "スノーハイク",
+    "move": "ガイド付きスノーハイク",
     "unique": "冬期は通常アクセスできない中島台"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "ガイドと冬の中島台を歩きます。冬はガイド付きの回のみ入域できる場所です。",
@@ -500,12 +520,11 @@
     "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "view": "渓谷・滝の遊歩道",
-    "move": "往復約1時間30分",
-    "unique": "autumn_leaves"
+    "move": "往復約1時間30分"
    },
    "source": {
     "view": "llm",
@@ -513,7 +532,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "駐車場から二ノ滝まで往復します。渓谷の滝を眺めます。",
@@ -532,14 +551,14 @@
     "view": 2,
     "learn": 0,
     "move": 1,
-    "rest": 0,
+    "rest": 1,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "view": "滝と玉田渓谷を園地内散策と展望台から楽しみます",
     "move": "園地内散策",
-    "unique": "autumn_leaves"
+    "rest": "法体の滝・玉田渓谷 園地散策"
    },
    "source": {
     "view": "llm",
@@ -547,7 +566,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "法体園地を散策します。展望台から滝と玉田渓谷を眺めます。",
@@ -604,14 +623,15 @@
     "learn": 1,
     "move": 1,
     "rest": 0,
-    "local": 0,
+    "local": 1,
     "unique": 2
    },
    "why": {
     "view": "流れ山が水田に浮かぶ",
     "learn": "紀元前466年の山体崩壊",
     "move": "徒歩または自転車で巡ります",
-    "unique": "5月の田植え期の水鏡"
+    "unique": "5月の田植え期の水鏡",
+    "local": "九十九島・蚶満寺"
    },
    "source": {
     "view": "llm",
@@ -638,22 +658,21 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 2,
+    "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "move": "カヌー・ペアカヌー・SUP",
-    "unique": "midsummer"
+    "move": "カヌー・ペアカヌー・SUPが利用できます"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "カヌーやSUPで水面へ出ます。",
@@ -671,22 +690,21 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 2,
+    "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "move": "カヤック体験",
-    "unique": "midsummer"
+    "move": "1時間30分のカヤック体験"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "カヤックを漕ぐ体験をします。",
@@ -702,25 +720,23 @@
   },
   "ACT-0303": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 0,
-    "move": 2,
+    "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "view": "旧小砂川海水浴場",
-    "move": "カヌー・SUP体験",
-    "unique": "midsummer"
+    "move": "カヌー・SUP体験"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "旧小砂川海水浴場でカヌーやSUPを体験します。",
@@ -737,24 +753,22 @@
   "ACT-0304": {
    "values": {
     "view": 0,
-    "learn": 1,
-    "move": 2,
+    "learn": 0,
+    "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "learn": "カヌー体験教室",
-    "move": "カヌー体験教室",
-    "unique": "midsummer"
+    "move": "カヌー体験教室"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "子吉川沿いのアクアパルでカヌー教室に参加します。",
@@ -775,12 +789,11 @@
     "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "view": "西浜海水浴場",
-    "move": "海水浴",
-    "unique": "midsummer"
+    "move": "海水浴"
    },
    "source": {
     "view": "llm",
@@ -788,7 +801,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "西浜海水浴場で海水浴を楽しみます。",
@@ -809,12 +822,11 @@
     "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "view": "象潟海水浴場",
-    "move": "海水浴",
-    "unique": "midsummer"
+    "move": "海水浴"
    },
    "source": {
     "view": "llm",
@@ -822,7 +834,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "象潟海水浴場で海水浴を楽しみます。",
@@ -838,17 +850,16 @@
   },
   "ACT-0308": {
    "values": {
-    "view": 2,
+    "view": 1,
     "learn": 0,
     "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "view": "透明度が高く泳ぐ魚が見える",
-    "move": "海水浴",
-    "unique": "飛島の海水浴場"
+    "move": "海水浴"
    },
    "source": {
     "view": "llm",
@@ -856,7 +867,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "飛島の海水浴場で泳ぎます。透明度が高く、泳ぐ魚が見える海です。",
@@ -873,15 +884,13 @@
   "ACT-0311": {
    "values": {
     "view": 0,
-    "learn": 1,
-    "move": 1,
+    "learn": 0,
+    "move": 0,
     "rest": 0,
     "local": 2,
     "unique": 1
    },
    "why": {
-    "learn": "外殻の余分な部分を取り除く作業を体験",
-    "move": "金づちで叩いて",
     "local": "漁師と一緒に",
     "unique": "天然岩ガキ"
    },
@@ -907,18 +916,19 @@
   },
   "ACT-0405": {
    "values": {
-    "view": 1,
+    "view": 2,
     "learn": 1,
     "move": 2,
     "rest": 0,
-    "local": 0,
+    "local": 1,
     "unique": 1
    },
    "why": {
-    "view": "桑ノ木台湿原",
+    "view": "桑ノ木台湿原を",
     "learn": "案内人同行",
     "move": "トレッキング",
-    "unique": "alpine_flower"
+    "unique": "alpine_flower",
+    "local": "鳥海山案内人の会"
    },
    "source": {
     "view": "llm",
@@ -952,7 +962,7 @@
    "why": {
     "view": "桑ノ木台湿原",
     "move": "往復で約4時間",
-    "unique": "fresh_green"
+    "unique": "alpine_flower"
    },
    "source": {
     "view": "llm",
@@ -960,7 +970,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "林道を歩いて桑ノ木台湿原を往復します。",
@@ -1010,18 +1020,16 @@
   },
   "ACT-0411": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 2,
     "move": 0,
     "rest": 0,
     "local": 2,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "view": "試飲",
     "learn": "蔵見学",
-    "local": "天寿酒造",
-    "unique": "湧水と稲作・酒造"
+    "local": "天寿酒造"
    },
    "source": {
     "view": "llm",
@@ -1029,7 +1037,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "rule+llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "天寿酒造の蔵を見学します。仕込み水にもふれる見学です。",
@@ -1047,22 +1055,21 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 2,
+    "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "move": "ゲレンデスキー・スノーボード",
-    "unique": "snow"
+    "move": "ゲレンデスキー・スノーボード"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "鳥海高原矢島スキー場でスキーやスノーボードをします。",
@@ -1083,13 +1090,13 @@
     "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 2
    },
    "why": {
     "view": "積雪期の元滝伏流水",
     "learn": "ガイド同行",
     "move": "歩く",
-    "unique": "積雪期の元滝伏流水"
+    "unique": "元滝伏流水スノートレック"
    },
    "source": {
     "view": "llm",
@@ -1097,7 +1104,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "ガイドと積雪期の元滝伏流水へ歩きます。雪で遊歩道の様子が変わります。",
@@ -1114,24 +1121,22 @@
   "ACT-0503": {
    "values": {
     "view": 0,
-    "learn": 1,
-    "move": 2,
+    "learn": 0,
+    "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "learn": "ガイド付きスノートレッキング",
-    "move": "スノートレッキング",
-    "unique": "snow"
+    "move": "無料のスノートレッキング"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "にかほ市観光協会のスノートレッキングに参加します。",
@@ -1149,23 +1154,22 @@
    "values": {
     "view": 1,
     "learn": 0,
-    "move": 2,
+    "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "view": "深雪を楽しむ",
-    "move": "スノーシューミニハイク",
-    "unique": "snow"
+    "move": "スノーシューミニハイク"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "スノーシューでミニハイクをします。深雪を楽しむ企画です。",
@@ -1181,17 +1185,16 @@
   },
   "ACT-0506": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 0,
     "move": 2,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 2
    },
    "why": {
-    "view": "早春の鳥海山",
     "move": "スノーシュートレッキング",
-    "unique": "早春のスノーシュートレッキング"
+    "unique": "早春の鳥海山 スノーシュートレッキング"
    },
    "source": {
     "view": "llm",
@@ -1199,7 +1202,7 @@
     "move": "rule+llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "早春の鳥海山でスノーシュートレッキングをします。",
@@ -1217,7 +1220,7 @@
    "values": {
     "view": 1,
     "learn": 1,
-    "move": 2,
+    "move": 1,
     "rest": 0,
     "local": 0,
     "unique": 1
@@ -1226,15 +1229,15 @@
     "view": "中島台のスノーシューハイク",
     "learn": "ガイド付き行程",
     "move": "スノーシューハイク",
-    "unique": "snow"
+    "unique": "奇形ブナ巨木群"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "中島台でガイドとスノーシューハイクをします。",
@@ -1251,7 +1254,7 @@
   "ACT-0508": {
    "values": {
     "view": 2,
-    "learn": 1,
+    "learn": 0,
     "move": 1,
     "rest": 0,
     "local": 0,
@@ -1259,7 +1262,6 @@
    },
    "why": {
     "view": "法体の滝の氷瀑",
-    "learn": "ガイド付きスノートレッキング",
     "move": "スノートレッキング",
     "unique": "法体の滝の氷瀑"
    },
@@ -1285,17 +1287,15 @@
   },
   "ACT-0509": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 0,
     "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "view": "雪上遊具",
-    "move": "スノーモビルに乗れる",
-    "unique": "snow"
+    "move": "スノーモビルに乗れる"
    },
    "source": {
     "view": "llm",
@@ -1303,7 +1303,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "南由利原青少年旅行村でスノーモビルに乗ります。",
@@ -1319,17 +1319,16 @@
   },
   "ACT-0510": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 0,
     "move": 2,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 2
    },
    "why": {
-    "view": "雪渓で滑走可",
     "move": "徒歩で長く登る上級者向け",
-    "unique": "春スキー"
+    "unique": "4月下旬にシーズンイン"
    },
    "source": {
     "view": "llm",
@@ -1337,7 +1336,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "鳥海山でバックカントリースキーやスノーボードをします。雪渓で滑走する上級者向けの活動です。",
@@ -1353,16 +1352,16 @@
   },
   "ACT-0601": {
    "values": {
-    "view": 0,
+    "view": 1,
     "learn": 0,
     "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "move": "レンタサイクル",
-    "unique": "fresh_green"
+    "view": "autumn_leaves"
    },
    "source": {
     "view": "llm",
@@ -1370,7 +1369,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "遊佐町で普通タイプの自転車を借りて走ります。",
@@ -1386,16 +1385,17 @@
   },
   "ACT-0602": {
    "values": {
-    "view": 0,
+    "view": 1,
     "learn": 0,
     "move": 1,
     "rest": 0,
-    "local": 0,
-    "unique": 1
+    "local": 1,
+    "unique": 0
    },
    "why": {
     "move": "観光用自転車",
-    "unique": "飛島"
+    "view": "sunset",
+    "local": "島の暮らしと航路"
    },
    "source": {
     "view": "llm",
@@ -1403,7 +1403,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "観光用自転車で巡ります。飛島にも貸出拠点があります。",
@@ -1419,16 +1419,16 @@
   },
   "ACT-0603": {
    "values": {
-    "view": 0,
+    "view": 1,
     "learn": 0,
     "move": 1,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "move": "E-バイク",
-    "unique": "fresh_green"
+    "view": "autumn_leaves"
    },
    "source": {
     "view": "llm",
@@ -1436,7 +1436,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "E-バイクを借りて市内散策をします。",
@@ -1452,25 +1452,25 @@
   },
   "ACT-0604": {
    "values": {
-    "view": 2,
+    "view": 1,
     "learn": 0,
-    "move": 2,
+    "move": 1,
     "rest": 0,
     "local": 0,
     "unique": 1
    },
    "why": {
     "view": "風車と鳥海山を眺めながら",
-    "move": "自転車専用コースを走ります",
-    "unique": "fresh_green"
+    "move": "5kmの自転車専用コースを走ります",
+    "unique": "鳥海山を眺めながら"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "自転車を借りて仁賀保高原の湖沼を巡ります。風車と鳥海山を眺めながら走ります。",
@@ -1495,7 +1495,7 @@
    },
    "why": {
     "view": "日本海・飛島・奈曽渓谷の展望",
-    "unique": "autumn_leaves"
+    "unique": "5合目・鉾立"
    },
    "source": {
     "view": "llm",
@@ -1503,7 +1503,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "鳥海ブルーラインをドライブします。日本海や飛島、奈曽渓谷を望めます。",
@@ -1552,17 +1552,15 @@
   },
   "ACT-0701": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 0,
     "move": 0,
     "rest": 0,
     "local": 2,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "view": "乳製品の飲食",
-    "local": "ジャージー牛の放牧牧場",
-    "unique": "fresh_green"
+    "local": "ジャージー牛の放牧牧場"
    },
    "source": {
     "view": "llm",
@@ -1570,7 +1568,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "rule+llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "土田牧場で乳製品を味わいます。ジャージー牛を放牧する牧場です。",
@@ -1586,26 +1584,23 @@
   },
   "ACT-0702": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 0,
     "move": 1,
     "rest": 0,
-    "local": 1,
-    "unique": 1
+    "local": 0,
+    "unique": 0
    },
    "why": {
-    "view": "動物ふれあい",
-    "move": "ポニー乗馬",
-    "local": "鳥海高原花立牧場公園",
-    "unique": "fresh_green"
+    "move": "ポニー乗馬"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
     "move": "rule",
     "rest": "llm",
-    "local": "rule",
-    "unique": "rule"
+    "local": "llm",
+    "unique": "llm"
    },
    "lines": {
     "ja": "ポニーランド花立でポニーに乗ります。",
@@ -1621,27 +1616,23 @@
   },
   "ACT-0703": {
    "values": {
-    "view": 1,
-    "learn": 1,
-    "move": 2,
+    "view": 0,
+    "learn": 0,
+    "move": 1,
     "rest": 0,
-    "local": 1,
-    "unique": 1
+    "local": 0,
+    "unique": 0
    },
    "why": {
-    "view": "えさやり",
-    "learn": "体験乗馬レッスン",
-    "move": "ホーストレッキング",
-    "local": "ゆり高原ホースパーク",
-    "unique": "fresh_green"
+    "move": "体験乗馬レッスン・一般騎乗・ホーストレッキング"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
+    "move": "llm",
     "rest": "llm",
-    "local": "rule",
-    "unique": "rule"
+    "local": "llm",
+    "unique": "llm"
    },
    "lines": {
     "ja": "ゆり高原ホースパークで乗馬を体験します。引き馬や乗馬レッスン、えさやりのメニューがあります。",
@@ -1657,16 +1648,15 @@
   },
   "ACT-0704": {
    "values": {
-    "view": 1,
-    "learn": 2,
+    "view": 0,
+    "learn": 1,
     "move": 0,
     "rest": 0,
     "local": 2,
     "unique": 1
    },
    "why": {
-    "view": "牛とのふれあい",
-    "learn": "和牛繁殖農家の仕事を理解",
+    "learn": "和牛繁殖農家の仕事を理解し",
     "local": "和牛繁殖農家の仕事",
     "unique": "年に一度の「牛の放牧」"
    },
@@ -1693,17 +1683,14 @@
   "ACT-0705": {
    "values": {
     "view": 0,
-    "learn": 1,
-    "move": 1,
+    "learn": 0,
+    "move": 0,
     "rest": 0,
     "local": 2,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "learn": "農業体験",
-    "move": "農業体験",
-    "local": "にかほ市で3時間の農業体験",
-    "unique": "fresh_green"
+    "local": "にかほ市で3時間の農業体験"
    },
    "source": {
     "view": "llm",
@@ -1711,7 +1698,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "rule+llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "にかほ市で農業を体験します。",
@@ -1727,26 +1714,23 @@
   },
   "ACT-0706": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 0,
-    "move": 1,
+    "move": 0,
     "rest": 0,
-    "local": 2,
-    "unique": 1
+    "local": 1,
+    "unique": 0
    },
    "why": {
-    "view": "ぶどう狩り",
-    "move": "摘み取った",
-    "local": "収穫体験",
-    "unique": "autumn_leaves"
+    "local": "収穫体験"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
     "move": "llm",
     "rest": "llm",
-    "local": "rule+llm",
-    "unique": "rule"
+    "local": "llm",
+    "unique": "llm"
    },
    "lines": {
     "ja": "ハーブワールドAKITAでぶどうを摘み取ります。",
@@ -1763,15 +1747,13 @@
   "ACT-0707": {
    "values": {
     "view": 0,
-    "learn": 2,
-    "move": 1,
+    "learn": 0,
+    "move": 0,
     "rest": 0,
     "local": 2,
     "unique": 0
    },
    "why": {
-    "learn": "そば打ち体験",
-    "move": "打ちます",
     "local": "郷土食・調理体験"
    },
    "source": {
@@ -1801,14 +1783,14 @@
     "move": 1,
     "rest": 0,
     "local": 2,
-    "unique": 1
+    "unique": 2
    },
    "why": {
     "view": "展望所",
     "learn": "江戸時代の古道の姿",
     "move": "300段の参道",
     "local": "滝沢修験の拠点",
-    "unique": "江戸時代の古道の姿を残す"
+    "unique": "国史跡「鳥海山"
    },
    "source": {
     "view": "llm",
@@ -1816,7 +1798,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "rule+llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "森子大物忌神社の参道と展望所を歩きます。江戸時代の古道の姿が残る場所です。",
@@ -1833,17 +1815,15 @@
   "ACT-0803": {
    "values": {
     "view": 0,
-    "learn": 1,
+    "learn": 0,
     "move": 0,
     "rest": 2,
     "local": 2,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "learn": "法話",
     "rest": "座禅",
-    "local": "座禅・写経・法話",
-    "unique": "鳥海山国際禅堂"
+    "local": "座禅・写経・法話"
    },
    "source": {
     "view": "llm",
@@ -1867,7 +1847,7 @@
   },
   "ACT-0804": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 1,
     "move": 0,
     "rest": 0,
@@ -1875,7 +1855,6 @@
     "unique": 2
    },
    "why": {
-    "view": "民俗芸能の鑑賞",
     "learn": "修験に由来する芸能",
     "local": "杉沢熊野神社",
     "unique": "国指定重要無形民俗文化財「杉沢比山」"
@@ -1903,16 +1882,14 @@
   },
   "ACT-0805": {
    "values": {
-    "view": 1,
-    "learn": 1,
+    "view": 0,
+    "learn": 0,
     "move": 0,
     "rest": 0,
     "local": 2,
     "unique": 2
    },
    "why": {
-    "view": "土舞台で観覧",
-    "learn": "民俗芸能",
     "local": "金峰神社境内",
     "unique": "小滝のチョウクライロ舞"
    },
@@ -1939,17 +1916,16 @@
   "ACT-0808": {
    "values": {
     "view": 1,
-    "learn": 1,
+    "learn": 0,
     "move": 0,
     "rest": 0,
     "local": 2,
-    "unique": 1
+    "unique": 2
    },
    "why": {
     "view": "夕日の名所",
-    "learn": "海上安全祈願式典",
     "local": "海上安全祈願式典",
-    "unique": "十六羅漢岩"
+    "unique": "2026年は7月25日18:00から"
    },
    "source": {
     "view": "llm",
@@ -1957,7 +1933,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "rule+llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "十六羅漢岩で海上安全祈願式典を見学する祭りです。",
@@ -1973,25 +1949,23 @@
   },
   "ACT-0809": {
    "values": {
-    "view": 1,
+    "view": 0,
     "learn": 2,
     "move": 0,
     "rest": 0,
-    "local": 2,
-    "unique": 1
+    "local": 1,
+    "unique": 0
    },
    "why": {
-    "view": "季節ごとに展示替え",
     "learn": "青山留吉の生涯を伝える",
-    "local": "ニシン漁で成功した青山留吉",
-    "unique": "旧青山本邸"
+    "local": "ニシン漁で成功した青山留吉"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
     "move": "llm",
     "rest": "llm",
-    "local": "rule+llm",
+    "local": "llm",
     "unique": "llm"
    },
    "lines": {
@@ -2010,14 +1984,13 @@
    "values": {
     "view": 0,
     "learn": 2,
-    "move": 1,
+    "move": 0,
     "rest": 0,
     "local": 2,
     "unique": 0
    },
    "why": {
     "learn": "生活用具・農機具約4,000点を展示",
-    "move": "豆払き・米粉ひき・脱穀",
     "local": "明治〜昭和の生活用具・農機具"
    },
    "source": {
@@ -2046,14 +2019,15 @@
     "learn": 2,
     "move": 1,
     "rest": 0,
-    "local": 0,
+    "local": 1,
     "unique": 1
    },
    "why": {
     "view": "元滝伏流水・奈曽の白滝",
     "learn": "地形と湧水のしくみの解説",
     "move": "歩く滝めぐり",
-    "unique": "元滝伏流水"
+    "unique": "元滝伏流水",
+    "local": "ジオパーク ガイドの会による"
    },
    "source": {
     "view": "llm",
@@ -2116,11 +2090,10 @@
     "move": 0,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "learn": "イヌワシの保護・調査拠点と展示室",
-    "unique": "イヌワシの保護・調査拠点"
+    "learn": "イヌワシの保護・調査拠点と展示室"
    },
    "source": {
     "view": "llm",
@@ -2149,11 +2122,10 @@
     "move": 0,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "learn": "ジオパーク学習の拠点",
-    "unique": "ジオパーク学習"
+    "learn": "ジオパーク学習の拠点"
    },
    "source": {
     "view": "llm",
@@ -2161,7 +2133,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "鉾立ビジターセンターの展示を見学します。ジオパークについて学ぶ拠点です。",
@@ -2177,16 +2149,16 @@
   },
   "ACT-0905": {
    "values": {
-    "view": 1,
-    "learn": 2,
+    "view": 2,
+    "learn": 1,
     "move": 0,
     "rest": 0,
     "local": 1,
     "unique": 2
    },
    "why": {
-    "view": "サケの遡上",
-    "learn": "人工孵化事業の作業を見学",
+    "view": "生きもの観察",
+    "learn": "親鮭から採卵し稚魚を育成・放流する",
     "local": "採卵し稚魚を育成・放流",
     "unique": "サケの遡上"
    },
@@ -2213,17 +2185,18 @@
   "ACT-0907": {
    "values": {
     "view": 2,
-    "learn": 2,
-    "move": 0,
+    "learn": 1,
+    "move": 1,
     "rest": 0,
     "local": 1,
-    "unique": 1
+    "unique": 2
    },
    "why": {
     "view": "湧水観察",
-    "learn": "地下を通って湧き出す仕組みを体感",
+    "learn": "地下を通って湧き出す仕組みを体感します",
     "local": "丸池様は神域",
-    "unique": "鳥海山に降った雪や雨"
+    "unique": "元滝伏流水・丸池様・牛渡川",
+    "move": "巡り"
    },
    "source": {
     "view": "llm",
@@ -2231,7 +2204,7 @@
     "move": "llm",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "元滝伏流水や丸池様などの湧水を巡ります。雪や雨が地下を通って湧き出すしくみにふれます。",
@@ -2279,7 +2252,7 @@
   },
   "ACT-1002": {
    "values": {
-    "view": 2,
+    "view": 1,
     "learn": 0,
     "move": 0,
     "rest": 2,
@@ -2313,25 +2286,24 @@
   },
   "ACT-1004": {
    "values": {
-    "view": 0,
+    "view": 1,
     "learn": 0,
-    "move": 1,
-    "rest": 1,
+    "move": 0,
+    "rest": 2,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "move": "徒歩約20分",
-    "rest": "山小屋泊",
-    "unique": "alpine_flower"
+    "rest": "滝の小屋に泊まる",
+    "view": "alpine_flower"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule+llm",
-    "rest": "rule",
+    "move": "llm",
+    "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "湯ノ台口の車道終点から歩き、滝の小屋に泊まります。管理人がいない時は避難小屋になる山小屋です。",
@@ -2347,24 +2319,24 @@
   },
   "ACT-1005": {
    "values": {
-    "view": 0,
+    "view": 1,
     "learn": 0,
     "move": 0,
-    "rest": 1,
+    "rest": 2,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "rest": "簡易宿泊施設兼避難小屋",
-    "unique": "thaw"
+    "rest": "祓川ヒュッテに泊まる",
+    "view": "alpine_flower"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
     "move": "llm",
-    "rest": "rule",
+    "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "祓川ヒュッテに泊まります。温水シャワーと水道のある山小屋です。",
@@ -2380,24 +2352,24 @@
   },
   "ACT-1006": {
    "values": {
-    "view": 0,
+    "view": 1,
     "learn": 0,
     "move": 0,
-    "rest": 1,
+    "rest": 2,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "rest": "前泊拠点",
-    "unique": "sunrise"
+    "rest": "鉾立山荘に泊まる",
+    "view": "sunrise"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
     "move": "llm",
-    "rest": "rule",
+    "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "鉾立山荘に泊まります。象潟口の前泊拠点になる山荘です。",
@@ -2416,20 +2388,20 @@
     "view": 1,
     "learn": 0,
     "move": 0,
-    "rest": 1,
+    "rest": 2,
     "local": 0,
     "unique": 1
    },
    "why": {
     "view": "竜ヶ原湿原",
-    "rest": "キャンプ場",
+    "rest": "祓川キャンプ場",
     "unique": "alpine_flower"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
     "move": "llm",
-    "rest": "rule",
+    "rest": "llm",
     "local": "llm",
     "unique": "rule"
    },
@@ -2450,22 +2422,21 @@
     "view": 1,
     "learn": 0,
     "move": 0,
-    "rest": 1,
+    "rest": 2,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "view": "法体の滝に隣接",
-    "rest": "キャンプ場",
-    "unique": "autumn_leaves"
+    "rest": "法体園地キャンプ場"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
     "move": "llm",
-    "rest": "rule",
+    "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "法体園地キャンプ場でキャンプをします。法体の滝に隣接するフリーサイトです。",
@@ -2484,22 +2455,21 @@
     "view": 1,
     "learn": 0,
     "move": 0,
-    "rest": 1,
+    "rest": 2,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
     "view": "仁賀保高原",
-    "rest": "キャンプ場",
-    "unique": "fresh_green"
+    "rest": "仁賀保高原キャンプ場"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
     "move": "llm",
-    "rest": "rule",
+    "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "仁賀保高原でキャンプをする施設です。給水管破損で当面の間一時閉鎖されています。",
@@ -2555,11 +2525,10 @@
     "move": 2,
     "rest": 0,
     "local": 0,
-    "unique": 1
+    "unique": 0
    },
    "why": {
-    "move": "トライアスロン大会",
-    "unique": "midsummer"
+    "move": "トライアスロン大会"
    },
    "source": {
     "view": "llm",
@@ -2567,7 +2536,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "象潟で開催されるトライアスロン大会です。開催日は象潟海水浴場が終日遊泳不可になります。",
@@ -2592,7 +2561,7 @@
    },
    "why": {
     "move": "自転車レース",
-    "unique": "midsummer"
+    "unique": "祓川までのマスドスタートレース"
    },
    "source": {
     "view": "llm",
@@ -2600,7 +2569,7 @@
     "move": "rule",
     "rest": "llm",
     "local": "llm",
-    "unique": "rule"
+    "unique": "llm"
    },
    "lines": {
     "ja": "矢島で開催される自転車レースです。タイムトライアルと祓川までのレースがあります。",
@@ -2616,17 +2585,17 @@
   },
   "ACT-1104": {
    "values": {
-    "view": 0,
-    "learn": 1,
+    "view": 1,
+    "learn": 0,
     "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 1
    },
    "why": {
-    "learn": "ガイド付きトレッキング",
     "move": "7合目横断トレッキング",
-    "unique": "alpine_flower"
+    "unique": "alpine_flower",
+    "view": "alpine_flower"
    },
    "source": {
     "view": "llm",

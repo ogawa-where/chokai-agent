@@ -2,6 +2,10 @@
 
 詳しい設計と判断は `docs/21_stage2_design.md`（Stage 2）と `docs/superpowers/specs/`・`docs/superpowers/plans/`。
 
+## 2026-10-27 体験価値タグ v2（手引き第2版・AI盲検2回）
+
+- コーディング手引きに0/1/2の判定規則（第2版）。AI 2者（Opus・Sonnet）の盲検で α は全次元0.92以上（AI対AI。人の確認は未実施）。不一致21件を裁定し、タグを v2 に（456判断のうち134を変更）。詳細は docs/research/experience_tags_v2_report.md
+
 ## 2026-10-27 計画34 「次の土曜」は聞き返す
 
 - 週の途中の "next Saturday"／「次の土曜」は推定せず、2つの日付から選んでもらう。月曜に落ちていた英語の台本2件が合格
