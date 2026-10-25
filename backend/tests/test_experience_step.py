@@ -468,3 +468,16 @@ def test_period_survives_tap(monkeypatch):
         assert p.status == 'need_date' and '上旬' in p.notes[0]
         assert [c.date for c in p.date_chips] == [c.date for c in shown.date_chips]
     asyncio.run(check())
+
+
+def test_period_survives_intake_omakase_tap():
+    """計画31：聞き取りの文（句点つき）でも「来月上旬」の期間と候補日を引き継ぐ（対話の台本 L2-JA-DATE-003）。"""
+    from app.usecases.plan_day import carry_period
+    shown = _period_options()
+    st = shown.plan_state.model_copy(deep=True)
+    st.intake = True
+    p = plan(st, NOW, fair(DAY), PlanAction(kind='chip', chip_id='omakase'), data=D)
+    assert p.status == 'need_date' and p.notes[0].endswith('。')
+    carry_period(shown, p)
+    assert '上旬' in p.notes[0] and p.notes[0].startswith('おまかせ')
+    assert [c.date for c in p.date_chips] == [c.date for c in shown.date_chips]

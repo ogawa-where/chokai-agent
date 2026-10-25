@@ -1448,9 +1448,10 @@ def carry_period(prev: PlanPayload, payload: PlanPayload, lang: str = "ja") -> N
     if prev.status != "need_experience" or not prev.notes or payload.status != "need_date" or not payload.notes:
         return
     generic = tr("note.need_date", lang)
-    if payload.notes[0].endswith(generic):
+    head = payload.notes[0].rstrip("。.")  # 聞き取りの文は句点で終わる（計画31）
+    if head.endswith(generic):
         payload.date_chips = list(prev.date_chips)
-        payload.notes = [payload.notes[0][:-len(generic)] + prev.notes[0], *payload.notes[1:]]
+        payload.notes = [head[:-len(generic)] + prev.notes[0], *payload.notes[1:]]
 
 
 def day_over_is_today(p: PlanPayload) -> bool:
