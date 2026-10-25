@@ -168,7 +168,7 @@ _MONTH_EN = "(?:" + "|".join(_MONTH_NAMES_EN) + ")"
 _WEEKDAY_NAMES_EN = ("mon(?:day)?", "tue(?:s(?:day)?)?", "wed(?:nesday)?", "thu(?:rs(?:day)?)?", "fri(?:day)?", "sat(?:urday)?", "sun(?:day)?")
 _WEEKDAY_FULL_EN = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _WEEKDAY_WORD_EN = "(?:" + "|".join(_WEEKDAY_NAMES_EN) + ")"
-_WEEKDAY_EN = re.compile(r"\b(?:(this|next|on)\s+)?(" + _WEEKDAY_WORD_EN + r")\b")
+_WEEKDAY_EN = re.compile(r"\b(?:(this|next|coming|on)\s+)?(" + _WEEKDAY_WORD_EN + r")\b")
 _MD_EN = re.compile(
     r"\b(?:(?P<month>" + _MONTH_EN + r")\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?"
     r"|(?P<day_first>\d{1,2})(?:st|nd|rd|th)?\s+(?P<month_last>" + _MONTH_EN + r")\.?)\b",
@@ -215,9 +215,9 @@ def _english_date_pass(text: str, today: Date) -> tuple[list[tuple[str, Date | N
                     continue
                 wd = next(i for i, name in enumerate(_WEEKDAY_NAMES_EN) if re.fullmatch(name, m.group(2)))
                 if m.group(1) == "next":
-                    d = today - timedelta(days=today.weekday()) + timedelta(days=7 + wd)
+                    d = None if wd > today.weekday() else _next_weekday(today, wd, include_today=False)
                 else:
-                    d = _next_weekday(today, wd, include_today=True)
+                    d = _next_weekday(today, wd, include_today=m.group(1) != "coming")
             out.append((word, d))
             remaining = remaining[:m.start()] + "＿" * len(word) + remaining[m.end():]
     return out, remaining
@@ -226,7 +226,7 @@ def _english_date_pass(text: str, today: Date) -> tuple[list[tuple[str, Date | N
 _DATETIME_EN = re.compile(
     r"\b(?:\d+\s*[ap]\.?\s*m\.?|\d{1,2}:\d{2}|o'clock|"
     + "|".join(_WEEKDAY_FULL_EN)
-    + r"|(?:this|next|on)\s+" + _WEEKDAY_WORD_EN
+    + r"|(?:this|next|coming|on)\s+" + _WEEKDAY_WORD_EN
     + "|" + _MONTH_EN + r"\.?\s+\d+"
     + r"|\d{1,2}/\d{1,2}|\d{4}-\d{1,2}-\d{1,2}"
     + r"|\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH_EN
@@ -303,6 +303,8 @@ def find_date_phrases(text: str | None, today: Date) -> list[tuple[str, Date | N
         elif prefix in ("今週", "この"):
             d = monday + timedelta(days=wd)
             d = d if d >= today else _next_weekday(today, wd, include_today=False)
+        elif prefix == "次" and wd > today.weekday():
+            d = None
         elif prefix in ("今度", "次"):
             d = _next_weekday(today, wd, include_today=False)
         else:
@@ -318,12 +320,37 @@ def find_date_phrases(text: str | None, today: Date) -> list[tuple[str, Date | N
     return out
 
 
+def ambiguous_date_choices(text: str | None, today: Date) -> list[Date]:
+    """Return both readings only for an unresolved next weekday in the current week."""
+    for phrase, day in find_date_phrases(text, today):
+        if day is not None:
+            continue
+        en = _WEEKDAY_EN.fullmatch(phrase)
+        ja = _WEEKDAY.fullmatch(phrase.removesuffix("日"))
+        wd = None
+        if en and en.group(1) == "next":
+            wd = next(i for i, name in enumerate(_WEEKDAY_NAMES_EN) if re.fullmatch(name, en.group(2)))
+        elif ja and ja.group(1) == "次":
+            wd = _WD[ja.group(2)]
+        if wd is not None and wd > today.weekday():
+            coming = _next_weekday(today, wd, include_today=False)
+            return [coming, coming + timedelta(days=7)]
+    return []
+
+
+def date_choice_question(days: list[Date], lang: str = "ja") -> str:
+    first, second = (md_label(day, lang) for day in days)
+    return (f"Do you mean {first} or {second}?" if lang == "en"
+            else f"{first}と{second}のどちらですか？")
+
+
 def parse_date_text(text: str | None, today: Date) -> Date | None:
     """発話の日付の語句を日付にする。解けなければ None（日付だけを聞く：§3.2 #1）。
 
     解くもの: 今日／明日／明後日、（今度の・次の・この・今週の・来週の・再来週の）◯曜（日）、週末、
     M月D日、M/D、YYYY-MM-DD、YYYY/M/D、YYYY年M月D日、M月（の）第K◯曜（今月・来月・再来月も）。
-    - 「今度の・次の◯曜」は今日より後の最初の◯曜（今日が◯曜なら1週間後）
+    - 「今度の◯曜」は今日より後の最初の◯曜（今日が◯曜なら1週間後）
+    - 「次の◯曜」・next weekday は今週の未来の曜日なら曖昧なので None
     - 「この・今週の◯曜」は今週（月曜始まり）の◯曜。過ぎていれば次の◯曜
     - 「◯曜」だけなら今日を含めて最初の◯曜
     - 「来週の◯曜」は次の週（月曜始まり）の◯曜

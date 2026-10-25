@@ -210,3 +210,33 @@ def test_plan_status_accepts_a_list(record):
     """計画33：天気しだいで no_plan も正しい答えになる台本（犬連れ・雨）。"""
     assert check('plan.status', ['ok', 'no_plan'], record)
     assert not check('plan.status', ['need_date', 'no_plan'], record)
+
+
+@pytest.mark.parametrize("today_wd", range(7))
+def test_ambiguous_date_scripts_confirm_coming_day(today_wd):
+    import json
+    from datetime import timedelta
+    from eval.dialogue_runner import resolve_placeholders
+
+    today = date(2026, 10, 26) + timedelta(days=today_wd)
+    path = Path(__file__).resolve().parents[2] / "eval/dialogue/cases.jsonl"
+    cases = [json.loads(line) for line in path.read_text().splitlines()]
+    for case in cases:
+        if case["id"] not in ("L2-EN-DATE-001", "L2-EN-OP-003"):
+            continue
+        expanded = resolve_placeholders(case, today.isoformat())
+        changes = [t for t in expanded["turns"] if t.get("say", "").startswith("Actually,")]
+        assert len(changes) == 1
+        if today_wd < 2:
+            assert changes[0]["expect"]["plan.status"] == "need_date"
+        else:
+            assert "plan.date" in changes[0]["expect"]
+        answers = [t for t in expanded["turns"] if t.get("when") == "ambiguous_far_weekday" and "act" in t]
+        assert len(answers) == (1 if today_wd < 2 else 0)
+        if answers:
+            answer = answers[0]
+            chips = [{"date": "2026-10-31"}, {"date": "2026-11-07"}]
+            assert check("plan.date_chips_count", 2, {"plan": {"date_chips": chips}})
+            assert not check("plan.date_chips_count", 2, {"plan": {"date_chips": chips[:1]}})
+            assert resolve_refs(answer["act"]["chip_id"], today=today) == "date:" + (today + timedelta(days=5)).isoformat()
+            assert resolve_date(answer["expect"]["plan.date"], today) == (today + timedelta(days=5)).isoformat()

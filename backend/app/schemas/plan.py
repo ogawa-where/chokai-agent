@@ -109,6 +109,7 @@ class DayShape(BaseModel):
 
 
 class PlanState(BaseModel):
+    pending_date_choices: list[Date] = Field(default_factory=list)
     day: DayShape = Field(default_factory=DayShape)
     intake: bool = False
     version: int = 1
