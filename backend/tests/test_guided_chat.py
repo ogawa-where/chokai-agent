@@ -153,6 +153,8 @@ def test_english_children_with_unknown_llm_age_preserve_known_age(llm_age):
 
 @pytest.mark.asyncio
 async def test_undo_does_not_repeat_questions(monkeypatch):
+    from app.core.settings import get_settings
+    monkeypatch.setattr(get_settings(), "intake_questions", False)
     from app.usecases import conversations
     repos = MemoryRepos()
     user = await repos.create_user('owner', 'Owner', 'ja')
@@ -199,3 +201,40 @@ def test_restored_plan_preserves_asked_without_asking(kind):
     assert st == before
     if kind == 'undo':
         assert restored.plan_state == before
+
+
+@pytest.mark.asyncio
+async def test_intake_undo_only_after_plans_and_does_not_repeat_questions(monkeypatch):
+    from app.core.settings import Settings
+    from app.usecases import conversations
+    from app.usecases.planning.preferences import ActionError
+
+    async def build(st, action=None, **kw):
+        return plan(st, NOW, fair(DAY), action)
+
+    monkeypatch.setattr(conversations, 'build_plan', build)
+    repos = MemoryRepos()
+    user = await repos.create_user('intake-owner', 'Owner', 'ja')
+    conv = await repos.create_conversation(user.id, 'Trip')
+    settings = Settings(intake_questions=True)
+
+    async def act(action):
+        result = await conversations.apply_plan_action(repos, user, conv.id, action, now=NOW, settings=settings)
+        return result.payload
+
+    p = await act(PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()))
+    assert p.status == 'need_time' and p.question is None and not p.can_undo
+    with pytest.raises(ActionError):
+        await act(PlanAction(kind='undo'))
+    p = await act(PlanAction(kind='skip_question', key='start_time'))
+    assert p.status == 'need_question' and p.question.key == 'party' and not p.slots
+    while p.status == 'need_question':
+        assert not p.can_undo
+        p = await act(p.question.options[0].action)
+    assert p.status == 'ok' and p.question is None and not p.can_undo
+    first = p.plan_state.model_copy(deep=True)
+    p = await act(PlanAction(kind='chip', chip_id='more:water'))
+    assert p.status == 'ok' and p.question is None and p.can_undo
+    undone = await act(PlanAction(kind='undo'))
+    assert undone.status == 'ok' and undone.question is None and not undone.can_undo
+    assert undone.plan_state == first

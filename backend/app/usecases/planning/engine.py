@@ -92,6 +92,8 @@ def _needs_time(state: PlanState, now: datetime) -> bool:
     if d is None or state.prompted_time or c.start_time.status not in ("default", "unknown"):
         return False
     today = now.date()
+    if state.intake:
+        return True
     if d == today:
         return now.hour * 60 + now.minute < DAY_START
     return d == today + timedelta(days=1)
@@ -154,7 +156,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if action is not None and action.kind != "undo":
         cur_area = None
         # 時刻のチップは need_time の問いへの答え（表示中のプランは無いので、比べない）
-        if not _needs_date(state, today) and not _day_over(state, now, data) and not _is_time_chip(action):
+        if not _needs_date(state, today) and not _day_over(state, now, data) and not _is_time_chip(action) and (not state.intake or state.weather_sig is not None):
             # 固定・「ほかの地域で」・変化の1行は、操作の前のプランの枠・地域を見る
             prev = state.model_copy(deep=True)
             apply_weakest_member(prev)  # 前の応答と同じ条件で組む（前の応答で推定した体力）
@@ -166,6 +168,10 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         result = handler(state, action, today=today, data=data, current_area=cur_area,
                          current_slots=cur_slots, lang=lang)
     st = result.state
+    if (st.intake and action and action.kind == "set_conditions" and action.items
+            and [(i.key, i.value) for i in action.items] == [("party_size", 3)]
+            and "party" in state.asked and "party_children" not in st.asked):
+        st.asked.append("party_children")
     apply_weakest_member(st, state)
     if (action is not None and action.kind == "set_condition" and action.key == "interest"
             and "interest" in state.asked and result.change_note is None):
@@ -180,9 +186,12 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     elif choice and choice.kind == "choose" and choice.target in data.tag_labels:
         warm = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
 
+    if st.intake:
+        from app.usecases.planning.intake import utterance
+
     if _needs_date(st, today):
         past = st.conditions.visit_date.value is not None
-        return PlanPayload(
+        payload = PlanPayload(
             status="need_date", plan_state=st,
             assumptions=render.assumptions(st, today, data, lang),
             date_chips=render.date_chips(today, from_tomorrow=_today_over(now, data), lang=lang),
@@ -190,14 +199,27 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             change_note=result.change_note,
         )
 
-    if _needs_time(st, now):
+        if st.intake:
+            st.asked = list(dict.fromkeys([*st.asked, "visit_date"]))
+            payload.assumptions = []
+            utterance(payload, state, now, weather, data, lang, action)
+        return payload
+
+    if _needs_time(st, now) and not (st.intake and _day_over(st, now, data)):
         st.prompted_time = True  # 会話で1回だけ聞く（state は snapshot と一緒に保存される）
         day = st.conditions.visit_date.value
-        return PlanPayload(
+        payload = PlanPayload(
             status="need_time", date=day, weekday_ja=weekday_ja(day), plan_state=st,
             assumptions=render.assumptions(st, today, data, lang), time_chips=render.time_chips(day == today, lang),
             notes=[warm + t("note.ask_time", lang)], change_note=result.change_note,
+            sunset=render.hm(PlanContext.build(data, st, now, weather).sun.sunset),
         )
+
+        if st.intake:
+            st.asked = list(dict.fromkeys([*st.asked, "start_time"]))
+            payload.assumptions = []
+            utterance(payload, state, now, weather, data, lang, action)
+        return payload
 
     if _day_over(st, now, data):
         day = st.conditions.visit_date.value
@@ -209,6 +231,16 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             notes=[t("note.day_over_today" if is_today else "note.day_over_late", lang)],
             change_note=result.change_note,
         )
+
+    if st.intake:
+        ctx = PlanContext.build(data, st, now, weather)
+        # No assembly before intake: counts cover all activities.
+        q = render.intake_question(st, ctx, lang)
+        if q:
+            payload = PlanPayload(status="need_question", date=ctx.day, weekday_ja=weekday_ja(ctx.day),
+                                  plan_state=st, question=q)
+            utterance(payload, state, now, weather, data, lang, action)
+            return payload
 
     focus_notes = []
     if st.focus:
@@ -255,7 +287,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
         chips=render.chips(res, ctx, result.extra_chips, lang), change_note=note, notes=[*focus_notes, *render.notes(res, ctx, lang)],
         decisions=render.decisions(res, ctx, st, weather_sum, excluded, slots, lang),
-        question=(None if action is not None and action.kind in ("undo", "restore")
+        question=(None if st.intake or (action is not None and action.kind in ("undo", "restore"))
                   else render.question(st, res, ctx, lang)), plan_state=st,
     )
 

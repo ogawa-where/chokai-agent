@@ -97,6 +97,7 @@ class HistoryEntry(BaseModel):
 
 
 class PlanState(BaseModel):
+    intake: bool = False
     version: int = 1
     conditions: Conditions = Field(default_factory=Conditions)
     interests: dict[InterestTag, Interest] = Field(default_factory=dict)
@@ -131,7 +132,7 @@ class ConditionItem(BaseModel):
 
 
 class PlanAction(BaseModel):
-    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "set_conditions", "recompute", "restore", "undo"] = Field(
+    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "set_conditions", "recompute", "restore", "undo", "skip_question"] = Field(
         description="restore は外した体験（activity_id）を候補に戻す。undo は会話の1つ前のプランに戻す（§4.3）"
     )
     chip_id: str | None = Field(default=None, max_length=200)
@@ -147,6 +148,8 @@ class PlanAction(BaseModel):
     def require_condition_items(self):
         if self.kind == "set_conditions" and self.items is None:
             raise ValueError("set_conditions requires items")
+        if self.kind == "skip_question" and self.key not in {"start_time", "party", "youngest", "has_car", "effort", "interest"}:
+            raise ValueError("invalid skip_question key")
         return self
 
     @field_validator("value", mode="before")
@@ -159,13 +162,15 @@ class PlanAction(BaseModel):
 
     def storage_fields(self) -> dict:
         """操作に必要な欄だけを保存する。"""
-        fields = {"chip": {"chip_id"}, "remove": {"activity_id", "reason"},
+        fields = {"skip_question": {"key"}, "chip": {"chip_id"}, "remove": {"activity_id", "reason"},
                   "pin": {"activity_id", "slot"}, "unpin": {"slot"},
                   "set_condition": {"key", "value"}, "set_conditions": {"items"}, "restore": {"activity_id"}}
         return self.model_dump(mode="json", include={"kind"} | fields.get(self.kind, set()), exclude_none=True)
 
 
 class QuestionOption(BaseModel):
+    answer: str | None = None
+    skip: bool = False
     label: str
     action: PlanAction
     activity_id: str | None = None
@@ -351,8 +356,8 @@ class Decision(BaseModel):
 
 
 class PlanPayload(BaseModel):
-    status: Literal["ok", "need_date", "need_time", "need_experience", "day_over"] = Field(
-        description="need_experience は体験の候補を選ぶ（question）。day_over は今日の行程の時間が過ぎた（date_chips は明日から）。need_time は出発時刻を聞く（time_chips）"
+    status: Literal["ok", "need_date", "need_time", "need_experience", "need_question", "day_over"] = Field(
+        description="need_question はプランの前に条件を1つ聞く（question）。need_experience は体験の候補を選ぶ（question）。day_over は今日の行程の時間が過ぎた（date_chips は明日から）。need_time は出発時刻を聞く（time_chips）"
     )
     date: Date | None = None
     weekday_ja: str | None = None
@@ -365,6 +370,7 @@ class PlanPayload(BaseModel):
     mode: Literal["fair", "rain"] = "fair"
     chips: list[Chip] = Field(default_factory=list)
     date_chips: list[DateChip] = Field(default_factory=list)
+    sunset: str | None = None
     time_chips: list[TimeChip] = Field(default_factory=list)
     change_note: str | None = None
     decisions: list[Decision] = Field(default_factory=list)

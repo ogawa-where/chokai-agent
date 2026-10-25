@@ -1,0 +1,266 @@
+"""First-plan intake, localized utterances, persistence and logical undo."""
+import asyncio
+import re
+from datetime import date, datetime
+
+import pytest
+from pydantic import ValidationError
+from app.core.settings import Settings
+from app.crud.activity_store import get_planning_data
+from app.crud.repos_memory import MemoryRepos
+from app.schemas.plan import PlanState, PlanAction, Interest
+from app.usecases import accounts, conversations
+from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, plan_answer_text, pending_question_text
+from app.usecases.planning.engine import plan
+from app.usecases.planning.dates import JST
+from planning_fakes import fair, rain, state
+
+NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
+DAY = date(2026, 10, 26)
+D = get_planning_data()
+JA = re.compile(r'[ぁ-ヺ一-龯]')
+
+
+def call(st, action=None, lang='ja', weather=None):
+    return plan(st, NOW, weather or fair(DAY), action, data=D, lang=lang)
+
+
+def intake(day=DAY, **kwargs):
+    st = state(day, **kwargs)
+    st.intake = True
+    return st
+
+
+def test_order_and_skips():
+    p = call(intake(None))
+    assert p.status == 'need_date' and not p.can_undo
+    p = call(p.plan_state, PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()))
+    assert p.status == 'need_time' and re.fullmatch(r'\d\d:\d\d', p.sunset)
+    p = call(p.plan_state, PlanAction(kind='skip_question', key='start_time'))
+    for key, index in [('party', 1), ('has_car', 0), ('effort', -1), ('interest', -1)]:
+        assert p.status == 'need_question' and p.question.key == key
+        assert not p.slots and not p.assumptions and not p.notes and not p.chips
+        p = call(p.plan_state, p.question.options[index].action)
+    assert p.status == 'ok' and p.question is None
+
+
+def test_already_given_and_experience_skip_interest():
+    st = intake(party_size=2, has_car=True, start_time=600)
+    st.interests['water'] = Interest(mean=2, n=1)
+    p = call(st)
+    assert p.question.key == 'effort'
+    p = call(p.plan_state, p.question.options[-1].action)
+    assert p.status == 'ok'
+    st.interests = {}
+    st.asked = ['experience']
+    p = call(st)
+    assert call(p.plan_state, p.question.options[-1].action).status == 'ok'
+
+
+def test_children_then_youngest_weakest_member():
+    st = intake(start_time=600)
+    p = call(st)
+    p = call(p.plan_state, p.question.options[3].action)
+    assert p.question.key == 'youngest'
+    p = call(p.plan_state, p.question.options[0].action)
+    assert p.question.key == 'has_car'
+    p = call(p.plan_state, p.question.options[0].action)
+    assert p.question.key == 'interest'  # inferred easy is never asked
+
+
+def test_skip_action_changes_only_tracking():
+    st = intake()
+    p = call(st, PlanAction(kind='skip_question', key='start_time'))
+    assert p.plan_state.conditions == st.conditions
+    assert p.plan_state.prompted_time and 'start_time' in p.plan_state.asked
+    assert p.change_note is None
+    assert PlanAction(kind='skip_question', key='effort').storage_fields() == {'kind':'skip_question','key':'effort'}
+    with pytest.raises(ValidationError):
+        PlanAction(kind='skip_question', key='bad')
+
+
+def test_legacy_unchanged_and_intake_has_no_ok_question():
+    p = call(state(DAY, start_time=600))
+    assert p.status == 'ok' and p.question.key == 'party'
+    st = intake(start_time=600)
+    st.asked = ['party', 'has_car', 'effort', 'interest']
+    assert call(st).question is None
+
+
+@pytest.mark.parametrize('lang', ['ja','en'])
+def test_answers_and_forecast_ack(lang):
+    p = call(intake(None), PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang, rain(DAY))
+    text = plan_answer_text(p, lang=lang)
+    assert ('10月26日（月）' if lang == 'ja' else 'Mon, Oct 26') in text
+    assert ('降水確率80%' if lang == 'ja' else '80%') in text
+    assert ('何時ごろ出発して' if lang == 'ja' else 'What time would') in text
+    assert not any(x in text for x in ('にしました', '変わりませんでした'))
+    assert pending_question_text(p, lang) == text
+    p = call(p.plan_state, PlanAction(kind='skip_question', key='start_time'), lang)
+    for key, index in [('party', 3), ('youngest', 1), ('has_car', 0), ('effort', -1), ('interest', -1)]:
+        assert p.question.key == key
+        assert all(o.answer for o in p.question.options)
+        if lang == 'en':
+            assert not JA.search(p.question.text)
+            assert all(not JA.search(o.answer) for o in p.question.options)
+        p = call(p.plan_state, p.question.options[index].action, lang)
+    assert p.status == 'ok' and not p.question
+
+
+def test_future_time_and_today_day_over():
+    assert call(intake(date(2026, 11, 20))).status == 'need_time'
+    st = intake(NOW.date())
+    late = NOW.replace(hour=20)
+    assert plan(st, late, None, data=D).status == 'day_over'
+
+
+def test_chat_typed_conditions_and_first_reply():
+    async def run():
+        shown = call(intake(start_time=600))
+        turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='大人2人で車で滝を見たい', now=NOW, weather=fair(DAY))
+        p = await run_plan_day(PlanDayArgs(), turn)
+        assert p.question.key == 'effort'
+        assert '大人2人' in p.question.text
+        assert p.change_note is None
+    asyncio.run(run())
+
+
+def test_events_and_undo_past_questions(monkeypatch):
+    async def build(st, action=None, **kwargs):
+        return call(st, action)
+    monkeypatch.setattr(conversations, 'build_plan', build)
+    async def run():
+        repos = MemoryRepos()
+        user, _ = await accounts.register(repos, 'intake', 'ja', NOW)
+        conv = await repos.create_conversation(user.id, 'test')
+        p = call(intake(None))
+        await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        assert not p.can_undo
+        for action in [PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), PlanAction(kind='skip_question', key='start_time')]:
+            result = await conversations.apply_plan_action(repos, user, conv.id, action, NOW, answer='答え')
+            p = result.payload
+            assert not p.can_undo
+        while p.status != 'ok':
+            option = p.question.options[-1] if p.question.key in ('effort','interest') else p.question.options[1 if p.question.key == 'party' else 0]
+            result = await conversations.apply_plan_action(repos, user, conv.id, option.action, NOW, answer=option.answer)
+            p = result.payload
+        assert not p.can_undo and result.reply_message
+        first_id = result.snapshot.id
+        assert await conversations.previous_state(repos, conv.id) is None
+        # A question row between two complete plans must never become an undo target.
+        q = call(intake(None))
+        await conversations._save_snapshot(repos, user.id, conv.id, q, 'chat', None, None)
+        p2 = call(p.plan_state)
+        await conversations._save_snapshot(repos, user.id, conv.id, p2, 'chat', None, None)
+        assert p2.can_undo
+        assert (await conversations.previous_state(repos, conv.id))[1] == first_id
+        result = await conversations.apply_plan_action(repos, user, conv.id, PlanAction(kind='undo'), NOW)
+        assert result.payload.status == 'ok' and not result.payload.can_undo
+        events = [(e.kind, e.data) for e in repos._events]
+        asked = [d['key'] for k,d in events if k == 'question_asked']
+        assert len(asked) == len(set(asked)) and 'party' in asked
+        assert any(k == 'question_answered' and d['via'] == 'skip' for k,d in events)
+        assert any(k == 'question_answered' and d['via'] == 'tap' for k,d in events)
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_focus_duration_once_and_experience_answers(lang):
+    from app.usecases.planning.experience import decide
+    from app.usecases.planning.preferences import apply_action
+    st = intake(None)
+    st.interests = {'water': Interest(mean=2, n=1)}
+    q = decide(st, NOW, None, D, lang, area=None, place_label=None).question
+    assert all(o.answer for o in q.options)
+    if lang == 'en':
+        assert all(not JA.search(o.answer) for o in q.options)
+    aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
+    p = call(st, PlanAction(kind='set_condition', key='focus', value=aid), lang)
+    assert ('元滝伏流水' if lang == 'ja' else 'That experience') in p.notes[0]
+    p = call(p.plan_state, PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang)
+    assert ('予報' if lang == 'ja' else 'forecast') in p.notes[0]
+    assert 'focus_duration' not in p.plan_state.asked
+    p = call(p.plan_state, PlanAction(kind='set_conditions', items=[{'key':'start_time','value':540}, {'key':'end_time','value':1008}]), lang)
+    assert ('1時間' if lang == 'ja' else '1 h') in p.question.text
+    assert 'focus_duration' in p.plan_state.asked
+    p = call(p.plan_state, p.question.options[1].action, lang)
+    assert ('1時間' if lang == 'ja' else '1 h') not in p.question.text
+
+
+def test_production_flag_and_legacy_conversation():
+    async def run():
+        for enabled in (False, True):
+            turn = PlanTurn(user_text='明日、滝を見たい', now=NOW, weather=fair(DAY), intake_questions=enabled)
+            p = await run_plan_day(PlanDayArgs(), turn, Settings(intake_questions=enabled))
+            assert p.plan_state.intake is enabled
+        shown = call(state(DAY, start_time=600))
+        turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='車で行きます', now=NOW,
+                        weather=fair(DAY), intake_questions=True)
+        assert not (await run_plan_day(PlanDayArgs(), turn)).plan_state.intake
+    asyncio.run(run())
+
+
+def test_typed_reply_skips_question_and_persists_question_message():
+    async def run():
+        repos = MemoryRepos()
+        user = await repos.create_user('typed', 'User', 'ja')
+        conv = await repos.create_conversation(user.id, 'Trip')
+        shown = call(intake(start_time=600))
+        await conversations._save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
+        prep = await conversations.prepare_turn(repos, user, conv.id, '車で行きます', NOW)
+        assert prep.question_message == shown.question.text
+        turn = PlanTurn(plan_state=prep.plan_state, plan_payload=prep.plan_payload,
+                        user_text='車で行きます', now=NOW, weather=fair(DAY))
+        p = await run_plan_day(PlanDayArgs(), turn)
+        assert p.question.key == 'effort' and p.plan_state.conditions.party_size.status == 'default'
+        await conversations._save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        assert any(e.kind == 'question_answered' and e.data == {'key':'party','via':'text'} for e in repos._events)
+        rows = await repos.list_messages(conv.id)
+        assert rows[-2].meta['kind'] == 'plan_question'
+        assert rows[-1].role == 'user'
+    asyncio.run(run())
+
+
+def test_undo_of_undo_ignores_interleaved_questions():
+    from types import SimpleNamespace
+    def row(id, status='ok', trigger='chat', undo_of=None):
+        return SimpleNamespace(id=id, payload={'status':status}, trigger=trigger, undo_of=undo_of)
+    rows = [row(1,'need_date'), row(2), row(3,'need_time'), row(4), row(5), row(6,trigger='undo',undo_of=5)]
+    assert conversations._previous_index(rows, 5) == 1
+    rows.append(row(7, trigger='undo', undo_of=6))
+    assert conversations._previous_index(rows, 6) is None
+
+
+def test_unanswered_question_advances_even_for_question_wording():
+    async def run():
+        shown = call(intake(start_time=600))
+        turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='どれでもよいですか？',
+                        now=NOW, weather=fair(DAY))
+        p = await run_plan_day(PlanDayArgs(), turn)
+        assert p.question.key == 'has_car'
+        assert p.plan_state.conditions.party_size.status == 'default'
+        assert not p.notes
+    asyncio.run(run())
+
+
+def test_typed_adult_party_does_not_ask_child_age():
+    async def run():
+        shown = call(intake(start_time=600))
+        turn = PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text='大人2人です',
+                        now=NOW, weather=fair(DAY))
+        p = await run_plan_day(PlanDayArgs(party_size={'value':2,'evidence':'大人2人'}), turn)
+        assert p.question.key == 'has_car'
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('enabled', [False, True])
+@pytest.mark.parametrize('first_ok', [False, True])
+def test_change_note_suppression_only_for_first_intake_plan(enabled, first_ok):
+    st = state(DAY, start_time=600)
+    st.intake = enabled
+    st.asked = ['party', 'has_car', 'effort', 'interest']
+    p = call(st)
+    assert p.status == 'ok'
+    p.change_note = '出発を9:00にしました'
+    text = plan_answer_text(p, first_ok=first_ok)
+    assert (p.change_note in text) is not (enabled and first_ok)

@@ -1,0 +1,113 @@
+"""Pure, localized intake utterances and natural option answers."""
+from app.usecases.i18n import t, weather_text
+from app.usecases.planning.dates import weekday_ja
+
+KEYS = {"visit_date", "start_time", "party", "youngest", "has_car", "effort", "interest"}
+
+
+def fill_answers(q, lang):
+    for i, o in enumerate(q.options):
+        a = o.action
+        if q.key == "party":
+            o.answer = t("answer.party_" + ("solo", "two", "group", "children")[i], lang)
+        elif q.key == "youngest":
+            # English labels are age ranges, suitable after "is".
+            o.answer = t("answer.youngest", lang, label=youngest_label(a.value, lang))
+        elif q.key == "has_car":
+            o.answer = t("answer.car_yes" if a.value else "answer.car_no", lang)
+        elif q.key == "effort":
+            o.answer = t(f"answer.effort_{a.value}", lang)
+        elif q.key == "interest":
+            o.answer = t("answer.interest", lang, tag=o.label)
+
+
+def youngest_label(value, lang):
+    label = t(f"youngest.{value}", lang)
+    if lang == "en":
+        label = label.replace("Preschool children", "preschool age").replace("Grades", "in grades").replace("Children", "aged")
+    return label
+
+
+def date_label(d, lang):
+    if lang == "en":
+        return f"{('Mon','Tue','Wed','Thu','Fri','Sat','Sun')[d.weekday()]}, {('Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec')[d.month-1]} {d.day}"
+    return f"{d.month}月{d.day}日（{weekday_ja(d)}）"
+
+
+def clock(n, lang):
+    if lang == "en":
+        return f"{n//60}:{n%60:02d}"
+    return f"{n//60}時" + ("半" if n%60 == 30 else f"{n%60}分" if n%60 else "")
+
+
+def utterance(p, before, now, weather, data, lang="ja", action=None):
+    """Compose a single question; never include a change note. Mutate only result state."""
+    from app.usecases.planning import render
+    from app.usecases.planning.context import PlanContext
+    st, c, old = p.plan_state, p.plan_state.conditions, before.conditions
+    index = len(KEYS.intersection(before.asked)) % 3
+    values = []
+    date_changed = c.visit_date != old.visit_date and c.visit_date.value is not None
+    if date_changed:
+        values.append(date_label(c.visit_date.value, lang))
+    for key in ("start_time", "end_time"):
+        v, prev = getattr(c, key), getattr(old, key)
+        if v != prev and v.value is not None:
+            value = clock(v.value, lang)
+            if key == "end_time" and c.visit_date.value:
+                ctx = PlanContext.build(data, st, now, weather)
+                if v.value == ctx.sun.sunset:
+                    value = "sunset" if lang == "en" else "日の入りごろ"
+            values.append(("until " if key == "end_time" else "from ") + value if lang == "en" else value + ("まで" if key == "end_time" else "から"))
+    if c.party_size != old.party_size:
+        values.append((("Just you" if c.party_size.value == 1 else f"{c.party_size.value} adults") if lang == "en" else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")) if c.youngest.value == "none" else ("with children" if lang == "en" else "子どもと一緒"))
+    if c.youngest != old.youngest and c.youngest.value != "none":
+        values.append(t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang)).removesuffix("です"))
+    if c.has_car != old.has_car:
+        values.append(("by car" if c.has_car.value else "without a car") if lang == "en" else ("車で" if c.has_car.value else "車なし"))
+    if c.effort != old.effort and c.effort.status == "confirmed":
+        values.append(t(f"effort.{c.effort.value}", lang))
+    for tag, interest in st.interests.items():
+        if interest != before.interests.get(tag):
+            values.append(render.tag_label(data, tag, lang))
+    if values and lang == "en":
+        values[0] = values[0][:1].upper() + values[0][1:]
+    ack = t(f"intake.ack{index}", lang, value=(", " if lang == "en" else "、").join(values)) if values else ""
+    if len(values) == 1 and c.has_car != old.has_car:
+        ack = t(f"intake.car_{'yes' if c.has_car.value else 'no'}{index}", lang)
+    if action and action.kind == "skip_question":
+        ack = t(f"intake.skip{index}", lang)
+    choice = next((h for h in reversed(st.history) if h.kind == "choose"), None)
+    if choice and choice.seq > max((h.seq for h in before.history), default=0):
+        if choice.target == "omakase":
+            ack = t("note.omakase", lang)
+        elif choice.target in data.activities:
+            ack = t("note.choice", lang, what=data.activities[choice.target].title if lang != "en" else "That experience")
+        elif choice.target in data.tag_labels:
+            ack = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
+    if not ack and KEYS.intersection(before.asked):
+        ack = t(f"intake.skip{index}", lang)
+    touch = ""
+    if date_changed and weather and weather.forecast_ok:
+        fc = next((f for fs in weather.forecasts.values() for f in fs if f.date == c.visit_date.value), None)
+        if fc:
+            text = weather_text(fc.weather_text, lang)
+            # Unknown translations must never leak Japanese into English.
+            import re
+            if lang != "en" or not re.search(r'[ぁ-ヺ一-龯]', text):
+                pop = t("intake.pop", lang, pop=fc.pop) if fc.pop is not None and ("雨" in fc.weather_text or "Rain" in text or "rain" in text) else ""
+                touch = t("intake.forecast", lang, weather=text, pop=pop)
+    if not touch and st.focus in data.activities and "focus_duration" not in st.asked:
+        act = data.activities[st.focus]
+        duration = render.duration_label(act, lang)
+        if (act.dmin or act.dmax) and duration and p.status != "need_date":
+            touch = t("intake.duration", lang, title=act.title if lang != "en" else "This experience", duration=duration.removeprefix("about ").removeprefix("約"))
+            st.asked.append("focus_duration")
+    key = p.question.key if p.question else "start_time" if p.status == "need_time" else "visit_date"
+    question = t("intake.time" if key == "start_time" else "note.need_date" if key == "visit_date" else "intake.effort" if key == "effort" else f"question.{key}", lang)
+    text = (" " if lang == "en" else "").join(x for x in (ack, touch, question) if x)
+    if p.question:
+        p.question.text = text
+    else:
+        p.notes = [text]
+    p.change_note = None

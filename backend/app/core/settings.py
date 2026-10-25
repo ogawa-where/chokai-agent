@@ -24,6 +24,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
+    intake_questions: bool = True
     experience_options: bool = Field(default=True, description="体験を選ぶ段（計画30）。研究の比較で切れる")
 
     # --- パス ---

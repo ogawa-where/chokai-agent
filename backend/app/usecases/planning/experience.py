@@ -72,14 +72,14 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     if liked and not season and (len(matching) == 1 or len({c[2] for c in matching}) == 1):
         result.kind = 'clear'
         return result
-    omakase = QuestionOption(label=t('option.omakase', lang), action=PlanAction(kind='chip', chip_id='omakase'))
+    omakase = QuestionOption(answer=t('answer.omakase', lang), label=t('option.omakase', lang), action=PlanAction(kind='chip', chip_id='omakase'))
     place = place_label or t('experience.place', lang)
     if not liked and area is None:
         tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:6]
         result.kind = 'ask'
         result.option_ids = tags
         result.question = Question(kind='interest', key='interest', text=t('experience.ask', lang, place=place),
-            options=[*[QuestionOption(label=render.tag_label(data, tag, lang),
+            options=[*[QuestionOption(answer=t('answer.interest', lang, tag=render.tag_label(data, tag, lang)), label=render.tag_label(data, tag, lang),
                       action=PlanAction(kind='set_condition', key='interest', value=tag)) for tag in tags], omakase])
         return result
     picks = []
@@ -116,7 +116,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         liked_tag = next((tag for tag in (act.primary_tag, act.secondary_tag) if tag in liked), None)
         detail = ((f"For {render.tag_label(data, liked_tag, lang)} lovers" if lang == "en" else f"{render.tag_label(data, liked_tag, lang)}がお好きな方に")
                   if liked_tag else _card_line(reason.clauses[0] if reason.clauses else t("reason.duration", lang, duration=render.duration_label(act, lang))))
-        options.append(QuestionOption(label=act.title, action=PlanAction(kind='set_condition', key='focus', value=act.id),
+        options.append(QuestionOption(answer=t("answer.experience", lang, title=act.title if lang != "en" else "This experience"), label=act.title, action=PlanAction(kind='set_condition', key='focus', value=act.id),
             activity_id=act.id, detail=detail,
             area=area_name(data, act_area, lang), duration=render.duration_label(act, lang)))
     result.kind = 'options'

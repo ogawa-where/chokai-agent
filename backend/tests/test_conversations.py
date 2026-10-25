@@ -735,8 +735,10 @@ def _texts(events) -> str:
     return out
 
 
-def test_chat_plan_text_follows_user_lang_but_llm_answer_follows_the_utterance(client, repos, real_chat):
+def test_chat_plan_text_follows_user_lang_but_llm_answer_follows_the_utterance(client, repos, real_chat, monkeypatch):
     """Review Focus 1：en の利用者が日本語で話すと、プランと説明文は英語、LLM の答え（と指示）は日本語。"""
+    from app.core.settings import get_settings
+    monkeypatch.setattr(get_settings(), "intake_questions", False)
     _register_en(client)
     # 1ターン目：プランのターン（説明文はコードが書く＝users.lang）
     llm = ScriptedChatModel(script=[PLAN_STEP, {"content": "カードの注意をご確認ください。"}])
@@ -855,7 +857,9 @@ async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
 
     user = await _user(repos)
     conv = await repos.create_conversation(user.id, "条件のテスト")
-    await conversations.apply_plan_action(repos, user, conv.id, None, T0)
+    from app.core.settings import Settings
+    await conversations.apply_plan_action(repos, user, conv.id, None, T0,
+                                         settings=Settings(intake_questions=False))
     before = await repos.list_snapshots(conv.id)
     repos._events.clear()
     build = conversations.build_plan

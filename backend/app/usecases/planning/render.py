@@ -871,7 +871,7 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     return out
 
 
-def question(state: PlanState, res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Question | None:
+def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lang: str = "ja") -> Question | None:
     """Ask one useful, previously unasked condition; persist its key in this conversation."""
     c = state.conditions
     mountain = state.interests.get("mountain")
@@ -889,24 +889,38 @@ def question(state: PlanState, res: AssembleResult, ctx: PlanContext, lang: str 
     candidates = [
         ("party", c.party_size.status == "default" and c.youngest.status == "default", party_options),
         ("youngest", c.youngest.status == "inferred" or (
-            c.youngest.status == "default" and c.party_size.status == "confirmed" and "party" in state.asked),
+            c.youngest.status == "default" and c.party_size.status == "confirmed" and "party" in state.asked
+            and (not state.intake or "party_children" in state.asked)),
          [(v, t(f"youngest.{v}", lang)) for v in ("preschool", "elementary_low", "elementary_high", "junior_high_plus")]),
         ("has_car", c.has_car.status == "default",
          [(True, t("question.car_yes", lang)), (False, t("question.car_no", lang))]),
-        ("effort", c.effort.status == "default" and mountain is not None and mountain.mean > 0 and not mountain.avoid,
+        ("effort", c.effort.status == "default" and (state.intake or (mountain is not None and mountain.mean > 0 and not mountain.avoid)),
          [(v, t(f"effort.{v}", lang)) for v in ("easy", "normal", "hard")]),
     ]
     counts = Counter(tag for a in ctx.data.activities.values()
-                     if res.plan is None or ctx.data.site_of(a).area == res.plan.area
+                     if res is None or res.plan is None or ctx.data.site_of(a).area == res.plan.area
                      for tag in (a.primary_tag, a.secondary_tag) if tag is not None)
     tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:4]
-    candidates.append(("interest", not any(i.n > 0 or i.mean != 0 or i.avoid for i in state.interests.values()),
+    candidates.append(("interest", (not state.intake or "experience" not in state.asked) and not any(i.n > 0 or i.mean != 0 or i.avoid for i in state.interests.values()),
                        [(tag, tag_label(ctx.data, tag, lang)) for tag in tags]))
     for key, needed, options in candidates:
         if needed and key not in state.asked and options:
             state.asked.append(key)
-            return Question(key=key, text=t(f"question.{key}", lang), options=[
+            q = Question(key=key, text=t(f"question.{key}", lang), options=[
                 QuestionOption(label=label, action=(value if isinstance(value, PlanAction)
                     else PlanAction(kind="set_condition", key=key, value=value)))
                 for value, label in options])
+            from app.usecases.planning.intake import fill_answers
+            fill_answers(q, lang)
+            if state.intake and key in ("effort", "interest"):
+                q.options.append(QuestionOption(label=t("intake.skip", lang), answer=t("answer.skip", lang), skip=True,
+                    action=PlanAction(kind="skip_question", key=key)))
+            if state.intake and key == "effort":
+                q.text = t("intake.effort", lang)
+            return q
     return None
+
+
+def intake_question(state: PlanState, ctx: PlanContext, lang: str = "ja") -> Question | None:
+    """Ask before assembly, counting interests over all activities."""
+    return question(state, None, ctx, lang)

@@ -19,7 +19,7 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
-from app.core.settings import Settings
+from app.core.settings import Settings, get_settings
 from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
 from app.schemas.chat import ChatMessage
 from app.schemas.plan import PlanAction, PlanPayload, PlanState
@@ -229,6 +229,7 @@ class _Pending:
     id: int
     trigger: str
     undo_of: int | None
+    payload: dict
 
 
 def _previous_index(rows: Sequence[_HistoryRow], i: int) -> int | None:
@@ -250,10 +251,14 @@ def _previous_index(rows: Sequence[_HistoryRow], i: int) -> int | None:
             if prev is None:
                 return None
             k = prev
+        if getattr(rows[k], "payload", {}).get("status", "ok") != "ok":
+            return same(k - 1) if k > 0 else None
         return k
 
     @cache
     def before(k: int) -> int | None:  # rows[k] の1つ前
+        if rows[k].trigger != UNDO_TRIGGER and getattr(rows[k], "payload", {}).get("status", "ok") != "ok":
+            return same(k - 1) if k > 0 else None
         base = same(k)
         if base is None or base == 0:
             return None
@@ -278,15 +283,15 @@ async def previous_state(repos: Repos, conversation_id: int) -> tuple[dict, int]
     return (row.payload.get("plan_state") or row.state), row.id
 
 
-async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo_of: int | None) -> bool:
+async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo_of: int | None, payload: PlanPayload) -> bool:
     """これから書く行が最新になったとき、元に戻せるか（previous_state と同じ数え方）。"""
     rows: list[_HistoryRow] = list(await repos.list_snapshots(conversation_id))
-    rows.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of))
+    rows.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload={"status": payload.status}))
     return _previous_index(rows, len(rows) - 1) is not None
 
 
 async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
-                         action: PlanAction | None, undo_of: int | None) -> SnapshotRow:
+                         action: PlanAction | None, undo_of: int | None, *, answer_via: str | None = None) -> SnapshotRow:
     """snapshot を先に書き、通ってから嗜好を書く（snapshot が書けなければ嗜好も変えない）。
 
     payload.can_undo は、この行が最新になったときに元に戻せるか（§4.3）。書く前に求めて payload に立てる。
@@ -295,7 +300,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     previous = await repos.latest_snapshot(conversation_id)
     previous_history = ((previous.payload.get("plan_state") or {}).get("history") or []) if previous else []
     previous_seq = max((h["seq"] for h in previous_history), default=0)
-    payload.can_undo = await _can_undo_after(repos, conversation_id, trigger, undo_of)
+    payload.can_undo = payload.status == "ok" and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload)
     payload.snapshot_id = None  # 写した payload の古い id を保存しない（計画3 最終レビュー M1）
     prefs, conv_state = split_state(payload.plan_state)
     snap = await repos.add_snapshot(
@@ -309,6 +314,25 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る（§5.1 C）
     await repos.set_preferences(user_id, prefs)
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
+    def question_key(raw):
+        status = raw.get("status")
+        return ("visit_date" if status == "need_date" else "start_time" if status == "need_time"
+                else (raw.get("question") or {}).get("key") if status == "need_question" else None)
+
+    key = question_key(payload.model_dump(mode="json"))
+    old_key = question_key(previous.payload) if previous else None
+    try:
+        # Each earlier snapshot is durable evidence that its question was logged.
+        rows = await repos.list_snapshots(conversation_id)
+        logged = {question_key(r.payload) for r in rows if r.id != snap.id}
+        if key and key not in logged:
+            await repos.add_event(user_id, conversation_id, "question_asked",
+                                  {"key": key, "index": len(logged - {None})})
+        if old_key and (trigger == "chat" or answer_via or (action and action.kind == "skip_question")):
+            via = "skip" if action and action.kind == "skip_question" else "text" if trigger == "chat" else answer_via
+            await repos.add_event(user_id, conversation_id, "question_answered", {"key": old_key, "via": via})
+    except Exception as e:
+        logger.warning("intake event write failed: %s", e)
     liked = sorted(tag for tag, i in payload.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid)
     for h in payload.plan_state.history:
         if h.seq <= previous_seq or h.kind not in ("experience", "choose"):
@@ -422,13 +446,16 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             j = now.astimezone(JST)
             action = action.model_copy(update={"chip_id": f"time:{j.hour * 60 + j.minute}"})
         # 設計書 2026-10-20 計画11：set_conditions も1回で組み直し、成功後だけ保存する。
-        payload = await build_plan(state or PlanState(), action, now=now.astimezone(JST), settings=settings,
+        state = state or PlanState()
+        if previous_payload is None and (settings or get_settings()).intake_questions:
+            state.intake = True
+        payload = await build_plan(state, action, now=now.astimezone(JST), settings=settings,
                                    lang=lang)
         prev = await repos.latest_snapshot(conv.id)
         if prev is not None and prev.payload.get("status") == "need_experience":
             from app.usecases.plan_day import carry_period
             carry_period(PlanPayload.model_validate(prev.payload), payload, lang)
-        snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None)
+        snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="tap" if answer else None)
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
     question_message = await persist_pending_question(repos, conv.id, previous_payload, lang) if answer and previous_payload else None

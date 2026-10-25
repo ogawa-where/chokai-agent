@@ -233,7 +233,7 @@ def test_previous_state_skips_undo_rows(repos):
     """previous_state は (state, snapshot_id)。undo の行は undo_of の1つ前と同じものとして数える。"""
     async def go():
         conv = await repos.create_conversation(1, "t")
-        p = PlanPayload(status="need_date", plan_state=state(DAY))
+        p = PlanPayload(status="ok", plan_state=state(DAY))
         d = p.model_dump(mode="json")
         a = await repos.add_snapshot(conv.id, d, {"tag": "a"}, None, "chat", None)
         assert await conversations.previous_state(repos, conv.id) is None
@@ -481,3 +481,15 @@ def test_written_payloads_carry_their_snapshot_id(client, repos, chat_plan):
     conv_id = chat_plan
     body = _ok(client, conv_id, WATER)
     assert body["plan"]["snapshot_id"] == body["snapshot_id"]
+
+
+def test_previous_state_skips_need_date_between_ok_rows(repos):
+    async def go():
+        conv = await repos.create_conversation(1, "t")
+        ok = PlanPayload(status="ok", plan_state=state(DAY)).model_dump(mode="json")
+        pending = PlanPayload(status="need_date", plan_state=state(None)).model_dump(mode="json")
+        first = await repos.add_snapshot(conv.id, ok, {"tag": "first"}, None, "chat", None)
+        await repos.add_snapshot(conv.id, pending, {"tag": "question"}, None, "chat", None)
+        await repos.add_snapshot(conv.id, ok, {"tag": "second"}, None, "plan", None)
+        assert await conversations.previous_state(repos, conv.id) == (ok["plan_state"], first.id)
+    run(go())
