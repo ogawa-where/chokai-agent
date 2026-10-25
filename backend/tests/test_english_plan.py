@@ -32,37 +32,37 @@ OCT18 = Date(2026, 10, 18)
 JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5 で入らない
 
-# 計画15の理由・追加フィールドを含む日本語payloadのsha256先頭16字。旧値はtask-1-report.md。
+# 計画33のタイムライン・移動・昼食を含む日本語payloadのsha256先頭16字。
 GOLDEN_PLAN = {
-    (OCT18, "start_time", "fair"): "cc2224e28510cce0",
-    (OCT18, "start_time", "rain"): "8bd8c835793153c9",
-    (Date(2027, 5, 15), "effort", "fair"): "d2b5b99185097cd3",
-    (Date(2027, 5, 15), "effort", "rain"): "8db8b7311d6c4262",
-    (Date(2027, 7, 24), "effort+car", "fair"): "d86611766b296365",
-    (Date(2027, 7, 24), "effort+car", "rain"): "e8eb7379b779efae",
-    (OCT18, "none", "fair"): "4f51be3dec0537ab",
-    (OCT18, "none", "rain"): "13cbb9c691f2ed8f",
+    (OCT18, "start_time", "fair"): "cecaddca9a2874b3",
+    (OCT18, "start_time", "rain"): "080b9d09c98b2cd9",
+    (Date(2027, 5, 15), "effort", "fair"): "046eee48d2ea784b",
+    (Date(2027, 5, 15), "effort", "rain"): "fb1432f3751b4081",
+    (Date(2027, 7, 24), "effort+car", "fair"): "0be1a94a1e13e695",
+    (Date(2027, 7, 24), "effort+car", "rain"): "9806ba3f1d9bb9a1",
+    (OCT18, "none", "fair"): "ac9384eba0a3eb23",
+    (OCT18, "none", "rain"): "a549a6083e0d0616",
 }
-# Plan 32 Task 2 payloads, before rendering lines/tags/theme.
+# Compatibility projection with value lines/tags/theme reset.
 GOLDEN_PLAN_TASK2 = {
-    (Date(2026, 10, 18), 'start_time', 'fair'): 'df2bc5b9ce0d0656',
-    (Date(2026, 10, 18), 'start_time', 'rain'): 'e27b4de17699c2d0',
-    (Date(2027, 5, 15), 'effort', 'fair'): '31409ca007a97313',
-    (Date(2027, 5, 15), 'effort', 'rain'): 'e9d3a1f1d4bb58cf',
-    (Date(2027, 7, 24), 'effort+car', 'fair'): 'a6cc1826498912ea',
-    (Date(2027, 7, 24), 'effort+car', 'rain'): 'a0e6b8df93f992e2',
-    (Date(2026, 10, 18), 'none', 'fair'): 'c2e13b717231723a',
-    (Date(2026, 10, 18), 'none', 'rain'): '03531395c7323553',
+    (Date(2026, 10, 18), 'start_time', 'fair'): '2c4e157fce1a7e24',
+    (Date(2026, 10, 18), 'start_time', 'rain'): 'fe4f6f332135b483',
+    (Date(2027, 5, 15), 'effort', 'fair'): 'da7fe4613339f1cf',
+    (Date(2027, 5, 15), 'effort', 'rain'): 'f89a6fe23deaefef',
+    (Date(2027, 7, 24), 'effort+car', 'fair'): '3dd6c6e6a0f6dd8e',
+    (Date(2027, 7, 24), 'effort+car', 'rain'): 'c1525df5bf17f135',
+    (Date(2026, 10, 18), 'none', 'fair'): '160a2ec441ce777f',
+    (Date(2026, 10, 18), 'none', 'rain'): '60b1ffd3c30a8989',
 }
 GOLDEN_PLAN_LEGACY = {
-    (OCT18, "start_time", "fair"): "27b22c4ceeea575c",
-    (OCT18, "start_time", "rain"): "6c1b0a45585c1eb5",
-    (Date(2027, 5, 15), "effort", "fair"): "7f186dee073110c0",
-    (Date(2027, 5, 15), "effort", "rain"): "7fcd2ecf2a4f652d",
-    (Date(2027, 7, 24), "effort+car", "fair"): "48b141920cd9bc68",
-    (Date(2027, 7, 24), "effort+car", "rain"): "c2c9f0ed0adc96dd",
-    (OCT18, "none", "fair"): "212a49deb8e1c760",
-    (OCT18, "none", "rain"): "3653d11a97609446",
+    (OCT18, "start_time", "fair"): "428d8a71794fd716",
+    (OCT18, "start_time", "rain"): "9ce30ee444ca49b9",
+    (Date(2027, 5, 15), "effort", "fair"): "e5a657a7ef18fb52",
+    (Date(2027, 5, 15), "effort", "rain"): "38681b8f769e8cf9",
+    (Date(2027, 7, 24), "effort+car", "fair"): "10000128c9ffdf03",
+    (Date(2027, 7, 24), "effort+car", "rain"): "4c8018df4b731d4d",
+    (OCT18, "none", "fair"): "72e3d04d8c5018f6",
+    (OCT18, "none", "rain"): "7d6a44bf92abd4a4",
 }
 _COND = {"start_time": DAY5_STATE, "effort": dict(effort="normal"), "effort+car": dict(effort="hard", has_car=True),
          "none": {}}
@@ -94,12 +94,12 @@ def test_japanese_plan_is_byte_identical(key):
     w = {"fair": fair, "rain": rain}[wname]
     p = plan(state(day, **_COND[cond]), NOW, w(day))
     # decisions（計画12で足した「どう組んだか」の文）は別のテストで見る。ここは既存の項目が不変であることを固定する
-    # Plan 31 adds API fields; preserve the golden for every pre-existing field.
+    # Lock the flexible-day payload while omitting conversation-only fields.
     assert _hash(p.model_dump_json(exclude={
         "decisions": True, "sunset": True, "plan_state": {"intake"},
         "question": {"options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN[key]
-    # Restoring Task 2's empty output fields reproduces the entire prior payload.
+    # Lock the projection with optional value outputs reset.
     old = p.model_copy(deep=True)
     old.theme = None
     for slot in old.slots:
@@ -108,7 +108,7 @@ def test_japanese_plan_is_byte_identical(key):
         "decisions": True, "sunset": True, "plan_state": {"intake"},
         "question": {"options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN_TASK2[key]
-    # Only the new default fields differ; retain the previous byte-level golden too.
+    # Lock the projection that omits optional value fields too.
     assert _hash(p.model_dump_json(exclude={
         "decisions": True, "sunset": True, "theme": True,
         "plan_state": {"intake", "values", "chosen_values"},
@@ -319,7 +319,7 @@ def test_english_assumptions_chips_notes_and_reasons():
             assert all(_no_ja(o.label) for o in a.options), a.key
     assert p.chips and all(_no_ja(c.label) for c in p.chips)
     assert p.notes and all(_no_ja(n) for n in p.notes)
-    assert "No travel time is included" in p.notes[0]
+    assert "Travel times are estimates" in p.notes[0]
     for s in p.slots:
         assert s.reason is None or _no_ja(s.reason.text), s.reason
         assert _no_ja(s.title) or s.activity_id, s.title  # 昼食・自由時間の枠の見出し

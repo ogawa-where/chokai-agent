@@ -4,17 +4,15 @@ gates.py とは別に書いた検査器。gates の関数は使わず、デー�
 違反があればその組を捨てて次点を採る（assemble）。テスト（T2 安全の不変条件）でも使う。
 
 確かめること:
-  - 枠: 長さ0でない枠をちょうど1回ずつ覆う、長さ0の枠に置かない、所要が枠に収まる。枠の境目は ctx.bounds
-    （出発＝9:00・出発時刻・今の遅い方、終了＝17:00・日の入り・終了時刻の早い方。設計書 2026-10-17 §5.2）を
-    そのまま読む（境目の出所を1つにするため、ここで時刻を計算し直さない）
-  - 1枠に2件（D1b）: 午前・午後だけ・2件まで・D1＋D1 か D1＋D2・同じ地域・所要の和が枠に収まり時刻が重ならない
-    （2件目は「枠の開始＋1件目の所要」から）・営業時間はそれぞれの時刻で。1日を通して同じ主タグは2件まで・同じ代表点は1件
+  - 時刻: 重なりなし、移動分の間隔、出発・終了時刻、昼食と長い体験の途中の昼。
+  - 体験は1〜4件、同じ体験・代表点は1回、主タグは2件まで。昼の場所の営業時間も再検査。
   - 今日の計画: 出発（今）より前に始めない・今日の行程が終わっていれば何も置かない
   - 入れてはいけない体験: 外した・苦手・宿泊・休止・期間外・有効期限切れ・火山・警報・雨の日版・体力・
     急な道・L5・1人・年齢・ペット・車椅子・車なし・予約の締切・定員・最少催行・冬期閉鎖・航路・14時入山・休業日
   - 必ず付く注意: 体験の添える規則（月・参加者の条件が合うもの）と、条件で必ず出る注意
 """
 from __future__ import annotations
+from app.usecases.planning import gates
 
 from datetime import date as Date
 from datetime import datetime, timedelta, timezone
@@ -72,7 +70,7 @@ def required_rule_ids(act, ctx) -> set[str]:
 
 
 def _window_ok(act, d: Date) -> bool:
-    """期間の再判定（年度の値があればそれ。無ければ例年で、長い窓の境目14日以内は不可）。"""
+    """期間の再判定（年度の値があればそれ。無ければ例年で、長い窓の境目 TYPICAL_EDGE_DAYS 日以内は不可）。"""
     ws = act.raw.get("open_windows") or []
     full = [w for w in ws if len(w["start"]) == 10 and len(w["end"]) == 10]
     rel = [w for w in full if int(w["start"][:4]) <= d.year <= int(w["end"][:4])]
@@ -93,7 +91,7 @@ def _window_ok(act, d: Date) -> bool:
             if not (s <= d <= e):
                 continue
             n = (e - s).days + 1
-            if n >= 350 or n <= 28 or ((d - s).days >= 14 and (e - d).days >= 14):
+            if n >= 350 or n <= 28 or ((d - s).days >= gates.TYPICAL_EDGE_DAYS and (e - d).days >= gates.TYPICAL_EDGE_DAYS):
                 return True
     return False
 
@@ -133,6 +131,44 @@ def _hours_fit(act, d: Date, start: int, end_limit: int, need: int) -> bool:
     return any(min(end_limit, c) - max(start, o) >= need for o, c in rows)
 
 
+def _spot_ok(spot, ctx, begin, end):
+    """Independent evidence checks, sharing only the published edge-day constant."""
+    from types import SimpleNamespace
+    from app.usecases.planning.dates import is_holiday
+    if spot.open_windows and not _window_ok(SimpleNamespace(raw={"open_windows": spot.open_windows}),ctx.day):
+        return False
+    rule, d = spot.closed_rule or {}, ctx.day
+    def scheduled(x):
+        return x.weekday() in (rule.get("weekdays") or []) or any(
+            x.weekday()==n["weekday"] and (x.day-1)//7+1==n["nth"] for n in rule.get("nth_weekdays") or [])
+    for row in rule.get("closed_ranges") or []:
+        a,b=tuple(map(int,row["start"].split("-"))),tuple(map(int,row["end"].split("-")))
+        md=(d.month,d.day)
+        if (a<=md<=b if a<=b else md>=a or md<=b):
+            return False
+    if rule.get("open_weekdays_only") is not None and d.weekday() not in rule["open_weekdays_only"]:
+        return False
+    for row in rule.get("extra") or []:
+        if d.month in (row.get("months") or range(1,13)) and (d.weekday() in (row.get("weekdays") or []) or (row.get("holidays") and is_holiday(d))):
+            return False
+    shift=rule.get("holiday_shift")=="next_weekday"
+    if scheduled(d) and not (shift and is_holiday(d)):
+        return False
+    if shift and not is_holiday(d):
+        previous=d-timedelta(days=1)
+        while is_holiday(previous):
+            if scheduled(previous):
+                return False
+            previous-=timedelta(days=1)
+    if spot.hours:
+        rows=[r for r in spot.hours if not r.get("months") or d.month in r["months"]]
+        def minutes(s):
+            h,m=map(int,s.split(":"));return h*60+m
+        if not any(minutes(r["open"])<=begin and end<=minutes(r["close"]) for r in rows):
+            return False
+    return True
+
+
 def verify_plan(plan, ctx) -> list[str]:
     """assemble の組（Assembled）を検査し、違反の一覧を返す（空なら合格）。"""
     v: list[str] = []
@@ -145,52 +181,50 @@ def verify_plan(plan, ctx) -> list[str]:
         return v
     if bounds[3] > ctx.day_end:
         v.append("終わりが 17:00 と日の入りの早い方より後")
-    covered: list[int] = []
-    seen: set[str] = set()
-    sites_seen: set[str] = set()
-    tag_count: dict[str, int] = {}
-    # 枠ごとの並び（1枠に2件のときの時刻）
-    by_slot: dict[int, list] = {}
-    for it in plan.items:
-        by_slot.setdefault(it.start, []).append(it)
-    begin_of: dict[int, tuple[int, int]] = {}  # id(item) → (開始, その体験に使える終わり)
-    for s, its in by_slot.items():
-        its = sorted(its, key=lambda x: getattr(x, "order", 1))
-        acts = [x for x in its if x.act is not None]
-        if len(its) > 2:
-            v.append(f"枠{s}に3件以上")
-        if len(its) == 2:
-            a1, a2 = its[0].act, its[1].act
-            if s not in (0, 2):
-                v.append(f"枠{s}（昼）に2件")
-            if len(acts) != 2 or [getattr(x, "order", 1) for x in its] != [1, 2]:
-                v.append(f"枠{s}の2件の順番・中身が不正")
-            elif any(x.span != 1 for x in its) or {a1.band, a2.band} - {1, 2} or (a1.band == 2 and a2.band == 2):
-                v.append(f"枠{s}の2件が D1＋D1・D1＋D2 でない")
-            else:
-                n1 = a1.dmax or _DEFAULT_MIN.get(a1.band, 360)
-                n2 = a2.dmax or _DEFAULT_MIN.get(a2.band, 360)
-                if n1 + n2 > bounds[s + 1] - bounds[s]:
-                    v.append(f"枠{s}の2件の所要の和が枠に収まらない")
-                if ctx.data.sites[a1.site_ids[0]].area != ctx.data.sites[a2.site_ids[0]].area:
-                    v.append(f"枠{s}の2件の地域が違う")
-                begin_of[id(its[0])] = (bounds[s], bounds[s] + n1)
-                begin_of[id(its[1])] = (bounds[s] + n1, bounds[s + 1])
-        if s in passed:
-            v.append(f"長さ0の枠{s}に置いている")
+    seen, sites_seen, tag_count = set(), set(), {}
+    from app.usecases.planning.travel import round5, travel_minutes
+    rows = sorted(plan.items, key=lambda it: (it.begin if it.begin is not None else -1, it.start))
+    previous_end, located = ctx.start, None
+    activities = [it for it in rows if it.act]
+    if not 1 <= len(activities) <= 4:
+        v.append("activity count must be 1..4")
+    packed_owner = any(it.act.band in (3, 4) and it.begin is not None and it.end is not None and it.begin <= 720 and it.end >= 780 for it in activities)
+    lunch_rows = [it for it in rows if getattr(it, "kind", None) == "lunch"]
+    if ctx.start < 720 and ctx.end >= 810 and len(lunch_rows) != 1:
+        v.append("lunch required")
+    for it in rows:
+        if it.begin is None or it.end is None:
+            v.append("missing timeline")
+            continue
+        if getattr(it, "spot", None) and not _spot_ok(it.spot, ctx, it.begin, it.end):
+            v.append("closed lunch spot")
+        if getattr(it, "packed", False):
+            if not 690 <= it.begin <= 810 or it.end-it.begin != 60:
+                v.append("packed lunch outside lunch window")
+            if not packed_owner:
+                v.append("packed lunch without long activity")
+            continue
+        if it.begin < previous_end or it.begin < ctx.start or it.end > ctx.end or it.end <= it.begin:
+            v.append("overlap or outside day")
+        previous_end = it.end
+        site = it.act.first_site if it.act else it.spot.site_id if getattr(it, "spot", None) else None
+        if site:
+            if located:
+                prev, prev_site = located
+                minutes, _ = travel_minutes(ctx.data, prev_site, site)
+                if it.begin < prev.end + round5(minutes):
+                    v.append("missing travel time")
+            located = it, site
+        if getattr(it, "kind", None) == "lunch":
+            if not 690 <= it.begin <= 810 or it.end - it.begin != 60:
+                v.append("lunch outside 11:30–14:30")
     level = None
     w = ctx.weather
     if w is not None and w.volcano_ok:
         level = w.volcano.level if w.volcano.level is not None else (2 if w.volcano.has_warning else None)
     warnings_apply = d <= ctx.now.date() + timedelta(days=1) and w is not None
     for it in plan.items:
-        if getattr(it, "order", 1) == 1:
-            covered.extend(range(it.start, it.start + it.span))
-        if it.start + it.span > 3:
-            v.append(f"枠をはみ出す: {it.start}+{it.span}")
         if it.act is None:
-            if it.span != 1:
-                v.append("空きの枠が2枠以上")
             continue
         a = it.act
         tag = f"{a.id}"
@@ -201,24 +235,15 @@ def verify_plan(plan, ctx) -> list[str]:
             v.append(f"{tag}: 同じ代表点の体験が2件")
         sites_seen.add(a.site_ids[0])
         tag_count[a.primary_tag] = tag_count.get(a.primary_tag, 0) + 1
-        start, end_slot = begin_of.get(id(it), (bounds[it.start], bounds[it.start + it.span]))
+        start = it.begin if it.begin is not None else bounds[it.start]
+        end_slot = it.end if it.end is not None else bounds[it.start + it.span]
         need = a.dmax or _DEFAULT_MIN.get(a.band, 360)
         if start + need > end_slot:
-            v.append(f"{tag}: 所要{need}分が枠（{end_slot - start}分）に収まらない")
-        if any(x in passed for x in range(it.start, it.start + it.span)):
-            v.append(f"{tag}: 長さ0の枠にかかっている")
-        if start < bounds[0]:
-            v.append(f"{tag}: 出発（今日は今の時刻）より前に始まる")
+            v.append(f"{tag}: insufficient duration")
         if not _hours_fit(a, d, start, end_slot, need):
             v.append(f"{tag}: 営業時間の外")
-        if a.band == 4 and (it.span != 3 or it.start != 0):
-            v.append(f"{tag}: D4 が3枠を使っていない")
         if a.band >= 5:
             v.append(f"{tag}: 宿泊を伴う")
-        if a.band in (1, 2) and it.span != 1:
-            v.append(f"{tag}: D1・D2 が2枠以上")
-        if it.start == 1 and it.span == 1 and a.band != 1:
-            v.append(f"{tag}: 昼の枠に D1 以外")
         if a.id in ctx.dismissed:
             v.append(f"{tag}: 外した体験")
         if a.primary_tag in ctx.avoid:
@@ -315,8 +340,6 @@ def verify_plan(plan, ctx) -> list[str]:
     for t, n in tag_count.items():
         if n > 2:
             v.append(f"同じ主タグ {t} が{n}件")
-    if sorted(covered) != sorted({0, 1, 2} - passed):
-        v.append(f"枠の覆い方が不正: {sorted(covered)}（過ぎた枠 {sorted(passed)}）")
     return v
 
 

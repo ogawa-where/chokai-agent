@@ -29,6 +29,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import math
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -130,6 +131,25 @@ class Activity:
 
 
 @dataclass(frozen=True)
+class LunchSpot:
+    id: str
+    name: dict[str, str]
+    kind: str
+    site_id: str
+    activity_ids: list[str]
+    experience: dict[str, str]
+    food: dict[str, str]
+    food_status: str
+    hours: list[dict] | None
+    closed_rule: dict | None
+    hours_status: str
+    open_windows: list[dict] | None
+    value_tags: dict[str, int]
+    sources: list[dict]
+    named_only: bool = False  # 名指しされたときだけ選ぶ（申込が要る体験など。計画33）
+
+
+@dataclass(frozen=True)
 class PlanningData:
     activities: dict[str, Activity]
     sites: dict[str, Site]
@@ -148,6 +168,9 @@ class PlanningData:
     experience_lines: dict[str, dict[str, str]] = field(default_factory=dict)
     value_labels: dict[ValueId, dict[str, str]] = field(default_factory=dict)
     narratives: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    travel: dict[tuple[str, str], int] = field(default_factory=dict)
+    lunch_spots: dict[str, LunchSpot] = field(default_factory=dict)
 
     def site_of(self, act: Activity) -> Site:
         return self.sites[act.first_site]
@@ -461,6 +484,49 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             if aid not in activity_ids:
                 errors.append(f"narratives {nid}: unknown activity {aid}")
 
+    travel = {}
+    for a, row in _optional_read(data_dir / "travel_times.json").get("pairs", {}).items():
+        for b, value in row.items():
+            if a not in sites or b not in sites or not isinstance(value, list) or not value or type(value[0]) not in (int, float) or value[0] < 0:
+                errors.append(f"travel_times: invalid pair {a}, {b}")
+                continue
+            travel[a, b] = travel[b, a] = math.ceil(value[0])
+    lunch_spots = {}
+    for row in _optional_read(data_dir / "lunch_spots.json").get("spots", []):
+        try:
+            spot = LunchSpot(**{k: row[k] for k in LunchSpot.__dataclass_fields__ if k in row or k != "named_only"})
+            if spot.id in lunch_spots or spot.site_id not in sites or any(a not in activity_ids for a in spot.activity_ids):
+                raise ValueError("duplicate id or unknown site/activity")
+            if spot.kind not in {"michinoeki", "visitor_center", "farm", "lodge", "onsen", "food_experience"}:
+                raise ValueError("invalid kind")
+            if spot.food_status not in {"confirmed", "check"} or spot.hours_status not in {"confirmed", "check"}:
+                raise ValueError("invalid status")
+            if any(not isinstance(x, dict) or not all(isinstance(x.get(l), str) and x[l] for l in ("ja", "en")) for x in (spot.name, spot.food, spot.experience)):
+                raise ValueError("missing bilingual text")
+            if spot.hours is not None:
+                if not isinstance(spot.hours, list):
+                    raise ValueError("hours must be rows or null")
+                for hours in spot.hours:
+                    opening, closing = dt.time.fromisoformat(hours["open"]), dt.time.fromisoformat(hours["close"])
+                    if opening >= closing or any(type(m) is not int or not 1 <= m <= 12 for m in hours.get("months") or []):
+                        raise ValueError("invalid hours")
+            if spot.closed_rule is not None and not isinstance(spot.closed_rule, dict):
+                raise ValueError("closed_rule must be an object or null")
+            if spot.open_windows is not None:
+                if not isinstance(spot.open_windows, list):
+                    raise ValueError("open_windows must be rows or null")
+                for window in spot.open_windows:
+                    for edge in ("start", "end"):
+                        value = window[edge]
+                        dt.date.fromisoformat(value if len(value) == 10 else "2000-" + value)
+            if not isinstance(spot.value_tags, dict) or any(k not in VALUE_IDS or type(v) is not int or not 0 <= v <= 2 for k,v in spot.value_tags.items()):
+                raise ValueError("invalid value tags")
+            if not isinstance(spot.sources, list) or any(not isinstance(r,dict) or not r.get("id") for r in spot.sources):
+                raise ValueError("invalid sources")
+            lunch_spots[spot.id] = spot
+        except (KeyError, TypeError, ValueError) as exc:
+            errors.append(f"lunch_spots {row.get('id')}: {exc}")
+
     origins = _load_origins(_read(data_dir / "route_origins.json").get("origins", []), sites, errors)
 
     if errors:
@@ -468,7 +534,7 @@ def load_planning_data(data_dir: Path) -> PlanningData:
     return PlanningData(
         activities=activities, sites=sites, areas=areas, tag_labels=tag_labels, rules=rules,
         links=links, services=services, notices=notices, facilities=facilities, skipped=tuple(skipped),
-        origins=tuple(origins), value_tags=value_tags, value_why=value_why,
+        travel=travel, lunch_spots=lunch_spots, origins=tuple(origins), value_tags=value_tags, value_why=value_why,
         experience_lines=experience_lines, value_labels=experience.get("dimensions", {}), narratives=narratives,
     )
 

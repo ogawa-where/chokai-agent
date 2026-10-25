@@ -471,8 +471,8 @@ T: dict[str, dict[str, str]] = {
         "chip.avoid": ("{tag}を控えますか？", "Skip {tag}?"),
         # --- 注記（render.notes・templates の NOTE_*） ---
         "note.no_travel": ("移動時間は含んでいません", "No travel time is included"),
-        "note.map": ("線は目安です。移動時間は含んでいません。通行止め・季節閉鎖・クマの出没は当日に確認してください",
-                     "The lines are approximate. No travel time is included. Check road closures, seasonal "
+        "note.map": ("線と移動時間は目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください",
+                     "The lines and travel times are approximate. Check road closures, seasonal "
                      "closures and bear sightings on the day"),
         "note.winter_road": ("冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません",
                              "Experiences toward Hokodate and Ohira (5th station) are left out: the road is closed "
@@ -932,3 +932,38 @@ T.update({
     "value.wish.local": {"ja": "土地の暮らしにふれたい", "en": "touch local life and faith"},
     "value.wish.unique": {"ja": "ここでしかできないことをしたい", "en": "do something you can only do here"},
 })
+
+T.update(_kv({
+    "note.travel": ("移動時間は道路の距離からの目安です（渋滞・通行止めは含みません）", "Travel times are estimates based on road distances, excluding traffic and road closures."),
+    "note.count_unavailable": ("指定の体験数では組めないため、時間内で最も近い数にしました。", "The requested count does not fit; this plan uses the closest feasible count."),
+    "note.pin_dropped": ("「{title}」の固定を外しました。この日の時間と条件では組めませんでした。", "Unpinned {title} because it could not fit this day's time and conditions."),
+    "lunch.check_hours": ("営業時間は要確認", "Check opening hours"),
+    "lunch.check_food": ("食事の提供は事前に確認してください", "Confirm food availability in advance"),
+    "lunch.named_unavailable": ("指定のお昼の場所は、営業時間または移動時間の条件に合いませんでした。", "The requested lunch spot does not fit the opening hours or travel time."),
+    "lunch.none_near": ("この近くに、体験と結びついたお昼の場所は見つかりませんでした。", "No lunch spot connected with the local experiences was found within reach."),
+    "lunch.packed": ("行程の途中でお昼をとります（お弁当などの用意は事前に確認してください）", "Have lunch during the activity; confirm in advance whether to bring a packed lunch."),
+    "lunch.included": ("昼食つきのプログラムです", "Lunch is included in the program."),
+    "lunch.position.between": ("中間", "Between activities"),
+    "lunch.position.morning": ("午前の近く", "Near the morning activities"),
+    "lunch.position.afternoon": ("午後の近く", "Near the afternoon activities"),
+    "experience.unavailable": ("「{title}」は{reason}ため、この日は組めません。近い体験から選んでください。", "{title} cannot be planned on this day because {reason}. Please choose a similar experience."),
+    "experience.reason.conditions": ("この日の条件に合わない", "it does not meet the day's conditions"),
+    "experience.reason.rain": ("雨の予報の", "rain is forecast"),
+    "experience.reason.season": ("期間外の", "it is outside its season"),
+    "experience.reason.closed": ("休みの", "it is closed"),
+    "change.day.pace": ("一日のペースを変えました。", "Updated the pace of the day."),
+    "change.day.count_morning": ("午前の体験数を変えました。", "Updated the morning activity count."),
+    "change.day.count_afternoon": ("午後の体験数を変えました。", "Updated the afternoon activity count."),
+    "change.day.count_total": ("一日の体験数を変えました。", "Updated the day's activity count."),
+    "change.day.period_tag": ("時間帯の体験の種類を変えました。", "Updated the activity type for that part of the day."),
+    "change.day.lunch_position": ("お昼の位置を変えました。", "Updated the lunch position."),
+    "change.day.lunch_spot": ("お昼の場所を変えました。", "Updated the lunch spot."),
+    "change.day.lunch_near": ("お昼をとる場所の近くを指定しました。", "Updated the location to have lunch near."),
+}))
+
+T.update(_kv({"note.travel_no_car": ("車なしの場合も車の所要時間を目安にしています（バス・タクシーの待ち時間は含みません）", "Without a car, driving times are still used as a guide; bus and taxi waiting times are excluded.")}))
+
+T.update(_kv({
+    "change.day.lunch_position_to": ("お昼を{position}にしました。", "Set lunch to {position}."),
+    "change.day.count": ("{period}の体験数を{count}件にしました。", "Set the {period} activity count to {count}."),
+}))

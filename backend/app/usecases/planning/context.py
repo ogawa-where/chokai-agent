@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 from app.crud.activity_store import Activity, PlanningData, Rule
 from app.crud.jma_client import forecast_for, is_rainy
-from app.schemas.plan import Interest, PlanState
+from app.schemas.plan import DayShape, Interest, PlanState
 from app.schemas.weather import DayForecast, WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning.dates import JST, SunTimes, is_holiday, sun_times
@@ -89,6 +89,7 @@ class PlanContext:
     weather_mode: str
     sun: SunTimes
     holiday: bool
+    day_shape: DayShape = field(default_factory=DayShape)
     values: dict[str, Interest] = field(default_factory=dict)
     chosen_values: list[str] = field(default_factory=list)
     youngest_status: str = "default"
@@ -116,7 +117,7 @@ class PlanContext:
         day = c.visit_date.value
         assert day is not None
         return cls(
-            data=data, day=day, now=now.astimezone(JST), party=c.party_size.value,
+            day_shape=state.day.model_copy(deep=True), data=data, day=day, now=now.astimezone(JST), party=c.party_size.value,
             youngest=c.youngest.value, has_75plus=c.has_75plus.value, has_car=c.has_car.value,
             pets=c.pets.value, wheelchair=c.wheelchair.value, effort=c.effort.value,
             difficulty_cap=1 if state.difficulty_cap == "L1" else None,

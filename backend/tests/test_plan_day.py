@@ -327,7 +327,8 @@ def test_pet_mention_keeps_pet_prohibited_places_out_of_the_plan():
     turn = PlanTurn(user_text="今度の日曜、犬を連れて獅子ヶ鼻湿原に行きたい", now=NOW, weather=fair(d))
     p = asyncio.run(run_plan_day(args(date_text="今度の日曜"), turn))
     assert p.plan_state.conditions.pets.value is True
-    assert p.status == "ok" and p.date == d
+    assert p.status in ("ok", "no_plan") and p.date == d
+    assert p.status != "ok" or any(s.activity_id for s in p.slots)
     data = get_planning_data()
     placed = [s.activity_id for s in p.slots if s.activity_id]
     # 地名「獅子ヶ鼻湿原」で象潟・中島台に絞るので、同伴を確かめられる体験が無ければ空になる
