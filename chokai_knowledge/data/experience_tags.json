@@ -1,0 +1,2653 @@
+{
+ "schema_version": "1.0.0",
+ "status": "draft",
+ "generated_at": "2026-10-26",
+ "method": "rules + LLM draft (one activity at a time, evidence quotes required); human review pending",
+ "dimensions": {
+  "view": {
+   "ja": "景色を眺め、五感で味わう",
+   "en": "Take in the scenery with all your senses",
+   "short_ja": "景色",
+   "short_en": "the scenery"
+  },
+  "learn": {
+   "ja": "知る・なるほどと思う",
+   "en": "Learn something and see why",
+   "short_ja": "知ること",
+   "short_en": "learning"
+  },
+  "move": {
+   "ja": "体を動かす・やりきる",
+   "en": "Get moving and see it through",
+   "short_ja": "体を動かすこと",
+   "short_en": "being active"
+  },
+  "rest": {
+   "ja": "のんびり、ひと息つく",
+   "en": "Slow down and catch your breath",
+   "short_ja": "のんびり",
+   "short_en": "taking it easy"
+  },
+  "local": {
+   "ja": "土地の暮らし・信仰にふれる",
+   "en": "Touch local life and faith",
+   "short_ja": "土地の暮らし",
+   "short_en": "local life"
+  },
+  "unique": {
+   "ja": "ここでしかできないこと",
+   "en": "Something you can only do here",
+   "short_ja": "ここだけの体験",
+   "short_en": "only-here moments"
+  }
+ },
+ "activities": {
+  "ACT-0101": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "alpine_flower",
+    "move": "山頂往復",
+    "unique": "alpine_flower"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "鉾立から新山を往復します。御浜を経て山頂へ登ります。",
+    "en": "Walk from Hokodate to Shinzan and back. Climb via Ohama to the summit."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0102": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 1,
+    "unique": 2
+   },
+   "why": {
+    "view": "御来光",
+    "learn": "参籠所",
+    "move": "約5〜6時間登り",
+    "local": "鳥海山大物忌神社の社務所",
+    "unique": "参籠・御来光"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "御室に泊まり、未明に新山を往復します。御室は鳥海山大物忌神社の社務所を兼ねる参籠所です。",
+    "en": "Stay at Omuro and walk to Shinzan before dawn. Omuro is a pilgrim lodge that also serves as the office of Chokaisan Omonoimi Shrine."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0104": {
+   "values": {
+    "view": 2,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "鳥海湖を望んで",
+    "move": "御浜（1,700m）まで登り",
+    "unique": "alpine_flower"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "鉾立から御浜まで登ります。鳥海湖を望んで折り返します。",
+    "en": "Climb from Hokodate to Ohama. Take in Lake Chokai before returning."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0106": {
+   "values": {
+    "view": 2,
+    "learn": 1,
+    "move": 1,
+    "rest": 1,
+    "local": 0,
+    "unique": 2
+   },
+   "why": {
+    "view": "幅30mの苔むした岩肌",
+    "learn": "幅30mの末端崖から湧出",
+    "move": "遊歩道を歩きます",
+    "rest": "真夏でも冷気に包まれます",
+    "unique": "鳥海山の伏流水"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "遊歩道を歩いて元滝伏流水へ向かいます。苔むした岩肌から水が染み出します。",
+    "en": "Follow the trail to Mototaki spring. Water seeps from moss-covered rock."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0111": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "眺望コース",
+    "move": "山頂往復",
+    "unique": "thaw"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "祓川から七高山を往復します。賽の河原や七ツ釜を経て登ります。",
+    "en": "Walk from Haraikawa to Shichikosan and back. Climb via Sai no Kawara and Nanatsugama."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0121": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 2
+   },
+   "why": {
+    "view": "心字雪渓",
+    "move": "外輪山分岐（2,196m）へ登ります",
+    "unique": "心字雪渓の通過が特徴"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "湯ノ台から外輪山分岐へ登ります。心字雪渓を通る行程です。",
+    "en": "Climb from Yunodai to the outer-rim junction. The route crosses Shinji snowfield."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0131": {
+   "values": {
+    "view": 0,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "learn": "ガイド付き登山",
+    "move": "山頂日帰りコース",
+    "unique": "alpine_flower"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "遊佐町鳥海山ガイドと山頂を日帰りで往復します。",
+    "en": "Make a day hike to the summit with a Yuzamachi Chokaisan guide."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0132": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "鳥海湖を望む",
+    "learn": "ガイド付き登山",
+    "move": "御浜を経て象潟口（鉾立）へ抜ける",
+    "unique": "alpine_flower"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "ガイドと大平から御浜を経て鉾立へ歩きます。",
+    "en": "Walk with a guide from Odaira via Ohama to Hokodate."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0141": {
+   "values": {
+    "view": 0,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "learn": "ガイド付き登山",
+    "move": "6時間の鳥海山登山",
+    "unique": "thaw"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "ロンドのプログラムで鳥海山を登ります。",
+    "en": "Climb Mount Chokai on a Rondo program."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0151": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "山頂登山プログラム",
+    "unique": "alpine_flower"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "山頂登山を行う企画です。掲載の回は悪天候のため中止となりました。",
+    "en": "This program is a summit hike. The listed event was cancelled because of bad weather."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes",
+    "08:1.5"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0203": {
+   "values": {
+    "view": 1,
+    "learn": 2,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 2
+   },
+   "why": {
+    "view": "奇形ブナ巨木群",
+    "learn": "ジオパーク認定ガイドの解説付き",
+    "move": "歩きます",
+    "unique": "酸性湧水に育つ鳥海マリモ"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "ガイドの解説を聞きながら獅子ヶ鼻湿原を歩きます。奇形ブナの巨木や鳥海マリモを観察します。",
+    "en": "Walk through Shishigahana Wetland with a guide explaining the surroundings. Observe unusually shaped giant beech trees and Chokai marimo."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0204": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "冬の中島台",
+    "learn": "ガイド付きプログラム",
+    "move": "スノーハイク",
+    "unique": "冬期は通常アクセスできない中島台"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "ガイドと冬の中島台を歩きます。冬はガイド付きの回のみ入域できる場所です。",
+    "en": "Walk through winter Nakajimadai with a guide. Winter access is limited to guided programs."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0205": {
+   "values": {
+    "view": 2,
+    "learn": 1,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 2
+   },
+   "why": {
+    "view": "あがりこ大王と鳥海マリモ",
+    "learn": "酸性湧水",
+    "move": "木道と遊歩道",
+    "unique": "鳥海マリモ"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "木道と遊歩道であがりこ大王と鳥海マリモを巡ります。酸性湧水のある湿原です。",
+    "en": "Follow boardwalks and trails to Agariko Daio and Chokai marimo. This wetland has acidic springs."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes",
+    "NAR-0001#4"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0211": {
+   "values": {
+    "view": 2,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "渓谷・滝の遊歩道",
+    "move": "往復約1時間30分",
+    "unique": "autumn_leaves"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "駐車場から二ノ滝まで往復します。渓谷の滝を眺めます。",
+    "en": "Walk from the parking area to Ninotaki and back. Take in the gorge waterfalls."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0213": {
+   "values": {
+    "view": 2,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "滝と玉田渓谷を園地内散策と展望台から楽しみます",
+    "move": "園地内散策",
+    "unique": "autumn_leaves"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "法体園地を散策します。展望台から滝と玉田渓谷を眺めます。",
+    "en": "Stroll through Hottai Park. View the waterfall and Tamada Gorge from the observation point."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0214": {
+   "values": {
+    "view": 2,
+    "learn": 1,
+    "move": 1,
+    "rest": 1,
+    "local": 1,
+    "unique": 2
+   },
+   "why": {
+    "view": "梅花藻が揺れる牛渡川",
+    "learn": "湧水100%で満たされた池",
+    "move": "ほとりを30分程度で歩きます",
+    "rest": "ほとり",
+    "local": "丸池様は神域",
+    "unique": "湧水100%で満たされた池"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "丸池様と牛渡川のほとりを歩きます。丸池様は神域で、岸から眺める場所です。",
+    "en": "Walk along the shores of Maruike-sama and the Ushiwatari River. Maruike-sama is sacred and is viewed from the shore."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0216": {
+   "values": {
+    "view": 2,
+    "learn": 1,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 2
+   },
+   "why": {
+    "view": "流れ山が水田に浮かぶ",
+    "learn": "紀元前466年の山体崩壊",
+    "move": "徒歩または自転車で巡ります",
+    "unique": "5月の田植え期の水鏡"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "象潟の田園を徒歩や自転車で巡ります。田植え期には九十九島が水鏡に映ります。",
+    "en": "Explore the rice fields of Kisakata on foot or by bicycle. During rice planting, Kujukushima is reflected in the flooded fields."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes",
+    "NAR-0003#5"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0301": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "カヌー・ペアカヌー・SUP",
+    "unique": "midsummer"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "カヌーやSUPで水面へ出ます。",
+    "en": "Head onto the water in a canoe or on a SUP board."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0302": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "カヤック体験",
+    "unique": "midsummer"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "カヤックを漕ぐ体験をします。",
+    "en": "Try paddling a kayak."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0303": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "旧小砂川海水浴場",
+    "move": "カヌー・SUP体験",
+    "unique": "midsummer"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "旧小砂川海水浴場でカヌーやSUPを体験します。",
+    "en": "Try canoeing or SUP at the former Kosagawa beach."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0304": {
+   "values": {
+    "view": 0,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "learn": "カヌー体験教室",
+    "move": "カヌー体験教室",
+    "unique": "midsummer"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "子吉川沿いのアクアパルでカヌー教室に参加します。",
+    "en": "Join a canoe class at Aqua Pal beside the Koyoshi River."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0306": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "西浜海水浴場",
+    "move": "海水浴",
+    "unique": "midsummer"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "西浜海水浴場で海水浴を楽しみます。",
+    "en": "Enjoy swimming at Nishihama beach."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0307": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "象潟海水浴場",
+    "move": "海水浴",
+    "unique": "midsummer"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "象潟海水浴場で海水浴を楽しみます。",
+    "en": "Enjoy swimming at Kisakata beach."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0308": {
+   "values": {
+    "view": 2,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "透明度が高く泳ぐ魚が見える",
+    "move": "海水浴",
+    "unique": "飛島の海水浴場"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "飛島の海水浴場で泳ぎます。透明度が高く、泳ぐ魚が見える海です。",
+    "en": "Swim at Tobishima beach. The clear water lets you see fish swimming."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0311": {
+   "values": {
+    "view": 0,
+    "learn": 1,
+    "move": 1,
+    "rest": 0,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "learn": "外殻の余分な部分を取り除く作業を体験",
+    "move": "金づちで叩いて",
+    "local": "漁師と一緒に",
+    "unique": "天然岩ガキ"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "漁師と一緒に岩ガキの外殻を整える作業を体験します。金づちで余分な部分を取り除きます。",
+    "en": "Work with a fisher to clean rock oyster shells. Use a hammer to remove excess shell material."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0405": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "桑ノ木台湿原",
+    "learn": "案内人同行",
+    "move": "トレッキング",
+    "unique": "alpine_flower"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "案内人と桑ノ木台湿原を歩きます。",
+    "en": "Walk through Kuwanokidai Wetland with a guide."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0406": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "桑ノ木台湿原",
+    "move": "往復で約4時間",
+    "unique": "fresh_green"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "林道を歩いて桑ノ木台湿原を往復します。",
+    "en": "Walk along the forest road to Kuwanokidai Wetland and back."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0407": {
+   "values": {
+    "view": 2,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "逆さ鳥海",
+    "move": "木道を周回",
+    "unique": "逆さ鳥海"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "竜ヶ原湿原の木道を周回します。「逆さ鳥海」の撮影地として知られる場所です。",
+    "en": "Follow the boardwalk loop through Ryugahara Wetland. It is known as a place to photograph Mount Chokai reflected in water."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0411": {
+   "values": {
+    "view": 1,
+    "learn": 2,
+    "move": 0,
+    "rest": 0,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "view": "試飲",
+    "learn": "蔵見学",
+    "local": "天寿酒造",
+    "unique": "湧水と稲作・酒造"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "天寿酒造の蔵を見学します。仕込み水にもふれる見学です。",
+    "en": "Tour the Tenju brewery. The visit also introduces its brewing water."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0501": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "ゲレンデスキー・スノーボード",
+    "unique": "snow"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "鳥海高原矢島スキー場でスキーやスノーボードをします。",
+    "en": "Ski or snowboard at Chokai Kogen Yashima Ski Resort."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0502": {
+   "values": {
+    "view": 2,
+    "learn": 1,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "積雪期の元滝伏流水",
+    "learn": "ガイド同行",
+    "move": "歩く",
+    "unique": "積雪期の元滝伏流水"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "ガイドと積雪期の元滝伏流水へ歩きます。雪で遊歩道の様子が変わります。",
+    "en": "Walk to Mototaki spring in the snow with a guide. Snow changes the appearance of the trail."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0503": {
+   "values": {
+    "view": 0,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "learn": "ガイド付きスノートレッキング",
+    "move": "スノートレッキング",
+    "unique": "snow"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "にかほ市観光協会のスノートレッキングに参加します。",
+    "en": "Join a snow trek organized by the Nikaho Tourism Association."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0505": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "深雪を楽しむ",
+    "move": "スノーシューミニハイク",
+    "unique": "snow"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "スノーシューでミニハイクをします。深雪を楽しむ企画です。",
+    "en": "Take a short hike on snowshoes. The program focuses on enjoying deep snow."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0506": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "早春の鳥海山",
+    "move": "スノーシュートレッキング",
+    "unique": "早春のスノーシュートレッキング"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "早春の鳥海山でスノーシュートレッキングをします。",
+    "en": "Go snowshoe trekking on Mount Chokai in early spring."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0507": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "中島台のスノーシューハイク",
+    "learn": "ガイド付き行程",
+    "move": "スノーシューハイク",
+    "unique": "snow"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "中島台でガイドとスノーシューハイクをします。",
+    "en": "Take a guided snowshoe hike in Nakajimadai."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0508": {
+   "values": {
+    "view": 2,
+    "learn": 1,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "法体の滝の氷瀑",
+    "learn": "ガイド付きスノートレッキング",
+    "move": "スノートレッキング",
+    "unique": "法体の滝の氷瀑"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "雪の中を法体の滝へ歩きます。氷瀑が見られるかは気象条件によります。",
+    "en": "Walk through the snow to Hottai Falls. Whether the waterfall freezes depends on the weather."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0509": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "雪上遊具",
+    "move": "スノーモビルに乗れる",
+    "unique": "snow"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "南由利原青少年旅行村でスノーモビルに乗ります。",
+    "en": "Ride a snowmobile at Minami Yurihara Youth Travel Village."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0510": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "雪渓で滑走可",
+    "move": "徒歩で長く登る上級者向け",
+    "unique": "春スキー"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "鳥海山でバックカントリースキーやスノーボードをします。雪渓で滑走する上級者向けの活動です。",
+    "en": "Go backcountry skiing or snowboarding on Mount Chokai. This activity involves skiing on snowfields and is for experienced participants."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0601": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "レンタサイクル",
+    "unique": "fresh_green"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "遊佐町で普通タイプの自転車を借りて走ります。",
+    "en": "Ride a standard rental bicycle in Yuza."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0602": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "観光用自転車",
+    "unique": "飛島"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "観光用自転車で巡ります。飛島にも貸出拠点があります。",
+    "en": "Explore by rental bicycle. There is also a rental point on Tobishima."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0603": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "E-バイク",
+    "unique": "fresh_green"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "E-バイクを借りて市内散策をします。",
+    "en": "Explore the town on a rental e-bike."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0604": {
+   "values": {
+    "view": 2,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "風車と鳥海山を眺めながら",
+    "move": "自転車専用コースを走ります",
+    "unique": "fresh_green"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "自転車を借りて仁賀保高原の湖沼を巡ります。風車と鳥海山を眺めながら走ります。",
+    "en": "Cycle around the ponds of Nikaho Kogen on a rental bicycle. Ride with views of wind turbines and Mount Chokai."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0605": {
+   "values": {
+    "view": 2,
+    "learn": 0,
+    "move": 0,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "日本海・飛島・奈曽渓谷の展望",
+    "unique": "autumn_leaves"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "鳥海ブルーラインをドライブします。日本海や飛島、奈曽渓谷を望めます。",
+    "en": "Drive along the Chokai Blue Line. Enjoy views of the Sea of Japan, Tobishima and Naso Gorge."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0606": {
+   "values": {
+    "view": 2,
+    "learn": 0,
+    "move": 0,
+    "rest": 0,
+    "local": 0,
+    "unique": 2
+   },
+   "why": {
+    "view": "除雪でできた雪壁",
+    "unique": "開通直後の数週間だけ"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "開通直後の鳥海ブルーラインで雪壁の間を走ります。雪壁の高さは年によって変わります。",
+    "en": "Drive between snow walls just after the Chokai Blue Line opens. The height of the snow walls varies each year."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0701": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 0,
+    "rest": 0,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "view": "乳製品の飲食",
+    "local": "ジャージー牛の放牧牧場",
+    "unique": "fresh_green"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "土田牧場で乳製品を味わいます。ジャージー牛を放牧する牧場です。",
+    "en": "Taste dairy products at Tsuchida Farm. This is a farm where Jersey cattle graze."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0702": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 1,
+    "unique": 1
+   },
+   "why": {
+    "view": "動物ふれあい",
+    "move": "ポニー乗馬",
+    "local": "鳥海高原花立牧場公園",
+    "unique": "fresh_green"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "rule",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "ポニーランド花立でポニーに乗ります。",
+    "en": "Ride a pony at Ponyland Hanadate."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0703": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 1,
+    "unique": 1
+   },
+   "why": {
+    "view": "えさやり",
+    "learn": "体験乗馬レッスン",
+    "move": "ホーストレッキング",
+    "local": "ゆり高原ホースパーク",
+    "unique": "fresh_green"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "llm",
+    "local": "rule",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "ゆり高原ホースパークで乗馬を体験します。引き馬や乗馬レッスン、えさやりのメニューがあります。",
+    "en": "Try horse riding at Yuri Kogen Horse Park. Activities include led rides, riding lessons and feeding horses."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0704": {
+   "values": {
+    "view": 1,
+    "learn": 2,
+    "move": 0,
+    "rest": 0,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "view": "牛とのふれあい",
+    "learn": "和牛繁殖農家の仕事を理解",
+    "local": "和牛繁殖農家の仕事",
+    "unique": "年に一度の「牛の放牧」"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "llm"
+   },
+   "lines": {
+    "ja": "牛とのふれあいを体験します。和牛繁殖農家の仕事を知るプログラムです。",
+    "en": "Spend time with cattle. The program introduces the work of farmers who breed Japanese beef cattle."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0705": {
+   "values": {
+    "view": 0,
+    "learn": 1,
+    "move": 1,
+    "rest": 0,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "learn": "農業体験",
+    "move": "農業体験",
+    "local": "にかほ市で3時間の農業体験",
+    "unique": "fresh_green"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "にかほ市で農業を体験します。",
+    "en": "Experience farm work in Nikaho."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0706": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 1,
+    "rest": 0,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "view": "ぶどう狩り",
+    "move": "摘み取った",
+    "local": "収穫体験",
+    "unique": "autumn_leaves"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "ハーブワールドAKITAでぶどうを摘み取ります。",
+    "en": "Pick grapes at Herb World Akita."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0707": {
+   "values": {
+    "view": 0,
+    "learn": 2,
+    "move": 1,
+    "rest": 0,
+    "local": 2,
+    "unique": 0
+   },
+   "why": {
+    "learn": "そば打ち体験",
+    "move": "打ちます",
+    "local": "郷土食・調理体験"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "llm"
+   },
+   "lines": {
+    "ja": "しらい自然館でそばを打ちます。郷土食の調理を体験します。",
+    "en": "Make soba noodles at Shirai Shizenkan. Experience preparing local food."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0802": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 1,
+    "rest": 0,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "view": "展望所",
+    "learn": "江戸時代の古道の姿",
+    "move": "300段の参道",
+    "local": "滝沢修験の拠点",
+    "unique": "江戸時代の古道の姿を残す"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "森子大物忌神社の参道と展望所を歩きます。江戸時代の古道の姿が残る場所です。",
+    "en": "Walk the approach and viewpoint at Moriko Omonoimi Shrine. The path retains the character of an Edo-period pilgrimage route."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0803": {
+   "values": {
+    "view": 0,
+    "learn": 1,
+    "move": 0,
+    "rest": 2,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "learn": "法話",
+    "rest": "座禅",
+    "local": "座禅・写経・法話",
+    "unique": "鳥海山国際禅堂"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "llm"
+   },
+   "lines": {
+    "ja": "高建寺で座禅や写経、法話を体験します。",
+    "en": "Experience seated meditation, sutra copying and a Buddhist talk at Kokenji."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0804": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 0,
+    "rest": 0,
+    "local": 2,
+    "unique": 2
+   },
+   "why": {
+    "view": "民俗芸能の鑑賞",
+    "learn": "修験に由来する芸能",
+    "local": "杉沢熊野神社",
+    "unique": "国指定重要無形民俗文化財「杉沢比山」"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "杉沢熊野神社で杉沢比山を鑑賞します。修験に由来する芸能にふれます。",
+    "en": "Watch Sugisawa Hiyama at Sugisawa Kumano Shrine. Encounter performing arts rooted in mountain ascetic practice."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes",
+    "NAR-0004#5"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0805": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 0,
+    "rest": 0,
+    "local": 2,
+    "unique": 2
+   },
+   "why": {
+    "view": "土舞台で観覧",
+    "learn": "民俗芸能",
+    "local": "金峰神社境内",
+    "unique": "小滝のチョウクライロ舞"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "金峰神社境内の土舞台でチョウクライロ舞を観覧します。地域に伝わる民俗芸能にふれます。",
+    "en": "Watch Chokurairo-mai on the earthen stage at Kinpo Shrine. Encounter a local traditional performing art."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0808": {
+   "values": {
+    "view": 1,
+    "learn": 1,
+    "move": 0,
+    "rest": 0,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "view": "夕日の名所",
+    "learn": "海上安全祈願式典",
+    "local": "海上安全祈願式典",
+    "unique": "十六羅漢岩"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "十六羅漢岩で海上安全祈願式典を見学する祭りです。",
+    "en": "This festival offers a chance to observe a ceremony praying for safety at sea at Juroku Rakan Iwa."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0809": {
+   "values": {
+    "view": 1,
+    "learn": 2,
+    "move": 0,
+    "rest": 0,
+    "local": 2,
+    "unique": 1
+   },
+   "why": {
+    "view": "季節ごとに展示替え",
+    "learn": "青山留吉の生涯を伝える",
+    "local": "ニシン漁で成功した青山留吉",
+    "unique": "旧青山本邸"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "llm"
+   },
+   "lines": {
+    "ja": "旧青山本邸の展示を見学します。ニシン漁で成功した青山留吉の生涯を知ることができます。",
+    "en": "Visit the exhibitions at the former Aoyama residence. Learn about Tomekichi Aoyama, who prospered through herring fishing."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0811": {
+   "values": {
+    "view": 0,
+    "learn": 2,
+    "move": 1,
+    "rest": 0,
+    "local": 2,
+    "unique": 0
+   },
+   "why": {
+    "learn": "生活用具・農機具約4,000点を展示",
+    "move": "豆払き・米粉ひき・脱穀",
+    "local": "明治〜昭和の生活用具・農機具"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "rule+llm",
+    "unique": "llm"
+   },
+   "lines": {
+    "ja": "遊佐町歴史民俗学習館で展示を見学し、豆払きや脱穀を体験します。明治から昭和の生活用具や農機具にふれます。",
+    "en": "Visit the displays and try bean threshing or grain threshing at the Yuza History and Folklore Learning Center. Encounter household and farming tools from the Meiji to Showa periods."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0901": {
+   "values": {
+    "view": 2,
+    "learn": 2,
+    "move": 1,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "元滝伏流水・奈曽の白滝",
+    "learn": "地形と湧水のしくみの解説",
+    "move": "歩く滝めぐり",
+    "unique": "元滝伏流水"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "ガイドと元滝伏流水や奈曽の白滝を巡ります。地形と湧水のしくみを聞きながら歩きます。",
+    "en": "Visit Mototaki spring and Naso Falls with a guide. Walk while learning about landforms and how springs work."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0902": {
+   "values": {
+    "view": 2,
+    "learn": 1,
+    "move": 0,
+    "rest": 0,
+    "local": 0,
+    "unique": 2
+   },
+   "why": {
+    "view": "野鳥を観察",
+    "learn": "渡り鳥の重要中継地",
+    "unique": "春と秋の渡りの時期"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "飛島で野鳥を観察します。春と秋には渡り鳥が立ち寄る島です。",
+    "en": "Watch birds on Tobishima. Migratory birds stop on the island in spring and autumn."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0903": {
+   "values": {
+    "view": 0,
+    "learn": 2,
+    "move": 0,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "learn": "イヌワシの保護・調査拠点と展示室",
+    "unique": "イヌワシの保護・調査拠点"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "llm"
+   },
+   "lines": {
+    "ja": "鳥海イヌワシみらい館の展示室を見学します。イヌワシの保護と調査の拠点にふれます。",
+    "en": "Visit the exhibits at Chokai Inuwashi Mirai-kan. Discover a center for golden eagle conservation and research."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0904": {
+   "values": {
+    "view": 0,
+    "learn": 2,
+    "move": 0,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "learn": "ジオパーク学習の拠点",
+    "unique": "ジオパーク学習"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "鉾立ビジターセンターの展示を見学します。ジオパークについて学ぶ拠点です。",
+    "en": "Visit the displays at Hokodate Visitor Center. It is a place to learn about the geopark."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0905": {
+   "values": {
+    "view": 1,
+    "learn": 2,
+    "move": 0,
+    "rest": 0,
+    "local": 1,
+    "unique": 2
+   },
+   "why": {
+    "view": "サケの遡上",
+    "learn": "人工孵化事業の作業を見学",
+    "local": "採卵し稚魚を育成・放流",
+    "unique": "サケの遡上"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "採捕場で人工孵化事業の作業を見学します。親鮭から採卵し、稚魚を育てて放流する営みを知ることができます。",
+    "en": "Observe work at a salmon hatchery collection site. Learn how eggs are collected from adult salmon and young fish are raised and released."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-0907": {
+   "values": {
+    "view": 2,
+    "learn": 2,
+    "move": 0,
+    "rest": 0,
+    "local": 1,
+    "unique": 1
+   },
+   "why": {
+    "view": "湧水観察",
+    "learn": "地下を通って湧き出す仕組みを体感",
+    "local": "丸池様は神域",
+    "unique": "鳥海山に降った雪や雨"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "元滝伏流水や丸池様などの湧水を巡ります。雪や雨が地下を通って湧き出すしくみにふれます。",
+    "en": "Visit springs including Mototaki spring and Maruike-sama. Discover how snow and rain travel underground and emerge as springs."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1001": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 0,
+    "rest": 2,
+    "local": 0,
+    "unique": 0
+   },
+   "why": {
+    "rest": "温泉保養センター"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "rule+llm",
+    "local": "llm",
+    "unique": "llm"
+   },
+   "lines": {
+    "ja": "あぽん西浜で温泉に入ります。施設前には足湯もあります。",
+    "en": "Soak in the hot spring at Apon Nishihama. There is also a footbath in front of the facility."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1002": {
+   "values": {
+    "view": 2,
+    "learn": 0,
+    "move": 0,
+    "rest": 2,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "日本海と鳥海山を望めます",
+    "rest": "展望温泉",
+    "unique": "日本海と鳥海山"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "rule+llm",
+    "local": "llm",
+    "unique": "llm"
+   },
+   "lines": {
+    "ja": "眺海の湯で温泉に入ります。日本海と鳥海山を望めます。",
+    "en": "Soak in Chokai no Yu. Enjoy views of the Sea of Japan and Mount Chokai."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1004": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 1,
+    "rest": 1,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "徒歩約20分",
+    "rest": "山小屋泊",
+    "unique": "alpine_flower"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule+llm",
+    "rest": "rule",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "湯ノ台口の車道終点から歩き、滝の小屋に泊まります。管理人がいない時は避難小屋になる山小屋です。",
+    "en": "Walk from the Yunodai road end and stay at Taki no Koya. The hut serves as an emergency shelter when unstaffed."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1005": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 0,
+    "rest": 1,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "rest": "簡易宿泊施設兼避難小屋",
+    "unique": "thaw"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "rule",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "祓川ヒュッテに泊まります。温水シャワーと水道のある山小屋です。",
+    "en": "Stay at Haraikawa Hutte. The hut has a hot shower and running water."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1006": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 0,
+    "rest": 1,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "rest": "前泊拠点",
+    "unique": "sunrise"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "rule",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "鉾立山荘に泊まります。象潟口の前泊拠点になる山荘です。",
+    "en": "Stay at Hokodate Sanso. The lodge is a base for an overnight stay before starting from the Kisakata trailhead."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1008": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 0,
+    "rest": 1,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "竜ヶ原湿原",
+    "rest": "キャンプ場",
+    "unique": "alpine_flower"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "rule",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "祓川キャンプ場でキャンプをします。竜ヶ原湿原に隣接する野営地です。",
+    "en": "Camp at Haraikawa Campsite. The campsite is beside Ryugahara Wetland."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1009": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 0,
+    "rest": 1,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "法体の滝に隣接",
+    "rest": "キャンプ場",
+    "unique": "autumn_leaves"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "rule",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "法体園地キャンプ場でキャンプをします。法体の滝に隣接するフリーサイトです。",
+    "en": "Camp at Hottai Park Campsite. It is an open camping area beside Hottai Falls."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1013": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 0,
+    "rest": 1,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "view": "仁賀保高原",
+    "rest": "キャンプ場",
+    "unique": "fresh_green"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "llm",
+    "rest": "rule",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "仁賀保高原でキャンプをする施設です。給水管破損で当面の間一時閉鎖されています。",
+    "en": "This is a campsite in Nikaho Kogen. It is temporarily closed because of a damaged water pipe."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1101": {
+   "values": {
+    "view": 1,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 1,
+    "unique": 2
+   },
+   "why": {
+    "view": "海（カヤック約4km）・里（自転車約21km）・山",
+    "move": "カヤック約4km",
+    "local": "御浜神社",
+    "unique": "遊佐町西浜海岸をスタート"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule+llm"
+   },
+   "lines": {
+    "ja": "カヤック、自転車、登山で海から山へ進むイベントです。西浜海岸から鳥海山の神社へつなぎます。",
+    "en": "Travel from sea to mountain by kayak, bicycle and on foot in this event. The route connects Nishihama coast with shrines on Mount Chokai."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1102": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "トライアスロン大会",
+    "unique": "midsummer"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "象潟で開催されるトライアスロン大会です。開催日は象潟海水浴場が終日遊泳不可になります。",
+    "en": "This is a triathlon held in Kisakata. Kisakata beach is closed to swimming throughout the event day."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1103": {
+   "values": {
+    "view": 0,
+    "learn": 0,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "move": "自転車レース",
+    "unique": "midsummer"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "矢島で開催される自転車レースです。タイムトライアルと祓川までのレースがあります。",
+    "en": "This is a bicycle race held in Yashima. It includes a time trial and a race to Haraikawa."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes"
+   ],
+   "reviewed_by": []
+  },
+  "ACT-1104": {
+   "values": {
+    "view": 0,
+    "learn": 1,
+    "move": 2,
+    "rest": 0,
+    "local": 0,
+    "unique": 1
+   },
+   "why": {
+    "learn": "ガイド付きトレッキング",
+    "move": "7合目横断トレッキング",
+    "unique": "alpine_flower"
+   },
+   "source": {
+    "view": "llm",
+    "learn": "llm",
+    "move": "rule",
+    "rest": "llm",
+    "local": "llm",
+    "unique": "rule"
+   },
+   "lines": {
+    "ja": "鳥海山の7合目を横断するトレッキング企画です。掲載年度の登山ツアーは終了しています。",
+    "en": "This trekking program traverses the seventh station of Mount Chokai. The hiking tours for the listed year have ended."
+   },
+   "line_sources": [
+    "summary",
+    "name",
+    "subcategory",
+    "notes",
+    "08:1.5"
+   ],
+   "reviewed_by": []
+  }
+ }
+}
