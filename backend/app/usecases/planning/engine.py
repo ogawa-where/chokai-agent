@@ -330,6 +330,9 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             generic.update(t('change.day.lunch_position_to', lang, position=t('lunch.position.' + p, lang)) for p in ('morning', 'afternoon', 'between'))
             remaining = [n for n in (result.change_note or '').split('・') if n not in generic]
             payload.change_note = join_notes([outcome, *remaining, wnote], lang)
+            if any(k.startswith('count_') for k, _ in requests):
+                # 変化の1行が「入らなかった」を言うので、同じ意味の注記（note.count_unavailable）を重ねない
+                payload.notes = [n for n in payload.notes if n != t('note.count_unavailable', lang)]
     # An unachievable stored target must not keep driving later edits.
     if st.day.counts:
         for period, target in list(st.day.counts.items()):

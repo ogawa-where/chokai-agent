@@ -52,5 +52,9 @@ def outcome_notes(before, after, requests, targets, data, lang='ja', *, count_un
             same = previous and not previous.lunch.packed and previous.lunch.spot_id == spot.id
             if not same and lang == 'ja':
                 travel = f'（{travel.lstrip("、")}）' if travel else ''
+            if key == 'lunch_spot' and not near:
+                # 名指しの場所（「お昼は牧場で」）は「◯◯の近くの◯◯」と言わない。前の体験からの移動を添える
+                notes.append(t('change.day.lunch_named', lang, name=name, travel=travel))
+                continue
             notes.append(t('change.day.lunch_already' if same else 'change.day.lunch_selected', lang, place=label, name=name, travel=travel))
     return join_notes(notes, lang)
