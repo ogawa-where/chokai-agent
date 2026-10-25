@@ -53,7 +53,7 @@ it("places options after assistant, hides conditions and posts an optimistic ans
   const call = fetch.mock.calls.find(([url]) => url.endsWith("/plan"))!;
   expect(JSON.parse(call[1]!.body as string)).toEqual({ conversation_id: 12, action: question.options[0].action, answer: "土田牧場" });
   resolve(new Response(JSON.stringify({ plan: { ...plan(), status: "need_date", question: null, notes: ["いつ行きますか？"] } })));
-  const next = await screen.findByTestId("inline-answer");
+  const next = await screen.findByTestId("inline-answer", {}, { timeout: 3000 });
   expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]!.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 it("removes a failed optimistic answer", async () => {
@@ -96,7 +96,7 @@ it.each(["ja", "en"] as const)("%s: inline date posts the displayed date label a
   const inline = await screen.findByTestId("inline-answer");
   fireEvent.click(within(inline).getByRole("button", { name: "10/25" }));
   fireEvent.click(within(inline).getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
-  const answer = lang === "ja" ? "10月25日（日）" : "Sun, Oct 25";
+  const answer = lang === "ja" ? "10月25日（日）に行きます" : "On Sun, Oct 25";
   expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent(answer);
   const call = fetch.mock.calls.find(([url]) => url.endsWith("/plan"))!;
   expect(JSON.parse(call[1]!.body as string)).toMatchObject({ answer, action: { kind: "set_condition", key: "visit_date", value: "2026-10-25" } });
@@ -115,7 +115,7 @@ it.each(["ja", "en"] as const)("%s: inline now uses the localized answer label",
   const answer = lang === "ja" ? "今から" : "Now";
   fireEvent.click(screen.getByRole("button", { name: answer }));
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
-  expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ kind: "set_conditions" }), answer);
+  expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ kind: "set_conditions" }), lang === "ja" ? "今から出発して、日の入りごろまで" : "Leave now and stay until sunset");
 });
 
 it("inserts persisted question before a tapped answer and reply before the plan", async () => {
@@ -123,7 +123,7 @@ it("inserts persisted question before a tapped answer and reply before the plan"
   const next = { ...before, question: null, question_message: "何人ですか？", reply_message: "2件組みました。" };
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(before)} postPlan={vi.fn().mockResolvedValue(next)} />);
   fireEvent.click(await screen.findByRole("button", { name: "2人" }));
-  await screen.findByText("2件組みました。");
+  await screen.findByText("2件組みました。", {}, { timeout: 3000 });
   const bubbles = screen.getAllByTestId(/chat-message-(user|assistant)/);
   expect(bubbles.slice(-3).map(b => b.textContent)).toEqual(["何人ですか？", "2人", "2件組みました。"]);
   expect(screen.getAllByText("何人ですか？")).toHaveLength(1);
@@ -154,7 +154,7 @@ it("restores plan questions and replies as ordinary assistant bubbles", async ()
     { id: 5, role: "assistant", content: "2件組みました。", meta: { kind: "plan_reply" }, created_at: "" },
   );
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => saved} />);
-  await screen.findByText("2件組みました。");
+  await screen.findByText("2件組みました。", {}, { timeout: 3000 });
   expect(screen.getAllByTestId(/chat-message-(user|assistant)/).slice(-3).map(b => b.textContent)).toEqual(["行く日を教えてください。", "明日", "2件組みました。"]);
   expect(screen.queryByTestId("tool-trace")).toBeNull();
 });

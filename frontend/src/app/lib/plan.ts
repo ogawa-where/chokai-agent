@@ -104,6 +104,7 @@ export type PlanAction =
   | { kind: "set_condition"; key: string; value: string | number | boolean }
   // 設計書 2026-10-20 計画11：複数の条件を一度に更新する。
   | { kind: "set_conditions"; items: { key: string; value: string | number | boolean }[] }
+  | { kind: "skip_question"; key: "start_time" | "party" | "youngest" | "has_car" | "effort" | "interest" }
   | { kind: "recompute" }
   /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
   | { kind: "restore"; activity_id: string }
@@ -233,18 +234,22 @@ export interface TimeChip extends Chip {
 }
 
 /** ok＝プランあり／need_date＝日付だけ聞く／need_time＝出発時刻だけ聞く／day_over＝今日はもう組めない（日付を選び直す）。 */
-export type PlanStatus = "ok" | "need_date" | "need_time" | "day_over" | "need_experience";
+export type PlanStatus = "ok" | "need_date" | "need_time" | "day_over" | "need_experience" | "need_question";
 
 export interface Decision {
   key: "weather" | "safety" | "conditions" | "area" | "excluded" | "placed";
   text: string;
 }
 
+export interface QuestionOption {
+  label: string; action: PlanAction; answer?: string | null; skip?: boolean; activity_id?: string; detail?: string; area?: string; duration?: string;
+}
+
 export interface Question {
   kind?: "condition" | "experience" | "interest";
   key: string;
   text: string;
-  options: { label: string; action: PlanAction; activity_id?: string; detail?: string; area?: string; duration?: string }[];
+  options: QuestionOption[];
   free_text: boolean;
 }
 
@@ -269,6 +274,7 @@ export interface PlanPayload {
   date_chips: DateChip[];
   /** 出発時刻の候補（need_time のとき）。古いサーバは返さない。 */
   time_chips?: TimeChip[];
+  sunset?: string | null;
   change_note?: string | null;
   notes: string[];
   /** 古いサーバは返さない（無ければ一覧を出さない）。 */

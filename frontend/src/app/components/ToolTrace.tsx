@@ -18,7 +18,7 @@ export interface ToolTraceEntry extends ToolStartPayload {
   result?: ToolEndPayload;
   decisions?: Decision[];
   /** plan_day の結果の状態（聞き返しなら、組めなかったのではなく聞いたと出す）。 */
-  planStatus?: "ok" | "need_date" | "need_time" | "day_over" | "need_experience";
+  planStatus?: "ok" | "need_date" | "need_time" | "day_over" | "need_experience" | "need_question";
 }
 
 interface ToolTraceProps {
