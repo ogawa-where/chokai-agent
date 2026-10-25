@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>体験価値タグの確認</title>
+<style>
+  :root { --bg:#FAF9F6; --card:#fff; --fg:#2E2C29; --muted:#66625B; --primary:#3E7656; --line:#D9D6CF; --soft:#EDF2EA; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#22211F; --card:#2C2B28; --fg:#ECE8E1; --muted:#B4AEA4; --primary:#9CCBA8; --line:#4A4843; --soft:#33402F; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font: 16px/1.7 system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 8px 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button, label.file { min-height:44px; padding: 8px 16px; border-radius: 9999px; border:1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; cursor: pointer; }
+  button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  @media (prefers-color-scheme: dark) { button.primary { color:#1B1F1A; } }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  input[type=file] { display:none; }
+  .dim { border-top: 1px solid var(--line); padding: 12px 0; }
+  .dim:first-of-type { border-top: 0; }
+  .dim h3 { font-size: 16px; margin: 0 0 4px; }
+  .draft { color: var(--muted); font-size: 14px; }
+  .choices button { min-width: 64px; }
+  .choices button[aria-pressed="true"] { background: var(--soft); border-color: var(--primary); font-weight: 700; }
+  textarea { width:100%; min-height:44px; border-radius: 12px; border:1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; padding: 8px 12px; margin-top: 6px; }
+  .summary { color: var(--muted); font-size: 14px; }
+  .progress { font-size: 14px; color: var(--muted); }
+  .scale { font-size: 14px; color: var(--muted); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>体験価値タグの確認</h1>
+  <p class="lead">確認用の CSV（研究者は <code>experience_tags_review.csv</code>、2人目の方は <code>experience_tags_coder2.csv</code>）を読み込み、体験ごとに6つの価値へ 0／1／2 を付けます。判断の基準は <code>experience_tags_coding_guide.md</code>（第3版）です。入力はこのブラウザに自動で保存されます。最後に「CSV を書き出す」で保存してください。</p>
+
+  <div class="card">
+    <div class="row">
+      <label class="file">CSV を読み込む<input id="file" type="file" accept=".csv,text/csv"></label>
+      <button id="export" class="primary" disabled>CSV を書き出す</button>
+    </div>
+    <p id="mode" class="progress"></p>
+    <p class="scale">0＝なし　1＝ある（中心ではない）　2＝中心</p>
+  </div>
+
+  <div id="view" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <button id="prev">前へ</button>
+        <span id="pos" class="progress"></span>
+        <button id="next">次へ</button>
+      </div>
+      <h2 id="name" style="font-size:18px;margin:12px 0 4px"></h2>
+      <p id="summary" class="summary"></p>
+      <div id="dims"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:8px">
+        <button id="nextUndone">未入力の次の体験へ</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  let rows = [], header = [], mode = null, valueCol = '', noteCol = '', order = [], idx = 0, key = '';
+  const $ = (id) => document.getElementById(id);
+
+  function parseCSV(text) {
+    text = text.replace(/^﻿/, '');
+    const out = []; let row = [], field = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+        else field += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(field); field = ''; if (row.some((x) => x !== '')) out.push(row); row = [];
+      } else field += c;
+    }
+    if (field !== '' || row.length) { row.push(field); if (row.some((x) => x !== '')) out.push(row); }
+    return out;
+  }
+  const esc = (v) => /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+
+  function save() { try { localStorage.setItem(key, JSON.stringify(rows.map((r) => [r[valueCol], r[noteCol] || '']))); } catch (e) {} }
+  function restore() {
+    try {
+      const s = JSON.parse(localStorage.getItem(key) || 'null');
+      if (s && s.length === rows.length) s.forEach(([v, n], i) => { if (!rows[i][valueCol]) rows[i][valueCol] = v; if (noteCol && !rows[i][noteCol]) rows[i][noteCol] = n; });
+    } catch (e) {}
+  }
+
+  $('file').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const data = parseCSV(await f.text());
+    header = data[0]; rows = data.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ''])));
+    if (header.includes('coder1_value')) { mode = 'coder1'; valueCol = 'coder1_value'; noteCol = 'coder1_note'; }
+    else if (header.includes('coder2_value')) { mode = 'coder2'; valueCol = 'coder2_value'; noteCol = 'coder2_note'; }
+    else { $('mode').textContent = 'この CSV には coder1_value も coder2_value もありません。'; return; }
+    key = 'tagreview:' + f.name + ':' + rows.length;
+    restore();
+    order = [...new Set(rows.map((r) => r.activity_id))];
+    idx = 0; $('view').hidden = false; $('export').disabled = false;
+    $('mode').textContent = mode === 'coder1'
+      ? '研究者（1人目）の確認：下書きの値を参考に、自分の判断を付けます。'
+      : '2人目の方：下書きは表示しません。資料と手引きだけで判断してください。';
+    render();
+  });
+
+  function done(id) { return rows.filter((r) => r.activity_id === id).every((r) => r[valueCol] !== ''); }
+  function render() {
+    const id = order[idx]; const rs = rows.filter((r) => r.activity_id === id);
+    const filled = order.filter(done).length;
+    $('pos').textContent = `${idx + 1} / ${order.length}（入力済み ${filled}）`;
+    $('name').textContent = `${rs[0].name_ja}（${id}）`;
+    $('summary').textContent = rs[0].summary_ja || '';
+    const box = $('dims'); box.innerHTML = '';
+    rs.forEach((r) => {
+      const d = document.createElement('div'); d.className = 'dim';
+      const h = document.createElement('h3'); h.textContent = r.dimension_ja || r.dimension; d.appendChild(h);
+      if (mode === 'coder1' && r.draft_value !== undefined) {
+        const p = document.createElement('p'); p.className = 'draft';
+        p.textContent = `下書き：${r.draft_value}${r.draft_why ? '（' + r.draft_why + '）' : ''}`; d.appendChild(p);
+      }
+      const ch = document.createElement('div'); ch.className = 'row choices';
+      ['0', '1', '2'].forEach((v) => {
+        const b = document.createElement('button'); b.textContent = v; b.setAttribute('aria-pressed', String(r[valueCol] === v));
+        b.setAttribute('aria-label', `${r.dimension_ja || r.dimension}：${v}`);
+        b.onclick = () => { r[valueCol] = v; save(); render(); };
+        ch.appendChild(b);
+      });
+      d.appendChild(ch);
+      if (noteCol) {
+        const t = document.createElement('textarea'); t.placeholder = 'メモ（任意）'; t.value = r[noteCol] || '';
+        t.oninput = () => { r[noteCol] = t.value; save(); }; d.appendChild(t);
+      }
+      box.appendChild(d);
+    });
+  }
+  $('prev').onclick = () => { if (idx > 0) { idx--; render(); } };
+  $('next').onclick = () => { if (idx < order.length - 1) { idx++; render(); } };
+  $('nextUndone').onclick = () => { for (let k = 1; k <= order.length; k++) { const j = (idx + k) % order.length; if (!done(order[j])) { idx = j; render(); return; } } };
+  $('export').onclick = () => {
+    const lines = [header.join(',')].concat(rows.map((r) => header.map((h) => esc(r[h] ?? '')).join(',')));
+    const blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = (mode === 'coder1' ? 'experience_tags_review' : 'experience_tags_coder2') + '_filled.csv'; a.click();
+  };
+})();
+</script>
+</body>
+</html>
