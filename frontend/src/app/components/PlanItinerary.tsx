@@ -1,9 +1,11 @@
 // 行程の文字はゴシックで揃え、時刻の桁を揃える。
 import { activityImage, useImageManifest } from "../lib/images";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useLang } from "../lib/i18n";
 import {
   dateLabel,
+  freeDuration,
+  type Slot,
   groupSlots,
   levelLabel,
   mapCaption,
@@ -44,6 +46,7 @@ export function PlanItinerary({
   // そちらを含めるとほぼ毎回赤くなり、印にならない（実機の確認 2026-10-20）。
   const stop = plan.day_checks.some((n) => n.level === "stop");
   const count = plan.day_checks.length + plan.excluded.length;
+  if (plan.status === "no_plan") return <NoPlanDetails plan={plan} />;
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -81,7 +84,7 @@ export function PlanItinerary({
         className="itinerary-timeline flex flex-col"
       >
         {groupSlots(plan.slots).map((g) => (
-          <div key={`${g.slot}-${g.items[0].no}`}>
+          <div key={`${g.slot}-${g.items[0].start}`}>
             <h3 className="slot-heading">{g.heading}</h3>
             <div className="flex flex-col">
               {g.items.map((s) => {
@@ -98,10 +101,11 @@ export function PlanItinerary({
                 const image = s.kind === "activity" ? activityImage(s.activity_id) : null;
                 const activity = s.kind === "activity" && !!s.activity_id;
                 return (
+                  <Fragment key={`${s.start}-${s.kind}-${s.no}`}>
+                  {!!s.travel_minutes && s.travel_minutes > 0 && <p className="text-sm text-muted-foreground py-2">{t("plan.travel", { n: s.travel_minutes })}</p>}
                   <article
-                    key={`${s.no}-${s.activity_id ?? s.kind}`}
                     ref={(el) => registerCard?.(s.no, el)}
-                    className={`itinerary-row ${activity ? "slot-card" : "text-muted-foreground text-sm"} ${activeNo === s.no ? "is-active" : ""}`}
+                    className={`itinerary-row ${activity || s.kind === "lunch" ? "slot-card" : "text-muted-foreground text-sm"} ${activeNo === s.no ? "is-active" : ""}`}
                     data-testid="plan-slot-card"
                     data-no={s.no}
                     data-slot={s.slot}
@@ -165,12 +169,16 @@ export function PlanItinerary({
                         </span>
                       </button>
                     ) : (
-                      <p className="slot-layout">
-                        <span className="slot-time">{s.start}</span>{" "}
-                        <span>{s.title}</span>
-                      </p>
+                      <div className="slot-layout">
+                        <span className="slot-clock"><span className="slot-time">{s.start}</span>{s.kind === "lunch" && <span className="slot-no">{t("plan.lunch_pin")}</span>}</span>{" "}
+                        <div className="slot-content">
+                          <p className={s.kind === "free" ? "free-note" : "slot-title"}>{s.kind === "free" && s.free_minutes ? t("plan.free_duration", { title: s.title, duration: freeDuration(s.free_minutes) }) : s.title}</p>
+                          <LunchDetails slot={s} busy={busy || readOnly} onAction={onAction} />
+                        </div>
+                      </div>
                     )}
                   </article>
+                  </Fragment>
                 );
               })}
             </div>
@@ -210,4 +218,46 @@ function PlanNotes({ notes }: { notes: string[] }) {
       ))}
     </ul>
   );
+}
+
+export function NoPlanDetails({ plan }: { plan: PlanPayload }) {
+  const { t } = useLang();
+  return <div data-testid="no-plan-details">
+    {plan.notes.map((note, i) => <p key={i} className="text-body">{note}</p>)}
+    {plan.excluded.length > 0 && <section aria-label={t("plan.excluded_heading")}>
+      <h3 className="slot-heading">{t("plan.excluded_heading")}</h3>
+      <ul>{plan.excluded.map(item => <li key={item.activity_id}><p>{item.title}</p><p className="text-sm text-muted-foreground">{item.reason.text}</p></li>)}</ul>
+    </section>}
+  </div>;
+}
+function LunchDetails({ slot, busy, onAction }: { slot: Slot; busy: boolean; onAction: (action: PlanAction) => void }) {
+  const { t } = useLang();
+  const lunch = slot.lunch;
+  if (!lunch) return null;
+  const choose = (index: number) => {
+    if (!busy && !lunch.options[index].selected) onAction({ kind: "set_condition", key: "lunch_position", value: lunch.options[index].position });
+  };
+  return <div className="flex flex-col gap-2 text-sm text-body">
+    {slot.kind === "lunch" && !lunch.packed && <>
+      {lunch.experience && <p>{lunch.experience}</p>}
+      {lunch.food && <p>{t("plan.lunch_food", { food: lunch.food })}</p>}
+      {lunch.hours && <p>{t("plan.lunch_hours", { hours: lunch.hours })}</p>}
+    </>}
+    {lunch.checks.map((check, i) => <p key={i}>{check}</p>)}
+    {!lunch.packed && lunch.options.length >= 2 && <div role="radiogroup" aria-label={t("plan.lunch_position")}>
+      <p>{t("plan.lunch_position")}</p>
+      {lunch.options.map((option, index) => <button key={option.position} type="button" role="radio"
+        aria-checked={option.selected} disabled={busy}
+        tabIndex={option.selected || (!lunch.options.some(o => o.selected) && index === 0) ? 0 : -1}
+        className={`plan-action w-full text-left min-h-[44px] ${option.selected ? "is-on" : ""}`}
+        onClick={() => choose(index)} onKeyDown={event => {
+          const direction = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 0;
+          if (!direction && event.key !== "Home" && event.key !== "End") return;
+          event.preventDefault();
+          const next = event.key === "Home" ? 0 : event.key === "End" ? lunch.options.length - 1 : (index + direction + lunch.options.length) % lunch.options.length;
+          (event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next])?.focus();
+          choose(next);
+        }}><span><span className="block">{option.label}</span><span className="block text-sm text-muted-foreground">{option.spot_name ?? t("plan.lunch_no_spot")}</span></span></button>)}
+    </div>}
+  </div>;
 }

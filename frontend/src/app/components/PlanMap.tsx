@@ -24,6 +24,7 @@ const L: typeof LeafletNS =
   (LeafletNS as unknown as { default?: typeof LeafletNS }).default ?? LeafletNS;
 
 export interface MapPoint {
+  lunch?: boolean;
   no: number;
   lat: number;
   lon: number;
@@ -88,6 +89,7 @@ function updateLegLabels(map: LeafletNS.Map, legs: LegLine[]) {
 }
 
 interface PinGroup {
+  lunch?: boolean;
   nos: number[];
   lat: number;
   lon: number;
@@ -107,13 +109,14 @@ function distanceMeters(
 
 function groupPoints(points: MapPoint[]): PinGroup[] {
   const groups: PinGroup[] = [];
-  for (const p of [...points].sort((a, b) => a.no - b.no)) {
-    const g = groups.find((x) => distanceMeters(x, p) < SAME_PLACE_METERS);
+  for (const p of points) {
+    const g = groups.find((x) => x.lunch === p.lunch && distanceMeters(x, p) < SAME_PLACE_METERS);
     if (g) {
       g.nos.push(p.no);
       g.titles.push(p.title);
     } else {
       groups.push({
+        lunch: p.lunch,
         nos: [p.no],
         lat: p.lat,
         lon: p.lon,
@@ -134,11 +137,11 @@ function originIcon() {
   });
 }
 
-function pinIcon(nos: number[], active: boolean) {
+function pinIcon(nos: number[], active: boolean, lunch = false) {
   const width = 28 + (nos.length - 1) * 16;
   return L.divIcon({
     className: active ? "plan-pin is-active" : "plan-pin",
-    html: `<span>${nos.join(t("sep"))}</span>`,
+    html: `<span style="${lunch ? "border-radius:12px;border:2px solid currentColor" : ""}">${lunch ? t("plan.lunch_pin") : nos.join(t("sep"))}</span>`,
     iconSize: [width, 28],
     iconAnchor: [width / 2, 14],
   });
@@ -233,7 +236,7 @@ export default function PlanMap({
     .join("|");
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
   const key =
-    points.map((p) => `${p.no}:${p.lat},${p.lon}`).join("|") +
+    points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}`).join("|") +
     `#${legsKey}#${originKey}#${lang}`;
   useEffect(() => {
     const map = mapRef.current;
@@ -246,7 +249,7 @@ export default function PlanMap({
       map.setView([39.099, 140.049], 10); // 鳥海山の山頂付近
       return;
     }
-    const ordered = [...points].sort((a, b) => a.no - b.no);
+    const ordered = points;
     const latlngs = ordered.map((p) => L.latLng(p.lat, p.lon));
     const routeLegs = legs ?? [];
     // 行程と、出発点・出発区間も含めた範囲を分ける。
@@ -315,9 +318,9 @@ export default function PlanMap({
       }
     }
     for (const g of groupPoints(ordered)) {
-      const name = `${g.nos.join(t("sep"))} ${g.titles.join(" / ")}`;
+      const name = `${g.lunch ? t("plan.lunch_pin") : g.nos.join(t("sep"))} ${g.titles.join(" / ")}`;
       const marker = L.marker([g.lat, g.lon], {
-        icon: pinIcon(g.nos, false),
+        icon: pinIcon(g.nos, false, g.lunch),
         title: `${name}（${g.label}）`,
         alt: name,
         keyboard: true,
@@ -349,7 +352,7 @@ export default function PlanMap({
     for (const [marker, nos] of pinNosRef.current) {
       const active =
         activeNo !== null && activeNo !== undefined && nos.includes(activeNo);
-      marker.setIcon(pinIcon(nos, active));
+      marker.setIcon(pinIcon(nos, active, points.some(p => p.lunch && nos.includes(p.no))));
       marker.setZIndexOffset(active ? 1000 : 0);
     }
   }, [activeNo, key]);
