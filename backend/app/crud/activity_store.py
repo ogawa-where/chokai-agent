@@ -146,6 +146,7 @@ class LunchSpot:
     open_windows: list[dict] | None
     value_tags: dict[str, int]
     sources: list[dict]
+    named_only: bool = False  # 名指しされたときだけ選ぶ（申込が要る体験など。計画33）
 
 
 @dataclass(frozen=True)
@@ -493,7 +494,7 @@ def load_planning_data(data_dir: Path) -> PlanningData:
     lunch_spots = {}
     for row in _optional_read(data_dir / "lunch_spots.json").get("spots", []):
         try:
-            spot = LunchSpot(**{k: row[k] for k in LunchSpot.__dataclass_fields__})
+            spot = LunchSpot(**{k: row[k] for k in LunchSpot.__dataclass_fields__ if k in row or k != "named_only"})
             if spot.id in lunch_spots or spot.site_id not in sites or any(a not in activity_ids for a in spot.activity_ids):
                 raise ValueError("duplicate id or unknown site/activity")
             if spot.kind not in {"michinoeki", "visitor_center", "farm", "lodge", "onsen", "food_experience"}:
@@ -507,7 +508,7 @@ def load_planning_data(data_dir: Path) -> PlanningData:
                     raise ValueError("hours must be rows or null")
                 for hours in spot.hours:
                     opening, closing = dt.time.fromisoformat(hours["open"]), dt.time.fromisoformat(hours["close"])
-                    if opening >= closing or any(type(m) is not int or not 1 <= m <= 12 for m in hours.get("months", [])):
+                    if opening >= closing or any(type(m) is not int or not 1 <= m <= 12 for m in hours.get("months") or []):
                         raise ValueError("invalid hours")
             if spot.closed_rule is not None and not isinstance(spot.closed_rule, dict):
                 raise ValueError("closed_rule must be an object or null")

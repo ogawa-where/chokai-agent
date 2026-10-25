@@ -105,7 +105,7 @@ def _finalize(items, ctx, mode):
     total = 0.0
     for it in acts:
         narrative = float(any(set(it.act.narrative_ids) & set(o.act.narrative_ids) for o in acts if o is not it))
-        total += (it.score + W_NARRATIVE * narrative * it.multiplier) * min(3, max(.5, required_minutes(it.act) / 120))
+        total += (it.score + W_NARRATIVE * narrative * it.multiplier) * time_weight(it.act, ctx)
     return total
 
 
@@ -133,7 +133,7 @@ def pref_match(items: list[Item], ctx: PlanContext) -> float:
         if a is None:
             continue
         m = 1.0 if a.primary_tag in liked else SECONDARY_MATCH if a.secondary_tag in liked else 0.0
-        w = min(3, max(.5, required_minutes(a) / 120))
+        w = time_weight(a, ctx)
         total += m * w
     return total
 
@@ -171,6 +171,23 @@ def rain_fullness(items: list[Item], mode: str) -> int:
         return 3
     return sum(required_minutes(it.act) for it in items if it.act and (it.act.indoor_outdoor == "indoor" or it.act.weather <= 1))
 
+
+def time_weight(act, ctx=None) -> float:
+    """所要の重み。ふつう・のんびりは √(所要/120) を 0.6〜2.0 に切る。所要に比例させると6時間の体験が1日を
+    必ず占めた（計画33 の確認：5月・7月・10月のどの価値でも湧水めぐり6時間）。短い体験3つ（1時間×3＝2.1）が
+    6時間1本（1.73）に同じ点なら勝つ。体を動かす日（full）は所要に比例（/120 を 0.5〜3）させ、1日の山歩き1本が
+    短い体験の数に負けないようにする［仮説］。"""
+    need = required_minutes(act)
+    if ctx is not None and pace_for(ctx) == "full":
+        return min(3.0, max(0.5, need / 120))
+    return min(2.0, max(0.6, (need / 120) ** 0.5))
+
+
+# 体験に絡むお昼の場所が入る組に足す点（研究者の希望：ねむの丘のような場所をルートに組み込む）［仮説］
+W_LUNCH_SPOT = 0.3
+LUNCH_RERANK = 40  # お昼の場所まで決めて比べ直す上位の組の数（速さのため）
+LUNCH_LATEST = 13 * 60  # 組むときのお昼の開始の遅い側（お昼の場所への寄り道で 13:30 までずれてよい）［仮説］
+SLOW_MAX_MINUTES = 240  # のんびりの日に入れる体験の所要の上限（固定した体験は別）［仮説］
 
 # ［仮説］Pace caps, recovery gaps and minimum occupied minutes; evaluate against use.
 PACE_TABLE = {"slow": (2, 20, 60), "normal": (3, 10, 150), "full": (4, 0, 210)}
@@ -210,7 +227,7 @@ def _lunch_choice(items, ctx, position, named=None):
     a, b = _site(prev) if prev else None, _site(nxt) if nxt else None
     choices = []
     for spot in ctx.data.lunch_spots.values():
-        if named and spot.id != named:
+        if (named and spot.id != named) or (not named and spot.named_only):
             continue
         ab = _leg(ctx, a, b)[0]
         am = _leg(ctx, a, spot.site_id)[0]
@@ -302,6 +319,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     areas = list(ctx.data.areas)
     rain_by_area = {a: _mode_for(ctx, a) == "rain" for a in areas}
     cap, gap, minimum = PACE_TABLE[pace_for(ctx)]
+    slow = pace_for(ctx) == "slow"
     if ctx.end - ctx.start < 240:
         cap = min(cap, 2)
     counts = ctx.day_shape.counts
@@ -355,13 +373,15 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                     ranked.append((key, Assembled(area, mode, list(items), total, 0)))
             if not ate and lunch_required:
                 begin = max(690, clock)
-                if begin <= 810 and begin + 60 <= ctx.end:
+                if begin <= LUNCH_LATEST and begin + 60 <= ctx.end:
                     rec(items + [Item(1, 1, kind="lunch", begin=begin, end=begin+60)], begin+60, last_site, used, sites, tags, True)
             if len(acts) >= cap:
                 return
             for ev in cands:
                 a = ev.act
                 if a.id in used or a.first_site in sites or tags.get(a.primary_tag, 0) >= 2:
+                    continue
+                if slow and duration[a.id] > SLOW_MAX_MINUTES and a.id not in pins.values():
                     continue
                 m, est = leg(last_site, a.first_site)
                 begin = clock + m + (gap if acts else 0)
@@ -380,7 +400,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                 if hit is None:
                     continue
                 packed = not ate and a.band in (3, 4) and begin <= 720 and begin+need >= 780
-                if lunch_required and not ate and not packed and begin+need > 810:
+                if lunch_required and not ate and not packed and begin+need > LUNCH_LATEST:
                     continue
                 period = "afternoon" if ate else "morning"
                 if not lunch_required:
@@ -402,9 +422,19 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                     {**tags, a.primary_tag: tags.get(a.primary_tag, 0)+1}, ate or packed)
         rec([], ctx.start, None, set(), set(), {}, False)
     ranked.sort(key=lambda x: x[0])
-    chosen, chosen_key = None, None
-    for key, candidate in ranked:
+    # 上位の組はお昼の場所まで決めてから比べ直す（体験に絡むお昼が入る組に W_LUNCH_SPOT を足す）
+    head = []
+    for key, candidate in ranked[:LUNCH_RERANK]:
         candidate.items = _finish(candidate.items, ctx)
+        bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot for it in candidate.items) else 0.0
+        candidate.total += bonus
+        head.append(((*key[:5], -round(-key[5] + bonus, 9), *key[6:]), candidate))
+    head.sort(key=lambda x: x[0])
+    ranked = head + ranked[LUNCH_RERANK:]
+    chosen, chosen_key = None, None
+    for i, (key, candidate) in enumerate(ranked):
+        if i >= len(head):
+            candidate.items = _finish(candidate.items, ctx)
         if not verify_fn(candidate, ctx):
             chosen, chosen_key = candidate, key
             chosen.free_slots = sum(it.is_free for it in chosen.items)
