@@ -907,3 +907,17 @@ body { font-variant-numeric: tabular-nums; }
 .experience-pill { align-self: flex-start; max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: anywhere; background: transparent; }
 .experience-card:focus-visible, .experience-pill:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .experience-card:disabled { opacity: .6; }
+
+.values-question .plan-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.values-question .values-done {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.values-question .values-done:hover:not(:disabled) { background: var(--primary-active); }
+.values-question button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.slot-experience { margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }

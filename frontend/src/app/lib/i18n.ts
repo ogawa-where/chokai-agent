@@ -26,6 +26,12 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "values.limit_two": { ja: "2つまで選べます", en: "You can choose up to two" },
+  "values.limit": { ja: "{n}つまで選べます", en: "You can choose up to {n}" },
+  "values.done": { ja: "決定", en: "Done" },
+  "values.answer_one": { ja: "「{a}」がいいです", en: '"{a}", please' },
+  "values.answer_two": { ja: "「{a}」と「{b}」がいいです", en: '"{a}" and "{b}", please' },
+  "plan.theme": { ja: "この日のテーマ", en: "Theme of the day" },
   "top.hero_alt": { ja: "水を張った象潟の田と島々の向こうに雪の残る鳥海山を描いた水彩イラスト", en: "Watercolor illustration of snow-capped Mt. Chōkai beyond flooded rice fields and Kisakata islets" },
 
   "top.lead": { ja: "行きたい場所ややりたいことを話すと、鳥海での一日を一緒に考えます。", en: "Tell me where you'd like to go or what you'd like to do, and we'll plan your day in Chōkai together." },

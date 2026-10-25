@@ -1,3 +1,4 @@
+import { ValuesQuestion } from "./ValuesQuestion";
 import { useLang } from "../lib/i18n";
 import type { PlanAction, Question } from "../lib/plan";
 
@@ -6,6 +7,7 @@ export function QuestionCard({ question, disabled, onAction }: {
   question: Question; disabled: boolean; onAction: (action: PlanAction, answer?: string) => void;
 }) {
   const { t } = useLang();
+  if (question.kind === "values" || (question.max_choices ?? 0) > 1) return <ValuesQuestion key={JSON.stringify(question)} question={question} disabled={disabled} onAction={onAction} />;
   return <div data-testid="chat-question" className="forest-answer py-3">
     <p className="bubble-assistant" aria-live="polite">{question.text}</p>
     <div className="mt-2 flex flex-wrap gap-2">

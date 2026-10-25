@@ -43,6 +43,7 @@ export const INTEREST_TAGS: { id: InterestTag; label: string; label_en: string }
 export function interestLabel(tag: { label: string; label_en: string }, lang: Lang = getLang()): string {
   return lang === "en" ? tag.label_en : tag.label;
 }
+export type ValueId = "view" | "learn" | "move" | "rest" | "local" | "unique";
 export type SlotName = "morning" | "lunch" | "afternoon";
 export type DismissReason = "not_interested" | "too_hard" | "visited" | "none";
 export type Level = "stop" | "caution" | "check";
@@ -106,7 +107,7 @@ export type PlanAction =
   | { kind: "set_condition"; key: string; value: string | number | boolean }
   // 設計書 2026-10-20 計画11：複数の条件を一度に更新する。
   | { kind: "set_conditions"; items: { key: string; value: string | number | boolean }[] }
-  | { kind: "skip_question"; key: "start_time" | "party" | "youngest" | "has_car" | "effort" | "interest" }
+  | { kind: "skip_question"; key: "start_time" | "party" | "youngest" | "has_car" | "effort" | "interest" | "values" }
   | { kind: "recompute" }
   /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
   | { kind: "restore"; activity_id: string }
@@ -177,6 +178,8 @@ export interface Slot {
   kind: "activity" | "free" | "lunch_placeholder";
   activity_id?: string | null;
   title: string;
+  experience?: string | null;
+  value_tags?: Record<string, number> | null;
   duration_label?: string | null;
   interest_label?: string | null;
   reason?: Reason | null;
@@ -244,11 +247,13 @@ export interface Decision {
 }
 
 export interface QuestionOption {
+  value_id?: ValueId | null;
   label: string; action: PlanAction; answer?: string | null; skip?: boolean; activity_id?: string; detail?: string; area?: string; duration?: string;
 }
 
 export interface Question {
-  kind?: "condition" | "experience" | "interest";
+  kind?: "condition" | "experience" | "interest" | "values";
+  max_choices?: number | null;
   key: string;
   text: string;
   options: QuestionOption[];
@@ -256,6 +261,7 @@ export interface Question {
 }
 
 export interface PlanPayload {
+  theme?: { kind: "narrative" | "values"; id?: string | null; text: string } | null;
   /** Transient /plan response messages, merged by postPlan for usePlan callers. */
   trace?: PlanTraceRow[];
   question_message?: string | null;
