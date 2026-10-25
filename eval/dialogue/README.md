@@ -154,6 +154,13 @@ plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, pl
 その手の `plan.*` はそのあとのプランで照合する（利用者が「おまかせ」を選んだのと同じ）。`answer.*` は段の文のまま照合する。
 `say` の `{option.<i>}` は表示中の札の i 番目の文字に置き換える（文章で選ぶ台本）。段そのものは `L2-*-EXP-*` で見る。
 
+**手の自動の答え（`answers`・`values`）**：手が `need_question` で止まり期待もその状態でなければ、runner は問いに答えて続ける。
+`answers` は問いの key ごとの答え（`{"party": 2}` は i 番目の札、文字列は札の文字）。無ければ party は2番目、has_car は「あり」、
+youngest は小学校低学年、ほかは「あとで」か最初の札。**価値の問い（計画32。key `values`）**は手の `values`（または `answers.values`）に
+価値の id の並び（2つまで。例 `["view","rest"]`）か `"omakase"` を書く。runner は UI と同じに `{kind:"set_condition", key:"values",
+value:"view,rest"}` を押し、答えの文は「「{a}」と「{b}」がいいです」（en `"{a}" and "{b}", please`。1つなら単数の形）。無ければ「おまかせ」。
+押した答えは `auto_answers` に残る。台本は `L2-*-VAL-*`。
+
 `plan.*` の述語は、その手で plan イベント（`/plan` なら応答）が無ければ直前のプランに当てる（runner の `normalize` の既存の動き）。
 
 **走らせる日**：相対の日付（`+N`・`next:<wd>`）だけを使った。「明後日」のあとに日付を変える台本（DATE-001・OP-003）は、曜日を

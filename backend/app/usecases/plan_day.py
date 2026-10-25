@@ -770,7 +770,7 @@ _VALUE_CUES = {
     "learn": r"知りたい|学びたい|学べる|なるほど|歴史を知|仕組みを知|\blearn\b|\bdiscover\b",
     "move": r"体を動かし|運動したい|アクティブ|しっかり歩|思い切り|やりきり|\bget active\b|\bwork out\b|\bchallenge\b",
     "rest": r"のんびり|ひと息|ひといき|癒(?:し|され)|静かに過ご|静かに(?=自然)|リラックス|\brelax\b|\btake it easy\b|\bunwind\b|\bslow down\b",
-    "local": r"地元の|暮らし|信仰|祭り|郷土|土地の|\blocal (?:life|culture|people)\b|\btraditions?\b",
+    "local": r"地元の(?:暮らし|人|食|味|祭|文化|行事|お祭り)|地元ならでは|暮らし|信仰|祭り|郷土|土地の|\blocal (?:life|culture|people)\b|\btraditions?\b",
     "unique": r"ここでしか|ここだけ|この季節だけ|今だけ|\bonly here\b|\bunique to\b",
 }
 _OMAKASE_VALUES = re.compile(r"おまかせ|お任せ|任せ|なんでも|何でも|surprise me|up to you|leave it to you", re.I)
@@ -795,7 +795,7 @@ def value_mentions(text: str, lang: str = "ja") -> tuple[list[ValueId], list[Val
     likes, dislikes = [], []
     hits = sorted((m.start(), v, m) for v, cue in _VALUE_CUES.items() for m in re.finditer(cue, text, re.I))
     for _, value, match in hits:
-        neg = re.match(r"(?:したく|たく)?ない|しない", text[match.end():]) or re.search(r"\b(?:not|no|don't)\s+(?:\w+\s+){0,2}$", text[:match.start()])
+        neg = re.match(r"(?:は|も)?(?:(?:したく|たく)?ない|しない)", text[match.end():]) or re.search(r"\b(?:not|no|don't)\s+(?:\w+\s+){0,2}$", text[:match.start()])
         dest = dislikes if neg else likes
         if value not in dest:
             dest.append(value)

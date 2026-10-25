@@ -98,3 +98,23 @@
 {"id": "F023", "prior": {"date": "2026-10-18"}, "history": [["user", "今度の日曜"], ["assistant", "10月18日（日）、遊佐で組みました。"]], "text": "1人で行くことになりました", "gold": {"party_size": 1}}
 {"id": "F024", "prior": {"date": "2026-10-17", "conds": {"pets": true}}, "history": [["user", "今度の土曜、犬を連れて"], ["assistant", "10月17日（土）、組めませんでした。"]], "text": "犬と一緒に入れる場所だけでいいので探して", "gold": {}}
 {"id": "F025", "prior": {"date": "2026-10-17"}, "history": [["user", "今度の土曜"], ["assistant", "10月17日（土）、遊佐で組みました。"]], "text": "急な坂道は避けたい", "gold": {}, "optional": {"effort": "easy"}}
+{"id": "V001", "text": "子どもと静かに自然を感じたい", "gold": {"youngest": "child_any", "values": [["view", "like"], ["rest", "like"]]}}
+{"id": "V002", "text": "鳥海山の歴史を知りたいです", "gold": {"values": [["learn", "like"]]}, "optional": {"interests": [["faith_history", "like"], ["mountain", "like"]]}}
+{"id": "V003", "text": "がっつり体を動かしたい", "gold": {"values": [["move", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "V004", "text": "地元のお祭りにふれたい", "gold": {"values": [["local", "like"]]}, "optional": {"interests": [["faith_history", "like"]]}}
+{"id": "V005", "text": "ここでしか見られないものを見たい", "gold": {"values": [["unique", "like"]]}}
+{"id": "V006", "text": "のんびりはしたくないです", "gold": {"values": [["rest", "dislike"]]}}
+{"id": "V007", "text": "象潟で景色を眺めながら、のんびりしたい", "gold": {"values": [["view", "like"], ["rest", "like"]]}, "optional": {"area_hint": "kisakata_nakajimadai"}}
+{"id": "V008", "text": "元滝伏流水に行きたい", "gold": {"values": []}, "optional": {"interests": [["water", "like"]]}}
+{"id": "V009", "text": "地元の友だちと4人で行きます", "gold": {"party_size": 4, "values": []}}
+{"id": "V010", "text": "一人暮らしなので1人で行きます", "gold": {"party_size": 1, "values": []}}
+{"id": "V011", "text": "温泉でひと息つきたい", "gold": {"values": [["rest", "like"]]}, "optional": {"interests": [["onsen", "like"]]}}
+{"id": "V012", "text": "この季節だけの風景を見てみたい", "gold": {"values": [["unique", "like"]]}, "optional": {"values": [["view", "like"]]}}
+{"id": "V013", "text": "信仰の山としての鳥海山を知りたい", "gold": {"values": [["local", "like"], ["learn", "like"]]}, "optional": {"interests": [["faith_history", "like"], ["mountain", "like"]]}}
+{"id": "V014", "text": "歩くのはきついので、ゆっくり景色を楽しみたい", "gold": {"values": [["view", "like"]]}, "optional": {"effort": "easy", "values": [["rest", "like"]]}}
+{"id": "V015", "lang": "en", "text": "I'd like to take in the views with my kids", "gold": {"youngest": "child_any", "values": [["view", "like"]]}}
+{"id": "V016", "lang": "en", "text": "We want to learn about the history of the mountain", "gold": {"values": [["learn", "like"]]}, "optional": {"interests": [["faith_history", "like"], ["mountain", "like"]]}}
+{"id": "V017", "lang": "en", "text": "I want to get active and really work out", "gold": {"values": [["move", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "V018", "lang": "en", "text": "We just want to relax, nothing strenuous", "gold": {"values": [["rest", "like"]]}, "optional": {"effort": "easy"}}
+{"id": "V019", "lang": "en", "text": "We don't want to take it easy, we want a challenge", "gold": {"values": [["rest", "dislike"], ["move", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "V020", "lang": "en", "text": "Two of us, driving from Akita", "gold": {"party_size": 2, "has_car": true, "values": []}}
