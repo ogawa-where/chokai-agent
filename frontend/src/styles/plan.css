@@ -536,6 +536,8 @@
 @layer components {
   /* 会話の本文と入力欄のフォーカスを揃える。 */
   .bubble-assistant {
+    font-size: 16px;
+    line-height: 1.75;
     color: var(--body);
     background: transparent;
     border: 0;

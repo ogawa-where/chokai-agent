@@ -78,7 +78,7 @@ def test_natural_first_sentence(lang, kind):
     assert ('10時30分から' if lang == 'ja' else ' from 10:30') in text
     assert not re.search('ありそう|may be interested|中心にしました|The day centres', text)
     if kind in ('focus', 'interest', 'quote'):
-        assert ('を中心に' if lang == 'ja' else 'centred on') in text
+        assert 'を中心に' in text if lang == 'ja' else not re.search('[\u3040-\u30ff\u4e00-\u9fff]', text)  # 計画31：英語に日本語の体験名を入れない
     if kind == 'quote':
         assert ('『滝を見に行きたい』とのことなので、' if lang == 'ja' else 'You mentioned “I want to see waterfalls”, so') in text
     if kind == 'interest':

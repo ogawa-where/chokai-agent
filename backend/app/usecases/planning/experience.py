@@ -116,7 +116,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         liked_tag = next((tag for tag in (act.primary_tag, act.secondary_tag) if tag in liked), None)
         detail = ((f"For {render.tag_label(data, liked_tag, lang)} lovers" if lang == "en" else f"{render.tag_label(data, liked_tag, lang)}がお好きな方に")
                   if liked_tag else _card_line(reason.clauses[0] if reason.clauses else t("reason.duration", lang, duration=render.duration_label(act, lang))))
-        options.append(QuestionOption(answer=t("answer.experience", lang, title=act.title if lang != "en" else "This experience"), label=act.title, action=PlanAction(kind='set_condition', key='focus', value=act.id),
+        options.append(QuestionOption(answer=(t("answer.experience_unnamed", lang) if lang == "en" else t("answer.experience", lang, title=act.title)), label=act.title, action=PlanAction(kind='set_condition', key='focus', value=act.id),
             activity_id=act.id, detail=detail,
             area=area_name(data, act_area, lang), duration=render.duration_label(act, lang)))
     result.kind = 'options'

@@ -1,5 +1,6 @@
 """Pure, localized intake utterances and natural option answers."""
-from app.usecases.i18n import t, weather_text
+import re
+from app.usecases.i18n import t
 from app.usecases.planning.dates import weekday_ja
 
 KEYS = {"visit_date", "start_time", "party", "youngest", "has_car", "effort", "interest"}
@@ -82,7 +83,8 @@ def utterance(p, before, now, weather, data, lang="ja", action=None):
         if choice.target == "omakase":
             ack = t("note.omakase", lang)
         elif choice.target in data.activities:
-            ack = t("note.choice", lang, what=data.activities[choice.target].title if lang != "en" else "That experience")
+            ack = (t("intake.good_choice_unnamed", lang) if lang == "en"  # 英語に日本語の体験名を入れない（計画23）
+                   else t("intake.good_choice", lang, title=data.activities[choice.target].title))
         elif choice.target in data.tag_labels:
             ack = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
     if not ack and KEYS.intersection(before.asked):
@@ -91,20 +93,28 @@ def utterance(p, before, now, weather, data, lang="ja", action=None):
     if date_changed and weather and weather.forecast_ok:
         fc = next((f for fs in weather.forecasts.values() for f in fs if f.date == c.visit_date.value), None)
         if fc:
-            text = weather_text(fc.weather_text, lang)
-            # Unknown translations must never leak Japanese into English.
-            import re
-            if lang != "en" or not re.search(r'[ぁ-ヺ一-龯]', text):
-                pop = t("intake.pop", lang, pop=fc.pop) if fc.pop is not None and ("雨" in fc.weather_text or "Rain" in text or "rain" in text) else ""
+            # Use the leading category, never JMA's multi-clause prose.
+            match = re.match(r"\s*(晴れ?|くもり|曇り?|雨|雪)", fc.weather_text)
+            if match:
+                category = match[1]
+                category = "晴れ" if category.startswith("晴") else "くもり" if category.startswith("曇") else category
+                text = {"晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow"}[category] if lang == "en" else category
+                pop = t("intake.pop", lang, pop=fc.pop) if fc.pop is not None and category in ("雨", "雪") else ""
                 touch = t("intake.forecast", lang, weather=text, pop=pop)
+                if lang == "en" and category in ("晴れ", "くもり"):
+                    touch = touch.replace(" is forecast", " are forecast")
     if not touch and st.focus in data.activities and "focus_duration" not in st.asked:
         act = data.activities[st.focus]
         duration = render.duration_label(act, lang)
         if (act.dmin or act.dmax) and duration and p.status != "need_date":
-            touch = t("intake.duration", lang, title=act.title if lang != "en" else "This experience", duration=duration.removeprefix("about ").removeprefix("約"))
+            dur = duration.removeprefix("about ").removeprefix("約")
+            touch = (t("intake.duration_unnamed", lang, duration=dur) if lang == "en"
+                     else t("intake.duration", lang, title=act.title, duration=dur))
             st.asked.append("focus_duration")
     key = p.question.key if p.question else "start_time" if p.status == "need_time" else "visit_date"
     question = t("intake.time" if key == "start_time" else "note.need_date" if key == "visit_date" else "intake.effort" if key == "effort" else f"question.{key}", lang)
+    if not question.endswith(("。", "？") if lang != "en" else (".", "?")):
+        question += "." if lang == "en" else "。"
     text = (" " if lang == "en" else "").join(x for x in (ack, touch, question) if x)
     if p.question:
         p.question.text = text

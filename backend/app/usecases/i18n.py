@@ -878,7 +878,11 @@ T.update({'intake.skip': {'ja': '決めずに進める', 'en': 'Skip for now'},
  'answer.effort_normal': {'ja': 'ふつうに歩けます', 'en': 'Normal walking is fine'},
  'answer.effort_hard': {'ja': 'しっかり歩きたいです', 'en': "We'd like a good hike"},
  'answer.interest': {'ja': '{tag}が気になります', 'en': "I'm interested in {tag}"},
+ 'intake.good_choice': {'ja': '{title}ですね。', 'en': '{title} it is.'},
+ 'intake.good_choice_unnamed': {'ja': 'いいですね。', 'en': 'Good choice.'},
+ 'note.answer_text': {'ja': '（{answer}）', 'en': '({answer})'},
  'answer.experience': {'ja': '{title}がいいです', 'en': '{title}, please'},
+ 'answer.experience_unnamed': {'ja': 'これがいいです', 'en': 'This one, please'},
  'intake.time': {'ja': '何時ごろ出発して、何時ごろまで過ごしますか？',
                  'en': 'What time would you like to set off, and until when?'},
  'intake.effort': {'ja': '歩くのはどのくらいがよいですか？', 'en': 'How much walking would you like?'},
@@ -889,8 +893,9 @@ T.update({'intake.skip': {'ja': '決めずに進める', 'en': 'Skip for now'},
  'intake.skip1': {'ja': '承知しました。', 'en': 'Understood.'},
  'intake.skip2': {'ja': 'では、そのまま進めます。', 'en': "Let's carry on."},
  'intake.forecast': {'ja': 'その日は{weather}の予報{pop}です。', 'en': '{weather} is forecast that day{pop}.'},
- 'intake.pop': {'ja': '（降水確率{pop}%）', 'en': ' ({pop}% chance of rain)'},
- 'intake.duration': {'ja': '{title}は{duration}ほどです。', 'en': '{title} takes about {duration}.'}})
+ 'intake.pop': {'ja': '（降水確率{pop}%）', 'en': ' ({pop}% chance)'},
+ 'intake.duration': {'ja': '{title}は{duration}ほどです。', 'en': '{title} takes about {duration}.'},
+ 'intake.duration_unnamed': {'ja': '{duration}ほどです。', 'en': 'It takes about {duration}.'}})
 
 
 def norm_lang(lang: str | None) -> str:

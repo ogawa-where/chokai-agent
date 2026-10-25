@@ -181,7 +181,7 @@ def test_first_ok_explains_focus_and_interest(lang):
     st = action(st, PlanAction(kind='set_condition', key='focus', value=aid)).state
     p = plan(st, NOW, fair(DAY), data=D, lang=lang)
     text = plan_answer_text(p, data=D, lang=lang)
-    expected = 'を中心に象潟・中島台で' if lang == 'ja' else 'centred on'
+    expected = 'を中心に象潟・中島台で' if lang == 'ja' else 'built around the experience you chose'
     assert expected in text
     assert expected not in plan_answer_text(p, data=D, lang=lang, first_ok=False)
     st = liked('water'); st.conditions.start_time.value=540; st.conditions.start_time.status='confirmed'
@@ -267,8 +267,11 @@ def test_tap_events_and_answer_plan_note(monkeypatch,lang):
         p, _ = await conversations.apply_plan_action(repos,user,conv.id,
             PlanAction(kind='set_condition',key='focus',value=aid), NOW,lang=lang,answer='  元滝  ')
         messages = await repos.list_messages(conv.id)
-        assert messages[-1].meta == {'kind':'plan_note','answer':'元滝'}
-        assert messages[-1].content == ('（元滝を選びました）' if lang == 'ja' else '(Chose: 元滝)')
+        note = next(m for m in messages if m.meta and m.meta.get('kind') == 'plan_note')
+        assert note.meta == {'kind':'plan_note','answer':'元滝'}
+        assert messages[-1].meta['kind'] == 'plan_question'
+        assert messages[-1].meta['trace']
+        assert note.content == ('（元滝を選びました）' if lang == 'ja' else '(Chose: 元滝)')
         events = await repos.list_events(user.id)
         chosen = [e for e in events if e.kind == 'option_chosen']
         assert len(chosen) == 1
@@ -278,8 +281,9 @@ def test_tap_events_and_answer_plan_note(monkeypatch,lang):
         await conversations.apply_plan_action(repos,user,conv.id,
             PlanAction(kind='set_condition',key='party_size',value=3),NOW,lang=lang,answer='3人')
         messages = await repos.list_messages(conv.id)
-        assert messages[-1].meta['answer'] == '3人'
-        assert '3' in messages[-1].content
+        note = next(m for m in reversed(messages) if m.meta and m.meta.get('kind') == 'plan_note')
+        assert note.meta['answer'] == '3人'
+        assert '3' in note.content
     asyncio.run(check())
 
 

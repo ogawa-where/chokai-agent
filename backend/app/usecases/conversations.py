@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from time import monotonic
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cache
 from typing import Protocol
@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from app.core.settings import Settings, get_settings
 from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
 from app.schemas.chat import ChatMessage
-from app.schemas.plan import PlanAction, PlanPayload, PlanState
+from app.schemas.plan import PlanAction, PlanPayload, PlanState, PlanTraceRow
 from app.usecases.accounts import get_preferences
 from app.usecases.i18n import norm_lang, t
 from app.usecases.planning.dates import JST
@@ -148,7 +148,8 @@ def trim_history(messages: list[ChatMessage], max_turns: int = HISTORY_MAX_TURNS
     return out
 
 
-async def persist_pending_question(repos: Repos, conv_id: int, payload: PlanPayload, lang: str) -> str | None:
+async def persist_pending_question(repos: Repos, conv_id: int, payload: PlanPayload, lang: str,
+                                   trace: list[PlanTraceRow] | None = None) -> str | None:
     from app.usecases.plan_day import pending_question_text
     text = pending_question_text(payload, lang)
     if not text:
@@ -156,7 +157,7 @@ async def persist_pending_question(repos: Repos, conv_id: int, payload: PlanPayl
     rows = await repos.list_messages(conv_id)
     if rows and rows[-1].role == "assistant" and text.rstrip("。.") in rows[-1].content.rstrip("。."):
         return None
-    await repos.add_message(conv_id, "assistant", text, {"kind": "plan_question"})
+    await repos.add_message(conv_id, "assistant", text, {"kind": "plan_question", **({"trace": [r.model_dump() for r in trace]} if trace is not None else {})})
     return text
 
 
@@ -419,10 +420,46 @@ class PlanActionResult:
     snapshot: SnapshotRow
     question_message: str | None = None
     reply_message: str | None = None
+    trace: list[PlanTraceRow] = field(default_factory=list)
 
     def __iter__(self):
         yield self.payload
         yield self.snapshot
+
+
+def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
+                      action: PlanAction | None, answered: bool, *,
+                      now: datetime | None = None) -> list[PlanTraceRow]:
+    """Mirror engine branches; selecting an experience does not score candidates again.
+
+    build_plan fetches weather on every call. Dated payloads also build a
+    PlanContext (season/sun windows); intake returns before Evaluator/assembly.
+    """
+    keys = ["read"] if answered else []
+    if payload.status == "need_experience" and payload.question and payload.question.options:
+        keys.append("experience")
+    if payload.date is not None:
+        keys.append("weather")
+    # An existing completed plan may also be assembled for change comparisons.
+    compared = (previous is not None and previous.status == "ok" and action is not None
+                and action.kind != "undo"
+                and not (action.kind == "chip" and (action.chip_id or "").startswith("time:")))
+    if compared and now is not None:
+        from app.crud.activity_store import get_planning_data
+        from app.usecases.planning.engine import _day_over, _needs_date
+        before = previous.plan_state
+        local_now = now.astimezone(JST)
+        compared = (not _needs_date(before, local_now.date())
+                    and not _day_over(before, local_now, get_planning_data())
+                    and (not before.intake or before.weather_sig is not None))
+    if payload.status == "ok" or compared:
+        keys.append("availability")
+    if payload.status in ("need_date", "need_time", "need_question"):
+        keys.append("next_question")
+    if payload.status == "ok":
+        keys.append("plan")
+    keys.append("compose")
+    return [PlanTraceRow(key=key) for key in keys]
 
 
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
@@ -459,18 +496,34 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
     question_message = await persist_pending_question(repos, conv.id, previous_payload, lang) if answer and previous_payload else None
+    if answer and previous_payload and question_message is None:
+        from app.usecases.plan_day import pending_question_text
+        question_message = pending_question_text(previous_payload, lang)
+    answered = bool(answer) or bool(
+        action and previous_payload
+        and previous_payload.status in ("need_experience", "need_date", "need_time", "need_question"))
+    trace = plan_action_trace(payload, previous_payload, action, answered, now=now)
     reply_message = None
     if note is not None or answer:
         meta = {"kind": PLAN_NOTE_KIND}
         if answer:
             meta["answer"] = answer
-        await repos.add_message(conv.id, "user", note if note is not None else t("note.answered", lang, answer=answer), meta)
+        natural_answer = bool(answer and previous_payload and (
+            previous_payload.status in ("need_date", "need_time")
+            or previous_payload.question and any(o.answer == answer for o in previous_payload.question.options)))
+        if answer and (answer.endswith(("です", "ます", "ください", "。", ".", "?", "？"))):
+            natural_answer = True
+        content = (t("note.answer_text", lang, answer=answer) if natural_answer else
+                   note if note is not None else t("note.answered", lang, answer=answer))
+        await repos.add_message(conv.id, "user", content, meta)
     if answer and payload.status == "ok" and (previous_payload is None or previous_payload.status != "ok"):
         from app.usecases.plan_day import plan_answer_text
         reply_message = plan_answer_text(payload, lang=lang, first_ok=True)
-        await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply"})
+        await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply", "trace": [r.model_dump() for r in trace]})
+    if payload.status != "ok" and answer:
+        await persist_pending_question(repos, conv.id, payload, lang, trace)
     await repos.touch_conversation(conv.id, now)
-    return PlanActionResult(payload, snap, question_message, reply_message)
+    return PlanActionResult(payload, snap, question_message, reply_message, trace)
 
 
 async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction, now: datetime,

@@ -130,7 +130,7 @@ describe("plan decisions", () => {
     rerender(<ToolTrace entries={[done, entry]} collapsed />);
     const trace = screen.getByTestId("chat-tool-trace");
     expect(trace).not.toHaveAttribute("open");
-    expect(trace.querySelector("summary")).toHaveTextContent(lang === "ja" ? "どう組んだか" : "How I built it");
+    expect(trace.querySelector("summary")).toHaveTextContent(lang === "ja" ? "どう組んだか" : "How I planned it");
     fireEvent.click(trace.querySelector("summary")!);
     expect(screen.getAllByTestId("tool-trace-decision")).toHaveLength(6);
     rerender(<ToolTrace entries={[{ ...entry, decisions: undefined }]} collapsed />);
@@ -149,12 +149,12 @@ describe("ToolTrace: 聞き返しのターン（実機の確認 2026-10-21）", 
     planStatus: status,
     result: { id: "p", tool: "plan_day", hit_count: 0, no_hit: true, docs: [], elapsed_ms: 1 },
   });
-  it("時刻を聞いただけなら「組めませんでした」とは言わず、見出しは「どう調べたか」", () => {
+  it("次の問いを決めたら、見出しは「どう組んだか」", () => {
     render(<ToolTrace entries={[ask("need_time")]} collapsed />);
     const row = screen.getByTestId("tool-trace-entry");
-    expect(row).toHaveTextContent("出発の時刻を聞きました");
+    expect(row).toHaveTextContent("次に伺うことを決めました");
     expect(row).not.toHaveTextContent("組めませんでした");
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("どう調べたか");
+    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("どう組んだか");
   });
   it("聞き返しのターンの本文の行は「プランの説明」ではなく「まとめました」", () => {
     render(
@@ -164,11 +164,17 @@ describe("ToolTrace: 聞き返しのターン（実機の確認 2026-10-21）", 
     );
     expect(screen.getAllByTestId("tool-trace-entry")[1]).toHaveTextContent("調べた内容をまとめました");
   });
-  it("日付・日の終わりも同じ", () => {
+  it("日の終わりは別の日を伺う理由を残す", () => {
     render(<ToolTrace entries={[ask("need_date"), { ...ask("day_over"), id: "q" }]} />);
     const rows = screen.getAllByTestId("tool-trace-entry");
-    expect(rows[0]).toHaveTextContent("いつ行くかを聞きました");
-    expect(rows[1]).toHaveTextContent("別の日を聞きました");
+    expect(rows[0]).toHaveTextContent("次に伺うことを決めました");
+    expect(rows[1]).toHaveTextContent("その日はもう組めないので、別の日を伺うことにしました");
+  });
+  it("keeps the reason for asking another day in English", () => {
+    setCurrentLang("en");
+    render(<ToolTrace entries={[ask("day_over")]} />);
+    expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("That day is nearly over, so I decided to ask for another day");
+    setCurrentLang("ja");
   });
 });
 

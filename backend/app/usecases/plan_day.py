@@ -832,6 +832,19 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             and tr("answer.day_trip_only", lang) not in out.hints):
         out.hints.append(tr("answer.unparsed_datetime", lang))
 
+    # Pace wishes only: 「ゆっくり休める温泉」 describes a facility, not pace.
+    # Explicit model effort wins. Questions and negated wishes never infer effort.
+    if args.effort is None and not is_question(user_text):
+        pace_text = unicodedata.normalize("NFKC", user_text).lower()
+        negated = re.search(r"ない|なく|ません|ではなく|じゃなく|not\b|don't\b|do not\b|no\b", pace_text.replace("無理なく", "").replace("疲れない", ""))
+        if not negated:
+            easy = r"ゆっくり(?:したい|歩きたい|回りたい|過ごしたい|め)|のんびり(?:したい|過ごしたい|歩きたい)|楽に|らくに|無理なく|疲れない|\b(?:take it easy|slower pace|more relaxed|less walking|easier)\b"
+            hard = r"しっかり歩きたい|がっつり|きつくても|\b(?:more hiking|harder|challenging)\b"
+            if re.search(easy, pace_text):
+                act("effort", "easy")
+            elif re.search(hard, pace_text):
+                act("effort", "hard")
+
     mentions = safety_mentions(user_text)
     # 75歳以上・車椅子は LLM の経路から外す（E1' の適合率 0.67：「70代」「ベビーカー」を取り違えた）。
     # この2つは safety_mentions（語の照合）だけで決める
@@ -1836,7 +1849,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
             start = ""
             if time.status == "confirmed" and time.value is not None:
                 h, m = divmod(time.value, 60)
-                start = f" from {h:02d}:{m:02d}" if lang == "en" else f"{h}時" + (f"{m}分" if m else "") + "から"
+                start = f" from {h}:{m:02d}" if lang == "en" else f"{h}時" + (f"{m}分" if m else "") + "から"
             area = p.area.name if p.area else ""
             why = ""
             if slot is not None and slot is interested and not focused:
@@ -1849,7 +1862,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
                     quote = re.search('『(.+?)』', clause)
                     why = f'『{quote[1]}』とのことなので、' if quote else f"{tag}がお好きと伺ったので、"
             if lang == "en":
-                centre = f', centred on “{slot.title}”' if slot else ""
+                centre = ", built around the experience you chose" if slot is not None and slot is focused else ""
                 sentence = (f"{why}I planned {n} experiences in {area} for {day}{start}{centre}." if why
                             else f"For {day}{start}, I planned {n} experiences in {area}{centre}.")
             else:
