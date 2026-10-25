@@ -213,7 +213,10 @@ async def route_for_snapshot(
         "snapshot_id": snap.id,
         "profile": profile,
         "trigger": trigger,
-        "origin": {"lat": origin.lat, "lon": origin.lon} if origin is not None else None,
+        # 個人を特定できる位置を残さない（2026-10-26 研究者の方針）：記録の座標は小数2桁（約1km）に丸める。
+        # 道順の計算は丸める前の座標で行う。道の駅（station）は公共の場所なので丸めても困らない
+        "origin": ({"lat": round(origin.lat, 2), "lon": round(origin.lon, 2)}
+                   if origin is not None else None),
         "origin_mode": origin_mode,
         "origin_ref": origin_ref,
         "legs": len(result.legs),

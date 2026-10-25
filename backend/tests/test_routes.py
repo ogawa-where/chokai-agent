@@ -871,3 +871,15 @@ def test_road_profiles_warning_translations():
     assert routes.WALK_LONG_M == 8000
     assert t("route.walk_long", "ja") == "徒歩では遠い区間があります（車の利用を想定した行程です）"
     assert t("route.walk_long", "en") == "Some legs are long on foot; this plan assumes a car."
+
+
+def test_post_route_records_origin_rounded_to_about_1km(api, mrepos, osrm_calls):
+    """個人を特定できる位置を残さない（2026-10-26）：記録は小数2桁、道順の計算は元の座標。"""
+    _login(api)
+    conv_id, snap_id = _conv_with_snapshot(mrepos, _me(api))
+    precise = {"lat": 39.20437, "lon": 139.90381}
+    res = api.post("/route", json={"conversation_id": conv_id, "snapshot_id": snap_id, "origin": precise})
+    assert res.status_code == 200, res.text
+    assert osrm_calls["calls"][0][0] == (precise["lat"], precise["lon"])
+    ev = [e for e in mrepos._events if e.kind == "route"][-1]
+    assert ev.data["origin"] == {"lat": 39.2, "lon": 139.9}
