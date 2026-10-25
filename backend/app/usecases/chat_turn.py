@@ -114,6 +114,7 @@ from app.usecases.plan_day import (
     current_plan_block,
     plan_answer_text,
     wants_plan_first,
+    day_shape_request,
 )
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.tools import (
@@ -405,6 +406,12 @@ def build_graph(
                     and turn.plan_payload.status in ("need_experience", "need_question", "need_date", "need_time")
                     and not FACT_WORDS.search(turn.user_text) and not asks_fact_beyond_plan(turn.user_text)
                     and "plan_day" in tools_by_name):
+                return _bind_plan_first(llm, tools)
+            if (turn is not None and turn.plan_payload is not None
+                    and turn.plan_payload.status in ("ok", "no_plan")
+                    and (day_shape_request(turn.user_text) or (
+                        turn.plan_payload.question and turn.plan_payload.question.kind == "lunch"
+                        and day_shape_request("lunch " + turn.user_text))) and "plan_day" in tools_by_name):
                 return _bind_plan_first(llm, tools)
             # 対話試験 2026-10-19（L2-EN-DATE-003）：表示済みプランでは判定しない。
             if (turn is not None and turn.plan_payload is None
@@ -1851,7 +1858,12 @@ async def _fact_paragraph(text: str, tool_texts: list[str], user_text: str, mess
     except Exception:  # noqa: BLE001 - 照合の失敗で会話を止めない
         logger.exception("answer_check(plan fact): 照合に失敗した")
         return fact
-    return replaced[0] if replaced is not None else fact
+    result = replaced[0] if replaced is not None else fact
+    if result == t("answer.fact_not_grounded", lang):
+        topic = FACT_WORDS.search(user_text)
+        if topic:
+            result = (f"About {topic[0]}: " if lang == "en" else f"{topic[0]}については、") + result
+    return result
 
 
 def _looks_unreachable(exc: BaseException) -> bool:

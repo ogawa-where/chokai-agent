@@ -190,3 +190,17 @@ def test_option_refs_and_predicates():
     assert not needs_auto_omakase({'expect': {'plan.status': 'need_experience'}}, {'status': 200, 'plan': p})
     assert not needs_auto_omakase({'expect': {}, 'keep_options': True}, {'status': 200, 'plan': p})
     assert not needs_auto_omakase({'expect': {}}, {'status': 200, 'plan': {'status': 'ok'}})
+
+
+def test_day_predicates_count_only_activities(record):
+    record['plan']['slots'] += [{'slot':'afternoon','kind':'lunch','lunch':{'spot_id':'LUNCH-1'}}, {'slot':'afternoon','kind':'free'}]
+    assert check('plan.count_min', {'afternoon':1}, record)
+    assert not check('plan.count_min', {'afternoon':2}, record)
+    assert check('plan.lunch_kind', 'lunch', record)
+    assert not check('plan.lunch_kind', 'lunch_placeholder', record)
+    record['plan']['plan_state']['day']={'pace':'slow'}
+    assert check('plan.day', {'pace':'slow'}, record)
+    assert not check('plan.day', {'pace':'full'}, record)
+    assert not check('plan.count_increased', 'afternoon', record)
+    record['plan']['slots'].append({'slot':'afternoon','activity_id':'ACT-3'})
+    assert check('plan.count_increased', 'afternoon', record)

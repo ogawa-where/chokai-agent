@@ -348,6 +348,10 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                     owner = next((x.act for x in plan.items if x.act and x.begin <= 720 and x.end >= 780), None)
                     included = owner and any(w in str({k: owner.raw.get(k) for k in ("subcategory", "summary", "notes", "price")}) for w in ("昼食付", "昼食つき"))
                     checks.append(t("lunch.included" if included else "lunch.packed", lang))
+                    if owner:
+                        for nearby in ctx.data.lunch_spots.values():
+                            if nearby.site_id in owner.site_ids:
+                                checks.append(f"{nearby.name['en']} has {nearby.food['en']} (check opening hours)." if lang == "en" else f"{nearby.name['ja']}に{nearby.food['ja']}があります（営業は要確認）")
                 pos = ctx.day_shape.lunch_position or "between"
                 info = LunchInfo(spot_id=spot.id if spot else None, name=spot.name[lang] if spot else None,
                     food=spot.food[lang] if spot else None, experience=spot.experience[lang] if spot else None,
@@ -355,7 +359,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                     checks=checks, packed=it.packed, position=pos,
                     near_label=ctx.data.sites[ctx.day_shape.lunch_near].name if ctx.day_shape.lunch_near else None,
                     options=[LunchOption(position=p, label=t("lunch.position."+p, lang),
-                             spot_name=s.name[lang] if s else None, selected=p == pos) for p, s in it.lunch_options.items()])
+                             spot_name=s.name[lang] if s else None, selected=p == pos) for p, s in it.lunch_options.items()] if len({s.id if s else None for s in it.lunch_options.values()}) >= 2 else [])
             slots.append(Slot(
                 slot=name, no=sum(x.act is not None for x in plan.items)+1 if spot else 0, span=1, start=start, end=end, order_in_slot=it.order,
                 kind=("lunch" if spot else "lunch_placeholder") if lunch else "free",
@@ -967,6 +971,15 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
             if state.intake and key == "effort":
                 q.text = t("intake.effort", lang)
             return q
+    from app.usecases.planning.intake import active
+    if not active(state) and res and res.plan and "lunch" not in state.asked:
+        row = next((x for x in build_slots(res, ctx, lang) if x.lunch), None)
+        options = row.lunch.options if row else []
+        if len({o.spot_name for o in options if o.spot_name}) >= 2:
+            return Question(kind="lunch", key="lunch",
+                text="Where would you like to have lunch?" if lang == "en" else "お昼はどのあたりがいいですか？",
+                options=[QuestionOption(label=o.label + (f" ({o.spot_name})" if lang == "en" else f"（{o.spot_name}）") if o.spot_name else o.label,
+                    action=PlanAction(kind="set_condition", key="lunch_position", value=o.position)) for o in options])
     return None
 
 

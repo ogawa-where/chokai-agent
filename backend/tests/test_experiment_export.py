@@ -190,3 +190,16 @@ async def test_plan_assistant_rows_do_not_answer_typed_turns(repos):
     assert len(rows) == 1
     assert rows[0]['user_text'] == 'typed request'
     assert rows[0]['assistant_text'] == 'real answer'
+
+
+@pytest.mark.asyncio
+async def test_day_event_fields(repos, seeded):
+    user, conv = seeded['a'], seeded['conv']
+    await repos.add_event(user.id, conv.id, 'lunch_chosen', {'position':'morning','spot_id':'LUNCH-1','near':None,'source':'text'})
+    await repos.add_event(user.id, conv.id, 'activity_count', {'total':3,'morning':2,'afternoon':1,'pace':'full','lunch_spot_id':'LUNCH-1','packed':False})
+    data=await load_participant(repos,user)
+    lunch,count=event_rows(data)[-2:]
+    assert (lunch['position'],lunch['spot_id'],lunch['source']) == ('morning','LUNCH-1','text')
+    assert (count['total'],count['morning'],count['packed']) == (3,2,False)
+    summary=participant_row(data)
+    assert summary['ev_lunch_chosen'] == summary['ev_activity_count'] == 1

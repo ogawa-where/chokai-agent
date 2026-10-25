@@ -175,7 +175,7 @@ async def test_english_fact_fallback(monkeypatch):
     monkeypatch.setattr(chat_turn, 'repair_turn_answer', repair)
     text = await chat_turn._fact_paragraph('Phone: 0184-99-9999.', [], 'Phone?', [], None,
                                            Settings(), lang='en')
-    assert text == t('answer.fact_not_grounded', 'en')
+    assert text == 'About Phone: ' + t('answer.fact_not_grounded', 'en')
 
 
 @pytest.mark.asyncio

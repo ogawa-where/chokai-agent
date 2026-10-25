@@ -23,7 +23,7 @@ def test_short_answer_keeps_change_and_hint(lang, weather):
     p = plan(state(DAY), NOW, weather(DAY), lang=lang)
     text = plan_answer_text(p, lang=lang)
     assert str(sum(bool(s.activity_id) for s in p.slots)) in text
-    assert all(s.title not in text for s in p.slots if s.activity_id)
+    assert all((s.title in text if lang == "ja" else (s.experience or s.activity_id) in text) for s in p.slots if s.activity_id)
     assert t('answer.plan_closing', lang) not in text
     assert '雨の日版' not in p.model_dump_json()
     assert '晴れの日版' not in p.model_dump_json()
@@ -75,7 +75,8 @@ def test_effort_before_interests_and_ignored_questions_do_not_repeat():
     st.interests['mountain'] = Interest(mean=2, n=1)
     p = plan(st, NOW, fair(DAY))
     assert p.question.key == 'effort'
-    assert plan(p.plan_state, NOW, fair(DAY)).question is None
+    again = plan(p.plan_state, NOW, fair(DAY))
+    assert again.question is None or again.question.kind == "lunch"
     assert plan(state(None), NOW, fair(DAY)).question is None
     today = plan(state(NOW.date() + timedelta(days=1)), NOW, fair(NOW.date() + timedelta(days=1)))
     assert today.status == 'need_time' and today.question is None

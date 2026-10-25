@@ -170,6 +170,7 @@ def test_safety_invariants_hot_days():
             for pname, people in PEOPLE.items():
                 for temp in (32.0, 36.0):
                     st = state(day, has_car=car, **people)
+                    st.pinned = {"afternoon": "ACT-0106"}  # Exercise outdoor heat advice after 13:00 even when scoring prefers indoor stops.
                     st.prompted_time = True  # 出発時刻はもう聞いた（今朝の計画を need_time にせず検査する）
                     w = fair(day, temp=temp, now=now)
                     p = plan(st, now, w, data=data)
