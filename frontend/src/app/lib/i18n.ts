@@ -183,8 +183,8 @@ const DICT = {
     en: "What are you interested in? (choose any)",
   },
   "onboarding.lead": {
-    ja: "気になるものを選んでください（あとで会話の中でも変えられます）",
-    en: "Pick what appeals to you (you can change this later in the conversation)",
+    ja: "好きなものを選んでください。どう過ごしたいかは、相談のときに伺います。選ばずに「あとで決める」でも始められます",
+    en: "Pick what you like. I'll ask how you'd like to spend the day when we plan. You can also start with \"Decide later\".",
   },
   "onboarding.count": { ja: "選んだ数：", en: "Selected: " },
   "onboarding.start": { ja: "はじめる", en: "Start" },
