@@ -450,11 +450,16 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         else:
             rest.append((key, candidate))
     rerank, head = head, []
+    d = ctx.day_shape
+    lunch_wish = bool(d.lunch_spot or d.lunch_near or d.lunch_position)
     for key, candidate in rerank:
         candidate.items = _finish(candidate.items, ctx)
         bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot for it in candidate.items) else 0.0
         candidate.total += bonus
-        head.append(((*key[:5], -round(-key[5] + bonus, 9), *key[6:]), candidate))
+        # 本人がお昼の場所・位置・近くを言ったら、お昼の場所が入る組を先に（行程の途中のお昼の組に「見つかりません」と
+        # 答えていた。計画33 の対話の台本 L2-JA-DAY-003）。件数の指定・埋まった時間の段は先のまま
+        miss = int(lunch_wish and not bonus)
+        head.append(((*key[:2], miss, *key[2:5], -round(-key[5] + bonus, 9), *key[6:]), candidate))
     head.sort(key=lambda x: x[0])
     ranked = head + sorted(rest, key=lambda x: x[0])
     chosen, chosen_key = None, None
