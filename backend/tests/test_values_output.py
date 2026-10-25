@@ -59,14 +59,15 @@ def test_narrative_uses_time_order_and_data_phrases(lang):
         assert not JA.search(got.text)
 
 
-@pytest.mark.parametrize("values,ja,en", [
-    (["view"], "景色を大事にした1日", "A day built around the scenery"),
-    (["view", "rest"], "景色と、のんびりを大事にした1日", "A day built around the scenery and taking it easy"),
-    (["view", "local"], "景色を大事にした1日", "A day built around the scenery"),
+# 体験価値タグ v2: ACT-0106 は rest 0 になったので、view と rest の両方を持つ ACT-0213（法体の滝・園地）で見る
+@pytest.mark.parametrize("aid,values,ja,en", [
+    ("ACT-0106", ["view"], "景色を大事にした1日", "A day built around the scenery"),
+    ("ACT-0213", ["view", "rest"], "景色と、のんびりを大事にした1日", "A day built around the scenery and taking it easy"),
+    ("ACT-0106", ["view", "local"], "景色を大事にした1日", "A day built around the scenery"),
 ])
-def test_values_theme_only_claims_carried_values(values, ja, en):
+def test_values_theme_only_claims_carried_values(aid, values, ja, en):
     for lang, expected in [("ja", ja), ("en", en)]:
-        got = render.theme(result("ACT-0106"), context(values), lang)
+        got = render.theme(result(aid), context(values), lang)
         assert got.kind == "values"
         assert got.text == expected
         assert got.id == ("view,rest" if values == ["view", "rest"] else "view")

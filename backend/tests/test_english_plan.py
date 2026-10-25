@@ -32,16 +32,16 @@ OCT18 = Date(2026, 10, 18)
 JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5 で入らない
 
-# 計画33のタイムライン・移動・昼食を含む日本語payloadのsha256先頭16字。
+# 計画33のタイムライン・移動・昼食を含む日本語payloadのsha256先頭16字（体験価値タグ v2 で slots.value_tags だけ更新。行程は不変＝下の TASK2・LEGACY は同じ）。
 GOLDEN_PLAN = {
-    (OCT18, "start_time", "fair"): "cecaddca9a2874b3",
-    (OCT18, "start_time", "rain"): "e3f3cd43a230798b",
-    (Date(2027, 5, 15), "effort", "fair"): "167be8a495586175",
-    (Date(2027, 5, 15), "effort", "rain"): "8e1c3de4c722ea2e",
-    (Date(2027, 7, 24), "effort+car", "fair"): "395263d5f54f311d",
-    (Date(2027, 7, 24), "effort+car", "rain"): "e8c2ac292b709277",
-    (OCT18, "none", "fair"): "5836022cc5f08367",
-    (OCT18, "none", "rain"): "6c85c8db42a1d727",
+    (OCT18, "start_time", "fair"): "f777378823743bf8",
+    (OCT18, "start_time", "rain"): "45d254673c5a14d0",
+    (Date(2027, 5, 15), "effort", "fair"): "0e89cb0e4addf744",
+    (Date(2027, 5, 15), "effort", "rain"): "88dfd50e10db2adc",
+    (Date(2027, 7, 24), "effort+car", "fair"): "4d06e5c8334f41ce",
+    (Date(2027, 7, 24), "effort+car", "rain"): "11739edf09a635a0",
+    (OCT18, "none", "fair"): "1cdbcfc1c13dacf7",
+    (OCT18, "none", "rain"): "5239c89e0604e861",
 }
 # Compatibility projection with value lines/tags/theme reset.
 GOLDEN_PLAN_TASK2 = {
