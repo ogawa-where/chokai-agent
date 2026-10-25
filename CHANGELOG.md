@@ -2,6 +2,10 @@
 
 詳しい設計と判断は `docs/21_stage2_design.md`（Stage 2）と `docs/superpowers/specs/`・`docs/superpowers/plans/`。
 
+## 2026-10-27 体験価値タグ v3（move の規則を改訂）
+
+- move の2を「負荷」から「体を動かすことが中身の中心か（難易度は問わない）」に改めた（手引き第3版）。負荷は体力の安全ゲートが別に扱う。move だけ AI 2者で盲検し直し α 0.98、21判断を変更。体を動かすを選んだ人の被覆率 B 0%→100%（天井 0%→100%）。詳細は docs/research/experience_tags_v2_report.md の「第3版（move）」
+
 ## 2026-10-27 体験価値タグ v2（手引き第2版・AI盲検2回）
 
 - コーディング手引きに0/1/2の判定規則（第2版）。AI 2者（Opus・Sonnet）の盲検で α は全次元0.92以上（AI対AI。人の確認は未実施）。不一致21件を裁定し、タグを v2 に（456判断のうち134を変更）。詳細は docs/research/experience_tags_v2_report.md

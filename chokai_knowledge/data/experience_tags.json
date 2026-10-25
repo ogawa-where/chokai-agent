@@ -4,21 +4,22 @@
  "generated_at": "2026-10-26",
  "method": "rules + LLM draft (one activity at a time, evidence quotes required); human review pending",
  "metadata": {
-  "version": 2,
-  "coding_guide": "docs/research/experience_tags_coding_guide.md（第2版「判定規則」）",
+  "version": 3,
+  "coding_guide": "docs/research/experience_tags_coding_guide.md（第3版「判定規則」。move のみ第2版から改訂）",
   "method_v2": "2つの独立した盲検AIコーディング（A: Claude Opus、B: Claude Sonnet。手引き第2版と活動資料だけを参照、下書きと相互を見ない）。一致はそのまま採用、不一致21件は手引きで裁定（docs/research/experience_tags_v2_adjudication.csv）",
   "ai_alpha": {
    "view": 0.956,
    "learn": 0.947,
-   "move": 0.986,
+   "move": 0.983,
    "rest": 1.0,
    "local": 0.937,
    "unique": 0.918,
    "overall": 0.958
   },
-  "ai_alpha_note": "順序尺度 Krippendorff α、AI対AI（A対B、各n=76、overall はプール参考値）。人のコーダー1・2の一致ではない。論文には人の確認が必要",
+  "ai_alpha_note": "順序尺度 Krippendorff α、AI対AI（A対B、各n=76、overall はプール参考値で v2 の値）。move は第3版の付け直し（v2 の move は 0.986）。人のコーダー1・2の一致ではない。論文には人の確認が必要",
   "unreliable_dimensions": [],
-  "human_review": "pending"
+  "human_review": "pending",
+  "method_v3": "move だけを手引き第3版で付け直し（2＝体を動かすことが中身の中心で、コースを歩き切る・漕ぎ切る区切りがある。難易度は問わない）。2つの独立した盲検AIコーディング（A: Claude Opus、B: Claude Sonnet。手引き第3版と活動資料だけを参照、既存タグと相互を見ない）。一致はそのまま採用、不一致2件と2の上限に当たる5件を裁定（docs/research/experience_tags_v3_move_adjudication.csv）。他の5次元は v2 のまま"
  },
  "dimensions": {
   "view": {
@@ -447,14 +448,14 @@
    "values": {
     "view": 0,
     "learn": 1,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 2
    },
    "why": {
     "learn": "ガイド付きプログラム",
-    "move": "ガイド付きスノーハイク",
+    "move": "ガイド付きプログラムで歩きます",
     "unique": "冬期は通常アクセスできない中島台"
    },
    "source": {
@@ -658,7 +659,7 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
@@ -690,13 +691,13 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
    },
    "why": {
-    "move": "1時間30分のカヤック体験"
+    "move": "1時間30分のカヤック体験です"
    },
    "source": {
     "view": "llm",
@@ -722,13 +723,13 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
    },
    "why": {
-    "move": "カヌー・SUP体験"
+    "move": "無料のカヌー・SUP体験です"
    },
    "source": {
     "view": "llm",
@@ -754,13 +755,13 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
    },
    "why": {
-    "move": "カヌー体験教室"
+    "move": "カヌー体験教室です"
    },
    "source": {
     "view": "llm",
@@ -885,14 +886,15 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 0,
+    "move": 1,
     "rest": 0,
     "local": 2,
     "unique": 1
    },
    "why": {
     "local": "漁師と一緒に",
-    "unique": "天然岩ガキ"
+    "unique": "天然岩ガキ",
+    "move": "金づちで叩いて外殻の余分な部分を取り除く"
    },
    "source": {
     "view": "llm",
@@ -988,20 +990,20 @@
    "values": {
     "view": 2,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 1
    },
    "why": {
     "view": "逆さ鳥海",
-    "move": "木道を周回",
+    "move": "木道を周回します",
     "unique": "逆さ鳥海"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
     "unique": "rule"
@@ -1055,7 +1057,7 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
@@ -1122,7 +1124,7 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
@@ -1154,14 +1156,14 @@
    "values": {
     "view": 1,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
    },
    "why": {
     "view": "深雪を楽しむ",
-    "move": "スノーシューミニハイク"
+    "move": "スノーシューミニハイクです"
    },
    "source": {
     "view": "llm",
@@ -1220,7 +1222,7 @@
    "values": {
     "view": 1,
     "learn": 1,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 1
@@ -1228,7 +1230,7 @@
    "why": {
     "view": "中島台のスノーシューハイク",
     "learn": "ガイド付き行程",
-    "move": "スノーシューハイク",
+    "move": "中島台のスノーシューハイク",
     "unique": "奇形ブナ巨木群"
    },
    "source": {
@@ -1255,20 +1257,20 @@
    "values": {
     "view": 2,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 1
    },
    "why": {
     "view": "法体の滝の氷瀑",
-    "move": "スノートレッキング",
+    "move": "冬季のスノートレッキング",
     "unique": "法体の滝の氷瀑"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
     "unique": "rule"
@@ -1354,19 +1356,19 @@
    "values": {
     "view": 1,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
    },
    "why": {
-    "move": "レンタサイクル",
+    "move": "普通タイプ5台ずつを無料貸出",
     "view": "autumn_leaves"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
     "unique": "llm"
@@ -1387,20 +1389,20 @@
    "values": {
     "view": 1,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 1,
     "unique": 0
    },
    "why": {
-    "move": "観光用自転車",
+    "move": "島は小さく短時間で回れます",
     "view": "sunset",
     "local": "島の暮らしと航路"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
     "unique": "llm"
@@ -1421,19 +1423,19 @@
    "values": {
     "view": 1,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
    },
    "why": {
-    "move": "E-バイク",
+    "move": "3時間30分（約48.2km）の5コースが設定",
     "view": "autumn_leaves"
    },
    "source": {
     "view": "llm",
     "learn": "llm",
-    "move": "rule",
+    "move": "llm",
     "rest": "llm",
     "local": "llm",
     "unique": "llm"
@@ -1454,7 +1456,7 @@
    "values": {
     "view": 1,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 1
@@ -1618,13 +1620,13 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 1,
+    "move": 2,
     "rest": 0,
     "local": 0,
     "unique": 0
    },
    "why": {
-    "move": "体験乗馬レッスン・一般騎乗・ホーストレッキング"
+    "move": "ホーストレッキング"
    },
    "source": {
     "view": "llm",
@@ -1684,13 +1686,14 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 0,
+    "move": 1,
     "rest": 0,
     "local": 2,
     "unique": 0
    },
    "why": {
-    "local": "にかほ市で3時間の農業体験"
+    "local": "にかほ市で3時間の農業体験",
+    "move": "3時間の農業体験を行う"
    },
    "source": {
     "view": "llm",
@@ -1716,13 +1719,14 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 0,
+    "move": 1,
     "rest": 0,
     "local": 1,
     "unique": 0
    },
    "why": {
-    "local": "収穫体験"
+    "local": "収穫体験",
+    "move": "約60分のぶどう狩りができます"
    },
    "source": {
     "view": "llm",
@@ -1748,13 +1752,14 @@
    "values": {
     "view": 0,
     "learn": 0,
-    "move": 0,
+    "move": 1,
     "rest": 0,
     "local": 2,
     "unique": 0
    },
    "why": {
-    "local": "郷土食・調理体験"
+    "local": "郷土食・調理体験",
+    "move": "1セットとして打ちます"
    },
    "source": {
     "view": "llm",
@@ -1984,14 +1989,15 @@
    "values": {
     "view": 0,
     "learn": 2,
-    "move": 0,
+    "move": 1,
     "rest": 0,
     "local": 2,
     "unique": 0
    },
    "why": {
     "learn": "生活用具・農機具約4,000点を展示",
-    "local": "明治〜昭和の生活用具・農機具"
+    "local": "明治〜昭和の生活用具・農機具",
+    "move": "豆払き・米粉ひき・脱穀の体験ができます"
    },
    "source": {
     "view": "llm",
