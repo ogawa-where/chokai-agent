@@ -24,10 +24,11 @@ export function localizeStyle(style: StyleSpecification, lang: Lang): StyleSpeci
         lang === "ja" ? ["name:ja", "name"] : ["name:en", "name:latin", "name"]
       ).map(name => ["get", name])] as ExpressionSpecification;
     } else if (JSON.stringify(field) === JSON.stringify(["to-string", ["get", "ref"]])) {
+      // 同じ let の中の束縛は互いに見えないので、入れ子にする（実機：「Unknown variable "ref"」で style 全体が落ちた）。
       layer.layout["text-field"] = ["let", "ref", ["to-string", ["get", "ref"]],
-        "end", ["index-of", ";", ["var", "ref"]],
-        ["case", [">=", ["var", "end"], 0],
-          ["slice", ["var", "ref"], 0, ["var", "end"]], ["var", "ref"]]];
+        ["let", "end", ["index-of", ";", ["var", "ref"]],
+          ["case", [">=", ["var", "end"], 0],
+            ["slice", ["var", "ref"], 0, ["var", "end"]], ["var", "ref"]]]];
     }
   }
   return result;

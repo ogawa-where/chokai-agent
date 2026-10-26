@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { StyleSpecification } from "maplibre-gl";
 import type { Map } from "leaflet";
+import { createExpression, validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
+import liberty from "./fixtures/ofm-liberty-style.json";
 import { FIRST_RENDER_TIMEOUT_MS, OFM_ATTRIBUTION, OFM_STYLE_URL, STYLE_TIMEOUT_MS, loadVectorBasemap, localizeStyle, webglAvailable } from "../src/app/lib/basemap";
 
 const fake = vi.hoisted(() => {
@@ -36,7 +38,7 @@ it.each(["ja", "en"] as const)("地名を %s の優先順にし、元の style �
   expect(fields[0]).toEqual(expected);
   expect(fields[3]).toEqual(expected);
   expect(fields[2]).toEqual(["get", "population"]);
-  expect(fields[1]).toEqual(["let", "ref", ["to-string", ["get", "ref"]], "end", ["index-of", ";", ["var", "ref"]], ["case", [">=", ["var", "end"], 0], ["slice", ["var", "ref"], 0, ["var", "end"]], ["var", "ref"]]]);
+  expect(fields[1]).toEqual(["let", "ref", ["to-string", ["get", "ref"]], ["let", "end", ["index-of", ";", ["var", "ref"]], ["case", [">=", ["var", "end"], 0], ["slice", ["var", "ref"], 0, ["var", "end"]], ["var", "ref"]]]]);
   expect(style).toEqual(original);
 });
 it("jsdom では WebGL が無い", () => { expect(webglAvailable()).toBe(false); });
@@ -95,4 +97,17 @@ it("待機中の破棄で層を外す", async () => {
   expect(await pending).toBeNull();
   expect(fake.layer.remove).toHaveBeenCalledOnce();
   expect(onFailure).not.toHaveBeenCalled();
+});
+
+// 計画38 実機：式の誤りは style 全体を落とし、地理院へ戻ってしまう。本物の liberty（2026-10-28 取得）で確かめる。
+it.each(["ja", "en"] as const)("本物の liberty を %s に直しても style として正しい", lang => {
+  const errors = validateStyleMin(localizeStyle(liberty as unknown as StyleSpecification, lang));
+  expect(errors.map(e => e.message)).toEqual([]);
+});
+it.each([["E7;7", "E7"], ["7", "7"], ["", ""]])("道の番号 %s は %s と出す", (ref, shown) => {
+  const field = localizeStyle(style, "ja").layers[1];
+  const parsed = createExpression((field as { layout: { "text-field": unknown } }).layout["text-field"], "layers[1].layout.text-field");
+  expect(parsed.result).toBe("success");
+  const value = (parsed.value as { evaluate: (g: object, f: object) => unknown }).evaluate({ zoom: 10 }, { type: "Point", properties: { ref } });
+  expect(String(value)).toBe(shown);
 });
