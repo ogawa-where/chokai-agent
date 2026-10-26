@@ -448,7 +448,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             _, a, travel = min(options, key=lambda x: x[0])
             returning = bool(ctx.origin and ctx.origin.return_trip)
             sentence = t("addon.offer" if returning else "addon.offer_open", lang,
-                time=clock(round5(ctx.end-spare_minutes(res.plan, ctx)), lang), title=a.title,
+                time=clock(round5(ctx.end-spare_minutes(res.plan, ctx)), lang), title=a.name(lang),
                 travel=t("addon.car" if ctx.has_car else "addon.travel", lang, n=round5(travel)),
                 duration=render.duration_label(a, lang))
             payload.addon_offer = AddonOffer(activity_id=a.id, sentence=sentence,
