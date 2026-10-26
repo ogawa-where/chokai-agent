@@ -56,6 +56,8 @@ const routeStyle = () => ({
   weight: 5,
   opacity: 0.85,
   interactive: false,
+  // 計画38：暗い画面では地図（明るい地を少し落としただけ）の上で淡い緑の線が沈むので、CSS で濃い緑にする。
+  className: "route-line",
 });
 
 const GSI_PALE = "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
