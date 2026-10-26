@@ -106,7 +106,17 @@ const leaflet = vi.hoisted(() => {
 vi.mock("leaflet", () => ({ ...leaflet.api, default: leaflet.api }));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
-const OK = { ...okFixture, suggestions: [{ kind: "area", label: "ほかの地域で", action: { kind: "chip", chip_id: "other_area" } }] } as PlanPayload;
+function rebuildTomorrow() {
+  const conditions = screen.getByTestId("condition-chips");
+  const expand = conditions.querySelector<HTMLButtonElement>(".condition-summary");
+  if (expand) fireEvent.click(expand);
+  fireEvent.click(conditions.querySelector<HTMLButtonElement>('button[data-kind="date"]')!);
+  fireEvent.click(screen.getByRole("button", { name: "明日" }));
+  fireEvent.click(screen.getByRole("button", { name: "決定" }));
+  fireEvent.click(screen.getByTestId("conditions-rebuild"));
+}
+
+const OK = { ...okFixture } as PlanPayload;
 const REMOVED = removedFixture as unknown as PlanPayload;
 const NEED_DATE = needDateFixture as unknown as PlanPayload;
 const TOZAN = tozanFixture as unknown as PlanPayload;
@@ -415,21 +425,23 @@ describe("会話の画面とプラン", () => {
     setDesktop(true);
     await startPlan(OK);
     expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
-    // 設計書 2026-10-20 計画11：直し方は会話に一度だけ。
-    expect(screen.getAllByTestId("plan-suggestions")).toHaveLength(1);
+    // パネルの開閉でも候補や直し方を会話に出さない。
+    expect(screen.queryByTestId("plan-suggestions")).toBeNull();
+    expect(screen.queryByTestId("plan-chips")).toBeNull();
     expect(within(screen.getByTestId("plan-panel")).queryByTestId("plan-chips")).toBeNull();
     fireEvent.click(screen.getByTestId("plan-close"));
     expect(screen.queryByTestId("plan-panel")).toBeNull();
-    // 閉じたら会話の下に出す
+    // 閉じても会話の下には何も足さない
     expect(
-      within(screen.getByTestId("chat-plan-block")).getByTestId("plan-suggestions"),
-    ).toBeInTheDocument();
+      within(screen.getByTestId("chat-plan-block")).queryByTestId("plan-suggestions"),
+    ).toBeNull();
     for (const button of screen.getAllByRole("button", { name: /^プランを(?:開く|表示)$/ })) {
       expect(button.querySelector("svg")).toBeNull();
     }
     fireEvent.click(screen.getByTestId("plan-reopen"));
     expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
-    expect(screen.getAllByTestId("plan-suggestions")).toHaveLength(1);
+    expect(screen.queryByTestId("plan-suggestions")).toBeNull();
+    expect(screen.queryByTestId("plan-chips")).toBeNull();
   });
 
   it("次の /chat には今回の発話だけを送る（plan_state は添えない）", async () => {
@@ -519,21 +531,15 @@ describe("会話の画面とプラン", () => {
     expect(postPlanMock).not.toHaveBeenCalled();
   });
 
-  it("チップは /plan の chip を送る（/chat ではない）", async () => {
-    setDesktop(true);
-    const postPlanMock = vi
-      .fn()
-      .mockResolvedValue({ ...OK, change_note: "体力の目安を「らく」にしました" });
-    const { onSend } = await startPlan(OK, postPlanMock);
-    const panelChips = screen.getByTestId("plan-suggestions");
-    fireEvent.click(within(panelChips).getByRole("button", { name: "ほかの地域で" }));
-    expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
-      kind: "chip",
-      chip_id: "other_area",
-    }, "ほかの地域で", "suggestion");
-    expect(onSend).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByTestId("chat-message-user").at(-1)).toHaveTextContent("ほかの地域で");
-    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
+  it.each([true, false])("パソコン=%s: プランの後に候補も直し方も出さない", async (desktop) => {
+    setDesktop(desktop);
+    const postPlanMock = vi.fn();
+    await startPlan(OK, postPlanMock);
+    expect(screen.queryByTestId("plan-suggestions")).toBeNull();
+    expect(screen.queryByTestId("plan-chips")).toBeNull();
+    expect(screen.queryByText("次に送る言葉の候補")).toBeNull();
+    expect(screen.queryByText("直し方")).toBeNull();
+    expect(postPlanMock).not.toHaveBeenCalled();
   });
 
   it("/plan が失敗したら会話を汚さずにエラーを出す", async () => {
@@ -542,11 +548,7 @@ describe("会話の画面とプラン", () => {
       .fn()
       .mockRejectedValue(new Error("サーバに接続できませんでした。"));
     await startPlan(OK, postPlanMock);
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "ほかの地域で",
-      }),
-    );
+    rebuildTomorrow();
     expect(
       await within(screen.getByTestId("plan-panel")).findByRole("alert"),
     ).toHaveTextContent("プランを更新できませんでした");
@@ -767,8 +769,8 @@ describe("会話の復元とプラン", () => {
     expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
       OK.slots[0].title,
     );
-    fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
-    expect(postPlanMock).toHaveBeenCalledWith(31, { kind: "chip", chip_id: "other_area" }, "ほかの地域で", "suggestion");
+    rebuildTomorrow();
+    expect(postPlanMock).toHaveBeenCalledWith(31, expect.objectContaining({ kind: "set_conditions" }));
   });
 });
 

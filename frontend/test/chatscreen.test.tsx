@@ -58,6 +58,17 @@ function deferredSend() {
   };
 }
 
+// 条件変更で既存の /plan 操作を起こす。
+function rebuildTomorrow() {
+  const conditions = screen.getByTestId("condition-chips");
+  const expand = conditions.querySelector<HTMLButtonElement>(".condition-summary");
+  if (expand) fireEvent.click(expand);
+  fireEvent.click(conditions.querySelector<HTMLButtonElement>('button[data-kind="date"]')!);
+  fireEvent.click(screen.getByRole("button", { name: "明日" }));
+  fireEvent.click(screen.getByRole("button", { name: "決定" }));
+  fireEvent.click(screen.getByTestId("conditions-rebuild"));
+}
+
 function type(text: string) {
   fireEvent.change(screen.getByTestId("chat-input"), { target: { value: text } });
 }
@@ -817,16 +828,16 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
               { id: 1, role: "user", content: "今度の日曜、子どもと", created_at: "2026-10-17T01:00:00Z", meta: {} },
               { id: 2, role: "assistant", content: "10月18日の日曜はどうでしょう。", created_at: "2026-10-17T01:00:05Z", meta: { plan: true } },
             ],
-            plan: { ...okFixture, suggestions: [{ kind: "area", label: "ほかの地域で", action: { kind: "chip", chip_id: "other_area" } }] } as PlanPayload,
+            plan: { ...okFixture } as PlanPayload,
             snapshot_id: 1,
           }),
         )}
       />,
     );
     await screen.findByTestId("chat-plan-block");
-    fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
+    rebuildTomorrow();
     await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
-    expect(postPlan).toHaveBeenCalledWith(12, { kind: "chip", chip_id: "other_area" }, "ほかの地域で", "suggestion");
+    expect(postPlan).toHaveBeenCalledWith(12, expect.objectContaining({ kind: "set_conditions" }));
     // 「プランを更新できませんでした」の1行は出さない（ログイン画面へ戻すので）。
     expect(screen.queryByText(/プランを更新できませんでした/)).not.toBeInTheDocument();
   });
@@ -841,7 +852,7 @@ describe("invisible plan updates", () => {
     }) as MediaQueryList);
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     const d = deferredSend();
-    const restored = detail({ plan: { ...okFixture, can_undo: true, suggestions: [{ kind: "area", label: "ほかの地域で", action: { kind: "chip", chip_id: "other_area" } }] } as PlanPayload, snapshot_id: 1 });
+    const restored = detail({ plan: { ...okFixture, can_undo: true } as PlanPayload, snapshot_id: 1 });
     restored.messages.push({ id: 4, role: "assistant", content: "その後の返答", created_at: "", meta: {} });
     const postPlan = vi.fn().mockResolvedValue({ ...okFixture, change_note: "日付を10月25日にしました" });
     render(<ChatScreen onSend={d.onSend} postPlan={postPlan} loadLatest={async () => restored} />);
@@ -858,6 +869,9 @@ describe("invisible plan updates", () => {
     expect(scroll).not.toHaveBeenCalled();
     // /plan の操作：見えない印が最下部に足され、プランも最下部へ。上へは戻さない
     expect(screen.queryByTestId("plan-suggestions")).toBeNull();
+    expect(screen.queryByTestId("plan-chips")).toBeNull();
+    expect(screen.queryByText("次に送る言葉の候補")).toBeNull();
+    expect(screen.queryByText("直し方")).toBeNull();
     const conditions = screen.getByTestId("condition-chips");
     const expand = conditions.querySelector<HTMLButtonElement>(".condition-summary");
     if (expand) fireEvent.click(expand);
@@ -897,18 +911,18 @@ describe("chat and plan serialization", () => {
     const postPlan = vi.fn(() => new Promise<PlanPayload>((resolve) => { resolvePlan = resolve; }));
     const onSend = vi.fn();
     render(<ChatScreen onSend={onSend} postPlan={postPlan} loadLatest={vi.fn().mockResolvedValue(
-      detail({ plan: { ...okFixture, suggestions: [{ kind: "area", label: "ほかの地域で", action: { kind: "chip", chip_id: "other_area" } }] } as PlanPayload, snapshot_id: 1 }),
+      detail({ plan: { ...okFixture } as PlanPayload, snapshot_id: 1 }),
     )} />);
     await screen.findByTestId("chat-plan-block");
     type("次の質問");
     expect(screen.getByTestId("chat-send")).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
+    rebuildTomorrow();
     expect(postPlan).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("chat-send")).toBeDisabled();
     fireEvent.click(screen.getByTestId("chat-send"));
     fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter" });
     expect(onSend).not.toHaveBeenCalled();
-    expect(screen.getAllByTestId("chat-message-user")).toHaveLength(2);
+    expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
     expect(screen.getByTestId("chat-input")).toHaveValue("次の質問");
     await act(async () => resolvePlan(okFixture as unknown as PlanPayload));
     expect(screen.getByTestId("chat-send")).toBeEnabled();

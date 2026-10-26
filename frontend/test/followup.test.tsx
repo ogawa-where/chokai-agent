@@ -249,18 +249,20 @@ describe("外した体験", () => {
   });
 });
 
-describe("直し方のチップの置き場所", () => {
-  it("スマホは会話の下（要約カードの下）に出す", async () => {
+describe("プランの後の表示", () => {
+  it("スマホは要約カードの下に候補も直し方も出さない", async () => {
     setDesktop(false);
     await send(
       sendWith((h) => {
-        h.onPlan?.({ ...OK, suggestions: [{ kind: "focus", label: "滝を中心に", action: { kind: "chip", chip_id: "focus" } }] });
+        h.onPlan?.(OK);
         h.onToken?.("どうでしょう。");
       }),
     );
     const block = screen.getByTestId("chat-plan-block");
     expect(within(block).getByTestId("plan-summary")).toBeInTheDocument();
-    expect(within(block).getByTestId("plan-suggestions")).toBeInTheDocument();
+    expect(screen.queryByTestId("plan-suggestions")).toBeNull();
+    expect(screen.queryByTestId("plan-chips")).toBeNull();
+    expect(screen.queryByText("直し方")).toBeNull();
   });
 
   it("パソコンでも、日付を聞くときはパネルが無いので会話の下に出す", async () => {

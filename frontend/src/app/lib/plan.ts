@@ -281,7 +281,6 @@ export interface Question {
 }
 
 export interface PlanPayload {
-  suggestions?: { kind: string; label: string; action: PlanAction }[];
   thought?: string | null;
   elapsed_ms?: number | null;
   first_ok?: boolean;
@@ -391,7 +390,6 @@ export async function postPlan(
   action: PlanAction | null,
   signal?: AbortSignal,
   answer?: string,
-  via?: "suggestion",
 ): Promise<PlanPayload> {
   let resp: Response;
   try {
@@ -399,7 +397,7 @@ export async function postPlan(
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ ...await deviceHere(), conversation_id: conversationId, action, ...(via ? { via } : {}), ...(answer !== undefined ? { answer } : {}) }),
+      body: JSON.stringify({ ...await deviceHere(), conversation_id: conversationId, action, ...(answer !== undefined ? { answer } : {}) }),
       signal,
     });
   } catch (cause) {
