@@ -1,3 +1,4 @@
+import { deviceHere } from "./geo";
 export interface PlanTraceRow { key: string }
 
 // 1日プランの型と POST /plan（docs/21_stage2_design.md §3.3・§6.1・§7.2）。
@@ -75,7 +76,13 @@ export interface Interest {
   avoid: boolean;
 }
 
+export interface Origin {
+  kind: "here" | "station" | "place"; ref: string | null; label: string; lat: number; lon: number;
+  status: "confirmed" | "device"; return_trip: boolean;
+}
+
 export interface PlanState {
+  origin?: Origin | null;
   focus?: string | null;
   asked?: string[];
   version: number;
@@ -271,6 +278,9 @@ export interface Question {
 }
 
 export interface PlanPayload {
+  departure?: { label: string; time: string; travel_minutes: number | null; travel_estimated: boolean } | null;
+  return_leg?: { label: string; time: string; travel_minutes: number; travel_estimated: boolean } | null;
+  travel_note?: string | null;
   theme?: { kind: "narrative" | "values"; id?: string | null; text: string } | null;
   /** Transient /plan response messages, merged by postPlan for usePlan callers. */
   trace?: PlanTraceRow[];
@@ -376,7 +386,7 @@ export async function postPlan(
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ conversation_id: conversationId, action, ...(answer !== undefined ? { answer } : {}) }),
+      body: JSON.stringify({ ...await deviceHere(), conversation_id: conversationId, action, ...(answer !== undefined ? { answer } : {}) }),
       signal,
     });
   } catch (cause) {
@@ -416,11 +426,6 @@ export const REMOVE_REASONS: { reason: DismissReason; key: TKey }[] = [
 /** 注意の3段階の札。 */
 export function levelLabel(level: Level): string {
   return t(`plan.level.${level}` as TKey);
-}
-
-/** 地図の下に常に出す1行（18編 §4.5・21編 §8.1）。今の言語で作る。 */
-export function mapCaption(lang: Lang = getLang()): string {
-  return t("plan.map_caption", undefined, lang);
 }
 
 export interface SlotGroup {
