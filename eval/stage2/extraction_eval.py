@@ -295,6 +295,7 @@ async def run_one(item: dict, llm_required, settings, data, now: datetime) -> di
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ids", default="")
+    ap.add_argument("--set", default=str(SET), help="評価する項目の jsonl（既定は extraction_set.jsonl）")
     ap.add_argument("--run-name", default=datetime.now().strftime("%Y%m%d-%H%M"))
     ap.add_argument("--now", default="2026-10-12T10:00:00+09:00")
     a = ap.parse_args()
@@ -309,7 +310,7 @@ async def main() -> None:
     llm = build_llm(settings)
     required = llm.bind_tools(TOOLS, tool_choice="required")
     now = datetime.fromisoformat(a.now)
-    items = [json.loads(x) for x in SET.read_text().splitlines() if x.strip()]
+    items = [json.loads(x) for x in Path(a.set).read_text().splitlines() if x.strip()]
     if a.ids:
         want = set(a.ids.split(","))
         items = [i for i in items if i["id"] in want]
