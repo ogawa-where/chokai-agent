@@ -743,6 +743,7 @@ export function ChatScreen({
         if (!mountedRef.current) return;
         if (via !== "suggestion") answer = t("origin.answer");
       }
+      const quiet = answer === undefined && action.kind === "set_condition" && ["origin", "destination", "destination_same"].includes(action.key);
       const bubble: ChatMessage | undefined = answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
       if (bubble) {
         revealPlanRef.current = true;
@@ -751,7 +752,7 @@ export function ChatScreen({
       const removeBubble = () => { if (bubble && mountedRef.current) setMessages(messages => messages.filter(m => m !== bubble)); };
       let storedReply = false;
       void planner.apply(action, answer, (payload) => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || quiet) return;
         const text = payload.status === "ok" ? payload.reply_message
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
           : payload.notes[0];
@@ -773,7 +774,7 @@ export function ChatScreen({
       }, via).then(
         (note) => {
           if (note === null) removeBubble();
-          else if (!bubble && !storedReply && mountedRef.current) appendPlanNote(note);
+          else if (!quiet && !bubble && !storedReply && mountedRef.current) appendPlanNote(note);
         },
         // usePlan が投げ直すのは AuthError だけ（ほかの失敗は planner.error に出る）。
         (e: unknown) => {
@@ -785,22 +786,6 @@ export function ChatScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [busy, planner.apply, planner.plan, onAuthError],
   );
-
-  const [conditionReset, setConditionReset] = useState(0);
-  const handleUndo = useCallback(() => {
-    if (busy) return;
-    setConditionReset(n => n + 1);
-    void planner.undo().then(
-      (note) => {
-        if (note !== null && mountedRef.current) appendPlanNote(note);
-      },
-      // 401 は handlePlanAction と同じくログインへ戻す。
-      (e: unknown) => {
-        if (e instanceof AuthError && mountedRef.current) onAuthError?.();
-      },
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy, planner.undo, onAuthError]);
 
   // 「プランを見る」の開閉で会話のスクロール位置が動かないように、開くときの位置を覚えて閉じたら戻す
   // （実機 2026-10-21：戻ると 12 → 316 に動いた）。
@@ -890,10 +875,6 @@ export function ChatScreen({
     );
   }, [conversationId, currentSnapshotId, savePlan, onAuthError]);
 
-  // Even an older server must not offer undo before a plan has appeared here.
-  const shownOk = useRef<{ id: number | null; shown: boolean }>({ id: conversationId, shown: false });
-  if (shownOk.current.id !== conversationId) shownOk.current = { id: conversationId, shown: false };
-  if (plan?.status === "ok") shownOk.current.shown = true;
   const revealing = revealRequest?.payload === plan && !reveal.done;
   useEffect(() => {
     if (!revealRequest || revealRequest.payload !== plan) return;
@@ -915,9 +896,7 @@ export function ChatScreen({
         plan,
         busy: busy || revealing,
         error: planner.error,
-        canUndo: planner.canUndo && shownOk.current.shown && plan.status === "ok",
         onAction: handlePlanAction,
-        onUndo: handleUndo,
         onNewConversation: () => void handleNewConversation(),
       }
     : null;
@@ -1117,7 +1096,7 @@ export function ChatScreen({
         {!revealing && <div className="contents">
         {!messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
-        {(plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
+        {(plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {showRebuilding && !pending && (
           <p

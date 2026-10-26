@@ -6,17 +6,17 @@
 // - PlanSummaryCard: スマホの会話の中に出す要約カード。
 // - PlanChips: 直し方のチップ（会話の中とパネルの両方で使う）。
 //
-// 注意・理由・変化の1行はサーバの定型文をそのまま出す（21編 §4.2：言い換えない）。
+// 注意・理由はサーバの文をそのまま出す。変化の帯と undo の操作は表示しない。
 // 操作はすべて onAction（POST /plan）に渡す。会話（/chat）には送らない。
 //
 // 登録とマイプラン（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §5.1）:
 // - onSave / saveState: 「このプランを登録」（status ok で snapshot_id が分かるときだけ）。
 //   押した後は「登録しました」／同じ内容なら「登録済みです」をその場に出す（止めない）。
-// ルート検索（同 §6.3）: conversationId と snapshot の id が分かるとき、地図の上に「ルートを出す」
-// （RouteControls）。読み取り専用（マイプラン）でも出す。
+// ルート検索: snapshot の出発地・到着地から自動表示する。RouteControls で地点を変更する。
+// 読み取り専用（マイプラン）では経路を表示し、地点変更の入口は出さない。
 //
 // - readOnly: マイプランの詳細。登録時の payload をそのまま描き、チップ・外す・固定・
-//   元に戻す・前提の切り替え・登録ボタンなど操作は出さない。
+//   前提の切り替え・登録ボタンなど操作は出さない。
 //
 // 英語（spec §7・計画6 Task 5）: 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は
 // 組んだときの言語のまま出す（言語を切り替えても表示中のプランは変えない。Review Focus 5）。
@@ -58,7 +58,6 @@ import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
 
 import { logEvent } from "../lib/events";
 import type { TimelineLeg } from "../lib/timeline";
-import type { Origin } from "../lib/plan";
 
 const PlanMap = lazy(() => import("./PlanMap"));
 
@@ -66,9 +65,9 @@ export interface PlanControls {
   plan: PlanPayload;
   busy: boolean;
   error: string | null;
-  canUndo: boolean;
+
   onAction: (action: PlanAction) => void;
-  onUndo: () => void;
+
   /** 「新しい相談を始める」（suggest_new_conversation のとき）。無ければボタンを出さない。 */
   onNewConversation?: () => void;
 }
@@ -268,49 +267,6 @@ export function NewConversationSuggest({ controls }: { controls: PlanControls })
   );
 }
 
-function ChangeBar({
-  plan,
-  busy,
-  canUndo,
-  onUndo,
-  error,
-}: Omit<PlanControls, "onAction">) {
-  if (!plan.change_note && !canUndo && !error) return null;
-  return (
-    <div className="change-bar" data-testid="plan-change-bar">
-      {error ? (
-        <p
-          role="alert"
-          className="flex-1 min-w-0 text-destructive"
-          style={{ fontSize: "14px" }}
-        >
-          {error}
-        </p>
-      ) : (
-        <p
-          className="flex-1 min-w-0 text-body"
-          style={{ fontSize: "14px" }}
-          aria-live="polite"
-          data-testid="plan-change-note"
-        >
-          {plan.change_note ?? ""}
-        </p>
-      )}
-      {canUndo && plan.status === "ok" && (
-        <button
-          type="button"
-          className="plan-action shrink-0"
-          onClick={onUndo}
-          disabled={busy}
-          data-testid="plan-undo"
-        >
-          {t("plan.undo")}
-        </button>
-      )}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // 「このプランを登録」（§5.1）
 // ---------------------------------------------------------------------------
@@ -454,6 +410,7 @@ function MapBlock({
   selectedLeg,
   onClear,
   route,
+  onRouteAction,
 }: {
   selectedLeg?: TimelineLeg | null;
   onClear?: () => void;
@@ -466,6 +423,7 @@ function MapBlock({
   fill?: boolean;
   /** ルート検索（§6.3）。無ければ今までどおり。 */
   route?: RouteSearch;
+  onRouteAction?: (action: PlanAction) => void;
 }) {
   return (
     <div className={`map-block flex flex-col ${fill ? "flex-[1_0_auto]" : ""}`}>
@@ -480,7 +438,7 @@ function MapBlock({
           selectedLeg={selectedLeg}
           onClear={onClear}
           destination={
-            (plan.plan_state as { destination?: Origin | null }).destination ??
+            plan.plan_state.destination ??
             plan.plan_state.origin
           }
           points={mapPoints(plan)}
@@ -489,7 +447,7 @@ function MapBlock({
           onSelect={onSelect}
           className={`${className} plan-map`}
           legs={route?.legs}
-          origin={route?.origin ?? plan.plan_state.origin}
+          origin={route ? route.origin : plan.plan_state.origin}
           pickingOrigin={route?.picking}
           onPickOrigin={route?.pick}
         />
@@ -499,7 +457,7 @@ function MapBlock({
           {plan.travel_note}
         </p>
       )}
-      {route && <RouteControls route={route} />}
+      {route && <RouteControls key={plan.snapshot_id} route={route} plan={plan} onAction={onRouteAction} />}
     </div>
   );
 }
@@ -634,7 +592,7 @@ export function PlanPanel({
           <X size={18} />
         </button>
       </header>
-      {!readOnly && <ChangeBar {...controls} />}
+      {controls.error && <p role="alert">{controls.error}</p>}
       <div className="plan-workspace">
         <div className="plan-map-column shrink-0 px-4 pt-3 pb-1 border-b border-border">
           <MapBlock
@@ -646,6 +604,7 @@ export function PlanPanel({
             onSelect={link.scrollToCard}
             className="h-[28vh] min-h-[180px] max-h-[300px]"
             route={route}
+            onRouteAction={readOnly ? undefined : controls.onAction}
           />
         </div>
         <div
@@ -850,9 +809,10 @@ export function PlanOverlay({
             onSelect={link.scrollToCard}
             className="overlay-map-canvas"
             route={route}
+            onRouteAction={controls.onAction}
           />
         </div>
-        <ChangeBar {...controls} />
+        {controls.error && <p role="alert">{controls.error}</p>}
         <div
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
           data-testid="plan-scroll"

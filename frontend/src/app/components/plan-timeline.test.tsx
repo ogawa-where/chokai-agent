@@ -122,9 +122,7 @@ it("区間を地図に渡し、ピンでカードを開いて動きを付けず�
         plan,
         busy: false,
         error: null,
-        canUndo: false,
         onAction: vi.fn(),
-        onUndo: vi.fn(),
       }}
       onClose={vi.fn()}
       conversationId={9}

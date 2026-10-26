@@ -124,9 +124,7 @@ function controls(plan: PlanPayload, over: Partial<PlanControls> = {}): PlanCont
     plan,
     busy: false,
     error: null,
-    canUndo: false,
     onAction: vi.fn(),
-    onUndo: vi.fn(),
     ...over,
   };
 }

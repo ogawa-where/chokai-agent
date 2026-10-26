@@ -1,28 +1,142 @@
-// 「ルートを出す」（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §6.3）。
-//
-// 地図の上の3つのボタン：
-// - 「現在地から」: getCurrentPosition。使えない（非対応・HTTP・拒否・10秒）ときはタップのモードへ
-//   切り替えて「位置情報が使えないので、地図をタップして出発点を選んでください」（Review Focus 4）
-// - 「地図をタップして選ぶ」: 地図のタップ → 出発点 → 道順
-// - 「道の駅から」: GET /route/origins の先頭（道の駅象潟）を選んだ <select> と「この道の駅から出す」を
-//   出す。押すまで送らない（開いただけの候補を events に残さない。最終レビュー Minor #5）
-// 取れなければサーバの1行（通信の失敗は「経路を取得できませんでした」）で、地図は直線のまま。
-// マイプラン（読み取り専用）でも使う（会話と snapshot の id は登録の行から）。
-// 英語（計画6 Task 5）: 文は lib/i18n の辞書（「出発」→ "Start"、「車 約N分」→ "approx. N min by car"）。
-// 道の駅の select と「この道の駅から出す」は 400px 未満で2行に分ける（英語のボタンが長く、候補名が切れる）。
-import { Loader2 } from "lucide-react";
-
+// 地図の手段切替と、出発地・到着地を保存する小さなシート。
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { useLang } from "../lib/i18n";
 import type { RouteSearch } from "../lib/useRouteSearch";
+import type { Origin, PlanAction, PlanPayload, RouteOrigin } from "../lib/plan";
+import { getCurrentPosition, getOrigins } from "../lib/route";
 
-/** 地図の上のボタン群と、選んでいる間の案内。 */
-export function RouteControls({ route }: { route: RouteSearch }) {
-  const { t } = useLang();
+export const normalizePlace = (value: string) =>
+  value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const kinds = ["michinoeki", "office", "trailhead", "station", "facility"];
+
+export function RouteControls({
+  route,
+  plan,
+  onAction,
+}: {
+  route: RouteSearch;
+  plan?: PlanPayload;
+  onAction?: (action: PlanAction) => void;
+}) {
+  const { t, lang } = useLang();
+  const en = lang === "en";
+  const [open, setOpen] = useState(false);
+  const [separate, setSeparate] = useState<boolean | null>(null);
+  const [field, setField] = useState<"origin" | "destination" | null>(null);
+  const [query, setQuery] = useState("");
+  const [origins, setOrigins] = useState<RouteOrigin[]>([]);
+  const [error, setError] = useState("");
+  const [locating, setLocating] = useState(false);
+  const [picking, setPicking] = useState<"origin" | "destination" | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  const locatingRequest = useRef(0);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const close = () => {
+    locatingRequest.current++;
+    setLocating(false);
+    setOpen(false);
+    button.current?.focus();
+  };
+  useEffect(() => {
+    if (!open) return;
+    dialog.current?.querySelector<HTMLElement>("button")?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }
+      if (event.key === "Tab") {
+        const items = Array.from(
+          dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input") ??
+            [],
+        );
+        const first = items[0],
+          last = items.at(-1);
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        }
+        if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("keydown", key, true);
+    };
+  }, [open]);
+  useEffect(() => {
+    if (!route.enabled) return;
+    let active = true;
+    getOrigins().then(
+      (list) => {
+        if (active) setOrigins(list);
+      },
+      () => {
+        if (active) setError(t("route.err.failed"));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [route.enabled, t]);
   if (!route.enabled) return null;
-  const { busy } = route;
+  const origin = plan?.plan_state.origin;
+  const destination = plan?.plan_state.destination ?? origin;
+  const same = separate === null ? !plan?.plan_state.destination : !separate;
+  const name = (point?: Origin | null) => {
+    if (!point) return en ? "Not selected" : "未選択";
+    if (!en) return point.label;
+    return (
+      origins.find((o) => o.id === point.ref)?.name_en ||
+      (point.kind === "here"
+        ? "Current location"
+        : point.ref
+          ? "Selected place"
+          : "Map location")
+    );
+  };
+  const title = en ? "Change route" : "ルートを変更";
+  const fieldName = (key: "origin" | "destination") =>
+    key === "origin" ? (en ? "Start" : "出発地") : en ? "Destination" : "到着地";
+  const save = (key: "origin" | "destination", value: string) => {
+    onAction?.({ kind: "set_condition", key, value });
+    setPicking(null);
+    close();
+  };
+  const groupName = (kind: string) =>
+    (en
+      ? [
+          "Roadside stations",
+          "City and town halls",
+          "Trailheads",
+          "Stations",
+          "Facilities",
+        ]
+      : ["道の駅", "市役所・町役場", "登山口", "駅", "施設"])[
+      Math.max(0, kinds.indexOf(kind))
+    ];
+  const filtered = origins.filter((o) =>
+    [o.label, o.name_en ?? "", ...(o.aliases ?? [])].some((v) =>
+      normalizePlace(v).includes(normalizePlace(query)),
+    ),
+  );
   return (
     <div className="route-controls" data-testid="route-controls">
-      {/* 設計書 2026-10-20 §5：手段を2択で示す。 */}
       <div className="route-buttons">
         {(["driving", "foot"] as const).map((mode) => (
           <button
@@ -36,89 +150,184 @@ export function RouteControls({ route }: { route: RouteSearch }) {
           </button>
         ))}
       </div>
-      <span className="route-controls-label" aria-hidden>
-        {t("route.title")}
-      </span>
-      <div role="group" aria-label={t("route.title")} className="route-buttons">
-        <button
-          type="button"
-          className="route-button"
-          onClick={route.fromHere}
-          disabled={busy}
-        >
-          {t("route.here")}
-        </button>
-        <button
-          type="button"
-          className="route-button"
-          onClick={route.startPicking}
-          disabled={busy}
-          aria-pressed={route.picking}
-        >
-          {t("route.tap")}
-        </button>
-        <button
-          type="button"
-          className="route-button"
-          onClick={route.fromStation}
-          disabled={busy}
-        >
-          {t("route.station")}
-        </button>
-      </div>
-      {route.stationId && route.origins && (
-        <div className="route-station mt-1.5 flex flex-wrap items-center gap-2">
-          <label className="flex min-w-0 flex-1 items-center gap-2 max-[400px]:basis-full">
-            <span className="text-muted-foreground" style={{ fontSize: "14px" }}>
-              {t("route.origin")}
-            </span>
-            <select
-              aria-label={t("route.origin")}
-              value={route.stationId}
-              disabled={busy}
-              onChange={(e) => route.chooseStation(e.target.value)}
-            >
-              {route.origins.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+      <div className="route-summary">
+        <span>
+          {same
+            ? en
+              ? `Round trip from ${name(origin)}`
+              : `${name(origin)}発着`
+            : `${name(origin)} → … → ${name(destination)}`}
+        </span>
+        {onAction && (
           <button
-            type="button"
+            ref={button}
             className="route-button"
-            onClick={route.confirmStation}
-            disabled={busy}
+            onClick={() => {
+              setSeparate(null);
+              setField(null);
+              setQuery("");
+              setOpen(true);
+            }}
           >
-            {t("route.confirm_station")}
+            {title}
           </button>
+        )}
+      </div>
+      {picking && (
+        <p className="route-pick-hint" role="status">
+          {en
+            ? `Tap the map to select ${fieldName(picking).toLowerCase()}`
+            : `地図をタップして${fieldName(picking)}を選んでください`}{" "}
+          <button
+            className="route-button"
+            onClick={() => {
+              route.cancelPicking();
+              setPicking(null);
+              button.current?.focus();
+            }}
+          >
+            {en ? "Cancel" : "取り消し"}
+          </button>
+        </p>
+      )}
+      {open && (
+        <div
+          className="route-change-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) close();
+          }}
+        >
+          <div
+            ref={dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            className="route-change-sheet"
+          >
+            <div className="route-change-heading">
+              <strong>{title}</strong>
+              <button
+                className="icon-button"
+                aria-label={t("plan.close")}
+                onClick={close}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <button
+              className="route-choice"
+              onClick={() => {
+                setField("origin");
+                setQuery("");
+              }}
+            >
+              {fieldName("origin")}: {name(origin)}
+            </button>
+            <label className="route-choice">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={same}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    setSeparate(false);
+                    onAction?.({
+                      kind: "set_condition",
+                      key: "destination_same",
+                      value: true,
+                    });
+                    setField(null);
+                  } else {
+                    setSeparate(true);
+                    setField("destination");
+                    setQuery("");
+                  }
+                }}
+              />
+              {en ? "Same as start" : "出発地と同じ"}
+            </label>
+            {(!same || field === "destination") && (
+              <button className="route-choice" onClick={() => setField("destination")}>
+                {fieldName("destination")}: {name(destination)}
+              </button>
+            )}
+            {field && (
+              <section aria-label={fieldName(field)}>
+                <button
+                  className="route-choice"
+                  disabled={locating}
+                  onClick={async () => {
+                    const request = ++locatingRequest.current;
+                    setLocating(true);
+                    const point = await getCurrentPosition();
+                    if (!alive.current || request !== locatingRequest.current) return;
+                    setLocating(false);
+                    if (point) save(field, `here:${point.lat},${point.lon}`);
+                    else
+                      setError(
+                        en
+                          ? "Location unavailable. Choose a place or tap the map."
+                          : "位置情報が使えません。地点を探すか、地図をタップして選んでください。",
+                      );
+                  }}
+                >
+                  {en ? "Current location" : "現在地"}
+                </button>
+                <button
+                  className="route-choice"
+                  onClick={() => {
+                    const key = field;
+                    route.setPickHandler((point) => {
+                      save(key, `tap:${point.lat},${point.lon}`);
+                    });
+                    route.startPicking();
+                    setPicking(key);
+                    close();
+                  }}
+                >
+                  {t("route.tap")}
+                </button>
+                <label>
+                  {en ? "Search by name" : "名前で探す"}
+                  <input
+                    className="route-search-input"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </label>
+                <div className="route-candidates">
+                  {kinds.map((kind) => {
+                    const list = filtered.filter((o) => o.kind === kind);
+                    return (
+                      list.length > 0 && (
+                        <section key={kind}>
+                          <h3>{groupName(kind)}</h3>
+                          {list.map((o) => (
+                            <button
+                              key={o.id}
+                              className="route-choice"
+                              style={{ minHeight: 44 }}
+                              onClick={() => save(field, o.id)}
+                            >
+                              <span>{en ? o.name_en || o.id : o.label}</span>
+                              <small>{groupName(kind)}</small>
+                            </button>
+                          ))}
+                        </section>
+                      )
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+            {error && <p role="alert">{error}</p>}
+          </div>
         </div>
       )}
-      {busy && (
-        <p
-          className="route-line flex items-center gap-1.5 text-muted-foreground"
-          role="status"
-        >
-          <Loader2 size={14} className="animate-spin" aria-hidden />
-          {route.locating ? t("route.locating") : t("route.loading")}
-        </p>
-      )}
-      {route.picking && route.hint && (
-        <p className="route-line route-hint" role="status">
-          {route.hint}
-        </p>
-      )}
       {route.warnings.includes("walk_long") && (
-        <p className="route-line" role="status">
-          {t("route.walk_long")}
-        </p>
+        <p role="status">{t("route.walk_long")}</p>
       )}
-      {route.error && (
-        <p className="route-line text-destructive" role="alert">
-          {route.error}
-        </p>
-      )}
+      {route.error && <p role="alert">{route.error}</p>}
     </div>
   );
 }
