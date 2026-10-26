@@ -83,3 +83,18 @@ it("automatically routes from the saved origin", async () => {
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ origin: { lat: 39.12, lon: 140.12 }, origin_mode: "here", trigger: "auto" });
   expect(result.current.origin).toMatchObject({ lat: 39.12, lon: 140.12 });
 });
+
+
+it.each(["ja", "en"] as const)("%s keeps five stay chips in a wrapping row and sends the chosen label", async lang => {
+  const { QuestionCard } = await import("../src/app/components/QuestionCard");
+  const labels = lang === "ja"
+    ? ["一日（9時〜日の入り）", "10時から（日の入りまで）", "午前だけ（9時〜13時）", "午後だけ（13時〜日の入り）", "時間で決める"]
+    : ["All day (9 am to sunset)", "From 10 am (to sunset)", "Morning only (9 am to 1 pm)", "Afternoon only (1 pm to sunset)", "Choose times"];
+  const ids = ["full", "from600", "am", "pm", "custom"];
+  const onAction = vi.fn();
+  render(<LangProvider initial={lang}><div style={{ width: 390 }}><QuestionCard disabled={false} onAction={onAction} question={{ key: "stay", text: "Stay?", free_text: true, options: labels.map((label, i) => ({ label, answer: label, action: { kind: "chip", chip_id: `stay:${ids[i]}` } })) }} /></div></LangProvider>);
+  expect(screen.getAllByRole("button")).toHaveLength(5);
+  expect(screen.getByRole("button", { name: labels[1] }).parentElement).toHaveClass("flex", "flex-wrap");
+  fireEvent.click(screen.getByRole("button", { name: labels[1] }));
+  expect(onAction).toHaveBeenCalledWith({ kind: "chip", chip_id: "stay:from600" }, labels[1]);
+});
