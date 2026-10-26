@@ -1251,7 +1251,6 @@ async def stream_chat_turn(
     settings = settings.model_copy(update={
         "context_char_budget": min(base, max(2_000, base - history_chars)),
     })
-    graph = graph if graph is not None else build_graph(llm, settings=settings, store=store)
 
     turn = plan_turn or PlanTurn()
     if plan_state is not None:
@@ -1259,6 +1258,18 @@ async def stream_chat_turn(
     if plan_payload is not None:
         turn.plan_payload = plan_payload
     turn.user_text = turn.user_text or _last_user_text(messages)
+    # prepare_turn has already saved the user bubble; emit the next question through
+    # the normal plan/answer events so the router persists it after that bubble.
+    payload = await plan_day_module.answer_pending_values(turn, settings)
+    if payload is not None:
+        yield {"event": "plan", "data": payload.model_dump(mode="json")}
+        text = _chat_plan_text(payload, turn, settings)
+        if text:
+            yield _event("token", TokenEvent(text=text))
+        yield _event("done", DoneEvent(finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
+        return
+    graph = graph if graph is not None else build_graph(llm, settings=settings, store=store)
+
     # 質問と同じ言語で答える（利用者の決定。lang.py）。日本語でなければ指示を足し、コードの文は英語版
     lang = answer_language(turn.user_text)
     lang_block = None

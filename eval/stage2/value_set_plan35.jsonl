@@ -1,0 +1,114 @@
+{"id": "V001", "text": "子どもと静かに自然を感じたい", "gold": {"youngest": "child_any", "values": [["view", "like"], ["rest", "like"]]}}
+{"id": "V002", "text": "鳥海山の歴史を知りたいです", "gold": {"values": [["learn", "like"]]}, "optional": {"interests": [["faith_history", "like"], ["mountain", "like"]]}}
+{"id": "V003", "text": "がっつり体を動かしたい", "gold": {"values": [["move", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "V004", "text": "地元のお祭りにふれたい", "gold": {"values": [["local", "like"]]}, "optional": {"interests": [["faith_history", "like"]]}}
+{"id": "V005", "text": "ここでしか見られないものを見たい", "gold": {"values": [["unique", "like"]]}}
+{"id": "V006", "text": "のんびりはしたくないです", "gold": {"values": [["rest", "dislike"]]}}
+{"id": "V007", "text": "象潟で景色を眺めながら、のんびりしたい", "gold": {"values": [["view", "like"], ["rest", "like"]]}, "optional": {"area_hint": "kisakata_nakajimadai"}}
+{"id": "V008", "text": "元滝伏流水に行きたい", "gold": {"values": []}, "optional": {"interests": [["water", "like"]]}}
+{"id": "V009", "text": "地元の友だちと4人で行きます", "gold": {"party_size": 4, "values": []}}
+{"id": "V010", "text": "一人暮らしなので1人で行きます", "gold": {"party_size": 1, "values": []}}
+{"id": "V011", "text": "温泉でひと息つきたい", "gold": {"values": [["rest", "like"]]}, "optional": {"interests": [["onsen", "like"]]}}
+{"id": "V012", "text": "この季節だけの風景を見てみたい", "gold": {"values": [["unique", "like"]]}, "optional": {"values": [["view", "like"]]}}
+{"id": "V013", "text": "信仰の山としての鳥海山を知りたい", "gold": {"values": [["local", "like"], ["learn", "like"]]}, "optional": {"interests": [["faith_history", "like"], ["mountain", "like"]]}}
+{"id": "V014", "text": "歩くのはきついので、ゆっくり景色を楽しみたい", "gold": {"values": [["view", "like"]]}, "optional": {"effort": "easy", "values": [["rest", "like"]]}}
+{"id": "V015", "lang": "en", "text": "I'd like to take in the views with my kids", "gold": {"youngest": "child_any", "values": [["view", "like"]]}}
+{"id": "V016", "lang": "en", "text": "We want to learn about the history of the mountain", "gold": {"values": [["learn", "like"]]}, "optional": {"interests": [["faith_history", "like"], ["mountain", "like"]]}}
+{"id": "V017", "lang": "en", "text": "I want to get active and really work out", "gold": {"values": [["move", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "V018", "lang": "en", "text": "We just want to relax, nothing strenuous", "gold": {"values": [["rest", "like"], ["move", "dislike"]]}, "optional": {"effort": "easy"}}
+{"id": "V019", "lang": "en", "text": "We don't want to take it easy, we want a challenge", "gold": {"values": [["rest", "dislike"], ["move", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "V020", "lang": "en", "text": "Two of us, driving from Akita", "gold": {"party_size": 2, "has_car": true, "values": []}}
+{"id": "V021", "text": "ぼーっとしたい", "gold": {"values": [["rest", "like"]]}, "note": "Wanting downtime or relaxation is rest."}
+{"id": "V022", "text": "温泉でゆっくりしたい", "gold": {"values": [["rest", "like"]]}, "note": "Wanting downtime or relaxation is rest."}
+{"id": "V023", "text": "写真を撮りたい", "gold": {"values": [["view", "like"]]}, "note": "Sensory appreciation or photography is view."}
+{"id": "V024", "text": "いい景色が見たい", "gold": {"values": [["view", "like"]]}, "note": "Sensory appreciation or photography is view."}
+{"id": "V025", "text": "歩きごたえのある一日にしたい", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move."}
+{"id": "V026", "text": "汗をかきたい", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move."}
+{"id": "V027", "text": "地元の人と話したい", "gold": {"values": [["local", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local."}
+{"id": "V028", "text": "昔の暮らしにふれたい", "gold": {"values": [["local", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local."}
+{"id": "V029", "text": "神社の由来を知りたい", "gold": {"values": [["learn", "like"]]}, "note": "Wanting explanation, history, or discovery is learn."}
+{"id": "V030", "text": "ここならではのことがしたい", "gold": {"values": [["unique", "like"]]}, "note": "Seeking a place-specific or unusual experience is unique."}
+{"id": "V031", "text": "珍しい体験をしたい", "gold": {"values": [["unique", "like"]]}, "note": "Seeking a place-specific or unusual experience is unique."}
+{"id": "V032", "text": "ぼんやりして、由来も知りたい", "gold": {"values": [["rest", "like"], ["learn", "like"]]}, "note": "Wanting downtime or relaxation is rest. Wanting explanation, history, or discovery is learn."}
+{"id": "V033", "text": "歩くのは嫌です", "gold": {"values": [["move", "dislike"]]}, "note": "Seeking exercise, sweat, or physical achievement is move. Explicit aversion reverses polarity."}
+{"id": "V034", "text": "のんびりするのは苦手", "gold": {"values": [["rest", "dislike"]]}, "note": "Wanting downtime or relaxation is rest. Explicit aversion reverses polarity."}
+{"id": "V035", "text": "運動は避けたい", "gold": {"values": [["move", "dislike"]]}, "note": "Seeking exercise, sweat, or physical achievement is move. Explicit aversion reverses polarity."}
+{"id": "V036", "text": "歴史を学びたくない", "gold": {"values": [["learn", "dislike"]]}, "note": "Wanting explanation, history, or discovery is learn. Explicit aversion reverses polarity."}
+{"id": "V037", "text": "混んでいるのは嫌だ", "gold": {"values": []}, "note": "Crowd aversion is a constraint, not an experience-value dislike."}
+{"id": "V038", "text": "一人暮らしをしています", "gold": {"values": []}, "note": "Living alone is biographical, not interest in local life."}
+{"id": "V039", "text": "景色という言葉の意味は何ですか？", "gold": {"values": []}, "note": "A word-definition question expresses no scenic preference."}
+{"id": "V040", "text": "元滝伏流水の駐車場はどこ？", "gold": {"values": []}, "note": "A parking-location question expresses no experience goal."}
+{"id": "V041", "text": "I just want to chill", "gold": {"values": [["rest", "like"]]}, "note": "Wanting downtime or relaxation is rest.", "lang": "en"}
+{"id": "V042", "text": "Stunning views, please", "gold": {"values": [["view", "like"]]}, "note": "Sensory appreciation or photography is view.", "lang": "en"}
+{"id": "V043", "text": "Something you can't do anywhere else", "gold": {"values": [["unique", "like"]]}, "note": "Seeking a place-specific or unusual experience is unique.", "lang": "en"}
+{"id": "V044", "text": "I want to learn about the history", "gold": {"values": [["learn", "like"]]}, "note": "Wanting explanation, history, or discovery is learn.", "lang": "en"}
+{"id": "V045", "text": "A good workout would be great", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move.", "lang": "en"}
+{"id": "V046", "text": "I would love to meet locals", "gold": {"values": [["local", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local.", "lang": "en"}
+{"id": "V047", "text": "Take photos and unwind", "gold": {"values": [["view", "like"], ["rest", "like"]]}, "note": "Sensory appreciation or photography is view. Wanting downtime or relaxation is rest.", "lang": "en"}
+{"id": "V048", "text": "Discover how people used to live here", "gold": {"values": [["learn", "like"], ["local", "like"]]}, "note": "Wanting explanation, history, or discovery is learn. Engaging with residents, past daily life, or faith is local.", "lang": "en"}
+{"id": "V049", "text": "I want an unusual experience", "gold": {"values": [["unique", "like"]]}, "note": "Seeking a place-specific or unusual experience is unique.", "lang": "en"}
+{"id": "V050", "text": "I don't want to relax", "gold": {"values": [["rest", "dislike"]]}, "note": "Wanting downtime or relaxation is rest. Explicit aversion reverses polarity.", "lang": "en"}
+{"id": "V051", "text": "No workout for me", "gold": {"values": [["move", "dislike"]]}, "note": "Seeking exercise, sweat, or physical achievement is move. Explicit aversion reverses polarity.", "lang": "en"}
+{"id": "V052", "text": "I hate learning about history", "gold": {"values": [["learn", "dislike"]]}, "note": "Wanting explanation, history, or discovery is learn. Explicit aversion reverses polarity.", "lang": "en"}
+{"id": "V053", "text": "Avoid local culture activities", "gold": {"values": [["local", "dislike"]]}, "note": "Engaging with residents, past daily life, or faith is local. Explicit aversion reverses polarity.", "lang": "en"}
+{"id": "V054", "text": "Not scenery, I want to chill", "gold": {"values": [["view", "dislike"], ["rest", "like"]]}, "note": "Sensory appreciation or photography is view. Explicit aversion reverses polarity. Wanting downtime or relaxation is rest.", "lang": "en"}
+{"id": "V055", "text": "What does scenery mean?", "gold": {"values": []}, "note": "A word-definition question expresses no scenic preference.", "lang": "en"}
+{"id": "V056", "text": "We are staying at View Hotel", "gold": {"values": []}, "note": "View is part of a hotel name, not a scenic preference.", "lang": "en"}
+{"id": "V057", "text": "ひとやすみしたい", "gold": {"values": [["rest", "like"]]}, "note": "Wanting downtime or relaxation is rest."}
+{"id": "V058", "text": "からだを動かす日にしたい", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move."}
+{"id": "V059", "text": "景色は眺めたくない", "gold": {"values": [["view", "dislike"]]}, "note": "Sensory appreciation or photography is view. Explicit aversion reverses polarity."}
+{"id": "V060", "text": "土地の信仰にふれ、由来を学びたい", "gold": {"values": [["local", "like"], ["learn", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local. Wanting explanation, history, or discovery is learn."}
+{"id": "V061", "text": "I enjoy learning and discovering new things", "gold": {"values": [["learn", "like"]]}, "note": "Wanting explanation, history, or discovery is learn.", "lang": "en"}
+{"id": "V062", "text": "I want to work up a sweat", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move.", "lang": "en"}
+{"id": "V063", "text": "Meet local people and enjoy the scenery", "gold": {"values": [["local", "like"], ["view", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local. Sensory appreciation or photography is view.", "lang": "en"}
+{"id": "V064", "text": "I want to avoid crowds", "gold": {"values": []}, "note": "Avoiding crowds does not imply disliking any of the six values.", "lang": "en"}
+{"id": "V065", "lang": "ja", "text": "夕焼けをながめながら過ごすのが好きです", "gold": {"values": [["view", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V066", "lang": "en", "text": "A scenic vista would make my day", "gold": {"values": [["view", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V067", "lang": "ja", "text": "日常を忘れてまったりしたいな", "gold": {"values": [["rest", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V068", "lang": "en", "text": "Somewhere tranquil where I can recharge", "gold": {"values": [["rest", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V069", "lang": "ja", "text": "自転車で思いっきり走るのがいい", "gold": {"values": [["move", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V070", "lang": "en", "text": "Paddling sounds like my kind of fun", "gold": {"values": [["move", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V071", "lang": "ja", "text": "岩のでき方をガイドの話で学べると嬉しい", "gold": {"values": [["learn", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V072", "lang": "en", "text": "Understanding the stories behind the landscape appeals to me", "gold": {"values": [["learn", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V073", "lang": "ja", "text": "方言や伝統にふれる旅がいいな", "gold": {"values": [["local", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V074", "lang": "en", "text": "I enjoy getting a feel for the community", "gold": {"values": [["local", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V075", "lang": "ja", "text": "ほかでは味わえないものを探しています", "gold": {"values": [["unique", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V076", "lang": "en", "text": "A one-of-a-kind experience would be lovely", "gold": {"values": [["unique", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V077", "lang": "ja", "text": "きついのはちょっと。ゆったり過ごせれば十分", "gold": {"values": [["move", "dislike"], ["rest", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V078", "lang": "en", "text": "Nothing too tiring please; a beautiful sunset is enough", "gold": {"values": [["move", "dislike"], ["view", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V079", "lang": "ja", "text": "歴史の解説はいらないです", "gold": {"values": [["learn", "dislike"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V080", "lang": "en", "text": "Not interested in local traditions", "gold": {"values": [["local", "dislike"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V081", "lang": "ja", "text": "珍しいものには興味がないです", "gold": {"values": [["unique", "dislike"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V082", "lang": "en", "text": "No photography please", "gold": {"values": [["view", "dislike"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V083", "lang": "ja", "text": "山頂の標高とトイレの場所を教えてください", "gold": {"values": []}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V084", "lang": "en", "text": "Two adults arriving by car at noon", "gold": {"values": []}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "G001", "text": "山と海がいっぺんに見渡せる場所に行きたい", "gold": {"values": [["view", "like"]]}}
+{"id": "G002", "text": "高山植物を見ながら歩きたい", "gold": {"values": [["view", "like"]]}}
+{"id": "G003", "text": "水の音を聞いてぼーっと過ごしたい", "gold": {"values": [["rest", "like"], ["view", "like"]]}}
+{"id": "G004", "text": "とにかく休みたい", "gold": {"values": [["rest", "like"]]}}
+{"id": "G005", "text": "のどかな時間を過ごしたいです", "gold": {"values": [["rest", "like"]]}}
+{"id": "G006", "text": "体力には自信があるので、きつめのコースでもいい", "gold": {"values": [["move", "like"]]}}
+{"id": "G007", "text": "スポーツっぽいことがしたい", "gold": {"values": [["move", "like"]]}}
+{"id": "G008", "text": "子どもに自然の勉強をさせたい", "gold": {"values": [["learn", "like"]], "youngest": "child_any"}}
+{"id": "G009", "text": "地形や地質のことを詳しく教わりたい", "gold": {"values": [["learn", "like"]]}}
+{"id": "G010", "text": "昔からの言い伝えや民話に興味がある", "gold": {"values": [["local", "like"]]}}
+{"id": "G011", "text": "地域の人たちの手仕事を見てみたい", "gold": {"values": [["local", "like"]]}}
+{"id": "G012", "text": "鳥海山でしかできないことをやりたい", "gold": {"values": [["unique", "like"]]}}
+{"id": "G013", "text": "めったにできない体験がしたい", "gold": {"values": [["unique", "like"]]}}
+{"id": "G014", "text": "長く歩くのは無理です", "gold": {"values": [["move", "dislike"]]}}
+{"id": "G015", "text": "説明を聞くより、ただ眺めていたい", "gold": {"values": [["view", "like"], ["learn", "dislike"]]}}
+{"id": "G016", "text": "来週の日曜に家族4人で", "gold": {"values": []}}
+{"id": "G017", "text": "駐車場は混みますか", "gold": {"values": []}}
+{"id": "G018", "text": "雨でも大丈夫なところ", "gold": {"values": []}}
+{"id": "G019", "text": "お昼はどこで食べられますか", "gold": {"values": []}}
+{"id": "G020", "text": "We want gorgeous panoramas", "lang": "en", "gold": {"values": [["view", "like"]]}}
+{"id": "G021", "text": "Just a lazy, easygoing day", "lang": "en", "gold": {"values": [["rest", "like"]]}}
+{"id": "G022", "text": "Something physical, we like to sweat", "lang": "en", "gold": {"values": [["move", "like"]]}}
+{"id": "G023", "text": "We're curious about the geology", "lang": "en", "gold": {"values": [["learn", "like"]]}}
+{"id": "G024", "text": "Shrines and old customs interest us", "lang": "en", "gold": {"values": [["local", "like"]]}}
+{"id": "G025", "text": "A once-in-a-lifetime kind of experience", "lang": "en", "gold": {"values": [["unique", "like"]]}}
+{"id": "G026", "text": "We can't walk far", "lang": "en", "gold": {"values": [["move", "dislike"]]}}
+{"id": "G027", "text": "Breathtaking scenery and good food", "lang": "en", "gold": {"values": [["view", "like"]]}}
+{"id": "G028", "text": "Is there parking near the trailhead?", "lang": "en", "gold": {"values": []}}
+{"id": "G029", "text": "Next Sunday, family of four", "lang": "en", "gold": {"values": []}}
+{"id": "G030", "text": "Is it okay if it rains?", "lang": "en", "gold": {"values": []}}
