@@ -851,21 +851,31 @@ def value_mentions(text: str, lang: str = "ja", broad: bool = False) -> tuple[li
     return [v for v in likes if v not in dislikes], dislikes
 
 
-def pending_values_action(turn: PlanTurn) -> PlanAction | None:
-    """Recognized free text answers the latest values question just like a tap."""
+def pending_values_answer_guard(turn: PlanTurn) -> bool:
+    """Only a short answer to the displayed values question, without other intake facts."""
     shown = turn.plan_payload
     if not (shown and shown.status == "need_question" and shown.question
             and shown.question.key == "values"):
-        return None
+        return False
     text = unicodedata.normalize("NFKC", turn.user_text or "").lower()
     today = (turn.now or datetime.now(JST)).date()
     # A shortcut must not swallow other requests or intake facts.
-    if (len(text) > 160 or is_question(text) or re.search(r"\d", text)
+    # 価値の問いへの答えでは「〜を知りたい」は問いではない（learn の答え）。疑問の形・疑問詞だけを問いとみる
+    asks = bool(re.search(r"[?？]|どこ|いつ|なに|何|どう|どれ|いくら|ですか|ますか|でしょうか|教えて|\b(?:what|where|when|which|how (?:much|long|far|do|can)|is there|are there|can i|can we)\b", text))
+    if (len(text) > 160 or asks or re.search(r"\d", text)
             or find_date_phrases(text, today) or safety_mentions(text) or car_mention(text)
             or _CHILD_JA.search(text) or _COMPANIONS.search(text) or _COMPANIONS_EN.search(text)
-            or re.search(r"車|ペット|犬|猫|同行|二人|三人|夫婦|午前|午後|朝|昼|夜|夕方|時間|時刻|週|曜日|今日|明日|来月|今月|今度|\b(?:car|children|kids?|party|friends?|family|couple|two|three|morning|afternoon|evening|night|noon|hours?|time|week|month|today|tomorrow)\b", text)
-            or _mask_value_names(text) != text):
+            or re.search(r"(?<!自転)車|ペット|犬|猫|同行|二人|三人|夫婦|午前|午後|朝|昼|夜|夕方|時刻|週|曜日|今日|明日|来月|今月|今度|\b(?:car|children|kids?|party|friends?|family|couple|two|three|morning|afternoon|evening|night|noon|hours?|time|week|month|today|tomorrow)\b", text)
+            or _mask_value_names(re.sub(r"鳥海山|鳥海|mt\.? ?chokai|chokai", "", text)) != re.sub(r"鳥海山|鳥海|mt\.? ?chokai|chokai", "", text)):
+        return False  # 公園そのもの（鳥海山）は場所の指定ではない。ほかの地名・体験名は LLM の道すじへ
+    return bool(text.strip())
+
+
+def pending_values_action(turn: PlanTurn) -> PlanAction | None:
+    """Recognized free text answers the latest values question just like a tap."""
+    if not pending_values_answer_guard(turn):
         return None
+    text = turn.user_text
     likes, _ = value_mentions(text, turn.lang, broad=True)
     if likes:
         return PlanAction(kind="set_condition", key="values", value=",".join(likes[:2]))
@@ -878,9 +888,16 @@ async def answer_pending_values(turn: PlanTurn, settings: Settings) -> PlanPaylo
     action = pending_values_action(turn)
     if action is None:
         return None
+    _, dislikes = value_mentions(turn.user_text, turn.lang, broad=True)
+    return await apply_pending_values_answer(turn, settings, action, dislikes)
+
+
+async def apply_pending_values_answer(
+    turn: PlanTurn, settings: Settings, action: PlanAction, dislikes: list[ValueId],
+) -> PlanPayload:
+    """Shared tap-equivalent application; router persists observations and transcript."""
     now = turn.now or datetime.now(JST)
     state = turn.current_state()
-    _, dislikes = value_mentions(turn.user_text, turn.lang, broad=True)
     apply_value_words(state, [], dislikes, source="text")
     if turn.weather is not None:
         payload = plan(state, now, turn.weather, action, data=get_planning_data(settings), lang=turn.lang)

@@ -1,0 +1,147 @@
+{
+  "no_llm": true,
+  "items": 114,
+  "guard_fallthrough": 27,
+  "overall": {
+    "like": {
+      "tp": 58,
+      "fp": 0,
+      "fn": 29,
+      "precision": 1.0,
+      "recall": 0.6666666666666666
+    },
+    "dislike": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 17,
+      "precision": 1.0,
+      "recall": 0.22727272727272727
+    }
+  },
+  "keyword_only": {
+    "like": {
+      "tp": 58,
+      "fp": 0,
+      "fn": 29,
+      "precision": 1.0,
+      "recall": 0.6666666666666666
+    },
+    "dislike": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 17,
+      "precision": 1.0,
+      "recall": 0.22727272727272727
+    }
+  },
+  "by_prefix": {
+    "G": {
+      "items": 30,
+      "guard_fallthrough": 10,
+      "overall": {
+        "like": {
+          "tp": 7,
+          "fp": 0,
+          "fn": 15,
+          "precision": 1.0,
+          "recall": 0.3181818181818182
+        },
+        "dislike": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 3,
+          "precision": null,
+          "recall": 0.0
+        }
+      },
+      "keyword_only": {
+        "like": {
+          "tp": 7,
+          "fp": 0,
+          "fn": 15,
+          "precision": 1.0,
+          "recall": 0.3181818181818182
+        },
+        "dislike": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 3,
+          "precision": null,
+          "recall": 0.0
+        }
+      }
+    },
+    "V001–V020": {
+      "items": 20,
+      "guard_fallthrough": 9,
+      "overall": {
+        "like": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 9,
+          "precision": 1.0,
+          "recall": 0.5
+        },
+        "dislike": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.6666666666666666
+        }
+      },
+      "keyword_only": {
+        "like": {
+          "tp": 9,
+          "fp": 0,
+          "fn": 9,
+          "precision": 1.0,
+          "recall": 0.5
+        },
+        "dislike": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.6666666666666666
+        }
+      }
+    },
+    "V021–V084": {
+      "items": 64,
+      "guard_fallthrough": 8,
+      "overall": {
+        "like": {
+          "tp": 42,
+          "fp": 0,
+          "fn": 5,
+          "precision": 1.0,
+          "recall": 0.8936170212765957
+        },
+        "dislike": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 13,
+          "precision": 1.0,
+          "recall": 0.1875
+        }
+      },
+      "keyword_only": {
+        "like": {
+          "tp": 42,
+          "fp": 0,
+          "fn": 5,
+          "precision": 1.0,
+          "recall": 0.8936170212765957
+        },
+        "dislike": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 13,
+          "precision": 1.0,
+          "recall": 0.1875
+        }
+      }
+    }
+  }
+}
