@@ -278,9 +278,11 @@ async def run_case(client, repos, case, run, timeout=120):
             if 'say' in turn or 'act' in turn:
                 original_answer = record.get('answer', '')
                 final_reply = ''
-                for _ in range(8):
+                for _ in range(10):
                     plan = record.get('plan') or {}
                     status = plan.get('status')
+                    if (plan.get('question') or {}).get('text'):
+                        record.setdefault('question_texts', []).append(plan['question']['text'])
                     if (record.get('status') != 200 or status not in ('need_experience', 'need_time', 'need_question')
                             or turn.get('expect', {}).get('plan.status') == status or turn.get('keep_options')):
                         break
@@ -346,6 +348,7 @@ async def run_case(client, repos, case, run, timeout=120):
             record['verdicts'].append(dict(predicate='transport', passed=False, reason=record.get('error', 'SSE error')))
         record['passed'] = all(v['passed'] for v in record['verdicts'])
         previous = record['plan']
+        out.setdefault('question_texts', []).extend(record.get('question_texts', []))
         out['turns'].append(record)
         print(f"[{case['id']}:{run}:{len(out['turns'])}] {'OK' if record['passed'] else 'FAIL'}", flush=True)
     out['passed'] = all(t['passed'] for t in out['turns'])
