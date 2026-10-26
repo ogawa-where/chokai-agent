@@ -335,7 +335,10 @@ def _finish(items, ctx):
         out.append(it)
         clock = it.end
     free_end = ctx.end - _leg(ctx, prev, None)[0]
-    if free_end - clock >= 90:
+    # 計画36：帰りの行があるときは最後の自由時間を出さない（「自由時間 〜16:03」の上に「帰着 15:10」が並んで食い違う）。
+    # 最後の体験のあとに帰り、帰着の時刻がそのまま見える
+    returning = bool(ctx.origin and ctx.origin.return_trip and prev)
+    if free_end - clock >= 90 and not returning:
         out.append(Item(start=0 if clock < 720 else 2, span=1, kind="free", begin=clock, end=free_end))
     orders = {}
     for it in out:
