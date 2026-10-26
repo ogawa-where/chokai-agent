@@ -13,7 +13,7 @@ def active(state):
 def fill_answers(q, lang):
     for i, o in enumerate(q.options):
         a = o.action
-        if q.key == "party":
+        if q.key == "party" and i < 4:
             o.answer = t("answer.party_" + ("solo", "two", "group", "children")[i], lang)
         elif q.key == "youngest":
             # English labels are age ranges, suitable after "is".
