@@ -301,7 +301,10 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             QuestionOption(label='Choose times again' if lang=='en' else '時間を選び直す',action=PlanAction(kind='chip',chip_id='time:repick'))]))
 
     if (_needs_time(st, now) and active(st) and 'voi' in st.asked
-            and 'stay_custom' not in st.asked and 'stay' not in st.asked and not _day_over(st,now,data)):
+            and 'stay_custom' not in st.asked and 'stay' not in st.asked and not _day_over(st,now,data)
+            # 終わりを言った人（「15時までに帰りたい」）には滞在の札を出さない。札は終わりを置き換えるので、
+            # 出発だけを今までの選び方で聞く（言った時刻を黙って置き換えない）
+            and st.conditions.end_time.status not in ('confirmed', 'inferred')):
         ctx = PlanContext.build(data,st,now,weather)
         payload = PlanPayload(status='need_question',plan_state=st,question=stay_question(st,ctx,lang))
         utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text)

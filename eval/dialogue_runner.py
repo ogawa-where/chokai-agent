@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / 'backend'))
 from eval.dialogue.predicates import JST, evaluate, resolve_refs
 
 
-def intake_option(question, answers, plan):
+def intake_option(question, answers, plan, expect=None):
     """Select the new intake chips without requiring backend/LLM initialization."""
     key, options = question['key'], question['options']
     def chip(value):
@@ -45,6 +45,9 @@ def intake_option(question, answers, plan):
     if key == 'start_past':
         return chip('time:now')
     requested = answers.get('stay')
+    if not requested and (expect or {}).get('plan.status') == 'need_time':
+        # 計画36：時間の選び方（need_time）を確かめる台本は「時間で決める」を押して今までの選び方へ進む
+        return chip('stay:custom')
     if isinstance(requested, int):
         return options[requested]
     if requested:
@@ -294,7 +297,7 @@ async def run_case(client, repos, case, run, timeout=120):
                             option = next(o for o in options if o['action'].get('chip_id') == 'omakase')
                             record['auto_omakase'] = True
                         elif key in ('stay', 'origin', 'start_past'):
-                            option = intake_option(question, turn.get('answers', {}), plan)
+                            option = intake_option(question, turn.get('answers', {}), plan, expect=turn.get('expect', {}))
                         elif key == 'values':
                             option = values_option(options, turn, case.get('lang', 'ja'))
                         else:
