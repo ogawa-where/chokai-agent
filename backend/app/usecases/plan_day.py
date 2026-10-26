@@ -21,6 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.usecases.planning.edits import EditOutcome
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import get_planning_data
 from app.crud.jma_client import fetch_weather_context
@@ -133,7 +134,14 @@ class ValueArg(BaseModel):
     evidence: str
 
 
+class EditArg(BaseModel):
+    op: str
+    target: str | None = None
+    when: str | None = None
+
+
 class PlanDayArgs(BaseModel):
+    edit: EditArg | None = None
     values: list[ValueArg] = Field(default_factory=list)
     date_text: str | None = Field(default=None, description="日付の語句を発話のまま（今度の土曜/10月18日）。計算しない")
     start_text: str | None = Field(default=None, description="出発の語句を発話のまま（午後から/10時）")
@@ -188,7 +196,7 @@ PLAN_DAY_SCHEMA: dict = {
                       "required": ["tag", "evidence"]},
         },
         "weather_mode": _ev_obj({"enum": ["rain", "fair"]}),
-        "area_hint": _ev_obj({"enum": AREA_IDS}),
+        "edit": {"type": "object", "properties": {"op": {"enum": ["add", "add_one", "remove", "replace", "move", "extend", "shorten", "keep"]}, "target": {"type": "string"}, "when": {"enum": ["morning", "afternoon", "evening"]}}},
         "values": {"type": "array", "items": {"type": "object", "properties": {
             "value": {"enum": list(VALUE_IDS)}, "direction": {"enum": ["like", "dislike"]},
             "evidence": {"type": "string"}}, "required": ["value", "direction", "evidence"]}},
@@ -208,6 +216,9 @@ class PlanTurn:
     plan_state: PlanState | None = None  # 会話の状態（snapshot と嗜好の合成。嗜好があれば表示中のプランが無くても入る）
     # 表示中のプラン＝最新 snapshot の payload（§4.3）。「最初のプラン」と変化の1行の基準はこちら
     plan_payload: PlanPayload | None = None
+    prev_assistant: str = ""
+    prev_user: str = ""
+    edit: EditOutcome | None = None
     user_text: str = ""  # 最新の利用者の発話（evidence の照合先）
     now: datetime | None = None  # テスト用。None なら現在時刻（JST）
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
@@ -1468,6 +1479,42 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     if turn.ask_only and shown is not None and shown.status == "ok":
         turn.question = True
         return shown
+    from app.usecases.planning.edit_parse import EditContext, parse_edit
+    from app.usecases.planning.edits import run_edit, activities
+    spec = None
+    if (shown is not None and shown.status in ('ok', 'no_plan') and not args.date_text
+            and not wants_another_plan(turn.user_text, date_changed=False)):
+        if shown.question and shown.question.kind == 'edit' and turn.user_text.strip('。.!！ ').casefold() in ('このままで', 'いいえ', 'やめておく', 'no', 'keep as is'):
+            from app.usecases.planning.edits import EditOutcome
+            from app.schemas.plan import HistoryEntry
+            payload = shown.model_copy(deep=True)
+            payload.question = None
+            payload.first_ok = False
+            payload.change_note = 'OK, keeping the plan as it is.' if lang == 'en' else 'では、このままにします。'
+            from app.usecases.planning.edits import push_edit
+            push_edit(payload.plan_state, 'keep:', 'applied', {}, payload.change_note)
+            turn.edit = EditOutcome('applied', payload, payload.change_note, 'already', [])
+            turn.payloads.append(payload)
+            return payload
+        spec = edit_answer(shown, turn.user_text)
+        if spec is None:
+            spec = parse_edit(turn.user_text, EditContext(
+                shown_ids=list(activities(shown)), shown_titles={a: x.title for a, x in activities(shown).items()},
+                prev_assistant=turn.prev_assistant, prev_user=turn.prev_user), data, lang,
+                llm=args.edit.model_dump() if args.edit else None)
+        if spec is None and ('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and turn.user_text.strip('。!！ ').casefold() in ('はい', 'お願いします', 'そうして', 'yes', 'ok', 'sure'):
+            from app.usecases.planning.edit_parse import EditSpec, resolve_reference
+            target = resolve_reference('', EditContext(shown_ids=list(activities(shown)), shown_titles={}, prev_assistant=turn.prev_assistant), data)
+            if target:
+                spec = EditSpec(op='move', target=target, when='evening')
+        if spec is None:
+            counts = _day_shape_actions(turn.user_text, data, prev, {f'{x.slot}#{i}': x.activity_id for i, x in enumerate(shown.slots) if x.activity_id})
+            more = next((key for key, value in counts if key.startswith('count_') and value == '+1'), None)
+            if more:
+                from app.usecases.planning.edit_parse import EditSpec
+                spec = EditSpec(op='add_one', when=more[6:] if more[6:] in ('morning', 'afternoon') else None)
+        if spec is not None:
+            args = args.model_copy(update={'interest_changes': []})
     # 対話試験 2026-10-19 追加ラウンド：表示名・別名・場所名の中だけのタグ語は好みにしない。
     shown_names: list[str] = []
     for slot in shown.slots if shown else ():
@@ -1507,6 +1554,21 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     origin = stated_origin(turn.user_text, data, lang)
     if origin:
         applied.state.origin = origin
+    if spec is not None:
+        turn.question = False
+        # 好みの観測は直しの依頼には当てない。条件の変更は維持する。
+        applied.state.interests = prev.model_copy(deep=True).interests
+        # 一日の形（件数・お昼）の言葉も直しの側で当てる（案を出すだけのターンで件数を変えない）
+        applied.state.day = prev.day.model_copy(deep=True)
+        edit_weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
+        turn.edit = run_edit(spec, applied.state, shown, now, edit_weather, data, lang)
+        if turn.edit.status == 'offered' and turn.edit.options and (re.search(r'延ばして|伸ばして|夜まで|extend|stay until', turn.user_text, re.I) or ('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and turn.user_text.strip('。!！ ').casefold() in ('はい', 'お願いします', 'そうして', 'yes', 'ok', 'sure')):
+            choice = turn.edit.options[0][1]
+            if choice is not None:
+                turn.edit = run_edit(choice, applied.state, shown, now, edit_weather, data, lang)
+        turn.edit.payload.first_ok = turn.edit.status == 'applied' and turn.edit.payload.status == 'ok' and shown.status != 'ok'
+        turn.payloads.append(turn.edit.payload)
+        return turn.edit.payload
     if lunch_answer:
         for h in applied.state.history:
             if h.kind == "lunch" and h.seq > max((x.seq for x in prev.history), default=0):
@@ -1684,6 +1746,24 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     if applied.chips and payload.status != "need_question":
         ids = {c.id for c in applied.chips}
         payload.chips = [*applied.chips, *[c for c in payload.chips if c.id not in ids]][:4]
+    payload.first_ok = payload.status == 'ok' and (turn.plan_payload is None or turn.plan_payload.status != 'ok')
+    if shown and shown.status == 'ok' and added_tags and not args.date_text and not args.start_text and not args.end_text:
+        from app.usecases.planning.edits import describe_change, activities, title
+        from app.usecases.planning.edit_parse import EditSpec
+        if [(x.activity_id, x.start) for x in shown.slots] != [(x.activity_id, x.start) for x in payload.slots]:
+            text = describe_change(shown, payload, data, lang)
+        else:
+            matched = [x for a, x in activities(payload).items() if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(added_tags)]
+            if not matched:
+                turn.edit = run_edit(EditSpec(op='add_one', tags=added_tags[:3]), applied.state, shown, now, weather, data, lang)
+                turn.payloads.append(turn.edit.payload)
+                return turn.edit.payload
+            names = '、'.join(title(x, data, lang) for x in matched)
+            text = f'These experiences are already in your plan ({names}).' if lang == 'en' else f'{data.tag_labels[added_tags[0]]}の体験はもうプランに入っています（{names}）。'
+        payload.change_note = text
+        from app.schemas.plan import HistoryEntry
+        from app.usecases.planning.edits import push_edit
+        push_edit(payload.plan_state, 'add_one:' + ','.join(added_tags), 'applied', {}, text)
     turn.payloads.append(payload)
     return payload
 
@@ -2167,16 +2247,26 @@ def _unwrap(note: str, lang: str = "ja") -> str:
     return note
 
 
+def _edit_turn(p: PlanPayload) -> bool:
+    from app.usecases.planning.edits import is_edit_turn
+    return is_edit_turn(p)
+
+
 def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """既存の本文に未解決の案内を一行足す（設計書 2026-10-18 §4.6）。"""
     from app.usecases.answer_display import clean_english_answer
 
+    if _edit_turn(p):
+        return clean_english_answer(p.change_note or '') if lang == 'en' else p.change_note or ''
     hint = tr("answer.unparsed_datetime", lang)
     if hint in p.notes:
         base = p.model_copy(update={"notes": [n for n in p.notes if n != hint]})
         text = _plan_answer_text(base, user_text, data, lang, first_ok=first_ok) + "\n" + hint
     else:
         text = _plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
+    text = text.replace(tr('diff.unchanged', lang), '').replace(tr('diff.unchanged_area', lang), '').replace(tr('note.count_unavailable', lang), '')
+    if lang == 'ja':
+        text = re.sub(r'[^。\n]*を(?:多め|少なめ|控えめ)にしました[。]?', '', text)
     if p.addon_offer and p.addon_offer.sentence not in text:
         text += (" " if lang == "en" else "") + p.addon_offer.sentence
     return clean_english_answer(text) if lang == "en" else text
@@ -2192,6 +2282,8 @@ def pending_question_text(p: PlanPayload, lang: str = "ja") -> str | None:
 
 def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """plan_day が走ったターンの本文（基本1〜2文に、変更・名指しの除外・未解決の案内を足す）。"""
+    if _edit_turn(p):
+        return p.change_note or ''
     if p.status in ("need_experience", "need_question"):
         return p.question.text if p.question else ""
     if intake_active(p.plan_state) and p.status in ("need_date", "need_time") and p.notes:
@@ -2420,3 +2512,45 @@ async def answer_pending_intake(turn, settings):
         payload = await build_plan(state,action,now=now,settings=settings,lang=turn.lang)
     turn.payloads.append(payload)
     return payload
+
+
+def edit_answer(shown, text):
+    """表示中の案への短い返事を、保存された操作へ戻す。"""
+    from app.usecases.planning.edit_parse import EditSpec
+    q = shown.question
+    if not q or q.kind != 'edit':
+        return None
+    word = text.strip().rstrip('。.!！').casefold()
+    yes = word in ('はい', '延ばして', 'お願いします', 'そうして', 'yes', 'ok', 'sure')
+    for i, option in enumerate(q.options):
+        if option.action.kind == 'edit' and (word == option.label.casefold() or yes and i == 0):
+            return EditSpec.loads(option.action.value)
+    return None
+
+
+def edit_turn_requested(turn):
+    from app.usecases.planning.edit_parse import is_edit_request
+    return is_edit_request(turn.user_text) or bool(turn.plan_payload and turn.plan_payload.question and turn.plan_payload.question.kind == 'edit' and (edit_answer(turn.plan_payload, turn.user_text) is not None or turn.user_text.strip('。.!！ ').casefold() in ('このままで', 'いいえ', 'やめておく', 'no', 'keep as is'))) or bool(('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and turn.user_text.strip('。!！ ').casefold() in ('はい', 'お願いします', 'そうして', 'yes', 'ok', 'sure'))
+
+
+def shown_activity_hint(answer, user_text, shown, data, now=None, lang='ja'):
+    """照合済みの質問への答えを、表示中の行程と照らす。"""
+    from app.usecases.planning.edit_parse import mentioned_activities
+    from app.usecases.planning.edits import activities, title
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.gates import evening_ok
+    if 'プランに入っています' in answer or 'already in your plan' in answer:
+        return ''
+    slots = activities(shown)
+    for aid in mentioned_activities(answer, data):
+        if aid not in slots:
+            continue
+        slot = slots[aid]
+        name = title(slot, data, lang)
+        text = f'{name} is already in your plan (from {slot.start}).' if lang == 'en' else f'{name}はもうプランに入っています（{slot.start}〜）。'
+        if re.search(r'夜|夕方|夕食|日が暮れ|evening|night|after dark|tonight', user_text, re.I) and not slot.after_sunset:
+            ctx = PlanContext.build(data, shown.plan_state, now or datetime.now(JST), None)
+            if evening_ok(data.activities[aid], ctx, ctx.base_end, ctx.base_end + (data.activities[aid].dmax or 60)):
+                text += ' Shall I move it to the evening?' if lang == 'en' else '夜に移しましょうか？'
+        return text
+    return ''

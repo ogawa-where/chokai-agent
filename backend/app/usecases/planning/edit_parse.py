@@ -141,6 +141,9 @@ def is_edit_request(text: str, lang: str = 'ja') -> bool:
     t = _norm(text)
     if re.search(r'どうですか|営業時間|(?:場所|ところ|温泉|滝).*はありませんか|どこか寄れる', t):
         return False
+    # 別の日・別のプランの相談（「another day」「別の日も」）は直しではなく新しい相談（§5.3）
+    if re.search(r'別の日|ほかの日|他の日|\banother\s+(?:day|date|plan|trip|weekend)\b|\b(?:a|one)\s+more\s+(?:day|plan|trip)\b', t):
+        return False
     if re.search(r'入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)', t):
         return False
     return bool(re.search(_ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', t))

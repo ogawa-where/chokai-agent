@@ -409,7 +409,7 @@ def build_graph(
                 return _bind_plan_first(llm, tools)
             if (turn is not None and turn.plan_payload is not None
                     and turn.plan_payload.status in ("ok", "no_plan")
-                    and (day_shape_request(turn.user_text) or (
+                    and (plan_day_module.edit_turn_requested(turn) or day_shape_request(turn.user_text) or (
                         turn.plan_payload.question and turn.plan_payload.question.kind == "lunch"
                         and day_shape_request("lunch " + turn.user_text))) and "plan_day" in tools_by_name):
                 return _bind_plan_first(llm, tools)
@@ -1270,6 +1270,15 @@ async def stream_chat_turn(
     # prepare_turn has already saved the user bubble; emit the next question through
     # the normal plan/answer events so the router persists it after that bubble.
     turn.user_text = turn.user_text or _last_user_text(messages)
+    previous_messages = list(messages)
+    def message_role(m):
+        return m.get('role') if isinstance(m, dict) else getattr(m, 'role', None) or {'human': 'user', 'ai': 'assistant'}.get(getattr(m, 'type', ''))
+    def message_text(m):
+        return m.get('content', '') if isinstance(m, dict) else m.content
+    if previous_messages and message_role(previous_messages[-1]) == 'user':
+        previous_messages = previous_messages[:-1]
+    turn.prev_assistant = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'assistant'), '')
+    turn.prev_user = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'user'), '')
     shown = turn.plan_payload
     intake_payload = await plan_day_module.answer_pending_intake(turn, settings)
     pending_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
@@ -1587,6 +1596,12 @@ async def stream_chat_turn(
             final = (current.rstrip() + "\n\n" + block,
                      sorted(set(final[1] if final is not None else []) | {"caveat"}))
     # 対話試験 2026-10-19：事実回答の照合・注意文の後に日帰りの説明を確実に付ける。
+    if not plan_mode and turn.plan_payload and turn.plan_payload.status == 'ok':
+        current = final[0] if final is not None else ''.join(answer)
+        addition = plan_day_module.shown_activity_hint(current, turn.user_text, turn.plan_payload,
+                                                     get_planning_data(settings), turn.now, lang)
+        if addition:
+            final = (current + '\n\n' + addition, final[1] if final else [])
     if turn.question and turn.hints:
         tail = "".join("\n\n" + item for item in turn.hints)
         if final is not None:

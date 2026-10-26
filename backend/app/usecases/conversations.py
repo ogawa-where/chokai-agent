@@ -9,6 +9,7 @@ plan_payload で渡す：§4.3「今のプラン」の要約は保存済み snap
 """
 from __future__ import annotations
 
+import json
 import logging
 from time import monotonic
 from collections.abc import Sequence
@@ -325,6 +326,12 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る（§5.1 C）
     await repos.set_preferences(user_id, prefs)
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
+    for entry in payload.plan_state.history:
+        if entry.kind == 'edit' and entry.seq > previous_seq:
+            intent, _, target = (entry.target or '').partition(':')
+            detail = json.loads(entry.change or '{}')
+            await repos.add_event(user_id, conversation_id, 'edit_requested', {'intent': intent, 'target': target})
+            await repos.add_event(user_id, conversation_id, 'edit_result', {'status': entry.reason, 'reason': detail.get('reason', 'already'), 'options': detail.get('options', [])})
     def question_key(raw):
         status = raw.get("status")
         return ("visit_date" if status == "need_date" else "start_time" if status == "need_time"
@@ -380,7 +387,6 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
             continue  # 価値の問いへの答えは question_answered と value_observed に残る（体験の札の選択と混ぜない）
         event = {"snapshot_id": snap.id}
         if h.kind == "lunch":
-            import json
             kind = "lunch_chosen"
             event.update(json.loads(h.change or "{}"))
             selected_lunch = next((x.lunch for x in payload.slots if x.lunch), None)
@@ -591,8 +597,30 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             from app.usecases.plan_day import pending_intake_action
             action = pending_intake_action(previous_payload,answer,lang,now.astimezone(JST).date())
             text_shortcut = action is not None
-        payload = await build_plan(state, action, now=now.astimezone(JST), settings=settings,
-                                   lang=lang)
+        edit_action = action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit')
+        if edit_action and previous_payload:
+            from app.crud.activity_store import get_planning_data
+            from app.crud.jma_client import fetch_weather_context
+            from app.usecases.planning.edits import run_edit
+            from app.usecases.planning.edit_parse import EditSpec
+            if action.kind == 'edit':
+                try:
+                    spec = EditSpec.loads(action.value)
+                except (ValueError, KeyError, TypeError) as exc:
+                    raise ActionError('invalid edit') from exc
+                weather = await fetch_weather_context(settings=settings or get_settings())
+                payload = run_edit(spec, state, previous_payload, now.astimezone(JST), weather,
+                                   get_planning_data(settings), lang).payload
+            else:
+                payload = previous_payload.model_copy(deep=True)
+                payload.question = None
+                payload.change_note = 'OK, keeping the plan as it is.' if lang == 'en' else 'では、このままにします。'
+            payload.first_ok = False
+            await repos.add_event(user.id, conv.id, 'option_chosen', {'label': answer, 'spec': action.value if action.kind == 'edit' else None})
+        else:
+            payload = await build_plan(state, action, now=now.astimezone(JST), settings=settings,
+                                       lang=lang)
+            payload.first_ok = payload.status == 'ok' and (previous_payload is None or previous_payload.status != 'ok')
         prev = await repos.latest_snapshot(conv.id)
         if prev is not None and prev.payload.get("status") in ("need_experience", "need_question"):
             from app.usecases.plan_day import carry_period
@@ -641,6 +669,10 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         if premise:
             reply_message = premise + (" " if lang == "en" else "") + reply_message
         await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply", "trace": [r.model_dump() for r in trace]})
+    if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit'):
+        reply_message = payload.change_note
+        if reply_message:
+            await repos.add_message(conv.id, 'assistant', reply_message, {'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace]})
     if payload.status != "ok" and answer:
         await persist_pending_question(repos, conv.id, payload, lang, trace)
     await repos.touch_conversation(conv.id, now)
