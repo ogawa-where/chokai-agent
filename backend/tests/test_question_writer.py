@@ -103,14 +103,22 @@ async def test_switch(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_none_replans_once():
-    calls = []
+async def test_model_cannot_skip_questions():
+    """計画41：「今組む」はモデルに選ばせない（実モデルで4割が雨の問いも飛ばした）。止めるのは利用者の「もう組んで」だけ。"""
     async def replan(st):
-        calls.append(st)
-        assert 'q:stop' in st.asked
-        return PlanPayload(status='need_date', plan_state=st)
+        raise AssertionError('再計画しない')
     p, log = await finalize_question(payload(), settings=Settings(question_writer=True), lang='ja', replan=replan, llm=Fake({'id':'none'}))
-    assert p.status == 'need_date' and len(calls) == 1 and log['chosen']['id'] is None
+    assert p.status == 'need_question' and log['chosen'] == {'id': p.question.candidate_id, 'by': 'fallback'} and log['reason'] == 'id'
+
+
+def test_prompt_has_no_example_and_known_words_are_allowed():
+    from app.usecases.question_writer import writer_prompt
+    p = payload()
+    assert p.question_candidates[0].text not in writer_prompt(p, 'ja')
+    c = candidate()
+    known = {'chosen_experience': '元滝伏流水'}
+    assert verify(c, '雨なので、元滝伏流水のほかは屋内中心にしますか？', 'ja', SimpleNamespace(activities={'a': SimpleNamespace(title='元滝伏流水')}, sites={}, areas={}), [], known) is None
+    assert verify(c, '雨なので、元滝伏流水のほかは屋内中心にしますか？', 'ja', SimpleNamespace(activities={'a': SimpleNamespace(title='元滝伏流水')}, sites={}, areas={}), []) == 'name'
 
 
 @pytest.mark.parametrize('text,index', [('はい',0), ('お願いします',0), ('sure',0), ('いいえ',1), ('no',1), ('屋内で',0), ('outside please',1)])

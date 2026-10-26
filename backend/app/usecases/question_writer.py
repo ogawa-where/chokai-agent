@@ -22,17 +22,41 @@ class WriterResult:
     reason: str | None
 
 
-def writer_prompt(payload, lang):
-    instruction = ('You are the day-trip planning agent for Mt. Chokai. Before the first plan choose ONE offered question that matters most for this user. '
-        'Choose none only if all candidates are preference. Write naturally in the user language, at most 2 sentences, ending in ?. '
-        'Include the reason from why and every facts string verbatim. Add no facts, numbers, names or places. No guessing words or option menus. '
-        'Example is style reference: do not copy it. Reply ONLY JSON {"id":"candidate id|none","question":"text"}.')
-    candidates = [dict(id=c.id, kind=c.kind, why=c.why, effect=c.effect, facts=c.facts,
-                       options=[o.label for o in c.options], example=c.text) for c in payload.question_candidates]
+def _known(payload, lang, data=None):
+    """利用者について分かっていること（言い方に使ってよい語。検証の材料にも足す）。"""
     state = payload.plan_state
-    known = dict(date=str(state.conditions.visit_date.value), who=dict(size=state.conditions.party_size.value, youngest=state.conditions.youngest.value),
-                 values=state.chosen_values, focus=state.focus, language=lang)
-    return instruction + '\n' + json.dumps(dict(user=known, candidates=candidates), ensure_ascii=False, separators=(',', ':'))
+    c = state.conditions
+    known = {}
+    if data is not None and state.chosen_values:
+        key = 'short_en' if lang == 'en' else 'short_ja'
+        known['values'] = [data.value_labels[v][key] for v in state.chosen_values if v in data.value_labels]
+    focus = state.focus or next(iter(state.pinned.values()), None)
+    if data is not None and focus in getattr(data, 'activities', {}):
+        known['chosen_experience'] = data.activities[focus].name(lang)
+    if c.party_size.status == 'confirmed' or c.youngest.status == 'confirmed':
+        if c.youngest.value not in (None, 'none'):
+            known['with'] = 'children' if lang == 'en' else '子ども連れ'
+        elif c.has_75plus.value:
+            known['with'] = 'someone aged 75 or over' if lang == 'en' else '75歳以上の方と一緒'
+        elif c.party_size.value == 1:
+            known['with'] = 'alone' if lang == 'en' else 'ひとり'
+    return known
+
+
+def writer_prompt(payload, lang, data=None):
+    # 計画41：例文（コードの文）を見せると写してしまう（実モデルで 90 件中 76 件がそのまま）。例文は渡さず、材料だけを渡す。
+    # 「今組む」はモデルに選ばせない（実モデルで 4 割が雨の問いも飛ばした。推定するならユーザーに聞く）。止めるのは利用者の「もう組んで」。
+    instruction = ('You are the day-trip planning agent for Mt. Chokai, talking with this user before making their first plan. '
+        'From the candidates, choose the ONE question whose answer matters most for this user right now, '
+        'and ask it in your own words, as a friendly local guide would: '
+        f'{"in English" if lang == "en" else "in natural Japanese (です・ます)"}, 1-2 sentences, ending with a question mark. '
+        'Say the reason (from why) and include every string in facts exactly as written. '
+        'You may refer to what you know about the user (user) if it fits. '
+        'Do not add any other facts, numbers, names or places. Do not list the options (they are shown as buttons). No guessing words. '
+        'Reply ONLY JSON {"id":"candidate id","question":"text"}.')
+    candidates = [dict(id=c.id, why=c.why, ask_about=c.topic, effect=c.effect, facts=c.facts,
+                       buttons=[o.label for o in c.options if not o.skip]) for c in payload.question_candidates]
+    return instruction + '\n' + json.dumps(dict(user=_known(payload, lang, data), candidates=candidates), ensure_ascii=False, separators=(',', ':'))
 
 
 def _norm(text, lang):
@@ -66,7 +90,7 @@ def _names(data):
     return result
 
 
-def verify(candidate: QuestionCandidate, text: str, lang: str, data, others: list[QuestionCandidate]) -> str | None:
+def verify(candidate: QuestionCandidate, text: str, lang: str, data, others: list[QuestionCandidate], known: dict | None = None) -> str | None:
     if not isinstance(text, str) or not text.strip():
         return 'empty'
     if len(text) > (220 if lang == 'en' else 110) or len(re.findall(r'[。？！.?!]', text)) > 2 or not text.rstrip().endswith(('?', '？')):
@@ -77,10 +101,11 @@ def verify(candidate: QuestionCandidate, text: str, lang: str, data, others: lis
     if lang == 'en' and _JA.search(text):
         return 'language'
     if lang != 'en':
-        allowed = _norm(' '.join(candidate.facts), lang)
+        allowed = _norm(' '.join([*candidate.facts, *[v for x in (known or {}).values() for v in (x if isinstance(x, list) else [x])]]), lang)
         if not _JA.search(text) or any(w not in allowed for w in re.findall(r'[A-Za-z]{3,}', normalized)):
             return 'language'
-    source = _norm(' '.join([candidate.why, *candidate.facts, candidate.text]), lang)
+    extra = [v for x in (known or {}).values() for v in (x if isinstance(x, list) else [x])]
+    source = _norm(' '.join([candidate.why, *candidate.facts, candidate.text, *extra]), lang)
     numbers = r'\d+(?:\.\d+)?|[〇零一二三四五六七八九十百千]+(?=[年月日])'
     if any(n not in re.findall(numbers, source) for n in re.findall(numbers, normalized)):
         return 'number'
@@ -102,18 +127,16 @@ async def choose_and_phrase(payload: PlanPayload, llm, lang: str, *, timeout: fl
         return WriterResult(current.id, 'fallback', current.text, reason)
     try:
         model = llm.bind(temperature=temperature) if callable(getattr(llm, 'bind', None)) else llm
-        reply = await asyncio.wait_for(model.ainvoke([SystemMessage(content=writer_prompt(payload, lang)), HumanMessage(content='Choose and write the question.')]), timeout)
+        reply = await asyncio.wait_for(model.ainvoke([SystemMessage(content=writer_prompt(payload, lang, data)), HumanMessage(content='Choose and write the question.')]), timeout)
         obj = json.loads(reply.content)
         if not isinstance(obj, dict):
             return fallback('json')
         chosen = obj.get('id')
-        if chosen == 'none' and all(c.kind == 'preference' for c in payload.question_candidates):
-            return WriterResult(None, 'llm', '', None)
         candidate = next((c for c in payload.question_candidates if c.id == chosen), None)
         if candidate is None:
             return fallback('id')
         text = obj.get('question')
-        reason = verify(candidate, text, lang, data, payload.question_candidates)
+        reason = verify(candidate, text, lang, data, payload.question_candidates, _known(payload, lang, data))
         return fallback(reason) if reason else WriterResult(chosen, 'llm', text.strip(), None)
     except asyncio.TimeoutError:
         return fallback('timeout')
