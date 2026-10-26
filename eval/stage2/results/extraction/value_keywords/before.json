@@ -1,0 +1,938 @@
+{
+  "items": 64,
+  "overall": {
+    "like": {
+      "tp": 30,
+      "fp": 7,
+      "fn": 21,
+      "precision": 0.8108108108108109,
+      "recall": 0.5882352941176471
+    },
+    "dislike": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 7,
+      "precision": 1.0,
+      "recall": 0.4166666666666667
+    }
+  },
+  "per_value": {
+    "like": {
+      "view": {
+        "tp": 7,
+        "fp": 3,
+        "fn": 2,
+        "precision": 0.7,
+        "recall": 0.7777777777777778
+      },
+      "learn": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.8888888888888888
+      },
+      "move": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 6,
+        "precision": 1.0,
+        "recall": 0.25
+      },
+      "rest": {
+        "tp": 5,
+        "fp": 1,
+        "fn": 6,
+        "precision": 0.8333333333333334,
+        "recall": 0.45454545454545453
+      },
+      "local": {
+        "tp": 6,
+        "fp": 3,
+        "fn": 2,
+        "precision": 0.6666666666666666,
+        "recall": 0.75
+      },
+      "unique": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 4,
+        "precision": 1.0,
+        "recall": 0.3333333333333333
+      }
+    },
+    "dislike": {
+      "view": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "learn": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "precision": null,
+        "recall": 0.0
+      },
+      "move": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 3,
+        "precision": null,
+        "recall": 0.0
+      },
+      "rest": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.75
+      },
+      "local": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0
+      },
+      "unique": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "V001",
+      "text": "子どもと静かに自然を感じたい",
+      "predicted": [
+        [
+          "rest",
+          "like"
+        ],
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V002",
+      "text": "鳥海山の歴史を知りたいです",
+      "predicted": [
+        [
+          "learn",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V003",
+      "text": "がっつり体を動かしたい",
+      "predicted": [],
+      "missing": [
+        [
+          "move",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V004",
+      "text": "地元のお祭りにふれたい",
+      "predicted": [
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V005",
+      "text": "ここでしか見られないものを見たい",
+      "predicted": [
+        [
+          "unique",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V006",
+      "text": "のんびりはしたくないです",
+      "predicted": [
+        [
+          "rest",
+          "dislike"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V007",
+      "text": "象潟で景色を眺めながら、のんびりしたい",
+      "predicted": [
+        [
+          "rest",
+          "like"
+        ],
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V008",
+      "text": "元滝伏流水に行きたい",
+      "predicted": [],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V009",
+      "text": "地元の友だちと4人で行きます",
+      "predicted": [],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V010",
+      "text": "一人暮らしなので1人で行きます",
+      "predicted": [
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": [
+        [
+          "local",
+          "like"
+        ]
+      ]
+    },
+    {
+      "id": "V011",
+      "text": "温泉でひと息つきたい",
+      "predicted": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V012",
+      "text": "この季節だけの風景を見てみたい",
+      "predicted": [
+        [
+          "unique",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V013",
+      "text": "信仰の山としての鳥海山を知りたい",
+      "predicted": [
+        [
+          "learn",
+          "like"
+        ],
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V014",
+      "text": "歩くのはきついので、ゆっくり景色を楽しみたい",
+      "predicted": [
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V015",
+      "text": "I'd like to take in the views with my kids",
+      "predicted": [
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V016",
+      "text": "We want to learn about the history of the mountain",
+      "predicted": [
+        [
+          "learn",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V017",
+      "text": "I want to get active and really work out",
+      "predicted": [
+        [
+          "move",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V018",
+      "text": "We just want to relax, nothing strenuous",
+      "predicted": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V019",
+      "text": "We don't want to take it easy, we want a challenge",
+      "predicted": [
+        [
+          "move",
+          "like"
+        ],
+        [
+          "rest",
+          "dislike"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V020",
+      "text": "Two of us, driving from Akita",
+      "predicted": [],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V021",
+      "text": "ぼーっとしたい",
+      "predicted": [],
+      "missing": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V022",
+      "text": "温泉でゆっくりしたい",
+      "predicted": [],
+      "missing": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V023",
+      "text": "写真を撮りたい",
+      "predicted": [],
+      "missing": [
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V024",
+      "text": "いい景色が見たい",
+      "predicted": [
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V025",
+      "text": "歩きごたえのある一日にしたい",
+      "predicted": [],
+      "missing": [
+        [
+          "move",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V026",
+      "text": "汗をかきたい",
+      "predicted": [],
+      "missing": [
+        [
+          "move",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V027",
+      "text": "地元の人と話したい",
+      "predicted": [
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V028",
+      "text": "昔の暮らしにふれたい",
+      "predicted": [
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V029",
+      "text": "神社の由来を知りたい",
+      "predicted": [
+        [
+          "learn",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V030",
+      "text": "ここならではのことがしたい",
+      "predicted": [],
+      "missing": [
+        [
+          "unique",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V031",
+      "text": "珍しい体験をしたい",
+      "predicted": [],
+      "missing": [
+        [
+          "unique",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V032",
+      "text": "ぼんやりして、由来も知りたい",
+      "predicted": [
+        [
+          "learn",
+          "like"
+        ]
+      ],
+      "missing": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V033",
+      "text": "歩くのは嫌です",
+      "predicted": [],
+      "missing": [
+        [
+          "move",
+          "dislike"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V034",
+      "text": "のんびりするのは苦手",
+      "predicted": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "missing": [
+        [
+          "rest",
+          "dislike"
+        ]
+      ],
+      "extra": [
+        [
+          "rest",
+          "like"
+        ]
+      ]
+    },
+    {
+      "id": "V035",
+      "text": "運動は避けたい",
+      "predicted": [],
+      "missing": [
+        [
+          "move",
+          "dislike"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V036",
+      "text": "歴史を学びたくない",
+      "predicted": [],
+      "missing": [
+        [
+          "learn",
+          "dislike"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V037",
+      "text": "混んでいるのは嫌だ",
+      "predicted": [],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V038",
+      "text": "一人暮らしをしています",
+      "predicted": [
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": [
+        [
+          "local",
+          "like"
+        ]
+      ]
+    },
+    {
+      "id": "V039",
+      "text": "景色という言葉の意味は何ですか？",
+      "predicted": [
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": [
+        [
+          "view",
+          "like"
+        ]
+      ]
+    },
+    {
+      "id": "V040",
+      "text": "元滝伏流水の駐車場はどこ？",
+      "predicted": [],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V041",
+      "text": "I just want to chill",
+      "predicted": [],
+      "missing": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V042",
+      "text": "Stunning views, please",
+      "predicted": [
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V043",
+      "text": "Something you can't do anywhere else",
+      "predicted": [],
+      "missing": [
+        [
+          "unique",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V044",
+      "text": "I want to learn about the history",
+      "predicted": [
+        [
+          "learn",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V045",
+      "text": "A good workout would be great",
+      "predicted": [],
+      "missing": [
+        [
+          "move",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V046",
+      "text": "I would love to meet locals",
+      "predicted": [],
+      "missing": [
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V047",
+      "text": "Take photos and unwind",
+      "predicted": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "missing": [
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V048",
+      "text": "Discover how people used to live here",
+      "predicted": [
+        [
+          "learn",
+          "like"
+        ]
+      ],
+      "missing": [
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V049",
+      "text": "I want an unusual experience",
+      "predicted": [],
+      "missing": [
+        [
+          "unique",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V050",
+      "text": "I don't want to relax",
+      "predicted": [
+        [
+          "rest",
+          "dislike"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V051",
+      "text": "No workout for me",
+      "predicted": [],
+      "missing": [
+        [
+          "move",
+          "dislike"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V052",
+      "text": "I hate learning about history",
+      "predicted": [],
+      "missing": [
+        [
+          "learn",
+          "dislike"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V053",
+      "text": "Avoid local culture activities",
+      "predicted": [
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "missing": [
+        [
+          "local",
+          "dislike"
+        ]
+      ],
+      "extra": [
+        [
+          "local",
+          "like"
+        ]
+      ]
+    },
+    {
+      "id": "V054",
+      "text": "Not scenery, I want to chill",
+      "predicted": [
+        [
+          "view",
+          "dislike"
+        ]
+      ],
+      "missing": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V055",
+      "text": "What does scenery mean?",
+      "predicted": [
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": [
+        [
+          "view",
+          "like"
+        ]
+      ]
+    },
+    {
+      "id": "V056",
+      "text": "We are staying at View Hotel",
+      "predicted": [
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": [
+        [
+          "view",
+          "like"
+        ]
+      ]
+    },
+    {
+      "id": "V057",
+      "text": "ひとやすみしたい",
+      "predicted": [],
+      "missing": [
+        [
+          "rest",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V058",
+      "text": "からだを動かす日にしたい",
+      "predicted": [],
+      "missing": [
+        [
+          "move",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V059",
+      "text": "景色は眺めたくない",
+      "predicted": [
+        [
+          "view",
+          "dislike"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V060",
+      "text": "土地の信仰にふれ、由来を学びたい",
+      "predicted": [
+        [
+          "learn",
+          "like"
+        ],
+        [
+          "local",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V061",
+      "text": "I enjoy learning and discovering new things",
+      "predicted": [],
+      "missing": [
+        [
+          "learn",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V062",
+      "text": "I want to work up a sweat",
+      "predicted": [],
+      "missing": [
+        [
+          "move",
+          "like"
+        ]
+      ],
+      "extra": []
+    },
+    {
+      "id": "V063",
+      "text": "Meet local people and enjoy the scenery",
+      "predicted": [
+        [
+          "local",
+          "like"
+        ],
+        [
+          "view",
+          "like"
+        ]
+      ],
+      "missing": [],
+      "extra": []
+    },
+    {
+      "id": "V064",
+      "text": "I want to avoid crowds",
+      "predicted": [],
+      "missing": [],
+      "extra": []
+    }
+  ]
+}

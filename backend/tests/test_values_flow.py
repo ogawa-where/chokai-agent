@@ -95,7 +95,7 @@ def test_value_refine_replans_and_pace(text):
 
 
 @pytest.mark.parametrize('text,likes,dislikes', [
-    ('景色を眺めたい', ['view'], []), ('景色ない', [], ['view']),
+    ('景色を眺めたい', ['view'], []), ('景色を眺めたくない', [], ['view']),
     ("I don't want to relax", [], ['rest']), ('local culture and scenery', ['local', 'view'], []),
     ('ゆっくり歩きたい', [], []), ('しっかり歩きたい', [], []), ('鳥海山', [], []),
 ])
@@ -104,9 +104,9 @@ def test_keyword_mentions(text, likes, dislikes):
 
 
 def test_llm_values_require_real_evidence():
-    for evidence, accepted in [('ひとやすみ', True), ('リラックス', False), ('鳥海山', False)]:
+    for evidence, accepted in [('気分転換', True), ('リラックス', False), ('鳥海山', False)]:
         args = PlanDayArgs(values=[dict(value='rest', direction='like', evidence=evidence)])
-        out = apply_args(args, PlanState(), '鳥海山でひとやすみしたい', DAY, D)
+        out = apply_args(args, PlanState(), '鳥海山で気分転換したい', DAY, D)
         assert ('rest' in out.state.values) is accepted
         if accepted:
             assert out.changed
@@ -207,3 +207,26 @@ def test_pace_wish_shifts_values_even_when_llm_gives_effort():
     p = chat('もっとゆっくりしたい', shown=shown,
              args=PlanDayArgs(effort=EffortArg(value='easy', evidence='ゆっくりしたい')))
     assert p.plan_state.values['rest'].mean > 0 and p.plan_state.values['move'].mean < 0
+
+
+@pytest.mark.parametrize('text', [
+    '来週の土曜、本荘のほうで神社を見たい',
+    '今度の土曜、紅葉を見ながら森の中を歩きたい',
+    '10月25日、彼女と2人でカヌーに乗りたい',
+])
+def test_first_utterance_topics_keep_values_question(text):
+    p = chat(text)
+    assert not p.plan_state.chosen_values
+    assert not p.plan_state.values
+    assert p.question.key == 'values'
+
+
+@pytest.mark.parametrize('text', ['紅葉', '神社', 'カヌー', '自転車で行く', '歴史のある場所'])
+def test_refine_topics_do_not_fill_values(text):
+    st = state(DAY, start_time=600)
+    st.intake = True
+    st.asked = ['values', 'experience', 'intake_done']
+    shown = plan(st, NOW, fair(DAY), data=D)
+    p = chat(text, shown)
+    assert p.plan_state.chosen_values == shown.plan_state.chosen_values
+    assert p.plan_state.values == shown.plan_state.values
