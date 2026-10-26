@@ -1004,9 +1004,12 @@ async def _placeless_hint(turn: PlanTurn, messages: Sequence[Any], settings: Set
 def _last_user_text(messages: Iterable[Any]) -> str:
     text = ""
     for m in messages:
-        role = m["role"] if isinstance(m, dict) else m.role
+        # LangChain の HumanMessage（role ではなく type="human"）も受ける
+        role = m.get("role") if isinstance(m, dict) else getattr(m, "role", None) or (
+            "user" if getattr(m, "type", None) == "human" else None)
         if role == "user":
-            text = m["content"] if isinstance(m, dict) else m.content
+            content = m.get("content") if isinstance(m, dict) else getattr(m, "content", "")
+            text = content if isinstance(content, str) else ""
     return text
 
 
