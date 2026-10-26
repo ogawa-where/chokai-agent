@@ -57,10 +57,6 @@ def fixed_build_plan(monkeypatch):
 
     monkeypatch.setattr(conversations, "build_plan", fake_build_plan)
 
-    async def weather(**kwargs):
-        return fair(DAY)
-    monkeypatch.setattr("app.crud.jma_client.fetch_weather_context", weather)
-
 
 def _register(client, name: str = "はるか") -> dict:
     res = client.post("/auth/register", json={"display_name": name})
@@ -238,16 +234,15 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     events = parse_sse(res.text)
     # イベントはそのまま流す
     assert [n for n, _ in events] == ["turn", "tool_start", "plan", "tool_end", "token", "token", "answer_replace", "done"]
-    # snapshot の id と、保存前に確かめた次の一手の候補が加わる。
-    assert events[2][1] == {**payload.model_dump(mode="json"), "snapshot_id": events[2][1]["snapshot_id"],
-                            "suggestions": events[2][1]["suggestions"]}
+    # 流す plan には書いた snapshot の id が載る（登録で使う：§5.1 C）。それ以外は usecase のまま
+    assert events[2][1] == {**payload.model_dump(mode="json"), "snapshot_id": events[2][1]["snapshot_id"]}
     assert events[2][1]["snapshot_id"] is not None
     conv_id = int(res.headers["x-conversation-id"])
 
     user_id = next(iter(repos._users))
     snap = asyncio_run(repos.latest_snapshot(conv_id))
     assert snap.seq == 1 and snap.trigger == "chat" and snap.action is None
-    assert snap.payload == {**payload.model_dump(mode="json"), "suggestions": events[2][1]["suggestions"]}
+    assert snap.payload == payload.model_dump(mode="json")
     prefs_part, conv_part = split_state(payload.plan_state)
     assert snap.state == conv_part
     assert asyncio_run(repos.get_preferences(user_id)) == prefs_part

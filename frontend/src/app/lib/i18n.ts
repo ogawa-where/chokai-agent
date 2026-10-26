@@ -29,7 +29,6 @@ const DICT = {
   // 計画40 会話
   "thought.title": { ja: "考えた内容", en: "Thoughts" },
   "thought.elapsed": { ja: "{n}秒考えました", en: "Thought for {n}s" },
-  "chat.suggestions": { ja: "次に送る言葉の候補", en: "Suggested replies" },
   // 計画40 行程
   "timeline.evening": { ja: "夕方", en: "Evening" },
   "timeline.departure": { ja: "出発", en: "Departure" },
@@ -434,7 +433,6 @@ const DICT = {
     en: "Start a new conversation for another day so it does not mix with this plan.",
   },
   "plan.new_conv": { ja: "新しい相談を始める", en: "Start a new conversation" },
-  "plan.undo": { ja: "元に戻す", en: "Undo" },
   "plan.saved": { ja: "登録しました", en: "Saved" },
   "plan.already_saved": { ja: "登録済みです", en: "Already saved" },
   "plan.saved_where": {
@@ -483,22 +481,8 @@ const DICT = {
     ja: "徒歩では遠い区間があります（車の利用を想定した行程です）",
     en: "Some legs are long on foot; this plan assumes a car.",
   },
-  "route.title": { ja: "ルートを出す", en: "Show route" },
-  "route.here": { ja: "現在地から", en: "From here" },
   "route.tap": { ja: "地図をタップして選ぶ", en: "Tap the map" },
-  "route.station": { ja: "道の駅から", en: "From a roadside station" },
-  "route.origin": { ja: "出発点", en: "Start" },
-  "route.confirm_station": { ja: "この道の駅から出す", en: "Route from this station" },
   "route.locating": { ja: "現在地を確かめています…", en: "Finding your location…" },
-  "route.loading": { ja: "道順を出しています…", en: "Getting the route…" },
-  "route.tap_hint": {
-    ja: "地図をタップして出発点を選んでください",
-    en: "Tap the map to choose a starting point",
-  },
-  "route.no_geo_hint": {
-    ja: "位置情報が使えないので、地図をタップして出発点を選んでください",
-    en: "Location isn't available, so tap the map to choose a starting point",
-  },
   "route.start": { ja: "出発", en: "Start" },
   "route.legs": { ja: "区間ごとの移動時間", en: "Travel time per leg" },
   "route.leg_label": { ja: "車 約{min}分", en: "approx. {min} min by car" },

@@ -83,6 +83,7 @@ export interface Origin {
 
 export interface PlanState {
   origin?: Origin | null;
+  destination?: Origin | null;
   focus?: string | null;
   asked?: string[];
   version: number;
@@ -280,7 +281,6 @@ export interface Question {
 }
 
 export interface PlanPayload {
-  suggestions?: { kind: string; label: string; action: PlanAction }[];
   thought?: string | null;
   elapsed_ms?: number | null;
   first_ok?: boolean;
@@ -356,10 +356,12 @@ export interface RoutePayload {
 }
 
 /** 出発点の選び方（§6.3）。events に残す（現在地・地図のタップ・道の駅の候補）。 */
-export type RouteOriginMode = "here" | "tap" | "station";
+export type RouteOriginMode = "here" | "tap" | "station" | "search" | "chat" | "question";
 
 /** GET /route/origins の1件（先頭が既定＝道の駅象潟）。 */
 export interface RouteOrigin {
+  name_en?: string;
+  aliases?: string[];
   id: string;
   label: string;
   lat: number;
@@ -388,7 +390,6 @@ export async function postPlan(
   action: PlanAction | null,
   signal?: AbortSignal,
   answer?: string,
-  via?: "suggestion",
 ): Promise<PlanPayload> {
   let resp: Response;
   try {
@@ -396,7 +397,7 @@ export async function postPlan(
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ ...await deviceHere(), conversation_id: conversationId, action, ...(via ? { via } : {}), ...(answer !== undefined ? { answer } : {}) }),
+      body: JSON.stringify({ ...await deviceHere(), conversation_id: conversationId, action, ...(answer !== undefined ? { answer } : {}) }),
       signal,
     });
   } catch (cause) {

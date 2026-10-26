@@ -119,9 +119,7 @@ function controls(plan: PlanPayload, over: Partial<PlanControls> = {}): PlanCont
     plan,
     busy: false,
     error: null,
-    canUndo: false,
     onAction: vi.fn(),
-    onUndo: vi.fn(),
     ...over,
   };
 }
@@ -277,7 +275,7 @@ describe("PlanPanel: 登録ボタンと読み取り専用", () => {
   it("readOnly はチップ・固定・外す・元に戻す・前提の切り替え・登録ボタンを出さない", () => {
     render(
       <PlanPanel
-        controls={controls(PAST, { canUndo: true })}
+        controls={controls({ ...PAST, can_undo: true })}
         onClose={vi.fn()}
         readOnly
         onSave={vi.fn()}

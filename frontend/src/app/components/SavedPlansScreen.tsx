@@ -382,9 +382,7 @@ function SavedDetailView({
           plan: detail.data.payload,
           busy: false,
           error: null,
-          canUndo: false,
           onAction: noop,
-          onUndo: noop,
         }
       : null;
 

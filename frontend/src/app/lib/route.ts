@@ -2,7 +2,7 @@
 //
 // - postRoute: POST /route {conversation_id, snapshot_id, origin, origin_mode, origin_ref}。点はサーバが
 //   snapshot から取る。origin_mode（here|tap|station）と origin_ref（候補の id）は events に残すだけ。
-// - getOrigins: GET /route/origins（「道の駅から」の選択肢。先頭が既定＝道の駅象潟）。
+// - getOrigins: GET /route/origins（地点の検索候補、英語名・読み・種類）。
 // - getCurrentPosition: 現在地。使えない（非対応・HTTP・拒否・10秒で返事なし）ときは null で、
 //   画面は「地図をタップして選ぶ」に切り替える（Review Focus 4）。
 // 401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError（savedPlans.ts と同じ考え）。
@@ -47,7 +47,7 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   return payload as T;
 }
 
-/** POST /route。origin を省くと体験の間だけの道順。how は出発点の選び方（§6.3。events に残す）。 */
+/** POST /route。origin を省くと snapshot の出発地・到着地を使う。出発地が無ければ体験の間だけ。 */
 export function postRoute(
   conversationId: number,
   snapshotId: number,
@@ -68,7 +68,7 @@ export function postRoute(
   });
 }
 
-/** GET /route/origins。サーバの並びのまま（先頭が既定）。 */
+/** GET /route/origins。サーバの並びのまま、検索用の名前と読みを取得する。 */
 export function getOrigins(): Promise<RouteOrigin[]> {
   return call<RouteOrigin[]>("GET", "/route/origins");
 }

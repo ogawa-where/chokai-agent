@@ -83,7 +83,7 @@ it("automatically routes from the saved origin", async () => {
   vi.stubGlobal("fetch", fetch);
   const { result } = renderHook(() => useRouteSearch(12, 81, undefined, true, origin));
   await waitFor(() => expect(result.current.busy).toBe(false));
-  expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ origin: { lat: 39.12, lon: 140.12 }, origin_mode: "here", trigger: "auto" });
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ origin: null, origin_mode: "here", trigger: "auto" });
   expect(result.current.origin).toMatchObject({ lat: 39.12, lon: 140.12 });
 });
 
