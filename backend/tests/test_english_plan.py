@@ -97,8 +97,8 @@ def test_japanese_plan_is_byte_identical(key):
     # decisions（計画12で足した「どう組んだか」の文）は別のテストで見る。ここは既存の項目が不変であることを固定する
     # Lock the flexible-day payload while omitting conversation-only fields.
     assert _hash(p.model_dump_json(exclude={
-        "addon_offer": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"intake": True, "pending_date_choices": True, "origin": True, "destination": True, "day": {"addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
-        "question": {"options": {"__all__": {"answer", "skip"}}},
+        "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
+        "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN[key]
     # Lock the projection with optional value outputs reset.
     old = p.model_copy(deep=True)
@@ -106,15 +106,15 @@ def test_japanese_plan_is_byte_identical(key):
     for slot in old.slots:
         slot.experience = slot.value_tags = None
     assert _hash(old.model_dump_json(exclude={
-        "addon_offer": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"intake": True, "pending_date_choices": True, "origin": True, "destination": True, "day": {"addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
-        "question": {"options": {"__all__": {"answer", "skip"}}},
+        "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
+        "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN_TASK2[key]
     # Lock the projection that omits optional value fields too.
     assert _hash(p.model_dump_json(exclude={
-        "addon_offer": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "theme": True,
-        "plan_state": {"intake": True, "pending_date_choices": True, "origin": True, "destination": True, "values": True, "chosen_values": True, "day": {"addon", "include", "evening_until", "want_tags"}}, "first_ok": True,
+        "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "theme": True,
+        "plan_state": {"intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "values": True, "chosen_values": True, "day": {"addon", "include", "evening_until", "want_tags"}}, "first_ok": True,
         "slots": {"__all__": {"experience", "value_tags", "after_sunset"}},
-        "question": {"max_choices": True, "options": {"__all__": {"answer", "skip", "value_id"}}},
+        "question": {"max_choices": True, "lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip", "value_id"}}},
     })) == GOLDEN_PLAN_LEGACY[key]
     assert plan(state(day, **_COND[cond]), NOW, w(day), lang="ja") == p
 

@@ -153,6 +153,8 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
     k = action.kind
 
     if k == "skip_question":
+        if "agentq" in st.asked:
+            _push_history(st, "skip_question", action.key, None, None)
         if action.key not in st.asked:
             st.asked.append(action.key)
         if action.key == "values":
@@ -466,6 +468,28 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
 
 def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Date, lang: str = "ja") -> ActionResult:
     c = st.conditions
+    if key in ("weather_mode", "peak_first", "avoid_previous", "booking", "bear"):
+        if key == "weather_mode":
+            if value not in ("rain", "fair", "auto"):
+                raise ActionError("invalid weather mode")
+            st.weather_mode = value
+            if value != "auto":
+                st.learned["rain_outdoor"] = value == "fair"
+        elif key in ("peak_first", "avoid_previous"):
+            setattr(st, key, _coerce_bool(value, lang))
+            st.learned[key] = getattr(st, key)
+        else:
+            aid = st.focus or next(iter(st.pinned.values()), None)
+            if value == "drop" and aid:
+                st.dismissed = [d for d in st.dismissed if d.id != aid] + [Dismissed(id=aid, reason="booking" if key == "booking" else "none")]
+                st.pinned = {slot: a for slot, a in st.pinned.items() if a != aid}
+                if st.focus == aid:
+                    st.focus = None
+            elif value not in ("keep", "drop"):
+                raise ActionError("invalid focus answer")
+        _push_history(st, "set_condition", key, None, str(value))
+        res.change_note = None
+        return res
     if key == "values":
         if value == "omakase":
             st.chosen_values = []

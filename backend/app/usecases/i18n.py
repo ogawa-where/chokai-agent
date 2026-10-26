@@ -1002,3 +1002,6 @@ T.update(_kv({
     "change.day.lunch_named": ("お昼を{name}にしました{travel}", "Lunch is now at {name}{travel}."),
     "change.day.lunch_selected": ("お昼は{place}の近くの{name}にしました{travel}", "I set lunch at {name} near {place}{travel}."),
 }))
+
+# 計画41
+T.update(_kv({"dismiss.booking": ("予約なしを希望", "Prefer no booking")}))

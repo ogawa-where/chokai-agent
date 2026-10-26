@@ -94,6 +94,9 @@ class PlanContext:
     day_shape: DayShape = field(default_factory=DayShape)
     values: dict[str, Interest] = field(default_factory=dict)
     chosen_values: list[str] = field(default_factory=list)
+    peak_first: bool | None = None
+    avoid_previous: bool | None = None
+    previous_activities: tuple[str, ...] = ()
     youngest_status: str = "default"
     has_75plus_status: str = "default"
     wheelchair_status: str = "default"
@@ -119,6 +122,8 @@ class PlanContext:
         day = c.visit_date.value
         assert day is not None
         return cls(
+            peak_first=state.peak_first, avoid_previous=state.avoid_previous,
+            previous_activities=tuple(state.previous_activities),
             destination=state.destination.model_copy(deep=True) if state.destination else None,
             origin=state.origin.model_copy(deep=True) if state.origin else None,
             day_shape=state.day.model_copy(deep=True), data=data, day=day, now=now.astimezone(JST), party=c.party_size.value,

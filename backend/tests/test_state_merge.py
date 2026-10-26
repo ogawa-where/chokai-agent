@@ -23,7 +23,7 @@ def _state() -> PlanState:
 
 
 def test_preference_keys():
-    assert PREFERENCE_KEYS == ("interests", "values", "prompted_avoid")
+    assert PREFERENCE_KEYS == ("interests", "values", "prompted_avoid", "learned")
 
 
 def test_split_state_puts_preferences_and_visited_in_prefs():
@@ -31,7 +31,7 @@ def test_split_state_puts_preferences_and_visited_in_prefs():
     assert prefs["interests"] == {"water": {"mean": 1.5, "n": 2.0, "status": "confirmed", "avoid": False, "evidence": None}}
     assert prefs["dismissed"] == [{"id": "a1", "reason": "visited"}]
     assert prefs["prompted_avoid"] == ["snow"]
-    assert set(prefs) == {"interests", "values", "dismissed", "prompted_avoid"}
+    assert set(prefs) == {"interests", "values", "dismissed", "prompted_avoid", "learned"}
     # 会話側：嗜好の項目は持たず、visited 以外の dismissed と条件などを持つ
     assert "interests" not in conv and "prompted_avoid" not in conv
     assert conv["dismissed"] == [{"id": "a2", "reason": "not_interested"}, {"id": "a3", "reason": "too_hard"}]
