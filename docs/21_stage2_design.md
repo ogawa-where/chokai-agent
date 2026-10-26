@@ -3549,5 +3549,7 @@ test_voi_intake の冬の場面は 1/15 → 12/31（同じ「車でしか行け�
 (b) 滞在の札5つ（日本語・英語）。(c) 英語のプラン（Mototaki Spring Water Walk・Chokai no Yu Scenic Hot Spring (Nemu-no-Oka)・Roadside Station Ouchi Poporokko。会話と詳しい画面に日本語の体験名なし）。横はみ出しなし。
 
 **試験**：backend 4,660 passed、frontend 805 passed・tsc・build。固定プロンプト＋ツール 6,379/6,400（変えていない）。
+**対話の台本**（全94件、最終コード、`eval/results/dialogue-plan37-final.md`）：**92/94**（計画36 と同じ）。L2-EN-DAY-001 は計画36 からの既知（象潟発で午前がすでに2件）。
+L2-EN-TIME-003（"Let's start early afternoon" で会話の LLM が時刻を変えなかった）は3回の再実行で 2/3 合格（正式基準を満たす、`dialogue-plan37-recheck.md`）。
 
 **残り**：道の駅おおうち発は11月に価値に合う寄り道がほぼ無く、のんびりの日は帰着 14:25 のまま（正直に早く帰る）。雨の予報の日は屋外の候補が止まり、提案が出にくい。英名 114件は組み立てで、地元・事業者の確認が要る。
