@@ -3553,3 +3553,56 @@ test_voi_intake の冬の場面は 1/15 → 12/31（同じ「車でしか行け�
 L2-EN-TIME-003（"Let's start early afternoon" で会話の LLM が時刻を変えなかった）は3回の再実行で 2/3 合格（正式基準を満たす、`dialogue-plan37-recheck.md`）。
 
 **残り**：道の駅おおうち発は11月に価値に合う寄り道がほぼ無く、のんびりの日は帰着 14:25 のまま（正直に早く帰る）。雨の予報の日は屋外の候補が止まり、提案が出にくい。英名 114件は組み立てで、地元・事業者の確認が要る。
+
+### 21.40 プランの画面・最後の間合い・見やすい地図（2026-10-28、計画38）
+
+研究者：「スマホ画面にてプランを見る画面を押した時に、プランだけの画面になるとチャットに戻るのが大変なので修正してください。また、最後プランが出てくる時にテスターから出力が早かったと言われたのでその部分修正してください。また、無料の中でもっとGoogle Mapに近い地図が出せないですか？（地図の見た目が満足度にかなり影響しているのですが。）」
+判断の記録は `.superpowers/sdd/2026-10-28-38-plan-view-map/progress.md`、計画は `docs/superpowers/plans/2026-10-28-38-plan-view-map.md`。
+
+**スマホの「プランを見る」は下からのシート**（幅1079px以下。1080px以上の右のパネル・マイプランの詳細は変えない）。
+高さ 88dvh、後ろに会話が暗い幕ごしに見える。頭（つまみ・日付と地域・右上の「× 会話に戻る」44px）とタブ（行程／地図）は本体のスクロールの外で、下までスクロールしても同じ位置（実機：下までスクロールしたあとも閉じるボタンは y=131、`docs/images/plan38/sheet-scrolled-bottom.png`）。
+閉じ方は5つ：「会話に戻る」、つまみ・頭を下へ 80px 以上引く（または 0.5px/ms 以上で払う。`sheet-dragging.png`）、幕を押す、Esc、ブラウザ・Android の戻る（開くときに `history.pushState` を1つ積み、ほかの閉じ方では自分の分だけ `history.back()`、`lib/useBackToClose.ts`）。
+フォーカスはシートに閉じ込め、閉じたら「プランを見る」へ（preventScroll）。会話のスクロール位置は5つの閉じ方すべてで開く前と同じ（390×844 の実機、ja・en・reduced-motion）。開くときは下から 240ms（reduced-motion では動かさない）。
+地図タブの地図は max(320px, 46dvh) 以上（条件の変化の行とルートの操作の下で 155px まで縮んでいた）。
+
+**最初のプランが出るときの間合い**（`lib/revealTiming.ts`、`useReveal.ts`）。プランでなかったところ（聞き取り中）に ok のプランが来たターンだけ：
+
+| 段 | 定数 | 実機（ja、7行） |
+| --- | --- | --- |
+| 進みの行（木の横に1行ずつ、実際に走った行だけ） | 1行 clamp(2400/行数, 350, 700) ms、`PLAN_BEAT_MS = 2400` | 0.2〜2.6 秒（7行×350ms） |
+| 返答の文を少しずつ | `PLAN_TEXT_MS = 1200` | 2.8〜4.0 秒 |
+| 要約カードの行をふわっと（不透明度と 6px） | `PLAN_ROW_STAGGER_MS = 90`・上限 `PLAN_ROWS_MAX_MS = 900`・`PLAN_ROW_FADE_MS = 280` | 4.1 秒から 9行、〜5.3 秒 |
+
+進みの行は backend の trace のまま（読む → 天気と季節 → この日に行ける体験 → **移動の時間を計算しました** → **お昼の場所を選びました** → プランを組み立てました → まとめました）。`travel` は ok で出発地からの移動・2件以上・行の移動の分のどれかがあるとき、`lunch` はお昼の行（`lunch`。未定の `lunch_placeholder` は数えない）があるときだけ（`plan_action_trace`）。
+聞き取りの問い・チップでの組み直し・2回目以降は今まで（800ms＋1.2秒）。reduced-motion と読み込み直しは一度に全部（実機：応答の直後にカード、`plan-row-in` 0件、`reduced-motion-plan.png`）。
+文のあとカードが出たら、カードの頭（日付と最初の行）まで送る（末尾まで送ると文とカードの頭が上へ流れ、ふわっと出る行が見えなかった。`before-fix-reveal-scrolled-to-card-bottom.png` → `reveal-4300ms.png`）。
+
+**地図**：7つの候補を同じ行程（道の駅象潟 → 元滝 → 獅子ヶ鼻 → 奈曽の白滝 → 九十九島、OSRM の道なりの線・番号のピン・「車 約11分」）で 390×844 と 1280×800 に描いて比べた（`docs/images/plan38/map-candidates/`、比べた頁 `compare.html`）。規約は 2026-10-28 に各サイトで確かめた。
+
+| 候補 | 見た目（鳥海山麓） | 費用・キー・上限 | 出典・条件 | 判断 |
+| --- | --- | --- | --- | --- |
+| 地理院 淡色地図（今まで） | 地名が多い（大字まで）、灰色の道、等高線。地図帳の見た目 | 無料・キーなし | 「地理院タイル」＋一覧への link、申請不要 | 失敗時の予備に残す |
+| 地理院 標準地図 | 地名・記号がさらに多く、色が濃い | 同上 | 同上 | × |
+| OSM 標準タイル | 緑が濃く、道の色が多い。Google から遠い | 無料、SLA なし、重い利用は遮断 | © OSM、Referer が要る（私たちの nginx は送らない） | × |
+| CARTO Voyager | Google に近い | 2026-09 から**キーが必要**（キーなしは「API KEY REQUIRED」の透かし）。非商用 500万/月 | © OSM © CARTO | × |
+| **OpenFreeMap liberty** | 白い地・黄の道・青い水・緑の山。**一番 Google に近い** | **無料・キーなし・上限なし・商用可**、SLA なし（寄付で運営） | OpenFreeMap © OpenMapTiles © OSM | **採用** |
+| OpenFreeMap bright | liberty とほぼ同じ、緑が少し薄い | 同上 | 同上 | 次点 |
+| OpenFreeMap positron | 灰色の地。経路は目立つが地味 | 同上 | 同上 | × |
+| Stadia（Alidade など） | ― | 無料 20万クレジット/月・**商用不可**・キー | 要 | 描かず |
+| MapTiler | ― | 無料 10万/月・非商用・キー・ロゴ必須 | 要 | 描かず |
+
+実装（`lib/basemap.ts`・`PlanMap.tsx`）：liberty の style を 5 秒で取り、地名を ja は `name:ja`→`name`、en は `name:en`→`name:latin`→`name` に（既定は「ローマ字＋改行＋日本語」の2段）、道の番号「E7;7」は「;」の前だけ。
+MapLibre GL（`maplibre-gl@6.14.0`）を `@maplibre/maplibre-gl-leaflet@0.1.4` で Leaflet の地の層にし、ピン・道なりの線・「車 約◯分」・出発点の選択・試験は Leaflet のまま。
+WebGL が無い、style が 5 秒で来ない、初回の描画が 8 秒で終わらない、描画前の error、WebGL の context lost では地理院の淡色地図に戻す（出典も入れ替える）。出典は右下に「Leaflet | © OpenStreetMap contributors, OpenFreeMap © OpenMapTiles」。
+暗い画面は liberty を今と同じに落とし（brightness .78・contrast 1.05。OpenFreeMap の dark・fiord は経路と番号のピンが沈んだ）、経路の線は明るい画面と同じ濃い緑（淡い緑は沈んだ）。拡大縮小は 0.5 刻み。
+実機で見つけて直した2点：道の番号の式（同じ `let` の束縛は互いに見えず style 全体が落ちていた → 入れ子の let。本物の liberty を ja・en に直して `validateStyleMin` で誤り0を確かめる試験、`test/fixtures/ofm-liberty-style.json`）と、nginx が `.mjs`（MapLibre の worker）を `application/octet-stream` で返して module の Worker が読めなかったこと（`/assets/*.mjs` を `text/javascript` に）。
+**大きさ**（gzip）：入口の JS 146.32 → 147.92 kB（シート・間合いの分）、PlanMap 45.97 → 47.32 kB。MapLibre 本体 294.6 kB・CSS 10.5 kB・プラグイン 1.8 kB・worker 143.7 kB は地図を開いて WebGL があるときだけ読む別のファイル。
+地名は地理院より少ない（大字・集落の名がほぼ出ない。OSM の日本の place の入り方による）。道・川・市町村は読める。行程の地名は私たちのピンと一覧にある。
+
+**実機**（`docs/images/plan38/`）：390×844 で ja・明るい（`sheet-open.png`・`sheet-scrolled-bottom.png`・`sheet-dragging.png`・`map-sheet-ja.png`・`map-sheet-ja-zoomed.png`・`reveal-0500ms.png`〜`reveal-6000ms.png`）、en・暗い（`en-dark-sheet-open.png`・`map-sheet-en-dark.png`）、reduced-motion。1280×800 で ja・明るい（`desk-ja-light.png`）、en・暗い（`desk-en-dark.png`）。今までの地理院の地図は `before-map-gsi-sheet.png`。
+戻る（ブラウザ）で閉じても URL は `/` のまま、history の長さは開く前と同じ（3）。読み込み直しで間合いもふわっとも出ない。英語の画面で最初の「会話に戻る」の前後で会話が 2595→2780 動いて見えたのは、Playwright が画面の下に隠れた「プランを見る」を押すときに送ったため（開く前の値。シートは動かしていない）。
+
+**試験**：backend 4,667 passed（trace の travel・lunch の 7例を追加）、frontend 841 passed（805 → 841：シートと履歴 5、間合い 10、地図の地 21）・tsc・build。置き換えた期待：完成プランの trace の並び `[read, weather, availability, plan, compose]` → `[…, availability, travel, lunch, plan, compose]`、gentle-intake の最終応答の待ち（2秒 → 5行の間合い）、basemap の道の番号の式（入れ子）。
+対話の台本は回していない（backend は /plan の trace の行を足しただけで、会話の LLM・文・プランは変えていない）。
+
+**残り**：OpenFreeMap には SLA が無い（止まれば地理院に戻る）。liberty の地名の少なさ。シートの地図タブは地図の下端が画面の外に出る（本体をスクロール）。iOS Safari の実機（スワイプで戻る操作とシートのつまみ）は未確認。
