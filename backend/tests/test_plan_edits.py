@@ -160,3 +160,39 @@ def test_short_title_comes_from_the_row_title():
     from app.usecases.planning.edits import _Named, title
     assert title(_Named("ACT-0601", D.activities["ACT-0601"].title), D) != "JR遊佐駅"
     assert title(_Named("ACT-1001", D.activities["ACT-1001"].title), D) == "あぽん西浜"
+
+
+@pytest.mark.asyncio
+async def test_period_add_one_falls_back_to_counts():
+    """「午前にもう1つ」：全部残すと入らない日は件数だけで組み直し、替わった行を言う（L2-JA-DAY-002）。"""
+    import datetime
+    from app.schemas.plan import Origin
+    from app.usecases.planning.engine import plan
+    from app.usecases.planning.preferences import observe
+    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+    from planning_fakes import state
+    day = datetime.date(2027, 5, 15)
+    st = state(day, start_time=540, end_time=1020)
+    observe(st, "onsen", 2.0, 1.0)
+    o = next(x for x in D.origins if x.id == "ORG-0001")
+    st.origin = Origin(kind="station", ref=o.id, label=o.label, lat=o.lat, lon=o.lon)
+    st.excluded_areas = [a for a in D.areas if a != "kisakata_nakajimadai"]
+    shown = plan(st, NOW, fair(day))
+    before = sum(s.slot == "morning" for s in shown.slots if s.activity_id)
+    t = PlanTurn(plan_payload=shown, user_text="午前にもう1つ入れたい", now=NOW, weather=fair(day))
+    p = await run_plan_day(PlanDayArgs(), t)
+    assert sum(s.slot == "morning" for s in p.slots if s.activity_id) == before + 1
+    assert t.edit.status == "applied" and "ました" in p.change_note
+
+
+@pytest.mark.asyncio
+async def test_start_change_read_from_text_when_llm_omits_it():
+    """「Let's start early afternoon」で LLM が start_text を入れなかった（L2-EN-TIME-003）。"""
+    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+    from app.usecases.planning.engine import plan
+    from planning_fakes import state
+    st = state(DAY)
+    shown = plan(st, NOW, fair(DAY))
+    for text, start in (("Let's start early afternoon", 780), ("やっぱり10時から", 600)):
+        p = await run_plan_day(PlanDayArgs(), PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(DAY)))
+        assert p.plan_state.conditions.start_time.value == start, text

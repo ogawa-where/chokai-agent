@@ -1537,6 +1537,14 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # 時刻の提案（「from 2 pm」「14時から」）は、表示中のプランがあっても発話から読む（LLM の start_text が無い回の保険）
     time_proposal = (turn.plan_payload is not None and not asking
                      and _looks_like_time_proposal(turn.user_text, sun_times(prev.conditions.visit_date.value or now.date())))
+    # 計画39 の対話試験：「Let's start early afternoon」「やっぱり10時から」で LLM が start_text を入れない回がある。
+    # 表示中のプランへの問いでない発話に、出発・終了の語句が解けて、LLM の時刻が無ければ発話を読む
+    if (not time_proposal and turn.plan_payload is not None and not asking and spec is None
+            and not args.start_text and not args.end_text and not is_question(turn.user_text)
+            and re.search(r"から|出たい|出発|\b(?:start|leave|depart|set off|from)\b", turn.user_text, re.I)
+            and (parse_time_text(turn.user_text, sun_times(prev.conditions.visit_date.value or now.date())) or (None,))[0] is not None):
+        # 出発の語句だけ（「We'll be back by 4 pm」のような終わりの言い方は今までどおり LLM の end_text だけ。§5.3）
+        time_proposal = True
     # 最初のプランの発話（「明日、夫婦で、from 10 am」）も、LLM が start_text を入れなければ発話の時刻の語句を読む
     # （実機 2026-10-21：「from 10 am」が落ちて聞き返しになった）。数え名詞（3人・2時間）は parse_time_text が時刻にしない
     if bare_recommendation(turn.user_text) and (args.interest_changes or args.avoid):

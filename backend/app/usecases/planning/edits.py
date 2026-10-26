@@ -107,13 +107,13 @@ def describe_change(before, after, data, lang='ja', op=None):
         parts += [f'Added {title(new[a], data, lang)} in the {period(new[a], lang)}' for a in added]
         parts += [f'Removed {title(old[a], data, lang)}' for a in removed]
         return ' and '.join(parts or ['Updated the plan']) + (f' (back at {after.return_leg.time})' if after.return_leg else '') + '.'
-    parts = [f'{title(new[a], data)}を{period(new[a], lang)}に移して' for a in moved]
+    # 動詞の連用形でつなぎ、最後だけ「ました」（「AとBを午前に移して、午後にCを入れて、Dを外しました」）
+    stems = [f'{"と".join(names)}を{p}に移し' for p, names in _by_period([new[a] for a in moved], data, lang).items()]
     if added:
-        parts.append('、'.join(f'{p}に' + 'と'.join(names) for p, names in _by_period([new[a] for a in added], data, lang).items()) + 'を入れました')
-    parts += [f'{title(old[a], data)}を外しました' for a in removed]
-    text = '、'.join(parts) or f'終了を{clock(after.plan_state.conditions.end_time.value or 1020)}にしました'
-    if text.endswith('移して'):
-        text = text[:-2] + 'しました'
+        stems.append('、'.join(f'{p}に' + 'と'.join(names) for p, names in _by_period([new[a] for a in added], data, lang).items()) + 'を入れ')
+    if removed:
+        stems.append('と'.join(title(old[a], data) for a in removed) + 'を外し')
+    text = ('て、'.join(stems) + 'ました') if stems else f'終了を{clock(after.plan_state.conditions.end_time.value or 1020)}にしました'
     return text + (f'（帰着 {after.return_leg.time}）' if after.return_leg else '') + '。'
 
 
@@ -198,7 +198,20 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
     result = build(st)
     options = []
     reason = 'already' if already else 'time_window'
-    if not already and _satisfied(spec, shown, result, data):
+    relaxed_ok = False
+    if not already and not _satisfied(spec, shown, result, data) and spec.op == 'add_one' and spec.when in ('morning', 'afternoon') and not spec.keep:
+        # 「午前にもう1つ」：今の体験を全部残すと入らないときは、今までどおり件数だけで組み直す（午前が2つになり、
+        # 替わった行は返答で言う。L2-JA-DAY-002）
+        relaxed = _prepare(spec, state, shown, data)
+        relaxed.day.include = {}
+        candidate = build(relaxed)
+        def count(p):
+            return sum(period(x, 'en') == spec.when for x in activities(p).values())
+        relaxed_ok = candidate.status == 'ok' and count(candidate) > count(shown) and (not spec.tags or any(
+            set(spec.tags) & {data.activities[a].primary_tag, data.activities[a].secondary_tag} for a in activities(candidate)))
+        if relaxed_ok:
+            result = candidate
+    if not already and (relaxed_ok or _satisfied(spec, shown, result, data)):
         status, payload, text = 'applied', result, describe_change(shown, result, data, lang, spec.op)
     else:
         start = clock(state.conditions.start_time.value or 540)
