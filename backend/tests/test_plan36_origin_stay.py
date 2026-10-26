@@ -299,3 +299,12 @@ def test_current_location_next_to_a_station_uses_its_road_table():
         m_here, _ = origin_minutes(D, here, site)
         m_station, _ = origin_minutes(D, station, site)
         assert abs(m_here - m_station) <= 5
+
+
+def test_stated_end_time_is_not_replaced_by_the_stay_question():
+    # 対話の台本 L2-JA-TIME-004：「明後日、15時までに帰りたい」に「一日」の札が答えられ、終わり 15:00 が日の入りに置き換わった
+    st = initial(DAY + timedelta(days=2))
+    st.conditions.end_time.value, st.conditions.end_time.status = 900, 'confirmed'
+    p = call(st)
+    assert p.status == 'need_time'
+    assert p.plan_state.conditions.end_time.value == 900
