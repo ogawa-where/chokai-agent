@@ -486,6 +486,11 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
             had_pins = bool(st.pinned)
             st.pinned = {}
             st.prompted_time = False
+            if "stay" in st.asked:
+                # 計画36：滞在の札で決めた出発・終わりは前の日のもの（今日の「今から」など）。新しい日で聞き直す
+                # （聞き取りの間は滞在の問い、そのあとは今までの出発の選び方）。黙って前の日の時刻を残さない
+                c.start_time, c.end_time = type(c.start_time)(), type(c.end_time)()
+                st.asked = [k for k in st.asked if k not in ("stay", "start_time")]
             if had_pins:
                 res.change_note += t("change.pins_removed", lang)
     elif key == "party_size":

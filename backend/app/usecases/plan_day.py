@@ -1650,6 +1650,11 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         elif payload.question and payload.question.key in ("origin", "start_past"):
             # Engine already composed these questions; preserve their localized text.
             question_text = payload.question.text
+            bare = "Where will you set off from?" if lang == "en" else "どこから出発しますか？"
+            if payload.question.key == "origin" and question_text.endswith(bare):
+                # 計画36：エンジンの受け答えは会話の前の状態を知らない（「では、そのまま進めます」）。
+                # 問いだけを渡し、受け答えはここで前の状態と比べて作る（「13時から、いいですね。」）
+                question_text = bare
         utterance(payload, prev, now, weather, data, lang, hints=extra_notes, question_text=question_text)
     elif payload.status != "need_question":
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
