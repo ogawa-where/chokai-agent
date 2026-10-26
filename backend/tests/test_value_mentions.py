@@ -56,6 +56,7 @@ async def test_typed_answer_no_llm_and_transcript(monkeypatch, lang, text, choic
     def forbidden(*args, **kwargs):
         raise AssertionError('Recognized answer must not construct or call an LLM')
     monkeypatch.setattr(chat_turn, 'build_graph', forbidden)
+    monkeypatch.setattr(chat_turn, 'build_llm', forbidden)
     repos = MemoryRepos()
     user = await repos.create_user('typed-values', 'Test', lang)
     conv = await repos.create_conversation(user.id, 'Test')
@@ -99,7 +100,7 @@ def test_unrecognized_or_dislike_only_does_not_skip_question(text):
     'Views for two adults', 'Views with my parents', 'Views with children',
     'Views, no car', 'Views with a pet', 'Views with a wheelchair',
     'Views; what are the opening hours?', 'Views at 10', 'Surprise me tomorrow',
-    'のんびり、由来を知りたい', '景色' * 81,
+    '景色' * 81,  # 計画35：「のんびり、由来を知りたい」は価値の答え（知りたい は問いではない）として近道へ
 ])
 @pytest.mark.asyncio
 async def test_mixed_value_answer_reaches_llm_path(monkeypatch, text):
@@ -140,10 +141,7 @@ def test_topics_require_values_answer_context(text, noun, value):
     assert value_mentions(text) == ([], [])
     assert value_mentions(noun, broad=True) == ([value], [])
     action = pending_values_action(PlanTurn(plan_payload=chat(), user_text=noun))
-    if noun == '自転車':
-        assert action is None  # Existing shortcut guard also catches 車.
-    else:
-        assert action is not None and action.value == value
+    assert action is not None and action.value == value  # 計画35：自転車 の「車」は車の条件ではない
 
 
 @pytest.mark.parametrize('broad', [False, True])
@@ -164,3 +162,13 @@ def test_both_tiers_preserve_negation_and_strain(broad, text, expected):
 def test_broad_topic_negation(text, value):
     assert value_mentions(text) == ([], [])
     assert value_mentions(text, broad=True) == ([], [value])
+
+
+@pytest.mark.parametrize('text,ok', [
+    ('神社の由来を知りたい', True), ('のどかな時間を過ごしたいです', True), ('鳥海山の歴史を知りたいです', True),
+    ('鳥海山でしかできないことをやりたい', True), ('鳥海山の標高を教えてください', False), ('山頂の標高は？', False),
+    ('元滝伏流水に行きたい', False), ('明日2人で', False), ('What does scenery mean?', False),
+])
+def test_values_answer_guard_treats_wishes_as_answers(text, ok):
+    from app.usecases.plan_day import pending_values_answer_guard
+    assert pending_values_answer_guard(PlanTurn(plan_payload=chat(), user_text=text)) is ok
