@@ -2173,6 +2173,8 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
         text = _plan_answer_text(base, user_text, data, lang, first_ok=first_ok) + "\n" + hint
     else:
         text = _plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
+    if p.addon_offer and p.addon_offer.sentence not in text:
+        text += "\n" + p.addon_offer.sentence
     return clean_english_answer(text) if lang == "en" else text
 
 

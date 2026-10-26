@@ -1123,7 +1123,7 @@ export function ChatScreen({
         {plan.status === "ok" ? (
           <>
             {!wide && (
-              <PlanSummaryCard plan={plan} onOpen={openOverlay} />
+              <PlanSummaryCard plan={plan} onOpen={openOverlay} onAction={handlePlanAction} busy={busy} />
             )}
             {wide && !panelOpen && (
               <button

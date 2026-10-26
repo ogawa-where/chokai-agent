@@ -41,7 +41,15 @@ def weather_signature(w: WeatherContext | None, day) -> str:
 def _assemble(state: PlanState, now: datetime, weather: WeatherContext | None,
               data: PlanningData) -> tuple[PlanContext, AssembleResult]:
     ctx = PlanContext.build(data, state, now, weather)
-    res = assemble(ctx, dict(state.pinned), list(state.excluded_areas), verify_plan)
+    pins = dict(state.pinned)
+    # 聞き取りの試し組みでも、札で選んだ中心の体験を本番と同じように固定する。
+    if state.focus and state.focus in data.activities:
+        act = data.activities[state.focus]
+        ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[act.id]
+        slot = next((s for s in (0, 2, 1) if any(k[0] == s for k in ev.placements)), None)
+        if _usable(ev, ctx) and slot is not None:
+            pins[SLOT_NAMES[slot]] = act.id
+    res = assemble(ctx, pins, list(state.excluded_areas), verify_plan)
     return ctx, res
 
 
@@ -415,6 +423,32 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         question=(None if st.intake or (action is not None and action.kind in ("undo", "restore"))
                   else render.question(st, res, ctx, lang)), plan_state=st,
     )
+
+    from app.usecases.planning.assemble import extensions, spare_minutes
+    if res.plan and st.day.addon and st.day.addon not in {it.act.id for it in res.plan.items if it.act}:
+        payload.change_note = t("addon.unavailable", lang)
+        st.day.addon = None
+    if res.plan and ctx.end-ctx.start >= 360 and spare_minutes(res.plan, ctx) >= 90:
+        from app.schemas.plan import AddonOffer
+        from app.usecases.planning.intake import clock
+        from app.usecases.planning.travel import round5
+        options = []
+        for candidate, extra, travel in extensions(res.plan, ctx, Evaluator(ctx), offer=True, excluded=tuple(st.excluded_areas)):
+            if verify_plan(candidate, ctx):
+                continue
+            a = candidate.items[-1].act
+            tags = data.value_tags.get(a.id, {})
+            match = max((tags.get(v, 0) for v in ctx.chosen_values), default=0)
+            options.append(((-int(match >= 1), -int(match >= 2), extra, candidate.items[-1].end-candidate.items[-1].begin, a.id), a, travel))
+        if options:
+            _, a, travel = min(options, key=lambda x: x[0])
+            returning = bool(ctx.origin and ctx.origin.return_trip)
+            sentence = t("addon.offer" if returning else "addon.offer_open", lang,
+                time=clock(round5(ctx.end-spare_minutes(res.plan, ctx)), lang), title=a.title,
+                travel=t("addon.car" if ctx.has_car else "addon.travel", lang, n=round5(travel)),
+                duration=render.duration_label(a, lang))
+            payload.addon_offer = AddonOffer(activity_id=a.id, sentence=sentence,
+                action=PlanAction(kind="set_condition", key="addon", value=a.id), spare_minutes=spare_minutes(res.plan, ctx))
 
     payload.notes = list(dict.fromkeys(payload.notes))
     if payload.status == 'ok':
