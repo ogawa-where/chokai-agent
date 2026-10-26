@@ -1,0 +1,165 @@
+"""長い日の補充と、選んで足す寄り道（ネットワークなし）。"""
+from datetime import date, datetime
+from dataclasses import replace
+import pytest
+from planning_fakes import state
+from app.crud.activity_store import get_planning_data
+from app.schemas.plan import PlanAction
+from app.usecases.planning.dates import JST
+from app.usecases.planning.origin import resolve_place
+from app.usecases.planning.engine import plan, _assemble
+from app.usecases.planning.assemble import PACE_TABLE, FILL_TRAVEL_CAP, _leg, spare_minutes, extensions, Evaluator, preference_key
+from app.usecases.planning.verify import verify_plan, verify_payload
+from app.usecases.plan_day import plan_answer_text
+
+D = get_planning_data()
+NOW = datetime(2026, 10, 26, 20, tzinfo=JST)
+
+
+def initial(values=(), focus='ACT-0106', end=None):
+    st = state(date(2026, 10, 27), start_time=540)
+    st.origin = resolve_place('道の駅おおうち', D)
+    st.focus = focus
+    st.chosen_values = list(values)
+    if end:
+        st.conditions.end_time.value, st.conditions.end_time.status = end, 'confirmed'
+    return st
+
+
+def call(st, action=None, lang='ja'):
+    return plan(st, NOW, None, action, D, lang)
+
+
+def rows(p):
+    return [(s.activity_id, s.start, s.end) for s in p.slots if s.activity_id]
+
+
+def test_ouchi_mototaki_full_day_reproducer():
+    # 変更前：元滝9:45–10:45、眺海の湯11:10–12:40、昼12:40–13:40、帰着14:15。
+    st = initial()
+    before = st.model_copy(deep=True)
+    p = call(st)
+    assert p.departure.label == '道の駅おおうち' and st.origin.ref == 'ORG-0006'
+    assert p.return_leg.time == '16:30'
+    assert rows(p) == [('ACT-0106', '9:45', '10:45'), ('ACT-0216', '12:55', '15:55')]
+    assert p.addon_offer is None and p.slots[-1].kind != 'free'
+    assert st == before and call(st) == p
+    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    assert not verify_plan(res.plan, ctx) and not verify_payload(p, ctx)
+
+
+def test_second_area_only_after_lunch_keeps_main_area_and_pins():
+    st = initial(focus='ACT-0903')
+    p = call(st)
+    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    acts = [it for it in res.plan.items if it.act]
+    main = D.site_of(D.activities['ACT-0903']).area
+    assert res.plan.area == main
+    assert len({D.site_of(it.act).area for it in acts}) == 2
+    lunch = next(it for it in res.plan.items if it.kind == 'lunch')
+    previous = acts[0]
+    for it in acts[1:]:
+        if D.site_of(it.act).area != main:
+            assert it.begin >= lunch.end
+        if D.site_of(it.act).area != D.site_of(previous.act).area:
+            assert _leg(ctx, previous.act.first_site, it.act.first_site)[0] <= FILL_TRAVEL_CAP
+        previous = it
+    assert len(acts) <= PACE_TABLE['normal'][0]
+    assert not verify_plan(res.plan, ctx)
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('has_car', [True, False])
+def test_slow_offer_tap_preserves_rows_and_verifies(lang, has_car):
+    st = initial(['rest'])
+    st.conditions.has_car.value = has_car
+    p = call(st, lang=lang)
+    offer = p.addon_offer
+    assert offer and offer.spare_minutes >= 90
+    assert len(rows(p)) == 2
+    assert plan_answer_text(p, lang=lang).count(offer.sentence) == 1
+    if not has_car:
+        assert '車で' not in offer.sentence and 'by car' not in offer.sentence
+    added = call(p.plan_state, offer.action, lang)
+    assert rows(added)[:-1] == rows(p)
+    assert rows(added)[-1][0] == offer.activity_id
+    ctx, res = _assemble(added.plan_state, NOW, None, D)
+    assert not verify_plan(res.plan, ctx) and not verify_payload(added, ctx)
+    assert call(p.plan_state, offer.action, lang) == added
+
+
+def test_offer_disappears_if_no_real_candidate_and_short_days():
+    st = initial(['rest'])
+    p = call(st)
+    assert p.addon_offer
+    # 受け取ったあとに条件が変わり、候補が入らなくなっても元の体験は残す。
+    st = p.plan_state.model_copy(deep=True)
+    st.conditions.end_time.value, st.conditions.end_time.status = 870, 'confirmed'
+    result = call(st, p.addon_offer.action)
+    assert result.status == 'ok' and result.plan_state.day.addon is None
+    assert '寄り道' in result.change_note
+    assert call(initial(['rest'], end=840)).addon_offer is None
+    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    used = {it.act.id for it in res.plan.items if it.act}
+    from app.schemas.plan import Dismissed
+    st = p.plan_state.model_copy(deep=True)
+    st.dismissed = [Dismissed(id=aid) for aid in D.activities if aid not in used]
+    assert call(st).addon_offer is None
+
+
+def test_extension_constraints_and_preference_acceptance():
+    p = call(initial(focus='ACT-0903'))
+    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    base = replace(res.plan, items=[it for it in res.plan.items if not it.act or it.act.id == 'ACT-0903'])
+    for candidate, _, _ in extensions(base, ctx, Evaluator(ctx)):
+        assert candidate.items[-1].begin >= 720
+        assert preference_key(candidate, ctx) <= preference_key(base, ctx)
+    blocked = replace(ctx, dismissed=frozenset(D.activities))
+    assert extensions(base, blocked, Evaluator(blocked)) == []
+
+
+def test_addon_snapshot_events_once_and_roundtrip():
+    import asyncio
+    from app.crud.repos_memory import MemoryRepos
+    from app.usecases.conversations import _save_snapshot
+    async def run():
+        repos = MemoryRepos()
+        user = await repos.create_user('plan37', 'User', 'ja')
+        conv = await repos.create_conversation(user.id, 'Trip')
+        p = call(initial(['rest']))
+        await _save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
+        event = next(e for e in repos._events if e.kind == 'addon_offered')
+        assert event.data == {'activity_id': p.addon_offer.activity_id, 'spare_minutes': p.addon_offer.spare_minutes}
+        added = call(p.plan_state, p.addon_offer.action)
+        saved = await _save_snapshot(repos, user.id, conv.id, added, 'plan', p.addon_offer.action, None)
+        from app.schemas.plan import PlanPayload
+        assert PlanPayload.model_validate(saved.payload).plan_state.day.addon == p.addon_offer.activity_id
+        await _save_snapshot(repos, user.id, conv.id, call(added.plan_state), 'plan', PlanAction(kind='recompute'), None)
+        events = [e for e in repos._events if e.kind == 'addon_added']
+        assert len(events) == 1 and events[0].data == {'activity_id': p.addon_offer.activity_id}
+    asyncio.run(run())
+
+
+def test_no_return_spare_ignores_free_rows_and_can_offer():
+    st = initial(['rest'])
+    st.origin.return_trip = False
+    p = call(st)
+    ctx, res = _assemble(p.plan_state, NOW, None, D)
+    last = max(it.end for it in res.plan.items if it.act or it.kind == 'lunch')
+    assert spare_minutes(res.plan, ctx) == ctx.end-last
+    if p.addon_offer:
+        assert '戻れます' not in p.addon_offer.sentence
+        added = call(p.plan_state, p.addon_offer.action)
+        assert rows(added)[:-1] == rows(p)
+        assert not added.return_leg
+
+
+def test_focus_is_respected_in_intake_probe():
+    st = initial(['learn'], focus='ACT-0903')
+    st.conditions.visit_date.value = date(2027, 2, 15)
+    ctx, res = _assemble(st, NOW, None, D)
+    assert 'ACT-0903' in {it.act.id for it in res.plan.items if it.act}
+    shown = call(st)
+    assert [(it.act.id, it.begin, it.end) for it in res.plan.items if it.act] == [
+        (s.activity_id, int(s.start.split(':')[0])*60+int(s.start.split(':')[1]),
+         int(s.end.split(':')[0])*60+int(s.end.split(':')[1])) for s in shown.slots if s.activity_id]

@@ -189,6 +189,11 @@ def _kv(pairs: dict[str, tuple[str, str]]) -> dict[str, dict[str, str]]:
 
 
 T: dict[str, dict[str, str]] = {
+    "addon.offer": {"ja": "{time}ごろに戻れます。時間に余裕があるので、帰り道の{title}（{travel}、{duration}）に寄りますか？", "en": "You'll be back around {time}. You have time to spare — would you like to stop at {title} on the way back ({travel}, {duration} there)?"},
+    "addon.offer_open": {"ja": "{time}ごろに終わります。時間に余裕があるので、{title}（{travel}、{duration}）に寄りますか？", "en": "You'll finish around {time}. You have time to spare — would you like to stop at {title} ({travel}, {duration} there)?"},
+    "addon.travel": {"ja": "移動約{n}分", "en": "about {n} min away"},
+    "addon.car": {"ja": "車で約{n}分", "en": "about {n} min by car"},
+    "addon.unavailable": {"ja": "寄り道はこの日の時間と条件に合わないため、元のプランにしました。", "en": "That stop no longer fits this day's time and conditions, so I've kept your plan."},
     # 計画32 Task 4
     "question.values": {"ja": "その日を、どんな時間にしたいですか？近いものを2つまで選んでください。", "en": "How would you like to spend the day? Choose up to two."},
     "values.answer": {"ja": "「{label}」がいいです", "en": '"{label}", please'},

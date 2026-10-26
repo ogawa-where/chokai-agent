@@ -278,6 +278,7 @@ export interface Question {
 }
 
 export interface PlanPayload {
+  addon_offer?: { activity_id: string; sentence: string; action: PlanAction; spare_minutes: number } | null;
   departure?: { label: string; time: string; travel_minutes: number | null; travel_estimated: boolean } | null;
   return_leg?: { label: string; time: string; travel_minutes: number; travel_estimated: boolean } | null;
   travel_note?: string | null;

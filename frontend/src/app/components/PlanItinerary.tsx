@@ -77,6 +77,11 @@ export function PlanItinerary({
         )}
 
       </div>
+      {plan.addon_offer && <div className="py-2 text-sm" data-testid="addon-offer">
+        <p>{plan.addon_offer.sentence}</p>
+        {!readOnly && <button type="button" className="min-h-[44px] rounded-full border px-4 mt-2" disabled={busy}
+          onClick={() => onAction(plan.addon_offer!.action)}>{lang === "ja" ? "寄る" : "Add it"}</button>}
+      </div>}
       <section
         aria-label={t("plan.itinerary")}
         data-testid="plan-slots"

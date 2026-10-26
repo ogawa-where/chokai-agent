@@ -849,7 +849,7 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     if not weather.available:
         weather_line += tr("check_forecast")
 
-    areas = {res.plan.area} if res.plan else set(res.search_areas)
+    areas = {ctx.data.site_of(it.act).area for it in res.plan.items if it.act} if res.plan else set(res.search_areas)
     municipalities = sorted({s.municipality for s in ctx.data.sites.values() if s.area in areas})
     safety = []
     if not ctx.warnings_known:
