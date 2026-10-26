@@ -127,7 +127,7 @@ function json(status: number, body?: unknown): Response {
 }
 
 function controls(plan: PlanPayload): PlanControls {
-  return { plan, busy: false, error: null, canUndo: false, onAction: vi.fn(), onUndo: vi.fn() };
+  return { plan, busy: false, error: null, onAction: vi.fn() };
 }
 
 function inLang(lang: Lang, ui: React.ReactElement) {
@@ -281,9 +281,7 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByRole("heading", { name: "Morning" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Afternoon" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Save this plan/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "From here" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Tap the map" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "From a roadside station" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change route" })).toBeInTheDocument();
     expect(screen.queryByTestId("plan-map-caption")).toBeNull();
     expect(screen.getByTestId("plan-weather")).toHaveTextContent("Fair forecast · 10%");
     expect(screen.getByRole("button", { name: "Close plan" })).toBeInTheDocument();
@@ -491,9 +489,8 @@ describe("ルート（en）", () => {
   async function tapRoute() {
     inLang("en", <PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await screen.findByTestId("plan-map");
-    fireEvent.click(screen.getByRole("button", { name: "Tap the map" }));
-    expect(screen.getByText("Tap the map to choose a starting point")).toBeInTheDocument();
-    act(() => leaflet.mapHandlers.get("click")!({ latlng: { lat: 39.2, lng: 139.9 } }));
+    // パネルを開くだけで snapshot の経路を取得する。
+    expect(screen.getByRole("button", { name: "Change route" })).toBeInTheDocument();
   }
 
   it("区間のラベル・出発のピン・一覧は英語", async () => {

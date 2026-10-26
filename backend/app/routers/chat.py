@@ -119,8 +119,6 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                         # 別の日を言われて組み直さなかったターン（新しい相談の勧め）は、表示中のプランと
                         # 同じ payload なので保存しない（snapshot を増やさない。設計書 2026-10-17 §5.3）
                         if conversations.should_record_plan(prep, payload):
-                            from app.usecases.planning.suggestions import attach_suggestions
-                            await attach_suggestions(payload, prep.plan_payload, utcnow(), settings, prep.lang)
                             snap = await conversations.record_plan(repos, prep, payload, trigger="chat")
                             record.payload = payload
                             record.snapshot_id = snap.id  # payload.can_undo / snapshot_id は _save_snapshot が立てる

@@ -4,7 +4,6 @@ import { revealKind, type RevealKind } from "../lib/revealTiming";
 import { useReveal, useTraceBeat } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
-import { PlanSuggestions } from "./PlanSuggestions";
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
@@ -734,15 +733,16 @@ export function ChatScreen({
   }, [messages]);
 
   const handlePlanAction = useCallback(
-    async (action: PlanAction, answer?: string, via?: "suggestion") => {
+    async (action: PlanAction, answer?: string) => {
       if (busy) return;
       if (action.kind === "chip" && action.chip_id === "origin:here") {
         setLocatingOrigin(true);
         action = await originHereAction();
         setLocatingOrigin(false);
         if (!mountedRef.current) return;
-        if (via !== "suggestion") answer = t("origin.answer");
+        answer = t("origin.answer");
       }
+      const quiet = answer === undefined && action.kind === "set_condition" && ["origin", "destination", "destination_same"].includes(action.key);
       const bubble: ChatMessage | undefined = answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
       if (bubble) {
         revealPlanRef.current = true;
@@ -751,7 +751,7 @@ export function ChatScreen({
       const removeBubble = () => { if (bubble && mountedRef.current) setMessages(messages => messages.filter(m => m !== bubble)); };
       let storedReply = false;
       void planner.apply(action, answer, (payload) => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || quiet) return;
         const text = payload.status === "ok" ? payload.reply_message
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
           : payload.notes[0];
@@ -770,10 +770,10 @@ export function ChatScreen({
           m,
           ...(reply ? [{ role: "assistant" as const, text: reply, hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace) }] : []),
         ] : [m]));
-      }, via).then(
+      }).then(
         (note) => {
           if (note === null) removeBubble();
-          else if (!bubble && !storedReply && mountedRef.current) appendPlanNote(note);
+          else if (!quiet && !bubble && !storedReply && mountedRef.current) appendPlanNote(note);
         },
         // usePlan が投げ直すのは AuthError だけ（ほかの失敗は planner.error に出る）。
         (e: unknown) => {
@@ -785,22 +785,6 @@ export function ChatScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [busy, planner.apply, planner.plan, onAuthError],
   );
-
-  const [conditionReset, setConditionReset] = useState(0);
-  const handleUndo = useCallback(() => {
-    if (busy) return;
-    setConditionReset(n => n + 1);
-    void planner.undo().then(
-      (note) => {
-        if (note !== null && mountedRef.current) appendPlanNote(note);
-      },
-      // 401 は handlePlanAction と同じくログインへ戻す。
-      (e: unknown) => {
-        if (e instanceof AuthError && mountedRef.current) onAuthError?.();
-      },
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy, planner.undo, onAuthError]);
 
   // 「プランを見る」の開閉で会話のスクロール位置が動かないように、開くときの位置を覚えて閉じたら戻す
   // （実機 2026-10-21：戻ると 12 → 316 に動いた）。
@@ -890,10 +874,6 @@ export function ChatScreen({
     );
   }, [conversationId, currentSnapshotId, savePlan, onAuthError]);
 
-  // Even an older server must not offer undo before a plan has appeared here.
-  const shownOk = useRef<{ id: number | null; shown: boolean }>({ id: conversationId, shown: false });
-  if (shownOk.current.id !== conversationId) shownOk.current = { id: conversationId, shown: false };
-  if (plan?.status === "ok") shownOk.current.shown = true;
   const revealing = revealRequest?.payload === plan && !reveal.done;
   useEffect(() => {
     if (!revealRequest || revealRequest.payload !== plan) return;
@@ -915,9 +895,7 @@ export function ChatScreen({
         plan,
         busy: busy || revealing,
         error: planner.error,
-        canUndo: planner.canUndo && shownOk.current.shown && plan.status === "ok",
         onAction: handlePlanAction,
-        onUndo: handleUndo,
         onNewConversation: () => void handleNewConversation(),
       }
     : null;
@@ -1117,7 +1095,7 @@ export function ChatScreen({
         {!revealing && <div className="contents">
         {!messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
-        {(plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
+        {(plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {showRebuilding && !pending && (
           <p
@@ -1161,11 +1139,7 @@ export function ChatScreen({
         {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
-        {/* 次に送る言葉は、最新の返答の末尾にだけ置く。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
-        {guidedVisible && plan.status === "ok" && plan.question?.kind !== "edit" && !askOnly && (
-          <PlanSuggestions plan={plan} disabled={busy} onAction={(action, label) => handlePlanAction(action, label, "suggestion")} />
-        )}
         {planner.error && !showPanel && !overlayOpen && (
           <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
             {planner.error}

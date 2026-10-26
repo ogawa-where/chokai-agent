@@ -596,7 +596,7 @@ def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
 
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
-                            lang: str = "ja", answer: str | None = None, here=None, via: str | None = None) -> PlanActionResult:
+                            lang: str = "ja", answer: str | None = None, here=None) -> PlanActionResult:
     """/plan：合成した最新状態に操作を適用して組み直し、snapshot（trigger="plan"）と plan_note を書く。
 
     他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
@@ -608,10 +608,6 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     conv = await get_own_conversation(repos, user, conversation_id)
     previous_payload = await _snapshot_payload(repos, conv.id)
     avoid = await last_thought(repos, conv.id)
-    if via == "suggestion" and action and previous_payload:
-        selected = next((x for x in previous_payload.suggestions if x.action == action), None)
-        if selected:
-            await repos.add_event(user.id, conv.id, "suggestion_chosen", {"kind": selected.kind, "label": answer or selected.label})
     premise = ""
     text_shortcut = False
     if action is not None and action.kind == UNDO_TRIGGER:
@@ -672,8 +668,6 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         from app.crud.activity_store import get_planning_data
         premise = first_premise(payload, previous_payload.plan_state if previous_payload else PlanState(),
                                 get_planning_data(settings), lang)
-        from app.usecases.planning.suggestions import attach_suggestions
-        await attach_suggestions(payload, previous_payload, now.astimezone(JST), settings or get_settings(), lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="text" if text_shortcut else "tap" if answer else None)
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
@@ -699,7 +693,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             or previous_payload.question and any(o.answer == answer for o in previous_payload.question.options)))
         if answer and (answer.endswith(("です", "ます", "ください", "。", ".", "?", "？"))):
             natural_answer = True
-        content = answer if via == "suggestion" and answer else (t("note.answer_text", lang, answer=answer) if natural_answer else
+        content = (t("note.answer_text", lang, answer=answer) if natural_answer else
                    note if note is not None else t("note.answered", lang, answer=answer))
         await repos.add_message(conv.id, "user", content, meta)
     if (answer or premise) and (payload.status == "ok" or premise) and (previous_payload is None or previous_payload.status != "ok"):
@@ -714,7 +708,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         if premise:
             reply_message = premise + (" " if lang == "en" else "") + reply_message
         await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
-    if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit' or via == 'suggestion' and action.kind == 'chip'):
+    if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit'):
         reply_message = payload.change_note
         if reply_message:
             await repos.add_message(conv.id, 'assistant', reply_message, {'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
@@ -743,9 +737,6 @@ async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanA
     if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
         note = f"{note}{t('sep.sentence', lang)}{t('note.weather_updated', lang)}"
     payload.change_note = note
-    from app.usecases.planning.suggestions import attach_suggestions
-    await attach_suggestions(payload, PlanPayload.model_validate(latest.payload), now.astimezone(JST),
-                             settings or get_settings(), lang)
     snap = await _save_snapshot(repos, user.id, conversation_id, payload, UNDO_TRIGGER, action, latest.id)
     return payload, snap
 
