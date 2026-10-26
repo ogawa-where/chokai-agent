@@ -100,6 +100,12 @@ class HistoryEntry(BaseModel):
 
 
 class DayShape(BaseModel):
+    # 必ず含める体験と時間帯（最大4件）。固定と同じく成立する組だけを採る。
+    include: dict[str, Literal["any", "morning", "afternoon", "evening"]] = Field(default_factory=dict, max_length=4)
+    # 利用者が延長に同意した帰着の上限（分）。None は延ばさない。
+    evening_until: int | None = Field(default=None, ge=0, le=22 * 60)
+    # include 以外の体験が、主タグか副タグで少なくとも1つ満たす種類。
+    want_tags: list[InterestTag] = Field(default_factory=list, max_length=3)
     addon: str | None = None
     pace: Literal["slow", "normal", "full"] | None = None
     counts: dict[Literal["morning", "afternoon"], Annotated[int, Field(ge=0, le=4, strict=True)]] = Field(default_factory=dict)
@@ -171,7 +177,7 @@ class ConditionItem(BaseModel):
 
 
 class PlanAction(BaseModel):
-    kind: Literal["chip", "remove", "pin", "unpin", "set_condition", "set_conditions", "recompute", "restore", "undo", "skip_question"] = Field(
+    kind: Literal["edit", "chip", "remove", "pin", "unpin", "set_condition", "set_conditions", "recompute", "restore", "undo", "skip_question"] = Field(
         description="restore は外した体験（activity_id）を候補に戻す。undo は会話の1つ前のプランに戻す（§4.3）"
     )
     chip_id: str | None = Field(default=None, max_length=200)
@@ -201,7 +207,7 @@ class PlanAction(BaseModel):
 
     def storage_fields(self) -> dict:
         """操作に必要な欄だけを保存する。"""
-        fields = {"skip_question": {"key"}, "chip": {"chip_id"}, "remove": {"activity_id", "reason"},
+        fields = {"edit": {"value"}, "skip_question": {"key"}, "chip": {"chip_id"}, "remove": {"activity_id", "reason"},
                   "pin": {"activity_id", "slot"}, "unpin": {"slot"},
                   "set_condition": {"key", "value"}, "set_conditions": {"items"}, "restore": {"activity_id"}}
         return self.model_dump(mode="json", include={"kind"} | fields.get(self.kind, set()), exclude_none=True)
@@ -220,7 +226,7 @@ class QuestionOption(BaseModel):
 
 
 class Question(BaseModel):
-    kind: Literal["condition", "experience", "interest", "values", "lunch"] = "condition"
+    kind: Literal["edit", "condition", "experience", "interest", "values", "lunch"] = "condition"
     key: str
     text: str
     options: list[QuestionOption]
@@ -320,6 +326,7 @@ class LunchInfo(BaseModel):
 
 
 class Slot(BaseModel):
+    after_sunset: bool = False  # 延長前の終わり（17:00 と日の入りの早い方）を超える体験
     experience: str | None = None
     value_tags: dict[ValueId, int] | None = None
     slot: SlotName
@@ -448,6 +455,8 @@ class AddonOffer(BaseModel):
 
 
 class PlanPayload(BaseModel):
+    # 直前の表示が ok でないところに組んだ最初の ok。画面は条件を開く。
+    first_ok: bool = False
     addon_offer: AddonOffer | None = None
     departure: Departure | None = None
     return_leg: ReturnLeg | None = None

@@ -984,3 +984,19 @@ def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> li
                         why_key="heat.danger_why" if dt.get("why") else None) if danger
                     else Hit(R["GATE-WX-7"]))
     return hits
+
+
+def evening_ok(act: Activity, ctx: PlanContext, start: int, end: int) -> bool:
+    """夕方以後は、街・海辺の屋内で営業時間を確かめられる体験だけ。"""
+    sites = _sites(act, ctx)
+    if act.indoor_outdoor != "indoor" or not sites or any(s.zone not in ("town", "coast") for s in sites):
+        return False
+    for row in hours_rows(act, ctx.day):
+        opened, closed = parse_hm(row.get("open")), parse_hm(row.get("close"))
+        admission = parse_hm(row.get("last_admission"))
+        if row.get("last_admission") and admission is None:
+            continue
+        if opened is not None and closed is not None and opened <= start and end <= closed and (
+                admission is None or start <= admission):
+            return True
+    return False

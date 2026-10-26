@@ -179,8 +179,8 @@ def verify_plan(plan, ctx) -> list[str]:
         if plan.items:
             v.append("今日の行程の時間が過ぎているのに組んでいる")
         return v
-    if bounds[3] > ctx.day_end:
-        v.append("終わりが 17:00 と日の入りの早い方より後")
+    if bounds[3] > ctx.end:
+        v.append("終わりが指定された窓より後")
     seen, sites_seen, tag_count = set(), set(), {}
     from app.usecases.planning.travel import round5, travel_minutes
     rows = sorted(plan.items, key=lambda it: (it.begin if it.begin is not None else -1, it.start))
@@ -248,6 +248,22 @@ def verify_plan(plan, ctx) -> list[str]:
         start = it.begin if it.begin is not None else bounds[it.start]
         end_slot = it.end if it.end is not None else bounds[it.start + it.span]
         need = a.dmax or _DEFAULT_MIN.get(a.band, 360)
+        if end_slot > ctx.base_end:
+            from app.usecases.planning.dates import parse_hm
+            rows = [r for r in a.raw.get("operating_hours") or []
+                    if not r.get("months") or d.month in r["months"]]
+            fits = False
+            for row in rows:
+                opened, closed = parse_hm(row.get("open")), parse_hm(row.get("close"))
+                admission = parse_hm(row.get("last_admission"))
+                if row.get("last_admission") and admission is None:
+                    continue
+                if opened is not None and closed is not None and opened <= start and end_slot <= closed and (
+                        admission is None or start <= admission):
+                    fits = True
+            if (ctx.day_shape.evening_until is None or a.indoor_outdoor != "indoor" or
+                    not a.site_ids or any(ctx.data.sites[s].zone not in ("town", "coast") for s in a.site_ids) or not fits):
+                v.append(f"{tag}: 夕方以後の条件を満たさない")
         if start + need > end_slot:
             v.append(f"{tag}: insufficient duration")
         if not _hours_fit(a, d, start, end_slot, need):
