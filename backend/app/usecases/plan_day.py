@@ -141,6 +141,8 @@ class EditArg(BaseModel):
 
 
 class PlanDayArgs(BaseModel):
+    # 計画39：直しの意図はコードが発話から読む。LLM に edit の引数を見せると、時刻の変更（「やっぱり10時から」）を
+    # edit に入れて start_text を空にした（実機の対話試験）。schema には出さず、受け口だけ残す
     edit: EditArg | None = None
     values: list[ValueArg] = Field(default_factory=list)
     date_text: str | None = Field(default=None, description="日付の語句を発話のまま（今度の土曜/10月18日）。計算しない")
@@ -196,7 +198,7 @@ PLAN_DAY_SCHEMA: dict = {
                       "required": ["tag", "evidence"]},
         },
         "weather_mode": _ev_obj({"enum": ["rain", "fair"]}),
-        "edit": {"type": "object", "properties": {"op": {"enum": ["add", "add_one", "remove", "replace", "move", "extend", "shorten", "keep"]}, "target": {"type": "string"}, "when": {"enum": ["morning", "afternoon", "evening"]}}},
+        "area_hint": _ev_obj({"enum": AREA_IDS}),
         "values": {"type": "array", "items": {"type": "object", "properties": {
             "value": {"enum": list(VALUE_IDS)}, "direction": {"enum": ["like", "dislike"]},
             "evidence": {"type": "string"}}, "required": ["value", "direction", "evidence"]}},
@@ -1756,16 +1758,21 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     if shown and shown.status == 'ok' and added_tags and not args.date_text and not args.start_text and not args.end_text:
         from app.usecases.planning.edits import describe_change, activities, title
         from app.usecases.planning.edit_parse import EditSpec
+        # 言った関心（LLM の interest_changes にあるもの）を先に。「hot springs」が滝・湧水（spring）にも当たる
+        focus_tag = next((c.tag for c in args.interest_changes if c.tag in added_tags), added_tags[0])
         if [(x.activity_id, x.start) for x in shown.slots] != [(x.activity_id, x.start) for x in payload.slots]:
-            text = describe_change(shown, payload, data, lang)
+            # 何を優先して何が変わったか（「温泉・ひと休みを優先して、元滝伏流水をあぽん西浜に替えました（帰着 16:40）。」）
+            label = tag_label(data, focus_tag, lang)
+            text = (f'Prioritising {label.lower()}: ' if lang == 'en' else f'{label}を優先して、') + describe_change(shown, payload, data, lang)
         else:
-            matched = [x for a, x in activities(payload).items() if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(added_tags)]
+            matched = [x for a, x in activities(payload).items() if focus_tag in {data.activities[a].primary_tag, data.activities[a].secondary_tag}]
             if not matched:
-                turn.edit = run_edit(EditSpec(op='add_one', tags=added_tags[:3]), applied.state, shown, now, weather, data, lang)
+                turn.edit = run_edit(EditSpec(op='add_one', tags=[focus_tag]), applied.state, shown, now, weather, data, lang)
                 turn.payloads.append(turn.edit.payload)
                 return turn.edit.payload
-            names = '、'.join(title(x, data, lang) for x in matched)
-            text = f'These experiences are already in your plan ({names}).' if lang == 'en' else f'{data.tag_labels[added_tags[0]]}の体験はもうプランに入っています（{names}）。'
+            names = (', ' if lang == 'en' else '、').join(title(x, data, lang) for x in matched)
+            label = tag_label(data, focus_tag, lang)
+            text = f'{label[:1].upper() + label[1:]} is already in your plan ({names}).' if lang == 'en' else f'{label}の体験はもうプランに入っています（{names}）。'
         payload.change_note = text
         from app.schemas.plan import HistoryEntry
         from app.usecases.planning.edits import push_edit
