@@ -47,7 +47,7 @@ def test_parse(text,choice,start):
     assert parsed.chip_id == 'stay:'+choice and parsed.start == start
 
 
-@pytest.mark.parametrize('text',['3人で','9時から','明日3時間','象潟で3時間','3時間ですか？','0時間','25時から3時間','3 hours tomorrow'])
+@pytest.mark.parametrize('text',['3人で','8時から','明日3時間','象潟で3時間','3時間ですか？','0時間','25時から3時間','3 hours tomorrow'])
 def test_parse_negative(text):
     assert parse_stay(text) is None
 
@@ -57,7 +57,7 @@ def test_parse_negative(text):
 def test_stay_question(day,lang):
     p=call(initial(day),lang=lang)
     assert p.status=='need_question' and p.question.key=='stay'
-    expected=['180','240','full','custom'] if day==DAY else ['full','am','pm','custom']
+    expected=['180','240','full','custom'] if day==DAY else ['full','from600','am','pm','custom']
     assert [o.action.chip_id for o in p.question.options]==['stay:'+v for v in expected]
     assert ('12時10分' in p.question.text if lang=='ja' else '12:10' in p.question.text) if day==DAY else True
     if lang=='en':
@@ -319,3 +319,75 @@ def test_date_change_after_stay_asks_time_again():
     p = call(st, PlanAction(kind='set_condition', key='visit_date', value=(DAY + timedelta(days=1)).isoformat()))
     assert p.status == 'need_time'
     assert p.plan_state.conditions.start_time.status == 'default'
+
+
+@pytest.mark.parametrize('hour', range(9,16))
+@pytest.mark.parametrize('template', ['{}時から','{}時から日の入りまで','{}時から夕方まで','from {}'])
+def test_from_hour(hour,template):
+    assert parse_stay(template.format(hour)).chip_id == f'stay:from{hour*60}'
+
+
+def test_today_parsing_is_unchanged():
+    assert parse_stay('10時から',today=True) is None
+    assert parse_stay('from 10 am',today=True) is None
+    assert parse_stay('10時から夕方まで',today=True).end == 1020
+    assert parse_stay('9時から3時間').chip_id == 'stay:180'
+
+
+@pytest.mark.parametrize('lang,label,ack', [('ja','10時から（日の入りまで）','10時からですね。'),('en','From 10 am (to sunset)','From 10 am, then.')])
+def test_from600_question_and_answer(lang,label,ack):
+    st=initial(DAY+timedelta(days=1))
+    p=call(st,lang=lang)
+    assert len(p.question.options)==5
+    assert [o.label for o in p.question.options] == ([
+        '一日（9時〜日の入り）',label,'午前だけ（9時〜13時）','午後だけ（13時〜日の入り）','時間で決める'] if lang=='ja' else [
+        'All day (9 am to sunset)',label,'Morning only (9 am to 1 pm)','Afternoon only (1 pm to sunset)','Choose times'])
+    p=call(p.plan_state,chip('stay:from600'),lang=lang)
+    assert p.plan_state.conditions.start_time.value==600
+    assert p.plan_state.conditions.end_time.value is None
+    assert ack in p.question.text
+    assert p.plan_state.history[-1].target=='from600'
+
+
+@pytest.mark.parametrize('minutes',[540,555,900])
+def test_generic_from(minutes):
+    p=call(initial(DAY+timedelta(days=1)),chip(f'stay:from{minutes}'))
+    assert p.plan_state.conditions.start_time.value==minutes
+
+
+@pytest.mark.parametrize('choice',['from480','from901','fromx'])
+def test_invalid_from(choice):
+    from app.usecases.planning.stay import apply_stay
+    from app.usecases.planning.preferences import ActionError
+    with pytest.raises(ActionError):
+        apply_stay(initial(),choice,NOW,D,None,'ja')
+
+
+@pytest.mark.parametrize('text', ['from 10 am','１０時から','10時からお願いします'])
+def test_from600_variants(text):
+    assert parse_stay(text).chip_id == 'stay:from600'
+
+
+@pytest.mark.parametrize('typed',[False,True])
+def test_from600_event_and_export(monkeypatch,typed):
+    import json
+    from types import SimpleNamespace
+    from app.usecases import conversations
+    from app.usecases.experiment_export import event_rows
+    from app.core.settings import Settings
+    from app.crud.repos_memory import MemoryRepos
+    async def build(st,action=None,**kwargs):
+        return call(st,action)
+    monkeypatch.setattr(conversations,'build_plan',build)
+    async def run():
+        repos=MemoryRepos();user=await repos.create_user('from37','User','ja')
+        conv=await repos.create_conversation(user.id,'Trip')
+        shown=call(initial(DAY+timedelta(days=1)))
+        await conversations._save_snapshot(repos,user.id,conv.id,shown,'chat',None,None)
+        result=await conversations.apply_plan_action(repos,user,conv.id,None if typed else chip('stay:from600'),NOW,Settings(),answer='10時から' if typed else None)
+        assert result.payload.plan_state.conditions.start_time.value==600
+        event=next(e for e in repos._events if e.kind=='stay_length_set')
+        assert event.data=={'choice':'from600','start':600,'end':None,'capped':False}
+        rows=event_rows(SimpleNamespace(user=user,events=[event],snapshots=[]))
+        assert json.loads(rows[0]['detail'])==event.data
+    asyncio.run(run())

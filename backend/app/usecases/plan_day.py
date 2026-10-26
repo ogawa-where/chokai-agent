@@ -2391,7 +2391,7 @@ def pending_intake_action(shown, text, lang='ja', today=None):
     key = shown.question.key
     if key == 'stay':
         from app.usecases.planning.stay import parse_stay
-        parsed = parse_stay(text,lang)
+        parsed = parse_stay(text,lang,today=shown.plan_state.conditions.visit_date.value == today)
         if parsed:
             return PlanAction(kind='set_condition',key='stay',value=text)
     if key == 'origin':
