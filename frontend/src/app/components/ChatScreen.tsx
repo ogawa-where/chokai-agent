@@ -1,5 +1,6 @@
 import { originHereAction } from "../lib/geo";
 import { NoPlanDetails } from "./PlanItinerary";
+import { revealKind, type RevealKind } from "../lib/revealTiming";
 import { useReveal, useTraceBeat } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
@@ -192,10 +193,10 @@ export function ChatScreen({
   const [cancelNote, setCancelNote] = useState(false);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
-  const [revealRequest, setRevealRequest] = useState<{ text: string; payload: PlanPayload } | null>(null);
+  const [revealRequest, setRevealRequest] = useState<{ text: string; payload: PlanPayload; kind: RevealKind; rowCount: number } | null>(null);
   const reveal = useReveal(revealRequest);
   const planTrace = planTraceEntries(revealRequest?.payload.trace);
-  const traceStep = useTraceBeat(revealRequest, planTrace.length, reveal.phase === "beat");
+  const traceStep = useTraceBeat(revealRequest, planTrace.length, reveal.phase === "beat", revealRequest?.kind);
   const livePlanTrace = planTrace.slice(0, Math.floor(traceStep / 2) + 1).map((entry, index) => ({
     ...entry, status: (traceStep > index * 2 ? "done" : "running") as "done" | "running",
   }));
@@ -751,8 +752,8 @@ export function ChatScreen({
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
           : payload.notes[0];
         const reply = payload.status === "no_plan" ? payload.notes[0] : payload.reply_message;
-        // Streaming /chat and restored snapshots never enter this live /plan reveal.
-        if ((answer !== undefined || payload.trace?.length) && text) setRevealRequest({ text, payload });
+        // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
+        if ((answer !== undefined || payload.trace?.length) && text) setRevealRequest({ text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace).length });
         if (!bubble) {
           if (reply) {
             storedReply = true;
@@ -1123,7 +1124,7 @@ export function ChatScreen({
         {plan.status === "ok" ? (
           <>
             {!wide && (
-              <PlanSummaryCard plan={plan} onOpen={openOverlay} onAction={handlePlanAction} busy={busy} />
+              <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && reveal.done} plan={plan} onOpen={openOverlay} onAction={handlePlanAction} busy={busy} />
             )}
             {wide && !panelOpen && (
               <button

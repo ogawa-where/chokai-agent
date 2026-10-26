@@ -21,9 +21,11 @@
 // 英語（spec §7・計画6 Task 5）: 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は
 // 組んだときの言語のまま出す（言語を切り替えても表示中のプランは変えない。Review Focus 5）。
 // 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
+import { PLAN_ROW_STAGGER_MS, PLAN_ROW_FADE_MS, PLAN_ROWS_MAX_MS } from "../lib/revealTiming";
 import { activityImage, useImageManifest } from "../lib/images";
 import {
   type ReactNode,
+  type CSSProperties,
   Suspense,
   lazy,
   useEffect,
@@ -723,13 +725,22 @@ export function PlanSummaryCard({
   onOpen,
   onAction,
   busy = false,
+  animateRows = false,
 }: {
   plan: PlanPayload;
   onOpen: () => void;
   onAction?: (a: PlanAction) => void;
   busy?: boolean;
+  animateRows?: boolean;
 }) {
   const { lang } = useLang();
+  const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let rowIndex = 0;
+  // 行番号は描画ごとに同じ順序で割り当てる。復元や組み直しでは動かさない。
+  const row = (className: string, style: CSSProperties = {}) => !animateRows || reduced ? { className, style } : ({
+    className: className + " plan-row-in",
+    style: { ...style, "--i": rowIndex++, "--fade": `${PLAN_ROW_FADE_MS}ms`, "--stagger": `${PLAN_ROW_STAGGER_MS}ms`, "--rows-max": `${PLAN_ROWS_MAX_MS}ms` } as CSSProperties,
+  });
   useImageManifest();
   const image = plan.slots
     .filter((slot) => slot.kind === "activity")
@@ -748,7 +759,7 @@ export function PlanSummaryCard({
       <PlanTheme theme={plan.theme} />
       {/* サムネイルは見出しの右端（行程の一覧を右に押さない。実機 2026-10-21） */}
       <div className="flex items-start justify-between gap-2">
-        <p className="text-foreground font-bold font-sans" style={{ fontSize: "18px" }}>
+        <p {...row("text-foreground font-bold font-sans", { fontSize: "18px" })}>
           {dateLabel(plan) ?? t("plan.title")}
           {plan.area?.name && (
             <span className="block text-muted-foreground font-normal text-sm">{plan.area.name}</span>
@@ -766,16 +777,16 @@ export function PlanSummaryCard({
         )}
       </div>
       <ul className="mt-2 flex flex-col gap-1">
-        {plan.departure && <li className="text-sm text-muted-foreground">{t("plan.departure", { time: plan.departure.time, label: plan.departure.label })}</li>}
+        {plan.departure && <li {...row("text-sm text-muted-foreground")}>{t("plan.departure", { time: plan.departure.time, label: plan.departure.label })}</li>}
         {groups.map((g) => (
           <li
             key={`${g.slot}-${g.items[0].no}`}
             className="summary-group"
           >
-            <p className="summary-heading">{g.heading}</p>
+            <p {...row("summary-heading")}>{g.heading}</p>
             <ul>
               {g.items.map((s) => (
-                <li key={`${s.start}-${s.kind}-${s.no}`} className="summary-row">
+                <li key={`${s.start}-${s.kind}-${s.no}`} {...row("summary-row")}>
                   <span className="slot-time">{s.start}</span>
                   <span className="min-w-0 text-body">
                     {(s.kind === "lunch" || s.no > 0) && <span className="summary-no">{s.kind === "lunch" ? t("plan.lunch_pin") : s.no}</span>}{" "}{s.title}
@@ -793,7 +804,7 @@ export function PlanSummaryCard({
           </li>
         ))}
       </ul>
-      {plan.return_leg && <p className="text-sm text-muted-foreground">{t("plan.return", { time: plan.return_leg.time, label: plan.return_leg.label, n: plan.return_leg.travel_minutes })}</p>}
+      {plan.return_leg && <p {...row("text-sm text-muted-foreground")}>{t("plan.return", { time: plan.return_leg.time, label: plan.return_leg.label, n: plan.return_leg.travel_minutes })}</p>}
       {plan.addon_offer && <div className="text-sm space-y-2" data-testid="addon-offer-summary">
         <p>{plan.addon_offer.sentence}</p>
         {onAction && <button type="button" className="min-h-[44px] rounded-full border px-4" disabled={busy}

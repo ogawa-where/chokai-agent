@@ -539,6 +539,14 @@ def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
                     and (not before.intake or before.weather_sig is not None))
     if payload.status == "ok" or compared:
         keys.append("availability")
+    if payload.status == "ok":
+        # お昼への移動も含め、組み立てが記録した0分の移動も数える。
+        if (payload.departure is not None
+                or sum(s.kind == "activity" for s in payload.slots) >= 2
+                or any(s.travel_minutes is not None for s in payload.slots)):
+            keys.append("travel")
+        if any(s.kind == "lunch" for s in payload.slots):
+            keys.append("lunch")
     if payload.status in ("need_date", "need_time", "need_question"):
         keys.append("next_question")
     if payload.status == "ok":
