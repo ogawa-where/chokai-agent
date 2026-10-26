@@ -1562,6 +1562,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         turn.question = False
         # 好みの観測は直しの依頼には当てない。条件の変更は維持する。
         applied.state.interests = prev.model_copy(deep=True).interests
+        applied.state.values = prev.model_copy(deep=True).values
+        applied.state.chosen_values = list(prev.chosen_values)
         # 一日の形（件数・お昼）の言葉も直しの側で当てる（案を出すだけのターンで件数を変えない）
         applied.state.day = prev.day.model_copy(deep=True)
         edit_weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
