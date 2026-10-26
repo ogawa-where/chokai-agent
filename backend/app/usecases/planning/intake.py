@@ -1,5 +1,6 @@
 """Pure, localized intake utterances and natural option answers."""
 import re
+from app.usecases.planning.origin import state_origin_label
 from app.usecases.i18n import t
 from app.usecases.planning.dates import weekday_ja
 
@@ -74,7 +75,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         values.append(("by car" if c.has_car.value else "without a car") if lang == "en" else ("車で" if c.has_car.value else "車なし"))
     if st.origin != before.origin and st.origin is not None and st.origin.status == "confirmed":
         # 計画36：出発地の答えにも受け答えを返す（「では、そのまま進めます」にならないように）
-        values.append(f"from {st.origin.label}" if lang == "en" else f"{st.origin.label}から")
+        values.append(f"from {state_origin_label(st.origin, data, lang)}" if lang == "en" else f"{st.origin.label}から")
     if c.effort != old.effort and c.effort.status == "confirmed":
         values.append(t(f"effort.{c.effort.value}", lang))
     for tag, interest in st.interests.items():
@@ -92,8 +93,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         if choice.target == "omakase":
             ack = t("note.omakase", lang)
         elif choice.target in data.activities:
-            ack = (t("intake.good_choice_unnamed", lang) if lang == "en"  # 英語に日本語の体験名を入れない（計画23）
-                   else t("intake.good_choice", lang, title=data.activities[choice.target].title))
+            ack = t("intake.good_choice", lang, title=data.activities[choice.target].name(lang))
         elif choice.target in data.tag_labels:
             ack = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
     if not ack and not stay_answer and KEYS.intersection(before.asked):
@@ -122,8 +122,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         duration = render.duration_label(act, lang)
         if (act.dmin or act.dmax) and duration and p.status != "need_date":
             dur = duration.removeprefix("about ").removeprefix("約")
-            touch = (t("intake.duration_unnamed", lang, duration=dur) if lang == "en"
-                     else t("intake.duration", lang, title=act.title, duration=dur))
+            touch = t("intake.duration", lang, title=act.name(lang), duration=dur)
             st.asked.append("focus_duration")
     key = p.question.key if p.question else "start_time" if p.status == "need_time" else "visit_date"
     question = question_text or (t("voi.party", lang) if key == "party" and "voi" in st.asked else None) or t("intake.time" if key == "start_time" else "note.need_date" if key == "visit_date" else "intake.effort" if key == "effort" else f"question.{key}", lang)

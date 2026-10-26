@@ -67,6 +67,10 @@ class Site:
     zone: str  # summit|mountain|foothill|coast|island|town
     municipality: str
     prefecture: str
+    name_en: str = ""
+
+    def display_name(self, lang: str = "ja") -> str:
+        return (self.name_en or self.name) if lang == "en" else self.name
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,10 @@ class RouteOrigin:
     kind: str  # michinoeki|facility
     lat: float
     lon: float
+    name_en: str = ""
+
+    def display_name(self, lang: str = "ja") -> str:
+        return (self.name_en or self.label) if lang == "en" else self.label
 
 
 @dataclass(frozen=True)
@@ -124,6 +132,11 @@ class Activity:
     climbing_notification: bool
     valid_until: str | None
     raw: dict[str, Any] = field(repr=False, compare=False, hash=False)
+
+    title_en: str = ""
+
+    def name(self, lang: str = "ja") -> str:
+        return (self.title_en or self.title) if lang == "en" else self.title
 
     @property
     def first_site(self) -> str:
@@ -386,7 +399,7 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             continue
         sites[s["id"]] = Site(
             id=s["id"], name=s.get("name_ja") or s["id"], lat=float(p["lat"]), lon=float(p["lon"]),
-            area=s["area"], zone=s["zone"], municipality=s["municipality"], prefecture=s["prefecture"],
+            area=s["area"], zone=s["zone"], municipality=s["municipality"], prefecture=s["prefecture"], name_en=s.get("name_en", ""),
         )
     areas = {a["id"]: a["name_ja"] for a in geo["areas"]}
     for s in sites.values():
@@ -418,6 +431,9 @@ def load_planning_data(data_dir: Path) -> PlanningData:
     activities: dict[str, Activity] = {}
     skipped: list[str] = []
     for a in acts_raw:
+        en = (a.get("name") or {}).get("en")
+        if not isinstance(en, str) or not en.strip() or re.search(r"[\u3040-\u30ff\u31f0-\u31ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f\U00020000-\U000323af々〆〇]", en):
+            errors.append(f"{a['id']}: name.en が空、または日本語を含む")
         for rid in a.get("gating_rule_ids", []):
             rule = rules.get(rid)
             if rule is None:
@@ -437,7 +453,7 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             logger.info("場所の無い体験を計画の候補から外す: %s", a["id"])
             continue
         activities[a["id"]] = Activity(
-            id=a["id"], title=a["name"]["ja"], category=a["category"],
+            id=a["id"], title=a["name"]["ja"], title_en=a["name"].get("en", ""), category=a["category"],
             band=_BAND.get((a.get("duration_band") or "D2")[:2], 2),
             dmin=a.get("duration_minutes_min"), dmax=a.get("duration_minutes_max"),
             difficulty=_level_int(a.get("difficulty"), "L", 5),
@@ -572,7 +588,7 @@ def _load_origins(raw: list[dict[str, Any]], sites: dict[str, Site], errors: lis
             errors.append(f"route_origins {oid}: 点 ({lat}, {lon}) が東北の範囲の外")
             continue
         if label:
-            out.append(RouteOrigin(id=oid, label=label, kind=str(o.get("kind")), lat=lat, lon=lon))
+            out.append(RouteOrigin(id=oid, label=label, name_en=o.get("name_en", ""), kind=str(o.get("kind")), lat=lat, lon=lon))
     return out
 
 
