@@ -81,3 +81,25 @@ it("shows theme and experience while preserving value reasons, fits and notices"
   expect(screen.queryByTestId("plan-theme")).toBeNull();
   expect(screen.queryByTestId("slot-experience")).toBeNull();
 });
+
+it.each(["ja", "en"] as const)("confirms last time in one tap above the pills (%s)", lang => {
+  const q = question(lang), onAction = vi.fn();
+  const same = {
+    label: lang === "ja" ? "同じで" : "Same as last time",
+    answer: lang === "ja" ? "前回と同じでお願いします" : "Same as last time, please",
+    action: { kind: "set_condition" as const, key: "values", value: "view,rest" },
+  };
+  q.options.unshift(same);
+  const { rerender } = render(<LangProvider initial={lang}><QuestionCard question={q} disabled={false} onAction={onAction} /></LangProvider>);
+  const button = screen.getByRole("button", { name: same.label });
+  expect(screen.getAllByRole("button")[0]).toBe(button);
+  expect(button).toHaveClass("plan-chip", "values-done");
+  expect(screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" })).toBeDisabled();
+  fireEvent.click(button);
+  expect(onAction).toHaveBeenCalledExactlyOnceWith(same.action, same.answer);
+  rerender(<LangProvider initial={lang}><QuestionCard question={q} disabled={true} onAction={onAction} /></LangProvider>);
+  expect(button).toBeDisabled();
+  fireEvent.click(button);
+  expect(onAction).toHaveBeenCalledTimes(1);
+  expect(screen.getAllByRole("button")).toHaveLength(9);
+});

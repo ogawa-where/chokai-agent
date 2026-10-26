@@ -159,13 +159,28 @@ def values_question(state, data, lang="ja"):
     from app.schemas.plan import Question, QuestionOption, PlanAction, VALUE_IDS
     state.asked.append("values")
     opts = []
+    previous = []
+    if state.intake and "voi" in state.asked and "values_confirm" not in state.asked and not state.chosen_values:
+        previous = [v for v in VALUE_IDS if v in state.values
+                    and state.values[v].status == "confirmed" and state.values[v].mean >= 1.0
+                    and state.values[v].n > 0]
+        previous.sort(key=lambda v: (-state.values[v].mean * state.values[v].n, VALUE_IDS.index(v)))
+        previous = previous[:2]
+    text = t("question.values", lang)
+    if previous:
+        state.asked.append("values_confirm")
+        labels = [data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in previous]
+        text = t("values.confirm", lang, values=(" and ".join(label.removeprefix("the ") for label in labels)
+                                               if lang == "en" else "と、".join(labels)))
+        opts.append(QuestionOption(label=t("values.same", lang), answer=t("values.same_answer", lang),
+                    action=PlanAction(kind="set_condition", key="values", value=",".join(previous))))
     for v in VALUE_IDS:
         label = data.value_labels[v][lang]
         opts.append(QuestionOption(value_id=v, label=label, answer=t("values.answer", lang, label=label),
                     action=PlanAction(kind="set_condition", key="values", value=v)))
     opts.append(QuestionOption(label=t("values.omakase", lang), answer=t("values.omakase_answer", lang),
                 action=PlanAction(kind="set_condition", key="values", value="omakase")))
-    return Question(kind="values", key="values", max_choices=2, text=t("question.values", lang), options=opts)
+    return Question(kind="values", key="values", max_choices=2, text=text, options=opts)
 
 
 def premise_line(state, data, lang="ja"):
