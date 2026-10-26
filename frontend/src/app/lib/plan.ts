@@ -107,6 +107,7 @@ export interface PlanState {
 // --- 操作（§7.2） -----------------------------------------------------------
 
 export type PlanAction =
+  | { kind: "edit"; value: string }
   | { kind: "chip"; chip_id: string }
   | { kind: "remove"; activity_id: string; reason: DismissReason }
   | { kind: "pin"; slot: SlotName; activity_id?: string }
@@ -114,7 +115,7 @@ export type PlanAction =
   | { kind: "set_condition"; key: string; value: string | number | boolean }
   // 設計書 2026-10-20 計画11：複数の条件を一度に更新する。
   | { kind: "set_conditions"; items: { key: string; value: string | number | boolean }[] }
-  | { kind: "skip_question"; key: "start_time" | "party" | "youngest" | "has_car" | "effort" | "interest" | "values" }
+  | { kind: "skip_question"; key: "edit" | "start_time" | "party" | "youngest" | "has_car" | "effort" | "interest" | "values" }
   | { kind: "recompute" }
   /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
   | { kind: "restore"; activity_id: string }
@@ -182,6 +183,7 @@ export interface LunchInfo {
   near_label: string | null; packed: boolean; options: LunchOption[];
 }
 export interface Slot {
+  after_sunset?: boolean;
   slot: SlotName;
   no: number;
   /** 同じ枠に入るときの順番（1〜6）。無ければ1件だけ。 */
@@ -269,7 +271,7 @@ export interface QuestionOption {
 }
 
 export interface Question {
-  kind?: "condition" | "experience" | "interest" | "values";
+  kind?: "edit" | "condition" | "experience" | "interest" | "values";
   max_choices?: number | null;
   key: string;
   text: string;
@@ -278,6 +280,7 @@ export interface Question {
 }
 
 export interface PlanPayload {
+  first_ok?: boolean;
   addon_offer?: { activity_id: string; sentence: string; action: PlanAction; spare_minutes: number } | null;
   departure?: { label: string; time: string; travel_minutes: number | null; travel_estimated: boolean } | null;
   return_leg?: { label: string; time: string; travel_minutes: number; travel_estimated: boolean } | null;
