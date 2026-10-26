@@ -2,7 +2,7 @@
 // プランのパネル（18編 §4.1・§4.2、21編 §8）。
 //
 // - PlanPanel: パソコン（幅1024px以上）の右側のパネル。上に地図、下に枠ごとのカード。
-// - PlanOverlay: スマホの全画面表示（行程／地図の2タブ）。
+// - PlanOverlay: スマホのシート表示（行程／地図の2タブ）。
 // - PlanSummaryCard: スマホの会話の中に出す要約カード。
 // - PlanChips: 直し方のチップ（会話の中とパネルの両方で使う）。
 //
@@ -31,6 +31,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
+import { useBackToClose } from "../lib/useBackToClose";
 import { Loader2, X } from "lucide-react";
 
 import { t, useLang } from "../lib/i18n";
@@ -559,7 +561,7 @@ export function PlanPanel({
 }
 
 // ---------------------------------------------------------------------------
-// スマホ: 全画面（行程／地図の2タブ）
+// スマホ: 下からのシート（行程／地図の2タブ）
 // ---------------------------------------------------------------------------
 
 export function PlanOverlay({
@@ -582,17 +584,56 @@ export function PlanOverlay({
   const backRef = useRef<HTMLButtonElement>(null);
   const tabsId = useId();
 
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useBackToClose(onClose);
+  const drag = useRef<{ id: number; y: number; time: number } | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
   useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const opener = document.querySelector<HTMLElement>('[data-testid="plan-summary-open"]') ?? previous;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     backRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      // 設計書 2026-10-20 計画11：詳細の Escape は詳細だけを閉じる。
+      // 詳細の Escape と Tab は詳細自身に任せる。
       const target = e.target instanceof Element ? e.target : document.activeElement;
-      if (e.key === "Escape" && !e.defaultPrevented &&
-        target?.closest('[role="dialog"]')?.getAttribute("data-testid") === "plan-overlay") onClose();
+      if (e.defaultPrevented || target?.closest('[role="dialog"]') !== sheetRef.current) return;
+      if (e.key === "Escape") closeRef.current();
+      if (e.key !== "Tab") return;
+      const elements = Array.from(sheetRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
+      ) ?? []).filter(el => !el.closest("[hidden]") &&
+        !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest("details:not([open])"));
+      const first = elements[0];
+      const last = elements.at(-1);
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last?.focus({ preventScroll: true });
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus({ preventScroll: true });
+      }
     };
+    const onFocus = (e: FocusEvent) => {
+      const target = e.target as Element;
+      // body へ出る詳細シートにもフォーカスを渡す。
+      if (!sheetRef.current?.contains(target) && !target.closest('[role="dialog"]')) {
+        backRef.current?.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("focusin", onFocus);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocus);
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
 
   // 地図タブでピンを押したら、行程タブのそのカードへ。
   const [pendingScroll, setPendingScroll] = useState<number | null>(null);
@@ -603,35 +644,52 @@ export function PlanOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, pendingScroll]);
 
-  return (
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30"
+      data-testid="plan-overlay-backdrop"
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
     <div
+      ref={sheetRef}
       role="dialog"
       aria-modal="true"
       aria-label={t("plan.title")}
       data-testid="plan-overlay"
-      className="fixed inset-0 z-50 flex flex-col bg-background"
+      className="plan-sheet forest-sheet w-full max-w-[40rem] h-[88dvh] rounded-t-[24px] flex flex-col bg-background"
+      style={{ transform: `translateY(${offset}px)`, transition: dragging ? "none" : "transform 240ms ease-out" }}
     >
-      <header className="flex items-center gap-2 px-2 h-14 shrink-0 border-b border-border">
-        <button
-          ref={backRef}
-          type="button"
-          onClick={onClose}
-          className="back-button"
-          data-testid="plan-overlay-back"
-        >
-          {t("plan.back_to_chat")}
-        </button>
-        <span className="flex-1" />
-        <div className="text-right">
+      <header className="shrink-0 touch-none border-b border-border"
+        data-testid="plan-sheet-header"
+        onPointerDown={e => {
+          if ((e.target as Element).closest("button, a, input, select, textarea") || e.button > 0) return;
+          drag.current = { id: e.pointerId, y: e.clientY, time: e.timeStamp };
+          setDragging(true);
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={e => {
+          if (!drag.current || drag.current.id !== e.pointerId) return;
+          setOffset(Math.max(0, e.clientY - drag.current.y));
+        }}
+        onPointerUp={e => {
+          if (!drag.current || drag.current.id !== e.pointerId) return;
+          const distance = Math.max(0, e.clientY - drag.current.y);
+          const elapsed = e.timeStamp - drag.current.time;
+          drag.current = null;
+          setDragging(false);
+          setOffset(0);
+          if (distance >= 80 || (distance > 0 && elapsed > 0 && distance / elapsed >= 0.5)) onClose();
+        }}
+        onPointerCancel={() => { drag.current = null; setDragging(false); setOffset(0); }}>
+        <div aria-hidden className="mx-auto my-3 h-1 w-9 rounded-full bg-border" />
+        <div className="flex items-center gap-2 px-4 pb-3">
           <PlanTitle plan={plan} as="p" />
+          {busy && <Loader2 size={16} className="animate-spin shrink-0 text-muted-foreground" aria-label={t("plan.updating")} />}
+          <span className="flex-1" />
+          <button ref={backRef} type="button" onClick={onClose}
+            className="back-button shrink-0 inline-flex items-center gap-1 min-h-[44px] min-w-[44px] border border-input-border"
+            data-testid="plan-overlay-back">
+            <X size={18} aria-hidden />{t("plan.back_to_chat")}
+          </button>
         </div>
-        {busy && (
-          <Loader2
-            size={16}
-            className="animate-spin text-muted-foreground mr-1"
-            aria-label={t("plan.updating")}
-          />
-        )}
       </header>
       <div
         role="tablist"
@@ -664,7 +722,7 @@ export function PlanOverlay({
           role="tabpanel"
           id={`${tabsId}-list-panel`}
           aria-labelledby={`${tabsId}-list`}
-          className="flex-1 min-h-0 overflow-y-auto"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
         >
           <Itinerary
             controls={controls}
@@ -685,7 +743,7 @@ export function PlanOverlay({
           role="tabpanel"
           id={`${tabsId}-map-panel`}
           aria-labelledby={`${tabsId}-map`}
-          className="flex-1 min-h-0 flex flex-col px-4 pt-3 pb-4"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col px-4 pt-3 pb-4"
         >
           <MapBlock
             plan={plan}
@@ -695,7 +753,7 @@ export function PlanOverlay({
               setPendingScroll(no);
               setTab("list");
             }}
-            className="flex-1 min-h-[240px]"
+            className="flex-1 min-h-0"
             fill
             route={route}
           />
@@ -711,6 +769,8 @@ export function PlanOverlay({
         </div>
       )}
     </div>
+    </div>,
+    document.body,
   );
 }
 

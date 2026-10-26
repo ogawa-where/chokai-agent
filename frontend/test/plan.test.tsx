@@ -696,7 +696,7 @@ describe("会話の画面とプラン", () => {
     expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   });
 
-  it("スマホ: 会話の中に要約カード、押すと全画面（行程／地図）", async () => {
+  it("スマホ: 会話の中に要約カード、押すと下からのシート（行程／地図）", async () => {
     setDesktop(false);
     await startPlan(OK);
     expect(screen.queryByTestId("plan-panel")).toBeNull();
@@ -717,6 +717,10 @@ describe("会話の画面とプラン", () => {
 
     fireEvent.click(screen.getByTestId("plan-summary-open"));
     const overlay = screen.getByRole("dialog", { name: "プラン" });
+    expect(overlay).toHaveClass("h-[88dvh]", "rounded-t-[24px]");
+    expect(overlay.parentElement).toHaveClass("bg-black/30");
+    expect(screen.getByTestId("plan-overlay-back")).toHaveTextContent("会話に戻る");
+    expect(screen.getByTestId("plan-overlay-back")).toHaveFocus();
     const tabs = within(overlay).getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["行程", "地図"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
@@ -744,6 +748,7 @@ describe("会話の画面とプラン", () => {
     expect(activity).toHaveFocus();
     fireEvent.click(within(overlay).getByTestId("plan-overlay-back"));
     expect(screen.queryByTestId("plan-overlay")).toBeNull();
+    expect(screen.getByTestId("plan-summary-open")).toHaveFocus();
   });
 });
 
@@ -822,4 +827,63 @@ it("要約は各項目の開始時刻と体験名を列にし、グループ名�
   }
   expect(screen.getByTestId("plan-summary-open")).toHaveClass("self-start");
   expect(screen.getByTestId("plan-summary-open")).not.toHaveClass("w-full");
+});
+
+
+describe("プランシートの閉じ方", () => {
+  it("中の操作では閉じず、幕と Esc と戻るで閉じる", async () => {
+    setDesktop(false);
+    await startPlan(OK);
+    const back = vi.spyOn(history, "back").mockImplementation(() => {});
+    const open = () => fireEvent.click(screen.getByTestId("plan-summary-open"));
+    open();
+    expect(document.body.style.overflow).toBe("hidden");
+    const buttons = within(screen.getByTestId("plan-overlay")).getAllByRole("button");
+    buttons.at(-1)!.focus();
+    fireEvent.keyDown(buttons.at(-1)!, { key: "Tab" });
+    expect(screen.getByTestId("plan-overlay-back")).toHaveFocus();
+    fireEvent.keyDown(screen.getByTestId("plan-overlay-back"), { key: "Tab", shiftKey: true });
+    expect(buttons.at(-1)).toHaveFocus();
+    fireEvent.click(screen.getByRole("dialog", { name: "プラン" }));
+    expect(screen.getByTestId("plan-overlay")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("plan-overlay-backdrop"));
+    expect(screen.queryByTestId("plan-overlay")).toBeNull();
+    expect(back).toHaveBeenCalledTimes(1);
+    open();
+    fireEvent.keyDown(screen.getByTestId("plan-overlay-back"), { key: "Escape" });
+    expect(screen.queryByTestId("plan-overlay")).toBeNull();
+    expect(back).toHaveBeenCalledTimes(2);
+    open();
+    act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+    expect(screen.queryByTestId("plan-overlay")).toBeNull();
+    expect(back).toHaveBeenCalledTimes(2);
+    back.mockRestore();
+  });
+
+  it("頭を120px引くと閉じ、ゆっくり30pxなら戻り、ボタンは引けない", async () => {
+    setDesktop(false);
+    await startPlan(OK);
+    // jsdom には PointerEvent がないため座標を持つ MouseEvent で代用する。
+    const old = window.PointerEvent;
+    window.PointerEvent = MouseEvent as typeof PointerEvent;
+    try {
+      fireEvent.click(screen.getByTestId("plan-summary-open"));
+      const header = screen.getByTestId("plan-sheet-header");
+      fireEvent.pointerDown(header, { clientY: 0 });
+      await new Promise(resolve => setTimeout(resolve, 100));
+      fireEvent.pointerMove(header, { clientY: 30 });
+      expect(screen.getByTestId("plan-overlay")).toHaveStyle({ transform: "translateY(30px)" });
+      fireEvent.pointerUp(header, { clientY: 30 });
+      expect(screen.getByTestId("plan-overlay")).toHaveStyle({ transform: "translateY(0px)" });
+      const button = screen.getByTestId("plan-overlay-back");
+      fireEvent.pointerDown(button, { clientY: 0 });
+      fireEvent.pointerMove(header, { clientY: 120 });
+      fireEvent.pointerUp(header, { clientY: 120 });
+      expect(screen.getByTestId("plan-overlay")).toBeInTheDocument();
+      fireEvent.pointerDown(header, { clientY: 0 });
+      fireEvent.pointerMove(header, { clientY: 120 });
+      fireEvent.pointerUp(header, { clientY: 120 });
+      expect(screen.queryByTestId("plan-overlay")).toBeNull();
+    } finally { window.PointerEvent = old; }
+  });
 });

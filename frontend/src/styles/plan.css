@@ -921,3 +921,13 @@ body { font-variant-numeric: tabular-nums; }
 .values-question .values-done:hover:not(:disabled) { background: var(--primary-active); }
 .values-question button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .slot-experience { margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* 計画38：会話を後ろに残し、プランを下から開く。 */
+@keyframes plan-sheet-open {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.plan-sheet { animation: plan-sheet-open 240ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .plan-sheet { animation: none; transition: none !important; }
+}
