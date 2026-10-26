@@ -431,11 +431,13 @@ const DICT = {
     ja: "この条件で組める体験が見つかりませんでした。前提か直し方を変えてみてください。",
     en: "No activities fit these conditions. Try changing the assumptions or adjusting the plan.",
   },
+  "conditions.origin": { ja: "出発", en: "From" },
+  "conditions.here": { ja: "現在地", en: "Your location" },
+  "conditions.return_trip": { ja: "出発地に戻る時間も入れる", en: "Include the trip back" },
+  "origin.answer": { ja: "現在地から", en: "From my current location" },
+  "plan.departure": { ja: "{time} 出発　{label}", en: "{time} Depart · {label}" },
+  "plan.return": { ja: "{time} 帰着　{label}（車で約{n}分）", en: "{time} Back at {label} (about {n} min by car)" },
   "plan.map_loading": { ja: "地図を読み込んでいます…", en: "Loading the map…" },
-  "plan.map_caption": {
-    ja: "線は目安です。移動時間は含んでいません。通行止め・季節閉鎖・クマの出没は当日に確認してください",
-    en: "The lines are approximate. No travel time is included. Check road closures, seasonal closures and bear sightings on the day",
-  },
   "plan.updating": { ja: "更新中", en: "Updating" },
   "plan.close": { ja: "プランを閉じる", en: "Close plan" },
   "plan.back_to_chat": { ja: "会話に戻る", en: "Back to chat" },
@@ -480,15 +482,7 @@ const DICT = {
   },
   "route.start": { ja: "出発", en: "Start" },
   "route.legs": { ja: "区間ごとの移動時間", en: "Travel time per leg" },
-  "route.leg_full": {
-    ja: "車 約{min}分（渋滞・規制は含みません）",
-    en: "approx. {min} min by car (traffic and restrictions not included)",
-  },
   "route.leg_label": { ja: "車 約{min}分", en: "approx. {min} min by car" },
-  "route.not_in_plan": {
-    ja: "移動時間はプランの時間に含めていません",
-    en: "Travel time is not included in the plan's times",
-  },
   "route.err.origin_far": {
     ja: "出発点が道路から離れすぎています。道路の近くを選んでください",
     en: "The starting point is too far from a road. Choose a point near a road",

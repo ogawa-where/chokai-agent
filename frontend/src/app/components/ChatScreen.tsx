@@ -1,3 +1,4 @@
+import { originHereAction } from "../lib/geo";
 import { NoPlanDetails } from "./PlanItinerary";
 import { useReveal, useTraceBeat } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
@@ -209,7 +210,8 @@ export function ChatScreen({
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [thinkingStatus, setThinkingStatus] = useState<BeechStatus>("thinking");
-  const busy = pending || planner.busy;
+  const [locatingOrigin, setLocatingOrigin] = useState(false);
+  const busy = pending || planner.busy || locatingOrigin;
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
   const desktop = useIsDesktop();
@@ -727,8 +729,15 @@ export function ChatScreen({
   }, [messages]);
 
   const handlePlanAction = useCallback(
-    (action: PlanAction, answer?: string) => {
+    async (action: PlanAction, answer?: string) => {
       if (busy) return;
+      if (action.kind === "chip" && action.chip_id === "origin:here") {
+        setLocatingOrigin(true);
+        action = await originHereAction();
+        setLocatingOrigin(false);
+        if (!mountedRef.current) return;
+        answer = t("origin.answer");
+      }
       const bubble: ChatMessage | undefined = answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
       if (bubble) {
         revealPlanRef.current = true;
@@ -1140,6 +1149,7 @@ export function ChatScreen({
         {plan.status === "no_plan" && <NoPlanDetails plan={plan} />}
         {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{plan.question.text}</p>}
         {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} />}
+        {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
         {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}

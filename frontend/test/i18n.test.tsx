@@ -284,7 +284,7 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByRole("button", { name: "From here" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tap the map" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "From a roadside station" })).toBeInTheDocument();
-    expect(screen.getByTestId("plan-map-caption")).toHaveTextContent(/^The lines are approximate/);
+    expect(screen.queryByTestId("plan-map-caption")).toBeNull();
     expect(screen.getByTestId("plan-weather")).toHaveTextContent("Fair forecast · 10%");
     expect(screen.getByRole("button", { name: "Close plan" })).toBeInTheDocument();
     // サーバの文（payload）はそのまま
@@ -512,12 +512,12 @@ describe("ルート（en）", () => {
     });
     await tapRoute();
     expect(
-      await screen.findByText("approx. 15 min by car (traffic and restrictions not included)"),
+      await screen.findByText("approx. 15 min by car"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("route-notes")).toHaveTextContent("Start → ①");
     expect(leaflet.drawn.lines.find((l) => !l.opts.dashArray)?.tooltip).toBe("approx. 15 min by car");
     expect(leaflet.drawn.markers.some((m) => m.title === "Start")).toBe(true);
-    expect(screen.getByText(/Travel time is not included in the plan's times/)).toBeInTheDocument();
+    expect(screen.queryByText(/Travel time is not included in the plan's times/)).toBeNull();
   });
 
   it("画面の上で短い区間はラベルを閉じる（ピンに重ねない）", async () => {

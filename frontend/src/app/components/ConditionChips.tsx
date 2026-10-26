@@ -1,3 +1,4 @@
+import { getOrigins } from "../lib/route";
 // 条件は項目名と値の丸いチップで示す。
 import { useCallback, useEffect, useState } from "react";
 import { useLang } from "../lib/i18n";
@@ -20,8 +21,19 @@ export function ConditionChips({
   const [open, setOpen] = useState<ConditionKind | null>(null);
   type Item = { key: string; value: string | number | boolean };
   const [draft, setDraft] = useState<Item[]>([]);
+  const [originLabels, setOriginLabels] = useState<Record<string, string>>({});
+  const draftOrigin = draft.find(item => item.key === "origin")?.value;
+  useEffect(() => {
+    if (typeof draftOrigin !== "string" || !draftOrigin.startsWith("ORG-")) return;
+    let active = true;
+    void getOrigins().then(origins => {
+      if (active) setOriginLabels(Object.fromEntries(origins.map(origin => [origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()])));
+    }, () => {});
+    return () => { active = false; };
+  }, [draftOrigin]);
   useEffect(() => { setDraft([]); setOpen(null); }, [plan, resetKey]);
   const saveDraft = (action: PlanAction) => {
+    if (action.kind === "chip") { onAction(action); return; }
     const items = action.kind === "set_condition" ? [{ key: action.key, value: action.value }]
       : action.kind === "set_conditions" ? action.items : [];
     const identity = (item: Item) => item.key === "interest" ? `interest:${String(item.value).split(":")[0]}` : item.key;
@@ -30,6 +42,10 @@ export function ConditionChips({
   };
   const draftLabel = (item: Item): string => {
     const v = item.value;
+    if (item.key === "origin") {
+      if (String(v).startsWith("here:")) return t("conditions.here");
+      return originLabels[String(v)] ?? (plan.plan_state.origin?.ref === v ? plan.plan_state.origin.label : t("conditions.origin"));
+    }
     if (item.key === "visit_date") {
       // 反映済みの表示（「10月26日（月）」／"Mon, Oct 26"）と同じ形にする
       const [y, m, d] = String(v).split("-").map(Number);
@@ -46,6 +62,7 @@ export function ConditionChips({
   const close = useCallback(() => setOpen(null), []);
   const groups: { kind: ConditionKind; keys: string[] }[] = [
     { kind: "date", keys: ["visit_date"] },
+    { kind: "origin", keys: ["origin", "return_trip"] },
     { kind: "time", keys: ["start_time", "end_time"] },
     {
       kind: "party",
@@ -67,9 +84,14 @@ export function ConditionChips({
       <p className="conditions-heading">{t("conditions.heading")}</p>
       <div role="group" aria-label={t("conditions.title")} className="condition-pills">
         {groups.map((group) => {
+          if (group.kind === "origin" && !plan.plan_state.origin && !draft.some(i => i.key === "origin")) return null;
           const pending = draft.filter(i => group.keys.includes(i.key));
           const assumptions = plan.assumptions.filter(a => group.keys.includes(a.key) && !pending.some(i => i.key === a.key));
-          assumptions.push(...pending.filter(i => i.key !== "interest").map(i => ({ key: i.key, label: "", value_label: draftLabel(i), inferred: false, options: [] })));
+          if (group.kind === "origin" && !pending.length && plan.plan_state.origin) {
+            assumptions.splice(0);
+            assumptions.push({ key: "origin", label: "", value_label: plan.plan_state.origin.kind === "here" ? t("conditions.here") : plan.plan_state.origin.label, inferred: false, options: [] });
+          }
+          assumptions.push(...pending.filter(i => i.key !== "interest" && i.key !== "return_trip").map(i => ({ key: i.key, label: "", value_label: draftLabel(i), inferred: false, options: [] })));
           if (group.kind === "interest" && pending.length) {
             assumptions.splice(0);
             const selected = INTEREST_TAGS.filter(tag => {

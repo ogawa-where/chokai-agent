@@ -23,7 +23,6 @@ import { sendChatStream } from "../src/app/lib/chat-stream";
 import { AuthError } from "../src/app/lib/auth";
 import type { ConversationDetail } from "../src/app/lib/conversations";
 import {
-  mapCaption,
   groupSlots,
   postPlan,
   type PlanAction,
@@ -301,7 +300,7 @@ describe("PlanPanel（パソコン）", () => {
     expect(cards[0]).toHaveTextContent(OK.slots[0].reason!.clauses![0]);
     expect(within(cards[0]).queryByRole("link")).toBeNull();
     expect(screen.getByTestId("plan-notices-line")).toHaveTextContent(`当日の注意 ${OK.day_checks.length} 件`);
-    expect(screen.getByTestId("plan-map-caption")).toHaveTextContent(mapCaption());
+    expect(screen.queryByTestId("plan-map-caption")).toBeNull();
 
     // 見出しは 午前／昼／午後。午後は2件（order_in_slot 1・2）を同じ見出しの下に並べる。
     expect(
@@ -724,9 +723,7 @@ describe("会話の画面とプラン", () => {
     expect(within(overlay).getAllByTestId("plan-slot-card")).toHaveLength(4);
     fireEvent.click(tabs[1]);
     expect(await within(overlay).findByTestId("plan-map")).toBeInTheDocument();
-    expect(within(overlay).getByTestId("plan-map-caption")).toHaveTextContent(
-      mapCaption(),
-    );
+    expect(within(overlay).queryByTestId("plan-map-caption")).toBeNull();
     const mapList = within(overlay).getByRole("list");
     expect(mapList).not.toHaveTextContent(/[①-⑨]/);
     expect([...mapList.querySelectorAll(".summary-no")].map(n => n.textContent)).toEqual(["1", "2", "3", "4"]);

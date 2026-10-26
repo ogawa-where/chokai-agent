@@ -7,7 +7,7 @@
 //
 // ルート検索（spec 2026-10-17 §6.3）: legs を渡されたら直線の代わりに道なりの線（OSRM の
 // GeoJSON。[lon, lat] を [lat, lon] に直す）を描き、区間ごとに「車 約◯分」のラベルを出す
-// （「（渋滞・規制は含みません）」を添えた全文は地図の下の一覧）。origin は番号なしの「出発」ピン。pickingOrigin の間は地図のタップを onPickOrigin へ。
+// origin は番号なしの「出発」ピン。pickingOrigin の間は地図のタップを onPickOrigin へ。
 // どれも渡されなければ今までどおり。
 // 英語（計画6 Task 5）: ラベル・出典・aria は lib/i18n の辞書。区間ラベルは画面の上で区間が
 // LEG_LABEL_MIN_PX 以上の大きさのときだけ出す（短い区間・広域ではラベルがピンに重なる。英語は長い）。
@@ -262,7 +262,6 @@ export default function PlanMap({
       );
       const pl = L.polyline(line, routeStyle())
         // 区間ラベル（§6.3）。スマホの幅で重ならないよう地図の上は「車 約◯分」だけにし、
-        // 「（渋滞・規制は含みません）」を添えた全文は地図の下の区間の一覧に出す（RouteNotes）。
         .bindTooltip(
           t(leg.profile === "foot" ? "route.leg_label_walk" : "route.leg_label", {
             min: Math.round(leg.duration_s / 60),
