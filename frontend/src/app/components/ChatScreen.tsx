@@ -1390,7 +1390,7 @@ export function ChatScreen({
                 )}
                 {planReady && (
                   <div data-testid="chat-state" className="chat-state flex flex-wrap items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "14px" }}>
-                    <span className="min-w-0 flex-1 inline-flex items-center gap-1">{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
+                    <span className="min-w-[12em] flex-1">{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
                     <button type="button" data-testid="ask-only-chip" aria-pressed={askOnly}
                       className="chat-ask-link" disabled={busy} onClick={() => setAskOnly(value => !value)}>
                       {t(askOnly ? "chat.cancel" : "chat.ask_only")}
