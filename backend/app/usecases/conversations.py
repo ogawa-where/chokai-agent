@@ -561,8 +561,10 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         state, _ = await current_state(repos, user.id, conv.id)
         if action is not None and action.kind == "chip" and action.chip_id == TIME_NOW_CHIP:
             # 「今から」は今の時刻（JST）の出発にする。計画エンジンは純粋なので、時刻を知るここで直す
+            # 計画36：問いの文（「今（12時40分ごろ）」）・プランの出発と同じく10分単位に切り上げる（返答が「12時34分から」と食い違った）
             j = now.astimezone(JST)
-            action = action.model_copy(update={"chip_id": f"time:{j.hour * 60 + j.minute}"})
+            m = j.hour * 60 + j.minute + (1 if j.second or j.microsecond else 0)
+            action = action.model_copy(update={"chip_id": f"time:{min(-(-m // 10) * 10, 24 * 60 - 10)}"})
         # 設計書 2026-10-20 計画11：set_conditions も1回で組み直し、成功後だけ保存する。
         state = state or PlanState()
         if previous_payload is None and (settings or get_settings()).intake_questions:

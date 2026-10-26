@@ -539,9 +539,10 @@ def test_apply_plan_action_resolves_time_now(monkeypatch):
             repos, user, conv.id, PlanAction(kind="chip", chip_id="time:now"), at.astimezone(JST))
 
     payload, _ = asyncio.run(go())
-    assert seen[0] is not None and seen[0].chip_id == "time:625"
+    # 計画36：「今から」は10分単位に切り上げる（10:25 → 10:30。問いの文「今（10時30分ごろ）」と合わせる）
+    assert seen[0] is not None and seen[0].chip_id == "time:630"
     c = payload.plan_state.conditions.start_time
-    assert (c.value, c.status) == (625, "confirmed")
+    assert (c.value, c.status) == (630, "confirmed")
 
 
 # ---------------------------------------------------------------------------
