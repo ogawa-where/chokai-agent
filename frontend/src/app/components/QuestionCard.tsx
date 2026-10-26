@@ -9,10 +9,10 @@ export function QuestionCard({ question, disabled, onAction }: {
   const { t } = useLang();
   if (question.kind === "values" || (question.max_choices ?? 0) > 1) return <ValuesQuestion key={JSON.stringify(question)} question={question} disabled={disabled} onAction={onAction} />;
   return <div data-testid="chat-question" className="forest-answer py-3">
-    <p className="bubble-assistant" aria-live="polite">{question.text}</p>
+    {question.text && <p className="bubble-assistant" aria-live="polite">{question.text}</p>}
     <div className="mt-2 flex flex-wrap gap-2">
       {question.options.map((option, index) => <button key={index} type="button" disabled={disabled} className="plan-chip question-option" onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>)}
     </div>
-    {question.free_text && <p className="mt-2 text-sm text-muted-foreground">{t("chat.free_answer")}</p>}
+    {question.kind !== "edit" && question.free_text && <p className="mt-2 text-sm text-muted-foreground">{t("chat.free_answer")}</p>}
   </div>;
 }

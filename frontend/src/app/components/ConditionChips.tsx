@@ -11,13 +11,16 @@ export function ConditionChips({
   disabled,
   onAction,
   resetKey,
+  collapsed = false,
 }: {
+  collapsed?: boolean;
   resetKey?: string;
   plan: PlanPayload;
   disabled: boolean;
   onAction: (action: PlanAction) => void;
 }) {
   const { t, lang } = useLang();
+  const [expanded, setExpanded] = useState(false);
   const [open, setOpen] = useState<ConditionKind | null>(null);
   type Item = { key: string; value: string | number | boolean };
   const [draft, setDraft] = useState<Item[]>([]);
@@ -31,7 +34,7 @@ export function ConditionChips({
     }, () => {});
     return () => { active = false; };
   }, [draftOrigin]);
-  useEffect(() => { setDraft([]); setOpen(null); }, [plan, resetKey]);
+  useEffect(() => { setDraft([]); setOpen(null); setExpanded(false); }, [plan, resetKey]);
   const saveDraft = (action: PlanAction) => {
     if (action.kind === "chip") { onAction(action); return; }
     const items = action.kind === "set_condition" ? [{ key: action.key, value: action.value }]
@@ -79,59 +82,72 @@ export function ConditionChips({
         ? "date"
         : null;
   groups.sort((a, b) => Number(b.kind === priority) - Number(a.kind === priority));
+  // 要約もチップと同じ値を使い、下書きの表示も揃える。
+  const groupValue = (group: typeof groups[number]) => {
+    const pending = draft.filter(i => group.keys.includes(i.key));
+    const assumptions = plan.assumptions.filter(a => group.keys.includes(a.key) && !pending.some(i => i.key === a.key));
+    if (group.kind === "origin" && !pending.length && plan.plan_state.origin) {
+      assumptions.splice(0);
+      assumptions.push({ key: "origin", label: "", value_label: plan.plan_state.origin.kind === "here" ? t("conditions.here") : plan.plan_state.origin.label, inferred: false, options: [] });
+    }
+    assumptions.push(...pending.filter(i => i.key !== "interest" && i.key !== "return_trip").map(i => ({ key: i.key, label: "", value_label: draftLabel(i), inferred: false, options: [] })));
+    if (group.kind === "interest" && pending.length) {
+      assumptions.splice(0);
+      const selected = INTEREST_TAGS.filter(tag => {
+        const item = pending.find(i => String(i.value).split(":")[0] === tag.id);
+        const original = plan.plan_state.interests[tag.id];
+        return item ? !String(item.value).endsWith(":neutral") : original && original.mean > 0 && !original.avoid;
+      });
+      assumptions.push({ key: "interest", label: "", value_label: selected.map(tag => interestLabel(tag, lang)).join(lang === "en" ? ", " : "・"), inferred: false, options: [] });
+    }
+    const flags = {
+      has_75plus: "conditions.senior",
+      wheelchair: "conditions.wheelchair",
+      pets: "conditions.pets",
+    } as const;
+    const flagLabels =
+      group.kind === "party"
+        ? (Object.keys(flags) as (keyof typeof flags)[])
+            .filter((k) => (draft.find(i => i.key === k)?.value ?? plan.plan_state.conditions[k]?.value) === true)
+            .map((k) => t(flags[k]))
+        : [];
+    const value = [
+      ...assumptions
+        .filter((a) => !(a.key in flags))
+        .map((a) =>
+          lang === "en" && a.key === "party_size" && /^\d+$/.test(a.value_label)
+            ? `${a.value_label} ${a.value_label === "1" ? "person" : "people"}`
+            : shortValue(a.key, a.value_label),
+        ),
+      ...flagLabels,
+    ]
+      .filter(Boolean)
+      .join(
+        group.kind === "time"
+          ? lang === "en"
+            ? " – "
+            : "〜"
+          : lang === "en"
+            ? ", "
+            : "・",
+      );
+    return { pending, value };
+  };
+  const isExpanded = !collapsed || expanded || draft.length > 0;
+  const summary = [
+    ...["date", "time", "party"].map(kind => groupValue(groups.find(g => g.kind === kind)!).value.replace(/ – /g, "–")),
+    t((draft.find(i => i.key === "has_car")?.value ?? plan.plan_state.conditions.has_car.value) ? "conditions.summary_car" : "conditions.summary_no_car"),
+  ].filter(Boolean).join(lang === "en" ? " · " : "・");
   return (
     <div data-testid="condition-chips">
+      {collapsed && <button type="button" className="condition-summary" aria-expanded={isExpanded}
+        disabled={disabled} onClick={() => setExpanded(!isExpanded)}>{t("conditions.summary", { v: summary })}</button>}
+      {isExpanded && <>
       <p className="conditions-heading">{t("conditions.heading")}</p>
       <div role="group" aria-label={t("conditions.title")} className="condition-pills">
         {groups.map((group) => {
           if (group.kind === "origin" && !plan.plan_state.origin && !draft.some(i => i.key === "origin")) return null;
-          const pending = draft.filter(i => group.keys.includes(i.key));
-          const assumptions = plan.assumptions.filter(a => group.keys.includes(a.key) && !pending.some(i => i.key === a.key));
-          if (group.kind === "origin" && !pending.length && plan.plan_state.origin) {
-            assumptions.splice(0);
-            assumptions.push({ key: "origin", label: "", value_label: plan.plan_state.origin.kind === "here" ? t("conditions.here") : plan.plan_state.origin.label, inferred: false, options: [] });
-          }
-          assumptions.push(...pending.filter(i => i.key !== "interest" && i.key !== "return_trip").map(i => ({ key: i.key, label: "", value_label: draftLabel(i), inferred: false, options: [] })));
-          if (group.kind === "interest" && pending.length) {
-            assumptions.splice(0);
-            const selected = INTEREST_TAGS.filter(tag => {
-              const item = pending.find(i => String(i.value).split(":")[0] === tag.id);
-              const original = plan.plan_state.interests[tag.id];
-              return item ? !String(item.value).endsWith(":neutral") : original && original.mean > 0 && !original.avoid;
-            });
-            assumptions.push({ key: "interest", label: "", value_label: selected.map(tag => interestLabel(tag, lang)).join(lang === "en" ? ", " : "・"), inferred: false, options: [] });
-          }
-          const flags = {
-            has_75plus: "conditions.senior",
-            wheelchair: "conditions.wheelchair",
-            pets: "conditions.pets",
-          } as const;
-          const flagLabels =
-            group.kind === "party"
-              ? (Object.keys(flags) as (keyof typeof flags)[])
-                  .filter((k) => (draft.find(i => i.key === k)?.value ?? plan.plan_state.conditions[k]?.value) === true)
-                  .map((k) => t(flags[k]))
-              : [];
-          const value = [
-            ...assumptions
-              .filter((a) => !(a.key in flags))
-              .map((a) =>
-                lang === "en" && a.key === "party_size" && /^\d+$/.test(a.value_label)
-                  ? `${a.value_label} ${a.value_label === "1" ? "person" : "people"}`
-                  : shortValue(a.key, a.value_label),
-              ),
-            ...flagLabels,
-          ]
-            .filter(Boolean)
-            .join(
-              group.kind === "time"
-                ? lang === "en"
-                  ? " – "
-                  : "〜"
-                : lang === "en"
-                  ? ", "
-                  : "・",
-            );
+          const { pending, value } = groupValue(group);
           const label = t(group.kind === "date" ? "conditions.label_date" : group.kind === "time" ? "conditions.label_time" : group.kind === "party" ? "conditions.size" : `conditions.${group.kind}`);
           const remainder = value.startsWith(label) ? value.slice(label.length).trimStart() : "";
           const displayValue = remainder || value;
@@ -160,6 +176,7 @@ export function ConditionChips({
           onAction({ kind: "set_conditions", items: [...draft].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)) });
           setDraft([]);
         }}>{t("conditions.rebuild")}</button>
+      </>}
       {open && (
         <ConditionSheet
           kind={open}

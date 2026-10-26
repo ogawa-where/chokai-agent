@@ -381,6 +381,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
             h.rule.id in ("PLAN-TAXI", "PLAN-ACCESS-DAYS") for h in it.access) else "ok"
         slots.append(Slot(
             slot=name, no=no, span=it.span, start=start, end=end, kind="activity", activity_id=a.id,
+            after_sunset=parse_hm(end) > ctx.base_end,
             order_in_slot=it.order, travel_minutes=it.travel, travel_estimated=it.travel_est,
             title=a.name(lang), duration_label=duration_label(a, lang),
             interest_label=_cap(tag_label(ctx.data, a.primary_tag, lang)),
@@ -479,6 +480,9 @@ def day_checks(res: AssembleResult, ctx: PlanContext, slots: list[Slot], lifted:
     pref = area_pref(ctx, res.plan.area) if res.plan else ""
     if ctx.forecast(pref) is None:
         add("DAY-CHECK-FORECAST", "jma_forecast_akita" if pref == "050000" else "jma_forecast_yamagata")
+    if any(s.after_sunset for s in slots):
+        out.append(Notice(rule_id="PLAN-EVENING", level="check",
+                          what=t("note.evening", lang, sunset=hm(ctx.sun.sunset)), do=""))
     return merge_notices(lifted) + out
 
 

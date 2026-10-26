@@ -887,3 +887,20 @@ describe("プランシートの閉じ方", () => {
     } finally { window.PointerEvent = old; }
   });
 });
+
+it.each([0, 1])("直しの案のボタン%dは /plan に action と answer を送り、会話にも答えを残す", async (index) => {
+  setDesktop(false);
+  const options: NonNullable<PlanPayload["question"]>["options"] = [
+    { label: "延ばす", action: { kind: "edit", value: '{"end_time":1080}' } },
+    { label: "このままで", action: { kind: "skip_question", key: "edit" } },
+  ];
+  const plan: PlanPayload = { ...OK, first_ok: false, question: { kind: "edit", key: "edit", text: "", free_text: false, options } };
+  const postPlanMock = vi.fn().mockResolvedValue({ ...OK, first_ok: false });
+  const { onSend } = await startPlan(plan, postPlanMock);
+  const option = options[index];
+  fireEvent.click(within(screen.getByTestId("chat-question")).getByRole("button", { name: option.label }));
+  expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, option.action, option.label);
+  expect(screen.getAllByTestId("chat-message-user").at(-1)).toHaveTextContent(option.label);
+  expect(onSend).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(screen.queryByTestId("chat-question")).toBeNull());
+});

@@ -1,5 +1,6 @@
 {
   "status": "ok",
+  "first_ok": true,
   "decisions": [
     {
       "key": "weather",

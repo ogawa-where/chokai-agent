@@ -1424,3 +1424,28 @@ it.each([390, 1280])("%ipx: 思考中は印なしで小さい木を表示する"
   expect(screen.getByTestId("chat-thinking")).not.toHaveClass("bubble-assistant");
   expect(screen.getByTestId("beech-thinking")).toHaveStyle({ width: "40px", height: "32px" });
 });
+
+it.each([true, false, undefined])("保存されたプランも first_ok=%s に従って条件を表示する", async (first_ok) => {
+  const plan = { ...okFixture, first_ok } as PlanPayload;
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail({ plan })} />);
+  const conditions = await screen.findByTestId("condition-chips");
+  expect(Boolean(conditions.querySelector(".conditions-heading"))).toBe(Boolean(first_ok));
+  expect(Boolean(screen.queryByTestId("conditions-rebuild"))).toBe(Boolean(first_ok));
+  if (!first_ok) expect(conditions.querySelector("button")).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByTestId("ask-only-chip")).toBeVisible();
+});
+
+it("保存された ok プランの直しの案も既存の QuestionCard の経路で表示する", async () => {
+  const plan: PlanPayload = { ...okFixture, first_ok: false, question: {
+    kind: "edit", key: "edit", text: "", free_text: false, options: [
+      { label: "延ばす", action: { kind: "edit", value: '{}' } },
+      { label: "このままで", action: { kind: "skip_question", key: "edit" } },
+    ],
+  } } as PlanPayload;
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail({ plan })} />);
+  const card = await screen.findByTestId("chat-question");
+  expect(card.querySelectorAll("button")).toHaveLength(2);
+  expect(card.querySelector(".bubble-assistant")).toBeNull();
+  expect(screen.getByTestId("plan-chips").querySelectorAll(".plan-correction-link")).toHaveLength(0);
+  expect(screen.getByTestId("ask-only-chip")).toBeVisible();
+});

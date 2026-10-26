@@ -105,12 +105,13 @@ export function PlanChips({
   const heading = label ?? t("plan.chips");
   // 条件のチップ（💪 体力・🚗 車・♨ 関心）と同じ操作のものは出さない（研究者の判断 2026-10-20）。
   // 残るのはほかの地域で・どれを中心に・ペットなし・急な道を避ける。
-  const chips =
+  const filteredChips =
     (plan.status === "ok" || plan.status === "no_plan")
       ? plan.chips.filter(
           (c) => !["easier", "harder", "no_car", "rain_mode", "fair_mode"].includes(c.id) && !c.id.startsWith("more:"),
         )
       : [];
+  const chips = plan.question?.kind === "edit" ? [] : plan.first_ok ? filteredChips : filteredChips.slice(0, 2);
   const dates = plan.date_chips ?? [];
   // 出発時刻を聞く（need_time）。日付のチップと同じ見た目・同じ送り方（chip_id "time:840" など）。
   const times = plan.status === "need_time" ? (plan.time_chips ?? []) : [];
@@ -131,9 +132,9 @@ export function PlanChips({
         <p className="plan-section-label">{t("plan.day")}</p>
       ) : times.length > 0 ? (
         <p className="plan-section-label">{t("plan.start")}</p>
-      ) : (
+      ) : plan.first_ok && plan.question?.kind !== "edit" ? (
         <p className="plan-section-label">{heading}</p>
-      )}
+      ) : null}
       <div className="plan-correction-list">
         {times.map((c) => (
           <button
