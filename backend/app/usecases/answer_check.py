@@ -94,7 +94,7 @@ def _name_terms(items: tuple[tuple[str, tuple[str, ...]], ...]) -> tuple[str, ..
 
 
 def name_terms(data) -> tuple[str, ...]:
-    items = tuple(sorted((a.title, tuple(a.raw.get("aliases") or ())) for a in data.activities.values()))
+    items = tuple(sorted((a.title, (*(a.raw.get("aliases") or ()), a.name("en"))) for a in data.activities.values()))
     return _name_terms(items)
 
 
@@ -133,6 +133,11 @@ def check_answer(text: str, payload: PlanPayload, *, data, tool_texts: list[str]
 
     # 体験名（プランの JSON・発話と、プランのあとに許した検索の結果。21編 §17）
     name_ok = _nfkc("\n".join([payload.model_dump_json(), user_text, *tool_texts]))
+    # 同じ体験の英名と和名だけを対応させる。別の体験は許さない。
+    for activity in data.activities.values():
+        ja, en = _nfkc(activity.title), _nfkc(activity.name("en"))
+        if ja in name_ok or en in name_ok:
+            name_ok += "\n" + ja + "\n" + en
     rest = t
     for term in name_terms(data):
         if term in rest:
@@ -321,7 +326,13 @@ def _fact_name_groups(site_names: tuple[str, ...]) -> tuple[tuple[str, ...], ...
 
 
 def fact_name_groups(data) -> tuple[tuple[str, ...], ...]:
-    return _fact_name_groups(tuple(sorted(s.name for s in data.sites.values())))
+    groups = _fact_name_groups(tuple(sorted(s.name for s in data.sites.values())))
+    pairs = [(s.name, s.display_name("en")) for s in data.sites.values()]
+    pairs += [(a.title, a.name("en")) for a in data.activities.values()]
+    # 完全な名前を先に照合し、別の体験との部分一致で許可しない。
+    pairs.sort(key=lambda pair: -max(map(len, pair)))
+    return tuple((ja, en) for ja, en in pairs) + tuple(
+        tuple(dict.fromkeys([*g, *(en for ja, en in pairs if ja in g)])) for g in groups)
 
 
 def grounding_violations(text: str, *, sources: str, name_sources: str,

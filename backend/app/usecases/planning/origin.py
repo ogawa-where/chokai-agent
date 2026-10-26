@@ -14,7 +14,7 @@ def normalize(text):
 
 
 def origin_label(o, lang):
-    return EN_ORIGINS.get(o.id, 'Departure point') if lang=='en' else re.split('「',o.label)[0]
+    return o.display_name(lang) if lang=='en' else re.split('「',o.label)[0]
 
 
 def resolve_place(text, data, lang='ja'):
@@ -31,12 +31,12 @@ def resolve_place(text, data, lang='ja'):
     if not n:
         return None
     for o in data.origins:
-        names = [o.label, re.split('「',o.label)[0], *re.findall('「([^」]+)」',o.label), EN_ORIGINS.get(o.id,'')]
+        names = [o.label, re.split('「',o.label)[0], *re.findall('「([^」]+)」',o.label), EN_ORIGINS.get(o.id,''), o.name_en]
         if text == o.id or any(n == normalize(s) for s in names if s):
             return Origin(kind='station',ref=o.id,label=origin_label(o,lang),lat=o.lat,lon=o.lon)
     from app.usecases.planning.preferences import area_name
     sites = sorted(data.sites.values(),key=lambda site:site.id)
-    matches = [site for site in sites if text==site.id or n==normalize(site.name)]
+    matches = [site for site in sites if text==site.id or n in {normalize(site.name), normalize(site.name_en)}]
     if not matches:
         matches = [site for site in sites if n in {normalize(site.municipality),normalize(area_name(data,site.area,lang))}]
     if matches:
@@ -45,7 +45,7 @@ def resolve_place(text, data, lang='ja'):
         lat = sum(site.lat for site in matches)/len(matches)
         lon = sum(site.lon for site in matches)/len(matches)
         site = min(matches,key=lambda site:((site.lat-lat)**2+(site.lon-lon)**2,site.id))
-        return Origin(kind='place',ref=site.id,label=site.name if lang!='en' else area_name(data,site.area,lang),lat=site.lat,lon=site.lon)
+        return Origin(kind='place',ref=site.id,label=site.display_name(lang),lat=site.lat,lon=site.lon)
     return None
 
 
@@ -94,3 +94,16 @@ def device_origin(st, here, lang):
     from app.usecases.planning.intake import active
     if active(st) and st.origin is None and here and 37.5<=here.lat<=41.5 and 138.5<=here.lon<=142.5:
         st.origin = Origin(kind='here', label='your current location' if lang=='en' else '現在地',lat=here.lat,lon=here.lon,status='device')
+
+
+def state_origin_label(origin, data, lang='ja'):
+    if lang != 'en':
+        return origin.label
+    if origin.kind == 'here':
+        return 'your current location'
+    for candidate in data.origins:
+        if candidate.id == origin.ref:
+            return candidate.display_name(lang)
+    if origin.ref in data.sites:
+        return data.sites[origin.ref].display_name(lang)
+    return origin.label

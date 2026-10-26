@@ -34,4 +34,4 @@ async def post_route(req: RouteRequest, user: accounts.UserRow = Depends(current
 
 @router.get("/origins", response_model=list[RouteOriginItem])
 async def get_origins(user: accounts.UserRow = Depends(current_user)) -> list[RouteOriginItem]:
-    return routes.origin_candidates(get_settings())
+    return routes.origin_candidates(get_settings(), lang=user.lang)

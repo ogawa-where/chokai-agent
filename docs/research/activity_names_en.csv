@@ -1,0 +1,139 @@
+kind,id,name_ja,name_en,status,source,note
+activity,ACT-0101,象潟口（鉾立）から鳥海山・新山 日帰り登山,Mount Chokai Shinzan Day Hike from Hokodate,composed,chokai_knowledge/data/experience_tags.json:88,Proper noun evidence: Hokodate; remaining name composed from Japanese.
+activity,ACT-0102,御室参籠所に泊まる鳥海山 山頂登拝・御来光（1泊2日）,"Mount Chokai Summit Pilgrimage and Sunrise (2 Days, Omuro Lodge)",composed,chokai_knowledge/data/experience_tags.json:124,Proper noun evidence: Omuro; remaining name composed from Japanese. Two days / one night; pilgrimage and sunrise retained. Longer than 60 characters to retain meaning/operator.
+activity,ACT-0104,象潟口（鉾立）から御浜・鳥海湖 往復,Ohama and Lake Chokai Round Trip from Hokodate,composed,chokai_knowledge/data/experience_tags.json:158,Proper noun evidence: Hokodate; remaining name composed from Japanese.
+activity,ACT-0106,元滝伏流水 散策,Mototaki Spring Water Walk,composed,chokai_knowledge/data/experience_tags.json:193,Proper noun evidence: Mototaki; remaining name composed from Japanese.
+activity,ACT-0111,矢島口（祓川）から鳥海山・七高山 日帰り登山,Mount Chokai Shichikosan Day Hike from Haraikawa,composed,chokai_knowledge/data/experience_tags.json:227,Proper noun evidence: Shichikosan; remaining name composed from Japanese.
+activity,ACT-0121,湯ノ台口から鳥海山・外輪山 日帰り登山,Mount Chokai Outer Rim Day Hike from Yunodai,composed,chokai_knowledge/data/experience_tags.json:261,Proper noun evidence: Yunodai; remaining name composed from Japanese.
+activity,ACT-0131,遊佐町鳥海山ガイド 登山【山頂】日帰り,Mount Chokai Summit Day Hike (Yuza Town Guides),composed,chokai_knowledge/02_地形地質.md:65,Proper noun evidence: Chokai; remaining name composed from Japanese.
+activity,ACT-0132,遊佐町鳥海山ガイド 登山【御浜／7合目】大平〜鉾立,Ohama Hike from Odaira to Hokodate (Yuza Town Guides),composed,chokai_knowledge/data/experience_tags.json:331,Proper noun evidence: Hokodate; remaining name composed from Japanese.
+activity,ACT-0141,鳥海登山プログラム（株式会社ロンド）,Mount Chokai Hiking Program (Rondo),composed,chokai_knowledge/data/experience_tags.json:365,Proper noun evidence: Chokai; remaining name composed from Japanese.
+activity,ACT-0151,鳥海山チャレンジ登山（にかほ市Reトレッキング）,Mount Chokai Challenge Hike (Nikaho Re-Trekking),composed,chokai_knowledge/02_地形地質.md:65,Proper noun evidence: Chokai; remaining name composed from Japanese.
+activity,ACT-0203,中島台・獅子ヶ鼻湿原 ジオガイド散策,Nakajimadai and Shishigahana Wetland Geoguide Walk,composed,chokai_knowledge/data/experience_tags.json:437,Proper noun evidence: Shishigahana; remaining name composed from Japanese.
+activity,ACT-0204,中島台スノーハイク（にかほ市観光協会）,Nakajimadai Snow Hike (Nikaho Tourism Association),composed,chokai_knowledge/data/experience_tags.json:471,Proper noun evidence: Nakajimadai; remaining name composed from Japanese.
+activity,ACT-0205,獅子ヶ鼻湿原・中島台レクリエーションの森 自力散策,Shishigahana Wetland and Nakajimadai Self-Guided Walk,composed,chokai_knowledge/data/experience_tags.json:506,Proper noun evidence: Wetland; remaining name composed from Japanese.
+activity,ACT-0211,一ノ滝・二ノ滝（二ノ滝渓谷）往復,Ichinotaki and Ninotaki Falls Round Trip,composed,chokai_knowledge/data/experience_tags.json:540,Proper noun evidence: Ninotaki; remaining name composed from Japanese.
+activity,ACT-0213,法体の滝・玉田渓谷 園地散策,Hottai Falls and Tamada Gorge Park Walk,composed,chokai_knowledge/data/experience_tags.json:574,Proper noun evidence: Hottai; remaining name composed from Japanese.
+activity,ACT-0214,丸池様・牛渡川 周辺散策,Maruike-sama Pond and Ushiwatari River Walk,composed,chokai_knowledge/data/experience_tags.json:611,Proper noun evidence: Maruike-sama; remaining name composed from Japanese.
+activity,ACT-0216,象潟・九十九島 周遊,Kisakata and Kujukushima Tour,composed,chokai_knowledge/data/experience_tags.json:647,Proper noun evidence: Kujukushima; remaining name composed from Japanese.
+activity,ACT-0301,竹嶋潟カヌーパーク（金浦B&G海洋センター）,Takeshimagata Canoe Park (Konoura B&G Marine Center),composed,chokai_knowledge/08_体験アクティビティ総覧.md:962,Proper noun evidence: Konoura; remaining name composed from Japanese.
+activity,ACT-0302,カヤック体験（ニカホアウトドアベース）,Kayaking Experience (Nikaho Outdoor Base),composed,chokai_knowledge/01_公園概要.md:310,Proper noun evidence: Outdoor; remaining name composed from Japanese.
+activity,ACT-0303,小砂川 DE カヌー＆サップ,Kosagawa Canoe and SUP Experience,composed,chokai_knowledge/data/experience_tags.json:744,Proper noun evidence: Kosagawa; remaining name composed from Japanese.
+activity,ACT-0304,アクアパル カヌー体験教室,Aqua Pal Canoeing Class,composed,chokai_knowledge/data/experience_tags.json:776,Proper noun evidence: Aqua; remaining name composed from Japanese.
+activity,ACT-0306,西浜海水浴場（遊佐町）,Nishihama Beach (Yuza),composed,chokai_knowledge/data/experience_tags.json:809,Proper noun evidence: Nishihama; remaining name composed from Japanese.
+activity,ACT-0307,象潟海水浴場（にかほ市）,Kisakata Beach (Nikaho),composed,chokai_knowledge/data/experience_tags.json:842,Proper noun evidence: Kisakata; remaining name composed from Japanese.
+activity,ACT-0308,飛島海水浴場（酒田市）,Tobishima Beach (Sakata),composed,chokai_knowledge/data/experience_tags.json:875,Proper noun evidence: Tobishima; remaining name composed from Japanese.
+activity,ACT-0311,にかほの岩ガキ体験プログラム,Nikaho Rock Oyster Experience Program,composed,chokai_knowledge/data/experience_tags.json:909,Proper noun evidence: Oyster; remaining name composed from Japanese.
+activity,ACT-0405,桑ノ木台トレッキング（鳥海山案内人の会）,Kuwanokidai Trekking (Mount Chokai Guides Association),composed,chokai_knowledge/data/experience_tags.json:945,Proper noun evidence: Kuwanokidai; remaining name composed from Japanese.
+activity,ACT-0406,桑ノ木台湿原 林道徒歩往復（シャトルバス期間外）,Kuwanokidai Wetland Forest Road Round Trip (No Shuttle),composed,chokai_knowledge/data/experience_tags.json:979,Proper noun evidence: Kuwanokidai; remaining name composed from Japanese.
+activity,ACT-0407,竜ヶ原湿原 木道周回（祓川）,Ryugahara Wetland Boardwalk Loop (Haraikawa),composed,chokai_knowledge/data/experience_tags.json:1013,Proper noun evidence: Ryugahara; remaining name composed from Japanese.
+activity,ACT-0411,天寿酒造 蔵見学,Tenju Shuzo Brewery Tour,composed,chokai_knowledge/data/experience_tags.json:1046,Proper noun evidence: Brewery; remaining name composed from Japanese. Shuzo retained as operator name; brewery is the descriptor.
+activity,ACT-0501,鳥海高原矢島スキー場,Chokai Kogen Yashima Ski Resort,official,chokai_knowledge/data/experience_tags.json:1078,Existing English name in knowledge data.
+activity,ACT-0502,元滝伏流水スノートレック,Mototaki Spring Water Snow Trek,composed,chokai_knowledge/data/experience_tags.json:1113,Proper noun evidence: Mototaki; remaining name composed from Japanese.
+activity,ACT-0503,にかほ DE スノートレッキング,Nikaho Snow Trekking,composed,chokai_knowledge/data/experience_tags.json:1145,Proper noun evidence: Nikaho; remaining name composed from Japanese.
+activity,ACT-0505,深雪を楽しむ ほでわらミニハイク,Hodewara Deep Snow Mini Hike,composed,chokai_knowledge/data/activities_seed.json:4934,No English spelling found; Hepburn romanisation and descriptor composed from Japanese.
+activity,ACT-0506,早春の鳥海山 スノーシュートレッキング,Mount Chokai Early Spring Snowshoe Trek,composed,chokai_knowledge/data/experience_tags.json:1211,Proper noun evidence: Chokai; remaining name composed from Japanese.
+activity,ACT-0507,鳥海山麓 中島台 スノーシューハイク（モンベル）,Nakajimadai Snowshoe Hike (Montbell),composed,chokai_knowledge/data/experience_tags.json:1246,Proper noun evidence: Nakajimadai; remaining name composed from Japanese.
+activity,ACT-0508,スノートレッキング体験（法体の滝・百宅／ホテルまさか）,Hottai Falls and Momoyake Snow Trek (Hotel Masaka),composed,chokai_knowledge/data/experience_tags.json:1280,Proper noun evidence: Hottai; remaining name composed from Japanese.
+activity,ACT-0509,ふれあいロッジ「スノーモビルランド」,Fureai Lodge Snowmobile Land,composed,chokai_knowledge/data/experience_tags.json:1312,Proper noun evidence: Snowmobile; remaining name composed from Japanese.
+activity,ACT-0510,鳥海山のバックカントリースキー・スノーボード（春スキー）,Mount Chokai Backcountry Skiing and Snowboarding,composed,chokai_knowledge/data/experience_tags.json:1345,Proper noun evidence: Chokai; remaining name composed from Japanese.
+activity,ACT-0601,遊佐町の無料レンタサイクル,Yuza Free Bicycle Rental,composed,chokai_knowledge/data/experience_tags.json:1378,Proper noun evidence: Yuza; remaining name composed from Japanese.
+activity,ACT-0602,酒田市の観光レンタサイクル（飛島を含む）,Sakata Sightseeing Bicycle Rental (Including Tobishima),composed,chokai_knowledge/data/experience_tags.json:1412,Proper noun evidence: Tobishima; remaining name composed from Japanese.
+activity,ACT-0603,E-Bikeレンタル（ニカホアウトドアベース）,E-Bike Rental (Nikaho Outdoor Base),composed,chokai_knowledge/data/experience_tags.json:1445,Proper noun evidence: E-Bike; remaining name composed from Japanese.
+activity,ACT-0604,仁賀保高原のレンタサイクル（ひばり荘）,Nikaho Highlands Bicycle Rental (Hibariso),composed,chokai_knowledge/data/experience_tags.json:1479,Proper noun evidence: Nikaho; remaining name composed from Japanese.
+activity,ACT-0605,鳥海ブルーライン ドライブ,Chokai Blue Line Drive,composed,chokai_knowledge/data/experience_tags.json:1512,Proper noun evidence: Chokai; remaining name composed from Japanese.
+activity,ACT-0606,鳥海ブルーラインの雪の回廊,Chokai Blue Line Snow Corridor,composed,chokai_knowledge/data/experience_tags.json:1545,Proper noun evidence: Chokai; remaining name composed from Japanese.
+activity,ACT-0701,土田牧場,Tsuchida Farm,official,chokai_knowledge/data/experience_tags.json:1577,Existing English name in knowledge data.
+activity,ACT-0702,ポニー乗馬（ポニーランド花立）,Pony Riding (Ponyland Hanadate),composed,chokai_knowledge/data/experience_tags.json:1609,Proper noun evidence: Ponyland; remaining name composed from Japanese.
+activity,ACT-0703,乗馬体験（ゆり高原ホースパーク）,Horse Riding Experience (Yuri Kogen Horse Park),composed,chokai_knowledge/data/experience_tags.json:1641,Proper noun evidence: Kogen; remaining name composed from Japanese.
+activity,ACT-0704,経産牛畜産プログラム（株式会社ロンド）,Breeding Cow Farming Program (Rondo),composed,chokai_knowledge/data/experience_tags.json:365,Proper noun evidence: Rondo; remaining name composed from Japanese. Breeding cows; does not imply retired dairy cattle.
+activity,ACT-0705,にかほの農業プログラム（株式会社ロンド）,Nikaho Farming Program (Rondo),composed,chokai_knowledge/data/experience_tags.json:1708,Proper noun evidence: Nikaho; remaining name composed from Japanese.
+activity,ACT-0706,ぶどう狩り（ハーブワールドAKITA）,Grape Picking (Herb World AKITA),composed,chokai_knowledge/data/experience_tags.json:1741,Proper noun evidence: World; remaining name composed from Japanese.
+activity,ACT-0707,そば打ち体験（四季の森 しらい自然館）,Soba-Making Experience (Shiki no Mori Shirai Nature Center),composed,chokai_knowledge/data/experience_tags.json:1774,Proper noun evidence: Shirai; remaining name composed from Japanese.
+activity,ACT-0802,森子大物忌神社・滝沢口登拝道のフットパス,Moriko Omonoimi Shrine and Takizawa Pilgrimage Footpath,composed,chokai_knowledge/data/experience_tags.json:1810,Proper noun evidence: Pilgrimage; remaining name composed from Japanese.
+activity,ACT-0803,鳥海山国際禅堂（高建寺）の座禅体験,"Zazen Experience (Mount Chokai International Zendo, Kokenji)",composed,chokai_knowledge/data/experience_tags.json:1843,Proper noun evidence: Kokenji; remaining name composed from Japanese.
+activity,ACT-0804,杉沢比山の鑑賞,Sugisawa Hiyama Dance Performance,composed,chokai_knowledge/data/experience_tags.json:1877,Proper noun evidence: Sugisawa; remaining name composed from Japanese.
+activity,ACT-0805,小滝のチョウクライロ舞の観覧,Kotaki Chokurairo-mai Dance Performance,composed,chokai_knowledge/data/experience_tags.json:1911,Proper noun evidence: Chokurairo-mai; remaining name composed from Japanese.
+activity,ACT-0808,十六羅漢まつり,Juroku Rakan Festival,composed,chokai_knowledge/data/experience_tags.json:1945,Proper noun evidence: Juroku; remaining name composed from Japanese.
+activity,ACT-0809,旧青山本邸の見学,Kyu-Aoyama Hontei Visit,composed,chokai_knowledge/data/activities_seed.json:2467,No English spelling found; Hepburn romanisation and descriptor composed from Japanese.
+activity,ACT-0811,遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）,Yuza History and Folklore Learning Center Visit and Farm Experience,composed,chokai_knowledge/data/experience_tags.json:2012,"Proper noun evidence: Yuza; remaining name composed from Japanese. Farm experience covers bean threshing, rice-flour milling and grain threshing. Longer than 60 characters to retain meaning/operator."
+activity,ACT-0901,ジオガイドと歩く滝めぐり（元滝・奈曽の白滝ほか）,Geoguide Waterfall Walk (Mototaki and Naso no Shirataki),composed,chokai_knowledge/data/experience_tags.json:2048,Proper noun evidence: Mototaki; remaining name composed from Japanese.
+activity,ACT-0902,飛島のバードウォッチング,Tobishima Birdwatching,composed,chokai_knowledge/data/experience_tags.json:2082,Proper noun evidence: Tobishima; remaining name composed from Japanese.
+activity,ACT-0903,猛禽類保護センター（鳥海イヌワシみらい館）の見学,Raptor Conservation Center Visit (Chokai Inuwashi Mirai-kan),composed,chokai_knowledge/data/experience_tags.json:2114,Proper noun evidence: Mirai-kan; remaining name composed from Japanese.
+activity,ACT-0904,秋田県営 鉾立ビジターセンターの見学,Hokodate Visitor Center Visit,composed,chokai_knowledge/data/experience_tags.json:2146,Proper noun evidence: Hokodate; remaining name composed from Japanese.
+activity,ACT-0905,サケの遡上・採捕見学（月光川水系）,Gakko River Salmon Run and Harvest Viewing,composed,chokai_knowledge/data/experience_tags.json:2181,Proper noun evidence: Salmon; remaining name composed from Japanese.
+activity,ACT-0907,鳥海山麓の湧水めぐり,Mount Chokai Foothills Spring Water Tour,composed,chokai_knowledge/06_水環境と湧水.md:364,Proper noun evidence: Foothills; remaining name composed from Japanese.
+activity,ACT-1001,鳥海温泉保養センター あぽん西浜 日帰り入浴,Apon Nishihama Hot Spring Day Bath,composed,chokai_knowledge/data/experience_tags.json:2249,Proper noun evidence: Nishihama; remaining name composed from Japanese.
+activity,ACT-1002,道の駅象潟「ねむの丘」展望温泉「眺海の湯」,Chokai no Yu Scenic Hot Spring (Nemu-no-Oka),composed,chokai_knowledge/data/experience_tags.json:2283,Proper noun evidence: Chokai; remaining name composed from Japanese.
+activity,ACT-1004,滝の小屋に泊まる（湯ノ台口）,Taki no Koya Lodge Stay (Yunodai),composed,chokai_knowledge/data/experience_tags.json:2316,Proper noun evidence: Yunodai; remaining name composed from Japanese.
+activity,ACT-1005,祓川ヒュッテに泊まる（矢島口5合目）,Haraikawa Hutte Stay (Yashima Fifth Station),composed,chokai_knowledge/data/experience_tags.json:2349,Proper noun evidence: Haraikawa; remaining name composed from Japanese.
+activity,ACT-1006,鉾立山荘に泊まる（象潟口5合目）,Hokodate Sanso Stay (Kisakata Fifth Station),composed,chokai_knowledge/data/experience_tags.json:2382,Proper noun evidence: Hokodate; remaining name composed from Japanese.
+activity,ACT-1008,祓川キャンプ場,Haraikawa Campground,composed,chokai_knowledge/data/experience_tags.json:2416,Proper noun evidence: Haraikawa; remaining name composed from Japanese.
+activity,ACT-1009,法体園地キャンプ場,Hottai Park Campground,composed,chokai_knowledge/data/experience_tags.json:2449,Proper noun evidence: Hottai; remaining name composed from Japanese.
+activity,ACT-1013,仁賀保高原キャンプ場,Nikaho Highlands Campground,composed,chokai_knowledge/data/experience_tags.json:2482,Proper noun evidence: Nikaho; remaining name composed from Japanese.
+activity,ACT-1101,鳥海山 SEA TO SUMMIT,Mount Chokai SEA TO SUMMIT,composed,chokai_knowledge/data/experience_tags.json:2517,Proper noun evidence: Chokai; remaining name composed from Japanese.
+activity,ACT-1102,秋田トライアスロン芭蕉レース象潟大会,Akita Triathlon Basho Race Kisakata,composed,chokai_knowledge/data/experience_tags.json:2549,Proper noun evidence: Triathlon; remaining name composed from Japanese.
+activity,ACT-1103,矢島カップ Mt.鳥海バイシクルクラシック,Yashima Cup Mt. Chokai Bicycle Classic,composed,chokai_knowledge/data/experience_tags.json:2582,Proper noun evidence: Yashima; remaining name composed from Japanese. Mt. retained in event name; ordinary composed names use Mount.
+activity,ACT-1104,鳥海山7合目横断トレッキング（遊佐鳥海観光協会）,Mount Chokai Seventh Station Traverse (Yuza Chokai Tourism Association),composed,chokai_knowledge/data/experience_tags.json:2616,Proper noun evidence: Chokai; remaining name composed from Japanese. Longer than 60 characters to retain meaning/operator.
+site,SITE-0001,鉾立（象潟口5合目）,Hokodate (Kisakata Fifth Station),composed,chokai_knowledge/data/experience_tags.json:88,Proper noun evidence: Hokodate; remaining name composed from Japanese.
+site,SITE-0002,新山（鳥海山山頂）,Shinzan (Mount Chokai Summit),composed,chokai_knowledge/data/experience_tags.json:88,Proper noun evidence: Shinzan; remaining name composed from Japanese.
+site,SITE-0003,七高山,Shichikosan,official,chokai_knowledge/data/experience_tags.json:227,Existing English name in knowledge data.
+site,SITE-0004,中島台レクリエーションの森・獅子ヶ鼻湿原,Nakajimadai Forest and Shishigahana Wetland,composed,chokai_knowledge/03_動植物生態系.md:429,Proper noun evidence: Shishigahana; remaining name composed from Japanese.
+site,SITE-0005,御浜,Ohama,official,chokai_knowledge/data/experience_tags.json:88,Existing English name in knowledge data.
+site,SITE-0006,元滝伏流水,Mototaki Spring Water,composed,chokai_knowledge/04_主要景勝地.md:346,Proper noun evidence: Mototaki; remaining name composed from Japanese.
+site,SITE-0007,奈曽の白滝・金峰神社,Naso no Shirataki Falls and Kinpo Shrine,composed,backend/app/crud/aliases.json:21,Proper noun evidence: Shirataki; remaining name composed from Japanese.
+site,SITE-0008,象潟・九十九島,Kisakata and Kujukushima,composed,chokai_knowledge/data/experience_tags.json:647,Proper noun evidence: Kujukushima; remaining name composed from Japanese.
+site,SITE-0009,桑ノ木台湿原,Kuwanokidai Wetland,official,chokai_knowledge/data/check_links.json:338,Existing English name in knowledge data.
+site,SITE-0010,竜ヶ原湿原,Ryugahara Wetland,official,chokai_knowledge/data/experience_tags.json:1013,Existing English name in knowledge data.
+site,SITE-0011,法体の滝・玉田渓谷,Hottai Falls and Tamada Gorge,composed,chokai_knowledge/04_主要景勝地.md:375,Proper noun evidence: Hottai; remaining name composed from Japanese.
+site,SITE-0013,丸池様,Maruike-sama Pond,official,backend/app/crud/aliases.json:19,Existing English name in knowledge data.
+site,SITE-0014,牛渡川,Ushiwatari River,official,chokai_knowledge/data/experience_tags.json:611,Existing English name in knowledge data.
+site,SITE-0015,胴腹滝,Dohara Falls,composed,chokai_knowledge/data/site_geo.json:494,No English spelling found; Hepburn romanisation and descriptor composed from Japanese.
+site,SITE-0016,釜磯海岸,Kamaiso Coast,composed,chokai_knowledge/data/experience_tags.json:2517,Proper noun evidence: Coast; remaining name composed from Japanese.
+site,SITE-0017,一ノ滝・二ノ滝（二ノ滝渓谷）,Ichinotaki and Ninotaki Falls,composed,chokai_knowledge/04_主要景勝地.md:383,Proper noun evidence: Ninotaki; remaining name composed from Japanese.
+site,SITE-0020,仁賀保高原,Nikaho Highlands,composed,chokai_knowledge/01_公園概要.md:310,Proper noun evidence: Nikaho; remaining name composed from Japanese.
+site,SITE-0021,鳥海高原矢島スキー場,Chokai Kogen Yashima Ski Resort,official,chokai_knowledge/data/experience_tags.json:1078,Existing English name in knowledge data.
+site,SITE-0022,南由利原青少年旅行村,Minami Yurihara Youth Travel Village,official,chokai_knowledge/data/experience_tags.json:1312,Existing English name in knowledge data.
+site,SITE-0023,竹嶋潟カヌーパーク（金浦B&G海洋センター）,Takeshimagata Canoe Park (Konoura B&G Marine Center),composed,chokai_knowledge/08_体験アクティビティ総覧.md:962,Proper noun evidence: Konoura; remaining name composed from Japanese.
+site,SITE-0024,小砂川海岸（旧小砂川海水浴場）,Kosagawa Coast (Former Kosagawa Beach),composed,chokai_knowledge/data/experience_tags.json:744,Proper noun evidence: Kosagawa; remaining name composed from Japanese.
+site,SITE-0025,鳥海高原花立牧場公園・花立堤,Chokai Kogen Hanadate Farm Park and Hanadate Pond,composed,chokai_knowledge/data/experience_tags.json:1609,Proper noun evidence: Hanadate; remaining name composed from Japanese.
+site,SITE-0026,西浜海水浴場・西浜コテージ村,Nishihama Beach and Cottage Village,composed,chokai_knowledge/10_事業者ガイド受入体制.md:1150,Proper noun evidence: Nishihama; remaining name composed from Japanese.
+site,SITE-0027,象潟海水浴場,Kisakata Beach,composed,chokai_knowledge/02_地形地質.md:98,Proper noun evidence: Kisakata; remaining name composed from Japanese.
+site,SITE-0028,飛島,Tobishima,official,chokai_knowledge/03_動植物生態系.md:317,Existing English name in knowledge data.
+site,SITE-0029,鳥海ブルーライン,Chokai Blue Line,official,chokai_knowledge/data/check_links.json:162,Existing English name in knowledge data.
+site,SITE-0030,湯ノ台口・滝の小屋,Yunodai Trailhead and Taki no Koya Lodge,composed,chokai_knowledge/05_歴史文化観光.md:214,Proper noun evidence: Trailhead; remaining name composed from Japanese.
+site,SITE-0031,象潟新産業支援センター「しまのま」,Shimanoma Kisakata Industry Support Center,composed,chokai_knowledge/02_地形地質.md:98,Proper noun evidence: Kisakata; remaining name composed from Japanese.
+site,SITE-0032,土田牧場,Tsuchida Farm,official,chokai_knowledge/data/experience_tags.json:1577,Existing English name in knowledge data.
+site,SITE-0033,ゆり高原ホースパーク,Yuri Kogen Horse Park,official,chokai_knowledge/data/experience_tags.json:1641,Existing English name in knowledge data.
+site,SITE-0034,ハーブワールドAKITA,Herb World AKITA,composed,chokai_knowledge/data/experience_tags.json:1741,Proper noun evidence: World; remaining name composed from Japanese.
+site,SITE-0035,四季の森 しらい自然館,Shiki no Mori Shirai Nature Center,official,chokai_knowledge/data/lunch_spots.json:193,Existing English name in knowledge data.
+site,SITE-0036,天寿酒造,Tenju Shuzo,composed,chokai_knowledge/08_体験アクティビティ総覧.md:1045,Proper noun evidence: Tenju; remaining name composed from Japanese. Shuzo retained as operator name; brewery is the descriptor.
+site,SITE-0037,鳥海山国際禅堂（高建寺）,Mount Chokai International Zendo (Kokenji),composed,chokai_knowledge/data/experience_tags.json:1843,Proper noun evidence: Kokenji; remaining name composed from Japanese.
+site,SITE-0038,杉沢熊野神社,Sugisawa Kumano Shrine,official,chokai_knowledge/data/experience_tags.json:1877,Existing English name in knowledge data.
+site,SITE-0039,金峰神社 土舞台（小滝）,Kinpo Shrine Earthen Stage (Kotaki),composed,chokai_knowledge/data/experience_tags.json:1911,Proper noun evidence: Earthen; remaining name composed from Japanese.
+site,SITE-0040,十六羅漢岩,Juroku Rakan Rocks,official,chokai_knowledge/data/gate_rules.json:1014,Existing English name in knowledge data.
+site,SITE-0041,旧青山本邸,Kyu-Aoyama Hontei,composed,chokai_knowledge/data/site_geo.json:1298,No English spelling found; Hepburn romanisation and descriptor composed from Japanese.
+site,SITE-0042,遊佐町歴史民俗学習館,Yuza History and Folklore Learning Center,official,chokai_knowledge/data/experience_tags.json:2012,Existing English name in knowledge data.
+site,SITE-0043,猛禽類保護センター（鳥海イヌワシみらい館）,Raptor Conservation Center (Chokai Inuwashi Mirai-kan),composed,chokai_knowledge/data/experience_tags.json:2114,Proper noun evidence: Mirai-kan; remaining name composed from Japanese.
+site,SITE-0044,鉾立ビジターセンター,Hokodate Visitor Center,official,chokai_knowledge/data/experience_tags.json:2146,Existing English name in knowledge data.
+site,SITE-0045,月光川水系のサケ採捕場,Gakko River Salmon Catching Site,composed,chokai_knowledge/12_提案システムのデータモデルと推奨ロジック.md:615,Proper noun evidence: Salmon; remaining name composed from Japanese.
+site,SITE-0046,鳥海温泉保養センター あぽん西浜,Apon Nishihama Hot Spring,composed,chokai_knowledge/10_事業者ガイド受入体制.md:1150,Proper noun evidence: Nishihama; remaining name composed from Japanese.
+site,SITE-0047,道の駅象潟「ねむの丘」,Roadside Station Kisakata Nemu-no-Oka,official,chokai_knowledge/data/lunch_spots.json:10,Existing English name in knowledge data.
+site,SITE-0048,祓川（矢島口5合目）,Haraikawa (Yashima Fifth Station),composed,chokai_knowledge/data/experience_tags.json:227,Proper noun evidence: Haraikawa; remaining name composed from Japanese.
+site,SITE-0049,法体園地,Hottai Park,official,chokai_knowledge/data/experience_tags.json:574,Existing English name in knowledge data.
+site,SITE-0050,ニカホアウトドアベース／mont-bellにかほ店,Nikaho Outdoor Base / Montbell Nikaho,composed,chokai_knowledge/08_体験アクティビティ総覧.md:1016,Proper noun evidence: Montbell; remaining name composed from Japanese.
+site,SITE-0051,ボートプラザ アクアパル,Boat Plaza Aqua Pal,composed,chokai_knowledge/08_体験アクティビティ総覧.md:946,Proper noun evidence: Aqua; remaining name composed from Japanese.
+site,SITE-0052,森子大物忌神社,Moriko Omonoimi Shrine,official,chokai_knowledge/data/experience_tags.json:1810,Existing English name in knowledge data.
+site,SITE-0053,由利本荘市矢島町（矢島カップ会場）,"Yashima, Yurihonjo (Yashima Cup Venue)",composed,chokai_knowledge/03_動植物生態系.md:380,Proper noun evidence: Yurihonjo; remaining name composed from Japanese.
+site,SITE-0054,ゆざっとプラザ（JR遊佐駅）,Yuzatto Plaza (JR Yuza Station),composed,chokai_knowledge/05_歴史文化観光.md:154,Proper noun evidence: Yuza; remaining name composed from Japanese.
+site,SITE-0055,鳥海温泉 遊楽里,Chokai Onsen Yurari,official,chokai_knowledge/data/lunch_spots.json:290,Existing English name in knowledge data.
+site,SITE-0056,御室（山頂大物忌神社・御室参籠所）,Omuro (Summit Omonoimi Shrine and Omuro Lodge),composed,chokai_knowledge/data/experience_tags.json:124,Proper noun evidence: Omonoimi; remaining name composed from Japanese.
+site,SITE-0057,河原宿・あざみ坂（湯ノ台口中腹）,Kawarajuku and Azamizaka (Yunodai Trail),composed,chokai_knowledge/data/gate_rules.json:2580,Proper noun evidence: Kawarajuku; remaining name composed from Japanese.
+site,SITE-0058,大平（吹浦口）,Odaira (Fukura Trailhead),composed,chokai_knowledge/05_歴史文化観光.md:214,Proper noun evidence: Trailhead; remaining name composed from Japanese.
+site,SITE-0059,農林漁業体験実習館さんゆう（遊佐町吉出）,"Sanyu Farming, Forestry and Fishing Experience Center",composed,chokai_knowledge/data/experience_tags.json:1978,Proper noun evidence: Fishing; remaining name composed from Japanese.
+origin,ORG-0006,道の駅おおうち「ぽぽろっこ」,Roadside Station Ouchi Poporokko,composed,backend/app/crud/aliases.json:31,Proper noun evidence: Ouchi; remaining name composed from Japanese.
+origin,ORG-0001,道の駅象潟「ねむの丘」,Roadside Station Kisakata Nemu-no-Oka,official,chokai_knowledge/data/lunch_spots.json:10,Existing English name in knowledge data.
+origin,ORG-0002,道の駅鳥海「ふらっと」,Roadside Station Chokai Furatto,composed,chokai_knowledge/02_地形地質.md:65,Proper noun evidence: Chokai; remaining name composed from Japanese.
+origin,ORG-0003,鉾立ビジターセンター（象潟口5合目）,Hokodate Visitor Center (Kisakata Fifth Station),composed,chokai_knowledge/data/experience_tags.json:88,Proper noun evidence: Hokodate; remaining name composed from Japanese.
+origin,ORG-0004,鳥海温泉保養センター あぽん西浜,Apon Nishihama Hot Spring,composed,chokai_knowledge/10_事業者ガイド受入体制.md:1150,Proper noun evidence: Nishihama; remaining name composed from Japanese.
+origin,ORG-0005,猛禽類保護センター（鳥海イヌワシみらい館）,Raptor Conservation Center (Chokai Inuwashi Mirai-kan),composed,chokai_knowledge/data/experience_tags.json:2114,Proper noun evidence: Mirai-kan; remaining name composed from Japanese.

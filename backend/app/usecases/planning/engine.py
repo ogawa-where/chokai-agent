@@ -9,6 +9,7 @@ import hashlib
 import json
 from datetime import datetime, timedelta
 
+from app.usecases.planning.origin import state_origin_label
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import PlanningData, get_planning_data
 from app.crud.jma_client import fetch_weather_context
@@ -74,7 +75,7 @@ def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningDa
     # 同じ枠の1件目と2件目は1つにまとめる（「午前を「A」に、午前を「B」に」と書かない）
     by_slot: dict[str, list[str]] = {}
     for s in changed:
-        by_slot.setdefault(s.split("#")[0], []).append(data.activities[after[s]].title)
+        by_slot.setdefault(s.split("#")[0], []).append(data.activities[after[s]].name(lang))
     titles_sep = "" if lang != "en" else t("sep.and", lang)
     parts = [t("diff.slot", lang, slot=t(f"slot_in.{k}", lang),
                titles=titles_sep.join(t("quote", lang, s=x) for x in v)) for k, v in list(by_slot.items())[:2]]
@@ -199,6 +200,9 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         result = handler(state, action, today=today, data=data, current_area=cur_area,
                          current_slots=cur_slots, lang=lang)
     st = result.state
+    if st.origin and lang == "en":
+        # 条件の札もこの表示名を使う。入力の状態は変えない。
+        st.origin.label = state_origin_label(st.origin, data, lang)
     if st.origin and st.origin.status == "device" and "premise:origin" not in st.asked:
         st.asked.append("premise:origin")
     if repick:
@@ -246,7 +250,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     warm = ""
     choice = next((h for h in reversed(st.history) if h.kind in ("choose", "experience")), None)
     if st.focus in data.activities:
-        warm = t("note.choice", lang, what=data.activities[st.focus].title)
+        warm = t("note.choice", lang, what=data.activities[st.focus].name(lang))
     elif choice and choice.kind == "choose" and choice.target == "omakase":
         warm = t("note.omakase", lang)
     elif choice and choice.kind == "choose" and choice.target in data.tag_labels:
@@ -378,7 +382,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                 alternative = unavailable(st, ctx, act, ev, lang)
                 if alternative:
                     return alternative
-                focus_notes.append(t("note.focus_unavailable", lang, title=act.title))
+                focus_notes.append(t("note.focus_unavailable", lang, title=act.name(lang)))
         st.focus = None
     ctx, res = _assemble(st, now, weather, data)
     if res.plan is None and st.pinned:
@@ -458,12 +462,12 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         from app.usecases.planning.assemble import _site, _leg
         located = [it for it in res.plan.items if _site(it)] if res.plan else []
         first = located[0] if located else None
-        payload.departure = Departure(label=st.origin.label,time=render.hm(ctx.start),
+        payload.departure = Departure(label=state_origin_label(st.origin, data, lang),time=render.hm(ctx.start),
             travel_minutes=first.travel if first else None,travel_estimated=first.travel_est if first else False)
         if located and st.origin.return_trip:
             last = located[-1]
             m, estimated = _leg(ctx,_site(last),None)
-            payload.return_leg = ReturnLeg(label=st.origin.label,time=render.hm(last.end+m),travel_minutes=m,travel_estimated=estimated)
+            payload.return_leg = ReturnLeg(label=state_origin_label(st.origin, data, lang),time=render.hm(last.end+m),travel_minutes=m,travel_estimated=estimated)
     if stay_ack and not active(st) and stay_ack not in (payload.change_note or ''):
         payload.change_note = stay_ack
 

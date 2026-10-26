@@ -5,6 +5,7 @@
     {
       "id": "ORG-0006",
       "label": "道の駅おおうち「ぽぽろっこ」",
+      "name_en": "Roadside Station Ouchi Poporokko",
       "kind": "michinoeki",
       "point": {"lat": 39.4430244, "lon": 140.0894962},
       "sources": [
@@ -16,6 +17,7 @@
     {
       "id": "ORG-0001",
       "label": "道の駅象潟「ねむの丘」",
+      "name_en": "Roadside Station Kisakata Nemu-no-Oka",
       "kind": "michinoeki",
       "site_id": "SITE-0047",
       "sources": [{"org": "本データ", "how": "site_geo.json SITE-0047 の点（OSM way/435104755・国土地理院の地名検索で照合）"}]
@@ -23,6 +25,7 @@
     {
       "id": "ORG-0002",
       "label": "道の駅鳥海「ふらっと」",
+      "name_en": "Roadside Station Chokai Furatto",
       "kind": "michinoeki",
       "point": {"lat": 39.060341, "lon": 139.875395},
       "sources": [
@@ -33,6 +36,7 @@
     {
       "id": "ORG-0003",
       "label": "鉾立ビジターセンター（象潟口5合目）",
+      "name_en": "Hokodate Visitor Center (Kisakata Fifth Station)",
       "kind": "facility",
       "site_id": "SITE-0044",
       "sources": [{"org": "本データ", "how": "site_geo.json SITE-0044 の点（OSM way/567049330）"}]
@@ -40,6 +44,7 @@
     {
       "id": "ORG-0004",
       "label": "鳥海温泉保養センター あぽん西浜",
+      "name_en": "Apon Nishihama Hot Spring",
       "kind": "facility",
       "site_id": "SITE-0046",
       "sources": [{"org": "本データ", "how": "site_geo.json SITE-0046 の点（OSM way/683725624・国土地理院の地名検索で照合）"}]
@@ -47,6 +52,7 @@
     {
       "id": "ORG-0005",
       "label": "猛禽類保護センター（鳥海イヌワシみらい館）",
+      "name_en": "Raptor Conservation Center (Chokai Inuwashi Mirai-kan)",
       "kind": "facility",
       "site_id": "SITE-0043",
       "sources": [{"org": "本データ", "how": "site_geo.json SITE-0043 の点（OSM way/1028607475・国土地理院の地名検索で照合）"}]

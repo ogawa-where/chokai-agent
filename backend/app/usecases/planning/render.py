@@ -357,7 +357,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                     food=spot.food[lang] if spot else None, experience=spot.experience[lang] if spot else None,
                     hours=" / ".join(r["open"]+("–" if lang == "en" else "〜")+r["close"] for r in (spot.hours or []) if not r.get("months") or ctx.day.month in r["months"]) or None if spot else None,
                     checks=checks, packed=it.packed, position=pos,
-                    near_label=ctx.data.sites[ctx.day_shape.lunch_near].name if ctx.day_shape.lunch_near else None,
+                    near_label=ctx.data.sites[ctx.day_shape.lunch_near].display_name(lang) if ctx.day_shape.lunch_near else None,
                     options=[LunchOption(position=p, label=t("lunch.position."+p, lang),
                              spot_name=s.name[lang] if s else None, selected=p == pos) for p, s in it.lunch_options.items()] if len({s.id if s else None for s in it.lunch_options.values()}) >= 2 else [])
             slots.append(Slot(
@@ -382,12 +382,12 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
         slots.append(Slot(
             slot=name, no=no, span=it.span, start=start, end=end, kind="activity", activity_id=a.id,
             order_in_slot=it.order, travel_minutes=it.travel, travel_estimated=it.travel_est,
-            title=a.title, duration_label=duration_label(a, lang),
+            title=a.name(lang), duration_label=duration_label(a, lang),
             interest_label=_cap(tag_label(ctx.data, a.primary_tag, lang)),
             experience=ctx.data.experience_lines.get(a.id, {}).get(lang),
             value_tags=dict(ctx.data.value_tags[a.id]) if a.id in ctx.data.value_tags else None,
             reason=reason, verdict=verdict, pinned=it.pinned, notices=notices,
-            access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.name),
+            access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.display_name(lang)),
             maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=_source_links(a), tozan=_tozan(a, ctx, lang),
         ))
     return slots
@@ -524,9 +524,9 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
             if alt_id in placed or (alt_ev is not None and alt_ev.block is None and alt_id not in ctx.dismissed):
                 # 代わりの案の注記はデータの原文。英語では引用符に入れる（最終レビュー I1・§7.1）
                 note = alt.get("note")
-                alts.append(Alternative(activity_id=alt_id, title=ctx.data.activities[alt_id].title,
+                alts.append(Alternative(activity_id=alt_id, title=ctx.data.activities[alt_id].name(lang),
                                         note=arg_text(("q", note), lang) if note else note))
-        out.append(Excluded(activity_id=aid, title=a.title,
+        out.append(Excluded(activity_id=aid, title=a.name(lang),
                             reason=ExcludedReason(rule_id=h.rule.id, level=h.rule.level, text=text),
                             alternatives=alts))
     return out
@@ -792,7 +792,7 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
         out.append(t("note.winter_road", lang))
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
-        out.append(t("note.pin_dropped", lang, title=a.title if a else aid))
+        out.append(t("note.pin_dropped", lang, title=a.name(lang) if a else aid))
     if res.plan is None:
         if res.search_areas and set(res.search_areas) != set(ctx.data.areas):
             names = t("sep.list", lang).join(area_name(ctx.data, a, lang) for a in res.search_areas)

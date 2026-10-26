@@ -27,7 +27,7 @@ def outcome_notes(before, after, requests, targets, data, lang='ja', *, count_un
                 continue
             adding = len(new) >= len(old)
             changed = [s for s in (new if adding else old) if s.activity_id not in {x.activity_id for x in (old if adding else new)}]
-            titles = [s.title if lang == 'ja' else ((s.experience or s.activity_id).split('. ')[0].rstrip('.')) for s in changed]
+            titles = [data.activities[s.activity_id].name(lang) for s in changed]
             title = '、'.join(f'「{x}」' for x in titles) if lang == 'ja' else ', '.join(titles)
             if title:
                 notes.append(t('change.day.added' if adding else 'change.day.reduced', lang, period=label if lang == 'ja' else english, titles=title))
@@ -37,11 +37,7 @@ def outcome_notes(before, after, requests, targets, data, lang='ja', *, count_un
             near = after.plan_state.day.lunch_near
             anchor = near or (data.lunch_spots[after.plan_state.day.lunch_spot].site_id if after.plan_state.day.lunch_spot in data.lunch_spots else None)
             position = after.plan_state.day.lunch_position or 'between'
-            label = data.sites[anchor].name if anchor in data.sites else ({'morning': '午前の体験', 'afternoon': '午後の体験', 'between': '午前と午後の体験の中間'} if lang == 'ja' else {'morning': 'the morning activities', 'afternoon': 'the afternoon activities', 'between': 'the route between activities'})[position]
-            if lang == 'en' and anchor in data.sites:
-                from app.usecases.caveats import EN_PLACE_ALIASES
-                aliases = [(len(name), alias) for alias, name in EN_PLACE_ALIASES.items() if name in label]
-                label = max(aliases)[1].title() if aliases else 'the requested location'
+            label = data.sites[anchor].display_name(lang) if anchor in data.sites else ({'morning': '午前の体験', 'afternoon': '午後の体験', 'between': '午前と午後の体験の中間'} if lang == 'ja' else {'morning': 'the morning activities', 'afternoon': 'the afternoon activities', 'between': 'the route between activities'})[position]
             if not row:
                 notes.append(t('change.day.lunch_unavailable', lang, place=label))
                 continue
