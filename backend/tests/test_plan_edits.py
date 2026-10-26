@@ -85,3 +85,12 @@ def test_offer_keeps_updated_conditions_and_unmodified_input():
     assert result.payload.plan_state.conditions.party_size.value == 2
     assert result.payload.slots == before.slots
     assert before.plan_state.conditions.party_size.value == 3
+
+
+def test_plan_day_tool_accepts_every_schema_property():
+    """計画39 の実機：schema に edit を足したのにツールの関数が受けず、plan_day が毎回失敗した。"""
+    import inspect
+    from app.usecases.plan_day import PLAN_DAY_SCHEMA
+    from app.usecases.tools import plan_day
+    params = set(inspect.signature(plan_day.coroutine).parameters)
+    assert set(PLAN_DAY_SCHEMA["properties"]) <= params
