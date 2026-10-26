@@ -13,7 +13,7 @@ from app.crud.repos import (
 from app.usecases.conversations import PLAN_NOTE_KIND
 
 JST = ZoneInfo('Asia/Tokyo')
-EVENT_KINDS = ('origin_set', 'destination_set', 'plan', 'chip', 'remove', 'set_condition', 'recompute', 'pin', 'unpin', 'restore', 'undo', 'save', 'unsave', 'route', 'lunch_chosen', 'activity_count', 'timeline_tap', 'suggestion_chosen')
+EVENT_KINDS = ('origin_set', 'destination_set', 'plan', 'chip', 'remove', 'set_condition', 'recompute', 'pin', 'unpin', 'restore', 'undo', 'save', 'unsave', 'route', 'lunch_chosen', 'activity_count', 'timeline_tap')
 REMOVE_REASONS = ('not_interested', 'too_hard', 'visited', 'none')
 PARTICIPANT_COLUMNS = (
     'login_id', 'lang', 'registered_at', 'first_seen', 'last_seen', 'active_minutes',

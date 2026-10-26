@@ -17,7 +17,7 @@ async def test_participant_row_counts(repos, seeded):
     a, b, c = [participant_row(d) for d in await load_participants(repos, None, None, None)]
     assert (a['login_id'], a['lang']) == ('EXPA0001', 'ja')
     assert tuple(a) == PARTICIPANT_COLUMNS
-    assert a['ev_timeline_tap'] == a['ev_suggestion_chosen'] == 0
+    assert a['ev_timeline_tap'] == 0
     assert (a['conversations'], a['user_turns'], a['unanswered_turns'], a['plan_turns'], a['question_turns']) == (1, 4, 1, 2, 1)
     assert (a['turns_to_first_plan'], a['snapshots']) == (2, 5)
     assert [a['ev_' + k] for k in ('plan', 'remove', 'save', 'route', 'unsave', 'chip', 'set_condition')] == [2, 1, 1, 1, 0, 1, 1]
@@ -210,6 +210,5 @@ async def test_day_event_fields(repos, seeded):
 async def test_screen_and_suggestion_event_counts(repos, seeded):
     user = seeded['a']
     await repos.add_event(user.id, None, 'timeline_tap', {'kind': 'pin', 'no': 1})
-    await repos.add_event(user.id, None, 'suggestion_chosen', {'kind': 'other_area', 'label': '別の地域も見たい'})
     row = participant_row(await load_participant(repos, user))
-    assert row['ev_timeline_tap'] == row['ev_suggestion_chosen'] == 1
+    assert row['ev_timeline_tap'] == 1

@@ -4,7 +4,6 @@ import { revealKind, type RevealKind } from "../lib/revealTiming";
 import { useReveal, useTraceBeat } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
-import { PlanSuggestions } from "./PlanSuggestions";
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
@@ -734,14 +733,14 @@ export function ChatScreen({
   }, [messages]);
 
   const handlePlanAction = useCallback(
-    async (action: PlanAction, answer?: string, via?: "suggestion") => {
+    async (action: PlanAction, answer?: string) => {
       if (busy) return;
       if (action.kind === "chip" && action.chip_id === "origin:here") {
         setLocatingOrigin(true);
         action = await originHereAction();
         setLocatingOrigin(false);
         if (!mountedRef.current) return;
-        if (via !== "suggestion") answer = t("origin.answer");
+        answer = t("origin.answer");
       }
       const quiet = answer === undefined && action.kind === "set_condition" && ["origin", "destination", "destination_same"].includes(action.key);
       const bubble: ChatMessage | undefined = answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
@@ -771,7 +770,7 @@ export function ChatScreen({
           m,
           ...(reply ? [{ role: "assistant" as const, text: reply, hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace) }] : []),
         ] : [m]));
-      }, via).then(
+      }).then(
         (note) => {
           if (note === null) removeBubble();
           else if (!quiet && !bubble && !storedReply && mountedRef.current) appendPlanNote(note);
@@ -1140,11 +1139,7 @@ export function ChatScreen({
         {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
-        {/* 次に送る言葉は、最新の返答の末尾にだけ置く。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
-        {guidedVisible && plan.status === "ok" && plan.question?.kind !== "edit" && !askOnly && (
-          <PlanSuggestions plan={plan} disabled={busy} onAction={(action, label) => handlePlanAction(action, label, "suggestion")} />
-        )}
         {planner.error && !showPanel && !overlayOpen && (
           <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
             {planner.error}

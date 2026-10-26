@@ -29,7 +29,6 @@ const DICT = {
   // 計画40 会話
   "thought.title": { ja: "考えた内容", en: "Thoughts" },
   "thought.elapsed": { ja: "{n}秒考えました", en: "Thought for {n}s" },
-  "chat.suggestions": { ja: "次に送る言葉の候補", en: "Suggested replies" },
   // 計画40 行程
   "timeline.evening": { ja: "夕方", en: "Evening" },
   "timeline.departure": { ja: "出発", en: "Departure" },

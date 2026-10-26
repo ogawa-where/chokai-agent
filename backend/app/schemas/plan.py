@@ -214,12 +214,6 @@ class PlanAction(BaseModel):
         return self.model_dump(mode="json", include={"kind"} | fields.get(self.kind, set()), exclude_none=True)
 
 
-class Suggestion(BaseModel):
-    kind: str
-    label: str
-    action: PlanAction
-
-
 class QuestionOption(BaseModel):
     value_id: ValueId | None = None
     answer: str | None = None
@@ -246,7 +240,6 @@ class PlanRequest(BaseModel):
 
     conversation_id: int = Field(ge=1, le=2**63-1)
     here: LatLon | None = None
-    via: Literal["suggestion"] | None = None
     answer: str | None = Field(default=None, max_length=160)
     action: PlanAction | None = None
 
@@ -463,7 +456,6 @@ class AddonOffer(BaseModel):
 
 
 class PlanPayload(BaseModel):
-    suggestions: list[Suggestion] = Field(default_factory=list, max_length=2)
     # 直前の表示が ok でないところに組んだ最初の ok。画面は条件を開く。
     first_ok: bool = False
     addon_offer: AddonOffer | None = None
