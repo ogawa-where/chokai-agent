@@ -129,7 +129,8 @@ def penalty(act: Activity, ctx: PlanContext, notices: list[Hit], rain_mode: bool
     if oldest and (ctx.now.date() - oldest) >= timedelta(days=365):
         p *= 0.8
     pref = PREF_CODE.get(ctx.data.site_of(act).prefecture, "")
-    if not rain_mode and act.weather >= 3 and ctx.rainy(pref):
+    # 雨でも外を歩くという明示の希望には、通常版の雨天減点を重ねない。
+    if ctx.weather_mode != "fair" and not rain_mode and act.weather >= 3 and ctx.rainy(pref):
         p *= 0.5
     if rain_mode and act.weather >= 2:
         p *= RAIN_OUTDOOR  # 雨の日版では、屋内・雨でもよい体験（W0・W1）を屋外の散策より先に
