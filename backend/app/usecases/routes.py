@@ -239,9 +239,9 @@ async def route_for_snapshot(
     return result
 
 
-def origin_candidates(settings: Any = None) -> list[RouteOriginItem]:
+def origin_candidates(settings: Any = None, lang: str = "ja") -> list[RouteOriginItem]:
     """出発点の候補（route_origins.json。起動時に検査済み）。先頭が実験会場の道の駅おおうち「ぽぽろっこ」（§6.3）。"""
     return [
-        RouteOriginItem(id=o.id, label=o.label, lat=o.lat, lon=o.lon, kind=o.kind)
+        RouteOriginItem(id=o.id, label=o.display_name(lang), lat=o.lat, lon=o.lon, kind=o.kind)
         for o in get_planning_data(settings).origins
     ]

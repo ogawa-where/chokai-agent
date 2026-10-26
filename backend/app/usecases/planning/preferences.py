@@ -207,10 +207,10 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
                 res.change_note = t("change.too_hard_effort", lang, effort=eff(new))
         elif reason == "visited":
             change = None
-            res.change_note = t("change.removed_visited", lang, title=act.title)
+            res.change_note = t("change.removed_visited", lang, title=act.name(lang))
         else:
             change = None
-            res.change_note = t("change.removed", lang, title=act.title)
+            res.change_note = t("change.removed", lang, title=act.name(lang))
             prev = [h for h in st.history if h.kind == "remove"][-1:] if st.history else []
             if prev and prev[0].reason == "none" and prev[0].target in data.activities and \
                     data.activities[prev[0].target].primary_tag == tag and tag not in st.prompted_avoid:
@@ -232,7 +232,7 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         if not aid or aid not in data.activities:
             raise ActionError(t("err.nothing_to_pin", lang))
         st.pinned = {**{s: a for s, a in st.pinned.items() if a != aid}, slot: aid}
-        res.change_note = t("change.pin", lang, slot=slot_in(slot), title=data.activities[aid].title)
+        res.change_note = t("change.pin", lang, slot=slot_in(slot), title=data.activities[aid].name(lang))
         for value in central_values(data, aid):
             observe_value(st, value, 2, W_VALUE_IMPLICIT, "inferred", "pin")
         _push_history(st, "pin", aid, slot, None)

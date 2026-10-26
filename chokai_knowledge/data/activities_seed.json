@@ -7,7 +7,8 @@
       "id": "ACT-0101",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "象潟口（鉾立）から鳥海山・新山 日帰り登山"
+        "ja": "象潟口（鉾立）から鳥海山・新山 日帰り登山",
+        "en": "Mount Chokai Shinzan Day Hike from Hokodate"
       },
       "aliases": [
         "鉾立口",
@@ -189,7 +190,8 @@
       "id": "ACT-0102",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "御室参籠所に泊まる鳥海山 山頂登拝・御来光（1泊2日）"
+        "ja": "御室参籠所に泊まる鳥海山 山頂登拝・御来光（1泊2日）",
+        "en": "Mount Chokai Summit Pilgrimage and Sunrise (2 Days, Omuro Lodge)"
       },
       "aliases": [
         "御室小屋泊",
@@ -420,7 +422,8 @@
       "id": "ACT-0104",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "象潟口（鉾立）から御浜・鳥海湖 往復"
+        "ja": "象潟口（鉾立）から御浜・鳥海湖 往復",
+        "en": "Ohama and Lake Chokai Round Trip from Hokodate"
       },
       "aliases": [
         "御浜往復",
@@ -553,7 +556,8 @@
       "id": "ACT-0106",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "元滝伏流水 散策"
+        "ja": "元滝伏流水 散策",
+        "en": "Mototaki Spring Water Walk"
       },
       "aliases": [
         "元滝",
@@ -669,7 +673,8 @@
       "id": "ACT-0111",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "矢島口（祓川）から鳥海山・七高山 日帰り登山"
+        "ja": "矢島口（祓川）から鳥海山・七高山 日帰り登山",
+        "en": "Mount Chokai Shichikosan Day Hike from Haraikawa"
       },
       "aliases": [
         "祓川口",
@@ -815,7 +820,8 @@
       "id": "ACT-0121",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "湯ノ台口から鳥海山・外輪山 日帰り登山"
+        "ja": "湯ノ台口から鳥海山・外輪山 日帰り登山",
+        "en": "Mount Chokai Outer Rim Day Hike from Yunodai"
       },
       "aliases": [
         "湯ノ台口",
@@ -960,7 +966,8 @@
       "id": "ACT-0131",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "遊佐町鳥海山ガイド 登山【山頂】日帰り"
+        "ja": "遊佐町鳥海山ガイド 登山【山頂】日帰り",
+        "en": "Mount Chokai Summit Day Hike (Yuza Town Guides)"
       },
       "aliases": [
         "遊佐町鳥海山ガイド 山頂日帰り"
@@ -1140,7 +1147,8 @@
       "id": "ACT-0132",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "遊佐町鳥海山ガイド 登山【御浜／7合目】大平〜鉾立"
+        "ja": "遊佐町鳥海山ガイド 登山【御浜／7合目】大平〜鉾立",
+        "en": "Ohama Hike from Odaira to Hokodate (Yuza Town Guides)"
       },
       "category": "hiking_mountaineering",
       "subcategory": "ガイド付き登山",
@@ -1284,7 +1292,8 @@
       "id": "ACT-0141",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海登山プログラム（株式会社ロンド）"
+        "ja": "鳥海登山プログラム（株式会社ロンド）",
+        "en": "Mount Chokai Hiking Program (Rondo)"
       },
       "category": "hiking_mountaineering",
       "subcategory": "ガイド付き登山",
@@ -1422,7 +1431,8 @@
       "id": "ACT-0151",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海山チャレンジ登山（にかほ市Reトレッキング）"
+        "ja": "鳥海山チャレンジ登山（にかほ市Reトレッキング）",
+        "en": "Mount Chokai Challenge Hike (Nikaho Re-Trekking)"
       },
       "category": "hiking_mountaineering",
       "subcategory": "年度限定イベント登山",
@@ -1575,7 +1585,8 @@
       "id": "ACT-0203",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "中島台・獅子ヶ鼻湿原 ジオガイド散策"
+        "ja": "中島台・獅子ヶ鼻湿原 ジオガイド散策",
+        "en": "Nakajimadai and Shishigahana Wetland Geoguide Walk"
       },
       "aliases": [
         "獅子ヶ鼻湿原ガイドツアー",
@@ -1779,7 +1790,8 @@
       "id": "ACT-0204",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "中島台スノーハイク（にかほ市観光協会）"
+        "ja": "中島台スノーハイク（にかほ市観光協会）",
+        "en": "Nakajimadai Snow Hike (Nikaho Tourism Association)"
       },
       "category": "snow",
       "subcategory": "ガイド付きスノーハイク",
@@ -1947,7 +1959,8 @@
       "id": "ACT-0205",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "獅子ヶ鼻湿原・中島台レクリエーションの森 自力散策"
+        "ja": "獅子ヶ鼻湿原・中島台レクリエーションの森 自力散策",
+        "en": "Shishigahana Wetland and Nakajimadai Self-Guided Walk"
       },
       "aliases": [
         "中島台",
@@ -2121,7 +2134,8 @@
       "id": "ACT-0211",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "一ノ滝・二ノ滝（二ノ滝渓谷）往復"
+        "ja": "一ノ滝・二ノ滝（二ノ滝渓谷）往復",
+        "en": "Ichinotaki and Ninotaki Falls Round Trip"
       },
       "aliases": [
         "一ノ滝",
@@ -2254,7 +2268,8 @@
       "id": "ACT-0213",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "法体の滝・玉田渓谷 園地散策"
+        "ja": "法体の滝・玉田渓谷 園地散策",
+        "en": "Hottai Falls and Tamada Gorge Park Walk"
       },
       "aliases": [
         "法体の滝",
@@ -2384,7 +2399,8 @@
       "id": "ACT-0214",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "丸池様・牛渡川 周辺散策"
+        "ja": "丸池様・牛渡川 周辺散策",
+        "en": "Maruike-sama Pond and Ushiwatari River Walk"
       },
       "aliases": [
         "丸池様",
@@ -2502,7 +2518,8 @@
       "id": "ACT-0216",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "象潟・九十九島 周遊"
+        "ja": "象潟・九十九島 周遊",
+        "en": "Kisakata and Kujukushima Tour"
       },
       "aliases": [
         "九十九島",
@@ -2612,7 +2629,8 @@
       "id": "ACT-0301",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "竹嶋潟カヌーパーク（金浦B&G海洋センター）"
+        "ja": "竹嶋潟カヌーパーク（金浦B&G海洋センター）",
+        "en": "Takeshimagata Canoe Park (Konoura B&G Marine Center)"
       },
       "aliases": [
         "竹島潟カヌーパーク",
@@ -2790,7 +2808,8 @@
       "id": "ACT-0302",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "カヤック体験（ニカホアウトドアベース）"
+        "ja": "カヤック体験（ニカホアウトドアベース）",
+        "en": "Kayaking Experience (Nikaho Outdoor Base)"
       },
       "category": "water",
       "subcategory": "カヤック",
@@ -2935,7 +2954,8 @@
       "id": "ACT-0303",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "小砂川 DE カヌー＆サップ"
+        "ja": "小砂川 DE カヌー＆サップ",
+        "en": "Kosagawa Canoe and SUP Experience"
       },
       "category": "water",
       "subcategory": "カヌー・SUP",
@@ -3086,7 +3106,8 @@
       "id": "ACT-0304",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "アクアパル カヌー体験教室"
+        "ja": "アクアパル カヌー体験教室",
+        "en": "Aqua Pal Canoeing Class"
       },
       "category": "water",
       "subcategory": "カヌー",
@@ -3271,7 +3292,8 @@
       "id": "ACT-0306",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "西浜海水浴場（遊佐町）"
+        "ja": "西浜海水浴場（遊佐町）",
+        "en": "Nishihama Beach (Yuza)"
       },
       "category": "water",
       "subcategory": "海水浴",
@@ -3413,7 +3435,8 @@
       "id": "ACT-0307",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "象潟海水浴場（にかほ市）"
+        "ja": "象潟海水浴場（にかほ市）",
+        "en": "Kisakata Beach (Nikaho)"
       },
       "category": "water",
       "subcategory": "海水浴",
@@ -3577,7 +3600,8 @@
       "id": "ACT-0308",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "飛島海水浴場（酒田市）"
+        "ja": "飛島海水浴場（酒田市）",
+        "en": "Tobishima Beach (Sakata)"
       },
       "category": "water",
       "subcategory": "海水浴",
@@ -3730,7 +3754,8 @@
       "id": "ACT-0311",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "にかほの岩ガキ体験プログラム"
+        "ja": "にかほの岩ガキ体験プログラム",
+        "en": "Nikaho Rock Oyster Experience Program"
       },
       "category": "farm_food",
       "subcategory": "漁業体験",
@@ -3864,7 +3889,8 @@
       "id": "ACT-0405",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "桑ノ木台トレッキング（鳥海山案内人の会）"
+        "ja": "桑ノ木台トレッキング（鳥海山案内人の会）",
+        "en": "Kuwanokidai Trekking (Mount Chokai Guides Association)"
       },
       "aliases": [
         "桑ノ木台湿原ガイドツアー"
@@ -4059,7 +4085,8 @@
       "id": "ACT-0406",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "桑ノ木台湿原 林道徒歩往復（シャトルバス期間外）"
+        "ja": "桑ノ木台湿原 林道徒歩往復（シャトルバス期間外）",
+        "en": "Kuwanokidai Wetland Forest Road Round Trip (No Shuttle)"
       },
       "category": "lowland_walk",
       "subcategory": "林道歩き＋湿原",
@@ -4171,7 +4198,8 @@
       "id": "ACT-0407",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "竜ヶ原湿原 木道周回（祓川）"
+        "ja": "竜ヶ原湿原 木道周回（祓川）",
+        "en": "Ryugahara Wetland Boardwalk Loop (Haraikawa)"
       },
       "aliases": [
         "竜ケ原湿原",
@@ -4282,7 +4310,8 @@
       "id": "ACT-0411",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "天寿酒造 蔵見学"
+        "ja": "天寿酒造 蔵見学",
+        "en": "Tenju Shuzo Brewery Tour"
       },
       "category": "farm_food",
       "subcategory": "酒蔵見学",
@@ -4450,7 +4479,8 @@
       "id": "ACT-0501",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海高原矢島スキー場"
+        "ja": "鳥海高原矢島スキー場",
+        "en": "Chokai Kogen Yashima Ski Resort"
       },
       "category": "snow",
       "subcategory": "ゲレンデスキー・スノーボード",
@@ -4624,7 +4654,8 @@
       "id": "ACT-0502",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "元滝伏流水スノートレック"
+        "ja": "元滝伏流水スノートレック",
+        "en": "Mototaki Spring Water Snow Trek"
       },
       "category": "snow",
       "subcategory": "ガイド付きスノートレッキング",
@@ -4765,7 +4796,8 @@
       "id": "ACT-0503",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "にかほ DE スノートレッキング"
+        "ja": "にかほ DE スノートレッキング",
+        "en": "Nikaho Snow Trekking"
       },
       "category": "snow",
       "subcategory": "ガイド付きスノートレッキング",
@@ -4902,7 +4934,8 @@
       "id": "ACT-0505",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "深雪を楽しむ ほでわらミニハイク"
+        "ja": "深雪を楽しむ ほでわらミニハイク",
+        "en": "Hodewara Deep Snow Mini Hike"
       },
       "category": "snow",
       "subcategory": "スノーシュー（昼食付）",
@@ -5075,7 +5108,8 @@
       "id": "ACT-0506",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "早春の鳥海山 スノーシュートレッキング"
+        "ja": "早春の鳥海山 スノーシュートレッキング",
+        "en": "Mount Chokai Early Spring Snowshoe Trek"
       },
       "category": "snow",
       "subcategory": "スノーシュー",
@@ -5246,7 +5280,8 @@
       "id": "ACT-0507",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海山麓 中島台 スノーシューハイク（モンベル）"
+        "ja": "鳥海山麓 中島台 スノーシューハイク（モンベル）",
+        "en": "Nakajimadai Snowshoe Hike (Montbell)"
       },
       "category": "snow",
       "subcategory": "スノーシュー",
@@ -5403,7 +5438,8 @@
       "id": "ACT-0508",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "スノートレッキング体験（法体の滝・百宅／ホテルまさか）"
+        "ja": "スノートレッキング体験（法体の滝・百宅／ホテルまさか）",
+        "en": "Hottai Falls and Momoyake Snow Trek (Hotel Masaka)"
       },
       "category": "snow",
       "subcategory": "ガイド付きスノートレッキング",
@@ -5519,7 +5555,8 @@
       "id": "ACT-0509",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "ふれあいロッジ「スノーモビルランド」"
+        "ja": "ふれあいロッジ「スノーモビルランド」",
+        "en": "Fureai Lodge Snowmobile Land"
       },
       "category": "snow",
       "subcategory": "雪上遊具",
@@ -5696,7 +5733,8 @@
       "id": "ACT-0510",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海山のバックカントリースキー・スノーボード（春スキー）"
+        "ja": "鳥海山のバックカントリースキー・スノーボード（春スキー）",
+        "en": "Mount Chokai Backcountry Skiing and Snowboarding"
       },
       "aliases": [
         "バックカントリー",
@@ -5826,7 +5864,8 @@
       "id": "ACT-0601",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "遊佐町の無料レンタサイクル"
+        "ja": "遊佐町の無料レンタサイクル",
+        "en": "Yuza Free Bicycle Rental"
       },
       "category": "cycling_drive",
       "subcategory": "レンタサイクル",
@@ -5973,7 +6012,8 @@
       "id": "ACT-0602",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "酒田市の観光レンタサイクル（飛島を含む）"
+        "ja": "酒田市の観光レンタサイクル（飛島を含む）",
+        "en": "Sakata Sightseeing Bicycle Rental (Including Tobishima)"
       },
       "category": "cycling_drive",
       "subcategory": "レンタサイクル",
@@ -6090,7 +6130,8 @@
       "id": "ACT-0603",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "E-Bikeレンタル（ニカホアウトドアベース）"
+        "ja": "E-Bikeレンタル（ニカホアウトドアベース）",
+        "en": "E-Bike Rental (Nikaho Outdoor Base)"
       },
       "category": "cycling_drive",
       "subcategory": "E-Bike",
@@ -6227,7 +6268,8 @@
       "id": "ACT-0604",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "仁賀保高原のレンタサイクル（ひばり荘）"
+        "ja": "仁賀保高原のレンタサイクル（ひばり荘）",
+        "en": "Nikaho Highlands Bicycle Rental (Hibariso)"
       },
       "category": "cycling_drive",
       "subcategory": "レンタサイクル",
@@ -6351,7 +6393,8 @@
       "id": "ACT-0605",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海ブルーライン ドライブ"
+        "ja": "鳥海ブルーライン ドライブ",
+        "en": "Chokai Blue Line Drive"
       },
       "aliases": [
         "秋田県道131号鳥海公園小滝線",
@@ -6504,7 +6547,8 @@
       "id": "ACT-0606",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海ブルーラインの雪の回廊"
+        "ja": "鳥海ブルーラインの雪の回廊",
+        "en": "Chokai Blue Line Snow Corridor"
       },
       "category": "cycling_drive",
       "subcategory": "季節限定の景観ドライブ",
@@ -6631,7 +6675,8 @@
       "id": "ACT-0701",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "土田牧場"
+        "ja": "土田牧場",
+        "en": "Tsuchida Farm"
       },
       "category": "farm_food",
       "subcategory": "牧場",
@@ -6836,7 +6881,8 @@
       "id": "ACT-0702",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "ポニー乗馬（ポニーランド花立）"
+        "ja": "ポニー乗馬（ポニーランド花立）",
+        "en": "Pony Riding (Ponyland Hanadate)"
       },
       "category": "farm_food",
       "subcategory": "乗馬・動物ふれあい",
@@ -7018,7 +7064,8 @@
       "id": "ACT-0703",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "乗馬体験（ゆり高原ホースパーク）"
+        "ja": "乗馬体験（ゆり高原ホースパーク）",
+        "en": "Horse Riding Experience (Yuri Kogen Horse Park)"
       },
       "category": "farm_food",
       "subcategory": "乗馬",
@@ -7205,7 +7252,8 @@
       "id": "ACT-0704",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "経産牛畜産プログラム（株式会社ロンド）"
+        "ja": "経産牛畜産プログラム（株式会社ロンド）",
+        "en": "Breeding Cow Farming Program (Rondo)"
       },
       "category": "farm_food",
       "subcategory": "畜産体験",
@@ -7321,7 +7369,8 @@
       "id": "ACT-0705",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "にかほの農業プログラム（株式会社ロンド）"
+        "ja": "にかほの農業プログラム（株式会社ロンド）",
+        "en": "Nikaho Farming Program (Rondo)"
       },
       "category": "farm_food",
       "subcategory": "農業体験",
@@ -7441,7 +7490,8 @@
       "id": "ACT-0706",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "ぶどう狩り（ハーブワールドAKITA）"
+        "ja": "ぶどう狩り（ハーブワールドAKITA）",
+        "en": "Grape Picking (Herb World AKITA)"
       },
       "category": "farm_food",
       "subcategory": "収穫体験",
@@ -7558,7 +7608,8 @@
       "id": "ACT-0707",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "そば打ち体験（四季の森 しらい自然館）"
+        "ja": "そば打ち体験（四季の森 しらい自然館）",
+        "en": "Soba-Making Experience (Shiki no Mori Shirai Nature Center)"
       },
       "aliases": [
         "手打ちうどん体験"
@@ -7739,7 +7790,8 @@
       "id": "ACT-0802",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "森子大物忌神社・滝沢口登拝道のフットパス"
+        "ja": "森子大物忌神社・滝沢口登拝道のフットパス",
+        "en": "Moriko Omonoimi Shrine and Takizawa Pilgrimage Footpath"
       },
       "category": "culture_faith",
       "subcategory": "登拝道・史跡歩き",
@@ -7840,7 +7892,8 @@
       "id": "ACT-0803",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海山国際禅堂（高建寺）の座禅体験"
+        "ja": "鳥海山国際禅堂（高建寺）の座禅体験",
+        "en": "Zazen Experience (Mount Chokai International Zendo, Kokenji)"
       },
       "category": "culture_faith",
       "subcategory": "座禅・写経",
@@ -7956,7 +8009,8 @@
       "id": "ACT-0804",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "杉沢比山の鑑賞"
+        "ja": "杉沢比山の鑑賞",
+        "en": "Sugisawa Hiyama Dance Performance"
       },
       "category": "culture_faith",
       "subcategory": "民俗芸能の鑑賞",
@@ -8083,7 +8137,8 @@
       "id": "ACT-0805",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "小滝のチョウクライロ舞の観覧"
+        "ja": "小滝のチョウクライロ舞の観覧",
+        "en": "Kotaki Chokurairo-mai Dance Performance"
       },
       "aliases": [
         "チョウクライロ舞"
@@ -8192,7 +8247,8 @@
       "id": "ACT-0808",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "十六羅漢まつり"
+        "ja": "十六羅漢まつり",
+        "en": "Juroku Rakan Festival"
       },
       "category": "culture_faith",
       "subcategory": "祭礼の見学",
@@ -8321,7 +8377,8 @@
       "id": "ACT-0809",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "旧青山本邸の見学"
+        "ja": "旧青山本邸の見学",
+        "en": "Kyu-Aoyama Hontei Visit"
       },
       "category": "culture_faith",
       "subcategory": "歴史施設",
@@ -8496,7 +8553,8 @@
       "id": "ACT-0811",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）"
+        "ja": "遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）",
+        "en": "Yuza History and Folklore Learning Center Visit and Farm Experience"
       },
       "category": "culture_faith",
       "subcategory": "民俗資料館・体験",
@@ -8633,7 +8691,8 @@
       "id": "ACT-0901",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "ジオガイドと歩く滝めぐり（元滝・奈曽の白滝ほか）"
+        "ja": "ジオガイドと歩く滝めぐり（元滝・奈曽の白滝ほか）",
+        "en": "Geoguide Waterfall Walk (Mototaki and Naso no Shirataki)"
       },
       "category": "nature_observation",
       "subcategory": "ジオパークガイドツアー",
@@ -8792,7 +8851,8 @@
       "id": "ACT-0902",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "飛島のバードウォッチング"
+        "ja": "飛島のバードウォッチング",
+        "en": "Tobishima Birdwatching"
       },
       "category": "nature_observation",
       "subcategory": "野鳥観察",
@@ -8981,7 +9041,8 @@
       "id": "ACT-0903",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "猛禽類保護センター（鳥海イヌワシみらい館）の見学"
+        "ja": "猛禽類保護センター（鳥海イヌワシみらい館）の見学",
+        "en": "Raptor Conservation Center Visit (Chokai Inuwashi Mirai-kan)"
       },
       "category": "nature_observation",
       "subcategory": "拠点施設の展示",
@@ -9165,7 +9226,8 @@
       "id": "ACT-0904",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "秋田県営 鉾立ビジターセンターの見学"
+        "ja": "秋田県営 鉾立ビジターセンターの見学",
+        "en": "Hokodate Visitor Center Visit"
       },
       "category": "nature_observation",
       "subcategory": "拠点施設の展示",
@@ -9348,7 +9410,8 @@
       "id": "ACT-0905",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "サケの遡上・採捕見学（月光川水系）"
+        "ja": "サケの遡上・採捕見学（月光川水系）",
+        "en": "Gakko River Salmon Run and Harvest Viewing"
       },
       "category": "nature_observation",
       "subcategory": "生きもの観察",
@@ -9466,7 +9529,8 @@
       "id": "ACT-0907",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海山麓の湧水めぐり"
+        "ja": "鳥海山麓の湧水めぐり",
+        "en": "Mount Chokai Foothills Spring Water Tour"
       },
       "category": "nature_observation",
       "subcategory": "湧水観察",
@@ -9608,7 +9672,8 @@
       "id": "ACT-1001",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海温泉保養センター あぽん西浜 日帰り入浴"
+        "ja": "鳥海温泉保養センター あぽん西浜 日帰り入浴",
+        "en": "Apon Nishihama Hot Spring Day Bath"
       },
       "aliases": [
         "あぼん西浜"
@@ -9748,7 +9813,8 @@
       "id": "ACT-1002",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」"
+        "ja": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+        "en": "Chokai no Yu Scenic Hot Spring (Nemu-no-Oka)"
       },
       "category": "stay_relax",
       "subcategory": "日帰り温泉",
@@ -9947,7 +10013,8 @@
       "id": "ACT-1004",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "滝の小屋に泊まる（湯ノ台口）"
+        "ja": "滝の小屋に泊まる（湯ノ台口）",
+        "en": "Taki no Koya Lodge Stay (Yunodai)"
       },
       "aliases": [
         "滝ノ小屋"
@@ -10113,7 +10180,8 @@
       "id": "ACT-1005",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "祓川ヒュッテに泊まる（矢島口5合目）"
+        "ja": "祓川ヒュッテに泊まる（矢島口5合目）",
+        "en": "Haraikawa Hutte Stay (Yashima Fifth Station)"
       },
       "aliases": [
         "秋田県営祓川山荘",
@@ -10280,7 +10348,8 @@
       "id": "ACT-1006",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鉾立山荘に泊まる（象潟口5合目）"
+        "ja": "鉾立山荘に泊まる（象潟口5合目）",
+        "en": "Hokodate Sanso Stay (Kisakata Fifth Station)"
       },
       "category": "stay_relax",
       "subcategory": "山小屋泊",
@@ -10476,7 +10545,8 @@
       "id": "ACT-1008",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "祓川キャンプ場"
+        "ja": "祓川キャンプ場",
+        "en": "Haraikawa Campground"
       },
       "category": "stay_relax",
       "subcategory": "キャンプ場",
@@ -10607,7 +10677,8 @@
       "id": "ACT-1009",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "法体園地キャンプ場"
+        "ja": "法体園地キャンプ場",
+        "en": "Hottai Park Campground"
       },
       "category": "stay_relax",
       "subcategory": "キャンプ場",
@@ -10720,7 +10791,8 @@
       "id": "ACT-1013",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "仁賀保高原キャンプ場"
+        "ja": "仁賀保高原キャンプ場",
+        "en": "Nikaho Highlands Campground"
       },
       "category": "stay_relax",
       "subcategory": "キャンプ場",
@@ -10841,7 +10913,8 @@
       "id": "ACT-1101",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海山 SEA TO SUMMIT"
+        "ja": "鳥海山 SEA TO SUMMIT",
+        "en": "Mount Chokai SEA TO SUMMIT"
       },
       "category": "event",
       "subcategory": "環境スポーツイベント",
@@ -11050,7 +11123,8 @@
       "id": "ACT-1102",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "秋田トライアスロン芭蕉レース象潟大会"
+        "ja": "秋田トライアスロン芭蕉レース象潟大会",
+        "en": "Akita Triathlon Basho Race Kisakata"
       },
       "category": "event",
       "subcategory": "スポーツ大会",
@@ -11180,7 +11254,8 @@
       "id": "ACT-1103",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "矢島カップ Mt.鳥海バイシクルクラシック"
+        "ja": "矢島カップ Mt.鳥海バイシクルクラシック",
+        "en": "Yashima Cup Mt. Chokai Bicycle Classic"
       },
       "category": "event",
       "subcategory": "自転車競技",
@@ -11332,7 +11407,8 @@
       "id": "ACT-1104",
       "schema_version": "1.0.0",
       "name": {
-        "ja": "鳥海山7合目横断トレッキング（遊佐鳥海観光協会）"
+        "ja": "鳥海山7合目横断トレッキング（遊佐鳥海観光協会）",
+        "en": "Mount Chokai Seventh Station Traverse (Yuza Chokai Tourism Association)"
       },
       "category": "event",
       "subcategory": "年度限定のガイド付きトレッキング",

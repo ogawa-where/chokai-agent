@@ -137,7 +137,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         if act.id in value_picks or (central and reason.code == "value"):
             # 札の1行は「◯◯したい方に」でそろえる（理由の文「…に合わせて選びました」を札に出さない。計画32 の実機）
             detail = t("values.detail." + value_picks.get(act.id, central), lang)
-        options.append(QuestionOption(answer=(t("answer.experience_unnamed", lang) if lang == "en" else t("answer.experience", lang, title=act.title)), label=act.title, action=PlanAction(kind='set_condition', key='focus', value=act.id),
+        options.append(QuestionOption(answer=t("answer.experience", lang, title=act.name(lang)), label=act.name(lang), action=PlanAction(kind='set_condition', key='focus', value=act.id),
             activity_id=act.id, detail=detail,
             area=area_name(data, act_area, lang), duration=render.duration_label(act, lang)))
     result.kind = 'options'
@@ -212,7 +212,7 @@ def unavailable(state, ctx, act, ev, lang="ja"):
     pool.sort(key=lambda x: x[0])
     rid = ev.block.rule.id if ev.block else ""
     reason = "rain" if "WX" in rid or "RAIN" in rid else "season" if "SEASON" in rid else "closed" if "CLOSED" in rid else "conditions"
-    options = [QuestionOption(label=a.title, activity_id=a.id, action=PlanAction(kind="set_condition", key="focus", value=a.id),
+    options = [QuestionOption(label=a.name(lang), activity_id=a.id, action=PlanAction(kind="set_condition", key="focus", value=a.id),
                 detail=ctx.data.experience_lines.get(a.id, {}).get(lang) or render.duration_label(a, lang),
                 area=area_name(ctx.data, ctx.data.site_of(a).area, lang), duration=render.duration_label(a, lang)) for _, a in pool[:3]]
     options.append(QuestionOption(label=t("option.omakase", lang), action=PlanAction(kind="chip", chip_id="omakase")))
@@ -220,5 +220,5 @@ def unavailable(state, ctx, act, ev, lang="ja"):
                                                 kind="experience", target="unavailable", reason=act.id)][-40:]
     state.focus = None
     return PlanPayload(status="need_experience", date=ctx.day, plan_state=state,
-        question=Question(kind="experience", key="experience", text=t("experience.unavailable", lang, title=act.title,
+        question=Question(kind="experience", key="experience", text=t("experience.unavailable", lang, title=act.name(lang),
                           reason=t("experience.reason."+reason, lang)), options=options))
