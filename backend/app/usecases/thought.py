@@ -31,6 +31,19 @@ def _writer(payload, lang, avoid):
     return rows, add
 
 
+def _why_ja(why, past=False):
+    """理由の節を「〜なので／〜だったので」につなぐ（「予約が必要です」→「予約が必要なので」）。"""
+    if why.endswith('です'):
+        return why.removesuffix('です') + ('だったので' if past else 'なので')
+    return why + 'ので'
+
+
+def _why_en(why):
+    # 文頭の大文字（"Rain is forecast…"）を節の中では小文字に。体験名で始まる理由（"Horse Riding…"）はそのまま
+    first = why.split(' ', 1)[0]
+    return why[:1].lower() + why[1:] if first in ('Rain', 'There', 'Around', 'Last', 'Walking', 'Whether', 'Since') else why
+
+
 def _day(p, lang):
     if not p.date:
         return 'the visit' if lang == 'en' else '訪問日'
@@ -110,8 +123,7 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
         if p.first_ok or previous is None or previous.status != 'ok':
             from app.usecases.planning.situational import answered_topics
             for why, topic in answered_topics(p.plan_state)[:2]:
-                why = why.removesuffix('です') if lang != 'en' else why
-                add([f'{why}だったので、{topic}を伺いました。'], [f'Since {why}, I asked {topic}.'])
+                add([f'{_why_ja(why, past=True)}、{topic}を伺いました。'], [f'Since {_why_en(why)}, I asked {topic}.'])
         _weather(p, lang, add)
         from app.usecases.planning.origin import same_point
         if p.return_leg and p.plan_state.destination and not same_point(p.plan_state.destination, p.plan_state.origin):
@@ -155,17 +167,20 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
         if len(rows) < 2:
             add(['指定された条件で行程を組みました。', 'いただいた条件に沿って行程をまとめました。'], ['I assembled the itinerary within the supplied conditions.', 'I put together the itinerary using the conditions provided.'])
     elif p.status in ('need_question', 'need_date', 'need_time', 'need_experience'):
-        if p.date and any(r.key == 'weather' for r in trace):
+        chosen = next((c for c in p.question_candidates if p.question and c.id == p.question.candidate_id), None)
+        if p.date and any(r.key == 'weather' for r in trace) and not chosen:
             day = _day(p, lang)
-            forecast = ('雨の予報' if p.mode == 'rain' else '晴れの予報') if p.weather.available else '予報はまだありません'
-            en = ('rain' if p.mode == 'rain' else 'fair weather') if p.weather.available else 'no forecast yet'
-            add([f'{day}の天気を確かめました（{forecast}）。', f'{day}について天気を確認しました（{forecast}）。'], [f'I checked the weather for {day}: {en}.', f'My weather check for {day} showed {en}.'])
+            if p.weather.available:
+                forecast = '雨の予報' if p.mode == 'rain' else '晴れの予報'
+                en = 'rain' if p.mode == 'rain' else 'fair weather'
+                add([f'{day}の天気を確かめました（{forecast}）。', f'{day}について天気を確認しました（{forecast}）。'], [f'I checked the weather for {day}: {en}.', f'My weather check for {day} showed {en}.'])
+            else:
+                # 計画41：問いのターンの payload は予報の要約を持たない。「予報はまだありません」と言わない（実機で雨の問いと食い違った）
+                add([f'{day}の天気と季節を確かめました。', f'{day}について天気と季節を確認しました。'], [f'I checked the weather and season for {day}.', f'I looked at the weather and season for {day}.'])
         key = p.question.key if p.question else 'visit_date' if p.status == 'need_date' else 'start_time'
         subject = {'party': ('人数', 'party size'), 'has_car': ('車', 'transport'), 'start_time': ('時間', 'timing'), 'effort': ('体力', 'activity level'), 'interest': ('関心', 'interests'), 'values': ('大事にしたいこと', 'priorities'), 'visit_date': ('日付', 'the date'), 'experience': ('体験', 'experiences'), 'youngest': ('お子さんの年齢', 'children’s ages'), 'origin': ('出発する場所', 'where you will set off'), 'stay': ('過ごす時間', 'how long you will stay'), 'lunch': ('お昼', 'lunch'), 'start_past': ('出発の時刻', 'the start time')}.get(key, ('希望', 'preferences'))
-        chosen = next((c for c in p.question_candidates if p.question and c.id == p.question.candidate_id), None)
         if chosen:
-            why = chosen.why.removesuffix('です') if lang != 'en' else chosen.why
-            add([f'{why}ので、{chosen.topic}を伺うことにしました。'], [f'Since {why}, I decided to ask {chosen.topic}.'])
+            add([f'{_why_ja(chosen.why)}、{chosen.topic}を伺うことにしました。'], [f'Since {_why_en(chosen.why)}, I decided to ask {chosen.topic}.'])
         else:
             add([f'次は{subject[0]}を伺うことにしました。', f'続いて{subject[0]}を確かめる問いを用意しました。'], [f'I prepared a question about {subject[1]} next.', f'I chose to ask about {subject[1]} next.'])
         if len(rows) < 2:
