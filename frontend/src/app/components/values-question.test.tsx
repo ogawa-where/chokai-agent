@@ -70,6 +70,7 @@ it("shows theme and experience while preserving value reasons, fits and notices"
   expect(screen.getByText(slot.reason.text)).toBeInTheDocument();
   if (plan.day_checks.length || plan.excluded.length) expect(screen.getByTestId("plan-notices-line")).toBeInTheDocument();
   fireEvent.click(screen.getByText(slot.title));
+  fireEvent.click(screen.getByRole("button", { name: "View details" }));
   expect(screen.getByText(/Taking it easy/)).toHaveAttribute("data-key", "value:rest");
   cleanup();
   render(<LangProvider initial="en"><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);

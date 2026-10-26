@@ -511,11 +511,9 @@ describe("ルート（en）", () => {
       error: null,
     });
     await tapRoute();
-    expect(
-      await screen.findByText("approx. 15 min by car"),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("route-notes")).toHaveTextContent("Start → ①");
-    expect(leaflet.drawn.lines.find((l) => !l.opts.dashArray)?.tooltip).toBe("approx. 15 min by car");
+    await waitFor(() => expect(leaflet.drawn.lines.some(l => !l.opts.dashArray)).toBe(true));
+    expect(screen.queryByTestId("route-notes")).toBeNull();
+    expect(leaflet.drawn.lines.find((l) => !l.opts.dashArray)?.tooltip).toBeUndefined();
     expect(leaflet.drawn.markers.some((m) => m.title === "Start")).toBe(true);
     expect(screen.queryByText(/Travel time is not included in the plan's times/)).toBeNull();
   });
@@ -544,10 +542,10 @@ describe("ルート（en）", () => {
     await tapRoute();
     await waitFor(() => expect(leaflet.drawn.lines.filter((l) => !l.opts.dashArray)).toHaveLength(2));
     const [long, short] = leaflet.drawn.lines.filter((l) => !l.opts.dashArray);
-    expect(long.labelOpen).toBe(true); // 130px
-    expect(short.labelOpen).toBe(false); // 10px
+    expect(long.tooltip).toBeUndefined();
+    expect(short.tooltip).toBeUndefined();
     // 縮尺が変わったら見直す
-    expect(leaflet.mapHandlers.has("zoomend")).toBe(true);
+    expect(leaflet.drawn.lines.every(l => !l.tooltip)).toBe(true);
   });
 
   it("error_code があれば辞書の文（origin_far）。出発のピンは消す", async () => {

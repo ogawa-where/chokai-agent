@@ -273,11 +273,11 @@ describe("PlanPanel の「ルートを出す」", () => {
     // 道なりの線が直線に代わる。区間ラベルは「車 約15分」
     await waitFor(() => expect(routeLines()).toHaveLength(2));
     expect(straightLines()).toHaveLength(0);
-    expect(routeLines()[0].tooltip).toBe("車 約15分");
-    expect(routeLines()[1].tooltip).toBe("車 約11分");
+    expect(routeLines()[0].tooltip).toBeUndefined();
+    expect(routeLines()[1].tooltip).toBeUndefined();
     // 全文は地図の下の区間の一覧（スマホの幅でラベルが重ならないように）
-    expect(screen.getByText("車 約15分")).toBeInTheDocument();
-    expect(screen.getByText("車 約11分")).toBeInTheDocument();
+    expect(screen.queryByTestId("route-notes")).toBeNull();
+    expect(screen.queryByText("車 約11分")).toBeNull();
     // GeoJSON の [lon, lat] を [lat, lon] にして描く
     expect(routeLines()[0].latlngs).toEqual([[39.2, 139.9], [39.07, 139.88]]);
     expect(leaflet.drawn.markers.some((m) => m.title.includes("出発"))).toBe(true);

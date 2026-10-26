@@ -5,19 +5,14 @@
 // 背景は OpenFreeMap（失敗時は国土地理院の淡色地図）。番号つきピン（カードの番号と同じ）を置き、順に直線で
 // 結ぶ（移動の経路ではない＝線は目安）。出典は常に地図の右下に出す。
 //
-// ルート検索（spec 2026-10-17 §6.3）: legs を渡されたら直線の代わりに道なりの線（OSRM の
-// GeoJSON。[lon, lat] を [lat, lon] に直す）を描き、区間ごとに「車 約◯分」のラベルを出す
-// origin は番号なしの「出発」ピン。pickingOrigin の間は地図のタップを onPickOrigin へ。
-// どれも渡されなければ今までどおり。
-// 英語（計画6 Task 5）: ラベル・出典・aria は lib/i18n の辞書。区間ラベルは画面の上で区間が
-// LEG_LABEL_MIN_PX 以上の大きさのときだけ出す（短い区間・広域ではラベルがピンに重なる。英語は長い）。
-// 縮尺が変わるたびに見直す。全文は地図の下の区間の一覧（RouteNotes）にいつもある。
+// 選んだ区間だけに分数・距離の札を出す。取得できない区間は点線と目安で補う。
 import { useEffect, useRef } from "react";
 import * as LeafletNS from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { loadVectorBasemap, webglAvailable } from "../lib/basemap";
 import { t, useLang } from "../lib/i18n";
+import type { TimelineLeg } from "../lib/timeline";
 import type { LatLon, RouteLeg } from "../lib/plan";
 
 // leaflet は UMD（CJS）。バンドラによって名前空間の下に default が付くので両方を受ける。
@@ -34,6 +29,9 @@ export interface MapPoint {
 }
 
 interface PlanMapProps {
+  selectedLeg?: TimelineLeg | null;
+  destination?: LatLon | null;
+  onClear?: () => void;
   points: MapPoint[];
   /** 中央に寄せるピンの番号（カードを押したとき）。seq は同じ番号の押し直し用。 */
   focus?: { no: number; seq: number } | null;
@@ -52,7 +50,9 @@ interface PlanMapProps {
 }
 
 const routeStyle = () => ({
-  color: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#2F6A4A",
+  color:
+    getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() ||
+    "#2F6A4A",
   weight: 5,
   opacity: 0.85,
   interactive: false,
@@ -68,28 +68,6 @@ const OSM_ATTRIBUTION =
 
 /** これより近い地点は1つのピンにまとめる（「1・3」）。重なって下の番号が隠れないように。 */
 const SAME_PLACE_METERS = 250;
-
-/** 区間ラベルを出す、画面の上の区間の大きさ（縦横の長い方、px）の下限。 */
-const LEG_LABEL_MIN_PX = 110;
-
-interface LegLine {
-  line: LeafletNS.Polyline;
-  bounds: LeafletNS.LatLngBounds;
-}
-
-/** 画面の上で小さい区間のラベルを閉じ、大きい区間のラベルを開く。 */
-function updateLegLabels(map: LeafletNS.Map, legs: LegLine[]) {
-  // テストの地図の偽物には座標の変換が無い（そのときは何もしない）。
-  if (typeof map.latLngToContainerPoint !== "function") return;
-  for (const { line, bounds } of legs) {
-    if (typeof line.openTooltip !== "function") return;
-    const a = map.latLngToContainerPoint(bounds.getSouthWest());
-    const b = map.latLngToContainerPoint(bounds.getNorthEast());
-    const size = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-    if (size < LEG_LABEL_MIN_PX) line.closeTooltip();
-    else line.openTooltip();
-  }
-}
 
 interface PinGroup {
   lunch?: boolean;
@@ -113,7 +91,9 @@ function distanceMeters(
 function groupPoints(points: MapPoint[]): PinGroup[] {
   const groups: PinGroup[] = [];
   for (const p of points) {
-    const g = groups.find((x) => x.lunch === p.lunch && distanceMeters(x, p) < SAME_PLACE_METERS);
+    const g = groups.find(
+      (x) => x.lunch === p.lunch && distanceMeters(x, p) < SAME_PLACE_METERS,
+    );
     if (g) {
       g.nos.push(p.no);
       g.titles.push(p.title);
@@ -152,6 +132,9 @@ function pinIcon(nos: number[], active: boolean, lunch = false) {
 
 export default function PlanMap({
   points,
+  selectedLeg,
+  destination,
+  onClear,
   focus,
   activeNo,
   onSelect,
@@ -162,16 +145,19 @@ export default function PlanMap({
   onPickOrigin,
 }: PlanMapProps) {
   const { t, lang } = useLang();
+  const previousFocus = useRef<typeof focus>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
   const layerRef = useRef<LeafletNS.LayerGroup | null>(null);
   // 番号 → ピン（まとめたピンは複数の番号から同じものを指す）と、ピンごとの番号。
+  const terminalMarkersRef = useRef(new Map<number, LeafletNS.Marker>());
   const markersRef = useRef(new Map<number, LeafletNS.Marker>());
   const pinNosRef = useRef(new Map<LeafletNS.Marker, number[]>());
   const onSelectRef = useRef(onSelect);
+  const clearRef = useRef(onClear);
+  clearRef.current = onClear;
 
   const pickRef = useRef<((p: LatLon) => void) | null>(null);
-  const legLinesRef = useRef<LegLine[]>([]);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -202,10 +188,10 @@ export default function PlanMap({
     mapRef.current = map;
     // 出発点を選んでいる間だけ、タップした点を返す（§6.3「地図をタップして選ぶ」）。
     map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
-      pickRef.current?.({ lat: e.latlng.lat, lon: e.latlng.lng });
+      if (pickRef.current) pickRef.current({ lat: e.latlng.lat, lon: e.latlng.lng });
+      else clearRef.current?.();
     });
     // 縮尺が変わったら区間ラベルを見直す（画面の上で小さくなった区間は閉じる）。
-    map.on("zoomend", () => updateLegLabels(map, legLinesRef.current));
 
     // パネルの開閉・タブ切替で大きさが変わったら測り直す（灰色の欠けを防ぐ）。
     let observer: ResizeObserver | undefined;
@@ -233,13 +219,22 @@ export default function PlanMap({
     const fallback = () => {
       if (controller.signal.aborted) return;
       const layer = L.tileLayer(GSI_PALE, {
-        attribution: gsiAttribution(), minZoom: 5, maxZoom: 18, maxNativeZoom: 18,
+        attribution: gsiAttribution(),
+        minZoom: 5,
+        maxZoom: 18,
+        maxNativeZoom: 18,
       }).addTo(map);
       remove = () => layer?.remove();
     };
     if (webglAvailable()) {
-      void loadVectorBasemap(map, lang, { signal: controller.signal, onFailure: fallback }).then(result => {
-        if (controller.signal.aborted) { result?.remove(); return; }
+      void loadVectorBasemap(map, lang, {
+        signal: controller.signal,
+        onFailure: fallback,
+      }).then((result) => {
+        if (controller.signal.aborted) {
+          result?.remove();
+          return;
+        }
         if (result) remove = result.remove;
         else fallback();
       });
@@ -268,13 +263,14 @@ export default function PlanMap({
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
   const key =
     points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}`).join("|") +
-    `#${legsKey}#${originKey}#${lang}`;
+    `#${legsKey}#${originKey}#${lang}#${selectedLeg?.from_no}:${selectedLeg?.to_no}#${destination?.lat},${destination?.lon}`;
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
     if (!map || !layer) return;
     layer.clearLayers();
     markersRef.current.clear();
+    terminalMarkersRef.current.clear();
     pinNosRef.current.clear();
     if (points.length === 0) {
       map.setView([39.099, 140.049], 10); // 鳥海山の山頂付近
@@ -286,26 +282,24 @@ export default function PlanMap({
     // 行程と、出発点・出発区間も含めた範囲を分ける。
     const planBounds = [...latlngs];
     const allBounds = [...latlngs];
-    legLinesRef.current = [];
     for (const leg of routeLegs) {
       const line = leg.geometry.coordinates.map(
         ([lon, lat]) => [lat, lon] as [number, number],
       );
-      const pl = L.polyline(line, routeStyle())
-        // 区間ラベル（§6.3）。スマホの幅で重ならないよう地図の上は「車 約◯分」だけにし、
-        .bindTooltip(
-          t(leg.profile === "foot" ? "route.leg_label_walk" : "route.leg_label", {
-            min: Math.round(leg.duration_s / 60),
-          }),
-          {
-            permanent: true,
-            direction: "center",
-            className: "route-label",
-            interactive: false,
-          },
-        )
-        .addTo(layer);
-      legLinesRef.current.push({ line: pl, bounds: L.latLngBounds(line) });
+      const chosen =
+        selectedLeg?.from_no === leg.from_no && selectedLeg?.to_no === leg.to_no;
+      const pl = L.polyline(line, {
+        ...routeStyle(),
+        opacity: selectedLeg && !chosen ? 0.25 : 0.85,
+      });
+      if (chosen) {
+        const km = leg.distance_m / 1000;
+        pl.bindTooltip(
+          `${t(leg.profile === "foot" ? "route.leg_label_walk" : "route.leg_label", { min: Math.round(leg.duration_s / 60) })}・${km >= 10 ? Math.round(km) : km.toFixed(1)}km`,
+          { permanent: true, direction: "center", className: "route-label" },
+        );
+      }
+      pl.addTo(layer);
       for (const [lat, lon] of line) {
         const point = L.latLng(lat, lon);
         allBounds.push(point);
@@ -313,39 +307,70 @@ export default function PlanMap({
       }
     }
     if (origin) {
-      L.marker([origin.lat, origin.lon], {
+      const marker = L.marker([origin.lat, origin.lon], {
         icon: originIcon(),
         title: t("route.start"),
         alt: t("route.start"),
         keyboard: false,
         zIndexOffset: 500,
+        opacity:
+          activeNo != null ||
+          (selectedLeg && selectedLeg.from_no !== 0 && selectedLeg.to_no !== 0)
+            ? 0.55
+            : 1,
       }).addTo(layer);
+      terminalMarkersRef.current.set(0, marker);
       allBounds.push(L.latLng(origin.lat, origin.lon));
     }
+    if (
+      destination &&
+      (!origin || destination.lat !== origin.lat || destination.lon !== origin.lon)
+    ) {
+      const marker = L.marker([destination.lat, destination.lon], {
+        icon: L.divIcon({
+          className: "plan-pin plan-pin-origin",
+          html: `<span>${t("timeline.return")}</span>`,
+          iconSize: [48, 28],
+          iconAnchor: [24, 14],
+        }),
+        title: t("timeline.return"),
+        keyboard: false,
+        opacity:
+          activeNo != null || (selectedLeg && selectedLeg.to_no !== 100) ? 0.55 : 1,
+      }).addTo(layer);
+      terminalMarkersRef.current.set(100, marker);
+      allBounds.push(L.latLng(destination.lat, destination.lon));
+    }
     // 設計書 2026-10-20 §5：取れない区間だけ点線で補い、順路を途切れさせない。
-    const stops = origin ? [{ no: 0, ...origin }, ...ordered] : ordered;
-    const style = {
-      color: "#3D3D3D",
-      weight: 2,
-      opacity: 0.7,
-      dashArray: "6 6",
-      interactive: false,
-    };
-    if (routeLegs.length === 0 && stops.length > 1) {
+    const stops = [
+      ...(origin ? [{ no: 0, ...origin }] : []),
+      ...ordered,
+      ...(destination ? [{ no: 100, ...destination }] : []),
+    ];
+    if (!selectedLeg && routeLegs.length === 0 && stops.length > 1)
       L.polyline(
         stops.map((p) => L.latLng(p.lat, p.lon)),
-        style,
+        { ...routeStyle(), weight: 2, dashArray: "6 6" },
       ).addTo(layer);
-    } else {
-      for (let i = 1; i < stops.length; i++) {
-        const a = stops[i - 1],
-          b = stops[i];
-        if (!routeLegs.some((l) => l.from_no === a.no && l.to_no === b.no)) {
-          L.polyline([L.latLng(a.lat, a.lon), L.latLng(b.lat, b.lon)], style).addTo(
-            layer,
-          );
-        }
-      }
+    for (let i = 1; i < stops.length; i++) {
+      if (!selectedLeg && routeLegs.length === 0) break;
+      const a = stops[i - 1],
+        b = stops[i];
+      if (routeLegs.some((l) => l.from_no === a.no && l.to_no === b.no)) continue;
+      const chosen = selectedLeg?.from_no === a.no && selectedLeg.to_no === b.no;
+      const line = L.polyline([L.latLng(a.lat, a.lon), L.latLng(b.lat, b.lon)], {
+        ...routeStyle(),
+        weight: chosen ? 5 : 2,
+        dashArray: "6 6",
+        opacity: selectedLeg && !chosen ? 0.25 : 0.85,
+      });
+      if (chosen)
+        line.bindTooltip(t("timeline.estimate", { label: selectedLeg.label }), {
+          permanent: true,
+          direction: "center",
+          className: "route-label",
+        });
+      line.addTo(layer);
     }
     for (const g of groupPoints(ordered)) {
       const name = `${g.lunch ? t("plan.lunch_pin") : g.nos.join(t("sep"))} ${g.titles.join(" / ")}`;
@@ -356,7 +381,10 @@ export default function PlanMap({
         keyboard: true,
         riseOnHover: true,
       });
-      marker.on("click", () => onSelectRef.current?.(g.nos[0]));
+      marker.on("click", (event) => {
+        if (event?.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+        onSelectRef.current?.(g.nos[0]);
+      });
       marker.addTo(layer);
       for (const no of g.nos) markersRef.current.set(no, marker);
       pinNosRef.current.set(marker, g.nos);
@@ -371,30 +399,86 @@ export default function PlanMap({
       // → 合わせる前に getBoundsZoom で縮尺を求めて決める（実機の指摘 2026-10-23）。
       const all = L.latLngBounds(allBounds);
       const wide = map.getBoundsZoom(all, false, [36, 36] as unknown as L.Point) < 10; // Leaflet は配列も Point に読む
-      map.fitBounds(wide ? L.latLngBounds(planBounds) : all, { padding: [36, 36], maxZoom: 15 });
+      map.fitBounds(wide ? L.latLngBounds(planBounds) : all, {
+        padding: [36, 36],
+        maxZoom: 15,
+        animate: false,
+      });
     }
-    updateLegLabels(map, legLinesRef.current);
+    if (selectedLeg) {
+      const leg = routeLegs.find(
+        (l) => l.from_no === selectedLeg.from_no && l.to_no === selectedLeg.to_no,
+      );
+      const ends = stops.filter(
+        (p) => p.no === selectedLeg.from_no || p.no === selectedLeg.to_no,
+      );
+      const coords = leg
+        ? leg.geometry.coordinates.map(([lon, lat]) => L.latLng(lat, lon))
+        : ends.map((p) => L.latLng(p.lat, p.lon));
+      if (coords.length > 1)
+        map.fitBounds(L.latLngBounds(coords), {
+          padding: [36, 36],
+          maxZoom: 15,
+          animate: !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+        });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
   }, [key]);
 
   // 強調するピン。
   useEffect(() => {
+    for (const [no, marker] of terminalMarkersRef.current)
+      marker.setOpacity?.(
+        activeNo != null ||
+          (selectedLeg && selectedLeg.from_no !== no && selectedLeg.to_no !== no)
+          ? 0.55
+          : 1,
+      );
     for (const [marker, nos] of pinNosRef.current) {
       const active =
         activeNo !== null && activeNo !== undefined && nos.includes(activeNo);
-      marker.setIcon(pinIcon(nos, active, points.some(p => p.lunch && nos.includes(p.no))));
+      marker.setIcon(
+        pinIcon(
+          nos,
+          active,
+          points.some((p) => p.lunch && nos.includes(p.no)),
+        ),
+      );
       marker.setZIndexOffset(active ? 1000 : 0);
+      const endpoint =
+        selectedLeg &&
+        nos.some((no) => no === selectedLeg.from_no || no === selectedLeg.to_no);
+      marker.setOpacity?.(
+        (activeNo != null && !active) || (selectedLeg && !endpoint) ? 0.55 : 1,
+      );
     }
   }, [activeNo, key]);
 
   // カードを押したら、そのピンを中央へ。
   useEffect(() => {
-    if (!focus) return;
+    const hadFocus = previousFocus.current;
+    previousFocus.current = focus;
+    if (!focus) {
+      if (hadFocus && !selectedLeg && points.length > 0)
+        mapRef.current?.fitBounds(
+          L.latLngBounds(
+            [
+              ...points,
+              ...(origin ? [origin] : []),
+              ...(destination ? [destination] : []),
+            ].map((p) => L.latLng(p.lat, p.lon)),
+          ),
+          { padding: [36, 36], maxZoom: points.length === 1 ? 14 : 15, animate: false },
+        );
+      return;
+    }
     const map = mapRef.current;
     const marker = markersRef.current.get(focus.no);
     if (!map || !marker) return;
-    map.panTo(marker.getLatLng(), { animate: true });
-  }, [focus]);
+    const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (typeof map.flyTo === "function") map.flyTo(marker.getLatLng(), 15, { animate });
+    else map.setView(marker.getLatLng(), 15, { animate });
+  }, [focus, key]);
 
   return (
     <div

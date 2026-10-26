@@ -18,11 +18,12 @@ describe("行程だけのプラン", () => {
     expect(screen.queryByRole("link")).toBeNull();
     const card = screen.getAllByTestId("plan-slot-card")[2];
     expect(card).toHaveTextContent(plan.slots[2].title);
-    expect(card).toHaveTextContent(plan.slots[2].start);
+    expect(card.closest('[data-testid="timeline-row"]')).toHaveTextContent(plan.slots[2].start);
     expect(card).toHaveTextContent(plan.slots[2].reason!.clauses![0]);
     expect(within(card).getByTestId("plan-verdict")).toBeInTheDocument();
     expect(within(card).queryByTestId("plan-notice")).toBeNull();
     fireEvent.click(within(card).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
     const sheet = screen.getByRole("dialog", { name: plan.slots[2].title });
     expect(within(sheet).getAllByTestId("plan-notice").length).toBeGreaterThan(0);
     expect(within(sheet).getAllByRole("link").length).toBeGreaterThan(0);
@@ -92,9 +93,7 @@ describe("行程だけのプラン", () => {
       />,
     );
     expect(screen.queryByTestId("plan-notices-line")).toBeNull();
-    expect(screen.getByTestId("plan-slot-card")).toHaveTextContent(
-      `${lunch.start} 昼食・休憩`,
-    );
+    expect(screen.getByTestId("timeline-row")).toHaveTextContent(`${lunch.start}昼食・休憩`);
     expect(screen.queryByRole("button")).toBeNull();
   });
   it.each(["ja", "en"] as const)("%s: 雨の予報と読み取り専用の詳細", (lang) => {
@@ -109,6 +108,7 @@ describe("行程だけのプラン", () => {
     fireEvent.click(
       within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"),
     );
+    fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getAllByRole("link").length).toBeGreaterThan(0);
     expect(
@@ -138,6 +138,7 @@ it("要確認の判定は、詳細にも理由の1行を出す", () => {
   );
   const card = screen.getAllByTestId("plan-slot-card")[i];
   fireEvent.click(within(card).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
   expect(screen.getByTestId("plan-verdict-detail")).toHaveTextContent("当日の確認が必要です");
 });
 it("英語の要確認の理由はコロンを半角にする", () => {
@@ -150,6 +151,7 @@ it("英語の要確認の理由はコロンを半角にする", () => {
     </LangProvider>,
   );
   fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[i]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
   expect(screen.getByTestId("plan-verdict-detail")).toHaveTextContent(
     "Check: Needs checking on the day",
   );
@@ -173,6 +175,7 @@ describe("嗜好に結びついた理由", () => {
     expect(card).not.toHaveTextContent(clauses[1]);
     expect(within(card).queryByTestId("plan-reason-fits")).toBeNull();
     fireEvent.click(within(card).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
     const sheet = within(screen.getByRole("dialog"));
     expect(sheet.getByText(text)).toBeInTheDocument();
     expect(sheet.getByText(lang === "ja" ? "合っている条件" : "Matches")).toBeInTheDocument();
@@ -191,6 +194,7 @@ describe("嗜好に結びついた理由", () => {
     for (const card of screen.getAllByTestId("plan-slot-card").slice(0, 2)) {
       expect(card).toHaveTextContent(text);
       fireEvent.click(within(card).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
       const sheet = within(screen.getByRole("dialog"));
       expect(sheet.getByText(text)).toBeInTheDocument();
       expect(sheet.queryByTestId("plan-reason-fits")).toBeNull();
@@ -219,7 +223,7 @@ it("活動・移動・昼食の全行に開始時刻の列がある", () => {
   const rows = screen.getAllByTestId("plan-slot-card");
   expect(rows).toHaveLength(plan.slots.length);
   rows.forEach((row, i) => {
-    expect(row.querySelector(".slot-time")?.textContent).toBe(plan.slots[i].start);
+    expect(row.closest('[data-testid="timeline-row"]')?.querySelector("time")?.textContent).toBe(plan.slots[i].start);
     expect(row).toHaveTextContent(plan.slots[i].title);
     const no = row.querySelector(".slot-no");
     if (no) expect(no).toHaveAttribute("aria-hidden", "true");

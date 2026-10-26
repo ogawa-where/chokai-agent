@@ -257,8 +257,10 @@ describe("送信と応答", () => {
     act(() => d.handlers?.onToken?.("祓川ヒュッテは"));
     act(() => d.resolve());
     await screen.findByTestId("chat-message-assistant");
-    const tools = screen.getAllByTestId("tool-trace-entry").map((e) => e.getAttribute("data-tool"));
-    expect(tools).toEqual(["_read", "search_knowledge", "grep_knowledge", "_compose"]);
+    const text = screen.getByTestId("chat-thought-text");
+    expect(text).toHaveTextContent("ご要望を読みました");
+    expect(text).toHaveTextContent("原文で確かめました");
+    expect(text).toHaveTextContent("調べた内容をまとめました");
   });
 
   it("本文が一括で差し替わって token が来なくても、「まとめました」の行は残る", async () => {
@@ -277,8 +279,10 @@ describe("送信と応答", () => {
     act(() => d.handlers?.onAnswerReplace?.({ text: "言い直した本文です。", reasons: ["E4c"] }));
     act(() => d.resolve());
     await screen.findByTestId("chat-message-assistant");
-    const tools = screen.getAllByTestId("tool-trace-entry").map((e) => e.getAttribute("data-tool"));
-    expect(tools).toEqual(["_read", "search_knowledge", "grep_knowledge", "_compose", "_revise"]);
+    const text = screen.getByTestId("chat-thought-text");
+    expect(text).toHaveTextContent("原文で確かめました");
+    expect(text).toHaveTextContent("調べた内容をまとめました");
+    expect(text).toHaveTextContent("資料と突き合わせて言い直しました");
   });
 
   it("聞き返しの plan が tool_start より先に届き、tool_end だけが来ても「次に伺うことを決めました」の行になる", async () => {
@@ -301,10 +305,10 @@ describe("送信と応答", () => {
     act(() => d.handlers?.onToken?.("何時ごろ出発しますか？"));
     act(() => d.resolve());
     await screen.findByTestId("chat-message-assistant");
-    const row = screen.getAllByTestId("tool-trace-entry").find((e) => e.getAttribute("data-tool") === "plan_day")!;
+    const row = screen.getByTestId("chat-thought-text");
     expect(row).toHaveTextContent("次に伺うことを決めました");
     expect(row).not.toHaveTextContent("組めませんでした");
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("どう組んだか");
+    expect(screen.getByTestId("chat-thought")).toHaveTextContent("考えた内容");
   });
 
   it("途中で切れたターンでも「まとめています」の行を進行中のまま残さない", async () => {
@@ -322,10 +326,8 @@ describe("送信と応答", () => {
     await screen.findByTestId("chat-streaming");
     act(() => d.reject(new Error("切れました。")));
     await screen.findByText("切れました。");
-    const compose = screen
-      .getAllByTestId("tool-trace-entry")
-      .find((e) => e.getAttribute("data-tool") === "_compose");
-    expect(compose).toHaveAttribute("data-status", "done");
+    expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("調べた内容をまとめました");
+    expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
   });
 });
 
@@ -345,12 +347,9 @@ describe("ツール実行トレース (FR-1.4)", () => {
         queries: ["丸池様の水が青い理由"],
       }),
     );
-    const trace = await screen.findByTestId("chat-tool-trace");
+    const trace = await screen.findByTestId("chat-thinking-line");
     expect(trace).toHaveTextContent("鳥海の情報を探しています：丸池様の水が青い理由");
-    expect(screen.getAllByTestId("tool-trace-entry").find((entry) => entry.dataset.tool !== "_read")!).toHaveAttribute(
-      "data-status",
-      "running",
-    );
+    expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
 
     act(() =>
       d.handlers?.onToolEnd?.({
@@ -363,31 +362,26 @@ describe("ツール実行トレース (FR-1.4)", () => {
         elapsed_ms: 240,
       }),
     );
-    await waitFor(() =>
-      expect(screen.getAllByTestId("tool-trace-entry").find((entry) => entry.dataset.tool !== "_read")!).toHaveAttribute(
-        "data-status",
-        "done",
-      ),
-    );
-    expect(screen.getByTestId("tool-trace-result")).toHaveTextContent("見つかりました");
+    expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
+    expect(screen.queryByTestId("tool-trace-result")).toBeNull();
 
     // 本文が流れてもトレースは消えない（試行錯誤の可視化）。
     act(() => d.handlers?.onToken?.("水が青いのは"));
     await waitFor(() => expect(screen.getByTestId("chat-streaming")).toBeInTheDocument());
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent("調べた内容をまとめています");
+    expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("調べた内容をまとめています");
     act(() => d.handlers?.onToken?.("理由です"));
-    expect(document.querySelectorAll('[data-tool="_compose"]')).toHaveLength(1);
+    expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
 
     // 確定後は <details> で畳んで、そのターンの中に残す。
     act(() => d.resolve());
     await screen.findByTestId("chat-message-assistant");
-    const collapsed = screen.getByTestId("chat-tool-trace");
+    const collapsed = screen.getByTestId("chat-thought");
     expect(collapsed.tagName).toBe("DETAILS");
-    expect(collapsed).toHaveTextContent("どう調べたか");
-    expect(collapsed.querySelector('[data-tool="_compose"]')).toHaveAttribute("data-status", "done");
+    expect(collapsed).toHaveTextContent("考えた内容");
+    expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("調べた内容をまとめました");
   });
 
-  it("複数回のツール呼び出しは行として積み上がる（1行上書きにしない）", async () => {
+  it("複数回のツール呼び出しは最新の一行に置き換わる", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
 
@@ -421,11 +415,10 @@ describe("ツール実行トレース (FR-1.4)", () => {
       }),
     );
 
-    const entries = await screen.findAllByTestId("tool-trace-entry");
-    expect(entries).toHaveLength(3);
-    expect(entries[1]).toHaveTextContent("見つからなかったので、別の言葉で探し直します");
-    expect(entries[2]).toHaveTextContent("原文で確かめています：祓川ヒュッテ");
-    expect(entries[2]).toHaveAttribute("data-status", "running");
+    const entries = await screen.findAllByTestId("chat-thinking-line");
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toHaveTextContent("原文で確かめています：祓川ヒュッテ");
+    expect(screen.queryByText("見つからなかったので、別の言葉で探し直します")).toBeNull();
   });
 });
 
@@ -824,7 +817,7 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
               { id: 1, role: "user", content: "今度の日曜、子どもと", created_at: "2026-10-17T01:00:00Z", meta: {} },
               { id: 2, role: "assistant", content: "10月18日の日曜はどうでしょう。", created_at: "2026-10-17T01:00:05Z", meta: { plan: true } },
             ],
-            plan: okFixture as unknown as PlanPayload,
+            plan: { ...okFixture, suggestions: [{ kind: "area", label: "ほかの地域で", action: { kind: "chip", chip_id: "other_area" } }] } as PlanPayload,
             snapshot_id: 1,
           }),
         )}
@@ -833,7 +826,7 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
     await screen.findByTestId("chat-plan-block");
     fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
     await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
-    expect(postPlan).toHaveBeenCalledWith(12, { kind: "chip", chip_id: "other_area" });
+    expect(postPlan).toHaveBeenCalledWith(12, { kind: "chip", chip_id: "other_area" }, "ほかの地域で", "suggestion");
     // 「プランを更新できませんでした」の1行は出さない（ログイン画面へ戻すので）。
     expect(screen.queryByText(/プランを更新できませんでした/)).not.toBeInTheDocument();
   });
@@ -848,7 +841,7 @@ describe("invisible plan updates", () => {
     }) as MediaQueryList);
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     const d = deferredSend();
-    const restored = detail({ plan: okFixture as unknown as PlanPayload, snapshot_id: 1 });
+    const restored = detail({ plan: { ...okFixture, can_undo: true, suggestions: [{ kind: "area", label: "ほかの地域で", action: { kind: "chip", chip_id: "other_area" } }] } as PlanPayload, snapshot_id: 1 });
     restored.messages.push({ id: 4, role: "assistant", content: "その後の返答", created_at: "", meta: {} });
     const postPlan = vi.fn().mockResolvedValue({ ...okFixture, change_note: "日付を10月25日にしました" });
     render(<ChatScreen onSend={d.onSend} postPlan={postPlan} loadLatest={async () => restored} />);
@@ -864,7 +857,14 @@ describe("invisible plan updates", () => {
     expect(follows(block(), screen.getByText("その後の返答"))).toBe(true);
     expect(scroll).not.toHaveBeenCalled();
     // /plan の操作：見えない印が最下部に足され、プランも最下部へ。上へは戻さない
-    fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
+    expect(screen.queryByTestId("plan-suggestions")).toBeNull();
+    const conditions = screen.getByTestId("condition-chips");
+    const expand = conditions.querySelector<HTMLButtonElement>(".condition-summary");
+    if (expand) fireEvent.click(expand);
+    fireEvent.click(conditions.querySelector<HTMLButtonElement>('button[data-kind="date"]')!);
+    fireEvent.click(screen.getByRole("button", { name: "明日" }));
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
+    fireEvent.click(screen.getByTestId("conditions-rebuild"));
     await waitFor(() => expect(screen.getAllByTestId("chat-plan-anchor")).toHaveLength(2));
     one();
     expect(follows(screen.getByText("その後の返答"), block())).toBe(true);
@@ -897,7 +897,7 @@ describe("chat and plan serialization", () => {
     const postPlan = vi.fn(() => new Promise<PlanPayload>((resolve) => { resolvePlan = resolve; }));
     const onSend = vi.fn();
     render(<ChatScreen onSend={onSend} postPlan={postPlan} loadLatest={vi.fn().mockResolvedValue(
-      detail({ plan: okFixture as unknown as PlanPayload, snapshot_id: 1 }),
+      detail({ plan: { ...okFixture, suggestions: [{ kind: "area", label: "ほかの地域で", action: { kind: "chip", chip_id: "other_area" } }] } as PlanPayload, snapshot_id: 1 }),
     )} />);
     await screen.findByTestId("chat-plan-block");
     type("次の質問");
@@ -908,7 +908,7 @@ describe("chat and plan serialization", () => {
     fireEvent.click(screen.getByTestId("chat-send"));
     fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter" });
     expect(onSend).not.toHaveBeenCalled();
-    expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
+    expect(screen.getAllByTestId("chat-message-user")).toHaveLength(2);
     expect(screen.getByTestId("chat-input")).toHaveValue("次の質問");
     await act(async () => resolvePlan(okFixture as unknown as PlanPayload));
     expect(screen.getByTestId("chat-send")).toBeEnabled();
@@ -990,12 +990,12 @@ describe("plan decision event ordering", () => {
       end();
       if (order === "after-end") plan();
     });
-    expect(screen.getAllByTestId("tool-trace-decision")).toHaveLength(6);
-    expect(screen.getAllByTestId("tool-trace-entry").find((entry) => entry.dataset.tool !== "_read")!).toHaveAttribute("data-status", "done");
+    expect(screen.queryByTestId("tool-trace-decision")).toBeNull();
+    expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
     act(() => d.resolve());
-    await waitFor(() => expect(screen.getByTestId("chat-tool-trace").tagName).toBe("DETAILS"));
-    expect(screen.getAllByTestId("tool-trace-decision")).toHaveLength(6);
-    expect(screen.getByTestId("chat-tool-trace").querySelector("summary")).toHaveTextContent("どう組んだか");
+    await waitFor(() => expect(screen.getByTestId("chat-thought").tagName).toBe("DETAILS"));
+    expect(screen.queryByTestId("tool-trace-decision")).toBeNull();
+    expect(screen.getByTestId("chat-thought").querySelector("summary")).toHaveTextContent("考えた内容");
   });
 });
 
@@ -1015,7 +1015,7 @@ describe("plan decision compatibility", () => {
     });
     expect(screen.queryByTestId("tool-trace-decision")).not.toBeInTheDocument();
     act(() => d.resolve());
-    await waitFor(() => expect(screen.getByTestId("chat-tool-trace").tagName).toBe("DETAILS"));
+    await waitFor(() => expect(screen.getByTestId("chat-thought").tagName).toBe("DETAILS"));
     expect(screen.queryByTestId("tool-trace-decision")).not.toBeInTheDocument();
   });
 });
@@ -1201,7 +1201,7 @@ describe("質問モード", () => {
     try {
       render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ready()} />);
       const chip = await screen.findByTestId("ask-only-chip");
-      expect(chip).toHaveClass("plan-chip");
+      expect(chip).toHaveClass("chat-ask-link");
       const input = screen.getByTestId("chat-input");
       const placeholder = input.getAttribute("placeholder");
       const ariaLabel = input.getAttribute("aria-label");
@@ -1214,8 +1214,8 @@ describe("質問モード", () => {
       expect(screen.getByTestId("chat-state")).toHaveTextContent(lang === "ja" ? "次の発話はプランを変えません" : "Your next message won't change the plan");
       expect(input).toHaveAttribute("placeholder", lang === "ja" ? "このプランについて質問…" : "Ask about this plan…");
       expect(input).toHaveAttribute("aria-label", ariaLabel);
-      expect(screen.getByTestId("ask-only-cancel")).toHaveTextContent(lang === "ja" ? "やめる" : "Cancel");
-      fireEvent.click(screen.getByTestId("ask-only-cancel"));
+      expect(screen.getByTestId("ask-only-chip")).toHaveTextContent(lang === "ja" ? "やめる" : "Cancel");
+      fireEvent.click(screen.getByTestId("ask-only-chip"));
       expect(chip).toHaveAttribute("aria-pressed", "false");
       expect(input).toHaveAttribute("placeholder", placeholder);
       fireEvent.click(chip);
@@ -1291,7 +1291,7 @@ it("プランがあれば空状態の稜線を表示しない", async () => {
 });
 
 describe("思考中のブナ", () => {
-  it.each(["ja", "en"] as const)("%s: 読み取り・検索・プラン作成の行を積んで畳む", async (lang) => {
+  it.each(["ja", "en"] as const)("%s: 読み取り・検索・プラン作成の一行を置き換えて散文に畳む", async (lang) => {
     setCurrentLang(lang);
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
@@ -1303,31 +1303,29 @@ describe("思考中のブナ", () => {
     expect(screen.getByTestId("chat-thinking")).toContainElement(screen.getByTestId("beech-thinking"));
     act(() => d.handlers?.onToolStart?.({ id: "s", tool: "search_knowledge", label: "", queries: ["丸池様"] }));
     expect(status).toHaveTextContent(lang === "ja" ? "鳥海の情報を探しています：丸池様" : "Looking through Chōkai's information");
-    const read = status!.querySelector('[data-tool="_read"]');
-    expect(read).toHaveTextContent("✓");
-    expect(read).toHaveAttribute("data-status", "done");
-    expect(status!.querySelectorAll('[data-testid="tool-trace-entry"]')).toHaveLength(2);
+    expect(status!.querySelectorAll('[data-testid="chat-thinking-line"]')).toHaveLength(1);
+    expect(status).not.toHaveTextContent("✓");
     act(() => d.handlers?.onToolStart?.({ id: "p", tool: "plan_day", label: "" }));
-    expect(status!.querySelectorAll('[data-testid="tool-trace-entry"]')).toHaveLength(3);
+    expect(status!.querySelectorAll('[data-testid="chat-thinking-line"]')).toHaveLength(1);
+    expect(status).toHaveTextContent(lang === "ja" ? "プランを組み立てています" : "Putting your plan together");
     await act(async () => { d.handlers?.onDone?.(DONE); d.resolve(); });
-    const trace = screen.getByTestId("chat-message-assistant").parentElement!.querySelector('[data-testid="chat-tool-trace"]');
+    const trace = screen.getByTestId("chat-message-assistant").parentElement!.querySelector('[data-testid="chat-thought"]');
     expect(trace?.tagName).toBe("DETAILS");
     expect(trace).not.toHaveAttribute("open");
     expect(trace).toHaveTextContent(lang === "ja" ? "ご要望を読みました" : "Read your request");
-    expect(trace!.querySelectorAll('[data-testid="tool-trace-entry"]')).toHaveLength(4);
+    expect(trace!.querySelectorAll("p")).toHaveLength(1);
+    expect(trace).not.toHaveTextContent("✓");
   });
   it("ツールなしでも最初の本文で読み取りを完了する", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("相談");
     fireEvent.click(screen.getByTestId("chat-send"));
-    const read = screen.getByTestId("tool-trace-entry");
-    expect(read).toHaveAttribute("data-tool", "_read");
-    expect(read).toHaveAttribute("data-status", "running");
+    expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("ご要望を読んでいます");
     act(() => d.handlers?.onToken?.("こんにちは。"));
-    expect(screen.getByTestId("chat-tool-trace").querySelector('[data-tool="_read"]')).toHaveTextContent("✓ご要望を読みました");
+    expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
     await act(async () => { d.handlers?.onDone?.(DONE); d.resolve(); });
-    expect(screen.getByTestId("chat-tool-trace")).not.toHaveAttribute("open");
+    expect(await screen.findByTestId("chat-thought")).not.toHaveAttribute("open");
   });
   it("ツール状態から本文のバブルへ切り替える", async () => {
     const d = deferredSend();
@@ -1342,7 +1340,7 @@ describe("思考中のブナ", () => {
       expect(screen.getByTestId("chat-thinking").querySelector('[role="status"]')).toHaveAttribute("aria-live", "polite");
     }
     act(() => d.handlers?.onToken?.("湧水池です。"));
-    expect(screen.queryByTestId("chat-thinking")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
     expect(screen.getByTestId("chat-streaming")).toBeInTheDocument();
     await act(async () => { d.handlers?.onDone?.(DONE); d.resolve(); });
     await screen.findByTestId("chat-message-assistant");
@@ -1446,6 +1444,6 @@ it("保存された ok プランの直しの案も既存の QuestionCard の経�
   const card = await screen.findByTestId("chat-question");
   expect(card.querySelectorAll("button")).toHaveLength(2);
   expect(card.querySelector(".bubble-assistant")).toBeNull();
-  expect(screen.getByTestId("plan-chips").querySelectorAll(".plan-correction-link")).toHaveLength(0);
+  expect(screen.queryByTestId("plan-suggestions")).toBeNull();
   expect(screen.getByTestId("ask-only-chip")).toBeVisible();
 });

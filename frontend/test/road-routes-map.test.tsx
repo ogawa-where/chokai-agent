@@ -216,9 +216,7 @@ it.each(["ja", "en"] as const)("%s：徒歩ラベルと長距離の注記は1行
   );
   await waitFor(() => expect(routeLines()).toHaveLength(1));
   expect(posts[0]).toMatchObject({ origin: null, profile: "foot", trigger: "auto" });
-  expect(routeLines()[0].tooltip).toBe(
-    lang === "ja" ? "徒歩 約11分" : "approx. 11 min on foot",
-  );
+  expect(routeLines()[0].tooltip).toBeUndefined();
   expect(
     screen.getAllByText(
       lang === "ja"
@@ -276,9 +274,7 @@ it.each(["ja", "en"] as const)("%s：車の既存ラベルを保つ", async (lan
     />,
   );
   await waitFor(() => expect(routeLines()).toHaveLength(1));
-  expect(routeLines()[0].tooltip).toBe(
-    lang === "ja" ? "車 約11分" : "approx. 11 min by car",
-  );
+  expect(routeLines()[0].tooltip).toBeUndefined();
   expect(
     screen.getByRole("button", { name: lang === "ja" ? "車" : "Car" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -321,7 +317,7 @@ it.each([8, 12])("出発点を含む縮尺が %i のときの範囲合わせ", a
   const pins = points.map(({ lat, lon }) => ({ lat, lng: lon }));
   const route = interSlotLeg.geometry.coordinates.map(([lng, lat]) => ({ lat, lng }));
   render(<PlanMap points={points} origin={LEGS.origin} legs={[LEGS.legs[0], interSlotLeg]} />);
-  const options = { padding: [36, 36], maxZoom: 15 };
+  const options = { padding: [36, 36], maxZoom: 15, animate: false };
   const all = [
     ...pins,
     ...LEGS.legs[0].geometry.coordinates.map(([lng, lat]) => ({ lat, lng })),
@@ -384,4 +380,28 @@ it("破棄後に背景が返ってきても地図に残さない", async () => {
   resolve({ layer: {}, remove });
   await waitFor(() => expect(remove).toHaveBeenCalledOnce());
   basemap.webglAvailable.mockReturnValue(false);
+});
+
+it("選択した区間だけ札と濃い線を出し、解除で札を消す", () => {
+  const points = [{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }, { no: 2, lat: 39.2, lon: 140.1, title: "森", label: "森" }];
+  const selected = { from_no: 0, to_no: 1, from: "出発", to: "滝", minutes: 42, label: "車で約42分" };
+  const legs = [{ ...LEGS.legs[0], from_no: 0, to_no: 1, duration_s: 2400, distance_m: 31000 }, { ...LEGS.legs[1], from_no: 1, to_no: 2 }];
+  const { rerender } = render(<PlanMap points={points} origin={{ lat: 39, lon: 140 }} legs={legs} selectedLeg={selected} />);
+  expect(leaflet.drawn.lines.filter(l => l.tooltip)).toHaveLength(1);
+  expect(leaflet.drawn.lines[0].tooltip).toBe("車 約40分・31km");
+  expect(leaflet.drawn.lines[1].opts).toMatchObject({ opacity: .25 });
+  rerender(<PlanMap points={points} origin={{ lat: 39, lon: 140 }} legs={legs} />);
+  expect(leaflet.drawn.lines.every(l => !l.tooltip)).toBe(true);
+});
+it("帰着の経路が無いときは到着地へ点線と目安を出す", () => {
+  render(<PlanMap points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]} destination={{ lat: 39.2, lon: 140.1 }} selectedLeg={{ from_no: 1, to_no: 100, from: "滝", to: "到着地", minutes: 42, label: "車で約42分" }} />);
+  expect(leaflet.drawn.lines).toHaveLength(1);
+  expect(leaflet.drawn.lines[0].opts).toMatchObject({ dashArray: "6 6", opacity: .85, weight: 5 });
+  expect(leaflet.drawn.lines[0].tooltip).toBe("車で約42分（目安）");
+});
+it("動きを減らす設定では縮尺15への移動をアニメーションしない", () => {
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
+  render(<PlanMap points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]} focus={{ no: 1, seq: 1 }} activeNo={1} />);
+  expect(leaflet.map.setView).toHaveBeenLastCalledWith(expect.anything(), 15, { animate: false });
+  vi.unstubAllGlobals();
 });
