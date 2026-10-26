@@ -26,6 +26,18 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  // 計画40 会話
+  "thought.title": { ja: "考えた内容", en: "Thoughts" },
+  "thought.elapsed": { ja: "{n}秒考えました", en: "Thought for {n}s" },
+  "chat.suggestions": { ja: "次に送る言葉の候補", en: "Suggested replies" },
+  // 計画40 行程
+  "timeline.evening": { ja: "夕方", en: "Evening" },
+  "timeline.departure": { ja: "出発", en: "Departure" },
+  "timeline.return": { ja: "帰着", en: "Return" },
+  "timeline.details": { ja: "詳しく見る", en: "View details" },
+  "timeline.travel": { ja: "移動 約{n}分", en: "Travel about {n} min" },
+  "timeline.estimate": { ja: "{label}（目安）", en: "{label} (estimate)" },
+  "timeline.leg_aria": { ja: "{from}から{to}まで、{travel}。地図に経路を出す", en: "From {from} to {to}, {travel}. Show route on map" },
   "values.limit_two": { ja: "2つまで選べます", en: "You can choose up to two" },
   "values.limit": { ja: "{n}つまで選べます", en: "You can choose up to {n}" },
   "values.done": { ja: "決定", en: "Done" },

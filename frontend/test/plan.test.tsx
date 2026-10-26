@@ -106,7 +106,7 @@ const leaflet = vi.hoisted(() => {
 vi.mock("leaflet", () => ({ ...leaflet.api, default: leaflet.api }));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
-const OK = okFixture as unknown as PlanPayload;
+const OK = { ...okFixture, suggestions: [{ kind: "area", label: "ほかの地域で", action: { kind: "chip", chip_id: "other_area" } }] } as PlanPayload;
 const REMOVED = removedFixture as unknown as PlanPayload;
 const NEED_DATE = needDateFixture as unknown as PlanPayload;
 const TOZAN = tozanFixture as unknown as PlanPayload;
@@ -314,6 +314,7 @@ describe("PlanPanel（パソコン）", () => {
     ).toEqual(["3", "4"]);
     // 設計書 2026-10-20 計画11：公式・地図リンクは詳細へ移る。
     fireEvent.click(within(cards[0]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     expect(within(screen.getByRole("dialog")).getByRole("link", { name: /Google マップで開く/ }))
       .toHaveAttribute("href", OK.slots[0].maps_url!);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "閉じる" }));
@@ -341,6 +342,7 @@ describe("PlanPanel（パソコン）", () => {
   it("注意は3段階の色分けで、理由は開いて読む。たたまれた確認は件数で出す", () => {
     render(<PlanPanel controls={controls(TOZAN)} onClose={vi.fn()} />);
     fireEvent.click(within(screen.getByTestId("plan-slot-card")).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     const card = screen.getByRole("dialog");
     const caution = within(card)
       .getAllByTestId("plan-notice")
@@ -371,6 +373,7 @@ describe("PlanPanel（パソコン）", () => {
     };
     render(<PlanPanel controls={controls(pinned, { onAction })} onClose={vi.fn()} />);
     fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     for (const button of screen.getAllByRole("button", { name: /を固定する$|を外す$/ })) {
       expect(button.querySelector("svg")).toBeNull();
     }
@@ -385,6 +388,7 @@ describe("PlanPanel（パソコン）", () => {
       activity_id: "ACT-0905",
     });
     fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     const unpin = screen.getByRole("button", {
       name: "「丸池様・牛渡川 周辺散策」の固定を外す",
     });
@@ -402,7 +406,8 @@ describe("PlanPanel（パソコン）", () => {
     expect(scroll.mock.instances.at(-1)).toBe(cards[1]);
     expect(cards[1]).toHaveClass("is-active");
     fireEvent.click(within(cards[0]).getByRole("button"));
-    expect(leaflet.map.panTo).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
+    expect(leaflet.map.setView).toHaveBeenCalled();
     scroll.mockRestore();
   });
 });
@@ -413,20 +418,20 @@ describe("会話の画面とプラン", () => {
     await startPlan(OK);
     expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
     // 設計書 2026-10-20 計画11：直し方は会話に一度だけ。
-    expect(screen.getAllByTestId("plan-chips")).toHaveLength(1);
+    expect(screen.getAllByTestId("plan-suggestions")).toHaveLength(1);
     expect(within(screen.getByTestId("plan-panel")).queryByTestId("plan-chips")).toBeNull();
     fireEvent.click(screen.getByTestId("plan-close"));
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     // 閉じたら会話の下に出す
     expect(
-      within(screen.getByTestId("chat-plan-block")).getByTestId("plan-chips"),
+      within(screen.getByTestId("chat-plan-block")).getByTestId("plan-suggestions"),
     ).toBeInTheDocument();
     for (const button of screen.getAllByRole("button", { name: /^プランを(?:開く|表示)$/ })) {
       expect(button.querySelector("svg")).toBeNull();
     }
     fireEvent.click(screen.getByTestId("plan-reopen"));
     expect(screen.getByTestId("plan-panel")).toBeInTheDocument();
-    expect(screen.getAllByTestId("plan-chips")).toHaveLength(1);
+    expect(screen.getAllByTestId("plan-suggestions")).toHaveLength(1);
   });
 
   it("次の /chat には今回の発話だけを送る（plan_state は添えない）", async () => {
@@ -447,6 +452,7 @@ describe("会話の画面とプラン", () => {
     const { onSend } = await startPlan(OK, postPlanMock);
     const panel = screen.getByTestId("plan-panel");
     fireEvent.click(within(within(panel).getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     fireEvent.click(
       screen.getByRole("button", {
         name: "「サケの遡上・採捕見学（月光川水系）」を外す",
@@ -494,6 +500,7 @@ describe("会話の画面とプラン", () => {
     // 最初のプラン（can_undo が無い・false）は戻せない。
     expect(screen.queryByTestId("plan-undo")).toBeNull();
     fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     fireEvent.click(
       screen.getAllByRole("button", {
         name: /を外す$/,
@@ -522,6 +529,7 @@ describe("会話の画面とプラン", () => {
     fireEvent.click(screen.getByTestId("chat-send"));
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
     fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     fireEvent.click(
       screen.getAllByRole("button", { name: /を外す$/ })[0],
     );
@@ -538,14 +546,14 @@ describe("会話の画面とプラン", () => {
       .fn()
       .mockResolvedValue({ ...OK, change_note: "体力の目安を「らく」にしました" });
     const { onSend } = await startPlan(OK, postPlanMock);
-    const panelChips = screen.getByTestId("plan-chips");
+    const panelChips = screen.getByTestId("plan-suggestions");
     fireEvent.click(within(panelChips).getByRole("button", { name: "ほかの地域で" }));
     expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, {
       kind: "chip",
       chip_id: "other_area",
-    });
+    }, "ほかの地域で", "suggestion");
     expect(onSend).toHaveBeenCalledTimes(1);
-    await screen.findByTestId("chat-plan-anchor");
+    expect(screen.getAllByTestId("chat-message-user").at(-1)).toHaveTextContent("ほかの地域で");
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
   });
 
@@ -721,26 +729,16 @@ describe("会話の画面とプラン", () => {
     expect(overlay.parentElement).toHaveClass("bg-black/30");
     expect(screen.getByTestId("plan-overlay-back")).toHaveTextContent("会話に戻る");
     expect(screen.getByTestId("plan-overlay-back")).toHaveFocus();
-    const tabs = within(overlay).getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["行程", "地図"]);
-    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(within(overlay).queryByRole("tab")).toBeNull();
     expect(within(overlay).getAllByTestId("plan-slot-card")).toHaveLength(4);
-    fireEvent.click(tabs[1]);
     expect(await within(overlay).findByTestId("plan-map")).toBeInTheDocument();
-    expect(within(overlay).queryByTestId("plan-map-caption")).toBeNull();
-    const mapList = within(overlay).getByRole("list");
-    expect(mapList).not.toHaveTextContent(/[①-⑨]/);
-    expect([...mapList.querySelectorAll(".summary-no")].map(n => n.textContent)).toEqual(["1", "2", "3", "4"]);
-    // ピンを押すと行程タブのカードへ
     act(() => leaflet.handlers.get(2)!());
-    expect(within(overlay).getAllByRole("tab")[0]).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(within(overlay).getAllByTestId("plan-slot-card")[1]).toHaveClass("is-active");
     // 設計書 2026-10-20 計画11：詳細を閉じても行程は開いたまま、カードへフォーカスを戻す。
     const activity = within(within(overlay).getAllByTestId("plan-slot-card")[0]).getByRole("button");
     activity.focus();
     fireEvent.click(activity);
+    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     const detail = screen.getByRole("dialog", { name: OK.slots[0].title });
     fireEvent.keyDown(detail, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: OK.slots[0].title })).toBeNull();
@@ -791,7 +789,7 @@ describe("会話の復元とプラン", () => {
       OK.slots[0].title,
     );
     fireEvent.click(screen.getByRole("button", { name: "ほかの地域で" }));
-    expect(postPlanMock).toHaveBeenCalledWith(31, { kind: "chip", chip_id: "other_area" });
+    expect(postPlanMock).toHaveBeenCalledWith(31, { kind: "chip", chip_id: "other_area" }, "ほかの地域で", "suggestion");
   });
 });
 

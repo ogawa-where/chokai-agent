@@ -11,6 +11,8 @@ import {
   type PlanAction,
   type PlanPayload,
 } from "../lib/plan";
+import { logEvent } from "../lib/events";
+import { timelineLegs, type TimelineLeg } from "../lib/timeline";
 import { ActivitySheet } from "./ActivitySheet";
 import { PlanTheme } from "./PlanTheme";
 import { NoticesSheet } from "./NoticesSheet";
@@ -25,6 +27,9 @@ export function PlanItinerary({
   registerCard,
   onFocusCard,
   showHeading = true,
+  onFocusLeg,
+  selectedLeg,
+  conversationId,
 }: {
   plan: PlanPayload;
   onAction: (action: PlanAction) => void;
@@ -33,11 +38,56 @@ export function PlanItinerary({
   showHeading?: boolean;
   activeNo?: number | null;
   registerCard?: (no: number, el: HTMLElement | null) => void;
-  onFocusCard?: (no: number) => void;
+  onFocusCard?: (no: number | null) => void;
+  selectedLeg?: TimelineLeg | null;
+  onFocusLeg?: (leg: TimelineLeg) => void;
+  conversationId?: number | null;
 }) {
   const { t, lang } = useLang();
   useImageManifest();
   const [selected, setSelected] = useState<string | null>(null);
+  const [localNo, setLocalNo] = useState<number | null>(null);
+  const openNo = activeNo === undefined ? localNo : activeNo;
+  const legs = timelineLegs(plan);
+  const periods = groupSlots(plan.slots).flatMap((group) => {
+    const daytime = group.items.filter((slot) => Number(slot.start.split(":")[0]) < 16);
+    const evening = group.items.filter((slot) => Number(slot.start.split(":")[0]) >= 16);
+    return [
+      ...(daytime.length ? [{ ...group, items: daytime }] : []),
+      ...(evening.length
+        ? [{ ...group, heading: t("timeline.evening"), items: evening }]
+        : []),
+    ];
+  });
+  const legButton = (leg: TimelineLeg | undefined) =>
+    leg && (
+      <button
+        type="button"
+        className="timeline-leg"
+        style={{ minHeight: 44 }}
+        aria-pressed={
+          selectedLeg?.from_no === leg.from_no && selectedLeg?.to_no === leg.to_no
+        }
+        data-testid="timeline-leg"
+        data-from={leg.from_no}
+        data-to={leg.to_no}
+        aria-label={t("timeline.leg_aria", {
+          from: leg.from,
+          to: leg.to,
+          travel: leg.label,
+        })}
+        onClick={() => {
+          onFocusLeg?.(leg);
+          logEvent(conversationId, {
+            kind: "leg",
+            from_no: leg.from_no,
+            to_no: leg.to_no,
+          });
+        }}
+      >
+        {leg.label}
+      </button>
+    );
   const [noticesOpen, setNoticesOpen] = useState(false);
   const slot =
     selected === null ? undefined : plan.slots.find((s) => s.activity_id === selected);
@@ -75,127 +125,226 @@ export function PlanItinerary({
               : `Day notices: ${plan.day_checks.length} · Excluded activities: ${plan.excluded.length}`}
           </button>
         )}
-
       </div>
       <section
         aria-label={t("plan.itinerary")}
         data-testid="plan-slots"
         className="itinerary-timeline flex flex-col"
       >
-        {plan.departure && <p className="itinerary-row text-sm text-muted-foreground py-2">{t("plan.departure", { time: plan.departure.time, label: plan.departure.label })}</p>}
-        {groupSlots(plan.slots).map((g) => (
-          <div key={`${g.slot}-${g.items[0].start}`}>
-            <h3 className="slot-heading">{g.heading}</h3>
-            <div className="flex flex-col">
-              {g.items.map((s) => {
-                const levels = [...s.notices, ...s.access_notes].map((n) => n.level);
-                const level = levels.includes("stop")
-                  ? "stop"
-                  : levels.includes("caution")
-                    ? "caution"
-                    : // 判定だけの「確認」（当日の確認が必要です、の一般論）は印にしない。全カードに付いて印にならないため
-                      // （研究者の判断 2026-10-20）。詳細には「要確認」の1行を残す。
-                      levels.length || s.tozan?.required
-                      ? "check"
-                      : null;
-                const image = s.kind === "activity" ? activityImage(s.activity_id) : null;
-                const activity = s.kind === "activity" && !!s.activity_id;
-                return (
-                  <Fragment key={`${s.start}-${s.kind}-${s.no}`}>
-                  {!!s.travel_minutes && s.travel_minutes > 0 && <p className="text-sm text-muted-foreground py-2">{t("plan.travel", { n: s.travel_minutes })}</p>}
-                  <article
-                    ref={(el) => registerCard?.(s.no, el)}
-                    className={`itinerary-row ${activity || s.kind === "lunch" ? "slot-card" : "text-muted-foreground text-sm"} ${activeNo === s.no ? "is-active" : ""}`}
-                    data-testid="plan-slot-card"
-                    data-no={s.no}
-                    data-slot={s.slot}
-                  >
-                    {activity ? (
-                      <button
-                        type="button"
-                        className="slot-layout w-full text-left"
-                        aria-haspopup="dialog"
-                        onClick={() => {
-                          setSelected(s.activity_id!);
-                          onFocusCard?.(s.no);
-                        }}
+        <div data-testid="plan-timeline">
+          {plan.departure && (
+            <div
+              className="timeline-row timeline-terminal"
+              data-testid="timeline-row"
+              data-kind="departure"
+              data-no={0}
+            >
+              <time>{plan.departure.time}</time>
+              <span>
+                {t("timeline.departure")}　{plan.departure.label}
+              </span>
+            </div>
+          )}
+          {periods.map((g) => (
+            <div key={`${g.slot}-${g.items[0].start}`}>
+              <h3 className="slot-heading timeline-heading">{g.heading}</h3>
+              <div className="flex flex-col">
+                {g.items.map((s) => {
+                  const levels = [...s.notices, ...s.access_notes].map((n) => n.level);
+                  const level = levels.includes("stop")
+                    ? "stop"
+                    : levels.includes("caution")
+                      ? "caution"
+                      : // 判定だけの「確認」（当日の確認が必要です、の一般論）は印にしない。全カードに付いて印にならないため
+                        // （研究者の判断 2026-10-20）。詳細には「要確認」の1行を残す。
+                        levels.length || s.tozan?.required
+                        ? "check"
+                        : null;
+                  const image =
+                    s.kind === "activity" ? activityImage(s.activity_id) : null;
+                  const activity = s.kind === "activity" && !!s.activity_id;
+                  return (
+                    <Fragment key={`${s.start}-${s.kind}-${s.no}`}>
+                      {legButton(legs.find((l) => l.to_no === s.no))}
+                      <div
+                        className="timeline-row"
+                        data-testid="timeline-row"
+                        data-kind={
+                          s.kind === "activity"
+                            ? "activity"
+                            : s.kind === "lunch"
+                              ? "lunch"
+                              : "free"
+                        }
+                        data-no={s.no}
                       >
-                        <span className="slot-clock">
-                          <span className="slot-time">{s.start}</span>
-                          <span className="slot-no" aria-hidden>{s.no}</span>
-                        </span>
-                        <span className="slot-content">
-                          {/* サムネイルは右端（番号と本文の位置を画像の無いカードと揃える。実機 2026-10-21） */}
-                          {image && (
-                            <img
-                              src={image.url}
-                              alt={image.alt}
-                              width={64}
-                              height={48}
-                              loading="lazy"
-                              className="float-right ml-2 rounded-[12px] object-cover"
-                            />
+                        <time>{s.start}</time>
+                        <div className="timeline-card-wrap">
+                          {(activity || s.kind === "lunch") && (
+                            <span className="timeline-dot" aria-hidden>
+                              {s.no}
+                            </span>
                           )}
-                          <span className="block overflow-hidden">
-                            <span className="flex items-start gap-2">
-                              <span className="slot-title flex-1">{s.title}</span>
-                              {level && (
-                                <span
-                                  className={`level-tag level-${level}`}
-                                  data-testid="plan-verdict"
-                                >
-                                  {levelLabel(level)}
-                                </span>
-                              )}
-                            </span>
-                            {s.experience && <span className="slot-experience block text-sm text-muted-foreground" data-testid="slot-experience">{s.experience}</span>}
-                            <span className="itinerary-range block text-sm text-muted-foreground">
-                              {t("plan.range", { a: s.start, b: s.end })}
-                            </span>
-                            {s.reason && (
-                              <span className="itinerary-reason block text-sm text-body line-clamp-2">
-                                {s.reason.clauses?.[0] ?? s.reason.text}
-                              </span>
-                            )}
-                            {s.free_note && (
-                              <span
-                                className="block free-note"
-                                data-testid="plan-free-note"
+                          <article
+                            ref={(el) => registerCard?.(s.no, el)}
+                            className={`itinerary-row ${activity || s.kind === "lunch" ? "slot-card" : "text-muted-foreground text-sm"} ${openNo === s.no ? "is-active" : ""}`}
+                            data-testid="plan-slot-card"
+                            data-no={s.no}
+                            data-slot={s.slot}
+                          >
+                            {activity ? (
+                              <button
+                                type="button"
+                                className="slot-layout w-full text-left"
+                                aria-expanded={openNo === s.no}
+                                onClick={() => {
+                                  const next = openNo === s.no ? null : s.no;
+                                  setLocalNo(next);
+                                  onFocusCard?.(next);
+                                  logEvent(conversationId, {
+                                    kind: "activity",
+                                    no: s.no,
+                                  });
+                                }}
                               >
-                                {s.free_note}
-                              </span>
+                                <span className="slot-content">
+                                  {/* サムネイルは右端（番号と本文の位置を画像の無いカードと揃える。実機 2026-10-21） */}
+                                  {image && (
+                                    <img
+                                      src={image.url}
+                                      alt={image.alt}
+                                      width={64}
+                                      height={48}
+                                      loading="lazy"
+                                      className="float-right ml-2 rounded-[12px] object-cover"
+                                    />
+                                  )}
+                                  <span className="block overflow-hidden">
+                                    <span className="flex items-start gap-2">
+                                      <span className="slot-title flex-1">{s.title}</span>
+                                      {level && (
+                                        <span
+                                          className={`level-tag level-${level}`}
+                                          data-testid="plan-verdict"
+                                        >
+                                          {levelLabel(level)}
+                                        </span>
+                                      )}
+                                    </span>
+                                    {s.experience && (
+                                      <span
+                                        className="slot-experience block text-sm text-muted-foreground"
+                                        data-testid="slot-experience"
+                                      >
+                                        {s.experience}
+                                      </span>
+                                    )}
+                                    <span className="itinerary-range block text-sm text-muted-foreground">
+                                      {t("plan.range", { a: s.start, b: s.end })}
+                                    </span>
+                                    {s.reason && (
+                                      <span className="itinerary-reason block text-sm text-body line-clamp-2">
+                                        {s.reason.clauses?.[0] ?? s.reason.text}
+                                      </span>
+                                    )}
+                                    {s.free_note && (
+                                      <span
+                                        className="block free-note"
+                                        data-testid="plan-free-note"
+                                      >
+                                        {s.free_note}
+                                      </span>
+                                    )}
+                                  </span>
+                                </span>
+                              </button>
+                            ) : (
+                              <div className="slot-layout">
+                                <div className="slot-content">
+                                  <p
+                                    className={
+                                      s.kind === "free" ? "free-note" : "slot-title"
+                                    }
+                                  >
+                                    {s.kind === "free" && s.free_minutes
+                                      ? t("plan.free_duration", {
+                                          title: s.title,
+                                          duration: freeDuration(s.free_minutes),
+                                        })
+                                      : s.title}
+                                  </p>
+                                  <LunchDetails
+                                    slot={s}
+                                    busy={busy || readOnly}
+                                    onAction={onAction}
+                                  />
+                                </div>
+                              </div>
                             )}
-                          </span>
-                        </span>
-                      </button>
-                    ) : (
-                      <div className="slot-layout">
-                        <span className="slot-clock"><span className="slot-time">{s.start}</span>{s.kind === "lunch" && <span className="slot-no">{t("plan.lunch_pin")}</span>}</span>{" "}
-                        <div className="slot-content">
-                          <p className={s.kind === "free" ? "free-note" : "slot-title"}>{s.kind === "free" && s.free_minutes ? t("plan.free_duration", { title: s.title, duration: freeDuration(s.free_minutes) }) : s.title}</p>
-                          <LunchDetails slot={s} busy={busy || readOnly} onAction={onAction} />
+                            {activity && openNo === s.no && (
+                              <div className="timeline-details">
+                                <p>{s.reason?.text}</p>
+                                {s.duration_label && <p>{s.duration_label}</p>}
+                                <p>{t("plan.range", { a: s.start, b: s.end })}</p>
+                                {[...s.notices, ...s.access_notes].map((n, i) => (
+                                  <p key={i}>
+                                    {n.what} {n.do}
+                                  </p>
+                                ))}
+                                <button
+                                  type="button"
+                                  className="plan-action"
+                                  onClick={() => setSelected(s.activity_id!)}
+                                >
+                                  {t("timeline.details")}
+                                </button>
+                              </div>
+                            )}
+                          </article>
                         </div>
                       </div>
-                    )}
-                  </article>
-                  </Fragment>
-                );
-              })}
+                    </Fragment>
+                  );
+                })}
+              </div>
             </div>
+          ))}
+          {plan.slots.length === 0 && (
+            <p className="text-muted-foreground text-sm">{t("plan.nothing")}</p>
+          )}
+          {legButton(legs.find((l) => l.to_no === 100))}
+          {plan.return_leg && (
+            <div
+              className="timeline-row timeline-terminal"
+              data-testid="timeline-row"
+              data-kind="return"
+              data-no={100}
+            >
+              <time>{plan.return_leg.time}</time>
+              <span>
+                {t("timeline.return")}　{plan.return_leg.label}
+              </span>
+            </div>
+          )}
+        </div>
+        {plan.addon_offer && (
+          <div className="py-2 text-sm" data-testid="addon-offer">
+            <p>{plan.addon_offer.sentence}</p>
+            {!readOnly && (
+              <button
+                type="button"
+                className="min-h-[44px] rounded-full border px-4 mt-2"
+                disabled={busy}
+                onClick={() => onAction(plan.addon_offer!.action)}
+              >
+                {lang === "ja" ? "寄る" : "Add it"}
+              </button>
+            )}
           </div>
-        ))}
-        {plan.slots.length === 0 && (
-          <p className="text-muted-foreground text-sm">{t("plan.nothing")}</p>
         )}
-        {plan.return_leg && <p className="itinerary-row text-sm text-muted-foreground py-2">{t("plan.return", { time: plan.return_leg.time, label: plan.return_leg.label, n: plan.return_leg.travel_minutes })}</p>}
-        {plan.addon_offer && <div className="py-2 text-sm" data-testid="addon-offer">
-          <p>{plan.addon_offer.sentence}</p>
-          {!readOnly && <button type="button" className="min-h-[44px] rounded-full border px-4 mt-2" disabled={busy}
-            onClick={() => onAction(plan.addon_offer!.action)}>{lang === "ja" ? "寄る" : "Add it"}</button>}
-        </div>}
       </section>
       <PlanNotes notes={plan.notes} />
-      {plan.travel_note && <p className="text-sm text-muted-foreground" data-testid="plan-travel-note">{plan.travel_note}</p>}
+
       {slot && (
         <ActivitySheet
           key={slot.activity_id}
@@ -229,42 +378,112 @@ function PlanNotes({ notes }: { notes: string[] }) {
 
 export function NoPlanDetails({ plan }: { plan: PlanPayload }) {
   const { t } = useLang();
-  return <div data-testid="no-plan-details">
-    {plan.notes.map((note, i) => <p key={i} className="text-body">{note}</p>)}
-    {plan.excluded.length > 0 && <section aria-label={t("plan.excluded_heading")}>
-      <h3 className="slot-heading">{t("plan.excluded_heading")}</h3>
-      <ul>{plan.excluded.map(item => <li key={item.activity_id}><p>{item.title}</p><p className="text-sm text-muted-foreground">{item.reason.text}</p></li>)}</ul>
-    </section>}
-  </div>;
+  return (
+    <div data-testid="no-plan-details">
+      {plan.notes.map((note, i) => (
+        <p key={i} className="text-body">
+          {note}
+        </p>
+      ))}
+      {plan.excluded.length > 0 && (
+        <section aria-label={t("plan.excluded_heading")}>
+          <h3 className="slot-heading">{t("plan.excluded_heading")}</h3>
+          <ul>
+            {plan.excluded.map((item) => (
+              <li key={item.activity_id}>
+                <p>{item.title}</p>
+                <p className="text-sm text-muted-foreground">{item.reason.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
 }
-function LunchDetails({ slot, busy, onAction }: { slot: Slot; busy: boolean; onAction: (action: PlanAction) => void }) {
+function LunchDetails({
+  slot,
+  busy,
+  onAction,
+}: {
+  slot: Slot;
+  busy: boolean;
+  onAction: (action: PlanAction) => void;
+}) {
   const { t } = useLang();
   const lunch = slot.lunch;
   if (!lunch) return null;
   const choose = (index: number) => {
-    if (!busy && !lunch.options[index].selected) onAction({ kind: "set_condition", key: "lunch_position", value: lunch.options[index].position });
+    if (!busy && !lunch.options[index].selected)
+      onAction({
+        kind: "set_condition",
+        key: "lunch_position",
+        value: lunch.options[index].position,
+      });
   };
-  return <div className="flex flex-col gap-2 text-sm text-body">
-    {slot.kind === "lunch" && !lunch.packed && <>
-      {lunch.experience && <p>{lunch.experience}</p>}
-      {lunch.food && <p>{t("plan.lunch_food", { food: lunch.food })}</p>}
-      {lunch.hours && <p>{t("plan.lunch_hours", { hours: lunch.hours })}</p>}
-    </>}
-    {lunch.checks.map((check, i) => <p key={i}>{check}</p>)}
-    {!lunch.packed && lunch.options.length >= 2 && <div role="radiogroup" aria-label={t("plan.lunch_position")} className="flex flex-col gap-2">
-      <p>{t("plan.lunch_position")}</p>
-      {lunch.options.map((option, index) => <button key={option.position} type="button" role="radio"
-        aria-checked={option.selected} disabled={busy}
-        tabIndex={option.selected || (!lunch.options.some(o => o.selected) && index === 0) ? 0 : -1}
-        className={`plan-action w-full text-left min-h-[44px] ${option.selected ? "is-on" : ""}`}
-        onClick={() => choose(index)} onKeyDown={event => {
-          const direction = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 0;
-          if (!direction && event.key !== "Home" && event.key !== "End") return;
-          event.preventDefault();
-          const next = event.key === "Home" ? 0 : event.key === "End" ? lunch.options.length - 1 : (index + direction + lunch.options.length) % lunch.options.length;
-          (event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next])?.focus();
-          choose(next);
-        }}><span><span className="block">{option.label}</span><span className="block text-sm text-muted-foreground">{option.spot_name ?? t("plan.lunch_no_spot")}</span></span></button>)}
-    </div>}
-  </div>;
+  return (
+    <div className="flex flex-col gap-2 text-sm text-body">
+      {slot.kind === "lunch" && !lunch.packed && (
+        <>
+          {lunch.experience && <p>{lunch.experience}</p>}
+          {lunch.food && <p>{t("plan.lunch_food", { food: lunch.food })}</p>}
+          {lunch.hours && <p>{t("plan.lunch_hours", { hours: lunch.hours })}</p>}
+        </>
+      )}
+      {lunch.checks.map((check, i) => (
+        <p key={i}>{check}</p>
+      ))}
+      {!lunch.packed && lunch.options.length >= 2 && (
+        <div
+          role="radiogroup"
+          aria-label={t("plan.lunch_position")}
+          className="flex flex-col gap-2"
+        >
+          <p>{t("plan.lunch_position")}</p>
+          {lunch.options.map((option, index) => (
+            <button
+              key={option.position}
+              type="button"
+              role="radio"
+              aria-checked={option.selected}
+              disabled={busy}
+              tabIndex={
+                option.selected || (!lunch.options.some((o) => o.selected) && index === 0)
+                  ? 0
+                  : -1
+              }
+              className={`plan-action w-full text-left min-h-[44px] ${option.selected ? "is-on" : ""}`}
+              onClick={() => choose(index)}
+              onKeyDown={(event) => {
+                const direction = ["ArrowRight", "ArrowDown"].includes(event.key)
+                  ? 1
+                  : ["ArrowLeft", "ArrowUp"].includes(event.key)
+                    ? -1
+                    : 0;
+                if (!direction && event.key !== "Home" && event.key !== "End") return;
+                event.preventDefault();
+                const next =
+                  event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? lunch.options.length - 1
+                      : (index + direction + lunch.options.length) % lunch.options.length;
+                event.currentTarget.parentElement
+                  ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+                  [next]?.focus();
+                choose(next);
+              }}
+            >
+              <span>
+                <span className="block">{option.label}</span>
+                <span className="block text-sm text-muted-foreground">
+                  {option.spot_name ?? t("plan.lunch_no_spot")}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

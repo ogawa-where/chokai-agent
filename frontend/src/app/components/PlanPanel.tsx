@@ -2,7 +2,7 @@
 // プランのパネル（18編 §4.1・§4.2、21編 §8）。
 //
 // - PlanPanel: パソコン（幅1024px以上）の右側のパネル。上に地図、下に枠ごとのカード。
-// - PlanOverlay: スマホのシート表示（行程／地図の2タブ）。
+// - PlanOverlay: スマホのシート表示（常設の地図と時間軸）。
 // - PlanSummaryCard: スマホの会話の中に出す要約カード。
 // - PlanChips: 直し方のチップ（会話の中とパネルの両方で使う）。
 //
@@ -21,7 +21,11 @@
 // 英語（spec §7・計画6 Task 5）: 枠の文（見出し・ボタン・注記）は lib/i18n の t。payload の文は
 // 組んだときの言語のまま出す（言語を切り替えても表示中のプランは変えない。Review Focus 5）。
 // 外へ出す部品（PlanPanel・PlanOverlay・PlanSummaryCard・PlanChips・NewConversationSuggest）が useLang() で購読し、中の小部品は親と一緒に描き直す（モジュールの t を読む）。
-import { PLAN_ROW_STAGGER_MS, PLAN_ROW_FADE_MS, PLAN_ROWS_MAX_MS } from "../lib/revealTiming";
+import {
+  PLAN_ROW_STAGGER_MS,
+  PLAN_ROW_FADE_MS,
+  PLAN_ROWS_MAX_MS,
+} from "../lib/revealTiming";
 import { activityImage, useImageManifest } from "../lib/images";
 import {
   type ReactNode,
@@ -29,7 +33,6 @@ import {
   Suspense,
   lazy,
   useEffect,
-  useId,
   useRef,
   useState,
 } from "react";
@@ -50,8 +53,12 @@ import {
 import { PlanTheme } from "./PlanTheme";
 import { NoPlanDetails, PlanItinerary } from "./PlanItinerary";
 import type { MapPoint } from "./PlanMap";
-import { RouteControls, RouteNotes } from "./RouteControls";
+import { RouteControls } from "./RouteControls";
 import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
+
+import { logEvent } from "../lib/events";
+import type { TimelineLeg } from "../lib/timeline";
+import type { Origin } from "../lib/plan";
 
 const PlanMap = lazy(() => import("./PlanMap"));
 
@@ -106,16 +113,24 @@ export function PlanChips({
   // 条件のチップ（💪 体力・🚗 車・♨ 関心）と同じ操作のものは出さない（研究者の判断 2026-10-20）。
   // 残るのはほかの地域で・どれを中心に・ペットなし・急な道を避ける。
   const filteredChips =
-    (plan.status === "ok" || plan.status === "no_plan")
+    plan.status === "ok" || plan.status === "no_plan"
       ? plan.chips.filter(
-          (c) => !["easier", "harder", "no_car", "rain_mode", "fair_mode"].includes(c.id) && !c.id.startsWith("more:"),
+          (c) =>
+            !["easier", "harder", "no_car", "rain_mode", "fair_mode"].includes(c.id) &&
+            !c.id.startsWith("more:"),
         )
       : [];
-  const chips = plan.question?.kind === "edit" ? [] : plan.first_ok ? filteredChips : filteredChips.slice(0, 2);
+  const chips =
+    plan.question?.kind === "edit"
+      ? []
+      : plan.first_ok
+        ? filteredChips
+        : filteredChips.slice(0, 2);
   const dates = plan.date_chips ?? [];
   // 出発時刻を聞く（need_time）。日付のチップと同じ見た目・同じ送り方（chip_id "time:840" など）。
   const times = plan.status === "need_time" ? (plan.time_chips ?? []) : [];
-  if (chips.length === 0 && dates.length === 0 && times.length === 0 && !extra) return null;
+  if (chips.length === 0 && dates.length === 0 && times.length === 0 && !extra)
+    return null;
   return (
     <div
       role="group"
@@ -314,7 +329,8 @@ function SavePlan({
   snapshotId?: number | null;
   disabled: boolean;
 }) {
-  if (!onSave || plan.status !== "ok" || (snapshotId ?? plan.snapshot_id) == null) return null;
+  if (!onSave || plan.status !== "ok" || (snapshotId ?? plan.snapshot_id) == null)
+    return null;
   const done = saveState === "saved" || saveState === "duplicate";
   return (
     <div className="save-plan flex flex-wrap items-center gap-2" data-testid="plan-save">
@@ -353,7 +369,7 @@ function SavePlan({
 }
 
 // ---------------------------------------------------------------------------
-// 行程（カードの一覧）。パソコンのパネルとスマホの「行程」タブで共通
+// 行程（カードの一覧）。パソコンのパネルとスマホのシートで共通
 // ---------------------------------------------------------------------------
 
 function Itinerary({
@@ -366,28 +382,57 @@ function Itinerary({
   onSave,
   saveState,
   snapshotId,
+  conversationId,
+  onFocusLeg,
+  selectedLeg,
 }: PlanSaveProps & {
+  selectedLeg?: TimelineLeg | null;
+  onFocusLeg?: (leg: TimelineLeg) => void;
   controls: PlanControls;
   clickToFocus: boolean;
   activeNo: number | null;
-  onFocusCard: (no: number) => void;
+  onFocusCard: (no: number | null) => void;
   registerCard: (no: number, el: HTMLElement | null) => void;
 }) {
   const { plan, busy, onAction } = controls;
   return (
     <div className="flex flex-col gap-5 px-4 pt-3 pb-8">
       {!readOnly && <NewConversationSuggest controls={controls} />}
-      <PlanItinerary showHeading={false} plan={plan} busy={busy} readOnly={readOnly} onAction={onAction}
-        activeNo={activeNo} registerCard={registerCard}
-        onFocusCard={clickToFocus ? onFocusCard : undefined} />
-      {!readOnly && <SavePlan plan={plan} onSave={onSave} saveState={saveState} snapshotId={snapshotId} disabled={busy} />}
-      <DismissedList items={plan.dismissed_items ?? []} disabled={busy} onAction={onAction} readOnly={readOnly} />
+      <PlanItinerary
+        showHeading={false}
+        plan={plan}
+        busy={busy}
+        readOnly={readOnly}
+        onAction={onAction}
+        activeNo={activeNo}
+        registerCard={registerCard}
+        onFocusCard={clickToFocus ? onFocusCard : undefined}
+        onFocusLeg={onFocusLeg}
+        selectedLeg={selectedLeg}
+        conversationId={conversationId}
+      />
+      {!readOnly && (
+        <SavePlan
+          plan={plan}
+          onSave={onSave}
+          saveState={saveState}
+          snapshotId={snapshotId}
+          disabled={busy}
+        />
+      )}
+      <DismissedList
+        items={plan.dismissed_items ?? []}
+        disabled={busy}
+        onAction={onAction}
+        readOnly={readOnly}
+      />
     </div>
   );
 }
 
 function mapPoints(plan: PlanPayload): MapPoint[] {
-  return groupSlots(plan.slots).flatMap(g => g.items)
+  return groupSlots(plan.slots)
+    .flatMap((g) => g.items)
     .filter((s) => s.point)
     .map((s) => ({
       no: s.no,
@@ -406,21 +451,24 @@ function MapBlock({
   onSelect,
   className,
   fill = false,
+  selectedLeg,
+  onClear,
   route,
 }: {
+  selectedLeg?: TimelineLeg | null;
+  onClear?: () => void;
   plan: PlanPayload;
   focus: { no: number; seq: number } | null;
   activeNo: number | null;
   onSelect: (no: number) => void;
   className: string;
-  /** 親の残りの高さを埋める（スマホの地図タブ）。 */
+  /** 親の残りの高さを埋める。 */
   fill?: boolean;
   /** ルート検索（§6.3）。無ければ今までどおり。 */
   route?: RouteSearch;
 }) {
   return (
-    <div className={`flex flex-col ${fill ? "flex-[1_0_auto]" : ""}`}>
-      {route && <RouteControls route={route} />}
+    <div className={`map-block flex flex-col ${fill ? "flex-[1_0_auto]" : ""}`}>
       <Suspense
         fallback={
           <div className={`${className} map-placeholder`} aria-hidden>
@@ -429,6 +477,12 @@ function MapBlock({
         }
       >
         <PlanMap
+          selectedLeg={selectedLeg}
+          onClear={onClear}
+          destination={
+            (plan.plan_state as { destination?: Origin | null }).destination ??
+            plan.plan_state.origin
+          }
           points={mapPoints(plan)}
           focus={focus}
           activeNo={activeNo}
@@ -440,7 +494,12 @@ function MapBlock({
           onPickOrigin={route?.pick}
         />
       </Suspense>
-      {route && <RouteNotes route={route} plan={plan} />}
+      {plan.travel_note && (
+        <p className="text-sm text-muted-foreground" data-testid="map-travel-note">
+          {plan.travel_note}
+        </p>
+      )}
+      {route && <RouteControls route={route} />}
     </div>
   );
 }
@@ -452,7 +511,10 @@ function PlanTitle({ plan, as = "h2" }: { plan: PlanPayload; as?: "h2" | "p" }) 
     <div className="min-w-0">
       <Tag className="plan-title whitespace-normal">{date ?? t("plan.title")}</Tag>
       {plan.area?.name && (
-        <p className="text-muted-foreground whitespace-normal" style={{ fontSize: "14px" }}>
+        <p
+          className="text-muted-foreground whitespace-normal"
+          style={{ fontSize: "14px" }}
+        >
           {plan.area.name}
         </p>
       )}
@@ -461,7 +523,20 @@ function PlanTitle({ plan, as = "h2" }: { plan: PlanPayload; as?: "h2" | "p" }) 
 }
 
 /** ピンとカードの対応（双方向）。 */
-function useCardMapLink() {
+function useCardMapLink(conversationId?: number | null) {
+  const [selectedLeg, setSelectedLeg] = useState<TimelineLeg | null>(null);
+  const clear = () => {
+    setActiveNo(null);
+    setFocus(null);
+    setSelectedLeg(null);
+  };
+  const focusLeg = (leg: TimelineLeg) => {
+    setActiveNo(null);
+    setFocus(null);
+    setSelectedLeg((old) =>
+      old?.from_no === leg.from_no && old.to_no === leg.to_no ? null : leg,
+    );
+  };
   const cards = useRef(new Map<number, HTMLElement>());
   const [activeNo, setActiveNo] = useState<number | null>(null);
   const [focus, setFocus] = useState<{ no: number; seq: number } | null>(null);
@@ -469,16 +544,37 @@ function useCardMapLink() {
     if (el) cards.current.set(no, el);
     else cards.current.delete(no);
   };
-  const focusCard = (no: number) => {
+  const focusCard = (no: number | null) => {
+    setSelectedLeg(null);
+    if (no === null) {
+      clear();
+      return;
+    }
     setActiveNo(no);
     setFocus((f) => ({ no, seq: (f?.seq ?? 0) + 1 }));
   };
   const scrollToCard = (no: number) => {
-    setActiveNo(no);
+    focusCard(no);
+    logEvent(conversationId, { kind: "pin", no });
     const el = cards.current.get(no);
-    el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    el?.scrollIntoView?.({
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "nearest",
+    });
   };
-  return { activeNo, focus, registerCard, focusCard, scrollToCard, cards };
+  return {
+    selectedLeg,
+    focusLeg,
+    clear,
+    activeNo,
+    focus,
+    registerCard,
+    focusCard,
+    scrollToCard,
+    cards,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -500,8 +596,14 @@ export function PlanPanel({
 }) {
   useLang();
   const { plan, busy } = controls;
-  const link = useCardMapLink();
-  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError, plan.plan_state.conditions.has_car.value !== false, plan.plan_state.origin);
+  const link = useCardMapLink(conversationId);
+  const route = useRouteSearch(
+    conversationId,
+    snapshotId ?? plan.snapshot_id,
+    onAuthError,
+    plan.plan_state.conditions.has_car.value !== false,
+    plan.plan_state.origin,
+  );
   return (
     <aside
       aria-label={t("plan.title")}
@@ -533,38 +635,45 @@ export function PlanPanel({
         </button>
       </header>
       {!readOnly && <ChangeBar {...controls} />}
-      <div className="shrink-0 px-4 pt-3 pb-1 border-b border-border">
-        <MapBlock
-          plan={plan}
-          focus={link.focus}
-          activeNo={link.activeNo}
-          onSelect={link.scrollToCard}
-          className="h-[28vh] min-h-[180px] max-h-[300px]"
-          route={route}
-        />
-      </div>
-      <div
-        className={`flex-1 min-h-0 overflow-y-auto ${busy ? "opacity-70" : ""}`}
-        data-testid="plan-scroll"
-      >
-        <Itinerary
-          controls={controls}
-          readOnly={readOnly}
-          onSave={onSave}
-          saveState={saveState}
-          snapshotId={snapshotId}
-          clickToFocus
-          activeNo={link.activeNo}
-          onFocusCard={link.focusCard}
-          registerCard={link.registerCard}
-        />
+      <div className="plan-workspace">
+        <div className="plan-map-column shrink-0 px-4 pt-3 pb-1 border-b border-border">
+          <MapBlock
+            plan={plan}
+            selectedLeg={link.selectedLeg}
+            onClear={link.clear}
+            focus={link.focus}
+            activeNo={link.activeNo}
+            onSelect={link.scrollToCard}
+            className="h-[28vh] min-h-[180px] max-h-[300px]"
+            route={route}
+          />
+        </div>
+        <div
+          className={`flex-1 min-h-0 overflow-y-auto ${busy ? "opacity-70" : ""}`}
+          data-testid="plan-scroll"
+        >
+          <Itinerary
+            controls={controls}
+            readOnly={readOnly}
+            onSave={onSave}
+            saveState={saveState}
+            snapshotId={snapshotId}
+            conversationId={conversationId}
+            onFocusLeg={link.focusLeg}
+            selectedLeg={link.selectedLeg}
+            clickToFocus
+            activeNo={link.activeNo}
+            onFocusCard={link.focusCard}
+            registerCard={link.registerCard}
+          />
+        </div>
       </div>
     </aside>
   );
 }
 
 // ---------------------------------------------------------------------------
-// スマホ: 下からのシート（行程／地図の2タブ）
+// スマホ: 下からのシート（地図の下で時間軸をスクロール）
 // ---------------------------------------------------------------------------
 
 export function PlanOverlay({
@@ -581,11 +690,15 @@ export function PlanOverlay({
 }) {
   useLang();
   const { plan, busy } = controls;
-  const [tab, setTab] = useState<"list" | "map">("list");
-  const link = useCardMapLink();
-  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError, plan.plan_state.conditions.has_car.value !== false, plan.plan_state.origin);
+  const link = useCardMapLink(conversationId);
+  const route = useRouteSearch(
+    conversationId,
+    snapshotId ?? plan.snapshot_id,
+    onAuthError,
+    plan.plan_state.conditions.has_car.value !== false,
+    plan.plan_state.origin,
+  );
   const backRef = useRef<HTMLButtonElement>(null);
-  const tabsId = useId();
 
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -597,20 +710,30 @@ export function PlanOverlay({
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    const opener = document.querySelector<HTMLElement>('[data-testid="plan-summary-open"]') ?? previous;
+    const opener =
+      document.querySelector<HTMLElement>('[data-testid="plan-summary-open"]') ??
+      previous;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     backRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       // 詳細の Escape と Tab は詳細自身に任せる。
       const target = e.target instanceof Element ? e.target : document.activeElement;
-      if (e.defaultPrevented || target?.closest('[role="dialog"]') !== sheetRef.current) return;
+      if (e.defaultPrevented || target?.closest('[role="dialog"]') !== sheetRef.current)
+        return;
       if (e.key === "Escape") closeRef.current();
       if (e.key !== "Tab") return;
-      const elements = Array.from(sheetRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
-      ) ?? []).filter(el => !el.closest("[hidden]") &&
-        !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest("details:not([open])"));
+      const elements = Array.from(
+        sheetRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
+        ) ?? [],
+      ).filter(
+        (el) =>
+          !el.closest("[hidden]") &&
+          !(el.tagName === "SUMMARY" ? el.parentElement?.parentElement : el)?.closest(
+            "details:not([open])",
+          ),
+      );
       const first = elements[0];
       const last = elements.at(-1);
       if (e.shiftKey && document.activeElement === first) {
@@ -638,141 +761,117 @@ export function PlanOverlay({
     };
   }, []);
 
-  // 地図タブでピンを押したら、行程タブのそのカードへ。
-  const [pendingScroll, setPendingScroll] = useState<number | null>(null);
-  useEffect(() => {
-    if (tab !== "list" || pendingScroll === null) return;
-    link.scrollToCard(pendingScroll);
-    setPendingScroll(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, pendingScroll]);
-
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30"
-      data-testid="plan-overlay-backdrop"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
     <div
-      ref={sheetRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("plan.title")}
-      data-testid="plan-overlay"
-      className="plan-sheet forest-sheet w-full max-w-[40rem] h-[88dvh] rounded-t-[24px] flex flex-col bg-background"
-      style={{ transform: `translateY(${offset}px)`, transition: dragging ? "none" : "transform 240ms ease-out" }}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30"
+      data-testid="plan-overlay-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <header className="shrink-0 touch-none border-b border-border"
-        data-testid="plan-sheet-header"
-        onPointerDown={e => {
-          if ((e.target as Element).closest("button, a, input, select, textarea") || e.button > 0) return;
-          drag.current = { id: e.pointerId, y: e.clientY, time: e.timeStamp };
-          setDragging(true);
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-        }}
-        onPointerMove={e => {
-          if (!drag.current || drag.current.id !== e.pointerId) return;
-          setOffset(Math.max(0, e.clientY - drag.current.y));
-        }}
-        onPointerUp={e => {
-          if (!drag.current || drag.current.id !== e.pointerId) return;
-          const distance = Math.max(0, e.clientY - drag.current.y);
-          const elapsed = e.timeStamp - drag.current.time;
-          drag.current = null;
-          setDragging(false);
-          setOffset(0);
-          if (distance >= 80 || (distance > 0 && elapsed > 0 && distance / elapsed >= 0.5)) onClose();
-        }}
-        onPointerCancel={() => { drag.current = null; setDragging(false); setOffset(0); }}>
-        <div aria-hidden className="mx-auto my-3 h-1 w-9 rounded-full bg-border" />
-        <div className="flex items-center gap-2 px-4 pb-3">
-          <PlanTitle plan={plan} as="p" />
-          {busy && <Loader2 size={16} className="animate-spin shrink-0 text-muted-foreground" aria-label={t("plan.updating")} />}
-          <span className="flex-1" />
-          <button ref={backRef} type="button" onClick={onClose}
-            className="back-button shrink-0 inline-flex items-center gap-1 min-h-[44px] min-w-[44px] border border-input-border"
-            data-testid="plan-overlay-back">
-            <X size={18} aria-hidden />{t("plan.back_to_chat")}
-          </button>
-        </div>
-      </header>
       <div
-        role="tablist"
-        aria-label={t("plan.view")}
-        className="plan-tabs flex shrink-0 gap-1 mx-4 mt-2"
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("plan.title")}
+        data-testid="plan-overlay"
+        className="plan-sheet forest-sheet w-full max-w-[40rem] h-[88dvh] rounded-t-[24px] flex flex-col bg-background"
+        style={{
+          transform: `translateY(${offset}px)`,
+          transition: dragging ? "none" : "transform 240ms ease-out",
+        }}
       >
-        {(
-          [
-            ["list", t("plan.tab_list")],
-            ["map", t("plan.tab_map")],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            id={`${tabsId}-${key}`}
-            aria-selected={tab === key}
-            aria-controls={`${tabsId}-${key}-panel`}
-            className="plan-tab"
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <ChangeBar {...controls} />
-      {tab === "list" ? (
+        <header
+          className="shrink-0 touch-none border-b border-border"
+          data-testid="plan-sheet-header"
+          onPointerDown={(e) => {
+            if (
+              (e.target as Element).closest("button, a, input, select, textarea") ||
+              e.button > 0
+            )
+              return;
+            drag.current = { id: e.pointerId, y: e.clientY, time: e.timeStamp };
+            setDragging(true);
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (!drag.current || drag.current.id !== e.pointerId) return;
+            setOffset(Math.max(0, e.clientY - drag.current.y));
+          }}
+          onPointerUp={(e) => {
+            if (!drag.current || drag.current.id !== e.pointerId) return;
+            const distance = Math.max(0, e.clientY - drag.current.y);
+            const elapsed = e.timeStamp - drag.current.time;
+            drag.current = null;
+            setDragging(false);
+            setOffset(0);
+            if (
+              distance >= 80 ||
+              (distance > 0 && elapsed > 0 && distance / elapsed >= 0.5)
+            )
+              onClose();
+          }}
+          onPointerCancel={() => {
+            drag.current = null;
+            setDragging(false);
+            setOffset(0);
+          }}
+        >
+          <div aria-hidden className="mx-auto my-3 h-1 w-9 rounded-full bg-border" />
+          <div className="flex items-center gap-2 px-4 pb-3">
+            <PlanTitle plan={plan} as="p" />
+            {busy && (
+              <Loader2
+                size={16}
+                className="animate-spin shrink-0 text-muted-foreground"
+                aria-label={t("plan.updating")}
+              />
+            )}
+            <span className="flex-1" />
+            <button
+              ref={backRef}
+              type="button"
+              onClick={onClose}
+              className="back-button shrink-0 inline-flex items-center gap-1 min-h-[44px] min-w-[44px] border border-input-border"
+              data-testid="plan-overlay-back"
+            >
+              <X size={18} aria-hidden />
+              {t("plan.back_to_chat")}
+            </button>
+          </div>
+        </header>
+        <div className="shrink-0 overlay-map">
+          <MapBlock
+            plan={plan}
+            focus={link.focus}
+            activeNo={link.activeNo}
+            selectedLeg={link.selectedLeg}
+            onClear={link.clear}
+            onSelect={link.scrollToCard}
+            className="overlay-map-canvas"
+            route={route}
+          />
+        </div>
+        <ChangeBar {...controls} />
         <div
-          role="tabpanel"
-          id={`${tabsId}-list-panel`}
-          aria-labelledby={`${tabsId}-list`}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+          data-testid="plan-scroll"
         >
           <Itinerary
             controls={controls}
             onSave={onSave}
             saveState={saveState}
             snapshotId={snapshotId}
-            clickToFocus={false}
+            conversationId={conversationId}
+            clickToFocus
             activeNo={link.activeNo}
-            onFocusCard={(no) => {
-              link.focusCard(no);
-              setTab("map");
-            }}
+            onFocusCard={link.focusCard}
+            onFocusLeg={link.focusLeg}
+            selectedLeg={link.selectedLeg}
             registerCard={link.registerCard}
           />
         </div>
-      ) : (
-        <div
-          role="tabpanel"
-          id={`${tabsId}-map-panel`}
-          aria-labelledby={`${tabsId}-map`}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col px-4 pt-3 pb-4"
-        >
-          <MapBlock
-            plan={plan}
-            focus={link.focus}
-            activeNo={link.activeNo}
-            onSelect={(no) => {
-              setPendingScroll(no);
-              setTab("list");
-            }}
-            // 計画38：シートでは条件の変化の行とルートの操作の下に来るので、地図に最低限の高さを残す（実機で 155px まで縮んだ）。
-            className="flex-1 min-h-[max(320px,46dvh)]"
-            fill
-            route={route}
-          />
-          <ol className="mt-2 flex flex-col gap-0.5" style={{ fontSize: "14px" }}>
-            {groupSlots(plan.slots).flatMap(g => g.items)
-              .filter((s) => s.kind === "activity" || s.kind === "lunch")
-              .map((s) => (
-                <li key={s.no} className="text-body whitespace-normal">
-                  {(s.kind === "lunch" || s.no > 0) && <span className="summary-no">{s.kind === "lunch" ? t("plan.lunch_pin") : s.no}</span>}{" "}{s.title}
-                </li>
-              ))}
-          </ol>
-        </div>
-      )}
-    </div>
+      </div>
     </div>,
     document.body,
   );
@@ -796,13 +895,24 @@ export function PlanSummaryCard({
   animateRows?: boolean;
 }) {
   const { lang } = useLang();
-  const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const reduced =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   let rowIndex = 0;
   // 行番号は描画ごとに同じ順序で割り当てる。復元や組み直しでは動かさない。
-  const row = (className: string, style: CSSProperties = {}) => !animateRows || reduced ? { className, style } : ({
-    className: className + " plan-row-in",
-    style: { ...style, "--i": rowIndex++, "--fade": `${PLAN_ROW_FADE_MS}ms`, "--stagger": `${PLAN_ROW_STAGGER_MS}ms`, "--rows-max": `${PLAN_ROWS_MAX_MS}ms` } as CSSProperties,
-  });
+  const row = (className: string, style: CSSProperties = {}) =>
+    !animateRows || reduced
+      ? { className, style }
+      : {
+          className: className + " plan-row-in",
+          style: {
+            ...style,
+            "--i": rowIndex++,
+            "--fade": `${PLAN_ROW_FADE_MS}ms`,
+            "--stagger": `${PLAN_ROW_STAGGER_MS}ms`,
+            "--rows-max": `${PLAN_ROWS_MAX_MS}ms`,
+          } as CSSProperties,
+        };
   useImageManifest();
   const image = plan.slots
     .filter((slot) => slot.kind === "activity")
@@ -824,7 +934,9 @@ export function PlanSummaryCard({
         <p {...row("text-foreground font-bold font-sans", { fontSize: "18px" })}>
           {dateLabel(plan) ?? t("plan.title")}
           {plan.area?.name && (
-            <span className="block text-muted-foreground font-normal text-sm">{plan.area.name}</span>
+            <span className="block text-muted-foreground font-normal text-sm">
+              {plan.area.name}
+            </span>
           )}
         </p>
         {image && (
@@ -839,39 +951,76 @@ export function PlanSummaryCard({
         )}
       </div>
       <ul className="mt-2 flex flex-col gap-1">
-        {plan.departure && <li {...row("text-sm text-muted-foreground")}>{t("plan.departure", { time: plan.departure.time, label: plan.departure.label })}</li>}
+        {plan.departure && (
+          <li {...row("text-sm text-muted-foreground")}>
+            {t("plan.departure", {
+              time: plan.departure.time,
+              label: plan.departure.label,
+            })}
+          </li>
+        )}
         {groups.map((g) => (
-          <li
-            key={`${g.slot}-${g.items[0].no}`}
-            className="summary-group"
-          >
+          <li key={`${g.slot}-${g.items[0].no}`} className="summary-group">
             <p {...row("summary-heading")}>{g.heading}</p>
             <ul>
               {g.items.map((s) => (
                 <li key={`${s.start}-${s.kind}-${s.no}`} {...row("summary-row")}>
                   <span className="slot-time">{s.start}</span>
                   <span className="min-w-0 text-body">
-                    {(s.kind === "lunch" || s.no > 0) && <span className="summary-no">{s.kind === "lunch" ? t("plan.lunch_pin") : s.no}</span>}{" "}{s.title}
+                    {(s.kind === "lunch" || s.no > 0) && (
+                      <span className="summary-no">
+                        {s.kind === "lunch" ? t("plan.lunch_pin") : s.no}
+                      </span>
+                    )}{" "}
+                    {s.title}
                     {/* 計画32：何をして、何に気づくか（データの2文）。体験として読めるように一覧にも出す */}
-                    {s.experience && <span className="slot-experience block text-sm text-muted-foreground" data-testid="slot-experience">{s.experience}</span>}
+                    {s.experience && (
+                      <span
+                        className="slot-experience block text-sm text-muted-foreground"
+                        data-testid="slot-experience"
+                      >
+                        {s.experience}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}
             </ul>
             {slotFreeNote(g.items) && (
-              <p className="free-note summary-free-note" data-testid="plan-summary-free-note">
+              <p
+                className="free-note summary-free-note"
+                data-testid="plan-summary-free-note"
+              >
                 {slotFreeNote(g.items)}
               </p>
             )}
           </li>
         ))}
       </ul>
-      {plan.return_leg && <p {...row("text-sm text-muted-foreground")}>{t("plan.return", { time: plan.return_leg.time, label: plan.return_leg.label, n: plan.return_leg.travel_minutes })}</p>}
-      {plan.addon_offer && <div className="text-sm space-y-2" data-testid="addon-offer-summary">
-        <p>{plan.addon_offer.sentence}</p>
-        {onAction && <button type="button" className="min-h-[44px] rounded-full border px-4" disabled={busy}
-          onClick={() => onAction(plan.addon_offer!.action)}>{lang === "ja" ? "寄る" : "Add it"}</button>}
-      </div>}
+      {plan.return_leg && (
+        <p {...row("text-sm text-muted-foreground")}>
+          {t("plan.return", {
+            time: plan.return_leg.time,
+            label: plan.return_leg.label,
+            n: plan.return_leg.travel_minutes,
+          })}
+        </p>
+      )}
+      {plan.addon_offer && (
+        <div className="text-sm space-y-2" data-testid="addon-offer-summary">
+          <p>{plan.addon_offer.sentence}</p>
+          {onAction && (
+            <button
+              type="button"
+              className="min-h-[44px] rounded-full border px-4"
+              disabled={busy}
+              onClick={() => onAction(plan.addon_offer!.action)}
+            >
+              {lang === "ja" ? "寄る" : "Add it"}
+            </button>
+          )}
+        </div>
+      )}
       {(cautions > 0 || checks > 0) && (
         <p
           className="mt-2 text-body"

@@ -57,7 +57,7 @@ it.each([false, true])("stop keeps plan iff received (%s), ignores late events a
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
   expect(handlers.signal?.aborted).toBe(true);
   expect(screen.queryByTestId("chat-streaming")).toBeNull();
-  expect(screen.queryByTestId("chat-tool-trace")).toBeNull();
+  expect(screen.queryByTestId("chat-thought")).toBeNull();
   expect(screen.getByTestId("chat-input")).toHaveValue(received ? "" : "明日、滝へ");
   expect(Boolean(screen.queryByTestId("chat-message-user"))).toBe(received);
   expect(Boolean(screen.queryByTestId("chat-plan-block"))).toBe(received);

@@ -1,4 +1,3 @@
-import type { PlanPayload } from "../lib/plan";
 // 「ルートを出す」（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §6.3）。
 //
 // 地図の上の3つのボタン：
@@ -13,7 +12,7 @@ import type { PlanPayload } from "../lib/plan";
 // 道の駅の select と「この道の駅から出す」は 400px 未満で2行に分ける（英語のボタンが長く、候補名が切れる）。
 import { Loader2 } from "lucide-react";
 
-import { t, useLang } from "../lib/i18n";
+import { useLang } from "../lib/i18n";
 import type { RouteSearch } from "../lib/useRouteSearch";
 
 /** 地図の上のボタン群と、選んでいる間の案内。 */
@@ -120,35 +119,6 @@ export function RouteControls({ route }: { route: RouteSearch }) {
           {route.error}
         </p>
       )}
-    </div>
-  );
-}
-
-/** 区間の端の呼び名（0 は出発点、1以降はカードの番号の丸数字）。 */
-function stopName(no: number, plan?: PlanPayload): string {
-  if (plan?.slots.some(s => s.no === no && s.kind === "lunch" && s.point)) return t("plan.lunch_pin");
-  if (no === 0) return t("route.start");
-  return no >= 1 && no <= 20 ? String.fromCharCode(0x2460 + no - 1) : String(no);
-}
-
-/** 道順が出たときの区間の一覧と注記（§6.3）。地図の上のラベルの全文はここ。 */
-export function RouteNotes({ route, plan }: { route: Pick<RouteSearch, "legs">; plan?: PlanPayload }) {
-  const { t } = useLang();
-  if (route.legs.length === 0) return null;
-  return (
-    <div className="route-notes" data-testid="route-notes">
-      <ol aria-label={t("route.legs")}>
-        {route.legs.map((l) => (
-          <li key={`${l.from_no}-${l.to_no}`}>
-            {stopName(l.from_no, plan)} → {stopName(l.to_no, plan)}{" "}
-            <span className="text-foreground">
-              {t(l.profile === "foot" ? "route.leg_label_walk" : "route.leg_label", {
-                min: Math.round(l.duration_s / 60),
-              })}
-            </span>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { freeDuration, groupSlots, type LunchInfo, type PlanPayload, type Slot }
 import { PlanItinerary } from "./PlanItinerary";
 import { PlanChips, PlanSummaryCard } from "./PlanPanel";
 import { ChatScreen } from "./ChatScreen";
-import { RouteNotes } from "./RouteControls";
+
 import { ToolTrace } from "./ToolTrace";
 import fixture from "../../../test/fixtures/plan_ok.json";
 
@@ -98,7 +98,7 @@ it("uses order_in_slot for tied times and hides zero or missing travel", () => {
   plan.slots = plan.slots.slice(0, 3).map((s, i) => ({ ...s, start: "9:00", order_in_slot: 3 - i, travel_minutes: i === 0 ? 0 : null }));
   expect(groupSlots(plan.slots)[0].items.map(s => s.order_in_slot)).toEqual([1, 2, 3]);
   show(plan);
-  expect(screen.queryByText(/車で約/)).toBeNull();
+  expect(screen.queryByText(/車で約0分/)).toBeNull();
   expect(freeDuration(60)).toBe("約1時間"); expect(freeDuration(30)).toBe("約30分");
 });
 it("shows English placeholder checks and no_plan trace without Japanese", () => {
@@ -108,19 +108,14 @@ it("shows English placeholder checks and no_plan trace without Japanese", () => 
   const { container } = show(plan, vi.fn(), true);
   expect(screen.getByText(row.lunch!.checks[0])).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/[ぁ-ヺ一-龯]/); cleanup();
-  const trace = render(<LangProvider initial="en"><ToolTrace entries={[{ id: "plan", tool: "plan_day", label: "", status: "done", planStatus: "no_plan" }]} /></LangProvider>);
+  const trace = render(<LangProvider initial="en"><ToolTrace collapsed entries={[{ id: "plan", tool: "plan_day", label: "", status: "done", planStatus: "no_plan" }]} /></LangProvider>);
   expect(trace.container.textContent).toContain("Couldn't build a plan under these conditions");
   expect(trace.container.textContent).not.toMatch(/[ぁ-ヺ一-龯]/);
 });
-it("labels lunch route stops while retaining activity numbers", () => {
-  const plan = day(true); plan.slots[3].point = { lat: 39, lon: 140, label: "Farm" };
-  const legs = [
-    { from_no: 3, to_no: 5, duration_s: 1200, distance_m: 1000, geometry: { type: "LineString", coordinates: [] } },
-    { from_no: 5, to_no: 4, duration_s: 900, distance_m: 1000, geometry: { type: "LineString", coordinates: [] } },
-  ];
-  render(<LangProvider initial="en"><RouteNotes plan={plan} route={{ legs }} /></LangProvider>);
-  expect(screen.getByText(/③ → L/)).toBeInTheDocument();
-  expect(screen.getByText(/L → ④/)).toBeInTheDocument();
+it("replaces numbered route lists with timeline bands", () => {
+  show(day(true));
+  expect(screen.getAllByTestId("timeline-leg").length).toBeGreaterThan(0);
+  expect(screen.queryByTestId("route-notes")).toBeNull();
 });
 
 it.each([false, true])("shows one real add-on and sends its action (English %s)", (en) => {

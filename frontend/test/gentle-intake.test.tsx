@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { waitFor, act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useReveal } from "../src/app/lib/useReveal";
 import { dateAnswer, timeAnswer } from "../src/app/lib/intakeAnswer";
@@ -95,12 +95,13 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   vi.useFakeTimers();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "車あり" })); });
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
-  expect(screen.getByTestId("tool-trace-entry")).toHaveTextContent("ご要望を読んでいます…");
-  expect(screen.getAllByTestId("tool-trace-entry")).toHaveLength(1);
+  expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("ご要望を読んでいます…");
+  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "決めずに進める" })).toBeNull();
   act(() => vi.advanceTimersByTime(800));
-  expect(screen.getByTestId("chat-tool-trace").tagName).toBe("DETAILS");
-  expect(screen.getAllByTestId("tool-trace-entry").every(row => row.dataset.status === "done")).toBe(true);
+  expect(screen.getByTestId("chat-thought").tagName).toBe("DETAILS");
+  expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
+  expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("次に伺うことを決めました");
   expect(screen.queryByRole("button", { name: "決めずに進める" })).toBeNull();
   act(() => vi.advanceTimersByTime(1200));
   expect(screen.getAllByText(second.question!.text)).toHaveLength(1);
@@ -108,10 +109,10 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   expect(screen.queryByText(final.reply_message!)).toBeNull();
   expect(screen.queryByTestId("condition-chips")).toBeNull();
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
-  expect(screen.getAllByTestId("tool-trace-entry").at(-1)).toHaveTextContent("ご要望を読んでいます…");
+  expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("ご要望を読んでいます…");
   act(() => vi.advanceTimersByTime(480));
-  const liveRows = screen.getAllByTestId("tool-trace-entry").slice(-2);
-  expect(liveRows.map(row => row.dataset.status)).toEqual(["done", "running"]);
+  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
+  expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("その日の天気と季節を確かめています");
   act(() => vi.advanceTimersByTime(1920));
   expect(screen.queryByTestId("plan-summary")).toBeNull();
   act(() => vi.advanceTimersByTime(1200));
@@ -159,7 +160,7 @@ it("typed condition answers keep a single question and stream the next question 
   await screen.findByText(nextText);
   expect(screen.getAllByText(text)).toHaveLength(1);
   expect(screen.getAllByText(nextText)).toHaveLength(1);
-  expect(screen.queryByTestId("chat-thinking")).toBeNull();
+  await waitFor(() => expect(screen.queryByTestId("chat-thinking")).toBeNull());
   const bubbles = screen.getAllByTestId(/chat-message-(user|assistant)/);
   expect(bubbles.map(b => b.textContent)).toEqual([text, "車で行きます"]);
   expect(bubbles.at(-1)!.compareDocumentPosition(screen.getByTestId("chat-question")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

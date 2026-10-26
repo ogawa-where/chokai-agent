@@ -4,6 +4,7 @@ import { revealKind, type RevealKind } from "../lib/revealTiming";
 import { useReveal, useTraceBeat } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
+import { PlanSuggestions } from "./PlanSuggestions";
 import { InlineAnswer } from "./InlineAnswer";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
@@ -72,7 +73,6 @@ import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { AssistantAnswer } from "./AssistantAnswer";
 import {
   NewConversationSuggest,
-  PlanChips,
   PlanOverlay,
   PlanPanel,
   PlanSummaryCard,
@@ -87,6 +87,8 @@ export interface ChatMessage {
   text: string;
   /** そのターンのツール実行トレース（表示専用。LLM へは送らない）。 */
   toolTrace?: ToolTraceEntry[];
+  thought?: string | null;
+  elapsed_ms?: number | null;
   /** done.citations（04編 §4.5-4）。データとして保持し、画面には表示しない。 */
   citations?: Citation[];
   finishReason?: FinishReason;
@@ -150,7 +152,7 @@ function restoredMessages(detail: ConversationDetail): ChatMessage[] {
       ? typeof m.meta.answer === "string"
         ? { role: "user", text: m.meta.answer, hasPlan: true }
         : { role: "user", text: m.content, note: true }
-      : { role: m.role, text: m.content, toolTrace: planTraceEntries(m.meta?.trace), hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
+      : { role: m.role, text: m.content, toolTrace: planTraceEntries(m.meta?.trace), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
   );
 }
 
@@ -554,6 +556,8 @@ export function ChatScreen({
           role: "assistant",
           text: noPlanText ?? (answerRef.current || t("chat.empty_answer")),
           toolTrace: toolTraceRef.current,
+          thought: done.thought,
+          elapsed_ms: done.elapsed_ms,
           citations: done.citations ?? [],
           finishReason: done.finish_reason,
           hasPlan: planThisTurnRef.current,
@@ -730,14 +734,14 @@ export function ChatScreen({
   }, [messages]);
 
   const handlePlanAction = useCallback(
-    async (action: PlanAction, answer?: string) => {
+    async (action: PlanAction, answer?: string, via?: "suggestion") => {
       if (busy) return;
       if (action.kind === "chip" && action.chip_id === "origin:here") {
         setLocatingOrigin(true);
         action = await originHereAction();
         setLocatingOrigin(false);
         if (!mountedRef.current) return;
-        answer = t("origin.answer");
+        if (via !== "suggestion") answer = t("origin.answer");
       }
       const bubble: ChatMessage | undefined = answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
       if (bubble) {
@@ -757,16 +761,16 @@ export function ChatScreen({
         if (!bubble) {
           if (reply) {
             storedReply = true;
-            setMessages(messages => [...messages, { role: "assistant", text: reply, hasPlan: true, toolTrace: planTraceEntries(payload.trace) }]);
+            setMessages(messages => [...messages, { role: "assistant", text: reply, hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace) }]);
           }
           return;
         }
         setMessages(messages => messages.flatMap((m, index) => m === bubble ? [
-          ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message, hasPlan: true, toolTrace: planTraceEntries(planner.plan?.trace) }] : []),
+          ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message, hasPlan: true, thought: planner.plan?.thought, elapsed_ms: planner.plan?.elapsed_ms, toolTrace: planTraceEntries(planner.plan?.trace) }] : []),
           m,
-          ...(reply ? [{ role: "assistant" as const, text: reply, hasPlan: true, toolTrace: planTraceEntries(payload.trace) }] : []),
+          ...(reply ? [{ role: "assistant" as const, text: reply, hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace) }] : []),
         ] : [m]));
-      }).then(
+      }, via).then(
         (note) => {
           if (note === null) removeBubble();
           else if (!bubble && !storedReply && mountedRef.current) appendPlanNote(note);
@@ -1106,12 +1110,12 @@ export function ChatScreen({
         style={{ scrollMarginTop: `${TOP_OFFSET}px`, scrollMarginBottom: `${composerInset + 56}px` }}
       >
         {revealing && <div>
-          {reveal.phase === "beat" ? <div className="chat-thinking flex items-start gap-2 overflow-hidden text-muted-foreground" data-testid="chat-thinking">
-            <BeechThinking status="thinking" size="xs" /><ToolTrace entries={livePlanTrace} /><div role="status" aria-live="polite"><span className="sr-only">{t("chat.thinking")}</span></div>
-          </div> : <><ToolTrace entries={planTrace} collapsed /><p className="bubble-assistant" aria-hidden="true">{reveal.text}</p></>}
+          {reveal.phase === "beat" ? <div>
+            <ToolTrace entries={livePlanTrace} />
+          </div> : <><ToolTrace entries={planTrace} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed /><p className="bubble-assistant" aria-hidden="true">{reveal.text}</p></>}
         </div>}
         {!revealing && <div className="contents">
-        {!messages.some(m => m.role === "assistant" && m.toolTrace?.length && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} collapsed />}
+        {!messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
         {(plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}:${conditionReset}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
@@ -1157,18 +1161,10 @@ export function ChatScreen({
         {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
         {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
-        {/* 設計書 2026-10-20 計画11：直し方は会話側に置き、行程から除く。相談の勧めは重ねない。 */}
+        {/* 次に送る言葉は、最新の返答の末尾にだけ置く。 */}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
-        {(plan.status === "ok" || plan.status === "no_plan") && (
-          <PlanChips plan={plan} disabled={planControls.busy} onAction={handlePlanAction}
-            extra={
-              <button type="button" className="plan-chip max-w-full whitespace-normal"
-                data-testid="ask-only-chip" aria-pressed={askOnly} disabled={busy}
-                onClick={() => setAskOnly((value) => !value)}>
-                {t("chat.ask_only")}
-              </button>
-            }
-          />
+        {guidedVisible && plan.status === "ok" && plan.question?.kind !== "edit" && !askOnly && (
+          <PlanSuggestions plan={plan} disabled={busy} onAction={(action, label) => handlePlanAction(action, label, "suggestion")} />
         )}
         {planner.error && !showPanel && !overlayOpen && (
           <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
@@ -1295,8 +1291,8 @@ export function ChatScreen({
                   {messages.map((m, i) => (
                     <div key={i} className="contents">
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
-                      {m.role === "assistant" && (m.toolTrace?.length ?? 0) > 0 && !(revealing && m.text === revealRequest?.text) && (
-                        <ToolTrace entries={m.toolTrace!} collapsed />
+                      {m.role === "assistant" && ((m.toolTrace?.length ?? 0) > 0 || !!m.thought) && !(revealing && m.text === revealRequest?.text) && (
+                        <ToolTrace entries={m.toolTrace ?? []} thought={m.thought} elapsed_ms={m.elapsed_ms} collapsed />
                       )}
                       {revealing && i === planAnchor && m.role === "assistant" && m.text === revealRequest?.text ? null : i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
                         // 記録は state に残し、レイアウト上の余白も作らない。
@@ -1340,7 +1336,7 @@ export function ChatScreen({
                   ))}
 
                   {/* 進行中のツールトレース（FR-1.4）。本文が来ても消さず、上に残す。 */}
-                  {pending && streamingText !== null && <ToolTrace entries={toolTrace} />}
+                  {pending && streamingText !== null && <ToolTrace entries={toolTrace} status={thinkingStatus} />}
 
                   {pending && streamingText !== null && !(planThisTurn && withoutAsk(streamingText) === "") && (
                     <div
@@ -1356,14 +1352,10 @@ export function ChatScreen({
                   {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}
                   {pending && streamingText === null && (
                     <div
-                      className="chat-thinking flex items-start gap-2 overflow-hidden text-muted-foreground"
+                      className="text-muted-foreground"
                       style={{ fontSize: "14px" }}
-                      data-testid="chat-thinking"
                     >
-                      <BeechThinking status={thinkingStatus} size="xs" />
-                      <div className="min-w-0 flex-1" role="status" aria-live="polite">
-                        <ToolTrace entries={toolTrace} />
-                      </div>
+                      <ToolTrace entries={toolTrace} status={thinkingStatus} />
                     </div>
                   )}
                   {loadState === "failed" && !empty && loadFailedBlock}
@@ -1425,10 +1417,10 @@ export function ChatScreen({
                 {planReady && (
                   <div data-testid="chat-state" className="chat-state flex flex-wrap items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "14px" }}>
                     <span className="min-w-0 flex-1 inline-flex items-center gap-1">{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
-                    {askOnly && (
-                      <button type="button" data-testid="ask-only-cancel" className="shrink-0 underline text-sm"
-                        onClick={() => setAskOnly(false)}>{t("chat.cancel")}</button>
-                    )}
+                    <button type="button" data-testid="ask-only-chip" aria-pressed={askOnly}
+                      className="chat-ask-link" disabled={busy} onClick={() => setAskOnly(value => !value)}>
+                      {t(askOnly ? "chat.cancel" : "chat.ask_only")}
+                    </button>
                   </div>
                 )}
                 {composerBox}
