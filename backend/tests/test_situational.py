@@ -1,0 +1,249 @@
+"""計画41：候補の根拠、状態遷移、成立条件を純粋なエンジンで確かめる。"""
+from datetime import date, datetime
+import re
+
+import pytest
+from app.crud.activity_store import get_planning_data
+from app.schemas.plan import PlanAction, PlanPayload
+from app.usecases.planning import engine, situational as sq, voi
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.dates import JST
+from app.usecases.planning.intake import premise_line
+from app.usecases.state_merge import merge_state, split_state
+from planning_fakes import state, fair, rain
+
+D = get_planning_data()
+NOW = datetime(2026, 1, 1, 8, tzinfo=JST)
+DAY = date(2026, 10, 28)
+JA = re.compile(r'[ぁ-ヺ一-龯]')
+
+
+def initial(day=DAY, **conditions):
+    st = state(day, start_time=540, party_size=2, youngest='none', **conditions)
+    st.intake = True
+    st.asked = ['voi', 'agentq', 'values', 'experience', 'origin', 'party']
+    return st
+
+
+def context(st, weather=None):
+    return PlanContext.build(D, st, NOW, weather or fair(st.conditions.visit_date.value))
+
+
+def offered(st, weather=None, lang='ja'):
+    return sq.build_candidates(st, context(st, weather), lang)
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('day', [date(2026, 7, 1), DAY, date(2026, 1, 15)])
+@pytest.mark.parametrize('rainy', [False, True])
+def test_real_candidates_grounded_pure_and_bounded(monkeypatch, lang, day, rainy):
+    st = initial(day)
+    before = st.model_copy(deep=True)
+    calls = []
+    original = engine._assemble
+    def counted(*args):
+        calls.append(1)
+        return original(*args)
+    monkeypatch.setattr(engine, '_assemble', counted)
+    candidates = offered(st, rain(day) if rainy else fair(day), lang)
+    assert st == before
+    assert len(calls) <= 8
+    for c in candidates:
+        assert all(f in c.text for f in c.facts), (c.id, c.facts, c.text)
+        assert c.options[-1].skip
+        assert all(o.answer for o in c.options)
+        if lang == 'en':
+            assert not JA.search(c.text+c.why+c.topic+c.effect)
+            assert all(not JA.search(o.answer+o.label) for o in c.options)
+        if c.key == 'rain':
+            assert rainy
+
+
+def test_voi_same_plan_and_words_answers(monkeypatch):
+    st = initial(has_car=True, effort='normal')
+    monkeypatch.setattr(voi, 'material', lambda *args: None)
+    assert offered(st, rain(DAY)) == []
+    assert sq.next_question(st, context(st, rain(DAY))) is None
+    assert 'premise:has_car' not in st.asked
+    assert 'premise:effort' not in st.asked
+
+
+def test_same_plan_premises(monkeypatch):
+    st = initial()
+    monkeypatch.setattr(voi, 'material', lambda *args: None)
+    assert sq.next_question(st, context(st)) is None
+    assert {'skip:has_car:same_plan', 'skip:effort:same_plan', 'premise:has_car', 'premise:effort'} <= set(st.asked)
+
+
+def test_feasibility_budget_switch_and_stop(monkeypatch):
+    st = initial()
+    monkeypatch.setattr(voi, 'material', lambda *args: 'changed')
+    monkeypatch.setattr(sq, 'PREF_MIN_CHANGED', 0)
+    monkeypatch.setattr(sq, 'BEAR_MIN_CHANGED', 0)
+    q, candidates = sq.next_question(st, context(st, rain(DAY)))
+    assert q.candidate_id == 'rain'
+    assert len(candidates) >= 2
+    p = PlanPayload(status='need_question', plan_state=st, question=q, question_candidates=candidates)
+    p.question.lead = '承知しました。'
+    assert sq.apply_choice(p, 'peak')
+    assert p.question.text.startswith('承知しました。')
+    assert 'q:rain' not in st.asked and 'qpref:rain' not in st.asked
+    assert 'q:peak' in st.asked and 'qpref:peak' in st.asked
+    assert not sq.apply_choice(p, 'missing')
+    assert sq.next_question(st, context(st)) is None
+    assert 'skip:effort:budget' in st.asked
+    # 任意の問いを止めても、予約の成立確認は残る。
+    booked = next(a for a in D.activities.values() if (a.raw.get('booking') or {}).get('required'))
+    st = initial(date(2026, 7, 1))
+    st.focus = booked.id
+    sq.stop_asking(st)
+    q, candidates = sq.next_question(st, context(st))
+    assert q.key == 'booking'
+    assert all(c.kind == 'feasibility' for c in candidates)
+    assert sq.next_question(st, context(st)) is None
+
+
+def test_booking_drop_skip_and_topics():
+    booked = next(a for a in D.activities.values() if (a.raw.get('booking') or {}).get('required'))
+    st = initial(date(2026, 7, 1))
+    st.focus = booked.id
+    q, candidates = sq.next_question(st, context(st))
+    assert q.key == 'booking'
+    assert sq.answered_topics(st) == []
+    p = engine.plan(st, NOW, fair(st.conditions.visit_date.value), q.options[1].action, D)
+    assert p.plan_state.focus is None
+    assert any(d.id == booked.id and d.reason == 'booking' for d in p.plan_state.dismissed)
+    assert sq.answered_topics(p.plan_state)
+    skipped = engine.plan(st, NOW, fair(st.conditions.visit_date.value), q.options[-1].action, D)
+    assert not sq.answered_topics(skipped.plan_state)
+    assert not any(c.key == 'booking' for c in skipped.question_candidates)
+
+
+@pytest.mark.parametrize('key,value,learned', [('weather_mode', 'fair', 'rain_outdoor'), ('peak_first', True, 'peak_first'), ('avoid_previous', True, 'avoid_previous')])
+def test_learned_round_trip(key, value, learned):
+    st = initial()
+    p = engine.plan(st, NOW, rain(DAY), PlanAction(kind='set_condition', key=key, value=value), D)
+    prefs, conv = split_state(p.plan_state)
+    assert prefs['learned'][learned] is True
+    assert 'learned' not in conv
+    assert merge_state(conv, prefs) == p.plan_state
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_learned_confirmation(monkeypatch, lang):
+    st = initial()
+    st.learned = {'rain_outdoor': True, 'peak_first': False}
+    monkeypatch.setattr(voi, 'material', lambda *args: 'changed')
+    monkeypatch.setattr(sq, 'PREF_MIN_CHANGED', 0)
+    monkeypatch.setattr(sq, 'BEAR_MIN_CHANGED', 0)
+    cs = offered(st, rain(DAY), lang)
+    for key in ('rain', 'peak'):
+        c = next(c for c in cs if c.key == key)
+        assert ('Last time' if lang == 'en' else '前回') in c.text
+        assert all(f in c.text for f in c.facts)
+        if lang == 'en':
+            assert not JA.search(c.text)
+
+
+def test_walk_normal_preserves_age_and_accessibility():
+    from app.usecases.planning.assemble import Evaluator, _mode_for
+    st = initial()
+    st.conditions.youngest.value = 'preschool'
+    st.conditions.wheelchair.value = True
+    st.conditions.wheelchair.status = 'confirmed'
+    engine.apply_weakest_member(st)
+    easy = context(st)
+    normal = st.model_copy(deep=True)
+    normal.conditions.effort.value = 'normal'
+    normal.conditions.effort.status = 'confirmed'
+    normal = context(normal)
+    checks = []
+    for a in D.activities.values():
+        first = Evaluator(easy).all(_mode_for(easy, D.site_of(a).area))[a.id]
+        second = Evaluator(normal).all(_mode_for(normal, D.site_of(a).area))[a.id]
+        if first.block and any(x in first.block.rule.id for x in ('AGE', 'ACCESS', 'CHILD', 'WHEEL')):
+            checks.append(a.id)
+            assert second.block and second.block.rule.id == first.block.rule.id
+    assert checks
+
+
+@pytest.mark.parametrize('day', [DAY, date(2026, 7, 1)])
+def test_without_agentq_legacy_path(monkeypatch, day):
+    st = initial(day)
+    st.asked.remove('agentq')
+    def forbidden(*args, **kwargs):
+        pytest.fail('旧経路で候補生成を呼んだ')
+    monkeypatch.setattr(sq, 'next_question', forbidden)
+    p = engine.plan(st, NOW, fair(day), data=D)
+    assert p == engine.plan(st, NOW, fair(day), data=D)
+    assert p.question_candidates == []
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('key', ['booking', 'bear', 'rain', 'peak', 'walk', 'effort', 'has_car', 'interest', 'repeat'])
+def test_catalog_context_and_facts(monkeypatch, lang, key):
+    st = initial(date(2026, 7, 1))
+    monkeypatch.setattr(voi, 'material', lambda *args: 'changed')
+    monkeypatch.setattr(sq, 'PREF_MIN_CHANGED', 0)
+    monkeypatch.setattr(sq, 'BEAR_MIN_CHANGED', 0)
+    weather = fair(st.conditions.visit_date.value)
+    if key == 'booking':
+        st.focus = next(a.id for a in D.activities.values() if (a.raw.get('booking') or {}).get('required'))
+    if key == 'bear':
+        from app.usecases.planning.gates import _bear_notices
+        ctx = context(st)
+        st.focus = next(a.id for a in D.activities.values() if not _bear_notices(a, ctx, a.indoor_outdoor != 'indoor')[0] and _bear_notices(a, ctx, a.indoor_outdoor != 'indoor')[1])
+    if key == 'rain':
+        weather = rain(st.conditions.visit_date.value)
+    if key == 'walk':
+        st.conditions.youngest.value = 'preschool'
+        engine.apply_weakest_member(st)
+    if key == 'interest':
+        st.asked.remove('experience')
+    if key == 'repeat':
+        _, res = engine._assemble(st, NOW, weather, D)
+        st.previous_activities = [it.act.id for it in res.plan.items if it.act]
+    candidates = offered(st, weather, lang)
+    candidate = next(c for c in candidates if c.key == key)
+    assert all(f in candidate.text for f in candidate.facts)
+    assert len(re.findall(r'[。？]|[.?](?:\s|$)', candidate.text)) <= 2
+    if lang == 'en':
+        assert not JA.search(candidate.text + candidate.why + candidate.topic)
+    st.asked.append('q:' + candidate.id)
+    assert not any(c.id == candidate.id for c in offered(st, weather, lang))
+
+
+def test_preference_threshold_does_not_weaken_feasibility(monkeypatch):
+    st = initial(date(2026, 7, 1))
+    monkeypatch.setattr(sq, 'PREF_MIN_CHANGED', 100)
+    q, candidates = sq.next_question(st, context(st))
+    assert q.key == 'effort'
+    assert all(c.kind == 'feasibility' for c in candidates)
+
+
+def test_scoring_preferences_are_soft():
+    from app.usecases.planning.scoring import base_score, penalty
+    st = initial()
+    ctx = context(st)
+    act = next(a for a in D.activities.values() if a.season_tags)
+    original = base_score(act, ctx)
+    factor = penalty(act, ctx, [], False)
+    st.peak_first = True
+    st.avoid_previous = True
+    st.previous_activities = [act.id]
+    changed = context(st)
+    assert base_score(act, changed)['season'] == 3 * original['season']
+    assert penalty(act, changed, [], False) == pytest.approx(.3 * factor)
+
+
+def test_rain_fair_keeps_weather_and_volcano_gates():
+    from planning_fakes import warning_all, volcano
+    from app.usecases.planning.assemble import Evaluator, _mode_for
+    st = initial(date(2026, 7, 1))
+    st.weather_mode = 'fair'
+    st.conditions.effort.value = 'hard'
+    st.conditions.effort.status = 'confirmed'
+    for weather in (warning_all(st.conditions.visit_date.value), volcano(st.conditions.visit_date.value)):
+        ctx = PlanContext.build(D, st, NOW.replace(month=7, day=1), weather)
+        blocked = [Evaluator(ctx).all(_mode_for(ctx, D.site_of(a).area))[a.id].block for a in D.activities.values()]
+        assert any(h and ('WX' in h.rule.id or 'VOL' in h.rule.id) for h in blocked)

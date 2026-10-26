@@ -21,7 +21,7 @@ InterestTag = Literal[
     "mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle"
 ]
 SlotName = Literal["morning", "lunch", "afternoon"]
-DismissReason = Literal["not_interested", "too_hard", "visited", "none"]
+DismissReason = Literal["not_interested", "too_hard", "visited", "none", "booking"]
 Level = Literal["stop", "caution", "check"]
 
 # ---------------------------------------------------------------------------
@@ -201,7 +201,7 @@ class PlanAction(BaseModel):
     def require_condition_items(self):
         if self.kind == "set_conditions" and self.items is None:
             raise ValueError("set_conditions requires items")
-        if self.kind == "skip_question" and self.key not in {"edit", "start_time", "party", "youngest", "has_car", "effort", "interest", "values"}:
+        if self.kind == "skip_question" and self.key not in {"edit", "start_time", "party", "youngest", "has_car", "effort", "interest", "values", "rain", "peak", "booking", "bear", "walk", "repeat"}:
             raise ValueError("invalid skip_question key")
         return self
 

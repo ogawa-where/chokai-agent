@@ -1,4 +1,4 @@
-"""Seeded, offline rule-based intake comparison. All user actions use engine.plan. Run: backend/.venv/bin/python eval/stage2/sim_intake.py --run-name plan36 --n 240"""
+"""Seeded, offline rule-based intake comparison. All user actions use engine.plan. Run: backend/.venv/bin/python eval/stage2/sim_intake.py --run-name plan41 --n 240"""
 from __future__ import annotations
 
 import argparse
@@ -20,7 +20,7 @@ from app.usecases.planning.context import PlanContext
 from app.usecases.planning.engine import plan
 
 OUT = Path(__file__).resolve().parent / 'results' / 'sim_intake'
-FLOWS = ['A'] + [f'B-{mode}-{n}' for mode in ('any', 'feasibility') for n in (1, 2, 3)] + ['B35', 'C']
+FLOWS = ['A', 'B40', 'B41', 'C']
 ORDER = ('has_car', 'youngest', 'has_75plus', 'wheelchair', 'party_size', 'effort', 'start_time', 'end_time')
 
 
@@ -52,20 +52,46 @@ def personas(n=240, seed=35):
         else:
             point = stations['ORG-0006'] if choice < .5 else origins.choice(sites)
             row['origin'] = f'here:{point.lat:.2f},{point.lon:.2f}'
+    weather_rng = random.Random(seed + 4100)
+    attitudes = random.Random(seed + 4200)
+    for row in rows:
+        row['rainy'] = weather_rng.random() < .35
+        row.update(rain_ok=attitudes.random() < .4, prefers_peak=attitudes.random() < .6,
+                   booking_ok=attitudes.random() < .5, bear_ok=attitudes.random() < .7,
+                   previous_activities=[], avoid_previous=False)
+        if attitudes.random() < .3:
+            st = true_state(PlanState(), row)
+            ctx = PlanContext.build(D, st, now_for(st.conditions.visit_date.value), weather_for(row))
+            ev = assemble.Evaluator(ctx)
+            usable = [a for a in D.activities.values() if assemble._usable(ev.all(assemble._mode_for(ctx, D.site_of(a).area))[a.id], ctx)]
+            matched = [a for a in usable if {a.primary_tag, a.secondary_tag} & set(row['interests'])]
+            pool = matched if len(matched) >= 2 else usable
+            row['previous_activities'] = [a.id for a in attitudes.sample(pool, min(2, len(pool)))]
+            row['avoid_previous'] = attitudes.random() < .6
     return rows
+
+
+def weather_for(person):
+    from app.schemas.weather import WeatherContext, DayForecast
+    day = date.fromisoformat(person['visit_date'])
+    rainy = person.get('rainy', False)
+    return WeatherContext(fetched_at=now_for(day), forecast_ok=True, warnings_ok=True, volcano_ok=True,
+        forecasts={pref: [DayForecast(date=day, weather_code='300' if rainy else '100',
+                    weather_text='雨' if rainy else '晴れ', pop=70 if rainy else 10, source_area=pref)]
+                   for pref in ('050000', '060000')})
 
 
 def stay_answer(p, person, now):
     from app.usecases.planning.stay import apply_stay
-    truth = PlanContext.build(D, true_state(p.plan_state, person), now, None)
+    truth = PlanContext.build(D, true_state(p.plan_state, person), now, weather_for(person))
     candidates = []
     for option in p.question.options:
         choice = option.action.chip_id.split(':', 1)[1]
         if choice == 'custom':
             continue
         state = p.plan_state.model_copy(deep=True)
-        apply_stay(state, choice, now, D, None, 'ja')
-        ctx = PlanContext.build(D, state, now, None)
+        apply_stay(state, choice, now, D, weather_for(person), 'ja')
+        ctx = PlanContext.build(D, state, now, weather_for(person))
         ds, de = abs(ctx.start-person['start_time']), abs(ctx.end-truth.end)
         if max(ds, de) <= 30:
             candidates.append((ds+de, option.action))
@@ -79,6 +105,8 @@ def action(key, value):
 def answer(p, person, flow):
     q = p.question
     key = q.key if q else 'visit_date' if p.status == 'need_date' else 'start_time'
+    if key in ('rain', 'peak', 'repeat', 'walk', 'booking', 'bear'):
+        return situational_action(key, person)
     if key == 'stay':
         return stay_answer(p, person, now_for(date.fromisoformat(person['visit_date'])))
     if key == 'origin':
@@ -116,6 +144,20 @@ def answer(p, person, flow):
     raise AssertionError((p.status, key))
 
 
+def situational_action(key, person):
+    if key == 'rain' or key == 'rain_outdoor':
+        return action('weather_mode', 'fair' if person['rain_ok'] else 'rain')
+    if key == 'peak':
+        return action('peak_first', person['prefers_peak'])
+    if key == 'repeat':
+        return action('avoid_previous', person['avoid_previous'])
+    if key == 'walk':
+        return action('effort', 'easy' if person['effort'] == 'easy' else 'normal')
+    if key in ('booking', 'bear'):
+        return action(key, 'keep' if person[key+'_ok'] else 'drop')
+    raise AssertionError(key)
+
+
 def ids(p):
     return [s.activity_id for s in p.slots if s.activity_id]
 
@@ -134,14 +176,14 @@ def true_state(st, person):
 def fit(p, person):
     truth = true_state(p.plan_state, person)
     now = now_for(date.fromisoformat(person['visit_date']))
-    ctx = PlanContext.build(D, truth, now, None)
+    ctx = PlanContext.build(D, truth, now, weather_for(person))
     ev = assemble.Evaluator(ctx)
     usable = {a.id for a in D.activities.values() if assemble._usable(ev.all(assemble._mode_for(ctx, D.site_of(a).area))[a.id], ctx)}
     acts = ids(p)
     blocked = [a for a in acts if a not in usable]
     minutes = lambda s: int(s.split(':')[0])*60 + int(s.split(':')[1])
     outside = [s.activity_id for s in p.slots if s.activity_id and (minutes(s.start) < person['start_time'] or minutes(s.end) > ctx.end)]
-    # Reconstruct travel from the true origin even when A/C/B35 never asked it.
+    # 出発地を聞かない A/C も、実際の出発地からの往復で判定する。
     from app.usecases.planning.travel import origin_minutes, round5
     def site_id(slot):
         if slot.activity_id:
@@ -165,12 +207,38 @@ def fit(p, person):
         travel_outside.append('return')
     missing_plan = False
     if p.status == 'no_plan':
-        probe = plan(truth, now, None, data=D, lang='ja')
+        probe = plan(truth, now, weather_for(person), data=D, lang='ja')
         missing_plan = probe.status == 'ok' and bool(ids(probe))
     hits = [any(D.value_tags.get(a, {}).get(v) == 2 for a in acts) for v in person['values']]
     ceiling = [any(D.value_tags.get(a, {}).get(v) == 2 for a in usable) for v in person['values']]
     violations = len(blocked) + len(outside) + len(travel_outside) + int(missing_plan)
-    return dict(violations=violations, blocked=blocked, outside=outside, travel_outside=travel_outside, missing_plan=missing_plan,
+    from app.usecases.planning.scoring import season_fit
+    from app.usecases.planning.gates import _bear_notices
+    from app.usecases.planning.engine import _assemble
+    mismatch = []
+    if person.get('rainy'):
+        if not person['rain_ok'] and any(D.activities[a].weather >= 3 and D.activities[a].indoor_outdoor == 'outdoor' for a in acts):
+            mismatch.append('rain')
+        if person['rain_ok'] and getattr(p, 'mode', 'fair') == 'rain':
+            alt = p.plan_state.model_copy(deep=True)
+            alt.weather_mode = 'fair'
+            _, result = _assemble(alt, now, weather_for(person), D)
+            if result.plan and any(it.act and it.act.indoor_outdoor == 'outdoor' for it in result.plan.items):
+                mismatch.append('rain_outdoor')
+    if person.get('prefers_peak') and not any(season_fit(D.activities[a], ctx.day)[0] == 1 for a in acts) and any(season_fit(D.activities[a], ctx.day)[0] == 1 for a in usable):
+        mismatch.append('peak')
+    if person.get('avoid_previous') and set(acts) & set(person.get('previous_activities', [])):
+        mismatch.append('repeat')
+    focus = p.plan_state.focus or next(iter(p.plan_state.pinned.values()), None)
+    if focus in acts:
+        act = D.activities[focus]
+        if not person.get('booking_ok', True) and (act.raw.get('booking') or {}).get('required'):
+            mismatch.append('booking')
+            violations += 1
+        if not person.get('bear_ok', True) and _bear_notices(act, ctx, act.indoor_outdoor != 'indoor')[1]:
+            mismatch.append('bear')
+    satisfied = not violations and (any(hits) or not any(ceiling))
+    return dict(situational_mismatch=mismatch, fit_all=satisfied and not mismatch, violations=violations, blocked=blocked, outside=outside, travel_outside=travel_outside, missing_plan=missing_plan,
                 coverage_any=any(hits), coverage_all=all(hits), ceiling_any=any(ceiling), ceiling_all=all(ceiling),
                 coverage_relative_any=any(h and c for h, c in zip(hits, ceiling)),
                 coverage_relative_all=all(h for h, c in zip(hits, ceiling) if c),
@@ -187,8 +255,8 @@ def premise_mismatch(p, person, questions, now):
             asked.add(act.get('key'))
         for item in act.get('items') or []:
             asked.add(item['key'])
-    ctx = PlanContext.build(D, p.plan_state, now, None)
-    truth = PlanContext.build(D, true_state(p.plan_state, person), now, None)
+    ctx = PlanContext.build(D, p.plan_state, now, weather_for(person))
+    truth = PlanContext.build(D, true_state(p.plan_state, person), now, weather_for(person))
     wrong = {}
     for k in ORDER:
         used, actual = getattr(p.plan_state.conditions, k).value, person[k]
@@ -222,7 +290,7 @@ def correct(p, person, now):
             break
         differing = [k for k in ORDER if getattr(p.plan_state.conditions, k).value != person[k]
                      and not (k == 'start_time' and (getattr(p.plan_state.conditions, k).value or 540) == max(540, person[k]))
-                     and not (k == 'end_time' and person[k] is not None and getattr(p.plan_state.conditions, k).value == min(person[k], PlanContext.build(D, p.plan_state, now, None).day_end))]
+                     and not (k == 'end_time' and person[k] is not None and getattr(p.plan_state.conditions, k).value == min(person[k], PlanContext.build(D, p.plan_state, now, weather_for(person)).day_end))]
         # A condition explains a violation if restoring its assumed value in
         # the true context makes a blocked activity usable (or fixes time).
         explaining = []
@@ -232,7 +300,7 @@ def correct(p, person, now):
             elif current['blocked']:
                 probe = true_state(p.plan_state, person)
                 getattr(probe.conditions, k).value = getattr(p.plan_state.conditions, k).value
-                ctx = PlanContext.build(D, probe, now, None)
+                ctx = PlanContext.build(D, probe, now, weather_for(person))
                 ev = assemble.Evaluator(ctx)
                 if any(assemble._usable(ev.all(assemble._mode_for(ctx, D.site_of(D.activities[a]).area))[a], ctx) for a in current['blocked']):
                     explaining.append(k)
@@ -247,11 +315,17 @@ def correct(p, person, now):
         else:
             break
         before = ids(p)
-        p = plan(p.plan_state, now, None, act, data=D, lang='ja')
+        p = plan(p.plan_state, now, weather_for(person), act, data=D, lang='ja')
         assert p.status in ('ok', 'no_plan'), p.status
         current = fit(p, person)
         corrections.append(dict(key=k, action=act.storage_fields(), replaced=len(set(before)-set(ids(p))),
                                 ids=ids(p), fit=current))
+    for key in list(current['situational_mismatch']):
+        before = ids(p)
+        p = plan(p.plan_state, now, weather_for(person), situational_action(key, person), data=D, lang='ja')
+        current = fit(p, person)
+        corrections.append(dict(key=key, action=situational_action(key, person).storage_fields(),
+                                replaced=len(set(before)-set(ids(p))), ids=ids(p), fit=current))
     return corrections, current
 
 
@@ -259,11 +333,8 @@ def job(args):
     person, flow = args
     original = voi.VOI_MODE, voi.VOI_MIN_CHANGED
     try:
-        if flow.startswith('B-'):
-            _, voi.VOI_MODE, threshold = flow.split('-')
-            voi.VOI_MIN_CHANGED = int(threshold)
         voi._CACHE.clear()
-        st = PlanState(intake=True, asked=['voi', 'stay_custom', 'origin'] if flow == 'B35' else ['voi'] if flow.startswith('B-') else [])
+        st = PlanState(intake=True, asked=['voi', 'agentq'] if flow == 'B41' else ['voi'] if flow == 'B40' else [], previous_activities=person.get('previous_activities', []))
         if flow == 'C':
             st.prompted_time = True
             # visit_date actions reset prompted_time; confirm the default
@@ -271,7 +342,7 @@ def job(args):
             st.conditions.start_time.status = 'confirmed'
             st.asked += ['start_time', 'party', 'has_car', 'effort', 'interest']
         now = now_for(date.fromisoformat(person['visit_date']))
-        p = plan(st, now, None, data=D, lang='ja')
+        p = plan(st, now, weather_for(person), data=D, lang='ja')
         questions = []
         for _ in range(30):
             if not p.status.startswith('need_'):
@@ -279,10 +350,10 @@ def job(args):
             act = answer(p, person, flow)
             questions.append(dict(key=p.question.key if p.question else 'visit_date' if p.status == 'need_date' else 'start_time',
                                   text=p.question.text if p.question else p.notes, action=act.storage_fields()))
-            p = plan(p.plan_state, now, None, act, data=D, lang='ja')
+            p = plan(p.plan_state, now, weather_for(person), act, data=D, lang='ja')
         assert p.status in ('ok', 'no_plan'), p.status
         first = fit(p, person)
-        truth = PlanContext.build(D, true_state(p.plan_state, person), now, None)
+        truth = PlanContext.build(D, true_state(p.plan_state, person), now, weather_for(person))
         long_day = person['start_time'] <= 600 and person['end_time'] is None
         rows = [s for s in p.slots if s.activity_id or s.kind == 'lunch']
         end = p.return_leg.time if p.return_leg else rows[-1].end if rows else None
@@ -306,7 +377,7 @@ def job(args):
             fix_action = PlanAction(kind='set_conditions', items=[
                 dict(key=k, value='sunset' if k == 'end_time' and person[k] is None else person[k])
                 for k in mismatch['wrong']])
-            fixed = plan(p.plan_state.model_copy(deep=True), now, None, fix_action, data=D, lang='ja')
+            fixed = plan(p.plan_state.model_copy(deep=True), now, weather_for(person), fix_action, data=D, lang='ja')
             assert fixed.status in ('ok', 'no_plan'), fixed.status
             assumption_fix = dict(action=fix_action.storage_fields(), replaced=len(set(first_ids)-set(ids(fixed))),
                                   ids=ids(fixed), fit=fit(fixed, person))
@@ -363,6 +434,13 @@ def summarize(rows):
     for level in ('any', 'all'):
         eligible = [r for r in rows if r['first']['ceiling_'+level]]
         m['coverage_relative_'+level] = mean([r['first']['coverage_relative_'+level] for r in eligible])
+    sequences = Counter(tuple(q['key'] for q in r['questions']) for r in rows)
+    m['distinct_key_sequences'] = len(sequences)
+    m['distinct_text_sequences'] = len({tuple(str(q['text']) for q in r['questions']) for r in rows})
+    m['distinct_texts'] = len({str(q['text']) for r in rows for q in r['questions']})
+    m['most_common_sequence_share'] = max(sequences.values())/len(rows)
+    m['fit_all'] = mean([r['first']['fit_all'] for r in rows])
+    m['situational_mismatch'] = {k: mean([k in r['first']['situational_mismatch'] for r in rows]) for k in ('rain', 'rain_outdoor', 'peak', 'repeat', 'booking', 'bear')}
     return m
 
 
@@ -382,79 +460,26 @@ def run(people=None, workers=1):
     for group, predicate in groups.items():
         selected = {p['id'] for p in people if predicate(p)}
         breakdown[group] = {f: summarize(rs) for f in FLOWS if (rs := [r for r in rows if r['flow'] == f and r['persona'] in selected])}
-    a = metrics['A']
-    eligible = [f for f in FLOWS if f.startswith('B-') and metrics[f]['satisfied'] >= a['satisfied']-.02-1e-12 and metrics[f]['violation_rate'] <= a['violation_rate']+.01+1e-12]
-    chosen = min(eligible, key=lambda f: (metrics[f]['violation_rate'], -metrics[f]['satisfied'], metrics[f]['questions_mean'], FLOWS.index(f))) if eligible else 'B-any-1'
-    return rows, dict(seed=35, n=len(people), flows=metrics, breakdown=breakdown, eligible=eligible, chosen=chosen)
-
-
-def comparison_report(metrics):
-    baseline = OUT / 'plan35' / 'metrics.json'
-    if not baseline.exists():
-        return ''
-    old = json.loads(baseline.read_text())['flows']
-    lines = ['# 計画35 → 計画36 比較', '',
-             '同じ seed=35 の240人（希望条件は維持、別 RNG で出発地を追加）。旧値は移動を含まない指標なので違反率・満足率を直接比較できない。B35 は旧 B-any-1 の聞き取りを現行エンジンで再現し、新指標で往復移動も判定する。', '',
-             '| Flow | 35 問数 | 36 問数 | 35 違反率* | 36 違反率 | 35 満足* | 36 満足 | 35 修正 | 36 修正 |',
-             '|---|---:|---:|---:|---:|---:|---:|---:|---:|']
-    for flow, current in metrics['flows'].items():
-        previous = old.get('B-any-1' if flow == 'B35' else flow)
-        lines.append(f"| {flow} | {previous['questions_mean']:.2f} | {current['questions_mean']:.2f} | {previous['violation_rate']:.1%} | {current['violation_rate']:.1%} | {previous['satisfied']:.1%} | {current['satisfied']:.1%} | {previous['corrections_mean']:.2f} | {current['corrections_mean']:.2f} |")
-    lines += ['', 'B35 と B-any-1 の問数差は stay の追加・custom picker・origin、および移動を考慮した後の VOI 判定差。A/C/B35 は出発地を聞かないため、新指標では移動が希望時間からはみ出す。B の残る違反には未申告の同行者条件等と、30分以内の stay 近似による希望終了超過がある。満足率は価値の一致も要求し、移動を入れると置ける体験が減る。全日程は前日現在として実行し、今日の stay は単体テストで確認する。', '', '以下に全指標・質問別件数・事例。', '']
-    return '\n'.join(lines)
+    return rows, dict(seed=35, n=len(people), flows=metrics, breakdown=breakdown)
 
 
 def report(m, people, rows):
-    pct = lambda x: '—' if x is None else f'{100*x:.1f}%'
-    lines = ['# 計画36 rule-based simulated intake', '',
-             f"seed=35; n={m['n']}; runtime={m.get('seconds', 0):.1f}s. No LLM or network. Weather=None; now=visit day−1 20:00 JST.",
-             'Start weights 8/9/10/13h=15/45/25/15; end default/15/16h=60/20/20. One child when present; party size=adults+child. Truth effort is never weakened.',
-             'C confirms its default start status because the date action resets prompted_time; the value remains None (09:00).',
-             'Stay chips match both true endpoints within 30 minutes, otherwise use custom. B35 uses stay_custom/origin markers (old picker; no origin). Origin RNG is separate to preserve plan35 preferences. Fit uses the true origin, rounded five-minute outbound/return travel and the raw preferred departure. All dates are tomorrow, so start_past should remain zero. UI clamps 8h to 9h and end to sunset/17h. B overlapping party attributes: children, then wheelchair, then 75+; only one card. Additional unavailable-focus cards count as questions.',
-             'Violations sum unusable activities + activities outside true time + departure/return outside the true window + false no_plan. Travel checks include located lunch rows. The usable-value ceiling remains activity-based, not a search for a complete origin-aware itinerary. Coverage includes no_plan; relative coverage is conditional on a true usable ceiling (all requires all chosen values possible). Satisfaction follows the specified proxy, including impossible-value/no-plan cases.',
-             'Correction size counts old activity IDs absent after the correction; means include zero corrections and give-ups. Explanatory corrections test one assumed condition in the otherwise true context. Ties use specified condition order.', '',
-             '| Flow | Questions mean/median | Violation % | Violations mean | Value any/all | Relative any/all | Interest | Satisfied | Corrections | Replaced | Give up | Total turns | Wrong %/mean | Shown %/mean | Silent %/mean | Realistic turns | After-fix corrections | Fix replaced all/fixed |',
-             '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
-    for f, r in m['flows'].items():
-        lines.append(f"| {f} | {r['questions_mean']:.2f}/{r['questions_median']:g} | {pct(r['violation_rate'])} | {r['violations_mean']:.2f} | {pct(r['coverage_any'])}/{pct(r['coverage_all'])} | {pct(r['coverage_relative_any'])}/{pct(r['coverage_relative_all'])} | {pct(r['interest_match'])} | {pct(r['satisfied'])} | {r['corrections_mean']:.2f} | {r['replaced_mean']:.2f} | {pct(r['gave_up'])} | {r['total_turns']:.2f} | {pct(r['wrong_rate'])}/{r['wrong_mean']:.2f} | {pct(r['shown_rate'])}/{r['shown_mean']:.2f} | {pct(r['silent_rate'])}/{r['silent_mean']:.2f} | {r['realistic_turns']:.2f} | {r['realistic_corrections_mean']:.2f} | {r['assumption_fix_replaced_mean']:.2f}/{r['assumption_fix_replaced_conditional'] or 0:.2f} |")
-    spare = m['flows']['B-any-1'].get('spare_at_return')
-    if spare:
-        lines += ['', 'Long true window (start ≤ 10:00, end sunset), FIRST B-any-1 plan spare at return (minutes): ' + json.dumps(spare, ensure_ascii=False),
-                  'Same personas, unused minutes in the window (window − activities − lunch − travel incl. the return): ' + json.dumps(m['flows']['B-any-1'].get('idle_in_window'), ensure_ascii=False), '']
-    lines += ['', 'Per-question ask counts and custom picker rate: '+json.dumps({f: dict(asked=r['asked'], custom_picker_rate=r['custom_picker_rate']) for f,r in m['flows'].items()}, ensure_ascii=False), '', f"Chosen: **{m['chosen']}**. Among variants meeting the constraints, prefer lowest violation rate, then highest satisfaction, then fewest questions. Constraints: satisfied ≥ A−2 percentage points and violations ≤ A+1 point; remaining ties use flow order. Eligible: {', '.join(m['eligible']) or 'none; conservative any/1 retained'}.", '',
-              '## Groups', '', '| Group | Flow | n | Questions | Violations |', '|---|---|---:|---:|---:|']
-    for g, fs in m['breakdown'].items():
-        for f, r in fs.items():
-            lines.append(f"| {g} | {f} | {r['n']} | {r['questions_mean']:.2f} | {pct(r['violation_rate'])} |")
-    lines += ['', 'Premise mismatch counts unasked conditions differing from truth, even when the plan is usable. Times compare effective UI-clamped windows. Shown means explicitly stated by B’s premise sentence (count, selected party qualifier, car, effort); all other assumptions are silent in prose, though editable in condition pills. Realistic turns = questions + one batch set_conditions turn if any mismatch + remaining usability/value corrections. Fix replaced reports old activity IDs removed, averaged over all personas / only personas needing a fix. Shown and silent rates overlap when both occur. Each session starts with a generic request (empty plan call). B asks values first, as production does; the baseline A/C engine flows ask date first. No date or values are supplied before the first question.', '', '## Wrong premise keys (personas)', '']
-    for f, r in m['flows'].items():
-        lines.append(f"- {f}: shown {json.dumps(r['shown_keys'])}; silent {json.dumps(r['silent_keys'])}")
-    lines += ['', '## Asked and skipped', '']
-    for f, r in m['flows'].items():
-        lines.append(f"- {f}: asked {json.dumps(r['asked'], ensure_ascii=False)}; skipped/premises {json.dumps(r['skipped'], ensure_ascii=False)}")
-    chosen = m['flows'][m['chosen']]
-    lines += ['', '## Findings', '',
-              f"Selected B saves {m['flows']['A']['questions_mean']-chosen['questions_mean']:.2f} questions/person; first satisfaction changes by {100*(chosen['satisfied']-m['flows']['A']['satisfied']):+.2f} points and violations by {100*(chosen['violation_rate']-m['flows']['A']['violation_rate']):+.2f} points.",
-              'Feasibility thresholds are identical: that mode ignores the replacement threshold. Interest is never asked after the shared experience-card step, so these sessions do not measure the interest VOI probe.',
-              'The VOI probe varies one condition at a time under current assumptions. A question can look irrelevant before a different hidden condition is disclosed; group results and the misses below expose those interactions.', '',
-              'Selected-B first-plan violations (persona, truth, blocked activity titles):', '']
-    by_id = {p['id']: p for p in people}
-    for r in rows:
-        if r['flow'] == m['chosen'] and r['first']['violations']:
-            person = by_id[r['persona']]
-            lines.append(f"- {r['persona']}: {json.dumps({k: person[k] for k in ORDER}, ensure_ascii=False)}; blocked={', '.join(D.activities[a].title for a in r['first']['blocked'])}; outside={r['first']['outside']}; false no_plan={r['first']['missing_plan']}")
-    lines += ['', '## Examples', '']
-    examples = [('adults with car summer', lambda p: p['has_car'] and p['youngest']=='none' and not p['has_75plus'] and not p['wheelchair'] and date.fromisoformat(p['visit_date']).month in (6,7,8)),
-                ('children preschool', lambda p: p['youngest']=='preschool'),
-                ('no car winter', lambda p: not p['has_car'] and date.fromisoformat(p['visit_date']).month in (12,1,2))]
-    for label, pred in examples:
+    lines = ['# 計画41 模擬利用者', '',
+             'seed=35、天気 seed=4135、状況の態度 seed=4235。全流れで同じ天気・希望。ネットワーク・LLMなし。', '',
+             '| 流れ | 問数 平均/中央値 | 違反 | 満足 | fit_all | 状況不一致 | 修正 | 現実的ターン | キー列種類 | 文列種類 | 文種類 | 最多列割合 |',
+             '|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|']
+    for flow, r in m['flows'].items():
+        mismatches = ', '.join(f"{k}:{v:.1%}" for k,v in r['situational_mismatch'].items())
+        lines.append(f"| {flow} | {r['questions_mean']:.2f}/{r['questions_median']:g} | {r['violation_rate']:.1%} | {r['satisfied']:.1%} | {r['fit_all']:.1%} | {mismatches} | {r['corrections_mean']:.2f} | {r['realistic_turns']:.2f} | {r['distinct_key_sequences']} | {r['distinct_text_sequences']} | {r['distinct_texts']} | {r['most_common_sequence_share']:.1%} |")
+    lines += ['', '問い別件数: '+json.dumps({f:r['asked'] for f,r in m['flows'].items()}, ensure_ascii=False), '', '## 状況別の問い', '']
+    for label, pred in [('雨の日', lambda p:p['rainy']), ('子どもと見ごろ', lambda p:p['youngest']!='none' and date.fromisoformat(p['visit_date']).month in (5,6,7,8,9,10)), ('再訪', lambda p:bool(p['previous_activities']))]:
         person = next((p for p in people if pred(p)), None)
-        lines += [f'### {label}', '', json.dumps(person, ensure_ascii=False), '']
         if person:
+            lines.append(f"### {label}（{person['id']}）")
             for r in rows:
-                if r['persona'] == person['id'] and r['flow'] in ('A', m['chosen'], 'C'):
-                    lines += [f"- {r['flow']}: questions → {json.dumps(r['questions'], ensure_ascii=False)}; first plan → {' / '.join(r['first_titles']) or r['first_status']}; corrections → {json.dumps(r['corrections'], ensure_ascii=False)}"]
-    return comparison_report(m) + '\n'.join(lines)+'\n'
+                if r['persona'] == person['id']:
+                    lines.append(f"- {r['flow']}: "+' → '.join(str(q['text']) for q in r['questions']))
+    return '\n'.join(lines)+'\n'
 
 
 def main():

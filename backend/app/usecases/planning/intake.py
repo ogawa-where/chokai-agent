@@ -139,6 +139,9 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
             sentences.append(part)
     text = (" " if lang == "en" else "").join(sentences)
     if p.question:
+        p.question.lead = (" " if lang == "en" else "").join(sentences[:-1])
+        if p.question.lead and lang == "en":
+            p.question.lead += " "
         p.question.text = text
     else:
         p.notes = [text]
