@@ -162,6 +162,13 @@ class PlanState(BaseModel):
     )
     prompted_time: bool = Field(default=False, description="出発時刻を聞いたか（会話で1回だけ。§5.2）")
     asked: list[str] = Field(default_factory=list)
+    # 計画41：状況に合わせた問いの答え（None は聞いていない＝今までどおり）
+    peak_first: bool | None = Field(default=None, description="見ごろの体験を優先する（問い peak の答え）")
+    avoid_previous: bool | None = Field(default=None, description="前の会話のプランの体験を避ける（問い repeat の答え）")
+    previous_activities: list[str] = Field(default_factory=list, max_length=12,
+                                           description="前の会話の最後のプランにあった体験（会話の始めに入れる）")
+    # 計画41：会話をまたいで覚える状況の答え（preferences。次の会話では確かめの問いになる）
+    learned: dict[str, bool] = Field(default_factory=dict)
     weather_sig: str | None = Field(default=None, description="前回の計画に使った気象の要約（変化の1行用）")
     history: list[HistoryEntry] = Field(default_factory=list, max_length=40)
 
@@ -233,6 +240,28 @@ class Question(BaseModel):
     options: list[QuestionOption]
     free_text: bool = True
     max_choices: int | None = None
+    # 計画41：コードが作った問いの候補のうち、この問いがどれか（None は計画40 までの問い）
+    candidate_id: str | None = None
+    # 計画41：問いの前の文（相づち・案内・予報の1言）。問いの文を書き直すとき lead＋新しい問いにする
+    lead: str = ""
+
+
+class QuestionCandidate(BaseModel):
+    """計画41：最初のプランの前に、コードが作る問いの候補（情報の価値で答えがプランを変えるものだけ）。
+
+    事実は why・facts・text にあるものだけ（すべてデータと状態から）。エージェント（LLM）は候補から1つを選び、
+    facts をすべて含む自然な問いの文を書く。検証に落ちたら text（コードの文）を使う。"""
+
+    id: str = Field(max_length=80)
+    key: str = Field(max_length=40)
+    kind: Literal["feasibility", "preference"] = "preference"
+    value: float = 0.0
+    why: str = Field(default="", description="理由の1節（利用者の言語、データに基づく）。例：10月28日は雨の予報（降水確率70%）")
+    topic: str = Field(default="", description="何を伺うか（考えの要約用）。例：屋内中心にするか")
+    effect: str = Field(default="", description="答えでプランがどう変わるか（利用者の言語）")
+    facts: list[str] = Field(default_factory=list, description="問いの文が必ず含む語（日付・体験名・季節など）")
+    text: str = Field(description="コードの問いの文（予備）")
+    options: list[QuestionOption] = Field(default_factory=list)
 
 
 class PlanRequest(BaseModel):
@@ -487,6 +516,8 @@ class PlanPayload(BaseModel):
     )
     plan_state: PlanState
     question: Question | None = None
+    # 計画41：この問いを選んだ候補の一覧（エージェントが選び直し・言い直すための材料。画面は使わない）
+    question_candidates: list[QuestionCandidate] = Field(default_factory=list)
     can_undo: bool = Field(default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる。§4.3）")
     snapshot_id: int | None = Field(
         default=None, description="このプランを書いた snapshot の id（保存後にサーバが立てる。登録で使う：§5.1 C）"
