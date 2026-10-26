@@ -326,3 +326,18 @@ def test_walk_answer_normal_sticks_and_changes_plan(member):
     assert (answered.conditions.effort.value, answered.conditions.effort.status) == ('normal', 'confirmed')
     assert engine.has_weak_member(answered)
     assert activity_ids(engine._assemble(st, NOW, weather, D)[1]) != activity_ids(engine._assemble(answered, NOW, weather, D)[1])
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_answer_to_situational_question_gets_its_own_ack(lang):
+    """計画41：予約の問いに答えたあとの次の問い（雨など）が「では、そのまま進めます」で始まらない。"""
+    booked = next(a for a in D.activities.values() if (a.raw.get('booking') or {}).get('required'))
+    st = initial(DAY)
+    st.focus = booked.id
+    q, _ = sq.next_question(st, context(st, rain(DAY)), lang)
+    assert q.key == 'booking'
+    p = engine.plan(st, NOW, rain(DAY), q.options[0].action, D, lang=lang)
+    assert p.status == 'need_question' and p.question.key == 'rain'
+    text = p.question.text
+    assert not text.startswith(('では、そのまま', 'OK, ')), text
+    assert text.startswith('予約して行くんですね' if lang == 'ja' else "Got it, you'll book it"), text
