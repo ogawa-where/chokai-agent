@@ -182,13 +182,10 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         st.asked.append("party_children")
     if active(st) and "voi" in st.asked and action and action.kind == "set_conditions" and "party" in state.asked:
         keys = {i.key for i in action.items or []}
-        if ("youngest" in keys and "party_size" not in keys) or keys == {"party_size"}:
-            from app.usecases.planning.voi import matters
-            count_matters, _ = matters(state, "party_count", now, weather, data)
-            if "party_size" not in keys or not count_matters:
-                for marker in ("premise:party_count", "skip:party_count:" + ("known" if count_matters else "same_plan")):
-                    if marker not in st.asked:
-                        st.asked.append(marker)
+        if (keys & {"has_75plus", "wheelchair"} and "party_size" not in keys
+                and st.conditions.party_size.status == "default"):
+            if "premise:party_count" not in st.asked:
+                st.asked.append("premise:party_count")
     apply_weakest_member(st, state)
     if (action is not None and action.kind == "set_condition" and action.key == "interest"
             and "interest" in state.asked and result.change_note is None):
