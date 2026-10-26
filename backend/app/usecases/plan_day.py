@@ -228,6 +228,7 @@ class PlanTurn:
     lang: str = "ja"
     intake_questions: bool = False
     intake_voi: bool = True
+    intake_agent_questions: bool = True
     offer_options: bool = False
     ask_only: bool = False  # 表示中の ok のプランがあれば、状態もプランも変えず質問として扱う
     payloads: list[PlanPayload] = field(default_factory=list)
@@ -918,6 +919,7 @@ async def apply_pending_values_answer(
         payload = plan(state, now, turn.weather, action, data=get_planning_data(settings), lang=turn.lang)
     else:
         payload = await build_plan(state, action, now=now, settings=settings, lang=turn.lang)
+    payload = await finalize_turn_question(payload, turn, settings)
     shown = turn.plan_payload
     if payload.status == "need_experience":
         payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)
@@ -1471,6 +1473,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     prev = turn.current_state()
     if turn.plan_payload is None and not turn.payloads and turn.intake_questions:
         prev.intake = True
+        if turn.intake_agent_questions and 'agentq' not in prev.asked:
+            prev.asked.append('agentq')
         if turn.intake_voi and "voi" not in prev.asked:
             prev.asked.append("voi")  # Flow marker, like intake_done.
     # 表示中のプラン（status ok）があるときは、日付・時刻は date_text・start_text（明示の語句）からだけ取る
@@ -1744,7 +1748,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         if "focus_duration" not in prev.asked:
             payload.plan_state.asked = [k for k in payload.plan_state.asked if k != "focus_duration"]
         question_text = payload.notes[0] if payload.status == "need_date" else None
-        if payload.question and payload.question.key == "stay":
+        if payload.question and payload.question.candidate_id:
+            question_text = next(c.text for c in payload.question_candidates if c.id == payload.question.candidate_id)
+        elif payload.question and payload.question.key == "stay":
             from app.usecases.planning.stay import stay_question
             question_text = stay_question(payload.plan_state, PlanContext.build(data,payload.plan_state,now,weather),lang).text
         elif payload.question and payload.question.key in ("origin", "start_past"):
@@ -1758,6 +1764,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         utterance(payload, prev, now, weather, data, lang, hints=extra_notes, question_text=question_text)
     elif payload.status != "need_question":
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
+
+    payload = await finalize_turn_question(payload, turn, s)
 
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
@@ -2538,10 +2546,53 @@ def bare_recommendation(text: str) -> bool:
     return bool(_BARE_RECOMMENDATION.fullmatch(text))
 
 
+_STOP_QUESTIONS = re.compile(
+    r'もう(?:組んで|作って|プランを)|早く(?:組|作)|とりあえず(?:組|作|プラン)|'
+    r'\bjust (?:make|build|plan)\b|\bplan it now\b|\bthat[\']?s enough questions\b|\bstop asking\b', re.I)
+
+
+def stop_questions_requested(text):
+    return bool(_STOP_QUESTIONS.search(text))
+
+
+async def finalize_turn_question(payload, turn, settings):
+    from app.usecases.question_writer import write_question
+    now = turn.now or datetime.now(JST)
+    async def replan(state):
+        if turn.weather is not None:
+            return plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
+        return await build_plan(state, now=now, settings=settings, lang=turn.lang)
+    return await write_question(payload, settings, turn.lang, replan)
+
+
+_SITUATIONAL_WORDS = {
+    'rain': (('屋内', 'indoors', 'indoor'), ('外', 'outside', 'outdoor')),
+    'peak': (('優先', 'prioritize'), ('こだわらない', 'not important')),
+    'booking': (('予約', 'keep', 'book'), ('替え', 'replace')),
+    'bear': (('続け', 'keep'), ('避け', 'avoid')),
+    'walk': (('少なめ', '短く', 'less', 'short'), ('そのまま', 'usual')),
+    'repeat': (('別の', 'different'), ('同じ', 'same')),
+    'has_car': (('車あり', 'drive'), ('車なし', 'no car')),
+    'effort': (('らく', 'easy'), ('ふつう', 'moderate'), ('しっかり', 'active')),
+}
+
+
 def pending_intake_action(shown, text, lang='ja', today=None):
     if not (shown and shown.status == 'need_question' and shown.question and len(text.strip()) <= 160):
         return None
     key = shown.question.key
+    if key in _SITUATIONAL_WORDS:
+        options = [o for o in shown.question.options if not o.skip]
+        word = _short_reply(text)
+        index = 0 if word in _YES else 1 if word in _NO else None
+        if index is None:
+            matches = [i for i, o in enumerate(options) if o.label.casefold() in text.casefold()]
+            if not matches:
+                matches = [i for i, words in enumerate(_SITUATIONAL_WORDS[key]) if any(w in text.casefold() for w in words)]
+            if len(matches) == 1:
+                index = matches[0]
+        if index is not None and index < len(options):
+            return options[index].action.model_copy(deep=True)
     if key == 'stay':
         from app.usecases.planning.stay import parse_stay
         parsed = parse_stay(text,lang,today=shown.plan_state.conditions.visit_date.value == today)
@@ -2557,6 +2608,28 @@ def pending_intake_action(shown, text, lang='ja', today=None):
 
 async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
+    shown = turn.plan_payload
+    if shown and intake_active(shown.plan_state) and shown.status.startswith('need_') and stop_questions_requested(turn.user_text):
+        from app.usecases.planning import situational
+        state = turn.current_state()
+        situational.stop_asking(state)
+        # 体験の札も任意。日付・時間・出発地・同行者と成立条件は残す。
+        if 'experience' not in state.asked:
+            state.asked.append('experience')
+        if 'agentq_stop_requested' not in state.asked:
+            state.asked.append('agentq_stop_requested')
+        key = shown.question.key if shown.question else None
+        candidate = next((c for c in shown.question_candidates if c.id == shown.question.candidate_id), None) if shown.question else None
+        action = PlanAction(kind='skip_question', key=key) if key in ('values', 'interest') or key in _SITUATIONAL_WORDS and candidate and candidate.kind == 'preference' else None
+        if shown.status == 'need_experience':
+            action = PlanAction(kind='chip', chip_id='omakase')
+        if turn.weather is not None:
+            payload = plan(state, now, turn.weather, action, data=get_planning_data(settings), lang=turn.lang)
+        else:
+            payload = await build_plan(state, action, now=now, settings=settings, lang=turn.lang)
+        payload = await finalize_turn_question(payload, turn, settings)
+        turn.payloads.append(payload)
+        return payload
     action = pending_intake_action(turn.plan_payload,turn.user_text,turn.lang,now.date())
     if action is None:
         return None
@@ -2565,6 +2638,7 @@ async def answer_pending_intake(turn, settings):
         payload = plan(state,now,turn.weather,action,data=get_planning_data(settings),lang=turn.lang)
     else:
         payload = await build_plan(state,action,now=now,settings=settings,lang=turn.lang)
+    payload = await finalize_turn_question(payload, turn, settings)
     turn.payloads.append(payload)
     return payload
 

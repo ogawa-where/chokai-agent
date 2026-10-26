@@ -102,6 +102,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                                   lang=prep.lang, ask_only=ask_only, offer_options=settings.experience_options,
                                   intake_questions=settings.intake_questions,
                                   intake_voi=settings.intake_voi,
+                                  intake_agent_questions=settings.intake_agent_questions,
                                   # 根拠の照合は今の発話だけに当てる（直前の plan_note と同じ役割の行が合わさると、
                                   # 「（◯◯を選びました）」から関心や地域を拾った。計画30 の実機）
                                   user_text=user_text))
@@ -115,7 +116,10 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                 name, data = event["event"], event["data"]
                 try:
                     if name == "plan":
+                        writer_log = data.pop('_question_writer_log', None)
                         payload = PlanPayload.model_validate(data)
+                        if writer_log:
+                            payload.__pydantic_private__ = {'_question_writer_log': writer_log}
                         # 別の日を言われて組み直さなかったターン（新しい相談の勧め）は、表示中のプランと
                         # 同じ payload なので保存しない（snapshot を増やさない。設計書 2026-10-17 §5.3）
                         if conversations.should_record_plan(prep, payload):

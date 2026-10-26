@@ -185,6 +185,20 @@ async def _snapshot_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
     return None
 
 
+async def previous_activities(repos, user_id, conversation_id):
+    """直近の別の会話の、最後に表示した成立済みプランだけを使う。"""
+    try:
+        rows = [c for c in await repos.list_conversations(user_id) if c.id != conversation_id]
+        rows.sort(key=lambda c: (c.last_at, c.id), reverse=True)
+        for row in rows:
+            snap = await repos.latest_snapshot(row.id)
+            if snap and snap.payload.get('status') == 'ok':
+                return list(dict.fromkeys(s['activity_id'] for s in snap.payload.get('slots', []) if s.get('activity_id')))[:12]
+    except Exception:
+        pass
+    return []
+
+
 async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None, text: str,
                        now: datetime, client_turn_id: str | None = None, here=None) -> TurnPrep:
     """会話を用意して user message を保存し、usecase へ渡す履歴と状態を作る。
@@ -218,6 +232,11 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     # 答えが付かなかった user 発話が続いても、merge_same_role が次の発話へ改行でつなぐ（意図した動作）
     history = trim_history(merge_same_role([ChatMessage(role=r.role, content=r.content) for r in rows]))
     plan_state, snap = await current_state(repos, user.id, conv.id)
+    if snap is None:
+        activities = await previous_activities(repos, user.id, conv.id)
+        if activities:
+            plan_state = plan_state or PlanState()
+            plan_state.previous_activities = activities
     plan_payload = None
     if snap is not None:
         try:
@@ -353,6 +372,16 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     key = question_key(payload.model_dump(mode="json"))
     old_key = question_key(previous.payload) if previous else None
     try:
+        writer_log = (payload.__pydantic_private__ or {}).get('_question_writer_log')
+        if writer_log:
+            await repos.add_event(user_id, conversation_id, 'question_candidates', {
+                'ids': [c['id'] for c in writer_log['candidates']], 'kinds': [c['kind'] for c in writer_log['candidates']]})
+            await repos.add_event(user_id, conversation_id, 'question_chosen', writer_log['chosen'])
+            await repos.add_event(user_id, conversation_id, 'question_text', {
+                'text': writer_log['text'], 'reason': writer_log['reason']})
+        old_asked = ((previous.payload.get('plan_state') or {}).get('asked') or []) if previous else []
+        if 'agentq_stop_requested' in payload.plan_state.asked and 'agentq_stop_requested' not in old_asked:
+            await repos.add_event(user_id, conversation_id, 'question_stop', {})
         old_asked = set((previous.payload.get("plan_state") or {}).get("asked", [])) if previous else set()
         for marker in payload.plan_state.asked:
             if marker in old_asked:
@@ -624,6 +653,9 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         state = state or PlanState()
         if previous_payload is None and (settings or get_settings()).intake_questions:
             state.intake = True
+            state.previous_activities = await previous_activities(repos, user.id, conv.id)
+            if (settings or get_settings()).intake_agent_questions and 'agentq' not in state.asked:
+                state.asked.append('agentq')
             if (settings or get_settings()).intake_voi and "voi" not in state.asked:
                 state.asked.append("voi")  # Flow marker, like intake_done.
         from app.usecases.planning.origin import device_origin
@@ -655,6 +687,9 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         else:
             payload = await build_plan(state, action, now=now.astimezone(JST), settings=settings,
                                        lang=lang)
+            from app.usecases.question_writer import write_question
+            payload = await write_question(payload, settings or get_settings(), lang,
+                lambda st: build_plan(st, None, now=now.astimezone(JST), settings=settings, lang=lang))
             payload.first_ok = payload.status == 'ok' and (previous_payload is None or previous_payload.status != 'ok')
         prev = await repos.latest_snapshot(conv.id)
         if prev is not None and prev.payload.get("status") in ("need_experience", "need_question"):
