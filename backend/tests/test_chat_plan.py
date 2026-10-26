@@ -296,8 +296,10 @@ def test_text_uncombinable_preference_note(data):
     for tag in ("onsen", "snow", "faith_history"):
         observe(st, tag, 2, 1, status="confirmed")
     p = _payload(st, fair(DAY), data)
-    note = next(n for n in p.notes if "一緒に組める体験がありませんでした" in n)
-    assert note + "。" in plan_answer_text(p, "温泉と雪あそびと神社", data)
+    # 計画36：組み合わせられなかった関心の案内は注記（notes）でなく「どう組んだか」（decisions）に置く
+    assert not any("一緒に組める体験がありませんでした" in n for n in p.notes)
+    assert any(d.key == "uncombined" for d in p.decisions)
+    assert "一緒に組める体験がありませんでした" not in plan_answer_text(p, "温泉と雪あそびと神社", data)
 
 
 def test_text_explicit_excluded_mention_is_verbatim(data):

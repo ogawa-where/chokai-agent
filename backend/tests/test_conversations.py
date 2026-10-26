@@ -694,7 +694,8 @@ def test_plan_payload_and_note_follow_user_lang(client, repos, scripted):
     assert by["weather"]["label"] == "Weather" and by["weather"]["value_label"] == "Sunny (rain 10%)"
     assert all(_no_ja(a["label"]) and _no_ja(a["value_label"]) for a in p["assumptions"])
     assert p["chips"] and all(_no_ja(c["label"]) for c in p["chips"])
-    assert p["notes"] and all(_no_ja(n) for n in p["notes"])
+    # 計画36：移動の注意は travel_note の1行（notes は安全・プランの事実だけで、空のこともある）
+    assert all(_no_ja(n) for n in p["notes"]) and p["travel_note"] and _no_ja(p["travel_note"])
     assert p["change_note"] and _no_ja(p["change_note"])
     for s in p["slots"]:
         assert s["reason"] is None or _no_ja(s["reason"]["text"], titles)
