@@ -381,3 +381,35 @@ it("need_date の候補（期間の日）があれば、会話の中の選ぶ画
   expect(screen.getByTestId("inline-answer")).toHaveTextContent("2026年11月");
   vi.useRealTimers();
 });
+
+it.each([true, false, undefined])("first_ok=%s: 直し方の見出しと件数を切り替え、質問だけは残す", (first_ok) => {
+  setCurrentLang("ja");
+  const chips = ["other_area", "easier", "focus", "pets_off", "avoid_steep"].map(id => ({ id, label: id }));
+  render(<PlanChips plan={{ ...OK, first_ok, chips }} disabled={false} onAction={vi.fn()}
+    extra={<button>質問だけ</button>} />);
+  const group = screen.getByTestId("plan-chips");
+  expect(group.querySelector(".plan-section-label")?.textContent ?? null).toBe(first_ok ? "直し方" : null);
+  expect(group.querySelectorAll(".plan-correction-link")).toHaveLength(first_ok ? 4 : 2);
+  expect(within(group).getByRole("button", { name: "other_area" })).toBeVisible();
+  expect(within(group).getByRole("button", { name: "focus" })).toBeVisible();
+  expect(within(group).getByRole("button", { name: "質問だけ" })).toBeVisible();
+});
+
+it("直しの案は空の吹き出しと自由入力の案内を出さず、action と表示名を送る", () => {
+  const onAction = vi.fn();
+  const edit: Question = { kind: "edit", key: "edit", text: "", free_text: true, options: [
+    { label: "延ばす", action: { kind: "edit", value: '{"end_time":1080}' } },
+    { label: "このままで", action: { kind: "skip_question", key: "edit" } },
+  ] };
+  render(<><QuestionCard question={edit} disabled={false} onAction={onAction} />
+    <PlanChips plan={{ ...OK, question: edit }} disabled={false} onAction={onAction} extra={<button>質問だけ</button>} /></>);
+  const card = screen.getByTestId("chat-question");
+  expect(card.querySelector("p")).toBeNull();
+  expect(within(card).getAllByRole("button")).toHaveLength(2);
+  fireEvent.click(within(card).getByRole("button", { name: "延ばす" }));
+  expect(onAction).toHaveBeenLastCalledWith(edit.options[0].action, "延ばす");
+  fireEvent.click(within(card).getByRole("button", { name: "このままで" }));
+  expect(onAction).toHaveBeenLastCalledWith(edit.options[1].action, "このままで");
+  expect(screen.getByTestId("plan-chips").querySelectorAll(".plan-correction-link")).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "質問だけ" })).toBeVisible();
+});

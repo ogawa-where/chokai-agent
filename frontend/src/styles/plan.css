@@ -944,3 +944,6 @@ body { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   .plan-row-in { animation: none; }
 }
+
+/* 条件の要約は控えめな入口。押せる高さと既存の文字色を保つ。 */
+.condition-summary { min-height: 44px; max-width: 100%; font-size: 14px; text-align: left; color: var(--muted-foreground); background: transparent; border: none; text-decoration: none; }
