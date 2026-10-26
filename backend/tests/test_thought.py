@@ -186,3 +186,12 @@ def test_minimal_payload_still_has_two_sentences():
     for lang in ('ja', 'en'):
         text = plan_thought(p, None, TRACE, DATA, lang)
         grounded(text, p)
+
+
+def test_plan41_reason_clauses_join_naturally():
+    from app.usecases.thought import _why_ja, _why_en
+    assert _why_ja('乗馬体験は予約が必要です') == '乗馬体験は予約が必要なので'
+    assert _why_ja('10月28日（水）は雨の予報（降水確率80%）です', past=True) == '10月28日（水）は雨の予報（降水確率80%）だったので'
+    assert _why_ja('前回のプランでは象潟を入れていました') == '前回のプランでは象潟を入れていましたので'
+    assert _why_en('Rain is forecast for Sat, Oct 31') == 'rain is forecast for Sat, Oct 31'
+    assert _why_en('Horse Riding Experience needs a reservation') == 'Horse Riding Experience needs a reservation'
