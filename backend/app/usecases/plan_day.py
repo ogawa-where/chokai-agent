@@ -1482,9 +1482,13 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     from app.usecases.planning.edit_parse import EditContext, parse_edit
     from app.usecases.planning.edits import run_edit, activities
     spec = None
-    if (shown is not None and shown.status in ('ok', 'no_plan') and not args.date_text
+    # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
+    # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま
+    other_date = bool(args.date_text and args.date_text in turn.user_text and shown is not None
+                      and resolve_date(args.date_text, turn.user_text, now.date()) not in (None, shown.date))
+    if (shown is not None and shown.status in ('ok', 'no_plan') and not other_date
             and not wants_another_plan(turn.user_text, date_changed=False)):
-        if shown.question and shown.question.kind == 'edit' and turn.user_text.strip('。.!！ ').casefold() in ('このままで', 'いいえ', 'やめておく', 'no', 'keep as is'):
+        if shown.question and shown.question.kind == 'edit' and _short_reply(turn.user_text) in _NO:
             from app.usecases.planning.edits import EditOutcome
             from app.schemas.plan import HistoryEntry
             payload = shown.model_copy(deep=True)
@@ -1502,7 +1506,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                 shown_ids=list(activities(shown)), shown_titles={a: x.title for a, x in activities(shown).items()},
                 prev_assistant=turn.prev_assistant, prev_user=turn.prev_user), data, lang,
                 llm=args.edit.model_dump() if args.edit else None)
-        if spec is None and ('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and turn.user_text.strip('。!！ ').casefold() in ('はい', 'お願いします', 'そうして', 'yes', 'ok', 'sure'):
+        if spec is None and ('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and _short_reply(turn.user_text) in _YES:
             from app.usecases.planning.edit_parse import EditSpec, resolve_reference
             target = resolve_reference('', EditContext(shown_ids=list(activities(shown)), shown_titles={}, prev_assistant=turn.prev_assistant), data)
             if target:
@@ -1562,7 +1566,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         applied.state.day = prev.day.model_copy(deep=True)
         edit_weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
         turn.edit = run_edit(spec, applied.state, shown, now, edit_weather, data, lang)
-        if turn.edit.status == 'offered' and turn.edit.options and (re.search(r'延ばして|伸ばして|夜まで|extend|stay until', turn.user_text, re.I) or ('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and turn.user_text.strip('。!！ ').casefold() in ('はい', 'お願いします', 'そうして', 'yes', 'ok', 'sure')):
+        if turn.edit.status == 'offered' and turn.edit.options and (re.search(r'延ばして|伸ばして|夜まで|extend|stay until', turn.user_text, re.I) or ('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and _short_reply(turn.user_text) in _YES):
             choice = turn.edit.options[0][1]
             if choice is not None:
                 turn.edit = run_edit(choice, applied.state, shown, now, edit_weather, data, lang)
@@ -2247,6 +2251,22 @@ def _unwrap(note: str, lang: str = "ja") -> str:
     return note
 
 
+# 計画39：会話の返答に「変化の記録」の言い回しを出さない（研究者の実機：「温泉・ひと休みを多めにしました
+# （プランは変わりませんでした）」）。括弧つき・括弧を外した形・en の形を消す
+_CHANGE_LOG = {
+    "ja": re.compile(r"[（(]?(?:この日の地域の候補では、)?プランは変わりませんでした[）)]?[。]?"
+                     r"|[^。\n]*を(?:多め|少なめ|控えめ)にしました[。]?|指定の体験数では組めないため、時間内で最も近い数にしました。?"),
+    "en": re.compile(r"\(?[Tt]he plan did not change(?: with this area's candidates for the day)?\)?\.?"
+                     r"|(?:^|(?<=\. ))(?:More|Less) [^.;(]*?(?=[.;(]|$)[.;]?|The requested count does not fit; this plan uses the closest feasible count\.?"),
+}
+
+
+def strip_change_log(text: str, lang: str = "ja") -> str:
+    out = _CHANGE_LOG["en" if lang == "en" else "ja"].sub("", text)
+    out = re.sub(r"^[、。,.;\s]+", "", out)
+    return re.sub(r"[ 　]{2,}", " ", out).strip()
+
+
 def _edit_turn(p: PlanPayload) -> bool:
     from app.usecases.planning.edits import is_edit_turn
     return is_edit_turn(p)
@@ -2264,9 +2284,7 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
         text = _plan_answer_text(base, user_text, data, lang, first_ok=first_ok) + "\n" + hint
     else:
         text = _plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
-    text = text.replace(tr('diff.unchanged', lang), '').replace(tr('diff.unchanged_area', lang), '').replace(tr('note.count_unavailable', lang), '')
-    if lang == 'ja':
-        text = re.sub(r'[^。\n]*を(?:多め|少なめ|控えめ)にしました[。]?', '', text)
+    text = strip_change_log(text, lang)
     if p.addon_offer and p.addon_offer.sentence not in text:
         text += (" " if lang == "en" else "") + p.addon_offer.sentence
     return clean_english_answer(text) if lang == "en" else text
@@ -2514,14 +2532,29 @@ async def answer_pending_intake(turn, settings):
     return payload
 
 
+_YES = ('はい', 'うん', 'ええ', '延ばして', '延ばす', '伸ばして', 'お願い', 'そうして', 'そうする', 'それで', 'それでいい', 'いいよ', 'いいです',
+        'お願いします', 'おねがいします', 'yes', 'ok', 'okay', 'sure', 'please', 'extend', 'extend it', 'go ahead', 'yes please')
+_NO = ('このままで', 'このまま', 'このままでいい', 'このままがいい', 'そのままで', 'いいえ', 'やめておく', 'やめて', 'やめます', 'いらない', '結構です', 'no', 'keep as is', 'no thanks')
+
+
+def _short_reply(text: str) -> str:
+    """短い返事を比べやすくする（「延ばしてください」「はい、お願いします」→「延ばして」「はい」）。"""
+    w = unicodedata.normalize("NFKC", text).strip().casefold()
+    w = re.sub(r"[。.!！?？、,\s]+$", "", w)
+    base = w
+    w = re.sub(r"(?:ください|下さい|ほしい|欲しい|もらえますか|くれますか|お願いします|おねがいします|します|です)$", "", w) or base
+    w = re.sub(r"^(はい|yes|ok|okay)[、,\s].*$", r"\1", w)
+    return w.strip("、, ")
+
+
 def edit_answer(shown, text):
     """表示中の案への短い返事を、保存された操作へ戻す。"""
     from app.usecases.planning.edit_parse import EditSpec
     q = shown.question
     if not q or q.kind != 'edit':
         return None
-    word = text.strip().rstrip('。.!！').casefold()
-    yes = word in ('はい', '延ばして', 'お願いします', 'そうして', 'yes', 'ok', 'sure')
+    word = _short_reply(text)
+    yes = word in _YES
     for i, option in enumerate(q.options):
         if option.action.kind == 'edit' and (word == option.label.casefold() or yes and i == 0):
             return EditSpec.loads(option.action.value)
@@ -2530,7 +2563,7 @@ def edit_answer(shown, text):
 
 def edit_turn_requested(turn):
     from app.usecases.planning.edit_parse import is_edit_request
-    return is_edit_request(turn.user_text) or bool(turn.plan_payload and turn.plan_payload.question and turn.plan_payload.question.kind == 'edit' and (edit_answer(turn.plan_payload, turn.user_text) is not None or turn.user_text.strip('。.!！ ').casefold() in ('このままで', 'いいえ', 'やめておく', 'no', 'keep as is'))) or bool(('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and turn.user_text.strip('。!！ ').casefold() in ('はい', 'お願いします', 'そうして', 'yes', 'ok', 'sure'))
+    return is_edit_request(turn.user_text) or bool(turn.plan_payload and turn.plan_payload.question and turn.plan_payload.question.kind == 'edit' and (edit_answer(turn.plan_payload, turn.user_text) is not None or _short_reply(turn.user_text) in _NO)) or bool(('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and _short_reply(turn.user_text) in _YES)
 
 
 def shown_activity_hint(answer, user_text, shown, data, now=None, lang='ja'):

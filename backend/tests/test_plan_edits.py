@@ -94,3 +94,50 @@ def test_plan_day_tool_accepts_every_schema_property():
     from app.usecases.tools import plan_day
     params = set(inspect.signature(plan_day.coroutine).parameters)
     assert set(PLAN_DAY_SCHEMA["properties"]) <= params
+
+
+# --- 計画39 の対話試験で見つかった3点 ----------------------------------------------------------
+
+def test_short_replies_accept_and_decline():
+    from app.usecases.plan_day import _short_reply, _YES, _NO
+    for text in ("延ばしてください", "はい、お願いします", "お願いします。", "Yes, please", "そうしてください"):
+        assert _short_reply(text) in _YES, text
+    for text in ("このままでいいです", "いいえ", "No thanks"):
+        assert _short_reply(text) in _NO, text
+
+
+def test_change_log_phrases_never_reach_replies():
+    from app.usecases.plan_day import strip_change_log
+    assert strip_change_log("プランは変わりませんでした。10月28日（木）に組みました。") == "10月28日（木）に組みました。"
+    assert strip_change_log("湿原・森・花を多めにしました（プランは変わりませんでした）。午後は丸池様。") == "午後は丸池様。"
+    assert strip_change_log("More onsen (The plan did not change). On Oct 28 I planned 1.", "en") == "On Oct 28 I planned 1."
+
+
+def test_another_day_is_not_an_edit():
+    from app.usecases.planning.edit_parse import is_edit_request
+    assert not is_edit_request("Make a plan for another day too")
+    assert not is_edit_request("別の日のプランも作って")
+    assert is_edit_request("Can you add one more stop?")
+
+
+@pytest.mark.asyncio
+async def test_llm_echoing_shown_date_still_edits():
+    """実機：LLM が表示中の日付を date_text に写しても、「自然体験も」は直しのまま。"""
+    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+    shown = run(setup())
+    t = PlanTurn(plan_payload=shown, user_text="10月29日、入浴の他に自然体験を組み込めないですか？", now=NOW,
+                 weather=fair(DAY, now=NOW))
+    p = await run_plan_day(PlanDayArgs(date_text="10月29日"), t)
+    assert t.edit is not None and p.question and p.question.kind == "edit"
+
+
+@pytest.mark.asyncio
+async def test_typed_polite_extend_accepts_offer():
+    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+    shown = run(setup())
+    w = fair(DAY, now=NOW)
+    offer = await run_plan_day(PlanDayArgs(), PlanTurn(plan_payload=shown, user_text="入浴の他に自然体験を組み込めないですか？", now=NOW, weather=w))
+    t = PlanTurn(plan_payload=offer, user_text="延ばしてください", now=NOW, weather=w)
+    p = await run_plan_day(PlanDayArgs(), t)
+    assert t.edit.status == "applied" and any(s.after_sunset for s in p.slots)
+    assert "変わりませんでした" not in (p.change_note or "")
