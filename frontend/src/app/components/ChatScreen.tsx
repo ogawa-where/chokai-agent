@@ -1193,7 +1193,7 @@ export function ChatScreen({
         <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[min(78%,320px)] overflow-hidden bg-card border-r border-border [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
       </div>}
       <div
-        className="relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
+        className="chat-column relative h-full flex-1 min-w-0 flex flex-col overflow-hidden bg-background"
         data-testid="chat-screen"
       >
         <header className="absolute top-0 left-0 right-0 z-20 h-14 flex items-center gap-2 px-2 bg-background">
