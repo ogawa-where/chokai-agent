@@ -143,9 +143,7 @@ function controls(plan: PlanPayload): PlanControls {
     plan,
     busy: false,
     error: null,
-    canUndo: false,
     onAction: vi.fn(),
-    onUndo: vi.fn(),
   };
 }
 
@@ -404,4 +402,12 @@ it("動きを減らす設定では縮尺15への移動をアニメーション�
   render(<PlanMap points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]} focus={{ no: 1, seq: 1 }} activeNo={1} />);
   expect(leaflet.map.setView).toHaveBeenLastCalledWith(expect.anything(), 15, { animate: false });
   vi.unstubAllGlobals();
+});
+
+it("帰着の to_no=100 に道なりの線があればその形を使う", () => {
+  const geometry: { type: string; coordinates: [number, number][] } = { type: "LineString", coordinates: [[140, 39.1], [140.04, 39.15], [140.1, 39.2]] };
+  render(<PlanMap points={[{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }]} destination={{ lat: 39.2, lon: 140.1 }} legs={[{ from_no: 1, to_no: 100, geometry, duration_s: 1200, distance_m: 9000 }]} selectedLeg={{ from_no: 1, to_no: 100, from: "滝", to: "祓川登山口", minutes: 42, label: "車で約42分" }} />);
+  expect(leaflet.drawn.lines).toHaveLength(1);
+  expect(leaflet.drawn.lines[0].latlngs).toEqual([[39.1, 140], [39.15, 140.04], [39.2, 140.1]]);
+  expect(leaflet.drawn.lines[0].opts.dashArray).toBeUndefined();
 });

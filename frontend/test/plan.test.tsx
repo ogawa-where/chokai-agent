@@ -176,9 +176,7 @@ function controls(plan: PlanPayload, over: Partial<PlanControls> = {}): PlanCont
     plan,
     busy: false,
     error: null,
-    canUndo: false,
     onAction: vi.fn(),
-    onUndo: vi.fn(),
     ...over,
   };
 }
@@ -474,9 +472,7 @@ describe("会話の画面とプラン", () => {
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(await screen.findByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
-    expect(screen.getByTestId("plan-change-note")).toHaveTextContent(
-      REMOVED.change_note!,
-    );
+    expect(screen.queryByTestId("plan-change-note")).toBeNull();
     expect(
       within(screen.getByTestId("plan-panel")).getAllByTestId("plan-slot-card")[0],
     ).toHaveTextContent(REMOVED.slots[0].title);
@@ -490,54 +486,37 @@ describe("会話の画面とプラン", () => {
     expect(onSend.mock.calls[1]).toEqual(["ありがとう", expect.any(Object)]);
   });
 
-  it("元に戻すは plan.can_undo のときだけ出し、/plan に undo を送る（計画3 Task 1）", async () => {
+  it("地点変更は吹き出しを増やさず、新しい snapshot の経路と帰着先を表示する", async () => {
     setDesktop(true);
-    const postPlanMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ...REMOVED, can_undo: true })
-      .mockResolvedValueOnce({ ...OK, can_undo: false, change_note: "1つ前のプランに戻しました" });
-    await startPlan(OK, postPlanMock);
-    // 最初のプラン（can_undo が無い・false）は戻せない。
-    expect(screen.queryByTestId("plan-undo")).toBeNull();
-    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
-    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
-    fireEvent.click(
-      screen.getAllByRole("button", {
-        name: /を外す$/,
-      })[0],
-    );
-    fireEvent.click(screen.getByRole("button", { name: "行ったことがある" }));
-    fireEvent.click(await screen.findByTestId("plan-undo"));
-    expect(postPlanMock).toHaveBeenLastCalledWith(CONV_ID, { kind: "undo" });
-    await waitFor(() => expect(screen.getAllByTestId("chat-plan-anchor")).toHaveLength(2));
-    expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
-    // 戻した先が最初のプランなら、もう戻せない。
-    expect(screen.queryByTestId("plan-undo")).toBeNull();
+    const candidate = { id: "trail", label: "祓川登山口", name_en: "Haraigawa Trailhead", aliases: ["はらいがわ"], kind: "trailhead", lat: 39.2, lon: 140.1 };
+    const requests: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/route/origins")) return new Response(JSON.stringify([candidate]));
+      if (url.endsWith("/route")) { requests.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify({ legs: [], origin: null, error: null })); }
+      return new Response("{}", { status: 404 });
+    }));
+    const postPlanMock = vi.fn().mockResolvedValue({ ...OK, snapshot_id: 42, reply_message: "帰りの地点を変えました", change_note: "帰りの地点を変えました", plan_state: { ...OK.plan_state, destination: { ...candidate, kind: "place", ref: "trail", status: "confirmed", return_trip: true } }, return_leg: { time: "16:00", travel_minutes: 20, label: "祓川登山口" } });
+    await startPlan({ ...OK, snapshot_id: 41 }, postPlanMock);
+    const before = screen.getAllByTestId("chat-message-assistant").length;
+    fireEvent.click(screen.getByRole("button", { name: "ルートを変更" }));
+    fireEvent.click(screen.getByRole("switch", { name: "出発地と同じ" }));
+    fireEvent.click(await screen.findByRole("button", { name: /祓川登山口/ }));
+    await waitFor(() => expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, { kind: "set_condition", key: "destination", value: "trail" }));
+    await waitFor(() => expect(requests.some(request => request.snapshot_id === 42 && request.trigger === "auto")).toBe(true));
+    expect(screen.getAllByTestId("chat-message-assistant")).toHaveLength(before);
+    expect(screen.queryByText("帰りの地点を変えました")).toBeNull();
+    expect(screen.queryByTestId("plan-change-bar")).toBeNull();
+    expect(screen.getByTestId("plan-panel")).toHaveTextContent("祓川登山口");
   });
 
-  it("元に戻すが 401（AuthError）なら onAuthError を呼び、失敗の1行は出さない", async () => {
-    setDesktop(true);
-    const postPlanMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ...REMOVED, can_undo: true })
-      .mockRejectedValueOnce(new AuthError());
-    const onAuthError = vi.fn();
-    render(
-      <ChatScreen onSend={sendWithPlan(OK)} postPlan={postPlanMock} onAuthError={onAuthError} />,
-    );
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "今度の日曜、子どもと" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
-    await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
-    fireEvent.click(within(screen.getAllByTestId("plan-slot-card")[0]).getByRole("button"));
-    fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
-    fireEvent.click(
-      screen.getAllByRole("button", { name: /を外す$/ })[0],
-    );
-    fireEvent.click(screen.getByRole("button", { name: "行ったことがある" }));
-    fireEvent.click(await screen.findByTestId("plan-undo"));
-    await waitFor(() => expect(onAuthError).toHaveBeenCalledTimes(1));
-    expect(postPlanMock).toHaveBeenLastCalledWith(CONV_ID, { kind: "undo" });
-    expect(screen.queryByText(/プランを更新できませんでした/)).not.toBeInTheDocument();
+  it.each([true, false])("パソコン=%s でも元に戻すと変化の帯を表示しない", async (desktop) => {
+    setDesktop(desktop);
+    const postPlanMock = vi.fn();
+    await startPlan({ ...OK, can_undo: true, change_note: "人数を2人にしました" }, postPlanMock);
+    if (!desktop) fireEvent.click(screen.getByTestId("plan-summary-open"));
+    expect(screen.queryByTestId("plan-undo")).toBeNull();
+    expect(screen.queryByTestId("plan-change-bar")).toBeNull();
+    expect(postPlanMock).not.toHaveBeenCalled();
   });
 
   it("チップは /plan の chip を送る（/chat ではない）", async () => {

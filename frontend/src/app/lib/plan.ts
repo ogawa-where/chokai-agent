@@ -83,6 +83,7 @@ export interface Origin {
 
 export interface PlanState {
   origin?: Origin | null;
+  destination?: Origin | null;
   focus?: string | null;
   asked?: string[];
   version: number;
@@ -356,10 +357,12 @@ export interface RoutePayload {
 }
 
 /** 出発点の選び方（§6.3）。events に残す（現在地・地図のタップ・道の駅の候補）。 */
-export type RouteOriginMode = "here" | "tap" | "station";
+export type RouteOriginMode = "here" | "tap" | "station" | "search" | "chat" | "question";
 
 /** GET /route/origins の1件（先頭が既定＝道の駅象潟）。 */
 export interface RouteOrigin {
+  name_en?: string;
+  aliases?: string[];
   id: string;
   label: string;
   lat: number;

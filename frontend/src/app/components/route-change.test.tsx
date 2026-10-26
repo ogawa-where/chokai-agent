@@ -1,0 +1,229 @@
+// 地点変更は /plan だけに保存し、新しい snapshot から経路を出す。
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { PlanPanel } from "./PlanPanel";
+import fixture from "../../../test/fixtures/plan_ok.json";
+import type { Origin, PlanPayload } from "../lib/plan";
+import { getOrigins, getCurrentPosition, postRoute } from "../lib/route";
+import { setCurrentLang } from "../lib/i18n";
+vi.mock("../lib/route", () => ({
+  getOrigins: vi.fn(),
+  getCurrentPosition: vi.fn(),
+  postRoute: vi.fn(),
+}));
+vi.mock("./PlanMap", () => ({
+  default: ({
+    pickingOrigin,
+    onPickOrigin,
+  }: {
+    pickingOrigin: boolean;
+    onPickOrigin: (p: { lat: number; lon: number }) => void;
+  }) => (
+    <button
+      aria-label="地図"
+      onClick={() => pickingOrigin && onPickOrigin({ lat: 39.2, lon: 140.1 })}
+    >
+      地図
+    </button>
+  ),
+}));
+const origin: Origin = {
+  kind: "station",
+  ref: "ORG-0006",
+  label: "道の駅おおうち",
+  lat: 39.44,
+  lon: 140.08,
+  status: "confirmed",
+  return_trip: true,
+};
+const places = [
+  {
+    id: "ORG-0006",
+    label: "道の駅おおうち",
+    name_en: "Roadside Station Ouchi",
+    kind: "michinoeki",
+    lat: 39.44,
+    lon: 140.08,
+  },
+  {
+    id: "trail",
+    label: "祓川登山口",
+    name_en: "Haraigawa Trailhead",
+    aliases: ["はらいがわ", "ハライガワ"],
+    kind: "trailhead",
+    lat: 39.2,
+    lon: 140.1,
+  },
+];
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(getOrigins).mockResolvedValue(places);
+  vi.mocked(postRoute).mockResolvedValue({ legs: [], origin, error: null });
+  vi.mocked(getCurrentPosition).mockResolvedValue(null);
+});
+function show(readOnly = false, destination?: Origin) {
+  const onAction = vi.fn();
+  const plan = {
+    ...fixture,
+    plan_state: { ...fixture.plan_state, origin, destination },
+  } as PlanPayload;
+  const view = render(
+    <PlanPanel
+      controls={{ plan, onAction, busy: false, error: null }}
+      onClose={() => {}}
+      conversationId={5}
+      snapshotId={42}
+      readOnly={readOnly}
+    />,
+  );
+  return { onAction, ...view };
+}
+function open() {
+  fireEvent.click(screen.getByRole("button", { name: "ルートを変更" }));
+}
+function start() {
+  fireEvent.click(screen.getByRole("button", { name: /出発地: / }));
+}
+it("押さずに snapshot の出発地から経路を要求する", async () => {
+  show();
+  await waitFor(() =>
+    expect(postRoute).toHaveBeenCalledWith(
+      5,
+      42,
+      null,
+      { mode: "station", ref: "ORG-0006" },
+      "driving",
+      "auto",
+    ),
+  );
+  expect(screen.getByText("道の駅おおうち発着")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "現在地から" })).toBeNull();
+  expect(screen.queryByTestId("plan-change-bar")).toBeNull();
+  expect(screen.queryByTestId("plan-undo")).toBeNull();
+});
+it.each(["祓川", "はらいがわ", "Haraigawa", "ﾊﾗｲｶﾞﾜ", "ＨＡＲＡＩＧＡＷＡ"])(
+  "名前と読みを正規化して検索する: %s",
+  async (query) => {
+    show();
+    open();
+    start();
+    await screen.findByRole("button", { name: /祓川登山口/ });
+    fireEvent.change(screen.getByRole("textbox", { name: "名前で探す" }), {
+      target: { value: query },
+    });
+    expect(screen.getByRole("button", { name: /祓川登山口/ })).toHaveStyle({
+      minHeight: "44px",
+    });
+    expect(screen.queryByRole("button", { name: /道の駅おおうち 道の駅/ })).toBeNull();
+  },
+);
+it("到着地に登山口を保存し、次に出発地と同じに戻せる", async () => {
+  const { onAction } = show();
+  open();
+  fireEvent.click(screen.getByRole("switch", { name: "出発地と同じ" }));
+  fireEvent.click(await screen.findByRole("button", { name: /祓川登山口/ }));
+  expect(onAction).toHaveBeenLastCalledWith({
+    kind: "set_condition",
+    key: "destination",
+    value: "trail",
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+it("出発地と同じは destination_same を保存する", () => {
+  const { onAction } = show(false, { ...origin, ref: "trail", label: "祓川登山口" });
+  open();
+  fireEvent.click(screen.getByRole("switch", { name: "出発地と同じ" }));
+  expect(onAction).toHaveBeenCalledWith({
+    kind: "set_condition",
+    key: "destination_same",
+    value: true,
+  });
+  expect(screen.queryByRole("button", { name: /到着地: / })).toBeNull();
+});
+it.each(["origin", "destination"] as const)(
+  "地図で %s を選ぶと tap の値を保存する",
+  async (key) => {
+    const { onAction } = show();
+    open();
+    if (key === "origin") start();
+    else fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("button", { name: "地図をタップして選ぶ" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.getByText(
+        new RegExp(`地図をタップして${key === "origin" ? "出発地" : "到着地"}`),
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "地図" }));
+    expect(onAction).toHaveBeenCalledWith({
+      kind: "set_condition",
+      key,
+      value: "tap:39.2,140.1",
+    });
+    expect(screen.queryByRole("button", { name: "取り消し" })).toBeNull();
+  },
+);
+it("現在地が使えない場合は案内し、条件を送らない", async () => {
+  const { onAction } = show();
+  open();
+  start();
+  fireEvent.click(screen.getByRole("button", { name: "現在地" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("位置情報が使えません");
+  expect(onAction).not.toHaveBeenCalled();
+});
+it("現在地と検索候補はそれぞれ here と候補IDを送る", async () => {
+  vi.mocked(getCurrentPosition).mockResolvedValue({ lat: 39, lon: 140 });
+  const { onAction } = show();
+  open();
+  start();
+  fireEvent.click(screen.getByRole("button", { name: "現在地" }));
+  await waitFor(() =>
+    expect(onAction).toHaveBeenCalledWith({
+      kind: "set_condition",
+      key: "origin",
+      value: "here:39,140",
+    }),
+  );
+  open();
+  start();
+  fireEvent.click(await screen.findByRole("button", { name: /祓川登山口/ }));
+  expect(onAction).toHaveBeenLastCalledWith({
+    kind: "set_condition",
+    key: "origin",
+    value: "trail",
+  });
+});
+it("dialog は Esc・外側・閉じるで閉じ、フォーカスを戻す", () => {
+  show();
+  open();
+  expect(screen.getByRole("dialog", { name: "ルートを変更" })).toHaveAttribute(
+    "aria-modal",
+    "true",
+  );
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "ルートを変更" })).toHaveFocus();
+  open();
+  fireEvent.click(screen.getByRole("dialog").parentElement!);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  open();
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "プランを閉じる" }),
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+it("読み取り専用では変更できず、自動経路だけ表示する", async () => {
+  show(true);
+  expect(screen.queryByRole("button", { name: "ルートを変更" })).toBeNull();
+  await waitFor(() => expect(postRoute).toHaveBeenCalledTimes(1));
+});
+it("英語の候補は英語名を表示する", async () => {
+  setCurrentLang("en");
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Change route" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Start:/ }));
+  expect(
+    await screen.findByRole("button", { name: /Haraigawa Trailhead/ }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("祓川登山口")).toBeNull();
+});
