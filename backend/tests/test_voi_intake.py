@@ -186,6 +186,7 @@ def test_no_plan_still_explains_premises():
     after = st.model_copy(deep=True)
     after.asked += ['intake_done','premise:has_car']
     after.conditions.party_size.status = 'confirmed'  # 「誰と」で答えた（人数は前提に出さない）
+    after.conditions.effort.status = 'confirmed'  # 体力も答えた
     p = PlanPayload(status='no_plan',plan_state=after)
     assert first_premise(p,st,D) == '車あり、で組みました。違っていれば下の条件から直せます。'
 
@@ -301,4 +302,15 @@ def test_premise_names_default_party_size_when_companions_came_from_words():
     assert "premise_shown" in st.asked
     st2 = PlanState(intake=True, asked=["voi", "intake_done"])
     st2.conditions.party_size.status = "confirmed"
+    st2.conditions.has_car.status = st2.conditions.effort.status = "confirmed"
     assert first_premise(PlanPayload(status="ok", plan_state=st2), before, None, "ja") == ""
+
+
+def test_premise_names_inferred_party_size():
+    from app.schemas.plan import PlanPayload, PlanState
+    from app.usecases.planning.intake import first_premise
+    st = PlanState(intake=True, asked=["voi", "intake_done"])
+    st.conditions.party_size.status = "inferred"
+    st.conditions.youngest.value, st.conditions.youngest.status = "elementary_low", "confirmed"
+    assert first_premise(PlanPayload(status="ok", plan_state=st), PlanState(intake=True, asked=["voi"]), None, "en").startswith(
+        "I planned this for two people including children")
