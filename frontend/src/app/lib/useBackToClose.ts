@@ -5,7 +5,8 @@ export function useBackToClose(onClose: () => void) {
   const callback = useRef(onClose);
   callback.current = onClose;
   useEffect(() => {
-    const token = crypto.randomUUID();
+    // crypto.randomUUID は安全な接続（https・localhost）でしか無い。LAN の http で開く実機でも動くように。
+    const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     let closed = false;
     history.pushState({ ...history.state, planSheet: true, planSheetToken: token }, "");
     const pop = () => {
