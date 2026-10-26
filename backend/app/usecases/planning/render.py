@@ -939,6 +939,29 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
             items.append({"key": "youngest", "value": "none"})
         party_options.append((PlanAction(kind="set_conditions", items=items),
                               t(f"question.party_{label_key}", lang)))
+    voi = state.intake and "voi" in state.asked
+    party_answers = []
+    if voi and "party" not in state.asked and c.party_size.status == c.youngest.status == "default":
+        from app.usecases.planning.voi import matters
+        count_matters, _ = matters(state, "party_count", ctx.now, ctx.weather, ctx.data)
+        if count_matters:
+            party_answers = [t("answer.party_" + k, lang) for k in ("solo", "two", "group")]
+            party_options = party_options[:3]
+        else:
+            party_options = [(PlanAction(kind="set_conditions", items=[{"key": "youngest", "value": "none"}]), t("voi.adults", lang))]
+            party_answers = [t("voi.answer_adults", lang)]
+        for key in ("children", "older", "wheelchair"):
+            items = ([{"key": "party_size", "value": 3}] if key == "children" else
+                     [{"key": "has_75plus" if key == "older" else "wheelchair", "value": True},
+                      {"key": "youngest", "value": "none"}])
+            party_options.append((PlanAction(kind="set_conditions", items=items), t("voi." + key, lang)))
+            party_answers.append(t("voi.answer_" + key, lang))
+    if voi and c.effort.status == "inferred" and c.effort.value == "easy":
+        from app.usecases.planning.engine import has_weak_member
+        if has_weak_member(state):
+            for marker in ("effort", "premise:effort", "skip:effort:weakest_member"):
+                if marker not in state.asked:
+                    state.asked.append(marker)
     candidates = [
         ("party", c.party_size.status == "default" and c.youngest.status == "default", party_options),
         ("youngest", c.youngest.status == "inferred" or (
@@ -958,13 +981,27 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
                        [(tag, tag_label(ctx.data, tag, lang)) for tag in tags]))
     for key, needed, options in candidates:
         if needed and key not in state.asked and options:
+            if voi and key in ("has_car", "effort", "interest"):
+                from app.usecases.planning.voi import matters
+                ask, reason = matters(state, key, ctx.now, ctx.weather, ctx.data)
+                if not ask:
+                    state.asked.append(key)
+                    if key != "interest":
+                        state.asked.append("premise:" + key)
+                    state.asked.append(f"skip:{key}:{reason}")
+                    continue
             state.asked.append(key)
             q = Question(key=key, text=t(f"question.{key}", lang), options=[
                 QuestionOption(label=label, action=(value if isinstance(value, PlanAction)
                     else PlanAction(kind="set_condition", key=key, value=value)))
                 for value, label in options])
             from app.usecases.planning.intake import fill_answers
-            fill_answers(q, lang)
+            if voi and key == "party":
+                q.text = t("voi.party", lang)
+                for option, answer in zip(q.options, party_answers):
+                    option.answer = answer
+            else:
+                fill_answers(q, lang)
             if state.intake and key in ("effort", "interest"):
                 q.options.append(QuestionOption(label=t("intake.skip", lang), answer=t("answer.skip", lang), skip=True,
                     action=PlanAction(kind="skip_question", key=key)))
