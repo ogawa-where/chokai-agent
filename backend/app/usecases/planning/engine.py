@@ -438,7 +438,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         from app.usecases.planning.intake import clock
         from app.usecases.planning.travel import round5
         options = []
-        for candidate, extra, travel in extensions(res.plan, ctx, Evaluator(ctx), offer=True, excluded=tuple(st.excluded_areas)):
+        for candidate, extra, travel in extensions(res.plan, ctx, Evaluator(ctx), offer=True):
             if verify_plan(candidate, ctx):
                 continue
             a = candidate.items[-1].act
