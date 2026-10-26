@@ -149,11 +149,11 @@
     {
       "id": "ORG-0014",
       "label": "祓川（矢島口5合目）",
-      "name_en": "Haraikawa Trailhead (Yashima Fifth Station)",
+      "name_en": "Haraigawa Trailhead (Yashima Fifth Station)",
       "kind": "trailhead",
       "site_id": "SITE-0048",
       "sources": [{"org": "本データ", "how": "site_geo.json SITE-0048 の点（祓川ヒュッテ近くの駐車場、OSM way/370050341・way/370073046）"}],
-      "aliases": ["はらいかわ", "矢島口", "やしまぐち", "祓川登山口", "Haraikawa", "Yashima trailhead"]
+      "aliases": ["はらいがわ", "矢島口", "やしまぐち", "祓川登山口", "Haraigawa", "Yashima trailhead"]
     },
     {
       "id": "ORG-0015",
