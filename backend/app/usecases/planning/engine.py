@@ -371,13 +371,19 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text,
                       hints=(stay_ack,) if stay_ack else ())
             return payload
-        # No assembly before intake: counts cover all activities.
+        # 計画41：同行者・年齢の後は、状況と試し組みで任意の問いを選ぶ。
         q = render.intake_question(st, ctx, lang)
+        offered = []
+        if q is None and "voi" in st.asked and "agentq" in st.asked:
+            from app.usecases.planning.situational import next_question
+            selected = next_question(st, ctx, lang)
+            if selected:
+                q, offered = selected
         if q:
             payload = PlanPayload(status="need_question", date=ctx.day, weekday_ja=weekday_ja(ctx.day),
-                                  plan_state=st, question=q)
+                                  plan_state=st, question=q, question_candidates=offered)
             utterance(payload, state, now, weather, data, lang, action,
-                      question_text=q.text if q.key == "values" else None, hints=(stay_ack,) if stay_ack else ())
+                      question_text=q.text if q.key == "values" or q.candidate_id else None, hints=(stay_ack,) if stay_ack else ())
             return payload
 
     focus_notes = []

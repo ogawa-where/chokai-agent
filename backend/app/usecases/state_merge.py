@@ -2,7 +2,7 @@
 
 PlanState を項目単位で2か所に分けて置く。
   preferences（ユーザー、会話をまたぐ）: interests、dismissed のうち理由が「行ったことがある」（visited）のもの、
-                                        prompted_avoid
+                                        prompted_avoid・learned
   plan_snapshots.state（会話ごと）      : それ以外（conditions・weather_mode・pinned・difficulty_cap・
                                         excluded_areas・weather_sig・history、dismissed の残り）
 読み出しは最新 snapshot の state を土台に、preferences の項目を上書きする（会話Aのチップで変わった嗜好が
@@ -13,7 +13,7 @@ from __future__ import annotations
 from app.schemas.plan import Dismissed, PlanState
 
 # preferences に丸ごと置く項目。dismissed は reason == "visited" のものだけが preferences
-PREFERENCE_KEYS = ("interests", "values", "prompted_avoid")
+PREFERENCE_KEYS = ("interests", "values", "prompted_avoid", "learned")
 _VISITED = "visited"
 
 

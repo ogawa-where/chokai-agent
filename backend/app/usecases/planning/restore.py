@@ -12,7 +12,7 @@ from app.schemas.plan import DismissedItem, HistoryEntry, PlanAction, PlanPayloa
 from app.usecases.i18n import t
 from app.usecases.planning.preferences import HISTORY_MAX, ActionError, ActionResult
 
-REASON_KEYS = ("not_interested", "too_hard", "visited", "none")
+REASON_KEYS = ("not_interested", "too_hard", "visited", "none", "booking")
 REASON_LABELS = {k: t(f"dismiss.{k}") for k in REASON_KEYS}  # 日本語（英語は t(f"dismiss.{k}", "en")）
 
 
