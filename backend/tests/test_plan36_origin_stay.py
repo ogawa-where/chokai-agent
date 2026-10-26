@@ -308,3 +308,14 @@ def test_stated_end_time_is_not_replaced_by_the_stay_question():
     p = call(st)
     assert p.status == 'need_time'
     assert p.plan_state.conditions.end_time.value == 900
+
+
+def test_date_change_after_stay_asks_time_again():
+    # 対話の台本 L2-JA-DATE-004・L2-JA-OD-003：プランのあと「やっぱり明日」で、前の日の滞在の時刻のまま組んでいた
+    p = call(initial(), chip('stay:180'))
+    p = call(p.plan_state, chip('origin:ORG-0006'))
+    st = p.plan_state
+    st.asked += ['party', 'has_car', 'effort', 'interest', 'intake_done']
+    p = call(st, PlanAction(kind='set_condition', key='visit_date', value=(DAY + timedelta(days=1)).isoformat()))
+    assert p.status == 'need_time'
+    assert p.plan_state.conditions.start_time.status == 'default'
