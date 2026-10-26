@@ -3677,4 +3677,5 @@ WebGL が無い、style が 5 秒で来ない、初回の描画が 8 秒で終�
 **「元に戻す」と変化の帯をなくす**：会話・シート・パネルの「元に戻す」と、シートの上の change_note の帯（ChangeBar：「人数を2人にしました・…」）を消した。backend の undo の操作と undo_of の記録・API は残す（画面から呼ばない）。
 
 **試験**：backend 4,882 passed（新規 test_thought・test_destination・test_plan40_api）。frontend 871 passed・tsc・build（新規 thought・plan-timeline・route-change）。置き換えた期待は各コミットに列挙（✓ の行 → 1行と散文、直し方のチップ → 出ないこと、タブ・RouteNotes → 時間軸と区間の帯、3つのボタン → 自動の経路とシート、元に戻す・変化の帯 → 出ないこと、/route/origins の鍵、英語名の件数 25、golden の除外に plan_state.destination）。
+対話の台本 103 本 `--runs 1`（`eval/results/dialogue-plan40.md`）：**100/103**。落ちたのは既知の L2-EN-DAY-001・L2-EN-EDIT-002（計画39 と同じ）と L2-EN-TIME-003（「Let's start early afternoon」の 13:00 が1回落ちた。LLM 次第の台本で、3回の再実行は 2/3 合格＝正式基準を満たす。`dialogue-plan40-time003.md`）。
 実機（`docs/images/plan40/`）：390×844（m-01〜m-13）、1280×800（d1280-01〜05）、1440×900（d1440-01〜02）。どの段でも「元に戻す」0・「直し方」0・候補 0・変化の帯 0・区間の一覧 0・横はみ出しなし。シートを開くと押さずに経路の要求1件（origin_ref ORG-0006）。読み込み直しで「{n}秒考えました」が同じ数で戻る。
