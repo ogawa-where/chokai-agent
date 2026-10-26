@@ -921,3 +921,7 @@ body { font-variant-numeric: tabular-nums; }
 .values-question .values-done:hover:not(:disabled) { background: var(--primary-active); }
 .values-question button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .slot-experience { margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* 背景を待つ間も、地図の地の色を見せる。操作は Leaflet が受ける。 */
+.plan-map.leaflet-container { background: #f8f4f0; }
+.plan-map .leaflet-gl-layer { pointer-events: none; }

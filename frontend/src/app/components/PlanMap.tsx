@@ -2,7 +2,7 @@
 //
 // Leaflet 1.9.4 を useEffect で直接使う薄い部品（react-leaflet 5 は React 19 が必要）。
 // PlanPanel から React.lazy で読み込み、会話だけの利用者には Leaflet を読ませない。
-// 背景は国土地理院の淡色地図。番号つきピン（カードの番号と同じ）を置き、順に直線で
+// 背景は OpenFreeMap（失敗時は国土地理院の淡色地図）。番号つきピン（カードの番号と同じ）を置き、順に直線で
 // 結ぶ（移動の経路ではない＝線は目安）。出典は常に地図の右下に出す。
 //
 // ルート検索（spec 2026-10-17 §6.3）: legs を渡されたら直線の代わりに道なりの線（OSRM の
@@ -16,6 +16,7 @@ import { useEffect, useRef } from "react";
 import * as LeafletNS from "leaflet";
 import "leaflet/dist/leaflet.css";
 
+import { loadVectorBasemap, webglAvailable } from "../lib/basemap";
 import { t, useLang } from "../lib/i18n";
 import type { LatLon, RouteLeg } from "../lib/plan";
 
@@ -177,24 +178,22 @@ export default function PlanMap({
     pickRef.current = pickingOrigin && onPickOrigin ? onPickOrigin : null;
   }, [pickingOrigin, onPickOrigin]);
 
+  const basemapCleanupRef = useRef<(() => void) | null>(null);
+
   // 地図は1回だけ作る。
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const map = L.map(el, {
       zoomControl: true,
+      zoomSnap: 0.5,
+      zoomDelta: 0.5,
       scrollWheelZoom: false,
       attributionControl: true,
     });
     map.attributionControl.setPrefix(
       '<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>',
     );
-    L.tileLayer(GSI_PALE, {
-      attribution: gsiAttribution(),
-      minZoom: 5,
-      maxZoom: 18,
-      maxNativeZoom: 18,
-    }).addTo(map);
     // 地点の一部は OSM から取った座標（21編 §2.2）なので、ODbL の出典も常に出す。
     map.attributionControl.addAttribution(OSM_ATTRIBUTION);
     layerRef.current = L.layerGroup().addTo(map);
@@ -216,11 +215,41 @@ export default function PlanMap({
     return () => {
       observer?.disconnect();
       markers.clear();
+      basemapCleanupRef.current?.();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
     };
   }, []);
+
+  // 言語変更時は背景だけ作り直す。古い非同期処理は地図へ層を足さない。
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const controller = new AbortController();
+    let remove: (() => void) | undefined;
+    const fallback = () => {
+      if (controller.signal.aborted) return;
+      const layer = L.tileLayer(GSI_PALE, {
+        attribution: gsiAttribution(), minZoom: 5, maxZoom: 18, maxNativeZoom: 18,
+      }).addTo(map);
+      remove = () => layer?.remove();
+    };
+    if (webglAvailable()) {
+      void loadVectorBasemap(map, lang, { signal: controller.signal, onFailure: fallback }).then(result => {
+        if (controller.signal.aborted) { result?.remove(); return; }
+        if (result) remove = result.remove;
+        else fallback();
+      });
+    } else fallback();
+    const cleanup = () => {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      remove?.();
+    };
+    basemapCleanupRef.current = cleanup;
+    return cleanup;
+  }, [lang]);
 
   // 出発点を選んでいる間の印（十字のカーソル）。className に混ぜると React が class 属性を
   // 書き直して Leaflet の leaflet-container などを消し、タイルが出なくなるので、節に直接付け外しする。
