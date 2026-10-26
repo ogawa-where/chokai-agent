@@ -896,7 +896,11 @@ export function ChatScreen({
     const box = scrollContainerRef.current;
     const block = planBlockRef.current;
     if (!box || !block) return;
-    const overflow = block.getBoundingClientRect().bottom - (box.getBoundingClientRect().bottom - composerInset - 56);
+    let overflow = block.getBoundingClientRect().bottom - (box.getBoundingClientRect().bottom - composerInset - 56);
+    // 計画38：文のあとに要約カードが出たら、カードの末尾ではなく頭（日付と最初の行）まで送る。
+    // 末尾まで送ると返答の文とカードの頭が上へ流れ、行がふわっと出るところが見えない（実機 390×844）。
+    const card = revealing ? null : block.querySelector('[data-testid="plan-summary"]');
+    if (card) overflow = Math.min(overflow, Math.max(0, card.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET));
     if (overflow > 0) box.scrollTop += overflow;
   }, [revealing, reveal.text, revealRequest, plan, composerInset]);
   const planReady = plan !== null && plan.status === "ok" && !revealing;
