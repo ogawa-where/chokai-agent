@@ -8,7 +8,6 @@ import {
   type Slot,
   groupSlots,
   levelLabel,
-  mapCaption,
   type PlanAction,
   type PlanPayload,
 } from "../lib/plan";
@@ -76,13 +75,14 @@ export function PlanItinerary({
               : `Day notices: ${plan.day_checks.length} · Excluded activities: ${plan.excluded.length}`}
           </button>
         )}
-        <PlanNotes notes={plan.notes} />
+
       </div>
       <section
         aria-label={t("plan.itinerary")}
         data-testid="plan-slots"
         className="itinerary-timeline flex flex-col"
       >
+        {plan.departure && <p className="itinerary-row text-sm text-muted-foreground py-2">{t("plan.departure", { time: plan.departure.time, label: plan.departure.label })}</p>}
         {groupSlots(plan.slots).map((g) => (
           <div key={`${g.slot}-${g.items[0].start}`}>
             <h3 className="slot-heading">{g.heading}</h3>
@@ -187,7 +187,10 @@ export function PlanItinerary({
         {plan.slots.length === 0 && (
           <p className="text-muted-foreground text-sm">{t("plan.nothing")}</p>
         )}
+        {plan.return_leg && <p className="itinerary-row text-sm text-muted-foreground py-2">{t("plan.return", { time: plan.return_leg.time, label: plan.return_leg.label, n: plan.return_leg.travel_minutes })}</p>}
       </section>
+      <PlanNotes notes={plan.notes} />
+      {plan.travel_note && <p className="text-sm text-muted-foreground" data-testid="plan-travel-note">{plan.travel_note}</p>}
       {slot && (
         <ActivitySheet
           key={slot.activity_id}
@@ -203,10 +206,9 @@ export function PlanItinerary({
   );
 }
 
-// 冬の通行止めなど、地図の注記以外の短い注意は行程にそのまま残す（安全の情報は消さない）。
+// 冬の通行止めなど、プラン固有の安全情報は詳しい行程にも残す。
 function PlanNotes({ notes }: { notes: string[] }) {
-  const captions = [mapCaption("ja"), mapCaption("en")];
-  const rest = notes.filter((n) => !captions.some((c) => c.includes(n)));
+  const rest = notes;
   if (rest.length === 0) return null;
   return (
     <ul

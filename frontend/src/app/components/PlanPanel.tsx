@@ -35,7 +35,6 @@ import { Loader2, X } from "lucide-react";
 
 import { t, useLang } from "../lib/i18n";
 import {
-  mapCaption,
   dateLabel,
   countCautions,
   groupSlots,
@@ -431,15 +430,12 @@ function MapBlock({
           onSelect={onSelect}
           className={`${className} plan-map`}
           legs={route?.legs}
-          origin={route?.origin}
+          origin={route?.origin ?? plan.plan_state.origin}
           pickingOrigin={route?.picking}
           onPickOrigin={route?.pick}
         />
       </Suspense>
       {route && <RouteNotes route={route} plan={plan} />}
-      <p className="map-caption" data-testid="plan-map-caption">
-        {mapCaption()}
-      </p>
     </div>
   );
 }
@@ -500,7 +496,7 @@ export function PlanPanel({
   useLang();
   const { plan, busy } = controls;
   const link = useCardMapLink();
-  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError, plan.plan_state.conditions.has_car.value !== false);
+  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError, plan.plan_state.conditions.has_car.value !== false, plan.plan_state.origin);
   return (
     <aside
       aria-label={t("plan.title")}
@@ -582,7 +578,7 @@ export function PlanOverlay({
   const { plan, busy } = controls;
   const [tab, setTab] = useState<"list" | "map">("list");
   const link = useCardMapLink();
-  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError, plan.plan_state.conditions.has_car.value !== false);
+  const route = useRouteSearch(conversationId, snapshotId ?? plan.snapshot_id, onAuthError, plan.plan_state.conditions.has_car.value !== false, plan.plan_state.origin);
   const backRef = useRef<HTMLButtonElement>(null);
   const tabsId = useId();
 
@@ -766,6 +762,7 @@ export function PlanSummaryCard({
         )}
       </div>
       <ul className="mt-2 flex flex-col gap-1">
+        {plan.departure && <li className="text-sm text-muted-foreground">{t("plan.departure", { time: plan.departure.time, label: plan.departure.label })}</li>}
         {groups.map((g) => (
           <li
             key={`${g.slot}-${g.items[0].no}`}
@@ -792,6 +789,7 @@ export function PlanSummaryCard({
           </li>
         ))}
       </ul>
+      {plan.return_leg && <p className="text-sm text-muted-foreground">{t("plan.return", { time: plan.return_leg.time, label: plan.return_leg.label, n: plan.return_leg.travel_minutes })}</p>}
       {(cautions > 0 || checks > 0) && (
         <p
           className="mt-2 text-body"

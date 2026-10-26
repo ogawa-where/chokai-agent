@@ -7,9 +7,7 @@ import type { PlanPayload } from "../lib/plan";
 // - 「地図をタップして選ぶ」: 地図のタップ → 出発点 → 道順
 // - 「道の駅から」: GET /route/origins の先頭（道の駅象潟）を選んだ <select> と「この道の駅から出す」を
 //   出す。押すまで送らない（開いただけの候補を events に残さない。最終レビュー Minor #5）
-// 出発点が決まったら POST /route。線は表示だけ（移動時間はプランの時間に含めない。§6.1）。
 // 取れなければサーバの1行（通信の失敗は「経路を取得できませんでした」）で、地図は直線のまま。
-// 「線は目安です」は地図の下の MAP_CAPTION にあるので、ここでは移動時間の注記だけ。
 // マイプラン（読み取り専用）でも使う（会話と snapshot の id は登録の行から）。
 // 英語（計画6 Task 5）: 文は lib/i18n の辞書（「出発」→ "Start"、「車 約N分」→ "approx. N min by car"）。
 // 道の駅の select と「この道の駅から出す」は 400px 未満で2行に分ける（英語のボタンが長く、候補名が切れる）。
@@ -144,16 +142,13 @@ export function RouteNotes({ route, plan }: { route: Pick<RouteSearch, "legs">; 
           <li key={`${l.from_no}-${l.to_no}`}>
             {stopName(l.from_no, plan)} → {stopName(l.to_no, plan)}{" "}
             <span className="text-foreground">
-              {t(l.profile === "foot" ? "route.leg_label_walk" : "route.leg_full", {
+              {t(l.profile === "foot" ? "route.leg_label_walk" : "route.leg_label", {
                 min: Math.round(l.duration_s / 60),
               })}
             </span>
           </li>
         ))}
       </ol>
-      <ul className="mt-1">
-        <li>※ {t("route.not_in_plan")}</li>
-      </ul>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { deviceHere } from "./geo";
 // POST /chat（SSE）のクライアント。04編 §2.2 のイベント形式が正。
 //
 // EventSource は GET しか送れず POST ボディに履歴を載せられないので、
@@ -173,6 +174,7 @@ export async function sendChatStream(
       // セッションの Cookie で本人を確かめる。履歴・プランの状態はサーバが会話から組み立てる。
       credentials: "include",
       body: JSON.stringify({
+        ...await deviceHere(),
         conversation_id: conversationId,
         message: text,
         client_turn_id: handlers.clientTurnId ?? createClientTurnId(),

@@ -1,5 +1,8 @@
+import { originHereAction } from "../lib/geo";
+import { getOrigins } from "../lib/route";
+import type { RouteOrigin } from "../lib/plan";
 import { dateAnswer, timeAnswer } from "../lib/intakeAnswer";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLang } from "../lib/i18n";
 import {
   INTEREST_TAGS,
@@ -9,7 +12,7 @@ import {
 } from "../lib/plan";
 import { Calendar } from "./Calendar";
 
-export type ConditionKind = "date" | "time" | "party" | "car" | "effort" | "interest";
+export type ConditionKind = "origin" | "date" | "time" | "party" | "car" | "effort" | "interest";
 type Value = string | number | boolean;
 function calendarDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -31,6 +34,14 @@ export function ConditionForm({
   onAction: (action: PlanAction, answer?: string) => void;
 }) {
   const { t, lang } = useLang();
+  const [origins, setOrigins] = useState<RouteOrigin[]>([]);
+  const [locating, setLocating] = useState(false);
+  useEffect(() => {
+    if (kind !== "origin") return;
+    let active = true;
+    void getOrigins().then(list => { if (active) setOrigins(list); }, () => {});
+    return () => { active = false; };
+  }, [kind]);
   const c = plan.plan_state.conditions;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -40,6 +51,8 @@ export function ConditionForm({
   const max = calendarDate(last);
   const isToday = (pending.find(i => i.key === "visit_date")?.value ?? c.visit_date.value ?? plan.date) === min;
   const initial: Record<string, Value> = {
+    origin: plan.plan_state.origin ? (plan.plan_state.origin.kind === "here" ? `here:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}` : plan.plan_state.origin.kind === "station" ? plan.plan_state.origin.ref ?? plan.plan_state.origin.label : plan.plan_state.origin.label) : "",
+    return_trip: plan.plan_state.origin?.return_trip ?? true,
     visit_date: c.visit_date.value ?? "",
     start_time: c.start_time?.value ?? (isToday ? "now" : 540),
     end_time: c.end_time?.value ?? "sunset",
@@ -107,7 +120,7 @@ export function ConditionForm({
       action = { kind: "set_condition", key, value: values[key] };
     } else {
       const keys =
-        kind === "time"
+        kind === "origin" ? ["origin", "return_trip"] : kind === "time"
           ? ["start_time", "end_time"]
           : ["party_size", "youngest", "has_75plus", "wheelchair", "pets"];
       const items =
@@ -129,7 +142,7 @@ export function ConditionForm({
           : keys
               .filter(
                 (key) =>
-                  kind === "time" ||
+                  (kind === "origin" && (key === "return_trip" || values[key] !== initial[key])) || kind === "time" ||
                   key === "party_size" ||
                   key === "youngest" ||
                   values[key] !== initial[key],
@@ -158,7 +171,21 @@ export function ConditionForm({
     onClose();
   };
   return (
-    <fieldset disabled={disabled} aria-label={t(`conditions.${kind}`)}>
+    <fieldset disabled={disabled || locating} aria-label={t(`conditions.${kind}`)}>
+      {kind === "origin" && <>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="plan-chip min-h-11 px-3 py-2" aria-pressed={String(values.origin).startsWith("here:")} onClick={async () => {
+            setLocating(true);
+            const action = await originHereAction();
+            setLocating(false);
+            if (action.kind === "set_condition") { set("origin", action.value); }
+            else { onAction(action, t("origin.answer")); onClose(); }
+          }}>{t("conditions.here")}</button>
+          {origins.map(origin => option("origin", origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()))}
+        </div>
+        <label className="mt-4 flex min-h-11 items-center gap-2"><input type="checkbox" checked={Boolean(values.return_trip)} onChange={e => set("return_trip", e.target.checked)} />{t("conditions.return_trip")}</label>
+      </>}
+      {locating && <p role="status">{t("route.locating")}</p>}
       {kind === "date" && (
         <>
           <div className="flex flex-wrap gap-2">
@@ -302,7 +329,7 @@ export function ConditionForm({
       <button
         type="button"
         disabled={
-          disabled ||
+          disabled || locating || (kind === "origin" && !values.origin) ||
           (kind === "date" &&
             (!values.visit_date ||
               // サーバの候補（期間の日）はサーバが有効性を見ているので範囲の確認は省く
