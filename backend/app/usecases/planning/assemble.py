@@ -400,7 +400,8 @@ def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
             continue
         if a.id in used or a.first_site in sites or sum(it.act.primary_tag == a.primary_tag for it in acts) >= 2:
             continue
-        if area in excluded:
+        # 自動の補充だけ地域の絞り込み（地名・「ほかの地域で」）を守る。寄り道の提案は本人が選ぶので、帰り道の別の地域も出す
+        if not offer and area in excluded:
             continue
         if not offer and len(areas | {area}) > 2:
             continue
