@@ -1269,6 +1269,16 @@ async def stream_chat_turn(
     shown = turn.plan_payload
     pending_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
     payload = await plan_day_module.answer_pending_values(turn, settings) if pending_values else None
+    if payload is None and pending_values and plan_day_module.pending_values_answer_guard(turn):
+        from app.usecases.value_answer import classify_values_answer
+
+        model = llm if llm is not None else build_llm(settings)
+        classified = await classify_values_answer(model, turn.user_text, turn.lang)
+        if classified is not None and classified[0]:
+            likes, dislikes = classified
+            payload = await plan_day_module.apply_pending_values_answer(
+                turn, settings,
+                plan_day_module.PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
     if payload is not None:
         yield {"event": "plan", "data": payload.model_dump(mode="json")}
         text = _chat_plan_text(payload, turn, settings)
