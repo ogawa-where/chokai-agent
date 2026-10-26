@@ -963,6 +963,8 @@ def _chat_plan_text(payload, turn, settings):
     data = get_planning_data(settings)
     text = plan_answer_text(payload, turn.user_text, data, turn.lang,
                             first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
+    if turn.edit is not None and turn.edit.payload is payload:
+        return text  # 直しのターンは直しの文だけ（価値の受け答え・前提の1行を重ねない）
     if payload.status == "ok" and payload.plan_state.intake:
         from app.usecases.planning.intake import values_ack
         before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
