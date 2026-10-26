@@ -135,11 +135,15 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
             add([f'この時期は{names}が季節外なので外しました。', f'{names}は季節が合わないため、候補から外しました。'], [f'I left out {names} because ' + ('they were' if len(excluded) > 1 else 'it was') + ' out of season.', f'Because of the season, I excluded {names}.'])
         focus = next((s for s in p.slots if s.activity_id and s.activity_id == p.plan_state.focus), None)
         values = (' and ' if lang == 'en' else '・').join(t(f'value.wish.{v}', lang) for v in p.plan_state.chosen_values)
-        center = edits.title(focus, data, lang) if focus else p.theme.text if p.theme else None
+        center = edits.title(focus, data, lang) if focus else None
+        theme_text = p.theme.text if (p.theme and not focus) else None
         if values and not center:
             add([f'{values}という希望を大事にして組みました。', f'{values}とのことだったので、その希望を軸にしました。'], [f'I planned the day around your wish to {values}.', f'I used your wish to {values} to guide the itinerary.'])
         if center:
             add([f'{values}という希望から、{center}を中心にしました。' if values else f'{center}を中心に組みました。', f'{center}を軸に、希望に合う行程を考えました。'], [f'I built the day around {center}' + (f' to {values}.' if values else '.'), f'I used {center} as the focus of the itinerary.'])
+        elif theme_text:
+            add([f'テーマは「{theme_text}」です。', f'「{theme_text}」を軸に行程を考えました。'],
+                [f'The theme I chose is "{theme_text}".', f'I shaped the itinerary around the theme "{theme_text}".'])
         if p.date:
             from datetime import datetime
             from app.usecases.planning.context import PlanContext
