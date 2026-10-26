@@ -944,3 +944,10 @@ body { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   .plan-row-in { animation: none; }
 }
+
+/* 背景を待つ間も、地図の地の色を見せる。操作は Leaflet が受ける。 */
+@media (prefers-color-scheme: light) {
+  .plan-map.leaflet-container { background: #f8f4f0; }
+}
+/* 暗い画面は dark.css の地の色（primary-disabled）のまま。 */
+.plan-map .leaflet-gl-layer { pointer-events: none; }
