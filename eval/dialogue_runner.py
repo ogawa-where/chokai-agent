@@ -30,6 +30,57 @@ sys.path.insert(0, str(ROOT / 'backend'))
 from eval.dialogue.predicates import JST, evaluate, resolve_refs
 
 
+def intake_option(question, answers, plan):
+    """Select the new intake chips without requiring backend/LLM initialization."""
+    key, options = question['key'], question['options']
+    def chip(value):
+        return next((o for o in options if o['action'].get('chip_id') == value), options[0])
+    if key == 'origin':
+        requested = answers.get('origin', 'ORG-0006')
+        if isinstance(requested, int):
+            return options[requested]
+        if str(requested).startswith('here:'):
+            return dict(label=str(requested), action=dict(kind='set_condition', key='origin', value=requested))
+        return next((o for o in options if o['label'] == requested or o['action'].get('chip_id') == 'origin:'+str(requested).removeprefix('origin:')), chip('origin:ORG-0006'))
+    if key == 'start_past':
+        return chip('time:now')
+    requested = answers.get('stay')
+    if isinstance(requested, int):
+        return options[requested]
+    if requested:
+        return next((o for o in options if o['label'] == requested or o['action'].get('chip_id') == str(requested)), chip('stay:full'))
+    def minute(value):
+        if value is None:
+            return None
+        if isinstance(value, str) and ':' in value:
+            h, m = value.split(':')
+            return int(h)*60+int(m)
+        return int(value)
+    start, end = minute(answers.get('start_time')), minute(answers.get('end_time')) if answers.get('end_time') != 'sunset' else None
+    if start is None and end is None:
+        return chip('stay:full')
+    # Use the same pure implementation as the engine, including today's start.
+    from app.schemas.plan import PlanState
+    from app.usecases.planning.stay import apply_stay
+    from app.usecases.planning.context import PlanContext
+    from app.crud.activity_store import get_planning_data
+    state = PlanState.model_validate(plan['plan_state'])
+    data = get_planning_data()
+    now = datetime.now(JST)
+    matches = []
+    for option in options:
+        choice = option['action'].get('chip_id', '').removeprefix('stay:')
+        if choice == 'custom':
+            continue
+        st = state.model_copy(deep=True)
+        apply_stay(st, choice, now, data, None, 'ja')
+        ctx = PlanContext.build(data, st, now, None)
+        delta = [abs(actual-wanted) for actual, wanted in ((ctx.start,start),(ctx.end,end)) if wanted is not None]
+        if max(delta, default=0) <= 30:
+            matches.append((sum(delta), option))
+    return min(matches, key=lambda pair: pair[0])[1] if matches else chip('stay:custom')
+
+
 def load_cases(path=None):
     """§3.2 の JSONL。未知のメタデータは保持して採点には使わない。"""
     path = Path(path or ROOT / 'eval/dialogue/cases.jsonl')
@@ -232,7 +283,9 @@ async def run_case(client, repos, case, run, timeout=120):
                         break
                     if status == 'need_time':
                         key, label = 'start_time', 'Skip for now'
-                        action = {'kind': 'skip_question', 'key': key}
+                        times = {k: v for k, v in turn.get('answers', {}).items() if k in ('start_time', 'end_time')}
+                        items = [dict(key=k, value=int(v.split(':')[0])*60+int(v.split(':')[1]) if isinstance(v, str) and ':' in v else v) for k,v in times.items()]
+                        action = {'kind': 'set_conditions', 'items': items} if items else {'kind': 'skip_question', 'key': key}
                         answer = 'Any is fine'
                     else:
                         question = plan['question']
@@ -240,6 +293,8 @@ async def run_case(client, repos, case, run, timeout=120):
                         if status == 'need_experience':
                             option = next(o for o in options if o['action'].get('chip_id') == 'omakase')
                             record['auto_omakase'] = True
+                        elif key in ('stay', 'origin', 'start_past'):
+                            option = intake_option(question, turn.get('answers', {}), plan)
                         elif key == 'values':
                             option = values_option(options, turn, case.get('lang', 'ja'))
                         else:
