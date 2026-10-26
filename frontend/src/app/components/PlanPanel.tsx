@@ -418,7 +418,7 @@ function MapBlock({
   route?: RouteSearch;
 }) {
   return (
-    <div className={`flex flex-col ${fill ? "flex-1 min-h-0" : ""}`}>
+    <div className={`flex flex-col ${fill ? "flex-[1_0_auto]" : ""}`}>
       {route && <RouteControls route={route} />}
       <Suspense
         fallback={
@@ -755,7 +755,8 @@ export function PlanOverlay({
               setPendingScroll(no);
               setTab("list");
             }}
-            className="flex-1 min-h-0"
+            // 計画38：シートでは条件の変化の行とルートの操作の下に来るので、地図に最低限の高さを残す（実機で 155px まで縮んだ）。
+            className="flex-1 min-h-[max(320px,46dvh)]"
             fill
             route={route}
           />
