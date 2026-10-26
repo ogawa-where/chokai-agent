@@ -77,6 +77,14 @@ def period(s, lang):
     return k if lang == 'en' else dict(evening='夕方', morning='午前', afternoon='午後')[k]
 
 
+def _by_period(slots, data, lang):
+    """時間帯ごとの短い名前（「午後に丸池様と旧青山本邸、夕方にあぽん西浜」）。"""
+    out: dict[str, list[str]] = {}
+    for x in slots:
+        out.setdefault(period(x, lang), []).append(title(x, data, lang))
+    return out
+
+
 def describe_change(before, after, data, lang='ja', op=None):
     old, new = activities(before), activities(after)
     moved = [a for a in new if a in old and (abs(minutes(new[a].start)-minutes(old[a].start)) >= 60 or new[a].after_sunset and not old[a].after_sunset)]
@@ -98,7 +106,8 @@ def describe_change(before, after, data, lang='ja', op=None):
         parts += [f'Removed {title(old[a], data, lang)}' for a in removed]
         return ' and '.join(parts or ['Updated the plan']) + (f' (back at {after.return_leg.time})' if after.return_leg else '') + '.'
     parts = [f'{title(new[a], data)}を{period(new[a], lang)}に移して' for a in moved]
-    parts += [f'{period(new[a], lang)}に{title(new[a], data)}を入れました' for a in added]
+    if added:
+        parts.append('、'.join(f'{p}に' + 'と'.join(names) for p, names in _by_period([new[a] for a in added], data, lang).items()) + 'を入れました')
     parts += [f'{title(old[a], data)}を外しました' for a in removed]
     text = '、'.join(parts) or f'終了を{clock(after.plan_state.conditions.end_time.value or 1020)}にしました'
     if text.endswith('移して'):
@@ -201,6 +210,13 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
             # 雨の日版は屋根のある体験に絞っている。時間の窓ではなく雨を理由に言う（正直な1節）
             text = t('edit.rain' if shown.mode == 'rain' else 'edit.time_window', lang, start=start, end=end, target=subject)
             reason = 'rain' if shown.mode == 'rain' else reason
+            if spec.op == 'move' and spec.target in old and shown.mode != 'rain':
+                # 移す：今あるものは「入りません」ではない。夕方は日の終わりを延ばす要る、ほかは時間帯に合わない
+                key = 'edit.move_evening' if spec.when == 'evening' else 'edit.move_period'
+                label = (spec.when if lang == 'en' else t(f'slot.{spec.when}', lang)) if spec.when in ('morning', 'afternoon') else ''
+                text = t(key, lang, target=subject, end=end, period=label)
+                if spec.when == 'morning' and (state.conditions.start_time.value or 540) >= 720:
+                    text = t('edit.no_morning', lang, start=start)
             text = text[:1].upper() + text[1:] if lang == 'en' else text
             excluded = next((x for x in [*result.excluded, *shown.excluded] if x.activity_id == spec.target), None)
             if excluded:
@@ -246,7 +262,8 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
                 # 選択時にも同じ制約を再現するため、組めた体験を明示する。
                 accept.keep = list(activities(candidate))
                 options.append(('Extend' if lang == 'en' else '延ばす', accept))
-                names = ', '.join(f'{title(s, data, lang)} in the {period(s, lang)}' for s in activities(candidate).values()) if lang == 'en' else '、'.join(f'{period(s, lang)}に{title(s, data, lang)}' for s in activities(candidate).values())
+                groups = _by_period(list(activities(candidate).values()), data, lang)
+                names = ', '.join(' and '.join(n) + f' in the {p}' for p, n in groups.items()) if lang == 'en' else '、'.join(f'{p}に' + 'と'.join(n) for p, n in groups.items())
                 text += f' If I extend the day until {clock(until)}, I can fit {names}.' if lang == 'en' else f'終わりを{clock(until)}まで延ばせば、{names}を入れられます。'
         # 延長しなくても入れ替えられる相手を、現在の1件ずつを外して探す。
         if spec.op in ('add', 'add_one') and not already and (not spec.target or spec.target in data.activities):
