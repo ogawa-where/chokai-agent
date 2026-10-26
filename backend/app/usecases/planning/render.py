@@ -950,7 +950,8 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
             items = [{"key": "has_75plus" if key == "older" else "wheelchair", "value": True},
                      {"key": "youngest", "value": "none"}]
             party_options.append((PlanAction(kind="set_conditions", items=items), t("voi." + key, lang)))
-    if voi and c.effort.status == "inferred" and c.effort.value == "easy":
+    agentq = voi and "agentq" in state.asked
+    if voi and not agentq and c.effort.status == "inferred" and c.effort.value == "easy":
         from app.usecases.planning.engine import has_weak_member
         if has_weak_member(state):
             for marker in ("effort", "premise:effort", "skip:effort:weakest_member"):
@@ -974,6 +975,8 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
     candidates.append(("interest", (not state.intake or "experience" not in state.asked) and not any(i.n > 0 or i.mean != 0 or i.avoid for i in state.interests.values()),
                        [(tag, tag_label(ctx.data, tag, lang)) for tag in tags]))
     for key, needed, options in candidates:
+        if agentq and key in ("has_car", "effort", "interest"):
+            continue
         if needed and key not in state.asked and options:
             if voi and key in ("has_car", "effort", "interest"):
                 from app.usecases.planning.voi import matters

@@ -119,7 +119,7 @@ def _crowded_peak(act: Activity, d: Date) -> bool:
 def penalty(act: Activity, ctx: PlanContext, notices: list[Hit], rain_mode: bool,
             access: list[Hit] | None = None) -> float:
     """12編 4.4 のペナルティ乗数。"""
-    p = 1.0
+    p = 0.3 if ctx.avoid_previous and act.id in ctx.previous_activities else 1.0
     if act.confidence == "reported":
         p *= 0.7
     elif act.confidence == "conflicting":
@@ -154,8 +154,9 @@ def experience_fit(act: Activity, ctx: PlanContext) -> float | None:
 
 def base_score(act: Activity, ctx: PlanContext) -> dict[str, float | None]:
     """物語を除いた因子（重みをかける前）。"""
+    # 計画41：明示の希望があるときだけ季節成分を3倍にする。成立判定は変えない。
     fs, _ = season_fit(act, ctx.day)
-    return {"interest": interest_fit(act, ctx), "season": fs, "effort": effort_fit(act, ctx), "experience": experience_fit(act, ctx)}
+    return {"interest": interest_fit(act, ctx), "season": fs * (3 if ctx.peak_first else 1), "effort": effort_fit(act, ctx), "experience": experience_fit(act, ctx)}
 
 
 def weighted(f: dict[str, float | None], narrative: float) -> float:

@@ -149,3 +149,11 @@ async def pg_repos_committing(db_url):
             tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
             await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
         await engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def disable_question_writer(monkeypatch):
+    monkeypatch.setenv("QUESTION_WRITER", "false")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()

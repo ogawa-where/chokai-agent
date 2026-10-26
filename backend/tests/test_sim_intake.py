@@ -27,8 +27,8 @@ def test_seeded_intake_deterministic():
 
         by_flow = {r['flow']: r for r in rows if r['persona'] == p['id']}
         assert not any(q['key'] == 'start_time' for q in by_flow['C']['questions'])
-        assert {'stay', 'origin'} <= {q['key'] for q in by_flow['B-any-1']['questions']}
-        assert not {'stay', 'origin'} & {q['key'] for q in by_flow['B35']['questions']}
+        assert {'stay', 'origin'} <= {q['key'] for q in by_flow['B40']['questions']}
+        assert {'stay', 'origin'} <= {q['key'] for q in by_flow['B41']['questions']}
         assert all(q['key'] != 'start_past' for r in by_flow.values() for q in r['questions'])
         assert by_flow['C']['question_count'] <= by_flow['A']['question_count']
 
@@ -52,7 +52,7 @@ def test_mismatch_counts_usable_defaults_and_batch_fix():
     fixed_keys = {i['key'] for i in row['assumption_fix']['action']['items']}
     assert fixed_keys == set(row['premise_mismatch']['wrong'])
     assert not row['assumption_fix']['fit']['blocked']
-    assert row['assumption_fix']['fit']['violations'] == len(row['assumption_fix']['fit']['travel_outside'])
+    assert row['assumption_fix']['fit']['violations'] == len(row['assumption_fix']['fit']['travel_outside']) + int('booking' in row['assumption_fix']['fit']['situational_mismatch'])
 
 
 def test_stay_chips_custom_and_today():
@@ -68,7 +68,7 @@ def test_stay_chips_custom_and_today():
     person.update(start_time=600, end_time=900)
     assert si.stay_answer(payload, person, now).chip_id == 'stay:custom'
     picker = SimpleNamespace(question=None, status='need_time')
-    assert [(i.key, i.value) for i in si.answer(picker, person, 'B-any-1').items] == [('start_time', 600), ('end_time', 900)]
+    assert [(i.key, i.value) for i in si.answer(picker, person, 'B40').items] == [('start_time', 600), ('end_time', 900)]
     now = now.replace(day=state.conditions.visit_date.value.day, hour=10, minute=0)
     state.conditions.visit_date.value = now.date()
     ctx = si.PlanContext.build(si.D, state, now, None)
@@ -97,10 +97,10 @@ def test_true_origin_travel_counts_even_without_payload_rows():
 def test_first_long_window_spare_metric():
     person = si.personas(1)[0]
     person.update(start_time=540, end_time=None)
-    row = si.job((person, 'B-any-1'))
+    row = si.job((person, 'B40'))
     metric = si.summarize([row])['spare_at_return']
     spare = row['first']['spare_minutes']
     assert metric == dict(n=1, min=spare, p25=spare, median=spare, p75=spare, max=spare,
                           share_ge90=int(spare >= 90), offers=int(row['first']['addon_offered']))
     person['end_time'] = 900
-    assert si.job((person, 'B-any-1'))['first']['spare_minutes'] is None
+    assert si.job((person, 'B40'))['first']['spare_minutes'] is None

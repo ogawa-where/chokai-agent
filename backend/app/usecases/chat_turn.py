@@ -53,6 +53,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
+from app.usecases.question_writer import plan_event_data
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import get_planning_data
 from app.crud.knowledge_store import load_aliases
@@ -309,6 +310,17 @@ def build_rewrite_llm(settings: Settings):
         timeout=settings.answer_rewrite_timeout_s,
         streaming=False,
         extra_body=llm_extra_body(settings),
+    )
+
+
+def build_writer_llm(settings: Settings):
+    """問いを選び言う短い呼び出し。思考とストリーミングは使わない。"""
+    from langchain_openai import ChatOpenAI
+    return ChatOpenAI(
+        base_url=settings.vllm_base_url, api_key=settings.vllm_api_key,
+        model=settings.vllm_model, temperature=settings.question_writer_temperature,
+        max_tokens=200, timeout=settings.question_writer_timeout_s, streaming=False,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )
 
 
@@ -1262,7 +1274,7 @@ async def stream_chat_turn(
         "context_char_budget": min(base, max(2_000, base - history_chars)),
     })
 
-    turn = plan_turn or PlanTurn()
+    turn = plan_turn or PlanTurn(intake_agent_questions=settings.intake_agent_questions)
     if plan_state is not None:
         turn.plan_state = plan_state
     if plan_payload is not None:
@@ -1296,7 +1308,7 @@ async def stream_chat_turn(
                 turn, settings,
                 plan_day_module.PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
     if payload is not None:
-        yield {"event": "plan", "data": payload.model_dump(mode="json")}
+        yield {"event": "plan", "data": plan_event_data(payload)}
         text = _chat_plan_text(payload, turn, settings)
         if text:
             yield _event("token", TokenEvent(text=text))
@@ -1424,7 +1436,7 @@ async def stream_chat_turn(
                         # Compose before persistence so premise_shown is in the plan event.
                         prepared_plan_text = _chat_plan_text(payload, turn, settings)
                         # カードは本文より先に（21編 §7.1）
-                        yield {"event": "plan", "data": payload.model_dump(mode="json")}
+                        yield {"event": "plan", "data": plan_event_data(payload)}
                     yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed))
                     if payload is not None and plan_text_for is None:
                         # 説明文はコードが payload から組む（LLM を待たない）

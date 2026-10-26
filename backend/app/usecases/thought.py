@@ -107,6 +107,11 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
     if edits.is_edit_turn(p):
         _edit(p, previous, data, lang, add)
     elif p.status == 'ok':
+        if p.first_ok or previous is None or previous.status != 'ok':
+            from app.usecases.planning.situational import answered_topics
+            for why, topic in answered_topics(p.plan_state)[:2]:
+                why = why.removesuffix('です') if lang != 'en' else why
+                add([f'{why}だったので、{topic}を伺いました。'], [f'Since {why}, I asked {topic}.'])
         _weather(p, lang, add)
         from app.usecases.planning.origin import same_point
         if p.return_leg and p.plan_state.destination and not same_point(p.plan_state.destination, p.plan_state.origin):
@@ -157,7 +162,12 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
             add([f'{day}の天気を確かめました（{forecast}）。', f'{day}について天気を確認しました（{forecast}）。'], [f'I checked the weather for {day}: {en}.', f'My weather check for {day} showed {en}.'])
         key = p.question.key if p.question else 'visit_date' if p.status == 'need_date' else 'start_time'
         subject = {'party': ('人数', 'party size'), 'has_car': ('車', 'transport'), 'start_time': ('時間', 'timing'), 'effort': ('体力', 'activity level'), 'interest': ('関心', 'interests'), 'values': ('大事にしたいこと', 'priorities'), 'visit_date': ('日付', 'the date'), 'experience': ('体験', 'experiences'), 'youngest': ('お子さんの年齢', 'children’s ages'), 'origin': ('出発する場所', 'where you will set off'), 'stay': ('過ごす時間', 'how long you will stay'), 'lunch': ('お昼', 'lunch'), 'start_past': ('出発の時刻', 'the start time')}.get(key, ('希望', 'preferences'))
-        add([f'次は{subject[0]}を伺うことにしました。', f'続いて{subject[0]}を確かめる問いを用意しました。'], [f'I prepared a question about {subject[1]} next.', f'I chose to ask about {subject[1]} next.'])
+        chosen = next((c for c in p.question_candidates if p.question and c.id == p.question.candidate_id), None)
+        if chosen:
+            why = chosen.why.removesuffix('です') if lang != 'en' else chosen.why
+            add([f'{why}ので、{chosen.topic}を伺うことにしました。'], [f'Since {why}, I decided to ask {chosen.topic}.'])
+        else:
+            add([f'次は{subject[0]}を伺うことにしました。', f'続いて{subject[0]}を確かめる問いを用意しました。'], [f'I prepared a question about {subject[1]} next.', f'I chose to ask about {subject[1]} next.'])
         if len(rows) < 2:
             add(['行程を組む前に、希望を確かめることにしました。', '先に条件を伺ってから組むことにしました。'], ['I decided to clarify the request before building the itinerary.', 'I held off on assembling the day until the conditions were clearer.'])
     return (' ' if lang == 'en' else '').join(rows[:4]) or None

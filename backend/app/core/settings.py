@@ -26,6 +26,10 @@ class Settings(BaseSettings):
 
     intake_questions: bool = True
     intake_voi: bool = True
+    intake_agent_questions: bool = True
+    question_writer: bool = True
+    question_writer_timeout_s: float = 6.0
+    question_writer_temperature: float = 0.7
     experience_options: bool = Field(default=True, description="体験を選ぶ段（計画30）。研究の比較で切れる")
 
     # --- パス ---
