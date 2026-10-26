@@ -399,7 +399,8 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         note = join_notes([note, wnote], lang, t("sep.sentence", lang))
     st.weather_sig = sig
 
-    if action is not None and action.kind not in ("pin", "unpin") and cur_slots and res.plan is not None \
+    adding = action is not None and action.kind == "set_condition" and action.key == "addon"
+    if action is not None and action.kind not in ("pin", "unpin") and not adding and cur_slots and res.plan is not None \
             and state.conditions.visit_date.value == st.conditions.visit_date.value:
         diff = slot_diff_note(cur_slots, res, data, lang)
         note = join_diff(note, diff, lang)
@@ -443,13 +444,15 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             a = candidate.items[-1].act
             tags = data.value_tags.get(a.id, {})
             match = max((tags.get(v, 0) for v in ctx.chosen_values), default=0)
+            if ctx.chosen_values and match < 1:
+                continue  # 選んだ価値に合わない寄り道は勧めない（のんびりの人に乗馬など）
             options.append(((-int(match >= 1), -int(match >= 2), extra, candidate.items[-1].end-candidate.items[-1].begin, a.id), a, travel))
         if options:
             _, a, travel = min(options, key=lambda x: x[0])
             returning = bool(ctx.origin and ctx.origin.return_trip)
             sentence = t("addon.offer" if returning else "addon.offer_open", lang,
                 time=clock(round5(ctx.end-spare_minutes(res.plan, ctx)), lang), title=a.name(lang),
-                travel=t("addon.car" if ctx.has_car else "addon.travel", lang, n=round5(travel)),
+                travel=(t("addon.nearby", lang) if round5(travel) < 5 else t("addon.car" if ctx.has_car else "addon.travel", lang, n=round5(travel))),
                 duration=render.duration_label(a, lang))
             payload.addon_offer = AddonOffer(activity_id=a.id, sentence=sentence,
                 action=PlanAction(kind="set_condition", key="addon", value=a.id), spare_minutes=spare_minutes(res.plan, ctx))
@@ -486,6 +489,10 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             if any(k.startswith('count_') for k, _ in requests):
                 # 変化の1行が「入らなかった」を言うので、同じ意味の注記（note.count_unavailable）を重ねない
                 payload.notes = [n for n in payload.notes if n != t('note.count_unavailable', lang)]
+    if adding and res.plan and st.day.addon:
+        added = data.activities[st.day.addon]
+        end = payload.return_leg.time if payload.return_leg else render.hm(max(it.end for it in res.plan.items if it.act))
+        payload.change_note = join_notes([t("addon.added", lang, title=added.name(lang), time=end), wnote], lang)
     # An unachievable stored target must not keep driving later edits.
     if st.day.counts:
         for period, target in list(st.day.counts.items()):
