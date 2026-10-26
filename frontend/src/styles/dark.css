@@ -115,6 +115,10 @@
   .plan-pin-origin span {
     background: var(--primary);
   }
+  /* 地図の地は明るいまま（落とすだけ）なので、経路の線は明るい画面と同じ濃い緑に（淡い緑は沈む）。 */
+  .plan-map path.route-line {
+    stroke: #3E7656;
+  }
   .plan-map.leaflet-container {
     background: var(--primary-disabled);
   }
