@@ -967,8 +967,9 @@ body { font-variant-numeric: tabular-nums; }
 .overlay-map-canvas { height: 34dvh; min-height: 220px; flex-shrink: 0; }
 [data-testid="map-travel-note"] { font-size: 14px; padding: 4px 8px; }
 @media (min-width: 1200px) {
-  .plan-panel { width: 60%; min-width: 720px; max-width: 920px; }
-  .plan-workspace { display: grid; grid-template-columns: minmax(380px, 420px) minmax(0, 1fr); }
+  /* 会話の列に 420px 以上を残す（1280 で左の一覧があると会話が 272px になり、入力欄の上の行が縦に1字ずつ折れた。計画40 の実機） */
+  .plan-panel { width: min(920px, max(600px, calc(100% - 420px))); min-width: 600px; max-width: 920px; }
+  .plan-workspace { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); }
   .plan-map-column { grid-column: 2; grid-row: 1; padding: 8px; min-width: 0; }
   .plan-workspace > [data-testid="plan-scroll"] { grid-column: 1; grid-row: 1; }
   .plan-map-column .map-block { height: 100%; }

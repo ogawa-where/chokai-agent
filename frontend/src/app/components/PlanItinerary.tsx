@@ -243,8 +243,9 @@ export function PlanItinerary({
                                       {t("plan.range", { a: s.start, b: s.end })}
                                     </span>
                                     {s.reason && (
-                                      <span className="itinerary-reason block text-sm text-body line-clamp-2">
-                                        {s.reason.clauses?.[0] ?? s.reason.text}
+                                      <span className={`itinerary-reason block text-sm text-body ${openNo === s.no ? "" : "line-clamp-2"}`}>
+                                        {/* 開いたときは理由の全文（下の詳しい欄で同じ文を繰り返さない。計画40 の実機） */}
+                                        {openNo === s.no ? s.reason.text : s.reason.clauses?.[0] ?? s.reason.text}
                                       </span>
                                     )}
                                     {s.free_note && (
@@ -283,9 +284,7 @@ export function PlanItinerary({
                             )}
                             {activity && openNo === s.no && (
                               <div className="timeline-details">
-                                <p>{s.reason?.text}</p>
-                                {s.duration_label && <p>{s.duration_label}</p>}
-                                <p>{t("plan.range", { a: s.start, b: s.end })}</p>
+                                {s.duration_label && <p>{t("timeline.duration", { d: s.duration_label })}</p>}
                                 {[...s.notices, ...s.access_notes].map((n, i) => (
                                   <p key={i}>
                                     {n.what} {n.do}
