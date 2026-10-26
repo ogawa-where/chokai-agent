@@ -122,7 +122,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
                      else t("intake.duration", lang, title=act.title, duration=dur))
             st.asked.append("focus_duration")
     key = p.question.key if p.question else "start_time" if p.status == "need_time" else "visit_date"
-    question = question_text or t("intake.time" if key == "start_time" else "note.need_date" if key == "visit_date" else "intake.effort" if key == "effort" else f"question.{key}", lang)
+    question = question_text or (t("voi.party", lang) if key == "party" and "voi" in st.asked else None) or t("intake.time" if key == "start_time" else "note.need_date" if key == "visit_date" else "intake.effort" if key == "effort" else f"question.{key}", lang)
     if key == "visit_date" and c.visit_date.value and c.visit_date.value < now.date():
         question = t("note.past_date", lang)
     if not question.endswith(("。", "？") if lang != "en" else (".", "?")):
@@ -166,3 +166,47 @@ def values_question(state, data, lang="ja"):
     opts.append(QuestionOption(label=t("values.omakase", lang), answer=t("values.omakase_answer", lang),
                 action=PlanAction(kind="set_condition", key="values", value="omakase")))
     return Question(kind="values", key="values", max_choices=2, text=t("question.values", lang), options=opts)
+
+
+def premise_line(state, data, lang="ja"):
+    """Explain only omitted conditions, using their current values."""
+    c, items = state.conditions, []
+    if "premise:party_count" in state.asked:
+        n = c.party_size.value
+        qualifier = ("車いすを使う方" if c.wheelchair.value else "75歳以上の方" if c.has_75plus.value
+                     else "子ども" if c.youngest.value != "none" else "")
+        if lang == "en":
+            number = {1: "one", 2: "two", 3: "three"}.get(n, str(n))
+            who = ("a wheelchair user" if c.wheelchair.value else "someone aged 75 or over" if c.has_75plus.value
+                   else "children" if c.youngest.value != "none" else "")
+            items.append(f"{number} people including {who}" if who else "just you" if n == 1 else f"{number} adults")
+        else:
+            items.append(f"{qualifier}を含めて{n}人" if qualifier else "ひとり" if n == 1 else f"大人{n}人")
+    if "premise:has_car" in state.asked:
+        items.append(("travelling by car" if c.has_car.value else "without a car") if lang == "en"
+                     else "車あり" if c.has_car.value else "車なし")
+    if "premise:effort" in state.asked:
+        effort = ({"easy": "easy walking", "normal": "moderate walking", "hard": "plenty of walking"}[c.effort.value]
+                  if lang == "en" else "歩くのは" + {"easy": "らく", "normal": "ふつう", "hard": "しっかり"}[c.effort.value])
+        if c.effort.status == "inferred" and c.effort.value == "easy" and (c.has_75plus.value or c.youngest.value == "preschool"):
+            who = ("someone aged 75 or over" if c.has_75plus.value else "young children") if lang == "en" else ("75歳以上の方" if c.has_75plus.value else "小さなお子さん")
+            effort += f" (to suit {who})" if lang == "en" else f"（{who}に合わせて）"
+        items.append(effort)
+    if not items:
+        return ""
+    if lang == "en":
+        joined = ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0]
+        return f"I planned this for {joined}. If any of that is wrong, you can change it in the conditions below."
+    return "・".join(items) + "、で組みました。違っていれば下の条件から直せます。"
+
+
+def first_premise(payload, before, data, lang="ja"):
+    """Mark the first completed intake reply before its snapshot is saved."""
+    st = payload.plan_state
+    if (payload.status in ("ok", "no_plan") and "voi" in st.asked and "intake_done" in st.asked
+            and "intake_done" not in before.asked and "premise_shown" not in st.asked):
+        line = premise_line(st, data, lang)
+        if line:
+            st.asked.append("premise_shown")
+        return line
+    return ""

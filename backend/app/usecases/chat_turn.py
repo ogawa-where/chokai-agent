@@ -969,6 +969,11 @@ def _chat_plan_text(payload, turn, settings):
         ack = values_ack(before, payload.plan_state, data, turn.lang)
         if ack:
             text = ack + (" " if turn.lang == "en" else "") + text
+    from app.usecases.planning.intake import first_premise
+    before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
+    premise = first_premise(payload, before, data, turn.lang)
+    if premise:
+        text = premise + (" " if turn.lang == "en" else "") + text
     return text
 
 
@@ -1375,12 +1380,14 @@ async def stream_chat_turn(
                         yield _event("tool_end", _plan_tool_end(run_id, turn.plan_payload, elapsed))
                         continue
                     if payload is not None:
+                        # Compose before persistence so premise_shown is in the plan event.
+                        prepared_plan_text = _chat_plan_text(payload, turn, settings)
                         # カードは本文より先に（21編 §7.1）
                         yield {"event": "plan", "data": payload.model_dump(mode="json")}
                     yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed))
                     if payload is not None and plan_text_for is None:
                         # 説明文はコードが payload から組む（LLM を待たない）
-                        plan_text = _chat_plan_text(payload, turn, settings)
+                        plan_text = prepared_plan_text
                         plan_text_for = payload
                         answer.append(plan_text)
                         yield _event("token", TokenEvent(text=plan_text))
@@ -1446,7 +1453,7 @@ async def stream_chat_turn(
                 answer = [full]
             elif plan_text_for is not payload:
                 # 同じターンで plan_day が2回走った（または説明文をまだ流していない）。最新のプランで書き直す
-                plan_text = _chat_plan_text(payload, turn, settings)
+                plan_text = prepared_plan_text
                 full = plan_text + ("\n\n" + fact if fact else "")
                 if plan_text_for is None:
                     yield _event("token", TokenEvent(text=full))

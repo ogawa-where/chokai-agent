@@ -214,6 +214,7 @@ class PlanTurn:
     # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 2026-10-17 §7.1）。LLM の答えは発話の言語
     lang: str = "ja"
     intake_questions: bool = False
+    intake_voi: bool = True
     offer_options: bool = False
     ask_only: bool = False  # 表示中の ok のプランがあれば、状態もプランも変えず質問として扱う
     payloads: list[PlanPayload] = field(default_factory=list)
@@ -1347,6 +1348,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     prev = turn.current_state()
     if turn.plan_payload is None and not turn.payloads and turn.intake_questions:
         prev.intake = True
+        if turn.intake_voi and "voi" not in prev.asked:
+            prev.asked.append("voi")  # Flow marker, like intake_done.
     # 表示中のプラン（status ok）があるときは、日付・時刻は date_text・start_text（明示の語句）からだけ取る
     # （§5.3）。最初のプランと聞き返し（need_date・need_time・day_over）の答えは発話の語句も読む
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
