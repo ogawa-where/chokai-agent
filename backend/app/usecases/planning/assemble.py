@@ -9,7 +9,16 @@ from app.usecases.planning.origin import return_point
 from app.crud.activity_store import PREF_CODE, Activity, LunchSpot
 from app.usecases.planning.context import Evaluated, Hit, PlanContext
 from app.usecases.planning.gates import evaluate, required_minutes, time_check, evening_ok
-from app.usecases.planning.scoring import base_score, penalty, weighted
+from app.usecases.planning.scoring import base_score, penalty, weighted, season_fit
+
+
+PEAK_TAGS = {"autumn_leaves", "fresh_green", "alpine_flower", "salmon_run", "snow"}
+
+
+def in_peak(act: Activity, ctx: PlanContext) -> bool:
+    """指定した見ごろタグが訪問日に最盛期の体験だけを数える。"""
+    fit, tag = season_fit(act, ctx.day)
+    return fit == 1 and tag in PEAK_TAGS
 
 
 @dataclass
@@ -518,7 +527,8 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             continue
         factors = {ev.act.id: base_score(ev.act, ctx) for ev in cands}
         cands.sort(key=lambda ev: (-weighted(factors[ev.act.id], 0), ev.act.id))
-        cands = cands[:CANDIDATE_LIMIT] + [ev for ev in cands[CANDIDATE_LIMIT:] if ev.act.id in required_ids]
+        cands = cands[:CANDIDATE_LIMIT] + [ev for ev in cands[CANDIDATE_LIMIT:]
+                  if ev.act.id in required_ids or (ctx.peak_first is True and in_peak(ev.act, ctx))]
         from app.usecases.planning.gates import hours_rows
         from app.usecases.planning.dates import parse_hm
         opens_by_id = {ev.act.id: [parse_hm(r.get("open")) for r in hours_rows(ev.act, ctx.day)] for ev in cands}
@@ -627,9 +637,14 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         head.append(((*key[:2], miss, *key[2:score_index], -round(-key[score_index] + bonus, 9), *key[score_index+1:]), candidate))
     head.sort(key=lambda x: x[0])
     ranked = head + sorted(rest, key=lambda x: x[0])
+    finished = {id(candidate) for _, candidate in head}
+    if ctx.peak_first is True:
+        # 見ごろ入りを先に検証し、時間・安全条件を満たす組がなければ通常の順位に戻る。
+        # 点数や被覆率にかかわらず希望を反映する。既存の順位キーは変えない。
+        ranked.sort(key=lambda row: not any(in_peak(it.act, ctx) for it in row[1].items if it.act))
     chosen, chosen_key = None, None
-    for i, (key, candidate) in enumerate(ranked):
-        if i >= len(head):
+    for key, candidate in ranked:
+        if id(candidate) not in finished:
             candidate.items = _finish(candidate.items, ctx)
         if _includes_fit(candidate.items, includes, ctx) and not verify_fn(candidate, ctx):
             chosen, chosen_key = candidate, key

@@ -6,10 +6,10 @@ seed=35、天気 seed=4135、状況の態度 seed=4235。全流れで同じ天�
 |---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|
 | A | 7.29/7 | 93.3% | 6.7% | 3.3% | rain:0.0%, rain_outdoor:10.8%, peak:16.2%, repeat:7.1%, booking:3.8%, bear:9.6% | 1.51 | 8.97 | 6 | 240 | 110 | 67.1% |
 | B40 | 7.06/7 | 5.8% | 90.0% | 57.1% | rain:0.0%, rain_outdoor:10.0%, peak:19.2%, repeat:6.7%, booking:3.3%, bear:7.9% | 0.62 | 8.23 | 15 | 240 | 156 | 30.4% |
-| B41 | 7.26/7 | 2.9% | 92.5% | 60.8% | rain:0.0%, rain_outdoor:5.4%, peak:17.5%, repeat:6.2%, booking:0.0%, bear:7.5% | 0.49 | 8.31 | 37 | 240 | 194 | 28.3% |
+| B41 | 7.28/7 | 2.9% | 92.5% | 60.8% | rain:0.0%, rain_outdoor:5.4%, peak:17.1%, repeat:6.7%, booking:0.0%, bear:7.5% | 0.49 | 8.32 | 38 | 240 | 197 | 27.5% |
 | C | 3.00/3 | 94.6% | 5.4% | 2.9% | rain:0.0%, rain_outdoor:11.7%, peak:15.8%, repeat:7.5%, booking:3.8%, bear:10.4% | 2.57 | 5.45 | 1 | 200 | 68 | 100.0% |
 
-問い別件数: {"A": {"visit_date": 240, "start_time": 240, "values": 240, "experience": 257, "party": 240, "has_car": 240, "effort": 228, "youngest": 65, "stay": 0, "origin": 0, "start_past": 0}, "B40": {"values": 240, "experience": 289, "visit_date": 240, "stay": 240, "origin": 240, "party": 240, "youngest": 65, "effort": 50, "start_time": 90, "has_car": 1, "start_past": 0}, "B41": {"values": 240, "experience": 281, "visit_date": 240, "stay": 240, "origin": 240, "party": 240, "rain": 31, "youngest": 65, "effort": 48, "start_time": 90, "walk": 4, "booking": 12, "repeat": 2, "bear": 8, "peak": 1, "has_car": 1, "start_past": 0}, "C": {"visit_date": 240, "values": 240, "experience": 240, "stay": 0, "origin": 0, "start_past": 0}}
+問い別件数: {"A": {"visit_date": 240, "start_time": 240, "values": 240, "experience": 257, "party": 240, "has_car": 240, "effort": 228, "youngest": 65, "stay": 0, "origin": 0, "start_past": 0}, "B40": {"values": 240, "experience": 289, "visit_date": 240, "stay": 240, "origin": 240, "party": 240, "youngest": 65, "effort": 50, "start_time": 90, "has_car": 1, "start_past": 0}, "B41": {"values": 240, "experience": 281, "visit_date": 240, "stay": 240, "origin": 240, "party": 240, "rain": 31, "youngest": 65, "effort": 48, "start_time": 90, "walk": 4, "peak": 4, "booking": 12, "repeat": 2, "bear": 8, "has_car": 1, "start_past": 0}, "C": {"visit_date": 240, "values": 240, "experience": 240, "stay": 0, "origin": 0, "start_past": 0}}
 
 ## 状況別の問い
 
