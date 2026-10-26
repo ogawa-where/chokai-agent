@@ -793,12 +793,12 @@ export function PlanSummaryCard({
           </li>
         ))}
       </ul>
-      {plan.addon_offer && <div className="text-sm">
+      {plan.return_leg && <p className="text-sm text-muted-foreground">{t("plan.return", { time: plan.return_leg.time, label: plan.return_leg.label, n: plan.return_leg.travel_minutes })}</p>}
+      {plan.addon_offer && <div className="text-sm space-y-2" data-testid="addon-offer-summary">
         <p>{plan.addon_offer.sentence}</p>
         {onAction && <button type="button" className="min-h-[44px] rounded-full border px-4" disabled={busy}
           onClick={() => onAction(plan.addon_offer!.action)}>{lang === "ja" ? "寄る" : "Add it"}</button>}
       </div>}
-      {plan.return_leg && <p className="text-sm text-muted-foreground">{t("plan.return", { time: plan.return_leg.time, label: plan.return_leg.label, n: plan.return_leg.travel_minutes })}</p>}
       {(cautions > 0 || checks > 0) && (
         <p
           className="mt-2 text-body"
