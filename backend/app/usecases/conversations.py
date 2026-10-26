@@ -327,6 +327,17 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     key = question_key(payload.model_dump(mode="json"))
     old_key = question_key(previous.payload) if previous else None
     try:
+        old_asked = set((previous.payload.get("plan_state") or {}).get("asked", [])) if previous else set()
+        for marker in payload.plan_state.asked:
+            if marker in old_asked:
+                continue
+            if marker.startswith("skip:"):
+                _, skipped_key, reason = marker.split(":", 2)
+                if reason != "known":
+                    await repos.add_event(user_id, conversation_id, "question_skipped", {"key": skipped_key, "reason": reason})
+            elif marker == "premise_shown":
+                await repos.add_event(user_id, conversation_id, "premise_shown", {
+                    "keys": [k for k in ("party_count", "has_car", "effort") if "premise:" + k in payload.plan_state.asked]})
         # Each earlier snapshot is durable evidence that its question was logged.
         rows = await repos.list_snapshots(conversation_id)
         logged = {question_key(r.payload) for r in rows if r.id != snap.id}
@@ -519,6 +530,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     """
     conv = await get_own_conversation(repos, user, conversation_id)
     previous_payload = await _snapshot_payload(repos, conv.id)
+    premise = ""
     if action is not None and action.kind == UNDO_TRIGGER:
         payload, snap = await _undo(repos, user, conv.id, action, now, settings, lang)
     else:
@@ -531,6 +543,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         state = state or PlanState()
         if previous_payload is None and (settings or get_settings()).intake_questions:
             state.intake = True
+            if (settings or get_settings()).intake_voi and "voi" not in state.asked:
+                state.asked.append("voi")  # Flow marker, like intake_done.
         payload = await build_plan(state, action, now=now.astimezone(JST), settings=settings,
                                    lang=lang)
         prev = await repos.latest_snapshot(conv.id)
@@ -541,6 +555,10 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
                 payload.notes, payload.date_chips = list(prior.notes), list(prior.date_chips)
             else:
                 carry_period(prior, payload, lang)
+        from app.usecases.planning.intake import first_premise
+        from app.crud.activity_store import get_planning_data
+        premise = first_premise(payload, previous_payload.plan_state if previous_payload else PlanState(),
+                                get_planning_data(settings), lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="tap" if answer else None)
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
@@ -565,7 +583,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         content = (t("note.answer_text", lang, answer=answer) if natural_answer else
                    note if note is not None else t("note.answered", lang, answer=answer))
         await repos.add_message(conv.id, "user", content, meta)
-    if answer and payload.status == "ok" and (previous_payload is None or previous_payload.status != "ok"):
+    if (answer or premise) and (payload.status == "ok" or premise) and (previous_payload is None or previous_payload.status != "ok"):
         from app.usecases.plan_day import plan_answer_text
         reply_message = plan_answer_text(payload, lang=lang, first_ok=True)
         from app.usecases.planning.intake import values_ack
@@ -574,6 +592,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
                          get_planning_data(settings), lang)
         if ack:
             reply_message = ack + (" " if lang == "en" else "") + reply_message
+        if premise:
+            reply_message = premise + (" " if lang == "en" else "") + reply_message
         await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply", "trace": [r.model_dump() for r in trace]})
     if payload.status != "ok" and answer:
         await persist_pending_question(repos, conv.id, payload, lang, trace)

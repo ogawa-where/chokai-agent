@@ -217,7 +217,7 @@ async def test_intake_undo_only_after_plans_and_does_not_repeat_questions(monkey
     repos = MemoryRepos()
     user = await repos.create_user('intake-owner', 'Owner', 'ja')
     conv = await repos.create_conversation(user.id, 'Trip')
-    settings = Settings(intake_questions=True)
+    settings = Settings(intake_questions=True, intake_voi=False)  # 計画31/32 の流れ（A）の元に戻すを見る
 
     async def act(action):
         result = await conversations.apply_plan_action(repos, user, conv.id, action, now=NOW, settings=settings)

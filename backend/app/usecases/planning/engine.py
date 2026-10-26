@@ -180,6 +180,15 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             and [(i.key, i.value) for i in action.items] == [("party_size", 3)]
             and "party" in state.asked and "party_children" not in st.asked):
         st.asked.append("party_children")
+    if active(st) and "voi" in st.asked and action and action.kind == "set_conditions" and "party" in state.asked:
+        keys = {i.key for i in action.items or []}
+        if ("youngest" in keys and "party_size" not in keys) or keys == {"party_size"}:
+            from app.usecases.planning.voi import matters
+            count_matters, _ = matters(state, "party_count", now, weather, data)
+            if "party_size" not in keys or not count_matters:
+                for marker in ("premise:party_count", "skip:party_count:" + ("known" if count_matters else "same_plan")):
+                    if marker not in st.asked:
+                        st.asked.append(marker)
     apply_weakest_member(st, state)
     if (action is not None and action.kind == "set_condition" and action.key == "interest"
             and "interest" in state.asked and result.change_note is None):
@@ -196,6 +205,11 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
 
     if active(st):
         from app.usecases.planning.intake import utterance
+
+    if active(st) and "voi" in st.asked and "values" not in st.asked and "experience" not in st.asked:
+        from app.usecases.planning.intake import values_question
+        return PlanPayload(status="need_question", plan_state=st,
+                           question=values_question(st, data, lang))
 
     if (active(st) and action and action.key == "values"
             and action.kind in ("set_condition", "skip_question") and "experience" not in st.asked):

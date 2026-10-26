@@ -98,6 +98,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                               plan_payload=prep.plan_payload, plan_turn=PlanTurn(
                                   lang=prep.lang, ask_only=ask_only, offer_options=settings.experience_options,
                                   intake_questions=settings.intake_questions,
+                                  intake_voi=settings.intake_voi,
                                   # 根拠の照合は今の発話だけに当てる（直前の plan_note と同じ役割の行が合わさると、
                                   # 「（◯◯を選びました）」から関心や地域を拾った。計画30 の実機）
                                   user_text=user_text))
