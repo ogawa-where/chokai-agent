@@ -249,7 +249,11 @@ async def run_case(client, repos, case, run, timeout=120):
                             elif requested is not None:
                                 option = next(o for o in options if o['label'] == requested)
                             elif key == 'party':
-                                option = options[1]
+                                # 計画35：人数が効かない日の「誰と」は大人だけ（人数なし）。人数つきなら大人2人
+                                def _items(o):
+                                    return {i['key']: i['value'] for i in (o['action'].get('items') or [])}
+                                option = next((o for o in options if _items(o) == {'party_size': 2, 'youngest': 'none'}),
+                                              next((o for o in options if _items(o) == {'youngest': 'none'}), options[1]))
                             elif key == 'has_car':
                                 option = next(o for o in options if o['action'].get('value') is True)
                             elif key == 'youngest':
