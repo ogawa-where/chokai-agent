@@ -12,6 +12,10 @@ import { PlanPanel, type PlanControls } from "../src/app/components/PlanPanel";
 import type { PlanPayload, RoutePayload } from "../src/app/lib/plan";
 import { setCurrentLang } from "../src/app/lib/i18n";
 
+const basemap = vi.hoisted(() => ({ webglAvailable: vi.fn(() => false), loadVectorBasemap: vi.fn() }));
+vi.mock("../src/app/lib/basemap", () => basemap);
+import PlanMap from "../src/app/components/PlanMap";
+
 const leaflet = vi.hoisted(() => {
   type Line = { latlngs: unknown; opts: { dashArray?: string }; tooltip?: string };
   const drawn = { lines: [] as Line[], markers: [] as { title: string }[] };
@@ -328,4 +332,56 @@ it.each([8, 12])("出発点を含む縮尺が %i のときの範囲合わせ", a
   expect(leaflet.map.getBoundsZoom).toHaveBeenCalledWith(all, false, expect.anything());
   expect(leaflet.map.fitBounds).toHaveBeenCalledTimes(1);
   expect(leaflet.map.fitBounds).toHaveBeenCalledWith(zoom < 10 ? [...pins, ...route] : all, options);
+});
+
+// WebGL の可否と非同期の背景切替を、既存の Leaflet の偽物で確かめる。
+it("WebGL があればベクトル背景を読み、成功なら地理院を足さない", async () => {
+  basemap.webglAvailable.mockReturnValue(true);
+  const remove = vi.fn();
+  basemap.loadVectorBasemap.mockResolvedValue({ layer: {}, remove });
+  leaflet.api.tileLayer.mockClear();
+  const view = render(<PlanMap points={[]} />);
+  await waitFor(() => expect(basemap.loadVectorBasemap).toHaveBeenCalled());
+  expect(leaflet.api.tileLayer).not.toHaveBeenCalled();
+  view.unmount();
+  expect(remove).toHaveBeenCalledOnce();
+  basemap.webglAvailable.mockReturnValue(false);
+});
+it("ベクトル背景の失敗なら地理院の淡色地図と出典に戻る", async () => {
+  basemap.webglAvailable.mockReturnValue(true);
+  basemap.loadVectorBasemap.mockResolvedValue(null);
+  leaflet.api.tileLayer.mockClear();
+  render(<PlanMap points={[]} />);
+  await waitFor(() => expect(leaflet.api.tileLayer).toHaveBeenCalledWith(
+    expect.stringContaining("cyberjapandata.gsi.go.jp/xyz/pale"),
+    expect.objectContaining({ attribution: expect.stringContaining("地理院タイル") }),
+  ));
+  basemap.webglAvailable.mockReturnValue(false);
+});
+
+it("言語変更時は背景だけを作り直し、古い層を先に外す", async () => {
+  basemap.webglAvailable.mockReturnValue(true);
+  const remove = vi.fn();
+  basemap.loadVectorBasemap.mockClear();
+  basemap.loadVectorBasemap.mockResolvedValue({ layer: {}, remove });
+  const view = render(<PlanMap points={[]} />);
+  await waitFor(() => expect(basemap.loadVectorBasemap).toHaveBeenCalledTimes(1));
+  setCurrentLang("en");
+  view.rerender(<PlanMap points={[]} />);
+  await waitFor(() => expect(basemap.loadVectorBasemap).toHaveBeenCalledTimes(2));
+  expect(remove).toHaveBeenCalledOnce();
+  expect(basemap.loadVectorBasemap.mock.calls[1][1]).toBe("en");
+  view.unmount();
+  basemap.webglAvailable.mockReturnValue(false);
+});
+it("破棄後に背景が返ってきても地図に残さない", async () => {
+  basemap.webglAvailable.mockReturnValue(true);
+  let resolve!: (value: { layer: object; remove: () => void }) => void;
+  basemap.loadVectorBasemap.mockReturnValue(new Promise(done => { resolve = done; }));
+  const remove = vi.fn();
+  const view = render(<PlanMap points={[]} />);
+  view.unmount();
+  resolve({ layer: {}, remove });
+  await waitFor(() => expect(remove).toHaveBeenCalledOnce());
+  basemap.webglAvailable.mockReturnValue(false);
 });
