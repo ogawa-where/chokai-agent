@@ -14,6 +14,11 @@ export function ValuesQuestion({ question, disabled, onAction }: {
   const chosen = values.filter(option => selected.includes(option.value_id!));
   return <div className="forest-answer py-3 values-question" data-testid="chat-question">
     <p className="bubble-assistant" aria-live="polite">{question.text}</p>
+    {question.options.filter(option => !option.value_id && !("value" in option.action && option.action.value === "omakase")).map((option, index) =>
+      <div key={index} className="mt-2">
+        <button type="button" className="plan-chip values-done" disabled={disabled}
+          onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>
+      </div>)}
     <div role="group" aria-label={question.text} aria-describedby={hintId} className="mt-2 flex flex-wrap gap-2">
       {values.map(option => {
         const id = option.value_id!;
@@ -32,7 +37,7 @@ export function ValuesQuestion({ question, disabled, onAction }: {
           t(chosen.length === 1 ? "values.answer_one" : "values.answer_two", { a: chosen[0].label, b: chosen[1]?.label ?? "" }))}>
         {t("values.done")}
       </button>
-      {question.options.filter(option => !option.value_id).map((option, index) => <button key={index} type="button" className="plan-chip is-ghost" disabled={disabled}
+      {question.options.filter(option => !option.value_id && "value" in option.action && option.action.value === "omakase").map((option, index) => <button key={index} type="button" className="plan-chip is-ghost" disabled={disabled}
         onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>)}
     </div>
     {question.free_text && <p className="mt-2 text-sm text-muted-foreground">{t("chat.free_answer")}</p>}
