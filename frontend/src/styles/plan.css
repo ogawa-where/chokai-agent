@@ -954,3 +954,42 @@ body { font-variant-numeric: tabular-nums; }
 }
 /* 暗い画面は dark.css の地の色（primary-disabled）のまま。 */
 .plan-map .leaflet-gl-layer { pointer-events: none; }
+
+/* 計画40：時刻・流れ・体験を一つの縦軸で読む。 */
+.timeline-row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 20px; position: relative; }
+.timeline-row > time { padding-top: 20px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.timeline-card-wrap { position: relative; border-left: 1px solid var(--border); padding-left: 16px; min-width: 0; }
+.timeline-dot { position: absolute; left: -12px; top: 20px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--primary-foreground); font-size: 14px; }
+.timeline-leg { display: block; margin-left: calc(3.5rem + 20px); padding: 10px 16px; border-left: 1px dashed var(--primary); text-align: left; color: var(--muted-foreground); font-size: 14px; min-height: 44px; width: calc(100% - 3.5rem - 20px); }
+.timeline-leg:hover { background: var(--surface-soft); }
+.timeline-heading { font-size: 14px; margin-block: 12px 4px; }
+.timeline-terminal { align-items: center; font-size: 14px; padding-block: 10px; }
+.timeline-terminal > time { padding-top: 0; }
+.timeline-row .slot-layout { display: block; min-height: 44px; }
+.timeline-row .slot-clock { display: none; }
+.timeline-details { margin-top: 12px; font-size: 14px; }
+.plan-workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.map-block { position: relative; min-height: 0; }
+.route-controls > .route-buttons:first-child { position: absolute; right: 12px; top: 12px; z-index: 450; background: var(--card); border-radius: 24px; }
+.route-controls-label { display: none; }
+.route-controls { padding: 4px 0; }
+.overlay-map-canvas { height: 34dvh; min-height: 220px; flex-shrink: 0; }
+[data-testid="map-travel-note"] { font-size: 14px; padding: 4px 8px; }
+@media (min-width: 1200px) {
+  .plan-panel { width: 60%; min-width: 720px; max-width: 920px; }
+  .plan-workspace { display: grid; grid-template-columns: minmax(380px, 420px) minmax(0, 1fr); }
+  .plan-map-column { grid-column: 2; grid-row: 1; padding: 8px; min-width: 0; }
+  .plan-workspace > [data-testid="plan-scroll"] { grid-column: 1; grid-row: 1; }
+  .plan-map-column .map-block { height: 100%; }
+  .plan-map-column .plan-map { flex: 1; height: auto; max-height: none; min-height: 220px; }
+}
+@media (min-width: 900px) {
+  .saved-detail .plan-panel { width: 100%; min-width: 0; max-width: none; }
+  .saved-detail .plan-workspace { display: grid; grid-template-columns: minmax(380px, 420px) minmax(0, 1fr); }
+  .saved-detail .plan-map-column { grid-column: 2; grid-row: 1; min-width: 0; }
+  .saved-detail [data-testid="plan-scroll"] { grid-column: 1; grid-row: 1; }
+  .saved-detail .map-block { height: 100%; }
+  .saved-detail .plan-map { flex: 1; height: auto; max-height: none; }
+}
+
+.timeline-leg[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-foreground); font-weight: 700; }

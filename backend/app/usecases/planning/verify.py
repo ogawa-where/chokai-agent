@@ -12,6 +12,7 @@ gates.py とは別に書いた検査器。gates の関数は使わず、デー�
   - 必ず付く注意: 体験の添える規則（月・参加者の条件が合うもの）と、条件で必ず出る注意
 """
 from __future__ import annotations
+from app.usecases.planning.origin import return_point
 from app.usecases.planning import gates
 
 from datetime import date as Date
@@ -219,9 +220,9 @@ def verify_plan(plan, ctx) -> list[str]:
                 minutes, _ = origin_minutes(ctx.data, ctx.origin, site)
                 if it.begin < ctx.start + round5(minutes):
                     v.append("missing origin travel time")
-            if ctx.origin and ctx.origin.return_trip:
+            if return_point(ctx):
                 from app.usecases.planning.travel import origin_minutes
-                minutes, _ = origin_minutes(ctx.data, ctx.origin, site)
+                minutes, _ = origin_minutes(ctx.data, return_point(ctx), site)
                 if it.end + round5(minutes) > ctx.end:
                     v.append("return exceeds day")
             located = it, site

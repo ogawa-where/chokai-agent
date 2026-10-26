@@ -9,6 +9,7 @@ import hashlib
 import json
 from datetime import datetime, timedelta
 
+from app.usecases.planning.origin import return_point
 from app.usecases.planning.origin import state_origin_label
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import PlanningData, get_planning_data
@@ -175,7 +176,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     stay_ack = ''
     parsed_stay = None
     special = action and ((action.kind == 'chip' and (action.chip_id or '').startswith(('stay:', 'origin:')))
-                         or action.kind == 'set_condition' and action.key in ('stay', 'origin', 'return_trip'))
+                         or action.kind == 'set_condition' and action.key in ('stay', 'origin', 'return_trip', 'destination', 'destination_same'))
     original_action = action
     if special:
         action = None  # Pure answer-time resolution needs now, unlike preference actions.
@@ -218,6 +219,18 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             choice = parsed_stay.chip_id[5:] if parsed_stay else cid[5:]
             if choice and st.conditions.visit_date.value:
                 stay_ack = apply_stay(st, choice, now, data, weather, lang, parsed_stay)
+        elif action.key in ('destination', 'destination_same'):
+            from app.usecases.planning.origin import same_point
+            if action.key == 'destination_same':
+                from app.usecases.planning.preferences import _coerce_bool
+                if _coerce_bool(action.value, lang):
+                    st.destination = None
+            else:
+                found = resolve_place(str(action.value), data, lang)
+                if found is None:
+                    from app.usecases.planning.preferences import ActionError
+                    raise ActionError('到着地が分かりません' if lang != 'en' else 'Unknown destination')
+                st.destination = None if same_point(found, st.origin) else found
         elif action.key == 'return_trip':
             from app.usecases.planning.preferences import _coerce_bool
             if st.origin:
@@ -449,7 +462,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             options.append(((-int(match >= 1), -int(match >= 2), extra, candidate.items[-1].end-candidate.items[-1].begin, a.id), a, travel))
         if options:
             _, a, travel = min(options, key=lambda x: x[0])
-            returning = bool(ctx.origin and ctx.origin.return_trip)
+            returning = bool(return_point(ctx))
             sentence = t("addon.offer" if returning else "addon.offer_open", lang,
                 time=clock(round5(ctx.end-spare_minutes(res.plan, ctx)), lang), title=a.name(lang),
                 travel=(t("addon.nearby", lang) if round5(travel) < 5 else t("addon.car" if ctx.has_car else "addon.travel", lang, n=round5(travel))),
@@ -467,10 +480,10 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         first = located[0] if located else None
         payload.departure = Departure(label=state_origin_label(st.origin, data, lang),time=render.hm(ctx.start),
             travel_minutes=first.travel if first else None,travel_estimated=first.travel_est if first else False)
-        if located and st.origin.return_trip:
+        if located and return_point(st):
             last = located[-1]
             m, estimated = _leg(ctx,_site(last),None)
-            payload.return_leg = ReturnLeg(label=state_origin_label(st.origin, data, lang),time=render.hm(last.end+m),travel_minutes=m,travel_estimated=estimated)
+            payload.return_leg = ReturnLeg(label=state_origin_label(return_point(st), data, lang),time=render.hm(last.end+m),travel_minutes=m,travel_estimated=estimated)
     if stay_ack and not active(st) and stay_ack not in (payload.change_note or ''):
         payload.change_note = stay_ack
 

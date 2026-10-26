@@ -54,6 +54,8 @@ export type FinishReason = "stop" | "budget" | "error";
 
 /** event: done。本文は持たない（本文は token の累積が正）。 */
 export interface DonePayload {
+  thought?: string | null;
+  elapsed_ms?: number | null;
   finish_reason: FinishReason;
   citations: Citation[];
   tool_calls: number;

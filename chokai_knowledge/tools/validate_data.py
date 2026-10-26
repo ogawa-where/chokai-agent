@@ -128,7 +128,7 @@ def check_origins(errors: list[str]) -> int:
         seen.add(oid)
         if not str(o.get("label") or "").strip():
             errors.append(f"route_origins.json {oid}: label が空")
-        if o.get("kind") not in ("michinoeki", "facility"):
+        if o.get("kind") not in ("michinoeki", "facility", "office", "trailhead", "station"):
             errors.append(f"route_origins.json {oid}: kind {o.get('kind')} が不正")
         if o.get("site_id"):
             if o["site_id"] not in geo:

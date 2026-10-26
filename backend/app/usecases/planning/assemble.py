@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from copy import copy
 from typing import Literal
 
+from app.usecases.planning.origin import return_point
 from app.crud.activity_store import PREF_CODE, Activity, LunchSpot
 from app.usecases.planning.context import Evaluated, Hit, PlanContext
 from app.usecases.planning.gates import evaluate, required_minutes, time_check, evening_ok
@@ -238,9 +239,9 @@ def _leg(ctx, a, b):
         from app.usecases.planning.travel import origin_minutes
         m, est = origin_minutes(ctx.data, ctx.origin, b)
         return round5(m), est
-    if a and not b and ctx.origin and ctx.origin.return_trip:
+    if a and not b and return_point(ctx):
         from app.usecases.planning.travel import origin_minutes
-        m, est = origin_minutes(ctx.data, ctx.origin, a)
+        m, est = origin_minutes(ctx.data, return_point(ctx), a)
         return round5(m), est
     if not a or not b:
         return 0, False
@@ -352,7 +353,7 @@ def _finish(items, ctx):
     free_end = min(ctx.base_end, ctx.end - _leg(ctx, prev, None)[0])
     # 計画36：帰りの行があるときは最後の自由時間を出さない（「自由時間 〜16:03」の上に「帰着 15:10」が並んで食い違う）。
     # 最後の体験のあとに帰り、帰着の時刻がそのまま見える
-    returning = bool(ctx.origin and ctx.origin.return_trip and prev)
+    returning = bool(return_point(ctx) and prev)
     if free_end - clock >= 90 and not returning:
         out.append(Item(start=0 if clock < 720 else 2, span=1, kind="free", begin=clock, end=free_end))
     orders = {}
@@ -379,7 +380,7 @@ def unused_minutes(items, ctx):
         return ctx.end - ctx.start
     covered = sum(it.end - it.begin for it in rows if not it.packed) + sum(it.travel or 0 for it in rows)
     located = [it for it in rows if _site(it)]
-    if located and ctx.origin and ctx.origin.return_trip:
+    if located and return_point(ctx):
         covered += _leg(ctx, _site(located[-1]), None)[0]
     return ctx.end - ctx.start - covered
 

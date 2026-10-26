@@ -67,6 +67,7 @@ it.each(["ja", "en"] as const)(
     expect(thumbnail).toHaveAttribute("width", "64");
     expect(thumbnail).toHaveAttribute("height", "48");
     fireEvent.click(within(cards[2]).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
     const sheet = screen.getByRole("dialog", { name: plan.slots[2].title });
     expect(within(sheet).getByRole("img", { name: alt })).toHaveAttribute(
       "loading",
@@ -99,6 +100,7 @@ it.each(["empty", "network", "http", "invalid"])(
     fireEvent.click(
       within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"),
     );
+    fireEvent.click(screen.getByRole("button", { name: /詳しく見る|View details/ }));
     expect(screen.getByRole("dialog", { name: plan.slots[2].title })).toBeInTheDocument();
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByText("イメージ（AI 生成）")).toBeNull();

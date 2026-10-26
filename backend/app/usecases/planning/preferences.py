@@ -327,23 +327,29 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         _push_history(st, "chip", cid, None, None)
         return res
 
-    if k == 'set_condition' and action.key in ('origin', 'return_trip'):
+    if k == 'set_condition' and action.key in ('origin', 'return_trip', 'destination', 'destination_same'):
         if action.key == 'return_trip':
             if st.origin:
                 st.origin.return_trip = _coerce_bool(action.value,lang)
+        elif action.key == 'destination_same':
+            if _coerce_bool(action.value, lang):
+                st.destination = None
         else:
-            from app.usecases.planning.origin import resolve_place
+            from app.usecases.planning.origin import resolve_place, same_point
             found = resolve_place(str(action.value),data,lang)
             if found is None:
-                raise ActionError('Unknown departure point' if lang=='en' else '出発地が分かりません')
-            st.origin = found
+                raise ActionError(('Unknown destination' if lang == 'en' else '到着地が分かりません') if action.key == 'destination' else ('Unknown departure point' if lang == 'en' else '出発地が分かりません'))
+            if action.key == "destination":
+                st.destination = None if same_point(found, st.origin) else found
+            else:
+                st.origin = found
         return res
 
     if k == "set_conditions":
         # 設計書 2026-10-20 計画11：コピーへ順に適用し、失敗時は全体を捨てる。組み直しは呼び出し側で1回。
         notes = []
         for item in action.items or []:
-            if item.key in {"origin", "return_trip", "addon", "pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
+            if item.key in {"origin", "return_trip", "destination", "destination_same", "addon", "pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
                 applied = apply_action(st, PlanAction(kind="set_condition", key=item.key, value=item.value),
                                        today=today, data=data, current_area=current_area, current_slots=current_slots, lang=lang)
                 st = res.state = applied.state
