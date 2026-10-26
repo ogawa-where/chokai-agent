@@ -115,9 +115,14 @@
   .plan-pin-origin span {
     background: var(--primary);
   }
+  /* 地図の地は明るいまま（落とすだけ）なので、経路の線は明るい画面と同じ濃い緑に（淡い緑は沈む）。 */
+  .plan-map path.route-line {
+    stroke: #3E7656;
+  }
   .plan-map.leaflet-container {
     background: var(--primary-disabled);
   }
+  /* ベクトル地図も tilePane 内なので、canvas を含めて同じ明るさにする。 */
   .plan-map .leaflet-tile-pane {
     filter: brightness(0.78) contrast(1.05);
   }

@@ -1,0 +1,109 @@
+// 背景だけをベクトル地図にする。ピン・経路・操作は Leaflet に任せる。
+import type * as L from "leaflet";
+import type { StyleSpecification, ExpressionSpecification } from "maplibre-gl";
+import type { Lang } from "./i18n";
+
+export const OFM_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+export const STYLE_TIMEOUT_MS = 5000;
+export const FIRST_RENDER_TIMEOUT_MS = 8000;
+export const OFM_ATTRIBUTION =
+  '<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a>';
+
+function containsName(value: unknown): boolean {
+  if (typeof value === "string") return value.includes("name");
+  return Array.isArray(value) && value.some(containsName);
+}
+
+export function localizeStyle(style: StyleSpecification, lang: Lang): StyleSpecification {
+  const result = structuredClone(style);
+  for (const layer of result.layers) {
+    if (layer.type !== "symbol" || !layer.layout) continue;
+    const field = layer.layout["text-field"];
+    if (containsName(field)) {
+      layer.layout["text-field"] = ["coalesce", ...(
+        lang === "ja" ? ["name:ja", "name"] : ["name:en", "name:latin", "name"]
+      ).map(name => ["get", name])] as ExpressionSpecification;
+    } else if (JSON.stringify(field) === JSON.stringify(["to-string", ["get", "ref"]])) {
+      // 同じ let の中の束縛は互いに見えないので、入れ子にする（実機：「Unknown variable "ref"」で style 全体が落ちた）。
+      layer.layout["text-field"] = ["let", "ref", ["to-string", ["get", "ref"]],
+        ["let", "end", ["index-of", ";", ["var", "ref"]],
+          ["case", [">=", ["var", "end"], 0],
+            ["slice", ["var", "ref"], 0, ["var", "end"]], ["var", "ref"]]]];
+    }
+  }
+  return result;
+}
+
+export function webglAvailable(): boolean {
+  // jsdom には WebGL がなく、getContext 自体が未実装。
+  if (typeof window === "undefined" ||
+      (typeof WebGLRenderingContext === "undefined" && typeof WebGL2RenderingContext === "undefined")) return false;
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return Boolean(gl);
+  } catch { return false; }
+}
+
+export interface VectorBasemap { layer: L.Layer; remove: () => void }
+
+export async function loadVectorBasemap(
+  map: L.Map, lang: Lang,
+  options: { signal?: AbortSignal; onFailure?: () => void } = {},
+): Promise<VectorBasemap | null> {
+  let remove: (() => void) | undefined;
+  try {
+    const response = await fetch(OFM_STYLE_URL, { signal: AbortSignal.timeout(STYLE_TIMEOUT_MS) });
+    if (!response.ok || options.signal?.aborted) return null;
+    const style = localizeStyle(await response.json(), lang);
+    const [gl, plugin, worker] = await Promise.all([
+      import("maplibre-gl"), import("@maplibre/maplibre-gl-leaflet"),
+      import("maplibre-gl/dist/maplibre-gl-worker.mjs?url"),
+      import("maplibre-gl/dist/maplibre-gl.css"),
+    ]);
+    if (options.signal?.aborted) return null;
+    gl.setWorkerUrl(worker.default);
+    // プラグイン側の出典収集を止め、Leaflet に明示した出典だけを出す。
+    const layer = plugin.maplibreGL({ style, interactive: false, attributionControl: false });
+    let removed = false;
+    let loaded = false;
+    let settle: (value: VectorBasemap | null) => void = () => {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const fail = () => {
+      if (removed) return;
+      remove?.();
+      settle(null);
+      if (loaded && !options.signal?.aborted) options.onFailure?.();
+    };
+    remove = () => {
+      if (removed) return;
+      removed = true;
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", fail);
+      layer.remove();
+      map.attributionControl.removeAttribution(OFM_ATTRIBUTION);
+    };
+    // 初期描画まで透明にして、途中の灰色の背景を見せない。
+    layer.addTo(map);
+    layer.getContainer().style.opacity = "0";
+    const libre = layer.getMaplibreMap();
+    const ready = new Promise<VectorBasemap | null>(resolve => { settle = resolve; });
+    libre.on("error", () => { if (!loaded) fail(); });
+    libre.on("webglcontextlost", fail);
+    libre.once("load", () => {
+      if (removed) return;
+      loaded = true;
+      clearTimeout(timer);
+      layer.getContainer().style.opacity = "1";
+      map.attributionControl.addAttribution(OFM_ATTRIBUTION);
+      settle({ layer, remove: remove! });
+    });
+    timer = setTimeout(fail, FIRST_RENDER_TIMEOUT_MS);
+    options.signal?.addEventListener("abort", fail, { once: true });
+    return await ready;
+  } catch {
+    remove?.();
+    return null;
+  }
+}

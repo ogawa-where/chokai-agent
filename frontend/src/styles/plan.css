@@ -947,3 +947,10 @@ body { font-variant-numeric: tabular-nums; }
 
 /* 条件の要約は控えめな入口。押せる高さと既存の文字色を保つ。 */
 .condition-summary { min-height: 44px; max-width: 100%; font-size: 14px; text-align: left; color: var(--muted-foreground); background: transparent; border: none; text-decoration: none; }
+
+/* 背景を待つ間も、地図の地の色を見せる。操作は Leaflet が受ける。 */
+@media (prefers-color-scheme: light) {
+  .plan-map.leaflet-container { background: #f8f4f0; }
+}
+/* 暗い画面は dark.css の地の色（primary-disabled）のまま。 */
+.plan-map .leaflet-gl-layer { pointer-events: none; }
