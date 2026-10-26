@@ -1,0 +1,15 @@
+/* 計画40 会話：一行の進行表示と、開いて読める短い思考。 */
+.chat-thinking { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 14px; }
+.chat-thinking-status { min-width: 0; flex: 1; }
+.chat-thinking-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: chat-thought-fade 160ms ease-out; }
+@keyframes chat-thought-fade { from { opacity: 0; } to { opacity: 1; } }
+.chat-thought { color: var(--muted-foreground); font-size: 14px; line-height: 1.6; }
+.chat-thought summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 12px; width: fit-content; }
+.chat-thought summary::-webkit-details-marker { display: none; }
+.chat-thought summary::after { content: ""; width: 6px; height: 6px; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); }
+.chat-thought[open] summary::after { transform: rotate(225deg); }
+.chat-thought p { border-left: 2px solid var(--border); padding-left: 12px; margin-top: 8px; white-space: pre-wrap; }
+.plan-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-suggestions button { border: 1px solid var(--border); border-radius: 24px; background: none; font-size: 14px; min-height: 44px; padding: 8px 16px; text-align: left; white-space: normal; }
+.chat-ask-link { font-size: 14px; min-height: 44px; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .chat-thinking-text { animation: none; } }

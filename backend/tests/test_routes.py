@@ -480,9 +480,9 @@ def test_get_route_origins(api, mrepos):
     assert len(items) >= 6
     assert len({i["id"] for i in items}) == len(items)
     for i in items:
-        assert set(i) == {"id", "label", "lat", "lon", "kind"}
+        assert set(i) == {"id", "label", "lat", "lon", "kind", "name_en", "aliases"}  # 計画40：検索用に name_en・aliases
         assert i["label"].strip()
-        assert i["kind"] in ("michinoeki", "facility")
+        assert i["kind"] in ("michinoeki", "facility", "office", "trailhead", "station")
         assert TOHOKU["lat"][0] <= i["lat"] <= TOHOKU["lat"][1]
         assert TOHOKU["lon"][0] <= i["lon"] <= TOHOKU["lon"][1]
     # ぽぽろっこは出典の駐車場の点

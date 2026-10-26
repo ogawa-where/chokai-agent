@@ -256,13 +256,13 @@ describe("直し方のチップの置き場所", () => {
     setDesktop(false);
     await send(
       sendWith((h) => {
-        h.onPlan?.(OK);
+        h.onPlan?.({ ...OK, suggestions: [{ kind: "focus", label: "滝を中心に", action: { kind: "chip", chip_id: "focus" } }] });
         h.onToken?.("どうでしょう。");
       }),
     );
     const block = screen.getByTestId("chat-plan-block");
     expect(within(block).getByTestId("plan-summary")).toBeInTheDocument();
-    expect(within(block).getByTestId("plan-chips")).toBeInTheDocument();
+    expect(within(block).getByTestId("plan-suggestions")).toBeInTheDocument();
   });
 
   it("パソコンでも、日付を聞くときはパネルが無いので会話の下に出す", async () => {
@@ -373,11 +373,12 @@ describe("会話の画面と answer_replace", () => {
     expect(msg).toHaveTextContent("獅子ヶ鼻湿原の車椅子での利用は、現地にご確認ください。");
     expect(msg).not.toHaveTextContent("回れます");
     expect(msg).not.toHaveTextContent("後から来た");
-    expect(screen.getByTestId("chat-tool-trace")).toHaveTextContent(
+    expect(screen.getByTestId("chat-thought")).toHaveTextContent(
       "資料と突き合わせて言い直しました",
     );
     expect(screen.queryByTestId("chat-citation")).toBeNull();
-    expect(document.querySelector('[data-tool="_revise"]')).toHaveAttribute("data-status", "done");
+    expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("資料と突き合わせて言い直しました");
+    expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
   });
 
   it("流している途中に届いたら、表示中のバブルの中身をその場で替える", async () => {
@@ -403,7 +404,7 @@ describe("会話の画面と answer_replace", () => {
     expect(await screen.findByTestId("chat-message-assistant")).toHaveTextContent(
       "直した本文です。",
     );
-    expect(screen.getByTestId("chat-tool-trace")).toBeInTheDocument();
+    expect(screen.getByTestId("chat-thought")).toBeInTheDocument();
   });
 
   it("注意の書き足しだけなら差し替えても「直しました」は出さない", async () => {

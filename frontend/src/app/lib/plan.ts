@@ -280,6 +280,9 @@ export interface Question {
 }
 
 export interface PlanPayload {
+  suggestions?: { kind: string; label: string; action: PlanAction }[];
+  thought?: string | null;
+  elapsed_ms?: number | null;
   first_ok?: boolean;
   addon_offer?: { activity_id: string; sentence: string; action: PlanAction; spare_minutes: number } | null;
   departure?: { label: string; time: string; travel_minutes: number | null; travel_estimated: boolean } | null;
@@ -365,6 +368,8 @@ export interface RouteOrigin {
 }
 
 export interface PlanResponse {
+  thought?: string | null;
+  elapsed_ms?: number | null;
   trace?: PlanTraceRow[];
   question_message?: string | null;
   reply_message?: string | null;
@@ -383,6 +388,7 @@ export async function postPlan(
   action: PlanAction | null,
   signal?: AbortSignal,
   answer?: string,
+  via?: "suggestion",
 ): Promise<PlanPayload> {
   let resp: Response;
   try {
@@ -390,7 +396,7 @@ export async function postPlan(
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ ...await deviceHere(), conversation_id: conversationId, action, ...(answer !== undefined ? { answer } : {}) }),
+      body: JSON.stringify({ ...await deviceHere(), conversation_id: conversationId, action, ...(via ? { via } : {}), ...(answer !== undefined ? { answer } : {}) }),
       signal,
     });
   } catch (cause) {
@@ -408,7 +414,7 @@ export async function postPlan(
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
   const result = payload as PlanResponse;
-  return { ...result.plan, trace: result.trace, question_message: result.question_message, reply_message: result.reply_message };
+  return { ...result.plan, thought: result.thought, elapsed_ms: result.elapsed_ms, trace: result.trace, question_message: result.question_message, reply_message: result.reply_message };
 }
 
 // --- 表示の補助 ---------------------------------------------------------------

@@ -27,6 +27,7 @@ from app.crud import osrm_client
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, UserRow
 from app.schemas.plan import PlanPayload
+from app.usecases.planning.origin import return_point
 from app.schemas.route import LatLon, RouteLeg, RouteOriginItem, RoutePayload
 from app.usecases.conversations import get_own_conversation
 from app.usecases.i18n import t
@@ -80,6 +81,7 @@ async def build_route(
     *,
     profile: Literal["driving", "foot"] = "driving",
     transport: Any = None,
+    destination: LatLon | None = None,
     lang: str = "ja",
 ) -> RoutePayload:
     """出発点（あれば）と体験の地点を順につないだ区間を返す（§6.2・§6.3・§6.4）。例外は投げない。
@@ -97,6 +99,8 @@ async def build_route(
     if origin is not None:
         seq.append((0, origin.lat, origin.lon))
     seq += stops_from_payload(payload)
+    if destination is not None and seq:
+        seq.append((100, destination.lat, destination.lon))
 
     pairs = [
         (a, b) for a, b in zip(seq, seq[1:])
@@ -117,6 +121,8 @@ async def build_route(
     outcomes = [why for _, why in results]
     if "origin_far" in outcomes:
         return finish(_err([], origin, "origin_far", lang))
+    if "destination_far" in outcomes:
+        return finish(_err(legs, origin, "partial", lang))
     if "stop_far" in outcomes:
         return finish(_err(legs, origin, "stop_far", lang))
     if all(why == "ok" for why in outcomes):
@@ -144,7 +150,9 @@ async def _fetch_leg(
         if a_no == 0 and d_from > ORIGIN_SNAP_MAX_M:
             logger.info("route origin %.0f m from the road: rejected", d_from)
             return None, "origin_far"
-        if (a_no != 0 and d_from > STOP_SNAP_MAX_M) or d_to > STOP_SNAP_MAX_M:
+        if b_no == 100 and d_to > ORIGIN_SNAP_MAX_M:
+            return None, "destination_far"
+        if (a_no != 0 and d_from > STOP_SNAP_MAX_M) or (b_no != 100 and d_to > STOP_SNAP_MAX_M):
             logger.info("route leg %s->%s stop far from the road (%.0f m, %.0f m)", a_no, b_no, d_from, d_to)
             return None, "stop_far"
         return _leg(a_no, b_no, body, profile=profile), "ok"
@@ -181,6 +189,9 @@ async def route_for_snapshot(
     trigger: Literal["auto", "user"] = "user",
     origin_mode: str | None = None,
     origin_ref: str | None = None,
+    destination: LatLon | None = None,
+    destination_mode: str | None = None,
+    destination_ref: str | None = None,
     lang: str = "ja",
 ) -> RoutePayload:
     """本人の会話の snapshot のプランから道順を組む（§6.3）。OSRM の失敗は例外にせず error に書く。
@@ -201,6 +212,13 @@ async def route_for_snapshot(
     except ValidationError as e:
         logger.warning("snapshot %s の payload が読めない: %s", snap.id, e)
         payload = None
+    if payload is not None:
+        state = payload.plan_state
+        if origin is None and state.origin:
+            origin = LatLon(lat=state.origin.lat, lon=state.origin.lon)
+        point = return_point(state)
+        if destination is None and point and origin is not None:
+            destination = LatLon(lat=point.lat, lon=point.lon)
     if payload is None or payload.status != "ok":
         result = _err([], origin, "unroutable", lang)
     elif not getattr(settings, "osrm_enabled", True):
@@ -208,6 +226,7 @@ async def route_for_snapshot(
     else:
         # 設計書 2026-10-20 §4：既定の車は既存の呼び出し方を維持する。
         result = await build_route(payload, origin, settings, lang=lang,
+                                   **({"destination": destination} if destination else {}),
                                    **({"profile": profile} if profile != "driving" else {}))
     data = {
         "snapshot_id": snap.id,
@@ -220,6 +239,9 @@ async def route_for_snapshot(
         "origin_mode": origin_mode,
         "origin_ref": origin_ref,
         "legs": len(result.legs),
+        # 計画40：到着地を画面で選んだときだけ（無い要求の記録は今までと同じ形）
+        **({"destination": {"lat": round(destination.lat, 2), "lon": round(destination.lon, 2)},
+            "destination_mode": destination_mode, "destination_ref": destination_ref} if destination else {}),
         "error": result.error,
         "error_code": result.error_code,
     }
@@ -230,6 +252,7 @@ async def route_for_snapshot(
             and e.data.get("snapshot_id") == snap.id
             and e.data.get("profile") == profile
             and e.data.get("trigger") == "auto" and e.data.get("origin") is None
+            and e.data.get("destination") == data["destination"]
             for e in await repos.list_events(user.id)
         )
         if not duplicate:
@@ -242,6 +265,6 @@ async def route_for_snapshot(
 def origin_candidates(settings: Any = None, lang: str = "ja") -> list[RouteOriginItem]:
     """出発点の候補（route_origins.json。起動時に検査済み）。先頭が実験会場の道の駅おおうち「ぽぽろっこ」（§6.3）。"""
     return [
-        RouteOriginItem(id=o.id, label=o.display_name(lang), lat=o.lat, lon=o.lon, kind=o.kind)
+        RouteOriginItem(id=o.id, label=o.display_name(lang), lat=o.lat, lon=o.lon, kind=o.kind, aliases=list(o.aliases), name_en=o.name_en)
         for o in get_planning_data(settings).origins
     ]

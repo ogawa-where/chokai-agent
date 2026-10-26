@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 const src = path.resolve(__dirname, "../src");
 const theme = readFileSync(path.join(src, "styles/theme.css"), "utf8");
 const plan = readFileSync(path.join(src, "styles/plan.css"), "utf8");
+const thought = readFileSync(path.join(src, "styles/chat-thought.css"), "utf8");
 const rule = (css: string, selector: string) => css.slice(css.indexOf(`${selector} {`)).split("}")[0];
 it("計画21の吹き出しと地の文にQ/Aやターン罫を付けない", () => {
   expect(theme + plan).not.toMatch(/content: ["'](?:Q|A)["']/);
@@ -21,7 +22,7 @@ it("会話と入力の読み幅を680pxに揃え、思考中に罫を付けな�
   const chat = readFileSync(path.join(src, "app/components/ChatScreen.tsx"), "utf8");
   expect(chat).not.toContain("720px");
   expect(chat.match(/max-w-\[680px\]/g)?.length).toBe(3);
-  expect(chat).toContain('<BeechThinking status={thinkingStatus} size="xs" />');
+  expect(chat).toContain('<ToolTrace entries={toolTrace} status={thinkingStatus} />');
   expect(chat).not.toMatch(/ThinkingDots|chat-state-dot|chat-turn-divider|chat.send_label/);
   expect(rule(plan, ".chat-thinking")).toContain("border: 0");
   expect(readFileSync(path.join(src, "app/lib/i18n.ts"), "utf8")).not.toContain("chat.send_label");
@@ -46,9 +47,10 @@ it("条件は丸チップ、行程の補助情報は14pxで示す", () => {
   expect(rule(plan, ".free-note")).toContain("color: var(--muted-foreground)");
 });
 
-it("操作の記録は丸い札と淡い面で開閉する", () => {
-  for (const declaration of ["min-height: 44px", "padding: 6px 12px", "border-radius: 9999px", "font-size: 14px"]) expect(rule(plan, ".tool-trace-summary")).toContain(declaration);
-  for (const declaration of ["background: var(--surface-soft)", "border-radius: 16px", "padding: 12px 16px"]) expect(rule(plan, ".tool-trace-content")).toContain(declaration);
+it("考えた内容は小さい見出しと縦線の散文で開閉する", () => {
+  expect(rule(thought, ".chat-thought")).toContain("font-size: 14px");
+  expect(rule(thought, ".chat-thought summary")).toContain("cursor: pointer");
+  for (const declaration of ["border-left: 2px solid var(--border)", "padding-left: 12px"]) expect(rule(thought, ".chat-thought p")).toContain(declaration);
 });
 
 it("木は固定サイズで挨拶の中央に置き、記録の最初の行に揃える", () => {
@@ -66,9 +68,12 @@ it("一行の入力は54pxで右下の操作と文字を重ねない", () => {
   for (const d of ["position: absolute", "right: 7px", "bottom: 7px"]) expect(rule(theme, ".composer-actions")).toContain(d);
   for (const d of ["width: 44px", "height: 44px", "border: 2px solid transparent", "background-clip: padding-box"]) expect(rule(theme, ".composer-button")).toContain(d);
 });
-it("思考中だけ記録と印の列の左余白をなくす", () => {
-  for (const selector of ['.chat-thinking [data-testid="chat-tool-trace"]', '.chat-thinking [data-testid="chat-tool-trace"] > ul']) for (const d of ["padding-left: 0", "margin-left: 0"]) expect(rule(plan, selector)).toContain(d);
+it("思考中は一行で木と文を横に揃える", () => {
+  expect(rule(thought, ".chat-thinking")).toContain("display: flex");
+  expect(rule(thought, ".chat-thinking")).toContain("gap: 8px");
+  expect(rule(thought, ".chat-thinking-status")).toContain("min-width: 0");
 });
+
 it("本文と操作はpaltと字間0.04em、時刻は等幅を保つ", () => {
   for (const selector of ["body", "button, input, textarea"]) for (const d of ['font-feature-settings: "palt"', "letter-spacing: 0.04em"]) expect(rule(theme, selector)).toContain(d);
   expect(plan).toContain("font-variant-numeric: tabular-nums");

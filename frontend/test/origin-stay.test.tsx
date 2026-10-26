@@ -38,9 +38,12 @@ it("bounds even a stalled permissions query to three seconds", async () => {
 });
 it.each(["ja", "en"] as const)("%s departure, return and one detail-only caveat", lang => {
   const { container } = render(<LangProvider initial={lang}><PlanItinerary plan={plan} onAction={vi.fn()} /><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);
-  expect(screen.getAllByText(lang === "ja" ? "09:00 出発 Start" : "09:00 Depart · Start")).toHaveLength(2);
-  expect(screen.getAllByText(lang === "ja" ? "16:40 帰着 Start（車で約35分）" : "16:40 Back at Start (about 35 min by car)")).toHaveLength(2);
-  expect(screen.getAllByText("Travel caveat")).toHaveLength(1);
+  expect(screen.getAllByText(lang === "ja" ? "09:00 出発 Start" : "09:00 Depart · Start")).toHaveLength(1);
+  expect(screen.getAllByText(lang === "ja" ? "16:40 帰着 Start（車で約35分）" : "16:40 Back at Start (about 35 min by car)")).toHaveLength(1);
+  const rows = screen.getAllByTestId("timeline-row");
+  expect(rows[0]).toHaveTextContent("09:00");
+  expect(rows.at(-1)).toHaveTextContent("16:40");
+  expect(screen.queryByText("Travel caveat")).toBeNull();
   expect(screen.getByTestId("plan-summary")).not.toHaveTextContent("Travel caveat");
   expect(container.textContent).not.toMatch(/含めていません|含んでいません|渋滞・規制は含みません/);
   expect(screen.queryByTestId("plan-map-caption")).toBeNull();

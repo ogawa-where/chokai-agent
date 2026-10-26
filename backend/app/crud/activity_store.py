@@ -50,7 +50,7 @@ JST = ZoneInfo("Asia/Tokyo")
 EXPIRY_WARN_DAYS = 60  # これより先に切れるものは「間もなく切れる」として知らせる
 TOHOKU_LAT = (37.5, 41.5)  # 出発点の候補の座標の範囲（取り違え・経緯度の入れ替えを起動時に止める）
 TOHOKU_LON = (138.5, 142.5)
-ORIGIN_KINDS = ("michinoeki", "facility")
+ORIGIN_KINDS = ("michinoeki", "facility", "office", "trailhead", "station")
 
 
 class DataIntegrityError(RuntimeError):
@@ -83,6 +83,7 @@ class RouteOrigin:
     lat: float
     lon: float
     name_en: str = ""
+    aliases: tuple[str, ...] = ()
 
     def display_name(self, lang: str = "ja") -> str:
         return (self.name_en or self.label) if lang == "en" else self.label
@@ -570,6 +571,10 @@ def _load_origins(raw: list[dict[str, Any]], sites: dict[str, Site], errors: lis
             errors.append(f"route_origins {oid}: label が空")
         if o.get("kind") not in ORIGIN_KINDS:
             errors.append(f"route_origins {oid}: kind {o.get('kind')} は {'|'.join(ORIGIN_KINDS)} のどれでもない")
+        aliases = o.get("aliases", [])
+        if not isinstance(aliases, list) or any(not isinstance(x, str) for x in aliases):
+            errors.append(f"route_origins {oid}: aliases は文字列の配列にしてください")
+            continue
         if o.get("site_id"):
             site = sites.get(o["site_id"])
             if site is None:
@@ -588,7 +593,7 @@ def _load_origins(raw: list[dict[str, Any]], sites: dict[str, Site], errors: lis
             errors.append(f"route_origins {oid}: 点 ({lat}, {lon}) が東北の範囲の外")
             continue
         if label:
-            out.append(RouteOrigin(id=oid, label=label, name_en=o.get("name_en", ""), kind=str(o.get("kind")), lat=lat, lon=lon))
+            out.append(RouteOrigin(id=oid, label=label, name_en=o.get("name_en", ""), kind=str(o.get("kind")), lat=lat, lon=lon, aliases=tuple(aliases)))
     return out
 
 

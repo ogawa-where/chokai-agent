@@ -112,6 +112,8 @@ class AnswerReplaceEvent(BaseModel):
 class DoneEvent(BaseModel):
     """event: done（04編 §2.2）。"""
 
+    thought: str | None = None
+    elapsed_ms: int | None = None
     finish_reason: FinishReason = "stop"
     citations: list[Citation] = Field(default_factory=list)
     tool_calls: int = 0

@@ -1564,10 +1564,30 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                          current_slots={f"{x.slot}#{i}": x.activity_id for i, x in enumerate(shown.slots) if x.activity_id} if shown else {},
                          explicit_values=(turn.plan_payload is None and not turn.payloads) or bool(
                              shown and shown.status == "need_question" and shown.question and shown.question.key == "values"))
-    from app.usecases.planning.origin import stated_origin
+    from app.usecases.planning.origin import stated_origin, stated_destination, same_point
     origin = stated_origin(turn.user_text, data, lang)
     if origin:
         applied.state.origin = origin
+    destination = stated_destination(turn.user_text, data, lang)
+    if destination:
+        applied.state.destination = None if same_point(destination, applied.state.origin) else destination
+        _push_history(applied.state, 'destination', destination.ref, 'chat', None)
+        if shown and shown.status in ('ok', 'no_plan'):
+            # 表示中の行程への到着地変更は、直しと同じ短い返答にする。
+            from app.usecases.planning.edits import push_edit, EditOutcome
+            weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
+            payload = plan(applied.state, now, weather, data=data, lang=lang)
+            arrival = payload.return_leg.time if payload.return_leg else None
+            text = (f'Set the return destination to {destination.label}' if lang == 'en' else f'帰りは{destination.label}までにしました')
+            text += (f' (arrival {arrival}).' if lang == 'en' else f'（帰着 {arrival}）。') if arrival else ('.' if lang == 'en' else '。')
+            if payload.status != 'ok':
+                text += ' I could not fit an itinerary within these conditions.' if lang == 'en' else 'この条件に収まる行程は見つかりませんでした。'
+            payload.change_note = text
+            push_edit(payload.plan_state, 'destination', 'applied', {}, text)
+            turn.edit = EditOutcome('applied', payload, text, 'destination', [])
+            turn.question = False
+            turn.payloads.append(payload)
+            return payload
     if spec is not None:
         turn.question = False
         # 好みの観測は直しの依頼には当てない。条件の変更は維持する。

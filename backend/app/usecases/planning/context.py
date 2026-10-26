@@ -90,6 +90,7 @@ class PlanContext:
     sun: SunTimes
     holiday: bool
     origin: Origin | None = None
+    destination: Origin | None = None
     day_shape: DayShape = field(default_factory=DayShape)
     values: dict[str, Interest] = field(default_factory=dict)
     chosen_values: list[str] = field(default_factory=list)
@@ -118,6 +119,7 @@ class PlanContext:
         day = c.visit_date.value
         assert day is not None
         return cls(
+            destination=state.destination.model_copy(deep=True) if state.destination else None,
             origin=state.origin.model_copy(deep=True) if state.origin else None,
             day_shape=state.day.model_copy(deep=True), data=data, day=day, now=now.astimezone(JST), party=c.party_size.value,
             youngest=c.youngest.value, has_75plus=c.has_75plus.value, has_car=c.has_car.value,

@@ -16,6 +16,7 @@ export type PostPlanFn = (
   conversationId: number,
   action: PlanAction | null,
   answer?: string,
+  via?: "suggestion",
 ) => Promise<PlanPayload>;
 
 export interface UsePlan {
@@ -29,7 +30,7 @@ export interface UsePlan {
    * 操作を /plan へ送る。成功したら変化の1行（会話に出す文。無ければ空文字）を返し、失敗なら null。
    * 401（AuthError）だけは null にせず投げ直す（呼び出し側がログインへ戻す。計画2 Task 4）。
    */
-  apply: (action: PlanAction, answer?: string, onMessages?: (payload: PlanPayload) => void) => Promise<string | null>;
+  apply: (action: PlanAction, answer?: string, onMessages?: (payload: PlanPayload) => void, via?: "suggestion") => Promise<string | null>;
   /** 1つ前のプランに戻す（/plan に kind "undo"）。戻り値・失敗の扱いは apply と同じ。 */
   undo: () => Promise<string | null>;
   /** 表示中のプランを消す（新しい会話に切り替えたとき）。 */
@@ -37,7 +38,7 @@ export interface UsePlan {
 }
 
 
-const defaultPost: PostPlanFn = (id, action, answer) => postPlan(id, action, undefined, answer);
+const defaultPost: PostPlanFn = (id, action, answer, via) => postPlan(id, action, undefined, answer, via);
 
 export function usePlan(
   conversationId: number | null,
@@ -55,7 +56,7 @@ export function usePlan(
   }, []);
 
   const apply = useCallback(
-    async (action: PlanAction, answer?: string, onMessages?: (payload: PlanPayload) => void): Promise<string | null> => {
+    async (action: PlanAction, answer?: string, onMessages?: (payload: PlanPayload) => void, via?: "suggestion"): Promise<string | null> => {
       if (busyRef.current) return null;
       const id = conversationId;
       if (id === null) {
@@ -67,7 +68,7 @@ export function usePlan(
       setBusy(true);
       setError(null);
       try {
-        const next = await (answer === undefined ? post(id, action) : post(id, action, answer));
+        const next = await (via ? post(id, action, answer, via) : answer === undefined ? post(id, action) : post(id, action, answer));
         onMessages?.(next);
         setPlan(next);
         return next.change_note ?? ""; // 成功。変化の文が無ければ空文字（null は失敗）
