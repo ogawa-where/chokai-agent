@@ -421,12 +421,12 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         from app.usecases.planning.assemble import _site, _leg
         located = [it for it in res.plan.items if _site(it)] if res.plan else []
         first = located[0] if located else None
-        payload.departure = Departure(label=st.origin.label,time=f"{ctx.start//60:02}:{ctx.start%60:02}",
+        payload.departure = Departure(label=st.origin.label,time=render.hm(ctx.start),
             travel_minutes=first.travel if first else None,travel_estimated=first.travel_est if first else False)
         if located and st.origin.return_trip:
             last = located[-1]
             m, estimated = _leg(ctx,_site(last),None)
-            payload.return_leg = ReturnLeg(label=st.origin.label,time=f"{(last.end+m)//60:02}:{(last.end+m)%60:02}",travel_minutes=m,travel_estimated=estimated)
+            payload.return_leg = ReturnLeg(label=st.origin.label,time=render.hm(last.end+m),travel_minutes=m,travel_estimated=estimated)
     if stay_ack and not active(st) and stay_ack not in (payload.change_note or ''):
         payload.change_note = stay_ack
 
