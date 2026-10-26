@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import json
 import re
 from typing import Literal
+from app.usecases.planning.origin import return_point
 from app.schemas.plan import PlanPayload
 from app.usecases.i18n import t
 
@@ -260,7 +261,7 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
                 travel = round5(origin_minutes(data, state.origin, act.first_site)[0])
                 window = ctx.base_end - (state.conditions.start_time.value or 540)
                 duration = act.dmin or 60
-                if duration <= window < duration + travel * (2 if state.origin.return_trip else 1):
+                if duration <= window < duration + travel + (round5(origin_minutes(data, return_point(state), act.first_site)[0]) if return_point(state) else 0):
                     reason = 'travel'
                     text = t('edit.travel', lang, minutes=travel)
         trial_spec = EditSpec(op='add_one', tags=spec.tags) if already or spec.op == 'extend' and spec.until is None else spec

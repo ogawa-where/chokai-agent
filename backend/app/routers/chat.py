@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from time import monotonic
 from contextlib import aclosing
 from typing import AsyncIterator
 
@@ -92,7 +93,9 @@ class _TurnRecord:
 
 async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                       ask_only: bool = False, user_text: str = "") -> AsyncIterator[str]:
+    started = monotonic()
     record = _TurnRecord()
+    avoid = await conversations.last_thought(repos, prep.conversation.id)
     # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま（設計書 §7）
     stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state,
                               plan_payload=prep.plan_payload, plan_turn=PlanTurn(
@@ -116,6 +119,8 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                         # 別の日を言われて組み直さなかったターン（新しい相談の勧め）は、表示中のプランと
                         # 同じ payload なので保存しない（snapshot を増やさない。設計書 2026-10-17 §5.3）
                         if conversations.should_record_plan(prep, payload):
+                            from app.usecases.planning.suggestions import attach_suggestions
+                            await attach_suggestions(payload, prep.plan_payload, utcnow(), settings, prep.lang)
                             snap = await conversations.record_plan(repos, prep, payload, trigger="chat")
                             record.payload = payload
                             record.snapshot_id = snap.id  # payload.can_undo / snapshot_id は _save_snapshot が立てる
@@ -124,6 +129,11 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                         data = payload.model_dump(mode="json")
                         event = {**event, "data": data}
                     elif name == "done":
+                        from app.usecases.thought import chat_turn_thought
+                        thought = chat_turn_thought(record.tools, record.payload, prep.plan_payload,
+                                                    settings, prep.lang, avoid=avoid, user_text=user_text)
+                        data = {**data, "thought": thought, "elapsed_ms": max(0, int((monotonic() - started) * 1000))}
+                        event = {**event, "data": data}
                         await conversations.record_answer(repos, prep, "".join(record.parts), record.meta(data))
                         record.answer_saved = True
                 except Exception:  # noqa: BLE001 - 保存の失敗は既存の error イベントで返す
