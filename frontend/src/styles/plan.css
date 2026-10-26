@@ -931,3 +931,16 @@ body { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   .plan-sheet { animation: none; transition: none !important; }
 }
+
+/* 最初のプランの文が終わった後、行程を順に見せる。 */
+.plan-row-in {
+  animation: plan-row-in var(--fade) ease-out both;
+  animation-delay: min(calc(var(--i) * var(--stagger)), var(--rows-max));
+}
+@keyframes plan-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-row-in { animation: none; }
+}

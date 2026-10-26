@@ -85,7 +85,7 @@ it("keeps live questions, answers and the first plan reply in chronological orde
     kind: "condition", key: "effort", text: "どのくらい歩きますか？", free_text: true,
     options: [{ label: "決めずに進める", answer: "おまかせします", skip: true, action: { kind: "skip_question", key: "effort" } }],
   } } as PlanPayload;
-  const final = { ...fixture, question: null, question_message: second.question!.text, reply_message: "滝を中心に組みました。" } as PlanPayload;
+  const final = { ...fixture, trace: ["read", "weather", "availability", "plan", "compose"].map(key => ({ key })), question: null, question_message: second.question!.text, reply_message: "滝を中心に組みました。" } as PlanPayload;
   const postPlan = vi.fn().mockResolvedValueOnce(second).mockResolvedValueOnce(final);
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ({
     conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan: first, snapshot_id: 1,
@@ -107,7 +107,17 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "決めずに進める" })); });
   expect(screen.queryByText(final.reply_message!)).toBeNull();
   expect(screen.queryByTestId("condition-chips")).toBeNull();
-  act(() => vi.advanceTimersByTime(2000));
+  expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
+  expect(screen.getAllByTestId("tool-trace-entry").at(-1)).toHaveTextContent("ご要望を読んでいます…");
+  act(() => vi.advanceTimersByTime(480));
+  const liveRows = screen.getAllByTestId("tool-trace-entry").slice(-2);
+  expect(liveRows.map(row => row.dataset.status)).toEqual(["done", "running"]);
+  act(() => vi.advanceTimersByTime(1920));
+  expect(screen.queryByTestId("plan-summary")).toBeNull();
+  act(() => vi.advanceTimersByTime(1200));
+  const animatedRows = screen.getByTestId("plan-summary").querySelectorAll(".plan-row-in");
+  expect(animatedRows.length).toBeGreaterThan(1);
+  expect((animatedRows[0] as HTMLElement).style.getPropertyValue("--i")).toBe("0");
   const bubbles = screen.getAllByTestId(/chat-message-(user|assistant)/);
   expect(bubbles.map(b => b.textContent)).toEqual([
     first.question!.text, "車で行きます", second.question!.text, "おまかせします", final.reply_message,

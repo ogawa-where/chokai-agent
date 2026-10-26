@@ -190,7 +190,7 @@ export function ToolTrace({ entries, collapsed = false }: ToolTraceProps) {
 /** API keys are localized here, including durable meta.trace on reload. */
 export function planTraceEntries(rows: unknown): ToolTraceEntry[] {
   if (!Array.isArray(rows)) return [];
-  const keys = new Set(["read", "experience", "weather", "availability", "next_question", "plan", "compose"]);
+  const keys = new Set(["read", "experience", "weather", "availability", "travel", "lunch", "next_question", "plan", "compose"]);
   return rows.filter((row): row is PlanTraceRow => !!row && typeof row.key === "string" && keys.has(row.key))
     .map((row, index) => ({ id: `plan-${index}`, tool: "_plan_action", label: "", planKey: row.key, status: "done" }));
 }
