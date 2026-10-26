@@ -290,6 +290,12 @@ def job(args):
             h, m = map(int, text.split(':')); return h*60+m
         first['spare_minutes'] = truth.end-minutes(end) if long_day and end else None
         first['addon_offered'] = bool(getattr(p, 'addon_offer', None))
+        # 窓のうち体験・お昼・移動（往復を含む）で埋まっていない分（朝の空きも数える。計画37）
+        if long_day and rows:
+            window = truth.end - max(person['start_time'], 540)
+            used = sum(minutes(s.end)-minutes(s.start) for s in rows) + sum(s.travel_minutes or 0 for s in rows)
+            used += (p.return_leg.travel_minutes or 0) if p.return_leg else 0
+            first['idle_minutes'] = window - used
         first_ids, first_status = ids(p), p.status
         markers = list(p.plan_state.asked)
         mismatch = premise_mismatch(p, person, questions, now)
@@ -334,6 +340,10 @@ def summarize(rows):
     if spares:
         q = statistics.quantiles(spares, n=4, method='inclusive') if len(spares)>1 else spares*3
         m['spare_at_return'] = dict(n=len(spares), min=min(spares), p25=q[0], median=statistics.median(spares), p75=q[2], max=max(spares), share_ge90=mean([x>=90 for x in spares]), offers=sum(r['first'].get('addon_offered', False) for r in rows if r['first'].get('spare_minutes') is not None))
+    idles = sorted(r['first']['idle_minutes'] for r in rows if r['first'].get('idle_minutes') is not None)
+    if idles:
+        q = statistics.quantiles(idles, n=4, method='inclusive') if len(idles)>1 else idles*3
+        m['idle_in_window'] = dict(n=len(idles), min=min(idles), p25=q[0], median=statistics.median(idles), p75=q[2], max=max(idles), share_ge90=mean([x>=90 for x in idles]))
     for key in ('stay', 'origin', 'start_past'):
         m['asked'].setdefault(key, 0)
     m['custom_picker_count'] = sum(any(q['action'].get('chip_id') == 'stay:custom' for q in r['questions']) for r in rows)
@@ -409,7 +419,8 @@ def report(m, people, rows):
         lines.append(f"| {f} | {r['questions_mean']:.2f}/{r['questions_median']:g} | {pct(r['violation_rate'])} | {r['violations_mean']:.2f} | {pct(r['coverage_any'])}/{pct(r['coverage_all'])} | {pct(r['coverage_relative_any'])}/{pct(r['coverage_relative_all'])} | {pct(r['interest_match'])} | {pct(r['satisfied'])} | {r['corrections_mean']:.2f} | {r['replaced_mean']:.2f} | {pct(r['gave_up'])} | {r['total_turns']:.2f} | {pct(r['wrong_rate'])}/{r['wrong_mean']:.2f} | {pct(r['shown_rate'])}/{r['shown_mean']:.2f} | {pct(r['silent_rate'])}/{r['silent_mean']:.2f} | {r['realistic_turns']:.2f} | {r['realistic_corrections_mean']:.2f} | {r['assumption_fix_replaced_mean']:.2f}/{r['assumption_fix_replaced_conditional'] or 0:.2f} |")
     spare = m['flows']['B-any-1'].get('spare_at_return')
     if spare:
-        lines += ['', 'Long true window (start ≤ 10:00, end sunset), FIRST B-any-1 plan spare at return (minutes): ' + json.dumps(spare, ensure_ascii=False), '']
+        lines += ['', 'Long true window (start ≤ 10:00, end sunset), FIRST B-any-1 plan spare at return (minutes): ' + json.dumps(spare, ensure_ascii=False),
+                  'Same personas, unused minutes in the window (window − activities − lunch − travel incl. the return): ' + json.dumps(m['flows']['B-any-1'].get('idle_in_window'), ensure_ascii=False), '']
     lines += ['', 'Per-question ask counts and custom picker rate: '+json.dumps({f: dict(asked=r['asked'], custom_picker_rate=r['custom_picker_rate']) for f,r in m['flows'].items()}, ensure_ascii=False), '', f"Chosen: **{m['chosen']}**. Among variants meeting the constraints, prefer lowest violation rate, then highest satisfaction, then fewest questions. Constraints: satisfied ≥ A−2 percentage points and violations ≤ A+1 point; remaining ties use flow order. Eligible: {', '.join(m['eligible']) or 'none; conservative any/1 retained'}.", '',
               '## Groups', '', '| Group | Flow | n | Questions | Violations |', '|---|---|---:|---:|---:|']
     for g, fs in m['breakdown'].items():

@@ -355,6 +355,21 @@ def spare_minutes(plan, ctx):
     return ctx.end - last.end - (_leg(ctx, _site(located[-1]), None)[0] if located else 0)
 
 
+def unused_minutes(items, ctx):
+    """窓のうち、体験・お昼・移動（出発地との往復を含む）で埋まっていない分。順位だけに使う。
+
+    帰着の余りだけで比べると、朝に2時間半の自由時間を置いて午後に寄せた組が「一日を使う」組に見えた
+    （計画37 の実機：11/5・道の駅鳥海・元滝・のんびり）。"""
+    rows = [it for it in items if it.act or it.kind == "lunch"]
+    if not rows:
+        return ctx.end - ctx.start
+    covered = sum(it.end - it.begin for it in rows if not it.packed) + sum(it.travel or 0 for it in rows)
+    located = [it for it in rows if _site(it)]
+    if located and ctx.origin and ctx.origin.return_trip:
+        covered += _leg(ctx, _site(located[-1]), None)[0]
+    return ctx.end - ctx.start - covered
+
+
 def preference_key(plan, ctx):
     acts = [it for it in plan.items if it.act]
     minimum = min(PACE_TABLE[pace_for(ctx)][2], (ctx.end-ctx.start)/2)
@@ -499,7 +514,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                     total = _finalize(items, ctx, mode)
                     occupied = sum(required_minutes(it.act) for it in acts)
                     key = (diff, occupied < minimum, -pref_coverage(items, ctx), -pref_match(items, ctx) - value_cover(items, ctx),
-                           *( (spare_minutes(Assembled(area, mode, items, total, 0), ctx) >= 90,) if ctx.end-ctx.start >= 360 else () ),
+                           *((unused_minutes(items, ctx) >= 90,) if ctx.end-ctx.start >= 360 else ()),
                            -rain_fullness(items, mode), -total, tuple((it.act.id, it.begin) for it in acts), area)
                     ranked.append((key, Assembled(area, mode, list(items), total, 0)))
             if not ate and lunch_required:
@@ -569,7 +584,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     for key, candidate in rerank:
         candidate.items = _finish(candidate.items, ctx)
         if ctx.end-ctx.start >= 360:
-            key = (*key[:4], spare_minutes(candidate, ctx) >= 90, *key[5:])
+            key = (*key[:4], unused_minutes(candidate.items, ctx) >= 90, *key[5:])
         bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot for it in candidate.items) else 0.0
         candidate.total += bonus
         # 本人がお昼の場所・位置・近くを言ったら、お昼の場所が入る組を先に（行程の途中のお昼の組に「見つかりません」と

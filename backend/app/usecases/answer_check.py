@@ -331,7 +331,8 @@ def fact_name_groups(data) -> tuple[tuple[str, ...], ...]:
     pairs += [(a.title, a.name("en")) for a in data.activities.values()]
     # 完全な名前を先に照合し、別の体験との部分一致で許可しない。
     pairs.sort(key=lambda pair: -max(map(len, pair)))
-    return tuple((ja, en) for ja, en in pairs) + tuple(
+    # 照合の側（name_sources）は NFKC にそろえるので、全角の括弧を含む和名も NFKC の形を組に入れる
+    return tuple(tuple(dict.fromkeys((ja, _nfkc(ja), en))) for ja, en in pairs) + tuple(
         tuple(dict.fromkeys([*g, *(en for ja, en in pairs if ja in g)])) for g in groups)
 
 
