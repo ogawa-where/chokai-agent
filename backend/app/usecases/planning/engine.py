@@ -276,7 +276,8 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         if q:
             payload = PlanPayload(status="need_question", date=ctx.day, weekday_ja=weekday_ja(ctx.day),
                                   plan_state=st, question=q)
-            utterance(payload, state, now, weather, data, lang, action)
+            utterance(payload, state, now, weather, data, lang, action,
+                      question_text=q.text if q.key == "values" else None)
             return payload
 
     focus_notes = []
