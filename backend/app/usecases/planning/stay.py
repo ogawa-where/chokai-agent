@@ -14,7 +14,7 @@ class StayParse:
     end: int | None = None
 
 
-def parse_stay(text: str, lang: str = 'ja') -> StayParse | None:
+def parse_stay(text: str, lang: str = 'ja', today: bool = False) -> StayParse | None:
     text = unicodedata.normalize('NFKC', text).strip().lower().rstrip('。.!')
     text = re.sub(r'(?:でお願いします|お願いします|くらい|ぐらい|ほど|です|please)$', '', text).strip()
     start = None
@@ -24,6 +24,16 @@ def parse_stay(text: str, lang: str = 'ja') -> StayParse | None:
         if h > 23 or minute > 59:
             return None
         start, text = h*60+minute, text[m.end():]
+    # 今日の「夕方まで」は従来どおり17時。ほかの日だけ開始時刻の札にする。
+    if not today:
+        english = re.fullmatch(r'from (9|1[0-5])(?: (am|pm))?', text)
+        if english and start is None:
+            hour = int(english[1])
+            if english[2] == 'am' and hour >= 12 or english[2] == 'pm' and hour < 12:
+                return None
+            return StayParse(f'stay:from{hour*60}')
+        if start is not None and 540 <= start <= 900 and start % 60 == 0 and text in ('', '日の入りまで', '夕方まで'):
+            return StayParse(f'stay:from{start}')
     aliases = {'半日':'240', 'half a day':'240', '午前だけ':'am', '午前中':'am', 'morning only':'am',
                '午後だけ':'pm', '午後から':'pm', 'afternoon':'pm', 'afternoon only':'pm',
                '日の入りまで':'full', 'until sunset':'full', '一日':'full', '1日中':'full',
@@ -48,13 +58,16 @@ def stay_question(st, ctx, lang='ja'):
             f'今から（{clock(ctx.earliest or DAY_START, lang)}ごろ）出発で組みます。どのくらい過ごしますか？') if today else (
             'How long would you like to stay?' if lang == 'en' else 'どのくらい過ごしますか？')
     options = [('180','2〜3時間','2–3 hours'),('240','半日（4時間ほど）','Half a day (about 4 hours)'),('full','日の入りまで','Until sunset')] if today else [
-        ('full','一日（9時〜日の入り）','All day (9 am to sunset)'),('am','午前だけ（9時〜13時）','Morning only (9 am to 1 pm)'),('pm','午後だけ（13時〜日の入り）','Afternoon only (1 pm to sunset)')]
+        ('full','一日（9時〜日の入り）','All day (9 am to sunset)'),('from600','10時から（日の入りまで）','From 10 am (to sunset)'),('am','午前だけ（9時〜13時）','Morning only (9 am to 1 pm)'),('pm','午後だけ（13時〜日の入り）','Afternoon only (1 pm to sunset)')]
     options.append(('custom','時間で決める','Choose times'))
     return Question(key='stay', text=text, options=[QuestionOption(label=en if lang=='en' else ja, answer=en if lang=='en' else ja, action=PlanAction(kind='chip',chip_id='stay:'+v)) for v,ja,en in options])
 
 
 def apply_stay(st, choice, now, data, weather, lang, parsed=None):
-    if choice not in ('custom', 'full', 'am', 'pm') and not (choice.isdigit() and 0 < int(choice) <= 1440):
+    from_start = int(choice[4:]) if re.fullmatch(r'from[0-9]+', choice) else None
+    if from_start is not None and not 540 <= from_start <= 900:
+        from_start = None
+    if from_start is None and choice not in ('custom', 'full', 'am', 'pm') and not (choice.isdigit() and 0 < int(choice) <= 1440):
         from app.usecases.planning.preferences import ActionError
         raise ActionError('Invalid stay length' if lang=='en' else '滞在時間が読み取れません')
     if choice == 'custom':
@@ -65,6 +78,8 @@ def apply_stay(st, choice, now, data, weather, lang, parsed=None):
         return ''
     ctx = PlanContext.build(data, st, now, weather)
     start = (ctx.earliest or DAY_START) if ctx.day == now.date() else (780 if choice=='pm' else DAY_START)
+    if from_start is not None:
+        start = from_start
     if parsed and parsed.start is not None:
         start = parsed.start
     end = None
@@ -83,9 +98,15 @@ def apply_stay(st, choice, now, data, weather, lang, parsed=None):
     st.asked = list(dict.fromkeys([*st.asked,'start_time','stay']))
     st.prompted_time = True
     from app.usecases.planning.preferences import _push_history
-    _push_history(st, 'stay', 'text' if parsed else choice, 'capped' if capped else None, None)
+    _push_history(st, 'stay', 'text' if parsed and from_start is None else choice, 'capped' if capped else None, None)
     if capped:
         return f"I've kept it until sunset ({clock(ctx.day_end,lang)})." if lang=='en' else f'日の入り（{clock(ctx.day_end,lang)}）までにしました。'
+    if from_start is not None:
+        if lang == 'en':
+            hour, minute = divmod(start, 60)
+            time = f'{hour if hour <= 12 else hour-12}' + (f':{minute:02d}' if minute else '')
+            return f'From {time} {"am" if hour < 12 else "pm"}, then.'
+        return f'{clock(start,lang)}からですね。'
     if choice.isdigit():
         hours = int(choice)/60
         duration = f'{hours:g} hours' if lang=='en' else f'{hours:g}時間'

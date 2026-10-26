@@ -259,6 +259,8 @@ def test_plan36_auto_intake_options():
     assert intake_option(question, {}, payload)['action']['chip_id'] == 'stay:full'
     assert intake_option(question, dict(start_time='13:00', end_time='17:00'), payload)['action']['chip_id'] == 'stay:pm'
     assert intake_option(question, dict(start_time=600, end_time=900), payload)['action']['chip_id'] == 'stay:custom'
+    assert intake_option(question, dict(start_time='10:00', end_time='sunset'), payload)['action']['chip_id'] == 'stay:from600'
+    assert intake_option(question, dict(start_time=540, end_time='sunset'), payload)['action']['chip_id'] == 'stay:full'
     question = origin_question(state, data).model_dump(mode='json')
     assert intake_option(question, {}, payload)['action']['chip_id'] == 'origin:ORG-0006'
     assert intake_option(question, dict(origin='ORG-0001'), payload)['action']['chip_id'] == 'origin:ORG-0001'
