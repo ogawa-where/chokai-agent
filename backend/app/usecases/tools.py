@@ -1015,10 +1015,12 @@ async def plan_day(
     weather_mode: Any = None,
     area_hint: Any = None,
     values: Any = None,
+    edit: Any = None,
 ) -> str:
     """鳥海国定公園の1日（午前・昼・午後）を計画・再計画。旅行・日帰り・何をするかの相談、表示中のプランの自由文修正に使う。体験・時間はコードが決めて表示。
     引数は最新発話の内容だけ（無い項目は省略）。evidence は発話の逐語引用。
     youngest: none=大人のみ preschool=未就学 elementary_low=小1〜3 elementary_high=小4〜6 junior_high_plus=中学生以上。effort: easy=木道1〜2時間 normal=山道3〜5時間 hard=6時間以上の登山。
+    edit: 表示中のプランの直し。target は発話の語句。
     tag: mountain=山歩き・登山 wetland_forest=湿原・森・花 water=滝・湧水・海 faith_history=歴史・信仰・祭り food=食・酒・牧場 onsen=温泉 snow=雪あそび drive_cycle=ドライブ・自転車。"""
     ctx = current_context()
     turn = ctx.plan_turn
@@ -1031,6 +1033,13 @@ async def plan_day(
         "weather_mode": weather_mode, "area_hint": area_hint, "values": values or [],
     }
     raw = {k: _plain(v) for k, v in raw.items()}
+    # 計画39：直しの引数は補助（発話の読み取りが先）。形が崩れていても plan_day 全体は落とさない
+    try:
+        from app.usecases.plan_day import EditArg
+        raw["edit"] = EditArg.model_validate(_plain(edit)).model_dump() if edit else None
+    except Exception:  # noqa: BLE001
+        logger.info("plan_day: 形の崩れた edit を捨てた %r", edit)
+        raw["edit"] = None
     try:
         args = PlanDayArgs.model_validate(raw)
         payload = await run_plan_day(args, turn, ctx.settings)
