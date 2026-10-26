@@ -245,6 +245,12 @@ def parse_edit(text: str, ctx: EditContext, data, lang: str = 'ja',
     if not is_edit_request(t, lang):
         return None
     parsed = _text_edit(t, ctx, data)
+    # 「もっと温泉に行きたい」「滝を見に行きたい」は好みの表明（関心の経路で組み直し、変わらなければ
+    # add_one の案になる）。名指しが無く、足す動詞・「も」「もう1つ」が無い願望は直しにしない
+    if (parsed is not None and parsed.op == 'add_one' and not parsed.target
+            and re.search(r'行きたい|寄りたい', t)
+            and not re.search(_MORE + r'|入れ|組み込|追加|加え|足し|増や|にも|も(?:行き|寄り|見)', t)):
+        return None
     if not isinstance(llm, dict):
         return parsed
     from app.usecases.plan_day import evidence_ok

@@ -94,6 +94,8 @@ def test_plan_day_tool_accepts_every_schema_property():
     from app.usecases.tools import plan_day
     params = set(inspect.signature(plan_day.coroutine).parameters)
     assert set(PLAN_DAY_SCHEMA["properties"]) <= params
+    # edit は LLM に見せない（時刻の変更を edit に入れた。計画39 の対話試験）
+    assert "edit" not in PLAN_DAY_SCHEMA["properties"]
 
 
 # --- 計画39 の対話試験で見つかった3点 ----------------------------------------------------------
@@ -141,3 +143,20 @@ async def test_typed_polite_extend_accepts_offer():
     p = await run_plan_day(PlanDayArgs(), t)
     assert t.edit.status == "applied" and any(s.after_sunset for s in p.slots)
     assert "変わりませんでした" not in (p.change_note or "")
+
+
+def test_bare_wish_is_a_preference_not_an_edit():
+    """「もっと温泉に行きたい」は関心の経路（対話試験 L2-JA-PREF-001）。「温泉にも行きたい」「あぽん西浜に寄りたい」は直し。"""
+    from app.usecases.planning.edit_parse import EditContext, parse_edit
+    ctx = EditContext(shown_ids=[], shown_titles={})
+    assert parse_edit("もっと温泉に行きたい", ctx, D) is None
+    assert parse_edit("滝を見に行きたい", ctx, D) is None
+    assert parse_edit("温泉にも行きたい", ctx, D).op == "add_one"
+    assert parse_edit("あぽん西浜に寄りたい", ctx, D).target == "ACT-1001"
+
+
+def test_short_title_comes_from_the_row_title():
+    """場所が駅のとき「JR遊佐駅を…に替えました」になった。短い名前は行の題の中の語だけ。"""
+    from app.usecases.planning.edits import _Named, title
+    assert title(_Named("ACT-0601", D.activities["ACT-0601"].title), D) != "JR遊佐駅"
+    assert title(_Named("ACT-1001", D.activities["ACT-1001"].title), D) == "あぽん西浜"
