@@ -49,7 +49,7 @@ def test_intake_transitions_and_persisted_trace(monkeypatch):
             if result.payload.status != 'ok':
                 assert [r.key for r in result.trace] == ['read', 'weather', 'next_question', 'compose']
                 assert (await repos.list_messages(conv.id))[-1].meta['trace'] == [r.model_dump() for r in result.trace]
-        assert [r.key for r in result.trace] == ['read', 'weather', 'availability', 'plan', 'compose']
+        assert [r.key for r in result.trace] == ['read', 'weather', 'availability', 'travel', 'lunch', 'plan', 'compose']
         detail = await conversations.conversation_detail(repos, user, conv.id)
         rows = detail[1]
         from app.routers.conversations import _detail
@@ -155,3 +155,24 @@ def test_natural_tapped_answers_are_saved_verbatim(monkeypatch, lang, step):
         assert note.content == (f'（{answer}）' if lang == 'ja' else f'({answer})')
         assert note.meta['answer'] == answer
     asyncio.run(run())
+
+@pytest.mark.parametrize("status, kinds, minutes, departure, expected", [
+    ("ok", ["activity"], [None], False, []),
+    ("ok", ["activity", "activity"], [None, 0], False, ["travel"]),
+    ("ok", ["activity"], [None], True, ["travel"]),
+    ("ok", ["activity", "lunch"], [None, 10], False, ["travel", "lunch"]),
+    ("ok", ["activity", "lunch_placeholder"], [None, None], False, []),
+    ("ok", ["lunch"], [None], False, ["lunch"]),
+    ("need_question", ["activity", "lunch"], [None, 10], True, []),
+])
+def test_travel_and_lunch_follow_actual_itinerary(status, kinds, minutes, departure, expected):
+    from app.schemas.plan import PlanPayload, Slot, Departure
+    payload = PlanPayload(status=status, plan_state=state(DAY),
+        slots=[Slot(slot="morning", span=1, no=i + 1, start="09:00", end="10:00",
+                    title="試験", kind=kind, travel_minutes=minute)
+               for i, (kind, minute) in enumerate(zip(kinds, minutes))],
+        departure=Departure(label="出発地", time="08:00") if departure else None)
+    keys = [r.key for r in conversations.plan_action_trace(payload, None, None, False)]
+    assert [key for key in keys if key in ("travel", "lunch")] == expected
+    if expected:
+        assert keys == ["availability", *expected, "plan", "compose"]
