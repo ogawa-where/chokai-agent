@@ -67,8 +67,10 @@ def title(slot, data, lang='ja'):
     # 受け取ったデータの場所名・別名だけを使い、辞書を追加で読み込まない。
     sources = [site.name] if site else [slot.title]
     sources += list(act.raw.get('aliases') or [])
-    terms = list(dict.fromkeys(term.strip() for source in sources for term in [source, *re.split(r'[\s（）、()]+', source)]))
-    return min((term for term in terms if len(term) >= 3 and any('あ' <= c <= '龯' for c in term) and term not in ('日帰り入浴', '周辺散策')), key=len, default=slot.title)
+    terms = list(dict.fromkeys(term.strip() for source in sources for term in [source, *re.split(r'[\s（）、()・]+', source)]))
+    # 短い名前は行の題の中にある語だけ（場所が駅・道の駅のとき「JR遊佐駅を…に替えました」になった）
+    return min((term for term in terms if len(term) >= 3 and any('あ' <= c <= '龯' for c in term)
+                and term not in ('日帰り入浴', '周辺散策') and term in slot.title), key=len, default=slot.title)
 
 
 
