@@ -86,6 +86,10 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     ack = t(f"intake.ack{index}", lang, value=(", " if lang == "en" else "、").join(values)) if values else ""
     if len(values) == 1 and c.has_car != old.has_car:
         ack = t(f"intake.car_{'yes' if c.has_car.value else 'no'}{index}", lang)
+    situational_ack = _SITUATIONAL_ACK.get((action.key, str(action.value))) if action and action.kind == "set_condition" else None
+    if situational_ack:
+        # 計画41：状況の問いへの答えには、その答えの受け答えを返す（「では、そのまま進めます」にしない）
+        ack = situational_ack[1 if lang == "en" else 0]
     if action and action.kind == "skip_question":
         ack = t(f"intake.skip{index}", lang)
     choice = next((h for h in reversed(st.history) if h.kind == "choose"), None)
@@ -146,6 +150,20 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     else:
         p.notes = [text]
     p.change_note = None
+
+
+_SITUATIONAL_ACK = {
+    ("booking", "keep"): ("予約して行くんですね", "Got it, you'll book it"),
+    ("booking", "drop"): ("予約の要らない体験で考えますね", "I'll look at experiences that don't need booking"),
+    ("bear", "keep"): ("入れておきますね", "I'll keep it in"),
+    ("bear", "drop"): ("ほかの体験にしますね", "I'll choose another experience"),
+    ("weather_mode", "rain"): ("屋内中心で組みますね", "I'll keep it mostly indoors"),
+    ("weather_mode", "fair"): ("雨でも外を歩く体験を入れますね", "I'll include outdoor walks even in the rain"),
+    ("peak_first", "True"): ("見ごろの場所を優先しますね", "I'll put the seasonal highlights first"),
+    ("peak_first", "False"): ("見ごろにはこだわらずに組みますね", "I won't prioritise seasonal spots"),
+    ("avoid_previous", "True"): ("今回は別の場所を中心にしますね", "I'll focus on different places this time"),
+    ("avoid_previous", "False"): ("前と同じ場所も含めて組みますね", "I'll include places from last time too"),
+}
 
 
 def values_ack(before, state, data, lang="ja"):
