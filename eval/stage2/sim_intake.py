@@ -1,4 +1,4 @@
-"""Seeded, offline rule-based intake comparison. All user actions use engine.plan."""
+"""Seeded, offline rule-based intake comparison. All user actions use engine.plan. Run: backend/.venv/bin/python eval/stage2/sim_intake.py --run-name plan36 --n 240"""
 from __future__ import annotations
 
 import argparse
@@ -20,7 +20,7 @@ from app.usecases.planning.context import PlanContext
 from app.usecases.planning.engine import plan
 
 OUT = Path(__file__).resolve().parent / 'results' / 'sim_intake'
-FLOWS = ['A'] + [f'B-{mode}-{n}' for mode in ('any', 'feasibility') for n in (1, 2, 3)] + ['C']
+FLOWS = ['A'] + [f'B-{mode}-{n}' for mode in ('any', 'feasibility') for n in (1, 2, 3)] + ['B35', 'C']
 ORDER = ('has_car', 'youngest', 'has_75plus', 'wheelchair', 'party_size', 'effort', 'start_time', 'end_time')
 
 
@@ -41,7 +41,35 @@ def personas(n=240, seed=35):
                          effort=rng.choices(['easy', 'normal', 'hard'], [30, 45, 25])[0],
                          interests=rng.sample(tags, rng.randint(1, 2)),
                          values=rng.sample(list(VALUE_IDS), rng.randint(1, 2))))
+    # Separate RNG preserves every plan35 date/time/party/value preference.
+    origins = random.Random(seed + 3600)
+    stations = {o.id: o for o in D.origins}
+    sites = sorted(D.sites.values(), key=lambda site: site.id)
+    for row in rows:
+        choice = origins.random()
+        if .5 <= choice < .85:
+            row['origin'] = 'ORG-0001' if choice < .7 else 'ORG-0002'
+        else:
+            point = stations['ORG-0006'] if choice < .5 else origins.choice(sites)
+            row['origin'] = f'here:{point.lat:.2f},{point.lon:.2f}'
     return rows
+
+
+def stay_answer(p, person, now):
+    from app.usecases.planning.stay import apply_stay
+    truth = PlanContext.build(D, true_state(p.plan_state, person), now, None)
+    candidates = []
+    for option in p.question.options:
+        choice = option.action.chip_id.split(':', 1)[1]
+        if choice == 'custom':
+            continue
+        state = p.plan_state.model_copy(deep=True)
+        apply_stay(state, choice, now, D, None, 'ja')
+        ctx = PlanContext.build(D, state, now, None)
+        ds, de = abs(ctx.start-person['start_time']), abs(ctx.end-truth.end)
+        if max(ds, de) <= 30:
+            candidates.append((ds+de, option.action))
+    return min(candidates, key=lambda x: x[0])[1] if candidates else PlanAction(kind='chip', chip_id='stay:custom')
 
 
 def action(key, value):
@@ -51,6 +79,12 @@ def action(key, value):
 def answer(p, person, flow):
     q = p.question
     key = q.key if q else 'visit_date' if p.status == 'need_date' else 'start_time'
+    if key == 'stay':
+        return stay_answer(p, person, now_for(date.fromisoformat(person['visit_date'])))
+    if key == 'origin':
+        return action('origin', person['origin']) if person['origin'].startswith('here:') else PlanAction(kind='chip', chip_id='origin:'+person['origin'])
+    if key == 'start_past':
+        return PlanAction(kind='chip', chip_id='time:now')
     if key == 'values':
         return action('values', ','.join(person['values']))
     if key == 'experience':
@@ -92,6 +126,8 @@ def true_state(st, person):
         c = getattr(st.conditions, key)
         c.value = date.fromisoformat(person[key]) if key == 'visit_date' else person[key]
         c.status = 'confirmed'
+    from app.usecases.planning.origin import resolve_place
+    st.origin = resolve_place(person['origin'], D)
     return st
 
 
@@ -105,14 +141,36 @@ def fit(p, person):
     blocked = [a for a in acts if a not in usable]
     minutes = lambda s: int(s.split(':')[0])*60 + int(s.split(':')[1])
     outside = [s.activity_id for s in p.slots if s.activity_id and (minutes(s.start) < person['start_time'] or minutes(s.end) > ctx.end)]
+    # Reconstruct travel from the true origin even when A/C/B35 never asked it.
+    from app.usecases.planning.travel import origin_minutes, round5
+    def site_id(slot):
+        if slot.activity_id:
+            return D.site_of(D.activities[slot.activity_id]).id
+        if slot.point:
+            return next((site.id for site in D.sites.values() if site.lat == slot.point.lat and site.lon == slot.point.lon), None)
+        return None
+    located = [s for s in p.slots if site_id(s)]
+    travel_outside = []
+    if located:
+        first, last = located[0], located[-1]
+        outward = round5(origin_minutes(D, truth.origin, site_id(first))[0])
+        inward = round5(origin_minutes(D, truth.origin, site_id(last))[0])
+        if minutes(first.start)-outward < person['start_time']:
+            travel_outside.append('departure')
+        if truth.origin.return_trip and minutes(last.end)+inward > ctx.end:
+            travel_outside.append('return')
+    if p.departure and minutes(p.departure.time) < person['start_time'] and 'departure' not in travel_outside:
+        travel_outside.append('departure')
+    if p.return_leg and truth.origin.return_trip and minutes(p.return_leg.time) > ctx.end and 'return' not in travel_outside:
+        travel_outside.append('return')
     missing_plan = False
     if p.status == 'no_plan':
         probe = plan(truth, now, None, data=D, lang='ja')
         missing_plan = probe.status == 'ok' and bool(ids(probe))
     hits = [any(D.value_tags.get(a, {}).get(v) == 2 for a in acts) for v in person['values']]
     ceiling = [any(D.value_tags.get(a, {}).get(v) == 2 for a in usable) for v in person['values']]
-    violations = len(blocked) + len(outside) + int(missing_plan)
-    return dict(violations=violations, blocked=blocked, outside=outside, missing_plan=missing_plan,
+    violations = len(blocked) + len(outside) + len(travel_outside) + int(missing_plan)
+    return dict(violations=violations, blocked=blocked, outside=outside, travel_outside=travel_outside, missing_plan=missing_plan,
                 coverage_any=any(hits), coverage_all=all(hits), ceiling_any=any(ceiling), ceiling_all=all(ceiling),
                 coverage_relative_any=any(h and c for h, c in zip(hits, ceiling)),
                 coverage_relative_all=all(h for h, c in zip(hits, ceiling) if c),
@@ -178,7 +236,9 @@ def correct(p, person, now):
                 ev = assemble.Evaluator(ctx)
                 if any(assemble._usable(ev.all(assemble._mode_for(ctx, D.site_of(D.activities[a]).area))[a], ctx) for a in current['blocked']):
                     explaining.append(k)
-        if differing:
+        if current['travel_outside'] and p.plan_state.origin is None:
+            k, act = 'origin', action('origin', person['origin'])
+        elif differing:
             k = (explaining or differing)[0]
             act = action(k, person[k])
         elif not current['coverage_any'] and not restated:
@@ -203,7 +263,7 @@ def job(args):
             _, voi.VOI_MODE, threshold = flow.split('-')
             voi.VOI_MIN_CHANGED = int(threshold)
         voi._CACHE.clear()
-        st = PlanState(intake=True, asked=['voi'] if flow.startswith('B-') else [])
+        st = PlanState(intake=True, asked=['voi', 'stay_custom', 'origin'] if flow == 'B35' else ['voi'] if flow.startswith('B-') else [])
         if flow == 'C':
             st.prompted_time = True
             # visit_date actions reset prompted_time; confirm the default
@@ -262,6 +322,10 @@ def summarize(rows):
              gave_up=mean([r['gave_up'] for r in rows]), total_turns=mean([r['total_turns'] for r in rows]),
              skipped=dict(Counter(x for r in rows for x in r['markers'] if x.startswith(('skip:', 'premise:')))),
              asked=dict(Counter(q['key'] for r in rows for q in r['questions'])))
+    for key in ('stay', 'origin', 'start_past'):
+        m['asked'].setdefault(key, 0)
+    m['custom_picker_count'] = sum(any(q['action'].get('chip_id') == 'stay:custom' for q in r['questions']) for r in rows)
+    m['custom_picker_rate'] = mean([any(q['action'].get('chip_id') == 'stay:custom' for q in r['questions']) for r in rows])
     for category in ('wrong', 'shown', 'silent'):
         counts = [len(r['premise_mismatch'][category]) for r in rows]
         m[category+'_rate'] = mean([n > 0 for n in counts])
@@ -302,20 +366,36 @@ def run(people=None, workers=1):
     return rows, dict(seed=35, n=len(people), flows=metrics, breakdown=breakdown, eligible=eligible, chosen=chosen)
 
 
+def comparison_report(metrics):
+    baseline = OUT / 'plan35' / 'metrics.json'
+    if not baseline.exists():
+        return ''
+    old = json.loads(baseline.read_text())['flows']
+    lines = ['# 計画35 → 計画36 比較', '',
+             '同じ seed=35 の240人（希望条件は維持、別 RNG で出発地を追加）。旧値は移動を含まない指標なので違反率・満足率を直接比較できない。B35 は旧 B-any-1 の聞き取りを現行エンジンで再現し、新指標で往復移動も判定する。', '',
+             '| Flow | 35 問数 | 36 問数 | 35 違反率* | 36 違反率 | 35 満足* | 36 満足 | 35 修正 | 36 修正 |',
+             '|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+    for flow, current in metrics['flows'].items():
+        previous = old.get('B-any-1' if flow == 'B35' else flow)
+        lines.append(f"| {flow} | {previous['questions_mean']:.2f} | {current['questions_mean']:.2f} | {previous['violation_rate']:.1%} | {current['violation_rate']:.1%} | {previous['satisfied']:.1%} | {current['satisfied']:.1%} | {previous['corrections_mean']:.2f} | {current['corrections_mean']:.2f} |")
+    lines += ['', 'B35 と B-any-1 の問数差は stay の追加・custom picker・origin、および移動を考慮した後の VOI 判定差。A/C/B35 は出発地を聞かないため、新指標では移動が希望時間からはみ出す。B の残る違反には未申告の同行者条件等と、30分以内の stay 近似による希望終了超過がある。満足率は価値の一致も要求し、移動を入れると置ける体験が減る。全日程は前日現在として実行し、今日の stay は単体テストで確認する。', '', '以下に全指標・質問別件数・事例。', '']
+    return '\n'.join(lines)
+
+
 def report(m, people, rows):
     pct = lambda x: '—' if x is None else f'{100*x:.1f}%'
-    lines = ['# 計画35 rule-based simulated intake', '',
+    lines = ['# 計画36 rule-based simulated intake', '',
              f"seed=35; n={m['n']}; runtime={m.get('seconds', 0):.1f}s. No LLM or network. Weather=None; now=visit day−1 20:00 JST.",
              'Start weights 8/9/10/13h=15/45/25/15; end default/15/16h=60/20/20. One child when present; party size=adults+child. Truth effort is never weakened.',
              'C confirms its default start status because the date action resets prompted_time; the value remains None (09:00).',
-             'UI clamps 8h to 9h and end to sunset/17h. B overlapping party attributes: children, then wheelchair, then 75+; only one card. Additional unavailable-focus cards count as questions.',
-             'Violations sum unusable activities + activities outside true time + false no_plan. Coverage includes no_plan; relative coverage is conditional on a true usable ceiling (all requires all chosen values possible). Satisfaction follows the specified proxy, including impossible-value/no-plan cases.',
+             'Stay chips match both true endpoints within 30 minutes, otherwise use custom. B35 uses stay_custom/origin markers (old picker; no origin). Origin RNG is separate to preserve plan35 preferences. Fit uses the true origin, rounded five-minute outbound/return travel and the raw preferred departure. All dates are tomorrow, so start_past should remain zero. UI clamps 8h to 9h and end to sunset/17h. B overlapping party attributes: children, then wheelchair, then 75+; only one card. Additional unavailable-focus cards count as questions.',
+             'Violations sum unusable activities + activities outside true time + departure/return outside the true window + false no_plan. Travel checks include located lunch rows. The usable-value ceiling remains activity-based, not a search for a complete origin-aware itinerary. Coverage includes no_plan; relative coverage is conditional on a true usable ceiling (all requires all chosen values possible). Satisfaction follows the specified proxy, including impossible-value/no-plan cases.',
              'Correction size counts old activity IDs absent after the correction; means include zero corrections and give-ups. Explanatory corrections test one assumed condition in the otherwise true context. Ties use specified condition order.', '',
              '| Flow | Questions mean/median | Violation % | Violations mean | Value any/all | Relative any/all | Interest | Satisfied | Corrections | Replaced | Give up | Total turns | Wrong %/mean | Shown %/mean | Silent %/mean | Realistic turns | After-fix corrections | Fix replaced all/fixed |',
              '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     for f, r in m['flows'].items():
         lines.append(f"| {f} | {r['questions_mean']:.2f}/{r['questions_median']:g} | {pct(r['violation_rate'])} | {r['violations_mean']:.2f} | {pct(r['coverage_any'])}/{pct(r['coverage_all'])} | {pct(r['coverage_relative_any'])}/{pct(r['coverage_relative_all'])} | {pct(r['interest_match'])} | {pct(r['satisfied'])} | {r['corrections_mean']:.2f} | {r['replaced_mean']:.2f} | {pct(r['gave_up'])} | {r['total_turns']:.2f} | {pct(r['wrong_rate'])}/{r['wrong_mean']:.2f} | {pct(r['shown_rate'])}/{r['shown_mean']:.2f} | {pct(r['silent_rate'])}/{r['silent_mean']:.2f} | {r['realistic_turns']:.2f} | {r['realistic_corrections_mean']:.2f} | {r['assumption_fix_replaced_mean']:.2f}/{r['assumption_fix_replaced_conditional'] or 0:.2f} |")
-    lines += ['', f"Chosen: **{m['chosen']}**. Among variants meeting the constraints, prefer lowest violation rate, then highest satisfaction, then fewest questions. Constraints: satisfied ≥ A−2 percentage points and violations ≤ A+1 point; remaining ties use flow order. Eligible: {', '.join(m['eligible']) or 'none; conservative any/1 retained'}.", '',
+    lines += ['', 'Per-question ask counts and custom picker rate: '+json.dumps({f: dict(asked=r['asked'], custom_picker_rate=r['custom_picker_rate']) for f,r in m['flows'].items()}, ensure_ascii=False), '', f"Chosen: **{m['chosen']}**. Among variants meeting the constraints, prefer lowest violation rate, then highest satisfaction, then fewest questions. Constraints: satisfied ≥ A−2 percentage points and violations ≤ A+1 point; remaining ties use flow order. Eligible: {', '.join(m['eligible']) or 'none; conservative any/1 retained'}.", '',
               '## Groups', '', '| Group | Flow | n | Questions | Violations |', '|---|---|---:|---:|---:|']
     for g, fs in m['breakdown'].items():
         for f, r in fs.items():
@@ -348,7 +428,7 @@ def report(m, people, rows):
             for r in rows:
                 if r['persona'] == person['id'] and r['flow'] in ('A', m['chosen'], 'C'):
                     lines += [f"- {r['flow']}: questions → {json.dumps(r['questions'], ensure_ascii=False)}; first plan → {' / '.join(r['first_titles']) or r['first_status']}; corrections → {json.dumps(r['corrections'], ensure_ascii=False)}"]
-    return '\n'.join(lines)+'\n'
+    return comparison_report(m) + '\n'.join(lines)+'\n'
 
 
 def main():

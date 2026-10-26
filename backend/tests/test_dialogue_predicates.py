@@ -240,3 +240,27 @@ def test_ambiguous_date_scripts_confirm_coming_day(today_wd):
             assert not check("plan.date_chips_count", 2, {"plan": {"date_chips": chips[:1]}})
             assert resolve_refs(answer["act"]["chip_id"], today=today) == "date:" + (today + timedelta(days=5)).isoformat()
             assert resolve_date(answer["expect"]["plan.date"], today) == (today + timedelta(days=5)).isoformat()
+
+
+def test_plan36_auto_intake_options():
+    from eval.dialogue_runner import intake_option
+    from eval.dialogue.predicates import JST
+    from app.schemas.plan import PlanState
+    from app.usecases.planning.stay import stay_question
+    from app.usecases.planning.origin import origin_question
+    from app.usecases.planning.context import PlanContext
+    from app.crud.activity_store import get_planning_data
+    data = get_planning_data()
+    state = PlanState()
+    state.conditions.visit_date.value = date(2027, 7, 15)
+    ctx = PlanContext.build(data, state, datetime(2027, 7, 14, 20, tzinfo=JST), None)
+    payload = dict(plan_state=state.model_dump(mode='json'))
+    question = stay_question(state, ctx).model_dump(mode='json')
+    assert intake_option(question, {}, payload)['action']['chip_id'] == 'stay:full'
+    assert intake_option(question, dict(start_time='13:00', end_time='17:00'), payload)['action']['chip_id'] == 'stay:pm'
+    assert intake_option(question, dict(start_time=600, end_time=900), payload)['action']['chip_id'] == 'stay:custom'
+    question = origin_question(state, data).model_dump(mode='json')
+    assert intake_option(question, {}, payload)['action']['chip_id'] == 'origin:ORG-0006'
+    assert intake_option(question, dict(origin='ORG-0001'), payload)['action']['chip_id'] == 'origin:ORG-0001'
+    assert intake_option(question, dict(origin='here:39.30,140.00'), payload)['action']['value'] == 'here:39.30,140.00'
+    assert intake_option(dict(key='start_past', options=[dict(action=dict(chip_id='time:now'))]), {}, payload)['action']['chip_id'] == 'time:now'

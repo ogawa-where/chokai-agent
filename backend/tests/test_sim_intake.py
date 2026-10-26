@@ -16,7 +16,7 @@ def test_seeded_intake_deterministic():
     assert len(rows) == 6 * len(si.FLOWS)
     assert all(r['first_status'] in ('ok', 'no_plan') for r in rows)
     for r in rows:
-        assert r['questions'][0]['key'] == ('values' if r['flow'].startswith('B-') else 'visit_date')
+        assert r['questions'][0]['key'] == ('values' if r['flow'].startswith('B') else 'visit_date')
         mismatch = r['premise_mismatch']
         assert set(mismatch['wrong']) == set(mismatch['shown']) | set(mismatch['silent'])
         assert not set(mismatch['shown']) & set(mismatch['silent'])
@@ -27,6 +27,9 @@ def test_seeded_intake_deterministic():
 
         by_flow = {r['flow']: r for r in rows if r['persona'] == p['id']}
         assert not any(q['key'] == 'start_time' for q in by_flow['C']['questions'])
+        assert {'stay', 'origin'} <= {q['key'] for q in by_flow['B-any-1']['questions']}
+        assert not {'stay', 'origin'} & {q['key'] for q in by_flow['B35']['questions']}
+        assert all(q['key'] != 'start_past' for r in by_flow.values() for q in r['questions'])
         assert by_flow['C']['question_count'] <= by_flow['A']['question_count']
 
 
@@ -48,4 +51,44 @@ def test_mismatch_counts_usable_defaults_and_batch_fix():
     row = si.job((person, 'C'))
     fixed_keys = {i['key'] for i in row['assumption_fix']['action']['items']}
     assert fixed_keys == set(row['premise_mismatch']['wrong'])
-    assert row['assumption_fix']['fit']['violations'] == 0
+    assert not row['assumption_fix']['fit']['blocked']
+    assert row['assumption_fix']['fit']['violations'] == len(row['assumption_fix']['fit']['travel_outside'])
+
+
+def test_stay_chips_custom_and_today():
+    from app.usecases.planning.stay import stay_question
+    person = si.personas(1)[0]
+    state = si.true_state(si.PlanState(), person)
+    now = si.now_for(si.date.fromisoformat(person['visit_date']))
+    ctx = si.PlanContext.build(si.D, state, now, None)
+    from types import SimpleNamespace
+    payload = SimpleNamespace(question=stay_question(state, ctx), plan_state=state)
+    person.update(start_time=780, end_time=None)
+    assert si.stay_answer(payload, person, now).chip_id == 'stay:pm'
+    person.update(start_time=600, end_time=900)
+    assert si.stay_answer(payload, person, now).chip_id == 'stay:custom'
+    picker = SimpleNamespace(question=None, status='need_time')
+    assert [(i.key, i.value) for i in si.answer(picker, person, 'B-any-1').items] == [('start_time', 600), ('end_time', 900)]
+    now = now.replace(day=state.conditions.visit_date.value.day, hour=10, minute=0)
+    state.conditions.visit_date.value = now.date()
+    ctx = si.PlanContext.build(si.D, state, now, None)
+    payload.question = stay_question(state, ctx)
+    person.update(start_time=600, end_time=780)
+    assert si.stay_answer(payload, person, now).chip_id == 'stay:180'
+
+
+def test_true_origin_travel_counts_even_without_payload_rows():
+    from types import SimpleNamespace
+    person = si.personas(1)[0]
+    person.update(start_time=540, end_time=960)
+    state = si.true_state(si.PlanState(), person)
+    payload = si.plan(state, si.now_for(state.conditions.visit_date.value), None, data=si.D)
+    assert payload.status == 'ok'
+    # A plan starting at the preferred departure leaves no time to reach a remote first activity.
+    slots = [s.model_copy(deep=True) for s in payload.slots]
+    first = next(s for s in slots if s.activity_id)
+    first.start = '09:00'
+    site = si.D.site_of(si.D.activities[first.activity_id])
+    person['origin'] = f'here:{site.lat + .2:.2f},{site.lon:.2f}'
+    probe = SimpleNamespace(plan_state=state, slots=slots, status='ok', departure=None, return_leg=None)
+    assert 'departure' in si.fit(probe, person)['travel_outside']
