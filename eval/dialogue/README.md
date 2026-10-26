@@ -148,6 +148,10 @@ plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, pl
 | `plan.question_kind` | `question.kind`（無ければ `condition`）がその値（計画30：`experience`・`interest`） |
 | `plan.options_min` | `question.options` の数（おまかせを含む）がその値以上 |
 | `plan.pinned_any` | 体験 id（参照可）が `plan_state.pinned` のどこかの枠にある |
+| `plan.has_activity`・`plan.lacks_activity` | 体験 id（一覧も可）が行程に（ある／ない）（計画39） |
+| `plan.after_sunset_has` | その体験の行が日の終わりより後に終わる（`after_sunset`。計画39） |
+| `plan.has_tag_any` | 行程のどれかの体験の主・副タグが一覧のどれか（計画39） |
+| `plan.activities_min` | 体験の行の数がその値以上（計画39） |
 
 **体験を選ぶ段（計画30）**：会話の最初の広い相談には `need_experience`（体験・関心の札）が出る。手の期待が
 `plan.status: need_experience` でなく `keep_options` も無ければ、runner は「おまかせ」の札を押して（`POST /plan`、`answer` 付き）続け、
