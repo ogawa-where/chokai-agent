@@ -155,7 +155,7 @@ plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, pl
 `say` の `{option.<i>}` は表示中の札の i 番目の文字に置き換える（文章で選ぶ台本）。段そのものは `L2-*-EXP-*` で見る。
 
 **手の自動の答え（`answers`・`values`）**：手が `need_question` で止まり期待もその状態でなければ、runner は問いに答えて続ける。
-`answers` は問いの key ごとの答え（`{"party": 2}` は i 番目の札、文字列は札の文字）。無ければ party は2番目、has_car は「あり」、
+`answers` は問いの key ごとの答え（`{"party": 2}` は i 番目の札、文字列は札の文字）。無ければ party は大人2人（計画35 の人数を聞かない「誰と」では「大人だけ」）、has_car は「あり」、
 youngest は小学校低学年、ほかは「あとで」か最初の札。**価値の問い（計画32。key `values`）**は手の `values`（または `answers.values`）に
 価値の id の並び（2つまで。例 `["view","rest"]`）か `"omakase"` を書く。runner は UI と同じに `{kind:"set_condition", key:"values",
 value:"view,rest"}` を押し、答えの文は「「{a}」と「{b}」がいいです」（en `"{a}" and "{b}", please`。1つなら単数の形）。無ければ「おまかせ」。
