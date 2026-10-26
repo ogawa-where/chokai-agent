@@ -220,6 +220,9 @@ def first_premise(payload, before, data, lang="ja"):
     st = payload.plan_state
     if (payload.status in ("ok", "no_plan") and "voi" in st.asked and "intake_done" in st.asked
             and "intake_done" not in before.asked and "premise_shown" not in st.asked):
+        # 言葉で同行者（「子どもと」）が分かって「誰と」を聞かなかったとき、人数は既定のまま：前提に出す
+        if st.conditions.party_size.status == "default" and "premise:party_count" not in st.asked:
+            st.asked.append("premise:party_count")
         line = premise_line(st, data, lang)
         if line:
             st.asked.append("premise_shown")

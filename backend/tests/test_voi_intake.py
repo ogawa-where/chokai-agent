@@ -185,6 +185,7 @@ def test_no_plan_still_explains_premises():
     st = initial()
     after = st.model_copy(deep=True)
     after.asked += ['intake_done','premise:has_car']
+    after.conditions.party_size.status = 'confirmed'  # 「誰と」で答えた（人数は前提に出さない）
     p = PlanPayload(status='no_plan',plan_state=after)
     assert first_premise(p,st,D) == '車あり、で組みました。違っていれば下の条件から直せます。'
 
@@ -285,3 +286,19 @@ def test_explicit_counts_have_no_party_premise(lang, index, monkeypatch):
     result = call(p.plan_state, p.question.options[index].action, lang)
     assert result.plan_state.conditions.party_size.value == (1, 2, 3, 3)[index]
     assert 'premise:party_count' not in result.plan_state.asked
+
+
+def test_premise_names_default_party_size_when_companions_came_from_words():
+    from app.schemas.plan import PlanPayload, PlanState
+    from app.usecases.planning.intake import first_premise
+    st = PlanState(intake=True, asked=["voi", "intake_done"])
+    st.conditions.youngest.value, st.conditions.youngest.status = "elementary_low", "confirmed"
+    st.conditions.effort.status = "default"
+    p = PlanPayload(status="ok", plan_state=st)
+    before = PlanState(intake=True, asked=["voi"])
+    line = first_premise(p, before, None, "ja")
+    assert line.startswith("子どもを含めて2人")
+    assert "premise_shown" in st.asked
+    st2 = PlanState(intake=True, asked=["voi", "intake_done"])
+    st2.conditions.party_size.status = "confirmed"
+    assert first_premise(PlanPayload(status="ok", plan_state=st2), before, None, "ja") == ""
