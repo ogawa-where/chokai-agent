@@ -202,7 +202,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         action = original_action
         cid = action.chip_id or ''
         if cid.startswith('stay:') or action.key == 'stay':
-            parsed_stay = parse_stay(str(action.value), lang) if action.key == 'stay' else None
+            parsed_stay = parse_stay(str(action.value), lang, today=st.conditions.visit_date.value == now.date()) if action.key == 'stay' else None
             choice = parsed_stay.chip_id[5:] if parsed_stay else cid[5:]
             if choice and st.conditions.visit_date.value:
                 stay_ack = apply_stay(st, choice, now, data, weather, lang, parsed_stay)
