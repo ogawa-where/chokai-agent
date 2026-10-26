@@ -79,9 +79,10 @@ def test_short_flow_premises_and_purity(lang):
     legacy, old_keys = finish(initial(voi_mode=False),lang)
     assert p.status == legacy.status == 'ok'
     assert keys == ['party'] and len(keys) < len(old_keys)
-    assert {'premise:party_count','premise:has_car','premise:effort','intake_done'} <= set(p.plan_state.asked)
-    expected = ('大人2人・車あり・歩くのはふつう、で組みました。違っていれば下の条件から直せます。' if lang == 'ja' else
-                'I planned this for two adults, travelling by car and moderate walking. If any of that is wrong, you can change it in the conditions below.')
+    assert 'premise:party_count' not in p.plan_state.asked
+    assert {'premise:has_car','premise:effort','intake_done'} <= set(p.plan_state.asked)
+    expected = ('車あり・歩くのはふつう、で組みました。違っていれば下の条件から直せます。' if lang == 'ja' else
+                'I planned this for travelling by car and moderate walking. If any of that is wrong, you can change it in the conditions below.')
     assert premise_line(p.plan_state,D,lang) == expected
     assert first_premise(p,st,D,lang) == expected
     assert first_premise(p,st,D,lang) == ''
@@ -93,7 +94,7 @@ def test_children_and_accessibility(lang):
     children = next(o for o in q.question.options if o.label == ('子どもも一緒' if lang == 'ja' else 'With children'))
     p = call(q.plan_state,children.action,lang)
     assert p.question.key == 'youngest'
-    assert 'premise:party_count' in p.plan_state.asked
+    assert 'premise:party_count' not in p.plan_state.asked
     p = call(p.plan_state,p.question.options[0].action,lang)
     assert p.question is None or p.question.key != 'effort'
     assert 'skip:effort:weakest_member' in p.plan_state.asked
@@ -104,6 +105,10 @@ def test_children_and_accessibility(lang):
         cond = getattr(p.plan_state.conditions,key)
         assert cond.value is True and cond.status == 'confirmed'
         assert 'premise:party_count' in p.plan_state.asked
+        assert p.plan_state.conditions.party_size.value == 2
+        assert p.plan_state.conditions.party_size.status == 'default'
+        if lang == 'ja':
+            assert ('75歳以上の方を含めて2人' if key == 'has_75plus' else '車いすを使う方を含めて2人') in premise_line(p.plan_state,D,lang)
         assert any(a.key == key for a in p.assumptions) if p.status == 'ok' else True
 
 
@@ -113,7 +118,7 @@ def test_chat_premise_before_snapshot_and_events():
         p,_ = finish(before)
         turn = PlanTurn(plan_state=before,now=NOW,lang='en')
         text = _chat_plan_text(p,turn,Settings())
-        assert text.startswith('I planned this for two adults')
+        assert text.startswith('I planned this for travelling by car')
         assert 'premise_shown' in p.plan_state.asked
         repos = MemoryRepos()
         user = await repos.create_user('voi','User','en')
@@ -121,7 +126,7 @@ def test_chat_premise_before_snapshot_and_events():
         await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
         events = [e for e in repos._events if e.kind == 'premise_shown']
-        assert len(events) == 1 and events[0].data['keys'] == ['party_count','has_car','effort']
+        assert len(events) == 1 and events[0].data['keys'] == ['has_car','effort']
         skips = [e.data for e in repos._events if e.kind == 'question_skipped']
         assert {'key':'has_car','reason':'same_plan'} in skips
         assert len(skips) == len({(x['key'],x['reason']) for x in skips})
@@ -255,8 +260,8 @@ def test_environment_switch(monkeypatch):
     assert Settings().intake_voi is False
 
 
-def test_count_matters_offers_counts_and_accessibility_still_explains_count():
-    day = date(2026,1,15)
+def test_always_offers_counts_and_accessibility_still_explains_count():
+    day = DAY
     p = call(initial(day),weather=fair(day))
     assert [o.label for o in p.question.options] == [
         'ひとり','大人2人','大人3人以上','子どもも一緒','75歳以上の方も一緒','車いすの方も一緒']
@@ -264,3 +269,19 @@ def test_count_matters_offers_counts_and_accessibility_still_explains_count():
         result = call(p.plan_state,option.action,weather=fair(day))
         assert 'premise:party_count' in result.plan_state.asked
         assert result.plan_state.conditions.youngest.status == 'confirmed'
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('index', range(4))
+def test_explicit_counts_have_no_party_premise(lang, index, monkeypatch):
+    original = voi.matters
+    def probe(st, key, *args):
+        assert key != 'party_count'
+        return original(st, key, *args)
+    monkeypatch.setattr(voi, 'matters', probe)
+    p = call(initial(), lang=lang)
+    assert len(p.question.options) == 6
+    assert all(o.answer for o in p.question.options)
+    result = call(p.plan_state, p.question.options[index].action, lang)
+    assert result.plan_state.conditions.party_size.value == (1, 2, 3, 3)[index]
+    assert 'premise:party_count' not in result.plan_state.asked
