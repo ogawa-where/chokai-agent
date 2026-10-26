@@ -40,7 +40,7 @@ RouteErrorCode = Literal["origin_far", "stop_far", "partial", "failed", "disable
 - disabled: ルート検索を切っている／unroutable: 道でつながらない・このプランは道順を出せない
 """
 
-OriginMode = Literal["here", "tap", "station"]
+OriginMode = Literal["here", "tap", "station", "search", "chat", "question"]
 """出発点の選び方（§6.3）：現在地・地図のタップ・道の駅（候補）から。"""
 
 
@@ -64,6 +64,9 @@ class RouteRequest(BaseModel):
     trigger: Literal["auto", "user"] = "user"
     origin: LatLon | None = None
     # 出発点の選び方と候補の id（"station" のとき）。events に残すだけで道順には使わない（§6.3・§4.2）
+    destination: LatLon | None = None
+    destination_mode: OriginMode | None = None
+    destination_ref: str | None = Field(default=None, max_length=64)
     origin_mode: OriginMode | None = None
     origin_ref: str | None = Field(default=None, max_length=64)
 
@@ -75,4 +78,6 @@ class RouteOriginItem(BaseModel):
     label: str
     lat: float
     lon: float
-    kind: str  # michinoeki|facility
+    aliases: list[str] = Field(default_factory=list)
+    name_en: str = ""
+    kind: str  # 候補の分類

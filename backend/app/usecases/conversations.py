@@ -149,8 +149,21 @@ def trim_history(messages: list[ChatMessage], max_turns: int = HISTORY_MAX_TURNS
     return out
 
 
+async def last_thought(repos: Repos, conversation_id: int) -> str | None:
+    for row in reversed(await repos.list_messages(conversation_id)):
+        if row.role == "assistant":
+            return (row.meta or {}).get("thought")
+    return None
+
+
+def _thought_meta(thought: str | None, elapsed_ms: int | None) -> dict:
+    """考えの要約と時間は、あるときだけ meta に残す（無い行の meta は今までと同じ形）。"""
+    return {"thought": thought, "elapsed_ms": elapsed_ms} if thought else {}
+
+
 async def persist_pending_question(repos: Repos, conv_id: int, payload: PlanPayload, lang: str,
-                                   trace: list[PlanTraceRow] | None = None) -> str | None:
+                                   trace: list[PlanTraceRow] | None = None, *, thought: str | None = None,
+                                   elapsed_ms: int | None = None) -> str | None:
     from app.usecases.plan_day import pending_question_text
     text = pending_question_text(payload, lang)
     if not text:
@@ -158,7 +171,7 @@ async def persist_pending_question(repos: Repos, conv_id: int, payload: PlanPayl
     rows = await repos.list_messages(conv_id)
     if rows and rows[-1].role == "assistant" and text.rstrip("。.") in rows[-1].content.rstrip("。."):
         return None
-    await repos.add_message(conv_id, "assistant", text, {"kind": "plan_question", **({"trace": [r.model_dump() for r in trace]} if trace is not None else {})})
+    await repos.add_message(conv_id, "assistant", text, {"kind": "plan_question", **_thought_meta(thought, elapsed_ms), **({"trace": [r.model_dump() for r in trace]} if trace is not None else {})})
     return text
 
 
@@ -351,12 +364,30 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
             elif marker == "premise_shown":
                 await repos.add_event(user_id, conversation_id, "premise_shown", {
                     "keys": [k for k in ("party_count", "has_car", "effort", "origin") if "premise:" + k in payload.plan_state.asked]})
+        def point_mode(key, point):
+            value = str(action.value) if action and action.key == key else ''
+            if value.startswith(('here:', 'tap:')):
+                return value.split(':', 1)[0]
+            if old_key == key:
+                return 'question'
+            if trigger == 'chat':
+                return 'chat'
+            return 'here' if point and point.status == 'device' else 'search'
+
+        destination = payload.plan_state.destination
+        old_destination = (previous.payload.get('plan_state') or {}).get('destination') if previous else None
+        if (destination.model_dump(mode='json') if destination else None) != old_destination or (action and action.key in ('destination', 'destination_same')) or any(h.seq > previous_seq and (h.kind == 'destination' or h.kind == 'edit' and h.target == 'destination') for h in payload.plan_state.history):
+            detail = {'mode': point_mode('destination', destination), 'same': destination is None}
+            if destination:
+                detail.update(ref=destination.ref, lat=round(destination.lat, 2), lon=round(destination.lon, 2))
+            await repos.add_event(user_id, conversation_id, 'destination_set', detail)
         origin = payload.plan_state.origin
         old_origin = (previous.payload.get('plan_state') or {}).get('origin') if previous else None
         if origin and origin.model_dump(mode='json') != old_origin:
             await repos.add_event(user_id,conversation_id,'origin_set',{
                 'kind':origin.kind,'ref':origin.ref,'lat':round(origin.lat,2),'lon':round(origin.lon,2),
-                'via':'device' if origin.status=='device' else 'text' if trigger=='chat' or action and action.key=='origin' and not str(action.value).startswith(('here:', 'ORG-', 'SITE-')) else 'tap'})
+                'mode': point_mode('origin', origin),
+                'via':'device' if origin.status=='device' else 'text' if trigger=='chat' or action and action.key=='origin' and not str(action.value).startswith(('here:', 'tap:', 'ORG-', 'SITE-')) else 'tap'})
         for h in payload.plan_state.history:
             if h.seq > previous_seq and h.kind == 'stay':
                 await repos.add_event(user_id,conversation_id,'stay_length_set',{
@@ -512,6 +543,8 @@ class PlanActionResult:
     question_message: str | None = None
     reply_message: str | None = None
     trace: list[PlanTraceRow] = field(default_factory=list)
+    thought: str | None = None
+    elapsed_ms: int | None = None
 
     def __iter__(self):
         yield self.payload
@@ -563,7 +596,7 @@ def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
 
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
-                            lang: str = "ja", answer: str | None = None, here=None) -> PlanActionResult:
+                            lang: str = "ja", answer: str | None = None, here=None, via: str | None = None) -> PlanActionResult:
     """/plan：合成した最新状態に操作を適用して組み直し、snapshot（trigger="plan"）と plan_note を書く。
 
     他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
@@ -571,8 +604,14 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     書く（§4.3）。戻せる行が無ければ ActionError（「戻せるプランがありません」。何も保存しない）。
     それ以外で chip_id が「今から」（TIME_NOW_CHIP）なら、今の時刻（JST）の time:<分> に置き換えてから組み直す。
     """
+    started = monotonic()
     conv = await get_own_conversation(repos, user, conversation_id)
     previous_payload = await _snapshot_payload(repos, conv.id)
+    avoid = await last_thought(repos, conv.id)
+    if via == "suggestion" and action and previous_payload:
+        selected = next((x for x in previous_payload.suggestions if x.action == action), None)
+        if selected:
+            await repos.add_event(user.id, conv.id, "suggestion_chosen", {"kind": selected.kind, "label": answer or selected.label})
     premise = ""
     text_shortcut = False
     if action is not None and action.kind == UNDO_TRIGGER:
@@ -633,6 +672,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         from app.crud.activity_store import get_planning_data
         premise = first_premise(payload, previous_payload.plan_state if previous_payload else PlanState(),
                                 get_planning_data(settings), lang)
+        from app.usecases.planning.suggestions import attach_suggestions
+        await attach_suggestions(payload, previous_payload, now.astimezone(JST), settings or get_settings(), lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="text" if text_shortcut else "tap" if answer else None)
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
@@ -644,6 +685,10 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         action and previous_payload
         and previous_payload.status in ("need_experience", "need_date", "need_time", "need_question"))
     trace = plan_action_trace(payload, previous_payload, action, answered, now=now)
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.thought import plan_thought
+    thought = plan_thought(payload, previous_payload, trace, get_planning_data(settings), lang, avoid=avoid, user_text=answer)
+    elapsed_ms = max(0, int((monotonic() - started) * 1000))
     reply_message = None
     if note is not None or answer:
         meta = {"kind": PLAN_NOTE_KIND}
@@ -654,7 +699,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             or previous_payload.question and any(o.answer == answer for o in previous_payload.question.options)))
         if answer and (answer.endswith(("です", "ます", "ください", "。", ".", "?", "？"))):
             natural_answer = True
-        content = (t("note.answer_text", lang, answer=answer) if natural_answer else
+        content = answer if via == "suggestion" and answer else (t("note.answer_text", lang, answer=answer) if natural_answer else
                    note if note is not None else t("note.answered", lang, answer=answer))
         await repos.add_message(conv.id, "user", content, meta)
     if (answer or premise) and (payload.status == "ok" or premise) and (previous_payload is None or previous_payload.status != "ok"):
@@ -668,15 +713,15 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             reply_message = ack + (" " if lang == "en" else "") + reply_message
         if premise:
             reply_message = premise + (" " if lang == "en" else "") + reply_message
-        await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply", "trace": [r.model_dump() for r in trace]})
-    if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit'):
+        await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+    if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit' or via == 'suggestion' and action.kind == 'chip'):
         reply_message = payload.change_note
         if reply_message:
-            await repos.add_message(conv.id, 'assistant', reply_message, {'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace]})
+            await repos.add_message(conv.id, 'assistant', reply_message, {'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if payload.status != "ok" and answer:
-        await persist_pending_question(repos, conv.id, payload, lang, trace)
+        await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
     await repos.touch_conversation(conv.id, now)
-    return PlanActionResult(payload, snap, question_message, reply_message, trace)
+    return PlanActionResult(payload, snap, question_message, reply_message, trace, thought, elapsed_ms)
 
 
 async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction, now: datetime,
@@ -698,6 +743,9 @@ async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanA
     if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
         note = f"{note}{t('sep.sentence', lang)}{t('note.weather_updated', lang)}"
     payload.change_note = note
+    from app.usecases.planning.suggestions import attach_suggestions
+    await attach_suggestions(payload, PlanPayload.model_validate(latest.payload), now.astimezone(JST),
+                             settings or get_settings(), lang)
     snap = await _save_snapshot(repos, user.id, conversation_id, payload, UNDO_TRIGGER, action, latest.id)
     return payload, snap
 

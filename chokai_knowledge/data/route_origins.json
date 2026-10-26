@@ -1,6 +1,6 @@
 {
-  "_comment": "ルート検索の出発点の候補（設計書 2026-10-17 §6.3「地名から選ぶ」）。先頭は実験会場（道の駅おおうち「ぽぽろっこ」）で、画面の既定。site_id は site_geo.json の点を読み込み時に引く（座標を二重に持たない）。point を直接持つのは site_geo.json に無い場所だけで、座標の出典を sources に書く。座標は東北の範囲（緯度 37.5〜41.5、経度 138.5〜142.5）に入ること。",
-  "checked_at": "2026-10-18",
+  "_comment": "ルート検索の出発点の候補（設計書 2026-10-17 §6.3「地名から選ぶ」）。先頭は実験会場（道の駅おおうち「ぽぽろっこ」）で、画面の既定。site_id は site_geo.json の点を読み込み時に引く（座標を二重に持たない）。point を直接持つのは site_geo.json に無い場所だけで、座標の出典を sources に書く。座標は東北の範囲（緯度 37.5〜41.5、経度 138.5〜142.5）に入ること。 aliases は画面側の検索用（ひらがなの読み・ローマ字・通称）。計画40（2026-10-27）で道の駅・市役所・町役場・登山口・JR駅を追加。",
+  "checked_at": "2026-10-27",
   "origins": [
     {
       "id": "ORG-0006",
@@ -12,6 +12,7 @@
         {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「道の駅おおうち」の地物（way/436743245、amenity=parking、道の駅おおうち、国道105号、岩谷町）の座標（lat 39.4430244、lon 140.0894962）を採用（2026-10-18 取得）", "url": "https://www.openstreetmap.org/way/436743245"},
         {"org": "国土地理院", "how": "地名検索 API「秋田県由利本荘市岩谷町字西越36」の結果（町丁目までの解決「秋田県由利本荘市岩谷町」[140.091888, 39.442162]）と照合（OSM の点から約 230 m。整合）（2026-10-18 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E5%B2%A9%E8%B0%B7%E7%94%BA%E5%AD%97%E8%A5%BF%E8%B6%8A36"}
       ],
+      "aliases": ["みちのえきおおうち", "おおうち", "ぽぽろっこ", "大内", "道の駅おおうち", "Ouchi", "Poporokko"],
       "note": "所在地は秋田県由利本荘市岩谷町字西越36（道の駅の案内サイト数件で一致）。地理院は町丁目までしか解けないので OSM の駐車場の点を採用"
     },
     {
@@ -20,7 +21,8 @@
       "name_en": "Roadside Station Kisakata Nemu-no-Oka",
       "kind": "michinoeki",
       "site_id": "SITE-0047",
-      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0047 の点（OSM way/435104755・国土地理院の地名検索で照合）"}]
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0047 の点（OSM way/435104755・国土地理院の地名検索で照合）"}],
+      "aliases": ["みちのえききさかた", "きさかた", "ねむのおか", "ねむの丘", "象潟", "Kisakata", "Nemu-no-Oka", "Michi-no-Eki Kisakata"]
     },
     {
       "id": "ORG-0002",
@@ -31,7 +33,8 @@
       "sources": [
         {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「道の駅鳥海ふらっと」の地物（node/1803602393、案内所）の座標を採用（2026-10-18）", "url": "https://www.openstreetmap.org/node/1803602393"},
         {"org": "国土地理院", "how": "地名検索API「山形県飽海郡遊佐町菅里字菅野308-1」（09編の所在地［N09-102］）の結果（菅里菅野308番地 39.062546,139.877792）と照合（約300mで整合）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%A3%BD%E6%B5%B7%E9%83%A1%E9%81%8A%E4%BD%90%E7%94%BA%E8%8F%85%E9%87%8C%E5%AD%97%E8%8F%85%E9%87%8E308-1"}
-      ]
+      ],
+      "aliases": ["みちのえきちょうかい", "ちょうかい", "ふらっと", "鳥海ふらっと", "遊佐", "Chokai", "Furatto", "Michi-no-Eki Chokai"]
     },
     {
       "id": "ORG-0003",
@@ -39,7 +42,8 @@
       "name_en": "Hokodate Visitor Center (Kisakata Fifth Station)",
       "kind": "facility",
       "site_id": "SITE-0044",
-      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0044 の点（OSM way/567049330）"}]
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0044 の点（OSM way/567049330）"}],
+      "aliases": ["ほこだてびじたーせんたー", "ほこだて", "鉾立", "象潟口", "ビジターセンター", "Hokodate", "Visitor Center"]
     },
     {
       "id": "ORG-0004",
@@ -47,7 +51,8 @@
       "name_en": "Apon Nishihama Hot Spring",
       "kind": "facility",
       "site_id": "SITE-0046",
-      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0046 の点（OSM way/683725624・国土地理院の地名検索で照合）"}]
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0046 の点（OSM way/683725624・国土地理院の地名検索で照合）"}],
+      "aliases": ["あぽんにしはま", "あぽん", "にしはま", "鳥海温泉", "Apon", "Nishihama", "Chokai Onsen"]
     },
     {
       "id": "ORG-0005",
@@ -55,7 +60,224 @@
       "name_en": "Raptor Conservation Center (Chokai Inuwashi Mirai-kan)",
       "kind": "facility",
       "site_id": "SITE-0043",
-      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0043 の点（OSM way/1028607475・国土地理院の地名検索で照合）"}]
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0043 の点（OSM way/1028607475・国土地理院の地名検索で照合）"}],
+      "aliases": ["もうきん", "もうきんるい", "いぬわし", "イヌワシ", "猛禽類保護センター", "みらいかん", "Inuwashi", "Raptor Center", "Golden Eagle"]
+    },
+    {
+      "id": "ORG-0007",
+      "label": "道の駅にしめ",
+      "name_en": "Roadside Station Nishime",
+      "kind": "michinoeki",
+      "point": {"lat": 39.362871, "lon": 140.0146687},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「道の駅にしめ」の地物（way/673865342、highway=services、国道7号、西目町海士剥）の座標（lat 39.362871、lon 140.0146687）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/673865342"},
+        {"org": "国土地理院", "how": "地名検索 API「秋田県由利本荘市西目町海士剥」の結果（町丁目までの解決「秋田県由利本荘市西目町海士剥」[140.014816, 39.370228]）と照合（OSM の点から約 818 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E8%A5%BF%E7%9B%AE%E7%94%BA%E6%B5%B7%E5%A3%AB%E5%89%A5"}
+      ],
+      "aliases": ["みちのえきにしめ", "にしめ", "西目", "Nishime", "Michi-no-Eki Nishime", "由利本荘 道の駅"],
+      "note": "地理院は町丁目（西目町海士剥）までしか解けないので OSM の点を採用。町丁目の代表点とは約0.8 km離れるが、OSM の地物の住所（西目町海士剥）と一致"
+    },
+    {
+      "id": "ORG-0008",
+      "label": "道の駅清水の里・鳥海郷",
+      "name_en": "Roadside Station Shimizu-no-Sato Chokaigo",
+      "kind": "michinoeki",
+      "point": {"lat": 39.1092735, "lon": 140.291903},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「道の駅清水の里・鳥海郷」の地物（way/1339040126、highway=services、国道108号、鳥海町下笹子）の座標（lat 39.1092735、lon 140.291903）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/1339040126"},
+        {"org": "国土地理院", "how": "地名検索 API「道の駅清水の里」の結果（施設名「道の駅「清水の里・鳥海郷」」[140.29164925, 39.10943867]）と照合（OSM の点から約 29 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E9%81%93%E3%81%AE%E9%A7%85%E6%B8%85%E6%B0%B4%E3%81%AE%E9%87%8C"}
+      ],
+      "aliases": ["みちのえきしみずのさとちょうかいごう", "しみずのさと", "ちょうかいごう", "鳥海郷", "清水の里", "鳥海町", "Shimizu no Sato", "Chokaigo", "Yurihonjo Chokai"],
+      "note": "由利本荘市鳥海町下笹子。鳥海山の東（矢島口の祓川とは別方面）の国道108号沿い"
+    },
+    {
+      "id": "ORG-0009",
+      "label": "由利本荘市役所",
+      "name_en": "Yurihonjo City Hall",
+      "kind": "office",
+      "point": {"lat": 39.3857242, "lon": 140.049214},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「由利本荘市役所」の地物（way/247834606、amenity=townhall、羽後本荘停車場線、花畑町三丁目）の座標（lat 39.3857242、lon 140.049214）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/247834606"},
+        {"org": "国土地理院", "how": "地名検索 API「由利本荘市役所」の結果（施設名「由利本荘市役所」[140.04890338, 39.38582709]）と照合（OSM の点から約 29 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E5%BD%B9%E6%89%80"}
+      ],
+      "aliases": ["ゆりほんじょうしやくしょ", "ゆりほんじょう", "由利本荘", "本荘", "Yurihonjo", "Yurihonjo City Hall"]
+    },
+    {
+      "id": "ORG-0010",
+      "label": "にかほ市役所",
+      "name_en": "Nikaho City Hall",
+      "kind": "office",
+      "point": {"lat": 39.202929, "lon": 139.907697},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「にかほ市役所」の地物（relation/12486349、amenity=townhall、象潟矢島線、沖ノ田）の座標（lat 39.202929、lon 139.907697）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/relation/12486349"},
+        {"org": "国土地理院", "how": "地名検索 API「にかほ市役所」の結果（施設名「にかほ市役所」[139.90780759, 39.20300258]）と照合（OSM の点から約 13 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E3%81%AB%E3%81%8B%E3%81%BB%E5%B8%82%E5%BD%B9%E6%89%80"}
+      ],
+      "aliases": ["にかほしやくしょ", "にかほ", "仁賀保", "Nikaho", "Nikaho City Hall"]
+    },
+    {
+      "id": "ORG-0011",
+      "label": "遊佐町役場",
+      "name_en": "Yuza Town Office",
+      "kind": "office",
+      "point": {"lat": 39.0148272, "lon": 139.9086833},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「遊佐町役場」の地物（way/978918820、amenity=townhall、遊佐停車場藤崎線）の座標（lat 39.0148272、lon 139.9086833）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/978918820"},
+        {"org": "国土地理院", "how": "地名検索 API「遊佐町役場」の結果（施設名「遊佐町役場」[139.90866244, 39.01483614]）と照合（OSM の点から約 2 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E9%81%8A%E4%BD%90%E7%94%BA%E5%BD%B9%E5%A0%B4"}
+      ],
+      "aliases": ["ゆざまちやくば", "ゆざ", "遊佐", "Yuza", "Yuza Town Office"]
+    },
+    {
+      "id": "ORG-0012",
+      "label": "酒田市役所",
+      "name_en": "Sakata City Hall",
+      "kind": "office",
+      "point": {"lat": 38.9146571, "lon": 139.8365445},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「酒田市役所」の地物（way/809904819、amenity=townhall、酒田市）の座標（lat 38.9146571、lon 139.8365445）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/809904819"},
+        {"org": "国土地理院", "how": "地名検索 API「酒田市役所」の結果（施設名「酒田市役所」[139.83655262, 38.91463864]）と照合（OSM の点から約 2 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E9%85%92%E7%94%B0%E5%B8%82%E5%BD%B9%E6%89%80"}
+      ],
+      "aliases": ["さかたしやくしょ", "さかた", "酒田", "Sakata", "Sakata City Hall"]
+    },
+    {
+      "id": "ORG-0013",
+      "label": "鉾立（象潟口5合目）",
+      "name_en": "Hokodate Trailhead (Kisakata Fifth Station)",
+      "kind": "trailhead",
+      "site_id": "SITE-0001",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0001 の点（鉾立の駐車場、OSM way/567049315・way/567049337。国道・ブルーライン沿いの登山口駐車場）"}],
+      "aliases": ["ほこだて", "ほこたて", "象潟口", "きさかたぐち", "鉾立登山口", "Hokodate", "Kisakata trailhead"]
+    },
+    {
+      "id": "ORG-0014",
+      "label": "祓川（矢島口5合目）",
+      "name_en": "Haraikawa Trailhead (Yashima Fifth Station)",
+      "kind": "trailhead",
+      "site_id": "SITE-0048",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0048 の点（祓川ヒュッテ近くの駐車場、OSM way/370050341・way/370073046）"}],
+      "aliases": ["はらいかわ", "矢島口", "やしまぐち", "祓川登山口", "Haraikawa", "Yashima trailhead"]
+    },
+    {
+      "id": "ORG-0015",
+      "label": "湯ノ台口（滝ノ小屋）",
+      "name_en": "Yunodai Trailhead (Taki no Koya)",
+      "kind": "trailhead",
+      "site_id": "SITE-0030",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0030 の点（鳥海公園青沢線の車道終点付近の駐車場、OSM way/833117561。滝ノ小屋 way/954237786 から約 0.5 km）"}],
+      "aliases": ["ゆのだいぐち", "ゆのだい", "滝ノ小屋", "たきのこや", "湯ノ台登山口", "Yunodai", "Taki no Koya"],
+      "note": "SITE-0030 は confidence=approximate（車道終点の駐車場と推定。無名ポリゴン）。登山口の正確な位置は地理院地図で目視確認が必要"
+    },
+    {
+      "id": "ORG-0016",
+      "label": "大平（吹浦口）",
+      "name_en": "Odaira Trailhead (Fukura)",
+      "kind": "trailhead",
+      "site_id": "SITE-0058",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0058 の点（大平山荘から約50mの駐車場、OSM way/567049341・way/567049342）"}],
+      "aliases": ["おおだいら", "おおひら", "吹浦口", "ふくらぐち", "大平登山口", "Odaira", "Fukura trailhead"]
+    },
+    {
+      "id": "ORG-0017",
+      "label": "中島台・獅子ヶ鼻湿原",
+      "name_en": "Nakajimadai / Shishigahana Wetland",
+      "kind": "trailhead",
+      "site_id": "SITE-0004",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0004 の点（中島台の駐車場・管理棟付近、OSM way/258228120。15_獅子ヶ鼻湿原フィールドガイド.md が駐車場・管理棟を周回の起点とする）"}],
+      "aliases": ["なかじまだい", "ししがはな", "ししがはなしつげん", "獅子ヶ鼻", "獅子ヶ鼻湿原", "中島台レクリエーションの森", "Nakajimadai", "Shishigahana"],
+      "note": "登山口ではなく湿原散策の起点。SITE-0004 は confidence=approximate（無名の駐車場ポリゴン。湿原の代表点から約1.5 km）"
+    },
+    {
+      "id": "ORG-0018",
+      "label": "象潟駅",
+      "name_en": "Kisakata Station",
+      "kind": "station",
+      "point": {"lat": 39.2071742, "lon": 139.9021303},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「象潟駅」の地物（way/753325746、building=train_station、象潟停車場線）の座標（lat 39.2071742、lon 139.9021303）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/753325746"},
+        {"org": "国土地理院", "how": "地名検索 API「象潟駅」の結果（施設名「象潟駅」[139.902461126667, 39.2076330569444]）と照合（OSM の点から約 58 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E8%B1%A1%E6%BD%9F%E9%A7%85"}
+      ],
+      "aliases": ["きさかたえき", "きさかた", "象潟", "Kisakata Station", "Kisakata", "JR羽越本線"]
+    },
+    {
+      "id": "ORG-0019",
+      "label": "仁賀保駅",
+      "name_en": "Nikaho Station",
+      "kind": "station",
+      "point": {"lat": 39.2898607, "lon": 139.963929},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「仁賀保駅」の地物（way/755459308、building=train_station、仁賀保停車場線）の座標（lat 39.2898607、lon 139.963929）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/755459308"},
+        {"org": "国土地理院", "how": "地名検索 API「仁賀保駅」の結果（施設名「仁賀保駅」[139.964890295278, 39.2897562138889]）と照合（OSM の点から約 84 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E4%BB%81%E8%B3%80%E4%BF%9D%E9%A7%85"}
+      ],
+      "aliases": ["にかほえき", "にかほ", "仁賀保", "Nikaho Station", "Nikaho"]
+    },
+    {
+      "id": "ORG-0020",
+      "label": "金浦駅",
+      "name_en": "Konoura Station",
+      "kind": "station",
+      "point": {"lat": 39.2559204, "lon": 139.9203193},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「金浦」の地物（node/6138466377、railway=station、小出金浦線、金浦）の座標（lat 39.2559204、lon 139.9203193）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/node/6138466377"},
+        {"org": "国土地理院", "how": "地名検索 API「金浦駅」の結果（施設名「金浦駅」[139.920817084722, 39.2560118044444]）と照合（OSM の点から約 44 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E9%87%91%E6%B5%A6%E9%A7%85"}
+      ],
+      "aliases": ["このうらえき", "このうら", "金浦", "Konoura Station", "Konoura"],
+      "note": "OSM の地物名は「金浦」（駅名「金浦駅」の駅部分を除いた表記）。地理院は「金浦駅」で一致"
+    },
+    {
+      "id": "ORG-0021",
+      "label": "吹浦駅",
+      "name_en": "Fukura Station",
+      "kind": "station",
+      "point": {"lat": 39.0696947, "lon": 139.8791397},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「吹浦駅」の地物（way/381466710、building=train_station、吹浦酒田線）の座標（lat 39.0696947、lon 139.8791397）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/381466710"},
+        {"org": "国土地理院", "how": "地名検索 API「吹浦駅」の結果（施設名「吹浦駅」[139.879097424722, 39.06970727]）と照合（OSM の点から約 4 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%90%B9%E6%B5%A6%E9%A7%85"}
+      ],
+      "aliases": ["ふくらえき", "ふくら", "吹浦", "Fukura Station", "Fukura"]
+    },
+    {
+      "id": "ORG-0022",
+      "label": "酒田駅",
+      "name_en": "Sakata Station",
+      "kind": "station",
+      "point": {"lat": 38.9219999, "lon": 139.8460919},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「酒田」の地物（node/5599651461、railway=station、幸町一丁目）の座標（lat 38.9219999、lon 139.8460919）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/node/5599651461"},
+        {"org": "国土地理院", "how": "地名検索 API「山形県酒田市幸町」の結果（町丁目までの解決「山形県酒田市幸町」[139.846085, 38.921322]）と照合（OSM の点から約 75 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E5%B1%B1%E5%BD%A2%E7%9C%8C%E9%85%92%E7%94%B0%E5%B8%82%E5%B9%B8%E7%94%BA"}
+      ],
+      "aliases": ["さかたえき", "さかた", "酒田", "Sakata Station", "Sakata"],
+      "note": "OSM の地物名は「酒田」（駅部分を除いた表記）。地理院の地名検索は「酒田駅」を駅として返さないため住所（幸町）で照合"
+    },
+    {
+      "id": "ORG-0023",
+      "label": "羽後本荘駅",
+      "name_en": "Ugo-Honjo Station",
+      "kind": "station",
+      "point": {"lat": 39.3867443, "lon": 140.0577092},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「羽後本荘駅」の地物（way/1125405383、building=train_station、羽後本荘停車場線）の座標（lat 39.3867443、lon 140.0577092）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/1125405383"},
+        {"org": "国土地理院", "how": "地名検索 API「羽後本荘駅」の結果（施設名「羽後本荘駅」[140.058069993889, 39.3871466219444]）と照合（OSM の点から約 54 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%BE%BD%E5%BE%8C%E6%9C%AC%E8%8D%98%E9%A7%85"}
+      ],
+      "aliases": ["うごほんじょうえき", "うごほんじょう", "本荘駅", "ほんじょう", "本荘", "Ugo-Honjo Station", "Honjo Station", "Ugo Honjo"]
+    },
+    {
+      "id": "ORG-0024",
+      "label": "矢島駅（由利高原鉄道）",
+      "name_en": "Yashima Station (Yuri Kogen Railway)",
+      "kind": "station",
+      "point": {"lat": 39.2303585, "lon": 140.1387738},
+      "sources": [
+        {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「矢島駅」の地物（way/171760824、building=train_station、仁賀保矢島館合線、矢島町七日町）の座標（lat 39.2303585、lon 140.1387738）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/171760824"},
+        {"org": "国土地理院", "how": "地名検索 API「秋田県由利本荘市矢島町七日町」の結果（町丁目までの解決「秋田県由利本荘市矢島町七日町」[140.140518, 39.229473]）と照合（OSM の点から約 180 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E7%9F%A2%E5%B3%B6%E7%94%BA%E4%B8%83%E6%97%A5%E7%94%BA"}
+      ],
+      "aliases": ["やしまえき", "やしま", "矢島", "由利高原鉄道", "ゆりこうげんてつどう", "鳥海山ろく線", "Yashima Station", "Yashima", "Yuri Kogen Railway"]
+    },
+    {
+      "id": "ORG-0025",
+      "label": "JR遊佐駅（ゆざっとプラザ）",
+      "name_en": "Yuza Station (Yuzatto Plaza)",
+      "kind": "station",
+      "site_id": "SITE-0054",
+      "sources": [{"org": "本データ", "how": "site_geo.json SITE-0054 の点（OSM way/380984151「遊佐駅」・国土地理院の地名検索「遊佐駅」[139.905172, 39.015629] と約 39 m で整合）"}],
+      "aliases": ["ゆざえき", "ゆざ", "遊佐駅", "遊佐", "ゆざっとぷらざ", "Yuza Station", "Yuzatto Plaza", "Yuza"]
     }
   ]
 }

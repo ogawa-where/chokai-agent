@@ -7,6 +7,10 @@ EN_ORIGINS = {'ORG-0006':'Michi-no-Eki Ouchi', 'ORG-0001':'Michi-no-Eki Kisakata
               'ORG-0003':'Hokodate Visitor Center', 'ORG-0004':'Apon Nishihama', 'ORG-0005':'Chokai Raptor Center'}
 
 
+# 計画36 の出発地の問いの選択肢（計画40 で候補の道の駅を増やしても、問いの選択肢は変えない）
+QUESTION_ORIGINS = ('ORG-0006', 'ORG-0001', 'ORG-0002')
+
+
 def normalize(text):
     s = unicodedata.normalize('NFKC',text).lower()
     s = ''.join(chr(ord(c)-0x60) if 'ァ'<=c<='ヶ' else c for c in s)
@@ -19,11 +23,11 @@ def origin_label(o, lang):
 
 def resolve_place(text, data, lang='ja'):
     text = str(text).strip()
-    if text.startswith('here:'):
+    if text.startswith(('here:', 'tap:')):
         try:
-            lat, lon = map(float,text[5:].split(','))
+            lat, lon = map(float,text.split(':', 1)[1].split(','))
             if 37.5<=lat<=41.5 and 138.5<=lon<=142.5:
-                return Origin(kind='here',label='your current location' if lang=='en' else '現在地',lat=lat,lon=lon)
+                return Origin(kind='place' if text.startswith('tap:') else 'here',label=('Point chosen on the map' if lang=='en' else '地図で選んだ地点') if text.startswith('tap:') else ('your current location' if lang=='en' else '現在地'),lat=lat,lon=lon)
         except ValueError:
             pass
         return None
@@ -31,7 +35,7 @@ def resolve_place(text, data, lang='ja'):
     if not n:
         return None
     for o in data.origins:
-        names = [o.label, re.split('「',o.label)[0], *re.findall('「([^」]+)」',o.label), EN_ORIGINS.get(o.id,''), o.name_en]
+        names = [o.label, re.split('「',o.label)[0], *re.findall('「([^」]+)」',o.label), EN_ORIGINS.get(o.id,''), o.name_en, *o.aliases]
         if text == o.id or any(n == normalize(s) for s in names if s):
             return Origin(kind='station',ref=o.id,label=origin_label(o,lang),lat=o.lat,lon=o.lon)
     from app.usecases.planning.preferences import area_name
@@ -58,7 +62,7 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None):
         text = ("I couldn't find that place. Choose a nearby departure point or type a place name." if lang=='en' else
                 f'「{unknown}」の場所が分かりませんでした。近くの出発点を選ぶか、地名を書いてください。')
     opts = [] if unavailable else [QuestionOption(label='Current location' if lang=='en' else '現在地',action=PlanAction(kind='chip',chip_id='origin:here'))]
-    opts += [QuestionOption(label=origin_label(o,lang),action=PlanAction(kind='chip',chip_id='origin:'+o.id)) for o in data.origins if o.kind=='michinoeki']
+    opts += [QuestionOption(label=origin_label(o,lang),action=PlanAction(kind='chip',chip_id='origin:'+o.id)) for o in data.origins if o.kind=='michinoeki' and o.id in QUESTION_ORIGINS]
     st.asked = list(dict.fromkeys([*st.asked,'origin']))
     for option in opts:
         option.answer = option.label
@@ -107,3 +111,26 @@ def state_origin_label(origin, data, lang='ja'):
     if origin.ref in data.sites:
         return data.sites[origin.ref].display_name(lang)
     return origin.label
+
+
+def return_point(state_or_ctx):
+    """現地解散なら帰りなし。それ以外は到着地、未指定なら出発地。"""
+    origin = state_or_ctx.origin
+    if origin is not None and not origin.return_trip:
+        return None
+    return state_or_ctx.destination or origin
+
+
+def same_point(a, b):
+    """候補の参照または座標が同じ地点。"""
+    return bool(a and b and ((a.ref and a.ref == b.ref) or (a.lat == b.lat and a.lon == b.lon)))
+
+
+def stated_destination(text, data, lang='ja'):
+    """到着の依頼だけを読む。出発・質問の文は条件にしない。"""
+    if re.search(r'から|出発|[?？]|ですか|ますか|でしょうか|\b(?:from|can|could|where|would|should)\b', text, re.I):
+        return None
+    match = re.search(r'(?:帰りは|最後は|終わりは)\s*(.+?)(?:まで|に戻りたい|で降ろして|に(?:して|したい)?[。！!]*$|$)', text)
+    if not match:
+        match = re.search(r'\b(?:end at|finish at|drop us at)\s+(.+?)(?:\s+on the way back|[.!]|$)', text, re.I)
+    return resolve_place(match[1].strip(), data, lang) if match else None
