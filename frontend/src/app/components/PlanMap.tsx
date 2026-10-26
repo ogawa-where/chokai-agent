@@ -400,7 +400,7 @@ export default function PlanMap({
       const all = L.latLngBounds(allBounds);
       const wide = map.getBoundsZoom(all, false, [36, 36] as unknown as L.Point) < 10; // Leaflet は配列も Point に読む
       map.fitBounds(wide ? L.latLngBounds(planBounds) : all, {
-        padding: [36, 36],
+        paddingTopLeft: [36, 64], paddingBottomRight: [36, 36],
         maxZoom: 15,
         animate: false,
       });
@@ -417,7 +417,7 @@ export default function PlanMap({
         : ends.map((p) => L.latLng(p.lat, p.lon));
       if (coords.length > 1)
         map.fitBounds(L.latLngBounds(coords), {
-          padding: [36, 36],
+          paddingTopLeft: [36, 64], paddingBottomRight: [36, 36],
           maxZoom: 15,
           animate: !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
         });
@@ -468,7 +468,7 @@ export default function PlanMap({
               ...(destination ? [destination] : []),
             ].map((p) => L.latLng(p.lat, p.lon)),
           ),
-          { padding: [36, 36], maxZoom: points.length === 1 ? 14 : 15, animate: false },
+          { paddingTopLeft: [36, 64], paddingBottomRight: [36, 36], maxZoom: points.length === 1 ? 14 : 15, animate: false },
         );
       return;
     }
@@ -476,8 +476,8 @@ export default function PlanMap({
     const marker = markersRef.current.get(focus.no);
     if (!map || !marker) return;
     const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (typeof map.flyTo === "function") map.flyTo(marker.getLatLng(), 15, { animate });
-    else map.setView(marker.getLatLng(), 15, { animate });
+    // flyTo は MapLibre の地の層と動きがずれて、途中の絵（大きく伸びた記号）が残った（計画40 の実機）。setView の拡大で寄せる
+    map.setView(marker.getLatLng(), 15, { animate });
   }, [focus, key]);
 
   return (
