@@ -134,12 +134,12 @@ def test_chat_premise_before_snapshot_and_events():
 
 
 def test_car_only_default_and_winter_solo_gate():
-    # 計画37：長い日は余りの少ない組を先にするので、1/15 の既定（スキー場 9〜15時＋自由時間）は3件の組に変わり、
-    # 車の有無でプランが変わらなくなった。車の有無で件数が変わる冬の日（1/19）で確かめる
-    st = initial(date(2026,1,19))
-    weather = fair(date(2026,1,19))
+    # 計画37：長い日は空き時間の少ない組を先にするので、1/15 の既定（スキー場 9〜15時＋自由時間）は3件の組に変わった。
+    # 同じ形（車でしか行けないスキー場だけの日）の 12/31 で確かめる
+    st = initial(date(2026,12,31))
+    weather = fair(date(2026,12,31))
     ctx,res = voi.engine._assemble(st,NOW,weather,D)
-    assert res.plan and any(it.act for it in res.plan.items)
+    assert any(set(it.act.access_modes) <= {'car','rental_car'} for it in res.plan.items if it.act)
     assert voi.matters(st,'has_car',NOW,weather,D) == (True,'count')
     solo = st.model_copy(deep=True)
     solo.conditions.party_size.value = 1
