@@ -343,7 +343,7 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         # 設計書 2026-10-20 計画11：コピーへ順に適用し、失敗時は全体を捨てる。組み直しは呼び出し側で1回。
         notes = []
         for item in action.items or []:
-            if item.key in {"origin", "return_trip", "pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
+            if item.key in {"origin", "return_trip", "addon", "pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
                 applied = apply_action(st, PlanAction(kind="set_condition", key=item.key, value=item.value),
                                        today=today, data=data, current_area=current_area, current_slots=current_slots, lang=lang)
                 st = res.state = applied.state
@@ -431,6 +431,12 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
             import json
             _push_history(st, "lunch", str(value) if value is not None else None, source,
                 json.dumps({"position": d.lunch_position or "between", "spot_id": d.lunch_spot, "near": d.lunch_near}))
+        return res
+
+    if k == "set_condition" and action.key == "addon":
+        if action.value not in data.activities:
+            raise ActionError(t("err.focus", lang))
+        st.day.addon = action.value
         return res
 
     if k == "set_condition" and action.key == "focus":

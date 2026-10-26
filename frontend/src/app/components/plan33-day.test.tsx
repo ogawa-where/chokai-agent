@@ -122,3 +122,25 @@ it("labels lunch route stops while retaining activity numbers", () => {
   expect(screen.getByText(/③ → L/)).toBeInTheDocument();
   expect(screen.getByText(/L → ④/)).toBeInTheDocument();
 });
+
+it.each([false, true])("shows one real add-on and sends its action (English %s)", (en) => {
+  const plan = day(en);
+  const action = { kind: "set_condition" as const, key: "addon", value: "ACT-0106" };
+  plan.addon_offer = { activity_id: "ACT-0106", sentence: en ? "Would you like to stop at the waterfall?" : "帰り道の滝に寄りますか？", action, spare_minutes: 120 };
+  const { onAction } = show(plan, vi.fn(), en);
+  const button = screen.getByRole("button", { name: en ? "Add it" : "寄る" });
+  expect(button.className).toContain("min-h-[44px]");
+  expect(screen.getAllByText(plan.addon_offer.sentence)).toHaveLength(1);
+  fireEvent.click(button);
+  expect(onAction).toHaveBeenCalledExactlyOnceWith(action);
+});
+
+it("shows the add-on in the chat summary and disables the tap while busy", () => {
+  const plan = day();
+  const action = { kind: "set_condition" as const, key: "addon", value: "ACT-0106" };
+  plan.addon_offer = { activity_id: "ACT-0106", sentence: "帰り道の滝に寄りますか？", action, spare_minutes: 120 };
+  const onAction = vi.fn();
+  render(<LangProvider initial="ja"><PlanSummaryCard plan={plan} onOpen={vi.fn()} onAction={onAction} busy /></LangProvider>);
+  expect(screen.getByText(plan.addon_offer.sentence)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "寄る" })).toBeDisabled();
+});

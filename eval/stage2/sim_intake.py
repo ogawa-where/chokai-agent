@@ -282,6 +282,14 @@ def job(args):
             p = plan(p.plan_state, now, None, act, data=D, lang='ja')
         assert p.status in ('ok', 'no_plan'), p.status
         first = fit(p, person)
+        truth = PlanContext.build(D, true_state(p.plan_state, person), now, None)
+        long_day = person['start_time'] <= 600 and person['end_time'] is None
+        rows = [s for s in p.slots if s.activity_id or s.kind == 'lunch']
+        end = p.return_leg.time if p.return_leg else rows[-1].end if rows else None
+        def minutes(text):
+            h, m = map(int, text.split(':')); return h*60+m
+        first['spare_minutes'] = truth.end-minutes(end) if long_day and end else None
+        first['addon_offered'] = bool(getattr(p, 'addon_offer', None))
         first_ids, first_status = ids(p), p.status
         markers = list(p.plan_state.asked)
         mismatch = premise_mismatch(p, person, questions, now)
@@ -322,6 +330,10 @@ def summarize(rows):
              gave_up=mean([r['gave_up'] for r in rows]), total_turns=mean([r['total_turns'] for r in rows]),
              skipped=dict(Counter(x for r in rows for x in r['markers'] if x.startswith(('skip:', 'premise:')))),
              asked=dict(Counter(q['key'] for r in rows for q in r['questions'])))
+    spares = sorted(r['first']['spare_minutes'] for r in rows if r['first'].get('spare_minutes') is not None)
+    if spares:
+        q = statistics.quantiles(spares, n=4, method='inclusive') if len(spares)>1 else spares*3
+        m['spare_at_return'] = dict(n=len(spares), min=min(spares), p25=q[0], median=statistics.median(spares), p75=q[2], max=max(spares), share_ge90=mean([x>=90 for x in spares]), offers=sum(r['first'].get('addon_offered', False) for r in rows if r['first'].get('spare_minutes') is not None))
     for key in ('stay', 'origin', 'start_past'):
         m['asked'].setdefault(key, 0)
     m['custom_picker_count'] = sum(any(q['action'].get('chip_id') == 'stay:custom' for q in r['questions']) for r in rows)
@@ -395,6 +407,9 @@ def report(m, people, rows):
              '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     for f, r in m['flows'].items():
         lines.append(f"| {f} | {r['questions_mean']:.2f}/{r['questions_median']:g} | {pct(r['violation_rate'])} | {r['violations_mean']:.2f} | {pct(r['coverage_any'])}/{pct(r['coverage_all'])} | {pct(r['coverage_relative_any'])}/{pct(r['coverage_relative_all'])} | {pct(r['interest_match'])} | {pct(r['satisfied'])} | {r['corrections_mean']:.2f} | {r['replaced_mean']:.2f} | {pct(r['gave_up'])} | {r['total_turns']:.2f} | {pct(r['wrong_rate'])}/{r['wrong_mean']:.2f} | {pct(r['shown_rate'])}/{r['shown_mean']:.2f} | {pct(r['silent_rate'])}/{r['silent_mean']:.2f} | {r['realistic_turns']:.2f} | {r['realistic_corrections_mean']:.2f} | {r['assumption_fix_replaced_mean']:.2f}/{r['assumption_fix_replaced_conditional'] or 0:.2f} |")
+    spare = m['flows']['B-any-1'].get('spare_at_return')
+    if spare:
+        lines += ['', 'Long true window (start ≤ 10:00, end sunset), FIRST B-any-1 plan spare at return (minutes): ' + json.dumps(spare, ensure_ascii=False), '']
     lines += ['', 'Per-question ask counts and custom picker rate: '+json.dumps({f: dict(asked=r['asked'], custom_picker_rate=r['custom_picker_rate']) for f,r in m['flows'].items()}, ensure_ascii=False), '', f"Chosen: **{m['chosen']}**. Among variants meeting the constraints, prefer lowest violation rate, then highest satisfaction, then fewest questions. Constraints: satisfied ≥ A−2 percentage points and violations ≤ A+1 point; remaining ties use flow order. Eligible: {', '.join(m['eligible']) or 'none; conservative any/1 retained'}.", '',
               '## Groups', '', '| Group | Flow | n | Questions | Violations |', '|---|---|---:|---:|---:|']
     for g, fs in m['breakdown'].items():

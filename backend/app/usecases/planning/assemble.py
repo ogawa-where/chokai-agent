@@ -203,6 +203,7 @@ SLOW_MAX_MINUTES = 240  # のんびりの日に入れる体験の所要の上限
 
 # ［仮説］Pace caps, recovery gaps and minimum occupied minutes; evaluate against use.
 PACE_TABLE = {"slow": (2, 20, 60), "normal": (3, 10, 150), "full": (4, 0, 210)}
+FILL_TRAVEL_CAP = 40  # 午後に隣の地域へ移る上限［仮説］
 CANDIDATE_LIMIT = 12
 
 
@@ -347,6 +348,100 @@ def _finish(items, ctx):
     return out
 
 
+def spare_minutes(plan, ctx):
+    rows = [it for it in plan.items if it.act or it.kind == "lunch"]
+    last = max(rows, key=lambda it: it.end)
+    located = [it for it in rows if _site(it)]
+    return ctx.end - last.end - (_leg(ctx, _site(located[-1]), None)[0] if located else 0)
+
+
+def preference_key(plan, ctx):
+    acts = [it for it in plan.items if it.act]
+    minimum = min(PACE_TABLE[pace_for(ctx)][2], (ctx.end-ctx.start)/2)
+    diff = sum(abs(sum(it.start == (0 if p == "morning" else 2) for it in acts)-n) for p,n in ctx.day_shape.counts.items())
+    return (diff, sum(required_minutes(it.act) for it in acts) < minimum,
+            -pref_coverage(plan.items, ctx), -pref_match(plan.items, ctx)-value_cover(plan.items, ctx))
+
+
+def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
+    """確定済みの行の後ろに置ける実在の体験。成立判定と時刻の検査は地域ごと。"""
+    from dataclasses import replace
+    rows = [it for it in plan.items if not it.is_free]
+    acts = [it for it in rows if it.act]
+    if not acts:
+        return []
+    if offer and len(acts) >= PACE_TABLE[pace_for(ctx)][0] + 1:
+        return []
+    last = acts[-1]
+    end = max(it.end for it in rows)
+    located = next(it for it in reversed(rows) if _site(it))
+    used = {it.act.id for it in acts}
+    sites = {it.act.first_site for it in acts}
+    areas = {ctx.data.site_of(it.act).area for it in acts}
+    out = []
+    for a in ctx.data.activities.values():
+        area = ctx.data.site_of(a).area
+        if only and a.id != only:
+            continue
+        if a.id in used or a.first_site in sites or sum(it.act.primary_tag == a.primary_tag for it in acts) >= 2:
+            continue
+        if area in excluded:
+            continue
+        if not offer and len(areas | {area}) > 2:
+            continue
+        if pace_for(ctx) == "slow" and required_minutes(a) > SLOW_MAX_MINUTES:
+            continue
+        mode = _mode_for(ctx, area)
+        ev = evaluator.all(mode)[a.id]
+        if not _usable(ev, ctx):
+            continue
+        travel, estimated = _leg(ctx, _site(located), a.first_site)
+        transition = _leg(ctx, last.act.first_site, a.first_site)[0]
+        if not offer and area != ctx.data.site_of(last.act).area and transition > FILL_TRAVEL_CAP:
+            continue
+        extra = _leg(ctx, last.act.first_site, a.first_site)[0] + _leg(ctx, a.first_site, None)[0] - _leg(ctx, last.act.first_site, None)[0]
+        if offer and extra > 30:
+            continue
+        begin = end + travel + PACE_TABLE[pace_for(ctx)][1]
+        if not offer:
+            begin = max(begin, 720)
+        need = required_minutes(a)
+        if begin+need+_leg(ctx, a.first_site, None)[0] > ctx.end:
+            continue
+        hits = evaluator.time(a, begin, begin+need)
+        if isinstance(hits, Hit):
+            continue
+        tag = ctx.day_shape.period_tags.get("afternoon")
+        if tag and tag not in (a.primary_tag, a.secondary_tag):
+            continue
+        factors = base_score(a, ctx)
+        notices = [*ev.notices, *hits]
+        mult = penalty(a, ctx, notices, rain_mode=mode == "rain", access=ev.access)
+        it = Item(2, 1, a, notices, list(ev.access), factors, begin=begin, end=begin+need,
+                  travel=travel, travel_est=estimated, multiplier=mult, score=weighted(factors, 0)*mult)
+        candidate = replace(plan, items=rows+[it])
+        candidate.total = _finalize(candidate.items, ctx, plan.mode)
+        out.append((candidate, extra, travel))
+    return out
+
+
+def fill_afternoon(plan, ctx, evaluator, verify_fn, cap, excluded):
+    """長い日の空きを、元の体験を保ったまま午後の近隣地域で補う。"""
+    best = plan
+    def visit(current):
+        nonlocal best
+        if len([it for it in current.items if it.act]) >= cap:
+            return
+        for candidate, _, _ in extensions(current, ctx, evaluator, excluded=excluded):
+            if verify_fn(candidate, ctx):
+                continue
+            if preference_key(candidate, ctx) <= preference_key(plan, ctx) and spare_minutes(candidate, ctx) < spare_minutes(best, ctx):
+                best = candidate
+            visit(candidate)
+    visit(plan)
+    return best
+
+
 def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[str], verify_fn) -> AssembleResult:
     from dataclasses import replace
     from app.usecases.planning.gates import blueline_closed
@@ -404,6 +499,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                     total = _finalize(items, ctx, mode)
                     occupied = sum(required_minutes(it.act) for it in acts)
                     key = (diff, occupied < minimum, -pref_coverage(items, ctx), -pref_match(items, ctx) - value_cover(items, ctx),
+                           *( (spare_minutes(Assembled(area, mode, items, total, 0), ctx) >= 90,) if ctx.end-ctx.start >= 360 else () ),
                            -rain_fullness(items, mode), -total, tuple((it.act.id, it.begin) for it in acts), area)
                     ranked.append((key, Assembled(area, mode, list(items), total, 0)))
             if not ate and lunch_required:
@@ -472,12 +568,15 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     lunch_wish = bool(d.lunch_spot or d.lunch_near or d.lunch_position)
     for key, candidate in rerank:
         candidate.items = _finish(candidate.items, ctx)
+        if ctx.end-ctx.start >= 360:
+            key = (*key[:4], spare_minutes(candidate, ctx) >= 90, *key[5:])
         bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot for it in candidate.items) else 0.0
         candidate.total += bonus
         # 本人がお昼の場所・位置・近くを言ったら、お昼の場所が入る組を先に（行程の途中のお昼の組に「見つかりません」と
         # 答えていた。計画33 の対話の台本 L2-JA-DAY-003）。件数の指定・埋まった時間の段は先のまま
         miss = int(lunch_wish and not bonus)
-        head.append(((*key[:2], miss, *key[2:5], -round(-key[5] + bonus, 9), *key[6:]), candidate))
+        score_index = 6 if ctx.end-ctx.start >= 360 else 5
+        head.append(((*key[:2], miss, *key[2:score_index], -round(-key[score_index] + bonus, 9), *key[score_index+1:]), candidate))
     head.sort(key=lambda x: x[0])
     ranked = head + sorted(rest, key=lambda x: x[0])
     chosen, chosen_key = None, None
@@ -493,6 +592,19 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                     it.narrative = float(any(set(it.act.narrative_ids) & set(other.narrative_ids) for other in acts if other.id != it.act.id))
                     it.score = weighted(it.factors, it.narrative) * it.multiplier
             break
+    if chosen and ctx.end-ctx.start >= 360 and spare_minutes(chosen, ctx) >= 90:
+        chosen = fill_afternoon(chosen, ctx, evaluator, verify_fn, cap, excluded_areas)
+    if chosen and ctx.day_shape.addon and ctx.day_shape.addon not in {it.act.id for it in chosen.items if it.act}:
+        for candidate, _, _ in extensions(chosen, ctx, evaluator, offer=True, only=ctx.day_shape.addon):
+            if not verify_fn(candidate, ctx):
+                chosen = candidate
+                break
+    if chosen:
+        orders = {}
+        for it in chosen.items:
+            orders[it.start] = orders.get(it.start, 0) + 1
+            it.order = orders[it.start]
+        chosen.free_slots = sum(it.is_free for it in chosen.items)
     mode = chosen.mode if chosen else _mode_for(ctx, search_areas[0]) if search_areas else "fair"
     return AssembleResult(chosen, evaluator.all(mode), any(a != chosen.area for a in usable_areas) if chosen else bool(usable_areas), dropped, rain_by_area, blueline_closed(ctx),
                           count_unavailable=bool(chosen_key and chosen_key[0]), search_areas=search_areas)

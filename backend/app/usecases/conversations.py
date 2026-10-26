@@ -435,6 +435,12 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
             "lunch_spot_id": lunch.spot_id if lunch else None, "packed": bool(lunch and lunch.packed)}
         try:
             await repos.add_event(user_id, conversation_id, "activity_count", event)
+            if payload.addon_offer:
+                await repos.add_event(user_id, conversation_id, "addon_offered", {
+                    "activity_id": payload.addon_offer.activity_id, "spare_minutes": payload.addon_offer.spare_minutes})
+            if (st.day.addon and st.day.addon in {x.activity_id for x in activities}
+                    and (not previous or st.day.addon not in {x.get("activity_id") for x in previous.payload.get("slots", [])})):
+                await repos.add_event(user_id, conversation_id, "addon_added", {"activity_id": st.day.addon})
         except Exception as e:
             logger.warning("activity count event write failed: %s", e)
     return snap
