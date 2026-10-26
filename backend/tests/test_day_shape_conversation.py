@@ -237,7 +237,7 @@ def test_result_notes_titles_and_lunch(lang, mode, scope):
             after.slots = [s for s in after.slots if s.activity_id != activity.activity_id]
         targets = {p: sum(s.slot == p and bool(s.activity_id) for s in after.slots) for p in ('morning', 'afternoon')}
         note = outcome_notes(before, after, [('count_'+period, '+1' if mode == 'add' else '-1')], targets, D, lang)
-        assert (activity.title if lang == 'ja' else (activity.experience or activity.activity_id).split('. ')[0].rstrip('.')) in note
+        assert activity.title in note
         verb = ('足しました' if mode == 'add' else 'ゆとり') if lang == 'ja' else ('added' if mode == 'add' else 'breathing room')
         assert verb in note
     else:

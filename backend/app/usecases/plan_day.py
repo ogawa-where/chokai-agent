@@ -805,6 +805,8 @@ def _mask_value_names(text, data=None):
     text = mask_place_names(unicodedata.normalize("NFKC", text or "").lower())
     data = data or get_planning_data()
     names = {a.title for a in data.activities.values()} | {s.name for s in data.sites.values()}
+    names.update(a.name("en") for a in data.activities.values())
+    names.update(s.display_name("en") for s in data.sites.values())
     names.update(alias for a in data.activities.values() for alias in (a.raw.get("aliases") or []))
     for name in sorted(names, key=lambda n: (-len(n), n)):
         term = unicodedata.normalize("NFKC", name).lower()
@@ -973,7 +975,7 @@ def _day_shape_actions(text: str, data=None, state=None, current_slots=None) -> 
                     text = text.replace(alias, name)
             for a in data.activities.values():
                 ja, en = _mention_terms(a, data)
-                en |= {a.raw.get("title_en", ""), a.raw.get("name_en", "")} - {""}
+                en.add(a.name("en"))
                 for term in ja | en:
                     if len(term) >= 2 and term.lower() in text:
                         matches.append((len(term), a.id))
@@ -984,7 +986,7 @@ def _day_shape_actions(text: str, data=None, state=None, current_slots=None) -> 
             if matches:
                 return [("lunch_near", max(matches)[1])]
             for sid, site in data.sites.items():
-                if site.name.lower() in text or any(alias.lower() in text for alias in _place_aliases().get(site.name, [])):
+                if site.name.lower() in text or site.display_name("en").lower() in text or any(alias.lower() in text for alias in _place_aliases().get(site.name, [])):
                     return [("lunch_near", sid)]
         kinds = {"farm": r"牧場|farm", "michinoeki": r"道の駅|roadside station", "visitor_center": r"ビジターセンター|visitor cent(?:er|re)", "lodge": r"山荘|小屋|lodge|hut", "onsen": r"温泉|onsen|hot spring", "food_experience": r"そば|soba"}
         spots = [x for x in data.lunch_spots.values() if any(n.lower() in text for n in x.name.values()) or re.search(kinds.get(x.kind, r"(?!)"), text)]
@@ -1471,7 +1473,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     for slot in shown.slots if shown else ():
         activity = data.activities.get(slot.activity_id)
         if activity is not None:
-            shown_names.extend([slot.title, activity.title, *(activity.raw.get("aliases") or [])])
+            shown_names.extend([slot.title, activity.title, activity.name("en"), *(activity.raw.get("aliases") or [])])
             shown_names.extend(data.sites[sid].name for sid in activity.site_ids if sid in data.sites)
     if shown is not None and shown.status == "need_experience" and shown.question:
         for option in shown.question.options:
@@ -1934,7 +1936,7 @@ def plan_block_text(p: PlanPayload, state: PlanState, data, lang: str = "ja") ->
         lines.append("- 前提: " + "・".join(pre))
     if p.slots:
         lines.append("- " + _grouped_slots(p))
-    dismissed = [data.activities[d.id].title for d in state.dismissed if d.id in data.activities]
+    dismissed = [data.activities[d.id].name(lang) for d in state.dismissed if d.id in data.activities]
     if dismissed:
         lines.append("- 外した体験: " + "、".join(dismissed[-4:]))
     lines.append("「午後のやつ」等はこの枠を指す。プランを直す依頼は plan_day を変えたい点だけの引数で呼ぶ。")
@@ -2081,6 +2083,7 @@ def _mention_terms(act, data) -> tuple[set[str], set[str]]:
         return {c.strip() for c in cands if len(c.strip()) >= 3 and c.strip() not in _MENTION_GENERIC}
 
     title_terms = parts(act.title)
+    title_terms.add(unicodedata.normalize("NFKC", act.name("en")))
     for alias in act.raw.get("aliases") or []:
         title_terms |= parts(alias)
     site = data.sites.get(act.first_site) if act.site_ids else None
@@ -2090,6 +2093,7 @@ def _mention_terms(act, data) -> tuple[set[str], set[str]]:
         if len(whole) >= 2 and whole not in _MENTION_GENERIC:
             site_terms.add(whole)
     if site is not None:
+        site_terms.add(unicodedata.normalize("NFKC", site.display_name("en")))
         for alias in _place_aliases().get(site.name, []):
             term = unicodedata.normalize("NFKC", alias).strip()
             if len(term) >= 2 and term not in _MENTION_GENERIC:

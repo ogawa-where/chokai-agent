@@ -26,7 +26,7 @@ def apply_restore(state: PlanState, action: PlanAction, *, today: Date, data, cu
     st = state.model_copy(deep=True)
     st.dismissed = [d for d in st.dismissed if d.id != aid]
     act = data.activities.get(aid)
-    title = act.title if act is not None else aid
+    title = act.name(lang) if act is not None else aid
     seq = (st.history[-1].seq + 1) if st.history else 1
     st.history = [*st.history, HistoryEntry(seq=seq, kind="restore", target=aid)][-HISTORY_MAX:]
     return ActionResult(state=st, change_note=t("change.restored", lang, title=title))
@@ -39,7 +39,7 @@ def dismissed_items(state: PlanState, data, lang: str = "ja") -> list[DismissedI
         act = data.activities.get(d.id)
         if act is None:
             continue
-        out.append(DismissedItem(activity_id=d.id, title=act.title, reason=d.reason,
+        out.append(DismissedItem(activity_id=d.id, title=act.name(lang), reason=d.reason,
                                  reason_label=t(f"dismiss.{d.reason}", lang) if d.reason in REASON_KEYS else ""))
     return out
 

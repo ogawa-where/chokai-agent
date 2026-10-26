@@ -177,7 +177,7 @@ def test_focus_duration_once_and_experience_answers(lang):
         assert all(not JA.search(o.answer) for o in q.options)
     aid = next(a.id for a in D.activities.values() if a.title == '元滝伏流水 散策')
     p = call(st, PlanAction(kind='set_condition', key='focus', value=aid), lang)
-    assert ('元滝伏流水' if lang == 'ja' else 'Good choice.') in p.notes[0]
+    assert ('元滝伏流水' if lang == 'ja' else D.activities[aid].title_en + ' it is.') in p.notes[0]
     p = call(p.plan_state, PlanAction(kind='set_condition', key='visit_date', value=DAY.isoformat()), lang)
     assert ('予報' if lang == 'ja' else 'forecast') in p.notes[0]
     assert 'focus_duration' not in p.plan_state.asked
@@ -298,7 +298,7 @@ def test_entire_chosen_experience_intake_language_and_punctuation(lang):
             assert not JA.search(text)
         p = call(p.plan_state, action, lang)
     if lang == 'en':
-        assert 'It takes about ' in p.question.text
+        assert D.activities[aid].title_en + ' takes about ' in p.question.text
         assert 'This experience' not in p.question.text
     while p.status != 'ok':
         text = pending_question_text(p, lang)

@@ -270,7 +270,7 @@ def test_waiting_before_first_activity_starts_after_origin_travel():
     assert wait.end-wait.begin==90
 
 
-@pytest.mark.parametrize('lang,want', [('ja', '道の駅おおうちから'), ('en', 'Michi-no-Eki Ouchi')])
+@pytest.mark.parametrize('lang,want', [('ja', '道の駅おおうちから'), ('en', 'Roadside Station Ouchi Poporokko')])
 def test_origin_answer_is_acknowledged(lang, want):
     # 実機：出発地を答えたあとの返答が「では、そのまま進めます。」だった
     p = call(initial(), chip('stay:180'), lang=lang)
