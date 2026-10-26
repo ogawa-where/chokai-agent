@@ -92,3 +92,15 @@ def test_true_origin_travel_counts_even_without_payload_rows():
     person['origin'] = f'here:{site.lat + .2:.2f},{site.lon:.2f}'
     probe = SimpleNamespace(plan_state=state, slots=slots, status='ok', departure=None, return_leg=None)
     assert 'departure' in si.fit(probe, person)['travel_outside']
+
+
+def test_first_long_window_spare_metric():
+    person = si.personas(1)[0]
+    person.update(start_time=540, end_time=None)
+    row = si.job((person, 'B-any-1'))
+    metric = si.summarize([row])['spare_at_return']
+    spare = row['first']['spare_minutes']
+    assert metric == dict(n=1, min=spare, p25=spare, median=spare, p75=spare, max=spare,
+                          share_ge90=int(spare >= 90), offers=int(row['first']['addon_offered']))
+    person['end_time'] = 900
+    assert si.job((person, 'B-any-1'))['first']['spare_minutes'] is None

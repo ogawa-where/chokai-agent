@@ -100,6 +100,7 @@ class HistoryEntry(BaseModel):
 
 
 class DayShape(BaseModel):
+    addon: str | None = None
     pace: Literal["slow", "normal", "full"] | None = None
     counts: dict[Literal["morning", "afternoon"], Annotated[int, Field(ge=0, le=4, strict=True)]] = Field(default_factory=dict)
     period_tags: dict[Literal["morning", "afternoon"], InterestTag] = Field(default_factory=dict)
@@ -439,7 +440,15 @@ class ReturnLeg(BaseModel):
     travel_estimated: bool = False
 
 
+class AddonOffer(BaseModel):
+    activity_id: str
+    sentence: str
+    action: PlanAction
+    spare_minutes: int
+
+
 class PlanPayload(BaseModel):
+    addon_offer: AddonOffer | None = None
     departure: Departure | None = None
     return_leg: ReturnLeg | None = None
     travel_note: str | None = None

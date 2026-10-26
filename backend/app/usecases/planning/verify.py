@@ -186,7 +186,7 @@ def verify_plan(plan, ctx) -> list[str]:
     rows = sorted(plan.items, key=lambda it: (it.begin if it.begin is not None else -1, it.start))
     previous_end, located = ctx.start, None
     activities = [it for it in rows if it.act]
-    if not 1 <= len(activities) <= 4:
+    if not 1 <= len(activities) <= 4 + int(bool(ctx.day_shape.addon and any(it.act.id == ctx.day_shape.addon for it in activities))):
         v.append("activity count must be 1..4")
     packed_owner = any(it.act.band in (3, 4) and it.begin is not None and it.end is not None and it.begin <= 720 and it.end >= 780 for it in activities)
     lunch_rows = [it for it in rows if getattr(it, "kind", None) == "lunch"]
@@ -282,7 +282,8 @@ def verify_plan(plan, ctx) -> list[str]:
                 v.append(f"{tag}: 警報の中の屋外の山歩き・水上")
             if a.difficulty >= 4 and any(x.kind in _WARN_TYPES for x in mine):
                 v.append(f"{tag}: 注意報の中の高山帯")
-        if plan.mode == "rain" and not (a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1 and a.band <= 2)):
+        from app.usecases.planning.assemble import _mode_for
+        if (plan.mode if getattr(plan, "area", None) not in ctx.data.areas or ctx.data.site_of(a).area == plan.area else _mode_for(ctx, ctx.data.site_of(a).area)) == "rain" and not (a.weather <= 1 or (a.weather == 2 and a.difficulty <= 1 and a.band <= 2)):
             v.append(f"{tag}: 雨の日版に天気の影響の大きい体験")
         island = any(s.zone == "island" or s.area == "tobishima" for s in sites)
         if island and not any(
