@@ -23,7 +23,7 @@ def test_short_answer_keeps_change_and_hint(lang, weather):
     p = plan(state(DAY), NOW, weather(DAY), lang=lang)
     text = plan_answer_text(p, lang=lang)
     assert str(sum(bool(s.activity_id) for s in p.slots)) in text
-    assert all((s.title in text if lang == "ja" else (s.experience or s.activity_id) in text) for s in p.slots if s.activity_id)
+    assert all(s.title in text for s in p.slots if s.activity_id)  # 計画37：英語も英名で言う
     assert t('answer.plan_closing', lang) not in text
     assert '雨の日版' not in p.model_dump_json()
     assert '晴れの日版' not in p.model_dump_json()
