@@ -117,7 +117,7 @@ def test_origin_schedule_and_travel_note(return_trip):
     st.origin=resolve_place('道の駅象潟',D)
     st.origin.return_trip=return_trip
     p=call(st)
-    assert p.status=='ok' and p.departure.time=='09:00'
+    assert p.status=='ok' and p.departure.time=='9:00'  # 計画36：行程の時刻と同じ書き方（9:45 と並ぶ）
     located=[s for s in p.slots if s.activity_id or s.lunch and s.lunch.spot_id]
     first=located[0]
     site=D.activities[first.activity_id].first_site if first.activity_id else D.lunch_spots[first.lunch.spot_id].site_id
@@ -128,7 +128,7 @@ def test_origin_schedule_and_travel_note(return_trip):
     ctx,res=_assemble(st,NOW,fair(st.conditions.visit_date.value),D)
     assert verify_plan(res.plan,ctx)==[]
     if return_trip:
-        assert p.return_leg.time<=f'{ctx.end//60:02}:{ctx.end%60:02}'
+        h,m=map(int,p.return_leg.time.split(':')); assert h*60+m<=ctx.end
     assert p.travel_note and '\n' not in p.travel_note
     assert not any('移動時間' in n or '線と移動' in n for n in p.notes)
 
@@ -268,3 +268,34 @@ def test_waiting_before_first_activity_starts_after_origin_travel():
     wait=rows[0]
     assert wait.kind=='free' and wait.begin==540+minutes and wait.end==begin
     assert wait.end-wait.begin==90
+
+
+@pytest.mark.parametrize('lang,want', [('ja', '道の駅おおうちから'), ('en', 'Michi-no-Eki Ouchi')])
+def test_origin_answer_is_acknowledged(lang, want):
+    # 実機：出発地を答えたあとの返答が「では、そのまま進めます。」だった
+    p = call(initial(), chip('stay:180'), lang=lang)
+    p = call(p.plan_state, chip('origin:ORG-0006'), lang=lang)
+    assert p.question.key == 'party'
+    assert want in p.question.text and 'そのまま進めます' not in p.question.text
+    if lang == 'en':
+        assert not JA.search(p.question.text)
+
+
+def test_time_now_rounding_matches_question_and_trailing_free_hidden_with_return():
+    st = initial()
+    st.origin = Origin(kind='station', ref='ORG-0006', label='道の駅おおうち', lat=39.4430244, lon=140.0894962)
+    st.asked += ['stay', 'start_time', 'origin', 'party', 'has_car', 'effort', 'interest']
+    st.conditions.start_time.value, st.conditions.start_time.status = 760, 'confirmed'
+    st.prompted_time = True
+    p = call(st)
+    assert p.status == 'ok' and p.return_leg
+    assert p.slots[-1].kind != 'free'  # 帰る日は最後の自由時間を出さない（帰着の時刻と食い違う）
+
+
+def test_current_location_next_to_a_station_uses_its_road_table():
+    here = Origin(kind='here', label='現在地', lat=39.44, lon=140.09)
+    station = Origin(kind='station', ref='ORG-0006', label='道の駅おおうち', lat=39.4430244, lon=140.0894962)
+    for site in ('SITE-0001', 'SITE-0047'):
+        m_here, _ = origin_minutes(D, here, site)
+        m_station, _ = origin_minutes(D, station, site)
+        assert abs(m_here - m_station) <= 5

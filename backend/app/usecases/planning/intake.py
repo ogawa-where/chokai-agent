@@ -72,6 +72,9 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         values.append(t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang)).removesuffix("です"))
     if c.has_car != old.has_car:
         values.append(("by car" if c.has_car.value else "without a car") if lang == "en" else ("車で" if c.has_car.value else "車なし"))
+    if st.origin != before.origin and st.origin is not None and st.origin.status == "confirmed":
+        # 計画36：出発地の答えにも受け答えを返す（「では、そのまま進めます」にならないように）
+        values.append(f"from {st.origin.label}" if lang == "en" else f"{st.origin.label}から")
     if c.effort != old.effort and c.effort.status == "confirmed":
         values.append(t(f"effort.{c.effort.value}", lang))
     for tag, interest in st.interests.items():
