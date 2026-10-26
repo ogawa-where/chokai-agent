@@ -118,6 +118,7 @@
   .plan-map.leaflet-container {
     background: var(--primary-disabled);
   }
+  /* ベクトル地図も tilePane 内なので、canvas を含めて同じ明るさにする。 */
   .plan-map .leaflet-tile-pane {
     filter: brightness(0.78) contrast(1.05);
   }
