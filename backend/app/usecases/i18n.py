@@ -34,6 +34,15 @@ def _rule(id_: str, what: tuple[str, str], do: tuple[str, str], why: tuple[str, 
 
 
 _RULES: dict[str, dict[str, str]] = {
+    "voi.party": {"ja": "誰と行きますか？", "en": "Who's going?"},
+    "voi.adults": {"ja": "大人だけ", "en": "Adults only"},
+    "voi.children": {"ja": "子どもも一緒", "en": "With children"},
+    "voi.older": {"ja": "75歳以上の方も一緒", "en": "With someone 75+"},
+    "voi.wheelchair": {"ja": "車いすの方も一緒", "en": "With a wheelchair user"},
+    "voi.answer_adults": {"ja": "大人だけで行きます", "en": "Just adults"},
+    "voi.answer_children": {"ja": "子どもも一緒に行きます", "en": "Children are coming too"},
+    "voi.answer_older": {"ja": "75歳以上の家族も一緒です", "en": "Someone aged 75 or over is coming"},
+    "voi.answer_wheelchair": {"ja": "車いすを使う人も一緒です", "en": "Someone uses a wheelchair"},
     "auth.name_taken": {"ja": "その名前はもう使われています。ほかの名前にしてください",
                         "en": "That name is already in use. Please choose another."},
     "auth.name_not_found": {"ja": "その名前は見つかりませんでした",
