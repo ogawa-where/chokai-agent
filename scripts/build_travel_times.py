@@ -30,6 +30,10 @@ def main() -> None:
     data = Path(args.data)
     sites = json.loads((data / "site_geo.json").read_text())["sites"]
     pts = [(s["id"], s["point"]["lat"], s["point"]["lon"]) for s in sites]
+    by_id = {sid: {"lat": lat, "lon": lon} for sid, lat, lon in pts}
+    for origin in json.loads((data / "route_origins.json").read_text())["origins"]:
+        point = by_id[origin["site_id"]] if origin.get("site_id") else origin["point"]
+        pts.append((origin["id"], point["lat"], point["lon"]))
     coords = ";".join(f"{lon},{lat}" for _, lat, lon in pts)
     url = f"{args.osrm}/table/v1/driving/{coords}?annotations=duration,distance"
     with urllib.request.urlopen(url, timeout=60) as r:

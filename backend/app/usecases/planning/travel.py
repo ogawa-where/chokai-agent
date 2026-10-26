@@ -20,3 +20,18 @@ def travel_minutes(data: PlanningData, site_a: str, site_b: str) -> tuple[int, b
         if key in data.travel:
             return data.travel[key], False
     return ceil(km * 2.5 + 5), True
+
+
+def origin_minutes(data, origin, site_id) -> tuple[int, bool]:
+    """Offline origin leg, using the same fallback as site-to-site travel."""
+    if origin.ref in data.sites:
+        return travel_minutes(data, origin.ref, site_id)
+    b = data.sites[site_id]
+    lat, lon = radians(b.lat-origin.lat), radians(b.lon-origin.lon)
+    km = 6371 * 2 * asin(min(1, sqrt(sin(lat/2)**2 + cos(radians(origin.lat))*cos(radians(b.lat))*sin(lon/2)**2)))
+    if km < .1:
+        return 0, False
+    for key in ((origin.ref, site_id), (site_id, origin.ref)):
+        if key in data.travel:
+            return data.travel[key], False
+    return ceil(km*2.5+5), True

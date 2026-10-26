@@ -820,7 +820,7 @@ def test_round2_day_trip_hint(data, text, lang, hint, offset):
     turn = PlanTurn(plan_state=state(None), user_text=text, now=NOW, weather=fair(TODAY), lang=lang)
     payload = asyncio.run(run_plan_day(args(), turn))
     if hint:
-        assert hint in payload.notes[1:]
+        assert hint in payload.notes  # Travel guidance no longer occupies the first note.
         assert payload.notes.count(hint) == 1
         if offset is None:
             assert payload.status == 'need_date'

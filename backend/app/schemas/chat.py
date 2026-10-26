@@ -28,6 +28,11 @@ class ChatMessage(BaseModel):
     content: str
 
 
+class LatLon(BaseModel):
+    lat: float
+    lon: float
+
+
 class ChatRequest(BaseModel):
     """POST /chat のリクエスト（設計書 2026-10-17 §4.3）。ログイン必須。
 
@@ -38,6 +43,7 @@ class ChatRequest(BaseModel):
     conversation_id: int | None = Field(default=None, ge=1, le=2**63-1)
     message: str = Field(min_length=1)
     ask_only: bool = False
+    here: LatLon | None = None
     client_turn_id: str | None = Field(
         default=None, max_length=64,
         pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",

@@ -172,7 +172,7 @@ async def _snapshot_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
 
 
 async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None, text: str,
-                       now: datetime, client_turn_id: str | None = None) -> TurnPrep:
+                       now: datetime, client_turn_id: str | None = None, here=None) -> TurnPrep:
     """会話を用意して user message を保存し、usecase へ渡す履歴と状態を作る。
 
     conversation_id が無ければ会話を作る（title=text の先頭30字。発話そのものなので利用者の言語に訳さない）。
@@ -213,6 +213,12 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
             plan_payload.snapshot_id = snap.id
         except ValidationError as e:  # スキーマが変わった古い snapshot でターンを落とさず、プランの要約なしで進める
             logger.warning("snapshot %s の payload を読めないためプランの要約を付けない: %s", snap.id, e)
+    from app.usecases.planning.origin import device_origin
+    if snap is None and here is not None and get_settings().intake_questions:
+        plan_state = plan_state or PlanState()
+        plan_state.intake = True
+    if plan_state:
+        device_origin(plan_state,here,norm_lang(user.lang))
     return TurnPrep(conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
                     plan_payload=plan_payload, lang=norm_lang(user.lang), question_message=question_message)
 
@@ -337,7 +343,24 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
                     await repos.add_event(user_id, conversation_id, "question_skipped", {"key": skipped_key, "reason": reason})
             elif marker == "premise_shown":
                 await repos.add_event(user_id, conversation_id, "premise_shown", {
-                    "keys": [k for k in ("party_count", "has_car", "effort") if "premise:" + k in payload.plan_state.asked]})
+                    "keys": [k for k in ("party_count", "has_car", "effort", "origin") if "premise:" + k in payload.plan_state.asked]})
+        origin = payload.plan_state.origin
+        old_origin = (previous.payload.get('plan_state') or {}).get('origin') if previous else None
+        if origin and origin.model_dump(mode='json') != old_origin:
+            await repos.add_event(user_id,conversation_id,'origin_set',{
+                'kind':origin.kind,'ref':origin.ref,'lat':round(origin.lat,2),'lon':round(origin.lon,2),
+                'via':'device' if origin.status=='device' else 'text' if trigger=='chat' or action and action.key=='origin' and not str(action.value).startswith(('here:', 'ORG-', 'SITE-')) else 'tap'})
+        for h in payload.plan_state.history:
+            if h.seq > previous_seq and h.kind == 'stay':
+                await repos.add_event(user_id,conversation_id,'stay_length_set',{
+                    'choice':h.target,'start':payload.plan_state.conditions.start_time.value,
+                    'end':payload.plan_state.conditions.end_time.value,'capped':h.reason=='capped'})
+        for marker in set(payload.plan_state.asked)-old_asked:
+            if marker.startswith('start_past:'):
+                stated = int(marker.split(':')[1])
+                # Capture the engine's answer-time clock, without consulting a clock here.
+                now_value = next((int(h.change) for h in reversed(payload.plan_state.history) if h.kind=='start_past' and h.target==str(stated)), stated)
+                await repos.add_event(user_id,conversation_id,'start_time_past_asked',{'stated':stated,'now':now_value})
         # Each earlier snapshot is durable evidence that its question was logged.
         rows = await repos.list_snapshots(conversation_id)
         logged = {question_key(r.payload) for r in rows if r.id != snap.id}
@@ -520,7 +543,7 @@ def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
 
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
-                            lang: str = "ja", answer: str | None = None) -> PlanActionResult:
+                            lang: str = "ja", answer: str | None = None, here=None) -> PlanActionResult:
     """/plan：合成した最新状態に操作を適用して組み直し、snapshot（trigger="plan"）と plan_note を書く。
 
     他人の会話なら ConversationNotFound。操作が不正なら ActionError（何も保存しない）。
@@ -531,6 +554,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     conv = await get_own_conversation(repos, user, conversation_id)
     previous_payload = await _snapshot_payload(repos, conv.id)
     premise = ""
+    text_shortcut = False
     if action is not None and action.kind == UNDO_TRIGGER:
         payload, snap = await _undo(repos, user, conv.id, action, now, settings, lang)
     else:
@@ -545,6 +569,12 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             state.intake = True
             if (settings or get_settings()).intake_voi and "voi" not in state.asked:
                 state.asked.append("voi")  # Flow marker, like intake_done.
+        from app.usecases.planning.origin import device_origin
+        device_origin(state,here,lang)
+        if action is None and answer and previous_payload:
+            from app.usecases.plan_day import pending_intake_action
+            action = pending_intake_action(previous_payload,answer,lang,now.astimezone(JST).date())
+            text_shortcut = action is not None
         payload = await build_plan(state, action, now=now.astimezone(JST), settings=settings,
                                    lang=lang)
         prev = await repos.latest_snapshot(conv.id)
@@ -559,7 +589,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         from app.crud.activity_store import get_planning_data
         premise = first_premise(payload, previous_payload.plan_state if previous_payload else PlanState(),
                                 get_planning_data(settings), lang)
-        snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="tap" if answer else None)
+        snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="text" if text_shortcut else "tap" if answer else None)
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
     question_message = await persist_pending_question(repos, conv.id, previous_payload, lang) if answer and previous_payload else None

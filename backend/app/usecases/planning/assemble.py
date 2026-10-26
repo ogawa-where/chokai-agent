@@ -219,6 +219,14 @@ def pace_for(ctx):
 
 def _leg(ctx, a, b):
     from app.usecases.planning.travel import round5, travel_minutes
+    if not a and b and ctx.origin:
+        from app.usecases.planning.travel import origin_minutes
+        m, est = origin_minutes(ctx.data, ctx.origin, b)
+        return round5(m), est
+    if a and not b and ctx.origin and ctx.origin.return_trip:
+        from app.usecases.planning.travel import origin_minutes
+        m, est = origin_minutes(ctx.data, ctx.origin, a)
+        return round5(m), est
     if not a or not b:
         return 0, False
     m, est = travel_minutes(ctx.data, a, b)
@@ -247,8 +255,8 @@ def _lunch_choice(items, ctx, position, named=None):
         added = am + mb - ab
         if added > (60 if named else 30):
             continue
-        begin = max(lunch.begin, prev.end + am if prev else ctx.start)
-        if begin > 810 or begin + 60 > ctx.end:
+        begin = max(lunch.begin, prev.end + am if prev else ctx.start + am)
+        if begin > 810 or begin + 60 + _leg(ctx, spot.site_id, None)[0] > ctx.end:
             continue
         ok, checks = spot_open(spot, ctx, begin, begin + 60)
         if not ok:
@@ -264,7 +272,7 @@ def _lunch_choice(items, ctx, position, named=None):
             start = max(it.begin, clock + m + (PACE_TABLE[pace_for(ctx)][1] if suffix else 0))
             need = required_minutes(it.act)
             hits = time_check(it.act, ctx, start, start + need)
-            if start + need > ctx.end or isinstance(hits, Hit):
+            if start + need + _leg(ctx, it.act.first_site, None)[0] > ctx.end or isinstance(hits, Hit):
                 valid = False
                 break
             suffix.append(replace(it, begin=start, end=start+need, travel=m, travel_est=est,
@@ -307,21 +315,28 @@ def _finish(items, ctx):
     for it in items:
         site = _site(it)
         if site:
-            if prev:
+            if prev or ctx.origin:
                 it.travel, it.travel_est = _leg(ctx, prev, site)
             prev = site
     out, clock = [], ctx.start
+    first_located = True
     for it in items:
         if it.packed:
             out.append(it)
             continue
-        gap_end = it.begin - (it.travel or 0)
-        if gap_end - clock >= 60:
-            out.append(Item(start=0 if it.kind == "lunch" else it.start, span=1, kind="free", begin=clock, end=gap_end))
+        gap_start, gap_end = clock, it.begin - (it.travel or 0)
+        if first_located and _site(it) and ctx.origin:
+            # Waiting at the first place starts after arrival from the origin.
+            gap_start, gap_end = clock + (it.travel or 0), it.begin
+        if _site(it):
+            first_located = False
+        if gap_end - gap_start >= 60:
+            out.append(Item(start=0 if it.kind == "lunch" else it.start, span=1, kind="free", begin=gap_start, end=gap_end))
         out.append(it)
         clock = it.end
-    if ctx.end - clock >= 90:
-        out.append(Item(start=0 if clock < 720 else 2, span=1, kind="free", begin=clock, end=ctx.end))
+    free_end = ctx.end - _leg(ctx, prev, None)[0]
+    if free_end - clock >= 90:
+        out.append(Item(start=0 if clock < 720 else 2, span=1, kind="free", begin=clock, end=free_end))
     orders = {}
     for it in out:
         orders[it.start] = orders.get(it.start, 0) + 1
@@ -408,7 +423,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                 opens = opens_by_id[a.id]
                 starts = sorted({begin, *(o for o in opens if o is not None and begin <= o <= begin+60)})
                 for start in starts:
-                    if start+need > ctx.end:
+                    if start+need + leg(a.first_site, None)[0] > ctx.end:
                         continue
                     h = evaluator.time(a, start, start+need)
                     if not isinstance(h, Hit):

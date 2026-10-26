@@ -1266,9 +1266,11 @@ async def stream_chat_turn(
         turn.user_text = turn.user_text or _last_user_text(messages)
     # prepare_turn has already saved the user bubble; emit the next question through
     # the normal plan/answer events so the router persists it after that bubble.
+    turn.user_text = turn.user_text or _last_user_text(messages)
     shown = turn.plan_payload
+    intake_payload = await plan_day_module.answer_pending_intake(turn, settings)
     pending_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
-    payload = await plan_day_module.answer_pending_values(turn, settings) if pending_values else None
+    payload = intake_payload or (await plan_day_module.answer_pending_values(turn, settings) if pending_values else None)
     if payload is None and pending_values and plan_day_module.pending_values_answer_guard(turn):
         from app.usecases.value_answer import classify_values_answer
 

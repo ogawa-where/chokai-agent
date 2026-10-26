@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 from app.crud.activity_store import Activity, PlanningData, Rule
 from app.crud.jma_client import forecast_for, is_rainy
-from app.schemas.plan import DayShape, Interest, PlanState
+from app.schemas.plan import DayShape, Interest, PlanState, Origin
 from app.schemas.weather import DayForecast, WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning.dates import JST, SunTimes, is_holiday, sun_times
@@ -89,6 +89,7 @@ class PlanContext:
     weather_mode: str
     sun: SunTimes
     holiday: bool
+    origin: Origin | None = None
     day_shape: DayShape = field(default_factory=DayShape)
     values: dict[str, Interest] = field(default_factory=dict)
     chosen_values: list[str] = field(default_factory=list)
@@ -117,6 +118,7 @@ class PlanContext:
         day = c.visit_date.value
         assert day is not None
         return cls(
+            origin=state.origin.model_copy(deep=True) if state.origin else None,
             day_shape=state.day.model_copy(deep=True), data=data, day=day, now=now.astimezone(JST), party=c.party_size.value,
             youngest=c.youngest.value, has_75plus=c.has_75plus.value, has_car=c.has_car.value,
             pets=c.pets.value, wheelchair=c.wheelchair.value, effort=c.effort.value,
@@ -142,6 +144,7 @@ class PlanContext:
     def start(self) -> int:
         """組み始める時刻＝9:00・出発時刻・今（今日の計画）の遅い方（設計書 2026-10-17 §5.2）。"""
         start = DAY_START if self.start_time is None else self.start_time
+        # Less than 30 minutes in the past is accepted as rounding; older stated times are queried by engine.
         return max(DAY_START, start, 0 if self.earliest is None else self.earliest)
 
     @property

@@ -52,7 +52,7 @@ from app.usecases.planning.gates import rain_ok
 from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, parse_hm, period_chip_candidates
 from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, area_name, day_end_of, tag_label
 from app.usecases.planning.scoring import interest_fit, season_fit
-from app.usecases.planning.templates import NOTE_MAP, NOTE_NO_TRAVEL, NOTE_WINTER_ROAD, T, TOZAN_NOTE  # noqa: F401
+from app.usecases.planning.templates import NOTE_WINTER_ROAD, T, TOZAN_NOTE  # noqa: F401
 
 LEVEL_ORDER = {"stop": 0, "caution": 1, "check": 2}
 
@@ -783,11 +783,7 @@ def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> 
 
 
 def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
-    out = [t("note.travel", lang), t("note.map", lang)]
-    if not ctx.has_car:
-        out.append(t("note.travel_no_car", lang))
-    if ctx.start_time is not None and ctx.earliest is not None and ctx.earliest > ctx.start_time:
-        out.append(t("note.start_now", lang))  # 今日で、出発時刻が今より前（§5.2）
+    out = []
     if res.plan:
         out.extend(t(k, lang) for it in res.plan.items for k in it.lunch_checks if k in ("lunch.named_unavailable", "lunch.none_near"))
     if res.count_unavailable:
@@ -797,22 +793,13 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
         out.append(t("note.pin_dropped", lang, title=a.title if a else aid))
-    # 好みが2つ以上あるのに、この日の地域では全部を入れられないとき（「〜も入れて」で前の好みが消えたように見えないように）
-    liked, missing = uncombined_liked(res, ctx)
-    if missing:
-        focus = t("sep.or", lang).join(
-            t("note.focus_chip", lang, chip=t("chip.focus", lang, tag=tag_label(ctx.data, x, lang)))
-            for x in focus_tags(liked, missing))
-        other = t("note.other_area", lang) if res.other_area_ok else ""
-        names = t("sep.list", lang).join(tag_label(ctx.data, x, lang) for x in missing)
-        out.append(t("note.uncombined", lang, missing=names, focus=focus, other=other))
     if res.plan is None:
         if res.search_areas and set(res.search_areas) != set(ctx.data.areas):
             names = t("sep.list", lang).join(area_name(ctx.data, a, lang) for a in res.search_areas)
             out.append(t("note.none_in_areas", lang, names=names))
         else:
             out.append(t("note.none_found", lang))
-    return out
+    return list(dict.fromkeys(out))
 
 
 def area_of(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Area | None:
@@ -828,6 +815,17 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     def tr(key: str, **args) -> str:
         return t("decision." + key, lang, **args)
 
+    # 好みが2つ以上あるのに、この日の地域では全部を入れられないとき（「〜も入れて」で前の好みが消えたように見えないように）
+    liked, missing = uncombined_liked(res, ctx)
+    if missing:
+        focus = t("sep.or", lang).join(
+            t("note.focus_chip", lang, chip=t("chip.focus", lang, tag=tag_label(ctx.data, x, lang)))
+            for x in focus_tags(liked, missing))
+        other = t("note.other_area", lang) if res.other_area_ok else ""
+        names = t("sep.list", lang).join(tag_label(ctx.data, x, lang) for x in missing)
+        uncombined = Decision(key="uncombined", text=t("note.uncombined", lang, missing=names, focus=focus, other=other))
+    else:
+        uncombined = None
     mode = res.plan.mode if res.plan else "fair"
     if weather.available:
         forecast = weather_text(weather.text or "", lang)
@@ -921,6 +919,8 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
         placed = tr("placed", count=len(activities), start=min(slots, key=lambda s: parse_hm(s.start)).start,
                     end=max(slots, key=lambda s: parse_hm(s.end)).end, lunch=tr("lunch", time=lunch.start) if lunch else "")
     out.append(Decision(key="placed", text=placed))
+    if uncombined:
+        out.append(uncombined)
     return out
 
 
@@ -1015,3 +1015,12 @@ def intake_question(state: PlanState, ctx: PlanContext, lang: str = "ja") -> Que
         from app.usecases.planning.intake import values_question
         return values_question(state, ctx.data, lang)
     return question(state, None, ctx, lang)
+
+
+def travel_note(ctx, lang='ja'):
+    text = ('Travel times are estimates from road distances. Check road closures, seasonal closures and bear sightings on the day.' if lang=='en' else
+            '移動時間は道路の距離からの目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください。')
+    if not ctx.has_car:
+        text += (' Without a car, driving times are still used (bus and taxi waits are not included).' if lang=='en' else
+                 '車なしでも車の所要時間で組んでいます（バス・タクシーの待ち時間は含みません）。')
+    return text

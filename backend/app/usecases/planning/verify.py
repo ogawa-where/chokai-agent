@@ -214,6 +214,16 @@ def verify_plan(plan, ctx) -> list[str]:
                 minutes, _ = travel_minutes(ctx.data, prev_site, site)
                 if it.begin < prev.end + round5(minutes):
                     v.append("missing travel time")
+            elif ctx.origin:
+                from app.usecases.planning.travel import origin_minutes
+                minutes, _ = origin_minutes(ctx.data, ctx.origin, site)
+                if it.begin < ctx.start + round5(minutes):
+                    v.append("missing origin travel time")
+            if ctx.origin and ctx.origin.return_trip:
+                from app.usecases.planning.travel import origin_minutes
+                minutes, _ = origin_minutes(ctx.data, ctx.origin, site)
+                if it.end + round5(minutes) > ctx.end:
+                    v.append("return exceeds day")
             located = it, site
         if getattr(it, "kind", None) == "lunch":
             if not 690 <= it.begin <= 810 or it.end - it.begin != 60:
