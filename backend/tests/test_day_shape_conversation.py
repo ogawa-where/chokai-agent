@@ -325,8 +325,12 @@ async def test_live_rain_morning_unavailable_is_one_honest_sentence(lang):
     text = '午前にもう1つ入れたい' if lang == 'ja' else 'add one more in the morning'
     chat = await run_plan_day(PlanDayArgs(), PlanTurn(plan_state=shown.plan_state, plan_payload=shown, user_text=text, now=NOW, weather=rain(day), lang=lang))
     expected = '午前にもう1つ入れようとしましたが、この日の時間と条件に合う体験が見つかりませんでした' if lang == 'ja' else 'I tried to add one more stop in the morning, but nothing else fits the time and conditions that day'
+    # 計画39：会話の「もう1つ」は直しの経路（edits.run_edit）。雨の日は雨を理由に1文で言い、行き止まりの
+    # 「見つかりませんでした」ではなく、組めると確かめた案があればボタンで出す（チップの /plan は今までの1行）
+    chat_expected = '雨の日は屋根のある体験に絞っているので、もう1つは入りません。' if lang == 'ja' else 'Another experience does not fit: on a rainy day the plan keeps to sheltered experiences.'
+    assert direct.change_note == expected
+    assert chat.change_note.startswith(chat_expected)
     for result in (direct, chat):
-        assert result.change_note == expected
         assert result.plan_state.day.counts['morning'] == 2
         later = plan(result.plan_state, NOW, rain(day), PlanAction(kind='set_condition', key='lunch_position', value='morning'), lang=lang)
         assert later.plan_state.day.counts['morning'] == 2

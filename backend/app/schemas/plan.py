@@ -193,7 +193,7 @@ class PlanAction(BaseModel):
     def require_condition_items(self):
         if self.kind == "set_conditions" and self.items is None:
             raise ValueError("set_conditions requires items")
-        if self.kind == "skip_question" and self.key not in {"start_time", "party", "youngest", "has_car", "effort", "interest", "values"}:
+        if self.kind == "skip_question" and self.key not in {"edit", "start_time", "party", "youngest", "has_car", "effort", "interest", "values"}:
             raise ValueError("invalid skip_question key")
         return self
 

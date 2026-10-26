@@ -34,6 +34,15 @@ def _rule(id_: str, what: tuple[str, str], do: tuple[str, str], why: tuple[str, 
 
 
 _RULES: dict[str, dict[str, str]] = {
+    "edit.ask_extend": {"ja": "延ばしますか？", "en": " Shall I extend it?"},
+    "edit.ask_replace": {"ja": "替えますか？", "en": " Shall I switch?"},
+    "edit.ask_choose": {"ja": "どれにしますか？", "en": " Which would you like?"},
+    "edit.rain": {"ja": "雨の日は屋根のある体験に絞っているので、{target}は入りません。", "en": "{target} does not fit: on a rainy day the plan keeps to sheltered experiences."},
+    "edit.travel": {"ja": "移動に{minutes}分かかるため入りません。", "en": "It does not fit because travel takes {minutes} minutes."},
+    "edit.not_found": {"ja": "その体験を見つけられませんでした。", "en": "I could not find that experience."},
+    "edit.time_window": {"ja": "今の時間（{start}〜{end}）では、{target}は入りません。", "en": "{target} does not fit in the current time window ({start}–{end})."},
+    "edit.replace_offer": {"ja": "{old}の代わりに{new}なら入ります。", "en": "{new} fits instead of {old}."},
+    "edit.area_offer": {"ja": "{area}で組み直す", "en": "Replan in {area}"},
     "voi.party": {"ja": "誰と行きますか？", "en": "Who's going?"},
     "voi.children": {"ja": "子どもも一緒", "en": "With children"},
     "voi.older": {"ja": "75歳以上の方も一緒", "en": "With someone 75+"},
