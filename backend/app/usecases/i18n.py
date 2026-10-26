@@ -34,6 +34,15 @@ def _rule(id_: str, what: tuple[str, str], do: tuple[str, str], why: tuple[str, 
 
 
 _RULES: dict[str, dict[str, str]] = {
+    "edit.ask_extend": {"ja": "延ばしますか？", "en": " Shall I extend it?"},
+    "edit.ask_replace": {"ja": "替えますか？", "en": " Shall I switch?"},
+    "edit.ask_choose": {"ja": "どれにしますか？", "en": " Which would you like?"},
+    "edit.rain": {"ja": "雨の日は屋根のある体験に絞っているので、{target}は入りません。", "en": "{target} does not fit: on a rainy day the plan keeps to sheltered experiences."},
+    "edit.travel": {"ja": "移動に{minutes}分かかるため入りません。", "en": "It does not fit because travel takes {minutes} minutes."},
+    "edit.not_found": {"ja": "その体験を見つけられませんでした。", "en": "I could not find that experience."},
+    "edit.time_window": {"ja": "今の時間（{start}〜{end}）では、{target}は入りません。", "en": "{target} does not fit in the current time window ({start}–{end})."},
+    "edit.replace_offer": {"ja": "{old}の代わりに{new}なら入ります。", "en": "{new} fits instead of {old}."},
+    "edit.area_offer": {"ja": "{area}で組み直す", "en": "Replan in {area}"},
     "voi.party": {"ja": "誰と行きますか？", "en": "Who's going?"},
     "voi.children": {"ja": "子どもも一緒", "en": "With children"},
     "voi.older": {"ja": "75歳以上の方も一緒", "en": "With someone 75+"},
@@ -574,6 +583,7 @@ T: dict[str, dict[str, str]] = {
         "change.restored": ("「{title}」を候補に戻しました", 'Put "{title}" back in the candidates'),
         "change.undo": ("1つ前のプランに戻しました", "Went back to the previous plan"),
         # --- 操作のエラー（ActionError。routers が 422 の文にする） ---
+        "err.edit_here": ("この操作はここでは使えません", "This action is not available here"),
         "err.undo_here": ("元に戻すはここでは扱いません", "Undo is not handled here"),
         "err.activity_id": ("activity_id が不正です", "Invalid activity_id"),
         "err.slot_required": ("slot が必要です", "slot is required"),
@@ -946,6 +956,7 @@ T.update({
 
 T.update(_kv({
     "note.travel": ("移動時間は道路の距離からの目安です（渋滞・通行止めは含みません）", "Travel times are estimates based on road distances, excluding traffic and road closures."),
+    "note.evening": ("日の入り（{sunset}）のあとは、屋内の施設だけにしています。帰りは暗い道の運転になるので、時間に余裕を。", "After sunset ({sunset}) the plan keeps to indoor facilities only. The drive back will be in the dark—allow extra time."),
     "note.count_unavailable": ("指定の体験数では組めないため、時間内で最も近い数にしました。", "The requested count does not fit; this plan uses the closest feasible count."),
     "note.pin_dropped": ("「{title}」の固定を外しました。この日の時間と条件では組めませんでした。", "Unpinned {title} because it could not fit this day's time and conditions."),
     "lunch.check_hours": ("営業時間は要確認", "Check opening hours"),

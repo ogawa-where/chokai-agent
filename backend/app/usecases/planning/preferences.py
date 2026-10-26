@@ -453,6 +453,8 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         return res
     if k == "set_condition":
         return _set_condition(st, res, action.key or "", action.value, today, lang)
+    if k == "edit":
+        raise ActionError(t("err.edit_here", lang))
     raise ActionError(t("err.action", lang, kind=k))
 
 

@@ -181,6 +181,17 @@ def check(name, expected, record, *, today=None, prev=None):
         return record.get('status') == expected
     if name == 'event.kind_logged':
         return all(v in record.get('logged_kinds', []) for v in _list(expected))
+    # 計画39：直し（体験の出入り・夕方・種類）
+    if name in ('plan.has_activity', 'plan.lacks_activity'):
+        ids = {s.get('activity_id') for s in slots if s.get('activity_id')}
+        return all((v in ids) == (name == 'plan.has_activity') for v in _list(expected))
+    if name == 'plan.after_sunset_has':
+        return any(s.get('activity_id') == expected and s.get('after_sunset') for s in slots)
+    if name == 'plan.has_tag_any':
+        tags = record.get('activity_tags') or {}
+        return any(set(_list(expected)) & set(tags.get(s.get('activity_id'), [])) for s in slots if s.get('activity_id'))
+    if name == 'plan.activities_min':
+        return sum(bool(s.get('activity_id')) for s in slots) >= expected
     raise ValueError(f'unknown predicate {name}')
 
 

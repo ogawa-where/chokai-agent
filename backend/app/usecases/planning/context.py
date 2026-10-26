@@ -148,12 +148,22 @@ class PlanContext:
         return max(DAY_START, start, 0 if self.earliest is None else self.earliest)
 
     @property
-    def end(self) -> int:
+    def base_end(self) -> int:
         """終わる時刻＝1日の終わり（17:00 と日の入りの早い方）と終了時刻の早い方（§5.2）。
 
         出発より前になるとき（例: 今日 15:00 に終了 12:30）は出発と同じにする（枠はすべて長さ0）。
         """
         end = self.day_end if self.end_time is None else min(self.day_end, self.end_time)
+        return max(self.start, end)
+
+    @property
+    def end(self) -> int:
+        """延長に同意した日は延長後の窓。ただし終了時刻を超えない。"""
+        if self.day_shape.evening_until is None:
+            return self.base_end
+        end = self.day_shape.evening_until
+        if self.end_time is not None:
+            end = min(end, self.end_time)
         return max(self.start, end)
 
     @property

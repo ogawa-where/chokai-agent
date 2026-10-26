@@ -621,3 +621,35 @@ it("interest drafts preserve multiple item semantics and can be reverted", () =>
   done();
   expect(screen.getByTestId("conditions-rebuild")).toBeDisabled();
 });
+
+it.each(["ja", "en"] as const)("%s: 畳んだ条件は要約から開閉でき、既存のシートで編集する", (lang) => {
+  plan.assumptions = [
+    { key: "visit_date", label: "", value_label: lang === "ja" ? "10月29日（木）" : "Thu, Oct 29", inferred: false, options: [] },
+    { key: "start_time", label: "", value_label: "13:00", inferred: false, options: [] },
+    { key: "end_time", label: "", value_label: lang === "ja" ? "16:44（日の入り）まで" : "until 16:44 (sunset)", inferred: false, options: [] },
+    { key: "party_size", label: "", value_label: lang === "ja" ? "3人" : "3", inferred: false, options: [] },
+  ];
+  plan.plan_state.conditions.has_car.value = true;
+  render(<LangProvider initial={lang}><ConditionChips collapsed plan={plan} disabled={false} onAction={vi.fn()} /></LangProvider>);
+  const summary = screen.getByRole("button", { name: lang === "ja"
+    ? "条件：10月29日（木）・13:00〜16:44・3人・車"
+    : "Conditions: Thu, Oct 29 · 13:00–16:44 · 3 people · car" });
+  expect(summary).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("group")).toBeNull();
+  expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
+  fireEvent.click(summary);
+  expect(summary).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByTestId("conditions-rebuild")).toBeVisible();
+  open("car");
+  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "閉じる" : "Close" }));
+  fireEvent.click(summary);
+  expect(summary).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(summary);
+  open("car");
+  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "なし" : "No car" }));
+  done();
+  fireEvent.click(summary);
+  expect(summary).toHaveAttribute("aria-expanded", "true");
+  expect(summary).toHaveTextContent(lang === "ja" ? "車なし" : "no car");
+  expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
+});
