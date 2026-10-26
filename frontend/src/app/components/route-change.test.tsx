@@ -108,7 +108,7 @@ it.each(["祓川", "はらいがわ", "Haraigawa", "ﾊﾗｲｶﾞﾜ", "ＨＡ
     open();
     start();
     await screen.findByRole("button", { name: /祓川登山口/ });
-    fireEvent.change(screen.getByRole("textbox", { name: "名前で探す" }), {
+    fireEvent.change(screen.getByRole("searchbox", { name: "名前で探す" }), {
       target: { value: query },
     });
     expect(screen.getByRole("button", { name: /祓川登山口/ })).toHaveStyle({
