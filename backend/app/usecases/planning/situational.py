@@ -4,7 +4,7 @@ from collections import Counter
 from app.schemas.plan import Interest, PlanAction, PlanPayload, PlanState, Question, QuestionCandidate, QuestionOption
 from app.usecases.i18n import t
 from app.usecases.planning import engine, render, voi
-from app.usecases.planning.assemble import Evaluator, _mode_for, _usable
+from app.usecases.planning.assemble import PEAK_TAGS, Evaluator, _mode_for, _usable, in_peak
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import md_label
 from app.usecases.planning.gates import _bear_notices, booking_deadline
@@ -143,8 +143,8 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
                 opts("weather_mode", [("Mostly indoors" if en else "屋内中心で", "rain"), ("Walk outside even in rain" if en else "雨でも外を歩きたい", "fair")]), [day, ("rain" if "rain_outdoor" in state.learned else "Rain") if en else "雨"])
     ev = Evaluator(ctx)
     usable = [a for a in ctx.data.activities.values() if _usable(ev.all(_mode_for(ctx, ctx.data.site_of(a).area))[a.id], ctx)]
-    peaks = Counter(tag for a in usable for tag in a.season_tags
-                    if tag in {"autumn_leaves", "fresh_green", "alpine_flower", "salmon_run", "snow"}
+    peaks = Counter(tag for a in usable if in_peak(a, ctx) for tag in a.season_tags
+                    if tag in PEAK_TAGS
                     and _days_to_range(ctx.day, *SEASON_RANGES[tag]) == 0)
     if state.peak_first is None and peaks and changes([changed("peak_first", True)], preference=True):
         tag = sorted(peaks, key=lambda x: (-peaks[x], x))[0]
