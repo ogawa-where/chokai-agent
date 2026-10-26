@@ -14,8 +14,10 @@
     "fmt": "prettier --write src test *.config.ts"
   },
   "dependencies": {
+    "@maplibre/maplibre-gl-leaflet": "0.1.4",
     "leaflet": "1.9.4",
     "lucide-react": "0.487.0",
+    "maplibre-gl": "6.14.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-markdown": "^10.1.0",
