@@ -33,6 +33,7 @@ const DICT = {
   "timeline.evening": { ja: "夕方", en: "Evening" },
   "timeline.departure": { ja: "出発", en: "Departure" },
   "timeline.return": { ja: "帰着", en: "Return" },
+  "timeline.duration": { ja: "所要 {d}", en: "Takes {d}" },
   "timeline.details": { ja: "詳しく見る", en: "View details" },
   "timeline.travel": { ja: "移動 約{n}分", en: "Travel about {n} min" },
   "timeline.estimate": { ja: "{label}（目安）", en: "{label} (estimate)" },
