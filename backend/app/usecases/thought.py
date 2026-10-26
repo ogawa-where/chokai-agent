@@ -150,13 +150,13 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
         if len(rows) < 2:
             add(['指定された条件で行程を組みました。', 'いただいた条件に沿って行程をまとめました。'], ['I assembled the itinerary within the supplied conditions.', 'I put together the itinerary using the conditions provided.'])
     elif p.status in ('need_question', 'need_date', 'need_time', 'need_experience'):
-        if any(r.key == 'weather' for r in trace):
+        if p.date and any(r.key == 'weather' for r in trace):
             day = _day(p, lang)
             forecast = ('雨の予報' if p.mode == 'rain' else '晴れの予報') if p.weather.available else '予報はまだありません'
             en = ('rain' if p.mode == 'rain' else 'fair weather') if p.weather.available else 'no forecast yet'
             add([f'{day}の天気を確かめました（{forecast}）。', f'{day}について天気を確認しました（{forecast}）。'], [f'I checked the weather for {day}: {en}.', f'My weather check for {day} showed {en}.'])
         key = p.question.key if p.question else 'visit_date' if p.status == 'need_date' else 'start_time'
-        subject = {'party': ('人数', 'party size'), 'has_car': ('車', 'transport'), 'start_time': ('時間', 'timing'), 'effort': ('体力', 'activity level'), 'interest': ('関心', 'interests'), 'values': ('大事にしたいこと', 'priorities'), 'visit_date': ('日付', 'the date'), 'experience': ('体験', 'experiences'), 'youngest': ('お子さんの年齢', 'children’s ages')}.get(key, ('希望', 'preferences'))
+        subject = {'party': ('人数', 'party size'), 'has_car': ('車', 'transport'), 'start_time': ('時間', 'timing'), 'effort': ('体力', 'activity level'), 'interest': ('関心', 'interests'), 'values': ('大事にしたいこと', 'priorities'), 'visit_date': ('日付', 'the date'), 'experience': ('体験', 'experiences'), 'youngest': ('お子さんの年齢', 'children’s ages'), 'origin': ('出発する場所', 'where you will set off'), 'stay': ('過ごす時間', 'how long you will stay'), 'lunch': ('お昼', 'lunch'), 'start_past': ('出発の時刻', 'the start time')}.get(key, ('希望', 'preferences'))
         add([f'次は{subject[0]}を伺うことにしました。', f'続いて{subject[0]}を確かめる問いを用意しました。'], [f'I prepared a question about {subject[1]} next.', f'I chose to ask about {subject[1]} next.'])
         if len(rows) < 2:
             add(['行程を組む前に、希望を確かめることにしました。', '先に条件を伺ってから組むことにしました。'], ['I decided to clarify the request before building the itinerary.', 'I held off on assembling the day until the conditions were clearer.'])

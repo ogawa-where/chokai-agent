@@ -253,6 +253,16 @@ export function RouteControls({
             )}
             {field && (
               <section aria-label={fieldName(field)}>
+                <label>
+                  {en ? "Search by name" : "名前で探す"}
+                  <input
+                    autoFocus
+                    type="search"
+                    className="route-search-input"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </label>
                 <button
                   className="route-choice"
                   disabled={locating}
@@ -287,14 +297,6 @@ export function RouteControls({
                 >
                   {t("route.tap")}
                 </button>
-                <label>
-                  {en ? "Search by name" : "名前で探す"}
-                  <input
-                    className="route-search-input"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
                 <div className="route-candidates">
                   {kinds.map((kind) => {
                     const list = filtered.filter((o) => o.kind === kind);
