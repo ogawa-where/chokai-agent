@@ -71,7 +71,7 @@ def test_second_area_only_after_lunch_keeps_main_area_and_pins():
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('has_car', [True, False])
 def test_slow_offer_tap_preserves_rows_and_verifies(lang, has_car):
-    st = initial(['rest'])
+    st = initial(['rest', 'view'])
     st.conditions.has_car.value = has_car
     p = call(st, lang=lang)
     offer = p.addon_offer
@@ -89,7 +89,7 @@ def test_slow_offer_tap_preserves_rows_and_verifies(lang, has_car):
 
 
 def test_offer_disappears_if_no_real_candidate_and_short_days():
-    st = initial(['rest'])
+    st = initial(['rest', 'view'])
     p = call(st)
     assert p.addon_offer
     # 受け取ったあとに条件が変わり、候補が入らなくなっても元の体験は残す。
@@ -98,7 +98,7 @@ def test_offer_disappears_if_no_real_candidate_and_short_days():
     result = call(st, p.addon_offer.action)
     assert result.status == 'ok' and result.plan_state.day.addon is None
     assert '寄り道' in result.change_note
-    assert call(initial(['rest'], end=840)).addon_offer is None
+    assert call(initial(['rest', 'view'], end=840)).addon_offer is None
     ctx, res = _assemble(p.plan_state, NOW, None, D)
     used = {it.act.id for it in res.plan.items if it.act}
     from app.schemas.plan import Dismissed
@@ -126,7 +126,7 @@ def test_addon_snapshot_events_once_and_roundtrip():
         repos = MemoryRepos()
         user = await repos.create_user('plan37', 'User', 'ja')
         conv = await repos.create_conversation(user.id, 'Trip')
-        p = call(initial(['rest']))
+        p = call(initial(['rest', 'view']))
         await _save_snapshot(repos, user.id, conv.id, p, 'chat', None, None)
         event = next(e for e in repos._events if e.kind == 'addon_offered')
         assert event.data == {'activity_id': p.addon_offer.activity_id, 'spare_minutes': p.addon_offer.spare_minutes}
@@ -163,3 +163,24 @@ def test_focus_is_respected_in_intake_probe():
     assert [(it.act.id, it.begin, it.end) for it in res.plan.items if it.act] == [
         (s.activity_id, int(s.start.split(':')[0])*60+int(s.start.split(':')[1]),
          int(s.end.split(':')[0])*60+int(s.end.split(':')[1])) for s in shown.slots if s.activity_id]
+
+
+def test_offer_only_matches_chosen_values():
+    # 計画37：選んだ価値（タグ1以上）に合わない寄り道は勧めない。のんびりだけの人に、価値の合わない体験を出さない
+    p = call(initial(['rest']))
+    if p.addon_offer:
+        assert D.value_tags[p.addon_offer.activity_id].get('rest', 0) >= 1
+    p = call(initial(['rest', 'view']))
+    assert p.addon_offer and max(D.value_tags[p.addon_offer.activity_id].get(v, 0) for v in ('rest', 'view')) >= 1
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_addon_change_note_says_added_not_replaced(lang):
+    p = call(initial(['rest', 'view']), lang=lang)
+    added = call(p.plan_state, p.addon_offer.action, lang)
+    name = D.activities[p.addon_offer.activity_id].name(lang)
+    assert added.change_note.startswith('帰りに' if lang == 'ja' else 'Added') and name in added.change_note
+    assert added.return_leg.time in added.change_note and '替えました' not in added.change_note
+    # 日本語の返答は前の文に続ける（余計な空白・改行を入れない）
+    if lang == 'ja':
+        assert '。' + p.addon_offer.sentence in plan_answer_text(p, lang=lang)
