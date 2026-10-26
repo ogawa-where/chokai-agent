@@ -50,6 +50,7 @@ it("places options after assistant, hides conditions and posts an optimistic ans
   expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
   fireEvent.click(within(options).getByRole("button", { name: /土田牧場/ }));
   expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("土田牧場");
+  await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith("/plan"))).toBe(true));
   const call = fetch.mock.calls.find(([url]) => url.endsWith("/plan"))!;
   expect(JSON.parse(call[1]!.body as string)).toEqual({ conversation_id: 12, action: question.options[0].action, answer: "土田牧場" });
   resolve(new Response(JSON.stringify({ plan: { ...plan(), status: "need_date", question: null, notes: ["いつ行きますか？"] } })));
@@ -98,6 +99,7 @@ it.each(["ja", "en"] as const)("%s: inline date posts the displayed date label a
   fireEvent.click(within(inline).getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
   const answer = lang === "ja" ? "10月25日（日）に行きます" : "On Sun, Oct 25";
   expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent(answer);
+  await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith("/plan"))).toBe(true));
   const call = fetch.mock.calls.find(([url]) => url.endsWith("/plan"))!;
   expect(JSON.parse(call[1]!.body as string)).toMatchObject({ answer, action: { kind: "set_condition", key: "visit_date", value: "2026-10-25" } });
   await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
@@ -168,4 +170,24 @@ it.each(["need_date", "need_time", "need_experience", "day_over", "ok"] as const
     expect(screen.queryByTestId("condition-chips")).toBeNull();
     expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   }
+});
+
+it.each(["ja", "en"] as const)("%s origin question locates before dispatch and keeps answer localized", async lang => {
+  const { setCurrentLang } = await import("../src/app/lib/i18n");
+  setCurrentLang(lang);
+  let success!: PositionCallback;
+  vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (callback: PositionCallback) => { success = callback; } } });
+  const originQuestion: Question = { key: "origin", text: lang === "ja" ? "どこから出発しますか？" : "Where will you start?", free_text: true, options: [{ label: lang === "ja" ? "現在地" : "Your location", action: { kind: "chip", chip_id: "origin:here" } }] };
+  const payload = { ...plan(), status: "need_question" as const, question: originQuestion, travel_note: "Hidden travel note", notes: ["Plan fact"] };
+  const postPlan = vi.fn().mockResolvedValue({ ...payload, status: "need_time", question: null });
+  render(<ChatScreen onSend={vi.fn()} postPlan={postPlan} loadLatest={async () => detail(payload)} />);
+  const button = await screen.findByRole("button", { name: lang === "ja" ? "現在地" : "Your location" });
+  fireEvent.click(button);
+  expect(button).toBeDisabled();
+  expect(screen.getByRole("status")).toHaveTextContent(lang === "ja" ? "現在地を確かめています…" : "Finding your location…");
+  expect(postPlan).not.toHaveBeenCalled();
+  success({ coords: { latitude: 39.126, longitude: 140.124 } } as GeolocationPosition);
+  await waitFor(() => expect(postPlan).toHaveBeenCalledWith(12, { kind: "set_condition", key: "origin", value: "here:39.13,140.12" }, lang === "ja" ? "現在地から" : "From my current location"));
+  expect(await screen.findByTestId("chat-plan-notes", {}, { timeout: 5000 })).toHaveTextContent("Plan fact");
+  expect(screen.getByTestId("chat-plan-notes")).not.toHaveTextContent("Hidden travel note");
 });

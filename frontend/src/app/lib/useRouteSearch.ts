@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { AuthError } from "./auth";
 import { DICTIONARY, t, type TKey } from "./i18n";
 import type {
+  Origin,
   LatLon,
   RouteLeg,
   RouteOrigin,
@@ -101,6 +102,7 @@ export function useRouteSearch(
   snapshotId: number | null | undefined,
   onAuthError?: () => void,
   hasCar = true,
+  planOrigin?: Origin | null,
 ): RouteSearch {
   const enabled = conversationId != null && snapshotId != null;
   const key = `${conversationId ?? ""}:${snapshotId ?? ""}`;
@@ -130,6 +132,7 @@ export function useRouteSearch(
     origin: LatLon | null,
     how: { mode: RouteOriginMode; ref: string | null } | undefined,
     mode: RouteProfile,
+    trigger: "auto" | "user" = "user",
   ) => {
     const cacheKey = JSON.stringify([mode, origin]);
     const entries = cache.current.entries;
@@ -154,7 +157,7 @@ export function useRouteSearch(
         origin,
         how,
         mode,
-        origin ? "user" : "auto",
+        trigger,
       );
       cache.current.entries.set(cacheKey, pending);
     }
@@ -181,6 +184,7 @@ export function useRouteSearch(
     stationId: string | null,
     mode: RouteOriginMode,
     transport = profile,
+    trigger: "auto" | "user" = "user",
   ) => {
     selectedOrigin.current = { key, origin, stationId, mode };
     if (!enabled) return;
@@ -188,7 +192,7 @@ export function useRouteSearch(
     const forKey = key;
     setWarnings([]);
     update({ phase: "loading", hint: null, origin, stationId, error: null, legs: [] });
-    request(origin, { mode, ref: stationId }, transport).then(
+    request(origin, { mode, ref: stationId }, transport, trigger).then(
       (r) => {
         if (mine !== seq.current || keyRef.current !== forKey) return;
         // サーバの文（「ルート検索は使えません」「このプランの道順は出せません」「一部の区間の…」）は
@@ -216,6 +220,10 @@ export function useRouteSearch(
     let active = true;
     // 設計書 2026-10-20 §5：地図を待たせず、自動の線を後から重ねる。
     if (selectedOrigin.current?.key === key) return;
+    if (planOrigin) {
+      run(planOrigin, planOrigin.ref, planOrigin.kind === "station" ? "station" : planOrigin.kind === "here" ? "here" : "tap", profile, "auto");
+      return;
+    }
     request(null, undefined, profile).then(
       (route) => {
         if (active) setAutomatic({ key, profile, route });
