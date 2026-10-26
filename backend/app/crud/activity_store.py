@@ -484,10 +484,12 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             if aid not in activity_ids:
                 errors.append(f"narratives {nid}: unknown activity {aid}")
 
+    origins = _load_origins(_read(data_dir / "route_origins.json").get("origins", []), sites, errors)
+    travel_ids = set(sites) | {o.id for o in origins}
     travel = {}
     for a, row in _optional_read(data_dir / "travel_times.json").get("pairs", {}).items():
         for b, value in row.items():
-            if a not in sites or b not in sites or not isinstance(value, list) or not value or type(value[0]) not in (int, float) or value[0] < 0:
+            if a not in travel_ids or b not in travel_ids or not isinstance(value, list) or not value or type(value[0]) not in (int, float) or value[0] < 0:
                 errors.append(f"travel_times: invalid pair {a}, {b}")
                 continue
             travel[a, b] = travel[b, a] = math.ceil(value[0])
@@ -527,7 +529,6 @@ def load_planning_data(data_dir: Path) -> PlanningData:
         except (KeyError, TypeError, ValueError) as exc:
             errors.append(f"lunch_spots {row.get('id')}: {exc}")
 
-    origins = _load_origins(_read(data_dir / "route_origins.json").get("origins", []), sites, errors)
 
     if errors:
         raise DataIntegrityError("計画データの検査に失敗しました:\n  " + "\n  ".join(errors))

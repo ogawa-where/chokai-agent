@@ -85,7 +85,8 @@ def test_slots_cover_three_parts_with_times_and_maps():
         if s.kind == "activity":
             assert s.maps_url.startswith("https://www.google.com/maps/search/?api=1&query=")
             assert s.point and s.reason and s.verdict in ("ok", "check")
-    assert any("移動時間は道路の距離" in n for n in p.notes)
+    assert "移動時間は道路の距離" in p.travel_note
+    assert not any("移動時間は道路の距離" in n for n in p.notes)
 
 
 def test_same_primary_tag_at_most_two():

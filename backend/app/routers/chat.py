@@ -177,7 +177,7 @@ async def chat(payload: ChatRequest,
     try:
         repos = get_repos()
         prep = await conversations.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow(),
-                                                client_turn_id=payload.client_turn_id)
+                                                client_turn_id=payload.client_turn_id, here=payload.here)
         response = _ChatResponse(
             _sse_stream(repos, prep, settings, ask_only=payload.ask_only, user_text=payload.message), lease=lease,
             media_type="text/event-stream",

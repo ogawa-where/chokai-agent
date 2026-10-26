@@ -67,7 +67,5 @@ T: dict[str, Rule] = {r.id: r for r in (
 )}
 
 # 注記（日本語。英語は render が t(key, lang) で選ぶ）
-NOTE_NO_TRAVEL = t("note.no_travel")
-NOTE_MAP = t("note.map")
 NOTE_WINTER_ROAD = t("note.winter_road")
 TOZAN_NOTE = t("note.tozan")

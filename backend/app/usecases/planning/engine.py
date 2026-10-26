@@ -97,7 +97,7 @@ def _needs_time(state: PlanState, now: datetime) -> bool:
     """
     c = state.conditions
     d = c.visit_date.value
-    if d is None or state.prompted_time or c.start_time.status not in ("default", "unknown"):
+    if d is None or state.prompted_time or "stay" in state.asked or c.start_time.status not in ("default", "unknown"):
         return False
     today = now.date()
     if active(state):
@@ -160,6 +160,21 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     now = now.astimezone(JST)
     today = now.date()
     result = ActionResult(state=state.model_copy(deep=True))
+    from app.usecases.planning.stay import parse_stay, apply_stay, stay_question
+    from app.usecases.planning.origin import origin_question, resolve_place
+    from app.schemas.plan import Question, QuestionOption, TimeCond
+    stay_ack = ''
+    parsed_stay = None
+    special = action and ((action.kind == 'chip' and (action.chip_id or '').startswith(('stay:', 'origin:')))
+                         or action.kind == 'set_condition' and action.key in ('stay', 'origin', 'return_trip'))
+    original_action = action
+    if special:
+        action = None  # Pure answer-time resolution needs now, unlike preference actions.
+    repick = action and action.kind == 'chip' and action.chip_id == 'time:repick'
+    if repick:
+        action = None
+    if action and action.kind == 'chip' and action.chip_id == 'time:now':
+        action = action.model_copy(update={'chip_id':f'time:{now.hour*60+now.minute}'})
     cur_slots: dict[str, str] = {}
     if action is not None and action.kind != "undo":
         cur_area = None
@@ -176,6 +191,35 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         result = handler(state, action, today=today, data=data, current_area=cur_area,
                          current_slots=cur_slots, lang=lang)
     st = result.state
+    if st.origin and st.origin.status == "device" and "premise:origin" not in st.asked:
+        st.asked.append("premise:origin")
+    if repick:
+        st.conditions.start_time, st.conditions.end_time = TimeCond(), TimeCond()
+        st.asked = [k for k in st.asked if k not in ('start_time', 'stay')]
+        st.asked = list(dict.fromkeys([*st.asked, 'stay_custom']))
+        st.prompted_time = False
+    if special:
+        action = original_action
+        cid = action.chip_id or ''
+        if cid.startswith('stay:') or action.key == 'stay':
+            parsed_stay = parse_stay(str(action.value), lang) if action.key == 'stay' else None
+            choice = parsed_stay.chip_id[5:] if parsed_stay else cid[5:]
+            if choice and st.conditions.visit_date.value:
+                stay_ack = apply_stay(st, choice, now, data, weather, lang, parsed_stay)
+        elif action.key == 'return_trip':
+            from app.usecases.planning.preferences import _coerce_bool
+            if st.origin:
+                st.origin.return_trip = _coerce_bool(action.value, lang)
+        else:
+            value = str(action.value) if action.key == 'origin' else cid[7:]
+            found = resolve_place(value, data, lang)
+            if found:
+                st.origin = found
+                st.asked = list(dict.fromkeys([*st.asked,'origin']))
+            else:
+                return PlanPayload(status='need_question', plan_state=st,
+                    question=origin_question(st,data,lang,unavailable=value in ('here','here_unavailable'),
+                                             unknown=None if value in ('here','here_unavailable') else value))
     if (active(st) and action and action.kind == "set_conditions" and action.items
             and [(i.key, i.value) for i in action.items] == [("party_size", 3)]
             and "party" in state.asked and "party_children" not in st.asked):
@@ -239,7 +283,32 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                 payload.question.text = payload.notes[0]
         return payload
 
-    if _needs_time(st, now) and not (active(st) and _day_over(st, now, data)):
+    # A stated departure must be confirmed before the safety clamp can move it.
+    stated = st.conditions.start_time
+    earliest = PlanContext.earliest_for(st.conditions.visit_date.value, now) or DAY_START
+    marker = f'start_past:{stated.value}'
+    if (st.conditions.visit_date.value == today and stated.value is not None
+            and stated.status in ('confirmed','inferred') and earliest-stated.value >= 30
+            and marker not in st.asked):
+        from app.usecases.planning.intake import clock
+        st.asked.append(marker)
+        from app.usecases.planning.preferences import _push_history
+        _push_history(st,"start_past",str(stated.value),None,str(earliest))
+        text = (f'{clock(stated.value,lang)} has already passed. Shall I plan it from now (around {clock(earliest,lang)})?' if lang=='en' else
+                f'{clock(stated.value,lang)}はもう過ぎています。今（{clock(earliest,lang)}ごろ）から出発しますか？')
+        return PlanPayload(status='need_question',plan_state=st,question=Question(key='start_past',text=text,options=[
+            QuestionOption(label='From now' if lang=='en' else '今から',action=PlanAction(kind='chip',chip_id='time:now')),
+            QuestionOption(label='Choose times again' if lang=='en' else '時間を選び直す',action=PlanAction(kind='chip',chip_id='time:repick'))]))
+
+    if (_needs_time(st, now) and active(st) and 'voi' in st.asked
+            and 'stay_custom' not in st.asked and 'stay' not in st.asked and not _day_over(st,now,data)):
+        ctx = PlanContext.build(data,st,now,weather)
+        payload = PlanPayload(status='need_question',plan_state=st,question=stay_question(st,ctx,lang))
+        utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text)
+        return payload
+
+    force_picker = repick or bool(special and original_action.chip_id == "stay:custom")
+    if (force_picker or _needs_time(st, now)) and not (active(st) and _day_over(st, now, data)):
         st.prompted_time = True  # 会話で1回だけ聞く（state は snapshot と一緒に保存される）
         day = st.conditions.visit_date.value
         payload = PlanPayload(
@@ -263,18 +332,24 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             assumptions=render.assumptions(st, today, data, lang),
             date_chips=render.date_chips(today, from_tomorrow=is_today or _today_over(now, data), lang=lang),
             notes=[t("note.day_over_today" if is_today else "note.day_over_late", lang)],
-            change_note=result.change_note,
+            change_note=stay_ack or result.change_note,
         )
 
     if active(st):
         ctx = PlanContext.build(data, st, now, weather)
+        # Origin always changes arrival/return times, so it is never omitted by VOI.
+        if 'voi' in st.asked and 'values' in st.asked and st.origin is None and 'origin' not in st.asked:
+            payload = PlanPayload(status='need_question',plan_state=st,question=origin_question(st,data,lang))
+            utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text,
+                      hints=(stay_ack,) if stay_ack else ())
+            return payload
         # No assembly before intake: counts cover all activities.
         q = render.intake_question(st, ctx, lang)
         if q:
             payload = PlanPayload(status="need_question", date=ctx.day, weekday_ja=weekday_ja(ctx.day),
                                   plan_state=st, question=q)
             utterance(payload, state, now, weather, data, lang, action,
-                      question_text=q.text if q.key == "values" else None)
+                      question_text=q.text if q.key == "values" else None, hints=(stay_ack,) if stay_ack else ())
             return payload
 
     focus_notes = []
@@ -337,6 +412,23 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         question=(None if st.intake or (action is not None and action.kind in ("undo", "restore"))
                   else render.question(st, res, ctx, lang)), plan_state=st,
     )
+
+    payload.notes = list(dict.fromkeys(payload.notes))
+    if payload.status == 'ok':
+        payload.travel_note = render.travel_note(ctx,lang)
+    if st.origin:
+        from app.schemas.plan import Departure, ReturnLeg
+        from app.usecases.planning.assemble import _site, _leg
+        located = [it for it in res.plan.items if _site(it)] if res.plan else []
+        first = located[0] if located else None
+        payload.departure = Departure(label=st.origin.label,time=f"{ctx.start//60:02}:{ctx.start%60:02}",
+            travel_minutes=first.travel if first else None,travel_estimated=first.travel_est if first else False)
+        if located and st.origin.return_trip:
+            last = located[-1]
+            m, estimated = _leg(ctx,_site(last),None)
+            payload.return_leg = ReturnLeg(label=st.origin.label,time=f"{(last.end+m)//60:02}:{(last.end+m)%60:02}",travel_minutes=m,travel_estimated=estimated)
+    if stay_ack and not active(st) and stay_ack not in (payload.change_note or ''):
+        payload.change_note = stay_ack
 
     if action and cur_slots:
         from types import SimpleNamespace

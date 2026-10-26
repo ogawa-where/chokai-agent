@@ -56,7 +56,8 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     date_changed = c.visit_date != old.visit_date and c.visit_date.value is not None
     if date_changed:
         values.append(date_label(c.visit_date.value, lang))
-    for key in ("start_time", "end_time"):
+    stay_answer = action and ((action.chip_id or "").startswith("stay:") or action.key == "stay")
+    for key in (() if stay_answer else ("start_time", "end_time")):
         v, prev = getattr(c, key), getattr(old, key)
         if v != prev and v.value is not None:
             value = clock(v.value, lang)
@@ -92,7 +93,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
                    else t("intake.good_choice", lang, title=data.activities[choice.target].title))
         elif choice.target in data.tag_labels:
             ack = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
-    if not ack and KEYS.intersection(before.asked):
+    if not ack and not stay_answer and KEYS.intersection(before.asked):
         ack = t(f"intake.skip{index}", lang)
     ack = values_ack(before, st, data, lang) or ack
     touch = ""
@@ -186,6 +187,8 @@ def values_question(state, data, lang="ja"):
 def premise_line(state, data, lang="ja"):
     """Explain only omitted conditions, using their current values."""
     c, items = state.conditions, []
+    if state.origin and state.origin.status == "device":
+        items.append("setting off from your current location" if lang == "en" else "現在地から出発")
     if "premise:party_count" in state.asked:
         n = c.party_size.value
         qualifier = ("車いすを使う方" if c.wheelchair.value else "75歳以上の方" if c.has_75plus.value
@@ -218,12 +221,14 @@ def premise_line(state, data, lang="ja"):
 def first_premise(payload, before, data, lang="ja"):
     """Mark the first completed intake reply before its snapshot is saved."""
     st = payload.plan_state
-    if (payload.status in ("ok", "no_plan") and "voi" in st.asked and "intake_done" in st.asked
+    if (payload.status in ("ok", "no_plan") and ("voi" in st.asked or st.origin and st.origin.status == "device") and "intake_done" in st.asked
             and "intake_done" not in before.asked and "premise_shown" not in st.asked):
         # 言葉で同行者（「子どもと」）が分かって「誰と」を聞かなかったとき、人数は既定か推した値のまま：前提に出す
         for cond, marker in (("party_size", "premise:party_count"), ("has_car", "premise:has_car"), ("effort", "premise:effort")):
             if getattr(st.conditions, cond).status != "confirmed" and marker not in st.asked:
                 st.asked.append(marker)  # 聞かずに置いた値（既定・言葉から推した値）はすべて前提として見せる
+        if st.origin and st.origin.status == "device" and "premise:origin" not in st.asked:
+            st.asked.append("premise:origin")
         line = premise_line(st, data, lang)
         if line:
             st.asked.append("premise_shown")

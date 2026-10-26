@@ -40,7 +40,7 @@ from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t as tr
 from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning import render
-from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START
+from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START, PlanContext
 from app.usecases.planning.dates import (
     JST,
     NOW,
@@ -1448,6 +1448,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     start_text が無くても発話の日付・時刻の語句から読む。
     """
     s = settings or get_settings()
+    shortcut = await answer_pending_intake(turn, s)
+    if shortcut is not None:
+        return shortcut
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     data = get_planning_data(s)
     prev = turn.current_state()
@@ -1498,6 +1501,10 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                          current_slots={f"{x.slot}#{i}": x.activity_id for i, x in enumerate(shown.slots) if x.activity_id} if shown else {},
                          explicit_values=(turn.plan_payload is None and not turn.payloads) or bool(
                              shown and shown.status == "need_question" and shown.question and shown.question.key == "values"))
+    from app.usecases.planning.origin import stated_origin
+    origin = stated_origin(turn.user_text, data, lang)
+    if origin:
+        applied.state.origin = origin
     if lunch_answer:
         for h in applied.state.history:
             if h.kind == "lunch" and h.seq > max((x.seq for x in prev.history), default=0):
@@ -1636,8 +1643,14 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         from app.usecases.planning.intake import utterance
         if "focus_duration" not in prev.asked:
             payload.plan_state.asked = [k for k in payload.plan_state.asked if k != "focus_duration"]
-        utterance(payload, prev, now, weather, data, lang, hints=extra_notes,
-                  question_text=payload.notes[0] if payload.status == "need_date" else None)
+        question_text = payload.notes[0] if payload.status == "need_date" else None
+        if payload.question and payload.question.key == "stay":
+            from app.usecases.planning.stay import stay_question
+            question_text = stay_question(payload.plan_state, PlanContext.build(data,payload.plan_state,now,weather),lang).text
+        elif payload.question and payload.question.key in ("origin", "start_past"):
+            # Engine already composed these questions; preserve their localized text.
+            question_text = payload.question.text
+        utterance(payload, prev, now, weather, data, lang, hints=extra_notes, question_text=question_text)
     elif payload.status != "need_question":
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
 
@@ -1980,13 +1993,16 @@ def need_time_text(p: PlanPayload, lang: str = "ja") -> str:
 
 def day_over_text(p: PlanPayload, lang: str = "ja") -> str:
     """day_over の本文。今日のときだけ「今日」と言う。"""
-    return tr("answer.day_over_today" if day_over_is_today(p) else "answer.day_over_late", lang)
+    text = tr("answer.day_over_today" if day_over_is_today(p) else "answer.day_over_late", lang)
+    if p.change_note and p.plan_state.history and p.plan_state.history[-1].kind == "stay":
+        return p.change_note + (" " if lang == "en" else "") + text
+    return text
 
 
 PLAN_CLOSING = tr("answer.plan_closing")
 EMPTY_CLOSING = tr("answer.empty_closing")
 MAX_EXCLUDED_MENTIONS = 2  # 理由の文の数（同じ理由の体験はまとめる）
-_GENERIC_NOTES = {tr(k, x) for k in ("note.no_travel", "note.travel", "note.travel_no_car", "note.map") for x in ("ja", "en")}
+_GENERIC_NOTES = set()  # Travel guidance is rendered once in payload.travel_note.
 _NOT_FOUND = "見つかりませんでした"
 _NOT_FOUND_EN = tr("note.none_found", "en").split(".")[0]  # "No experiences matching these conditions were found"
 # 体験名・場所名の語のうち、それだけでは「その体験を名指しした」とみなさない語
@@ -2181,7 +2197,8 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     data = data if data is not None else get_planning_data()
     day = md_label(p.date, lang)
     out: list[str] = []
-    if p.change_note and not (first_ok and p.plan_state.intake):
+    stay_just_answered = bool(p.plan_state.history and p.plan_state.history[-1].kind == "stay")
+    if p.change_note and (stay_just_answered or not (first_ok and p.plan_state.intake)):
         out.append(_sentence(_unwrap(p.change_note.strip(), lang), lang))
     if first_ok and p.theme:
         out.append(_sentence(p.theme.text, lang))
@@ -2361,3 +2378,34 @@ _BARE_RECOMMENDATION = re.compile(
 
 def bare_recommendation(text: str) -> bool:
     return bool(_BARE_RECOMMENDATION.fullmatch(text))
+
+
+def pending_intake_action(shown, text, lang='ja', today=None):
+    if not (shown and shown.status == 'need_question' and shown.question and len(text.strip()) <= 160):
+        return None
+    key = shown.question.key
+    if key == 'stay':
+        from app.usecases.planning.stay import parse_stay
+        parsed = parse_stay(text,lang)
+        if parsed:
+            return PlanAction(kind='set_condition',key='stay',value=text)
+    if key == 'origin':
+        if (re.search(r'[?？]|どこ|いつ|何|どう|ですか|ますか|教えて|\b(?:what|where|when|how|can|is|are)\b',text,re.I)
+                or find_date_phrases(text,today or datetime.now(JST).date())):
+            return None
+        return PlanAction(kind='set_condition',key='origin',value=text.strip())
+    return None
+
+
+async def answer_pending_intake(turn, settings):
+    now = turn.now or datetime.now(JST)
+    action = pending_intake_action(turn.plan_payload,turn.user_text,turn.lang,now.date())
+    if action is None:
+        return None
+    state = turn.current_state()
+    if turn.weather is not None:
+        payload = plan(state,now,turn.weather,action,data=get_planning_data(settings),lang=turn.lang)
+    else:
+        payload = await build_plan(state,action,now=now,settings=settings,lang=turn.lang)
+    turn.payloads.append(payload)
+    return payload

@@ -98,7 +98,7 @@ def test_note_when_liked_tags_cannot_be_combined():
     p = _plan(st, _NOW, _fair(d))
     tags = {s.interest_label for s in p.slots if s.kind == "activity"}
     both = {"湿原・森・花", "歴史・信仰・祭り"} <= tags
-    assert both or any("一緒に組める体験がありませんでした" in n for n in p.notes)
+    assert both or any("一緒に組める体験がありませんでした" in n for n in (d.text for d in p.decisions))
 
 
 # --- 「◯◯を中心に」のチップ（好みを同じ地域で一緒に組めない日） ---
@@ -120,7 +120,7 @@ def _uncombinable(tags, d=None):
 
 def test_focus_chips_offered_when_liked_tags_cannot_be_combined():
     _, p = _uncombinable(("wetland_forest", "faith_history"))
-    note = next(n for n in p.notes if "一緒に組める体験がありませんでした" in n)
+    note = next(n for n in (d.text for d in p.decisions) if "一緒に組める体験がありませんでした" in n)
     ids = [c.id for c in p.chips]
     assert {"focus:wetland_forest", "focus:faith_history"} <= set(ids)
     labels = {c.id: c.label for c in p.chips}
@@ -137,7 +137,7 @@ def test_focus_chips_include_the_tag_that_was_left_out():
     from datetime import date as _D
 
     _, p = _uncombinable(("onsen", "snow", "faith_history"), _D(2026, 10, 18))
-    note = next(n for n in p.notes if "一緒に組める体験がありませんでした" in n)
+    note = next(n for n in (d.text for d in p.decisions) if "一緒に組める体験がありませんでした" in n)
     missing_label = note.split("は、")[0]
     focus = [c for c in p.chips if c.id.startswith("focus:")]
     assert len(focus) == 2
@@ -148,7 +148,7 @@ def test_no_focus_chips_when_liked_tags_combine():
     from datetime import date as _D
 
     _, p = _uncombinable(("wetland_forest", "water"), _D(2026, 10, 18))
-    assert not any("一緒に組める" in n for n in p.notes)
+    assert not any("一緒に組める" in n for n in (d.text for d in p.decisions))
     assert not any(c.id.startswith("focus:") for c in p.chips)
 
 
@@ -166,7 +166,7 @@ def test_focus_chip_makes_the_tag_dominant_and_lowers_the_other():
     assert p2.change_note.startswith("歴史・信仰・祭りを中心にしました（湿原・森・花は控えめに）")
     labels = [s.interest_label for s in p2.slots if s.kind == "activity"]
     assert "歴史・信仰・祭り" in labels
-    assert not any("一緒に組める" in n for n in p2.notes)  # 好みが1つになったので注記は出ない
+    assert not any("一緒に組める" in n for n in (d.text for d in p2.decisions))  # 好みが1つになったので注記は出ない
     assert p2.plan_state.history[-1].target == "focus:faith_history"
     assert "wetland_forest" in p2.plan_state.history[-1].change
 

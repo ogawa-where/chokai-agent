@@ -26,7 +26,7 @@ JA = re.compile(r'[ぁ-ヺ一-龯]')
 def initial(day=DAY, voi_mode=True):
     st = state(day, start_time=540)
     st.intake = True
-    st.asked = ['values', 'experience'] + (['voi'] if voi_mode else [])
+    st.asked = ['values', 'experience', 'origin'] + (['voi'] if voi_mode else [])
     return st
 
 
@@ -164,8 +164,10 @@ def test_complete_flow_from_values(lang):
     p = call(p.plan_state,p.question.options[-1].action,lang)
     assert p.status == 'need_date'
     p = call(p.plan_state,PlanAction(kind='set_condition',key='visit_date',value=DAY.isoformat()),lang)
-    assert p.status == 'need_time'
-    p = call(p.plan_state,PlanAction(kind='set_condition',key='start_time',value=540),lang)
+    assert p.status == 'need_question' and p.question.key == 'stay'
+    p = call(p.plan_state,PlanAction(kind='chip',chip_id='stay:full'),lang)
+    assert p.question.key == 'origin'
+    p = call(p.plan_state,PlanAction(kind='chip',chip_id='origin:ORG-0001'),lang)
     assert p.question.key == 'party'
     p = call(p.plan_state,p.question.options[0].action,lang)
     assert p.status == 'ok'
@@ -211,7 +213,7 @@ def test_production_switch_and_first_reply(monkeypatch,enabled):
             if p.status == 'ok':
                 break
             if p.question:
-                option = next((o for o in p.question.options if o.action.value == 'omakase' or o.action.chip_id == 'omakase'),p.question.options[0])
+                option = next((o for o in p.question.options if o.action.value == 'omakase' or o.action.chip_id in ('omakase', 'origin:ORG-0001')),p.question.options[0])
                 action,answer = option.action,option.answer
             elif p.status == 'need_date':
                 action,answer = PlanAction(kind='set_condition',key='visit_date',value=DAY.isoformat()),'10月28日に行きます'

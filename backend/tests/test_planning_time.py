@@ -100,15 +100,16 @@ def test_end_before_start_today_is_day_over():
 
 
 def test_focus1_start_before_now_today_starts_now():
-    """「14時に出る」で今日の今が 15時 → 出発は今。注記「出発を今の時刻にしました」。"""
+    """An older stated departure requires confirmation before the clamp."""
     now = datetime(2026, 10, 18, 15, 0, tzinfo=JST)
     w = fair(DAY, now=now)
     p = plan(state(DAY), now, w, PlanAction(kind="set_condition", key="start_time", value="14:00"))
-    assert p.status == "ok"
-    assert p.plan_state.conditions.start_time.value == 840
+    assert p.status == "need_question" and p.question.key == "start_past"
+    p = plan(p.plan_state, now, w, PlanAction(kind="chip", chip_id="time:now"))
+    assert p.plan_state.conditions.start_time.value == 900
     ctx = PlanContext.build(get_planning_data(), p.plan_state, now, w)
     assert ctx.bounds[0] == 900
-    assert "出発を今の時刻にしました" in p.notes
+    assert not any("出発を今の時刻" in n for n in p.notes)
     assert all(_hm(s.start) >= 900 for s in p.slots)
     assert not verify_plan(_Plan(p, ctx), ctx) + verify_payload(p, ctx)
 
@@ -116,7 +117,7 @@ def test_focus1_start_before_now_today_starts_now():
 def test_no_now_note_when_start_is_after_now():
     now = datetime(2026, 10, 18, 10, 0, tzinfo=JST)
     p = plan(state(DAY, start_time=840), now, fair(DAY, now=now))
-    assert "出発を今の時刻にしました" not in p.notes
+    assert not any("出発を今の時刻" in n for n in p.notes)
 
 
 def test_focus2_end_after_sunset_is_capped():

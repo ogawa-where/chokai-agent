@@ -479,16 +479,11 @@ T: dict[str, dict[str, str]] = {
         "chip.steep": ("急な道を避ける", "Avoid steep paths"),
         "chip.avoid": ("{tag}を控えますか？", "Skip {tag}?"),
         # --- 注記（render.notes・templates の NOTE_*） ---
-        "note.no_travel": ("移動時間は含んでいません", "No travel time is included"),
-        "note.map": ("線と移動時間は目安です。通行止め・季節閉鎖・クマの出没は当日に確認してください",
-                     "The lines and travel times are approximate. Check road closures, seasonal "
-                     "closures and bear sightings on the day"),
         "note.winter_road": ("冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていません",
                              "Experiences toward Hokodate and Ohira (5th station) are left out: the road is closed "
                              "in winter"),
         "note.tozan": ("電波が届かない場所があります。地図は事前にダウンロードしておいてください",
                        "Some places have no mobile signal. Download the map before you go"),
-        "note.start_now": ("出発を今の時刻にしました", "Start set to the current time"),
         "note.dropped_pin": ("固定していた「{title}」は、今の条件では入れられないため外しました",
                              'The pinned "{title}" was removed: it does not fit the current conditions'),
         "note.uncombined": ("{missing}は、この日に同じ地域で一緒に組める体験がありませんでした。"

@@ -108,7 +108,29 @@ class DayShape(BaseModel):
     lunch_spot: str | None = None
 
 
+class LatLon(BaseModel):
+    lat: float
+    lon: float
+
+
+class Origin(BaseModel):
+    kind: Literal["here", "station", "place"]
+    ref: str | None = Field(default=None, max_length=40, pattern=r"^(?:ORG|SITE)-[A-Za-z0-9-]+$")
+    label: str = Field(max_length=80)
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    status: Literal["confirmed", "device"] = "confirmed"
+    return_trip: bool = True
+
+    @model_validator(mode="after")
+    def private_coordinates(self):
+        if self.kind != "station":
+            self.lat, self.lon = round(self.lat, 2), round(self.lon, 2)
+        return self
+
+
 class PlanState(BaseModel):
+    origin: Origin | None = None
     pending_date_choices: list[Date] = Field(default_factory=list)
     day: DayShape = Field(default_factory=DayShape)
     intake: bool = False
@@ -209,6 +231,7 @@ class PlanRequest(BaseModel):
     """POST /plan（設計書 2026-10-17 §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
 
     conversation_id: int = Field(ge=1, le=2**63-1)
+    here: LatLon | None = None
     answer: str | None = Field(default=None, max_length=160)
     action: PlanAction | None = None
 
@@ -402,7 +425,24 @@ class Theme(BaseModel):
     text: str
 
 
+class Departure(BaseModel):
+    label: str
+    time: str
+    travel_minutes: int | None = None
+    travel_estimated: bool = False
+
+
+class ReturnLeg(BaseModel):
+    label: str
+    time: str
+    travel_minutes: int
+    travel_estimated: bool = False
+
+
 class PlanPayload(BaseModel):
+    departure: Departure | None = None
+    return_leg: ReturnLeg | None = None
+    travel_note: str | None = None
     theme: Theme | None = None
     status: Literal["ok", "need_date", "need_time", "need_experience", "need_question", "day_over", "no_plan"] = Field(
         description="need_question はプランの前に条件を1つ聞く（question）。need_experience は体験の候補を選ぶ（question）。day_over は今日の行程の時間が過ぎた（date_chips は明日から）。need_time は出発時刻を聞く（time_chips）"
