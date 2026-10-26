@@ -3741,6 +3741,8 @@ WebGL が無い、style が 5 秒で来ない、初回の描画が 8 秒で終�
 **実機**（390×844、2026-10-28 の予報、`docs/images/plan41/`）：ja-rain-question・ja-rain-thought（雨）、ja-booking-question・ja-booking-then-rain・ja-booking-thought（予約→雨）、en-booking-question・en-rain-question・en-thought（英語、文に日本語なし）、ja-child-no-extra-question（状況の問いなし）。
 どの段でも「元に戻す」0・横はみ出しなし。直したこと：状況の問いへの答えのあとが「では、そのまま進めます。」で始まった（受け答えを足した）、考えの要約の「予約が必要ので」「Since Rain is…」、問いのターンの「予報はまだありません」（問いの payload は予報の要約を持たないので言わない）。
 
+**対話の台本**（103 本 `--runs 1`、`eval/results/dialogue-dialogue-plan41.md`）：**98/103**。落ちたのは既知の L2-EN-DAY-001・L2-EN-EDIT-002（計画39/40 と同じ）と、L2-EN-FIRST-001・L2-EN-DATE-002・L2-EN-TIME-003。後ろの3本を3回ずつ再実行して 2/3・3/3・2/3 で合格（`dialogue-dialogue-plan41-rerun.md`、正式基準 2/3）。台本は書き換えていない。runner は新しい問いに台本の答えか「決めずに進める」を押す。
+
 **試験**：backend 4,992＋（新規 test_situational・test_question_writer、test_thought に節のつなぎ）。frontend 871（変更なし）。固定プロンプト＋ツールは変えていない（6,379/6,400）。書き手のプロンプトは候補4つで 450 トークン以下（試験）。
 置き換えた期待値：test_english_plan の golden の除外に新しい項目（question_candidates・question.lead/candidate_id・plan_state の peak_first ほか、値は同じ）、test_state_merge の PREFERENCE_KEYS に learned、test_sim_intake の流れの名前（B40/B41）、test_question_writer の「今組む」（コードの問いに戻す）。
 
