@@ -55,19 +55,23 @@ export function installMapAttribution(map: Map, label: () => string) {
     wrapper.addEventListener(name, stop);
   }
   const timer = setTimeout(collapse, 5000);
-  // dragstart is user initiated; movestart would also hide on initial fitBounds.
-  const listen = () => {
-    for (const name of ["dragstart", "zoomstart", "click"]) map.on(name, collapse);
-  };
-  map.whenReady(listen);
-  map.getContainer().addEventListener("pointerdown", collapse);
+  // zoomstart also fires for fitBounds/flyTo. Listen to user input instead.
+  const mapEvents = ["dragstart", "click"];
+  const inputEvents = ["pointerdown", "wheel", "click", "keydown"];
+  const container = map.getContainer();
+  for (const name of mapEvents) map.on(name, collapse);
+  // Capture sees zoom-control clicks even though Leaflet stops their propagation.
+  for (const name of inputEvents) container.addEventListener(name, onInput, true);
+  function onInput(event: Event) {
+    if (event.target instanceof Node && wrapper.contains(event.target)) return;
+    collapse();
+  }
   update();
   return () => {
     observer.disconnect();
     clearTimeout(timer);
-    map.off("load", listen);
-    map.getContainer().removeEventListener("pointerdown", collapse);
-    for (const name of ["dragstart", "zoomstart", "click"]) map.off(name, collapse);
+    for (const name of inputEvents) container.removeEventListener(name, onInput, true);
+    for (const name of mapEvents) map.off(name, collapse);
     wrapper.remove();
   };
 }

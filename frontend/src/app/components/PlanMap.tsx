@@ -32,6 +32,8 @@ export interface MapPoint {
 interface PlanMapProps {
   showRoute?: boolean;
   selectedLeg?: TimelineLeg | null;
+  /** Schedule minutes shared with the itinerary, matched by endpoint numbers. */
+  planLegs?: TimelineLeg[];
   destination?: LatLon | null;
   onClear?: () => void;
   points: MapPoint[];
@@ -136,6 +138,7 @@ export default function PlanMap({
   points,
   showRoute = true,
   selectedLeg,
+  planLegs = [],
   destination,
   onClear,
   focus,
@@ -264,13 +267,13 @@ export default function PlanMap({
   // ピンと線（点が変わったときだけ作り直す）。
   const legsKey = (legs ?? [])
     .map(
-      (l) => `${l.from_no}>${l.to_no}:${l.duration_s}:${l.geometry.coordinates.length}`,
+      (l) => `${l.from_no}>${l.to_no}:${l.profile}:${l.duration_s}:${l.distance_m}:${l.geometry.coordinates.length}`,
     )
     .join("|");
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
   const key =
     points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}`).join("|") +
-    `#${showRoute}#${legsKey}#${originKey}#${lang}#${selectedLeg?.from_no}:${selectedLeg?.to_no}#${destination?.lat},${destination?.lon}`;
+    `#${planLegs.map((l) => `${l.from_no}>${l.to_no}:${l.minutes}`).join("|")}#${showRoute}#${legsKey}#${originKey}#${lang}#${selectedLeg?.from_no}:${selectedLeg?.to_no}#${destination?.lat},${destination?.lon}`;
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
@@ -301,8 +304,12 @@ export default function PlanMap({
       });
       if (chosen) {
         const km = leg.distance_m / 1000;
+        const scheduled = leg.profile !== "foot"
+          ? planLegs.find((p) => p.from_no === leg.from_no && p.to_no === leg.to_no)
+          : undefined;
+        const minutes = scheduled?.minutes ?? Math.ceil(leg.duration_s / 60 / 5) * 5;
         pl.bindTooltip(
-          `${t(leg.profile === "foot" ? "route.leg_label_walk" : "route.leg_label", { min: Math.round(leg.duration_s / 60) })}・${km >= 10 ? Math.round(km) : km.toFixed(1)}km`,
+          `${t(leg.profile === "foot" ? "route.leg_label_walk" : "route.leg_label", { min: minutes })}・${km >= 10 ? Math.round(km) : km.toFixed(1)}km`,
           { permanent: true, direction: "center", className: "route-label" },
         );
       }
