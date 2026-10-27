@@ -259,3 +259,92 @@ async def test_relaxed_afternoon_without_afternoon_keeps_morning_duration():
     p = await run_plan_day(PlanDayArgs(), t)
     assert p.slots == t.plan_payload.slots
     assert not p.edit_result['changed']
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('op', ['set_start', 'set_end'])
+@pytest.mark.parametrize('route', ['plan_day', 'edit_plan'])
+@pytest.mark.asyncio
+async def test_unchanged_time_acknowledges_the_condition(lang, op, route):
+    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.planning.edits import clock
+    from test_planning_edit_engine import setup, run
+    t = base_turn(shown=run(setup(540), lang=lang), lang=lang)
+    before = t.plan_payload
+    value = getattr(before.plan_state.conditions, 'start_time' if op == 'set_start' else 'end_time').value
+    value = value if value is not None else 16 * 60
+    when = clock(value)
+    t.user_text = (f'Start at {when}' if op == 'set_start' else f'Back by {when}') if lang == 'en' else (f'出発は{when}からにして' if op == 'set_start' else f'帰りは{when}までにしたい')
+    # 前の直しの記録を持つ表示中プランでも、前の返事へ戻らない。
+    before.edit_result = {'reply': 'Old edit reply', 'changed': True}
+    before.change_note = ''
+    p = await run_plan_day(PlanDayArgs(), t) if route == 'plan_day' else run_plan_edit([PlanEditOp(op=op, time=t.user_text)], t)
+    assert p.slots == before.slots
+    answer = _chat_plan_text(p, t, Settings())
+    assert when in answer
+    assert (p.departure.time if op == 'set_start' else p.return_leg.time) in answer
+    assert ('itinerary stays' if lang == 'en' else '行程はそのまま') in answer
+    assert not any(s in answer for s in ['preference', '好み', 'materials', 'Old edit reply'])
+    if route == 'edit_plan':
+        assert not p.question
+        assert 'unresolved_or_unchanged_time' not in str(p.edit_result)
+        assert p.edit_result['reply'] == answer
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_time_ack_never_claims_unmet_or_changed_itinerary(lang):
+    from app.usecases.planning.edit_ops import unchanged_time_reply
+    t = base_turn(lang=lang)
+    before = t.plan_payload
+    assert unchanged_time_reply(before, before, [PlanEditOp(op='set_end', time='until 9:00')], lang) is None
+    assert unchanged_time_reply(before, before, [PlanEditOp(op='set_start', time='10:30')], lang) is None
+    assert unchanged_time_reply(before, before, [PlanEditOp(op='set_end', time='until 17:00'), PlanEditOp(op='fewer')], lang) is None
+    after = before.model_copy(deep=True)
+    after.slots.pop()
+    assert unchanged_time_reply(before, after, [PlanEditOp(op='set_end', time='until 17:00')], lang) is None
+
+
+@pytest.mark.parametrize('text', ['Tell me about the Kujukushima in Kisakata too', '九十九島のことも教えて'])
+@pytest.mark.asyncio
+async def test_c2_kujukushima_question_searches_without_preference(text):
+    t = turn(text=text)
+    model = ScriptedChatModel(script=[{'content': 'An answer.'}])
+    graph = build_graph(model, settings=Settings(force_first_tool_call=True))
+    await graph.ainvoke(initial_state([{'role': 'user', 'content': text}]), {'configurable': {'plan_turn': t}})
+    names = {s['function']['name'] for s in model.seen_tools[0]}
+    assert names & {'search_knowledge', 'grep_knowledge'}
+    assert not names & {'plan_day', 'edit_plan'}
+
+
+def test_name_origin_eval_allows_factual_uncertainty_but_rejects_edit_refusal():
+    import json
+    import re
+    from pathlib import Path
+    cases = map(json.loads, (Path(__file__).resolve().parents[2] / 'eval/dialogue/cases.jsonl').read_text().splitlines())
+    case = next(c for c in cases if c['id'] == 'L2-EN-EDIT-103')
+    pattern = case['turns'][3]['expect']['answer.not_regex']
+    assert not re.search(pattern, "So I couldn't confirm the etymology of Chokai in the materials I have.")
+    assert re.search(pattern, "I couldn't confirm a change in the materials I have.")
+    assert re.search(pattern, 'Plan displayed')
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_already_timely_edit_keeps_slots_without_replanning(monkeypatch, lang):
+    from app.usecases.chat_turn import _chat_plan_text
+    from test_planning_edit_engine import setup, run
+    shown = run(setup(540), lang=lang)
+    assert shown.return_leg and shown.return_leg.time < '16:00'
+    t = base_turn(shown=shown, lang=lang, text='Back by 16:00' if lang == 'en' else '帰りは16時までにしたい')
+    def no_rebuild(*a, **kw):
+        raise AssertionError('An already timely itinerary must keep its durations and order')
+    monkeypatch.setattr('app.usecases.planning.engine.plan', no_rebuild)
+    p = run_plan_edit([], t)
+    assert p.slots == shown.slots and p.return_leg == shown.return_leg
+    assert p.plan_state.conditions.end_time.value == 960
+    assert shown.plan_state.conditions.end_time.value is None
+    assert '16:00' in p.change_note
+    t2 = base_turn(shown=p, lang=lang, text=t.user_text, previous=p.change_note)
+    again = run_plan_edit([], t2)
+    assert '16:00' in again.edit_result['reply']
+    assert '16:00' in _chat_plan_text(again, t2, Settings())
+    assert not again.question
