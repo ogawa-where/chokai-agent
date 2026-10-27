@@ -188,9 +188,12 @@ def test_real_uncertain_english_replies(apostrophe):
 @pytest.mark.parametrize('uncertainty', [
     '確認できません', '確認できませんでした', '記載されていません', '記載がありません',
     '分かりません', 'わかりません', '手元の資料では不明です', 'ナレッジには情報がありません',
+    '明記はありません', '明記がありません', '明記されていません', '明記なし',
+    '記載はありません', '情報はありません', '見当たりません',
     "I couldn't confirm", 'I could not find', "I can't verify", 'I cannot confirm',
     "I don't have information", 'I do not have access to information', 'not listed',
     'not mentioned', 'no information', "I'm not sure", 'I’m not sure',
+    'not stated', 'not specified', "doesn't say", 'doesn’t say', 'does not say', 'no mention',
 ])
 def test_first_sentence_uncertainty_blocks_all_highlights(uncertainty):
     text = f'{uncertainty}。料金は500円です。トイレがあります。'
@@ -251,3 +254,27 @@ def test_real_hours_cut_before_annotation(annotation):
 def test_later_uncertainty_keeps_grounded_facts():
     text = '料金は500円です。営業時間は確認できませんでした。'
     assert [s['text'] for s in highlights(text, '料金と営業時間は？', [text])] == ['料金は500円です']
+
+
+@pytest.mark.parametrize('text', [
+    '祓川ヒュッテ（秋田県営祓川山荘）について、ナレッジに「要予約／予約不要」の明記はありません。'
+    '（出典: guide.md）\n\n確認できたのは次の点です。宿直のいる日は要予約です。',
+    '祓川ヒュッテ（秋田県営祓川山荘）について、ナレッジに「予約が必要か」の明記はありません。'
+    '手元の資料では、予約の要否・予約方法・予約開始日は確認できませんでした。',
+])
+def test_real_haraikawa_reservation_uncertainty(text):
+    assert highlights(text, '祓川ヒュッテは予約が要りますか？', ['要予約。予約不要。予約が必要。']) == []
+
+
+@pytest.mark.parametrize('sentence', [
+    'ナレッジに「要予約／予約不要」の明記はありません。',
+    '要予約、予約不要のどちらかは不明です。',
+    '予約が必要かは不明です。',
+    '要予約 ※資料に明記はありません。',
+    'The guide does not say whether booking required applies.',
+    'Whether reservation is required is not specified.',
+])
+def test_uncertain_sentence_never_provides_fact_tokens(sentence):
+    text = '料金は500円です。' + sentence
+    spans = highlights(text, '料金と予約について教えて', [text])
+    assert [s['text'] for s in spans] == ['料金は500円です']
