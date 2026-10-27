@@ -4,3 +4,23 @@
 @import "./plan.css";
 @import "./dark.css";
 @import "./chat-thought.css";
+
+/* 計画42 管理画面 */
+.admin-users { border-collapse: collapse; table-layout: fixed; }
+.admin-users th { text-align: left; font-weight: 500; color: var(--muted-foreground); }
+.admin-users th, .admin-users td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.admin-users th:first-child { width: 23%; }
+.admin-users th:nth-child(4), .admin-users td:nth-child(4), .admin-users th:last-child, .admin-action { text-align: right; }
+.admin-users th:last-child { width: 23%; }
+@media (max-width: 767px) {
+  .admin-users, .admin-users tbody { display: block; }
+  .admin-users thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-users tr { display: block; position: relative; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .admin-users td { padding: 0; border: 0; }
+  .admin-users .admin-name { display: flex; align-items: baseline; gap: 4px; padding-right: 76px; margin-bottom: 4px; }
+  .admin-name > span:first-child { min-width: 0; }
+  .admin-name > span:nth-child(2) { flex-shrink: 0; }
+  .admin-users .admin-detail { display: inline; font-size: 14px; color: var(--muted-foreground); }
+  .admin-users .admin-role { position: absolute; right: 0; top: 10px; }
+  .admin-users .admin-action { display: block; margin-top: 4px; }
+}

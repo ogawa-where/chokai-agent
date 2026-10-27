@@ -54,12 +54,12 @@ it("最後の管理者を無効化し、確認後だけ役割を送信する", a
 });
 it("モデル確認後に切り替え中の文と無効なボタンを出す", async () => {
   const mock = mockAdmin(); render(<AdminScreen {...props()} />); await screen.findByText("model-fast");
-  fireEvent.click(screen.getAllByRole("button", { name: "このモデルに切り替える" })[1]);
+  fireEvent.click(screen.getByRole("button", { name: "切り替える" }));
   const dialog = await screen.findByRole("dialog"); expect(dialog).toHaveTextContent("全員の会話が止まります");
   mock.mockImplementation(() => Promise.resolve(json(200, { ...model, switching: true, target: "fast" })));
   fireEvent.click(within(dialog).getByRole("button", { name: "変更する" }));
   expect(await screen.findByRole("status")).toHaveTextContent("切り替え中…約40秒");
-  expect(screen.getAllByRole("button", { name: "このモデルに切り替える" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
+  expect(screen.getAllByRole("button", { name: "切り替える" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
   expect(mock).toHaveBeenCalledWith("/admin/model", expect.objectContaining({ method: "POST", body: JSON.stringify({ target: "fast" }) }));
 });
 it("3秒ごとに切り替え状態を見て完了後は止める", async () => {
@@ -73,7 +73,7 @@ it("3秒ごとに切り替え状態を見て完了後は止める", async () => 
 it("無効設定と切り替え失敗を表示する", async () => {
   mockAdmin({ switch_enabled: false, last_error: "失敗しました" }); render(<AdminScreen {...props()} />);
   await screen.findByText("モデル切り替えが設定されていないため使えません"); expect(screen.getByRole("alert")).toHaveTextContent("失敗しました");
-  expect(screen.getAllByRole("button", { name: "このモデルに切り替える" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
+  expect(screen.getAllByRole("button", { name: "切り替える" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
 });
 it("一般セッションでは管理APIを呼ばず戻るリンクを出す", () => {
   const mock = mockAdmin(); render(<AdminScreen {...props()} user={{ ...user, is_admin: false }} />);
@@ -87,7 +87,7 @@ it("管理リンクは管理セッションに限る", async () => {
 it("501人を50行ずつ表示して絞り込む", async () => {
   vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string) => Promise.resolve(json(200, url === "/admin/users" ? { users: Array.from({ length: 501 }, (_, i) => ({ ...users[1], id: i + 10, display_name: `利用者${i}` })), me: 1 } : model))));
   render(<AdminScreen {...props()} />); await screen.findByText("利用者0"); expect(screen.getAllByRole("row")).toHaveLength(51);
-  fireEvent.click(screen.getByRole("button", { name: "もっと見る" })); expect(screen.getAllByRole("row")).toHaveLength(101);
+  fireEvent.click(screen.getByRole("button", { name: "もっと見る（残り 451 人）" })); expect(screen.getAllByRole("row")).toHaveLength(101);
   fireEvent.change(screen.getByLabelText("呼び名で絞り込み"), { target: { value: "利用者500" } }); expect(screen.getAllByRole("row")).toHaveLength(2);
 });
 it("chat の503は切り替えの文を保つ", async () => {
@@ -102,4 +102,34 @@ it("役割変更の409はサーバの文を表示する", async () => {
   mock.mockImplementation((url: string, init?: RequestInit) => Promise.resolve(init?.method === "PUT" ? json(409, { detail: "管理者が1人もいなくなるため変更できません" }) : json(200, url === "/admin/users" ? { users, me: 1 } : model)));
   fireEvent.click(within(dialog).getByRole("button", { name: "変更する" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("管理者が1人もいなくなるため変更できません");
+});
+
+it("モデルを表より先に置き、自分の表示と役割の絞り込みを保つ", async () => {
+  mockAdmin(); render(<AdminScreen {...props()} />);
+  await screen.findByText("はるか");
+  expect(screen.getByText("（あなた）")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "モデル" }).compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const group = screen.getByRole("group", { name: "ロール" });
+  fireEvent.click(within(group).getByRole("button", { name: "Admin" }));
+  expect(within(group).getByRole("button", { name: "Admin" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByText("メンバー")).not.toBeInTheDocument();
+  fireEvent.click(within(group).getByRole("button", { name: "Member" }));
+  expect(screen.queryByText("はるか")).not.toBeInTheDocument();
+  expect(screen.getByText("メンバー")).toBeInTheDocument();
+  fireEvent.click(within(group).getByRole("button", { name: "すべて" }));
+  expect(screen.getByText("はるか")).toBeInTheDocument();
+});
+it("切り替え中の経過秒を毎秒更新しボタンを無効にする", async () => {
+  vi.useFakeTimers(); mockAdmin({ switching: true });
+  await act(async () => { render(<AdminScreen {...props()} />); });
+  expect(screen.getByRole("status")).toHaveTextContent("経過 0秒");
+  await act(async () => { await vi.advanceTimersByTimeAsync(23000); });
+  expect(screen.getByRole("status")).toHaveTextContent("経過 23秒");
+  expect(screen.getAllByRole("button").every(b => (b as HTMLButtonElement).disabled)).toBe(true);
+});
+it("英語でも概要とモデルの説明を表示する", async () => {
+  setCurrentLang("en"); mockAdmin(); render(<AdminScreen {...props()} />);
+  await screen.findByText("2 users · 1 administrators");
+  expect(screen.getByText("(you)")).toBeInTheDocument();
+  expect(screen.getByText("Strong Japanese · slower")).toBeInTheDocument();
 });
