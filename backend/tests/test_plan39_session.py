@@ -63,12 +63,17 @@ async def test_plan_action_and_events(monkeypatch):
     await conversations._save_snapshot(repos, user.id, prep.conversation.id, offer.payload, 'chat', None, None)
     result = await conversations.apply_plan_action(repos, user, prep.conversation.id, offer.payload.question.options[0].action, NOW, answer='延ばす')
     assert result.reply_message == result.payload.change_note
+    rows = await repos.list_messages(prep.conversation.id)
+    assert result.reply_highlights
+    assert [h.model_dump() for h in result.reply_highlights] == rows[-1].meta["highlights"]
     assert activities(result.payload)['ACT-1001'].after_sunset
     assert result.payload.first_ok is False
     skipped = await conversations.apply_plan_action(repos, user, prep.conversation.id, PlanAction(kind='skip_question', key='edit'), NOW, answer='このままで')
     assert skipped.payload.slots == result.payload.slots
     assert skipped.payload.question is None
     assert skipped.reply_message == 'では、このままにします。'
+    rows = await repos.list_messages(prep.conversation.id)
+    assert [h.model_dump() for h in skipped.reply_highlights] == rows[-1].meta['highlights']
     events = await repos.list_events(user.id)
     assert [e.data['status'] for e in events if e.kind == 'edit_result'] == ['offered', 'applied']
     assert [e.data['intent'] for e in events if e.kind == 'edit_requested'] == ['add_one', 'extend']

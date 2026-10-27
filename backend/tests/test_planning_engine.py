@@ -331,6 +331,7 @@ def test_post_plan_returns_plan_json(client, monkeypatch):
     conv_id = _conversation(client, state(OCT18))
     res = client.post("/plan", json={"conversation_id": conv_id})
     assert res.status_code == 200
+    assert res.json()["reply_highlights"] == []
     plan_json = res.json()["plan"]
     assert plan_json["status"] == "ok" and len(plan_json["slots"]) >= 2
     assert plan_json["weather"]["source"] == "気象庁"
@@ -338,6 +339,33 @@ def test_post_plan_returns_plan_json(client, monkeypatch):
     body = {"conversation_id": conv_id, "action": {"kind": "chip", "chip_id": "no_car"}}
     res = client.post("/plan", json=body)
     assert res.status_code == 200 and res.json()["plan"]["plan_state"]["conditions"]["has_car"]["value"] is False
+
+
+def test_post_plan_reply_highlights_match_saved_message(client, monkeypatch):
+    import asyncio
+    from app.core.settings import get_settings
+    from app.schemas.plan import Theme
+
+    monkeypatch.setattr(get_settings(), "intake_questions", False)
+
+    async def themed_plan(st, action=None, **kwargs):
+        payload = plan(st, NOW, fair(OCT18), action, data=D)
+        payload.theme = Theme(kind="narrative", text="鳥海山の自然を楽しむ一日です。")
+        return payload
+
+    from app.usecases import conversations
+    monkeypatch.setattr(conversations, "build_plan", themed_plan)
+    conv_id = _conversation(client, state(OCT18))
+    res = client.post("/plan", json={"conversation_id": conv_id, "answer": "お願いします"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["plan"]["status"] == "ok" and body["plan"]["theme"]
+    rows = asyncio.run(client.repos.list_messages(conv_id))
+    reply = next(m for m in reversed(rows) if m.meta.get("kind") == "plan_reply")
+    assert body["reply_message"] == reply.content
+    assert body["reply_highlights"] == reply.meta["highlights"]
+    assert body["reply_highlights"]
+    assert any(h["text"] in body["plan"]["theme"]["text"] for h in body["reply_highlights"])
 
 
 def test_post_plan_rejects_bad_action(client):

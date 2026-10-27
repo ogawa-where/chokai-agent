@@ -11,6 +11,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.chat import Highlight
+
 ValueId = Literal["view", "learn", "move", "rest", "local", "unique"]
 VALUE_IDS: tuple[ValueId, ...] = ("view", "learn", "move", "rest", "local", "unique")
 
@@ -555,6 +557,7 @@ class PlanResponse(BaseModel):
     trace: list[PlanTraceRow] = Field(default_factory=list)
     question_message: str | None = None
     reply_message: str | None = None
+    reply_highlights: list[Highlight] = Field(default_factory=list)
     plan: PlanPayload
     snapshot_id: int
     conversation_id: int

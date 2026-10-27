@@ -235,7 +235,7 @@ describe("SSE の plan イベントと /plan", () => {
       .fn()
       .mockResolvedValue(
         new Response(
-          JSON.stringify({ plan: REMOVED, snapshot_id: 2, conversation_id: CONV_ID }),
+          JSON.stringify({ plan: REMOVED, snapshot_id: 2, conversation_id: CONV_ID, reply_highlights: [{ start: 0, end: 2, kind: "plan", text: "変更" }] }),
           { status: 200 },
         ),
       );
@@ -251,6 +251,7 @@ describe("SSE の plan イベントと /plan", () => {
     expect(init.credentials).toBe("include");
     expect(JSON.parse(String(init.body))).toEqual({ conversation_id: CONV_ID, action });
     expect(got.change_note).toBe(REMOVED.change_note);
+    expect(got.reply_highlights).toEqual([{ start: 0, end: 2, kind: "plan", text: "変更" }]);
   });
 
   it("/plan の 422 は ApiError の detail を出す", async () => {
@@ -560,7 +561,7 @@ describe("会話の画面とプラン", () => {
     setDesktop(true);
     const postPlanMock = vi
       .fn()
-      .mockResolvedValue({ ...OK, change_note: "日付を10月18日（日）にしました" });
+      .mockResolvedValue({ ...OK, change_note: "日付を10月18日（日）にしました", reply_message: "鳥海山の自然を楽しむ一日です。", reply_highlights: [{ start: 0, end: 15, kind: "plan", text: "鳥海山の自然を楽しむ一日です" }] });
     await startPlan(NEED_DATE, postPlanMock);
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(
@@ -573,7 +574,8 @@ describe("会話の画面とプラン", () => {
       kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     }, "10月12日（月）に行きます");
     expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("10月12日（月）に行きます");
-    await screen.findByTestId("plan-panel");
+    const reply = await screen.findByText("鳥海山の自然を楽しむ一日です", { selector: "mark" }, { timeout: 10000 });
+    expect(reply).toBeVisible();
   });
 
   it("need_time は会話内の時刻フォームから /plan で出発と終了を決める", async () => {
