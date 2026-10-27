@@ -278,7 +278,7 @@ def _lunch_choice(items, ctx, position, named=None):
         am = _leg(ctx, a, spot.site_id)[0]
         mb = _leg(ctx, spot.site_id, b)[0]
         added = am + mb - ab
-        if added > (60 if named else 30):
+        if added > (60 if named else 30 + ctx.day_shape.lunch_search_extra):
             continue
         begin = max(lunch.begin, prev.end + am if prev else ctx.start + am)
         if begin > 810 or begin + 60 + _leg(ctx, spot.site_id, None)[0] > ctx.end:
@@ -307,7 +307,7 @@ def _lunch_choice(items, ctx, position, named=None):
             continue
         cost = (_leg(ctx, ctx.day_shape.lunch_near, spot.site_id)[0] if ctx.day_shape.lunch_near else
                 am if position == "morning" else mb if position == "afternoon" else added)
-        if ctx.day_shape.lunch_near and cost > (60 if named else 30):
+        if ctx.day_shape.lunch_near and cost > (60 if named else 30 + ctx.day_shape.lunch_search_extra):
             continue
         value = sum(spot.value_tags.get(v, 0) for v in ctx.chosen_values)
         choices.append(((cost, -value, spot.id), spot, begin, checks, suffix))
@@ -318,6 +318,8 @@ def _finish(items, ctx):
     from dataclasses import replace
     items = [copy(it) for it in items]
     lunch = next((it for it in items if it.kind == "lunch"), None)
+    if lunch and ctx.day_shape.lunch_packed:
+        lunch.packed = True
     if lunch and not lunch.packed:
         pos = ctx.day_shape.lunch_position or "between"
         i = items.index(lunch)
@@ -515,12 +517,14 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     required_ids = set(pins.values()) | set(includes)
     pin_areas = {ctx.data.site_of(ctx.data.activities[aid]).area for aid in required_ids}
     search_areas = sorted(pin_areas) if required_ids else ([a for a in areas if a not in excluded_areas] or areas)
+    if ctx.day_shape.edit_area in ctx.data.areas:
+        search_areas = [ctx.day_shape.edit_area]
     ranked = []
     usable_areas = set()
     lunch_required = ctx.start < 720 and ctx.end >= 810
     for area in areas:
         mode = _mode_for(ctx, area)
-        cands = [ev for ev in evaluator.all(mode).values() if _usable(ev, ctx) and ctx.data.site_of(ev.act).area == area]
+        cands = [ev for ev in evaluator.all(mode).values() if _usable(ev, ctx) and (ctx.data.site_of(ev.act).area == area or ctx.day_shape.edit_area == area and ev.act.id in required_ids)]
         if cands:
             usable_areas.add(area)
         if area not in search_areas:

@@ -362,3 +362,36 @@ async def test_stop_only_during_intake():
     p=payload()
     p.plan_state.intake=False
     assert await answer_pending_intake(PlanTurn(plan_payload=p,user_text='もう組んで'),Settings(question_writer=False)) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('enabled', [True, False])
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+async def test_final_question_shape_includes_lead(enabled, lang):
+    from app.usecases.question_writer import question_shape
+    c = candidate(lang)
+    p = payload(c)
+    p.question.lead = ('承知しました。大切にしたいことを確認しました。' * 4 if lang == 'ja'
+                       else 'I understand. Thank you for sharing your preferences. ' * 5)
+    async def replan(st):
+        raise AssertionError('再計画は不要')
+    out, _ = await finalize_question(p, settings=Settings(question_writer=enabled), lang=lang, replan=replan,
+        llm=Fake({'id':c.id, 'question':c.text}))
+    assert out.question.text == c.text
+    assert question_shape(out.question.text, lang)
+
+
+@pytest.mark.asyncio
+async def test_verbose_rain_question_falls_back():
+    from app.usecases.question_writer import question_shape
+    c = candidate(facts=['10月31日（土）', '60%'])
+    c.text = '10月31日（土）は雨の予報（降水確率60%）です。屋内中心にしますか？'
+    p = payload(c)
+    p.question.lead = 'ありがとうございます。'
+    verbose = 'ご希望を踏まえると、10月31日（土）は雨の予報（降水確率60%）ですので、天候による影響を避けつつ、一人ひとりの希望や体力に合わせて、ご同行の皆さまもゆっくりと無理なく過ごせる計画を考えることが一番大切だと考えます。どちらを希望されますか？'
+    async def replan(st):
+        raise AssertionError('再計画は不要')
+    out, log = await finalize_question(p, settings=Settings(question_writer=True), lang='ja', replan=replan,
+        llm=Fake({'id':c.id, 'question':verbose}))
+    assert question_shape(out.question.text, 'ja')
+    assert log['chosen']['by'] == 'fallback'

@@ -14,6 +14,7 @@ from app.usecases.highlights import compute_highlights
 from app.usecases.llm_profile import message_meta
 
 import json
+import re
 import logging
 from time import monotonic
 from collections.abc import Sequence
@@ -213,6 +214,23 @@ async def previous_activities(repos, user_id, conversation_id):
     return []
 
 
+def history_message(row, lang: str) -> ChatMessage:
+    """保存した本文は変えず、コードの行程だけを履歴で圧縮する。"""
+    meta = row.meta or {}
+    text = row.content
+    if row.role == 'assistant' and (meta.get('plan') or meta.get('plan_payload') or meta.get('kind') in ('plan', 'plan_reply')):
+        marker = ('(Plan displayed. See “Current plan” for its contents.)' if lang == 'en'
+                  else '（プランを表示しました。今の中身は「表示中のプラン」）')
+        note = meta.get('change_note')
+        if not note and meta.get('kind') == 'plan_reply':
+            note = text
+        if note:
+            first = re.split(r'(?<=[。？！])|(?<=[.!?])\s+', note, maxsplit=1)[0][:80]
+            marker += (' ' if lang == 'en' else '') + first
+        text = marker
+    return ChatMessage(role=row.role, content=text)
+
+
 async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None, text: str,
                        now: datetime, client_turn_id: str | None = None, here=None) -> TurnPrep:
     """会話を用意して user message を保存し、usecase へ渡す履歴と状態を作る。
@@ -244,7 +262,7 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     await repos.touch_conversation(conv.id, now)
     rows = await repos.list_messages(conv.id)
     # 答えが付かなかった user 発話が続いても、merge_same_role が次の発話へ改行でつなぐ（意図した動作）
-    history = trim_history(merge_same_role([ChatMessage(role=r.role, content=r.content) for r in rows]))
+    history = trim_history(merge_same_role([history_message(r, user.lang) for r in rows]))
     plan_state, snap = await current_state(repos, user.id, conv.id)
     if snap is None:
         activities = await previous_activities(repos, user.id, conv.id)
@@ -372,12 +390,16 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る（§5.1 C）
     await repos.set_preferences(user_id, prefs)
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
+    edit_log = (payload.__pydantic_private__ or {}).get('_edit_tool_log')
+    if edit_log:
+        await repos.add_event(user_id, conversation_id, 'edit_requested', edit_log['request'])
+        await repos.add_event(user_id, conversation_id, 'edit_result', edit_log['result'])
     for entry in payload.plan_state.history:
-        if entry.kind == 'edit' and entry.seq > previous_seq:
+        if not edit_log and entry.kind == 'edit' and entry.seq > previous_seq:
             intent, _, target = (entry.target or '').partition(':')
             detail = json.loads(entry.change or '{}')
-            await repos.add_event(user_id, conversation_id, 'edit_requested', {'intent': intent, 'target': target})
-            await repos.add_event(user_id, conversation_id, 'edit_result', {'status': entry.reason, 'reason': detail.get('reason', 'already'), 'options': detail.get('options', [])})
+            await repos.add_event(user_id, conversation_id, 'edit_requested', {'source': 'text', 'ops': detail.get('ops', []), 'intent': intent, 'target': target})
+            await repos.add_event(user_id, conversation_id, 'edit_result', {'status': entry.reason, 'applied': detail.get('applied', []), 'not_applied': detail.get('not_applied', []), 'reason': detail.get('reason', 'already'), 'options': detail.get('options', [])})
     def question_key(raw):
         status = raw.get("status")
         return ("visit_date" if status == "need_date" else "start_time" if status == "need_time"

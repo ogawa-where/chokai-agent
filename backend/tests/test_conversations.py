@@ -268,7 +268,7 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     second = calls[1]
     assert [(m.role, m.content) for m in second["messages"]] == [
         # 計画30：保留中の問い（何人で行きますか？）は次の発話の前に assistant として残り、履歴では前の答えに合わさる
-        ("user", "10月18日に水辺へ"), ("assistant", "最終の文\n何人で行きますか？"), ("user", "駐車場は？")]
+        ("user", "10月18日に水辺へ"), ("assistant", "（プランを表示しました。今の中身は「表示中のプラン」）\n何人で行きますか？"), ("user", "駐車場は？")]
     assert second["plan_state"].conditions.visit_date.value == DAY
     assert "water" in second["plan_state"].interests
     # 表示中のプラン＝保存した snapshot の payload（§4.3）。1ターン目は snapshot が無いので None
@@ -1259,3 +1259,48 @@ async def test_prepare_precreated_title_only_changes_before_first_user_message(r
     prep = await conversations.prepare_turn(repos, user, conv.id, "次の質問", T0)
     assert prep.conversation.title == text[:30]
     assert (await repos.get_conversation(conv.id)).title == text[:30]
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_plan_history_compression_preserves_storage(lang):
+    from types import SimpleNamespace
+    content = ('午後の温泉を外しました。長い行程の説明。' if lang == 'ja'
+               else 'Removed the afternoon hot spring. A long itinerary narrative.')
+    row = SimpleNamespace(role='assistant', content=content, meta={'plan':True, 'change_note':content})
+    result = conversations.history_message(row, lang)
+    assert ('表示中のプラン' if lang == 'ja' else 'Current plan') in result.content
+    assert ('午後の温泉を外しました。' if lang == 'ja' else 'Removed the afternoon hot spring.') in result.content
+    assert ('長い行程' if lang == 'ja' else 'long itinerary') not in result.content
+    assert row.content == content
+
+
+@pytest.mark.parametrize('role,meta', [('user', {'plan':True}), ('assistant', {}), ('assistant', {'kind':'plan_question'})])
+def test_non_plan_history_unchanged(role, meta):
+    from types import SimpleNamespace
+    row = SimpleNamespace(role=role, content='料金の説明です。', meta=meta)
+    assert conversations.history_message(row, 'ja').content == row.content
+
+
+def test_edit_events_persist_without_internal_log_leaking(client, repos, scripted):
+    from app.usecases.question_writer import plan_event_data
+    _, script = scripted
+    _register(client)
+    payload = _payload()
+    payload.change_note = '午後の行き先を減らしました。'
+    log = {'request': {'source':'llm', 'ops':[{'op':'fewer'}]},
+           'result': {'status':'applied', 'applied':['fewer'], 'not_applied':[]}}
+    payload.__pydantic_private__ = {'_edit_tool_log':log}
+    events = _plan_turn_events(payload)
+    events[1]['data'] = plan_event_data(payload)
+    script.append(events)
+    res = client.post('/chat', json={'message':'行き先を減らして'})
+    assert res.status_code == 200
+    assert '_edit_tool_log' not in res.text
+    requested = [e for e in repos._events if e.kind == 'edit_requested']
+    results = [e for e in repos._events if e.kind == 'edit_result']
+    assert len(requested) == len(results) == 1
+    assert requested[0].data == log['request']
+    assert results[0].data == log['result']
+    conv_id = int(res.headers['x-conversation-id'])
+    snap = asyncio_run(repos.latest_snapshot(conv_id))
+    assert '_edit_tool_log' not in snap.payload

@@ -21,6 +21,7 @@ import json
 import os
 import sys
 import threading
+import time
 from datetime import datetime, timedelta, date
 from pathlib import Path
 
@@ -193,7 +194,15 @@ def values_option(options, turn, lang='ja'):
             'action': {'kind': 'set_condition', 'key': 'values', 'value': ','.join(ids[:2])}}
 
 
-async def run_case(client, repos, case, run, timeout=120):
+def experience_option(options, requested=None):
+    """希望する体験札を選び、未提示なら自由文回答へ戻す。"""
+    if requested is None:
+        return next(o for o in options if o['action'].get('chip_id') == 'omakase')
+    return next((o for o in options if o.get('activity_id') == requested
+                 or o['action'].get('value') == requested), None)
+
+
+async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None):
     """§5.4: 新規ユーザーで、一度に一つのケースだけを流す。"""
     client.cookies.clear()
     today = datetime.now(JST).date().isoformat()
@@ -211,7 +220,13 @@ async def run_case(client, repos, case, run, timeout=120):
     from app.crud.activity_store import get_planning_data
     activity_tags = {a.id: [t for t in (a.primary_tag, a.secondary_tag) if t]
                      for a in get_planning_data().activities.values()}
-    for turn in case.get('turns', []):
+    previous_answer = None
+    for turn_index, turn in enumerate(case.get('turns', []), 1):
+        # ケース全体の問診指定を各ターンで引き継ぎ、個別指定で上書きする。
+        turn = {**turn, 'answers': {**case.get('answers', {}), **turn.get('answers', {})}}
+        started = time.perf_counter()
+        if turn_observer:
+            turn_observer(turn_index, turn)
         offset = len(repos._events)
         try:
             op = turn.get('op')
@@ -296,8 +311,20 @@ async def run_case(client, repos, case, run, timeout=120):
                         question = plan['question']
                         key, options = question['key'], question['options']
                         if status == 'need_experience':
-                            option = next(o for o in options if o['action'].get('chip_id') == 'omakase')
-                            record['auto_omakase'] = True
+                            requested = turn.get('answers', {}).get('experience')
+                            option = experience_option(options, requested)
+                            if option is None:
+                                # 希望の札が無ければ研究者と同様に自由文で指定する。
+                                answer = ('森子大物忌神社・滝沢口登拝道のフットパスがいいです'
+                                          if case.get('lang', 'ja') == 'ja' else
+                                          'I would like the Moriko Omonoimi Shrine and Takizawa Pilgrimage Footpath.')
+                                response, events = await asyncio.wait_for(stream_chat(client, {
+                                    'message': answer, 'conversation_id': conversation_id}), timeout)
+                                record.setdefault('auto_answers', []).append({'key': key, 'label': answer})
+                                record.update(normalize(response.status_code, events, record))
+                                continue
+                            if requested is None:
+                                record['auto_omakase'] = True
                         elif key in ('stay', 'origin', 'start_past'):
                             option = intake_option(question, turn.get('answers', {}), plan, expect=turn.get('expect', {}))
                         elif key == 'values':
@@ -338,7 +365,8 @@ async def run_case(client, repos, case, run, timeout=120):
         except Exception as exc:
             record = normalize(0, [], previous)
             record['error'] = f'{type(exc).__name__}: {exc}'
-        record.update(input=turn, prev_ref=prev_ref, activity_tags=activity_tags)
+        record.update(input=turn, prev_ref=prev_ref, activity_tags=activity_tags,
+                      prev_answer=previous_answer, elapsed_ms=round((time.perf_counter()-started)*1000, 1))
         if 'say' in turn and record['status'] == 200 and record['done'] is None and not record.get('error'):
             record['error'] = 'SSE の done がありません'
         record['verdicts'] = evaluate(turn.get('expect', {}), record, today=today)
@@ -348,6 +376,7 @@ async def run_case(client, repos, case, run, timeout=120):
             record['verdicts'].append(dict(predicate='transport', passed=False, reason=record.get('error', 'SSE error')))
         record['passed'] = all(v['passed'] for v in record['verdicts'])
         previous = record['plan']
+        previous_answer = record['answer']
         out.setdefault('question_texts', []).extend(record.get('question_texts', []))
         out['turns'].append(record)
         print(f"[{case['id']}:{run}:{len(out['turns'])}] {'OK' if record['passed'] else 'FAIL'}", flush=True)

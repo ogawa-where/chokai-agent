@@ -656,7 +656,12 @@ def test_unparsed_datetime_shown_ok_does_not_read_text(data, text):
     p = asyncio.run(run_plan_day(args(), turn))
     assert UNPARSED_EN not in p.notes
     assert turn.question is text.startswith('What')
-    assert p.plan_state.conditions.end_time == shown.plan_state.conditions.end_time
+    # 計画52：明示の帰着時刻は、表示中のプランへの直しとして読む。
+    if text.startswith("We'll"):
+        assert p.plan_state.conditions.end_time.value == 16 * 60
+        assert p.edit_result['changed']
+    else:
+        assert p.plan_state.conditions.end_time == shown.plan_state.conditions.end_time
 
 
 def test_unparsed_datetime_period_chips_have_no_hint():
