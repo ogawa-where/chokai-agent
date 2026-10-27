@@ -353,7 +353,7 @@ def llm_extra_body(settings: Settings) -> dict:
 
 
 from app.usecases.small_talk import small_talk_kind, small_talk_instruction
-from app.usecases.conversation_memory import (drop_repeated_confirmation, repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack)
+from app.usecases.conversation_memory import (drop_consecutive_repeats, already_said, drop_repeated_confirmation, repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack)
 from app.usecases.conversation_memory import (distinct_plan_reply, strip_history_markers,
     activity_hint_known, novel_caveats, dedupe_confirmation)
 
@@ -1054,8 +1054,14 @@ def _chat_plan_text(payload, turn, settings):
     text = omit_repeated_pending_question(text, payload, turn.prev_assistant, turn.lang)
     before = turn.plan_payload
     changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
-    return distinct_plan_reply(strip_history_markers(text, turn.lang, changed=changed), getattr(turn, 'recent_assistant', []),
+    text = distinct_plan_reply(strip_history_markers(text, turn.lang, changed=changed), getattr(turn, 'recent_assistant', []),
                                turn.lang, changed=changed)
+    if before is not None and before.status == 'ok' and payload.status == 'ok':
+        # 計画54：直しの返事で直前と同じ一文（「お昼は…のままです」・同じ断りの並べ替え）を繰り返さない
+        from app.usecases.conversation_memory import _plain
+        trimmed = drop_consecutive_repeats(text, _plain(turn.prev_assistant or ''))
+        text = trimmed or (text if changed else already_said(turn.lang))
+    return text
 
 
 def _raw_chat_plan_text(payload, turn, settings):
@@ -1829,6 +1835,9 @@ async def stream_chat_turn(
     current = final[0] if final is not None else "".join(answer)
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_english_answer(current), lang)))
     cleaned = drop_repeated_confirmation(cleaned, [message_text(m) for m in previous_messages if message_role(m) == 'assistant'])
+    if not plan_mode:
+        # 計画54：直前の返事と同じ文（モデルが真似た口癖・同じ添え書き）を落とす。全部落ちるなら元のまま
+        cleaned = drop_consecutive_repeats(cleaned, turn.prev_assistant) or cleaned
     if exclude_from is not None and cleaned != current:
         exclude_from = min(exclude_from, len(cleaned))
     if cleaned != current:
