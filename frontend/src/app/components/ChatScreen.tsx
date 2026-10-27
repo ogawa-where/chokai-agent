@@ -194,7 +194,7 @@ export function ChatScreen({
   useEffect(() => {
     if (!drawerOpen) return;
     drawerRef.current?.querySelector<HTMLButtonElement>('[data-testid="sidebar-new"]')?.focus();
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setDrawerOpen(false); };
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) setDrawerOpen(false); };
     document.addEventListener("keydown", close);
     return () => { document.removeEventListener("keydown", close); menuRef.current?.focus(); };
   }, [drawerOpen]);

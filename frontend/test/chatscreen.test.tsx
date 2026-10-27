@@ -1072,6 +1072,19 @@ describe("サイドバー", () => {
     expect(loadConversation).toHaveBeenCalledWith(2);
     expect(onConversation).toHaveBeenLastCalledWith(2);
   });
+  it.each([false, true])("項目メニューと改名のEscapeでは引き出しを閉じない（改名=%s）", async (editing) => {
+    mockLists();
+    render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(1, "現在の題")} />);
+    await screen.findByText("現在の題");
+    fireEvent.click(screen.getByTestId("sidebar-menu"));
+    fireEvent.click(await screen.findByRole("button", { name: "別の相談 のメニュー" }));
+    if (editing) fireEvent.click(screen.getByRole("menuitem", { name: "名前を変更" }));
+    fireEvent.keyDown(editing ? screen.getByRole("textbox", { name: "名前を変更" }) : screen.getByRole("menu"), { key: "Escape" });
+    expect(screen.getByTestId("sidebar-drawer")).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("sidebar-drawer")).toBeNull();
+  });
   it("デスクトップは常設で、中央に会話の題を表示", async () => {
     mockLists();
     vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: ["(min-width: 1024px)", "(min-width: 1080px)"].includes(query), media: query, addEventListener() {}, removeEventListener() {}, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; } }) as MediaQueryList);
