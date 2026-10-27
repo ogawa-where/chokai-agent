@@ -330,7 +330,33 @@ async def admin_roles_settings_and_activity(r: Repos) -> None:
     assert await r.get_setting("llm_profile") == {"active": "detailed"}
 
 
+async def conversation_titles_and_deletion(r: Repos) -> None:
+    user = await r.create_user('titles-contract', 'A', 'ja')
+    first = await r.create_conversation(user.id, 'first')
+    second = await r.create_conversation(user.id, 'second')
+    for conv in (first, second):
+        await r.add_message(conv.id, 'user', 'hello', {})
+    await r.touch_conversation(second.id, T0)
+    await r.update_conversation(second.id, pinned=True, title='manual', title_source='manual')
+    await r.update_conversation(second.id, title='auto', title_source='answer', expected_source=('temporary',))
+    assert (await r.get_conversation(second.id)).title == 'manual'
+    assert [c.id for c in await r.list_conversation_items(user.id)] == [second.id, first.id]
+    snap = await r.add_snapshot(second.id, {}, {}, None, 'chat', None)
+    saved = await r.save_plan(user.id, second.id, snap.id, 'saved', 'title-hash')
+    await r.rename_saved(saved.id, 'renamed')
+    assert (await r.get_saved(saved.id)).title == 'renamed'
+    deleted_snap = await r.add_snapshot(first.id, {}, {}, None, 'chat', None)
+    await r.update_conversation(first.id, deleted_at=T0)
+    assert [c.id for c in await r.list_conversation_items(user.id)] == [second.id]
+    assert (await r.latest_conversation(user.id)).id == second.id
+    assert len(await r.list_conversations(user.id)) == 2
+    assert len(await r.list_messages(first.id)) == 1
+    assert {s.id for s in await r.list_user_snapshots(user.id)} == {snap.id, deleted_snap.id}
+
+
+
 CONTRACT = [
+    conversation_titles_and_deletion,
     admin_roles_settings_and_activity,
     client_turn_lookup_is_owned_and_cross_conversation,
     users_and_sessions_roundtrip,

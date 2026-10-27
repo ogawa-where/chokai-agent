@@ -17,6 +17,7 @@ export interface ConversationSummary {
 
 export interface ConversationItem extends ConversationSummary {
   has_plan: boolean;
+  pinned?: boolean;
 }
 
 export interface ConversationMessage {
@@ -95,4 +96,13 @@ export function getConversationOrNull(id: number): Promise<ConversationDetail | 
 /** GET /conversations。発話のある会話を更新日時の新しい順に最大50件。 */
 export async function listConversations(): Promise<ConversationItem[]> {
   return (await call<ConversationItem[]>("GET", "/conversations", false)) as ConversationItem[];
+}
+
+export async function changeSidebarItem(path: string, method: "PATCH" | "DELETE", body?: unknown): Promise<void> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method, credentials: "include", headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(10000),
+  });
+  if (response.status === 401) throw new AuthError();
+  if (!response.ok) throw new ApiError(response.status, undefined, t("err.network"));
 }

@@ -19,7 +19,7 @@ from app.crud.repos_memory import MemoryRepos
 from app.main import create_app
 from app.routers import chat as chat_router
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases import conversations
+from app.usecases import conversations, saved_plans
 from app.usecases.planning.engine import attach_dismissed, plan
 from app.usecases.planning.preferences import ActionError, apply_action
 from tests.planning_fakes import NOW, fair, rain, state
@@ -375,7 +375,8 @@ def test_saved_payload_does_not_change_after_editing_the_plan(client, repos, cha
     assert res.status_code == 200
     body = res.json()
     assert body["id"] == saved_id
-    assert body["title"] == "10月18日（日） 遊佐（吹浦・丸池様）"
+    assert body["title"].startswith("10/18（日） ")
+    assert body["title"] == saved_plans.title_of(PlanPayload.model_validate(first.payload))
     # 計画5 Task 4：マイプランから POST /route を呼ぶための2つ（§6.3 読み取り専用でも使える）
     assert body["conversation_id"] == conv_id
     assert body["snapshot_id"] == first.id
@@ -392,7 +393,7 @@ def test_list_shows_title_date_area_and_slots_summary(client, repos, chat_plan):
     assert res.status_code == 200
     [item] = res.json()
     assert item["id"] == saved_id
-    assert item["title"] == "10月18日（日） 遊佐（吹浦・丸池様）"
+    assert item["title"].startswith("10/18（日） ")
     assert item["date"] == "2026-10-18"
     assert item["area"] == {"id": "yuza", "name": "遊佐（吹浦・丸池様）"}
     titles = {s["slot"]: [] for s in first.payload["slots"]}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { listConversations as defaultListConversations, type ConversationItem } from "../lib/conversations";
 import { listSaved as defaultListSaved, type SavedSummary } from "../lib/savedPlans";
-import { dateLabel } from "../lib/plan";
+import { changeSidebarItem } from "../lib/conversations";
+import { SidebarItem } from "./SidebarItem";
 import { useLang } from "../lib/i18n";
 
 // サイドバーは中立の面、現在の相談だけ少し濃い面で示す。
@@ -19,9 +20,10 @@ export function Sidebar({
   listConversations?: () => Promise<ConversationItem[]>;
   listSaved?: () => Promise<SavedSummary[]>;
 }): JSX.Element {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [saved, setSaved] = useState<SavedSummary[]>([]);
+  const [revision, setRevision] = useState(0);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -36,8 +38,11 @@ export function Sidebar({
       setFailed(c.status === "rejected" || s.status === "rejected");
       setLoaded(true);
     });
-    return () => { cancelled = true; };
-  }, [refreshKey, listConversations, listSaved]);
+    const timer = window.setTimeout(() => {
+      void listConversations().then((rows) => { if (!cancelled) setConversations(rows); }).catch(() => {});
+    }, 4000);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [refreshKey, revision, listConversations, listSaved]);
   useEffect(() => {
     const current = conversations.find((item) => item.id === currentId);
     if (current) onCurrentTitle?.(current.title);
@@ -49,15 +54,7 @@ export function Sidebar({
     const date = new Date(jstDay(value) * 86400_000);
     return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
   };
-  const savedTitle = (item: SavedSummary) => {
-    if (!item.date || !item.area) return item.title;
-    const date = new Date(`${item.date}T00:00:00Z`);
-    const day = date.getUTCDay();
-    const prefix = `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
-    return lang === "ja"
-      ? `${prefix}（${"日月火水木金土"[day]}） ${item.area.name}`
-      : `${dateLabel({ date: item.date, weekday_ja: null })} ${item.area.name}`;
-  };
+  const changed = () => setRevision((value) => value + 1);
   const rowClass = "w-full min-w-0 rounded-lg px-3 py-3 text-left text-base disabled:opacity-50 hover:bg-surface-soft";
   return (
     <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden bg-[var(--surface-soft)] p-3 text-foreground">
@@ -67,16 +64,25 @@ export function Sidebar({
       {failed && <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>}
       <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.saved")}</h2>
       {loaded && !failed && saved.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.saved_empty")}</p>}
-      {saved.map((item) => <button type="button" key={item.id} data-testid="sidebar-saved-row" disabled={busy} onClick={() => onOpenSaved(item.id)} className={rowClass}>
-        <span className="block truncate">{savedTitle(item)}</span>
-        <span className="block truncate text-sm text-muted-foreground">{item.slots_summary.join(" → ")}</span>
-      </button>)}
+      {saved.map((item) => <SidebarItem key={item.id} title={item.title} busy={busy} saved
+        testId="sidebar-saved-row" onOpen={() => onOpenSaved(item.id)}
+        onRename={async (title) => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { title }); changed(); }}
+        onDelete={async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE"); changed(); }}>
+        {item.slots_summary.join(" → ")}
+      </SidebarItem>)}
       <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.past")}</h2>
       {loaded && !failed && conversations.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.past_empty")}</p>}
-      {conversations.map((item) => <button type="button" key={item.id} data-testid="sidebar-conv-row" aria-current={item.id === currentId ? "true" : undefined} disabled={busy} onClick={() => onOpenConversation(item.id)} className={`${rowClass} ${item.id === currentId ? "sidebar-current font-bold" : ""}`}>
-        <span className="flex min-w-0"><span className="truncate">{item.title}</span>{item.title.length >= 30 && <span aria-hidden="true" className="shrink-0">…</span>}</span>
-        <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{relativeDate(item.last_at)}{item.has_plan && <span className="rounded-full border border-border bg-card px-1">{t("side.has_plan")}</span>}</span>
-      </button>)}
+      {[true, false].map((pinned) => <div key={String(pinned)}>
+      {pinned && conversations.some((item) => item.pinned) && <h3 className="px-3 pt-3 text-sm font-bold">{t("side.pin")}</h3>}
+      {conversations.filter((item) => !!item.pinned === pinned).map((item) => <SidebarItem key={item.id}
+        testId="sidebar-conv-row" title={item.title} busy={busy} active={item.id === currentId} pinned={item.pinned}
+        onOpen={() => onOpenConversation(item.id)}
+        onRename={async (title) => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { title }); changed(); }}
+        onPin={async () => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { pinned: !item.pinned }); changed(); }}
+        onDelete={async () => { await changeSidebarItem(`/conversations/${item.id}`, "DELETE"); changed(); if (item.id === currentId) onNew(); }}>
+        {relativeDate(item.last_at)}{item.has_plan && <span className="ml-2 rounded-full border border-border bg-card px-1">{t("side.has_plan")}</span>}
+      </SidebarItem>)}
+      </div>)}
     </nav>
   );
 }
