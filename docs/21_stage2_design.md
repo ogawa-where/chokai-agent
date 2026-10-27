@@ -3788,4 +3788,4 @@ WebGL が無い、style が 5 秒で来ない、初回の描画が 8 秒で終�
 
 **実機**（390×844・1280×800、`docs/images/plan42/`）：m-login-password（2段目のパスワード欄。入力前）、d-sidebar-admin-link、m-admin-top・d-admin-top、m-confirm-role・d-promoted（別の利用者を Admin にして戻した）、m-last-admin、m-member-denied（member は画面も API も 403）、m-confirm-model・m-switching・d-switching、m-chat-during-switch（503 の文）、d-switched、m-chat-after-switch-fast（切り替え後に答える、meta は `cyankiwi/Qwen3.5-9B-AWQ-4bit`）。
 
-**テスト**：backend 5,014 passed（＋PostgreSQL の契約 13 件はコンテナの中で）、frontend 885、model-switcher 10。
+**テスト**：backend 5,015 passed（＋PostgreSQL の契約 13 件はコンテナの中で）、frontend 885、model-switcher 10。
