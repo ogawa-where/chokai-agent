@@ -150,7 +150,7 @@ async def test_switch_success_restore_meta_and_export(configured, monkeypatch):
     await state.task
     assert not state.switching and state.active == "fast" and state.last_error is None
     assert (await repos.get_setting("llm_profile"))["active"] == "fast"
-    assert 900 in fake.timeouts
+    assert 1200 in fake.timeouts
     assert not await state.start(repos, configured, user.id, "fast")
     restored = llm_profile.ProfileState()
     await restored.initialize(repos)
