@@ -26,6 +26,7 @@ export default defineConfig({
       "^/admin/": { target: BACKEND, changeOrigin: true },
       "/auth": { target: BACKEND, changeOrigin: true },
       "/conversations": { target: BACKEND, changeOrigin: true },
+      "/saved-plans": { target: BACKEND, changeOrigin: true },
       "/plans/saved": { target: BACKEND, changeOrigin: true },
       // POST /route と /route/origins だけ（"/route" の前方一致だと将来の画面のパス /routes… も奪う）
       "^/route(/|$)": { target: BACKEND, changeOrigin: true },

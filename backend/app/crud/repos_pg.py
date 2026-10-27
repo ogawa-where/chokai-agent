@@ -156,7 +156,7 @@ class PgRepos:
     async def latest_conversation(self, user_id: int) -> ConversationRow | None:
         stmt = (
             select(_convs)
-            .where(_convs.c.user_id == user_id)
+            .where(_convs.c.user_id == user_id, _convs.c.deleted_at.is_(None))
             .order_by(_convs.c.last_at.desc(), _convs.c.id.desc())
             .limit(1)
         )
@@ -176,9 +176,9 @@ class PgRepos:
         ).exists()
         stmt = (
             select(_convs.c.id, _convs.c.title, _convs.c.started_at, _convs.c.last_at,
-                   has_plan.label("has_plan"))
-            .where(_convs.c.user_id == user_id, has_messages)
-            .order_by(_convs.c.last_at.desc(), _convs.c.id.desc())
+                   has_plan.label("has_plan"), _convs.c.pinned)
+            .where(_convs.c.user_id == user_id, _convs.c.deleted_at.is_(None), has_messages)
+            .order_by(_convs.c.pinned.desc(), _convs.c.last_at.desc(), _convs.c.id.desc())
             .limit(limit)
         )
         return await self._all(stmt, ConversationItemRow)
@@ -189,6 +189,17 @@ class PgRepos:
             .values(title=title).returning(_convs.c.id),
             conversation_id,
         )
+
+    async def update_conversation(self, conversation_id: int, **values) -> None:
+        expected = values.pop("expected_source", None)
+        stmt = update(_convs).where(_convs.c.id == conversation_id, _convs.c.deleted_at.is_(None))
+        if expected is not None:
+            stmt = stmt.where(_convs.c.title_source.in_(expected))
+        async with self._sm.begin() as session:
+            await session.execute(stmt.values(**values))
+
+    async def rename_saved(self, saved_id: int, title: str) -> None:
+        await self._update_existing(update(_saved).where(_saved.c.id == saved_id).values(title=title).returning(_saved.c.id), saved_id)
 
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
         await self._update_existing(

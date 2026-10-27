@@ -26,6 +26,15 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "side.item_menu": { ja: "{name} のメニュー", en: "Menu for {name}" },
+  "side.pin": { ja: "ピン留め", en: "Pin" },
+  "side.unpin": { ja: "ピン留めを外す", en: "Unpin" },
+  "side.rename": { ja: "名前を変更", en: "Rename" },
+  "side.delete": { ja: "削除", en: "Delete" },
+  "side.cancel": { ja: "キャンセル", en: "Cancel" },
+  "side.delete_conv": { ja: "相談を削除しますか？", en: "Delete this conversation?" },
+  "side.delete_saved": { ja: "登録を取り消しますか？", en: "Unsave this plan?" },
+  "side.delete_note": { ja: "この相談は一覧から消え、元に戻せません。", en: "This conversation will disappear from the list and cannot be restored." },
   "voice.input": { ja: "音声で入力", en: "Voice input" },
   "voice.stop": { ja: "録音を止める", en: "Stop recording" },
   "voice.listening": { ja: "話してください…", en: "Listening…" },

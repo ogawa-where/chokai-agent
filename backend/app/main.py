@@ -85,6 +85,7 @@ def create_app() -> FastAPI:
     app.include_router(accounts.router)
     app.include_router(conversations.router)
     app.include_router(saved_plans.router)
+    app.include_router(saved_plans.alias_router)
     app.include_router(route.router)
     return app
 

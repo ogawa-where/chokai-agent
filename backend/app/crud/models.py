@@ -67,6 +67,10 @@ class Conversation(Base):
     last_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
     title: Mapped[str] = mapped_column(Text)
 
+    pinned: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    title_source: Mapped[str] = mapped_column(String(16), server_default="temporary")
+    deleted_at: Mapped[datetime | None] = mapped_column(TZ)
+
 
 class Message(Base):
     __tablename__ = "messages"
