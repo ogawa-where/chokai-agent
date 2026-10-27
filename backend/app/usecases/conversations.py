@@ -26,8 +26,8 @@ from pydantic import ValidationError
 
 from app.core.settings import Settings, get_settings
 from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
-from app.schemas.chat import ChatMessage, Highlight
-from app.schemas.plan import PlanAction, PlanPayload, PlanState, PlanTraceRow
+from app.schemas.chat import ChatMessage
+from app.schemas.plan import Highlight, PlanAction, PlanPayload, PlanState, PlanTraceRow
 from app.usecases.accounts import get_preferences
 from app.usecases.i18n import norm_lang, t
 from app.usecases.planning.dates import JST

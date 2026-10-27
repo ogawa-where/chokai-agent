@@ -27,9 +27,12 @@ _TOKENS = {
 }
 _UNCERTAIN = re.compile(
     r'確認できません(?:でした)?|記載されていません|記載がありません|分かりません|わかりません|'
+    r'明記はありません|明記がありません|明記されていません|明記なし|'
+    r'記載はありません|情報はありません|見当たりません|'
     r'手元の資料では|ナレッジには[^。\n]*ありません|'
     r"(?:couldn['’]t|could not|can['’]t|cannot) (?:confirm|find|verify)|"
-    r"(?:don['’]t|do not) have (?:access to|information)|not listed|not mentioned|no information|I['’]m not sure",
+    r"(?:don['’]t|do not) have (?:access to|information)|not listed|not mentioned|no information|I['’]m not sure|"
+    r"not stated|not specified|doesn['’]t say|does not say|no mention",
     re.I,
 )
 _BAD = re.compile(_UNCERTAIN.pattern + r'|確認でき|不明|申し訳|すみません|unable to (?:find|verify|confirm)|I don.t know|I.m sorry|注意|ご注意|念のため|最新の?情報|確認してください|ご確認|変更される場合|おすすめしません|危険|クマ|熊|may change|please check|please confirm|be careful|caution|warning|note that|\bbears?\b', re.I)
@@ -152,6 +155,10 @@ def _compute(text, user_text, lang, tool_texts, exclude_from, payload, plan_mode
         return []
     grounded = _normal('\n'.join(tool_texts))
     for s in sentences:
+        # Check the whole sentence before extracting clauses or tokens: quoted
+        # facts can be the subject of a later uncertainty statement.
+        if _UNCERTAIN.search(s.group()) or '不明' in s.group():
+            continue
         sentence = _ANNOTATION.split(s.group(), maxsplit=1)[0]
         if _BAD.search(sentence):
             continue
