@@ -102,6 +102,8 @@ class HistoryEntry(BaseModel):
 class DayShape(BaseModel):
     # 計画52：表示中の地域を保ち、隣接地域の既存の立ち寄りも残す。
     edit_area: str | None = None
+    # 所要時間の範囲がある体験を、確認済みの最短版で組む。
+    short_activities: list[str] = Field(default_factory=list, max_length=4, exclude_if=lambda v: not v)
     # 計画52：組み直し用の include と、本人が選んだ体験を区別する。
     edit_protected: list[str] | None = None
     # 必ず含める体験と時間帯（最大4件）。固定と同じく成立する組だけを採る。
