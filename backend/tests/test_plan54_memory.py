@@ -128,3 +128,25 @@ def test_distinct_plan_reply_sees_through_history_marker():
     out = distinct_plan_reply('丸池様を午前に移し、元滝伏流水を午後に移しました（帰着 14:30）。', hist, 'ja')
     assert '丸池様を午前に移し' not in out
     assert distinct_plan_reply('出発を10:00にしました。', hist, 'ja') == '出発を10:00にしました。'
+
+
+def test_drop_repeated_confirmation():
+    from app.usecases.conversation_memory import drop_repeated_confirmation
+    hist = ['…です。Opening periods and conditions change by year, so please check the latest information before planning a visit.']
+    t = 'It is 2,236 m high.\nOpening periods and conditions change by year, so please check the latest information before planning a visit.'
+    assert drop_repeated_confirmation(t, hist).strip() == 'It is 2,236 m high.'
+    assert drop_repeated_confirmation(t, []) == t
+    fee = '入浴料は450円です。料金は年度により変わるため、最新情報は一次情報でご確認ください。'
+    assert drop_repeated_confirmation(fee, ['最新情報は一次情報でご確認ください。']) == fee
+    bear = '散策できます。クマの出没は最新情報を確認してください。'
+    assert drop_repeated_confirmation(bear, ['最新情報は一次情報でご確認ください。']) == bear
+
+
+def test_plan_intent_and_routing_words():
+    from app.usecases.pending_reply import plan_intent, info_request, new_plan_request
+    assert not plan_intent("It's so cold today I didn't feel like going out")
+    assert not plan_intent('寒くて出かける気がしなかった')
+    assert info_request('Tell me about the Kujukushima in Kisakata too')
+    assert info_request('九十九島のことも教えて')
+    assert new_plan_request('Could we plan a day trip on Monday from 9 am, two adults with a car, leaving Kisakata Station?')
+    assert not new_plan_request('Is the plan too long?')

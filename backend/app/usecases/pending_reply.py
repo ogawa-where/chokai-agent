@@ -42,10 +42,30 @@ _STRONG_PLAN = re.compile(r'プラン|日帰り|組んで|作って|\b(?:plan|it
 _SMALL_TALK_DATE = re.compile(r'天気|寒|暑|雨|雪|晴れ|\b(?:cold|hot(?!\s*springs?)|rain|snow|sunny|weather|forecast|was|yesterday)\b')
 
 
+_NOT_GOING = re.compile(
+    r"didn't|did not|don't feel like|didn't feel like|wasn't|weren't|haven't made plans|no plans"
+    r"|気が(?:し|起き|乗ら)な|行かなかった|出かけなかった|出かけたくな|行けなかった|予定はまだ|まだ決めて")
+# 情報の依頼（疑問符の無い「〜について教えて」「Tell me about …」）は検索で答える。プランを組み直さない
+_INFO = re.compile(r"\btell me (?:about|more)\b|\bexplain\b|\bwhat about\b|について(?:教えて|知りたい|聞きたい)|を教えて|のこと(?:を|も)?教えて|(?:も|を)教えて")
+
+
+def info_request(text):
+    return bool(_INFO.search(_text(text))) and not _STRONG_PLAN.search(_text(text))
+
+
+def new_plan_request(text):
+    """表示中のプランがあっても、新しいプランの相談（「Could we plan a day trip on Monday …?」）は plan_day へ。"""
+    t = _text(text)
+    return bool(re.search(r"\bplan (?:a|an|another|our|the)? ?(?:day|trip|outing)|\b(?:a|another) day trip\b|\bnew plan\b"
+                          r"|日帰り(?:の)?(?:プラン|旅行)?(?:を)?(?:相談|組|作)|新しい(?:プラン|相談)|別の日", t))
+
+
 def plan_intent(text, today=date(2000, 1, 1)):
     """プランが無いときに plan_day を渡してよい発話か（プラン・日帰り・行き先・過ごし方の相談）。"""
     from app.usecases.plan_day import bare_recommendation, find_date_phrases, wants_plan_first
     t = _text(text)
+    if _NOT_GOING.search(t) and not _STRONG_PLAN.search(t):
+        return False  # 「寒くて出かける気にならなかった」は相談ではない（L3-EN-NAT-004）
     if _PLAN_WORDS.search(t) or bare_recommendation(t) or wants_plan_first(text):
         return True
     # 日付だけの書き出し（「明後日」「Tomorrow from 9」）は行程の相談の省略形。天気・過去の話は除く

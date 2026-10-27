@@ -27,6 +27,8 @@ def distinct_plan_reply(text, history, lang='ja', *, changed=False):
 
 def strip_history_markers(text, lang='ja', *, changed=False):
     cleaned = re.sub(r'（プランを表示しました。[^）]*）|\(Plan displayed\.[^)]*\)|［前のプラン：[^］]*］|\[Previous plan:[^\]]*\]', '', text).strip()
+    if not cleaned and not (text or '').strip():
+        return ''  # 印を取ったのではなく元から空（空の返事は呼び出し側の定型に任せる。「プランは変えていません」にしない）
     return cleaned or (('I updated the plan.' if lang == 'en' else 'プランを更新しました。') if changed
                        else ('The plan remains unchanged.' if lang == 'en' else 'プランは変えていません。'))
 
@@ -120,3 +122,21 @@ def minimal_ack(history, lang='ja'):
     options = _MINIMAL['en' if lang == 'en' else 'ja']
     recent = {reply_key(h) for h in history[-3:] if h}
     return next((o for o in options if reply_key(o) not in recent), options[0])
+
+
+_CONFIRM = re.compile(r'一次情報.*(?:確認|参照)|最新(?:の)?(?:情報|状況).*(?:確認|ご覧)|(?:check|confirm|verify).{0,60}(?:latest|current|official|primary|before (?:you go|visiting|planning))', re.I)
+_VOLATILE = re.compile(r'\d+\s*円|料金|運賃|営業時間|開館|運行|運航|開通|予約|締切|\b(?:yen|fees?|prices?|fares?|opening hours|open from|operat\w*|reservations?|booking)\b', re.I)
+_SAFETY = re.compile(r'クマ|熊|雪|火山|警戒|噴火|単独|日没|危険|注意|安全|bear|snow|volcan|alert|alone|sunset|danger|caution|safety', re.I)
+
+
+def drop_repeated_confirmation(text, history, *, last=2):
+    """計画54：「最新情報は一次情報でご確認ください」を毎ターン付けない。
+
+    直近の返事にすでに確認の促しがあり、今の返事が変わりうる値（料金・営業・運行・予約）を書いていなければ、
+    確認の促しだけの短い文を落とす。安全に関わる文・数値を含む文は残す。"""
+    if not text or not any(_CONFIRM.search(h or '') for h in history[-last:]) or _VOLATILE.search(text):
+        return text
+    parts = re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|(?<=\n)', text)
+    kept = [p for p in parts if not (_CONFIRM.search(p) and len(p) < 140 and not _SAFETY.search(p) and not re.search(r'\d', p))]
+    out = ''.join(kept).strip()
+    return out if out else text
