@@ -192,11 +192,10 @@ def test_real_uncertain_english_replies(apostrophe):
     "I don't have information", 'I do not have access to information', 'not listed',
     'not mentioned', 'no information', "I'm not sure", 'I’m not sure',
 ])
-def test_uncertainty_blocks_answer_but_keeps_separate_grounded_fact(uncertainty):
+def test_first_sentence_uncertainty_blocks_all_highlights(uncertainty):
     text = f'{uncertainty}。料金は500円です。トイレがあります。'
     spans = highlights(text, '料金とトイレはある？', [text])
-    assert [s['kind'] for s in spans] == ['fact']
-    assert spans[0]['text'] == '料金は500円です'
+    assert spans == []
     assert highlights(f'{uncertainty}、料金は500円です。', '料金は？', [text]) == []
     body = 'トイレがあります。'
     assert highlights(body + uncertainty, 'トイレはある？', exclude_from=len(body))[0]['kind'] == 'answer'
@@ -223,3 +222,32 @@ def test_real_hours_prefer_intent_phrase_with_last_entry():
     text = 'あぽん西浜（鳥海温泉保養センター あぽん西浜）の営業時間は **6:00〜21:30（最終受付21:00）** と記載されています。'
     spans = highlights(text, 'あぽん西浜の営業時間は？', [text])
     assert [s['text'] for s in spans] == ['営業時間は **6:00〜21:30（最終受付21:00）']
+
+
+def test_real_reservation_facts_suppress_answer_and_dangling_markdown():
+    text = ('祓川ヒュッテ（秋田県営祓川山荘）は、**「宿直（管理人）がいる日」に限り宿泊でき、その日は要予約**です。\n\n'
+            '- **予約の要否**: 宿直のいる日は要予約。…\n'
+            '- それ以外の日は避難小屋として開放され、水道は使えますがガス・電気は管理人滞在時のみです。')
+    spans = highlights(text, '祓川ヒュッテは予約が要りますか？', [text])
+    assert [s['kind'] for s in spans] == ['fact', 'fact']
+    assert [s['text'] for s in spans] == ['その日は要予約', '予約の要否**: 宿直のいる日は要予約']
+
+
+def test_real_uncertain_apon_hours_do_not_highlight_nishihama_beach():
+    text = ("I couldn't confirm the opening hours or fees of Apon Nishihama in the materials I have. …\n"
+            '- Nishihama Beach in Yuza Town was open July 17 (Fri) – August 16 (Sun) in 2026, '
+            'with swimming hours 8:30–17:00 (source: guide.md)')
+    assert highlights(text, 'What are the opening hours and fees of Apon Nishihama?',
+                      [text], lang='en') == []
+
+
+@pytest.mark.parametrize('annotation', ['※季節により変動', ' — note that hours may change', ' — Note: seasonal hours'])
+def test_real_hours_cut_before_annotation(annotation):
+    text = '営業時間**: 6:00〜21:30（最終受付21:00）' + annotation
+    spans = highlights(text, '営業時間は？', [text])
+    assert [s['text'] for s in spans] == ['営業時間**: 6:00〜21:30（最終受付21:00）']
+
+
+def test_later_uncertainty_keeps_grounded_facts():
+    text = '料金は500円です。営業時間は確認できませんでした。'
+    assert [s['text'] for s in highlights(text, '料金と営業時間は？', [text])] == ['料金は500円です']
