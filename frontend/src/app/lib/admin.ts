@@ -10,7 +10,7 @@ export interface AdminUser {
 export interface ModelStatus {
   active: "detailed" | "fast"; switching: boolean; target: string | null;
   last_switched_at: string | null; last_error: string | null; switch_enabled: boolean;
-  profiles: { key: "detailed" | "fast"; model: string }[];
+  profiles: { key: "detailed" | "fast"; model: string; display_name: string }[];
   switcher: unknown;
 }
 export async function adminCall<T>(path: string, method = "GET", body?: unknown): Promise<T> {

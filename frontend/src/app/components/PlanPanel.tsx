@@ -43,9 +43,7 @@ import { Loader2, X } from "lucide-react";
 import { t, useLang } from "../lib/i18n";
 import {
   dateLabel,
-  countCautions,
   groupSlots,
-  slotFreeNote,
   type DismissedItem,
   type PlanAction,
   type PlanPayload,
@@ -852,8 +850,6 @@ export function PlanOverlay({
 export function PlanSummaryCard({
   plan,
   onOpen,
-  onAction,
-  busy = false,
   animateRows = false,
 }: {
   plan: PlanPayload;
@@ -886,26 +882,20 @@ export function PlanSummaryCard({
     .filter((slot) => slot.kind === "activity")
     .map((slot) => activityImage(slot.activity_id))
     .find((image) => image !== null);
-  const groups = groupSlots(plan.slots);
+  const experiences = groupSlots(plan.slots).flatMap(g => g.items)
+    .filter(s => s.kind === "activity" || (s.kind === "lunch" && !s.lunch?.packed && !!s.lunch?.experience)).slice(0, 5);
   if (plan.status === "no_plan") return <NoPlanDetails plan={plan} />;
-  const cautions = countCautions(plan);
-  const checks = plan.day_checks.length;
   return (
     <section
       className="summary-card"
       aria-label={t("plan.summary")}
       data-testid="plan-summary"
     >
-      <PlanTheme theme={plan.theme} />
       {/* サムネイルは見出しの右端（行程の一覧を右に押さない。実機 2026-10-21） */}
       <div className="flex items-start justify-between gap-2">
         <p {...row("text-foreground font-bold font-sans", { fontSize: "18px" })}>
           {dateLabel(plan) ?? t("plan.title")}
-          {plan.area?.name && (
-            <span className="block text-muted-foreground font-normal text-sm">
-              {plan.area.name}
-            </span>
-          )}
+          {plan.area?.name && `${lang === "ja" ? "・" : " · "}${plan.area.name}`}
         </p>
         {image && (
           <img
@@ -918,95 +908,19 @@ export function PlanSummaryCard({
           />
         )}
       </div>
-      <ul className="mt-2 flex flex-col gap-1">
-        {plan.departure && (
-          <li {...row("text-sm text-muted-foreground")}>
-            {t("plan.departure", {
-              time: plan.departure.time,
-              label: plan.departure.label,
-            })}
-          </li>
-        )}
-        {groups.map((g) => (
-          <li key={`${g.slot}-${g.items[0].no}`} className="summary-group">
-            <p {...row("summary-heading")}>{g.heading}</p>
-            <ul>
-              {g.items.map((s) => (
-                <li key={`${s.start}-${s.kind}-${s.no}`} {...row("summary-row")}>
-                  <span className="slot-time">{s.start}</span>
-                  <span className="min-w-0 text-body">
-                    {(s.kind === "lunch" || s.no > 0) && (
-                      <span className="summary-no">
-                        {s.kind === "lunch" ? t("plan.lunch_pin") : s.no}
-                      </span>
-                    )}{" "}
-                    {s.title}
-                    {/* 計画32：何をして、何に気づくか（データの2文）。体験として読めるように一覧にも出す */}
-                    {s.experience && (
-                      <span
-                        className="slot-experience block text-sm text-muted-foreground"
-                        data-testid="slot-experience"
-                      >
-                        {s.experience}
-                      </span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {slotFreeNote(g.items) && (
-              <p
-                className="free-note summary-free-note"
-                data-testid="plan-summary-free-note"
-              >
-                {slotFreeNote(g.items)}
-              </p>
-            )}
-          </li>
-        ))}
+      <ul className="mt-2 flex flex-col gap-1 list-disc pl-5">
+        {experiences.map(s => {
+          const sentence = (s.experience || s.lunch?.experience || "").match(/^[^。.!?]+[。.!?]?/)?.[0]?.trim();
+          return <li key={`${s.kind}-${s.no}`} {...row("text-body")}>
+            {s.title}{sentence && <span data-testid="slot-experience"> — {sentence}</span>}
+          </li>;
+        })}
       </ul>
-      {plan.return_leg && (
-        <p {...row("text-sm text-muted-foreground")}>
-          {t("plan.return", {
-            time: plan.return_leg.time,
-            label: plan.return_leg.label,
-            n: plan.return_leg.travel_minutes,
-          })}
-        </p>
-      )}
-      {plan.addon_offer && (
-        <div className="text-sm space-y-2" data-testid="addon-offer-summary">
-          <p>{plan.addon_offer.sentence}</p>
-          {onAction && (
-            <button
-              type="button"
-              className="min-h-[44px] rounded-full border px-4"
-              disabled={busy}
-              onClick={() => onAction(plan.addon_offer!.action)}
-            >
-              {lang === "ja" ? "寄る" : "Add it"}
-            </button>
-          )}
-        </div>
-      )}
-      {(cautions > 0 || checks > 0) && (
-        <p
-          className="mt-2 text-body"
-          style={{ fontSize: "14px" }}
-          data-testid="plan-summary-cautions"
-        >
-          {cautions > 0 && (
-            <span className="level-tag level-caution mr-1">
-              {t("plan.summary_cautions", { n: cautions })}
-            </span>
-          )}
-          {checks > 0 && (
-            <span className="level-tag level-check">
-              {t("plan.summary_checks", { n: checks })}
-            </span>
-          )}
-        </p>
-      )}
+      {(plan.departure || plan.return_leg) && <p {...row("mt-2 text-sm text-muted-foreground")}>
+        {plan.departure && (lang === "ja" ? `${plan.departure.time} ${plan.departure.label}発` : `${plan.departure.time} Depart ${plan.departure.label}`)}
+        {plan.departure && plan.return_leg && " → "}
+        {plan.return_leg && (lang === "ja" ? `${plan.return_leg.time} 帰着` : `${plan.return_leg.time} Return`)}
+      </p>}
       <button
         type="button"
         className="summary-open mt-3 self-start"

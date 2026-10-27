@@ -36,10 +36,10 @@ it("時刻は16pxの太い等幅数字、番号は24pxの丸", () => {
   expect(rule(plan, ".plan-pin span")).toContain("background: var(--primary)");
 });
 
-it("要約は20pxの白いカード、開く操作は44pxの丸い枠ボタン", () => {
+it("要約は20pxの白いカード、開く操作は44pxの丸い主ボタン", () => {
   const summary = rule(plan, ".summary-card");
   for (const value of ["background: var(--card)", "border-radius: 20px", "border: 1px solid var(--border-soft)", "box-shadow: var(--shadow-card)", "padding: 16px"]) expect(summary).toContain(value);
-  for (const value of ["min-height: 44px", "font-size: 16px", "border: 1px solid var(--input-border)", "background: var(--input-background)", "border-radius: 9999px", "color: var(--foreground)"])
+  for (const value of ["min-height: 44px", "font-size: 16px", "border: 1px solid var(--primary)", "background: var(--primary)", "border-radius: 9999px", "color: var(--primary-foreground)"])
     expect(rule(plan, ".summary-open")).toContain(value);
 });
 

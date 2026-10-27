@@ -164,7 +164,7 @@ describe("短い枠の注記", () => {
 
   it("要約カードにも、その枠の行に出す", () => {
     render(<PlanSummaryCard plan={WITH_EXTRAS} onOpen={vi.fn()} />);
-    expect(screen.getByTestId("plan-summary-free-note")).toHaveTextContent(FREE_NOTE);
+    expect(screen.queryByTestId("plan-summary-free-note")).toBeNull();
   });
 
   it("注記の無いプラン（古いサーバ）では何も出さない", () => {

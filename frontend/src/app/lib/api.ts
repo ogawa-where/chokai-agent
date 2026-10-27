@@ -82,7 +82,7 @@ export function getHealth(): Promise<HealthResponse> {
 export interface PublicModelState {
   active: "detailed" | "fast";
   switching: boolean;
-  models: { id: "detailed" | "fast"; label_ja: string; label_en: string; description_ja: string; description_en: string }[];
+  models: { id: "detailed" | "fast"; display_name: string; label_ja: string; label_en: string; description_ja: string; description_en: string }[];
 }
 export function getModel(): Promise<PublicModelState> {
   return request<PublicModelState>("GET", "/model");

@@ -19,6 +19,10 @@ _REPO_ROOT = _BACKEND_DIR.parent
 class Settings(BaseSettings):
     admin_names: str = "haruka"
     admin_passphrase: str | None = None
+    model_display_names: dict[str, str] = Field(default_factory=lambda: {
+        "cyankiwi/Qwen3.8-27B-AWQ-INT4": "Qwen3.8 27B",
+        "cyankiwi/Qwen3.5-9B-AWQ-4bit": "Qwen3.5 9B",
+    })
     model_switcher_url: str = ""
     vllm_fast_base_url: str = "http://localhost:8000/v1"
     vllm_fast_model: str = "cyankiwi/Qwen3.5-9B-AWQ-4bit"

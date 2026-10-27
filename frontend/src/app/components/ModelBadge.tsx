@@ -50,13 +50,13 @@ export function ModelBadge({ isAdmin, refreshKey = 0 }: { isAdmin?: boolean; ref
   }}>
     <button ref={trigger} type="button" className="model-trigger" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
       onClick={() => setOpen(!open)} onKeyDown={e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); } }}>
-      <span aria-live="polite">{state.switching ? t("model.switching") : active ? label(active) : t("model.menu")}</span><ChevronDown size={12} aria-hidden />
+      <span aria-live="polite">{state.switching ? t("model.switching") : active ? active.display_name : t("model.menu")}</span><ChevronDown size={12} aria-hidden />
     </button>
     {open && <div ref={menu} id={id} role="menu" aria-label={t("model.menu")} className="model-menu">
       {state.models.map(m => <div key={m.id} role="menuitemradio" aria-checked={m.id === state.active} aria-disabled="true" tabIndex={-1}
         className={`model-option ${m.id !== state.active ? "model-inactive" : ""}`}>
-        <div className="flex items-center justify-between gap-2"><span>{label(m)}</span>{m.id === state.active && <Check size={16} aria-hidden />}</div>
-        <p className="text-sm text-muted-foreground">{lang === "ja" ? m.description_ja : m.description_en}</p>
+        <div className="flex items-center justify-between gap-2"><span>{m.display_name}</span>{m.id === state.active && <Check size={16} aria-hidden />}</div>
+        <p className="text-sm text-muted-foreground">{label(m)} — {lang === "ja" ? m.description_ja : m.description_en}</p>
       </div>)}
       <p className="px-3 py-2 text-sm text-muted-foreground">{t("model.note")}</p>
       {isAdmin && <a role="menuitem" href="/admin" className="model-admin">{t("model.admin")}</a>}
