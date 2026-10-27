@@ -63,13 +63,26 @@ async def execute_edit(ops):
         parsed = [edit_ops.PlanEditOp.model_validate(_plain(op)) for op in parsed]
     except (ValidationError, TypeError, ValueError):
         parsed = []
-    effective_ops = parsed or edit_ops.ops_from_text(turn.user_text, turn)
+    from app.usecases.plan_day import normal_plan_readers, run_plan_day, PlanDayArgs
+    if normal_plan_readers(turn):
+        payload = await run_plan_day(PlanDayArgs(), turn, ctx.settings)
+        request = {'source': 'llm', 'ops': [op.model_dump(mode='json', by_alias=True, exclude_none=True) for op in parsed], 'delegated': 'plan_day'}
+        summary = {'status': payload.status, 'applied': [], 'not_applied': []}
+        payload.__pydantic_private__ = dict(payload.__pydantic_private__ or {}, _edit_tool_log={'request': request, 'result': summary})
+        logger.info('edit_plan delegated=plan_day ops=%s status=%s', json.dumps(request, ensure_ascii=False), payload.status)
+        from app.usecases.plan_day import question_summary, summarize_payload
+        text = question_summary(payload, lang=turn.lang) if turn.question else summarize_payload(payload, lang=turn.lang)
+        turn.summaries.append(text)
+        return text
+    read_ops = edit_ops.ops_from_text(turn.user_text, turn)
+    effective_ops = read_ops or parsed
     value = edit_ops.run_plan_edit(parsed, turn, ctx.settings, user_text=turn.user_text)
     payload = await value if inspect.isawaitable(value) else value
     # 結果の表示も SSE・snapshot も plan_day と同じ PlanTurn を使う。
     if turn.latest is not payload:
         turn.payloads.append(payload)
-    summary = record_edit(payload, effective_ops, source='llm' if parsed else 'text', started=started)
+    summary = record_edit(payload, effective_ops, source='text' if read_ops or not parsed else 'llm', started=started)
+    payload.__pydantic_private__['_edit_tool_log']['request']['llm_ops'] = [op.model_dump(mode='json', by_alias=True, exclude_none=True) for op in parsed]
     text = json.dumps({**summary, 'instruction': INSTRUCTION_OK}, ensure_ascii=False)
     turn.summaries.append(text)
     return text

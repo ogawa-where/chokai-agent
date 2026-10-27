@@ -1183,7 +1183,7 @@ async def test_shown_plan_does_not_consult_plan_first_detector(store, monkeypatc
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
     await collect(messages=[{"role": "user", "content": "Can we go on the 25th?"}],
                   llm=llm, store=store, plan_turn=turn(plan_payload=shown(state(DAY))))
-    assert llm.seen_tool_choice[0] == "required"
+    assert llm.seen_tool_choice[0]["function"]["name"] == "plan_day"
 
 
 # --- 「やっぱり来週」：幅のある別の期間は日付を未定に戻して聞き直す（実機 2026-10-21） ---------------------
