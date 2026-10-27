@@ -153,7 +153,7 @@ def test_stops_skip_lunch_and_free_and_follow_order_in_slot():
         _slot("morning", 6, point=None, order=1, aid="NOPOINT"),  # 点の無い体験も飛ばす
     ]
     stops = routes.stops_from_payload(_payload(slots))
-    assert [s[0] for s in stops] == [1, 2, 3, 4]
+    assert [s[0] for s in stops] == [1, 3, 4, 5]
     assert stops[0] == (1, 39.01, 139.81)
 
 
@@ -883,3 +883,16 @@ def test_post_route_records_origin_rounded_to_about_1km(api, mrepos, osrm_calls)
     assert osrm_calls["calls"][0][0] == (precise["lat"], precise["lon"])
     ev = [e for e in mrepos._events if e.kind == "route"][-1]
     assert ev.data["origin"] == {"lat": 39.2, "lon": 139.9}
+
+
+@pytest.mark.asyncio
+async def test_lunch_route_uses_chronological_visit_numbers_from_old_payload():
+    payload = _payload([
+        _slot("afternoon", 2, point=HOKODATE),
+        _slot("lunch", 3, kind="lunch", point=MARUIKE),
+        _slot("morning", 1, point=MOTOTAKI),
+    ])
+    out = await routes.build_route(payload, ORIGIN, _settings(),
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
+    assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (1, 2), (2, 3)]
+    assert payload.slots[1].kind == "lunch" and payload.slots[1].no == 2

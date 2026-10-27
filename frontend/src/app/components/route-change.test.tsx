@@ -234,17 +234,19 @@ it.each(["ja", "en"] as const)("%s: missing start prompts for a required selecti
   expect(screen.queryByRole("button", { name: lang === "ja" ? "ルートを変更" : "Change route" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "出発地を選んでください" : "Choose where you start" }));
   expect(screen.getByRole("searchbox")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: lang === "ja" ? "現在地" : "Current location" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: lang === "ja" ? "現在地" : "current location" })).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: /Haraigawa Trailhead|祓川登山口/ }));
   expect(onAction).toHaveBeenCalledWith({ kind: "set_condition", key: "origin", value: "trail" });
   expect(postRoute).not.toHaveBeenCalled();
 });
-it("travel modes share the summary row and support arrow keys", async () => {
+it("travel modes have their own left-aligned row and support arrow keys", async () => {
   setCurrentLang("ja");
   show();
   const car = screen.getByRole("radio", { name: "車" });
   const walk = screen.getByRole("radio", { name: "徒歩" });
-  expect(car.closest(".route-summary")).toHaveTextContent("道の駅おおうち発着");
+  expect(car.closest(".route-summary")).toBeNull();
+  expect(car.closest(".route-mode-row")).toBeInTheDocument();
+  expect(screen.getByText("道の駅おおうち発着")).toBeInTheDocument();
   expect(car).toHaveAttribute("aria-checked", "true");
   car.focus();
   fireEvent.keyDown(car, { key: "ArrowRight" });
@@ -260,4 +262,14 @@ it("different terminals name the start and destination", () => {
   setCurrentLang("ja");
   show(false, { ...origin, lat: 39.2, ref: "trail", label: "祓川登山口" });
   expect(screen.getByText("道の駅おおうち発・祓川登山口着")).toBeInTheDocument();
+});
+
+it("English route summaries use start and finish labels", async () => {
+  setCurrentLang("en");
+  const view = show();
+  expect(await screen.findByText("Start & finish: Roadside Station Ouchi")).toBeInTheDocument();
+  view.unmount();
+  show(false, { ...origin, ref: "trail", lat: 39.2, lon: 140.1 });
+  expect(await screen.findByText("Start: Roadside Station Ouchi · Finish: Haraigawa Trailhead")).toBeInTheDocument();
+  setCurrentLang("ja");
 });

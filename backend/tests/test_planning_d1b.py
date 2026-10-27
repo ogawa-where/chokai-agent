@@ -40,7 +40,12 @@ def test_sample_day_has_a_pair_with_flat_backward_compatible_shape():
     p = plan(st, NOW, fair(OCT18))
     acts = [s for s in p.slots if s.activity_id]
     assert 1 <= len(acts) <= 4
-    assert [s.no for s in acts] == list(range(1,len(acts)+1))
+    stays = sorted(
+        (s for s in p.slots if s.kind in ("activity", "lunch")),
+        key=lambda s: (parse_hm(s.start), s.order_in_slot),
+    )
+    assert [s.no for s in stays] == list(range(1, len(stays) + 1))
+    assert all(s.no == 0 for s in p.slots if s.kind not in ("activity", "lunch"))
     for s in acts:
         assert 1 <= s.order_in_slot <= 6
         assert parse_hm(s.end)-parse_hm(s.start) == required_minutes(D.activities[s.activity_id])

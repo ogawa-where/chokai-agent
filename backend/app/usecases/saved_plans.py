@@ -155,7 +155,7 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
 
 async def _view(repos: Repos, row: SavedPlanRow) -> SavedView:
     snap = await repos.get_snapshot(row.snapshot_id)
-    payload = dict(snap.payload) if snap is not None else {}
+    payload = PlanPayload.model_validate(snap.payload).model_dump(mode="json") if snap is not None else {}
     if payload:
         payload["snapshot_id"] = row.snapshot_id
     return SavedView(row, payload)

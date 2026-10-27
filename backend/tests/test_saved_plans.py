@@ -499,3 +499,22 @@ def test_previous_state_skips_need_date_between_ok_rows(repos):
         await repos.add_snapshot(conv.id, ok, {"tag": "second"}, None, "plan", None)
         assert await conversations.previous_state(repos, conv.id) == (ok["plan_state"], first.id)
     run(go())
+
+
+@pytest.mark.asyncio
+async def test_saved_view_repairs_legacy_lunch_numbers():
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from app.usecases.saved_plans import _view
+    payload = plan(state(DAY), NOW, fair(DAY), data=get_planning_data()).model_dump(mode="json")
+    activity = next(s for s in payload["slots"] if s["kind"] == "activity")
+    payload["slots"] = [
+        {**activity, "start": "14:00", "no": 2},
+        {**activity, "start": "12:00", "kind": "lunch", "no": 3},
+        {**activity, "start": "10:00", "no": 1},
+    ]
+    repo = SimpleNamespace(get_snapshot=AsyncMock(return_value=SimpleNamespace(payload=payload)))
+    view = await _view(repo, SimpleNamespace(snapshot_id=42))
+    assert [(s["start"], s["no"]) for s in view.payload["slots"]] == [("10:00", 1), ("12:00", 2), ("14:00", 3)]
+    assert view.payload["snapshot_id"] == 42
+    assert payload["slots"][0]["no"] == 2  # Stored snapshot is unchanged.

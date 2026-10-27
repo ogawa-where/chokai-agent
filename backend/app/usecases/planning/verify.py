@@ -386,7 +386,11 @@ def verify_payload(payload: PlanPayload, ctx) -> list[str]:
         if ctx.day == ctx.now.date() and any(c.date <= ctx.now.date() for c in payload.date_chips):
             v.append("今日の行程が終わったのに、今日の日付チップがある")
         return v
-    nos = [s.no for s in payload.slots if s.kind == "activity"]
+    stays = sorted(
+        (s for s in payload.slots if s.kind in ("activity", "lunch")),
+        key=lambda s: (tuple(map(int, s.start.split(":"))), s.order_in_slot),
+    )
+    nos = [s.no for s in stays]
     if nos != list(range(1, len(nos) + 1)):
         v.append(f"カードの番号が続いていない: {nos}")
     common = {r for n in payload.day_checks for r in (n.rule_id, *n.merged_rule_ids)}

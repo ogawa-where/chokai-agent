@@ -104,7 +104,7 @@ export function RouteControls({
     return (
       origins.find((o) => o.id === point.ref)?.name_en ||
       (point.kind === "here"
-        ? "Current location"
+        ? "current location"
         : point.ref
           ? "Selected place"
           : "Map location")
@@ -141,8 +141,8 @@ export function RouteControls({
         {origin && <span>
           {!plan?.plan_state.destination ||
           (destination?.lat === origin.lat && destination?.lon === origin.lon)
-            ? en ? `Round trip from ${name(origin)}` : `${name(origin)}発着`
-            : en ? `${name(origin)} to ${name(destination)}` : `${name(origin)}発・${name(destination)}着`}
+            ? en ? origin.kind === "here" ? "Round trip from your current location" : `Start & finish: ${name(origin)}` : `${name(origin)}発着`
+            : en ? `Start: ${name(origin)} · Finish: ${name(destination)}` : `${name(origin)}発・${name(destination)}着`}
         </span>}
         {onAction && (
           <button
@@ -158,6 +158,8 @@ export function RouteControls({
             {origin ? title : en ? "Choose where you start" : "出発地を選んでください"}
           </button>
         )}
+      </div>
+      <div className="route-mode-row">
         <div className="route-segments" role="radiogroup" aria-label={en ? "Travel mode" : "移動手段"}>
           {(["driving", "foot"] as const).map((mode) => (
             <button
@@ -289,7 +291,7 @@ export function RouteControls({
                       );
                   }}
                 >
-                  {en ? "Current location" : "現在地"}
+                  {en ? "current location" : "現在地"}
                 </button>
                 <button
                   className="route-choice"

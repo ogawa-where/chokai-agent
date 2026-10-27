@@ -94,9 +94,9 @@ function distanceMeters(
 
 function groupPoints(points: MapPoint[]): PinGroup[] {
   const groups: PinGroup[] = [];
-  for (const p of points) {
+  for (const p of [...points].sort((a, b) => a.no - b.no)) {
     const g = groups.find(
-      (x) => x.lunch === p.lunch && distanceMeters(x, p) < SAME_PLACE_METERS,
+      (x) => distanceMeters(x, p) < SAME_PLACE_METERS,
     );
     if (g) {
       g.nos.push(p.no);
@@ -128,7 +128,7 @@ function pinIcon(nos: number[], active: boolean, lunch = false) {
   const width = 28 + (nos.length - 1) * 16;
   return L.divIcon({
     className: active ? "plan-pin is-active" : "plan-pin",
-    html: `<span style="${lunch ? "border-radius:12px;border:2px solid currentColor" : ""}">${lunch ? t("plan.lunch_pin") : nos.join(t("sep"))}</span>`,
+    html: `<span style="${lunch ? "border-radius:12px;border:2px solid currentColor" : ""}">${nos.join(t("sep"))}</span>`,
     iconSize: [width, 28],
     iconAnchor: [width / 2, 14],
   });
@@ -389,7 +389,7 @@ export default function PlanMap({
       line.addTo(layer);
     }
     for (const g of groupPoints(ordered)) {
-      const name = `${g.lunch ? t("plan.lunch_pin") : g.nos.join(t("sep"))} ${g.titles.join(" / ")}`;
+      const name = `${g.nos.join(t("sep"))} ${g.titles.join(" / ")}`;
       const marker = L.marker([g.lat, g.lon], {
         icon: pinIcon(g.nos, false, g.lunch),
         title: `${name}（${g.label}）`,

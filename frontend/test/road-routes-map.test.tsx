@@ -481,3 +481,16 @@ it("uses fallback for a changed drawn origin while retaining internal plan minut
   fireEvent.click(screen.getAllByTestId("timeline-leg")[0]);
   expect(routeLines()[0].tooltip).toBe("車 約5分・15km");
 });
+
+it("shows lunch visit numbers, including shared pins in visit order", async () => {
+  setCurrentLang("ja");
+  render(<PlanMap points={[
+    { no: 3, lat: 39, lon: 140, title: "Evening", label: "Evening" },
+    { no: 2, lat: 39.1, lon: 140, title: "Lunch", label: "Lunch", lunch: true },
+    { no: 1, lat: 39, lon: 140, title: "Morning", label: "Morning" },
+  ]} activeNo={2} />);
+  await waitFor(() => expect(leaflet.drawn.markers.some(m => m.title === "2 Lunch（Lunch）")).toBe(true));
+  expect(leaflet.drawn.markers.some(m => m.title === "1・3 Morning / Evening（Morning）")).toBe(true);
+  expect(leaflet.api.divIcon.mock.calls.some(([o]) => o.html.includes(">2</span>"))).toBe(true);
+  expect(leaflet.api.divIcon.mock.calls.some(([o]) => o.html.includes(">昼</span>"))).toBe(false);
+});

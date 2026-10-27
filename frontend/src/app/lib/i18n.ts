@@ -109,6 +109,7 @@ const DICT = {
   "plan.lunch_hours": { ja: "営業: {hours}", en: "Hours: {hours}" },
   "plan.lunch_position": { ja: "お昼の場所", en: "Where to have lunch" },
   "plan.lunch_no_spot": { ja: "場所なし", en: "No spot" },
+  "plan.lunch_tag": { ja: "お昼", en: "Lunch" },
   "plan.lunch_pin": { ja: "昼", en: "L" },
   "plan.excluded_heading": { ja: "入れなかった体験", en: "Excluded activities" },
   "trace.plan.need_experience": { ja: "あなたに合いそうな体験を探しました", en: "Looked for experiences that might suit you" },
