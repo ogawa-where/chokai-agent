@@ -3748,3 +3748,44 @@ WebGL が無い、style が 5 秒で来ない、初回の描画が 8 秒で終�
 
 **残り**：見ごろの答えが効く日が少ない（上）。実機で状況の問いが出るのは、答えでプランが変わる組み合わせのときだけで、同じ相談でも体験の札（会話の LLM が出す）しだいで出たり出なかったりする。/plan のタップの答えに 1〜2 秒の呼び出しが足された（6 秒で打ち切り）。
 「平均 6.5 問以下」には前提の問いを減らす判断（例：体験の札と価値の問いを1つにする、位置情報で出発地を省く）が要る。
+
+### 21.44 管理画面とモデルの切り替え（2026-10-27、計画42）
+
+研究者：「Admin画面を作ってユーザーのrole（permission変更？）、登録者が一覧で表示され、イメージAdminとmemberが表示される、Adminは登録者のロールを変えられる、デフォルトでharukaをAdminにして、またAdminはモデルの変更ができるようにして」。
+ログインについて同じ日の決定：「ユーザー名harukaの後にパスワードが求められる、harukaでお願いします。」
+判断の記録は `.superpowers/sdd/2026-10-28-42-admin-model/progress.md`、モデル切り替えの設計は `docs/superpowers/specs/2026-10-27-model-switch-design.md` §8。
+
+**役割とログイン**
+- `users.role`（admin／member、既定 member）、`sessions.is_admin`、`app_settings`（alembic 0002）。`ADMIN_NAMES`（既定 `haruka`）の呼び名は起動時と登録時に admin になる（降格はしない）。
+- 呼び名だけのログイン（計画20）はそのまま。**admin のアカウントの呼び名を入れると同じ画面にパスワード欄が出て、`ADMIN_PASSPHRASE` と一致しないと入れない**（一般の利用者として入る道も無い）。照合は `hmac.compare_digest`、失敗は IP ごと・呼び名ごとに 15 分で 5 回まで（超えると 429）、`admin_login`・`admin_login_failed` を events に。
+- 管理者の権限は「パスワードを通したログインのセッション」だけ（登録のセッションは is_admin=false）。管理 API は毎回「セッションの is_admin・いまの役割が admin・管理機能が有効」を確かめ、降格された人の管理セッションはその場で 403 になる。
+- `ADMIN_PASSPHRASE` が未設定なら管理機能は無効（起動時にログ1行）、admin の人もパスワード無しで一般の利用者として入る。
+- **既知の危険（研究者が選んだ流れとパスワード）**：呼び名を打てば admin のアカウントだと分かる。研究室の `.env` は `ADMIN_PASSPHRASE=haruka`（弱い）。研究室の試作として受け入れ、**外に公開する前に長い乱数に変える**（README）。パスワードは全管理者で共通の1つ（管理者ごとのパスワードは別計画）。
+
+**管理画面（`/admin`、サイドバーの「管理」は管理者のセッションだけ）**
+- 上に「登録者 514人・管理者 1人」。モデルのカードを先に（研究者が一番気にする操作を表の下に埋めない）：くわしく（日本語が得意・ゆっくり）／はやい（返事が速い）の2枚、使用中のバッジ、モデル ID は小さく、実地実験の期間中は固定の注意、最後の切り替え。切り替えは確認のあと、「切り替え中…40秒〜2分ほどかかります。この間は全員の会話が止まります・経過 12秒」と、切り替え先に「起動中」。
+- 利用者：1280 幅は表（呼び名・登録日・最終利用・会話数・ロールのバッジ・操作、1行 56px）、390 幅はリスト行（呼び名とバッジ／「登録 2026/10/24・最終 10/27 9:32・会話 1」／ボタン）。呼び名の絞り込み、すべて／Admin／Member、50 人ずつ「もっと見る（残り N 人）」、自分の行に「（あなた）」。役割の変更は確認ダイアログのあと（降格は「この人は管理画面を使えなくなります」）。管理者を 0 人にする変更は 409 で、最後の管理者の自分の行はボタンを無効にして理由を出す。
+- API：`GET /admin/users`、`PUT /admin/users/{id}/role`、`GET/POST /admin/model`（未ログイン 401、管理者でなければ 403「管理者のみ使えます」）。`role_changed`・`model_changed`（開始と終了、所要秒・エラー）を events に。nginx は `location = /admin` を画面、`/admin/` を backend へ。
+
+**モデルの切り替え（GPU 1枚、動くのは1つ）**
+- compose：`vllm`（くわしく、`cyankiwi/Qwen3.8-27B-AWQ-INT4`）と `vllm-fast`（はやい、`cyankiwi/Qwen3.5-9B-AWQ-4bit`、profile `fast`、`--gpu-memory-utilization 0.90`）。parser（`qwen3`・`qwen3_coder`）・テンプレート・thinking 無し・16k context・fp8 KV は共通（9B の KV は 11.2GiB、固定プロンプト＋道具の約 6,379 トークンは十分に入る）。重みは HF API で確かめてホストのキャッシュに取得（8.5GB）。
+- `model-switcher`：標準ライブラリだけの小さな Python、ポート公開なし、Docker ソケットを使う。許可は chokai-vllm と chokai-vllm-fast の json・start・stop だけ。止めて起こし、`/health` と `/v1/models` を待つ（上限 840 秒、失敗なら元へ戻す）。Docker ソケットは root 相当で、内部ネットワーク・許可リスト・管理者の確認・研究室の1台という前提で受け入れる（設計 §8.1）。
+- backend：どちらが動いているかを `app_settings.llm_profile` に持ち（起動時は switcher の実際の状態を優先）、`build_llm` などがその base_url・model を使う。切り替え中の `/chat` は SSE を開く前に 503「いまモデルを切り替えています。少し待ってからもう一度送ってください。」（英語あり、画面にそのまま出る）。各 assistant の meta と実験の書き出し（turns.csv の末尾2列）に `llm_profile`・`llm_model`。
+- backend の `depends_on` から vllm を外した（はやいの間に `docker compose up -d backend` で 27B を起こさない）。全体の `docker compose up -d` は 27B を起こすので、はやいの間はサービス名を指定する。
+- 切り替えの実測：くわしく→はやい 124 秒（コンテナを作った直後、torch.compile の初回）・2回目 38 秒、はやい→くわしく 68 秒・2回目 44 秒。研究者の見込み「約40秒」は2回目以降に当たる。
+
+**はやいの速い評価**（`eval/results/model-switch-fast.md`、同じ日・同じコード）
+
+| | くわしく（27B） | はやい（9B） |
+| --- | --- | --- |
+| 対話の台本 30 本（FIRST 10・Q 7・SAFE 4・OP 7・EXP/VAL 2、1回ずつ） | **30/30** | **20/30** |
+| 安全の答え（SAFE の安全のターン） | 4/4 | 4/4 |
+| 30 本の所要時間 | 1,053 秒 | 409 秒 |
+| 速さ 中央値（質問・事実・英語 各2回）最初の文字／全体 | 13.3／19.8 秒 | 4.3／5.5 秒 |
+
+- はやいは 3〜4 倍速いが、**プランの依頼に `plan_day` を呼ばず検索だけで答える**台本が 7 本（「明後日、象潟で滝を見たい」など）。実機でも「あがりこ大王：巨大なコケの塊」（実際はブナの巨木）のような言い違いが出た。設計 §5 の合格線（`plan_day` が壊れたら不合格）に届かないので、**実地実験はくわしくに固定**、はやいはデモで速さを見せる用途に限る。使うなら、プランの依頼をコードで見分けて `plan_day` を先に呼ぶ別計画が要る。
+- 評価のあとは、くわしくに戻した。
+
+**実機**（390×844・1280×800、`docs/images/plan42/`）：m-login-password（2段目のパスワード欄。入力前）、d-sidebar-admin-link、m-admin-top・d-admin-top、m-confirm-role・d-promoted（別の利用者を Admin にして戻した）、m-last-admin、m-member-denied（member は画面も API も 403）、m-confirm-model・m-switching・d-switching、m-chat-during-switch（503 の文）、d-switched、m-chat-after-switch-fast（切り替え後に答える、meta は `cyankiwi/Qwen3.5-9B-AWQ-4bit`）。
+
+**テスト**：backend 5,014 passed（＋PostgreSQL の契約 13 件はコンテナの中で）、frontend 885、model-switcher 10。
