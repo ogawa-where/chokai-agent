@@ -136,6 +136,23 @@ it("shows the add-on in the chat summary and disables the tap while busy", () =>
   plan.addon_offer = { activity_id: "ACT-0106", sentence: "帰り道の滝に寄りますか？", action, spare_minutes: 120 };
   const onAction = vi.fn();
   render(<LangProvider initial="ja"><PlanSummaryCard plan={plan} onOpen={vi.fn()} onAction={onAction} busy /></LangProvider>);
-  expect(screen.getByText(plan.addon_offer.sentence)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "寄る" })).toBeDisabled();
+  expect(screen.queryByText(plan.addon_offer.sentence)).toBeNull();
+  expect(screen.queryByRole("button", { name: "寄る" })).toBeNull();
+});
+
+ it.each([false, true])("summarizes experiences in order, caps at five and omits generic lunch (%s)", en => {
+  const plan = day(en);
+  const first = plan.slots.find(s => s.title === "First")!;
+  first.experience = en ? "Walk by the spring. Notice the water." : "湧き水のほとりを歩く。水の色に気づく。";
+  render(<LangProvider initial={en ? "en" : "ja"}><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);
+  const summary = screen.getByTestId("plan-summary");
+  expect([...summary.querySelectorAll("li")].map(li => li.textContent?.split(" — ")[0])).toEqual(["First", "Second", "Third", "Farm", "Fourth"]);
+  expect(summary).not.toHaveTextContent(en ? "Notice the water." : "水の色に気づく。");
+  expect(summary).not.toHaveTextContent(en ? "Free time" : "自由時間");
+  cleanup();
+  plan.slots.find(s => s.kind === "lunch")!.lunch!.packed = true;
+  plan.slots.push(...Array.from({ length: 5 }, (_, i) => ({ ...first, title: `Extra ${i}`, no: 10 + i, start: "16:00", slot: "afternoon" as const })));
+  render(<LangProvider initial={en ? "en" : "ja"}><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);
+  expect(screen.getByTestId("plan-summary").querySelectorAll("li")).toHaveLength(5);
+  expect(screen.getByTestId("plan-summary")).not.toHaveTextContent("Farm");
 });

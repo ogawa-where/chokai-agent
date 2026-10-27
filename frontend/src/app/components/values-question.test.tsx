@@ -74,9 +74,10 @@ it("shows theme and experience while preserving value reasons, fits and notices"
   expect(screen.getByText(/Taking it easy/)).toHaveAttribute("data-key", "value:rest");
   cleanup();
   render(<LangProvider initial="en"><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);
-  expect(screen.getByText(plan.theme.text)).toBeInTheDocument();
+  expect(screen.queryByText(plan.theme.text)).toBeNull();
   // 計画32 実機：チャットの一覧にも「すること・気づくこと」
-  expect(screen.getByTestId("slot-experience")).toHaveTextContent(slot.experience);
+  expect(screen.getByTestId("slot-experience")).toHaveTextContent("Watch the spring.");
+  expect(screen.getByTestId("plan-summary")).not.toHaveTextContent("Notice the clear water.");
   cleanup();
   render(<LangProvider initial="en"><PlanItinerary plan={fixture as PlanPayload} onAction={vi.fn()} /></LangProvider>);
   expect(screen.queryByTestId("plan-theme")).toBeNull();

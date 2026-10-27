@@ -8,7 +8,7 @@ import { setCurrentLang } from "../src/app/lib/i18n";
 import { sendChatStream } from "../src/app/lib/chat-stream";
 const user = { login_id: "haruka", display_name: "はるか", role: "admin" as const, is_admin: true };
 const users = [{ id: 1, ...user, created_at: "2026-10-01T00:00:00Z", last_active_at: null, conversation_count: 2 }, { id: 2, login_id: "member", display_name: "メンバー", role: "member", created_at: "2026-10-02T00:00:00Z", last_active_at: null, conversation_count: 0 }];
-const model = { active: "detailed", switching: false, target: null, switch_enabled: true, last_switched_at: null, last_error: null, profiles: [{ key: "detailed", model: "model-detailed" }, { key: "fast", model: "model-fast" }], switcher: null };
+const model = { active: "detailed", switching: false, target: null, switch_enabled: true, last_switched_at: null, last_error: null, profiles: [{ key: "detailed", model: "model-detailed", display_name: "Qwen3.8 27B" }, { key: "fast", model: "model-fast", display_name: "Qwen3.5 9B" }], switcher: null };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const props = () => ({ user, onBack: vi.fn(), onAuthError: vi.fn() });
 beforeEach(() => {
@@ -44,6 +44,7 @@ it("429 の文を表示する", async () => {
 });
 it("最後の管理者を無効化し、確認後だけ役割を送信する", async () => {
   const mock = mockAdmin(); render(<AdminScreen {...props()} />); await screen.findByText("はるか");
+  expect(screen.getByRole("heading", { name: "Qwen3.8 27B（くわしい）" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Member にする" })).toBeDisabled();
   expect(screen.getByText("最後の管理者のため変更できません")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Admin にする" }));

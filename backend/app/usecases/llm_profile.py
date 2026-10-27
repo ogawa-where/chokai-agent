@@ -47,7 +47,7 @@ class ProfileState:
         return {"active": self.active, "switching": self.switching, "target": self.target,
                 "last_switched_at": self.last_switched_at, "last_error": self.last_error,
                 "switch_enabled": bool(settings.model_switcher_url),
-                "profiles": [{"key": "detailed", "model": settings.vllm_model}, {"key": "fast", "model": settings.vllm_fast_model}],
+                "profiles": [{"key": "detailed", "model": settings.vllm_model, "display_name": settings.model_display_names.get(settings.vllm_model, settings.vllm_model)}, {"key": "fast", "model": settings.vllm_fast_model, "display_name": settings.model_display_names.get(settings.vllm_fast_model, settings.vllm_fast_model)}],
                 "switcher": await self.switcher_status(settings)}
 
     async def start(self, repos, settings, user_id: int, target: str) -> bool:

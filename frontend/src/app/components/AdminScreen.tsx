@@ -8,7 +8,7 @@ type Confirmation = { kind: "role"; user: AdminUser; role: "admin" | "member" } 
 const button = "min-h-11 rounded-full border border-border px-4 py-2 disabled:opacity-50";
 
 export function AdminScreen({ user, onBack, onAuthError, onSelfDemoted }: { user: User; onBack: () => void; onAuthError: () => void; onSelfDemoted?: () => void }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [me, setMe] = useState<number>();
   const [model, setModel] = useState<ModelStatus>();
@@ -87,7 +87,7 @@ export function AdminScreen({ user, onBack, onAuthError, onSelfDemoted }: { user
   const admins = users.filter((u) => u.role === "admin").length;
   const filtered = users.filter((u) => (roleFilter === "all" || u.role === roleFilter) && u.display_name.normalize("NFKC").toLocaleLowerCase().includes(filter.normalize("NFKC").toLocaleLowerCase()));
   const busy = pending || !!model?.switching;
-  const modelName = (key: "detailed" | "fast") => t(key === "detailed" ? "admin.detailed" : "admin.fast");
+  const modelName = (key: "detailed" | "fast") => `${model?.profiles.find(p => p.key === key)?.display_name ?? key}${lang === "ja" ? `（${key === "detailed" ? "くわしい" : "はやい"}）` : ` (${key === "detailed" ? "Detailed" : "Fast"})`}`;
   return <main className="h-full overflow-y-auto bg-background py-6 text-foreground">
     <div className="max-w-5xl mx-auto px-4 md:px-8 space-y-6">
       <header className="flex items-start gap-4"><a href="/" className={`${button} inline-flex items-center`} onClick={(e) => { e.preventDefault(); onBack(); }}>{t("admin.back")}</a>

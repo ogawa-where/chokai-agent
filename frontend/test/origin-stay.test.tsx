@@ -38,8 +38,7 @@ it("bounds even a stalled permissions query to three seconds", async () => {
 });
 it.each(["ja", "en"] as const)("%s departure, return and one detail-only caveat", lang => {
   const { container } = render(<LangProvider initial={lang}><PlanItinerary plan={plan} onAction={vi.fn()} /><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);
-  expect(screen.getAllByText(lang === "ja" ? "09:00 出発 Start" : "09:00 Depart · Start")).toHaveLength(1);
-  expect(screen.getAllByText(lang === "ja" ? "16:40 帰着 Start（車で約35分）" : "16:40 Back at Start (about 35 min by car)")).toHaveLength(1);
+  expect(screen.getByTestId("plan-summary")).toHaveTextContent(lang === "ja" ? "09:00 Start発 → 16:40 帰着" : "09:00 Depart Start → 16:40 Return");
   const rows = screen.getAllByTestId("timeline-row");
   expect(rows[0]).toHaveTextContent("09:00");
   expect(rows.at(-1)).toHaveTextContent("16:40");

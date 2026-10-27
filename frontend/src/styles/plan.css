@@ -372,9 +372,9 @@
     min-height: 44px;
     padding: 8px 16px;
     font-size: 16px;
-    color: var(--foreground);
-    background: var(--input-background);
-    border: 1px solid var(--input-border);
+    color: var(--primary-foreground);
+    background: var(--primary);
+    border: 1px solid var(--primary);
     border-radius: 9999px;
   }
 
@@ -1089,3 +1089,7 @@ body { font-variant-numeric: tabular-nums; }
 @media (max-width: 419px) {
   .composer-input { padding-right: 18px; padding-bottom: 66px; }
 }
+
+.model-trigger { min-width: 0; max-width: 100%; }
+.model-trigger > span { overflow: hidden; text-overflow: ellipsis; }
+.model-trigger > svg { flex-shrink: 0; }
