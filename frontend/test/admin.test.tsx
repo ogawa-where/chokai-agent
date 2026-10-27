@@ -134,5 +134,5 @@ it("英語でも概要とモデルの説明を表示する", async () => {
   setCurrentLang("en"); mockAdmin(); render(<AdminScreen {...props()} />);
   await screen.findByText("2 users · 1 administrators");
   expect(screen.getByText("(you)")).toBeInTheDocument();
-  expect(screen.getByText("Strong Japanese · slower")).toBeInTheDocument();
+  expect(screen.getByText("Thorough · slower")).toBeInTheDocument();
 });
