@@ -294,7 +294,44 @@ async def client_turn_lookup_is_owned_and_cross_conversation(r: Repos) -> None:
     assert await r.find_message_by_client_turn_id(user.id, client_id) is None
 
 
+async def admin_roles_settings_and_activity(r: Repos) -> None:
+    a = await r.create_user("admin-a", "A", "ja")
+    b = await r.create_user("admin-b", "B", "en")
+    assert a.role == "member" and await r.count_admins() == 0
+    assert await r.get_setting("llm_profile") is None
+    await r.set_roles_for_login_ids([a.login_id, "missing"], "admin")
+    assert (await r.get_user(a.id)).role == "admin"
+    assert await r.count_admins() == 1
+    await r.set_user_role(b.id, "admin")
+    assert await r.count_admins() == 2
+    await r.set_user_role(a.id, "member")
+    with pytest.raises(KeyError):
+        await r.set_user_role(MISSING, "admin")
+    normal = await r.create_session("normal", a.id, T0)
+    privileged = await r.create_session("privileged", b.id, T0, is_admin=True)
+    assert not normal.is_admin and (await r.get_session(privileged.token)).is_admin
+    conv = await r.create_conversation(a.id, "発話あり")
+    await r.create_conversation(a.id, "空の会話")
+    await r.add_message(conv.id, "user", "こんにちは", {})
+    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    await r.touch_conversation(conv.id, later)
+    rows = await r.list_admin_users()
+    assert [row.id for row in rows] == [b.id, a.id]
+    assert rows[0].last_active_at == privileged.created_at and rows[0].conversation_count == 0
+    assert rows[1].last_active_at == later and rows[1].conversation_count == 1
+    unused = await r.create_user("unused", "未使用", "ja")
+    row = next(row for row in await r.list_admin_users() if row.id == unused.id)
+    assert row.last_active_at is None and row.conversation_count == 0
+    await r.set_setting("llm_profile", {"active": "fast", "nested": {"a": 1}})
+    got = await r.get_setting("llm_profile")
+    got["nested"]["a"] = 2
+    assert (await r.get_setting("llm_profile"))["nested"]["a"] == 1
+    await r.set_setting("llm_profile", {"active": "detailed"})
+    assert await r.get_setting("llm_profile") == {"active": "detailed"}
+
+
 CONTRACT = [
+    admin_roles_settings_and_activity,
     client_turn_lookup_is_owned_and_cross_conversation,
     users_and_sessions_roundtrip,
     duplicate_login_is_rejected,

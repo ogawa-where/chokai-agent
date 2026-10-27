@@ -9,6 +9,8 @@ plan_payload で渡す：§4.3「今のプラン」の要約は保存済み snap
 """
 from __future__ import annotations
 
+from app.usecases.llm_profile import message_meta
+
 import json
 import logging
 from time import monotonic
@@ -171,7 +173,7 @@ async def persist_pending_question(repos: Repos, conv_id: int, payload: PlanPayl
     rows = await repos.list_messages(conv_id)
     if rows and rows[-1].role == "assistant" and text.rstrip("。.") in rows[-1].content.rstrip("。."):
         return None
-    await repos.add_message(conv_id, "assistant", text, {"kind": "plan_question", **_thought_meta(thought, elapsed_ms), **({"trace": [r.model_dump() for r in trace]} if trace is not None else {})})
+    await repos.add_message(conv_id, "assistant", text, {**message_meta(), "kind": "plan_question", **_thought_meta(thought, elapsed_ms), **({"trace": [r.model_dump() for r in trace]} if trace is not None else {})})
     return text
 
 
@@ -553,7 +555,7 @@ def should_record_plan(prep: TurnPrep, payload: PlanPayload) -> bool:
 
 async def record_answer(repos: Repos, prep: TurnPrep, final_text: str, meta: dict) -> MessageRow:
     """assistant の最終の文（answer_replace 後）を保存する。meta は tool の要約・出典・plan の有無など。"""
-    return await repos.add_message(prep.conversation.id, "assistant", final_text, meta)
+    return await repos.add_message(prep.conversation.id, "assistant", final_text, {**meta, **message_meta()})
 
 
 def plan_note_text(change_note: str | None, lang: str = "ja") -> str | None:
@@ -742,11 +744,11 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             reply_message = ack + (" " if lang == "en" else "") + reply_message
         if premise:
             reply_message = premise + (" " if lang == "en" else "") + reply_message
-        await repos.add_message(conv.id, "assistant", reply_message, {"kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit'):
         reply_message = payload.change_note
         if reply_message:
-            await repos.add_message(conv.id, 'assistant', reply_message, {'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+            await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if payload.status != "ok" and answer:
         await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
     await repos.touch_conversation(conv.id, now)

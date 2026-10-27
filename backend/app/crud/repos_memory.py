@@ -18,6 +18,7 @@ from app.crud.repos import (
     SessionRow,
     SnapshotRow,
     UserRow,
+    AdminUserRow,
 )
 
 
@@ -49,6 +50,7 @@ class MemoryRepos:
         self._snapshots: dict[int, SnapshotRow] = {}
         self._saved: dict[int, SavedPlanRow] = {}
         self._events: list[EventRow] = []
+        self._settings: dict[str, dict] = {}
         self._next: dict[str, int] = {}
 
     def _id(self, kind: str) -> int:
@@ -72,8 +74,8 @@ class MemoryRepos:
     async def set_user_lang(self, user_id: int, lang: str) -> None:
         self._users[user_id] = dataclasses.replace(self._users[user_id], lang=lang)
 
-    async def create_session(self, token: str, user_id: int, expires_at: datetime) -> SessionRow:
-        row = SessionRow(token, user_id, _now(), expires_at, None)
+    async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
+        row = SessionRow(token, user_id, _now(), expires_at, None, is_admin)
         self._sessions[token] = row
         return row
 
@@ -298,3 +300,29 @@ class MemoryRepos:
             (p for p in self._saved.values() if p.user_id == user_id),
             key=lambda p: p.id,
         )
+
+    async def set_user_role(self, user_id: int, role: str) -> None:
+        self._users[user_id] = dataclasses.replace(self._users[user_id], role=role)
+
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+        for user in list(self._users.values()):
+            if user.login_id in login_ids:
+                await self.set_user_role(user.id, role)
+
+    async def count_admins(self) -> int:
+        return sum(u.role == "admin" for u in self._users.values())
+
+    async def get_setting(self, key: str) -> dict | None:
+        return copy.deepcopy(self._settings.get(key))
+
+    async def set_setting(self, key: str, value: dict) -> None:
+        self._settings[key] = copy.deepcopy(value)
+
+    async def list_admin_users(self) -> list[AdminUserRow]:
+        rows = []
+        for u in sorted(self._users.values(), key=lambda u: (u.created_at, u.id), reverse=True):
+            convs = [c for c in self._convs.values() if c.user_id == u.id]
+            times = [c.last_at for c in convs] + [s.created_at for s in self._sessions.values() if s.user_id == u.id]
+            count = sum(any(m.conversation_id == c.id for m in self._messages.values()) for c in convs)
+            rows.append(AdminUserRow(u.id, u.login_id, u.display_name, u.role, u.created_at, max(times, default=None), count))
+        return rows

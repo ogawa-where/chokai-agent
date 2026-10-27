@@ -1,6 +1,6 @@
 // 登録・ログインの API クライアント（spec docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1）。
 //
-// パスワードは無く、呼び名でログインする。セッションは
+// 管理者は呼び名とパスワードでログインする。セッションは
 // サーバが HttpOnly Cookie に入れるので、ここでは全 fetch に credentials: "include" を付ける
 // だけで、トークンには触らない。応答の形は backend/app/schemas の auth が正。
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
@@ -16,11 +16,15 @@ export class AuthError extends Error {
 }
 
 export interface User {
+  role?: "admin" | "member";
+  is_admin?: boolean;
   login_id: string;
   display_name: string;
 }
 
 export interface Me extends User {
+  role: "admin" | "member";
+  is_admin: boolean;
   lang: string;
 }
 
@@ -50,7 +54,7 @@ async function call<T>(
     // 通信断・TimeoutError・AbortError はどれも status 0。
     throw new ApiError(0, cause, unavailableMessage());
   }
-  if (resp.status === 401) throw new AuthError();
+  if (resp.status === 401 && path !== "/auth/login") throw new AuthError();
   let text: string;
   try {
     text = await resp.text();
@@ -70,8 +74,8 @@ export function register(displayName: string): Promise<User> {
 }
 
 /** POST /auth/login。呼び名をそのまま送る。無い名前は 404（ApiError）。 */
-export function login(name: string): Promise<Me> {
-  return call<Me>("POST", "/auth/login", { name });
+export function login(name: string, password?: string): Promise<Me> {
+  return call<Me>("POST", "/auth/login", { name, ...(password === undefined ? {} : { password }) });
 }
 
 /** POST /auth/logout。サーバ側のセッションを無効にし、Cookie を消す。 */

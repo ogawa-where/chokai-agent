@@ -32,6 +32,7 @@ export function detailMessage(status: number, payload: unknown): string {
   if (payload && typeof payload === "object" && "detail" in payload) {
     const detail = (payload as { detail: unknown }).detail;
     if (typeof detail === "string") return detail;
+    if (detail && typeof detail === "object" && "message" in detail && typeof detail.message === "string") return detail.message;
     // 422: FastAPI の {detail: [{loc,msg,...}]}
     if (Array.isArray(detail) && detail.length > 0) {
       const first = detail[0] as { msg?: string };

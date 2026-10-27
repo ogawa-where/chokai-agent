@@ -17,6 +17,11 @@ _REPO_ROOT = _BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
+    admin_names: str = "haruka"
+    admin_passphrase: str | None = None
+    model_switcher_url: str = ""
+    vllm_fast_base_url: str = "http://localhost:8000/v1"
+    vllm_fast_model: str = "cyankiwi/Qwen3.5-9B-AWQ-4bit"
     model_config = SettingsConfigDict(
         env_file=(_BACKEND_DIR / ".env"),
         env_file_encoding="utf-8",

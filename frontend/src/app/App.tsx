@@ -25,6 +25,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { AdminScreen } from "./components/AdminScreen";
 import { ChatScreen } from "./components/ChatScreen";
 import { TopScreen } from "./components/TopScreen";
 import { LoginScreen } from "./components/LoginScreen";
@@ -71,7 +72,7 @@ function AppBody() {
         // me() は 401 のときだけ null を返す（未ログイン）。
         const l = asLang(u?.lang);
         if (l) setLang(l);
-        setUser(u ? { login_id: u.login_id, display_name: u.display_name } : null);
+        setUser(u);
         setAuthCheck("ok");
       })
       // 5xx・通信断は未ログインではない。user は undefined のまま再試行を出す。
@@ -161,11 +162,13 @@ function AppBody() {
         onLoggedIn={(u) => {
           const l = asLang(u.lang);
           if (l) setLang(l);
-          setSessionAndGo({ login_id: u.login_id, display_name: u.display_name }, null, "/");
+          setSessionAndGo(u, null, "/");
         }}
         onRegister={() => navigate("/register")}
       />
     );
+  } else if (path === "/admin" && user) {
+    screen = <AdminScreen user={user} onSelfDemoted={() => setUser({ ...user, role: "member", is_admin: false })} onBack={() => navigate("/")} onAuthError={handleAuthError} />;
   } else if (path === "/onboarding" && user) {
     screen = (
       <OnboardingScreen

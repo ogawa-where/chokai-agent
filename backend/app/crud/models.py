@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     BigInteger,
     DateTime,
     ForeignKey,
@@ -36,12 +37,14 @@ class User(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     login_id: Mapped[str] = mapped_column(String(64))
     display_name: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(String(16), server_default="member")
     lang: Mapped[str] = mapped_column(String(8), server_default="ja")
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
 
 
 class Session(Base):
     __tablename__ = "sessions"
+    is_admin: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     token: Mapped[str] = mapped_column(String(128), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
@@ -123,3 +126,10 @@ class Event(Base):
     kind: Mapped[str] = mapped_column(String(64))
     data: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
