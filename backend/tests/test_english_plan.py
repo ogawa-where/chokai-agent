@@ -96,10 +96,13 @@ def test_japanese_plan_is_byte_identical(key):
     day, cond, wname = key
     w = {"fair": fair, "rain": rain}[wname]
     p = plan(state(day, **_COND[cond]), NOW, w(day))
+    assert p.edit_result is None and p.plan_state.edits == []
+    assert p.plan_state.day.edit_area is None and p.plan_state.day.edit_protected is None
+    assert not p.plan_state.day.lunch_packed and p.plan_state.day.lunch_search_extra == 0
     # decisions（計画12で足した「どう組んだか」の文）は別のテストで見る。ここは既存の項目が不変であることを固定する
     # Lock the flexible-day payload while omitting conversation-only fields.
     assert _hash(p.model_dump_json(exclude={
-        "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
+        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
         "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN[key]
     # Lock the projection with optional value outputs reset.
@@ -108,17 +111,21 @@ def test_japanese_plan_is_byte_identical(key):
     for slot in old.slots:
         slot.experience = slot.value_tags = None
     assert _hash(old.model_dump_json(exclude={
-        "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
+        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
         "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN_TASK2[key]
     # Lock the projection that omits optional value fields too.
     assert _hash(p.model_dump_json(exclude={
-        "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "theme": True,
-        "plan_state": {"intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "values": True, "chosen_values": True, "day": {"addon", "include", "evening_until", "want_tags"}}, "first_ok": True,
+        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "theme": True,
+        "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "values": True, "chosen_values": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True,
         "slots": {"__all__": {"experience", "value_tags", "after_sunset"}},
         "question": {"max_choices": True, "lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip", "value_id"}}},
     })) == GOLDEN_PLAN_LEGACY[key]
     assert plan(state(day, **_COND[cond]), NOW, w(day), lang="ja") == p
+    # 計画52より前の本文とバイト単位で照合する（8件には重複した昼食文がない）。
+    import json
+    narratives = json.loads((Path(__file__).parent / 'fixtures/plan52_first_narratives.json').read_text())
+    assert plan_answer_text(p) == narratives[f'{day}/{cond}/{wname}']
 
 
 def test_japanese_caveats_are_unchanged():

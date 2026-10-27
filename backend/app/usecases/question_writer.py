@@ -90,10 +90,16 @@ def _names(data):
     return result
 
 
+def question_shape(text: str, lang: str) -> bool:
+    # 小数点は文の区切りに数えない。
+    endings = re.findall(r'[。？！?!]|(?<!\d)\.(?:\s|$)|(?<=\d)\.(?!\d)(?:\s|$)', text)
+    return bool(text.strip()) and len(text) <= (220 if lang == 'en' else 110) and len(endings) <= 2 and text.rstrip().endswith(('?', '？'))
+
+
 def verify(candidate: QuestionCandidate, text: str, lang: str, data, others: list[QuestionCandidate], known: dict | None = None) -> str | None:
     if not isinstance(text, str) or not text.strip():
         return 'empty'
-    if len(text) > (220 if lang == 'en' else 110) or len(re.findall(r'[。？！.?!]', text)) > 2 or not text.rstrip().endswith(('?', '？')):
+    if not question_shape(text, lang):
         return 'shape'
     normalized = _norm(text, lang)
     if any(_norm(f, lang) not in normalized for f in candidate.facts):
@@ -163,9 +169,19 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
     else:
         if result.id != current.id:
             situational.apply_choice(payload, result.id)
-        if result.by == 'llm':
-            lead = payload.question.lead.rstrip()
-            payload.question.text = (lead + (' ' if lang == 'en' and lead else '') + result.text)
+        chosen = next(c for c in candidates if c.id == result.id)
+        lead = payload.question.lead.rstrip()
+        body = result.text if result.by == 'llm' else chosen.text
+        final = lead + (' ' if lang == 'en' and lead else '') + body
+        if not question_shape(final, lang):
+            final = body
+        if not question_shape(final, lang):
+            final = chosen.text
+            result = WriterResult(chosen.id, 'fallback', final, 'final_shape')
+        if not question_shape(final, lang):
+            # コード側の候補自体が長い場合も、選択肢の問いだけにする。
+            final = 'Which would you prefer?' if lang == 'en' else 'どちらを希望されますか？'
+        payload.question.text = final
     log = dict(candidates=[dict(id=c.id, kind=c.kind, value=c.value) for c in candidates],
                chosen=dict(id=result.id, by=result.by), text=payload.question.text if payload.question else '', reason=result.reason)
     # 非公開の実行時情報。スキーマや利用者向けの本文には加えない。
@@ -185,4 +201,7 @@ def plan_event_data(payload):
     log = (payload.__pydantic_private__ or {}).get('_question_writer_log')
     if log:
         data['_question_writer_log'] = log
+    edit_log = (payload.__pydantic_private__ or {}).get('_edit_tool_log')
+    if edit_log:
+        data['_edit_tool_log'] = edit_log
     return data

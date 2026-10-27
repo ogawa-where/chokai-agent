@@ -534,7 +534,7 @@ _END_AFTER = re.compile(r"^(?:まで|(?:に|には|頃に|ごろに|頃には|�
 
 
 # 英語は空白を消す前に照合する（設計書 2026-10-18 §4.2）。
-_CUE_EN = r"be\s+back\s+at|starting\s+at|start\s+at|leave\s+at|depart\s+at|back\s+by|return\s+by|finish\s+by|from|at|by|before|until|till"
+_CUE_EN = r"be\s+back\s+at|starting\s+at|start\s+at|leave\s+at|depart\s+at|back\s+by|return\s+by|finish\s+by|around|from|at|by|before|until|till"
 _END_CUE_EN = re.compile(r"(?:by|before|until|till|back\s+by|return\s+by|finish\s+by|be\s+back\s+at)\Z")
 _TIME_EN = r"(?P<{0}hour>\d{{1,2}})(?::(?P<{0}minute>\d{{2}}))?(?:\s*(?P<{0}marker>[ap]\.?m\.?|o'clock))?(?![\w:])"
 _COUNT_EN = re.compile(r"\s+(?:people|persons?|adults?|kids?|children|hours?|days?|minutes?|nights?|cars?)\b")

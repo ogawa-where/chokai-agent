@@ -5,7 +5,7 @@
 | ファイル | 中身 | 読む側 |
 | --- | --- | --- |
 | `l1_cases.jsonl` | L1 決定的（211件：apply_args 167・plan 30・chat_turn 14） | `backend/tests/test_dialogue_l1.py` |
-| `cases.jsonl` | L2 実 LLM（87件：ja 49・en 38、safety 8、llm_dependent 39。計画30 の段 `EXP` 7件を含む） | `eval/dialogue_runner.py` |
+| `cases.jsonl` | L2 実 LLM（118件：ja 69・en 49、safety 8、llm_dependent 70。計画30 の段 `EXP` 7件を含む） | `eval/dialogue_runner.py` |
 | `predicates.py` | 述語の実装（runner と pytest で共有） | — |
 
 期待値は仕様（設計書・21編・設計書 2026-10-17／2026-10-18）から書いた。実装の出力を写していない。
@@ -151,6 +151,7 @@ plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, pl
 | `plan.has_activity`・`plan.lacks_activity` | 体験 id（一覧も可）が行程に（ある／ない）（計画39） |
 | `plan.after_sunset_has` | その体験の行が日の終わりより後に終わる（`after_sunset`。計画39） |
 | `plan.has_tag_any` | 行程のどれかの体験の主・副タグが一覧のどれか（計画39） |
+| `answer.max_sentences` | 回答が指定文数以下（計画52）。。！？ / . ! ? を区切りとし、小数・時刻・a.m./p.m.等の略語を除外。末尾の句点省略も一文として数える |
 | `plan.activities_min` | 体験の行の数がその値以上（計画39） |
 
 **体験を選ぶ段（計画30）**：会話の最初の広い相談には `need_experience`（体験・関心の札）が出る。手の期待が

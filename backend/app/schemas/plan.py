@@ -100,6 +100,10 @@ class HistoryEntry(BaseModel):
 
 
 class DayShape(BaseModel):
+    # 計画52：表示中の地域を保ち、隣接地域の既存の立ち寄りも残す。
+    edit_area: str | None = None
+    # 計画52：組み直し用の include と、本人が選んだ体験を区別する。
+    edit_protected: list[str] | None = None
     # 必ず含める体験と時間帯（最大4件）。固定と同じく成立する組だけを採る。
     include: dict[str, Literal["any", "morning", "afternoon", "evening"]] = Field(default_factory=dict, max_length=4)
     # 利用者が延長に同意した帰着の上限（分）。None は延ばさない。
@@ -113,6 +117,9 @@ class DayShape(BaseModel):
     lunch_position: Literal["between", "morning", "afternoon"] | None = None
     lunch_near: str | None = None
     lunch_spot: str | None = None
+    # 計画52：昼食の依頼時だけ探索する寄り道の追加分。
+    lunch_packed: bool = False
+    lunch_search_extra: int = Field(default=0, ge=0, le=30)
 
 
 class LatLon(BaseModel):
@@ -170,6 +177,8 @@ class PlanState(BaseModel):
     # 計画41：会話をまたいで覚える状況の答え（preferences。次の会話では確かめの問いになる）
     learned: dict[str, bool] = Field(default_factory=dict)
     weather_sig: str | None = Field(default=None, description="前回の計画に使った気象の要約（変化の1行用）")
+    # 計画52：直しの構造化記録。
+    edits: list[dict] = Field(default_factory=list)
     history: list[HistoryEntry] = Field(default_factory=list, max_length=40)
 
 
@@ -498,6 +507,7 @@ def number_stays(slots: list[Slot]) -> list[Slot]:
 
 
 class PlanPayload(BaseModel):
+    edit_result: dict | None = None
     # 直前の表示が ok でないところに組んだ最初の ok。画面は条件を開く。
     first_ok: bool = False
     addon_offer: AddonOffer | None = None
