@@ -45,7 +45,6 @@ it.each(["", "dark"])("starts expanded and collapses after 5s in theme %s", (the
   fireEvent.click(button);
   expect(text).toBeVisible();
   vi.advanceTimersByTime(5000);
-  map.fire("click");
   expect(text).toBeVisible();
   fireEvent.click(button);
   expect(text).not.toBeVisible();
@@ -94,13 +93,17 @@ it("keeps live fallback attribution and isolates control clicks from the map", a
   fireEvent.click(button);
   expect(text).toBeVisible();
 });
-it("defines tight line backgrounds, both theme classes, and a 44px hit area without motion", () => {
+it("defines one compact card, explicit light/dark themes, and a 44px hit area without motion", () => {
   const css = readFileSync(`${__dirname}/../src/styles/plan.css`, "utf8");
   expect(css).toContain(".dark .plan-map .plan-map-attribution");
   expect(css).toContain("rgba(255, 255, 255, .75)");
   expect(css).toContain("rgba(0, 0, 0, .45)");
-  expect(css).toContain("box-decoration-break: clone");
-  expect(css).toContain("padding: 2px 6px");
+  expect(css).toContain(".light .plan-map .plan-map-attribution");
+  expect(css).toContain("rgba(255, 255, 255, .92)");
+  expect(css).toContain("rgba(28, 28, 26, .92)");
+  expect(css).toContain("padding: 8px 10px");
+  expect(css).toContain("max-width: min(280px, calc(100% - 24px))");
+  expect(css).not.toContain("box-decoration-break: clone");
   expect(css).toContain("inset: -10px");
   expect(css).toContain("transition: none");
 });
@@ -143,5 +146,24 @@ it("keeps the travel estimate below live credits in the attribution popover", as
   expect(text.querySelectorAll('[data-testid="map-travel-note"]')).toHaveLength(1);
   expect(text.lastElementChild).toHaveTextContent(/道路の距離|road distance/);
   fireEvent.click(button);
+  expect(text).not.toBeVisible();
+});
+
+it.each(["light", "dark"])("renders both texts in one expanded card in %s", (theme) => {
+  const { el, text } = setup(theme);
+  expect(el.querySelectorAll(".plan-map-attribution-card")).toHaveLength(1);
+  expect(text.children).toHaveLength(2);
+  expect(text.firstElementChild).toHaveClass("plan-map-attribution-text");
+  expect(text.firstElementChild).toHaveTextContent("OpenFreeMap © OpenMapTiles");
+  expect(text.lastElementChild).toHaveClass("plan-map-travel-estimate");
+  expect(text).toBeVisible();
+});
+it.each(["dragstart", "click", "outside"])("closes a manually reopened card on %s even with button focus", (event) => {
+  const { button, text } = setup();
+  fireEvent.click(button);
+  fireEvent.click(button);
+  button.focus();
+  if (event === "outside") fireEvent.click(document.body);
+  else map.fire(event);
   expect(text).not.toBeVisible();
 });
