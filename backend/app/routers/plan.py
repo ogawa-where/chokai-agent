@@ -13,7 +13,8 @@ from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import current_user, utcnow
 from app.schemas.plan import PlanRequest, PlanResponse
-from app.usecases import accounts, conversations
+from app.usecases import accounts, conversations, llm_profile
+from app.usecases.i18n import t
 from app.usecases.planning.preferences import ActionError
 
 router = APIRouter(tags=["plan"])
@@ -21,6 +22,8 @@ router = APIRouter(tags=["plan"])
 
 @router.post("/plan", response_model=PlanResponse)
 async def post_plan(payload: PlanRequest, user: accounts.UserRow = Depends(current_user)) -> PlanResponse:
+    if get_settings().question_writer and llm_profile.state.switching:
+        raise HTTPException(status_code=503, detail=t("model.switching", user.lang))
     try:
         result = await conversations.apply_plan_action(
             get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),

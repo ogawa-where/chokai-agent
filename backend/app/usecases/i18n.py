@@ -34,6 +34,10 @@ def _rule(id_: str, what: tuple[str, str], do: tuple[str, str], why: tuple[str, 
 
 
 _RULES: dict[str, dict[str, str]] = {
+    "auth.password_required": {"ja": "管理者のアカウントです。パスワードを入力してください。", "en": "This is an administrator account. Please enter your password."},
+    "auth.password_wrong": {"ja": "パスワードが違います。", "en": "The password is incorrect."},
+    "auth.too_many_attempts": {"ja": "試行が多すぎます。しばらくしてからもう一度お試しください。", "en": "Too many attempts. Please wait a while and try again."},
+    "model.switching": {"ja": "いまモデルを切り替えています。少し待ってからもう一度送ってください。", "en": "The model is being switched. Please wait a moment and send again."},
     "edit.ask_extend": {"ja": "延ばしますか？", "en": " Shall I extend it?"},
     "edit.ask_replace": {"ja": "替えますか？", "en": " Shall I switch?"},
     "edit.ask_choose": {"ja": "どれにしますか？", "en": " Which would you like?"},

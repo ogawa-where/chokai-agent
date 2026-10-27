@@ -7,6 +7,7 @@ import pytest
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question
 from app.usecases import conversations
+from app.usecases.llm_profile import message_meta
 from app.usecases.plan_day import pending_question_text, plan_answer_text, PlanDayArgs, PlanTurn, run_plan_day
 from app.usecases.planning.engine import plan
 from tests.test_experience_step import D, NOW, DAY, liked, decision
@@ -33,7 +34,7 @@ def test_question_dedupe_and_prepare_order():
         rows = await r.list_messages(c.id)
         assert [m.role for m in rows] == ['assistant', 'user']
         assert prep.question_message == rows[0].content
-        assert rows[0].meta == {'kind': 'plan_question'}
+        assert rows[0].meta == {'kind': 'plan_question', **message_meta()}
         await r.add_message(c.id, 'assistant', plan_answer_text(p).rstrip('。.'), {})
         assert await conversations.persist_pending_question(r, c.id, p, 'ja') is None
     asyncio.run(check())

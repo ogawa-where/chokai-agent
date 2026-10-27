@@ -26,7 +26,7 @@ PARTICIPANT_COLUMNS = (
     'values_selected', 'values_selected_via', 'values_final', 'value_observations', 'value_sources',
     'first_plan_central', 'first_plan_value_tags', 'first_plan_covered', 'last_plan_central', 'last_plan_covered',
 )
-TURN_COLUMNS = ('login_id', 'conversation_id', 'turn_no', 'asked_at', 'user_text', 'answered_at', 'assistant_text', 'plan', 'plan_status', 'snapshot_id', 'tools', 'citations', 'replace_reasons', 'lang')
+TURN_COLUMNS = ('login_id', 'conversation_id', 'turn_no', 'asked_at', 'user_text', 'answered_at', 'assistant_text', 'plan', 'plan_status', 'snapshot_id', 'tools', 'citations', 'replace_reasons', 'lang', 'llm_profile', 'llm_model')
 PLAN_COLUMNS = ('login_id', 'conversation_id', 'seq', 'snapshot_id', 'created_at', 'trigger', 'kind', 'status', 'date', 'mode', 'area', 'morning', 'afternoon', 'slots_other', 'excluded', 'dismissed', 'saved', 'undo_of')
 EVENT_COLUMNS = ('login_id', 'conversation_id', 'event_id', 'created_at', 'kind', 'snapshot_id', 'trigger', 'action_kind', 'target', 'reason', 'detail', 'position', 'spot_id', 'near', 'source', 'total', 'morning', 'afternoon', 'pace', 'lunch_spot_id', 'packed')
 
@@ -130,7 +130,7 @@ def turn_rows(d: ParticipantData) -> list[dict[str, object]]:
         row.update(login_id=d.user.login_id, conversation_id=conv_id, turn_no=number,
                    asked_at=fmt_jst(user.created_at), user_text=user.content, lang=d.user.lang)
         if assistant is not None:
-            row.update(answered_at=fmt_jst(assistant.created_at), assistant_text=assistant.content,
+            row.update(llm_profile=meta.get('llm_profile', ''), llm_model=meta.get('llm_model', ''), answered_at=fmt_jst(assistant.created_at), assistant_text=assistant.content,
                        plan=bool(meta.get('plan')), plan_status=_value(snapshot.payload.get('status')) if snapshot else '',
                        snapshot_id=_value(snapshot_id), tools=_join(t.get('tool') for t in meta.get('tools', [])),
                        citations=len(meta.get('citations', [])), replace_reasons=_join(meta.get('replace_reasons', [])))

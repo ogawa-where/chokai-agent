@@ -9,9 +9,10 @@ import { useLang } from "../lib/i18n";
 const jstDay = (value: string | number) => Math.floor((new Date(value).getTime() + 9 * 3600_000) / 86400_000);
 
 export function Sidebar({
-  currentId, busy, refreshKey, onNew, onOpenConversation, onOpenSaved, onCurrentTitle,
+  isAdmin = false, onAdmin, currentId, busy, refreshKey, onNew, onOpenConversation, onOpenSaved, onCurrentTitle,
   listConversations = defaultListConversations, listSaved = defaultListSaved,
 }: {
+  isAdmin?: boolean; onAdmin?: () => void;
   currentId: number | null; busy: boolean; refreshKey: number;
   onNew: () => void; onOpenConversation: (id: number) => void; onOpenSaved: (id: number) => void;
   onCurrentTitle?: (title: string) => void;
@@ -62,6 +63,7 @@ export function Sidebar({
     <nav aria-label={t("side.menu")} data-testid="sidebar" className="h-full w-[240px] max-w-full shrink-0 overflow-y-auto overflow-x-hidden bg-[var(--surface-soft)] p-3 text-foreground">
       <p className="mb-5 text-sm font-bold font-sans">{t("app.name_short")}</p>
       <button type="button" data-testid="sidebar-new" disabled={busy} onClick={onNew} className={`${rowClass} sidebar-new`}>{t("side.new")}</button>
+      {isAdmin && <a href="/admin" className={`${rowClass} block min-h-11`} onClick={(e) => { if (onAdmin) { e.preventDefault(); onAdmin(); } }}>{t("admin.title")}</a>}
       {failed && <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>}
       <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.saved")}</h2>
       {loaded && !failed && saved.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.saved_empty")}</p>}

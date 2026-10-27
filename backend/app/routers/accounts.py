@@ -1,6 +1,6 @@
 """登録・ログイン・ログアウト・ログイン中の利用者（routers層）。
 
-docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1。パスワードは無い。
+docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1。管理者はパスワードで確認する。
 セッションのトークンは HttpOnly Cookie `session`（SameSite=Lax・Path=/・7日。公開時は Secure）。
 """
 from __future__ import annotations
@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Re
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
-from app.routers._deps import SESSION_COOKIE, current_user, utcnow
+from app.routers._deps import SESSION_COOKIE, current_user, current_session, utcnow
 from app.schemas.accounts import LangRequest, LoginRequest, MeResponse, RegisterRequest, RegisterResponse
 from app.schemas.plan import InterestTag
 from app.usecases import accounts
@@ -39,19 +39,24 @@ async def register(payload: RegisterRequest, response: Response,
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=t("auth.name_taken", lang)) from exc
     _set_session_cookie(response, token)
-    return RegisterResponse(login_id=user.login_id, display_name=user.display_name)
+    return RegisterResponse(login_id=user.login_id, display_name=user.display_name, role=user.role)
 
 
 @router.post("/login", response_model=MeResponse)
-async def login(payload: LoginRequest, response: Response,
+async def login(payload: LoginRequest, response: Response, request: Request,
                 accept_language: str | None = Header(default=None)) -> MeResponse:
     lang = accounts.lang_from_accept_language(accept_language)
-    result = await accounts.login(get_repos(), payload.name, utcnow())
+    ip = request.headers.get("X-Real-IP") or (request.client.host if request.client else "")
+    try:
+        result = await accounts.login(get_repos(), payload.name, utcnow(), payload.password, ip, lang)
+    except accounts.LoginFailure as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
     if result is None:
         raise HTTPException(status_code=404, detail=t("auth.name_not_found", lang))
     user, token = result
     _set_session_cookie(response, token)
-    return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang)
+    return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang,
+                      role=user.role, is_admin=await accounts.token_is_admin(get_repos(), user, token))
 
 
 @router.post("/logout")
@@ -65,8 +70,9 @@ async def logout(request: Request, response: Response) -> dict:
 
 
 @router.get("/me", response_model=MeResponse)
-async def me(user: accounts.UserRow = Depends(current_user)) -> MeResponse:
-    return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang)
+async def me(pair=Depends(current_session)) -> MeResponse:
+    user, session = pair
+    return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang, role=user.role, is_admin=accounts.session_is_admin(user, session))
 
 
 @router.put("/interests", status_code=204)

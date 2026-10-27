@@ -5,12 +5,16 @@
 """
 from __future__ import annotations
 
+import hmac
+import time
 import logging
 import secrets
 import unicodedata
 from datetime import datetime, timedelta
 
-from app.crud.repos import Repos, UserRow
+from app.crud.repos import Repos, UserRow, SessionRow
+from app.core.settings import get_settings
+from app.usecases.i18n import t
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import VALUE_IDS
 from app.usecases.planning.preferences import observe_value, W_VALUE_IMPLICIT
@@ -34,19 +38,22 @@ def new_session_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-async def _start_session(repos: Repos, user: UserRow, now: datetime) -> str:
+async def _start_session(repos: Repos, user: UserRow, now: datetime, is_admin: bool = False) -> str:
     token = new_session_token()
-    await repos.create_session(token, user.id, now + SESSION_TTL)
+    await repos.create_session(token, user.id, now + SESSION_TTL, is_admin=is_admin)
     return token
 
 
 async def register(repos: Repos, display_name: str, lang: str, now: datetime) -> tuple[UserRow, str]:
     """利用者とセッションを作る。名前の重複は Repos の ValueError を返す。"""
     user = await repos.create_user(name_key(display_name), display_name.strip(), lang)
+    if user.login_id in admin_keys():
+        await repos.set_user_role(user.id, "admin")
+        user = await repos.get_user(user.id)
     return user, await _start_session(repos, user, now)
 
 
-async def login(repos: Repos, name: str, now: datetime) -> tuple[UserRow, str] | None:
+async def login(repos: Repos, name: str, now: datetime, password: str | None = None, ip: str = "", lang: str = "ja") -> tuple[UserRow, str] | None:
     """名前を優先し、見つからなければ旧 ID でも照合する。"""
     user = await repos.get_user_by_login(name_key(name))
     if user is None:
@@ -54,7 +61,19 @@ async def login(repos: Repos, name: str, now: datetime) -> tuple[UserRow, str] |
         user = await repos.get_user_by_login(legacy_id)
     if user is None:
         return None
-    return user, await _start_session(repos, user, now)
+    privileged = user.role == "admin" and admin_enabled()
+    if privileged:
+        if not password:
+            raise LoginFailure(401, "password_required", lang)
+        if attempts.blocked(ip, user.login_id):
+            raise LoginFailure(429, "too_many_attempts", lang)
+        if not hmac.compare_digest(password.encode("utf-8"), get_settings().admin_passphrase.encode("utf-8")):
+            attempts.fail(ip, user.login_id)
+            await repos.add_event(user.id, None, "admin_login_failed", {"ip": ip})
+            raise LoginFailure(401, "password_wrong", lang)
+        attempts.success(user.login_id)
+        await repos.add_event(user.id, None, "admin_login", {"ip": ip})
+    return user, await _start_session(repos, user, now, is_admin=privileged)
 
 
 async def logout(repos: Repos, token: str, now: datetime) -> None:
@@ -64,12 +83,8 @@ async def logout(repos: Repos, token: str, now: datetime) -> None:
 
 async def resolve_session(repos: Repos, token: str | None, now: datetime) -> UserRow | None:
     """トークンから利用者を引く。無い・ログアウト済み・期限切れ（now >= expires_at）なら None。"""
-    if not token:
-        return None
-    session = await repos.get_session(token)
-    if session is None or session.revoked_at is not None or now >= session.expires_at:
-        return None
-    return await repos.get_user(session.user_id)
+    pair = await resolve_current_session(repos, token, now)
+    return pair[0] if pair else None
 
 
 async def set_lang(repos: Repos, user_id: int, lang: str) -> None:
@@ -119,3 +134,65 @@ async def set_onboarding_interests(repos: Repos, user_id: int, tags: list[str]) 
                 "value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"})
         except Exception as e:
             logger.warning("value event write failed: %s", e)
+
+
+def admin_keys() -> list[str]:
+    return [name_key(n) for n in get_settings().admin_names.split(",") if name_key(n)]
+
+
+def admin_enabled() -> bool:
+    return bool(get_settings().admin_passphrase)
+
+
+def session_is_admin(user: UserRow, session: SessionRow) -> bool:
+    return session.is_admin and user.role == "admin" and admin_enabled()
+
+
+async def initialize_admins(repos: Repos) -> None:
+    await repos.set_roles_for_login_ids(admin_keys(), "admin")
+    if not admin_enabled():
+        logger.warning("ADMIN_PASSPHRASE が未設定のため管理機能は無効")
+
+
+class LoginFailure(Exception):
+    def __init__(self, status: int, code: str, lang: str):
+        self.status = status
+        self.detail = {"code": code, "message": t("auth." + code, lang)}
+        super().__init__(self.detail["message"])
+
+
+class LoginAttempts:
+    """IP と呼び名それぞれの直近15分の失敗を数える。時計はテストで差し替える。"""
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.failures: dict[tuple[str, str], list[float]] = {}
+
+    def blocked(self, ip: str, name: str) -> bool:
+        cutoff = self.clock() - 900
+        self.failures = {k: [v for v in values if v > cutoff] for k, values in self.failures.items() if any(v > cutoff for v in values)}
+        return any(len(self.failures.get(k, [])) >= 5 for k in [("ip", ip), ("name", name)])
+
+    def fail(self, ip: str, name: str) -> None:
+        for key in [("ip", ip), ("name", name)]:
+            self.failures.setdefault(key, []).append(self.clock())
+
+    def success(self, name: str) -> None:
+        self.failures.pop(("name", name), None)
+
+
+attempts = LoginAttempts()
+
+
+async def resolve_current_session(repos: Repos, token: str | None, now: datetime) -> tuple[UserRow, SessionRow] | None:
+    if not token:
+        return None
+    session = await repos.get_session(token)
+    if session is None or session.revoked_at is not None or now >= session.expires_at:
+        return None
+    user = await repos.get_user(session.user_id)
+    return (user, session) if user else None
+
+
+async def token_is_admin(repos: Repos, user: UserRow, token: str) -> bool:
+    session = await repos.get_session(token)
+    return session is not None and session_is_admin(user, session)

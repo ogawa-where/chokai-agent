@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.startup import get_repos
@@ -40,4 +40,21 @@ async def current_user(request: Request) -> accounts.UserRow:
         raise db_unavailable() from e
     if user is None:
         raise HTTPException(status_code=401, detail="ログインしていません")
+    return user
+
+
+async def current_session(request: Request):
+    try:
+        result = await accounts.resolve_current_session(get_repos(), request.cookies.get(SESSION_COOKIE), utcnow())
+    except DB_ERRORS as e:
+        raise db_unavailable() from e
+    if result is None:
+        raise HTTPException(status_code=401, detail="ログインしていません")
+    return result
+
+
+async def require_admin(pair=Depends(current_session)) -> accounts.UserRow:
+    user, session = pair
+    if not accounts.session_is_admin(user, session):
+        raise HTTPException(status_code=403, detail="管理者のみ使えます")
     return user

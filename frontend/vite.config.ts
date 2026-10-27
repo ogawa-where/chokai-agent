@@ -21,6 +21,7 @@ export default defineConfig({
       "/chat": { target: BACKEND, changeOrigin: true },
       "/health": { target: BACKEND, changeOrigin: true },
       "/plan": { target: BACKEND, changeOrigin: true },
+      "^/admin/": { target: BACKEND, changeOrigin: true },
       "/auth": { target: BACKEND, changeOrigin: true },
       "/conversations": { target: BACKEND, changeOrigin: true },
       "/plans/saved": { target: BACKEND, changeOrigin: true },
