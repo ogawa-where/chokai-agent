@@ -19,6 +19,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/chat": { target: BACKEND, changeOrigin: true },
+      "/model": { target: BACKEND, changeOrigin: true },
       "/health": { target: BACKEND, changeOrigin: true },
       "/plan": { target: BACKEND, changeOrigin: true },
       "^/admin/": { target: BACKEND, changeOrigin: true },

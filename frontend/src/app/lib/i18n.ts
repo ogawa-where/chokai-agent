@@ -269,6 +269,10 @@ const DICT = {
   },
   "chat.placeholder": { ja: "鳥海国定公園について質問する", en: "Ask about Chokai park" },
   "chat.examples": { ja: "たとえば", en: "For example" },
+  "model.switching": { ja: "切り替え中…", en: "Switching…" },
+  "model.note": { ja: "モデルは管理者が切り替えます", en: "The administrator sets the model" },
+  "model.admin": { ja: "管理画面で切り替える", en: "Change in admin settings" },
+  "model.menu": { ja: "モデル", en: "Model" },
   "chat.send": { ja: "送信", en: "Send" },
   "chat.error": {
     ja: "通信エラーが発生しました。もう一度お試しください。",
