@@ -137,3 +137,89 @@ def test_fallbacks_and_scope():
                                  "I cannot confirm whether a reservation is required."])
 def test_uncertain_generic_answers(text):
     assert highlights(text, '予約が必要ですか？', [text]) == []
+
+
+def test_real_parking_capacity_without_unasked_walk():
+    text = '元滝伏流水には駐車場があり、普通車21台・大型車9台と記載されています。駐車場から遊歩道は約750mで、徒歩約10分です。'
+    spans = highlights(text, '元滝の駐車場は？', [text])
+    assert len(spans) == 1
+    assert '普通車21台・大型車9台' in spans[0]['text']
+    assert spans[0]['kind'] == 'fact'
+    assert highlights(text, '元滝の駐車場は？', ['徒歩約10分']) == []
+    assert any('10分' in s['text'] for s in highlights(text, '駐車場と徒歩何分？', [text]))
+
+
+def test_real_english_parking_capacity():
+    text = 'The Mototaki Spring Water parking lot is listed as holding **21 regular cars and 9 large vehicles** (source: guide.md).'
+    spans = highlights(text, 'How many cars can park at Mototaki?', [text], lang='en')
+    assert len(spans) == 1
+    assert '21 regular cars and 9 large vehicles' in spans[0]['text']
+    assert highlights(text, 'How many cars can park at Mototaki?', ['22 regular cars and 8 large vehicles'], lang='en') == []
+
+
+def test_real_plan_balanced_parentheses():
+    text = '温泉・ひと休みの体験はもうプランに入っています（あぽん西浜）。'
+    spans = highlights(text, '', plan_mode=True, plan_payload={'status': 'ok', 'change_note': text})
+    assert spans[0]['text'] == text[:-1]
+
+
+def test_real_phone_cut_before_unmatched_parenthesis():
+    text = "Apon Nishihama's phone number is **0234-77-3333** (address: 2-70 Nishihama, Fuhara, Yuza Town)."
+    spans = highlights(text, "What's their phone number?", [text], lang='en')
+    assert spans[0]['text'] == "Apon Nishihama's phone number is **0234-77-3333"
+
+
+@pytest.mark.parametrize('opening,closing', [('（', '）'), ('(', ')'), ('「', '」'), ('『', '』'), ('【', '】'), ('[', ']')])
+def test_all_bracket_pairs_at_span_boundaries(opening, closing):
+    text = f'電話は0234-77-3333です{opening}住所、続き{closing}。'
+    assert highlights(text, '電話は？', [text])[0]['text'] == '電話は0234-77-3333です'
+    text = f'{closing} 電話は0234-77-3333です。'
+    assert highlights(text, '電話は？', [text])[0]['text'] == '電話は0234-77-3333です'
+
+
+@pytest.mark.parametrize('apostrophe', ["'", '’'])
+def test_real_uncertain_english_replies(apostrophe):
+    text = "I couldn't confirm in the materials I have whether there's a toilet at the Mototaki Spring Water site. The knowledge only mentions the parking lot (21 regular cars, 9 large vehicles) and the ~750 m walkway, but no toilet facilities."
+    assert highlights(text.replace("'", apostrophe), 'Is there a toilet?', [text], lang='en') == []
+    text = "I don't have access to weather information for Tokyo — my materials cover only Chokai Quasi-National Park."
+    assert highlights(text.replace("'", apostrophe), "What's the weather in Tokyo?", [text], lang='en') == []
+
+
+@pytest.mark.parametrize('uncertainty', [
+    '確認できません', '確認できませんでした', '記載されていません', '記載がありません',
+    '分かりません', 'わかりません', '手元の資料では不明です', 'ナレッジには情報がありません',
+    "I couldn't confirm", 'I could not find', "I can't verify", 'I cannot confirm',
+    "I don't have information", 'I do not have access to information', 'not listed',
+    'not mentioned', 'no information', "I'm not sure", 'I’m not sure',
+])
+def test_uncertainty_blocks_answer_but_keeps_separate_grounded_fact(uncertainty):
+    text = f'{uncertainty}。料金は500円です。トイレがあります。'
+    spans = highlights(text, '料金とトイレはある？', [text])
+    assert [s['kind'] for s in spans] == ['fact']
+    assert spans[0]['text'] == '料金は500円です'
+    assert highlights(f'{uncertainty}、料金は500円です。', '料金は？', [text]) == []
+    body = 'トイレがあります。'
+    assert highlights(body + uncertainty, 'トイレはある？', exclude_from=len(body))[0]['kind'] == 'answer'
+
+
+@pytest.mark.parametrize('question', ['トイレはある？', 'トイレある？', 'トイレあります？', 'トイレはありますか？', 'トイレ使える？', 'トイレ入れる？', '利用できる？'])
+def test_real_japanese_plain_yesno(question):
+    text = '元滝伏流水にはトイレがあると記載されています。'
+    assert highlights(text, question)[0]['text'] == text[:-1]
+
+
+@pytest.mark.parametrize('answer', ['トイレがあり便利です', 'トイレはないです', 'トイレは無いです', 'トイレはなしです', '利用できる施設です', '利用できない施設です', '入れます', '使えます', '利用できます'])
+def test_japanese_direct_forms(answer):
+    assert highlights(answer + '。', '利用できる？')[0]['kind'] == 'answer'
+
+
+@pytest.mark.parametrize('question', ['Is there a toilet?', 'Are there toilets?', 'Does it have a toilet?', 'Can I use the toilet?'])
+@pytest.mark.parametrize('answer', ["There's a toilet.", 'There is a toilet.', 'There are toilets.', 'A toilet is available.', 'It has a toilet.', 'They have a toilet.', 'You can enter.', "You can't enter.", "It isn't available.", "They aren't available.", 'No toilets.'])
+def test_english_yesno_forms(question, answer):
+    assert highlights(answer, question, lang='en')[0]['kind'] == 'answer'
+
+
+def test_real_hours_prefer_intent_phrase_with_last_entry():
+    text = 'あぽん西浜（鳥海温泉保養センター あぽん西浜）の営業時間は **6:00〜21:30（最終受付21:00）** と記載されています。'
+    spans = highlights(text, 'あぽん西浜の営業時間は？', [text])
+    assert [s['text'] for s in spans] == ['営業時間は **6:00〜21:30（最終受付21:00）']
