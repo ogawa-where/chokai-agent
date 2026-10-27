@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterator
 
 from langchain_core.tools import tool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.core.settings import Settings, get_settings
 from app.schemas.knowledge import SearchHit
@@ -999,6 +999,17 @@ def scope_note(reason: str) -> str:
 PLAN_ERROR_MESSAGE = "プランを組めませんでした。もう一度お試しいただくよう短く伝えてください。"
 
 
+def validate_plan_args(raw: dict) -> PlanDayArgs:
+    """計画54：LLM の引数の一部が範囲外（party_size=0 など）でも、その項目だけ捨てて組む
+    （発話の読み取りが先。「プランの作成でエラーが出ました」で会話を止めない）。"""
+    try:
+        return PlanDayArgs.model_validate(raw)
+    except ValidationError as exc:
+        bad = {str(e["loc"][0]) for e in exc.errors() if e.get("loc")}
+        logger.info("plan_day: 範囲外の引数を捨てた %s", sorted(bad))
+        return PlanDayArgs.model_validate({k: v for k, v in raw.items() if k not in bad})
+
+
 @tool("plan_day", args_schema=PLAN_DAY_SCHEMA)
 async def plan_day(
     date_text: str | None = None,
@@ -1039,7 +1050,7 @@ async def plan_day(
         logger.info("plan_day: 形の崩れた edit を捨てた %r", edit)
         raw["edit"] = None
     try:
-        args = PlanDayArgs.model_validate(raw)
+        args = validate_plan_args(raw)
         started = time.monotonic()
         text_ops = []
         if turn.plan_payload is not None and turn.plan_payload.status == 'ok':

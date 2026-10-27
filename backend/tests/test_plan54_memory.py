@@ -164,3 +164,10 @@ def test_drop_consecutive_repeats():
     same = '今のプランでは昼食の長さが固定です。午後の立ち寄りを減らす案があります。'
     assert drop_consecutive_repeats(same, '午後の立ち寄りを減らす案があります。今のプランでは昼食の長さが固定です。') == ''
     assert drop_consecutive_repeats('短い。', '短い。') == '短い。'
+
+
+
+def test_plan_day_drops_out_of_range_llm_args():
+    from app.usecases.tools import validate_plan_args
+    args = validate_plan_args({'when_text': 'この週末', 'party_size': {'value': 0, 'source': 'stated'}})
+    assert args.party_size is None or getattr(args.party_size, 'value', 1) != 0
