@@ -7,8 +7,16 @@ def reply_key(text):
     return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', text).casefold())
 
 
+def _plain(old):
+    return re.sub(r'（プランを表示しました。[^）]*）|\(Plan displayed\.[^)]*\)|［前のプラン：[^］]*］|\[Previous plan:[^\]]*\]', '', old or '')
+
+
 def distinct_plan_reply(text, history, lang='ja', *, changed=False):
-    if text and any(reply_key(text) == reply_key(old) for old in history[-3:]):
+    # 履歴のプランの返事は印＋最初の1文（history_message）なので、印を除いて「同じか、最初の文が同じ」を見る
+    key = reply_key(text or '')
+    first = reply_key(_sentences(text)[0]) if text and _sentences(text) else ''
+    if text and any((k := reply_key(_plain(old))) and (key == k or (len(first) >= 8 and first == k) or key in k)
+                    for old in history[-3:]):
         if changed:
             return 'I updated the plan.' if lang == 'en' else 'プランを更新しました。'
         variants = (('The plan remains unchanged.', 'We are keeping the current itinerary.', 'The stops stay as they are.') if lang == 'en'
