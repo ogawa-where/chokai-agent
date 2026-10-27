@@ -874,6 +874,9 @@ def pending_values_answer_guard(turn: PlanTurn) -> bool:
     if not (shown and shown.status == "need_question" and shown.question
             and shown.question.key == "values"):
         return False
+    from app.usecases.pending_reply import pending_answer
+    if not pending_answer(shown, turn.user_text, turn.lang, (turn.now or datetime.now(JST)).date(), get_planning_data()):
+        return False
     text = unicodedata.normalize("NFKC", turn.user_text or "").lower()
     today = (turn.now or datetime.now(JST)).date()
     # A shortcut must not swallow other requests or intake facts.
@@ -2751,6 +2754,9 @@ _SITUATIONAL_WORDS = {
 
 def pending_intake_action(shown, text, lang='ja', today=None):
     if not (shown and shown.status == 'need_question' and shown.question and len(text.strip()) <= 160):
+        return None
+    from app.usecases.pending_reply import pending_answer
+    if not pending_answer(shown, text, lang, today or Date(2000, 1, 1), get_planning_data()):
         return None
     key = shown.question.key
     if key in _SITUATIONAL_WORDS:

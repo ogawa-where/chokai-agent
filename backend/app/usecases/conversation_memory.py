@@ -46,3 +46,26 @@ def dedupe_confirmation(text):
         if len(parts[i]) < 100 and not re.search(r'\d|必須|禁止|閉鎖|警戒|危険|注意|安全|クマ|熊|雪|火山|単独|一人|日没|航路|must not|closed|risk|danger|bear|snow|volcan|alone|sunset|ferry|warning|caution', parts[i], re.I):
             parts[i] = ''
     return ''.join(parts) if len(indices) > 1 else text
+
+
+_SKIP_ACKS = ('わかりました。', '承知しました。', 'では、そのまま進めます。', 'Got it.', 'Understood.', "Let's carry on.")
+_STILL_OPEN = {'ja': '答えは、決まったらで大丈夫です。', 'en': 'No rush, just answer whenever you are ready.'}
+
+
+def omit_repeated_pending_question(text, payload, previous, lang='ja'):
+    """計画54：待っている問いは、直前の返事がその問いでなかったときだけ繰り返す（カードに見えている）。
+
+    問いの文を落として受け答えの定型（「では、そのまま進めます」）しか残らなければ、急がなくてよいことを短く言う
+    （空の返事にも、同じ定型の繰り返しにもしない）。"""
+    if not payload.status.startswith('need_') or not previous or not text:
+        return text
+    question = payload.question.text if payload.question else (payload.notes[0] if payload.notes else '')
+    parts = re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)', question)
+    tail = next((p.strip() for p in reversed(parts) if p.strip()), '')
+    if not tail or reply_key(tail) not in reply_key(previous):
+        return text
+    rest = text.replace(tail, '').strip()
+    if not reply_key(rest) or any(reply_key(rest) == reply_key(a) for a in _SKIP_ACKS) or reply_key(rest) == reply_key(previous):
+        still = _STILL_OPEN['en' if lang == 'en' else 'ja']
+        return still if reply_key(still) not in reply_key(previous) else rest or still
+    return rest
