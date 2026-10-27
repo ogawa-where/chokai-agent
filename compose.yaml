@@ -3,13 +3,17 @@
 #   make up     で 3サービス（vLLM / backend / frontend）が立ち上がる。
 #   手動起動（venv 直叩き）は docs/08_eval_report.md §7 に残してある。
 #
+# 「はやい」は初回だけ docker compose --profile fast create vllm-fast でコンテナを作る。
+# 「はやい」の稼働中は全体の docker compose up -d をしない（vllm と GPU を取り合う）。
+# 更新・起動は docker compose up -d backend model-switcher などサービス名を指定する。
+#
 # 前提: NVIDIA Container Toolkit 済み・GPU 24GB・HF キャッシュにモデル取得済み
 #       （cyankiwi/Qwen3.8-27B-AWQ-INT4 / cl-nagoya/ruri-v3-310m / BAAI/bge-m3）
 name: chokai-agent
 
 services:
   # --- LLM（GPU 専有。docs/08 §7 の vllm serve と同じ引数） -------------------
-  vllm:
+  vllm: &vllm-common
     image: vllm/vllm-openai:v0.26.0
     container_name: chokai-vllm
     restart: unless-stopped
@@ -60,7 +64,7 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
-    healthcheck:
+    healthcheck: &vllm-healthcheck
       # curl も python3 も v0.26.0 のイメージ履歴で確認済み（両方試して保険をかける）
       test:
         - CMD-SHELL
@@ -72,6 +76,50 @@ services:
       retries: 40
       # 27B AWQ のロードに数分かかる。この間の失敗は unhealthy 扱いにしない
       start_period: 600s
+
+
+  vllm-fast:
+    <<: *vllm-common
+    container_name: chokai-vllm-fast
+    profiles: ["fast"]
+    # 同じホストポートを共有する。GPU と同様、同時に動くのは片方だけ。
+    ports:
+      - "127.0.0.1:8000:8000"
+    command:
+      - cyankiwi/Qwen3.5-9B-AWQ-4bit
+      - --max-model-len
+      - "16384"
+      - --gpu-memory-utilization
+      - "0.90"
+      - --kv-cache-dtype
+      - fp8
+      - --max-num-seqs
+      - "4"
+      - --language-model-only
+      - --reasoning-parser
+      - qwen3
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - qwen3_coder
+      - --port
+      - "8000"
+    healthcheck:
+      <<: *vllm-healthcheck
+      start_period: 300s
+
+  model-switcher:
+    build: ./model-switcher
+    image: chokai-model-switcher:local
+    container_name: chokai-model-switcher
+    restart: unless-stopped
+    # Docker ソケットは内部の切り替え専用。ホストへのポート公開はしない。
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/status', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
 
   # --- DB（実地実験の登録・保存・マイプラン。ホストからは 127.0.0.1:5433） ---
   postgres:
@@ -105,8 +153,8 @@ services:
     container_name: chokai-backend
     restart: unless-stopped
     depends_on:
-      vllm:
-        condition: service_healthy
+      model-switcher:
+        condition: service_started
       postgres:
         condition: service_healthy
       # ルートは表示だけの任意機能（計画5）。OSRM が落ちていても backend は起動する
@@ -122,6 +170,11 @@ services:
       - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/hf-cache:ro
     environment:
       VLLM_BASE_URL: http://vllm:8000/v1
+      MODEL_SWITCHER_URL: http://model-switcher:9000
+      VLLM_FAST_BASE_URL: http://vllm-fast:8000/v1
+      VLLM_FAST_MODEL: cyankiwi/Qwen3.5-9B-AWQ-4bit
+      ADMIN_NAMES: ${ADMIN_NAMES:-haruka}
+      ADMIN_PASSPHRASE: ${ADMIN_PASSPHRASE:-}
       DATABASE_URL: postgresql+asyncpg://chokai:chokai@postgres:5432/chokai
       OSRM_BASE_URL: http://osrm:5000
       OSRM_FOOT_BASE_URL: http://osrm-foot:5000
