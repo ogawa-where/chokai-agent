@@ -1,3 +1,4 @@
+import type { Highlight } from "./chat-stream";
 import { deviceHere } from "./geo";
 export interface PlanTraceRow { key: string }
 
@@ -293,6 +294,7 @@ export interface PlanPayload {
   trace?: PlanTraceRow[];
   question_message?: string | null;
   reply_message?: string | null;
+  reply_highlights?: Highlight[];
   question?: Question | null;
   /** 組んだ理由。文はサーバが利用者の言語で作る。古い応答には無い。 */
   decisions?: Decision[];
@@ -375,6 +377,7 @@ export interface PlanResponse {
   trace?: PlanTraceRow[];
   question_message?: string | null;
   reply_message?: string | null;
+  reply_highlights?: Highlight[];
   plan: PlanPayload;
   snapshot_id: number;
   conversation_id: number;
@@ -415,7 +418,7 @@ export async function postPlan(
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
   const result = payload as PlanResponse;
-  return { ...result.plan, thought: result.thought, elapsed_ms: result.elapsed_ms, trace: result.trace, question_message: result.question_message, reply_message: result.reply_message };
+  return { ...result.plan, thought: result.thought, elapsed_ms: result.elapsed_ms, trace: result.trace, question_message: result.question_message, reply_message: result.reply_message, reply_highlights: result.reply_highlights ?? [] };
 }
 
 // --- 表示の補助 ---------------------------------------------------------------

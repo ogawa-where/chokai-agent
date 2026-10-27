@@ -771,14 +771,14 @@ export function ChatScreen({
         if (!bubble) {
           if (reply) {
             storedReply = true;
-            setMessages(messages => [...messages, { role: "assistant", text: reply, hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace) }]);
+            setMessages(messages => [...messages, { role: "assistant", text: reply, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace) }]);
           }
           return;
         }
         setMessages(messages => messages.flatMap((m, index) => m === bubble ? [
           ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message, hasPlan: true, thought: planner.plan?.thought, elapsed_ms: planner.plan?.elapsed_ms, toolTrace: planTraceEntries(planner.plan?.trace) }] : []),
           m,
-          ...(reply ? [{ role: "assistant" as const, text: reply, hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace) }] : []),
+          ...(reply ? [{ role: "assistant" as const, text: reply, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace) }] : []),
         ] : [m]));
       }).then(
         (note) => {

@@ -26,7 +26,7 @@ from pydantic import ValidationError
 
 from app.core.settings import Settings, get_settings
 from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
-from app.schemas.chat import ChatMessage
+from app.schemas.chat import ChatMessage, Highlight
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, PlanTraceRow
 from app.usecases.accounts import get_preferences
 from app.usecases.i18n import norm_lang, t
@@ -588,6 +588,7 @@ class PlanActionResult:
     trace: list[PlanTraceRow] = field(default_factory=list)
     thought: str | None = None
     elapsed_ms: int | None = None
+    reply_highlights: list[Highlight] = field(default_factory=list)
 
     def __iter__(self):
         yield self.payload
@@ -733,6 +734,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     thought = plan_thought(payload, previous_payload, trace, get_planning_data(settings), lang, avoid=avoid, user_text=answer)
     elapsed_ms = max(0, int((monotonic() - started) * 1000))
     reply_message = None
+    reply_highlight_meta = {"highlights": []}
     if note is not None or answer:
         meta = {"kind": PLAN_NOTE_KIND}
         if answer:
@@ -756,15 +758,18 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             reply_message = ack + (" " if lang == "en" else "") + reply_message
         if premise:
             reply_message = premise + (" " if lang == "en" else "") + reply_message
-        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **_plan_highlight_meta(reply_message, payload, lang), "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+        reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
+        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit'):
         reply_message = payload.change_note
         if reply_message:
-            await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), **_plan_highlight_meta(reply_message, payload, lang), 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+            reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
+            await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), **reply_highlight_meta, 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if payload.status != "ok" and answer:
         await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
     await repos.touch_conversation(conv.id, now)
-    return PlanActionResult(payload, snap, question_message, reply_message, trace, thought, elapsed_ms)
+    return PlanActionResult(payload, snap, question_message, reply_message, trace, thought, elapsed_ms,
+                            reply_highlights=[Highlight(**h) for h in reply_highlight_meta["highlights"]])
 
 
 async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction, now: datetime,

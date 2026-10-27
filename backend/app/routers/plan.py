@@ -36,5 +36,5 @@ async def post_plan(payload: PlanRequest, user: accounts.UserRow = Depends(curre
         raise HTTPException(status_code=status, detail=str(e)) from e
     plan, snap = result
     return PlanResponse(plan=plan, snapshot_id=snap.id, conversation_id=snap.conversation_id,
-                        question_message=result.question_message, reply_message=result.reply_message, trace=result.trace,
+                        question_message=result.question_message, reply_message=result.reply_message, reply_highlights=result.reply_highlights, trace=result.trace,
                         thought=result.thought, elapsed_ms=result.elapsed_ms)
