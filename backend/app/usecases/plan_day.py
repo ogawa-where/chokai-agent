@@ -1480,6 +1480,16 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
 def recognized_plan_request(turn: PlanTurn) -> bool:
     """既存の判定か操作の読み取りが認識した依頼。"""
     from app.usecases.planning.edit_ops import ops_from_text
+    if turn.ask_only:
+        return False
+    if is_question(turn.user_text) and not (edit_turn_requested(turn)
+            or has_question_clause_after_request(turn.user_text)
+            or (find_date_phrases(turn.user_text, (turn.now or datetime.now(JST)).date())
+                and (_proposes_date(turn.user_text, (turn.now or datetime.now(JST)).date())
+                     or re.search(r"\b(?:go|make|change|switch)\b", turn.user_text, re.I)))
+            or wants_another_plan(turn.user_text, date_changed=True)):
+        if not ops_from_text(turn.user_text, turn):
+            return False
     return (edit_turn_requested(turn) or day_shape_request(turn.user_text)
             or normal_plan_readers(turn) or bool(ops_from_text(turn.user_text, turn)))
 
@@ -1520,12 +1530,18 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
-    if turn.ask_only and shown is not None and shown.status == "ok":
+    if (turn.ask_only or is_question(turn.user_text) and not recognized_plan_request(turn)) and shown is not None and shown.status == "ok":
         turn.question = True
+        if _DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", turn.user_text).lower()):
+            turn.hints.append(tr("answer.day_trip_only", lang))
         return shown
     from app.usecases.planning.edit_parse import EditContext, parse_edit
     from app.usecases.planning.edits import run_edit, activities
     spec = None
+    from app.usecases.planning.edit_ops import ops_from_text
+    direct_ops = ops_from_text(turn.user_text, turn)
+    direct_edit = any(o.kind in ('sea', 'other', 'indoor') or o.op == 'set_lunch' and '景色' in turn.user_text
+                      or o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text) for o in direct_ops)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
     # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま
     if not args.date_text and _proposes_date(turn.user_text, now.date()):
@@ -1534,7 +1550,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                       and resolve_date(args.date_text, turn.user_text, now.date()) not in (None, shown.date))
     if (shown is not None and shown.status in ('ok', 'no_plan') and not other_date
             and not wants_another_plan(turn.user_text, date_changed=False)
-            and not normal_plan_readers(turn)):
+            and (direct_edit or not normal_plan_readers(turn))):
         # 計画52：表示中の行程への操作は同じ検証・返答の入口を通す。
         from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
         edit_ops = ops_from_text(turn.user_text, turn)
@@ -1622,6 +1638,12 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                          current_slots={f"{x.slot}#{i}": x.activity_id for i, x in enumerate(shown.slots) if x.activity_id} if shown else {},
                          explicit_values=(turn.plan_payload is None and not turn.payloads) or bool(
                              shown and shown.status == "need_question" and shown.question and shown.question.key == "values"))
+    if shown is None and not is_question(request_text) and re.search(r'主な体験|main activities', request_text, re.I):
+        # 最初に名指しされた主な体験は、出発地などを聞いている間も保持する。
+        from app.usecases.planning.edit_parse import _mentions
+        requested = _mentions(request_text, data)
+        if requested:
+            applied.state.day.include.update(dict.fromkeys(requested, 'any'))
     from app.usecases.planning.origin import stated_origin, stated_destination, same_point
     origin = stated_origin(turn.user_text, data, lang)
     if origin:

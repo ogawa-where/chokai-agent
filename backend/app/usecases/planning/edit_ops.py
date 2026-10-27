@@ -46,7 +46,7 @@ def compact_edit_reply(reply, lang):
         reply = re.sub(r'^(Extended your return to around [0-9:]+)\. Added ', r'\1 and added ', reply)
     sentences = [s.strip() for s in re.split(r'(?<=[。？])|(?<=[.!?])\s+', reply.strip()) if s.strip()]
     questions = [s for s in sentences if s.endswith(('?', '？'))]
-    statements = [s for s in sentences if not s.endswith(('?', '？'))][:3]
+    statements = [s for s in sentences if not s.endswith(('?', '？'))][:3 - bool(questions)]
     return (' ' if lang == 'en' else '').join(statements + questions[-1:])
 
 
@@ -66,7 +66,7 @@ def distinct_edit_reply(text, previous, lang='ja'):
 
 
 def _consent(text):
-    return bool(re.search(r'(?:帰る?|帰り[がは]?)?遅くなっても?(?:良い|いい|大丈夫|構わない)|夜まで|延ばして|伸ばして|don.t mind getting back late|late is fine|(?:getting |get )back (?:late|later) is (?:okay|ok|fine)|(?:fine|okay|ok) if we get back later|extend', text, re.I))
+    return bool(re.search(r'(?:帰る?|帰り[がは]?)?遅くなっても?(?:良い|いい|大丈夫|構わない)|暗くなっても(?:平気|大丈夫|いい)|夜まで|遅くなっても|延ばして|伸ばして|(?:stay )?out late|don.t mind (?:being|getting back) late|late is fine|(?:getting |get )back (?:late|later) is (?:okay|ok|fine)|(?:fine|okay|ok) if we get back later|extend', text, re.I))
 
 
 def _from_spec(spec):
@@ -82,14 +82,27 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
     data = get_planning_data()
     text = user_text.casefold()
     out = []
-    if re.search(r'減ら|少なく|絞って|多すぎる|ゆとりを|詰め込みすぎ|\bfewer\b|cut (?:down )?(?:the number of (?:places|stops)|a bit|back)|a bit less|drop one|trim the plan|make it (?:lighter|less packed)|too many places|scale back', text):
+    if re.search(r'減ら|少なく|絞って|多すぎる|ゆとりを|ゆったりにしたい|詰まっている|詰め込みすぎ|\bfewer\b|cut (?:down )?(?:the number of (?:places|stops)|a bit|back)|a bit less|drop one|trim the plan|make it (?:lighter|less packed)|too many places|scale back', text):
         out.append(PlanEditOp(op='fewer'))
-    if re.search(r'もっと(?:いっぱい|たくさん|色々|多く|.*行きたい)|行き先を増や|回りたい|more (?:places|stops|destinations)|squeeze in more|visit more', text):
-        out.append(PlanEditOp(op='more', count=2 if re.search(r'いっぱい|たくさん', text) else 1))
+    if re.search(r'もっと(?:いっぱい|たくさん|色々|多く|.*行きたい)|行き先を増や|回りたい|more (?:places|stops|destinations)|squeeze in (?:a couple )?more|visit more', text):
+        out.append(PlanEditOp(op='more', count=2 if re.search(r'いっぱい|たくさん|a couple', text) else 1))
     if _consent(text):
         out.insert(0, PlanEditOp(op='extend_evening'))
-    if re.search(r'(?:昼食|お昼).*(?:考えて|どこで食べ|決めて)|lunch spot please', text):
+    if re.search(r'(?:昼食|お昼).*(?:考えて|どこで食べる[？?]|決めて|景色のいいところで)|lunch spot please', text):
         out.append(PlanEditOp(op='set_lunch'))
+    if re.search(r'work in.*(?:sea|coast)|海の近くも寄りたい', text):
+        out.append(PlanEditOp(op='add', kind='sea'))
+    if re.search(r'見送って.*代わりに', text):
+        skipped = re.split(r'は?今回は見送って', text)[0]
+        named = _mentions(skipped, data, _context(shown, turn))
+        target = next((a for a in named if a in activities(shown)), None)
+        if not target and re.search(r'馬|horse', skipped, re.I):
+            target = next((a for a in activities(shown) if '馬' in data.activities[a].title), None)
+        if target:
+            out.append(PlanEditOp(op='replace', target=target, kind='other'))
+    ordinal = re.search(r'swap the (first|second|third) stop.*indoors', text)
+    if ordinal:
+        out.append(PlanEditOp(op='replace', target=str(('first', 'second', 'third').index(ordinal[1]) + 1), kind='indoor'))
     parsed = parse_time_text(text, sun_times(shown.date)) if shown.date else None
     if parsed and re.search(r'出発|出たい|から|\b(?:start|leave|depart|around)\b', text):
         out.insert(0, PlanEditOp(op='set_start', time=user_text))
@@ -97,7 +110,7 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
         out.insert(0, PlanEditOp(op='set_end', time=user_text))
     # 複数の名指し操作は節ごとに読み、種類と時間帯は既存の辞書を使う。
     for clause in re.split(r'[。;；]|(?<=外して)[、 ]*|(?:、|,|\band\b)(?=\s*(?:remove|add|move|replace|keep))', text):
-        spec = parse_edit(clause, _context(shown, turn), data, turn.lang)
+        spec = None if out and any(o.kind in ('sea', 'other', 'indoor') for o in out) else parse_edit(clause, _context(shown, turn), data, turn.lang)
         if spec is None and any(o.op == 'remove' for o in out) and _tags(clause) and re.search(r'[123１２３]つ|[123１２３]か所|足して|追加', clause):
             count = re.search(r'[123１２３]', clause)
             out.append(PlanEditOp(op='add', kind=','.join(_tags(clause)), count=int(count.group()) if count else 1))
@@ -142,6 +155,8 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     ops = [PlanEditOp(op='set_lunch', target='packed' if o.op == 'remove' else o.with_) if o.target == 'L' and o.op in ('remove', 'replace') else o for o in ops]
     st = turn.current_state().model_copy(deep=True)
     old = activities(shown)
+    if re.search(r'ゆったり|詰まっている', text):
+        st.day.pace = 'slow'
     st.day.edit_area = shown.area.id if shown.area else None
     ctx = _context(shown, turn)
     lang = turn.lang
@@ -172,17 +187,41 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     for op in sorted(ops, key=lambda o: o.op not in ('set_start', 'set_end', 'extend_evening')):
         tags = [x for x in (op.kind or '').split(',') if x in ('mountain', 'wetland_forest', 'water', 'faith_history', 'food', 'onsen', 'snow', 'drive_cycle')] or _tags(op.kind or '')
         target = resolve(op.target, allow_kind=True)
-        if op.kind and re.search(r'屋内|室内|\bindoor(?:s)?\b', op.kind, re.I) and op.op in ('add', 'replace'):
-            # 屋内は関心タグではなく施設属性。成立した候補のIDへ解決してから共通の操作へ渡す。
-            for activity in data.activities.values():
-                if activity.indoor_outdoor != 'indoor' or activity.id in old:
+        if op.op in ('add', 'replace') and (op.kind in ('sea', 'other', 'indoor') or op.kind and re.search(r'屋内|室内|\bindoor(?:s)?\b', op.kind, re.I)):
+            # 海沿い・屋内などの施設属性は、実際に入る候補のIDへ解決する。
+            from app.usecases.planning.travel import travel_minutes
+            anchor = next((data.activities[a].first_site for a in old), None)
+            candidates = sorted(data.activities.values(), key=lambda a: travel_minutes(data, anchor, a.first_site)[0] if anchor else 0)
+            matching = []
+            for activity in candidates:
+                if activity.id in old:
                     continue
+                if op.kind == 'sea':
+                    if data.site_of(activity).zone != 'coast':
+                        continue
+                elif op.kind != 'other' and activity.indoor_outdoor != 'indoor':
+                    continue
+                matching.append(activity)
                 trial_spec = EditSpec(op=op.op, target=target if op.op == 'replace' else activity.id, with_id=activity.id if op.op == 'replace' else None)
-                candidate = plan(_prepare(trial_spec, st, shown, data), now, weather, data=data, lang=lang)
+                trial = _prepare(trial_spec, st, shown, data)
+                if op.kind == 'sea':
+                    trial.day.edit_area = data.site_of(activity).area
+                candidate = plan(trial, now, weather, data=data, lang=lang)
                 if _satisfied(trial_spec, shown, candidate, data):
                     op = op.model_copy(update={'kind': None, 'with_': activity.id} if op.op == 'replace' else {'kind': None, 'target': activity.id})
                     target = resolve(op.target)
+                    st.day.edit_area = trial.day.edit_area
                     break
+            else:
+                if op.kind == 'sea' and matching:
+                    # 入らない場合も海沿いの名指し操作として扱い、成立を確認した代案だけを示す。
+                    activity = matching[0]
+                    op = op.model_copy(update={'kind': None, 'target': activity.id})
+                    target = activity.id
+                    st.day.edit_area = data.site_of(activity).area
+                else:
+                    failures.append({'op': op.op, 'reason': 'no_matching_place'})
+                    continue
         if op.kind and not tags and op.op in ('add', 'more', 'replace'):
             failures.append({'op': op.op, 'reason': 'unresolved_kind'})
             continue
@@ -305,10 +344,14 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     options = []
     refusal_text = ''
     lunch_requested = any(o.op == 'set_lunch' for o in valid)
+    scenic_lunch = lunch_requested and bool(re.search(r'景色|scenic|view', text, re.I))
     if lunch_requested:
         from app.usecases.planning.travel import travel_minutes
         anchor = next((data.activities[a].first_site for a in old), None)
         ranked = sorted(data.lunch_spots.values(), key=lambda x: travel_minutes(data, anchor, x.site_id)[0] if anchor else 0)
+        if scenic_lunch:
+            ranked = [x for x in ranked if x.value_tags.get('view', 0) or re.search(r'景色|眺|展望|海|view|scen', str(x.experience), re.I)]
+        current_scenic = scenic_lunch and lunch and any(x.id == lunch.spot_id for x in ranked)
         for spot in ranked:
             if lunch and spot.id == lunch.spot_id:
                 continue
@@ -320,7 +363,8 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
             if candidate.status != 'ok' or not found or not set(included) <= set(activities(candidate)):
                 continue
             options.append((found.name or spot.id, EditSpec(op='lunch', target=spot.id)))
-            if not lunch and not any(s.lunch and s.lunch.spot_id for s in result.slots):
+            if (scenic_lunch and not current_scenic and len(options) == 1
+                    or not lunch and not any(s.lunch and s.lunch.spot_id for s in result.slots)):
                 result = candidate
             if len(options) >= 2:
                 break
@@ -329,7 +373,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     if lunch_requested and not specs and not time_notes:
         selected_lunch = next((s.lunch for s in result.slots if s.lunch and (s.lunch.spot_id or s.lunch.packed)), None)
         explicit_lunch = next((o for o in valid if o.op == 'set_lunch' and o.target), None)
-        if not selected_lunch or lunch and not explicit_lunch:
+        if not selected_lunch or lunch and not explicit_lunch and (not scenic_lunch or current_scenic):
             result = shown.model_copy(deep=True)
     baseline = shown.model_copy(deep=True)
     baseline.slots = [s for s in baseline.slots if not s.activity_id or s.activity_id in included]
@@ -337,6 +381,22 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         return baseline if spec.op in ('add', 'add_one', 'move', 'extend', 'shorten') else shown
     def satisfied(spec, after):
         return _satisfied(spec, base_for(spec), after, data)
+    # 複数追加は、昼に一つ入っただけでも残りを同意済みの夕方まで試す。
+    requested_more = sum(o.count or 1 for o in valid if o.op == 'more')
+    if consent and requested_more and len(activities(result)) < len(activities(baseline)) + requested_more:
+        trial = st.model_copy(deep=True)
+        trial.day.evening_until = 1290
+        trial.conditions.end_time.value = 1290
+        candidate = plan(trial, now, weather, data=data, lang=lang)
+        if (candidate.status == 'ok' and set(activities(baseline)) <= set(activities(candidate))
+                and len(activities(candidate)) > len(activities(result)) and candidate.return_leg):
+            h, m = map(int, candidate.return_leg.time.split(':'))
+            until = ((h * 60 + m + 9) // 10) * 10
+            trial.day.evening_until = until
+            trial.conditions.end_time.value = until
+            verified = plan(trial, now, weather, data=data, lang=lang)
+            if verified.status == 'ok' and set(activities(candidate)) <= set(activities(verified)):
+                result = verified
     # 追加が入らなければ既存の延長試行を使う。同意がある場合だけ自動で採用する。
     for op, spec in specs:
         if spec.op in ('add_one', 'add', 'move') and (not satisfied(spec, result) or spec.op == 'add' and spec.target in old):
@@ -460,7 +520,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
                 result.question.options.insert(0, QuestionOption(label=('Remove ' + title(old[aid], data, lang)) if lang == 'en' else title(old[aid], data, lang) + 'を外す', action=PlanAction(kind='edit', value=alternative.dumps())))
                 break
     wants_more = any(o.op in ('more', 'add') for o in valid)
-    if wants_more:
+    if wants_more and not any(o.kind or o.target for o in ops):
         options = [(label, spec) for label, spec in options if spec and spec.op not in ('remove', 'keep', 'replace')]
         if result.question:
             result.question.options = [o for o in result.question.options if o.action.kind == 'skip_question' or (o.action.kind == 'edit' and EditSpec.loads(o.action.value).op not in ('remove', 'keep', 'replace'))]
@@ -469,7 +529,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     result.plan_state.day.edit_area = None
     result.first_ok = False
     result.addon_offer = None
-    # カードに行程を表示するため、説明は最大三文と最後の問い一つに収める。
+    # カードに行程を表示するため、説明は問いも含めて最大三文に収める。
     if lang == 'en':
         reply = re.sub(r'\.([A-Z])', r'. \1', reply)
     if not changed and not lunch_requested:
@@ -483,9 +543,17 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         else:
             labels = [o.label for o in result.question.options if o.action.kind != 'skip_question'] if result.question else []
             reply = first + ((' You can choose ' + ' or '.join(labels[:2]) + '.') if lang == 'en' else '「' + '」か「'.join(labels[:2]) + '」なら選べます。') if labels else first
-    if wants_more and not changed and not options and not guarded:
+    if wants_more and not changed and not options and not guarded and not any(o.kind or o.target for o in ops):
         context = PlanContext.build(data, result.plan_state, now, weather)
-        reply = (f'All available places in this area already fit within {clock(context.start)}–{clock(context.end)}; there are no more to add.' if lang == 'en' else f'この地域で、この時間（{clock(context.start)}〜{clock(context.end)}）に入る場所はもう全部入っています。')
+        from app.usecases.planning.gates import evaluate
+        remaining = [a for a in data.activities.values() if a.id not in old
+                     and (not shown.area or data.site_of(a).area == shown.area.id)
+                     and not evaluate(a, context, rain_mode=shown.mode == 'rain').block]
+        if not remaining:
+            reply = (f'All available places in this area already fit within {clock(context.start)}–{clock(context.end)}; there are no more to add.' if lang == 'en' else f'この地域で、この時間（{clock(context.start)}〜{clock(context.end)}）に入る場所はもう全部入っています。')
+    if not changed and re.search(r'work in.*(?:sea|coast)|海の近くも寄りたい', text, re.I):
+        first, *tail = re.split(r'(?<=。)|(?<=\.)\s+', reply)
+        reply = ('A coastal stop does not fit the travel time in this window.' if lang == 'en' else '海の近くの場所は、この時間では移動が合いません。') + (' ' if lang == 'en' else '') + (' ' if lang == 'en' else '').join(s.strip() for s in tail)
     reply = compact_edit_reply(reply, lang)
     previous = [turn.prev_assistant, shown.change_note or '']
     if any(_reply_key(reply) == _reply_key(p) for p in previous if p):

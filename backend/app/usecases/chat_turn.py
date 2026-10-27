@@ -1008,6 +1008,16 @@ def _chat_plan_text(payload, turn, settings):
     from app.usecases.planning.edit_ops import distinct_edit_reply
     if payload.edit_result and payload.edit_result.get('reply'):
         return distinct_edit_reply(payload.edit_result['reply'], turn.prev_assistant, turn.lang)
+    before = turn.plan_payload
+    if (before and before.status == payload.status == 'ok'
+            and before.date == payload.date
+            and before.plan_state.conditions.party_size.value == payload.plan_state.conditions.party_size.value
+            and before.plan_state.origin == payload.plan_state.origin
+            and not payload.suggest_new_conversation):
+        from app.usecases.planning.edit_ops import compact_edit_reply
+        from app.usecases.planning.edits import describe_change
+        text = payload.change_note or describe_change(before, payload, data, turn.lang)
+        return distinct_edit_reply(compact_edit_reply(text, turn.lang), turn.prev_assistant, turn.lang)
     text = plan_answer_text(payload, turn.user_text, data, turn.lang,
                             first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
     if turn.edit is not None and turn.edit.payload is payload:
