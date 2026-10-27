@@ -268,7 +268,7 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     second = calls[1]
     assert [(m.role, m.content) for m in second["messages"]] == [
         # 計画30：保留中の問い（何人で行きますか？）は次の発話の前に assistant として残り、履歴では前の答えに合わさる
-        ("user", "10月18日に水辺へ"), ("assistant", "（プランを表示しました。今の中身は「表示中のプラン」）\n何人で行きますか？"), ("user", "駐車場は？")]
+        ("user", "10月18日に水辺へ"), ("assistant", "［前のプラン：記録済み］\n何人で行きますか？"), ("user", "駐車場は？")]
     assert second["plan_state"].conditions.visit_date.value == DAY
     assert "water" in second["plan_state"].interests
     # 表示中のプラン＝保存した snapshot の payload（§4.3）。1ターン目は snapshot が無いので None
@@ -1268,7 +1268,7 @@ def test_plan_history_compression_preserves_storage(lang):
                else 'Removed the afternoon hot spring. A long itinerary narrative.')
     row = SimpleNamespace(role='assistant', content=content, meta={'plan':True, 'change_note':content})
     result = conversations.history_message(row, lang)
-    assert ('表示中のプラン' if lang == 'ja' else 'Current plan') in result.content
+    assert ('［前のプラン：' if lang == 'ja' else '[Previous plan:') in result.content
     assert ('午後の温泉を外しました。' if lang == 'ja' else 'Removed the afternoon hot spring.') in result.content
     assert ('長い行程' if lang == 'ja' else 'long itinerary') not in result.content
     assert row.content == content

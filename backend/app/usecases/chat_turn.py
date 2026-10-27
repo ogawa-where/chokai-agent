@@ -349,6 +349,11 @@ def llm_extra_body(settings: Settings) -> dict:
 # ---------------------------------------------------------------------------
 
 
+from app.usecases.small_talk import small_talk_kind, small_talk_instruction
+from app.usecases.conversation_memory import (distinct_plan_reply, strip_history_markers,
+    activity_hint_known, novel_caveats, dedupe_confirmation)
+
+
 PLAN_TOOL_NAMES = frozenset({'plan_day', 'edit_plan'})
 _EDIT_CUES = re.compile(r'増や|減ら|少なく|多く|もっと|いっぱい|たくさん|遅く|早く|出発|帰り|帰着|お昼|昼食|ランチ|外し|入れ|替え|変え|移し|延ば|縮め|\b(?:more|fewer|less|later|earlier|leave|start|back|lunch|add|remove|drop|swap|replace|move|extend)\b', re.I)
 
@@ -1007,9 +1012,20 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
 
 
 def _chat_plan_text(payload, turn, settings):
+    text = _raw_chat_plan_text(payload, turn, settings)
+    before = turn.plan_payload
+    changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
+    return distinct_plan_reply(strip_history_markers(text, turn.lang, changed=changed), getattr(turn, 'recent_assistant', []),
+                               turn.lang, changed=changed)
+
+
+def _raw_chat_plan_text(payload, turn, settings):
     """Add the values acknowledgement to a completed plan's first reply."""
     data = get_planning_data(settings)
-    from app.usecases.planning.edit_ops import distinct_edit_reply
+    def distinct_edit_reply(text, previous, lang):
+        before = turn.plan_payload
+        changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
+        return distinct_plan_reply(text, getattr(turn, 'recent_assistant', []) or [previous], lang, changed=changed)
     if payload.edit_result and payload.edit_result.get('reply'):
         return distinct_edit_reply(strip_change_log(payload.edit_result['reply'], turn.lang) or payload.edit_result['reply'], turn.prev_assistant, turn.lang)
     before = turn.plan_payload
@@ -1349,6 +1365,34 @@ async def stream_chat_turn(
     turn.prev_assistant = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'assistant'), '')
     turn.prev_user = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'user'), '')
     shown = turn.plan_payload
+    lang = answer_language(turn.user_text)
+    talk = small_talk_kind(turn.user_text, lang)
+    # Preserve meaningful yes/no choices and consent to an edit/evening offer.
+    short = plan_day_module._short_reply(turn.user_text)
+    choice = bool(shown and shown.question
+                  and short in (*plan_day_module._YES, *plan_day_module._NO, 'ok', 'okay')
+                  and (shown.question.key in plan_day_module._SITUATIONAL_WORDS
+                       or shown.question.kind == 'edit'
+                       or any(plan_day_module._short_reply(o.label) == short for o in shown.question.options)))
+    consent = bool(plan_day_module.edit_turn_requested(turn))
+    if talk and not choice and not consent:
+        model = llm if llm is not None else build_llm(settings)
+        if hasattr(model, 'bind'):
+            model = model.bind(max_tokens=200)
+        reply = await model.ainvoke([SystemMessage(content=SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang)),
+                                    *[HumanMessage(content=m['content']) if isinstance(m, dict) and m['role'] == 'user'
+                                      else AIMessage(content=m['content']) if isinstance(m, dict) else m for m in messages]])
+        text = re.sub(r'<think>.*?(?:</think>|$)', '', str(reply.content or ''), flags=re.S).strip()
+        text = strip_history_markers(text, lang)
+        if settings.answer_check_enabled:
+            checked = await repair_turn_answer(text, _turn_sources([], turn.user_text, messages, settings),
+                data=get_planning_data(settings), rewrite_llm=rewrite_llm or llm, settings=settings,
+                empty_text=NO_GROUNDED_ANSWER_EN if lang == EN else NO_GROUNDED_ANSWER)
+            if checked is not None:
+                text = checked[0]
+        yield _event('token', TokenEvent(text=dedupe_confirmation(dedupe_repeated_answer(text))))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     intake_payload = await plan_day_module.answer_pending_intake(turn, settings)
     pending_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
     payload = intake_payload or (await plan_day_module.answer_pending_values(turn, settings) if pending_values else None)
@@ -1499,6 +1543,15 @@ async def stream_chat_turn(
                         if edit_log:
                             yield {'event': 'edit_requested', 'data': edit_log['request']}
                             yield {'event': 'edit_result', 'data': edit_log['result']}
+                        if event["name"] == 'edit_plan' and not asks_fact_beyond_plan(turn.user_text):
+                            # Delegation returned the shown plan as a question, without an edit payload.
+                            # There is no edit narration for the model to write: don't let it echo history.
+                            text = 'The plan remains unchanged.' if lang == EN else 'プランは変えていません。'
+                            yield _event("tool_end", _plan_tool_end(run_id, turn.plan_payload, elapsed).model_copy(update={"tool": event["name"]}))
+                            yield _event('token', TokenEvent(text=text))
+                            yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
+                                tool_calls=tool_calls_seen, context_chars_used=0))
+                            return
                         plan_mode = False
                         held.clear()
                         held_order.clear()
@@ -1683,7 +1736,9 @@ async def stream_chat_turn(
             turn.user_text, tools_used, hint, tool_texts, settings):
         # fact_audit 3章: 問いの場所・行為に合う安全上の注意（規則の文のまま、最大2件）を末尾に足す
         current = final[0] if final is not None else "".join(answer)
-        block = caveat_block(turn.user_text, current, turn.now, settings, lang)
+        caveat_history = [message_text(m) for m in previous_messages if message_role(m) == "assistant"]
+        block = (caveat_block(turn.user_text, current, turn.now, settings, lang, history=caveat_history)
+                 if caveat_history else caveat_block(turn.user_text, current, turn.now, settings, lang))
         if block:
             if exclude_from is None:
                 exclude_from = len(current.rstrip())
@@ -1694,6 +1749,15 @@ async def stream_chat_turn(
         current = final[0] if final is not None else ''.join(answer)
         addition = plan_day_module.shown_activity_hint(current, turn.user_text, turn.plan_payload,
                                                      get_planning_data(settings), turn.now, lang)
+        if addition:
+            from app.usecases.planning.edits import activities, title
+            names = [title(slot, get_planning_data(settings), lang) for slot in activities(turn.plan_payload).values()]
+            from app.usecases.planning.edit_parse import mentioned_activities
+            if set(mentioned_activities(turn.user_text, get_planning_data(settings))) & set(activities(turn.plan_payload)):
+                addition = ''
+            if activity_hint_known(addition, turn.user_text,
+                    [message_text(m) for m in previous_messages if message_role(m) == 'assistant'], names):
+                addition = ''
         if addition:
             if exclude_from is None:
                 exclude_from = len(current)
@@ -1710,12 +1774,9 @@ async def stream_chat_turn(
     # Grounding/repairs above must see the original Japanese names. This final
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
-    cleaned = clean_english_answer(current)
+    cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_english_answer(current), lang)))
     if exclude_from is not None and cleaned != current:
-        # Keep cleanup's language decision based on the whole reply. The boundary
-        # is between body and appended paragraphs, never inside a gloss.
-        marked = current[:exclude_from] + "\x00" + current[exclude_from:]
-        exclude_from = clean_english_answer(marked).index("\x00")
+        exclude_from = min(exclude_from, len(cleaned))
     if cleaned != current:
         final = (cleaned, list(dict.fromkeys(
             (final[1] if final is not None else []) + ["language_cleanup"])))
@@ -1763,14 +1824,14 @@ def _caveats_apply(user_text: str, tools_used: Sequence[str], hint: PlacelessHin
     return True
 
 
-def caveat_block(user_text: str, answer_text: str, now, settings: Settings, lang: str = JA) -> str:
+def caveat_block(user_text: str, answer_text: str, now, settings: Settings, lang: str = JA, history=()) -> str:
     """答えに足す安全上の注意（caveats.py）。足すものが無い・失敗したときは空文字。"""
     from datetime import datetime
 
     try:
         when = (now or datetime.now(plan_day_module.JST)).astimezone(plan_day_module.JST)
         cav = required_caveats(user_text, answer_text, when, get_planning_data(settings))
-        return render_caveats(cav, lang=lang)
+        return render_caveats(novel_caveats(cav, history, user_text, lang, render_caveats), lang=lang)
     except Exception:  # noqa: BLE001 - 注意が作れなくても答えは返す
         logger.exception("caveats: 注意を選べなかった")
         return ""
@@ -1843,18 +1904,40 @@ def dedupe_repeated_answer(text: str) -> str:
     n = len(t)
     # 全文がそのまま2回（間に空白・改行）
     for cut in range(n // 2 - 2, n // 2 + 3):
-        if 0 < cut < n and _norm_para(t[:cut]) and _norm_para(t[:cut]) == _norm_para(t[cut:]):
+        if n >= 40 and not t.lstrip().startswith(("-", "*", "出典", "Source")) and 0 < cut < n and _norm_para(t[:cut]) and _norm_para(t[:cut]) == _norm_para(t[cut:]):
             return t[:cut].strip()
     paras = [p for p in re.split(r"\n\s*\n", t)]
     out: list[str] = []
     seen: set[str] = set()
     for p in paras:
         k = _norm_para(p)
-        if k and k in seen and len(k) >= 20:
+        def similar(a, b):
+            if min(len(a), len(b)) < 40:
+                return False
+            if re.findall(r'\d+(?:[.:：]\d+)*', a) != re.findall(r'\d+(?:[.:：]\d+)*', b):
+                return False
+            negatives = r'ない|ません|禁止|不可|not|never|closed'
+            if re.findall(negatives, a, re.I) != re.findall(negatives, b, re.I):
+                return False
+            aa, bb = {a[i:i+4] for i in range(len(a)-3)}, {b[i:i+4] for i in range(len(b)-3)}
+            return len(aa & bb) / len(aa | bb) >= .75
+        if k and len(k) >= 20 and not p.lstrip().startswith(('-', '*', '出典', 'Source')) and (k in seen or any(similar(k, old) for old in seen)):
             continue
         seen.add(k)
         out.append(p)
-    return "\n\n".join(out) if len(out) != len(paras) else text
+    result = "\n\n".join(out) if len(out) != len(paras) else text
+    # Long prose sentences can also repeat within a single paragraph.
+    sentences = re.split(r'(?<=[。！？])|(?<=[.!?])(?=\s)', result)
+    kept, prose = [], []
+    for sentence in sentences:
+        key = _norm_para(sentence)
+        protected = sentence.lstrip().startswith(('-', '*', '出典', 'Source')) or '\n' in sentence
+        if not protected and len(key) >= 40 and any(similar(key, old) for old in prose):
+            continue
+        kept.append(sentence)
+        if not protected:
+            prose.append(key)
+    return ''.join(kept)
 
 
 async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_llm=None,

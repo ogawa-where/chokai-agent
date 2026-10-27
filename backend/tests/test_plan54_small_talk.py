@@ -1,0 +1,79 @@
+import pytest
+from app.usecases.small_talk import small_talk_kind, small_talk_instruction
+
+JA = ['へえ','なるほど','そうなんだ','いいね','すごい','了解','OK','うん','ありがとう','助かった','おもしろいね','きれいそう','これで行きます','へえ、涼しそう','これで行きます、ありがとう','ありがとう、これで決まりです','そうですね','了解です','わかりました','分かりました','ええ','はい','ありがとうございます','どうもありがとう','助かりました','いいですね','すごいね','楽しそう','楽しみ','素敵ですね','またね','ではまた','さようなら']
+EN = ['thanks','cool','I see','got it','nice','sounds good',"we'll go with this",'thank you','thanks a lot','thank you very much','many thanks','okay','OK','understood','all right','alright','yes','great','awesome','sounds nice','sounds fun','lovely','beautiful','wonderful','that sounds good','we will go with this','bye','goodbye','see you',"that's all",'Cool, thanks!','I see, thank you.','Got it!']
+@pytest.mark.parametrize('lang,positive', [('ja', JA), ('en', EN)])
+def test_positive(lang, positive):
+    for text in positive:
+        assert small_talk_kind(text, lang), text
+
+@pytest.mark.parametrize('lang,base,suffixes', [('ja','ありがとう', ['駐車場は？','写真が好きだから気になるな','元滝伏流水','鳥海山','象潟','10月30日','10時','明日','減らす','足す','替える','変える','プランを作って','いつ','どこ','何','どう','涼しいですか','？','?','最初の場所','さっきの','滝','温泉','予約','料金','営業','道','行ける','クマ','雪','教えて']), ('en','thanks ', ['parking?','Mototaki','Chokai','Kisakata','tomorrow','10:00','October 30','remove','add','swap','change','plan please','what','where','when','how','why','which','can we go','is it open','first stop','the walk','waterfall','hot spring','reservation','price','opening','road','bear','snow','tell me','I like photography','?'])])
+def test_negative(lang, base, suffixes):
+    for suffix in suffixes:
+        assert small_talk_kind(base + suffix, lang) is None
+        assert small_talk_kind(suffix, lang) is None
+
+def test_instructions():
+    assert '1〜2文' in small_talk_instruction('ja')
+    assert '1–2' in small_talk_instruction('en')
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['ありがとう','へえ、涼しそう','Cool','I see'])
+async def test_no_tools_or_plan(text):
+    from tests.test_chat_turn import ScriptedChatModel
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from langchain_core.messages import HumanMessage
+    model = ScriptedChatModel(script=[{'content': 'そうですね。' if text[0] not in 'CI' else 'Glad you like it.'}])
+    events = [e async for e in stream_chat_turn([HumanMessage(content=text)], llm=model,
+        settings=Settings(answer_check_enabled=True))]
+    assert not any(e['event'] in ('plan','tool_start','error') for e in events)
+    assert events[-1]['event'] == 'done'
+    assert model.seen_tools == [None]
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('status', ['need_date','need_time','need_experience','need_question'])
+@pytest.mark.parametrize('text,lang', [('ありがとう','ja'),('Thanks','en')])
+async def test_pending_thanks_preserves_card(monkeypatch, status, text, lang):
+    from app.schemas.plan import PlanPayload, Question, PlanState
+    from app.usecases.plan_day import PlanTurn
+    from app.usecases import plan_day
+    from tests.test_chat_turn import ScriptedChatModel
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from langchain_core.messages import HumanMessage
+    shown = PlanPayload(status=status, plan_state=PlanState(), question=Question(key='origin', text='Where from?', options=[]))
+    async def forbidden(*a, **kw):
+        raise AssertionError('An acknowledgement must not answer pending intake')
+    monkeypatch.setattr(plan_day, 'answer_pending_intake', forbidden)
+    monkeypatch.setattr(plan_day, 'answer_pending_values', forbidden)
+    model = ScriptedChatModel(script=[{'content':'どういたしまして。' if lang == 'ja' else "You're welcome."}])
+    turn = PlanTurn(plan_payload=shown, lang=lang)
+    events = [e async for e in stream_chat_turn([HumanMessage(content=text)], llm=model,
+        plan_turn=turn, settings=Settings(answer_check_enabled=True))]
+    assert events[-1]['event'] == 'done'
+    assert not any(e['event'] in ('plan','tool_start','error') for e in events)
+    assert turn.plan_payload is shown and turn.latest is None
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['うん','はい','OK'])
+async def test_yes_no_choice_takes_existing_intake_path(monkeypatch, text):
+    from app.schemas.plan import PlanPayload, Question, PlanState
+    from app.usecases.plan_day import PlanTurn
+    from app.usecases import plan_day
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from langchain_core.messages import HumanMessage
+    shown = PlanPayload(status='need_question', plan_state=PlanState(),
+        question=Question(key='rain', text='屋内に絞りますか？', options=[]))
+    calls = []
+    async def intake(turn, settings):
+        calls.append(turn.user_text)
+        return shown
+    monkeypatch.setattr(plan_day, 'answer_pending_intake', intake)
+    monkeypatch.setattr('app.usecases.chat_turn._chat_plan_text', lambda *a: '条件を確認しました。')
+    events = [e async for e in stream_chat_turn([HumanMessage(content=text)],
+        plan_turn=PlanTurn(plan_payload=shown), settings=Settings())]
+    assert calls == [text]
+    assert any(e['event'] == 'plan' for e in events)
