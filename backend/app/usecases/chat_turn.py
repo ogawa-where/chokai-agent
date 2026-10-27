@@ -31,6 +31,8 @@ LLM にはプランの説明を書かせない（入れなかった理由の言�
 """
 from __future__ import annotations
 
+from app.usecases.llm_profile import active_profile
+
 import asyncio
 import json
 import logging
@@ -284,9 +286,9 @@ def build_llm(settings: Settings):
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
-        base_url=settings.vllm_base_url,
+        base_url=active_profile(settings)[1],
         api_key=settings.vllm_api_key,
-        model=settings.vllm_model,
+        model=active_profile(settings)[2],
         temperature=settings.llm_temperature,
         top_p=settings.llm_top_p,
         presence_penalty=settings.llm_presence_penalty,
@@ -302,9 +304,9 @@ def build_rewrite_llm(settings: Settings):
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
-        base_url=settings.vllm_base_url,
+        base_url=active_profile(settings)[1],
         api_key=settings.vllm_api_key,
-        model=settings.vllm_model,
+        model=active_profile(settings)[2],
         temperature=0.0,
         max_tokens=settings.answer_rewrite_max_tokens,
         timeout=settings.answer_rewrite_timeout_s,
@@ -317,8 +319,8 @@ def build_writer_llm(settings: Settings):
     """問いを選び言う短い呼び出し。思考とストリーミングは使わない。"""
     from langchain_openai import ChatOpenAI
     return ChatOpenAI(
-        base_url=settings.vllm_base_url, api_key=settings.vllm_api_key,
-        model=settings.vllm_model, temperature=settings.question_writer_temperature,
+        base_url=active_profile(settings)[1], api_key=settings.vllm_api_key,
+        model=active_profile(settings)[2], temperature=settings.question_writer_temperature,
         max_tokens=200, timeout=settings.question_writer_timeout_s, streaming=False,
         extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )

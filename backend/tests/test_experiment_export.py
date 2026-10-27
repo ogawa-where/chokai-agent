@@ -44,6 +44,8 @@ async def test_turn_rows(repos, seeded):
     rows = turn_rows(await load_participant(repos, seeded['a']))
     assert [r['turn_no'] for r in rows] == [1, 2, 3, 4]
     assert tuple(rows[0]) == TURN_COLUMNS
+    assert TURN_COLUMNS[-2:] == ("llm_profile", "llm_model")
+    assert all(row["llm_profile"] == row["llm_model"] == "" for row in rows)
     assert (rows[2]['tools'], rows[2]['citations']) == ('search_knowledge', 1)
     assert rows[3]['assistant_text'] == rows[3]['answered_at'] == rows[3]['plan'] == ''
     assert rows[0]['plan'] is True and rows[0]['plan_status'] == 'need_date'

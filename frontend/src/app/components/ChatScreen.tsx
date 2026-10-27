@@ -34,6 +34,7 @@ import { ConditionChips } from "./ConditionChips";
 import { BeechThinking } from "./BeechThinking";
 import { statusFromTool, type BeechStatus } from "../lib/beech";
 
+import { useRoute } from "../lib/useRoute";
 import { Sidebar } from "./Sidebar";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -169,6 +170,7 @@ export function ChatScreen({
   savePlan = defaultSavePlan,
   newConversation = createConversation,
 }: ChatScreenProps) {
+  const { navigate } = useRoute();
   const { t, lang, setLang } = useLang();
   // 言語を切り替えた直後の1行（切り替え先の言語。Review Focus 5）。
   const [langNote, setLangNote] = useState<Lang | null>(null);
@@ -1179,7 +1181,7 @@ export function ChatScreen({
     setLoadState("loading");
     setLoadEpoch((k) => k + 1);
   };
-  const sidebar = <Sidebar currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={refreshKey} onCurrentTitle={setConversationTitle}
+  const sidebar = <Sidebar isAdmin={user?.is_admin} onAdmin={() => navigate("/admin")} currentId={conversationId} busy={busy || loadState === "loading"} refreshKey={refreshKey} onCurrentTitle={setConversationTitle}
     onNew={() => void handleNewConversation()} onOpenConversation={openConversation}
     onOpenSaved={(id) => { if (busy || loadState === "loading") return; setDrawerOpen(false); onOpenPlans?.(id); }} />;
 

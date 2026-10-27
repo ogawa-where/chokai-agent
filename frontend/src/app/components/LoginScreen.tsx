@@ -20,6 +20,8 @@ export function LoginScreen({
 }) {
   const { t } = useLang();
   const [name, setName] = useState("");
+  const [passwordRequired, setPasswordRequired] = useState(false);
+  const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -32,9 +34,13 @@ export function LoginScreen({
     setPending(true);
     setError(null);
     try {
-      const user = await login(name);
+      const user = await login(name, passwordRequired ? password : undefined);
       onLoggedIn(user);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        const detail = e.detail as { detail?: { code?: string } };
+        if (detail?.detail?.code === "password_required") setPasswordRequired(true);
+      }
       setError(
         e instanceof ApiError && e.status === 404 ? t("login.not_found") : authErrorMessage(e),
       );
@@ -68,7 +74,7 @@ export function LoginScreen({
           <input
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setName(e.target.value); setPasswordRequired(false); setPassword(""); setError(null); }}
             disabled={pending}
             autoComplete="nickname"
             autoCorrect="off"
@@ -77,6 +83,11 @@ export function LoginScreen({
             style={{ fontSize: "16px" }}
           />
         </label>
+        {passwordRequired && <label className="flex flex-col gap-2">
+          <span>{t("login.password")}</span>
+          <input type="password" autoComplete="current-password" autoFocus value={password}
+            onChange={(e) => setPassword(e.target.value)} disabled={pending} className="input-pill min-h-11" />
+        </label>}
         {error && (
           <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
             {error}

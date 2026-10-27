@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.crud.models import (
+    AppSetting,
     Conversation,
     Event,
     Message,
@@ -35,6 +36,7 @@ from app.crud.repos import (
     SessionRow,
     SnapshotRow,
     UserRow,
+    AdminUserRow,
 )
 
 logger = logging.getLogger(__name__)
@@ -109,10 +111,10 @@ class PgRepos:
             user_id,
         )
 
-    async def create_session(self, token: str, user_id: int, expires_at: datetime) -> SessionRow:
+    async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
         stmt = (
             insert(_sessions)
-            .values(token=token, user_id=user_id, expires_at=expires_at)
+            .values(token=token, user_id=user_id, expires_at=expires_at, is_admin=is_admin)
             .returning(*_sessions.c)
         )
         return await self._one(stmt, SessionRow)
@@ -384,3 +386,30 @@ class PgRepos:
         """利用者の登録を削除済みも含め id 昇順で返す（設計書 2026-10-18 §3.3）。"""
         stmt = select(_saved).where(_saved.c.user_id == user_id).order_by(_saved.c.id)
         return await self._all(stmt, SavedPlanRow)
+
+    async def set_user_role(self, user_id: int, role: str) -> None:
+        await self._update_existing(update(_users).where(_users.c.id == user_id).values(role=role).returning(_users.c.id), user_id)
+
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+        async with self._sm.begin() as s:
+            await s.execute(update(_users).where(_users.c.login_id.in_(login_ids)).values(role=role))
+
+    async def count_admins(self) -> int:
+        async with self._sm.begin() as s:
+            return await s.scalar(select(func.count()).select_from(_users).where(_users.c.role == "admin"))
+
+    async def get_setting(self, key: str) -> dict | None:
+        async with self._sm.begin() as s:
+            return await s.scalar(select(AppSetting.value).where(AppSetting.key == key))
+
+    async def set_setting(self, key: str, value: dict) -> None:
+        stmt = pg_insert(AppSetting).values(key=key, value=value)
+        async with self._sm.begin() as s:
+            await s.execute(stmt.on_conflict_do_update(index_elements=[AppSetting.key], set_={"value": value, "updated_at": func.now()}))
+
+    async def list_admin_users(self) -> list[AdminUserRow]:
+        sessions = select(func.max(_sessions.c.created_at)).where(_sessions.c.user_id == _users.c.id).correlate(_users).scalar_subquery()
+        last = select(func.max(_convs.c.last_at)).where(_convs.c.user_id == _users.c.id).correlate(_users).scalar_subquery()
+        has_messages = select(_messages.c.id).where(_messages.c.conversation_id == _convs.c.id).exists()
+        count = select(func.count()).select_from(_convs).where(_convs.c.user_id == _users.c.id, has_messages).correlate(_users).scalar_subquery()
+        return await self._all(select(_users.c.id, _users.c.login_id, _users.c.display_name, _users.c.role, _users.c.created_at, func.greatest(sessions, last).label("last_active_at"), count.label("conversation_count")).order_by(_users.c.created_at.desc(), _users.c.id.desc()), AdminUserRow)
