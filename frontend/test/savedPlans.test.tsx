@@ -289,7 +289,7 @@ describe("PlanPanel: 登録ボタンと読み取り専用", () => {
     expect(screen.queryByRole("button", { name: "このプランを登録" })).not.toBeInTheDocument();
     // カードは出る（過去の日付でも。Review Focus 4）。
     expect(screen.getAllByTestId("plan-slot-card").length).toBeGreaterThan(0);
-    expect(screen.getByText("8月10日（日）")).toBeInTheDocument();
+    expect(screen.getByText("8月10日（日）のプラン")).toBeInTheDocument();
   });
 });
 
@@ -596,7 +596,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
     fireEvent.click((await screen.findAllByTestId("saved-open"))[2]);
     const panel = await screen.findByTestId("plan-panel");
     expect(fetchMock).toHaveBeenCalledWith("/plans/saved/1", expect.anything());
-    expect(within(panel).getByText("8月10日（日）")).toBeInTheDocument();
+    expect(within(panel).getByText("8月10日（日）のプラン")).toBeInTheDocument();
     expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
       PAST.slots[0].title,
     );

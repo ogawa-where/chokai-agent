@@ -78,7 +78,7 @@ describe("行程だけのプラン", () => {
     expect(screen.getByTestId("plan-day-checks")).toHaveAttribute("open");
     expect(screen.getByTestId("plan-excluded")).not.toHaveAttribute("open");
   });
-  it("0件なら注意の行を出さず、昼食は時刻付きの行", () => {
+  it("個別の注意が0件でも当日の確認を残し、昼食は時刻付きの行", () => {
     const lunch = {
       ...plan.slots[0],
       no: 0,
@@ -92,9 +92,11 @@ describe("行程だけのプラン", () => {
         onAction={vi.fn()}
       />,
     );
-    expect(screen.queryByTestId("plan-notices-line")).toBeNull();
+    expect(screen.getByTestId("plan-notices-line")).toHaveTextContent("当日の注意 1 件");
+    fireEvent.click(screen.getByTestId("plan-notices-line"));
+    expect(screen.getByTestId("plan-day-checks")).toHaveTextContent("通行止め・季節閉鎖・クマの出没は当日に確認してください。");
     expect(screen.getByTestId("timeline-row")).toHaveTextContent(`${lunch.start}昼食・休憩`);
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(within(screen.getByTestId("plan-slot-card")).queryByRole("button")).toBeNull();
   });
   it.each(["ja", "en"] as const)("%s: 雨の予報と読み取り専用の詳細", (lang) => {
     render(

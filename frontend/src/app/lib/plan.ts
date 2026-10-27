@@ -544,3 +544,13 @@ export async function cancelTurn({ clientTurnId }: { clientTurnId: string }): Pr
   if (!resp.ok) throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
   return payload as { deleted: boolean; pending?: boolean };
 }
+
+/** Keep the map's former day-of safety reminder without duplicating specific notices. */
+export function sheetDayChecks(plan: PlanPayload): Notice[] {
+  const hasSafety = plan.day_checks.some(n =>
+    /通行止|季節閉鎖|クマ|熊|road.{0,20}clos|seasonal.{0,20}clos|bear/i.test(`${n.rule_id} ${n.what} ${n.do}`),
+  );
+  return hasSafety ? plan.day_checks : [...plan.day_checks, {
+    rule_id: "frontend-day-safety", level: "check", what: t("plan.day_safety"), do: "",
+  }];
+}

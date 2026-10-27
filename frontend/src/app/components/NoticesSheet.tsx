@@ -1,5 +1,5 @@
 import { t, useLang } from "../lib/i18n";
-import { levelLabel, type Notice, type Excluded, type PlanPayload } from "../lib/plan";
+import { levelLabel, sheetDayChecks, type Notice, type Excluded, type PlanPayload } from "../lib/plan";
 import { NoticeItem } from "./ActivitySheet";
 import { BottomSheet } from "./BottomSheet";
 const circled = (n: number) => (n <= 0 ? "" : ("①②③④⑤⑥⑦⑧⑨"[n - 1] ?? String(n)));
@@ -93,7 +93,7 @@ export function NoticesSheet({
       }
       onClose={onClose}
     >
-      <DayChecks items={plan.day_checks} />
+      <DayChecks items={sheetDayChecks(plan)} />
       <ExcludedList items={plan.excluded} />
     </BottomSheet>
   );

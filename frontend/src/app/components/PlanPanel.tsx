@@ -458,11 +458,6 @@ function MapBlock({
           onPickOrigin={route?.pick}
         />
       </Suspense>
-      {plan.travel_note && (
-        <p className="text-sm text-muted-foreground" data-testid="map-travel-note">
-          {plan.travel_note}
-        </p>
-      )}
       {route && <RouteControls key={plan.snapshot_id} route={route} plan={plan} onAction={onRouteAction} />}
     </div>
   );
@@ -473,13 +468,13 @@ function PlanTitle({ plan, as = "h2" }: { plan: PlanPayload; as?: "h2" | "p" }) 
   const Tag = as;
   return (
     <div className="min-w-0">
-      <Tag className="plan-title whitespace-normal">{date ?? t("plan.title")}</Tag>
+      <Tag className="plan-title whitespace-normal">{date ? t("plan.dated_title", { date }) : t("plan.title")}</Tag>
       {plan.area?.name && (
         <p
           className="text-muted-foreground whitespace-normal"
           style={{ fontSize: "14px" }}
         >
-          {plan.area.name}
+          {t("plan.area_label", { area: plan.area.name })}
         </p>
       )}
     </div>
@@ -574,7 +569,7 @@ export function PlanPanel({
       data-testid="plan-panel"
       className="plan-panel h-full flex flex-col min-h-0 bg-background border-l border-border"
     >
-      <header className="flex items-center gap-3 px-4 h-14 shrink-0 border-b border-border">
+      <header className="flex items-center gap-3 px-4 py-3 min-h-14 shrink-0 border-b border-border">
         <PlanTitle plan={plan} />
         <span className="flex-1" />
         {busy && (
