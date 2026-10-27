@@ -171,3 +171,19 @@ def test_plan_day_drops_out_of_range_llm_args():
     from app.usecases.tools import validate_plan_args
     args = validate_plan_args({'when_text': 'この週末', 'party_size': {'value': 0, 'source': 'stated'}})
     assert args.party_size is None or getattr(args.party_size, 'value', 1) != 0
+
+
+def test_edit_offer_reply_is_kept_even_if_repeated(monkeypatch):
+    from types import SimpleNamespace as NS
+    from app.usecases import chat_turn as C
+    offer = '今の時間（13:00〜16:45）では、もう1つは入りません。終わりを17:50まで延ばせば入れられます。「延ばす」なら選べます。'
+    payload = NS(question=NS(kind='edit'), status='ok', date='2027-10-28', slots=[], edit_result={'reply': offer}, change_note=None)
+    before = NS(question=None, status='ok', date='2027-10-28', slots=[], edit_result=None)
+    turn = NS(plan_payload=before, lang='ja', user_text='入浴の他に自然体験を組み込めないですか？', prev_assistant=offer,
+              recent_assistant=[offer], edit=None)
+    import app.usecases.planning.edit_ops as E
+    monkeypatch.setattr(E, 'unchanged_time_reply', lambda *a, **k: '')
+    monkeypatch.setattr(E, 'ops_from_text', lambda *a, **k: [])
+    monkeypatch.setattr(C, '_raw_chat_plan_text', lambda *a, **k: offer)
+    out = C._chat_plan_text(payload, turn, C.get_settings())
+    assert '延ば' in out and out.startswith('さきほどと同じで')
