@@ -273,6 +273,9 @@ def to_lc_messages(messages: Iterable[Any]) -> list[BaseMessage]:
     """API の {role, content} 列を LangChain メッセージへ（system は受け付けない）。"""
     out: list[BaseMessage] = []
     for m in messages:
+        if isinstance(m, BaseMessage):
+            out.append(m)
+            continue
         role = m["role"] if isinstance(m, dict) else m.role
         content = m["content"] if isinstance(m, dict) else m.content
         if role == "user":
@@ -360,6 +363,13 @@ _EDIT_CUES = re.compile(r'増や|減ら|少なく|多く|もっと|いっぱい|
 
 def edit_requested(turn):
     from app.usecases.planning.edit_ops import ops_from_text
+    from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
+    if is_plan_question(turn.user_text) or is_plan_reflection(turn.user_text):
+        return False
+    if not turn.ask_only and any(
+            o.kind in ('longer', 'earlier', 'local', 'scenic', 'short_walk', 'water_break') or o.op == 'move'
+            for o in ops_from_text(turn.user_text, turn)):
+        return True
     if not turn.ask_only and not asks_fact_beyond_plan(turn.user_text) and any(
             o.op in ('fewer', 'more', 'set_start', 'set_end') or o.op == 'set_lunch' and plan_day_module.lunch_request(turn.user_text)
             for o in ops_from_text(turn.user_text, turn)):
@@ -447,6 +457,12 @@ def build_graph(
         turn = (config.get("configurable") or {}).get("plan_turn") if config else None
         shown = bool(turn and turn.plan_payload and turn.plan_payload.status == 'ok')
         active_tools = [*tools, edit_plan] if shown and 'edit_plan' in tools_by_name and not any(t.name == 'edit_plan' for t in tools) else tools
+        from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
+        if turn and is_plan_reflection(turn.user_text):
+            return llm
+        if turn and turn.plan_payload and (is_plan_question(turn.user_text) or (plan_day_module.is_question(turn.user_text)
+                and not plan_day_module.recognized_plan_request(turn))):
+            return post_plan
         if not state.get("tool_call_count", 0):
             if (shown and 'edit_plan' in tools_by_name and edit_requested(turn)
                     and not plan_day_module.normal_plan_readers(turn)):
@@ -1380,8 +1396,7 @@ async def stream_chat_turn(
         if hasattr(model, 'bind'):
             model = model.bind(max_tokens=200)
         reply = await model.ainvoke([SystemMessage(content=SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang)),
-                                    *[HumanMessage(content=m['content']) if isinstance(m, dict) and m['role'] == 'user'
-                                      else AIMessage(content=m['content']) if isinstance(m, dict) else m for m in messages]])
+                                    *to_lc_messages(messages)])
         text = re.sub(r'<think>.*?(?:</think>|$)', '', str(reply.content or ''), flags=re.S).strip()
         text = strip_history_markers(text, lang)
         if settings.answer_check_enabled:

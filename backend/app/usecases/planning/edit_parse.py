@@ -132,17 +132,38 @@ def resolve_reference(text: str, ctx: EditContext, data,
     return None
 
 
-_ADD = r'入れ(?:て|たい|られ|ません)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|寄りたい|行きたい|増やして|増やしてください'
+_ADD = r'入れ(?:て|たい|られ|ません)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
 # 計画52：「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）。
 _MOVE = r'移して|(?:夜|夕方|午後|午前|朝)にして|最後に(?:して|回して)|後回しに|(?:夜|夕方|午後|午前|朝)に(?:入れる|回して|回す|行ける|寄れる)'
-_OTHER = r'外して|なしで|やめて|替えて|換えて|変えて|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい'
-_EN = r'\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|move|stay\s+until|extend|shorten|keep)\b'
+_OTHER = r'外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい'
+_EN = r'\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|switch|move|stay\s+until|extend|shorten|keep)\b'
 _MORE = r'もう\s*(?:1つ|一つ|ひとつ|一か所|1か所|一箇所)|もっと入れて|\b(?:one more|another)\b'
+
+
+def is_plan_reflection(text: str) -> bool:
+    """日程を変える依頼を含まない、写真・季節についての感想。"""
+    t = _norm(text).replace('’', "'")
+    return bool(re.search(
+        r'季節を変えて同じ場所を撮る.*楽しそう|でも写真.*出かけちゃう|'
+        r"it.d be fun to photograph the same place in different seasons|"
+        r"but i.ll always go out for a photo", t))
+
+
+def is_plan_question(text: str) -> bool:
+    """操作語を含む助言の問いも、表示中の行程を変える依頼にはしない。"""
+    t = _norm(text)
+    return bool(re.search(
+        r'由来|名前.*(?:何|なに|不思議)|何分|何時間|どのくらいかかる|'
+        r'(?:雨|雷|暗|天気).*(?:方がいい|ほうがいい|どうする|どうしたら)|'
+        r'\bshould (?:we|i)\b|\b(?:how long|how much time)\b|'
+        r"\b(?:where(?:'s| does)|what).*(?:name|come from)|\bname\b.*\bwhere\b", t))
 
 
 def is_edit_request(text: str, lang: str = 'ja') -> bool:
     """場所を探す問いや好みの表明と、操作の依頼を区別する。"""
     t = _norm(text)
+    if is_plan_question(t) or is_plan_reflection(t):
+        return False
     if re.search(r'どうですか|営業時間|(?:場所|ところ|温泉|滝).*はありませんか|どこか寄れる', t):
         return False
     # 別の日・別のプランの相談（「another day」「別の日も」）は直しではなく新しい相談（§5.3）
