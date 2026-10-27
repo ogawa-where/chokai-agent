@@ -521,6 +521,7 @@ const DICT = {
 
   // --- 地図・ルート ---
   "map.aria": { ja: "プランの地図（番号はカードの番号）", en: "Plan map (numbers match the cards)" },
+  "map.show_attribution": { ja: "地図の出典を表示", en: "Show map attribution" },
   "map.gsi": { ja: "地理院タイル", en: "GSI Tiles" },
   // 設計書 2026-10-20 §5：車・徒歩の表示。
   "route.mode_car": { ja: "車", en: "Car" },
