@@ -24,3 +24,5 @@
   .admin-users .admin-role { position: absolute; right: 0; top: 10px; }
   .admin-users .admin-action { display: block; margin-top: 4px; }
 }
+/* 確認ダイアログ：showModal の最上位層で、画面の中央に幅を決めて出す（Tailwind の任意値の幅が効かず細い柱になった） */
+.admin-dialog { position: fixed; inset: 0; margin: auto; width: min(28rem, calc(100vw - 2rem)); height: fit-content; max-height: calc(100dvh - 2rem); overflow: auto; }

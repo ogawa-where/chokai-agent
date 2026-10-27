@@ -137,7 +137,7 @@ export function AdminScreen({ user, onBack, onAuthError, onSelfDemoted }: { user
           {filtered.length > limit && <button className={button} disabled={busy} onClick={() => setLimit((n) => n + 50)}>{t("admin.more", { n: filtered.length - limit })}</button>}
         </section>
       </>}
-      <dialog ref={dialog} onCancel={(e) => { if (pending) e.preventDefault(); else setConfirmation(undefined); }} className="w-[calc(100%_-_2rem)] max-w-md rounded-xl border border-border bg-card p-5 text-foreground backdrop:bg-black/30" aria-labelledby="admin-confirm">
+      <dialog ref={dialog} onCancel={(e) => { if (pending) e.preventDefault(); else setConfirmation(undefined); }} className="admin-dialog rounded-xl border border-border bg-card p-5 text-foreground backdrop:bg-black/30" aria-labelledby="admin-confirm">
         <h2 id="admin-confirm" className="font-bold">{t("admin.confirm_title")}</h2>
         <p className="mt-2">{confirmation?.kind === "role" ? t("admin.confirm_role", { name: confirmation.user.display_name, role: confirmation.role === "admin" ? "Admin" : "Member" }) : confirmation ? t("admin.confirm_model", { model: modelName(confirmation.target) }) : ""}</p>
         {confirmation?.kind === "role" && confirmation.role === "member" && <p className="mt-2">{t("admin.demote_warning")}</p>}
