@@ -115,6 +115,33 @@ make doctor          # 「osrm (/nearest …)」「osrm-foot (/nearest …)」�
   `docker run --rm --network chokai-agent_default curlimages/curl:8.10.1 -s 'http://osrm:5000/route/v1/driving/139.9,39.1;139.95,39.15?overview=false'` → `"code":"Ok"`（徒歩は `http://osrm-foot:5000/route/v1/foot/…`）。
 - backend は `OSRM_BASE_URL`（compose では `http://osrm:5000`）・`OSRM_FOOT_BASE_URL`（徒歩。`http://osrm-foot:5000`）・`OSRM_TIMEOUT_S`（既定5秒）・`OSRM_ENABLED`（既定 true）で設定します。
 
+## 管理画面とモデルの切り替え（計画42）
+
+管理者は `/admin`（サイドバーの「管理」）で、登録者の一覧（呼び名・登録日・最終利用・会話数・ロール）を見て Admin／Member を変え、モデル（くわしく／はやい）を切り替えられます。
+
+**設定（`.env`、コミットしない。例は `.env.example`）**
+
+| 変数 | 既定 | 内容 |
+|---|---|---|
+| `ADMIN_NAMES` | `haruka` | 起動時と登録時に Admin にする呼び名（カンマ区切り）。降格はしない |
+| `ADMIN_PASSPHRASE` | （空） | 管理者のパスワード（全管理者で共通）。**空なら管理機能は無効**（backend のログに1行）で、Admin の人も一般の利用者として入る |
+
+- ログイン：呼び名だけで入れるのは今までどおり。**Admin のアカウントの呼び名を入れるとパスワード欄が出て、正しいパスワードが無いと入れない**（研究者の決定）。失敗は IP ごと・呼び名ごとに 15 分で 5 回まで（超えると 429）。`admin_login`・`role_changed`・`model_changed` を events に記録
+- 既知の危険（研究室の試作として受け入れている）：呼び名を打てば Admin のアカウントだと分かる。研究室では `ADMIN_PASSPHRASE=haruka` の弱いパスワードを使っている。**外に公開する前に長い乱数に変えること**
+- 管理者を 0 人にする変更（最後の管理者の降格）はできない
+
+**モデルの切り替え（GPU 1枚なので、動くのはどちらか1つ）**
+
+```bash
+make fast-create                                    # 一度だけ：「はやい」の vLLM コンテナを作る（起動はしない）
+docker compose up -d --build model-switcher backend frontend
+```
+
+- くわしく＝`vllm`（`cyankiwi/Qwen3.8-27B-AWQ-INT4`、既定・実地実験はこれに固定）、はやい＝`vllm-fast`（`cyankiwi/Qwen3.5-9B-AWQ-4bit`、profile `fast`）。重みはホストの HF キャッシュ（`hf download cyankiwi/Qwen3.5-9B-AWQ-4bit`、約 8.5GB）
+- 管理画面の「切り替える」→ 内部の `model-switcher`（ポート公開なし、Docker ソケットを使う。危険と理由は `docs/superpowers/specs/2026-10-27-model-switch-design.md` §8.1）が片方を止めて片方を起こし、`/health` と `/v1/models` を待つ。**この間（SWITCH_TIME）は全員の会話が止まり**、チャットは「いまモデルを切り替えています。少し待ってからもう一度送ってください。」を返す
+- **「はやい」が動いている間に全体の `docker compose up -d`（`make up`）をしない**（27B も起きて GPU を取り合う）。サービス名を指定する。戻すときは管理画面で「くわしく」へ
+- 各 assistant の発話の meta と実験の書き出し（turns.csv）に `llm_profile`・`llm_model` が入る
+
 ## 配備のチェックリスト（実地実験）
 
 実地実験（参加者のスマホから使う）の前に確かめること。TLS はアプリに入れず、配備の設定で用意します（21編 §21.5・§21.6）。

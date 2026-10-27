@@ -93,7 +93,7 @@ export function AdminScreen({ user, onBack, onAuthError, onSelfDemoted }: { user
       <header className="flex items-start gap-4"><a href="/" className={`${button} inline-flex items-center`} onClick={(e) => { e.preventDefault(); onBack(); }}>{t("admin.back")}</a>
       <div><h1 className="text-2xl font-bold">{t("admin.title")}</h1>{user.is_admin && <p className="text-sm text-muted-foreground">{t("admin.summary", { n: users.length, m: admins })}</p>}</div></header>
       {!user.is_admin ? <p role="alert">{t("admin.denied")}</p> : <>
-        {error && <div role="alert"><p>{error}</p><button className={button} disabled={busy} onClick={() => { setError(undefined); void Promise.all([refreshUsers(), refreshModel()]).catch(failed); }}>{t("admin.retry")}</button></div>}
+        {error && <div role="alert"><p>{error}</p><button className={button} onClick={() => { setError(undefined); void Promise.all([refreshUsers(), refreshModel()]).catch(failed); }}>{t("admin.retry")}</button></div>}
         <section aria-labelledby="admin-model" className="space-y-3 rounded-xl border border-border bg-card p-4">
           <h2 id="admin-model" className="text-xl font-bold">{t("admin.model")}</h2>
           {model?.switching && <div role="status" className="rounded-lg bg-accent-soft p-3 text-sm">{t("admin.switching")} · {t("admin.elapsed", { n: elapsed })}</div>}
@@ -101,7 +101,7 @@ export function AdminScreen({ user, onBack, onAuthError, onSelfDemoted }: { user
           {!model ? <p>{t("admin.loading")}</p> : <>
             <div className="grid gap-3 sm:grid-cols-2">
               {model.profiles.map((profile) => <div key={profile.key} className={`min-w-0 space-y-2 rounded-xl border p-3 ${model.active === profile.key ? "border-primary" : "border-border"}`}>
-                <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{modelName(profile.key)}</h3>{model.active === profile.key && <span className="rounded-full bg-primary px-2 py-1 text-sm text-primary-foreground">{t("admin.in_use")}</span>}</div>
+                <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{modelName(profile.key)}</h3>{model.active === profile.key && !model.switching && <span className="rounded-full bg-primary px-2 py-1 text-sm text-primary-foreground">{t("admin.in_use")}</span>}{model.switching && model.target === profile.key && <span className="rounded-full border border-primary px-2 py-1 text-sm text-primary">{t("admin.starting")}</span>}</div>
                 <p className="text-sm">{t(profile.key === "detailed" ? "admin.detailed_desc" : "admin.fast_desc")}</p>
                 <p className="break-all font-mono text-sm text-muted-foreground">{profile.model}</p>
                 {model.active !== profile.key && <button className={button} disabled={!model.switch_enabled || busy} onClick={() => setConfirmation({ kind: "model", target: profile.key })}>{t("admin.switch")}</button>}
@@ -115,9 +115,9 @@ export function AdminScreen({ user, onBack, onAuthError, onSelfDemoted }: { user
         <section className="space-y-3" aria-labelledby="admin-users">
           <h2 id="admin-users" className="text-xl font-bold">{t("admin.users")}</h2>
           <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-            <label className="flex w-full flex-col gap-1 md:w-80"><span className="text-sm text-muted-foreground">{t("admin.filter")}</span><input className="input-pill block min-h-11 w-full min-w-0" placeholder={t("admin.filter")} value={filter} disabled={busy} onChange={(e) => { setFilter(e.target.value); setLimit(50); }} /></label>
+            <label className="flex w-full flex-col gap-1 md:w-80"><span className="text-sm text-muted-foreground">{t("admin.filter")}</span><input className="input-pill block min-h-11 w-full min-w-0" placeholder={t("admin.filter")} value={filter} onChange={(e) => { setFilter(e.target.value); setLimit(50); }} /></label>
             <div className="flex gap-2" role="group" aria-label={t("admin.role")}>
-              {(["all", "admin", "member"] as const).map((role) => <button key={role} className={`${button} ${roleFilter === role ? "border-primary bg-primary text-primary-foreground" : ""}`} aria-pressed={roleFilter === role} disabled={busy} onClick={() => { setRoleFilter(role); setLimit(50); }}>{role === "all" ? t("admin.all") : role === "admin" ? "Admin" : "Member"}</button>)}
+              {(["all", "admin", "member"] as const).map((role) => <button key={role} className={`${button} ${roleFilter === role ? "border-primary bg-primary text-primary-foreground" : ""}`} aria-pressed={roleFilter === role} onClick={() => { setRoleFilter(role); setLimit(50); }}>{role === "all" ? t("admin.all") : role === "admin" ? "Admin" : "Member"}</button>)}
             </div>
           </div>
           <table className="admin-users w-full text-sm" aria-label={t("admin.users")}>
@@ -130,11 +130,11 @@ export function AdminScreen({ user, onBack, onAuthError, onSelfDemoted }: { user
                 <td className="admin-detail"><span className="md:hidden">・{t("admin.active_short")} </span>{date(u.last_active_at)}</td>
                 <td className="admin-detail tabular-nums"><span className="md:hidden">・{t("admin.count_short")} </span>{u.conversation_count}</td>
                 <td className="admin-role"><span className={`inline-block whitespace-nowrap rounded-full border px-2 py-1 text-sm ${u.role === "admin" ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{u.role === "admin" ? "Admin" : "Member"}</span></td>
-                <td className="admin-action"><button className={`${button} whitespace-nowrap text-sm`} disabled={last || busy} aria-describedby={last ? `last-${u.id}` : undefined} onClick={() => setConfirmation({ kind: "role", user: u, role: u.role === "admin" ? "member" : "admin" })}>{t(u.role === "admin" ? "admin.demote" : "admin.promote")}</button>{last && <p id={`last-${u.id}`} className="mt-1 text-sm text-muted-foreground">{t("admin.last")}</p>}</td>
+                <td className="admin-action"><button className={`${button} whitespace-nowrap text-sm`} disabled={last || pending} aria-describedby={last ? `last-${u.id}` : undefined} onClick={() => setConfirmation({ kind: "role", user: u, role: u.role === "admin" ? "member" : "admin" })}>{t(u.role === "admin" ? "admin.demote" : "admin.promote")}</button>{last && <p id={`last-${u.id}`} className="mt-1 text-sm text-muted-foreground">{t("admin.last")}</p>}</td>
               </tr>;
             })}</tbody>
           </table>
-          {filtered.length > limit && <button className={button} disabled={busy} onClick={() => setLimit((n) => n + 50)}>{t("admin.more", { n: filtered.length - limit })}</button>}
+          {filtered.length > limit && <button className={button} onClick={() => setLimit((n) => n + 50)}>{t("admin.more", { n: filtered.length - limit })}</button>}
         </section>
       </>}
       <dialog ref={dialog} onCancel={(e) => { if (pending) e.preventDefault(); else setConfirmation(undefined); }} className="admin-dialog rounded-xl border border-border bg-card p-5 text-foreground backdrop:bg-black/30" aria-labelledby="admin-confirm">
