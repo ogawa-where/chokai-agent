@@ -1461,7 +1461,8 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     if is_question(text):
         # 「自然体験を組み込めないですか」は問いの形の直し。
-        return not edit_turn_requested(turn)
+        from app.usecases.planning.edit_ops import ops_from_text
+        return not (edit_turn_requested(turn) or any(o.op in ('fewer', 'more', 'set_start', 'set_end') for o in ops_from_text(text, turn)))
     if (find_date_phrases(text, today) or _proposes_date(text, today)
             or safety_mentions(text) or car_mention(text)
             or explicit_interest_mentions(text, turn.lang) or wish_interest_mentions(text, turn.lang)
@@ -1784,6 +1785,18 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
+    # 条件変更の失敗で、利用者が見ている成立済み行程を消さない。
+    from app.usecases.planning.edits import guard_rebuild
+    guarded = guard_rebuild(shown, payload, applied.state, now, weather, data, lang,
+                            allow_reset=other_date or applied.state.conditions.visit_date.value != prev.conditions.visit_date.value
+                            or prev.conditions.party_size.value != applied.state.conditions.party_size.value
+                            or any(getattr(prev.conditions, key).value != getattr(applied.state.conditions, key).value
+                                   for key in ('youngest', 'has_75plus', 'pets', 'wheelchair'))
+                            or prev.excluded_areas != applied.state.excluded_areas)
+    if guarded is not None:
+        turn.edit = guarded
+        turn.payloads.append(guarded.payload)
+        return guarded.payload
     # 時間帯の件数を先に試し、入らないときだけ従来の検証済み代案を返す。
     count_period = next((key[6:] for key, value in _day_shape_actions(request_text)
                          if key in ('count_morning', 'count_afternoon') and value == '+1'), None)

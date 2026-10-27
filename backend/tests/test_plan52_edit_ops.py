@@ -242,3 +242,189 @@ def test_combined_remove_and_add_validate_against_retained_stops():
     assert 'ACT-0809' in activities(p)
     assert 'add' in p.edit_result['applied']
     assert p.edit_result['status'] == 'applied'
+
+
+@pytest.mark.parametrize('text', [
+    'Could you cut the number of places a bit?', 'cut down the number of stops',
+    'fewer places', 'fewer stops', 'cut back', 'a bit less', 'drop one',
+    'trim the plan', 'make it lighter', 'make it less packed', 'too many places', 'scale back',
+    '減らして', '少なくして', '絞って', '多すぎる', 'ゆとりを持たせて', '詰め込みすぎ',
+])
+def test_count_reduction_readers_and_entry(text):
+    t = turn(text=text, lang='en' if text.isascii() else 'ja')
+    assert ops_from_text(text, t)[0].op == 'fewer'
+    p = run_plan_edit([], t)
+    assert len(activities(p)) == len(activities(t.plan_payload)) - 1
+    lunch = [s.lunch.spot_id for s in t.plan_payload.slots if s.lunch]
+    assert [s.lunch.spot_id for s in p.slots if s.lunch] == lunch
+
+
+@pytest.mark.parametrize('text', [
+    'more places', 'more stops', 'more destinations', 'add more destinations',
+    'add more places', 'add more stops', 'squeeze in more', 'see more places', 'visit more',
+    'もっといっぱい', 'もっとたくさん', 'もっと色々', '行き先を増やして', '回りたい',
+])
+def test_count_increase_readers(text):
+    assert any(o.op == 'more' for o in ops_from_text(text, turn(text=text)))
+
+
+@pytest.mark.parametrize('lang,text', [
+    ('en', 'Getting back late is okay, so please add more destinations.'),
+    ('ja', '帰りが遅くなってもいいので、行き先を増やして'),
+])
+@pytest.mark.asyncio
+async def test_more_with_consent_repeated_preserves_plan(lang, text):
+    shown = run(setup(), lang=lang)
+    p = run_plan_edit([], turn(shown, text, lang))
+    assert p.status == 'ok'
+    assert len(activities(p)) > len(activities(shown))
+    q = await run_plan_day(PlanDayArgs(), turn(p, text, lang, p.change_note))
+    r = await run_plan_day(PlanDayArgs(), turn(q, text, lang, q.change_note))
+    assert q.status == r.status == 'ok'
+    assert q.slots == r.slots
+    assert q.change_note != r.change_note
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_change_description_period_and_order(lang):
+    from app.usecases.planning.edits import describe_change
+    before = run(setup(540), lang=lang)
+    after = before.model_copy(deep=True)
+    for s in after.slots:
+        if s.activity_id:
+            s.start = '10:59' if s.slot == 'morning' else '15:59'
+    # 同じ時間帯で時刻がずれるだけなら移動として説明しない。
+    note = describe_change(before, after, D, lang)
+    assert 'Moved' not in note and 'moved' not in note and '移し' not in note
+    rows = [s for s in after.slots if s.activity_id]
+    rows[0].start = '17:00'
+    assert ('evening' if lang == 'en' else '夕方') in describe_change(before, after, D, lang)
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('failure', ['no_plan', 'day_over', 'unpinned'])
+def test_failed_rebuild_guard_keeps_shown_and_verified_options(monkeypatch, lang, failure):
+    from app.usecases.planning.edits import guard_rebuild, run_edit
+    before = run(setup(540), lang=lang)
+    aid = next(iter(activities(before)))
+    before.plan_state.pinned['morning'] = aid
+    before.plan_state.day.include = dict.fromkeys(activities(before), 'any')
+    before.plan_state.day.evening_until = 1070
+    broken = before.model_copy(deep=True)
+    if failure == 'unpinned':
+        broken.slots = [s for s in broken.slots if s.activity_id != aid]
+        broken.plan_state.pinned = {}
+    else:
+        broken.status = failure
+        broken.slots = []
+    saved = before.model_dump()
+    outcome = guard_rebuild(before, broken, before.plan_state, NOW, fair(DAY, now=NOW), D, lang)
+    assert outcome.payload.status == 'ok'
+    assert outcome.payload.slots == before.slots
+    assert outcome.payload.plan_state.pinned == before.plan_state.pinned
+    assert before.model_dump() == saved
+    assert ('chosen' if failure == 'unpinned' and lang == 'en' else '選んだ' if failure == 'unpinned' else 'time' if lang == 'en' else '時間') in outcome.text
+    for _, spec in outcome.options:
+        if spec:
+            verified = run_edit(spec, before.plan_state, before, NOW, fair(DAY, now=NOW), D, lang)
+            assert verified.status == 'applied'
+    assert guard_rebuild(before, broken, before.plan_state, NOW, fair(DAY, now=NOW), D, lang, allow_reset=True) is None
+
+
+def replay_shown(lang):
+    """英語t9と同じ、地域をまたぐ必須3件・11時出発・夕方延長。"""
+    from datetime import date
+    from app.schemas.plan import Origin
+    st = setup(660)
+    st.conditions.visit_date.value = date(2026, 10, 31)
+    st.conditions.end_time.value = 1070
+    st.origin = Origin(kind='here', label='your current location', lat=39.39, lon=140.05)
+    st.day.include = dict.fromkeys(['ACT-0802', 'ACT-0703', 'ACT-1002'], 'any')
+    st.day.edit_protected = ['ACT-0802']
+    st.pinned = {'morning': 'ACT-0802'}
+    st.day.lunch_spot = 'LUNCH-0002'
+    st.day.evening_until = 1070
+    st.day.edit_area = 'honjo_yurihara'
+    from app.usecases.planning.engine import plan
+    p = plan(st, NOW, fair(st.conditions.visit_date.value, now=NOW), data=D, lang=lang)
+    assert p.status == 'ok'
+    p.plan_state.day.edit_area = None
+    return p
+
+
+@pytest.mark.parametrize('lang,text', [
+    ('en', 'Getting back late is okay, so please add more destinations.'),
+    ('ja', '帰りが遅くなってもいいので、行き先を増やして'),
+])
+@pytest.mark.asyncio
+async def test_exact_cross_area_replay_is_edit_not_broken_rebuild(lang, text):
+    from app.usecases.planning.engine import plan
+    shown = replay_shown(lang)
+    wx = fair(shown.date, now=NOW)
+    # 旧経路は同一の状態でも、地域をまたぐincludeを満たせず固定を外す。
+    broken = plan(shown.plan_state, NOW, wx, data=D, lang=lang)
+    assert broken.status == 'no_plan' and not broken.plan_state.pinned
+    t = turn(shown, text, lang)
+    t.weather = wx
+    p = await run_plan_day(PlanDayArgs(), t)
+    assert p.status == 'ok' and p.slots == shown.slots
+    assert p.plan_state.pinned == shown.plan_state.pinned
+    assert '11:00' in p.change_note and '17:50' in p.change_note
+    q = await run_plan_day(PlanDayArgs(), turn(p, text, lang, p.change_note))
+    assert q.status == 'ok' and q.change_note != p.change_note
+
+
+@pytest.mark.parametrize('lang,text', [('en', 'More history please'), ('ja', 'もっと歴史のある所がいい')])
+@pytest.mark.asyncio
+async def test_condition_change_guard_on_exact_cross_area_shape(monkeypatch, lang, text):
+    import app.usecases.plan_day as day
+    from app.usecases.planning.engine import plan
+    shown = replay_shown(lang)
+    wx = fair(shown.date, now=NOW)
+    broken = plan(shown.plan_state, NOW, wx, data=D, lang=lang)
+    monkeypatch.setattr(day, 'plan', lambda *a, **kw: broken.model_copy(deep=True))
+    t = turn(shown, text, lang)
+    t.weather = wx
+    p = await run_plan_day(PlanDayArgs(), t)
+    assert p.status == 'ok' and p.slots == shown.slots
+    assert p.plan_state.pinned == shown.plan_state.pinned
+    assert t.edit.reason == 'infeasible_rebuild'
+    assert ('conditions' if lang == 'en' else '条件') in p.change_note
+    assert p.question
+
+
+@pytest.mark.parametrize('lang,text', [('en', "I'd like to leave later, around 11."), ('ja', '出発を11時にして')])
+def test_later_departure_reply_focuses_on_stop_that_no_longer_fits(lang, text):
+    from app.usecases.planning.engine import plan
+    shown = replay_shown(lang)
+    st = shown.plan_state.model_copy(deep=True)
+    st.conditions.start_time.value = 540
+    st.conditions.end_time.value = None
+    st.day.evening_until = None
+    st.day.edit_area = shown.area.id
+    shown = plan(st, NOW, fair(shown.date, now=NOW), data=D, lang=lang)
+    assert shown.status == 'ok' and len(activities(shown)) == 3
+    t = turn(shown, text, lang)
+    t.weather = fair(shown.date, now=NOW)
+    p = run_plan_edit([], t)
+    assert p.status == 'ok' and len(activities(p)) == 2
+    note = p.change_note
+    assert ('no longer fits' if lang == 'en' else '入らなくなったので') in note
+    assert 'moved' not in note.lower() and '移し' not in note
+    assert note.count(p.return_leg.time) == 1
+    assert len([s for s in re.split(r'。|\.\s+', note) if s.strip()]) <= 2
+    if lang == 'en':
+        assert not re.search(r'[ぁ-んァ-ヶ一-龥]', note)
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_move_description_only_for_period_or_order_change(lang):
+    from app.usecases.planning.edits import describe_change
+    before = replay_shown(lang)
+    after = before.model_copy(deep=True)
+    rows = [s for s in after.slots if s.activity_id]
+    # 共通する体験の順番が変わった場合は同じ時間帯でも説明する。
+    after.slots = [rows[1], rows[0], *[s for s in after.slots if s not in rows[:2]]]
+    note = describe_change(before, after, D, lang)
+    assert ('moved' in note.lower()) if lang == 'en' else '移し' in note
+    assert note.lower().count(' and moved ') == 1 if lang == 'en' else note.count('て、') == 0

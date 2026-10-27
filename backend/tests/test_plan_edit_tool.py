@@ -87,7 +87,7 @@ async def test_tool_result_and_stream(monkeypatch, ops):
     assert next(e['data'] for e in events if e['event'] == 'tool_end')['tool'] == 'edit_plan'
     assert next(e['data'] for e in events if e['event'] == 'edit_requested')['llm_ops'] == (ops if ops and ops[0].get('op') == 'fewer' else [])
     assert next(e['data'] for e in events if e['event'] == 'edit_result')['status'] == 'applied'
-    assert model.seen_tool_choice[0]['function']['name'] == 'plan_day'
+    assert model.seen_tool_choice[0]['function']['name'] == 'edit_plan'
     assert '## 表示中のプラン' in model.seen_messages[0][0].content
     assert '## 現在のプラン' not in model.seen_messages[0][0].content
     assert turn.latest is payload
@@ -112,7 +112,10 @@ async def test_invalid_ops_fall_back(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text,forced', [('眺海の湯の料金は？', False), ('Tell me more about the hot spring', False),
-                                       ('やっぱり10時から', True), ('17時には帰りたい', False)])
+                                       ('やっぱり10時から', True), ('17時には帰りたい', True),
+                                       ('Could you cut the number of places a bit?', True),
+                                       ('Getting back late is okay, so please add more destinations.', True),
+                                       ('行く場所をちょっと減らしてください', True)])
 async def test_named_tool_choice(text, forced):
     turn = shown(text)
     model = ScriptedChatModel(script=[{'content':'確認します。'}])

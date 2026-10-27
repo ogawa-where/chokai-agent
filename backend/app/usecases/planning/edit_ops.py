@@ -54,7 +54,7 @@ def distinct_edit_reply(text, previous, lang='ja'):
 
 
 def _consent(text):
-    return bool(re.search(r'(?:帰る?|帰り[がは]?)?遅くなっても?(?:良い|いい|大丈夫|構わない)|夜まで|延ばして|伸ばして|don.t mind getting back late|late is fine|extend', text, re.I))
+    return bool(re.search(r'(?:帰る?|帰り[がは]?)?遅くなっても?(?:良い|いい|大丈夫|構わない)|夜まで|延ばして|伸ばして|don.t mind getting back late|late is fine|(?:getting |get )back (?:late|later) is (?:okay|ok|fine)|(?:fine|okay|ok) if we get back later|extend', text, re.I))
 
 
 def _from_spec(spec):
@@ -70,9 +70,9 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
     data = get_planning_data()
     text = user_text.casefold()
     out = []
-    if re.search(r'減ら|少なく|\bfewer\b|cut a bit', text):
+    if re.search(r'減ら|少なく|絞って|多すぎる|ゆとりを|詰め込みすぎ|\bfewer\b|cut (?:down )?(?:the number of (?:places|stops)|a bit|back)|a bit less|drop one|trim the plan|make it (?:lighter|less packed)|too many places|scale back', text):
         out.append(PlanEditOp(op='fewer'))
-    if re.search(r'もっと(?:いっぱい|たくさん|多く|.*行きたい)|行き先を増や|more places', text):
+    if re.search(r'もっと(?:いっぱい|たくさん|色々|多く|.*行きたい)|行き先を増や|回りたい|more (?:places|stops|destinations)|squeeze in more|visit more', text):
         out.append(PlanEditOp(op='more', count=2 if re.search(r'いっぱい|たくさん', text) else 1))
     if _consent(text):
         out.insert(0, PlanEditOp(op='extend_evening'))
@@ -276,6 +276,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     if not valid and ops and (fallback := ops_from_text(text, turn)) and fallback != ops:
         return run_plan_edit(fallback, turn, settings, user_text=text)
     st.day.include = included
+    requested_removals = set(old) - set(included)
     if any(o.op in ('fewer', 'remove', 'keep_only') for o in valid) and not any(o.op in ('more', 'add') for o in valid):
         st.day.counts = {p: sum(old[a].slot == p for a in included if a in old) for p in ('morning', 'afternoon')}
         st.day.addon = None
@@ -283,6 +284,8 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     if result.status != 'ok' and time_notes:
         protected = set(st.pinned.values()) | set(st.day.edit_protected or [])
         for aid in sorted(included, key=lambda a: (a in protected, -int(old[a].start.replace(':', '')) if a in old else 0)):
+            if aid in protected:
+                continue
             st.day.include.pop(aid, None)
             result = plan(st, now, weather, data=data, lang=lang)
             if result.status == 'ok':
@@ -336,6 +339,13 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
                 result = candidate
         if not satisfied(spec, result) or spec.op == 'add_one' and len(activities(result)) - len(activities(baseline)) < (op.count or 1):
             failures.append({'op': op.op, 'reason': 'time_window_or_gate'})
+    from app.usecases.planning.edits import guard_rebuild
+    guarded = guard_rebuild(shown, result, st, now, weather, data, lang, allowed_removals=requested_removals)
+    if guarded:
+        result = guarded.payload
+        refusal_text = guarded.text
+        options = guarded.options
+        failures += [{'op': o.op, 'reason': 'no_feasible_plan'} for o in valid]
     if result.status != 'ok' or shown.area and result.area and shown.area.id != result.area.id and not time_notes:
         result = shown.model_copy(deep=True)
         failures += [{'op': o.op, 'reason': 'no_feasible_plan'} for o in valid]
@@ -354,7 +364,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         reply = '、'.join([*(n.removesuffix('しました。') for n in time_notes[:-1]), *time_notes[-1:]])
     if changed:
         if set(activities(result)) != set(old) or not time_notes and not lunch_requested:
-            reply += describe_change(shown, result, data, lang, 'remove' if any(o.op in ('remove', 'fewer') for o in valid) else None)
+            reply += (' ' if reply and lang == 'en' else '') + describe_change(shown, result, data, lang, 'remove' if any(o.op in ('remove', 'fewer') for o in valid) else 'time' if time_notes else None)
         if time_notes and set(activities(result)) == set(old):
             reply += (f' {"The stop stays" if len(old) == 1 else "Both stops stay" if len(old) == 2 else f"All {len(old)} stops stay"}, returning at {result.return_leg.time}.' if lang == 'en' else f'{len(old)}か所はそのままで、帰着は{result.return_leg.time}です。') if result.return_leg else ''
         if result.plan_state.day.evening_until and result.plan_state.day.evening_until != shown.plan_state.day.evening_until and not any(o.op == 'set_end' or o.op == 'extend_evening' and o.time for o in valid):
@@ -447,7 +457,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     result.plan_state.day.edit_area = None
     result.first_ok = False
     result.addon_offer = None
-    # カードに行程を表示するため、返答は最大三文にする。
+    # カードに行程を表示するため、説明は二文と最後の問い一つに収める。
     if lang == 'en':
         reply = re.sub(r'\.([A-Z])', r'. \1', reply)
     if not changed and not lunch_requested:
@@ -461,10 +471,16 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         else:
             labels = [o.label for o in result.question.options if o.action.kind != 'skip_question'] if result.question else []
             reply = first + ((' You can choose ' + ' or '.join(labels[:2]) + '.') if lang == 'en' else '「' + '」か「'.join(labels[:2]) + '」なら選べます。') if labels else first
-    if wants_more and not changed and not options:
+    if wants_more and not changed and not options and not guarded:
         context = PlanContext.build(data, result.plan_state, now, weather)
         reply = (f'All available places in this area already fit within {clock(context.start)}–{clock(context.end)}; there are no more to add.' if lang == 'en' else f'この地域で、この時間（{clock(context.start)}〜{clock(context.end)}）に入る場所はもう全部入っています。')
-    reply = (' ' if lang == 'en' else '').join(re.split(r'(?<=。)|(?<=\.)\s+', reply.strip())[:3])
+    sentences = [s.strip() for s in re.split(r'(?<=[。？])|(?<=[.!?])\s+', reply.strip()) if s.strip()]
+    questions = [s for s in sentences if s.endswith(('?', '？'))]
+    statements = [s for s in sentences if not s.endswith(('?', '？'))][:3]
+    if len(statements) > 2:
+        tail = statements.pop()
+        statements[-1] = statements[-1].rstrip('。.') + ('; ' + tail[:1].lower() + tail[1:] if lang == 'en' else '、' + tail)
+    reply = (' ' if lang == 'en' else '').join(statements + questions[-1:])
     previous = [turn.prev_assistant, shown.change_note or '']
     if any(_reply_key(reply) == _reply_key(p) for p in previous if p):
         reply = distinct_edit_reply(reply, next(p for p in previous if p and _reply_key(reply) == _reply_key(p)), lang)
