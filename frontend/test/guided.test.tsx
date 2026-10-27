@@ -413,3 +413,9 @@ it("直しの案は空の吹き出しと自由入力の案内を出さず、acti
   expect(screen.getByTestId("plan-chips").querySelectorAll(".plan-correction-link")).toHaveLength(0);
   expect(screen.getByRole("button", { name: "質問だけ" })).toBeVisible();
 });
+
+// Model discovery has independent coverage; preserve chat fetch response sequences.
+vi.mock("../src/app/lib/api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/app/lib/api")>(),
+  getModel: vi.fn().mockResolvedValue({ active: "detailed", switching: false, models: [] }),
+}));

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import { sendChatStream, type ChatStreamHandlers, type DonePayload } from "../src/app/lib/chat-stream";
 import { setCurrentLang } from "../src/app/lib/i18n";
-import { ApiError } from "../src/app/lib/api";
+import { ApiError, getModel } from "../src/app/lib/api";
 import { AuthError } from "../src/app/lib/auth";
 import { NotLoggedInError, type ConversationDetail } from "../src/app/lib/conversations";
 import type { PlanPayload } from "../src/app/lib/plan";
@@ -932,22 +932,26 @@ describe("chat and plan serialization", () => {
 
 describe("chat admission errors", () => {
   it.each([
+    ["ja", 503, "switching", "いまモデルを切り替えています。少し待ってからもう一度送ってください。"],
+    ["en", 503, "switching", "The model is being switched. Please wait a moment and send again."],
     ["ja", 409, "chat_busy", "前の返答を作っています。少し待ってから送ってください"],
     ["en", 409, "chat_busy", "Still working on the previous reply. Please wait a moment and send again."],
     ["ja", 503, "chat_capacity", "いま混み合っています。少し待ってからもう一度送ってください"],
     ["en", 503, "chat_capacity", "The service is busy right now. Please wait a moment and try again."],
   ] as const)("renders %s HTTP %i %s as one chat line", async (lang, status, code, message) => {
     setCurrentLang(lang);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "server detail" }), {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: code === "switching" ? message : "server detail" }), {
       status, headers: { "content-type": "application/json", "X-Error-Code": code },
     })));
     try {
       render(<ChatScreen onSend={(text, handlers) => sendChatStream(text, null, handlers)} />);
+      const initialModelCalls = vi.mocked(getModel).mock.calls.length;
       type("hello");
       fireEvent.click(screen.getByTestId("chat-send"));
       const messages = await screen.findAllByTestId("chat-message-assistant");
       expect(messages).toHaveLength(1);
       expect(messages[0]).toHaveTextContent(message);
+      await waitFor(() => expect(vi.mocked(getModel).mock.calls.length).toBe(initialModelCalls + (code === "switching" ? 1 : 0)));
       expect(screen.getByTestId("chat-input")).toBeEnabled();
     } finally {
       setCurrentLang("ja");
@@ -1461,3 +1465,9 @@ it("保存された ok プランの直しの案も既存の QuestionCard の経�
   expect(screen.queryByTestId("plan-suggestions")).toBeNull();
   expect(screen.getByTestId("ask-only-chip")).toBeVisible();
 });
+
+// Model discovery has independent coverage; preserve chat fetch response sequences.
+vi.mock("../src/app/lib/api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/app/lib/api")>(),
+  getModel: vi.fn().mockResolvedValue({ active: "detailed", switching: false, models: [] }),
+}));

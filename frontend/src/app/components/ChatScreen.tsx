@@ -1,3 +1,5 @@
+import { ModelBadge } from "./ModelBadge";
+import { ApiError } from "../lib/api";
 import { originHereAction } from "../lib/geo";
 import { NoPlanDetails } from "./PlanItinerary";
 import { revealKind, type RevealKind } from "../lib/revealTiming";
@@ -567,6 +569,9 @@ export function ChatScreen({
     } catch (e) {
       if (!mountedRef.current || controller.signal.aborted || (e instanceof Error && e.name === "AbortError")) return;
       if (!isCurrentTurn()) return;
+      if (e instanceof ApiError && e.status === 503 && /モデルを切り替え|switching.*model|model.*switch/i.test(e.message)) {
+        setModelRefresh(k => k + 1);
+      }
       setThinkingStatus("done");
       if (e instanceof AuthError) {
         // セッション切れ。失敗の吹き出しは出さず、App がログイン画面へ戻す。
@@ -920,6 +925,8 @@ export function ChatScreen({
   const inputLocked = busy || loadState !== "ready";
 
   // 入力欄は空の画面と会話中で共用する。
+  const [modelRefresh, setModelRefresh] = useState(0);
+
   const composerBox = (
     <>
       <div className="composer">
@@ -944,6 +951,7 @@ export function ChatScreen({
           style={{ fontSize: "16px", lineHeight: 1.6 }}
         />
         <div className="composer-actions">
+          <ModelBadge isAdmin={user?.is_admin} refreshKey={modelRefresh} />
           <button
             onClick={() => pending ? stop() : void submit(input)}
             disabled={!pending && (inputLocked || input.trim().length === 0)}
