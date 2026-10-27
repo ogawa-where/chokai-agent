@@ -29,11 +29,14 @@ class RegisterRequest(BaseModel):
 
 
 class RegisterResponse(BaseModel):
+    role: Literal["admin", "member"] = "member"
+    is_admin: bool = False
     login_id: str
     display_name: str
 
 
 class LoginRequest(BaseModel):
+    password: str | None = None
     name: str = Field(validation_alias=AliasChoices("name", "login_id"), min_length=1)
 
     @field_validator("name")
@@ -45,6 +48,8 @@ class LoginRequest(BaseModel):
 
 
 class MeResponse(BaseModel):
+    role: Literal["admin", "member"] = "member"
+    is_admin: bool = False
     login_id: str
     display_name: str
     lang: str

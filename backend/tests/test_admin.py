@@ -1,0 +1,124 @@
+"""管理 API の HTTP テスト。実行は統括側で行う。"""
+import asyncio
+from datetime import datetime, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.settings import Settings
+from app.core.startup import set_repos
+from app.crud.repos_memory import MemoryRepos
+from app.main import create_app
+from app.usecases import accounts, llm_profile
+from tests.test_admin_unit import FakeSwitcher
+
+
+@pytest.fixture
+def setup(monkeypatch):
+    settings = Settings(admin_names="haruka,other", admin_passphrase="秘密", model_switcher_url="http://fake")
+    monkeypatch.setattr(accounts, "get_settings", lambda: settings)
+    monkeypatch.setattr("app.routers.admin.get_settings", lambda: settings)
+    monkeypatch.setattr(accounts, "attempts", accounts.LoginAttempts())
+    state = llm_profile.ProfileState()
+    monkeypatch.setattr(llm_profile, "state", state)
+    repos = MemoryRepos()
+    set_repos(repos)
+    client = TestClient(create_app())
+    yield client, repos, settings, state
+    set_repos(None)
+
+
+def register(client, name="haruka"):
+    response = client.post("/auth/register", json={"display_name": name})
+    assert response.status_code == 200
+    return response.json()
+
+
+def login(client, name="haruka", password="秘密", ip="one"):
+    return client.post("/auth/login", json={"name": name, "password": password}, headers={"X-Real-IP": ip})
+
+
+def test_permissions_password_and_demotion(setup):
+    client, repos, settings, state = setup
+    assert client.get("/admin/users").status_code == 401
+    assert register(client)["role"] == "admin"
+    assert not client.get("/auth/me").json()["is_admin"]
+    assert client.get("/admin/users").status_code == 403
+    assert login(client, password=None).json()["detail"]["code"] == "password_required"
+    assert login(client, password="wrong").json()["detail"]["code"] == "password_wrong"
+    assert login(client).json()["is_admin"]
+    assert client.get("/auth/me").json()["is_admin"]
+    response = client.get("/admin/users")
+    assert response.status_code == 200
+    me = response.json()["me"]
+    assert client.put(f"/admin/users/{me}/role", json={"role": "member"}).status_code == 409
+    register(client, "other")
+    assert login(client).status_code == 200
+    assert client.put(f"/admin/users/{me}/role", json={"role": "member"}).status_code == 200
+    assert client.get("/admin/users").status_code == 403
+    assert not client.get("/auth/me").json()["is_admin"]
+    assert asyncio.run(repos.list_events(me))[-1].kind == "role_changed"
+
+
+def test_member_and_disabled_admin(setup):
+    client, repos, settings, state = setup
+    register(client, "member")
+    assert login(client, "member", None).status_code == 200
+    assert client.get("/admin/users").status_code == 403
+    settings.admin_passphrase = None
+    register(client)
+    assert login(client, password=None).json()["is_admin"] is False
+    assert client.get("/admin/users").status_code == 403
+
+
+def test_failures_by_ip_and_name(setup):
+    client, repos, settings, state = setup
+    register(client)
+    register(client, "other")
+    for _ in range(5):
+        assert login(client, password="wrong").status_code == 401
+    assert login(client, ip="different").status_code == 429
+    assert login(client, "other").status_code == 429
+    assert login(client, "other", ip="different").status_code == 200
+    assert login(client, "unknown", None).status_code == 404
+
+
+def test_switching_chat_rejects_before_stream_and_disabled(setup):
+    client, repos, settings, state = setup
+    register(client)
+    login(client)
+    state.switching = True
+    response = client.post("/chat", json={"message": "こんにちは"})
+    assert response.status_code == 503
+    assert response.json()["detail"] == "いまモデルを切り替えています。少し待ってからもう一度送ってください。"
+    assert "text/event-stream" not in response.headers["content-type"]
+    assert client.post("/admin/model", json={"target": "fast"}).status_code == 409
+    state.switching = False
+    settings.model_switcher_url = ""
+    assert client.post("/admin/model", json={"target": "fast"}).status_code == 409
+    assert client.get("/admin/model").json()["switch_enabled"] is False
+
+
+@pytest.mark.asyncio
+async def test_model_202_completion_and_saved_meta(setup):
+    # ASGI とバックグラウンドタスクを同じループで動かす。
+    import httpx
+    from app.usecases import conversations
+    client, repos, settings, state = setup
+    user, _ = await accounts.register(repos, "haruka", "ja", datetime.now(timezone.utc))
+    _, token = await accounts.login(repos, "haruka", datetime.now(timezone.utc), "秘密")
+    fake = FakeSwitcher()
+    state.client_factory = fake.client
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test", cookies={"session": token}) as http:
+        response = await http.post("/admin/model", json={"target": "fast"})
+        assert response.status_code == 202 and response.json()["switching"]
+        await fake.entered.wait()
+        assert (await http.post("/chat", json={"message": "こんにちは"})).status_code == 503
+        fake.release.set()
+        await state.task
+        assert (await http.get("/admin/model")).json()["active"] == "fast"
+        assert (await repos.get_setting("llm_profile"))["active"] == "fast"
+        assert (await http.post("/admin/model", json={"target": "fast"})).status_code == 200
+        prep = await conversations.prepare_turn(repos, user, None, "こんにちは", datetime.now(timezone.utc))
+        await conversations.record_answer(repos, prep, "回答", {})
+        assert (await repos.list_messages(prep.conversation.id))[-1].meta["llm_model"] == settings.vllm_fast_model

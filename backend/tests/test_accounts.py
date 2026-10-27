@@ -113,7 +113,7 @@ def test_me_with_cookie_returns_user(client):
     body = _register(client, "鳥海")
     res = client.get("/auth/me")
     assert res.status_code == 200
-    assert res.json() == {"login_id": body["login_id"], "display_name": "鳥海", "lang": "ja"}
+    assert res.json() == {"login_id": body["login_id"], "display_name": "鳥海", "lang": "ja", "role": "member", "is_admin": False}
 
 
 def test_logout_revokes_the_same_cookie(client, repos):
@@ -227,10 +227,11 @@ def test_put_interests_rejects_unknown_tag(client):
 ])
 async def test_name_auth_router_direct(repos, lang, taken, missing):
     """HTTPの境界を直接呼ぶ。TestClientやASGIスレッドは使わない。"""
-    from fastapi import HTTPException, Response
+    from fastapi import HTTPException, Request, Response
     from app.routers import accounts as router
     from app.schemas.accounts import LoginRequest, RegisterRequest
 
+    request = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 1234)})
     response = Response()
     registered = await router.register(RegisterRequest(display_name=" Taro  山田 "), response, lang)
     assert registered.login_id == "taro 山田"
@@ -244,14 +245,14 @@ async def test_name_auth_router_direct(repos, lang, taken, missing):
         assert exc.value.detail == taken
         assert "set-cookie" not in response.headers
     for body in ({"name": "ＴＡＲＯ 山田"}, {"login_id": "ＴＡＲＯ 山田"}):
-        logged_in = await router.login(LoginRequest(**body), Response(), lang)
+        logged_in = await router.login(LoginRequest(**body), Response(), request, lang)
         assert logged_in.login_id == registered.login_id
     await repos.create_user("K7M2P9QX", "旧利用者", "ja")
     for field in ("name", "login_id"):
-        logged_in = await router.login(LoginRequest(**{field: " ｋ７ｍ２ p9qx "}), Response(), lang)
+        logged_in = await router.login(LoginRequest(**{field: " ｋ７ｍ２ p9qx "}), Response(), request, lang)
         assert logged_in.display_name == "旧利用者"
     with pytest.raises(HTTPException) as exc:
-        await router.login(LoginRequest(name="未登録"), Response(), lang)
+        await router.login(LoginRequest(name="未登録"), Response(), request, lang)
     assert exc.value.status_code == 404
     assert exc.value.detail == missing
 

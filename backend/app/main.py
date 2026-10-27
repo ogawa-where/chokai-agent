@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.settings import get_settings
 from app.core.startup import init_db, init_knowledge_store, init_planning_data
-from app.routers import accounts, chat, conversations, events, health, plan, route, saved_plans
+from app.routers import admin, accounts, chat, conversations, events, health, plan, route, saved_plans
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -27,6 +27,11 @@ async def lifespan(app: FastAPI):
         logger.warning("COOKIE_SECURE が false（開発用）。本番・実験では COOKIE_SECURE=true と HTTPS にすること")
     # DB の移行（alembic upgrade head）と Repos の用意。失敗したら起動しない（設計書 §4.4）
     await init_db(settings)
+    from app.core.startup import get_repos
+    from app.usecases.accounts import initialize_admins
+    from app.usecases.llm_profile import state
+    await initialize_admins(get_repos())
+    await state.initialize(get_repos())
     init_knowledge_store()
     # 計画データの読み込みと検査（定型文・座標の欠けがあれば起動しない：21編 §4.1）
     init_planning_data()
@@ -58,7 +63,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
 
@@ -70,6 +75,7 @@ def create_app() -> FastAPI:
     for exc_type in DB_ERRORS:  # ハンドラの引きは例外の型ごと（タプルは 1 つのキーにならない）
         app.add_exception_handler(exc_type, db_unavailable_handler)
 
+    app.include_router(admin.router)
     app.include_router(events.router)
     app.include_router(health.router)
     app.include_router(chat.router)

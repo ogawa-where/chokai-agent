@@ -6,6 +6,9 @@ user message を保存し、既存の stream_chat_turn（シグネチャは変�
 """
 from __future__ import annotations
 
+from app.usecases import llm_profile
+from app.usecases.i18n import t
+
 import asyncio
 import json
 import logging
@@ -176,6 +179,8 @@ async def chat(payload: ChatRequest,
                user: accounts.UserRow = Depends(current_user)) -> StreamingResponse:
     """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す（04編 §5）。"""
     settings = get_settings()
+    if llm_profile.state.switching:
+        raise HTTPException(status_code=503, detail=t("model.switching", user.lang))
     validate_request(payload, settings)
     try:
         lease = await get_chat_limiter(settings.chat_max_concurrent).acquire(user.id)
