@@ -288,3 +288,7 @@ db-reset: ## 実験の前に一度：db-backup のあと利用者のデータを
 day-end: ## 一日の終わり：バックアップ → 書き出し（db-backup → export-experiment。PROD=1 を引き継ぐ）
 	$(MAKE) db-backup
 	$(MAKE) export-experiment
+
+.PHONY: fast-create
+fast-create: ## 「はやい」のコンテナを初回作成する（起動しない）
+	$(COMPOSE) --profile fast create vllm-fast

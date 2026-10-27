@@ -66,3 +66,22 @@ backend/.venv/bin/python eval/dialogue_runner.py --runs 3 --tags safety --run-na
 1. **実地実験は 27B 固定で、切り替えは発表・デモ用に限る**でよいか（GPU 1枚では会話ごとの即時切り替えは同時利用と両立しない）。両立させるなら GPU をもう1枚（または 24GB 以上の別機）
 2. **選択肢は2つ（くわしく／はやい × 画面の言語）**で始め、言語別の軽いモデルは評価で差が出たときだけ足す、でよいか
 3. **クラウド API は実験に入れない**（発表のデモでも使わない／ラベル付きで使う）のどちらか。母語話者評価の人数（日・英）と依頼先
+
+## 8. 実装（計画42、2026-10-27）— 管理者による全体の切り替え
+
+研究者の決定で、最初の実装は「利用者ごとの選択」ではなく**管理者が全体のモデルを切り替える**形にした（§3 の利用者向けの選択は出さない）。§4 の sleep mode ではなく、入れ替え（止めて起こす）を採った。
+
+- **compose**：`vllm`（くわしく、`cyankiwi/Qwen3.8-27B-AWQ-INT4`）と `vllm-fast`（はやい、`cyankiwi/Qwen3.5-9B-AWQ-4bit`、profile `fast`）。parser（`qwen3` / `qwen3_coder`）・テンプレート・`enable_thinking=false` は共通。はやいは `--gpu-memory-utilization 0.90`・16k context。ホストの `127.0.0.1:8000` は両方が公開する（片方しか動かない）。初回だけ `make fast-create`（= `docker compose --profile fast create vllm-fast`）。
+- **model-switcher**：標準ライブラリだけの小さな Python。`POST /switch {target}` で、動いている方を止め（`stop?t=30`）、目的の方を起こし、`/health` と `/v1/models` が通るまで待つ（上限 840 秒）。失敗すれば目的の方を止めて元の方を起こし直す。`GET /status` は両方の Running と最後の切り替え。
+- **backend**：どちらが動いているかを DB の `app_settings`（`llm_profile`）に持ち、`build_llm` などがその base_url / model を使う。管理画面の `POST /admin/model` が switcher を呼ぶ。切り替え中の `/chat` は 503「いまモデルを切り替えています。少し待ってからもう一度送ってください。」。各 assistant の `meta` に `llm_profile`・`llm_model`、実験の書き出しにも同じ欄。
+- **運用上の注意**：はやいが動いている間に全体の `docker compose up -d` をすると 27B も起きて GPU を取り合う（サービス名を指定する）。backend の `depends_on` から vllm を外したのはこのため。
+
+### 8.1 Docker ソケットの危険と、ここで受け入れる理由
+
+`/var/run/docker.sock` を渡したコンテナは、ホストの root と同じことができる（任意のコンテナを特権で起こし、ホストのファイルを書ける）。それでも受け入れる理由と、狭める手当て：
+
+1. **届く経路が内部だけ**：switcher はポートを公開しない。compose の既定ネットワークの中で、backend だけが呼ぶ。ホストの外からも、ブラウザからも直接は届かない。
+2. **できることを固定**：Docker API で呼ぶのは「許可リストの2つのコンテナ（chokai-vllm / chokai-vllm-fast）の json・start・stop」だけ。コンテナ名・操作は外からの入力をパスに埋め込まない。許可リストは環境変数で広げられない。作成・exec・イメージの取得の関数は持たない。
+3. **呼び出しの前に管理者の確認**：backend の `/admin/model` は「パスワードを通した管理者のセッション」だけが呼べる。
+4. **増える危険が小さい**：switcher に届くのは backend を乗っ取った攻撃者だけで、その時点で DB（実験データ）はすでに読める。増分は「ホストの root 相当」だが、これは研究室の1台・公開は研究期間だけ・利用者は招待した人という前提で受け入れる。
+5. **公開前の代案**：外に公開する本番では、ソケットの代わりに docker-socket-proxy（start/stop/inspect だけ許す）か、ホスト側の systemd のユニットを sudoers で限定して呼ぶ方式に替える。
