@@ -145,3 +145,60 @@ def test_static_prompt_is_not_a_plan_block(tmp_path):
                  [dict(turn_index=1, purpose='other', prompt_tokens=1, completion_tokens=1,
                        tools=[], messages=[dict(role='system', content=SYSTEM_PROMPT)])], path)
     assert 'plan block in context: no (0 chars)' in path.read_text()
+
+
+def test_circular_record_outputs_and_failed_predicates(tmp_path, capsys):
+    from eval.context_dump import write_outputs
+    cycle = {}
+    cycle['self'] = cycle
+    row = {'id': 'test', 'turns': [dict(input=cycle, answer='', passed=False,
+           verdicts=[dict(predicate='plan.has_activity', passed=False, reason='missing ACT-0802')])],
+           'runtime': object()}
+    transcript, report = tmp_path/'transcripts.jsonl', tmp_path/'report.md'
+    write_outputs(row, [], transcript, report)
+    saved = json.loads(transcript.read_text())
+    assert saved['turns'][0]['input']['self'] == '<circular reference>'
+    assert saved['runtime'] == '<object>'
+    assert 'FAIL: plan.has_activity: missing ACT-0802' in report.read_text()
+    assert 'FAIL: plan.has_activity: missing ACT-0802' in capsys.readouterr().out
+
+
+def test_report_written_when_transcript_write_fails(tmp_path):
+    import pytest
+    from eval.context_dump import write_outputs
+    report = tmp_path/'report.md'
+    with pytest.raises(OSError):
+        write_outputs({'id': 'test', 'turns': []}, [], tmp_path/'missing'/'transcripts.jsonl', report)
+    assert report.exists()
+
+
+def test_english_experience_card_uses_requested_id(monkeypatch):
+    from types import SimpleNamespace
+    import eval.dialogue_runner as runner
+    import app.crud.activity_store as store
+    monkeypatch.setattr(store, 'get_planning_data', lambda: SimpleNamespace(activities={}))
+    action = dict(kind='set_condition', key='focus', value='ACT-0802')
+    offered = dict(status='need_experience', question=dict(key='experience', options=[
+        dict(label='The Moriko Omonoimi Shrine / Takizawa pilgrimage footpath',
+             answer='The Moriko Omonoimi Shrine / Takizawa pilgrimage footpath looks good',
+             activity_id='ACT-0802', action=action)]))
+    async def stream_chat(client, payload):
+        return httpx.Response(200, headers={'X-Conversation-Id': '1'}), [
+            dict(event='plan', data=offered), dict(event='done', data={})]
+    monkeypatch.setattr(runner, 'stream_chat', stream_chat)
+    tapped = []
+    async def handler(request):
+        if request.url.path == '/auth/register':
+            return httpx.Response(200, json={'login_id': 'test'})
+        if request.url.path == '/plan':
+            tapped.append(json.loads(request.content))
+            return httpx.Response(200, json={'plan': {'status': 'ok'}, 'reply_message': 'Ready.'})
+        return httpx.Response(200, json={})
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url='http://local') as client:
+            return await runner.run_case(client, SimpleNamespace(_events=[]), dict(
+                id='en-card', lang='en', answers={'experience': 'ACT-0802'},
+                turns=[dict(say='Please make a plan.', expect={'plan.status': 'ok'})]), 1)
+    row = asyncio.run(run())
+    assert row['passed']
+    assert tapped == [dict(conversation_id=1, action=action, answer='ACT-0802')]

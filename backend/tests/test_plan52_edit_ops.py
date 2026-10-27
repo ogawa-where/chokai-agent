@@ -428,3 +428,10 @@ def test_move_description_only_for_period_or_order_change(lang):
     note = describe_change(before, after, D, lang)
     assert ('moved' in note.lower()) if lang == 'en' else '移し' in note
     assert note.lower().count(' and moved ') == 1 if lang == 'en' else note.count('て、') == 0
+
+
+def test_partial_reason_stays_a_sentence():
+    from app.usecases.planning.edit_ops import compact_edit_reply
+    assert compact_edit_reply('帰りを19:10ごろまで延ばしました。夕方に眺海の湯（屋内・日の入り後）を入れました。日の入り（16:42）後に利用できる屋内施設がこの近くにほかに無いため、足せたのは1か所です。', 'ja') == '帰りを19:10ごろまで延ばして、夕方に眺海の湯（屋内・日の入り後）を入れました。日の入り（16:42）後に利用できる屋内施設がこの近くにほかに無いため、足せたのは1か所です。'
+    assert compact_edit_reply('Extended your return to around 19:10. Added Chokai no Yu (indoors, after sunset) in the evening. Only 1 stop could be added: no other nearby indoor venue is open after sunset (16:42).', 'en') == 'Extended your return to around 19:10 and added Chokai no Yu (indoors, after sunset) in the evening. Only 1 stop could be added: no other nearby indoor venue is open after sunset (16:42).'
+    assert compact_edit_reply('Updated the plan. Lunch stays. Only 1 stop could be added.', 'en') == 'Updated the plan. Lunch stays. Only 1 stop could be added.'

@@ -28,6 +28,36 @@ from datetime import datetime
 TURN = ContextVar('context_dump_turn', default=0)
 
 
+def plain_data(value, active=None):
+    """循環と実行時オブジェクトを除き、保存可能な素の値だけにする。"""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    active = set() if active is None else active
+    if id(value) in active:
+        return '<circular reference>'
+    active.add(id(value))
+    try:
+        if isinstance(value, dict):
+            return {str(k): plain_data(v, active) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [plain_data(v, active) for v in value]
+        return f'<{type(value).__name__}>'
+    finally:
+        active.remove(id(value))
+
+
+def safe_json(value):
+    return json.dumps(plain_data(value), ensure_ascii=False)
+
+
+def write_outputs(row, calls, transcript_path, report_path):
+    """片方の保存失敗でも、もう片方の出力を試みる。"""
+    try:
+        transcript_path.write_text(safe_json(row)+'\n', encoding='utf-8')
+    finally:
+        write_report(plain_data(row), plain_data(calls), report_path)
+
+
 def purpose(body, stack):
     """プロンプトと送信時の呼出元から用途を推定する（確定情報ではない）。"""
     text = '\n'.join(str(m.get('content', '')) for m in body.get('messages', []) if m.get('role') == 'system')
@@ -126,7 +156,7 @@ def _capture_module(httpx, stream, calls):
         row.update(wall_ms=round((time.perf_counter()-started)*1000, 1), http_status=status)
         if error:
             row['error'] = error
-        stream.write(json.dumps(row, ensure_ascii=False)+'\n')
+        stream.write(safe_json(row)+'\n')
         stream.flush()
 
     class AsyncTee(httpx.AsyncByteStream):
@@ -248,6 +278,11 @@ def write_report(row, calls, path):
         plan_chars = max(map(len, blocks), default=0)
         lines += ['', f"plan block in context: {'yes' if blocks else 'no'} ({plan_chars} chars)",
                   '', 'system prompt dynamic tail:', '```text', tail[:1500], '```', '']
+        for verdict in turn.get('verdicts', []):
+            if not verdict['passed']:
+                failure = f"FAIL: {verdict['predicate']}: {verdict['reason']}"
+                lines += [failure, '']
+                print(f"[{row['id']}:{i}] {failure}", flush=True)
         if turn.get('error'):
             lines += ['エラー: '+turn['error'], '']
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -284,8 +319,8 @@ async def main_async(argv=None):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url='https://testserver') as client:
                 row = await run_case(client, repos, cases[0], 1, args.timeout,
                                      turn_observer=lambda index, turn: TURN.set(index))
-        (directory / 'transcripts.jsonl').write_text(json.dumps(row, ensure_ascii=False)+'\n', encoding='utf-8')
-        write_report(row, calls, ROOT / 'eval/results' / ('ctx-'+args.run_name+'.md'))
+        write_outputs(row, calls, directory / 'transcripts.jsonl',
+                      ROOT / 'eval/results' / ('ctx-'+args.run_name+'.md'))
     finally:
         set_repos(None)
     return 0

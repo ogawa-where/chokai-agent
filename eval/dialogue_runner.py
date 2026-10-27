@@ -348,7 +348,9 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                             else:
                                 option = next((o for o in options if o.get('skip')), options[0])
                         action, label = option['action'], option['label']
-                        answer = option.get('answer') or label
+                        # 体験は表示名の自由文解析に依存せず、希望 ID と札の操作で確定する。
+                        answer = (requested if status == 'need_experience' and requested
+                                  else option.get('answer') or label)
                     tapped = await asyncio.wait_for(client.post('/plan', json={
                         'conversation_id': conversation_id, 'action': action, 'answer': answer}), timeout)
                     tapped.raise_for_status()

@@ -38,6 +38,18 @@ class PlanEditResult(BaseModel):
     changed: bool
 
 
+def compact_edit_reply(reply, lang):
+    """変更の文だけを結び、理由や部分成立の文は独立させる。"""
+    if lang == 'ja':
+        reply = re.sub(r'^(帰りを[0-9:]+ごろまで)延ばしました。(?=[^。]+を入れました。)', r'\1延ばして、', reply)
+    else:
+        reply = re.sub(r'^(Extended your return to around [0-9:]+)\. Added ', r'\1 and added ', reply)
+    sentences = [s.strip() for s in re.split(r'(?<=[。？])|(?<=[.!?])\s+', reply.strip()) if s.strip()]
+    questions = [s for s in sentences if s.endswith(('?', '？'))]
+    statements = [s for s in sentences if not s.endswith(('?', '？'))][:3]
+    return (' ' if lang == 'en' else '').join(statements + questions[-1:])
+
+
 def _context(shown, turn):
     return EditContext(shown_ids=list(activities(shown)), shown_titles={a: s.title for a, s in activities(shown).items()}, prev_assistant=turn.prev_assistant, prev_user=turn.prev_user)
 
@@ -457,7 +469,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     result.plan_state.day.edit_area = None
     result.first_ok = False
     result.addon_offer = None
-    # カードに行程を表示するため、説明は二文と最後の問い一つに収める。
+    # カードに行程を表示するため、説明は最大三文と最後の問い一つに収める。
     if lang == 'en':
         reply = re.sub(r'\.([A-Z])', r'. \1', reply)
     if not changed and not lunch_requested:
@@ -474,13 +486,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     if wants_more and not changed and not options and not guarded:
         context = PlanContext.build(data, result.plan_state, now, weather)
         reply = (f'All available places in this area already fit within {clock(context.start)}–{clock(context.end)}; there are no more to add.' if lang == 'en' else f'この地域で、この時間（{clock(context.start)}〜{clock(context.end)}）に入る場所はもう全部入っています。')
-    sentences = [s.strip() for s in re.split(r'(?<=[。？])|(?<=[.!?])\s+', reply.strip()) if s.strip()]
-    questions = [s for s in sentences if s.endswith(('?', '？'))]
-    statements = [s for s in sentences if not s.endswith(('?', '？'))][:3]
-    if len(statements) > 2:
-        tail = statements.pop()
-        statements[-1] = statements[-1].rstrip('。.') + ('; ' + tail[:1].lower() + tail[1:] if lang == 'en' else '、' + tail)
-    reply = (' ' if lang == 'en' else '').join(statements + questions[-1:])
+    reply = compact_edit_reply(reply, lang)
     previous = [turn.prev_assistant, shown.change_note or '']
     if any(_reply_key(reply) == _reply_key(p) for p in previous if p):
         reply = distinct_edit_reply(reply, next(p for p in previous if p and _reply_key(reply) == _reply_key(p)), lang)
