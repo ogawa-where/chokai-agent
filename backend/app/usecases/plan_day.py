@@ -219,6 +219,7 @@ class PlanTurn:
     # 表示中のプラン＝最新 snapshot の payload（§4.3）。「最初のプラン」と変化の1行の基準はこちら
     plan_payload: PlanPayload | None = None
     prev_assistant: str = ""
+    recent_assistant: list[str] = field(default_factory=list)
     prev_user: str = ""
     edit: EditOutcome | None = None
     user_text: str = ""  # 最新の利用者の発話（evidence の照合先）

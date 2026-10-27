@@ -1336,6 +1336,7 @@ async def stream_chat_turn(
         return m.get('content', '') if isinstance(m, dict) else m.content
     if previous_messages and message_role(previous_messages[-1]) == 'user':
         previous_messages = previous_messages[:-1]
+    turn.recent_assistant = [message_text(m) for m in previous_messages if message_role(m) == 'assistant'][-3:]
     turn.prev_assistant = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'assistant'), '')
     turn.prev_user = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'user'), '')
     shown = turn.plan_payload

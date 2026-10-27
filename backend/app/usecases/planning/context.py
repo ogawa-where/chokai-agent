@@ -12,6 +12,19 @@ from app.schemas.weather import DayForecast, WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning.dates import JST, SunTimes, is_holiday, sun_times
 
+
+def duration_data(data: PlanningData, state: PlanState) -> PlanningData:
+    """短縮版は共有データを変えず、組み立てと独立検査の両方に適用する。"""
+    if not state.day.short_activities:
+        return data
+    from dataclasses import replace
+    acts = dict(data.activities)
+    for aid in state.day.short_activities:
+        a = acts.get(aid)
+        if a and a.dmin and a.dmax and a.dmin < a.dmax:
+            acts[aid] = replace(a, dmax=a.dmin, band=1 if a.dmin <= 60 else 2 if a.dmin <= 180 else 3)
+    return replace(data, activities=acts)
+
 SLOT_NAMES = ("morning", "lunch", "afternoon")
 SLOT_LABELS = {k: t(f"slot.{k}") for k in SLOT_NAMES}  # 日本語（英語は t(f"slot.{k}", lang)）
 DAY_START = 9 * 60
@@ -118,6 +131,7 @@ class PlanContext:
     @classmethod
     def build(cls, data: PlanningData, state: PlanState, now: datetime,
               weather: WeatherContext | None) -> "PlanContext":
+        data = duration_data(data, state)
         c = state.conditions
         day = c.visit_date.value
         assert day is not None

@@ -21,7 +21,7 @@ from app.usecases.planning import render
 from app.usecases.planning.change_notes import join_notes, outcome_notes
 from app.usecases.planning.intake import active
 from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
-from app.usecases.planning.context import DAY_START, SLOT_NAMES, PlanContext
+from app.usecases.planning.context import DAY_START, SLOT_NAMES, PlanContext, duration_data
 from app.usecases.planning.dates import JST, date_choice_question, md_label, weekday_ja
 from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
 from app.usecases.planning.restore import apply_restore, attach_dismissed
@@ -167,6 +167,7 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
     """状態（と操作）からプランを組む。lang は出力の文（規則の文・確認先）の言語だけを選ぶ（判定には使わない）。"""
     data = data or get_planning_data()
+    data = duration_data(data, state)
     now = now.astimezone(JST)
     today = now.date()
     result = ActionResult(state=state.model_copy(deep=True))
