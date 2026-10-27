@@ -212,7 +212,7 @@ async def test_plan_state_turns_the_hint_to_the_plan_places(store_toilet, data):
                            store=store_toilet, plan_state=st, plan_payload=plan(st, NOW, fair(DAY), data=data),
                            plan_turn=PlanTurn(now=NOW, weather=fair(DAY)))
     system = llm.seen_messages[0][0].content
-    assert "## 現在のプラン" in system and "表示中のプランの場所" in system
+    assert "## 表示中のプラン（edit_plan）" in system and "表示中のプランの場所" in system
     places = plan_places(plan(st, NOW, fair(DAY), data=data), data)
     assert all(p in system for p in places)
     # プランの場所ごとにコードが先に検索した（1回の tool_start）

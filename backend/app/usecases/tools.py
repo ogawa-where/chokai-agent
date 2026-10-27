@@ -21,6 +21,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -1022,9 +1023,7 @@ async def plan_day(
     youngest: none=大人のみ preschool=未就学 elementary_low=小1〜3 elementary_high=小4〜6 junior_high_plus=中学生以上。effort: easy=木道1〜2時間 normal=山道3〜5時間 hard=6時間以上の登山。
     tag: mountain=山歩き・登山 wetland_forest=湿原・森・花 water=滝・湧水・海 faith_history=歴史・信仰・祭り food=食・酒・牧場 onsen=温泉 snow=雪あそび drive_cycle=ドライブ・自転車。"""
     ctx = current_context()
-    turn = ctx.plan_turn
-    if turn is None:
-        turn = ctx.plan_turn = PlanTurn()
+    turn = ensure_plan_turn(ctx)
     raw = {
         "date_text": date_text, "start_text": start_text, "end_text": end_text, "party_size": party_size, "youngest": youngest,
         "has_75plus": has_75plus, "has_car": has_car, "pets": pets, "wheelchair": wheelchair,
@@ -1041,15 +1040,33 @@ async def plan_day(
         raw["edit"] = None
     try:
         args = PlanDayArgs.model_validate(raw)
+        started = time.monotonic()
+        text_ops = []
+        if turn.plan_payload is not None and turn.plan_payload.status == 'ok':
+            try:
+                from app.usecases.plan_edit_tool import engine
+                text_ops = engine().ops_from_text(turn.user_text, turn)
+            except ModuleNotFoundError:
+                pass
         payload = await run_plan_day(args, turn, ctx.settings)
+        if payload.edit_result:
+            from app.usecases.plan_edit_tool import record_edit
+            record_edit(payload, text_ops, source='text', started=started)
     except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("plan_day が失敗した")
         ctx.errors.append("plan_day")
         return _encode({"status": "error", "error": PLAN_ERROR_MESSAGE})
     # 表示中のプランへの質問（組み直していない。§5.3）は、今のプランの要約と検索して答える指示を返す
-    text = question_summary(payload) if turn.question else summarize_payload(payload, lang=turn.lang)
+    text = question_summary(payload, lang=turn.lang) if turn.question else summarize_payload(payload, lang=turn.lang)
     turn.summaries.append(text)
     return text
+
+
+def ensure_plan_turn(ctx: ToolContext) -> PlanTurn:
+    """プラン系ツールの共通のターン状態。"""
+    if ctx.plan_turn is None:
+        ctx.plan_turn = PlanTurn()
+    return ctx.plan_turn
 
 
 def _plain(v: Any) -> Any:
@@ -1057,6 +1074,8 @@ def _plain(v: Any) -> Any:
         return v.model_dump()
     if isinstance(v, list):
         return [_plain(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items()}
     return v
 
 

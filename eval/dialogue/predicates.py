@@ -95,6 +95,53 @@ def check(name, expected, record, *, today=None, prev=None):
     slots = p.get('slots', [])
     answer = record.get('answer', '')
     expected = resolve_refs(expected, record.get('prev_plan'), prev if prev is not None else record.get('prev_ref'), today=today, activity_tags=record.get('activity_tags'))
+    if name in ('plan.activities_gt_prev', 'plan.activities_lt_prev'):
+        before = record.get('prev_plan')
+        if before is None:
+            return False
+        old = sum(bool(s.get('activity_id')) for s in before.get('slots', []))
+        new = sum(bool(s.get('activity_id')) for s in slots)
+        return (new > old if name.endswith('gt_prev') else new < old) == expected
+    if name == 'plan.end_gt_prev':
+        # 実際の帰着を比較する。終了条件の上限だけが延びても成功にしない。
+        def end(plan):
+            leg = (plan or {}).get('return_leg') or {}
+            value = leg.get('time')
+            if value is None:
+                value = max((s.get('end', '') for s in (plan or {}).get('slots', [])), default='')
+            if isinstance(value, (int, float)):
+                return value
+            if isinstance(value, str) and re.fullmatch(r'\d{1,2}:\d{2}', value):
+                h, m = map(int, value.split(':'))
+                return h*60+m
+            return None
+        old, new = end(record.get('prev_plan')), end(p)
+        return old is not None and new is not None and (new > old) == expected
+    if name == 'plan.lunch_kept':
+        def spots(plan):
+            return {s['lunch']['spot_id'] for s in (plan or {}).get('slots', [])
+                    if (s.get('lunch') or {}).get('spot_id')}
+        return record.get('prev_plan') is not None and (spots(record['prev_plan']) <= spots(p)) == expected
+    if name == 'plan.lunch_or_explanation':
+        spot = any((s.get('lunch') or {}).get('spot_id') for s in slots)
+        reason = re.search(r'見つか|ありません|選べ|確保|営業|休業|満席|難し|できません|unavailable|couldn.t|cannot|can.t|no .*?(?:lunch|spot|place)|closed', answer, re.I)
+        alternative = re.search(r'持参|弁当|自由.*休憩|別の|代わり|近隣|時間.*変|packed|picnic|bring|alternative|instead|break|nearby', answer, re.I)
+        return bool(spot or reason and alternative) == expected
+    if name == 'answer.differs_prev':
+        return record.get('prev_answer') is not None and (answer.strip() != record['prev_answer'].strip()) == expected
+    if name == 'answer.max_sentences':
+        # 計画52：時刻・小数・略語の点は文末に数えない。末尾の句点省略も一文。
+        text = re.sub(r'(?<=\d)\.(?=\d)', '', answer)
+        text = re.sub(r'\b(?:a\.m\.|p\.m\.)(?=\s+[A-Z])',
+                      lambda m: m.group().replace('.', '') + '.', text)
+        text = re.sub(r'\b(?:a\.m\.|p\.m\.|e\.g\.|i\.e\.|Mr\.|Mrs\.|Ms\.|Dr\.)',
+                      lambda m: m.group().replace('.', ''), text, flags=re.I)
+        sentences = [s for s in re.split(r'[。！？.!?]+', text) if s.strip()]
+        return len(sentences) <= expected
+    if name == 'answer.no_dup_sentence':
+        sentences = [re.sub(r'[、,\s]+', '', x).strip() for x in re.split(r'[。！？!?\n]+|(?<!\d)\.(?=\s|$)', answer)]
+        sentences = [x for x in sentences if x]
+        return (len(sentences) == len(set(sentences))) == expected
     if name == 'plan.status':
         # 一覧なら、どれか（計画33：天気しだいで no_plan が正直な答えになる日）
         return p.get('status', 'none') in expected if isinstance(expected, list) else p.get('status', 'none') == expected

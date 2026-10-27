@@ -92,7 +92,8 @@ class _TurnRecord:
     def meta(self, done: dict) -> dict:
         return {**done, "highlights": done.get("highlights", []),
                 "highlight_count": len(done.get("highlights", [])), "plan": self.snapshot_id is not None, "snapshot_id": self.snapshot_id,
-                "replace_reasons": self.replace_reasons, "tools": self.tools}
+                "replace_reasons": self.replace_reasons, "tools": self.tools,
+                **({"change_note": self.payload.change_note} if self.payload and self.payload.change_note else {})}
 
 
 async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
@@ -121,9 +122,13 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                 try:
                     if name == "plan":
                         writer_log = data.pop('_question_writer_log', None)
+                        edit_log = data.pop('_edit_tool_log', None)
                         payload = PlanPayload.model_validate(data)
+                        payload.__pydantic_private__ = dict(payload.__pydantic_private__ or {})
                         if writer_log:
-                            payload.__pydantic_private__ = {'_question_writer_log': writer_log}
+                            payload.__pydantic_private__['_question_writer_log'] = writer_log
+                        if edit_log:
+                            payload.__pydantic_private__['_edit_tool_log'] = edit_log
                         # 別の日を言われて組み直さなかったターン（新しい相談の勧め）は、表示中のプランと
                         # 同じ payload なので保存しない（snapshot を増やさない。設計書 2026-10-17 §5.3）
                         if conversations.should_record_plan(prep, payload):

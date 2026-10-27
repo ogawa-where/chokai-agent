@@ -347,11 +347,27 @@ def llm_extra_body(settings: Settings) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _bind_plan_first(llm, tools):
+PLAN_TOOL_NAMES = frozenset({'plan_day', 'edit_plan'})
+_EDIT_CUES = re.compile(r'増や|減ら|少なく|多く|もっと|いっぱい|たくさん|遅く|早く|出発|帰り|帰着|お昼|昼食|ランチ|外し|入れ|替え|変え|移し|延ば|縮め|\b(?:more|fewer|less|later|earlier|leave|start|back|lunch|add|remove|drop|swap|replace|move|extend)\b', re.I)
+
+
+def edit_requested(turn):
+    from app.usecases.planning.edit_ops import ops_from_text
+    if not turn.ask_only and not asks_fact_beyond_plan(turn.user_text) and any(o.op in ('fewer', 'more', 'set_start', 'set_end') for o in ops_from_text(turn.user_text, turn)):
+        return True
+    if turn.ask_only or plan_day_module.is_question(turn.user_text) or asks_fact_beyond_plan(turn.user_text) or has_question_clause_after_request(turn.user_text):
+        return False
+    if re.search(r'について|どんな|詳しく|荷物|\b(?:more about|tell me|bags?|luggage)\b', turn.user_text, re.I):
+        return False
+    return bool(plan_day_module.edit_turn_requested(turn) or day_shape_request(turn.user_text) or _EDIT_CUES.search(turn.user_text)
+                or re.search(r'やっぱり.*(?:時|[:：]).*から', turn.user_text))
+
+
+def _bind_plan_first(llm, tools, name="plan_day"):
     """対話試験 2026-10-19（L2-EN-DATE-003）：OpenAI 互換の名前指定、非対応なら従来束縛。"""
     try:
         return llm.bind_tools(
-            tools, tool_choice={"type": "function", "function": {"name": "plan_day"}},
+            tools, tool_choice={"type": "function", "function": {"name": name}},
         )
     except (ValueError, TypeError, NotImplementedError):
         return llm.bind_tools(tools, tool_choice="required")
@@ -367,8 +383,12 @@ def build_graph(
 ):
     """エージェントループを組み立てる（llm を渡せばテストでモックに差し替えられる）。"""
     settings = settings or get_settings()
-    tools = list(tools if tools is not None else TOOLS)
+    supplied_tools = list(tools if tools is not None else TOOLS)
+    tools = [t for t in supplied_tools if t.name != "edit_plan"]
+    from app.usecases.plan_edit_tool import edit_plan
     tools_by_name = {t.name: t for t in tools} if tools is not None else TOOLS_BY_NAME
+    if "plan_day" in tools_by_name or any(t.name == "edit_plan" for t in supplied_tools):
+        tools_by_name["edit_plan"] = edit_plan
     llm = llm if llm is not None else build_llm(settings)
     bound = llm.bind_tools(tools) if tools else llm
     # ターン最初の1回だけツール呼び出しを強制する（05編 §7.1-1）。
@@ -415,7 +435,13 @@ def build_graph(
             # ただし発話がプランと一緒に個別の事実を聞いているときは、検索（search・grep）だけを
             # POST_PLAN_SEARCH_MAX 回まで渡す（21編 §17・§5.3。事実を次のターンに回さない）
             return post_plan if _may_search_after_plan(state, config) else llm
+        turn = (config.get("configurable") or {}).get("plan_turn") if config else None
+        shown = bool(turn and turn.plan_payload and turn.plan_payload.status == 'ok')
+        active_tools = [*tools, edit_plan] if shown and 'edit_plan' in tools_by_name and not any(t.name == 'edit_plan' for t in tools) else tools
         if not state.get("tool_call_count", 0):
+            if (shown and 'edit_plan' in tools_by_name and edit_requested(turn)
+                    and not plan_day_module.normal_plan_readers(turn)):
+                return _bind_plan_first(llm, active_tools, 'edit_plan')
             turn = (config.get("configurable") or {}).get("plan_turn") if config else None
             if (turn is not None and turn.plan_payload is not None
                     and turn.plan_payload.status in ("need_experience", "need_question", "need_date", "need_time")
@@ -424,7 +450,7 @@ def build_graph(
                 return _bind_plan_first(llm, tools)
             if (turn is not None and turn.plan_payload is not None
                     and turn.plan_payload.status in ("ok", "no_plan")
-                    and (plan_day_module.edit_turn_requested(turn) or day_shape_request(turn.user_text) or (
+                    and (plan_day_module.recognized_plan_request(turn) or (
                         turn.plan_payload.question and turn.plan_payload.question.kind == "lunch"
                         and day_shape_request("lunch " + turn.user_text))) and "plan_day" in tools_by_name):
                 return _bind_plan_first(llm, tools)
@@ -432,8 +458,10 @@ def build_graph(
             if (turn is not None and turn.plan_payload is None
                     and "plan_day" in tools_by_name and (wants_plan_first(turn.user_text) or bare_recommendation(turn.user_text))):
                 return _bind_plan_first(llm, tools)
+            if shown:
+                return llm.bind_tools(active_tools, tool_choice="required") if settings.force_first_tool_call else llm.bind_tools(active_tools)
             return forced_first
-        return bound
+        return llm.bind_tools(active_tools) if shown else bound
 
     def _system(conf: dict, state: TurnState, may_search: bool = False) -> str:
         # 21編 §7.1: 今のプランの要約（600字以内）をシステムプロンプトの末尾に足す
@@ -556,7 +584,7 @@ def build_graph(
         )
         error_tool = state.get("error_tool")
         error_streak = state.get("error_streak", 0)
-        planning = state.get("planned", False) or any(c["name"] == "plan_day" for c in last.tool_calls)
+        planning = state.get("planned", False) or any(c["name"] in PLAN_TOOL_NAMES for c in last.tool_calls)
         post_plan_searches = state.get("post_plan_searches", 0)
         text = getattr(ctx.plan_turn, "user_text", "") or ""
         conf = (config.get("configurable") or {}) if config else {}
@@ -575,7 +603,7 @@ def build_graph(
             key = (call["name"], json.dumps(call["args"], sort_keys=True,
                                             ensure_ascii=False, separators=(",", ":")))
             reason = None
-            if call["name"] == "plan_day" and plan_seen:
+            if call["name"] in PLAN_TOOL_NAMES and plan_seen:
                 reason = "同じターンで plan_day は1回だけ"
             elif key in seen_calls:
                 reason = "同じバッチの重複呼び出しは省略しました"
@@ -584,12 +612,12 @@ def build_graph(
                     content=reason, tool_call_id=call["id"], name=call["name"])
                 continue
             seen_calls.add(key)
-            plan_seen = plan_seen or call["name"] == "plan_day"
+            plan_seen = plan_seen or call["name"] in PLAN_TOOL_NAMES
             calls.append((idx, call))
         if out_by_id:
             logger.debug("同じバッチのツール呼び出しを %d 件省略", len(out_by_id))
         # plan_day を同じ生成の検索より先に実行する（plan イベントを先に出す。21編 §7.1）
-        calls.sort(key=lambda ic: ic[1]["name"] != "plan_day")
+        calls.sort(key=lambda ic: ic[1]["name"] not in PLAN_TOOL_NAMES)
         with use_tool_context(ctx):
             for idx, call in calls:
                 if planning and call["name"] in SEARCH_TOOL_NAMES:
@@ -618,7 +646,7 @@ def build_graph(
                     )
                     continue
                 if call["name"] == "scope_note" and (
-                        state.get("planned") or any(c["name"] == "plan_day" for c in last.tool_calls)):
+                        state.get("planned") or any(c["name"] in PLAN_TOOL_NAMES for c in last.tool_calls)):
                     # plan_day のあと（同時も含む）の scope_note は意味が無い。定義から外しても
                     # モデルが名前を出すことがあった（D3 の実測）ので、実行せず閉じる
                     out_by_id[idx] = ToolMessage(content='{"skipped": true}', tool_call_id=call["id"],
@@ -654,8 +682,9 @@ def build_graph(
         out = [out_by_id[i] for i in range(len(last.tool_calls)) if i in out_by_id]
         # プランだけのターンは LLM を呼ばずに終える（説明文はコードが書く）。事実も聞かれたターンは
         # 検索1回とその答えの段落のために LLM へ戻す。plan_day が失敗した（プランが無い）ときも戻す
-        plan_end = bool(planning and ctx.plan_turn is not None and ctx.plan_turn.latest is not None
-                        and not (settings.allow_search_after_plan and fact))
+        plan_end = bool(plan_seen and ctx.plan_turn is not None and ctx.plan_turn.latest is not None
+                        and not getattr(ctx.plan_turn, "question", False)
+                        and not fact)
         if (planning and post_plan_searches > state.get("post_plan_searches", 0)
                 and post_plan_searches >= POST_PLAN_SEARCH_MAX):
             # 検索はこれで最後。ツールの無い生成でツールを呼ぼうとして本文が空になった（実測）ので、
@@ -953,7 +982,7 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
     args = args if isinstance(args, dict) else {}
     queries = args.get("queries")
     pattern = args.get("pattern")
-    if tool == "plan_day":
+    if tool in PLAN_TOOL_NAMES:
         label = "プランを組んでいます"
     elif queries:
         label = "鳥海の情報を探しています: " + " / ".join(str(q) for q in queries)
@@ -976,10 +1005,23 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
 def _chat_plan_text(payload, turn, settings):
     """Add the values acknowledgement to a completed plan's first reply."""
     data = get_planning_data(settings)
+    from app.usecases.planning.edit_ops import distinct_edit_reply
+    if payload.edit_result and payload.edit_result.get('reply'):
+        return distinct_edit_reply(payload.edit_result['reply'], turn.prev_assistant, turn.lang)
+    before = turn.plan_payload
+    if (before and before.status == payload.status == 'ok'
+            and before.date == payload.date
+            and before.plan_state.conditions.party_size.value == payload.plan_state.conditions.party_size.value
+            and before.plan_state.origin == payload.plan_state.origin
+            and not payload.suggest_new_conversation):
+        from app.usecases.planning.edit_ops import compact_edit_reply
+        from app.usecases.planning.edits import describe_change
+        text = payload.change_note or describe_change(before, payload, data, turn.lang)
+        return distinct_edit_reply(compact_edit_reply(text, turn.lang), turn.prev_assistant, turn.lang)
     text = plan_answer_text(payload, turn.user_text, data, turn.lang,
                             first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
     if turn.edit is not None and turn.edit.payload is payload:
-        return text  # 直しのターンは直しの文だけ（価値の受け答え・前提の1行を重ねない）
+        return distinct_edit_reply(text, turn.prev_assistant, turn.lang)  # 直しのターンは直しの文だけ（価値の受け答え・前提の1行を重ねない）
     if payload.status == "ok" and payload.plan_state.intake:
         from app.usecases.planning.intake import values_ack
         before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
@@ -1338,10 +1380,16 @@ async def stream_chat_turn(
     plan_block = None
     if turn.plan_payload is not None:  # 表示中のプランがあるときだけ（§4.3。保存済み payload の要約）
         try:
-            plan_block = await current_plan_block(turn.plan_payload.plan_state, payload=turn.plan_payload,
-                                                  settings=settings, lang=turn.lang)
+            if turn.plan_payload.status == 'ok':
+                from app.usecases.plan_edit_tool import shown_plan_block
+                plan_block = await shown_plan_block(turn, settings)
+            else:
+                plan_block = await current_plan_block(turn.plan_payload.plan_state, payload=turn.plan_payload,
+                                                      now=turn.now, weather=turn.weather, settings=settings, lang=turn.lang)
         except Exception:  # noqa: BLE001 - 要約が作れなくても会話は続ける
             logger.exception("今のプランの要約を作れなかった")
+            plan_block = await current_plan_block(turn.plan_payload.plan_state, payload=turn.plan_payload,
+                                                  now=turn.now, weather=turn.weather, settings=settings, lang=turn.lang)
     hint = await _placeless_hint(turn, messages, settings)
     if hint is not None:
         logger.info("placeless: topic=%s places=%s from_plan=%s", hint.topic, hint.places, hint.from_plan)
@@ -1405,20 +1453,20 @@ async def stream_chat_turn(
                 withheld = streamer.withheld(run_id)
                 streamed_text = "".join(run_text.pop(run_id, []))
                 if not plan_mode and any(
-                        c.get("name") == "plan_day" for c in getattr(out_msg, "tool_calls", None) or []):
+                        c.get("name") in PLAN_TOOL_NAMES for c in getattr(out_msg, "tool_calls", None) or []):
                     # plan_day を呼んだ生成が書いた本文（この直後の on_tool_start で plan_mode になる）
                     text_before_plan = streamed_text + withheld
                 if plan_mode and run_id in held and getattr(out_msg, "tool_calls", None):
                     held.pop(run_id)  # ツールを呼んだ生成の前置き（最終応答ではない）
                 if not plan_mode and run_id in streamed_runs and any(
-                        c.get("name") == "plan_day" for c in getattr(out_msg, "tool_calls", None) or []):
+                        c.get("name") in PLAN_TOOL_NAMES for c in getattr(out_msg, "tool_calls", None) or []):
                     preamble_leaked = True  # 猶予窓より長い前置きを流してから plan_day を呼んだ
 
             elif kind == "on_tool_start":
                 started_at[run_id] = time.monotonic()
                 tool_calls_seen += 1
                 tools_used.append(event["name"])
-                if event["name"] == "plan_day":
+                if event["name"] in PLAN_TOOL_NAMES:
                     plan_mode = True
                 yield _event(
                     "tool_start",
@@ -1432,22 +1480,30 @@ async def stream_chat_turn(
                 elapsed = int((time.monotonic() - started_at.pop(run_id, time.monotonic())) * 1000)
                 output = event["data"].get("output")
                 tool_texts.append(_grounding_text(_tool_output_text(output)))
-                if event["name"] == "plan_day":
+                if event["name"] in PLAN_TOOL_NAMES:
                     payload = turn.latest
                     if payload is None and turn.question:
                         # 表示中のプランへの質問（組み直していない。§5.3）：plan イベントを出さず（保存もされない）、
                         # 以後は普通の検索のターンとして本文を流す（照合・裏取りも普段どおり）
+                        edit_log = (turn.plan_payload.__pydantic_private__ or {}).get('_edit_tool_log')
+                        if edit_log:
+                            yield {'event': 'edit_requested', 'data': edit_log['request']}
+                            yield {'event': 'edit_result', 'data': edit_log['result']}
                         plan_mode = False
                         held.clear()
                         held_order.clear()
-                        yield _event("tool_end", _plan_tool_end(run_id, turn.plan_payload, elapsed))
+                        yield _event("tool_end", _plan_tool_end(run_id, turn.plan_payload, elapsed).model_copy(update={"tool": event["name"]}))
                         continue
                     if payload is not None:
                         # Compose before persistence so premise_shown is in the plan event.
                         prepared_plan_text = _chat_plan_text(payload, turn, settings)
                         # カードは本文より先に（21編 §7.1）
+                        edit_log = (payload.__pydantic_private__ or {}).get('_edit_tool_log')
+                        if edit_log:
+                            yield {'event': 'edit_requested', 'data': edit_log['request']}
+                            yield {'event': 'edit_result', 'data': edit_log['result']}
                         yield {"event": "plan", "data": plan_event_data(payload)}
-                    yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed))
+                    yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed).model_copy(update={"tool": event["name"]}))
                     if payload is not None and plan_text_for is None:
                         # 説明文はコードが payload から組む（LLM を待たない）
                         plan_text = prepared_plan_text
