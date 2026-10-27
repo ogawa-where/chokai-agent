@@ -164,8 +164,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            # 呼び出し側（backend の状態確認は 3 秒）が先に切った。切り替えには影響しない
+            log(f'応答を返す前に接続が切れた path={self.path}')
 
     def dispatch(self):
         self.connection.settimeout(10)

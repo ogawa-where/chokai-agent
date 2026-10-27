@@ -58,7 +58,7 @@ it("モデル確認後に切り替え中の文と無効なボタンを出す", a
   const dialog = await screen.findByRole("dialog"); expect(dialog).toHaveTextContent("全員の会話が止まります");
   mock.mockImplementation(() => Promise.resolve(json(200, { ...model, switching: true, target: "fast" })));
   fireEvent.click(within(dialog).getByRole("button", { name: "変更する" }));
-  expect(await screen.findByRole("status")).toHaveTextContent("切り替え中…約40秒");
+  expect(await screen.findByRole("status")).toHaveTextContent("切り替え中…1〜2分かかります");
   expect(screen.getAllByRole("button", { name: "切り替える" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
   expect(mock).toHaveBeenCalledWith("/admin/model", expect.objectContaining({ method: "POST", body: JSON.stringify({ target: "fast" }) }));
 });
@@ -119,13 +119,15 @@ it("モデルを表より先に置き、自分の表示と役割の絞り込み�
   fireEvent.click(within(group).getByRole("button", { name: "すべて" }));
   expect(screen.getByText("はるか")).toBeInTheDocument();
 });
-it("切り替え中の経過秒を毎秒更新しボタンを無効にする", async () => {
+it("切り替え中の経過秒を毎秒更新し、切り替えのボタンだけを無効にする", async () => {
   vi.useFakeTimers(); mockAdmin({ switching: true });
   await act(async () => { render(<AdminScreen {...props()} />); });
   expect(screen.getByRole("status")).toHaveTextContent("経過 0秒");
   await act(async () => { await vi.advanceTimersByTimeAsync(23000); });
   expect(screen.getByRole("status")).toHaveTextContent("経過 23秒");
-  expect(screen.getAllByRole("button").every(b => (b as HTMLButtonElement).disabled)).toBe(true);
+  expect(screen.getAllByRole("button", { name: "切り替える" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
+  // 役割の絞り込みは切り替え中も使える
+  expect((screen.getByRole("button", { name: "Admin" }) as HTMLButtonElement).disabled).toBe(false);
 });
 it("英語でも概要とモデルの説明を表示する", async () => {
   setCurrentLang("en"); mockAdmin(); render(<AdminScreen {...props()} />);
