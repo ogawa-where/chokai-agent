@@ -552,7 +552,7 @@ def assumptions(ctx_state, today, data, lang: str = "ja") -> list[Assumption]:
         options=[OptionItem(value=x.isoformat(), label=t("date.chip", lang, lab=lab, m=x.month, d=x.day))
                  for lab, x in date_chip_candidates(today, lang)],
     ))
-    out += time_assumptions(c, today, lang)
+    out += time_assumptions(c, today, lang, evening_until=ctx_state.day.evening_until)
     out.append(Assumption(
         key="party_size", label=t("label.party_size", lang), value_label=t("val.people", lang, n=c.party_size.value),
         inferred=c.party_size.status != "confirmed",
@@ -611,7 +611,7 @@ START_OPTIONS = ("9:00", "10:00", "11:00", "13:00", "14:00", "15:00")
 END_OPTIONS = ("12:00", "13:00", "15:00", "16:00")
 
 
-def time_assumptions(c, today, lang: str = "ja") -> list[Assumption]:
+def time_assumptions(c, today, lang: str = "ja", evening_until: int | None = None) -> list[Assumption]:
     """前提の1行の「出発」「終了」（設計書 2026-10-17 §5.2）。
 
     出発の既定は 9:00（推定の印。今日なら「今から」）。終了の既定は 17:00 と日の入りの早い方で、
@@ -625,6 +625,11 @@ def time_assumptions(c, today, lang: str = "ja") -> list[Assumption]:
         start_label = t("time.now", lang) if d is not None and d == today else hm(DAY_START)
     cap = day_end_of(d)
     end = min(cap, c.end_time.value) if c.end_time.value is not None else cap
+    if evening_until is not None:
+        # 計画52：同意して日の終わりを延ばした行程は、延ばした帰りの時刻まで（条件の行が日の入りのままだった）。
+        # 計画の窓（PlanContext.end）と同じく、終了時刻を超えない。
+        extended = evening_until if c.end_time.value is None else min(evening_until, c.end_time.value)
+        end = max(end, extended)
     sunset = d is not None and end == cap and cap < DAY_END_MAX
     end_label = t("val.until_sunset" if sunset else "val.until", lang, t=hm(end))
     return [

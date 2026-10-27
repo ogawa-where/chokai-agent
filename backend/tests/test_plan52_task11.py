@@ -147,8 +147,10 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
         assert added and all(D.activities[a].indoor_outdoor == 'indoor' for a in added)
     if op == 'add':
         added = set(activities(p)) - set(activities(shown))
-        assert all(D.site_of(D.activities[a]).zone == 'coast' for a in added)
-        assert added or ('移動が合いません' in reply or 'travel time' in reply)
+        from app.usecases.planning.edit_ops import near_sea
+        # 海辺の町の区分の場所（あぽん西浜・ねむの丘）も海の近く（計画52 の実機の直し）。
+        assert all(near_sea(D.activities[a], D) for a in added)
+        assert added or any(x in reply for x in ('移動が合いません', 'travel time', '入りません', 'does not fit'))
     if op == 'set_lunch':
         spot = next(s.lunch.spot_id for s in p.slots if s.lunch and s.lunch.spot_id)
         if not (D.lunch_spots[spot].value_tags.get('view') or '海' in str(D.lunch_spots[spot].experience)):

@@ -101,13 +101,22 @@ def describe_change(before, after, data, lang='ja', op=None):
     moved = [a for a in shared_new if period(new[a], lang) != period(old[a], lang) or shared_old.index(a) != shared_new.index(a)]
     added, removed = [a for a in new if a not in old], [a for a in old if a not in new]
     if op == 'time' and removed:
-        gone = (', ' if lang == 'en' else 'と').join(title(old[a], data, lang) for a in removed)
+        names_gone = [title(old[a], data, lang) for a in removed]
+        gone = (', '.join(names_gone[:-1]) + ' and ' + names_gone[-1] if lang == 'en' and len(names_gone) > 1
+                else (', ' if lang == 'en' else 'と').join(names_gone))
+        plural = lang == 'en' and len(names_gone) > 1
         if added:
             names = (', ' if lang == 'en' else 'と').join(title(new[a], data, lang) for a in added)
             start = clock(after.plan_state.conditions.start_time.value or 540)
-            return (f'{gone} does not fit from {start}, so I replaced it with {names}.' if lang == 'en' else f'{gone}は{start}からでは入らないので、{names}にしました。')
+            if (before.plan_state.conditions.start_time.value == after.plan_state.conditions.start_time.value
+                    and after.plan_state.conditions.end_time.value is not None
+                    and before.plan_state.conditions.end_time.value != after.plan_state.conditions.end_time.value):
+                # 帰りの時刻だけを変えたときは「〜までには」（「9:00からでは」と出発の言い方にしない）。
+                end = clock(after.plan_state.conditions.end_time.value)
+                return (f'{gone} {"do" if plural else "does"} not fit before {end}, so I replaced {"them" if plural else "it"} with {names}.' if lang == 'en' else f'{gone}は{end}までには入らないので、{names}にしました。')
+            return (f'{gone} {"do" if plural else "does"} not fit from {start}, so I replaced {"them" if plural else "it"} with {names}.' if lang == 'en' else f'{gone}は{start}からでは入らないので、{names}にしました。')
         if lang == 'en':
-            text = f'{gone} no longer fits, so I dropped it'
+            text = f'{gone} no longer {"fit" if plural else "fits"}, so I dropped {"them" if plural else "it"}'
             return text + (f" — you're back at {after.return_leg.time}." if after.return_leg else '.')
         return f'{gone}は入らなくなったので外し' + (f'、帰着は{after.return_leg.time}です。' if after.return_leg else 'ました。')
     if op == 'remove' and removed:

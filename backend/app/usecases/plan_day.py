@@ -1454,6 +1454,25 @@ def _aversion_request(text: str) -> bool:
     return bool(re.search(r'嫌|いや|苦手|興味[がは]?ない|関心[がは]?ない|避けたい|人が多い|\b(?:dislike|don.t like|not into|crowds)\b', text, re.I))
 
 
+_LUNCH_REQUEST = re.compile(
+    r"(?:昼食|お昼|ランチ|昼ごはん|昼ご飯)[^。？?]*(?:決めて|選んで|考えて|探して)"
+    r"|\b(?:pick|choose|decide on|find)\s+(?:us\s+|for us\s+)?(?:a|the|one|our)?\s*(?:lunch|place to eat|restaurant|place for lunch)"
+    r"|\b(?:pick|choose|decide|find)\b[^.?!]*\b(?:lunch|place to eat|restaurant)\b[^.?!]*\b(?:for us|one)\b"
+    r"|\blunch\b[^.?!]*\b(?:pick|choose|decide)\s+(?:one|for us|it)\b"
+    r"|\blunch spot please\b", re.I)
+
+
+def lunch_request(text: str) -> bool:
+    """お昼の場所を決める依頼（「お昼を決めて」「Pick a lunch place for us」）。依頼の動詞の無い問い
+    （「お昼はどこで食べればいい？」）は問いのまま（L2-JA-Q-003）。"""
+    t = unicodedata.normalize("NFKC", text)
+    if _LUNCH_REQUEST.search(t):
+        return True
+    # 「Where should we eat lunch? Pick one for us.」：お昼の問いのあとの「1つ選んで」も依頼
+    return bool(re.search(r"\blunch\b|\beat\b", t, re.I)
+                and re.search(r"\b(?:pick|choose|decide on)\s+(?:one|a place|a spot)\b", t, re.I))
+
+
 def normal_plan_readers(turn: PlanTurn) -> bool:
     """操作の形では保持できない既存の読み取りは通常の計画経路へ渡す。"""
     text = turn.user_text
@@ -1463,7 +1482,8 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
     if is_question(text):
         # 「自然体験を組み込めないですか」は問いの形の直し。
         from app.usecases.planning.edit_ops import ops_from_text
-        return not (edit_turn_requested(turn) or any(o.op in ('fewer', 'more', 'set_start', 'set_end') for o in ops_from_text(text, turn)))
+        return not (edit_turn_requested(turn) or any(o.op in ('fewer', 'more', 'set_start', 'set_end') or o.op == 'set_lunch' and lunch_request(text)
+                                                     for o in ops_from_text(text, turn)))
     if (find_date_phrases(text, today) or _proposes_date(text, today)
             or safety_mentions(text) or car_mention(text)
             or explicit_interest_mentions(text, turn.lang) or wish_interest_mentions(text, turn.lang)
@@ -1541,7 +1561,11 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     spec = None
     from app.usecases.planning.edit_ops import ops_from_text
     direct_ops = ops_from_text(turn.user_text, turn)
+    # 計画52：表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
+    # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残った）。
     direct_edit = any(o.kind in ('sea', 'other', 'indoor') or o.op == 'set_lunch' and '景色' in turn.user_text
+                      or o.op in ('replace', 'move') and o.target
+                      or o.op == 'set_lunch' and lunch_request(turn.user_text)
                       or o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text) for o in direct_ops)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
     # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま
@@ -2404,9 +2428,9 @@ def _unwrap(note: str, lang: str = "ja") -> str:
 # （プランは変わりませんでした）」）。括弧つき・括弧を外した形・en の形を消す
 _CHANGE_LOG = {
     "ja": re.compile(r"[（(]?(?:この日の地域の候補では、)?プランは変わりませんでした[）)]?[。]?"
-                     r"|[^。\n]*を(?:多め|少なめ|控えめ)にしました[。]?|指定の体験数では組めないため、時間内で最も近い数にしました。?"),
+                     r"|[^。、\n]*を(?:多め|少なめ|控えめ)にしました[。、]?|指定の体験数では組めないため、時間内で最も近い数にしました。?"),
     "en": re.compile(r"\(?[Tt]he plan did not change(?: with this area's candidates for the day)?\)?\.?"
-                     r"|(?:^|(?<=\. ))(?:More|Less) [^.;(]*?(?=[.;(]|$)[.;]?|The requested count does not fit; this plan uses the closest feasible count\.?"),
+                     r"|(?:^|(?<=\. )|(?<=; ))(?:More|Less) [^.;(]*?(?=[.;(]|$)[.;]?|The requested count does not fit; this plan uses the closest feasible count\.?"),
 }
 
 
@@ -2423,6 +2447,17 @@ def strip_change_log(text: str, lang: str = "ja") -> str:
     return re.sub(r"[ 　]{2,}", " ", out).strip()
 
 
+def unchanged_preference_text(p: PlanPayload, data, lang: str = "ja") -> str:
+    """好みだけを覚えて行程が変わらなかったときの短い返事（変更の記録の言い回しを使わず、次の一手を示す）。"""
+    from app.usecases.planning.edits import activities, title
+    first = next(iter(activities(p).values()), None)
+    name = title(first, data, lang) if first is not None else None
+    if lang == "en":
+        return "I noted your preference; the stops stay as they are." + (
+            f' Say "replace {name}" and I will swap it for a fitting place.' if name else "")
+    return "好みとして覚えました。行程はそのままです。" + (f"「{name}を替えて」と言っていただければ、合う場所に入れ替えます。" if name else "")
+
+
 def _edit_turn(p: PlanPayload) -> bool:
     from app.usecases.planning.edits import is_edit_turn
     return is_edit_turn(p)
@@ -2433,7 +2468,9 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
     from app.usecases.answer_display import clean_english_answer
 
     if _edit_turn(p):
-        return clean_english_answer(p.change_note or '') if lang == 'en' else p.change_note or ''
+        # 計画52：直しの文にも変更の記録（「…を多めにしました（プランは変わりませんでした）」）を出さない
+        note = strip_change_log(p.change_note or '', lang)
+        return clean_english_answer(note) if lang == 'en' else note
     hint = tr("answer.unparsed_datetime", lang)
     if hint in p.notes:
         base = p.model_copy(update={"notes": [n for n in p.notes if n != hint]})
