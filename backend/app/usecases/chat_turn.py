@@ -353,7 +353,7 @@ def llm_extra_body(settings: Settings) -> dict:
 
 
 from app.usecases.small_talk import small_talk_kind, small_talk_instruction
-from app.usecases.conversation_memory import (repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack)
+from app.usecases.conversation_memory import (drop_repeated_confirmation, repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack)
 from app.usecases.conversation_memory import (distinct_plan_reply, strip_history_markers,
     activity_hint_known, novel_caveats, dedupe_confirmation)
 
@@ -459,7 +459,7 @@ def build_graph(
         shown = bool(turn and turn.plan_payload and turn.plan_payload.status == 'ok')
         active_tools = [*tools, edit_plan] if shown and 'edit_plan' in tools_by_name and not any(t.name == 'edit_plan' for t in tools) else tools
         from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
-        from app.usecases.pending_reply import pending_plan_allowed, plan_intent
+        from app.usecases.pending_reply import pending_plan_allowed, plan_intent, new_plan_request
         # 計画54（L3-EN-NAT-003）：プランが無いとき・質問待ち（need_*）のときは、プランの相談・問いへの答え・
         # 条件の変更のときだけ plan_day を渡す。ほかは検索・scope_note で答え、待っている問いのカードは残す
         pending = bool(turn and turn.plan_payload and turn.plan_payload.status.startswith('need_'))
@@ -476,10 +476,15 @@ def build_graph(
                 return llm.bind_tools(ordinary)
         if turn and is_plan_reflection(turn.user_text):
             return llm
+        if (turn and shown and new_plan_request(turn.user_text) and not state.get("tool_call_count", 0)
+                and "plan_day" in tools_by_name):
+            return _bind_plan_first(llm, tools)  # 表示中のプランがあっても、新しいプランの相談は plan_day へ
         if pending and not state.get("tool_call_count", 0) and "plan_day" in tools_by_name:
             return _bind_plan_first(llm, tools)  # 問いへの答え・条件の変更（plan_day が読む）
-        if turn and turn.plan_payload and not pending and (is_plan_question(turn.user_text) or (plan_day_module.is_question(turn.user_text)
-                and not plan_day_module.recognized_plan_request(turn))):
+        from app.usecases.pending_reply import info_request, new_plan_request
+        if turn and turn.plan_payload and not pending and not new_plan_request(turn.user_text) and (
+                is_plan_question(turn.user_text) or info_request(turn.user_text)
+                or (plan_day_module.is_question(turn.user_text) and not plan_day_module.recognized_plan_request(turn))):
             # 表示中のプランへの問いは検索だけを渡す。最初の1回は検索を強制する（計画54：強制が無いと
             # 検索せずに「確認できませんでした」と答えた）
             if not state.get("tool_call_count", 0) and search_tools and settings.force_first_tool_call:
@@ -1403,6 +1408,9 @@ async def stream_chat_turn(
     shown = turn.plan_payload
     lang = answer_language(turn.user_text)
     talk = small_talk_kind(turn.user_text, lang)
+    if not talk:
+        from app.usecases.planning.edit_parse import is_plan_reflection
+        talk = 'feeling' if is_plan_reflection(turn.user_text) else None  # 感想（ツール無しの生成が空になることがあった）
     # Preserve meaningful yes/no choices and consent to an edit/evening offer.
     short = plan_day_module._short_reply(turn.user_text)
     choice = bool(shown and shown.question
@@ -1820,6 +1828,7 @@ async def stream_chat_turn(
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_english_answer(current), lang)))
+    cleaned = drop_repeated_confirmation(cleaned, [message_text(m) for m in previous_messages if message_role(m) == 'assistant'])
     if exclude_from is not None and cleaned != current:
         exclude_from = min(exclude_from, len(cleaned))
     if cleaned != current:
