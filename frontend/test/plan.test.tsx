@@ -299,7 +299,7 @@ describe("PlanPanel（パソコン）", () => {
     expect(within(panel).getByRole("heading", { level: 2 })).toHaveTextContent(
       "10月18日（日）",
     );
-    expect(within(panel).getByText("遊佐（吹浦・丸池様）")).toBeInTheDocument();
+    expect(within(panel).getByText("エリア：遊佐（吹浦・丸池様）")).toBeInTheDocument();
     // 設計書 2026-10-20 計画11：条件と詳細は行程から移す。
     expect(screen.queryByTestId("plan-assumptions")).toBeNull();
     expect(screen.getByTestId("plan-weather")).toHaveTextContent("晴れの予報・降水確率10%");

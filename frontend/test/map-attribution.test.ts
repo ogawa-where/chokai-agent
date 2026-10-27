@@ -132,3 +132,16 @@ it("ignores programmatic move and zoom events on a fake map", () => {
   dispose();
   expect(handlers.size).toBe(0);
 });
+
+it("keeps the travel estimate below live credits in the attribution popover", async () => {
+  const { text, button } = setup();
+  const note = text.querySelector('[data-testid="map-travel-note"]')!;
+  expect(note).toHaveTextContent(/道路の距離|road distance/);
+  expect(text.lastElementChild).toBe(note);
+  map.attributionControl.addAttribution("Fallback credits");
+  await Promise.resolve();
+  expect(text.querySelectorAll('[data-testid="map-travel-note"]')).toHaveLength(1);
+  expect(text.lastElementChild).toHaveTextContent(/道路の距離|road distance/);
+  fireEvent.click(button);
+  expect(text).not.toBeVisible();
+});

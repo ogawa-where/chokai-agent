@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Map } from "leaflet";
 let attributionId = 0;
 
@@ -17,6 +18,11 @@ export function installMapAttribution(map: Map, label: () => string) {
     span.className = "plan-map-attribution-text";
     span.append(...text.childNodes);
     text.append(span);
+    const note = document.createElement("small");
+    note.className = "plan-map-travel-estimate";
+    note.dataset.testid = "map-travel-note";
+    note.textContent = t("map.travel_estimate");
+    text.append(note);
   };
   wrapText();
   const observer = new MutationObserver(wrapText);

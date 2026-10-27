@@ -1093,3 +1093,7 @@ body { font-variant-numeric: tabular-nums; }
 .model-trigger { min-width: 0; max-width: 100%; }
 .model-trigger > span { overflow: hidden; text-overflow: ellipsis; }
 .model-trigger > svg { flex-shrink: 0; }
+
+.plan-map .leaflet-control-attribution .plan-map-travel-estimate { display: block; margin-top: 4px; font-size: 11px; line-height: 1.4; }
+.plan-theme-compact [data-testid="plan-theme"] { display: flex; align-items: baseline; gap: 8px; margin-bottom: 0; }
+.plan-theme-compact [data-testid="plan-theme"] p { margin: 0; }

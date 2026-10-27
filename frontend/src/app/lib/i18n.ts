@@ -417,6 +417,10 @@ const DICT = {
   "trace.summary": { ja: "どう調べたか", en: "How I looked into it" },
 
   // --- プランの共通部品 ---
+  "plan.dated_title": { ja: "{date}のプラン", en: "Plan for {date}" },
+  "plan.area_label": { ja: "エリア：{area}", en: "Area: {area}" },
+  "map.travel_estimate": { ja: "移動時間は道路の距離からの目安です。", en: "Travel times are estimates based on road distance." },
+  "plan.day_safety": { ja: "通行止め・季節閉鎖・クマの出没は当日に確認してください。", en: "Check road closures, seasonal closures and bear sightings on the day." },
   "plan.title": { ja: "プラン", en: "Plan" },
   "paren": { ja: "（{x}）", en: " ({x})" },
   "sep": { ja: "・", en: "·" },

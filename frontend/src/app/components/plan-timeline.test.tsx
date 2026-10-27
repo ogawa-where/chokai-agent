@@ -152,3 +152,33 @@ it("区間を地図に渡し、ピンでカードを開いて動きを付けず�
   expect(screen.queryByRole("button", { name: "詳しく見る" })).toBeNull();
   Element.prototype.scrollIntoView = previous;
 });
+
+it.each(["ja", "en"] as const)("keeps notices after the return row and before saving (%s)", (lang) => {
+  setCurrentLang(lang);
+  const plan = structuredClone(fixture) as unknown as PlanPayload;
+  plan.date = "2026-10-27";
+  plan.weekday_ja = "火";
+  plan.return_leg = { time: "16:40", label: "Origin", travel_minutes: 25, travel_estimated: true };
+  plan.day_checks = [];
+  render(<PlanPanel controls={{ plan, busy: false, error: null, onAction: vi.fn() }} onClose={vi.fn()} onSave={vi.fn()} snapshotId={42} />);
+  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(lang === "ja" ? "10月27日（火）のプラン" : "Plan for Tue, Oct 27");
+  expect(screen.getByText(lang === "ja" ? `エリア：${plan.area!.name}` : `Area: ${plan.area!.name}`)).toBeInTheDocument();
+  const notices = screen.getByTestId("plan-notices-line");
+  const timeline = screen.getByTestId("plan-timeline");
+  expect(timeline.compareDocumentPosition(notices) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const save = screen.getByRole("button", { name: lang === "ja" ? "このプランを登録" : "Save this plan" });
+  expect(notices.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(notices);
+  expect(screen.getByTestId("plan-day-checks")).toHaveTextContent(lang === "ja" ? "通行止め・季節閉鎖・クマ" : "road closures, seasonal closures and bear sightings");
+});
+
+it.each(["ja", "en"] as const)("adds a generic check only when no road or bear notice exists (%s)", async (lang) => {
+  setCurrentLang(lang);
+  const { sheetDayChecks } = await import("../lib/plan");
+  const plan = structuredClone(fixture) as unknown as PlanPayload;
+  plan.day_checks = [];
+  expect(sheetDayChecks(plan)).toHaveLength(1);
+  expect(plan.day_checks).toHaveLength(0);
+  plan.day_checks = [{ rule_id: "specific", level: "caution", what: lang === "ja" ? "季節閉鎖" : "Road closure", do: "Check today" }];
+  expect(sheetDayChecks(plan)).toEqual(plan.day_checks);
+});

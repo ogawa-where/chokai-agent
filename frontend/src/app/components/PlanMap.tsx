@@ -224,6 +224,8 @@ export default function PlanMap({
     if (!map) return;
     containerRef.current?.querySelector(".plan-map-attribution-toggle")
       ?.setAttribute("aria-label", t("map.show_attribution"));
+    const estimate = containerRef.current?.querySelector(".plan-map-travel-estimate");
+    if (estimate) estimate.textContent = t("map.travel_estimate");
     const controller = new AbortController();
     let remove: (() => void) | undefined;
     const fallback = () => {

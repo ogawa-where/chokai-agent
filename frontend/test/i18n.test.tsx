@@ -278,7 +278,7 @@ describe("en で各画面の固定の文が英語", () => {
     );
     await screen.findByTestId("plan-map");
     expect(screen.queryByText("Assumptions (tap to change)")).toBeNull();
-    expect(screen.getByText("Sun, Oct 18")).toBeInTheDocument();
+    expect(screen.getByText("Plan for Sun, Oct 18")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Morning" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Afternoon" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Save this plan/ })).toBeInTheDocument();

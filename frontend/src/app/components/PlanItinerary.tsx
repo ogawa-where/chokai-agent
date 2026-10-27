@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { useLang } from "../lib/i18n";
 import {
   dateLabel,
+  sheetDayChecks,
   freeDuration,
   type Slot,
   groupSlots,
@@ -94,36 +95,18 @@ export function PlanItinerary({
   // 赤にするのは当日の注意の中止だけ。入れなかった体験は中止の規則で外れるのが普通なので、
   // そちらを含めるとほぼ毎回赤くなり、印にならない（実機の確認 2026-10-20）。
   const stop = plan.day_checks.some((n) => n.level === "stop");
-  const count = plan.day_checks.length + plan.excluded.length;
+  const dayChecks = sheetDayChecks(plan);
+  const count = dayChecks.length + plan.excluded.length;
+  const shortTheme = !!plan.theme && plan.theme.text.length <= (lang === "ja" ? 12 : 20);
   if (plan.status === "no_plan") return <NoPlanDetails plan={plan} />;
   return (
     <>
       <div className="flex flex-col gap-2">
-        <PlanTheme theme={plan.theme} />
+        {shortTheme && <div className="plan-theme-compact"><PlanTheme theme={plan.theme} /></div>}
         {showHeading && (
           <h3 className="itinerary-title font-bold font-sans">
             {dateLabel(plan) ?? t("plan.title")} {plan.area?.name}
           </h3>
-        )}
-        <p className="text-muted-foreground text-sm" data-testid="plan-weather">
-          {t(plan.mode === "rain" ? "plan.forecast_rain" : "plan.forecast_fair")}
-          {plan.weather.available &&
-            plan.weather.pop != null &&
-            `${lang === "ja" ? "・" : " · "}${t("plan.weather_pop", { pop: plan.weather.pop })}`}
-          {!plan.weather.available && ` · ${t("plan.weather_none")}`}
-        </p>
-        {count > 0 && (
-          <button
-            type="button"
-            className={`min-h-[44px] text-left text-sm rounded-[16px] p-2 ${stop ? "notice notice-stop" : "text-body bg-surface-soft"}`}
-            data-testid="plan-notices-line"
-            data-level={stop ? "stop" : undefined}
-            onClick={() => setNoticesOpen(true)}
-          >
-            {lang === "ja"
-              ? `当日の注意 ${plan.day_checks.length} 件・入れなかった体験 ${plan.excluded.length} 件`
-              : `Day notices: ${plan.day_checks.length} · Excluded activities: ${plan.excluded.length}`}
-          </button>
         )}
       </div>
       <section
@@ -131,6 +114,13 @@ export function PlanItinerary({
         data-testid="plan-slots"
         className="itinerary-timeline flex flex-col"
       >
+        <p className="text-muted-foreground text-sm" data-testid="plan-weather">
+          {t(plan.mode === "rain" ? "plan.forecast_rain" : "plan.forecast_fair")}
+          {plan.weather.available &&
+            plan.weather.pop != null &&
+            `${lang === "ja" ? "・" : " · "}${t("plan.weather_pop", { pop: plan.weather.pop })}`}
+          {!plan.weather.available && ` · ${t("plan.weather_none")}`}
+        </p>
         <div data-testid="plan-timeline">
           {plan.departure && (
             <div
@@ -342,7 +332,21 @@ export function PlanItinerary({
           </div>
         )}
       </section>
+      {!shortTheme && <PlanTheme theme={plan.theme} />}
       <PlanNotes notes={plan.notes} />
+      {count > 0 && (
+        <button
+          type="button"
+          className={`min-h-[44px] text-left text-sm rounded-[16px] p-2 ${stop ? "notice notice-stop" : "text-body bg-surface-soft"}`}
+          data-testid="plan-notices-line"
+          data-level={stop ? "stop" : undefined}
+          onClick={() => setNoticesOpen(true)}
+        >
+          {lang === "ja"
+            ? `当日の注意 ${dayChecks.length} 件・入れなかった体験 ${plan.excluded.length} 件`
+            : `Day notices: ${dayChecks.length} · Excluded activities: ${plan.excluded.length}`}
+        </button>
+      )}
 
       {slot && (
         <ActivitySheet
