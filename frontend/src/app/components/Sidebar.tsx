@@ -38,10 +38,10 @@ export function Sidebar({
       setFailed(c.status === "rejected" || s.status === "rejected");
       setLoaded(true);
     });
-    const timer = window.setTimeout(() => {
+    const timers = [4000, 12000, 30000].map((delay) => window.setTimeout(() => {
       void listConversations().then((rows) => { if (!cancelled) setConversations(rows); }).catch(() => {});
-    }, 4000);
-    return () => { cancelled = true; window.clearTimeout(timer); };
+    }, delay));
+    return () => { cancelled = true; timers.forEach((timer) => window.clearTimeout(timer)); };
   }, [refreshKey, revision, listConversations, listSaved]);
   useEffect(() => {
     const current = conversations.find((item) => item.id === currentId);
@@ -70,10 +70,9 @@ export function Sidebar({
         onDelete={async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE"); changed(); }}>
         {item.slots_summary.join(" → ")}
       </SidebarItem>)}
-      <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.past")}</h2>
-      {loaded && !failed && conversations.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.past_empty")}</p>}
       {[true, false].map((pinned) => <div key={String(pinned)}>
-      {pinned && conversations.some((item) => item.pinned) && <h3 className="px-3 pt-3 text-sm font-bold">{t("side.pin")}</h3>}
+      {(!pinned || conversations.some((item) => item.pinned)) && <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t(pinned ? "side.pinned" : "side.past")}</h2>}
+      {!pinned && loaded && !failed && conversations.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.past_empty")}</p>}
       {conversations.filter((item) => !!item.pinned === pinned).map((item) => <SidebarItem key={item.id}
         testId="sidebar-conv-row" title={item.title} busy={busy} active={item.id === currentId} pinned={item.pinned}
         onOpen={() => onOpenConversation(item.id)}

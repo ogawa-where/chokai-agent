@@ -60,14 +60,14 @@ export function SidebarItem({ title, busy, active, pinned, saved, testId, childr
       } if (e.key === "Tab") setMenu(null); }}>
       {onPin && <button role="menuitem" className="block min-h-11 w-full px-3 text-left" onClick={() => { setMenu(null); void run(onPin); }}>{t(pinned ? "side.unpin" : "side.pin")}</button>}
       <button role="menuitem" className="block min-h-11 w-full px-3 text-left" onClick={() => { setMenu(null); setDraft(title); cancelled.current = false; setEditing(true); }}>{t("side.rename")}</button>
-      <button role="menuitem" className="block min-h-11 w-full px-3 text-left text-red-700" onClick={() => { setMenu(null); setConfirm(true); }}>{t("side.delete")}</button>
+      <button role="menuitem" className="block min-h-11 w-full px-3 text-left text-delete-text" onClick={() => { setMenu(null); setConfirm(true); }}>{t("side.delete")}</button>
     </div>, document.body)}
-    {confirm && createPortal(<dialog ref={dialog} aria-labelledby={dialogId} onCancel={() => setConfirm(false)} onClose={() => { setConfirm(false); trigger.current?.focus(); }} className="max-w-[calc(100vw-32px)] rounded-xl bg-card p-6 text-foreground backdrop:bg-black/30">
+    {confirm && createPortal(<dialog ref={dialog} aria-labelledby={dialogId} onCancel={() => setConfirm(false)} onClose={() => { setConfirm(false); trigger.current?.focus(); }} className="m-auto w-[min(400px,calc(100vw-32px))] rounded-xl bg-card p-6 text-foreground backdrop:bg-black/30">
       <h2 id={dialogId} className="font-bold">{t(saved ? "side.delete_saved" : "side.delete_conv")}</h2>
       {!saved && <p className="my-4">{t("side.delete_note")}</p>}
       {error && <p role="alert">{t("side.load_failed")}</p>}
       <div className="mt-4 flex justify-end gap-3"><button autoFocus disabled={pending} className="min-h-11 px-3" onClick={() => setConfirm(false)}>{t("side.cancel")}</button>
-      <button disabled={pending} className="min-h-11 px-3 text-red-700" onClick={() => void run(onDelete)}>{t("side.delete")}</button></div>
+      <button disabled={pending} className="min-h-11 px-3 text-delete-text" onClick={() => void run(onDelete)}>{t("side.delete")}</button></div>
     </dialog>, document.body)}
   </div>;
 }

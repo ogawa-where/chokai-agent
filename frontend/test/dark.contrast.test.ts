@@ -61,6 +61,7 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("暗い配色 %s",
   });
 
   const pairs: [string, string][] = [
+    ["--delete-text", "--card"],
     ["--primary-active", "--surface-cream-strong"],
     ["--primary", "--background"],
     ["--primary", "--card"],
