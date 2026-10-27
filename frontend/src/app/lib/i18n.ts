@@ -26,6 +26,17 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "voice.input": { ja: "音声で入力", en: "Voice input" },
+  "voice.stop": { ja: "録音を止める", en: "Stop recording" },
+  "voice.listening": { ja: "話してください…", en: "Listening…" },
+  "voice.requesting": { ja: "マイクの許可を確認しています…", en: "Requesting microphone access…" },
+  "voice.transcribing": { ja: "文字にしています…", en: "Transcribing…" },
+  "voice.permission": { ja: "マイクの使用を許可してください", en: "Please allow microphone access." },
+  "voice.no_device": { ja: "マイクが見つかりません", en: "No microphone found." },
+  "voice.no_speech": { ja: "声が聞こえませんでした。もう一度お試しください", en: "No speech was detected. Please try again." },
+  "voice.too_many": { ja: "音声入力の回数が多すぎます。少し待ってからお試しください", en: "Too many voice input requests. Please wait and try again." },
+  "voice.unavailable": { ja: "音声入力は今使えません", en: "Voice input is currently unavailable." },
+  "voice.failed": { ja: "うまく聞き取れませんでした。もう一度お試しください", en: "Couldn’t transcribe your speech. Please try again." },
   "login.password": { ja: "パスワード", en: "Password" },
   "admin.summary": { ja: "登録者 {n}人・管理者 {m}人", en: "{n} users · {m} administrators" },
   "admin.elapsed": { ja: "経過 {n}秒", en: "Elapsed {n}s" },
