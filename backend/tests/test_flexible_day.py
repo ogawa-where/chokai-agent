@@ -360,3 +360,31 @@ def test_lunch_wish_prefers_a_plan_with_a_lunch_spot_over_a_packed_lunch():
     st = vc._act(st, A(kind="set_condition", key="lunch_near", value="SITE-0008"), day)
     after = plan(st, vc.now_for(day), None, data=vc.D)
     assert any(s.kind == "lunch" and s.lunch.spot_id for s in after.slots)
+
+
+def test_render_numbers_all_stays_after_time_ordering():
+    from app.usecases.planning.render import build_slots
+    from app.usecases.routes import stops_from_payload
+    ctx = context()
+    res = assemble(ctx, {}, [], verify_plan)
+    act = next(it for it in res.plan.items if it.act)
+    # Selection order differs from time order: pinned afternoon first, evening
+    # edit next, then morning and an experience lunch inserted between them.
+    sp = spot(act.act.first_site)
+    res.plan.items = [
+        replace(act, begin=840, end=900, start=2, pinned=True),
+        replace(act, begin=1080, end=1140, start=2),
+        replace(act, begin=600, end=660, start=0),
+        Item(start=1, span=1, begin=720, end=780, kind="lunch", spot=sp),
+    ]
+    slots = build_slots(res, ctx)
+    assert [(s.start, s.no) for s in slots] == [("10:00", 1), ("12:00", 2), ("14:00", 3), ("18:00", 4)]
+    payload = PlanPayload(status="ok", slots=slots, plan_state=state(DAY, has_car=True))
+    assert [n for n, *_ in stops_from_payload(payload)] == [1, 2, 3, 4]
+    # Old saved snapshots used the final number for lunch.
+    raw = payload.model_dump()
+    raw["slots"][1]["no"] = 4
+    raw["slots"][2]["no"] = 2
+    raw["slots"][3]["no"] = 3
+    restored = PlanPayload.model_validate(raw)
+    assert [s.no for s in restored.slots] == [1, 2, 3, 4]

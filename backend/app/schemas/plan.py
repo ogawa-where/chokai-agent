@@ -484,6 +484,19 @@ class AddonOffer(BaseModel):
     spare_minutes: int
 
 
+def number_stays(slots: list[Slot]) -> list[Slot]:
+    """Assign one visit sequence after scheduling, including located lunch stays."""
+    slots = sorted(slots, key=lambda s: (tuple(map(int, s.start.split(":"))), s.order_in_slot))
+    no = 0
+    for slot in slots:
+        if slot.kind in ("activity", "lunch"):
+            no += 1
+            slot.no = no
+        else:
+            slot.no = 0
+    return slots
+
+
 class PlanPayload(BaseModel):
     # 直前の表示が ok でないところに組んだ最初の ok。画面は条件を開く。
     first_ok: bool = False
@@ -522,6 +535,12 @@ class PlanPayload(BaseModel):
     snapshot_id: int | None = Field(
         default=None, description="このプランを書いた snapshot の id（保存後にサーバが立てる。登録で使う：§5.1 C）"
     )
+    @model_validator(mode="after")
+    def visit_numbers(self) -> "PlanPayload":
+        # Also repairs snapshots created before lunch shared the visit sequence.
+        self.slots = number_stays(self.slots)
+        return self
+
     # 表示中のプランと別の日を言われた（組み直していない）。画面に「新しい相談を始める」を出す（§5.3）
     suggest_new_conversation: bool = False
 

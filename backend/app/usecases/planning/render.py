@@ -13,6 +13,7 @@ from datetime import date as Date, timedelta
 from app.crud.activity_store import PREF_KEY, Activity, Rule
 from app.crud.jma_client import warnings_for
 from app.schemas.plan import (
+    number_stays,
     Alternative,
     Area,
     Assumption,
@@ -329,10 +330,9 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
     plan = res.plan
     bounds = ctx.bounds
     slots: list[Slot] = []
-    no = 0
     variety_used = False
     used_secondary: set[str] = set()  # 同行者・体力・交通の副句はプランで1回だけ
-    for it in sorted(plan.items, key=lambda x: (x.begin, x.start, x.order)):
+    for it in sorted(plan.items, key=lambda x: (x.begin if x.begin is not None else bounds[x.start], x.start, x.order)):
         name = SLOT_NAMES[it.start]
         # 1枠に2件のときは、それぞれの時刻（1件目＝枠の開始〜所要、2件目＝その後〜枠の終わり）
         start = hm(it.begin if it.begin is not None else bounds[it.start])
@@ -361,7 +361,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                     options=[LunchOption(position=p, label=t("lunch.position."+p, lang),
                              spot_name=s.name[lang] if s else None, selected=p == pos) for p, s in it.lunch_options.items()] if len({s.id if s else None for s in it.lunch_options.values()}) >= 2 else [])
             slots.append(Slot(
-                slot=name, no=sum(x.act is not None for x in plan.items)+1 if spot else 0, span=1, start=start, end=end, order_in_slot=it.order,
+                slot=name, no=0, span=1, start=start, end=end, order_in_slot=it.order,
                 kind=("lunch" if spot else "lunch_placeholder") if lunch else "free",
                 title=spot.name[lang] if spot else t("slot.lunch_title" if lunch else "slot.free_title", lang),
                 lunch=info, travel_minutes=it.travel, travel_estimated=it.travel_est,
@@ -371,7 +371,6 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
             ))
             continue
         a = it.act
-        no += 1
         site = ctx.data.site_of(a)
         reason = reason_for(it, ctx, plan.mode, allow_variety=not variety_used, lang=lang, used=used_secondary)
         variety_used = variety_used or reason.code == "variety"
@@ -380,7 +379,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
         verdict = "check" if any(n.level in ("stop", "caution") for n in notices) or any(
             h.rule.id in ("PLAN-TAXI", "PLAN-ACCESS-DAYS") for h in it.access) else "ok"
         slots.append(Slot(
-            slot=name, no=no, span=it.span, start=start, end=end, kind="activity", activity_id=a.id,
+            slot=name, no=0, span=it.span, start=start, end=end, kind="activity", activity_id=a.id,
             after_sunset=parse_hm(end) > ctx.base_end,
             order_in_slot=it.order, travel_minutes=it.travel, travel_estimated=it.travel_est,
             title=a.name(lang), duration_label=duration_label(a, lang),
@@ -391,7 +390,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
             access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.display_name(lang)),
             maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=_source_links(a), tozan=_tozan(a, ctx, lang),
         ))
-    return slots
+    return number_stays(slots)
 
 
 def theme(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> Theme | None:

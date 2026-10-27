@@ -34,36 +34,38 @@ DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5
 
 # 計画33のタイムライン・移動・昼食を含む日本語payloadのsha256先頭16字（体験価値タグ v2・v3（move）で slots.value_tags だけ更新。行程は不変＝下の TASK2・LEGACY は同じ）。
 # 計画37：(OCT18, "none", "fair") は一日を使う組に変わった（丸池様・サケ・遊楽里・レンタサイクル 〜15:50 → 一ノ滝二ノ滝・丸池様・遊楽里・レンタサイクル 〜16:40）。3つの表の同じ鍵を更新
+# Stop numbering includes lunch. Notice applies_to references follow the same
+# renumbering; all other payload fields were compared with the previous renderer.
 GOLDEN_PLAN = {
     (OCT18, "start_time", "fair"): "05b49ee1d44d5da9",
     (OCT18, "start_time", "rain"): "f0ea04732f6c7baf",
-    (Date(2027, 5, 15), "effort", "fair"): "81ee4d322401c1b9",
-    (Date(2027, 5, 15), "effort", "rain"): "5df1ddeb5de0e6c9",
-    (Date(2027, 7, 24), "effort+car", "fair"): "81cc7a8175a61577",
-    (Date(2027, 7, 24), "effort+car", "rain"): "e406d0cc232a4dbc",
-    (OCT18, "none", "fair"): "085860c437cf759b",
-    (OCT18, "none", "rain"): "36a414baed44a5fa",
+    (Date(2027, 5, 15), "effort", "fair"): "1d2a85f61e880287",
+    (Date(2027, 5, 15), "effort", "rain"): "faf3da8ad62ca6b5",
+    (Date(2027, 7, 24), "effort+car", "fair"): "723735c020f73dd6",
+    (Date(2027, 7, 24), "effort+car", "rain"): "a979d7f438742f26",
+    (OCT18, "none", "fair"): "81d3acf228c91c96",
+    (OCT18, "none", "rain"): "6b5f39f7a0914b26",
 }
 # Compatibility projection with value lines/tags/theme reset.
 GOLDEN_PLAN_TASK2 = {
     (Date(2026, 10, 18), 'start_time', 'fair'): '702f7b32eb9abf2e',
     (Date(2026, 10, 18), 'start_time', 'rain'): 'a4e40e9d0773001b',
-    (Date(2027, 5, 15), 'effort', 'fair'): 'cc586d7623ea65df',
-    (Date(2027, 5, 15), 'effort', 'rain'): '10152058e3b812b3',
-    (Date(2027, 7, 24), 'effort+car', 'fair'): 'c58512fed1ce0d4d',
-    (Date(2027, 7, 24), 'effort+car', 'rain'): 'e46899b37f0cb95d',
-    (Date(2026, 10, 18), 'none', 'fair'): '2c10e9212a78ac9b',
-    (Date(2026, 10, 18), 'none', 'rain'): '7b58facb95b746f0',
+    (Date(2027, 5, 15), 'effort', 'fair'): '76556e322c490915',
+    (Date(2027, 5, 15), 'effort', 'rain'): 'f92eb9ce4b60ad52',
+    (Date(2027, 7, 24), 'effort+car', 'fair'): '76eb4ccd94c0d7e6',
+    (Date(2027, 7, 24), 'effort+car', 'rain'): '8ee3409e6d6f7c65',
+    (Date(2026, 10, 18), 'none', 'fair'): '15634abdbdd5acfe',
+    (Date(2026, 10, 18), 'none', 'rain'): '5e2dd20601a956d9',
 }
 GOLDEN_PLAN_LEGACY = {
     (OCT18, "start_time", "fair"): "9b86e3f04b865b3e",
     (OCT18, "start_time", "rain"): "7e17f0251f5fb7ca",
-    (Date(2027, 5, 15), "effort", "fair"): "e4e48d1198aa96e9",
-    (Date(2027, 5, 15), "effort", "rain"): "fe9921501fb1111b",
-    (Date(2027, 7, 24), "effort+car", "fair"): "1a32901d89c5dd3b",
-    (Date(2027, 7, 24), "effort+car", "rain"): "6c13fda4dafcbb55",
-    (OCT18, "none", "fair"): "17beef7136346821",
-    (OCT18, "none", "rain"): "0c03708ddb4ab3c4",
+    (Date(2027, 5, 15), "effort", "fair"): "6784d91f7b9ff6ad",
+    (Date(2027, 5, 15), "effort", "rain"): "010ce937e4e17099",
+    (Date(2027, 7, 24), "effort+car", "fair"): "ee4c592b82a73a70",
+    (Date(2027, 7, 24), "effort+car", "rain"): "6e4098737df44e52",
+    (OCT18, "none", "fair"): "8f7d25e9263890fc",
+    (OCT18, "none", "rain"): "41ba894e4655deb3",
 }
 _COND = {"start_time": DAY5_STATE, "effort": dict(effort="normal"), "effort+car": dict(effort="hard", has_car=True),
          "none": {}}

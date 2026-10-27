@@ -264,6 +264,7 @@ export function PlanItinerary({
                                         })
                                       : s.title}
                                   </p>
+                                  {s.kind === "lunch" && <span className="text-sm text-muted-foreground">{t("plan.lunch_tag")}</span>}
                                   <LunchDetails
                                     slot={s}
                                     busy={busy || readOnly}

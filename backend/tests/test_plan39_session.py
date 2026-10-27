@@ -35,6 +35,9 @@ async def test_session():
     typed = await request('延ばして')
     assert typed.slots == accepted.payload.slots
     for p in (typed, accepted.payload):
+        stays = [s for s in p.slots if s.kind in ("activity", "lunch")]
+        assert [s.start for s in stays] == sorted(s.start for s in stays)
+        assert [s.no for s in stays] == list(range(1, len(stays) + 1))
         assert activities(p)['ACT-1001'].after_sunset
         outdoors = [s for a, s in activities(p).items() if {D.activities[a].primary_tag, D.activities[a].secondary_tag} & set(NATURE)]
         assert outdoors and all(s.end <= '16:44' for s in outdoors)

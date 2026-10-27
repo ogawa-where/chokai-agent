@@ -97,7 +97,7 @@ vi.mock("../lib/useRouteSearch", () => ({
   clearAutomaticRouteCache: vi.fn(),
   useRouteSearch: () => ({ enabled: false, legs: [] }),
 }));
-import { PlanPanel } from "./PlanPanel";
+import { PlanPanel, PlanSummaryCard } from "./PlanPanel";
 it("区間を地図に渡し、ピンでカードを開いて動きを付けずにスクロールし、空白で解除する", async () => {
   setCurrentLang("ja");
   const plan = structuredClone(fixture) as unknown as PlanPayload;
@@ -181,4 +181,22 @@ it.each(["ja", "en"] as const)("adds a generic check only when no road or bear n
   expect(plan.day_checks).toHaveLength(0);
   plan.day_checks = [{ rule_id: "specific", level: "caution", what: lang === "ja" ? "季節閉鎖" : "Road closure", do: "Check today" }];
   expect(sheetDayChecks(plan)).toEqual(plan.day_checks);
+});
+
+it("uses the shared visit sequence for lunch, afternoon focus and evening cards", () => {
+  setCurrentLang("ja");
+  const plan = structuredClone(fixture) as unknown as PlanPayload;
+  const activity = plan.slots.find(s => s.kind === "activity")!;
+  plan.slots = [
+    { ...activity, no: 4, start: "18:00", title: "Evening" },
+    { ...activity, no: 3, start: "14:00", title: "Focus", pinned: true },
+    { ...activity, no: 1, start: "10:00", title: "Morning" },
+    { ...activity, no: 2, start: "12:00", kind: "lunch", title: "Lunch place", lunch: null },
+  ];
+  const { container } = render(<PlanItinerary plan={plan} onAction={vi.fn()} readOnly />);
+  expect([...container.querySelectorAll(".timeline-dot")].map(el => el.textContent)).toEqual(["1", "2", "3", "4"]);
+  expect(screen.getByText("Lunch place")).toBeInTheDocument();
+  expect(screen.getByText("お昼")).toBeInTheDocument();
+  const summary = render(<PlanSummaryCard plan={plan} onOpen={vi.fn()} />);
+  expect([...summary.container.querySelectorAll("li")].map(el => el.textContent?.split(" — ")[0])).toEqual(["Morning", "Focus", "Evening"]);
 });
