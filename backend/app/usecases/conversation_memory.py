@@ -140,3 +140,35 @@ def drop_repeated_confirmation(text, history, *, last=2):
     kept = [p for p in parts if not (_CONFIRM.search(p) and len(p) < 140 and not _SAFETY.search(p) and not re.search(r'\d', p))]
     out = ''.join(kept).strip()
     return out if out else text
+
+
+_CITATION = re.compile(r'出典|Sources?:|\.md\s*>|確認先')
+_ALREADY_SAID = {'ja': '先ほどお伝えしたとおりで、そこは変えられませんでした。',
+                 'en': "As I mentioned, that part couldn't be changed."}
+
+
+def drop_consecutive_repeats(text, previous, *, keep_safety=True):
+    """計画54：直前の返事と一字一句同じ文（8字以上）を今の返事から落とす。
+
+    モデルが前の返事の口癖（「…はもうプランに入っています」）を真似る・コードの返事が同じ一文を毎回添えるのを止める。
+    出典の行・安全に関わる文は残す。全部落ちたら空文字（呼び出し側が決める）。"""
+    if not text or not previous:
+        return text
+    keys = {reply_key(s) for s in _sentences(previous) if len(reply_key(s)) >= 8}
+    if not keys:
+        return text
+    out = []
+    for line in re.split(r'(\n)', text):
+        if line == '\n':
+            out.append(line)
+            continue
+        parts = re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)', line)
+        kept = [p for p in parts if not (len(reply_key(p)) >= 8 and reply_key(p) in keys and not _CITATION.search(p)
+                                         and not (keep_safety and _SAFETY.search(p)))]
+        out.append(''.join(kept).strip() if len(kept) != len(parts) else line)
+    result = re.sub(r'\n{3,}', '\n\n', ''.join(out)).strip()
+    return result
+
+
+def already_said(lang='ja'):
+    return _ALREADY_SAID['en' if lang == 'en' else 'ja']

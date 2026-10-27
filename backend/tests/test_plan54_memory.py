@@ -150,3 +150,17 @@ def test_plan_intent_and_routing_words():
     assert info_request('九十九島のことも教えて')
     assert new_plan_request('Could we plan a day trip on Monday from 9 am, two adults with a car, leaving Kisakata Station?')
     assert not new_plan_request('Is the plan too long?')
+
+
+def test_drop_consecutive_repeats():
+    from app.usecases.conversation_memory import drop_consecutive_repeats
+    prev = 'トイレは入口にあります。\n\nMaruike-sama Pond and Ushiwatari River Walk is already in your plan (from 12:50).'
+    now = 'It is a short walk.\n\nMaruike-sama Pond and Ushiwatari River Walk is already in your plan (from 12:50).'
+    assert drop_consecutive_repeats(now, prev) == 'It is a short walk.'
+    assert drop_consecutive_repeats('（出典: 04_主要景勝地.md > 元滝）', '（出典: 04_主要景勝地.md > 元滝）') == '（出典: 04_主要景勝地.md > 元滝）'
+    bear = 'クマ鈴を持ってください。'
+    assert drop_consecutive_repeats(bear, bear) == bear
+    assert drop_consecutive_repeats('丸池様を外しました。お昼は道の駅のままです。', '九十九島を外しました。お昼は道の駅のままです。') == '丸池様を外しました。'
+    same = '今のプランでは昼食の長さが固定です。午後の立ち寄りを減らす案があります。'
+    assert drop_consecutive_repeats(same, '午後の立ち寄りを減らす案があります。今のプランでは昼食の長さが固定です。') == ''
+    assert drop_consecutive_repeats('短い。', '短い。') == '短い。'
