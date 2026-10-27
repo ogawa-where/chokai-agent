@@ -20,6 +20,8 @@ import anyio
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
+from app.usecases.conversation_titles import retitle
 
 from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
@@ -173,11 +175,15 @@ class _ChatResponse(StreamingResponse):
         self.lease = lease
 
     async def __call__(self, scope, receive, send):
+        background = self.background
+        self.background = None
         try:
             async with aclosing(self.body_iterator):
                 await super().__call__(scope, receive, send)
         finally:
             self.lease.release()
+        if background is not None:
+            await background()
 
 
 @router.post("/chat")
@@ -204,6 +210,7 @@ async def chat(payload: ChatRequest,
         response = _ChatResponse(
             _sse_stream(repos, prep, settings, ask_only=payload.ask_only, user_text=payload.message), lease=lease,
             media_type="text/event-stream",
+            background=BackgroundTask(retitle, repos, user, prep.conversation.id, settings),
             headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},
         )
         response_ready = True

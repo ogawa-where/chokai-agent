@@ -48,6 +48,9 @@ class ConversationRow:
     started_at: datetime
     last_at: datetime
     title: str
+    pinned: bool = False
+    title_source: str = "temporary"
+    deleted_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,7 @@ class ConversationItemRow:
     started_at: datetime
     last_at: datetime
     has_plan: bool
+    pinned: bool = False
 
 
 @dataclass(frozen=True)
@@ -135,6 +139,10 @@ class Repos(Protocol):
     async def list_conversations(self, user_id: int) -> list[ConversationRow]: ...
     async def list_conversation_items(self, user_id: int, limit: int = 50) -> list[ConversationItemRow]: ...
     async def set_conversation_title(self, conversation_id: int, title: str) -> None: ...
+    async def update_conversation(self, conversation_id: int, **values) -> None: ...
+
+    async def rename_saved(self, saved_id: int, title: str) -> None: ...
+
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None: ...
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
