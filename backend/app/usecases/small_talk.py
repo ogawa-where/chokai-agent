@@ -62,3 +62,31 @@ def small_talk_instruction(lang):
             '「了解です」「はい」「ありがとうございます」だけの返事や、相づちのおうむ返しにしない。'
             '公園の新しい事実（数値・時刻・料金・施設の情報）は書かない。プランの直しや質問待ちの問いに入らない。'
             '「何かあれば」「お気軽に」のような申し出・締めは使わない（別れのあいさつのときの「良い旅を」などは可）。質問で終えない。')
+
+
+def grounded_ack(text, user_text, history, data):
+    """Keep reactions only: no new numbers/names or assertions of availability/safety."""
+    from app.usecases.conversation_memory import _sentences
+    context = unicodedata.normalize('NFKC', ' '.join([user_text, *history[-2:]])).casefold()
+    names = set()
+    for collection in (data.activities, data.sites):
+        for item in collection.values():
+            for lang in ('ja', 'en'):
+                name = item.name(lang) if callable(item.name) else item.display_name(lang)
+                if name:
+                    names.add(unicodedata.normalize('NFKC', name).casefold())
+    names.update(unicodedata.normalize('NFKC', n).casefold() for n in data.areas.values() if n)
+    names.update(unicodedata.normalize('NFKC', f['name']).casefold() for f in data.facilities if isinstance(f.get('name'), str))
+    names.update(unicodedata.normalize('NFKC', n).casefold() for origin in data.origins for n in (origin.label, origin.name_en, *origin.aliases) if n)
+    assertion = re.compile(r'飲めます|入れます|営業|開いて|安全|危険|大丈夫|できます|can drink|is open|safe|dangerous|allowed', re.I)
+    kept = []
+    for sentence in _sentences(text):
+        normalized = unicodedata.normalize('NFKC', sentence).casefold()
+        if assertion.search(normalized):
+            continue
+        if any(n not in context for n in re.findall(r'\d+(?:[.:]\d+)*', normalized)):
+            continue
+        if any(name in normalized and name not in context for name in names):
+            continue
+        kept.append(sentence)
+    return (' ' if re.search(r'[a-z]', text, re.I) else '').join(kept).strip()

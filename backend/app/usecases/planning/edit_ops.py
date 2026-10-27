@@ -152,6 +152,18 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
     text = unicodedata.normalize('NFKC', user_text).casefold()
     if turn.ask_only or is_plan_question(text) or is_plan_reflection(text):
         return []
+    # Read independent requests separately, including those following a special pattern.
+    clauses = [c.strip() for c in re.split(r'[。．!?！？;；、,]|(?<=\.)(?=\s)|\b(?:but|and)\b', text) if c.strip()]
+    from app.usecases.planning.edit_parse import explicit_operation
+    if len(clauses) > 1 and (sum(explicit_operation(c) for c in clauses) >= 2
+                             or re.search(r'[。．!?！？;；]|(?<=\.)(?=\s)', text)):
+        combined = []
+        for clause in clauses:
+            for op in ops_from_text(clause, turn):
+                if op not in combined:
+                    combined.append(op)
+        if combined:
+            return combined
     # 昼食の長さを帰着延長へ、休憩を体験追加へ写さない。
     if re.search(r'お昼|昼食|ごはん|食後|\b(?:lunch|meal|eating)\b', text):
         if re.search(r'長く|ゆっくり|急ぎたくない|\b(?:longer|not rush|don.t want to rush)\b', text):

@@ -348,3 +348,31 @@ def test_already_timely_edit_keeps_slots_without_replanning(monkeypatch, lang):
     assert '16:00' in again.edit_result['reply']
     assert '16:00' in _chat_plan_text(again, t2, Settings())
     assert not again.question
+
+@pytest.mark.parametrize('text', ['でも写真を撮りに出かけちゃう。午後の温泉は外して', "But I'll always go out for a photo. Remove the last stop.", '何分かかる？午後の温泉は外して', 'Should we leave? Remove the last stop.'])
+def test_reflection_or_question_does_not_mask_edit(text):
+    from app.usecases.planning.edit_parse import is_plan_reflection, is_plan_question
+    assert not is_plan_reflection(text)
+    assert not is_plan_question(text)
+    assert any(o.op == 'remove' for o in ops_from_text(text, turn(text=text)))
+
+@pytest.mark.parametrize('text', ['別の季節も楽しそう', 'つい散歩しちゃう', "It'd be fun to explore", "I'll always enjoy the view"])
+def test_general_reflections(text):
+    from app.usecases.planning.edit_parse import is_plan_reflection
+    assert is_plan_reflection(text)
+
+@pytest.mark.parametrize('text,required', [('午前と午後を入れ替えて、帰りは16時までにして', {'move', 'set_end'}), ('昼食を早めて、温泉を外して', {'set_lunch', 'remove'})])
+def test_compound_ops_and_return_deadline(text, required):
+    t = turn(text=text)
+    ops = ops_from_text(text, t)
+    assert required <= {o.op for o in ops}
+    p = run_plan_edit(ops, t, user_text=text)
+    if 'set_end' in required:
+        assert p.return_leg and p.return_leg.time <= '16:00'
+        assert p.plan_state.conditions.end_time.value <= 960
+
+@pytest.mark.parametrize('text', ['日帰り温泉の料金は？', 'プランにある滝は何という名前？', 'Can you explain the plan?', 'Tell me about the plan'])
+def test_pending_information_questions_are_not_plan_requests(text):
+    from app.usecases.pending_reply import pending_plan_allowed
+    from app.schemas.plan import PlanPayload, PlanState
+    assert not pending_plan_allowed(PlanPayload(status='need_date', plan_state=PlanState()), text)

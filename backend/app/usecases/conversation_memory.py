@@ -53,7 +53,7 @@ def dedupe_confirmation(text):
     indices = [i for i, p in enumerate(parts) if re.search(r'一次情報.*(?:確認|参照)|(?:check|confirm|consult|verify).*?(?:official|primary)', p, re.I)]
     for i in indices[:-1]:
         # Only remove standalone prompts; retain factual/safety conditions.
-        if len(parts[i]) < 100 and not re.search(r'\d|必須|禁止|閉鎖|警戒|危険|注意|安全|クマ|熊|雪|火山|単独|一人|日没|航路|must not|closed|risk|danger|bear|snow|volcan|alone|sunset|ferry|warning|caution', parts[i], re.I):
+        if len(parts[i]) < 100 and not _SAFETY.search(parts[i]) and '【注意】' not in text and not re.search(r'\d|必須|禁止|閉鎖|警戒|危険|注意|安全|クマ|熊|雪|火山|単独|一人|日没|航路|must not|closed|risk|danger|bear|snow|volcan|alone|sunset|ferry|warning|caution', parts[i], re.I):
             parts[i] = ''
     return ''.join(parts) if len(indices) > 1 else text
 
@@ -125,8 +125,8 @@ def minimal_ack(history, lang='ja'):
 
 
 _CONFIRM = re.compile(r'一次情報.*(?:確認|参照)|最新(?:の)?(?:情報|状況).*(?:確認|ご覧)|(?:check|confirm|verify).{0,60}(?:latest|current|official|primary|before (?:you go|visiting|planning))', re.I)
-_VOLATILE = re.compile(r'\d+\s*円|料金|運賃|営業時間|開館|運行|運航|開通|予約|締切|\b(?:yen|fees?|prices?|fares?|opening hours|open from|operat\w*|reservations?|booking)\b', re.I)
-_SAFETY = re.compile(r'クマ|熊|雪|火山|警戒|噴火|単独|日没|危険|注意|安全|bear|snow|volcan|alert|alone|sunset|danger|caution|safety', re.I)
+_VOLATILE = re.compile(r'\d+\s*円|料金|入浴料|運賃|電話|\d+[-‐−]\d+|営業|開館|運行|運航|開通|予約|締切|休業|休館|定休|期間|連絡先|\b(?:yen|fees?|prices?|fares?|phone|telephone|deadline|schedule|season|opening hours|open from|operat\w*|reservations?|booking)\b', re.I)
+_SAFETY = re.compile(r'【注意】|ないでください|を控えて|避けて|近づかない|禁止|立入|中止|増水|雷|落石|do not|don.t|avoid|stay away|never|must|prohibited|closed|クマ|熊|雪|火山|警戒|噴火|単独|日没|危険|注意|安全|bear|snow|volcan|alert|alone|sunset|danger|caution|safety', re.I)
 
 
 def drop_repeated_confirmation(text, history, *, last=2):
@@ -134,7 +134,7 @@ def drop_repeated_confirmation(text, history, *, last=2):
 
     直近の返事にすでに確認の促しがあり、今の返事が変わりうる値（料金・営業・運行・予約）を書いていなければ、
     確認の促しだけの短い文を落とす。安全に関わる文・数値を含む文は残す。"""
-    if not text or not any(_CONFIRM.search(h or '') for h in history[-last:]) or _VOLATILE.search(text):
+    if not text or '【注意】' in text or not any(_CONFIRM.search(h or '') for h in history[-last:]) or _VOLATILE.search(text):
         return text
     parts = re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|(?<=\n)', text)
     kept = [p for p in parts if not (_CONFIRM.search(p) and len(p) < 140 and not _SAFETY.search(p) and not re.search(r'\d', p))]
@@ -152,7 +152,7 @@ def drop_consecutive_repeats(text, previous, *, keep_safety=True):
 
     モデルが前の返事の口癖（「…はもうプランに入っています」）を真似る・コードの返事が同じ一文を毎回添えるのを止める。
     出典の行・安全に関わる文は残す。全部落ちたら空文字（呼び出し側が決める）。"""
-    if not text or not previous:
+    if not text or not previous or '【注意】' in text:
         return text
     keys = {reply_key(s) for s in _sentences(previous) if len(reply_key(s)) >= 8}
     if not keys:
@@ -164,6 +164,7 @@ def drop_consecutive_repeats(text, previous, *, keep_safety=True):
             continue
         parts = re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)', line)
         kept = [p for p in parts if not (len(reply_key(p)) >= 8 and reply_key(p) in keys and not _CITATION.search(p)
+                                         and not (_VOLATILE.search(text) and (_CONFIRM.search(p) or re.search(r'年度|year|season', p, re.I)))
                                          and not (keep_safety and _SAFETY.search(p)))]
         out.append(''.join(kept).strip() if len(kept) != len(parts) else line)
     result = re.sub(r'\n{3,}', '\n\n', ''.join(out)).strip()
