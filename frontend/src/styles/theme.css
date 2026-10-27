@@ -63,6 +63,7 @@
   --accent-foreground: #2E2C29;
 
   /* --- Semantic --- */
+  --delete-text: #B91C1C; /* 削除の文字: card 上で AA */
   --destructive: #A4482A; /* error */
   --destructive-foreground: #FFFFFF;
   --success: #3E7656;
@@ -152,6 +153,7 @@
   --accent-foreground: #ECE8E1;
 
   /* --- Semantic --- */
+  --delete-text: #F08A84; /* 削除の文字: dark card 上で AA */
   --destructive: #F08A84;
   --destructive-foreground: #22211F;
 
@@ -227,6 +229,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-teal: var(--accent-teal);
   --color-accent-amber: var(--accent-amber);
+  --color-delete-text: var(--delete-text);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
