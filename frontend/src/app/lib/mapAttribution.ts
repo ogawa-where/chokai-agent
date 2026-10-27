@@ -11,6 +11,7 @@ export function installMapAttribution(map: Map, label: () => string) {
   text.before(wrapper);
   wrapper.append(text);
   text.classList.remove("leaflet-control");
+  text.classList.add("plan-map-attribution-card");
   text.id = `plan-map-attribution-${++attributionId}`;
   const wrapText = () => {
     if (text.firstElementChild?.classList.contains("plan-map-attribution-text")) return;
@@ -42,7 +43,7 @@ export function installMapAttribution(map: Map, label: () => string) {
     button.setAttribute("aria-expanded", String(expanded));
   };
   const collapse = () => {
-    if (!automatic || wrapper.contains(document.activeElement)) return;
+    if (!expanded) return;
     automatic = false;
     clearTimeout(timer);
     expanded = false;
@@ -60,7 +61,9 @@ export function installMapAttribution(map: Map, label: () => string) {
   for (const name of ["click", "dblclick", "pointerdown", "mousedown", "touchstart", "keydown", "wheel"]) {
     wrapper.addEventListener(name, stop);
   }
-  const timer = setTimeout(collapse, 5000);
+  const timer = setTimeout(() => {
+    if (automatic && !wrapper.contains(document.activeElement)) collapse();
+  }, 5000);
   // zoomstart also fires for fitBounds/flyTo. Listen to user input instead.
   const mapEvents = ["dragstart", "click"];
   const inputEvents = ["pointerdown", "wheel", "click", "keydown"];
@@ -72,8 +75,12 @@ export function installMapAttribution(map: Map, label: () => string) {
     if (event.target instanceof Node && wrapper.contains(event.target)) return;
     collapse();
   }
+  document.addEventListener("pointerdown", onInput, true);
+  document.addEventListener("click", onInput, true);
   update();
   return () => {
+    document.removeEventListener("pointerdown", onInput, true);
+    document.removeEventListener("click", onInput, true);
     observer.disconnect();
     clearTimeout(timer);
     for (const name of inputEvents) container.removeEventListener(name, onInput, true);

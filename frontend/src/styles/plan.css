@@ -788,50 +788,60 @@ body { font-variant-numeric: tabular-nums; }
   margin-bottom: 10px;
 }
 .forest-sheet h2 { font-size: 20px; font-weight: 700; }
-/* Size each line's background to its text, including narrow maps. */
+/* Keep live credits and the travel note inside one card above the toggle. */
 .plan-map .plan-map-attribution {
   --attribution-bg: rgba(255, 255, 255, .75);
+  --attribution-card-bg: rgba(255, 255, 255, .92);
   --attribution-text: #52605a;
+  position: relative;
+  z-index: 1000;
   display: flex;
+  flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
-  width: fit-content;
-  max-width: calc(100% - 20px);
+  gap: 8px;
+  width: max-content;
+  max-width: min(280px, calc(100% - 24px));
   margin: 0 10px 10px 0;
   background: transparent;
 }
 @media (prefers-color-scheme: dark) {
   .plan-map .plan-map-attribution {
     --attribution-bg: rgba(0, 0, 0, .45);
+    --attribution-card-bg: rgba(28, 28, 26, .92);
     --attribution-text: #eee;
   }
 }
 .dark .plan-map .plan-map-attribution {
   --attribution-bg: rgba(0, 0, 0, .45);
+  --attribution-card-bg: rgba(28, 28, 26, .92);
   --attribution-text: #eee;
+}
+.light .plan-map .plan-map-attribution {
+  --attribution-bg: rgba(255, 255, 255, .75);
+  --attribution-card-bg: rgba(255, 255, 255, .92);
+  --attribution-text: #52605a;
 }
 .plan-map.leaflet-container .plan-map-attribution .leaflet-control-attribution {
   float: none;
   clear: none;
-  width: fit-content;
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
   margin: 0;
-  padding: 0;
-  background: transparent;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--attribution-card-bg);
   color: var(--attribution-text);
-  font-size: 10px;
-  line-height: 1.8;
-  text-align: right;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 .plan-map.leaflet-container .plan-map-attribution .leaflet-control-attribution[hidden] { display: none; }
 .plan-map.leaflet-container .plan-map-attribution .leaflet-control-attribution a { color: inherit; }
 .plan-map .plan-map-attribution-text {
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--attribution-bg);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  display: block;
 }
 .plan-map .plan-map-attribution-toggle {
   position: relative;
@@ -1097,6 +1107,6 @@ body { font-variant-numeric: tabular-nums; }
 .model-trigger > span { overflow: hidden; text-overflow: ellipsis; }
 .model-trigger > svg { flex-shrink: 0; }
 
-.plan-map .leaflet-control-attribution .plan-map-travel-estimate { display: block; margin-top: 4px; font-size: 11px; line-height: 1.4; }
+.plan-map .leaflet-control-attribution .plan-map-travel-estimate { display: block; margin-top: 4px; font-size: 11px; line-height: 1.4; opacity: .75; }
 .plan-theme-compact [data-testid="plan-theme"] { display: flex; align-items: baseline; gap: 8px; margin-bottom: 0; }
 .plan-theme-compact [data-testid="plan-theme"] p { margin: 0; }
