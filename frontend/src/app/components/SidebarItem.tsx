@@ -30,7 +30,7 @@ export function SidebarItem({ title, busy, active, pinned, saved, testId, childr
     if (!menu) return;
     popup.current?.querySelector<HTMLButtonElement>("button")?.focus();
     const close = (event: PointerEvent) => { if (!popup.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) setMenu(null); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setMenu(null); trigger.current?.focus(); } };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setMenu(null); trigger.current?.focus(); } };
     document.addEventListener("pointerdown", close); document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
   }, [menu]);
@@ -42,7 +42,7 @@ export function SidebarItem({ title, busy, active, pinned, saved, testId, childr
   };
   return <div className={`group relative flex min-w-0 items-center rounded-lg hover:bg-surface-soft ${active ? "sidebar-current font-bold" : ""}`}>
     {editing ? <input ref={input} aria-label={t("side.rename")} value={draft} maxLength={40} className="my-3 min-w-0 w-full rounded-lg border p-2" onChange={(e) => setDraft(e.target.value)} onBlur={save}
-      onKeyDown={(e) => { if (e.key === "Escape") { cancelled.current = true; setEditing(false); trigger.current?.focus(); } if (e.key === "Enter") input.current?.blur(); }} /> :
+      onKeyDown={(e) => { if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return; if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelled.current = true; setEditing(false); trigger.current?.focus(); } if (e.key === "Enter") input.current?.blur(); }} /> :
       <button type="button" data-testid={testId} disabled={busy || pending} aria-current={active ? "true" : undefined} onClick={onOpen} className="min-w-0 flex-1 px-3 py-3 text-left text-base disabled:opacity-50">
         <span className="block truncate">{title}</span><span className="block truncate text-sm text-muted-foreground">{children}</span>
       </button>}
@@ -54,7 +54,7 @@ export function SidebarItem({ title, busy, active, pinned, saved, testId, childr
       }}><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="mx-auto"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     {error && <span role="alert" className="text-sm">{t("side.load_failed")}</span>}
     {menu && createPortal(<div ref={popup} role="menu" aria-label={t("side.item_menu", { name: title })} className="fixed z-[100] w-48 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-lg border border-border bg-card p-1" style={menu}
-      onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
+      onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMenu(null); trigger.current?.focus(); } if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
         e.preventDefault(); const items = Array.from(popup.current!.querySelectorAll("button")); const index = items.indexOf(document.activeElement as HTMLButtonElement);
         items[e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
       } if (e.key === "Tab") setMenu(null); }}>

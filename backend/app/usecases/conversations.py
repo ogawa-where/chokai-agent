@@ -244,7 +244,7 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         conv = await get_own_conversation(repos, user, conversation_id)
         # 「新しい相談」で先に作った会話も、最初の利用者の発話を題にする。
         if conv.title_source != "manual" and not any(row.role == "user" for row in await repos.list_messages(conv.id)):
-            await repos.set_conversation_title(conv.id, text[:TITLE_MAX_CHARS])
+            await repos.update_conversation(conv.id, title=text[:TITLE_MAX_CHARS], expected_source=("temporary",))
             conv = await get_own_conversation(repos, user, conv.id)
     previous_payload = await _snapshot_payload(repos, conv.id)
     question_message = await persist_pending_question(repos, conv.id, previous_payload, user.lang) if previous_payload else None
@@ -844,6 +844,10 @@ async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -
     msg = await repos.find_message_by_client_turn_id(user.id, client_turn_id)
     if msg is None:
         return False, client_turn_id in _cancelled_turns.get(user.id, {})
+    conv = await repos.get_conversation(msg.conversation_id)
+    if conv is None or conv.deleted_at is not None:
+        _complete_cancellation(user.id, client_turn_id)
+        return False, False
     deleted = await repos.delete_unanswered_user_message(msg.conversation_id, msg.id)
     _complete_cancellation(user.id, client_turn_id)
     return deleted, False
