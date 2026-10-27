@@ -436,6 +436,7 @@ function MapBlock({
       >
         <PlanMap
           selectedLeg={selectedLeg}
+          showRoute={!!plan.plan_state.origin}
           onClear={onClear}
           destination={
             plan.plan_state.destination ??
@@ -560,7 +561,7 @@ export function PlanPanel({
     snapshotId ?? plan.snapshot_id,
     onAuthError,
     plan.plan_state.conditions.has_car.value !== false,
-    plan.plan_state.origin,
+    plan.plan_state.origin ?? null,
   );
   return (
     <aside
@@ -655,7 +656,7 @@ export function PlanOverlay({
     snapshotId ?? plan.snapshot_id,
     onAuthError,
     plan.plan_state.conditions.has_car.value !== false,
-    plan.plan_state.origin,
+    plan.plan_state.origin ?? null,
   );
   const backRef = useRef<HTMLButtonElement>(null);
 

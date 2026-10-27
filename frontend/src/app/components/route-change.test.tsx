@@ -61,11 +61,11 @@ beforeEach(() => {
   vi.mocked(postRoute).mockResolvedValue({ legs: [], origin, error: null });
   vi.mocked(getCurrentPosition).mockResolvedValue(null);
 });
-function show(readOnly = false, destination?: Origin) {
+function show(readOnly = false, destination?: Origin, missing = false) {
   const onAction = vi.fn();
   const plan = {
     ...fixture,
-    plan_state: { ...fixture.plan_state, origin, destination },
+    plan_state: { ...fixture.plan_state, origin: missing ? null : origin, destination },
   } as PlanPayload;
   const view = render(
     <PlanPanel
@@ -226,4 +226,38 @@ it("英語の候補は英語名を表示する", async () => {
     await screen.findByRole("button", { name: /Haraigawa Trailhead/ }),
   ).toBeInTheDocument();
   expect(screen.queryByText("祓川登山口")).toBeNull();
+});
+
+it.each(["ja", "en"] as const)("%s: missing start prompts for a required selection without fetching routes", async (lang) => {
+  setCurrentLang(lang);
+  const { onAction } = show(false, undefined, true);
+  expect(screen.queryByRole("button", { name: lang === "ja" ? "ルートを変更" : "Change route" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "出発地を選んでください" : "Choose where you start" }));
+  expect(screen.getByRole("searchbox")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: lang === "ja" ? "現在地" : "Current location" })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: /Haraigawa Trailhead|祓川登山口/ }));
+  expect(onAction).toHaveBeenCalledWith({ kind: "set_condition", key: "origin", value: "trail" });
+  expect(postRoute).not.toHaveBeenCalled();
+});
+it("travel modes share the summary row and support arrow keys", async () => {
+  setCurrentLang("ja");
+  show();
+  const car = screen.getByRole("radio", { name: "車" });
+  const walk = screen.getByRole("radio", { name: "徒歩" });
+  expect(car.closest(".route-summary")).toHaveTextContent("道の駅おおうち発着");
+  expect(car).toHaveAttribute("aria-checked", "true");
+  car.focus();
+  fireEvent.keyDown(car, { key: "ArrowRight" });
+  expect(walk).toHaveFocus();
+  expect(walk).toHaveAttribute("aria-checked", "true");
+  expect(car).toHaveAttribute("tabindex", "-1");
+  fireEvent.keyDown(walk, { key: "Home" });
+  expect(car).toHaveFocus();
+  expect(car).toHaveAttribute("aria-checked", "true");
+  await waitFor(() => expect(postRoute).toHaveBeenCalled());
+});
+it("different terminals name the start and destination", () => {
+  setCurrentLang("ja");
+  show(false, { ...origin, lat: 39.2, ref: "trail", label: "祓川登山口" });
+  expect(screen.getByText("道の駅おおうち発・祓川登山口着")).toBeInTheDocument();
 });

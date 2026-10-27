@@ -29,6 +29,7 @@ export interface MapPoint {
 }
 
 interface PlanMapProps {
+  showRoute?: boolean;
   selectedLeg?: TimelineLeg | null;
   destination?: LatLon | null;
   onClear?: () => void;
@@ -132,6 +133,7 @@ function pinIcon(nos: number[], active: boolean, lunch = false) {
 
 export default function PlanMap({
   points,
+  showRoute = true,
   selectedLeg,
   destination,
   onClear,
@@ -179,9 +181,7 @@ export default function PlanMap({
       scrollWheelZoom: false,
       attributionControl: true,
     });
-    map.attributionControl.setPrefix(
-      '<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>',
-    );
+    map.attributionControl.setPrefix(false);
     // 地点の一部は OSM から取った座標（21編 §2.2）なので、ODbL の出典も常に出す。
     map.attributionControl.addAttribution(OSM_ATTRIBUTION);
     layerRef.current = L.layerGroup().addTo(map);
@@ -263,7 +263,7 @@ export default function PlanMap({
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
   const key =
     points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}`).join("|") +
-    `#${legsKey}#${originKey}#${lang}#${selectedLeg?.from_no}:${selectedLeg?.to_no}#${destination?.lat},${destination?.lon}`;
+    `#${showRoute}#${legsKey}#${originKey}#${lang}#${selectedLeg?.from_no}:${selectedLeg?.to_no}#${destination?.lat},${destination?.lon}`;
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
@@ -278,7 +278,7 @@ export default function PlanMap({
     }
     const ordered = points;
     const latlngs = ordered.map((p) => L.latLng(p.lat, p.lon));
-    const routeLegs = legs ?? [];
+    const routeLegs = showRoute ? legs ?? [] : [];
     // 行程と、出発点・出発区間も含めた範囲を分ける。
     const planBounds = [...latlngs];
     const allBounds = [...latlngs];
@@ -347,12 +347,12 @@ export default function PlanMap({
       ...ordered,
       ...(destination ? [{ no: 100, ...destination }] : []),
     ];
-    if (!selectedLeg && routeLegs.length === 0 && stops.length > 1)
+    if (showRoute && !selectedLeg && routeLegs.length === 0 && stops.length > 1)
       L.polyline(
         stops.map((p) => L.latLng(p.lat, p.lon)),
         { ...routeStyle(), weight: 2, dashArray: "6 6" },
       ).addTo(layer);
-    for (let i = 1; i < stops.length; i++) {
+    for (let i = 1; showRoute && i < stops.length; i++) {
       if (!selectedLeg && routeLegs.length === 0) break;
       const a = stops[i - 1],
         b = stops[i];
@@ -405,7 +405,7 @@ export default function PlanMap({
         animate: false,
       });
     }
-    if (selectedLeg) {
+    if (showRoute && selectedLeg) {
       const leg = routeLegs.find(
         (l) => l.from_no === selectedLeg.from_no && l.to_no === selectedLeg.to_no,
       );

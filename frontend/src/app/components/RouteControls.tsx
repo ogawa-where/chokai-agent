@@ -137,41 +137,49 @@ export function RouteControls({
   );
   return (
     <div className="route-controls" data-testid="route-controls">
-      <div className="route-buttons">
-        {(["driving", "foot"] as const).map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            className="route-button"
-            aria-pressed={route.profile === mode}
-            onClick={() => route.setProfile(mode)}
-          >
-            {t(mode === "foot" ? "route.mode_walk" : "route.mode_car")}
-          </button>
-        ))}
-      </div>
       <div className="route-summary">
-        <span>
-          {same
-            ? en
-              ? `Round trip from ${name(origin)}`
-              : `${name(origin)}発着`
-            : `${name(origin)} → … → ${name(destination)}`}
-        </span>
+        {origin && <span>
+          {!plan?.plan_state.destination ||
+          (destination?.lat === origin.lat && destination?.lon === origin.lon)
+            ? en ? `Round trip from ${name(origin)}` : `${name(origin)}発着`
+            : en ? `${name(origin)} to ${name(destination)}` : `${name(origin)}発・${name(destination)}着`}
+        </span>}
         {onAction && (
           <button
             ref={button}
-            className="route-button"
+            className={origin ? "route-button" : "route-button route-required"}
             onClick={() => {
               setSeparate(null);
-              setField(null);
+              setField(origin ? null : "origin");
               setQuery("");
               setOpen(true);
             }}
           >
-            {title}
+            {origin ? title : en ? "Choose where you start" : "出発地を選んでください"}
           </button>
         )}
+        <div className="route-segments" role="radiogroup" aria-label={en ? "Travel mode" : "移動手段"}>
+          {(["driving", "foot"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              role="radio"
+              aria-checked={route.profile === mode}
+              tabIndex={route.profile === mode ? 0 : -1}
+              onClick={() => route.setProfile(mode)}
+              onKeyDown={(event) => {
+                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === "Home" ? "driving" : event.key === "End" ? "foot" : mode === "driving" ? "foot" : "driving";
+                route.setProfile(next);
+                const radios = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+                radios?.[next === "driving" ? 0 : 1].focus();
+              }}
+            >
+              {t(mode === "foot" ? "route.mode_walk" : "route.mode_car")}
+            </button>
+          ))}
+        </div>
       </div>
       {picking && (
         <p className="route-pick-hint" role="status">
