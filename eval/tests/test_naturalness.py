@@ -105,7 +105,7 @@ def test_cli_multiple_inputs_comparison_and_dry_run(tmp_path, capsys):
     assert n.main([str(tmp_path/'one'),str(tmp_path/'two'), '--fixed-sources',str(sources),'--name','tiny','--output-dir',str(tmp_path)]) == 0
     report = json.loads((tmp_path/'naturalness-tiny.json').read_text())
     assert report['overall']['conversations'] == 2
-    assert len({c['source'] for c in report['conversations']}) == 2
+    assert {c['source'] for c in report['conversations']} == {'one', 'two'}
     assert n.main(['--compare',str(tmp_path/'naturalness-tiny.json'),str(tmp_path/'naturalness-tiny.json'), '--name','diff','--output-dir',str(tmp_path)]) == 0
     assert all(d['delta']==0 for d in json.loads((tmp_path/'naturalness-diff.json').read_text())['differences'])
     assert j.main([str(tmp_path/'one'),'--dry-run']) == 0
@@ -190,3 +190,75 @@ def test_runner_cases_applied_during_rescore(tmp_path, monkeypatch):
     monkeypatch.setattr(runner,'write_report',lambda rows,*args:captured.extend(rows))
     assert runner_main(['--cases',','.join(map(str,paths)),'--rescore',str(directory)])==0
     assert len(captured)==2 and all(r['passed'] for r in captured)
+
+
+def test_citations_excluded_from_all_repetition_metrics():
+    citations = ['出典: guide.md > 1.4 見出し', '（出典: guide.md > 見出し）',
+                 'Source: guide.md > Heading', 'Sources: guide.md > Heading',
+                 'guide.md > Heading']
+    for citation in citations:
+        out = n.analyze_conversation(conversation(['First body.\n'+citation, 'Different body.\n'+citation]),
+                                     [{'text': 'Source: guide.md > Heading'}])
+        assert out['global_repeat_total'] == out['consec_exact'] == out['fixed_repeat'] == 0
+        assert out['ngram_sim']['mean'] == n.jaccard('First body.', 'Different body.')
+    assert n.split_sentences('Hello (Source: guide.md > 1.4 Topic). Next sentence.', 'en') == ['Hello .', 'Next sentence.']
+    assert n.split_sentences('Read guide.md for version 1.4. Done!', 'en') == ['Read guide.md for version 1.4.', 'Done!']
+    assert n.split_sentences('本文です（出典: guide.md > 見出し）。別の文。') == ['本文です。', '別の文。']
+
+
+def test_fixed_thresholds_and_longest_match_original_display():
+    source = '''
+A = "shishigahana wetland"
+B = "the knowledge base"
+C = "rain is forecast"
+PLACE = "Shishigahana Wetland Visitor Center."
+D = "{name} please go now"
+E = "{name} is already in your plan."
+F = "{name} is already in your plan (from {time})."
+G = "短い{name}です。"
+H = "帰る前に忘れ物を確認してください。"
+'''
+    fragments = n.literal_fragments(source)
+    assert all(bad not in fragments for bad in ['shishigahana wetland', 'the knowledge base',
+                                              'rain is forecast', 'Shishigahana Wetland Visitor Center.', '{name} please go now', '短い{name}です。'])
+    assert '帰る前に忘れ物を確認してください。' in fragments
+    fixed = [{'text': value} for value in fragments]
+    text = 'Forest walk is already in your plan (from 9:10).'
+    report = n.analyze([conversation([text, text.upper()])], fixed)
+    out = report['overall']
+    assert out['fixed_repeat'] == 2
+    assert len(out['fixed_lines']) == 1
+    assert out['fixed_lines'][0]['template'] == '{name} is already in your plan (from {time}).'
+    assert out['fixed_lines'][0]['text'] == text
+    assert out['repeated_sentences'][0]['text'] == text
+    rendered = n.markdown(report, 'fixture')
+    assert text in rendered
+    assert n.normalize(text) not in rendered
+
+
+def test_elapsed_subtotals_and_first_original():
+    a = conversation(['First sentence.', 'FIRST SENTENCE.'], ['OK', 'tell me something more'], 'en')
+    a['tags'] = ['trip', 'mixed']
+    a['turns'][0]['elapsed_ms'] = 100
+    a['turns'][1]['elapsed_ms'] = 500
+    b = conversation(['日本語です。'], lang='ja')
+    b['lang'] = 'ja'
+    b['tags'] = ['acks']
+    b['turns'][0]['elapsed_ms'] = 900
+    report = n.analyze([a, b])
+    assert report['overall']['elapsed']['median_ms'] == 500
+    assert report['overall']['elapsed']['short_user_mean_ms'] == 500
+    assert report['by_tag']['trip']['turns'] == report['by_tag']['mixed']['turns'] == 2
+    assert report['by_tag']['safety']['turns'] == 0
+    assert report['by_lang']['ja']['turns'] == 1
+    assert report['by_lang']['en']['elapsed']['short_user_mean_ms'] == 100
+    assert report['overall']['repeated_sentences'][0]['text'] == 'First sentence.'
+    assert '種類: trip' in n.markdown(report, 'fixture')
+    assert '言語: ja' in n.markdown(report, 'fixture')
+    assert n.analyze([conversation(['No timing data.'])])['overall']['elapsed']['count'] == 0
+
+
+def test_first_original_can_precede_conversation_with_repetition():
+    report = n.analyze([conversation(['First sentence.']),
+                        conversation(['FIRST SENTENCE.', 'first sentence.'])])
+    assert report['overall']['repeated_sentences'][0]['text'] == 'First sentence.'
