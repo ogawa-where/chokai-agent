@@ -352,6 +352,9 @@ _EDIT_CUES = re.compile(r'増や|減ら|少なく|多く|もっと|いっぱい|
 
 
 def edit_requested(turn):
+    from app.usecases.planning.edit_ops import ops_from_text
+    if not turn.ask_only and not asks_fact_beyond_plan(turn.user_text) and any(o.op in ('fewer', 'more', 'set_start', 'set_end') for o in ops_from_text(turn.user_text, turn)):
+        return True
     if turn.ask_only or plan_day_module.is_question(turn.user_text) or asks_fact_beyond_plan(turn.user_text) or has_question_clause_after_request(turn.user_text):
         return False
     if re.search(r'について|どんな|詳しく|荷物|\b(?:more about|tell me|bags?|luggage)\b', turn.user_text, re.I):
@@ -437,7 +440,7 @@ def build_graph(
         active_tools = [*tools, edit_plan] if shown and 'edit_plan' in tools_by_name and not any(t.name == 'edit_plan' for t in tools) else tools
         if not state.get("tool_call_count", 0):
             if (shown and 'edit_plan' in tools_by_name and edit_requested(turn)
-                    and not plan_day_module.recognized_plan_request(turn)):
+                    and not plan_day_module.normal_plan_readers(turn)):
                 return _bind_plan_first(llm, active_tools, 'edit_plan')
             turn = (config.get("configurable") or {}).get("plan_turn") if config else None
             if (turn is not None and turn.plan_payload is not None

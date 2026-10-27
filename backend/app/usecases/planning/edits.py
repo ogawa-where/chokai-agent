@@ -96,8 +96,16 @@ def _by_period(slots, data, lang):
 
 def describe_change(before, after, data, lang='ja', op=None):
     old, new = activities(before), activities(after)
-    moved = [a for a in new if a in old and (abs(minutes(new[a].start)-minutes(old[a].start)) >= 60 or new[a].after_sunset and not old[a].after_sunset)]
+    shared_old = [a for a in old if a in new]
+    shared_new = [a for a in new if a in old]
+    moved = [a for a in shared_new if period(new[a], lang) != period(old[a], lang) or shared_old.index(a) != shared_new.index(a)]
     added, removed = [a for a in new if a not in old], [a for a in old if a not in new]
+    if op == 'time' and removed:
+        gone = (', ' if lang == 'en' else 'と').join(title(old[a], data, lang) for a in removed)
+        if lang == 'en':
+            text = f'{gone} no longer fits, so I dropped it'
+            return text + (f" — you're back at {after.return_leg.time}." if after.return_leg else '.')
+        return f'{gone}は入らなくなったので外し' + (f'、帰着は{after.return_leg.time}です。' if after.return_leg else 'ました。')
     if op == 'remove' and removed:
         gone = '、'.join(title(old[a], data, lang) for a in removed)
         text = (f'Removed {gone}' if lang == 'en' else f'{gone}を外しました')
@@ -113,14 +121,15 @@ def describe_change(before, after, data, lang='ja', op=None):
         parts = [f'Moved {title(new[a], data, lang)} to the {period(new[a], lang)}' for a in moved]
         parts += [f'Added {title(new[a], data, lang)} in the {period(new[a], lang)}' for a in added]
         parts += [f'Removed {title(old[a], data, lang)}' for a in removed]
-        return ' and '.join([p if i == 0 else p[:1].lower() + p[1:] for i, p in enumerate(parts)] or ['Updated the plan']) + (f' (back at {after.return_leg.time})' if after.return_leg else '') + '.'
+        parts = [p if i == 0 else p[:1].lower() + p[1:] for i, p in enumerate(parts[:3])] or ['Updated the plan']
+        return (', '.join(parts[:-1]) + ' and ' + parts[-1] if len(parts) > 1 else parts[0]) + (f' (back at {after.return_leg.time})' if after.return_leg else '') + '.'
     # 動詞の連用形でつなぎ、最後だけ「ました」（「AとBを午前に移して、午後にCを入れて、Dを外しました」）
     stems = [f'{"と".join(names)}を{p}に移し' for p, names in _by_period([new[a] for a in moved], data, lang).items()]
     if added:
         stems.append('、'.join(f'{p}に' + 'と'.join(names) for p, names in _by_period([new[a] for a in added], data, lang).items()) + 'を入れ')
     if removed:
         stems.append('と'.join(title(old[a], data) for a in removed) + 'を外し')
-    text = ('て、'.join(stems) + 'ました') if stems else f'終了を{clock(after.plan_state.conditions.end_time.value or 1020)}にしました'
+    text = ('、'.join(stems[:3]) + 'ました') if stems else f'終了を{clock(after.plan_state.conditions.end_time.value or 1020)}にしました'
     return text + (f'（帰着 {after.return_leg.time}）' if after.return_leg else '') + '。'
 
 
@@ -370,3 +379,43 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
     payload.change_note = text
     push_edit(payload.plan_state, f'{spec.op}:{spec.target or ",".join(spec.tags)}', status, {'reason': reason, 'options': [x[0] for x in options]}, text)
     return EditOutcome(status, payload, text, reason, options)
+
+
+def guard_rebuild(shown, candidate, state, now, weather, data, lang='ja', *, allow_reset=False, allowed_removals=()):
+    """成立済みの行程は、失敗した試し組みで置き換えない。代案は計画39の検証を通す。"""
+    if allow_reset or shown is None or shown.status != 'ok' or candidate.status not in ('ok', 'no_plan', 'day_over'):
+        return None
+    protected = set(shown.plan_state.pinned.values()) | set(shown.plan_state.day.edit_protected or [])
+    protected |= {a for a, s in activities(shown).items() if s.pinned}
+    missing = (protected & set(activities(shown))) - set(activities(candidate)) - set(allowed_removals)
+    if candidate.status == 'ok' and not missing:
+        return None
+    if missing and candidate.status == 'ok':
+        names = (', ' if lang == 'en' else '、').join(title(activities(shown)[a], data, lang) for a in sorted(missing))
+        reason = (f'The change would remove your chosen stop, {names}.' if lang == 'en'
+                  else f'この変更では、選んだ{names}が入らなくなります。')
+    elif candidate.status == 'day_over':
+        reason = ('There is not enough time left for this itinerary.' if lang == 'en'
+                  else 'この行程を回る時間が足りません。')
+    else:
+        reason = ('No experiences fit the requested time and conditions.' if lang == 'en'
+                  else '指定の時間と条件では体験を組めません。')
+    # 代案だけ探索し、成立した操作と質問を借りる。候補の行程は採用しない。
+    outcome = run_edit(EditSpec(op='add_one'), state, shown, now, weather, data, lang)
+    payload = shown.model_copy(deep=True)
+    payload.question = outcome.payload.question if outcome.status != 'applied' else None
+    options = outcome.options if outcome.status != 'applied' else []
+    text = reason + (' I kept your current plan.' if lang == 'en' else '表示中のプランを残しました。')
+    if options:
+        labels = [label for label, _ in options[:2]]
+        text = reason + ((' Your current plan stays; you can choose ' + ' or '.join(labels) + '.')
+                         if lang == 'en' else '表示中のプランのまま、「' + '」か「'.join(labels) + '」を選べます。')
+    if payload.question is None:
+        payload.question = Question(kind='edit', key='edit', text='', free_text=False,
+            options=[QuestionOption(label='Keep as is' if lang == 'en' else 'このままで',
+                                    action=PlanAction(kind='skip_question', key='edit'))])
+    payload.first_ok = False
+    payload.addon_offer = None
+    payload.change_note = text
+    push_edit(payload.plan_state, 'rebuild', 'offered' if options else 'refused', {}, text)
+    return EditOutcome('offered' if options else 'refused', payload, text, 'infeasible_rebuild', options)
