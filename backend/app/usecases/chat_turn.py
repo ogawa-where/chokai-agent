@@ -462,6 +462,10 @@ def build_graph(
             return llm
         if turn and turn.plan_payload and (is_plan_question(turn.user_text) or (plan_day_module.is_question(turn.user_text)
                 and not plan_day_module.recognized_plan_request(turn))):
+            # 表示中のプランへの問いは検索だけを渡す。最初の1回は検索を強制する（計画54：強制が無いと
+            # 検索せずに「確認できませんでした」と答えた）
+            if not state.get("tool_call_count", 0) and search_tools and settings.force_first_tool_call:
+                return llm.bind_tools(search_tools, tool_choice="required")
             return post_plan
         if not state.get("tool_call_count", 0):
             if (shown and 'edit_plan' in tools_by_name and edit_requested(turn)

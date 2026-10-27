@@ -3,8 +3,8 @@ import re
 import unicodedata
 
 _PHRASES = {
-    'ack': ('へえ', 'へぇ', 'なるほど', 'そうなんだ', 'そうですね', 'そうですか', '了解', '了解です', 'わかりました', '分かりました', 'うん', 'ええ', 'はい', 'ok', 'okay', 'i see', 'got it', 'understood', 'all right', 'alright', 'yes', 'それで'),
-    'thanks': ('ありがとう', 'ありがとうございます', 'どうもありがとう', '助かった', '助かりました', 'thanks', 'thank you', 'thanks a lot', 'thank you very much', 'many thanks'),
+    'ack': ('へえ', 'へぇ', 'なるほど', 'そうなんだ', 'そうですね', 'そうですか', '了解', '了解です', 'わかりました', '分かりました', 'わかった', '分かった', 'うん', 'ええ', 'はい', 'ok', 'okay', 'i see', 'got it', 'understood', 'all right', 'alright', 'yes', 'それで'),
+    'thanks': ('ありがとう', 'ありがとうございます', 'どうもありがとう', '助かった', '助かりました', '助かる', '助かります', '参考になった', '参考になりました', 'thanks', 'thank you', 'thanks a lot', 'thank you very much', 'many thanks', 'that helps', 'that helped', 'helpful', 'very helpful', 'perfect'),
     'feeling': ('いいね', 'いいですね', 'すごい', 'すごいね', 'おもしろいね', '楽しそう', '楽しみ', 'きれいそう', '涼しそう', '素敵ですね', 'cool', 'nice', 'great', 'awesome', 'sounds good', 'sounds nice', 'sounds fun', 'lovely', 'beautiful', 'wonderful', 'that sounds good'),
     'closing': ('これで行きます', 'これで決まりです', 'これで決まり', 'またね', 'ではまた', 'さようなら', "we'll go with this", 'we will go with this', 'bye', 'goodbye', 'see you', "that's all"),
 }
@@ -38,9 +38,13 @@ def small_talk_kind(text, lang='ja'):
 
 def small_talk_instruction(lang):
     if lang == 'en':
-        return ('This is an acknowledgement, thanks or reaction. Use no tools. Respond naturally to their words and the preceding topic in 1–2 short sentences. '
-                'Do not add park facts (numbers, times, prices or facility information), edit the plan or ask intake questions. '
-                'Do not repeat offers or closings such as “feel free to ask” or “have a great day” from your previous reply. Do not always end with a question.')
-    return ('この発話は相づち・お礼・感想です。ツールは使わず、1〜2文で短く、相手の言葉と直前の話題に自然に応じてください。'
+        return ('This is an acknowledgement, thanks or reaction. Use no tools. Reply in one or two short, warm sentences that pick up '
+                'the topic you were just talking about (a brief remark about that place, the plan or what they said). '
+                'Do not just echo their word back ("Got it.", "Understood.", "Yes."). Do not add new park facts '
+                '(numbers, times, prices or facility details), edit the plan or ask intake questions. '
+                'Do not offer further help or use closings such as “feel free to ask” or “have a great day”, unless they are saying goodbye. '
+                'Do not end with a question.')
+    return ('この発話は相づち・お礼・感想です。ツールは使わず、1〜2文で短く温かく、直前に話していた話題（その場所・プラン・相手の言葉）に一言触れて応じてください。'
+            '「了解です」「はい」「ありがとうございます」だけの返事や、相づちのおうむ返しにしない。'
             '公園の新しい事実（数値・時刻・料金・施設の情報）は書かない。プランの直しや質問待ちの問いに入らない。'
-            '「何かあれば」「お気軽に」「良い一日を」のような締めや申し出は直前の返事で使っていたら使わない。毎回質問で終えない。')
+            '「何かあれば」「お気軽に」のような申し出・締めは使わない（別れのあいさつのときの「良い旅を」などは可）。質問で終えない。')

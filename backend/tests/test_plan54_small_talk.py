@@ -16,7 +16,8 @@ def test_negative(lang, base, suffixes):
 
 def test_instructions():
     assert '1〜2文' in small_talk_instruction('ja')
-    assert '1–2' in small_talk_instruction('en')
+    assert 'one or two' in small_talk_instruction('en')
+    assert 'お気軽に' in small_talk_instruction('ja') and 'echo' in small_talk_instruction('en')
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('text', ['ありがとう','へえ、涼しそう','Cool','I see'])
