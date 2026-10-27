@@ -26,7 +26,9 @@ async def test_no_tools_or_plan(text):
     from app.usecases.chat_turn import stream_chat_turn
     from langchain_core.messages import HumanMessage
     model = ScriptedChatModel(script=[{'content': 'そうですね。' if text[0] not in 'CI' else 'Glad you like it.'}])
-    events = [e async for e in stream_chat_turn([HumanMessage(content=text)], llm=model,
+    from app.schemas.chat import ChatMessage
+    history = [ChatMessage(role='user', content='元滝は？'), ChatMessage(role='assistant', content='苔の岩肌から水が湧きます。')]
+    events = [e async for e in stream_chat_turn([*history, ChatMessage(role='user', content=text)], llm=model,
         settings=Settings(answer_check_enabled=True))]
     assert not any(e['event'] in ('plan','tool_start','error') for e in events)
     assert events[-1]['event'] == 'done'
