@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ModelBadge } from "../src/app/components/ModelBadge";
 import { setCurrentLang } from "../src/app/lib/i18n";
 const state = { active: "detailed", switching: false, models: [
-  { id: "detailed", display_name: "Qwen3.8 27B", label_ja: "くわしく", label_en: "Detailed", description_ja: "日本語が得意。返事に少し時間がかかります", description_en: "strong in Japanese, slower replies" },
+  { id: "detailed", display_name: "Qwen3.8 27B", label_ja: "くわしく", label_en: "Detailed", description_ja: "説明がていねいで正確。返事は少しゆっくり", description_en: "thorough and accurate, slower replies" },
   { id: "fast", display_name: "Qwen3.5 9B", label_ja: "はやい", label_en: "Fast", description_ja: "返事が速い軽いモデル", description_en: "lightweight, quick replies" },
 ] };
 beforeEach(() => { setCurrentLang("ja"); vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(state))))); });

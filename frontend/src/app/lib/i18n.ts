@@ -30,7 +30,7 @@ const DICT = {
   "admin.summary": { ja: "登録者 {n}人・管理者 {m}人", en: "{n} users · {m} administrators" },
   "admin.elapsed": { ja: "経過 {n}秒", en: "Elapsed {n}s" },
   "admin.in_use": { ja: "使用中", en: "In use" },
-  "admin.detailed_desc": { ja: "日本語が得意・ゆっくり", en: "Strong Japanese · slower" },
+  "admin.detailed_desc": { ja: "ていねいで正確・ゆっくり", en: "Thorough · slower" },
   "admin.fast_desc": { ja: "返事が速い", en: "Quicker replies" },
   "admin.all": { ja: "すべて", en: "All" },
   "admin.actions": { ja: "操作", en: "Actions" },
