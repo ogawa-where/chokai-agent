@@ -56,9 +56,24 @@ export function rehypeAnswerHighlights(spans: readonly string[] = []) {
             if (first) {
               const boundary = nodes.find(n => n.start >= first.end && n.block !== first.block);
               if (boundary) end = Math.min(end, boundary.start);
-              // Keep edge punctuation and Markdown delimiters outside the marker.
+              // Keep edge punctuation outside, except closing brackets paired
+              // with an opening bracket inside the marked range.
               while (start < end && /[\s\p{P}\u200b]/u.test(plain[start])) start++;
-              while (end > start && /[\s\p{P}\u200b]/u.test(plain[end - 1])) end--;
+              const pairs: Record<string, string> = {
+                "(": ")", "[": "]", "{": "}", "（": "）", "［": "］", "｛": "｝",
+                "「": "」", "『": "』", "【": "】", "〈": "〉", "《": "》", "〔": "〕",
+              };
+              const stack: string[] = [];
+              const balancedClosings = new Set<number>();
+              for (let i = start; i < end; i++) {
+                const char = plain[i];
+                if (pairs[char]) stack.push(pairs[char]);
+                else if (stack.length && char === stack[stack.length - 1]) {
+                  stack.pop();
+                  balancedClosings.add(i);
+                }
+              }
+              while (end > start && /[\s\p{P}\u200b]/u.test(plain[end - 1]) && !balancedClosings.has(end - 1)) end--;
               if (end > start) ranges.push({ start, end });
             }
             break;
