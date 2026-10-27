@@ -429,3 +429,21 @@ crud/knowledge_store.py          ← Stage 1 実装: 同一プロセス（in-pro
 観測数とavoidは維持する（避けるの解除はしない）。`value: "<tag>"` は従来どおり関心を加算する。
 これは `set_condition` と `set_conditions` の両方で使える。中立化の変更文は
 日本語「◯◯の関心を元に戻しました」、英語「Reset the interest in …」。
+
+### 計画53：相談・登録プランの題とメニュー
+
+ログイン必須。他人の id、存在しない id、削除済みの相談は 404。
+
+| API | 本文 | 成功 |
+| --- | --- | --- |
+| `PATCH /conversations/{id}` | `{title?: string, pinned?: boolean}` | 204 |
+| `DELETE /conversations/{id}` | なし | 204 |
+| `PATCH /saved-plans/{id}` | `{title: string}` | 204 |
+| `PATCH /plans/saved/{id}` | 同上（既存の登録プラン API に揃えた別名） | 204 |
+| `DELETE /plans/saved/{id}` | なし（既存の登録取り消し） | 204 |
+
+手動の題は空白だけ不可、最大40字（422）。前後の空白を除いて保存する。手動の会話名は以後の自動生成で上書きしない。`GET /conversations` は `pinned: boolean` を返し、ピン留め、更新日時、id の降順。発話のない相談と論理削除した相談を除く。`GET /conversations/latest`、詳細、続きの発話も削除済みを対象外にする。
+
+削除では `conversations.deleted_at` だけを更新し、発話・snapshot・events・登録プランは残す。`conversation_renamed`／`conversation_deleted` イベントの data は `{}`（題の本文を記録しない）。実験 CSV の turns・plans に `deleted` 真偽値を出し、削除前の研究記録も含める。
+
+相談の題は仮の発話先頭から、最初の回答の保存・送信後、最初の成立済みプラン後の最大2段階で自動更新する。ja 最大20字、en 最大40字。登録プランは日付とテーマ（なければ主な体験名）を題にし、一覧もこの title を表示する。

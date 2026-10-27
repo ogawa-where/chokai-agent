@@ -110,7 +110,7 @@ class MemoryRepos:
         )
 
     async def latest_conversation(self, user_id: int) -> ConversationRow | None:
-        mine = await self.list_conversations(user_id)
+        mine = [c for c in await self.list_conversations(user_id) if c.deleted_at is None]
         return max(mine, key=lambda c: (c.last_at, c.id), default=None)
 
     async def list_conversation_items(self, user_id: int, limit: int = 50) -> list[ConversationItemRow]:
@@ -120,11 +120,11 @@ class MemoryRepos:
             if s.payload.get("status") == "ok"
         }
         rows = sorted(
-            (c for c in self._convs.values() if c.user_id == user_id and c.id in with_messages),
-            key=lambda c: (c.last_at, c.id), reverse=True,
+            (c for c in self._convs.values() if c.user_id == user_id and c.deleted_at is None and c.id in with_messages),
+            key=lambda c: (c.pinned, c.last_at, c.id), reverse=True,
         )
         return [
-            ConversationItemRow(c.id, c.title, c.started_at, c.last_at, c.id in with_plans)
+            ConversationItemRow(c.id, c.title, c.started_at, c.last_at, c.id in with_plans, c.pinned)
             for c in rows[:limit]
         ]
 
@@ -132,6 +132,15 @@ class MemoryRepos:
         self._convs[conversation_id] = dataclasses.replace(
             self._convs[conversation_id], title=title
         )
+
+    async def update_conversation(self, conversation_id: int, **values) -> None:
+        expected = values.pop("expected_source", None)
+        row = self._convs[conversation_id]
+        if row.deleted_at is None and (expected is None or row.title_source in expected):
+            self._convs[conversation_id] = dataclasses.replace(row, **values)
+
+    async def rename_saved(self, saved_id: int, title: str) -> None:
+        self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], title=title)
 
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
         self._convs[conversation_id] = dataclasses.replace(

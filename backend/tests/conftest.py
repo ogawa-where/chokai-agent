@@ -157,3 +157,16 @@ def disable_question_writer(monkeypatch):
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def title_llm_offline(monkeypatch):
+    """題の背景生成も試験では外部 LLM を呼ばない（専用試験は差し替える）。"""
+    from app.usecases import conversation_titles
+    class OfflineTitle:
+        async def ainvoke(self, messages):
+            from types import SimpleNamespace
+            return SimpleNamespace(content="")
+    original = conversation_titles.build_title_llm
+    monkeypatch.setattr(conversation_titles, "build_title_llm", lambda settings: OfflineTitle())
+    return original

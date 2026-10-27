@@ -7,12 +7,12 @@ GET  /conversations/{id}     会話・messages・最新 snapshot の payload と
 """
 from __future__ import annotations
 
-from fastapi import Path, APIRouter, Depends, HTTPException
+from fastapi import Path, APIRouter, Depends, HTTPException, Response
 
 from app.core.startup import get_repos
-from app.routers._deps import current_user
+from app.routers._deps import current_user, utcnow
 from app.schemas.conversations import (
-    CancelByClientTurnRequest, CancelRequest, CancelResponse,
+    ConversationPatch, CancelByClientTurnRequest, CancelRequest, CancelResponse,
     ConversationDetail, ConversationItem, ConversationOut, MessageOut,
 )
 from app.usecases import accounts, conversations
@@ -80,3 +80,42 @@ async def cancel_by_client_turn(payload: CancelByClientTurnRequest,
                                 user: accounts.UserRow = Depends(current_user)) -> CancelResponse:
     deleted, pending = await conversations.cancel_client_turn(get_repos(), user, payload.client_turn_id)
     return CancelResponse(deleted=deleted, pending=pending)
+
+
+@router.patch('/{conversation_id}', status_code=204)
+async def update(payload: ConversationPatch, conversation_id: int = Path(ge=1, le=2**63-1),
+                 user: accounts.UserRow = Depends(current_user)):
+    repos = get_repos()
+    try:
+        await conversations.get_own_conversation(repos, user, conversation_id)
+    except conversations.ConversationNotFound as e:
+        raise HTTPException(404, _NOT_FOUND) from e
+    values = {}
+    if payload.title is not None:
+        values.update(title=payload.title.strip(), title_source='manual')
+    if payload.pinned is not None:
+        values['pinned'] = payload.pinned
+    if values:
+        await repos.update_conversation(conversation_id, **values)
+    if payload.title is not None:
+        await _event(repos, user.id, conversation_id, 'conversation_renamed')
+    return Response(status_code=204)
+
+
+async def _event(repos, user_id, conversation_id, kind):
+    try:
+        await repos.add_event(user_id, conversation_id, kind, {})
+    except Exception:
+        conversations.logger.exception('conversation event write failed')
+
+
+@router.delete('/{conversation_id}', status_code=204)
+async def delete(conversation_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)):
+    repos = get_repos()
+    try:
+        await conversations.get_own_conversation(repos, user, conversation_id)
+    except conversations.ConversationNotFound as e:
+        raise HTTPException(404, _NOT_FOUND) from e
+    await repos.update_conversation(conversation_id, deleted_at=utcnow())
+    await _event(repos, user.id, conversation_id, 'conversation_deleted')
+    return Response(status_code=204)

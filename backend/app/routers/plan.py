@@ -7,7 +7,7 @@
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
@@ -21,7 +21,7 @@ router = APIRouter(tags=["plan"])
 
 
 @router.post("/plan", response_model=PlanResponse)
-async def post_plan(payload: PlanRequest, user: accounts.UserRow = Depends(current_user)) -> PlanResponse:
+async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: accounts.UserRow = Depends(current_user)) -> PlanResponse:
     if get_settings().question_writer and llm_profile.state.switching:
         raise HTTPException(status_code=503, detail=t("model.switching", user.lang))
     try:
@@ -35,6 +35,8 @@ async def post_plan(payload: PlanRequest, user: accounts.UserRow = Depends(curre
         status = 400 if payload.action is not None and payload.action.kind == "set_conditions" else 422
         raise HTTPException(status_code=status, detail=str(e)) from e
     plan, snap = result
+    from app.usecases.conversation_titles import retitle
+    background_tasks.add_task(retitle, get_repos(), user, snap.conversation_id, get_settings())
     return PlanResponse(plan=plan, snapshot_id=snap.id, conversation_id=snap.conversation_id,
                         question_message=result.question_message, reply_message=result.reply_message, reply_highlights=result.reply_highlights, trace=result.trace,
                         thought=result.thought, elapsed_ms=result.elapsed_ms)
