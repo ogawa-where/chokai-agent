@@ -57,7 +57,7 @@ import { RouteControls } from "./RouteControls";
 import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
 
 import { logEvent } from "../lib/events";
-import type { TimelineLeg } from "../lib/timeline";
+import { timelineLegs, type TimelineLeg } from "../lib/timeline";
 
 const PlanMap = lazy(() => import("./PlanMap"));
 
@@ -435,6 +435,13 @@ function MapBlock({
         }
       >
         <PlanMap
+          planLegs={timelineLegs(plan).filter((leg) => {
+            const planned = plan.plan_state.origin;
+            const drawn = route ? route.origin : planned;
+            const sameOrigin = planned?.lat === drawn?.lat && planned?.lon === drawn?.lon;
+            return (leg.from_no !== 0 || sameOrigin) &&
+              (leg.to_no !== 100 || !!plan.plan_state.destination || sameOrigin);
+          })}
           selectedLeg={selectedLeg}
           showRoute={!!plan.plan_state.origin}
           onClear={onClear}

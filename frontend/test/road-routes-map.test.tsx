@@ -3,7 +3,7 @@
 // - PlanPanel の「ルートを出す」: 現在地が使えなければタップに切り替える／道なりの線と区間ラベル／
 //   取れなければ直線のまま注記／道の駅の既定は先頭
 // Leaflet は jsdom で動かないので、描いた線・ラベル・地図のクリックを記録する偽物に差し替える。
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
@@ -11,6 +11,7 @@ import { PlanPanel, type PlanControls } from "../src/app/components/PlanPanel";
 
 import type { PlanPayload, RoutePayload } from "../src/app/lib/plan";
 import { setCurrentLang } from "../src/app/lib/i18n";
+import { timelineLegs } from "../src/app/lib/timeline";
 
 const basemap = vi.hoisted(() => ({ webglAvailable: vi.fn(() => false), loadVectorBasemap: vi.fn() }));
 vi.mock("../src/app/lib/basemap", () => basemap);
@@ -383,11 +384,11 @@ it("破棄後に背景が返ってきても地図に残さない", async () => {
 
 it("選択した区間だけ札と濃い線を出し、解除で札を消す", () => {
   const points = [{ no: 1, lat: 39.1, lon: 140, title: "滝", label: "滝" }, { no: 2, lat: 39.2, lon: 140.1, title: "森", label: "森" }];
-  const selected = { from_no: 0, to_no: 1, from: "出発", to: "滝", minutes: 42, label: "車で約42分" };
-  const legs = [{ ...LEGS.legs[0], from_no: 0, to_no: 1, duration_s: 2400, distance_m: 31000 }, { ...LEGS.legs[1], from_no: 1, to_no: 2 }];
-  const { rerender } = render(<PlanMap points={points} origin={{ lat: 39, lon: 140 }} legs={legs} selectedLeg={selected} />);
+  const selected = { from_no: 0, to_no: 1, from: "出発", to: "滝", minutes: 45, label: "車で約45分" };
+  const legs = [{ ...LEGS.legs[0], from_no: 0, to_no: 1, duration_s: 2460, distance_m: 31000 }, { ...LEGS.legs[1], from_no: 1, to_no: 2 }];
+  const { rerender } = render(<PlanMap points={points} origin={{ lat: 39, lon: 140 }} legs={legs} planLegs={[selected]} selectedLeg={selected} />);
   expect(leaflet.drawn.lines.filter(l => l.tooltip)).toHaveLength(1);
-  expect(leaflet.drawn.lines[0].tooltip).toBe("車 約40分・31km");
+  expect(leaflet.drawn.lines[0].tooltip).toBe("車 約45分・31km");
   expect(leaflet.drawn.lines[1].opts).toMatchObject({ opacity: .25 });
   rerender(<PlanMap points={points} origin={{ lat: 39, lon: 140 }} legs={legs} />);
   expect(leaflet.drawn.lines.every(l => !l.tooltip)).toBe(true);
@@ -423,4 +424,60 @@ it("without a start the panel shows pins without routes or fallback lines", asyn
   expect(posts).toHaveLength(0);
   expect(screen.getByRole("button", { name: "出発地を選んでください" })).toBeInTheDocument();
   expect(leaflet.map.attributionControl.setPrefix).toHaveBeenCalledWith(false);
+});
+
+it.each(["foot", "driving"] as const)("%s rounds unmatched OSRM minutes up to five", (profile) => {
+  const selected = { from_no: 1, to_no: 2, from: "a", to: "b", minutes: 60, label: "車で約60分" };
+  render(<PlanMap
+    points={[{ no: 1, lat: 39.1, lon: 140, title: "a", label: "a" }]}
+    legs={[{ ...LEGS.legs[1], profile, duration_s: 241, distance_m: 2400 }]}
+    planLegs={profile === "foot" ? [selected] : []}
+    selectedLeg={selected}
+  />);
+  expect(routeLines()[0].tooltip).toBe(`${profile === "foot" ? "徒歩" : "車"} 約5分・2.4km`);
+});
+
+it("uses the timeline band minutes for the departure highlight and refreshes them with the plan", async () => {
+  setCurrentLang("ja");
+  stubFetch({ ...LEGS, legs: [{ ...LEGS.legs[0], duration_s: 2460, distance_m: 2400 }] });
+  const plan = structuredClone(OK);
+  plan.departure = { label: "出発", time: "9:00", travel_minutes: 45, travel_estimated: false };
+  const view = render(<PlanPanel controls={controls(plan)} onClose={() => {}} conversationId={5} snapshotId={99} />);
+  await waitFor(() => expect(routeLines()).toHaveLength(1));
+  const band = screen.getAllByTestId("timeline-leg")[0];
+  expect(band).toHaveTextContent("車で約45分");
+  fireEvent.click(band);
+  expect(routeLines()[0].tooltip).toBe("車 約45分・2.4km");
+  const updated = structuredClone(plan);
+  updated.departure!.travel_minutes = 50;
+  view.rerender(<PlanPanel controls={controls(updated)} onClose={() => {}} conversationId={5} snapshotId={99} />);
+  expect(routeLines()[0].tooltip).toBe("車 約50分・2.4km");
+});
+
+it("matches every scheduled endpoint pair including lunch and return", () => {
+  const plan = structuredClone(OK);
+  plan.departure = { label: "出発", time: "9:00", travel_minutes: 45, travel_estimated: false };
+  plan.return_leg = { label: "帰着", time: "17:00", travel_minutes: 35, travel_estimated: false };
+  plan.slots[1].kind = "lunch";
+  for (const slot of plan.slots) slot.travel_minutes = 25;
+  const scheduled = timelineLegs(plan);
+  expect(plan.slots.some((slot) => slot.kind === "lunch")).toBe(true);
+  const points = plan.slots.filter((slot) => slot.kind === "activity" || slot.kind === "lunch")
+    .map((slot) => ({ no: slot.no, lat: 39.1, lon: 140, title: slot.title, label: slot.title }));
+  const legs = scheduled.map((leg) => ({ ...LEGS.legs[0], from_no: leg.from_no, to_no: leg.to_no, duration_s: 2460 }));
+  const view = render(<PlanMap points={points} legs={legs} planLegs={scheduled} />);
+  for (const selected of scheduled) {
+    view.rerender(<PlanMap points={points} legs={legs} planLegs={scheduled} selectedLeg={selected} />);
+    expect(routeLines().find((line) => line.tooltip)?.tooltip).toBe(`車 約${selected.minutes}分・15km`);
+  }
+});
+it("uses fallback for a changed drawn origin while retaining internal plan minutes", async () => {
+  setCurrentLang("ja");
+  stubFetch({ ...LEGS, origin: { lat: 38, lon: 139 }, legs: [{ ...LEGS.legs[0], duration_s: 241 }] });
+  const plan = structuredClone(OK);
+  plan.departure = { label: "出発", time: "9:00", travel_minutes: 45, travel_estimated: false };
+  render(<PlanPanel controls={controls(plan)} onClose={() => {}} conversationId={5} snapshotId={101} />);
+  await waitFor(() => expect(routeLines()).toHaveLength(1));
+  fireEvent.click(screen.getAllByTestId("timeline-leg")[0]);
+  expect(routeLines()[0].tooltip).toBe("車 約5分・15km");
 });

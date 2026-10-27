@@ -60,7 +60,7 @@ it.each(["", "dark"])("starts expanded and collapses after 5s in theme %s", (the
   fireEvent.click(button, { detail: 0 });
   expect(button).toHaveAttribute("aria-expanded", "false");
 });
-it.each(["dragstart", "zoomstart", "click"])("collapses on %s", (event) => {
+it.each(["dragstart", "click"])("collapses on %s", (event) => {
   const { text } = setup();
   map.fire(event);
   expect(text).not.toBeVisible();
@@ -103,4 +103,32 @@ it("defines tight line backgrounds, both theme classes, and a 44px hit area with
   expect(css).toContain("padding: 2px 6px");
   expect(css).toContain("inset: -10px");
   expect(css).toContain("transition: none");
+});
+
+it.each(["wheel", "click", "pointerdown"])("collapses on user %s at a zoom control", (name) => {
+  const { el, text } = setup();
+  const control = el.querySelector(".leaflet-control-zoom-in")!;
+  control.dispatchEvent(new Event(name, { bubbles: true }));
+  expect(text).not.toBeVisible();
+});
+it("ignores programmatic move and zoom events on a fake map", () => {
+  const el = document.createElement("div");
+  const text = document.createElement("div");
+  el.append(text);
+  document.body.append(el);
+  const handlers = new Map<string, () => void>();
+  const fake = {
+    attributionControl: { getContainer: () => text },
+    getContainer: () => el,
+    on: (name: string, handler: () => void) => handlers.set(name, handler),
+    off: (name: string) => handlers.delete(name),
+  };
+  dispose = installMapAttribution(fake as unknown as L.Map, () => "Attribution");
+  for (const name of ["movestart", "zoomstart", "move", "zoom", "moveend", "zoomend"])
+    handlers.get(name)?.();
+  expect(text).toBeVisible();
+  handlers.get("dragstart")?.();
+  expect(text).not.toBeVisible();
+  dispose();
+  expect(handlers.size).toBe(0);
 });
