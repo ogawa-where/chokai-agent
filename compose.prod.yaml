@@ -7,5 +7,6 @@ services:
       COOKIE_SECURE: "true"
   frontend:
     # !override で compose.yaml の "5173:80"（全インターフェース）を置き換える（追加にしない）
+    # 本番は外側の HTTPS nginx を使い、開発用 5443 は公開しない。
     ports: !override
       - "127.0.0.1:5173:80"

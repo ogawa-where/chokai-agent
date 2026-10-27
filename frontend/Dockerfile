@@ -16,4 +16,7 @@ RUN npm run build
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
+COPY nginx-shared.conf /etc/nginx/snippets/chokai-shared.conf
+COPY nginx-https.conf /etc/nginx/templates-off/https.conf
+COPY --chmod=755 40-chokai-https.sh /docker-entrypoint.d/40-chokai-https.sh
+EXPOSE 80 443

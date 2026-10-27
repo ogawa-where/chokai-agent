@@ -205,6 +205,11 @@ def _kv(pairs: dict[str, tuple[str, str]]) -> dict[str, dict[str, str]]:
 
 
 T: dict[str, dict[str, str]] = {
+    "stt.too_many": {"ja": "音声入力の回数が多すぎます。少し待ってからお試しください。", "en": "Too many voice inputs. Please wait a moment and try again."},
+    "stt.unavailable": {"ja": "音声入力は今使えません。", "en": "Voice input is not available right now."},
+    "stt.failed": {"ja": "うまく聞き取れませんでした。もう一度お試しください。", "en": "Sorry, we couldn't catch that. Please try again."},
+    "stt.too_long": {"ja": "音声が長すぎます。短くしてもう一度お試しください。", "en": "The recording is too long. Please try a shorter recording."},
+    "stt.too_large": {"ja": "音声のサイズが大きすぎます。短くしてもう一度お試しください。", "en": "The recording is too large. Please try a shorter recording."},
     "addon.offer": {"ja": "{time}ごろに戻れます。時間に余裕があるので、帰り道の「{title}」（{travel}、{duration}）に寄りますか？", "en": "You'll be back around {time}. You have time to spare — would you like to stop at {title} on the way back ({travel}, {duration} there)?"},
     "addon.offer_open": {"ja": "{time}ごろに終わります。時間に余裕があるので、「{title}」（{travel}、{duration}）に寄りますか？", "en": "You'll finish around {time}. You have time to spare — would you like to stop at {title} ({travel}, {duration} there)?"},
     "addon.travel": {"ja": "移動約{n}分", "en": "about {n} min away"},

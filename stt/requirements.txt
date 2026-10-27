@@ -1,0 +1,5 @@
+faster-whisper==1.2.1
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+# PyAV 19 は app.py のデコード専用互換アダプタで対応する。
+av==19.0.2
