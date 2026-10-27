@@ -3,13 +3,14 @@
 // Leaflet 1.9.4 を useEffect で直接使う薄い部品（react-leaflet 5 は React 19 が必要）。
 // PlanPanel から React.lazy で読み込み、会話だけの利用者には Leaflet を読ませない。
 // 背景は OpenFreeMap（失敗時は国土地理院の淡色地図）。番号つきピン（カードの番号と同じ）を置き、順に直線で
-// 結ぶ（移動の経路ではない＝線は目安）。出典は常に地図の右下に出す。
+// 結ぶ（移動の経路ではない＝線は目安）。出典は右下に表示し、情報ボタンで開閉する。
 //
 // 選んだ区間だけに分数・距離の札を出す。取得できない区間は点線と目安で補う。
 import { useEffect, useRef } from "react";
 import * as LeafletNS from "leaflet";
 import "leaflet/dist/leaflet.css";
 
+import { installMapAttribution } from "../lib/mapAttribution";
 import { loadVectorBasemap, webglAvailable } from "../lib/basemap";
 import { t, useLang } from "../lib/i18n";
 import type { TimelineLeg } from "../lib/timeline";
@@ -184,6 +185,9 @@ export default function PlanMap({
     map.attributionControl.setPrefix(false);
     // 地点の一部は OSM から取った座標（21編 §2.2）なので、ODbL の出典も常に出す。
     map.attributionControl.addAttribution(OSM_ATTRIBUTION);
+    const removeAttribution = installMapAttribution(map, () =>
+      t("map.show_attribution"),
+    );
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     // 出発点を選んでいる間だけ、タップした点を返す（§6.3「地図をタップして選ぶ」）。
@@ -204,6 +208,7 @@ export default function PlanMap({
       observer?.disconnect();
       markers.clear();
       basemapCleanupRef.current?.();
+      removeAttribution();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
@@ -214,6 +219,8 @@ export default function PlanMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    containerRef.current?.querySelector(".plan-map-attribution-toggle")
+      ?.setAttribute("aria-label", t("map.show_attribution"));
     const controller = new AbortController();
     let remove: (() => void) | undefined;
     const fallback = () => {
