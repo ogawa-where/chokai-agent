@@ -1058,8 +1058,15 @@ def _chat_plan_text(payload, turn, settings):
     text = omit_repeated_pending_question(text, payload, turn.prev_assistant, turn.lang)
     before = turn.plan_payload
     changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
-    text = distinct_plan_reply(strip_history_markers(text, turn.lang, changed=changed), getattr(turn, 'recent_assistant', []),
-                               turn.lang, changed=changed)
+    text = strip_history_markers(text, turn.lang, changed=changed)
+    if payload.question is not None and payload.question.kind == 'edit':
+        # 計画54：延ばす・替えるの案（ボタン）を添えた返事は、同じ文でも消さない（案の説明が要る）。
+        # 直前と同じなら「さきほどと同じで、」と前置きして、同じ返事の繰り返しに見えないようにする
+        from app.usecases.conversation_memory import _plain, reply_key
+        if reply_key(text) and reply_key(text) == reply_key(_plain(turn.prev_assistant or '')):
+            text = ('As before, ' + text[:1].lower() + text[1:]) if turn.lang == 'en' else 'さきほどと同じで、' + text
+        return text
+    text = distinct_plan_reply(text, getattr(turn, 'recent_assistant', []), turn.lang, changed=changed)
     if before is not None and before.status == 'ok' and payload.status == 'ok':
         # 計画54：直しの返事で直前と同じ一文（「お昼は…のままです」・同じ断りの並べ替え）を繰り返さない
         from app.usecases.conversation_memory import _plain
