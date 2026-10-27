@@ -102,6 +102,10 @@ def describe_change(before, after, data, lang='ja', op=None):
     added, removed = [a for a in new if a not in old], [a for a in old if a not in new]
     if op == 'time' and removed:
         gone = (', ' if lang == 'en' else 'と').join(title(old[a], data, lang) for a in removed)
+        if added:
+            names = (', ' if lang == 'en' else 'と').join(title(new[a], data, lang) for a in added)
+            start = clock(after.plan_state.conditions.start_time.value or 540)
+            return (f'{gone} does not fit from {start}, so I replaced it with {names}.' if lang == 'en' else f'{gone}は{start}からでは入らないので、{names}にしました。')
         if lang == 'en':
             text = f'{gone} no longer fits, so I dropped it'
             return text + (f" — you're back at {after.return_leg.time}." if after.return_leg else '.')
@@ -137,6 +141,9 @@ def _prepare(spec, state, shown, data):
     st = state.model_copy(deep=True)
     old = activities(shown)
     d = st.day
+    d.short_activities = list(dict.fromkeys([*d.short_activities, *spec.short_ids]))
+    if spec.counts:
+        d.counts = dict(spec.counts)
     if spec.op != 'keep' and shown.area and len({data.site_of(data.activities[a]).area for a in old if a in data.activities}) > 1:
         d.edit_area = shown.area.id
     # 計画52：体験の削除でも、表示中のお昼の希望を引き継ぐ。
@@ -175,6 +182,8 @@ def _prepare(spec, state, shown, data):
         for a in old:
             if a not in spec.keep:
                 dismiss(a)
+    if spec.op == 'shorten' and spec.target in data.activities:
+        d.short_activities = list(dict.fromkeys([*d.short_activities, spec.target]))
     if spec.op in ('extend', 'shorten') and spec.until is not None:
         st.conditions.end_time.value = spec.until
         st.conditions.end_time.status = 'confirmed'
@@ -208,6 +217,8 @@ def _satisfied(spec, before, after, data):
         return set(spec.keep) <= set(new) and not (set(old)-set(spec.keep)) & set(new)
     if spec.op == 'extend' and spec.target and not matches(spec.target, spec.when):
         return False
+    if spec.op == 'shorten' and spec.target in old and spec.target in new:
+        return minutes(new[spec.target].end) - minutes(new[spec.target].start) < minutes(old[spec.target].end) - minutes(old[spec.target].start)
     return spec.until is not None and (after.return_leg is None or minutes(after.return_leg.time) <= spec.until)
 
 
@@ -388,7 +399,7 @@ def guard_rebuild(shown, candidate, state, now, weather, data, lang='ja', *, all
     protected = set(shown.plan_state.pinned.values()) | set(shown.plan_state.day.edit_protected or [])
     protected |= {a for a, s in activities(shown).items() if s.pinned}
     missing = (protected & set(activities(shown))) - set(activities(candidate)) - set(allowed_removals)
-    if candidate.status == 'ok' and not missing:
+    if candidate.status == 'ok' and activities(candidate) and not missing:
         return None
     if missing and candidate.status == 'ok':
         names = (', ' if lang == 'en' else '、').join(title(activities(shown)[a], data, lang) for a in sorted(missing))
