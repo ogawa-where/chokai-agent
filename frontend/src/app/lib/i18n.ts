@@ -27,6 +27,7 @@ export type Lang = "ja" | "en";
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
   "side.item_menu": { ja: "{name} のメニュー", en: "Menu for {name}" },
+  "side.pinned": { ja: "ピン留め", en: "Pinned" },
   "side.pin": { ja: "ピン留め", en: "Pin" },
   "side.unpin": { ja: "ピン留めを外す", en: "Unpin" },
   "side.rename": { ja: "名前を変更", en: "Rename" },
