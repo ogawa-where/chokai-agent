@@ -17,6 +17,7 @@ _REPO_ROOT = _BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
+    stt_url: str | None = None
     admin_names: str = "haruka"
     admin_passphrase: str | None = None
     model_display_names: dict[str, str] = Field(default_factory=lambda: {

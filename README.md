@@ -15,7 +15,7 @@
   OSRM の道順（道の駅・現在地・地図のタップから）、英語の画面と英語の語句の解釈、記録の CSV 書き出し
 - **ローカル完結**：vLLM + Qwen3.8-27B（`cyankiwi/Qwen3.8-27B-AWQ-INT4`、thinking OFF）。外部に出るのは気象庁の予報・警報と国土地理院の地図タイルだけ
 
-構成は compose の 6 サービス：**vLLM（GPU）/ PostgreSQL / FastAPI バックエンド（CPU 埋め込み・計画エンジン）/ OSRM（車・徒歩の 2 つ）/ React + nginx フロント**。
+構成は compose の 7 サービス：**vLLM（GPU）/ PostgreSQL / FastAPI バックエンド（CPU 埋め込み・計画エンジン）/ OSRM（車・徒歩の 2 つ）/ stt（CPU 文字起こし）/ React + nginx フロント**。
 設計の全体は `docs/21_stage2_design.md`、実地実験の設計は `docs/superpowers/specs/`、変更の記録は `CHANGELOG.md`。
 
 ---
@@ -35,6 +35,9 @@ newgrp docker
 
 # 前提の診断（docker 権限・GPU・HF キャッシュ・ポートの空きを1つずつ確認）
 make doctor
+
+# 音声入力のモデルをホストの HF キャッシュへ先に取得（初回だけ）
+huggingface-cli download Systran/faster-whisper-medium
 
 # 起動（初回は vLLM イメージ約9GB の取得あり。ルートも使うなら先に make osrm-build）
 make up
@@ -58,16 +61,35 @@ make up
 - ホスト側で vLLM や uvicorn を起動したままだと**ポート 8000 / 8100 が衝突**します（`make doctor` が検出します）。
 - GPU は vLLM が専有し、埋め込み（ruri-v3-310m / bge-m3）は CPU で回します（`EMBED_DEVICE=cpu`）。
 
+### 音声入力と HTTPS
+
+音声入力はブラウザで録音し、研究室のサーバーの `stt`（CPU・faster-whisper medium、int8・12 スレッド）で文字にして、入力欄のカーソル位置へ入れます。自動送信はしません。音声はメモリだけで扱い、保存も外部サービスへの送信もしません。文字も、利用者が送信したときだけ会話として保存します。
+
+- `stt` はポートを公開しません。モデルは上のコマンドでホストの HF キャッシュに先に取得し、コンテナは共有したキャッシュをオフラインで読みます（`HF_HUB_OFFLINE=1`）。`STT_MODEL` で別のモデルに差し替えられます。そのモデルも先に取得してください。
+- マイクの `getUserMedia` は **HTTPS か localhost** でしか使えません。研究室の LAN でスマホから `http://<LAN IP>:5173` を開くと、マイクのボタンは出ません。
+
+```bash
+make cert
+# 証明書がある場合だけ frontend の HTTPS を有効にするので再作成する
+docker compose up -d --force-recreate frontend
+# スマホから https://<LAN IP>:5443 を開く
+```
+
+端末に `data/certs/server.crt` を取り込み、証明書を信頼してください。iOS はプロファイルをインストールしたあと「設定 > 一般 > 情報 > 証明書信頼設定」で信頼を有効にします。Android は設定の証明書のインストール（CA 証明書。項目名は端末による）から取り込みます。マイクの使用許可も必要です。`make cert ARGS="追加のIP ホスト名"` で接続先を追加できます。
+
+mkcert で LAN IP を含む証明書を作っても構いません。その場合は `server.crt`・`server.key` を `data/certs/` に置き、mkcert のルート CA を端末で信頼します。`data/certs/` の鍵・証明書は git に入れません（追跡するのは `.gitkeep` だけ）。実地実験の本番は下の「配備のチェックリスト」の**外側 HTTPS nginx** をそのまま使えます（公開用は 5443 を公開しません）。
+
 ## make ターゲット
 
 `make` だけ実行すると一覧が出ます。
 
 | ターゲット | 内容 |
 |---|---|
-| `make up` | 5サービスをビルド＋起動し、ヘルシーになるまで待つ（`PROD=1` で公開用の上書き） |
+| `make up` | 7サービスをビルド＋起動し、ヘルシーになるまで待つ（`PROD=1` で公開用の上書き） |
+| `make cert` | LAN の音声入力用 HTTPS 証明書を作る（追加の DNS/IP は `ARGS=`） |
 | `make down` | 停止・削除 |
 | `make restart` | `down` → `up` |
-| `make build` | backend / frontend のイメージだけビルド |
+| `make build` | backend / frontend / stt のイメージだけビルド |
 | `make ps` | コンテナの状態 |
 | `make logs` / `logs-vllm` / `logs-backend` / `logs-frontend` | ログ追尾 |
 | `make doctor` | 前提診断（docker 権限・nvidia-ctk・GPU コンテナ疎通・HF キャッシュ・ポート・postgres・osrm。`PROD=1` で公開用の確認も） |

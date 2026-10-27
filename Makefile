@@ -1,5 +1,5 @@
 # 鳥海国定公園 観光AIエージェント（Stage 1）
-# `make` でターゲット一覧、`make up` で 3サービス（vLLM / backend / frontend）を一括起動する。
+# `make` でターゲット一覧、`make up` で 全サービスを一括起動する。
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -47,7 +47,7 @@ help: ## ターゲット一覧を表示する
 
 # --- Docker 一括起動 -------------------------------------------------------
 
-up: ## 3サービスを起動（ビルド込み・ヘルシーになるまで待つ）
+up: ## 全サービスを起動（ビルド込み・ヘルシーになるまで待つ）
 	@echo "==> ビルドと起動（初回は vLLM イメージ約9GB の取得あり）"
 	$(COMPOSE) up -d --build --wait --wait-timeout $(WAIT_TIMEOUT) \
 		|| { echo ""; echo "!! 起動に失敗した。make ps / make logs で状態を確認する"; \
@@ -55,19 +55,20 @@ up: ## 3サービスを起動（ビルド込み・ヘルシーになるまで待
 	@echo ""
 	@echo "起動完了"
 	@echo "  UI       http://localhost:5173"
+	@echo "  HTTPS    https://localhost:5443（make cert 後に frontend を再作成）"
 	@echo "  API      http://localhost:8100/health"
 	@echo "  vLLM     http://localhost:8000/v1/models"
 	@echo "  停止は make down、ログは make logs"
 
-down: ## 3サービスを停止・削除する
+down: ## 全サービスを停止・削除する
 	$(COMPOSE) down
 
 restart: ## 再起動する（down → up）
 	$(MAKE) down
 	$(MAKE) up
 
-build: ## backend / frontend のイメージだけビルドする
-	$(COMPOSE) build backend frontend
+build: ## backend / frontend / stt のイメージだけビルドする
+	$(COMPOSE) build backend frontend stt
 
 ps: ## コンテナの状態を表示する
 	$(COMPOSE) ps
@@ -292,3 +293,7 @@ day-end: ## 一日の終わり：バックアップ → 書き出し（db-backup
 .PHONY: fast-create
 fast-create: ## 「はやい」のコンテナを初回作成する（起動しない）
 	$(COMPOSE) --profile fast create vllm-fast
+
+.PHONY: cert
+cert: ## LAN の音声入力用に開発用 HTTPS 証明書を作る（追加の DNS/IP は ARGS= で指定）
+	./scripts/make-dev-cert.sh $(ARGS)

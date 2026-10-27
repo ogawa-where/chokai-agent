@@ -1,6 +1,6 @@
 # 鳥海国定公園 観光AIエージェント（Stage 1）— ローカル一括起動
 #
-#   make up     で 3サービス（vLLM / backend / frontend）が立ち上がる。
+#   make up     で 8サービス（vLLM / model-switcher / postgres / stt / backend / osrm / osrm-foot / frontend）が立ち上がる。
 #   手動起動（venv 直叩き）は docs/08_eval_report.md §7 に残してある。
 #
 # 「はやい」は初回だけ docker compose --profile fast create vllm-fast でコンテナを作る。
@@ -141,6 +141,34 @@ services:
       retries: 10
       start_period: 10s
 
+  # --- 音声入力（GPU は LLM で埋まっているため CPU のみ） ------------------
+  # 音声はメモリで処理して破棄し、保存しない。ポートは公開せず内部通信だけ。
+  stt:
+    build:
+      context: ./stt
+      args:
+        APP_UID: ${DOCKER_UID:-1001}
+        APP_GID: ${DOCKER_GID:-1001}
+    image: chokai-stt:local
+    container_name: chokai-stt
+    restart: unless-stopped
+    volumes:
+      - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/hf-cache:ro
+    environment:
+      HF_HOME: /hf-cache
+      HF_HUB_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      # 計画50 の比較（21編 §21.45）：medium＋固有名詞の初期プロンプトが日本語の地名と速さの釣り合いが最もよい
+      STT_MODEL: ${STT_MODEL:-Systran/faster-whisper-medium}
+      STT_CPU_THREADS: "12"
+      OMP_NUM_THREADS: "12"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
   # --- API（FastAPI + LangGraph。埋め込みは CPU） ----------------------------
   backend:
     build:
@@ -153,6 +181,9 @@ services:
     container_name: chokai-backend
     restart: unless-stopped
     depends_on:
+      stt:
+        # 任意機能なのでモデルの準備完了は待たない。
+        condition: service_started
       model-switcher:
         condition: service_started
       postgres:
@@ -170,6 +201,7 @@ services:
       - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/hf-cache:ro
     environment:
       VLLM_BASE_URL: http://vllm:8000/v1
+      STT_URL: http://stt:9100
       MODEL_SWITCHER_URL: http://model-switcher:9000
       VLLM_FAST_BASE_URL: http://vllm-fast:8000/v1
       VLLM_FAST_MODEL: cyankiwi/Qwen3.5-9B-AWQ-4bit
@@ -268,6 +300,9 @@ services:
         condition: service_started
     ports:
       - "5173:80"
+      - "5443:443"
+    volumes:
+      - ./data/certs:/etc/nginx/certs:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/"]
       interval: 30s

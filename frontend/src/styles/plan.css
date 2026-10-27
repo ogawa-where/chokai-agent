@@ -1079,7 +1079,7 @@ body { font-variant-numeric: tabular-nums; }
 .route-pick-hint { position: absolute; top: 56px; left: 12px; right: 12px; z-index: 450; background: var(--card); padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
 
 /* Read-only model information, beside the composer send control. */
-.composer-input { padding-right: 180px; }
+.composer-input { padding-right: 232px; }
 .composer-actions { align-items: center; gap: 4px; }
 .model-badge { position: relative; }
 .model-trigger { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; font-size: 14px; color: var(--muted-foreground); white-space: nowrap; }
@@ -1110,3 +1110,17 @@ body { font-variant-numeric: tabular-nums; }
 .plan-map .leaflet-control-attribution .plan-map-travel-estimate { display: block; margin-top: 4px; font-size: 11px; line-height: 1.4; opacity: .75; }
 .plan-theme-compact [data-testid="plan-theme"] { display: flex; align-items: baseline; gap: 8px; margin-bottom: 0; }
 .plan-theme-compact [data-testid="plan-theme"] p { margin: 0; }
+
+.voice-button { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border: 1px solid transparent; border-radius: 50%; color: var(--foreground); background: transparent; }
+.voice-button:hover { border-color: var(--border); }
+.voice-button:disabled { color: var(--muted-foreground); opacity: .6; }
+.voice-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.voice-button.is-recording { box-shadow: 0 0 0 2px var(--primary); animation: voice-pulse 1.4s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 5px var(--primary); } }
+@media (prefers-reduced-motion: reduce) { .voice-button.is-recording { animation: none; } }
+.voice-status { position: absolute; top: calc(100% + 8px); right: 0; width: min(420px, calc(100vw - 56px)); font-size: 14px; line-height: 1.5; color: var(--muted-foreground); }
+.voice-status:empty { display: none; }
+.voice-meter { position: absolute; bottom: 4px; width: 20px; height: 3px; background: var(--border); border-radius: 9999px; overflow: hidden; }
+.voice-meter > span { display: block; height: 100%; background: var(--primary); transform-origin: left; }
+
+.composer:has(.voice-status:not(:empty)) { margin-bottom: 52px; }
