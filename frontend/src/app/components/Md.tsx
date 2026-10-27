@@ -5,7 +5,8 @@
 // ストは残す」（unwrapDisallowed）扱いにし、飾りの作り込みや逸脱の余地を増やさ
 // ない（安全方針: 企画情報はエンジンの推薦データのみ、LLM は自由生成しない）。
 import type { ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
+import { rehypeAnswerHighlights } from "../lib/answer-highlights";
 import remarkGfm from "remark-gfm";
 
 // 許可する要素だけを列挙する（それ以外は unwrapDisallowed によりテキストだけ残す）。
@@ -13,6 +14,7 @@ const ALLOWED_ELEMENTS = ["p", "strong", "em", "ul", "ol", "li", "br", "blockquo
 
 interface MdProps {
   children: string;
+  highlights?: readonly string[];
 }
 
 // CommonMark の強調は「**」の両隣の文字で開閉を決めるため、全角の括弧や句読点に接した「**」は
@@ -28,28 +30,34 @@ export function cjkSafeEmphasis(text: string): string {
     .replace(new RegExp(`(?<=[^\\s*])(\\*\\*|\\*)(${cls})`, "g"), "$1\u200B$2");
 }
 
+// Stable component identities preserve the message DOM when marks arrive.
+const MARKDOWN_COMPONENTS: Components = {
+  p: ({ children: c }) => <p className="my-1 first:mt-0 last:mb-0">{c}</p>,
+  strong: ({ children: c }) => <strong className="font-bold">{c}</strong>,
+  em: ({ children: c }) => <em className="italic">{c}</em>,
+  ul: ({ children: c }) => <ul className="my-1 pl-4 list-disc space-y-0.5">{c}</ul>,
+  ol: ({ children: c }) => (
+    <ol className="my-1 pl-4 list-decimal space-y-0.5">{c}</ol>
+  ),
+  li: ({ children: c }) => <li>{c}</li>,
+  blockquote: ({ children: c }) => (
+    <blockquote className="my-1 pl-3 border-l-2 border-muted-foreground/40 text-muted-foreground">
+      {c}
+    </blockquote>
+  ),
+};
+
 /** アシスタント発話の本文を Markdown として整形描画する。ユーザー発話には使わない。 */
-export function Md({ children }: MdProps): ReactNode {
+export function Md({ children, highlights }: MdProps): ReactNode {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
-      allowedElements={ALLOWED_ELEMENTS}
+      rehypePlugins={[[rehypeAnswerHighlights, highlights]]}
+      allowElement={(element) => ALLOWED_ELEMENTS.includes(element.tagName)
+        || (element.tagName === "mark" && Array.isArray(element.properties.className)
+          && element.properties.className.includes("answer-mark"))}
       unwrapDisallowed
-      components={{
-        p: ({ children: c }) => <p className="my-1 first:mt-0 last:mb-0">{c}</p>,
-        strong: ({ children: c }) => <strong className="font-bold">{c}</strong>,
-        em: ({ children: c }) => <em className="italic">{c}</em>,
-        ul: ({ children: c }) => <ul className="my-1 pl-4 list-disc space-y-0.5">{c}</ul>,
-        ol: ({ children: c }) => (
-          <ol className="my-1 pl-4 list-decimal space-y-0.5">{c}</ol>
-        ),
-        li: ({ children: c }) => <li>{c}</li>,
-        blockquote: ({ children: c }) => (
-          <blockquote className="my-1 pl-3 border-l-2 border-muted-foreground/40 text-muted-foreground">
-            {c}
-          </blockquote>
-        ),
-      }}
+      components={MARKDOWN_COMPONENTS}
     >
       {cjkSafeEmphasis(children)}
     </ReactMarkdown>

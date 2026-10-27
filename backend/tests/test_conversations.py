@@ -83,7 +83,8 @@ def parse_sse(body: str) -> list[tuple[str, dict]]:
 
 
 DONE = {"event": "done", "data": {"finish_reason": "stop", "citations": [{"doc": "a.md", "heading_path": ["x"]}],
-                                  "tool_calls": 1, "context_chars_used": 100}}
+                                  "tool_calls": 1, "context_chars_used": 100,
+                                  "highlights": [{"start": 0, "end": 2, "kind": "plan", "text": "最終"}]}}
 
 
 @pytest.fixture
@@ -254,6 +255,10 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     assert meta["snapshot_id"] == snap.id
     assert meta["plan"] is True
     assert meta["replace_reasons"] == ["plan_updated"]
+    assert meta["highlights"] == DONE["data"]["highlights"]
+    assert meta["highlight_count"] == 1
+    history = client.get(f"/conversations/{conv_id}").json()
+    assert history["messages"][1]["meta"] == meta
     assert meta["citations"] == DONE["data"]["citations"]
     assert meta["tools"] == [{"tool": "plan_day", "hit_count": 3}]
 

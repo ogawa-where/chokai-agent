@@ -11,3 +11,12 @@
 .chat-thought p { border-left: 2px solid var(--border); padding-left: 12px; margin-top: 8px; white-space: pre-wrap; }
 .chat-ask-link { font-size: 14px; min-height: 44px; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .chat-thinking-text { animation: none; } }
+
+mark.answer-mark {
+  background: var(--answer-mark);
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

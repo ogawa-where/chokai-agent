@@ -51,12 +51,13 @@ import {
   resolveScrollBehavior,
   takeTypewriterStep,
 } from "../lib/chat-layout";
-import { createClientTurnId } from "../lib/chat-stream";
+import { createClientTurnId, parseHighlights } from "../lib/chat-stream";
 import type {
   ChatStreamHandlers,
   Citation,
   DonePayload,
   FinishReason,
+  Highlight,
 } from "../lib/chat-stream";
 import { AuthError, setLangApi, type User } from "../lib/auth";
 import { t, useLang, type Lang, type TKey } from "../lib/i18n";
@@ -89,6 +90,7 @@ export interface ChatMessage {
   text: string;
   /** そのターンのツール実行トレース（表示専用。LLM へは送らない）。 */
   toolTrace?: ToolTraceEntry[];
+  highlights?: Highlight[];
   thought?: string | null;
   elapsed_ms?: number | null;
   /** done.citations（04編 §4.5-4）。データとして保持し、画面には表示しない。 */
@@ -154,7 +156,7 @@ function restoredMessages(detail: ConversationDetail): ChatMessage[] {
       ? typeof m.meta.answer === "string"
         ? { role: "user", text: m.meta.answer, hasPlan: true }
         : { role: "user", text: m.content, note: true }
-      : { role: m.role, text: m.content, toolTrace: planTraceEntries(m.meta?.trace), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
+      : { role: m.role, text: m.content, toolTrace: planTraceEntries(m.meta?.trace), highlights: parseHighlights(m.meta?.highlights), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
   );
 }
 
@@ -559,6 +561,7 @@ export function ChatScreen({
           role: "assistant",
           text: noPlanText ?? (answerRef.current || t("chat.empty_answer")),
           toolTrace: toolTraceRef.current,
+          highlights: parseHighlights(done.highlights),
           thought: done.thought,
           elapsed_ms: done.elapsed_ms,
           citations: done.citations ?? [],
@@ -1272,20 +1275,21 @@ export function ChatScreen({
                 )}
 
                 <div className="flex flex-col gap-4">
-                  {messages.map((m, i) => (
+                  {(pending && streamingText !== null ? [...messages, { role: "assistant" as const, text: streamingText }] : messages).map((m, i) => (
                     <div key={i} className="contents">
+                      {i === messages.length && <ToolTrace entries={toolTrace} status={thinkingStatus} />}
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
                       {m.role === "assistant" && ((m.toolTrace?.length ?? 0) > 0 || !!m.thought) && !(revealing && m.text === revealRequest?.text) && (
                         <ToolTrace entries={m.toolTrace ?? []} thought={m.thought} elapsed_ms={m.elapsed_ms} collapsed />
                       )}
-                      {revealing && i === planAnchor && m.role === "assistant" && m.text === revealRequest?.text ? null : i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
+                      {i === messages.length && planThisTurn && withoutAsk(m.text) === "" ? null : revealing && i === planAnchor && m.role === "assistant" && m.text === revealRequest?.text ? null : i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
                         // 記録は state に残し、レイアウト上の余白も作らない。
                         <div data-testid="chat-plan-anchor" aria-hidden="true" hidden style={{ height: 0 }} />
                       ) : (
                         <div
                           ref={m.role === "user" ? latestUserRef : undefined}
                           aria-live={m.role === "assistant" && m.text === revealRequest?.text ? "polite" : undefined}
-                          data-testid={`chat-message-${m.role}`}
+                          data-testid={i === messages.length ? "chat-streaming" : `chat-message-${m.role}`}
                           className={
                             m.role === "user" ? "bubble-user" : "bubble-assistant"
                           }
@@ -1298,7 +1302,7 @@ export function ChatScreen({
                           {/* アシスタントのみ Markdown 描画。ユーザー発話はプレーンのまま
                           ——本人の入力を勝手に解釈・装飾しない。 */}
                           {m.role === "assistant" ? (
-                            <AssistantAnswer>{i === planAnchor ? withoutAsk(m.text) : m.text}</AssistantAnswer>
+                            <AssistantAnswer highlights={m.highlights?.map(h => h.text)}>{i === planAnchor || (i === messages.length && planThisTurn) ? withoutAsk(m.text) : m.text}</AssistantAnswer>
                           ) : (
                             m.text
                           )}
@@ -1319,18 +1323,6 @@ export function ChatScreen({
                     </div>
                   ))}
 
-                  {/* 進行中のツールトレース（FR-1.4）。本文が来ても消さず、上に残す。 */}
-                  {pending && streamingText !== null && <ToolTrace entries={toolTrace} status={thinkingStatus} />}
-
-                  {pending && streamingText !== null && !(planThisTurn && withoutAsk(streamingText) === "") && (
-                    <div
-                      className="bubble-assistant"
-                      style={{ fontSize: "16px", lineHeight: 1.75 }}
-                      data-testid="chat-streaming"
-                    >
-                      <AssistantAnswer>{planThisTurn ? withoutAsk(streamingText) : streamingText}</AssistantAnswer>
-                    </div>
-                  )}
                   {/* 進行中のターンで届いたプラン（本文より先に届く：§7.1）。 */}
                   {pending && planThisTurn && planBlock}
                   {/* 思考中表示。本文到着後は同じ位置を進行中バブルに譲る。 */}

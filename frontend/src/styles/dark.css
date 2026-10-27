@@ -1,6 +1,7 @@
 /* 暖かい炭色の地と読みやすい文字色。 */
 @media (prefers-color-scheme: dark) {
   :root {
+    --answer-mark: #5A4720;
     color-scheme: dark;
 
     /* --- Surface --- */

@@ -2,6 +2,8 @@
 
 /* 暖かい地と読みやすい文字色。 */
 :root {
+  /* --foreground #2E2C29 on highlight background — WCAG contrast 10.98:1 (AA). */
+  --answer-mark: #F6E3B4;
   --notice-check-overlay: var(--card);
   --route-label-overlay: var(--card);
   /* 行程の注意表示に使う三段階の色。 */
@@ -102,6 +104,8 @@
  * NOTE: ダークトグルは未配線で、現状このブロックは適用されない（Stage 1 の任意項目）。
  */
 .dark {
+  /* --foreground #ECE8E1 on highlight background — WCAG contrast 7.30:1 (AA). */
+  --answer-mark: #5A4720;
   color-scheme: dark;
 
   /* --- Surface --- */

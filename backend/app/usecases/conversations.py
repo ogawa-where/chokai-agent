@@ -9,6 +9,8 @@ plan_payload で渡す：§4.3「今のプラン」の要約は保存済み snap
 """
 from __future__ import annotations
 
+from app.usecases.highlights import compute_highlights
+
 from app.usecases.llm_profile import message_meta
 
 import json
@@ -161,6 +163,16 @@ async def last_thought(repos: Repos, conversation_id: int) -> str | None:
 def _thought_meta(thought: str | None, elapsed_ms: int | None) -> dict:
     """考えの要約と時間は、あるときだけ meta に残す（無い行の meta は今までと同じ形）。"""
     return {"thought": thought, "elapsed_ms": elapsed_ms} if thought else {}
+
+
+def _plan_highlight_meta(text: str, payload: PlanPayload, lang: str) -> dict:
+    highlights = []
+    try:
+        highlights = compute_highlights(text, "", lang=lang, plan_mode=True, plan_payload=payload)
+    except Exception:
+        logger.exception("highlights: computation failed")
+    logger.info("highlights: %d", len(highlights))
+    return {"highlights": highlights, "highlight_count": len(highlights)}
 
 
 async def persist_pending_question(repos: Repos, conv_id: int, payload: PlanPayload, lang: str,
@@ -744,11 +756,11 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             reply_message = ack + (" " if lang == "en" else "") + reply_message
         if premise:
             reply_message = premise + (" " if lang == "en" else "") + reply_message
-        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **_plan_highlight_meta(reply_message, payload, lang), "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit'):
         reply_message = payload.change_note
         if reply_message:
-            await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+            await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), **_plan_highlight_meta(reply_message, payload, lang), 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if payload.status != "ok" and answer:
         await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
     await repos.touch_conversation(conv.id, now)
