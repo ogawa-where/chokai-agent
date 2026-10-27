@@ -1,0 +1,135 @@
+"""計画54：質問待ち・プラン無しのときに plan_day へ回すかの純粋な判定（状態は変えない・モデルは呼ばない）。
+
+線の引き方（L3-EN-NAT-003：日付待ちのあと、質問・相づち・雑談がすべて plan_day に回り、定型の
+「日付を教えてください」が13回続いた）:
+- 質問待ち（need_*）では、発話がその問いへの答えらしいとき（pending_answer）か、プランの依頼・
+  条件の変更（日付・時刻・人数・車・行き先）を含むときだけ plan_day に回す。疑問文・相づち・雑談は
+  ふつうの経路（検索・scope_note・相づち）で答え、カードは表示のまま残す。
+- プランが無いときは、プラン・日帰り・行き先・過ごし方の相談（plan_intent）のときだけ plan_day を渡す。
+  好み・経験・感想だけの文（「旅行が好き」「写真が趣味」）では渡さない。
+"""
+import re
+import unicodedata
+from datetime import date
+
+
+def _text(text):
+    return unicodedata.normalize('NFKC', text or '').casefold().replace('’', "'").strip()
+
+
+# 「どこでもいい」「何時からでも」「なんでも」は疑問ではなく答え（おまかせ）
+_ANY = re.compile(r'(?:どこ|いつ|何時|なん時|なに|何|どれ|どちら|どっち)(?:から|で|に)?でも|なんでも')
+_QUESTION_JA = re.compile(
+    r'[?？]|(?:です|ます|でしょう|ある|あります|いる|います)か|かな[。.!]*$|かしら|教えて'
+    r'|どこ|いつ|何|なに|なん[でだの]|どう(?!ぞ)|どれ|どの|どんな|どちら|どっち|なぜ|いくら')
+_QUESTION_EN = re.compile(
+    r"(?:^|[.!;,]\s*|\b(?:so|and|but|okay|ok|oh|hmm|well)\s*,?\s+)"
+    r"(?:what|when|where|which|who|whose|why|how|is|are|was|were|do|does|did|can|could|would|will|should|shall|may|isn't|aren't|don't|doesn't)\b"
+    r"|\bi wonder\b|\bwondering\b|\btell me\b|\bi'd like to know\b")
+
+
+def question(text):
+    """疑問文か（？、疑問詞、文頭の助動詞、「〜ですか」「I wonder」）。「どこでもいい」は疑問にしない。"""
+    t = _ANY.sub('', _text(text))
+    return bool(_QUESTION_JA.search(t) or _QUESTION_EN.search(t))
+
+
+_PLAN_WORDS = re.compile(
+    r'プラン|日帰り|行きたい|行こう|行ける|行って(?!き|た)|出かけ|過ごし|予定|コース|組んで|どこに行|何をし|見たい|散策したい|入りたい'
+    r"|\b(?:plan|planning|itinerary|trip|visit|go to|go on|want to go|like to walk|like to start|recommend.*places|see waterfalls)\b")
+# 依頼の形（疑問の形でも依頼として読む：「Can we plan ...?」「明日にしてもらえますか」）
+_STRONG_PLAN = re.compile(r'プラン|日帰り|組んで|作って|\b(?:plan|itinerary|day trip)\b')
+_SMALL_TALK_DATE = re.compile(r'天気|寒|暑|雨|雪|晴れ|\b(?:cold|hot(?!\s*springs?)|rain|snow|sunny|weather|forecast|was|yesterday)\b')
+
+
+def plan_intent(text, today=date(2000, 1, 1)):
+    """プランが無いときに plan_day を渡してよい発話か（プラン・日帰り・行き先・過ごし方の相談）。"""
+    from app.usecases.plan_day import bare_recommendation, find_date_phrases, wants_plan_first
+    t = _text(text)
+    if _PLAN_WORDS.search(t) or bare_recommendation(t) or wants_plan_first(text):
+        return True
+    # 日付だけの書き出し（「明後日」「Tomorrow from 9」）は行程の相談の省略形。天気・過去の話は除く
+    return bool(find_date_phrases(t, today)) and not question(t) and not _SMALL_TALK_DATE.search(t)
+
+
+_DAY_WORDS = re.compile(r'曜日|[月火水木金土日]曜|週末|\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend)\b')
+_TIME_WORDS = re.compile(
+    r'\d|[一二三四五六七八九十]+時|朝|午前|午後|昼|夕方|日の入り|今から|すぐ'
+    r'|\b(?:morning|afternoon|noon|midday|evening|sunset|now|right away|early|late)\b')
+_ORIGIN_WORDS = re.compile(
+    r'現在地|(?:駅|道の駅|市|町|村|インター|IC|空港|ホテル|旅館|自宅|家)(?:から|を出発|から出発|です|で)?[。.!]*$|から(?:出発|出ます|行きます|です)?[。.!]*$'
+    r"|\b(?:station|michi.no.eki|airport|hotel|interchange)\b|^(?:starting |leaving )?from\b|^(?:from )?here\b|^(?:tap|org-)", re.I)
+_ANY_ANSWER = re.compile(r'どれでも|どちらでも|どっちでも|どこでも|いつでも|何時(?:から)?でも|でも(?:いい|大丈夫|構わない)|任せ|\b(?:any|either|whichever|anything)\b')
+_CONDITION = re.compile(
+    r'(?:\d+|[一二三四五]|one|two|three|four|five|six)\s*(?:人|名|adults?|people|persons?|of us)|ひとり|ふたり|一人|二人|三人|夫婦|家族|子ども|子供|小学|中学|幼児|赤ちゃん'
+    r'|出発|帰りたい|に帰|までに|まで(?:に)?(?:戻|帰)|\d{1,2}\s*時|\d{1,2}:\d{2}|午前|午後|(?:朝|昼|夕方)から'
+    r"|\b(?:alone|solo|by myself|couple|family|kids?|children|toddler|baby|start(?:ing)? (?:at|from|around)|leave at|back by|be back|return by|in the (?:morning|afternoon)|\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.))\b")
+_REQUEST = re.compile(r"\b(?:can|could|shall) (?:we|you)\b|\blet's\b|\bplease\b|にして|して(?:ください|ほしい|もらえ)|でお願い|お願いします|に変え|に変更")
+
+
+def pending_answer(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
+    """表示中の問い（need_*）への答えらしいか（値が正しいかではない）。"""
+    from app.usecases import plan_day as p
+    from app.usecases.small_talk import small_talk_kind
+    t = _text(text)
+    if not shown or not shown.status.startswith('need_') or not t:
+        return False
+    q = shown.question
+    key = q.key if q else {'need_date': 'visit_date', 'need_time': 'start_time', 'need_experience': 'experience'}.get(shown.status)
+    if q and key in p._SITUATIONAL_WORDS and p._short_reply(t) in (*p._YES, *p._NO):
+        return True
+    if small_talk_kind(t, lang):
+        return False
+    asks = question(t)
+    if key == 'visit_date':
+        # 「明後日はどう？」は日付の答え。「明日の天気は？」は問い
+        dated = bool(p.find_date_phrases(t, today) or _DAY_WORDS.search(t) or re.fullmatch(r'\d{1,2}(?:日)?[。.!]*', t))
+        return dated and not (asks and (_SMALL_TALK_DATE.search(t) or p.FACT_WORDS.search(text)))
+    if asks:
+        return False
+    if q and any(o.label.casefold() in t or o.answer and o.answer.casefold() in t for o in q.options if o.label):
+        return True
+    if q and re.fullmatch(r'(?:第)?\d+(?:番|つ目)?(?:目)?(?:で|です|がいいです)?[。.!]*|(?:the )?(?:first|second|third|1st|2nd|3rd)(?: one)?[.!]*', t):
+        return True
+    if key in ('start_time', 'end_time', 'start_past', 'stay'):
+        from app.usecases.planning.stay import parse_stay
+        return bool(parse_stay(t, lang) or _TIME_WORDS.search(t) or _ANY_ANSWER.search(t) or p._OMAKASE_VALUES.search(t))
+    if key == 'origin':
+        from app.usecases.planning.origin import resolve_place, stated_origin
+        return bool((data and (resolve_place(t.rstrip('。.'), data, lang) or stated_origin(t, data, lang)))
+                    or _ORIGIN_WORDS.search(text.strip()))
+    if key in ('values', 'interest'):
+        # 価値の問いには自由な願い（「とにかく休みたい」「のどかな時間を過ごしたい」）も答え。読めなければ
+        # 分類（value_answer）に回る。疑問・相づちでなければ答えとして読む（従来の pending_values_answer_guard）
+        return True
+    if key in ('experience', 'focus'):
+        from app.usecases.planning.edit_parse import mentioned_activities
+        return bool(p._OMAKASE_VALUES.search(t) or _ANY_ANSWER.search(t)
+                    or any(p.value_mentions(t, lang, broad=True))
+                    or any(re.search(ja + r"|\b(?:" + en + r")s?\b", t) for ja, en in p._INTEREST_WORDS.values())
+                    or re.search(r'人が多い|混雑|静か|歴史|\b(?:crowds?|quiet|history)\b', t)
+                    or (data and mentioned_activities(t, data)))
+    if key in p._SITUATIONAL_WORDS:
+        return any(w in t for words in p._SITUATIONAL_WORDS[key] for w in words)
+    # そのほかの問い（人数・同行者・食事など）：疑問・相づちでなければ答えとして読む（従来どおり）
+    return True
+
+
+def condition_change(text, today=date(2000, 1, 1)):
+    """プランの依頼・条件の変更（日付・時刻・人数・車・行き先）を含むか。"""
+    from app.usecases import plan_day as p
+    t = _text(text)
+    return bool(plan_intent(text, today) or p.stop_questions_requested(text) or p.car_mention(text)
+                or _CONDITION.search(t))
+
+
+def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
+    """質問待ちのとき plan_day に回してよいか。疑問文は、依頼の形で条件・プランを含むときだけ回す。"""
+    from app.usecases import plan_day as p
+    if pending_answer(shown, text, lang, today, data):
+        return True
+    t = _text(text)
+    if question(text):
+        return bool(_STRONG_PLAN.search(t) or (_REQUEST.search(t) and (condition_change(text, today) or p.find_date_phrases(t, today)))
+                    or p.wants_plan_first(text))
+    return condition_change(text, today)

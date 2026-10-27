@@ -458,9 +458,26 @@ def build_graph(
         shown = bool(turn and turn.plan_payload and turn.plan_payload.status == 'ok')
         active_tools = [*tools, edit_plan] if shown and 'edit_plan' in tools_by_name and not any(t.name == 'edit_plan' for t in tools) else tools
         from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
+        from app.usecases.pending_reply import pending_plan_allowed, plan_intent
+        # 計画54（L3-EN-NAT-003）：プランが無いとき・質問待ち（need_*）のときは、プランの相談・問いへの答え・
+        # 条件の変更のときだけ plan_day を渡す。ほかは検索・scope_note で答え、待っている問いのカードは残す
+        pending = bool(turn and turn.plan_payload and turn.plan_payload.status.startswith('need_'))
+        if turn and (pending or not turn.plan_payload):
+            today = (turn.now or plan_day_module.datetime.now(plan_day_module.JST)).date()
+            allowed = (pending_plan_allowed(turn.plan_payload, turn.user_text, turn.lang, today, get_planning_data(settings))
+                       if pending else plan_intent(turn.user_text, today))
+            if not allowed:
+                ordinary = [tool for tool in tools if tool.name != 'plan_day']
+                if not ordinary:
+                    return llm
+                if not state.get('tool_call_count', 0) and settings.force_first_tool_call:
+                    return llm.bind_tools(ordinary, tool_choice='required')
+                return llm.bind_tools(ordinary)
         if turn and is_plan_reflection(turn.user_text):
             return llm
-        if turn and turn.plan_payload and (is_plan_question(turn.user_text) or (plan_day_module.is_question(turn.user_text)
+        if pending and not state.get("tool_call_count", 0) and "plan_day" in tools_by_name:
+            return _bind_plan_first(llm, tools)  # 問いへの答え・条件の変更（plan_day が読む）
+        if turn and turn.plan_payload and not pending and (is_plan_question(turn.user_text) or (plan_day_module.is_question(turn.user_text)
                 and not plan_day_module.recognized_plan_request(turn))):
             # 表示中のプランへの問いは検索だけを渡す。最初の1回は検索を強制する（計画54：強制が無いと
             # 検索せずに「確認できませんでした」と答えた）
@@ -471,12 +488,6 @@ def build_graph(
             if (shown and 'edit_plan' in tools_by_name and edit_requested(turn)
                     and not plan_day_module.normal_plan_readers(turn)):
                 return _bind_plan_first(llm, active_tools, 'edit_plan')
-            turn = (config.get("configurable") or {}).get("plan_turn") if config else None
-            if (turn is not None and turn.plan_payload is not None
-                    and turn.plan_payload.status in ("need_experience", "need_question", "need_date", "need_time")
-                    and not FACT_WORDS.search(turn.user_text) and not asks_fact_beyond_plan(turn.user_text)
-                    and "plan_day" in tools_by_name):
-                return _bind_plan_first(llm, tools)
             if (turn is not None and turn.plan_payload is not None
                     and turn.plan_payload.status in ("ok", "no_plan")
                     and (plan_day_module.recognized_plan_request(turn) or (
@@ -1033,6 +1044,8 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
 
 def _chat_plan_text(payload, turn, settings):
     text = _raw_chat_plan_text(payload, turn, settings)
+    from app.usecases.conversation_memory import omit_repeated_pending_question
+    text = omit_repeated_pending_question(text, payload, turn.prev_assistant, turn.lang)
     before = turn.plan_payload
     changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
     return distinct_plan_reply(strip_history_markers(text, turn.lang, changed=changed), getattr(turn, 'recent_assistant', []),
