@@ -60,7 +60,7 @@ const DICT = {
   "admin.fast": { ja: "はやい", en: "Fast" },
   "admin.switch": { ja: "切り替える", en: "Switch" },
   "admin.confirm_model": { ja: "「{model}」に切り替えます。この間は全員の会話が止まります。よろしいですか？", en: "Switch to {model}? Everyone’s conversations will pause during the switch." },
-  "admin.switching": { ja: "切り替え中…1〜2分かかります。この間は全員の会話が止まります", en: "Switching… this takes 1–2 minutes. Everyone’s conversations are paused." },
+  "admin.switching": { ja: "切り替え中…40秒〜2分ほどかかります。この間は全員の会話が止まります", en: "Switching… this takes 40 seconds to 2 minutes. Everyone’s conversations are paused." },
   "admin.starting": { ja: "起動中", en: "Starting" },
   "admin.switched_at": { ja: "最後の切り替え", en: "Last switched" },
   "admin.disabled": { ja: "モデル切り替えが設定されていないため使えません", en: "Model switching is not configured" },

@@ -58,7 +58,7 @@ it("モデル確認後に切り替え中の文と無効なボタンを出す", a
   const dialog = await screen.findByRole("dialog"); expect(dialog).toHaveTextContent("全員の会話が止まります");
   mock.mockImplementation(() => Promise.resolve(json(200, { ...model, switching: true, target: "fast" })));
   fireEvent.click(within(dialog).getByRole("button", { name: "変更する" }));
-  expect(await screen.findByRole("status")).toHaveTextContent("切り替え中…1〜2分かかります");
+  expect(await screen.findByRole("status")).toHaveTextContent("切り替え中…40秒〜2分ほどかかります");
   expect(screen.getAllByRole("button", { name: "切り替える" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
   expect(mock).toHaveBeenCalledWith("/admin/model", expect.objectContaining({ method: "POST", body: JSON.stringify({ target: "fast" }) }));
 });
