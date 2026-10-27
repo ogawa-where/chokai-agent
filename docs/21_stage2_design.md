@@ -3789,3 +3789,65 @@ WebGL が無い、style が 5 秒で来ない、初回の描画が 8 秒で終�
 **実機**（390×844・1280×800、`docs/images/plan42/`）：m-login-password（2段目のパスワード欄。入力前）、d-sidebar-admin-link、m-admin-top・d-admin-top、m-confirm-role・d-promoted（別の利用者を Admin にして戻した）、m-last-admin、m-member-denied（member は画面も API も 403）、m-confirm-model・m-switching・d-switching、m-chat-during-switch（503 の文）、d-switched、m-chat-after-switch-fast（切り替え後に答える、meta は `cyankiwi/Qwen3.5-9B-AWQ-4bit`）。
 
 **テスト**：backend 5,015 passed（＋PostgreSQL の契約 13 件はコンテナの中で）、frontend 885、model-switcher 10。
+
+### 21.46 返事の要点に印をつける（2026-10-28、計画51）
+
+**研究者の要望（原文）**：「現状チャットの際に文字がダーっと出てくる感じですが、強弱をつけたいので強調部分（ユーザーが求めている部分）にはアンダーラインまたはマーカーをつけるような工夫をしたいです。」
+判断の記録は `.superpowers/sdd/2026-10-28-51-highlight/progress.md`。
+
+**何に印をつけるか**（`backend/app/usecases/highlights.py`）
+
+- `answer`：問いに直接答える文・節。「予約は不要です」「駐車場はあります」、場所がどんなところかを答える文など。事実に印があれば、答えの文には付けない。
+- `fact`：問われた事実（料金・営業時間・電話・予約・駐車場の台数・距離／所要時間・季節／開いている時期）。事実の値は、そのターンの検索結果（`tool_texts`）にある値だけ。表記の揺れは整えて照合し、検索しなかったターンや根拠にない値には事実の印をつけない。時刻の範囲は両端の数字が別々にあるだけでは足りない。
+- `plan`：その日の軸を言うテーマの文、無ければ「〜で n 件組みました」の文。変更のターンは変更の文を優先する。成立したプラン（`status=ok`）だけで、聞き取りの問いのターンや新しい相談を勧めるターンには付けない。
+
+1つの返事で最大3か所、重ならない範囲。1か所は1行の中の節程度、日本語60字／英語120字まで。プランは軸の1文だけに絞る。長い文は節や事実の値まで短くし、収まらなければ付けない。
+注意・但し書き・安全上の注意の塊・問いの後の案内 hints・「最新情報は〜確認」などの定型の後置きには付けない。出典の括弧やリンクの記法、印の端の `**`・`*`・空白・句読点は外す。不明・確認できない答え、範囲外・根拠なしの定型返答にも付けない。最初の文が「確かめられなかった／資料に明記がない」なら、その返事全体に印を付けず、途中の不確かな文の中にも付けない。印は「※」の注記の手前で切る。印の中で開いて閉じた括弧は閉じ括弧まで含め、開いたままの括弧はその手前で切る。
+
+**見た目**（`frontend/src/styles/theme.css`・`dark.css`・`chat-thought.css`）
+
+`<mark class="answer-mark">` のやわらかいマーカー1種。山吹の薄い背景（ライト `#F6E3B4`、ダーク `#5A4720`）、左右2px・角3px。下線・太字・文字色の変更はしない（`color: inherit`。本文に元からある Markdown の太字は保つ）。文字とのコントラストはライト **10.98:1**、ダーク **7.30:1**。ダークは `.dark` とシステムの暗い配色の両方に色を持つ。
+
+**仕組み**
+
+固定のプロンプト＋ツールが **6,379/6,400 トークン**で余地がなく、LLM に印を選ばせると根拠のない語を目立たせる恐れもある（正直さ）。プロンプトには指示を足さず、問いの種類と事実の型からコードが決める。追加のモデル呼び出しはない。
+`chat_turn.py` は照合・注意文・英語の整え（計画23）・`answer_replace` まで済んだ最終本文から抽出し、`schemas/chat.py` の `Highlight`（`start`・`end`・`kind`・`text`）を `done.highlights` に載せる。`routers/chat.py` はその配列を assistant の meta に保存し、`highlight_count` を件数から計算する。現実装では **`done` は `highlights`、保存する meta は `highlights` と `highlight_count`**。`conversations.py` のプラン操作による返事も同じ抽出で meta を保存する。`/plan` の応答は保存した meta と同じ `reply_highlights` を返し、その場で返事に印を出す。`Highlight` の型は schemas の依存の規則（schemas は他の app を import しない）に合わせて `schemas/chat.py` と `schemas/plan.py` の両方に置く。抽出に失敗したら空配列で返事を続ける。
+
+画面（`frontend/src/app/lib/answer-highlights.ts`・`Md.tsx`）は offsets ではなく `text` で表示中の本文から探す。出典の括弧（`splitInlineSources`）や問いの行（`withoutAsk`）を除いて描くので、保存本文の offsets は表示とずれるため。offsets は分析・検証用に残す。Markdown の強調記号・ゼロ幅空白・空白の揺れを整えて照合し、表示にない文字列は塗らない。同じ文字列なら最初の未使用の箇所を選ぶ。
+Markdown の境界をまたぐ印はテキストの節点ごとに分け、`<strong>`・`<em>` を保ち、段落や箇条書きの項目の境界では止める。モデルが本文に書いた生の `<mark>` は通さない。
+流している間は付けず、`done` が届いて最終本文が確定してから一度だけ付ける。再読込は保存した meta から復元する。
+
+**試験**
+
+- backend 全体：**5,176 passed**（14 skipped・10 deselected、最終実行で確認）。`tests/test_highlights.py` **155件**。抽出3種・根拠の照合・最大3か所・日英の上限・注意と後置きの除外に加え、駐車台数・不確かな文・事実の優先・注記と括弧・`/plan` の応答と保存 meta の一致・schemas の依存の規則を確認。全体の実行は `cd backend && timeout 900 .venv/bin/pytest -q -p no:cacheprovider`。asyncio の待機が止まるため、`/tmp` の selector の待機間隔を短くする回避策を使い、コードは変更していない。
+- frontend 全体：**956 passed**、`tsc`・`build` 成功。`src/app/components/highlights.test.tsx` **29件**。Markdown の境界・閉じ括弧・記号の整え・空白・出典除去後の照合・生タグの拒否・DOM の保持・保存 meta の復元・流している間は印なし／完了後に表示・ダークの色・不正データの除外と最大3件・SSE と `/plan` の受信を扱う。
+
+問答の台本10本（L2-JA-FIRST-001, L2-JA-Q-001〜004, L2-JA-SAFE-002, L2-EN-Q-001〜003, L2-EN-SAFE-002）33ターン×1回、全て合格（[eval/results/dialogue-p51-qa.md](../eval/results/dialogue-p51-qa.md)）。1回のため予備評価。本文は変えない（表示だけ）。最初の実走で見つかった5点（駐車場の台数に印がない、括弧が開いたままになる、確かめられなかった答えに印がつく、「〜ある？」の答えに印がない、営業時間の語から値までを拾えない）は修正済み。
+
+**画面の確認**（390×844、ライト／ダーク）
+
+| 場面・確認結果 | ライト | ダーク |
+| --- | --- | --- |
+| 丸池様の説明：答えの文1つに印 | [maruike-light](images/plan51/maruike-light.png) | [maruike-dark](images/plan51/maruike-dark.png) |
+| 祓川ヒュッテの予約：資料に「明記はありません」と答えるため印なし（正しい振る舞い） | [haraigawa-light](images/plan51/haraigawa-light.png) | [haraigawa-dark](images/plan51/haraigawa-dark.png) |
+| あぽん西浜：営業時間・大人料金・小学生料金の3つに印 | [apon-light](images/plan51/apon-light.png) | [apon-dark](images/plan51/apon-dark.png) |
+| 英語のあぽん西浜：同じく営業時間・大人料金・小学生料金の3つに印 | [en-light](images/plan51/en-light.png) | [en-dark](images/plan51/en-dark.png) |
+| プラン：テーマの文1つに印 | [plan-light](images/plan51/plan-light.png) | [plan-dark](images/plan51/plan-dark.png) |
+
+画像10点は `docs/images/plan51/` に配置済み。再読込でも同じ印を確認。実機の確認は本体の stack を作り直さず、この作業ツリーから作った別の `p51-backend`／`p51-frontend`（専用ネットワーク `p51net`、vLLM と Postgres は共有）で行った。計画50の未コミット作業を巻き込まないための裁定による。
+
+**判断**（進捗記録の Ruling を原文のまま転記）
+
+- Ruling: 印はコードが決める（プロンプトでは指示しない） — why: 固定のプロンプト＋ツールが 6,379/6,400 トークンで余地がなく、LLM に印を選ばせると根拠のない語に印がつく恐れ（正直さ）。照合・注意文・英語の整え（計画23）まで終えた最終の本文に、問いの種類と事実の型から決定的に当てる — cost if wrong: 問いの言い回しが型に合わないと印がつかない（表示だけなので答えは損なわない）。
+- Ruling: 印は1種類＝やわらかいマーカー（`<mark>`・山吹の薄い背景・文字色は変えない・下線は使わない） — why: 2種類あると「どちらが大事か」を読み手に考えさせる。太字は既に Markdown で使われ、文字色の変更はリンクや注意と紛れる。`<mark>` はスクリーンリーダーにも意味が伝わる — cost if wrong: 一番大事な1か所の差が出ない（件数を最大3に絞って補う）。
+- Ruling: 1つの返事に最大3か所、1か所は1行の中・節（clause）程度の長さ（日本語 60 字／英語 120 字まで） — why: 多いと雑音になり、段落ごと塗ると強弱が消える — cost if wrong: 長い答えで要点が取りこぼされる。
+- Ruling: 印をつけるのは (a) 問いに直接答える文・節（予約は不要です／〜はあります 等）、(b) 問われた事実（料金・時間・電話・予約・距離/所要・季節/開いている時期）、(c) プランの返事はその日の軸を言う1文（テーマの文、無ければ「〜で n 件組みました」の文。変更のターンは変更の文）。注意・但し書き・定型の後置き（安全上の注意の塊、問いの後の案内 hints、「最新情報は〜確認」等）には決してつけない — cost if wrong: 問いと関係の薄い文に印がつく。
+- Ruling: 事実の印は根拠のあるものだけ — 事実の値（時刻・金額・電話番号・月）が、そのターンの検索結果（tool_texts）に現れるときだけ印をつける。検索しなかったターンには事実の印をつけない — why: 照合を通った本文でも、印は「確かな要点」の合図になるため — cost if wrong: 正しい事実にも印がつかないことがある。
+- Ruling: 返事の meta に `highlights: [{start, end, kind, text}]` と `highlight_count` を保存（`done` イベントにも載せる）。画面は offsets ではなく `text` で表示中の本文から探して印をつける（offsets は分析・検証用） — why: 画面は出典の括弧（splitInlineSources）や問いの行（withoutAsk）を取り除いてから描くので、保存した本文の offsets は表示とずれる — cost if wrong: 同じ文字列が本文に2回あると最初の方に印がつく（実害は小さい）。
+- Ruling: 流している最中は印をつけない。`done` が届いてから一度だけつける（ちらつき無し）。再読込は保存した meta から同じ印。
+- Ruling: Markdown の境界をまたぐ印は、テキストの節点ごとに分けて塗る（太字の中・外にまたがっても `<strong>` を壊さない）。印の端の `**`・`*`・空白・句読点は外す。
+- Ruling: 事実に印があれば「答えの文」には付けない — why: 実機で、予約の事実2か所のあとに関係の薄い文（「それ以外の日は避難小屋として…」）へ印がついた。事実が問いに答えている — cost if wrong: 事実の印だけでは結論（はい／いいえ）が伝わりにくい答えがある。
+- Ruling: 答えの最初の文が「確かめられなかった／資料に明記がない」なら、その返事には印を1つもつけない。途中の不確かな文にも付けない — why: 実機で、確かめられなかった答えの中の別の場所（西浜海水浴場の遊泳時間）や「明記はありません」に印がつき、確かな要点の合図として誤解を招く — cost if wrong: 確かめられなかった答えの中の確かな補足（電話番号など）に印がつかない。
+- Ruling: 印は「※」の注記の手前で切り、印の中で開いた括弧の閉じ括弧は含める。
+- Ruling: /plan で組んだプランの返事は応答の `reply_highlights` でその場に印を出す（保存した meta と同じ）。Highlight の型は schemas の依存の規則（schemas は他の app を import しない）に合わせて chat と plan の両方に置く。
+- Ruling: 実機の確認は、計画50 の未コミットの作業が本体の作業ツリーにあるため、本体の stack を作り直さず、作業ツリーから作った別の backend／frontend（`p51-backend`／`p51-frontend`、専用ネットワーク p51net、vLLM と Postgres は共有）で行う — why: 他チームの作業途中の変更を巻き込まない — cost if wrong: 本番の構成と違う所（compose の差分）は見ていない。
