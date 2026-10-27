@@ -8,8 +8,8 @@ const block = (selector: string) => css.slice(css.indexOf(selector + " {")).spli
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 it("アプリの角丸は設計のスケールを使う", () => {
   for (const file of [...walk(path.join(src, "app")), ...walk(path.join(src, "styles"))].filter(f => /\.(tsx|css)$/.test(f))) {
-    // 停止記号の3pxと地図出典バッジの6pxは用途別の例外。
-    const text = readFileSync(file, "utf8").replace(/\.(?:composer-stop|plan-map-attribution-text)\s*\{[^}]*\}/g, "");
+    // 停止記号・要点マーカーの3pxと地図出典バッジの6pxは用途別の例外。
+    const text = readFileSync(file, "utf8").replace(/\.(?:composer-stop|answer-mark|plan-map-attribution-text)\s*\{[^}]*\}/g, "");
     expect(text, file).not.toMatch(/\brounded-sm\b|\brounded(?=[\s"]|$)|rounded-\[(?:2|4|6)px\]|border-radius:\s*(?:0|[2-6]px)\s*;/);
   }
 });

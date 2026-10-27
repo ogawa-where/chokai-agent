@@ -67,6 +67,11 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
     assert 'language_cleanup' in events[-2]['reasons']
     saved = await repos.list_messages(prep.conversation.id)
     assert saved[-1].content == expected
+    spans = events[-1]['highlights']
+    assert spans and spans[0]['text'] == 'Maruike-sama is a spring-fed pond'
+    assert all(expected[s['start']:s['end']] == s['text'] for s in spans)
+    assert saved[-1].meta['highlights'] == spans
+    assert saved[-1].meta['highlight_count'] == len(spans)
 
 
 def test_plan_narration_cleaned_without_changing_japanese(monkeypatch):

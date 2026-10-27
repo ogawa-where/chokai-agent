@@ -93,6 +93,7 @@ from app.usecases.answer_check import (
     tidy,
 )
 from app.usecases import plan_day as plan_day_module
+from app.usecases.highlights import compute_highlights
 from app.usecases.answer_display import clean_english_answer
 from app.usecases.caveats import render_caveats, required_caveats
 from app.usecases.contact_check import fix_contacts
@@ -1314,7 +1315,14 @@ async def stream_chat_turn(
         text = _chat_plan_text(payload, turn, settings)
         if text:
             yield _event("token", TokenEvent(text=text))
-        yield _event("done", DoneEvent(finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
+        highlights = []
+        try:
+            highlights = compute_highlights(text, turn.user_text, lang=turn.lang,
+                                            plan_mode=True, plan_payload=payload)
+        except Exception:
+            logger.exception("highlights: computation failed")
+        logger.info("highlights: %d", len(highlights))
+        yield _event("done", DoneEvent(highlights=highlights, finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
         return
     graph = graph if graph is not None else build_graph(llm, settings=settings, store=store)
     turn.user_text = turn.user_text or _last_user_text(messages)
@@ -1560,6 +1568,7 @@ async def stream_chat_turn(
                                 len(repaired), int((time.monotonic() - t0) * 1000))
                     answer = [repaired]
                     recheck_reasons = ["absence_recheck"]
+    exclude_from: int | None = None
     final: tuple[str, list[str]] | None = None  # answer_replace で送る（本文, 理由）
     fallback = False
     if not "".join(answer).strip():
@@ -1589,6 +1598,7 @@ async def stream_chat_turn(
             # 場所を聞き返す1文が無ければ足す（流した本文は差し替えず、続けて流す）
             current = replaced[0] if replaced is not None else streamed
             if not asks_back(current):
+                exclude_from = len(current)
                 tail = "\n\n" + hint.clarification(lang)
                 if replaced is not None:
                     replaced = (current + tail, replaced[1])
@@ -1609,6 +1619,8 @@ async def stream_chat_turn(
         current = final[0] if final is not None else "".join(answer)
         block = caveat_block(turn.user_text, current, turn.now, settings, lang)
         if block:
+            if exclude_from is None:
+                exclude_from = len(current.rstrip())
             final = (current.rstrip() + "\n\n" + block,
                      sorted(set(final[1] if final is not None else []) | {"caveat"}))
     # 対話試験 2026-10-19：事実回答の照合・注意文の後に日帰りの説明を確実に付ける。
@@ -1617,8 +1629,12 @@ async def stream_chat_turn(
         addition = plan_day_module.shown_activity_hint(current, turn.user_text, turn.plan_payload,
                                                      get_planning_data(settings), turn.now, lang)
         if addition:
+            if exclude_from is None:
+                exclude_from = len(current)
             final = (current + '\n\n' + addition, final[1] if final else [])
     if turn.question and turn.hints:
+        if exclude_from is None:
+            exclude_from = len(final[0] if final is not None else "".join(answer))
         tail = "".join("\n\n" + item for item in turn.hints)
         if final is not None:
             final = (final[0] + tail, final[1])
@@ -1629,6 +1645,11 @@ async def stream_chat_turn(
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
     cleaned = clean_english_answer(current)
+    if exclude_from is not None and cleaned != current:
+        # Keep cleanup's language decision based on the whole reply. The boundary
+        # is between body and appended paragraphs, never inside a gloss.
+        marked = current[:exclude_from] + "\x00" + current[exclude_from:]
+        exclude_from = clean_english_answer(marked).index("\x00")
     if cleaned != current:
         final = (cleaned, list(dict.fromkeys(
             (final[1] if final is not None else []) + ["language_cleanup"])))
@@ -1636,10 +1657,20 @@ async def stream_chat_turn(
         answer = [final[0]]
         yield _event("answer_replace", AnswerReplaceEvent(text=final[0], reasons=final[1]))
 
+    highlights = []
+    try:
+        if not fallback:
+            highlights = compute_highlights("".join(answer), turn.user_text, lang=lang,
+                tool_texts=tool_texts, exclude_from=exclude_from,
+                plan_mode=plan_mode, plan_payload=turn.latest if plan_mode else None)
+    except Exception:  # Display metadata must never interrupt a reply.
+        logger.exception("highlights: computation failed")
+    logger.info("highlights: %d", len(highlights))
     state = final_state or {}
     yield _event(
         "done",
         DoneEvent(
+            highlights=highlights,
             finish_reason="budget" if state.get("forced") else "stop",
             citations=extract_citations("".join(answer), trace),
             tool_calls=int(state.get("tool_call_count", tool_calls_seen)) + extra_calls,

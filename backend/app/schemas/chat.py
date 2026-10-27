@@ -109,9 +109,17 @@ class AnswerReplaceEvent(BaseModel):
     reasons: list[AnswerReplaceReason] = Field(default_factory=list)
 
 
+class Highlight(BaseModel):
+    start: int
+    end: int
+    kind: Literal["answer", "fact", "plan"]
+    text: str
+
+
 class DoneEvent(BaseModel):
     """event: done（04編 §2.2）。"""
 
+    highlights: list[Highlight] = Field(default_factory=list)
     thought: str | None = None
     elapsed_ms: int | None = None
     finish_reason: FinishReason = "stop"

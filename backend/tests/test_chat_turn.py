@@ -160,6 +160,7 @@ async def test_tool_call_then_answer(store):
     assert "".join(t["text"] for t in only(events, "token")) == ANSWER
 
     (done,) = only(events, "done")
+    assert done["highlights"] == []
     assert done["finish_reason"] == "stop"
     assert done["tool_calls"] == 1
     assert done["context_chars_used"] > 0
@@ -542,3 +543,16 @@ async def test_h_shape_grep_before_first_model_call(store):
     done = only(events, "done")[0]
     assert done["tool_calls"] == 2
     assert done["context_chars_used"] >= len(grep_message.content)
+
+
+@pytest.mark.asyncio
+async def test_done_highlights_final_answer(store):
+    text = "丸池様は湧水で満たされた青い池です。"
+    llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": text}])
+    events = await collect(messages=[{"role": "user", "content": "丸池様ってどんなところ？"}],
+                           llm=llm, store=store)
+    spans = only(events, "done")[0]["highlights"]
+    final = only(events, "answer_replace")
+    answer = final[-1]["text"] if final else "".join(t["text"] for t in only(events, "token"))
+    assert spans
+    assert all(answer[s["start"]:s["end"]] == s["text"] for s in spans)

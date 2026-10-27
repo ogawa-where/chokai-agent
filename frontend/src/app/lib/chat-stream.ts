@@ -52,8 +52,26 @@ export interface Citation {
 
 export type FinishReason = "stop" | "budget" | "error";
 
+export interface Highlight {
+  start: number;
+  end: number;
+  kind: "answer" | "fact" | "plan";
+  text: string;
+}
+
+export function parseHighlights(value: unknown): Highlight[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is Highlight => {
+    if (!entry || typeof entry !== "object") return false;
+    const { start, end, kind, text } = entry;
+    return Number.isInteger(start) && start >= 0 && Number.isInteger(end) && end > start
+      && ["answer", "fact", "plan"].includes(kind) && typeof text === "string" && !!text.trim();
+  }).slice(0, 3);
+}
+
 /** event: done。本文は持たない（本文は token の累積が正）。 */
 export interface DonePayload {
+  highlights?: Highlight[];
   thought?: string | null;
   elapsed_ms?: number | null;
   finish_reason: FinishReason;
@@ -249,7 +267,7 @@ export async function sendChatStream(
         });
     }
     else if (type === "done") {
-      donePayload = payload as unknown as DonePayload;
+      donePayload = { ...payload, ...("highlights" in payload ? { highlights: parseHighlights(payload.highlights) } : {}) } as unknown as DonePayload;
       handlers.onDone?.(donePayload);
     }
     else if (type === "error")

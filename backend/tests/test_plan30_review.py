@@ -59,6 +59,10 @@ def test_action_messages_and_order(monkeypatch, lang):
         assert [m.role for m in rows] == ['assistant', 'user', 'assistant']
         assert [m.meta['kind'] for m in rows] == ['plan_question', 'plan_note', 'plan_reply']
         assert rows[1].meta['answer'] == '10:00'
+        spans = rows[2].meta['highlights']
+        assert rows[2].meta['highlight_count'] == len(spans)
+        assert spans and spans[0]['kind'] == 'plan'
+        assert all(rows[2].content[h['start']:h['end']] == h['text'] for h in spans)
     asyncio.run(check())
 
 

@@ -90,7 +90,8 @@ class _TurnRecord:
             self.tools.append(summary)
 
     def meta(self, done: dict) -> dict:
-        return {**done, "plan": self.snapshot_id is not None, "snapshot_id": self.snapshot_id,
+        return {**done, "highlights": done.get("highlights", []),
+                "highlight_count": len(done.get("highlights", [])), "plan": self.snapshot_id is not None, "snapshot_id": self.snapshot_id,
                 "replace_reasons": self.replace_reasons, "tools": self.tools}
 
 
