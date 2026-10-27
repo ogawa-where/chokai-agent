@@ -110,6 +110,8 @@ from app.usecases.placeless import (
     topic_of,
 )
 from app.usecases.plan_day import (
+    strip_change_log,
+    unchanged_preference_text,
     FACT_WORDS,
     PlanTurn,
     asks_fact_beyond_plan,
@@ -353,7 +355,9 @@ _EDIT_CUES = re.compile(r'増や|減ら|少なく|多く|もっと|いっぱい|
 
 def edit_requested(turn):
     from app.usecases.planning.edit_ops import ops_from_text
-    if not turn.ask_only and not asks_fact_beyond_plan(turn.user_text) and any(o.op in ('fewer', 'more', 'set_start', 'set_end') for o in ops_from_text(turn.user_text, turn)):
+    if not turn.ask_only and not asks_fact_beyond_plan(turn.user_text) and any(
+            o.op in ('fewer', 'more', 'set_start', 'set_end') or o.op == 'set_lunch' and plan_day_module.lunch_request(turn.user_text)
+            for o in ops_from_text(turn.user_text, turn)):
         return True
     if turn.ask_only or plan_day_module.is_question(turn.user_text) or asks_fact_beyond_plan(turn.user_text) or has_question_clause_after_request(turn.user_text):
         return False
@@ -1007,7 +1011,7 @@ def _chat_plan_text(payload, turn, settings):
     data = get_planning_data(settings)
     from app.usecases.planning.edit_ops import distinct_edit_reply
     if payload.edit_result and payload.edit_result.get('reply'):
-        return distinct_edit_reply(payload.edit_result['reply'], turn.prev_assistant, turn.lang)
+        return distinct_edit_reply(strip_change_log(payload.edit_result['reply'], turn.lang) or payload.edit_result['reply'], turn.prev_assistant, turn.lang)
     before = turn.plan_payload
     if (before and before.status == payload.status == 'ok'
             and before.date == payload.date
@@ -1016,7 +1020,12 @@ def _chat_plan_text(payload, turn, settings):
             and not payload.suggest_new_conversation):
         from app.usecases.planning.edit_ops import compact_edit_reply
         from app.usecases.planning.edits import describe_change
-        text = payload.change_note or describe_change(before, payload, data, turn.lang)
+        # 計画52：好みの経路の変更の記録（「温泉・ひと休みを多めにしました（プランは変わりませんでした）」）は
+        # 会話に出さない。消して何も残らなければ、行程の差分か、変わらなかったことを短く言う
+        text = strip_change_log(payload.change_note or '', turn.lang)
+        if not text:
+            same = [(s.activity_id, s.start) for s in before.slots] == [(s.activity_id, s.start) for s in payload.slots]
+            text = unchanged_preference_text(before, data, turn.lang) if same else describe_change(before, payload, data, turn.lang)
         return distinct_edit_reply(compact_edit_reply(text, turn.lang), turn.prev_assistant, turn.lang)
     text = plan_answer_text(payload, turn.user_text, data, turn.lang,
                             first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")

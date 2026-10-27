@@ -133,7 +133,9 @@ def resolve_reference(text: str, ctx: EditContext, data,
 
 
 _ADD = r'入れ(?:て|たい|られ|ません)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|寄りたい|行きたい|増やして|増やしてください'
-_OTHER = r'外して|なしで|やめて|替えて|換えて|変えて|代わりに|移して|(?:夜|夕方|午後|午前|朝)にして|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい'
+# 計画52：「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）。
+_MOVE = r'移して|(?:夜|夕方|午後|午前|朝)にして|最後に(?:して|回して)|後回しに|(?:夜|夕方|午後|午前|朝)に(?:入れる|回して|回す|行ける|寄れる)'
+_OTHER = r'外して|なしで|やめて|替えて|換えて|変えて|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい'
 _EN = r'\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|move|stay\s+until|extend|shorten|keep)\b'
 _MORE = r'もう\s*(?:1つ|一つ|ひとつ|一か所|1か所|一箇所)|もっと入れて|\b(?:one more|another)\b'
 
@@ -217,7 +219,9 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
                         tags=[] if names else _tags(new))
     if re.search(r'外して|なしで|やめて|\b(?:remove|drop|skip|take out)\b', t):
         return EditSpec(op='remove', target=target) if target in ctx.shown_ids else None
-    if re.search(r'移して|\bmove\b|(?:夜|夕方|午後|午前|朝)にして', t):
+    if re.search(_MOVE + r'|\bmove\b', t):
+        # 「最後に」だけで時間帯の語が無ければ午後（日の終わりの側）に移す。
+        when = when or ('afternoon' if re.search(r'最後|後回し', t) else None)
         return EditSpec(op='move', target=target, when=when) if target in ctx.shown_ids and when else None
     # 「他に」の前の体験は追加対象ではなく、残すもの。
     addition = re.search(r'(.+?)(?:の他に|に加えて|はそのままで)(.+)', t)
