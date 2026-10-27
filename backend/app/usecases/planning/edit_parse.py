@@ -140,18 +140,28 @@ _EN = r'\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s
 _MORE = r'もう\s*(?:1つ|一つ|ひとつ|一か所|1か所|一箇所)|もっと入れて|\b(?:one more|another)\b'
 
 
+def edit_clauses(text):
+    return [c.strip() for c in re.split(r'[。．!?！？;；]|(?<=\.)(?=\s)|\b(?:but|and)\b', _norm(text)) if c.strip()]
+
+
+def explicit_operation(text):
+    # An advice question in one clause must not mask an imperative in another.
+    return any(re.search(_ADD + '|' + _OTHER + '|' + _EN + '|早めて|にして', re.sub(r'季節を変えて', '', c))
+               and not re.search(r'何|どう|[?？]|\b(?:should|how|what|why)\b', c)
+               for c in edit_clauses(text))
+
+
 def is_plan_reflection(text: str) -> bool:
-    """日程を変える依頼を含まない、写真・季節についての感想。"""
     t = _norm(text).replace('’', "'")
-    return bool(re.search(
-        r'季節を変えて同じ場所を撮る.*楽しそう|でも写真.*出かけちゃう|'
-        r"it.d be fun to photograph the same place in different seasons|"
-        r"but i.ll always go out for a photo", t))
+    if explicit_operation(t) or re.search(r'[?？]|何|どう|\b(?:what|how|should|can|could)\b', t):
+        return False
+    return bool(re.search(r'楽しそう|しちゃう|出かけちゃう|it.d be fun to|i.ll always', t))
 
 
 def is_plan_question(text: str) -> bool:
-    """操作語を含む助言の問いも、表示中の行程を変える依頼にはしない。"""
     t = _norm(text)
+    if explicit_operation(t):
+        return False
     return bool(re.search(
         r'由来|名前.*(?:何|なに|不思議)|何分|何時間|どのくらいかかる|'
         r'(?:雨|雷|暗|天気).*(?:方がいい|ほうがいい|どうする|どうしたら)|'
@@ -184,6 +194,8 @@ def _when(t: str) -> When | None:
 
 
 def _target(t: str, ctx: EditContext, data) -> str | None:
+    if ctx.shown_ids and re.search(r'最後の(?:場所|体験|立ち寄り)|\blast stop\b', t):
+        return ctx.shown_ids[-1]
     named = _mentions(t, data, ctx)
     if named:
         return named[0]

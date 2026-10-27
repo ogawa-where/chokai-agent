@@ -50,7 +50,7 @@ _INFO = re.compile(r"\btell me (?:about|more)\b|\bexplain\b|\bwhat about\b|に�
 
 
 def info_request(text):
-    return bool(_INFO.search(_text(text))) and not _STRONG_PLAN.search(_text(text))
+    return bool(_INFO.search(_text(text)))
 
 
 def new_plan_request(text):
@@ -146,10 +146,12 @@ def condition_change(text, today=date(2000, 1, 1)):
 def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
     """質問待ちのとき plan_day に回してよいか。疑問文は、依頼の形で条件・プランを含むときだけ回す。"""
     from app.usecases import plan_day as p
+    if info_request(text):
+        return False
     if pending_answer(shown, text, lang, today, data):
         return True
     t = _text(text)
     if question(text):
-        return bool(_STRONG_PLAN.search(t) or (_REQUEST.search(t) and (condition_change(text, today) or p.find_date_phrases(t, today)))
-                    or p.wants_plan_first(text))
+        return bool(re.search(r"組んで|作って|にして|変えて|して(?:ください|ほしい|もらえ)|お願い|\b(?:can|could|would) (?:you|we) (?:plan|make|change|switch to)\b|^(?:please )?(?:plan|make|change|switch to)\b|\blet's\b", t)
+                    and (_STRONG_PLAN.search(t) or condition_change(text, today) or p.find_date_phrases(t, today) or p.wants_plan_first(text)))
     return condition_change(text, today)

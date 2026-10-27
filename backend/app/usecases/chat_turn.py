@@ -352,7 +352,7 @@ def llm_extra_body(settings: Settings) -> dict:
 # ---------------------------------------------------------------------------
 
 
-from app.usecases.small_talk import small_talk_kind, small_talk_instruction
+from app.usecases.small_talk import small_talk_kind, small_talk_instruction, grounded_ack
 from app.usecases.conversation_memory import (drop_consecutive_repeats, already_said, drop_repeated_confirmation, repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack)
 from app.usecases.conversation_memory import (distinct_plan_reply, strip_history_markers,
     activity_hint_known, novel_caveats, dedupe_confirmation)
@@ -1440,7 +1440,8 @@ async def stream_chat_turn(
             reply = await model.ainvoke([SystemMessage(content=system_text), *to_lc_messages(messages)])
             text = re.sub(r'<think>.*?(?:</think>|$)', '', str(reply.content or ''), flags=re.S).strip()
             text = strip_history_markers(text, lang)
-            if not repeats_recent(text, recent):
+            text = grounded_ack(text, turn.user_text, recent, get_planning_data(settings))
+            if text and not repeats_recent(text, recent):
                 break
             # 計画54：相づちが続くと同じ返事・同じ締めになりやすい。1回だけ言い換えさせ、だめなら重なる文を落とす
             system_text = (SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang) + "\n\n"
@@ -1453,7 +1454,9 @@ async def stream_chat_turn(
                 empty_text=NO_GROUNDED_ANSWER_EN if lang == EN else NO_GROUNDED_ANSWER)
             if checked is not None:
                 text = checked[0]
-        yield _event('token', TokenEvent(text=dedupe_confirmation(dedupe_repeated_answer(text))))
+        text = grounded_ack(text, turn.user_text, recent, get_planning_data(settings))
+        text = dedupe_confirmation(dedupe_repeated_answer(text)).strip() or minimal_ack(recent, lang)
+        yield _event('token', TokenEvent(text=text))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     intake_payload = await plan_day_module.answer_pending_intake(turn, settings)

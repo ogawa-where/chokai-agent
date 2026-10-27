@@ -119,3 +119,70 @@ async def test_c2_asides_never_call_plan_with_displayed_itinerary(text, lang):
     assert not any(e['event'] in ('plan', 'tool_start', 'error') for e in events)
     assert not model.seen_tools[0]
     assert not t.payloads
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('draft', ['', '   ', '<think>考え中</think>', 'その滝の水は飲めます。', 'It is safe to drink.', '入れます。'])
+async def test_ack_rejects_unsupported_or_empty_output(draft):
+    from tests.test_chat_turn import ScriptedChatModel
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from langchain_core.messages import HumanMessage
+    model = ScriptedChatModel(script=[{'content': draft}])
+    events = [e async for e in stream_chat_turn([HumanMessage(content='なるほど')], llm=model,
+        settings=Settings(answer_check_enabled=True, caveats_enabled=True))]
+    text = ''.join(e['data']['text'] for e in events if e['event'] == 'token')
+    assert text.strip()
+    assert text in ('ええ。', 'そうですね。', 'ほんとうに。')
+    assert model._cursor == 2
+
+@pytest.mark.parametrize('draft', ['料金は450円。', '元滝伏流水も楽しそうですね。'])
+def test_ack_new_numbers_and_names(draft):
+    from app.usecases.small_talk import grounded_ack
+    from app.crud.activity_store import get_planning_data
+    assert not grounded_ack(draft, 'なるほど', [], get_planning_data())
+    assert grounded_ack(draft, draft, [], get_planning_data())
+
+@pytest.mark.parametrize('fact', ['電話番号は0184-00-0000です。', '営業期間は春から秋です。', '入浴料は450円です。', '運行日は月曜日です。', '予約締切は前日です。'])
+def test_final_cleanup_preserves_volatile_confirmation(fact):
+    from app.usecases.conversation_memory import drop_consecutive_repeats, drop_repeated_confirmation, dedupe_confirmation
+    note = '年度により変わるため、最新情報をご確認ください。'
+    text = dedupe_confirmation(drop_consecutive_repeats(drop_repeated_confirmation(fact + note, [note]), note))
+    assert fact in text and note in text
+
+@pytest.mark.parametrize('warning', ['増水した川には近づかないでください。', '雷が鳴ったら屋外での行動を控えてください。', '落石のある場所は避けてください。', 'Do not approach the river.', 'Never enter the closed trail.', '【注意】\n川岸は滑ります。'])
+def test_final_cleanup_preserves_warning(warning):
+    from app.usecases.conversation_memory import drop_consecutive_repeats, drop_repeated_confirmation, dedupe_confirmation
+    result = dedupe_confirmation(drop_consecutive_repeats(drop_repeated_confirmation('雨です。' + warning, [warning]), warning))
+    assert warning in result
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('body,previous,question', [
+    ('電話番号は0184-00-0000です。', '年度により変わるため、最新情報をご確認ください。', '電話番号を教えて'),
+    ('営業期間は春から秋です。', '年度により変わるため、最新情報をご確認ください。', '営業期間を教えて'),
+    ('入浴料は450円です。', '年度により変わるため、最新情報をご確認ください。', '入浴料を教えて'),
+    ('増水した川には近づかないでください。', '増水した川には近づかないでください。', '川は危険ですか？'),
+    ('雷のときは屋外での行動を控えてください。', '雷のときは屋外での行動を控えてください。', '雷のときは？'),
+    ('落石のある道は避けてください。', '落石のある道は避けてください。', '落石が心配です'),
+])
+async def test_stream_final_cleanup_keeps_notes(body, previous, question):
+    from app.usecases.chat_turn import stream_chat_turn
+    from app.core.settings import Settings
+    from langchain_core.messages import AIMessage, AIMessageChunk
+    note = '年度により変わるため、最新情報をご確認ください。'
+    draft = body + note if previous == note else '天候に気をつけてください。' + body
+    class Graph:
+        async def astream_events(self, *a, **kw):
+            yield {'event': 'on_chat_model_stream', 'run_id': 'answer', 'data': {'chunk': AIMessageChunk(content=draft)}}
+            yield {'event': 'on_chat_model_end', 'run_id': 'answer', 'data': {'output': AIMessage(content=draft)}}
+    events = [e async for e in stream_chat_turn([
+        {'role': 'assistant', 'content': previous}, {'role': 'user', 'content': question}],
+        graph=Graph(), settings=Settings(answer_check_enabled=False, caveats_enabled=False))]
+    text = ''
+    for event in events:
+        if event['event'] == 'token':
+            text += event['data']['text']
+        elif event['event'] == 'answer_replace':
+            text = event['data']['text']
+    assert body in text
+    if previous == note:
+        assert note in text
