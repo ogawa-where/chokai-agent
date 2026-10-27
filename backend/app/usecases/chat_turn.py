@@ -353,6 +353,7 @@ def llm_extra_body(settings: Settings) -> dict:
 
 
 from app.usecases.small_talk import small_talk_kind, small_talk_instruction
+from app.usecases.conversation_memory import (repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack)
 from app.usecases.conversation_memory import (distinct_plan_reply, strip_history_markers,
     activity_hint_known, novel_caveats, dedupe_confirmation)
 
@@ -1412,10 +1413,20 @@ async def stream_chat_turn(
         model = llm if llm is not None else build_llm(settings)
         if hasattr(model, 'bind'):
             model = model.bind(max_tokens=200)
-        reply = await model.ainvoke([SystemMessage(content=SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang)),
-                                    *to_lc_messages(messages)])
-        text = re.sub(r'<think>.*?(?:</think>|$)', '', str(reply.content or ''), flags=re.S).strip()
-        text = strip_history_markers(text, lang)
+        recent = [message_text(m) for m in previous_messages if message_role(m) == 'assistant']
+        system_text = SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang)
+        text = ''
+        for attempt in range(2):
+            reply = await model.ainvoke([SystemMessage(content=system_text), *to_lc_messages(messages)])
+            text = re.sub(r'<think>.*?(?:</think>|$)', '', str(reply.content or ''), flags=re.S).strip()
+            text = strip_history_markers(text, lang)
+            if not repeats_recent(text, recent):
+                break
+            # 計画54：相づちが続くと同じ返事・同じ締めになりやすい。1回だけ言い換えさせ、だめなら重なる文を落とす
+            system_text = (SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang) + "\n\n"
+                           + small_talk_retry_instruction(recent[-1] if recent else '', lang))
+        if repeats_recent(text, recent):
+            text = drop_recent_sentences(text, recent) or minimal_ack(recent, lang)
         if settings.answer_check_enabled:
             checked = await repair_turn_answer(text, _turn_sources([], turn.user_text, messages, settings),
                 data=get_planning_data(settings), rewrite_llm=rewrite_llm or llm, settings=settings,
