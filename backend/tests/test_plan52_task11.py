@@ -151,7 +151,12 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
         assert added or ('移動が合いません' in reply or 'travel time' in reply)
     if op == 'set_lunch':
         spot = next(s.lunch.spot_id for s in p.slots if s.lunch and s.lunch.spot_id)
-        assert D.lunch_spots[spot].value_tags.get('view') or '海' in str(D.lunch_spots[spot].experience)
+        if not (D.lunch_spots[spot].value_tags.get('view') or '海' in str(D.lunch_spots[spot].experience)):
+            # 景色の良い代案も、移動上限に収まらなければ現在のお昼を残す。
+            from app.usecases.planning.edit_parse import EditSpec
+            assert spot == next(s.lunch.spot_id for s in shown.slots if s.lunch and s.lunch.spot_id)
+            assert p.question and all(EditSpec.loads(o.action.value).target == 'packed' for o in p.question.options)
+            assert '見つかりませんでした' in reply
         repeated = PlanTurn(plan_payload=p, user_text=text, now=NOW, weather=t.weather, prev_assistant=reply)
         q = await run_plan_day(PlanDayArgs(), repeated)
         assert _chat_plan_text(q, repeated, Settings()) != reply

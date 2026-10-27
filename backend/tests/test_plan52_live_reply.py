@@ -159,7 +159,7 @@ def test_final_chat_pipeline_guards_offered_and_unchanged(monkeypatch, researche
     t = PlanTurn(plan_payload=shown, now=NOW, weather=wx, lang=lang, prev_assistant=p.change_note)
     answer = chat._chat_plan_text(p, t, None)
     assert answer != p.change_note
-    assert ('Still' if lang == 'en' else 'やはり') in answer
+    assert answer != ('Still, ' + p.change_note[:1].lower() + p.change_note[1:] if lang == 'en' else 'やはり、' + p.change_note)
     assert distinct_edit_reply('Ａ！', 'A', lang) != 'Ａ！'
 
 

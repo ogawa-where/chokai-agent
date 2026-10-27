@@ -13,7 +13,7 @@ from app.schemas.plan import InterestTag
 EditOp = Literal['add', 'add_one', 'remove', 'replace', 'move', 'extend', 'shorten', 'keep', 'lunch']
 When = Literal['any', 'morning', 'afternoon', 'evening']
 NATURE_TAGS = ('wetland_forest', 'water', 'mountain')
-_KEYS = dict(op='o', target='t', with_id='x', when='w', tags='g', until='u', keep='k')
+_KEYS = dict(op='o', target='t', with_id='x', when='w', tags='g', until='u', keep='k', short_ids='s', counts='c')
 
 
 class EditSpec(BaseModel):
@@ -24,12 +24,14 @@ class EditSpec(BaseModel):
     tags: list[InterestTag] = Field(default_factory=list)
     until: int | None = None
     keep: list[str] = Field(default_factory=list)
+    short_ids: list[str] = Field(default_factory=list, max_length=4)
+    counts: dict[Literal["morning", "afternoon"], int] = Field(default_factory=dict)
     source: Literal['text', 'llm', 'both'] = 'text'
 
     def dumps(self) -> str:
         """操作の短い JSON。出所は会話に再適用する情報ではないので保存しない。"""
         payload = {_KEYS[k]: v for k, v in self.model_dump().items()
-                   if k in _KEYS and v is not None and v != []}
+                   if k in _KEYS and v is not None and v != [] and v != {}}
         result = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
         if len(result) > 200:
             raise ValueError('編集指定が200字を超えています')
