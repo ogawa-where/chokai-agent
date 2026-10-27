@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Sidebar } from "../src/app/components/Sidebar";
 import { setCurrentLang } from "../src/app/lib/i18n";
@@ -119,10 +119,11 @@ it("ピン留めを先頭に分け、登録プランにはピン項目を出さ�
   setCurrentLang("ja");
   render(<Sidebar {...props()} listConversations={async () => [rows[0], { ...rows[1], pinned: true }]} />);
   await screen.findByRole("heading", { name: "ピン留め" });
+  expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["登録したプラン", "ピン留め", "これまでの相談"]);
   expect(screen.getAllByTestId("sidebar-conv-row")[0]).toHaveTextContent("昨日の相談");
   fireEvent.click(screen.getByRole("button", { name: "題 のメニュー" }));
   expect(screen.queryByRole("menuitem", { name: "ピン留め" })).not.toBeInTheDocument();
-  expect(screen.getByRole("menuitem", { name: "削除" })).toBeInTheDocument();
+  expect(screen.getByRole("menuitem", { name: "削除" })).toHaveClass("text-delete-text");
   fireEvent.pointerDown(document.body);
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
@@ -136,6 +137,8 @@ it("表示中の相談は確認後だけ削除して新規画面へ戻す", asyn
   fireEvent.click(await screen.findByRole("button", { name: "今日の相談 のメニュー" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
   expect(screen.getByRole("dialog", { name: "相談を削除しますか？" })).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toHaveClass("m-auto", "w-[min(400px,calc(100vw-32px))]");
+  expect(screen.getByRole("button", { name: "削除" })).toHaveClass("text-delete-text");
   expect(fetcher).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -165,4 +168,44 @@ it("改名はEsc・空欄なら保存せず、外側へ移動すると保存す�
   fireEvent.blur(input);
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("/plans/saved/4"), expect.objectContaining({ body: JSON.stringify({ title: "保存した題" }) })));
   fetcher.mockRestore();
+});
+
+it("英語の見出しは Pinned、メニューは Pin / Unpin", async () => {
+  setCurrentLang("en");
+  render(<Sidebar {...props()} listConversations={async () => [rows[0], { ...rows[1], pinned: true }]} />);
+  await screen.findByRole("heading", { name: "Pinned", level: 2 });
+  fireEvent.click(screen.getByRole("button", { name: "Menu for 今日の相談" }));
+  expect(screen.getByRole("menuitem", { name: "Pin" })).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  fireEvent.click(screen.getByRole("button", { name: "Menu for 昨日の相談" }));
+  expect(screen.getByRole("menuitem", { name: "Unpin" })).toBeInTheDocument();
+});
+
+it("ピン留めがなければ見出しを出さない", async () => {
+  render(<Sidebar {...props()} />);
+  await screen.findByText("今日の相談");
+  expect(screen.queryByRole("heading", { name: "ピン留め" })).toBeNull();
+});
+
+it("4・12・30秒で再取得し、refresh と unmount で旧タイマーを破棄する", async () => {
+  vi.useFakeTimers();
+  const p = props();
+  const view = render(<Sidebar {...p} />);
+  await act(async () => {});
+  for (const [delay, calls] of [[3999, 1], [1, 2], [7999, 2], [1, 3], [17999, 3], [1, 4]]) {
+    p.listConversations.mockResolvedValue([{ ...rows[0], title: calls === 4 ? "自動の題" : "仮題" }]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(delay); });
+    expect(p.listConversations).toHaveBeenCalledTimes(calls);
+  }
+  expect(screen.getByTestId("sidebar-conv-row")).toHaveTextContent("自動の題");
+  view.rerender(<Sidebar {...p} refreshKey={1} />);
+  await act(async () => {});
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  view.rerender(<Sidebar {...p} refreshKey={2} />);
+  await act(async () => {});
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(p.listConversations).toHaveBeenCalledTimes(6);
+  view.unmount();
+  await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
+  expect(p.listConversations).toHaveBeenCalledTimes(6);
 });
