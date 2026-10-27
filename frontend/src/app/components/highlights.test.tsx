@@ -31,6 +31,21 @@ it("matches a saved Markdown slice across strong and plain text", () => {
   expect(marks(container).map(m => m.textContent)).toEqual(["祓川ヒュッテ", "は予約不要で利用できます"]);
   expect(container.querySelector("strong > mark")).toHaveTextContent("祓川ヒュッテ");
 });
+it.each([
+  ["- **営業時間**: 6:00〜21:30（最終受付21:00）※季節により変動", "営業時間**: 6:00〜21:30（最終受付21:00）"],
+  ["**Opening hours:** 6:00–21:30 (last entry 21:00), with …", "Opening hours:** 6:00–21:30 (last entry 21:00)"],
+])("keeps balanced closing brackets in a saved Markdown slice: %s", (markdown, span) => {
+  const { container } = render(<Md highlights={[span]}>{markdown}</Md>);
+  expect(marks(container).map(m => m.textContent).join("")).toBe(span.replace(/\*\*/g, ""));
+});
+it.each([
+  ["Hours (last entry 21:00)).", "Hours (last entry 21:00)"],
+  ["Hours 21:00）", "Hours 21:00"],
+  ["Hours （(last entry 21:00)）。", "Hours （(last entry 21:00)）"],
+])("trims trailing punctuation while retaining balanced brackets: %s", (span, expected) => {
+  const { container } = render(<Md highlights={[span]}>{span}</Md>);
+  expect(marks(container).map(m => m.textContent).join("")).toBe(expected);
+});
 it.each(["*", "_"])("matches a saved slice with a trailing %s emphasis delimiter", marker => {
   const { container } = render(<Md highlights={[`alpha${marker} beta`]}>{`${marker}alpha${marker} beta`}</Md>);
   expect(marks(container).map(m => m.textContent)).toEqual(["alpha", " beta"]);
