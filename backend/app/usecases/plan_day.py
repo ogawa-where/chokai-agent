@@ -772,7 +772,7 @@ def wish_interest_mentions(user_text: str, lang: str = "ja") -> list[str]:
     text = mask_place_names(unicodedata.normalize("NFKC", user_text or "").lower()).strip()
     if _QUESTION.search(text) or _DAY_TRIP_ONLY.search(text) or "日帰り" in text:
         return []
-    if re.search(_NEGATIVE_CUE[lang == "en"], text) or not re.search(_WISH_CUE[lang == "en"], text):
+    if has_negative_cue(text) or re.search(_NEGATIVE_CUE[lang == "en"], text) or not re.search(_WISH_CUE[lang == "en"], text):
         return []
     return [tag for tag in _INTEREST_WORDS if explicit_preference_phrase(tag, user_text, lang, wish=True)]
 
@@ -1449,6 +1449,40 @@ def _diff_note(before: PlanPayload | None, after: PlanPayload, lang: str = "ja")
     return tr("diff.wrap", lang, parts=tr("sep.clause", lang).join(parts)) if parts else ""
 
 
+def _aversion_request(text: str) -> bool:
+    return bool(re.search(r'嫌|いや|苦手|興味[がは]?ない|関心[がは]?ない|避けたい|人が多い|\b(?:dislike|don.t like|not into|crowds)\b', text, re.I))
+
+
+def normal_plan_readers(turn: PlanTurn) -> bool:
+    """操作の形では保持できない既存の読み取りは通常の計画経路へ渡す。"""
+    text = turn.user_text
+    today = (turn.now or datetime.now(JST)).date()
+    if turn.ask_only or asks_fact_beyond_plan(text):
+        return True
+    if is_question(text):
+        # 「自然体験を組み込めないですか」は問いの形の直し。
+        return not edit_turn_requested(turn)
+    if (find_date_phrases(text, today) or _proposes_date(text, today)
+            or safety_mentions(text) or car_mention(text)
+            or explicit_interest_mentions(text, turn.lang) or wish_interest_mentions(text, turn.lang)
+            or any(value_mentions(text, turn.lang))):
+        return True
+    if _aversion_request(text):
+        return True
+    shape = _day_shape_actions(text)
+    if any(key != 'count_total' for key, _ in shape):
+        return True
+    # 午後からは既存の13時という意味を維持し、行程の固定による拒否を避ける。
+    return bool(re.search(r'午後から|early afternoon|時間.*歩け|hours?.*walk', text, re.I))
+
+
+def recognized_plan_request(turn: PlanTurn) -> bool:
+    """既存の判定か操作の読み取りが認識した依頼。"""
+    from app.usecases.planning.edit_ops import ops_from_text
+    return (edit_turn_requested(turn) or day_shape_request(turn.user_text)
+            or normal_plan_readers(turn) or bool(ops_from_text(turn.user_text, turn)))
+
+
 async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
     """引数を照合して状態に当て、計画エンジンで組む。結果は turn.payloads に積む。
 
@@ -1465,6 +1499,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     start_text が無くても発話の日付・時刻の語句から読む。
     """
     s = settings or get_settings()
+    if not args.avoid and _aversion_request(turn.user_text) and has_negative_cue(turn.user_text) and not is_question(turn.user_text):
+        from app.usecases.planning.edit_parse import _tags
+        args = args.model_copy(update={'avoid': [AvoidArg(tag=tag, evidence=turn.user_text) for tag in _tags(turn.user_text)]})
     shortcut = await answer_pending_intake(turn, s)
     if shortcut is not None:
         return shortcut
@@ -1490,10 +1527,13 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     spec = None
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
     # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま
+    if not args.date_text and _proposes_date(turn.user_text, now.date()):
+        args = args.model_copy(update={'date_text': turn.user_text})
     other_date = bool(args.date_text and args.date_text in turn.user_text and shown is not None
                       and resolve_date(args.date_text, turn.user_text, now.date()) not in (None, shown.date))
     if (shown is not None and shown.status in ('ok', 'no_plan') and not other_date
-            and not wants_another_plan(turn.user_text, date_changed=False)):
+            and not wants_another_plan(turn.user_text, date_changed=False)
+            and not normal_plan_readers(turn)):
         # 計画52：表示中の行程への操作は同じ検証・返答の入口を通す。
         from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
         edit_ops = ops_from_text(turn.user_text, turn)
@@ -1744,6 +1784,16 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
         payload = await build_plan(applied.state, now=now, settings=s, lang=lang)
+    # 時間帯の件数を先に試し、入らないときだけ従来の検証済み代案を返す。
+    count_period = next((key[6:] for key, value in _day_shape_actions(request_text)
+                         if key in ('count_morning', 'count_afternoon') and value == '+1'), None)
+    if shown and shown.status == 'ok' and count_period and (
+            payload.status != 'ok' or sum(x.slot == count_period for x in activities(payload).values())
+            <= sum(x.slot == count_period for x in activities(shown).values())):
+        from app.usecases.planning.edit_parse import EditSpec
+        turn.edit = run_edit(EditSpec(op='add_one', when=count_period), prev, shown, now, weather, data, lang)
+        turn.payloads.append(turn.edit.payload)
+        return turn.edit.payload
     gathering = intake_active(payload.plan_state)
     if gathering and payload.status == "need_date" and not payload.plan_state.pending_date_choices:
         payload.notes = [tr("note.past_date" if payload.plan_state.conditions.visit_date.value else "note.need_date", lang)]
@@ -1829,6 +1879,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload.change_note = text
         payload.addon_offer = None
         push_edit(payload.plan_state, 'day_shape', 'applied', {}, text)
+        from app.usecases.planning.edits import EditOutcome
+        turn.edit = EditOutcome('applied', payload, text, 'day_shape', [])
     turn.payloads.append(payload)
     return payload
 
@@ -2046,10 +2098,10 @@ INSTRUCTION_QUESTION = ("プランは変えていない（画面のまま）。�
                         "search_knowledge か grep_knowledge で調べ、出典（編名 > 見出し）を添えて答える")
 
 
-def question_summary(p: PlanPayload, data=None) -> str:
+def question_summary(p: PlanPayload, data=None, lang: str = "ja") -> str:
     """質問のターンで plan_day が返す結果（§5.3）：保存済みのプランの要約と、検索して答える指示。"""
     data = data if data is not None else get_planning_data()
-    out = {"status": "unchanged", "current_plan": plan_block_text(p, p.plan_state, data),
+    out = {"status": "unchanged", "current_plan": plan_block_text(p, p.plan_state, data, lang),
            "instruction": INSTRUCTION_QUESTION}
     return json.dumps(out, ensure_ascii=False)
 

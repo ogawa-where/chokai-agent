@@ -352,7 +352,7 @@ _EDIT_CUES = re.compile(r'増や|減ら|少なく|多く|もっと|いっぱい|
 
 
 def edit_requested(turn):
-    if turn.ask_only or asks_fact_beyond_plan(turn.user_text) or has_question_clause_after_request(turn.user_text):
+    if turn.ask_only or plan_day_module.is_question(turn.user_text) or asks_fact_beyond_plan(turn.user_text) or has_question_clause_after_request(turn.user_text):
         return False
     if re.search(r'について|どんな|詳しく|荷物|\b(?:more about|tell me|bags?|luggage)\b', turn.user_text, re.I):
         return False
@@ -436,7 +436,8 @@ def build_graph(
         shown = bool(turn and turn.plan_payload and turn.plan_payload.status == 'ok')
         active_tools = [*tools, edit_plan] if shown and 'edit_plan' in tools_by_name and not any(t.name == 'edit_plan' for t in tools) else tools
         if not state.get("tool_call_count", 0):
-            if shown and 'edit_plan' in tools_by_name and edit_requested(turn):
+            if (shown and 'edit_plan' in tools_by_name and edit_requested(turn)
+                    and not plan_day_module.recognized_plan_request(turn)):
                 return _bind_plan_first(llm, active_tools, 'edit_plan')
             turn = (config.get("configurable") or {}).get("plan_turn") if config else None
             if (turn is not None and turn.plan_payload is not None
@@ -445,8 +446,8 @@ def build_graph(
                     and "plan_day" in tools_by_name):
                 return _bind_plan_first(llm, tools)
             if (turn is not None and turn.plan_payload is not None
-                    and turn.plan_payload.status == "no_plan"
-                    and (plan_day_module.edit_turn_requested(turn) or day_shape_request(turn.user_text) or (
+                    and turn.plan_payload.status in ("ok", "no_plan")
+                    and (plan_day_module.recognized_plan_request(turn) or (
                         turn.plan_payload.question and turn.plan_payload.question.kind == "lunch"
                         and day_shape_request("lunch " + turn.user_text))) and "plan_day" in tools_by_name):
                 return _bind_plan_first(llm, tools)
@@ -1001,12 +1002,13 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
 def _chat_plan_text(payload, turn, settings):
     """Add the values acknowledgement to a completed plan's first reply."""
     data = get_planning_data(settings)
+    from app.usecases.planning.edit_ops import distinct_edit_reply
     if payload.edit_result and payload.edit_result.get('reply'):
-        return payload.edit_result['reply']
+        return distinct_edit_reply(payload.edit_result['reply'], turn.prev_assistant, turn.lang)
     text = plan_answer_text(payload, turn.user_text, data, turn.lang,
                             first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
     if turn.edit is not None and turn.edit.payload is payload:
-        return text  # 直しのターンは直しの文だけ（価値の受け答え・前提の1行を重ねない）
+        return distinct_edit_reply(text, turn.prev_assistant, turn.lang)  # 直しのターンは直しの文だけ（価値の受け答え・前提の1行を重ねない）
     if payload.status == "ok" and payload.plan_state.intake:
         from app.usecases.planning.intake import values_ack
         before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
@@ -1470,6 +1472,10 @@ async def stream_chat_turn(
                     if payload is None and turn.question:
                         # 表示中のプランへの質問（組み直していない。§5.3）：plan イベントを出さず（保存もされない）、
                         # 以後は普通の検索のターンとして本文を流す（照合・裏取りも普段どおり）
+                        edit_log = (turn.plan_payload.__pydantic_private__ or {}).get('_edit_tool_log')
+                        if edit_log:
+                            yield {'event': 'edit_requested', 'data': edit_log['request']}
+                            yield {'event': 'edit_result', 'data': edit_log['result']}
                         plan_mode = False
                         held.clear()
                         held_order.clear()
@@ -1479,6 +1485,10 @@ async def stream_chat_turn(
                         # Compose before persistence so premise_shown is in the plan event.
                         prepared_plan_text = _chat_plan_text(payload, turn, settings)
                         # カードは本文より先に（21編 §7.1）
+                        edit_log = (payload.__pydantic_private__ or {}).get('_edit_tool_log')
+                        if edit_log:
+                            yield {'event': 'edit_requested', 'data': edit_log['request']}
+                            yield {'event': 'edit_result', 'data': edit_log['result']}
                         yield {"event": "plan", "data": plan_event_data(payload)}
                     yield _event("tool_end", _plan_tool_end(run_id, payload, elapsed).model_copy(update={"tool": event["name"]}))
                     if payload is not None and plan_text_for is None:
