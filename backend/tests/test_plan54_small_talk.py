@@ -80,3 +80,42 @@ async def test_yes_no_choice_takes_existing_intake_path(monkeypatch, text):
         plan_turn=PlanTurn(plan_payload=shown), settings=Settings())]
     assert calls == [text]
     assert any(e['event'] == 'plan' for e in events)
+
+
+@pytest.mark.parametrize('text,lang', [
+    ('そういえば今日は寒いね', 'ja'),
+    ("It's cold today, by the way", 'en'),
+    ('ありがとう、今日はここまで', 'ja'),
+])
+def test_c2_asides_and_closing_are_small_talk(text, lang):
+    assert small_talk_kind(text, lang) in ('feeling', 'closing')
+
+
+@pytest.mark.parametrize('text,lang', [
+    ('そういえば今日は寒いけど散策できる？', 'ja'),
+    ("It's cold today, by the way, can we change the plan?", 'en'),
+    ('今日はここまで歩くと何分？', 'ja'),
+])
+def test_aside_with_question_stays_factual(text, lang):
+    assert small_talk_kind(text, lang) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,lang', [
+    ('そういえば今日は寒いね', 'ja'),
+    ("It's cold today, by the way", 'en'),
+    ('ありがとう、今日はここまで', 'ja'),
+])
+async def test_c2_asides_never_call_plan_with_displayed_itinerary(text, lang):
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from langchain_core.messages import HumanMessage
+    from tests.test_chat_turn import ScriptedChatModel
+    from test_plan52_edit_ops import turn
+    t = turn(text=text, lang=lang)
+    model = ScriptedChatModel(script=[{'content': 'Enjoy the scenery.' if lang == 'en' else '暖かくしてお過ごしください。'}])
+    events = [e async for e in stream_chat_turn([HumanMessage(content=text)], llm=model,
+        plan_turn=t, settings=Settings(force_first_tool_call=True))]
+    assert not any(e['event'] in ('plan', 'tool_start', 'error') for e in events)
+    assert not model.seen_tools[0]
+    assert not t.payloads

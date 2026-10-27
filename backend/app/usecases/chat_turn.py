@@ -1049,6 +1049,10 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
 
 
 def _chat_plan_text(payload, turn, settings):
+    from app.usecases.planning.edit_ops import ops_from_text, unchanged_time_reply
+    time_ack = unchanged_time_reply(turn.plan_payload, payload, ops_from_text(turn.user_text, turn), turn.lang)
+    if time_ack:
+        return time_ack
     text = _raw_chat_plan_text(payload, turn, settings)
     from app.usecases.conversation_memory import omit_repeated_pending_question
     text = omit_repeated_pending_question(text, payload, turn.prev_assistant, turn.lang)

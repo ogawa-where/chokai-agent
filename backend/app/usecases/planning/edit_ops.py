@@ -38,6 +38,36 @@ class PlanEditResult(BaseModel):
     changed: bool
 
 
+def unchanged_time_reply(before, after, ops, lang='ja'):
+    """行程が既に時刻の条件を満たす場合は、好みや変更不能として返さない。"""
+    from app.usecases.planning.dates import parse_time_text, sun_times
+    if (not before or before.status != 'ok' or after.status != 'ok'
+            or before.date != after.date or before.slots != after.slots
+            or not ops or any(o.op not in ('set_start', 'set_end') for o in ops)):
+        return None
+    notes = []
+    for op in ops:
+        parsed = parse_time_text(op.time or '', sun_times(after.date))
+        if not parsed:
+            return None
+        value = parsed[0] if op.op == 'set_start' else parsed[1] if parsed[1] is not None else parsed[0]
+        leg = after.departure if op.op == 'set_start' else after.return_leg
+        if value is None or leg is None:
+            return None
+        h, m = map(int, leg.time.split(':'))
+        actual = h * 60 + m
+        if op.op == 'set_start':
+            if actual != value:
+                return None
+            notes.append(f'The current departure is already {leg.time}.' if lang == 'en' else f'出発はすでに{leg.time}です。')
+        else:
+            if actual > value:
+                return None
+            notes.append(f'The current return is {leg.time}, so you can be back by {clock(value)}.' if lang == 'en'
+                         else f'今の帰着は{leg.time}なので、{clock(value)}までに戻れます。')
+    return (' ' if lang == 'en' else '').join(notes) + (' The itinerary stays as it is.' if lang == 'en' else '行程はそのままです。')
+
+
 def compact_edit_reply(reply, lang):
     """変更の文だけを結び、理由や部分成立の文は独立させる。"""
     if lang == 'ja':
@@ -467,7 +497,13 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     if any(o.op in ('fewer', 'remove', 'keep_only') for o in valid) and not any(o.op in ('more', 'add') for o in valid):
         st.day.counts = {p: sum(old[a].slot == p for a in included if a in old) for p in ('morning', 'afternoon')}
         st.day.addon = None
-    result = plan(st, now, weather, data=data, lang=lang) if valid else shown.model_copy(deep=True)
+    if unchanged_time_reply(shown, shown, ops, lang):
+        # 既に間に合う行程を組み直すと、滞在時間などまで変わり得る。条件だけを更新する。
+        result = shown.model_copy(deep=True)
+        result.plan_state.conditions = st.conditions.model_copy(deep=True)
+        result.plan_state.day.evening_until = st.day.evening_until
+    else:
+        result = plan(st, now, weather, data=data, lang=lang) if valid else shown.model_copy(deep=True)
     time_removals = set()
     if time_notes and (result.status != 'ok' or not activities(result) or not set(included) <= set(activities(result))):
         # 時間に収まる利用者の選択を優先し、外れたものは却下にしない。
@@ -851,6 +887,11 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         explanation = reason[0 if lang == 'en' else 1]
         reply = explanation + alternative
         result.question = None
+    time_ack = unchanged_time_reply(shown, result, ops, lang)
+    if time_ack:
+        reply = time_ack
+        result.question = None
+        failures = [f for f in failures if f['reason'] != 'unresolved_or_unchanged_time']
     reply = compact_edit_reply(reply, lang)
     previous = recent
     if lunch_requested and not changed and lunch and any(_reply_key(reply) == _reply_key(p) for p in previous if p):
@@ -868,7 +909,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         reply = next((v for v in variants if not any(_reply_key(v) == _reply_key(p) for p in previous if p)), reply)
     if lunch_failure and any(_reply_key(reply) == _reply_key(p) for p in previous if p):
         reply = alternative.strip() + (' ' if lang == 'en' else '') + explanation
-    if not lunch_failure and not already_notes and any(_reply_key(reply) == _reply_key(p) for p in previous if p):
+    if not time_ack and not lunch_failure and not already_notes and any(_reply_key(reply) == _reply_key(p) for p in previous if p):
         reply = distinct_edit_reply(reply, next(p for p in previous if p and _reply_key(reply) == _reply_key(p)), lang)
     # 帰路だけが日の入りを越える場合も同じ注意を一度だけ表示する。
     context = PlanContext.build(data, result.plan_state, now, weather)

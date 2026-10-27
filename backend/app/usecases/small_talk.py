@@ -6,7 +6,7 @@ _PHRASES = {
     'ack': ('へえ', 'へぇ', 'なるほど', 'そうなんだ', 'そうですね', 'そうですか', '了解', '了解です', 'わかりました', '分かりました', 'わかった', '分かった', 'うん', 'ええ', 'はい', 'ok', 'okay', 'i see', 'got it', 'understood', 'all right', 'alright', 'yes', 'yeah', 'yep', 'それで'),
     'thanks': ('ありがとう', 'ありがとうございます', 'どうもありがとう', '助かった', '助かりました', '助かる', '助かります', '参考になった', '参考になりました', 'thanks', 'thank you', 'thanks a lot', 'thank you very much', 'many thanks', 'that helps', 'that helped', 'helpful', 'very helpful', 'perfect'),
     'feeling': ('いいね', 'いいですね', 'すごい', 'すごいね', 'おもしろいね', '楽しそう', '楽しみ', 'きれいそう', '涼しそう', '素敵ですね', 'cool', 'nice', 'great', 'awesome', 'sounds good', 'sounds nice', 'sounds fun', 'lovely', 'beautiful', 'wonderful', 'that sounds good'),
-    'closing': ('これで行きます', 'これで決まりです', 'これで決まり', 'またね', 'ではまた', 'さようなら', "we'll go with this", 'we will go with this', 'bye', 'goodbye', 'see you', "that's all"),
+    'closing': ('今日はここまで', 'これで行きます', 'これで決まりです', 'これで決まり', 'またね', 'ではまた', 'さようなら', "we'll go with this", 'we will go with this', 'bye', 'goodbye', 'see you', "that's all"),
 }
 
 _FILLERS = tuple(sorted(('ですね', 'です', 'ねえ', 'ね', 'よ', 'な', 'わ', 'それ', 'ほんと', '本当に', 'とても', 'すごく', 'really', 'so', 'very', 'oh', 'wow', 'ah', 'one', 'that', 'okthen', 'then'), key=len, reverse=True))
@@ -27,7 +27,8 @@ def small_talk_kind(text, lang='ja'):
     text = unicodedata.normalize('NFKC', text).casefold().replace('’', "'").strip()
     if re.search(r'[?？\d]', text):
         return None
-    if _WEATHER_MOOD.fullmatch(text):
+    mood = re.sub(r'^(?:そういえば|ところで)[、, ]*|[,、]?\s*(?:by the way)[.!]*$', '', text).strip()
+    if _WEATHER_MOOD.fullmatch(mood):
         return 'feeling'
     if len(text) > (38 if lang == 'en' else 22) or (lang == 'en' and len(text.split()) > 6):
         return None
