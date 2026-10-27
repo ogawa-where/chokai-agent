@@ -23,7 +23,7 @@ it("一覧・JSTの日付・今の会話・プランの日付と枠を表示し�
   expect(screen.getByText("10/1")).toBeInTheDocument();
   expect(screen.getByText("プランあり")).toBeInTheDocument();
   expect(screen.getAllByTestId("sidebar-conv-row")[0]).toHaveAttribute("aria-current", "true");
-  expect(screen.getByText("10/24（土） 遊佐（吹浦・丸池様）")).toBeInTheDocument();
+  expect(screen.getByText("題")).toBeInTheDocument();
   expect(screen.getByText("午前 → 午後")).toBeInTheDocument();
   fireEvent.click(screen.getByTestId("sidebar-saved-row"));
   expect(p.onOpenSaved).toHaveBeenCalledWith(4);
@@ -55,7 +55,7 @@ it.each([{ ...saved, date: null }, { ...saved, area: null }])("日付か地域�
 it("英語の日付とメニュー", async () => {
   setCurrentLang("en");
   render(<Sidebar {...props()} listSaved={async () => [{ ...saved, date: "2026-10-31" }]} />);
-  expect(await screen.findByText("Sat, Oct 31 遊佐（吹浦・丸池様）")).toBeInTheDocument();
+  expect(await screen.findByText("題")).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Menu" })).toBeInTheDocument();
 });
 it.each(["conversations", "saved"])("%s の取得失敗でも他方を表示し、空表示を隠す", async (failed) => {
@@ -76,9 +76,8 @@ it.each(["en", "ja"] as const)("marks server-cut titles in %s without changing a
   ]} />);
   const cutTitle = await screen.findByText(title);
   expect(cutTitle).toHaveClass("truncate");
-  expect(cutTitle.parentElement).toHaveTextContent(`${title}…`);
-  expect(cutTitle.nextElementSibling).toHaveAttribute("aria-hidden", "true");
-  expect(screen.getByText("B".repeat(29)).nextElementSibling).toBeNull();
+  expect(cutTitle).toHaveTextContent(title);
+  expect(screen.getByRole("button", { name: lang === "ja" ? `${title} のメニュー` : `Menu for ${title}` })).toBeInTheDocument();
 });
 
 it.each([['ja', '新しい相談'], ['en', 'New conversation']] as const)("%s の新しい相談は記号とアイコンなし", async (lang, label) => {
@@ -88,4 +87,82 @@ it.each([['ja', '新しい相談'], ['en', 'New conversation']] as const)("%s �
   const button = screen.getByTestId("sidebar-new");
   expect(button.textContent).toBe(label);
   expect(button.querySelector("svg")).toBeNull();
+});
+
+it("メニューの矢印・Escと名前の変更・取消", async () => {
+  setCurrentLang("ja");
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+  render(<Sidebar {...props()} />);
+  const trigger = await screen.findByRole("button", { name: "今日の相談 のメニュー" });
+  fireEvent.click(trigger);
+  const pin = screen.getByRole("menuitem", { name: "ピン留め" });
+  expect(pin).toHaveFocus();
+  fireEvent.keyDown(pin, { key: "ArrowDown" });
+  const rename = screen.getByRole("menuitem", { name: "名前を変更" });
+  expect(rename).toHaveFocus();
+  fireEvent.click(rename);
+  const input = screen.getByRole("textbox", { name: "名前を変更" }) as HTMLInputElement;
+  expect(input.selectionStart).toBe(0);
+  expect(input.selectionEnd).toBe(input.value.length);
+  fireEvent.change(input, { target: { value: "新しい題" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("/conversations/1"), expect.objectContaining({ method: "PATCH", body: JSON.stringify({ title: "新しい題" }) })));
+  await waitFor(() => expect(trigger).not.toBeDisabled());
+  fireEvent.click(trigger);
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+  fetcher.mockRestore();
+});
+
+it("ピン留めを先頭に分け、登録プランにはピン項目を出さない", async () => {
+  setCurrentLang("ja");
+  render(<Sidebar {...props()} listConversations={async () => [rows[0], { ...rows[1], pinned: true }]} />);
+  await screen.findByRole("heading", { name: "ピン留め" });
+  expect(screen.getAllByTestId("sidebar-conv-row")[0]).toHaveTextContent("昨日の相談");
+  fireEvent.click(screen.getByRole("button", { name: "題 のメニュー" }));
+  expect(screen.queryByRole("menuitem", { name: "ピン留め" })).not.toBeInTheDocument();
+  expect(screen.getByRole("menuitem", { name: "削除" })).toBeInTheDocument();
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+});
+
+it("表示中の相談は確認後だけ削除して新規画面へ戻す", async () => {
+  if (!HTMLDialogElement.prototype.showModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, writable: true, value() { this.open = true; } });
+  const modal = vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) { this.open = true; });
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+  const p = props();
+  render(<Sidebar {...p} />);
+  fireEvent.click(await screen.findByRole("button", { name: "今日の相談 のメニュー" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+  expect(screen.getByRole("dialog", { name: "相談を削除しますか？" })).toBeInTheDocument();
+  expect(fetcher).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "今日の相談 のメニュー" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+  fireEvent.click(screen.getByRole("button", { name: "削除" }));
+  await waitFor(() => expect(p.onNew).toHaveBeenCalledTimes(1));
+  expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("/conversations/1"), expect.objectContaining({ method: "DELETE" }));
+  modal.mockRestore(); fetcher.mockRestore();
+});
+
+it("改名はEsc・空欄なら保存せず、外側へ移動すると保存する", async () => {
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+  render(<Sidebar {...props()} />);
+  const trigger = await screen.findByRole("button", { name: "題 のメニュー" });
+  const edit = () => { fireEvent.click(trigger); fireEvent.click(screen.getByRole("menuitem", { name: "名前を変更" })); return screen.getByRole("textbox"); };
+  let input = edit();
+  fireEvent.change(input, { target: { value: "取消" } });
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(fetcher).not.toHaveBeenCalled();
+  input = edit();
+  fireEvent.change(input, { target: { value: " " } });
+  fireEvent.blur(input);
+  expect(fetcher).not.toHaveBeenCalled();
+  input = edit();
+  fireEvent.change(input, { target: { value: "保存した題" } });
+  fireEvent.blur(input);
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("/plans/saved/4"), expect.objectContaining({ body: JSON.stringify({ title: "保存した題" }) })));
+  fetcher.mockRestore();
 });

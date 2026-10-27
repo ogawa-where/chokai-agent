@@ -26,8 +26,8 @@ PARTICIPANT_COLUMNS = (
     'values_selected', 'values_selected_via', 'values_final', 'value_observations', 'value_sources',
     'first_plan_central', 'first_plan_value_tags', 'first_plan_covered', 'last_plan_central', 'last_plan_covered',
 )
-TURN_COLUMNS = ('login_id', 'conversation_id', 'turn_no', 'asked_at', 'user_text', 'answered_at', 'assistant_text', 'plan', 'plan_status', 'snapshot_id', 'tools', 'citations', 'replace_reasons', 'lang', 'llm_profile', 'llm_model')
-PLAN_COLUMNS = ('login_id', 'conversation_id', 'seq', 'snapshot_id', 'created_at', 'trigger', 'kind', 'status', 'date', 'mode', 'area', 'morning', 'afternoon', 'slots_other', 'excluded', 'dismissed', 'saved', 'undo_of')
+TURN_COLUMNS = ('deleted', 'login_id', 'conversation_id', 'turn_no', 'asked_at', 'user_text', 'answered_at', 'assistant_text', 'plan', 'plan_status', 'snapshot_id', 'tools', 'citations', 'replace_reasons', 'lang', 'llm_profile', 'llm_model')
+PLAN_COLUMNS = ('deleted', 'login_id', 'conversation_id', 'seq', 'snapshot_id', 'created_at', 'trigger', 'kind', 'status', 'date', 'mode', 'area', 'morning', 'afternoon', 'slots_other', 'excluded', 'dismissed', 'saved', 'undo_of')
 EVENT_COLUMNS = ('login_id', 'conversation_id', 'event_id', 'created_at', 'kind', 'snapshot_id', 'trigger', 'action_kind', 'target', 'reason', 'detail', 'position', 'spot_id', 'near', 'source', 'total', 'morning', 'afternoon', 'pace', 'lunch_spot_id', 'packed')
 
 
@@ -127,7 +127,7 @@ def turn_rows(d: ParticipantData) -> list[dict[str, object]]:
         snapshot_id = meta.get('snapshot_id')
         snapshot = snapshots.get(snapshot_id)
         row = dict.fromkeys(TURN_COLUMNS, '')
-        row.update(login_id=d.user.login_id, conversation_id=conv_id, turn_no=number,
+        row.update(deleted=next(c.deleted_at is not None for c in d.conversations if c.id == conv_id), login_id=d.user.login_id, conversation_id=conv_id, turn_no=number,
                    asked_at=fmt_jst(user.created_at), user_text=user.content, lang=d.user.lang)
         if assistant is not None:
             row.update(llm_profile=meta.get('llm_profile', ''), llm_model=meta.get('llm_model', ''), answered_at=fmt_jst(assistant.created_at), assistant_text=assistant.content,
@@ -200,7 +200,7 @@ def plan_rows(d: ParticipantData) -> list[dict[str, object]]:
         p = s.payload
         slots = p.get('slots', [])
         row = dict.fromkeys(PLAN_COLUMNS, '')
-        row.update(login_id=d.user.login_id, conversation_id=s.conversation_id, seq=s.seq,
+        row.update(deleted=any(c.id == s.conversation_id and c.deleted_at is not None for c in d.conversations), login_id=d.user.login_id, conversation_id=s.conversation_id, seq=s.seq,
                    snapshot_id=s.id, created_at=fmt_jst(s.created_at), trigger=s.trigger,
                    kind=(s.action or {}).get('kind') or 'plan',
                    **{k: _value(p.get(k)) for k in ('status', 'date', 'mode', 'area')},

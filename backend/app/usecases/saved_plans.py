@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -69,16 +70,30 @@ def content_hash(payload: PlanPayload) -> str:
 
 
 def title_of(payload: PlanPayload, lang: str = "ja") -> str:
-    """「10月18日（日） 遊佐（吹浦・丸池様）」。エリアが無ければ日付だけ。英語は "Sun, Oct 18 Yuza (…)"。
-
-    地域名は英語なら辞書（area.<id>）、無ければ payload の名前のまま。
-    """
-    label = md_label(payload.date, lang) if payload.date is not None else ""
-    if payload.area is None:
-        return label
-    key = f"area.{payload.area.id}"
-    name = t(key, "en") if lang == "en" and key in I18N else payload.area.name
-    return t("saved.title", lang, label=label, name=name)
+    """登録時の言語で、日付と短いテーマ・主な体験を組み合わせる。"""
+    if payload.date is None:
+        label = ""
+    elif lang == "ja":
+        label = f"{payload.date.month}/{payload.date.day}（{'月火水木金土日'[payload.date.weekday()]}）"
+    else:
+        label = md_label(payload.date, lang)
+    data = get_planning_data()
+    names = list(dict.fromkeys(
+        data.activities[s.activity_id].name(lang) if s.activity_id in data.activities else s.title
+        for s in _activities(payload)
+    ))
+    axis = ""
+    if payload.theme:
+        narrative = data.narratives.get(payload.theme.id, {})
+        axis = narrative.get("title", {}).get(lang, "")
+        if not axis and (lang != "en" or not re.search(r"[ぁ-んァ-ヶ一-龯]", payload.theme.text)):
+            axis = payload.theme.text
+    if not axis:
+        axis = t("sep.clause", lang).join(names[:2])
+    if not axis and payload.area:
+        key = f"area.{payload.area.id}"
+        axis = t(key, lang) if lang == "en" and key in I18N else payload.area.name
+    return t("saved.title", lang, label=label, name=axis).strip()[:80]
 
 
 def slots_summary(payload: dict, lang: str = "ja") -> list[str]:

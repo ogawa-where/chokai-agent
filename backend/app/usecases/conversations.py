@@ -107,7 +107,7 @@ class TurnPrep:
 async def get_own_conversation(repos: Repos, user: UserRow, conversation_id: int) -> ConversationRow:
     """利用者自身の会話を引く。無い・他人のものなら ConversationNotFound。"""
     conv = await repos.get_conversation(conversation_id)
-    if conv is None or conv.user_id != user.id:
+    if conv is None or conv.user_id != user.id or conv.deleted_at is not None:
         raise ConversationNotFound(conversation_id)
     return conv
 
@@ -203,7 +203,7 @@ async def _snapshot_payload(repos: Repos, conv_id: int) -> PlanPayload | None:
 async def previous_activities(repos, user_id, conversation_id):
     """直近の別の会話の、最後に表示した成立済みプランだけを使う。"""
     try:
-        rows = [c for c in await repos.list_conversations(user_id) if c.id != conversation_id]
+        rows = [c for c in await repos.list_conversations(user_id) if c.id != conversation_id and c.deleted_at is None]
         rows.sort(key=lambda c: (c.last_at, c.id), reverse=True)
         for row in rows:
             snap = await repos.latest_snapshot(row.id)
@@ -244,8 +244,8 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
     else:
         conv = await get_own_conversation(repos, user, conversation_id)
         # 「新しい相談」で先に作った会話も、最初の利用者の発話を題にする。
-        if not any(row.role == "user" for row in await repos.list_messages(conv.id)):
-            await repos.set_conversation_title(conv.id, text[:TITLE_MAX_CHARS])
+        if conv.title_source != "manual" and not any(row.role == "user" for row in await repos.list_messages(conv.id)):
+            await repos.update_conversation(conv.id, title=text[:TITLE_MAX_CHARS], expected_source=("temporary",))
             conv = await get_own_conversation(repos, user, conv.id)
     previous_payload = await _snapshot_payload(repos, conv.id)
     question_message = await persist_pending_question(repos, conv.id, previous_payload, user.lang) if previous_payload else None
@@ -845,6 +845,10 @@ async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -
     msg = await repos.find_message_by_client_turn_id(user.id, client_turn_id)
     if msg is None:
         return False, client_turn_id in _cancelled_turns.get(user.id, {})
+    conv = await repos.get_conversation(msg.conversation_id)
+    if conv is None or conv.deleted_at is not None:
+        _complete_cancellation(user.id, client_turn_id)
+        return False, False
     deleted = await repos.delete_unanswered_user_message(msg.conversation_id, msg.id)
     _complete_cancellation(user.id, client_turn_id)
     return deleted, False

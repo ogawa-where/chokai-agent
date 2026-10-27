@@ -493,7 +493,7 @@ def test_saved_title_english():
     from app.usecases.saved_plans import slots_summary, title_of
 
     p = PlanPayload(status="ok", plan_state=PlanState(), date=OCT18, area=Area(id="yuza", name="遊佐（吹浦・丸池様）"))
-    assert title_of(p) == "10月18日（日） 遊佐（吹浦・丸池様）"
+    assert title_of(p) == "10/18（日） 遊佐（吹浦・丸池様）"
     assert title_of(p, "en") == "Sun, Oct 18 · Yuza (Fukura & Maruike-sama)"
     day = Date(2027, 5, 15)
     pe = plan(state(day, effort="normal"), NOW, fair(day), lang="en")

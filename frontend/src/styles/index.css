@@ -26,3 +26,9 @@
 }
 /* 確認ダイアログ：showModal の最上位層で、画面の中央に幅を決めて出す（Tailwind の任意値の幅が効かず細い柱になった） */
 .admin-dialog { position: fixed; inset: 0; margin: auto; width: min(28rem, calc(100vw - 2rem)); height: fit-content; max-height: calc(100dvh - 2rem); overflow: auto; }
+
+@media (hover: hover) {
+  .sidebar-dots { opacity: 0; }
+  .group:hover > .sidebar-dots, .group:focus-within > .sidebar-dots,
+  .sidebar-current > .sidebar-dots, .sidebar-dots[aria-expanded="true"] { opacity: 1; }
+}

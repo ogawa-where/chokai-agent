@@ -41,7 +41,7 @@ it("新しい相談は44pxの枠ボタン、現在行は選択面", () => {
   expect(rule).toContain("min-height: 44px");
   expect(rule).not.toContain("background: var(--primary)");
   expect(component("Sidebar")).not.toContain("bg-primary");
-  expect(component("Sidebar")).toContain('sidebar-current font-bold');
+  expect(component("SidebarItem")).toContain('sidebar-current font-bold');
   expect(component("Sidebar")).toContain('text-left text-base');
 });
 
