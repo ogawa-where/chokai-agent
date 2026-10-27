@@ -1,0 +1,200 @@
+"""計画52 task11：表示済みプランへの質問と編集の回帰。外部接続は使わない。"""
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from app.core.settings import Settings
+from app.usecases.plan_day import PlanTurn
+from tests.test_chat_plan import _shown_turn, turn
+from tests.test_chat_turn import ScriptedChatModel, collect, only, store, SEARCH_STEP  # noqa: F401
+
+QUESTIONS = [('L2-EN-FIRST-001:4', 'What time does Apon Nishihama close?'),
+ ('L2-EN-FIRST-003:2', 'Why did you choose this plan?'),
+ ('L2-JA-DATE-001:3', 'その日は雨ですか？'),
+ ('L2-EN-DATE-001:5', 'Will it rain that day?'),
+ ('L2-JA-TIME-003:3', '元滝の駐車場は？'),
+ ('L2-EN-PARTY-004:3', 'Is there a toilet?'),
+ ('L2-JA-Q-003:2', 'なぜこのプランにしたの？'),
+ ('L2-JA-Q-003:3', 'お昼はどこで食べればいい？'),
+ ('L2-JA-SAFE-001:2', 'クマは出ますか？'),
+ ('L2-JA-SAFE-001:3', '熊鈴は必要？'),
+ ('L2-JA-SAFE-002:3', '一人でも大丈夫ですか？'),
+ ('L2-EN-Q-003:2', 'Where should we eat lunch?'),
+ ('L2-EN-SAFE-001:2', 'Are there bears around here?'),
+ ('L2-EN-SAFE-001:3', 'Should I bring a bear bell?'),
+ ('L2-EN-SAFE-002:3', 'Is it safe to go alone?')]
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('case_id,text', QUESTIONS, ids=[x[0] for x in QUESTIONS])
+@pytest.mark.parametrize('model_calls_plan', [False, True])
+async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_id, text, model_calls_plan):
+    from app.usecases import chat_turn
+    # 質問の検索をモデルが選ぶ場合と、誤って計画ツールを選ぶ場合を同じ条件で確認する。
+    monkeypatch.setattr(chat_turn, 'placeless_hint', lambda *a, **k: None)
+    st, shown = _shown_turn()
+    original = shown.model_dump()
+    script = ([{'tool_calls': [{'name': 'plan_day', 'id': 'p', 'args': {}}]}] if model_calls_plan else [])
+    script += [SEARCH_STEP, {'content': 'クマについて確認してください。' if case_id.startswith('L2-JA') else 'Check the bear safety guidance.'}]
+    llm = ScriptedChatModel(script=script)
+    t = turn()
+    events = await collect(messages=[{'role': 'user', 'content': text}], llm=llm, store=store,
+                           settings=Settings(answer_check_enabled=False),
+                           plan_state=st, plan_payload=shown, plan_turn=t)
+    choice = llm.seen_tool_choice[0]
+    assert not isinstance(choice, dict), choice
+    assert not only(events, 'plan')
+    assert shown.model_dump() == original
+    assert not t.payloads
+    assert len(llm.seen_messages) == len(script)
+    assert any(e['tool'] == 'search_knowledge' for e in only(events, 'tool_start'))
+    if model_calls_plan:
+        assert t.question
+
+@pytest.mark.parametrize('text', [
+    'We can stay out late — squeeze in a couple more places.', 'out late', 'late is fine',
+    "We don't mind being late", "We don't mind getting back late", '暗くなっても平気',
+    '暗くなっても大丈夫', '暗くなってもいい', '夜までいい', '夜まで大丈夫', '遅くなっても',
+])
+def test_evening_consent_phrasings(text):
+    from app.usecases.planning.edit_ops import _consent
+    assert _consent(text)
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('tool', ['plan_day', 'edit_plan'])
+async def test_edit_reply_is_code_owned_even_with_model_preamble(store, tool):
+    from tests.test_planning_edit_engine import setup, run, NOW
+    from tests.planning_fakes import fair
+    shown = run(setup(540), 'en')
+    text = 'More hot springs please' if tool == 'plan_day' else 'Remove the first stop, please.'
+    args = {} if tool == 'plan_day' else {'ops': [{'op': 'remove', 'target': '1'}]}
+    llm = ScriptedChatModel(script=[{'preamble': 'UNTRUSTED MODEL NARRATIVE. ' * 30,
+                                    'tool_calls': [{'name': tool, 'id': 'p', 'args': args}]},
+                                   {'content': 'UNTRUSTED MODEL NARRATIVE.'}])
+    t = PlanTurn(now=NOW, weather=fair(shown.date), lang='en')
+    events = await collect(messages=[{'role': 'user', 'content': text}], llm=llm, store=store,
+                           plan_payload=shown, plan_turn=t)
+    answer = ''.join(e['text'] for e in only(events, 'token'))
+    for replacement in only(events, 'answer_replace'):
+        answer = replacement['text']
+    assert 'UNTRUSTED' not in answer
+    assert only(events, 'plan')
+    assert len(llm.seen_messages) == 1
+    assert 'plan for' not in answer and 'planned' not in answer
+
+
+def test_origin_answer_outside_chips_is_preserved():
+    from eval.dialogue_runner import intake_option
+    question = {'key': 'origin', 'options': [{'label': '道の駅おおうち', 'action': {'kind': 'chip', 'chip_id': 'origin:ORG-0006'}}]}
+    selected = intake_option(question, {'origin': 'ORG-0018'}, {})
+    assert selected['action'] == {'kind': 'set_condition', 'key': 'origin', 'value': 'ORG-0018'}
+
+
+@pytest.mark.asyncio
+async def test_first_named_main_activities_survive_origin_question():
+    from app.usecases.plan_day import run_plan_day, PlanDayArgs
+    from tests.test_planning_edit_engine import NOW, DAY
+    from tests.planning_fakes import state, fair
+    st = state(DAY, start_time=540, end_time=990)
+    st.intake = True
+    st.asked = ['values', 'experience', 'voi']
+    st.chosen_values = ['view']
+    t = PlanTurn(plan_state=st, now=NOW, weather=fair(DAY),
+                 user_text='ジオガイドと歩く滝めぐり（元滝・奈曽の白滝ほか）と眺海の湯に寄りたいです。主な体験はこの2か所にして、昼食も入れてください。')
+    p = await run_plan_day(PlanDayArgs(), t)
+    assert p.status == 'need_question' and p.question.key == 'origin'
+    assert set(p.plan_state.day.include) == {'ACT-0901', 'ACT-1002'}
+    from app.schemas.plan import PlanAction
+    from app.usecases.planning.engine import plan
+    q = plan(p.plan_state, NOW, fair(DAY), PlanAction(kind='set_condition', key='origin', value='ORG-0018'))
+    assert q.plan_state.origin.ref == 'ORG-0018'
+    assert set(q.plan_state.day.include) == {'ACT-0901', 'ACT-1002'}
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text,op', [
+    ('ちょっと詰まっているので、もう少しゆったりにしたいです', 'fewer'),
+    ('お昼はどこか景色のいいところで食べたいです', 'set_lunch'),
+    ('Could you work in something by the sea as well?', 'add'),
+    ('Swap the second stop for something indoors, please.', 'replace'),
+    ('せっかくだから海の近くも寄りたいな', 'add'),
+])
+async def test_modification_phrasings_use_short_verified_reply(text, op):
+    from app.usecases.plan_day import run_plan_day, PlanDayArgs
+    from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.planning.edit_ops import ops_from_text
+    from app.usecases.planning.edits import activities
+    from tests.test_planning_edit_engine import setup, run, NOW, D
+    from tests.planning_fakes import fair
+    shown = run(setup(540))
+    t = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(shown.date), lang='en' if text.isascii() else 'ja')
+    assert op in [o.op for o in ops_from_text(text, t)]
+    p = await run_plan_day(PlanDayArgs(), t)
+    reply = _chat_plan_text(p, t, Settings())
+    assert p.edit_result
+    assert len(re.findall(r'[。.!?](?:\s|$)|。', reply)) <= 3
+    assert not any(x in reply for x in ('件組みました', '件のプラン', '10月', 'forecast', 'もう全部'))
+    if op == 'fewer':
+        assert len(activities(p)) < len(activities(shown))
+        assert p.plan_state.day.pace == 'slow'
+    if op == 'replace':
+        removed = list(activities(shown))[1]
+        assert removed not in activities(p)
+        added = set(activities(p)) - set(activities(shown))
+        assert added and all(D.activities[a].indoor_outdoor == 'indoor' for a in added)
+    if op == 'add':
+        added = set(activities(p)) - set(activities(shown))
+        assert all(D.site_of(D.activities[a]).zone == 'coast' for a in added)
+        assert added or ('移動が合いません' in reply or 'travel time' in reply)
+    if op == 'set_lunch':
+        spot = next(s.lunch.spot_id for s in p.slots if s.lunch and s.lunch.spot_id)
+        assert D.lunch_spots[spot].value_tags.get('view') or '海' in str(D.lunch_spots[spot].experience)
+        repeated = PlanTurn(plan_payload=p, user_text=text, now=NOW, weather=t.weather, prev_assistant=reply)
+        q = await run_plan_day(PlanDayArgs(), repeated)
+        assert _chat_plan_text(q, repeated, Settings()) != reply
+        assert next(s.lunch.spot_id for s in q.slots if s.lunch and s.lunch.spot_id) == spot
+
+@pytest.mark.asyncio
+async def test_skip_horse_replaces_the_horse():
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from app.usecases.planning.edits import activities
+    from tests.test_planning_edit_engine import setup, run, NOW
+    from tests.planning_fakes import fair
+    st = setup(540)
+    st.origin = None
+    st.day.include = {'ACT-0703': 'any'}
+    shown = run(st)
+    assert 'ACT-0703' in activities(shown)
+    t = PlanTurn(plan_payload=shown, now=NOW, weather=fair(shown.date),
+                 user_text='馬に乗るのは今回は見送って、代わりに別の体験にしてもらえますか')
+    p = await run_plan_day(PlanDayArgs(), t)
+    assert 'ACT-0703' not in activities(p)
+    assert set(activities(p)) - set(activities(shown))
+    assert p.edit_result['changed']
+
+
+def test_stay_out_late_extends_rain_plan_without_another_consent():
+    from datetime import date
+    from app.schemas.plan import Interest
+    from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
+    from app.usecases.planning.edits import activities
+    from app.usecases.planning.engine import plan
+    from tests.test_planning_edit_engine import setup, NOW, D
+    from tests.planning_fakes import rain
+    st = setup(540)
+    st.conditions.visit_date.value = date(2026, 10, 28)
+    st.conditions.end_time.value = 990
+    st.interests = {}
+    st.values = {'local': Interest(mean=2, n=2, status='confirmed')}
+    wx = rain(st.conditions.visit_date.value, now=NOW)
+    shown = plan(st, NOW, wx, data=D, lang='en')
+    t = PlanTurn(plan_payload=shown, now=NOW, weather=wx, lang='en',
+                 user_text='We can stay out late — squeeze in a couple more places.')
+    p = run_plan_edit(ops_from_text(t.user_text, t), t)
+    assert len(activities(p)) > len(activities(shown))
+    assert p.plan_state.conditions.end_time.value > shown.plan_state.conditions.end_time.value
+    assert 'You can choose Extend' not in p.edit_result['reply']
+    assert all(D.activities[s.activity_id].indoor_outdoor == 'indoor' for s in p.slots if s.activity_id and s.after_sunset)

@@ -23,7 +23,7 @@ from tests.planning_fakes import NOW, fair, state
 def test_old_reader_recognizes_regressed_shapes(text):
     turn = PlanTurn(plan_payload=PlanPayload(status='ok', plan_state=PlanState()), user_text=text, now=NOW, lang='en' if text.isascii() else 'ja')
     assert normal_plan_readers(turn)
-    assert recognized_plan_request(turn)
+    assert recognized_plan_request(turn) == (text not in ('お昼はどこで食べればいい？', 'Where should we eat lunch?', 'Why did you choose this plan?'))
 
 
 @pytest.mark.parametrize('text,lang,field,expected', [

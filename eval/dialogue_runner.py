@@ -42,7 +42,12 @@ def intake_option(question, answers, plan, expect=None):
             return options[requested]
         if str(requested).startswith('here:'):
             return dict(label=str(requested), action=dict(kind='set_condition', key='origin', value=requested))
-        return next((o for o in options if o['label'] == requested or o['action'].get('chip_id') == 'origin:'+str(requested).removeprefix('origin:')), chip('origin:ORG-0006'))
+        selected = next((o for o in options if o['label'] == requested or o['action'].get('chip_id') == 'origin:'+str(requested).removeprefix('origin:')), None)
+        if selected:
+            return selected
+        if re.fullmatch(r'(?:origin:)?ORG-[0-9]+', str(requested)):
+            return dict(label=str(requested), action=dict(kind='set_condition', key='origin', value=str(requested).removeprefix('origin:')))
+        return chip('origin:ORG-0006')
     if key == 'start_past':
         return chip('time:now')
     requested = answers.get('stay')
