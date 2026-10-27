@@ -69,3 +69,46 @@ def omit_repeated_pending_question(text, payload, previous, lang='ja'):
         still = _STILL_OPEN['en' if lang == 'en' else 'ja']
         return still if reply_key(still) not in reply_key(previous) else rest or still
     return rest
+
+
+def _sentences(text):
+    return [s.strip() for s in re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|\n+', text or '') if s.strip()]
+
+
+def _grams(text, n=4):
+    k = reply_key(text)
+    return {k[i:i + n] for i in range(max(len(k) - n + 1, 1))} if k else set()
+
+
+def repeats_recent(text, history, *, last=3, threshold=0.5):
+    """計画54：返事が直近の返事のどれかと似すぎている（同じ文がある・文字 4-gram の Jaccard が高い）。"""
+    recent = [h for h in history[-last:] if h]
+    keys = {reply_key(s) for h in recent for s in _sentences(h) if len(reply_key(s)) >= 6}
+    if any(reply_key(s) in keys for s in _sentences(text) if len(reply_key(s)) >= 6):
+        return True
+    mine = _grams(text)
+    return any(mine and (g := _grams(h)) and len(mine & g) / len(mine | g) >= threshold for h in recent)
+
+
+def drop_recent_sentences(text, history, *, last=3):
+    """直近の返事にすでにある文（6字以上）を落とす。全部落ちたら空文字。"""
+    keys = {reply_key(s) for h in history[-last:] if h for s in _sentences(h) if len(reply_key(s)) >= 6}
+    return ''.join(s for s in re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)', text or '')
+                   if not (len(reply_key(s)) >= 6 and reply_key(s) in keys)).strip()
+
+
+def small_talk_retry_instruction(previous, lang='ja'):
+    if lang == 'en':
+        return ('Your draft repeated what you said a moment ago: "' + previous[:160] + '". Reply differently and more briefly '
+                '(a few words are fine), without repeating any earlier sentence or closing.')
+    return ('下書きが直前の返事「' + previous[:120] + '」と同じ言い回しになりました。前の返事のどの文・締めも繰り返さず、'
+            '別の言い方でもっと短く（ひとことでもよい）返してください。')
+
+
+_MINIMAL = {'ja': ('ええ。', 'そうですね。', 'ほんとうに。'), 'en': ('Indeed.', 'Yes, it is.', 'Right.')}
+
+
+def minimal_ack(history, lang='ja'):
+    options = _MINIMAL['en' if lang == 'en' else 'ja']
+    recent = {reply_key(h) for h in history[-3:] if h}
+    return next((o for o in options if reply_key(o) not in recent), options[0])

@@ -92,3 +92,31 @@ def test_marker_only_actual_change():
 def test_confirmation_never_drops_safety_clause():
     text = 'クマの危険があるため一次情報でご確認ください。一次情報でご確認ください。'
     assert 'クマの危険' in dedupe_confirmation(text)
+
+
+def test_repeats_recent_sentence_and_similarity():
+    from app.usecases.conversation_memory import repeats_recent, drop_recent_sentences, minimal_ack
+    hist = ['雨の日に海を眺めながら温まるのは、晴れて九十九島を歩くのとはまた違った良さがありますね。良い一日になりますように。']
+    assert repeats_recent('雨の日に海を眺めながら温まるのは、晴れて九十九島を歩くのとはまた違った良さがありますね。良い一日になりますように。', hist)
+    assert repeats_recent('そうですね。良い一日になりますように。', hist)
+    assert not repeats_recent('ええ、眺海の湯はきっと気持ちいいですよ。', hist)
+    assert drop_recent_sentences('そうですね。良い一日になりますように。', hist) == 'そうですね。'
+    assert drop_recent_sentences('良い一日になりますように。', hist) == ''
+    assert minimal_ack(['ええ。'], 'ja') != 'ええ。'
+    assert not repeats_recent('Glad you like it.', [])
+
+
+@pytest.mark.asyncio
+async def test_small_talk_regenerates_when_it_repeats():
+    from tests.test_chat_turn import ScriptedChatModel
+    from app.core.settings import Settings
+    from app.schemas.chat import ChatMessage
+    from app.usecases.chat_turn import stream_chat_turn
+    same = '眺海の湯で温まる時間は、きっと心地よいものになりますね。'
+    model = ScriptedChatModel(script=[{'content': same}, {'content': 'ええ、楽しみですね。'}])
+    history = [ChatMessage(role='user', content='へえ'), ChatMessage(role='assistant', content=same),
+               ChatMessage(role='user', content='なるほど')]
+    events = [e async for e in stream_chat_turn(history, llm=model, settings=Settings(answer_check_enabled=False))]
+    text = ''.join(e['data']['text'] for e in events if e['event'] == 'token')
+    assert text == 'ええ、楽しみですね。'
+    assert model.seen_tools == [None, None]
