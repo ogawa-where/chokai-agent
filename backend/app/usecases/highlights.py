@@ -39,6 +39,7 @@ _DIRECT = re.compile(
     r"\byes\b|\bno\b|\bthere (?:is|are)\b|\bthere['’]s\b|\bis available\b|"
     r"\b(?:has|have) a\b|\byou can(?:['’]t)?\b|\b(?:isn|aren)['’]t\b|\bnot\b", re.I)
 _INTENT_KEYWORD = re.compile(r'営業時間|料金|電話番号|予約|駐車場|hours|open|fee|price|phone|parking', re.I)
+_ANNOTATION = re.compile(r'※|\s+[—–-]\s+note\b', re.I)
 _BRACKETS = {'（': '）', '(': ')', '「': '」', '『': '』', '【': '】', '[': ']'}
 
 
@@ -64,6 +65,8 @@ def _compute(text, user_text, lang, tool_texts, exclude_from, payload, plan_mode
     blocked = [(m.start(), m.end()) for m in re.finditer(
         r'!?\[[^\]\n]*\]\([^\n)]*\)|[（(](?:出典\s*[:：]|Source\s*:)[^\n）)]*[）)]', body, re.I)]
     sentences = list(re.finditer(r'[^\n]+?(?:[。！？!?]|\.(?=\s+[A-Z]|\s*$)|$)', body, re.M))
+    if sentences and _UNCERTAIN.search(sentences[0].group()):
+        return []
     result = []
 
     def add(start, end, kind):
@@ -73,6 +76,9 @@ def _compute(text, user_text, lang, tool_texts, exclude_from, payload, plan_mode
                     end = a
                 else:
                     return
+        annotation = _ANNOTATION.search(text[start:end])
+        if annotation:
+            end = start + annotation.start()
         raw = text[start:end]
         prefix = re.match(r'\s*(?:[-+•]\s+|\d+\.\s+)?', raw).end()
         start += prefix
@@ -80,6 +86,9 @@ def _compute(text, user_text, lang, tool_texts, exclude_from, payload, plan_mode
         raw = text[start:end]
         start += len(raw) - len(raw.lstrip(trim))
         end = start + len(text[start:end].rstrip(trim))
+        dangling = re.search(r'\*\*[ぁ-ゖァ-ヺ]{1,2}$', text[start:end])
+        if dangling:
+            end = start + dangling.start()
         # Keep balanced pairs, but cut before an opening whose close was lost
         # at a clause/source boundary. Drop stray closing brackets at the edge.
         while start < end and text[start] in _BRACKETS.values():
@@ -143,9 +152,10 @@ def _compute(text, user_text, lang, tool_texts, exclude_from, payload, plan_mode
         return []
     grounded = _normal('\n'.join(tool_texts))
     for s in sentences:
-        if _BAD.search(s.group()):
+        sentence = _ANNOTATION.split(s.group(), maxsplit=1)[0]
+        if _BAD.search(sentence):
             continue
-        for clause in re.finditer(r'(?:[^、，,;；]|(?<=\d),(?=\d))+', s.group()):
+        for clause in re.finditer(r'(?:[^、，,;；]|(?<=\d),(?=\d))+', sentence):
             value = clause.group()
             matches = []
             for kind in sorted(intents & _TOKENS.keys()):
@@ -203,7 +213,7 @@ def _compute(text, user_text, lang, tool_texts, exclude_from, payload, plan_mode
                         add(token_start, s.start() + clause.start() + token.end(), 'fact')
             if len(result) == 3:
                 return sorted(result, key=lambda x: x['start'])
-    if not _UNCERTAIN.search(body) and intents & {'reservation', 'yesno', 'description'}:
+    if not result and not _UNCERTAIN.search(body) and intents & {'reservation', 'yesno', 'description'}:
         for s in sentences:
             if _BAD.search(s.group()):
                 continue
