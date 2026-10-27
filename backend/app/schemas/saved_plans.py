@@ -10,6 +10,10 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
+class SavedPlanPatch(BaseModel):
+    title: str = Field(min_length=1, max_length=40, pattern=r".*\S.*")
+
+
 class SaveRequest(BaseModel):
     conversation_id: int = Field(ge=1, le=2**63-1)
     snapshot_id: int = Field(ge=1, le=2**63-1)

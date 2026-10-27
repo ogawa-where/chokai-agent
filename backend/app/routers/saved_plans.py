@@ -12,10 +12,11 @@ from fastapi import Path, APIRouter, Depends, HTTPException, Response
 
 from app.core.startup import get_repos
 from app.routers._deps import current_user, utcnow
-from app.schemas.saved_plans import SavedArea, SavedPlanDetail, SavedPlanItem, SaveRequest, SaveResponse
+from app.schemas.saved_plans import SavedPlanPatch, SavedArea, SavedPlanDetail, SavedPlanItem, SaveRequest, SaveResponse
 from app.usecases import accounts, saved_plans
 
 router = APIRouter(prefix="/plans/saved", tags=["saved_plans"])
+alias_router = APIRouter(prefix="/saved-plans", tags=["saved_plans"])
 
 _NOT_FOUND = "登録したプランが見つかりません"
 _SNAPSHOT_NOT_FOUND = "プランが見つかりません"
@@ -65,4 +66,15 @@ async def get_one(saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow
 async def delete(saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)) -> Response:
     if await saved_plans.delete(get_repos(), user, saved_id, utcnow()) is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    return Response(status_code=204)
+
+
+@alias_router.patch("/{saved_id}", status_code=204)
+@router.patch("/{saved_id}", status_code=204)
+async def rename(payload: SavedPlanPatch, saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)):
+    repos = get_repos()
+    row = await repos.get_saved(saved_id)
+    if row is None or row.user_id != user.id or row.deleted_at is not None:
+        raise HTTPException(404, _NOT_FOUND)
+    await repos.rename_saved(saved_id, payload.title.strip())
     return Response(status_code=204)

@@ -766,8 +766,10 @@ def test_chat_plan_text_follows_user_lang_but_llm_answer_follows_the_utterance(c
     assert text and _no_ja(text, titles), text
     # 答えの言語の指示は足さない（日本語の発話なので LLM は日本語で答える）
     assert "## Answer language" not in llm.seen_messages[0][0].content
-    # 会話の題は最初の発話のまま
-    assert asyncio_run(repos.get_conversation(conv_id)).title == MSG[:30]
+    # 会話の題は利用者の言語で短く付け、最初のプランに合わせる。
+    conv = asyncio_run(repos.get_conversation(conv_id))
+    assert conv.title_source == "plan"
+    assert len(conv.title) <= 40 and _no_ja(conv.title)
     # 2ターン目：検索のターン。LLM の日本語の答えがそのまま流れる
     llm2 = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
     real_chat["llm"] = llm2
@@ -1180,7 +1182,7 @@ def test_list_conversations_orders_by_last_at_and_hides_empty_and_others(client,
     assert [row["id"] for row in rows] == [second.id, first.id]
     assert rows[0]["has_plan"] is False
     assert rows[1]["has_plan"] is True
-    assert set(rows[1]) == {"id", "title", "started_at", "last_at", "has_plan"}
+    assert set(rows[1]) == {"id", "title", "started_at", "last_at", "has_plan", "pinned"}
     assert rows[1]["title"] == first.title
     assert datetime.fromisoformat(rows[1]["started_at"]) == first.started_at
     assert datetime.fromisoformat(rows[1]["last_at"]) == T0
@@ -1241,10 +1243,11 @@ async def test_precreated_conversation_title_uses_first_chat(repos, scripted, la
         text = "最初の相談として鳥海山周辺の観光について詳しく教えてください。"
         response = await client.post("/chat", json={"conversation_id": conv["id"], "message": text})
         assert response.status_code == 200
-        assert (await client.get("/conversations")).json()[0]["title"] == text[:30]
+        from app.usecases.conversation_titles import fallback_title
+        assert (await client.get("/conversations")).json()[0]["title"] == fallback_title(text, None, lang)
         response = await client.post("/chat", json={"conversation_id": conv["id"], "message": "次の相談"})
         assert response.status_code == 200
-        assert (await client.get("/conversations")).json()[0]["title"] == text[:30]
+        assert (await client.get("/conversations")).json()[0]["title"] == fallback_title(text, None, lang)
 
 
 @pytest.mark.asyncio

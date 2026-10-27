@@ -16,7 +16,13 @@ class ConversationOut(BaseModel):
     last_at: datetime
 
 
+class ConversationPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=40, pattern=r".*\S.*")
+    pinned: bool | None = None
+
+
 class ConversationItem(ConversationOut):
+    pinned: bool = False
     has_plan: bool
 
 
