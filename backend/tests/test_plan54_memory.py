@@ -120,3 +120,11 @@ async def test_small_talk_regenerates_when_it_repeats():
     text = ''.join(e['data']['text'] for e in events if e['event'] == 'token')
     assert text == 'ええ、楽しみですね。'
     assert model.seen_tools == [None, None]
+
+
+def test_distinct_plan_reply_sees_through_history_marker():
+    from app.usecases.conversation_memory import distinct_plan_reply
+    hist = ['［前のプラン：記録済み］丸池様を午前に移し、元滝伏流水を午後に移しました（帰着 14:30）。']
+    out = distinct_plan_reply('丸池様を午前に移し、元滝伏流水を午後に移しました（帰着 14:30）。', hist, 'ja')
+    assert '丸池様を午前に移し' not in out
+    assert distinct_plan_reply('出発を10:00にしました。', hist, 'ja') == '出発を10:00にしました。'

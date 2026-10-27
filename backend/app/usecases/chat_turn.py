@@ -1060,7 +1060,9 @@ def _raw_chat_plan_text(payload, turn, settings):
         before = turn.plan_payload
         changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
         return distinct_plan_reply(text, getattr(turn, 'recent_assistant', []) or [previous], lang, changed=changed)
-    if payload.edit_result and payload.edit_result.get('reply'):
+    stale = bool(turn.plan_payload is not None and turn.plan_payload.edit_result == payload.edit_result)
+    if payload.edit_result and payload.edit_result.get('reply') and not stale:
+        # 計画54：前のターンの直しの記録が残ったままのプラン（組み直さずに返った）では、前の返事を繰り返さない
         return distinct_edit_reply(strip_change_log(payload.edit_result['reply'], turn.lang) or payload.edit_result['reply'], turn.prev_assistant, turn.lang)
     before = turn.plan_payload
     if (before and before.status == payload.status == 'ok'
