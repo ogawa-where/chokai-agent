@@ -84,6 +84,7 @@ vi.mock("leaflet", () => ({ ...leaflet.api, default: leaflet.api }));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 const OK = okFixture as unknown as PlanPayload;
+OK.plan_state = { ...OK.plan_state, origin: { kind: "station" as const, ref: "ORG-0001", label: "道の駅象潟", lat: 39.2, lon: 139.9, status: "confirmed" as const, return_trip: true } };
 const TAP_MESSAGE = "位置情報が使えないので、地図をタップして出発点を選んでください";
 const ORIGINS = [
   { id: "ORG-0001", label: "道の駅象潟「ねむの丘」", lat: 39.220182, lon: 139.900623, kind: "michinoeki" },

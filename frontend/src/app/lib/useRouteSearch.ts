@@ -77,9 +77,9 @@ export function useRouteSearch(
   const [pickKey, setPickKey] = useState<string | null>(null);
   const handler = useRef<((point: LatLon) => void) | null>(null);
   const autoRoute =
-    result?.key === key && result.profile === profile ? result.route : null;
+    planOrigin !== null && result?.key === key && result.profile === profile ? result.route : null;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || planOrigin === null) return;
     let active = true;
     let cached = automaticRoutes.get(conversationId!);
     if (!cached || cached.snapshotId !== snapshotId) {
@@ -119,14 +119,14 @@ export function useRouteSearch(
     };
     // snapshot が変わるまでは同じ条件の要求を共有する。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, profile, enabled]);
+  }, [key, profile, enabled, planOrigin]);
   return {
     enabled,
     profile,
     setProfile: (next) => setSelection({ key, profile: next }),
     autoRoute,
     warnings: autoRoute?.warnings ?? [],
-    busy: enabled && !autoRoute,
+    busy: enabled && planOrigin !== null && !autoRoute,
     picking: pickKey === key,
     origin:
       autoRoute?.error_code === "origin_far"

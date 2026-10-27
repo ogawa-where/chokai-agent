@@ -334,7 +334,7 @@ describe("PlanPanel（パソコン）", () => {
       "2",
       "4",
     ]);
-    expect(leaflet.calls.polylines).toBe(1);
+    expect(leaflet.calls.polylines).toBe(0);
     expect(leaflet.calls.fitBounds).toBe(1);
     const tile = leaflet.api.tileLayer.mock.calls[0];
     expect(tile[0]).toBe("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png");
@@ -507,8 +507,9 @@ describe("会話の画面とプラン", () => {
       if (url.endsWith("/route")) { requests.push(JSON.parse(String(init?.body))); return new Response(JSON.stringify({ legs: [], origin: null, error: null })); }
       return new Response("{}", { status: 404 });
     }));
-    const postPlanMock = vi.fn().mockResolvedValue({ ...OK, snapshot_id: 42, reply_message: "帰りの地点を変えました", change_note: "帰りの地点を変えました", plan_state: { ...OK.plan_state, destination: { ...candidate, kind: "place", ref: "trail", status: "confirmed", return_trip: true } }, return_leg: { time: "16:00", travel_minutes: 20, label: "祓川登山口" } });
-    await startPlan({ ...OK, snapshot_id: 41 }, postPlanMock);
+    const initial = { ...OK, plan_state: { ...OK.plan_state, origin: { kind: "station" as const, ref: "ORG-0001", label: "道の駅象潟", lat: 39.2, lon: 139.9, status: "confirmed" as const, return_trip: true } } };
+    const postPlanMock = vi.fn().mockResolvedValue({ ...initial, snapshot_id: 42, reply_message: "帰りの地点を変えました", change_note: "帰りの地点を変えました", plan_state: { ...initial.plan_state, destination: { ...candidate, kind: "place", ref: "trail", status: "confirmed", return_trip: true } }, return_leg: { time: "16:00", travel_minutes: 20, label: "祓川登山口" } });
+    await startPlan({ ...initial, snapshot_id: 41 }, postPlanMock);
     const before = screen.getAllByTestId("chat-message-assistant").length;
     fireEvent.click(screen.getByRole("button", { name: "ルートを変更" }));
     fireEvent.click(screen.getByRole("switch", { name: "出発地と同じ" }));

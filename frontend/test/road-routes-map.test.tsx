@@ -88,6 +88,7 @@ vi.mock("leaflet", () => ({ ...leaflet.api, default: leaflet.api }));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 const OK = okFixture as unknown as PlanPayload;
+OK.plan_state = { ...OK.plan_state, origin: { kind: "station" as const, ref: "ORG-0001", label: "道の駅象潟", lat: 39.2, lon: 139.9, status: "confirmed" as const, return_trip: true } };
 
 const ORIGINS = [
   {
@@ -274,8 +275,8 @@ it.each(["ja", "en"] as const)("%s：車の既存ラベルを保つ", async (lan
   await waitFor(() => expect(routeLines()).toHaveLength(1));
   expect(routeLines()[0].tooltip).toBeUndefined();
   expect(
-    screen.getByRole("button", { name: lang === "ja" ? "車" : "Car" }),
-  ).toHaveAttribute("aria-pressed", "true");
+    screen.getByRole("radio", { name: lang === "ja" ? "車" : "Car" }),
+  ).toHaveAttribute("aria-checked", "true");
 });
 it("出発点つきの部分成功でも欠けた出発区間を点線で補う", async () => {
   const { default: PlanMap } = await import("../src/app/components/PlanMap");
@@ -410,4 +411,16 @@ it("帰着の to_no=100 に道なりの線があればその形を使う", () =>
   expect(leaflet.drawn.lines).toHaveLength(1);
   expect(leaflet.drawn.lines[0].latlngs).toEqual([[39.1, 140], [39.15, 140.04], [39.2, 140.1]]);
   expect(leaflet.drawn.lines[0].opts.dashArray).toBeUndefined();
+});
+
+it("without a start the panel shows pins without routes or fallback lines", async () => {
+  const { posts } = stubFetch(LEGS);
+  const plan = { ...OK, plan_state: { ...OK.plan_state, origin: null, destination: null } };
+  render(<PlanPanel controls={controls(plan)} onClose={() => {}} conversationId={5} snapshotId={42} />);
+  await screen.findByTestId("plan-map");
+  expect(leaflet.drawn.markers.length).toBeGreaterThan(0);
+  expect(leaflet.drawn.lines).toHaveLength(0);
+  expect(posts).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "出発地を選んでください" })).toBeInTheDocument();
+  expect(leaflet.map.attributionControl.setPrefix).toHaveBeenCalledWith(false);
 });
