@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.plan import InterestTag
 
-EditOp = Literal['add', 'add_one', 'remove', 'replace', 'move', 'extend', 'shorten', 'keep']
+EditOp = Literal['add', 'add_one', 'remove', 'replace', 'move', 'extend', 'shorten', 'keep', 'lunch']
 When = Literal['any', 'morning', 'afternoon', 'evening']
 NATURE_TAGS = ('wetland_forest', 'water', 'mountain')
 _KEYS = dict(op='o', target='t', with_id='x', when='w', tags='g', until='u', keep='k')

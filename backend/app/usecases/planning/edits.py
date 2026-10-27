@@ -60,10 +60,14 @@ def clock(m):
 
 def title(slot, data, lang='ja'):
     if lang == 'en':
-        return slot.title
+        act = data.activities.get(slot.activity_id)
+        return act.name(lang) if act else slot.title
     act = data.activities.get(slot.activity_id)
     if not act:
         return slot.title
+    quoted = re.findall(r'「([^」]+)」', act.title)
+    if quoted:
+        return min(reversed(quoted), key=len)
     site = data.sites.get(act.first_site)
     # 受け取ったデータの場所名・別名だけを使い、辞書を追加で読み込まない。
     sources = [site.name] if site else [slot.title]
@@ -122,6 +126,12 @@ def _prepare(spec, state, shown, data):
     st = state.model_copy(deep=True)
     old = activities(shown)
     d = st.day
+    if spec.op != 'keep' and shown.area and len({data.site_of(data.activities[a]).area for a in old if a in data.activities}) > 1:
+        d.edit_area = shown.area.id
+    # 計画52：体験の削除でも、表示中のお昼の希望を引き継ぐ。
+    lunch = next((s.lunch for s in shown.slots if s.lunch and s.lunch.spot_id), None)
+    if lunch:
+        d.lunch_spot = lunch.spot_id
     d.include = {a: 'any' for a in old if not (spec.op in ('remove', 'replace', 'keep') and (a == spec.target or spec.op == 'keep'))}
     d.want_tags = []
     if spec.op == 'extend' and spec.keep:
@@ -191,6 +201,13 @@ def _satisfied(spec, before, after, data):
 
 
 def run_edit(spec, state, shown, now, weather, data, lang='ja'):
+    if spec.op == 'lunch':
+        # 計画52：従来のボタン適用側からも昼食の操作を再生する。
+        from app.usecases.plan_day import PlanTurn
+        from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+        turn = PlanTurn(plan_payload=shown, plan_state=state, now=now, weather=weather, lang=lang)
+        run_plan_edit([PlanEditOp(op='set_lunch', target=spec.target)], turn)
+        return turn.edit
     old = activities(shown)
     already = spec.op == 'add' and spec.target in old
     st = _prepare(spec, state, shown, data)
@@ -324,6 +341,8 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
         payload.plan_state = state.model_copy(deep=True)
         options.append(('Keep as is' if lang == 'en' else 'このままで', None))
         payload.question = Question(kind='edit', key='edit', text='', free_text=False, options=[QuestionOption(label=label, action=PlanAction(kind='edit', value=s.dumps()) if s else PlanAction(kind='skip_question', key='edit')) for label, s in options])
+    payload.plan_state.day.edit_area = None
+    payload.addon_offer = None
     payload.first_ok = False
     payload.change_note = text
     push_edit(payload.plan_state, f'{spec.op}:{spec.target or ",".join(spec.tags)}', status, {'reason': reason, 'options': [x[0] for x in options]}, text)

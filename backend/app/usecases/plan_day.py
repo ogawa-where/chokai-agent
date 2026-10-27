@@ -1494,6 +1494,19 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                       and resolve_date(args.date_text, turn.user_text, now.date()) not in (None, shown.date))
     if (shown is not None and shown.status in ('ok', 'no_plan') and not other_date
             and not wants_another_plan(turn.user_text, date_changed=False)):
+        # 計画52：表示中の行程への操作は同じ検証・返答の入口を通す。
+        from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
+        edit_ops = ops_from_text(turn.user_text, turn)
+        if not edit_ops:
+            from app.usecases.planning.edit_ops import PlanEditOp
+            for name in ('start', 'end'):
+                phrase = getattr(args, name + '_text')
+                if phrase and evidence_ok(phrase, turn.user_text):
+                    edit_ops.append(PlanEditOp(op='set_' + name, time=phrase))
+        if edit_ops and edit_answer(shown, turn.user_text) is None:
+            if turn.weather is None:
+                turn.weather = await fetch_weather_context(settings=s)
+            return run_plan_edit(edit_ops, turn, s, user_text=turn.user_text)
         if shown.question and shown.question.kind == 'edit' and _short_reply(turn.user_text) in _NO:
             from app.usecases.planning.edits import EditOutcome
             from app.schemas.plan import HistoryEntry
@@ -1587,6 +1600,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             if payload.status != 'ok':
                 text += ' I could not fit an itinerary within these conditions.' if lang == 'en' else 'この条件に収まる行程は見つかりませんでした。'
             payload.change_note = text
+            payload.addon_offer = None
             push_edit(payload.plan_state, 'destination', 'applied', {}, text)
             turn.edit = EditOutcome('applied', payload, text, 'destination', [])
             turn.question = False
@@ -1601,14 +1615,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         # 一日の形（件数・お昼）の言葉も直しの側で当てる（案を出すだけのターンで件数を変えない）
         applied.state.day = prev.day.model_copy(deep=True)
         edit_weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
-        turn.edit = run_edit(spec, applied.state, shown, now, edit_weather, data, lang)
-        if turn.edit.status == 'offered' and turn.edit.options and (re.search(r'延ばして|伸ばして|夜まで|extend|stay until', turn.user_text, re.I) or ('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and _short_reply(turn.user_text) in _YES):
-            choice = turn.edit.options[0][1]
-            if choice is not None:
-                turn.edit = run_edit(choice, applied.state, shown, now, edit_weather, data, lang)
-        turn.edit.payload.first_ok = turn.edit.status == 'applied' and turn.edit.payload.status == 'ok' and shown.status != 'ok'
-        turn.payloads.append(turn.edit.payload)
-        return turn.edit.payload
+        from app.usecases.planning.edit_ops import run_plan_edit, _from_spec
+        turn.weather = edit_weather
+        return run_plan_edit([_from_spec(spec)], turn, s, user_text=turn.user_text)
     if lunch_answer:
         for h in applied.state.history:
             if h.kind == "lunch" and h.seq > max((x.seq for x in prev.history), default=0):
@@ -1813,6 +1822,13 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         from app.schemas.plan import HistoryEntry
         from app.usecases.planning.edits import push_edit
         push_edit(payload.plan_state, 'add_one:' + ','.join(added_tags), 'applied', {}, text)
+    if shown and shown.status == 'ok' and payload.status == 'ok' and shown.date == payload.date and requests:
+        # 計画52：件数やペースなどの従来の入口も、カードの行程を本文で言い直さない。
+        from app.usecases.planning.edits import describe_change, push_edit
+        text = outcome or describe_change(shown, payload, data, lang)
+        payload.change_note = text
+        payload.addon_offer = None
+        push_edit(payload.plan_state, 'day_shape', 'applied', {}, text)
     turn.payloads.append(payload)
     return payload
 
@@ -2307,7 +2323,14 @@ _CHANGE_LOG = {
 
 
 def strip_change_log(text: str, lang: str = "ja") -> str:
-    out = _CHANGE_LOG["en" if lang == "en" else "ja"].sub("", text)
+    # 計画52：括弧内の変更ログを除くときも、前後の文を区切る句点を残す。
+    def remove_log(match):
+        if lang != 'en' and 'プランは変わりませんでした' in match.group() and match.group().endswith('。'):
+            prefix = text[:match.start()].rstrip()
+            if prefix and prefix[-1] not in '。！？\n':
+                return '。'
+        return ''
+    out = _CHANGE_LOG["en" if lang == "en" else "ja"].sub(remove_log, text)
     out = re.sub(r"^[、。,.;\s]+", "", out)
     return re.sub(r"[ 　]{2,}", " ", out).strip()
 
@@ -2330,6 +2353,17 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
     else:
         text = _plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
     text = strip_change_log(text, lang)
+    # 計画52：昼の仮置き行と注記に同じ文がある場合は一度だけ出す。
+    seen = set()
+    parts = re.split(r'(?<=。)|(?<=[.!?])(?=\s)', text)
+    kept = []
+    for sentence in parts:
+        key = re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', sentence).casefold())
+        if not key or key not in seen:
+            kept.append(sentence)
+            if key:
+                seen.add(key)
+    text = ''.join(kept)
     if p.addon_offer and p.addon_offer.sentence not in text:
         text += (" " if lang == "en" else "") + p.addon_offer.sentence
     return clean_english_answer(text) if lang == "en" else text
@@ -2423,6 +2457,9 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
             out.append(tr("answer.made_rain", lang))
         elif not p.weather.available:
             out.append(tr("answer.made_no_forecast", lang))
+    if any(s.lunch and not s.lunch.spot_id and not s.lunch.packed for s in p.slots):
+        # 計画52：昼の仮置き行で説明するので、同じ理由の注記は重ねない。
+        notes = [note for note in notes if note.rstrip('。.') != tr('lunch.none_near', lang).rstrip('。.')]
     out += _slot_sentences(p, lang)
     out += _excluded_sentences(named_excluded(p, user_text, data), lang)
     out += [_sentence(x, lang) for x in notes]

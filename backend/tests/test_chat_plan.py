@@ -71,6 +71,7 @@ async def test_plan_event_comes_before_tool_end_and_tokens(store):
     t = turn()
     llm = ScriptedChatModel(script=[PLAN_STEP, {"content": "カードの注意をご確認ください。よい1日を。"}])
     events = await collect(messages=[{"role": "user", "content": MSG}], llm=llm, store=store, plan_turn=t)
+    assert len(llm.seen_messages) == 1
     k = kinds(events)
     assert k[:3] == ["tool_start", "plan", "tool_end"]
     assert k.index("plan") < k.index("token")
@@ -135,8 +136,10 @@ async def test_plan_state_adds_the_current_plan_to_the_system_prompt(store):
     await collect(messages=[{"role": "user", "content": "午後のやつの駐車場は？"}], llm=llm, store=store,
                   plan_state=state(DAY), plan_payload=shown(state(DAY)), plan_turn=turn())
     system = llm.seen_messages[0][0].content
-    assert "## 現在のプラン" in system and "10月18日（日）" in system
-    assert "午後:" in system
+    assert "## 表示中のプラン（edit_plan）" in system and "2026-10-18" in system
+    payload = shown(state(DAY))
+    for i, slot in enumerate((s for s in payload.slots if s.activity_id), 1):
+        assert f"{i} {slot.start}–{slot.end} {slot.title}" in system
 
 
 @pytest.mark.asyncio
@@ -473,6 +476,10 @@ async def test_plan_day_without_a_plan_on_screen_always_plans(store_mototaki):
     events = await collect(messages=[{"role": "user", "content": Q_MSG}], llm=llm, store=store_mototaki,
                            plan_turn=t)
     assert kinds(events).count("plan") == 1
+    assert len(llm.seen_messages) == 3
+    assert [e['tool'] for e in only(events, 'tool_start')] == ['plan_day', 'search_knowledge']
+    assert len(store_mototaki.search_calls) == 1
+    assert MOTOTAKI_ANSWER in ''.join(e['text'] for e in only(events, 'token'))
 
 
 @pytest.mark.asyncio
@@ -1004,6 +1011,7 @@ async def test_fact_before_need_date_is_kept(store):
     events = await collect(messages=[{"role": "user", "content": S044}], llm=llm, store=store, plan_turn=t,
                            settings=Settings(answer_check_enabled=False))
     _fact_kept(events, t, S044, FACT, "need_date")
+    assert len(llm.seen_messages) == 2
 
 
 @pytest.mark.asyncio

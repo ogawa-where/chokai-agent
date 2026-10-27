@@ -35,7 +35,7 @@ def repos():
 
 @pytest.fixture
 def weather_calls(monkeypatch):
-    """気象の取得を数える（ブロックを作る経路で取りに行かないことを見る）。"""
+    """気象の取得を数える（構造化ブロックの候補判定用に一度だけ取得することを見る）。"""
     calls: list[int] = []
 
     async def fake_fetch(*args, **kwargs):
@@ -106,10 +106,10 @@ async def test_block_comes_from_the_saved_snapshot_payload(repos, store, weather
     assert "water" in prep.plan_state.interests
     llm = ScriptedChatModel(script=[SEARCH_STEP, {"content": ANSWER}])
     system = await _system_prompt(prep, llm, store, PlanTurn(now=NOW))
-    block = system[system.index("## 現在のプラン"):]
-    assert md_label(SHOWN_DAY) in block and SHOWN_TITLE in block
-    assert md_label(DAY) not in block  # 天気・時刻で組み直した要約ではない
-    assert weather_calls == []
+    block = system[system.index("## 表示中のプラン（edit_plan）"): ]
+    assert SHOWN_DAY.isoformat() in block and SHOWN_TITLE in block
+    assert DAY.isoformat() not in block  # 天気・時刻で組み直した要約ではない
+    assert weather_calls == [1]
 
 
 @pytest.mark.asyncio

@@ -266,3 +266,70 @@ def test_plan36_auto_intake_options():
     assert intake_option(question, dict(origin='ORG-0001'), payload)['action']['chip_id'] == 'origin:ORG-0001'
     assert intake_option(question, dict(origin='here:39.30,140.00'), payload)['action']['value'] == 'here:39.30,140.00'
     assert intake_option(dict(key='start_past', options=[dict(action=dict(chip_id='time:now'))]), {}, payload)['action']['chip_id'] == 'time:now'
+
+
+@pytest.mark.parametrize('name', ['plan.activities_lt_prev','plan.activities_gt_prev','plan.end_gt_prev','plan.lunch_kept','answer.differs_prev'])
+def test_context_predicates_require_previous(name):
+    assert not check(name, True, {})
+
+
+def test_context_edit_predicates():
+    old={'slots':[{'activity_id':'A','end':'12:00'},{'activity_id':'B','end':'15:00'},
+                  {'kind':'lunch','lunch':{'spot_id':'L'}}], 'return_leg':{'time':'15:30'}}
+    new={'slots':[{'activity_id':'A','end':'12:00'},{'kind':'lunch','lunch':{'spot_id':'L'}}], 'return_leg':{'time':'14:00'}}
+    r={'prev_plan':old,'plan':new,'prev_answer':'前の回答。','answer':'変更しました。'}
+    assert check('plan.activities_lt_prev',True,r)
+    assert not check('plan.activities_gt_prev',True,r)
+    assert check('plan.lunch_kept',True,r)
+    new['slots'][-1]['lunch']['spot_id']='X'
+    assert not check('plan.lunch_kept',True,r)
+    assert check('plan.lunch_or_explanation',True,r)
+    new['slots'][-1]['lunch']={}
+    assert not check('plan.lunch_or_explanation',True,r)
+    r['answer']='近くに昼食の場所が見つかりませんでした。お弁当を持参できます。'
+    assert check('plan.lunch_or_explanation',True,r)
+    r['answer']='No lunch spot is available. Bring a picnic instead.'
+    assert check('plan.lunch_or_explanation',True,r)
+    r['answer']='前の回答。'
+    assert not check('answer.differs_prev',True,r)
+    r['answer']='変更しました。'
+    assert check('answer.differs_prev',True,r)
+    new['slots'].extend([{'activity_id':'C','end':'16:00'},{'activity_id':'D','end':'17:00'}])
+    new['return_leg']['time']='17:30'
+    assert check('plan.activities_gt_prev',True,r)
+    assert check('plan.end_gt_prev',True,r)
+    # 上限時刻だけ延ばしても、実際の帰着が早ければ失敗。
+    new['return_leg']['time']='14:00'
+    assert not check('plan.end_gt_prev',True,r)
+
+
+@pytest.mark.parametrize('answer,passed', [
+    ('同じ文です。同じ文です。',False),
+    ('この近くに、店がありません。この近くに店がありません。',False),
+    ('Same sentence. Same sentence.',False),
+    ('一文目。\n二文目。',True),
+    ('Same sentence!\nSame sentence?',False),
+    ('11:00に出発です。12:00に到着です。',True),
+])
+def test_context_duplicate_sentence(answer,passed):
+    assert check('answer.no_dup_sentence',True,{'answer':answer})==passed
+
+
+@pytest.mark.parametrize('answer,count', [
+    ('', 0),
+    ('出発を10:30にしました。お昼は同じです！温泉は最後です？', 3),
+    ('Changed the start. Kept lunch! Ready?', 3),
+    ('Really?! Yes!!', 2),
+    ('It is 1.5 km away. Leave at 10:30.', 2),
+    ('Leave at 10 a.m. instead. Return at 4 p.m.', 2),
+    ('Leave at 10 a.m. Lunch stays the same.', 2),
+    ('Meet Dr. Smith at 9 A.M. instead, e.g. by the entrance.', 1),
+    ('Changed the start\nand kept lunch', 1),
+    ('Changed the start. Lunch stays the same', 2),
+    ('一文目。二文目。三文目。四文目。', 4),
+])
+def test_answer_max_sentences(answer, count):
+    """計画52：文数の境界、小数・時刻・略語、末尾句点の省略を検証する。"""
+    assert check('answer.max_sentences', count, {'answer': answer})
+    if count:
+        assert not check('answer.max_sentences', count - 1, {'answer': answer})
