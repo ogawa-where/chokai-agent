@@ -1,3 +1,4 @@
+import { VoiceInputButton } from "./VoiceInputButton";
 import { ModelBadge } from "./ModelBadge";
 import { ApiError } from "../lib/api";
 import { originHereAction } from "../lib/geo";
@@ -955,6 +956,7 @@ export function ChatScreen({
         />
         <div className="composer-actions">
           <ModelBadge isAdmin={user?.is_admin} refreshKey={modelRefresh} />
+          <VoiceInputButton disabled={inputLocked || pending} inputRef={inputRef} setInput={setInput} />
           <button
             onClick={() => pending ? stop() : void submit(input)}
             disabled={!pending && (inputLocked || input.trim().length === 0)}

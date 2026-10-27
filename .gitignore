@@ -39,3 +39,7 @@ export/
 backups/
 
 node_modules
+
+# 開発用 HTTPS の秘密鍵と証明書
+data/certs/*
+!data/certs/.gitkeep
