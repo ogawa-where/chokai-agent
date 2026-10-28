@@ -959,6 +959,9 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
     ctx = PlanContext.build(data, state, now, weather)
     en = lang == 'en'
     lines = ['## Current plan (edit_plan)' if en else '## 表示中のプラン（edit_plan）']
+    # 計画54：「最初の場所」「午後の散策」は前の会話のプランではなく、この番号で読む（外した場所を答えていた）
+    lines.append('"first stop", "the walk" etc. mean the numbered stops below, not earlier versions.' if en
+                 else '「最初の場所」「午後の散策」などは下の番号のこと（前のプランではない）。')
     lines.append(f'{payload.date} / {("rain version / " if en else "雨の日版 / ") if payload.mode == "rain" else ""}{payload.departure.time if payload.departure else clock(ctx.start)} → {payload.return_leg.time if payload.return_leg else clock(ctx.end)} / ' + (f'day end {clock(ctx.base_end)}, sunset {clock(ctx.sun.sunset)}' if en else f'日の終わり {clock(ctx.base_end)}・日の入り {clock(ctx.sun.sunset)}') + f' / {area_name(data, payload.area.id, lang) if payload.area else ""}')
     origin = state.origin.label if state.origin else ('default origin' if en else '既定の出発地')
     if en and re.search(r'[ぁ-んァ-ヶ一-龥]', origin):
