@@ -137,6 +137,19 @@ from app.usecases.tools import (
 
 logger = logging.getLogger(__name__)
 
+
+def _filter_tool_args(tool, call):
+    """定義が分かるツールだけ、LLM が足した未知の引数を除く。"""
+    schema = getattr(tool, "args_schema", None)
+    fields = schema.get("properties") if isinstance(schema, dict) else getattr(schema, "model_fields", None)
+    if not isinstance(fields, Mapping) or not isinstance(call.get("args"), dict):
+        return call
+    dropped = call["args"].keys() - fields.keys()
+    if dropped:
+        logger.info("ツール %s の未知の引数を除去: %s", call.get("name"), sorted(dropped))
+        return {**call, "args": {k: v for k, v in call["args"].items() if k in fields}}
+    return call
+
 BUDGET_TOOL_MESSAGE = (
     "検索の上限に達したため、この呼び出しは実行されませんでした。追加の検索はできません。"
 )
@@ -353,7 +366,7 @@ def llm_extra_body(settings: Settings) -> dict:
 
 
 from app.usecases.small_talk import small_talk_kind, small_talk_instruction, grounded_ack
-from app.usecases.conversation_memory import (drop_consecutive_repeats, already_said, drop_repeated_confirmation, repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack)
+from app.usecases.conversation_memory import (drop_consecutive_repeats, already_said, drop_repeated_confirmation, repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack, reply_key)
 from app.usecases.conversation_memory import (distinct_plan_reply, strip_history_markers,
     activity_hint_known, novel_caveats, dedupe_confirmation)
 
@@ -701,7 +714,7 @@ def build_graph(
                 ctx.tool_call_count += 1  # 実行分だけ数える。2回目以降は top_k を縮小（03編 §3）
                 failures = len(ctx.errors)
                 try:
-                    message = await tool.ainvoke(call, config)
+                    message = await tool.ainvoke(_filter_tool_args(tool, call), config)
                 except asyncio.CancelledError:
                     raise
                 except Exception:  # noqa: BLE001 - ツール側で拾えなかった異常（04編 §5）
@@ -1437,6 +1450,9 @@ async def stream_chat_turn(
                        or any(plan_day_module._short_reply(o.label) == short for o in shown.question.options)))
     consent = bool(plan_day_module.edit_turn_requested(turn))
     if talk and not choice and not consent:
+        if re.fullmatch(r'[A-Za-z]+(?:\s+[A-Za-z]+){0,2}', turn.user_text.strip()):
+            lang = answer_language(turn.prev_assistant) if turn.prev_assistant else turn.lang
+            talk = small_talk_kind(turn.user_text, lang) or talk
         model = llm if llm is not None else build_llm(settings)
         if hasattr(model, 'bind'):
             model = model.bind(max_tokens=200)
@@ -1454,7 +1470,9 @@ async def stream_chat_turn(
             system_text = (SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang) + "\n\n"
                            + small_talk_retry_instruction(recent[-1] if recent else '', lang))
         if repeats_recent(text, recent):
-            text = drop_recent_sentences(text, recent) or minimal_ack(recent, lang, talk)
+            text = drop_recent_sentences(text, recent)
+            if not text or any(reply_key(text) == reply_key(old) for old in recent[-3:]):
+                text = minimal_ack(recent, lang, talk)
         if settings.answer_check_enabled:
             checked = await repair_turn_answer(text, _turn_sources([], turn.user_text, messages, settings),
                 data=get_planning_data(settings), rewrite_llm=rewrite_llm or llm, settings=settings,

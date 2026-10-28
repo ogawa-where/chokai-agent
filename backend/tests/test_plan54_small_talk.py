@@ -187,3 +187,43 @@ async def test_stream_final_cleanup_keeps_notes(body, previous, question):
     assert body in text
     if previous == note:
         assert note in text
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('utterance', ['OK', 'yes', 'thanks'])
+@pytest.mark.parametrize('previous,lang', [('そうですね。', 'ja'), ('That sounds good.', 'en'), ('', 'ja'), ('', 'en')])
+async def test_short_english_ack_uses_previous_language(monkeypatch, utterance, previous, lang):
+    from tests.test_chat_turn import ScriptedChatModel
+    from app.core.settings import Settings
+    from app.usecases import chat_turn
+    from app.usecases.plan_day import PlanTurn
+    seen = []
+    original = chat_turn.small_talk_kind
+    def classify(text, language):
+        seen.append(language)
+        return original(text, language)
+    monkeypatch.setattr(chat_turn, 'small_talk_kind', classify)
+    model = ScriptedChatModel(script=[{'content': 'ええ。' if lang == 'ja' else 'Indeed.'}])
+    history = [{'role': 'assistant', 'content': previous}] if previous else []
+    events = [e async for e in chat_turn.stream_chat_turn(
+        [*history, {'role': 'user', 'content': utterance}], llm=model,
+        plan_turn=PlanTurn(lang=lang), settings=Settings(answer_check_enabled=False))]
+    assert seen == ['en', lang]
+    assert small_talk_instruction(lang) in model.seen_messages[0][0].content
+    assert events[-1]['event'] == 'done'
+
+@pytest.mark.asyncio
+async def test_short_closing_repeat_falls_back_after_retry():
+    from tests.test_chat_turn import ScriptedChatModel
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from app.usecases.conversation_memory import _MINIMAL, minimal_ack
+    previous = '良い旅を。'
+    model = ScriptedChatModel(script=[{'content': previous}, {'content': previous}])
+    events = [e async for e in stream_chat_turn([
+        {'role': 'assistant', 'content': previous},
+        {'role': 'user', 'content': 'これで行きます、ありがとう'}], llm=model,
+        settings=Settings(answer_check_enabled=True))]
+    text = ''.join(e['data']['text'] for e in events if e['event'] == 'token')
+    assert model._cursor == 2
+    assert text == minimal_ack([previous], 'ja', 'closing')
+    assert text in _MINIMAL['ja']['closing'] and text != previous
