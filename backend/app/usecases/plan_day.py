@@ -874,6 +874,9 @@ def pending_values_answer_guard(turn: PlanTurn) -> bool:
     if not (shown and shown.status == "need_question" and shown.question
             and shown.question.key == "values"):
         return False
+    from app.usecases.pending_reply import pending_answer
+    if not pending_answer(shown, turn.user_text, turn.lang, (turn.now or datetime.now(JST)).date(), get_planning_data()):
+        return False
     text = unicodedata.normalize("NFKC", turn.user_text or "").lower()
     today = (turn.now or datetime.now(JST)).date()
     # A shortcut must not swallow other requests or intake facts.
@@ -1477,7 +1480,15 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
     """操作の形では保持できない既存の読み取りは通常の計画経路へ渡す。"""
     text = turn.user_text
     today = (turn.now or datetime.now(JST)).date()
-    if turn.ask_only or asks_fact_beyond_plan(text):
+    from app.usecases.planning.edit_ops import ops_from_text
+    from app.usecases.planning.edit_parse import is_plan_question
+    if turn.ask_only or is_plan_question(text):
+        return True
+    if any(o.kind in ('relaxed', 'one', 'scenic', 'short_walk', 'water_break', 'longer', 'earlier', 'local', 'indoor')
+           or o.op == 'fewer' and '詰め込みすぎ' in text
+           for o in ops_from_text(text, turn)):
+        return False
+    if asks_fact_beyond_plan(text):
         return True
     if is_question(text):
         # 「自然体験を組み込めないですか」は問いの形の直し。
@@ -1501,7 +1512,8 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
 def recognized_plan_request(turn: PlanTurn) -> bool:
     """既存の判定か操作の読み取りが認識した依頼。"""
     from app.usecases.planning.edit_ops import ops_from_text
-    if turn.ask_only:
+    from app.usecases.planning.edit_parse import is_plan_question
+    if turn.ask_only or is_plan_question(turn.user_text):
         return False
     if is_question(turn.user_text) and not (edit_turn_requested(turn)
             or has_question_clause_after_request(turn.user_text)
@@ -1551,7 +1563,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
-    if (turn.ask_only or is_question(turn.user_text) and not recognized_plan_request(turn)) and shown is not None and shown.status == "ok":
+    from app.usecases.planning.edit_parse import is_plan_question
+    if (turn.ask_only or is_plan_question(turn.user_text) or is_question(turn.user_text) and not recognized_plan_request(turn)) and shown is not None and shown.status == "ok":
         turn.question = True
         if _DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", turn.user_text).lower()):
             turn.hints.append(tr("answer.day_trip_only", lang))
@@ -1563,7 +1576,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     direct_ops = ops_from_text(turn.user_text, turn)
     # 計画52：表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
     # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残った）。
-    direct_edit = any(o.kind in ('sea', 'other', 'indoor') or o.op == 'set_lunch' and '景色' in turn.user_text
+    direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local') or o.op == 'set_lunch' and '景色' in turn.user_text
                       or o.op in ('replace', 'move') and o.target
                       or o.op == 'set_lunch' and lunch_request(turn.user_text)
                       or o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text) for o in direct_ops)
@@ -2741,6 +2754,9 @@ _SITUATIONAL_WORDS = {
 
 def pending_intake_action(shown, text, lang='ja', today=None):
     if not (shown and shown.status == 'need_question' and shown.question and len(text.strip()) <= 160):
+        return None
+    from app.usecases.pending_reply import pending_answer
+    if not pending_answer(shown, text, lang, today or Date(2000, 1, 1), get_planning_data()):
         return None
     key = shown.question.key
     if key in _SITUATIONAL_WORDS:

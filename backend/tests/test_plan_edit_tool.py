@@ -49,7 +49,9 @@ async def test_tools_per_turn(status):
     await graph.ainvoke(initial_state([{'role':'user','content':'こんにちは'}]), {'configurable': {'plan_turn': turn}})
     names = [s['function']['name'] for s in model.seen_tools[-1]]
     assert ('edit_plan' in names) is (status == 'ok')
-    assert len(names) == (5 if status == 'ok' else 4)
+    # 計画54：プランが無いとき・質問待ちのときのあいさつには plan_day を渡さない（相談の語も答えも無い）
+    assert ('plan_day' in names) is (status in ('ok', 'no_plan'))
+    assert len(names) == (5 if status == 'ok' else 4 if status == 'no_plan' else 3)
 
 
 @pytest.mark.asyncio

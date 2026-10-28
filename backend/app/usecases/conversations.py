@@ -219,12 +219,18 @@ def history_message(row, lang: str) -> ChatMessage:
     meta = row.meta or {}
     text = row.content
     if row.role == 'assistant' and (meta.get('plan') or meta.get('plan_payload') or meta.get('kind') in ('plan', 'plan_reply')):
-        marker = ('(Plan displayed. See “Current plan” for its contents.)' if lang == 'en'
-                  else '（プランを表示しました。今の中身は「表示中のプラン」）')
+        marker = ('[Previous plan: recorded]' if lang == 'en'
+                  else '［前のプラン：記録済み］')
         note = meta.get('change_note')
         if not note and meta.get('kind') == 'plan_reply':
             note = text
+        short = re.sub(r'（プランを表示しました。[^）]*）|\(Plan displayed\.[^)]*\)', '', text or '').strip()
+        if short and len(short) <= 240:
+            # 計画54：直しの短い返事（2〜3文）はそのまま残す。最初の1文だけだと、次のターンで同じ2文目を繰り返しても気づけない
+            note, first = None, short
+            marker += (' ' if lang == 'en' else '') + first
         if note:
+            note = re.sub(r'（プランを表示しました。[^）]*）|\(Plan displayed\.[^)]*\)', '', note).strip()
             first = re.split(r'(?<=[。？！])|(?<=[.!?])\s+', note, maxsplit=1)[0][:80]
             marker += (' ' if lang == 'en' else '') + first
         text = marker

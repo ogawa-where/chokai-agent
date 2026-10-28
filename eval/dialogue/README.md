@@ -199,3 +199,58 @@ value:"view,rest"}` を押し、答えの文は「「{a}」と「{b}」がいい
   21編 §17.3 で LLM の経路から外したため英語の照合が無い）。安全に関わる英語の対等性。
 - `L1-SIG-010`・`L2-JA-FIRST-001`・`L2-JA-OD-002`：「日曜も作って」は新しい相談（設計書 §3.2 の例）。「◯曜も」の形。
 - `L2-JA-FIRST-002`・`L2-EN-FIRST-002`：最初の一言の時刻だけ（日付を聞いたあと）を保つ（推定）。
+
+## 長期会話の自然さ（L3）
+
+`long_cases.jsonl` は ja/en 各7本、計14本・352ターン（各23〜36ターン）。
+各言語に trip 2本、chat 2本、mixed / acks / safety 各1本を用意した。
+`expect` は言語・初回プランの `ok`・安全の語句だけを軽く照合する。
+自然さは合否述語にせず、以下の反復指標とLLM採点を原文と併読する。
+日付と問診の自動回答は既存L2と同じ形式。`answers` / `values` は作成ターンに指定する。
+
+```bash
+# 長期会話のみ。既存L2と合わせる場合は --cases をカンマ区切りで指定
+backend/.venv/bin/python eval/dialogue_runner.py --cases eval/dialogue/long_cases.jsonl --runs 1 --run-name long-base
+backend/.venv/bin/python eval/dialogue_runner.py --cases eval/dialogue/cases.jsonl,eval/dialogue/long_cases.jsonl --tags long_natural --run-name long-all
+# 同じ台本指定は再採点にも適用
+backend/.venv/bin/python eval/dialogue_runner.py --cases eval/dialogue/long_cases.jsonl --rescore eval/e2e_results/dialogue-long-base
+
+# 結果ディレクトリか transcripts.jsonl を1つ以上指定
+python3 eval/naturalness.py eval/e2e_results/dialogue-long-base --name long-base
+python3 eval/naturalness.py eval/e2e_results/dialogue-long-base eval/e2e_results/dialogue-long-after --name pooled --include-plan
+# 固定文の抽出元を置き換える（空白区切り / カンマ区切り）
+python3 eval/naturalness.py eval/e2e_results/dialogue-long-base --name custom --fixed-sources backend/app/usecases/i18n.py backend/app/usecases/caveats.py
+python3 eval/naturalness.py --compare eval/results/naturalness-long-base.json eval/results/naturalness-long-after.json --name base-vs-after
+
+# 全会話を提示して各アシスタントターンを1〜5点で採点（既定4並列）
+python3 eval/naturalness_judge.py eval/e2e_results/dialogue-long-base --dry-run > /tmp/long-judge-prompts.txt
+python3 eval/naturalness_judge.py eval/e2e_results/dialogue-long-base --name long-base --jobs 4
+backend/.venv/bin/python -m pytest -q -p no:cacheprovider eval/tests
+```
+
+出力は `eval/results/naturalness-<name>.{json,md}` と `judge-<name>.{json,md}`。
+`--output-dir` で保存先を変更できる。judge はローカルの `codex` コマンドと認証が必要で、
+`codex exec -m gpt-6.1-sol --sandbox read-only -o …` を呼ぶ。
+JSON不正・欠落・不正スコアや呼び出し失敗時は1回だけ再試行し、それでも失敗した会話は
+エラーとして保存して平均から除外、終了コード1を返す。`--timeout` は各試行の秒数（既定600）。
+採点基準は `naturalness_judge.py` の `RUBRIC` と採点結果のJSON/Markdownに保存する。
+
+指標の読み方：
+
+- `consec_exact` は直前の返事にもあった文の出現数、`consec_exact_turns` は1文以上一致したターン数。
+- `global_repeat` は会話内で3回以上出た文と回数、`global_repeat_total` は2回以上出た文の延べ出現数（初出を含む）。
+- `ngram_sim` は隣接する返事の文字4-gram Jaccard（平均・最大・0.6超のペア数）。4文字未満同士は0。
+- `repeat_question` は過去の質問と正規化一致またはJaccard ≥0.7の質問をしたターン数（1ターン1件まで）。
+- `fixed_lines` はコードの文字列リテラル / f-stringから15文字以上の文の素片をASTで抽出し、差し込みをワイルドカードにして照合する。アプリコードは実行しない。docstringは除外するがプロンプト等も候補になり得るため、コード由来と断定する指標ではない。
+- `fixed_repeat` は会話内で2回以上出た固定文の延べ回数（初出を含む）。異なる固定文候補が重なる場合は各候補で数える。
+- `length` は各ターンの文字数、前半 / 後半（奇数時は後半が1ターン多い）の平均、短いユーザー発話（ja ≤6文字・en ≤3語）への平均文字数。短い質問もこの集計に入る。
+
+文はjaの `。！？!?`、enの `. ! ?` と改行で分割し、箇条書きは1行を1文とする。
+比較ではNFKC・小文字化を行い、空白・句読点・記号を除く。
+既定は `answer` だけを測る。runnerの `answer` には問診自動回答後の追加文が含まれる。
+`--include-plan` では最終 `plan.question.text` / `plan.change_note` をそのまま追加し、
+`answer` と同じ文でも重複として数える。プラン本体の行程文は指標に含めない。
+judgeは質問カード・change_noteと行程の要約1行も文脈として読む。
+全体の反復数は会話内で測った数の合計（会話をまたぐ同文は新たな反復にしない）、
+平均は対象ターン / 隣接ペアで加重する。比較は同じ台本・回数・表示オプションで行う。
+安全上必要な反復も数えるため、数の減少だけを改善とはみなさない。

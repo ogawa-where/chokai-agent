@@ -426,6 +426,8 @@ def write_report(rows, name, meta):
 
 async def main_async(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--cases', default=str(ROOT / 'eval/dialogue/cases.jsonl'),
+                        help='台本のパス（カンマ区切りで複数指定可。rescore にも適用）')
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--ids')
     parser.add_argument('--tags')
@@ -435,7 +437,7 @@ async def main_async(argv=None):
     args = parser.parse_args(argv)
     if args.runs < 1 or args.timeout <= 0:
         parser.error('runs / timeout は正数')
-    cases = load_cases()
+    cases = [case for path in args.cases.split(',') for case in load_cases(Path(path.strip()))]
     cases = [c for c in cases if (not args.ids or c['id'] in args.ids.split(',')) and
              (not args.tags or set(c.get('tags', [])) & set(args.tags.split(',')))]
     if args.rescore:
