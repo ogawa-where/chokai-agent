@@ -93,6 +93,8 @@ def _grams(text, n=4):
 def repeats_recent(text, history, *, last=3, threshold=0.5):
     """計画54：返事が直近の返事のどれかと似すぎている（同じ文がある・文字 4-gram の Jaccard が高い）。"""
     recent = [h for h in history[-last:] if h]
+    if text and any(reply_key(text) == reply_key(h) for h in recent):
+        return True  # 短い返事（「ええ。」）でも、まるごと同じなら繰り返し
     keys = {reply_key(s) for h in recent for s in _sentences(h) if len(reply_key(s)) >= 6}
     if any(reply_key(s) in keys for s in _sentences(text) if len(reply_key(s)) >= 6):
         return True
@@ -109,19 +111,30 @@ def drop_recent_sentences(text, history, *, last=3):
 
 def small_talk_retry_instruction(previous, lang='ja'):
     if lang == 'en':
-        return ('Your draft repeated what you said a moment ago: "' + previous[:160] + '". Reply differently and more briefly '
-                '(a few words are fine), without repeating any earlier sentence or closing.')
+        return ('Your draft repeated what you said a moment ago: "' + previous[:160] + '". Reply with a different short sentence '
+                'that picks up something from the conversation, without repeating any earlier sentence or closing.')
     return ('下書きが直前の返事「' + previous[:120] + '」と同じ言い回しになりました。前の返事のどの文・締めも繰り返さず、'
-            '別の言い方でもっと短く（ひとことでもよい）返してください。')
+            '会話の中の別のことに一言触れる、違う短い一文で返してください（「ええ。」だけにしない）。')
 
 
-_MINIMAL = {'ja': ('ええ。', 'そうですね。', 'ほんとうに。'), 'en': ('Indeed.', 'Yes, it is.', 'Right.')}
+_MINIMAL = {
+    'ja': {'thanks': ('どういたしまして。', 'お役に立ててよかったです。', 'いえいえ。'),
+           'closing': ('楽しい一日になりますように。', 'いってらっしゃい。良い旅を。', 'お気をつけて。'),
+           'feeling': ('そう言ってもらえてうれしいです。', 'ほんとうに、楽しみですね。', 'いいですよね。'),
+           'ack': ('ええ、そうなんです。', 'そうですね。', 'ええ。')},
+    'en': {'thanks': ("You're welcome.", 'Happy to help.', 'Any time.'),
+           'closing': ('Have a lovely day out.', 'Enjoy the trip.', 'Take care out there.'),
+           'feeling': ("Glad you like it.", 'It really is.', 'I think so too.'),
+           'ack': ('Yes, exactly.', 'Right.', 'Indeed.')},
+}
 
 
-def minimal_ack(history, lang='ja'):
-    options = _MINIMAL['en' if lang == 'en' else 'ja']
+def minimal_ack(history, lang='ja', kind='ack'):
+    """計画54：相づちの返事の最後の受け皿。種類（お礼・締め・感想・相づち）に合わせ、直近3件と違うものを選ぶ。"""
+    table = _MINIMAL['en' if lang == 'en' else 'ja']
+    options = table.get(kind) or table['ack']
     recent = {reply_key(h) for h in history[-3:] if h}
-    return next((o for o in options if reply_key(o) not in recent), options[0])
+    return next((o for o in options if reply_key(o) not in recent), options[-1])
 
 
 _CONFIRM = re.compile(r'一次情報.*(?:確認|参照)|最新(?:の)?(?:情報|状況).*(?:確認|ご覧)|(?:check|confirm|verify).{0,60}(?:latest|current|official|primary|before (?:you go|visiting|planning))', re.I)

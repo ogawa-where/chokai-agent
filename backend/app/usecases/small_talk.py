@@ -57,11 +57,11 @@ def small_talk_instruction(lang):
                 'Do not just echo their word back ("Got it.", "Understood.", "Yes."). Do not add new park facts '
                 '(numbers, times, prices or facility details), edit the plan or ask intake questions. '
                 'Do not offer further help or use closings such as “feel free to ask” or “have a great day”, unless they are saying goodbye. '
-                'Do not end with a question.')
+                'Do not end with a question. If they are saying goodbye or settling on the plan, give a short warm send-off.')
     return ('この発話は相づち・お礼・感想です。ツールは使わず、1〜2文で短く温かく、直前に話していた話題（その場所・プラン・相手の言葉）に一言触れて応じてください。'
             '「了解です」「はい」「ありがとうございます」だけの返事や、相づちのおうむ返しにしない。'
             '公園の新しい事実（数値・時刻・料金・施設の情報）は書かない。プランの直しや質問待ちの問いに入らない。'
-            '「何かあれば」「お気軽に」のような申し出・締めは使わない（別れのあいさつのときの「良い旅を」などは可）。質問で終えない。')
+            '「何かあれば」「お気軽に」のような申し出・締めは使わない（別れのあいさつ・「これで行きます」には「良い旅を」など短い見送りの一言を）。質問で終えない。')
 
 
 def grounded_ack(text, user_text, history, data):

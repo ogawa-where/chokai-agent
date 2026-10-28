@@ -187,3 +187,12 @@ def test_edit_offer_reply_is_kept_even_if_repeated(monkeypatch):
     monkeypatch.setattr(C, '_raw_chat_plan_text', lambda *a, **k: offer)
     out = C._chat_plan_text(payload, turn, C.get_settings())
     assert '延ば' in out and out.startswith('さきほどと同じで')
+
+
+def test_minimal_ack_by_kind_and_whole_reply_repeat():
+    from app.usecases.conversation_memory import minimal_ack, repeats_recent, _MINIMAL
+    assert minimal_ack([], 'ja', 'closing') in _MINIMAL['ja']['closing']
+    assert minimal_ack([], 'en', 'thanks') in _MINIMAL['en']['thanks']
+    first = minimal_ack([], 'ja', 'ack')
+    assert minimal_ack([first], 'ja', 'ack') != first
+    assert repeats_recent('ええ。', ['ええ。'])
