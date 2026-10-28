@@ -132,7 +132,8 @@ async def test_ack_rejects_unsupported_or_empty_output(draft):
         settings=Settings(answer_check_enabled=True, caveats_enabled=True))]
     text = ''.join(e['data']['text'] for e in events if e['event'] == 'token')
     assert text.strip()
-    assert text in ('ええ。', 'そうですね。', 'ほんとうに。')
+    from app.usecases.conversation_memory import _MINIMAL
+    assert text in _MINIMAL['ja']['ack']
     assert model._cursor == 2
 
 @pytest.mark.parametrize('draft', ['料金は450円。', '元滝伏流水も楽しそうですね。'])

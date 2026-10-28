@@ -1454,7 +1454,7 @@ async def stream_chat_turn(
             system_text = (SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang) + "\n\n"
                            + small_talk_retry_instruction(recent[-1] if recent else '', lang))
         if repeats_recent(text, recent):
-            text = drop_recent_sentences(text, recent) or minimal_ack(recent, lang)
+            text = drop_recent_sentences(text, recent) or minimal_ack(recent, lang, talk)
         if settings.answer_check_enabled:
             checked = await repair_turn_answer(text, _turn_sources([], turn.user_text, messages, settings),
                 data=get_planning_data(settings), rewrite_llm=rewrite_llm or llm, settings=settings,
@@ -1462,7 +1462,7 @@ async def stream_chat_turn(
             if checked is not None:
                 text = checked[0]
         text = grounded_ack(text, turn.user_text, recent, get_planning_data(settings))
-        text = dedupe_confirmation(dedupe_repeated_answer(text)).strip() or minimal_ack(recent, lang)
+        text = dedupe_confirmation(dedupe_repeated_answer(text)).strip() or minimal_ack(recent, lang, talk)
         yield _event('token', TokenEvent(text=text))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return

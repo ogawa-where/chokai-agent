@@ -224,6 +224,11 @@ def history_message(row, lang: str) -> ChatMessage:
         note = meta.get('change_note')
         if not note and meta.get('kind') == 'plan_reply':
             note = text
+        short = re.sub(r'（プランを表示しました。[^）]*）|\(Plan displayed\.[^)]*\)', '', text or '').strip()
+        if short and len(short) <= 240:
+            # 計画54：直しの短い返事（2〜3文）はそのまま残す。最初の1文だけだと、次のターンで同じ2文目を繰り返しても気づけない
+            note, first = None, short
+            marker += (' ' if lang == 'en' else '') + first
         if note:
             note = re.sub(r'（プランを表示しました。[^）]*）|\(Plan displayed\.[^)]*\)', '', note).strip()
             first = re.split(r'(?<=[。？！])|(?<=[.!?])\s+', note, maxsplit=1)[0][:80]
