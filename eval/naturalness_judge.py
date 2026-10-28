@@ -33,8 +33,10 @@ Score three dimensions independently on an integer 1–5 scale:
 Flags (zero or more): repeats_earlier = unnecessarily repeats an earlier assistant point;
 ignores_user = fails to address the current intent; wrong_lang = uses the wrong language
 for the user (proper place names alone do not count). Flags are independent of scores.
-Plan summary is context, not extra prose to penalize for length. Question cards and change
-notes are assistant-visible text. answer may include a runner-appended intake completion;
+Plan summary is context, not extra prose to penalize for length. plan_card is text printed on the
+plan card beside the chat (question and change log), present only on turns where the plan was
+updated; it is visible, but it is not part of the chat bubble, so do not count overlap between
+plan_card and the assistant message as the assistant repeating itself. answer may include a runner-appended intake completion;
 auto_answers lists simulated user selections, not additional numbered turns. Take these
 into account rather than mistaking selections for unsolicited assistant content.
 Use brief specific notes in Japanese or English. Overall natural is the arithmetic mean
@@ -52,15 +54,25 @@ def plan_summary(plan):
     return f"status={plan.get('status')}; date={plan.get('date')}; {slots}".replace('\n', ' ')
 
 
+def card_text(turn, previous_snapshot):
+    """プランのカードに出る文（問い・変更の記録）。そのターンでプランが更新されたときだけ（古い記録を毎ターン数えない）。"""
+    plan = turn.get('plan') or {}
+    if not plan or turn.get('snapshot_id') == previous_snapshot:
+        return ''
+    return '\n'.join(p for p in ((plan.get('question') or {}).get('text') or '', plan.get('change_note') or '') if p)
+
+
 def format_conversation(row):
-    turns = []
+    turns, previous = [], None
     for i, turn in enumerate(row.get('turns', []), 1):
         user = turn.get('input', {}).get('say')
         if user is None:
             user = json.dumps(turn.get('input', {}), ensure_ascii=False)
-        turns.append({'turn': i, 'user': user, 'assistant': reply_text(turn, include_plan=True),
+        turns.append({'turn': i, 'user': user, 'assistant': reply_text(turn),
+                      'plan_card': card_text(turn, previous),
                       'plan_summary': plan_summary(turn.get('plan')),
                       'auto_answers': turn.get('auto_answers', []), 'error': turn.get('error')})
+        previous = turn.get('snapshot_id')
     return {'id': row.get('id'), 'lang': conversation_lang(row), 'turns': turns}
 
 
@@ -135,7 +147,7 @@ def judge_report(results, rows):
                 original = row['turns'][t['turn']-1]
                 low.append({'id': result['id'], 'run': result['run'], 'source': result['source'], **t,
                             'user': original.get('input', {}).get('say', ''),
-                            'assistant': reply_text(original, include_plan=True)})
+                            'assistant': reply_text(original)})
     return {'model': 'gpt-6.1-sol', 'rubric': RUBRIC, 'conversations': results, 'overall': overall, 'low_scoring_turns': low}
 
 
