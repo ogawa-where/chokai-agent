@@ -556,3 +556,24 @@ async def test_done_highlights_final_answer(store):
     answer = final[-1]["text"] if final else "".join(t["text"] for t in only(events, "token"))
     assert spans
     assert all(answer[s["start"]:s["end"]] == s["text"] for s in spans)
+
+@pytest.mark.parametrize('schema_kind', ['json', 'pydantic', 'missing'])
+def test_filter_tool_args(schema_kind, caplog):
+    from types import SimpleNamespace
+    from pydantic import BaseModel
+    from app.usecases.chat_turn import _filter_tool_args
+
+    class Args(BaseModel):
+        date: str
+
+    schema = {'json': {'properties': {'date': {'type': 'string'}}},
+              'pydantic': Args, 'missing': None}[schema_kind]
+    call = {'name': 'plan_day', 'args': {'date': '2026-10-28', 'focus': 'nature'}}
+    with caplog.at_level('INFO', logger='app.usecases.chat_turn'):
+        result = _filter_tool_args(SimpleNamespace(args_schema=schema), call)
+    assert result['args']['date'] == '2026-10-28'
+    if schema_kind == 'missing':
+        assert result is call
+    else:
+        assert result['args'] == {'date': '2026-10-28'}
+        assert 'focus' in caplog.text

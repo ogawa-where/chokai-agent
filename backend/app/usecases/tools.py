@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterator
 
 from langchain_core.tools import tool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.core.settings import Settings, get_settings
 from app.schemas.knowledge import SearchHit
@@ -975,7 +975,7 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
 SCOPE_NOTE_INSTRUCTION = (
     "検索は実行していません。ナレッジを参照していない以上、鳥海国定公園に関する事実"
     "（数値・日付・料金・電話番号・施設名・出典）を書いてはいけません。"
-    "挨拶・雑談なら簡潔に応じ、答えられる範囲（鳥海国定公園のナレッジに基づく案内）を伝えてください。"
+    "挨拶・雑談・お礼には短く自然に応じ、同じ締め・申し出を繰り返さない。案内の範囲は公園と無関係な質問にだけ1文で伝える。"
     "鳥海国定公園に関わる可能性のある質問だった場合は、ここで答えず search_knowledge を呼び直してください。"
 )
 
@@ -984,7 +984,7 @@ SCOPE_NOTE_INSTRUCTION = (
 def scope_note(reason: str) -> str:
     """**検索が要らない**と判断したときの申告。ナレッジは一切参照しない。
 
-    使う場面は次だけ: 挨拶・お礼・雑談／鳥海国定公園と**明らかに**無関係な話題。
+    短く自然に応じる場面だけ: 挨拶・お礼・雑談／鳥海国定公園と**明らかに**無関係な話題。
     公園の地名・施設・体験・交通・自然に少しでも関わる質問には**使ってはいけない**。
     鳥海山・飛島・遊佐町・酒田市・にかほ市・由利本荘市の周辺に関わりうる名前は、
     聞いたことがなくても `search_knowledge` でナレッジに無いことを確かめてから答える。
@@ -997,6 +997,17 @@ def scope_note(reason: str) -> str:
 
 
 PLAN_ERROR_MESSAGE = "プランを組めませんでした。もう一度お試しいただくよう短く伝えてください。"
+
+
+def validate_plan_args(raw: dict) -> PlanDayArgs:
+    """計画54：LLM の引数の一部が範囲外（party_size=0 など）でも、その項目だけ捨てて組む
+    （発話の読み取りが先。「プランの作成でエラーが出ました」で会話を止めない）。"""
+    try:
+        return PlanDayArgs.model_validate(raw)
+    except ValidationError as exc:
+        bad = {str(e["loc"][0]) for e in exc.errors() if e.get("loc")}
+        logger.info("plan_day: 範囲外の引数を捨てた %s", sorted(bad))
+        return PlanDayArgs.model_validate({k: v for k, v in raw.items() if k not in bad})
 
 
 @tool("plan_day", args_schema=PLAN_DAY_SCHEMA)
@@ -1039,7 +1050,7 @@ async def plan_day(
         logger.info("plan_day: 形の崩れた edit を捨てた %r", edit)
         raw["edit"] = None
     try:
-        args = PlanDayArgs.model_validate(raw)
+        args = validate_plan_args(raw)
         started = time.monotonic()
         text_ops = []
         if turn.plan_payload is not None and turn.plan_payload.status == 'ok':

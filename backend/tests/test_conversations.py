@@ -268,7 +268,7 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     second = calls[1]
     assert [(m.role, m.content) for m in second["messages"]] == [
         # 計画30：保留中の問い（何人で行きますか？）は次の発話の前に assistant として残り、履歴では前の答えに合わさる
-        ("user", "10月18日に水辺へ"), ("assistant", "（プランを表示しました。今の中身は「表示中のプラン」）\n何人で行きますか？"), ("user", "駐車場は？")]
+        ("user", "10月18日に水辺へ"), ("assistant", "［前のプラン：記録済み］最終の文\n何人で行きますか？"), ("user", "駐車場は？")]
     assert second["plan_state"].conditions.visit_date.value == DAY
     assert "water" in second["plan_state"].interests
     # 表示中のプラン＝保存した snapshot の payload（§4.3）。1ターン目は snapshot が無いので None
@@ -1267,11 +1267,12 @@ async def test_prepare_precreated_title_only_changes_before_first_user_message(r
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_plan_history_compression_preserves_storage(lang):
     from types import SimpleNamespace
-    content = ('午後の温泉を外しました。長い行程の説明。' if lang == 'ja'
-               else 'Removed the afternoon hot spring. A long itinerary narrative.')
+    # 計画54：240字を超える長いプランの説明だけを印＋最初の1文に圧縮する（短い直しの返事はそのまま残す）
+    content = ('午後の温泉を外しました。長い行程の説明。' + 'あ' * 240 if lang == 'ja'
+               else 'Removed the afternoon hot spring. A long itinerary narrative. ' + 'x' * 240)
     row = SimpleNamespace(role='assistant', content=content, meta={'plan':True, 'change_note':content})
     result = conversations.history_message(row, lang)
-    assert ('表示中のプラン' if lang == 'ja' else 'Current plan') in result.content
+    assert ('［前のプラン：' if lang == 'ja' else '[Previous plan:') in result.content
     assert ('午後の温泉を外しました。' if lang == 'ja' else 'Removed the afternoon hot spring.') in result.content
     assert ('長い行程' if lang == 'ja' else 'long itinerary') not in result.content
     assert row.content == content
@@ -1307,3 +1308,13 @@ def test_edit_events_persist_without_internal_log_leaking(client, repos, scripte
     conv_id = int(res.headers['x-conversation-id'])
     snap = asyncio_run(repos.latest_snapshot(conv_id))
     assert '_edit_tool_log' not in snap.payload
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_short_plan_reply_kept_whole_in_history(lang):
+    from types import SimpleNamespace
+    content = ('今のプランでは昼食の長さが固定のため、昼食だけは延ばせません。午後の立ち寄りを減らして食事に余裕を作る案があります。'
+               if lang == 'ja' else 'Lunch duration is fixed. You could reduce an afternoon stop to leave more time for your meal.')
+    row = SimpleNamespace(role='assistant', content=content, meta={'plan': True})
+    out = conversations.history_message(row, lang).content
+    assert content in out and out.startswith('［前のプラン：' if lang == 'ja' else '[Previous plan:')
