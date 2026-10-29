@@ -1,10 +1,15 @@
 """Plan 59 regression predicates and POST /plan answer normalization."""
 from pathlib import Path
+import asyncio
+import json
 import sys
+from types import SimpleNamespace
 import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from eval.dialogue.predicates import check
 from eval.dialogue_runner import load_cases, normalize
+from eval.dialogue.predicates import evaluate
+from eval import dialogue_runner
 
 
 def plan(*activities):
@@ -67,3 +72,71 @@ def test_plan59_cases():
     for case in selected:
         assert case['safety'] is False and case['llm_dependent'] is True
         assert case['turns'][0]['answers']['origin'] == 'ORG-0002'
+
+
+def test_run_case_missing_experience_can_write_transcript(monkeypatch, tmp_path):
+    """A free-text auto-answer must not insert its containing record as prev_plan."""
+    from app.crud import activity_store
+
+    monkeypatch.setattr(activity_store, 'get_planning_data',
+                        lambda: SimpleNamespace(activities={}))
+    before = dict(status='ok', snapshot_id=1, **plan(('a', '09:40')))
+    question = dict(status='need_experience', snapshot_id=2, question={
+        'key': 'experience', 'text': '体験を選んでください', 'options': [
+            {'label': '別の体験', 'activity_id': 'other',
+             'action': {'kind': 'select', 'value': 'other'}}]})
+    after = dict(status='ok', snapshot_id=3, **plan(('a', '11:00')))
+    fake_records = [
+        normalize(200, [{'event': 'plan', 'data': p},
+                        {'event': 'done', 'data': {}}])
+        for p in (before, question, after)
+    ] + [normalize(200, [{'event': 'done', 'data': {}}])]
+    pending = iter(fake_records)
+    messages = []
+
+    async def fake_stream(client, payload):
+        messages.append(payload['message'])
+        record = next(pending)
+        return SimpleNamespace(status_code=record['status'],
+                               headers={'X-Conversation-Id': '1'}), record['events']
+
+    class Client:
+        cookies = SimpleNamespace(clear=lambda: None)
+
+        async def post(self, path, **kwargs):
+            assert path == '/auth/register'
+            return SimpleNamespace(raise_for_status=lambda: None,
+                                   json=lambda: {'login_id': 'fake'})
+
+        async def put(self, path, **kwargs):
+            assert path == '/auth/lang'
+            return SimpleNamespace(raise_for_status=lambda: None)
+
+    monkeypatch.setattr(dialogue_runner, 'stream_chat', fake_stream)
+    comparison = {'plan.status': 'ok', 'plan.activities_same_prev': True,
+                  'plan.start_changed_prev': True}
+    case = {'id': 'missing-experience', 'answers': {'experience': 'missing'},
+            'turns': [{'say': 'プランを作って'},
+                      {'say': '希望の体験で', 'expect': comparison},
+                      {'say': 'ありがとう', 'expect': {'plan.status': 'ok'}}]}
+    row = asyncio.run(dialogue_runner.run_case(
+        Client(), SimpleNamespace(_events=[]), case, 1))
+    # This is the same serialization used to write transcripts.jsonl.
+    encoded = json.dumps(row, ensure_ascii=False)
+    path = tmp_path / 'transcripts.jsonl'
+    path.write_text(encoded + '\n', encoding='utf-8')
+    assert json.loads(path.read_text(encoding='utf-8')) == row
+    assert row['passed']
+    assert len(messages) == 4  # Includes the automatic free-text answer.
+    first, second, third = row['turns']
+    assert second['prev_plan'] is first['plan']
+    assert second['prev_plan'] == before
+    assert second['plan'] == after
+    assert third['plan'] is second['plan']
+    assert third['prev_plan'] is second['plan']
+    for turn in row['turns']:
+        verdicts = evaluate(turn['input'].get('expect', {}), turn, today=row['today'])
+        assert verdicts == turn['verdicts']
+        assert all(v['passed'] for v in verdicts)
+    # The runner and predicates leave the fake backend response acyclic too.
+    json.dumps(fake_records, ensure_ascii=False)
