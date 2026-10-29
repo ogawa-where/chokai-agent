@@ -328,7 +328,10 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                                 response, events = await asyncio.wait_for(stream_chat(client, {
                                     'message': answer, 'conversation_id': conversation_id}), timeout)
                                 record.setdefault('auto_answers', []).append({'key': key, 'label': answer})
-                                record.update(normalize(response.status_code, events, record))
+                                # Carry forward the plan, never its containing record (self-reference).
+                                # Predicates still compare against the preceding scripted turn.
+                                record.update(normalize(response.status_code, events, plan),
+                                              prev_plan=previous)
                                 continue
                             if requested is None:
                                 record['auto_omakase'] = True
