@@ -2669,8 +2669,10 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     excluded = named_excluded(p, user_text, data)
     for e in excluded:
         act = data.activities.get(e.activity_id)
-        generic = tr("note.pin_dropped", lang, title=act.name(lang) if act else e.activity_id)
-        notes = [note for note in notes if note != generic]
+        title = act.name(lang) if act else e.activity_id
+        # 具体的な理由を言ったら、同じ体験の一般的な注記（固定を外した・この日は組めない）は重ねない（計画58 実機）
+        generic = {tr("note.pin_dropped", lang, title=title), tr("note.focus_unavailable", lang, title=title)}
+        notes = [note for note in notes if note not in generic]
     out += _excluded_sentences(excluded, lang)
     out += [_sentence(x, lang) for x in notes]
     if not n:
