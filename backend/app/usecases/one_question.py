@@ -8,10 +8,12 @@ _BULLET = re.compile(r'^\s*(?:[-*・●]|\d+[.)、．]|[①-⑨])\s*(.+)$')
 def keep_first_question(text: str, lang: str = "ja") -> str:
     lines = text.splitlines(keepends=True)
     for i, line in enumerate(lines):
-        intro = _ASK.search(line) or re.search(r'次の点|以下の点|following (?:questions|details)', line, re.I)
+        # 聞き取りの導入（「教えてください」の行）のあとが、返事の終わりまで箇条書きだけのときに限る
+        # （「以下の点に注意してください」の注意の箇条書きや、箇条書きのあとに本文が続くものは触らない）
+        intro = _ASK.search(line)
         if intro:
             bullets = [_BULLET.match(v) for v in lines[i+1:] if v.strip()]
-            if len(bullets) >= 2 and bullets[0] and bullets[1]:
+            if len(bullets) >= 2 and all(bullets):
                 first = bullets[0].group(1).strip().rstrip('。.?？:：')
                 question = f'First, tell me {first}.' if lang == 'en' else f'まず、{first}' + ('。' if _ASK.search(first) else 'を教えてください。')
                 boundary = max(line.rfind(c, 0, intro.start()) for c in '。.!?？') + 1
