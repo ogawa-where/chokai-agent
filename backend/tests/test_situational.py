@@ -205,6 +205,15 @@ def test_catalog_context_and_facts(monkeypatch, lang, key):
         st.previous_activities = [it.act.id for it in res.plan.items if it.act]
     candidates = offered(st, weather, lang)
     candidate = next(c for c in candidates if c.key == key)
+    # 計画58-D：ボタンに出る発話を文で送っても同じ操作になる。
+    if key not in sq.LEGACY:
+        from app.schemas.plan import Question
+        from app.usecases.plan_day import pending_intake_action
+        shown = PlanPayload(status="need_question", plan_state=st,
+                            question=Question(key=key, text=candidate.text, options=candidate.options),
+                            question_candidates=[candidate])
+        for option in candidate.options:
+            assert pending_intake_action(shown, option.answer, lang, NOW.date()) == option.action
     assert all(f in candidate.text for f in candidate.facts)
     assert len(re.findall(r'[。？]|[.?](?:\s|$)', candidate.text)) <= 2
     if lang == 'en':
