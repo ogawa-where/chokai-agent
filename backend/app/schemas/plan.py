@@ -570,6 +570,7 @@ class Highlight(BaseModel):
 
 
 class PlanResponse(BaseModel):
+    request_message: str | None = None
     thought: str | None = None
     elapsed_ms: int | None = None
     trace: list[PlanTraceRow] = Field(default_factory=list)
