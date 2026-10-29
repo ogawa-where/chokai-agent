@@ -25,6 +25,8 @@ export function PlanItinerary({
   busy = false,
   readOnly = false,
   activeNo,
+  detailNo,
+  onDetailChange,
   registerCard,
   onFocusCard,
   showHeading = true,
@@ -38,6 +40,8 @@ export function PlanItinerary({
   readOnly?: boolean;
   showHeading?: boolean;
   activeNo?: number | null;
+  detailNo?: number | null;
+  onDetailChange?: (no: number | null) => void;
   registerCard?: (no: number, el: HTMLElement | null) => void;
   onFocusCard?: (no: number | null) => void;
   selectedLeg?: TimelineLeg | null;
@@ -46,7 +50,12 @@ export function PlanItinerary({
 }) {
   const { t, lang } = useLang();
   useImageManifest();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [localDetailNo, setLocalDetailNo] = useState<number | null>(null);
+  const selected = detailNo === undefined ? localDetailNo : detailNo;
+  const setSelected = (no: number | null) => {
+    setLocalDetailNo(no);
+    onDetailChange?.(no);
+  };
   const [localNo, setLocalNo] = useState<number | null>(null);
   const openNo = activeNo === undefined ? localNo : activeNo;
   const legs = timelineLegs(plan);
@@ -91,7 +100,7 @@ export function PlanItinerary({
     );
   const [noticesOpen, setNoticesOpen] = useState(false);
   const slot =
-    selected === null ? undefined : plan.slots.find((s) => s.activity_id === selected);
+    selected === null ? undefined : plan.slots.find((s) => s.no === selected && s.kind === "activity" && s.activity_id);
   // 赤にするのは当日の注意の中止だけ。入れなかった体験は中止の規則で外れるのが普通なので、
   // そちらを含めるとほぼ毎回赤くなり、印にならない（実機の確認 2026-10-20）。
   const stop = plan.day_checks.some((n) => n.level === "stop");
@@ -284,7 +293,7 @@ export function PlanItinerary({
                                 <button
                                   type="button"
                                   className="plan-action"
-                                  onClick={() => setSelected(s.activity_id!)}
+                                  onClick={() => setSelected(s.no)}
                                 >
                                   {t("timeline.details")}
                                 </button>

@@ -65,6 +65,7 @@ const leaflet = vi.hoisted(() => {
     }),
     marker: vi.fn((_latlng: unknown, opts: { title: string }) => {
       const m = {
+        getElement: () => document.createElement("button"),
         on: () => m,
         addTo: () => {
           drawn.markers.push({ title: opts.title });
