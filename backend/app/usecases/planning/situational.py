@@ -171,7 +171,7 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
                 break
         examples = (", ".join(representatives) if en else "、".join(representatives))
         verb = "are" if tag in ("autumn_leaves", "alpine_flower") else "is"  # 計画58：「The salmon run are」を直す
-        reason = f"Around {day} the {label} {verb} at their best" if en else f"{day}ごろは{label}の見ごろです"
+        reason = f"Around {day} the {label} {verb} at {'their' if verb == 'are' else 'its'} best" if en else f"{day}ごろは{label}の見ごろです"
         examples_text = f" (such as {examples})" if en else f"（{examples}など）"
         text = f"{reason}{examples_text}. Shall I put the best seasonal spots first?" if en else f"{reason}{examples_text}。見ごろの場所を優先しますか？"
         if "peak_first" in state.learned:
