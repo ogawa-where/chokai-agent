@@ -88,6 +88,7 @@ const leaflet = vi.hoisted(() => {
       // まとめたピンは「1・3 …」の title。番号ごとに押した時の処理を引けるようにする。
       const nos = opts.title.split(" ")[0].split("・").map(Number);
       const m = {
+        getElement: () => document.createElement("button"),
         on: (_ev: string, fn: () => void) => {
           for (const no of nos) handlers.set(no, fn);
           return m;
@@ -414,6 +415,8 @@ describe("PlanPanel（パソコン）", () => {
     const cards = screen.getAllByTestId("plan-slot-card");
     expect(scroll.mock.instances.at(-1)).toBe(cards[1]);
     expect(cards[1]).toHaveClass("is-active");
+    expect(screen.getByRole("dialog", { name: OK.slots[1].title })).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     fireEvent.click(within(cards[0]).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     expect(leaflet.map.setView).toHaveBeenCalled();
@@ -711,6 +714,8 @@ describe("会話の画面とプラン", () => {
     expect(await within(overlay).findByTestId("plan-map")).toBeInTheDocument();
     act(() => leaflet.handlers.get(2)!());
     expect(within(overlay).getAllByTestId("plan-slot-card")[1]).toHaveClass("is-active");
+    expect(screen.getByRole("dialog", { name: OK.slots[1].title })).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     // 設計書 2026-10-20 計画11：詳細を閉じても行程は開いたまま、カードへフォーカスを戻す。
     const activity = within(within(overlay).getAllByTestId("plan-slot-card")[0]).getByRole("button");
     activity.focus();
