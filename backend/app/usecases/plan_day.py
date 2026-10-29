@@ -1145,6 +1145,11 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     # 価値の移り（rest↔move）は LLM が体力を渡したときも同じに当てる（計画32 の実機：「もっとゆっくりしたい」で move が下がらなかった）
     if not is_question(user_text):
         pace_text = unicodedata.normalize("NFKC", user_text).lower()
+        # 計画57：条件の語（画面の「体力」の値）をそのまま言ったときは、LLM が体力を渡さなくても当てる
+        # （実機の評価：「Change the activity level to Active」で effort が渡らず、プランが変わらなかった）
+        named = _named_effort(pace_text)
+        if named and args.effort is None:
+            act("effort", named)
         negated = re.search(r"ない|なく|ません|ではなく|じゃなく|not\b|don't\b|do not\b|no\b", pace_text.replace("無理なく", "").replace("疲れない", ""))
         if not negated:
             easy = r"ゆっくり(?:したい|歩きたい|回りたい|過ごしたい|め)|のんびり(?:したい|過ごしたい|歩きたい)|楽に|らくに|無理なく|疲れない|\b(?:take it easy|slower pace|more relaxed|less walking|easier)\b"
@@ -2758,6 +2763,19 @@ _SITUATIONAL_WORDS = {
     'has_car': (('車あり', 'drive'), ('車なし', 'no car')),
     'effort': (('らく', 'easy'), ('ふつう', 'moderate'), ('しっかり', 'active')),
 }
+
+
+_NAMED_EFFORT = re.compile(
+    r"体力(?:の目安)?(?:を|は|が)?\s*[「『\"]?(らく|楽|ふつう|普通|しっかり)"
+    r"|\b(?:activity level|fitness(?: level)?|stamina)\s*(?:to|=|:|set to|at|as|of)?\s*[\"“'']?(easy|normal|moderate|active|hard)\b")
+_EFFORT_WORD = {"らく": "easy", "楽": "easy", "ふつう": "normal", "普通": "normal", "しっかり": "hard",
+                "easy": "easy", "normal": "normal", "moderate": "normal", "active": "hard", "hard": "hard"}
+
+
+def _named_effort(text):
+    """「体力をしっかりに」「activity level to Active」のように、体力の値を名指ししたときだけ値を返す。"""
+    m = _NAMED_EFFORT.search(text)
+    return _EFFORT_WORD.get(m.group(1) or m.group(2)) if m else None
 
 
 def pending_intake_action(shown, text, lang='ja', today=None):
