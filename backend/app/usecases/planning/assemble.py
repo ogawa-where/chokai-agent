@@ -115,6 +115,9 @@ def _evening_fits(act, ctx, begin, end):
 
 def _includes_fit(items, includes, ctx):
     """午前・午後は行の枠、夕方は延長前の終わりを超える終了で判定する。"""
+    # 計画59：保持中の体験は時間に入る部分集合を選び、既存の必須指定を緩める。
+    if ctx.day_shape.keep_only is not None:
+        includes = {aid: when for aid, when in includes.items() if aid not in ctx.day_shape.keep_only}
     placed = {it.act.id: it for it in items if it.act}
     return all(aid in placed and (
         when == "any" or when == "evening" and placed[aid].end > ctx.base_end or
@@ -519,12 +522,19 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     search_areas = sorted(pin_areas) if required_ids else ([a for a in areas if a not in excluded_areas] or areas)
     if ctx.day_shape.edit_area in ctx.data.areas:
         search_areas = [ctx.day_shape.edit_area]
+    # 計画59：空いた時間に別の体験を足さず、元の体験を地域をまたいで探す。
+    keep = ctx.day_shape.keep_only
+    if keep:
+        cap = max(cap, len(keep))
+        search_areas = [ctx.day_shape.edit_area or ctx.data.site_of(ctx.data.activities[keep[0]]).area]
     ranked = []
     usable_areas = set()
     lunch_required = ctx.start < 720 and ctx.end >= 810
     for area in areas:
         mode = _mode_for(ctx, area)
         cands = [ev for ev in evaluator.all(mode).values() if _usable(ev, ctx) and (ctx.data.site_of(ev.act).area == area or ctx.day_shape.edit_area == area and ev.act.id in required_ids)]
+        if keep:
+            cands = [ev for ev in evaluator.all(mode).values() if ev.act.id in keep and _usable(ev, ctx)]
         if cands:
             usable_areas.add(area)
         if area not in search_areas:
@@ -547,7 +557,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             acts = [it for it in items if it.act]
             if acts and (ate or not lunch_required):
                 present = {it.act.id: "morning" if it.start == 0 else "afternoon" for it in acts}
-                if (all(aid in present and (p == "lunch" or present[aid] == p) for p, aid in pins.items())
+                if (all(aid in present and (p == "lunch" or present[aid] == p) for p, aid in pins.items() if keep is None or aid not in keep)
                         and _includes_fit(items, includes, ctx)
                         and (not ctx.day_shape.want_tags or any(
                             it.act.id not in ctx.day_shape.include and
@@ -642,10 +652,12 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     head.sort(key=lambda x: x[0])
     ranked = head + sorted(rest, key=lambda x: x[0])
     finished = {id(candidate) for _, candidate in head}
-    if ctx.peak_first is True:
+    if ctx.peak_first is True and not keep:
         # 見ごろ入りを先に検証し、時間・安全条件を満たす組がなければ通常の順位に戻る。
         # 点数や被覆率にかかわらず希望を反映する。既存の順位キーは変えない。
         ranked.sort(key=lambda row: not any(in_peak(it.act, ctx) for it in row[1].items if it.act))
+    if keep:
+        ranked.sort(key=lambda row: -sum(bool(it.act) for it in row[1].items))
     chosen, chosen_key = None, None
     for key, candidate in ranked:
         if id(candidate) not in finished:
@@ -659,14 +671,18 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                     it.narrative = float(any(set(it.act.narrative_ids) & set(other.narrative_ids) for other in acts if other.id != it.act.id))
                     it.score = weighted(it.factors, it.narrative) * it.multiplier
             break
-    if chosen and ctx.end-ctx.start >= 360 and spare_minutes(chosen, ctx) >= 90:
+    if chosen and not keep and ctx.end-ctx.start >= 360 and spare_minutes(chosen, ctx) >= 90:
         chosen = fill_afternoon(chosen, ctx, evaluator, verify_fn, cap, excluded_areas)
-    if chosen and ctx.day_shape.addon and ctx.day_shape.addon not in {it.act.id for it in chosen.items if it.act}:
+    if chosen and not keep and ctx.day_shape.addon and ctx.day_shape.addon not in {it.act.id for it in chosen.items if it.act}:
         for candidate, _, _ in extensions(chosen, ctx, evaluator, offer=True, only=ctx.day_shape.addon):
             if _includes_fit(candidate.items, includes, ctx) and not verify_fn(candidate, ctx):
                 chosen = candidate
                 break
     if chosen:
+        # 計画59：時間に入らなかった固定・追加済み体験は既存の解除経路へ渡す。
+        if keep is not None:
+            present = {it.act.id for it in chosen.items if it.act}
+            dropped.extend(aid for aid in required_ids if aid in keep and aid not in present)
         orders = {}
         for it in chosen.items:
             orders[it.start] = orders.get(it.start, 0) + 1

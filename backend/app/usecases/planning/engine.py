@@ -67,20 +67,21 @@ def slot_map(items) -> dict[str, str]:
     return out
 
 
-def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData, lang: str = "ja") -> str:
-    """変化の1行の後半（どの枠が何に替わったか）。変わらなければそう書く。"""
+def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData, lang: str = "ja", *, before_times=None) -> str:
+    """計画59：変化の1行の後半（どの枠が何に替わったか）。変わらなければそう書く。"""
+    from app.usecases.planning.change_notes import classified_diff
+    def titles(mapping):
+        out = {}
+        for key, aid in mapping.items():
+            out.setdefault(key.split('#')[0], []).append(data.activities[aid].name(lang))
+        return out
     after = slot_map(res.plan.items)
-    changed = [s for s in after if before.get(s) != after[s] and after[s] not in before.values()]
-    if not changed and set(after.values()) == set(before.values()):
-        return t("diff.unchanged_area", lang)
-    # 同じ枠の1件目と2件目は1つにまとめる（「午前を「A」に、午前を「B」に」と書かない）
-    by_slot: dict[str, list[str]] = {}
-    for s in changed:
-        by_slot.setdefault(s.split("#")[0], []).append(data.activities[after[s]].name(lang))
-    titles_sep = "" if lang != "en" else t("sep.and", lang)
-    parts = [t("diff.slot", lang, slot=t(f"slot_in.{k}", lang),
-               titles=titles_sep.join(t("quote", lang, s=x) for x in v)) for k, v in list(by_slot.items())[:2]]
-    return t("diff.wrap", lang, parts=t("sep.clause", lang).join(parts)) if parts else ""
+    if set(before.values()) == set(after.values()) and before_times is not None:
+        times = {it.act.id: render.hm(it.begin) for it in res.plan.items if it.act}
+        if before_times != times:
+            return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
+    note = classified_diff(titles(before), titles(after), lang)
+    return t('diff.unchanged_area', lang) if note == t('diff.unchanged', lang) else note
 
 
 def join_diff(note: str | None, diff: str, lang: str = "ja") -> str | None:
@@ -165,6 +166,14 @@ def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None
 
 def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
+    # 計画59：確認待ちを含むすべての出口で、一時の保持指定を返却状態から外す。
+    payload = _plan(state, now, weather, action, data, lang)
+    payload.plan_state.day.keep_only = None
+    return payload
+
+
+def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
+          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
     """状態（と操作）からプランを組む。lang は出力の文（規則の文・確認先）の言語だけを選ぶ（判定には使わない）。"""
     data = data or get_planning_data()
     data = duration_data(data, state)
@@ -186,6 +195,13 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         action = None
     if action and action.kind == 'chip' and action.chip_id == 'time:now':
         action = action.model_copy(update={'chip_id':f'time:{now.hour*60+now.minute}'})
+    from app.usecases.planning.change_notes import LOGISTICS_KEYS, logistics_note
+    requests = ([(original_action.key, original_action.value)] if original_action and original_action.kind == 'set_condition' else
+                [(i.key, i.value) for i in original_action.items or []] if original_action and original_action.kind == 'set_conditions' else [])
+    stable = bool(requests) and all(k in LOGISTICS_KEYS for k, _ in requests)
+    previous_payload = None
+    if stable and not _needs_date(state, today):
+        previous_payload = plan(state, now, weather, data=data, lang=lang)
     cur_slots: dict[str, str] = {}
     if action is not None and action.kind != "undo":
         cur_area = None
@@ -226,16 +242,22 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                 from app.usecases.planning.preferences import _coerce_bool
                 if _coerce_bool(action.value, lang):
                     st.destination = None
+                    if st.origin:
+                        st.origin.return_trip = True
             else:
                 found = resolve_place(str(action.value), data, lang)
                 if found is None:
                     from app.usecases.planning.preferences import ActionError
                     raise ActionError('到着地が分かりません' if lang != 'en' else 'Unknown destination')
                 st.destination = None if same_point(found, st.origin) else found
+                if st.origin:
+                    st.origin.return_trip = True
         elif action.key == 'return_trip':
             from app.usecases.planning.preferences import _coerce_bool
             if st.origin:
                 st.origin.return_trip = _coerce_bool(action.value, lang)
+            # 計画59：「戻る／決めずに」は以前の別の到着地を引き継がない。
+            st.destination = None
         else:
             value = str(action.value) if action.key == 'origin' else cid[7:]
             found = resolve_place(value, data, lang)
@@ -404,7 +426,13 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                     return alternative
                 focus_notes.append(t("note.focus_unavailable", lang, title=act.name(lang)))
         st.focus = None
+    if stable and previous_payload and previous_payload.status == 'ok' and previous_payload.date == st.conditions.visit_date.value:
+        st.day.keep_only = [s.activity_id for s in previous_payload.slots if s.activity_id]
+    keeping = st.day.keep_only is not None
     ctx, res = _assemble(st, now, weather, data)
+    if keeping and (res.plan is None or not any(it.act for it in res.plan.items)):
+        st.day.keep_only = None
+        ctx, res = _assemble(st, now, weather, data)
     if res.plan is None and st.pinned:
         dropped = list(st.pinned.values())
         st.pinned = {}
@@ -420,9 +448,9 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     st.weather_sig = sig
 
     adding = action is not None and action.kind == "set_condition" and action.key == "addon"
-    if action is not None and action.kind not in ("pin", "unpin") and not adding and cur_slots and res.plan is not None \
+    if action is not None and action.kind not in ("pin", "unpin") and not adding and not keeping and cur_slots and res.plan is not None \
             and state.conditions.visit_date.value == st.conditions.visit_date.value:
-        diff = slot_diff_note(cur_slots, res, data, lang)
+        diff = slot_diff_note(cur_slots, res, data, lang, before_times={s.activity_id: s.start for s in render.build_slots(before, PlanContext.build(data, state, now, weather), lang) if s.activity_id})
         note = join_diff(note, diff, lang)
 
     slots, checks, excluded = [], [], []
@@ -519,6 +547,8 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             actual = sum(s.slot == period and bool(s.activity_id) for s in slots)
             if actual < target:
                 st.day.counts[period] = actual
+    if stable and previous_payload and previous_payload.status == 'ok' and payload.status == 'ok':
+        payload.change_note = logistics_note(previous_payload, payload, [k for k, _ in requests], data, lang)
     return payload
 
 

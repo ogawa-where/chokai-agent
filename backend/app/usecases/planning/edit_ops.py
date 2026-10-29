@@ -266,6 +266,9 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     read_ops = ops_from_text(text, turn)
     if read_ops and ops and read_ops != ops:
         logging.getLogger(__name__).info('edit_plan readers=%s llm=%s', read_ops, ops)
+    # 計画59：提示済みの追加案への同意は、単なる延長の許可に読み替えない。
+    if any(o.op == 'extend_evening' and o.target for o in ops) and read_ops and all(o.op == 'extend_evening' and not o.target for o in read_ops):
+        read_ops = []
     ops = read_ops or ops
     ops = [PlanEditOp(op='set_lunch', target='packed' if o.op == 'remove' else o.with_) if o.target == 'L' and o.op in ('remove', 'replace') else o for o in ops]
     st = turn.current_state().model_copy(deep=True)
@@ -424,6 +427,11 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
                 st.day.evening_until = value if value > PlanContext.build(data, st, now, weather).base_end else None
             time_notes.append((f'Set departure to {clock(value)}.' if key == 'start' else f'Set return to {clock(value)}.') if lang == 'en' else (f'出発を{clock(value)}にしました。' if key == 'start' else f'帰りを{clock(value)}までにしました。'))
         elif op.op == 'extend_evening':
+            # 計画59：延長の許可だけでは新しい体験を足さない。
+            if not re.search(r'もっと|入れて|足して|寄りたい|追加|\b(?:more|add|visit)\b', text, re.I) and not any(x.op in ('more', 'add') for x in ops):
+                st.day.evening_until = 1290
+                valid.append(op)
+                continue
             if any(x.op == 'more' for x in ops):
                 valid.append(op)
                 continue
@@ -509,6 +517,11 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     if any(o.op in ('fewer', 'remove', 'keep_only') for o in valid) and not any(o.op in ('more', 'add') for o in valid):
         st.day.counts = {p: sum(old[a].slot == p for a in included if a in old) for p in ('morning', 'afternoon')}
         st.day.addon = None
+    stable = bool(valid) and all(o.op in ('set_start', 'set_end') or o.op == 'extend_evening' and not o.target for o in valid) and not specs
+    if stable:
+        st.day.keep_only = list(old)
+        # 計画59：保持候補は必須条件にしない。新しい時間に入らない分は外せる。
+        st.day.include = {}
     if unchanged_time_reply(shown, shown, ops, lang):
         # 既に間に合う行程を組み直すと、滞在時間などまで変わり得る。条件だけを更新する。
         result = shown.model_copy(deep=True)
@@ -643,7 +656,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         candidate = plan(alternate, now, weather, data=data, lang=lang)
         if candidate.status == 'ok' and set(activities(result)) <= set(activities(candidate)) and any(s.lunch and s.lunch.spot_id for s in candidate.slots):
             result = candidate
-    changed = [(s.activity_id, s.start, s.end, (s.lunch.spot_id, s.lunch.packed) if s.lunch else None) for s in result.slots] != [(s.activity_id, s.start, s.end, (s.lunch.spot_id, s.lunch.packed) if s.lunch else None) for s in shown.slots] or result.plan_state.conditions != shown.plan_state.conditions
+    changed = [(s.activity_id, s.start, s.end, (s.lunch.spot_id, s.lunch.packed) if s.lunch else None) for s in result.slots] != [(s.activity_id, s.start, s.end, (s.lunch.spot_id, s.lunch.packed) if s.lunch else None) for s in shown.slots] or result.plan_state.conditions != shown.plan_state.conditions or (stable and result.plan_state.day.evening_until != shown.plan_state.day.evening_until)
     if lang == 'en':
         reply = '; '.join(n.rstrip('.') for n in time_notes) + ('.' if time_notes else '')
     else:
@@ -655,8 +668,6 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
             reply += (f'Shortened {title(slot, data, lang)} to {data.activities[shortened].dmin} minutes.' if lang == 'en' else f'{title(slot, data, lang)}を{data.activities[shortened].dmin}分の短いコースにしました。')
         elif set(activities(result)) != set(old) or not time_notes and not lunch_requested:
             reply += (' ' if reply and lang == 'en' else '') + describe_change(shown, result, data, lang, 'remove' if any(o.op in ('remove', 'fewer') for o in valid) else 'time' if time_notes else None)
-        if time_notes and set(activities(result)) == set(old):
-            reply += (f' {"The stop stays" if len(old) == 1 else "Both stops stay" if len(old) == 2 else f"All {len(old)} stops stay"}, returning at {result.return_leg.time}.' if lang == 'en' else f'{len(old)}か所はそのままで、帰着は{result.return_leg.time}です。') if result.return_leg else ''
         if result.plan_state.day.evening_until and result.plan_state.day.evening_until != shown.plan_state.day.evening_until and not any(o.op == 'set_end' or o.op == 'extend_evening' and o.time for o in valid):
             until = result.return_leg.time if result.return_leg else clock(result.plan_state.day.evening_until)
             reply = re.sub(r'（帰着 [0-9:]+）| \(back at [0-9:]+\)', '', reply)
@@ -746,8 +757,10 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
                 result.question.options = [QuestionOption(label='Keep as is' if lang == 'en' else 'このままで', action=PlanAction(kind='skip_question', key='edit'))]
     result.plan_state.day.edit_area = None
     result.first_ok = False
-    result.addon_offer = None
-    # カードに行程を表示するため、説明は問いも含めて最大三文に収める。
+    if not stable:
+        result.addon_offer = None
+    # 計画59：移動・時刻の変更では、外れた理由や帰着の文を省略しない。
+    # それ以外の編集は、カード用に問いも含めて最大三文に収める。
     if lang == 'en':
         reply = re.sub(r'\.([A-Z])', r'. \1', reply)
     if not changed and not lunch_requested:
@@ -904,7 +917,13 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         reply = time_ack
         result.question = None
         failures = [f for f in failures if f['reason'] != 'unresolved_or_unchanged_time']
-    reply = compact_edit_reply(reply, lang)
+    if stable and not guarded and not time_ack:
+        from app.usecases.planning.change_notes import logistics_note
+        reply = (' '.join(time_notes) + (' ' if time_notes else '') if lang == 'en' else ''.join(time_notes)) + logistics_note(shown, result, [], data, lang)
+        result.question = None
+        result.plan_state.day.keep_only = None
+    elif not stable:
+        reply = compact_edit_reply(reply, lang)
     previous = recent
     if lunch_requested and not changed and lunch and any(_reply_key(reply) == _reply_key(p) for p in previous if p):
         # 計画52：同じお昼の依頼の繰り返しは、出発時刻の一般の案ではなく、お昼の事情と選べる案で言い直す。

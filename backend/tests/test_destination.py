@@ -138,7 +138,13 @@ def test_chat_rebuild_and_short_reply(text, lang):
     assert p.return_leg
     assert p.plan_state.destination is None if '戻りたい' in text else p.plan_state.destination is not None
     assert plan_answer_text(p, lang=lang) == p.change_note
-    assert p.return_leg.time in p.change_note
+    # 計画59：帰着時刻が同じなら、条件変更と行程・時刻の維持を伝える。
+    if p.return_leg.time != shown.return_leg.time or p.plan_state.destination is None:
+        assert p.return_leg.time in p.change_note
+    else:
+        assert ('行程も時刻もそのまま' if lang == 'ja' else 'itinerary and times stay the same') in p.change_note
+        assert ('到着地を' if lang == 'ja' else 'finish point') in p.change_note
+    assert {x.activity_id for x in p.slots if x.activity_id} == {x.activity_id for x in shown.slots if x.activity_id}
 
 
 def test_snapshot_route_and_point_events(monkeypatch):

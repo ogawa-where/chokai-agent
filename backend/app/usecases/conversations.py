@@ -752,8 +752,9 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     from app.usecases.planning.condition_request import condition_request_text, condition_reply_text, SHEET_KEYS
     request_message = None
     if not answer and previous_payload is not None and action and (
-            action.kind == "set_conditions" or action.kind == "set_condition" and action.key in SHEET_KEYS - {"origin", "return_trip"}):
-        # 出発地の単独の操作（地図・現在地）は従来どおり黙って組み直す（フロントの quiet と同じ）
+            action.kind == "set_conditions" or action.kind == "set_condition" and action.key in SHEET_KEYS
+            and (action.key not in {"origin", "destination", "destination_same", "return_trip"} or previous_payload.status == "ok")):
+        # 計画59：地図・現在地の変更も依頼と結果を会話に残す。
         items = action.items if action.kind == "set_conditions" else [action]
         request_message = condition_request_text(items, previous_payload.plan_state, get_planning_data(settings), lang, payload.plan_state)
     note = plan_note_text(payload.change_note, lang)
@@ -806,7 +807,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
             await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), **reply_highlight_meta, 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if request_message and payload.status in ("ok", "no_plan"):
-        reply_message = (condition_reply_text(payload, previous_payload, lang, request_message) if payload.status == "ok"
+        reply_message = (condition_reply_text(payload, previous_payload, lang, request_message, [i.key for i in items]) if payload.status == "ok"
                          else payload.notes[0] if payload.notes else t("req.updated", lang))
         reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
         await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta,
