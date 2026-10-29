@@ -319,7 +319,7 @@ def test_english_assumptions_chips_notes_and_reasons():
     assert by["visit_date"].label == "Date" and by["visit_date"].value_label == "Sat, May 15"
     assert by["party_size"].label == "People" and by["youngest"].label == "Group"
     assert by["has_car"].label == "Car" and by["has_car"].value_label == "With car"
-    assert by["effort"].label == "Fitness" and by["effort"].value_label.startswith("Moderate (")
+    assert by["effort"].label == "Fitness" and by["effort"].value_label.startswith("Normal (")
     assert by["interest"].label == "Interests" and by["start_time"].label == "Start"
     assert by["end_time"].label == "End" and by["end_time"].value_label.startswith("until ")
     assert by["weather"].label == "Weather"
@@ -372,7 +372,7 @@ def test_english_change_note_after_chip():
     day = Date(2027, 5, 15)
     st = state(day, effort="normal", has_car=True)
     p = plan(st, NOW, fair(day), PlanAction(kind="chip", chip_id="easier"), lang="en")
-    assert p.change_note.startswith('Fitness set to "Easy"')
+    assert p.change_note.startswith('Activity level set to "Easy"')
     assert _no_ja(_strip_titles(p.change_note, p))
     ja = plan(st, NOW, fair(day), PlanAction(kind="chip", chip_id="easier"))
     assert ja.change_note.startswith("体力の目安を「らく」にしました")
