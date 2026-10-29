@@ -24,7 +24,10 @@ _QUESTION_JA = re.compile(
     r'|どこ|いつ|何|なに|なん[でだの]|どう(?!ぞ)|どれ|どの|どんな|どちら|どっち|なぜ|いくら')
 _QUESTION_EN = re.compile(
     r"(?:^|[.!;,]\s*|\b(?:so|and|but|okay|ok|oh|hmm|well)\s*,?\s+)"
-    r"(?:what|when|where|which|who|whose|why|how|is|are|was|were|do|does|did|can|could|would|will|should|shall|may|isn't|aren't|don't|doesn't)\b"
+    r"(?:what|when|where|which|who|whose|why|how)\b"
+    # 計画58：助動詞は主語が続くときだけ問い（「... and do something I can only do here」は答え。英語の価値の答えが LLM に回り内部の文が漏れた）
+    r"|(?:^|[.!;,]\s*|\b(?:so|and|but|okay|ok|oh|hmm|well)\s*,?\s+)"
+    r"(?:is|are|was|were|do|does|did|can|could|would|will|should|shall|may|isn't|aren't|don't|doesn't)\s+(?:i|you|we|they|he|she|it|there|this|that|these|those|the|a|an|my|your|our|any|anything|someone|somebody|people|kids|children)\b"
     r"|\bi wonder\b|\bwondering\b|\btell me\b|\bi'd like to know\b")
 
 
