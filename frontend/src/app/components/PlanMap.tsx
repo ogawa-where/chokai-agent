@@ -402,6 +402,13 @@ export default function PlanMap({
         onSelectRef.current?.(g.nos[0]);
       });
       marker.addTo(layer);
+      // Enter は Leaflet の click、Space はここで同じ操作にする。
+      marker.getElement()?.addEventListener("keydown", (event) => {
+        if (event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) marker.fire("click", { originalEvent: event });
+      });
       for (const no of g.nos) markersRef.current.set(no, marker);
       pinNosRef.current.set(marker, g.nos);
     }

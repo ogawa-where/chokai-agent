@@ -50,6 +50,7 @@ const leaflet = vi.hoisted(() => {
   const layer = { addTo: () => layer, clearLayers: () => undefined };
   const marker = () => {
     const m = {
+      getElement: () => document.createElement("button"),
       on: () => m,
       addTo: () => m,
       setIcon: () => undefined,

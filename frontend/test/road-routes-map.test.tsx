@@ -45,6 +45,7 @@ const leaflet = vi.hoisted(() => {
   };
   const api = {
     // 本物の Leaflet と同じく、地図を作った節に自分のクラスを足す（React に消されないことを確かめる）
+    DomEvent: { stopPropagation: vi.fn() },
     map: vi.fn((el: HTMLElement) => {
       el.classList.add("leaflet-container", "leaflet-touch");
       return map;
@@ -69,8 +70,15 @@ const leaflet = vi.hoisted(() => {
       return pl;
     }),
     marker: vi.fn((_latlng: unknown, opts: { title: string }) => {
+      const element = document.createElement("button");
+      const handlers = new Map<string, (event?: unknown) => void>();
       const m = {
-        on: () => m,
+        on: (name: string, handler: (event?: unknown) => void) => {
+          handlers.set(name, handler);
+          return m;
+        },
+        fire: (name: string, event?: unknown) => handlers.get(name)?.(event),
+        getElement: () => element,
         addTo: () => {
           drawn.markers.push({ title: opts.title });
           return m;
@@ -493,4 +501,25 @@ it("shows lunch visit numbers, including shared pins in visit order", async () =
   expect(leaflet.drawn.markers.some(m => m.title === "1・3 Morning / Evening（Morning）")).toBe(true);
   expect(leaflet.api.divIcon.mock.calls.some(([o]) => o.html.includes(">2</span>"))).toBe(true);
   expect(leaflet.api.divIcon.mock.calls.some(([o]) => o.html.includes(">昼</span>"))).toBe(false);
+});
+
+
+it("重なるピンのクリックと Space は最初の番号を選ぶ", () => {
+  const onSelect = vi.fn();
+  render(<PlanMap points={[
+    { no: 1, lat: 39.2, lon: 140, title: "最初", label: "同じ場所" },
+    { no: 3, lat: 39.2, lon: 140, title: "次", label: "同じ場所" },
+  ]} onSelect={onSelect} />);
+  expect(leaflet.api.marker).toHaveBeenLastCalledWith([39.2, 140], expect.objectContaining({ keyboard: true }));
+  const marker = leaflet.api.marker.mock.results.at(-1)!.value;
+  // Enter は Leaflet が click に変換する。Space も同じ click に渡す。
+  marker.fire("click");
+  expect(onSelect).toHaveBeenLastCalledWith(1);
+  onSelect.mockClear();
+  const event = new KeyboardEvent("keydown", { key: " ", cancelable: true });
+  marker.getElement().dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(1);
+  marker.getElement().dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: true }));
+  expect(onSelect).toHaveBeenCalledTimes(1);
 });

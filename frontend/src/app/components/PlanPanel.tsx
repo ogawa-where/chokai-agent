@@ -329,6 +329,8 @@ function SavePlan({
 function Itinerary({
   controls,
   activeNo,
+  detailNo,
+  onDetailChange,
   onFocusCard,
   registerCard,
   clickToFocus,
@@ -345,6 +347,8 @@ function Itinerary({
   controls: PlanControls;
   clickToFocus: boolean;
   activeNo: number | null;
+  detailNo: number | null;
+  onDetailChange: (no: number | null) => void;
   onFocusCard: (no: number | null) => void;
   registerCard: (no: number, el: HTMLElement | null) => void;
 }) {
@@ -359,6 +363,8 @@ function Itinerary({
         readOnly={readOnly}
         onAction={onAction}
         activeNo={activeNo}
+        detailNo={detailNo}
+        onDetailChange={onDetailChange}
         registerCard={registerCard}
         onFocusCard={clickToFocus ? onFocusCard : undefined}
         onFocusLeg={onFocusLeg}
@@ -482,7 +488,7 @@ function PlanTitle({ plan, as = "h2" }: { plan: PlanPayload; as?: "h2" | "p" }) 
 }
 
 /** ピンとカードの対応（双方向）。 */
-function useCardMapLink(conversationId?: number | null) {
+function useCardMapLink(plan: PlanPayload, conversationId?: number | null) {
   const [selectedLeg, setSelectedLeg] = useState<TimelineLeg | null>(null);
   const clear = () => {
     setActiveNo(null);
@@ -497,6 +503,7 @@ function useCardMapLink(conversationId?: number | null) {
     );
   };
   const cards = useRef(new Map<number, HTMLElement>());
+  const [detailNo, setDetailNo] = useState<number | null>(null);
   const [activeNo, setActiveNo] = useState<number | null>(null);
   const [focus, setFocus] = useState<{ no: number; seq: number } | null>(null);
   const registerCard = (no: number, el: HTMLElement | null) => {
@@ -523,7 +530,19 @@ function useCardMapLink(conversationId?: number | null) {
       block: "nearest",
     });
   };
+  const openDetail = (no: number) => {
+    scrollToCard(no);
+    const slot = plan.slots.find((s) => s.no === no);
+    if (no === 0 || no === 100 || slot?.kind !== "activity" || !slot.activity_id)
+      return;
+    // 詳細を閉じたらカードへ戻す（BottomSheet が開く前のフォーカスを覚える）。
+    cards.current.get(no)?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    setDetailNo(no);
+  };
   return {
+    detailNo,
+    setDetailNo,
+    openDetail,
     selectedLeg,
     focusLeg,
     clear,
@@ -555,7 +574,7 @@ export function PlanPanel({
 }) {
   useLang();
   const { plan, busy } = controls;
-  const link = useCardMapLink(conversationId);
+  const link = useCardMapLink(plan, conversationId);
   const route = useRouteSearch(
     conversationId,
     snapshotId ?? plan.snapshot_id,
@@ -602,7 +621,7 @@ export function PlanPanel({
             onClear={link.clear}
             focus={link.focus}
             activeNo={link.activeNo}
-            onSelect={link.scrollToCard}
+            onSelect={link.openDetail}
             className="h-[28vh] min-h-[180px] max-h-[300px]"
             route={route}
             onRouteAction={readOnly ? undefined : controls.onAction}
@@ -623,6 +642,8 @@ export function PlanPanel({
             selectedLeg={link.selectedLeg}
             clickToFocus
             activeNo={link.activeNo}
+            detailNo={link.detailNo}
+            onDetailChange={link.setDetailNo}
             onFocusCard={link.focusCard}
             registerCard={link.registerCard}
           />
@@ -650,7 +671,7 @@ export function PlanOverlay({
 }) {
   useLang();
   const { plan, busy } = controls;
-  const link = useCardMapLink(conversationId);
+  const link = useCardMapLink(plan, conversationId);
   const route = useRouteSearch(
     conversationId,
     snapshotId ?? plan.snapshot_id,
@@ -807,7 +828,7 @@ export function PlanOverlay({
             activeNo={link.activeNo}
             selectedLeg={link.selectedLeg}
             onClear={link.clear}
-            onSelect={link.scrollToCard}
+            onSelect={link.openDetail}
             className="overlay-map-canvas"
             route={route}
             onRouteAction={controls.onAction}
@@ -826,6 +847,8 @@ export function PlanOverlay({
             conversationId={conversationId}
             clickToFocus
             activeNo={link.activeNo}
+            detailNo={link.detailNo}
+            onDetailChange={link.setDetailNo}
             onFocusCard={link.focusCard}
             onFocusLeg={link.focusLeg}
             selectedLeg={link.selectedLeg}
