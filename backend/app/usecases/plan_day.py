@@ -2512,7 +2512,14 @@ def _edit_turn(p: PlanPayload) -> bool:
     return is_edit_turn(p)
 
 
-def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
+def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True,
+                     previous: PlanPayload | None = None) -> str:
+    from app.usecases.planning.peak import append_answer
+    text = _base_plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
+    return append_answer(text, p, previous, data if data is not None else get_planning_data(), lang)
+
+
+def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """既存の本文に未解決の案内を一行足す（設計書 2026-10-18 §4.6）。"""
     from app.usecases.answer_display import clean_english_answer
 
@@ -2787,7 +2794,7 @@ async def finalize_turn_question(payload, turn, settings):
 
 _SITUATIONAL_WORDS = {
     'rain': (('屋内', 'indoors', 'indoor'), ('外', 'outside', 'outdoor')),
-    'peak': (('優先', 'prioritize'), ('こだわらない', 'not important')),
+    'peak': (('優先', 'prioritize'), ('こだわらない', 'こだわりません', 'not important', 'no need')),
     'booking': (('予約', 'keep', 'book'), ('替え', 'replace')),
     'bear': (('続け', 'keep'), ('避け', 'avoid')),
     'walk': (('少なめ', '短く', 'less', 'short'), ('そのまま', 'usual')),
@@ -2825,7 +2832,10 @@ def pending_intake_action(shown, text, lang='ja', today=None):
         word = _short_reply(text)
         index = 0 if word in _YES else 1 if word in _NO else None
         if index is None:
-            matches = [i for i, o in enumerate(options) if o.label.casefold() in text.casefold()]
+            # 計画58-D：否定の文も、曖昧な語の部分一致より発話の一致を先に読む。
+            matches = [i for i, o in enumerate(options) if o.answer and o.answer.casefold() == text.strip().casefold()]
+            if not matches:
+                matches = [i for i, o in enumerate(options) if o.label.casefold() in text.casefold()]
             if not matches:
                 matches = [i for i, words in enumerate(_SITUATIONAL_WORDS[key]) if any(w in text.casefold() for w in words)]
             if len(matches) == 1:
