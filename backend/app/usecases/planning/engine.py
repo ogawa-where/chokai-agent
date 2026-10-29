@@ -165,6 +165,31 @@ def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None
 
 def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
+    """プランごとに名指しの除外説明を決め、次回との比較を履歴に残す。"""
+    payload = _plan(state, now, weather, action, data, lang)
+    if payload.status not in ("ok", "no_plan"):
+        return payload
+    from app.usecases.planning.preferences import _push_history
+    st = payload.plan_state
+    names = {h.target: h.seq for h in st.history if h.kind in ("named", "choose")}
+    old = {h.target: h for h in st.history if h.kind == "named_exclusion"}
+    excluded = {e.activity_id: e for e in payload.excluded}
+    placed = {s.activity_id for s in payload.slots if s.activity_id}
+    for aid, seq in names.items():
+        e = excluded.get(aid)
+        if e is None and aid not in placed:
+            continue  # 除外欄は最大5件。欄に無いことを「入った」とは扱わない。
+        signature = json.dumps(e.reason.model_dump(), ensure_ascii=False, sort_keys=True) if e else "placed"
+        prior = old.get(aid)
+        if e and (prior is None or prior.reason != signature or prior.seq < seq):
+            payload.named_exclusion_mentions.append(aid)
+        if prior is None or prior.reason != signature or prior.seq < seq:
+            _push_history(st, "named_exclusion", aid, signature, None)
+    return payload
+
+
+def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
+         action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
     """状態（と操作）からプランを組む。lang は出力の文（規則の文・確認先）の言語だけを選ぶ（判定には使わない）。"""
     data = data or get_planning_data()
     data = duration_data(data, state)

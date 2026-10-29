@@ -213,7 +213,9 @@ def test_catalog_context_and_facts(monkeypatch, lang, key):
                             question=Question(key=key, text=candidate.text, options=candidate.options),
                             question_candidates=[candidate])
         for option in candidate.options:
-            assert pending_intake_action(shown, option.answer, lang, NOW.date()) == option.action
+            for suffix in ("", "。", ".", "！"):
+                for prefix in ("", " \n！", "　"):
+                    assert pending_intake_action(shown, prefix + option.answer + suffix, lang, NOW.date()) == option.action
     assert all(f in candidate.text for f in candidate.facts)
     assert len(re.findall(r'[。？]|[.?](?:\s|$)', candidate.text)) <= 2
     if lang == 'en':
@@ -350,3 +352,22 @@ def test_answer_to_situational_question_gets_its_own_ack(lang):
     text = p.question.text
     assert not text.startswith(('では、そのまま', 'OK, ')), text
     assert text.startswith('予約して行くんですね' if lang == 'ja' else "Got it, you'll book it"), text
+
+
+@pytest.mark.parametrize('lang,text', [
+    ('ja', '予約なしで行ける体験にしてください。'),
+    ('ja', '予約しないで行きたい'),
+    ('en', 'without booking'),
+    ('en', 'no booking'),
+])
+def test_booking_negative_precedes_booking_word(monkeypatch, lang, text):
+    from app.schemas.plan import Question
+    from app.usecases.plan_day import pending_intake_action
+    st = initial(date(2026, 7, 1))
+    st.focus = next(a.id for a in D.activities.values() if (a.raw.get('booking') or {}).get('required'))
+    monkeypatch.setattr(voi, 'material', lambda *args: 'changed')
+    candidate = next(c for c in offered(st, fair(st.conditions.visit_date.value), lang) if c.key == 'booking')
+    shown = PlanPayload(status='need_question', plan_state=st,
+                        question=Question(key='booking', text=candidate.text, options=candidate.options))
+    action = pending_intake_action(shown, text, lang, NOW.date())
+    assert action == candidate.options[1].action
