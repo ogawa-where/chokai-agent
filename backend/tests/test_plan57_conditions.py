@@ -261,3 +261,29 @@ def test_three_conditions_and_mixed_interest():
     items = [ConditionItem(key=k,value=v) for k,v in [('effort','hard'),('party_size',3),('interest','onsen:neutral')]]
     assert condition_request_text(items,state(DAY),get_planning_data()) == '体力を「しっかり」、人数を3人にして、関心から「温泉・ひと休み」を外して組み直して'
     assert condition_request_text(items,state(DAY),get_planning_data(),'en') == 'Rebuild with activity level set to "Active", party size set to 3 and "Hot springs & rest" removed from interests.'
+
+
+@pytest.mark.parametrize('text,expected', [
+    ('体力をしっかりにして組み直して', 'hard'),
+    ('体力を「らく」にして', 'easy'),
+    ('体力はふつうでお願いします', 'normal'),
+    ('Change the activity level to Active and rebuild the plan.', 'hard'),
+    ('Set fitness to easy please', 'easy'),
+    ('Activity level: Normal', 'normal'),
+])
+def test_named_effort_in_text_sets_effort(text, expected):
+    """計画57：画面の体力の値を名指しした文は、LLM が体力を渡さなくても当てる。"""
+    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.crud.activity_store import get_planning_data
+    st = state(DAY, effort='normal' if expected != 'normal' else 'hard')
+    out = apply_args(PlanDayArgs(), st, text, NOW.date(), get_planning_data())
+    assert out.state.conditions.effort.value == expected and out.changed
+
+
+@pytest.mark.parametrize('text', ['体力に自信がありません', 'How active is the hike?', '体力はどのくらい要りますか？'])
+def test_no_named_effort(text):
+    from app.usecases.plan_day import PlanDayArgs, apply_args
+    from app.crud.activity_store import get_planning_data
+    st = state(DAY, effort='normal')
+    out = apply_args(PlanDayArgs(), st, text, NOW.date(), get_planning_data())
+    assert out.state.conditions.effort.value == 'normal'
