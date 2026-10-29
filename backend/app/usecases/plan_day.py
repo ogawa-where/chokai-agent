@@ -2696,11 +2696,19 @@ _WEATHER_REQUEST = re.compile(r"天気|予報|雨|\b(?:weather|forecast|rain)\b"
 
 
 def wants_plan_first(user_text: str) -> bool:
-    """対話試験 2026-10-19（L2-EN-DATE-003）：日時付き旅行相談を初回 plan_day に送る。
+    """日時付き旅行相談と、計画55の条件なしの企画依頼を初回 plan_day に送る。
 
     placeless._PLAN_REQUEST の日付だけの語は旅行意図に含めず、事実・天気の問いを除く。
     日付解析の基準日は固定し、現在時刻や外部サービスに依存しない純粋判定とする。
     """
+    from app.usecases.pending_reply import _PLAN_REQUEST, _STRONG_PLAN, _DESTINATION_ONLY, _TRIP_REFLECTION, _text
+    if _TRIP_REFLECTION.fullmatch(_text(user_text)):
+        return False
+    if _PLAN_REQUEST.search(_text(user_text)) or _DESTINATION_ONLY.fullmatch(_text(user_text)):
+        return True
+    if (_STRONG_PLAN.search(_text(user_text)) and not asks_fact_beyond_plan(user_text)
+            and not FACT_WORDS.search(user_text) and not _WEATHER_REQUEST.search(user_text)):
+        return True
     return bool(
         _TRIP_REQUEST.search(user_text)
         and not asks_fact_beyond_plan(user_text)

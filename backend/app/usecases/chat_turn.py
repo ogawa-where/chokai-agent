@@ -1866,6 +1866,9 @@ async def stream_chat_turn(
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_english_answer(current), lang)))
+    if not turn.plan_payload and 'scope_note' in tools_used:
+        from app.usecases.conversation_memory import drop_scope_intake
+        cleaned = drop_scope_intake(cleaned, lang)
     cleaned = drop_repeated_confirmation(cleaned, [message_text(m) for m in previous_messages if message_role(m) == 'assistant'])
     if not plan_mode:
         # 計画54：直前の返事と同じ文（モデルが真似た口癖・同じ添え書き）を落とす。全部落ちるなら元のまま
