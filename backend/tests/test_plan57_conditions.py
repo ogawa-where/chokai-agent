@@ -287,3 +287,22 @@ def test_no_named_effort(text):
     st = state(DAY, effort='normal')
     out = apply_args(PlanDayArgs(), st, text, NOW.date(), get_planning_data())
     assert out.state.conditions.effort.value == 'normal'
+
+
+@pytest.mark.parametrize('lang,note,text,expected', [
+    ('ja', '体力の目安を「しっかり」にしました（この日の地域の候補では、プランは変わりませんでした）',
+     '体力の目安を「しっかり」にしました',
+     '体力の目安を「しっかり」にしました。新しい条件でも、この日の候補では今の体験がいちばん合っていたので、プランはそのままにしました。'),
+    ('en', 'Activity level set to "Active" (The plan did not change)', 'Activity level set to "Active"',
+     'Activity level set to "Active". With the new conditions, the current experiences were still the best fit for that day, so I kept the plan.'),
+    ('ja', '体力の目安を「しっかり」にしました（午前を「A」に替えました）', '体力の目安を「しっかり」にしました。午前を「A」に替えました。',
+     '体力の目安を「しっかり」にしました。午前を「A」に替えました。'),
+    ('ja', '温泉・ひと休みを多めにしました（プランは変わりませんでした）', '好みとして覚えました。', '好みとして覚えました。'),
+])
+def test_typed_condition_change_says_why_kept(lang, note, text, expected):
+    """計画57：文で条件を変えて体験が同じだったときも、そのままにした理由を言う。"""
+    from app.usecases.plan_day import _kept_reason
+    from app.schemas.plan import PlanPayload
+    from types import SimpleNamespace
+    p = SimpleNamespace(change_note=note)
+    assert _kept_reason(text, p, lang) == expected

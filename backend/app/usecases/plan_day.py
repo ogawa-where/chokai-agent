@@ -1148,7 +1148,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         # 計画57：条件の語（画面の「体力」の値）をそのまま言ったときは、LLM が体力を渡さなくても当てる
         # （実機の評価：「Change the activity level to Active」で effort が渡らず、プランが変わらなかった）
         named = _named_effort(pace_text)
-        if named and args.effort is None:
+        if named:
+            # 文の名指しが LLM の値より優先（LLM が「normal」を渡して変わらなかった）
+            args = args.model_copy(update={"effort": None})
             act("effort", named)
         negated = re.search(r"ない|なく|ません|ではなく|じゃなく|not\b|don't\b|do not\b|no\b", pace_text.replace("無理なく", "").replace("疲れない", ""))
         if not negated:
@@ -2465,6 +2467,24 @@ def strip_change_log(text: str, lang: str = "ja") -> str:
     return re.sub(r"[ 　]{2,}", " ", out).strip()
 
 
+def _kept_reason(text: str, p: PlanPayload, lang: str = "ja") -> str:
+    """計画57：条件を変えたのに体験が同じだったとき、条件の文のすぐ後ろに「そのままにした理由」を足す
+    （「体力の目安を「しっかり」にしました」だけで終わり、組み直したのか分からなかった）。"""
+    note = p.change_note or ''
+    if not _CHANGE_LOG["en" if lang == "en" else "ja"].search(note) or not re.search(r"プランは変わりませんでした|plan did not change", note):
+        return text
+    condition = strip_change_log(note, lang).rstrip("。. ")
+    reason = tr("req.kept", lang)
+    if not condition or condition not in text or reason in text:
+        return text
+    i = text.index(condition) + len(condition)
+    while i < len(text) and text[i] in "。.":
+        i += 1
+    sep = "。" if lang != "en" else ". "
+    head = text[:i] if text[:i].endswith(("。", ".")) else text[:i] + sep.strip()
+    return head + (" " if lang == "en" else "") + reason + (("" if lang != "en" else " ") + text[i:].lstrip() if text[i:].strip() else "")
+
+
 def unchanged_preference_text(p: PlanPayload, data, lang: str = "ja") -> str:
     """好みだけを覚えて行程が変わらなかったときの短い返事（変更の記録の言い回しを使わず、次の一手を示す）。"""
     from app.usecases.planning.edits import activities, title
@@ -2487,7 +2507,7 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
 
     if _edit_turn(p):
         # 計画52：直しの文にも変更の記録（「…を多めにしました（プランは変わりませんでした）」）を出さない
-        note = strip_change_log(p.change_note or '', lang)
+        note = _kept_reason(strip_change_log(p.change_note or '', lang), p, lang)
         return clean_english_answer(note) if lang == 'en' else note
     hint = tr("answer.unparsed_datetime", lang)
     if hint in p.notes:
@@ -2507,6 +2527,7 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
             if key:
                 seen.add(key)
     text = ''.join(kept)
+    text = _kept_reason(text, p, lang)
     if p.addon_offer and p.addon_offer.sentence not in text:
         text += (" " if lang == "en" else "") + p.addon_offer.sentence
     return clean_english_answer(text) if lang == "en" else text
