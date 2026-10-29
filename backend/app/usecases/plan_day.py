@@ -1448,16 +1448,11 @@ def _diff_note(before: PlanPayload | None, after: PlanPayload, lang: str = "ja")
     """表示中のプランから替わった枠（§6.6 の後半）。"""
     if before is None or before.status != "ok" or after.status != "ok" or before.date != after.date:
         return ""
-    b, a = _slot_titles(before), _slot_titles(after)
-    changed = [s for s in ("morning", "lunch", "afternoon") if a.get(s) and a.get(s) != b.get(s)]
-    if not changed and b == a:
-        return tr("diff.unchanged", lang)
-    parts = []
-    for s in changed[:2]:
-        new = [x for x in a[s] if x not in b.get(s, [])] or a[s]
-        titles = tr("quote", lang, s=tr("diff.title_join", lang).join(new))
-        parts.append(tr("diff.slot", lang, slot=tr(f"slot_in.{s}", lang), titles=titles))
-    return tr("diff.wrap", lang, parts=tr("sep.clause", lang).join(parts)) if parts else ""
+    from app.usecases.planning.change_notes import classified_diff
+    note = classified_diff(_slot_titles(before), _slot_titles(after), lang)
+    if note == tr('diff.unchanged', lang) and [(s.activity_id, s.start) for s in before.slots] != [(s.activity_id, s.start) for s in after.slots]:
+        return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
+    return note
 
 
 def _aversion_request(text: str) -> bool:
@@ -1848,6 +1843,12 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     # 変化の1行の基準：このターンで組んだプランがあればそれ、無ければ保存済み snapshot の payload
     # （§4.3：参加者が見たカードと比べる。天気・時刻で組み直さない）。どちらも無ければ表示中のプランは無い
     before = turn.latest if turn.latest is not None else turn.plan_payload
+    from app.usecases.planning.change_notes import logistics_only, logistics_note
+    stable = bool(shown and shown.status == 'ok' and shown.date == applied.state.conditions.visit_date.value
+                  and logistics_only(prev, applied.state) and not added_tags
+                  and not _day_shape_actions(request_text, data, prev))
+    if stable:
+        applied.state.day.keep_only = [s.activity_id for s in shown.slots if s.activity_id]
     if weather is not None:
         payload = attach_dismissed(plan(applied.state, now, weather, data=data, lang=lang), data, lang)
     else:
@@ -1924,6 +1925,15 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     joined = join_notes(parts, lang, tr("sep.sentence", lang))
     joined = join_diff(joined, "" if outcome else diff, lang)
     payload.change_note = joined or None
+    if stable and payload.status == 'ok':
+        point = lambda origin: origin.model_dump(exclude={'return_trip'}) if origin else None
+        keys = ['origin'] if point(prev.origin) != point(applied.state.origin) else []
+        if prev.destination != applied.state.destination:
+            keys.append('destination' if applied.state.destination else 'destination_same')
+        keys += [k for k in ('start_time', 'end_time') if getattr(prev.conditions, k) != getattr(applied.state.conditions, k)]
+        if prev.origin and applied.state.origin and prev.origin.return_trip != applied.state.origin.return_trip:
+            keys.append('return_trip')
+        payload.change_note = logistics_note(shown, payload, keys, data, lang)
     if intake_active(prev) and payload.plan_state.intake:
         payload.change_note = None
     if applied.chips and payload.status != "need_question":

@@ -89,7 +89,7 @@ def test_time_change_rebuilds_instead_of_empty_and_does_not_dismiss(live):
     assert result.status == 'ok' and activities(result)
     assert 'ACT-0907' not in activities(result)
     assert not result.plan_state.dismissed
-    assert '11:00からでは入らないので' in result.change_note
+    assert '新しい時間に入らないので' in result.change_note
     assert result.area == shown.area
 
 

@@ -192,7 +192,7 @@ def test_en_time004_from_2pm_rebuilds_without_removal_offer():
     assert p.change_note.startswith('Set departure to 14:00.')
     assert 'No experiences fit' not in p.change_note and 'Remove' not in p.change_note
     assert not (p.question and any(o.action.kind == 'edit' and EditSpec.loads(o.action.value).op == 'remove' for o in p.question.options))
-    assert 'no longer fit, so I dropped them' in p.change_note
+    assert p.change_note.count('no longer fits the new time window') == 2
 
 
 # --- 5. 「お昼を選んで」は直し、「どこで食べればいい？」は問い ---------------------------------

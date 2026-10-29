@@ -100,6 +100,8 @@ class HistoryEntry(BaseModel):
 
 
 class DayShape(BaseModel):
+    # 計画59：移動・時刻だけの組み直しで残す体験。出力前に外す一時の印。
+    keep_only: list[str] | None = Field(default=None, exclude_if=lambda v: v is None)
     # 計画52：表示中の地域を保ち、隣接地域の既存の立ち寄りも残す。
     edit_area: str | None = None
     # 所要時間の範囲がある体験を、確認済みの最短版で組む。

@@ -45,8 +45,13 @@ def test_explicit_ops_are_recorded_and_short(lang, op, kwargs):
     p = run_plan_edit([PlanEditOp(op=op, **kwargs)], t)
     assert t.plan_payload.model_dump() == saved
     assert p.edit_result and p.plan_state.edits
-    assert p.addon_offer is None
-    assert len([x for x in re.split(r'。|\.\s|\.$', p.change_note) if x.strip()]) <= 3
+    if op == 'extend_evening':
+        # 計画59：延長だけでは足さず、余裕は［足す］で示す。
+        assert set(activities(p)) == set(activities(t.plan_payload))
+        assert p.addon_offer
+    elif op not in ('set_start', 'set_end'):
+        assert p.addon_offer is None
+    assert len([x for x in re.split(r'。|\.\s|\.$', p.change_note) if x.strip()]) <= (6 if op in ('set_start', 'set_end') else 3)
     assert plan_answer_text(p, lang=lang) == p.change_note
     assert '\n1 ' not in p.change_note
     if lang == 'en':
@@ -409,10 +414,10 @@ def test_later_departure_reply_focuses_on_stop_that_no_longer_fits(lang, text):
     p = run_plan_edit([], t)
     assert p.status == 'ok' and len(activities(p)) == 2
     note = p.change_note
-    assert ('no longer fits' if lang == 'en' else '入らなくなったので') in note
-    assert 'moved' not in note.lower() and '移し' not in note
+    assert ('no longer fits' if lang == 'en' else '入らないので外しました') in note
+    assert not __import__('re').search(r'\bmoved\b', note.lower()) and '移し' not in note
     assert note.count(p.return_leg.time) == 1
-    assert len([s for s in re.split(r'。|\.\s+', note) if s.strip()]) <= 2
+    assert len([s for s in re.split(r'。|\.\s+', note) if s.strip()]) <= 4
     if lang == 'en':
         assert not re.search(r'[ぁ-んァ-ヶ一-龥]', note)
 

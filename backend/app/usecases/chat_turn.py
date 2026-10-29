@@ -1115,8 +1115,8 @@ def _raw_chat_plan_text(payload, turn, settings):
             # 計画57：条件の文のあとに、替えた点を括弧なしの文で、同じだったときは理由を続ける
             from app.usecases.plan_day import _kept_reason
             text = re.sub(r"、(?=[（(])", "", text)
-            text = re.sub(r"[（]((?:午前|午後|昼食|お昼)を.*替えました)[）]$", r"。\1。", text)
-            text = re.sub(r" \(((?:Changed|Replaced) .*)\)$", r". \1.", text)
+            text = re.sub(r"[（]((?:午前|午後|昼食|お昼|プラン|「|順番|時刻).*(?:替えました|入れました|外しました|調整しました))[）]$", r"。\1。", text)
+            text = re.sub(r" \(((?:Changed|Replaced|Added|Removed|Updated) .*)\)$", r". \1.", text)
             text = _kept_reason(text, payload, turn.lang)
         if not text:
             same = [(s.activity_id, s.start) for s in before.slots] == [(s.activity_id, s.start) for s in payload.slots]

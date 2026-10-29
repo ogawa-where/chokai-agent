@@ -1,0 +1,161 @@
+{
+ "plan_state": {
+  "day": {
+   "pace": null,
+   "addon": null,
+   "counts": {},
+   "include": {},
+   "edit_area": null,
+   "want_tags": [],
+   "lunch_near": null,
+   "lunch_spot": null,
+   "period_tags": {},
+   "lunch_packed": false,
+   "evening_until": null,
+   "edit_protected": null,
+   "lunch_position": null,
+   "lunch_search_extra": 0
+  },
+  "asked": [
+   "agentq",
+   "voi",
+   "values",
+   "premise:origin",
+   "experience",
+   "visit_date",
+   "start_time",
+   "stay",
+   "party",
+   "has_car",
+   "premise:has_car",
+   "skip:has_car:same_plan",
+   "effort",
+   "premise:effort",
+   "skip:effort:same_plan",
+   "q:peak",
+   "qpref:peak",
+   "intake_done",
+   "premise_shown"
+  ],
+  "edits": [],
+  "focus": null,
+  "intake": true,
+  "origin": {
+   "lat": 39.0,
+   "lon": 140.0,
+   "ref": "ORG-0002",
+   "kind": "station",
+   "label": "PLACEHOLDER",
+   "status": "confirmed",
+   "return_trip": true
+  },
+  "pinned": {},
+  "values": {
+   "move": {
+    "n": 2.5,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "confirmed",
+    "evidence": null
+   },
+   "view": {
+    "n": 1.0,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "confirmed",
+    "evidence": null
+   },
+   "unique": {
+    "n": 2.0,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "confirmed",
+    "evidence": null
+   }
+  },
+  "history": [],
+  "learned": {
+   "peak_first": true
+  },
+  "version": 1,
+  "dismissed": [],
+  "interests": {
+   "drive_cycle": {
+    "n": 1.0,
+    "mean": 2.0,
+    "avoid": false,
+    "status": "inferred",
+    "evidence": null
+   }
+  },
+  "conditions": {
+   "pets": {
+    "value": false,
+    "status": "default"
+   },
+   "effort": {
+    "value": "normal",
+    "status": "default"
+   },
+   "has_car": {
+    "value": true,
+    "status": "default"
+   },
+   "end_time": {
+    "value": null,
+    "status": "confirmed"
+   },
+   "youngest": {
+    "value": "none",
+    "status": "confirmed"
+   },
+   "has_75plus": {
+    "value": false,
+    "status": "default"
+   },
+   "party_size": {
+    "value": 1,
+    "status": "confirmed"
+   },
+   "start_time": {
+    "value": 540,
+    "status": "confirmed"
+   },
+   "visit_date": {
+    "value": "2026-10-30",
+    "status": "confirmed"
+   },
+   "wheelchair": {
+    "value": false,
+    "status": "default"
+   }
+  },
+  "peak_first": true,
+  "destination": null,
+  "weather_sig": "5c0eccf7e403",
+  "weather_mode": "auto",
+  "chosen_values": [
+   "move",
+   "unique"
+  ],
+  "prompted_time": true,
+  "avoid_previous": null,
+  "difficulty_cap": null,
+  "excluded_areas": [],
+  "prompted_avoid": [],
+  "previous_activities": [],
+  "pending_date_choices": []
+ },
+ "weather": {
+  "pop": 80,
+  "note": null,
+  "text": "雨昼過ぎから時々くもり所により雷を伴う",
+  "rainy": true,
+  "source": "気象庁",
+  "temp_max": 15.0,
+  "available": true,
+  "issued_at": "2026-10-29T17:00:00+09:00",
+  "fetched_at": "2026-10-29T23:37:24.308354+09:00"
+ },
+ "mode": "rain"
+}
