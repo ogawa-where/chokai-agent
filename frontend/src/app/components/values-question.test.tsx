@@ -22,7 +22,7 @@ it.each(["ja", "en"] as const)("limits selection and sends ordered ids and local
   const { container } = render(<LangProvider initial={lang}><QuestionCard question={q} disabled={false} onAction={onAction} /></LangProvider>);
   const done = screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" });
   const pill = (i: number) => screen.getByRole("button", { name: q.options[i].label });
-  expect(screen.getAllByRole("button")).toHaveLength(8);
+  expect(screen.getAllByRole("button")).toHaveLength(9);
   expect(done).toBeDisabled();
   fireEvent.click(pill(3));
   expect(pill(3)).toHaveAttribute("aria-pressed", "true");
@@ -103,5 +103,5 @@ it.each(["ja", "en"] as const)("confirms last time in one tap above the pills (%
   expect(button).toBeDisabled();
   fireEvent.click(button);
   expect(onAction).toHaveBeenCalledTimes(1);
-  expect(screen.getAllByRole("button")).toHaveLength(9);
+  expect(screen.getAllByRole("button")).toHaveLength(10);
 });
