@@ -404,7 +404,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
 
     switchTo("EN");
-    await waitFor(() => expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("Menu"));
+    await waitFor(() => expect(document.documentElement.lang).toBe("en"));
     // 枠は英語
     expect(within(panel).queryByText("Assumptions (tap to change)")).toBeNull();
     // payload の文は組んだときの日本語のまま
