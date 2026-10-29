@@ -116,7 +116,9 @@ def normalize(status, events, previous=None, payload=None):
     record = dict(status=status, events=events, answer='', plan=previous, prev_plan=previous,
                   done=None, replace_reasons=[], tools=[], snapshot_id=(previous or {}).get('snapshot_id'))
     if payload is not None:
-        record.update(plan=payload['plan'], snapshot_id=payload.get('snapshot_id'), action_plan=True)
+        record.update(plan=payload['plan'], snapshot_id=payload.get('snapshot_id'), action_plan=True,
+                      answer=payload.get('reply_message') or '',
+                      request_message=payload.get('request_message'))
     for event in events:
         kind, data = event['event'], event['data']
         if kind == 'plan':
