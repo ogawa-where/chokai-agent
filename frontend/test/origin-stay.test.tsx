@@ -95,7 +95,7 @@ it.each(["ja", "en"] as const)("%s keeps five stay chips in a wrapping row and s
   const ids = ["full", "from600", "am", "pm", "custom"];
   const onAction = vi.fn();
   render(<LangProvider initial={lang}><div style={{ width: 390 }}><QuestionCard disabled={false} onAction={onAction} question={{ key: "stay", text: "Stay?", free_text: true, options: labels.map((label, i) => ({ label, answer: label, action: { kind: "chip", chip_id: `stay:${ids[i]}` } })) }} /></div></LangProvider>);
-  expect(screen.getAllByRole("button")).toHaveLength(5);
+  expect(screen.getAllByRole("button")).toHaveLength(6);
   expect(screen.getByRole("button", { name: labels[1] }).parentElement).toHaveClass("flex", "flex-wrap");
   fireEvent.click(screen.getByRole("button", { name: labels[1] }));
   expect(onAction).toHaveBeenCalledWith({ kind: "chip", chip_id: "stay:from600" }, labels[1]);

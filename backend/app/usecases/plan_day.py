@@ -2767,6 +2767,9 @@ def pending_intake_action(shown, text, lang='ja', today=None):
     if not pending_answer(shown, text, lang, today or Date(2000, 1, 1), get_planning_data()):
         return None
     key = shown.question.key
+    from app.usecases.planning.intake import skip_requested
+    if skip_requested(text):
+        return next((o.action.model_copy(deep=True) for o in shown.question.options if o.skip), None)
     if key in _SITUATIONAL_WORDS:
         options = [o for o in shown.question.options if not o.skip]
         word = _short_reply(text)

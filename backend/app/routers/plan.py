@@ -38,5 +38,5 @@ async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, use
     from app.usecases.conversation_titles import retitle
     background_tasks.add_task(retitle, get_repos(), user, snap.conversation_id, get_settings())
     return PlanResponse(plan=plan, snapshot_id=snap.id, conversation_id=snap.conversation_id,
-                        question_message=result.question_message, reply_message=result.reply_message, reply_highlights=result.reply_highlights, trace=result.trace,
+                        request_message=result.request_message, question_message=result.question_message, reply_message=result.reply_message, reply_highlights=result.reply_highlights, trace=result.trace,
                         thought=result.thought, elapsed_ms=result.elapsed_ms)

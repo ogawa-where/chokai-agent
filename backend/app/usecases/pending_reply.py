@@ -114,6 +114,9 @@ def pending_answer(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
     if not shown or not shown.status.startswith('need_') or not t:
         return False
     q = shown.question
+    from app.usecases.planning.intake import skip_requested
+    if q and any(o.skip for o in q.options) and skip_requested(text):
+        return True
     key = q.key if q else {'need_date': 'visit_date', 'need_time': 'start_time', 'need_experience': 'experience'}.get(shown.status)
     if q and key in p._SITUATIONAL_WORDS and p._short_reply(t) in (*p._YES, *p._NO):
         return True
