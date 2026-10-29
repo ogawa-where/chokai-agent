@@ -35,7 +35,7 @@ const DICT = {
   "side.cancel": { ja: "キャンセル", en: "Cancel" },
   "side.delete_conv": { ja: "相談を削除しますか？", en: "Delete this conversation?" },
   "side.delete_saved": { ja: "登録を取り消しますか？", en: "Unsave this plan?" },
-  "side.delete_note": { ja: "この相談は一覧から消え、元に戻せません。", en: "This conversation will disappear from the list and cannot be restored." },
+  "side.delete_note": { ja: "この相談は一覧から消えます。元には戻せません。研究用の記録は、匿名のまま残ります。", en: "This conversation will disappear from the list and cannot be restored. The anonymous research record is kept." },
   "voice.input": { ja: "音声で入力", en: "Voice input" },
   "voice.stop": { ja: "録音を止める", en: "Stop recording" },
   "voice.listening": { ja: "話してください…", en: "Listening…" },
