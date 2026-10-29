@@ -1111,6 +1111,13 @@ def _raw_chat_plan_text(payload, turn, settings):
         # 計画52：好みの経路の変更の記録（「温泉・ひと休みを多めにしました（プランは変わりませんでした）」）は
         # 会話に出さない。消して何も残らなければ、行程の差分か、変わらなかったことを短く言う
         text = strip_change_log(payload.change_note or '', turn.lang)
+        if text:
+            # 計画57：条件の文のあとに、替えた点を括弧なしの文で、同じだったときは理由を続ける
+            from app.usecases.plan_day import _kept_reason
+            text = re.sub(r"、(?=[（(])", "", text)
+            text = re.sub(r"[（]((?:午前|午後|昼食|お昼)を.*替えました)[）]$", r"。\1。", text)
+            text = re.sub(r" \(((?:Changed|Replaced) .*)\)$", r". \1.", text)
+            text = _kept_reason(text, payload, turn.lang)
         if not text:
             same = [(s.activity_id, s.start) for s in before.slots] == [(s.activity_id, s.start) for s in payload.slots]
             text = unchanged_preference_text(before, data, turn.lang) if same else describe_change(before, payload, data, turn.lang)
