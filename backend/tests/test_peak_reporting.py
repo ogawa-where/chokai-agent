@@ -188,3 +188,33 @@ def test_peak_sentence_names_each_activity_under_one_season():
     finally:
         peak.in_peak = original
     assert text.count("の見ごろは") == 1 and f"{act.name('ja')}" in text and tag
+
+
+@pytest.mark.parametrize("lang", ["ja", "en"])
+def test_named_reason_not_repeated_by_focus_note(lang):
+    """計画58 実機（11/1、竜ヶ原湿原は期間外）：「「竜ヶ原…」は入れていません。…」のあとに
+    「…はこの日は組めないため、ほかの体験で組みました」を重ねない。"""
+    from datetime import date, datetime
+    from app.crud.activity_store import get_planning_data
+    from app.schemas.plan import HistoryEntry
+    from app.usecases.i18n import t
+    from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning.dates import JST
+    from app.usecases.planning.engine import plan
+    from tests.planning_fakes import fair, state
+    data = get_planning_data()
+    day = date(2026, 11, 1)
+    st = state(day, start_time=540)
+    st.focus = "ACT-0407"
+    st.history = [HistoryEntry(seq=1, kind="named", target="ACT-0407", reason="text"),
+                  HistoryEntry(seq=2, kind="experience", target="unavailable", reason="ACT-0407")]
+    p = plan(st, datetime(2026, 10, 30, 10, tzinfo=JST), fair(day), data=data, lang=lang)
+    assert p.status == "ok"
+    title = data.activities["ACT-0407"].name(lang)
+    # 実機（遊佐で組んだ日）と同じく、除外の欄にも竜ヶ原湿原が入った形にする（欄は5件までなので組む地域で変わる）
+    from app.schemas.plan import Excluded
+    reason = p.excluded[0].reason.model_copy(update={"text": "この日は、体験の期間の外です" if lang == "ja" else "Outside its season", "rule_id": "PLAN-SEASON"})
+    p = p.model_copy(update={"excluded": [Excluded(activity_id="ACT-0407", title=title, reason=reason), *p.excluded[:4]],
+                             "named_exclusion_mentions": ["ACT-0407"]})
+    text = plan_answer_text(p, data=data, lang=lang)
+    assert text.count(title) == 1, text
