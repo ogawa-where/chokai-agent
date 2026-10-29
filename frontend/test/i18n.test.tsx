@@ -2,7 +2,7 @@
 //
 // - 辞書：全 key に ja/en があり、差し込み {name} の名前が両方で同じ
 // - en で各画面の主要な文が英語（スナップショットではなく文言の有無）
-// - UserMenu の JA | EN：PUT /auth/lang と「次に組むプランから…」の1行。表示中のプラン（payload）の
+// - UserMenu の JA | EN：PUT /auth/lang（切り替えの案内文は出さない。研究者 2026-10-29）。表示中のプラン（payload）の
 //   文は切り替えても変わらない（Review Focus 5）
 // - ルートの error_code は辞書で引き、無ければサーバの文のまま
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -378,7 +378,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     fireEvent.click(btn);
   }
 
-  it("EN を押すと PUT /auth/lang {lang: en}、枠の文が英語になり、1行の注記が出る", async () => {
+  it("EN を押すと PUT /auth/lang {lang: en}、枠の文が英語になる（注記は出さない）", async () => {
     const puts = stubApi();
     await renderChat(false);
     expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("メニュー");
@@ -386,10 +386,8 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     expect(screen.getByRole("button", { name: "JA" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     await waitFor(() => expect(puts).toEqual([{ lang: "en" }]));
-    expect(await screen.findByTestId("chat-lang-note")).toHaveTextContent(
-      "Plans you build from now on will be in English",
-    );
-    expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("Menu");
+    await waitFor(() => expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("Menu"));
+    expect(screen.queryByTestId("chat-lang-note")).toBeNull();
     expect(getLang()).toBe("en");
   });
 
@@ -406,7 +404,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
 
     switchTo("EN");
-    await screen.findByTestId("chat-lang-note");
+    await waitFor(() => expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("Menu"));
     // 枠は英語
     expect(within(panel).queryByText("Assumptions (tap to change)")).toBeNull();
     // payload の文は組んだときの日本語のまま
@@ -421,8 +419,7 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     await renderChat(false);
     expect(document.documentElement.lang).toBe("ja");
     switchTo("EN");
-    await screen.findByTestId("chat-lang-note");
-    expect(document.documentElement.lang).toBe("en");
+    await waitFor(() => expect(document.documentElement.lang).toBe("en"));
   });
 
   it("PUT /auth/lang が失敗したら言語は変えず、1行のエラーを出す", async () => {
@@ -441,16 +438,16 @@ describe("JA | EN の切り替え（UserMenu）", () => {
     expect(screen.queryByTestId("chat-lang-note")).toBeNull();
   });
 
-  it("JA に戻すと日本語の注記", async () => {
+  it("JA に戻すと日本語の枠に戻る（注記は出さない）", async () => {
     const puts = stubApi();
     await renderChat(false);
     switchTo("EN");
-    await screen.findByTestId("chat-lang-note");
+    await waitFor(() => expect(document.documentElement.lang).toBe("en"));
     switchTo("JA");
     await waitFor(() => expect(puts).toEqual([{ lang: "en" }, { lang: "ja" }]));
-    await waitFor(() =>
-      expect(screen.getByTestId("chat-lang-note")).toHaveTextContent("次に組むプランから日本語になります"),
-    );
+    await waitFor(() => expect(document.documentElement.lang).toBe("ja"));
+    expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("メニュー");
+    expect(screen.queryByTestId("chat-lang-note")).toBeNull();
   });
 
   it("App：ログイン後は /auth/me の lang で始める", async () => {

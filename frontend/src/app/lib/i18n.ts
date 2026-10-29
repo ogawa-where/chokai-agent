@@ -372,14 +372,6 @@ const DICT = {
     ja: "言語を切り替えられませんでした",
     en: "Couldn't change the language",
   },
-  "lang.note.en": {
-    ja: "次に組むプランから英語になります",
-    en: "Plans you build from now on will be in English",
-  },
-  "lang.note.ja": {
-    ja: "次に組むプランから日本語になります",
-    en: "Plans you build from now on will be in Japanese",
-  },
 
   // --- ツールのトレース・出典 ---
   "trace.search.running": { ja: "鳥海の情報を探しています：{q}", en: "Looking through Chōkai's information: {q}" },

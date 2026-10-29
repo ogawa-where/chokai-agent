@@ -32,8 +32,8 @@ import { ConditionChips } from "./ConditionChips";
 // 「このプランを登録」は今のプランの plan.snapshot_id を POST /plans/saved へ送る（/plan・/chat・
 // 会話の読み込みのどれもサーバが plan に snapshot_id を載せる。計画3 最終レビュー M1）。
 // 英語（spec §7・計画6 Task 5）: 固定の文は lib/i18n の t。UserMenu の中に JA | EN（44px）を置き、
-// 押したら PUT /auth/lang → 画面の言語を替え、会話の末尾に「次に組むプランから英語になります」の
-// 1行を出す。表示中のプラン・会話の文（payload）は組んだときの言語のまま（Review Focus 5）。
+// 押したら PUT /auth/lang → 画面の言語を替える（切り替えの案内文は出さない。研究者 2026-10-29）。
+// 表示中のプラン・会話の文（payload）は組んだときの言語のまま（Review Focus 5）。
 import { BeechThinking } from "./BeechThinking";
 import { statusFromTool, type BeechStatus } from "../lib/beech";
 
@@ -178,7 +178,6 @@ export function ChatScreen({
   const { navigate } = useRoute();
   const { t, lang, setLang } = useLang();
   // 言語を切り替えた直後の1行（切り替え先の言語。Review Focus 5）。
-  const [langNote, setLangNote] = useState<Lang | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(null);
   // 最新の会話の読み込み。読み終えるまで入力欄・スターターは押せない（読み込みと
@@ -855,7 +854,6 @@ export function ChatScreen({
       setConversationTitle(detail.conversation.title);
       setRefreshKey((k) => k + 1);
       setCancelNote(false);
-      setLangNote(null);
       setTailSpacerHeight(0);
       setPanelOpen(true);
       setConversationId(detail.conversation.id);
@@ -1187,11 +1185,10 @@ export function ChatScreen({
       </div>
     ) : null;
 
-  // JA | EN（UserMenu）。PUT /auth/lang が通ったら画面の言語を替え、1行を出す。
+  // JA | EN（UserMenu）。PUT /auth/lang が通ったら画面の言語を替える。
   const changeLang = async (next: Lang) => {
     await setLangApi(next);
     setLang(next);
-    setLangNote(next);
   };
 
   const openConversation = (id: number) => {
@@ -1208,7 +1205,6 @@ export function ChatScreen({
     setPanelOpen(true);
     setInput("");
     setCancelNote(false);
-    setLangNote(null);
     setConversationTitle("");
     setPlanThisTurn(false);
     planThisTurnRef.current = false;
@@ -1360,16 +1356,6 @@ export function ChatScreen({
                   )}
                   {loadState === "failed" && !empty && loadFailedBlock}
                   {cancelNote && <p role="status" className="text-muted-foreground text-sm">{t("chat.cancel_failed")}</p>}
-                  {langNote && (
-                    <p
-                      data-testid="chat-lang-note"
-                      role="status"
-                      className="text-left text-muted-foreground"
-                      style={{ fontSize: "14px", lineHeight: 1.6 }}
-                    >
-                      {t(langNote === "en" ? "lang.note.en" : "lang.note.ja")}
-                    </p>
-                  )}
                   <div ref={bottomRef} data-testid="chat-tail-marker">
                     {hasSubmittedRef.current && (
                       <div
