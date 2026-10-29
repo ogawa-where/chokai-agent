@@ -3,16 +3,17 @@ import { useLang } from "../lib/i18n";
 import type { PlanAction, Question } from "../lib/plan";
 
 // 回答の選択肢は丸いチップで示す。
-export function QuestionCard({ question, disabled, onAction }: {
+export function QuestionCard({ question, disabled, onAction, onFreeAnswer }: {
+  onFreeAnswer?: () => void;
   question: Question; disabled: boolean; onAction: (action: PlanAction, answer?: string) => void;
 }) {
   const { t } = useLang();
-  if (question.kind === "values" || (question.max_choices ?? 0) > 1) return <ValuesQuestion key={JSON.stringify(question)} question={question} disabled={disabled} onAction={onAction} />;
+  if (question.kind === "values" || (question.max_choices ?? 0) > 1) return <ValuesQuestion key={JSON.stringify(question)} question={question} disabled={disabled} onAction={onAction} onFreeAnswer={onFreeAnswer} />;
   return <div data-testid="chat-question" className="forest-answer py-3">
     {question.text && <p className="bubble-assistant" aria-live="polite">{question.text}</p>}
     <div className="mt-2 flex flex-wrap gap-2">
       {question.options.map((option, index) => <button key={index} type="button" disabled={disabled} className="plan-chip question-option" onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>)}
+      {question.kind !== "edit" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
     </div>
-    {question.kind !== "edit" && question.free_text && <p className="mt-2 text-sm text-muted-foreground">{t("chat.free_answer")}</p>}
   </div>;
 }

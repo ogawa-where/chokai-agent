@@ -30,7 +30,7 @@ it.each(["ja", "en"] as const)("%s: inline date/time and question send structure
   rerender(<QuestionCard question={question} disabled={false} onAction={onAction} />);
   fireEvent.click(screen.getByRole("button", { name: "車なし" }));
   expect(onAction).toHaveBeenLastCalledWith(question.options[0].action, "車なし");
-  expect(screen.getByTestId("chat-question")).toHaveTextContent(lang === "ja" ? "文章で答えていただいてもかまいません" : "You can also just type your answer");
+  expect(screen.getByTestId("chat-question")).toHaveTextContent(lang === "ja" ? "自由に書く" : "Write my own");
 });
 
 async function setup(receiveTurn = true, receiveConversation = true) {
