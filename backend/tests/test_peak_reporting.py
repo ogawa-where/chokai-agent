@@ -166,3 +166,25 @@ def test_chat_reply_announces_changed_peak_without_repeating(lang):
     assert sentence not in _chat_plan_text(p, repeat, None)
     previous.slots = [s for s in previous.slots if s.activity_id not in {aid for aid, _ in signature(p, D)}]
     assert sentence in _chat_plan_text(p, repeat, None)
+
+
+def test_peak_sentence_names_each_activity_under_one_season():
+    """計画58 の再現：サケの遡上の見学（salmon_run・autumn_leaves）を「紅葉の見ごろは…」にも並べない。"""
+    from types import SimpleNamespace
+    from datetime import date
+    from app.usecases.planning.peak import result_text
+    from app.usecases.planning.scoring import season_fit
+    from app.crud.activity_store import get_planning_data
+    data = get_planning_data()
+    day = date(2026, 10, 30)
+    act = data.activities["ACT-0905"]
+    tag = season_fit(act, day)[1]
+    ctx = SimpleNamespace(data=data, day=day, peak_first=True)
+    import app.usecases.planning.peak as peak
+    original = peak.in_peak
+    peak.in_peak = lambda a, c: True
+    try:
+        text = result_text(None, ctx, [SimpleNamespace(activity_id="ACT-0905")])
+    finally:
+        peak.in_peak = original
+    assert text.count("の見ごろは") == 1 and f"{act.name('ja')}" in text and tag

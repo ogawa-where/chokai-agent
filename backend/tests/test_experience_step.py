@@ -485,13 +485,13 @@ def test_period_survives_intake_omakase_tap():
     assert [c.date for c in p.date_chips] == [c.date for c in shown.date_chips]
 
 
-@pytest.mark.parametrize('text', ['他にないですか？', '他には？', '他にありませんか？', '他にはありますか？', 'ほかには？', '別の候補', '別の', 'それ以外', 'もっと候補を見たい', 'もっと見せて', '他の体験', 'ほかの候補を見たい', '違うの', 'anything else?', 'other options', 'something else', 'more options', 'show me more', 'show more', 'any others?', 'what else?'])
+@pytest.mark.parametrize('text', ['他にないですか？', '他には？', '他にありませんか？', '他にはありますか？', 'ほかには？', '別の候補', '別の', 'それ以外', 'もっと候補を見たい', 'もっと見せて', '他の体験', 'ほかの候補を見たい', '違うの', 'anything else?', 'other options', 'something else', 'more options', 'show me more', 'show more', 'any others?', 'what else?', '別のはありますか', '違うのがいい', 'Are there any other options?', 'What else do you have?'])
 def test_more_experience_request(text):
     from app.usecases.pending_reply import more_experiences
     assert more_experiences(text)
 
 
-@pytest.mark.parametrize('text', ['もっと歩きたい', '別の日', '他に行きたい場所は竜ヶ原', '他の候補なら元滝', 'show me more about Mototaki', 'another day', 'anything is fine'])
+@pytest.mark.parametrize('text', ['もっと歩きたい', '別の日', '他に行きたい場所は竜ヶ原', '他の候補なら元滝', 'show me more about Mototaki', 'another day', 'anything is fine', 'もっとゆっくり', '他に行きたい場所はない', 'I want to walk more'])
 def test_not_more_experience_request(text):
     from app.usecases.pending_reply import more_experiences
     assert not more_experiences(text)
