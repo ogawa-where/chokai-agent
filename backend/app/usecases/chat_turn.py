@@ -1867,6 +1867,9 @@ async def stream_chat_turn(
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_english_answer(current), lang)))
+    if not turn.plan_payload and 'scope_note' in tools_used:
+        from app.usecases.conversation_memory import drop_scope_intake
+        cleaned = drop_scope_intake(cleaned, lang)
     cleaned = drop_repeated_confirmation(cleaned, [message_text(m) for m in previous_messages if message_role(m) == 'assistant'])
     cleaned = keep_first_question(cleaned, lang) if not plan_mode else cleaned
     if not plan_mode:
