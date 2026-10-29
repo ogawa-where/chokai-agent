@@ -772,6 +772,10 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     elapsed_ms = max(0, int((monotonic() - started) * 1000))
     reply_message = None
     reply_highlight_meta = {"highlights": []}
+    from app.usecases.planning.peak import append_answer
+    def with_peak(text):
+        return append_answer(text or "", payload, previous_payload, get_planning_data(settings), lang)
+
     if request_message:
         await repos.add_message(conv.id, "user", request_message,
                                 {"kind": PLAN_NOTE_KIND, "answer": request_message, "request": True})
@@ -789,7 +793,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         await repos.add_message(conv.id, "user", content, meta)
     if not request_message and (answer or premise) and (payload.status == "ok" or premise) and (previous_payload is None or previous_payload.status != "ok"):
         from app.usecases.plan_day import plan_answer_text
-        reply_message = plan_answer_text(payload, lang=lang, first_ok=True)
+        reply_message = plan_answer_text(payload, lang=lang, first_ok=True, previous=previous_payload)
         from app.usecases.planning.intake import values_ack
         from app.crud.activity_store import get_planning_data
         ack = values_ack(previous_payload.plan_state if previous_payload else PlanState(), payload.plan_state,
@@ -798,19 +802,26 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             reply_message = ack + (" " if lang == "en" else "") + reply_message
         if premise:
             reply_message = premise + (" " if lang == "en" else "") + reply_message
+        reply_message = with_peak(reply_message)
         reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
         await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit'):
         reply_message = payload.change_note
         if reply_message:
+            reply_message = with_peak(reply_message)
             reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
             await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), **reply_highlight_meta, 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if request_message and payload.status in ("ok", "no_plan"):
         reply_message = (condition_reply_text(payload, previous_payload, lang, request_message) if payload.status == "ok"
                          else payload.notes[0] if payload.notes else t("req.updated", lang))
+        reply_message = with_peak(reply_message)
         reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
         await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta,
             "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+    if reply_message is None and with_peak(""):
+        reply_message = with_peak("")
+        reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
+        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "kind": "plan_reply"})
     if payload.status != "ok" and (answer or request_message):
         await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
     await repos.touch_conversation(conv.id, now)
