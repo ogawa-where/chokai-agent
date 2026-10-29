@@ -518,7 +518,7 @@ const DICT = {
   },
   "conditions.origin": { ja: "出発", en: "From" },
   "conditions.here": { ja: "現在地", en: "Your location" },
-  "conditions.return_trip": { ja: "出発地に戻る時間も入れる", en: "Include the trip back" },
+  "conditions.return_trip": { ja: "到着地を出発地と同じにする", en: "Finish back at the start" },
   "origin.answer": { ja: "現在地から", en: "From my current location" },
   "plan.departure": { ja: "{time} 出発　{label}", en: "{time} Depart · {label}" },
   "plan.return": { ja: "{time} 帰着　{label}（車で約{n}分）", en: "{time} Back at {label} (about {n} min by car)" },

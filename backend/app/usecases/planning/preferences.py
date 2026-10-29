@@ -333,9 +333,13 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         if action.key == 'return_trip':
             if st.origin:
                 st.origin.return_trip = _coerce_bool(action.value,lang)
+            # 計画59：「戻る／決めずに」は以前の別の到着地を引き継がない。
+            st.destination = None
         elif action.key == 'destination_same':
             if _coerce_bool(action.value, lang):
                 st.destination = None
+                if st.origin:
+                    st.origin.return_trip = True
         else:
             from app.usecases.planning.origin import resolve_place, same_point
             found = resolve_place(str(action.value),data,lang)
@@ -343,6 +347,8 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
                 raise ActionError(('Unknown destination' if lang == 'en' else '到着地が分かりません') if action.key == 'destination' else ('Unknown departure point' if lang == 'en' else '出発地が分かりません'))
             if action.key == "destination":
                 st.destination = None if same_point(found, st.origin) else found
+                if st.origin:
+                    st.origin.return_trip = True
             else:
                 st.origin = found
         return res

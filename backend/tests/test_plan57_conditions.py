@@ -216,7 +216,7 @@ def test_origin_and_return(api):
     initial(api)
     for key, value, expected in [
         ('origin','ORG-0002','出発地を「道の駅鳥海」にして組み直して'),
-        ('return_trip',False,'出発地に戻る時間を外して組み直して'),
+        ('return_trip',False,'到着地は決めずに組み直して'),
     ]:
         n = len(asyncio.run(repos.list_snapshots(cid)))
         # 条件シートからは set_conditions で届く
@@ -233,14 +233,14 @@ def test_origin_and_return(api):
 
 
 
-def test_single_origin_action_stays_quiet(api):
-    """地図・現在地からの単独の出発地の操作は、依頼の発話を足さない（フロントの quiet と同じ）。"""
+def test_single_origin_action_records_request(api):
+    """計画59：地図・現在地からの出発地の変更も会話に残す。"""
     client, repos, cid = api
     initial(api)
     before = len(asyncio.run(repos.list_messages(cid)))
     result = client.post('/plan',json={'conversation_id':cid,'action':{'kind':'set_condition','key':'origin','value':'ORG-0002'}})
-    assert result.status_code == 200 and result.json()['request_message'] is None
-    assert not any(m.meta.get('request') for m in asyncio.run(repos.list_messages(cid))[before:])
+    assert result.status_code == 200 and result.json()['request_message'] == '出発地を「道の駅鳥海」にして組み直して'
+    assert any(m.meta.get('request') for m in asyncio.run(repos.list_messages(cid))[before:])
 
 
 def test_effort_hard_then_easy(api):

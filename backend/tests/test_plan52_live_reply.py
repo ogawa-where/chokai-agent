@@ -67,10 +67,10 @@ def test_later_departure_names_consequence_and_return(researcher, lang):
     p = edit(shown, wx, [PlanEditOp(op='set_start', time='11:00')], 'もっと遅くに出発したい。11時とか', lang)
     assert p.plan_state.conditions.start_time.value == 660
     assert p.return_leg.time in p.change_note
-    assert 'そのまま' in p.change_note if lang == 'ja' else 'stops stay' in p.change_note
+    assert ('行程は同じ' in p.change_note or '行き先は同じ' in p.change_note) if lang == 'ja' else ('stays the same' in p.change_note or 'stops stay' in p.change_note)
     assert not re.search(r'\.[A-Z]', p.change_note)
     if lang == 'en' and len(activities(shown)) == 2:
-        assert 'Both stops stay' in p.change_note and 'All 2' not in p.change_note
+        assert 'The stops stay the same' in p.change_note or 'The itinerary stays the same' in p.change_note
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])

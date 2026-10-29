@@ -1,0 +1,216 @@
+"""計画59：移動・時刻の変更では体験を増やさない。"""
+import json
+from pathlib import Path
+import pytest
+from app.schemas.plan import PlanAction, PlanState
+from app.crud.activity_store import get_planning_data
+from app.usecases.planning.engine import plan
+from app.usecases.planning.condition_request import condition_request_text
+from planning_fakes import NOW, fair, rain
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_545_stable(lang):
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    before = plan(st, NOW, rain(st.conditions.visit_date.value), lang=lang)
+    action = PlanAction(kind='set_conditions', items=[{'key':'origin','value':'ORG-0006'}, {'key':'return_trip','value':False}])
+    after = plan(before.plan_state, NOW, rain(before.date), action, lang=lang)
+    assert before.status == after.status == 'ok'
+    assert {s.activity_id for s in before.slots if s.activity_id} == {s.activity_id for s in after.slots if s.activity_id}
+    assert ('出発地を' if lang == 'ja' else 'start') in after.change_note
+    assert '替えました' not in after.change_note
+    assert after.plan_state.day.keep_only is None
+
+@pytest.mark.parametrize('lang,expected', [('ja','出発地を「道の駅おおうち'), ('en','Rebuild starting from')])
+def test_request(lang, expected):
+    st = PlanState()
+    action = PlanAction(kind='set_conditions', items=[{'key':'origin','value':'ORG-0006'}, {'key':'return_trip','value':False}])
+    text = condition_request_text(action.items, st, get_planning_data(), lang)
+    assert text.startswith(expected)
+    assert ('到着地は決めずに' if lang == 'ja' else 'with no set finish point') in text
+
+from app.usecases.planning.change_notes import logistics_only, classified_diff
+from planning_fakes import state
+from datetime import date
+
+@pytest.mark.parametrize('key', ['origin', 'destination', 'start_time', 'end_time'])
+def test_logistics_only(key):
+    from app.usecases.planning.origin import resolve_place
+    before = state(date(2026, 10, 30))
+    after = before.model_copy(deep=True)
+    if key in ('origin', 'destination'):
+        setattr(after, key, resolve_place('ORG-0006', get_planning_data()))
+    else:
+        getattr(after.conditions, key).value = 600
+    after.asked.append('start_time')
+    assert logistics_only(before, after)
+    after.conditions.party_size.value = 3
+    assert not logistics_only(before, after)
+
+@pytest.mark.parametrize('old,new,word', [
+    ({'morning':['A']}, {'morning':['A','B']}, '入れました'),
+    ({'morning':['A','B']}, {'morning':['A']}, '外しました'),
+    ({'morning':['A']}, {'morning':['B']}, '替えました'),
+    ({'morning':['A']}, {'afternoon':['A']}, '調整しました'),
+])
+def test_diff_classification(old, new, word):
+    assert word in classified_diff(old, new)
+
+@pytest.mark.parametrize('kind,key,value', [
+    ('set_condition', 'start_time', 540), ('set_conditions', 'end_time', 1000),
+])
+def test_logistics_window_does_not_add(kind, key, value):
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    w = rain(st.conditions.visit_date.value)
+    before = plan(st, NOW, w)
+    action = PlanAction(kind=kind, key=key, value=value) if kind == 'set_condition' else PlanAction(kind=kind, items=[{'key':key,'value':value}])
+    after = plan(before.plan_state, NOW, w, action)
+    assert {s.activity_id for s in before.slots if s.activity_id} == {s.activity_id for s in after.slots if s.activity_id}
+
+
+def test_545_blank_rebuild_adds_but_stable_does_not():
+    from app.usecases.planning.preferences import apply_action
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    w = rain(st.conditions.visit_date.value)
+    before = plan(st, NOW, w)
+    action = PlanAction(kind='set_conditions', items=[{'key':'origin','value':'ORG-0006'}, {'key':'return_trip','value':False}, {'key':'start_time','value':540}])
+    blank = apply_action(before.plan_state, action, today=NOW.date(), data=get_planning_data(), current_area=before.area.id, current_slots={}).state
+    rebuilt = plan(blank, NOW, w)
+    assert len([s for s in rebuilt.slots if s.activity_id]) > len([s for s in before.slots if s.activity_id])
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('field,text,value', [('start_text','出発を9時にして','9時'), ('end_text','終わりを17時にして','17時')])
+async def test_chat_time_only_preserves_stops(field, text, value):
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    w = rain(st.conditions.visit_date.value)
+    before = plan(st, NOW, w)
+    turn = PlanTurn(plan_payload=before, user_text=text, now=NOW, weather=w, lang='ja')
+    after = await run_plan_day(PlanDayArgs(**{field:value}), turn)
+    assert {s.activity_id for s in before.slots if s.activity_id} == {s.activity_id for s in after.slots if s.activity_id}
+    assert '替えました' not in after.change_note
+    assert after.plan_state.day.keep_only is None
+
+@pytest.mark.parametrize('op,value', [('set_start','9時'), ('set_end','17時')])
+def test_edit_time_only_preserves_stops(op, value):
+    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    w = rain(st.conditions.visit_date.value)
+    before = plan(st, NOW, w)
+    after = run_plan_edit([PlanEditOp(op=op, time=value)], PlanTurn(plan_payload=before, now=NOW, weather=w, lang='ja'))
+    assert {s.activity_id for s in before.slots if s.activity_id} == {s.activity_id for s in after.slots if s.activity_id}
+    assert '替えました' not in after.change_note
+
+
+def test_return_permission_does_not_add():
+    from app.usecases.plan_day import PlanTurn
+    from app.usecases.planning.edit_ops import run_plan_edit
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    w = rain(st.conditions.visit_date.value)
+    before = plan(st, NOW, w)
+    after = run_plan_edit([], PlanTurn(plan_payload=before, user_text='帰りが遅くなってもいい', now=NOW, weather=w, lang='ja'))
+    assert {s.activity_id for s in before.slots if s.activity_id} == {s.activity_id for s in after.slots if s.activity_id}
+    assert after.addon_offer
+    assert after.question is None
+
+@pytest.mark.parametrize('lang', ['ja','en'])
+@pytest.mark.parametrize('mode,word', [('add','入れました'), ('remove','外しました'), ('replace','替えました'), ('time','時刻')])
+def test_diff_entry_points(lang, mode, word):
+    from types import SimpleNamespace
+    from app.usecases.plan_day import _diff_note
+    from app.usecases.planning.engine import slot_diff_note, _assemble
+    from app.usecases.planning.assemble import Item
+    st = state(date(2026,10,30))
+    before = plan(st, NOW, fair(st.conditions.visit_date.value), lang=lang)
+    after = before.model_copy(deep=True)
+    rows = [s for s in before.slots if s.activity_id]
+    extra_id = next(a for a in get_planning_data().activities if a not in {s.activity_id for s in rows})
+    extra = rows[0].model_copy(update={'activity_id':extra_id, 'title':get_planning_data().activities[extra_id].name(lang)})
+    if mode == 'add':
+        after.slots.append(extra)
+    elif mode == 'remove':
+        after.slots.remove(next(s for s in after.slots if s.activity_id))
+    elif mode == 'replace':
+        after.slots[after.slots.index(next(s for s in after.slots if s.activity_id))] = extra
+    else:
+        next(s for s in after.slots if s.activity_id).start = '10:01'
+    result = _diff_note(before, after, lang)
+    expected = word if lang == 'ja' else {'add':'Added', 'remove':'Removed', 'replace':'Replaced', 'time':'times'}[mode]
+    assert expected in result
+    if mode != 'time':
+        old = {s.slot + '#' + str(i):s.activity_id for i,s in enumerate(before.slots) if s.activity_id}
+        items = [Item({'morning':0,'lunch':1,'afternoon':2}[s.slot], 1, act=get_planning_data().activities[s.activity_id]) for s in after.slots if s.activity_id]
+        note = slot_diff_note(old, SimpleNamespace(plan=SimpleNamespace(items=items)), get_planning_data(), lang)
+        assert expected in note
+
+
+def test_shorter_window_explains_removed_stop():
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    w = rain(st.conditions.visit_date.value)
+    before = plan(st, NOW, w)
+    after = plan(before.plan_state, NOW, w, PlanAction(kind='set_condition', key='end_time', value=720))
+    old = {s.activity_id for s in before.slots if s.activity_id}
+    new = {s.activity_id for s in after.slots if s.activity_id}
+    assert len(old - new) == 1 and new < old
+    assert '入らないので外しました' in after.change_note
+    assert '替えました' not in after.change_note
+
+
+def test_day_shape_keep_only_is_transient_in_dump():
+    from app.schemas.plan import DayShape
+    assert 'keep_only' not in DayShape().model_dump()
+    assert DayShape(keep_only=['ACT-0106']).model_dump()['keep_only'] == ['ACT-0106']
+
+
+def test_shorter_window_keeps_fitting_part_of_previous_include():
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    w = rain(st.conditions.visit_date.value)
+    before = plan(st, NOW, w)
+    old = {s.activity_id for s in before.slots if s.activity_id}
+    before.plan_state.day.include = {a:'any' for a in old}
+    after = plan(before.plan_state, NOW, w, PlanAction(kind='set_condition', key='end_time', value=720))
+    assert after.status == 'ok'
+    new = {s.activity_id for s in after.slots if s.activity_id}
+    assert len(old - new) == 1 and new < old
+    assert '入らないので外しました' in after.change_note
+
+@pytest.mark.parametrize('kind', ['set_condition', 'set_conditions'])
+@pytest.mark.parametrize('key,value', [
+    ('origin','ORG-0006'), ('destination','ORG-0006'), ('destination_same',True),
+    ('return_trip',False), ('start_time',540), ('end_time',1000),
+])
+def test_all_logistics_actions_restrict_candidates(kind, key, value):
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    w = rain(st.conditions.visit_date.value)
+    before = plan(st, NOW, w)
+    action = PlanAction(kind=kind, key=key, value=value) if kind == 'set_condition' else PlanAction(kind=kind, items=[{'key':key,'value':value}])
+    after = plan(before.plan_state, NOW, w, action)
+    assert before.status == after.status == 'ok'
+    assert {s.activity_id for s in before.slots if s.activity_id} == {s.activity_id for s in after.slots if s.activity_id}
+    assert '替えました' not in after.change_note
+    assert 'keep_only' not in after.plan_state.day.model_dump()
+
+@pytest.mark.parametrize('kind', ['set_condition', 'set_conditions'])
+@pytest.mark.parametrize('key', ['return_trip', 'destination_same'])
+def test_finish_back_at_start_matches_requested_label(kind, key):
+    from app.usecases.planning.origin import resolve_place
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    st.destination = resolve_place('ORG-0006', get_planning_data())
+    st.origin.return_trip = False
+    w = rain(st.conditions.visit_date.value)
+    before = plan(st, NOW, w)
+    action = PlanAction(kind=kind, key=key, value=True) if kind == 'set_condition' else PlanAction(kind=kind, items=[{'key':key,'value':True}])
+    after = plan(before.plan_state, NOW, w, action)
+    assert after.plan_state.destination is None
+    assert after.plan_state.origin.return_trip is True
+    assert after.return_leg.label == after.departure.label
