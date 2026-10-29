@@ -54,3 +54,108 @@ def outcome_notes(before, after, requests, targets, data, lang='ja', *, count_un
                 continue
             notes.append(t('change.day.lunch_already' if same else 'change.day.lunch_selected', lang, place=label, name=name, travel=travel))
     return join_notes(notes, lang)
+
+
+# 計画59：移動・時刻だけを変える入口で共通に使う。
+LOGISTICS_KEYS = {'origin', 'destination', 'destination_same', 'return_trip', 'start_time', 'end_time'}
+
+
+def logistics_only(before, after):
+    def comparable(st):
+        obj = st.model_dump()
+        for key in ('origin', 'destination', 'asked', 'history', 'edits', 'prompted_time', 'weather_sig'):
+            obj.pop(key, None)
+        for key in ('start_time', 'end_time'):
+            obj['conditions'].pop(key, None)
+        return obj
+    return before != after and comparable(before) == comparable(after)
+
+
+def logistics_note(before, after, keys, data, lang='ja'):
+    """計画59：条件の変更を先に言い、表示中の行程との差を続ける。"""
+    from app.usecases.planning.edits import title
+    from app.usecases.planning.origin import state_origin_label
+    en = lang == 'en'
+    notes = []
+    clock = lambda n: f'{n//60}:{n%60:02}'
+    st = after.plan_state
+    end = st.conditions.end_time.value
+    if end is None:
+        from app.usecases.planning.dates import sun_times
+        finish = clock(min(1020, sun_times(after.date).sunset)) + (' (sunset)' if en else '（日の入り）')
+    else:
+        finish = clock(end)
+    return_said = False
+    for key in keys:
+        if key == 'origin' and st.origin:
+            name = state_origin_label(st.origin, data, lang)
+            notes.append(f'I changed the start to {name}.' if en else f'出発地を{name}にしました。')
+        elif key == 'destination' and st.destination:
+            name = state_origin_label(st.destination, data, lang)
+            notes.append(f'I changed the finish point to {name}.' if en else f'到着地を{name}にしました。')
+        elif key in ('return_trip', 'destination_same') and not return_said:
+            return_said = True
+            if after.return_leg:
+                notes.append(f'The day finishes back at the start at {after.return_leg.time}.' if en else f'到着地を出発地と同じにしたので、帰着は{after.return_leg.time}です。')
+            else:
+                notes.append(f'With no set finish point, the day still ends at {finish}.' if en else f'到着地は決めずにしたので、終わりは{finish}のままです。')
+        elif key == 'start_time':
+            departure = after.departure.time if after.departure else clock(st.conditions.start_time.value or 540)
+            notes.append(f'Departure set to {departure}.' if en else f'出発を{departure}にしました。')
+        elif key == 'end_time':
+            notes.append(f'The day ends at {finish}.' if en else f'終わりを{finish}にしました。')
+    old = {s.activity_id: s for s in before.slots if s.activity_id}
+    new = {s.activity_id: s for s in after.slots if s.activity_id}
+    removed = [title(s, data, lang) for aid, s in old.items() if aid not in new]
+    added = [title(s, data, lang) for aid, s in new.items() if aid not in old]
+    if removed and added:
+        notes.append((', '.join(removed) + ' no longer fits the new time window, so I replaced it with ' + ', '.join(added) + '.') if en else '、'.join(removed) + 'は新しい時間に入らないので、' + '、'.join(added) + 'に替えました。')
+    else:
+        for name in removed:
+            notes.append(f'{name} no longer fits the new time window, so I removed it.' if en else f'{name}は新しい時間に入らないので外しました。')
+        if added:
+            notes.append('Added ' + ', '.join(added) + '.' if en else '、'.join(added) + 'を入れました。')
+    if list(old) != list(new) and set(old) == set(new):
+        names = ' → '.join(title(s, data, lang) for s in new.values())
+        notes.append(f'The stops stay the same, in this order: {names}.' if en else f'行き先は同じで、順番を{names}にしました。')
+    else:
+        moved = [s for aid, s in new.items() if aid in old and old[aid].start != s.start][:3]
+        if moved:
+            names = (', ' if en else '、').join(f'{title(s, data, lang)} at {s.start}' if en else f'{title(s, data, lang)}が{s.start}' for s in moved)
+            notes.append((f'The remaining stops are {names}.' if removed else f'The stops are {names}.' if added else f'The itinerary stays the same, with {names}.') if en else (f'残りは、{names}になります。' if removed else f'体験の時刻は、{names}になります。' if added else f'行程は同じで、{names}になります。'))
+        elif not removed and not added:
+            notes.append('The itinerary and times stay the same.' if en else '行程も時刻もそのままです。')
+    lunch = lambda p: next((s for s in p.slots if s.lunch), None)
+    b, a = lunch(before), lunch(after)
+    if a and (not b or a.lunch != b.lunch):
+        notes.append(f'Lunch is at {a.title}.' if en else f'お昼は{a.title}にしました。')
+    if after.return_leg and not return_said and (not before.return_leg or before.return_leg.time != after.return_leg.time):
+        notes.append(f'Returning at {after.return_leg.time}.' if en else f'帰着は{after.return_leg.time}です。')
+    return (' ' if en else '').join(notes)
+
+
+def classified_diff(before, after, lang='ja'):
+    """計画59：枠をまたいだ移動を追加・入れ替えと呼ばない。"""
+    old = {x for values in before.values() for x in values}
+    new = {x for values in after.values() for x in values}
+    removed = old - new
+    added = new - old
+    if not removed and not added:
+        return t('diff.unchanged', lang) if before == after else ('(Updated the order or times)' if lang == 'en' else '（順番・時刻を調整しました）')
+    quote = lambda xs: ('、' if lang == 'ja' else ', ').join(t('quote', lang, s=x) for x in xs)
+    parts = []
+    paired = set()
+    for slot, values in after.items():
+        names = [x for x in values if x in added]
+        missing = set(before.get(slot, [])) & removed
+        if names:
+            key = 'diff.replaced' if missing else 'diff.added'
+            parts.append(t(key, lang, slot=t('slot_in.' + slot, lang), titles=quote(names)))
+            paired |= missing
+    remaining = removed - paired
+    if remaining and len(parts) == 1 and not paired:
+        slot = next(k for k, values in after.items() if set(values) & added)
+        parts = [t('diff.mixed', lang, slot=t('slot_in.' + slot, lang), titles=quote(sorted(added)), removed=quote(sorted(remaining)))]
+    elif remaining:
+        parts.append(t('diff.removed', lang, titles=quote(sorted(remaining))))
+    return (' ' if lang == 'en' else '').join(parts)

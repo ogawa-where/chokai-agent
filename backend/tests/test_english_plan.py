@@ -386,7 +386,7 @@ def test_english_change_note_for_date_and_time():
     assert p.change_note.startswith("Date set to Sun, Oct 25. Pins removed")
     p = plan(state(OCT18), NOW, fair(OCT18), PlanAction(kind="set_condition", key="start_time", value="14:00"),
              lang="en")
-    assert p.change_note.startswith("Start set to 14:00")
+    assert p.change_note.startswith("Departure set to 14:00")
 
 
 def test_english_action_errors():

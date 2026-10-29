@@ -102,6 +102,17 @@ def check(name, expected, record, *, today=None, prev=None):
         old = sum(bool(s.get('activity_id')) for s in before.get('slots', []))
         new = sum(bool(s.get('activity_id')) for s in slots)
         return (new > old if name.endswith('gt_prev') else new < old) == expected
+    if name in ('plan.activities_same_prev', 'plan.start_changed_prev'):
+        before = record.get('prev_plan')
+        if before is None:
+            return False
+        old = {s['activity_id']: s.get('start') for s in before.get('slots', []) if s.get('activity_id')}
+        new = {s['activity_id']: s.get('start') for s in slots if s.get('activity_id')}
+        if name == 'plan.activities_same_prev':
+            return (set(old) == set(new)) == expected
+        changed = any(old[k] is not None and new[k] is not None and old[k] != new[k]
+                      for k in old.keys() & new.keys())
+        return changed == expected
     if name == 'plan.end_gt_prev':
         # 実際の帰着を比較する。終了条件の上限だけが延びても成功にしない。
         def end(plan):

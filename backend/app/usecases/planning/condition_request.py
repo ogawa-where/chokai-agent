@@ -6,7 +6,7 @@ from app.usecases.i18n import t
 from app.usecases.planning.intake import date_label
 
 SHEET_KEYS = {"visit_date", "start_time", "end_time", "party_size", "youngest", "has_75plus",
-              "wheelchair", "pets", "has_car", "effort", "interest", "origin", "return_trip"}
+              "wheelchair", "pets", "has_car", "effort", "interest", "origin", "return_trip", "destination", "destination_same"}
 
 
 def condition_request_text(items, plan_state_before, data, lang="ja", plan_state_after=None):
@@ -27,10 +27,10 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
             else:
                 phrases.append(f'関心から「{name}」を外して' if suffix == 'neutral' else f'関心に「{name}」を加えて')
             continue
-        if key == "return_trip":
+        if key in ("return_trip", "destination_same"):
             enabled = _coerce_bool(value, lang)
-            phrases.append(("the trip back included" if enabled else "the trip back excluded") if lang == "en" else
-                           ("出発地に戻る時間も入れて" if enabled else "出発地に戻る時間を外して"))
+            phrases.append(("with the finish back at the start" if enabled else "with no set finish point") if lang == "en" else
+                           (("到着地を出発地と同じにして" if key == "destination_same" else "到着地は出発地と同じにして") if enabled else "到着地は決めずに"))
             continue
         quoted = True
         if key == "visit_date":
@@ -48,25 +48,33 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
             shown = t("req." + ("adults" if value == "none" else str(value)), lang)
         elif key in ("has_car", "has_75plus", "wheelchair", "pets"):
             shown = t("req.available" if _coerce_bool(value, lang) else "req.no_car" if key == "has_car" else "req.unavailable", lang)
-        elif key == "origin":
+        elif key in ("origin", "destination"):
             from app.usecases.planning.origin import resolve_place
             origin = resolve_place(value, data, lang)
             shown = origin.label if origin else str(value)
-            label = "From" if lang == "en" else "出発地"
+            label = ("starting from" if key == "origin" else "finishing at") if lang == "en" else ("出発地" if key == "origin" else "到着地")
         else:
             shown = str(value)
         if lang == "en":
-            phrases.append(f'{label.lower()} set to ' + (f'"{shown}"' if quoted else shown))
+            # 計画59：画面の出発地・到着地を、自然な依頼の句にする。
+            prefix = label if key in ('origin', 'destination') else (
+                ('with ' if key in ('start_time', 'end_time') else '')
+                + {'start_time': 'departure', 'end_time': 'the end'}.get(key, label.lower()) + ' set to')
+            phrases.append(prefix + ' ' + (f'"{shown}"' if quoted else shown))
         else:
             phrases.append(f'{label}を' + (f'「{shown}」' if quoted else shown))
     if lang == "en":
-        joined = ' and '.join(phrases) if len(phrases) < 3 else ', '.join(phrases[:-1]) + ' and ' + phrases[-1]
-        return 'Rebuild with ' + joined + '.'
+        if len(phrases) == 2 and phrases[0].startswith(('starting ', 'finishing ')) and phrases[1].startswith('with '):
+            joined = ', '.join(phrases)
+        else:
+            joined = ' and '.join(phrases) if len(phrases) < 3 else ', '.join(phrases[:-1]) + ' and ' + phrases[-1]
+        prefix = '' if phrases and phrases[0].startswith(('starting ', 'finishing ', 'with ')) else 'with '
+        return 'Rebuild ' + prefix + joined + '.'
     # 「にして」で結べない句は、その手前の条件をいったん結ぶ。
     parts = []
     pending = []
     for phrase in phrases:
-        if phrase.endswith('て'):
+        if phrase.endswith(('て', 'ずに')):
             if pending:
                 parts.append('、'.join(pending) + 'にして')
                 pending = []
@@ -78,12 +86,14 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
     return '、'.join(parts) + '組み直して'
 
 
-def condition_reply_text(payload, previous, lang="ja", request_message=None):
+def condition_reply_text(payload, previous, lang="ja", request_message=None, keys=None):
     note = (payload.change_note or '').strip()
-    unchanged = ([s.activity_id for s in previous.slots] == [s.activity_id for s in payload.slots]
-                 or 'プランは変わりませんでした' in note or 'plan did not change' in note.lower())
+    from app.usecases.planning.change_notes import LOGISTICS_KEYS
+    if keys and set(keys) <= LOGISTICS_KEYS:
+        return note
+    unchanged = ([(s.activity_id, s.start) for s in previous.slots] == [(s.activity_id, s.start) for s in payload.slots])
     # 差分を囲む括弧だけを外し、体験名の中の括弧は残す。
-    match = re.search(r'（(?=午前|午後|昼食|プラン|この日の)|\((?=Changed|The plan)', note)
+    match = re.search(r'（(?=午前|午後|昼食|プラン|この日の|「|順番|時刻)|\((?=Changed|Replaced|Added|Removed|Updated|The plan)', note)
     if match:
         opening = match.start()
         depth = 0
@@ -104,6 +114,6 @@ def condition_reply_text(payload, previous, lang="ja", request_message=None):
     if unchanged:
         return note + (' ' if note and lang == 'en' else '') + t('req.kept', lang)
     if not note and request_message:
-        return ('I rebuilt the plan ' + request_message.removeprefix('Rebuild ').lower() if lang == 'en' else
+        return ('I rebuilt the plan ' + request_message.removeprefix('Rebuild ') if lang == 'en' else
                 request_message.removesuffix('組み直して') + '組み直しました。')
     return note or t('req.updated', lang)
