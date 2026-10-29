@@ -34,6 +34,21 @@ def question(text):
     return bool(_QUESTION_JA.search(t) or _QUESTION_EN.search(t))
 
 
+# 計画55：感想の「旅行が好き」ではなく、企画・相談の依頼を拾う。
+_PLAN_REQUEST = re.compile(
+    r'旅行を企画|企画して|計画して|旅行(?:の)?(?:企画|計画|相談|プラン)'
+    r'|観光(?:したい|して|の相談)|案内して|遊びたい|回りたい|めぐりたい'
+    r'|\b(?:plan (?:my|a) trip|organize|put together (?:a|an) (?:day|trip|outing)'
+    r'|sightseeing|excursion|outing|what can i do|things to do)\b')
+_TRIP_REFLECTION = re.compile(
+    r'(?:旅行|観光)(?:が好き|の思い出)[。.!]*'
+    r"|i (?:love|like|enjoy) (?:traveling|trips|sightseeing|excursions|outings)[.!]*"
+    r"|(?:my|our|the) (?:last )?(?:trip|excursion|outing) was (?:fun|great|lovely)[.!]*")
+_DESTINATION_ONLY = re.compile(
+    r'(?:鳥海国定公園|鳥海山)(?:です|でお願いします)?[。.!]*'
+    r'|(?:chokai quasi-national park|mount chokai|mt\.? chokai)[.!]*')
+
+
 _PLAN_WORDS = re.compile(
     r'プラン|日帰り|行きたい|行こう|行ける|行って(?!き|た)|出かけ|過ごし|予定|コース|組んで|どこに行|何をし|見たい|散策したい|入りたい'
     r"|\b(?:plan|planning|itinerary|trip|visit|go to|go on|want to go|like to walk|like to start|recommend.*places|see waterfalls)\b")
@@ -64,8 +79,12 @@ def plan_intent(text, today=date(2000, 1, 1)):
     """プランが無いときに plan_day を渡してよい発話か（プラン・日帰り・行き先・過ごし方の相談）。"""
     from app.usecases.plan_day import bare_recommendation, find_date_phrases, wants_plan_first
     t = _text(text)
-    if _NOT_GOING.search(t) and not _STRONG_PLAN.search(t):
+    if _TRIP_REFLECTION.fullmatch(t):
+        return False
+    if _NOT_GOING.search(t) and not (_STRONG_PLAN.search(t) or _PLAN_REQUEST.search(t)):
         return False  # 「寒くて出かける気にならなかった」は相談ではない（L3-EN-NAT-004）
+    if _PLAN_REQUEST.search(t) or _DESTINATION_ONLY.fullmatch(t):
+        return True
     if _PLAN_WORDS.search(t) or bare_recommendation(t) or wants_plan_first(text):
         return True
     # 日付だけの書き出し（「明後日」「Tomorrow from 9」）は行程の相談の省略形。天気・過去の話は除く
@@ -155,6 +174,6 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
         return True
     t = _text(text)
     if question(text):
-        return bool(re.search(r"組んで|作って|にして|変えて|して(?:ください|ほしい|もらえ)|お願い|\b(?:can|could|would) (?:you|we) (?:plan|make|change|switch to)\b|^(?:please )?(?:plan|make|change|switch to)\b|\blet's\b", t)
+        return bool(_PLAN_REQUEST.search(t) or re.search(r"組んで|作って|にして|変えて|して(?:ください|ほしい|もらえ)|お願い|\b(?:can|could|would) (?:you|we) (?:plan|make|change|switch to)\b|^(?:please )?(?:plan|make|change|switch to)\b|\blet's\b", t)
                     and (_STRONG_PLAN.search(t) or condition_change(text, today) or p.find_date_phrases(t, today) or p.wants_plan_first(text)))
     return condition_change(text, today)
