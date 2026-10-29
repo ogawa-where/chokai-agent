@@ -186,3 +186,12 @@ def drop_consecutive_repeats(text, previous, *, keep_safety=True):
 
 def already_said(lang='ja'):
     return _ALREADY_SAID['en' if lang == 'en' else 'ja']
+
+
+def drop_scope_intake(text, lang='ja'):
+    """計画55：scope_note が勝手に始めた宿泊・行き先の聞き取りを残さない。"""
+    forbidden = re.compile(r'宿泊|何泊|どこへ(?:の)?旅行|どこへの旅行|別の地域|\bovernight\b|how many nights|where.*(?:trip|travel)|another (?:area|region)', re.I)
+    kept = [s for s in _sentences(text) if not forbidden.search(s)]
+    return (' ' if lang == 'en' else '').join(kept).strip() or (
+        'What would you like to do in Chokai Quasi-National Park?'
+        if lang == 'en' else '鳥海国定公園で、どんなことをしたいですか？')
