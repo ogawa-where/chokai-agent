@@ -3,7 +3,7 @@ from collections import Counter
 
 from app.usecases.i18n import t
 from app.usecases.planning.assemble import PEAK_TAGS, Evaluator, _mode_for, in_peak
-from app.usecases.planning.scoring import SEASON_RANGES, _days_to_range
+from app.usecases.planning.scoring import SEASON_RANGES, _days_to_range, season_fit
 
 
 def tags_for(act, day):
@@ -35,7 +35,8 @@ def result_text(res, ctx, slots, lang="ja"):
     for slot in slots:
         act = ctx.data.activities.get(slot.activity_id)
         if act and in_peak(act, ctx):
-            for tag in tags_for(act, ctx.day):
+            # 体験ごとに見ごろのタグは1つ（札の理由と同じ season_fit）。サケの見学を「紅葉の見ごろ」と並べない
+            for tag in [season_fit(act, ctx.day)[1]]:
                 names = groups.setdefault(tag, [])
                 if act.name(lang) not in names:
                     names.append(act.name(lang))

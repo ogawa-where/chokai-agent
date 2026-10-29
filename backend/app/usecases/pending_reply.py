@@ -183,11 +183,19 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
     return condition_change(text, today)
 
 
+_MORE_JA = re.compile(r'^(?:他|ほか|別|それ以外|もっと|違う|ちがう)')
+# 先頭の語のあとが、めくる依頼の語だけでできているときに限る（「もっとゆっくり」「他に行きたい場所」は答え）
+_MORE_JA_REST = re.compile(r'(?:に|の|は|が|を|で|も|か|って|ない|ありませ[んか]*|ある|あります|ありますか|ですか|でしょうか|候補|体験|場所|ところ|もの|見せ(?:て)?(?:ください)?|見たい|教え(?:て)?(?:ください)?|お願い(?:します)?|いい|ください|案|プラン)*')
+_MORE_EN = re.compile(r"\b(?:anything else|something else|what else|any others?|other (?:options|ideas|places|experiences|choices|suggestions)"
+                      r"|more (?:options|ideas|places|experiences|choices|suggestions)|show (?:me )?more(?! about)|different (?:options|ones|ideas))\b")
+_MORE_NOT = re.compile(r'日|時|人|歩|車|天気|雨|曜|\b(?:day|time|walk|car|people|weather|tomorrow)\b')
+
+
 def more_experiences(text):
-    """計画58：候補をめくる依頼だけ。条件・名指しの続きは拾わない。"""
+    """計画58：札をめくる依頼だけ（「他にないですか？」「別のはありますか」「Are there any other options?」）。
+    条件の続き（「もっと歩きたい」「別の日」）は拾わない。名指しは呼び出し側で先に除く。"""
     word = _text(text).strip('。.!！?？ ')
-    return bool(re.fullmatch(
-        r'(?:他に(?:は)?(?:ない|ありません|あります|ある)?(?:ですか|か)?|ほかに(?:は)?(?:ない|あります|ある)?(?:ですか|か)?'
-        r'|(?:別の|ほかの)(?:候補|体験|場所|ところ|もの)?|それ以外|もっと(?:ほか|他|候補|見せて?|ある)'
-        r'|他の(?:候補|体験|場所)|違うの)(?:を)?(?:見たい|見せて(?:ください)?|お願いします)?'
-        r'|(?:anything else|other options|something else|more options|show (?:me )?more|any others|what else)(?: please)?', word))
+    if not word or len(word) > 40 or _MORE_NOT.search(word):
+        return False
+    head = _MORE_JA.search(word)
+    return bool((head and _MORE_JA_REST.fullmatch(word[head.end():])) or _MORE_EN.search(word))
