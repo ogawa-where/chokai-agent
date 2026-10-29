@@ -483,3 +483,147 @@ def test_period_survives_intake_omakase_tap():
     carry_period(shown, p)
     assert '上旬' in p.notes[0] and p.notes[0].startswith('おまかせ')
     assert [c.date for c in p.date_chips] == [c.date for c in shown.date_chips]
+
+
+@pytest.mark.parametrize('text', ['他にないですか？', '他には？', '他にありませんか？', '他にはありますか？', 'ほかには？', '別の候補', '別の', 'それ以外', 'もっと候補を見たい', 'もっと見せて', '他の体験', 'ほかの候補を見たい', '違うの', 'anything else?', 'other options', 'something else', 'more options', 'show me more', 'show more', 'any others?', 'what else?'])
+def test_more_experience_request(text):
+    from app.usecases.pending_reply import more_experiences
+    assert more_experiences(text)
+
+
+@pytest.mark.parametrize('text', ['もっと歩きたい', '別の日', '他に行きたい場所は竜ヶ原', '他の候補なら元滝', 'show me more about Mototaki', 'another day', 'anything is fine'])
+def test_not_more_experience_request(text):
+    from app.usecases.pending_reply import more_experiences
+    assert not more_experiences(text)
+
+
+def test_more_cards_until_exhausted_and_single_remaining():
+    from app.usecases.planning.experience import more_payload
+    from app.schemas.plan import PlanPayload
+    st = liked('water')
+    st.intake = True
+    st.asked = ['values', 'experience']
+    initial = decision(st)
+    p = PlanPayload(status='need_experience', plan_state=st, question=initial.question)
+    seen = set(initial.option_ids)
+    _push_history(st, 'experience', 'options', None, ','.join(initial.option_ids))
+    for _ in range(60):
+        old = p.model_copy(deep=True)
+        p = more_payload(p, NOW, None, D)
+        ids = {o.activity_id for o in p.question.options if o.activity_id}
+        if p.question.text.startswith('今の条件で合うのはここまで'):
+            assert p.question.options == old.question.options
+            break
+        assert p.question.text.startswith('こんなのはどうですか？')
+        assert not ids & seen
+        assert 1 <= len(ids) <= 3
+        assert p.plan_state.focus == st.focus and p.plan_state.pinned == st.pinned
+        assert p.plan_state.asked == st.asked
+        seen |= ids
+    else:
+        pytest.fail('候補が尽きない')
+    all_ids = set(D.activities)
+    one = decide(st, NOW, None, D, 'ja', area=None, place_label=None, exclude=all_ids - {initial.option_ids[0]})
+    assert one.kind == 'options' and len(one.question.options) == 2
+
+
+@pytest.mark.parametrize('text,aid', [('龍が原湿原を入れましょう', 'ACT-0407'), ('竜ヶ原湿原', 'ACT-0407'), ('獅子ケ鼻湿原', 'ACT-0203'), ('獅子が鼻湿原', 'ACT-0203')])
+def test_variant_mentions(text, aid):
+    from app.usecases.planning.edit_parse import mentioned_activities
+    assert mentioned_activities(text, D) == [aid]
+
+
+@pytest.mark.asyncio
+async def test_unshown_name_focus_and_rain_explanation():
+    from app.schemas.plan import PlanPayload
+    from tests.planning_fakes import rain
+    st = PlanState(intake=True, asked=['values','experience'])
+    st.chosen_values = ['rest']
+    d = decision(st)
+    d.question.options = [o for o in d.question.options if o.activity_id != 'ACT-0407']
+    shown = PlanPayload(status='need_experience',plan_state=st,question=d.question)
+    turn = PlanTurn(user_text='龍が原湿原を入れましょう．', plan_payload=shown, now=NOW, weather=fair(DAY))
+    p = await run_plan_day(PlanDayArgs(), turn)
+    assert p.plan_state.focus == 'ACT-0407'
+    assert '竜ヶ原湿原 木道周回（祓川）ですね。' in plan_answer_text(p)
+    assert any(h.kind == 'choose' and h.target == 'ACT-0407' for h in p.plan_state.history)
+    ready = state(DAY, start_time=540)
+    ready.focus = p.plan_state.focus
+    blocked = plan(ready, NOW, rain(DAY), data=D)
+    assert blocked.status == 'need_experience' and '雨の予報' in blocked.question.text
+    after = plan(blocked.plan_state, NOW, rain(DAY), data=D)
+    assert '竜ヶ原湿原' in plan_answer_text(after, data=D)
+    assert 'この日は組めない' in plan_answer_text(after, data=D)
+
+
+@pytest.mark.asyncio
+async def test_date_answer_also_remembers_named_experience():
+    from app.schemas.plan import PlanPayload
+    st = PlanState(intake=True, asked=['values','experience'])
+    shown = PlanPayload(status='need_date',plan_state=st)
+    turn = PlanTurn(user_text='10月25日、竜ヶ原湿原も入れたい',plan_payload=shown,now=NOW,weather=fair(DAY))
+    p = await run_plan_day(PlanDayArgs(),turn)
+    assert p.plan_state.conditions.visit_date.value == DAY
+    assert p.plan_state.focus == 'ACT-0407'
+    assert '竜ヶ原湿原 木道周回（祓川）も入れますね。' in plan_answer_text(p)
+
+
+def test_named_add_while_date_pending_routes_to_plan():
+    from app.schemas.plan import PlanPayload
+    from app.usecases.pending_reply import pending_plan_allowed
+    p = PlanPayload(status='need_date',plan_state=PlanState(intake=True))
+    assert pending_plan_allowed(p, '竜ヶ原湿原も入れたい', data=D)
+
+
+@pytest.mark.parametrize('fixed', [False, True])
+def test_second_named_experience_preserves_focus_and_explains_exclusion(fixed):
+    from app.usecases.plan_day import remember_intake_names
+    from tests.planning_fakes import rain
+    st = state(DAY, start_time=540)
+    st.focus = 'ACT-0106'
+    remember_intake_names(st, '竜ヶ原湿原も入れたい', D)
+    assert st.focus == 'ACT-0106'
+    assert st.day.include['ACT-0407'] == 'any'
+    if fixed:
+        st.day.include.pop('ACT-0407')
+        st.pinned['afternoon'] = 'ACT-0407'
+    p = plan(st, NOW, rain(DAY), data=D)
+    text = plan_answer_text(p, data=D)
+    assert '竜ヶ原湿原' in text
+    assert '入れていません' in text or '固定を外しました' in text
+
+
+@pytest.mark.asyncio
+async def test_more_cards_snapshot_restores_same_options():
+    from app.crud.repos_memory import MemoryRepos
+    from app.schemas.plan import PlanPayload
+    from app.usecases import conversations
+    from app.usecases.planning.experience import more_payload
+    repos = MemoryRepos()
+    user = await repos.create_user('plan58', 'User', 'ja')
+    conv = await repos.create_conversation(user.id, 'Trip')
+    st = liked('water')
+    initial = decision(st)
+    shown = PlanPayload(status='need_experience',plan_state=st,question=initial.question)
+    p = more_payload(shown, NOW, None, D)
+    await conversations._save_snapshot(repos,user.id,conv.id,p,'chat',None,None)
+    restored = await conversations._snapshot_payload(repos,conv.id)
+    assert restored.question == p.question
+    assert restored.plan_state.history == p.plan_state.history
+    again = more_payload(restored,NOW,None,D)
+    assert not {o.activity_id for o in p.question.options if o.activity_id} & {o.activity_id for o in again.question.options if o.activity_id}
+
+
+@pytest.mark.asyncio
+async def test_named_add_during_origin_question_is_not_an_origin():
+    from app.schemas.plan import PlanPayload
+    from app.usecases.planning.origin import origin_question
+    st = state(DAY, start_time=540)
+    st.intake = True
+    st.asked = ['values','experience','voi']
+    shown = PlanPayload(status='need_question',plan_state=st,question=origin_question(st,D))
+    turn = PlanTurn(user_text='竜ヶ原湿原も入れたい',plan_payload=shown,now=NOW,weather=fair(DAY))
+    p = await run_plan_day(PlanDayArgs(),turn)
+    assert p.plan_state.focus == 'ACT-0407'
+    assert p.plan_state.origin is None
+    assert '竜ヶ原湿原 木道周回（祓川）も入れますね。' in plan_answer_text(p)

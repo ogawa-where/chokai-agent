@@ -541,12 +541,16 @@ _AREA_NEGATION = ("以外", "は除", "を除", "じゃな", "ではな", "は�
 _AREA_LIST = ("か", "と", "や", "または", "あるいは")
 
 
-def _fold(s: str) -> str:
-    """照合用の正規化：NFKC、空白・中黒を外す、ヶ・ケ・ヵ を「が」、カタカナをひらがなに（ノ→の）。"""
-    s = unicodedata.normalize("NFKC", s or "")
-    s = re.sub(r"[\s・]+", "", s)
+def _mention_fold(s: str) -> str:
+    """計画58：名指しの表記ゆれ。英語の単語境界と語の長さの下限は保つ。"""
+    s = unicodedata.normalize("NFKC", s or "").casefold().translate(str.maketrans("龍瀧澤嶋濱邊邉齋齊", "竜滝沢島浜辺辺斎斎"))
     s = re.sub(r"[ヶケヵ]", "が", s)
     return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
+
+
+def _fold(s: str) -> str:
+    """照合用の正規化：NFKC、空白・中黒を外す、ヶ・ケ・ヵ を「が」、カタカナをひらがなに（ノ→の）。"""
+    return re.sub(r"[\s・]+", "", _mention_fold(s))
 
 
 @dataclass(frozen=True)
@@ -1739,6 +1743,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     if applied.dropped:
         logger.debug("plan_day: 照合で捨てた項目 %s", applied.dropped)
 
+    if shown and shown.status.startswith("need_") and shown.status != "need_experience":
+        remember_intake_names(applied.state, turn.user_text, data)
     normalized = unicodedata.normalize("NFKC", turn.user_text).casefold()
     masked = mask_place_names(normalized)
     # 発話に関心の語がある関心だけを「この発話で言った体験」と数える（LLM が「おすすめ」から滝を推した回を除く。計画30 の実機）
@@ -1750,11 +1756,15 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         titles, sites = _mention_terms(act, data)
         # 体験名の切れ端（「から鳥海山」）や地名だけの語は体験の名指しに数えない
         terms = [term for term in titles | sites if len(mask_place_names(term.casefold()).strip(" ・から")) >= 2]
-        return any(term.casefold() in normalized for term in terms)
+        return any(_kana(_mention_fold(term)) in _kana(_mention_fold(normalized)) for term in terms)
 
     if shown is not None and shown.status == "need_experience":
         choice = next((data.activities[o.activity_id] for o in shown.question.options
                        if o.activity_id in data.activities and mentioned(data.activities[o.activity_id])), None) if shown.question else None
+        if choice is None:
+            from app.usecases.planning.edit_parse import mentioned_activities
+            names = mentioned_activities(turn.user_text, data)
+            choice = data.activities[names[0]] if len(names) == 1 else None
         if choice is not None:
             applied.state.focus = choice.id
             observe(applied.state, choice.primary_tag, 2.0, W_CHIP)
@@ -2383,8 +2393,9 @@ _PAREN_RE = re.compile(r"[（(][^）)]*[）)]")
 
 def named_excluded(p: PlanPayload, user_text: str, data) -> list:
     """発話が名指しした「入れなかった体験」（体験名・別称・場所名、または登山の希望と「登山」の体験）。"""
-    t = unicodedata.normalize("NFKC", user_text or "")
-    if not t.strip():
+    t = _kana(_mention_fold(user_text or ""))
+    remembered = {h.target for h in p.plan_state.history if h.kind == "named" or h.kind == "choose" and h.target in data.activities}
+    if not t.strip() and not remembered:
         return []
     placed = [data.activities[s.activity_id] for s in p.slots
               if s.activity_id and s.activity_id in data.activities]
@@ -2397,9 +2408,9 @@ def named_excluded(p: PlanPayload, user_text: str, data) -> list:
         if act is None:
             continue
         title_terms, site_terms = _mention_terms(act, data)
-        if any(term in t for term in title_terms):
+        if act.id in remembered or any(_kana(_mention_fold(term)) in t for term in title_terms):
             out.append(e)
-        elif act.site_ids and act.first_site not in placed_sites and any(term in t for term in site_terms):
+        elif act.site_ids and act.first_site not in placed_sites and any(_kana(_mention_fold(term)) in t for term in site_terms):
             out.append(e)  # 場所を名指し（同じ場所の体験がプランに入っていれば言わない）
         elif climb and "登山" in act.title and not placed_climb:
             out.append(e)
@@ -2827,6 +2838,10 @@ def pending_intake_action(shown, text, lang='ja', today=None):
         if parsed:
             return PlanAction(kind='set_condition',key='stay',value=text)
     if key == 'origin':
+        from app.usecases.planning.edit_parse import is_edit_request, mentioned_activities
+        if is_edit_request(text) and mentioned_activities(text, get_planning_data()):
+            # 「湿原も入れたい」を出発地そのものにしない。通常経路で答えと名指しを別々に読む。計画58
+            return None
         if (re.search(r'[?？]|どこ|いつ|何|どう|ですか|ますか|教えて|\b(?:what|where|when|how|can|is|are)\b',text,re.I)
                 or find_date_phrases(text,today or datetime.now(JST).date())):
             return None
@@ -2834,12 +2849,52 @@ def pending_intake_action(shown, text, lang='ja', today=None):
     return None
 
 
+def remember_intake_names(state, text, data):
+    """計画58：問いの答えとは別に、明示された体験を覚える（会話545）。"""
+    from app.usecases.planning.edit_parse import _ADD, mentioned_activities, is_edit_request
+    if not is_edit_request(text) or not re.search(_ADD + r"|\b(?:add|include|put|fit in)\b", text, re.I):
+        return
+    for aid in mentioned_activities(text, data):
+        if state.focus is None or state.focus == aid:
+            state.focus = aid
+        elif aid not in state.day.include and len(state.day.include) < 4:
+            # 初めて日付を決めると固定枠は消える。追加の名指しは include で引き継ぐ。
+            state.day.include[aid] = "any"
+        _push_history(state, "named", aid, "text", None)
+
+
+def _ack_intake_names(payload, before_names, data, lang):
+    """決定的な回答経路でも、名指しを覚えたことを一文で返す。計画58"""
+    names = [h.target for h in payload.plan_state.history if h.kind == "named" and h.seq > before_names]
+    ack = (" " if lang == "en" else "").join(tr("intake.named_add", lang, title=data.activities[aid].name(lang)) for aid in dict.fromkeys(names))
+    if ack:
+        if payload.question:
+            prefix = ack + (" " if lang == "en" else "")
+            payload.question.text = prefix + payload.question.text
+            payload.question.lead = prefix + payload.question.lead
+        elif payload.notes:
+            payload.notes[0] = ack + (" " if lang == "en" else "") + payload.notes[0]
+        else:
+            payload.notes.insert(0, ack)
+
+
 async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
+    data = get_planning_data(settings)
+    if shown and shown.status == "need_experience" and shown.question and shown.question.kind == "experience":
+        from app.usecases.pending_reply import more_experiences
+        from app.usecases.planning.experience import more_payload
+        from app.usecases.planning.edit_parse import mentioned_activities
+        if more_experiences(turn.user_text) and not mentioned_activities(turn.user_text, data):
+            payload = more_payload(shown, now, turn.weather, data, turn.lang)
+            turn.payloads.append(payload)
+            return payload
     if shown and intake_active(shown.plan_state) and shown.status.startswith('need_') and stop_questions_requested(turn.user_text):
         from app.usecases.planning import situational
         state = turn.current_state()
+        before_names = max((h.seq for h in state.history), default=0)
+        remember_intake_names(state, turn.user_text, data)
         situational.stop_asking(state)
         # 体験の札も任意。日付・時間・出発地・同行者と成立条件は残す。
         if 'experience' not in state.asked:
@@ -2855,6 +2910,7 @@ async def answer_pending_intake(turn, settings):
             payload = plan(state, now, turn.weather, action, data=get_planning_data(settings), lang=turn.lang)
         else:
             payload = await build_plan(state, action, now=now, settings=settings, lang=turn.lang)
+        _ack_intake_names(payload, before_names, data, turn.lang)
         payload = await finalize_turn_question(payload, turn, settings)
         turn.payloads.append(payload)
         return payload
@@ -2862,10 +2918,13 @@ async def answer_pending_intake(turn, settings):
     if action is None:
         return None
     state = turn.current_state()
+    before_names = max((h.seq for h in state.history), default=0)
+    remember_intake_names(state, turn.user_text, data)
     if turn.weather is not None:
         payload = plan(state,now,turn.weather,action,data=get_planning_data(settings),lang=turn.lang)
     else:
         payload = await build_plan(state,action,now=now,settings=settings,lang=turn.lang)
+    _ack_intake_names(payload, before_names, data, turn.lang)
     payload = await finalize_turn_question(payload, turn, settings)
     turn.payloads.append(payload)
     return payload
