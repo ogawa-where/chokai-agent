@@ -54,7 +54,7 @@ _RULES: dict[str, dict[str, str]] = {
     "voi.children": {"ja": "子どもも一緒", "en": "With children"},
     "voi.older": {"ja": "75歳以上の方も一緒", "en": "With someone 75+"},
     "voi.wheelchair": {"ja": "車いすの方も一緒", "en": "With a wheelchair user"},
-    "voi.answer_older": {"ja": "75歳以上の家族も一緒です", "en": "Someone aged 75 or over is coming"},
+    "voi.answer_older": {"ja": "75歳以上の方も一緒です", "en": "Someone aged 75 or over is coming"},
     "voi.answer_wheelchair": {"ja": "車いすを使う人も一緒です", "en": "Someone uses a wheelchair"},
     "auth.name_taken": {"ja": "その名前はもう使われています。ほかの名前にしてください",
                         "en": "That name is already in use. Please choose another."},
@@ -914,8 +914,8 @@ T.update({
 })
 
 T.update({'intake.skip': {'ja': '決めずに進める', 'en': 'Skip for now'},
- 'answer.skip': {'ja': 'おまかせします', 'en': 'Any is fine'},
- 'answer.omakase': {'ja': 'おまかせします', 'en': "I'll leave it to you"},
+ 'answer.skip': {'ja': '決めずに進めてください', 'en': 'Skip this for now.'},
+ 'answer.omakase': {'ja': 'おまかせで組んでください', 'en': "I'll leave it to you"},
  'answer.party_solo': {'ja': 'ひとりで行きます', 'en': 'Just me'},
  'answer.party_two': {'ja': '大人2人で行きます', 'en': 'Two adults'},
  'answer.party_group': {'ja': '大人3人以上で行きます', 'en': 'Three or more adults'},
@@ -1014,3 +1014,42 @@ T.update(_kv({
 
 # 計画41
 T.update(_kv({"dismiss.booking": ("予約なしを希望", "Prefer no booking")}))
+
+# 計画57：条件シートの表示語に合わせる。
+T.update({
+    'req.adults': {'ja': '大人だけ', 'en': 'Adults only'},
+    'req.preschool': {'ja': '未就学', 'en': 'Preschool'},
+    'req.elementary_low': {'ja': '小学1〜3年', 'en': 'Grades 1–3'},
+    'req.elementary_high': {'ja': '小学4〜6年', 'en': 'Grades 4–6'},
+    'req.junior_high_plus': {'ja': '中学生以上', 'en': 'Junior high or older'},
+    'req.available': {'ja': 'あり', 'en': 'Available'},
+    'req.no_car': {'ja': 'なし', 'en': 'No car'},
+    'req.easy': {'ja': 'らく', 'en': 'Easy'},
+    'req.normal': {'ja': 'ふつう', 'en': 'Normal'},
+    'req.hard': {'ja': 'しっかり', 'en': 'Active'},
+    'req.car': {'ja': '車', 'en': 'Car'},
+    'req.effort': {'ja': '体力', 'en': 'Activity level'},
+    'req.interest': {'ja': '関心', 'en': 'Interests'},
+    'req.label_date': {'ja': '日にち', 'en': 'Date'},
+    'req.start': {'ja': '出発', 'en': 'Departure'},
+    'req.end': {'ja': '終了', 'en': 'Finish'},
+    'req.sunset': {'ja': '日の入りまで', 'en': 'Until sunset'},
+    'req.size': {'ja': '人数', 'en': 'Party size'},
+    'req.youngest': {'ja': 'いちばん年下の人', 'en': 'Youngest person'},
+    'req.senior': {'ja': '75歳以上がいる', 'en': 'Age 75 or older'},
+    'req.wheelchair': {'ja': '車椅子', 'en': 'Wheelchair'},
+    'req.pets': {'ja': 'ペット', 'en': 'Pets'},
+    'req.origin': {'ja': '出発', 'en': 'From'},
+    'req.return_trip': {'ja': '出発地に戻る時間も入れる', 'en': 'Include the trip back'},
+    'req.tag.mountain': {'ja': '山歩き・登山', 'en': 'Hiking & climbing'},
+    'req.tag.wetland_forest': {'ja': '湿原・森・花', 'en': 'Wetlands, forests & flowers'},
+    'req.tag.water': {'ja': '滝・湧水・海', 'en': 'Waterfalls, springs & sea'},
+    'req.tag.faith_history': {'ja': '歴史・信仰・祭り', 'en': 'History, faith & festivals'},
+    'req.tag.food': {'ja': '食・酒・牧場', 'en': 'Food, sake & farms'},
+    'req.tag.onsen': {'ja': '温泉・ひと休み', 'en': 'Hot springs & rest'},
+    'req.tag.snow': {'ja': '雪あそび', 'en': 'Snow play'},
+    'req.tag.drive_cycle': {'ja': 'ドライブ・自転車', 'en': 'Driving & cycling'},
+    'req.kept': {'ja': '新しい条件でも、この日の候補では今の体験がいちばん合っていたので、プランはそのままにしました。', 'en': 'With the new conditions, the current experiences were still the best fit for that day, so I kept the plan.'},
+    'req.unavailable': {'ja': 'なし', 'en': 'Not available'},
+    'req.updated': {'ja': '条件を更新しました。', 'en': 'I updated the conditions.'},
+})

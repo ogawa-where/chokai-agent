@@ -618,6 +618,8 @@ class PlanActionResult:
     elapsed_ms: int | None = None
     reply_highlights: list[Highlight] = field(default_factory=list)
 
+    request_message: str | None = None
+
     def __iter__(self):
         yield self.payload
         yield self.snapshot
@@ -747,6 +749,12 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         premise = first_premise(payload, previous_payload.plan_state if previous_payload else PlanState(),
                                 get_planning_data(settings), lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="text" if text_shortcut else "tap" if answer else None)
+    from app.usecases.planning.condition_request import condition_request_text, condition_reply_text, SHEET_KEYS
+    request_message = None
+    if not answer and previous_payload is not None and action and (
+            action.kind == "set_conditions" or action.kind == "set_condition" and action.key in SHEET_KEYS):
+        items = action.items if action.kind == "set_conditions" else [action]
+        request_message = condition_request_text(items, previous_payload.plan_state, get_planning_data(settings), lang, payload.plan_state)
     note = plan_note_text(payload.change_note, lang)
     answer = answer.strip() if answer else None
     question_message = await persist_pending_question(repos, conv.id, previous_payload, lang) if answer and previous_payload else None
@@ -763,7 +771,10 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     elapsed_ms = max(0, int((monotonic() - started) * 1000))
     reply_message = None
     reply_highlight_meta = {"highlights": []}
-    if note is not None or answer:
+    if request_message:
+        await repos.add_message(conv.id, "user", request_message,
+                                {"kind": PLAN_NOTE_KIND, "answer": request_message, "request": True})
+    elif note is not None or answer:
         meta = {"kind": PLAN_NOTE_KIND}
         if answer:
             meta["answer"] = answer
@@ -775,7 +786,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         content = (t("note.answer_text", lang, answer=answer) if natural_answer else
                    note if note is not None else t("note.answered", lang, answer=answer))
         await repos.add_message(conv.id, "user", content, meta)
-    if (answer or premise) and (payload.status == "ok" or premise) and (previous_payload is None or previous_payload.status != "ok"):
+    if not request_message and (answer or premise) and (payload.status == "ok" or premise) and (previous_payload is None or previous_payload.status != "ok"):
         from app.usecases.plan_day import plan_answer_text
         reply_message = plan_answer_text(payload, lang=lang, first_ok=True)
         from app.usecases.planning.intake import values_ack
@@ -793,11 +804,17 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         if reply_message:
             reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
             await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), **reply_highlight_meta, 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
-    if payload.status != "ok" and answer:
+    if request_message and payload.status in ("ok", "no_plan"):
+        reply_message = (condition_reply_text(payload, previous_payload, lang, request_message) if payload.status == "ok"
+                         else payload.notes[0] if payload.notes else t("req.updated", lang))
+        reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
+        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta,
+            "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+    if payload.status != "ok" and (answer or request_message):
         await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
     await repos.touch_conversation(conv.id, now)
     return PlanActionResult(payload, snap, question_message, reply_message, trace, thought, elapsed_ms,
-                            reply_highlights=[Highlight(**h) for h in reply_highlight_meta["highlights"]])
+                            request_message=request_message, reply_highlights=[Highlight(**h) for h in reply_highlight_meta["highlights"]])
 
 
 async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction, now: datetime,

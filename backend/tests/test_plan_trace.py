@@ -76,7 +76,7 @@ def test_skipping_without_date_and_expired_plan_do_not_claim_availability():
 
 
 @pytest.mark.parametrize('kind', ['chip', 'pin', 'remove', 'set_condition', 'undo'])
-def test_existing_plan_actions_return_trace_without_assistant_message(monkeypatch, kind):
+def test_existing_plan_actions_return_trace_and_condition_reply(monkeypatch, kind):
     from app.crud.activity_store import get_planning_data
     data = get_planning_data()
 
@@ -103,9 +103,14 @@ def test_existing_plan_actions_return_trace_without_assistant_message(monkeypatc
         }[kind]
         result = await conversations.apply_plan_action(repos, user, conv.id, action, NOW)
         assert result.payload.status == 'ok'
-        assert result.reply_message is None
+        assistants = [m for m in await repos.list_messages(conv.id) if m.role == 'assistant']
+        if kind == 'set_condition':
+            assert result.request_message == '体力を「らく」にして組み直して'
+            assert result.reply_message and len(assistants) == 1
+            assert assistants[0].meta['trace'] == [r.model_dump() for r in result.trace]
+        else:
+            assert result.reply_message is None and not assistants
         assert result.trace and result.trace[-1].key == 'compose'
-        assert not [m for m in await repos.list_messages(conv.id) if m.role == 'assistant']
     asyncio.run(run())
 
 
