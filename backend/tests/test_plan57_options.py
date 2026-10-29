@@ -20,8 +20,8 @@ PAIRS = [
     ('question.car_yes','answer.car_yes','車あり','車で行きます','With a car',"We'll drive"),
     ('question.car_no','answer.car_no','車なし','車はありません','Without a car','No car'),
     ('effort.easy','answer.effort_easy','らく','ゆっくり歩ける程度がいいです','Easy','Easy walking, please'),
-    ('effort.normal','answer.effort_normal','ふつう','ふつうに歩けます','Moderate','Normal walking is fine'),
-    ('effort.hard','answer.effort_hard','しっかり','しっかり歩きたいです','Hard',"We'd like a good hike"),
+    ('effort.normal','answer.effort_normal','ふつう','ふつうに歩けます','Normal','Normal walking is fine'),
+    ('effort.hard','answer.effort_hard','しっかり','しっかり歩きたいです','Active',"We'd like a good hike"),
 ]
 
 
