@@ -803,10 +803,10 @@ _VALUE_BROAD_CUES = {
 _VALUE_STRONG_CUES = {
     "view": r"景色を(?:眺め|ながめ|楽し)|風景を(?:眺め|楽し)|眺[めむ]|ながめ|見渡|絶景|五感|自然を感じ|\b(?:scenery|views?|vistas?|soak in)\b(?!\s+hotel\b)",
     "learn": r"知りたい|学[ぶびべばん]|まな[ぶびべばん]|解説を聞|ガイドの話を聞|仕組み|成り立ちを知|由来を知|なるほど|\b(?:learn\w*|discover\w*|stories behind|understand\w*|how .{0,30}formed)\b",
-    "move": r"運動したい|思い切り|汗をか|達成感|(?:体|からだ)を動か|アクティブ|思いっきり|歩きごたえ|やり[き切]|\b(?:get active|active day|challenge\w*|work ?out|work up a sweat)\b",
+    "move": r"運動したい|思い切り|汗をか|達成感|(?:体|からだ)を動か|アクティブ|思いっきり|歩きごたえ|やり[き切]|\b(?:get active|active day|challenge\w*|work ?out|work up a sweat|get(?:ting)? moving|keep moving|stay active|move (?:around|my body))\b",
     "rest": r"まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静かに(?:過ご|自然を感じ)|リラックス|\b(?:peaceful day|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
     "local": r"地元の(?:暮らし|人|食|味|文化|生活|行事|お?祭)|地元ならでは|郷土|暮らしに[ふ触]れ|土地の|信仰に[ふ触]れ|人と[ふ触]れあ|\b(?:local (?:life|culture|way of life)|meet locals|way of life|people used to live)\b",
-    "unique": r"ここだけ|ここでしか|ここならでは|(?:ほか|他)では.{0,12}ない|この(?:時期|季節)(?:にしか|だけ)|珍しい体験|\b(?:unique to|one[- ]of[- ]a[- ]kind|only here|(?:can't|cannot|can not) do anywhere else|once[- ]in[- ]a[- ]lifetime)\b",
+    "unique": r"ここだけ|ここでしか|ここならでは|(?:ほか|他)では.{0,12}ない|この(?:時期|季節)(?:にしか|だけ)|珍しい体験|\b(?:unique to|one[- ]of[- ]a[- ]kind|only here|(?:can|could) only (?:do|see|find|experience|have) (?:\w+ ){0,2}here|(?:can't|cannot|can not) do anywhere else|once[- ]in[- ]a[- ]lifetime)\b",
 }
 _VALUE_STRAIN = re.compile(r"疲れ[るた]|きつ[いく]|しんど|\b(?:strenuous|tiring|exhausting)\b", re.I)
 _VALUE_NEG_AFTER = re.compile(
