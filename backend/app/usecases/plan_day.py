@@ -1696,14 +1696,21 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             # 表示中の行程への到着地変更は、直しと同じ短い返答にする。
             from app.usecases.planning.edits import push_edit, EditOutcome
             weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
+            # 計画59：到着地の専用経路でも表示中の体験だけを組み直す。
+            stable = shown.status == 'ok' and shown.date == applied.state.conditions.visit_date.value
+            if stable:
+                applied.state.day.keep_only = [s.activity_id for s in shown.slots if s.activity_id]
             payload = plan(applied.state, now, weather, data=data, lang=lang)
             arrival = payload.return_leg.time if payload.return_leg else None
             text = (f'Set the return destination to {destination.label}' if lang == 'en' else f'帰りは{destination.label}までにしました')
             text += (f' (arrival {arrival}).' if lang == 'en' else f'（帰着 {arrival}）。') if arrival else ('.' if lang == 'en' else '。')
             if payload.status != 'ok':
                 text += ' I could not fit an itinerary within these conditions.' if lang == 'en' else 'この条件に収まる行程は見つかりませんでした。'
+            if stable and payload.status == 'ok':
+                from app.usecases.planning.change_notes import logistics_note
+                keys = ['destination' if applied.state.destination else 'destination_same']
+                text = logistics_note(shown, payload, keys, data, lang)
             payload.change_note = text
-            payload.addon_offer = None
             push_edit(payload.plan_state, 'destination', 'applied', {}, text)
             turn.edit = EditOutcome('applied', payload, text, 'destination', [])
             turn.question = False
