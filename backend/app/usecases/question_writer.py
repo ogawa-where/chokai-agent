@@ -10,6 +10,7 @@ from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from app.schemas.plan import PlanPayload, QuestionCandidate
+from app.usecases.one_question import keep_first_question
 
 _JA = re.compile(r'[\u3040-\u30ff\u3400-\u9fff]')
 _FORBIDDEN = re.compile(r'推定|推測|おそらく|多分|たぶん|と思われ|probably|I guess|I assume|presumably', re.I)
@@ -93,7 +94,7 @@ def _names(data):
 def question_shape(text: str, lang: str) -> bool:
     # 小数点は文の区切りに数えない。
     endings = re.findall(r'[。？！?!]|(?<!\d)\.(?:\s|$)|(?<=\d)\.(?!\d)(?:\s|$)', text)
-    return bool(text.strip()) and len(text) <= (220 if lang == 'en' else 110) and len(endings) <= 2 and text.rstrip().endswith(('?', '？'))
+    return bool(text.strip()) and len(text) <= (220 if lang == 'en' else 110) and len(endings) <= 2 and keep_first_question(text, lang) == text and text.rstrip().endswith(('?', '？'))
 
 
 def verify(candidate: QuestionCandidate, text: str, lang: str, data, others: list[QuestionCandidate], known: dict | None = None) -> str | None:

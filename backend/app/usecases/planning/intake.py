@@ -257,3 +257,7 @@ def first_premise(payload, before, data, lang="ja"):
             st.asked.append("premise_shown")
         return line
     return ""
+
+
+def skip_requested(text):
+    return bool(re.fullmatch(r"(?:決めずに進め(?:る|てください)|skip(?: this)? for now)[。.!！]*", text.strip(), re.I))

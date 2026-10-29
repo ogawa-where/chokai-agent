@@ -840,7 +840,9 @@ def test_plan_set_conditions_saves_once(client, repos, scripted):
     notes = [m for m in asyncio_run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
     assert len(notes) == 1
     assert "人数を4人" in notes[0].content and "未就学" in notes[0].content
-    assert notes[0].content == f"（プランを更新しました：{payload['change_note']}）"
+    assert notes[0].content == response.json()["request_message"]
+    assert response.json()["reply_message"]
+    assert notes[0].meta["request"] is True
 
 
 @pytest.mark.parametrize("items,status", [
@@ -892,7 +894,9 @@ async def test_set_conditions_usecase_atomic_save(repos, monkeypatch):
     assert snap.action == action.storage_fields()
     notes = [m for m in await repos.list_messages(conv.id) if m.meta.get("kind") == "plan_note"]
     assert len(notes) == 1
-    assert notes[0].content == f"（プランを更新しました：{payload.change_note}）"
+    assert notes[0].content == "人数を4人、同行者を「未就学」にして組み直して"
+    assert notes[0].meta["answer"] == notes[0].content
+    assert notes[0].meta["request"] is True
     assert "人数を4人" in notes[0].content and "未就学" in notes[0].content
     snapshots = await repos.list_snapshots(conv.id)
     prefs = await repos.get_preferences(user.id)

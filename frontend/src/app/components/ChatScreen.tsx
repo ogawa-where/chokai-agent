@@ -216,6 +216,14 @@ export function ChatScreen({
   const [overlayOpen, setOverlayOpen] = useState(false);
   // 質問モードは次の1発話だけに適用する。
   const [askOnly, setAskOnly] = useState(false);
+  const [freeAnswer, setFreeAnswer] = useState(false);
+  const questionIdentity = JSON.stringify([conversationId, planner.plan?.status, planner.plan?.question]);
+  useEffect(() => setFreeAnswer(false), [questionIdentity]);
+  const handleFreeAnswer = () => {
+    setAskOnly(false);
+    setFreeAnswer(true);
+    inputRef.current?.focus({ preventScroll: true });
+  };
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [thinkingStatus, setThinkingStatus] = useState<BeechStatus>("thinking");
@@ -334,6 +342,13 @@ export function ChatScreen({
     el.style.height = `${el.scrollHeight}px`;
   }, [input]);
 
+  // キーボードで表示域が縮んでも、答えている問いを入力欄の上に残す。
+  useLayoutEffect(() => {
+    if (!freeAnswer) return;
+    const questions = scrollContainerRef.current?.querySelectorAll<HTMLElement>('[data-testid="chat-question"], [data-testid="inline-answer"], [data-testid="chat-message-assistant"]');
+    questions?.[questions.length - 1]?.scrollIntoView({ block: "start", behavior: "auto" });
+  }, [freeAnswer, viewportEpoch, composerInset]);
+
   // 最終ターンの下にスクロール余地を作ってから、送信した発話をヘッダー下へ
   // アンカーする（Claude / ChatGPT 型）。応答追加ではスペーサーだけ縮め、
   // スクロール位置は動かさない ＝ 発話は上端に留まり、応答が下へ伸びていく。
@@ -394,6 +409,7 @@ export function ChatScreen({
     turnRef.current = { text: raw, clientTurnId, user: userMessage, conversationId, messageId: null, serverDone: false };
     setMessages((m) => [...m, userMessage]);
     setInput("");
+    setFreeAnswer(false);
     setThinkingStatus("thinking");
     setPending(true);
     setStreamingText(null);
@@ -762,14 +778,20 @@ export function ChatScreen({
       const removeBubble = () => { if (bubble && mountedRef.current) setMessages(messages => messages.filter(m => m !== bubble)); };
       let storedReply = false;
       void planner.apply(action, answer, (payload) => {
-        if (!mountedRef.current || quiet) return;
+        if (!mountedRef.current || (quiet && !payload.request_message)) return;
         const text = payload.status === "ok" ? payload.reply_message
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
           : payload.notes[0];
-        const reply = payload.status === "no_plan" ? payload.notes[0] : payload.reply_message;
+        const reply = payload.status === "no_plan" && !payload.request_message ? payload.notes[0] : payload.reply_message;
         // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
-        if ((answer !== undefined || payload.trace?.length) && text) setRevealRequest({ text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace).length });
+        if ((answer !== undefined || payload.request_message || payload.trace?.length) && text) setRevealRequest({ text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace).length });
         if (!bubble) {
+          const requestMessage = payload.request_message;
+          if (requestMessage) {
+            storedReply = true;
+            revealPlanRef.current = true;
+            setMessages(messages => [...messages, { role: "user", text: requestMessage, hasPlan: true }]);
+          }
           if (reply) {
             storedReply = true;
             setMessages(messages => [...messages, { role: "assistant", text: reply, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace) }]);
@@ -948,7 +970,7 @@ export function ChatScreen({
             void submit(input);
           }}
           disabled={inputLocked}
-          placeholder={t(askOnly ? "chat.ask_placeholder" : "chat.placeholder")}
+          placeholder={t(freeAnswer ? "chat.free_answer_placeholder" : askOnly ? "chat.ask_placeholder" : "chat.placeholder")}
           aria-label={t("chat.placeholder")}
           data-testid="chat-input"
           className="composer-input disabled:opacity-60"
@@ -1150,10 +1172,10 @@ export function ChatScreen({
         )}
         {plan.status === "no_plan" && <NoPlanDetails plan={plan} />}
         {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{plan.question.text}</p>}
-        {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} />}
+        {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}
-        {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} />}
-        {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} />}
+        {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
+        {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
         {planner.error && !showPanel && !overlayOpen && (
           <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>

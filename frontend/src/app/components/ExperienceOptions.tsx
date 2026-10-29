@@ -3,14 +3,15 @@ import { useLang } from "../lib/i18n";
 import { activityImage, useImageManifest } from "../lib/images";
 import type { PlanAction, Question } from "../lib/plan";
 
-export function ExperienceOptions({ question, disabled, onAction }: {
+export function ExperienceOptions({ question, disabled, onAction, onFreeAnswer }: {
+  onFreeAnswer?: () => void;
   question: Question;
   disabled: boolean;
   onAction: (action: PlanAction, answer: string) => void;
 }) {
   const { t } = useLang();
   useImageManifest();
-  if (question.kind === "values" || (question.max_choices ?? 0) > 1) return <ValuesQuestion key={JSON.stringify(question)} question={question} disabled={disabled} onAction={onAction} />;
+  if (question.kind === "values" || (question.max_choices ?? 0) > 1) return <ValuesQuestion key={JSON.stringify(question)} question={question} disabled={disabled} onAction={onAction} onFreeAnswer={onFreeAnswer} />;
   const experience = question.kind === "experience";
   return <div className="forest-answer py-3" data-testid="experience-options">
     <div role="group" aria-label={question.text || t(experience ? "experience.options" : "interest.options")} className={experience ? "experience-list" : "flex flex-wrap gap-2"}>
@@ -32,7 +33,7 @@ export function ExperienceOptions({ question, disabled, onAction }: {
           </span> : option.label}
         </button>;
       })}
+      {question.kind !== "edit" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
     </div>
-    {question.free_text && <p className="mt-2 text-sm text-muted-foreground">{t("chat.free_answer")}</p>}
   </div>;
 }

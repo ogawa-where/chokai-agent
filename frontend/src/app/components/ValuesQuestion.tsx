@@ -2,7 +2,8 @@ import { useId, useState } from "react";
 import { useLang } from "../lib/i18n";
 import type { PlanAction, Question } from "../lib/plan";
 
-export function ValuesQuestion({ question, disabled, onAction }: {
+export function ValuesQuestion({ question, disabled, onAction, onFreeAnswer }: {
+  onFreeAnswer?: () => void;
   question: Question; disabled: boolean;
   onAction: (action: PlanAction, answer: string) => void;
 }) {
@@ -39,7 +40,7 @@ export function ValuesQuestion({ question, disabled, onAction }: {
       </button>
       {question.options.filter(option => !option.value_id && "value" in option.action && option.action.value === "omakase").map((option, index) => <button key={index} type="button" className="plan-chip is-ghost" disabled={disabled}
         onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>)}
+      {question.kind !== "edit" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
     </div>
-    {question.free_text && <p className="mt-2 text-sm text-muted-foreground">{t("chat.free_answer")}</p>}
   </div>;
 }

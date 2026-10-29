@@ -366,6 +366,7 @@ def llm_extra_body(settings: Settings) -> dict:
 
 
 from app.usecases.small_talk import small_talk_kind, small_talk_instruction, grounded_ack
+from app.usecases.one_question import keep_first_question
 from app.usecases.conversation_memory import (drop_consecutive_repeats, already_said, drop_repeated_confirmation, repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack, reply_key)
 from app.usecases.conversation_memory import (distinct_plan_reply, strip_history_markers,
     activity_hint_known, novel_caveats, dedupe_confirmation)
@@ -1870,6 +1871,7 @@ async def stream_chat_turn(
         from app.usecases.conversation_memory import drop_scope_intake
         cleaned = drop_scope_intake(cleaned, lang)
     cleaned = drop_repeated_confirmation(cleaned, [message_text(m) for m in previous_messages if message_role(m) == 'assistant'])
+    cleaned = keep_first_question(cleaned, lang) if not plan_mode else cleaned
     if not plan_mode:
         # 計画54：直前の返事と同じ文（モデルが真似た口癖・同じ添え書き）を落とす。全部落ちるなら元のまま
         cleaned = drop_consecutive_repeats(cleaned, turn.prev_assistant) or cleaned

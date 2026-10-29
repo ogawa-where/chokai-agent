@@ -293,6 +293,7 @@ export interface PlanPayload {
   /** Transient /plan response messages, merged by postPlan for usePlan callers. */
   trace?: PlanTraceRow[];
   question_message?: string | null;
+  request_message?: string | null;
   reply_message?: string | null;
   reply_highlights?: Highlight[];
   question?: Question | null;
@@ -376,6 +377,7 @@ export interface PlanResponse {
   elapsed_ms?: number | null;
   trace?: PlanTraceRow[];
   question_message?: string | null;
+  request_message?: string | null;
   reply_message?: string | null;
   reply_highlights?: Highlight[];
   plan: PlanPayload;
@@ -418,7 +420,7 @@ export async function postPlan(
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
   const result = payload as PlanResponse;
-  return { ...result.plan, thought: result.thought, elapsed_ms: result.elapsed_ms, trace: result.trace, question_message: result.question_message, reply_message: result.reply_message, reply_highlights: result.reply_highlights ?? [] };
+  return { ...result.plan, thought: result.thought, elapsed_ms: result.elapsed_ms, trace: result.trace, question_message: result.question_message, request_message: result.request_message, reply_message: result.reply_message, reply_highlights: result.reply_highlights ?? [] };
 }
 
 // --- 表示の補助 ---------------------------------------------------------------
