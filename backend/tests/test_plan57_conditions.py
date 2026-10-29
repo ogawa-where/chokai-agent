@@ -219,7 +219,8 @@ def test_origin_and_return(api):
         ('return_trip',False,'出発地に戻る時間を外して組み直して'),
     ]:
         n = len(asyncio.run(repos.list_snapshots(cid)))
-        result = client.post('/plan',json={'conversation_id':cid,'action':{'kind':'set_condition','key':key,'value':value}})
+        # 条件シートからは set_conditions で届く
+        result = client.post('/plan',json={'conversation_id':cid,'action':{'kind':'set_conditions','items':[{'key':key,'value':value}]}})
         assert result.status_code == 200
         body = result.json()
         assert body['request_message'] == expected and body['reply_message']
@@ -229,6 +230,17 @@ def test_origin_and_return(api):
             assert origin['return_trip'] is False
         assert len(asyncio.run(repos.list_snapshots(cid))) == n+1
         assert [m.role for m in asyncio.run(repos.list_messages(cid))[-2:]] == ['user','assistant']
+
+
+
+def test_single_origin_action_stays_quiet(api):
+    """地図・現在地からの単独の出発地の操作は、依頼の発話を足さない（フロントの quiet と同じ）。"""
+    client, repos, cid = api
+    initial(api)
+    before = len(asyncio.run(repos.list_messages(cid)))
+    result = client.post('/plan',json={'conversation_id':cid,'action':{'kind':'set_condition','key':'origin','value':'ORG-0002'}})
+    assert result.status_code == 200 and result.json()['request_message'] is None
+    assert not any(m.meta.get('request') for m in asyncio.run(repos.list_messages(cid))[before:])
 
 
 def test_effort_hard_then_easy(api):

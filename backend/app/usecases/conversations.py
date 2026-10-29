@@ -752,7 +752,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     from app.usecases.planning.condition_request import condition_request_text, condition_reply_text, SHEET_KEYS
     request_message = None
     if not answer and previous_payload is not None and action and (
-            action.kind == "set_conditions" or action.kind == "set_condition" and action.key in SHEET_KEYS):
+            action.kind == "set_conditions" or action.kind == "set_condition" and action.key in SHEET_KEYS - {"origin", "return_trip"}):
+        # 出発地の単独の操作（地図・現在地）は従来どおり黙って組み直す（フロントの quiet と同じ）
         items = action.items if action.kind == "set_conditions" else [action]
         request_message = condition_request_text(items, previous_payload.plan_state, get_planning_data(settings), lang, payload.plan_state)
     note = plan_note_text(payload.change_note, lang)
