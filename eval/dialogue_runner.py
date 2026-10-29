@@ -306,7 +306,8 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                     if (plan.get('question') or {}).get('text'):
                         record.setdefault('question_texts', []).append(plan['question']['text'])
                     if (record.get('status') != 200 or status not in ('need_experience', 'need_time', 'need_question')
-                            or turn.get('expect', {}).get('plan.status') == status or turn.get('keep_options')):
+                            or turn.get('expect', {}).get('plan.status') == status
+                            or (turn.get('keep_options') and status == 'need_experience')):
                         break
                     if status == 'need_time':
                         key, label = 'start_time', 'Skip for now'

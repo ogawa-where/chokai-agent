@@ -1,4 +1,5 @@
 """設計書 §5.1 の述語を I/O なしで検証する。"""
+import json
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -333,3 +334,68 @@ def test_answer_max_sentences(answer, count):
     assert check('answer.max_sentences', count, {'answer': answer})
     if count:
         assert not check('answer.max_sentences', count - 1, {'answer': answer})
+
+
+# 計画58：会話545（札をめくる・聞き取り中の名指し・見ごろ）
+def _cards(*ids):
+    return {'status': 'need_experience', 'plan_state': {},
+            'question': {'kind': 'experience', 'key': 'experience', 'text': '', 'options': [
+                *({'label': i, 'activity_id': i, 'action': {'kind': 'set_condition', 'key': 'focus', 'value': i}} for i in ids),
+                {'label': 'おまかせで組む', 'action': {'kind': 'chip', 'chip_id': 'omakase'}}]}}
+
+
+def test_plan58_options_disjoint_prev():
+    assert check('plan.options_disjoint_prev', True, {'prev_plan': _cards('A', 'B'), 'plan': _cards('C', 'D')})
+    assert not check('plan.options_disjoint_prev', True, {'prev_plan': _cards('A', 'B'), 'plan': _cards('B', 'C')})
+    # focus の value だけの札も体験として数える
+    only_value = _cards()
+    only_value['question']['options'].insert(0, {'label': 'A', 'action': {'kind': 'set_condition', 'key': 'focus', 'value': 'A'}})
+    assert not check('plan.options_disjoint_prev', True, {'prev_plan': _cards('A'), 'plan': only_value})
+    # 比べる札が無ければ通さない
+    assert not check('plan.options_disjoint_prev', True, {'prev_plan': None, 'plan': _cards('C')})
+    assert not check('plan.options_disjoint_prev', True, {'prev_plan': _cards('A'), 'plan': _cards()})
+
+
+def test_plan58_named_reflected():
+    spec = {'activity': 'ACT-0407', 'regex': '竜ヶ原湿原[^。]*(雨|季節|期間外|休み|組めません|外し|入れていません)'}
+    placed = {'plan': {'slots': [{'activity_id': 'ACT-0407'}]}, 'answer': ''}
+    assert check('named.reflected', spec, placed)
+    card = {'plan': {'slots': [{'activity_id': 'ACT-0101'}]}, 'answer': '明後日のプランです。',
+            'question_texts': ['「竜ヶ原湿原 木道周回（祓川）」は雨の予報のため、この日は組めません。近い体験から選んでください。']}
+    assert check('named.reflected', spec, card)
+    silent = {'plan': {'slots': [{'activity_id': 'ACT-0101'}]}, 'answer': '竜ヶ原湿原ですね。明後日のプランです。'}
+    assert not check('named.reflected', spec, silent)
+
+
+def _peak_record(peak_first, answer, reason='', question_texts=()):
+    return {'plan': {'plan_state': {'peak_first': peak_first},
+                     'slots': [{'activity_id': 'ACT-0407', 'reason': {'text': reason}}]},
+            'answer': answer, 'question_texts': list(question_texts)}
+
+
+def test_plan58_peak_explained():
+    ok = _peak_record(True, '紅葉の見ごろは「竜ヶ原湿原 木道周回（祓川）」で楽しめます。')
+    assert check('peak.explained', True, ok) and 'peak_skipped' not in ok
+    assert check('peak.explained', True, _peak_record(
+        True, '紅葉の見ごろの場所（竜ヶ原湿原 木道周回（祓川）など）は雨の予報のため入れられませんでした。'))
+    assert check('peak.explained', True, _peak_record(
+        True, 'Here is your plan. You can enjoy the autumn leaves at Ryugahara.', 'The autumn leaves are at their best'))
+    # 見ごろを優先したのに季節の語も見ごろも言わない
+    assert not check('peak.explained', True, _peak_record(True, '明後日のプランです。'))
+    assert not check('peak.explained', True, _peak_record(
+        True, '明後日のプランです。', question_texts=['見ごろの場所を優先しますか？']))
+    skipped = _peak_record(None, '明後日のプランです。')
+    assert check('peak.explained', True, skipped) and skipped['peak_skipped'] is True
+
+
+def test_plan58_intake_cases():
+    path = Path(__file__).resolve().parents[2] / 'eval/dialogue/cases.jsonl'
+    cases = {c['id']: c for c in map(json.loads, path.read_text().splitlines())}
+    for cid in ('L2-JA-INTAKE-058', 'L2-EN-INTAKE-058'):
+        case = cases[cid]
+        assert case['tags'] == ['plan58'] and case['llm_dependent'] is True
+        turns = case['turns']
+        assert turns[0]['values'] == ['move', 'unique'] and turns[0]['keep_options'] and turns[1]['keep_options']
+        assert turns[1]['expect']['plan.options_disjoint_prev'] is True
+        assert turns[3]['expect']['named.reflected']['activity'] == 'ACT-0407'
+        assert turns[3]['expect']['peak.explained'] is True

@@ -29,7 +29,7 @@ class ExperienceDecision:
 
 def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
            data: PlanningData, lang: str, *, area: str | None,
-           place_label: str | None) -> ExperienceDecision:
+           place_label: str | None, exclude: set[str] | None = None) -> ExperienceDecision:
     now = now.astimezone(JST)
     today = now.date()
     known = state.conditions.visit_date.value
@@ -46,6 +46,8 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     candidates = []
     blocked = Counter()
     for act in sorted(data.activities.values(), key=lambda a: a.id):
+        if exclude is not None and act.id in exclude:
+            continue
         act_area = data.site_of(act).area
         if area is not None and act_area != area:
             continue
@@ -66,15 +68,15 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     usable = Counter(tag for c in candidates for tag in {c[1].act.primary_tag, c[1].act.secondary_tag} if tag)
     season = [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1]
     result = ExperienceDecision('none', liked=liked, season_out=season)
-    if len(candidates) < 2:
+    if len(candidates) < (1 if exclude is not None else 2):
         return result
     matching = [c for c in candidates if {c[1].act.primary_tag, c[1].act.secondary_tag} & set(liked)]
-    if not (state.intake and "values" in state.asked) and liked and not season and (len(matching) == 1 or len({c[2] for c in matching}) == 1):
+    if exclude is None and not (state.intake and "values" in state.asked) and liked and not season and (len(matching) == 1 or len({c[2] for c in matching}) == 1):
         result.kind = 'clear'
         return result
     omakase = QuestionOption(answer=t('answer.omakase', lang), label=t('option.omakase', lang), action=PlanAction(kind='chip', chip_id='omakase'))
     place = place_label or t('experience.place', lang)
-    if not liked and area is None and not (state.intake and "values" in state.asked):
+    if exclude is None and not liked and area is None and not (state.intake and "values" in state.asked):
         tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:6]
         result.kind = 'ask'
         result.option_ids = tags
@@ -108,7 +110,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         pick([c for c in candidates if tag in (c[1].act.primary_tag, c[1].act.secondary_tag)])
     while len(picks) < min(3, len(candidates)):
         pick(candidates, fill=True)
-    if len(picks) < 2:
+    if len(picks) < (1 if exclude is not None else 2):
         result.kind = 'clear'
         return result
     tags = t('experience.and', lang).join(render.tag_label(data, tag, lang) for tag in (season or liked)[:2])
@@ -222,3 +224,28 @@ def unavailable(state, ctx, act, ev, lang="ja"):
     return PlanPayload(status="need_experience", date=ctx.day, plan_state=state,
         question=Question(kind="experience", key="experience", text=t("experience.unavailable", lang, title=act.name(lang),
                           reason=t("experience.reason."+reason, lang)), options=options))
+
+
+def more_payload(shown, now, weather, data, lang="ja"):
+    """計画58：既出の札を除いてめくる。尽きたら直前の札を残す。"""
+    from app.usecases.planning.preferences import _push_history
+    state = shown.plan_state.model_copy(deep=True)
+    seen = {aid for h in state.history if h.kind == "experience" and h.target == "options"
+            for aid in (h.change or "").split(",") if aid}
+    shown_ids = [o.activity_id for o in shown.question.options if o.activity_id]
+    if set(shown_ids) - seen:
+        # 代替の札や古い snapshot も、次にめくった後で戻ってこないよう記録する。計画58
+        _push_history(state, "experience", "options", None, ",".join(shown_ids))
+    seen.update(shown_ids)
+    remaining = [a for a in data.areas if a not in state.excluded_areas]
+    decision = decide(state, now, weather, data, lang, area=remaining[0] if len(remaining) == 1 else None,
+                      place_label=None, exclude=seen)
+    payload = shown.model_copy(deep=True)
+    payload.plan_state = state
+    if decision.kind == "options":
+        decision.question.text = t("experience.more", lang)
+        payload.question = decision.question
+        _push_history(state, "experience", "options", None, ",".join(decision.option_ids))
+    else:
+        payload.question.text = t("experience.exhausted", lang)
+    return payload

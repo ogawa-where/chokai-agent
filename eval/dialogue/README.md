@@ -153,11 +153,15 @@ plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, pl
 | `plan.has_tag_any` | 行程のどれかの体験の主・副タグが一覧のどれか（計画39） |
 | `answer.max_sentences` | 回答が指定文数以下（計画52）。。！？ / . ! ? を区切りとし、小数・時刻・a.m./p.m.等の略語を除外。末尾の句点省略も一文として数える |
 | `plan.activities_min` | 体験の行の数がその値以上（計画39） |
+| `plan.options_disjoint_prev` | 今の札の体験 id（`activity_id`、無ければ focus の `value`）の集合と直前の手の札の集合が交わらない。どちらかに体験が無ければ失敗（計画58：「他にないですか」の次の札） |
+| `named.reflected` | `{activity, regex}`：その体験が行程にあるか、その手の本文＋途中の問いの文（`question_texts`。組めない札の文も入る）に regex が当たる（計画58：聞き取り中の名指しを反映か理由） |
+| `peak.explained` | `plan_state.peak_first` が true なら、本文＋`question_texts`＋行程の理由に「見ごろ」（en best/peak/season）が当たり、かつ本文か行程の体験の理由の文に季節の語（紅葉・新緑・高山植物・サケ・雪／en autumn leaves 等）がある。true でなければ（見ごろの問いが出なかった）合格にして記録に `peak_skipped` を残す（計画58） |
 
 **体験を選ぶ段（計画30）**：会話の最初の広い相談には `need_experience`（体験・関心の札）が出る。手の期待が
 `plan.status: need_experience` でなく `keep_options` も無ければ、runner は「おまかせ」の札を押して（`POST /plan`、`answer` 付き）続け、
 その手の `plan.*` はそのあとのプランで照合する（利用者が「おまかせ」を選んだのと同じ）。`answer.*` は段の文のまま照合する。
 `say` の `{option.<i>}` は表示中の札の i 番目の文字に置き換える（文章で選ぶ台本）。段そのものは `L2-*-EXP-*` で見る。
+`keep_options` は体験の札（`need_experience`）でだけ止める。価値の問いなどほかの問いには答えて進む（計画58。札をめくる台本 `L2-*-INTAKE-058`）。
 
 **手の自動の答え（`answers`・`values`）**：手が `need_question` で止まり期待もその状態でなければ、runner は問いに答えて続ける。
 `answers` は問いの key ごとの答え（`{"party": 2}` は i 番目の札、文字列は札の文字）。無ければ party は大人2人（計画35 の人数を聞かない「誰と」では「大人だけ」）、has_car は「あり」、

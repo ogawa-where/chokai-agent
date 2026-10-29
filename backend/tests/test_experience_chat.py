@@ -48,3 +48,29 @@ async def test_chat_emits_experience_question_and_then_warm_reply(store):
     assert only(events,'plan')[0]['status'] == 'need_date'
     text=''.join(x['text'] for x in only(events,'token'))
     assert text.startswith('おまかせで組みますね。')
+
+
+@pytest.mark.asyncio
+async def test_more_experiences_never_calls_llm(store):
+    from app.schemas.plan import PlanPayload
+    from tests.test_experience_step import liked, decision, D
+    from app.usecases.planning.preferences import _push_history
+    st = liked('water')
+    st.intake = True
+    st.asked = ['values','experience']
+    d = decision(st)
+    _push_history(st,'experience','options',None,','.join(d.option_ids))
+    p = PlanPayload(status='need_experience',plan_state=st,question=d.question)
+    seen = set(d.option_ids)
+    for message in ('他にないですか？', 'ほかには？'):
+        llm = ScriptedChatModel(script=[])
+        turn = PlanTurn(now=NOW,weather=fair(DAY),offer_options=True)
+        events = await collect(messages=[{'role':'user','content':message}],llm=llm,store=store,
+                               plan_turn=turn,plan_payload=p,plan_state=p.plan_state)
+        assert only(events,'plan')[0]['status'] == 'need_experience'
+        assert ''.join(x['text'] for x in only(events,'token')).startswith('こんなのはどうですか？')
+        assert not llm.seen_tool_choice
+        p = turn.latest
+        ids = {o.activity_id for o in p.question.options if o.activity_id}
+        assert not seen & ids
+        seen |= ids
