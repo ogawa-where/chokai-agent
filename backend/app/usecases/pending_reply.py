@@ -189,8 +189,11 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
 _MORE_JA = re.compile(r'^(?:他|ほか|別|それ以外|もっと|違う|ちがう)')
 # 先頭の語のあとが、めくる依頼の語だけでできているときに限る（「もっとゆっくり」「他に行きたい場所」は答え）
 _MORE_JA_REST = re.compile(r'(?:に|の|は|が|を|で|も|か|って|ない|ありませ[んか]*|ある|あります|ありますか|ですか|でしょうか|候補|体験|場所|ところ|もの|見せ(?:て)?(?:ください)?|見たい|教え(?:て)?(?:ください)?|お願い(?:します)?|いい|ください|案|プラン)*')
-_MORE_EN = re.compile(r"\b(?:anything else|something else|what else|any others?|other (?:options|ideas|places|experiences|choices|suggestions)"
-                      r"|more (?:options|ideas|places|experiences|choices|suggestions)|show (?:me )?more(?! about)|different (?:options|ones|ideas))\b")
+_MORE_EN = re.compile(
+    r"(?:anything else|something else|what else|any others?|other (?:options|ideas|places|experiences|choices|suggestions)"
+    r"|more (?:options|ideas|places|experiences|choices|suggestions)|show (?:me )?more|different (?:options|ones|ideas)"
+    r"|are there any (?:other options|others)|do you have (?:anything else|other options)"
+    r"|can you show me (?:other options|more options)|what else do you have|any other ideas|show me more options)(?:,? please)?")
 _MORE_NOT = re.compile(r'日|時|人|歩|車|天気|雨|曜|\b(?:day|time|walk|car|people|weather|tomorrow)\b')
 
 
@@ -201,4 +204,5 @@ def more_experiences(text):
     if not word or len(word) > 40 or _MORE_NOT.search(word):
         return False
     head = _MORE_JA.search(word)
-    return bool((head and _MORE_JA_REST.fullmatch(word[head.end():])) or _MORE_EN.search(word))
+    return bool((head and _MORE_JA_REST.fullmatch(word[head.end():]))
+                or (not re.search(r"\b(?:not|don't|no)\b", word) and _MORE_EN.fullmatch(word)))

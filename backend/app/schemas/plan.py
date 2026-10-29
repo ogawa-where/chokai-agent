@@ -525,6 +525,7 @@ class PlanPayload(BaseModel):
     area: Area | None = None
     assumptions: list[Assumption] = Field(default_factory=list)
     slots: list[Slot] = Field(default_factory=list)
+    named_exclusion_mentions: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
     excluded: list[Excluded] = Field(default_factory=list, max_length=5)
     day_checks: list[Notice] = Field(default_factory=list)
     weather: WeatherSummary = Field(default_factory=WeatherSummary)

@@ -485,13 +485,13 @@ def test_period_survives_intake_omakase_tap():
     assert [c.date for c in p.date_chips] == [c.date for c in shown.date_chips]
 
 
-@pytest.mark.parametrize('text', ['他にないですか？', '他には？', '他にありませんか？', '他にはありますか？', 'ほかには？', '別の候補', '別の', 'それ以外', 'もっと候補を見たい', 'もっと見せて', '他の体験', 'ほかの候補を見たい', '違うの', 'anything else?', 'other options', 'something else', 'more options', 'show me more', 'show more', 'any others?', 'what else?', '別のはありますか', '違うのがいい', 'Are there any other options?', 'What else do you have?'])
+@pytest.mark.parametrize('text', ['他にないですか？', '他には？', '他にありませんか？', '他にはありますか？', 'ほかには？', '別の候補', '別の', 'それ以外', 'もっと候補を見たい', 'もっと見せて', '他の体験', 'ほかの候補を見たい', '違うの', 'anything else?', 'other options', 'something else', 'more options', 'show me more', 'show more', 'any others?', 'what else?', '別のはありますか', '違うのがいい', 'Are there any other options?', 'What else do you have?', 'Do you have anything else?', 'Can you show me other options?', 'Any other ideas?', 'Show me more options, please.'])
 def test_more_experience_request(text):
     from app.usecases.pending_reply import more_experiences
     assert more_experiences(text)
 
 
-@pytest.mark.parametrize('text', ['もっと歩きたい', '別の日', '他に行きたい場所は竜ヶ原', '他の候補なら元滝', 'show me more about Mototaki', 'another day', 'anything is fine', 'もっとゆっくり', '他に行きたい場所はない', 'I want to walk more'])
+@pytest.mark.parametrize('text', ['もっと歩きたい', '別の日', '他に行きたい場所は竜ヶ原', '他の候補なら元滝', 'show me more about Mototaki', 'another day', 'anything is fine', 'もっとゆっくり', '他に行きたい場所はない', 'I want to walk more', 'Anything else I should bring?', 'I do not want other options.', "I don’t want more options.", 'No other options.', 'Something else to eat', 'Anything else about Chokai', '他に持っていくものは？', '他の候補はいらない'])
 def test_not_more_experience_request(text):
     from app.usecases.pending_reply import more_experiences
     assert not more_experiences(text)
@@ -627,3 +627,74 @@ async def test_named_add_during_origin_question_is_not_an_origin():
     assert p.plan_state.focus == 'ACT-0407'
     assert p.plan_state.origin is None
     assert '竜ヶ原湿原 木道周回（祓川）も入れますね。' in plan_answer_text(p)
+
+
+@pytest.mark.parametrize('text', [
+    '竜ヶ原湿原は外して、元滝伏流水を入れて',
+    'Remove Ryugahara Marsh and include Mototaki Spring Water.',
+    '竜ヶ原湿原は入れないで、元滝伏流水を入れて',
+    'Do not include Ryugahara Marsh and include Mototaki Spring Water.',
+    'Without Ryugahara Marsh and include Mototaki Spring Water.',
+])
+def test_remember_only_positive_addition_clause(text):
+    from app.usecases.plan_day import remember_intake_names
+    st = PlanState(intake=True)
+    remember_intake_names(st, text, D)
+    assert st.focus == 'ACT-0106'
+    assert st.day.include == {}
+    assert [h.target for h in st.history if h.kind == 'named'] == ['ACT-0106']
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_remembered_exclusion_only_when_changed_or_named_again(lang):
+    from app.usecases.plan_day import remember_intake_names, named_excluded
+    from tests.planning_fakes import rain
+    st = state(DAY, start_time=540)
+    st.focus = 'ACT-0106'
+    mention = '獅子ヶ鼻湿原も入れたい' if lang == 'ja' else 'Include ' + D.activities['ACT-0203'].name('en')
+    remember_intake_names(st, mention, D)
+    first = plan(st, NOW, rain(DAY), data=D, lang=lang)
+    aid = 'ACT-0203'
+    assert aid in [e.activity_id for e in named_excluded(first, '', D)]
+    text = plan_answer_text(first, data=D, lang=lang)
+    from app.usecases.i18n import t
+    assert t('note.pin_dropped', lang, title=D.activities[aid].name(lang)) not in text
+    again = plan(first.plan_state, NOW, rain(DAY), data=D, lang=lang)
+    assert aid not in [e.activity_id for e in named_excluded(again, '', D)]
+    assert aid in [e.activity_id for e in named_excluded(again, mention, D)]
+    different_reason = plan(again.plan_state, NOW, fair(DAY), data=D, lang=lang)
+    assert aid in different_reason.named_exclusion_mentions
+    assert next(e.reason for e in different_reason.excluded if e.activity_id == aid) != next(e.reason for e in again.excluded if e.activity_id == aid)
+    assert plan_answer_text(different_reason, data=D, lang=lang, previous=again) == plan_answer_text(different_reason, data=D, lang=lang)
+    assert plan_answer_text(again, data=D, lang=lang, previous=first) == plan_answer_text(again, data=D, lang=lang)
+    changed = again.plan_state.model_copy(deep=True)
+    changed.focus = 'ACT-0106'
+    remember_intake_names(changed, mention, D)
+    changed.day.include.clear()
+    renewed = plan(changed, NOW, rain(DAY), data=D, lang=lang)
+    assert aid in renewed.named_exclusion_mentions
+    assert t('answer.excluded', lang, names=D.activities[aid].name(lang), text='')[:8] in plan_answer_text(renewed, data=D, lang=lang, previous=again)
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_chosen_exclusion_explained_again_after_being_in_plan(lang):
+    from tests.planning_fakes import rain
+    from app.usecases.plan_day import named_excluded
+    day = date(2026, 7, 15)
+    now = datetime(2026, 7, 1, 12, tzinfo=JST)
+    aid = 'ACT-0203'
+    st = state(day, start_time=540)
+    st.focus = aid
+    st.interests = {D.activities[aid].primary_tag: Interest(mean=2, n=1, status='confirmed')}
+    _push_history(st, 'choose', aid, None, None)
+    included = plan(st, now, fair(day), data=D, lang=lang)
+    assert aid in [s.activity_id for s in included.slots]
+    excluded = plan(included.plan_state, now, rain(day), data=D, lang=lang)
+    assert aid in [e.activity_id for e in named_excluded(excluded, '', D)]
+    assert plan_answer_text(excluded, data=D, lang=lang, previous=included) == plan_answer_text(excluded, data=D, lang=lang)
+    repeated = plan(excluded.plan_state, now, rain(day), data=D, lang=lang)
+    assert aid not in [e.activity_id for e in named_excluded(repeated, '', D)]
+    restored = plan(repeated.plan_state, now, fair(day), data=D, lang=lang)
+    assert aid in [s.activity_id for s in restored.slots]
+    excluded_again = plan(restored.plan_state, now, rain(day), data=D, lang=lang)
+    assert aid in [e.activity_id for e in named_excluded(excluded_again, '', D)]

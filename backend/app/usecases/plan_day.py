@@ -2394,7 +2394,7 @@ _PAREN_RE = re.compile(r"[（(][^）)]*[）)]")
 def named_excluded(p: PlanPayload, user_text: str, data) -> list:
     """発話が名指しした「入れなかった体験」（体験名・別称・場所名、または登山の希望と「登山」の体験）。"""
     t = _kana(_mention_fold(user_text or ""))
-    remembered = {h.target for h in p.plan_state.history if h.kind == "named" or h.kind == "choose" and h.target in data.activities}
+    remembered = set(p.named_exclusion_mentions)
     if not t.strip() and not remembered:
         return []
     placed = [data.activities[s.activity_id] for s in p.slots
@@ -2515,6 +2515,12 @@ def _edit_turn(p: PlanPayload) -> bool:
 def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True,
                      previous: PlanPayload | None = None) -> str:
     from app.usecases.planning.peak import append_answer
+    if previous is not None:
+        old = {e.activity_id: e.reason for e in previous.excluded}
+        previous_seq = max((h.seq for h in previous.plan_state.history), default=0)
+        fresh = {h.target for h in p.plan_state.history if h.kind in ("named", "choose") and h.seq > previous_seq}
+        p = p.model_copy(update={"named_exclusion_mentions": [aid for aid in p.named_exclusion_mentions
+                           if aid in fresh or next((e.reason for e in p.excluded if e.activity_id == aid), None) != old.get(aid)]})
     text = _base_plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
     return append_answer(text, p, previous, data if data is not None else get_planning_data(), lang)
 
@@ -2643,7 +2649,12 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
         # 計画52：昼の仮置き行で説明するので、同じ理由の注記は重ねない。
         notes = [note for note in notes if note.rstrip('。.') != tr('lunch.none_near', lang).rstrip('。.')]
     out += _slot_sentences(p, lang)
-    out += _excluded_sentences(named_excluded(p, user_text, data), lang)
+    excluded = named_excluded(p, user_text, data)
+    for e in excluded:
+        act = data.activities.get(e.activity_id)
+        generic = tr("note.pin_dropped", lang, title=act.name(lang) if act else e.activity_id)
+        notes = [note for note in notes if note != generic]
+    out += _excluded_sentences(excluded, lang)
     out += [_sentence(x, lang) for x in notes]
     if not n:
         out.append(tr("answer.empty_closing", lang))
@@ -2818,6 +2829,7 @@ def _named_effort(text):
 
 
 def pending_intake_action(shown, text, lang='ja', today=None):
+    text = re.sub(r"^[。.!！?？\s]+|[。.!！?？\s]+$", "", text)
     if not (shown and shown.status == 'need_question' and shown.question and len(text.strip()) <= 160):
         return None
     from app.usecases.pending_reply import pending_answer
@@ -2833,7 +2845,11 @@ def pending_intake_action(shown, text, lang='ja', today=None):
         index = 0 if word in _YES else 1 if word in _NO else None
         if index is None:
             # 計画58-D：否定の文も、曖昧な語の部分一致より発話の一致を先に読む。
-            matches = [i for i, o in enumerate(options) if o.answer and o.answer.casefold() == text.strip().casefold()]
+            def answer_text(value):
+                return re.sub(r"^[。.!！?？\s]+|[。.!！?？\s]+$", "", value.casefold())
+            matches = [i for i, o in enumerate(options) if o.answer and answer_text(o.answer) == answer_text(text)]
+            if not matches and key == "booking" and re.search(r"予約(?:なし|しない)|\b(?:without booking|no booking)\b", text, re.I):
+                matches = [1]
             if not matches:
                 matches = [i for i, o in enumerate(options) if o.label.casefold() in text.casefold()]
             if not matches:
@@ -2861,16 +2877,19 @@ def pending_intake_action(shown, text, lang='ja', today=None):
 
 def remember_intake_names(state, text, data):
     """計画58：問いの答えとは別に、明示された体験を覚える（会話545）。"""
-    from app.usecases.planning.edit_parse import _ADD, mentioned_activities, is_edit_request
-    if not is_edit_request(text) or not re.search(_ADD + r"|\b(?:add|include|put|fit in)\b", text, re.I):
-        return
-    for aid in mentioned_activities(text, data):
-        if state.focus is None or state.focus == aid:
-            state.focus = aid
-        elif aid not in state.day.include and len(state.day.include) < 4:
-            # 初めて日付を決めると固定枠は消える。追加の名指しは include で引き継ぐ。
-            state.day.include[aid] = "any"
-        _push_history(state, "named", aid, "text", None)
+    from app.usecases.planning.edit_parse import _ADD, mentioned_activities, edit_clauses
+    for clause in edit_clauses(text):
+        # 日本語の読点も操作の境界。外す依頼は引き続き扱わない。
+        for body in re.split(r"[、,]", clause):
+            if (not re.search(_ADD + r"|\b(?:add|include|put|fit in)\b", body, re.I)
+                    or re.search(r"外して|やめ|入れない|入れません|\b(?:not|without|don't|no|remove|drop|skip)\b", body, re.I)):
+                continue
+            for aid in mentioned_activities(body, data):
+                if state.focus is None or state.focus == aid:
+                    state.focus = aid
+                elif aid not in state.day.include and len(state.day.include) < 4:
+                    state.day.include[aid] = "any"
+                _push_history(state, "named", aid, "text", None)
 
 
 def _ack_intake_names(payload, before_names, data, lang):
