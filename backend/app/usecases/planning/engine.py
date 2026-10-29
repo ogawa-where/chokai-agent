@@ -412,6 +412,15 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         res.dropped_pins = list(dict.fromkeys([*res.dropped_pins, *dropped]))
     if res.dropped_pins:
         st.pinned = {s: a for s, a in st.pinned.items() if a not in res.dropped_pins}
+    # 計画58：代替の札を一度出した後も、元の名指しを外したことは返事に残す。
+    for h in st.history:
+        if h.kind == "experience" and h.target == "unavailable" and h.reason in data.activities:
+            act = data.activities[h.reason]
+            ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[act.id]
+            if not _usable(ev, ctx) or not ev.placements:
+                note_unavailable = t("note.focus_unavailable", lang, title=act.name(lang))
+                if note_unavailable not in focus_notes:
+                    focus_notes.append(note_unavailable)
     sig = weather_signature(weather, ctx.day)
     note = result.change_note
     wnote = weather_changed_note(state.weather_sig, sig, lang)

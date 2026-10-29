@@ -170,6 +170,10 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
     from app.usecases import plan_day as p
     if info_request(text):
         return False
+    if shown and shown.status.startswith('need_') and data:
+        from app.usecases.planning.edit_parse import is_edit_request, mentioned_activities
+        if is_edit_request(text) and mentioned_activities(text, data):
+            return True
     if pending_answer(shown, text, lang, today, data):
         return True
     t = _text(text)
@@ -177,3 +181,13 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
         return bool(_PLAN_REQUEST.search(t) or re.search(r"組んで|作って|にして|変えて|して(?:ください|ほしい|もらえ)|お願い|\b(?:can|could|would) (?:you|we) (?:plan|make|change|switch to)\b|^(?:please )?(?:plan|make|change|switch to)\b|\blet's\b", t)
                     and (_STRONG_PLAN.search(t) or condition_change(text, today) or p.find_date_phrases(t, today) or p.wants_plan_first(text)))
     return condition_change(text, today)
+
+
+def more_experiences(text):
+    """計画58：候補をめくる依頼だけ。条件・名指しの続きは拾わない。"""
+    word = _text(text).strip('。.!！?？ ')
+    return bool(re.fullmatch(
+        r'(?:他に(?:は)?(?:ない|ありません|あります|ある)?(?:ですか|か)?|ほかに(?:は)?(?:ない|あります|ある)?(?:ですか|か)?'
+        r'|(?:別の|ほかの)(?:候補|体験|場所|ところ|もの)?|それ以外|もっと(?:ほか|他|候補|見せて?|ある)'
+        r'|他の(?:候補|体験|場所)|違うの)(?:を)?(?:見たい|見せて(?:ください)?|お願いします)?'
+        r'|(?:anything else|other options|something else|more options|show (?:me )?more|any others|what else)(?: please)?', word))

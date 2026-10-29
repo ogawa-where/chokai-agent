@@ -103,6 +103,10 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     if not ack and not stay_answer and KEYS.intersection(before.asked):
         ack = t(f"intake.skip{index}", lang)
     ack = values_ack(before, st, data, lang) or ack
+    named = [h.target for h in st.history if h.kind == "named" and h.seq > max((x.seq for x in before.history), default=0)]
+    for aid in dict.fromkeys(named):
+        if aid in data.activities:
+            ack += (" " if lang == "en" and ack else "") + t("intake.named_add", lang, title=data.activities[aid].name(lang))
     touch = ""
     if date_changed and weather and weather.forecast_ok:
         from app.usecases.planning.engine import _assemble
