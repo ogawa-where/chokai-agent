@@ -9,7 +9,7 @@ from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import md_label
 from app.usecases.planning.gates import _bear_notices, booking_deadline
 from app.usecases.planning.preferences import _push_history
-from app.usecases.planning.scoring import SEASON_RANGES, _days_to_range
+from app.usecases.planning.scoring import SEASON_RANGES, _days_to_range, base_score, weighted
 
 PREF_BUDGET = 1
 MAX_ASSEMBLIES = 8
@@ -80,7 +80,17 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
             h.kind == "set_condition" and h.target == key for h in state.history)
         if f"q:{id}" in state.asked or key in state.asked or answered:
             return
-        options = [QuestionOption(label=label, answer=label, action=action) for label, action in choices]
+        # 計画58-D：札は短く、会話に出る答えは依頼・返答の文にする。
+        answers = {
+            "peak": (("見ごろを優先してください", "見ごろにはこだわりません"), ("Please prioritize seasonal spots.", "No need to prioritize them.")),
+            "rain": (("屋内中心でお願いします", "雨でも外を歩きたいです"), ("Please keep it mostly indoors.", "I'd like to walk outside even in rain.")),
+            "booking": (("予約して行きます", "予約なしで行ける体験にしてください"), ("I'll book it.", "Please choose an experience without booking.")),
+            "bear": (("入れてください", "ほかの体験にしてください"), ("Please include it.", "Please choose another experience.")),
+            "walk": (("らくな体験だけにしてください", "少し歩いてもかまいません"), ("Please include easy walks only.", "Some longer walking is fine.")),
+            "repeat": (("別の場所でお願いします", "同じ場所でもかまいません"), ("Please choose different places.", "Revisiting the same places is fine.")),
+        }
+        options = [QuestionOption(label=label, answer=answers[key][en][i] if key in answers else label,
+                                  action=action) for i, (label, action) in enumerate(choices)]
         if key in LEGACY:
             from app.usecases.planning.intake import fill_answers
             question = Question(key=key, text=text, options=options)
@@ -142,20 +152,33 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
             add("rain", "rain", .8, reason, "whether to keep it indoors" if en else "屋内中心にするか", text,
                 opts("weather_mode", [("Mostly indoors" if en else "屋内中心で", "rain"), ("Walk outside even in rain" if en else "雨でも外を歩きたい", "fair")]), [day, ("rain" if "rain_outdoor" in state.learned else "Rain") if en else "雨"])
     ev = Evaluator(ctx)
-    usable = [a for a in ctx.data.activities.values() if _usable(ev.all(_mode_for(ctx, ctx.data.site_of(a).area))[a.id], ctx)]
+    usable = [a for a in ctx.data.activities.values() if _usable(ev.all(_mode_for(ctx, ctx.data.site_of(a).area))[a.id], ctx)
+              and ev.all(_mode_for(ctx, ctx.data.site_of(a).area))[a.id].placements]
     peaks = Counter(tag for a in usable if in_peak(a, ctx) for tag in a.season_tags
                     if tag in PEAK_TAGS
                     and _days_to_range(ctx.day, *SEASON_RANGES[tag]) == 0)
     if state.peak_first is None and peaks and changes([changed("peak_first", True)], preference=True):
         tag = sorted(peaks, key=lambda x: (-peaks[x], x))[0]
         label = t("season." + tag, lang)
-        reason = f"Around {day} the {label} are at their best" if en else f"{day}ごろは{label}の見ごろです"
-        text = f"{reason}. Shall I put the best seasonal spots first?" if en else f"{reason}。見ごろの場所を優先しますか？"
+        # 計画58-C：雨でも使える代表を示す。writer にも名前を残す。
+        representatives, sites = [], set()
+        for a in sorted(usable, key=lambda a: (-weighted(base_score(a, ctx), 0), a.id)):
+            if not in_peak(a, ctx) or tag not in a.season_tags or a.first_site in sites:
+                continue
+            representatives.append(a.name(lang))
+            sites.add(a.first_site)
+            if len(representatives) == 2:
+                break
+        examples = (", ".join(representatives) if en else "、".join(representatives))
+        verb = "are" if tag in ("autumn_leaves", "alpine_flower") else "is"  # 計画58：「The salmon run are」を直す
+        reason = f"Around {day} the {label} {verb} at their best" if en else f"{day}ごろは{label}の見ごろです"
+        examples_text = f" (such as {examples})" if en else f"（{examples}など）"
+        text = f"{reason}{examples_text}. Shall I put the best seasonal spots first?" if en else f"{reason}{examples_text}。見ごろの場所を優先しますか？"
         if "peak_first" in state.learned:
             previous = ("you prioritized seasonal spots" if state.learned["peak_first"] else "seasonal spots were not a priority") if en else ("見ごろを優先されました" if state.learned["peak_first"] else "見ごろにこだわらないとのことでした")
-            text = f"Last time {previous}; {reason[0].lower()+reason[1:]}. Shall I use the same preference?" if en else f"前回は{previous}。{day}ごろは{label}の見ごろですが、今回も同じ方針で組みますか？"
+            text = f"Last time {previous}; {reason[0].lower()+reason[1:]}{examples_text}. Shall I use the same preference?" if en else f"前回は{previous}。{day}ごろは{label}の見ごろ{examples_text}ですが、今回も同じ方針で組みますか？"
         add("peak", "peak", .7, reason, "whether to prioritize seasonal spots" if en else "見ごろを優先するか", text,
-            opts("peak_first", [("Prioritize seasonal spots" if en else "見ごろを優先", True), ("No preference" if en else "こだわらない", False)]), [day, label])
+            opts("peak_first", [("Prioritize seasonal spots" if en else "見ごろを優先", True), ("No preference" if en else "こだわらない", False)]), [day, label, *representatives])
     weak = engine.has_weak_member(state) and state.conditions.effort.status == "inferred" and state.conditions.effort.value == "easy"
     if weak and changes([changed("effort", "normal")], preference=True):
         reason = ("Since you'll have young children with you" if ctx.youngest == "preschool" else "Since someone aged 75 or over is joining you") if en else ("小さなお子さんと一緒なので" if ctx.youngest == "preschool" else "75歳以上の方と一緒なので")

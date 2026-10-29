@@ -250,6 +250,34 @@ def check(name, expected, record, *, today=None, prev=None):
         return any(set(_list(expected)) & set(tags.get(s.get('activity_id'), [])) for s in slots if s.get('activity_id'))
     if name == 'plan.activities_min':
         return sum(bool(s.get('activity_id')) for s in slots) >= expected
+    # 計画58：会話545（体験の札をめくる・聞き取り中の名指し・見ごろ）
+    if name == 'plan.options_disjoint_prev':
+        def option_ids(plan):
+            ids = set()
+            for o in ((plan or {}).get('question') or {}).get('options', []):
+                action = o.get('action') or {}
+                aid = o.get('activity_id') or (action.get('value') if action.get('key') == 'focus' else None)
+                if aid:
+                    ids.add(aid)
+            return ids
+        old, new = option_ids(record.get('prev_plan')), option_ids(p)
+        # 前か今の札に体験が無ければ比べられない（素通りさせない）
+        return bool(old and new) and (not (old & new)) == expected
+    if name == 'named.reflected':
+        ids = {s.get('activity_id') for s in slots if s.get('activity_id')}
+        text = '\n'.join([answer, *record.get('question_texts', [])])
+        return (expected['activity'] in ids or re.search(expected['regex'], text) is not None)
+    if name == 'peak.explained':
+        if st.get('peak_first') is not True:
+            # その日に見ごろの問いが出なかった（優先していない）。合格にして記録に残す
+            record['peak_skipped'] = True
+            return expected is True
+        reasons = '\n'.join(((s.get('reason') or {}).get('text') or '') for s in slots if s.get('activity_id'))
+        said = '\n'.join([answer, *record.get('question_texts', [])])
+        peak = re.search(r'見ごろ|best|peak|season', said + '\n' + reasons, re.I) is not None
+        season = re.search(r'紅葉|新緑|高山植物|サケ|雪|autumn leaves|fresh green|alpine flower|salmon|snow',
+                           answer + '\n' + reasons, re.I) is not None
+        return (peak and season) == expected
     raise ValueError(f'unknown predicate {name}')
 
 

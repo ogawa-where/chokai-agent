@@ -166,9 +166,28 @@ def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None
 
 def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
+    """プランごとに名指しの除外説明を決め、次回との比較を履歴に残す（計画58）。"""
     # 計画59：確認待ちを含むすべての出口で、一時の保持指定を返却状態から外す。
     payload = _plan(state, now, weather, action, data, lang)
     payload.plan_state.day.keep_only = None
+    if payload.status not in ("ok", "no_plan"):
+        return payload
+    from app.usecases.planning.preferences import _push_history
+    st = payload.plan_state
+    names = {h.target: h.seq for h in st.history if h.kind in ("named", "choose")}
+    old = {h.target: h for h in st.history if h.kind == "named_exclusion"}
+    excluded = {e.activity_id: e for e in payload.excluded}
+    placed = {s.activity_id for s in payload.slots if s.activity_id}
+    for aid, seq in names.items():
+        e = excluded.get(aid)
+        if e is None and aid not in placed:
+            continue  # 除外欄は最大5件。欄に無いことを「入った」とは扱わない。
+        signature = json.dumps(e.reason.model_dump(), ensure_ascii=False, sort_keys=True) if e else "placed"
+        prior = old.get(aid)
+        if e and (prior is None or prior.reason != signature or prior.seq < seq):
+            payload.named_exclusion_mentions.append(aid)
+        if prior is None or prior.reason != signature or prior.seq < seq:
+            _push_history(st, "named_exclusion", aid, signature, None)
     return payload
 
 
@@ -440,6 +459,15 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         res.dropped_pins = list(dict.fromkeys([*res.dropped_pins, *dropped]))
     if res.dropped_pins:
         st.pinned = {s: a for s, a in st.pinned.items() if a not in res.dropped_pins}
+    # 計画58：代替の札を一度出した後も、元の名指しを外したことは返事に残す。
+    for h in st.history:
+        if h.kind == "experience" and h.target == "unavailable" and h.reason in data.activities:
+            act = data.activities[h.reason]
+            ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[act.id]
+            if not _usable(ev, ctx) or not ev.placements:
+                note_unavailable = t("note.focus_unavailable", lang, title=act.name(lang))
+                if note_unavailable not in focus_notes:
+                    focus_notes.append(note_unavailable)
     sig = weather_signature(weather, ctx.day)
     note = result.change_note
     wnote = weather_changed_note(state.weather_sig, sig, lang)

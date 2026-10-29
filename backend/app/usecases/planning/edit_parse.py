@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from functools import cache
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -69,24 +70,28 @@ def _matches(act, tags: list[str]) -> bool:
 
 
 def _mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
-    from app.usecases.plan_day import _mention_terms, _place_aliases
+    from app.usecases.plan_day import _mention_terms, _place_aliases, _mention_fold, _kana
+    @cache
+    def fold(value):
+        return _kana(_mention_fold(value))
     from app.usecases.caveats import EN_PLACE_ALIASES
-    t = _norm(text)
+    t = fold(text)
     hits = []
     excluded = {'鳥海山', '遊佐', '遊佐町', 'chokai', 'mount chokai', 'mt. chokai', 'yuza'}
-    excluded.update(_norm(en) for en, ja in EN_PLACE_ALIASES.items() if ja in excluded)
+    excluded.update(fold(en) for en, ja in EN_PLACE_ALIASES.items() if ja in excluded)
+    excluded = {fold(term) for term in excluded}
     for index, act in enumerate(data.activities.values()):
         titles, sites = _mention_terms(act, data)
         terms = titles | sites
         # データの正式名には施設の接頭辞があるため、別名辞書の短い見出しも照合する。
         for name, aliases in _place_aliases().items():
-            if any(_norm(name) in _norm(term) for term in terms):
+            if any(fold(name) in fold(term) for term in terms):
                 terms.update([name, *aliases])
         for en, ja in EN_PLACE_ALIASES.items():
-            if any(_norm(ja) == _norm(term) for term in terms):
+            if any(fold(ja) == fold(term) for term in terms):
                 terms.add(en)
         for term in terms:
-            term = _norm(term).strip()
+            term = fold(term).strip()
             if len(term) < 2 or term in excluded:
                 continue
             pattern = re.escape(term)
@@ -98,11 +103,12 @@ def _mentions(text: str, data, ctx: EditContext | None = None) -> list[str]:
     # 同じ場所の候補は、表示中・種類・データ順で1つにする。
     out = []
     covered = []
+    # 関心は元の文から読む（「さいくりんぐ」ではタグの語に当たらない）。計画58
+    tags = _tags(text) if hits else []
     for pos, length, _, aid in sorted(hits):
         if any(lo <= pos < hi for lo, hi in covered):
             continue
         candidates = [h for h in hits if h[0] == pos and h[1] == length]
-        tags = _tags(t[:pos] + ' ' + t[pos - length:])
         candidates.sort(key=lambda h: (
             not (ctx and h[3] in ctx.shown_ids),
             not _matches(data.activities[h[3]], tags), h[2]))
@@ -132,7 +138,7 @@ def resolve_reference(text: str, ctx: EditContext, data,
     return None
 
 
-_ADD = r'入れ(?:て|たい|られ|ません)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
+_ADD = r'入れ(?:て|たい|られ|ません|ましょう)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
 # 計画52：「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）。
 _MOVE = r'移して|(?:夜|夕方|午後|午前|朝)にして|最後に(?:して|回して)|後回しに|(?:夜|夕方|午後|午前|朝)に(?:入れる|回して|回す|行ける|寄れる)'
 _OTHER = r'外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい'

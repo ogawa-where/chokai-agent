@@ -40,7 +40,7 @@ from app.schemas.plan import (
     WeatherSummary,
 )
 from app.usecases.i18n import arg_text, msg_text, t, weather_text
-from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref
+from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref, in_peak
 from app.usecases.planning.context import (
     DAY_END_MAX,
     DAY_START,
@@ -197,6 +197,13 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
             fits.append({"key": fit_key or code, "label": label})
         return t(key, lang, **args)
 
+    def peak_clause():
+        tag = season_fit(a, ctx.day)[1]
+        season = t("season." + tag, lang)
+        plural = tag in ("autumn_leaves", "alpine_flower")
+        return add("season", "reason.peak" if plural else "reason.peak_single",
+                   t("fit.peak", lang, season=season), season=season)
+
     if it.pinned:
         text = add("pinned", "reason.pinned", t("fit.pinned", lang))
         clauses = [text]
@@ -205,6 +212,8 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
         if pinned_value:
             clauses.append(add("value", "reason.value", ctx.data.value_labels[pinned_value][f"short_{lang}"],
                                fit_key=f"value:{pinned_value}", wish=t(f"value.wish.{pinned_value}", lang)))
+        if ctx.peak_first is True and in_peak(a, ctx):
+            clauses.insert(1, peak_clause())
         return Reason(code="pinned", text=(". " if lang == "en" else "。").join(clauses), codes=codes,
                       clauses=clauses, fits=fits)
     liked = _liked(ctx)
@@ -227,8 +236,9 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
         else:
             clauses.append(add(code, f"reason.{code}", label, fit_key=tag_hit, tag=label))
     elif not value_hit and season_tag:
-        clauses.append(add("season", "reason.season", t(f"season.{season_tag}", lang),
-                           season=t(f"season.{season_tag}", lang)))
+        season = t(f"season.{season_tag}", lang)
+        peak = ctx.peak_first is True and in_peak(a, ctx)
+        clauses.append(peak_clause() if peak else add("season", "reason.season", season, season=season))
     elif not value_hit and liked and allow_variety:
         clauses.append(add("variety", "reason.variety", tag=tag_label(ctx.data, liked[0], lang)))
     main_code = codes[0] if codes else None
@@ -246,6 +256,10 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
             used.add(code)
         sub.append(add(code, key, label, **args))
 
+    # 計画58-C：会話545。価値の主句でも見ごろを副句の先頭に残す。
+    if ctx.peak_first is True and in_peak(a, ctx) and "season" not in codes:
+        sub.insert(0, peak_clause())
+        sub = sub[:2]
     if mode == "rain":
         if a.indoor_outdoor == "indoor" or a.weather <= 1:
             secondary("rain", "reason.rain", t("fit.rain", lang))
@@ -913,6 +927,9 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     out = [Decision(key="weather", text=weather_line),
            Decision(key="safety", text=tr("safety", parts=t("sep.list", lang).join(safety))),
            Decision(key="conditions", text=conditions), Decision(key="area", text=area_line)]
+    if ctx.peak_first is True:
+        from app.usecases.planning.peak import result_text
+        out.append(Decision(key="peak", text=result_text(res, ctx, slots, lang)))
     if excluded:
         reasons = list(dict.fromkeys(e.reason.text for e in excluded))[:2]
         if lang == "en":

@@ -1063,6 +1063,12 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
 
 
 def _chat_plan_text(payload, turn, settings):
+    from app.usecases.planning.peak import append_answer
+    text = _base_chat_plan_text(payload, turn, settings)
+    return append_answer(text, payload, turn.plan_payload, get_planning_data(settings), turn.lang)
+
+
+def _base_chat_plan_text(payload, turn, settings):
     from app.usecases.planning.edit_ops import ops_from_text, unchanged_time_reply
     time_ack = unchanged_time_reply(turn.plan_payload, payload, ops_from_text(turn.user_text, turn), turn.lang)
     if time_ack:
@@ -1123,7 +1129,7 @@ def _raw_chat_plan_text(payload, turn, settings):
             text = unchanged_preference_text(before, data, turn.lang) if same else describe_change(before, payload, data, turn.lang)
         return distinct_edit_reply(compact_edit_reply(text, turn.lang), turn.prev_assistant, turn.lang)
     text = plan_answer_text(payload, turn.user_text, data, turn.lang,
-                            first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok")
+                            first_ok=turn.plan_payload is None or turn.plan_payload.status != "ok", previous=turn.plan_payload)
     if turn.edit is not None and turn.edit.payload is payload:
         return distinct_edit_reply(text, turn.prev_assistant, turn.lang)  # 直しのターンは直しの文だけ（価値の受け答え・前提の1行を重ねない）
     if payload.status == "ok" and payload.plan_state.intake:

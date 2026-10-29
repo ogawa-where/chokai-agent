@@ -59,7 +59,9 @@ def _script_answers():
         prev = None
         for turn in case['turns']:
             status = (turn.get('expect') or {}).get('plan.status')
-            if isinstance(prev, str) and prev.startswith('need') and turn.get('say') and 'PEND' not in case['id']:
+            # 計画58：札をめくる依頼（plan_day を呼ばないと期待する手）は答えではない
+            skips_plan = 'plan_day' in ((turn.get('expect') or {}).get('tools_none') or [])
+            if isinstance(prev, str) and prev.startswith('need') and turn.get('say') and 'PEND' not in case['id'] and not skips_plan:
                 key = {'need_date': 'visit_date', 'need_time': 'start_time', 'need_experience': 'experience'}.get(prev, 'values')
                 out.append((case['id'], key, turn['say']))
             prev = status

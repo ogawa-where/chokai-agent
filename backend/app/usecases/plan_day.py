@@ -541,12 +541,16 @@ _AREA_NEGATION = ("以外", "は除", "を除", "じゃな", "ではな", "は�
 _AREA_LIST = ("か", "と", "や", "または", "あるいは")
 
 
-def _fold(s: str) -> str:
-    """照合用の正規化：NFKC、空白・中黒を外す、ヶ・ケ・ヵ を「が」、カタカナをひらがなに（ノ→の）。"""
-    s = unicodedata.normalize("NFKC", s or "")
-    s = re.sub(r"[\s・]+", "", s)
+def _mention_fold(s: str) -> str:
+    """計画58：名指しの表記ゆれ。英語の単語境界と語の長さの下限は保つ。"""
+    s = unicodedata.normalize("NFKC", s or "").casefold().translate(str.maketrans("龍瀧澤嶋濱邊邉齋齊", "竜滝沢島浜辺辺斎斎"))
     s = re.sub(r"[ヶケヵ]", "が", s)
     return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
+
+
+def _fold(s: str) -> str:
+    """照合用の正規化：NFKC、空白・中黒を外す、ヶ・ケ・ヵ を「が」、カタカナをひらがなに（ノ→の）。"""
+    return re.sub(r"[\s・]+", "", _mention_fold(s))
 
 
 @dataclass(frozen=True)
@@ -799,10 +803,10 @@ _VALUE_BROAD_CUES = {
 _VALUE_STRONG_CUES = {
     "view": r"景色を(?:眺め|ながめ|楽し)|風景を(?:眺め|楽し)|眺[めむ]|ながめ|見渡|絶景|五感|自然を感じ|\b(?:scenery|views?|vistas?|soak in)\b(?!\s+hotel\b)",
     "learn": r"知りたい|学[ぶびべばん]|まな[ぶびべばん]|解説を聞|ガイドの話を聞|仕組み|成り立ちを知|由来を知|なるほど|\b(?:learn\w*|discover\w*|stories behind|understand\w*|how .{0,30}formed)\b",
-    "move": r"運動したい|思い切り|汗をか|達成感|(?:体|からだ)を動か|アクティブ|思いっきり|歩きごたえ|やり[き切]|\b(?:get active|active day|challenge\w*|work ?out|work up a sweat)\b",
+    "move": r"運動したい|思い切り|汗をか|達成感|(?:体|からだ)を動か|アクティブ|思いっきり|歩きごたえ|やり[き切]|\b(?:get active|active day|challenge\w*|work ?out|work up a sweat|get(?:ting)? moving|keep moving|stay active|move (?:around|my body))\b",
     "rest": r"まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静かに(?:過ご|自然を感じ)|リラックス|\b(?:peaceful day|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
     "local": r"地元の(?:暮らし|人|食|味|文化|生活|行事|お?祭)|地元ならでは|郷土|暮らしに[ふ触]れ|土地の|信仰に[ふ触]れ|人と[ふ触]れあ|\b(?:local (?:life|culture|way of life)|meet locals|way of life|people used to live)\b",
-    "unique": r"ここだけ|ここでしか|ここならでは|(?:ほか|他)では.{0,12}ない|この(?:時期|季節)(?:にしか|だけ)|珍しい体験|\b(?:unique to|one[- ]of[- ]a[- ]kind|only here|(?:can't|cannot|can not) do anywhere else|once[- ]in[- ]a[- ]lifetime)\b",
+    "unique": r"ここだけ|ここでしか|ここならでは|(?:ほか|他)では.{0,12}ない|この(?:時期|季節)(?:にしか|だけ)|珍しい体験|\b(?:unique to|one[- ]of[- ]a[- ]kind|only here|(?:can|could) only (?:do|see|find|experience|have) (?:\w+ ){0,2}here|(?:can't|cannot|can not) do anywhere else|once[- ]in[- ]a[- ]lifetime)\b",
 }
 _VALUE_STRAIN = re.compile(r"疲れ[るた]|きつ[いく]|しんど|\b(?:strenuous|tiring|exhausting)\b", re.I)
 _VALUE_NEG_AFTER = re.compile(
@@ -1741,6 +1745,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
     if applied.dropped:
         logger.debug("plan_day: 照合で捨てた項目 %s", applied.dropped)
 
+    if shown and shown.status.startswith("need_") and shown.status != "need_experience":
+        remember_intake_names(applied.state, turn.user_text, data)
     normalized = unicodedata.normalize("NFKC", turn.user_text).casefold()
     masked = mask_place_names(normalized)
     # 発話に関心の語がある関心だけを「この発話で言った体験」と数える（LLM が「おすすめ」から滝を推した回を除く。計画30 の実機）
@@ -1752,11 +1758,15 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         titles, sites = _mention_terms(act, data)
         # 体験名の切れ端（「から鳥海山」）や地名だけの語は体験の名指しに数えない
         terms = [term for term in titles | sites if len(mask_place_names(term.casefold()).strip(" ・から")) >= 2]
-        return any(term.casefold() in normalized for term in terms)
+        return any(_kana(_mention_fold(term)) in _kana(_mention_fold(normalized)) for term in terms)
 
     if shown is not None and shown.status == "need_experience":
         choice = next((data.activities[o.activity_id] for o in shown.question.options
                        if o.activity_id in data.activities and mentioned(data.activities[o.activity_id])), None) if shown.question else None
+        if choice is None:
+            from app.usecases.planning.edit_parse import mentioned_activities
+            names = mentioned_activities(turn.user_text, data)
+            choice = data.activities[names[0]] if len(names) == 1 else None
         if choice is not None:
             applied.state.focus = choice.id
             observe(applied.state, choice.primary_tag, 2.0, W_CHIP)
@@ -2400,8 +2410,9 @@ _PAREN_RE = re.compile(r"[（(][^）)]*[）)]")
 
 def named_excluded(p: PlanPayload, user_text: str, data) -> list:
     """発話が名指しした「入れなかった体験」（体験名・別称・場所名、または登山の希望と「登山」の体験）。"""
-    t = unicodedata.normalize("NFKC", user_text or "")
-    if not t.strip():
+    t = _kana(_mention_fold(user_text or ""))
+    remembered = set(p.named_exclusion_mentions)
+    if not t.strip() and not remembered:
         return []
     placed = [data.activities[s.activity_id] for s in p.slots
               if s.activity_id and s.activity_id in data.activities]
@@ -2414,9 +2425,9 @@ def named_excluded(p: PlanPayload, user_text: str, data) -> list:
         if act is None:
             continue
         title_terms, site_terms = _mention_terms(act, data)
-        if any(term in t for term in title_terms):
+        if act.id in remembered or any(_kana(_mention_fold(term)) in t for term in title_terms):
             out.append(e)
-        elif act.site_ids and act.first_site not in placed_sites and any(term in t for term in site_terms):
+        elif act.site_ids and act.first_site not in placed_sites and any(_kana(_mention_fold(term)) in t for term in site_terms):
             out.append(e)  # 場所を名指し（同じ場所の体験がプランに入っていれば言わない）
         elif climb and "登山" in act.title and not placed_climb:
             out.append(e)
@@ -2518,7 +2529,20 @@ def _edit_turn(p: PlanPayload) -> bool:
     return is_edit_turn(p)
 
 
-def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
+def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True,
+                     previous: PlanPayload | None = None) -> str:
+    from app.usecases.planning.peak import append_answer
+    if previous is not None:
+        old = {e.activity_id: e.reason for e in previous.excluded}
+        previous_seq = max((h.seq for h in previous.plan_state.history), default=0)
+        fresh = {h.target for h in p.plan_state.history if h.kind in ("named", "choose") and h.seq > previous_seq}
+        p = p.model_copy(update={"named_exclusion_mentions": [aid for aid in p.named_exclusion_mentions
+                           if aid in fresh or next((e.reason for e in p.excluded if e.activity_id == aid), None) != old.get(aid)]})
+    text = _base_plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
+    return append_answer(text, p, previous, data if data is not None else get_planning_data(), lang)
+
+
+def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """既存の本文に未解決の案内を一行足す（設計書 2026-10-18 §4.6）。"""
     from app.usecases.answer_display import clean_english_answer
 
@@ -2642,7 +2666,12 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
         # 計画52：昼の仮置き行で説明するので、同じ理由の注記は重ねない。
         notes = [note for note in notes if note.rstrip('。.') != tr('lunch.none_near', lang).rstrip('。.')]
     out += _slot_sentences(p, lang)
-    out += _excluded_sentences(named_excluded(p, user_text, data), lang)
+    excluded = named_excluded(p, user_text, data)
+    for e in excluded:
+        act = data.activities.get(e.activity_id)
+        generic = tr("note.pin_dropped", lang, title=act.name(lang) if act else e.activity_id)
+        notes = [note for note in notes if note != generic]
+    out += _excluded_sentences(excluded, lang)
     out += [_sentence(x, lang) for x in notes]
     if not n:
         out.append(tr("answer.empty_closing", lang))
@@ -2793,7 +2822,7 @@ async def finalize_turn_question(payload, turn, settings):
 
 _SITUATIONAL_WORDS = {
     'rain': (('屋内', 'indoors', 'indoor'), ('外', 'outside', 'outdoor')),
-    'peak': (('優先', 'prioritize'), ('こだわらない', 'not important')),
+    'peak': (('優先', 'prioritize'), ('こだわらない', 'こだわりません', 'not important', 'no need')),
     'booking': (('予約', 'keep', 'book'), ('替え', 'replace')),
     'bear': (('続け', 'keep'), ('避け', 'avoid')),
     'walk': (('少なめ', '短く', 'less', 'short'), ('そのまま', 'usual')),
@@ -2817,6 +2846,7 @@ def _named_effort(text):
 
 
 def pending_intake_action(shown, text, lang='ja', today=None):
+    text = re.sub(r"^[。.!！?？\s]+|[。.!！?？\s]+$", "", text)
     if not (shown and shown.status == 'need_question' and shown.question and len(text.strip()) <= 160):
         return None
     from app.usecases.pending_reply import pending_answer
@@ -2831,7 +2861,14 @@ def pending_intake_action(shown, text, lang='ja', today=None):
         word = _short_reply(text)
         index = 0 if word in _YES else 1 if word in _NO else None
         if index is None:
-            matches = [i for i, o in enumerate(options) if o.label.casefold() in text.casefold()]
+            # 計画58-D：否定の文も、曖昧な語の部分一致より発話の一致を先に読む。
+            def answer_text(value):
+                return re.sub(r"^[。.!！?？\s]+|[。.!！?？\s]+$", "", value.casefold())
+            matches = [i for i, o in enumerate(options) if o.answer and answer_text(o.answer) == answer_text(text)]
+            if not matches and key == "booking" and re.search(r"予約(?:なし|しない)|\b(?:without booking|no booking)\b", text, re.I):
+                matches = [1]
+            if not matches:
+                matches = [i for i, o in enumerate(options) if o.label.casefold() in text.casefold()]
             if not matches:
                 matches = [i for i, words in enumerate(_SITUATIONAL_WORDS[key]) if any(w in text.casefold() for w in words)]
             if len(matches) == 1:
@@ -2844,6 +2881,10 @@ def pending_intake_action(shown, text, lang='ja', today=None):
         if parsed:
             return PlanAction(kind='set_condition',key='stay',value=text)
     if key == 'origin':
+        from app.usecases.planning.edit_parse import is_edit_request, mentioned_activities
+        if is_edit_request(text) and mentioned_activities(text, get_planning_data()):
+            # 「湿原も入れたい」を出発地そのものにしない。通常経路で答えと名指しを別々に読む。計画58
+            return None
         if (re.search(r'[?？]|どこ|いつ|何|どう|ですか|ますか|教えて|\b(?:what|where|when|how|can|is|are)\b',text,re.I)
                 or find_date_phrases(text,today or datetime.now(JST).date())):
             return None
@@ -2851,12 +2892,55 @@ def pending_intake_action(shown, text, lang='ja', today=None):
     return None
 
 
+def remember_intake_names(state, text, data):
+    """計画58：問いの答えとは別に、明示された体験を覚える（会話545）。"""
+    from app.usecases.planning.edit_parse import _ADD, mentioned_activities, edit_clauses
+    for clause in edit_clauses(text):
+        # 日本語の読点も操作の境界。外す依頼は引き続き扱わない。
+        for body in re.split(r"[、,]", clause):
+            if (not re.search(_ADD + r"|\b(?:add|include|put|fit in)\b", body, re.I)
+                    or re.search(r"外して|やめ|入れない|入れません|\b(?:not|without|don't|no|remove|drop|skip)\b", body, re.I)):
+                continue
+            for aid in mentioned_activities(body, data):
+                if state.focus is None or state.focus == aid:
+                    state.focus = aid
+                elif aid not in state.day.include and len(state.day.include) < 4:
+                    state.day.include[aid] = "any"
+                _push_history(state, "named", aid, "text", None)
+
+
+def _ack_intake_names(payload, before_names, data, lang):
+    """決定的な回答経路でも、名指しを覚えたことを一文で返す。計画58"""
+    names = [h.target for h in payload.plan_state.history if h.kind == "named" and h.seq > before_names]
+    ack = (" " if lang == "en" else "").join(tr("intake.named_add", lang, title=data.activities[aid].name(lang)) for aid in dict.fromkeys(names))
+    if ack:
+        if payload.question:
+            prefix = ack + (" " if lang == "en" else "")
+            payload.question.text = prefix + payload.question.text
+            payload.question.lead = prefix + payload.question.lead
+        elif payload.notes:
+            payload.notes[0] = ack + (" " if lang == "en" else "") + payload.notes[0]
+        else:
+            payload.notes.insert(0, ack)
+
+
 async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
+    data = get_planning_data(settings)
+    if shown and shown.status == "need_experience" and shown.question and shown.question.kind == "experience":
+        from app.usecases.pending_reply import more_experiences
+        from app.usecases.planning.experience import more_payload
+        from app.usecases.planning.edit_parse import mentioned_activities
+        if more_experiences(turn.user_text) and not mentioned_activities(turn.user_text, data):
+            payload = more_payload(shown, now, turn.weather, data, turn.lang)
+            turn.payloads.append(payload)
+            return payload
     if shown and intake_active(shown.plan_state) and shown.status.startswith('need_') and stop_questions_requested(turn.user_text):
         from app.usecases.planning import situational
         state = turn.current_state()
+        before_names = max((h.seq for h in state.history), default=0)
+        remember_intake_names(state, turn.user_text, data)
         situational.stop_asking(state)
         # 体験の札も任意。日付・時間・出発地・同行者と成立条件は残す。
         if 'experience' not in state.asked:
@@ -2872,6 +2956,7 @@ async def answer_pending_intake(turn, settings):
             payload = plan(state, now, turn.weather, action, data=get_planning_data(settings), lang=turn.lang)
         else:
             payload = await build_plan(state, action, now=now, settings=settings, lang=turn.lang)
+        _ack_intake_names(payload, before_names, data, turn.lang)
         payload = await finalize_turn_question(payload, turn, settings)
         turn.payloads.append(payload)
         return payload
@@ -2879,10 +2964,13 @@ async def answer_pending_intake(turn, settings):
     if action is None:
         return None
     state = turn.current_state()
+    before_names = max((h.seq for h in state.history), default=0)
+    remember_intake_names(state, turn.user_text, data)
     if turn.weather is not None:
         payload = plan(state,now,turn.weather,action,data=get_planning_data(settings),lang=turn.lang)
     else:
         payload = await build_plan(state,action,now=now,settings=settings,lang=turn.lang)
+    _ack_intake_names(payload, before_names, data, turn.lang)
     payload = await finalize_turn_question(payload, turn, settings)
     turn.payloads.append(payload)
     return payload

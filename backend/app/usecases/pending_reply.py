@@ -24,7 +24,10 @@ _QUESTION_JA = re.compile(
     r'|どこ|いつ|何|なに|なん[でだの]|どう(?!ぞ)|どれ|どの|どんな|どちら|どっち|なぜ|いくら')
 _QUESTION_EN = re.compile(
     r"(?:^|[.!;,]\s*|\b(?:so|and|but|okay|ok|oh|hmm|well)\s*,?\s+)"
-    r"(?:what|when|where|which|who|whose|why|how|is|are|was|were|do|does|did|can|could|would|will|should|shall|may|isn't|aren't|don't|doesn't)\b"
+    r"(?:what|when|where|which|who|whose|why|how)\b"
+    # 計画58：助動詞は主語が続くときだけ問い（「... and do something I can only do here」は答え。英語の価値の答えが LLM に回り内部の文が漏れた）
+    r"|(?:^|[.!;,]\s*|\b(?:so|and|but|okay|ok|oh|hmm|well)\s*,?\s+)"
+    r"(?:is|are|was|were|do|does|did|can|could|would|will|should|shall|may|isn't|aren't|don't|doesn't)\s+(?:i|you|we|they|he|she|it|there|this|that|these|those|the|a|an|my|your|our|any|anything|someone|somebody|people|kids|children)\b"
     r"|\bi wonder\b|\bwondering\b|\btell me\b|\bi'd like to know\b")
 
 
@@ -170,6 +173,10 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
     from app.usecases import plan_day as p
     if info_request(text):
         return False
+    if shown and shown.status.startswith('need_') and data:
+        from app.usecases.planning.edit_parse import is_edit_request, mentioned_activities
+        if is_edit_request(text) and mentioned_activities(text, data):
+            return True
     if pending_answer(shown, text, lang, today, data):
         return True
     t = _text(text)
@@ -177,3 +184,25 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
         return bool(_PLAN_REQUEST.search(t) or re.search(r"組んで|作って|にして|変えて|して(?:ください|ほしい|もらえ)|お願い|\b(?:can|could|would) (?:you|we) (?:plan|make|change|switch to)\b|^(?:please )?(?:plan|make|change|switch to)\b|\blet's\b", t)
                     and (_STRONG_PLAN.search(t) or condition_change(text, today) or p.find_date_phrases(t, today) or p.wants_plan_first(text)))
     return condition_change(text, today)
+
+
+_MORE_JA = re.compile(r'^(?:他|ほか|別|それ以外|もっと|違う|ちがう)')
+# 先頭の語のあとが、めくる依頼の語だけでできているときに限る（「もっとゆっくり」「他に行きたい場所」は答え）
+_MORE_JA_REST = re.compile(r'(?:に|の|は|が|を|で|も|か|って|ない|ありませ[んか]*|ある|あります|ありますか|ですか|でしょうか|候補|体験|場所|ところ|もの|見せ(?:て)?(?:ください)?|見たい|教え(?:て)?(?:ください)?|お願い(?:します)?|いい|ください|案|プラン)*')
+_MORE_EN = re.compile(
+    r"(?:anything else|something else|what else|any others?|other (?:options|ideas|places|experiences|choices|suggestions)"
+    r"|more (?:options|ideas|places|experiences|choices|suggestions)|show (?:me )?more|different (?:options|ones|ideas)"
+    r"|are there any (?:other options|others)|do you have (?:anything else|other options)"
+    r"|can you show me (?:other options|more options)|what else do you have|any other ideas|show me more options)(?:,? please)?")
+_MORE_NOT = re.compile(r'日|時|人|歩|車|天気|雨|曜|\b(?:day|time|walk|car|people|weather|tomorrow)\b')
+
+
+def more_experiences(text):
+    """計画58：札をめくる依頼だけ（「他にないですか？」「別のはありますか」「Are there any other options?」）。
+    条件の続き（「もっと歩きたい」「別の日」）は拾わない。名指しは呼び出し側で先に除く。"""
+    word = _text(text).strip('。.!！?？ ')
+    if not word or len(word) > 40 or _MORE_NOT.search(word):
+        return False
+    head = _MORE_JA.search(word)
+    return bool((head and _MORE_JA_REST.fullmatch(word[head.end():]))
+                or (not re.search(r"\b(?:not|don't|no)\b", word) and _MORE_EN.fullmatch(word)))
