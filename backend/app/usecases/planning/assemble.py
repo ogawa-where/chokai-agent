@@ -115,6 +115,9 @@ def _evening_fits(act, ctx, begin, end):
 
 def _includes_fit(items, includes, ctx):
     """午前・午後は行の枠、夕方は延長前の終わりを超える終了で判定する。"""
+    # 計画59：保持中の体験は時間に入る部分集合を選び、既存の必須指定を緩める。
+    if ctx.day_shape.keep_only is not None:
+        includes = {aid: when for aid, when in includes.items() if aid not in ctx.day_shape.keep_only}
     placed = {it.act.id: it for it in items if it.act}
     return all(aid in placed and (
         when == "any" or when == "evening" and placed[aid].end > ctx.base_end or
@@ -554,7 +557,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             acts = [it for it in items if it.act]
             if acts and (ate or not lunch_required):
                 present = {it.act.id: "morning" if it.start == 0 else "afternoon" for it in acts}
-                if (all(aid in present and (p == "lunch" or present[aid] == p) for p, aid in pins.items())
+                if (all(aid in present and (p == "lunch" or present[aid] == p) for p, aid in pins.items() if keep is None or aid not in keep)
                         and _includes_fit(items, includes, ctx)
                         and (not ctx.day_shape.want_tags or any(
                             it.act.id not in ctx.day_shape.include and
@@ -676,6 +679,10 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                 chosen = candidate
                 break
     if chosen:
+        # 計画59：時間に入らなかった固定・追加済み体験は既存の解除経路へ渡す。
+        if keep is not None:
+            present = {it.act.id for it in chosen.items if it.act}
+            dropped.extend(aid for aid in required_ids if aid in keep and aid not in present)
         orders = {}
         for it in chosen.items:
             orders[it.start] = orders.get(it.start, 0) + 1

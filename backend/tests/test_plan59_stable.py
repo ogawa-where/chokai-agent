@@ -214,3 +214,62 @@ def test_finish_back_at_start_matches_requested_label(kind, key):
     assert after.plan_state.destination is None
     assert after.plan_state.origin.return_trip is True
     assert after.return_leg.label == after.departure.label
+
+# 計画59：会話545の早期返却・到着地・時間短縮の回帰を防ぐ。
+def _shown_545():
+    st = PlanState.model_validate(json.loads((Path(__file__).parent / 'fixtures/plan59_545.json').read_text())['plan_state'])
+    st.conditions.start_time.value = 560
+    w = rain(st.conditions.visit_date.value)
+    return plan(st, NOW, w), w
+
+@pytest.mark.asyncio
+async def test_start_past_clears_keep_only():
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    from datetime import datetime
+    from app.usecases.planning.dates import JST
+    before, w = _shown_545()
+    now = datetime.combine(before.date, datetime.min.time(), JST).replace(hour=10, minute=30)
+    after = await run_plan_day(PlanDayArgs(start_text='9時'), PlanTurn(
+        plan_payload=before, user_text='出発を9時にして', now=now, weather=w, lang='ja'))
+    assert after.status == 'need_question'
+    assert after.question.key == 'start_past'
+    assert after.plan_state.day.keep_only is None
+    assert 'keep_only' not in after.plan_state.day.model_dump()
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['帰りは象潟駅まで', '帰りは道の駅鳥海まで'])
+async def test_chat_destination_preserves_stops(text, monkeypatch):
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    before, w = _shown_545()
+    from app.schemas.plan import AddonOffer
+    offer = AddonOffer(activity_id='ACT-1002', sentence='寄り道',
+                       action=PlanAction(kind='set_condition', key='addon', value='ACT-1002'), spare_minutes=90)
+    # 計画59：エンジンが返した提案を専用分岐が消さないことも確かめる。
+    def with_offer(*args, **kwargs):
+        payload = plan(*args, **kwargs)
+        payload.addon_offer = offer
+        return payload
+    monkeypatch.setattr('app.usecases.plan_day.plan', with_offer)
+    after = await run_plan_day(PlanDayArgs(), PlanTurn(
+        plan_payload=before, user_text=text, now=NOW, weather=w, lang='ja'))
+    assert after.status == 'ok'
+    assert {s.activity_id for s in after.slots if s.activity_id} == {s.activity_id for s in before.slots if s.activity_id}
+    assert '到着地を' in after.change_note
+    assert '行程' in after.change_note or '行き先' in after.change_note
+    assert after.addon_offer == offer
+    assert after.plan_state.day.keep_only is None
+
+@pytest.mark.parametrize('end', [780, 810, 840, 900])
+@pytest.mark.parametrize('pinned', [False, True])
+def test_shortened_include_keeps_fitting_subset(end, pinned):
+    before, w = _shown_545()
+    old = {s.activity_id for s in before.slots if s.activity_id}
+    before.plan_state.day.include = dict.fromkeys(old, 'any')
+    if pinned:
+        before.plan_state.pinned = {s.slot:s.activity_id for s in before.slots if s.activity_id}
+    after = plan(before.plan_state, NOW, w, PlanAction(kind='set_condition', key='end_time', value=end))
+    assert after.status == 'ok'
+    new = {s.activity_id for s in after.slots if s.activity_id}
+    assert new and new < old
+    assert '入らないので外しました' in after.change_note
+    assert set(after.plan_state.pinned.values()) <= new

@@ -166,6 +166,14 @@ def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None
 
 def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
+    # 計画59：確認待ちを含むすべての出口で、一時の保持指定を返却状態から外す。
+    payload = _plan(state, now, weather, action, data, lang)
+    payload.plan_state.day.keep_only = None
+    return payload
+
+
+def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
+          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
     """状態（と操作）からプランを組む。lang は出力の文（規則の文・確認先）の言語だけを選ぶ（判定には使わない）。"""
     data = data or get_planning_data()
     data = duration_data(data, state)
@@ -321,7 +329,6 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             payload.notes = [date_choice_question(st.pending_date_choices, lang)]
             if payload.question:
                 payload.question.text = payload.notes[0]
-        st.day.keep_only = None
         return payload
 
     # A stated departure must be confirmed before the safety clamp can move it.
@@ -349,7 +356,6 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         ctx = PlanContext.build(data,st,now,weather)
         payload = PlanPayload(status='need_question',plan_state=st,question=stay_question(st,ctx,lang))
         utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text)
-        st.day.keep_only = None
         return payload
 
     force_picker = repick or bool(special and original_action.chip_id == "stay:custom")
@@ -367,7 +373,6 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             st.asked = list(dict.fromkeys([*st.asked, "start_time"]))
             payload.assumptions = []
             utterance(payload, state, now, weather, data, lang, action)
-        st.day.keep_only = None
         return payload
 
     if _day_over(st, now, data):
@@ -388,7 +393,6 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             payload = PlanPayload(status='need_question',plan_state=st,question=origin_question(st,data,lang))
             utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text,
                       hints=(stay_ack,) if stay_ack else ())
-            st.day.keep_only = None
             return payload
         # 計画41：同行者・年齢の後は、状況と試し組みで任意の問いを選ぶ。
         q = render.intake_question(st, ctx, lang)
@@ -403,7 +407,6 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                                   plan_state=st, question=q, question_candidates=offered)
             utterance(payload, state, now, weather, data, lang, action,
                       question_text=q.text if q.key == "values" or q.candidate_id else None, hints=(stay_ack,) if stay_ack else ())
-            st.day.keep_only = None
             return payload
 
     focus_notes = []
@@ -544,8 +547,6 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             actual = sum(s.slot == period and bool(s.activity_id) for s in slots)
             if actual < target:
                 st.day.counts[period] = actual
-    # 計画59：一時の印は保存せず、次の追加依頼を妨げない。
-    st.day.keep_only = None
     if stable and previous_payload and previous_payload.status == 'ok' and payload.status == 'ok':
         payload.change_note = logistics_note(previous_payload, payload, [k for k, _ in requests], data, lang)
     return payload
