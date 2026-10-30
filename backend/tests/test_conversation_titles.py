@@ -193,3 +193,113 @@ def test_cancel_deleted_conversation_keeps_messages(setup):
         assert response.status_code == 200
         assert response.json() == {'deleted': False, 'pending': False}
     assert run(repos.list_messages(conv.id)) == [msg]
+
+
+@pytest.mark.parametrize('lang,title,expected', [
+    ('ja', 'サケの遡上見学', '遊佐でサケの遡上見学（10/24）'),
+    ('ja', 'とても長い体験の正式名称を最後まで切らずに扱う', '遊佐で日帰り（10/24）'),
+    ('en', 'サケの遡上見学', 'Day trip in Yuza (10/24)'),
+])
+def test_plan_fallback_language_and_length(lang, title, expected):
+    payload = {'area': {'id': 'yuza', 'name': '遊佐'}, 'date': '2026-10-24',
+               'slots': [{'kind': 'activity', 'title': title}]}
+    assert titles.fallback_title('', payload, lang) == expected
+
+
+def test_plan_fallback_payload_english_and_short_names():
+    payload = {'area': {'name': '遊佐', 'name_en': 'Yuza'}, 'date': '2026-10-24',
+               'slots': [{'kind': 'activity', 'title': '長' * 40, 'title_en': 'Salmon run',
+                          'short_title': 'サケの遡上見学'}]}
+    assert titles.fallback_title('', payload, 'en') == 'Salmon run in Yuza (10/24)'
+    assert titles.fallback_title('', payload, 'ja') == '遊佐でサケの遡上見学（10/24）'
+    del payload['date']
+    assert titles.fallback_title('', payload, 'en') == 'Salmon run in Yuza'
+    assert titles.fallback_title('', payload, 'ja') == '遊佐でサケの遡上見学'
+
+
+def test_plan_fallback_store_and_unknown_names():
+    data = titles.get_planning_data()
+    activity = next(a for a in data.activities.values() if a.title_en and len(a.title_en) <= 40)
+    payload = {'slots': [{'kind': 'activity', 'activity_id': activity.id, 'title': activity.title}]}
+    assert titles.fallback_title('', payload, 'en') == activity.title_en
+    payload = {'area': {'name': '未知の地域'}, 'date': '2026-10-24',
+               'slots': [{'kind': 'activity', 'title': '未知の体験'}]}
+    assert titles.fallback_title('', payload, 'en') == 'Day trip (10/24)'
+    payload['date'] = 'invalid'
+    assert titles.fallback_title('', payload, 'en') == 'Day trip'
+    assert titles.fallback_title('丸池様', None, 'en') == 'Day trip'
+
+
+@pytest.mark.parametrize('title,source,lang,expected', [
+    ('遊佐 サケ（10/24）', 'plan', 'ja', True),
+    ('Yuza (1/2)', 'answer', 'en', True),
+    ('Visit 遊佐', 'plan', 'en', True),
+    ('カタカナ', 'temporary', 'en', True),
+    ('ひらがな', 'answer', 'en', True),
+    ('ｶﾀｶﾅ', 'answer', 'en', True),
+    ('遊佐で散策', 'plan', 'ja', False),
+    ('Yuza trip', 'answer', 'en', False),
+    ('Yuza (1/2) later', 'plan', 'en', False),
+    ('遊佐（10/24）', 'manual', 'en', False),
+    ('Yuza (1/2)', 'manual', 'ja', False),
+])
+def test_only_fallback_selection(title, source, lang, expected):
+    from app.cli.retitle_conversations import is_fallback_title
+    assert is_fallback_title(title, source, lang) is expected
+
+
+def test_only_fallback_cli_dry_run(monkeypatch):
+    from app.cli import retitle_conversations as cli
+    users = [SimpleNamespace(id=1, lang='en')]
+    convs = [SimpleNamespace(id=i, title=title, title_source=source, deleted_at=None)
+             for i, title, source in [(1, '遊佐', 'plan'), (2, 'Yuza', 'plan'),
+                                      (3, '遊佐 (1/2)', 'manual'), (4, 'Deleted (1/2)', 'plan')]]
+    convs[-1].deleted_at = datetime.now(timezone.utc)
+    class Repos:
+        async def list_users(self, *args):
+            return users
+        async def list_conversations(self, user_id):
+            return convs
+    async def init(settings):
+        pass
+    calls = []
+    async def retitle(repos, user, conv_id, settings, **kwargs):
+        calls.append((conv_id, kwargs))
+    monkeypatch.setattr(cli, 'init_db', init)
+    monkeypatch.setattr(cli, 'get_repos', Repos)
+    monkeypatch.setattr(cli, 'retitle', retitle)
+    run(cli.run(True, True))
+    assert calls == [(1, {'force': True, 'dry_run': True})]
+
+
+def test_plan_fallback_long_english_names():
+    payload = {'area': {'name': 'Yuza'}, 'date': '2026-10-24',
+               'slots': [{'kind': 'activity', 'title_en': 'A very long activity name that cannot fit in the title',
+                          'short_title_en': 'Salmon run'}]}
+    assert titles.fallback_title('', payload, 'en') == 'Salmon run in Yuza (10/24)'
+    del payload['slots'][0]['short_title_en']
+    assert titles.fallback_title('', payload, 'en') == 'Day trip in Yuza (10/24)'
+    payload['area']['name'] = 'A very long region name that cannot fit in the title'
+    assert titles.fallback_title('', payload, 'en') == 'Day trip (10/24)'
+
+
+def test_plan_fallback_activity_short_name_and_type(monkeypatch):
+    activity = SimpleNamespace(title='長' * 40, title_en='Long ' * 20,
+                               raw={'short_name': {'ja': 'サケの遡上見学', 'en': 'Salmon run'},
+                                    'subcategory': '自然観察'})
+    data = SimpleNamespace(activities={'test': activity}, sites={}, areas={})
+    monkeypatch.setattr(titles, 'get_planning_data', lambda: data)
+    payload = {'area': {'id': 'yuza', 'name': '遊佐'}, 'date': '2026-10-24',
+               'slots': [{'kind': 'activity', 'activity_id': 'test', 'title': '長' * 40}]}
+    assert titles.fallback_title('', payload, 'ja') == '遊佐でサケの遡上見学（10/24）'
+    assert titles.fallback_title('', payload, 'en') == 'Salmon run in Yuza (10/24)'
+    activity.raw.pop('short_name')
+    assert titles.fallback_title('', payload, 'ja') == '遊佐で自然観察（10/24）'
+
+
+def test_plan_fallback_site_english_name(monkeypatch):
+    site = SimpleNamespace(name_en='Maruike-sama')
+    data = SimpleNamespace(activities={}, sites={'test': site}, areas={})
+    monkeypatch.setattr(titles, 'get_planning_data', lambda: data)
+    payload = {'slots': [{'kind': 'activity', 'site_id': 'test', 'title': '丸池様'}]}
+    assert titles.fallback_title('', payload, 'en') == 'Visit Maruike-sama'
