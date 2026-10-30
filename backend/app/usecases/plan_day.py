@@ -266,7 +266,7 @@ def normalize(text: str) -> str:
     return _PUNCT.sub("", unicodedata.normalize("NFKC", text or "")).lower()
 
 
-_AGE_WORDS = re.compile(r"\d|年|歳|才|園|幼|未就学|赤ちゃん|乳児|小学|小[1-6一二三四五六]|中学|中[1-3一二三]|高校|低学年|高学年")
+_AGE_WORDS = re.compile(r"年生|歳|才|園|幼|未就学|赤ちゃん|乳児|小学|小[1-6一二三四五六]|中学|中[1-3一二三]|高校|低学年|高学年|grade|years? old|year-old|age[ds]?\s+\d")
 
 
 def evidence_ok(evidence: str | None, user_text: str) -> bool:
@@ -1147,7 +1147,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if updates:
         args = args.model_copy(update=updates)
     time_resolved = _apply_time_texts(args, out, today, now_minutes, act,
-                                      user_text if time_from_text else None, lang)
+                                      user_text if time_from_text or args.start_text or args.end_text else None, lang)
     # 本文を読んだが日付・時刻・期間のどれにも解けない場合だけ案内する（設計書 2026-10-18 §4.6）。
     if ((date_from_text or time_from_text) and (looks_like_datetime(user_text)
             or _bare_number_while_asking(user_text, shown_status))
@@ -1241,6 +1241,22 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                 if not _CHILD_JA.search(user_text) and not re.search(r"\b(?:kids?|children|son|daughter)\b", user_text, re.I):
                     act("youngest", "none")
 
+    if intake_active(state):
+        party_text = unicodedata.normalize("NFKC", user_text).casefold()
+        size = None
+        if re.search(r"妻と二人|夫と二人|夫婦|ふたり|二人|\b(?:my wife and i|my husband and i|me and my (?:wife|husband)|a couple)\b", party_text):
+            size = 2
+        if re.fullmatch(r"(?:やっぱり|今日は|実は)?(?:一人|ひとり)(?:で|です|で行きます)?[。.!]*|(?:actually[, ]*)?(?:just me|alone|solo|by myself)[.!]*", party_text):
+            size = 1
+        count = re.search(r"(?:家族|友達)([1-9]\d*)人|\bfamily of (one|two|three|four|five|six|\d+)\b", party_text)
+        if count:
+            word = count[1] or count[2]
+            size = int(word) if word.isdigit() else ('one','two','three','four','five','six').index(word) + 1
+        if size and size <= 50:
+            act("party_size", size)
+            if not re.search(r"子ども|子供|\b(?:children|kids?|youngest)\b", party_text):
+                act("youngest", "none")
+
     car = car_mention(user_text)
     if car is not None and not (out.state.conditions.has_car.value == car[0]
                                 and out.state.conditions.has_car.status == "confirmed"):
@@ -1265,25 +1281,40 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                        else "preschool" if re.search(r"幼|園|赤ちゃん|乳児|未就学", word)
                        else "elementary_low")
     # 計画61：年齢・学年の明示はモデルの引数がなくても確定する。
-    age = re.search(r"(?<!\d)(\d{1,2})(?:歳|才)|(?:小学校|小学|小)?([1-6一二三四五六])年生|小([1-6一二三四五六])|年[少中長]|中学生|高校生", t_ja)
-    if age and intake_active(state) and not _CHILD_NEG_JA.search(t_ja[age.end():age.end() + 8]):
+    ages = []
+    for age in re.finditer(r"(?<!\d)(\d{1,2})(?:歳|才)|(?:中学(?:校)?|高校|高等学校)(?:[1-3一二三]年生|生)|(?:小学校|小学|小)?([1-6一二三四五六])年生|小([1-6一二三四五六])|年[少中長]", t_ja):
+        if _CHILD_NEG_JA.search(t_ja[age.end():age.end() + 8]):
+            continue
         if age[1]:
             n = int(age[1])
-            child_guess = "preschool" if n < 6 else "elementary_low" if n < 9 else "elementary_high" if n < 12 else "junior_high_plus" if n < 18 else None
+            value = "preschool" if n < 6 else "elementary_low" if n < 9 else "elementary_high" if n < 12 else "junior_high_plus" if n < 18 else None
+        elif age[0].startswith(("中学", "高校", "高等学校")):
+            value = "junior_high_plus"
         elif age[2] or age[3]:
             grade = age[2] or age[3]
             n = int(grade) if grade.isdigit() else "一二三四五六".index(grade) + 1
-            child_guess = "elementary_low" if n <= 3 else "elementary_high"
+            value = "elementary_low" if n <= 3 else "elementary_high"
         else:
-            child_guess = "preschool" if age[0].startswith("年") else "junior_high_plus"
-        if child_guess:
-            act("youngest", child_guess)
+            value = "preschool"
+        if value:
+            ages.append(value)
+    for age in re.finditer(r"\b(\d{1,2})[ -](?:years? old|year-old)|\b(?:age[ds]?\s+)(\d{1,2})|\b(first|second|third|fourth|fifth|sixth|[1-6](?:st|nd|rd|th)) grade\b", user_text, re.I):
+        if age[3]:
+            ages.append("elementary_low" if age[3].lower() in ('first', 'second', 'third', '1st', '2nd', '3rd') else "elementary_high")
+        else:
+            n = int(age[1] or age[2])
+            if n < 18:
+                ages.append("preschool" if n < 6 else "elementary_low" if n < 9 else "elementary_high" if n < 12 else "junior_high_plus")
+    if ages and intake_active(state):
+        child_guess = min(ages, key=("preschool", "elementary_low", "elementary_high", "junior_high_plus").index)
+        act("youngest", child_guess)
     if child_guess is not None:
         if out.state.conditions.youngest.value == "none" and (args.youngest is None or args.youngest.value == "none"):
             act("youngest", child_guess)
             out.state.conditions.youngest.status = "inferred"
         if out.state.conditions.party_size.value < 2:
             act("party_size", 2)
+            out.state.conditions.party_size.status = "inferred"
         elif out.state.conditions.party_size.status == "default":
             out.state.conditions.party_size.status = "inferred"
 
@@ -1432,6 +1463,10 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
         texts.append(("user_text", user_text))
     day = out.state.conditions.visit_date.value
     sun = sun_times(day or today)
+    if user_text:
+        parsed = parse_time_text(user_text, sun)
+        if parsed and all(v is not None for v in parsed):
+            texts = [("user_text", user_text)]
     start = end = None
     for name, text in texts:
         parsed = parse_time_text(text, sun) if text else None
@@ -1826,7 +1861,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             'youngest': c.youngest.status in ('default', 'unknown', 'inferred'),
             'has_car': c.has_car.status in ('default', 'unknown'),
         }.get(key, False)
-        if unresolved and not is_question(turn.user_text) and not asks_fact_beyond_plan(turn.user_text):
+        child_age_due = key != 'youngest' and c.youngest.status == 'inferred' and c.youngest != prev.conditions.youngest
+        if unresolved and not child_age_due and not is_question(turn.user_text) and not asks_fact_beyond_plan(turn.user_text):
             payload = current.model_copy(deep=True)
             payload.plan_state = applied.state
             if applied.changed or applied.state != prev or re.search(r'雨が心配|\bworried about rain\b', turn.user_text, re.I):
@@ -2679,6 +2715,8 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     n = sum(1 for s in p.slots if s.activity_id)
     notes = [x for x in p.notes if x and x not in _GENERIC_NOTES]
     if n == 0:
+        direction = tr("note.none_in_areas", lang, names="").split("。" if lang == "ja" else ". ")[-1]
+        notes = [x.removesuffix(direction).rstrip() for x in notes]
         found = next((x for x in notes if _is_not_found(x)), None)
         cond = _confirmed_conditions(p, lang)
         if found and not (found.startswith("この条件") or found == tr("note.none_found", "en")):
@@ -3003,6 +3041,16 @@ def _ack_intake_names(payload, before_names, data, lang):
             payload.notes.insert(0, ack)
 
 
+def _drop_intake_ack(text, lang):
+    """先頭の定型の受け止め（intake.ack*／intake.skip*）を1つ外す。"""
+    for key in ('intake.ack0', 'intake.ack1', 'intake.ack2', 'intake.skip0', 'intake.skip1', 'intake.skip2'):
+        head = re.escape(tr(key, lang, value='\x00')).replace('\x00', r'[^。.!?]+?')
+        m = re.match(head + r'\s*', text)
+        if m:
+            return text[m.end():]
+    return text
+
+
 async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
@@ -3062,10 +3110,12 @@ async def answer_pending_intake(turn, settings):
             chosen = next((c.label for c in shown.date_chips if c.date.isoformat() == action.value), str(action.value))
         if chosen and action.kind != "skip_question" and action.value != "omakase" and action.chip_id != "omakase":
             ack = f"I'll use {chosen}. " if turn.lang == 'en' else f"では、{chosen}で進めますね。"
+            # 選んだ値の受け止め（「日の入りまでですね。」）は ack と同じことなので重ねない。
             if payload.question:
-                payload.question.text = ack + payload.question.text
-                payload.question.lead = ack + payload.question.lead
+                payload.question.text = ack + _drop_intake_ack(payload.question.text, turn.lang)
+                payload.question.lead = ack + _drop_intake_ack(payload.question.lead, turn.lang)
             else:
+                payload.notes = [_drop_intake_ack(x, turn.lang) for x in payload.notes]
                 payload.notes.insert(0, ack.strip())
     payload = await finalize_turn_question(payload, turn, settings)
     turn.payloads.append(payload)

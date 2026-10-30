@@ -85,10 +85,16 @@ def new_plan_request(text):
                           r"|日帰り(?:の)?(?:プラン|旅行)?(?:を)?(?:相談|組|作)|新しい(?:プラン|相談)|別の日", t))
 
 
+def conditional_consultation(text):
+    return bool(re.search(r'(?:雨|子ども|子供|車なし|午後だけ|一人).*(?:でも|で)(?:楽しめる|行ける|遊べる)|\b(?:can|could).*(?:enjoy|go|visit|have fun).*(?:rain|children|kids|without a car|afternoon|alone)', _text(text)))
+
+
 def plan_intent(text, today=date(2000, 1, 1)):
     """プランが無いときに plan_day を渡してよい発話か（プラン・日帰り・行き先・過ごし方の相談）。"""
     from app.usecases.plan_day import bare_recommendation, find_date_phrases, wants_plan_first
     t = _text(text)
+    if conditional_consultation(text):
+        return True
     if _TRIP_REFLECTION.fullmatch(t):
         return False
     if _NOT_GOING.search(t) and not (_STRONG_PLAN.search(t) or _PLAN_REQUEST.search(t)):
@@ -144,7 +150,7 @@ _ANY_ANSWER = re.compile(r'どれでも|どちらでも|どっちでも|どこ�
 _CONDITION = re.compile(
     r'(?:\d+|[一二三四五]|one|two|three|four|five|six)\s*(?:人|名|adults?|people|persons?|of us)|ひとり|ふたり|一人|二人|三人|夫婦|家族|子ども|子供|小学|中学|幼児|赤ちゃん'
     r'|出発|帰りたい|に帰|までに|まで(?:に)?(?:戻|帰)|\d{1,2}\s*時|\d{1,2}:\d{2}|午前|午後|(?:朝|昼|夕方)から'
-    r"|\b(?:alone|solo|by myself|couple|family|kids?|children|toddler|baby|start(?:ing)? (?:at|from|around)|leave at|back by|be back|return by|in the (?:morning|afternoon)|\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.))\b")
+    r"|\b(?:alone|solo|by myself|just me|my wife and i|me and my wife|couple|family|kids?|children|toddler|baby|start(?:ing)? (?:at|from|around)|leave at|back by|be back|return by|in the (?:morning|afternoon)|\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.))\b")
 _REQUEST = re.compile(r"\b(?:can|could|shall) (?:we|you)\b|\blet's\b|\bplease\b|にして|して(?:ください|ほしい|もらえ)|でお願い|お願いします|に変え|に変更")
 
 
@@ -263,7 +269,8 @@ def pending_clarification(shown, text):
         return 'explain'
     from app.usecases.plan_day import _SITUATIONAL_WORDS
     key = shown.question.key
-    if key not in _SITUATIONAL_WORDS and key != 'has_car' and shown.question.kind != 'edit' and re.fullmatch(r'はい|うん|ええ|ok|okay|yes|sure|yeah', t):
+    # はい/いいえで答える設問（状況の確認・車）だけ肯定を答えとして読む。歩く量は選択式。
+    if (key not in _SITUATIONAL_WORDS or key == 'effort') and key != 'has_car' and shown.question.kind != 'edit' and re.fullmatch(r'はい|うん|ええ|了解|ok|okay|yes|sure|yeah', t):
         return 'choose'
     return None
 
@@ -273,19 +280,27 @@ def p_fact(text):
     return bool(FACT_WORDS.search(text) or re.search(r'とは|何メートル|何時|料金', text))
 
 
+# 事実は委任で確定しない。選好・日程は既存の委任先を使う。
+DELEGATION = {key: 'skip' for key in ('party', 'youngest', 'has_car', 'origin')}
+DELEGATION.update({key: 'choose' for key in (
+    'values', 'experience', 'focus', 'stay', 'visit_date', 'start_time', 'end_time',
+    'effort', 'interest', 'peak', 'peak_first', 'rain', 'weather_mode', 'booking',
+    'bear', 'avoid_previous', 'repeat', 'walk', 'lunch', 'start_past')})
+
+
 def omakase_action(shown):
     from app.schemas.plan import PlanAction
     if not shown or not shown.status.startswith('need_'):
         return None
     q = shown.question
     if q:
+        if DELEGATION.get(q.key) == 'skip':
+            return PlanAction(kind='skip_question', key=q.key)
         options = q.options
         chosen = next((o for o in options if o.action.value == 'omakase' or o.action.chip_id == 'omakase'), None)
         chosen = chosen or next((o for o in options if o.skip), None)
         if q.key == 'stay':
             chosen = next((o for o in options if o.action.chip_id == 'stay:full'), None)
-        if q.key == 'origin':
-            chosen = next((o for o in options if o.action.chip_id == 'origin:ORG-0006'), None)
         if chosen:
             return chosen.action.model_copy(deep=True)
     if shown.status == 'need_date' and shown.date_chips:
