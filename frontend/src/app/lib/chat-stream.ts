@@ -30,6 +30,8 @@ export interface ToolStartPayload {
   queries?: string[];
   pattern?: string;
   presearch?: boolean;
+  /** scope_note が範囲外の判定をしたとき（挨拶・聞き取りの答えでは段を出さない） */
+  out_of_scope?: boolean;
   planKey?: string;
 }
 
