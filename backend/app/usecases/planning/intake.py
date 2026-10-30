@@ -47,6 +47,27 @@ def clock(n, lang):
     return f"{n//60}時" + ("半" if n%60 == 30 else f"{n%60}分" if n%60 else "")
 
 
+def safety_prefix(user_text, now, data, lang="ja", *, solo_time=False, answer=""):
+    """初回の注意は知識の文を使い、既出なら重ねない。"""
+    from app.usecases.caveats import required_caveats, is_present
+    if solo_time and not (
+        re.search(r"一人|ひとり|1人|単独|\b(?:alone|solo|by myself)\b", user_text, re.I)
+        and re.search(r"早朝|朝早く|夕方|夜|\b(?:early|dusk|evening)\b", user_text, re.I)
+    ):
+        return ""
+    warnings = required_caveats(user_text, "", now, data)
+    if solo_time:
+        warnings = [w for w in warnings if w.rule_id == "GATE-SOLO-5"]
+    if not warnings:
+        return ""
+    warning = next((w for w in warnings if w.rule_id == "GATE-SOLO-5"), warnings[0])
+    if is_present(warning.rule_id, answer):
+        return ""
+    raw = warning.lead_en if lang == "en" and warning.lead_en else warning.what
+    sentence = re.split(r"(?<=[。])|(?<=\.)(?=\s)", raw)[0].strip()
+    return sentence if sentence.endswith(("。", ".", "?", "？")) else sentence + ("." if lang == "en" else "。")
+
+
 def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), question_text=None, user_text=""):
     """Compose a single question; never include a change note. Mutate only result state."""
     from app.usecases.planning import render
@@ -162,12 +183,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     if conditional_consultation(user_text):
         ack = "I can plan a day that works for those conditions." if lang == "en" else "その条件でも楽しめるように組めます。"
     if user_text and not (set(before.asked) - {"voi", "agentq"}) and re.search(r"一人|ひとり|単独|早朝|夕方|夜|熊|クマ|\b(?:alone|solo|early|evening|night|bear)\b", user_text, re.I):
-        from app.usecases.caveats import required_caveats
-        warnings = required_caveats(user_text, "", now, data)
-        if warnings:
-            warning = next((w for w in warnings if w.rule_id == "GATE-SOLO-5"), warnings[0])
-            raw = warning.lead_en if lang == "en" and warning.lead_en else warning.what
-            prefix = re.split(r"(?<=[。])|(?<=\.)(?=\s)", raw)[0]
+        prefix = safety_prefix(user_text, now, data, lang)
     from app.usecases.planning.origin import outside_destination
     outside = not (set(before.asked) - {"voi", "agentq"}) and outside_destination(user_text, data)
     if outside:

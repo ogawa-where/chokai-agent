@@ -1151,6 +1151,8 @@ def _raw_chat_plan_text(payload, turn, settings):
     premise = first_premise(payload, before, data, turn.lang)
     if premise:
         text = premise + (" " if turn.lang == "en" else "") + text
+    if payload.safety_lead:
+        text = payload.safety_lead + (" " if turn.lang == "en" else "") + text.replace(payload.safety_lead, "").lstrip()
     return text
 
 
