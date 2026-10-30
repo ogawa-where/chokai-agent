@@ -258,3 +258,43 @@ judgeは質問カード・change_noteと行程の要約1行も文脈として読
 全体の反復数は会話内で測った数の合計（会話をまたぐ同文は新たな反復にしない）、
 平均は対象ターン / 隣接ペアで加重する。比較は同じ台本・回数・表示オプションで行う。
 安全上必要な反復も数えるため、数の減少だけを改善とはみなさない。
+
+## 計画61-A：聞き取りの探索
+
+`explore61.jsonl` は利用者として期待する動作を書いた探索用の78本（ja 52 / en 26、244ターン）。
+現在の実装への合格を前提にしない。実モデルでの失敗を分類して改善するため、既存の回帰台本とは別に指定する。
+
+```bash
+backend/.venv/bin/python eval/dialogue_runner.py --cases eval/dialogue/explore61.jsonl --runs 1 --run-name explore61
+```
+
+- `hold: true` はそのターンの自動回答を止める。次の台本ターンで利用者自身が答える。
+- `tap: {"key": "party", "option": 1}` は表示中の選択肢を押す。番号は既存の `answers` と同じ **0始まり**。
+  `option` はラベルまたは chip_id の完全一致でも指定できる。`date` / `time` は各 chips を使う。
+  表示中の key と違う操作・存在しない選択肢は transport 失敗として記録し、送信しない。
+  `/plan` に選択肢の action と answer（なければ label）を渡す。
+- 各記録の `question_key` / `prev_question_key` は今と前の台本ターンの表示中の問い。
+  `need_date` / `need_time` / `need_experience` は `date` / `time` / `experience` に揃える。
+- `topic` / `answer_style` / `entrance` は集計用のメタデータで、採点には使わない。
+
+入口28本（ja 21 / en 7）、設問別50本。設問別は values / experience / date / stay / origin / party / has_car が各5本、
+time が9本、youngest が4本、peak が2本。主な答え方は tap 26本、自由文23本、保留・おまかせ20本、
+説明・別条件・話題違い9本（自由文ケース内に撤回4本）。実際の入力は発話143回、tap 101回。
+
+追加述語：`turn.not_dead_end`、`question.not_repeat_prev`、`question.key` / `question.key_not`、
+`question.regex` / `question.not_regex`、`answer.questions_max`、`answer.ends_open_promise`、`question.has_free_text`。
+条件の格納先が異なる出発地・価値の札・見ごろには `plan.origin`（ref 等の一致、label_regex）、
+`plan.values_include`（chosen_values の包含）、`plan.peak_first` も使う。
+
+`answer.questions_max` は返事と設問の「?」「？」で終わる文を数え、設問全文が返事に含まれる場合は二重に数えない。
+`question.regex` は question.text、無ければ返事の最後の段落を見る。
+`question.not_repeat_prev` は前の設問が無ければ偽、完成して次の設問が無くなれば真。
+`question.has_free_text` は ChatScreen.tsx の会話中の composer が全 need_* で使えることに基づく。
+QuestionCard.tsx / ValuesQuestion.tsx の free_text は補助ボタンの有無で、自由入力そのものの可否ではない。
+
+下書き作成時の検証：`python -c` で78行の JSON・全述語名・ID の一意性・2〜5ターン・全ターンの hold と共通期待を確認済み。
+`backend/tests/test_dialogue_explore61.py` の50件と既存の述語試験127件、計177件が通過。
+指定の `cd backend && timeout 900 .venv/bin/pytest -q -p no:cacheprovider` は4件通過後、
+既存の `test_accounts.py::test_register_returns_login_id_and_httponly_cookie` の TestClient 呼び出しで進まなくなり中断した。
+この試験単独でも25秒で完了せず、faulthandler は TestClient / anyio のスレッド間待機を示した。
+全体の最終収集数は6,382件（ほか10件 deselected）。全体合格と実モデルでの探索結果は未確認。

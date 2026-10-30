@@ -68,7 +68,8 @@ def test_typed_values_and_first_utterance_ack():
     assert p.status == 'need_experience'
     p = chat('のんびり温泉に行きたい')
     assert p.plan_state.chosen_values == ['rest'] and 'values' in p.plan_state.asked
-    assert p.status == 'need_date' and p.notes[0].startswith('のんびりを大事にしますね。')
+    # 計画61 B2-3：利用者の語（温泉）と価値を1文で受ける。
+    assert p.status == 'need_date' and p.notes[0].startswith('温泉、のんびりを大事にしますね。')
 
 
 def test_named_interest_suppresses_cards_and_fact_fallback():

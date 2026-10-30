@@ -196,3 +196,24 @@ def drop_scope_intake(text, lang='ja'):
     return (' ' if lang == 'en' else '').join(kept).strip() or (
         'What would you like to do in Chokai Quasi-National Park?'
         if lang == 'en' else '鳥海国定公園で、どんなことをしたいですか？')
+
+
+def drop_pending_prompt(text, payload, lang='ja'):
+    """事実の返答には、画面に残っている聞き取りの問いを付けない。"""
+    from app.usecases.pending_reply import with_pending_card
+    current = with_pending_card(payload)
+    q = current.question if current else None
+    if not q:
+        return text
+    subjects = {
+        'visit_date': r'日付|何日|いつ|\b(?:date|which day|when)\b',
+        'start_time': r'時刻|何時|\b(?:time|start|leave)\b',
+    }.get(q.key)
+    tail = _sentences(q.text)[-1] if _sentences(q.text) else ''
+    # 問いかけ・頼みの文だけ（「雪解けの時期（when）が見頃」のような事実の文は残す）。
+    ask = r'教え|選ん|決め|知らせ|[？?]|\b(?:tell me|let me know|choose|pick|give me|could you|would you)\b'
+    parts = re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|(?<=\n\n)', text)
+    kept = [s for s in parts if not (
+        tail and reply_key(s) == reply_key(tail)
+        or subjects and re.search(subjects, s, re.I) and re.search(ask, s, re.I))]
+    return ''.join(kept).strip() or text
