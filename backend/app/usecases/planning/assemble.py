@@ -7,7 +7,7 @@ from typing import Literal
 
 from app.usecases.planning.origin import return_point
 from app.crud.activity_store import PREF_CODE, Activity, LunchSpot
-from app.usecases.planning.context import Evaluated, Hit, PlanContext
+from app.usecases.planning.context import DAY_START, Evaluated, Hit, PlanContext
 from app.usecases.planning.gates import evaluate, required_minutes, time_check, evening_ok
 from app.usecases.planning.scoring import base_score, penalty, weighted, season_fit
 
@@ -585,9 +585,12 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                 begin = clock + m + (gap if acts else 0)
                 need = duration[a.id]
                 hit = None
-                # Wait for opening, at most sixty minutes. Cache exact time checks.
+                # 早い出発の最初だけは、営業開始まで待てる。
                 opens = opens_by_id[a.id]
-                starts = sorted({begin, *(o for o in opens if o is not None and begin <= o <= begin+60)})
+                wait_until = ctx.end if not acts and ctx.start < DAY_START else begin + 60
+                starts = sorted({begin, *(o for o in opens if o is not None and begin <= o <= wait_until)})
+                if a.indoor_outdoor != "indoor" and begin <= ctx.sun.sunrise:
+                    starts = sorted(set(starts) | {ctx.sun.sunrise})
                 # 夕方の指定は、到着が早くても延長前の終わりまで待てる。
                 if includes.get(a.id) == "evening" and ctx.day_shape.evening_until is not None:
                     starts = sorted(set(starts) | {max(begin, ctx.base_end)})
@@ -657,7 +660,8 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         # 点数や被覆率にかかわらず希望を反映する。既存の順位キーは変えない。
         ranked.sort(key=lambda row: not any(in_peak(it.act, ctx) for it in row[1].items if it.act))
     if keep:
-        ranked.sort(key=lambda row: -sum(bool(it.act) for it in row[1].items))
+        # 元の順で全件入る組を先に検証し、無理なら従来の順位に戻る。
+        ranked.sort(key=lambda row: ([it.act.id for it in row[1].items if it.act] != keep, -sum(bool(it.act) for it in row[1].items)))
     chosen, chosen_key = None, None
     for key, candidate in ranked:
         if id(candidate) not in finished:
