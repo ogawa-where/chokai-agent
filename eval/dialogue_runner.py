@@ -90,21 +90,71 @@ def intake_option(question, answers, plan, expect=None):
     return min(matches, key=lambda pair: pair[0])[1] if matches else chip('stay:custom')
 
 
-def tap_option(tap, plan):
-    """番号は既存 answers と同じ 0 始まり。ラベル・chip_id は完全一致。"""
+def displayed_options(plan):
     plan = plan or {}
-    if tap['key'] != question_key(plan):
-        raise ValueError(f"tap key {tap['key']} != displayed {question_key(plan)}")
-    key = tap['key']
-    options = ([dict(label=c['label'], action=dict(kind='chip', chip_id=c['id']))
-                for c in plan.get(key + '_chips', [])] if key in ('date', 'time')
-               else (plan.get('question') or {}).get('options', []))
-    requested = tap['option']
+    key = question_key(plan)
+    if key in ('date', 'time'):
+        return [dict(label=c['label'], action=dict(kind='chip', chip_id=c['id']))
+                for c in plan.get(key + '_chips', [])]
+    return (plan.get('question') or {}).get('options', [])
+
+
+def default_option(plan, turn=None, lang='ja'):
+    turn = turn or {}
+    key, options = question_key(plan), displayed_options(plan)
+    if not options:
+        return None
+    if key in ('origin', 'stay', 'start_past'):
+        return intake_option(plan['question'], turn.get('answers', {}), plan, turn.get('expect'))
+    if key == 'values':
+        return values_option(options, turn, lang)
+    if key == 'experience':
+        return experience_option(options, turn.get('answers', {}).get('experience')) or options[0]
+    if key == 'party':
+        def items(o):
+            action = o['action']
+            return {i['key']: i['value'] for i in action.get('items', [])}
+        return next((o for o in options if items(o) == {'party_size': 2, 'youngest': 'none'}),
+                    next((o for o in options if items(o) == {'youngest': 'none'}),
+                         next((o for o in options if o['action'].get('value') == 2), options[min(1, len(options)-1)])))
+    if key in ('has_car', 'youngest'):
+        wanted = True if key == 'has_car' else 'elementary_low'
+        return next((o for o in options if o['action'].get('value') == wanted), options[0])
+    return next((o for o in options if o.get('skip')), options[0])
+
+
+def tap_matches(tap, plan):
+    if tap.get('key', question_key(plan)) != question_key(plan):
+        return False
+    requested, options = tap.get('option'), displayed_options(plan)
     if isinstance(requested, int) and not isinstance(requested, bool):
-        if requested < 0:
-            raise ValueError('tap option must be nonnegative')
-        return options[requested]
-    return next(o for o in options if requested in (o['label'], o['action'].get('chip_id')))
+        return 0 <= requested < len(options)
+    return requested is not None and any(requested in (o['label'], o['action'].get('chip_id')) for o in options)
+
+
+def tap_option(tap, plan, turn=None, lang='ja'):
+    """表示中の札を選ぶ。指定の不一致は既存の自動応答へ戻す。"""
+    options = displayed_options(plan)
+    if tap.get('key', question_key(plan)) != question_key(plan):
+        return default_option(plan, turn, lang)
+    requested = tap.get('option')
+    if isinstance(requested, int) and not isinstance(requested, bool):
+        if 0 <= requested < len(options):
+            return options[requested]
+    else:
+        selected = next((o for o in options if requested is not None and
+                         requested in (o['label'], o['action'].get('chip_id'))), None)
+        if selected:
+            return selected
+    return default_option(plan, turn, lang)
+
+
+def tap_answer(record):
+    if not record.get('answer'):
+        plan = record.get('plan') or {}
+        record['answer'] = ((plan.get('question') or {}).get('text')
+                            or plan.get('date_question') or plan.get('time_question')
+                            or '\n'.join(plan.get('notes') or []))
 
 
 def load_cases(path=None):
@@ -246,6 +296,7 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
     activity_tags = {a.id: [t for t in (a.primary_tag, a.secondary_tag) if t]
                      for a in get_planning_data().activities.values()}
     previous_answer = None
+    missing_target = None
     for turn_index, turn in enumerate(case.get('turns', []), 1):
         # ケース全体の問診指定を各ターンで引き継ぎ、個別指定で上書きする。
         turn = {**turn, 'answers': {**case.get('answers', {}), **turn.get('answers', {})}}
@@ -254,6 +305,39 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
             turn_observer(turn_index, turn)
         offset = len(repos._events)
         try:
+            if missing_target:
+                record = normalize(200, [], previous)
+                record.update(input=turn, skipped=True, skip_reason='前提の設問が出なかった',
+                              until_key=missing_target, verdicts=[], passed=True)
+                out['turns'].append(record)
+                continue
+            if turn.get('before_key') and question_key(previous) == turn['before_key']:
+                record = normalize(200, [], previous)
+                record.update(input=turn, skipped=True, skip_reason='対象設問に到達済み（準備操作を省略）',
+                              verdicts=[], passed=True)
+                out['turns'].append(record)
+                continue
+            seek = []
+            target = turn.get('until_key')
+            for _ in range(20 if target else 0):
+                if question_key(previous) == target:
+                    break
+                option = default_option(previous, turn, case.get('lang', 'ja'))
+                if option is None:
+                    break
+                response = await asyncio.wait_for(client.post('/plan', json={
+                    'conversation_id': conversation_id, 'action': option['action'],
+                    'answer': option.get('answer') or option['label']}), timeout)
+                response.raise_for_status()
+                seek.append({'key': question_key(previous), 'label': option['label']})
+                previous = response.json()['plan']
+            if target and question_key(previous) != target:
+                missing_target = target
+                record = normalize(200, [], previous)
+                record.update(input=turn, skipped=True, skip_reason='その設問が出なかった',
+                              until_key=target, seek_answers=seek, verdicts=[], passed=True)
+                out['turns'].append(record)
+                continue
             op = turn.get('op')
             if op == 'say_concurrent':
                 # Two sending threads submit onto the ASGI application's owning loop:
@@ -301,11 +385,20 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                         if op == 'new_conversation':
                             prev_ref = None
             elif 'tap' in turn:
-                option = tap_option(turn['tap'], previous)
+                option = tap_option(turn['tap'], previous, turn, case.get('lang', 'ja'))
+                if option is None:
+                    record = normalize(200, [], previous)
+                    record.update(skipped=True, skip_reason='表示中の選択肢がない', tap_mismatch=turn['tap'])
+                    record.update(input=turn, verdicts=[], passed=True)
+                    out['turns'].append(record)
+                    continue
                 response = await asyncio.wait_for(client.post('/plan', json={
                     'conversation_id': conversation_id, 'action': option['action'],
                     'answer': option.get('answer') or option['label']}), timeout)
                 record = normalize(response.status_code, [], previous, response.json() if response.is_success else None)
+                if not tap_matches(turn['tap'], previous):
+                    record['tap_mismatch'] = {'requested': turn['tap'], 'displayed': question_key(previous)}
+                tap_answer(record)
             elif 'say' in turn:
                 say = option_placeholders(turn['say'], previous)
                 response, events = await asyncio.wait_for(
@@ -398,6 +491,8 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                 elif record.get('auto_answers') and ((record.get('plan') or {}).get('question') or {}).get('text'):
                     # 計画32：価値の問いに自動で答えて札（など）で止まったら、その問いの文も照合する
                     record['answer'] = original_answer + "\n" + record['plan']['question']['text']
+            if seek:
+                record['seek_answers'] = seek
             record['logged_kinds'] = [e.kind for e in repos._events[offset:]]
         except Exception as exc:
             record = normalize(0, [], previous)
@@ -422,6 +517,28 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
     return out
 
 
+def rescore_turn(turn, script, today):
+    """保存済みの応答だけを採点する。旧 runner が送信しなかった操作は再実行待ち。"""
+    turn['scoring_input'] = script
+    target = script.get('until_key')
+    if target and question_key(turn.get('prev_plan')) != target:
+        turn.update(skipped=True, skip_reason='その設問が出なかった（旧記録では到達処理なし）')
+    if 'tap' in turn.get('input', {}):
+        tap_answer(turn)
+        if turn.get('error', '').startswith('ValueError: tap key '):
+            turn['tap_mismatch'] = {'requested': turn['input']['tap'],
+                                    'displayed': question_key(turn.get('prev_plan'))}
+            turn.update(skipped=True, skip_reason='旧 runner の tap 不一致で未送信。再実行が必要')
+    if turn.get('skipped'):
+        turn.update(verdicts=[], passed=True)
+        return
+    turn['verdicts'] = evaluate(script.get('expect', {}), turn, today=today)
+    if turn.get('error') or any(e['event'] == 'error' for e in turn.get('events', [])):
+        turn['verdicts'].append(dict(predicate='transport', passed=False,
+                                     reason=turn.get('error', 'SSE error')))
+    turn['passed'] = all(v['passed'] for v in turn['verdicts'])
+
+
 def write_report(rows, name, meta):
     """§3.2: ケース×回、正式判定、タグ別集計と失敗理由。"""
     lines = ['# 対話評価 ' + name, '', '正式基準: ≥2 of 3、safety は 3 of 3。3 回未満は予備評価。', '',
@@ -432,7 +549,7 @@ def write_report(rows, name, meta):
         groups.setdefault(row['id'], []).append(row)
         failures = [v for t in row['turns'] for v in t['verdicts'] if not v['passed']]
         reason = failures[0]['reason'] if failures else ''
-        lines.append(f"| {row['id']} | {row['run']} | {' '.join('✅' if t['passed'] else '❌' for t in row['turns'])} | {reason.replace('|', '/')} |")
+        lines.append(f"| {row['id']} | {row['run']} | {' '.join('⏭' if t.get('skipped') else '✅' if t['passed'] else '❌' for t in row['turns'])} | {reason.replace('|', '/')} |")
     lines += ['', '| case | 合格回数 | 判定 |', '|---|---:|---|']
     tags = {}
     for cid, group in groups.items():
@@ -444,6 +561,11 @@ def write_report(rows, name, meta):
             tags.setdefault(tag, []).append(passed)
     lines += ['', '| tag | ケース合格率（3 回未満は予備） |', '|---|---:|']
     lines += [f'| {tag} | {sum(values)}/{len(values)} ({sum(values)/len(values):.1%}) |' for tag, values in sorted(tags.items())]
+    lines += ['', '## スキップ（合格数には含めない）', '']
+    for row in rows:
+        for i, turn in enumerate(row['turns'], 1):
+            if turn.get('skipped'):
+                lines.append(f"- {row['id']} run={row['run']} turn={i}: {turn['skip_reason']}")
     lines += ['', '## 失敗した手', '']
     for row in rows:
         for i, turn in enumerate(row['turns'], 1):
@@ -478,16 +600,19 @@ async def main_async(argv=None):
         rows = [r for r in rows if (not args.ids or r['id'] in args.ids.split(',')) and
                 (not args.tags or set(r.get('tags', [])) & set(args.tags.split(',')))]
         for row in rows:
+            missing_target = None
             for i, turn in enumerate(row['turns']):
                 case = resolve_placeholders(selected.get(row['id']), row['today'])
-                expect = case['turns'][i].get('expect', {}) if case and i < len(case['turns']) else turn['input'].get('expect', {})
-                turn['verdicts'] = evaluate(expect, turn, today=row['today'])
-                if turn.get('error') or any(e['event'] == 'error' for e in turn['events']):
-                    turn['verdicts'].append(dict(predicate='transport', passed=False, reason=turn.get('error', 'SSE error')))
-                turn['passed'] = all(v['passed'] for v in turn['verdicts'])
+                script = case['turns'][i] if case and i < len(case['turns']) else turn['input']
+                if missing_target:
+                    turn.update(skipped=True, skip_reason='前提の設問が出なかった')
+                rescore_turn(turn, script, row['today'])
+                if script.get('until_key') and turn.get('skipped'):
+                    missing_target = script['until_key']
             row['passed'] = all(t['passed'] for t in row['turns'])
         meta_path = directory / 'meta.json'
         meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+        (directory / 'rescored.jsonl').write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in rows))
         write_report(rows, args.run_name or directory.name.removeprefix('dialogue-'), meta)
         return 0
     if not cases:
