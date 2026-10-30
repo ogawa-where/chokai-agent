@@ -1165,13 +1165,13 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             easy = r"ゆっくり(?:したい|歩きたい|回りたい|過ごしたい|め)|のんびり(?:したい|過ごしたい|歩きたい)|楽に|らくに|無理なく|疲れない|\b(?:take it easy|slower pace|more relaxed|less walking|easier)\b"
             hard = r"しっかり歩きたい|がっつり|きつくても|\b(?:more hiking|harder|challenging)\b"
             if re.search(easy, pace_text) or (re.search(r"少なく|減らして|少なめ|fewer|less stops", pace_text) and re.search(r"ゆっくり|のんびり", pace_text)):
-                if args.effort is None:
+                if args.effort is None and not named:
                     act("effort", "easy")
                 if not explicit_values:
                     observe_value(out.state, "rest", 2, 1, source="refine")
                     observe_value(out.state, "move", -1, 1, source="refine")
             elif re.search(hard, pace_text):
-                if args.effort is None:
+                if args.effort is None and not named:
                     act("effort", "hard")
                 if not explicit_values:
                     observe_value(out.state, "move", 2, 1, source="refine")
@@ -2870,21 +2870,30 @@ _EFFORT_WORD = {"ゆったり": "easy", "らく": "easy", "楽": "easy", "ふつ
                 "easy": "easy", "normal": "normal", "moderate": "normal", "active": "hard", "hard": "hard"}
 
 
+# 体力の値の語。「楽しい」「楽しみ」の「楽」、「普通の」は値にしない。「しっかりめ」は「しっかり」。
+_EFFORT_VALUE = re.compile(r"(ゆったり|らく(?!しい|しく|しみ)|楽(?!し|しい|しく|しみ|天)|ふつう|普通(?!の)|しっかり)(?:め|目)?"
+                           r"|\b(easy|normal|moderate|active|hard)\b")
+_EFFORT_NEG_BEFORE = re.compile(r"\b(?:not|no|rather than|instead of)\s+(?:(?:too|very|so|that|really|super|overly)\s+)?[「『\"']?$")
+_EFFORT_NEG_AFTER = re.compile(r"[」』\"'\s]*(?:に|で)?(?:は)?(?:じゃなく|ではなく|じゃない|ではない|でなく|でない)")
+
+
 def _named_effort(text):
-    """「体力をしっかりに」「activity level to Active」のように、体力の値を名指ししたときだけ値を返す。"""
+    """「体力をしっかりに」「activity level to Active」のように、体力の値を名指ししたときだけ値を返す。
+    否定した値（「しっかりじゃなくて」「not (too) active」）は採らず、最後に肯定した値を採る（計画62）。
+    肯定の値が無ければ None（今の値のまま）。"""
     text = unicodedata.normalize("NFKC", text).lower()
-    words = r'ゆったり|らく|楽|ふつう|普通|しっかり|\b(?:easy|normal|moderate|active|hard)\b'
-    if not (_NAMED_EFFORT.search(text) or re.search(r'体力|\b(?:not|no|rather than|instead of)\b', text)
-            or re.search(r'(?:ゆったり|しっかり|らく|ふつう|普通).*(?:じゃ|では|でなく)', text)):
+    # 体力の句から後ろだけを見る（「楽しい場所で、体力は普通」の前半を拾わない）
+    m0 = re.search(r"体力|\bactivity level\b|\bfitness\b|\bstamina\b", text)
+    scope = text[m0.start():] if m0 else text
+    affirmed, negated = [], False
+    for m in _EFFORT_VALUE.finditer(scope):
+        if _EFFORT_NEG_BEFORE.search(scope[:m.start()]) or _EFFORT_NEG_AFTER.match(scope, m.end()):
+            negated = True
+            continue
+        affirmed.append(_EFFORT_WORD[m.group(1) or m.group(2)])
+    # 「体力」の語が無いときは、名指しの形か「AじゃなくてB」「not A, B」の形だけを体力の言い方と読む
+    if not (m0 or _NAMED_EFFORT.search(text) or negated):
         return None
-    affirmed = []
-    for m in re.finditer(words, text):
-        before, after = text[:m.start()], text[m.end():]
-        if re.search(r'(?:\b(?:not|no|rather than|instead of)\s+)[「『"\s]*$', before):
-            continue
-        if re.match(r'[」』"\s]*(?:じゃなく|ではなく|じゃない|ではない|でなく)', after):
-            continue
-        affirmed.append(_EFFORT_WORD[m.group()])
     return affirmed[-1] if affirmed else None
 
 
