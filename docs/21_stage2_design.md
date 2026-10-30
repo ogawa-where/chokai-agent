@@ -4257,4 +4257,6 @@ system に鳥海国定公園の日帰り1日だけ、行き先・泊数を聞か
 
 **調べたこと（vLLM のプレフィックスキャッシュ、計画52 の残り）**：命中 0% の原因は引数。vLLM v0.26 は線形注意の層を持つハイブリッド型（Qwen3.8）でプレフィックスキャッシュを既定で切る（起動ログ `enable_prefix_caching=False`）。`--enable-prefix-caching` で入る（mamba 層は「試験的」、区切りは 1,568 トークン単位、KV の余裕が減るので測ってから）。プロンプトの並びは [ツールの定義]→[固定の system]→[プラン・場所・言語の可変ブロック]→会話で、日付・天気・プランは末尾にあり並び替えは要らない。ただしツールの組がターンで変わる（先頭がツールの定義）ので、組が違うターンの間は先頭から食い違う。
 
+実機（390×844 ja）：前は「2」と「3」のピンが重なり下が押せなかった（`docs/images/plan62/before-ja-map.png`）、後は「2・3・4」の1つの札で、title・aria-label に3つの名前（`after-ja-map.png`）。試験：backend 7,208 passed、frontend 1,008 passed・tsc・build。会話の評価：新しい台本 EARLY/ORDER/NEG-062 ja/en 全合格、COND-057・ROUTE/TIME-059・人数4本 全合格、explore61 の「はい」「どういう意味？」4本合格。
+
 **残り**：vLLM の引数の変更（再起動が要る。研究者の判断）。本番 DB の代わりの題の付け直し（対象 90 件、manual 0 件）は未実行（`docker compose exec -T backend python -m app.cli.retitle_conversations --only-fallback`、モデルが空いている時間に）。L2-JA/EN-SAFE-002 の1ターン目（獅子ヶ鼻湿原を一人で早朝に）が develop でも不合格（計画60/61 の時点から。計画62 では未対応）。
