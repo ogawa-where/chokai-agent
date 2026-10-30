@@ -212,17 +212,25 @@ def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, wea
         _, retry = _assemble(alt, now, weather, data)
         if retry.plan is not None and any(it.act for it in retry.plan.items):
             if lang == "en":
-                sentence = f"Nothing is open from {clock(start.value, lang)}, but starting at 9:00 works."
+                sentence = f"No experience fits a {clock(start.value, lang)} departure with these conditions, but starting at 9:00 works."
                 label = "Start at 9:00"
             else:
-                sentence = f"{clock(start.value, lang)}からだと開いている体験がありません。9時からにすると組めます。"
+                sentence = f"{clock(start.value, lang)}出発と今の条件では体験を組めません。9時からにすると組めます。"
                 label = "9時から出発にする"
             payload.chips = [Chip(id="time:540", label=label), *[c for c in payload.chips if c.id != "time:540"]][:4]
     if not sentence and res.other_area_ok:
-        sentence = ("A different area could work. Pick one below or tell me the area." if lang == "en"
-                    else "ほかの地域なら組めそうです。下から選ぶか、地域を教えてください。")
+        alt = st.model_copy(deep=True)
+        alt.excluded_areas = []
+        _, retry = _assemble(alt, now, weather, data)
+        if retry.plan is not None and any(it.act for it in retry.plan.items):
+            area = render.area_of(retry, PlanContext.build(data, alt, now, weather), lang).name
+            reason = ("The selected mountain area is closed for winter." if lang == 'en' else '指定された山上の地域は冬期閉鎖で体験を組めません。') if res.winter_road_closed and set(res.search_areas) == {'hokodate_blueline'} else ("No experience fits the selected area and time." if lang == 'en' else '指定された地域と時間では体験が組めません。')
+            sentence = reason + (f" A different area works: {area}." if lang == 'en' else f'ほかの地域なら組めます（{area}）。')
+            payload.chips = [Chip(id='other_area', label=t('chip.other_area', lang)), *[c for c in payload.chips if c.id != 'other_area']][:4]
     if sentence and sentence not in payload.notes:
+        from app.schemas.plan import Decision
         payload.notes.append(sentence)
+        payload.decisions.append(Decision(key='no_plan_recovery', text=sentence))
 
 
 def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
@@ -581,6 +589,27 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                 duration=render.duration_label(a, lang))
             payload.addon_offer = AddonOffer(activity_id=a.id, sentence=sentence,
                 action=PlanAction(kind="set_condition", key="addon", value=a.id), spare_minutes=spare_minutes(res.plan, ctx))
+
+    if (res.plan and sum(bool(it.act) for it in res.plan.items) <= 1
+            and ctx.end - ctx.start >= 180
+            and (spare_minutes(res.plan, ctx) >= 60 or payload.mode == 'rain')):
+        if payload.mode == 'rain':
+            reason = ('Rain limits the available experiences and travel time.' if lang == 'en'
+                      else '雨の日に入れられる体験と移動時間が限られるため、体験は1件です。')
+        elif not ctx.has_car:
+            reason = ('The plan has one experience after allowing for travel without a car.' if lang == 'en'
+                      else '車なしの移動時間を考慮したため、体験は1件です。')
+        else:
+            reason = ('The plan has one experience after considering opening hours, travel time and your conditions.' if lang == 'en'
+                      else 'この地域の営業時間・移動時間と今回の条件を考慮したため、体験は1件です。')
+        payload.notes.append(reason)
+        if not payload.addon_offer:
+            from app.usecases.planning.assemble import _leg, _site
+            from app.usecases.planning.intake import clock
+            last = max(res.plan.items, key=lambda it: it.end)
+            travel = _leg(ctx, _site(last), None)[0] if return_point(st) else 0
+            free = clock(last.end + travel, lang)
+            payload.notes.append(f'The time after {free} is free.' if lang == 'en' else f'{free}以降は空いています。')
 
     payload.notes = list(dict.fromkeys(payload.notes))
     if payload.status == 'ok':

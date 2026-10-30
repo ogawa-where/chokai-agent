@@ -286,6 +286,9 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
             st.conditions.has_car.status = "confirmed"
             res.change_note = t("change.no_car", lang)
         elif cid == "other_area":
+            if current_area is None and st.excluded_areas:
+                # no_plan has no current area: remove the restriction that failed.
+                st.excluded_areas = []
             if current_area:
                 st.excluded_areas = [*[a for a in st.excluded_areas if a != current_area], current_area]
                 if set(st.excluded_areas) >= set(data.areas):

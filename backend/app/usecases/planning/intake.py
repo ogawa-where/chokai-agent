@@ -204,6 +204,14 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     from app.usecases.planning.intake_read import topic
     interest = topic(user_text)
     word = {"のぼりたい": "山に登りたい", "登りたい": "山に登りたい"}.get(interest[0], interest[0]) if interest else ""
+    if re.search(r'nature', user_text, re.I):
+        word = 'Nature and quiet places' if re.search(r'quiet', user_text, re.I) else 'Nature'
+    elif re.search(r'自然', user_text) and re.search(r'静かな場所', user_text):
+        word = '自然と静かな場所'
+    elif lang == 'en' and word:
+        word = word.capitalize()
+    elif interest and re.search(r'海のほう', user_text):
+        word = '海のほう'
     if interest and word.casefold() not in ack.casefold():
         ack = (word + " — got it. " if lang == "en" else word + "ですね。") + ack
     for aid in dict.fromkeys(named):
