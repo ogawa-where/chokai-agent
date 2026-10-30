@@ -265,6 +265,22 @@ export function PlanItinerary({
                               <div className="slot-layout">
                                 <div className="slot-content">
                                   {image && <img src={image.url} alt={image.alt} width={64} height={48} loading="lazy" className="float-right ml-2 rounded-[12px] object-cover" />}
+                                  {s.kind === "lunch" ? (
+                                    // お昼の札の名前を押しても、体験と同じく地図のピンへ寄る（研究者 2026-10-31：まとまったピンの2番目）
+                                    <button
+                                      type="button"
+                                      className="slot-title w-full text-left"
+                                      aria-expanded={openNo === s.no}
+                                      onClick={() => {
+                                        const next = openNo === s.no ? null : s.no;
+                                        setLocalNo(next);
+                                        onFocusCard?.(next);
+                                        logEvent(conversationId, { kind: "activity", no: s.no });
+                                      }}
+                                    >
+                                      {s.title}
+                                    </button>
+                                  ) : (
                                   <p
                                     className={
                                       s.kind === "free" ? "free-note" : "slot-title"
@@ -277,6 +293,7 @@ export function PlanItinerary({
                                         })
                                       : s.title}
                                   </p>
+                                  )}
                                   {s.kind === "lunch" && <span className="text-sm text-muted-foreground">{t("plan.lunch_tag")}</span>}
                                   <LunchDetails
                                     slot={s}
