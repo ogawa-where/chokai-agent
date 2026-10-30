@@ -911,3 +911,17 @@ def test_b5_rain_question_keeps_selected_shrine():
     state.asked.extend(['rain', 'effort', 'intake_done'])
     result = p.plan(state, NOW, weather, data=DATA, lang='en')
     assert 'ACT-0802' in {s.activity_id for s in result.slots}
+
+
+@pytest.mark.parametrize('lang,yes', [('ja', 'はい'), ('en', 'yes')])
+def test_plan62_yes_reply_is_one_sentence_without_card_heading(lang, yes):
+    """計画62：設問カードの最中の「はい」の返事は1文で、カードの見出し（問いの文）を繰り返さない。"""
+    from app.usecases.conversation_memory import omit_repeated_pending_question
+    from app.usecases.i18n import t
+    heading = t('question.values', lang)
+    shown = card('values')
+    shown.question.text = heading
+    result = clarification_payload(shown, yes, lang, kind='choose')
+    said = omit_repeated_pending_question(result.question.text, result, heading, lang)
+    assert said == t('intake.help.omakase', lang)
+    assert '2つまで' not in said and 'up to two' not in said and '下から' not in said

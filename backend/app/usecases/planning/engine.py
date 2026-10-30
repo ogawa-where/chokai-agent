@@ -21,7 +21,7 @@ from app.usecases.planning import render
 from app.usecases.planning.change_notes import join_notes, outcome_notes
 from app.usecases.planning.intake import active
 from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
-from app.usecases.planning.context import DAY_START, SLOT_NAMES, PlanContext, duration_data
+from app.usecases.planning.context import DAY_START, EARLIEST_START, SLOT_NAMES, PlanContext, duration_data
 from app.usecases.planning.dates import JST, date_choice_question, md_label, weekday_ja
 from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
 from app.usecases.planning.restore import apply_restore, attach_dismissed
@@ -76,10 +76,11 @@ def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningDa
             out.setdefault(key.split('#')[0], []).append(data.activities[aid].name(lang))
         return out
     after = slot_map(res.plan.items)
-    if set(before.values()) == set(after.values()) and before_times is not None:
+    if list(before.values()) == list(after.values()) and before_times is not None:
         times = {it.act.id: render.hm(it.begin) for it in res.plan.items if it.act}
         if before_times != times:
             return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
+        return t('diff.unchanged_area', lang)
     note = classified_diff(titles(before), titles(after), lang)
     return t('diff.unchanged_area', lang) if note == t('diff.unchanged', lang) else note
 
@@ -352,7 +353,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
 
     # A stated departure must be confirmed before the safety clamp can move it.
     stated = st.conditions.start_time
-    earliest = PlanContext.earliest_for(st.conditions.visit_date.value, now) or DAY_START
+    earliest = PlanContext.earliest_for(st.conditions.visit_date.value, now) or EARLIEST_START
     marker = f'start_past:{stated.value}'
     if (st.conditions.visit_date.value == today and stated.value is not None
             and stated.status in ('confirmed','inferred') and earliest-stated.value >= 30

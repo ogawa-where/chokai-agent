@@ -157,6 +157,12 @@ def check(name, expected, record, *, today=None, prev=None):
         old = sum(bool(s.get('activity_id')) for s in before.get('slots', []))
         new = sum(bool(s.get('activity_id')) for s in slots)
         return (new > old if name.endswith('gt_prev') else new < old) == expected
+    if name == 'plan.activities_order_same_prev':
+        before = record.get('prev_plan')
+        if before is None:
+            return False
+        ids = lambda p: [s['activity_id'] for s in p.get('slots', []) if s.get('activity_id')]
+        return (ids(before) == [s['activity_id'] for s in slots if s.get('activity_id')]) == expected
     if name in ('plan.activities_same_prev', 'plan.start_changed_prev'):
         before = record.get('prev_plan')
         if before is None:
@@ -215,6 +221,8 @@ def check(name, expected, record, *, today=None, prev=None):
         return (p.get('date') or conditions.get('visit_date', {}).get('value')) == resolve_date(expected, today)
     if name in ('plan.start', 'plan.end'):
         return conditions.get(name[5:] + '_time', {}).get('value') == expected
+    if name == 'plan.slots_start_min':
+        return bool(slots) and all(s.get('start') and sum(int(v) * unit for v, unit in zip(s['start'].split(':'), (60, 1))) >= expected for s in slots)
     if name == 'plan.count_min':
         return all(sum(bool(s.get('activity_id')) and s.get('slot') == period for s in slots) >= count for period, count in expected.items())
     if name == 'plan.lunch_kind':

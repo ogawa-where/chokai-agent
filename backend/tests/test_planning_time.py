@@ -57,7 +57,7 @@ def test_sunset_of_the_fixture_days():
     (540, 780, (540, 720, 780, 780), {2}),
     (540, 750, (540, 720, 720, 720), {1, 2}),
     (None, 18 * 60, (540, 720, 780, SUNSET), set()),  # 日の入りを超えない
-    (8 * 60, None, (540, 720, 780, SUNSET), set()),  # 9:00 より前は 9:00
+    (8 * 60, None, (480, 720, 780, SUNSET), set()),  # 6:00 以降は指定どおり
 ])
 def test_bounds_table(start, end, bounds, passed):
     kw = {}
@@ -206,10 +206,10 @@ def test_set_start_time_hm_and_minutes():
     assert st.conditions.start_time.value == 600 and res.change_note == "出発を10:00にしました"
 
 
-def test_set_start_time_before_nine_is_nine():
+def test_set_start_time_before_nine_is_accepted():
     st, res = _set("start_time", "7:30")
-    assert st.conditions.start_time.value == 540
-    assert res.change_note == "出発を9:00にしました"
+    assert st.conditions.start_time.value == 450
+    assert res.change_note == "出発を7:30にしました"
 
 
 def test_set_end_time():
@@ -305,13 +305,13 @@ def test_set_start_time_too_late_is_rejected(value):
         _set("start_time", value, day=LATE_DAY)
 
 
-def test_set_end_time_before_nine_is_rejected():
+def test_set_end_time_before_six_is_rejected():
     with pytest.raises(ActionError, match="終了が早すぎます"):
-        _set("end_time", "8:30")
+        _set("end_time", "5:30")
 
 
 def test_zero_minutes_is_a_value_not_unset():
-    """0 は「未設定」ではない（is not None で判定）。出発 0 は 9:00 に、終了 0 は出発に詰まる。"""
+    """0 は「未設定」ではない（is not None で判定）。終了 0 は出発に詰まる。"""
     st = state(DAY)
     st.conditions.end_time.value = 0
     ctx = _ctx(st)

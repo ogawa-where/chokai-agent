@@ -333,8 +333,9 @@ def clarification_payload(shown, text, lang, *, kind=None):
     from app.usecases.i18n import _RULES
     help_key = q.key if kind == 'explain' and 'intake.help.' + q.key in _RULES else 'default' if kind == 'explain' else 'choose'
     lead = t('intake.help.' + help_key, lang)
+    # 聞き直しの返事は1文。おまかせがあるカードは「決めにくければ「おまかせ」で進めます。」だけ（計画62）
     if kind == 'choose' and any(o.skip or o.action.value == 'omakase' or o.action.chip_id == 'omakase' for o in q.options):
-        lead += (' ' if lang == 'en' else '') + t('intake.help.omakase', lang)
+        lead = t('intake.help.omakase', lang)
     # 元の受け止めは繰り返さず、問いと選択肢を保つ。
     body = q.text[len(q.lead):] if q.lead and q.text.startswith(q.lead) else q.text
     # lead の無い日付・時刻のカード（notes 由来）は前の受け止め（「おまかせで組みますね。」）を含むので、最後の問いの文だけ残す

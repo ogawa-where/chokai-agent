@@ -43,7 +43,7 @@ from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t as tr
 from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning import render
-from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START, PlanContext
+from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START, EARLIEST_START, PlanContext
 from app.usecases.planning.dates import (
     JST,
     NOW,
@@ -1174,18 +1174,20 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             # 文の名指しが LLM の値より優先（LLM が「normal」を渡して変わらなかった）
             args = args.model_copy(update={"effort": None})
             act("effort", named)
+        elif re.search(r'(?:ゆったり|らく|楽|ふつう|普通|しっかり|\b(?:easy|normal|moderate|active|hard)\b)', pace_text) and re.search(r'じゃなく|ではなく|じゃない|ではない|でなく|\b(?:not|no|rather than|instead of)\b', pace_text):
+            args = args.model_copy(update={"effort": None})
         negated = re.search(r"ない|なく|ません|ではなく|じゃなく|not\b|don't\b|do not\b|no\b", pace_text.replace("無理なく", "").replace("疲れない", ""))
         if not negated:
             easy = r"ゆっくり(?:したい|歩きたい|回りたい|過ごしたい|め)|のんびり(?:したい|過ごしたい|歩きたい)|楽に|らくに|無理なく|疲れない|\b(?:take it easy|slower pace|more relaxed|less walking|easier)\b"
             hard = r"しっかり歩きたい|がっつり|きつくても|\b(?:more hiking|harder|challenging)\b"
             if re.search(easy, pace_text) or (re.search(r"少なく|減らして|少なめ|fewer|less stops", pace_text) and re.search(r"ゆっくり|のんびり", pace_text)):
-                if args.effort is None:
+                if args.effort is None and not named:
                     act("effort", "easy")
                 if not explicit_values:
                     observe_value(out.state, "rest", 2, 1, source="refine")
                     observe_value(out.state, "move", -1, 1, source="refine")
             elif re.search(hard, pace_text):
-                if args.effort is None:
+                if args.effort is None and not named:
                     act("effort", "hard")
                 if not explicit_values:
                     observe_value(out.state, "move", 2, 1, source="refine")
@@ -1486,7 +1488,10 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
     if start == NOW:
         start = now_minutes if day == today and now_minutes is not None else DAY_START
     if start is not None:
-        start = max(DAY_START, start)
+        if start < EARLIEST_START:
+            out.warnings.append(tr("err.start_early", lang))
+            out.dropped.append(f"start_time:{start}")
+            return resolved
         cap = day_end_of(day)
         if not act("start_time", start) and start > cap - DAY_OVER_MARGIN_MIN:
             # 遅すぎる出発は条件にしない（前の出発のまま）。黙って 9:00 で組まず、注記で伝える
@@ -1520,6 +1525,12 @@ def _diff_note(before: PlanPayload | None, after: PlanPayload, lang: str = "ja")
     if before is None or before.status != "ok" or after.status != "ok" or before.date != after.date:
         return ""
     from app.usecases.planning.change_notes import classified_diff
+    old_order = [s.activity_id for s in before.slots if s.activity_id]
+    new_order = [s.activity_id for s in after.slots if s.activity_id]
+    if old_order == new_order and [s.title for s in before.slots if s.activity_id] == [s.title for s in after.slots if s.activity_id]:
+        if [(s.activity_id, s.start) for s in before.slots] != [(s.activity_id, s.start) for s in after.slots]:
+            return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
+        return tr('diff.unchanged', lang)
     note = classified_diff(_slot_titles(before), _slot_titles(after), lang)
     if note == tr('diff.unchanged', lang) and [(s.activity_id, s.start) for s in before.slots] != [(s.activity_id, s.start) for s in after.slots]:
         return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
@@ -1596,7 +1607,7 @@ def recognized_plan_request(turn: PlanTurn) -> bool:
             or wants_another_plan(turn.user_text, date_changed=True)):
         if not ops_from_text(turn.user_text, turn):
             return False
-    return (edit_turn_requested(turn) or day_shape_request(turn.user_text)
+    return (edit_turn_requested(turn) or day_shape_request(turn.user_text) or bool(_named_effort(turn.user_text))
             or normal_plan_readers(turn) or bool(ops_from_text(turn.user_text, turn)))
 
 
@@ -2614,7 +2625,14 @@ def _kept_reason(text: str, p: PlanPayload, lang: str = "ja") -> str:
     if not _CHANGE_LOG["en" if lang == "en" else "ja"].search(note) or not re.search(r"プランは変わりませんでした|plan did not change", note):
         return text
     condition = strip_change_log(note, lang).rstrip("。. ")
-    reason = tr("req.kept", lang)
+    from app.usecases.planning.condition_request import kept_condition_reason
+    keys = [k for k, patterns in {
+        'effort': r'体力|Activity level', 'party_size': r'人数|Party size',
+        'youngest': r'同行者|Youngest', 'has_car': r'車を|Car ',
+        'wheelchair': r'車椅子|Wheelchair', 'pets': r'ペット|Pets',
+        'has_75plus': r'75歳|75\+',
+    }.items() if re.search(patterns, condition, re.I)]
+    reason = kept_condition_reason(p, keys, lang) if hasattr(p, 'plan_state') else tr("req.kept", lang)
     if not condition or condition not in text or reason in text:
         return text
     i = text.index(condition) + len(condition)
@@ -2955,16 +2973,37 @@ _SITUATIONAL_WORDS = {
 
 
 _NAMED_EFFORT = re.compile(
-    r"体力(?:の目安)?(?:を|は|が)?\s*[「『\"]?(らく|楽|ふつう|普通|しっかり)"
+    r"体力(?:の目安)?(?:を|は|が)?\s*[「『\"]?(ゆったり|らく|楽|ふつう|普通|しっかり)"
     r"|\b(?:activity level|fitness(?: level)?|stamina)\s*(?:to|=|:|set to|at|as|of)?\s*[\"“'']?(easy|normal|moderate|active|hard)\b")
-_EFFORT_WORD = {"らく": "easy", "楽": "easy", "ふつう": "normal", "普通": "normal", "しっかり": "hard",
+_EFFORT_WORD = {"ゆったり": "easy", "らく": "easy", "楽": "easy", "ふつう": "normal", "普通": "normal", "しっかり": "hard",
                 "easy": "easy", "normal": "normal", "moderate": "normal", "active": "hard", "hard": "hard"}
 
 
+# 体力の値の語。「楽しい」「楽しみ」の「楽」、「普通の」は値にしない。「しっかりめ」は「しっかり」。
+_EFFORT_VALUE = re.compile(r"(ゆったり|らく(?!しい|しく|しみ)|楽(?!し|しい|しく|しみ|天)|ふつう|普通(?!の)|しっかり)(?:め|目)?"
+                           r"|\b(easy|normal|moderate|active|hard)\b")
+_EFFORT_NEG_BEFORE = re.compile(r"\b(?:not|no|rather than|instead of)\s+(?:(?:too|very|so|that|really|super|overly)\s+)?[「『\"']?$")
+_EFFORT_NEG_AFTER = re.compile(r"[」』\"'\s]*(?:に|で)?(?:は)?(?:じゃなく|ではなく|じゃない|ではない|でなく|でない)")
+
+
 def _named_effort(text):
-    """「体力をしっかりに」「activity level to Active」のように、体力の値を名指ししたときだけ値を返す。"""
-    m = _NAMED_EFFORT.search(text)
-    return _EFFORT_WORD.get(m.group(1) or m.group(2)) if m else None
+    """「体力をしっかりに」「activity level to Active」のように、体力の値を名指ししたときだけ値を返す。
+    否定した値（「しっかりじゃなくて」「not (too) active」）は採らず、最後に肯定した値を採る（計画62）。
+    肯定の値が無ければ None（今の値のまま）。"""
+    text = unicodedata.normalize("NFKC", text).lower()
+    # 体力の句から後ろだけを見る（「楽しい場所で、体力は普通」の前半を拾わない）
+    m0 = re.search(r"体力|\bactivity level\b|\bfitness\b|\bstamina\b", text)
+    scope = text[m0.start():] if m0 else text
+    affirmed, negated = [], False
+    for m in _EFFORT_VALUE.finditer(scope):
+        if _EFFORT_NEG_BEFORE.search(scope[:m.start()]) or _EFFORT_NEG_AFTER.match(scope, m.end()):
+            negated = True
+            continue
+        affirmed.append(_EFFORT_WORD[m.group(1) or m.group(2)])
+    # 「体力」の語が無いときは、名指しの形か「AじゃなくてB」「not A, B」の形だけを体力の言い方と読む
+    if not (m0 or _NAMED_EFFORT.search(text) or negated):
+        return None
+    return affirmed[-1] if affirmed else None
 
 
 def pending_intake_action(shown, text, lang='ja', today=None):
