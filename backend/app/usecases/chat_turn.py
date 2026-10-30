@@ -473,14 +473,16 @@ def build_graph(
         shown = bool(turn and turn.plan_payload and turn.plan_payload.status == 'ok')
         active_tools = [*tools, edit_plan] if shown and 'edit_plan' in tools_by_name and not any(t.name == 'edit_plan' for t in tools) else tools
         from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
-        from app.usecases.pending_reply import pending_plan_allowed, plan_intent, new_plan_request
-        # 計画54（L3-EN-NAT-003）：プランが無いとき・質問待ち（need_*）のときは、プランの相談・問いへの答え・
-        # 条件の変更のときだけ plan_day を渡す。ほかは検索・scope_note で答え、待っている問いのカードは残す
+        from app.usecases.pending_reply import pending_plan_allowed, plan_intent, new_plan_request, default_plan_request, resume_plan_request
+        # 計画60：プラン無しの曖昧な相談・肯定は聞き取りへ。質問待ちは計画54どおり、
+        # 問いへの答え・条件の変更だけを通し、雑談・検索の間もカードを残す
         pending = bool(turn and turn.plan_payload and turn.plan_payload.status.startswith('need_'))
         if turn and (pending or not turn.plan_payload):
             today = (turn.now or plan_day_module.datetime.now(plan_day_module.JST)).date()
             allowed = (pending_plan_allowed(turn.plan_payload, turn.user_text, turn.lang, today, get_planning_data(settings))
-                       if pending else plan_intent(turn.user_text, today))
+                       if pending else (plan_intent(turn.user_text, today)
+                                        or default_plan_request(turn.user_text, turn.lang, today)
+                                        or resume_plan_request(turn.user_text, turn.prev_assistant, turn.lang)))
             if not allowed:
                 ordinary = [tool for tool in tools if tool.name != 'plan_day']
                 if not ordinary:
@@ -488,6 +490,9 @@ def build_graph(
                 if not state.get('tool_call_count', 0) and settings.force_first_tool_call:
                     return llm.bind_tools(ordinary, tool_choice='required')
                 return llm.bind_tools(ordinary)
+        if (turn and not turn.plan_payload and allowed and not state.get("tool_call_count", 0)
+                and "plan_day" in tools_by_name):
+            return _bind_plan_first(llm, tools)
         if turn and is_plan_reflection(turn.user_text):
             return llm
         if (turn and shown and new_plan_request(turn.user_text) and not state.get("tool_call_count", 0)
@@ -1463,7 +1468,9 @@ async def stream_chat_turn(
                        or shown.question.kind == 'edit'
                        or any(plan_day_module._short_reply(o.label) == short for o in shown.question.options)))
     consent = bool(plan_day_module.edit_turn_requested(turn))
-    if talk and not choice and not consent:
+    from app.usecases.pending_reply import resume_plan_request
+    resume = not shown and resume_plan_request(turn.user_text, turn.prev_assistant, lang)
+    if talk and not choice and not consent and not resume:
         if re.fullmatch(r'[A-Za-z]+(?:\s+[A-Za-z]+){0,2}', turn.user_text.strip()):
             lang = answer_language(turn.prev_assistant) if turn.prev_assistant else turn.lang
             talk = small_talk_kind(turn.user_text, lang) or talk
