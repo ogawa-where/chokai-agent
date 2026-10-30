@@ -94,7 +94,7 @@ from app.usecases.answer_check import (
 )
 from app.usecases import plan_day as plan_day_module
 from app.usecases.highlights import compute_highlights
-from app.usecases.answer_display import clean_english_answer
+from app.usecases.answer_display import clean_english_answer, clean_user_wording
 from app.usecases.caveats import render_caveats, required_caveats
 from app.usecases.contact_check import fix_contacts
 from app.usecases.i18n import t
@@ -1320,8 +1320,16 @@ def recheck_needed(answer_text: str, user_text: str, sources_texts: list[str], s
     return absence
 
 
+def _search_payload(raw: str) -> dict:
+    try:
+        result = json.loads(raw)
+        return result if isinstance(result, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
 def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], settings: Settings,
-                store: Any | None) -> _Recheck | None:
+                store: Any | None, *, search_outputs: list[str] | None = None) -> _Recheck | None:
     """話題の語（言い換えの組）で行を探し（場所があればその場所に触れた節だけ）、問いで意味検索する。
 
     探す語が決まらなければ None（裏取りしない）。
@@ -1337,8 +1345,14 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
     pattern = " / ".join(grep_terms or terms)
     lines = recheck_lines(settings, terms, place_terms, question=user_text, absence=absence, already=already)
     ctx = ToolContext(settings=settings, store=store)
+    searched = False
     try:
-        hits = recheck_search_hits(ctx, user_text, terms, place_terms, already=already)
+        searched = any(
+            isinstance(payload, dict) and not payload.get("error")
+            and user_text in payload.get("queries", []) and "hits" in payload
+            for raw in (search_outputs if search_outputs is not None else tool_texts) for payload in [_search_payload(raw)]
+        )
+        hits = [] if searched else recheck_search_hits(ctx, user_text, terms, place_terms, already=already)
     except Exception:  # noqa: BLE001 - 意味検索に失敗しても行の結果で続ける
         logger.exception("recheck: 意味検索に失敗した")
         hits = []
@@ -1360,6 +1374,9 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
         json.dumps({"pattern": pattern, "matches": lines, "total_matches": len(lines)}, ensure_ascii=False),
         json.dumps({"queries": [user_text], "hits": hits, "no_hit": not hits}, ensure_ascii=False),
     ]
+    if searched:
+        rc.calls = rc.calls[:1]
+        rc.outputs = rc.outputs[:1]
     rc.new_items = len(lines) + len(hits)
     logger.info("recheck: terms=%s places=%s new_lines=%d new_hits=%d", terms, place_terms[:3],
                 len(lines), len(hits))
@@ -1593,6 +1610,7 @@ async def stream_chat_turn(
     held: dict[str, list[str]] = {}
     held_order: list[str] = []
     tool_texts: list[str] = []
+    search_outputs: list[str] = []  # Query metadata stays out of factual grounding.
     plan_mode = False
     final_state: dict | None = None
     tool_calls_seen = 0
@@ -1670,6 +1688,8 @@ async def stream_chat_turn(
                 elapsed = int((time.monotonic() - started_at.pop(run_id, time.monotonic())) * 1000)
                 output = event["data"].get("output")
                 tool_texts.append(_grounding_text(_tool_output_text(output)))
+                if event["name"] == "search_knowledge":
+                    search_outputs.append(_tool_output_text(output))
                 if event["name"] in PLAN_TOOL_NAMES:
                     payload = turn.latest
                     if payload is None and turn.question:
@@ -1798,7 +1818,7 @@ async def stream_chat_turn(
         # 「手元の資料では確認できませんでした」の裏取り（1ターン1回。fact_audit S005・E02）
         t0 = time.monotonic()
         try:
-            rc = run_recheck(turn.user_text, absence, tool_texts, settings, store)
+            rc = run_recheck(turn.user_text, absence, tool_texts, settings, store, search_outputs=search_outputs)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - 裏取りに失敗しても流した本文のまま
@@ -1880,7 +1900,7 @@ async def stream_chat_turn(
                 exclude_from = len(current.rstrip())
             final = (current.rstrip() + "\n\n" + block,
                      sorted(set(final[1] if final is not None else []) | {"caveat"}))
-    # 対話試験 2026-10-19：事実回答の照合・注意文の後に日帰りの説明を確実に付ける。
+    # 計画71-C：名指しの追加依頼に限り、すでに行程にあることを伝える。
     if not plan_mode and turn.plan_payload and turn.plan_payload.status == 'ok':
         current = final[0] if final is not None else ''.join(answer)
         addition = plan_day_module.shown_activity_hint(current, turn.user_text, turn.plan_payload,
@@ -1888,9 +1908,6 @@ async def stream_chat_turn(
         if addition:
             from app.usecases.planning.edits import activities, title
             names = [title(slot, get_planning_data(settings), lang) for slot in activities(turn.plan_payload).values()]
-            from app.usecases.planning.edit_parse import mentioned_activities
-            if set(mentioned_activities(turn.user_text, get_planning_data(settings))) & set(activities(turn.plan_payload)):
-                addition = ''
             if activity_hint_known(addition, turn.user_text,
                     [message_text(m) for m in previous_messages if message_role(m) == 'assistant'], names):
                 addition = ''
@@ -1910,7 +1927,7 @@ async def stream_chat_turn(
     # Grounding/repairs above must see the original Japanese names. This final
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
-    cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_english_answer(current), lang)))
+    cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_user_wording(clean_english_answer(current)), lang)))
     if shown and shown.status.startswith('need_') and not plan_mode:
         from app.usecases.pending_reply import condition_change, question
         if question(turn.user_text) and not condition_change(turn.user_text):

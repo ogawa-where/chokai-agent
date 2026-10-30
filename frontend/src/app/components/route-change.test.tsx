@@ -273,3 +273,10 @@ it("English route summaries use start and finish labels", async () => {
   expect(await screen.findByText("Start: Roadside Station Ouchi · Finish: Haraigawa Trailhead")).toBeInTheDocument();
   setCurrentLang("ja");
 });
+
+it("aligns the long walking notice with the other route rows", async () => {
+  vi.mocked(postRoute).mockResolvedValue({ legs: [], origin, error: null, warnings: ["walk_long"] });
+  show();
+  const note = await screen.findByText("徒歩では遠い区間があります（車の利用を想定した行程です）");
+  expect(note).toHaveClass("route-walk-note");
+});

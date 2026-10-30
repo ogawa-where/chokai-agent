@@ -1179,3 +1179,6 @@ body { font-variant-numeric: tabular-nums; }
 .lunch-option-status { display: flex; align-items: center; flex-shrink: 0; font-size: 14px; }
 
 .lunch-option.is-on { background: var(--surface-cream-strong); }
+
+/* Keep the walking notice aligned with the route controls on narrow screens. */
+.route-walk-note { padding: 4px 16px; }

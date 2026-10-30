@@ -337,7 +337,7 @@ export function RouteControls({
         </div>
       )}
       {route.warnings.includes("walk_long") && (
-        <p role="status">{t("route.walk_long")}</p>
+        <p role="status" className="route-walk-note">{t("route.walk_long")}</p>
       )}
       {route.error && <p role="alert">{route.error}</p>}
     </div>

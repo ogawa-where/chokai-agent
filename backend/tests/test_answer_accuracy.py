@@ -157,7 +157,8 @@ async def test_no_rewrite_when_the_recheck_finds_nothing_new():
                            settings=settings)
     # 裏取りの行は「既に返した行」を除くので、禁煙の行は新しくない（ナレッジの喫煙の行はこの1行だけ）
     assert [s["tool"] for s in only(events, "tool_start")][1:] == ["grep_knowledge", "search_knowledge"]
-    assert not only(events, "answer_replace")
+    replacements = only(events, "answer_replace")
+    assert all(r["reasons"] == ["language_cleanup"] for r in replacements)
     assert len(llm.seen_messages) == 2
     assert "使われない" not in "".join(t["text"] for t in only(events, "token"))
 
@@ -295,3 +296,32 @@ def test_recheck_terms_exclude_materials_wording():
         "トイレの数は？", ["トイレの数は手元の資料では確認できませんでした。"], []
     )
     assert not ({"ナレッジ", "資料", "手元"} & set(terms + grep_terms))
+
+@pytest.mark.parametrize('question', [S005_Q, 'Are there toilets at Mototaki?'])
+def test_recheck_reuses_identical_search_but_still_checks_original_lines(monkeypatch, question):
+    from app.usecases import chat_turn
+    settings = Settings()
+    calls = []
+    monkeypatch.setattr(chat_turn, 'recheck_lines', lambda *a, **kw: calls.append('lines') or [{'line': 'new evidence'}])
+    monkeypatch.setattr(chat_turn, 'recheck_topic_terms', lambda *a, **kw: (['トイレ'], ['トイレ']))
+    monkeypatch.setattr(chat_turn, 'recheck_search_hits', lambda *a, **kw: calls.append('search') or [])
+    sources = [json.dumps({'queries': [question], 'hits': [{'chunk_text': 'old evidence'}]})]
+    rc = chat_turn.run_recheck(question, ['確認できませんでした。'], sources, settings, None)
+    assert calls == ['lines']
+    assert rc.new_items == 1
+    assert [c['name'] for c in rc.calls] == ['grep_knowledge']
+    # Failed retrieval must be retried; a differently phrased query remains useful.
+    for source in [{'queries': [question], 'hits': [], 'error': 'failed'}, {'queries': ['other query'], 'hits': []}]:
+        calls.clear()
+        rc = chat_turn.run_recheck(question, ['確認できませんでした。'], [json.dumps(source)], settings, None)
+        assert calls == ['lines', 'search']
+
+@pytest.mark.asyncio
+async def test_same_query_search_not_repeated_after_answer_but_absence_repaired():
+    store = FakeStore(SearchResult(hits=[hit()]))
+    step = {'tool_calls': [{'name': 'search_knowledge', 'args': {'queries': [S005_Q]}, 'id': 'same'}]}
+    llm = ScriptedChatModel(script=[step, {'content': S005_ANSWER}, {'content': S005_REWRITTEN}])
+    events = await collect(messages=[{'role': 'user', 'content': S005_Q}], llm=llm, store=store,
+                           settings=Settings(search_rare_term_max_docs=0, caveats_enabled=False))
+    assert [s['tool'] for s in only(events, 'tool_start')] == ['search_knowledge', 'grep_knowledge']
+    assert any('absence_recheck' in r['reasons'] and '森の中は禁煙' in r['text'] for r in only(events, 'answer_replace'))
