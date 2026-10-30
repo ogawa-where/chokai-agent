@@ -11,6 +11,7 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from app.schemas.plan import PlanPayload, QuestionCandidate
 from app.usecases.one_question import keep_first_question
+from app.usecases.i18n import t
 
 _JA = re.compile(r'[\u3040-\u30ff\u3400-\u9fff]')
 _FORBIDDEN = re.compile(r'推定|推測|おそらく|多分|たぶん|と思われ|probably|I guess|I assume|presumably', re.I)
@@ -50,7 +51,7 @@ def writer_prompt(payload, lang, data=None):
     instruction = ('You are the day-trip planning agent for Mt. Chokai, talking with this user before making their first plan. '
         'From the candidates, choose the ONE question whose answer matters most for this user right now, '
         'and ask it in your own words, as a friendly local guide would: '
-        f'{"in English" if lang == "en" else "in natural Japanese (です・ます)"}, 1-2 sentences, ending with a question mark. '
+        f'{"in English" if lang == "en" else "in natural Japanese (です・ます)"}, one short question, ending with a question mark (Japanese: at most 40 characters; English: at most 90). '
         'Say the reason (from why) and include every string in facts exactly as written. '
         'You may refer to what you know about the user (user) if it fits. '
         'Do not add any other facts, numbers, names or places. Do not list the options (they are shown as buttons). No guessing words. '
@@ -105,6 +106,9 @@ def verify(candidate: QuestionCandidate, text: str, lang: str, data, others: lis
     normalized = _norm(text, lang)
     if any(_norm(f, lang) not in normalized for f in candidate.facts):
         return 'missing_fact'
+    last = re.split(r'[。.!]\s*', text.strip())[-1]
+    if len(last) > (90 if lang == 'en' else 40) or last.count('ため') > 1:
+        return 'length'
     if lang == 'en' and _JA.search(text):
         return 'language'
     if lang != 'en':
@@ -121,6 +125,10 @@ def verify(candidate: QuestionCandidate, text: str, lang: str, data, others: lis
     own = {_norm(f, lang) for f in candidate.facts}
     if any(_norm(f, lang) in normalized for c in others if c.id != candidate.id for f in c.facts if _norm(f, lang) not in own):
         return 'other_fact'
+    if re.search(r'希望|価値|軸', text):
+        return 'wording'
+    if candidate.key in ('effort', 'walk') and not re.search(r'歩|walking|walk', text, re.I):
+        return 'topic'
     if _FORBIDDEN.search(text):
         return 'guessing'
     if sum(_norm(o.label, lang) in normalized for o in candidate.options if o.label) >= 2:
@@ -181,7 +189,8 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
             result = WriterResult(chosen.id, 'fallback', final, 'final_shape')
         if not question_shape(final, lang):
             # コード側の候補自体が長い場合も、選択肢の問いだけにする。
-            final = 'Which would you prefer?' if lang == 'en' else 'どちらを希望されますか？'
+            key = chosen.key if chosen.key in ('effort', 'walk', 'rain', 'peak', 'booking', 'bear', 'repeat', 'has_car', 'interest') else 'default'
+            final = t('intake.ask.' + key, lang)
         payload.question.text = final
     log = dict(candidates=[dict(id=c.id, kind=c.kind, value=c.value) for c in candidates],
                chosen=dict(id=result.id, by=result.by), text=payload.question.text if payload.question else '', reason=result.reason)

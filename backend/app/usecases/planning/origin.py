@@ -31,6 +31,8 @@ def resolve_place(text, data, lang='ja'):
         except ValueError:
             pass
         return None
+    text = re.sub(r"^(?:starting |leaving )?from\s+", "", text, flags=re.I)
+    text = re.sub(r"(?:から(?:出発|行く)?|より|発)[。.!！]*$", "", text).strip()
     n = normalize(text)
     if not n:
         return None
@@ -70,15 +72,19 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None):
 
 
 def stated_origin(text, data, lang='ja'):
-    m = re.search(r'(.{1,160}?)から(?:出発|行く)',text)
-    english = False
-    if not m:
-        m = re.search(r'\bfrom\s+(.{1,160}?)(?:[,.!?]|$)',text,re.I)
-        english = True
-    if not m:
-        return None
-    phrase = m[1].strip()
-    found = resolve_place(phrase,data,lang)
+    candidates = [(m[1].strip(), False, bool(m[2])) for m in re.finditer(r'([^、。,.!?]{1,160}?)から(出発|行く)?', text)]
+    candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bfrom\s+((?:(?!\bfrom\b).){1,160}?)(?=\bfrom\b|[,.!?]|$)', text, re.I)]
+    for phrase, english, explicit in sorted(candidates, key=lambda item: not item[2]):
+        if re.fullmatch(r'[\d\s:年月日時分半午前後apm.〜～-]+', phrase, re.I):
+            continue
+        found = _origin_phrase(phrase, english, data, lang)
+        if found:
+            return found
+    return None
+
+
+def _origin_phrase(phrase, english, data, lang):
+    found = resolve_place(phrase, data, lang)
     if found:
         return found
     from app.usecases.planning.preferences import area_name
@@ -134,3 +140,39 @@ def stated_destination(text, data, lang='ja'):
     if not match:
         match = re.search(r'\b(?:end at|finish at|drop us at)\s+(.+?)(?:\s+on the way back|[.!]|$)', text, re.I)
     return resolve_place(match[1].strip(), data, lang) if match else None
+
+
+# 範囲外と分かっている地名だけ。未知の固有名詞から範囲外とは推測しない。
+OUTSIDE_PLACES = (
+    ('北海道', 'Hokkaido'), ('青森', 'Aomori'), ('岩手', 'Iwate'), ('宮城', 'Miyagi'),
+    ('福島', 'Fukushima'), ('茨城', 'Ibaraki'), ('栃木', 'Tochigi'), ('群馬', 'Gunma'),
+    ('埼玉', 'Saitama'), ('千葉', 'Chiba'), ('東京', 'Tokyo'), ('神奈川', 'Kanagawa'),
+    ('新潟', 'Niigata'), ('富山', 'Toyama'), ('石川', 'Ishikawa'), ('福井', 'Fukui'),
+    ('山梨', 'Yamanashi'), ('長野', 'Nagano'), ('岐阜', 'Gifu'), ('静岡', 'Shizuoka'),
+    ('愛知', 'Aichi'), ('三重', 'Mie'), ('滋賀', 'Shiga'), ('京都', 'Kyoto'),
+    ('大阪', 'Osaka'), ('兵庫', 'Hyogo', 'Hyōgo'), ('奈良', 'Nara'), ('和歌山', 'Wakayama'),
+    ('鳥取', 'Tottori'), ('島根', 'Shimane'), ('岡山', 'Okayama'), ('広島', 'Hiroshima'),
+    ('山口', 'Yamaguchi'), ('徳島', 'Tokushima'), ('香川', 'Kagawa'), ('愛媛', 'Ehime'),
+    ('高知', 'Kochi'), ('福岡', 'Fukuoka'), ('佐賀', 'Saga'), ('長崎', 'Nagasaki'),
+    ('熊本', 'Kumamoto'), ('大分', 'Oita', 'Ōita'), ('宮崎', 'Miyazaki'),
+    ('鹿児島', 'Kagoshima'), ('沖縄', 'Okinawa'),
+    ('札幌', 'Sapporo'), ('仙台', 'Sendai'), ('箱根', 'Hakone'), ('日光', 'Nikko', 'Nikkō'),
+    ('富士山', 'Mount Fuji', 'Mt Fuji', 'Mt. Fuji'), ('パリ', 'Paris'),
+)
+
+
+def outside_destination(text, data):
+    """観光先が既知の範囲外地名に当たる場合だけ案内する。出発地や未知の名前は除く。"""
+    matches = re.finditer(
+        r"(?:^|[、。\s])([^、。\s]{2,30}?)(?:の(?:観光|旅|日帰り)|で(?:観光|遊|過ご|日帰り|一日)|を観光)"
+        r"|\b(?:in|around)\s+([A-Za-zÀ-ž]+(?:[. ]+[A-Za-zÀ-ž]+){0,3})", text, re.I)
+    for match in matches:
+        place = (match[1] or match[2]).strip()
+        for names in OUTSIDE_PLACES:
+            for name in names:
+                if name.isascii() or name[0].isascii():
+                    if re.match(re.escape(name) + r"\b", place, re.I):
+                        return True
+                elif place in (name, name + '都', name + '道', name + '府', name + '県', name + '市'):
+                    return True
+    return False

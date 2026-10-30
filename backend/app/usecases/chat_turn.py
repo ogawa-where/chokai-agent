@@ -1470,7 +1470,16 @@ async def stream_chat_turn(
     consent = bool(plan_day_module.edit_turn_requested(turn))
     from app.usecases.pending_reply import resume_plan_request
     resume = not shown and resume_plan_request(turn.user_text, turn.prev_assistant, lang)
-    if talk and not choice and not consent and not resume:
+    from app.usecases.pending_reply import clarification_payload, omakase_reply
+    clarified = clarification_payload(shown, turn.user_text, turn.lang)
+    if clarified is not None:
+        turn.payloads.append(clarified)
+        # 計画60のカードを維持する。説明だけでは新しいプランを発行しない。
+        yield _event('token', TokenEvent(text=clarified.question.text))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
+    delegated = bool(shown and shown.status.startswith('need_') and omakase_reply(turn.user_text))
+    if talk and not choice and not consent and not resume and not delegated:
         if re.fullmatch(r'[A-Za-z]+(?:\s+[A-Za-z]+){0,2}', turn.user_text.strip()):
             lang = answer_language(turn.prev_assistant) if turn.prev_assistant else turn.lang
             talk = small_talk_kind(turn.user_text, lang) or talk
@@ -1887,6 +1896,11 @@ async def stream_chat_turn(
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_english_answer(current), lang)))
+    if shown and shown.status.startswith('need_') and not plan_mode:
+        from app.usecases.pending_reply import condition_change, question
+        if question(turn.user_text) and not condition_change(turn.user_text):
+            from app.usecases.conversation_memory import drop_pending_prompt
+            cleaned = drop_pending_prompt(cleaned, shown, lang)
     if not turn.plan_payload and 'scope_note' in tools_used:
         from app.usecases.conversation_memory import drop_scope_intake
         cleaned = drop_scope_intake(cleaned, lang)
