@@ -920,7 +920,7 @@ def _time_placements(act: Activity, ctx: PlanContext) -> dict[tuple[int, int], l
     out = {}
     first_fail = None
     need = required_minutes(act)
-    starts = {ctx.start, 780}
+    starts = {ctx.start, 780, ctx.sun.sunrise}
     starts.update(parse_hm(r.get("open")) for r in hours_rows(act, ctx.day))
     for begin in sorted(x for x in starts if x is not None and ctx.start <= x and x+need <= ctx.end):
         result = time_check(act, ctx, begin, begin+need)
@@ -972,6 +972,8 @@ def time_check(act: Activity, ctx: PlanContext, start: int, end_slot: int) -> li
             return Hit(R["GATE-DAY-5"], block=True)
     if act.difficulty >= 2 and end > ctx.sun.dusk:
         return Hit(R["GATE-DAY-2"], block=True)
+    if outdoor and start < ctx.sun.sunrise and "GATE-DAY-3" not in act.rule_ids:
+        return Hit(T["PLAN-DAYLIGHT-START"], block=True)
     if outdoor and end > ctx.sun.sunset - 60:
         hits.append(Hit(R["GATE-DAY-1"], what=f"{R['GATE-DAY-1'].what}（日の入り {hm(ctx.sun.sunset)}）",
                         what_key="what.sunset", what_args=(("t", hm(ctx.sun.sunset)),)))

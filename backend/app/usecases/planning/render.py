@@ -807,6 +807,12 @@ def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> 
 def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
     out = []
     if res.plan:
+        first = next((it for it in res.plan.items if it.act), None)
+        if first and ctx.start < DAY_START:
+            from app.usecases.planning.assemble import _leg
+            travel = _leg(ctx, None, first.act.first_site)[0]
+            if first.begin - ctx.start - travel >= 30:
+                out.append(t("note.early_wait", lang, t=hm(first.begin)))
         out.extend(t(k, lang) for it in res.plan.items for k in it.lunch_checks if k in ("lunch.named_unavailable", "lunch.none_near"))
     if res.count_unavailable:
         out.append(t("note.count_unavailable", lang))
