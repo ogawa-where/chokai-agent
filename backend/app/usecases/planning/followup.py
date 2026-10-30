@@ -62,6 +62,20 @@ def proposal_reply(turn, settings=None):
             aid = next(iter(added))
             name = title(activities(candidate)[aid], data, turn.lang)
             spec = EditSpec(op='replace' if target in old else 'add', target=target if target in old else aid, with_id=aid if target in old else None)
+            check = __import__('copy').deepcopy(turn)
+            check.user_text = ''
+            from app.usecases.planning.edit_ops import _from_spec
+            replay = run_plan_edit([_from_spec(spec)], check, settings, user_text='proposal')
+            from app.usecases.planning.edits import run_edit
+            from app.usecases.planning.dates import JST
+            from app.schemas.weather import WeatherContext
+            from datetime import datetime
+            now = turn.now or datetime.now(JST)
+            clicked = run_edit(spec, turn.current_state(), shown, now, turn.weather or WeatherContext(fetched_at=now), data, turn.lang).payload
+            if replay.slots != clicked.slots or aid not in activities(replay) or target in old and target in activities(replay):
+                result.change_note = 'No alternative fits the current conditions.' if en else '今の条件に入る代わりの体験は見つかりませんでした。'
+                result.question = None
+                return result
             reply = (f'{name} fits instead. Shall I use it?' if en else f'代わりなら{name}が今の時間に入ります。替えますか？')
             result.question = Question(kind='edit', key='edit', text='', options=[
                 QuestionOption(label='Replace' if en else '替える', action=PlanAction(kind='edit', value=spec.dumps())),
@@ -152,6 +166,7 @@ def sunset_reply(turn, settings=None):
     from app.crud.activity_store import get_planning_data
     from app.usecases.planning.dates import JST, sun_times
     from app.usecases.planning.edit_parse import EditSpec
+    from app.usecases.planning.edit_ops import run_plan_edit, _from_spec
     from app.usecases.planning.edits import _prepare, _satisfied, activities, clock, minutes, period, push_edit, title
     from app.usecases.planning.engine import plan
     from app.usecases.planning.context import PlanContext
@@ -193,7 +208,15 @@ def sunset_reply(turn, settings=None):
         vrow = activities(verified).get(act.id) if verified.status == 'ok' else None
         if vrow is None or not (minutes(vrow.start) <= sunset <= minutes(vrow.end) + 15) or not set(old) <= set(activities(verified)):
             continue
-        accept = EditSpec(op='extend', until=until, target=act.id, when='evening', keep=list(activities(verified)))
+        accept = EditSpec(op='extend', until=until, target=act.id, when='evening', keep=list(activities(verified)), counts=trial.day.counts)
+        from copy import deepcopy
+        check_turn = deepcopy(turn)
+        check_turn.user_text = ''
+        replay = run_plan_edit([_from_spec(accept)], check_turn, settings, user_text='proposal')
+        from app.usecases.planning.edits import run_edit
+        clicked = run_edit(accept, state, shown, now, weather, data, turn.lang).payload
+        if clicked.slots != replay.slots or replay.slots != verified.slots or not replay.return_leg or minutes(replay.return_leg.time) > until:
+            continue
         name = title(vrow, data, turn.lang)
         reply = (f'Sunset that day is at {clock(sunset)}. {name} ({vrow.start}–{vrow.end}) lets you see it, but the day would run until {clock(until)}. Extend it?' if en
                  else f'この日の日の入りは{clock(sunset)}です。日の入りに合わせて{name}（{vrow.start}〜{vrow.end}）を入れると、終わりが{clock(until)}ごろになります。延ばしますか？')
@@ -203,7 +226,7 @@ def sunset_reply(turn, settings=None):
         reply = (f'Sunset that day is at {clock(sunset)}, but no place where you can watch it fits this day and plan (opening hours and travel). The plan stays as it is.' if en
                  else f'この日の日の入りは{clock(sunset)}です。日の入りが見える場所は、今の営業時間や移動の条件では入れられませんでした。プランはそのままです。')
     if options:
-        result.question = Question(kind='edit', key='edit', text='', free_text=False, options=[
+        result.question = Question(kind='edit', key='edit', text='', free_text=True, options=[
             QuestionOption(label=label, action=PlanAction(kind='edit', value=spec.dumps())) for label, spec in options
         ] + [QuestionOption(label='Keep as is' if en else 'このままで', action=PlanAction(kind='skip_question', key='edit'))])
     else:
@@ -241,3 +264,140 @@ def sun_note(turn, lang='ja'):
                 f'sunrise {hm(sun.sunrise)}, sunset {hm(sun.sunset)}, end of civil twilight {hm(sun.dusk)}. Inside the forest and in the mountains it gets dark earlier than this.')
     return (f'【その日の日の入り（コードで計算した値。この値を使い、日の入り時刻を「確認できない」とは言わない）】{day.month}月{day.day}日（酒田）：'
             f'日の出 {hm(sun.sunrise)}、日の入り {hm(sun.sunset)}、市民薄明の終わり {hm(sun.dusk)}。山の中や森の中はこれより早く暗くなります。')
+
+
+_LUNCH = re.compile(r'お昼|昼食|ごはん|\b(?:lunch|meal)\b', re.I)
+_CHILD = re.compile(r'子ども|子供|こども|\b(?:kids?|children|child)\b', re.I)
+
+
+def _offer(shown, reply, choices, lang):
+    from app.schemas.plan import Question, QuestionOption, PlanAction
+    result = shown.model_copy(deep=True)
+    result.first_ok = False
+    result.addon_offer = None
+    result.change_note = reply
+    result.question = Question(kind='edit', key='edit', text='', free_text=True, options=[
+        QuestionOption(label=label, action=PlanAction(kind='edit', value=spec.dumps())) for label, spec in choices
+    ] + [QuestionOption(label='Keep as is' if lang == 'en' else 'このままで', action=PlanAction(kind='skip_question', key='edit'))]) if choices else None
+    return result
+
+
+def contextual_reply(turn, settings=None):
+    """依頼の観点を保持し、受け入れ経路で成立した選択肢だけを返す。"""
+    from copy import deepcopy
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.edit_parse import EditSpec
+    from app.usecases.planning.edit_ops import run_plan_edit, _from_spec
+    from app.usecases.planning.edits import activities, minutes, title
+    shown = turn.latest or turn.plan_payload
+    if not shown or shown.status != 'ok':
+        return None
+    text, lang = turn.user_text, turn.lang
+    en = lang == 'en'
+    data = get_planning_data(settings)
+    old = activities(shown)
+
+    def trial(spec):
+        t = deepcopy(turn)
+        t.user_text = ''
+        result = run_plan_edit([_from_spec(spec)], t, settings, user_text='proposal')
+        from app.usecases.planning.edits import run_edit
+        from app.usecases.planning.dates import JST
+        from app.schemas.weather import WeatherContext
+        from datetime import datetime
+        now = turn.now or datetime.now(JST)
+        clicked = run_edit(spec, turn.current_state(), shown, now, turn.weather or WeatherContext(fetched_at=now), data, lang).payload
+        return result if result.slots == clicked.slots and result.return_leg == clicked.return_leg else shown.model_copy(deep=True)
+
+    if _LUNCH.search(text) and re.search(r'子ども|子供|安い|やすい|座って|店で|\b(?:kids?|children|cheap|affordable|seated|restaurant)\b', text, re.I):
+        child = bool(_CHILD.search(text))
+        def evidence(spot):
+            food = spot.food.get(lang, '')
+            relevant = re.search(r'子ども|子供|お子様|座敷|\b(?:kids?|children|child|tatami)\b' if child else r'安い|円|\b(?:cheap|yen|affordable)\b', food, re.I)
+            return food if relevant else ('The materials do not confirm child-friendly meals or seating.' if child and en else '子ども向けの食事や席は資料では確認できません。' if child else 'Prices are not confirmed in the materials.' if en else '値段は資料では確認できません。')
+        choices, details = [], []
+        spots = sorted(data.lunch_spots.values(), key=lambda s: (not bool(re.search(r'子ども|子供|お子様|座敷|kids?|children|child|tatami' if child else r'安い|円|cheap|yen|affordable', s.food.get(lang, ''), re.I)), s.id))
+        from app.usecases.planning.context import PlanContext
+        from app.usecases.planning.lunch import on_route, spot_open
+        for spot in spots:
+            if spot.named_only:
+                continue
+            spec = EditSpec(op='lunch', target=spot.id)
+            candidate = trial(spec)
+            row = next((r for r in candidate.slots if r.lunch and r.lunch.spot_id == spot.id), None)
+            if not row or candidate.status != 'ok' or not set(old) <= set(activities(candidate)):
+                continue
+            from datetime import datetime
+            from app.usecases.planning.dates import JST
+            from app.schemas.weather import WeatherContext
+            now = turn.now or datetime.now(JST)
+            ctx = PlanContext.build(data, candidate.plan_state, now, turn.weather or WeatherContext(fetched_at=now))
+            if not on_route(candidate, spot, ctx) or not spot_open(spot, ctx, minutes(row.start), minutes(row.end))[0]:
+                continue
+            name = spot.name.get(lang, spot.id)
+            choices.append((f'Lunch at {name}' if en else f'{name}でお昼にする', spec))
+            details.append(f'{name}: {evidence(spot)}')
+            if len(choices) == 3:
+                break
+        if choices:
+            reply = ('Reachable lunch options: ' if en else '今の行程に入るお昼の候補です。') + ' / '.join(details)
+        else:
+            reply = ('No restaurant lunch fits the travel and opening hours while keeping these stops. You can bring a packed lunch.' if en else '今の立ち寄りを残すと、移動と営業時間に合うお昼の店がありません。お弁当を持っていく形にできます。')
+            choices = [('Bring a packed lunch' if en else 'お弁当を持っていく', EditSpec(op='lunch', target='packed'))]
+        return _offer(shown, reply, choices, lang)
+
+    if _CHILD.search(text) and re.search(r'雨|屋内|\brain|indoors?\b', text, re.I):
+        t = deepcopy(turn)
+        t.plan_state = turn.current_state().model_copy(deep=True)
+        t.plan_state.weather_mode = 'rain'
+        for act in data.activities.values():
+            age = act.raw.get('age_policy') or {}
+            child_evidence = re.search(r'子ども連れ可|子供向け|子ども向け|親子|children|kids', str(age) + str(act.raw.get('summary', {})), re.I)
+            if act.indoor_outdoor != 'indoor' or not child_evidence or act.id in old or act.id in {d.id for d in t.plan_state.dismissed}:
+                continue
+            for aid in old:
+                spec = EditSpec(op='replace', target=aid, with_id=act.id)
+                candidate = run_plan_edit([_from_spec(spec)], deepcopy(t), settings, user_text='proposal')
+                if act.id in activities(candidate) and aid not in activities(candidate):
+                    result = _offer(shown, (f'For rain and children, replace {title(old[aid], data, lang)} with {act.name(lang)}?' if en else f'雨でも子どもが楽しめるよう、屋内で子ども連れ可の{act.name(lang)}に替えますか？'), [('Replace' if en else '替える', spec)], lang)
+                    result.plan_state.weather_mode = 'rain'
+                    from app.usecases.planning.edits import run_edit
+                    from app.usecases.planning.dates import JST
+                    from app.schemas.weather import WeatherContext
+                    from datetime import datetime
+                    now = turn.now or datetime.now(JST)
+                    clicked = run_edit(spec, result.plan_state, result, now, turn.weather or WeatherContext(fetched_at=now), data, lang).payload
+                    if clicked.slots == candidate.slots:
+                        return result
+        return _offer(shown, ('I looked for indoor activities with documented child suitability, but none fit the ages, opening hours and travel in this plan. The plan stays as it is.' if en else '雨でも子どもが飽きない場所として、屋内で子ども向けと資料で分かる体験を探しましたが、対象年齢・営業・移動の条件に合うものがありませんでした。今のプランは変えていません。'), [], lang)
+
+    # 時刻のない「早く」は、1時間削れなくても実際に削れる滞在を先に試す。
+    if not re.search(r'\d|[０-９]', text) and re.search(r'早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)|\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b', text, re.I):
+        for aid in reversed(old):
+            spec = EditSpec(op='shorten', target=aid)
+            candidate = trial(spec)
+            if candidate.return_leg and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
+                name = title(old[aid], data, lang)
+                candidate.change_note = (f'I shortened the visit to {name}. You would be back at {candidate.return_leg.time}.' if en else f'{name}の滞在を短くしました。帰着は{candidate.return_leg.time}です。')
+                return candidate
+        for aid in reversed(old):
+            spec = EditSpec(op='remove', target=aid)
+            candidate = trial(spec)
+            if candidate.status == 'ok' and candidate.return_leg and aid not in activities(candidate) and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
+                name = title(old[aid], data, lang)
+                reply = (f"I couldn't find a way to finish earlier without dropping {name}. Drop it? You would be back at {candidate.return_leg.time}." if en else f'早く帰るなら{name}を外すと、帰着は{candidate.return_leg.time}になります。外しますか？')
+                return _offer(shown, reply, [('Drop it' if en else '外す', spec)], lang)
+        # 唯一の体験を外すと空になる場合は、短い体験への置き換えも実行経路で確かめる。
+        if len(old) == 1:
+            aid = next(iter(old))
+            for act in sorted(data.activities.values(), key=lambda a: (a.dmax or 999, a.id)):
+                if act.id in old or act.id in {d.id for d in turn.current_state().dismissed}:
+                    continue
+                spec = EditSpec(op='replace', target=aid, with_id=act.id, counts={p: int(old[aid].slot == p) for p in ('morning', 'afternoon')})
+                candidate = trial(spec)
+                if candidate.status == 'ok' and act.id in activities(candidate) and aid not in activities(candidate) and candidate.return_leg and minutes(candidate.return_leg.time) < minutes(shown.return_leg.time):
+                    name = title(old[aid], data, lang)
+                    reply = (f"I couldn't find a way to finish earlier while keeping {name}. Replace it with {act.name(lang)}? You would be back at {candidate.return_leg.time}." if en else f'{name}をそのまま残すと早められません。{act.name(lang)}に替えると、帰着は{candidate.return_leg.time}になります。替えますか？')
+                    return _offer(shown, reply, [('Replace' if en else '替える', spec)], lang)
+        return _offer(shown, ('No shorter stay or earlier return fits the opening hours and travel. The plan stays as it is.' if en else '滞在を短くする・最後の体験を外す・短い体験に替える方法を試しましたが、営業と移動の条件に合う早い帰着は見つかりませんでした。プランは変えていません。'), [], lang)
+    return None
