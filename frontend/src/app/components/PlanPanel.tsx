@@ -1,3 +1,4 @@
+import { hasLunchDetail } from "../lib/plan";
 // 行程の題はゴシック、操作は輪郭で示す。
 // プランのパネル（18編 §4.1・§4.2、21編 §8）。
 //
@@ -533,7 +534,7 @@ function useCardMapLink(plan: PlanPayload, conversationId?: number | null) {
   const openDetail = (no: number) => {
     scrollToCard(no);
     const slot = plan.slots.find((s) => s.no === no);
-    if (no === 0 || no === 100 || slot?.kind !== "activity" || !slot.activity_id)
+    if (no === 0 || no === 100 || !slot || (!(slot.kind === "activity" && slot.activity_id) && !hasLunchDetail(slot)))
       return;
     // 詳細を閉じたらカードへ戻す（BottomSheet が開く前のフォーカスを覚える）。
     cards.current.get(no)?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });

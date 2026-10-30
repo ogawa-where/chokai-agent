@@ -1000,11 +1000,11 @@ def _day_shape_actions(text: str, data=None, state=None, current_slots=None) -> 
     period = "morning" if re.search(r"午前|morning", text) else "afternoon" if re.search(r"午後|afternoon", text) else None
     lunch = bool(re.search(r"お昼|昼食|lunch", text))
     if lunch:
-        if re.search(r"午前の近く|near.*morning", text):
+        if re.search(r"午前の(?:体験の)?近く|near.*morning", text):
             return [("lunch_position", "morning")]
-        if re.search(r"午後の近く|near.*afternoon", text):
+        if re.search(r"午後の(?:体験の)?近く|near.*afternoon", text):
             return [("lunch_position", "afternoon")]
-        if re.search(r"途中|中間|between|halfway", text):
+        if re.search(r"途中|中間|between|halfway|on the way", text):
             return [("lunch_position", "between")]
         if data is None:
             return [("lunch_near", None)] if re.search(r"近く|near|で|\bat\b", text) else []

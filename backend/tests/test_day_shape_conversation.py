@@ -349,3 +349,34 @@ def test_count_request_ignores_llm_interest_without_interest_words():
                      lang="en", current_slots={"morning": "ACT-0106"})
     assert "wetland_forest" not in out.state.interests
     assert any(d.startswith("interest:") for d in out.dropped)
+
+@pytest.mark.parametrize('text,position', [
+    ('お昼は午前の体験の近くで', 'morning'),
+    ('お昼は午後の体験の近くで', 'afternoon'),
+    ('お昼は行程の途中で', 'between'),
+    ('lunch near the morning stop', 'morning'),
+    ('lunch near the afternoon stop', 'afternoon'),
+    ('lunch on the way', 'between'),
+    ('お昼は中間で', 'between'),
+])
+def test_plan69_lunch_phrases(text, position):
+    from app.usecases.plan_day import _day_shape_actions
+    assert _day_shape_actions(text) == [('lunch_position', position)]
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_plan69_lunch_details_and_option_labels(lang):
+    from app.usecases.planning import render
+    from app.usecases.i18n import t
+    st, ctx, res, row = lunch_context()
+    lunch = next(s.lunch for s in render.build_slots(res, ctx, lang) if s.lunch)
+    assert lunch.links
+    assert lunch.links[0].url in [s['url'] for s in row.spot.sources]
+    assert lunch.links[0].label == ('公式サイト' if lang == 'ja' else 'Official site')
+    assert lunch.kind_label == t('lunch.kind.' + row.spot.kind, lang)
+    assert [o.label for o in lunch.options] == [t('lunch.option.' + p, lang) for p in row.lunch_options]
+    assert t('lunch.position.between', lang) == ('行程の途中' if lang == 'ja' else 'on the way')
+    assert t('lunch.position.morning', lang) == ('午前の体験の近く' if lang == 'ja' else 'near the morning stop')
+    assert t('lunch.position.afternoon', lang) == ('午後の体験の近く' if lang == 'ja' else 'near the afternoon stop')
+    assert render._lunch_closed(None, ctx.day, lang) is None
+    assert render._lunch_closed({'weekdays': [2]}, ctx.day, lang)
+    assert render._lunch_closed({'closed_ranges': [{'start': '01-01', 'end': '01-01'}]}, ctx.day, lang)

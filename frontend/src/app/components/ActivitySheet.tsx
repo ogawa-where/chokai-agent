@@ -12,7 +12,7 @@ import {
 } from "../lib/plan";
 import { BottomSheet } from "./BottomSheet";
 // 設計書 2026-10-20 計画11：既存の安全情報と外す理由を詳細シートに保つ。
-function ExtLink({ link, className }: { link: Link; className?: string }) {
+export function ExtLink({ link, className }: { link: Link; className?: string }) {
   return (
     <a
       href={link.url}

@@ -180,6 +180,7 @@ export interface Tozan {
 export type LunchPosition = "between" | "morning" | "afternoon" | "near";
 export interface LunchOption { position: Exclude<LunchPosition, "near">; label: string; spot_name: string | null; selected: boolean }
 export interface LunchInfo {
+  links?: Link[]; kind_label?: string | null; closed?: string | null;
   spot_id: string | null; name: string | null; food: string | null; hours: string | null;
   checks: string[]; experience: string | null; position: LunchPosition;
   near_label: string | null; packed: boolean; options: LunchOption[];
@@ -558,4 +559,8 @@ export function sheetDayChecks(plan: PlanPayload): Notice[] {
   return hasSafety ? plan.day_checks : [...plan.day_checks, {
     rule_id: "frontend-day-safety", level: "check", what: t("plan.day_safety"), do: "",
   }];
+}
+
+export function hasLunchDetail(slot: Slot): boolean {
+  return slot.kind === "lunch" && !!slot.lunch?.spot_id && !slot.lunch.packed;
 }

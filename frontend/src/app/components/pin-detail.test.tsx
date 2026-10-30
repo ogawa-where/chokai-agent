@@ -62,3 +62,18 @@ it.each([ ["PC", PlanPanel], ["スマホ", PlanOverlay] ] as const)("%s: ピン�
     expect(screen.queryByRole("dialog", { name: "ピンの体験" })).toBeNull();
   }
 });
+
+it.each([["PC", PlanPanel], ["スマホ", PlanOverlay]] as const)("%s: お昼のピンから詳細を開く", async (_name, Component) => {
+  const plan = structuredClone(fixture) as unknown as PlanPayload;
+  const activity = plan.slots.find(s => s.kind === "activity")!;
+  plan.slots = [{ ...activity, no: 2, kind: "lunch", title: "牧場のお昼", lunch: {
+    spot_id: "LUNCH-0001", name: "牧場のお昼", food: "郷土食", hours: null, checks: [], experience: "牧場を眺める", position: "between", near_label: null, packed: false, options: [],
+  }}];
+  render(<Component controls={{ plan, busy: false, error: null, onAction: vi.fn() }} onClose={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "pin 2" }));
+  expect(screen.getByRole("dialog", { name: "牧場のお昼" })).toHaveTextContent("郷土食");
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "牧場のお昼" })).toBeNull();
+  const card = screen.getByTestId("plan-slot-card");
+  expect(within(card).getByRole("button", { name: "詳しく見る" })).toHaveFocus();
+});

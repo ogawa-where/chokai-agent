@@ -1,8 +1,9 @@
 // 行程の文字はゴシックで揃え、時刻の桁を揃える。
-import { activityImage, useImageManifest } from "../lib/images";
+import { activityImage, lunchImage, useImageManifest } from "../lib/images";
 import { Fragment, useState } from "react";
 import { useLang } from "../lib/i18n";
 import {
+  hasLunchDetail,
   dateLabel,
   sheetDayChecks,
   freeDuration,
@@ -14,6 +15,8 @@ import {
 } from "../lib/plan";
 import { logEvent } from "../lib/events";
 import { timelineLegs, type TimelineLeg } from "../lib/timeline";
+import { ChevronRight } from "lucide-react";
+import { LunchSheet } from "./LunchSheet";
 import { ActivitySheet } from "./ActivitySheet";
 import { PlanTheme } from "./PlanTheme";
 import { NoticesSheet } from "./NoticesSheet";
@@ -100,7 +103,7 @@ export function PlanItinerary({
     );
   const [noticesOpen, setNoticesOpen] = useState(false);
   const slot =
-    selected === null ? undefined : plan.slots.find((s) => s.no === selected && s.kind === "activity" && s.activity_id);
+    selected === null ? undefined : plan.slots.find((s) => s.no === selected && ((s.kind === "activity" && s.activity_id) || hasLunchDetail(s)));
   // 赤にするのは当日の注意の中止だけ。入れなかった体験は中止の規則で外れるのが普通なので、
   // そちらを含めるとほぼ毎回赤くなり、印にならない（実機の確認 2026-10-20）。
   const stop = plan.day_checks.some((n) => n.level === "stop");
@@ -160,7 +163,7 @@ export function PlanItinerary({
                         ? "check"
                         : null;
                   const image =
-                    s.kind === "activity" ? activityImage(s.activity_id) : null;
+                    s.kind === "activity" ? activityImage(s.activity_id) : hasLunchDetail(s) ? lunchImage(s.lunch?.spot_id) : null;
                   const activity = s.kind === "activity" && !!s.activity_id;
                   return (
                     <Fragment key={`${s.start}-${s.kind}-${s.no}`}>
@@ -261,6 +264,7 @@ export function PlanItinerary({
                             ) : (
                               <div className="slot-layout">
                                 <div className="slot-content">
+                                  {image && <img src={image.url} alt={image.alt} width={64} height={48} loading="lazy" className="float-right ml-2 rounded-[12px] object-cover" />}
                                   <p
                                     className={
                                       s.kind === "free" ? "free-note" : "slot-title"
@@ -274,9 +278,11 @@ export function PlanItinerary({
                                       : s.title}
                                   </p>
                                   {s.kind === "lunch" && <span className="text-sm text-muted-foreground">{t("plan.lunch_tag")}</span>}
+                                  {hasLunchDetail(s) && <button type="button" className="plan-action my-2" onClick={() => setSelected(s.no)}>{t("timeline.details")}</button>}
                                   <LunchDetails
                                     slot={s}
                                     busy={busy || readOnly}
+                                    readOnly={readOnly}
                                     onAction={onAction}
                                   />
                                 </div>
@@ -358,7 +364,8 @@ export function PlanItinerary({
         </button>
       )}
 
-      {slot && (
+      {slot && hasLunchDetail(slot) && <LunchSheet slot={slot} onClose={() => setSelected(null)} />}
+      {slot && slot.kind === "activity" && (
         <ActivitySheet
           key={slot.activity_id}
           slot={slot}
@@ -417,10 +424,12 @@ export function NoPlanDetails({ plan }: { plan: PlanPayload }) {
 function LunchDetails({
   slot,
   busy,
+  readOnly,
   onAction,
 }: {
   slot: Slot;
   busy: boolean;
+  readOnly: boolean;
   onAction: (action: PlanAction) => void;
 }) {
   const { t } = useLang();
@@ -446,7 +455,8 @@ function LunchDetails({
       {lunch.checks.map((check, i) => (
         <p key={i}>{check}</p>
       ))}
-      {!lunch.packed && lunch.options.length >= 2 && (
+      {readOnly && !lunch.packed && <p>{t("plan.lunch_current")}</p>}
+      {!readOnly && !lunch.packed && lunch.options.length >= 2 && (
         <div
           role="radiogroup"
           aria-label={t("plan.lunch_position")}
@@ -465,7 +475,7 @@ function LunchDetails({
                   ? 0
                   : -1
               }
-              className={`plan-action w-full text-left min-h-[44px] ${option.selected ? "is-on" : ""}`}
+              className={`plan-action lunch-option w-full text-left min-h-[44px] ${option.selected ? "is-on" : ""}`}
               onClick={() => choose(index)}
               onKeyDown={(event) => {
                 const direction = ["ArrowRight", "ArrowDown"].includes(event.key)
@@ -493,6 +503,7 @@ function LunchDetails({
                   {option.spot_name ?? t("plan.lunch_no_spot")}
                 </span>
               </span>
+              <span className="lunch-option-status">{t(option.selected ? "plan.lunch_current" : "plan.lunch_switch")}{!option.selected && <ChevronRight size={16} aria-hidden />}</span>
             </button>
           ))}
         </div>
