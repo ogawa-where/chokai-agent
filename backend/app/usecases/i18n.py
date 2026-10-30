@@ -287,6 +287,8 @@ T: dict[str, dict[str, str]] = {
     'experience.now': {"ja": 'いまの時期に楽しめる過ごし方を選びました。どれが気になりますか？', "en": 'I picked experiences you can enjoy this time of year. Which appeals to you?'},
     'experience.area': {"ja": '{place}なら、こんな過ごし方があります。どれが気になりますか？', "en": 'Here are some ways to spend your time in {place}. Which appeals to you?'},
     'experience.ask': {"ja": '{place}では、いろいろな過ごし方ができます。どんな体験がしてみたいですか？', "en": 'There are many ways to enjoy {place}. What would you like to experience?'},
+    'experience.area_any': {"ja": 'いまの時期に合いそうな過ごし方を選びました。どれが気になりますか？', "en": 'Here are a few ways to spend the day that suit this season. Which appeals to you?'},
+    'experience.ask_any': {"ja": 'いろいろな過ごし方ができます。どんな体験がしてみたいですか？', "en": 'There are many ways to spend the day here. What would you like to experience?'},
     'experience.place': {"ja": '鳥海山', "en": 'Mt. Chokai'},
     'experience.and': {"ja": 'や', "en": ' and '},
     'err.focus': {"ja": 'その体験は選べません', "en": 'That experience is not available to choose.'},
