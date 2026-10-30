@@ -248,3 +248,19 @@ def test_inferred_mountain_without_climbing_words_has_no_season_warning(lang, ev
     out = decide(st, NOW, None, DATA, lang, area=None, place_label=None)
     assert 'mountain' not in out.season_out
     assert not out.question or ('季節外' not in out.question.text and 'out of season' not in out.question.text)
+
+
+@pytest.mark.parametrize('evidence', ['鳥海山に行きたい', '鳥海山へ', '鳥海山に登りたい', 'go to Mt. Chokai', 'I want to climb Chokai'])
+def test_going_to_chokai_reads_as_mountain_intent_for_season_warning(evidence):
+    from app.schemas.plan import Interest
+    from app.usecases.planning.experience import decide
+    from planning_fakes import state
+    NOW24 = datetime(2026, 10, 24, 20, tzinfo=JST)
+    st = state(date(2026, 10, 25))
+    st.interests['mountain'] = Interest(mean=2, n=1, status='inferred', evidence=evidence)
+    lang = 'en' if evidence.isascii() else 'ja'
+    out = decide(st, NOW24, None, DATA, lang, area=None, place_label=None)
+    assert 'mountain' in out.season_out
+    plain = state(date(2026, 10, 25))
+    plain.interests['mountain'] = Interest(mean=2, n=1, status='inferred', evidence='鳥海山あたりで' if lang == 'ja' else 'Mt. Chokai')
+    assert 'mountain' not in decide(plain, NOW24, None, DATA, lang, area=None, place_label=None).season_out

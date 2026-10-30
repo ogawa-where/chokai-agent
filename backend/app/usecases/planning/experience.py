@@ -27,6 +27,11 @@ class ExperienceDecision:
     option_ids: list[str] = field(default_factory=list)
 
 
+# 鳥海山へ行く・登る・歩く意図は、地名を伏せる前の文で山の意図として読む（L2-JA-EXP-003）。「あたりで」「Mt. Chokai」だけは読まない
+_GO_TO_CHOKAI = (r'鳥海山\s*へ|鳥海(?:山)?\s*(?:に|へ|を|まで)\s*(?:行|い[きくけこ]|登|のぼ|歩|あるき|あるく|向か)'
+                 r'|\b(?:go(?:ing)? to|climb(?:ing)?|hik(?:e|ing)|walk(?:ing)? (?:up|on|in)|head(?:ing)? (?:to|up))\s+(?:mt\.?\s*|mount\s+)?chokai\b')
+
+
 def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
            data: PlanningData, lang: str, *, area: str | None,
            place_label: str | None, exclude: set[str] | None = None) -> ExperienceDecision:
@@ -70,7 +75,8 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     season = [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1
               and (tag != 'mountain'
                    or state.interests[tag].status == 'confirmed' and not state.interests[tag].evidence
-                   or re.search(r'山|登|のぼ|hiking|hike|mountain|climbing', mask_place_names(state.interests[tag].evidence or ''), re.I))]
+                   or re.search(r'山|登|のぼ|hiking|hike|mountain|climbing', mask_place_names(state.interests[tag].evidence or ''), re.I)
+                   or re.search(_GO_TO_CHOKAI, state.interests[tag].evidence or '', re.I))]
     result = ExperienceDecision('none', liked=liked, season_out=season)
     if len(candidates) < (1 if exclude is not None else 2):
         return result
