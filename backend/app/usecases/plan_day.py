@@ -1846,7 +1846,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         _push_history(applied.state, "choose", target, "text", None)
 
     # 計画61：別の条件を読んでも、まだ答えていないカードを勝手に進めない。
-    if shown and shown.status.startswith('need_') and 'voi' in applied.state.asked and not applied.warnings and not applied.hints:
+    if shown and shown.status.startswith('need_') and ('voi' in applied.state.asked or rain_concern and shown.status in ('need_time', 'need_date')) and not applied.warnings and not applied.hints:
         from app.usecases.pending_reply import with_pending_card, clarification_payload
         current = with_pending_card(shown)
         key = current.question.key if current.question else None
@@ -2691,7 +2691,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
     """plan_day が走ったターンの本文（基本1〜2文に、変更・名指しの除外・未解決の案内を足す）。"""
     if _edit_turn(p):
         return p.change_note or ''
-    if p.status in ("need_experience", "need_question"):
+    if p.status in ("need_experience", "need_question") or p.status in ("need_time", "need_date") and p.question:
         return p.question.text if p.question else ""
     if intake_active(p.plan_state) and p.status in ("need_date", "need_time") and p.notes:
         return p.notes[0]

@@ -123,7 +123,7 @@ def check(name, expected, record, *, today=None, prev=None):
     if name == 'question.not_repeat_prev':
         before = record.get('prev_question_key', question_key(record.get('prev_plan')))
         # 完成した行程には次の設問が無くてもよい。
-        return (before is not None and question_key(p) != before) == expected
+        return (question_key(p) is None or before is not None and question_key(p) != before) == expected
     if name in ('question.regex', 'question.not_regex'):
         q = p.get('question') or {}
         text = (q.get('text') or '').removeprefix(q.get('lead') or '')
@@ -146,7 +146,9 @@ def check(name, expected, record, *, today=None, prev=None):
     if name == 'question.has_free_text':
         # ChatScreen.tsx の composer は全 need_* で使える（busy は一時的）。
         # QuestionCard / ValuesQuestion の free_text は追加入力ボタンの有無。
-        available = bool(question_key(p) and str(p.get('status', '')).startswith('need_'))
+        # ok・no_plan で設問が無ければ、自由文の設問を求める期待も満たす。
+        available = bool(p.get('status') in ('ok', 'no_plan') and question_key(p) is None
+                         or question_key(p) and str(p.get('status', '')).startswith('need_'))
         return available == expected
     if name in ('plan.activities_gt_prev', 'plan.activities_lt_prev'):
         before = record.get('prev_plan')
