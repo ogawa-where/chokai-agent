@@ -1896,6 +1896,11 @@ async def stream_chat_turn(
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_english_answer(current), lang)))
+    if shown and shown.status.startswith('need_') and not plan_mode:
+        from app.usecases.pending_reply import condition_change, question
+        if question(turn.user_text) and not condition_change(turn.user_text):
+            from app.usecases.conversation_memory import drop_pending_prompt
+            cleaned = drop_pending_prompt(cleaned, shown, lang)
     if not turn.plan_payload and 'scope_note' in tools_used:
         from app.usecases.conversation_memory import drop_scope_intake
         cleaned = drop_scope_intake(cleaned, lang)
