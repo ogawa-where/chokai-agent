@@ -522,7 +522,10 @@ _KANJI_HOUR = re.compile(r"(?:[一二]?十[一二三四]?|[一二三四五六七
 _START_WORDS: tuple[tuple[re.Pattern, int], ...] = (
     (re.compile(r"今から|いまから"), NOW),
     (re.compile(r"朝イチ|朝いち|朝一|朝から|午前(?:中)?から|午前中に(?!帰|戻|終|は)"), 9 * 60),
-    (re.compile(r"お?昼過ぎ|お?昼すぎ|お?昼から|午後から|午後に"), 13 * 60),
+    (re.compile(r"お?昼過ぎ|お?昼すぎ"), 13 * 60),
+    (re.compile(r"お?昼(?=まで)"), 12 * 60),
+    (re.compile(r"お?昼から|ひるから|お?昼(?:ごろ|頃|くらい|ぐらい)?に?(?=着|出発|スタート)"), 12 * 60),
+    (re.compile(r"午後から|午後に"), 13 * 60),
 )
 _END_WORDS = re.compile(r"夕方まで|日没まで|日暮れまで|暗くなる(?:前|まで)|夜まで")
 # 「午後2時」「10時半」「10時15分」「10:30」。「3時間」は時刻ではない
@@ -530,12 +533,12 @@ _CLOCK = re.compile(r"(午前|午後|朝|昼|夕方)?(\d{1,2})(?:時(?!間)(半|
 # 範囲の区切り（「13:00-16:00」「13時〜16時」）。あとの時刻は終了
 _RANGE_DASH = "-~〜～–—"
 # 時刻のあとが終わりを表す（「15時まで」「15時までに帰る」「15時には戻る」）
-_END_AFTER = re.compile(r"^(?:(?:くらい|ぐらい|ごろ|頃)?まで|(?:に|には|頃に|ごろに|頃には|ごろには)?(?:戻|帰|終))")
+_END_AFTER = re.compile(r"^(?:(?:くらい|ぐらい|ごろ|頃)?(?:まで|には(?=帰|戻|終))|(?:に|には|頃に|ごろに|頃には|ごろには)?(?:戻|帰|終))")
 
 
 # 英語は空白を消す前に照合する（設計書 2026-10-18 §4.2）。
-_CUE_EN = r"be\s+back\s+at|starting\s+at|start\s+at|leave\s+at|depart\s+at|back\s+by|return\s+by|finish\s+by|around|from|at|by|before|until|till"
-_END_CUE_EN = re.compile(r"(?:by|before|until|till|back\s+by|return\s+by|finish\s+by|be\s+back\s+at)\Z")
+_CUE_EN = r"end\s+at|finish\s+at|be\s+back\s+at|starting\s+at|start\s+at|leave\s+at|depart\s+at|back\s+by|return\s+by|finish\s+by|around|from|at|by|before|until|till"
+_END_CUE_EN = re.compile(r"(?:end\s+at|finish\s+at|by|before|until|till|back\s+by|return\s+by|finish\s+by|be\s+back\s+at)\Z")
 _TIME_EN = r"(?P<{0}hour>\d{{1,2}})(?::(?P<{0}minute>\d{{2}}))?(?:\s*(?P<{0}marker>[ap]\.?m\.?|o'clock))?(?![\w:])"
 _COUNT_EN = re.compile(r"\s+(?:people|persons?|adults?|kids?|children|hours?|days?|minutes?|nights?|cars?)\b")
 _CLOCK_EN = re.compile(r"\b(?:(?P<cue>" + _CUE_EN + r")\s+)?" + _TIME_EN.format(""))
@@ -612,7 +615,10 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
             if m.group(0) == "early" and re.search(
                     r"\b(?:too|not|no\s+need\s+to(?:\s+start)?)\s+$", remaining[:m.start()]):
                 continue
-            start = value if start is None else start
+            if re.search(r"(?:back|return|finish)\s+(?:by|at)\s*$", remaining[:m.start()]):
+                end = value if end is None else end
+            else:
+                start = value if start is None else start
             blank(m)
     for m in list(_END_WORDS_EN.finditer(remaining)):
         end = sun.sunset if end is None else end
@@ -652,8 +658,12 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
         t = t[: m.start()] + "＿" * (m.end() - m.start()) + t[m.end():]
     if start is None:
         for pat, v in _START_WORDS:
-            if pat.search(t):
-                start = v
+            m = pat.search(t)
+            if m:
+                if _END_AFTER.match(t[m.end():]):
+                    end = (14 * 60 if re.search(r"過ぎ|すぎ", m.group(0)) else v) if end is None else end
+                else:
+                    start = v
                 break
     if end is None and _END_WORDS.search(t):
         end = sun.sunset  # 「夜まで」も日の入りで切る（17:00 との早い方は条件の側）

@@ -94,10 +94,15 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         values[-2:] = [values[-2] + values[-1]]  # 範囲は1つの語で（「10時から15時まで」）
     elif len(values) >= 2 and values[-2].startswith("from ") and values[-1].startswith("until "):
         values[-2:] = [values[-2] + " to " + values[-1].removeprefix("until ")]
+    if c.has_75plus != old.has_75plus and c.has_75plus.value:
+        values.append("someone aged 75 or over" if lang == "en" else "75歳以上の方も一緒")
+    friends = re.search(r"(?:ともだち|友だち|友達)\s*(\d+)(?:人|にん)", user_text)
+    if friends and c.party_size != old.party_size:
+        values.append(f"お友だち{friends[1]}人とあなたの{c.party_size.value}人")
     children_added = "party_children" in st.asked and "party_children" not in before.asked
     if children_added:
         values.append("coming with children" if lang == "en" else "お子さんも一緒")
-    if c.party_size != old.party_size:
+    if c.party_size != old.party_size and not (friends and lang != "en"):
         values.append((("just you" if c.party_size.value == 1 else f"{c.party_size.value} adults") if lang == "en" else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")) if c.youngest.value == "none" else (f"{c.party_size.value} of you including the children" if lang == "en" else f"お子さんも入れて{c.party_size.value}人"))
     if c.youngest != old.youngest and c.youngest.value != "none" and c.youngest.status == "confirmed":
         values.append(t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang)).removesuffix("です"))
@@ -153,7 +158,10 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         # 計画61：かな書きの名指し（「りゅうがはら」）や英語の別名（Mototaki Underflow）も、その場所の正式名で受け止める。
         from app.usecases.planning.edit_parse import mentioned_activities
         chosen = choice.target if choice and choice.seq > max((h.seq for h in before.history), default=0) else None
-        for aid in mentioned_activities(user_text, data):
+        # 出発地を言った文の地名（「にかほ市の自宅から」）は、その市の名を持つ体験の名指しではない
+        origin_set = st.origin != before.origin and st.origin is not None
+        named_text = re.sub(r"[^、。,.!?]*?から(?:出発|行く)?|\bfrom\s+[^,.!?]+", "", user_text) if origin_set else user_text
+        for aid in mentioned_activities(named_text, data):
             if aid == chosen:
                 continue  # 札で選んだ体験は「…ですね。」で正式名を返している
             site = data.sites.get(data.activities[aid].first_site) if data.activities[aid].site_ids else None
@@ -185,6 +193,10 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
                    else joined + " — got it." if lang == "en" else joined.removesuffix("ですね") + "ですね。")
         if re.search(r"温泉|hot springs?", user_text, re.I) and not any(re.search(r"温泉|hot springs?", a.name(lang), re.I) for a in data.activities.values()):
             ack += "温泉に入る体験は候補にありません。" if lang != "en" else " There are no hot spring bathing experiences in the options."
+    from app.usecases.planning.intake_read import topic
+    interest = topic(user_text)
+    if interest and interest[0].casefold() not in ack.casefold():
+        ack = (interest[0] + " — got it. " if lang == "en" else interest[0] + "ですね。") + ack
     for aid in dict.fromkeys(named):
         if aid in data.activities:
             ack += (" " if lang == "en" and ack else "") + t("intake.named_add", lang, title=data.activities[aid].name(lang))

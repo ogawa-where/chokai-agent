@@ -8,6 +8,7 @@ import { useReveal } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
 import { InlineAnswer } from "./InlineAnswer";
+import { questionBody, intakeBubble } from "../lib/intakeDisplay";
 import { QuestionCard } from "./QuestionCard";
 import { ConditionChips } from "./ConditionChips";
 // チャット画面（oc2026 frontend/src/app/components/ChatScreen.tsx の移植・06編 §5 Step 6）。
@@ -961,7 +962,10 @@ export function ChatScreen({
   // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
   // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
   const askInBlock = plan !== null && plan.status !== "ok" ? (plan.status === "need_question" ? plan.question?.text ?? "" : plan.notes[0] ?? "") : "";
+  const cardQuestion = plan?.question && intake && messages[latestReply]?.text
+    ? { ...plan.question, text: questionBody(plan.question), lead: "" } : plan?.question;
   const withoutAsk = (text: string): string => {
+    if (intake && plan?.question && plan.status === "need_question") return intakeBubble(text, plan.question);
     if (askInBlock === "" || !text.startsWith(askInBlock)) return text;
     const cut = text.indexOf("\n\n");
     return cut < 0 ? "" : text.slice(cut + 2).trim();
@@ -1195,7 +1199,7 @@ export function ChatScreen({
         {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
-        {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
+        {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={cardQuestion ?? plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {!showPanel && <NewConversationSuggest controls={planControls} />}
         {planner.error && !showPanel && !overlayOpen && (
           <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>

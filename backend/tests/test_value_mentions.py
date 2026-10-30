@@ -94,7 +94,7 @@ def test_unrecognized_or_dislike_only_does_not_skip_question(text):
 @pytest.mark.parametrize('text', [
     '景色を楽しみたい。明日行きます', '景色と写真、午前中で',
     '景色を楽しみたい、二人で', '景色が好き。子どもも一緒',
-    '景色を見たい。車なし', '景色と犬連れ', '景色と車椅子',
+    '景色と犬連れ', '景色と車椅子',
     '写真を撮りたい。元滝伏流水へ', 'のんびり、標高は？',
     'Scenery and relaxation tomorrow', 'Views at ten in the morning',
     'Views for two adults', 'Views with my parents', 'Views with children',

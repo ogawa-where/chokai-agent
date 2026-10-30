@@ -262,13 +262,13 @@ def more_experiences(text):
 # 計画61：カードの説明・おまかせはモデルへ渡す前に判定する。
 def omakase_reply(text):
     t = _text(text).strip('。.!！?？ ')
-    return bool(re.fullmatch(r"(?:わからない|分からない|どれでもいい|なんでもいい|どっちでもいい|どれでも|なんでも|何でも|任せる|任せます|お任せ|おまかせ|おすすめで|決めて|特にない)(?:で|に|お願い|お願いします|お願いしたい|ください|します|して|です|いいです)*|(?:i don't know|not sure|no idea|(?:anything|any|whatever|either) is fine|i'm fine with anything|no preference|anything|whatever|you decide|up to you|surprise me|(?:just )?recommend(?: something)?)(?:[,.]? please)?", t))
+    return bool(re.fullmatch(r"(?:いつでも|わからん|わかんない|未定|わからない|分からない|どれでもいい|なんでもいい|どっちでもいい|どれでも|なんでも|何でも|任せる|任せます|お任せ|おまかせ|おすすめで|決めて|特にない)(?:で|に|お願い|お願いします|お願いしたい|ください|します|して|です|いいです)*|(?:(?:start )?whenever|any day|i don't know|not sure|no idea|(?:anything|any|whatever|either) is fine|i'm fine with anything|no preference|anything|whatever|you decide|up to you|surprise me|(?:just )?recommend(?: something)?)(?:[,.]? please)?", t))
 
 
 def proceed_reply(text):
     """カード中の、条件を足さずに作成を進める依頼。"""
     return bool(re.fullmatch(
-        r"(?:プランを作って|組んでください|それで組んで)(?:ください|お願い(?:します)?)?"
+        r"(?:じゃあそれで|それで|それでいい|ok|okay|プランを作って|組んでください|それで組んで)(?:ください|お願い(?:します)?)?"
         r"|(?:please )?(?:make (?:a|the) plan|go ahead)(?: please)?",
         _text(text).strip('。.!！?？ ')))
 

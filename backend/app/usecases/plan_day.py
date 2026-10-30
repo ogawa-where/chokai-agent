@@ -229,6 +229,7 @@ class PlanTurn:
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
     # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 2026-10-17 §7.1）。LLM の答えは発話の言語
     lang: str = "ja"
+    intake_reading: bool = False
     intake_questions: bool = False
     intake_voi: bool = True
     intake_agent_questions: bool = True
@@ -1062,7 +1063,8 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                now_minutes: int | None = None, date_from_text: bool = True,
                time_from_text: bool = False, lang: str = "ja",
                shown_status: str | None = None, shown_activity_names: tuple[str, ...] = (),
-               explicit_values: bool = False, current_slots: dict | None = None) -> Applied:
+               explicit_values: bool = False, current_slots: dict | None = None,
+               values_card: bool = False) -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
@@ -1090,7 +1092,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         out_dropped = []
     out = Applied(state=state.model_copy(deep=True))
     out.dropped.extend(out_dropped)
-    if _DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", user_text).lower()):
+    if _DAY_TRIP_ONLY.search(unicodedata.normalize("NFKC", user_text).lower()) and not re.search(r"泊まってる|泊まっている|ホテルから|旅館から|staying at|from (?:the |my )?(?:hotel|inn)", user_text, re.I):
         out.hints.append(tr("answer.day_trip_only", lang))
 
     def lab(tag: str) -> str:
@@ -1296,7 +1298,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                        else "elementary_low")
     # 計画61：年齢・学年の明示はモデルの引数がなくても確定する。
     ages = []
-    for age in re.finditer(r"(?<!\d)(\d{1,2})(?:歳|才)|(?:中学(?:校)?|高校|高等学校)(?:[1-3一二三]年生|生)|(?:小学校|小学|小)?([1-6一二三四五六])年生|小([1-6一二三四五六])|年[少中長]", t_ja):
+    for age in re.finditer(r"(?<!\d)(\d{1,2})(?:歳|才|さい)|(?:中学(?:校)?|高校|高等学校)(?:[1-3一二三]年生|生)|(?:小学校|小学|小)?([1-6一二三四五六])年生|小([1-6一二三四五六])|年[少中長]", t_ja):
         if _CHILD_NEG_JA.search(t_ja[age.end():age.end() + 8]):
             continue
         if age[1]:
@@ -1317,6 +1319,11 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             ages.append("elementary_low" if age[3].lower() in ('first', 'second', 'third', '1st', '2nd', '3rd') else "elementary_high")
         else:
             n = int(age[1] or age[2])
+            if n < 18:
+                ages.append("preschool" if n < 6 else "elementary_low" if n < 9 else "elementary_high" if n < 12 else "junior_high_plus")
+    en_ages = re.search(r"\b(?:kids?|children)(?: are| aged| ages)?\s+(\d{1,2})\s+and\s+(\d{1,2})\b", user_text, re.I)
+    if en_ages:
+        for n in map(int, en_ages.groups()):
             if n < 18:
                 ages.append("preschool" if n < 6 else "elementary_low" if n < 9 else "elementary_high" if n < 12 else "junior_high_plus")
     if ages and intake_active(state):
@@ -1342,6 +1349,21 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                 n = 51  # 読めない人数は補わない
             if n <= 50:
                 out.state.child_count = n
+
+    if intake_active(state):
+        adult = re.search(r"大人\s*(\d+)(?:人)?|\b(\d+) adults?\b", user_text, re.I)
+        children = re.search(r"子(?:ども|供)\s*(\d+)(?:人)?|\b(\d+) (?:kids?|children)\b", user_text, re.I)
+        if adult and children:
+            total = int(adult[1] or adult[2]) + int(children[1] or children[2])
+            if 1 <= total <= 50:
+                act("party_size", total)
+                out.state.child_count = int(children[1] or children[2])
+        friends = re.search(r"(?:ともだち|友だち|友達)\s*(\d+)(?:人|にん)", user_text)
+        if friends and int(friends[1]) < 50:
+            act("party_size", int(friends[1]) + 1)
+        senior = re.search(r"(?:父|母|祖父|祖母)(?:が|は)?\s*(7[5-9]|[89]\d)|\b(?:father|mother|dad|mom)(?: is| aged)?\s+(7[5-9]|[89]\d)\b", user_text, re.I)
+        if senior:
+            act("has_75plus", True)
 
     if args.weather_mode is not None and args.weather_mode.value == "fair":
         # 「晴れの日版」の指定は E1' で 1/7 しか正しくなかった。雨だけを受ける
@@ -1456,6 +1478,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     # 質問のターンになりうる）。地域は数えない：地名の照合は発話の地名から地域を決めるので、「元滝の駐車場は？」
     # のような場所の事実の問いでも地域が替わってしまう（質問で組み直さない）
     _apply_values(args, out, state, preference_text, lang, data, explicit=explicit_values)
+    from app.usecases.planning.intake_read import observe as observe_intake
+    if values_card:
+        observe_intake(out.state, preference_text)
     out.changed = _without_area(out.state) != _without_area(state)
     return out
 
@@ -1490,7 +1515,10 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
     sun = sun_times(day or today)
     if user_text:
         parsed = parse_time_text(user_text, sun)
-        if parsed and all(v is not None for v in parsed):
+        if parsed and any(v is not None for v in parsed):
+            for name, text in texts:
+                if name != "user_text" and text and parse_time_text(text, sun) is None:
+                    out.dropped.append(f"{name}:{text}")
             texts = [("user_text", user_text)]
     start = end = None
     for name, text in texts:
@@ -1801,7 +1829,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
                          shown_activity_names=tuple(shown_names),
                          current_slots={f"{x.slot}#{i}": x.activity_id for i, x in enumerate(shown.slots) if x.activity_id} if shown else {},
                          explicit_values=(turn.plan_payload is None and not turn.payloads) or bool(
-                             shown and shown.status == "need_question" and shown.question and shown.question.key == "values"))
+                             shown and shown.status == "need_question" and shown.question and shown.question.key == "values"),
+                         values_card=bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values"))
     if rain_concern and 'rain_concern' not in applied.state.asked:
         applied.state.asked.append('rain_concern')
     if shown is None and not is_question(request_text) and re.search(r'主な体験|main activities', request_text, re.I):
@@ -1909,7 +1938,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         key = current.question.key if current.question else None
         c = applied.state.conditions
         unresolved = {
-            'values': not applied.state.chosen_values and not any(h.kind == 'choose' and h.reason == 'values' and h.seq > max((x.seq for x in prev.history), default=0) for h in applied.state.history),
+            'values': 'values' not in applied.state.asked and not applied.state.chosen_values and not any(h.kind == 'choose' and h.reason == 'values' and h.seq > max((x.seq for x in prev.history), default=0) for h in applied.state.history),
             'visit_date': c.visit_date.value is None,
             'start_time': c.start_time.status in ('default', 'unknown'),
             'stay': c.start_time.status in ('default', 'unknown'),
@@ -3101,7 +3130,9 @@ def pending_intake_action(shown, text, lang='ja', today=None):
         if condition_change(text, today or Date(2000, 1, 1)) and not (resolve_place(text, get_planning_data(), lang) or stated_origin(text, get_planning_data(), lang)):
             return None
         found = stated_origin(text, get_planning_data(), lang)
-        return PlanAction(kind='set_condition',key='origin',value=found.ref if found and found.ref else text.strip())
+        if found:
+            return None  # Read the original phrase so representative labels survive.
+        return PlanAction(kind='set_condition',key='origin',value=text.strip())
     return None
 
 
@@ -3148,6 +3179,8 @@ def _drop_intake_ack(text, lang):
 
 
 async def answer_pending_intake(turn, settings):
+    if turn.intake_reading:
+        return None
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
     data = get_planning_data(settings)
@@ -3196,7 +3229,8 @@ async def answer_pending_intake(turn, settings):
     delegated = bool(shown and intake_active(shown.plan_state) and shown.status.startswith('need_') and (omakase_reply(turn.user_text) or proceeding))
     action = omakase_action(shown) if delegated else pending_intake_action(turn.plan_payload,turn.user_text,turn.lang,now.date())
     if action is None:
-        return None
+        from app.usecases.planning.intake_read import read_pending
+        return await read_pending(turn, settings)
     state = turn.current_state()
     before_names = max((h.seq for h in state.history), default=0)
     remember_intake_names(state, turn.user_text, data)

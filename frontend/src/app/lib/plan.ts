@@ -280,6 +280,7 @@ export interface Question {
   text: string;
   options: QuestionOption[];
   free_text: boolean;
+  lead?: string;
 }
 
 export interface PlanPayload {
