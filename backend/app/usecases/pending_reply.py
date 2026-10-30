@@ -324,6 +324,10 @@ def clarification_payload(shown, text, lang, *, kind=None):
         lead += (' ' if lang == 'en' else '') + t('intake.help.omakase', lang)
     # 元の受け止めは繰り返さず、問いと選択肢を保つ。
     body = q.text[len(q.lead):] if q.lead and q.text.startswith(q.lead) else q.text
+    # lead の無い日付・時刻のカード（notes 由来）は前の受け止め（「おまかせで組みますね。」）を含むので、最後の問いの文だけ残す
+    sentences = re.findall(r'[^。？?.!！]+[。？?.!！]?', body.strip())
+    if len(sentences) > 1:
+        body = sentences[-1].strip()
     q.lead = lead + (' ' if lang == 'en' else '')
     q.text = q.lead + body
     return payload

@@ -637,3 +637,15 @@ def test_b3_rain_keeps_date_time_question(key, lang, text, body, with_question):
         assert body in answer
         assert result.question.key == key
     asyncio.run(run())
+
+
+def test_clarification_on_date_card_drops_previous_ack():
+    """日付のカード（notes 由来）への「はい」で、前の受け止め（おまかせで組みますね）を繰り返さない。"""
+    from datetime import date
+    from app.schemas.plan import PlanPayload, DateChip, PlanState
+    from app.usecases.pending_reply import clarification_payload
+    shown = PlanPayload(status='need_date', plan_state=PlanState(intake=True), notes=['おまかせで組みますね。行く日を教えてください。'],
+                        date_chips=[DateChip(id='d1', label='明日', date=date(2026, 10, 31))])
+    q = clarification_payload(shown, 'はい', 'ja', kind='choose').question
+    assert 'おまかせで組みますね' not in q.text
+    assert q.text.endswith('行く日を教えてください。')

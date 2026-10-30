@@ -46,7 +46,7 @@ def test_question_predicates():
     assert check('question.not_repeat_prev', True, r)
     r['prev_question_key'] = 'party'
     assert not check('question.not_repeat_prev', True, r)
-    assert not check('question.not_repeat_prev', True, {})
+    assert check('question.not_repeat_prev', True, {})  # 計画61 B3：設問が無ければ繰り返していない
     assert check('question.not_repeat_prev', True, {'prev_question_key': 'party', 'plan': {'status': 'ok'}})
     assert check('question.regex', '何人', r)
     assert check('question.not_regex', '属性', r)
@@ -83,7 +83,7 @@ def test_open_promise(text, promise):
     ({'status':'need_date','date_chips':[{}]},True),
     ({'status':'need_time','time_chips':[{}]},True),
     ({'status':'need_experience','question':{'key':'experience','free_text':False}},True),
-    ({'status':'ok'},False), (None,False)])
+    ({'status':'ok'},True), (None,False)])
 def test_free_text_matches_always_available_composer(plan, available):
     assert check('question.has_free_text', True, {'plan':plan}) == available
 
