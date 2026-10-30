@@ -4277,4 +4277,17 @@ system に鳥海国定公園の日帰り1日だけ、行き先・泊数を聞か
 
 **直し**：子どもの札・自由文（子連れ・子ども2人と・with my kids）は人数を当てない（子どもの人数は `child_count`）。受け止めは「お子さんも一緒ですね。」、年齢のあと人数が未設定なら「お子さんも入れて、何人で行きますか？」（答えの受け止めは「お子さんも入れて2人」）。`experience.unavailable_reason` が判定の Hit から理由を作る：冬期閉鎖（例年11月上旬〜4月下旬、春は今年の開通日）、期間外（ナレッジの期間の日付）、予約の締切日、休業日、雨、歩く量の目安、車なし、航路、人数・年齢など。札・プランの返事（note.focus_unavailable）・固定解除（note.pin_dropped）で共通。歩く量の答えの受け止め（「ゆっくり歩ける程度ですね。」）は組めない札の前に残す。
 
-**数**：台本 安全8本 8/8・人数（PARTY-001〜004 ja/en）8/8・INTAKE-058 ja/en 2/2・PARTY-067 ja/en 4/4（2回、直しのあと）。backend 7,399 passed。
+**数**：台本 安全8本 8/8・人数（PARTY-001〜004 ja/en）8/8・INTAKE-058 ja/en 2/2・PARTY-067 ja/en 4/4（2回、直しのあと）。backend 7,418 passed（develop とのマージ後）。
+
+## 21.60 計画69 お昼の札（選択肢を文に・押せる、詳しく見る、画像、地図のピン）
+
+研究者の指摘（2026-10-31）：お昼の札の「お昼の場所」の下の「中間」「午前の近く」の意味が分からず押せるように見えない。お昼の場所（例：鳥海温泉 遊楽里）の詳細が見られず画像も無い。
+
+- **選択肢**：見出しを「お昼の場所を替える」（en "Change the lunch spot"）、各選択肢を「行程の途中で食べる」「午前の体験の近くで食べる」「午後の体験の近くで食べる」（en "On the way" / "Near the morning stop" / "Near the afternoon stop"、`lunch.option.*`）＋2行目に場所名。選んでいる方に「今のお昼」、もう一方に「ここに替える ＞」。押すと従来どおり `set_condition lunch_position`。無効にするのは busy のときだけ、閲覧だけ（readOnly）のときは選択肢の欄を出さない。変更の一言・発話の読み取り用の `lunch.position.*` も「行程の途中」「午前の体験の近く」にし、発話は新旧どちらの言い方（「午前の体験の近く」「午前の近く」「中間」「途中」"on the way"）でも読む。
+- **詳しく見る**：お昼の候補は `chokai_knowledge/data/lunch_spots.json` の5件（道の駅象潟「ねむの丘」、土田牧場、稲倉山荘、しらい自然館、鳥海温泉 遊楽里）。`LunchInfo` に `links`（sources の URL、「公式サイト」）、`kind_label`（道の駅・牧場・山荘・食の体験・温泉施設）、`closed`（closed_rule を体験と同じ文に）を足した。お昼の札（場所があり持参でないもの）に「詳しく見る」を置き、`LunchSheet`（画像＋「イメージ（AI 生成）」、種類、時間、楽しめること、食事、営業、休み、確認事項、公式サイト、Google マップ）を開く。
+- **画像**：`scripts/gen_lunch_images.py`（計画14 と同じ Codex image_gen、gpt-image-2）で5枚、1120×840 jpg を `frontend/public/images/lunch/`（manifest.json 付き）。お昼の札の右端のサムネイルにも出す。
+- **地図のピン**：`openDetail` でお昼の番号（詳細を持つもの）も詳細を開く。お昼が体験と同じ札（「1・2」）にまとまるときは従来どおり先頭の番号の詳細。
+
+実機（390×844 ja）：前は文字だけで詳細・画像なし（`docs/images/plan69/before-ja-lunch-card.png`）、後は画像のサムネイルと「詳しく見る」（`after-ja-lunch-card.png`）、詳細シート（`after-ja-lunch-sheet.png`）、選択肢「行程の途中で食べる／今のお昼」「午前の体験の近くで食べる／ここに替える」（`after-ja-lunch-options.png`）、押すと遊楽里に替わり詳細も開く（`after-ja-lunch-sheet-switched.png`）。試験：backend 7,288 passed、frontend 1,021 passed・tsc・build。
+
+**残り**：替えたあと、プランの組み直しで全ての位置が同じ場所になると選択肢が消え、元の場所へ戻す選択肢が出ない（選択肢は「位置ごとに違う場所が2つ以上」のときだけ出す従来の条件）。地図でお昼が体験と同じ札にまとまる日は、ピンからはお昼の詳細に届かない（カードの「詳しく見る」から開く）。

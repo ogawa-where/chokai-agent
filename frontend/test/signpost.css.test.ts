@@ -27,13 +27,13 @@ it("体験は丸いカード、移動は素の行で示す", () => {
   expect(rule(plan, ".slot-card button:hover .slot-title")).toContain("text-decoration: underline");
 });
 
-it("時刻は16pxの太い等幅数字、番号は24pxの丸", () => {
+it("時刻は16pxの太い等幅数字、地図ピンはしずく型", () => {
   for (const value of ["width: 3.5em", "font-size: 16px", "font-weight: 700", "font-variant-numeric: tabular-nums", "color: var(--foreground)"])
     expect(rule(plan, ".slot-time")).toContain(value);
   for (const value of ["width: 24px", "height: 24px", "border-radius: 9999px", "font-size: 14px", "font-weight: 700", "font-variant-numeric: tabular-nums", "color: var(--accent-soft-foreground)"])
     expect(rule(plan, ".summary-no, .slot-no")).toContain(value);
-  expect(rule(plan, ".plan-pin span")).toContain("border-radius: 9999px");
-  expect(rule(plan, ".plan-pin span")).toContain("background: var(--primary)");
+  expect(rule(plan, ".plan-pin > span")).toContain("border-radius: 11px");
+  expect(rule(plan, ".plan-pin > span")).toContain("background: var(--primary)");
 });
 
 it("要約は20pxの白いカード、開く操作は44pxの丸い主ボタン", () => {

@@ -16,8 +16,8 @@ function day(en = false): PlanPayload {
   const row = (title: string, start: string, slot: Slot["slot"], no: number): Slot => ({ ...activity,
     title, start, slot, no, end: start, span: 1, activity_id: `ACT-${no}`, notices: [], access_notes: [], reason: null, free_note: null, experience: null,
   });
-  const lunch: LunchInfo = { spot_id: "LUNCH-1", name: "Farm", food: en ? "Local food" : "郷土食", hours: "11:00–14:00", checks: [], experience: en ? "Watch the pasture." : "牧場を眺めます。", position: "between", near_label: null, packed: false,
-    options: [{ position: "morning", label: en ? "Near morning" : "午前の近く", spot_name: null, selected: false }, { position: "between", label: en ? "Between" : "中間", spot_name: "Farm", selected: true }, { position: "afternoon", label: en ? "Near afternoon" : "午後の近く", spot_name: "Ranch", selected: false }] };
+  const lunch: LunchInfo = { spot_id: "LUNCH-0001", name: "Farm", food: en ? "Local food" : "郷土食", hours: "11:00–14:00", checks: [], experience: en ? "Watch the pasture." : "牧場を眺めます。", position: "between", near_label: null, packed: false,
+    options: [{ position: "morning", label: en ? "Near morning" : "午前の体験の近くで食べる", spot_name: null, selected: false }, { position: "between", label: en ? "Between" : "行程の途中で食べる", spot_name: "Farm", selected: true }, { position: "afternoon", label: en ? "Near afternoon" : "午後の体験の近くで食べる", spot_name: "Ranch", selected: false }] };
   return { ...base, date: null, area: null, notes: [], excluded: [], day_checks: [], weather: { ...base.weather, available: false },
     slots: [row("Third", "11:00", "morning", 3), row("First", "9:00", "morning", 1), row("Second", "10:00", "morning", 2),
       { ...row("Farm", "12:00", "lunch", 5), kind: "lunch", lunch, travel_minutes: 20 },
@@ -43,6 +43,9 @@ it("orders a flexible day by numeric time, preserving period headings and travel
 });
 it("sends lunch actions by click and keyboard, skipping the selected option", () => {
   const { onAction } = show();
+  expect(screen.getByText("お昼の場所を替える")).toBeInTheDocument();
+  expect(screen.getByText("今のお昼")).toBeInTheDocument();
+  expect(screen.getAllByText("ここに替える")).toHaveLength(2);
   const radios = screen.getAllByRole("radio");
   expect(radios[1]).toHaveAttribute("aria-checked", "true");
   fireEvent.click(radios[1]); expect(onAction).not.toHaveBeenCalled();
@@ -155,4 +158,22 @@ it("shows the add-on in the chat summary and disables the tap while busy", () =>
   render(<LangProvider initial={en ? "en" : "ja"}><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);
   expect(screen.getByTestId("plan-summary").querySelectorAll("li")).toHaveLength(5);
   expect(screen.getByTestId("plan-summary")).not.toHaveTextContent("Farm");
+});
+
+it("opens a lunch sheet with venue details and official links", () => {
+  const plan = day();
+  plan.slots[3].lunch = { ...plan.slots[3].lunch!, kind_label: "牧場", closed: "水曜休み", links: [{label: "公式サイト", url: "https://example.com/lunch"}] };
+  show(plan);
+  fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
+  const dialog = screen.getByRole("dialog", { name: "Farm" });
+  expect(dialog).toHaveTextContent("牧場");
+  expect(dialog).toHaveTextContent("水曜休み");
+  expect(dialog).toHaveTextContent("楽しめること");
+  expect(screen.getByRole("link", { name: /公式サイト/ })).toHaveAttribute("href", "https://example.com/lunch");
+});
+it("hides lunch controls in read-only plans while retaining details", () => {
+  render(<LangProvider initial="ja"><PlanItinerary plan={day()} onAction={vi.fn()} readOnly /></LangProvider>);
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+  expect(screen.getByText("今のお昼")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "詳しく見る" })).toBeInTheDocument();
 });
