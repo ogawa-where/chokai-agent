@@ -70,8 +70,8 @@ const gsiAttribution = () =>
 const OSM_ATTRIBUTION =
   '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
 
-/** これより近い地点は1つのピンにまとめる（「1・3」）。重なって下の番号が隠れないように。 */
-const SAME_PLACE_METERS = 250;
+/** 実質的に同じ座標の地点は1つのピンにまとめる（「1 | 3」）。重なって下の番号が隠れないように。 */
+const SAME_PLACE_METERS = 0.01;
 
 interface PinGroup {
   lunch?: boolean;
@@ -128,9 +128,9 @@ export function groupPixelPoints(
   for (let i = 0; i < groups.length; i++) {
     for (let j = i + 1; j < groups.length; j++) {
       // 横長の札は、増えた幅の半分ずつも判定に含める。
-      const extraWidth = (groups[i].nos.length + groups[j].nos.length - 2) * 8;
+      const extraWidth = (groups[i].nos.length + groups[j].nos.length - 2) * 12;
       const dx = Math.max(0, Math.abs(pixels[i].x - pixels[j].x) - extraWidth);
-      if (Math.hypot(dx, pixels[i].y - pixels[j].y) <= 28)
+      if (Math.hypot(dx, pixels[i].y - pixels[j].y) <= 32)
         parents[root(j)] = root(i);
     }
   }
@@ -159,17 +159,18 @@ function originIcon() {
     className: "plan-pin plan-pin-origin",
     html: `<span>${t("route.start")}</span>`,
     iconSize: [48, 28],
-    iconAnchor: [24, 14],
+    iconAnchor: [24, 34],
   });
 }
 
-function pinIcon(nos: number[], active: boolean, lunch = false) {
-  const width = 28 + (nos.length - 1) * 16;
+function pinIcon(nos: number[], activeNo: number | null | undefined, lunchNos: number[], pulse?: number) {
+  const active = activeNo != null && nos.includes(activeNo);
+  const width = 32 + (nos.length - 1) * 24;
   return L.divIcon({
-    className: active ? "plan-pin is-active" : "plan-pin",
-    html: `<span style="${lunch ? "border-radius:12px;border:2px solid currentColor" : ""}">${nos.join(t("sep"))}</span>`,
-    iconSize: [width, 28],
-    iconAnchor: [width / 2, 14],
+    className: `plan-pin${active ? " is-active" : ""}`,
+    html: `<span class="plan-pin-body${active && pulse != null ? ` plan-pin-pulse-${pulse % 2}` : ""}">${nos.map((no) => `<span class="plan-pin-number${lunchNos.includes(no) ? " is-lunch" : ""}${activeNo === no ? " is-selected" : ""}">${no}</span>`).join("")}</span>`,
+    iconSize: [width, 40],
+    iconAnchor: [width / 2, 40],
   });
 }
 
@@ -190,6 +191,9 @@ export default function PlanMap({
   onPickOrigin,
 }: PlanMapProps) {
   const { t, lang } = useLang();
+  const selectedNo = activeNo ?? focus?.no;
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
   const previousFocus = useRef<typeof focus>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
@@ -386,7 +390,7 @@ export default function PlanMap({
           className: "plan-pin plan-pin-origin",
           html: `<span>${t("timeline.return")}</span>`,
           iconSize: [48, 28],
-          iconAnchor: [24, 14],
+          iconAnchor: [24, 34],
         }),
         title: t("timeline.return"),
         keyboard: false,
@@ -475,7 +479,7 @@ export default function PlanMap({
       for (const g of groupPixelPoints(points, (p) => map.latLngToContainerPoint([p.lat, p.lon]))) {
         const name = pinName(g);
         const marker = L.marker([g.lat, g.lon], {
-          icon: pinIcon(g.nos, activeNo != null && g.nos.includes(activeNo), g.lunch),
+          icon: pinIcon(g.nos, selectedNo, points.filter((p) => p.lunch).map((p) => p.no), focusRef.current?.seq),
           title: `${name}（${g.label}）`,
           alt: name,
           keyboard: true,
@@ -487,10 +491,10 @@ export default function PlanMap({
         });
         marker.addTo(pins);
         marker.getElement()?.setAttribute("aria-label", name);
-        const active = activeNo != null && g.nos.includes(activeNo);
+        const active = selectedNo != null && g.nos.includes(selectedNo);
         marker.setZIndexOffset(active ? 1000 : 0);
         const endpoint = selectedLeg && g.nos.some((no) => no === selectedLeg.from_no || no === selectedLeg.to_no);
-        marker.setOpacity((activeNo != null && !active) || (selectedLeg && !endpoint) ? 0.55 : 1);
+        marker.setOpacity((selectedNo != null && !active) || (selectedLeg && !endpoint) ? 0.55 : 1);
         // キーボードでもクリックと同じ番号を選ぶ。
         marker.getElement()?.addEventListener("keydown", (event) => {
           if (event.key !== " " && event.key !== "Enter") return;
@@ -511,7 +515,7 @@ export default function PlanMap({
       pinNosRef.current.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
-  }, [key, activeNo]);
+  }, [key, selectedNo]);
 
   // 強調するピン。
   useEffect(() => {
@@ -524,12 +528,13 @@ export default function PlanMap({
       );
     for (const [marker, nos] of pinNosRef.current) {
       const active =
-        activeNo !== null && activeNo !== undefined && nos.includes(activeNo);
+        selectedNo != null && nos.includes(selectedNo);
       marker.setIcon(
         pinIcon(
           nos,
-          active,
-          points.some((p) => p.lunch && nos.includes(p.no)),
+          selectedNo,
+          points.filter((p) => p.lunch).map((p) => p.no),
+          focus?.seq,
         ),
       );
       marker.setZIndexOffset(active ? 1000 : 0);
@@ -537,10 +542,10 @@ export default function PlanMap({
         selectedLeg &&
         nos.some((no) => no === selectedLeg.from_no || no === selectedLeg.to_no);
       marker.setOpacity?.(
-        (activeNo != null && !active) || (selectedLeg && !endpoint) ? 0.55 : 1,
+        (selectedNo != null && !active) || (selectedLeg && !endpoint) ? 0.55 : 1,
       );
     }
-  }, [activeNo, key]);
+  }, [selectedNo, focus?.seq, key]);
 
   // カードを押したら、そのピンを中央へ。
   useEffect(() => {
@@ -561,11 +566,28 @@ export default function PlanMap({
       return;
     }
     const map = mapRef.current;
-    const marker = markersRef.current.get(focus.no);
-    if (!map || !marker) return;
+    const point = points.find((p) => p.no === focus.no);
+    if (!map || !point) return;
     const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     // flyTo は MapLibre の地の層と動きがずれて、途中の絵（大きく伸びた記号）が残った（計画40 の実機）。setView の拡大で寄せる
-    map.setView(marker.getLatLng(), 15, { animate });
+    const samePlace = points.some((p) => p.no !== point.no && distanceMeters(p, point) < SAME_PLACE_METERS);
+    let zoom = samePlace ? 16 : 15;
+    if (!samePlace) {
+      while (zoom < 17) {
+        const group = groupPixelPoints(points, (p) => map.project([p.lat, p.lon], zoom))
+          .find((g) => g.nos.includes(point.no));
+        if (!group || group.nos.length === 1) break;
+        zoom++;
+      }
+    }
+    map.setView([point.lat, point.lon], zoom, { animate });
+    // 同じ視点への押し直しでも、番号の強調と短い跳ねを再開する。
+    const body = markersRef.current.get(point.no)?.getElement()?.querySelector<HTMLElement>(".plan-pin-body");
+    if (body) {
+      body.classList.remove("plan-pin-pulse-0", "plan-pin-pulse-1");
+      void body.offsetWidth;
+      body.classList.add(`plan-pin-pulse-${focus.seq % 2}`);
+    }
   }, [focus, key]);
 
   return (

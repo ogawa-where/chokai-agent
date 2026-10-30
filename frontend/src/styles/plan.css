@@ -402,26 +402,72 @@
     color: var(--muted-foreground);
   }
   .plan-pin {
+    --pin-border: #fff;
+    --pin-lunch: #8B5E34;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
   }
-  .plan-pin span {
+  .plan-pin > span {
+    position: relative;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
-    min-width: 28px;
-    padding: 0 6px;
-    white-space: nowrap;
-    height: 28px;
-    border-radius: 9999px;
+    width: 100%;
+    height: 32px;
+    box-sizing: border-box;
+    border-radius: 11px;
     background: var(--primary);
-    color: var(--primary-foreground);
-    border: 2px solid var(--background);
-    font: 700 14px/1 var(--font-sans);
+    color: #fff;
+    border: 2px solid var(--pin-border);
+    box-shadow: 0 2px 6px rgba(0,0,0,.25);
+    font: 700 15px/1 var(--font-sans);
+    transform-origin: 50% 40px;
   }
-  .plan-pin.is-active span {
+  .plan-pin > span::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    bottom: -7px;
+    left: calc(50% - 5px);
+    transform: rotate(45deg);
+    background: inherit;
+    border-right: 2px solid var(--pin-border);
+    border-bottom: 2px solid var(--pin-border);
+    box-sizing: border-box;
+  }
+  .plan-pin-number {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    min-width: 0;
+    border-radius: 8px;
+  }
+  .plan-pin-number + .plan-pin-number::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    height: 16px;
+    border-left: 1px solid rgba(255,255,255,.5);
+  }
+  .plan-pin-number.is-lunch { background: var(--pin-lunch); }
+  .plan-pin > span:has(> .is-lunch:only-child) { background: var(--pin-lunch); }
+  .plan-pin.is-active > span {
     background: var(--primary-active);
+    transform: scale(1.15);
+    box-shadow: 0 2px 6px rgba(0,0,0,.25), 0 0 0 4px rgba(62,118,86,.25);
+  }
+  .plan-pin-number.is-selected { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  @keyframes plan-pin-bounce {
+    0%, 100% { translate: 0 0; }
+    45% { translate: 0 -7px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .plan-pin-pulse-0, .plan-pin-pulse-1 { animation: plan-pin-bounce .3s ease-out; }
   }
   .plan-map .leaflet-control-attribution {
     font-size: 10px;
@@ -503,7 +549,11 @@
     outline: 2px solid var(--ring);
     outline-offset: -3px;
   }
-  .plan-pin-origin span {
+  .plan-pin-origin > span {
+    height: 26px;
+    border-radius: 7px;
+    align-items: center;
+    font-size: 12px;
     background: var(--accent-amber);
     color: var(--foreground);
   }

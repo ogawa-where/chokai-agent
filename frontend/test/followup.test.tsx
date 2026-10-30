@@ -39,6 +39,7 @@ const leaflet = vi.hoisted(() => {
   const map = {
     off: vi.fn(),
     latLngToContainerPoint: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
+    project: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
     attributionControl: { setPrefix: () => undefined, addAttribution: () => undefined },
     setView: () => undefined,
     getZoom: () => 12,
