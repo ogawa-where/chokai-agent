@@ -1,7 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import { statusFromTool, type BeechStatus } from "../lib/beech";
 import { BeechThinking } from "./BeechThinking";
 import type { ToolEndPayload, ToolStartPayload } from "../lib/chat-stream";
-import type { Decision, PlanTraceRow } from "../lib/plan";
+import type { Decision } from "../lib/plan";
 import { getLang, t, useLang, type TKey } from "../lib/i18n";
 
 export interface ToolTraceEntry extends ToolStartPayload {
@@ -21,6 +22,7 @@ interface ToolTraceProps {
   entries: ToolTraceEntry[];
   /** ターン確定後は畳む（会話ログが検索ログで埋まらないように）。 */
   collapsed?: boolean;
+  replay?: boolean;
 }
 
 function queryLabel(key: TKey, query: string): string {
@@ -50,6 +52,8 @@ function describeEntry(entry: ToolTraceEntry, planOnly = false): string {
     const ask = entry.planStatus && entry.planStatus !== "ok" ? entry.planStatus : null;
     return t(!done ? "trace.plan.running" : ask ? `trace.plan.${ask}` : "trace.plan.done");
   }
+  if (entry.tool === "edit_plan") return t(done ? "trace.edit.done" : "trace.edit.running");
+  if (entry.tool.includes("weather")) return t(done ? "trace.weather.done" : "trace.weather.running");
   if (entry.tool === "scope_note") return t(done ? "trace.scope.done" : "trace.scope.running");
   if (entry.tool === "_compose" && planOnly)
     return t(done ? "trace.compose_plan.done" : "trace.compose_plan.running");
@@ -74,21 +78,12 @@ function isPlanOnly(entries: ToolTraceEntry[]): boolean {
     && !entries.some(entry => entry.tool === "search_knowledge" || entry.tool === "grep_knowledge");
 }
 
-/** 進行中は最新の段だけをその場で差し替える。 */
+/** Events remain visible for a reading beat, independent of answer rendering. */
 export function ThinkingLine({ entries, status }: { entries: ToolTraceEntry[]; status?: BeechStatus }) {
-  useLang();
-  const entry = [...entries].reverse().find(e => e.status === "running") ?? entries.at(-1);
-  if (!entry) return null;
-  const text = describeEntry({ ...entry, status: "running" }, isPlanOnly(entries));
-  return <div className="chat-thinking" data-testid="chat-thinking">
-    <BeechThinking size="xs" status={status ?? statusFromTool(entry.tool)} />
-    <div role="status" aria-live="polite" className="chat-thinking-status">
-      <span key={text} className="chat-thinking-text" data-testid="chat-thinking-line">{text}</span>
-    </div>
-  </div>;
+  return <ToolTrace entries={entries} status={status} />;
 }
 
-/** 古い会話の段も一覧に戻さず、短い一文として読む。 */
+/** 保存済みの段と要約を開いて読み返せる。 */
 export function ThoughtSummary({ entries = [], thought, elapsed_ms }: Omit<ToolTraceProps, "collapsed">) {
   useLang();
   if (!thought && entries.length === 0) return null;
@@ -96,20 +91,70 @@ export function ThoughtSummary({ entries = [], thought, elapsed_ms }: Omit<ToolT
     .map(text => text.replace(/[。.…]+$/u, ""));
   const text = thought || fallback.join(getLang() === "ja" ? "、" : ", ") + (getLang() === "ja" ? "。" : ".");
   return <details className="chat-thought" data-testid="chat-thought">
-    <summary data-testid="chat-thought-summary">{t(thought && elapsed_ms != null ? "thought.elapsed" : "thought.title", { n: Math.max(1, Math.round((elapsed_ms ?? 0) / 1000)) })}</summary>
+    <summary data-testid="chat-thought-summary">{t(elapsed_ms != null ? "thought.elapsed" : "thought.title", { n: Math.max(1, Math.round((elapsed_ms ?? 0) / 1000)) })}</summary>
+    {entries.length > 0 && <ul>{entries.map(entry => <li key={entry.id}>{describeEntry({ ...entry, status: "done" }, isPlanOnly(entries))}</li>)}</ul>}
     <p data-testid="chat-thought-text">{text}</p>
   </details>;
 }
 
-/** 既存の呼び出し元の移行用。 */
-export function ToolTrace({ collapsed, ...props }: ToolTraceProps) {
-  return collapsed ? <ThoughtSummary {...props} /> : <ThinkingLine entries={props.entries} status={props.status} />;
+/** Historical messages open immediately; only the current turn plays its queue. */
+export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolTraceProps) {
+  useLang();
+  const historical = useRef(collapsed && !replay);
+  const played = useRef(!collapsed && props.entries.length > 0);
+  if (!collapsed && props.entries.length) played.current = true;
+  if (collapsed && !replay && !played.current) historical.current = true;
+  const [visible, setVisible] = useState(1);
+  const [summaryCount, setSummaryCount] = useState(0);
+  const [finished, setFinished] = useState(historical.current);
+  const started = useRef(Date.now());
+  const beat = useRef(Date.now());
+  const lines = (props.thought?.match(/[^。.!?]+[。.!?]*/gu) ?? []).map(s => s.trim()).filter(Boolean).slice(0, 3);
+  const complete = collapsed || props.status === "generating" || props.status === "done";
+  const playback = useRef({ visible: 1, summaryCount: 0 });
+  useEffect(() => {
+    if (historical.current || finished) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      const current = playback.current;
+      if (current.visible < props.entries.length) {
+        if (now - beat.current >= (complete ? 400 : 1200)) {
+          current.visible++;
+          setVisible(current.visible);
+          beat.current = now;
+        }
+      } else if (collapsed && now - beat.current >= 400) {
+        if (current.summaryCount < lines.length) {
+          current.summaryCount++;
+          setSummaryCount(current.summaryCount);
+          beat.current = now;
+        } else if (now - started.current >= 1500) setFinished(true);
+      }
+    }, 50);
+    return () => clearInterval(timer);
+  }, [props.entries.length, complete, collapsed, lines.length, finished]);
+  if (finished || historical.current) return <ThoughtSummary {...props} />;
+  const shown = summaryCount >= 3 ? [] : props.entries.slice(0, visible).slice(-(3 - summaryCount));
+  if (!shown.length && !lines.length) return null;
+  return <div className="chat-thinking" data-testid="chat-thinking">
+    <BeechThinking size="xs" status={props.status ?? statusFromTool(shown.at(-1)?.tool ?? "_read")} />
+    <div role="status" aria-live="polite" className="chat-thinking-status">
+      {shown.map((entry, i) => <span key={entry.id} className="chat-thinking-text" style={{ opacity: i === shown.length - 1 ? 1 : 0.55 }} data-testid="chat-thinking-line">{describeEntry({ ...entry, status: "running" }, isPlanOnly(props.entries))}</span>)}
+      {lines.slice(0, summaryCount).map((line, i) => <span className="chat-thinking-text chat-thinking-summary" key={`thought-${i}`}>{line}</span>)}
+    </div>
+  </div>;
 }
 
 /** API keys are localized here, including durable meta.trace on reload. */
 export function planTraceEntries(rows: unknown): ToolTraceEntry[] {
   if (!Array.isArray(rows)) return [];
   const keys = new Set(["read", "experience", "weather", "availability", "travel", "lunch", "next_question", "plan", "compose"]);
-  return rows.filter((row): row is PlanTraceRow => !!row && typeof row.key === "string" && keys.has(row.key))
-    .map((row, index) => ({ id: `plan-${index}`, tool: "_plan_action", label: "", planKey: row.key, status: "done" }));
+  return rows.flatMap((row, index): ToolTraceEntry[] => {
+    if (!row || typeof row !== "object") return [];
+    if (typeof row.key === "string" && keys.has(row.key))
+      return [{ id: `plan-${index}`, tool: "_plan_action", label: "", planKey: row.key, status: "done" }];
+    if (typeof row.tool === "string")
+      return [{ ...row, id: `saved-${index}`, label: row.label ?? "", status: "done" }];
+    return [];
+  });
 }

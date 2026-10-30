@@ -1,3 +1,5 @@
+import { configure } from "@testing-library/react";
+configure({ asyncUtilTimeout: 5000 });
 // 画面の改善のテスト: 短い枠の注記・外した体験と「戻す」・パソコンでのチップの重複・
 // 期間の日付チップ・answer_replace（本文の差し替え）。
 import { cloneElement, isValidElement, type ReactElement } from "react";
@@ -380,7 +382,7 @@ describe("会話の画面と answer_replace", () => {
     expect(msg).toHaveTextContent("獅子ヶ鼻湿原の車椅子での利用は、現地にご確認ください。");
     expect(msg).not.toHaveTextContent("回れます");
     expect(msg).not.toHaveTextContent("後から来た");
-    expect(screen.getByTestId("chat-thought")).toHaveTextContent(
+    expect(await screen.findByTestId("chat-thought")).toHaveTextContent(
       "資料と突き合わせて言い直しました",
     );
     expect(screen.queryByTestId("chat-citation")).toBeNull();
@@ -411,7 +413,7 @@ describe("会話の画面と answer_replace", () => {
     expect(await screen.findByTestId("chat-message-assistant")).toHaveTextContent(
       "直した本文です。",
     );
-    expect(screen.getByTestId("chat-thought")).toBeInTheDocument();
+    expect(await screen.findByTestId("chat-thought")).toBeInTheDocument();
   });
 
   it("注意の書き足しだけなら差し替えても「直しました」は出さない", async () => {

@@ -195,3 +195,41 @@ def test_plan41_reason_clauses_join_naturally():
     assert _why_ja('前回のプランでは象潟を入れていました') == '前回のプランでは象潟を入れていましたので'
     assert _why_en('Rain is forecast for Sat, Oct 31') == 'rain is forecast for Sat, Oct 31'
     assert _why_en('Horse Riding Experience needs a reservation') == 'Horse Riding Experience needs a reservation'
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+@pytest.mark.parametrize('key', ['stay', 'has_car', 'visit_date'])
+def test_question_explains_received_conditions_and_purpose(lang, key):
+    p = payload(lang)
+    p.status = 'need_question'
+    p.question = Question(key=key, text='', options=[])
+    c = p.plan_state.conditions
+    c.party_size.value, c.party_size.status = 2, 'confirmed'
+    c.has_car.value, c.has_car.status = False, 'confirmed'
+    text = plan_thought(p, None, [PlanTraceRow(key='next_question')], DATA, lang)
+    assert '2' in text
+    assert ('without a car' if lang == 'en' else '車なし') in text
+    assert ('to ' if lang == 'en' else 'ため') in text
+    assert not any(x in text for x in ('推定', '問いを用意', '希望を確かめることに'))
+    assert not any(x in text for x in ('予報', 'forecast'))
+
+
+def test_chat_question_does_not_invent_weather_stage():
+    p = payload()
+    p.status = 'need_question'
+    p.question = Question(key='stay', text='', options=[])
+    text = chat_thought([{'tool': 'plan_day'}, {'tool': '_plan_action', 'planKey': 'next_question'}], p, None, DATA)
+    assert '天気' not in text and '予報' not in text
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_explicit_answer_matching_default_is_still_acknowledged(lang):
+    previous = payload(lang)
+    p = previous.model_copy(deep=True)
+    p.status = 'need_question'
+    p.question = Question(key='stay', text='', options=[])
+    p.plan_state.conditions.has_car.status = 'confirmed'
+    p.plan_state.conditions.party_size.status = 'confirmed'
+    text = plan_thought(p, previous, [PlanTraceRow(key='next_question')], DATA, lang)
+    assert ('travelling by car' if lang == 'en' else '車あり') in text
+    assert '2' in text

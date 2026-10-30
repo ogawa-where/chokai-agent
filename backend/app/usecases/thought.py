@@ -57,8 +57,8 @@ def _weather(p, lang, add):
         add([f'{day}は雨の予報だったので、屋内と短い散策を優先しました。', f'雨の予報に合わせ、{day}は屋内と短い散策を軸に組みました。'],
             [f'I prioritized indoor visits and short walks because rain was forecast for {day}.', f'With rain forecast for {day}, I built the day around indoor visits and short walks.'])
     elif p.weather.available:
-        add([f'{day}は晴れの予報なので、外を歩く体験も入れました。', f'晴れの予報に合わせ、{day}は外を歩く体験も選びました。'],
-            [f'I included outdoor experiences because fair weather was forecast for {day}.', f'With fair weather forecast for {day}, I also chose outdoor experiences.'])
+        add([f'{day}は晴れの予報なので、その天気に合わせて行程を考えました。', f'晴れの予報に合わせ、{day}の行程を考えました。'],
+            [f'I planned the itinerary around the fair weather forecast for {day}.', f'With fair weather forecast for {day}, I considered the itinerary for those conditions.'])
     else:
         add([f'{day}の予報はまだ出ていないので、晴れの前提で組みました。', f'まだ予報がないため、{day}は晴れを前提に考えました。'],
             [f'Without a forecast for {day} yet, I planned on the assumption of fair weather.', f'I assumed fair weather when planning {day}, since no forecast was available yet.'])
@@ -181,20 +181,65 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
             else:
                 # 計画41：問いのターンの payload は予報の要約を持たない。「予報はまだありません」と言わない（実機で雨の問いと食い違った）
                 add([f'{day}の天気と季節を確かめました。', f'{day}について天気と季節を確認しました。'], [f'I checked the weather and season for {day}.', f'I looked at the weather and season for {day}.'])
+        c = p.plan_state.conditions
+        before = previous.plan_state.conditions if previous else None
+        facts_ja, facts_en = [], []
+        for name in ('party_size', 'has_car', 'visit_date', 'start_time'):
+            value = getattr(c, name)
+            if value.status in ('default', 'unknown') or value.value is None:
+                continue
+            if before and getattr(before, name) == value:
+                continue
+            if name == 'party_size':
+                facts_ja.append(f'{value.value}人')
+                facts_en.append(f'a party of {value.value}')
+            elif name == 'has_car':
+                facts_ja.append('車あり' if value.value else '車なし')
+                facts_en.append('travelling by car' if value.value else 'travelling without a car')
+            elif name == 'visit_date':
+                facts_ja.append(f'{value.value.month}月{value.value.day}日')
+                facts_en.append(f'{_MONTHS[value.value.month-1]} {value.value.day}')
+            else:
+                tm = f'{value.value//60:02d}:{value.value%60:02d}'
+                facts_ja.append(f'{tm}出発')
+                facts_en.append(f'setting off at {tm}')
+        origin = p.plan_state.origin
+        if origin and origin.status == 'confirmed' and (not previous or previous.plan_state.origin != origin):
+            from app.usecases.planning.origin import state_origin_label
+            label = state_origin_label(origin, data, lang)
+            facts_ja.append(f'{label}から出発')
+            facts_en.append(f'setting off from {label}')
+        if facts_ja:
+            ja, en = '・'.join(facts_ja), ', '.join(facts_en)
+            add([f'{ja}と伺ったので、その条件で行ける場所を考えています。', f'{ja}という条件に合う行き先を考えています。'],
+                [f'You told me {en}, so I am considering places that fit.', f'I am considering places that work with {en}.'])
         key = p.question.key if p.question else 'visit_date' if p.status == 'need_date' else 'start_time'
-        subject = {'party': ('人数', 'party size'), 'has_car': ('車', 'transport'), 'start_time': ('時間', 'timing'), 'effort': ('体力', 'activity level'), 'interest': ('関心', 'interests'), 'values': ('大事にしたいこと', 'priorities'), 'visit_date': ('日付', 'the date'), 'experience': ('体験', 'experiences'), 'youngest': ('お子さんの年齢', 'children’s ages'), 'origin': ('出発する場所', 'where you will set off'), 'stay': ('過ごす時間', 'how long you will stay'), 'lunch': ('お昼', 'lunch'), 'start_past': ('出発の時刻', 'the start time')}.get(key, ('希望', 'preferences'))
+        reasons = {
+            'party': ('一緒に行く人数に合う体験を選ぶため、人数を伺います。', 'I am asking your party size to choose suitable experiences.'),
+            'has_car': ('移動できる範囲を確かめるため、車を使うか伺います。', 'I am asking whether you will use a car to work out how far you can travel.'),
+            'visit_date': ('その日に行ける場所と季節を確かめるため、訪問日を伺います。', 'I am asking your visit date to check the season and which places are available.'),
+            'start_time': ('無理なく回れる行程にするため、出発の時刻を伺います。', 'I am asking your start time to allow enough time for the itinerary.'),
+            'start_past': ('伺った出発時刻は過ぎているため、今から出発するか時刻を選び直すか伺います。', 'Your stated start time has passed, so I am asking whether to start now or choose times again.'),
+            'stay': ('時間内に回れる場所を選ぶため、過ごす時間を伺います。', 'I am asking how long you will stay to choose places that fit the available time.'),
+            'origin': ('最初の場所までの移動時間を考えるため、出発地を伺います。', 'I am asking where you will set off to allow time to reach the first stop.'),
+            'effort': ('無理のない散策を選ぶため、歩く量の希望を伺います。', 'I am asking how much walking you prefer to choose comfortable walks.'),
+            'youngest': ('お子さんも参加できる体験を選ぶため、年齢を伺います。', 'I am asking the children’s ages to choose experiences they can join.'),
+            'lunch': ('お昼も行程に収めるため、昼食の希望を伺います。', 'I am asking about lunch to fit it into the day.'),
+            'experience': ('行程の中心を決めるため、気になる体験を伺います。', 'I am asking which experience interests you to choose the focus of the day.'),
+        }
         if chosen:
-            add([f'{_why_ja(chosen.why)}、{chosen.topic}を伺うことにしました。'], [f'Since {_why_en(chosen.why)}, I decided to ask {chosen.topic}.'])
+            add([f'{_why_ja(chosen.why)}、{chosen.topic}を伺います。'], [f'Since {_why_en(chosen.why)}, I am asking {chosen.topic}.'])
         else:
-            add([f'次は{subject[0]}を伺うことにしました。', f'続いて{subject[0]}を確かめる問いを用意しました。'], [f'I prepared a question about {subject[1]} next.', f'I chose to ask about {subject[1]} next.'])
+            ja, en = reasons.get(key, ('希望に合う体験を選ぶため、楽しみたいことを伺います。', 'I am asking what you would enjoy to choose experiences that match your interests.'))
+            add([ja, ja.replace('伺います', 'お聞きします')], [en, en.replace('I am asking', 'I would like to know')])
         if len(rows) < 2:
-            add(['行程を組む前に、希望を確かめることにしました。', '先に条件を伺ってから組むことにしました。'], ['I decided to clarify the request before building the itinerary.', 'I held off on assembling the day until the conditions were clearer.'])
+            add(['まだ行程を決めるための条件がそろっていません。', '行き先を決めるには、もう少し条件が必要です。'], ['I still need more details to choose the itinerary.', 'I need a few more details to choose the places for your day.'])
     return (' ' if lang == 'en' else '').join(rows[:4]) or None
 
 
 def chat_thought(tools: list[dict], payload: PlanPayload | None, previous: PlanPayload | None, data, lang: str = 'ja', *, avoid: str | None = None, user_text: str | None = None) -> str | None:
-    if payload and any(x.get('tool') == 'plan_day' for x in tools):
-        return plan_thought(payload, previous, [PlanTraceRow(key='weather'), PlanTraceRow(key='plan')], data, lang, avoid=avoid, user_text=user_text)
+    if payload and any(x.get('tool') in ('plan_day', 'edit_plan') for x in tools):
+        return plan_thought(payload, previous, [PlanTraceRow(key=x['planKey']) for x in tools if x.get('planKey')] or [PlanTraceRow(key='plan')], data, lang, avoid=avoid, user_text=user_text)
     searches = [x for x in tools if x.get('tool') in ('search_knowledge', 'grep_knowledge')]
     if not searches:
         return None

@@ -5,6 +5,8 @@ build_plan は気象庁の取得（10分キャッシュ）を挟む非同期の�
 """
 from __future__ import annotations
 
+from app.usecases.planning.progress import stage
+
 import hashlib
 import json
 from datetime import datetime, timedelta
@@ -169,7 +171,12 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
     """プランごとに名指しの除外説明を決め、次回との比較を履歴に残す（計画58）。"""
     # 計画59：確認待ちを含むすべての出口で、一時の保持指定を返却状態から外す。
+    stage("read")
     payload = _plan(state, now, weather, action, data, lang)
+    if payload.status in ("need_question", "need_date", "need_time", "need_experience"):
+        stage("experience" if payload.status == "need_experience" else "next_question")
+    elif payload.status == "ok":
+        stage("plan")
     payload.plan_state.day.keep_only = None
     if payload.status not in ("ok", "no_plan"):
         return payload

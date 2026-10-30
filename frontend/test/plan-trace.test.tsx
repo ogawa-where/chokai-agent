@@ -1,7 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ToolTrace, planTraceEntries } from '../src/app/components/ToolTrace';
-import { useReveal, useTraceBeat } from '../src/app/lib/useReveal';
 import { LangProvider, t } from '../src/app/lib/i18n';
 import { ChatScreen } from '../src/app/components/ChatScreen';
 import fixture from './fixtures/plan_ok.json';
@@ -9,36 +8,21 @@ import type { PlanPayload } from '../src/app/lib/plan';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const rows = [{ key: 'read' }, { key: 'next_question' }, { key: 'compose' }];
-const request = { text: 'Next question' };
 function Beat() {
-  const reveal = useReveal(request);
-  const entries = planTraceEntries(rows);
-  const step = useTraceBeat(request, entries.length, reveal.phase === 'beat');
-  return <ToolTrace collapsed={reveal.phase !== 'beat'} entries={entries.slice(0, Math.floor(step / 2) + 1).map((entry, index) => ({ ...entry, status: step > index * 2 ? 'done' : 'running' }))} />;
+  return <ToolTrace collapsed replay entries={planTraceEntries(rows)} />;
 }
-it('grows running rows through the beat, checks them, then folds all done', () => {
+it.each([false, true])('plays actual /plan rows before folding (reduced=%s)', reduced => {
   vi.useFakeTimers();
-  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
   render(<Beat />);
   expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(1);
-  expect(screen.getByText('ご要望を読んでいます…')).toBeInTheDocument();
-  act(() => vi.advanceTimersByTime(140));
-  expect(screen.getByTestId('chat-thinking-line')).toHaveTextContent('ご要望を読んでいます');
-  act(() => vi.advanceTimersByTime(140));
-  expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(1);
+  act(() => vi.advanceTimersByTime(400));
+  expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(2);
   expect(screen.getByText('次に伺うことを決めています…')).toBeInTheDocument();
-  act(() => vi.advanceTimersByTime(520));
-  expect(screen.getByTestId('chat-thought').tagName).toBe('DETAILS');
-  expect(screen.getByTestId('chat-thought-summary')).toHaveTextContent('考えた内容');
-  expect(screen.queryByTestId('chat-thinking-line')).toBeNull();
-  expect(screen.getByTestId('chat-thought-text')).toHaveTextContent('次に伺うことを決めました');
-});
-it('reduced motion shows the complete folded log immediately', () => {
-  vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  render(<Beat />);
-  expect(screen.getByTestId('chat-thought').tagName).toBe('DETAILS');
-  expect(screen.getByTestId('chat-thought-text')).toHaveTextContent('ご要望を読みました');
-  expect(screen.queryByTestId('chat-thinking-line')).toBeNull();
+  act(() => vi.advanceTimersByTime(400));
+  expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(3);
+  act(() => vi.advanceTimersByTime(700));
+  expect(screen.getByTestId('chat-thought').querySelectorAll('li')).toHaveLength(3);
 });
 it.each(['ja', 'en'] as const)('restores meta.trace above its assistant message immediately (%s)', async lang => {
   render(<LangProvider initial={lang}><ChatScreen onSend={vi.fn()} loadLatest={async () => ({

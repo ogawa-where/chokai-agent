@@ -1,23 +1,52 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { configure } from "@testing-library/react";
+configure({ asyncUtilTimeout: 5000 });
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { ThinkingLine, ThoughtSummary, planTraceEntries } from "./ToolTrace";
+import { ThinkingLine, ThoughtSummary, ToolTrace, planTraceEntries } from "./ToolTrace";
 import { setCurrentLang } from "../lib/i18n";
 
-afterEach(() => { setCurrentLang("ja"); vi.unstubAllGlobals(); });
-it("進行中は最新の一行に置き換え、読み上げる", () => {
-  const entries = planTraceEntries([{ key: "read" }, { key: "weather" }, { key: "travel" }]);
+afterEach(() => { setCurrentLang("ja"); vi.unstubAllGlobals(); vi.useRealTimers(); });
+it("実際の行を1200msずつ保ち、最大3行残す", () => {
+  vi.useFakeTimers();
+  const entries = planTraceEntries(["read", "weather", "travel", "lunch"].map(key => ({ key })));
   const { rerender } = render(<ThinkingLine entries={entries.slice(0, 1)} />);
-  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
-  expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
-  expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("ご要望を読んでいます");
-  rerender(<ThinkingLine entries={entries.slice(0, 2)} />);
-  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
-  expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("その日の天気と季節を確かめています");
   rerender(<ThinkingLine entries={entries} />);
-  expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("移動の時間を計算しています");
-  expect(screen.queryByText("ご要望を読んでいます…")).toBeNull();
-  expect(screen.getByTestId("beech-thinking")).toBeInTheDocument();
+  act(() => vi.advanceTimersByTime(1199));
+  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
+  act(() => vi.advanceTimersByTime(1));
+  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
+  expect(screen.getAllByTestId("chat-thinking-line")[1]).toHaveTextContent("天気と季節");
+  act(() => vi.advanceTimersByTime(2400));
+  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(3);
+  expect(screen.getAllByTestId("chat-thinking-line")[0]).toHaveTextContent("天気と季節");
+});
+it("完了しても本文を待たせず残りと要約を400msずつ流し、1500ms保つ", () => {
+  vi.useFakeTimers();
+  const entries = planTraceEntries([{ key: "read" }, { key: "travel" }]);
+  const { rerender } = render(<ToolTrace entries={entries} />);
+  rerender(<ToolTrace entries={entries} collapsed thought="移動を確かめました。昼食を選びました。" elapsed_ms={100} />);
+  act(() => vi.advanceTimersByTime(400));
+  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
+  act(() => vi.advanceTimersByTime(400));
+  expect(screen.getByRole("status")).toHaveTextContent("移動を確かめました。");
+  expect(screen.getByRole("status")).not.toHaveTextContent("昼食を選びました。");
+  act(() => vi.advanceTimersByTime(400));
+  expect(screen.getByRole("status")).toHaveTextContent("昼食を選びました。");
+  act(() => vi.advanceTimersByTime(399));
+  expect(screen.queryByTestId("chat-thought")).toBeNull();
+  act(() => vi.advanceTimersByTime(1));
+  expect(screen.getByTestId("chat-thought-summary")).toHaveTextContent("1秒考えました");
+  expect(screen.getByTestId("chat-thought").querySelectorAll("li")).toHaveLength(2);
+});
+it("/plan の短い応答も reduced-motion でも1500msは流す", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  render(<ToolTrace entries={planTraceEntries([{ key: "read" }, { key: "next_question" }])} collapsed replay thought="車なしで行ける場所を考えています。" />);
+  act(() => vi.advanceTimersByTime(1499));
+  expect(screen.queryByTestId("chat-thought")).toBeNull();
+  act(() => vi.advanceTimersByTime(1));
+  expect(screen.getByTestId("chat-thought")).toBeInTheDocument();
 });
 it.each(["ja", "en"] as const)("終了したら閉じた見出しと散文になる（%s）", lang => {
   setCurrentLang(lang);
@@ -32,10 +61,10 @@ it.each(["ja", "en"] as const)("終了したら閉じた見出しと散文にな
   expect(details.querySelector("ul")).toBeNull();
   expect(details).not.toHaveTextContent("✓");
 });
-it.each(["ja", "en"] as const)("古い段を一文につなぎ、elapsed だけでは時間を出さない（%s）", lang => {
+it.each(["ja", "en"] as const)("古い段を一覧に残し、要約がなくても記録の経過時間を出す（%s）", lang => {
   setCurrentLang(lang);
   render(<ThoughtSummary entries={planTraceEntries([{ key: "read" }, { key: "weather" }, { key: "plan" }])} elapsed_ms={12000} />);
-  expect(screen.getByTestId("chat-thought-summary")).toHaveTextContent(lang === "ja" ? "考えた内容" : "Thoughts");
+  expect(screen.getByTestId("chat-thought-summary")).toHaveTextContent(lang === "ja" ? "12秒考えました" : "Thought for 12s");
   const text = screen.getByTestId("chat-thought-text").textContent!;
   expect(text).toContain(lang === "ja" ? "、" : ", ");
   expect(text.endsWith(lang === "ja" ? "。" : ".")).toBe(true);
