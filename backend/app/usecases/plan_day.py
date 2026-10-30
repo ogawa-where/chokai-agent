@@ -3305,8 +3305,13 @@ def shown_activity_hint(answer, user_text, shown, data, now=None, lang='ja'):
     from app.usecases.planning.gates import evening_ok
     if 'プランに入っています' in answer or 'already in your plan' in answer:
         return ''
+    named = set(mentioned_activities(user_text, data))
+    if not named or not re.search(r'追加|足して|入れて|組み込|add|include|put.*plan', user_text, re.I):
+        return ''
     slots = activities(shown)
     for aid in mentioned_activities(answer, data):
+        if aid not in named:
+            continue
         if aid not in slots:
             continue
         slot = slots[aid]

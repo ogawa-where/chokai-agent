@@ -52,3 +52,20 @@ def clean_english_answer(text: str) -> str:
     latin = sum("LATIN" in unicodedata.name(c, "") for c in cleaned if c.isalpha())
     other = sum(c.isalpha() and "LATIN" not in unicodedata.name(c, "") for c in cleaned)
     return cleaned if latin > other else text
+
+
+def clean_user_wording(text: str) -> str:
+    """Translate implementation vocabulary only after factual checks."""
+    text = re.sub(r"\bthe knowledge(?: base)?\b", lambda m: "The park's materials" if m[0][0].isupper() else "the park's materials", text, flags=re.I)
+    text = re.sub(r"(park's materials\s+(?:only\s+)?)(describes|states|says|contains|is)\b",
+                  lambda m: m[1] + {"is": "are", "describes": "describe", "states": "state", "says": "say", "contains": "contain"}[m[2]], text)
+    for old, new in (("ナレッジ", "公園の資料"), ("安全ゲートの考え方では、", "日帰りで回れる時間を考えると、"),
+                     ("安全ゲート", "安全のための条件"), ("ゲート", "条件"), ("推定終了時刻", "終了時刻の目安"),
+                     ("推定", "目安"), ("ツール", "確認の手順"), ("plan_day", "日帰りプラン作成")):
+        text = text.replace(old, new)
+    # A universal claim cannot coexist with an explicitly unconfirmed item.
+    if re.search(r"確認できません|確認できな|記載はありません", text):
+        text = re.sub(r"(?:両方とも|すべて|全て)(?:トイレ|授乳室|設備)の記載があります。[\s]*", "", text)
+    if re.search(r"couldn.t confirm|could not confirm|not confirmed", text, re.I):
+        text = re.sub(r"(?:Both|All) [^.!?\n]* (?:have|has) [^.!?\n]*[.!][\s]*", "", text)
+    return text

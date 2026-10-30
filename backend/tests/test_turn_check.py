@@ -344,15 +344,15 @@ async def test_answer_replace_follows_the_streamed_tokens(store_iwaki):
     assert k[-2:] == ["answer_replace", "done"]
     assert "".join(t["text"] for t in only(events, "token")) == bad  # 流すのは今までどおり
     (rep,) = only(events, "answer_replace")
-    assert rep["reasons"] == ["out_of_scope"]
-    assert "大潟村" not in rep["text"] and rep["text"].startswith("岩木山は鳥海国定公園のナレッジの対象外です。")
+    assert rep["reasons"] == ["out_of_scope", "language_cleanup"]
+    assert "大潟村" not in rep["text"] and rep["text"].startswith("岩木山は鳥海国定公園の公園の資料の対象外です。")
     (done,) = only(events, "done")
     assert [c["doc"] for c in done["citations"]] == ["04_主要景勝地.md"]  # 差し替えた本文から作る
 
 
 @pytest.mark.asyncio
 async def test_no_answer_replace_for_a_grounded_answer(store_iwaki):
-    llm = ScriptedChatModel(script=[SEARCH, {"content": "岩木山は鳥海国定公園のナレッジの対象外です。"}])
+    llm = ScriptedChatModel(script=[SEARCH, {"content": "岩木山は鳥海国定公園の対象外です。"}])
     events = await collect(messages=[{"role": "user", "content": IWAKI}], llm=llm, store=store_iwaki)
     assert "answer_replace" not in kinds(events)
 
@@ -773,7 +773,7 @@ def test_doc_mentions_forms():
     # 出典だけの行 → 行ごと
     ("1泊2,200円です。\n出典: 05_歴史文化観光.md > 7. 山小屋\n以上です。", "1泊2,200円です。\n以上です。"),
     # 地の文 → 「ナレッジ」
-    ("詳しくは05編に記載があります。", "詳しくはナレッジに記載があります。"),
+    ("詳しくは05編に記載があります。", "詳しくは公園の資料に記載があります。"),
     # 返った編だが見出しが結果に無い → その編の見出しに
     ("飛島も望めます（出典: 04_主要景勝地.md > 鉾立展望台 > 眺望）。",
      "飛島も望めます（出典: 04_主要景勝地.md > 鉾立展望台と奈曽渓谷）。"),
