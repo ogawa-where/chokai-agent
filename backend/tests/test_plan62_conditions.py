@@ -41,7 +41,7 @@ def test_kept_condition_check(key, lang):
     reply = condition_reply_text(after, before, lang, keys=[key])
     assert ('そのまま' if lang == 'ja' else 'kept') in reply
     labels = {
-        'effort': ('歩く長さや坂の具合', 'walking distance and slopes'),
+        'effort': ('体力', 'activity level'),
         'party_size': ('定員や参加の条件', 'capacity and participation rules'),
         'youngest': ('年齢の条件', 'age rules'),
         'has_75plus': ('75歳以上', 'older adults'),
@@ -105,7 +105,7 @@ def test_typed_kept_reason_uses_updated_effort(lang):
         text = 'Activity level set to "Active"'
         payload.change_note = text + ' (The plan did not change)'
     reply = _kept_reason(text, payload, lang)
-    assert ('歩く長さや坂の具合' if lang == 'ja' else 'walking distance and slopes') in reply
+    assert ('歩きごたえのある組み合わせは見つかりませんでした' if lang == 'ja' else 'no more demanding combination') in reply
     assert ('しっかり' if lang == 'ja' else 'Active') in reply
 
 
@@ -131,3 +131,15 @@ def test_diff_callers_share_list_join(lang, count):
         expected = (names[0] + ' and ' + names[1] if count == 2 else names[0] + ', ' + names[1] + ' and ' + names[2]) if lang == 'en' else '、'.join('「' + a.name(lang) + '」' for a in activities)
         assert expected in result
         assert ', and ' not in result
+
+
+@pytest.mark.parametrize('text,expected', [
+    ('体力はしっかりじゃなくて普通で', 'normal'), ('しっかりではなく普通', 'normal'), ('しっかりじゃない、ふつう', 'normal'),
+    ('体力はゆったりじゃなくて', None), ('体力はしっかりめじゃなくて', None), ('体力は普通で、楽しい場所がいい', 'normal'),
+    ('楽しい場所で、体力は普通', 'normal'), ('体力は無理なく普通', 'normal'), ('普通の観光がしたい', None),
+    ('not active, normal', 'normal'), ('not active but normal', 'normal'), ('normal, not too active', 'normal'),
+    ('I am not sure, a normal day', None), ('Change the activity level to Active', 'hard'), ('体力をしっかりに', 'hard'),
+])
+def test_named_effort_negation_review(text, expected):
+    from app.usecases.plan_day import _named_effort
+    assert _named_effort(text) == expected

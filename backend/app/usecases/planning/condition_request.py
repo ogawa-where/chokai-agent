@@ -128,10 +128,16 @@ def kept_condition_reason(payload, keys=None, lang='ja'):
     effort = value('effort')
     size = value('party_size')
     phrases = {
-        'effort': (f'体力を「{t("req." + effort, "ja")}」にしても、この日に組める体験の中では、歩く長さや坂の具合で今の顔ぶれがいちばん合っていました'
-                   if effort else '体力を変えても、この日に組める体験の中では、歩く長さや坂の具合で今の顔ぶれがいちばん合っていました',
-                   f'Even with the activity level set to {t("req." + effort, "en")}, the current experiences were still the best match for walking distance and slopes that day'
-                   if effort else 'Even with the new activity level, the current experiences were still the best match for walking distance and slopes that day'),
+        # 「しっかり」に上げたのに同じ：探した結果、歩きごたえのある組が無かった（組み直しの結果そのもの）。
+        # 下げたのに同じ：今の体験はどれも新しい体力の判定を通っている。
+        'effort': ((f'体力を「{t("req.hard", "ja")}」にしても、この日に組める体験では、今より歩きごたえのある組み合わせは見つかりませんでした'
+                    if effort == 'hard' else
+                    f'体力を「{t("req." + effort, "ja")}」にしても、今の体験はどれも体力の目安に収まります' if effort else
+                    '体力を変えても、今の体験はどれも体力の目安に収まります'),
+                   ('Even with the activity level set to Active, I found no more demanding combination among the experiences available that day'
+                    if effort == 'hard' else
+                    f'Even with the activity level set to {t("req." + effort, "en")}, every current experience fits that level' if effort else
+                    'Even with the new activity level, every current experience fits that level')),
         'party_size': (f'人数を{size}人にしても、今の体験はどれも定員や参加の条件に収まります' if size else '人数を変えても、今の体験はどれも定員や参加の条件に収まります',
                        f'Even with {size} people, every current experience is within its capacity and participation rules' if size else
                        'Even with the new party size, every current experience is within its capacity and participation rules'),
