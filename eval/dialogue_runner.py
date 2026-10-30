@@ -39,7 +39,7 @@ def intake_option(question, answers, plan, expect=None):
     if key == 'origin':
         requested = answers.get('origin', 'ORG-0006')
         if isinstance(requested, int):
-            return options[requested]
+            return (chip('origin:ORG-0006') if options[requested]['action'].get('chip_id') == 'origin:here' else options[requested])
         if str(requested).startswith('here:'):
             return dict(label=str(requested), action=dict(kind='set_condition', key='origin', value=requested))
         selected = next((o for o in options if o['label'] == requested or o['action'].get('chip_id') == 'origin:'+str(requested).removeprefix('origin:')), None)
@@ -140,6 +140,8 @@ def tap_option(tap, plan, turn=None, lang='ja'):
     requested = tap.get('option')
     if isinstance(requested, int) and not isinstance(requested, bool):
         if 0 <= requested < len(options):
+            if question_key(plan) == 'origin' and options[requested]['action'].get('chip_id') == 'origin:here':
+                return intake_option(plan['question'], {'origin': 'ORG-0006'}, plan)
             return options[requested]
     else:
         selected = next((o for o in options if requested is not None and

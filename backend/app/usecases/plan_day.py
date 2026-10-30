@@ -713,7 +713,7 @@ def _bare_number_while_asking(user_text: str, shown_status: str | None) -> bool:
 
 _INTEREST_WORDS = {
     "mountain": ("山|登山|山歩き|登[りるれろ]", r"hik(?:e|ing)|mountain|summit"),
-    "wetland_forest": ("森|湿原|ブナ|林", "forest|wetland|beech|woods"),
+    "wetland_forest": ("森|湿原|ブナ|林|紅葉", "forest|wetland|beech|woods|autumn leaves|fall colors"),
     "water": ("水|湧水|滝|海|川|池", "water|spring|waterfall|sea|coast|lake"),
     "faith_history": ("歴史|神社|寺|信仰|史跡|文化", "history|historic|shrine|temple|heritage"),
     "food": ("食|グルメ|ごはん|ご飯|料理|名物", "food|eat|lunch|cuisine|local dishes"),
@@ -797,7 +797,7 @@ _VALUE_BROAD_CUES = {
     "view": r"景色|風景|眺[めむ]|ながめ|見渡|絶景|夕日|夕陽|朝日|朝焼け|夕焼け|紅葉|花(?!火大会)|星空|海を見|きれいな|綺麗な|美し|写真|五感|自然を感じ|\b(?:scenery|scenic|views?|vistas?|sunsets?|sunrises?|beautiful|photograph\w*|photos?|pictures?|soak in)\b(?!\s+hotel\b)",
     "learn": r"知[るりろ]|学[ぶびべばん]|まな[ぶびべばん]|解説|ガイドの話|仕組み|成り立ち|由来|歴史|なぜ|なるほど|\b(?:learn\w*|discover\w*|histor\w*|stories behind|explain\w*|guides?|understand\w*|how .{0,30}formed)\b",
     "move": r"登[るりろ]|登山|山登り|ハイキング|トレッキング|カヌー|サイクリング|自転車|汗|達成感|(?:体|からだ)を動か|運動|アクティブ|思いっきり|しっかり歩|歩きごたえ|やり[き切]|\b(?:hik(?:e|es|ing)|active|climb\w*|paddl\w*|cycl\w*|bik\w*|exercise\w*|adventur\w*|work ?out|challenge\w*|sweat)\b",
-    "rest": r"まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静か|リラックス|\b(?:peaceful|quiet|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
+    "rest": r"^気分転換(?:したい)?$|まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静か|リラックス|\b(?:peaceful|quiet|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
     "local": r"地元(?!の(?:友|家族|親戚))|郷土|文化|(?<!一人)暮らし|伝統|祭[り典]?|信仰|神社(?!の(?:由来|歴史))|人と[ふ触]れあ|方言|土地の|\b(?:locals?|shrines?|cultur\w*|tradition\w*|way of life|community|people used to live)\b",
     "unique": r"ここだけ|ここでしか|ここならでは|(?:ほか|他)では(?:味わえ|でき)ない|この(?:時期|季節)(?:にしか|だけ)|今だけ|限定|珍し|特別な|\b(?:unique|one[- ]of[- ]a[- ]kind|only here|rare|special|unusual|(?:can't|cannot|can not) do anywhere else)\b",
 }
@@ -806,7 +806,7 @@ _VALUE_STRONG_CUES = {
     "view": r"景色を(?:眺め|ながめ|楽し)|風景を(?:眺め|楽し)|眺[めむ]|ながめ|見渡|絶景|五感|自然を感じ|\b(?:scenery|views?|vistas?|soak in)\b(?!\s+hotel\b)",
     "learn": r"知りたい|学[ぶびべばん]|まな[ぶびべばん]|解説を聞|ガイドの話を聞|仕組み|成り立ちを知|由来を知|なるほど|\b(?:learn\w*|discover\w*|stories behind|understand\w*|how .{0,30}formed)\b",
     "move": r"運動したい|思い切り|汗をか|達成感|(?:体|からだ)を動か|アクティブ|思いっきり|歩きごたえ|やり[き切]|\b(?:get active|active day|challenge\w*|work ?out|work up a sweat|get(?:ting)? moving|keep moving|stay active|move (?:around|my body))\b",
-    "rest": r"まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静かに(?:過ご|自然を感じ)|リラックス|\b(?:peaceful day|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
+    "rest": r"^気分転換(?:したい)?$|まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静かに(?:過ご|自然を感じ)|リラックス|\b(?:peaceful day|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
     "local": r"地元の(?:暮らし|人|食|味|文化|生活|行事|お?祭)|地元ならでは|郷土|暮らしに[ふ触]れ|土地の|信仰に[ふ触]れ|人と[ふ触]れあ|\b(?:local (?:life|culture|way of life)|meet locals|way of life|people used to live)\b",
     "unique": r"ここだけ|ここでしか|ここならでは|(?:ほか|他)では.{0,12}ない|この(?:時期|季節)(?:にしか|だけ)|珍しい体験|\b(?:unique to|one[- ]of[- ]a[- ]kind|only here|(?:can|could) only (?:do|see|find|experience|have) (?:\w+ ){0,2}here|(?:can't|cannot|can not) do anywhere else|once[- ]in[- ]a[- ]lifetime)\b",
 }
@@ -883,6 +883,9 @@ def pending_values_answer_guard(turn: PlanTurn) -> bool:
     from app.usecases.pending_reply import pending_answer
     if not pending_answer(shown, turn.user_text, turn.lang, (turn.now or datetime.now(JST)).date(), get_planning_data()):
         return False
+    from app.usecases.planning.origin import stated_origin
+    if stated_origin(turn.user_text, get_planning_data(), turn.lang):
+        return False
     text = unicodedata.normalize("NFKC", turn.user_text or "").lower()
     today = (turn.now or datetime.now(JST)).date()
     # A shortcut must not swallow other requests or intake facts.
@@ -890,6 +893,7 @@ def pending_values_answer_guard(turn: PlanTurn) -> bool:
     asks = bool(re.search(r"[?？]|どこ|いつ|なに|何|どう|どれ|いくら|ですか|ますか|でしょうか|教えて|\b(?:what|where|when|which|how (?:much|long|far|do|can)|is there|are there|can i|can we)\b", text))
     if (len(text) > 160 or asks or re.search(r"\d", text)
             or find_date_phrases(text, today) or safety_mentions(text) or car_mention(text)
+            or re.search(r"雨が心配|\bworried about rain\b", text)
             or _CHILD_JA.search(text) or _COMPANIONS.search(text) or _COMPANIONS_EN.search(text)
             or re.search(r"(?<!自転)車|ペット|犬|猫|同行|二人|三人|夫婦|午前|午後|朝|昼|夜|夕方|時刻|週|曜日|今日|明日|来月|今月|今度|\b(?:car|children|kids?|party|friends?|family|couple|two|three|morning|afternoon|evening|night|noon|hours?|time|week|month|today|tomorrow)\b", text)
             or _mask_value_names(re.sub(r"鳥海山|鳥海|mt\.? ?chokai|chokai", "", text)) != re.sub(r"鳥海山|鳥海|mt\.? ?chokai|chokai", "", text)):
@@ -929,6 +933,13 @@ async def apply_pending_values_answer(
         payload = plan(state, now, turn.weather, action, data=get_planning_data(settings), lang=turn.lang)
     else:
         payload = await build_plan(state, action, now=now, settings=settings, lang=turn.lang)
+    # 計画61：価値の札に話題の語で答えたときも、受け止めではその語を映す。
+    if payload.question and not any(value_mentions(turn.user_text, turn.lang)):
+        topic = re.search(r'紅葉|温泉|滝|autumn leaves|fall colors|hot springs?|waterfalls?', turn.user_text, re.I)
+        if topic:
+            ack = tr('intake.topic', turn.lang, topic=topic[0])
+            payload.question.lead = ack + (' ' if turn.lang == 'en' else '')
+            payload.question.text = payload.question.lead + tr('values.cards_after_ack', turn.lang)
     payload = await finalize_turn_question(payload, turn, settings)
     shown = turn.plan_payload
     if payload.status == "need_experience":
@@ -947,7 +958,7 @@ def _apply_values(args, out, state, text, lang, data, *, explicit):
             # 「おまかせで」から価値を推さない（計画32 の対話の台本 EXP-003：「景色を大事にしますね」と出た）
             out.dropped.append("values:" + item.value)
             continue
-        if evidence_ok(item.evidence, text) and evidence and evidence_ok(evidence, _mask_value_names(text, data)):
+        if (item.value in (likes if item.direction == "like" else dislikes) or item.value in value_mentions(item.evidence, lang)[item.direction != "like"]) and evidence_ok(item.evidence, text) and evidence and evidence_ok(evidence, _mask_value_names(text, data)):
             dest = likes if item.direction == "like" else dislikes
             if item.value not in dest:
                 dest.append(item.value)
@@ -1253,6 +1264,20 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         child_guess = ("junior_high_plus" if "中学" in word or "高校" in word
                        else "preschool" if re.search(r"幼|園|赤ちゃん|乳児|未就学", word)
                        else "elementary_low")
+    # 計画61：年齢・学年の明示はモデルの引数がなくても確定する。
+    age = re.search(r"(?<!\d)(\d{1,2})(?:歳|才)|(?:小学校|小学|小)?([1-6一二三四五六])年生|小([1-6一二三四五六])|年[少中長]|中学生|高校生", t_ja)
+    if age and intake_active(state) and not _CHILD_NEG_JA.search(t_ja[age.end():age.end() + 8]):
+        if age[1]:
+            n = int(age[1])
+            child_guess = "preschool" if n < 6 else "elementary_low" if n < 9 else "elementary_high" if n < 12 else "junior_high_plus" if n < 18 else None
+        elif age[2] or age[3]:
+            grade = age[2] or age[3]
+            n = int(grade) if grade.isdigit() else "一二三四五六".index(grade) + 1
+            child_guess = "elementary_low" if n <= 3 else "elementary_high"
+        else:
+            child_guess = "preschool" if age[0].startswith("年") else "junior_high_plus"
+        if child_guess:
+            act("youngest", child_guess)
     if child_guess is not None:
         if out.state.conditions.youngest.value == "none" and (args.youngest is None or args.youngest.value == "none"):
             act("youngest", child_guess)
@@ -1676,6 +1701,9 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         and not is_question(request_text) and re.search(r"午前|午後|中間|途中|morning|afternoon|between", request_text, re.I))
     if lunch_answer and not re.search(r"お昼|昼食|lunch", request_text, re.I):
         request_text = "lunch " + request_text
+    rain_concern = bool(re.search(r'雨が心配|\bworried about rain\b', turn.user_text, re.I))
+    if rain_concern and not re.search(r'屋内|室内|外を歩|indoors?|outdoors?', turn.user_text, re.I):
+        args = args.model_copy(update={'weather_mode': None})
     applied = apply_args(args, prev, request_text, now.date(), data, now_minutes=now.hour * 60 + now.minute,
                          date_from_text=turn.plan_payload is None or asking,
                          time_from_text=asking or time_proposal or turn.plan_payload is None, lang=lang,
@@ -1684,6 +1712,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                          current_slots={f"{x.slot}#{i}": x.activity_id for i, x in enumerate(shown.slots) if x.activity_id} if shown else {},
                          explicit_values=(turn.plan_payload is None and not turn.payloads) or bool(
                              shown and shown.status == "need_question" and shown.question and shown.question.key == "values"))
+    if rain_concern and 'rain_concern' not in applied.state.asked:
+        applied.state.asked.append('rain_concern')
     if shown is None and not is_question(request_text) and re.search(r'主な体験|main activities', request_text, re.I):
         # 最初に名指しされた主な体験は、出発地などを聞いている間も保持する。
         from app.usecases.planning.edit_parse import _mentions
@@ -1780,6 +1810,34 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             target = added_tags[0] if added_tags else "skip"
         _push_history(applied.state, "choose", target, "text", None)
 
+    # 計画61：別の条件を読んでも、まだ答えていないカードを勝手に進めない。
+    if shown and shown.status.startswith('need_') and 'voi' in applied.state.asked and not applied.warnings and not applied.hints:
+        from app.usecases.pending_reply import with_pending_card, clarification_payload
+        current = with_pending_card(shown)
+        key = current.question.key if current.question else None
+        c = applied.state.conditions
+        unresolved = {
+            'values': not applied.state.chosen_values and not any(h.kind == 'choose' and h.reason == 'values' and h.seq > max((x.seq for x in prev.history), default=0) for h in applied.state.history),
+            'visit_date': c.visit_date.value is None,
+            'start_time': c.start_time.status in ('default', 'unknown'),
+            'stay': c.start_time.status in ('default', 'unknown'),
+            'origin': applied.state.origin is None,
+            'party': c.party_size.status in ('default', 'unknown'),
+            'youngest': c.youngest.status in ('default', 'unknown', 'inferred'),
+            'has_car': c.has_car.status in ('default', 'unknown'),
+        }.get(key, False)
+        if unresolved and not is_question(turn.user_text) and not asks_fact_beyond_plan(turn.user_text):
+            payload = current.model_copy(deep=True)
+            payload.plan_state = applied.state
+            if applied.changed or applied.state != prev or re.search(r'雨が心配|\bworried about rain\b', turn.user_text, re.I):
+                from app.usecases.planning.intake import utterance
+                body = current.question.text.removeprefix(current.question.lead)
+                utterance(payload, prev, now, turn.weather, data, lang, question_text=body, user_text=turn.user_text)
+            else:
+                payload = clarification_payload(payload, turn.user_text, lang, kind='choose')
+            turn.payloads.append(payload)
+            return payload
+
     decision_weather = turn.weather
     from app.usecases.planning import experience
     eligible = experience.allowed(applied.state, offer_options=turn.offer_options, first=first,
@@ -1800,6 +1858,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
             apply_period_chips(probe, turn.user_text, args.date_text, now.date(), lang)
             if probe.notes != [tr("note.need_date", lang)]:
                 payload.notes, payload.date_chips = probe.notes, probe.date_chips
+            from app.usecases.planning.intake import utterance
+            utterance(payload, prev, now, decision_weather, data, lang, question_text=payload.question.text, user_text=turn.user_text)
             turn.payloads.append(payload)
             return payload
     if eligible or (answering_values and intake_active(applied.state) and "experience" not in applied.state.asked):
@@ -1819,6 +1879,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                     payload.date_chips, payload.notes = probe.date_chips, probe.notes
             if answering_values and shown.notes and not payload.notes:
                 payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)
+            from app.usecases.planning.intake import utterance
+            utterance(payload, prev, now, decision_weather, data, lang, question_text=payload.question.text, user_text=turn.user_text)
             turn.payloads.append(payload)
             return payload
 
@@ -1920,7 +1982,7 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
                 # 計画36：エンジンの受け答えは会話の前の状態を知らない（「では、そのまま進めます」）。
                 # 問いだけを渡し、受け答えはここで前の状態と比べて作る（「13時から、いいですね。」）
                 question_text = bare
-        utterance(payload, prev, now, weather, data, lang, hints=extra_notes, question_text=question_text)
+        utterance(payload, prev, now, weather, data, lang, hints=extra_notes, question_text=question_text, user_text=turn.user_text)
     elif payload.status != "need_question":
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
 
@@ -2901,6 +2963,10 @@ def pending_intake_action(shown, text, lang='ja', today=None):
         if (re.search(r'[?？]|どこ|いつ|何|どう|ですか|ますか|教えて|\b(?:what|where|when|how|can|is|are)\b',text,re.I)
                 or find_date_phrases(text,today or datetime.now(JST).date())):
             return None
+        from app.usecases.pending_reply import condition_change
+        from app.usecases.planning.origin import resolve_place, stated_origin
+        if condition_change(text, today or Date(2000, 1, 1)) and not (resolve_place(text, get_planning_data(), lang) or stated_origin(text, get_planning_data(), lang)):
+            return None
         return PlanAction(kind='set_condition',key='origin',value=text.strip())
     return None
 
@@ -2973,7 +3039,9 @@ async def answer_pending_intake(turn, settings):
         payload = await finalize_turn_question(payload, turn, settings)
         turn.payloads.append(payload)
         return payload
-    action = pending_intake_action(turn.plan_payload,turn.user_text,turn.lang,now.date())
+    from app.usecases.pending_reply import omakase_reply, omakase_action
+    delegated = bool(shown and intake_active(shown.plan_state) and shown.status.startswith('need_') and omakase_reply(turn.user_text))
+    action = omakase_action(shown) if delegated else pending_intake_action(turn.plan_payload,turn.user_text,turn.lang,now.date())
     if action is None:
         return None
     state = turn.current_state()
@@ -2984,6 +3052,21 @@ async def answer_pending_intake(turn, settings):
     else:
         payload = await build_plan(state,action,now=now,settings=settings,lang=turn.lang)
     _ack_intake_names(payload, before_names, data, turn.lang)
+    if delegated:
+        if payload.status == 'need_experience':
+            payload.notes, payload.date_chips = list(shown.notes), list(shown.date_chips)
+        else:
+            carry_period(shown, payload, turn.lang)
+        chosen = next((o.label for o in shown.question.options if o.action == action), '') if shown.question else ''
+        if action.key == 'visit_date':
+            chosen = next((c.label for c in shown.date_chips if c.date.isoformat() == action.value), str(action.value))
+        if chosen and action.kind != "skip_question" and action.value != "omakase" and action.chip_id != "omakase":
+            ack = f"I'll use {chosen}. " if turn.lang == 'en' else f"では、{chosen}で進めますね。"
+            if payload.question:
+                payload.question.text = ack + payload.question.text
+                payload.question.lead = ack + payload.question.lead
+            else:
+                payload.notes.insert(0, ack.strip())
     payload = await finalize_turn_question(payload, turn, settings)
     turn.payloads.append(payload)
     return payload
