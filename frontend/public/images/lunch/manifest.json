@@ -1,0 +1,32 @@
+{
+ "LUNCH-0001": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-31",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for having lunch at this place in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as LUNCH-0001.png in the current directory. No text, no signage, no logos, no menus with readable writing, no readable faces (people may appear small and from behind). Natural light, daytime. Show the kind of meal or the setting described, kept plausible and modest for a rural Japanese facility; do not invent famous buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nPlace (Japanese): 道の駅象潟「ねむの丘」\nKind: michinoeki\nWhat to enjoy: 6階の展望塔から日本海・鳥海山・九十九島を眺められます。\nFood: 2階レストラン「眺海」（昼11:00〜15:00）\nLocation: 道の駅象潟「ねむの丘」\n"
+ },
+ "LUNCH-0002": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-31",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for having lunch at this place in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as LUNCH-0002.png in the current directory. No text, no signage, no logos, no menus with readable writing, no readable faces (people may appear small and from behind). Natural light, daytime. Show the kind of meal or the setting described, kept plausible and modest for a rural Japanese facility; do not invent famous buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nPlace (Japanese): 土田牧場\nKind: farm\nWhat to enjoy: 仁賀保高原のジャージー牛の放牧牧場で乳製品を味わえます。\nFood: 乳製品の飲食、フードショップ「ミルクハウス」、レストラン「ヨーデル」（食事部門の営業時間は要確認）\nLocation: 土田牧場\n"
+ },
+ "LUNCH-0003": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-31",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for having lunch at this place in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as LUNCH-0003.png in the current directory. No text, no signage, no logos, no menus with readable writing, no readable faces (people may appear small and from behind). Natural light, daytime. Show the kind of meal or the setting described, kept plausible and modest for a rural Japanese facility; do not invent famous buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nPlace (Japanese): 稲倉山荘（鉾立）\nKind: lodge\nWhat to enjoy: 鉾立の食事・売店のある山荘を拠点に、日本海・奈曽渓谷を望む展望台に立ち寄れます。\nFood: 食堂・売店（メニュー・営業時間・営業期間は要確認）\nLocation: 鉾立（象潟口5合目）\n"
+ },
+ "LUNCH-0004": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-31",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for having lunch at this place in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as LUNCH-0004.png in the current directory. No text, no signage, no logos, no menus with readable writing, no readable faces (people may appear small and from behind). Natural light, daytime. Show the kind of meal or the setting described, kept plausible and modest for a rural Japanese facility; do not invent famous buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nPlace (Japanese): 四季の森 しらい自然館（そば打ち体験）\nKind: food_experience\nWhat to enjoy: 交流体験型の施設でそば打ち・手打ちうどんを体験できます。\nFood: そば打ち・手打ちうどん体験（4人分1セット、最少2セット＝8人分。2週間くらい前までに申込）\nLocation: 四季の森 しらい自然館\n"
+ },
+ "LUNCH-0005": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-31",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for having lunch at this place in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as LUNCH-0005.png in the current directory. No text, no signage, no logos, no menus with readable writing, no readable faces (people may appear small and from behind). Natural light, daytime. Show the kind of meal or the setting described, kept plausible and modest for a rural Japanese facility; do not invent famous buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nPlace (Japanese): 鳥海温泉 遊楽里（日帰りプラン）\nKind: onsen\nWhat to enjoy: 温泉と個室休憩を食事と組み合わせた日帰りプランでひと息つけます。\nFood: 日帰りプランの食事（入浴＋食事＋個室休憩10:00〜15:00。利用条件は要確認）\nLocation: 鳥海温泉 遊楽里\n"
+ }
+}
