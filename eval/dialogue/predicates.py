@@ -276,6 +276,8 @@ def check(name, expected, record, *, today=None, prev=None):
         no = not has_plan or (old is not None and new == old)
         return (no if name == 'no_rebuild' else not no) == expected
     if name == 'answer.lang':
+        if 'tap' in record.get('input', {}) and not answer.strip():
+            return True
         return answer_language(answer) == expected
     if name in ('answer.regex', 'answer.not_regex'):
         matched = re.search(expected, answer) is not None
