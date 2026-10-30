@@ -399,3 +399,26 @@ def test_plan58_intake_cases():
         assert turns[1]['expect']['plan.options_disjoint_prev'] is True
         assert turns[3]['expect']['named.reflected']['activity'] == 'ACT-0407'
         assert turns[3]['expect']['peak.explained'] is True
+
+
+@pytest.mark.parametrize('old,new,same', [
+    (['A', 'B'], ['A', 'B'], True),
+    (['A', 'B'], ['B', 'A'], False),
+    (['A', 'B'], ['A'], False),
+])
+def test_activity_order_same_prev(old, new, same):
+    record = {'prev_plan': {'slots': [{'activity_id': aid} for aid in old]},
+              'plan': {'slots': [{'activity_id': aid} for aid in new]}}
+    assert check('plan.activities_order_same_prev', same, record)
+    assert not check('plan.activities_order_same_prev', not same, record)
+
+
+def test_activity_order_needs_previous_plan():
+    assert not check('plan.activities_order_same_prev', True, {'plan': {'slots': []}})
+
+
+@pytest.mark.parametrize('starts,passed', [
+    (['8:00', '13:00'], True), (['7:59', '13:00'], False), ([], False),
+])
+def test_slots_start_min(starts, passed):
+    assert check('plan.slots_start_min', 480, {'plan': {'slots': [{'start': s} for s in starts]}}) == passed
