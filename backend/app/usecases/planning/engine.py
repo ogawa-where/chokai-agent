@@ -280,7 +280,8 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             st.destination = None
         else:
             value = str(action.value) if action.key == 'origin' else cid[7:]
-            found = resolve_place(value, data, lang)
+            from app.usecases.planning.origin import stated_origin
+            found = resolve_place(value, data, lang) or stated_origin(value, data, lang)
             if found:
                 st.origin = found
                 st.asked = list(dict.fromkeys([*st.asked,'origin']))

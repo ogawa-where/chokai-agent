@@ -343,6 +343,9 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
         else:
             from app.usecases.planning.origin import resolve_place, same_point
             found = resolve_place(str(action.value),data,lang)
+            if found is None and action.key == "origin":
+                from app.usecases.planning.origin import stated_origin
+                found = stated_origin(str(action.value), data, lang)
             if found is None:
                 raise ActionError(('Unknown destination' if lang == 'en' else '到着地が分かりません') if action.key == 'destination' else ('Unknown departure point' if lang == 'en' else '出発地が分かりません'))
             if action.key == "destination":

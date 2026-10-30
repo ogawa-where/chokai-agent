@@ -272,6 +272,10 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     ops = read_ops or ops
     ops = [PlanEditOp(op='set_lunch', target='packed' if o.op == 'remove' else o.with_) if o.target == 'L' and o.op in ('remove', 'replace') else o for o in ops]
     st = turn.current_state().model_copy(deep=True)
+    from app.usecases.planning.origin import explicit_origin
+    found = explicit_origin(text, data, turn.lang)
+    if found:
+        st.origin = found
     old = activities(shown)
     if any(o.kind == 'relaxed' for o in ops) or re.search(r'ゆったり|詰まっている', text):
         st.day.pace = 'slow'
