@@ -1468,6 +1468,20 @@ async def stream_chat_turn(
             get_planning_data(settings), turn.lang)
     shown = turn.plan_payload
     lang = answer_language(turn.user_text)
+    from app.usecases.planning.followup import proposal_reply
+    proposal = proposal_reply(turn, settings)
+    if proposal:
+        turn.payloads.append(proposal)
+        yield {"event": "plan", "data": plan_event_data(proposal)}
+        yield _event('token', TokenEvent(text=proposal.change_note))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
+    from app.usecases.planning.followup import information_reply
+    followup = information_reply(turn.user_text, shown, get_planning_data(settings), turn.lang)
+    if followup:
+        yield _event('token', TokenEvent(text=followup))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     talk = small_talk_kind(turn.user_text, lang)
     if not talk:
         from app.usecases.planning.edit_parse import is_plan_reflection
@@ -1480,6 +1494,14 @@ async def stream_chat_turn(
                        or shown.question.kind == 'edit'
                        or any(plan_day_module._short_reply(o.label) == short for o in shown.question.options)))
     consent = bool(plan_day_module.edit_turn_requested(turn))
+    if shown and shown.status == 'ok' and not choice and not consent and short in (
+            'それでいい', 'それで', 'これでいい', 'ok', 'okay', 'いいね', '決まり',
+            "that's fine", 'sounds good', 'perfect'):
+        yield _event('token', TokenEvent(text=(
+            'Then this is your plan. You can save it with “Save this plan” in the sheet.' if turn.lang == 'en'
+            else 'では、このプランで。シートの「このプランを登録」で残せます。')))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     from app.usecases.pending_reply import resume_plan_request
     resume = not shown and resume_plan_request(turn.user_text, turn.prev_assistant, lang)
     from app.usecases.pending_reply import clarification_payload, omakase_reply

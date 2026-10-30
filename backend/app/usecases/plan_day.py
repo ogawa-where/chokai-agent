@@ -1589,7 +1589,7 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     if turn.ask_only or is_plan_question(text):
         return True
-    if any(o.kind in ('relaxed', 'one', 'scenic', 'short_walk', 'water_break', 'longer', 'earlier', 'local', 'indoor')
+    if any(o.op == 'set_lunch' and o.target or o.kind in ('relaxed', 'one', 'scenic', 'short_walk', 'water_break', 'longer', 'earlier', 'local', 'indoor')
            or o.op == 'fewer' and '詰め込みすぎ' in text
            for o in ops_from_text(text, turn)):
         return False
@@ -1701,7 +1701,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残った）。
     direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local') or o.op == 'set_lunch' and '景色' in turn.user_text
                       or o.op in ('replace', 'move') and o.target
-                      or o.op == 'set_lunch' and lunch_request(turn.user_text)
+                      or o.op == 'set_lunch' and (o.target or lunch_request(turn.user_text))
                       or o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text) for o in direct_ops)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
     # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま
@@ -3230,7 +3230,7 @@ async def answer_pending_intake(turn, settings):
 
 
 _YES = ('はい', 'うん', 'ええ', '延ばして', '延ばす', '伸ばして', 'お願い', 'そうして', 'そうする', 'それで', 'それでいい', 'いいよ', 'いいです',
-        'お願いします', 'おねがいします', 'yes', 'ok', 'okay', 'sure', 'please', 'extend', 'extend it', 'go ahead', 'yes please')
+        'これでいい', 'いいね', '決まり', "that's fine", 'sounds good', 'perfect', 'お願いします', 'おねがいします', 'yes', 'ok', 'okay', 'sure', 'please', 'extend', 'extend it', 'go ahead', 'yes please')
 _NO = ('このままで', 'このまま', 'このままでいい', 'このままがいい', 'そのままで', 'いいえ', 'やめておく', 'やめて', 'やめます', 'いらない', '結構です', 'no', 'keep as is', 'no thanks')
 
 
