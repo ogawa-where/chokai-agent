@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鳥海国定公園 体験ガイドAI｜研究参加パンフレット</title>
+<style>
+@page { size: A4; margin: 0; }
+:root { --green: #3E7656; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { color: #000; background: #fff; font-family: "Noto Sans CJK JP", "Noto Sans JP", "Hiragino Sans", sans-serif; font-size: 13pt; line-height: 1.9; }
+.page { width: 210mm; height: 297mm; padding: 14mm; display: flex; flex-direction: column; break-after: page; page-break-after: always; }
+.page:last-child { break-after: auto; page-break-after: auto; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 34pt; line-height: 1.45; font-weight: 700; letter-spacing: .025em; }
+h2 { font-size: 17pt; line-height: 1.5; margin-bottom: 3mm; color: var(--green); }
+.eyebrow { color: var(--green); font-size: 11pt; letter-spacing: .12em; margin-bottom: 4mm; }
+.hero { border-top: 1mm solid var(--green); padding-top: 7mm; padding-bottom: 7mm; }
+.lead { margin-top: 5mm; font-size: 14pt; }
+.block { border-top: .3mm solid var(--green); padding-top: 5mm; margin-top: 5mm; }
+.features { list-style: none; padding: 0; margin: 0; }
+.features li { padding: 1mm 0; }
+.research p + p { margin-top: 2mm; }
+.small { font-size: 10pt; }
+.steps { margin: 0; padding: 0; list-style: none; }
+.steps li { padding: 1mm 0; }
+.step-number { display: inline-block; width: 8mm; color: var(--green); font-weight: 700; }
+footer { margin-top: auto; padding-top: 5mm; border-top: .3mm solid var(--green); }
+.logos { display: flex; align-items: center; gap: 9mm; height: 17mm; margin-bottom: 3mm; }
+.logos img { object-fit: contain; object-position: left center; display: block; max-height: 17mm; }
+.logo-apu { width: 58mm; }
+.logo-cps { width: 34mm; }
+.lab-url { font-size: 10pt; }
+a { color: inherit; text-decoration: none; }
+.contact { font-size: 9pt; margin-top: 1mm; }
+.back header { border-top: 1mm solid var(--green); padding-top: 12mm; text-align: center; }
+.back h1 { font-size: 34pt; }
+.qr-area { text-align: center; margin-top: 19mm; }
+.qr-frame { width: 70mm; height: 70mm; margin: 0 auto; border: .3mm solid var(--green); display: flex; align-items: center; justify-content: center; }
+.qr-frame svg { display: block; width: 100%; height: 100%; }
+.answer-url { margin: 6mm auto 0; max-width: 172mm; font-size: 13pt; line-height: 1.6; overflow-wrap: anywhere; }
+.device-note { margin-top: 12mm; font-size: 13pt; line-height: 2; }
+.form-label { font-size: 8pt; text-align: right; margin-top: 4mm; }
+@media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+  <section class="page front" aria-label="宣伝チラシ">
+    <header class="hero">
+      <p class="eyebrow">日帰りプランづくりの体験・研究参加のご案内</p>
+      <h1>鳥海国定公園<br>体験ガイドAI</h1>
+      <p class="lead">AI に相談すると、あなたの希望に合わせて<br>鳥海国定公園の日帰りプランを組みます。</p>
+    </header>
+    <div class="block">
+      <h2>できること</h2>
+      <ul class="features">
+        <li>希望に合わせた1日のプラン</li>
+        <li>滝・湧水・湿原・温泉など公園の体験から提案</li>
+        <li>地図とルートつき</li>
+      </ul>
+    </div>
+    <div class="block research">
+      <h2>研究へのご協力のお願い</h2>
+      <p>秋田県立大学 CPS研究室の研究で、システムを使う前後に<br>短いアンケートにお答えいただきます。全体で約12分です。</p>
+      <p>対象は18歳以上の方です。お名前や連絡先はうかがいません。<br>ご協力いただいた方に粗品（クリアファイル）をお渡しします。</p>
+      <p class="small">ご協力は任意です。途中でやめても構いません。</p>
+    </div>
+    <div class="block">
+      <h2>参加の流れ</h2>
+      <ol class="steps">
+        <li><span class="step-number">①</span>裏面の QR でアンケートを開く</li>
+        <li><span class="step-number">②</span>システムでプランを作る（約8分）</li>
+        <li><span class="step-number">③</span>使った後の質問に答える</li>
+      </ol>
+    </div>
+    <footer>
+      <div class="logos">
+        <img class="logo-apu" src="../logos/apu.jpg" alt="秋田県立大学">
+        <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
+      </div>
+      <p class="lab-url"><a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="contact">問い合わせ先：haruka.ogawa@cps.akita-pu.ac.jp</p>
+    </footer>
+  </section>
+  <section class="page back" aria-label="アンケート フォーム A">
+    <header><h1>アンケートはこちら</h1></header>
+    <div class="qr-area">
+      <!-- 70mm角の枠内に、余白（クワイエットゾーン）を含むインラインSVGを差し込む -->
+      <div class="qr-frame"><svg style="width:70mm;height:70mm" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#111" d="M2 2.5h7m1 0h1m1 0h2m1 0h1m1 0h1m4 0h1m1 0h7m-29 1h1m5 0h1m1 0h1m1 0h1m1 0h2m4 0h1m3 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m4 0h1m4 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h2m1 0h2m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h2m2 0h1m2 0h2m3 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m4 0h1m1 0h1m3 0h1m1 0h2m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m2 0h2m2 0h3m1 0h1m-20 1h1m1 0h2m1 0h3m1 0h1m2 0h2m3 0h2m3 0h1m2 0h1m1 0h2m-28 1h5m1 0h1m1 0h6m2 0h4m1 0h3m3 0h1m-26 1h6m2 0h1m1 0h1m6 0h1m5 0h2m-28 1h1m6 0h2m2 0h2m3 0h1m1 0h2m1 0h1m1 0h2m3 0h1m-28 1h6m3 0h2m2 0h1m1 0h1m2 0h1m1 0h1m3 0h2m-27 1h1m1 0h1m2 0h1m2 0h2m4 0h2m1 0h2m3 0h1m3 0h3m-28 1h1m1 0h1m1 0h2m1 0h1m1 0h2m1 0h1m2 0h4m1 0h1m2 0h1m1 0h3m-29 1h4m1 0h1m1 0h2m1 0h3m1 0h1m3 0h1m1 0h3m1 0h1m2 0h1m-28 1h1m1 0h1m1 0h3m2 0h2m3 0h3m1 0h1m2 0h1m2 0h2m1 0h1m-26 1h1m4 0h1m2 0h1m3 0h1m5 0h1m2 0h1m1 0h3m-28 1h1m5 0h2m4 0h6m2 0h1m2 0h1m2 0h1m-23 1h2m1 0h4m2 0h5m1 0h1m1 0h2m1 0h1m1 0h1m-26 1h1m1 0h2m1 0h3m1 0h7m1 0h1m1 0h7m-19 1h1m7 0h3m1 0h1m3 0h5m-29 1h7m1 0h2m2 0h1m1 0h1m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1m-28 1h1m5 0h1m1 0h1m2 0h6m2 0h2m3 0h2m1 0h1m-28 1h1m1 0h3m1 0h1m4 0h2m7 0h5m1 0h2m-28 1h1m1 0h3m1 0h1m1 0h2m1 0h1m4 0h1m2 0h3m1 0h3m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m6 0h2m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m-28 1h7m1 0h2m1 0h4m3 0h3m6 0h1"/></svg></div>
+      <p class="answer-url">https://forms.gle/tHoKWrkVfHLfKoZ87</p>
+      <p class="device-note">実験者が端末をお渡しします。<br>QR はご自身の端末で開く場合に使ってください。</p>
+    </div>
+    <footer>
+      <div class="logos">
+        <img class="logo-apu" src="../logos/apu.jpg" alt="秋田県立大学">
+        <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
+      </div>
+      <p class="lab-url"><a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="form-label">フォーム A</p>
+    </footer>
+  </section>
+  <section class="page front" aria-label="宣伝チラシ">
+    <header class="hero">
+      <p class="eyebrow">日帰りプランづくりの体験・研究参加のご案内</p>
+      <h1>鳥海国定公園<br>体験ガイドAI</h1>
+      <p class="lead">AI に相談すると、あなたの希望に合わせて<br>鳥海国定公園の日帰りプランを組みます。</p>
+    </header>
+    <div class="block">
+      <h2>できること</h2>
+      <ul class="features">
+        <li>希望に合わせた1日のプラン</li>
+        <li>滝・湧水・湿原・温泉など公園の体験から提案</li>
+        <li>地図とルートつき</li>
+      </ul>
+    </div>
+    <div class="block research">
+      <h2>研究へのご協力のお願い</h2>
+      <p>秋田県立大学 CPS研究室の研究で、システムを使う前後に<br>短いアンケートにお答えいただきます。全体で約12分です。</p>
+      <p>対象は18歳以上の方です。お名前や連絡先はうかがいません。<br>ご協力いただいた方に粗品（クリアファイル）をお渡しします。</p>
+      <p class="small">ご協力は任意です。途中でやめても構いません。</p>
+    </div>
+    <div class="block">
+      <h2>参加の流れ</h2>
+      <ol class="steps">
+        <li><span class="step-number">①</span>裏面の QR でアンケートを開く</li>
+        <li><span class="step-number">②</span>システムでプランを作る（約8分）</li>
+        <li><span class="step-number">③</span>使った後の質問に答える</li>
+      </ol>
+    </div>
+    <footer>
+      <div class="logos">
+        <img class="logo-apu" src="../logos/apu.jpg" alt="秋田県立大学">
+        <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
+      </div>
+      <p class="lab-url"><a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="contact">問い合わせ先：haruka.ogawa@cps.akita-pu.ac.jp</p>
+    </footer>
+  </section>
+  <section class="page back" aria-label="アンケート フォーム B">
+    <header><h1>アンケートはこちら</h1></header>
+    <div class="qr-area">
+      <!-- 70mm角の枠内に、余白（クワイエットゾーン）を含むインラインSVGを差し込む -->
+      <div class="qr-frame"><svg style="width:70mm;height:70mm" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#111" d="M2 2.5h7m1 0h2m1 0h3m1 0h1m3 0h2m1 0h7m-29 1h1m5 0h1m1 0h2m1 0h1m1 0h1m3 0h1m2 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m9 0h1m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h2m3 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m4 0h1m2 0h1m4 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m3 0h1m2 0h1m3 0h3m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m1 0h3m4 0h4m-21 1h1m1 0h2m1 0h3m2 0h2m1 0h1m1 0h1m1 0h2m3 0h1m2 0h1m1 0h2m-26 1h2m4 0h3m1 0h2m5 0h1m1 0h3m3 0h1m-28 1h4m1 0h2m3 0h1m1 0h1m2 0h2m8 0h2m-27 1h3m1 0h1m3 0h1m1 0h2m2 0h2m1 0h1m1 0h2m1 0h2m3 0h1m-29 1h1m2 0h4m3 0h1m3 0h3m3 0h2m3 0h2m-26 1h1m6 0h2m2 0h1m1 0h3m2 0h2m1 0h1m3 0h3m-28 1h3m1 0h3m1 0h2m2 0h1m2 0h1m1 0h2m1 0h1m2 0h1m1 0h3m-29 1h1m3 0h2m2 0h2m2 0h1m1 0h3m2 0h4m1 0h1m2 0h1m-25 1h6m1 0h3m1 0h1m2 0h2m2 0h1m2 0h2m1 0h1m-26 1h3m4 0h1m2 0h1m1 0h1m4 0h2m2 0h1m1 0h3m-28 1h1m3 0h3m1 0h1m2 0h1m1 0h3m1 0h1m2 0h1m2 0h1m2 0h1m-23 1h1m2 0h1m2 0h2m1 0h3m1 0h3m1 0h2m1 0h1m1 0h1m-26 1h1m1 0h4m1 0h2m2 0h3m1 0h3m1 0h7m-19 1h2m1 0h1m3 0h2m1 0h1m1 0h1m3 0h5m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1m-28 1h1m5 0h1m1 0h1m1 0h6m2 0h3m3 0h2m1 0h1m-28 1h1m1 0h3m1 0h1m4 0h1m3 0h1m4 0h5m1 0h2m-28 1h1m1 0h3m1 0h1m1 0h4m1 0h1m1 0h3m1 0h3m1 0h3m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m2 0h3m1 0h2m5 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m5 0h1m1 0h2m4 0h1m1 0h1m2 0h1m1 0h1m-28 1h7m1 0h1m1 0h2m2 0h7m6 0h1"/></svg></div>
+      <p class="answer-url">https://forms.gle/V7JNqGqMGaCXgBDs9</p>
+      <p class="device-note">実験者が端末をお渡しします。<br>QR はご自身の端末で開く場合に使ってください。</p>
+    </div>
+    <footer>
+      <div class="logos">
+        <img class="logo-apu" src="../logos/apu.jpg" alt="秋田県立大学">
+        <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
+      </div>
+      <p class="lab-url"><a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="form-label">フォーム B</p>
+    </footer>
+  </section>
+</body>
+</html>
