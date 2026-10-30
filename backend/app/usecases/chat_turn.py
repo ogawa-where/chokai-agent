@@ -1574,6 +1574,8 @@ async def stream_chat_turn(
         return
     from app.usecases.planning.followup import acceptance_edit_spec, pure_acceptance
     accepted_spec = acceptance_edit_spec(turn.latest or shown, turn.user_text)
+    if shown and shown.change_note and turn.prev_assistant and shown.change_note.strip() not in turn.prev_assistant:
+        accepted_spec = None
     if accepted_spec is not None:
         # 計画71 第2周：案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じ
         from app.crud.jma_client import fetch_weather_context
@@ -1605,9 +1607,7 @@ async def stream_chat_turn(
                        or shown.question.kind == 'edit'
                        or any(plan_day_module._short_reply(o.label) == short for o in shown.question.options)))
     consent = bool(plan_day_module.edit_turn_requested(turn))
-    if shown and shown.status == 'ok' and not choice and not consent and pure_acceptance(turn.user_text) and short in (
-            'それでいい', 'それで', 'これでいい', 'ok', 'okay', 'いいね', '決まり',
-            "that's fine", 'sounds good', 'perfect'):
+    if shown and shown.status == 'ok' and accepted_spec is None and pure_acceptance(turn.user_text):
         yield _event('token', TokenEvent(text=(
             'Then this is your plan. You can save it with “Save this plan” in the sheet.' if turn.lang == 'en'
             else 'では、このプランで。シートの「このプランを登録」で残せます。')))

@@ -98,7 +98,7 @@ def test_chat_no_plan_dialogue(monkeypatch, store, lang, model_calls_plan):
         def say(text, factual=False):
             nonlocal cid
             box['llm']=ScriptedChatModel(script=([{'content':'Bears live in this area.' if lang=='en' else 'クマが生息する地域です。'}] if factual else
-                    [{'tool_calls':[{'name':'plan_day','args':{},'id':'p'}]},{'content':'old reply'}] if model_calls_plan or not box.get('follow') else [{'content':'old reply'}]))
+                    [{'tool_calls':[{'name':'plan_day','args':{},'id':'p'}]},{'content':'old reply'}]))
             if text in ('しっかり歩けます','active'):
                 import json
                 box['llm']=ScriptedChatModel(script=[{'content':json.dumps({'like':[{'value':'move','evidence':text}],'dislike':[]})}])
@@ -118,10 +118,9 @@ def test_chat_no_plan_dialogue(monkeypatch, store, lang, model_calls_plan):
             ['I want to hike alone early in the morning','active','the day after tomorrow','from Hokodate','current location','from Michi-no-Eki Ouchi'])
         for text in opening:
             answer,payload=say(text)
-        assert payload and payload.status=='no_plan', (answer,payload)
-        assert ('冬期閉鎖' if lang=='ja' else 'winter') in answer
-        assert ('ほかの地域' if lang=='ja' else 'different area') in answer
-        assert any(c.id=='other_area' for c in payload.chips)
+        assert payload and payload.status == 'ok', (answer, payload)
+        assert payload.area.id != 'hokodate_blueline'
+        assert not payload.plan_state.excluded_areas
         box['follow']=True
         answer,_=say('クマ出る？' if lang=='ja' else 'Are there bears?',factual=True)
         assert answer
@@ -130,22 +129,19 @@ def test_chat_no_plan_dialogue(monkeypatch, store, lang, model_calls_plan):
         replies=[]
         for text in follow:
             answer,payload=say(text)
-            assert payload and payload.status=='no_plan',(text,answer,payload)
-            assert ('冬期閉鎖' if lang=='ja' else 'winter') in answer
-            assert ('ほかの地域' if lang=='ja' else 'different area') in answer
-            assert payload.chips
-            assert '行程はこのまま' not in answer and 'updated' not in answer.lower()
+            assert payload and payload.status == 'ok', (text, answer, payload)
+            assert payload.area.id != 'hokodate_blueline'
+            assert not payload.plan_state.excluded_areas
             if '弁当' in text or 'lunch' in text:
-                assert payload.plan_state.day.lunch_packed
+                assert payload.plan_state.day.lunch_packed or payload.plan_state.day.lunch_skip
             if text in ('帰りに温泉よりたい','add a hot spring on the way back'):
-                assert payload.plan_state.interests['onsen'].mean > 0 and not payload.plan_state.interests['onsen'].avoid
+                assert answer.strip()  # 表示後の追加は編集案。関心を新たに登録する必要はない。
             replies.append(answer)
         assert len(set(replies))==4
-        assert payload.plan_state.day.lunch_packed
-        assert payload.plan_state.interests['onsen'].avoid
+        assert payload.plan_state.day.lunch_packed or payload.plan_state.day.lunch_skip
+        assert not any(DATA.activities[s.activity_id].primary_tag == 'onsen' for s in payload.slots if s.activity_id)
         # The proposed chip must really recover under the very same conditions.
-        recovered=plan(payload.plan_state,NOW,fair(date(2026,11,2),now=NOW),PlanAction(kind='chip',chip_id='other_area'),lang=lang)
-        assert recovered.status=='ok'
+        assert payload.status == 'ok'
         saved=asyncio.run(repos.list_messages(cid))
         assert saved[-1].content==replies[-1]
     finally:

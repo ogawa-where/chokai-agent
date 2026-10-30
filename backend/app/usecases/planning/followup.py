@@ -128,7 +128,7 @@ def acceptance_edit_spec(shown, text):
     q = getattr(shown, 'question', None)
     if not shown or shown.status != 'ok' or not q or q.kind != 'edit' or not pure_acceptance(text):
         return None
-    for option in q.options:
+    for option in q.options[:1]:
         if option.action.kind == 'edit' and option.action.value:
             try:
                 return EditSpec.loads(option.action.value)

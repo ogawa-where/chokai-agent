@@ -123,13 +123,14 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     if len(picks) < (1 if exclude is not None else 2):
         result.kind = 'clear'
         return result
-    tags = t('experience.and', lang).join(render.tag_label(data, tag, lang) for tag in (season or liked)[:2])
+    spoken = [tag for tag in liked if state.interests[tag].evidence]
+    tags = t('experience.and', lang).join(render.tag_label(data, tag, lang) for tag in (season or spoken)[:2])
     if season:
         text = t('experience.season', lang, tags=tags) + (' ' if lang == 'en' else '') + t('experience.now', lang)
     elif state.chosen_values:
         shorts = (" and " if lang == "en" else "と").join(data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in state.chosen_values)
         text = t("values.cards", lang, values=shorts)
-    elif liked:
+    elif spoken:
         text = t('experience.liked', lang, tags=tags)
     else:
         text = t('experience.area', lang, place=place)
