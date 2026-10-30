@@ -1566,6 +1566,9 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
     today = (turn.now or datetime.now(JST)).date()
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_parse import is_plan_question
+    from app.usecases.planning.origin import explicit_origin
+    if explicit_origin(text, get_planning_data(), turn.lang):
+        return True
     if turn.ask_only or is_plan_question(text):
         return True
     if any(o.kind in ('relaxed', 'one', 'scenic', 'short_walk', 'water_break', 'longer', 'earlier', 'local', 'indoor')
@@ -1612,6 +1615,24 @@ def recognized_plan_request(turn: PlanTurn) -> bool:
 
 
 async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
+    first = turn.plan_payload is None and not turn.payloads
+    payload = await _run_plan_day(args, turn, settings)
+    if first and not turn.question:
+        from app.usecases.planning.intake import safety_prefix
+        prefix = safety_prefix(turn.user_text, turn.now or datetime.now(JST), get_planning_data(settings),
+                               turn.lang, solo_time=True, answer=plan_answer_text(payload, lang=turn.lang))
+        if prefix:
+            sep = " " if turn.lang == "en" else ""
+            if payload.question and payload.status in ("need_question", "need_experience", "need_date", "need_time"):
+                payload.question.lead = prefix + sep + (payload.question.lead or "")
+                payload.question.text = prefix + sep + payload.question.text
+            else:
+                payload.safety_lead = prefix
+                payload.notes.insert(0, prefix)
+    return payload
+
+
+async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
     """引数を照合して状態に当て、計画エンジンで組む。結果は turn.payloads に積む。
 
     表示中のプランがあるとき（設計書 2026-10-17 §5.3）:
@@ -2669,7 +2690,10 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
         p = p.model_copy(update={"named_exclusion_mentions": [aid for aid in p.named_exclusion_mentions
                            if aid in fresh or next((e.reason for e in p.excluded if e.activity_id == aid), None) != old.get(aid)]})
     text = _base_plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
-    return append_answer(text, p, previous, data if data is not None else get_planning_data(), lang)
+    text = append_answer(text, p, previous, data if data is not None else get_planning_data(), lang)
+    if p.safety_lead:
+        text = p.safety_lead + (" " if lang == "en" else "") + text.replace(p.safety_lead, "").lstrip()
+    return text
 
 
 def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
@@ -3053,7 +3077,8 @@ def pending_intake_action(shown, text, lang='ja', today=None):
         from app.usecases.planning.origin import resolve_place, stated_origin
         if condition_change(text, today or Date(2000, 1, 1)) and not (resolve_place(text, get_planning_data(), lang) or stated_origin(text, get_planning_data(), lang)):
             return None
-        return PlanAction(kind='set_condition',key='origin',value=text.strip())
+        found = stated_origin(text, get_planning_data(), lang)
+        return PlanAction(kind='set_condition',key='origin',value=found.ref if found and found.ref else text.strip())
     return None
 
 
@@ -3116,6 +3141,8 @@ async def answer_pending_intake(turn, settings):
         state = turn.current_state()
         before_names = max((h.seq for h in state.history), default=0)
         remember_intake_names(state, turn.user_text, data)
+        from app.usecases.planning.origin import remember_origin
+        remember_origin(state, [turn.user_text], data, turn.lang)
         situational.stop_asking(state)
         # 体験の札も任意。日付・時間・出発地・同行者と成立条件は残す。
         if 'experience' not in state.asked:
@@ -3150,6 +3177,8 @@ async def answer_pending_intake(turn, settings):
     state = turn.current_state()
     before_names = max((h.seq for h in state.history), default=0)
     remember_intake_names(state, turn.user_text, data)
+    from app.usecases.planning.origin import remember_origin
+    remember_origin(state, [turn.user_text], data, turn.lang)
     if turn.weather is not None:
         payload = plan(state,now,turn.weather,action,data=get_planning_data(settings),lang=turn.lang)
     else:

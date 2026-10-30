@@ -538,6 +538,7 @@ class PlanPayload(BaseModel):
     time_chips: list[TimeChip] = Field(default_factory=list)
     change_note: str | None = None
     decisions: list[Decision] = Field(default_factory=list)
+    safety_lead: str = Field(default="", exclude_if=lambda v: not v)  # 初回の単独・早朝の注意
     notes: list[str] = Field(default_factory=list)
     dismissed_items: list[DismissedItem] = Field(
         default_factory=list, description="外した体験（新しい順）。plan_state.dismissed に体験名と理由の文を添えたもの"

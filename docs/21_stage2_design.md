@@ -4260,3 +4260,13 @@ system に鳥海国定公園の日帰り1日だけ、行き先・泊数を聞か
 実機（390×844 ja）：前は「2」と「3」のピンが重なり下が押せなかった（`docs/images/plan62/before-ja-map.png`）、後は「2・3・4」の1つの札で、title・aria-label に3つの名前（`after-ja-map.png`）。試験：backend 7,208 passed、frontend 1,008 passed・tsc・build。会話の評価：新しい台本 EARLY/ORDER/NEG-062 ja/en 全合格、COND-057・ROUTE/TIME-059・人数4本 全合格、explore61 の「はい」「どういう意味？」4本合格。
 
 **残り**：vLLM の引数の変更（再起動が要る。研究者の判断）。本番 DB の代わりの題の付け直し（対象 90 件、manual 0 件）は未実行（`docker compose exec -T backend python -m app.cli.retitle_conversations --only-fallback`、モデルが空いている時間に）。L2-JA/EN-SAFE-002 の1ターン目（獅子ヶ鼻湿原を一人で早朝に）が develop でも不合格（計画60/61 の時点から。計画62 では未対応）。
+
+
+## 21.58 計画63 安全の注意と出発地の退行（2件）
+
+**SAFE-002（獅子ヶ鼻湿原・一人・早朝）**：計画60/61 以降、1ターン目に LLM が plan_day の引数で価値を推すと、価値の問いを飛ばして values_ack＋日付の問い（「景色を大事にしますね。行く日を教えてください。」）を返す経路に入り、intake.utterance の安全の前書き（GATE-SOLO-5）が付かなかった。前書きを `intake.safety_prefix` に切り出し、`run_plan_day` の1ターン目で、発話に単独（一人・ひとり・alone・solo）と早朝・夕方（早朝・朝早く・夕方・夜・early・dusk・evening）の両方があり GATE-SOLO-5 が当たるときは、どの経路でも設問の前書き（question.lead）かプランの返事の先頭（`PlanPayload.safety_lead`）にナレッジの1文を入れる（既にあれば `is_present` で重ねない）。出典の欄は返事に無いので、文はナレッジの GATE-SOLO-5 のまま。既存の utterance の条件（1語で出る）は変えていない。
+
+**「象潟駅から」が道の駅おおうちになる**：stated_origin 自体は「象潟駅から」を ORG-0018 と読めていた。読んだ出発地を状態に入れるのが `_run_plan_day` の中だけで、そこを通らない経路で捨てていた：聞き取りの近道（`answer_pending_intake`：「もう組んでください。象潟駅から」）、設問への自由文・/plan の答え（`apply_plan_action`、`pending_intake_action` が文全体を地名として照合）、LLM が plan_day を呼ばず「象潟駅からですね」と文だけ返したターン（後のターンで日付・人数・車は引数で戻るが出発地は戻らない）、直し（`run_plan_edit`）。どれも出発地が None のまま出発地の問いが出て、先頭の道の駅おおうちが選ばれた。直し：`origin.remember_origin` で各経路と前のターンの発話（出発地が未設定・端末位置のときだけ）から出発地を状態に入れ、出発地の答えは文の中の「Xから」で照合する。文だけ返したターンで出発地とプランの依頼があれば plan_day を内部で回す。直しの文では `explicit_origin`（候補の出発点か「出発」の語のときだけ、「午前は元滝伏流水から」など順番の言葉は出発地にしない）。
+
+**数**：台本（2回）安全8本 8/8・ORIGIN-063 ja/en 2/2（直す前の develop は 0/1）・EDIT-101 2/2、explore61 X61-JA-041・044 2/2、L3-JA/EN-NAT-007 1/1。backend 7,263 passed（+55）。
+

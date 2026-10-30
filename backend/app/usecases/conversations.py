@@ -705,6 +705,12 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
                 state.asked.append("voi")  # Flow marker, like intake_done.
         from app.usecases.planning.origin import device_origin
         device_origin(state,here,lang)
+        from app.usecases.planning.origin import remember_origin
+        from app.crud.activity_store import get_planning_data
+        data = get_planning_data(settings)
+        if state.origin is None or state.origin.status == "device":
+            remember_origin(state, [r.content for r in await repos.list_messages(conv.id) if r.role == 'user'], data, lang)
+        remember_origin(state, [answer or ''], data, lang)
         if action is None and answer and previous_payload:
             from app.usecases.plan_day import pending_intake_action
             action = pending_intake_action(previous_payload,answer,lang,now.astimezone(JST).date())
