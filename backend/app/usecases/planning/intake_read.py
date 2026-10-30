@@ -2,14 +2,34 @@
 import re
 import unicodedata
 
-TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|登山|登りたい|のぼりたい|歩きたい|のんびり|動物|子どもが楽しめる|autumn leaves|foliage|waterfalls?|sea|ocean|hot springs?|scenery|photos?|photography|sunset|mountains?|walking|relax|animals?|kids like"
+TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|登山|登りたい|のぼりたい|歩きたい|のんびり|動物|子どもが楽しめる|autumn leaves|foliage|waterfalls?|sea|ocean|hot springs?|scenery|photos?|photography|sunset|mountains?|walking|relax|animals?|kids like|nature|quiet places|自然|静かな場所"
+
+
+def interest_text(text):
+    """Ignore the withdrawn half of a correction (山じゃなくて海)."""
+    parts = re.split(r"じゃなくて|ではなく(?:て)?|\bactually\b", text, flags=re.I)
+    return parts[-1] if len(parts) > 1 else text
 
 
 def topic(text):
     from app.usecases.pending_reply import question
     from app.usecases.plan_day import mask_place_names
     # 地名（鳥海山・鳥海・鳥海ブルーライン）の中の字は関心の語にしない（計画71 R4：「鳥海山のぼりたい」→「海ですね」）
-    return None if question(text) else re.search(TOPICS, mask_place_names(text), re.I)
+    return None if question(text) else re.search(TOPICS, mask_place_names(interest_text(text)), re.I)
+
+
+def has_interest_words(text):
+    from app.usecases.plan_day import _INTEREST_WORDS, _en_word, mask_place_names
+    masked = mask_place_names(interest_text(text))
+    return bool(topic(text) or any(re.search(ja + '|' + _en_word(en), masked, re.I)
+                                 for ja, en in _INTEREST_WORDS.values()))
+
+
+def correction(text):
+    """A correction replaces an interest; additive wishes (also/も) keep it."""
+    return bool(re.search(r"いや|やっぱ|じゃなくて|\b(?:actually|instead)\b", text, re.I) and topic(text)
+                and not re.search(r'温泉なし|no hot springs?', text, re.I)
+                and not re.search(r"も(?:ちょっと)?(?:入れ|見|行)|\b(?:also|too|add)\b", text, re.I))
 
 
 def observe(state, text):
@@ -21,7 +41,11 @@ def observe(state, text):
     if active(state) and topic(text):
         from app.usecases.plan_day import _INTEREST_WORDS
         from app.usecases.planning.preferences import observe as interest_observe
-        masked = mask_place_names(text)
+        masked = mask_place_names(interest_text(text))
+        if re.search(r'自然|nature', text, re.I):
+            for tag in ('wetland_forest', 'water'):
+                interest_observe(state, tag, 1, 1, status='inferred')
+                state.interests[tag].evidence = 'nature' if re.search('nature', text, re.I) else '自然'
         for tag, patterns in _INTEREST_WORDS.items():
             if any(re.search(pattern, masked, re.I) for pattern in patterns):
                 interest_observe(state, tag, 1, 1, status='inferred')
@@ -87,6 +111,7 @@ def fully_read(text, today, data, lang):
             part = re.sub(r'(?:来週の?|今週の?)?[月火水木金土日]曜(?:日)?|明後日|あさって|明日|あした|あす|今日|きょう|tomorrow|today|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{4}-\d{2}-\d{2}|\d{1,2}月\d{1,2}日', '', part)
         part = re.sub(r'早朝|朝早く|朝イチ|朝いち|朝一|朝から|午前中から|午前から|午後から', '', mask_place_names(part))
         part = re.sub(TOPICS, '', part, flags=re.I)
+        part = re.sub(r'いや|やっぱり?|じゃなくて|のほう|がいいかも|\b(?:instead|places)\b', '', part, flags=re.I)
         part = re.sub(r'\d{1,2}(?::\d{2}|時(?:半|\d+分)?|さい|歳|才|人|にん)|小[1-6]|\d+', '', part)
         part = re.sub(RAIN_REMARK + '|' + KIDS_REMARK, '', part, flags=re.I)
         part = re.sub(r'にしたい|したい|飽きない|食べられる|ところ|とこ|場所|んだけど|だけど|けど|ですが|それと|あと|子ども|子供|大人|上が|下が|父が|母が|私の|ともだち|友だち|友達|一人|ひとり|ふたり|二人|車なし|くるま(?:なし|あり)?|クルマ(?:なし|あり)?|車あり|車|レンタカー|体力|らく|普通|ふつう|しっかり|昼過ぎ|昼すぎ|ひる|昼|未定|わからない|わかんない|たぶん|くらい|ぐらい|ごろ|頃|には|までに|まで|から|帰りたい|帰る|戻る|着けば|着きそう|着く|になりそう|スタート|です|ます|とか|で|も|と|を|が|は|に|の|たい|撮りたい|とりたい|見たい|入れたい|歩け|楽しめる|いい|ね|よ|お', '', part)
@@ -94,6 +119,15 @@ def fully_read(text, today, data, lang):
         if part.strip(' .:—-'):
             return False
     return True
+
+
+def no_plan_change(text, today, data, lang):
+    from app.usecases.pending_reply import question
+    if question(text):
+        return False
+    return fully_read(text, today, data, lang) or bool(re.fullmatch(
+        r"(?:もっと)?(?:がっつり|しっかり)歩きたい|(?:昼は|お昼は)?(?:弁当|お弁当)(?:持ってく|持っていく)|帰りに温泉(?:よりたい|寄りたい)|(?:やっぱ)?温泉なしで"
+        r"|(?:I (?:will |want to )?)?(?:bring|take|pack) (?:a |my )?(?:packed )?lunch|(?:I want )?more hiking|(?:add )?(?:a )?hot spring(?: on the way back)?|(?:actually,? )?no hot springs?", text.strip(), re.I))
 
 
 async def read_pending(turn, settings):

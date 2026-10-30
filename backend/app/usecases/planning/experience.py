@@ -66,7 +66,11 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     # 「多くが季節外」と出た。2026-10-24）
     counts = Counter(c[1].act.primary_tag for c in candidates)
     usable = Counter(tag for c in candidates for tag in {c[1].act.primary_tag, c[1].act.secondary_tag} if tag)
-    season = [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1]
+    from app.usecases.plan_day import mask_place_names
+    season = [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1
+              and (tag != 'mountain'
+                   or state.interests[tag].status == 'confirmed' and not state.interests[tag].evidence
+                   or re.search(r'山|登|のぼ|hiking|hike|mountain|climbing', mask_place_names(state.interests[tag].evidence or ''), re.I))]
     result = ExperienceDecision('none', liked=liked, season_out=season)
     if len(candidates) < (1 if exclude is not None else 2):
         return result
@@ -97,7 +101,13 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
                                      -c[0], c[1].act.id))
             picks.append(pool[0])
     value_picks = {}
+    for tag in liked:
+        if len(picks) == 3:
+            break
+        pick([c for c in candidates if c[1].act.primary_tag == tag])
     for value in state.chosen_values:
+        if len(picks) == 3:
+            break
         for strength in (2, 1):
             pool = [c for c in candidates if data.value_tags.get(c[1].act.id, {}).get(value) == strength and c not in picks]
             if pool:

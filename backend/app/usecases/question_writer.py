@@ -176,21 +176,27 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
         situational.stop_asking(payload.plan_state)
         payload = await replan(payload.plan_state)
     else:
+        lead = payload.question.lead.rstrip()
+        # Keep the old guard for an oversized filler lead; genuine condition
+        # acknowledgements stay separate from the question body's sentence limit.
+        if len(lead) > (160 if lang == 'en' else 80) and not re.search(r'\d', lead):
+            lead = ''
         if result.id != current.id:
             situational.apply_choice(payload, result.id)
+            payload.question.lead = lead
         chosen = next(c for c in candidates if c.id == result.id)
-        lead = payload.question.lead.rstrip()
         body = result.text if result.by == 'llm' else chosen.text
-        final = lead + (' ' if lang == 'en' and lead else '') + body
-        if not question_shape(final, lang):
-            final = body
-        if not question_shape(final, lang):
-            final = chosen.text
-            result = WriterResult(chosen.id, 'fallback', final, 'final_shape')
-        if not question_shape(final, lang):
-            # コード側の候補自体が長い場合も、選択肢の問いだけにする。
+        # Validate the question body separately: acknowledgements may add sentences.
+        # Dropping the lead here silently lost already-read times and corrections.
+        if not question_shape(body, lang):
+            body = chosen.text
+            result = WriterResult(chosen.id, 'fallback', body, 'final_shape')
+        if not question_shape(body, lang):
             key = chosen.key if chosen.key in ('effort', 'walk', 'rain', 'peak', 'booking', 'bear', 'repeat', 'has_car', 'interest') else 'default'
-            final = t('intake.ask.' + key, lang)
+            body = t('intake.ask.' + key, lang)
+        final = lead + (' ' if lang == 'en' and lead else '') + body
+        if not question_shape(final, lang) and lead in ('ありがとうございます。', '承知しました。', 'わかりました。', 'Understood.', 'Got it.', 'Thank you.'):
+            final = body
         payload.question.text = final
     log = dict(candidates=[dict(id=c.id, kind=c.kind, value=c.value) for c in candidates],
                chosen=dict(id=result.id, by=result.by), text=payload.question.text if payload.question else '', reason=result.reason)

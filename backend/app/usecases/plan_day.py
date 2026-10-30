@@ -1073,15 +1073,22 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     設計書 2026-10-17 §5.2・§5.3。「午後からで」）。
     lang は注記・チップ・警告の文の言語だけ（設計書 2026-10-17 §7）。
     """
+    from app.usecases.planning.intake_read import correction, interest_text
+    preference_scope = interest_text(user_text) if state.intake and correction(user_text) else user_text
+    if state.intake and correction(user_text):
+        state = state.model_copy(deep=True)
+        state.interests.clear()
+        state.focus = None
+        args = args.model_copy(update={'interest_changes': [c for c in args.interest_changes if evidence_ok(c.evidence, preference_scope)]})
     # Mask only the lunch clause, preserving independent wishes in other clauses.
     lunch_pattern = r"(?:お昼|昼食|\blunch\b)[^。、,.;；!！\n]*?(?=[。、,.;；!！\n]|\s+\b(?:and|but)\b|$)"
     lunch_matches = list(re.finditer(lunch_pattern, user_text, re.I)) if any(k.startswith('lunch_') for k, _ in _day_shape_actions(user_text, data, state, current_slots)) else []
-    preference_text = user_text
+    preference_text = preference_scope
     if lunch_matches:
         def outside(item):
             return not any(item.evidence and item.evidence.lower() in m.group().lower() for m in lunch_matches)
         args = args.model_copy(update={k: [x for x in getattr(args, k) if outside(x)] for k in ('interest_changes', 'values', 'avoid')})
-        preference_text = re.sub(lunch_pattern, '', user_text, flags=re.I)
+        preference_text = re.sub(lunch_pattern, '', preference_scope, flags=re.I)
     shape = _day_shape_actions(user_text, data, state, current_slots)
     if shape and not any(k == "period_tag" for k, _ in shape) and not explicit_interest_mentions(user_text, lang) \
             and args.interest_changes:
@@ -1197,6 +1204,16 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                     observe_value(out.state, "move", 2, 1, source="refine")
                     observe_value(out.state, "rest", -1, 1, source="refine")
 
+    if shown_status == 'no_plan':
+        if re.search(r'温泉(?:よりたい|寄りたい)|(?:add|want).*hot spring', user_text, re.I):
+            res = apply_action(out.state, PlanAction(kind='chip', chip_id='more:onsen'), today=today, data=data, current_area=None, current_slots={}, lang=lang)
+            out.state = res.state
+        if re.search(r'弁当|\b(?:bring|take|pack)\w* (?:a |my )?(?:packed )?lunch', user_text, re.I):
+            out.state.day.lunch_packed = True
+            out.state.day.lunch_skip = False
+        if re.search(r'温泉(?:なし|は要らない)|no hot springs?', user_text, re.I):
+            res = apply_action(out.state, PlanAction(kind='chip', chip_id='avoid:onsen'), today=today, data=data, current_area=None, current_slots={}, lang=lang)
+            out.state = res.state
     if shown_status in ("ok", "no_plan"):
         for key, value in _day_shape_actions(user_text, data, out.state, current_slots):
             result = apply_action(out.state, PlanAction(kind="set_condition", key=key, value=value),
@@ -2761,7 +2778,7 @@ def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang:
     """既存の本文に未解決の案内を一行足す（設計書 2026-10-18 §4.6）。"""
     from app.usecases.answer_display import clean_english_answer
 
-    if _edit_turn(p):
+    if p.status == "ok" and _edit_turn(p):
         # 計画52：直しの文にも変更の記録（「…を多めにしました（プランは変わりませんでした）」）を出さない
         note = _kept_reason(strip_change_log(p.change_note or '', lang), p, lang)
         return clean_english_answer(note) if lang == 'en' else note
@@ -2817,7 +2834,7 @@ def pending_question_text(p: PlanPayload, lang: str = "ja") -> str | None:
 
 def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """plan_day が走ったターンの本文（基本1〜2文に、変更・名指しの除外・未解決の案内を足す）。"""
-    if _edit_turn(p):
+    if p.status == "ok" and _edit_turn(p):
         return p.change_note or ''
     if p.status in ("need_experience", "need_question") or p.status in ("need_time", "need_date") and p.question:
         return p.question.text if p.question else ""
@@ -2881,10 +2898,18 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
                 tag = slot.reason.fits[0].label if slot.reason.fits else ""
                 if lang == "en":
                     quote = re.search('“(.+?)”', clause)
-                    why = f'You mentioned “{quote[1]}”, so ' if quote else f"Since you like {tag}, "
+                    from app.usecases.planning.intake_read import has_interest_words
+                    if quote and not has_interest_words(quote[1]):
+                        tag = ''
+                        quote = None
+                    why = f'You mentioned “{quote[1]}”, so ' if quote else f"Since you like {tag}, " if tag else ""
                 else:
                     quote = re.search('『(.+?)』', clause)
-                    why = f'『{quote[1]}』とのことなので、' if quote else f"{tag}がお好きと伺ったので、"
+                    from app.usecases.planning.intake_read import has_interest_words
+                    if quote and not has_interest_words(quote[1]):
+                        tag = ''
+                        quote = None
+                    why = f'『{quote[1]}』とのことなので、' if quote else f"{tag}がお好きと伺ったので、" if tag else ""
             if lang == "en":
                 centre = ", built around the experience you chose" if slot is not None and slot is focused else ""
                 sentence = (f"{why}I planned {n} experiences in {area} for {day}{start}{centre}." if why
@@ -3215,6 +3240,14 @@ async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
     data = get_planning_data(settings)
+    if shown and shown.status == 'no_plan':
+        from app.usecases.planning.intake_read import no_plan_change
+        if no_plan_change(turn.user_text, now.date(), data, turn.lang):
+            turn.intake_reading = True
+            try:
+                return await run_plan_day(PlanDayArgs(), turn, settings)
+            finally:
+                turn.intake_reading = False
     if shown and shown.status == "need_experience" and shown.question and shown.question.kind == "experience":
         from app.usecases.pending_reply import more_experiences
         from app.usecases.planning.experience import more_payload
@@ -3280,6 +3313,8 @@ async def answer_pending_intake(turn, settings):
         chosen = next((o.label for o in shown.question.options if o.action == action), '') if shown.question else ''
         if action.key == 'visit_date':
             chosen = next((c.label for c in shown.date_chips if c.date.isoformat() == action.value), str(action.value))
+            if turn.lang == 'en' and action.value == now.date().isoformat():
+                chosen = f"today, {now.strftime('%b')} {now.day}"
         if chosen and action.kind != "skip_question" and action.value != "omakase" and action.chip_id != "omakase":
             ack = f"I'll use {chosen}. " if turn.lang == 'en' else f"では、{chosen}で進めますね。"
             # 選んだ値の受け止め（「日の入りまでですね。」）は ack と同じことなので重ねない。
