@@ -33,39 +33,40 @@ JA = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 DAY5_STATE = dict(start_time=13 * 60)  # 13時出発 → ACT-0205 が GATE-DAY-5 で入らない
 
 # 計画33のタイムライン・移動・昼食を含む日本語payloadのsha256先頭16字（体験価値タグ v2・v3（move）で slots.value_tags だけ更新。行程は不変＝下の TASK2・LEGACY は同じ）。
+# 計画67：子どもの札の action だけを party_size=3 から party_children=True に更新（旧 action に戻すと3表すべて旧hashと一致することを検証）。
 # 計画37：(OCT18, "none", "fair") は一日を使う組に変わった（丸池様・サケ・遊楽里・レンタサイクル 〜15:50 → 一ノ滝二ノ滝・丸池様・遊楽里・レンタサイクル 〜16:40）。3つの表の同じ鍵を更新
 # Stop numbering includes lunch. Notice applies_to references follow the same
 # renumbering; all other payload fields were compared with the previous renderer.
 GOLDEN_PLAN = {
-    (OCT18, "start_time", "fair"): "05b49ee1d44d5da9",
-    (OCT18, "start_time", "rain"): "f0ea04732f6c7baf",
-    (Date(2027, 5, 15), "effort", "fair"): "1d2a85f61e880287",
-    (Date(2027, 5, 15), "effort", "rain"): "faf3da8ad62ca6b5",
-    (Date(2027, 7, 24), "effort+car", "fair"): "723735c020f73dd6",
-    (Date(2027, 7, 24), "effort+car", "rain"): "a979d7f438742f26",
-    (OCT18, "none", "fair"): "81d3acf228c91c96",
-    (OCT18, "none", "rain"): "6b5f39f7a0914b26",
+    (OCT18, "start_time", "fair"): "230c2d04415f36c6",
+    (OCT18, "start_time", "rain"): "549e91842249d0d1",
+    (Date(2027, 5, 15), "effort", "fair"): "b43795d3489a5a78",
+    (Date(2027, 5, 15), "effort", "rain"): "6fbb6760c5dbcc27",
+    (Date(2027, 7, 24), "effort+car", "fair"): "573fd6debf5001f3",
+    (Date(2027, 7, 24), "effort+car", "rain"): "312e683eaa36b134",
+    (OCT18, "none", "fair"): "470b7f79b9e7f358",
+    (OCT18, "none", "rain"): "f7e43492b3ea4db5",
 }
 # Compatibility projection with value lines/tags/theme reset.
 GOLDEN_PLAN_TASK2 = {
-    (Date(2026, 10, 18), 'start_time', 'fair'): '702f7b32eb9abf2e',
-    (Date(2026, 10, 18), 'start_time', 'rain'): 'a4e40e9d0773001b',
-    (Date(2027, 5, 15), 'effort', 'fair'): '76556e322c490915',
-    (Date(2027, 5, 15), 'effort', 'rain'): 'f92eb9ce4b60ad52',
-    (Date(2027, 7, 24), 'effort+car', 'fair'): '76eb4ccd94c0d7e6',
-    (Date(2027, 7, 24), 'effort+car', 'rain'): '8ee3409e6d6f7c65',
-    (Date(2026, 10, 18), 'none', 'fair'): '15634abdbdd5acfe',
-    (Date(2026, 10, 18), 'none', 'rain'): '5e2dd20601a956d9',
+    (Date(2026, 10, 18), 'start_time', 'fair'): '0e26463fed779c93',
+    (Date(2026, 10, 18), 'start_time', 'rain'): '1f6dcfa104e838f0',
+    (Date(2027, 5, 15), 'effort', 'fair'): '508c61887a45d7e6',
+    (Date(2027, 5, 15), 'effort', 'rain'): 'b9f154f092f97330',
+    (Date(2027, 7, 24), 'effort+car', 'fair'): 'f5fd830981284916',
+    (Date(2027, 7, 24), 'effort+car', 'rain'): '2de2707b955b07c3',
+    (Date(2026, 10, 18), 'none', 'fair'): '4137a7016e384472',
+    (Date(2026, 10, 18), 'none', 'rain'): '2c5efd407f44546d',
 }
 GOLDEN_PLAN_LEGACY = {
-    (OCT18, "start_time", "fair"): "9b86e3f04b865b3e",
-    (OCT18, "start_time", "rain"): "7e17f0251f5fb7ca",
-    (Date(2027, 5, 15), "effort", "fair"): "6784d91f7b9ff6ad",
-    (Date(2027, 5, 15), "effort", "rain"): "010ce937e4e17099",
-    (Date(2027, 7, 24), "effort+car", "fair"): "ee4c592b82a73a70",
-    (Date(2027, 7, 24), "effort+car", "rain"): "6e4098737df44e52",
-    (OCT18, "none", "fair"): "8f7d25e9263890fc",
-    (OCT18, "none", "rain"): "41ba894e4655deb3",
+    (OCT18, "start_time", "fair"): "3217d8399984e88a",
+    (OCT18, "start_time", "rain"): "0a9b56c6ac1dc00e",
+    (Date(2027, 5, 15), "effort", "fair"): "3cc580312e083e77",
+    (Date(2027, 5, 15), "effort", "rain"): "13e88b0ab7e7d828",
+    (Date(2027, 7, 24), "effort+car", "fair"): "8f66d9409e23f6e2",
+    (Date(2027, 7, 24), "effort+car", "rain"): "2c75858064f62670",
+    (OCT18, "none", "fair"): "1570219ec21ad4fd",
+    (OCT18, "none", "rain"): "9c11915d43b37e64",
 }
 _COND = {"start_time": DAY5_STATE, "effort": dict(effort="normal"), "effort+car": dict(effort="hard", has_car=True),
          "none": {}}
@@ -100,9 +101,9 @@ def test_japanese_plan_is_byte_identical(key):
     assert p.plan_state.day.edit_area is None and p.plan_state.day.edit_protected is None
     assert not p.plan_state.day.lunch_packed and p.plan_state.day.lunch_search_extra == 0
     # decisions（計画12で足した「どう組んだか」の文）は別のテストで見る。ここは既存の項目が不変であることを固定する
-    # Lock the flexible-day payload while omitting conversation-only fields.
+    # 会話専用の項目（計画67の子どもの人数も含む）は行程の互換性検査から外す。
     assert _hash(p.model_dump_json(exclude={
-        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
+        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"child_count": True, "edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
         "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN[key]
     # Lock the projection with optional value outputs reset.
@@ -111,13 +112,13 @@ def test_japanese_plan_is_byte_identical(key):
     for slot in old.slots:
         slot.experience = slot.value_tags = None
     assert _hash(old.model_dump_json(exclude={
-        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
+        "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"child_count": True, "edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
         "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN_TASK2[key]
     # Lock the projection that omits optional value fields too.
     assert _hash(p.model_dump_json(exclude={
         "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "theme": True,
-        "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "values": True, "chosen_values": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True,
+        "plan_state": {"child_count": True, "edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "values": True, "chosen_values": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True,
         "slots": {"__all__": {"experience", "value_tags", "after_sunset"}},
         "question": {"max_choices": True, "lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip", "value_id"}}},
     })) == GOLDEN_PLAN_LEGACY[key]

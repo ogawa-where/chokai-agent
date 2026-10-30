@@ -4,7 +4,7 @@ from app.usecases.planning.origin import state_origin_label
 from app.usecases.i18n import t
 from app.usecases.planning.dates import weekday_ja
 
-KEYS = {"visit_date", "start_time", "party", "youngest", "has_car", "effort", "interest", "values"}
+KEYS = {"visit_date", "start_time", "party", "party_size", "youngest", "has_car", "effort", "interest", "values"}
 
 
 def active(state):
@@ -16,6 +16,8 @@ def fill_answers(q, lang):
         a = o.action
         if q.key == "party" and i < 4:
             o.answer = t("answer.party_" + ("solo", "two", "group", "children")[i], lang)
+        elif q.key == "party_size":
+            o.answer = t("answer.party_count", lang, n=a.value)
         elif q.key == "youngest":
             # English labels are age ranges, suitable after "is".
             o.answer = t("answer.youngest", lang, label=youngest_label(a.value, lang))
@@ -92,6 +94,9 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         values[-2:] = [values[-2] + values[-1]]  # 範囲は1つの語で（「10時から15時まで」）
     elif len(values) >= 2 and values[-2].startswith("from ") and values[-1].startswith("until "):
         values[-2:] = [values[-2] + " to " + values[-1].removeprefix("until ")]
+    children_added = "party_children" in st.asked and "party_children" not in before.asked
+    if children_added:
+        values.append("coming with children" if lang == "en" else "お子さんも一緒")
     if c.party_size != old.party_size:
         values.append((("just you" if c.party_size.value == 1 else f"{c.party_size.value} adults") if lang == "en" else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")) if c.youngest.value == "none" else ("with children" if lang == "en" else "子どもと一緒"))
     if c.youngest != old.youngest and c.youngest.value != "none" and c.youngest.status == "confirmed":
@@ -102,10 +107,15 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         # 計画36：出発地の答えにも受け答えを返す（「では、そのまま進めます」にならないように）
         values.append(f"from {state_origin_label(st.origin, data, lang)}" if lang == "en" else f"{st.origin.label}から")
     if c.effort != old.effort and c.effort.status == "confirmed":
-        values.append(t(f"effort.{c.effort.value}", lang))
+        values.append(("easy walking" if lang == "en" else "ゆっくり歩ける程度")
+                      if c.effort.value == "easy" else t(f"effort.{c.effort.value}", lang))
     if values and lang == "en":
         values[0] = values[0][:1].upper() + values[0][1:]
     ack = t(f"intake.ack{index}", lang, value=(", " if lang == "en" else "、").join(values)) if values else ""
+    if children_added and len(values) == 1:
+        ack = "Coming with children, then." if lang == "en" else "お子さんも一緒ですね。"
+    if c.effort != old.effort and c.effort.status == "confirmed" and c.effort.value == "easy":
+        ack = "Easy walking, then." if lang == "en" else "ゆっくり歩ける程度ですね。"
     if len(values) == 1 and c.has_car != old.has_car:
         ack = t(f"intake.car_{'yes' if c.has_car.value else 'no'}{index}", lang)
     situational_ack = _SITUATIONAL_ACK.get((action.key, str(action.value))) if action and action.kind == "set_condition" else None
@@ -153,19 +163,19 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         for pattern, ja, en in (
             (r"紅葉|autumn leaves|fall colors", "紅葉", "autumn leaves"),
             (r"温泉|hot springs?", "温泉", "hot springs"),
-            (r"子ども|子供|children|kids?", "子どもと一緒", "with children"),
+            (r"子ども|子供|子連れ|children|kids?", "お子さんも一緒", "coming with children"),
             (r"雨が心配|worried about rain", "雨が心配なんですね", "you're worried about rain"),
         ):
             if re.search(pattern, user_text, re.I):
                 topic = en if lang == "en" else ja
                 if topic.casefold() not in {v.casefold() for v in values}:
                     topics.append(topic)
-        child_count = re.search(r"子(?:ども|供)([1-9]\d*)人|\b(one|two|three|four|\d+) children\b", user_text, re.I)
+        child_count = re.search(r"子(?:ども|供)([1-9]\d*)人|\b(one|two|three|four|\d+) (?:children|kids?)\b", user_text, re.I)
         if child_count:
             count = child_count[1] or child_count[2]
             label = f"with {count} children" if lang == "en" else f"子ども{count}人と一緒"
-            values = [label if v.casefold() in ('with children', '子どもと一緒') else v for v in values]
-            topics = [label if v.casefold() in ('with children', '子どもと一緒') else v for v in topics]
+            values = [label if v.casefold() in ('with children', '子どもと一緒', 'coming with children', 'お子さんも一緒') else v for v in values]
+            topics = [label if v.casefold() in ('with children', '子どもと一緒', 'coming with children', 'お子さんも一緒') else v for v in topics]
         parts = list(dict.fromkeys([*values, *named_sites, *topics]))
         if parts:
             # 利用者の語を1文で受ける。プロフィールの差分から話題を作らない。
