@@ -1124,3 +1124,8 @@ body { font-variant-numeric: tabular-nums; }
 .voice-meter > span { display: block; height: 100%; background: var(--primary); transform-origin: left; }
 
 .composer:has(.voice-status:not(:empty)) { margin-bottom: 52px; }
+
+.lunch-option { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; background: var(--surface-soft); border-radius: 16px; }
+.lunch-option-status { display: flex; align-items: center; flex-shrink: 0; font-size: 14px; }
+
+.lunch-option.is-on { background: var(--surface-cream-strong); }
