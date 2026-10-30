@@ -1,6 +1,8 @@
 """Offline time-ordered day search; feasibility precedes preferences."""
 from __future__ import annotations
 
+from app.usecases.planning.progress import stage
+
 from dataclasses import dataclass, field
 from copy import copy
 from typing import Literal
@@ -96,6 +98,7 @@ class Evaluator:
         return self._time[k]
 
     def all(self, mode: str) -> dict[str, Evaluated]:
+        stage("availability")
         if mode not in self._cache:
             self._cache[mode] = {
                 aid: evaluate(a, self.ctx, rain_mode=(mode == "rain"))
@@ -246,6 +249,7 @@ def pace_for(ctx):
 
 
 def _leg(ctx, a, b):
+    stage("travel")
     from app.usecases.planning.travel import round5, travel_minutes
     if not a and b and ctx.origin:
         from app.usecases.planning.travel import origin_minutes
@@ -270,6 +274,7 @@ def _lunch_choice(items, ctx, position, named=None):
     lunch = next((it for it in items if it.kind == "lunch"), None)
     if lunch is None or lunch.packed:
         return None
+    stage("lunch")
     prev = next((it for it in reversed(items[:items.index(lunch)]) if it.act), None)
     nxt = next((it for it in items[items.index(lunch)+1:] if it.act), None)
     a, b = _site(prev) if prev else None, _site(nxt) if nxt else None

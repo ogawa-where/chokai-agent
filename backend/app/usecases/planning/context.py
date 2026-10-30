@@ -136,6 +136,9 @@ class PlanContext:
         c = state.conditions
         day = c.visit_date.value
         assert day is not None
+        from app.usecases.planning.progress import stage
+        if weather is not None:
+            stage("weather")
         return cls(
             peak_first=state.peak_first, avoid_previous=state.avoid_previous,
             previous_activities=tuple(state.previous_activities),

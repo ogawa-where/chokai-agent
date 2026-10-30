@@ -668,6 +668,10 @@ def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
     return [PlanTraceRow(key=key) for key in keys]
 
 
+from app.usecases.planning.progress import capture_actions, recorded_keys, stage
+
+
+@capture_actions
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
                             lang: str = "ja", answer: str | None = None, here=None) -> PlanActionResult:
@@ -772,7 +776,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     answered = bool(answer) or bool(
         action and previous_payload
         and previous_payload.status in ("need_experience", "need_date", "need_time", "need_question"))
-    trace = plan_action_trace(payload, previous_payload, action, answered, now=now)
+    stage("compose")
+    trace = [PlanTraceRow(key=key) for key in (recorded_keys() or [])]
     from app.crud.activity_store import get_planning_data
     from app.usecases.thought import plan_thought
     thought = plan_thought(payload, previous_payload, trace, get_planning_data(settings), lang, avoid=avoid, user_text=answer)

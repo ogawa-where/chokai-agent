@@ -22,7 +22,7 @@ it("会話と入力の読み幅を680pxに揃え、思考中に罫を付けな�
   const chat = readFileSync(path.join(src, "app/components/ChatScreen.tsx"), "utf8");
   expect(chat).not.toContain("720px");
   expect(chat.match(/max-w-\[680px\]/g)?.length).toBe(3);
-  expect(chat).toContain('<ToolTrace entries={toolTrace} status={thinkingStatus} />');
+  expect(chat).toContain('<ToolTrace entries={i === messages.length ? toolTrace : m.toolTrace ?? []}');
   expect(chat).not.toMatch(/ThinkingDots|chat-state-dot|chat-turn-divider|chat.send_label/);
   expect(rule(plan, ".chat-thinking")).toContain("border: 0");
   expect(readFileSync(path.join(src, "app/lib/i18n.ts"), "utf8")).not.toContain("chat.send_label");
