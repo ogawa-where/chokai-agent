@@ -114,7 +114,7 @@ async def build_route(
         long_drawn = any(
             (a[0], b[0]) in drawn and haversine_m(a[1], a[2], b[1], b[2]) > WALK_LONG_M for a, b in pairs
         )
-        result.warnings = ["walk_long"] if profile == "foot" and long_drawn else []
+        result.warnings = ["walk_long"] if profile == "foot" and long_drawn and payload.plan_state.conditions.has_car.value is not False else []
         return result
 
     legs = [leg for leg, _ in results if leg is not None]
