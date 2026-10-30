@@ -843,3 +843,10 @@ def test_b4_kana_name_first_turn_ack_uses_official_name(text, name):
         result = await p.run_plan_day(p.PlanDayArgs(), turn, Settings(question_writer=False))
         assert result.question.text.startswith(name + 'ですね。')
     asyncio.run(run())
+
+
+def test_english_alias_named_site_is_acknowledged():
+    """英語の別名（Mototaki Underflow）の名指しも、最初の受け止めで正式名を返す。"""
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.edit_parse import mentioned_activities
+    assert mentioned_activities('Plan a day trip tomorrow around Mototaki Underflow.', get_planning_data())
