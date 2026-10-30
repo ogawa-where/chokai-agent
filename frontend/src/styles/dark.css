@@ -106,15 +106,11 @@
   }
 
   /* 地図（タイルは明るいまま）: ピンは濃色・白縁に固定、出典表示は暗い面に揃える */
-  .plan-pin span {
-    background: var(--on-dark);
-    color: var(--surface-dark);
-    border-color: var(--surface-dark);
+  .plan-pin {
+    --pin-border: var(--background);
+    --pin-lunch: #A87546;
   }
-  .plan-pin.is-active span {
-    background: var(--primary);
-  }
-  .plan-pin-origin span {
+  .plan-pin-origin > span {
     background: var(--primary);
   }
   /* 地図の地は明るいまま（落とすだけ）なので、経路の線は明るい画面と同じ濃い緑に（淡い緑は沈む）。 */
