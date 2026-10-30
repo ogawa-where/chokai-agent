@@ -382,7 +382,8 @@ _PET_VENUE_AFTER_EN = re.compile(
     r"^\s+(?:\w+\s+)?(?:caf[eé]|stand|food|park|show|museum|island|statue)\b")
 _SOLO_USE_AFTER_EN = re.compile(
     r"^\s+(?:artist|exhibition|exhibit|concert|album|show|performance|climb(?:er|ing)?)\b")
-_CHILD_JA = re.compile(r"子ども|子供|こども|キッズ|娘|息子|小学生|中学生|高校生|幼児|園児|幼稚園|保育園|赤ちゃん|乳児|未就学")
+_CHILD_JA = re.compile(r"子ども|子供|子連れ|こども|キッズ|娘|息子|小学生|中学生|高校生|幼児|園児|幼稚園|保育園|赤ちゃん|乳児|未就学")
+_CHILD_COUNT_JA = re.compile(r"(?:子ども|子供|こども)(?:たち)?(?:は|が|も)?\s*([0-9]+|[一二三四五六七八九十]+)\s*(?:人|名)")
 _CHILD_NEG_JA = re.compile(r"抜き|なし|無し|いない|いません|連れて(?:行|い)か|置いて|預け|留守番|大人だけ|大人のみ|は来な|不在|以外")
 _COMPANIONS_EN = re.compile(
     r"\b(?:my|our) (?:mother|father|mom|dad|wife|husband|partner|kids?|children|son|daughter|friends?|family|parents?)\b"
@@ -1215,6 +1216,11 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if not evidence_ok(arg.evidence, user_text):
             out.dropped.append(f"{key}:{arg.evidence}")
             continue
+        # 計画67：子どもの人数から大人の人数をモデルが補わないよう、明示の人数だけ受ける。
+        if key == "party_size" and re.search(r"子ども|子供|子連れ|\b(?:kids?|children|son|daughter)\b", user_text, re.I):
+            if not re.search(r"大人\s*\d+人|(?<!子ども)(?<!子供)\b\d+ (?:adults?|people)\b|家族\d+人|family of", user_text, re.I):
+                out.dropped.append(f"party_size:children_only:{arg.evidence}")
+                continue
         cond = getattr(out.state.conditions, key)
         if key in SAFETY_BOOLS and cond.value is True and arg.value is False and cond.status == "confirmed" \
                 and mentions.get(key, (None,))[0] is not False:
@@ -1239,8 +1245,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         logger.debug("plan_day: 発話の語から %s=%s（%s）", key, value, ev)
         act(key, value)
 
-    if intake_active(state) and args.party_size is None:
-        count = re.search(r"(?:大人)?(\d+)人|\b(\d+) (?:adults?|people)\b", unicodedata.normalize("NFKC", user_text), re.I)
+    if intake_active(state):
+        count = re.search(r"(?:大人)?(\d+)人|\b(\d+) (?:adults?|people)\b",
+                          _CHILD_COUNT_JA.sub("", unicodedata.normalize("NFKC", user_text)), re.I)
         if count:
             size = int(count.group(1) or count.group(2))
             if 1 <= size <= 50:
@@ -1249,7 +1256,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                     act("youngest", "none")
 
     if intake_active(state):
-        party_text = unicodedata.normalize("NFKC", user_text).casefold()
+        party_text = _CHILD_COUNT_JA.sub("", unicodedata.normalize("NFKC", user_text)).casefold()
         size = None
         if re.search(r"妻と二人|夫と二人|夫婦|ふたり|二人|\b(?:my wife and i|my husband and i|me and my (?:wife|husband)|a couple)\b", party_text):
             size = 2
@@ -1319,11 +1326,22 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if out.state.conditions.youngest.value == "none" and (args.youngest is None or args.youngest.value == "none"):
             act("youngest", child_guess)
             out.state.conditions.youngest.status = "inferred"
-        if out.state.conditions.party_size.value < 2:
-            act("party_size", 2)
-            out.state.conditions.party_size.status = "inferred"
-        elif out.state.conditions.party_size.status == "default":
-            out.state.conditions.party_size.status = "inferred"
+        if "party_children" not in out.state.asked:
+            out.state.asked.append("party_children")
+        count = (_CHILD_COUNT_JA.search(unicodedata.normalize("NFKC", user_text))
+                 or re.search(r"\b(one|two|three|four|\d+) (?:kids?|children)\b", user_text, re.I))
+        if count:
+            word = count[1].lower()
+            if word in ("一", "二", "三", "四", "五", "六", "七", "八", "九", "十"):
+                n = "一二三四五六七八九十".index(word) + 1
+            elif word.isdigit():
+                n = int(word)
+            elif word in ("one", "two", "three", "four"):
+                n = ("one", "two", "three", "four").index(word) + 1
+            else:
+                n = 51  # 読めない人数は補わない
+            if n <= 50:
+                out.state.child_count = n
 
     if args.weather_mode is not None and args.weather_mode.value == "fair":
         # 「晴れの日版」の指定は E1' で 1/7 しか正しくなかった。雨だけを受ける
@@ -2058,6 +2076,10 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
                 # 問いだけを渡し、受け答えはここで前の状態と比べて作る（「13時から、いいですね。」）
                 question_text = bare
         utterance(payload, prev, now, weather, data, lang, hints=extra_notes, question_text=question_text, user_text=turn.user_text)
+    elif gathering and payload.status == "need_experience" and payload.question:
+        from app.usecases.planning.intake import utterance
+        body = payload.question.text.removeprefix(payload.question.lead).lstrip()
+        utterance(payload, prev, now, weather, data, lang, question_text=body, user_text=turn.user_text)
     elif payload.status != "need_question":
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
 
@@ -2790,7 +2812,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
             interested = next((s for s in reasoned if s.activity_id in data.activities and s.reason.fits
                                and data.activities[s.activity_id].primary_tag == s.reason.fits[0].key),
                               reasoned[0] if reasoned else None)
-            unavailable = any(n.endswith(tr("note.focus_unavailable", lang, title="")[-8:]) for n in p.notes)
+            unavailable = any(n.endswith(tr("note.focus_unavailable", lang, title="", reason=tr("experience.reason.conditions", lang))[-8:]) for n in p.notes)
             slot = None if unavailable else focused or interested
             time = p.plan_state.conditions.start_time
             start = ""
@@ -2829,8 +2851,9 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
         act = data.activities.get(e.activity_id)
         title = act.name(lang) if act else e.activity_id
         # 具体的な理由を言ったら、同じ体験の一般的な注記（固定を外した・この日は組めない）は重ねない（計画58 実機）
-        generic = {tr("note.pin_dropped", lang, title=title), tr("note.focus_unavailable", lang, title=title)}
-        notes = [note for note in notes if note not in generic]
+        for key in ("note.pin_dropped", "note.focus_unavailable"):
+            prefix, suffix = tr(key, lang, title=title, reason="__reason__").split("__reason__")
+            notes = [note for note in notes if not (note.startswith(prefix) and note.endswith(suffix))]
     out += _excluded_sentences(excluded, lang)
     out += [_sentence(x, lang) for x in notes]
     if not n:

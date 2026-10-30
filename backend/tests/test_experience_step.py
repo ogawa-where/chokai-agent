@@ -553,7 +553,7 @@ async def test_unshown_name_focus_and_rain_explanation():
     assert blocked.status == 'need_experience' and '雨の予報' in blocked.question.text
     after = plan(blocked.plan_state, NOW, rain(DAY), data=D)
     assert '竜ヶ原湿原' in plan_answer_text(after, data=D)
-    assert 'この日は組めない' in plan_answer_text(after, data=D)
+    assert '雨の予報のため' in plan_answer_text(after, data=D)
 
 
 @pytest.mark.asyncio
@@ -658,7 +658,7 @@ def test_remembered_exclusion_only_when_changed_or_named_again(lang):
     assert aid in [e.activity_id for e in named_excluded(first, '', D)]
     text = plan_answer_text(first, data=D, lang=lang)
     from app.usecases.i18n import t
-    assert t('note.pin_dropped', lang, title=D.activities[aid].name(lang)) not in text
+    assert t('note.pin_dropped', lang, title=D.activities[aid].name(lang), reason=t('experience.reason.conditions', lang)) not in text
     again = plan(first.plan_state, NOW, rain(DAY), data=D, lang=lang)
     assert aid not in [e.activity_id for e in named_excluded(again, '', D)]
     assert aid in [e.activity_id for e in named_excluded(again, mention, D)]

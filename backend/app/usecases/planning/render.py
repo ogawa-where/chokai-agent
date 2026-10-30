@@ -820,7 +820,11 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
         out.append(t("note.winter_road", lang))
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
-        out.append(t("note.pin_dropped", lang, title=a.name(lang) if a else aid))
+        from app.usecases.planning.experience import unavailable_reason
+        from app.usecases.planning.assemble import Evaluator, _mode_for
+        ev = Evaluator(ctx).all(_mode_for(ctx, ctx.data.site_of(a).area))[aid] if a else None
+        reason = unavailable_reason(ctx, a, ev, lang) if ev else t("experience.reason.conditions", lang)
+        out.append(t("note.pin_dropped", lang, title=a.name(lang) if a else aid, reason=reason))
     if res.plan is None:
         if res.search_areas and set(res.search_areas) != set(ctx.data.areas):
             names = t("sep.list", lang).join(area_name(ctx.data, a, lang) for a in res.search_areas)
@@ -959,13 +963,13 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
     """Ask one useful, previously unasked condition; persist its key in this conversation."""
     c = state.conditions
     mountain = state.interests.get("mountain")
-    # The children option confirms only the party size: leave age unanswered,
-    # then use the existing age question without assigning a guessed age.
+    # 計画67：子どもの同行は人数・年齢を確定しない。
     party_options = []
     for size, label_key, adults_only in (
-        (1, "solo", True), (2, "two", True), (3, "group", True), (3, "children", False),
+        (1, "solo", True), (2, "two", True), (3, "group", True), (None, "children", False),
     ):
-        items = [{"key": "party_size", "value": size}]
+        items = ([{"key": "party_size", "value": size}] if size is not None
+                 else [{"key": "party_children", "value": True}])
         if adults_only:
             items.append({"key": "youngest", "value": "none"})
         party_options.append((PlanAction(kind="set_conditions", items=items),
@@ -987,9 +991,12 @@ def question(state: PlanState, res: AssembleResult | None, ctx: PlanContext, lan
     candidates = [
         ("party", c.party_size.status == "default" and c.youngest.status == "default", party_options),
         ("youngest", c.youngest.status == "inferred" or (
-            c.youngest.status == "default" and c.party_size.status == "confirmed" and "party" in state.asked
+            c.youngest.status == "default" and (c.party_size.status == "confirmed" or "party_children" in state.asked) and "party" in state.asked
             and (not state.intake or "party_children" in state.asked)),
          [(v, t(f"youngest.{v}", lang)) for v in ("preschool", "elementary_low", "elementary_high", "junior_high_plus")]),
+        ("party_size", "party_children" in state.asked and c.youngest.status == "confirmed"
+         and c.party_size.status == "default",
+         [(n, t("val.people", lang, n=n)) for n in (1, 2, 3, 4, 5)]),
         ("has_car", c.has_car.status == "default",
          [(True, t("question.car_yes", lang)), (False, t("question.car_no", lang))]),
         ("effort", c.effort.status == "default" and (state.intake or (mountain is not None and mountain.mean > 0 and not mountain.avoid)),

@@ -289,7 +289,7 @@ def test_explicit_counts_have_no_party_premise(lang, index, monkeypatch):
     assert len(p.question.options) == 6
     assert all(o.answer for o in p.question.options)
     result = call(p.plan_state, p.question.options[index].action, lang)
-    assert result.plan_state.conditions.party_size.value == (1, 2, 3, 3)[index]
+    assert result.plan_state.conditions.party_size.value == (1, 2, 3, 2)[index]
     assert 'premise:party_count' not in result.plan_state.asked
 
 

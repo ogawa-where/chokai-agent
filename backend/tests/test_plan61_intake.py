@@ -204,7 +204,8 @@ def test_first_topic_ack(text):
         result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_state=PlanState(intake=True), user_text=text,
             now=NOW, weather=fair(DAY)), Settings(question_writer=False))
         answer = result.question.text if result.question else ''.join(result.notes)
-        assert text.split('を')[0].split('だけ')[0].split('と')[0] in answer
+        topic = 'お子さん' if text == '子どもと行きたい' else text.split('を')[0].split('だけ')[0].split('と')[0]
+        assert topic in answer
         assert '景色を大事に' not in answer
     asyncio.run(run())
 

@@ -154,6 +154,8 @@ class PlanState(BaseModel):
     day: DayShape = Field(default_factory=DayShape)
     intake: bool = False
     version: int = 1
+    # 計画67：明示された子どもの人数。大人の人数には転用しない。
+    child_count: int | None = Field(default=None, ge=0, le=50)
     conditions: Conditions = Field(default_factory=Conditions)
     interests: dict[InterestTag, Interest] = Field(default_factory=dict)
     values: dict[ValueId, Interest] = Field(default_factory=dict)
@@ -214,7 +216,7 @@ class PlanAction(BaseModel):
     def require_condition_items(self):
         if self.kind == "set_conditions" and self.items is None:
             raise ValueError("set_conditions requires items")
-        if self.kind == "skip_question" and self.key not in {"edit", "origin", "start_time", "party", "youngest", "has_car", "effort", "interest", "values", "rain", "peak", "booking", "bear", "walk", "repeat"}:
+        if self.kind == "skip_question" and self.key not in {"edit", "origin", "start_time", "party", "party_size", "youngest", "has_car", "effort", "interest", "values", "rain", "peak", "booking", "bear", "walk", "repeat"}:
             raise ValueError("invalid skip_question key")
         return self
 

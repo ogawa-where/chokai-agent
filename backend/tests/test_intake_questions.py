@@ -64,6 +64,8 @@ def test_children_then_youngest_weakest_member():
     p = call(p.plan_state, p.question.options[3].action)
     assert p.question.key == 'youngest'
     p = call(p.plan_state, p.question.options[0].action)
+    assert p.question.key == 'party_size'
+    p = call(p.plan_state, p.question.options[1].action)
     assert p.question.key == 'has_car'
     p = call(p.plan_state, p.question.options[0].action)
     assert p.question.key == 'interest'  # inferred easy is never asked
@@ -98,7 +100,7 @@ def test_answers_and_forecast_ack(lang):
     assert not any(x in text for x in ('にしました', '変わりませんでした'))
     assert pending_question_text(p, lang) == text
     p = call(p.plan_state, PlanAction(kind='skip_question', key='start_time'), lang)
-    for key, index in [('party', 3), ('youngest', 1), ('has_car', 0), ('effort', -1), ('interest', -1)]:
+    for key, index in [('party', 3), ('youngest', 1), ('party_size', 1), ('has_car', 0), ('effort', -1), ('interest', -1)]:
         assert p.question.key == key
         assert all(o.answer for o in p.question.options)
         if lang == 'en':
