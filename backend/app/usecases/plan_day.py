@@ -1542,7 +1542,7 @@ def recognized_plan_request(turn: PlanTurn) -> bool:
             or wants_another_plan(turn.user_text, date_changed=True)):
         if not ops_from_text(turn.user_text, turn):
             return False
-    return (edit_turn_requested(turn) or day_shape_request(turn.user_text)
+    return (edit_turn_requested(turn) or day_shape_request(turn.user_text) or bool(_named_effort(turn.user_text))
             or normal_plan_readers(turn) or bool(ops_from_text(turn.user_text, turn)))
 
 
