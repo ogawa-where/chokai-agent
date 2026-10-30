@@ -84,6 +84,8 @@ class Interest(BaseModel):
     status: CondStatus = "unknown"
     avoid: bool = False
     evidence: str | None = Field(default=None, max_length=40)
+    # 登録（オンボーディング）で利用者が選んだ関心。会話で言っていなくても「お好きと伺った」と言ってよい（計画71 第5周）
+    registered: bool = Field(default=False, exclude_if=lambda value: not value)
 
 
 class Dismissed(BaseModel):

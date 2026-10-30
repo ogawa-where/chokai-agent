@@ -376,6 +376,11 @@ PLAN_TOOL_NAMES = frozenset({'plan_day', 'edit_plan'})
 _EDIT_CUES = re.compile(r'増や|減ら|少なく|多く|もっと|いっぱい|たくさん|遅く|早く|出発|帰り|帰着|お昼|昼食|ランチ|外し|入れ|替え|変え|移し|延ば|縮め|\b(?:more|fewer|less|later|earlier|leave|start|back|lunch|add|remove|drop|swap|replace|move|extend)\b', re.I)
 
 
+_CLAIMS_CHANGE = re.compile(
+    r'(?:並べ直|入れ替え|入れ直|組み直|移(?:し|動)|替え|換え|変え|外し|入れ|足し|追加|更新|直し)(?:ます|ました|ますね|ておきます|ておきました)'
+    r"|\b(?:I(?:'ll| will|'ve| have)?|Let me)\s+(?:re-?order|re-?arrange|move|swap|replace|remove|add|update|change|put)\b", re.I)
+
+
 def edit_requested(turn):
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
@@ -384,6 +389,11 @@ def edit_requested(turn):
     # 計画62：体力の値の言い直し（「しっかりじゃなくて普通で」）は条件の変更。plan_day が読む（edit_plan の fewer にしない）
     if plan_day_module._named_effort(turn.user_text):
         return False
+    from app.usecases.planning.edit_ops import boundary_request, absent_kind_removal
+    data = get_planning_data()
+    if not turn.ask_only and ((boundary_request(turn.user_text, data) and any(o.op == 'move' for o in ops_from_text(turn.user_text, turn)))
+                              or absent_kind_removal(turn.user_text, turn.latest or turn.plan_payload, data)):
+        return True
     if not turn.ask_only and any(
             o.kind in ('longer', 'earlier', 'local', 'scenic', 'short_walk', 'water_break') or o.op == 'move'
             for o in ops_from_text(turn.user_text, turn)):
@@ -1892,6 +1902,11 @@ async def stream_chat_turn(
         payload = turn.latest
         if payload is None:
             # plan_day が失敗した（プランが無い）。LLM の短いお詫びをそのまま流す
+            # 計画71 第5周：行程が表示されていて、直しの記録が無いのに「並べ直します」「入れました」のように変えたと
+            # 言う文は流さない（何もしていない）
+            if (llm_text and turn.plan_payload is not None and turn.plan_payload.status == 'ok'
+                    and _CLAIMS_CHANGE.search(llm_text)):
+                llm_text = 'The plan remains unchanged.' if lang == EN else 'プランは変えていません。'
             if llm_text:
                 answer.append(llm_text)
                 yield _event("token", TokenEvent(text=llm_text))
