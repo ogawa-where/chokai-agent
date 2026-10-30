@@ -33,13 +33,21 @@ def resolve_place(text, data, lang='ja'):
         return None
     text = re.sub(r"^(?:starting |leaving )?from\s+", "", text, flags=re.I)
     text = re.sub(r"(?:から(?:出発|行く)?|より|発)[。.!！]*$", "", text).strip()
+    text = re.sub(r"(?:の自宅|の家|\s+home)$", "", text, flags=re.I)
     n = normalize(text)
+    representative = {'鳥海山荘': 'ORG-0015', 'chokai sanso': 'ORG-0015', 'にかほ市': 'ORG-0010', 'nikaho': 'ORG-0010'}
+    representative = {normalize(k): v for k, v in representative.items()}
+    if n in representative:
+        o = next((o for o in data.origins if o.id == representative[n]), None)
+        if o:
+            label = f"{text} (near {origin_label(o, lang)})" if lang == 'en' else f"{text}付近（{origin_label(o, lang)}）" if '荘' in text else f"{text}（{origin_label(o, lang)}）"
+            return Origin(kind='station', ref=o.id, label=label, lat=o.lat, lon=o.lon)
     if not n:
         return None
     for o in data.origins:
         names = [o.label, re.split('「',o.label)[0], *re.findall('「([^」]+)」',o.label), EN_ORIGINS.get(o.id,''), o.name_en, *o.aliases]
         if text == o.id or any(n == normalize(s) for s in names if s):
-            return Origin(kind='station',ref=o.id,label=origin_label(o,lang),lat=o.lat,lon=o.lon)
+            return Origin(kind='station',ref=o.id,label=((f'{text} ({origin_label(o,lang)})' if lang == 'en' else f'{text}（{origin_label(o,lang)}）') if n != normalize(origin_label(o,lang)) and n in {normalize('遊佐'), normalize('象潟'), normalize('にかほ市'), normalize('Sakata'), normalize('Yuza'), normalize('Kisakata')} else origin_label(o,lang)),lat=o.lat,lon=o.lon)
     from app.usecases.planning.preferences import area_name
     sites = sorted(data.sites.values(),key=lambda site:site.id)
     matches = [site for site in sites if text==site.id or n in {normalize(site.name), normalize(site.name_en)}]
@@ -51,7 +59,7 @@ def resolve_place(text, data, lang='ja'):
         lat = sum(site.lat for site in matches)/len(matches)
         lon = sum(site.lon for site in matches)/len(matches)
         site = min(matches,key=lambda site:((site.lat-lat)**2+(site.lon-lon)**2,site.id))
-        return Origin(kind='place',ref=site.id,label=site.display_name(lang),lat=site.lat,lon=site.lon)
+        return Origin(kind='place',ref=site.id,label=(f"{text} ({site.display_name(lang)})" if lang == "en" else f"{text}（{site.display_name(lang)}）") if n not in {normalize(site.name), normalize(site.name_en)} else site.display_name(lang),lat=site.lat,lon=site.lon)
     return None
 
 
@@ -72,7 +80,9 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None):
 
 
 def stated_origin(text, data, lang='ja'):
+    text = re.sub(r"(.+?)(?:ってとこ)?泊まってるからそっから", r"\1から", text)
     candidates = [(m[1].strip(), False, bool(m[2])) for m in re.finditer(r'([^、。,.!?]{1,160}?)から(出発|行く)?', text)]
+    candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bstaying at\s+([^,.!?]+)', text, re.I)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bfrom\s+((?:(?!\bfrom\b).){1,160}?)(?=\bfrom\b|[,.!?]|$)', text, re.I)]
     for phrase, english, explicit in sorted(candidates, key=lambda item: not item[2]):
         if re.fullmatch(r'[\d\s:年月日時分半午前後apm.〜～-]+', phrase, re.I):
@@ -113,9 +123,9 @@ def state_origin_label(origin, data, lang='ja'):
         return 'your current location'
     for candidate in data.origins:
         if candidate.id == origin.ref:
-            return candidate.display_name(lang)
+            return origin.label if '(' in origin.label or '（' in origin.label else candidate.display_name(lang)
     if origin.ref in data.sites:
-        return data.sites[origin.ref].display_name(lang)
+        return origin.label if '(' in origin.label or '（' in origin.label else data.sites[origin.ref].display_name(lang)
     return origin.label
 
 

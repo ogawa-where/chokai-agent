@@ -1483,7 +1483,11 @@ async def stream_chat_turn(
     from app.usecases.pending_reply import resume_plan_request
     resume = not shown and resume_plan_request(turn.user_text, turn.prev_assistant, lang)
     from app.usecases.pending_reply import clarification_payload, omakase_reply
-    clarified = clarification_payload(shown, turn.user_text, turn.lang)
+    from app.usecases.pending_reply import proceed_reply
+    # 感想・お礼は聞き取りの答えではない。「それで」「OK」「いつでも」などの進める返事だけは先に読む
+    intake_payload = None if talk and not (proceed_reply(turn.user_text) or omakase_reply(turn.user_text)) \
+        else await plan_day_module.answer_pending_intake(turn, settings)
+    clarified = None if intake_payload else clarification_payload(shown, turn.user_text, turn.lang)
     if clarified is not None:
         turn.payloads.append(clarified)
         # 計画60のカードを維持する。説明だけでは新しいプランを発行しない。
@@ -1494,7 +1498,7 @@ async def stream_chat_turn(
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     delegated = bool(shown and shown.status.startswith('need_') and omakase_reply(turn.user_text))
-    if talk and not choice and not consent and not resume and not delegated:
+    if talk and not intake_payload and not choice and not consent and not resume and not delegated:
         if re.fullmatch(r'[A-Za-z]+(?:\s+[A-Za-z]+){0,2}', turn.user_text.strip()):
             lang = answer_language(turn.prev_assistant) if turn.prev_assistant else turn.lang
             talk = small_talk_kind(turn.user_text, lang) or talk
@@ -1529,8 +1533,9 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=text))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
-    intake_payload = await plan_day_module.answer_pending_intake(turn, settings)
     pending_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
+    if intake_payload is None and talk:
+        intake_payload = await plan_day_module.answer_pending_intake(turn, settings)
     payload = intake_payload or (await plan_day_module.answer_pending_values(turn, settings) if pending_values else None)
     if payload is None and pending_values and plan_day_module.pending_values_answer_guard(turn):
         from app.usecases.value_answer import classify_values_answer

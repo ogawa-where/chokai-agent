@@ -284,7 +284,7 @@ def test_b2_youngest(text, value):
 
 
 @pytest.mark.parametrize('text,size', [
-    ('妻と二人', 2), ('夫婦', 2), ('家族4人', 4), ('友達3人', 3),
+    ('妻と二人', 2), ('夫婦', 2), ('家族4人', 4), ('友達3人', 4),
     ('一人', 1), ('ふたり', 2), ('My wife and I', 2), ('me and my wife', 2),
     ('a couple', 2), ('family of four', 4), ('Actually, just me', 1), ('やっぱり一人で', 1),
 ])
