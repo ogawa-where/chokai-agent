@@ -22,6 +22,7 @@ const leaflet = vi.hoisted(() => {
   const drawn = { lines: [] as Line[], markers: [] as { title: string }[] };
   const mapHandlers = new Map<string, (e: unknown) => void>();
   const map = {
+    latLngToContainerPoint: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
     attributionControl: { setPrefix: vi.fn(), addAttribution: vi.fn() },
     setView: vi.fn(),
     fitBounds: vi.fn(),
@@ -36,6 +37,8 @@ const leaflet = vi.hoisted(() => {
     }),
     off: vi.fn(),
   };
+  let layerCount = 0;
+  const pinLayer = { addTo: () => pinLayer, clearLayers: vi.fn(), remove: vi.fn() };
   const layer = {
     addTo: () => layer,
     clearLayers: vi.fn(() => {
@@ -47,11 +50,12 @@ const leaflet = vi.hoisted(() => {
     // 本物の Leaflet と同じく、地図を作った節に自分のクラスを足す（React に消されないことを確かめる）
     DomEvent: { stopPropagation: vi.fn() },
     map: vi.fn((el: HTMLElement) => {
+      layerCount = 0;
       el.classList.add("leaflet-container", "leaflet-touch");
       return map;
     }),
     tileLayer: vi.fn(() => ({ addTo: () => undefined })),
-    layerGroup: vi.fn(() => layer),
+    layerGroup: vi.fn(() => layerCount++ === 0 ? layer : pinLayer),
     divIcon: vi.fn((o: { html: string }) => o),
     latLng: vi.fn((lat: number, lon: number) => ({ lat, lng: lon })),
     latLngBounds: vi.fn((x: unknown) => x),
@@ -84,6 +88,7 @@ const leaflet = vi.hoisted(() => {
           return m;
         },
         setIcon: vi.fn(),
+        setOpacity: vi.fn(),
         setZIndexOffset: vi.fn(),
         getLatLng: () => ({ lat: 0, lng: 0 }),
       };
@@ -498,7 +503,7 @@ it("shows lunch visit numbers, including shared pins in visit order", async () =
     { no: 1, lat: 39, lon: 140, title: "Morning", label: "Morning" },
   ]} activeNo={2} />);
   await waitFor(() => expect(leaflet.drawn.markers.some(m => m.title === "2 Lunch（Lunch）")).toBe(true));
-  expect(leaflet.drawn.markers.some(m => m.title === "1・3 Morning / Evening（Morning）")).toBe(true);
+  expect(leaflet.drawn.markers.some(m => m.title === "1 Morning、3 Evening（Morning）")).toBe(true);
   expect(leaflet.api.divIcon.mock.calls.some(([o]) => o.html.includes(">2</span>"))).toBe(true);
   expect(leaflet.api.divIcon.mock.calls.some(([o]) => o.html.includes(">昼</span>"))).toBe(false);
 });

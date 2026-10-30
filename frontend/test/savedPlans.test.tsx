@@ -38,6 +38,8 @@ import {
 
 const leaflet = vi.hoisted(() => {
   const map = {
+    off: vi.fn(),
+    latLngToContainerPoint: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
     attributionControl: { setPrefix: () => {}, addAttribution: () => {} },
     setView: () => {},
     getZoom: () => 12,
@@ -48,6 +50,8 @@ const leaflet = vi.hoisted(() => {
     remove: () => {},
     on: () => {},
   };
+  let layerCount = 0;
+  const pinLayer = { addTo: () => pinLayer, clearLayers: vi.fn(), remove: vi.fn() };
   const layer = { addTo: () => layer, clearLayers: () => {} };
   const marker = () => {
     const m = {
@@ -55,15 +59,16 @@ const leaflet = vi.hoisted(() => {
       on: () => m,
       addTo: () => m,
       setIcon: () => {},
-      setZIndexOffset: () => {},
+      setOpacity: vi.fn(),
+        setZIndexOffset: () => {},
       getLatLng: () => ({ lat: 0, lng: 0 }),
     };
     return m;
   };
   return {
-    map: () => map,
+    map: () => { layerCount = 0; return map; },
     tileLayer: () => ({ addTo: () => undefined }),
-    layerGroup: () => layer,
+    layerGroup: () => layerCount++ === 0 ? layer : pinLayer,
     divIcon: (o: unknown) => o,
     latLng: (lat: number, lon: number) => ({ lat, lng: lon }),
     latLngBounds: (x: unknown) => x,

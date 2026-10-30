@@ -43,14 +43,16 @@ const leaflet = vi.hoisted(() => {
     remove: () => {},
     getZoom: () => 12,
     getBoundsZoom: () => 12,
-    // 1度 = 1000px（区間ラベルの出し入れを確かめる）
-    latLngToContainerPoint: (ll: { lat: number; lng: number }) => ({ x: ll.lng * 1000, y: -ll.lat * 1000 }),
+    // 1度 = 10000px。離れた地点は別の札にする。
+    latLngToContainerPoint: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
     on: (ev: string, fn: (e: unknown) => void) => {
       mapHandlers.set(ev, fn);
       return map;
     },
     off: () => {},
   };
+  let layerCount = 0;
+  const pinLayer = { addTo: () => pinLayer, clearLayers: vi.fn(), remove: vi.fn() };
   const layer = {
     addTo: () => layer,
     clearLayers: () => {
@@ -59,9 +61,9 @@ const leaflet = vi.hoisted(() => {
     },
   };
   const api = {
-    map: () => map,
+    map: () => { layerCount = 0; return map; },
     tileLayer: () => ({ addTo: () => undefined }),
-    layerGroup: () => layer,
+    layerGroup: () => layerCount++ === 0 ? layer : pinLayer,
     divIcon: (o: { html: string }) => o,
     latLng: (lat: number, lon: number) => ({ lat, lng: lon }),
     latLngBounds: (x: unknown) => {
@@ -106,6 +108,7 @@ const leaflet = vi.hoisted(() => {
           return m;
         },
         setIcon: () => {},
+        setOpacity: vi.fn(),
         setZIndexOffset: () => {},
         getLatLng: () => ({ lat: 0, lng: 0 }),
       };
