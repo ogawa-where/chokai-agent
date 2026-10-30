@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Literal, TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic.json_schema import SkipJsonSchema
 from app.schemas.plan import PlanPayload, PlanState, PlanAction, Question, QuestionOption
 from app.usecases.planning.edit_parse import EditSpec, EditContext, _mentions, _tags, parse_edit, resolve_reference, is_plan_question, is_plan_reflection
 from app.usecases.planning.edits import activities, _prepare, _satisfied, run_edit, describe_change, push_edit, EditOutcome, clock, title, _Named
@@ -27,6 +28,7 @@ class PlanEditOp(BaseModel):
     when: Literal['morning', 'afternoon', 'evening'] | None = None
     time: str | None = None
     count: int | None = Field(None, ge=1, le=3)
+    proposal: SkipJsonSchema[EditSpec | None] = None
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -143,7 +145,7 @@ def _failure_text(failures, shown, data, now, weather, lang):
 
 
 def _from_spec(spec):
-    return PlanEditOp(op={'add_one': 'more', 'extend': 'extend_evening', 'shorten': 'set_end', 'keep': 'keep_only', 'lunch': 'set_lunch'}.get(spec.op, spec.op), target=','.join(spec.keep) if spec.op in ('keep', 'extend') and spec.keep else spec.target, with_=spec.with_id, kind=','.join(spec.tags) or None, when=spec.when if spec.when != 'any' else None, time=clock(spec.until) if spec.until is not None else None)
+    return PlanEditOp(proposal=spec if (spec.op == 'extend' and spec.until is not None or spec.op == 'shorten' and spec.target or bool(spec.counts)) else None, op={'add_one': 'more', 'extend': 'extend_evening', 'shorten': 'set_end', 'keep': 'keep_only', 'lunch': 'set_lunch'}.get(spec.op, spec.op), target=','.join(spec.keep) if spec.op in ('keep', 'extend') and spec.keep else spec.target, with_=spec.with_id, kind=','.join(spec.tags) or None, when=spec.when if spec.when != 'any' else None, time=clock(spec.until) if spec.until is not None else None)
 
 
 _NO_LUNCH = re.compile(
@@ -407,6 +409,8 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     # 計画59：提示済みの追加案への同意は、単なる延長の許可に読み替えない。
     if any(o.op == 'extend_evening' and o.target for o in ops) and read_ops and all(o.op == 'extend_evening' and not o.target for o in read_ops):
         read_ops = []
+    if any(o.proposal is not None for o in ops):
+        read_ops = []  # 確認済みの案の対象・時間帯・件数を、ボタンの短い文で読み直さない。
     ops = read_ops or ops
     ops = [PlanEditOp(op='set_lunch', target='packed' if o.op == 'remove' else o.with_) if o.target == 'L' and o.op in ('remove', 'replace') else o for o in ops]
     st = turn.current_state().model_copy(deep=True)
@@ -414,7 +418,16 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     found = explicit_origin(text, data, turn.lang)
     if found:
         st.origin = found
+    if shown.mode == 'rain' and st.weather_mode == 'auto':
+        st.weather_mode = 'rain'
     old = activities(shown)
+    if len(ops) == 1 and ops[0].proposal is not None:
+        spec = ops[0].proposal
+        trial = _prepare(spec, st, shown, data)
+        trial.day.edit_area = shown.area.id if shown.area else None
+        candidate = plan(trial, now, weather, data=data, lang=turn.lang)
+        if _satisfied(spec, shown, candidate, data):
+            return _record(turn, shown, candidate, describe_change(shown, candidate, data, turn.lang, spec.op), True, ops, read_ops, ops)
     if any(o.kind == 'relaxed' for o in ops) or re.search(r'ゆったり|詰まっている', text):
         st.day.pace = 'slow'
     st.day.edit_area = shown.area.id if shown.area else None
@@ -467,7 +480,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
             candidates = sorted(data.activities.values(), key=lambda a: travel_minutes(data, anchor, a.first_site)[0] if anchor else 0)
             matching = []
             for activity in candidates:
-                if activity.id in old:
+                if activity.id in old or activity.id in {d.id for d in st.dismissed}:
                     continue
                 if op.kind == 'sea':
                     if not near_sea(activity, data):
@@ -669,6 +682,10 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         if spec:
             prepared = _prepare(spec, st, shown, data)
             st = prepared
+            if op.op == 'fewer':
+                for dismissed in st.dismissed:
+                    if dismissed.id in old and dismissed.id not in spec.keep:
+                        dismissed.automatic = True
             if spec.op == 'add_one' and (op.count or 1) > 1:
                 for _ in range((op.count or 1) - 1):
                     st = _prepare(spec, st, shown, data)
@@ -863,7 +880,7 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
             from app.usecases.planning.gates import evening_ok, evaluate
             remaining = [a for a in data.activities.values() if a.id not in activities(result) and (not result.area or data.site_of(a).area == result.area.id)]
             night = [a for a in remaining if not evaluate(a, context, rain_mode=result.mode == 'rain').block and evening_ok(a, context, context.base_end, context.base_end + (a.dmin or 60))]
-            dismissed_night = [data.activities[d.id] for d in result.plan_state.dismissed if d.id in data.activities and evening_ok(data.activities[d.id], context, context.base_end, context.base_end + (data.activities[d.id].dmin or 60))]
+            dismissed_night = [data.activities[d.id] for d in result.plan_state.dismissed if d.automatic and d.id in data.activities and evening_ok(data.activities[d.id], context, context.base_end, context.base_end + (data.activities[d.id].dmin or 60))]
             if consent and dismissed_night:
                 for activity in dismissed_night[:2]:
                     restore = EditSpec(op='add', target=activity.id)
@@ -1213,7 +1230,7 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
     if state.day.evening_until:
         from app.usecases.planning.engine import plan
         for removed in state.dismissed[:2]:
-            if removed.id not in data.activities or removed.id in activities(payload):
+            if not removed.automatic or removed.id not in data.activities or removed.id in activities(payload):
                 continue
             spec = EditSpec(op='add', target=removed.id)
             trial = _prepare(spec, state, payload, data)
@@ -1223,7 +1240,7 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
             if _satisfied(spec, payload, candidate, data):
                 restored.add(removed.id)
     for a in data.activities.values():
-        if a.id in activities(payload) or payload.area and data.site_of(a).area != payload.area.id and a.id not in restored:
+        if a.id in {d.id for d in state.dismissed if not d.automatic} or a.id in activities(payload) or payload.area and data.site_of(a).area != payload.area.id and a.id not in restored:
             continue
         from dataclasses import replace
         if a.id not in restored and evaluate(a, replace(ctx, dismissed=frozenset()), rain_mode=payload.mode == 'rain').block:
