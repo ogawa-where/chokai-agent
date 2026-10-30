@@ -139,18 +139,21 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
                 f"{reason}. Would you still like to include it?" if en else f"{reason}。それでも入れますか？",
                 opts("bear", [("Include it" if en else "入れる", "keep"), ("Choose another experience" if en else "ほかの体験にする", "drop")]), [name, "bear" if en else "クマ"])
     day = md_label(ctx.day, lang)
-    if state.weather_mode == "auto" and base[1].plan and base[1].plan.mode == "rain":
+    concern = "rain_concern" in state.asked
+    if state.weather_mode == "auto" and base[1].plan and (base[1].plan.mode == "rain" or concern):
         rain, fair = probe(changed("weather_mode", "rain")), probe(changed("weather_mode", "fair"))
-        if rain and fair and preference_material(rain, fair):
+        if rain and fair and (preference_material(rain, fair) or concern):
             summary = render.weather_summary(base[1], base[0], lang)
             pop = (f" ({summary.pop}% chance)" if en else f"（降水確率{summary.pop}%）") if summary.pop is not None else ""
             reason = f"Rain is forecast for {day}{pop}" if en else f"{day}は雨の予報{pop}です"
+            if base[1].plan.mode != "rain":
+                reason = t("intake.rain_concern", lang)
             text = f"{reason}. Shall I keep it mostly indoors, or would you still like to walk outside?" if en else f"{reason}。屋内中心で組みますか、それとも雨でも外を歩きますか？"
-            if "rain_outdoor" in state.learned:
-                previous = ("you wanted to walk outside even in rain" if state.learned["rain_outdoor"] else "you preferred indoor experiences in rain") if en else ("雨でも外を歩きたいとのことでした" if state.learned["rain_outdoor"] else "屋内中心を希望されていました")
+            if "rain_outdoor" in state.learned and base[1].plan.mode == "rain":
+                previous = ("you wanted to walk outside even in rain" if state.learned["rain_outdoor"] else "you preferred indoor experiences in rain") if en else ("雨でも外を歩きたいとのことでした" if state.learned["rain_outdoor"] else "屋内中心で回るとのことでした")
                 text = f"Last time {previous}; {reason[0].lower()+reason[1:]}. Would you like the same approach this time?" if en else f"前回は、{previous}。{day}は雨の予報ですが、今回も同じ方針で組みますか？"
             add("rain", "rain", .8, reason, "whether to keep it indoors" if en else "屋内中心にするか", text,
-                opts("weather_mode", [("Mostly indoors" if en else "屋内中心で", "rain"), ("Walk outside even in rain" if en else "雨でも外を歩きたい", "fair")]), [day, ("rain" if "rain_outdoor" in state.learned else "Rain") if en else "雨"])
+                opts("weather_mode", [("Mostly indoors" if en else "屋内中心で", "rain"), ("Walk outside even in rain" if en else "雨でも外を歩きたい", "fair")]), [day, ("rain" if "rain_outdoor" in state.learned else "Rain") if en else "雨"] if base[1].plan.mode == "rain" else [])
     ev = Evaluator(ctx)
     usable = [a for a in ctx.data.activities.values() if _usable(ev.all(_mode_for(ctx, ctx.data.site_of(a).area))[a.id], ctx)
               and ev.all(_mode_for(ctx, ctx.data.site_of(a).area))[a.id].placements]
@@ -211,7 +214,7 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
         text = f"{reason}. Shall I focus on different places this time?" if en else f"{reason}。今回は別の場所を中心にしますか？"
         if "avoid_previous" in state.learned:
             pref = state.learned["avoid_previous"]
-            text = (f"{reason}; you {'preferred different places' if pref else 'were happy to revisit'}. Shall I use the same preference?" if en else f"{reason}。前回は{'別の場所を希望されました' if pref else '同じ場所でもよいとのことでした'}が、今回も同じ方針で組みますか？")
+            text = (f"{reason}; you {'preferred different places' if pref else 'were happy to revisit'}. Shall I use the same preference?" if en else f"{reason}。前回は{'別の場所を選びました' if pref else '同じ場所でもよいとのことでした'}が、今回も同じ方針で組みますか？")
         add("repeat", "repeat", .6, reason, "whether to choose different places" if en else "別の場所を中心にするか", text,
             opts("avoid_previous", [("Different places" if en else "別の場所で", True), ("Revisiting is fine" if en else "同じ場所でもよい", False)]), [name])
     return sorted(candidates, key=lambda c: (-c.value, c.id))

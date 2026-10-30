@@ -93,6 +93,8 @@ def plan_intent(text, today=date(2000, 1, 1)):
         return False
     if _NOT_GOING.search(t) and not (_STRONG_PLAN.search(t) or _PLAN_REQUEST.search(t)):
         return False  # 「寒くて出かける気にならなかった」は相談ではない（L3-EN-NAT-004）
+    if re.search(r'いい(?:感じの)?(?:とこ|ところ).*ない|おすすめ(?:ある|は|ですか)|どこがいい|何がおすすめ|\b(?:any good spots|what do you recommend)\b', t) and not p_fact(text):
+        return True
     if _PLAN_REQUEST.search(t) or _VAGUE_PLAN.search(t) or _PLAN_ONLY.fullmatch(t) or _DESTINATION_ONLY.fullmatch(t):
         return True
     if _PLAN_WORDS.search(t) or bare_recommendation(t) or wants_plan_first(text):
@@ -202,7 +204,8 @@ def condition_change(text, today=date(2000, 1, 1)):
     from app.usecases import plan_day as p
     t = _text(text)
     return bool(plan_intent(text, today) or p.stop_questions_requested(text) or p.car_mention(text)
-                or _CONDITION.search(t))
+                or _CONDITION.search(t) or _ORIGIN_WORDS.search(t)
+                or re.search(r'雨が心配|体力|\bworried about (?:rain|walking)\b', t))
 
 
 def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
@@ -212,7 +215,7 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
         return False
     if shown and shown.status.startswith('need_') and data:
         from app.usecases.planning.edit_parse import is_edit_request, mentioned_activities
-        if is_edit_request(text) and mentioned_activities(text, data):
+        if mentioned_activities(text, data) and (is_edit_request(text) or not question(text)):
             return True
     if pending_answer(shown, text, lang, today, data):
         return True
@@ -243,3 +246,84 @@ def more_experiences(text):
     head = _MORE_JA.search(word)
     return bool((head and _MORE_JA_REST.fullmatch(word[head.end():]))
                 or (not re.search(r"\b(?:not|don't|no)\b", word) and _MORE_EN.fullmatch(word)))
+
+
+# 計画61：カードの説明・おまかせはモデルへ渡す前に判定する。
+def omakase_reply(text):
+    t = _text(text).strip('。.!！?？ ')
+    return bool(re.fullmatch(r"(?:わからない|分からない|どれでも|なんでも|何でも|任せる|任せます|お任せ|おまかせ|おすすめで|決めて|特にない)(?:で|に|お願い|お願いします|お願いしたい|ください|します|して|です|いいです)*|(?:i don't know|not sure|no idea|anything|whatever|you decide|up to you|surprise me|(?:just )?recommend(?: something)?)(?:[,.]? please)?", t))
+
+
+def pending_clarification(shown, text):
+    shown = with_pending_card(shown)
+    if not shown or not shown.status.startswith('need_') or not shown.question:
+        return None
+    t = _text(text).strip('。.!！?？ ')
+    if re.fullmatch(r"どういう意味(?:ですか)?|何が変わる(?:の|んですか)?|(?:なぜ|なんで)(?:聞くの|必要なの|ですか)?|希望|価値|軸|what do you mean|why(?: do you (?:ask|need (?:this|that)))?|what does that change|preferences?", t) or not t and '?' in _text(text):
+        return 'explain'
+    from app.usecases.plan_day import _SITUATIONAL_WORDS
+    key = shown.question.key
+    if key not in _SITUATIONAL_WORDS and key != 'has_car' and shown.question.kind != 'edit' and re.fullmatch(r'はい|うん|ええ|ok|okay|yes|sure|yeah', t):
+        return 'choose'
+    return None
+
+
+def p_fact(text):
+    from app.usecases.plan_day import FACT_WORDS
+    return bool(FACT_WORDS.search(text) or re.search(r'とは|何メートル|何時|料金', text))
+
+
+def omakase_action(shown):
+    from app.schemas.plan import PlanAction
+    if not shown or not shown.status.startswith('need_'):
+        return None
+    q = shown.question
+    if q:
+        options = q.options
+        chosen = next((o for o in options if o.action.value == 'omakase' or o.action.chip_id == 'omakase'), None)
+        chosen = chosen or next((o for o in options if o.skip), None)
+        if q.key == 'stay':
+            chosen = next((o for o in options if o.action.chip_id == 'stay:full'), None)
+        if q.key == 'origin':
+            chosen = next((o for o in options if o.action.chip_id == 'origin:ORG-0006'), None)
+        if chosen:
+            return chosen.action.model_copy(deep=True)
+    if shown.status == 'need_date' and shown.date_chips:
+        return PlanAction(kind='set_condition', key='visit_date', value=shown.date_chips[0].date.isoformat())
+    if shown.status == 'need_time' and shown.time_chips:
+        return PlanAction(kind='chip', chip_id=shown.time_chips[0].id)
+    return q.options[0].action.model_copy(deep=True) if q and q.options else None
+
+
+def clarification_payload(shown, text, lang, *, kind=None):
+    kind = kind or pending_clarification(shown, text)
+    if not kind:
+        return None
+    from app.usecases.i18n import t
+    payload = with_pending_card(shown).model_copy(deep=True)
+    q = payload.question
+    from app.usecases.i18n import _RULES
+    help_key = q.key if kind == 'explain' and 'intake.help.' + q.key in _RULES else 'default' if kind == 'explain' else 'choose'
+    lead = t('intake.help.' + help_key, lang)
+    if kind == 'choose' and any(o.skip or o.action.value == 'omakase' or o.action.chip_id == 'omakase' for o in q.options):
+        lead += (' ' if lang == 'en' else '') + t('intake.help.omakase', lang)
+    # 元の受け止めは繰り返さず、問いと選択肢を保つ。
+    body = q.text[len(q.lead):] if q.lead and q.text.startswith(q.lead) else q.text
+    q.lead = lead + (' ' if lang == 'en' else '')
+    q.text = q.lead + body
+    return payload
+
+
+def with_pending_card(shown):
+    """旧snapshotの時刻・日付チップも同じカードとして説明する。"""
+    if not shown or shown.question or shown.status not in ('need_date', 'need_time'):
+        return shown
+    from app.schemas.plan import Question, QuestionOption, PlanAction
+    payload = shown.model_copy(deep=True)
+    dated = shown.status == 'need_date'
+    key = 'visit_date' if dated else 'start_time'
+    chips = shown.date_chips if dated else shown.time_chips
+    payload.question = Question(key=key, text=''.join(shown.notes), options=[
+        QuestionOption(label=c.label, action=PlanAction(kind='set_condition', key=key, value=c.date.isoformat())
+            if dated else PlanAction(kind='chip', chip_id=c.id)) for c in chips])
+    return payload

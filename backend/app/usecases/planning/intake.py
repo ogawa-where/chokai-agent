@@ -47,7 +47,7 @@ def clock(n, lang):
     return f"{n//60}時" + ("半" if n%60 == 30 else f"{n%60}分" if n%60 else "")
 
 
-def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), question_text=None):
+def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), question_text=None, user_text=""):
     """Compose a single question; never include a change note. Mutate only result state."""
     from app.usecases.planning import render
     from app.usecases.planning.context import PlanContext
@@ -102,7 +102,24 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
             ack = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
     if not ack and not stay_answer and KEYS.intersection(before.asked):
         ack = t(f"intake.skip{index}", lang)
-    ack = values_ack(before, st, data, lang) or ack
+    # 計画61：価値の文で日付・人数などの受け止めを消さない。
+    value_ack = values_ack(before, st, data, lang)
+    if value_ack:
+        ack = value_ack + (" " if lang == "en" and ack else "") + ack
+    if user_text:
+        named_sites = [site.display_name(lang) for site in data.sites.values()
+                       if any(name and len(name) >= 2 and name.casefold() in user_text.casefold()
+                              for name in (site.name, site.name_en))]
+        for name in dict.fromkeys(named_sites):
+            if name not in ack:
+                ack += (f"{name}ですね。" if lang != "en" else f"{name}. ")
+        topics = re.findall(r"紅葉|温泉|子ども|子供|雨が心配|autumn leaves|fall colors|hot springs?|children|worried about rain", user_text, re.I)
+        if topics:
+            topic = "、".join(dict.fromkeys(topics))
+            topic_ack = topic + ("ですね。" if lang != "en" else ". ")
+            ack = ack + topic_ack if value_ack else topic_ack + ack
+        if re.search(r"温泉|hot springs?", user_text, re.I) and not any(re.search(r"温泉|hot springs?", a.name(lang), re.I) for a in data.activities.values()):
+            ack += "温泉に入る体験は候補にありません。" if lang != "en" else "There are no hot spring bathing experiences in the options. "
     named = [h.target for h in st.history if h.kind == "named" and h.seq > max((x.seq for x in before.history), default=0)]
     for aid in dict.fromkeys(named):
         if aid in data.activities:

@@ -31,6 +31,8 @@ def resolve_place(text, data, lang='ja'):
         except ValueError:
             pass
         return None
+    text = re.sub(r"^(?:starting |leaving )?from\s+", "", text, flags=re.I)
+    text = re.sub(r"(?:から(?:出発|行く)?|より|発)[。.!！]*$", "", text).strip()
     n = normalize(text)
     if not n:
         return None
@@ -70,7 +72,7 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None):
 
 
 def stated_origin(text, data, lang='ja'):
-    m = re.search(r'(.{1,160}?)から(?:出発|行く)',text)
+    m = re.search(r'(.{1,160}?)から(?:出発|行く)?',text)
     english = False
     if not m:
         m = re.search(r'\bfrom\s+(.{1,160}?)(?:[,.!?]|$)',text,re.I)
