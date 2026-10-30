@@ -1,25 +1,23 @@
 /**
- * 鳥海国定公園 体験ガイドAI 実地実験のアンケート（第2版）を Google フォームで作る。
+ * 鳥海国定公園 体験ガイドAI 実地実験のアンケート（第3版）を Google フォームで作る。
  * 設計：docs/superpowers/specs/2026-10-25-survey-questionnaire.md
  *
  * 使い方（研究用アカウントで）
  *   1. https://script.google.com で「新しいプロジェクト」を作り、このファイルの中身をすべて貼り付けて保存する
- *   2. 関数 createSurveyForms を選んで「実行」。初回は権限の確認（フォーム・ドライブ・スプレッドシート）を許可する
- *   3. 実行ログに、フォームA・B の編集用 URL・回答用 URL と、参加番号ごとの QR の一覧（スプレッドシート）の URL が出る
+ *   2. 関数 createSurveyForms を選んで「実行」。必要に応じて権限の確認（フォーム・ドライブ・スプレッドシート）を許可する
+ *   3. 実行ログに、フォームA・B の編集用 URL・回答用 URL と、A・B 各1つの QR 画像 URL が出る
  *
  * 作られるもの（ドライブのフォルダ「鳥海体験ガイド 実地実験」の中）
  *   - フォームA（体験ガイドAI のグループ）とフォームB（ChatGPT のグループ）
  *   - 回答の集計スプレッドシート（A と B の回答が別のシートに入る）
- *   - 参加番号と QR の一覧のスプレッドシート（参加番号が自動で入る回答用リンクと、その QR）
  *
  * 注意
  *   - 何度実行しても、そのたびに新しいフォームが作られる（既存のものは消さない）
  *   - 使用許諾条件の文面は docs/research/cps-software-license.txt から一字も変えずに入れている
- *   - QR の画像は api.qrserver.com で作る（URL に入るのは参加番号だけ）
+ *   - 更新時はこのファイルの中身でスクリプトを置き換え、createSurveyForms() を再実行する。古いフォームは残る
+ *   - QR は A・B 各1つ。api.qrserver.com に渡すのは回答用 URL だけ（事前入力なし）
+ *   - 回答の送信時刻と、実施日ごとの研究者のメモ（順番・時刻など）で記録を結びつける
  */
-
-/** 参加番号をいくつ用意するか（A・B それぞれ）。 */
-var PARTICIPANTS_PER_GROUP = 30;
 
 /** 参加者に見えるフォームの題（A・B 共通。どちらのグループかは見せない）。 */
 var PUBLIC_TITLE = '鳥海国定公園 おでかけ計画のアンケート';
@@ -65,7 +63,7 @@ var RESEARCH_NOTE = [
   '【研究へのご協力のお願い】',
   '秋田県立大学 サイバーフィジカルシステム研究室では、鳥海国定公園の体験を提案するシステムの研究を行っています。システムを使う前と後に、短い質問にお答えください（システムを使う時間を含めて全体で12分ほどです）。18歳以上の方にお願いしています。',
   '・ご協力は任意です。答えたくない質問は飛ばせます。途中でやめても構いません。',
-  '・お名前や連絡先はうかがいません。回答と、システムでのやり取り（会話とプラン）を参加番号で結びつけ、統計的に処理します。個人が分かる形では公表しません。',
+  '・お名前や連絡先はうかがいません。回答と、システムでのやり取り（会話とプラン）を、実施の記録（時刻と順番）で結びつけ、統計的に処理します。個人が分かる形では公表しません。',
   '・お名前をうかがわないため、送信後に特定の方の回答を取り消すことはできません。',
   '・アプリの画面で相談を削除しても、研究用の匿名の記録は残ります。',
   '・ご協力いただいた方に、粗品（クリアファイル）をお渡しします。',
@@ -88,27 +86,21 @@ function createSurveyForms() {
   var responses = SpreadsheetApp.create('鳥海体験ガイド 実地実験 回答');
   moveToFolder_(responses.getId(), folder);
 
-  var formA = buildForm_('A', '【A：体験ガイドAI】鳥海国定公園 アンケート', folder, responses);
-  var formB = buildForm_('B', '【B：ChatGPT】鳥海国定公園 アンケート', folder, responses);
-
-  var qr = SpreadsheetApp.create('鳥海体験ガイド 実地実験 参加番号とQR');
-  moveToFolder_(qr.getId(), folder);
-  writeLinks_(qr, formA, 'A');
-  writeLinks_(qr, formB, 'B');
-  var first = qr.getSheetByName('シート1') || qr.getSheetByName('Sheet1');
-  if (first) qr.deleteSheet(first);
+  var formA = buildForm_('【A：体験ガイドAI】鳥海国定公園 アンケート', folder, responses);
+  var formB = buildForm_('【B：ChatGPT】鳥海国定公園 アンケート', folder, responses);
 
   Logger.log('フォルダ: ' + folder.getUrl());
-  Logger.log('フォームA 編集: ' + formA.form.getEditUrl());
-  Logger.log('フォームA 回答: ' + formA.form.getPublishedUrl());
-  Logger.log('フォームB 編集: ' + formB.form.getEditUrl());
-  Logger.log('フォームB 回答: ' + formB.form.getPublishedUrl());
+  Logger.log('フォームA 編集: ' + formA.getEditUrl());
+  Logger.log('フォームA 回答: ' + formA.getPublishedUrl());
+  Logger.log('フォームB 編集: ' + formB.getEditUrl());
+  Logger.log('フォームB 回答: ' + formB.getPublishedUrl());
   Logger.log('回答の集計: ' + responses.getUrl());
-  Logger.log('参加番号とQR: ' + qr.getUrl());
+  Logger.log('フォームA QR: https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(formA.getPublishedUrl()));
+  Logger.log('フォームB QR: https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(formB.getPublishedUrl()));
 }
 
-/** group は 'A' か 'B'。戻り値は { form, numberItem }。 */
-function buildForm_(group, fileName, folder, responses) {
+/** A・B 共通の質問でフォームを作り、Form を返す。 */
+function buildForm_(fileName, folder, responses) {
   var form = FormApp.create(fileName);
   moveToFolder_(form.getId(), folder);
   form.setTitle(PUBLIC_TITLE);
@@ -131,15 +123,6 @@ function buildForm_(group, fileName, folder, responses) {
     .setChoiceValues(['同意する'])
     .setRequired(true);
   form.addSectionHeaderItem().setTitle('研究へのご協力のお願い').setHelpText(RESEARCH_NOTE);
-  var numberItem = form.addTextItem()
-    .setTitle('参加番号（カードに書かれた番号）')
-    .setHelpText('はじめから入っています。そのまま進んでください。')
-    .setRequired(true)
-    .setValidation(FormApp.createTextValidation()
-      .setHelpText(group + '-012 の形で入力してください')
-      .requireTextMatchesPattern('^' + group + '-[0-9]{3}$')
-      .build());
-
   // ---- 1. 使う前の質問 ----
   form.addPageBreakItem().setTitle('システムを使う前に（2問）');
   form.addMultipleChoiceItem()
@@ -241,38 +224,8 @@ function buildForm_(group, fileName, folder, responses) {
     .setHelpText('ご自身が特定できることは書かないでください。')
     .setRequired(false);
 
-  // ---- 4. 実験者記入（B のみ） ----
-  if (group === 'B') {
-    form.addPageBreakItem()
-      .setTitle('実験者が記入します')
-      .setHelpText('ここからは実験者が入力します。端末を実験者にお返しください。');
-    form.addParagraphTextItem()
-      .setTitle('ChatGPT との会話の全文（実験者記入）')
-      .setHelpText('ChatGPT の画面から会話の全文をコピーして貼り付ける（最後のプランを含む）。プランができなかった場合も、会話をそのまま貼る。')
-      .setRequired(true);
-  }
-
   form.setDestination(FormApp.DestinationType.SPREADSHEET, responses.getId());
-  return { form: form, numberItem: numberItem };
-}
-
-/** 参加番号ごとの回答用リンク（参加番号が入った状態）と QR を1枚のシートに書く。 */
-function writeLinks_(ss, built, group) {
-  var sheet = ss.insertSheet('フォーム' + group);
-  sheet.appendRow(['参加番号', '回答用リンク（参加番号入り）', 'QR']);
-  for (var i = 1; i <= PARTICIPANTS_PER_GROUP; i++) {
-    var number = group + '-' + ('00' + i).slice(-3);
-    var url = built.form.createResponse()
-      .withItemResponse(built.numberItem.createResponse(number))
-      .toPrefilledUrl();
-    sheet.appendRow([number, url, '']);
-    var row = sheet.getLastRow();
-    sheet.getRange(row, 3).setFormula('=IMAGE("https://api.qrserver.com/v1/create-qr-code/?size=200x200&data="&ENCODEURL(B' + row + '))');
-    sheet.setRowHeight(row, 160);
-  }
-  sheet.setColumnWidth(1, 90);
-  sheet.setColumnWidth(2, 360);
-  sheet.setColumnWidth(3, 170);
+  return form;
 }
 
 function moveToFolder_(fileId, folder) {
