@@ -6,73 +6,91 @@
 <title>鳥海国定公園 体験ガイドAI｜研究参加パンフレット</title>
 <style>
 @page { size: A4; margin: 0; }
-:root { --green: #3E7656; }
+:root { --green: #2F5D45; --shadow: #24473A; --blue: #2E6E9E; --ink: #1E2A24; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
-body { color: #000; background: #fff; font-family: "Noto Sans CJK JP", "Noto Sans JP", "Hiragino Sans", sans-serif; font-size: 12pt; line-height: 1.7; }
-.page { width: 210mm; height: 297mm; padding: 14mm; display: flex; flex-direction: column; break-after: page; page-break-after: always; }
+body { color: var(--ink); background: #FFFFFF; font-family: "Noto Sans CJK JP"; font-size: 12pt; line-height: 1.65; }
+.page { position: relative; width: 210mm; height: 297mm; break-after: page; page-break-after: always; }
 .page:last-child { break-after: auto; page-break-after: auto; }
 h1, h2, p { margin: 0; }
-h1 { font-size: 30pt; line-height: 1.45; font-weight: 700; letter-spacing: .025em; }
-h2 { font-size: 17pt; line-height: 1.5; margin-bottom: 3mm; color: var(--green); }
-.eyebrow { color: var(--green); font-size: 11pt; letter-spacing: .12em; margin-bottom: 4mm; }
-.hero { border-top: 1mm solid var(--green); padding-top: 7mm; padding-bottom: 7mm; }
-.lead { margin-top: 5mm; font-size: 14pt; }
-.block { border-top: .3mm solid var(--green); padding-top: 5mm; margin-top: 5mm; }
-.features { list-style: none; padding: 0; margin: 0; }
-.features li { padding: 1mm 0; }
-.research p + p { margin-top: 2mm; }
-.small { font-size: 10pt; }
-.steps { margin: 0; padding: 0; list-style: none; }
-.steps li { padding: 1mm 0; }
-.step-number { display: inline-block; width: 8mm; color: var(--green); font-weight: 700; }
-footer { margin-top: auto; padding-top: 5mm; border-top: .3mm solid var(--green); }
-.logos { display: flex; align-items: center; gap: 9mm; height: 17mm; margin-bottom: 3mm; }
-.logos img { object-fit: contain; object-position: left center; display: block; max-height: 17mm; }
-.logo-apu { width: 58mm; }
-.logo-cps { width: 34mm; }
-.lab-url { font-size: 10pt; }
 a { color: inherit; text-decoration: none; }
-.contact { font-size: 9pt; margin-top: 1mm; }
-.back header { border-top: 1mm solid var(--green); padding-top: 12mm; text-align: center; }
-.back h1 { font-size: 30pt; }
+h2 { font-size: 15pt; line-height: 1.4; font-weight: 700; margin-bottom: 3mm; }
+h2::after, .back h1::after { content: ""; display: block; width: 24mm; height: .8mm; background: var(--blue); margin-top: 2mm; }
+.front { background: #FFFFFF; color: #FFFFFF; }
+/* The silhouette is the only illustration; the solid body continues to the foot. */
+.front::before { content: ""; position: absolute; inset: 186mm 0 0; background: var(--green); }
+.ridgeline { position: absolute; top: 92mm; left: 0; width: 210mm; height: 95mm; display: block; }
+.sea { position: absolute; top: 172mm; left: 0; width: 100%; height: .6mm; background: var(--blue); }
+.hero { position: absolute; inset: 0; color: var(--ink); }
+.hero h1 { position: absolute; top: 18mm; right: 16mm; display: flex; flex-direction: row-reverse; gap: 4mm; font-size: 11.5mm; line-height: 1.25; font-weight: 900; }
+.title-line { writing-mode: vertical-rl; text-orientation: upright; }
+.tcy { text-combine-upright: all; }
+.lead { position: absolute; top: 102mm; left: 16mm; width: 106mm; font-size: 12pt; line-height: 1.8; }
+.mountain-copy { position: absolute; top: 179mm; left: 16mm; right: 16mm; display: grid; grid-template-columns: 58fr 42fr; gap: 6mm; }
+.features, .steps { list-style: none; margin: 0; padding: 0; }
+.features li { letter-spacing: -.025em; line-height: 1.65; }
+.flow { margin-top: 6mm; }
+.steps li { display: flex; gap: 2mm; line-height: 1.65; }
+.step-number { flex: 0 0 auto; }
+.research p { font-size: 12pt; line-height: 1.7; }
+.research p + p { margin-top: 2mm; }
+footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 22mm; padding: 5mm 16mm; background: var(--shadow); color: #FFFFFF; display: grid; grid-template-columns: 70mm 1fr; column-gap: 6mm; align-content: center; }
+.logos { grid-column: 1; grid-row: 1 / span 2; display: flex; align-items: center; gap: 3mm; height: 12mm; padding: 1.5mm 2mm; background: #FFFFFF; }
+.logos img { object-fit: contain; display: block; max-height: 9mm; }
+.logo-apu { width: 42mm; }
+.logo-cps { width: 21mm; }
+.lab-url, .contact { grid-column: 2; font-size: 10pt; line-height: 1.7; white-space: nowrap; }
+.back { background: #FFFFFF; padding: 0 16mm; }
+.back header { padding-top: 42mm; text-align: center; }
+.back h1 { font-size: 30pt; line-height: 1.45; font-weight: 900; }
+.back h1::after { margin: 4mm auto 0; }
 .qr-area { text-align: center; margin-top: 19mm; }
-.qr-frame { width: 70mm; height: 70mm; margin: 0 auto; border: .3mm solid var(--green); display: flex; align-items: center; justify-content: center; }
+.qr-frame { width: 70mm; height: 70mm; margin: 16mm auto 0; display: flex; align-items: center; justify-content: center; }
 .qr-frame svg { display: block; width: 100%; height: 100%; }
 .answer-url { margin: 6mm auto 0; max-width: 172mm; font-size: 13pt; line-height: 1.6; overflow-wrap: anywhere; }
-.device-note { margin-top: 12mm; font-size: 13pt; line-height: 2; }
-.form-label { font-size: 8pt; text-align: right; margin-top: 4mm; }
+.device-note { margin-top: 18mm; font-size: 13pt; line-height: 2; }
+.back footer { grid-template-columns: 70mm 1fr; }
+.back .lab-url { align-self: center; grid-row: 1 / span 2; }
+.form-label { position: absolute; right: 16mm; bottom: 1mm; font-size: 8pt; }
 @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 </style>
 </head>
 <body>
   <section class="page front" aria-label="宣伝チラシ">
+    <svg class="ridgeline" viewBox="0 0 1000 450" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#2F5D45" d="M0 362 C110 352 220 332 320 292 C400 258 470 190 540 170 C556 165 566 170 580 171 C640 176 700 222 770 258 C850 298 930 326 1000 338 L1000 450 L0 450 Z"/>
+    </svg>
+    <div class="sea" aria-hidden="true"></div>
     <header class="hero">
-      <p class="eyebrow">日帰りプランづくりの体験・研究参加のご案内</p>
-      <h1>鳥海国定公園<br>体験ガイドAI</h1>
-      <p class="lead">AI に相談すると、あなたの希望に合わせて<br>鳥海国定公園の日帰りプランを組みます。</p>
+      <h1 aria-label="鳥海国定公園 体験ガイドAI"><span class="title-line">鳥海国定公園</span><span class="title-line">体験ガイド<span class="tcy">AI</span></span></h1>
+      <p class="lead">AI に相談すると、あなたの希望に合わせて<br>日帰りプランを組みます</p>
     </header>
-    <div class="block">
-      <h2>できること</h2>
-      <ul class="features">
-        <li>希望に合わせた1日のプラン</li>
-        <li>滝・湧水・湿原・温泉など公園の体験から提案</li>
-        <li>地図とルートつき</li>
-      </ul>
-    </div>
-    <div class="block research">
-      <h2>研究へのご協力のお願い</h2>
-      <p>秋田県立大学 CPS研究室の研究で、システムを使う前後に<br>短いアンケートにお答えいただきます。全体で約12分です。</p>
-      <p>対象は18歳以上の方です。お名前や連絡先はうかがいません。<br>ご協力いただいた方に粗品（クリアファイル）をお渡しします。</p>
-      <p class="small">ご協力は任意です。途中でやめても構いません。</p>
-    </div>
-    <div class="block">
-      <h2>参加の流れ</h2>
-      <ol class="steps">
-        <li><span class="step-number">①</span>裏面の QR でアンケートを開く</li>
-        <li><span class="step-number">②</span>システムでプランを作る（約8分）</li>
-        <li><span class="step-number">③</span>使った後の質問に答える</li>
-      </ol>
+    <div class="mountain-copy">
+      <div class="main-column">
+        <div>
+          <h2>できること</h2>
+          <ul class="features">
+            <li>希望に合わせた1日のプラン</li>
+            <li>滝・湧水・湿原・温泉など公園の体験から提案</li>
+            <li>地図とルートつき</li>
+          </ul>
+        </div>
+        <div class="flow">
+          <h2>参加の流れ</h2>
+          <ol class="steps">
+            <li><span class="step-number">①</span><span>裏面の QR でアンケートを開く</span></li>
+            <li><span class="step-number">②</span><span>システムでプランを作る（約8分）</span></li>
+            <li><span class="step-number">③</span><span>使った後の質問に答える</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="research">
+        <h2>研究へのご協力のお願い</h2>
+        <p>秋田県立大学 CPS研究室の研究です。<br>使う前後に短いアンケートに<br>お答えいただきます（約12分）。</p>
+        <p>18歳以上の方が対象です。<br>お名前や連絡先はうかがいません。</p>
+        <p>粗品（クリアファイル）を<br>お渡しします。</p>
+        <p>協力は任意で、途中でやめても<br>構いません。</p>
+      </div>
     </div>
     <footer>
       <div class="logos">
@@ -80,7 +98,7 @@ a { color: inherit; text-decoration: none; }
         <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
       </div>
       <p class="lab-url"><a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
-      <p class="contact">問い合わせ先：haruka.ogawa@cps.akita-pu.ac.jp</p>
+      <p class="contact">問い合わせ：haruka.ogawa@cps.akita-pu.ac.jp</p>
     </footer>
   </section>
   <section class="page back" aria-label="アンケート フォーム A">
@@ -101,32 +119,40 @@ a { color: inherit; text-decoration: none; }
     </footer>
   </section>
   <section class="page front" aria-label="宣伝チラシ">
+    <svg class="ridgeline" viewBox="0 0 1000 450" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#2F5D45" d="M0 362 C110 352 220 332 320 292 C400 258 470 190 540 170 C556 165 566 170 580 171 C640 176 700 222 770 258 C850 298 930 326 1000 338 L1000 450 L0 450 Z"/>
+    </svg>
+    <div class="sea" aria-hidden="true"></div>
     <header class="hero">
-      <p class="eyebrow">日帰りプランづくりの体験・研究参加のご案内</p>
-      <h1>鳥海国定公園<br>体験ガイドAI</h1>
-      <p class="lead">AI に相談すると、あなたの希望に合わせて<br>鳥海国定公園の日帰りプランを組みます。</p>
+      <h1 aria-label="鳥海国定公園 体験ガイドAI"><span class="title-line">鳥海国定公園</span><span class="title-line">体験ガイド<span class="tcy">AI</span></span></h1>
+      <p class="lead">AI に相談すると、あなたの希望に合わせて<br>日帰りプランを組みます</p>
     </header>
-    <div class="block">
-      <h2>できること</h2>
-      <ul class="features">
-        <li>希望に合わせた1日のプラン</li>
-        <li>滝・湧水・湿原・温泉など公園の体験から提案</li>
-        <li>地図とルートつき</li>
-      </ul>
-    </div>
-    <div class="block research">
-      <h2>研究へのご協力のお願い</h2>
-      <p>秋田県立大学 CPS研究室の研究で、システムを使う前後に<br>短いアンケートにお答えいただきます。全体で約12分です。</p>
-      <p>対象は18歳以上の方です。お名前や連絡先はうかがいません。<br>ご協力いただいた方に粗品（クリアファイル）をお渡しします。</p>
-      <p class="small">ご協力は任意です。途中でやめても構いません。</p>
-    </div>
-    <div class="block">
-      <h2>参加の流れ</h2>
-      <ol class="steps">
-        <li><span class="step-number">①</span>裏面の QR でアンケートを開く</li>
-        <li><span class="step-number">②</span>システムでプランを作る（約8分）</li>
-        <li><span class="step-number">③</span>使った後の質問に答える</li>
-      </ol>
+    <div class="mountain-copy">
+      <div class="main-column">
+        <div>
+          <h2>できること</h2>
+          <ul class="features">
+            <li>希望に合わせた1日のプラン</li>
+            <li>滝・湧水・湿原・温泉など公園の体験から提案</li>
+            <li>地図とルートつき</li>
+          </ul>
+        </div>
+        <div class="flow">
+          <h2>参加の流れ</h2>
+          <ol class="steps">
+            <li><span class="step-number">①</span><span>裏面の QR でアンケートを開く</span></li>
+            <li><span class="step-number">②</span><span>システムでプランを作る（約8分）</span></li>
+            <li><span class="step-number">③</span><span>使った後の質問に答える</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="research">
+        <h2>研究へのご協力のお願い</h2>
+        <p>秋田県立大学 CPS研究室の研究です。<br>使う前後に短いアンケートに<br>お答えいただきます（約12分）。</p>
+        <p>18歳以上の方が対象です。<br>お名前や連絡先はうかがいません。</p>
+        <p>粗品（クリアファイル）を<br>お渡しします。</p>
+        <p>協力は任意で、途中でやめても<br>構いません。</p>
+      </div>
     </div>
     <footer>
       <div class="logos">
@@ -134,7 +160,7 @@ a { color: inherit; text-decoration: none; }
         <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
       </div>
       <p class="lab-url"><a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
-      <p class="contact">問い合わせ先：haruka.ogawa@cps.akita-pu.ac.jp</p>
+      <p class="contact">問い合わせ：haruka.ogawa@cps.akita-pu.ac.jp</p>
     </footer>
   </section>
   <section class="page back" aria-label="アンケート フォーム B">
