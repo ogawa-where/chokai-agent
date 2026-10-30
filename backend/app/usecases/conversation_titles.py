@@ -3,7 +3,8 @@ import json
 import logging
 import re
 
-from app.usecases.i18n import t
+from app.crud.activity_store import get_planning_data
+from app.usecases.i18n import T, t
 
 logger = logging.getLogger(__name__)
 
@@ -30,27 +31,71 @@ def clean_title(value: str, lang: str) -> str:
     return shorten_title(value, 40 if lang == 'en' else 20, lang).rstrip('．。、.,!！?？:：;； ')
 
 
+JAPANESE = re.compile(r'[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f\U00020000-\U0002fa1f]')
+
+
+def plan_fallback_title(payload: dict, lang: str) -> str:
+    area = payload.get('area') or {}
+    slot = next((s for s in payload.get('slots', []) if s.get('kind') == 'activity'), {})
+    data = None
+    if slot.get('activity_id') or area.get('id') or slot.get('site_id'):
+        try:
+            data = get_planning_data()
+        except Exception:
+            logger.exception('conversation title data unavailable')
+    activity = data.activities.get(slot.get('activity_id')) if data else None
+    site = data.sites.get(slot.get('site_id')) if data else None
+    if lang == 'en':
+        area_name = area.get('name_en') or T.get('area.' + (area.get('id') or ''), {}).get('en', '')
+        names = [slot.get('title_en'), slot.get('name_en'), activity.title_en if activity else '',
+                 slot.get('title')]
+        names = [n for n in names if n and not JAPANESE.search(n)]
+        area_name = area_name or area.get('name', '')
+        if JAPANESE.search(area_name):
+            area_name = ''
+    else:
+        area_name = area.get('name') or (data.areas.get(area.get('id'), '') if data else '')
+        names = [slot.get('title'), activity.title if activity else '']
+    area_name = re.split(r'[（(]', area_name)[0].strip()
+    # 長い正式名は切らず、データにある短い名前へ順に戻す。
+    for source in (slot, activity.raw if activity else {}):
+        for key in ('short_title', 'short_name'):
+            value = source.get(key + '_en') if lang == 'en' else source.get(key)
+            value = value or source.get(key)
+            if isinstance(value, dict):
+                value = value.get(lang)
+            if value and (lang != 'en' or not JAPANESE.search(value)):
+                names.append(value)
+    if lang == 'en' and site and site.name_en and not JAPANESE.search(site.name_en):
+        names.append(f'Visit {site.name_en}')
+    if lang != 'en' and activity:
+        names.append(activity.raw.get('subcategory'))
+    suffix = ''
+    if payload.get('date'):
+        from datetime import date
+        try:
+            day = date.fromisoformat(payload['date'])
+            suffix = f" ({day.month}/{day.day})" if lang == 'en' else f"（{day.month}/{day.day}）"
+        except (ValueError, TypeError):
+            pass
+    def compose(name):
+        if not area_name:
+            return name
+        return f"{name} in {area_name}" if lang == 'en' else f"{area_name}で{name}"
+    generic = 'Day trip' if lang == 'en' else '日帰り'
+    candidates = [compose(n) for n in names if n] + [compose(generic), generic]
+    return next(title + suffix for title in candidates
+                if len(title + suffix) <= (40 if lang == 'en' else 20))
+
+
 def fallback_title(first: str, payload: dict | None, lang: str) -> str:
     if payload:
-        area = (payload.get('area') or {}).get('name', '')
-        area = re.split(r'[（(]', area)[0]
-        activity = next((s.get('title', '') for s in payload.get('slots', []) if s.get('kind') == 'activity'), '')
-        suffix = ''
-        if payload.get('date'):
-            from datetime import date
-            try:
-                day = date.fromisoformat(payload['date'])
-                suffix = f" ({day.month}/{day.day})" if lang == 'en' else f"（{day.month}/{day.day}）"
-            except ValueError:
-                pass
-        axis = clean_title(f"{area} {activity}", lang)
-        if axis:
-            axis = shorten_title(axis, (40 if lang == 'en' else 20) - len(suffix), lang)
-            if axis:
-                return axis + suffix
+        return plan_fallback_title(payload, lang)
     text = re.sub(r'^(?:あ[、, ]+|こんにちは[。、！!\s]*|こんばんは[。、！!\s]*|おはようございます[。、！!\s]*|Hello[,! .]*|Hi[,! .]*)+', '', first, flags=re.I)
     text = re.sub(r'について教えて(?:ください)?|を教えて(?:ください)?|教えて(?:ください)?|お願いします|please', '', text, flags=re.I)
     text = re.sub(r'^(?:ありがとう(?:ございます)?|どうも)[。．、,!！\s]*$', '', text)
+    if lang == 'en' and JAPANESE.search(text):
+        return 'Day trip'
     return clean_title(text, lang) or t('conv.new_title', lang)
 
 
