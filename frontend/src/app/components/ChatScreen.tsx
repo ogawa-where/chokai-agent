@@ -258,6 +258,7 @@ export function ChatScreen({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const composerBarRef = useRef<HTMLDivElement>(null);
   const shouldAnchorUserRef = useRef(false);
+  const anchorAnimatingUntilRef = useRef(0);
   const hasSubmittedRef = useRef(false);
   const turnRef = useRef<{ text: string; clientTurnId: string; user: ChatMessage; conversationId: number | null; messageId: number | null; serverDone: boolean } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -367,7 +368,8 @@ export function ChatScreen({
     if (!hasSubmittedRef.current || !container || !latestUser || !tail) return;
 
     if (preservedScrollTopRef.current !== null) {
-      if (container.scrollTop !== preservedScrollTopRef.current) container.scrollTop = preservedScrollTopRef.current;
+      // 滑らかに動かしている最中（約 0.8 秒）は位置を戻さない：戻すと動きが途中で止まる（実機 2026-10-31）。
+      if (Date.now() >= anchorAnimatingUntilRef.current && container.scrollTop !== preservedScrollTopRef.current) container.scrollTop = preservedScrollTopRef.current;
       preservedScrollTopRef.current = null;
     }
     // 縮小で scrollTop が最大値に丸められないだけの余地も残す。
@@ -396,6 +398,7 @@ export function ChatScreen({
     // 潜り込まない。ブラウザ任せにすることで、スクロール可能な祖先の取り違えや
     // 端数の計算ずれを持ち込まない。
     latestUser.style.scrollMarginTop = `${TOP_OFFSET}px`;
+    anchorAnimatingUntilRef.current = prefersReducedMotion() ? 0 : Date.now() + 800;
     latestUser.scrollIntoView({
       behavior: resolveScrollBehavior(prefersReducedMotion()),
       block: "start",
