@@ -87,6 +87,24 @@ def _list(value):
     return value if isinstance(value, list) else [value]
 
 
+def question_key(plan):
+    """表示中の問い。日付・時刻・体験の札も共通の key にする。"""
+    plan = plan or {}
+    return {'need_date': 'date', 'need_time': 'time', 'need_experience': 'experience'}.get(
+        plan.get('status'), (plan.get('question') or {}).get('key'))
+
+
+def question_text(record):
+    text = ((record.get('plan') or {}).get('question') or {}).get('text')
+    return text or record.get('answer', '').strip().split('\n\n')[-1]
+
+
+def has_question(plan):
+    plan = plan or {}
+    return bool(len((plan.get('question') or {}).get('options') or []) >= 2
+                or plan.get('date_chips') or plan.get('time_chips'))
+
+
 def check(name, expected, record, *, today=None, prev=None):
     """単一述語の真偽。未知の述語は設定ミスとして失敗させる。"""
     p = record.get('plan') or {}
@@ -95,6 +113,35 @@ def check(name, expected, record, *, today=None, prev=None):
     slots = p.get('slots', [])
     answer = record.get('answer', '')
     expected = resolve_refs(expected, record.get('prev_plan'), prev if prev is not None else record.get('prev_ref'), today=today, activity_tags=record.get('activity_tags'))
+    if name == 'turn.not_dead_end':
+        alive = bool(p) and (p.get('status') in ('ok', 'day_over', 'no_plan')
+                    or str(p.get('status', '')).startswith('need_') and has_question(p))
+        return alive == expected
+    if name in ('question.key', 'question.key_not'):
+        matches = question_key(p) in _list(expected)
+        return matches if name == 'question.key' else not matches
+    if name == 'question.not_repeat_prev':
+        before = record.get('prev_question_key', question_key(record.get('prev_plan')))
+        # 完成した行程には次の設問が無くてもよい。
+        return (before is not None and question_key(p) != before) == expected
+    if name in ('question.regex', 'question.not_regex'):
+        matched = re.search(expected, question_text(record)) is not None
+        return matched if name == 'question.regex' else not matched
+    if name == 'answer.questions_max':
+        text = (p.get('question') or {}).get('text') or ''
+        # 同じ設問が返事にも含まれる場合、画面上の一問を二重に数えない。
+        combined = answer if text in answer else answer + '\n' + text
+        return len(re.findall(r'[^。.!?！？\n]+[?？]+', combined)) <= expected
+    if name == 'answer.ends_open_promise':
+        last = re.split(r'[。.!?！？\n]+', answer.strip().rstrip('。.!?！？'))[-1].strip()
+        promise = re.search(r"(?:伺います|お聞きします|教えてください|確認させてください|let me ask|I['’]ll ask|tell me)[\s]*$", last, re.I)
+        shown = bool((p.get('question') or {}).get('text') or p.get('date_chips') or p.get('time_chips'))
+        return bool(promise and not shown) == expected
+    if name == 'question.has_free_text':
+        # ChatScreen.tsx の composer は全 need_* で使える（busy は一時的）。
+        # QuestionCard / ValuesQuestion の free_text は追加入力ボタンの有無。
+        available = bool(question_key(p) and str(p.get('status', '')).startswith('need_'))
+        return available == expected
     if name in ('plan.activities_gt_prev', 'plan.activities_lt_prev'):
         before = record.get('prev_plan')
         if before is None:
@@ -194,6 +241,15 @@ def check(name, expected, record, *, today=None, prev=None):
         return ((p.get('question') or {}).get('kind') or 'condition') == expected
     if name == 'plan.options_min':
         return len((p.get('question') or {}).get('options', [])) >= expected
+    if name == 'plan.peak_first':
+        return st.get('peak_first') == expected
+    if name == 'plan.origin':
+        origin = st.get('origin') or {}
+        return bool(origin) and all(
+            re.search(value, origin.get('label', '')) is not None if key == 'label_regex'
+            else origin.get(key) == value for key, value in expected.items())
+    if name == 'plan.values_include':
+        return all(value in st.get('chosen_values', []) for value in _list(expected))
     if name == 'plan.condition':
         return conditions.get(expected['key'], {}).get('value') == expected['value']
     if name in ('plan.party.party_size', 'plan.party.youngest', 'plan.party.has_75plus', 'plan.party.has_car', 'plan.party.pets', 'plan.party.wheelchair', 'plan.party.effort'):

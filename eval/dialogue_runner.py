@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'backend'))
-from eval.dialogue.predicates import JST, evaluate, resolve_refs
+from eval.dialogue.predicates import JST, evaluate, resolve_refs, question_key
 
 
 def intake_option(question, answers, plan, expect=None):
@@ -88,6 +88,23 @@ def intake_option(question, answers, plan, expect=None):
         if max(delta, default=0) <= 30:
             matches.append((sum(delta), option))
     return min(matches, key=lambda pair: pair[0])[1] if matches else chip('stay:custom')
+
+
+def tap_option(tap, plan):
+    """番号は既存 answers と同じ 0 始まり。ラベル・chip_id は完全一致。"""
+    plan = plan or {}
+    if tap['key'] != question_key(plan):
+        raise ValueError(f"tap key {tap['key']} != displayed {question_key(plan)}")
+    key = tap['key']
+    options = ([dict(label=c['label'], action=dict(kind='chip', chip_id=c['id']))
+                for c in plan.get(key + '_chips', [])] if key in ('date', 'time')
+               else (plan.get('question') or {}).get('options', []))
+    requested = tap['option']
+    if isinstance(requested, int) and not isinstance(requested, bool):
+        if requested < 0:
+            raise ValueError('tap option must be nonnegative')
+        return options[requested]
+    return next(o for o in options if requested in (o['label'], o['action'].get('chip_id')))
 
 
 def load_cases(path=None):
@@ -172,7 +189,8 @@ def needs_auto_omakase(turn, record):
     plan = record.get('plan') or {}
     expect = turn.get('expect', {})
     return (record.get('status') == 200 and plan.get('status') == 'need_experience'
-            and expect.get('plan.status') != 'need_experience' and not turn.get('keep_options'))
+            and expect.get('plan.status') != 'need_experience' and not turn.get('keep_options')
+            and not turn.get('hold'))
 
 
 def option_placeholders(text, plan):
@@ -282,6 +300,12 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                         record.update(plan=record['body'].get('plan'), snapshot_id=record['body'].get('snapshot_id'))
                         if op == 'new_conversation':
                             prev_ref = None
+            elif 'tap' in turn:
+                option = tap_option(turn['tap'], previous)
+                response = await asyncio.wait_for(client.post('/plan', json={
+                    'conversation_id': conversation_id, 'action': option['action'],
+                    'answer': option.get('answer') or option['label']}), timeout)
+                record = normalize(response.status_code, [], previous, response.json() if response.is_success else None)
             elif 'say' in turn:
                 say = option_placeholders(turn['say'], previous)
                 response, events = await asyncio.wait_for(
@@ -297,7 +321,7 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                 response = await asyncio.wait_for(
                     client.post('/plan', json={'conversation_id': conversation_id, 'action': action}), timeout)
                 record = normalize(response.status_code, [], previous, response.json() if response.is_success else None)
-            if 'say' in turn or 'act' in turn:
+            if 'say' in turn or 'act' in turn or 'tap' in turn:
                 original_answer = record.get('answer', '')
                 final_reply = ''
                 for _ in range(10):
@@ -305,7 +329,7 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                     status = plan.get('status')
                     if (plan.get('question') or {}).get('text'):
                         record.setdefault('question_texts', []).append(plan['question']['text'])
-                    if (record.get('status') != 200 or status not in ('need_experience', 'need_time', 'need_question')
+                    if (turn.get('hold') or record.get('status') != 200 or status not in ('need_experience', 'need_time', 'need_question')
                             or turn.get('expect', {}).get('plan.status') == status
                             or (turn.get('keep_options') and status == 'need_experience')):
                         break
@@ -378,7 +402,8 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
         except Exception as exc:
             record = normalize(0, [], previous)
             record['error'] = f'{type(exc).__name__}: {exc}'
-        record.update(input=turn, prev_ref=prev_ref, activity_tags=activity_tags,
+        record.update(question_key=question_key(record.get('plan')),
+                      prev_question_key=question_key(previous), input=turn, prev_ref=prev_ref, activity_tags=activity_tags,
                       prev_answer=previous_answer, elapsed_ms=round((time.perf_counter()-started)*1000, 1))
         if 'say' in turn and record['status'] == 200 and record['done'] is None and not record.get('error'):
             record['error'] = 'SSE の done がありません'
