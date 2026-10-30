@@ -91,7 +91,7 @@ it("問いが変わると自由回答の placeholder を戻す", async () => {
   const input = screen.getByTestId("chat-input"), original = input.getAttribute("placeholder");
   const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
   fireEvent.click(screen.getByRole("button", { name: "自由に書く" }));
-  expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "auto" });
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "start", behavior: "smooth" });
   fireEvent.click(screen.getByRole("button", { name: "車なし" }));
   await screen.findByText(next.text);
   expect(input).toHaveAttribute("placeholder", original);

@@ -421,3 +421,25 @@ vi.mock("../src/app/lib/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/app/lib/api")>(),
   getModel: vi.fn().mockResolvedValue({ active: "detailed", switching: false, models: [] }),
 }));
+
+it("チップ回答の最新の利用者要素を一度アンカーする", async () => {
+  setCurrentLang("ja");
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  const initial = { ...OK, status: "need_question", question } as PlanPayload;
+  const next = { ...initial, question: { ...question, text: "次の質問", options: [] },
+ };
+  const postPlan = vi.fn().mockResolvedValue(next);
+  render(<ChatScreen onSend={vi.fn()} postPlan={postPlan} loadLatest={async () => ({
+    conversation: { id: 8, title: "相談", started_at: "", last_at: "" },
+    messages: [{ id: 1, role: "assistant", content: question.text, created_at: "", meta: { plan: true } }],
+    plan: initial, snapshot_id: 1,
+  })} />);
+  await screen.findByTestId("chat-question");
+  fireEvent.click(screen.getByRole("button", { name: "車なし" }));
+  await waitFor(() => expect(postPlan).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByTestId("chat-question")).toHaveTextContent("次の質問"));
+  expect(scroll).toHaveBeenCalledTimes(1);
+  expect(scroll.mock.instances[0]).toBe(screen.getByTestId("chat-message-user"));
+  expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+  scroll.mockRestore();
+});

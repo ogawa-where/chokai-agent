@@ -844,7 +844,7 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
 });
 
 describe("invisible plan updates", () => {
-  it.each([false, true])("plan moves down only with plan changes, never back up; no update text (wide/reduced=%s)", async (wide) => {
+  it.each([[false, false], [true, false], [false, true], [true, true]])("plan moves down only with plan changes (wide/reduced=%s, request_message=%s)", async (wide, request) => {
     vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
       matches: wide && ["(min-width: 1024px)", "(min-width: 1080px)", "(prefers-reduced-motion: reduce)"].includes(query),
       media: query, onchange: null, addListener() {}, removeListener() {},
@@ -854,7 +854,7 @@ describe("invisible plan updates", () => {
     const d = deferredSend();
     const restored = detail({ plan: { ...okFixture, can_undo: true } as PlanPayload, snapshot_id: 1 });
     restored.messages.push({ id: 4, role: "assistant", content: "その後の返答", created_at: "", meta: {} });
-    const postPlan = vi.fn().mockResolvedValue({ ...okFixture, change_note: "日付を10月25日にしました" });
+    const postPlan = vi.fn().mockResolvedValue({ ...okFixture, change_note: "日付を10月25日にしました", ...(request ? { request_message: "条件を組み直してください" } : {}) });
     render(<ChatScreen onSend={d.onSend} postPlan={postPlan} loadLatest={async () => restored} />);
     const block = () => screen.getByTestId("chat-plan-block");
     await screen.findByTestId("chat-plan-block");
@@ -879,11 +879,11 @@ describe("invisible plan updates", () => {
     fireEvent.click(screen.getByRole("button", { name: "明日" }));
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
     fireEvent.click(screen.getByTestId("conditions-rebuild"));
-    await waitFor(() => expect(screen.getAllByTestId("chat-plan-anchor")).toHaveLength(2));
+    await waitFor(() => request ? expect(screen.getByText("条件を組み直してください")).toBeInTheDocument() : expect(screen.getAllByTestId("chat-plan-anchor")).toHaveLength(2));
     one();
     expect(follows(screen.getByText("その後の返答"), block())).toBe(true);
     expect(scroll).toHaveBeenCalledTimes(1);
-    expect(scroll.mock.instances[0]).toBe(block());
+    expect(scroll.mock.instances[0]).toBe(request ? screen.getByText("条件を組み直してください") : block());
     expect(block()).toHaveStyle({ scrollMarginTop: "68px" });
     for (const marker of screen.getAllByTestId("chat-plan-anchor")) {
       expect(marker).toBeEmptyDOMElement();
