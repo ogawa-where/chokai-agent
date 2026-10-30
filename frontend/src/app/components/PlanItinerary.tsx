@@ -269,7 +269,7 @@ export function PlanItinerary({
                                     // お昼の札の名前を押しても、体験と同じく地図のピンへ寄る（研究者 2026-10-31：まとまったピンの2番目）
                                     <button
                                       type="button"
-                                      className="slot-title w-full text-left"
+                                      className="w-full text-left"
                                       aria-expanded={openNo === s.no}
                                       onClick={() => {
                                         const next = openNo === s.no ? null : s.no;
@@ -278,7 +278,15 @@ export function PlanItinerary({
                                         logEvent(conversationId, { kind: "activity", no: s.no });
                                       }}
                                     >
-                                      {s.title}
+                                      <span className="slot-title block">{s.title}</span>
+                                      <span className="block text-sm text-muted-foreground">{t("plan.lunch_tag")}</span>
+                                      {s.lunch && !s.lunch.packed && (
+                                        <span className="block text-sm text-body">
+                                          {s.lunch.experience && <span className="block">{s.lunch.experience}</span>}
+                                          {s.lunch.food && <span className="block">{t("plan.lunch_food", { food: s.lunch.food })}</span>}
+                                          {s.lunch.hours && <span className="block">{t("plan.lunch_hours", { hours: s.lunch.hours })}</span>}
+                                        </span>
+                                      )}
                                     </button>
                                   ) : (
                                   <p
@@ -294,12 +302,12 @@ export function PlanItinerary({
                                       : s.title}
                                   </p>
                                   )}
-                                  {s.kind === "lunch" && <span className="text-sm text-muted-foreground">{t("plan.lunch_tag")}</span>}
                                   <LunchDetails
                                     slot={s}
                                     busy={busy || readOnly}
                                     readOnly={readOnly}
                                     onAction={onAction}
+                                    withoutSummary={s.kind === "lunch"}
                                   />
                                   {/* 詳しく見るは本文と選択肢の後に1行で（「お昼」の札の横に並ぶと読みにくい。計画69 の実機） */}
                                   {hasLunchDetail(s) && <div className="timeline-details"><button type="button" className="plan-action" onClick={() => setSelected(s.no)}>{t("timeline.details")}</button></div>}
@@ -443,13 +451,11 @@ function LunchDetails({
   slot,
   busy,
   readOnly,
-  onAction,
-}: {
+  onAction, withoutSummary = false }: {
   slot: Slot;
   busy: boolean;
   readOnly: boolean;
-  onAction: (action: PlanAction) => void;
-}) {
+  onAction: (action: PlanAction) => void; withoutSummary?: boolean }) {
   const { t } = useLang();
   const lunch = slot.lunch;
   if (!lunch) return null;
@@ -463,7 +469,7 @@ function LunchDetails({
   };
   return (
     <div className="flex flex-col gap-2 text-sm text-body">
-      {slot.kind === "lunch" && !lunch.packed && (
+      {slot.kind === "lunch" && !lunch.packed && !withoutSummary && (
         <>
           {lunch.experience && <p>{lunch.experience}</p>}
           {lunch.food && <p>{t("plan.lunch_food", { food: lunch.food })}</p>}
