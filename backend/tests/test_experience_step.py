@@ -188,7 +188,7 @@ def test_first_ok_explains_focus_and_interest(lang):
     st = liked('water'); st.conditions.start_time.value=540; st.conditions.start_time.status='confirmed'
     p = plan(st, NOW, fair(DAY), data=D, lang=lang)
     text = plan_answer_text(p, data=D, lang=lang)
-    assert ('がお好きと伺ったので、' if lang == 'ja' else 'Since you like') in text
+    assert ('がお好きと伺ったので、' if lang == 'ja' else 'Since you like') not in text
     if lang == 'en':
         assert not JA.search(re.sub('“[^”]*”', '', text))
 

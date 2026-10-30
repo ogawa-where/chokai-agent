@@ -175,6 +175,8 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
                     combined.append(op)
         if combined:
             return combined
+    if re.search(r'滝|\b(?:waterfalls?|falls)\b', text) and re.search(r'足|追加|入れ|\b(?:add|include)\b', text):
+        return [PlanEditOp(op='add', kind='waterfall')]
     # 計画71 第2周：お昼の枠を外す・お弁当にする（「お昼いらない」を「お弁当の案」に読み替えない）
     if _NO_LUNCH.search(text):
         return [PlanEditOp(op='set_lunch', kind='none')]
@@ -469,11 +471,30 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
                 return next((a for a in old if {data.activities[a].primary_tag, data.activities[a].secondary_tag} & set(tags)), None)
         return names[0] if names else resolve_reference(value, ctx, data) if re.search(r'そこ|there|that|it', value) else None
 
+    # 種類を端に寄せる依頼は、同種が複数あっても端の実際の場所を先に確認する。
+    boundary = re.search(r'最後|最初|\b(?:last|first|at the end)\b', text, re.I)
+    requested_tags = _tags(text)
+    if boundary and requested_tags and not _mentions(text, data, ctx) and not re.search(r'午前|午後|夕|朝|\b(?:morning|afternoon|evening)\b', text, re.I):
+        ordered = sorted(old.values(), key=lambda row: int(row.start.replace(':', '')))
+        first = bool(re.search(r'最初|\bfirst\b', boundary[0], re.I))
+        edge = ordered[0 if first else -1] if ordered else None
+        matching = [row for row in ordered if {data.activities[row.activity_id].primary_tag, data.activities[row.activity_id].secondary_tag} & set(requested_tags)]
+        if edge in matching:
+            name = title(edge, data, lang)
+            position = ('first' if first else 'last') if lang == 'en' else ('最初' if first else '最後')
+            note = f"The {position} stop is already {name}." if lang == 'en' else f"{position}は{name}です。"
+            others = [title(row, data, lang) for row in matching if row != edge]
+            if others:
+                note += (" The other stops of this kind remain at their current times: " + ', '.join(others) + '.' if lang == 'en' else '同じ種類の' + '、'.join(others) + 'は今の時間のままです。')
+            result = shown.model_copy(deep=True)
+            result.change_note, result.question = note, None
+            return result
+
     # 時刻を先に変更し、内容はまとめて一度だけ組む。
     for op in sorted(ops, key=lambda o: o.op not in ('set_start', 'set_end', 'extend_evening')):
         tags = [x for x in (op.kind or '').split(',') if x in ('mountain', 'wetland_forest', 'water', 'faith_history', 'food', 'onsen', 'snow', 'drive_cycle')] or _tags(op.kind or '')
         target = resolve(op.target, allow_kind=True)
-        if op.op in ('add', 'replace') and (op.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'shorter') or op.kind and re.search(r'屋内|室内|\bindoor(?:s)?\b', op.kind, re.I)):
+        if op.op in ('add', 'replace') and (op.kind in ('sea', 'waterfall', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'shorter') or op.kind and re.search(r'屋内|室内|\bindoor(?:s)?\b', op.kind, re.I)):
             # 海沿い・屋内などの施設属性は、実際に入る候補のIDへ解決する。
             from app.usecases.planning.travel import travel_minutes
             anchor = next((data.activities[a].first_site for a in old), None)
@@ -482,7 +503,10 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
             for activity in candidates:
                 if activity.id in old or activity.id in {d.id for d in st.dismissed}:
                     continue
-                if op.kind == 'sea':
+                if op.kind == 'waterfall':
+                    if not re.search(r'滝|\b(?:waterfalls?|falls)\b', activity.title, re.I):
+                        continue
+                elif op.kind == 'sea':
                     if not near_sea(activity, data):
                         continue
                 elif op.kind == 'short_walk':

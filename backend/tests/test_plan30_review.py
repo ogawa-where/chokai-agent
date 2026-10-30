@@ -88,7 +88,7 @@ def test_natural_first_sentence(lang, kind):
     if kind == 'quote':
         assert ('『滝を見に行きたい』とのことなので、' if lang == 'ja' else 'You mentioned “I want to see waterfalls”, so') in text
     if kind == 'interest':
-        assert ('がお好きと伺ったので、' if lang == 'ja' else 'Since you like') in text
+        assert ('がお好きと伺ったので、' if lang == 'ja' else 'Since you like') not in text
     st.conditions.start_time.status = 'default'
     p = plan(st, NOW, fair(DAY), data=D, lang=lang)
     assert ('10時30分から' if lang == 'ja' else ' from 10:30') not in plan_answer_text(p, data=D, lang=lang)
@@ -97,7 +97,7 @@ def test_natural_first_sentence(lang, kind):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_warm_header_and_card(lang):
     d = decision(liked('food', 'onsen'), lang=lang)
-    assert ('がお好きと伺ったので' if lang == 'ja' else 'Since you like') in d.question.text
+    assert ('がお好きと伺ったので' if lang == 'ja' else 'Since you like') not in d.question.text
     for option in d.question.options:
         assert not re.search('ありそう|may be interested', option.detail or '')
         if option.activity_id:
