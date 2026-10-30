@@ -164,6 +164,14 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
                     combined.append(op)
         if combined:
             return combined
+    # 昼食は体験の追加ではなく、データの食事場所へ解決する。
+    if re.search(r'お昼|昼食|昼は|ごはん|\b(?:lunch|meal)\b', text):
+        for spot in data.lunch_spots.values():
+            names = list(spot.name.values())
+            words = [word for word in ('牧場', 'ジェラート', 'gelato', 'farm')
+                     if word in text and word in str((spot.name, spot.food)).casefold()]
+            if any(name.casefold() in text for name in names) or words:
+                return [PlanEditOp(op='set_lunch', target=spot.id)]
     # 昼食の長さを帰着延長へ、休憩を体験追加へ写さない。
     if re.search(r'お昼|昼食|ごはん|食後|\b(?:lunch|meal|eating)\b', text):
         if re.search(r'長く|ゆっくり|急ぎたくない|\b(?:longer|not rush|don.t want to rush)\b', text):
@@ -182,7 +190,7 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
         if current == 0:
             return [PlanEditOp(op='more', when='afternoon', kind='one')]
         return [PlanEditOp(op='fewer', when='afternoon', count=min(3, max(1, current - 1)), kind='one')]
-    if re.search(r'歩く.*(?:少なめ|軽め|減ら)|歩くところ.*減ら|写真.*ゆっくり|休憩多め|全体.*ゆったり|ゆったりした|予定を詰めず|のんびりしたい|休む時間を取りたい|'
+    if re.search(r'もう少しゆっくり(?!したい)|もっとゆっくり(?:め|に)|のんびり(?:に|め)|余裕を持|\b(?:slower|more relaxed|less packed)\b|歩く.*(?:少なめ|軽め|減ら)|歩くところ.*減ら|写真.*ゆっくり|休憩多め|全体.*ゆったり|ゆったりした|予定を詰めず|のんびりしたい|休む時間を取りたい|'
                  r'less walking|reduce the walking|more breaks|(?:whole day|it) more relaxed|nothing too strenuous|'
                  r'time for (?:photos|a break)|end of the day.*unhurried', text):
         return [PlanEditOp(op='fewer', kind='relaxed', when='afternoon' if re.search(r'午後|afternoon', text) else None)]
@@ -221,7 +229,7 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
     parsed = parse_time_text(text, sun_times(shown.date)) if shown.date else None
     if parsed and re.search(r'出発|出たい|から|\b(?:start|leave|depart|around)\b', text):
         out.insert(0, PlanEditOp(op='set_start', time=user_text))
-    elif parsed and re.search(r'帰りたい|まで|\b(?:until|back by|end)\b', text):
+    elif parsed and re.search(r'帰りたい|帰り.*電車|かえり.*でんしゃ|まで|\b(?:until|back by|end|return.*train)\b', text):
         out.insert(0, PlanEditOp(op='set_end', time=user_text))
     # 複数の名指し操作は節ごとに読み、種類と時間帯は既存の辞書を使う。
     for clause in re.split(r'[。;；]|(?<=外して)[、 ]*|(?:、|,|\band\b)(?=\s*(?:remove|add|move|replace|keep))', text):
@@ -233,6 +241,12 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
             op = _from_spec(spec)
             if op not in out:
                 out.append(op)
+    if not out and re.search(r'外して|なしで|やめて|\b(?:remove|drop|skip|take out)\b', text):
+        # プランに無い場所を外す依頼は、会話の間は入れない扱いにする。
+        from app.usecases.planning.edit_parse import mentioned_activities
+        absent = [a for a in mentioned_activities(text, data) if a not in activities(shown)]
+        if absent:
+            out.append(PlanEditOp(op='remove', target=absent[0]))
     if not out:
         from app.usecases.plan_day import _day_shape_actions, _looks_like_time_proposal
         if parsed and _looks_like_time_proposal(user_text, sun_times(shown.date)):
@@ -477,6 +491,13 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
                 spec = EditSpec(op='keep', keep=keep)
         elif op.op == 'more' or op.op == 'add' and not target and tags:
             spec = EditSpec(op='add_one', tags=tags, when=op.when)
+        elif op.op == 'remove' and target and target not in old:
+            from app.schemas.plan import Dismissed
+            st.dismissed = [x for x in st.dismissed if x.id != target] + [Dismissed(id=target)]
+            name = title(_Named(target, data.activities[target].title), data, lang)
+            already_notes.append(f'{name} is not in the current plan. I will leave it out in this conversation.' if lang == 'en'
+                                 else f'{name}は今のプランに入っていません。この会話では入れないようにしますね。')
+            continue
         elif op.op in ('add', 'remove', 'replace', 'move') and target:
             spec = EditSpec(op=op.op, target=target, with_id=resolve(op.with_), tags=_tags(op.with_ or '') or tags, when=op.when)
             if op.op in ('remove', 'replace'):
@@ -741,6 +762,16 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
             reply += (' No other reachable experience lunch spot was found nearby; you can bring a packed lunch.' if lang == 'en' else 'この近くで体験と結びついたお昼の場所はほかに見つかりませんでした（お弁当を持っていく案もあります）。')
         result = shown.model_copy(deep=True)
         result.question = Question(kind='edit', key='edit', text='', free_text=False, options=[QuestionOption(label=label, action=PlanAction(kind='edit', value=s.dumps()) if s else PlanAction(kind='skip_question', key='edit')) for label, s in options] or [QuestionOption(label='Keep as is' if lang == 'en' else 'このままで', action=PlanAction(kind='skip_question', key='edit'))])
+    explicit_lunch = next((o for o in ops if o.op == 'set_lunch' and o.target in data.lunch_spots), None)
+    if explicit_lunch:
+        selected = next((s.lunch.spot_id for s in result.slots if s.lunch and s.lunch.spot_id), None)
+        if selected != explicit_lunch.target:
+            name = data.lunch_spots[explicit_lunch.target].name.get(lang, explicit_lunch.target)
+            reply = (f'{name} does not fit the current route and opening hours. Lunch stays as shown.' if lang == 'en'
+                     else f'{name}は今の移動と営業時間に合わないため、お昼は表示中の場所のままです。')
+    if already_notes and not valid:
+        reply = (' ' if lang == 'en' else '').join(already_notes)
+        result.question = None
     if lunch_requested and options and not result.question:
         result.question = Question(kind='edit', key='edit', text='', free_text=False, options=[QuestionOption(label=label, action=PlanAction(kind='edit', value=spec.dumps())) for label, spec in options if spec])
     # 時刻の変更には削除の案を出さない（計画52 task15：入らなければ新しい時間で組み直す）。
@@ -762,6 +793,8 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
             result.question.options = [o for o in result.question.options if o.action.kind == 'skip_question' or (o.action.kind == 'edit' and EditSpec.loads(o.action.value).op not in ('remove', 'keep', 'replace'))]
             if not result.question.options:
                 result.question.options = [QuestionOption(label='Keep as is' if lang == 'en' else 'このままで', action=PlanAction(kind='skip_question', key='edit'))]
+    if already_notes:
+        result.plan_state.dismissed = st.dismissed
     result.plan_state.day.edit_area = None
     result.first_ok = False
     if not stable:
@@ -818,9 +851,12 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     if guarded and time_notes:
         reply = guarded.text
         if not result.question or not any(o.action.kind != 'skip_question' for o in result.question.options):
-            start = shown.plan_state.conditions.start_time.value or 540
-            label = f'Depart at {clock(start)}' if lang == 'en' else f'{clock(start)}出発のままにする'
-            result.question = Question(kind='edit', key='edit', text='', free_text=False, options=[QuestionOption(label=label, action=PlanAction(kind='set_condition', key='start_time', value=start))])
+            result.question = Question(kind='edit', key='edit', text='', options=[QuestionOption(label='Keep as is' if lang == 'en' else 'このままで', action=PlanAction(kind='skip_question', key='edit'))])
+        if any(o.op == 'set_end' for o in ops):
+            end = clock(st.conditions.end_time.value or 0)
+            names = (' / ').join(title(row, data, lang) for row in old.values())
+            reply = (f'{names} cannot fit before {end}, including travel from the current departure. No shorter itinerary was verified; the displayed plan stays.' if lang == 'en'
+                     else f'今の出発から{end}までには、移動を含めて{names}が入りません。短くしても成立する行程を確認できなかったため、表示中のプランを残しています。')
     recent = [e.get('reply', '') for e in shown.plan_state.edits[-3:]]
     recent += turn.recent_assistant[-3:] + [turn.prev_assistant, shown.change_note or '']
     single_fewer = len(old) == 1 and any(o.op == 'fewer' for o in ops) and not changed
@@ -969,6 +1005,8 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     if not changed:
         failures.extend({'op': o.op, 'reason': 'unchanged'} for o in valid if o.op not in failed)
     record = PlanEditResult(status='partial' if changed and failures else 'applied' if changed else 'offered' if result.question else 'unchanged', applied=applied_ops, not_applied=failures, reply=reply, changed=changed)
+    if already_notes and not valid:
+        reply = (' ' if lang == 'en' else '').join(already_notes)
     result.change_note = reply
     result.edit_result = record.model_dump()
     result.__pydantic_private__ = dict(result.__pydantic_private__ or {}, _edit_tool_log={'request': {'source': 'text' if read_ops else 'llm', 'ops': [o.model_dump(mode='json', by_alias=True, exclude_none=True) for o in ops]}, 'result': record.model_dump(exclude={'reply', 'changed'})})
