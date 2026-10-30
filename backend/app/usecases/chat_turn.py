@@ -1094,7 +1094,16 @@ def _base_chat_plan_text(payload, turn, settings):
         if reply_key(text) and reply_key(text) == reply_key(_plain(turn.prev_assistant or '')):
             text = ('As before, ' + text[:1].lower() + text[1:]) if turn.lang == 'en' else 'さきほどと同じで、' + text
         return text
-    text = distinct_plan_reply(text, getattr(turn, 'recent_assistant', []), turn.lang, changed=changed)
+    if payload.status == 'ok':
+        # 計画71：行程が無い（組めなかった・聞き返し）ときに「行程はこのままです」と言わない
+        text = distinct_plan_reply(text, getattr(turn, 'recent_assistant', []), turn.lang, changed=changed)
+    elif payload.status == 'no_plan' and text:
+        # 組めない理由の長い文を同じまま繰り返さない。まだ組めないことと、変え方だけを言う
+        from app.usecases.conversation_memory import _plain, reply_key, _sentences
+        if any(reply_key(text) in reply_key(_plain(old)) for old in (getattr(turn, 'recent_assistant', []) or [])[-3:]):
+            advice = [x for x in _sentences(text) if re.search(r'ほかの地域|9時から|different area|starting at|Start at', x)]
+            head = 'Still no plan with these conditions.' if turn.lang == 'en' else 'この条件では、まだ組めません。'
+            text = head + (' ' if turn.lang == 'en' else '') + ''.join(advice or [('Change a condition with the chips below.' if turn.lang == 'en' else '条件を変えるチップから選べます。')])
     if before is not None and before.status == 'ok' and payload.status == 'ok':
         # 計画54：直しの返事で直前と同じ一文（「お昼は…のままです」・同じ断りの並べ替え）を繰り返さない
         from app.usecases.conversation_memory import _plain
@@ -1726,7 +1735,8 @@ async def stream_chat_turn(
                         if edit_log:
                             yield {'event': 'edit_requested', 'data': edit_log['request']}
                             yield {'event': 'edit_result', 'data': edit_log['result']}
-                        if event["name"] == 'edit_plan' and not asks_fact_beyond_plan(turn.user_text):
+                        if (event["name"] == 'edit_plan' and not asks_fact_beyond_plan(turn.user_text)
+                                and turn.plan_payload is not None and turn.plan_payload.status == 'ok'):
                             # Delegation returned the shown plan as a question, without an edit payload.
                             # There is no edit narration for the model to write: don't let it echo history.
                             text = 'The plan remains unchanged.' if lang == EN else 'プランは変えていません。'

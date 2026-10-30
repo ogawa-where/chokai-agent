@@ -199,6 +199,32 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     return payload
 
 
+def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, weather, data, lang: str) -> None:
+    """組めなかった（no_plan）ときは、何を変えると組めるかを1文で言い、変え方のチップを出す（計画71 R6）。
+    実際に組み直して組めると確かめた変え方だけを言う。"""
+    from app.schemas.plan import Chip
+    from app.usecases.planning.intake import clock
+    start = st.conditions.start_time
+    sentence = ""
+    if start.value is not None and start.value < 540 and start.status in ("confirmed", "inferred"):
+        alt = st.model_copy(deep=True)
+        alt.conditions.start_time.value = 540
+        _, retry = _assemble(alt, now, weather, data)
+        if retry.plan is not None and any(it.act for it in retry.plan.items):
+            if lang == "en":
+                sentence = f"Nothing is open from {clock(start.value, lang)}, but starting at 9:00 works."
+                label = "Start at 9:00"
+            else:
+                sentence = f"{clock(start.value, lang)}からだと開いている体験がありません。9時からにすると組めます。"
+                label = "9時から出発にする"
+            payload.chips = [Chip(id="time:540", label=label), *[c for c in payload.chips if c.id != "time:540"]][:4]
+    if not sentence and res.other_area_ok:
+        sentence = ("A different area could work. Pick one below or tell me the area." if lang == "en"
+                    else "ほかの地域なら組めそうです。下から選ぶか、地域を教えてください。")
+    if sentence and sentence not in payload.notes:
+        payload.notes.append(sentence)
+
+
 def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
           action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
     """状態（と操作）からプランを組む。lang は出力の文（規則の文・確認先）の言語だけを選ぶ（判定には使わない）。"""
@@ -302,6 +328,17 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                 and st.conditions.party_size.status == "default"):
             if "premise:party_count" not in st.asked:
                 st.asked.append("premise:party_count")
+    if st.origin is not None and st.conditions.visit_date.value is not None:
+        from app.usecases.planning.origin import winter_closed_origin, closed_origin_question
+        if winter_closed_origin(st.origin, PlanContext.build(data, st, now, weather), data):
+            # 計画71 R6：閉鎖中の山上は出発地にできない。受け止めたふりをせず、理由を言って別の出発地を聞く
+            closed = st.origin
+            st.origin = None
+            payload = PlanPayload(status='need_question', plan_state=st, question=closed_origin_question(st, closed, data, lang))
+            if active(st):
+                from app.usecases.planning.intake import utterance
+                utterance(payload, state, now, weather, data, lang, action, question_text=payload.question.text)
+            return payload
     apply_weakest_member(st, state)
     if (action is not None and action.kind == "set_condition" and action.key == "interest"
             and "interest" in state.asked and result.change_note is None):
@@ -513,6 +550,9 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         question=(None if st.intake or (action is not None and action.kind in ("undo", "restore"))
                   else render.question(st, res, ctx, lang)), plan_state=st,
     )
+
+    if payload.status == "no_plan":
+        _no_plan_advice(payload, st, res, now, weather, data, lang)
 
     from app.usecases.planning.assemble import extensions, spare_minutes
     if res.plan and st.day.addon and st.day.addon not in {it.act.id for it in res.plan.items if it.act}:
