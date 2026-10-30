@@ -268,7 +268,17 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
         end = clock(PlanContext.build(data, state, now, weather).end)
         if already:
             s = old[spec.target]
-            text = f'{title(s, data, lang)} is already in your plan ({s.start}–{s.end}).' if lang == 'en' else f'{title(s, data)}はもうプランに入っています（{s.start}〜{s.end}）。'
+            text = f'{title(s, data, lang)} is already in your plan ({s.start}–{s.end}).' if lang == 'en' else f'{s.title}はもうプランに入っています（{s.start}〜{s.end}）。'
+            # 計画71 第2周：もう入っている場所に、延ばす・替える案を添えない（入っているのに入れる案は矛盾）
+            payload = shown.model_copy(deep=True)
+            payload.plan_state = state.model_copy(deep=True)
+            payload.plan_state.day.edit_area = None
+            payload.question = None
+            payload.addon_offer = None
+            payload.first_ok = False
+            payload.change_note = text
+            push_edit(payload.plan_state, f'{spec.op}:{spec.target}', 'offered', {'reason': 'already', 'options': []}, text)
+            return EditOutcome('offered', payload, text, 'already', [])
         else:
             subject = title(old[spec.target], data, lang) if spec.target in old else title(_Named(spec.target, data.activities[spec.target].name(lang)), data, lang) if spec.target in data.activities else ('another experience' if lang == 'en' else 'もう1つ')
             # 雨の日版は屋根のある体験に絞っている。時間の窓ではなく雨を理由に言う（正直な1節）

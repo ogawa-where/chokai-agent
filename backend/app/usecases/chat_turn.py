@@ -1067,6 +1067,8 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
         queries=[str(q) for q in queries] if queries else None,
         pattern=str(pattern) if pattern else None,
         presearch=presearch,
+        out_of_scope=tool == "scope_note" and bool(re.search(
+            r"無関係|関係な|範囲外|関連(?:が)?な|unrelated|out of scope|not related|irrelevant", str(args.get("reason") or ""), re.I)),
     )
 
 
@@ -1328,6 +1330,23 @@ def _search_payload(raw: str) -> dict:
         return {}
 
 
+def _topic_covered(raws: Sequence[str], place_terms: Sequence[str], terms: Sequence[str]) -> bool:
+    """最初の検索が、同じ場所（場所が決まるときだけ）・同じ話題の語を含む問いでもう当たっているか（言い回しが違う2回目の検索を省く）。"""
+    for raw in raws:
+        payload = _search_payload(raw)
+        if payload.get("error") or not payload.get("hits"):
+            continue
+        queries = _nfkc_text(" ".join(str(q) for q in payload.get("queries") or []))
+        if place_terms and any(_nfkc_text(p) in queries for p in place_terms) \
+                and any(_nfkc_text(t) in queries for t in terms):
+            return True
+    return False
+
+
+def _nfkc_text(value: str) -> str:
+    return unicodedata.normalize("NFKC", value or "").casefold()
+
+
 def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], settings: Settings,
                 store: Any | None, *, search_outputs: list[str] | None = None) -> _Recheck | None:
     """話題の語（言い換えの組）で行を探し（場所があればその場所に触れた節だけ）、問いで意味検索する。
@@ -1346,16 +1365,22 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
     lines = recheck_lines(settings, terms, place_terms, question=user_text, absence=absence, already=already)
     ctx = ToolContext(settings=settings, store=store)
     searched = False
+    covered = False
     try:
         searched = any(
             isinstance(payload, dict) and not payload.get("error")
             and user_text in payload.get("queries", []) and "hits" in payload
             for raw in (search_outputs if search_outputs is not None else tool_texts) for payload in [_search_payload(raw)]
         )
+        covered = not searched and _topic_covered(
+            search_outputs if search_outputs is not None else tool_texts, place_terms, terms)
+        searched = searched or covered
         hits = [] if searched else recheck_search_hits(ctx, user_text, terms, place_terms, already=already)
     except Exception:  # noqa: BLE001 - 意味検索に失敗しても行の結果で続ける
         logger.exception("recheck: 意味検索に失敗した")
         hits = []
+    if covered and not lines:
+        return None  # 最初の検索で同じ場所・話題を当てていて、原文にも新しい行が無い（言い直しの検索を重ねない）
     while lines or hits:  # 書き直しの文脈を増やしすぎない（行は語の重なりの少ない方から落とす）
         size = len(json.dumps(lines, ensure_ascii=False)) + len(json.dumps(hits, ensure_ascii=False))
         if size <= RECHECK_MAX_CHARS:
@@ -1466,6 +1491,20 @@ async def stream_chat_turn(
     # prepare_turn has already saved the user bubble; emit the next question through
     # the normal plan/answer events so the router persists it after that bubble.
     turn.user_text = turn.user_text or _last_user_text(messages)
+    # 計画71 第2周：先頭の相づち（「ふーん。お昼はどこ？」）は前置きにせず、続く問いを読む
+    from app.usecases.planning.followup import strip_filler
+    stripped = strip_filler(turn.user_text)
+    if stripped != turn.user_text:
+        for index in range(len(messages) - 1, -1, -1):
+            m = messages[index]
+            if isinstance(m, Mapping):
+                if m.get('role') == 'user':
+                    messages[index] = {**m, 'content': stripped}
+                    break
+            elif getattr(m, 'type', None) == 'human' or getattr(m, 'role', None) == 'user':
+                messages[index] = HumanMessage(content=stripped)
+                break
+        turn.user_text = stripped
     previous_messages = list(messages)
     def message_role(m):
         return m.get('role') if isinstance(m, dict) else getattr(m, 'role', None) or {'human': 'user', 'ai': 'assistant'}.get(getattr(m, 'type', ''))
@@ -1493,11 +1532,40 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=proposal.change_note))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
+    from app.usecases.planning.followup import sunset_reply
+    sunset = sunset_reply(turn, settings)
+    if sunset:
+        turn.payloads.append(sunset)
+        yield {"event": "plan", "data": plan_event_data(sunset)}
+        yield _event('token', TokenEvent(text=sunset.change_note))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     from app.usecases.planning.followup import information_reply
     followup = information_reply(turn.user_text, shown, get_planning_data(settings), turn.lang)
     if followup:
         yield _event('token', TokenEvent(text=followup))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
+    from app.usecases.planning.followup import acceptance_edit_spec, pure_acceptance
+    accepted_spec = acceptance_edit_spec(turn.latest or shown, turn.user_text)
+    if accepted_spec is not None:
+        # 計画71 第2周：案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じ
+        from app.crud.jma_client import fetch_weather_context
+        from app.usecases.planning.edit_ops import run_plan_edit, _from_spec
+        if turn.weather is None:
+            turn.weather = await fetch_weather_context(settings=settings)
+        accepted = run_plan_edit([_from_spec(accepted_spec)], turn, settings, user_text=turn.user_text)
+        yield {"event": "plan", "data": plan_event_data(accepted)}
+        accepted_text = _chat_plan_text(accepted, turn, settings)
+        if accepted_text:
+            yield _event("token", TokenEvent(text=accepted_text))
+        accepted_highlights = []
+        try:
+            accepted_highlights = compute_highlights(accepted_text, turn.user_text, lang=turn.lang,
+                                                     plan_mode=True, plan_payload=accepted)
+        except Exception:
+            logger.exception("highlights: computation failed")
+        yield _event("done", DoneEvent(highlights=accepted_highlights, finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
         return
     talk = small_talk_kind(turn.user_text, lang)
     if not talk:
@@ -1511,7 +1579,7 @@ async def stream_chat_turn(
                        or shown.question.kind == 'edit'
                        or any(plan_day_module._short_reply(o.label) == short for o in shown.question.options)))
     consent = bool(plan_day_module.edit_turn_requested(turn))
-    if shown and shown.status == 'ok' and not choice and not consent and short in (
+    if shown and shown.status == 'ok' and not choice and not consent and pure_acceptance(turn.user_text) and short in (
             'それでいい', 'それで', 'これでいい', 'ok', 'okay', 'いいね', '決まり',
             "that's fine", 'sounds good', 'perfect'):
         yield _event('token', TokenEvent(text=(
@@ -1624,6 +1692,10 @@ async def stream_chat_turn(
             logger.exception("今のプランの要約を作れなかった")
             plan_block = await current_plan_block(turn.plan_payload.plan_state, payload=turn.plan_payload,
                                                   now=turn.now, weather=turn.weather, settings=settings, lang=turn.lang)
+    from app.usecases.planning.followup import sun_note
+    sun_text = sun_note(turn, turn.lang)
+    if sun_text:
+        plan_block = (plan_block + "\n\n" if plan_block else "") + sun_text
     hint = await _placeless_hint(turn, messages, settings)
     if hint is not None:
         logger.info("placeless: topic=%s places=%s from_plan=%s", hint.topic, hint.places, hint.from_plan)
@@ -1883,6 +1955,8 @@ async def stream_chat_turn(
         # 21編 §17: 流し終えた本文を照合し、違反があれば差し替える
         streamed = "".join(answer)
         sources = _turn_sources(tool_texts, turn.user_text, messages, settings)
+        if sun_text:
+            sources.tool_texts = [*sources.tool_texts, sun_text]
         no_grounded = NO_GROUNDED_ANSWER_EN if lang == EN else NO_GROUNDED_ANSWER
         try:
             replaced = await repair_turn_answer(

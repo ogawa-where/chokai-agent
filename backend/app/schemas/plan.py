@@ -123,6 +123,8 @@ class DayShape(BaseModel):
     lunch_spot: str | None = None
     # 計画52：昼食の依頼時だけ探索する寄り道の追加分。
     lunch_packed: bool = False
+    # 計画71 第2周：「お昼いらない」。お昼の枠を置かない。
+    lunch_skip: bool = False
     lunch_search_extra: int = Field(default=0, ge=0, le=30)
 
 
