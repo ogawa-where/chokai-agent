@@ -34,11 +34,9 @@ h2::after, .back h1::after { content: ""; display: block; width: 24mm; height: .
 .step-number { flex: 0 0 auto; }
 .research p { font-size: 11.5pt; line-height: 1.5; letter-spacing: -.025em; }
 .research p + p { margin-top: 1.5mm; }
-footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 22mm; padding: 5mm 16mm; background: var(--shadow); color: #FFFFFF; display: grid; grid-template-columns: 70mm 1fr; column-gap: 6mm; align-content: center; }
-.logos { grid-column: 1; grid-row: 1 / span 2; display: flex; align-items: center; gap: 3mm; height: 12mm; padding: 1.5mm 2mm; background: #FFFFFF; }
-.logos img { object-fit: contain; display: block; max-height: 9mm; }
-.logo-apu { width: 42mm; }
-.logo-cps { width: 21mm; }
+footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 24mm; padding: 5mm 16mm; border-top: .6mm solid #3E7656; color: var(--ink); display: grid; grid-template-columns: 70mm 1fr; column-gap: 6mm; align-content: center; }
+.logos { grid-column: 1; grid-row: 1 / span 2; display: flex; align-items: center; gap: 10mm; height: 13mm; }
+.logos img { object-fit: contain; display: block; height: 13mm; width: auto; mix-blend-mode: multiply; }
 .lab-url, .contact { grid-column: 2; font-size: 10pt; line-height: 1.7; white-space: nowrap; }
 .back { background: #FFFFFF; padding: 0 16mm; }
 .back-hero { display: block; width: 210mm; height: 60mm; margin-left: -16mm; object-fit: cover; object-position: 50% 20%; }
@@ -51,7 +49,6 @@ footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 22mm; padd
 .answer-url { margin: 6mm auto 0; max-width: 172mm; font-size: 13pt; line-height: 1.6; overflow-wrap: anywhere; }
 .device-note { margin-top: 12mm; font-size: 13pt; line-height: 2; }
 .back footer { grid-template-columns: 70mm 1fr; }
-.back .lab-url { align-self: center; grid-row: 1 / span 2; }
 .form-label { position: absolute; right: 16mm; bottom: 1mm; font-size: 8pt; }
 @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 </style>
@@ -115,31 +112,31 @@ footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 22mm; padd
         <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
       </div>
       <p class="lab-url"><a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="contact">問い合わせ：haruka.ogawa@cps.akita-pu.ac.jp</p>
       <p class="form-label">フォーム A</p>
     </footer>
   </section>
   <section class="page front" aria-label="宣伝チラシ">
     <header class="hero">
       <img class="hero-image" src="hero.webp" alt="雪渓の鳥海山と裾野の森、象潟の水田に映る空の水彩画">
-      <h1 aria-label="鳥海国定公園 体験ガイドAI"><span class="title-line">鳥海国定公園</span><span class="title-line">体験ガイド<span class="tcy">AI</span></span></h1>
+      <h1 aria-label="鳥海国定公園 AI と考える一日"><span class="title-line">鳥海国定公園</span><span class="title-line"><span class="tcy">AI</span> と考える一日</span></h1>
       <p class="illustration-credit">イラスト（AI生成）</p>
     </header>
     <div class="mountain-copy">
-      <p class="lead">AI に相談すると、あなたの希望に合わせて日帰りプランを組みます</p>
+      <p class="lead">AI に相談して、鳥海国定公園の日帰りプランを作る研究にご協力ください</p>
       <div class="main-column">
         <div>
-          <h2>できること</h2>
+          <h2>お願いしたいこと</h2>
           <ul class="features">
-            <li>希望に合わせた1日のプラン</li>
-            <li>滝・湧水・湿原・温泉など公園の体験から提案</li>
-            <li>地図とルートつき</li>
+            <li>AI のチャットに、行きたい場所ややってみたいことを伝えて、日帰りプランを作ってください（約8分）</li>
+            <li>使う前と後に、短いアンケートにお答えください</li>
           </ul>
         </div>
         <div class="flow">
           <h2>参加の流れ</h2>
           <ol class="steps">
             <li><span class="step-number">①</span><span>裏面の QR でアンケートを開く</span></li>
-            <li><span class="step-number">②</span><span>システムでプランを作る（約8分）</span></li>
+            <li><span class="step-number">②</span><span>AI のチャットでプランを作る（約8分）</span></li>
             <li><span class="step-number">③</span><span>使った後の質問に答える</span></li>
           </ol>
         </div>
@@ -176,6 +173,7 @@ footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 22mm; padd
         <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
       </div>
       <p class="lab-url"><a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="contact">問い合わせ：haruka.ogawa@cps.akita-pu.ac.jp</p>
       <p class="form-label">フォーム B</p>
     </footer>
   </section>
