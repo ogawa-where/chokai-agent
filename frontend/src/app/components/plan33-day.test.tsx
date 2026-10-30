@@ -177,3 +177,17 @@ it("hides lunch controls in read-only plans while retaining details", () => {
   expect(screen.getByText("今のお昼")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "詳しく見る" })).toBeInTheDocument();
 });
+
+it.each([false, true])("shows cloudy forecast independently of fair itinerary mode (English=%s)", (en) => {
+  const plan = day(en);
+  plan.mode = "fair";
+  plan.weather = { ...plan.weather, available: true, text: "くもり", pop: 40 };
+  show(plan, vi.fn(), en);
+  expect(screen.getByTestId("plan-weather")).toHaveTextContent(en ? "Cloudy skies forecast" : "くもりの予報");
+  expect(screen.getByTestId("plan-weather")).not.toHaveTextContent(en ? "Fair" : "晴れ");
+});
+it.each([false, true])("shows one honest no-forecast assumption (English=%s)", (en) => {
+  show(day(en), vi.fn(), en);
+  expect(screen.getByTestId("plan-weather")).toHaveTextContent(en ? "No forecast yet (planned assuming fair weather)" : "予報はまだ出ていません（晴れの前提で組んでいます）");
+  expect(screen.getByTestId("plan-weather")).not.toHaveTextContent(en ? "Fair forecast" : "晴れの予報");
+});

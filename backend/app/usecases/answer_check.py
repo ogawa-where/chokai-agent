@@ -443,7 +443,9 @@ EN_ASSERTIONS: tuple[tuple[re.Pattern, str], ...] = (
 
 def english_assertion_in(sentence: str) -> re.Match | None:
     """英語の言い切り（問いの文・否定の文は除く）。"""
-    if sentence.rstrip().endswith("?") or re.search(r"\bnot necessarily\b", sentence, re.I):
+    if (sentence.rstrip().endswith("?") or re.search(r"\bnot necessarily\b", sentence, re.I)
+            or re.search(r"\b(?:whether|if)\b", sentence, re.I)
+            and re.search(r"\b(?:couldn.t|could not|cannot|can.t|unable to)\s+(?:confirm|verify|determine|establish)\b", sentence, re.I)):
         return None
     for pat, _ in EN_ASSERTIONS:
         m = pat.search(sentence)
@@ -1384,7 +1386,7 @@ def _remove_doc_mention(text: str, s: int, e: int, retrieved) -> str:
         return text[:s] + text[item_end:]  # 出典の行の1項目
     from app.usecases.lang import EN, text_language
 
-    word = "the knowledge base" if text_language(text) == EN else "ナレッジ"
+    word = "the park's materials" if text_language(text) == EN else "公園の資料"
     return text[:s] + word + text[item_end:]
 
 

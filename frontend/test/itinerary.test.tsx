@@ -101,7 +101,7 @@ describe("行程だけのプラン", () => {
   it.each(["ja", "en"] as const)("%s: 雨の予報と読み取り専用の詳細", (lang) => {
     render(
       <LangProvider initial={lang}>
-        <PlanItinerary plan={{ ...plan, mode: "rain" }} readOnly onAction={vi.fn()} />
+        <PlanItinerary plan={{ ...plan, mode: "rain", weather: { ...plan.weather, text: "雨" } }} readOnly onAction={vi.fn()} />
       </LangProvider>,
     );
     expect(screen.getByTestId("plan-weather")).toHaveTextContent(

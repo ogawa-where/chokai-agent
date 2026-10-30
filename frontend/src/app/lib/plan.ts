@@ -564,3 +564,14 @@ export function sheetDayChecks(plan: PlanPayload): Notice[] {
 export function hasLunchDetail(slot: Slot): boolean {
   return slot.kind === "lunch" && !!slot.lunch?.spot_id && !slot.lunch.packed;
 }
+
+/** Forecast wording comes from the forecast, never from the itinerary's rain mode. */
+export function forecastLabel(weather: WeatherSummary, lang: "ja" | "en"): string {
+  const raw = weather.text?.trim() ?? "";
+  const match = raw.match(/^(晴れ?|くもり|曇り?|雨|雪)/);
+  const category = match?.[1];
+  if (!category) return raw || (lang === "ja" ? "天気の詳細は確認できません" : "Forecast details unavailable");
+  const key = category.startsWith("晴") ? "晴れ" : category.startsWith("曇") ? "くもり" : category;
+  const en: Record<string, string> = { "晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow" };
+  return lang === "ja" ? `${key}の予報` : `${en[key]} forecast`;
+}

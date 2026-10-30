@@ -206,10 +206,9 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         summary = render.weather_summary(res, forecast_ctx, lang)
         if summary.available:
             # Match the selected plan's prefecture and rain mode, not the first forecast.
-            rainy = res.plan.mode == "rain" if res.plan else summary.rainy
             match = re.match(r"\s*(晴れ?|くもり|曇り?|雨|雪)", summary.text or "")
-            if rainy or match:
-                category = "雨" if rainy else match[1]
+            if match:
+                category = match[1]
                 fc_pop = summary.pop
                 category = "晴れ" if category.startswith("晴") else "くもり" if category.startswith("曇") else category
                 text = {"晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow"}[category] if lang == "en" else category

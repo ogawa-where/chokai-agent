@@ -94,7 +94,7 @@ it("keeps inline answers after the latest text-only reply during intake", async 
 
 it.each(["ja", "en"] as const)("%s: forecast heading and no weather switch chips", (lang) => {
   setCurrentLang(lang);
-  const plan = { ...OK, mode: "rain" as const, weather: { ...OK.weather, pop: 50 }, chips: [{ id: "rain_mode", label: "Rain" }, { id: "fair_mode", label: "Fair" }] };
+  const plan = { ...OK, mode: "rain" as const, weather: { ...OK.weather, text: "雨", pop: 50 }, chips: [{ id: "rain_mode", label: "Rain" }, { id: "fair_mode", label: "Fair" }] };
   render(<><PlanChips plan={plan} disabled={false} onAction={vi.fn()} /><PlanItinerary plan={plan} onAction={vi.fn()} /></>);
   expect(screen.queryByTestId("plan-chips")).toBeNull();
   expect(screen.getByTestId("plan-weather")).toHaveTextContent(lang === "ja" ? "雨の予報・降水確率50%" : "Rain forecast · 50%");
