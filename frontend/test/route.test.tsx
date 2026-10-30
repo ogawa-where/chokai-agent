@@ -17,6 +17,7 @@ const leaflet = vi.hoisted(() => {
   const drawn = { lines: [] as Line[], markers: [] as { title: string }[] };
   const mapHandlers = new Map<string, (e: unknown) => void>();
   const map = {
+    latLngToContainerPoint: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
     attributionControl: { setPrefix: vi.fn(), addAttribution: vi.fn() },
     setView: vi.fn(),
     getZoom: () => 12,
@@ -31,6 +32,8 @@ const leaflet = vi.hoisted(() => {
     }),
     off: vi.fn(),
   };
+  let layerCount = 0;
+  const pinLayer = { addTo: () => pinLayer, clearLayers: vi.fn(), remove: vi.fn() };
   const layer = {
     addTo: () => layer,
     clearLayers: vi.fn(() => {
@@ -41,11 +44,12 @@ const leaflet = vi.hoisted(() => {
   const api = {
     // 本物の Leaflet と同じく、地図を作った節に自分のクラスを足す（React に消されないことを確かめる）
     map: vi.fn((el: HTMLElement) => {
+      layerCount = 0;
       el.classList.add("leaflet-container", "leaflet-touch");
       return map;
     }),
     tileLayer: vi.fn(() => ({ addTo: () => undefined })),
-    layerGroup: vi.fn(() => layer),
+    layerGroup: vi.fn(() => layerCount++ === 0 ? layer : pinLayer),
     divIcon: vi.fn((o: { html: string }) => o),
     latLng: vi.fn((lat: number, lon: number) => ({ lat, lng: lon })),
     latLngBounds: vi.fn((x: unknown) => x),
@@ -72,6 +76,7 @@ const leaflet = vi.hoisted(() => {
           return m;
         },
         setIcon: vi.fn(),
+        setOpacity: vi.fn(),
         setZIndexOffset: vi.fn(),
         getLatLng: () => ({ lat: 0, lng: 0 }),
       };
