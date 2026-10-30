@@ -217,6 +217,8 @@ def condition_change(text, today=date(2000, 1, 1)):
 def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
     """質問待ちのとき plan_day に回してよいか。疑問文は、依頼の形で条件・プランを含むときだけ回す。"""
     from app.usecases import plan_day as p
+    if shown and shown.status.startswith("need_") and proceed_reply(text):
+        return True
     if info_request(text):
         return False
     if shown and shown.status.startswith('need_') and data:
@@ -261,6 +263,14 @@ def more_experiences(text):
 def omakase_reply(text):
     t = _text(text).strip('。.!！?？ ')
     return bool(re.fullmatch(r"(?:わからない|分からない|どれでもいい|なんでもいい|どっちでもいい|どれでも|なんでも|何でも|任せる|任せます|お任せ|おまかせ|おすすめで|決めて|特にない)(?:で|に|お願い|お願いします|お願いしたい|ください|します|して|です|いいです)*|(?:i don't know|not sure|no idea|(?:anything|any|whatever|either) is fine|i'm fine with anything|no preference|anything|whatever|you decide|up to you|surprise me|(?:just )?recommend(?: something)?)(?:[,.]? please)?", t))
+
+
+def proceed_reply(text):
+    """カード中の、条件を足さずに作成を進める依頼。"""
+    return bool(re.fullmatch(
+        r"(?:プランを作って|組んでください|それで組んで)(?:ください|お願い(?:します)?)?"
+        r"|(?:please )?(?:make (?:a|the) plan|go ahead)(?: please)?",
+        _text(text).strip('。.!！?？ ')))
 
 
 def pending_clarification(shown, text):

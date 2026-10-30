@@ -850,3 +850,64 @@ def test_english_alias_named_site_is_acknowledged():
     from app.crud.activity_store import get_planning_data
     from app.usecases.planning.edit_parse import mentioned_activities
     assert mentioned_activities('Plan a day trip tomorrow around Mototaki Underflow.', get_planning_data())
+
+
+@pytest.mark.parametrize('text', ['Please make a plan.', 'プランを作って', '組んでください', 'それで組んで'])
+@pytest.mark.parametrize('key', ['visit_date', 'party', 'youngest', 'has_car', 'origin'])
+def test_b5_proceed_during_card(text, key):
+    from app.schemas.plan import DateChip
+    shown = card(key)
+    shown.date_chips = [DateChip(id='d1', label='明日', date=DAY)]
+    if key == 'visit_date':
+        shown.question = None
+    assert pending_plan_allowed(shown, text, data=DATA)
+    async def run():
+        result = await p.answer_pending_intake(p.PlanTurn(plan_payload=shown, user_text=text,
+            now=NOW, weather=fair(DAY)), Settings(question_writer=False))
+        if key == 'visit_date':
+            assert result.plan_state.conditions.visit_date.value == DAY
+            assert '明日' in p.plan_answer_text(result)
+        else:
+            assert result.question.key == key
+            assert result.plan_state == shown.plan_state
+    asyncio.run(run())
+
+
+def test_b5_selected_experience_ack_once():
+    from app.usecases.planning.intake import utterance
+    from app.schemas.plan import HistoryEntry
+    before = PlanState(intake=True)
+    state = before.model_copy(deep=True)
+    state.focus = 'ACT-0802'
+    state.history.append(HistoryEntry(seq=1, kind='choose', target='ACT-0802', reason='tap'))
+    payload = PlanPayload(status='need_date', plan_state=state)
+    utterance(payload, before, NOW, None, DATA, 'en',
+              user_text='I would like the Moriko Omonoimi Shrine and Takizawa Pilgrimage Footpath.')
+    answer = ' '.join(payload.notes)
+    assert answer.count('Moriko Omonoimi Shrine') == 1
+    assert 'it is.' in answer
+
+
+def test_b5_rain_question_keeps_selected_shrine():
+    from app.usecases.planning.situational import build_candidates
+    from app.usecases.planning.context import PlanContext
+    from app.schemas.plan import HistoryEntry, Interest
+    from planning_fakes import rain
+    state = PlanState(intake=True, focus='ACT-0802', chosen_values=['view', 'local'],
+        asked=['agentq', 'voi', 'values', 'experience', 'visit_date', 'start_time', 'stay', 'origin', 'party', 'has_car'])
+    state.history.append(HistoryEntry(seq=1, kind='choose', target='ACT-0802', reason='tap'))
+    state.origin = resolve_place('ORG-0011', DATA, 'en')
+    state.conditions.visit_date.value = DAY
+    state.conditions.visit_date.status = 'confirmed'
+    state.conditions.start_time.value = 540
+    state.conditions.start_time.status = 'confirmed'
+    for tag in ['wetland_forest', 'mountain', 'faith_history']:
+        state.interests[tag] = Interest(mean=2, n=1)
+    weather = rain(DAY)
+    ctx = PlanContext.build(DATA, state, NOW, weather)
+    candidates = build_candidates(state, ctx, 'en')
+    assert any(q.key == 'rain' for q in candidates)
+    state.weather_mode = 'fair'
+    state.asked.extend(['rain', 'effort', 'intake_done'])
+    result = p.plan(state, NOW, weather, data=DATA, lang='en')
+    assert 'ACT-0802' in {s.activity_id for s in result.slots}

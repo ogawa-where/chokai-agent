@@ -142,7 +142,12 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
     concern = "rain_concern" in state.asked
     if state.weather_mode == "auto" and base[1].plan and (base[1].plan.mode == "rain" or concern):
         rain, fair = probe(changed("weather_mode", "rain")), probe(changed("weather_mode", "fair"))
-        if rain and fair and (preference_material(rain, fair) or concern):
+        # 名指しした体験1件の可否も、雨の方針を尋ねる理由になる。
+        requested = {h.target for h in state.history if h.kind in ("choose", "named") and h.target in ctx.data.activities}
+        def requested_in(result):
+            return {it.act.id for it in result[1].plan.items if it.act and it.act.id in requested} if result and result[1].plan else set()
+        requested_changes = requested_in(rain) != requested_in(fair)
+        if rain and fair and (preference_material(rain, fair) or concern or requested_changes):
             summary = render.weather_summary(base[1], base[0], lang)
             pop = (f" ({summary.pop}% chance)" if en else f"（降水確率{summary.pop}%）") if summary.pop is not None else ""
             reason = f"Rain is forecast for {day}{pop}" if en else f"{day}は雨の予報{pop}です"
