@@ -23,6 +23,7 @@ const leaflet = vi.hoisted(() => {
   const mapHandlers = new Map<string, (e: unknown) => void>();
   const map = {
     latLngToContainerPoint: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
+    project: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
     attributionControl: { setPrefix: vi.fn(), addAttribution: vi.fn() },
     setView: vi.fn(),
     fitBounds: vi.fn(),

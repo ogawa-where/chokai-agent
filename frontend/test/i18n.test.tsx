@@ -45,6 +45,7 @@ const leaflet = vi.hoisted(() => {
     getBoundsZoom: () => 12,
     // 1度 = 10000px。離れた地点は別の札にする。
     latLngToContainerPoint: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
+    project: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
     on: (ev: string, fn: (e: unknown) => void) => {
       mapHandlers.set(ev, fn);
       return map;
