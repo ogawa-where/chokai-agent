@@ -572,8 +572,11 @@ def test_b2_delegated_date_single_ack(lang):
             user_text='任せる' if lang == 'ja' else 'up to you', now=NOW, weather=fair(DAY), lang=lang),
             Settings(question_writer=False))
         text = result.question.text if result.question else ' '.join(result.notes)
-        label = shown.date_chips[0].label
+        # 計画71：チップの Today 10/30 を会話の文に流用しない。
+        label = 'today, Oct 30' if lang == 'en' else shown.date_chips[0].label
         assert text.count(label) == 1
+        if lang == 'en':
+            assert shown.date_chips[0].label not in text
         assert '（金）' not in text and 'Fri, Oct 30' not in text
     asyncio.run(run())
 
