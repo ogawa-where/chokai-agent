@@ -87,6 +87,7 @@ class Interest(BaseModel):
 
 
 class Dismissed(BaseModel):
+    automatic: bool = Field(default=False, exclude_if=lambda value: not value)
     id: str
     reason: DismissReason = "none"
 

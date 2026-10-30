@@ -149,6 +149,8 @@ def describe_change(before, after, data, lang='ja', op=None):
 def _prepare(spec, state, shown, data):
     st = state.model_copy(deep=True)
     old = activities(shown)
+    if shown.mode == 'rain' and st.weather_mode == 'auto':
+        st.weather_mode = 'rain'
     d = st.day
     d.short_activities = list(dict.fromkeys([*d.short_activities, *spec.short_ids]))
     if spec.counts:
@@ -162,6 +164,7 @@ def _prepare(spec, state, shown, data):
     d.include = {a: 'any' for a in old if not (spec.op in ('remove', 'replace', 'keep') and (a == spec.target or spec.op == 'keep'))}
     d.want_tags = []
     if spec.op == 'extend' and spec.keep:
+        d.edit_area = shown.area.id if shown.area else None
         d.include = {a: 'any' for a in spec.keep}
         if spec.target and spec.when:
             d.include[spec.target] = spec.when
@@ -375,7 +378,7 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
                     options.append((t('edit.area_offer', lang, area=alternative.area.name), option))
         if spec.op in ('add', 'add_one') and not already:
             for dismissed in state.dismissed:
-                if dismissed.id not in data.activities or dismissed.id in old:
+                if not dismissed.automatic or dismissed.id not in data.activities or dismissed.id in old:
                     continue
                 restore = EditSpec(op='add', target=dismissed.id)
                 trial = _prepare(restore, state, shown, data)
