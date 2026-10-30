@@ -20,3 +20,9 @@ mark.answer-mark {
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+
+/* Reserve three lines while events arrive so the user-message anchor stays still. */
+.chat-thinking { align-items: flex-start; min-height: 84px; }
+.chat-thinking-status { line-height: 28px; }
+.chat-thinking-summary { white-space: normal; line-height: 1.6; }
+.chat-thought ul { margin: 8px 0; padding-left: 20px; }

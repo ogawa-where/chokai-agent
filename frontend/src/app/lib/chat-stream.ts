@@ -30,6 +30,7 @@ export interface ToolStartPayload {
   queries?: string[];
   pattern?: string;
   presearch?: boolean;
+  planKey?: string;
 }
 
 /** event: tool_end（フィールドは 04編 §4.5-3 で確定）。表示専用の要約でチャンク本文は載らない。 */

@@ -76,6 +76,7 @@ class _TurnRecord:
         self.answer_saved = False
         self.queries: dict[str, list[str]] = {}
         self.tools: list[dict] = []
+        self.trace: list[dict] = []
 
     def observe(self, name: str, data: dict) -> None:
         if name == "token":
@@ -83,8 +84,13 @@ class _TurnRecord:
         elif name == "answer_replace":
             self.parts = [data.get("text", "")]
             self.replace_reasons = list(data.get("reasons", []))
-        elif name == "tool_start" and data.get("queries"):
-            self.queries[data.get("id", "")] = list(data["queries"])
+        elif name == "tool_start" and data.get("planKey"):
+            self.trace.append({"key": data["planKey"]})
+            self.tools.append({"tool": "_plan_action", "planKey": data["planKey"]})
+        elif name == "tool_start":
+            self.trace.append({"id": data.get("id", ""), "tool": data.get("tool", ""), "label": data.get("label", ""), "queries": data.get("queries", []), "pattern": data.get("pattern", ""), "presearch": data.get("presearch", False)})
+            if data.get("queries"):
+                self.queries[data.get("id", "")] = list(data["queries"])
         elif name == "tool_end":
             summary = {"tool": data.get("tool"), "hit_count": data.get("hit_count", 0)}
             if data.get("id") in self.queries:
@@ -94,7 +100,7 @@ class _TurnRecord:
     def meta(self, done: dict) -> dict:
         return {**done, "highlights": done.get("highlights", []),
                 "highlight_count": len(done.get("highlights", [])), "plan": self.snapshot_id is not None, "snapshot_id": self.snapshot_id,
-                "replace_reasons": self.replace_reasons, "tools": self.tools,
+                "replace_reasons": self.replace_reasons, "tools": self.tools, "trace": self.trace,
                 **({"change_note": self.payload.change_note} if self.payload and self.payload.change_note else {})}
 
 
@@ -113,6 +119,8 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                                   # 根拠の照合は今の発話だけに当てる（直前の plan_note と同じ役割の行が合わさると、
                                   # 「（◯◯を選びました）」から関心や地域を拾った。計画30 の実機）
                                   user_text=user_text))
+    from app.usecases.planning.progress import with_progress
+    stream = with_progress(stream)
     try:
         turn_data = {"user_message_id": prep.user_message_id}
         if prep.question_message:  # 計画30：保留中の問いを会話に残した（画面は発話の前に出す）

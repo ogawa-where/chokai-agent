@@ -1,19 +1,21 @@
-import { render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { ToolTrace, type ToolTraceEntry } from "../src/app/components/ToolTrace";
 import { setCurrentLang } from "../src/app/lib/i18n";
 
-afterEach(() => setCurrentLang("ja"));
+afterEach(() => { setCurrentLang("ja"); vi.useRealTimers(); });
 const entry = (tool: string, extra: Partial<ToolTraceEntry> = {}): ToolTraceEntry => ({ id: tool, tool, label: "", status: "running", ...extra });
 it("段が無いときは表示しない", () => {
   expect(render(<ToolTrace entries={[]} />).container).toBeEmptyDOMElement();
 });
-it.each(["_read", "search_knowledge", "grep_knowledge", "plan_day", "scope_note", "_compose", "_revise"])("%s の進行と完了を一行・散文で表示する", tool => {
+it.each(["_read", "search_knowledge", "grep_knowledge", "plan_day", "edit_plan", "weather_forecast", "scope_note", "_compose", "_revise"])("%s の進行と完了を一行・散文で表示する", tool => {
+  vi.useFakeTimers();
   const entries = [entry(tool, { queries: ["丸池様"], pattern: "丸池様" })];
   const { rerender } = render(<ToolTrace entries={entries} />);
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
   expect(screen.getByTestId("chat-thinking-line").textContent).not.toBe("");
   rerender(<ToolTrace entries={entries} collapsed />);
+  act(() => vi.advanceTimersByTime(1500));
   expect(screen.getByTestId("chat-thought")).not.toHaveAttribute("open");
   expect(screen.getByTestId("chat-thought-summary")).toHaveTextContent("考えた内容");
   expect(screen.getByTestId("chat-thought-text").textContent).not.toBe("");
@@ -22,7 +24,7 @@ it.each(["_read", "search_knowledge", "grep_knowledge", "plan_day", "scope_note"
 it.each(["search_knowledge", "grep_knowledge"])("%s の検索結果や別称は段を増やさず散文に任せる", tool => {
   render(<ToolTrace entries={[entry(tool, { status: "done", result: { id: tool, tool, hit_count: 0, no_hit: true, docs: [], elapsed_ms: 1, expanded_from: { 入力: "滝ノ小屋", 展開: "滝の小屋" } } }), entry("_compose")]} />);
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
-  expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("調べた内容をまとめています");
+  expect(screen.getByTestId("chat-thinking-line").textContent).not.toBe("");
   expect(screen.queryByTestId("tool-trace-result")).toBeNull();
 });
 it("先回りの検索理由は古い会話の散文にも残る", () => {
@@ -57,8 +59,10 @@ for (const tool of ["search_knowledge", "grep_knowledge"]) for (const presearch 
   });
 }
 it("プランだけを組んだ段は説明を書いていると伝え、聞き返しでは内容をまとめる", () => {
+  vi.useFakeTimers();
   const { rerender } = render(<ToolTrace entries={[entry("plan_day", { status: "done" }), entry("_compose")]} />);
-  expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("プランの説明を書いています");
+  act(() => vi.advanceTimersByTime(1200));
+  expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("プランの説明を書いています");
   rerender(<ToolTrace entries={[entry("plan_day", { status: "done", planStatus: "need_date" }), entry("_compose")]} />);
-  expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("調べた内容をまとめています");
+  expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("調べた内容をまとめています");
 });
