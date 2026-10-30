@@ -101,6 +101,7 @@ function groupPoints(points: MapPoint[]): PinGroup[] {
     if (g) {
       g.nos.push(p.no);
       g.titles.push(p.title);
+      g.lunch ||= p.lunch;
     } else {
       groups.push({
         lunch: p.lunch,
@@ -113,6 +114,44 @@ function groupPoints(points: MapPoint[]): PinGroup[] {
     }
   }
   return groups;
+}
+
+/** 同じ場所の札を、表示中の縮尺でも重ならないよう推移的にまとめる。 */
+export function groupPixelPoints(
+  points: MapPoint[],
+  project: (point: { lat: number; lon: number }) => { x: number; y: number },
+): PinGroup[] {
+  const groups = groupPoints(points);
+  const pixels = groups.map(project);
+  const parents = groups.map((_, i) => i);
+  const root = (i: number): number => parents[i] === i ? i : (parents[i] = root(parents[i]));
+  for (let i = 0; i < groups.length; i++) {
+    for (let j = i + 1; j < groups.length; j++) {
+      // 横長の札は、増えた幅の半分ずつも判定に含める。
+      const extraWidth = (groups[i].nos.length + groups[j].nos.length - 2) * 8;
+      const dx = Math.max(0, Math.abs(pixels[i].x - pixels[j].x) - extraWidth);
+      if (Math.hypot(dx, pixels[i].y - pixels[j].y) <= 28)
+        parents[root(j)] = root(i);
+    }
+  }
+  const merged = new Map<number, PinGroup>();
+  groups.forEach((g, i) => {
+    const id = root(i);
+    const existing = merged.get(id);
+    if (existing) {
+      existing.nos.push(...g.nos);
+      existing.titles.push(...g.titles);
+      existing.lunch ||= g.lunch;
+    } else merged.set(id, { ...g, nos: [...g.nos], titles: [...g.titles] });
+  });
+  return [...merged.values()].map((g) => {
+    const entries = g.nos.map((no, i) => ({ no, title: g.titles[i] })).sort((a, b) => a.no - b.no);
+    return { ...g, nos: entries.map((p) => p.no), titles: entries.map((p) => p.title) };
+  });
+}
+
+export function pinName(g: PinGroup) {
+  return g.nos.map((no, i) => `${no} ${g.titles[i]}`).join("、");
 }
 
 function originIcon() {
@@ -274,7 +313,7 @@ export default function PlanMap({
     .join("|");
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
   const key =
-    points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}`).join("|") +
+    points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}:${p.title}:${p.label}`).join("|") +
     `#${planLegs.map((l) => `${l.from_no}>${l.to_no}:${l.minutes}`).join("|")}#${showRoute}#${legsKey}#${originKey}#${lang}#${selectedLeg?.from_no}:${selectedLeg?.to_no}#${destination?.lat},${destination?.lon}`;
   useEffect(() => {
     const map = mapRef.current;
@@ -388,30 +427,6 @@ export default function PlanMap({
         });
       line.addTo(layer);
     }
-    for (const g of groupPoints(ordered)) {
-      const name = `${g.nos.join(t("sep"))} ${g.titles.join(" / ")}`;
-      const marker = L.marker([g.lat, g.lon], {
-        icon: pinIcon(g.nos, false, g.lunch),
-        title: `${name}（${g.label}）`,
-        alt: name,
-        keyboard: true,
-        riseOnHover: true,
-      });
-      marker.on("click", (event) => {
-        if (event?.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
-        onSelectRef.current?.(g.nos[0]);
-      });
-      marker.addTo(layer);
-      // Enter は Leaflet の click、Space はここで同じ操作にする。
-      marker.getElement()?.addEventListener("keydown", (event) => {
-        if (event.key !== " ") return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (!event.repeat) marker.fire("click", { originalEvent: event });
-      });
-      for (const no of g.nos) markersRef.current.set(no, marker);
-      pinNosRef.current.set(marker, g.nos);
-    }
     // ボタンの下の行（出発点の選択・「道順を出しています…」）の出し入れで地図の高さが変わった直後でも
     // 正しく収まるよう、Leaflet が覚えている大きさを測り直してから合わせる。
     map.invalidateSize();
@@ -447,6 +462,56 @@ export default function PlanMap({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
   }, [key]);
+
+  // 縮尺の変更では番号の札だけを組み直し、経路と表示範囲は保つ。
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || points.length === 0) return;
+    const pins = L.layerGroup().addTo(map);
+    const redraw = () => {
+      pins.clearLayers();
+      markersRef.current.clear();
+      pinNosRef.current.clear();
+      for (const g of groupPixelPoints(points, (p) => map.latLngToContainerPoint([p.lat, p.lon]))) {
+        const name = pinName(g);
+        const marker = L.marker([g.lat, g.lon], {
+          icon: pinIcon(g.nos, activeNo != null && g.nos.includes(activeNo), g.lunch),
+          title: `${name}（${g.label}）`,
+          alt: name,
+          keyboard: true,
+          riseOnHover: true,
+        });
+        marker.on("click", (event) => {
+          if (event?.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+          onSelectRef.current?.(g.nos[0]);
+        });
+        marker.addTo(pins);
+        marker.getElement()?.setAttribute("aria-label", name);
+        const active = activeNo != null && g.nos.includes(activeNo);
+        marker.setZIndexOffset(active ? 1000 : 0);
+        const endpoint = selectedLeg && g.nos.some((no) => no === selectedLeg.from_no || no === selectedLeg.to_no);
+        marker.setOpacity((activeNo != null && !active) || (selectedLeg && !endpoint) ? 0.55 : 1);
+        // キーボードでもクリックと同じ番号を選ぶ。
+        marker.getElement()?.addEventListener("keydown", (event) => {
+          if (event.key !== " " && event.key !== "Enter") return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) marker.fire("click", { originalEvent: event });
+        });
+        for (const no of g.nos) markersRef.current.set(no, marker);
+        pinNosRef.current.set(marker, g.nos);
+      }
+    };
+    redraw();
+    map.on("zoomend resize", redraw);
+    return () => {
+      map.off("zoomend resize", redraw);
+      pins.remove();
+      markersRef.current.clear();
+      pinNosRef.current.clear();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
+  }, [key, activeNo]);
 
   // 強調するピン。
   useEffect(() => {
