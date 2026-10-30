@@ -51,14 +51,28 @@ def _day(p, lang):
     return f'{_MONTHS[d.month-1]} {d.day}' if lang == 'en' else f'{d.month}月{d.day}日'
 
 
+def _forecast_category(p):
+    """予報の語（晴れ・くもり・雨・雪）。チャットの受け止め・シートの forecastLabel と同じ元（weather.text の先頭）。"""
+    match = re.match(r"\s*(晴れ?|くもり|曇り?|雨|雪)", p.weather.text or "")
+    if not match:
+        return None
+    word = match[1]
+    return "晴れ" if word.startswith("晴") else "くもり" if word.startswith("曇") else word
+
+
 def _weather(p, lang, add):
     day = _day(p, lang)
+    category = _forecast_category(p) if p.weather.available else None
     if p.mode == 'rain':
         add([f'{day}は雨の予報だったので、屋内と短い散策を優先しました。', f'雨の予報に合わせ、{day}は屋内と短い散策を軸に組みました。'],
             [f'I prioritized indoor visits and short walks because rain was forecast for {day}.', f'With rain forecast for {day}, I built the day around indoor visits and short walks.'])
+    elif p.weather.available and category in ('晴れ', 'くもり', '雪'):
+        word_en = {'晴れ': 'clear skies', 'くもり': 'cloudy skies', '雪': 'snow'}[category]
+        add([f'{day}は{category}の予報なので、その天気に合わせて行程を考えました。', f'{category}の予報に合わせ、{day}の行程を考えました。'],
+            [f'I planned the itinerary around the forecast of {word_en} for {day}.', f'With {word_en} forecast for {day}, I considered the itinerary for those conditions.'])
     elif p.weather.available:
-        add([f'{day}は晴れの予報なので、その天気に合わせて行程を考えました。', f'晴れの予報に合わせ、{day}の行程を考えました。'],
-            [f'I planned the itinerary around the fair weather forecast for {day}.', f'With fair weather forecast for {day}, I considered the itinerary for those conditions.'])
+        add([f'{day}の予報に合わせて行程を考えました。', f'予報を見ながら、{day}の行程を考えました。'],
+            [f'I planned the itinerary around the forecast for {day}.', f'I considered the itinerary with the forecast for {day} in mind.'])
     else:
         add([f'{day}の予報はまだ出ていないので、晴れの前提で組みました。', f'まだ予報がないため、{day}は晴れを前提に考えました。'],
             [f'Without a forecast for {day} yet, I planned on the assumption of fair weather.', f'I assumed fair weather when planning {day}, since no forecast was available yet.'])

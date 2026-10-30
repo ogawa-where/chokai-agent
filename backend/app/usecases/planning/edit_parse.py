@@ -49,6 +49,8 @@ class EditContext(BaseModel):
     shown_titles: dict[str, str]
     prev_assistant: str = ''
     prev_user: str = ''
+    # 計画71 第2周：体験ごとの時間帯（「午前のを替えて」「the morning one」の特定に使う）
+    periods: dict[str, str] = Field(default_factory=dict)
 
 
 def _norm(text: str) -> str:
@@ -141,9 +143,9 @@ def resolve_reference(text: str, ctx: EditContext, data,
 _ADD = r'入れ(?:て|たい|られ|ません|ましょう)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
 # 計画52：「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）。
 _MOVE = r'移して|(?:夜|夕方|午後|午前|朝)にして|最後に(?:して|回して)|後回しに|(?:夜|夕方|午後|午前|朝)に(?:入れる|回して|回す|行ける|寄れる)'
-_OTHER = r'外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい'
-_EN = r'\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|switch|move|stay\s+until|extend|shorten|keep)\b'
-_MORE = r'もう\s*(?:1つ|一つ|ひとつ|一か所|1か所|一箇所)|もっと入れて|\b(?:one more|another)\b'
+_OTHER = r'外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)'
+_EN = r'\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b|\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|switch|move|stay\s+until|extend|shorten|keep)\b'
+_MORE = r'もう\s*(?:1つ|一つ|ひとつ|いっこ|1こ|1個|一個|一か所|1か所|一箇所)|もっと入れて|\b(?:one more|another)\b'
 
 
 def edit_clauses(text):
@@ -199,12 +201,34 @@ def _when(t: str) -> When | None:
     return None
 
 
+def _slot_reference(t: str, ctx: EditContext) -> str | None:
+    """「午前の」「最初の」「the morning one」「the last one」のような枠での指し方。"""
+    if not ctx.shown_ids:
+        return None
+    if re.search(r'最後の(?:場所|体験|立ち寄り|もの|やつ|を|は)?|\b(?:the )?last (?:stop|one|activity|experience)\b', t):
+        return ctx.shown_ids[-1]
+    if re.search(r'最初の(?:場所|体験|立ち寄り|もの|やつ|を|は)?|\b(?:the )?first (?:stop|one|activity|experience)\b', t):
+        return ctx.shown_ids[0]
+    word = re.search(r'(午前|朝|午後|昼から|夕方|夜)の(?:体験|もの|やつ|立ち寄り|場所|スポット|ほう|方)?(?=を|は|が|も|$|[、,\s])'
+                     r'|\b(?:the )?(morning|afternoon|evening)\s+(?:one|stop|activity|experience)\b', t)
+    if word:
+        label = word.group(1) or word.group(2)
+        period = {'午前': 'morning', '朝': 'morning', '午後': 'afternoon', '昼から': 'afternoon', '夕方': 'evening', '夜': 'evening'}.get(label, label)
+        for aid in ctx.shown_ids:
+            if ctx.periods.get(aid) == period:
+                return aid
+    return None
+
+
 def _target(t: str, ctx: EditContext, data) -> str | None:
     if ctx.shown_ids and re.search(r'最後の(?:場所|体験|立ち寄り)|\blast stop\b', t):
         return ctx.shown_ids[-1]
     named = _mentions(t, data, ctx)
     if named:
         return named[0]
+    slot = _slot_reference(t, ctx)
+    if slot:
+        return slot
     tags = _tags(t)
     if re.search(r'そこ|そちら|さっきの|その|あの場所|\b(?:there|that place|that onsen|it)\b', t):
         return resolve_reference(t, ctx, data, tags)
@@ -242,7 +266,7 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
         return EditSpec(op='keep', keep=kept) if kept else None
     if re.search(r'延ば|伸ば|遅くまで|\b(?:extend|stay until)\b', t):
         return EditSpec(op='extend', until=_until(t))
-    if re.search(r'帰りたい|早めに終わりたい|\bshorten\b', t):
+    if re.search(r'帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)|\bshorten\b|\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b', t):
         return EditSpec(op='shorten', until=_until(t))
     replacement = re.search(r'(.+?)(?:を)(.+?)(?:に(?:替えて|換えて|変えて))', t)
     alternative = re.search(r'(.+?)(?:の代わりに)(.+)', t)

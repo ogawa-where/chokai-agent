@@ -1736,7 +1736,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     direct_ops = ops_from_text(turn.user_text, turn)
     # 計画52：表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
     # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残った）。
-    direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local') or o.op == 'set_lunch' and '景色' in turn.user_text
+    direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local', 'none', 'shorter') or o.op == 'set_lunch' and '景色' in turn.user_text
                       or o.op in ('replace', 'move') and o.target
                       or o.op == 'set_lunch' and (o.target or lunch_request(turn.user_text))
                       or o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text) for o in direct_ops)
@@ -1777,9 +1777,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
             return payload
         spec = edit_answer(shown, turn.user_text)
         if spec is None:
-            spec = parse_edit(turn.user_text, EditContext(
-                shown_ids=list(activities(shown)), shown_titles={a: x.title for a, x in activities(shown).items()},
-                prev_assistant=turn.prev_assistant, prev_user=turn.prev_user), data, lang,
+            from app.usecases.planning.edit_ops import _context as edit_context
+            spec = parse_edit(turn.user_text, edit_context(shown, turn), data, lang,
                 llm=args.edit.model_dump() if args.edit else None)
         if spec is None and ('移しましょうか？' in turn.prev_assistant or 'Shall I move it to the evening?' in turn.prev_assistant) and _short_reply(turn.user_text) in _YES:
             from app.usecases.planning.edit_parse import EditSpec, resolve_reference
@@ -2898,6 +2897,11 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
             out.append(tr("answer.made_rain", lang))
         elif not p.weather.available:
             out.append(tr("answer.made_no_forecast", lang))
+        if first_ok and p.plan_state.conditions.has_car.value is False:
+            # 計画71 第2周：車なしの移動は、タクシーなどを見込んでいることを1回だけ言う（待ち時間は含まない）
+            station = bool(p.plan_state.origin and p.plan_state.origin.kind == "station")
+            out.append("Since you are travelling without a car, I have assumed a taxi or similar for getting around." if lang == "en"
+                       else ("車なしなので、駅からはタクシーなどの利用を見込んでいます。" if station else "車なしなので、移動はタクシーなどの利用を見込んでいます。"))
     if any(s.lunch and not s.lunch.spot_id and not s.lunch.packed for s in p.slots):
         # 計画52：昼の仮置き行で説明するので、同じ理由の注記は重ねない。
         notes = [note for note in notes if note.rstrip('。.') != tr('lunch.none_near', lang).rstrip('。.')]

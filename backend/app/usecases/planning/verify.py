@@ -191,7 +191,7 @@ def verify_plan(plan, ctx) -> list[str]:
         v.append("activity count must be 1..4")
     packed_owner = any(it.act.band in (3, 4) and it.begin is not None and it.end is not None and it.begin <= 720 and it.end >= 780 for it in activities)
     lunch_rows = [it for it in rows if getattr(it, "kind", None) == "lunch"]
-    if ctx.start < 720 and ctx.end >= 810 and len(lunch_rows) != 1:
+    if ctx.start < 720 and ctx.end >= 810 and not ctx.day_shape.lunch_skip and len(lunch_rows) != 1:
         v.append("lunch required")
     for it in rows:
         if it.begin is None or it.end is None:

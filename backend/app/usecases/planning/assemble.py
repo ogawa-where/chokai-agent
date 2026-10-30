@@ -534,7 +534,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         search_areas = [ctx.day_shape.edit_area or ctx.data.site_of(ctx.data.activities[keep[0]]).area]
     ranked = []
     usable_areas = set()
-    lunch_required = ctx.start < 720 and ctx.end >= 810
+    lunch_required = ctx.start < 720 and ctx.end >= 810 and not ctx.day_shape.lunch_skip
     for area in areas:
         mode = _mode_for(ctx, area)
         cands = [ev for ev in evaluator.all(mode).values() if _usable(ev, ctx) and (ctx.data.site_of(ev.act).area == area or ctx.day_shape.edit_area == area and ev.act.id in required_ids)]

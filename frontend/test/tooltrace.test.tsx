@@ -10,7 +10,7 @@ it("段が無いときは表示しない", () => {
 });
 it.each(["_read", "search_knowledge", "grep_knowledge", "plan_day", "edit_plan", "weather_forecast", "scope_note", "_compose", "_revise"])("%s の進行と完了を一行・散文で表示する", tool => {
   vi.useFakeTimers();
-  const entries = [entry(tool, { queries: ["丸池様"], pattern: "丸池様" })];
+  const entries = [entry(tool, { queries: ["丸池様"], pattern: "丸池様", out_of_scope: true })];
   const { rerender } = render(<ToolTrace entries={entries} />);
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
   expect(screen.getByTestId("chat-thinking-line").textContent).not.toBe("");
@@ -64,5 +64,40 @@ it("プランだけを組んだ段は説明を書いていると伝え、聞き�
   act(() => vi.advanceTimersByTime(1200));
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("プランの説明を書いています");
   rerender(<ToolTrace entries={[entry("plan_day", { status: "done", planStatus: "need_date" }), entry("_compose")]} />);
+  expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("返事を書いています");
+});
+it("何も調べていないターンの最後の段は「返事を書いています」、調べたターンは「調べた内容をまとめています」", () => {
+  vi.useFakeTimers();
+  const { rerender } = render(<ToolTrace entries={[entry("_read", { status: "done" }), entry("_compose")]} />);
+  act(() => vi.advanceTimersByTime(1200));
+  expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("返事を書いています");
+  setCurrentLang("en");
+  rerender(<ToolTrace entries={[entry("_read", { status: "done" }), entry("_compose")]} />);
+  expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("Writing the reply");
+  setCurrentLang("ja");
+  rerender(<ToolTrace entries={[entry("_read", { status: "done" }), entry("search_knowledge", { queries: ["元滝"] }), entry("_compose")]} />);
+  act(() => vi.advanceTimersByTime(2500));
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("調べた内容をまとめています");
+});
+it("同じ段は続けて出さない（ご要望を読んでいます が2回続かない）", () => {
+  vi.useFakeTimers();
+  const entries = [entry("_read", { status: "done" }), { id: "plan-0", tool: "_plan_action", label: "", planKey: "read", status: "done" } as ToolTraceEntry, entry("_compose")];
+  render(<ToolTrace entries={entries} collapsed thought="" />);
+  act(() => vi.advanceTimersByTime(2500));
+  const text = screen.getByTestId("chat-thought-text").textContent!;
+  expect(text.match(/ご要望を読みました/g)?.length ?? 0).toBeLessThanOrEqual(1);
+});
+it("scope_note の段は範囲外の判定をしたときだけ出す", () => {
+  vi.useFakeTimers();
+  const { rerender } = render(<ToolTrace entries={[entry("_read", { status: "done" }), entry("scope_note")]} />);
+  act(() => vi.advanceTimersByTime(3000));
+  expect(screen.queryByText("ご案内できる範囲かを確かめています")).toBeNull();
+  rerender(<ToolTrace entries={[entry("_read", { status: "done" }), entry("scope_note", { out_of_scope: true })]} />);
+  act(() => vi.advanceTimersByTime(3000));
+  expect(screen.getByText("ご案内できる範囲かを確かめています")).toBeInTheDocument();
+});
+it("畳んだあとの一覧も進行中と同じ語（公園の資料を調べました）", () => {
+  render(<ToolTrace collapsed entries={[entry("search_knowledge", { status: "done", queries: ["元滝 トイレ"] })]} />);
+  expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("公園の資料を調べました：元滝 トイレ");
+  expect(screen.getByTestId("chat-thought-text")).not.toHaveTextContent("鳥海の情報を探しました");
 });

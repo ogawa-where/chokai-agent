@@ -31,7 +31,7 @@ function queryLabel(key: TKey, query: string): string {
 }
 
 /** ツールごとの見出し（何を調べているか）。未知のツールは事実だけ出す。 */
-function describeEntry(entry: ToolTraceEntry, planOnly = false): string {
+function describeEntry(entry: ToolTraceEntry, planOnly = false, researched = true): string {
   const done = entry.status === "done";
   if (entry.planKey) return t(`trace.action.${entry.planKey}.${done ? "done" : "running"}` as TKey);
   if (entry.tool === "_read") return t(done ? "trace.read.done" : "trace.read.running");
@@ -61,7 +61,7 @@ function describeEntry(entry: ToolTraceEntry, planOnly = false): string {
     const pattern = entry.pattern || stripLabel(entry.label);
     return queryLabel(done ? "trace.grep.done" : "trace.grep.running", pattern);
   }
-  if (entry.tool === "_compose") return t(entry.status === "done" ? "trace.compose.done" : "trace.compose.running");
+  if (entry.tool === "_compose") return t(!researched ? (done ? "trace.reply.done" : "trace.reply.running") : done ? "trace.compose.done" : "trace.compose.running");
   if (entry.tool === "_revise") return t("trace.revise");
   return entry.label || t("trace.other");
 }
@@ -78,6 +78,25 @@ function isPlanOnly(entries: ToolTraceEntry[]): boolean {
     && !entries.some(entry => entry.tool === "search_knowledge" || entry.tool === "grep_knowledge");
 }
 
+/** 検索（資料・原文）をしたターンか。何も調べていないターンの最後の段は「返事を書いています」にする。 */
+function isResearched(entries: ToolTraceEntry[]): boolean {
+  return entries.some(entry => entry.tool === "search_knowledge" || entry.tool === "grep_knowledge");
+}
+
+/** 見せる段：範囲外の判定をしたときだけ scope_note を出し、同じ文の段は続けて出さない。 */
+export function visibleEntries(entries: ToolTraceEntry[], planOnly = false): ToolTraceEntry[] {
+  const out: ToolTraceEntry[] = [];
+  let last = "";
+  for (const entry of entries) {
+    if (entry.tool === "scope_note" && !entry.out_of_scope) continue;
+    const text = describeEntry({ ...entry, status: "done" }, planOnly, isResearched(entries)).replace(/[。.…]+$/u, "");
+    if (text === last) continue;
+    last = text;
+    out.push(entry);
+  }
+  return out;
+}
+
 /** Events remain visible for a reading beat, independent of answer rendering. */
 export function ThinkingLine({ entries, status }: { entries: ToolTraceEntry[]; status?: BeechStatus }) {
   return <ToolTrace entries={entries} status={status} />;
@@ -87,12 +106,14 @@ export function ThinkingLine({ entries, status }: { entries: ToolTraceEntry[]; s
 export function ThoughtSummary({ entries = [], thought, elapsed_ms }: Omit<ToolTraceProps, "collapsed">) {
   useLang();
   if (!thought && entries.length === 0) return null;
-  const fallback = entries.map(entry => describeEntry({ ...entry, status: "done" }, isPlanOnly(entries)))
+  const researched = isResearched(entries);
+  const listed = visibleEntries(entries, isPlanOnly(entries));
+  const fallback = listed.map(entry => describeEntry({ ...entry, status: "done" }, isPlanOnly(entries), researched))
     .map(text => text.replace(/[。.…]+$/u, ""));
   const text = thought || fallback.join(getLang() === "ja" ? "、" : ", ") + (getLang() === "ja" ? "。" : ".");
   return <details className="chat-thought" data-testid="chat-thought">
     <summary data-testid="chat-thought-summary">{t(elapsed_ms != null ? "thought.elapsed" : "thought.title", { n: Math.max(1, Math.round((elapsed_ms ?? 0) / 1000)) })}</summary>
-    {entries.length > 0 && <ul>{entries.map(entry => <li key={entry.id}>{describeEntry({ ...entry, status: "done" }, isPlanOnly(entries))}</li>)}</ul>}
+    {listed.length > 0 && <ul>{listed.map(entry => <li key={entry.id}>{describeEntry({ ...entry, status: "done" }, isPlanOnly(entries), researched)}</li>)}</ul>}
     <p data-testid="chat-thought-text">{text}</p>
   </details>;
 }
@@ -100,6 +121,7 @@ export function ThoughtSummary({ entries = [], thought, elapsed_ms }: Omit<ToolT
 /** Historical messages open immediately; only the current turn plays its queue. */
 export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolTraceProps) {
   useLang();
+  const entries = visibleEntries(props.entries, isPlanOnly(props.entries));
   const historical = useRef(collapsed && !replay);
   const played = useRef(!collapsed && props.entries.length > 0);
   if (!collapsed && props.entries.length) played.current = true;
@@ -117,7 +139,7 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
     const timer = setInterval(() => {
       const now = Date.now();
       const current = playback.current;
-      if (current.visible < props.entries.length) {
+      if (current.visible < entries.length) {
         if (now - beat.current >= (complete ? 400 : 1200)) {
           current.visible++;
           setVisible(current.visible);
@@ -132,14 +154,14 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
       }
     }, 50);
     return () => clearInterval(timer);
-  }, [props.entries.length, complete, collapsed, lines.length, finished]);
+  }, [entries.length, complete, collapsed, lines.length, finished]);
   if (finished || historical.current) return <ThoughtSummary {...props} />;
-  const shown = summaryCount >= 3 ? [] : props.entries.slice(0, visible).slice(-(3 - summaryCount));
+  const shown = summaryCount >= 3 ? [] : entries.slice(0, visible).slice(-(3 - summaryCount));
   if (!shown.length && !lines.length) return null;
   return <div className="chat-thinking" data-testid="chat-thinking">
     <BeechThinking size="xs" status={props.status ?? statusFromTool(shown.at(-1)?.tool ?? "_read")} />
     <div role="status" aria-live="polite" className="chat-thinking-status">
-      {shown.map((entry, i) => <span key={entry.id} className="chat-thinking-text" style={{ opacity: i === shown.length - 1 ? 1 : 0.55 }} data-testid="chat-thinking-line">{describeEntry({ ...entry, status: "running" }, isPlanOnly(props.entries))}</span>)}
+      {shown.map((entry, i) => <span key={entry.id} className="chat-thinking-text" style={{ opacity: i === shown.length - 1 ? 1 : 0.55 }} data-testid="chat-thinking-line">{describeEntry({ ...entry, status: "running" }, isPlanOnly(props.entries), isResearched(props.entries))}</span>)}
       {lines.slice(0, summaryCount).map((line, i) => <span className="chat-thinking-text chat-thinking-summary" key={`thought-${i}`}>{line}</span>)}
     </div>
   </div>;
