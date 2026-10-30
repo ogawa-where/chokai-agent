@@ -98,7 +98,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     if children_added:
         values.append("coming with children" if lang == "en" else "お子さんも一緒")
     if c.party_size != old.party_size:
-        values.append((("just you" if c.party_size.value == 1 else f"{c.party_size.value} adults") if lang == "en" else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")) if c.youngest.value == "none" else ("with children" if lang == "en" else "子どもと一緒"))
+        values.append((("just you" if c.party_size.value == 1 else f"{c.party_size.value} adults") if lang == "en" else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")) if c.youngest.value == "none" else (f"{c.party_size.value} of you including the children" if lang == "en" else f"お子さんも入れて{c.party_size.value}人"))
     if c.youngest != old.youngest and c.youngest.value != "none" and c.youngest.status == "confirmed":
         values.append(t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang)).removesuffix("です"))
     if c.has_car != old.has_car:
