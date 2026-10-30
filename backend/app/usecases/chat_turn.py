@@ -1549,6 +1549,14 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=sunset.change_note))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
+    from app.usecases.planning.followup import contextual_reply
+    contextual = contextual_reply(turn, settings)
+    if contextual:
+        turn.payloads.append(contextual)
+        yield {"event": "plan", "data": plan_event_data(contextual)}
+        yield _event('token', TokenEvent(text=contextual.change_note))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     from app.usecases.planning.followup import information_reply
     followup = information_reply(turn.user_text, shown, get_planning_data(settings), turn.lang)
     if followup:
@@ -2038,7 +2046,9 @@ async def stream_chat_turn(
     # Grounding/repairs above must see the original Japanese names. This final
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
+    from app.usecases.answer_display import preserve_answer_body
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_user_wording(clean_english_answer(current)), lang)))
+    cleaned = preserve_answer_body(current, cleaned)
     if shown and shown.status.startswith('need_') and not plan_mode:
         from app.usecases.pending_reply import condition_change, question
         if question(turn.user_text) and not condition_change(turn.user_text):
@@ -2047,11 +2057,11 @@ async def stream_chat_turn(
     if not turn.plan_payload and 'scope_note' in tools_used:
         from app.usecases.conversation_memory import drop_scope_intake
         cleaned = drop_scope_intake(cleaned, lang)
-    cleaned = drop_repeated_confirmation(cleaned, [message_text(m) for m in previous_messages if message_role(m) == 'assistant'])
+    cleaned = preserve_answer_body(cleaned, drop_repeated_confirmation(cleaned, [message_text(m) for m in previous_messages if message_role(m) == 'assistant']))
     cleaned = keep_first_question(cleaned, lang) if not plan_mode else cleaned
     if not plan_mode:
         # 計画54：直前の返事と同じ文（モデルが真似た口癖・同じ添え書き）を落とす。全部落ちるなら元のまま
-        cleaned = drop_consecutive_repeats(cleaned, turn.prev_assistant) or cleaned
+        cleaned = preserve_answer_body(cleaned, drop_consecutive_repeats(cleaned, turn.prev_assistant) or cleaned)
     if exclude_from is not None and cleaned != current:
         exclude_from = min(exclude_from, len(cleaned))
     if cleaned != current:

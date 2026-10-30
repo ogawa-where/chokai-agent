@@ -63,9 +63,20 @@ def clean_user_wording(text: str) -> str:
                      ("安全ゲート", "安全のための条件"), ("ゲート", "条件"), ("推定終了時刻", "終了時刻の目安"),
                      ("推定", "目安"), ("ツール", "確認の手順"), ("plan_day", "日帰りプラン作成")):
         text = text.replace(old, new)
+    original = text
     # A universal claim cannot coexist with an explicitly unconfirmed item.
     if re.search(r"確認できません|確認できな|記載はありません", text):
         text = re.sub(r"(?:両方とも|すべて|全て)(?:トイレ|授乳室|設備)の記載があります。[\s]*", "", text)
     if re.search(r"couldn.t confirm|could not confirm|not confirmed", text, re.I):
         text = re.sub(r"(?:Both|All) [^.!?\n]* (?:have|has) [^.!?\n]*[.!][\s]*", "", text)
-    return text
+    return preserve_answer_body(original, text)
+
+
+def preserve_answer_body(original: str, cleaned: str) -> str:
+    """削除で注意書きだけ・一文だけになる場合は削除前に戻す。"""
+    if original == cleaned:
+        return cleaned
+    sentences = lambda value: [p.strip() for p in re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)', value) if p.strip()]
+    remaining = sentences(cleaned)
+    caution_only = remaining and all(re.search(r'ご確認ください|窓口|案内表示|please.*(?:check|confirm)|check.*(?:locally|office)', p, re.I) for p in remaining)
+    return original if len(sentences(original)) > len(remaining) and (len(remaining) <= 1 or caution_only) else cleaned
