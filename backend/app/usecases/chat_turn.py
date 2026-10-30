@@ -1084,6 +1084,22 @@ def _base_chat_plan_text(payload, turn, settings):
     if time_ack:
         return time_ack
     text = _raw_chat_plan_text(payload, turn, settings)
+    if payload.status == 'no_plan':
+        # Keep the actual failure and verified recovery visible on every turn.
+        # A previous question or an edit record must not replace this narration.
+        if turn.user_text and turn.plan_payload and turn.plan_payload.status == 'no_plan':
+            recovery = next((d.text for d in payload.decisions if d.key == 'no_plan_recovery'), '')
+            if recovery:
+                # Tie the failure to this request instead of repeating the previous
+                # full narration and the unrelated winter-road footnote.
+                if turn.lang == 'en':
+                    text = f'With “{turn.user_text}”, ' + recovery[:1].lower() + recovery[1:]
+                else:
+                    text = f'「{turn.user_text}」で考えても、' + recovery.replace('。ほかの地域なら', 'が、ほかの地域なら', 1)
+            else:
+                text = (f'With “{turn.user_text}”: ' if turn.lang == 'en' else f'「{turn.user_text}」というご希望ですね。') + text
+        return text
+
     from app.usecases.conversation_memory import omit_repeated_pending_question
     text = omit_repeated_pending_question(text, payload, turn.prev_assistant, turn.lang)
     before = turn.plan_payload
@@ -1099,13 +1115,6 @@ def _base_chat_plan_text(payload, turn, settings):
     if payload.status == 'ok':
         # 計画71：行程が無い（組めなかった・聞き返し）ときに「行程はこのままです」と言わない
         text = distinct_plan_reply(text, getattr(turn, 'recent_assistant', []), turn.lang, changed=changed)
-    elif payload.status == 'no_plan' and text:
-        # 組めない理由の長い文を同じまま繰り返さない。まだ組めないことと、変え方だけを言う
-        from app.usecases.conversation_memory import _plain, reply_key, _sentences
-        if any(reply_key(text) in reply_key(_plain(old)) for old in (getattr(turn, 'recent_assistant', []) or [])[-3:]):
-            advice = [x for x in _sentences(text) if re.search(r'ほかの地域|9時から|different area|starting at|Start at', x)]
-            head = 'Still no plan with these conditions.' if turn.lang == 'en' else 'この条件では、まだ組めません。'
-            text = head + (' ' if turn.lang == 'en' else '') + ''.join(advice or [('Change a condition with the chips below.' if turn.lang == 'en' else '条件を変えるチップから選べます。')])
     if before is not None and before.status == 'ok' and payload.status == 'ok':
         # 計画54：直しの返事で直前と同じ一文（「お昼は…のままです」・同じ断りの並べ替え）を繰り返さない
         from app.usecases.conversation_memory import _plain
@@ -1122,7 +1131,7 @@ def _raw_chat_plan_text(payload, turn, settings):
         changed = bool(before and (before.date != payload.date or before.slots != payload.slots))
         return distinct_plan_reply(text, getattr(turn, 'recent_assistant', []) or [previous], lang, changed=changed)
     stale = bool(turn.plan_payload is not None and turn.plan_payload.edit_result == payload.edit_result)
-    if payload.edit_result and payload.edit_result.get('reply') and not stale:
+    if payload.status == 'ok' and payload.edit_result and payload.edit_result.get('reply') and not stale:
         # 計画54：前のターンの直しの記録が残ったままのプラン（組み直さずに返った）では、前の返事を繰り返さない
         return distinct_edit_reply(strip_change_log(payload.edit_result['reply'], turn.lang) or payload.edit_result['reply'], turn.prev_assistant, turn.lang)
     before = turn.plan_payload

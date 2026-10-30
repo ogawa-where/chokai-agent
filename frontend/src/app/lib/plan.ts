@@ -264,7 +264,7 @@ export interface TimeChip extends Chip {
 export type PlanStatus = "no_plan" | "ok" | "need_date" | "need_time" | "day_over" | "need_experience" | "need_question";
 
 export interface Decision {
-  key: "weather" | "safety" | "conditions" | "area" | "excluded" | "placed";
+  key: "weather" | "safety" | "conditions" | "area" | "excluded" | "placed" | "no_plan_recovery";
   text: string;
 }
 
