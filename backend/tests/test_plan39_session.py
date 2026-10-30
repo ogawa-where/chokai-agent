@@ -21,7 +21,8 @@ async def test_session():
     assert first.question.options[0].label == '延ばす'
     hint = shown_activity_hint('夜でしたら、鳥海温泉保養センター あぽん西浜（6:00〜21:30）で入浴できます。', '夜どこか寄れる場所はありませんか？', shown, D, NOW)
     replies.append(hint)
-    assert 'あぽん西浜' in hint
+    assert hint == ''  # 場所の質問だけでは行程の付け足しをしない
+    hint = shown_activity_hint('あぽん西浜で入浴。', 'あぽん西浜を夜に追加して', shown, D, NOW)
     assert 'もうプランに入っています' in hint and '夜に移しましょうか？' in hint
     already = await request('そこをプランに組み込んでください。', hint)
     assert 'もうプランに入っています' in already.change_note
@@ -104,3 +105,8 @@ async def test_typed_decline_preserves_rows():
     assert result.slots == shown.slots
     assert result.question is None
     assert result.change_note == 'では、このままにします。'
+
+@pytest.mark.parametrize('text', ['トイレってある？', '元滝伏流水にトイレはある？', 'Does Mototaki have toilets?', 'Can I walk to Mototaki?'])
+def test_no_activity_hint_for_place_questions(text):
+    shown = run(setup())
+    assert shown_activity_hint('元滝伏流水 / Mototaki Spring Water', text, shown, D, NOW) == ''

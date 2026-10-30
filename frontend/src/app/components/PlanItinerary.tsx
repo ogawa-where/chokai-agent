@@ -3,6 +3,7 @@ import { activityImage, lunchImage, useImageManifest } from "../lib/images";
 import { Fragment, useState } from "react";
 import { useLang } from "../lib/i18n";
 import {
+  forecastLabel,
   hasLunchDetail,
   dateLabel,
   sheetDayChecks,
@@ -127,11 +128,10 @@ export function PlanItinerary({
         className="itinerary-timeline flex flex-col"
       >
         <p className="text-muted-foreground text-sm" data-testid="plan-weather">
-          {t(plan.mode === "rain" ? "plan.forecast_rain" : "plan.forecast_fair")}
+          {plan.weather.available ? forecastLabel(plan.weather, lang) : t("plan.weather_none")}
           {plan.weather.available &&
             plan.weather.pop != null &&
             `${lang === "ja" ? "・" : " · "}${t("plan.weather_pop", { pop: plan.weather.pop })}`}
-          {!plan.weather.available && ` · ${t("plan.weather_none")}`}
         </p>
         <div data-testid="plan-timeline">
           {plan.departure && (

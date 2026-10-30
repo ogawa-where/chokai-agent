@@ -102,3 +102,23 @@ def test_leading_japanese_gloss_inside_mixed_parentheses_is_dropped():
     ) == 'Mototaki Falls ("Mototaki underground spring") is a spring.'
     # Japanese on both sides of the comma is Japanese only: the whole gloss goes
     assert clean_english_answer("Yuza (遊佐、吹浦) is here.") == "Yuza is here."
+
+from app.usecases.answer_display import clean_user_wording
+from app.usecases.answer_check import hedge_english
+
+@pytest.mark.parametrize(('text', 'expected'), [
+    ('ナレッジには「水温10度」と記載されています。', '公園の資料には「水温10度」と記載されています。'),
+    ('The knowledge only describes a spring.', "The park's materials only describe a spring."),
+    ('安全ゲートの考え方では、行程の推定終了時刻が16時です。', '日帰りで回れる時間を考えると、行程の終了時刻の目安が16時です。'),
+    ('ツールでplan_dayのゲートを確認。', '確認の手順で日帰りプラン作成の条件を確認。'),
+    ('両方ともトイレの記載があります。\n元滝: トイレあり。\nねむの丘: 手元の資料では確認できませんでした。',
+     '元滝: トイレあり。\nねむの丘: 手元の資料では確認できませんでした。'),
+])
+def test_user_wording(text, expected):
+    assert clean_user_wording(text) == expected
+
+@pytest.mark.parametrize('prefix', ["I couldn't confirm", "I cannot verify", "I was unable to determine"])
+def test_uncertain_drinkability_does_not_become_double_negative(prefix):
+    text = f"{prefix} from the materials whether the water at Mototaki is safe to drink."
+    assert hedge_english(text) == text
+    assert 'not necessarily safe' in hedge_english('The water is safe to drink.')

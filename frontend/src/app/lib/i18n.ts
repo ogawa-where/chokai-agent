@@ -464,7 +464,7 @@ const DICT = {
   "plan.forecast_rain": { ja: "雨の予報", en: "Rain forecast" },
   "plan.forecast_fair": { ja: "晴れの予報", en: "Fair forecast" },
   "plan.weather_pop": { ja: "降水確率{pop}%", en: "{pop}%" },
-  "plan.weather_none": { ja: "予報はまだ出ていません", en: "No forecast yet" },
+  "plan.weather_none": { ja: "予報はまだ出ていません（晴れの前提で組んでいます）", en: "No forecast yet (planned assuming fair weather)" },
   "plan.chips": { ja: "直し方", en: "Adjust" },
   "plan.choose_day": { ja: "行く日を選ぶ", en: "Choose a day" },
   "plan.choose_time": { ja: "出発時刻を選ぶ", en: "Choose a start time" },
