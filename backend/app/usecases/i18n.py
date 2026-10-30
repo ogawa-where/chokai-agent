@@ -742,10 +742,8 @@ T: dict[str, dict[str, str]] = {
                          "Sorry, I could not put together an answer. Please ask your question again. "
                          "For anything related to safety (whether you may enter, bears, weather, the volcano), "
                          "follow on-site signs, staff instructions and the latest official announcements."),
-        "answer.no_grounded": ("申し訳ありません、公園の資料で確かめられた内容だけでお答えを作れませんでした。"
-                               "聞き方を変えて、もう一度質問してください。",
-                               "Sorry, I could not write an answer using only what I could confirm in the "
-                               "park's materials. Please try rephrasing your question."),
+        "answer.no_grounded": ("手元の資料では確認できませんでした。",
+                               "I could not confirm this in the available materials."),
         "answer.fact_not_grounded": ("お尋ねの点は、公園の資料で確かめられた内容だけではお答えできませんでした。",
                                      "I could not answer that point using only what I could confirm in the "
                                      "park's materials."),

@@ -2,6 +2,7 @@ import { VoiceInputButton } from "./VoiceInputButton";
 import { ModelBadge } from "./ModelBadge";
 import { ApiError } from "../lib/api";
 import { originHereAction } from "../lib/geo";
+import { PlanChips } from "./PlanPanel";
 import { NoPlanDetails } from "./PlanItinerary";
 import { revealKind, type RevealKind } from "../lib/revealTiming";
 import { useReveal } from "../lib/useReveal";
@@ -442,7 +443,7 @@ export function ChatScreen({
     finalizingRef.current = false;
     let pendingDecisions: ToolTraceEntry["decisions"];
     let pendingPlanStatus: ToolTraceEntry["planStatus"];
-    let noPlanText: string | undefined;
+
     const controller = new AbortController();
     abortRef.current = controller;
     const isCurrentTurn = () => !controller.signal.aborted && turnRef.current?.clientTurnId === clientTurnId;
@@ -484,7 +485,7 @@ export function ChatScreen({
               pendingDecisions = decisions;
               pendingPlanStatus = payload.status;
             }
-            noPlanText = payload.status === "no_plan" ? payload.notes[0] : undefined;
+
             planner.receive(payload);
             planThisTurnRef.current = true;
             setPlanThisTurn(true);
@@ -593,7 +594,7 @@ export function ChatScreen({
         ...m,
         {
           role: "assistant",
-          text: noPlanText ?? (answerRef.current || t("chat.empty_answer")),
+          text: answerRef.current || t("chat.empty_answer"),
           toolTrace: toolTraceRef.current,
           replayThought: true,
           highlights: parseHighlights(done.highlights),
@@ -801,8 +802,8 @@ export function ChatScreen({
         if (!mountedRef.current || (quiet && !payload.request_message)) return;
         const text = payload.status === "ok" ? payload.reply_message
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
-          : payload.notes[0];
-        const reply = payload.status === "no_plan" && !payload.request_message ? payload.notes[0] : payload.reply_message;
+          : payload.reply_message ?? payload.notes[0];
+        const reply = payload.reply_message;
         // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
         if ((answer !== undefined || payload.request_message || payload.trace?.length) && text) setRevealRequest({ id: createClientTurnId(), text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace).length });
         if (!bubble) {
@@ -1194,7 +1195,11 @@ export function ChatScreen({
             </p>
           )
         )}
-        {plan.status === "no_plan" && <NoPlanDetails plan={plan} />}
+        {plan.status === "no_plan" && <>
+          {!pending && plan.reply_message && !messages.some(m => m.role === "assistant" && m.text === plan.reply_message) && <p className="bubble-assistant">{plan.reply_message}</p>}
+          <NoPlanDetails plan={plan} />
+          <PlanChips plan={plan} disabled={busy} onAction={handlePlanAction} />
+        </>}
         {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{plan.question.text}</p>}
         {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}

@@ -2941,7 +2941,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
             notes = [note for note in notes if not (note.startswith(prefix) and note.endswith(suffix))]
     out += _excluded_sentences(excluded, lang)
     out += [_sentence(x, lang) for x in notes]
-    if not n:
+    if not n and p.excluded and p.chips:
         out.append(tr("answer.empty_closing", lang))
     if n and p.question is None:
         present = {tag for s in p.slots if s.activity_id in data.activities

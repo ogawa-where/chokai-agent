@@ -1956,6 +1956,8 @@ async def stream_chat_turn(
                 yield _event("tool_start", _tool_start_event(call["id"], call["name"], call["args"]))
                 yield _event("tool_end", summarize_tool_output(call["name"], call["id"], out, elapsed, trace))
                 tool_texts.append(_grounding_text(out))
+                if call["name"] == "search_knowledge":
+                    search_outputs.append(out)
             extra_calls = len(rc.calls)
             if rc.new_items:
                 reply = await regenerate_with((final_state or {}).get("messages") or [], rc,
@@ -1982,6 +1984,7 @@ async def stream_chat_turn(
         # 21編 §17: 流し終えた本文を照合し、違反があれば差し替える
         streamed = "".join(answer)
         sources = _turn_sources(tool_texts, turn.user_text, messages, settings)
+        sources.name_text = "\n".join(search_outputs)
         if sun_text:
             sources.tool_texts = [*sources.tool_texts, sun_text]
         no_grounded = NO_GROUNDED_ANSWER_EN if lang == EN else NO_GROUNDED_ANSWER
@@ -2055,7 +2058,7 @@ async def stream_chat_turn(
     # Grounding/repairs above must see the original Japanese names. This final
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
-    from app.usecases.answer_display import preserve_answer_body
+    from app.usecases.answer_display import preserve_answer_body, has_answer_body
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_user_wording(clean_english_answer(current)), lang)))
     cleaned = preserve_answer_body(current, cleaned)
     if shown and shown.status.startswith('need_') and not plan_mode:
@@ -2071,6 +2074,8 @@ async def stream_chat_turn(
     if not plan_mode:
         # 計画54：直前の返事と同じ文（モデルが真似た口癖・同じ添え書き）を落とす。全部落ちるなら元のまま
         cleaned = preserve_answer_body(cleaned, drop_consecutive_repeats(cleaned, turn.prev_assistant) or cleaned)
+    if not plan_mode and not talk and current.strip() and not has_answer_body(cleaned):
+        cleaned = current if has_answer_body(current) else ("I could not confirm this in the available materials." if lang == EN else "手元の資料では確認できませんでした。")
     if exclude_from is not None and cleaned != current:
         exclude_from = min(exclude_from, len(cleaned))
     if cleaned != current:
@@ -2327,6 +2332,9 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
     """
     settings = settings or get_settings()
     groups = fact_name_groups(data)
+    from dataclasses import replace
+    from app.usecases.answer_check import known_place_names
+    sources = replace(sources, name_text=sources.name_text + "\n" + known_place_names(data))
     deduped = dedupe_repeated_answer(text)
     # 出典の接地: このターンのツール結果に無い編・見出しを外す／直す（46問 H02。answer_check.fix_citations）
     cited, cite_kinds = fix_citations(deduped, sources.tool_texts)
@@ -2337,6 +2345,9 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
     check = check_turn_answer(cited, sources, name_groups=groups)
     pre = (["duplicate"] if deduped != text else []) + (["citation"] if cited != deduped else [])
     if check.ok:
+        from app.usecases.answer_display import has_answer_body
+        if cited.strip() and not has_answer_body(cited):
+            return empty_text, sorted(set(pre + ["empty_body"]))
         if pre:
             if deduped != text:
                 logger.info("answer_check(turn): 同じ本文の繰り返しを1回分にした")
@@ -2358,8 +2369,9 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
             method = "drop"
             base = fixed if fixed.strip() else text
             fixed = drop_ungrounded_sentences(base, check_turn_answer(base, sources, name_groups=groups))
-    if not fixed.strip():
-        fixed = empty_text
+    from app.usecases.answer_display import has_answer_body
+    if not has_answer_body(fixed):
+        fixed = text if set(check.kinds) <= {"name", "citation"} and has_answer_body(text) else empty_text
     logger.info("answer_check(turn): 差し替え method=%s kinds=%s violations=%s",
                 method, reasons, check.dumps())
     return fixed, reasons
