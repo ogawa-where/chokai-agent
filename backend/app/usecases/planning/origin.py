@@ -72,15 +72,19 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None):
 
 
 def stated_origin(text, data, lang='ja'):
-    m = re.search(r'(.{1,160}?)から(?:出発|行く)?',text)
-    english = False
-    if not m:
-        m = re.search(r'\bfrom\s+(.{1,160}?)(?:[,.!?]|$)',text,re.I)
-        english = True
-    if not m:
-        return None
-    phrase = m[1].strip()
-    found = resolve_place(phrase,data,lang)
+    candidates = [(m[1].strip(), False, bool(m[2])) for m in re.finditer(r'([^、。,.!?]{1,160}?)から(出発|行く)?', text)]
+    candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bfrom\s+((?:(?!\bfrom\b).){1,160}?)(?=\bfrom\b|[,.!?]|$)', text, re.I)]
+    for phrase, english, explicit in sorted(candidates, key=lambda item: not item[2]):
+        if re.fullmatch(r'[\d\s:年月日時分半午前後apm.〜～-]+', phrase, re.I):
+            continue
+        found = _origin_phrase(phrase, english, data, lang)
+        if found:
+            return found
+    return None
+
+
+def _origin_phrase(phrase, english, data, lang):
+    found = resolve_place(phrase, data, lang)
     if found:
         return found
     from app.usecases.planning.preferences import area_name
@@ -136,3 +140,22 @@ def stated_destination(text, data, lang='ja'):
     if not match:
         match = re.search(r'\b(?:end at|finish at|drop us at)\s+(.+?)(?:\s+on the way back|[.!]|$)', text, re.I)
     return resolve_place(match[1].strip(), data, lang) if match else None
+
+
+def outside_destination(text, data):
+    """観光先の名指しを既知の地名・別称と照合する。出発地や時刻は対象外。"""
+    # 「〜で」だけでは手段・人（電車で・家族で）と区別できないので、観光・旅の語が続くときだけ読む。
+    # 英語は固有名詞（大文字で始まる語）だけ。月・曜日・季節は地名ではない。
+    match = re.search(r"(?:^|[、。\s])([^、。\s]{2,30}?)(?:の(?:観光|旅|日帰り)|で(?:観光|遊|過ご|日帰り|一日)|を観光)"
+                      r"|\b(?:in|around)\s+([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){0,3})\b", text)
+    if not match:
+        return False
+    place = (match[1] or match[2]).strip()
+    if re.search(r"\d|雨|一人|ひとり|ふたり|二人|子ども|子供|家族|夫婦|友達|車|電車|バス|徒歩|自転車|午後|午前|ここ|そこ|条件|近く"
+                 r"|rain|morning|afternoon|evening|grade|January|February|March|April|May|June|July|August|September"
+                 r"|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Spring|Summer|Autumn|Fall|Winter", place, re.I):
+        return False
+    names = ["鳥海", "鳥海国定公園", "Chokai", "Chokai Quasi-National Park", "秋田", "山形", "庄内", "Akita", "Yamagata", "Shonai", "日本", "Japan"]
+    names += [name for site in data.sites.values() for name in (site.name, site.name_en, site.municipality)]
+    names += [name for origin in data.origins for name in (origin.label, origin.name_en, *origin.aliases)]
+    return not any(name and (normalize(place) in normalize(name) or normalize(name) in normalize(place)) for name in names)

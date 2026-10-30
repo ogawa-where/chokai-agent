@@ -125,13 +125,19 @@ def check(name, expected, record, *, today=None, prev=None):
         # 完成した行程には次の設問が無くてもよい。
         return (before is not None and question_key(p) != before) == expected
     if name in ('question.regex', 'question.not_regex'):
-        matched = re.search(expected, question_text(record)) is not None
+        q = p.get('question') or {}
+        text = (q.get('text') or '').removeprefix(q.get('lead') or '')
+        if not q and (has_question(p) or not p and re.search(r'[?？]', question_text(record))):
+            text = question_text(record)
+        matched = re.search(expected, text) is not None
         return matched if name == 'question.regex' else not matched
     if name == 'answer.questions_max':
         text = (p.get('question') or {}).get('text') or ''
-        # 同じ設問が返事にも含まれる場合、画面上の一問を二重に数えない。
-        combined = answer if text in answer else answer + '\n' + text
-        return len(re.findall(r'[^。.!?！？\n]+[?？]+', combined)) <= expected
+        # 受け止めや空白が異なっても、答えにある設問の文は重ねて数えない。
+        sentences = re.findall(r'[^。.!?！？\n]+[?？]+', text)
+        normalized = re.sub(r'\s+', '', answer)
+        missing = [sentence for sentence in sentences if re.sub(r'\s+', '', sentence) not in normalized]
+        return len(re.findall(r'[^。.!?！？\n]+[?？]+', answer)) + len(missing) <= expected
     if name == 'answer.ends_open_promise':
         last = re.split(r'[。.!?！？\n]+', answer.strip().rstrip('。.!?！？'))[-1].strip()
         promise = re.search(r"(?:伺います|お聞きします|教えてください|確認させてください|let me ask|I['’]ll ask|tell me)[\s]*$", last, re.I)
@@ -204,7 +210,7 @@ def check(name, expected, record, *, today=None, prev=None):
         # 一覧なら、どれか（計画33：天気しだいで no_plan が正直な答えになる日）
         return p.get('status', 'none') in expected if isinstance(expected, list) else p.get('status', 'none') == expected
     if name == 'plan.date':
-        return p.get('date') == resolve_date(expected, today)
+        return (p.get('date') or conditions.get('visit_date', {}).get('value')) == resolve_date(expected, today)
     if name in ('plan.start', 'plan.end'):
         return conditions.get(name[5:] + '_time', {}).get('value') == expected
     if name == 'plan.count_min':

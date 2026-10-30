@@ -634,6 +634,7 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
         return None
     start, end, remaining = _english_time_pass(text, sun)
     t = _KANJI_HOUR.sub(lambda m: str(_kanji_to_int(m.group(0))), _normalize(remaining))
+    range_end = re.search(r"(?:\d{1,2}時(?:半|\d{1,2}分)?|\d{1,2}:\d{2})から(?P<end>(?:午後|午前)?\d{1,2}(?:時|:))", t)
     for m in _CLOCK.finditer(t):
         prefix, h = m.group(1), int(m.group(2))
         mins = 30 if m.group(3) == "半" else int(m.group(4) or m.group(5) or 0)
@@ -642,7 +643,8 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
         if h > 24 or mins >= 60:
             continue
         v = h * 60 + mins
-        if _END_AFTER.match(t[m.end():]) or (m.start() > 0 and t[m.start() - 1] in _RANGE_DASH):
+        if (_END_AFTER.match(t[m.end():]) or (m.start() > 0 and t[m.start() - 1] in _RANGE_DASH)
+                or range_end and m.start() == range_end.start("end")):
             end = v if end is None else end
         else:
             start = v if start is None else start

@@ -67,9 +67,13 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
                 if v.value == ctx.sun.sunset:
                     value = "sunset" if lang == "en" else "日の入りごろ"
             values.append(("until " if key == "end_time" else "from ") + value if lang == "en" else value + ("まで" if key == "end_time" else "から"))
+    if len(values) >= 2 and values[-2].endswith("から") and values[-1].endswith("まで"):
+        values[-2:] = [values[-2] + values[-1]]  # 範囲は1つの語で（「10時から15時まで」）
+    elif len(values) >= 2 and values[-2].startswith("from ") and values[-1].startswith("until "):
+        values[-2:] = [values[-2] + " to " + values[-1].removeprefix("until ")]
     if c.party_size != old.party_size:
-        values.append((("Just you" if c.party_size.value == 1 else f"{c.party_size.value} adults") if lang == "en" else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")) if c.youngest.value == "none" else ("with children" if lang == "en" else "子どもと一緒"))
-    if c.youngest != old.youngest and c.youngest.value != "none":
+        values.append((("just you" if c.party_size.value == 1 else f"{c.party_size.value} adults") if lang == "en" else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")) if c.youngest.value == "none" else ("with children" if lang == "en" else "子どもと一緒"))
+    if c.youngest != old.youngest and c.youngest.value != "none" and c.youngest.status == "confirmed":
         values.append(t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang)).removesuffix("です"))
     if c.has_car != old.has_car:
         values.append(("by car" if c.has_car.value else "without a car") if lang == "en" else ("車で" if c.has_car.value else "車なし"))
@@ -78,9 +82,6 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         values.append(f"from {state_origin_label(st.origin, data, lang)}" if lang == "en" else f"{st.origin.label}から")
     if c.effort != old.effort and c.effort.status == "confirmed":
         values.append(t(f"effort.{c.effort.value}", lang))
-    for tag, interest in st.interests.items():
-        if interest != before.interests.get(tag):
-            values.append(render.tag_label(data, tag, lang))
     if values and lang == "en":
         values[0] = values[0][:1].upper() + values[0][1:]
     ack = t(f"intake.ack{index}", lang, value=(", " if lang == "en" else "、").join(values)) if values else ""
@@ -105,25 +106,62 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     # 計画61：価値の文で日付・人数などの受け止めを消さない。
     value_ack = values_ack(before, st, data, lang)
     if value_ack:
+        if ack in {t(f"intake.skip{i}", lang) for i in range(3)}:
+            ack = ""  # 受け止めのあとに「承知しました。」を重ねない
         ack = value_ack + (" " if lang == "en" and ack else "") + ack
-    if user_text:
-        named_sites = [site.display_name(lang) for site in data.sites.values()
-                       if any(name and len(name) >= 2 and name.casefold() in user_text.casefold()
-                              for name in (site.name, site.name_en))]
-        for name in dict.fromkeys(named_sites):
-            if name not in ack:
-                ack += (f"{name}ですね。" if lang != "en" else f"{name}. ")
-        topics = re.findall(r"紅葉|温泉|子ども|子供|雨が心配|autumn leaves|fall colors|hot springs?|children|worried about rain", user_text, re.I)
-        if topics:
-            topic = "、".join(dict.fromkeys(topics))
-            topic_ack = topic + ("ですね。" if lang != "en" else ". ")
-            ack = ack + topic_ack if value_ack else topic_ack + ack
-        if re.search(r"温泉|hot springs?", user_text, re.I) and not any(re.search(r"温泉|hot springs?", a.name(lang), re.I) for a in data.activities.values()):
-            ack += "温泉に入る体験は候補にありません。" if lang != "en" else "There are no hot spring bathing experiences in the options. "
     named = [h.target for h in st.history if h.kind == "named" and h.seq > max((x.seq for x in before.history), default=0)]
+    named_site_ids = {sid for aid in named if aid in data.activities for sid in data.activities[aid].site_ids}
+    if user_text:
+        # 名指しの体験は「…も入れますね。」で正式名を返すので、その場所の名前は重ねない。
+        named_sites = [site.display_name(lang) for site in data.sites.values()
+                       if site.id not in named_site_ids
+                       and any(name and len(name) >= 2 and name.casefold() in user_text.casefold()
+                               for name in (site.name, site.name_en))]
+        topics = []
+        for pattern, ja, en in (
+            (r"紅葉|autumn leaves|fall colors", "紅葉", "autumn leaves"),
+            (r"温泉|hot springs?", "温泉", "hot springs"),
+            (r"子ども|子供|children|kids?", "子どもと一緒", "with children"),
+            (r"雨が心配|worried about rain", "雨が心配なんですね", "you're worried about rain"),
+        ):
+            if re.search(pattern, user_text, re.I):
+                topic = en if lang == "en" else ja
+                if topic.casefold() not in {v.casefold() for v in values}:
+                    topics.append(topic)
+        child_count = re.search(r"子(?:ども|供)([1-9]\d*)人|\b(one|two|three|four|\d+) children\b", user_text, re.I)
+        if child_count:
+            count = child_count[1] or child_count[2]
+            label = f"with {count} children" if lang == "en" else f"子ども{count}人と一緒"
+            values = [label if v.casefold() in ('with children', '子どもと一緒') else v for v in values]
+            topics = [label if v.casefold() in ('with children', '子どもと一緒') else v for v in topics]
+        parts = list(dict.fromkeys([*values, *named_sites, *topics]))
+        if parts:
+            # 利用者の語を1文で受ける。プロフィールの差分から話題を作らない。
+            joined = (", " if lang == "en" else "、").join(parts)
+            joined = joined[:1].upper() + joined[1:] if lang == "en" else joined
+            ack = (joined + (" — " if lang == "en" else "、") + value_ack if value_ack
+                   else joined + " — got it." if lang == "en" else joined.removesuffix("ですね") + "ですね。")
+        if re.search(r"温泉|hot springs?", user_text, re.I) and not any(re.search(r"温泉|hot springs?", a.name(lang), re.I) for a in data.activities.values()):
+            ack += "温泉に入る体験は候補にありません。" if lang != "en" else " There are no hot spring bathing experiences in the options."
     for aid in dict.fromkeys(named):
         if aid in data.activities:
             ack += (" " if lang == "en" and ack else "") + t("intake.named_add", lang, title=data.activities[aid].name(lang))
+    prefix = ""
+    from app.usecases.pending_reply import conditional_consultation
+    if conditional_consultation(user_text):
+        ack = "I can plan a day that works for those conditions." if lang == "en" else "その条件でも楽しめるように組めます。"
+    if user_text and not (set(before.asked) - {"voi", "agentq"}) and re.search(r"一人|ひとり|単独|早朝|夕方|夜|熊|クマ|\b(?:alone|solo|early|evening|night|bear)\b", user_text, re.I):
+        from app.usecases.caveats import required_caveats
+        warnings = required_caveats(user_text, "", now, data)
+        if warnings:
+            warning = next((w for w in warnings if w.rule_id == "GATE-SOLO-5"), warnings[0])
+            raw = warning.lead_en if lang == "en" and warning.lead_en else warning.what
+            prefix = re.split(r"(?<=[。])|(?<=\.)(?=\s)", raw)[0]
+    from app.usecases.planning.origin import outside_destination
+    outside = not (set(before.asked) - {"voi", "agentq"}) and outside_destination(user_text, data)
+    if outside:
+        prefix = ("This app plans day trips in Chokai Quasi-National Park; I'll plan your day there." if lang == "en" else "このアプリは鳥海国定公園の日帰りプランです。鳥海国定公園で組みますね。")
+        ack = ""
     touch = ""
     if date_changed and weather and weather.forecast_ok:
         from app.usecases.planning.engine import _assemble
@@ -156,7 +194,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     if not question.endswith(("。", "？") if lang != "en" else (".", "?")):
         question += "." if lang == "en" else "。"
     sentences = []
-    for part in (ack, *hints, touch, question):
+    for part in (prefix, ack, *hints, touch, question):
         part = part.strip()
         if part:
             if not part.endswith((".", "?", "。", "？")):
@@ -244,6 +282,9 @@ def premise_line(state, data, lang="ja"):
             items.append(f"{number} people including {who}" if who else "just you" if n == 1 else f"{number} adults")
         else:
             items.append(f"{qualifier}を含めて{n}人" if qualifier else "ひとり" if n == 1 else f"大人{n}人")
+    if "premise:youngest" in state.asked:
+        label = youngest_label(c.youngest.value, lang)
+        items.append(f"the youngest being {label}" if lang == "en" else f"いちばん下は{label}")
     if "premise:has_car" in state.asked:
         items.append(("travelling by car" if c.has_car.value else "without a car") if lang == "en"
                      else "車あり" if c.has_car.value else "車なし")
@@ -271,6 +312,8 @@ def first_premise(payload, before, data, lang="ja"):
         for cond, marker in (("party_size", "premise:party_count"), ("has_car", "premise:has_car"), ("effort", "premise:effort")):
             if getattr(st.conditions, cond).status != "confirmed" and marker not in st.asked:
                 st.asked.append(marker)  # 聞かずに置いた値（既定・言葉から推した値）はすべて前提として見せる
+        if st.conditions.youngest.value != "none" and st.conditions.youngest.status != "confirmed" and "premise:youngest" not in st.asked:
+            st.asked.append("premise:youngest")
         if st.origin and st.origin.status == "device" and "premise:origin" not in st.asked:
             st.asked.append("premise:origin")
         line = premise_line(st, data, lang)

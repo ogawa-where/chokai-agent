@@ -252,3 +252,333 @@ def test_topic_answer_uses_users_word_in_ack():
         assert result.question.text.startswith('紅葉ですね。')
         assert '景色を大事に' not in result.question.text
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('key', ['party', 'youngest', 'has_car', 'origin'])
+@pytest.mark.parametrize('text', ['わからない', '任せる', "I don't know"])
+def test_b2_fact_delegation_skips(key, text):
+    shown = card(key)
+    assert omakase_reply(text)
+    action = omakase_action(shown)
+    assert (action.kind, action.key) == ('skip_question', key)
+    result = p.plan(shown.plan_state, NOW, fair(DAY), action, data=DATA)
+    for name in ('party_size', 'youngest', 'has_car'):
+        assert getattr(result.plan_state.conditions, name).status != 'confirmed'
+    assert result.plan_state.origin is None
+
+
+@pytest.mark.parametrize('text,value', [
+    ('10歳と3歳', 'preschool'), ('3歳と10歳', 'preschool'),
+    ('中学1年生', 'junior_high_plus'), ('高校1年生', 'junior_high_plus'),
+    ('中学1年生と小学4年生', 'elementary_high'),
+    ('My youngest is in first grade', 'elementary_low'),
+    ('My youngest is in fourth grade', 'elementary_high'),
+    ('My children are 10 years old and 3 years old', 'preschool'),
+    ('My youngest is aged 3', 'preschool'),
+])
+def test_b2_youngest(text, value):
+    result = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
+    assert result.state.conditions.youngest.value == value
+    assert result.state.conditions.youngest.status == 'confirmed'
+
+
+@pytest.mark.parametrize('text,size', [
+    ('妻と二人', 2), ('夫婦', 2), ('家族4人', 4), ('友達3人', 3),
+    ('一人', 1), ('ふたり', 2), ('My wife and I', 2), ('me and my wife', 2),
+    ('a couple', 2), ('family of four', 4), ('Actually, just me', 1), ('やっぱり一人で', 1),
+])
+def test_b2_free_party(text, size):
+    from app.usecases.pending_reply import pending_clarification
+    assert pending_clarification(card('party'), text) is None
+    result = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
+    assert result.state.conditions.party_size.value == size
+    assert result.state.conditions.party_size.status == 'confirmed'
+
+
+@pytest.mark.parametrize('text', ['10時から、酒田駅から出発', '10月31日10時から15時、象潟駅から。',
+    'From 10am to 3pm, from Sakata Station.'])
+def test_b2_origin_after_time(text):
+    assert stated_origin(text, DATA) is not None
+
+
+@pytest.mark.parametrize('text', ['10時から15時、象潟駅から。', '10am to 3pm from Sakata Station'])
+@pytest.mark.parametrize('args', [p.PlanDayArgs(), p.PlanDayArgs(start_text='15時', end_text='15時まで')])
+def test_b2_range_precedes_fragments(text, args):
+    result = p.apply_args(args, PlanState(intake=True), text, DAY, DATA, time_from_text=True)
+    assert result.state.conditions.start_time.value == 600
+    assert result.state.conditions.end_time.value == 900
+
+
+@pytest.mark.parametrize('lang,text', [('ja', '日帰りプランを作って'), ('en', 'any ideas?'),
+    ('en', 'Please plan a day trip')])
+def test_b2_ack_ignores_profile(lang, text):
+    from app.schemas.plan import Interest
+    async def run():
+        state = PlanState(intake=True)
+        state.interests['wetland_forest'] = Interest(mean=2, n=3, status='confirmed')
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_state=state,
+            user_text=text, now=NOW, weather=fair(DAY), lang=lang), Settings(question_writer=False))
+        answer = result.question.text if result.question else ''.join(result.notes)
+        assert not any(word in answer.casefold() for word in ('wetlands', '湿原', '歴史・信仰'))
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('text', ['hot springs、温泉', 'hot springs and 温泉'])
+def test_b2_topics_localized_once(text):
+    from app.usecases.planning.intake import utterance
+    before = PlanState(intake=True)
+    payload = card('party')
+    utterance(payload, before, NOW, fair(DAY), DATA, 'en', user_text=text)
+    assert payload.question.lead.count('Hot springs') == 1
+    assert '温泉' not in payload.question.lead and '、' not in payload.question.lead
+
+
+@pytest.mark.parametrize('lang,text', [('ja', '明日10時から、子どもと車で、元滝伏流水へ'),
+    ('en', 'Tomorrow from 10am with children by car, Mototaki Underflow')])
+def test_b2_ack_single_sentence_no_invented_age(lang, text):
+    async def run():
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_state=PlanState(intake=True),
+            user_text=text, now=NOW, weather=fair(DAY), lang=lang), Settings(question_writer=False))
+        answer = result.question.lead
+        assert 'いちばん下' not in answer and 'youngest' not in answer.lower()
+        assert answer.count('ですね') <= 1
+        assert 'Understood.' not in answer and '承知しました。' not in answer
+        assert not answer.startswith('children.')
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('lang,text,word', [('ja','子ども2人、車で行きます','子ども'),
+    ('en','With two children by car','children')])
+def test_b2_child_condition_precedes_origin(lang, text, word):
+    async def run():
+        shown = card('origin')
+        shown.plan_state.asked = ['voi','values','origin','experience']
+        shown.plan_state.conditions.visit_date.value = DAY
+        shown.plan_state.conditions.start_time.value = 600
+        shown.plan_state.conditions.start_time.status = 'confirmed'
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_payload=shown,
+            user_text=text, now=NOW, weather=fair(DAY), lang=lang), Settings(question_writer=False))
+        assert result.question.key == 'youngest'
+        assert word in result.question.lead
+        assert result.plan_state.conditions.youngest.status != 'confirmed'
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('text', ['雨でも楽しめる？', '子どもでも遊べる？', '車なしでも行ける？',
+    '午後だけでも楽しめる？', '一人でも楽しめる？', 'Can we enjoy a day out in the rain?'])
+def test_b2_conditional_consultation(text):
+    assert plan_intent(text, DAY)
+
+
+@pytest.mark.parametrize('lang,text,pattern', [
+    ('ja','獅子ヶ鼻湿原を一人で早朝に散策したいのですが','単独|一人|自粛|14時|16時'),
+    ('en','I want to walk alone at Shishigahana Wetland early in the morning','alone|solo|14:00|16:00'),
+    ('ja','京都の観光プランを作って','鳥海国定公園'),
+    ('en','Plan a day in Kyoto','Chokai'),
+])
+def test_b2_first_turn_safety_and_scope(lang, text, pattern):
+    import re
+    async def run():
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_state=PlanState(intake=True),
+            user_text=text, now=NOW, weather=fair(DAY), lang=lang), Settings(question_writer=False))
+        answer = result.question.text if result.question else ''.join(result.notes)
+        assert re.search(pattern, answer, re.I)
+        assert result.status.startswith('need_')
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('key', ['values','experience','party','youngest','has_car','origin','stay',
+    'start_time','visit_date','start_past','effort','peak','rain','weather_mode','booking','bear',
+    'avoid_previous','lunch'])
+@pytest.mark.parametrize('lang', ['ja','en'])
+def test_b2_help_lead_has_no_question(key, lang):
+    result = clarification_payload(card(key), 'どういう意味？', lang)
+    assert '?' not in result.question.lead and '？' not in result.question.lead
+
+
+def test_b2_predicates():
+    from eval.dialogue.predicates import check
+    record = {'answer':'10時からですね。どこから出発しますか？',
+        'plan': {'status':'need_question', 'question':{'text':'10時からですね。どこから出発しますか？',
+            'options':[{},{}]}, 'plan_state':{'conditions':{'visit_date':{'value':DAY.isoformat()}}}}}
+    assert check('answer.questions_max', 1, record)
+    assert check('plan.date', DAY.isoformat(), record)
+    record = {'answer':'条件を変えるチップはカードをご確認ください。', 'plan':{'status':'no_plan'}}
+    assert check('question.not_regex', '条件を', record)
+
+
+@pytest.mark.parametrize('answer,question', [
+    ('どこから出発しますか？', '承知しました。どこから出発しますか？'),
+    ('Got it. Where will you set off from?', 'Understood. Where will you set off from?'),
+])
+def test_b2_question_count_different_lead(answer, question):
+    from eval.dialogue.predicates import check
+    assert check('answer.questions_max', 1, {'answer':answer, 'plan':{'question':{'text':question}}})
+
+
+def test_b2_question_regex_excludes_ack():
+    from eval.dialogue.predicates import check
+    record = {'answer':'条件を変えました。どこから出発しますか？', 'plan':{'question':{
+        'lead':'条件を変えました。', 'text':'条件を変えました。どこから出発しますか？'}}}
+    assert check('question.not_regex', '条件を', record)
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_b2_no_plan_single_card_direction(lang):
+    note = p.tr('note.none_in_areas', lang, names='X')
+    payload = PlanPayload(status='no_plan', plan_state=PlanState(), date=DAY, notes=[note])
+    text = p.plan_answer_text(payload, lang=lang)
+    assert text.count(p.tr('answer.empty_closing', lang)) == 1
+    direction = p.tr('note.none_in_areas', lang, names='').split('。' if lang == 'ja' else '. ')[-1]
+    assert direction not in text
+
+
+@pytest.mark.parametrize('text,expected', [('仙台の観光プランを作って', True),
+    ('Plan a day in Paris', True), ('象潟の観光プランを作って', False),
+    ('Plan a day in Chokai', False), ('Can we go in the rain?', False)])
+def test_b2_scope_known_places(text, expected):
+    from app.usecases.planning.origin import outside_destination
+    assert outside_destination(text, DATA) is expected
+
+
+def test_b2_multiple_from_without_comma():
+    assert stated_origin('from 10am to 3pm from Sakata Station', DATA) is not None
+
+
+@pytest.mark.parametrize('lang,text', [('ja', '雨が心配'), ('en', "I'm worried about rain")])
+def test_b2_rain_keeps_origin(lang, text):
+    async def run():
+        shown = card('origin')
+        shown.plan_state.asked = ['voi','values','origin','experience']
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_payload=shown,
+            user_text=text, now=NOW, weather=fair(DAY), lang=lang), Settings(question_writer=False))
+        assert result.question.key == 'origin'
+        assert ('雨が心配' if lang == 'ja' else 'worried about rain') in result.question.lead
+        assert 'Understood.' not in result.question.lead
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('lang,text', [('ja','雨でも楽しめる？'), ('en','Can we enjoy a day out in the rain?')])
+def test_b2_consultation_returns_card(lang, text):
+    async def run():
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_state=PlanState(intake=True),
+            user_text=text, now=NOW, weather=fair(DAY), lang=lang), Settings(question_writer=False))
+        assert result.question and result.question.options
+        assert ('組めます' if lang == 'ja' else 'I can plan') in result.question.text
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('text', ['子ども2人と行きます', 'With 2 children'])
+def test_b2_child_count_is_not_age_evidence(text):
+    args = p.PlanDayArgs(youngest={'value':'elementary_low', 'evidence':text})
+    result = p.apply_args(args, PlanState(intake=True), text, DAY, DATA)
+    assert result.state.conditions.youngest.status == 'inferred'
+
+
+@pytest.mark.parametrize('text,expected', [('酒田駅から15時に出発', (900, None)),
+    ('10時半から15時', (630, 900)), ('10:00から15:00', (600, 900))])
+def test_b2_range_requires_start_clock(text, expected):
+    assert parse_time_text(text, sun_times(DAY)) == expected
+
+
+@pytest.mark.parametrize('text', ['妻と二人で、一人で運転します', 'My wife and I will go; I drive alone'])
+def test_b2_solo_driver_keeps_companions(text):
+    result = p.apply_args(p.PlanDayArgs(), PlanState(intake=True), text, DAY, DATA)
+    assert result.state.conditions.party_size.value == 2
+
+
+@pytest.mark.parametrize('lang', ['ja','en'])
+def test_b2_unconfirmed_child_age_is_premise(lang):
+    from app.usecases.planning.intake import first_premise
+    before = PlanState(intake=True, asked=['voi'])
+    after = before.model_copy(deep=True)
+    after.asked.append('intake_done')
+    after.conditions.youngest.value = 'elementary_low'
+    after.conditions.youngest.status = 'inferred'
+    payload = PlanPayload(status='ok', plan_state=after)
+    line = first_premise(payload, before, DATA, lang)
+    assert ('いちばん下' if lang == 'ja' else 'youngest') in line
+    assert payload.plan_state.conditions.youngest.status == 'inferred'
+
+
+@pytest.mark.parametrize('text', ['家族4人で日帰り', '夫婦で日帰り', 'My youngest is in first grade'])
+def test_b2_conditions_are_not_outside_destinations(text):
+    from app.usecases.planning.origin import outside_destination
+    assert not outside_destination(text, DATA)
+
+
+@pytest.mark.parametrize('text', ['We want to go in October', '電車で観光したい', '秋田で観光したい',
+    '家族で過ごしたい', 'Plan a day in Akita', 'Walk around Chokai'])
+def test_b2_scope_not_months_or_means(text):
+    from app.usecases.planning.origin import outside_destination
+    assert not outside_destination(text, DATA)
+
+
+def test_b2_scope_sentence():
+    async def run():
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_state=PlanState(intake=True),
+            user_text='京都の観光プランを作って', now=NOW, weather=fair(DAY), lang='ja'), Settings(question_writer=False))
+        assert result.question.text.startswith('このアプリは鳥海国定公園の日帰りプランです。鳥海国定公園で組みますね。')
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('lang,text,want', [
+    ('ja', '明日、大人2人、車で、10時から15時、象潟駅から。', '10時から15時まで'),
+    ('en', 'Tomorrow, 2 adults, by car, 10am to 3pm, from Kisakata Station.', 'from 10:00 to 15:00'),
+])
+def test_b2_ack_time_range_one_phrase(lang, text, want):
+    async def run():
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_state=PlanState(intake=True),
+            user_text=text, now=NOW, weather=fair(DAY), lang=lang), Settings(question_writer=False))
+        assert want in result.question.lead
+        assert 'until' not in result.question.lead and '、15時まで' not in result.question.lead
+    asyncio.run(run())
+
+
+def test_b2_english_ack_lowercase_after_first():
+    async def run():
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_state=PlanState(intake=True),
+            user_text="Tomorrow, just me, with children by car", now=NOW, weather=fair(DAY), lang='en'),
+            Settings(question_writer=False))
+        lead = result.question.lead
+        assert lead[:1].isupper()
+        assert ', Just you' not in lead and ', With' not in lead
+    asyncio.run(run())
+
+
+def values_card(lang):
+    return asyncio.run(p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_state=PlanState(intake=True, asked=['voi', 'agentq']),
+        user_text='日帰りプランを作って' if lang == 'ja' else 'Plan a day trip', now=NOW, weather=fair(DAY), lang=lang),
+        Settings(question_writer=False)))
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_b2_value_ack_without_generic_ack(lang):
+    first = values_card(lang)
+    assert first.question.key == 'values'
+    result = p.plan(first.plan_state, NOW, fair(DAY), first.question.options[0].action, data=DATA, lang=lang)
+    text = result.question.text if result.question else ''.join(result.notes)
+    assert '承知しました' not in text and 'Understood.' not in text
+
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_b2_delegated_date_single_ack(lang):
+    first = values_card(lang)
+    async def run():
+        shown = p.plan(first.plan_state, NOW, fair(DAY), first.question.options[0].action, data=DATA, lang=lang)
+        assert shown.status == 'need_date'
+        result = await p.answer_pending_intake(p.PlanTurn(plan_payload=shown,
+            user_text='任せる' if lang == 'ja' else 'up to you', now=NOW, weather=fair(DAY), lang=lang),
+            Settings(question_writer=False))
+        text = result.question.text if result.question else ' '.join(result.notes)
+        label = shown.date_chips[0].label
+        assert text.count(label) == 1
+        assert '（金）' not in text and 'Fri, Oct 30' not in text
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('text', ['はい', 'yes'])
+def test_b2_bare_yes_on_effort_is_choose(text):
+    from app.usecases.pending_reply import pending_clarification
+    assert pending_clarification(card('effort'), text) == 'choose'
+    assert pending_clarification(card('rain'), text) is None
