@@ -358,6 +358,9 @@ class LunchOption(BaseModel):
 
 
 class LunchInfo(BaseModel):
+    links: list[Link] = Field(default_factory=list)
+    kind_label: str | None = None
+    closed: str | None = None
     spot_id: str | None = None
     name: str | None = None
     food: str | None = None

@@ -220,6 +220,8 @@ export function ChatScreen({
   useEffect(() => setFreeAnswer(false), [questionIdentity]);
   const handleFreeAnswer = () => {
     setAskOnly(false);
+    anchorLatestUser();
+    freeAnswerAnchorRef.current = true;
     setFreeAnswer(true);
     inputRef.current?.focus({ preventScroll: true });
   };
@@ -243,11 +245,20 @@ export function ChatScreen({
   const [viewportEpoch, setViewportEpoch] = useState(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const latestUserRef = useRef<HTMLDivElement>(null);
+  const freeAnswerAnchorRef = useRef(false);
+  const preservedScrollTopRef = useRef<number | null>(null);
+  const anchorLatestUser = () => {
+    hasSubmittedRef.current = true;
+    shouldAnchorUserRef.current = true;
+    spacerAdjustRunsRef.current = 0;
+    revealPlanRef.current = false;
+  };
   const planBlockRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const composerBarRef = useRef<HTMLDivElement>(null);
   const shouldAnchorUserRef = useRef(false);
+  const anchorAnimatingUntilRef = useRef(0);
   const hasSubmittedRef = useRef(false);
   const turnRef = useRef<{ text: string; clientTurnId: string; user: ChatMessage; conversationId: number | null; messageId: number | null; serverDone: boolean } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -341,28 +352,33 @@ export function ChatScreen({
     el.style.height = `${el.scrollHeight}px`;
   }, [input]);
 
-  // キーボードで表示域が縮んでも、答えている問いを入力欄の上に残す。
-  useLayoutEffect(() => {
-    if (!freeAnswer) return;
-    const questions = scrollContainerRef.current?.querySelectorAll<HTMLElement>('[data-testid="chat-question"], [data-testid="inline-answer"], [data-testid="chat-message-assistant"]');
-    questions?.[questions.length - 1]?.scrollIntoView({ block: "start", behavior: "auto" });
-  }, [freeAnswer, viewportEpoch, composerInset]);
-
   // 最終ターンの下にスクロール余地を作ってから、送信した発話をヘッダー下へ
   // アンカーする（Claude / ChatGPT 型）。応答追加ではスペーサーだけ縮め、
   // スクロール位置は動かさない ＝ 発話は上端に留まり、応答が下へ伸びていく。
   useLayoutEffect(() => {
     const container = scrollContainerRef.current;
-    const latestUser = latestUserRef.current;
+    const row = latestUserRef.current;
+    const candidates = freeAnswerAnchorRef.current
+      ? container?.querySelectorAll<HTMLElement>('[data-testid="chat-question"], [data-testid="inline-answer"], [data-testid="chat-message-assistant"]')
+      : null;
+    const latestUser = candidates?.length ? candidates[candidates.length - 1]
+      : row?.querySelector<HTMLElement>('[data-testid="chat-message-user"]')
+        ?? (row && Array.from(container!.querySelectorAll<HTMLElement>('[data-testid="chat-message-assistant"], [data-testid="chat-plan-block"]')).find(el => Boolean(row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
     const tail = bottomRef.current;
     if (!hasSubmittedRef.current || !container || !latestUser || !tail) return;
 
-    const nextSpacerHeight = calculateChatTailSpacerHeight(
+    if (preservedScrollTopRef.current !== null) {
+      // 滑らかに動かしている最中（約 0.8 秒）は位置を戻さない：戻すと動きが途中で止まる（実機 2026-10-31）。
+      if (Date.now() >= anchorAnimatingUntilRef.current && container.scrollTop !== preservedScrollTopRef.current) container.scrollTop = preservedScrollTopRef.current;
+      preservedScrollTopRef.current = null;
+    }
+    // 縮小で scrollTop が最大値に丸められないだけの余地も残す。
+    const nextSpacerHeight = Math.max(calculateChatTailSpacerHeight(
       container.clientHeight,
       TOP_OFFSET,
       Math.max(0, tail.offsetTop - latestUser.offsetTop),
       composerInset,
-    );
+    ), shouldAnchorUserRef.current || container.scrollHeight === 0 ? 0 : tailSpacerHeight + container.scrollTop + container.clientHeight - container.scrollHeight);
     if (
       Math.abs(nextSpacerHeight - tailSpacerHeight) > 1 &&
       spacerAdjustRunsRef.current < 3
@@ -370,6 +386,7 @@ export function ChatScreen({
       // スペーサーを先に DOM へ反映させ、再実行された回でアンカーする
       // （余地が無い状態で飛ばすと最下部で止まり、発話が上端に着かない）。
       spacerAdjustRunsRef.current += 1;
+      preservedScrollTopRef.current = container.scrollTop;
       setTailSpacerHeight(nextSpacerHeight);
       return;
     }
@@ -380,12 +397,15 @@ export function ChatScreen({
     // scroll-margin-top（= TOP_OFFSET）ぶん手前で止まるので、固定ヘッダーに
     // 潜り込まない。ブラウザ任せにすることで、スクロール可能な祖先の取り違えや
     // 端数の計算ずれを持ち込まない。
+    latestUser.style.scrollMarginTop = `${TOP_OFFSET}px`;
+    anchorAnimatingUntilRef.current = prefersReducedMotion() ? 0 : Date.now() + 800;
     latestUser.scrollIntoView({
       behavior: resolveScrollBehavior(prefersReducedMotion()),
       block: "start",
     });
   }, [
     composerInset,
+    freeAnswer,
     messages,
     pending,
     streamingText,
@@ -399,9 +419,8 @@ export function ChatScreen({
     if (!text || busy || loadState !== "ready") return;
     setRevealRequest(null);
     const firstTurn = !messages.some((message) => message.role === "user");
-    hasSubmittedRef.current = true;
-    shouldAnchorUserRef.current = true;
-    spacerAdjustRunsRef.current = 0;
+    anchorLatestUser();
+    freeAnswerAnchorRef.current = false;
     const userMessage: ChatMessage = { role: "user", text };
     const clientTurnId = createClientTurnId();
     setCancelNote(false);
@@ -771,7 +790,8 @@ export function ChatScreen({
       const quiet = answer === undefined && action.kind === "set_condition" && ["origin", "destination", "destination_same"].includes(action.key);
       const bubble: ChatMessage | undefined = answer === undefined ? undefined : { role: "user", text: answer, hasPlan: true };
       if (bubble) {
-        revealPlanRef.current = true;
+        anchorLatestUser();
+        freeAnswerAnchorRef.current = false;
         setMessages(messages => [...messages, bubble]);
       }
       const removeBubble = () => { if (bubble && mountedRef.current) setMessages(messages => messages.filter(m => m !== bubble)); };
@@ -788,7 +808,8 @@ export function ChatScreen({
           const requestMessage = payload.request_message;
           if (requestMessage) {
             storedReply = true;
-            revealPlanRef.current = true;
+            anchorLatestUser();
+            freeAnswerAnchorRef.current = false;
             setMessages(messages => [...messages, { role: "user", text: requestMessage, hasPlan: true }]);
           }
           if (reply) {
@@ -907,7 +928,7 @@ export function ChatScreen({
 
   const revealing = revealRequest?.payload === plan && !reveal.done;
   useEffect(() => {
-    if (!revealRequest || revealRequest.payload !== plan) return;
+    if (hasSubmittedRef.current || !revealRequest || revealRequest.payload !== plan) return;
     const box = scrollContainerRef.current;
     const block = planBlockRef.current;
     if (!box || !block) return;
@@ -1279,7 +1300,7 @@ export function ChatScreen({
               ref={scrollContainerRef}
               data-testid="chat-scroll-container"
               className="flex-1 min-h-0 overflow-y-auto px-5 pt-20"
-              style={{ paddingBottom: `${composerInset}px` }}
+              style={{ paddingBottom: `${composerInset}px`, overflowAnchor: "none" }}
             >
               {/* デスクトップでは本文を中央の読み幅カラムへ寄せる。モバイルは全幅。 */}
               <div className={`w-full max-w-[680px] mx-auto ${empty ? "empty-column" : ""}`}>
@@ -1298,7 +1319,7 @@ export function ChatScreen({
 
                 <div className="flex flex-col gap-4">
                   {(pending && streamingText !== null ? [...messages, { role: "assistant" as const, text: streamingText }] : messages).map((m, i) => (
-                    <div key={i} className="contents">
+                    <div key={i} className="contents" ref={i === messages.reduce((last, message, index) => message.role === "user" ? index : last, -1) ? latestUserRef : undefined}>
                       {i === messages.length && <ToolTrace entries={toolTrace} status={thinkingStatus} />}
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
                       {m.role === "assistant" && ((m.toolTrace?.length ?? 0) > 0 || !!m.thought) && !(revealing && m.text === revealRequest?.text) && (
@@ -1309,7 +1330,6 @@ export function ChatScreen({
                         <div data-testid="chat-plan-anchor" aria-hidden="true" hidden style={{ height: 0 }} />
                       ) : (
                         <div
-                          ref={m.role === "user" ? latestUserRef : undefined}
                           aria-live={m.role === "assistant" && m.text === revealRequest?.text ? "polite" : undefined}
                           data-testid={i === messages.length ? "chat-streaming" : `chat-message-${m.role}`}
                           className={

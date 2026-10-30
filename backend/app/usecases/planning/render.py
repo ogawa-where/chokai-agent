@@ -49,7 +49,7 @@ from app.usecases.planning.context import (
     Hit,
     PlanContext,
 )
-from app.usecases.planning.gates import rain_ok
+from app.usecases.planning.gates import rain_ok, _closed_rule_msg
 from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, parse_hm, period_chip_candidates
 from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, area_name, day_end_of, tag_label
 from app.usecases.planning.scoring import interest_fit, season_fit
@@ -330,14 +330,40 @@ def _tozan(a: Activity, ctx: PlanContext, lang: str = "ja") -> Tozan | None:
 
 
 def _source_links(a: Activity) -> list[Link]:
+    return _links_from_sources(a.raw.get("sources") or [])
+
+
+def _links_from_sources(sources: list[dict], lang: str = "ja") -> list[Link]:
     out: list[Link] = []
-    for s in a.raw.get("sources") or []:
+    for s in sources:
         url = s.get("url")
         if url and url.startswith(("http://", "https://")) and all(l.url != url for l in out):
-            out.append(Link(label=f"{s.get('organization', '')}「{s.get('title', '')}」", url=url))
+            label = f"{s.get('organization', '')}「{s['title']}」" if s.get("title") else t("lunch.official", lang)
+            out.append(Link(label=label, url=url))
         if len(out) >= 2:
             break
     return out
+
+
+def _lunch_links(spot, lang: str) -> list[Link]:
+    return _links_from_sources(spot.sources, lang)
+
+
+def _lunch_closed(rule: dict | None, day: Date, lang: str) -> str | None:
+    if not rule:
+        return None
+    # Reuse the calendar rule wording for every closure pattern in the year.
+    texts = []
+    for offset in range(366):
+        date = Date(day.year, 1, 1) + timedelta(days=offset)
+        msg = _closed_rule_msg(rule, date)
+        if msg and msg != ("t", "closed.shifted"):
+            text = arg_text(msg, lang)
+            if text not in texts:
+                texts.append(text)
+    if rule.get("unparsed"):
+        texts.append(rule["unparsed"])
+    return t("sep.list", lang).join(texts) or None
 
 
 def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[Slot]:
@@ -367,12 +393,14 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                             if nearby.site_id in owner.site_ids:
                                 checks.append(f"{nearby.name['en']} has {nearby.food['en']} (check opening hours)." if lang == "en" else f"{nearby.name['ja']}に{nearby.food['ja']}があります（営業は要確認）")
                 pos = ctx.day_shape.lunch_position or "between"
-                info = LunchInfo(spot_id=spot.id if spot else None, name=spot.name[lang] if spot else None,
+                info = LunchInfo(links=_lunch_links(spot, lang) if spot else [],
+                    kind_label=t("lunch.kind." + spot.kind, lang) if spot else None,
+                    closed=_lunch_closed(spot.closed_rule, ctx.day, lang) if spot else None, spot_id=spot.id if spot else None, name=spot.name[lang] if spot else None,
                     food=spot.food[lang] if spot else None, experience=spot.experience[lang] if spot else None,
                     hours=" / ".join(r["open"]+("–" if lang == "en" else "〜")+r["close"] for r in (spot.hours or []) if not r.get("months") or ctx.day.month in r["months"]) or None if spot else None,
                     checks=checks, packed=it.packed, position=pos,
                     near_label=ctx.data.sites[ctx.day_shape.lunch_near].display_name(lang) if ctx.day_shape.lunch_near else None,
-                    options=[LunchOption(position=p, label=t("lunch.position."+p, lang),
+                    options=[LunchOption(position=p, label=t("lunch.option."+p, lang),
                              spot_name=s.name[lang] if s else None, selected=p == pos) for p, s in it.lunch_options.items()] if len({s.id if s else None for s in it.lunch_options.values()}) >= 2 else [])
             slots.append(Slot(
                 slot=name, no=0, span=1, start=start, end=end, order_in_slot=it.order,

@@ -166,6 +166,8 @@ docker compose up -d --build model-switcher backend frontend
 
 ## 配備のチェックリスト（実地実験）
 
+**2026-10-31 の公開（研究室の入口の後ろで HTTP:80、画面は /var/www）の手順と、公開後の更新のしかたは `deploy/README.md`。** 以下は自前で TLS を終端する場合の一般的な見本。
+
 実地実験（参加者のスマホから使う）の前に確かめること。TLS はアプリに入れず、配備の設定で用意します（21編 §21.5・§21.6）。
 
 1. **`make up PROD=1`** で起動する（`!override` のため docker compose v2.24.4 以降。`docker compose version` で確認）（`compose.prod.yaml`：backend は `COOKIE_SECURE=true`、frontend は `127.0.0.1:5173` だけで待ち受ける）。

@@ -42,8 +42,8 @@ it.each(["ja", "en"] as const)(
   async (lang) => {
     let deliver!: (value: unknown) => void;
     const fetcher = vi.fn(
-      () =>
-        new Promise((resolve) => {
+      (url: string) =>
+        url.includes("/lunch/") ? Promise.resolve({ ok: false }) : new Promise((resolve) => {
           deliver = resolve;
         }),
     );
@@ -75,7 +75,7 @@ it.each(["ja", "en"] as const)(
     );
     expect(within(sheet).getByText(alt)).toBeInTheDocument();
     await images.loadImageManifest();
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
     expect(fetcher).toHaveBeenCalledWith("/images/activities/manifest.json");
     expect(images.activityImage(null)).toBeNull();
     expect(images.activityImage(undefined)).toBeNull();
@@ -106,3 +106,26 @@ it.each(["empty", "network", "http", "invalid"])(
     expect(screen.queryByText("イメージ（AI 生成）")).toBeNull();
   },
 );
+
+it.each(["ja", "en"] as const)("%s: lunch illustrations load on card and sheet", async lang => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => url.includes("/lunch/") ? {
+    "LUNCH-0001": { alt: "牧場" }, "LUNCH-bad": { alt: "invalid" }, "LUNCH-0002": { alt: "failed", ok: false },
+  } : {} })));
+  const { PlanItinerary } = await import("../src/app/components/PlanItinerary");
+  const { LangProvider } = await import("../src/app/lib/i18n");
+  const lunchPlan = structuredClone(plan);
+  lunchPlan.slots = [{ ...plan.slots[2], kind: "lunch", title: "Farm", lunch: {
+    spot_id: "LUNCH-0001", name: "Farm", food: null, hours: null, checks: [], experience: null, position: "between", near_label: null, packed: false, options: [],
+  }}];
+  render(<LangProvider initial={lang}><PlanItinerary plan={lunchPlan} onAction={vi.fn()} /></LangProvider>);
+  const images = await import("../src/app/lib/images");
+  await act(() => images.loadLunchImageManifest());
+  expect(screen.getByRole("img")).toHaveAttribute("src", "/images/lunch/LUNCH-0001.jpg");
+  expect(screen.getByRole("img")).toHaveAttribute("width", "64");
+  expect(images.lunchImage("LUNCH-bad")).toBeNull();
+  expect(images.lunchImage("LUNCH-0002")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name: /詳しく見る|View details/}));
+  const sheet = screen.getByRole("dialog", {name: "Farm"});
+  expect(within(sheet).getByRole("img")).toHaveAttribute("src", "/images/lunch/LUNCH-0001.jpg");
+  expect(within(sheet).getByText(lang === "ja" ? "イメージ（AI 生成）" : "Illustrative image (AI-generated)")).toBeInTheDocument();
+});
