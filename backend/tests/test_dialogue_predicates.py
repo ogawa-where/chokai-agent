@@ -422,3 +422,20 @@ def test_activity_order_needs_previous_plan():
 ])
 def test_slots_start_min(starts, passed):
     assert check('plan.slots_start_min', 480, {'plan': {'slots': [{'start': s} for s in starts]}}) == passed
+
+
+@pytest.mark.parametrize('status', ['ok', 'no_plan'])
+def test_b3_completed_plan_question_predicates(status):
+    record = {'plan': {'status': status}}
+    assert check('question.has_free_text', True, record)
+    assert not check('question.has_free_text', False, record)
+    assert check('question.not_repeat_prev', True, record)
+    record['prev_plan'] = {'status': 'need_time'}
+    assert check('question.not_repeat_prev', True, record)
+
+
+def test_b3_present_question_still_repeats():
+    record = {'plan': {'status': 'need_question', 'question': {'key': 'origin'}},
+              'prev_plan': {'status': 'need_question', 'question': {'key': 'origin'}}}
+    assert not check('question.not_repeat_prev', True, record)
+    assert check('question.has_free_text', True, record)

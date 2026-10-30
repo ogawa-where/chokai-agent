@@ -180,3 +180,50 @@ it("restores the complete question and answer transcript before the plan immedia
   expect(bubbles.at(-1)!.compareDocumentPosition(screen.getByTestId("chat-plan-block")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByTestId("chat-thinking")).toBeNull();
 });
+
+it.each(["need_question", "need_experience", "need_date", "need_time", "day_over", "ok"] as const)(
+  "keeps %s at the appropriate reply after a text-only response, live and restored",
+  async status => {
+    const questionText = "希望を教えてください。";
+    const reply = "希望とは、今回やってみたいことです。";
+    const plan = { ...fixture, status, slots: [], notes: [questionText], question: {
+      kind: "condition", key: "party", text: questionText, free_text: true,
+      options: [{ label: "おまかせ", action: { kind: "skip_question", key: "party" } }],
+    } } as PlanPayload;
+    const initialMessages = [{ id: 1, role: "assistant" as const, content: questionText, meta: { plan: true }, created_at: "" }];
+    const load = (restored: boolean) => async () => ({
+      conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan, snapshot_id: 1,
+      messages: restored ? [...initialMessages,
+        { id: 2, role: "user" as const, content: "希望？？", meta: {}, created_at: "" },
+        { id: 3, role: "assistant" as const, content: reply, meta: {}, created_at: "" },
+      ] : initialMessages,
+    });
+    const onSend = vi.fn(async (_text, handlers) => {
+      handlers.onToken?.(reply);
+      return { finish_reason: "stop" as const, citations: [], tool_calls: 0, context_chars_used: 0 };
+    });
+    for (const restored of [false, true]) {
+      const view = render(<ChatScreen onSend={onSend} loadLatest={load(restored)} />);
+      await screen.findByTestId("chat-plan-block");
+      if (!restored) {
+        fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "希望？？" } });
+        fireEvent.click(screen.getByTestId("chat-send"));
+      }
+      const latest = await screen.findByText(reply);
+      await waitFor(() => expect(screen.queryByTestId("chat-thinking")).toBeNull());
+      const blocks = screen.getAllByTestId("chat-plan-block");
+      expect(blocks).toHaveLength(1);
+      expect(latest.compareDocumentPosition(blocks[0]) & (status === "ok" ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+      const cardId = status === "need_experience" ? "experience-options" : status === "need_date" || status === "need_time" ? "inline-answer" : "chat-question";
+      if (status === "ok") {
+        expect(screen.getByTestId("plan-summary")).toBeInTheDocument();
+        expect(screen.queryByTestId("chat-question")).toBeNull();
+      } else if (status !== "day_over") {
+        const cards = screen.getAllByTestId(cardId);
+        expect(cards).toHaveLength(1);
+        expect(latest.compareDocumentPosition(cards[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+      view.unmount();
+    }
+  },
+);

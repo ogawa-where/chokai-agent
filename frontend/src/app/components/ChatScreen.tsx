@@ -931,8 +931,11 @@ export function ChatScreen({
       }
     : null;
   const showPanel = wide && panelOpen && planReady && planControls !== null;
-  // 最後にプランを更新したターン。聞き返しの表示判定に使う。
-  const planAnchor = messages.reduce((last, m, i) => m.hasPlan || m.note ? i : last, -1);
+  const latestReply = messages.reduce((last, m, i) => m.role === "assistant" || m.note || m.hasPlan ? i : last, -1);
+  const lastPlanReply = messages.reduce((last, m, i) => m.hasPlan || m.note ? i : last, -1);
+  // 聞き取り中は文だけの返事の後にも回答できるようにする。送信中と完成したプランの位置は維持する。
+  const intake = plan !== null && (plan.status.startsWith("need_") || plan.status === "day_over");
+  const planAnchor = !pending && intake ? latestReply : lastPlanReply;
   // 聞き返し（日付・出発時刻など）は、プランの区画が問いの文とチップを出す。同じ問いで始まる吹き出しは、
   // その問いの段落を除いた残り（同じターンの事実の段落。chat_turn は「説明文\n\n事実」でつなぐ）だけを出し、
   // 何も残らなければ吹き出しを出さない（スマホで同じ文が2回並ぶのを避ける。履歴の本文はそのまま。計画6 Task 6）。
@@ -1111,7 +1114,6 @@ export function ChatScreen({
     );
   }, [desktopEmptyLayout, messages, pending, tailSpacerHeight]);
 
-  const latestReply = messages.reduce((last, m, i) => m.role === "assistant" || m.note || m.hasPlan ? i : last, -1);
   const guidedVisible = (!pending && planAnchor === latestReply) || (pending && planThisTurn);
 
   const planBlock =
