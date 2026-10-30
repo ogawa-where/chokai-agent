@@ -192,6 +192,121 @@ def payload(state, before, now, weather, data, lang="ja", *, area=None, place_la
                        question=decision.question)
 
 
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+           "October", "November", "December")
+
+
+def _iso_date(value):
+    from datetime import date as _date
+    if isinstance(value, _date):
+        return value
+    try:
+        return _date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def _md_label(value, lang):
+    """日付（date・datetime・YYYY-MM-DD・MM-DD）を「6月1日」／“June 1”に。"""
+    if hasattr(value, "month"):
+        m, d = value.month, value.day
+    else:
+        parts = str(value)[:10].split("-")
+        if len(parts) not in (2, 3) or not all(p.isdigit() for p in parts):
+            return str(value)
+        m, d = int(parts[-2]), int(parts[-1])
+    return f"{_MONTHS[m - 1]} {d}" if lang == "en" else f"{m}月{d}日"
+
+
+def unavailable_reason(ctx, act, ev, lang="ja"):
+    """計画67：判定の Hit を根拠に、札・固定解除・返答で同じ理由を使う。"""
+    hit = ev.block
+    if hit is None:
+        return t("experience.reason.time", lang)
+    rid = hit.rule.id
+    key = None
+    if rid == "GATE-ROAD-1":
+        # 開通の実績日は、訪問日がその前（春の閉鎖中）のときだけ添える。11月の閉鎖に春の開通日は要らない。
+        road = ctx.data.activities.get("ACT-0605")
+        for w in (road.raw.get("open_windows") or []) if road else []:
+            s = _iso_date(w.get("start"))
+            if w.get("basis") == "actual" and s and s.year == ctx.day.year and ctx.day < s:
+                return t("experience.reason.actual_open", lang, date=_md_label(s, lang))
+        return t("experience.reason.road", lang)
+    if rid == "GATE-LEAD-1":
+        dl = next((v[1] for k, v in (hit.why_args or ()) if k == "d" and isinstance(v, tuple) and v[0] == "dt"), None)
+        if dl is not None:
+            return t("experience.reason.deadline", lang, date=_md_label(dl, lang))
+    if "SEASON" in rid:
+        key = "season_unknown" if "UNKNOWN" in rid else "season"
+    elif "RAIN" in rid:
+        key = "rain"
+    elif "WX" in rid:
+        key = "weather"
+    elif "HOURS-CLOSED" in rid or "FAC" in rid:
+        key = "closed"
+    elif "EFFORT" in rid or "STEEP" in rid or rid == "PLAN-L5":
+        return t("experience.reason.effort", lang, effort=t("effort." + ctx.effort, lang))
+    elif "NOCAR" in rid or "ACCESS" in rid:
+        key = "access"
+    elif "BOOKING" in rid or "LEAD" in rid:
+        key = "booking"
+    elif "FERRY" in rid:
+        key = "ferry"
+    elif "VOL" in rid:
+        key = "volcano"
+    elif "DAY" in rid or "HOURS-TIME" in rid:
+        key = "time"
+    elif "STAY" in rid:
+        key = "stay"
+    elif "EXPIRED" in rid:
+        key = "expired"
+    elif "SNOW" in rid:
+        key = "snow"
+    elif "BEAR" in rid:
+        key = "bear"
+    elif "AGE" in rid:
+        key = "age"
+    elif "SOLO" in rid or "CAP" in rid:
+        key = "party"
+    elif rid in ("GATE-MOBILITY-3", "GATE-MOBILITY-4"):
+        key = "pets"
+    elif "MOBILITY" in rid or "WHEELCHAIR" in rid:
+        key = "mobility"
+    elif "PETS" in rid:
+        key = "pets"
+    reason = t("experience.reason." + (key or "conditions"), lang)
+    # 曜日・営業時間・締切など、判定で得た具体的な文を翻訳済みの形で添える。
+    detail = render.what_text(hit, lang) or render.why_text(hit, lang)
+    if not detail and key in ("weather", "volcano", "booking", "ferry", "closed", "snow", "bear", "age", "party", "mobility", "pets"):
+        what, _, why = render.rule_text(hit.rule, lang)
+        detail = what or why
+    if key == "season" and not detail:
+        windows = act.raw.get("open_windows") or []
+        dated = [w for w in windows if str(w.get("start", "")).startswith(str(ctx.day.year))]
+        selected = dated or [w for w in windows if w.get("year") is None]
+        spans = []
+        for w in selected:
+            if not (w.get("start") and w.get("end")):
+                continue
+            a, b = _md_label(w["start"], lang), _md_label(w["end"], lang)
+            spans.append(a if a == b else (f"{a}〜{b}" if lang != "en" else f"{a} to {b}"))
+        if spans:
+            detail = t("experience.reason.range", lang, dates=("・" if lang != "en" else ", ").join(dict.fromkeys(spans)))
+    if detail:
+        detail = detail.rstrip("。.")
+        if lang != "en" and reason.endswith("の"):
+            # 「期間外の（…）ため」でなく「期間外（…）のため」
+            reason = f"{reason[:-1]}（{detail}）の"
+        else:
+            reason = t("experience.reason.detail", lang, reason=reason, detail=detail)
+    elif key is None:
+        what, _, why = render.rule_text(hit.rule, lang)
+        if what or why:
+            reason = t("experience.reason.rule", lang, detail=(why or what).rstrip("。."))
+    return reason
+
+
 def unavailable(state, ctx, act, ev, lang="ja"):
     """Offer nearby usable experiences once for a blocked focus."""
     from app.schemas.plan import HistoryEntry
@@ -212,8 +327,7 @@ def unavailable(state, ctx, act, ev, lang="ja"):
     if not pool:
         return None
     pool.sort(key=lambda x: x[0])
-    rid = ev.block.rule.id if ev.block else ""
-    reason = "rain" if "WX" in rid or "RAIN" in rid else "season" if "SEASON" in rid else "closed" if "CLOSED" in rid else "conditions"
+    reason = unavailable_reason(ctx, act, ev, lang)
     options = [QuestionOption(label=a.name(lang), activity_id=a.id, action=PlanAction(kind="set_condition", key="focus", value=a.id),
                 detail=ctx.data.experience_lines.get(a.id, {}).get(lang) or render.duration_label(a, lang),
                 area=area_name(ctx.data, ctx.data.site_of(a).area, lang), duration=render.duration_label(a, lang)) for _, a in pool[:3]]
@@ -223,7 +337,7 @@ def unavailable(state, ctx, act, ev, lang="ja"):
     state.focus = None
     return PlanPayload(status="need_experience", date=ctx.day, plan_state=state,
         question=Question(kind="experience", key="experience", text=t("experience.unavailable", lang, title=act.name(lang),
-                          reason=t("experience.reason."+reason, lang)), options=options))
+                          reason=reason), options=options))
 
 
 def more_payload(shown, now, weather, data, lang="ja"):

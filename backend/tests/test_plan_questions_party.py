@@ -52,17 +52,19 @@ def test_adult_options_confirm_both_conditions(index, size):
 def test_children_asks_age_next_without_guessing(lang):
     first = plan(state(DAY), NOW, fair(DAY), lang=lang)
     p = plan(first.plan_state, NOW, fair(DAY), first.question.options[3].action, lang=lang)
-    assert p.plan_state.conditions.party_size.value == 3
-    assert p.plan_state.conditions.party_size.status == 'confirmed'
+    assert p.plan_state.conditions.party_size == first.plan_state.conditions.party_size
+    assert p.plan_state.conditions.party_size.status == 'default'
     assert p.plan_state.conditions.youngest == first.plan_state.conditions.youngest
     assert p.question.key == 'youngest'
     assert p.question.text == t('question.youngest', lang)
-    assert p.plan_state.asked == ['party', 'youngest']
+    assert p.plan_state.asked == ['party', 'party_children', 'youngest']
     for option, age in zip(p.question.options, ['preschool', 'elementary_low', 'elementary_high', 'junior_high_plus']):
         answered = plan(p.plan_state, NOW, fair(DAY), option.action, lang=lang)
         assert answered.plan_state.conditions.youngest.value == age
         assert answered.plan_state.conditions.youngest.status == 'confirmed'
-        assert answered.question.key == 'has_car'
+        assert answered.question.key == 'party_size'
+        counted = plan(answered.plan_state, NOW, fair(DAY), answered.question.options[1].action, lang=lang)
+        assert counted.question.key == 'has_car'
 
 
 def _strings(value):

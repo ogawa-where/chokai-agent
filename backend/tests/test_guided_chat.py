@@ -87,7 +87,8 @@ def test_english_children_inferred_without_llm_age(text):
     out = apply_args(PlanDayArgs(), state(DAY, party_size=1), text, NOW.date(), DATA)
     assert out.state.conditions.youngest.value == 'elementary_low'
     assert out.state.conditions.youngest.status == 'inferred'
-    assert out.state.conditions.party_size.value >= 2
+    assert out.state.conditions.party_size.value == 1
+    assert out.state.conditions.party_size.status == 'confirmed'
     assert plan(out.state, NOW, fair(DAY)).question.key == 'youngest'
 
 

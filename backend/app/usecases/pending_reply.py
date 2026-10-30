@@ -148,7 +148,7 @@ _ORIGIN_WORDS = re.compile(
     r"|\b(?:station|michi.no.eki|airport|hotel|interchange)\b|^(?:starting |leaving )?from\b|^(?:from )?here\b|^(?:tap|org-)", re.I)
 _ANY_ANSWER = re.compile(r'どれでも|どちらでも|どっちでも|どこでも|いつでも|何時(?:から)?でも|でも(?:いい|大丈夫|構わない)|任せ|\b(?:any|either|whichever|anything)\b')
 _CONDITION = re.compile(
-    r'(?:\d+|[一二三四五]|one|two|three|four|five|six)\s*(?:人|名|adults?|people|persons?|of us)|ひとり|ふたり|一人|二人|三人|夫婦|家族|子ども|子供|小学|中学|幼児|赤ちゃん'
+    r'(?:\d+|[一二三四五]|one|two|three|four|five|six)\s*(?:人|名|adults?|people|persons?|of us)|ひとり|ふたり|一人|二人|三人|夫婦|家族|子ども|子供|子連れ|小学|中学|幼児|赤ちゃん'
     r'|出発|帰りたい|に帰|までに|まで(?:に)?(?:戻|帰)|\d{1,2}\s*時|\d{1,2}:\d{2}|午前|午後|(?:朝|昼|夕方)から'
     r"|\b(?:alone|solo|by myself|just me|my wife and i|me and my wife|couple|family|kids?|children|toddler|baby|start(?:ing)? (?:at|from|around)|leave at|back by|be back|return by|in the (?:morning|afternoon)|\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.))\b")
 _REQUEST = re.compile(r"\b(?:can|could|shall) (?:we|you)\b|\blet's\b|\bplease\b|にして|して(?:ください|ほしい|もらえ)|でお願い|お願いします|に変え|に変更")
@@ -294,7 +294,7 @@ def p_fact(text):
 
 
 # 事実は委任で確定しない。選好・日程は既存の委任先を使う。
-DELEGATION = {key: 'skip' for key in ('party', 'youngest', 'has_car', 'origin')}
+DELEGATION = {key: 'skip' for key in ('party', 'party_size', 'youngest', 'has_car', 'origin')}
 DELEGATION.update({key: 'choose' for key in (
     'values', 'experience', 'focus', 'stay', 'visit_date', 'start_time', 'end_time',
     'effort', 'interest', 'peak', 'peak_first', 'rain', 'weather_mode', 'booking',
