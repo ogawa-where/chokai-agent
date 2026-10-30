@@ -176,3 +176,22 @@ def outside_destination(text, data):
                 elif place in (name, name + '都', name + '道', name + '府', name + '県', name + '市'):
                     return True
     return False
+
+
+def explicit_origin(text, data, lang='ja'):
+    """直しの文の中の出発地。候補の出発点（駅・道の駅など）か「出発」の語があるときだけ。順番の言葉は出発地にしない。"""
+    if re.search(r'順番|順序|最初|先に|まず|午前は|午後は|\b(?:first|order|start with|begin with)\b', text or '', re.I):
+        return None
+    found = stated_origin(text, data, lang)
+    if found and (found.kind == 'station' or re.search(r'出発|\b(?:start(?:ing)? from|leav(?:e|ing) from|depart|set(?:ting)? off)\b', text, re.I)):
+        return found
+    return None
+
+
+def remember_origin(state, texts, data, lang='ja'):
+    """読めた出発地を保持する。履歴は古い発話から渡す。"""
+    for text in texts:
+        origin = stated_origin(text, data, lang)
+        if origin:
+            state.origin = origin
+    return state

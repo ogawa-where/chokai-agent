@@ -1459,6 +1459,13 @@ async def stream_chat_turn(
     turn.recent_assistant = [message_text(m) for m in previous_messages if message_role(m) == 'assistant'][-3:]
     turn.prev_assistant = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'assistant'), '')
     turn.prev_user = next((message_text(m) for m in reversed(previous_messages) if message_role(m) == 'user'), '')
+    # 出発地を欠く旧 snapshot でも、ツールを呼ばなかった発話から拾う。
+    origin = turn.current_state().origin
+    if origin is None or origin.status == "device":
+        from app.usecases.planning.origin import remember_origin
+        turn.plan_state = remember_origin(turn.current_state(),
+            [message_text(m) for m in previous_messages if message_role(m) == 'user'],
+            get_planning_data(settings), turn.lang)
     shown = turn.plan_payload
     lang = answer_language(turn.user_text)
     talk = small_talk_kind(turn.user_text, lang)
@@ -1924,16 +1931,20 @@ async def stream_chat_turn(
             (final[1] if final is not None else []) + ["language_cleanup"])))
     # 計画60追補：最終本文で行き止まりを救済。検索・雑談・安全応答と予算枯渇は除く。
     state = final_state or {}
+    from app.usecases.planning.origin import stated_origin
+    from app.usecases.pending_reply import default_plan_request
+    origin_without_plan = bool(stated_origin(turn.user_text, get_planning_data(settings), turn.lang)
+        and default_plan_request(turn.user_text, turn.lang, (turn.now or plan_day_module.datetime.now(plan_day_module.JST)).date()))
     if (not shown and not turn.latest and 'plan_day' not in tools_used and not talk
             and not extra_calls and not any(name in SEARCH_TOOL_NAMES for name in tools_used)
             and not state.get('forced')
             and int(state.get('tool_call_count', tool_calls_seen)) < settings.loop_max_tool_calls
             and int(state.get('context_chars_used', 0)) < settings.turn_budget_chars
-            and _empty_intake_promise(current)):
+            and (_empty_intake_promise(current) or origin_without_plan)):
         payload = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn, settings)
-        if payload.status.startswith('need_') and payload.question:
+        if (payload.status.startswith('need_') and payload.question) or origin_without_plan:
             yield {"event": "plan", "data": plan_event_data(payload)}
-            final = (payload.question.text, ['plan_updated'])
+            final = (_chat_plan_text(payload, turn, settings), ['plan_updated'])
             plan_mode = True
             extra_calls += 1
             exclude_from = None
