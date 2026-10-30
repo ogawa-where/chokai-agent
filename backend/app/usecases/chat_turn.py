@@ -1900,6 +1900,21 @@ async def stream_chat_turn(
     if cleaned != current:
         final = (cleaned, list(dict.fromkeys(
             (final[1] if final is not None else []) + ["language_cleanup"])))
+    # 計画60追補：最終本文で行き止まりを救済。検索・雑談・安全応答と予算枯渇は除く。
+    state = final_state or {}
+    if (not shown and not turn.latest and 'plan_day' not in tools_used and not talk
+            and not extra_calls and not any(name in SEARCH_TOOL_NAMES for name in tools_used)
+            and not state.get('forced')
+            and int(state.get('tool_call_count', tool_calls_seen)) < settings.loop_max_tool_calls
+            and int(state.get('context_chars_used', 0)) < settings.turn_budget_chars
+            and _empty_intake_promise(current)):
+        payload = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn, settings)
+        if payload.status.startswith('need_') and payload.question:
+            yield {"event": "plan", "data": plan_event_data(payload)}
+            final = (payload.question.text, ['plan_updated'])
+            plan_mode = True
+            extra_calls += 1
+            exclude_from = None
     if final is not None:
         answer = [final[0]]
         yield _event("answer_replace", AnswerReplaceEvent(text=final[0], reasons=final[1]))
@@ -1924,6 +1939,19 @@ async def stream_chat_turn(
             context_chars_used=int(state.get("context_chars_used", 0)),
         ),
     )
+
+
+def _empty_intake_promise(text: str) -> bool:
+    """聞くという予告だけで、問い・選択肢が無い返事（計画60追補）。"""
+    if re.search(r'[?？]|(?:^|\n)\s*(?:[-*・●]|[0-9①-⑨]+[.)．、])|または|それとも|\bor\b', text, re.I):
+        return False
+    # 安全の説明・拒否は聞き取りに置き換えない（検索無しで返す場合も含む）。
+    if re.search(r'安全|危険|遭難|救助|緊急|立入|禁止|できません|自傷|自殺|'
+                 r'\b(?:safe|safety|danger|dangerous|emergency|rescue|prohibited|cannot|suicide|self.harm)\b', text, re.I):
+        return False
+    return bool(re.search(
+        r'(?:伺います|お聞きします|教えてください|聞かせてください|確認させてください)[。．！!…\s]*$'
+        r"|\b(?:let me ask|tell me|i[’']ll ask)\b[^.!?\n]*[.!…\s]*$", text, re.I))
 
 
 def _caveats_apply(user_text: str, tools_used: Sequence[str], hint: PlacelessHint | None,

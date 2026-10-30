@@ -91,3 +91,82 @@ async def test_first_request_emits_question(text):
     assert plans[-1]['date_chips']
     answers = ''.join(e['data'].get('text', '') for e in events if e['event'] in ('answer', 'answer_replace'))
     assert '何の企画' not in answers and 'ご依頼でしょうか' not in answers
+
+
+
+@pytest.mark.parametrize('text', ['おすすめでお願いしたい', 'おすすめで組んで', 'おすすめでお願い',
+    'おすすめで', 'お任せで', 'おまかせ', '任せます', '任せる', '適当に', 'いい感じに',
+    'whatever you recommend', 'surprise me', 'up to you', 'your pick', 'Just recommend something'])
+@pytest.mark.parametrize('suffix', ['', '．', '。', '！', '…'])
+def test_addendum_recommendations(text, suffix):
+    from app.usecases.plan_day import bare_recommendation
+    assert bare_recommendation(text + suffix)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('reply', ['まず1点だけ伺います。', '「おすすめで組む」というご依頼ですね。では、まず1点だけ伺います。', 'お聞きします。', '教えてください',
+    '聞かせてください。', '確認させてください。', 'Let me ask one thing.', 'Tell me', "I'll ask one thing."])
+async def test_dead_end_emits_question(reply):
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from tests.test_chat_turn import ScriptedChatModel
+    events = [e async for e in stream_chat_turn(
+        [{'role': 'user', 'content': '希望？？'}],
+        llm=ScriptedChatModel(script=[{'content': reply}]),
+        settings=Settings(answer_check_enabled=False, caveats_enabled=False))]
+    plans = [e['data'] for e in events if e['event'] == 'plan']
+    assert plans and plans[-1]['status'].startswith('need_')
+    replaced = [e['data']['text'] for e in events if e['event'] == 'answer_replace']
+    assert replaced[-1] == plans[-1]['question']['text']
+
+
+@pytest.mark.parametrize('reply', ['いつ行きますか？ 教えてください。',
+    '日帰り、それとも宿泊か教えてください。', '選んでください。\n1. 今日\n2. 明日\n教えてください。',
+    '安全のため現在地を教えてください。', 'This is dangerous. Tell me your location.',
+    '楽しいですね。', 'Tell me: today or tomorrow'])
+def test_dead_end_boundaries(reply):
+    from app.usecases.chat_turn import _empty_intake_promise
+    assert not _empty_intake_promise(reply)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('user,reply', [('ありがとう', '希望を伺います。'),
+    ('道に迷った', '危険なので現在地を教えてください。')])
+async def test_dead_end_small_talk_and_safety(user, reply):
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from tests.test_chat_turn import ScriptedChatModel
+    events = [e async for e in stream_chat_turn(
+        [{'role': 'user', 'content': user}], llm=ScriptedChatModel(script=[{'content': reply}]),
+        settings=Settings(answer_check_enabled=False, caveats_enabled=False))]
+    assert not any(e['event'] == 'plan' for e in events)
+
+
+@pytest.mark.asyncio
+async def test_dead_end_after_search_does_not_plan():
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from tests.test_chat_turn import ScriptedChatModel, FakeStore
+    model = ScriptedChatModel(script=[
+        {'tool_calls': [{'name': 'search_knowledge', 'args': {'queries': ['鳥海山の高さ']}}]},
+        {'content': '他の希望を教えてください。'}])
+    events = [e async for e in stream_chat_turn(
+        [{'role': 'user', 'content': '鳥海山の高さは？'}], llm=model, store=FakeStore(),
+        settings=Settings(answer_check_enabled=False, caveats_enabled=False))]
+    assert any(e['event'] == 'tool_start' and e['data']['tool'] == 'search_knowledge' for e in events)
+    assert not any(e['event'] == 'plan' for e in events)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('key', ['visit_date', 'values'])
+async def test_dead_end_with_existing_card_keeps_it(key):
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
+    from tests.test_chat_turn import ScriptedChatModel
+    from tests.test_plan54_pending import card
+    shown = card(key)
+    events = [e async for e in stream_chat_turn(
+        [{'role': 'user', 'content': '希望？？'}], plan_payload=shown,
+        llm=ScriptedChatModel(script=[{'content': 'まず1点だけ伺います。'}]),
+        settings=Settings(answer_check_enabled=False, caveats_enabled=False))]
+    assert not any(e['event'] == 'plan' for e in events)

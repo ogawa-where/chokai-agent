@@ -4209,3 +4209,9 @@ system に鳥海国定公園の日帰り1日だけ、行き先・泊数を聞か
 台本は L2-JA/EN-VAGUE-060（会話557）、L2-JA-PLANWORD-060、L2-JA-SOMETHING-060、L2-EN-MAKEPLAN-060、L2-EN-IDEAS-060。最初から設問が出たあとの「はい」は相づちとしてカードを保つ。旧応答への肯定からの回復は stream_chat_turn の回帰試験で確認。実モデルによる台本実行は未実施。frontend変更なし。固定プロンプトは既存文を短縮し、6,355/6,400、表示中7,267/7,400。
 
 検証：backend **6,410 passed・15 skipped・10 deselected**（計画60の新規試験93件）。サンドボックスの非同期待機は計画55と同じ `/tmp/plan55-test-support/sitecustomize.py` の selector 待機の補助を試験プロセスだけに適用し、`cd backend && PYTHONPATH=/tmp/plan55-test-support timeout 900 .venv/bin/pytest -q -p no:cacheprovider` で全件合格（370.53秒）。初回のプロンプト文言照合・相づち境界・台本の期待の失敗を修正し、関連394件の確認後に全件を再実行した。製品環境への補助設定追加はなし。
+
+
+追補1（会話557の続き）：bare_recommendation に「おすすめでお願いしたい」「おすすめで組んで／お願い」「お任せで／おまかせ」「任せます／任せる」「適当に」「いい感じに」、whatever you recommend / surprise me / up to you / your pick / Just recommend something を追加し、末尾の「．。！…」も除く。最終応答で、プラン無し・plan_day 未実行・検索無し・雑談でない・予算内のとき、「伺います」等の予告だけで具体的な問いや選択肢が無ければ内部で run_plan_day を実行し、設問カードと question.text に差し替える。安全の説明・拒否、予算枯渇、既存カードは除外する。日付チップにも同じ問いと選択肢を question として持たせる。system の1行で予告だけの終了を禁じた。L2-JA/EN-VAGUE-060 に「希望？？」→「おすすめでお願いしたい．」／“Preferences??”→“Just recommend something.” を追加し、各ターンの日付待ち・設問選択肢を検証する。実モデル台本は未実施。
+
+
+追補1の検証：backend **6,508 passed・15 skipped・10 deselected**（545.10秒、追加98件）。前回と同じ試験専用の selector 補助を用い、`cd backend && PYTHONPATH=/tmp/plan55-test-support timeout 900 .venv/bin/pytest -q -p no:cacheprovider` で全件合格。固定分 **6,351/6,400**、表示中 **7,263/7,400**。初回に設問イベントの理由値と台本の説明要求の期待を修正し、全体を再実行した。git の index.lock は読み取り専用で作成できず、変更を未コミットで保持。
