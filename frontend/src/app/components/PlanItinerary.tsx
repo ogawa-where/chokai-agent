@@ -278,13 +278,14 @@ export function PlanItinerary({
                                       : s.title}
                                   </p>
                                   {s.kind === "lunch" && <span className="text-sm text-muted-foreground">{t("plan.lunch_tag")}</span>}
-                                  {hasLunchDetail(s) && <button type="button" className="plan-action my-2" onClick={() => setSelected(s.no)}>{t("timeline.details")}</button>}
                                   <LunchDetails
                                     slot={s}
                                     busy={busy || readOnly}
                                     readOnly={readOnly}
                                     onAction={onAction}
                                   />
+                                  {/* 詳しく見るは本文と選択肢の後に1行で（「お昼」の札の横に並ぶと読みにくい。計画69 の実機） */}
+                                  {hasLunchDetail(s) && <div className="timeline-details"><button type="button" className="plan-action" onClick={() => setSelected(s.no)}>{t("timeline.details")}</button></div>}
                                 </div>
                               </div>
                             )}
