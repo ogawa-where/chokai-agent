@@ -70,7 +70,7 @@ it.each([false, true])("stop keeps plan iff received (%s), ignores late events a
   expect(screen.queryByTestId("chat-streaming")).toBeNull();
 });
 
-it("question action updates plan and inline answers only appear at the latest reply", async () => {
+it("keeps inline answers after the latest text-only reply during intake", async () => {
   let turn = 0;
   const postPlan = vi.fn().mockResolvedValue({ ...OK, question, change_note: "更新" });
   const onSend = vi.fn(async (_text: string, h: ChatStreamHandlers) => {
@@ -87,7 +87,9 @@ it("question action updates plan and inline answers only appear at the latest re
   await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
   send();
   await waitFor(() => expect(screen.getAllByTestId("chat-message-assistant")).toHaveLength(2));
-  expect(screen.queryByTestId("inline-answer")).toBeNull();
+  const cards = screen.getAllByTestId("inline-answer");
+  expect(cards).toHaveLength(1);
+  expect(screen.getAllByTestId("chat-message-assistant")[1].compareDocumentPosition(cards[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it.each(["ja", "en"] as const)("%s: forecast heading and no weather switch chips", (lang) => {
