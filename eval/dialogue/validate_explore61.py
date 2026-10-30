@@ -12,11 +12,15 @@ CLARIFICATIONS = {'それって何が変わるの？', 'どういう意味？', 
 
 def validate(path=Path(__file__).with_name('explore61.jsonl')):
     cases = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    assert len(cases) == 78
+    assert len(cases) >= 78
     assert len({c['id'] for c in cases}) == len(cases)
     turns = 0
     for case in cases:
         targets = []
+        if case.get('entrance') in ('かな名指し', '別の札', 'another card'):
+            # 計画61（計画58 の残り）：札を出すまでの準備のターンは既存の台本の形（values・keep_options）で書く
+            turns += len(case['turns'])
+            continue
         for i, turn in enumerate(case['turns']):
             context = f"{case['id']}:{i+1}"
             turns += 1

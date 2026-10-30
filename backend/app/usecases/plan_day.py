@@ -529,6 +529,10 @@ _KANJI_READINGS = {
     "飛島": "とびしま", "湯の台": "ゆのだい", "中島台": "ちゅうじまだい", "元滝": "もとたき", "桑の木台": "くわのきだい",
     "金浦": "このうら", "釜磯": "かまいそ", "西浜": "にしはま", "九十九島": "くじゅうくしま", "鳥海湖": "ちょうかいこ",
     "滝の小屋": "たきのこや", "出つぼ": "でつぼ", "湿原": "しつげん", "伏流水": "ふくりゅうすい",
+    # 計画61：かな書きの名指し（「りゅうがはら」「きゅうあおやまほんてい」）。固有の名前の形だけ
+    "竜ヶ原": "りゅうがはら", "旧青山本邸": "きゅうあおやまほんてい", "青山本邸": "あおやまほんてい",
+    "十六羅漢": "じゅうろくらかん", "一ノ滝": "いちのたき", "二ノ滝": "にのたき", "法体の滝": "ほったいのたき",
+    "玉田渓谷": "たまだけいこく", "牛渡川": "うしわたりがわ", "大物忌神社": "おおものいみじんじゃ",
 }
 # 市町村名。1つの地域にしか場所が無い市町村だけ地域を持つ（弱い語：ほかの地名があればそちらを採る）。
 # にかほ市（象潟・中島台／仁賀保・金浦／鉾立）と由利本荘市（本荘・由利原／矢島・祓川）は地域が決まらないので
@@ -546,7 +550,8 @@ _AREA_LIST = ("か", "と", "や", "または", "あるいは")
 def _mention_fold(s: str) -> str:
     """計画58：名指しの表記ゆれ。英語の単語境界と語の長さの下限は保つ。"""
     s = unicodedata.normalize("NFKC", s or "").casefold().translate(str.maketrans("龍瀧澤嶋濱邊邉齋齊", "竜滝沢島浜辺辺斎斎"))
-    s = re.sub(r"[ヶケヵ]", "が", s)
+    # カタカナ語の中の「ケ」（「マルイケサマ」）は外さない。漢字のあとの「ケ」（「獅子ケ鼻」）だけ「が」にする。計画61
+    s = re.sub(r"[ヶヵ]|(?<=[\u3400-\u9fff々])ケ", "が", s)
     return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
 
 
@@ -803,7 +808,7 @@ _VALUE_BROAD_CUES = {
 }
 # Strong cues describe how to spend the day; subjects/activities require the values question.
 _VALUE_STRONG_CUES = {
-    "view": r"景色を(?:眺め|ながめ|楽し)|風景を(?:眺め|楽し)|眺[めむ]|ながめ|見渡|絶景|五感|自然を感じ|\b(?:scenery|views?|vistas?|soak in)\b(?!\s+hotel\b)",
+    "view": r"景色を(?:見[たにる]|眺め|ながめ|楽し)|風景を(?:見[たにる]|眺め|楽し)|眺[めむ]|ながめ|見渡|絶景|五感|自然を感じ|\b(?:scenery|views?|vistas?|soak in)\b(?!\s+hotel\b)",
     "learn": r"知りたい|学[ぶびべばん]|まな[ぶびべばん]|解説を聞|ガイドの話を聞|仕組み|成り立ちを知|由来を知|なるほど|\b(?:learn\w*|discover\w*|stories behind|understand\w*|how .{0,30}formed)\b",
     "move": r"運動したい|思い切り|汗をか|達成感|(?:体|からだ)を動か|アクティブ|思いっきり|歩きごたえ|やり[き切]|\b(?:get active|active day|challenge\w*|work ?out|work up a sweat|get(?:ting)? moving|keep moving|stay active|move (?:around|my body))\b",
     "rest": r"^気分転換(?:したい)?$|まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静かに(?:過ご|自然を感じ)|リラックス|\b(?:peaceful day|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
@@ -1755,6 +1760,8 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         requested = _mentions(request_text, data)
         if requested:
             applied.state.day.include.update(dict.fromkeys(requested, 'any'))
+            for aid in requested:
+                _push_history(applied.state, 'named', aid, 'text', None)
     from app.usecases.planning.origin import stated_origin, stated_destination, same_point
     origin = stated_origin(turn.user_text, data, lang)
     if origin:
@@ -2658,7 +2665,9 @@ def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang:
     hint = tr("answer.unparsed_datetime", lang)
     if hint in p.notes:
         base = p.model_copy(update={"notes": [n for n in p.notes if n != hint]})
-        text = _plan_answer_text(base, user_text, data, lang, first_ok=first_ok) + "\n" + hint
+        text = _plan_answer_text(base, user_text, data, lang, first_ok=first_ok)
+        # カードの問いに既に含まれる案内は、末尾への一行にまとめる。
+        text = text.replace(hint, "").rstrip() + "\n" + hint
     else:
         text = _plan_answer_text(p, user_text, data, lang, first_ok=first_ok)
     text = strip_change_log(text, lang)

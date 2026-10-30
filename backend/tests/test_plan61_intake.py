@@ -649,3 +649,197 @@ def test_clarification_on_date_card_drops_previous_ack():
     q = clarification_payload(shown, 'はい', 'ja', kind='choose').question
     assert 'おまかせで組みますね' not in q.text
     assert q.text.endswith('行く日を教えてください。')
+
+
+@pytest.mark.parametrize('values', [[], [p.ValueArg(value='learn', direction='like', evidence='Former Aoyama Residence')]])
+def test_b4_first_turn_keeps_named_activities_without_inferred_values(values):
+    text = ('Please plan a full day on October 28, 2027, from 9 am to 4:30 pm for two adults by car. '
+            'Include Maruike Pond and the Former Aoyama Residence as the two main activities, plus a lunch stop.')
+    async def run():
+        turn = p.PlanTurn(plan_state=PlanState(intake=True), user_text=text,
+                          now=NOW, weather=fair(date(2027, 10, 28)), lang='en')
+        result = await p.run_plan_day(p.PlanDayArgs(values=values), turn, Settings(question_writer=False))
+        named = {h.target for h in result.plan_state.history if h.kind == 'named'}
+        assert {'ACT-0214', 'ACT-0809'} <= named
+        assert not result.plan_state.chosen_values
+        state = result.plan_state.model_copy(deep=True)
+        # 聞き取りを終えても、モデルの価値推測なしで両方を行程に残す。
+        state.origin = resolve_place('ORG-0011', DATA, 'en')
+        state.asked.extend(['values', 'experience', 'intake_done'])
+        payload = p.plan(state, NOW, fair(date(2027, 10, 28)), data=DATA, lang='en')
+        assert {'ACT-0214', 'ACT-0809'} <= {s.activity_id for s in payload.slots}
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('lang,body,prompt', [
+    ('en', 'The islands now sit in rice fields.', "Now, back to your waterfall day trip — please tell me the date you'd like to go, and I'll put the plan together."),
+    ('ja', '九十九島は田園の中にあります。', '日付を教えてください。'),
+])
+def test_b4_fact_answer_drops_pending_date_prompt(lang, body, prompt):
+    from app.usecases.conversation_memory import drop_pending_prompt
+    shown = card('visit_date')
+    assert drop_pending_prompt(body + (' ' if lang == 'en' else '') + prompt, shown, lang) == body
+    assert shown.question.text == '元の問い？'
+
+
+def test_b4_fact_answer_keeps_dates_and_safety():
+    from app.usecases.conversation_memory import drop_pending_prompt
+    body = 'The earthquake occurred in 1804. Check the closure dates before visiting.'
+    assert drop_pending_prompt(body, card('visit_date'), 'en') == body
+
+
+@pytest.mark.parametrize('lang,text', [('ja', '２５日に行きたい'), ('en', "Let's go on the 25th")])
+def test_b4_unparsed_datetime_hint_once(lang, text):
+    async def run():
+        turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(DAY), lang=lang)
+        payload = await p.run_plan_day(p.PlanDayArgs(), turn, Settings(question_writer=False))
+        answer = p.plan_answer_text(payload, text, DATA, lang=lang)
+        assert answer.count(p.tr('answer.unparsed_datetime', lang)) == 1
+    asyncio.run(run())
+
+
+@pytest.mark.asyncio
+async def test_b4_pending_fact_stream_does_not_resume_date_intake():
+    from tests.test_chat_turn import ScriptedChatModel
+    from tests.test_tools import FakeStore, hit
+    from app.schemas.knowledge import SearchResult
+    from app.usecases.chat_turn import stream_chat_turn
+    text = 'Are the Kujukushima in Kisakata islands out at sea?'
+    fact = 'The Kujukushima are now islands on land.'
+    llm = ScriptedChatModel(script=[
+        {'tool_calls': [{'name': 'search_knowledge', 'args': {'queries': ['Kujukushima']}, 'id': 's1'}]},
+        {'content': fact + " Now, back to your trip — please tell me the date you'd like to go."},
+    ])
+    shown = card('visit_date')
+    turn = p.PlanTurn(plan_payload=shown, user_text=text, now=NOW, lang='en')
+    events = [e async for e in stream_chat_turn(
+        messages=[{'role': 'user', 'content': text}], plan_turn=turn, llm=llm,
+        store=FakeStore(SearchResult(hits=[hit()])),
+        settings=Settings(answer_check_enabled=False, question_writer=False))]
+    replacements = [e['data']['text'] for e in events if e['event'] == 'answer_replace']
+    assert replacements and 'tell me the date' not in replacements[-1]
+    assert fact in replacements[-1]
+    assert turn.plan_payload == shown
+    assert not turn.payloads
+
+
+def test_b4_fact_answer_keeps_sentences_with_when():
+    """日付の語（when）があっても、問いかけ・頼みでない事実の文は残す。"""
+    from app.usecases.conversation_memory import drop_pending_prompt
+    body = 'The falls are fullest when the snow melts in May. The islands sit in rice fields.'
+    assert drop_pending_prompt(body, card('visit_date'), 'en') == body
+    assert drop_pending_prompt('元滝はいつでも涼しいです。', card('visit_date'), 'ja') == '元滝はいつでも涼しいです。'
+
+
+@pytest.mark.parametrize('text,aid', [
+    ('りゅうがはらに行きたい', 'ACT-0407'), ('リュウガハラを入れて', 'ACT-0407'), ('竜ヶ原に行きたい', 'ACT-0407'),
+    ('もとたきに行きたい', 'ACT-0106'), ('モトタキ', 'ACT-0106'),
+    ('ししがはなに行きたい', 'ACT-0203'), ('シシガハナを歩きたい', 'ACT-0203'), ('獅子ヶ鼻に行きたい', 'ACT-0203'),
+    ('まるいけさまに行きたい', 'ACT-0214'), ('マルイケサマに行きたい', 'ACT-0214'),
+    ('きゅうあおやまほんていを見たい', 'ACT-0809'), ('あおやまほんてい', 'ACT-0809'),
+    ('ほったいのたきに行きたい', None), ('にのたきに行きたい', None),
+])
+def test_b4_kana_names(text, aid):
+    from app.usecases.planning.edit_parse import mentioned_activities
+    found = mentioned_activities(text, DATA)
+    assert len(found) == 1
+    if aid:
+        assert found == [aid]
+
+
+@pytest.mark.parametrize('text', ['たきに行きたい', 'しつげんを歩きたい', 'はなを見たい', 'うみに行きたい',
+                                  'やまに登りたい', 'じんじゃに行きたい', 'もりを歩きたい', 'ケーキが食べたい'])
+def test_b4_kana_generic_words_are_not_names(text):
+    from app.usecases.planning.edit_parse import mentioned_activities
+    assert mentioned_activities(text, DATA) == []
+
+
+def test_b4_katakana_ke_is_not_ga():
+    """カタカナ語の中の「ケ」は「が」にしない（「マルイケサマ」）。漢字のあとの「ケ」は今までどおり。"""
+    assert p._mention_fold('マルイケサマ') == 'まるいけさま'
+    assert p._mention_fold('獅子ケ鼻') == '獅子が鼻'
+    assert p._mention_fold('竜ヶ原') == '竜が原'
+
+
+@pytest.mark.parametrize('text', ['違うのは？', '別のは？', 'もう少し見せて', '他のも見たい', 'まだある？',
+                                  'まだほかにありますか', 'もうちょっとほかのを見せて', 'show me more',
+                                  'something else?', 'anything different?', 'more options', 'More, please.',
+                                  'Other ones?', 'What else is there?'])
+def test_b4_more_experience_phrasings(text):
+    from app.usecases.pending_reply import more_experiences
+    assert more_experiences(text)
+
+
+@pytest.mark.parametrize('text', ['もう少し歩きたい', 'もう少しゆっくり', 'もう少し早く', 'まだ決めてない', 'まだない',
+                                  'まだいい', 'まだ雨？', 'もっと短く', '別の日', 'Anything different about Mototaki?',
+                                  'Show me more about Mototaki', 'more time', 'more walking', 'something different to eat',
+                                  'Is there anything different in winter?'])
+def test_b4_more_experience_boundaries(text):
+    """事実の問い・条件の変更は札をめくらない。"""
+    from app.usecases.pending_reply import more_experiences
+    assert not more_experiences(text)
+
+
+@pytest.mark.asyncio
+async def test_b4_more_phrasings_turn_cards_without_llm():
+    from tests.test_chat_turn import ScriptedChatModel, collect, only
+    from tests.test_tools import FakeStore, hit
+    from app.schemas.knowledge import SearchResult
+    from tests.test_experience_step import liked, decision
+    from app.usecases.planning.preferences import _push_history
+    st = liked('water')
+    st.intake = True
+    st.asked = ['values', 'experience']
+    d = decision(st)
+    _push_history(st, 'experience', 'options', None, ','.join(d.option_ids))
+    shown = PlanPayload(status='need_experience', plan_state=st, question=d.question)
+    seen = set(d.option_ids)
+    for message in ('もう少し見せて', 'まだある？'):
+        llm = ScriptedChatModel(script=[])
+        turn = p.PlanTurn(now=NOW, weather=fair(DAY), offer_options=True)
+        events = await collect(messages=[{'role': 'user', 'content': message}], llm=llm,
+                               store=FakeStore(SearchResult(hits=[hit()])),
+                               plan_turn=turn, plan_payload=shown, plan_state=shown.plan_state)
+        assert only(events, 'plan')[0]['status'] == 'need_experience'
+        assert not llm.seen_tool_choice
+        shown = turn.latest
+        ids = {o.activity_id for o in shown.question.options if o.activity_id}
+        assert ids and not seen & ids
+        seen |= ids
+
+
+@pytest.mark.parametrize('text,value', [('景色を見たい', ['view']), ('象潟の景色を見に行きたい', ['view']),
+                                        ('景色を見たくない', []), ('紅葉を見たい', []), ('景色を見せて', [])])
+def test_b4_scenery_wish_is_a_view_cue(text, value):
+    """「景色を見たい」は景色の語そのもの（英語の scenery と同じ扱い）。話題の語（紅葉）は価値にしない。"""
+    assert p.value_mentions(text, 'ja')[0] == value
+
+
+def test_b4_day002_first_turn_keeps_model_view_without_values_card():
+    """L2-JA-DAY-002：言った「景色」をモデルの価値で受け、価値の設問を出さない（develop と同じ顔ぶれ）。"""
+    text = '2027年5月15日の9時から17時まで、車で象潟の景色を見に行きたい'
+    async def run():
+        turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(date(2027, 5, 15)),
+                          intake_questions=True, offer_options=True)
+        args = p.PlanDayArgs(values=[p.ValueArg(value='view', direction='like', evidence='象潟の景色を見に行きたい')])
+        result = await p.run_plan_day(args, turn, Settings(question_writer=False))
+        assert result.plan_state.chosen_values == ['view'] or 'view' in result.plan_state.values
+        assert not (result.question and result.question.key == 'values')
+    asyncio.run(run())
+
+
+def test_b4_fact_answer_keeps_paragraphs():
+    from app.usecases.conversation_memory import drop_pending_prompt
+    body = 'The islands sit in rice fields.\n\n(出典: 04_主要景勝地.md)'
+    text = body + "\n\nNow, back to your trip — please tell me the date you'd like to go."
+    assert drop_pending_prompt(text, card('visit_date'), 'en') == body
+
+
+@pytest.mark.parametrize('text,name', [('りゅうがはらに行きたい', '竜ヶ原湿原'), ('もとたきに行ってみたい', '元滝伏流水'),
+                                       ('マルイケサマに行きたい', '丸池様')])
+def test_b4_kana_name_first_turn_ack_uses_official_name(text, name):
+    async def run():
+        turn = p.PlanTurn(user_text=text, now=NOW, weather=fair(DAY), intake_questions=True, offer_options=True)
+        result = await p.run_plan_day(p.PlanDayArgs(), turn, Settings(question_writer=False))
+        assert result.question.text.startswith(name + 'ですね。')
+    asyncio.run(run())

@@ -117,6 +117,16 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
                        if site.id not in named_site_ids
                        and any(name and len(name) >= 2 and name.casefold() in user_text.casefold()
                                for name in (site.name, site.name_en))]
+        if lang != "en":
+            # 計画61：かな書きの名指し（「りゅうがはら」）も、その場所の正式名で受け止める。
+            from app.usecases.planning.edit_parse import mentioned_activities
+            chosen = choice.target if choice and choice.seq > max((h.seq for h in before.history), default=0) else None
+            for aid in mentioned_activities(user_text, data):
+                if aid == chosen:
+                    continue  # 札で選んだ体験は「…ですね。」で正式名を返している
+                site = data.sites.get(data.activities[aid].first_site) if data.activities[aid].site_ids else None
+                if site is not None and site.id not in named_site_ids and site.display_name(lang) not in named_sites:
+                    named_sites.append(site.display_name(lang))
         topics = []
         for pattern, ja, en in (
             (r"紅葉|autumn leaves|fall colors", "紅葉", "autumn leaves"),
