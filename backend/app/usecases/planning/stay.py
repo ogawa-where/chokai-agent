@@ -52,11 +52,22 @@ def parse_stay(text: str, lang: str = 'ja', today: bool = False) -> StayParse | 
     return StayParse('stay:'+choice, start, start+int(choice) if start is not None and choice.isdigit() else None)
 
 
+def _kept_start(st, ctx):
+    """すでに言われた開始時刻（13時）。滞在の長さの答えはここから数える（計画71 R7）。"""
+    c = st.conditions.start_time
+    if c.status != 'confirmed' or c.value is None:
+        return None
+    return max(c.value, ctx.earliest or 0)
+
+
 def stay_question(st, ctx, lang='ja'):
     today = ctx.day == ctx.now.date()
-    text = (f"I'll plan it starting now (around {clock(ctx.earliest or DAY_START, lang)}). How long would you like to stay?" if lang == 'en' else
-            f'今から（{clock(ctx.earliest or DAY_START, lang)}ごろ）出発で組みます。どのくらい過ごしますか？') if today else (
-            'How long would you like to stay?' if lang == 'en' else 'どのくらい過ごしますか？')
+    plain = 'How long would you like to stay?' if lang == 'en' else 'どのくらい過ごしますか？'
+    if today and _kept_start(st, ctx) is None:
+        text = (f"I'll plan it starting now (around {clock(ctx.earliest or DAY_START, lang)}). How long would you like to stay?" if lang == 'en' else
+                f'今から（{clock(ctx.earliest or DAY_START, lang)}ごろ）出発で組みます。どのくらい過ごしますか？')
+    else:
+        text = plain  # 開始時刻が決まっているときに「今から」と言わない
     options = [('180','2〜3時間','2–3 hours'),('240','半日（4時間ほど）','Half a day (about 4 hours)'),('full','日の入りまで','Until sunset')] if today else [
         ('full','一日（9時〜日の入り）','All day (9 am to sunset)'),('from600','10時から（日の入りまで）','From 10 am (to sunset)'),('am','午前だけ（9時〜13時）','Morning only (9 am to 1 pm)'),('pm','午後だけ（13時〜日の入り）','Afternoon only (1 pm to sunset)')]
     options.append(('custom','時間で決める','Choose times'))
@@ -78,6 +89,9 @@ def apply_stay(st, choice, now, data, weather, lang, parsed=None):
         return ''
     ctx = PlanContext.build(data, st, now, weather)
     start = (ctx.earliest or DAY_START) if ctx.day == now.date() else (780 if choice=='pm' else DAY_START)
+    kept = _kept_start(st, ctx)
+    if kept is not None:
+        start = max(kept, 780) if choice == 'pm' else kept
     if from_start is not None:
         start = from_start
     if parsed and parsed.start is not None:
