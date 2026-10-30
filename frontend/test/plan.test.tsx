@@ -53,6 +53,8 @@ const leaflet = vi.hoisted(() => {
   const handlers = new Map<number, () => void>();
   const chain = <T extends object>(o: T) => o;
   const map = {
+    off: vi.fn(),
+    latLngToContainerPoint: ([lat, lon]: [number, number]) => ({ x: lon * 10000, y: -lat * 10000 }),
     attributionControl: chain({ setPrefix: vi.fn(), addAttribution: vi.fn() }),
     setView: vi.fn(),
     getZoom: () => 12,
@@ -67,15 +69,17 @@ const leaflet = vi.hoisted(() => {
     remove: vi.fn(),
     on: vi.fn(),
   };
+  let layerCount = 0;
+  const pinLayer = { addTo: () => pinLayer, clearLayers: vi.fn(), remove: vi.fn() };
   const layer = { addTo: () => layer, clearLayers: vi.fn() };
   const api = {
-    map: vi.fn(() => map),
+    map: vi.fn(() => { layerCount = 0; return map; }),
     tileLayer: vi.fn((url: string, opts: { attribution: string }) => ({
       url,
       opts,
       addTo: () => undefined,
     })),
-    layerGroup: vi.fn(() => layer),
+    layerGroup: vi.fn(() => layerCount++ === 0 ? layer : pinLayer),
     divIcon: vi.fn((o: { html: string }) => o),
     latLng: vi.fn((lat: number, lon: number) => ({ lat, lng: lon })),
     latLngBounds: vi.fn((x: unknown) => x),
@@ -85,8 +89,8 @@ const leaflet = vi.hoisted(() => {
     }),
     marker: vi.fn((latlng: [number, number], opts: { title: string }) => {
       calls.markers.push({ latlng, title: opts.title });
-      // まとめたピンは「1・3 …」の title。番号ごとに押した時の処理を引けるようにする。
-      const nos = opts.title.split(" ")[0].split("・").map(Number);
+      // title に含む番号ごとに、押した時の処理を引けるようにする。
+      const nos = opts.title.split("、").map((entry) => Number(entry.split(" ")[0]));
       const m = {
         getElement: () => document.createElement("button"),
         on: (_ev: string, fn: () => void) => {
@@ -95,6 +99,7 @@ const leaflet = vi.hoisted(() => {
         },
         addTo: () => m,
         setIcon: vi.fn(),
+        setOpacity: vi.fn(),
         setZIndexOffset: vi.fn(),
         getLatLng: () => ({ lat: latlng[0], lng: latlng[1] }),
       };
@@ -331,7 +336,7 @@ describe("PlanPanel（パソコン）", () => {
     // 地図（遅延読み込み）: 番号ピン・直線・範囲合わせ・地理院と OSM の出典。
     // ①（サケの採捕場）と③（丸池様）は約60m なので1つのピン「1・3」にまとめる。
     await screen.findByTestId("plan-map");
-    expect(leaflet.calls.markers.map((m) => m.title.split(" ")[0])).toEqual([
+    expect(leaflet.calls.markers.map((m) => m.title.split("、").map((entry) => entry.split(" ")[0]).join("・"))).toEqual([
       "1・3",
       "2",
       "4",
