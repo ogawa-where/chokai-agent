@@ -10,7 +10,7 @@ from app.usecases import plan_day as p
 from app.usecases.pending_reply import (clarification_payload, omakase_reply, omakase_action,
                                        pending_plan_allowed, plan_intent)
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
-from app.usecases.planning.origin import resolve_place, stated_origin
+from app.usecases.planning.origin import OUTSIDE_PLACES, resolve_place, stated_origin
 from planning_fakes import fair
 
 DATA = get_planning_data()
@@ -582,3 +582,58 @@ def test_b2_bare_yes_on_effort_is_choose(text):
     from app.usecases.pending_reply import pending_clarification
     assert pending_clarification(card('effort'), text) == 'choose'
     assert pending_clarification(card('rain'), text) is None
+
+
+@pytest.mark.parametrize('names', OUTSIDE_PLACES)
+def test_b3_known_outside_list(names):
+    from app.usecases.planning.origin import outside_destination
+    assert outside_destination(f'{names[0]}の観光プランを作って', DATA)
+    for name in names[1:]:
+        assert outside_destination(f'Plan a day around {name}', DATA)
+
+
+@pytest.mark.parametrize('text', ['Plan a day trip around Mototaki Underflow.',
+    'Plan a day in Mysteryville', '未知の名所の観光プランを作って', '秋田の観光', '山形の観光',
+    'Plan a day around Akita', 'Plan a day in Tokyoton', '東京から出発'])
+def test_b3_unknown_or_local_is_not_outside(text):
+    from app.usecases.planning.origin import outside_destination
+    assert not outside_destination(text, DATA)
+
+
+def test_b3_mototaki_alias_is_named():
+    from app.usecases.planning.edit_parse import _mentions
+    ids = _mentions('Plan a day trip around Mototaki Underflow.', DATA)
+    assert ids
+    assert all('元滝' in DATA.activities[aid].title for aid in ids)
+
+
+@pytest.mark.parametrize('text', ['anything is fine', 'any is fine', 'whatever is fine',
+    'either is fine', "I'm fine with anything", 'no preference', 'どれでもいい', 'なんでもいい', 'どっちでもいい'])
+def test_b3_delegation_phrases(text):
+    assert omakase_reply(text)
+    assert omakase_action(card('values')).kind == 'skip_question'
+    for key in ('party', 'youngest', 'has_car', 'origin'):
+        action = omakase_action(card(key))
+        assert action.kind == 'skip_question' and action.key == key
+
+
+@pytest.mark.parametrize('key', ['visit_date', 'start_time'])
+@pytest.mark.parametrize('lang,text,body', [('ja', '雨が心配', '何時に出発しますか？'),
+    ('en', "I'm worried about rain", 'When will you set off?')])
+@pytest.mark.parametrize('with_question', [False, True])
+def test_b3_rain_keeps_date_time_question(key, lang, text, body, with_question):
+    async def run():
+        shown = card(key)
+        shown.notes = [body]
+        if with_question:
+            shown.question.text = body
+        else:
+            shown.question = None
+        result = await p.run_plan_day(p.PlanDayArgs(), p.PlanTurn(plan_payload=shown,
+            user_text=text, now=NOW, weather=fair(DAY), lang=lang), Settings(question_writer=False))
+        assert result.status == shown.status
+        answer = p.plan_answer_text(result, lang=lang)
+        assert ('雨が心配なんですね。' if lang == 'ja' else "You're worried about rain — got it.") in answer
+        assert body in answer
+        assert result.question.key == key
+    asyncio.run(run())
