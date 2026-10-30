@@ -378,7 +378,7 @@ def premise_line(state, data, lang="ja"):
 def first_premise(payload, before, data, lang="ja"):
     """Mark the first completed intake reply before its snapshot is saved."""
     st = payload.plan_state
-    if (payload.status in ("ok", "no_plan") and ("voi" in st.asked or st.origin and st.origin.status == "device") and "intake_done" in st.asked
+    if (payload.status == "ok" and ("voi" in st.asked or st.origin and st.origin.status == "device") and "intake_done" in st.asked
             and "intake_done" not in before.asked and "premise_shown" not in st.asked):
         # 言葉で同行者（「子どもと」）が分かって「誰と」を聞かなかったとき、人数は既定か推した値のまま：前提に出す
         for cond, marker in (("party_size", "premise:party_count"), ("has_car", "premise:has_car"), ("effort", "premise:effort")):

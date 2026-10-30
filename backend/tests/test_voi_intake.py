@@ -184,7 +184,7 @@ def test_interest_skip_has_no_premise(monkeypatch):
     assert 'premise:interest' not in p.plan_state.asked
 
 
-def test_no_plan_still_explains_premises():
+def test_no_plan_does_not_claim_premises():
     from app.schemas.plan import PlanPayload
     st = initial()
     after = st.model_copy(deep=True)
@@ -192,7 +192,7 @@ def test_no_plan_still_explains_premises():
     after.conditions.party_size.status = 'confirmed'  # 「誰と」で答えた（人数は前提に出さない）
     after.conditions.effort.status = 'confirmed'  # 体力も答えた
     p = PlanPayload(status='no_plan',plan_state=after)
-    assert first_premise(p,st,D) == '車あり、で組みました。違っていれば下の条件から直せます。'
+    assert first_premise(p,st,D) == ''  # 組めていないので前置きは出さない
 
 
 @pytest.mark.parametrize('enabled',[False,True])

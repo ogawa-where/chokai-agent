@@ -191,3 +191,16 @@ it.each([false, true])("shows one honest no-forecast assumption (English=%s)", (
   expect(screen.getByTestId("plan-weather")).toHaveTextContent(en ? "No forecast yet (planned assuming fair weather)" : "予報はまだ出ていません（晴れの前提で組んでいます）");
   expect(screen.getByTestId("plan-weather")).not.toHaveTextContent(en ? "Fair forecast" : "晴れの予報");
 });
+
+it.each([false, true])("shows no_plan reasons and recovery chips (%s)", async en => {
+  const plan = day(en);
+  plan.status = "no_plan";
+  plan.slots = [];
+  plan.notes = [en ? "Closed for winter." : "冬期閉鎖です。"];
+  plan.reply_message = en ? "No experiences fit. Try another area." : "組めませんでした。ほかの地域なら組めます。";
+  plan.chips = [{ id: "recover", label: en ? "Change area" : "地域を変える" }] as PlanPayload["chips"];
+  render(<LangProvider initial={en ? "en" : "ja"}><ChatScreen onSend={vi.fn()} loadLatest={async () => ({ conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan, snapshot_id: 1, messages: [{ id: 1, role: "assistant", content: plan.reply_message!, meta: { plan: true }, created_at: "" }] })} /></LangProvider>);
+  expect(await screen.findByText(plan.reply_message)).toBeInTheDocument();
+  expect(screen.getByTestId("no-plan-details")).toHaveTextContent(plan.notes[0]);
+  expect(screen.getByRole("button", { name: en ? "Change area" : "地域を変える" })).toBeInTheDocument();
+});

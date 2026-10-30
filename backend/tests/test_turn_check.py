@@ -303,10 +303,10 @@ async def test_rewrite_that_loses_grounded_numbers_is_rejected(data, groups):
 
 
 @pytest.mark.asyncio
-async def test_repair_falls_back_to_a_fixed_text_when_nothing_is_left(data):
+async def test_name_repair_restores_original_when_nothing_is_left(data):
     llm = Rewriter(script=[{"content": "近くの大平山荘も便利です。"}])
     out = await repair_turn_answer("近くの大平山荘も便利です。", src(), data=data, rewrite_llm=llm)
-    assert out == (NO_GROUNDED_ANSWER, ["name"])
+    assert out == ("近くの大平山荘も便利です。", ["name"])
 
 
 @pytest.mark.parametrize("text, ok", [
@@ -854,3 +854,44 @@ async def test_separate_question_clause_searches_after_plan(user_text, store_par
     assert [e['tool'] for e in only(events, 'tool_start')] == ['plan_day', 'search_knowledge']
     names = [[t['function']['name'] for t in (tools or [])] for tools in llm.seen_tools]
     assert names[1] == ['search_knowledge', 'grep_knowledge']
+
+@pytest.mark.parametrize('name', ['牛渡川', '胴腹滝', 'Ushiwatari River'])
+def test_search_name_grounding_is_separate_from_facts(name):
+    sources = TurnSources(name_text=f'{name}のトイレ')
+    result = check_turn_answer(f'{name}: トイレは確認できません。', sources, name_groups=((name,),))
+    assert 'name' not in result.kinds
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('text', 'query'), [
+    ('元滝伏流水はトイレの記載があります。牛渡川・胴腹滝は確認できませんでした。', '牛渡川のトイレ 胴腹滝のトイレ'),
+    ('Toilets at Ushiwatari River and Dobara Falls are not confirmed in the materials.', 'Ushiwatari River toilets Dobara Falls toilets'),
+])
+async def test_j1_place_answer_keeps_body(data, text, query):
+    sources = TurnSources(tool_texts=['元滝伏流水: トイレあり'], user_text='トイレってある？', name_text=query)
+    result = await repair_turn_answer(text, sources, data=data)
+    assert (result[0] if result else text) == text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('text', 'empty'), [
+    ('出典: 04_主要景勝地.md', '手元の資料では確認できませんでした。'),
+    ('Sources: 04_landmarks.md', 'I could not confirm this in the available materials.'),
+])
+async def test_citation_only_repair_returns_nonempty_fallback(data, text, empty):
+    from app.usecases.chat_turn import _repair_turn_answer
+    # A citation-only response also needs a body when no factual violation is found.
+    result = await _repair_turn_answer(text, TurnSources(), data=data, empty_text=empty)
+    assert result is not None and result[0] == empty
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('body', 'citation'), [
+    ('大平山荘のトイレは確認できませんでした。', '出典: 資料 > 設備'),
+    ('Toilets at 大平山荘 could not be confirmed.', 'Sources: Materials > Facilities'),
+])
+async def test_name_repair_restores_body_instead_of_only_citation(data, monkeypatch, body, citation):
+    from app.usecases import chat_turn
+    monkeypatch.setattr(chat_turn, 'fix_citations', lambda text, tools: (text, []))
+    original = body + '\n' + citation
+    result = await chat_turn._repair_turn_answer(original, TurnSources(), data=data)
+    assert result is not None and result[0] == original
+    assert result[1] == ['name']

@@ -122,3 +122,14 @@ def test_uncertain_drinkability_does_not_become_double_negative(prefix):
     text = f"{prefix} from the materials whether the water at Mototaki is safe to drink."
     assert hedge_english(text) == text
     assert 'not necessarily safe' in hedge_english('The water is safe to drink.')
+
+@pytest.mark.parametrize(('body', 'source', 'caution'), [
+    ('牛渡川のトイレは資料では確認できません。', '出典: 06_水環境.md > 湧水', '現地の案内表示をご確認ください。'),
+    ('Toilets at Ushiwatari River are not confirmed.', 'Sources: Water > Springs', 'Please check locally.'),
+])
+def test_preserve_body_when_only_sources_or_cautions_remain(body, source, caution):
+    from app.usecases.answer_display import preserve_answer_body, has_answer_body
+    original = body + '\n' + source
+    for remaining in ('', source, caution + '\n' + source):
+        assert preserve_answer_body(original, remaining) == original
+        assert not has_answer_body(remaining)
