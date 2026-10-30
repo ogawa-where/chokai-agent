@@ -824,7 +824,10 @@ def t(key: str, lang: str = "ja", **kw) -> str:
     if text is None:
         logger.warning("i18n: 言語 %s が無い（%s）。日本語で出す", lang, key)
         text = entry["ja"]
-    return text.format(**kw) if kw else text
+    rendered = text.format(**kw) if kw else text
+    if lang == "en":
+        rendered = re.sub(r"\b1 (experiences|stops|places|activities)\b", lambda m: "1 " + {"experiences": "experience", "stops": "stop", "places": "place", "activities": "activity"}[m[1]], rendered)
+    return rendered
 
 
 def _dt_text(dt, lang: str) -> str:
