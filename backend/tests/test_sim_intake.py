@@ -62,7 +62,11 @@ def test_stay_chips_custom_and_today():
     now = si.now_for(si.date.fromisoformat(person['visit_date']))
     ctx = si.PlanContext.build(si.D, state, now, None)
     from types import SimpleNamespace
-    payload = SimpleNamespace(question=stay_question(state, ctx), plan_state=state)
+    # 札を出す時点の状態は、答え（出発時刻）をまだ持たない（計画71 R7：言われた開始時刻は滞在の答えが引き継ぐ）
+    card_state = state.model_copy(deep=True)
+    card_state.conditions.start_time = type(card_state.conditions.start_time)()
+    card_state.conditions.end_time = type(card_state.conditions.end_time)()
+    payload = SimpleNamespace(question=stay_question(card_state, ctx), plan_state=card_state)
     person.update(start_time=780, end_time=None)
     assert si.stay_answer(payload, person, now).chip_id == 'stay:pm'
     person.update(start_time=600, end_time=900)

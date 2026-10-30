@@ -406,16 +406,17 @@ _DAY_TRIP_ONLY = re.compile(
 # 車の有無も LLM が引数を埋めない回がある（実機 2026-10-21：「車あり」「we have a car」で車を聞き返した）。
 # 否定（なし・ない・公共交通）を先に見る。「電車で」「駐車場」「車椅子」の「車」は拾わない
 _CAR_NO_JA = re.compile(
-    r"(?<!電)(?<!列)(?<!駐)(?<!転)車(?:が|は|を)?(?:ない|無い|なし|無し|使わない|持ってない|持っていない|出せない)"
+    r"(?<!電)(?<!列)(?<!駐)(?<!転)(?:車|くるま|クルマ)(?:が|は|を)?(?:ない|無い|なし|無し|使わない|持ってない|持っていない|出せない)"
     r"|レンタカー(?:は|も)?(?:なし|ない|借りない)|公共交通(?:機関)?(?:で|を使|のみ|だけ)|電車(?:とバス)?で|バスと電車で|バスで(?:行|回|移動)")
 _CAR_YES_JA = re.compile(
-    r"(?<!電)(?<!列)(?<!駐)(?<!転)車(?:あり|有り|で(?!は|も|なく|ない|きな)|を(?:使|出)|が(?:ある|あります))"
+    r"(?<!電)(?<!列)(?<!駐)(?<!転)(?:車|くるま|クルマ)(?:あり|有り|で(?!は|も|なく|ない|きな)|を(?:使|出)|が(?:ある|あります))"
+    r"|(?:^|[、,。]|人|にん)(?:車|くるま|クルマ)(?:です|だけ|のみ)?(?=$|[、,。.!！])"
     r"|レンタカー(?!(?:は|も)?(?:なし|ない|借りない))|マイカー|自家用車|運転して")
 _CAR_NO_EN = re.compile(
-    r"\b(?:no car|without a car|car[- ]?free|(?:don'?t|do not|won'?t|will not) have a car|not driving|"
+    r"\b(?:car[:,]?\s*no|no car|without a car|car[- ]?free|(?:don'?t|do not|won'?t|will not) have a car|not driving|"
     r"by (?:public transport|train|bus)|public transport)\b")
 _CAR_YES_EN = re.compile(
-    r"\b(?:by car|(?:we|i) (?:have|got|'ve got) a car|have a car|rental car|rent(?:ing)? a car|driving|"
+    r"\b(?:car[:,]?\s*(?:yes|ok)|(?:yes|yeah)[,.]?\s+(?:we\s+have\s+)?(?:a\s+)?car|by car|(?:we|i) (?:have|got|'ve got) a car|have a car|rental car|rent(?:ing)? a car|driving|"
     r"(?:we|i)(?:'ll| will) drive|(?:our|my) car)\b")
 
 
@@ -719,7 +720,7 @@ def _bare_number_while_asking(user_text: str, shown_status: str | None) -> bool:
 
 
 _INTEREST_WORDS = {
-    "mountain": ("山|登山|山歩き|登[りるれろ]", r"hik(?:e|ing)|mountain|summit"),
+    "mountain": ("山|登山|山歩き|登[りるれろ]|のぼ[りるれろ]", r"hik(?:e|ing)|mountain|summit"),
     "wetland_forest": ("森|湿原|ブナ|林|紅葉", "forest|wetland|beech|woods|autumn leaves|fall colors"),
     "water": ("水|湧水|滝|海|川|池", "water|spring|waterfall|sea|coast|lake"),
     "faith_history": ("歴史|神社|寺|信仰|史跡|文化", "history|historic|shrine|temple|heritage"),
@@ -745,7 +746,7 @@ def _en_word(en: str) -> str:
 _NEGATIVE_CUE = (r"少なめ|減らし|はいらない|は要らない|は避け|抜き|なし", r"\b(?:less|fewer|no more|skip|avoid|not into)\b")
 _POSITIVE_CUE = (r"もっと|多め|中心|重視|メイン|好き|がいい|にして|を増や", r"\b(?:more|prefer|love|focus on|mostly|want(?:s|ed)?)\b")
 # 「見たい・行きたい」は願望の合図（研究者の指示 2026-10-22）：確定ではなく推定の重み（W_STRONG）で観測し、言葉は残す
-_WISH_CUE = (r"見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい|登[りるれろ]",
+_WISH_CUE = (r"見たい|行きたい|入りたい|食べたい|歩きたい|楽しみたい|やりたい|したい|登[りるれろ]|のぼ[りるれろ]",
              r"\b(?:would like|'d like|hoping|hope to|looking forward|keen on|interested in)\b")
 
 
@@ -803,7 +804,7 @@ def has_question_clause_after_request(text: str) -> bool:
 _VALUE_BROAD_CUES = {
     "view": r"景色|風景|眺[めむ]|ながめ|見渡|絶景|夕日|夕陽|朝日|朝焼け|夕焼け|紅葉|花(?!火大会)|星空|海を見|きれいな|綺麗な|美し|写真|五感|自然を感じ|\b(?:scenery|scenic|views?|vistas?|sunsets?|sunrises?|beautiful|photograph\w*|photos?|pictures?|soak in)\b(?!\s+hotel\b)",
     "learn": r"知[るりろ]|学[ぶびべばん]|まな[ぶびべばん]|解説|ガイドの話|仕組み|成り立ち|由来|歴史|なぜ|なるほど|\b(?:learn\w*|discover\w*|histor\w*|stories behind|explain\w*|guides?|understand\w*|how .{0,30}formed)\b",
-    "move": r"登[るりろ]|登山|山登り|ハイキング|トレッキング|カヌー|サイクリング|自転車|汗|達成感|(?:体|からだ)を動か|運動|アクティブ|思いっきり|しっかり歩|歩きごたえ|やり[き切]|\b(?:hik(?:e|es|ing)|active|climb\w*|paddl\w*|cycl\w*|bik\w*|exercise\w*|adventur\w*|work ?out|challenge\w*|sweat)\b",
+    "move": r"登[るりろ]|のぼ[るりろ]|登山|山登り|ハイキング|トレッキング|カヌー|サイクリング|自転車|汗|達成感|(?:体|からだ)を動か|運動|アクティブ|思いっきり|しっかり歩|歩きごたえ|やり[き切]|\b(?:hik(?:e|es|ing)|active|climb\w*|paddl\w*|cycl\w*|bik\w*|exercise\w*|adventur\w*|work ?out|challenge\w*|sweat)\b",
     "rest": r"^気分転換(?:したい)?$|まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静か|リラックス|\b(?:peaceful|quiet|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
     "local": r"地元(?!の(?:友|家族|親戚))|郷土|文化|(?<!一人)暮らし|伝統|祭[り典]?|信仰|神社(?!の(?:由来|歴史))|人と[ふ触]れあ|方言|土地の|\b(?:locals?|shrines?|cultur\w*|tradition\w*|way of life|community|people used to live)\b",
     "unique": r"ここだけ|ここでしか|ここならでは|(?:ほか|他)では(?:味わえ|でき)ない|この(?:時期|季節)(?:にしか|だけ)|今だけ|限定|珍し|特別な|\b(?:unique|one[- ]of[- ]a[- ]kind|only here|rare|special|unusual|(?:can't|cannot|can not) do anywhere else)\b",
@@ -1264,6 +1265,14 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             size = 2
         if re.fullmatch(r"(?:やっぱり|今日は|実は)?(?:一人|ひとり)(?:で|です|で行きます)?[。.!]*|(?:actually[, ]*)?(?:just me|alone|solo|by myself)[.!]*", party_text):
             size = 1
+        elif (re.search(r"(?:^|[、,。\s])(?:一人|ひとり|独り)(?:で|です|だけ)?(?=$|[、,。.!！\s]|車|くるま|クルマ|電車|レンタカー)", party_text)
+              and not _COMPANIONS.search(party_text)):
+            size = 1  # 「一人、車」「ひとり 車で」（計画71 R2）
+        else:
+            of_us = re.search(r"\b(?:the\s+)?(\d+|one|two|three|four|five|six) of us\b", party_text)
+            if of_us:
+                word = of_us[1]
+                size = int(word) if word.isdigit() else ('one', 'two', 'three', 'four', 'five', 'six').index(word) + 1
         count = re.search(r"(?:家族|友達)([1-9]\d*)人|\bfamily of (one|two|three|four|five|six|\d+)\b", party_text)
         if count:
             word = count[1] or count[2]
@@ -1737,7 +1746,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         args = args.model_copy(update={'date_text': turn.user_text})
     other_date = bool(args.date_text and args.date_text in turn.user_text and shown is not None
                       and resolve_date(args.date_text, turn.user_text, now.date()) not in (None, shown.date))
-    if (shown is not None and shown.status in ('ok', 'no_plan') and not other_date
+    # 計画71 R6：行程が組めなかった（no_plan）ときの発話は、直す行程が無いので、条件の変更として読んで組み直す
+    if (shown is not None and shown.status == 'ok' and not other_date
             and not wants_another_plan(turn.user_text, date_changed=False)
             and (direct_edit or not normal_plan_readers(turn))):
         # 計画52：表示中の行程への操作は同じ検証・返答の入口を通す。
@@ -1951,9 +1961,10 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         if unresolved and not child_age_due and not is_question(turn.user_text) and not asks_fact_beyond_plan(turn.user_text):
             payload = current.model_copy(deep=True)
             payload.plan_state = applied.state
-            if applied.changed or applied.state != prev or re.search(r'雨が心配|\bworried about rain\b', turn.user_text, re.I):
+            from app.usecases.planning.intake_read import remarks
+            if applied.changed or applied.state != prev or re.search(r'雨が心配|\bworried about rain\b', turn.user_text, re.I) or remarks(turn.user_text):
                 from app.usecases.planning.intake import utterance
-                body = current.question.text.removeprefix(current.question.lead)
+                body = _bare_question(current, lang)
                 utterance(payload, prev, now, turn.weather, data, lang, question_text=body, user_text=turn.user_text)
             else:
                 payload = clarification_payload(payload, turn.user_text, lang, kind='choose')
@@ -2779,6 +2790,22 @@ def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang:
     if p.addon_offer and p.addon_offer.sentence not in text:
         text += (" " if lang == "en" else "") + p.addon_offer.sentence
     return clean_english_answer(text) if lang == "en" else text
+
+
+def _bare_question(card: PlanPayload, lang: str = "ja") -> str:
+    """表示中の聞き返しから、問いだけを取り出す（前の受け止めを次の返事に持ち越さない。計画71 R3）。
+    日付の聞き返しは、保存した文に受け止めが混じり lead も空になることがある。"""
+    q = card.question
+    if q is None:
+        return ""
+    if q.lead:
+        return q.text.removeprefix(q.lead)
+    if q.key == "visit_date" or card.status == "need_date":
+        past = card.plan_state.conditions.visit_date.value is not None
+        text = tr("note.past_date" if past else "note.need_date", lang) + ("." if lang == "en" else "。")
+        if q.text.endswith(text):
+            return text
+    return q.text
 
 
 def pending_question_text(p: PlanPayload, lang: str = "ja") -> str | None:
