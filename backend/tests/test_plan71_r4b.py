@@ -107,6 +107,6 @@ def test_two_baths_already_end_with_bath(lang,text):
     shown.slots.insert(0,earlier)
     result=run_plan_edit(ops_from_text(text,turn(shown,text,lang)),turn(shown,text,lang),user_text=text)
     assert result.slots == shown.slots
-    assert ('同じ種類' if lang=='ja' else 'other stops') in result.change_note
+    assert ('も温泉ですが' if lang=='ja' else 'also hot spring') in result.change_note
     assert result.change_note.count('、')>=0 and len(result.change_note)>20
     assert result.question is None

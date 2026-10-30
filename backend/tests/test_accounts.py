@@ -212,7 +212,7 @@ async def test_put_interests_with_login_is_204_and_saved(client, repos):
     user = await repos.get_user_by_login(login_id)
     prefs = await accounts.get_preferences(repos, user.id)
     assert set(prefs["interests"]) == {"water", "onsen"}
-    assert prefs["interests"]["water"] == {"mean": 2.0, "n": 1.0, "status": "inferred", "avoid": False, "evidence": None}
+    assert prefs["interests"]["water"] == {"mean": 2.0, "n": 1.0, "status": "inferred", "avoid": False, "evidence": None, "registered": True}
 
 
 def test_put_interests_rejects_unknown_tag(client):

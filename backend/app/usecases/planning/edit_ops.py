@@ -88,6 +88,44 @@ def _context(shown, turn):
                        periods={a: period(s, 'en') for a, s in activities(shown).items()})
 
 
+_BOUNDARY = r'最後|最初|帰りに|帰りは|帰り道|帰りがけ|\b(?:last|first|at the end|on the way (?:back|home)|before (?:heading |going )?(?:back|home))\b'
+_BOUNDARY_INTENT = r'して|したい|にしたい|寄りたい|よりたい|入りたい|行きたい|入れて|\b(?:put|make|move|end|finish|stop|visit|go|want|like to|would like|d like|have|fit|add|save|keep)\b'
+_PERIOD_WORDS = r'午前|午後|夕|朝|\b(?:morning|afternoon|evening)\b'
+_REMOVE_WORDS = r'外して|なしで|やめて|抜いて|いらない|要らない|\b(?:remove|drop|skip|without|no more)\b'
+
+
+def boundary_request(text, data):
+    """「温泉は最後にして」「帰りに温泉よりたい」「put hot springs last」：種類を最後（最初）に置く依頼。
+    (種類のタグ, 最初か) を返す。場所の名指し・時間帯・外す依頼・問いは含めない。"""
+    t = unicodedata.normalize('NFKC', text).casefold()
+    m = re.search(_BOUNDARY, t, re.I)
+    if (not m or not re.search(_BOUNDARY_INTENT, t, re.I) or re.search(_PERIOD_WORDS, t, re.I)
+            or re.search(_REMOVE_WORDS, t, re.I) or re.search(r'[?？]|何|どう|\b(?:what|how|which|should)\b', t)):
+        return None
+    tags = _tags(re.sub(r'hot[ -]?springs?', 'onsen', t))  # "spring" を水の語に数えない
+    if not tags or _mentions(t, data):
+        return None
+    return tags, bool(re.search(r'最初|first', m.group(), re.I))
+
+
+def absent_kind_removal(text, shown, data):
+    """「温泉なしで」：外す対象の種類が、もうプランに入っていないとき、その種類のタグ。"""
+    t = unicodedata.normalize('NFKC', text).casefold()
+    if not shown or not re.search(_REMOVE_WORDS, t, re.I) or re.search(r'[?？]|何|どう', t):
+        return None
+    tags = _tags(re.sub(r'hot[ -]?springs?', 'onsen', t))  # "spring" を水の語に数えない
+    if not tags or _mentions(t, data):
+        return None
+    if any({data.activities[r.activity_id].primary_tag, data.activities[r.activity_id].secondary_tag} & set(tags)
+           for r in activities(shown).values() if r.activity_id in data.activities):
+        return None
+    return tags
+
+
+def _starts(row):
+    return int(row.start.replace(':', ''))
+
+
 def _reply_key(text):
     return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', text).casefold())
 
@@ -175,6 +213,21 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
                     combined.append(op)
         if combined:
             return combined
+    req = boundary_request(text, data)
+    if req:
+        tags, first = req
+        ordered = sorted(activities(shown).values(), key=_starts)
+        matching = [r for r in ordered if r.activity_id in data.activities
+                    and {data.activities[r.activity_id].primary_tag, data.activities[r.activity_id].secondary_tag} & set(tags)]
+        when = 'morning' if first else 'afternoon'
+        if matching:
+            edge = ordered[0 if first else -1]
+            pick = edge if edge in matching else (matching[0] if first else matching[-1])
+            return [PlanEditOp(op='move', target=pick.activity_id, when=when)]
+        # その種類がプランに無いときは、足す案を出す従来の経路へ（ここでは直接足さない）
+    gone = absent_kind_removal(text, shown, data)
+    if gone:
+        return [PlanEditOp(op='remove', kind=','.join(gone))]
     if re.search(r'滝|\b(?:waterfalls?|falls)\b', text) and re.search(r'足|追加|入れ|\b(?:add|include)\b', text):
         return [PlanEditOp(op='add', kind='waterfall')]
     # 計画71 第2周：お昼の枠を外す・お弁当にする（「お昼いらない」を「お弁当の案」に読み替えない）
@@ -472,23 +525,37 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         return names[0] if names else resolve_reference(value, ctx, data) if re.search(r'そこ|there|that|it', value) else None
 
     # 種類を端に寄せる依頼は、同種が複数あっても端の実際の場所を先に確認する。
-    boundary = re.search(r'最後|最初|\b(?:last|first|at the end)\b', text, re.I)
-    requested_tags = _tags(text)
-    if boundary and requested_tags and not _mentions(text, data, ctx) and not re.search(r'午前|午後|夕|朝|\b(?:morning|afternoon|evening)\b', text, re.I):
-        ordered = sorted(old.values(), key=lambda row: int(row.start.replace(':', '')))
-        first = bool(re.search(r'最初|\bfirst\b', boundary[0], re.I))
+    gone = absent_kind_removal(text, shown, data)
+    if gone and any(o.op == 'remove' and o.kind and not o.target for o in ops):
+        names = [_TAG_NAMES[x][1 if lang == 'en' else 0] for x in gone]
+        kind_name = (' / '.join(names)) if lang == 'en' else '・'.join(names)
+        note = f'There is no {kind_name} stop in the plan now, so nothing to remove.' if lang == 'en' else f'{kind_name}はもう入っていません。'
+        return _record(turn, shown, shown.model_copy(deep=True), note, False, ops, read_ops, [])
+    requested = boundary_request(text, data)
+    if requested:
+        requested_tags, first = requested
+        ordered = sorted(old.values(), key=_starts)
         edge = ordered[0 if first else -1] if ordered else None
         matching = [row for row in ordered if {data.activities[row.activity_id].primary_tag, data.activities[row.activity_id].secondary_tag} & set(requested_tags)]
-        if edge in matching:
+        if edge is not None and edge in matching:
             name = title(edge, data, lang)
+            edge_act = data.activities[edge.activity_id]
+            shared = next((x for x in requested_tags if x in (edge_act.primary_tag, edge_act.secondary_tag)), requested_tags[0])
+            kind_name = _TAG_NAMES[shared][1 if lang == 'en' else 0]
             position = ('first' if first else 'last') if lang == 'en' else ('最初' if first else '最後')
-            note = f"The {position} stop is already {name}." if lang == 'en' else f"{position}は{name}です。"
-            others = [title(row, data, lang) for row in matching if row != edge]
+            note = f"The {position} stop is already {name} ({kind_name})." if lang == 'en' else f"{position}はもう{name}（{kind_name}）です。"
+            others = [row for row in matching if row != edge]
             if others:
-                note += (" The other stops of this kind remain at their current times: " + ', '.join(others) + '.' if lang == 'en' else '同じ種類の' + '、'.join(others) + 'は今の時間のままです。')
-            result = shown.model_copy(deep=True)
-            result.change_note, result.question = note, None
-            return result
+                def part_of_day(row):
+                    minutes = int(row.start[:-3] or 0) * 60 + int(row.start[-2:]) if ':' in row.start else 0
+                    return ('morning' if minutes < 720 else 'early afternoon' if minutes < 840 else 'afternoon') if lang == 'en' \
+                        else ('午前' if minutes < 720 else '午後の早い時間' if minutes < 840 else '午後')
+                names = [title(row, data, lang) for row in others]
+                if lang == 'en':
+                    note += f" {', '.join(names)} {'is' if len(names) == 1 else 'are'} also {kind_name}, but stays in the {part_of_day(others[0])} because of travel and opening hours."
+                else:
+                    note += f"{'、'.join(names)}も{kind_name}ですが、移動と営業時間の都合で{part_of_day(others[0])}のままです。"
+            return _record(turn, shown, shown.model_copy(deep=True), note, False, ops, read_ops, [])
 
     # 時刻を先に変更し、内容はまとめて一度だけ組む。
     for op in sorted(ops, key=lambda o: o.op not in ('set_start', 'set_end', 'extend_evening')):
