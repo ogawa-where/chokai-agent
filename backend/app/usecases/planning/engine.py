@@ -289,10 +289,6 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                 return PlanPayload(status='need_question', plan_state=st,
                     question=origin_question(st,data,lang,unavailable=value in ('here','here_unavailable'),
                                              unknown=None if value in ('here','here_unavailable') else value))
-    if (active(st) and action and action.kind == "set_conditions" and action.items
-            and [(i.key, i.value) for i in action.items] == [("party_size", 3)]
-            and "party" in state.asked and "party_children" not in st.asked):
-        st.asked.append("party_children")
     if active(st) and "voi" in st.asked and action and action.kind == "set_conditions" and "party" in state.asked:
         keys = {i.key for i in action.items or []}
         if (keys & {"has_75plus", "wheelchair"} and "party_size" not in keys
@@ -430,6 +426,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                       question_text=q.text if q.key == "values" or q.candidate_id else None, hints=(stay_ack,) if stay_ack else ())
             return payload
 
+    from app.usecases.planning.experience import unavailable_reason
     focus_notes = []
     if st.focus:
         aid = st.focus
@@ -444,8 +441,11 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                 from app.usecases.planning.experience import unavailable
                 alternative = unavailable(st, ctx, act, ev, lang)
                 if alternative:
+                    if active(st):
+                        utterance(alternative, state, now, weather, data, lang, action,
+                                  question_text=alternative.question.text)
                     return alternative
-                focus_notes.append(t("note.focus_unavailable", lang, title=act.name(lang)))
+                focus_notes.append(t("note.focus_unavailable", lang, title=act.name(lang), reason=unavailable_reason(ctx, act, ev, lang)))
         st.focus = None
     if stable and previous_payload and previous_payload.status == 'ok' and previous_payload.date == st.conditions.visit_date.value:
         st.day.keep_only = [s.activity_id for s in previous_payload.slots if s.activity_id]
@@ -467,7 +467,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             act = data.activities[h.reason]
             ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[act.id]
             if not _usable(ev, ctx) or not ev.placements:
-                note_unavailable = t("note.focus_unavailable", lang, title=act.name(lang))
+                note_unavailable = t("note.focus_unavailable", lang, title=act.name(lang), reason=unavailable_reason(ctx, act, ev, lang))
                 if note_unavailable not in focus_notes:
                     focus_notes.append(note_unavailable)
     sig = weather_signature(weather, ctx.day)

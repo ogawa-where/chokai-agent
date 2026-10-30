@@ -540,6 +540,11 @@ def _set_condition(st: PlanState, res: ActionResult, key: str, value, today: Dat
                 st.asked = [k for k in st.asked if k not in ("stay", "start_time")]
             if had_pins:
                 res.change_note += t("change.pins_removed", lang)
+    elif key == "party_children":
+        if c.youngest.value == "none":
+            c.youngest.status = "default"
+        if "party_children" not in st.asked:
+            st.asked.append("party_children")
     elif key == "party_size":
         try:
             n = int(value)
