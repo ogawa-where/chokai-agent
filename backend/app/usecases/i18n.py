@@ -47,7 +47,8 @@ _RULES: dict[str, dict[str, str]] = {
     "intake.ask.interest": {"ja": "どんなことをしてみたいですか？", "en": "What would you like to do?"},
     "intake.ask.default": {"ja": "どちらにしますか？", "en": "Which would you prefer?"},
 
-    "intake.help.choose": {"ja": "下から近いものを選んでください。", "en": "Choose the closest option below."},
+    # カードの見出し（「近いものを2つまで選んでください」）と重ならない1文（計画62）
+    "intake.help.choose": {"ja": "迷ったら、いちばん近いものだけで大丈夫です。", "en": "If you're unsure, just the closest one is fine."},
     "intake.help.omakase": {"ja": "決めにくければ「おまかせ」で進めます。", "en": "If choosing is difficult, you can leave it to me."},
     "intake.help.values": {"ja": "どんなふうに過ごしたいかで、立ち寄る場所を選びます。", "en": "This helps me choose places for the kind of day you want."},
     "intake.help.experience": {"ja": "中心にする体験を一つ選びます。", "en": "Choose one experience to build the day around."},
