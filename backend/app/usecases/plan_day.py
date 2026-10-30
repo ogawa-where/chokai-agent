@@ -1158,6 +1158,8 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             # 文の名指しが LLM の値より優先（LLM が「normal」を渡して変わらなかった）
             args = args.model_copy(update={"effort": None})
             act("effort", named)
+        elif re.search(r'(?:ゆったり|らく|楽|ふつう|普通|しっかり|\b(?:easy|normal|moderate|active|hard)\b)', pace_text) and re.search(r'じゃなく|ではなく|じゃない|ではない|でなく|\b(?:not|no|rather than|instead of)\b', pace_text):
+            args = args.model_copy(update={"effort": None})
         negated = re.search(r"ない|なく|ません|ではなく|じゃなく|not\b|don't\b|do not\b|no\b", pace_text.replace("無理なく", "").replace("疲れない", ""))
         if not negated:
             easy = r"ゆっくり(?:したい|歩きたい|回りたい|過ごしたい|め)|のんびり(?:したい|過ごしたい|歩きたい)|楽に|らくに|無理なく|疲れない|\b(?:take it easy|slower pace|more relaxed|less walking|easier)\b"
@@ -2518,7 +2520,14 @@ def _kept_reason(text: str, p: PlanPayload, lang: str = "ja") -> str:
     if not _CHANGE_LOG["en" if lang == "en" else "ja"].search(note) or not re.search(r"プランは変わりませんでした|plan did not change", note):
         return text
     condition = strip_change_log(note, lang).rstrip("。. ")
-    reason = tr("req.kept", lang)
+    from app.usecases.planning.condition_request import kept_condition_reason
+    keys = [k for k, patterns in {
+        'effort': r'体力|Activity level', 'party_size': r'人数|Party size',
+        'youngest': r'同行者|Youngest', 'has_car': r'車を|Car ',
+        'wheelchair': r'車椅子|Wheelchair', 'pets': r'ペット|Pets',
+        'has_75plus': r'75歳|75\+',
+    }.items() if re.search(patterns, condition, re.I)]
+    reason = kept_condition_reason(p, keys, lang) if hasattr(p, 'plan_state') else tr("req.kept", lang)
     if not condition or condition not in text or reason in text:
         return text
     i = text.index(condition) + len(condition)
@@ -2855,16 +2864,28 @@ _SITUATIONAL_WORDS = {
 
 
 _NAMED_EFFORT = re.compile(
-    r"体力(?:の目安)?(?:を|は|が)?\s*[「『\"]?(らく|楽|ふつう|普通|しっかり)"
+    r"体力(?:の目安)?(?:を|は|が)?\s*[「『\"]?(ゆったり|らく|楽|ふつう|普通|しっかり)"
     r"|\b(?:activity level|fitness(?: level)?|stamina)\s*(?:to|=|:|set to|at|as|of)?\s*[\"“'']?(easy|normal|moderate|active|hard)\b")
-_EFFORT_WORD = {"らく": "easy", "楽": "easy", "ふつう": "normal", "普通": "normal", "しっかり": "hard",
+_EFFORT_WORD = {"ゆったり": "easy", "らく": "easy", "楽": "easy", "ふつう": "normal", "普通": "normal", "しっかり": "hard",
                 "easy": "easy", "normal": "normal", "moderate": "normal", "active": "hard", "hard": "hard"}
 
 
 def _named_effort(text):
     """「体力をしっかりに」「activity level to Active」のように、体力の値を名指ししたときだけ値を返す。"""
-    m = _NAMED_EFFORT.search(text)
-    return _EFFORT_WORD.get(m.group(1) or m.group(2)) if m else None
+    text = unicodedata.normalize("NFKC", text).lower()
+    words = r'ゆったり|らく|楽|ふつう|普通|しっかり|\b(?:easy|normal|moderate|active|hard)\b'
+    if not (_NAMED_EFFORT.search(text) or re.search(r'体力|\b(?:not|no|rather than|instead of)\b', text)
+            or re.search(r'(?:ゆったり|しっかり|らく|ふつう|普通).*(?:じゃ|では|でなく)', text)):
+        return None
+    affirmed = []
+    for m in re.finditer(words, text):
+        before, after = text[:m.start()], text[m.end():]
+        if re.search(r'(?:\b(?:not|no|rather than|instead of)\s+)[「『"\s]*$', before):
+            continue
+        if re.match(r'[」』"\s]*(?:じゃなく|ではなく|じゃない|ではない|でなく)', after):
+            continue
+        affirmed.append(_EFFORT_WORD[m.group()])
+    return affirmed[-1] if affirmed else None
 
 
 def pending_intake_action(shown, text, lang='ja', today=None):
