@@ -5,7 +5,7 @@
 - 質問待ち（need_*）では、発話がその問いへの答えらしいとき（pending_answer）か、プランの依頼・
   条件の変更（日付・時刻・人数・車・行き先）を含むときだけ plan_day に回す。疑問文・相づち・雑談は
   ふつうの経路（検索・scope_note・相づち）で答え、カードは表示のまま残す。
-- プランが無いときは、プラン・日帰り・行き先・過ごし方の相談（plan_intent）のときだけ plan_day を渡す。
+- プランが無いときは、プランの相談（plan_intent）と短い曖昧な相談（default_plan_request）に plan_day を渡す。
   好み・経験・感想だけの文（「旅行が好き」「写真が趣味」）では渡さない。
 """
 import re
@@ -43,8 +43,15 @@ _PLAN_REQUEST = re.compile(
     r'|観光(?:したい|して|の相談)|案内して|遊びたい|回りたい|めぐりたい'
     r'|\b(?:plan (?:my|a) trip|organize|put together (?:a|an) (?:day|trip|outing)'
     r'|sightseeing|excursion|outing|what can i do|things to do)\b')
+_VAGUE_PLAN = re.compile(
+    r'(?:企画|計画|プラン|旅|旅行|観光|ドライブ|散策|ハイキング|トレッキング|遊び|お出かけ|日程|行程|スケジュール)'
+    r'(?:を|が|も)?(?:立て|練り|考え|作|組|決め|欲し|ほし|したい|お願い|頼み|してほしい|もらえ)'
+    r'|何かしたい|なんかしたい|遊びたい'
+    r"|\b(?:plan|planning|itinerary|trip|ideas|a day out|what should i do|i want to go)\b")
+_PLAN_ONLY = re.compile(r'(?:企画|計画|プラン|旅|旅行|観光|ドライブ|散策|ハイキング|トレッキング|遊び|お出かけ|日程|行程|スケジュール)[。.!?]*')
+
 _TRIP_REFLECTION = re.compile(
-    r'(?:旅行|観光)(?:が好き|の思い出)[。.!]*'
+    r'(?:旅行|観光|企画|計画|プラン)(?:が好き|は楽しかった|の思い出|の仕事(?:をしています|です))[。.!]*'
     r"|i (?:love|like|enjoy) (?:traveling|trips|sightseeing|excursions|outings)[.!]*"
     r"|(?:my|our|the) (?:last )?(?:trip|excursion|outing) was (?:fun|great|lovely)[.!]*")
 _DESTINATION_ONLY = re.compile(
@@ -86,12 +93,42 @@ def plan_intent(text, today=date(2000, 1, 1)):
         return False
     if _NOT_GOING.search(t) and not (_STRONG_PLAN.search(t) or _PLAN_REQUEST.search(t)):
         return False  # 「寒くて出かける気にならなかった」は相談ではない（L3-EN-NAT-004）
-    if _PLAN_REQUEST.search(t) or _DESTINATION_ONLY.fullmatch(t):
+    if _PLAN_REQUEST.search(t) or _VAGUE_PLAN.search(t) or _PLAN_ONLY.fullmatch(t) or _DESTINATION_ONLY.fullmatch(t):
         return True
     if _PLAN_WORDS.search(t) or bare_recommendation(t) or wants_plan_first(text):
         return True
     # 日付だけの書き出し（「明後日」「Tomorrow from 9」）は行程の相談の省略形。天気・過去の話は除く
     return bool(find_date_phrases(t, today)) and not question(t) and not _SMALL_TALK_DATE.search(t)
+
+
+def bare_affirmative(text):
+    """計画60：聞き返しへの肯定だけ（感謝・感想を混ぜた返事は除く）。"""
+    return bool(re.fullmatch(r'(?:はい|お願いします|そうです|それで|yes|please|sure)[。.!！]*', _text(text)))
+
+
+def resume_plan_request(text, previous, lang='ja'):
+    """プラン無しで、相づち以外の応答への肯定なら聞き取りを再開する。"""
+    from app.usecases.small_talk import small_talk_kind
+    return bool(previous and bare_affirmative(text) and not small_talk_kind(previous, lang))
+
+
+def default_plan_request(text, lang='ja', today=date(2000, 1, 1)):
+    """プラン無しの短い相談は聞き取りへ。質問待ちの判定には使わない。"""
+    from app.usecases.small_talk import small_talk_kind
+    t = _text(text)
+    if not t or small_talk_kind(t, lang) or _TRIP_REFLECTION.fullmatch(t):
+        return False
+    # 好み・経験・挨拶と、明らかに公園外の相談は従来の経路に残す。
+    if re.search(r'好き|趣味|楽しかった|仕事|こんにちは|おはよう|こんばんは|\b(?:hello|hi|love|like|enjoy|was|yesterday|job|work)\b'
+                 r'|東京|大阪|京都|北海道|沖縄|料理|プログラ|株価|政治|医療|\b(?:tokyo|osaka|kyoto|hokkaido|okinawa|recipe|coding|stocks|politics|medical)\b', t):
+        return False
+    if _NOT_GOING.search(t) or _SMALL_TALK_DATE.search(t):
+        return False
+    if plan_intent(text, today):
+        return True
+    if question(t) or info_request(t) or re.search(r'とは|について', t):
+        return False
+    return len(t.split()) <= 12 if re.search(r'[a-z]', t) else len(t) <= 40
 
 
 _DAY_WORDS = re.compile(r'曜日|[月火水木金土日]曜|週末|\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend)\b')
