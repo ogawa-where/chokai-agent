@@ -78,16 +78,34 @@ backend は `COOKIE_SECURE=true`（Cookie は HTTPS でしか送られない）�
 
 ## B. 公開後の更新
 
-変えたものによって、やることが違う。どれも `git pull`（または develop への push）から始める。
+`deploy/update.sh` で行う。どれも `git pull` のあとに実行する。
+
+```bash
+./deploy/update.sh frontend   # 画面を変えた：ビルドして /var/www/chokai-agent/dist を入れ替える
+./deploy/update.sh backend    # backend を変えた：compose で作り直し、healthy まで待つ
+./deploy/update.sh all        # 両方
+./deploy/update.sh check      # 公開状態の確認（画面・API・compose）
+./deploy/update.sh nginx      # nginx の設定を変えた（これだけ sudo。差分を表示して置き直し、nginx -t → reload）
+```
+
+**sudo を使わずに更新できるようにする（推奨。一度だけ）**：画面の置き場をこの利用者の所有にする。nginx は読めればよい。
+
+```bash
+sudo chown -R "$USER":"$USER" /var/www/chokai-agent
+```
+
+これをしていないと、`frontend` の更新だけ sudo の `cp` を使う（スクリプトは固定のパスにしか sudo を使わず、入力をコマンドに混ぜない）。
+
+変えたものごとの対応：
 
 | 変えたもの | やること | sudo |
 |---|---|---|
-| 画面（frontend/） | `./deploy/publish-www.sh` → `sudo rm -rf /var/www/chokai-agent/dist && sudo cp -r frontend/dist /var/www/chokai-agent/dist` | 要 |
-| backend（backend/、ナレッジの読み込み含む） | `docker compose -f compose.yaml -f compose.prod.yaml up -d --build --no-deps backend` | 不要 |
-| 画面と backend の両方 | 上の2つ（順不同） | 要 |
+| 画面（frontend/） | `./deploy/update.sh frontend` | 不要（chown 済みなら） |
+| backend（backend/、ナレッジの読み込み含む） | `./deploy/update.sh backend` | 不要 |
+| 画面と backend の両方 | `./deploy/update.sh all` | 不要 |
 | ナレッジ（chokai_knowledge/）の文章・体験データ | backend を作り直し、検索の索引も作り直す：`make index`（vLLM を一時停止して数分） | 不要 |
-| 音声認識（stt/） | `docker compose -f compose.yaml -f compose.prod.yaml up -d --build --no-deps stt` | 不要 |
-| nginx の設定（deploy/nginx/） | `sudo cp` で同じ場所へ置き直し → `sudo nginx -t && sudo systemctl reload nginx` | 要 |
+| 音声認識（stt/） | `./deploy/update.sh stt` | 不要 |
+| nginx の設定（deploy/nginx/） | `./deploy/update.sh nginx` | 要 |
 | .env（ADMIN_PASSPHRASE 等） | `docker compose -f compose.yaml -f compose.prod.yaml up -d --no-deps backend` | 不要 |
 | モデルの切り替え | 管理画面（/admin）か README「管理画面とモデルの切り替え」。実験中は「くわしい」に固定 | 不要 |
 
