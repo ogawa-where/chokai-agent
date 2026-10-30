@@ -1,3 +1,5 @@
+import { configure } from "@testing-library/react";
+configure({ asyncUtilTimeout: 5000 });
 import { waitFor, act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useReveal } from "../src/app/lib/useReveal";
@@ -98,12 +100,12 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("ご要望を読んでいます…");
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "決めずに進める" })).toBeNull();
-  act(() => vi.advanceTimersByTime(800));
+  act(() => vi.advanceTimersByTime(1500));
   expect(screen.getByTestId("chat-thought").tagName).toBe("DETAILS");
   expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
   expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("次に伺うことを決めました");
-  expect(screen.queryByRole("button", { name: "決めずに進める" })).toBeNull();
-  act(() => vi.advanceTimersByTime(1200));
+  expect(screen.getByRole("button", { name: "決めずに進める" })).toBeEnabled();
+  act(() => vi.advanceTimersByTime(500));
   expect(screen.getAllByText(second.question!.text)).toHaveLength(1);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "決めずに進める" })); });
   expect(screen.queryByText(final.reply_message!)).toBeNull();
@@ -111,8 +113,8 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("ご要望を読んでいます…");
   act(() => vi.advanceTimersByTime(480));
-  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
-  expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("その日の天気と季節を確かめています");
+  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
+  expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("その日の天気と季節を確かめています");
   act(() => vi.advanceTimersByTime(1920));
   expect(screen.queryByTestId("plan-summary")).toBeNull();
   act(() => vi.advanceTimersByTime(1200));

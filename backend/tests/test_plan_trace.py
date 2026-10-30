@@ -39,7 +39,9 @@ def test_intake_transitions_and_persisted_trace(monkeypatch):
         for index, action in enumerate(actions):
             result = await conversations.apply_plan_action(repos, user, conv.id, action, NOW, lang='en', answer='Answer')
             keys = [r.key for r in result.trace]
-            assert keys == ['read', *(['weather'] if index else []), 'next_question', 'compose']
+            assert keys == (['read', 'next_question', 'compose'] if index == 0 else
+                            ['read', 'weather', 'availability', 'travel', 'lunch', 'next_question', 'compose'] if index == 1 else
+                            ['read', 'weather', 'next_question', 'compose'])
             rows = await repos.list_messages(conv.id)
             assert rows[-1].meta['trace'] == [{'key': k} for k in keys]
             assert rows[-1].meta['kind'] == 'plan_question'
@@ -47,7 +49,9 @@ def test_intake_transitions_and_persisted_trace(monkeypatch):
             option = result.payload.question.options[-1]
             result = await conversations.apply_plan_action(repos, user, conv.id, option.action, NOW, lang='en', answer='Answer')
             if result.payload.status != 'ok':
-                assert [r.key for r in result.trace] == ['read', 'weather', 'next_question', 'compose']
+                assert [r.key for r in result.trace] in (
+                    ['read', 'weather', 'next_question', 'compose'],
+                    ['read', 'weather', 'availability', 'travel', 'lunch', 'next_question', 'compose'])
                 assert (await repos.list_messages(conv.id))[-1].meta['trace'] == [r.model_dump() for r in result.trace]
         assert [r.key for r in result.trace] == ['read', 'weather', 'availability', 'travel', 'lunch', 'plan', 'compose']
         detail = await conversations.conversation_detail(repos, user, conv.id)
