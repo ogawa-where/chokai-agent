@@ -3,6 +3,7 @@ import re
 from datetime import date
 
 from app.usecases.i18n import t
+from app.usecases.planning.change_notes import join_en
 from app.usecases.planning.intake import date_label
 
 SHEET_KEYS = {"visit_date", "start_time", "end_time", "party_size", "youngest", "has_75plus",
@@ -67,7 +68,7 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
         if len(phrases) == 2 and phrases[0].startswith(('starting ', 'finishing ')) and phrases[1].startswith('with '):
             joined = ', '.join(phrases)
         else:
-            joined = ' and '.join(phrases) if len(phrases) < 3 else ', '.join(phrases[:-1]) + ' and ' + phrases[-1]
+            joined = join_en(phrases)
         prefix = '' if phrases and phrases[0].startswith(('starting ', 'finishing ', 'with ')) else 'with '
         return 'Rebuild ' + prefix + joined + '.'
     # 「にして」で結べない句は、その手前の条件をいったん結ぶ。
@@ -89,7 +90,7 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
 def condition_reply_text(payload, previous, lang="ja", request_message=None, keys=None):
     note = (payload.change_note or '').strip()
     from app.usecases.planning.change_notes import LOGISTICS_KEYS
-    if keys and set(keys) <= LOGISTICS_KEYS:
+    if keys and set(keys) <= LOGISTICS_KEYS and note:
         return note
     unchanged = ([(s.activity_id, s.start) for s in previous.slots] == [(s.activity_id, s.start) for s in payload.slots])
     # 差分を囲む括弧だけを外し、体験名の中の括弧は残す。
@@ -112,8 +113,46 @@ def condition_reply_text(payload, previous, lang="ja", request_message=None, key
     if note:
         note = note.rstrip('。. ') + ('.' if lang == 'en' else '。')
     if unchanged:
-        return note + (' ' if note and lang == 'en' else '') + t('req.kept', lang)
+        return note + (' ' if note and lang == 'en' else '') + kept_condition_reason(payload, keys, lang)
     if not note and request_message:
         return ('I rebuilt the plan ' + request_message.removeprefix('Rebuild ') if lang == 'en' else
                 request_message.removesuffix('組み直して') + '組み直しました。')
     return note or t('req.updated', lang)
+
+
+def kept_condition_reason(payload, keys=None, lang='ja'):
+    """条件を変えても同じプランだったときの理由。条件ごとの定型で、組み直しで確かめたことだけを言う
+    （今の体験が新しい条件の判定を通ったことは確か。候補全体の性質は断定しない）。"""
+    cond = payload.plan_state.conditions if getattr(payload, 'plan_state', None) else None
+    value = lambda key: getattr(getattr(cond, key, None), 'value', None) if cond else None
+    effort = value('effort')
+    size = value('party_size')
+    phrases = {
+        'effort': (f'体力を「{t("req." + effort, "ja")}」にしても、この日に組める体験の中では、歩く長さや坂の具合で今の顔ぶれがいちばん合っていました'
+                   if effort else '体力を変えても、この日に組める体験の中では、歩く長さや坂の具合で今の顔ぶれがいちばん合っていました',
+                   f'Even with the activity level set to {t("req." + effort, "en")}, the current experiences were still the best match for walking distance and slopes that day'
+                   if effort else 'Even with the new activity level, the current experiences were still the best match for walking distance and slopes that day'),
+        'party_size': (f'人数を{size}人にしても、今の体験はどれも定員や参加の条件に収まります' if size else '人数を変えても、今の体験はどれも定員や参加の条件に収まります',
+                       f'Even with {size} people, every current experience is within its capacity and participation rules' if size else
+                       'Even with the new party size, every current experience is within its capacity and participation rules'),
+        'youngest': ('同行者の年齢を変えても、今の体験はどれも年齢の条件に収まります', 'Even with the new ages, every current experience fits its age rules'),
+        'has_75plus': ('75歳以上の方の有無を変えても、今の体験はどれも参加の条件に収まります', 'Even with that change for older adults, every current experience fits its participation rules'),
+        'wheelchair': ('車椅子の条件を変えても、今の体験はどれも利用の条件に収まります', 'Even with the wheelchair setting changed, every current experience fits its access rules'),
+        'pets': ('ペットの条件を変えても、今の体験はどれも同伴の条件に収まります', 'Even with the pet setting changed, every current experience fits its pet rules'),
+        'has_car': ('車の有無を変えても、今の体験はどれも移動の時間に収まります', 'Even with the car setting changed, every current experience still fits the travel times'),
+        'visit_date': ('日付を変えても、今の体験はどれもその日に営業・開催しています', 'Even on the new date, every current experience is open or running'),
+        'start_time': ('時間を変えても、今の体験はどれも新しい時間に収まります', 'Even with the new times, every current experience fits in the day'),
+        'end_time': ('時間を変えても、今の体験はどれも新しい時間に収まります', 'Even with the new times, every current experience fits in the day'),
+        'origin': ('出発地を変えても、今の体験はどれも移動の時間に収まります', 'Even from the new start, every current experience fits the travel times'),
+        'destination': ('到着地を変えても、今の体験はどれも移動の時間に収まります', 'Even with the new finish, every current experience fits the travel times'),
+        'return_trip': ('到着地を変えても、今の体験はどれも移動の時間に収まります', 'Even with the new finish, every current experience fits the travel times'),
+        'destination_same': ('到着地を変えても、今の体験はどれも移動の時間に収まります', 'Even with the new finish, every current experience fits the travel times'),
+        'interest': ('関心を変えても、この日に組める体験では今の顔ぶれがいちばん合っていました', 'Even with the new interests, the current experiences were still the best fit that day'),
+    }
+    en = lang == 'en'
+    said = list(dict.fromkeys(phrases[k][1 if en else 0] for k in (keys or []) if k in phrases))[:2]
+    if not said:
+        return t('req.kept', lang)
+    if en:
+        return ' '.join(x + '.' for x in said) + ' So I kept the plan.'
+    return ''.join(x + '。' for x in said) + 'プランはそのままにしました。'
