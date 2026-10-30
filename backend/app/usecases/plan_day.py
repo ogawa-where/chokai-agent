@@ -32,6 +32,8 @@ from app.schemas.plan import (
     Interest,
     InterestTag,
     PlanAction,
+    Question,
+    QuestionOption,
     PlanPayload,
     PlanState,
     Youngest, ValueId, VALUE_IDS,
@@ -1923,6 +1925,11 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         payload.notes = [*applied.warnings, *[n for n in payload.notes if n not in extra_notes], *applied.hints]
 
     payload = await finalize_turn_question(payload, turn, s)
+    # 計画60追補：日付チップにも問いの本文を持たせ、行き止まり救済と同じカードを返す。
+    if payload.status == 'need_date' and payload.question is None:
+        payload.question = Question(key='visit_date', text=plan_answer_text(payload, lang=lang),
+            options=[QuestionOption(label=c.label, action=PlanAction(
+                kind='set_condition', key='visit_date', value=c.date.isoformat())) for c in payload.date_chips])
 
     # 最初のプラン（表示中のプランが無い）では「◯◯にしました」は出さない。嗜好だけの state は
     # 表示中のプランではない（§4.3。表示中かは保存済み snapshot の payload で決める）
@@ -2800,7 +2807,11 @@ _BARE_RECOMMENDATION = re.compile(
 
 
 def bare_recommendation(text: str) -> bool:
-    return bool(_BARE_RECOMMENDATION.fullmatch(text))
+    text = text.strip().rstrip('．。！!….?？').strip()
+    return bool(_BARE_RECOMMENDATION.fullmatch(text) or re.fullmatch(
+        r'(?:おすすめで(?:組んで|お願い(?:したい|します)?)?|お任せで|おまかせ(?:で)?|任せます|任せる|適当に|いい感じに)'
+        r'|(?:whatever you recommend|surprise me|up to you|your pick|just recommend something)',
+        text, re.I))
 
 
 _STOP_QUESTIONS = re.compile(
