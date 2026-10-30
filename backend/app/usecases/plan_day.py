@@ -1646,6 +1646,11 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     if turn.ask_only or is_plan_question(text):
         return True
+    from app.usecases.planning.edit_ops import boundary_request, absent_kind_removal
+    # 計画71 第5周：種類を最後・最初へ置く依頼、プランに無い種類を外す依頼は、関心の語を含んでも好みの経路にしない
+    if ((boundary_request(text, get_planning_data()) and any(o.op == 'move' for o in ops_from_text(text, turn)))
+            or absent_kind_removal(text, turn.latest or turn.plan_payload, get_planning_data())):
+        return False
     if any(o.op == 'set_lunch' and o.target or o.kind in ('relaxed', 'one', 'scenic', 'short_walk', 'water_break', 'longer', 'earlier', 'local', 'indoor')
            or o.op == 'fewer' and '詰め込みすぎ' in text
            for o in ops_from_text(text, turn)):
@@ -1753,11 +1758,13 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     from app.usecases.planning.edits import run_edit, activities
     spec = None
     from app.usecases.planning.edit_ops import ops_from_text
+    from app.usecases.planning.edit_ops import boundary_request, absent_kind_removal
     direct_ops = ops_from_text(turn.user_text, turn)
     # 計画52：表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
     # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残った）。
     direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local', 'none', 'shorter') or o.op == 'set_lunch' and '景色' in turn.user_text
                       or o.op in ('replace', 'move') and o.target
+                      or o.op in ('add', 'remove') and o.kind and not o.target and (boundary_request(turn.user_text, data) or absent_kind_removal(turn.user_text, shown, data))
                       or o.op == 'set_lunch' and (o.target or lunch_request(turn.user_text))
                       or o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text) for o in direct_ops)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
@@ -2019,7 +2026,10 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         st = applied.state
         if st.conditions.visit_date.value is not None and decision_weather is None:
             decision_weather = await fetch_weather_context(settings=s)
-        payload = experience.payload(st, prev, now, decision_weather, data, lang)
+        # 計画71 第5周：場所の名は、利用者がこの発話で地域を言ったときだけ入れる（言っていない「鳥海山なら」を出さない）
+        said_area = area_mention(turn.user_text, data, allow_origin=False)
+        said_label = re.split(r'[（(]', data.areas[said_area])[0].strip() if lang != 'en' and said_area in data.areas else None
+        payload = experience.payload(st, prev, now, decision_weather, data, lang, place_label=said_label or None)
         if payload is not None:
             day = st.conditions.visit_date.value
             if day is None:

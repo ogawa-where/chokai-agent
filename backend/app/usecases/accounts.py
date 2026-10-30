@@ -122,6 +122,7 @@ async def set_onboarding_interests(repos: Repos, user_id: int, tags: list[str]) 
     observations = []
     for tag in tags:
         observe(state, tag, ONBOARDING_V, W_CHIP, status="inferred")
+        state.interests[tag] = state.interests[tag].model_copy(update={"registered": True})
         activities = [a for a in data.activities.values() if a.primary_tag == tag]
         for value in VALUE_IDS:
             if activities and sum(data.value_tags.get(a.id, {}).get(value) == 2 for a in activities) * 2 >= len(activities):

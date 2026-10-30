@@ -75,6 +75,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     season = [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1
               and (tag != 'mountain'
                    or state.interests[tag].status == 'confirmed' and not state.interests[tag].evidence
+                   or state.interests[tag].registered
                    or re.search(r'山|登|のぼ|hiking|hike|mountain|climbing', mask_place_names(state.interests[tag].evidence or ''), re.I)
                    or re.search(_GO_TO_CHOKAI, state.interests[tag].evidence or '', re.I))]
     result = ExperienceDecision('none', liked=liked, season_out=season)
@@ -85,12 +86,11 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         result.kind = 'clear'
         return result
     omakase = QuestionOption(answer=t('answer.omakase', lang), label=t('option.omakase', lang), action=PlanAction(kind='chip', chip_id='omakase'))
-    place = place_label or t('experience.place', lang)
     if exclude is None and not liked and area is None and not (state.intake and "values" in state.asked):
         tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:6]
         result.kind = 'ask'
         result.option_ids = tags
-        result.question = Question(kind='interest', key='interest', text=t('experience.ask', lang, place=place),
+        result.question = Question(kind='interest', key='interest', text=t('experience.ask', lang, place=place_label) if place_label else t('experience.ask_any', lang),
             options=[*[QuestionOption(answer=t('answer.interest', lang, tag=render.tag_label(data, tag, lang)), label=render.tag_label(data, tag, lang),
                       action=PlanAction(kind='set_condition', key='interest', value=tag)) for tag in tags], omakase])
         return result
@@ -129,7 +129,8 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     if len(picks) < (1 if exclude is not None else 2):
         result.kind = 'clear'
         return result
-    spoken = [tag for tag in liked if state.interests[tag].evidence]
+    # 会話で言った関心か、登録で利用者が選んだ関心だけ引用する（LLM の推測や既定値は言わない）
+    spoken = [tag for tag in liked if state.interests[tag].evidence or state.interests[tag].registered]
     tags = t('experience.and', lang).join(render.tag_label(data, tag, lang) for tag in (season or spoken)[:2])
     if season:
         text = t('experience.season', lang, tags=tags) + (' ' if lang == 'en' else '') + t('experience.now', lang)
@@ -139,7 +140,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     elif spoken:
         text = t('experience.liked', lang, tags=tags)
     else:
-        text = t('experience.area', lang, place=place)
+        text = t('experience.area', lang, place=place_label) if place_label else t('experience.area_any', lang)
     if season and state.chosen_values:
         shorts = (" and " if lang == "en" else "と").join(data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in state.chosen_values)
         text = t('experience.season', lang, tags=tags) + (' ' if lang == 'en' else '') + t('values.cards', lang, values=shorts)
