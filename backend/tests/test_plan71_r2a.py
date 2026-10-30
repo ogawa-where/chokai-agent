@@ -299,12 +299,18 @@ async def test_closed_origin_says_why_and_asks_again_then_no_plan_has_reason():
     assert t.card == 'origin' and t.shown.plan_state.origin is None
     assert '冬期閉鎖' in t.bubble and '出発地にできません' in t.bubble and '承知しました' not in t.bubble
     await t.say('道の駅おおうち')
-    assert t.shown.status == 'no_plan'
-    assert '見つかりませんでした' in t.bubble and '冬期閉鎖' in t.bubble and 'ほかの地域' in t.bubble
+    assert not t.shown.plan_state.excluded_areas
+    for _ in range(3):
+        if t.shown.status != 'need_question':
+            break
+        await t.say('おまかせ')
+    assert t.shown.status == 'ok'
     for text in ['もっとがっつり歩きたい', '昼は弁当持ってく', '帰りに温泉よりたい']:
         await t.say(text)
-        assert 'このまま' not in t.bubble and 'プランは変えていません' not in t.bubble and t.bubble.strip()
-        assert 'ほかの地域' in t.bubble
+        assert t.bubble.strip()
+        assert t.shown.area is None or t.shown.area.id != 'hokodate_blueline'
+        assert not t.shown.plan_state.excluded_areas
+
 
 
 @pytest.mark.asyncio

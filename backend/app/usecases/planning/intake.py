@@ -213,6 +213,8 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     elif interest and re.search(r'海のほう', user_text):
         word = '海のほう'
     if interest and word.casefold() not in ack.casefold():
+        if ack in {t(f"intake.skip{i}", lang) for i in range(3)}:
+            ack = ""
         ack = (word + " — got it. " if lang == "en" else word + "ですね。") + ack
     for aid in dict.fromkeys(named):
         if aid in data.activities:

@@ -511,6 +511,14 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         st.pinned = {}
         ctx, res = _assemble(st, now, weather, data)
         res.dropped_pins = list(dict.fromkeys([*res.dropped_pins, *dropped]))
+    if (res.plan is None or not any(it.act for it in res.plan.items)) and res.winter_road_closed and set(res.search_areas) == {'hokodate_blueline'}:
+        alternative = st.model_copy(deep=True)
+        alternative.excluded_areas = []
+        alt_ctx, alt_res = _assemble(alternative, now, weather, data)
+        if alt_res.plan and any(it.act for it in alt_res.plan.items):
+            st, ctx, res = alternative, alt_ctx, alt_res
+            area = render.area_of(res, ctx, lang).name
+            focus_notes.append(f"The mountain area is closed for winter, so I planned your day in {area}." if lang == 'en' else f"山上は冬期閉鎖なので、{area}で組みました。")
     if res.dropped_pins:
         st.pinned = {s: a for s, a in st.pinned.items() if a not in res.dropped_pins}
     # 計画58：代替の札を一度出した後も、元の名指しを外したことは返事に残す。

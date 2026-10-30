@@ -670,22 +670,23 @@ _GENERIC_FOLDED = {_fold(w) for w in _AREA_GENERIC}
 _KANJI_READINGS_FOLDED = dict(sorted(((_fold(k), v) for k, v in _KANJI_READINGS.items()), key=lambda kv: -len(kv[0])))
 
 
-def area_mention(user_text: str, data) -> str | None:
+def area_mention(user_text: str, data, *, allow_origin: bool = True) -> str | None:
     """発話の地名から地域を1つに決める（「飛島へ」「獅子ヶ鼻湿原に」「ししがはな」）。決まらなければ None。
 
     E1' で LLM の地域の指定は適合率 0.60 だったので、語の照合だけで決める。
     - 長い語を先に当て、その中の短い語は数えない（「象潟口」は鉾立。中の「象潟」は数えない）
     - 「◯◯以外」「◯◯は避けて」は使わない。2つ以上の地域が出たら決めない
-    - 市町村名と「◯◯から」（出発地）は弱い：ほかの地名が無いときだけ使う（「酒田から飛島へ」は飛島）
+    - 市町村名は弱い。プランの地域指定では allow_origin=False で出発地を除く。
+      既定は資料検索などの場所の照合向けに出発地も読む。
     """
     t = _fold(user_text)
-    hits, any_term = _area_hits(t, _area_terms(data))
+    hits, any_term = _area_hits(t, _area_terms(data), allow_origin=allow_origin)
     if not any_term:  # 漢字のままで地名が1つも無ければ、かなにして照合する（「シシガ鼻」「なその白滝」）
-        hits, _ = _area_hits(_kana(t), _kana_terms(data))
+        hits, _ = _area_hits(_kana(t), _kana_terms(data), allow_origin=allow_origin)
     return next(iter(hits)) if len(hits) == 1 else None
 
 
-def _area_hits(t: str, terms: dict[str, _AreaTerm]) -> tuple[set[str], bool]:
+def _area_hits(t: str, terms: dict[str, _AreaTerm], *, allow_origin: bool = True) -> tuple[set[str], bool]:
     """(決まった地域の集合（強い語、無ければ弱い語）, 何かの語に当たったか)。"""
     found: list[tuple[int, int, _AreaTerm]] = []
     for w, term in terms.items():
@@ -704,7 +705,9 @@ def _area_hits(t: str, terms: dict[str, _AreaTerm]) -> tuple[set[str], bool]:
         after = t[j: j + 4]
         if term.area is None or after.startswith(_AREA_NEGATION):
             continue
-        origin = after.startswith(_AREA_ORIGIN)
+        origin = after.startswith(_AREA_ORIGIN) or bool(re.search(r"(?:from|depart(?:ing)?(?: from)?)$", t[:i]))
+        if origin and not allow_origin:
+            continue
         # 前の並べ方は、その前が地名で終わるときだけ（「子どもと遊佐で」の「と」は並べ方ではない）
         listed = not origin and (after.startswith(_AREA_LIST) or any(
             t[:i].endswith(c) and i - len(c) in ends for c in _AREA_LIST))
@@ -1065,7 +1068,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
                time_from_text: bool = False, lang: str = "ja",
                shown_status: str | None = None, shown_activity_names: tuple[str, ...] = (),
                explicit_values: bool = False, current_slots: dict | None = None,
-               values_card: bool = False) -> Applied:
+               values_card: bool = False, origin_answer: bool = False) -> Applied:
     """§6.5 の検査をして状態に当てる（元の state は変えない）。
 
     now_minutes は今の時刻（JST の0時からの分）。「今から」を今日の出発にするのに使う。
@@ -1405,7 +1408,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if args.area_hint is not None:
         # 地域の指定は E1' の適合率 0.60（「象潟の方」を鉾立にした）。LLM の経路から外し、下の地名の照合で決める
         out.dropped.append(f"area_hint:{args.area_hint.value}:{args.area_hint.evidence}")
-    area = area_mention(preference_text, data)
+    area = None if origin_answer else area_mention(preference_text, data, allow_origin=False)
     if area is not None and out.state.excluded_areas != [a for a in data.areas if a != area]:
         out.state.excluded_areas = [a for a in data.areas if a != area]
         out.notes.append(tr("note.area", lang, area=area_name(data, area, lang)))
@@ -1422,8 +1425,8 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     for c in changes:
         ev = unicodedata.normalize("NFKC", c.evidence)
         ja, en = _INTEREST_WORDS[c.tag]
-        if _PLACE_NAMES.search(ev) and not re.search(ja + "|" + _en_word(en), mask_place_names(ev), re.I):
-            out.dropped.append(f"interest:{c.tag}:place_name")
+        if not re.search(ja + "|" + _en_word(en), mask_place_names(ev), re.I):
+            out.dropped.append(f"interest:{c.tag}:" + ("place_name" if _PLACE_NAMES.search(ev) else "no_interest_word"))
             continue
         if c.tag in applied_tags:
             continue
@@ -1856,7 +1859,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
                          current_slots={f"{x.slot}#{i}": x.activity_id for i, x in enumerate(shown.slots) if x.activity_id} if shown else {},
                          explicit_values=(turn.plan_payload is None and not turn.payloads) or bool(
                              shown and shown.status == "need_question" and shown.question and shown.question.key == "values"),
-                         values_card=bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values"))
+                         values_card=bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values"),
+                         origin_answer=bool(shown and shown.question and shown.question.key == "origin"))
     if rain_concern and 'rain_concern' not in applied.state.asked:
         applied.state.asked.append('rain_concern')
     if shown is None and not is_question(request_text) and re.search(r'主な体験|main activities', request_text, re.I):
@@ -2902,6 +2906,8 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
                     if quote and not has_interest_words(quote[1]):
                         tag = ''
                         quote = None
+                    if not quote:
+                        tag = ""
                     why = f'You mentioned “{quote[1]}”, so ' if quote else f"Since you like {tag}, " if tag else ""
                 else:
                     quote = re.search('『(.+?)』', clause)
@@ -2909,11 +2915,14 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
                     if quote and not has_interest_words(quote[1]):
                         tag = ''
                         quote = None
+                    if not quote:
+                        tag = ""
                     why = f'『{quote[1]}』とのことなので、' if quote else f"{tag}がお好きと伺ったので、" if tag else ""
             if lang == "en":
+                noun = "experience" if n == 1 else "experiences"
                 centre = ", built around the experience you chose" if slot is not None and slot is focused else ""
-                sentence = (f"{why}I planned {n} experiences in {area} for {day}{start}{centre}." if why
-                            else f"For {day}{start}, I planned {n} experiences in {area}{centre}.")
+                sentence = (f"{why}I planned {n} {noun} in {area} for {day}{start}{centre}." if why
+                            else f"For {day}{start}, I planned {n} {noun} in {area}{centre}.")
             else:
                 centre = f'「{slot.title}」を中心に' if slot else ""
                 sentence = f"{day}{start}、{why}{centre}{area}で {n} 件組みました。"
