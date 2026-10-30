@@ -2,12 +2,14 @@
 import re
 import unicodedata
 
-TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|歩きたい|のんびり|動物|子どもが楽しめる|autumn leaves|foliage|waterfalls?|sea|ocean|hot springs?|scenery|photos?|photography|sunset|mountains?|walking|relax|animals?|kids like"
+TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|登山|登りたい|のぼりたい|歩きたい|のんびり|動物|子どもが楽しめる|autumn leaves|foliage|waterfalls?|sea|ocean|hot springs?|scenery|photos?|photography|sunset|mountains?|walking|relax|animals?|kids like"
 
 
 def topic(text):
     from app.usecases.pending_reply import question
-    return None if question(text) else re.search(TOPICS, text, re.I)
+    from app.usecases.plan_day import mask_place_names
+    # 地名（鳥海山・鳥海・鳥海ブルーライン）の中の字は関心の語にしない（計画71 R4：「鳥海山のぼりたい」→「海ですね」）
+    return None if question(text) else re.search(TOPICS, mask_place_names(text), re.I)
 
 
 def observe(state, text):
@@ -19,20 +21,59 @@ def observe(state, text):
     if active(state) and topic(text):
         from app.usecases.plan_day import _INTEREST_WORDS
         from app.usecases.planning.preferences import observe as interest_observe
+        masked = mask_place_names(text)
         for tag, patterns in _INTEREST_WORDS.items():
-            if any(re.search(pattern, text, re.I) for pattern in patterns):
+            if any(re.search(pattern, masked, re.I) for pattern in patterns):
                 interest_observe(state, tag, 1, 1, status='inferred')
                 state.interests[tag].evidence = topic(text)[0]
+
+
+# 計画71 R8：プランの前の希望の言い方（雨・子ども向け・お昼）。条件として受け止め、組むときに使う
+RAIN_REMARK = r"雨(?:っぽい|になりそう|が降りそう|降りそう|の予報|予報|模様|みたい|かも|でも|なら|の日|だと)|\b(?:rain(?:y| is (?:forecast|likely))|if it rains|even in (?:the )?rain)\b"
+KIDS_REMARK = r"子(?:ども|供)が(?:飽きない|楽しめる|喜ぶ|遊べる|食べられる)|\bkids? (?:like|can eat|won'?t get bored)\b"
+LUNCH_REMARK = r"お?昼(?:ご飯|ごはん)?は.*(?:食べられる|食べやす|とこ|ところ)"
+
+
+def remarks(text):
+    """この発話の希望の語（rain・kids・lunch）。地名・体験名は見ない。"""
+    t = unicodedata.normalize('NFKC', text).lower()
+    found = []
+    if re.search(RAIN_REMARK, t):
+        found.append('rain')
+    if re.search(KIDS_REMARK, t):
+        found.append('kids')
+    if re.search(LUNCH_REMARK, t) and re.search(r'子(?:ども|供)|kids?|children', t):
+        found.append('lunch')
+    return found
+
+
+def remark_ack(text, lang):
+    """言ったことをそのまま受ける一文（「雨でも子どもが楽しめるところ、ですね。」）。無ければ空。"""
+    found = remarks(text)
+    if not found:
+        return ''
+    t = unicodedata.normalize('NFKC', text).lower()
+    en = lang == 'en'
+    if 'lunch' in found:
+        return 'Lunch somewhere kids can eat — got it. ' if en else 'お昼は子どもが食べられるところ、ですね。'
+    if 'rain' in found and 'kids' in found:
+        return 'Somewhere kids will enjoy even in the rain — got it. ' if en else '雨でも子どもが楽しめるところ、ですね。'
+    if 'kids' in found:
+        return 'Somewhere kids will enjoy — got it. ' if en else '子どもが楽しめるところ、ですね。'
+    if re.search(r'雨でも|雨なら|even in (?:the )?rain|if it rains', t):
+        return 'Something that works even in the rain — got it. ' if en else '雨でも楽しめるところ、ですね。'
+    return 'Rain is looking likely — got it. ' if en else '雨っぽいんですね。'
 
 
 def fully_read(text, today, data, lang):
     from app.usecases import plan_day as p
     from app.usecases.pending_reply import question
     from app.usecases.planning.origin import stated_origin, resolve_place
+    from app.usecases.plan_day import mask_place_names
     if question(text) or len(text) > 120 or re.fullmatch(r'\s*\d+\s*', text):
         return False
     t = unicodedata.normalize('NFKC', text).lower()
-    if not (topic(t) or stated_origin(text, data, lang) or p.car_mention(t) or p.safety_mentions(t) or p.resolve_date(None, t, today) or p.parse_time_text(t, p.sun_times(today)) or re.search(r'人|にん|ふたり|二人|さい|歳|小[1-6]|\b(?:people|adults?|kids?|children|of us|easy|normal|active)\b', t)):
+    if not (topic(t) or stated_origin(text, data, lang) or p.car_mention(t) or p.safety_mentions(t) or remarks(t) or p.resolve_date(None, t, today) or p.parse_time_text(t, p.sun_times(today)) or re.search(r'人|にん|ふたり|二人|さい|歳|小[1-6]|\b(?:people|adults?|kids?|children|of us|easy|normal|active)\b', t)):
         return False
     # Remove whole recognized clauses first; never accept an arbitrary suffix.
     for part in re.split(r'[、。,;！!]', t):
@@ -43,11 +84,13 @@ def fully_read(text, today, data, lang):
             continue
         if p.resolve_date(None, part, today):
             # Date reader locates dates in prose: check the remainder as well.
-            part = re.sub(r'(?:来週の?|今週の?)?[月火水木金土日]曜(?:日)?|明後日|明日|今日|tomorrow|today|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{4}-\d{2}-\d{2}|\d{1,2}月\d{1,2}日', '', part)
+            part = re.sub(r'(?:来週の?|今週の?)?[月火水木金土日]曜(?:日)?|明後日|あさって|明日|あした|あす|今日|きょう|tomorrow|today|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{4}-\d{2}-\d{2}|\d{1,2}月\d{1,2}日', '', part)
+        part = re.sub(r'早朝|朝早く|朝イチ|朝いち|朝一|朝から|午前中から|午前から|午後から', '', mask_place_names(part))
         part = re.sub(TOPICS, '', part, flags=re.I)
         part = re.sub(r'\d{1,2}(?::\d{2}|時(?:半|\d+分)?|さい|歳|才|人|にん)|小[1-6]|\d+', '', part)
-        part = re.sub(r'子ども|子供|大人|上が|下が|父が|母が|私の|ともだち|友だち|友達|一人|ひとり|ふたり|二人|車なし|車|レンタカー|体力|らく|普通|ふつう|しっかり|昼過ぎ|昼すぎ|ひる|昼|未定|わからない|わかんない|たぶん|くらい|ぐらい|ごろ|頃|には|までに|まで|から|帰りたい|帰る|戻る|着けば|着きそう|着く|になりそう|スタート|です|ます|とか|で|も|と|を|が|は|に|の|たい|撮りたい|とりたい|見たい|入れたい|歩け|楽しめる', '', part)
-        part = re.sub(r"\b(?:adults?|kids?|children|people|of us|actually|make|end|finish|are|and|we|i|have|a|car|yes|no|with|my|by|from|start|at|around|until|to|back|arrive|noon|am|pm|easy|normal|active|want|see|take|add|include|it|the|please)\b", '', part)
+        part = re.sub(RAIN_REMARK + '|' + KIDS_REMARK, '', part, flags=re.I)
+        part = re.sub(r'にしたい|したい|飽きない|食べられる|ところ|とこ|場所|んだけど|だけど|けど|ですが|それと|あと|子ども|子供|大人|上が|下が|父が|母が|私の|ともだち|友だち|友達|一人|ひとり|ふたり|二人|車なし|くるま(?:なし|あり)?|クルマ(?:なし|あり)?|車あり|車|レンタカー|体力|らく|普通|ふつう|しっかり|昼過ぎ|昼すぎ|ひる|昼|未定|わからない|わかんない|たぶん|くらい|ぐらい|ごろ|頃|には|までに|まで|から|帰りたい|帰る|戻る|着けば|着きそう|着く|になりそう|スタート|です|ます|とか|で|も|と|を|が|は|に|の|たい|撮りたい|とりたい|見たい|入れたい|歩け|楽しめる|いい|ね|よ|お', '', part)
+        part = re.sub(r"\b(?:adults?|kids?|children|people|of us|actually|make|end|finish|are|and|we|i|have|a|car|yes|no|with|my|by|from|start|at|around|until|to|back|arrive|noon|am|pm|easy|normal|active|want|see|take|add|include|it|the|please|looks?|looking|rainy|rain|likely|might|forecast|is|but|though)\b", '', part)
         if part.strip(' .:—-'):
             return False
     return True
@@ -92,6 +135,15 @@ async def read_pending(turn, settings):
     if lunch:
         state.day.lunch_packed = turn.lang != 'en'
         if turn.lang == 'en':
+            state.learned['lunch_children'] = True
+    rem = remarks(text)
+    if rem:
+        # 計画71 R8：プランの前の雨・子ども向け・お昼の希望は条件として覚え、組むときに使う
+        if 'rain' in rem and 'rain_concern' not in state.asked:
+            state.asked.append('rain_concern')
+        if 'rain' in rem and ('kids' in rem or 'lunch' in rem) and re.search(r'雨でも|雨なら|even in (?:the )?rain|if it rains', text, re.I):
+            state.weather_mode = 'rain'
+        if 'lunch' in rem:
             state.learned['lunch_children'] = True
     turn.plan_state = state
     # current_state prefers the supplied payload, so carry the updated copy there.

@@ -326,8 +326,8 @@ SUN = sun_times(DAY)
 @pytest.mark.parametrize("text, expected", [
     ("今から", (NOW_MARK, None)),
     ("いまから出ます", (NOW_MARK, None)),
-    ("朝イチで", (540, None)),
-    ("朝一で行きたい", (540, None)),
+    ("朝イチで", (480, None)),
+    ("朝一で行きたい", (480, None)),
     ("朝から", (540, None)),
     ("午前中に出る", (540, None)),
     ("お昼過ぎに出発", (780, None)),

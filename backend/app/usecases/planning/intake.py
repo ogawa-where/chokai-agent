@@ -100,12 +100,18 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     if friends and c.party_size != old.party_size:
         values.append(f"お友だち{friends[1]}人とあなたの{c.party_size.value}人")
     children_added = "party_children" in st.asked and "party_children" not in before.asked
-    if children_added:
+    # 計画71 R8：「雨でも子どもが飽きないとこ」は希望の一文（read_pending）で受ける。「お子さんも一緒」を重ねない
+    from app.usecases.planning.intake_read import remarks
+    kid_remark = bool({"kids", "lunch"} & set(remarks(user_text or "")))
+    if children_added and not kid_remark:
         values.append("coming with children" if lang == "en" else "お子さんも一緒")
     if c.party_size != old.party_size and not (friends and lang != "en"):
         values.append((("just you" if c.party_size.value == 1 else f"{c.party_size.value} adults") if lang == "en" else ("ひとり" if c.party_size.value == 1 else f"大人{c.party_size.value}人")) if c.youngest.value == "none" else (f"{c.party_size.value} of you including the children" if lang == "en" else f"お子さんも入れて{c.party_size.value}人"))
     if c.youngest != old.youngest and c.youngest.value != "none" and c.youngest.status == "confirmed":
-        values.append(t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang)).removesuffix("です"))
+        values.append(t("answer.youngest", lang, label=youngest_label(c.youngest.value, lang)).removesuffix("です").replace("の子ども", ""))
+    if any("お子さんも入れて" in v or "including the children" in v for v in values):
+        # 「お子さんも入れて4人」で子どもの同行は言えている（計画71 R3：「…、お子さんも一緒ですね」の重なり）
+        values = [v for v in values if v not in ("お子さんも一緒", "coming with children")]
     if c.has_car != old.has_car:
         values.append(("by car" if c.has_car.value else "without a car") if lang == "en" else ("車で" if c.has_car.value else "車なし"))
     if st.origin != before.origin and st.origin is not None and st.origin.status == "confirmed":
@@ -117,7 +123,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     if values and lang == "en":
         values[0] = values[0][:1].upper() + values[0][1:]
     ack = t(f"intake.ack{index}", lang, value=(", " if lang == "en" else "、").join(values)) if values else ""
-    if children_added and len(values) == 1:
+    if children_added and len(values) == 1 and not kid_remark:
         ack = "Coming with children, then." if lang == "en" else "お子さんも一緒ですね。"
     if c.effort != old.effort and c.effort.status == "confirmed" and c.effort.value == "easy":
         ack = "Easy walking, then." if lang == "en" else "ゆっくり歩ける程度ですね。"
@@ -137,7 +143,9 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
             ack = t("intake.good_choice", lang, title=data.activities[choice.target].name(lang))
         elif choice.target in data.tag_labels:
             ack = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
-    if not ack and not stay_answer and KEYS.intersection(before.asked):
+    from app.usecases.planning.origin import is_closed_origin_question, stated_origin
+    closed_origin = is_closed_origin_question(question_text)
+    if not ack and not stay_answer and not closed_origin and KEYS.intersection(before.asked):
         ack = t(f"intake.skip{index}", lang)
     # 計画61：価値の文で日付・人数などの受け止めを消さない。
     value_ack = values_ack(before, st, data, lang)
@@ -159,7 +167,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         from app.usecases.planning.edit_parse import mentioned_activities
         chosen = choice.target if choice and choice.seq > max((h.seq for h in before.history), default=0) else None
         # 出発地を言った文の地名（「にかほ市の自宅から」）は、その市の名を持つ体験の名指しではない
-        origin_set = st.origin != before.origin and st.origin is not None
+        origin_set = st.origin != before.origin and st.origin is not None or closed_origin or stated_origin(user_text, data, lang) is not None
         named_text = re.sub(r"[^、。,.!?]*?から(?:出発|行く)?|\bfrom\s+[^,.!?]+", "", user_text) if origin_set else user_text
         for aid in mentioned_activities(named_text, data):
             if aid == chosen:
@@ -174,7 +182,7 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
             (r"子ども|子供|子連れ|children|kids?", "お子さんも一緒", "coming with children"),
             (r"雨が心配|worried about rain", "雨が心配なんですね", "you're worried about rain"),
         ):
-            if re.search(pattern, user_text, re.I):
+            if re.search(pattern, user_text, re.I) and not ((kid_remark or any("お子さんも入れて" in v or "including the children" in v for v in values)) and ja == "お子さんも一緒"):
                 topic = en if lang == "en" else ja
                 if topic.casefold() not in {v.casefold() for v in values}:
                     topics.append(topic)
@@ -195,8 +203,9 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
             ack += "温泉に入る体験は候補にありません。" if lang != "en" else " There are no hot spring bathing experiences in the options."
     from app.usecases.planning.intake_read import topic
     interest = topic(user_text)
-    if interest and interest[0].casefold() not in ack.casefold():
-        ack = (interest[0] + " — got it. " if lang == "en" else interest[0] + "ですね。") + ack
+    word = {"のぼりたい": "山に登りたい", "登りたい": "山に登りたい"}.get(interest[0], interest[0]) if interest else ""
+    if interest and word.casefold() not in ack.casefold():
+        ack = (word + " — got it. " if lang == "en" else word + "ですね。") + ack
     for aid in dict.fromkeys(named):
         if aid in data.activities:
             ack += (" " if lang == "en" and ack else "") + t("intake.named_add", lang, title=data.activities[aid].name(lang))
@@ -211,6 +220,13 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     if outside:
         prefix = ("This app plans day trips in Chokai Quasi-National Park; I'll plan your day there." if lang == "en" else "このアプリは鳥海国定公園の日帰りプランです。鳥海国定公園で組みますね。")
         ack = ""
+    from app.usecases.planning.intake_read import remark_ack
+    rem_ack = remark_ack(user_text, lang).strip() if user_text and not outside else ""
+    if rem_ack:
+        # 計画71 R8：雨・子ども向け・お昼の希望は、言ったとおりに受け止める
+        if ack in {t(f"intake.skip{i}", lang) for i in range(3)}:
+            ack = ""
+        ack = ack + (" " if lang == "en" and ack else "") + rem_ack
     touch = ""
     if date_changed and weather and weather.forecast_ok:
         from app.usecases.planning.engine import _assemble

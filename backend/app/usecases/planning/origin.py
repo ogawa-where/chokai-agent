@@ -79,7 +79,30 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None):
     return Question(key='origin',text=text,options=opts)
 
 
+def winter_closed_origin(origin, ctx, data):
+    """冬期閉鎖中のブルーライン沿い（鉾立・山上の地域）にある出発地か。この日は出発地にできない（計画71 R6）。"""
+    if origin is None or origin.lat is None or origin.lon is None or ctx.day is None:
+        return False
+    from app.usecases.planning.gates import blueline_closed
+    near = [site for site in data.sites.values() if site.area == 'hokodate_blueline'
+            and abs(site.lat - origin.lat) < 0.02 and abs(site.lon - origin.lon) < 0.02]
+    return bool(near) and blueline_closed(ctx)
+
+
+def closed_origin_question(st, closed, data, lang='ja'):
+    q = origin_question(st, data, lang)
+    st.asked = [k for k in st.asked if k != 'origin']
+    q.text = (f"{closed.label} is closed for the winter, so it can't be your starting point that day. Choose another starting point or type a place name." if lang == 'en' else
+              f'{closed.label}は冬期閉鎖のため、この日は出発地にできません。ほかの出発地を選ぶか、地名を書いてください。')
+    return q
+
+
+def is_closed_origin_question(text):
+    return bool(re.search(r"冬期閉鎖のため、この日は出発地にできません|closed for the winter, so it can't be your starting point", text or ''))
+
+
 def stated_origin(text, data, lang='ja'):
+    text = re.sub(r"(?:^|(?<=[、。,\s]))(?:朝|午前|午後)?\d{1,2}時(?:半|\d{1,2}分)?(?:に|ごろ|頃)?(?=[^、。,\s]+から)", "", text)
     text = re.sub(r"(.+?)(?:ってとこ)?泊まってるからそっから", r"\1から", text)
     candidates = [(m[1].strip(), False, bool(m[2])) for m in re.finditer(r'([^、。,.!?]{1,160}?)から(出発|行く)?', text)]
     candidates += [(m[1].strip(), True, False) for m in re.finditer(r'\bstaying at\s+([^,.!?]+)', text, re.I)]
