@@ -75,5 +75,6 @@ it.each([["PC", PlanPanel], ["スマホ", PlanOverlay]] as const)("%s: お昼の
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   expect(screen.queryByRole("dialog", { name: "牧場のお昼" })).toBeNull();
   const card = screen.getByTestId("plan-slot-card");
-  expect(within(card).getByRole("button", { name: "詳しく見る" })).toHaveFocus();
+  // 閉じたあとは札の名前の釦（体験と同じ。お昼も名前を押すと地図のピンへ寄る）へ戻る
+  expect(within(card).getByRole("button", { expanded: true })).toHaveFocus();
 });
