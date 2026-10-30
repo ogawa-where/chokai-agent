@@ -111,6 +111,8 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
         ack = value_ack + (" " if lang == "en" and ack else "") + ack
     named = [h.target for h in st.history if h.kind == "named" and h.seq > max((x.seq for x in before.history), default=0)]
     named_site_ids = {sid for aid in named if aid in data.activities for sid in data.activities[aid].site_ids}
+    if choice and choice.seq > max((h.seq for h in before.history), default=0) and choice.target in data.activities:
+        named_site_ids.update(data.activities[choice.target].site_ids)
     if user_text:
         # 名指しの体験は「…も入れますね。」で正式名を返すので、その場所の名前は重ねない。
         named_sites = [site.display_name(lang) for site in data.sites.values()

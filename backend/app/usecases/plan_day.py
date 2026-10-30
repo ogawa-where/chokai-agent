@@ -3096,8 +3096,15 @@ async def answer_pending_intake(turn, settings):
         payload = await finalize_turn_question(payload, turn, settings)
         turn.payloads.append(payload)
         return payload
-    from app.usecases.pending_reply import omakase_reply, omakase_action
-    delegated = bool(shown and intake_active(shown.plan_state) and shown.status.startswith('need_') and omakase_reply(turn.user_text))
+    from app.usecases.pending_reply import omakase_reply, omakase_action, proceed_reply, DELEGATION, with_pending_card, clarification_payload
+    proceeding = bool(shown and shown.status.startswith("need_") and proceed_reply(turn.user_text))
+    if proceeding:
+        current = with_pending_card(shown)
+        if current.question and DELEGATION.get(current.question.key) == "skip":
+            payload = clarification_payload(shown, turn.user_text, turn.lang, kind="choose")
+            turn.payloads.append(payload)
+            return payload
+    delegated = bool(shown and intake_active(shown.plan_state) and shown.status.startswith('need_') and (omakase_reply(turn.user_text) or proceeding))
     action = omakase_action(shown) if delegated else pending_intake_action(turn.plan_payload,turn.user_text,turn.lang,now.date())
     if action is None:
         return None
