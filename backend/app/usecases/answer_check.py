@@ -329,11 +329,24 @@ def fact_name_groups(data) -> tuple[tuple[str, ...], ...]:
     groups = _fact_name_groups(tuple(sorted(s.name for s in data.sites.values())))
     pairs = [(s.name, s.display_name("en")) for s in data.sites.values()]
     pairs += [(a.title, a.name("en")) for a in data.activities.values()]
+    pairs += [(s.name.get("ja", ""), s.name.get("en", "")) for s in data.lunch_spots.values()]
     # 完全な名前を先に照合し、別の体験との部分一致で許可しない。
     pairs.sort(key=lambda pair: -max(map(len, pair)))
     # 照合の側（name_sources）は NFKC にそろえるので、全角の括弧を含む和名も NFKC の形を組に入れる
     return tuple(tuple(dict.fromkeys((ja, _nfkc(ja), en))) for ja, en in pairs) + tuple(
         tuple(dict.fromkeys([*g, *(en for ja, en in pairs if ja in g)])) for g in groups)
+
+
+def known_place_names(data) -> str:
+    """既知の地名・別名と体験／昼食名の部分。設備などの事実の根拠にはしない。"""
+    groups = _fact_name_groups(tuple(sorted(site.name for site in data.sites.values())))
+    geographic = re.compile(r"(?:山|岳|峠|原|森|滝|川|池|湖|沼|湿原|海岸|浜|岬|様|伏流水)$")
+    names = [name for group in groups if any(geographic.search(n) for n in group) for name in group]
+    names += [site.display_name("en") for site in data.sites.values() if geographic.search(site.name)]
+    titles = [a.title for a in data.activities.values()]
+    titles += [spot.name.get("ja", "") for spot in data.lunch_spots.values()]
+    names += [part for title in titles for part in re.split(r"[・\s]", title) if len(part) >= 3]
+    return "\n".join(names)
 
 
 def grounding_violations(text: str, *, sources: str, name_sources: str,
@@ -483,6 +496,7 @@ class TurnSources:
 
     tool_texts: list[str] = field(default_factory=list)  # このターンのツール結果（LLM に渡した文字列）
     user_text: str = ""  # 最新の発話
+    name_text: str = ""  # 名前だけの接地先（検索語など。事実の根拠にはしない）
     history_text: str = ""  # それ以前の会話（施設名だけの照合先）
     region: RegionScope | None = None  # 問いの対象の場所の県（分からなければ None）
     # 山麓のプログラムが中止になる噴火警戒レベル（gate_rules の GATE-VOL。無ければ照合しない）
@@ -579,7 +593,7 @@ def check_turn_answer(text: str, sources: TurnSources, *, name_groups) -> TurnCh
     sents = split_sentences(text)
     tools = sources.tools
     fact_src = tools + "\n" + sources.user_text
-    name_src = fact_src + "\n" + sources.history_text
+    name_src = fact_src + "\n" + sources.history_text + "\n" + sources.name_text
     oos = out_of_scope_terms(sources.user_text, sources, name_groups)
     scoped = (scoped_phones(sources.tool_texts, _other_pref(sources.region.prefecture))
               if sources.region is not None else frozenset())

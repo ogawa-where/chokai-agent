@@ -425,11 +425,16 @@ def test_b2_question_regex_excludes_ack():
 
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
-def test_b2_no_plan_single_card_direction(lang):
+@pytest.mark.parametrize("has_cards", [False, True])
+def test_b2_no_plan_single_card_direction(lang, has_cards):
     note = p.tr('note.none_in_areas', lang, names='X')
     payload = PlanPayload(status='no_plan', plan_state=PlanState(), date=DAY, notes=[note])
+    if has_cards:
+        from app.schemas.plan import Excluded, ExcludedReason, Chip
+        payload.excluded = [Excluded(activity_id='ACT-0101', title='登山', reason=ExcludedReason(rule_id='winter', level='stop', text='冬期閉鎖'))]
+        payload.chips = [Chip(id='other_area', label='ほかの地域')]
     text = p.plan_answer_text(payload, lang=lang)
-    assert text.count(p.tr('answer.empty_closing', lang)) == 1
+    assert text.count(p.tr('answer.empty_closing', lang)) == int(has_cards)
     direction = p.tr('note.none_in_areas', lang, names='').split('。' if lang == 'ja' else '. ')[-1]
     assert direction not in text
 
@@ -929,3 +934,14 @@ def test_plan62_yes_reply_is_one_sentence_without_card_heading(lang, yes):
     said = omit_repeated_pending_question(result.question.text, result, heading, lang)
     assert said == t('intake.help.omakase', lang)
     assert '2つまで' not in said and 'up to two' not in said and '下から' not in said
+
+@pytest.mark.parametrize('lang', ['ja', 'en'])
+def test_no_plan_does_not_claim_premises_were_planned(lang):
+    from app.usecases.planning.intake import first_premise
+    before = PlanState(intake=True, asked=['voi'])
+    after = before.model_copy(deep=True)
+    after.asked.append('intake_done')
+    after.asked.extend(['premise:has_car', 'premise:effort'])
+    payload = PlanPayload(status='no_plan', plan_state=after)
+    assert first_premise(payload, before, DATA, lang) == ''
+    assert 'premise_shown' not in payload.plan_state.asked

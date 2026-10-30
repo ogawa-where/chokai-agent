@@ -1484,3 +1484,22 @@ vi.mock("../src/app/lib/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/app/lib/api")>(),
   getModel: vi.fn().mockResolvedValue({ active: "detailed", switching: false, models: [] }),
 }));
+
+it.each(["ja", "en"] as const)("keeps the streamed no_plan reply instead of the first note (%s)", async lang => {
+  setCurrentLang(lang);
+  const send = deferredSend();
+  render(<ChatScreen onSend={send.onSend} />);
+  type(lang === "ja" ? "もっとがっつり歩きたい" : "I want a longer walk");
+  fireEvent.click(screen.getByTestId("chat-send"));
+  const reply = lang === "ja" ? "山上は冬期閉鎖で組めません。遊佐なら組めます。" : "The mountain area is closed for winter. Yuza is available.";
+  const plan = { ...structuredClone(okFixture), status: "no_plan", slots: [], notes: ["Winter closure note"], reply_message: reply, chips: [{ id: "other_area", label: "Try Yuza" }] } as PlanPayload;
+  await act(async () => {
+    send.handlers?.onPlan?.(plan);
+    send.handlers?.onToken?.(reply);
+    send.resolve();
+  });
+  expect(await screen.findByText(reply)).toBeInTheDocument();
+  expect(screen.getByTestId("no-plan-details")).toHaveTextContent("Winter closure note");
+  expect(screen.getByRole("button", { name: "Try Yuza" })).toBeInTheDocument();
+  setCurrentLang("ja");
+});

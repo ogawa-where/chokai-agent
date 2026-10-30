@@ -74,9 +74,18 @@ def clean_user_wording(text: str) -> str:
 
 def preserve_answer_body(original: str, cleaned: str) -> str:
     """削除で注意書きだけ・一文だけになる場合は削除前に戻す。"""
+    if not has_answer_body(cleaned) and has_answer_body(original):
+        return original
     if original == cleaned:
         return cleaned
     sentences = lambda value: [p.strip() for p in re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)', value) if p.strip()]
     remaining = sentences(cleaned)
     caution_only = remaining and all(re.search(r'ご確認ください|窓口|案内表示|please.*(?:check|confirm)|check.*(?:locally|office)', p, re.I) for p in remaining)
     return original if len(sentences(original)) > len(remaining) and (len(remaining) <= 1 or caution_only) else cleaned
+
+
+def has_answer_body(text: str) -> bool:
+    prose = re.split(r"(?im)^\s*(?:出典|sources?|references?)\s*[:：]", text, maxsplit=1)[0]
+    return any(p.strip() and not re.search(
+        r"^(?:実際の有無は、|現地の|詳しくは|詳細は|最新の|Please\b|Check\b).*?(?:ご確認ください|窓口|案内表示|check|confirm|locally|office)", p.strip(), re.I)
+        for p in re.split(r"(?<=[。！？!?])|(?<=\.)(?=\s)|\n", prose))
