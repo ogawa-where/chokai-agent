@@ -381,6 +381,9 @@ def edit_requested(turn):
     from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
     if is_plan_question(turn.user_text) or is_plan_reflection(turn.user_text):
         return False
+    # 計画62：体力の値の言い直し（「しっかりじゃなくて普通で」）は条件の変更。plan_day が読む（edit_plan の fewer にしない）
+    if plan_day_module._named_effort(turn.user_text):
+        return False
     if not turn.ask_only and any(
             o.kind in ('longer', 'earlier', 'local', 'scenic', 'short_walk', 'water_break') or o.op == 'move'
             for o in ops_from_text(turn.user_text, turn)):
