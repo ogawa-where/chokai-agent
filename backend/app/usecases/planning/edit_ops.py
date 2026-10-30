@@ -417,6 +417,9 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
             if key == 'end' and resolved_time and resolved_time[1] is None and resolved_time[0] is not None:
                 time_phrase = 'until ' + clock(resolved_time[0])
             _apply_time_texts(PlanDayArgs(**{key + '_text': time_phrase}), applied, now.date(), now.hour*60+now.minute, act, lang=lang)
+            if applied.warnings and any(x.startswith('start_time:') for x in applied.dropped):
+                failures.append({'op': op.op, 'reason': 'start_early'})
+                continue
             value = getattr(st.conditions, key + '_time').value
             if value is None or value == getattr(shown.plan_state.conditions, key + '_time').value:
                 failures.append({'op': op.op, 'reason': 'unresolved_or_unchanged_time'})
@@ -948,6 +951,10 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
         from app.schemas.plan import Notice
         from app.usecases.i18n import t
         result.day_checks.append(Notice(rule_id='PLAN-EVENING', level='check', what=t('note.evening', lang, sunset=clock(context.sun.sunset)), do=''))
+    if any(f['reason'] == 'start_early' for f in failures):
+        from app.usecases.i18n import t
+        reply = t('err.start_early', lang)
+        result.question = None
     failed = {f['op'] for f in failures}
     applied_ops = [o.op for o in valid if o.op not in failed] if changed else []
     if changed:

@@ -45,9 +45,9 @@ def test_mismatch_counts_usable_defaults_and_batch_fix():
     p = SimpleNamespace(plan_state=state)
     mismatch = si.premise_mismatch(p, person, [], si.now_for(state.conditions.visit_date.value))
     assert set(mismatch['shown']) == {'party_size', 'has_car', 'effort'}
-    assert set(mismatch['silent']) == {'has_75plus', 'wheelchair'}
-    # 08:00 truth and the default 09:00 produce the same allowed window.
-    assert 'start_time' not in mismatch['wrong']
+    assert set(mismatch['silent']) == {'has_75plus', 'wheelchair', 'start_time'}
+    # 計画62：08:00の希望と既定の09:00は別の時間窓。
+    assert 'start_time' in mismatch['wrong']
     row = si.job((person, 'C'))
     fixed_keys = {i['key'] for i in row['assumption_fix']['action']['items']}
     assert fixed_keys == set(row['premise_mismatch']['wrong'])

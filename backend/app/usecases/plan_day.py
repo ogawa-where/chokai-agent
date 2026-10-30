@@ -43,7 +43,7 @@ from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t as tr
 from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning import render
-from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START, PlanContext
+from app.usecases.planning.context import DAY_OVER_MARGIN_MIN, DAY_START, EARLIEST_START, PlanContext
 from app.usecases.planning.dates import (
     JST,
     NOW,
@@ -1421,7 +1421,10 @@ def _apply_time_texts(args: PlanDayArgs, out: Applied, today: Date, now_minutes:
     if start == NOW:
         start = now_minutes if day == today and now_minutes is not None else DAY_START
     if start is not None:
-        start = max(DAY_START, start)
+        if start < EARLIEST_START:
+            out.warnings.append(tr("err.start_early", lang))
+            out.dropped.append(f"start_time:{start}")
+            return resolved
         cap = day_end_of(day)
         if not act("start_time", start) and start > cap - DAY_OVER_MARGIN_MIN:
             # 遅すぎる出発は条件にしない（前の出発のまま）。黙って 9:00 で組まず、注記で伝える
@@ -1455,6 +1458,12 @@ def _diff_note(before: PlanPayload | None, after: PlanPayload, lang: str = "ja")
     if before is None or before.status != "ok" or after.status != "ok" or before.date != after.date:
         return ""
     from app.usecases.planning.change_notes import classified_diff
+    old_order = [s.activity_id for s in before.slots if s.activity_id]
+    new_order = [s.activity_id for s in after.slots if s.activity_id]
+    if old_order == new_order and [s.title for s in before.slots if s.activity_id] == [s.title for s in after.slots if s.activity_id]:
+        if [(s.activity_id, s.start) for s in before.slots] != [(s.activity_id, s.start) for s in after.slots]:
+            return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
+        return tr('diff.unchanged', lang)
     note = classified_diff(_slot_titles(before), _slot_titles(after), lang)
     if note == tr('diff.unchanged', lang) and [(s.activity_id, s.start) for s in before.slots] != [(s.activity_id, s.start) for s in after.slots]:
         return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
