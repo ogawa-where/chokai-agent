@@ -561,7 +561,7 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
         nonlocal remaining
         remaining = remaining[:m.start()] + "＿" * (m.end() - m.start()) + remaining[m.end():]
 
-    def minutes(m: re.Match, prefix: str = "", inherit_pm: bool = False) -> int | None:
+    def minutes(m: re.Match, prefix: str = "", inherit_pm: bool = False, is_end: bool = False) -> int | None:
         h = int(m.group(prefix + "hour"))
         minute = int(m.group(prefix + "minute") or 0)
         marker = (m.group(prefix + "marker") or "").replace(".", "")
@@ -571,7 +571,7 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
             h %= 12
         elif marker == "pm":
             h = h % 12 + 12
-        elif 1 <= h <= 6 and (marker in ("", "o'clock") or inherit_pm):
+        elif (1 <= h <= 4 or (is_end or inherit_pm) and 1 <= h <= 6) and marker in ("", "o'clock"):
             h += 12
         return h * 60 + minute
 
@@ -587,7 +587,7 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
                 or m.group("left_marker") or m.group("right_marker")):
             continue
         left = minutes(m, "left_", (m.group("right_marker") or "").replace(".", "") == "pm")
-        right = minutes(m, "right_")
+        right = minutes(m, "right_", is_end=True)
         if left is not None and right is not None:
             start = left if start is None else start
             end = right if end is None else end
@@ -599,7 +599,7 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
         if _COUNT_EN.match(remaining, m.end()):
             blank(m)
             continue
-        v = minutes(m)
+        v = minutes(m, is_end=bool(m.group("cue") and _END_CUE_EN.fullmatch(m.group("cue"))))
         if v is not None:
             if m.group("cue") and _END_CUE_EN.fullmatch(m.group("cue")):
                 end = v if end is None else end
@@ -627,8 +627,8 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
     解くもの（§5.2 の表）: 今から → NOW、朝イチ・朝一・朝から・午前中に出る → 9:00、
     お昼過ぎ・昼から・午後から・午後に → 13:00、N時（半・M分）・N:MM → その時刻（あとに「まで」
     「までに帰る・戻る」が続けば終了）、夕方まで・日没まで・暗くなる前・夜まで → 終了 日の入り。
-    「午後」「夕方」のつく時刻と 1〜6時は午後とみなす（日帰りの出発・終了に夜中は無い）。
-    9:00 より前・日の入りより後へのまるめは条件の側（preferences._set_time）でする。
+    午後・夕方の指定と、指定のない1〜4時・終了の5〜6時は午後とみなす。
+    出発の5〜6時は朝として読み、下限の判定は条件の側（preferences._set_time）でする。
     """
     if not text:
         return None
@@ -638,13 +638,14 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
     for m in _CLOCK.finditer(t):
         prefix, h = m.group(1), int(m.group(2))
         mins = 30 if m.group(3) == "半" else int(m.group(4) or m.group(5) or 0)
-        if prefix in ("午後", "昼", "夕方") and h < 12 or prefix is None and 1 <= h <= 6:
+        is_end = bool(_END_AFTER.match(t[m.end():]) or (m.start() > 0 and t[m.start() - 1] in _RANGE_DASH)
+                      or range_end and m.start() == range_end.start("end"))
+        if prefix in ("午後", "昼", "夕方") and h < 12 or prefix is None and (1 <= h <= 4 or is_end and 1 <= h <= 6):
             h += 12
         if h > 24 or mins >= 60:
             continue
         v = h * 60 + mins
-        if (_END_AFTER.match(t[m.end():]) or (m.start() > 0 and t[m.start() - 1] in _RANGE_DASH)
-                or range_end and m.start() == range_end.start("end")):
+        if is_end:
             end = v if end is None else end
         else:
             start = v if start is None else start

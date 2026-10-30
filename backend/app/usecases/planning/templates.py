@@ -36,6 +36,7 @@ T: dict[str, Rule] = {r.id: r for r in (
     # --- ⑥ 営業日・営業時間（P7） ---
     _r("PLAN-HOURS-CLOSED", 6, "stop"),
     _r("PLAN-HOURS-TIME", 6, "stop"),
+    _r("PLAN-DAYLIGHT-START", 6, "stop"),
     _r("PLAN-HOURS-UNPARSED", 6, "check"),
     # --- ⑦ 予約 ---
     _r("PLAN-BOOKING", 7, "check"),

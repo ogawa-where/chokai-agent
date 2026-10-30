@@ -381,6 +381,9 @@ def edit_requested(turn):
     from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
     if is_plan_question(turn.user_text) or is_plan_reflection(turn.user_text):
         return False
+    # 計画62：体力の値の言い直し（「しっかりじゃなくて普通で」）は条件の変更。plan_day が読む（edit_plan の fewer にしない）
+    if plan_day_module._named_effort(turn.user_text):
+        return False
     if not turn.ask_only and any(
             o.kind in ('longer', 'earlier', 'local', 'scenic', 'short_walk', 'water_break') or o.op == 'move'
             for o in ops_from_text(turn.user_text, turn)):
@@ -1475,7 +1478,10 @@ async def stream_chat_turn(
     if clarified is not None:
         turn.payloads.append(clarified)
         # 計画60のカードを維持する。説明だけでは新しいプランを発行しない。
-        yield _event('token', TokenEvent(text=clarified.question.text))
+        # 直前の返事で言った問いの文（カードの見出し）は繰り返さない（計画62：「はい」で二重に見えた）
+        from app.usecases.conversation_memory import omit_repeated_pending_question
+        said = omit_repeated_pending_question(clarified.question.text, clarified, turn.prev_assistant, turn.lang)
+        yield _event('token', TokenEvent(text=said or clarified.question.text))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     delegated = bool(shown and shown.status.startswith('need_') and omakase_reply(turn.user_text))

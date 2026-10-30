@@ -28,6 +28,7 @@ def duration_data(data: PlanningData, state: PlanState) -> PlanningData:
 SLOT_NAMES = ("morning", "lunch", "afternoon")
 SLOT_LABELS = {k: t(f"slot.{k}") for k in SLOT_NAMES}  # 日本語（英語は t(f"slot.{k}", lang)）
 DAY_START = 9 * 60
+EARLIEST_START = 6 * 60
 LUNCH_START = 12 * 60
 LUNCH_END = 13 * 60
 DAY_END_MAX = 17 * 60
@@ -120,13 +121,13 @@ class PlanContext:
 
     @staticmethod
     def earliest_for(day: Date, now: datetime) -> int | None:
-        """今日の計画なら、今の時刻を10分単位に切り上げた分。9:00 より前・今日以外は None。"""
+        """今日の計画なら、今の時刻を10分単位に切り上げた分。6:00 より前・今日以外は None。"""
         now = now.astimezone(JST)
         if day != now.date():
             return None
         m = now.hour * 60 + now.minute + (1 if now.second or now.microsecond else 0)
         m = -(-m // NOW_ROUND_MIN) * NOW_ROUND_MIN
-        return m if m > DAY_START else None
+        return m if m > EARLIEST_START else None
 
     @classmethod
     def build(cls, data: PlanningData, state: PlanState, now: datetime,
@@ -163,10 +164,10 @@ class PlanContext:
 
     @property
     def start(self) -> int:
-        """組み始める時刻＝9:00・出発時刻・今（今日の計画）の遅い方（設計書 2026-10-17 §5.2）。"""
+        """組み始める時刻＝出発時刻（未指定は9:00）・今（今日の計画）の遅い方（設計書 2026-10-17 §5.2）。"""
         start = DAY_START if self.start_time is None else self.start_time
         # Less than 30 minutes in the past is accepted as rounding; older stated times are queried by engine.
-        return max(DAY_START, start, 0 if self.earliest is None else self.earliest)
+        return max(EARLIEST_START, start, 0 if self.earliest is None else self.earliest)
 
     @property
     def base_end(self) -> int:

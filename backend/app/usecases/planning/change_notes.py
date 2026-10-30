@@ -3,6 +3,11 @@ from app.usecases.i18n import t
 from app.usecases.planning.travel import round5, travel_minutes
 
 
+def join_en(items):
+    parts = list(items)
+    return ', '.join(parts[:-1]) + ' and ' + parts[-1] if len(parts) > 1 else ''.join(parts)
+
+
 def join_notes(parts, lang='ja', separator=None):
     sep = separator or t('sep.notes', lang)
     return sep.join(p.strip().rstrip('。、. ') for p in parts if p and p.strip().rstrip('。、. '))
@@ -28,7 +33,7 @@ def outcome_notes(before, after, requests, targets, data, lang='ja', *, count_un
             adding = len(new) >= len(old)
             changed = [s for s in (new if adding else old) if s.activity_id not in {x.activity_id for x in (old if adding else new)}]
             titles = [data.activities[s.activity_id].name(lang) for s in changed]
-            title = '、'.join(f'「{x}」' for x in titles) if lang == 'ja' else ', '.join(titles)
+            title = '、'.join(f'「{x}」' for x in titles) if lang == 'ja' else join_en(titles)
             if title:
                 notes.append(t('change.day.added' if adding else 'change.day.reduced', lang, period=label if lang == 'ja' else english, titles=title))
         elif key.startswith('lunch_'):
@@ -109,19 +114,19 @@ def logistics_note(before, after, keys, data, lang='ja'):
     removed = [title(s, data, lang) for aid, s in old.items() if aid not in new]
     added = [title(s, data, lang) for aid, s in new.items() if aid not in old]
     if removed and added:
-        notes.append((', '.join(removed) + ' no longer fits the new time window, so I replaced it with ' + ', '.join(added) + '.') if en else '、'.join(removed) + 'は新しい時間に入らないので、' + '、'.join(added) + 'に替えました。')
+        notes.append((join_en(removed) + ' no longer fits the new time window, so I replaced it with ' + join_en(added) + '.') if en else '、'.join(removed) + 'は新しい時間に入らないので、' + '、'.join(added) + 'に替えました。')
     else:
         for name in removed:
             notes.append(f'{name} no longer fits the new time window, so I removed it.' if en else f'{name}は新しい時間に入らないので外しました。')
         if added:
-            notes.append('Added ' + ', '.join(added) + '.' if en else '、'.join(added) + 'を入れました。')
+            notes.append('Added ' + join_en(added) + '.' if en else '、'.join(added) + 'を入れました。')
     if list(old) != list(new) and set(old) == set(new):
         names = ' → '.join(title(s, data, lang) for s in new.values())
         notes.append(f'The stops stay the same, in this order: {names}.' if en else f'行き先は同じで、順番を{names}にしました。')
     else:
         moved = [s for aid, s in new.items() if aid in old and old[aid].start != s.start][:3]
         if moved:
-            names = (', ' if en else '、').join(f'{title(s, data, lang)} at {s.start}' if en else f'{title(s, data, lang)}が{s.start}' for s in moved)
+            names = (join_en if en else '、'.join)(f'{title(s, data, lang)} at {s.start}' if en else f'{title(s, data, lang)}が{s.start}' for s in moved)
             notes.append((f'The remaining stops are {names}.' if removed else f'The stops are {names}.' if added else f'The itinerary stays the same, with {names}.') if en else (f'残りは、{names}になります。' if removed else f'体験の時刻は、{names}になります。' if added else f'行程は同じで、{names}になります。'))
         elif not removed and not added:
             notes.append('The itinerary and times stay the same.' if en else '行程も時刻もそのままです。')
@@ -142,7 +147,7 @@ def classified_diff(before, after, lang='ja'):
     added = new - old
     if not removed and not added:
         return t('diff.unchanged', lang) if before == after else ('(Updated the order or times)' if lang == 'en' else '（順番・時刻を調整しました）')
-    quote = lambda xs: ('、' if lang == 'ja' else ', ').join(t('quote', lang, s=x) for x in xs)
+    quote = lambda xs: ('、'.join if lang == 'ja' else join_en)(t('quote', lang, s=x) for x in xs)
     parts = []
     paired = set()
     for slot, values in after.items():

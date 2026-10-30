@@ -17,7 +17,7 @@ from app.schemas.plan import Dismissed, HistoryEntry, Interest, PlanAction, Plan
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 from app.usecases.planning.assemble import LIKED_MIN
-from app.usecases.planning.context import DAY_END_MAX, DAY_OVER_MARGIN_MIN, DAY_START
+from app.usecases.planning.context import DAY_END_MAX, DAY_OVER_MARGIN_MIN, EARLIEST_START
 from app.usecases.planning.dates import ambiguous_date_choices, hm, md_label, parse_date_text, parse_hm, sun_times
 
 # E3（eval/stage2・規則の模擬利用者 18型×365日）で {1,2,4} から決めた。往復数 1 は 1.31〜1.32、2 は 1.37〜1.38、
@@ -610,7 +610,7 @@ def _parse_minutes(value, lang: str = "ja") -> int:
 
 
 def _set_time(st: PlanState, res: ActionResult, key: str, value, lang: str = "ja") -> None:
-    """出発・終了時刻（§5.2）。出発は 9:00 より前を 9:00 に、終了は 17:00 と日の入りの早い方で切る。
+    """出発・終了時刻（§5.2）。出発は 6:00 以降、終了は 17:00 と日の入りの早い方で切る。
 
     今日の計画で出発が今より前なら今から組む（PlanContext.start）。ここは今の時刻を知らないので切らない。
     """
@@ -618,7 +618,9 @@ def _set_time(st: PlanState, res: ActionResult, key: str, value, lang: str = "ja
     end_cap = day_end_of(c.visit_date.value)
     sunset_capped = end_cap < DAY_END_MAX
     if key == "start_time":
-        m = max(DAY_START, _parse_minutes(value, lang))
+        m = _parse_minutes(value, lang)
+        if m < EARLIEST_START:
+            raise ActionError(t("err.start_early", lang))
         if m > end_cap - DAY_OVER_MARGIN_MIN:
             raise ActionError(t("err.start_late", lang, t=hm(end_cap)))
         c.start_time.value, c.start_time.status = m, "confirmed"
@@ -629,8 +631,8 @@ def _set_time(st: PlanState, res: ActionResult, key: str, value, lang: str = "ja
         res.change_note = t("change.end_sunset" if sunset_capped else "change.end", lang, t=hm(end_cap))
         return
     m = _parse_minutes(value, lang)
-    if m < DAY_START:
-        raise ActionError(t("err.end_early", lang, t=hm(DAY_START)))
+    if m < EARLIEST_START:
+        raise ActionError(t("err.end_early", lang, t=hm(EARLIEST_START)))
     m = min(end_cap, m)
     c.end_time.value, c.end_time.status = m, "confirmed"
     sunset = sunset_capped and m == end_cap

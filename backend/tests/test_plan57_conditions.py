@@ -97,7 +97,7 @@ def test_rebuild(api, items, expected, lang):
         else:
             assert st['conditions'][key]['value'] == (None if value == 'sunset' else value)
     if items == [('party_size',3)]:
-        assert t('req.kept', lang) in result['reply_message']
+        assert ('定員や参加の条件' if lang == 'ja' else 'capacity and participation rules') in result['reply_message']
     if items == [('effort','hard')] and lang == 'ja':
         assert '替えました' in result['reply_message']
 

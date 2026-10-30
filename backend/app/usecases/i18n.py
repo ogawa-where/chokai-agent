@@ -47,7 +47,8 @@ _RULES: dict[str, dict[str, str]] = {
     "intake.ask.interest": {"ja": "どんなことをしてみたいですか？", "en": "What would you like to do?"},
     "intake.ask.default": {"ja": "どちらにしますか？", "en": "Which would you prefer?"},
 
-    "intake.help.choose": {"ja": "下から近いものを選んでください。", "en": "Choose the closest option below."},
+    # カードの見出し（「近いものを2つまで選んでください」）と重ならない1文（計画62）
+    "intake.help.choose": {"ja": "迷ったら、いちばん近いものだけで大丈夫です。", "en": "If you're unsure, just the closest one is fine."},
     "intake.help.omakase": {"ja": "決めにくければ「おまかせ」で進めます。", "en": "If choosing is difficult, you can leave it to me."},
     "intake.help.values": {"ja": "どんなふうに過ごしたいかで、立ち寄る場所を選びます。", "en": "This helps me choose places for the kind of day you want."},
     "intake.help.experience": {"ja": "中心にする体験を一つ選びます。", "en": "Choose one experience to build the day around."},
@@ -137,6 +138,9 @@ _RULES: dict[str, dict[str, str]] = {
             ("営業時間が、プランの時間帯（出発から終了まで）と合いません",
              "The opening hours do not fit the plan's time window (from start to end)."),
             ("時間の合う別の体験を選んでください", "Choose another experience whose hours fit.")),
+    **_rule("PLAN-DAYLIGHT-START",
+            ("屋外の体験は日の出以降に始めます", "Outdoor experiences start at sunrise or later."),
+            ("日の出まで移動と休憩に充ててください", "Allow time for travel and a break until sunrise.")),
     **_rule("PLAN-HOURS-UNPARSED",
             ("営業日・営業時間に、決まった形で読めない条件があります",
              "Some opening days or hours could not be read in a fixed form."),
@@ -659,6 +663,8 @@ T: dict[str, dict[str, str]] = {
         "err.key": ("項目が不正です: {item}", "Invalid item: {item}"),
         "err.bool": ("真偽値ではありません: {v}", "Not a yes/no value: {v}"),
         "err.time": ("時刻が不正です: {v}", "Invalid time: {v}"),
+        "err.start_early": ("出発は6時以降でお願いします。何時に出発しますか？", "Please depart at 6 am or later. What time would you like to leave?"),
+        "note.early_wait": ("最初の体験は{t}からなので、それまでは移動と休憩です。", "The first experience starts at {t}, so until then it's travel and a break."),
         "err.start_late": ("出発が遅すぎます（終了 {t} まで）", "Start is too late (the day ends at {t})"),
         "err.end_early": ("終了が早すぎます（出発は {t} から）", "End is too early (start is from {t})"),
         "err.restore": ("戻す体験が、外した体験の中にありません", "That experience is not among the removed ones"),
