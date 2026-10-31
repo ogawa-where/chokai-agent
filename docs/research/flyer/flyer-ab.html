@@ -47,6 +47,12 @@ footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 24mm; padd
 .qr-frame { width: 70mm; height: 70mm; margin: 0 auto; display: flex; align-items: center; justify-content: center; }
 .qr-frame svg { display: block; width: 100%; height: 100%; }
 .answer-url { margin: 6mm auto 0; max-width: 172mm; font-size: 13pt; line-height: 1.6; overflow-wrap: anywhere; }
+.qr-pair { display: flex; justify-content: center; gap: 12mm; margin-top: 10mm; }
+.qr-item { width: 70mm; text-align: center; }
+.qr-caption { font-size: 14pt; font-weight: 700; margin-bottom: 3mm; }
+.qr-frame-small { width: 56mm; height: 56mm; }
+.qr-frame-small svg { width: 56mm; height: 56mm; }
+.qr-item .answer-url { font-size: 10.5pt; margin-top: 3mm; }
 .device-note { margin-top: 12mm; font-size: 13pt; line-height: 2; }
 .back footer { grid-template-columns: 70mm 1fr; }
 .form-label { position: absolute; right: 16mm; bottom: 1mm; font-size: 8pt; }
@@ -99,11 +105,21 @@ footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 24mm; padd
   </section>
   <section class="page back" aria-label="アンケート フォーム A">
     <img class="back-hero" src="hero.webp" alt="鳥海山と象潟の水田の水彩画">
-    <header><h1>アンケートはこちら</h1></header>
+    <header><h1>アンケートと体験ガイドAI</h1></header>
     <div class="qr-area">
       <!-- 70mm角の枠内に、余白（クワイエットゾーン）を含むインラインSVGを差し込む -->
-      <div class="qr-frame"><svg style="width:70mm;height:70mm" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#111" d="M2 2.5h7m1 0h1m1 0h2m1 0h1m1 0h1m4 0h1m1 0h7m-29 1h1m5 0h1m1 0h1m1 0h1m1 0h2m4 0h1m3 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m4 0h1m4 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h2m1 0h2m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h2m2 0h1m2 0h2m3 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m4 0h1m1 0h1m3 0h1m1 0h2m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m2 0h2m2 0h3m1 0h1m-20 1h1m1 0h2m1 0h3m1 0h1m2 0h2m3 0h2m3 0h1m2 0h1m1 0h2m-28 1h5m1 0h1m1 0h6m2 0h4m1 0h3m3 0h1m-26 1h6m2 0h1m1 0h1m6 0h1m5 0h2m-28 1h1m6 0h2m2 0h2m3 0h1m1 0h2m1 0h1m1 0h2m3 0h1m-28 1h6m3 0h2m2 0h1m1 0h1m2 0h1m1 0h1m3 0h2m-27 1h1m1 0h1m2 0h1m2 0h2m4 0h2m1 0h2m3 0h1m3 0h3m-28 1h1m1 0h1m1 0h2m1 0h1m1 0h2m1 0h1m2 0h4m1 0h1m2 0h1m1 0h3m-29 1h4m1 0h1m1 0h2m1 0h3m1 0h1m3 0h1m1 0h3m1 0h1m2 0h1m-28 1h1m1 0h1m1 0h3m2 0h2m3 0h3m1 0h1m2 0h1m2 0h2m1 0h1m-26 1h1m4 0h1m2 0h1m3 0h1m5 0h1m2 0h1m1 0h3m-28 1h1m5 0h2m4 0h6m2 0h1m2 0h1m2 0h1m-23 1h2m1 0h4m2 0h5m1 0h1m1 0h2m1 0h1m1 0h1m-26 1h1m1 0h2m1 0h3m1 0h7m1 0h1m1 0h7m-19 1h1m7 0h3m1 0h1m3 0h5m-29 1h7m1 0h2m2 0h1m1 0h1m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1m-28 1h1m5 0h1m1 0h1m2 0h6m2 0h2m3 0h2m1 0h1m-28 1h1m1 0h3m1 0h1m4 0h2m7 0h5m1 0h2m-28 1h1m1 0h3m1 0h1m1 0h2m1 0h1m4 0h1m2 0h3m1 0h3m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m6 0h2m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m-28 1h7m1 0h2m1 0h4m3 0h3m6 0h1"/></svg></div>
-      <p class="answer-url">https://forms.gle/tHoKWrkVfHLfKoZ87</p>
+      <div class="qr-pair">
+        <div class="qr-item">
+          <p class="qr-caption">アンケート</p>
+          <div class="qr-frame qr-frame-small"><svg style="width:70mm;height:70mm" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#111" d="M2 2.5h7m1 0h1m1 0h2m1 0h1m1 0h1m4 0h1m1 0h7m-29 1h1m5 0h1m1 0h1m1 0h1m1 0h2m4 0h1m3 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m4 0h1m4 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h2m1 0h2m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h2m2 0h1m2 0h2m3 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m4 0h1m1 0h1m3 0h1m1 0h2m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m2 0h2m2 0h3m1 0h1m-20 1h1m1 0h2m1 0h3m1 0h1m2 0h2m3 0h2m3 0h1m2 0h1m1 0h2m-28 1h5m1 0h1m1 0h6m2 0h4m1 0h3m3 0h1m-26 1h6m2 0h1m1 0h1m6 0h1m5 0h2m-28 1h1m6 0h2m2 0h2m3 0h1m1 0h2m1 0h1m1 0h2m3 0h1m-28 1h6m3 0h2m2 0h1m1 0h1m2 0h1m1 0h1m3 0h2m-27 1h1m1 0h1m2 0h1m2 0h2m4 0h2m1 0h2m3 0h1m3 0h3m-28 1h1m1 0h1m1 0h2m1 0h1m1 0h2m1 0h1m2 0h4m1 0h1m2 0h1m1 0h3m-29 1h4m1 0h1m1 0h2m1 0h3m1 0h1m3 0h1m1 0h3m1 0h1m2 0h1m-28 1h1m1 0h1m1 0h3m2 0h2m3 0h3m1 0h1m2 0h1m2 0h2m1 0h1m-26 1h1m4 0h1m2 0h1m3 0h1m5 0h1m2 0h1m1 0h3m-28 1h1m5 0h2m4 0h6m2 0h1m2 0h1m2 0h1m-23 1h2m1 0h4m2 0h5m1 0h1m1 0h2m1 0h1m1 0h1m-26 1h1m1 0h2m1 0h3m1 0h7m1 0h1m1 0h7m-19 1h1m7 0h3m1 0h1m3 0h5m-29 1h7m1 0h2m2 0h1m1 0h1m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1m-28 1h1m5 0h1m1 0h1m2 0h6m2 0h2m3 0h2m1 0h1m-28 1h1m1 0h3m1 0h1m4 0h2m7 0h5m1 0h2m-28 1h1m1 0h3m1 0h1m1 0h2m1 0h1m4 0h1m2 0h3m1 0h3m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m6 0h2m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m-28 1h7m1 0h2m1 0h4m3 0h3m6 0h1"/></svg></div>
+          <p class="answer-url">https://forms.gle/tHoKWrkVfHLfKoZ87</p>
+        </div>
+        <div class="qr-item">
+          <p class="qr-caption">体験ガイドAI を開く</p>
+          <div class="qr-frame qr-frame-small"><svg style="width:70mm;height:70mm" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#111" d="M2 2.5h7m1 0h3m2 0h2m3 0h3m1 0h7m-29 1h1m5 0h1m3 0h1m1 0h1m1 0h1m2 0h1m2 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m1 0h3m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m2 0h1m1 0h3m4 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m4 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h2m1 0h3m1 0h4m1 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-19 1h4m2 0h1m-16 1h7m4 0h1m1 0h2m1 0h2m4 0h2m3 0h1m-29 1h1m1 0h1m1 0h2m1 0h2m1 0h3m2 0h1m2 0h5m1 0h1m3 0h1m-29 1h2m2 0h3m1 0h2m5 0h2m4 0h5m-26 1h1m1 0h4m1 0h1m2 0h2m7 0h4m1 0h2m1 0h1m-28 1h1m1 0h5m1 0h1m2 0h2m1 0h6m1 0h1m1 0h1m2 0h3m-28 1h5m6 0h3m2 0h6m1 0h2m1 0h2m-29 1h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h2m-24 1h2m1 0h1m3 0h1m3 0h2m5 0h1m1 0h1m3 0h2m1 0h2m-27 1h2m2 0h7m1 0h2m1 0h1m1 0h1m5 0h2m1 0h1m-29 1h1m1 0h2m3 0h1m4 0h2m1 0h1m1 0h3m2 0h3m1 0h3m-29 1h1m2 0h2m1 0h5m1 0h1m2 0h3m2 0h1m1 0h1m1 0h3m-27 1h1m3 0h2m1 0h1m5 0h2m1 0h1m1 0h1m1 0h1m1 0h4m1 0h1m-28 1h1m5 0h2m1 0h3m4 0h2m2 0h5m1 0h2m-20 1h1m2 0h1m2 0h1m1 0h3m1 0h1m3 0h2m1 0h2m-29 1h7m1 0h1m3 0h4m1 0h4m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h2m3 0h1m1 0h1m2 0h3m3 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h1m2 0h1m1 0h1m2 0h8m-28 1h1m1 0h3m1 0h1m1 0h4m7 0h3m1 0h1m2 0h3m-29 1h1m1 0h3m1 0h1m1 0h3m2 0h3m1 0h9m1 0h1m-28 1h1m5 0h1m1 0h1m1 0h1m1 0h1m2 0h1m3 0h3m2 0h2m1 0h1m-28 1h7m2 0h2m1 0h2m1 0h3m1 0h1m1 0h1m2 0h3"/></svg></div>
+          <p class="answer-url">https://mafu.cps.akita-pu.ac.jp/</p>
+        </div>
+      </div>
       <p class="device-note">実験者が端末をお渡しします。<br>QR はご自身の端末で開く場合に使ってください。</p>
     </div>
     <footer>
