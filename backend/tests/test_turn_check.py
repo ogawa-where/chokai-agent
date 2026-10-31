@@ -895,3 +895,38 @@ async def test_name_repair_restores_body_instead_of_only_citation(data, monkeypa
     result = await chat_turn._repair_turn_answer(original, TurnSources(), data=data)
     assert result is not None and result[0] == original
     assert result[1] == ['name']
+
+
+# --- 計画71 第6周: 実在の名前を「作った地名」として消さない ----------------------
+
+def _names(text, data, groups, user="おすすめのランチってどこ？"):
+    from dataclasses import replace
+    from app.usecases.answer_check import check_turn_answer, known_place_names
+    s = replace(src(user=user), name_text=known_place_names(data))
+    return [v for v in check_turn_answer(text, s, name_groups=groups).violations if v.kind == "name"]
+
+
+@pytest.mark.parametrize("text", [
+    "おすすめは、鳥海温泉 遊楽里(日帰りプラン)です。",
+    "おすすめは、鳥海温泉 遊楽里（日帰りプラン）です。",
+    "象潟・九十九島 周遊がおすすめです。",
+    "象潟・九十九島がおすすめです。",
+    "Try Chokai Onsen Yurari Day Plan.",
+])
+def test_real_names_with_parens_and_area_are_grounded(data, groups, text):
+    assert _names(text, data, groups) == []
+
+
+def test_invented_name_is_still_a_violation(data, groups):
+    assert _names("近くの大平山荘も便利です。", data, groups)
+
+
+def test_name_only_violation_keeps_head_sentence_when_next_depends_on_it(groups):
+    from app.usecases.answer_check import TurnCheck, TurnViolation, repair_deterministic
+    text = "おすすめは、作り話亭です。入浴と食事で、10:00〜15:00の案内です。"
+    check = TurnCheck(violations=[TurnViolation("name", "作り話亭", 0)])
+    out, _ = repair_deterministic(text, check, src(), name_groups=groups)
+    assert out == text
+    check = TurnCheck(violations=[TurnViolation("name", "作り話亭", 0)])
+    out, _ = repair_deterministic("作り話亭です。ほかにも、遊佐町があります。", check, src(), name_groups=groups)
+    assert out == "ほかにも、遊佐町があります。"

@@ -333,7 +333,8 @@ def fact_name_groups(data) -> tuple[tuple[str, ...], ...]:
     # 完全な名前を先に照合し、別の体験との部分一致で許可しない。
     pairs.sort(key=lambda pair: -max(map(len, pair)))
     # 照合の側（name_sources）は NFKC にそろえるので、全角の括弧を含む和名も NFKC の形を組に入れる
-    return tuple(tuple(dict.fromkeys((ja, _nfkc(ja), en))) for ja, en in pairs) + tuple(
+    return tuple(tuple(dict.fromkeys((ja, _nfkc(ja), *name_variants(ja, parts=False), en)))
+                 for ja, en in pairs) + tuple(
         tuple(dict.fromkeys([*g, *(en for ja, en in pairs if ja in g)])) for g in groups)
 
 
@@ -345,8 +346,29 @@ def known_place_names(data) -> str:
     names += [site.display_name("en") for site in data.sites.values() if geographic.search(site.name)]
     titles = [a.title for a in data.activities.values()]
     titles += [spot.name.get("ja", "") for spot in data.lunch_spots.values()]
+    titles += list(getattr(data, "areas", {}).values())
     names += [part for title in titles for part in re.split(r"[・\s]", title) if len(part) >= 3]
+    names += [v for title in titles for v in name_variants(title)]
     return "\n".join(names)
+
+
+_NAME_TAIL = re.compile(r"[\s　]*(?:周遊|散策|見学|体験|ツアー|観光|巡り|めぐり|ウォーク|ハイク|日帰りプラン)$")
+_NAME_PAREN = re.compile(r"[\s　]*[（(][^（）()]*[）)]")
+
+
+def name_variants(title: str, *, parts: bool = True) -> list[str]:
+    """名前の照合用の形。NFKC・括弧書きを外した形・周遊などの語尾を外した形、その各部分（3字以上）。"""
+    base = _nfkc(title)
+    forms = {base}
+    for f in list(forms):
+        forms.add(_NAME_PAREN.sub("", f).strip())
+    for f in list(forms):
+        forms.add(_NAME_TAIL.sub("", f).strip())
+    out = set(forms)
+    if parts:
+        for f in forms:
+            out.update(re.split(r"[・／/\s]", f))
+    return sorted((v for v in out if len(v) >= 3), key=lambda v: (-len(v), v))
 
 
 def grounding_violations(text: str, *, sources: str, name_sources: str,
@@ -967,6 +989,12 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
             continue
         prev_gone = True
         kinds = {v.kind for v in vs}
+        if kinds == {"name"} and not "".join(out).strip() and i + 1 < len(sents) and i + 1 not in by_sent \
+                and _DEPENDENT_HEAD.match(sents[i + 1]):
+            # 名前だけの違反で冒頭の文を消すと、残りが「〜で、」と前の文に依る形になる → 元の文を残す
+            out.append(s)
+            prev_gone = False
+            continue
         if kinds & {"count", "name", "period"} or ("out_of_scope" in kinds and not _OOS_DECL.search(_nfkc(s))):
             if "out_of_scope" in kinds and _POINTER.search(s):
                 lost_pointer = True
@@ -1051,6 +1079,9 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
 _CONNECTIVE = re.compile(
     r"^(\s*(?:[-・*]\s+)?)(?:そのため|このため|したがって|従って|よって|それで|つまり|ですので|なので|ただし|しかし)[、，,]\s*"
 )
+
+
+_DEPENDENT_HEAD = re.compile(r"^\s*(?:[-・*]\s+)?[^。、，,「」（()\n]{1,40}(?:で|が|は|を|に)[、，,]")
 
 
 def _strip_connective(sentence: str) -> str:
