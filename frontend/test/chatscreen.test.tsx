@@ -98,7 +98,7 @@ describe("挨拶と入力バー", () => {
     expect(screen.getByText("丸池様ってどんなところ？")).toBeInTheDocument();
     expect(screen.getByTestId("chat-input")).toHaveAttribute(
       "placeholder",
-      "鳥海国定公園について質問する",
+      "質問や、行きたい日の相談をどうぞ",
     );
     expect(screen.getByTestId("empty-ridge")).toHaveAttribute("aria-hidden", "true");
     // 送信ボタンは未入力では押せない。
@@ -1293,7 +1293,7 @@ describe("質問モード", () => {
     fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
     fireEvent.click(screen.getByTestId("sidebar-new"));
     await waitFor(() => expect(screen.queryByTestId("chat-state")).not.toBeInTheDocument());
-    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "鳥海国定公園について質問する");
+    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "質問や、行きたい日の相談をどうぞ");
   });
 
   it("ok でないプランを受け取ると質問モードを解除する", async () => {
@@ -1304,7 +1304,7 @@ describe("質問モード", () => {
     fireEvent.click(screen.getByTestId("chat-send"));
     act(() => d.handlers?.onPlan?.({ ...okFixture, status: "need_date" } as PlanPayload));
     expect(screen.queryByTestId("chat-state")).not.toBeInTheDocument();
-    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "鳥海国定公園について質問する");
+    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "質問や、行きたい日の相談をどうぞ");
     await act(async () => d.resolve());
   });
 

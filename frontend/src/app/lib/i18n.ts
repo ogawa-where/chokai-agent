@@ -281,20 +281,22 @@ const DICT = {
     ja: "行きたい場所や、やってみたいことを気軽に話しかけてください。鳥海国定公園での一日をいっしょに考えます。",
     en: "Tell me where you'd like to go or what you'd like to do. I'll help you plan a day in Chokai Quasi-National Park.",
   },
-  "chat.starter1": { ja: "丸池様ってどんなところ？", en: "What is Maruike-sama like?" },
+  // 例は「プランの相談」2つと「質問」2つ（研究者 2026-11-01：質問と計画の両方のシステムだと分かるように）。
+  // 季節で変わらない例にする（祓川ヒュッテなどは期間外になる）。
+  "chat.starter1": {
+    ja: "今度の週末、車で日帰りのプランを組んで",
+    en: "Plan a day trip by car this weekend",
+  },
   "chat.starter2": {
-    ja: "祓川ヒュッテは予約が要りますか？",
-    en: "Do I need to book Haraigawa Hut?",
+    ja: "子どもと雨でも楽しめる半日のプランを考えて",
+    en: "Plan a half day with kids that works in the rain",
   },
-  "chat.starter3": {
-    ja: "8月に子どもと歩ける湿原はありますか？",
-    en: "Is there a wetland I can walk with kids in August?",
-  },
+  "chat.starter3": { ja: "丸池様ってどんなところ？", en: "What is Maruike-sama like?" },
   "chat.starter4": {
     ja: "鳥海山の登山口はどこにありますか？",
     en: "Where are the trailheads for Mt. Chokai?",
   },
-  "chat.placeholder": { ja: "鳥海国定公園について質問する", en: "Ask about Chokai park" },
+  "chat.placeholder": { ja: "質問や、行きたい日の相談をどうぞ", en: "Ask a question or plan your day" },
   "chat.examples": { ja: "たとえば", en: "For example" },
   "model.switching": { ja: "切り替え中…", en: "Switching…" },
   "model.note": { ja: "モデルは管理者が切り替えます", en: "The administrator sets the model" },
