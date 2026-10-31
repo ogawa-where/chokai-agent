@@ -46,6 +46,8 @@ def test_forecast_merges_three_day_area_and_weekly():
     # 明日: 降水確率は6時間ごとの最大、最高気温は3日予報の9時の値（秋田）
     assert by[date(2026, 10, 12)].pop == 0
     assert by[date(2026, 10, 12)].temp_max == 24.0
+    assert by[date(2026, 10, 12)].pop_periods == {"00–06": 0, "06–12": 0, "12–18": 0, "18–24": 0}
+    assert by[date(2026, 10, 12)].temp_min is not None
     # 3日予報の3日目は降水確率が無いので週間予報で補う
     assert by[date(2026, 10, 13)].pop == 20
     # 4日目以降は週間予報（県単位）。文はコードから引く
@@ -60,7 +62,9 @@ def test_forecast_yamagata_uses_shonai_and_sakata():
     by = {d.date: d for d in days}
     assert by[date(2026, 10, 12)].source_area == "060030"
     assert by[date(2026, 10, 12)].weather_code == "101"
-    assert by[date(2026, 10, 12)].temp_max == 24.0  # 酒田
+    assert by[date(2026, 10, 12)].temp_max == 24.0
+    assert by[date(2026, 10, 12)].pop_periods == {"00–06": 0, "06–12": 0, "12–18": 0, "18–24": 0}
+    assert by[date(2026, 10, 12)].temp_min is not None  # 酒田
     assert by[date(2026, 10, 14)].source_area == "060000"
 
 

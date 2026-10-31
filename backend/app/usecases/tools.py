@@ -1090,7 +1090,15 @@ def _plain(v: Any) -> Any:
     return v
 
 
-TOOLS = [search_knowledge, grep_knowledge, scope_note, plan_day]
+@tool
+async def get_forecast(when: str, area: str | None = None) -> str:
+    """天気・降水確率・気温を気象庁で確認。when は日付の語句のまま、area は地名（省略で沿岸・庄内の両方）。結果だけで1〜3文で答え、発表時刻を添える。"""
+    from app.usecases.forecast import forecast_result
+    ctx = current_context()
+    return _encode(await forecast_result(when, area, ensure_plan_turn(ctx), ctx.settings))
+
+
+TOOLS = [search_knowledge, grep_knowledge, scope_note, plan_day, get_forecast]
 TOOLS_BY_NAME = {t.name: t for t in TOOLS}
 # 検索を伴うツール（ループ側が「まだ一度も検索していない」を判定するのに使う）
 SEARCH_TOOL_NAMES = frozenset({"search_knowledge", "grep_knowledge"})

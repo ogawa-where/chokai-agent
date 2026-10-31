@@ -483,6 +483,11 @@ def build_graph(
             # POST_PLAN_SEARCH_MAX 回まで渡す（21編 §17・§5.3。事実を次のターンに回さない）
             return post_plan if _may_search_after_plan(state, config) else llm
         turn = (config.get("configurable") or {}).get("plan_turn") if config else None
+        from app.usecases.forecast import forecast_question
+        if turn and forecast_question(turn.user_text) and 'get_forecast' in tools_by_name:
+            if not state.get('tool_call_count', 0):
+                return _bind_plan_first(llm, [tools_by_name['get_forecast']], 'get_forecast')
+            return llm
         shown = bool(turn and turn.plan_payload and turn.plan_payload.status == 'ok')
         active_tools = [*tools, edit_plan] if shown and 'edit_plan' in tools_by_name and not any(t.name == 'edit_plan' for t in tools) else tools
         from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
