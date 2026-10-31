@@ -107,6 +107,7 @@ class Settings(BaseSettings):
     context_char_budget: int | None = None
 
     # --- LLM（04編 §4。usecases 層のみが使う。crud 層は LLM を知らない） ---
+    vllm_extra_base_urls: str = ""
     vllm_base_url: str = "http://localhost:8000/v1"
     # 2026-09-23 利用者決定で Qwen3.8-27B（dense 27B・AWQ INT4・21GB）へ切替（05編 §8）。
     # 旧既定 cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit は VLLM_MODEL で戻せる。

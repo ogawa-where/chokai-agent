@@ -31,6 +31,7 @@ from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
 from app.usecases import accounts, conversations, plan_day
 from app.usecases.chat_limit import ChatBusy, ChatCapacity, get_chat_limiter
+from app.usecases.llm_pool import endpoint_turn
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.plan_day import PlanTurn
 
@@ -104,6 +105,7 @@ class _TurnRecord:
                 **({"change_note": self.payload.change_note} if self.payload and self.payload.change_note else {})}
 
 
+@endpoint_turn(stream=True, settings_arg=2)
 async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                       ask_only: bool = False, user_text: str = "") -> AsyncIterator[str]:
     started = monotonic()
