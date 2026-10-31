@@ -1,0 +1,187 @@
+import asyncio
+
+import httpx
+import pytest
+from langchain_openai import ChatOpenAI
+from openai import APIConnectionError
+
+from app.core.settings import Settings
+from app.usecases import llm_pool as m, llm_profile
+
+
+@pytest.fixture(autouse=True)
+def reset(monkeypatch):
+    monkeypatch.setattr(m, 'pool', m.EndpointPool())
+    monkeypatch.setattr(llm_profile.state, 'active', 'detailed')
+
+
+def settings(extra='http://qilin:8000/v1'):
+    return Settings(vllm_base_url='http://vllm:8000/v1', vllm_extra_base_urls=extra)
+
+
+def test_default():
+    s = settings('')
+    with m.pick_llm_endpoint(s) as turn:
+        assert turn.url == s.vllm_base_url
+    assert m.pool.running[turn.url] == 0
+
+
+def test_load_and_same_turn():
+    s = settings()
+    with m.pick_llm_endpoint(s) as first:
+        assert first.url == s.vllm_base_url
+        # 別の同時ターン（ContextVar を継承しない要求）
+        token = m.current.set(None)
+        try:
+            with m.pick_llm_endpoint(s) as second:
+                assert second.url == 'http://qilin:8000/v1'
+        finally:
+            m.current.reset(token)
+        with m.pick_llm_endpoint(s) as nested:
+            assert nested is first
+    assert all(n == 0 for n in m.pool.running.values())
+
+
+def test_unhealthy_and_fast(monkeypatch):
+    s = settings()
+    m.pool.healthy[s.vllm_base_url] = False
+    assert m.pool.pick(s) == 'http://qilin:8000/v1'
+    monkeypatch.setattr(llm_profile.state, 'active', 'fast')
+    assert m.pool.pick(s) == s.vllm_fast_base_url
+
+
+@pytest.mark.asyncio
+async def test_first_retry_and_pin(monkeypatch):
+    urls = []
+    async def generate(self, *args, **kwargs):
+        urls.append(str(self.root_async_client.base_url).rstrip('/'))
+        if len(urls) == 1:
+            raise APIConnectionError(request=httpx.Request('POST', 'http://vllm'))
+        return 'ok'
+    monkeypatch.setattr(ChatOpenAI, '_agenerate', generate)
+    model = m.PooledChatOpenAI(api_key='EMPTY', streaming=False)
+    with m.pick_llm_endpoint(settings()):
+        assert await model._agenerate([]) == 'ok'
+        assert await model._agenerate([]) == 'ok'
+    assert urls == ['http://vllm:8000/v1', 'http://qilin:8000/v1', 'http://qilin:8000/v1']
+    assert all(n == 0 for n in m.pool.running.values())
+
+
+@pytest.mark.asyncio
+async def test_second_call_never_retries(monkeypatch):
+    calls = []
+    async def generate(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) > 1:
+            raise APIConnectionError(request=httpx.Request('POST', 'http://vllm'))
+        return 'ok'
+    monkeypatch.setattr(ChatOpenAI, '_agenerate', generate)
+    model = m.PooledChatOpenAI(api_key='EMPTY', streaming=False)
+    with m.pick_llm_endpoint(settings()):
+        await model._agenerate([])
+        with pytest.raises(APIConnectionError):
+            await model._agenerate([])
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('emit', [True, False, 'empty'])
+async def test_stream_retry_only_before_output(monkeypatch, emit):
+    calls = []
+    async def stream(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            if emit:
+                yield '' if emit == 'empty' else 'token'
+            raise APIConnectionError(request=httpx.Request('POST', 'http://vllm'))
+        yield 'ok'
+    monkeypatch.setattr(ChatOpenAI, '_astream', stream)
+    model = m.PooledChatOpenAI(api_key='EMPTY', streaming=True)
+    with m.pick_llm_endpoint(settings()):
+        if emit is True:
+            with pytest.raises(APIConnectionError):
+                _ = [c async for c in model._astream([])]
+        else:
+            assert [c async for c in model._astream([])] == (['', 'ok'] if emit == 'empty' else ['ok'])
+    assert len(calls) == (1 if emit is True else 2)
+
+
+@pytest.mark.asyncio
+async def test_probe(monkeypatch):
+    class Client:
+        def __init__(self, **kwargs):
+            assert kwargs['timeout'] == 3
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            pass
+        async def get(self, url, **kwargs):
+            return httpx.Response(503 if 'qilin' in url else 200, request=httpx.Request('GET', url))
+    monkeypatch.setattr(m.httpx, 'AsyncClient', Client)
+    await m.pool.probe(settings())
+    assert m.pool.healthy['http://qilin:8000/v1'] is False
+    assert m.pool.healthy['http://vllm:8000/v1'] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('status', [500, 503, 400, 401, 429])
+async def test_http_failure_policy(monkeypatch, status):
+    from openai import APIStatusError
+    calls = []
+    async def generate(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            response = httpx.Response(status, request=httpx.Request('POST', 'http://vllm'))
+            raise APIStatusError('failure', response=response, body=None)
+        return 'ok'
+    monkeypatch.setattr(ChatOpenAI, '_agenerate', generate)
+    model = m.PooledChatOpenAI(api_key='EMPTY')
+    with m.pick_llm_endpoint(settings()):
+        if status >= 500:
+            assert await model._agenerate([]) == 'ok'
+        else:
+            with pytest.raises(APIStatusError):
+                await model._agenerate([])
+    assert len(calls) == (2 if status >= 500 else 1)
+
+
+@pytest.mark.asyncio
+async def test_cancel_releases_turn():
+    entered = asyncio.Event()
+    @m.endpoint_turn()
+    async def run(*, settings):
+        entered.set()
+        await asyncio.Future()
+    task = asyncio.create_task(run(settings=settings()))
+    await entered.wait()
+    assert sum(m.pool.running.values()) == 1
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert sum(m.pool.running.values()) == 0
+
+
+@pytest.mark.asyncio
+async def test_langchain_bound_model_uses_selected_client(monkeypatch):
+    from openai import AsyncOpenAI
+    from app.usecases.chat_turn import build_llm, build_writer_llm
+    hosts = []
+    def respond(request):
+        hosts.append(request.url.host)
+        if len(hosts) == 1:
+            return httpx.Response(503, json={'error': {'message': 'unavailable'}})
+        return httpx.Response(200, json={
+            'id': 'test', 'object': 'chat.completion', 'created': 1, 'model': 'test',
+            'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': 'ok'},
+                         'finish_reason': 'stop'}],
+        })
+    def client(**kwargs):
+        return AsyncOpenAI(**kwargs, http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond)))
+    monkeypatch.setattr(m, 'AsyncOpenAI', client)
+    s = settings()
+    with m.pick_llm_endpoint(s):
+        model = build_llm(s).model_copy(update={'streaming': False})
+        bound = model.bind_tools([{'type': 'function', 'function': {'name': 'search', 'parameters': {'type': 'object', 'properties': {}}}}])
+        assert (await bound.ainvoke('hello')).content == 'ok'
+        assert (await build_writer_llm(s).ainvoke('hello')).content == 'ok'
+    assert hosts == ['vllm', 'qilin', 'qilin']

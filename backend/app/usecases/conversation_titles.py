@@ -3,6 +3,8 @@ import json
 import logging
 import re
 
+from app.usecases.llm_pool import endpoint_turn
+
 from app.crud.activity_store import get_planning_data
 from app.usecases.i18n import T, t
 
@@ -99,6 +101,7 @@ def fallback_title(first: str, payload: dict | None, lang: str) -> str:
     return clean_title(text, lang) or t('conv.new_title', lang)
 
 
+@endpoint_turn(settings_arg=3, conversation_arg=2)
 async def retitle(repos, user, conversation_id: int, settings, *, force=False, dry_run=False):
     try:
         conv = await repos.get_conversation(conversation_id)
@@ -141,10 +144,10 @@ async def retitle(repos, user, conversation_id: int, settings, *, force=False, d
 
 
 def build_title_llm(settings):
-    from langchain_openai import ChatOpenAI
-    from app.usecases.llm_profile import active_profile
+    from app.usecases.llm_pool import build_chat_model
+    from app.usecases.llm_pool import endpoint_profile as active_profile
 
-    return ChatOpenAI(
+    return build_chat_model(settings,
         base_url=active_profile(settings)[1], api_key=settings.vllm_api_key,
         model=active_profile(settings)[2], temperature=0.1, max_tokens=80,
         timeout=20.0, max_retries=0, streaming=False,
