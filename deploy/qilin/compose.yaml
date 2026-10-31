@@ -22,6 +22,9 @@ services:
       - --max-num-seqs
       - "4"
       - --language-model-only
+      # 同じターンの2回目以降の呼び出しで、共通の前置き（ツール・指示文・履歴）を読み直さない（2026-11-01、6人同時で
+      # 質問の返事が 48〜72 秒かかったため）。v0.26 はこのモデルの種類で既定が無効なので明示する
+      - --enable-prefix-caching
       - --reasoning-parser
       - qwen3
       - --enable-auto-tool-choice
