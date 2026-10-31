@@ -264,7 +264,7 @@ export function PlanItinerary({
                             ) : (
                               <div className="slot-layout">
                                 <div className="slot-content">
-                                  {image && <img src={image.url} alt={image.alt} width={64} height={48} loading="lazy" className="float-right ml-2 rounded-[12px] object-cover" />}
+                                  {image && s.kind !== "lunch" && <img src={image.url} alt={image.alt} width={64} height={48} loading="lazy" className="float-right ml-2 rounded-[12px] object-cover" />}
                                   {s.kind === "lunch" ? (
                                     // お昼の札の名前を押しても、体験と同じく地図のピンへ寄る（研究者 2026-10-31：まとまったピンの2番目）
                                     <button
@@ -278,6 +278,7 @@ export function PlanItinerary({
                                         logEvent(conversationId, { kind: "activity", no: s.no });
                                       }}
                                     >
+                                      {image && <img src={image.url} alt={image.alt} width={64} height={48} loading="lazy" className="float-right ml-2 rounded-[12px] object-cover" />}
                                       <span className="slot-title block">{s.title}</span>
                                       <span className="block text-sm text-muted-foreground">{t("plan.lunch_tag")}</span>
                                       {s.lunch && !s.lunch.packed && (

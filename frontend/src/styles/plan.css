@@ -802,6 +802,9 @@ body { font-variant-numeric: tabular-nums; }
 
 /* 条件は値ごとに折り返し、長い値も画面内に収める。 */
 .conditions-heading { font-size: 14px; font-weight: 700; color: var(--muted-foreground); margin-bottom: 8px; }
+.conditions-heading-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-bottom: 0; background: none; border: 0; padding: 0; cursor: pointer; }
+.conditions-heading-toggle:disabled { cursor: default; }
+.conditions-heading-icon { flex: none; }
 .condition-pills, .plan-correction-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .condition-pill {
   display: inline-flex;

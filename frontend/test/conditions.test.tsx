@@ -653,3 +653,14 @@ it.each(["ja", "en"] as const)("%s: 畳んだ条件は要約から開閉でき�
   expect(summary).toHaveTextContent(lang === "ja" ? "車なし" : "no car");
   expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
 });
+
+it("このプランの条件：最初のプランで見出しを押すと畳まれ、要約の1行から開き直せる（研究者 2026-11-01）", () => {
+    setup();
+    const heading = screen.getByRole("button", { name: /このプランの条件/ });
+    expect(heading).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(heading);
+    expect(screen.queryByRole("button", { name: /このプランの条件/ })).toBeNull();
+    const summary = screen.getByRole("button", { expanded: false });
+    fireEvent.click(summary);
+    expect(screen.getByRole("button", { name: /このプランの条件/ })).toBeInTheDocument();
+});

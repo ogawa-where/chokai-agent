@@ -1,3 +1,4 @@
+import { ChevronUp } from "lucide-react";
 import { getOrigins } from "../lib/route";
 // 条件は項目名と値の丸いチップで示す。
 import { useCallback, useEffect, useState } from "react";
@@ -133,17 +134,25 @@ export function ConditionChips({
       );
     return { pending, value };
   };
-  const isExpanded = !collapsed || expanded || draft.length > 0;
+  // 最初のプランでも「このプランの条件」を押すと畳める（研究者 2026-11-01）。畳んだあとは要約の1行から開き直す
+  const [folded, setFolded] = useState(false);
+  const isCollapsible = collapsed || folded;
+  const isExpanded = !isCollapsible || expanded || draft.length > 0;
   const summary = [
     ...["date", "time", "party"].map(kind => groupValue(groups.find(g => g.kind === kind)!).value.replace(/ – /g, "–")),
     t((draft.find(i => i.key === "has_car")?.value ?? plan.plan_state.conditions.has_car.value) ? "conditions.summary_car" : "conditions.summary_no_car"),
   ].filter(Boolean).join(lang === "en" ? " · " : "・");
   return (
     <div data-testid="condition-chips">
-      {collapsed && <button type="button" className="condition-summary" aria-expanded={isExpanded}
+      {isCollapsible && <button type="button" className="condition-summary" aria-expanded={isExpanded}
         disabled={disabled} onClick={() => setExpanded(!isExpanded)}>{t("conditions.summary", { v: summary })}</button>}
       {isExpanded && <>
-      <p className="conditions-heading">{t("conditions.heading")}</p>
+      <button type="button" className="conditions-heading conditions-heading-toggle" aria-expanded={true}
+        disabled={draft.length > 0}
+        onClick={() => { setFolded(true); setExpanded(false); }}>
+        {t("conditions.heading")}
+        <ChevronUp aria-hidden="true" size={16} className="conditions-heading-icon" />
+      </button>
       <div role="group" aria-label={t("conditions.title")} className="condition-pills">
         {groups.map((group) => {
           if (group.kind === "origin" && !plan.plan_state.origin && !draft.some(i => i.key === "origin")) return null;
