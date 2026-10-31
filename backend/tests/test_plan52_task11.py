@@ -46,7 +46,11 @@ async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_
                            settings=Settings(answer_check_enabled=False),
                            plan_state=st, plan_payload=shown, plan_turn=t)
     choice = llm.seen_tool_choice[0]
-    assert not isinstance(choice, dict), choice
+    from app.usecases.forecast import forecast_question
+    if forecast_question(text):
+        assert choice == {'type': 'function', 'function': {'name': 'get_forecast'}}
+    else:
+        assert not isinstance(choice, dict), choice
     assert not only(events, 'plan')
     assert shown.model_dump() == original
     assert not t.payloads

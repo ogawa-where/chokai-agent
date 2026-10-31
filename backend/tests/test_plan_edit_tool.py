@@ -51,7 +51,8 @@ async def test_tools_per_turn(status):
     assert ('edit_plan' in names) is (status == 'ok')
     # 計画54：プランが無いとき・質問待ちのときのあいさつには plan_day を渡さない（相談の語も答えも無い）
     assert ('plan_day' in names) is (status in ('ok', 'no_plan'))
-    assert len(names) == (5 if status == 'ok' else 4 if status == 'no_plan' else 3)
+    assert 'get_forecast' in names
+    assert len(names) == (6 if status == 'ok' else 5 if status == 'no_plan' else 4)
 
 
 @pytest.mark.asyncio

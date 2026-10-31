@@ -154,12 +154,14 @@ def parse_forecast(data: list, pref_code: str) -> list[DayForecast]:
                 continue
             d = days.setdefault(_parse_dt(t).date(), {})
             d["pop"] = max(d.get("pop", v), v)
+            hour = _parse_dt(t).hour
+            d.setdefault("periods", {})[f"{hour:02d}–{hour + 6:02d}"] = v
     if len(sts) >= 3 and (a := _area(sts[2], name=station)):
         for t, v in zip(sts[2]["timeDefines"], a.get("temps", [])):
             dt = _parse_dt(t)
             # 9時の値が日中の最高気温（0時は最低気温）
-            if dt.hour == 9 and (tv := _float_or_none(v)) is not None:
-                days.setdefault(dt.date(), {})["temp"] = tv
+            if (tv := _float_or_none(v)) is not None and dt.hour in (0, 9):
+                days.setdefault(dt.date(), {})["temp" if dt.hour == 9 else "min"] = tv
 
     weekly = data[1] if len(data) > 1 else {}
     wts = weekly.get("timeSeries") or []
@@ -177,10 +179,16 @@ def parse_forecast(data: list, pref_code: str) -> list[DayForecast]:
             if "temp" not in d and (tv := _float_or_none(v)) is not None:
                 d["temp"] = tv
 
+    if len(wts) >= 2 and (a := _area(wts[1])):
+        for t, v in zip(wts[1]["timeDefines"], a.get("tempsMin", [])):
+            if (tv := _float_or_none(v)) is not None:
+                days.setdefault(_parse_dt(t).date(), {}).setdefault("min", tv)
+
     return [
         DayForecast(
             date=day, weather_code=d["code"], weather_text=d["text"], pop=d.get("pop"),
-            temp_max=d.get("temp"), source_area=d["area"],
+            temp_max=d.get("temp"), temp_min=d.get("min"),
+            pop_periods=d.get("periods", {}), source_area=d["area"],
         )
         for day, d in sorted(days.items())
         if "code" in d  # 天気の無い日（夜間の降水確率だけ等）は予報として扱わない

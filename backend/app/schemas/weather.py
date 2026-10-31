@@ -20,6 +20,8 @@ class DayForecast(BaseModel):
     weather_code: str = Field(description="気象庁の天気コード（例: 100 晴れ、203 くもり時々雨）")
     weather_text: str
     pop: int | None = Field(default=None, description="降水確率%（3日予報の日は6時間ごとの最大）")
+    pop_periods: dict[str, int] = Field(default_factory=dict, description="JSTの6時間帯 → 降水確率%")
+    temp_min: float | None = None
     temp_max: float | None = None
     source_area: str = Field(description="値の出どころの区域コード（050010 など）か県コード（050000）")
 
