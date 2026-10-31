@@ -129,7 +129,7 @@ def test_phone_digits_canonical_and_ids_ignored():
 @pytest.mark.asyncio
 async def test_limiter_rejects_and_releases_on_cancel():
     from app.usecases.chat_limit import ChatLimiter, ChatBusy, ChatCapacity
-    limiter = ChatLimiter(1)
+    limiter = ChatLimiter(1, timeout=0.01)
     lease = await limiter.acquire(1)
     with pytest.raises(ChatBusy):
         await limiter.acquire(1)
@@ -245,7 +245,7 @@ async def test_chat_router_admission_before_saving_and_release(monkeypatch):
     from fastapi import HTTPException
     repos = MemoryRepos()
     user = await repos.create_user('ABCDEFGH', '花子', 'ja')
-    limiter = ChatLimiter(1)
+    limiter = ChatLimiter(1, timeout=0.01)
     monkeypatch.setattr(router, 'get_chat_limiter', lambda _: limiter)
     monkeypatch.setattr(router, 'get_repos', lambda: repos)
     monkeypatch.setattr(router, 'get_settings', lambda: Settings(chat_max_concurrent=1))
@@ -256,9 +256,10 @@ async def test_chat_router_admission_before_saving_and_release(monkeypatch):
     assert not await repos.list_conversations(user.id)
     lease.release()
     lease = await limiter.acquire(user.id+1)
-    with pytest.raises(HTTPException) as error:
-        await router.chat(ChatRequest(message='予定'), user)
-    assert (error.value.status_code, error.value.headers['X-Error-Code']) == (503,'chat_capacity')
+    response = await router.chat(ChatRequest(message='予定'), user)
+    events = [event async for event in response.body_iterator]
+    assert 'event: queue' in events[0]
+    assert 'chat_capacity' in events[-1]
     lease.release()
     with pytest.raises(HTTPException) as error:
         await router.chat(ChatRequest(message='予定', conversation_id=100), user)
@@ -271,7 +272,7 @@ async def test_chat_router_admission_before_saving_and_release(monkeypatch):
 async def test_chat_response_releases_even_before_stream_starts(fail):
     from app.routers.chat import _ChatResponse
     from app.usecases.chat_limit import ChatLimiter
-    limiter = ChatLimiter(1)
+    limiter = ChatLimiter(1, timeout=0.01)
     lease = await limiter.acquire(1)
     closed = []
     async def stream():
@@ -317,7 +318,7 @@ def test_chat_capacity_setting_from_environment(monkeypatch):
 @pytest.mark.asyncio
 async def test_capacity_allows_exactly_configured_users():
     from app.usecases.chat_limit import ChatLimiter, ChatBusy, ChatCapacity
-    limiter = ChatLimiter(2)
+    limiter = ChatLimiter(2, timeout=0.01)
     first, second = await asyncio.gather(limiter.acquire(1), limiter.acquire(2))
     with pytest.raises(ChatBusy):
         await limiter.acquire(1)

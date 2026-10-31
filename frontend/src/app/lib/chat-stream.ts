@@ -143,6 +143,7 @@ export interface ChatStreamHandlers {
   clientTurnId?: string;
   /** 今回の発話はプランを変更せず、質問への回答だけを求める。 */
   askOnly?: boolean;
+  onQueue?: (position: number | null) => void;
   onTurn?: (payload: TurnPayload) => void;
   /** Server persistence is complete, independently of typewriter animation. */
   onDone?: (payload: DonePayload) => void;
@@ -254,7 +255,8 @@ export async function sendChatStream(
     const payload = JSON.parse(data) as Record<string, unknown>;
     // event: 行があればそれが正。無ければ data 側の type を見る（06編 §3.2 互換）。
     const type = name || (typeof payload.type === "string" ? payload.type : "");
-    if (type === "turn") handlers.onTurn?.(payload as unknown as TurnPayload);
+    if (type === "queue") handlers.onQueue?.(typeof payload.position === "number" ? payload.position : null);
+    else if (type === "turn") handlers.onTurn?.(payload as unknown as TurnPayload);
     else if (type === "token") handlers.onToken?.(String(payload.text ?? ""));
     else if (type === "tool_start")
       handlers.onToolStart?.(payload as unknown as ToolStartPayload);

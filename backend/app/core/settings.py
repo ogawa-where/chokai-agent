@@ -169,7 +169,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
 
     # --- API（04編 §1・06編） ---
-    chat_max_concurrent: int = Field(default=4, ge=1)
+    chat_max_concurrent: int | None = Field(default=None, ge=1)
     max_request_chars: int = 2000
     cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
 

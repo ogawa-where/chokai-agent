@@ -139,7 +139,8 @@ docker compose ps                                                           # �
 | 症状 | 見るところ |
 |---|---|
 | 504 Gateway Time-out（入口から） | このサーバの nginx に届いていない：`sudo iptables -S INPUT \| grep 80`、`systemctl status nginx`、`sudo tail /var/log/nginx/access.log` に 172.28.208.100 の行があるか |
+| 「混み合っています」が出る | 順番待ちは最長180秒。qilin が止まっていないか、backend の死活確認と `VLLM_EXTRA_BASE_URLS` を確認。枠は健全なサーバ数 × 4（詳細2台=8、はやいモデル=4）。`CHAT_MAX_CONCURRENT` を明示しているとその値が優先されるので、古い4固定が残っていないか確認 |
 | 画面は出るが相談で止まる | `docker compose ps`（backend・vllm が healthy か）、`docker compose logs --tail 100 backend` |
 | ログインが保てない | compose を公開用にしたか（COOKIE_SECURE）。HTTP で開いていないか |
-| 返事が途中で切れる／まとめて届く | nginx の `/chat` の `proxy_buffering off` と `proxy_read_timeout 600s` が残っているか（`sudo nginx -T \| grep -A12 "location = /chat"`） |
+| 返事が途中で切れる／まとめて届く | nginx の `/chat`・`/plan` の `proxy_buffering off` と `proxy_read_timeout 600s` が残っているか（`sudo nginx -T \| grep -A12 "location = /chat"`） |
 | nginx の設定を変えたのに効かない | `sudo nginx -t` → `sudo systemctl reload nginx`。`sudo nginx -T` で実際に読まれている設定を見る |
