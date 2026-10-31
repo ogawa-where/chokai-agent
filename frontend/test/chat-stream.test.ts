@@ -241,3 +241,14 @@ describe("sendChatStream", () => {
     expect(onToken).toHaveBeenCalledWith("互換");
   });
 });
+
+it("queue の人数更新と待機終了を通知する", async () => {
+  const onQueue = vi.fn();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(eventStream([
+    'event: queue\ndata: {"position":2}\n\n',
+    'event: queue\ndata: {"position":1}\n\n',
+    'event: queue\ndata: {"position":null}\n\n', DONE_FRAME,
+  ])));
+  await sendChatStream(USER, 1, { onQueue });
+  expect(onQueue.mock.calls).toEqual([[2], [1], [null]]);
+});

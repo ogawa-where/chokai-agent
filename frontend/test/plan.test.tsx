@@ -884,3 +884,27 @@ it.each([0, 1])("直しの案のボタン%dは /plan に action と answer を�
   expect(onSend).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(screen.queryByTestId("chat-question")).toBeNull());
 });
+
+it("/plan の SSE は分割された待機通知と結果を読み取る", async () => {
+  const onQueue = vi.fn();
+  const encoder = new TextEncoder();
+  const wire = 'event: queue\ndata: {"position":2}\n\nevent: queue\ndata: {"position":null}\n\nevent: result\ndata: ' + JSON.stringify({ plan: okFixture }) + '\n\n';
+  const fetchMock = vi.fn().mockResolvedValue(new Response(new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < wire.length; i += 7) controller.enqueue(encoder.encode(wire.slice(i, i + 7)));
+      controller.close();
+    },
+  }), { headers: { "content-type": "text/event-stream" } }));
+  vi.stubGlobal("fetch", fetchMock);
+  const got = await postPlan(1, { kind: "recompute" }, undefined, undefined, onQueue);
+  expect(got.status).toBe(okFixture.status);
+  expect(onQueue.mock.calls).toEqual([[2], [null]]);
+  expect(fetchMock.mock.calls[0][1].headers.accept).toBe("text/event-stream");
+});
+
+it("/plan の待機期限超過は chat_capacity の文を出す", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('event: error\ndata: {"code":"chat_capacity","message":"chat_capacity"}\n\n', {
+    headers: { "content-type": "text/event-stream" },
+  })));
+  await expect(postPlan(1, { kind: "recompute" }, undefined, undefined, vi.fn())).rejects.toThrow("混み合っています");
+});
