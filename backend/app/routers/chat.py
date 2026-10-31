@@ -30,7 +30,7 @@ from app.routers._deps import current_user, db_unavailable, utcnow
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
 from app.usecases import accounts, conversations, plan_day
-from app.usecases.chat_limit import ChatBusy, ChatCapacity, get_chat_limiter
+from app.usecases.chat_limit import ChatBusy, ChatCapacity, get_chat_limiter, chat_capacity
 from app.usecases.llm_pool import endpoint_turn
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.plan_day import PlanTurn
@@ -177,6 +177,30 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
         raise
 
 
+async def _queued_stream(lease, repos, prep, settings, payload):
+    queued = not lease.active
+    try:
+        while not lease.active:
+            lease.changed.clear()
+            position = lease.position
+            yield format_sse({"event": "queue", "data": {"position": position}})
+            if lease.active:
+                break
+            try:
+                await asyncio.wait_for(lease.changed.wait(), max(0, lease.deadline - monotonic()))
+            except TimeoutError:
+                raise ChatCapacity() from None
+        if queued:
+            yield format_sse({"event": "queue", "data": {"position": None}})
+        async with aclosing(_sse_stream(repos, prep, settings, ask_only=payload.ask_only, user_text=payload.message)) as stream:
+            async for event in stream:
+                yield event
+    except ChatCapacity:
+        yield format_sse({"event": "error", "data": {"code": "chat_capacity", "message": "chat_capacity", "recoverable": True}})
+    finally:
+        lease.release()
+
+
 class _ChatResponse(StreamingResponse):
     """送信処理全体を囲み、ストリーム開始前の切断でも枠を返す。"""
 
@@ -205,7 +229,9 @@ async def chat(payload: ChatRequest,
         raise HTTPException(status_code=503, detail=t("model.switching", user.lang))
     validate_request(payload, settings)
     try:
-        lease = await get_chat_limiter(settings.chat_max_concurrent).acquire(user.id)
+        limiter = get_chat_limiter(0)
+        limiter.capacity = chat_capacity(settings)
+        lease = limiter.reserve(user.id)
     except ChatBusy as e:
         raise HTTPException(status_code=409, detail="chat_busy",
                             headers={ERROR_CODE_HEADER: "chat_busy"}) from e
@@ -218,7 +244,7 @@ async def chat(payload: ChatRequest,
         prep = await conversations.prepare_turn(repos, user, payload.conversation_id, payload.message, utcnow(),
                                                 client_turn_id=payload.client_turn_id, here=payload.here)
         response = _ChatResponse(
-            _sse_stream(repos, prep, settings, ask_only=payload.ask_only, user_text=payload.message), lease=lease,
+            _queued_stream(lease, repos, prep, settings, payload), lease=lease,
             media_type="text/event-stream",
             background=BackgroundTask(retitle, repos, user, prep.conversation.id, settings),
             headers={**SSE_HEADERS, CONVERSATION_HEADER: str(prep.conversation.id)},

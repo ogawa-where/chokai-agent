@@ -16,6 +16,7 @@ export interface ToolTraceEntry extends ToolStartPayload {
 }
 
 interface ToolTraceProps {
+  queuePosition?: number | null;
   status?: BeechStatus;
   thought?: string | null;
   elapsed_ms?: number | null;
@@ -170,11 +171,12 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
     settledElapsed.current = props.elapsed_ms ?? Date.now() - started.current;
   if (finished || historical.current) return <ThoughtSummary {...props} elapsed_ms={settledElapsed.current ?? props.elapsed_ms} />;
   const shown = summaryCount >= 3 ? [] : entries.slice(0, visible).slice(-(3 - summaryCount));
-  if (!shown.length && !lines.length) return null;
+  if (!shown.length && !lines.length && props.queuePosition == null) return null;
   return <div className="chat-thinking" data-testid="chat-thinking">
     <BeechThinking size="xs" status={props.status ?? statusFromTool(shown.at(-1)?.tool ?? "_read")} />
     <div role="status" aria-live="polite" className="chat-thinking-status">
-      {shown.map((entry, i) => <span key={entry.id} className="chat-thinking-text" style={{ opacity: i === shown.length - 1 ? 1 : 0.55 }} data-testid="chat-thinking-line">{describeEntry({ ...entry, status: "running" }, isPlanOnly(props.entries), isResearched(props.entries))}</span>)}
+      {props.queuePosition != null && <span className="chat-thinking-text" data-testid="chat-queue">{t("trace.queue", { n: props.queuePosition })}</span>}
+      {props.queuePosition == null && shown.map((entry, i) => <span key={entry.id} className="chat-thinking-text" style={{ opacity: i === shown.length - 1 ? 1 : 0.55 }} data-testid="chat-thinking-line">{describeEntry({ ...entry, status: "running" }, isPlanOnly(props.entries), isResearched(props.entries))}</span>)}
       {lines.slice(0, summaryCount).map((line, i) => <span className="chat-thinking-text chat-thinking-summary" key={`thought-${i}`}>{line}</span>)}
     </div>
   </div>;

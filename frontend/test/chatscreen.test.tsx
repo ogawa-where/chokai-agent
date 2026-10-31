@@ -907,7 +907,7 @@ describe("invisible plan updates", () => {
 });
 
 describe("chat and plan serialization", () => {
-  it("disables send and ignores Enter while a plan action is pending", async () => {
+  it("offers stop and ignores Enter while a plan action is pending", async () => {
     let resolvePlan!: (plan: PlanPayload) => void;
     const postPlan = vi.fn(() => new Promise<PlanPayload>((resolve) => { resolvePlan = resolve; }));
     const onSend = vi.fn();
@@ -919,8 +919,7 @@ describe("chat and plan serialization", () => {
     expect(screen.getByTestId("chat-send")).toBeEnabled();
     rebuildTomorrow();
     expect(postPlan).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("chat-send")).toBeDisabled();
-    fireEvent.click(screen.getByTestId("chat-send"));
+    expect(screen.getByTestId("chat-stop")).toBeEnabled();
     fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter" });
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
@@ -1557,4 +1556,19 @@ it("計画72: /planの返事とプランの札を畳み終わるまで保留す�
   expect(screen.getByText("組み直した返事。")).toBeInTheDocument();
   expect(screen.getByTestId("plan-summary")).toBeInTheDocument();
   vi.useRealTimers();
+});
+
+it("queue イベントで待機人数を更新し、停止で AbortSignal を中断する", async () => {
+  const d = deferredSend();
+  render(<ChatScreen onSend={d.onSend} />);
+  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "丸池様について" } });
+  fireEvent.click(screen.getByTestId("chat-send"));
+  await waitFor(() => expect(d.handlers).toBeDefined());
+  act(() => d.handlers!.onQueue?.(2));
+  expect(screen.getByTestId("chat-queue")).toHaveTextContent("前に2人");
+  act(() => d.handlers!.onQueue?.(1));
+  expect(screen.getByTestId("chat-queue")).toHaveTextContent("前に1人");
+  fireEvent.click(screen.getByTestId("chat-stop"));
+  expect(d.handlers!.signal!.aborted).toBe(true);
+  await act(async () => d.reject(new DOMException("Aborted", "AbortError")));
 });

@@ -1,4 +1,4 @@
-import type { Highlight } from "./chat-stream";
+import { chatErrorText, type Highlight } from "./chat-stream";
 import { deviceHere } from "./geo";
 export interface PlanTraceRow { key: string }
 
@@ -397,12 +397,13 @@ export async function postPlan(
   action: PlanAction | null,
   signal?: AbortSignal,
   answer?: string,
+  onQueue?: (position: number | null) => void,
 ): Promise<PlanPayload> {
   let resp: Response;
   try {
     resp = await fetch(`${API_BASE}/plan`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(onQueue ? { accept: "text/event-stream" } : {}) },
       credentials: "include",
       body: JSON.stringify({ ...await deviceHere(), conversation_id: conversationId, action, ...(answer !== undefined ? { answer } : {}) }),
       signal,
@@ -417,8 +418,36 @@ export async function postPlan(
   }
   // 401（セッション切れ）は AuthError。usePlan はこれを投げ直し、画面がログインへ戻す。
   if (resp.status === 401) throw new AuthError();
-  const text = await resp.text();
-  const payload: unknown = text ? safeJson(text) : undefined;
+  let payload: unknown;
+  if (resp.ok && resp.headers.get("content-type")?.includes("text/event-stream") && resp.body) {
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const consume = (frame: string) => {
+      const name = frame.split(/\r?\n/).find(line => line.startsWith("event:"))?.slice(6).trim();
+      const data = frame.split(/\r?\n/).find(line => line.startsWith("data:"))?.slice(5);
+      if (!data) return;
+      const value = JSON.parse(data);
+      if (name === "queue") onQueue?.(typeof value.position === "number" ? value.position : null);
+      if (name === "result") payload = value;
+      if (name === "error") throw new Error(chatErrorText(value.code, value.message));
+    };
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? "";
+        frames.forEach(consume);
+        if (done) break;
+      }
+      if (buffer.trim()) consume(buffer);
+      if (!payload) throw new Error(t("err.stream_cut"));
+    } finally { reader.releaseLock(); }
+  } else {
+    const text = await resp.text();
+    payload = text ? safeJson(text) : undefined;
+  }
   if (!resp.ok)
     throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
   const result = payload as PlanResponse;

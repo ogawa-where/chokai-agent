@@ -3,7 +3,7 @@
 // プランの状態はサーバが会話のスナップショットとして持つ（spec
 // docs/superpowers/specs/2026-10-17-field-experiment-design.md §4）。操作（チップ・外す・
 // 固定・前提の変更）は会話の id を添えて POST /plan へ送り、返ってきたプランを出す。
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "./api";
 import { AuthError } from "./auth";
@@ -17,6 +17,8 @@ export type PostPlanFn = (
 ) => Promise<PlanPayload>;
 
 export interface UsePlan {
+  queuePosition: number | null;
+  cancel: () => void;
   plan: PlanPayload | null;
   busy: boolean;
   error: string | null;
@@ -38,6 +40,9 @@ export function usePlan(
   conversationId: number | null,
   post: PostPlanFn = defaultPost,
 ): UsePlan {
+  const [queuePosition, setQueuePosition] = useState<number | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
   const [plan, setPlan] = useState<PlanPayload | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,12 +66,17 @@ export function usePlan(
       busyRef.current = true;
       setBusy(true);
       setError(null);
+      const controller = new AbortController();
+      abort.current = controller;
+      setQueuePosition(null);
       try {
-        const next = await (answer === undefined ? post(id, action) : post(id, action, answer));
+        const next = await (post === defaultPost ? postPlan(id, action, controller.signal, answer, setQueuePosition) : (answer === undefined ? post(id, action) : post(id, action, answer)));
+        if (controller.signal.aborted) return null;
         onMessages?.(next);
         setPlan(next);
         return next.change_note ?? ""; // 成功。変化の文が無ければ空文字（null は失敗）
       } catch (e) {
+        if (controller.signal.aborted) return null;
         if (e instanceof AuthError) throw e; // 「更新できませんでした」は出さない
         setError(
           e instanceof ApiError || e instanceof Error
@@ -75,6 +85,8 @@ export function usePlan(
         );
         return null;
       } finally {
+        abort.current = null;
+        setQueuePosition(null);
         busyRef.current = false;
         setBusy(false);
       }
@@ -83,9 +95,10 @@ export function usePlan(
   );
 
   const clear = useCallback(() => {
+    abort.current?.abort();
     setPlan(null);
     setError(null);
   }, []);
 
-  return { plan, busy, error, receive, apply, clear };
+  return { plan, busy, error, receive, apply, clear, queuePosition, cancel: () => abort.current?.abort() };
 }
