@@ -5,7 +5,6 @@ import { originHereAction } from "../lib/geo";
 import { PlanChips } from "./PlanPanel";
 import { NoPlanDetails } from "./PlanItinerary";
 import { revealKind, type RevealKind } from "../lib/revealTiming";
-import { useReveal } from "../lib/useReveal";
 import { ExperienceOptions } from "./ExperienceOptions";
 // 丸い入力欄と吹き出しで会話を整える。
 import { InlineAnswer } from "./InlineAnswer";
@@ -93,6 +92,7 @@ export interface ChatMessage {
   text: string;
   /** そのターンのツール実行トレース（表示専用。LLM へは送らない）。 */
   toolTrace?: ToolTraceEntry[];
+  revealId?: string;
   replayThought?: boolean;
   highlights?: Highlight[];
   thought?: string | null;
@@ -204,10 +204,14 @@ export function ChatScreen({
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
   const [revealRequest, setRevealRequest] = useState<{ text: string; payload: PlanPayload; kind: RevealKind; rowCount: number; id: string } | null>(null);
-  const reveal = useReveal(revealRequest);
+  // 履歴はすぐ表示し、ライブの本文・カードだけを ToolTrace の確定通知まで保留する。
+  const [settledRows, setSettledRows] = useState<Set<number>>(new Set());
+  const [settledPlan, setSettledPlan] = useState<Set<string>>(new Set());
+  const [forceTrace, setForceTrace] = useState(false);
+  const answerVisibleRef = useRef(false);
   const planTrace = planTraceEntries(revealRequest?.payload.trace);
 
-  useEffect(() => { setRevealRequest(null); }, [conversationId]);
+  useEffect(() => { setRevealRequest(null); setSettledRows(new Set()); setSettledPlan(new Set()); }, [conversationId]);
   // 進行中のターンで plan イベントを受け取ったか（要約カードを応答の下に出す）。
   const [planThisTurn, setPlanThisTurn] = useState(false);
   const planThisTurnRef = useRef(false);
@@ -229,8 +233,9 @@ export function ChatScreen({
   const [pending, setPending] = useState(false);
   const [thinkingStatus, setThinkingStatus] = useState<BeechStatus>("thinking");
   const [locatingOrigin, setLocatingOrigin] = useState(false);
-  const busy = pending || planner.busy || locatingOrigin;
+  const busy = pending || planner.busy || locatingOrigin || Boolean(revealRequest && !settledPlan.has(revealRequest.id));
   const [streamingText, setStreamingText] = useState<string | null>(null);
+  const [liveThought, setLiveThought] = useState<Pick<DonePayload, "thought" | "elapsed_ms">>({});
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
   const desktop = useIsDesktop();
   const wide = useIsWide();
@@ -279,7 +284,7 @@ export function ChatScreen({
   const spacerAdjustRunsRef = useRef(0);
 
   const ensureTypewriter = () => {
-    if (typewriterTimerRef.current !== null) return;
+    if (!answerVisibleRef.current || typewriterTimerRef.current !== null) return;
     typewriterTimerRef.current = setInterval(() => {
       const [next, rest] = takeTypewriterStep(
         streamBufferRef.current,
@@ -430,6 +435,9 @@ export function ChatScreen({
     setFreeAnswer(false);
     setThinkingStatus("thinking");
     setPending(true);
+    setLiveThought({});
+    setForceTrace(false);
+    answerVisibleRef.current = false;
     setStreamingText(null);
     // 読み取りも同じログに積み、最初のツールか本文で完了にする。
     toolTraceRef.current = [{ id: `${clientTurnId}-read`, tool: "_read", label: "", status: "running" }];
@@ -567,11 +575,17 @@ export function ChatScreen({
       });
       if (!isCurrentTurn()) return;
       if (turnRef.current) turnRef.current.serverDone = true;
+      setLiveThought({ thought: done.thought, elapsed_ms: done.elapsed_ms });
       setThinkingStatus("done");
+      // 受信は完了しても、段が畳まれるまでは停止ボタンと同じターンを保つ。
+      if (!answerVisibleRef.current) {
+        await new Promise<void>(resolve => { drainedRef.current = resolve; });
+      }
+      if (!isCurrentTurn()) return;
       finalizingRef.current = true;
       // 吐き切りを待ってから確定バブルへ差し替える。これが無いと done の瞬間に
       // 未表示分が飛ぶ。
-      if (streamBufferRef.current || typewriterTimerRef.current !== null) {
+      if (answerVisibleRef.current && (streamBufferRef.current || typewriterTimerRef.current !== null)) {
         ensureTypewriter();
         await new Promise<void>((resolve) => {
           drainedRef.current = resolve;
@@ -651,6 +665,9 @@ export function ChatScreen({
     const controller = abortRef.current;
     const turn = turnRef.current;
     if (!controller || !turn) return;
+    setForceTrace(true);
+    answerVisibleRef.current = true;
+    setSettledRows(rows => new Set([...rows, messages.length]));
     setThinkingStatus("done");
     setAskOnly(false);
     if (turn.serverDone) {
@@ -661,6 +678,21 @@ export function ChatScreen({
       setStreamingText(answerRef.current);
       drainedRef.current?.();
       drainedRef.current = null;
+      return;
+    }
+    if (answerRef.current) {
+      controller.abort();
+      abortRef.current = null;
+      if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
+      typewriterTimerRef.current = null;
+      streamBufferRef.current = "";
+      drainedRef.current?.();
+      drainedRef.current = null;
+      setMessages(m => [...m, { role: "assistant", text: answerRef.current, toolTrace: toolTraceRef.current, hasPlan: planThisTurnRef.current }]);
+      setStreamingText(null);
+      setPending(false);
+      setPlanThisTurn(false);
+      void cancelTurn({ clientTurnId: turn.clientTurnId }).catch(() => {});
       return;
     }
     controller.abort();
@@ -804,8 +836,9 @@ export function ChatScreen({
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
           : payload.reply_message ?? payload.notes[0];
         const reply = payload.reply_message;
+        const revealId = createClientTurnId();
         // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
-        if ((answer !== undefined || payload.request_message || payload.trace?.length) && text) setRevealRequest({ id: createClientTurnId(), text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace).length });
+        if ((answer !== undefined || payload.request_message || payload.trace?.length) && text) setRevealRequest({ id: revealId, text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace).length });
         if (!bubble) {
           const requestMessage = payload.request_message;
           if (requestMessage) {
@@ -816,14 +849,14 @@ export function ChatScreen({
           }
           if (reply) {
             storedReply = true;
-            setMessages(messages => [...messages, { role: "assistant", text: reply, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: true }]);
+            setMessages(messages => [...messages, { role: "assistant", text: reply, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: true }]);
           }
           return;
         }
         setMessages(messages => messages.flatMap((m, index) => m === bubble ? [
           ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message, hasPlan: true, thought: planner.plan?.thought, elapsed_ms: planner.plan?.elapsed_ms, toolTrace: planTraceEntries(planner.plan?.trace) }] : []),
           m,
-          ...(reply ? [{ role: "assistant" as const, text: reply, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: true }] : []),
+          ...(reply ? [{ role: "assistant" as const, text: reply, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: true }] : []),
         ] : [m]));
       }).then(
         (note) => {
@@ -928,7 +961,9 @@ export function ChatScreen({
     );
   }, [conversationId, currentSnapshotId, savePlan, onAuthError]);
 
-  const revealing = revealRequest?.payload === plan && !reveal.done;
+  const traceWaiting = revealRequest?.payload === plan && !settledPlan.has(revealRequest.id);
+  const chatTraceWaiting = pending ? planThisTurn && !settledRows.has(messages.length) : messages.at(-1)?.hasPlan && messages.at(-1)?.replayThought && !settledRows.has(messages.length - 1);
+  const revealing = traceWaiting;
   useEffect(() => {
     if (hasSubmittedRef.current || !revealRequest || revealRequest.payload !== plan) return;
     const box = scrollContainerRef.current;
@@ -940,8 +975,8 @@ export function ChatScreen({
     const card = revealing ? null : block.querySelector('[data-testid="plan-summary"]');
     if (card) overflow = Math.min(overflow, Math.max(0, card.getBoundingClientRect().top - box.getBoundingClientRect().top - TOP_OFFSET));
     if (overflow > 0) box.scrollTop += overflow;
-  }, [revealing, reveal.text, revealRequest, plan, composerInset]);
-  const planReady = plan !== null && plan.status === "ok" && !revealing;
+  }, [revealing, revealRequest, plan, composerInset]);
+  const planReady = plan !== null && plan.status === "ok" && !revealing && !chatTraceWaiting;
   // 会話の切り替えと、表示できるプランが無くなったときに解除する。
   useEffect(() => { setAskOnly(false); }, [conversationId, planReady]);
   const planControls: PlanControls | null = plan
@@ -1150,11 +1185,8 @@ export function ChatScreen({
         data-testid="chat-plan-block"
         style={{ scrollMarginTop: `${TOP_OFFSET}px`, scrollMarginBottom: `${composerInset + 56}px` }}
       >
-        {revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === revealRequest.text || m.text === plan.reply_message)) && <ToolTrace key={revealRequest.id} entries={planTrace} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed replay />}
-        {revealing && <div>
-          {reveal.phase !== "beat" && <p className="bubble-assistant" aria-hidden="true">{reveal.text}</p>}
-        </div>}
-        {!revealing && <div className="contents">
+        {revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && m.revealId === revealRequest.id) && <ToolTrace key={revealRequest.id} entries={planTrace} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed replay onSettled={() => setSettledPlan(ids => ids.has(revealRequest.id) ? ids : new Set([...ids, revealRequest.id]))} />}
+        {!revealing && !chatTraceWaiting && <div className="contents">
         {!revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
         {(plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
@@ -1172,7 +1204,7 @@ export function ChatScreen({
         {plan.status === "ok" ? (
           <>
             {!wide && (
-              <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && reveal.done} plan={plan} onOpen={openOverlay} onAction={handlePlanAction} busy={busy} />
+              <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={openOverlay} onAction={handlePlanAction} busy={busy} />
             )}
             {wide && !panelOpen && (
               <button
@@ -1329,10 +1361,20 @@ export function ChatScreen({
                   {(pending ? [...messages, { role: "assistant" as const, text: streamingText ?? "" }] : messages).map((m, i) => (
                     <div key={i} className="contents" ref={i === messages.reduce((last, message, index) => message.role === "user" ? index : last, -1) ? latestUserRef : undefined}>
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
-                      {m.role === "assistant" && (i === messages.length || (m.toolTrace?.length ?? 0) > 0 || !!m.thought) && (
-                        <ToolTrace entries={i === messages.length ? toolTrace : m.toolTrace ?? []} status={i === messages.length ? thinkingStatus : undefined} thought={m.thought} elapsed_ms={m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} />
+                      {m.role === "assistant" && (i === messages.length || (m.toolTrace?.length ?? 0) > 0 || !!m.thought || m.replayThought) && (
+                        <ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []} answerStarted={i === messages.length && streamingText !== null} status={i === messages.length ? thinkingStatus : undefined} thought={i === messages.length ? liveThought.thought : m.thought} elapsed_ms={i === messages.length ? liveThought.elapsed_ms : m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} immediate={forceTrace && (i === messages.length || (!pending && i === messages.length - 1 && !m.revealId))} onSettled={() => {
+                          setSettledRows(rows => rows.has(i) ? rows : new Set([...rows, i]));
+                          if (revealRequest && m.revealId === revealRequest.id) setSettledPlan(ids => ids.has(revealRequest.id) ? ids : new Set([...ids, revealRequest.id]));
+                          if (i === messages.length && !answerVisibleRef.current) {
+                            answerVisibleRef.current = true;
+                            streamBufferRef.current = "";
+                            setStreamingText(answerRef.current);
+                            drainedRef.current?.();
+                            drainedRef.current = null;
+                          }
+                        }} />
                       )}
-                      {i === messages.length && (streamingText === null || (planThisTurn && withoutAsk(m.text) === "")) ? null : revealing && i === planAnchor && m.role === "assistant" && m.text === revealRequest?.text ? null : i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
+                      {m.role === "assistant" && (m.revealId ? !settledPlan.has(m.revealId) : (i === messages.length || m.replayThought) && !settledRows.has(i)) ? null : i === messages.length && (streamingText === null || (planThisTurn && withoutAsk(m.text) === "")) ? null : revealing && i === planAnchor && m.role === "assistant" && m.text === revealRequest?.text ? null : i === planAnchor && m.role === "assistant" && withoutAsk(m.text) === "" ? null : m.note ? (
                         // 記録は state に残し、レイアウト上の余白も作らない。
                         <div data-testid="chat-plan-anchor" aria-hidden="true" hidden style={{ height: 0 }} />
                       ) : (

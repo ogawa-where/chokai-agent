@@ -39,13 +39,11 @@ it("完了しても本文を待たせず残りと要約を400msずつ流し、15
   expect(screen.getByTestId("chat-thought-summary")).toHaveTextContent("1秒考えました");
   expect(screen.getByTestId("chat-thought").querySelectorAll("li")).toHaveLength(2);
 });
-it("/plan の短い応答も reduced-motion でも1500msは流す", () => {
+it("/plan の reduced-motion はすぐに畳む", () => {
   vi.useFakeTimers();
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   render(<ToolTrace entries={planTraceEntries([{ key: "read" }, { key: "next_question" }])} collapsed replay thought="車なしで行ける場所を考えています。" />);
-  act(() => vi.advanceTimersByTime(1499));
-  expect(screen.queryByTestId("chat-thought")).toBeNull();
-  act(() => vi.advanceTimersByTime(1));
+  expect(screen.queryByTestId("chat-thinking")).toBeNull();
   expect(screen.getByTestId("chat-thought")).toBeInTheDocument();
 });
 it.each(["ja", "en"] as const)("終了したら閉じた見出しと散文になる（%s）", lang => {

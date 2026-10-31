@@ -57,16 +57,16 @@ it.each([false, true])("stop keeps plan iff received (%s), ignores late events a
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
   expect(handlers.signal?.aborted).toBe(true);
   expect(screen.queryByTestId("chat-streaming")).toBeNull();
-  expect(screen.queryByTestId("chat-thought")).toBeNull();
-  expect(screen.getByTestId("chat-input")).toHaveValue(received ? "" : "明日、滝へ");
-  expect(Boolean(screen.queryByTestId("chat-message-user"))).toBe(received);
+  expect(screen.getByTestId("chat-thought")).toBeInTheDocument();
+  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(screen.getByTestId("chat-message-user")).toBeInTheDocument();
   expect(Boolean(screen.queryByTestId("chat-plan-block"))).toBe(received);
   // Optional image-manifest GET is independent of cancelling a conversation.
   const cancellations = fetchMock.mock.calls.filter(([url]) => String(url).includes("/conversations/cancel"));
-  expect(cancellations).toHaveLength(received ? 0 : 1);
+  expect(cancellations).toHaveLength(1);
   if (!received) expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/conversations/cancel"), expect.objectContaining({ method: "POST", credentials: "include", body: JSON.stringify({ client_turn_id: handlers.clientTurnId }) }));
   await act(async () => { handlers.onToken?.("遅延"); handlers.onPlan?.(OK); resolve(done); });
-  expect(screen.queryByTestId("chat-message-assistant")).toBeNull();
+  expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("途中の本文");
   expect(screen.queryByTestId("chat-streaming")).toBeNull();
 });
 

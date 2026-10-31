@@ -115,7 +115,7 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   act(() => vi.advanceTimersByTime(480));
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("その日の天気と季節を確かめています");
-  act(() => vi.advanceTimersByTime(1920));
+  act(() => vi.advanceTimersByTime(1000));
   expect(screen.queryByTestId("plan-summary")).toBeNull();
   act(() => vi.advanceTimersByTime(1200));
   const animatedRows = screen.getByTestId("plan-summary").querySelectorAll(".plan-row-in");

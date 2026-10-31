@@ -15,6 +15,11 @@ it.each([false, true])('plays actual /plan rows before folding (reduced=%s)', re
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
   render(<Beat />);
+  if (reduced) {
+    expect(screen.queryByTestId('chat-thinking')).toBeNull();
+    expect(screen.getByTestId('chat-thought').querySelectorAll('li')).toHaveLength(3);
+    return;
+  }
   expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(1);
   act(() => vi.advanceTimersByTime(400));
   expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(2);

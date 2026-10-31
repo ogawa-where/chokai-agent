@@ -23,6 +23,10 @@ interface ToolTraceProps {
   /** ターン確定後は畳む（会話ログが検索ログで埋まらないように）。 */
   collapsed?: boolean;
   replay?: boolean;
+  /** 最初の本文が届いたら、残りの段を400msずつ見せて畳む。 */
+  answerStarted?: boolean;
+  onSettled?: () => void;
+  immediate?: boolean;
 }
 
 function queryLabel(key: TKey, query: string): string {
@@ -130,11 +134,18 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
   const [summaryCount, setSummaryCount] = useState(0);
   const [finished, setFinished] = useState(historical.current);
   const started = useRef(Date.now());
+  // 本文を出したあとで done の経過時間が届いても、畳んだ見出しは動かさない。
+  const settledElapsed = useRef<number | undefined>(undefined);
   const beat = useRef(Date.now());
   const lines = (props.thought?.match(/[^。.!?]+[。.!?]*/gu) ?? []).map(s => s.trim()).filter(Boolean).slice(0, 3);
-  const complete = collapsed || props.status === "generating" || props.status === "done";
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const complete = props.answerStarted || collapsed || props.status === "generating" || props.status === "done";
   const playback = useRef({ visible: 1, summaryCount: 0 });
   useEffect(() => {
+    if (finished || historical.current) props.onSettled?.();
+  }, [finished, props.onSettled]);
+  useEffect(() => {
+    if (props.immediate || (reduced && complete)) { setFinished(true); return; }
     if (historical.current || finished) return;
     const timer = setInterval(() => {
       const now = Date.now();
@@ -145,7 +156,7 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
           setVisible(current.visible);
           beat.current = now;
         }
-      } else if (collapsed && now - beat.current >= 400) {
+      } else if (complete && now - beat.current >= 400) {
         if (current.summaryCount < lines.length) {
           current.summaryCount++;
           setSummaryCount(current.summaryCount);
@@ -154,8 +165,10 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
       }
     }, 50);
     return () => clearInterval(timer);
-  }, [entries.length, complete, collapsed, lines.length, finished]);
-  if (finished || historical.current) return <ThoughtSummary {...props} />;
+  }, [entries.length, complete, collapsed, lines.length, finished, reduced, props.immediate]);
+  if (finished && props.answerStarted && settledElapsed.current === undefined)
+    settledElapsed.current = props.elapsed_ms ?? Date.now() - started.current;
+  if (finished || historical.current) return <ThoughtSummary {...props} elapsed_ms={settledElapsed.current ?? props.elapsed_ms} />;
   const shown = summaryCount >= 3 ? [] : entries.slice(0, visible).slice(-(3 - summaryCount));
   if (!shown.length && !lines.length) return null;
   return <div className="chat-thinking" data-testid="chat-thinking">

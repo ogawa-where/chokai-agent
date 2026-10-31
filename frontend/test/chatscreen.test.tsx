@@ -321,7 +321,7 @@ describe("送信と応答", () => {
     const row = await screen.findByTestId("chat-thought-text");
     expect(row).toHaveTextContent("次に伺うことを決めました");
     expect(row).not.toHaveTextContent("組めませんでした");
-    expect(screen.getByTestId("chat-thought")).toHaveTextContent("考えた内容");
+    expect(screen.getByTestId("chat-thought")).toHaveTextContent("秒考えました");
   });
 
   it("途中で切れたターンでも「まとめています」の行を進行中のまま残さない", async () => {
@@ -380,16 +380,16 @@ describe("ツール実行トレース (FR-1.4)", () => {
     // 本文が流れてもトレースは消えない（試行錯誤の可視化）。
     act(() => d.handlers?.onToken?.("水が青いのは"));
     await waitFor(() => expect(screen.getByTestId("chat-streaming")).toBeInTheDocument());
-    await waitFor(() => expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("調べた内容をまとめています"));
+    expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
     act(() => d.handlers?.onToken?.("理由です"));
-    expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(3);
+    expect(screen.getByTestId("chat-thought")).toBeInTheDocument();
 
     // 確定後は <details> で畳んで、そのターンの中に残す。
     act(() => d.resolve());
     await screen.findByTestId("chat-message-assistant");
     const collapsed = await screen.findByTestId("chat-thought");
     expect(collapsed.tagName).toBe("DETAILS");
-    expect(collapsed).toHaveTextContent("考えた内容");
+    expect(collapsed).toHaveTextContent("秒考えました");
     expect(await screen.findByTestId("chat-thought-text")).toHaveTextContent("調べた内容をまとめました");
   });
 
@@ -897,7 +897,8 @@ describe("invisible plan updates", () => {
     one();
     expect(follows(block(), user)).toBe(true);
     act(() => d.handlers?.onToken?.("新しい返答"));
-    expect(follows(block(), screen.getByTestId("chat-streaming"))).toBe(true);
+    if (wide) expect(screen.getByTestId("chat-streaming")).toBeInTheDocument();
+    else expect(screen.queryByTestId("chat-streaming")).toBeNull();
     act(() => d.resolve());
     await screen.findByText("新しい返答");
     one();
@@ -1268,6 +1269,7 @@ describe("質問モード", () => {
     await act(async () => { if (failed) d.reject(new Error("offline")); else d.resolve(); });
     await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "false"));
     expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", placeholder);
+    await screen.findByTestId("chat-send");
     type("次は普通に送信");
     fireEvent.click(screen.getByTestId("chat-send"));
     expect(d.onSend.mock.calls[1][1]).not.toHaveProperty("askOnly");
@@ -1372,7 +1374,7 @@ describe("思考中のブナ", () => {
     }
     act(() => d.handlers?.onToken?.("湧水池です。"));
     expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
-    expect(screen.getByTestId("chat-streaming")).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-streaming")).toBeNull();
     await act(async () => { d.handlers?.onDone?.(DONE); d.resolve(); });
     await screen.findByTestId("chat-message-assistant");
     await waitFor(() => expect(screen.queryByTestId("beech-thinking")).not.toBeInTheDocument());
@@ -1502,4 +1504,57 @@ it.each(["ja", "en"] as const)("keeps the streamed no_plan reply instead of the 
   expect(screen.getByTestId("no-plan-details")).toHaveTextContent("Winter closure note");
   expect(screen.getByRole("button", { name: "Try Yuza" })).toBeInTheDocument();
   setCurrentLang("ja");
+});
+
+it.each(["settle", "stop", "reduce"] as const)("計画72: tokenを畳み終わるまで保留し一括表示する (%s)", async mode => {
+  const d = deferredSend();
+  render(<ChatScreen onSend={d.onSend} />);
+  vi.useFakeTimers();
+  if (mode === "reduce") vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  type("相談");
+  fireEvent.click(screen.getByTestId("chat-send"));
+  act(() => {
+    d.handlers?.onToolStart?.({ id: "weather", tool: "weather", label: "" });
+    d.handlers?.onToken?.("受信済みの返事全文。");
+  });
+  if (mode !== "reduce") {
+    expect(screen.queryByTestId("chat-streaming")).toBeNull();
+    expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
+    if (mode === "stop") await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
+    else {
+      act(() => vi.advanceTimersByTime(400));
+      expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
+      expect(screen.queryByTestId("chat-streaming")).toBeNull();
+      act(() => vi.advanceTimersByTime(1100));
+    }
+  }
+  expect(screen.queryByTestId("chat-thinking")).toBeNull();
+  expect(screen.getByTestId(mode === "stop" ? "chat-message-assistant" : "chat-streaming")).toHaveTextContent("受信済みの返事全文。");
+  if (mode !== "stop") {
+    act(() => d.handlers?.onToken?.("続き。"));
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByTestId("chat-streaming")).toHaveTextContent("受信済みの返事全文。続き。");
+    await act(async () => d.resolve());
+  }
+  vi.useRealTimers();
+});
+
+it("計画72: /planの返事とプランの札を畳み終わるまで保留する", async () => {
+  const payload = { ...okFixture, trace: ["read", "weather", "compose"].map(key => ({ key })), reply_message: "組み直した返事。", thought: undefined } as PlanPayload;
+  render(<ChatScreen onSend={vi.fn()} postPlan={vi.fn().mockResolvedValue(payload)} loadLatest={async () => ({
+    conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan: okFixture as PlanPayload, snapshot_id: 1,
+    messages: [{ id: 1, role: "assistant", content: "前の返事", created_at: "", meta: { plan: true } }],
+  })} />);
+  await screen.findByTestId("condition-chips");
+  vi.useFakeTimers();
+  rebuildTomorrow();
+  await act(async () => {});
+  expect(screen.queryByText("組み直した返事。")).toBeNull();
+  expect(screen.queryByTestId("plan-summary")).toBeNull();
+  expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
+  act(() => vi.advanceTimersByTime(1500));
+  expect(screen.queryByTestId("chat-thinking")).toBeNull();
+  expect(screen.getByText("組み直した返事。")).toBeInTheDocument();
+  expect(screen.getByTestId("plan-summary")).toBeInTheDocument();
+  vi.useRealTimers();
 });
