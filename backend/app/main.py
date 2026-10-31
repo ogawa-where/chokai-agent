@@ -35,7 +35,21 @@ async def lifespan(app: FastAPI):
     init_knowledge_store()
     # 計画データの読み込みと検査（定型文・座標の欠けがあれば起動しない：21編 §4.1）
     init_planning_data()
-    yield
+    import asyncio
+    from contextlib import suppress
+    from app.usecases.llm_pool import pool
+    if settings.vllm_extra_base_urls.strip():
+        await pool.probe(settings)
+        monitor = asyncio.create_task(pool.monitor(settings))
+    else:
+        monitor = None
+    try:
+        yield
+    finally:
+        if monitor is not None:
+            monitor.cancel()
+            with suppress(asyncio.CancelledError):
+                await monitor
 
 
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:

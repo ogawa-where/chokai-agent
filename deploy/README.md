@@ -100,6 +100,7 @@ sudo chown -R "$USER":"$USER" /var/www/chokai-agent
 
 | 変えたもの | やること | sudo |
 |---|---|---|
+| qilin を足す・外す | `.env` の `VLLM_EXTRA_BASE_URLS` に `http://172.28.208.117:8000/v1` を設定／空にし、`docker compose up -d backend` で反映する。詳細モデルだけが対象 | 不要 |
 | 画面（frontend/） | `./deploy/update.sh frontend` | 不要（chown 済みなら） |
 | backend（backend/、ナレッジの読み込み含む） | `./deploy/update.sh backend` | 不要 |
 | 画面と backend の両方 | `./deploy/update.sh all` | 不要 |
