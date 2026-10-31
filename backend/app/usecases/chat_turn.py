@@ -31,7 +31,9 @@ LLM にはプランの説明を書かせない（入れなかった理由の言�
 """
 from __future__ import annotations
 
-from app.usecases.llm_profile import active_profile
+from app.usecases.llm_pool import endpoint_turn
+
+from app.usecases.llm_pool import endpoint_profile as active_profile
 
 import asyncio
 import json
@@ -302,9 +304,9 @@ def to_lc_messages(messages: Iterable[Any]) -> list[BaseMessage]:
 
 def build_llm(settings: Settings):
     """vLLM（OpenAI互換）へ接続する ChatModel。LLM を知るのは usecases 層だけ（R11）。"""
-    from langchain_openai import ChatOpenAI
+    from app.usecases.llm_pool import build_chat_model
 
-    return ChatOpenAI(
+    return build_chat_model(settings,
         base_url=active_profile(settings)[1],
         api_key=settings.vllm_api_key,
         model=active_profile(settings)[2],
@@ -320,9 +322,9 @@ def build_llm(settings: Settings):
 
 def build_rewrite_llm(settings: Settings):
     """照合に落ちた本文の書き直し用（21編 §17。温度0・短い出力枠・流さない）。"""
-    from langchain_openai import ChatOpenAI
+    from app.usecases.llm_pool import build_chat_model
 
-    return ChatOpenAI(
+    return build_chat_model(settings,
         base_url=active_profile(settings)[1],
         api_key=settings.vllm_api_key,
         model=active_profile(settings)[2],
@@ -336,8 +338,8 @@ def build_rewrite_llm(settings: Settings):
 
 def build_writer_llm(settings: Settings):
     """問いを選び言う短い呼び出し。思考とストリーミングは使わない。"""
-    from langchain_openai import ChatOpenAI
-    return ChatOpenAI(
+    from app.usecases.llm_pool import build_chat_model
+    return build_chat_model(settings,
         base_url=active_profile(settings)[1], api_key=settings.vllm_api_key,
         model=active_profile(settings)[2], temperature=settings.question_writer_temperature,
         max_tokens=200, timeout=settings.question_writer_timeout_s, streaming=False,
@@ -1478,6 +1480,7 @@ async def regenerate_with(state_messages: Sequence[Any], rc: _Recheck, llm, sett
     return re.sub(r"<think>.*?(?:</think>|$)", "", text, flags=re.S).strip()
 
 
+@endpoint_turn(stream=True)
 async def stream_chat_turn(
     messages: Iterable[Any],
     *,

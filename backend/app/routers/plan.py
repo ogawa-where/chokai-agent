@@ -24,10 +24,12 @@ router = APIRouter(tags=["plan"])
 async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: accounts.UserRow = Depends(current_user)) -> PlanResponse:
     if get_settings().question_writer and llm_profile.state.switching:
         raise HTTPException(status_code=503, detail=t("model.switching", user.lang))
+    from app.usecases.llm_pool import pick_llm_endpoint
     try:
-        result = await conversations.apply_plan_action(
-            get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),
-            lang=user.lang, answer=payload.answer, here=payload.here)
+        with pick_llm_endpoint(get_settings(), payload.conversation_id):
+            result = await conversations.apply_plan_action(
+                get_repos(), user, payload.conversation_id, payload.action, utcnow(), get_settings(),
+                lang=user.lang, answer=payload.answer, here=payload.here)
     except conversations.ConversationNotFound as e:
         raise HTTPException(status_code=404, detail="会話が見つかりません") from e
     except ActionError as e:

@@ -200,6 +200,7 @@ services:
       # ruri-v3-310m / bge-m3 の重み。読み取り専用＋オフラインで参照する
       - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/hf-cache:ro
     environment:
+      VLLM_EXTRA_BASE_URLS: ${VLLM_EXTRA_BASE_URLS:-}
       VLLM_BASE_URL: http://vllm:8000/v1
       STT_URL: http://stt:9100
       MODEL_SWITCHER_URL: http://model-switcher:9000

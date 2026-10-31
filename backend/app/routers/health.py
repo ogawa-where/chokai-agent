@@ -5,7 +5,6 @@ import logging
 
 from fastapi import APIRouter, Response, status
 
-from app.usecases.llm_profile import active_profile
 from app.core import startup
 from app.core.settings import get_settings
 
@@ -48,7 +47,8 @@ async def health(response: Response) -> dict:
             device=settings.embed_device,
             rerank=settings.rerank_enabled,
         )
-    llm = await probe_vllm(*active_profile(settings)[1:])
+    from app.usecases.llm_pool import endpoint_profile, pool
+    llm = await probe_vllm(pool.pick(settings), endpoint_profile(settings)[2])
     ok = ready and llm["reachable"]
     if not ok:  # 04編 §5: vLLM 不達ならヘルスは 503
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
