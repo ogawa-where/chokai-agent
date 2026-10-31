@@ -113,3 +113,15 @@ it("/chat の done から受け取った散文と時間を答えの上に残す"
   expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("湧水について確かめました。説明をまとめました。");
   expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
 });
+
+it("順番待ちは1行目に出し、人数の変更をすぐ反映する", () => {
+  const entries = planTraceEntries([{ key: "read" }]);
+  const { rerender } = render(<ToolTrace entries={entries} queuePosition={2} />);
+  expect(screen.getByTestId("chat-queue")).toHaveTextContent("混み合っています。順番にお答えします（前に2人）");
+  expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
+  rerender(<ToolTrace entries={entries} queuePosition={1} />);
+  expect(screen.getByTestId("chat-queue")).toHaveTextContent("前に1人");
+  rerender(<ToolTrace entries={entries} queuePosition={null} />);
+  expect(screen.queryByTestId("chat-queue")).toBeNull();
+  expect(screen.getByTestId("chat-thinking-line")).toBeInTheDocument();
+});

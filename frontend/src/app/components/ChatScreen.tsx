@@ -236,6 +236,7 @@ export function ChatScreen({
   const busy = pending || planner.busy || locatingOrigin || Boolean(revealRequest && !settledPlan.has(revealRequest.id));
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [liveThought, setLiveThought] = useState<Pick<DonePayload, "thought" | "elapsed_ms">>({});
+  const [queuePosition, setQueuePosition] = useState<number | null>(null);
   const [toolTrace, setToolTrace] = useState<ToolTraceEntry[]>([]);
   const desktop = useIsDesktop();
   const wide = useIsWide();
@@ -433,6 +434,7 @@ export function ChatScreen({
     setMessages((m) => [...m, userMessage]);
     setInput("");
     setFreeAnswer(false);
+    setQueuePosition(null);
     setThinkingStatus("thinking");
     setPending(true);
     setLiveThought({});
@@ -462,6 +464,7 @@ export function ChatScreen({
           clientTurnId,
           ...(askOnly ? { askOnly: true } : {}),
           signal: controller.signal,
+          onQueue: (position) => { if (isCurrentTurn()) setQueuePosition(position); },
           onTurn: ({ user_message_id, question_message }) => {
             if (isCurrentTurn() && question_message) {
               setMessages(messages => messages.flatMap((m, index) => m === userMessage && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === question_message)
@@ -662,6 +665,7 @@ export function ChatScreen({
   };
 
   const stop = async () => {
+    if (planner.busy) { planner.cancel(); return; }
     const controller = abortRef.current;
     const turn = turnRef.current;
     if (!controller || !turn) return;
@@ -1042,13 +1046,13 @@ export function ChatScreen({
           <ModelBadge isAdmin={user?.is_admin} refreshKey={modelRefresh} />
           <VoiceInputButton disabled={inputLocked || pending} inputRef={inputRef} setInput={setInput} />
           <button
-            onClick={() => pending ? stop() : void submit(input)}
-            disabled={!pending && (inputLocked || input.trim().length === 0)}
-            aria-label={t(pending ? "chat.stop" : "chat.send")}
-            data-testid={pending ? "chat-stop" : "chat-send"}
+            onClick={() => (pending || planner.busy) ? stop() : void submit(input)}
+            disabled={!pending && !planner.busy && (inputLocked || input.trim().length === 0)}
+            aria-label={t((pending || planner.busy) ? "chat.stop" : "chat.send")}
+            data-testid={(pending || planner.busy) ? "chat-stop" : "chat-send"}
             className="composer-button bg-primary text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           >
-            {pending ? <span aria-hidden className="composer-stop" /> : <ArrowUp aria-hidden size={20} strokeWidth={2.25} />}
+            {(pending || planner.busy) ? <span aria-hidden className="composer-stop" /> : <ArrowUp aria-hidden size={20} strokeWidth={2.25} />}
           </button>
         </div>
       </div>
@@ -1191,7 +1195,8 @@ export function ChatScreen({
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
         {(plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
-        {showRebuilding && !pending && (
+        {planner.queuePosition != null && !pending && <ToolTrace entries={[]} queuePosition={planner.queuePosition} />}
+        {showRebuilding && !pending && planner.queuePosition == null && (
           <p
             role="status"
             className="flex items-center gap-2 text-muted-foreground"
@@ -1362,7 +1367,7 @@ export function ChatScreen({
                     <div key={i} className="contents" ref={i === messages.reduce((last, message, index) => message.role === "user" ? index : last, -1) ? latestUserRef : undefined}>
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
                       {m.role === "assistant" && (i === messages.length || (m.toolTrace?.length ?? 0) > 0 || !!m.thought || m.replayThought) && (
-                        <ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []} answerStarted={i === messages.length && streamingText !== null} status={i === messages.length ? thinkingStatus : undefined} thought={i === messages.length ? liveThought.thought : m.thought} elapsed_ms={i === messages.length ? liveThought.elapsed_ms : m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} immediate={forceTrace && (i === messages.length || (!pending && i === messages.length - 1 && !m.revealId))} onSettled={() => {
+                        <ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []} queuePosition={i === messages.length ? queuePosition : null} answerStarted={i === messages.length && streamingText !== null} status={i === messages.length ? thinkingStatus : undefined} thought={i === messages.length ? liveThought.thought : m.thought} elapsed_ms={i === messages.length ? liveThought.elapsed_ms : m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} immediate={forceTrace && (i === messages.length || (!pending && i === messages.length - 1 && !m.revealId))} onSettled={() => {
                           setSettledRows(rows => rows.has(i) ? rows : new Set([...rows, i]));
                           if (revealRequest && m.revealId === revealRequest.id) setSettledPlan(ids => ids.has(revealRequest.id) ? ids : new Set([...ids, revealRequest.id]));
                           if (i === messages.length && !answerVisibleRef.current) {

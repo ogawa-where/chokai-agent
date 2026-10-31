@@ -2,6 +2,13 @@
 
 詳しい設計と判断は `docs/21_stage2_design.md`（Stage 2）と `docs/superpowers/specs/`・`docs/superpowers/plans/`。
 
+## 2026-11-01 計画75 同時実行の枠と順番待ち（21編 §21.64）
+
+- 生成枠の既定を健全な AI サーバ数 × 4 に変更（詳細2台は8、はやいモデルは4）。`CHAT_MAX_CONCURRENT` の明示値を優先。
+- 枠が埋まると FIFO で最長180秒待ち、SSE と画面に待機人数を表示。停止・切断で待機を解除。同じ利用者の二重送信は従来どおり拒否。
+- `/plan` は実際の質問文生成時だけ共通枠を使用。背景の題生成は対象外。内外の nginx も `/plan` の SSE と待機時間に対応。
+- 検証：backend 7,850 passed・15 skipped・10 deselected（実行環境の asyncio 通知制限は `/tmp` の試験用ポーリング補助で回避）。frontend 1,053 passed、型検査・ビルド成功。
+
 ## 2026-11-01 計画73 天気・降水確率への回答（21編 §21.62）
 
 - `get_forecast(when, area?)` を追加。気象庁の天気文・時間帯別降水確率・最高最低気温・発表時刻を会話で参照
