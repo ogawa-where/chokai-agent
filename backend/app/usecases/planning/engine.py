@@ -459,7 +459,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         ctx = PlanContext.build(data, st, now, weather)
         # Origin always changes arrival/return times, so it is never omitted by VOI.
         if 'voi' in st.asked and 'values' in st.asked and st.origin is None and 'origin' not in st.asked:
-            payload = PlanPayload(status='need_question',plan_state=st,question=origin_question(st,data,lang))
+            payload = PlanPayload(status='need_question',plan_state=st,question=origin_question(st,data,lang,ctx=ctx))
             utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text,
                       hints=(stay_ack,) if stay_ack else ())
             return payload

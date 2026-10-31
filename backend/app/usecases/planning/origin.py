@@ -9,6 +9,8 @@ EN_ORIGINS = {'ORG-0006':'Michi-no-Eki Ouchi', 'ORG-0001':'Michi-no-Eki Kisakata
 
 # 計画36 の出発地の問いの選択肢（計画40 で候補の道の駅を増やしても、問いの選択肢は変えない）
 QUESTION_ORIGINS = ('ORG-0006', 'ORG-0001', 'ORG-0002')
+# 出発地の問いに並べる登山口（研究者 2026-11-01：現在地 → 登山口 → 道の駅の順）。中島台（ORG-0017）は湿原の起点なので入れない
+QUESTION_TRAILHEADS = ('ORG-0013', 'ORG-0014', 'ORG-0015', 'ORG-0016')
 
 
 def normalize(text):
@@ -63,7 +65,7 @@ def resolve_place(text, data, lang='ja'):
     return None
 
 
-def origin_question(st, data, lang='ja', unavailable=False, unknown=None):
+def origin_question(st, data, lang='ja', unavailable=False, unknown=None, ctx=None):
     text = 'Where will you set off from?' if lang=='en' else 'どこから出発しますか？'
     if unavailable:
         text = ("I couldn't get your location. Choose a nearby departure point or type a place name." if lang=='en' else
@@ -72,11 +74,25 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None):
         text = ("I couldn't find that place. Choose a nearby departure point or type a place name." if lang=='en' else
                 f'「{unknown}」の場所が分かりませんでした。近くの出発点を選ぶか、地名を書いてください。')
     opts = [] if unavailable else [QuestionOption(label='Current location' if lang=='en' else '現在地',action=PlanAction(kind='chip',chip_id='origin:here'))]
+    by_id = {o.id: o for o in data.origins}
+    # 登山口：その日に冬期閉鎖で出発地にできないもの（鉾立など）は出さない
+    trailheads = [by_id[i] for i in QUESTION_TRAILHEADS if i in by_id
+                  and not (ctx is not None and (winter_closed_origin(by_id[i], ctx, data) or _trailhead_road_closed(i, ctx)))]
+    opts += [QuestionOption(label=origin_label(o,lang),action=PlanAction(kind='chip',chip_id='origin:'+o.id)) for o in trailheads]
     opts += [QuestionOption(label=origin_label(o,lang),action=PlanAction(kind='chip',chip_id='origin:'+o.id)) for o in data.origins if o.kind=='michinoeki' and o.id in QUESTION_ORIGINS]
     st.asked = list(dict.fromkeys([*st.asked,'origin']))
     for option in opts:
         option.answer = option.label
     return Question(key='origin',text=text,options=opts)
+
+
+# 祓川線・湯ノ台（県道368号）は冬期閉鎖でブルーラインより遅く開く（ナレッジ：湯ノ台口は6月上旬）。
+# 年ごとの実績が無いので、11月〜5月は出発地の候補から外す（控えめに）。
+_LATE_OPENING_TRAILHEADS = ('ORG-0014', 'ORG-0015')
+
+
+def _trailhead_road_closed(origin_id, ctx):
+    return origin_id in _LATE_OPENING_TRAILHEADS and ctx.day is not None and (ctx.day.month >= 11 or ctx.day.month <= 5)
 
 
 def winter_closed_origin(origin, ctx, data):
