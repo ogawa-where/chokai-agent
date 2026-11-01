@@ -120,7 +120,7 @@ footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 24mm; padd
           <p class="answer-url">{{URL_SYS}}</p>
         </div>
       </div>
-      <p class="device-note">実験者が端末をお渡しします。<br>QR はご自身の端末で開く場合に使ってください。</p>
+      <p class="device-note">その場でご協力いただける方には、実験者が端末をお渡しします。<br>お時間のない方は、このチラシをお持ち帰りいただき、<br>ご都合のよいときに QR からアンケートを開いてお答えください。</p>
     </div>
     <footer>
       <div class="logos">
@@ -176,12 +176,22 @@ footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 24mm; padd
   </section>
   <section class="page back" aria-label="アンケート フォーム B">
     <img class="back-hero" src="hero.webp" alt="鳥海山と象潟の水田の水彩画">
-    <header><h1>アンケートはこちら</h1></header>
+    <header><h1>アンケートと ChatGPT</h1></header>
     <div class="qr-area">
       <!-- 70mm角の枠内に、余白（クワイエットゾーン）を含むインラインSVGを差し込む -->
-      <div class="qr-frame">{{QR_B}}</div>
-      <p class="answer-url">{{URL_B}}</p>
-      <p class="device-note">実験者が端末をお渡しします。<br>QR はご自身の端末で開く場合に使ってください。</p>
+      <div class="qr-pair">
+        <div class="qr-item">
+          <p class="qr-caption">アンケート</p>
+          <div class="qr-frame qr-frame-small">{{QR_B}}</div>
+          <p class="answer-url">{{URL_B}}</p>
+        </div>
+        <div class="qr-item">
+          <p class="qr-caption">ChatGPT を開く</p>
+          <div class="qr-frame qr-frame-small">{{QR_GPT}}</div>
+          <p class="answer-url">{{URL_GPT}}</p>
+        </div>
+      </div>
+      <p class="device-note">その場でご協力いただける方には、実験者が端末をお渡しします。<br>お時間のない方は、このチラシをお持ち帰りいただき、<br>ご都合のよいときに QR からアンケートを開いてお答えください。</p>
     </div>
     <footer>
       <div class="logos">
