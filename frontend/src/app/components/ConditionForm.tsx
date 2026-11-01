@@ -1,5 +1,18 @@
 import { originHereAction } from "../lib/geo";
 import { getOrigins } from "../lib/route";
+
+// 出発地の並び：現在地（先頭の釦）→ 登山口 → 道の駅 → その他の主要な場所（研究者 2026-11-01）。
+// 中島台・獅子ヶ鼻湿原は登山口ではなく湿原の起点なので「その他」に回す
+const ORIGIN_KIND_ORDER = ["trailhead", "michinoeki", "facility", "office", "station"];
+const NOT_TRAILHEAD = new Set(["ORG-0017"]);
+export function sortOrigins<T extends { id: string; kind: string }>(list: T[]): T[] {
+  const rank = (o: T) => {
+    const kind = NOT_TRAILHEAD.has(o.id) ? "facility" : o.kind;
+    const i = ORIGIN_KIND_ORDER.indexOf(kind);
+    return i < 0 ? ORIGIN_KIND_ORDER.length : i;
+  };
+  return list.map((o, i) => [o, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([o]) => o);
+}
 import type { RouteOrigin } from "../lib/plan";
 import { dateAnswer, timeAnswer } from "../lib/intakeAnswer";
 import { useEffect, useState } from "react";
@@ -181,7 +194,7 @@ export function ConditionForm({
             if (action.kind === "set_condition") { set("origin", action.value); }
             else { onAction(action, t("origin.answer")); onClose(); }
           }}>{t("conditions.here")}</button>
-          {origins.map(origin => option("origin", origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()))}
+          {sortOrigins(origins).map(origin => option("origin", origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()))}
         </div>
         <label className="mt-4 flex min-h-11 items-center gap-2"><input type="checkbox" checked={Boolean(values.return_trip)} onChange={e => set("return_trip", e.target.checked)} />{t("conditions.return_trip")}</label>
       </>}

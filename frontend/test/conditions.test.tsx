@@ -664,3 +664,13 @@ it("このプランの条件：最初のプランで見出しを押すと畳ま�
     fireEvent.click(summary);
     expect(screen.getByRole("button", { name: /このプランの条件/ })).toBeInTheDocument();
 });
+
+it("出発地の候補は 登山口 → 道の駅 → その他 の順（中島台は登山口に入れない）（研究者 2026-11-01）", async () => {
+  const { sortOrigins } = await import("../src/app/components/ConditionForm");
+  const list = [
+    { id: "ORG-0006", kind: "michinoeki" }, { id: "ORG-0003", kind: "facility" }, { id: "ORG-0013", kind: "trailhead" },
+    { id: "ORG-0009", kind: "office" }, { id: "ORG-0017", kind: "trailhead" }, { id: "ORG-0014", kind: "trailhead" },
+    { id: "ORG-0018", kind: "station" }, { id: "ORG-0001", kind: "michinoeki" },
+  ];
+  expect(sortOrigins(list).map(o => o.id)).toEqual(["ORG-0013", "ORG-0014", "ORG-0006", "ORG-0001", "ORG-0003", "ORG-0017", "ORG-0009", "ORG-0018"]);
+});
