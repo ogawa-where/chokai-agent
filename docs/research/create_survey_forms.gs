@@ -1,5 +1,5 @@
 /**
- * 鳥海国定公園 体験ガイドAI 実地実験のアンケート（第3版）を Google フォームで作る。
+ * 鳥海国定公園 体験ガイドAI 実地実験のアンケート（第3.1版）を Google フォームで作る。
  * 設計：docs/superpowers/specs/2026-10-25-survey-questionnaire.md
  *
  * 使い方（研究用アカウントで）
@@ -16,7 +16,7 @@
  *   - 使用許諾条件の文面は docs/research/cps-software-license.txt から一字も変えずに入れている
  *   - 更新時はこのファイルの中身でスクリプトを置き換え、createSurveyForms() を再実行する。古いフォームは残る
  *   - QR は A・B 各1つ。api.qrserver.com に渡すのは回答用 URL だけ（事前入力なし）
- *   - 回答の送信時刻と、実施日ごとの研究者のメモ（順番・時刻など）で記録を結びつける
+ *   - その場の回答は送信時刻と研究者のメモ、持ち帰りの回答は任意の欄で記録を結びつける
  */
 
 /** 参加者に見えるフォームの題（A・B 共通。どちらのグループかは見せない）。 */
@@ -61,9 +61,9 @@ CPS研ソフトウェアの利用によって生じたデータは自動的に�
 
 var RESEARCH_NOTE = [
   '【研究へのご協力のお願い】',
-  '秋田県立大学 サイバーフィジカルシステム研究室では、鳥海国定公園の体験を提案するシステムの研究を行っています。システムを使う前と後に、短い質問にお答えください（システムを使う時間を含めて全体で12分ほどです）。18歳以上の方にお願いしています。',
+  '秋田県立大学 サイバーフィジカルシステム研究室では、鳥海国定公園の体験を提案するシステムの研究を行っています。システムを使う前と後に、短い質問にお答えください（システムを使う時間を含めて全体で約12分、持ち帰ってお答えの場合は任意の欄を含め約12〜13分です）。18歳以上の方にお願いしています。',
   '・ご協力は任意です。答えたくない質問は飛ばせます。途中でやめても構いません。',
-  '・お名前や連絡先はうかがいません。回答と、システムでのやり取り（会話とプラン）を、実施の記録（時刻と順番）で結びつけ、統計的に処理します。個人が分かる形では公表しません。',
+  '・お名前や連絡先はうかがいません。回答と、システムでのやり取り（会話とプラン）を、その場では実施の記録（時刻と順番）、持ち帰りでは任意の欄（個人を特定しない呼び名、やり取りの回数、共有リンク）で結びつけ、統計的に処理します。任意の欄は空欄でも送信できます。個人が分かる形では公表しません。',
   '・お名前をうかがわないため、送信後に特定の方の回答を取り消すことはできません。',
   '・アプリの画面で相談を削除しても、研究用の匿名の記録は残ります。',
   '・ご協力いただいた方に、粗品（クリアファイル）をお渡しします。',
@@ -71,7 +71,7 @@ var RESEARCH_NOTE = [
 ].join('\n');
 
 var TASK_TEXT = [
-  'ここで実験者に端末をお渡しください。システムの画面を開きます。',
+  'その場でお答えの方は、ここで実験者に端末をお渡しください。システムの画面を開きます。持ち帰ってお答えの方は、チラシで案内されたシステムを開いてください。',
   '',
   '【課題】鳥海国定公園で過ごす日帰りの予定（今日このあと、または近いうちのおでかけ）を、ご自身の希望に合わせて相談し、プランを作ってください（目安8分）。',
   '',
@@ -86,8 +86,8 @@ function createSurveyForms() {
   var responses = SpreadsheetApp.create('鳥海体験ガイド 実地実験 回答');
   moveToFolder_(responses.getId(), folder);
 
-  var formA = buildForm_('【A：体験ガイドAI】鳥海国定公園 アンケート', folder, responses);
-  var formB = buildForm_('【B：ChatGPT】鳥海国定公園 アンケート', folder, responses);
+  var formA = buildForm_('【A：体験ガイドAI】鳥海国定公園 アンケート', folder, responses, 'A');
+  var formB = buildForm_('【B：ChatGPT】鳥海国定公園 アンケート', folder, responses, 'B');
 
   Logger.log('フォルダ: ' + folder.getUrl());
   Logger.log('フォームA 編集: ' + formA.getEditUrl());
@@ -99,8 +99,8 @@ function createSurveyForms() {
   Logger.log('フォームB QR: https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(formB.getPublishedUrl()));
 }
 
-/** A・B 共通の質問でフォームを作り、Form を返す。 */
-function buildForm_(fileName, folder, responses) {
+/** 共通の質問とグループ別の持ち帰り用の任意欄でフォームを作り、Form を返す。 */
+function buildForm_(fileName, folder, responses, group) {
   var form = FormApp.create(fileName);
   moveToFolder_(form.getId(), folder);
   form.setTitle(PUBLIC_TITLE);
@@ -111,7 +111,7 @@ function buildForm_(fileName, folder, responses) {
   form.setShowLinkToRespondAgain(false);
   form.setPublishingSummary(false);
   form.setProgressBar(true);
-  form.setConfirmationMessage('ご協力ありがとうございました。実験者に端末をお返しください。');
+  form.setConfirmationMessage('ご協力ありがとうございました。その場でお答えの方は、実験者に端末をお返しください。');
   try {
     form.setRequireLogin(false); // Google Workspace のアカウントでだけ使える設定。個人のアカウントでは無視される
   } catch (e) {}
@@ -188,12 +188,48 @@ function buildForm_(fileName, folder, responses) {
     .setColumns(AGREE_5)
     .setRequired(true);
 
-  // ---- 3. あなたについて ----
+  // ---- 2-A. 答えた場所（全員が回答） ----
+  var locationPage = form.addPageBreakItem().setTitle('答えた場所');
+  var locationItem = form.addMultipleChoiceItem()
+    .setTitle('どこでお答えいただいていますか')
+    .setRequired(true);
+
+  // ---- 2-B. 持ち帰り用（すべて任意） ----
+  var takeHomePage = form.addPageBreakItem().setTitle('持ち帰ってお答えの方へ（任意）');
+  if (group === 'A') {
+    form.addTextItem()
+      .setTitle('体験ガイドAI で登録した呼び名（任意）')
+      .setHelpText('記録とアンケートを結びつけるためだけに使います。ご自身が特定できる名前は使わないでください。')
+      .setRequired(false);
+  } else {
+    form.addTextItem()
+      .setTitle('ChatGPT とのやり取りの回数（任意）')
+      .setHelpText('あなたが送った回数を数字で入力してください。')
+      .setValidation(FormApp.createTextValidation()
+        .requireTextMatchesPattern('^[0-9]+$')
+        .setHelpText('0以上の整数を入力してください。').build())
+      .setRequired(false);
+    form.addMultipleChoiceItem()
+      .setTitle('ChatGPT にログインして使いましたか')
+      .setChoiceValues(['ログインせずに使った', '自分のアカウントで使った', '分からない'])
+      .setRequired(false);
+    form.addTextItem()
+      .setTitle('ChatGPT の会話の共有リンク（任意）')
+      .setHelpText('ChatGPT の画面の「共有」で作れるリンク。個人が分かる内容が含まれていないか確かめてから貼ってください')
+      .setRequired(false);
+  }
+
+  // ---- 3. あなたについて（任意欄の次はそのままこのページへ） ----
   var aboutPage = form.addPageBreakItem().setTitle('あなたについて');
   doneItem.setChoices([
     doneItem.createChoice('できた', ratingPage),
     doneItem.createChoice('途中まで', ratingPage),
-    doneItem.createChoice('できなかった', aboutPage)
+    doneItem.createChoice('できなかった', locationPage)
+  ]);
+  // createChoice(value, page) は GO_TO_PAGE（goToPage）を設定する。
+  locationItem.setChoices([
+    locationItem.createChoice('その場で（実験者の端末）', aboutPage),
+    locationItem.createChoice('持ち帰って（ご自身の端末）', takeHomePage)
   ]);
   form.addMultipleChoiceItem()
     .setTitle('年代')
