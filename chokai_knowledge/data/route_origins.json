@@ -139,21 +139,21 @@
     },
     {
       "id": "ORG-0013",
-      "label": "鉾立（象潟口5合目）",
+      "label": "象潟口（鉾立・5合目）",
       "name_en": "Hokodate Trailhead (Kisakata Fifth Station)",
       "kind": "trailhead",
       "site_id": "SITE-0001",
       "sources": [{"org": "本データ", "how": "site_geo.json SITE-0001 の点（鉾立の駐車場、OSM way/567049315・way/567049337。国道・ブルーライン沿いの登山口駐車場）"}],
-      "aliases": ["ほこだて", "ほこたて", "象潟口", "きさかたぐち", "鉾立登山口", "Hokodate", "Kisakata trailhead"]
+      "aliases": ["鉾立（象潟口5合目）", "ほこだて", "ほこたて", "象潟口", "きさかたぐち", "鉾立登山口", "Hokodate", "Kisakata trailhead"]
     },
     {
       "id": "ORG-0014",
-      "label": "祓川（矢島口5合目）",
+      "label": "矢島口（祓川・5合目）",
       "name_en": "Haraigawa Trailhead (Yashima Fifth Station)",
       "kind": "trailhead",
       "site_id": "SITE-0048",
       "sources": [{"org": "本データ", "how": "site_geo.json SITE-0048 の点（祓川ヒュッテ近くの駐車場、OSM way/370050341・way/370073046）"}],
-      "aliases": ["はらいがわ", "矢島口", "やしまぐち", "祓川登山口", "Haraigawa", "Yashima trailhead"]
+      "aliases": ["祓川（矢島口5合目）", "はらいがわ", "矢島口", "やしまぐち", "祓川登山口", "Haraigawa", "Yashima trailhead"]
     },
     {
       "id": "ORG-0015",
@@ -167,12 +167,12 @@
     },
     {
       "id": "ORG-0016",
-      "label": "大平（吹浦口）",
+      "label": "吹浦口（大平）",
       "name_en": "Odaira Trailhead (Fukura)",
       "kind": "trailhead",
       "site_id": "SITE-0058",
       "sources": [{"org": "本データ", "how": "site_geo.json SITE-0058 の点（大平山荘から約50mの駐車場、OSM way/567049341・way/567049342）"}],
-      "aliases": ["おおだいら", "おおひら", "吹浦口", "ふくらぐち", "大平登山口", "Odaira", "Fukura trailhead"]
+      "aliases": ["大平（吹浦口）", "おおだいら", "おおひら", "吹浦口", "ふくらぐち", "大平登山口", "Odaira", "Fukura trailhead"]
     },
     {
       "id": "ORG-0017",

@@ -20,7 +20,7 @@ def labels(day):
 def test_summer_order_here_trailheads_then_michinoeki():
     got = labels(date(2026, 8, 10))
     assert got[0] == "現在地"
-    assert got[1:5] == ["鉾立（象潟口5合目）", "祓川（矢島口5合目）", "湯ノ台口（滝ノ小屋）", "大平（吹浦口）"]
+    assert got[1:5] == ["象潟口（鉾立・5合目）", "矢島口（祓川・5合目）", "湯ノ台口（滝ノ小屋）", "吹浦口（大平）"]
     assert got[5:] == ["道の駅おおうち", "道の駅象潟", "道の駅鳥海"]
 
 
@@ -30,5 +30,5 @@ def test_winter_hides_closed_trailheads():
 
 def test_late_spring_hides_late_opening_roads_only():
     got = labels(date(2026, 5, 20))
-    assert "祓川（矢島口5合目）" not in got and "湯ノ台口（滝ノ小屋）" not in got
-    assert "鉾立（象潟口5合目）" in got
+    assert "矢島口（祓川・5合目）" not in got and "湯ノ台口（滝ノ小屋）" not in got
+    assert "象潟口（鉾立・5合目）" in got
