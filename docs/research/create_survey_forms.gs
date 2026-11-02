@@ -70,13 +70,23 @@ var RESEARCH_NOTE = [
   '・問い合わせ先：秋田県立大学 サイバーフィジカルシステム研究室 haruka.ogawa@cps.akita-pu.ac.jp'
 ].join('\n');
 
-var TASK_TEXT = [
-  'ここで実験者に端末をお渡しください。システムの画面を開きます。',
-  '',
-  '【課題】鳥海国定公園で過ごす日帰りの予定（今日このあと、または近いうちのおでかけ）を、ご自身の希望に合わせて相談し、プランを作ってください（目安8分）。',
-  '',
-  '終わったら、この画面に戻って「次へ」を押してください。'
-].join('\n');
+// システムを使うページの案内。A・B でリンクだけ違う（2026-11-02 研究者：アンケートに沿って進めばシステムを開けるように）。
+var SYSTEM_LINKS = {
+  A: { name: '体験ガイドAI', url: 'https://mafu.cps.akita-pu.ac.jp/' },
+  B: { name: 'ChatGPT', url: 'https://chatgpt.com/' }
+};
+function taskText_(group) {
+  var link = SYSTEM_LINKS[group];
+  return [
+    '次のリンクから' + link.name + 'を開いてください（新しいタブで開きます）。',
+    link.url,
+    group === 'B' ? '※ ChatGPT にはログインせずに使ってください。' : '※ はじめての方は、呼び名を決めて登録してください（お名前や連絡先は入れないでください）。',
+    '',
+    '【課題】鳥海国定公園で過ごす日帰りの予定を、ご自身の希望に合わせて相談し、プランを作ってください（目安8分）。',
+    '',
+    '終わったら、この画面に戻って「次へ」を押してください。'
+  ].join('\n');
+}
 
 var AGREE_5 = ['1', '2', '3', '4', '5'];
 var AGREE_HELP = '1 まったくそう思わない　2 あまりそう思わない　3 どちらともいえない　4 ややそう思う　5 とてもそう思う';
@@ -86,8 +96,8 @@ function createSurveyForms() {
   var responses = SpreadsheetApp.create('鳥海体験ガイド 実地実験 回答');
   moveToFolder_(responses.getId(), folder);
 
-  var formA = buildForm_('【A：体験ガイドAI】鳥海国定公園 アンケート', folder, responses);
-  var formB = buildForm_('【B：ChatGPT】鳥海国定公園 アンケート', folder, responses);
+  var formA = buildForm_('A', '【A：体験ガイドAI】鳥海国定公園 アンケート', folder, responses);
+  var formB = buildForm_('B', '【B：ChatGPT】鳥海国定公園 アンケート', folder, responses);
 
   Logger.log('フォルダ: ' + folder.getUrl());
   Logger.log('フォームA 編集: ' + formA.getEditUrl());
@@ -100,7 +110,7 @@ function createSurveyForms() {
 }
 
 /** A・B 共通の質問でフォームを作り、Form を返す。 */
-function buildForm_(fileName, folder, responses) {
+function buildForm_(group, fileName, folder, responses) {
   var form = FormApp.create(fileName);
   moveToFolder_(form.getId(), folder);
   form.setTitle(PUBLIC_TITLE);
@@ -147,7 +157,7 @@ function buildForm_(fileName, folder, responses) {
     .setRequired(true);
 
   // ---- 移るページ ----
-  form.addPageBreakItem().setTitle('システムを使ってください').setHelpText(TASK_TEXT);
+  form.addPageBreakItem().setTitle('システムを使ってください').setHelpText(taskText_(group));
 
   // ---- 2. 使った後の質問 ----
   form.addPageBreakItem().setTitle('システムを使ったあとに');
