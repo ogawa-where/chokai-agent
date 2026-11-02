@@ -72,16 +72,17 @@ var RESEARCH_NOTE = [
 
 // 両群に同じ想定を提示し、参加者が自分で指定されたシステムを開く。
 var SCENARIO = '今度の休日に、鳥海国定公園へ日帰りで出かけると想定してください。誰と行くか・何をしたいかは、ご自身の希望で決めてかまいません。';
+// 群の割り当て（2026-11-02 研究者）：A＝ChatGPT、B＝体験ガイドAI。フォームには A・B の文字を出さない
 var SYSTEM_LINKS = {
-  A: { name: '体験ガイドAI', url: 'https://mafu.cps.akita-pu.ac.jp/' },
-  B: { name: 'ChatGPT', url: 'https://chatgpt.com/' }
+  chatgpt: { name: 'ChatGPT', url: 'https://chatgpt.com/' },
+  chokai: { name: '体験ガイドAI', url: 'https://mafu.cps.akita-pu.ac.jp/' }
 };
 function taskText_(group) {
   var link = SYSTEM_LINKS[group];
   return [
     '次のリンクから' + link.name + 'を開いてください（新しいタブで開きます）。',
     link.url,
-    group === 'B' ? '※ ChatGPT にはログインせずに使い、新しいチャットで始めてください。終わったあと、会話の全文をこのフォームに貼り付けていただきます。' : '※ はじめての方は、呼び名を決めて登録してください（お名前や連絡先は入れないでください）。',
+    group === 'chatgpt' ? '※ ChatGPT にはログインせずに使い、新しいチャットで始めてください。終わったあと、会話の全文をこのフォームに貼り付けていただきます。' : '※ はじめての方は、呼び名を決めて登録してください（お名前や連絡先は入れないでください）。',
     '',
     SCENARIO,
     '【課題】この想定の日帰りの予定を、ご自身の希望に合わせて相談し、プランを作ってください（目安8分）。',
@@ -98,14 +99,14 @@ function createSurveyForms() {
   var responses = SpreadsheetApp.create('鳥海体験ガイド 学内比較実験 回答');
   moveToFolder_(responses.getId(), folder);
 
-  var formA = buildForm_('A', '【学内A：体験ガイドAI】鳥海国定公園 アンケート', folder, responses);
-  var formB = buildForm_('B', '【学内B：ChatGPT】鳥海国定公園 アンケート', folder, responses);
+  var formA = buildForm_('chatgpt', '【学内A】鳥海国定公園 アンケート', folder, responses);   // A＝ChatGPT
+  var formB = buildForm_('chokai', '【学内B】鳥海国定公園 アンケート', folder, responses);    // B＝体験ガイドAI
 
   Logger.log('フォルダ: ' + folder.getUrl());
-  Logger.log('学内フォームA 編集: ' + formA.getEditUrl());
-  Logger.log('学内フォームA 回答: ' + formA.getPublishedUrl());
-  Logger.log('学内フォームB 編集: ' + formB.getEditUrl());
-  Logger.log('学内フォームB 回答: ' + formB.getPublishedUrl());
+  Logger.log('学内フォームA（ChatGPT）編集: ' + formA.getEditUrl());
+  Logger.log('学内フォームA（ChatGPT）回答: ' + formA.getPublishedUrl());
+  Logger.log('学内フォームB（体験ガイドAI）編集: ' + formB.getEditUrl());
+  Logger.log('学内フォームB（体験ガイドAI）回答: ' + formB.getPublishedUrl());
   Logger.log('回答の集計: ' + responses.getUrl());
   Logger.log('学内フォームA QR: https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(formA.getPublishedUrl()));
   Logger.log('学内フォームB QR: https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(formB.getPublishedUrl()));
@@ -161,7 +162,7 @@ function buildForm_(group, fileName, folder, responses) {
 
   // ---- 記録とアンケートの結びつけ（両群とも必須） ----
   form.addPageBreakItem().setTitle('記録とアンケートを結びつけるために');
-  if (group === 'A') {
+  if (group === 'chokai') {
     form.addTextItem()
       .setTitle('体験ガイドAI で登録した呼び名')
       .setHelpText('記録とアンケートを結びつけるためだけに使います。お名前など個人が分かるものは使わないでください')
