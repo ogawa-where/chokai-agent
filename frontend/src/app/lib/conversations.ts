@@ -106,3 +106,20 @@ export async function changeSidebarItem(path: string, method: "PATCH" | "DELETE"
   if (response.status === 401) throw new AuthError();
   if (!response.ok) throw new ApiError(response.status, undefined, t("err.network"));
 }
+
+
+export interface Proposal {
+  proposal_no: number;
+  snapshot_id: number;
+  seq: number;
+  note: string;
+  activities: { no: number; title: string }[];
+  created_at: string;
+  saved: boolean;
+  payload: PlanPayload;
+}
+
+export async function getProposals(id: number): Promise<Proposal[]> {
+  const rows = await call<Proposal[]>("GET", `/conversations/${id}/proposals`, false);
+  return Array.isArray(rows) ? rows : [];
+}

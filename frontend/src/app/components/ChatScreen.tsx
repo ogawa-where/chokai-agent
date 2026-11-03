@@ -41,7 +41,7 @@ import { statusFromTool, type BeechStatus } from "../lib/beech";
 import { useRoute } from "../lib/useRoute";
 import { Sidebar } from "./Sidebar";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 
 import {
   CHAT_ANCHOR_TOP_OFFSET,
@@ -67,6 +67,8 @@ import {
   createConversation,
   getLatestConversation,
   getConversation,
+  getProposals,
+  type Proposal,
   getConversationOrNull,
   isPlanNote,
   type ConversationDetail,
@@ -88,6 +90,7 @@ import { ToolTrace, planTraceEntries, type ToolTraceEntry } from "./ToolTrace";
 
 
 export interface ChatMessage {
+  proposalPlan?: PlanPayload;
   role: "user" | "assistant";
   text: string;
   /** そのターンのツール実行トレース（表示専用。LLM へは送らない）。 */
@@ -155,12 +158,14 @@ const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
 /** 保存された会話を画面のメッセージ列に戻す。
  * cancelled assistant messages are normal replies, including their durable plan anchor. */
 function restoredMessages(detail: ConversationDetail): ChatMessage[] {
+  const replied = new Set(detail.messages.filter(m => m.role === "assistant")
+    .map(m => (m.meta?.plan_payload as PlanPayload | undefined)?.snapshot_id).filter(Boolean));
   return detail.messages.map((m) =>
     isPlanNote(m)
       ? typeof m.meta.answer === "string"
-        ? { role: "user", text: m.meta.answer, hasPlan: true }
-        : { role: "user", text: m.content, note: true }
-      : { role: m.role, text: m.content, toolTrace: planTraceEntries(m.meta?.trace), highlights: parseHighlights(m.meta?.highlights), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
+        ? { role: "user", text: m.meta.answer, hasPlan: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
+        : { role: "user", text: m.content, note: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
+      : { role: m.role, text: m.content, proposalPlan: m.meta?.plan_payload as PlanPayload | undefined, toolTrace: planTraceEntries(m.meta?.trace), highlights: parseHighlights(m.meta?.highlights), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
   );
 }
 
@@ -215,6 +220,7 @@ export function ChatScreen({
   // 進行中のターンで plan イベントを受け取ったか（要約カードを応答の下に出す）。
   const [planThisTurn, setPlanThisTurn] = useState(false);
   const planThisTurnRef = useRef(false);
+  const receivedPlanRef = useRef<PlanPayload | undefined>(undefined);
   const [panelOpen, setPanelOpen] = useState(true);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [freeAnswer, setFreeAnswer] = useState(false);
@@ -493,6 +499,7 @@ export function ChatScreen({
               pendingPlanStatus = payload.status;
             }
 
+            receivedPlanRef.current = payload;
             planner.receive(payload);
             planThisTurnRef.current = true;
             setPlanThisTurn(true);
@@ -614,6 +621,7 @@ export function ChatScreen({
           citations: done.citations ?? [],
           finishReason: done.finish_reason,
           hasPlan: planThisTurnRef.current,
+          proposalPlan: planThisTurnRef.current && receivedPlanRef.current?.proposal_no ? receivedPlanRef.current : undefined,
         },
       ]);
     } catch (e) {
@@ -644,6 +652,7 @@ export function ChatScreen({
           replayThought: true,
           failed: true,
           hasPlan: planThisTurnRef.current,
+          proposalPlan: planThisTurnRef.current && receivedPlanRef.current?.proposal_no ? receivedPlanRef.current : undefined,
         },
       ]);
     } finally {
@@ -831,7 +840,7 @@ export function ChatScreen({
         const text = payload.status === "ok" ? payload.reply_message
           : payload.status === "need_question" || payload.status === "need_experience" ? payload.question?.text
           : payload.reply_message ?? payload.notes[0];
-        const reply = payload.reply_message;
+        const reply = payload.reply_message ?? (payload.status === "ok" && payload.proposal_no && payload.change_note ? "" : undefined);
         const revealId = createClientTurnId();
         // /chat のストリーミングと保存された会話は、この /plan の間合いに入れない。
         if ((answer !== undefined || payload.request_message || payload.trace?.length) && text) setRevealRequest({ id: revealId, text, payload, kind: revealKind(planner.plan, payload), rowCount: planTraceEntries(payload.trace).length });
@@ -843,16 +852,16 @@ export function ChatScreen({
             freeAnswerAnchorRef.current = false;
             setMessages(messages => [...messages, { role: "user", text: requestMessage, hasPlan: true }]);
           }
-          if (reply) {
+          if (reply !== undefined) {
             storedReply = true;
-            setMessages(messages => [...messages, { role: "assistant", text: reply, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: true }]);
+            setMessages(messages => [...messages, { role: "assistant", text: reply, proposalPlan: payload.proposal_no ? payload : undefined, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: !!reply }]);
           }
           return;
         }
         setMessages(messages => messages.flatMap((m, index) => m === bubble ? [
           ...(payload.question_message && !(messages[index - 1]?.role === "assistant" && messages[index - 1]?.text === payload.question_message) ? [{ role: "assistant" as const, text: payload.question_message, hasPlan: true, thought: planner.plan?.thought, elapsed_ms: planner.plan?.elapsed_ms, toolTrace: planTraceEntries(planner.plan?.trace) }] : []),
           m,
-          ...(reply ? [{ role: "assistant" as const, text: reply, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: true }] : []),
+          ...(reply !== undefined ? [{ role: "assistant" as const, text: reply, proposalPlan: payload.proposal_no ? payload : undefined, revealId, highlights: parseHighlights(payload.reply_highlights), hasPlan: true, thought: payload.thought, elapsed_ms: payload.elapsed_ms, toolTrace: planTraceEntries(payload.trace), replayThought: !!reply }] : []),
         ] : [m]));
       }).then(
         (note) => {
@@ -920,10 +929,37 @@ export function ChatScreen({
     } finally { if (mountedRef.current) setLoadState("ready"); }
   };
   const plan = planner.plan;
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [selectedProposal, setSelectedProposal] = useState<PlanPayload | null>(null);
+  useEffect(() => {
+    let active = true;
+    setSelectedProposal(null);
+    setProposals([]);
+    if (conversationId !== null && plan?.proposal_no) getProposals(conversationId).then(rows => {
+      if (active) setProposals(rows);
+    }).catch(e => { if (active && e instanceof AuthError) onAuthError?.(); });
+    return () => { active = false; };
+  }, [conversationId, plan?.snapshot_id, plan?.proposal_no]);
+  const displayedPlan = selectedProposal ?? plan;
+  const historical = !!selectedProposal && selectedProposal.snapshot_id !== plan?.snapshot_id;
+  const openProposal = (payload: PlanPayload) => {
+    setSelectedProposal(payload.snapshot_id === plan?.snapshot_id ? null : payload);
+    setPanelOpen(true);
+    if (!overlayOpen) openOverlay();
+  };
+  const proposalIndex = proposals.findIndex(p => p.proposal_no === displayedPlan?.proposal_no);
+  const proposalNavigation = displayedPlan?.proposal_no ? (
+    <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" data-testid="proposal-navigation">
+      <button type="button" className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full disabled:opacity-30" aria-label={lang === "ja" ? "前の案" : "Previous proposal"} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1].payload)}><ChevronLeft size={20} /></button>
+      <span>{lang === "ja" ? "案" : "Proposal "}{displayedPlan.proposal_no}</span>
+      <button type="button" className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full disabled:opacity-30" aria-label={lang === "ja" ? "次の案" : "Next proposal"} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1].payload)}><ChevronRight size={20} /></button>
+      {historical && <button type="button" className="plan-chip ml-2" onClick={() => setSelectedProposal(null)}>{lang === "ja" ? "最新の案に戻る" : "Back to latest"}</button>}
+    </div>
+  ) : null;
 
   // --- 「このプランを登録」（§5.1。POST /plans/saved） ---------------------------
   // 今のプランの snapshot の id（サーバが送る plan はどれも snapshot_id を持つ。M1）。
-  const currentSnapshotId = plan?.snapshot_id ?? null;
+  const currentSnapshotId = displayedPlan?.snapshot_id ?? null;
   // 登録の状態はどの snapshot のものかと組で持ち、今の snapshot のものだけ出す。応答が届く前に
   // プランが変わったら、古い結果（「登録しました」）は新しいプランに出さない（計画3 最終レビュー M2）。
   const [save, setSave] = useState<{ snapshotId: number | null; state: SaveState }>({
@@ -982,7 +1018,9 @@ export function ChatScreen({
         onNewConversation: () => void handleNewConversation(),
       }
     : null;
-  const showPanel = wide && panelOpen && planReady && planControls !== null;
+  const panelControls = planControls && displayedPlan ? { ...planControls, plan: displayedPlan, historical, proposalNavigation } : null;
+  const panelReady = displayedPlan?.status === "ok" && !revealing && !chatTraceWaiting;
+  const showPanel = wide && panelOpen && panelReady && planControls !== null;
   const latestReply = messages.reduce((last, m, i) => m.role === "assistant" || m.note || m.hasPlan ? i : last, -1);
   const lastPlanReply = messages.reduce((last, m, i) => m.hasPlan || m.note ? i : last, -1);
   // 聞き取り中は文だけの返事の後にも回答できるようにする。送信中と完成したプランの位置は維持する。
@@ -1169,7 +1207,7 @@ export function ChatScreen({
     );
   }, [desktopEmptyLayout, messages, pending, tailSpacerHeight]);
 
-  const guidedVisible = (!pending && planAnchor === latestReply) || (pending && planThisTurn);
+  const guidedVisible = !historical && ((!pending && planAnchor === latestReply) || (pending && planThisTurn));
 
   const planBlock =
     plan && planControls ? (
@@ -1183,7 +1221,7 @@ export function ChatScreen({
         {!revealing && !chatTraceWaiting && <div className="contents">
         {!revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
         {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
-        {(plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
+        {!historical && (plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {planner.queuePosition != null && !pending && <ToolTrace entries={[]} queuePosition={planner.queuePosition} />}
         {showRebuilding && !pending && planner.queuePosition == null && (
@@ -1198,8 +1236,8 @@ export function ChatScreen({
         )}
         {plan.status === "ok" ? (
           <>
-            {!wide && (
-              <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={openOverlay} onAction={handlePlanAction} busy={busy} />
+            {(!wide || plan.proposal_no) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
+              <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={handlePlanAction} busy={busy} />
             )}
             {wide && !panelOpen && (
               <button
@@ -1225,14 +1263,14 @@ export function ChatScreen({
         {plan.status === "no_plan" && <>
           {!pending && plan.reply_message && !messages.some(m => m.role === "assistant" && m.text === plan.reply_message) && <p className="bubble-assistant">{plan.reply_message}</p>}
           <NoPlanDetails plan={plan} />
-          <PlanChips plan={plan} disabled={busy} onAction={handlePlanAction} />
+          {!historical && <PlanChips plan={plan} disabled={busy} onAction={handlePlanAction} />}
         </>}
         {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{plan.question.text}</p>}
         {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {guidedVisible && (plan.status === "ok" || plan.status === "need_question") && plan.question && <QuestionCard question={cardQuestion ?? plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
-        {!showPanel && <NewConversationSuggest controls={planControls} />}
+        {!historical && !showPanel && <NewConversationSuggest controls={planControls} />}
         {planner.error && !showPanel && !overlayOpen && (
           <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
             {planner.error}
@@ -1403,8 +1441,8 @@ export function ChatScreen({
                           {t("chat.budget")}
                         </p>
                       )}
-                      {/* プランは、プランに関わった最後のメッセージ（plan を受けた応答か、見えない /plan の印）の直後に1つだけ。
-                          質問だけのやり取りではプランは動かず、会話は下へ続く。/plan の操作では印が最下部に足されるのでプランも最下部へ。 */}
+                      {/* 案の札は当時の返答に残す。現在の条件・質問は最新のアンカーに置く。 */}
+                      {m.proposalPlan?.status === "ok" && (m.proposalPlan.snapshot_id !== plan?.snapshot_id || (!revealing && !chatTraceWaiting)) && <PlanSummaryCard plan={m.proposalPlan} onOpen={() => openProposal(m.proposalPlan!)} />}
                       {i === planAnchor && !(pending && planThisTurn) && planBlock}
                     </div>
                   ))}
@@ -1465,8 +1503,8 @@ export function ChatScreen({
       </div>
       {showPanel && (
         <PlanPanel
-          controls={planControls!}
-          onClose={() => setPanelOpen(false)}
+          controls={panelControls!}
+          onClose={() => { setPanelOpen(false); setSelectedProposal(null); }}
           onSave={handleSave}
           saveState={saveState}
           snapshotId={currentSnapshotId}
@@ -1474,10 +1512,10 @@ export function ChatScreen({
           onAuthError={onAuthError}
         />
       )}
-      {!wide && overlayOpen && planReady && planControls && (
+      {!wide && overlayOpen && panelReady && planControls && (
         <PlanOverlay
-          controls={planControls}
-          onClose={closeOverlay}
+          controls={panelControls!}
+          onClose={() => { closeOverlay(); setSelectedProposal(null); }}
           onSave={handleSave}
           saveState={saveState}
           snapshotId={currentSnapshotId}
