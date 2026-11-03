@@ -1541,6 +1541,15 @@ async def stream_chat_turn(
                 messages[index] = HumanMessage(content=stripped)
                 break
         turn.user_text = stripped
+    if turn.plan_payload is not None:
+        from app.usecases.proposals import comparison_answer
+        comparison = comparison_answer(turn.user_text, turn.plan_payload.comparison_proposals,
+                                       turn.plan_payload.proposal_no, turn.lang)
+        if comparison:
+            yield _event('token', TokenEvent(text=comparison))
+            yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
+                                         tool_calls=0, context_chars_used=0))
+            return
     previous_messages = list(messages)
     def message_role(m):
         return m.get('role') if isinstance(m, dict) else getattr(m, 'role', None) or {'human': 'user', 'ai': 'assistant'}.get(getattr(m, 'type', ''))

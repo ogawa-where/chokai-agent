@@ -560,6 +560,7 @@ class PlanPayload(BaseModel):
     question_candidates: list[QuestionCandidate] = Field(default_factory=list)
     proposal_no: int = Field(default=1, ge=1)
     proposal_note: str = ""
+    comparison_proposals: list[dict] = Field(default_factory=list, exclude=True)
     other_proposals: list[dict] = Field(default_factory=list, exclude=True)
     undo_proposal_no: int | None = None
     can_undo: bool = Field(default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる。§4.3）")

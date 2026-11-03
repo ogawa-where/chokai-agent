@@ -1203,3 +1203,19 @@ body { font-variant-numeric: tabular-nums; }
 
 /* Keep the walking notice aligned with the route controls on narrow screens. */
 .route-walk-note { padding: 4px 16px; }
+
+.proposal-comparison { font-size: 14px; }
+.proposal-comparison .plan-chip { min-height: 44px; }
+.proposal-comparison h3 { margin: 12px 0; font-weight: 600; }
+.proposal-comparison ul { padding-left: 20px; list-style: disc; }
+.proposal-comparison .proposal-line { padding: 8px; border-left: 3px solid transparent; }
+.proposal-comparison .proposal-changed { border-left: 3px solid var(--primary); padding-left: 8px; }
+.proposal-selected { background: var(--primary); color: var(--primary-foreground); }
+.proposal-desktop { display: none; }
+@media (min-width: 768px) {
+  .proposal-mobile { display: none; }
+  .proposal-desktop { display: table; width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .proposal-desktop th, .proposal-desktop td { padding: 10px 6px; vertical-align: top; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; text-align: left; }
+  .proposal-desktop th:first-child { width: 64px; }
+  .proposal-cell-changed { background: var(--accent-soft); }
+}
