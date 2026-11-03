@@ -13,13 +13,15 @@ from app.usecases.planning.travel import origin_minutes
 ])
 def test_named_places(query, label):
     found = search_places(query)
-    assert found and label in found[0]['label']
+    assert found and any(label in row['label'] for row in found)
+    expected_first = 'カダーレ駐車場' if query in {'カダーレ', 'かだーれ'} else label
+    assert found[0]['label'] == expected_first
     assert found[0]['lat'] and found[0]['lon']
 
 
-def test_short_and_curated_priority():
+def test_short_and_exact_label_priority():
     assert search_places('か') == []
-    assert search_places('象潟')[0]['id'].startswith('ORG-')
+    assert search_places('象潟')[0]['label'] == '象潟'
 
 
 def test_chat_and_selected_osm_id_travel():
@@ -74,3 +76,72 @@ async def test_chat_origin_is_saved_in_plan_state():
         Settings(question_writer=False, intake_questions=True))
     assert result.plan_state.origin.ref.startswith('osm:')
     assert result.plan_state.origin.label == '秋田県立大学 本荘キャンパス'
+
+
+@pytest.mark.parametrize('query,origin_id', [
+    ('にかほ市役所', 'ORG-0010'), ('羽後本荘', 'ORG-0023'),
+])
+def test_reported_cross_source_duplicates(query, origin_id, monkeypatch):
+    from app.usecases import places
+    osm, aliases = places._osm(str(places.get_settings().knowledge_data_dir))
+    origin = next(o for o in get_planning_data().origins if o.id == origin_id)
+    # The bundled city-hall OSM point is about 10 km away. Model the
+    # reported same-place case within the specified 1 km radius.
+    rows = [dict(o, lat=origin.lat + .006, lon=origin.lon)
+            if o['osm'] == 'way/755464752' else o for o in osm]
+    monkeypatch.setattr(places, '_osm', lambda _: (rows, aliases))
+    found = search_places(query, limit=50)
+    assert found[0]['id'] == origin_id
+    assert not any(row['id'].startswith('osm:') and query in row['label'] for row in found)
+
+
+def test_chokaisan_label_precedes_station_alias():
+    found = search_places('鳥海山', limit=50)
+    assert found[0]['label'] == '鳥海山'
+    assert found[0]['kind'] == 'natural=volcano'
+    assert found[0]['id'].startswith('osm:')
+    assert next(i for i, row in enumerate(found) if row['id'] == 'ORG-0024') > 0
+
+
+def test_label_quality_precedes_source_priority(monkeypatch):
+    from types import SimpleNamespace
+    from app.usecases import places
+    origin = SimpleNamespace(id='ORG-test', label='別の施設', name_en='',
+                             kind='station', lat=39, lon=140, aliases=['試験'])
+    rows = [dict(name=name, kind='amenity=clinic', lat=39 + i * .02, lon=140,
+                 osm=f'node/{i}')
+            for i, name in enumerate(['新試験場', '試験場', '試験'])]
+    monkeypatch.setattr(places, '_osm', lambda _: (rows, []))
+    assert [r['label'] for r in search_places('試験', data=SimpleNamespace(origins=[origin]))] == [
+        '試験', '試験場', '新試験場', '別の施設']
+
+
+def test_deduplication_distance_and_normalization(monkeypatch):
+    from types import SimpleNamespace
+    from app.usecases import places
+    origin = SimpleNamespace(id='ORG-test', label='試験 駅', name_en='',
+                             kind='station', lat=39, lon=140, aliases=[])
+    rows = [dict(name='試験', kind='railway=station', lat=lat, lon=140,
+                 osm=f'node/{i}')
+            for i, lat in enumerate([39.007, 39.02, 39.024, 39.03])]
+    monkeypatch.setattr(places, '_osm', lambda _: (rows, []))
+    found = search_places('試験', data=SimpleNamespace(origins=[origin]))
+    assert {r['id'] for r in found} == {'ORG-test', 'osm:node/1', 'osm:node/3'}
+
+
+def test_city_hall_query_returns_only_curated_origin():
+    # OSM の「仁賀保市役所」(way/755464752) は実際の庁舎から約10km離れた点なので
+    # 別名から外した。市役所の検索は ORG-0010 だけを返す。
+    found = search_places('にかほ市役所')
+    assert {row['id'] for row in found} == {'ORG-0010'}
+
+
+def test_curated_origin_wins_equal_label_quality(monkeypatch):
+    from types import SimpleNamespace
+    from app.usecases import places
+    origin = SimpleNamespace(id='ORG-test', label='試験場', name_en='',
+                             kind='station', lat=39, lon=140, aliases=[])
+    row = dict(name='試験場', kind='railway=station', lat=40, lon=140, osm='node/1')
+    monkeypatch.setattr(places, '_osm', lambda _: ([row], []))
+    assert [r['id'] for r in search_places('試験', data=SimpleNamespace(origins=[origin]))] == [
+        'ORG-test', 'osm:node/1']

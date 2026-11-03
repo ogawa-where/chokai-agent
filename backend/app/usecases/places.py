@@ -62,16 +62,29 @@ def search_places(q, limit=10, lang='ja', data=None):
             if alias['target'] in (row['id'], row['label']):
                 names += alias['alias']
                 row['label'] = alias['label']
-        normalized = [normalize(s) for s in names if s]
+        normalized = [normalize(s) for s in [row['label'], *names] if s]
         if q == row['id'] or any(query in s for s in normalized):
-            quality = 0 if q == row['id'] or query in normalized else 1 if any(s.startswith(query) for s in normalized) else 2
+            label = normalize(row['label'])
+            quality = (0 if q == row['id'] or query == label else
+                       1 if label.startswith(query) else 2 if query in label else 3)
             key = row['kind'].split('=')[-1]
             weight = 0 if key in {'townhall', 'university', 'station', 'community_centre', 'viewpoint', 'peak'} or row['kind'].startswith('tourism=') else 2 if key in {'clinic', 'fire_station', 'hamlet'} else 1
-            matches.append(((row['priority'], quality, weight, len(row['label']), row['id']), row))
+            matches.append(((quality, row['priority'], weight, len(row['label']), row['id']), row))
+    # Resolve cross-source duplicates before ranking: even an exact OSM label
+    # must yield to a nearby curated origin with a longer display name.
+    origins = [row for _, row in matches if row['priority'] == 0]
     result = []
     for _, row in sorted(matches, key=lambda item: item[0]):
-        if any(normalize(row['label']) == normalize(r['label']) and _km(row['lat'], row['lon'], r['lat'], r['lon']) <= .3 for r in result):
-            continue
+        if row['priority'] == 1:
+            label = normalize(row['label'])
+            if any((label in normalize(o['label']) or normalize(o['label']) in label)
+                   and _km(row['lat'], row['lon'], o['lat'], o['lon']) <= 1
+                   for o in origins):
+                continue
+            if any(r['id'].startswith('osm:') and label == normalize(r['label'])
+                   and _km(row['lat'], row['lon'], r['lat'], r['lon']) <= .5
+                   for r in result):
+                continue
         result.append({k: row[k] for k in ('id', 'label', 'kind', 'lat', 'lon')} | {
             'category': category(row['kind']), 'municipality': row.get('municipality', ''),
             'name_en': row['name_en'] or ''})
