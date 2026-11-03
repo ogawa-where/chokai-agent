@@ -1638,6 +1638,9 @@ def lunch_request(text: str) -> bool:
 
 def normal_plan_readers(turn: PlanTurn) -> bool:
     """操作の形では保持できない既存の読み取りは通常の計画経路へ渡す。"""
+    from app.usecases.planning.directions import requested
+    if requested(turn.user_text):
+        return True
     text = turn.user_text
     today = (turn.now or datetime.now(JST)).date()
     from app.usecases.planning.edit_ops import ops_from_text
@@ -1679,6 +1682,9 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
 
 def recognized_plan_request(turn: PlanTurn) -> bool:
     """既存の判定か操作の読み取りが認識した依頼。"""
+    from app.usecases.planning.directions import requested
+    if requested(turn.user_text):
+        return True
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_parse import is_plan_question
     if turn.ask_only or is_plan_question(turn.user_text):
@@ -1749,6 +1755,26 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
+    from app.usecases.planning import directions
+    if shown is not None and (shown.status == 'ok' and directions.requested(turn.user_text)
+            or shown.question and shown.question.key == 'proposal_direction'):
+        selected = directions.direction(turn.user_text)
+        if selected:
+            weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
+            payload = directions.rebuild(shown, selected, now, weather, data, lang)
+            turn.payloads.append(payload)
+            return payload
+        from app.usecases.planning.edit_parse import mentioned_activities
+        if (not directions.direction(turn.user_text) and not mentioned_activities(turn.user_text, data)
+                and not car_mention(turn.user_text) and not find_date_phrases(turn.user_text, now.date())
+                and not _named_effort(turn.user_text)):
+            payload = shown.model_copy(deep=True)
+            payload.status = 'need_question'
+            payload.question = directions.question(shown, data, lang)
+            payload.change_note = None
+            payload.notes = []
+            turn.payloads.append(payload)
+            return payload
     from app.usecases.planning.edit_parse import is_plan_question
     if (turn.ask_only or is_plan_question(turn.user_text) or is_question(turn.user_text) and not recognized_plan_request(turn)) and shown is not None and shown.status == "ok":
         turn.question = True
@@ -3284,6 +3310,8 @@ async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
     data = get_planning_data(settings)
+    if shown and shown.question and shown.question.key == 'proposal_direction':
+        return None
     if shown and shown.status == 'no_plan':
         from app.usecases.planning.intake_read import no_plan_change
         if no_plan_change(turn.user_text, now.date(), data, turn.lang):
