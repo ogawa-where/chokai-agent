@@ -352,8 +352,8 @@ def osrm_calls(monkeypatch):
 
     real = routes.build_route
 
-    async def with_mock(payload, origin, settings, *, transport=None, lang="ja"):
-        return await real(payload, origin, settings, transport=httpx.MockTransport(handler), lang=lang)
+    async def with_mock(payload, origin, settings, *, transport=None, lang="ja", **kwargs):
+        return await real(payload, origin, settings, transport=httpx.MockTransport(handler), lang=lang, **kwargs)
 
     monkeypatch.setattr(routes, "build_route", with_mock)
     box = {"settings": _settings()}
@@ -896,3 +896,32 @@ async def test_lunch_route_uses_chronological_visit_numbers_from_old_payload():
         transport=httpx.MockTransport(lambda r: httpx.Response(200, json=OK)))
     assert [(leg.from_no, leg.to_no) for leg in out.legs] == [(0, 1), (1, 2), (2, 3)]
     assert payload.slots[1].kind == "lunch" and payload.slots[1].no == 2
+
+
+def test_plan79_places_requires_login(api, mrepos, osrm_calls):
+    assert api.get('/route/places?q=カダーレ').status_code == 401
+
+
+def test_plan79_places_api(api, mrepos, osrm_calls):
+    _login(api)
+    response = api.get('/route/places', params={'q': '本荘キャンパス', 'limit': 1})
+    assert response.status_code == 200
+    assert response.json()[0]['label'] == '秋田県立大学 本荘キャンパス'
+    assert response.json()[0]['id'].startswith('osm:')
+    assert api.get('/route/places?q=か').json() == []
+
+
+def test_plan79_osm_snapshot_routes_by_coordinates(api, mrepos, osrm_calls):
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.origin import stated_origin
+    _login(api)
+    origin = stated_origin('秋田県立大学本荘キャンパスから', get_planning_data())
+    payload = _three_stops()
+    payload.plan_state.origin = origin
+    conv = _run(mrepos.create_conversation(_me(api), 'OSM test'))
+    snap = _run(mrepos.add_snapshot(conv.id, payload.model_dump(mode='json'), {}, None, 'chat', None))
+    response = api.post('/route', json={'conversation_id': conv.id, 'snapshot_id': snap.id})
+    assert response.status_code == 200
+    assert response.json()['error'] is None
+    assert response.json()['origin'] == {'lat': origin.lat, 'lon': origin.lon}
+    assert osrm_calls['calls'][0][0] == (origin.lat, origin.lon)

@@ -138,7 +138,7 @@ class LatLon(BaseModel):
 
 class Origin(BaseModel):
     kind: Literal["here", "station", "place"]
-    ref: str | None = Field(default=None, max_length=40, pattern=r"^(?:ORG|SITE)-[A-Za-z0-9-]+$")
+    ref: str | None = Field(default=None, max_length=40, pattern=r"^(?:(?:ORG|SITE)-[A-Za-z0-9-]+|osm:(?:node|way|relation)/[0-9]+)$")
     label: str = Field(max_length=80)
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
@@ -147,7 +147,8 @@ class Origin(BaseModel):
 
     @model_validator(mode="after")
     def private_coordinates(self):
-        if self.kind != "station":
+        # OSM landmarks are public points; retain their exact coordinates for routing.
+        if self.kind != "station" and not (self.ref or "").startswith("osm:"):
             self.lat, self.lon = round(self.lat, 2), round(self.lon, 2)
         return self
 
