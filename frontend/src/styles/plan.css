@@ -50,6 +50,10 @@
 .plan-map .leaflet-control-zoom.leaflet-bar a.leaflet-disabled {
   color: var(--muted-foreground);
 }
+/* 指で操作する端末ではピンチで拡大できるので、＋−のボタンは出さない（小さな地図の上で場所を取る。2026-11-04） */
+@media (pointer: coarse) {
+  .plan-map .leaflet-control-zoom.leaflet-bar { display: none; }
+}
 
 @layer components {
   .plan-panel {
