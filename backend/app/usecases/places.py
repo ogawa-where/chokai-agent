@@ -65,8 +65,11 @@ def search_places(q, limit=10, lang='ja', data=None):
         normalized = [normalize(s) for s in [row['label'], *names] if s]
         if q == row['id'] or any(query in s for s in normalized):
             label = normalize(row['label'])
+            # 別名・読みの先頭一致（「カダ」→ 別名カダーレ）も表示名の先頭一致と同格に扱い、
+            # 施設の種類（weight）で駐車場より本体を上にする
             quality = (0 if q == row['id'] or query == label else
-                       1 if label.startswith(query) else 2 if query in label else 3)
+                       1 if any(s.startswith(query) for s in normalized) else
+                       2 if query in label else 3)
             key = row['kind'].split('=')[-1]
             weight = 0 if key in {'townhall', 'university', 'station', 'community_centre', 'viewpoint', 'peak'} or row['kind'].startswith('tourism=') else 2 if key in {'clinic', 'fire_station', 'hamlet'} else 1
             matches.append(((quality, row['priority'], weight, len(row['label']), row['id']), row))

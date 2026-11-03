@@ -10,7 +10,7 @@ export function PlaceSearch({
   onSelect: (place: Place) => void;
   disabled?: boolean;
 }) {
-  const { lang } = useLang();
+  const { lang, t } = useLang();
   const en = lang === "en";
   const id = useId();
   const [query, setQuery] = useState("");
@@ -70,6 +70,7 @@ export function PlaceSearch({
         aria-controls={`${id}-list`}
         aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
         disabled={disabled}
+        placeholder={t("chat.place_search_placeholder")}
         className="route-search-input w-full min-h-11 bg-input-background text-foreground"
         value={query}
         onChange={(e) => {

@@ -14,7 +14,7 @@ from app.usecases.planning.travel import origin_minutes
 def test_named_places(query, label):
     found = search_places(query)
     assert found and any(label in row['label'] for row in found)
-    expected_first = 'カダーレ駐車場' if query in {'カダーレ', 'かだーれ'} else label
+    expected_first = label  # 別名カダーレの先頭一致は駐車場（表示名の先頭一致）より施設本体を上に
     assert found[0]['label'] == expected_first
     assert found[0]['lat'] and found[0]['lon']
 
@@ -112,8 +112,9 @@ def test_label_quality_precedes_source_priority(monkeypatch):
                  osm=f'node/{i}')
             for i, name in enumerate(['新試験場', '試験場', '試験'])]
     monkeypatch.setattr(places, '_osm', lambda _: (rows, []))
+    # 別名「試験」の先頭一致は表示名の先頭一致と同格（登録済みの出発地が先）。部分一致の新試験場は最後
     assert [r['label'] for r in search_places('試験', data=SimpleNamespace(origins=[origin]))] == [
-        '試験', '試験場', '新試験場', '別の施設']
+        '試験', '別の施設', '試験場', '新試験場']
 
 
 def test_deduplication_distance_and_normalization(monkeypatch):

@@ -466,6 +466,7 @@ const DICT = {
   "chat.stop": { ja: "止める", en: "Stop" },
   "chat.free_answer_placeholder": { ja: "この問いへの答えを書いてください", en: "Type your answer to this question" },
   "chat.free_answer": { ja: "自由に書く", en: "Write my own" },
+  "chat.place_search_placeholder": { ja: "施設名・駅名・地名（例：象潟駅）", en: "Facility, station or area (e.g. Kisakata Station)" },
   "plan.forecast_rain": { ja: "雨の予報", en: "Rain forecast" },
   "plan.forecast_fair": { ja: "晴れの予報", en: "Fair forecast" },
   "plan.weather_pop": { ja: "降水確率{pop}%", en: "{pop}%" },
