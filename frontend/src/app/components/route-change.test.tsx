@@ -4,10 +4,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { PlanPanel } from "./PlanPanel";
 import fixture from "../../../test/fixtures/plan_ok.json";
 import type { Origin, PlanPayload } from "../lib/plan";
-import { getOrigins, getCurrentPosition, postRoute } from "../lib/route";
+import { getOrigins, getCurrentPosition, postRoute, searchPlaces } from "../lib/route";
 import { setCurrentLang } from "../lib/i18n";
 vi.mock("../lib/route", () => ({
   getOrigins: vi.fn(),
+  searchPlaces: vi.fn(),
   getCurrentPosition: vi.fn(),
   postRoute: vi.fn(),
 }));
@@ -58,6 +59,7 @@ const places = [
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getOrigins).mockResolvedValue(places);
+  vi.mocked(searchPlaces).mockResolvedValue([{ ...places[1], name_en: "Haraigawa Trailhead", category: "登山口", municipality: "" }]);
   vi.mocked(postRoute).mockResolvedValue({ legs: [], origin, error: null });
   vi.mocked(getCurrentPosition).mockResolvedValue(null);
 });
@@ -102,19 +104,20 @@ it("押さずに snapshot の出発地から経路を要求する", async () => 
   expect(screen.queryByTestId("plan-undo")).toBeNull();
 });
 it.each(["祓川", "はらいがわ", "Haraigawa", "ﾊﾗｲｶﾞﾜ", "ＨＡＲＡＩＧＡＷＡ"])(
-  "名前と読みを正規化して検索する: %s",
+  "名前と読みを検索APIに送り候補を選ぶ: %s",
   async (query) => {
-    show();
+    const { onAction } = show();
     open();
     start();
     await screen.findByRole("button", { name: /祓川登山口/ });
-    fireEvent.change(screen.getByRole("searchbox", { name: "名前で探す" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "ほかの場所を探す" }), {
       target: { value: query },
     });
-    expect(screen.getByRole("button", { name: /祓川登山口/ })).toHaveStyle({
-      minHeight: "44px",
-    });
-    expect(screen.queryByRole("button", { name: /道の駅おおうち 道の駅/ })).toBeNull();
+    const result = await screen.findByRole("option", { name: /祓川登山口/ });
+    expect(searchPlaces).toHaveBeenCalledWith(query);
+    expect(result).toHaveClass("min-h-11");
+    fireEvent.click(result);
+    expect(onAction).toHaveBeenCalledWith({ kind: "set_condition", key: "origin", value: "trail" });
   },
 );
 it("到着地に登山口を保存し、次に出発地と同じに戻せる", async () => {
@@ -233,7 +236,7 @@ it.each(["ja", "en"] as const)("%s: missing start prompts for a required selecti
   const { onAction } = show(false, undefined, true);
   expect(screen.queryByRole("button", { name: lang === "ja" ? "ルートを変更" : "Change route" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "出発地を選んでください" : "Choose where you start" }));
-  expect(screen.getByRole("searchbox")).toBeInTheDocument();
+  expect(screen.getByRole("combobox")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: lang === "ja" ? "現在地" : "current location" })).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: /Haraigawa Trailhead|祓川登山口/ }));
   expect(onAction).toHaveBeenCalledWith({ kind: "set_condition", key: "origin", value: "trail" });

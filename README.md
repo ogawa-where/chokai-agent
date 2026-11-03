@@ -324,3 +324,5 @@ venv を直接叩く従来手順は **[docs/08_eval_report.md §7](docs/08_eval_
 | 実地実験の設計書と実装計画（計画 1〜9） | `docs/superpowers/specs/`、`docs/superpowers/plans/` |
 | 変更の記録 | `CHANGELOG.md` |
 | ナレッジ本体（01〜15編、構造化データは `data/`） | `chokai_knowledge/`（整備計画と進捗は `chokai_knowledge/HANDOVER_ナレッジ整備計画.md`） |
+
+場所検索のデータ（`chokai_knowledge/data/places_osm.json`）は [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) によるもので、[ODbL](https://opendatacommons.org/licenses/odbl/1-0/) に従います。鳥海国定公園周辺の抽出手順は `scripts/extract_osm_places.py`、検索用の別名は `place_aliases.json` を参照してください。
