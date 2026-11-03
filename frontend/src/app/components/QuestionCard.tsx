@@ -12,7 +12,7 @@ export function QuestionCard({ question, disabled, onAction, onFreeAnswer }: {
   if (question.kind === "values" || (question.max_choices ?? 0) > 1) return <ValuesQuestion key={JSON.stringify(question)} question={question} disabled={disabled} onAction={onAction} onFreeAnswer={onFreeAnswer} />;
   return <div data-testid="chat-question" className="forest-answer py-3">
     {question.text && <p className="bubble-assistant" aria-live="polite">{question.text}</p>}
-    <div className="mt-2 flex flex-wrap gap-2">
+    <div className={question.key === "proposal_direction" ? "mt-2 flex flex-col items-start gap-2" : "mt-2 flex flex-wrap gap-2"}>
       {question.options.map((option, index) => <button key={index} type="button" disabled={disabled} className="plan-chip question-option" onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>)}
       {question.key !== "origin" && question.kind !== "edit" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
     </div>
