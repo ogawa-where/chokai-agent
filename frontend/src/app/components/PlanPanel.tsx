@@ -62,6 +62,8 @@ const PlanMap = lazy(() => import("./PlanMap"));
 
 export interface PlanControls {
   plan: PlanPayload;
+  proposalNavigation?: ReactNode;
+  historical?: boolean;
   busy: boolean;
   error: string | null;
 
@@ -356,12 +358,13 @@ function Itinerary({
   const { plan, busy, onAction } = controls;
   return (
     <div className="flex flex-col gap-5 px-4 pt-3 pb-8">
-      {!readOnly && <NewConversationSuggest controls={controls} />}
+      {controls.proposalNavigation}
+      {!readOnly && !controls.historical && <NewConversationSuggest controls={controls} />}
       <PlanItinerary
         showHeading={false}
         plan={plan}
         busy={busy}
-        readOnly={readOnly}
+        readOnly={readOnly || controls.historical}
         onAction={onAction}
         activeNo={activeNo}
         detailNo={detailNo}
@@ -385,7 +388,7 @@ function Itinerary({
         items={plan.dismissed_items ?? []}
         disabled={busy}
         onAction={onAction}
-        readOnly={readOnly}
+        readOnly={readOnly || controls.historical}
       />
     </div>
   );
@@ -625,7 +628,7 @@ export function PlanPanel({
             onSelect={link.openDetail}
             className="h-[28vh] min-h-[180px] max-h-[300px]"
             route={route}
-            onRouteAction={readOnly ? undefined : controls.onAction}
+            onRouteAction={readOnly || controls.historical ? undefined : controls.onAction}
           />
         </div>
         <div
@@ -832,7 +835,7 @@ export function PlanOverlay({
             onSelect={link.openDetail}
             className="overlay-map-canvas"
             route={route}
-            onRouteAction={controls.onAction}
+            onRouteAction={controls.historical ? undefined : controls.onAction}
           />
         </div>
         {controls.error && <p role="alert">{controls.error}</p>}
@@ -912,10 +915,16 @@ export function PlanSummaryCard({
     >
       {/* サムネイルは見出しの右端（行程の一覧を右に押さない。実機 2026-10-21） */}
       <div className="flex items-start justify-between gap-2">
-        <p {...row("text-foreground font-bold font-sans", { fontSize: "18px" })}>
-          {dateLabel(plan) ?? t("plan.title")}
-          {plan.area?.name && `${lang === "ja" ? "・" : " · "}${plan.area.name}`}
-        </p>
+        <div className="min-w-0">
+          {/* 計画80：案の番号と違いの一言は日付の上に小さく。日付・エリアの見出しはそのまま */}
+          {plan.proposal_no && <p {...row("text-sm text-muted-foreground")} data-testid="plan-proposal-label">
+            {`${lang === "en" ? "Proposal " : "案"}${plan.proposal_no}${plan.proposal_note ? ` — ${plan.proposal_note}` : ""}`}
+          </p>}
+          <p {...row("text-foreground font-bold font-sans", { fontSize: "18px" })}>
+            {dateLabel(plan) ?? t("plan.title")}
+            {plan.area?.name && `${lang === "ja" ? "・" : " · "}${plan.area.name}`}
+          </p>
+        </div>
         {image && (
           <img
             src={image.url}

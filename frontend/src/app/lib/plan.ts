@@ -284,6 +284,9 @@ export interface Question {
 }
 
 export interface PlanPayload {
+  proposal_no?: number;
+  proposal_note?: string;
+  undo_proposal_no?: number | null;
   thought?: string | null;
   elapsed_ms?: number | null;
   first_ok?: boolean;
