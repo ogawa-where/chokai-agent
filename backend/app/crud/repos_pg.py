@@ -267,6 +267,7 @@ class PgRepos:
                 literal(state, _snapshots.c.state.type).label("state"),
                 literal(action, _snapshots.c.action.type).label("action"),
                 literal(trigger).label("trigger"),
+                literal(payload.get("proposal_no", 1)).label("proposal_no"),
                 literal(undo_of, _snapshots.c.undo_of.type).label("undo_of"),
             )
             .where(_snapshots.c.conversation_id == conversation_id)
@@ -274,7 +275,7 @@ class PgRepos:
         stmt = (
             insert(_snapshots)
             .from_select(
-                ["conversation_id", "seq", "payload", "state", "action", "trigger", "undo_of"],
+                ["conversation_id", "seq", "payload", "state", "action", "trigger", "proposal_no", "undo_of"],
                 next_seq,
             )
             .returning(*_snapshots.c)

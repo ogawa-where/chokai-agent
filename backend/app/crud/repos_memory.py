@@ -202,6 +202,7 @@ class MemoryRepos:
             copy.deepcopy(action),
             trigger,
             undo_of,
+            payload.get("proposal_no", 1),
         )
         self._snapshots[row.id] = row
         return _snap_out(row)

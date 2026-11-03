@@ -91,6 +91,7 @@ class PlanSnapshot(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"))
     seq: Mapped[int] = mapped_column(Integer)
+    proposal_no: Mapped[int] = mapped_column(Integer, server_default="1")
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
     payload: Mapped[dict] = mapped_column(JSONB)
     state: Mapped[dict] = mapped_column(JSONB)
