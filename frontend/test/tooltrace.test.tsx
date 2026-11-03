@@ -101,3 +101,14 @@ it("畳んだあとの一覧も進行中と同じ語（公園の資料を調べ�
   expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("公園の資料を調べました：元滝 トイレ");
   expect(screen.getByTestId("chat-thought-text")).not.toHaveTextContent("鳥海の情報を探しました");
 });
+
+it("順番待ちは本文位置の薄い一行だけで、調査の表示と混ざらない", () => {
+  const { container, rerender } = render(<ToolTrace entries={[entry("_read")]} queuePosition={2} thought="確認しています。" />);
+  expect(screen.getByRole("status")).toHaveTextContent(/^順番待ち：あと 2 人$/);
+  expect(screen.getByTestId("chat-queue")).toHaveClass("chat-progress");
+  expect(container.querySelector("canvas")).toBeNull();
+  expect(screen.queryByTestId("chat-thinking")).toBeNull();
+  rerender(<ToolTrace entries={[entry("_read")]} queuePosition={null} />);
+  expect(screen.queryByTestId("chat-queue")).toBeNull();
+  expect(screen.getByTestId("chat-thinking-line")).toBeInTheDocument();
+});

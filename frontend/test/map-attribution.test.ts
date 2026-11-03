@@ -27,10 +27,12 @@ afterEach(() => {
   document.documentElement.className = "";
   vi.useRealTimers();
 });
-it.each(["", "dark"])("starts expanded and collapses after 5s in theme %s", (theme) => {
+it.each(["", "dark"])("starts collapsed and opens on demand in theme %s", (theme) => {
   vi.useFakeTimers();
   const { button, text, el } = setup(theme);
-  expect(button).toHaveAttribute("aria-expanded", "true");
+  expect(button).toHaveAttribute("aria-expanded", "false");
+  expect(text).not.toBeVisible();
+  fireEvent.click(button);
   expect(button).toHaveAttribute("aria-controls", text.id);
   expect(text).toBeVisible();
   expect(text).toHaveTextContent("© OpenStreetMap contributors");
@@ -40,9 +42,6 @@ it.each(["", "dark"])("starts expanded and collapses after 5s in theme %s", (the
   vi.advanceTimersByTime(4999);
   expect(text).toBeVisible();
   vi.advanceTimersByTime(1);
-  expect(text).not.toBeVisible();
-  expect(button).toHaveAttribute("aria-expanded", "false");
-  fireEvent.click(button);
   expect(text).toBeVisible();
   vi.advanceTimersByTime(5000);
   expect(text).toBeVisible();
@@ -60,12 +59,14 @@ it.each(["", "dark"])("starts expanded and collapses after 5s in theme %s", (the
   expect(button).toHaveAttribute("aria-expanded", "false");
 });
 it.each(["dragstart", "click"])("collapses on %s", (event) => {
-  const { text } = setup();
+  const { text, button } = setup();
+  fireEvent.click(button);
   map.fire(event);
   expect(text).not.toBeVisible();
 });
-it("collapses on a map tap but keeps initial programmatic setup expanded", () => {
-  const { el, text } = setup();
+it("collapses on a map tap after opening", () => {
+  const { el, text, button } = setup();
+  fireEvent.click(button);
   expect(text).toBeVisible();
   fireEvent.pointerDown(el);
   expect(text).not.toBeVisible();
@@ -78,10 +79,11 @@ it("does not collapse on the initial map load and zoom", () => {
   dispose = installMapAttribution(map, () => "Show map attribution");
   map.setView([39, 140], 10);
   expect(getByRole(el, "button", { name: "Show map attribution" }))
-    .toHaveAttribute("aria-expanded", "true");
+    .toHaveAttribute("aria-expanded", "false");
 });
 it("keeps live fallback attribution and isolates control clicks from the map", async () => {
   const { button, text } = setup();
+  fireEvent.click(button);
   fireEvent.click(text.querySelector("a")!);
   expect(text).toBeVisible();
   map.attributionControl.removeAttribution(OFM_ATTRIBUTION);
@@ -109,7 +111,8 @@ it("defines one compact card, explicit light/dark themes, and a 44px hit area wi
 });
 
 it.each(["wheel", "click", "pointerdown"])("collapses on user %s at a zoom control", (name) => {
-  const { el, text } = setup();
+  const { el, text, button } = setup();
+  fireEvent.click(button);
   const control = el.querySelector(".leaflet-control-zoom-in")!;
   control.dispatchEvent(new Event(name, { bubbles: true }));
   expect(text).not.toBeVisible();
@@ -127,6 +130,7 @@ it("ignores programmatic move and zoom events on a fake map", () => {
     off: (name: string) => handlers.delete(name),
   };
   dispose = installMapAttribution(fake as unknown as L.Map, () => "Attribution");
+  fireEvent.click(getByRole(el, "button", { name: "Attribution" }));
   for (const name of ["movestart", "zoomstart", "move", "zoom", "moveend", "zoomend"])
     handlers.get(name)?.();
   expect(text).toBeVisible();
@@ -136,31 +140,17 @@ it("ignores programmatic move and zoom events on a fake map", () => {
   expect(handlers.size).toBe(0);
 });
 
-it("keeps the travel estimate below live credits in the attribution popover", async () => {
-  const { text, button } = setup();
-  const note = text.querySelector('[data-testid="map-travel-note"]')!;
-  expect(note).toHaveTextContent(/道路の距離|road distance/);
-  expect(text.lastElementChild).toBe(note);
-  map.attributionControl.addAttribution("Fallback credits");
-  await Promise.resolve();
-  expect(text.querySelectorAll('[data-testid="map-travel-note"]')).toHaveLength(1);
-  expect(text.lastElementChild).toHaveTextContent(/道路の距離|road distance/);
-  fireEvent.click(button);
-  expect(text).not.toBeVisible();
-});
-
-it.each(["light", "dark"])("renders both texts in one expanded card in %s", (theme) => {
-  const { el, text } = setup(theme);
+it.each(["light", "dark"])("keeps only live credits in the card in %s", (theme) => {
+  const { el, text, button } = setup(theme);
   expect(el.querySelectorAll(".plan-map-attribution-card")).toHaveLength(1);
-  expect(text.children).toHaveLength(2);
+  expect(text.children).toHaveLength(1);
   expect(text.firstElementChild).toHaveClass("plan-map-attribution-text");
-  expect(text.firstElementChild).toHaveTextContent("OpenFreeMap © OpenMapTiles");
-  expect(text.lastElementChild).toHaveClass("plan-map-travel-estimate");
+  expect(text).not.toHaveTextContent(/道路の距離|road distance/);
+  fireEvent.click(button);
   expect(text).toBeVisible();
 });
 it.each(["dragstart", "click", "outside"])("closes a manually reopened card on %s even with button focus", (event) => {
   const { button, text } = setup();
-  fireEvent.click(button);
   fireEvent.click(button);
   button.focus();
   if (event === "outside") fireEvent.click(document.body);

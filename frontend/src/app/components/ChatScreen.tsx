@@ -1240,8 +1240,7 @@ export function ChatScreen({
         {showRebuilding && !pending && planner.queuePosition == null && (
           <p
             role="status"
-            className="flex items-center gap-2 text-muted-foreground"
-            style={{ fontSize: "14px" }}
+            className="chat-progress"
             data-testid="chat-plan-busy"
           >
             {t("chat.rebuilding")}
