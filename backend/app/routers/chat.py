@@ -29,7 +29,7 @@ from app.core.startup import get_repos
 from app.routers._deps import current_user, db_unavailable, utcnow
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
-from app.usecases import accounts, conversations, plan_day
+from app.usecases import accounts, answer_cards, conversations, plan_day
 from app.usecases.chat_limit import ChatBusy, ChatCapacity, get_chat_limiter, chat_capacity
 from app.usecases.llm_pool import endpoint_turn
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
@@ -112,15 +112,16 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
     record = _TurnRecord()
     avoid = await conversations.last_thought(repos, prep.conversation.id)
     # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま（設計書 §7）
+    plan_turn = PlanTurn(
+        lang=prep.lang, ask_only=ask_only, offer_options=settings.experience_options,
+        intake_questions=settings.intake_questions,
+        intake_voi=settings.intake_voi,
+        intake_agent_questions=settings.intake_agent_questions,
+        # 根拠の照合は今の発話だけに当てる（直前の plan_note と同じ役割の行が合わさると、
+        # 「（◯◯を選びました）」から関心や地域を拾った。計画30 の実機）
+        user_text=user_text)
     stream = stream_chat_turn(prep.messages, settings=settings, plan_state=prep.plan_state,
-                              plan_payload=prep.plan_payload, plan_turn=PlanTurn(
-                                  lang=prep.lang, ask_only=ask_only, offer_options=settings.experience_options,
-                                  intake_questions=settings.intake_questions,
-                                  intake_voi=settings.intake_voi,
-                                  intake_agent_questions=settings.intake_agent_questions,
-                                  # 根拠の照合は今の発話だけに当てる（直前の plan_note と同じ役割の行が合わさると、
-                                  # 「（◯◯を選びました）」から関心や地域を拾った。計画30 の実機）
-                                  user_text=user_text))
+                              plan_payload=prep.plan_payload, plan_turn=plan_turn)
     from app.usecases.planning.progress import with_progress
     stream = with_progress(stream)
     try:
@@ -156,6 +157,11 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                         thought = chat_turn_thought(record.tools, record.payload, prep.plan_payload,
                                                     settings, prep.lang, avoid=avoid, user_text=user_text)
                         data = {**data, "thought": thought, "elapsed_ms": max(0, int((monotonic() - started) * 1000))}
+                        # 計画83：答えの下のカード（天気・本文に出た体験）。作れなければ載せない
+                        cards = answer_cards.turn_cards(plan_turn, "".join(record.parts), record.payload or prep.plan_payload,
+                                                        prep.lang, planned=record.snapshot_id is not None, settings=settings)
+                        if cards:
+                            data["cards"] = cards
                         event = {**event, "data": data}
                         await conversations.record_answer(repos, prep, "".join(record.parts), record.meta(data))
                         record.answer_saved = True

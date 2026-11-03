@@ -242,6 +242,7 @@ class PlanTurn:
     hints: list[str] = field(default_factory=list)
     summaries: list[str] = field(default_factory=list)  # LLM に返した要約（照合に使う）
     dropped: list[str] = field(default_factory=list)  # 照合で捨てた項目（記録用）
+    cards: list[dict] = field(default_factory=list)  # 答えの下のカード（天気。計画83）
 
     @property
     def latest(self) -> PlanPayload | None:

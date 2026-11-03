@@ -369,6 +369,11 @@
     flex-direction: column;
     min-width: 0;
   }
+  /* 計画83：答えの下のカード（天気・場所）。要約カードと同じ面で、幅は読みやすい長さまで */
+  .answer-cards { width: 100%; max-width: 480px; }
+  .answer-card { padding: 14px 16px; }
+  .answer-pops { display: grid; gap: 4px; margin: 0; }
+  .answer-pops dd { margin: 0; font-size: 16px; font-variant-numeric: tabular-nums; }
   .summary-heading { font-size: 14px; color: var(--muted-foreground); margin-top: 12px; }
   .summary-row .slot-time { font-size: 15px; }
   .summary-free-note { margin-left: calc(3.5 * 16px + 12px); }
