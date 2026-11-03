@@ -558,6 +558,10 @@ class PlanPayload(BaseModel):
     question: Question | None = None
     # 計画41：この問いを選んだ候補の一覧（エージェントが選び直し・言い直すための材料。画面は使わない）
     question_candidates: list[QuestionCandidate] = Field(default_factory=list)
+    proposal_no: int = Field(default=1, ge=1)
+    proposal_note: str = ""
+    other_proposals: list[dict] = Field(default_factory=list, exclude=True)
+    undo_proposal_no: int | None = None
     can_undo: bool = Field(default=False, description="このプランから「元に戻す」ができるか（サーバが保存時に立てる。§4.3）")
     snapshot_id: int | None = Field(
         default=None, description="このプランを書いた snapshot の id（保存後にサーバが立てる。登録で使う：§5.1 C）"
