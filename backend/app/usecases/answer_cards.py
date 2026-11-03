@@ -1,0 +1,132 @@
+"""質問の答えの下に置くカード（計画83）。天気（get_forecast の値）と、本文に出た体験。
+
+カードは本文の補助。作れないとき・データが欠けるときは何も返さない（文だけのまま）。
+値はすべて気象庁の予報とナレッジから写すだけで、文を生成しない。
+"""
+from __future__ import annotations
+
+import logging
+import re
+from datetime import date as Date
+
+logger = logging.getLogger(__name__)
+
+MAX_WEATHER_CARDS = 3
+MAX_ACTIVITY_CARDS = 2
+# 計画に使えない状態の体験はカードにしない（「プランに入れる」が成り立たない）
+_NO_CARD_STATUS = {"suspended"}
+
+
+def weather_card(day: str, area: str, forecast: dict, issued, warnings: list[str]) -> dict | None:
+    """get_forecast の ok の1件 → 天気カード。天気の語が無ければ作らない。"""
+    text = (forecast.get("weather_text") or "").strip()
+    if not text:
+        return None
+    pops = []
+    for band, pop in sorted((forecast.get("pop_periods") or {}).items()):
+        m = re.match(r"(\d{1,2})\D+(\d{1,2})$", band)
+        if m and isinstance(pop, int):
+            pops.append({"from": int(m[1]), "to": int(m[2]), "pop": pop})
+    return {
+        "kind": "weather", "date": day, "area": area, "weather": text,
+        "weather_code": forecast.get("weather_code"),
+        "pops": pops[-4:], "pop": forecast.get("pop"),
+        "temp_max": forecast.get("temp_max"), "temp_min": forecast.get("temp_min"),
+        "warnings": warnings[:3], "issued_at": issued.isoformat() if issued else None,
+    }
+
+
+def add_weather_cards(turn, cards: list[dict]) -> None:
+    """ターンに天気カードを積む。同じ日・地域は1枚、合わせて MAX_WEATHER_CARDS 枚まで。"""
+    store = getattr(turn, "cards", None)
+    if store is None:
+        return
+    for card in cards:
+        if card is None or sum(c["kind"] == "weather" for c in store) >= MAX_WEATHER_CARDS:
+            continue
+        if any(c["kind"] == "weather" and c["date"] == card["date"] and c["area"] == card["area"] for c in store):
+            continue
+        store.append(card)
+
+
+def _season(act, lang: str) -> str | None:
+    """体験の期間（例年の窓・年度の窓）。通年（350日以上）は書かない。"""
+    out = []
+    for w in act.raw.get("open_windows") or []:
+        s, e = str(w.get("start", ""))[-5:], str(w.get("end", ""))[-5:]
+        if not (re.fullmatch(r"\d\d-\d\d", s) and re.fullmatch(r"\d\d-\d\d", e)):
+            continue
+        sm, sd, em, ed = int(s[:2]), int(s[3:]), int(e[:2]), int(e[3:])
+        try:
+            length = (Date(2001, em, ed) - Date(2001, sm, sd)).days % 365 + 1
+        except ValueError:
+            continue
+        if length >= 350:
+            return None
+        if lang == "en":
+            months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+            label = f"{months[sm - 1]} {sd} – {months[em - 1]} {ed}"
+        else:
+            label = f"{sm}月{sd}日〜{em}月{ed}日"
+        if label not in out:
+            out.append(label)
+    return (", " if lang == "en" else "・").join(out[:2]) or None
+
+
+def _line(act, data, lang: str) -> str | None:
+    """ひとこと：体験の1行（experience_tags の lines）。無ければ要約の最初の1文。"""
+    text = (data.experience_lines.get(act.id) or {}).get(lang) or (act.raw.get("summary") or {}).get(lang) or ""
+    m = re.match(r"[^。!?！？]+?(?:[。!?！？]|\.(?=\s|$))|[^。!?！？]+$", text.strip())
+    return m[0].strip() if m else None
+
+
+def activity_card(act, data, lang: str) -> dict:
+    from app.usecases.planning.edit_parse import EditSpec
+    from app.usecases.planning.render import MAPS_URL, _source_links, duration_label
+    from app.usecases.planning.preferences import tag_label
+    site = data.sites.get(act.first_site) if act.site_ids else None
+    area = None
+    if site is not None:
+        area = data.areas.get(site.area) if lang == "ja" else site.display_name("en")
+    return {
+        "kind": "activity", "activity_id": act.id, "title": act.name(lang),
+        "line": _line(act, data, lang), "season": _season(act, lang), "area": area or None,
+        "duration_label": duration_label(act, lang) or None,
+        "interest_label": tag_label(data, act.primary_tag, lang) or None,
+        "point": {"lat": site.lat, "lon": site.lon, "label": site.display_name(lang)} if site else None,
+        "maps_url": MAPS_URL.format(lat=site.lat, lon=site.lon) if site else None,
+        "links": [link.model_dump() for link in _source_links(act)],
+        "action": {"kind": "edit", "value": EditSpec(op="add", target=act.id).dumps()},
+    }
+
+
+def activity_cards(text: str, shown, lang: str, data) -> list[dict]:
+    """本文に名指しされた体験（体験名・別名・場所名。計画58 の照合と同じ規則）。表示中のプランの体験は除く。"""
+    from app.usecases.planning.edit_parse import mentioned_activities
+    placed = {s.activity_id for s in (shown.slots if shown is not None else []) if s.activity_id}
+    out, sites = [], set()
+    for aid in mentioned_activities(text or "", data):
+        act = data.activities.get(aid)
+        if act is None or aid in placed or act.status in _NO_CARD_STATUS:
+            continue
+        site = act.first_site if act.site_ids else aid
+        if site in sites:  # 同じ場所の体験は1枚（場所のカード）
+            continue
+        sites.add(site)
+        out.append(activity_card(act, data, lang))
+        if len(out) >= MAX_ACTIVITY_CARDS:
+            break
+    return out
+
+
+def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=None) -> list[dict]:
+    """ターンの終わりのカード。天気は get_forecast の値、体験はプランを組まなかった（質問の）ターンだけ。"""
+    cards = list(getattr(turn, "cards", None) or [])
+    if planned or cards:
+        return cards  # 天気の答えに体験を重ねない（1枚を静かに）
+    try:
+        from app.crud.activity_store import get_planning_data
+        return activity_cards(text, shown, lang, get_planning_data(settings))
+    except Exception:  # noqa: BLE001 - カードが作れなければ文だけ
+        logger.exception("answer cards: activity cards failed")
+        return []
