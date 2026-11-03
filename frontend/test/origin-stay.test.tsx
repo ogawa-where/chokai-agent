@@ -48,7 +48,7 @@ it.each(["ja", "en"] as const)("%s departure, return and one detail-only caveat"
   expect(screen.queryByTestId("plan-map-caption")).toBeNull();
 });
 it("shows the origin chip and batches the return toggle with station selection", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify([{ id: "ORG-test", label: "道の駅おおうち「はーとぽーと」", lat: 39, lon: 140, kind: "station" }]))));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify([{ id: "ORG-test", label: "道の駅おおうち「はーとぽーと」", lat: 39, lon: 140, kind: "michinoeki" }]))));
   const action = vi.fn();
   render(<LangProvider initial="ja"><ConditionChips plan={plan} disabled={false} onAction={action} /></LangProvider>);
   expect(screen.getByRole("button", { name: "出発：現在地" })).toBeInTheDocument();

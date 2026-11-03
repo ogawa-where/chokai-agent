@@ -1,3 +1,4 @@
+import { PlaceSearch } from "./PlaceSearch";
 import { originHereAction } from "../lib/geo";
 import { getOrigins } from "../lib/route";
 
@@ -64,7 +65,7 @@ export function ConditionForm({
   const max = calendarDate(last);
   const isToday = (pending.find(i => i.key === "visit_date")?.value ?? c.visit_date.value ?? plan.date) === min;
   const initial: Record<string, Value> = {
-    origin: plan.plan_state.origin ? (plan.plan_state.origin.kind === "here" ? `here:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}` : plan.plan_state.origin.kind === "station" ? plan.plan_state.origin.ref ?? plan.plan_state.origin.label : plan.plan_state.origin.label) : "",
+    origin: plan.plan_state.origin ? (plan.plan_state.origin.kind === "here" ? `here:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}` : plan.plan_state.origin.ref ?? `tap:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}`) : "",
     return_trip: plan.plan_state.origin?.return_trip ?? true,
     visit_date: c.visit_date.value ?? "",
     start_time: c.start_time?.value ?? (isToday ? "now" : 540),
@@ -194,8 +195,9 @@ export function ConditionForm({
             if (action.kind === "set_condition") { set("origin", action.value); }
             else { onAction(action, t("origin.answer")); onClose(); }
           }}>{t("conditions.here")}</button>
-          {sortOrigins(origins).map(origin => option("origin", origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()))}
+          {sortOrigins(origins.filter(o => o.kind === "michinoeki" || (o.kind === "trailhead" && !NOT_TRAILHEAD.has(o.id)))).map(origin => option("origin", origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()))}
         </div>
+        <PlaceSearch disabled={disabled} onSelect={p => set("origin", p.id)} />
         <label className="mt-4 flex min-h-11 items-center gap-2"><input type="checkbox" checked={Boolean(values.return_trip)} onChange={e => set("return_trip", e.target.checked)} />{t("conditions.return_trip")}</label>
       </>}
       {locating && <p role="status">{t("route.locating")}</p>}

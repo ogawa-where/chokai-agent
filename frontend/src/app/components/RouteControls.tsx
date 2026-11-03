@@ -1,3 +1,4 @@
+import { PlaceSearch } from "./PlaceSearch";
 // 地図の手段切替と、出発地・到着地を保存する小さなシート。
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
@@ -11,7 +12,7 @@ export const normalizePlace = (value: string) =>
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
-const kinds = ["michinoeki", "office", "trailhead", "station", "facility"];
+const kinds = ["trailhead", "michinoeki"];
 
 export function RouteControls({
   route,
@@ -27,7 +28,6 @@ export function RouteControls({
   const [open, setOpen] = useState(false);
   const [separate, setSeparate] = useState<boolean | null>(null);
   const [field, setField] = useState<"origin" | "destination" | null>(null);
-  const [query, setQuery] = useState("");
   const [origins, setOrigins] = useState<RouteOrigin[]>([]);
   const [error, setError] = useState("");
   const [locating, setLocating] = useState(false);
@@ -106,7 +106,7 @@ export function RouteControls({
       (point.kind === "here"
         ? "current location"
         : point.ref
-          ? "Selected place"
+          ? point.label
           : "Map location")
     );
   };
@@ -118,23 +118,8 @@ export function RouteControls({
     setPicking(null);
     close();
   };
-  const groupName = (kind: string) =>
-    (en
-      ? [
-          "Roadside stations",
-          "City and town halls",
-          "Trailheads",
-          "Stations",
-          "Facilities",
-        ]
-      : ["道の駅", "市役所・町役場", "登山口", "駅", "施設"])[
-      Math.max(0, kinds.indexOf(kind))
-    ];
-  const filtered = origins.filter((o) =>
-    [o.label, o.name_en ?? "", ...(o.aliases ?? [])].some((v) =>
-      normalizePlace(v).includes(normalizePlace(query)),
-    ),
-  );
+  const groupName = (kind: string) => kind === "trailhead" ? (en ? "Trailheads" : "登山口") : (en ? "Roadside stations" : "道の駅");
+  const filtered = origins.filter(o => o.id !== "ORG-0017");
   return (
     <div className="route-controls" data-testid="route-controls">
       <div className="route-summary">
@@ -151,7 +136,6 @@ export function RouteControls({
             onClick={() => {
               setSeparate(null);
               setField(origin ? null : "origin");
-              setQuery("");
               setOpen(true);
             }}
           >
@@ -228,7 +212,6 @@ export function RouteControls({
               className="route-choice"
               onClick={() => {
                 setField("origin");
-                setQuery("");
               }}
             >
               {fieldName("origin")}: {name(origin)}
@@ -250,7 +233,6 @@ export function RouteControls({
                   } else {
                     setSeparate(true);
                     setField("destination");
-                    setQuery("");
                   }
                 }}
               />
@@ -263,16 +245,6 @@ export function RouteControls({
             )}
             {field && (
               <section aria-label={fieldName(field)}>
-                <label>
-                  {en ? "Search by name" : "名前で探す"}
-                  <input
-                    autoFocus
-                    type="search"
-                    className="route-search-input"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
                 <button
                   className="route-choice"
                   disabled={locating}
@@ -292,20 +264,6 @@ export function RouteControls({
                   }}
                 >
                   {en ? "current location" : "現在地"}
-                </button>
-                <button
-                  className="route-choice"
-                  onClick={() => {
-                    const key = field;
-                    route.setPickHandler((point) => {
-                      save(key, `tap:${point.lat},${point.lon}`);
-                    });
-                    route.startPicking();
-                    setPicking(key);
-                    close();
-                  }}
-                >
-                  {t("route.tap")}
                 </button>
                 <div className="route-candidates">
                   {kinds.map((kind) => {
@@ -330,6 +288,21 @@ export function RouteControls({
                     );
                   })}
                 </div>
+                <PlaceSearch key={field} onSelect={p => save(field, p.id)} />
+                <button
+                  className="route-choice"
+                  onClick={() => {
+                    const key = field;
+                    route.setPickHandler((point) => {
+                      save(key, `tap:${point.lat},${point.lon}`);
+                    });
+                    route.startPicking();
+                    setPicking(key);
+                    close();
+                  }}
+                >
+                  {t("route.tap")}
+                </button>
               </section>
             )}
             {error && <p role="alert">{error}</p>}
