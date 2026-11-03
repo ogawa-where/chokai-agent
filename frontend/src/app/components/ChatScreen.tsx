@@ -1,3 +1,4 @@
+import { ProposalComparison } from "./ProposalComparison";
 import { VoiceInputButton } from "./VoiceInputButton";
 import { ModelBadge } from "./ModelBadge";
 import { ApiError } from "../lib/api";
@@ -929,11 +930,13 @@ export function ChatScreen({
     } finally { if (mountedRef.current) setLoadState("ready"); }
   };
   const plan = planner.plan;
+  const [comparing, setComparing] = useState(false);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [selectedProposal, setSelectedProposal] = useState<PlanPayload | null>(null);
   useEffect(() => {
     let active = true;
     setSelectedProposal(null);
+    setComparing(false);
     setProposals([]);
     if (conversationId !== null && plan?.proposal_no) getProposals(conversationId).then(rows => {
       if (active) setProposals(rows);
@@ -943,6 +946,7 @@ export function ChatScreen({
   const displayedPlan = selectedProposal ?? plan;
   const historical = !!selectedProposal && selectedProposal.snapshot_id !== plan?.snapshot_id;
   const openProposal = (payload: PlanPayload) => {
+    setComparing(false);
     setSelectedProposal(payload.snapshot_id === plan?.snapshot_id ? null : payload);
     setPanelOpen(true);
     if (!overlayOpen) openOverlay();
@@ -953,6 +957,7 @@ export function ChatScreen({
       <button type="button" className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full disabled:opacity-30" aria-label={lang === "ja" ? "前の案" : "Previous proposal"} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1].payload)}><ChevronLeft size={20} /></button>
       <span>{lang === "ja" ? "案" : "Proposal "}{displayedPlan.proposal_no}</span>
       <button type="button" className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full disabled:opacity-30" aria-label={lang === "ja" ? "次の案" : "Next proposal"} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1].payload)}><ChevronRight size={20} /></button>
+      {proposals.length >= 2 && <button type="button" className="plan-chip ml-2" onClick={() => setComparing(true)}>{t("compare.title")}</button>}
       {historical && <button type="button" className="plan-chip ml-2" onClick={() => setSelectedProposal(null)}>{lang === "ja" ? "最新の案に戻る" : "Back to latest"}</button>}
     </div>
   ) : null;
@@ -1018,7 +1023,11 @@ export function ChatScreen({
         onNewConversation: () => void handleNewConversation(),
       }
     : null;
-  const panelControls = planControls && displayedPlan ? { ...planControls, plan: displayedPlan, historical, proposalNavigation } : null;
+  const panelControls = planControls && displayedPlan ? { ...planControls, plan: displayedPlan, historical, proposalNavigation, comparison: comparing ? <ProposalComparison key={conversationId} proposals={proposals} current={displayedPlan.proposal_no ?? 1} onBack={() => setComparing(false)} onOpen={openProposal} onSave={async p => {
+    if (conversationId === null) return;
+    try { await savePlan(conversationId, p.snapshot_id); setProposals(rows => rows.map(row => row.snapshot_id === p.snapshot_id ? { ...row, saved: true } : row)); setRefreshKey(k => k + 1); }
+    catch (e) { if (e instanceof AuthError) onAuthError?.(); throw e; }
+  }} /> : undefined } : null;
   const panelReady = displayedPlan?.status === "ok" && !revealing && !chatTraceWaiting;
   const showPanel = wide && panelOpen && panelReady && planControls !== null;
   const latestReply = messages.reduce((last, m, i) => m.role === "assistant" || m.note || m.hasPlan ? i : last, -1);

@@ -26,6 +26,17 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "compare.title": { ja: "比べる", en: "Compare" },
+  "compare.differences": { ja: "何が違う", en: "What differs" },
+  "compare.none": { ja: "なし", en: "None" },
+  "compare.same": { ja: "行程に違いはありません", en: "The itineraries are the same" },
+  "compare.proposal": { ja: "案{n}", en: "Proposal {n}" },
+  "compare.open": { ja: "この案を開く", en: "Open this proposal" },
+  "compare.save": { ja: "この案を登録", en: "Save this proposal" },
+  "compare.saved": { ja: "登録済み", en: "Saved" },
+  "compare.back": { ja: "行程に戻る", en: "Back to itinerary" },
+  "compare.departure": { ja: "出発", en: "Departure" },
+  "compare.return": { ja: "帰着", en: "Return" },
   "side.item_menu": { ja: "{name} のメニュー", en: "Menu for {name}" },
   "side.pinned": { ja: "ピン留め", en: "Pinned" },
   "side.pin": { ja: "ピン留め", en: "Pin" },
