@@ -232,3 +232,13 @@ it("活動・移動・昼食の全行に開始時刻の列がある", () => {
     if (no) expect(no).toHaveAttribute("aria-hidden", "true");
   });
 });
+
+it("移動時間の注記は移動がある行程に一度だけ表示する", () => {
+  const movingPlan = { ...plan, slots: plan.slots.map(s => ({ ...s, travel_minutes: 10 })) };
+  const { rerender } = render(<LangProvider initial="ja"><PlanItinerary plan={movingPlan} onAction={vi.fn()} showHeading={false} /></LangProvider>);
+  expect(screen.getAllByTestId("timeline-leg").length).toBeGreaterThan(1);
+  expect(screen.getAllByTestId("plan-travel-note")).toHaveLength(1);
+  expect(screen.getByTestId("plan-travel-note")).toHaveTextContent("移動時間は道路の距離からの目安です。");
+  rerender(<LangProvider initial="ja"><PlanItinerary plan={plan} onAction={vi.fn()} /></LangProvider>);
+  expect(screen.queryByTestId("plan-travel-note")).toBeNull();
+});

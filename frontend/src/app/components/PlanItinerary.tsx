@@ -122,6 +122,7 @@ export function PlanItinerary({
             {dateLabel(plan) ?? t("plan.title")} {plan.area?.name}
           </h3>
         )}
+        {legs.length > 0 && <p className="text-sm text-muted-foreground" data-testid="plan-travel-note">{t("map.travel_estimate")}</p>}
       </div>
       <section
         aria-label={t("plan.itinerary")}
