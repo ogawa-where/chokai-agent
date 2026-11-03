@@ -127,8 +127,8 @@ export function groupPixelPoints(
   const root = (i: number): number => parents[i] === i ? i : (parents[i] = root(parents[i]));
   for (let i = 0; i < groups.length; i++) {
     for (let j = i + 1; j < groups.length; j++) {
-      // 横長の札は、増えた幅の半分ずつも判定に含める。
-      const extraWidth = (groups[i].nos.length + groups[j].nos.length - 2) * 12;
+      // 重ねて並んだ札は、増えた幅の半分ずつも判定に含める。
+      const extraWidth = (groups[i].nos.length + groups[j].nos.length - 2) * ((PIN_SIZE - PIN_OVERLAP) / 2);
       const dx = Math.max(0, Math.abs(pixels[i].x - pixels[j].x) - extraWidth);
       if (Math.hypot(dx, pixels[i].y - pixels[j].y) <= 32)
         parents[root(j)] = root(i);
@@ -163,14 +163,19 @@ function originIcon() {
   });
 }
 
+const PIN_SIZE = 30;
+const PIN_OVERLAP = 12;
+const PIN_HEIGHT = 38;
+
 function pinIcon(nos: number[], activeNo: number | null | undefined, lunchNos: number[], pulse?: number) {
   const active = activeNo != null && nos.includes(activeNo);
-  const width = 32 + (nos.length - 1) * 24;
+  // 丸い札を1つずつ。同じ場所の札は少し重ねて並べる（PIN_SIZE / PIN_OVERLAP は CSS と合わせる）。
+  const width = PIN_SIZE + (nos.length - 1) * (PIN_SIZE - PIN_OVERLAP);
   return L.divIcon({
     className: `plan-pin${active ? " is-active" : ""}`,
-    html: `<span class="plan-pin-body${active && pulse != null ? ` plan-pin-pulse-${pulse % 2}` : ""}">${nos.map((no) => `<span class="plan-pin-number${lunchNos.includes(no) ? " is-lunch" : ""}${activeNo === no ? " is-selected" : ""}">${no}</span>`).join("")}</span>`,
-    iconSize: [width, 40],
-    iconAnchor: [width / 2, 40],
+    html: `<span class="plan-pin-body${active && pulse != null ? ` plan-pin-pulse-${pulse % 2}` : ""}">${nos.map((no) => `<span class="plan-pin-number${lunchNos.includes(no) ? " is-lunch" : ""}${activeNo === no ? " is-selected" : ""}" data-no="${no}">${no}</span>`).join("")}</span>`,
+    iconSize: [width, PIN_HEIGHT],
+    iconAnchor: [width / 2, PIN_HEIGHT],
   });
 }
 
@@ -487,7 +492,10 @@ export default function PlanMap({
         });
         marker.on("click", (event) => {
           if (event?.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
-          onSelectRef.current?.(g.nos[0]);
+          // 重なった札のうち押した札の番号を選ぶ（キーボードなど札以外からは先頭の番号）。
+          const target = event?.originalEvent?.target as HTMLElement | null;
+          const no = Number(target?.closest?.(".plan-pin-number")?.getAttribute("data-no"));
+          onSelectRef.current?.(g.nos.includes(no) ? no : g.nos[0]);
         });
         marker.addTo(pins);
         marker.getElement()?.setAttribute("aria-label", name);

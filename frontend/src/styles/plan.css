@@ -401,9 +401,16 @@
     line-height: 1.6;
     color: var(--muted-foreground);
   }
+  /* 地図の番号ピン: 丸い札（30px）。同じ場所の札は 12px ずつ重ねて並べ、選んだ札だけ少し浮く。
+     地図のタイルは暗い画面でも明るいので、色は画面のテーマに関係なく固定する。 */
   .plan-pin {
+    --pin-size: 30px;
+    --pin-overlap: 12px;
     --pin-border: #fff;
+    --pin-fill: #3E7656;
+    --pin-fill-active: #2F5D43;
     --pin-lunch: #8B5E34;
+    --pin-lunch-active: #6F4826;
     display: flex;
     align-items: flex-start;
     justify-content: center;
@@ -411,28 +418,20 @@
   .plan-pin > span {
     position: relative;
     display: flex;
-    align-items: stretch;
-    justify-content: center;
-    width: 100%;
-    height: 32px;
-    box-sizing: border-box;
-    border-radius: 11px;
-    background: var(--primary);
-    color: #fff;
-    border: 2px solid var(--pin-border);
-    box-shadow: 0 2px 6px rgba(0,0,0,.25);
-    font: 700 15px/1 var(--font-sans);
-    transform-origin: 50% 40px;
+    align-items: flex-start;
+    height: var(--pin-size);
+    transform-origin: 50% 38px;
   }
+  /* 場所を指す小さな先端（札の列の中央の下） */
   .plan-pin > span::after {
     content: "";
     position: absolute;
-    width: 10px;
-    height: 10px;
-    bottom: -7px;
-    left: calc(50% - 5px);
+    width: 8px;
+    height: 8px;
+    bottom: -4px;
+    left: calc(50% - 4px);
     transform: rotate(45deg);
-    background: inherit;
+    background: var(--pin-fill);
     border-right: 2px solid var(--pin-border);
     border-bottom: 2px solid var(--pin-border);
     box-sizing: border-box;
@@ -440,28 +439,35 @@
   .plan-pin-number {
     position: relative;
     z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: 1;
-    min-width: 0;
-    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    width: var(--pin-size);
+    height: var(--pin-size);
+    box-sizing: border-box;
+    border-radius: 9999px;
+    background: var(--pin-fill);
+    color: #fff;
+    border: 2px solid var(--pin-border);
+    box-shadow: 0 1px 3px rgba(0,0,0,.3);
+    font: 700 14px/1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    transition: transform .15s ease-out, box-shadow .15s ease-out;
   }
-  .plan-pin-number + .plan-pin-number::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    height: 16px;
-    border-left: 1px solid rgba(255,255,255,.5);
-  }
+  .plan-pin-number + .plan-pin-number { margin-left: calc(-1 * var(--pin-overlap)); }
   .plan-pin-number.is-lunch { background: var(--pin-lunch); }
-  .plan-pin > span:has(> .is-lunch:only-child) { background: var(--pin-lunch); }
-  .plan-pin.is-active > span {
-    background: var(--primary-active);
-    transform: scale(1.15);
-    box-shadow: 0 2px 6px rgba(0,0,0,.25), 0 0 0 4px rgba(62,118,86,.25);
+  .plan-pin > span:has(> .is-lunch:only-child)::after { background: var(--pin-lunch); }
+  .plan-pin-number.is-selected {
+    z-index: 2;
+    background: var(--pin-fill-active);
+    transform: translateY(-3px) scale(1.12);
+    box-shadow: 0 3px 8px rgba(0,0,0,.3), 0 0 0 4px rgba(62,118,86,.28);
   }
-  .plan-pin-number.is-selected { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .plan-pin-number.is-lunch.is-selected {
+    background: var(--pin-lunch-active);
+    box-shadow: 0 3px 8px rgba(0,0,0,.3), 0 0 0 4px rgba(139,94,52,.28);
+  }
+  .plan-pin.is-active > span::after { background: var(--pin-fill-active); }
+  .plan-pin.is-active > span:has(> .is-lunch:only-child)::after { background: var(--pin-lunch-active); }
   @keyframes plan-pin-bounce {
     0%, 100% { translate: 0 0; }
     45% { translate: 0 -7px; }

@@ -143,4 +143,5 @@ docker compose ps                                                           # �
 | 画面は出るが相談で止まる | `docker compose ps`（backend・vllm が healthy か）、`docker compose logs --tail 100 backend` |
 | ログインが保てない | compose を公開用にしたか（COOKIE_SECURE）。HTTP で開いていないか |
 | 返事が途中で切れる／まとめて届く | nginx の `/chat`・`/plan` の `proxy_buffering off` と `proxy_read_timeout 600s` が残っているか（`sudo nginx -T \| grep -A12 "location = /chat"`） |
+| 地図が地理院の淡色地図になる（OpenFreeMap の色つきの地図が出ない） | `.mjs` の MIME。`./deploy/update.sh check` で `content-type: text/javascript` か。`application/octet-stream` なら `./deploy/update.sh nginx` で `chokai-agent-http.conf` の `.mjs` の location を置く（2026-11-03 に追加） |
 | nginx の設定を変えたのに効かない | `sudo nginx -t` → `sudo systemctl reload nginx`。`sudo nginx -T` で実際に読まれている設定を見る |
