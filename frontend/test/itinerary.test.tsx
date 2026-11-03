@@ -233,6 +233,14 @@ it("活動・移動・昼食の全行に開始時刻の列がある", () => {
   });
 });
 
+it("長い題名も全文を残し、注意札とは別の行に置く", () => {
+  render(<LangProvider initial="ja"><PlanItinerary plan={plan} onAction={vi.fn()} /></LangProvider>);
+  const title = screen.getByText(plan.slots[0].title, { selector: ".slot-title" });
+  expect(title.textContent).toBe(plan.slots[0].title);
+  expect(title.parentElement).toHaveClass("slot-title-row");
+  expect(title.className).not.toMatch(/line-clamp|truncate/);
+});
+
 it("移動時間の注記は移動がある行程に一度だけ表示する", () => {
   const movingPlan = { ...plan, slots: plan.slots.map(s => ({ ...s, travel_minutes: 10 })) };
   const { rerender } = render(<LangProvider initial="ja"><PlanItinerary plan={movingPlan} onAction={vi.fn()} showHeading={false} /></LangProvider>);
