@@ -105,11 +105,7 @@
     background: var(--card);
   }
 
-  /* 地図（タイルは明るいまま）: ピンは濃色・白縁に固定、出典表示は暗い面に揃える */
-  .plan-pin {
-    --pin-border: var(--background);
-    --pin-lunch: #A87546;
-  }
+  /* 地図（タイルは明るいまま）: 番号ピンの色は plan.css で固定。出発ピンと出典表示だけ合わせる */
   .plan-pin-origin > span {
     background: var(--primary);
   }

@@ -56,6 +56,9 @@ check() {
   say "画面（/var/www から）"
   curl -s -H "Host: $HOST" http://127.0.0.1/ | grep -o '<title>[^<]*</title>' || echo "画面が返らない"
   curl -s -H "Host: $HOST" http://127.0.0.1/ | grep -o 'assets/index-[^"]*\.js' | head -1
+  say "地図の worker（.mjs は text/javascript で配る。octet-stream だと地図が地理院の淡色へ戻る）"
+  mjs=$(ls "$WWW"/dist/assets/maplibre-gl-worker-*.mjs 2>/dev/null | head -1 | xargs -r basename)
+  [ -n "$mjs" ] && curl -sI -H "Host: $HOST" "http://127.0.0.1/assets/$mjs" | grep -i '^content-type' || echo "worker が無い"
   say "API（compose の backend まで）"
   curl -s -o /dev/null -w 'health %{http_code}\n' -H "Host: $HOST" http://127.0.0.1/health
   say "compose"
