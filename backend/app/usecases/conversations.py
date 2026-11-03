@@ -282,6 +282,11 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
             # 保存した行は snapshot_id を持たない（_save_snapshot が外す）。今の snapshot の id を入れて、
             # 組み直さないターン（新しい相談の勧め）でもその id のまま流す（計画4 リベース R1）
             plan_payload.snapshot_id = snap.id
+            plan_payload.proposal_no = snap.proposal_no
+            plan_payload.other_proposals = [
+                {"proposal_no": p["proposal_no"], "activities": [a["title"] for a in p["activities"]]}
+                for p in await list_proposals(repos, user, conv.id)
+                if p["proposal_no"] != snap.proposal_no]
         except ValidationError as e:  # スキーマが変わった古い snapshot でターンを落とさず、プランの要約なしで進める
             logger.warning("snapshot %s の payload を読めないためプランの要約を付けない: %s", snap.id, e)
     from app.usecases.planning.origin import device_origin
@@ -376,6 +381,27 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     payload.snapshot_id は書いた後に立てる（保存した payload には入らない：行の id は書くまで決まらない）。
     """
     previous = await repos.latest_snapshot(conversation_id)
+    rows = await repos.list_snapshots(conversation_id)
+    plans = [r for r in rows if r.payload.get("status") == "ok"]
+    prior = plans[-1] if plans else None
+    if trigger == UNDO_TRIGGER and rows:
+        k = _previous_index(rows, len(rows) - 1)
+        target = rows[k] if k is not None else None
+        if target:
+            payload.proposal_no = target.proposal_no
+            payload.proposal_note = target.payload.get("proposal_note", "")
+    elif payload.status == "ok":
+        def ids(raw):
+            return {s["activity_id"] for s in raw.get("slots", []) if s.get("activity_id")}
+        if prior and ids(prior.payload) == ids(payload.model_dump()):
+            payload.proposal_no = prior.proposal_no
+            payload.proposal_note = prior.payload.get("proposal_note", "")
+        else:
+            payload.proposal_no = max((r.proposal_no for r in plans), default=0) + 1
+            payload.proposal_note = re.split(r"[。\n]", payload.change_note or "")[0][:24] if prior else ""
+    pending = [*rows, _Pending(-1, trigger, undo_of, {"status": payload.status})]
+    k = _previous_index(pending, len(pending) - 1)
+    payload.undo_proposal_no = rows[k].proposal_no if k is not None else None
     previous_history = ((previous.payload.get("plan_state") or {}).get("history") or []) if previous else []
     previous_seq = max((h["seq"] for h in previous_history), default=0)
     payload.can_undo = payload.status == "ok" and await _can_undo_after(repos, conversation_id, trigger, undo_of, payload)
@@ -595,6 +621,10 @@ def should_record_plan(prep: TurnPrep, payload: PlanPayload) -> bool:
 
 async def record_answer(repos: Repos, prep: TurnPrep, final_text: str, meta: dict) -> MessageRow:
     """assistant の最終の文（answer_replace 後）を保存する。meta は tool の要約・出典・plan の有無など。"""
+    if meta.get("plan"):
+        snap = await repos.latest_snapshot(prep.conversation.id)
+        if snap and snap.payload.get("status") == "ok":
+            meta = {**meta, "plan_payload": {**snap.payload, "snapshot_id": snap.id}}
     return await repos.add_message(prep.conversation.id, "assistant", final_text, {**meta, **message_meta()})
 
 
@@ -793,6 +823,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
                                 {"kind": PLAN_NOTE_KIND, "answer": request_message, "request": True})
     elif note is not None or answer:
         meta = {"kind": PLAN_NOTE_KIND}
+        if payload.status == "ok":
+            meta["plan_payload"] = payload.model_dump(mode="json")
         if answer:
             meta["answer"] = answer
         natural_answer = bool(answer and previous_payload and (
@@ -816,24 +848,24 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             reply_message = premise + (" " if lang == "en" else "") + reply_message
         reply_message = with_peak(reply_message)
         reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
-        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"), "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit'):
         reply_message = payload.change_note
         if reply_message:
             reply_message = with_peak(reply_message)
             reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
-            await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), **reply_highlight_meta, 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+            await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"), 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if request_message and payload.status in ("ok", "no_plan"):
         reply_message = (condition_reply_text(payload, previous_payload, lang, request_message, [i.key for i in items]) if payload.status == "ok"
                          else payload.notes[0] if payload.notes else t("req.updated", lang))
         reply_message = with_peak(reply_message)
         reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
-        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta,
+        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"),
             "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
     if reply_message is None and with_peak(""):
         reply_message = with_peak("")
         reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
-        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "kind": "plan_reply"})
+        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"), "kind": "plan_reply"})
     if payload.status != "ok" and (answer or request_message):
         await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
     await repos.touch_conversation(conv.id, now)
@@ -856,7 +888,8 @@ async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanA
     current, _ = await current_state(repos, user.id, conversation_id)
     restored.asked = list(dict.fromkeys([*(current.asked if current else []), *restored.asked]))
     payload = await build_plan(restored, action, now=now.astimezone(JST), settings=settings, lang=lang)
-    note = t("change.undo", lang)
+    target = await repos.get_snapshot(prev[1])
+    note = t("change.undo_proposal", lang, no=target.proposal_no if target else 1)
     if restored.weather_sig is not None and payload.plan_state.weather_sig != restored.weather_sig:
         note = f"{note}{t('sep.sentence', lang)}{t('note.weather_updated', lang)}"
     payload.change_note = note
@@ -902,3 +935,19 @@ async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -
 
 async def list_conversation_items(repos: Repos, user: UserRow) -> list[ConversationItemRow]:
     return await repos.list_conversation_items(user.id)
+
+
+async def list_proposals(repos: Repos, user: UserRow, conversation_id: int) -> list[dict]:
+    await get_own_conversation(repos, user, conversation_id)
+    latest = {}
+    for row in await repos.list_snapshots(conversation_id):
+        if row.payload.get("status") == "ok":
+            latest[row.proposal_no] = row
+    saved = {r.snapshot_id for r in await repos.list_saved(user.id)}
+    return [{"proposal_no": no, "snapshot_id": row.id, "seq": row.seq,
+             "note": row.payload.get("proposal_note", ""),
+             "activities": [{"no": s.get("no", i + 1), "title": s.get("title", "")}
+                            for i, s in enumerate(row.payload.get("slots", [])) if s.get("activity_id")],
+             "created_at": row.created_at, "saved": row.id in saved,
+             "payload": {**row.payload, "proposal_no": no, "snapshot_id": row.id}}
+            for no, row in sorted(latest.items())]

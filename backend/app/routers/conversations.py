@@ -13,7 +13,7 @@ from app.core.startup import get_repos
 from app.routers._deps import current_user, utcnow
 from app.schemas.conversations import (
     ConversationPatch, CancelByClientTurnRequest, CancelRequest, CancelResponse,
-    ConversationDetail, ConversationItem, ConversationOut, MessageOut,
+    ConversationDetail, ConversationItem, ConversationOut, MessageOut, ProposalOut,
 )
 from app.usecases import accounts, conversations
 
@@ -30,7 +30,7 @@ def _detail(conv, messages=(), snap=None) -> ConversationDetail:
                   for m in messages],
         # 送り出す payload にはどれも snapshot_id を載せる（保存した payload は null。計画3 最終レビュー M1）。
         # 復元した会話のプランもそのまま「このプランを登録」に使える。
-        plan={**snap.payload, "snapshot_id": snap.id} if snap is not None else None,
+        plan={**snap.payload, "proposal_no": snap.proposal_no, "proposal_note": snap.payload.get("proposal_note", ""), "snapshot_id": snap.id} if snap is not None else None,
         snapshot_id=snap.id if snap is not None else None,
     )
 
@@ -119,3 +119,12 @@ async def delete(conversation_id: int = Path(ge=1, le=2**63-1), user: accounts.U
     await repos.update_conversation(conversation_id, deleted_at=utcnow())
     await _event(repos, user.id, conversation_id, 'conversation_deleted')
     return Response(status_code=204)
+
+
+@router.get("/{conversation_id}/proposals", response_model=list[ProposalOut])
+async def proposals(conversation_id: int = Path(ge=1, le=2**63-1),
+                    user: accounts.UserRow = Depends(current_user)):
+    try:
+        return await conversations.list_proposals(get_repos(), user, conversation_id)
+    except conversations.ConversationNotFound as e:
+        raise HTTPException(404, _NOT_FOUND) from e
