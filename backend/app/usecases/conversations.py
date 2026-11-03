@@ -751,7 +751,16 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             action = pending_intake_action(previous_payload,answer,lang,now.astimezone(JST).date())
             text_shortcut = action is not None
         edit_action = action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit')
-        if edit_action and previous_payload:
+        if (action and action.kind == 'chip' and (action.chip_id or '').startswith('direction:')
+                and previous_payload):
+            from app.crud.jma_client import fetch_weather_context
+            from app.usecases.planning.directions import rebuild
+            weather = await fetch_weather_context(settings=settings or get_settings())
+            base = previous_payload.model_copy(deep=True)
+            base.plan_state = state
+            payload = rebuild(base, action.chip_id[len('direction:'):], now.astimezone(JST), weather, data, lang)
+            payload.first_ok = False
+        elif edit_action and previous_payload:
             from app.crud.activity_store import get_planning_data
             from app.crud.jma_client import fetch_weather_context
             from app.usecases.planning.edits import run_edit
