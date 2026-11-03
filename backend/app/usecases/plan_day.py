@@ -1758,6 +1758,12 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     from app.usecases.planning import directions
     if shown is not None and (shown.status == 'ok' and directions.requested(turn.user_text)
             or shown.question and shown.question.key == 'proposal_direction'):
+        selected = directions.direction(turn.user_text)
+        if selected:
+            weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
+            payload = directions.rebuild(shown, selected, now, weather, data, lang)
+            turn.payloads.append(payload)
+            return payload
         from app.usecases.planning.edit_parse import mentioned_activities
         if (not directions.direction(turn.user_text) and not mentioned_activities(turn.user_text, data)
                 and not car_mention(turn.user_text) and not find_date_phrases(turn.user_text, now.date())
@@ -3304,6 +3310,8 @@ async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
     data = get_planning_data(settings)
+    if shown and shown.question and shown.question.key == 'proposal_direction':
+        return None
     if shown and shown.status == 'no_plan':
         from app.usecases.planning.intake_read import no_plan_change
         if no_plan_change(turn.user_text, now.date(), data, turn.lang):
