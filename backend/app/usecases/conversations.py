@@ -283,9 +283,10 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
             # 組み直さないターン（新しい相談の勧め）でもその id のまま流す（計画4 リベース R1）
             plan_payload.snapshot_id = snap.id
             plan_payload.proposal_no = snap.proposal_no
+            plan_payload.comparison_proposals = await list_proposals(repos, user, conv.id)
             plan_payload.other_proposals = [
                 {"proposal_no": p["proposal_no"], "activities": [a["title"] for a in p["activities"]]}
-                for p in await list_proposals(repos, user, conv.id)
+                for p in plan_payload.comparison_proposals
                 if p["proposal_no"] != snap.proposal_no]
         except ValidationError as e:  # スキーマが変わった古い snapshot でターンを落とさず、プランの要約なしで進める
             logger.warning("snapshot %s の payload を読めないためプランの要約を付けない: %s", snap.id, e)
