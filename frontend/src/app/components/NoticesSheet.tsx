@@ -1,55 +1,11 @@
 import { t, useLang } from "../lib/i18n";
-import { levelLabel, sheetDayChecks, type Notice, type Excluded, type PlanPayload } from "../lib/plan";
+import { levelLabel, sheetDayChecks, type Notice, type PlanPayload } from "../lib/plan";
 import { NoticeItem } from "./ActivitySheet";
 import { BottomSheet } from "./BottomSheet";
 const circled = (n: number) => (n <= 0 ? "" : ("①②③④⑤⑥⑦⑧⑨"[n - 1] ?? String(n)));
 const LevelTag = ({ level }: { level: Notice["level"] }) => (
   <span className={`level-tag level-${level}`}>{levelLabel(level)}</span>
 );
-// 設計書 2026-10-20 計画11：その日全体の注意と除外理由は全文を保つ。
-function ExcludedList({ items }: { items: Excluded[] }) {
-  if (items.length === 0) return null;
-  return (
-    <details className="plan-fold-section" data-testid="plan-excluded">
-      <summary>{t("plan.excluded", { n: items.length })}</summary>
-      <ul className="flex flex-col gap-3 mt-2">
-        {items.map((x) => (
-          <li key={x.activity_id}>
-            <p className="text-foreground" style={{ fontSize: "14px" }}>
-              {x.title}
-            </p>
-            <p
-              className="mt-0.5 flex items-start gap-1.5 text-body"
-              style={{ fontSize: "14px", lineHeight: 1.8 }}
-            >
-              <LevelTag level={x.reason.level} />
-              <span className="min-w-0 flex-1">{x.reason.text}</span>
-            </p>
-            {x.alternatives.length > 0 && (
-              <ul
-                className="mt-1 ml-1 flex flex-col gap-0.5"
-                style={{ fontSize: "14px" }}
-              >
-                {x.alternatives.map((a) => (
-                  <li key={a.activity_id} className="text-body">
-                    <span className="text-muted-foreground">{t("plan.instead")}</span>
-                    {a.title}
-                    {a.note && (
-                      <span className="text-muted-foreground">
-                        {t("paren", { x: a.note })}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
 function DayChecks({ items }: { items: Notice[] }) {
   if (items.length === 0) return null;
   return (
@@ -87,14 +43,11 @@ export function NoticesSheet({
     <BottomSheet
       open
       title={
-        lang === "ja"
-          ? "当日の注意・入れなかった体験"
-          : "Day notices & excluded activities"
+        lang === "ja" ? "当日の注意" : "Day notices"
       }
       onClose={onClose}
     >
       <DayChecks items={sheetDayChecks(plan)} />
-      <ExcludedList items={plan.excluded} />
     </BottomSheet>
   );
 }

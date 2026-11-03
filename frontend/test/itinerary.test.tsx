@@ -50,15 +50,16 @@ describe("行程だけのプラン", () => {
       </LangProvider>,
     );
     const line = screen.getByTestId("plan-notices-line");
-    expect(line).toHaveTextContent(
-      `当日の注意 1 件・入れなかった体験 ${p.excluded.length} 件`,
-    );
+    expect(line).toHaveTextContent("当日の注意 1 件");
+    expect(line).not.toHaveTextContent("入れなかった体験");
     expect(line).toHaveAttribute("data-level", "stop");
     fireEvent.click(line);
     expect(screen.getByRole("dialog")).toHaveTextContent(p.day_checks[0].what);
-    expect(screen.getByTestId("plan-excluded")).toBeInTheDocument();
+    // 入れなかった体験は画面に出さない（データは残し、聞かれたら答える）
+    expect(screen.queryByTestId("plan-excluded")).toBeNull();
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(p.excluded[0].title);
   });
-  it("入れなかった体験の中止だけでは赤くせず、一覧は当日の注意を開いて出す", () => {
+  it("入れなかった体験の中止だけでは赤くせず、当日の注意だけを開いて出す", () => {
     const p = {
       ...plan,
       day_checks: [{ ...plan.day_checks[0], level: "check" as const }],
@@ -76,7 +77,7 @@ describe("行程だけのプラン", () => {
     expect(line).not.toHaveAttribute("data-level");
     fireEvent.click(line);
     expect(screen.getByTestId("plan-day-checks")).toHaveAttribute("open");
-    expect(screen.getByTestId("plan-excluded")).not.toHaveAttribute("open");
+    expect(screen.queryByTestId("plan-excluded")).toBeNull();
   });
   it("個別の注意が0件でも当日の確認を残し、昼食は時刻付きの行", () => {
     const lunch = {

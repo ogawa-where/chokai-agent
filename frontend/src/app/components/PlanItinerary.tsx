@@ -105,11 +105,12 @@ export function PlanItinerary({
   const [noticesOpen, setNoticesOpen] = useState(false);
   const slot =
     selected === null ? undefined : plan.slots.find((s) => s.no === selected && ((s.kind === "activity" && s.activity_id) || hasLunchDetail(s)));
-  // 赤にするのは当日の注意の中止だけ。入れなかった体験は中止の規則で外れるのが普通なので、
-  // そちらを含めるとほぼ毎回赤くなり、印にならない（実機の確認 2026-10-20）。
+  // 赤にするのは当日の注意の中止だけ。
+  // 入れなかった体験は画面に出さない（利用者は候補の全体を知らないので一覧は要らない。2026-11-03 研究者の判断）。
+  // データ（plan.excluded）は残し、「レンタサイクルも入れたい」と聞かれたときに理由を答えるのに使う。
   const stop = plan.day_checks.some((n) => n.level === "stop");
   const dayChecks = sheetDayChecks(plan);
-  const count = dayChecks.length + plan.excluded.length;
+  const count = dayChecks.length;
   const shortTheme = !!plan.theme && plan.theme.text.length <= (lang === "ja" ? 12 : 20);
   if (plan.status === "no_plan") return <NoPlanDetails plan={plan} />;
   return (
@@ -385,9 +386,7 @@ export function PlanItinerary({
           data-level={stop ? "stop" : undefined}
           onClick={() => setNoticesOpen(true)}
         >
-          {lang === "ja"
-            ? `当日の注意 ${dayChecks.length} 件・入れなかった体験 ${plan.excluded.length} 件`
-            : `Day notices: ${dayChecks.length} · Excluded activities: ${plan.excluded.length}`}
+          {lang === "ja" ? `当日の注意 ${dayChecks.length} 件` : `Day notices: ${dayChecks.length}`}
         </button>
       )}
 

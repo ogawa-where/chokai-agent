@@ -2420,7 +2420,8 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str 
         "area": p.area.name if p.area else None,
         "assumptions": assumptions,
         "slots": [{"slot": SLOT_JA.get(s.slot, s.slot), "title": s.title, "start": s.start, "kind": s.kind, **({"experience": s.lunch.experience} if s.lunch and s.lunch.experience else {})} for s in p.slots],
-        "excluded": [e.title for e in p.excluded],
+        # 画面には出さない（2026-11-03）。聞かれたときに理由を答えられるよう、理由も渡す
+        "excluded": [{"title": e.title, "reason": e.reason.text} for e in p.excluded],
         "instruction": INSTRUCTION_OK,
     }
     text = json.dumps(out, ensure_ascii=False)

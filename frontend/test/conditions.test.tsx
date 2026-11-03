@@ -524,7 +524,6 @@ it.each(["ja", "en"] as const)("%s: 条件は見出しと6つの項目名・値�
   expect(group.querySelector(".condition-separator")).toBeNull();
   expect(group.querySelector(".condition-estimated")).toBeNull();
   expect(screen.getByText(lang === "ja" ? "このプランの条件" : "Conditions for this plan")).toHaveClass("conditions-heading");
-  expect(screen.getByText(lang === "ja" ? "押すと変えられます" : "Tap a condition to change it")).toHaveClass("conditions-hint");
   const labels = ["いつ行きますか？", "時間を選ぶ", "だれと行きますか？", "車", "体力", "関心"];
   if (lang === "ja") buttons.forEach((button, i) => expect(button).toHaveAttribute("aria-label", `${labels[i]}：${i === 3 ? plan.assumptions.find(a => a.key === "has_car")!.value_label : button.querySelector(".condition-pill-value")!.textContent}`));
 });
@@ -551,7 +550,7 @@ it.each([
 
 it("drafts date and time, reopens with draft, and rebuilds once in order", () => {
   const action = setup();
-  expect(screen.getByTestId("conditions-rebuild")).toBeDisabled();
+  expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   open("date");
   fireEvent.click(screen.getByRole("button", { name: "2026-10-25" }));
   done();
@@ -577,7 +576,7 @@ it("drafts date and time, reopens with draft, and rebuilds once in order", () =>
     { key: "visit_date", value: "2026-10-26" },
     { key: "start_time", value: 780 }, { key: "end_time", value: 960 },
   ] });
-  expect(screen.getByTestId("conditions-rebuild")).toBeDisabled();
+  expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   expect(chip("date")).not.toHaveClass("condition-pill-pending");
 });
 it("clears pending edits for a new payload, conversation, or undo reset", () => {
@@ -590,7 +589,7 @@ it("clears pending edits for a new payload, conversation, or undo reset", () => 
     done();
     expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
     rerender(view(payload, resetKey));
-    expect(screen.getByTestId("conditions-rebuild")).toBeDisabled();
+    expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
     expect(chip("car")).not.toHaveClass("condition-pill-pending");
   }
   expect(action).not.toHaveBeenCalled();
@@ -619,10 +618,10 @@ it("interest drafts preserve multiple item semantics and can be reverted", () =>
   open("interest");
   fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
   done();
-  expect(screen.getByTestId("conditions-rebuild")).toBeDisabled();
+  expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
 });
 
-it.each(["ja", "en"] as const)("%s: 畳んだ条件は要約から開閉でき、既存のシートで編集する", (lang) => {
+it.each(["ja", "en"] as const)("%s: 畳んだ条件は要約から開き、見出しで畳む。組み直すボタンは変えたときだけ", (lang) => {
   plan.assumptions = [
     { key: "visit_date", label: "", value_label: lang === "ja" ? "10月29日（木）" : "Thu, Oct 29", inferred: false, options: [] },
     { key: "start_time", label: "", value_label: "13:00", inferred: false, options: [] },
@@ -631,27 +630,35 @@ it.each(["ja", "en"] as const)("%s: 畳んだ条件は要約から開閉でき�
   ];
   plan.plan_state.conditions.has_car.value = true;
   render(<LangProvider initial={lang}><ConditionChips collapsed plan={plan} disabled={false} onAction={vi.fn()} /></LangProvider>);
-  const summary = screen.getByRole("button", { name: lang === "ja"
+  const summaryName = lang === "ja"
     ? "条件：10月29日（木）・13:00〜16:44・3人・車"
-    : "Conditions: Thu, Oct 29 · 13:00–16:44 · 3 people · car" });
+    : "Conditions: Thu, Oct 29 · 13:00–16:44 · 3 people · car";
+  const headingName = lang === "ja" ? "このプランの条件" : "Conditions for this plan";
+  const summary = screen.getByRole("button", { name: summaryName });
   expect(summary).toHaveAttribute("aria-expanded", "false");
   expect(screen.queryByRole("group")).toBeNull();
+  expect(screen.queryByRole("button", { name: headingName })).toBeNull();
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   fireEvent.click(summary);
-  expect(summary).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByTestId("conditions-rebuild")).toBeVisible();
+  // 開いたら要約は消え、見出しの1行だけ（2つ同時には出さない）
+  expect(screen.queryByRole("button", { name: summaryName })).toBeNull();
+  const heading = screen.getByRole("button", { name: headingName });
+  expect(heading).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("group")).toBeVisible();
+  expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   open("car");
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "閉じる" : "Close" }));
-  fireEvent.click(summary);
-  expect(summary).toHaveAttribute("aria-expanded", "false");
-  fireEvent.click(summary);
+  fireEvent.click(heading);
+  expect(screen.getByRole("button", { name: summaryName })).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("group")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: summaryName }));
   open("car");
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "なし" : "No car" }));
   done();
-  fireEvent.click(summary);
-  expect(summary).toHaveAttribute("aria-expanded", "true");
-  expect(summary).toHaveTextContent(lang === "ja" ? "車なし" : "no car");
+  // 変えたら組み直すボタンが出て、反映するまで畳めない
   expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
+  expect(screen.getByRole("button", { name: headingName })).toBeDisabled();
+  expect(chip("car")).toHaveClass("condition-pill-pending");
 });
 
 it("このプランの条件：最初のプランで見出しを押すと畳まれ、要約の1行から開き直せる（研究者 2026-11-01）", () => {

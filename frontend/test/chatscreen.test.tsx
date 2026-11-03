@@ -1218,108 +1218,16 @@ it.each([390, 1280])("%ipx のヘッダーはタイトルの幅を左右の操�
   expect(header.firstElementChild).toHaveClass("shrink-0");
 });
 
-describe("質問モード", () => {
-  const ready = () => detail({ plan: okFixture as PlanPayload });
-
-  it("プランが無いと状態も質問チップも出さない", () => {
-    render(<ChatScreen onSend={vi.fn()} />);
-    expect(screen.queryByTestId("chat-state")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("ask-only-chip")).not.toBeInTheDocument();
-  });
-
-  it.each(["ja", "en"] as const)("%s の状態・チップ・解除・placeholder", async (lang) => {
-    setCurrentLang(lang);
-    try {
-      render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ready()} />);
-      const chip = await screen.findByTestId("ask-only-chip");
-      expect(chip).toHaveClass("chat-ask-link");
-      const input = screen.getByTestId("chat-input");
-      const placeholder = input.getAttribute("placeholder");
-      const ariaLabel = input.getAttribute("aria-label");
-      const normal = lang === "ja" ? "プランを表示中。質問には組み直さずに答えます" : "Plan shown. Questions are answered without changing it";
-      expect(screen.getByTestId("chat-state")).toHaveTextContent(normal);
-      expect(chip).toHaveTextContent(lang === "ja" ? "プランはそのままで質問する" : "Ask without changing the plan");
-      expect(chip).toHaveAttribute("aria-pressed", "false");
-      fireEvent.click(chip);
-      expect(chip).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByTestId("chat-state")).toHaveTextContent(lang === "ja" ? "次の発話はプランを変えません" : "Your next message won't change the plan");
-      expect(input).toHaveAttribute("placeholder", lang === "ja" ? "このプランについて質問…" : "Ask about this plan…");
-      expect(input).toHaveAttribute("aria-label", ariaLabel);
-      expect(screen.getByTestId("ask-only-chip")).toHaveTextContent(lang === "ja" ? "やめる" : "Cancel");
-      fireEvent.click(screen.getByTestId("ask-only-chip"));
-      expect(chip).toHaveAttribute("aria-pressed", "false");
-      expect(input).toHaveAttribute("placeholder", placeholder);
-      fireEvent.click(chip);
-      fireEvent.click(chip);
-      expect(screen.getByTestId("chat-state")).toHaveTextContent(normal);
-    } finally { setCurrentLang("ja"); }
-  });
-
-  it.each([["successful", false], ["failed", true]] as const)("ask mode resets after a %s send", async (_result, failed) => {
-    const d = deferredSend();
-    render(<ChatScreen onSend={d.onSend} loadLatest={async () => ready()} />);
-    const chip = await screen.findByTestId("ask-only-chip");
-    const placeholder = screen.getByTestId("chat-input").getAttribute("placeholder");
-    fireEvent.click(chip);
-    type("駐車場は？");
-    fireEvent.click(screen.getByTestId("chat-send"));
-    expect(d.onSend).toHaveBeenCalledWith("駐車場は？", expect.objectContaining({ askOnly: true }));
-    expect(chip).toBeDisabled();
-    await act(async () => { if (failed) d.reject(new Error("offline")); else d.resolve(); });
-    await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "false"));
-    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", placeholder);
-    await screen.findByTestId("chat-send");
-    type("次は普通に送信");
-    fireEvent.click(screen.getByTestId("chat-send"));
-    expect(d.onSend.mock.calls[1][1]).not.toHaveProperty("askOnly");
-    await act(async () => { d.resolve(); });
-  });
-
-  it("質問モードの送信を停止すると解除する", async () => {
-    const d = deferredSend();
-    render(<ChatScreen onSend={d.onSend} loadLatest={async () => ready()} />);
-    const chip = await screen.findByTestId("ask-only-chip");
-    fireEvent.click(chip);
-    type("駐車場は？");
-    fireEvent.click(screen.getByTestId("chat-send"));
-    fireEvent.click(screen.getByRole("button", { name: "止める" }));
-    await waitFor(() => expect(chip).toHaveAttribute("aria-pressed", "false"));
-    await act(async () => { d.resolve(); });
-  });
-
-  it("新しい相談で質問モードを解除する", async () => {
-    const next = detail({ conversation: { ...detail().conversation, id: 99 }, messages: [] });
-    render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ready()} newConversation={async () => next} />);
-    fireEvent.click(await screen.findByTestId("ask-only-chip"));
-    fireEvent.click(screen.getByRole("button", { name: "メニュー" }));
-    fireEvent.click(screen.getByTestId("sidebar-new"));
-    await waitFor(() => expect(screen.queryByTestId("chat-state")).not.toBeInTheDocument());
-    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "質問や、行きたい日の相談をどうぞ");
-  });
-
-  it("ok でないプランを受け取ると質問モードを解除する", async () => {
-    const d = deferredSend();
-    render(<ChatScreen onSend={d.onSend} loadLatest={async () => ready()} />);
-    fireEvent.click(await screen.findByTestId("ask-only-chip"));
-    type("駐車場は？");
-    fireEvent.click(screen.getByTestId("chat-send"));
-    act(() => d.handlers?.onPlan?.({ ...okFixture, status: "need_date" } as PlanPayload));
-    expect(screen.queryByTestId("chat-state")).not.toBeInTheDocument();
-    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "質問や、行きたい日の相談をどうぞ");
-    await act(async () => d.resolve());
-  });
-
-});
-
 // 稜線はプランだけが復元された場合にも表示しない。
 it("プランがあれば空状態の稜線を表示しない", async () => {
-  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ({
+  const loadLatest = vi.fn(async () => ({
     conversation: { id: 1, title: "相談", created_at: "", updated_at: "" },
     messages: [],
     plan: okFixture as PlanPayload,
-  } as unknown as ConversationDetail)} />);
-  await screen.findByTestId("chat-state");
-  expect(screen.queryByTestId("empty-ridge")).not.toBeInTheDocument();
+  } as unknown as ConversationDetail));
+  render(<ChatScreen onSend={vi.fn()} loadLatest={loadLatest} />);
+  await waitFor(() => expect(loadLatest).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByTestId("empty-ridge")).not.toBeInTheDocument());
 });
 
 describe("思考中のブナ", () => {
@@ -1460,9 +1368,9 @@ it.each([true, false, undefined])("保存されたプランも first_ok=%s に�
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail({ plan })} />);
   const conditions = await screen.findByTestId("condition-chips");
   expect(Boolean(conditions.querySelector(".conditions-heading"))).toBe(Boolean(first_ok));
-  expect(Boolean(screen.queryByTestId("conditions-rebuild"))).toBe(Boolean(first_ok));
+  expect(Boolean(conditions.querySelector(".condition-pills"))).toBe(Boolean(first_ok));
+  expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   if (!first_ok) expect(conditions.querySelector("button")).toHaveAttribute("aria-expanded", "false");
-  expect(screen.getByTestId("ask-only-chip")).toBeVisible();
 });
 
 it("保存された ok プランの直しの案も既存の QuestionCard の経路で表示する", async () => {
@@ -1477,7 +1385,6 @@ it("保存された ok プランの直しの案も既存の QuestionCard の経�
   expect(card.querySelectorAll("button")).toHaveLength(2);
   expect(card.querySelector(".bubble-assistant")).toBeNull();
   expect(screen.queryByTestId("plan-suggestions")).toBeNull();
-  expect(screen.getByTestId("ask-only-chip")).toBeVisible();
 });
 
 // Model discovery has independent coverage; preserve chat fetch response sequences.

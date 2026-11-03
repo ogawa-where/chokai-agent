@@ -1,4 +1,4 @@
-import { ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil } from "lucide-react";
 import { getOrigins } from "../lib/route";
 // 条件は項目名と値の丸いチップで示す。
 import { useCallback, useEffect, useState } from "react";
@@ -144,8 +144,12 @@ export function ConditionChips({
   ].filter(Boolean).join(lang === "en" ? " · " : "・");
   return (
     <div data-testid="condition-chips">
-      {isCollapsible && <button type="button" className="condition-summary" aria-expanded={isExpanded}
-        disabled={disabled} onClick={() => setExpanded(!isExpanded)}>{t("conditions.summary", { v: summary })}</button>}
+      {/* 畳んだときは要約の1行、開いたときは見出しの1行。どちらも押すと切り替わる（2つ同時には出さない。2026-11-03） */}
+      {isCollapsible && !isExpanded && <button type="button" className="condition-summary" aria-expanded={false}
+        disabled={disabled} onClick={() => setExpanded(true)}>
+        <span className="min-w-0">{t("conditions.summary", { v: summary })}</span>
+        <ChevronDown aria-hidden="true" size={16} className="conditions-heading-icon" />
+      </button>}
       {isExpanded && <>
       <button type="button" className="conditions-heading conditions-heading-toggle" aria-expanded={true}
         disabled={draft.length > 0}
@@ -172,19 +176,20 @@ export function ConditionChips({
             >
               <span className="condition-pill-label">{label}</span>
               {displayValue && <span className="condition-pill-value">{displayValue}</span>}
+              <Pencil aria-hidden="true" size={12} className="condition-pill-icon" />
             </button>
           );
         })}
       </div>
-      <p className="conditions-hint">{t("conditions.hint")}</p>
-      <button type="button" data-testid="conditions-rebuild"
-        disabled={disabled || draft.length === 0}
-        className="min-h-11 rounded-full bg-primary p-3 font-bold text-primary-foreground disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
+      {/* 組み直すボタンは条件を変えたときだけ出す（説明の文と薄いボタンを常に置かない。2026-11-03） */}
+      {draft.length > 0 && <button type="button" data-testid="conditions-rebuild"
+        disabled={disabled}
+        className="conditions-rebuild min-h-11 rounded-full bg-primary px-5 py-3 font-bold text-primary-foreground disabled:opacity-50"
         onClick={() => {
           const order = ["visit_date", "start_time", "end_time", "party_size", "youngest", "has_75plus", "wheelchair", "pets", "has_car", "effort", "interest"];
           onAction({ kind: "set_conditions", items: [...draft].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)) });
           setDraft([]);
-        }}>{t("conditions.rebuild")}</button>
+        }}>{t("conditions.rebuild")}</button>}
       </>}
       {open && (
         <ConditionSheet
