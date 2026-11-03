@@ -466,6 +466,7 @@
     background: var(--pin-lunch-active);
     box-shadow: 0 3px 8px rgba(0,0,0,.3), 0 0 0 4px rgba(139,94,52,.28);
   }
+  .plan-pin-origin > span::after { background: #B07A2E; }
   .plan-pin.is-active > span::after { background: var(--pin-fill-active); }
   .plan-pin.is-active > span:has(> .is-lunch:only-child)::after { background: var(--pin-lunch-active); }
   @keyframes plan-pin-bounce {
@@ -556,12 +557,17 @@
     outline-offset: -3px;
   }
   .plan-pin-origin > span {
+    width: 100%;
     height: 26px;
-    border-radius: 7px;
+    justify-content: center;
     align-items: center;
-    font-size: 12px;
-    background: var(--accent-amber);
-    color: var(--foreground);
+    border-radius: 7px;
+    border: 2px solid var(--pin-border);
+    box-shadow: 0 1px 3px rgba(0,0,0,.3);
+    font: 700 12px/1 var(--font-sans);
+    /* 地図は暗い画面でも明るいので、番号ピンと同じく色は固定 */
+    background: #B07A2E;
+    color: #fff;
   }
 
 }

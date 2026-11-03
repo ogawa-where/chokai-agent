@@ -105,10 +105,7 @@
     background: var(--card);
   }
 
-  /* 地図（タイルは明るいまま）: 番号ピンの色は plan.css で固定。出発ピンと出典表示だけ合わせる */
-  .plan-pin-origin > span {
-    background: var(--primary);
-  }
+  /* 地図（タイルは明るいまま）: ピンの色は plan.css で固定。出典表示だけ暗い面に揃える */
   /* 地図の地は明るいまま（落とすだけ）なので、経路の線は明るい画面と同じ濃い緑に（淡い緑は沈む）。 */
   .plan-map path.route-line {
     stroke: #3E7656;
