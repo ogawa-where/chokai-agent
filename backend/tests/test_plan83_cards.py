@@ -1,0 +1,135 @@
+"""計画83：答えの下のカード（天気・場所）。値は予報とナレッジから写すだけ。"""
+import json
+from datetime import date, datetime, timezone
+
+import pytest
+
+from app.core.settings import Settings
+from app.crud import jma_client
+from app.crud.activity_store import get_planning_data
+from app.crud.repos_memory import MemoryRepos
+from app.routers import chat as chat_router
+from app.schemas.weather import DayForecast, WarningItem, WeatherContext
+from app.usecases import accounts, conversations
+from app.usecases.answer_cards import activity_cards, turn_cards
+from app.usecases.forecast import forecast_result
+from app.usecases.plan_day import PlanTurn
+from app.usecases.planning.dates import JST
+from app.usecases.planning.edit_parse import EditSpec
+
+
+def _ctx(days=(date(2026, 11, 2),), warnings=()):
+    return WeatherContext(
+        fetched_at=datetime(2026, 11, 2, 5, tzinfo=JST), forecast_ok=True,
+        forecasts={p: [DayForecast(date=d, weather_code='201', weather_text='くもり時々晴れ', pop=40,
+                                   pop_periods={'00–06': 10, '06–12': 40, '12–18': 20, '18–24': 30},
+                                   temp_max=14, temp_min=6, source_area=p) for d in days]
+                   for p in ('050000', '060000')},
+        forecast_issued={p: datetime(2026, 11, 2, 5, tzinfo=JST) for p in ('050000', '060000')},
+        warnings=list(warnings))
+
+
+def _turn(text, ctx):
+    return PlanTurn(user_text=text, now=datetime(2026, 11, 2, 7, tzinfo=JST), weather=ctx)
+
+
+@pytest.mark.asyncio
+async def test_weather_card_from_forecast_values():
+    warn = WarningItem(municipality='にかほ市', kind='雷', level='advisory', name='雷注意報')
+    turn = _turn('今日のにかほの天気は？', _ctx(warnings=[warn]))
+    await forecast_result('今日', 'にかほ', turn, Settings())
+    [card] = turn.cards
+    assert card == {
+        'kind': 'weather', 'date': '2026-11-02', 'area': '秋田県沿岸', 'weather': 'くもり時々晴れ',
+        'weather_code': '201', 'pop': 40, 'temp_max': 14.0, 'temp_min': 6.0, 'warnings': ['雷注意報'],
+        'pops': [{'from': 0, 'to': 6, 'pop': 10}, {'from': 6, 'to': 12, 'pop': 40},
+                 {'from': 12, 'to': 18, 'pop': 20}, {'from': 18, 'to': 24, 'pop': 30}],
+        'issued_at': '2026-11-02T05:00:00+09:00',
+    }
+
+
+@pytest.mark.asyncio
+async def test_weather_cards_dedupe_and_cap_at_three():
+    days = tuple(date(2026, 11, d) for d in (2, 3, 4))
+    turn = _turn('', _ctx(days))
+    for when in ('今日', '今日', '明日', '明後日'):  # 両地域 × 3日 → 3枚まで、同じ日・地域は1枚
+        await forecast_result(when, None, turn, Settings())
+    assert [(c['date'], c['area']) for c in turn.cards] == [
+        ('2026-11-02', '秋田県沿岸'), ('2026-11-02', '山形県庄内'), ('2026-11-03', '秋田県沿岸')]
+
+
+@pytest.mark.asyncio
+async def test_no_weather_card_when_forecast_missing():
+    turn = _turn('来月の天気は？', _ctx())
+    await forecast_result('11月20日', None, turn, Settings())
+    assert turn.cards == []
+
+
+def test_activity_cards_from_answer_text():
+    data = get_planning_data()
+    cards = activity_cards('獅子ヶ鼻湿原ではあがりこ大王が見られます。元滝伏流水も近くです。丸池様にも寄れます。',
+                           None, 'ja', data)
+    assert len(cards) == 2  # 最大2枚、同じ場所は1枚
+    first = cards[0]
+    assert first['kind'] == 'activity' and first['activity_id'] in data.activities
+    assert first['title'] and first['line'] and first['area'] == '象潟・中島台'
+    assert EditSpec.loads(first['action']['value']) == EditSpec(op='add', target=first['activity_id'])
+    assert cards[1]['activity_id'] != first['activity_id']
+
+
+def test_activity_cards_skip_activities_already_in_plan():
+    data = get_planning_data()
+    [card] = activity_cards('元滝伏流水が近くです。', None, 'ja', data)
+
+    class Slot:
+        activity_id = card['activity_id']
+
+    class Shown:
+        slots = [Slot()]
+    assert activity_cards('元滝伏流水が近くです。', Shown(), 'ja', data) == []
+
+
+def test_no_activity_cards_on_plan_turns_or_plain_text():
+    turn = PlanTurn()
+    assert turn_cards(turn, '元滝伏流水が近くです。', None, 'ja', planned=True) == []
+    assert turn_cards(turn, '鳥海山は秋田と山形にまたがる山です。', None, 'ja', planned=False) == []
+
+
+@pytest.mark.asyncio
+async def test_cards_in_done_and_saved_meta(monkeypatch):
+    async def stream(messages, plan_turn=None, **kwargs):
+        plan_turn.cards.append({'kind': 'weather', 'date': '2026-11-02', 'area': '秋田県沿岸', 'weather': '晴れ'})
+        yield {'event': 'token', 'data': {'text': '晴れの予報です。'}}
+        yield {'event': 'done', 'data': {'finish_reason': 'stop', 'citations': [], 'tool_calls': 1,
+                                         'context_chars_used': 0}}
+    monkeypatch.setattr(chat_router, 'stream_chat_turn', stream)
+    repos = MemoryRepos()
+    now = datetime.now(timezone.utc)
+    user, _ = await accounts.register(repos, 'Researcher', 'ja', now)
+    prep = await conversations.prepare_turn(repos, user, None, '今日の天気は？', now)
+    chunks = [c async for c in chat_router._sse_stream(repos, prep, Settings())]
+    done = json.loads(chunks[-1].split('data: ', 1)[1])
+    assert done['cards'][0]['weather'] == '晴れ'
+    saved = await repos.list_messages(prep.conversation.id)
+    assert saved[-1].meta['cards'] == done['cards']
+
+
+@pytest.mark.asyncio
+async def test_activity_card_saved_for_question_turn(monkeypatch):
+    async def stream(messages, plan_turn=None, **kwargs):
+        yield {'event': 'token', 'data': {'text': '元滝伏流水は苔むした岩から水が湧き出ています。'}}
+        yield {'event': 'done', 'data': {'finish_reason': 'stop', 'citations': [], 'tool_calls': 1,
+                                         'context_chars_used': 0}}
+    monkeypatch.setattr(chat_router, 'stream_chat_turn', stream)
+    repos = MemoryRepos()
+    now = datetime.now(timezone.utc)
+    user, _ = await accounts.register(repos, 'Researcher', 'ja', now)
+    prep = await conversations.prepare_turn(repos, user, None, '元滝ってどんなところ？', now)
+    [c async for c in chat_router._sse_stream(repos, prep, Settings())]
+    saved = await repos.list_messages(prep.conversation.id)
+    [card] = saved[-1].meta['cards']
+    assert card['kind'] == 'activity' and '元滝' in card['title']
+
+
+def test_jma_target_municipalities_cover_both_prefectures():
+    assert set(jma_client.TARGET_MUNICIPALITIES.values()) == {'秋田地方気象台', '山形地方気象台'}
