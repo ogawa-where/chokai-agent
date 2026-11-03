@@ -808,7 +808,7 @@ body { font-variant-numeric: tabular-nums; }
 
 /* 条件は値ごとに折り返し、長い値も画面内に収める。 */
 .conditions-heading { font-size: 14px; font-weight: 700; color: var(--muted-foreground); margin-bottom: 8px; }
-.conditions-heading-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-bottom: 0; background: none; border: 0; padding: 0; cursor: pointer; }
+.conditions-heading-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin-bottom: 2px; background: none; border: 0; padding: 0; cursor: pointer; }
 .conditions-heading-toggle:disabled { cursor: default; }
 .conditions-heading-icon { flex: none; }
 .condition-pills, .plan-correction-list { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -833,9 +833,11 @@ body { font-variant-numeric: tabular-nums; }
 .condition-pill:hover:not(:disabled) { background: var(--condition-hover); }
 .condition-pill:disabled { opacity: 0.5; }
 .condition-pill.font-bold { border: 1.5px solid var(--primary); }
-.condition-pill-label { font-size: 14px; color: var(--accent-soft-foreground); }
-.condition-pill-value { min-width: 0; font-size: 15px; font-weight: 500; }
-.conditions-hint { margin-top: 8px; font-size: 14px; color: var(--muted-foreground); }
+/* 項目名は小さく薄く、値だけを読ませる。右端の小さな鉛筆が「押すと変えられる」の印（文で説明しない。2026-11-03） */
+.condition-pill-label { font-size: 14px; color: var(--muted-foreground); }
+.condition-pill-value { min-width: 0; font-size: 15px; font-weight: 500; color: var(--foreground); }
+.condition-pill-icon { flex: none; align-self: center; opacity: .55; }
+.conditions-rebuild { margin-top: 12px; }
 .forest-answer { background: transparent; border-radius: 12px; }
 
 /* 登録したプランを余白のあるカードにする。 */
@@ -1067,7 +1069,7 @@ body { font-variant-numeric: tabular-nums; }
 }
 
 /* 条件の要約は控えめな入口。押せる高さと既存の文字色を保つ。 */
-.condition-summary { min-height: 44px; max-width: 100%; font-size: 14px; text-align: left; color: var(--muted-foreground); background: transparent; border: none; text-decoration: none; }
+.condition-summary { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; max-width: 100%; font-size: 14px; text-align: left; color: var(--muted-foreground); background: transparent; border: none; padding: 0; text-decoration: none; }
 
 /* 背景を待つ間も、地図の地の色を見せる。操作は Leaflet が受ける。 */
 @media (prefers-color-scheme: light) {

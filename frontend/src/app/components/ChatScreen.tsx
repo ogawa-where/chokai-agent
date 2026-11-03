@@ -217,13 +217,10 @@ export function ChatScreen({
   const planThisTurnRef = useRef(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [overlayOpen, setOverlayOpen] = useState(false);
-  // 質問モードは次の1発話だけに適用する。
-  const [askOnly, setAskOnly] = useState(false);
   const [freeAnswer, setFreeAnswer] = useState(false);
   const questionIdentity = JSON.stringify([conversationId, planner.plan?.status, planner.plan?.question]);
   useEffect(() => setFreeAnswer(false), [questionIdentity]);
   const handleFreeAnswer = () => {
-    setAskOnly(false);
     anchorLatestUser();
     freeAnswerAnchorRef.current = true;
     setFreeAnswer(true);
@@ -462,7 +459,6 @@ export function ChatScreen({
         text,
         {
           clientTurnId,
-          ...(askOnly ? { askOnly: true } : {}),
           signal: controller.signal,
           onQueue: (position) => { if (isCurrentTurn()) setQueuePosition(position); },
           onTurn: ({ user_message_id, question_message }) => {
@@ -573,9 +569,7 @@ export function ChatScreen({
             setToolTrace(toolTraceRef.current);
           },
         },
-      ).finally(() => {
-        if (mountedRef.current && !controller.signal.aborted) setAskOnly(false);
-      });
+      );
       if (!isCurrentTurn()) return;
       if (turnRef.current) turnRef.current.serverDone = true;
       setLiveThought({ thought: done.thought, elapsed_ms: done.elapsed_ms });
@@ -653,7 +647,6 @@ export function ChatScreen({
         },
       ]);
     } finally {
-      if (mountedRef.current && !controller.signal.aborted) setAskOnly(false);
       if (firstTurn && turnRef.current?.conversationId != null && mountedRef.current && !controller.signal.aborted) setRefreshKey((k) => k + 1);
       if (abortRef.current === controller && mountedRef.current) {
         abortRef.current = null;
@@ -673,7 +666,6 @@ export function ChatScreen({
     answerVisibleRef.current = true;
     setSettledRows(rows => new Set([...rows, messages.length]));
     setThinkingStatus("done");
-    setAskOnly(false);
     if (turn.serverDone) {
       // Finish the animation; submit owns final bubble creation and cleanup.
       if (typewriterTimerRef.current !== null) clearInterval(typewriterTimerRef.current);
@@ -981,8 +973,6 @@ export function ChatScreen({
     if (overflow > 0) box.scrollTop += overflow;
   }, [revealing, revealRequest, plan, composerInset]);
   const planReady = plan !== null && plan.status === "ok" && !revealing && !chatTraceWaiting;
-  // 会話の切り替えと、表示できるプランが無くなったときに解除する。
-  useEffect(() => { setAskOnly(false); }, [conversationId, planReady]);
   const planControls: PlanControls | null = plan
     ? {
         plan,
@@ -1036,7 +1026,7 @@ export function ChatScreen({
             void submit(input);
           }}
           disabled={inputLocked}
-          placeholder={t(freeAnswer ? "chat.free_answer_placeholder" : askOnly ? "chat.ask_placeholder" : "chat.placeholder")}
+          placeholder={t(freeAnswer ? "chat.free_answer_placeholder" : "chat.placeholder")}
           aria-label={t("chat.placeholder")}
           data-testid="chat-input"
           className="composer-input disabled:opacity-60"
@@ -1466,15 +1456,6 @@ export function ChatScreen({
                   >
                     {t("chat.disclaimer")}
                   </p>
-                )}
-                {planReady && (
-                  <div data-testid="chat-state" className="chat-state flex flex-wrap items-center gap-2 pb-1.5 text-muted-foreground" style={{ fontSize: "14px" }}>
-                    <span className="min-w-[12em] flex-1">{t(askOnly ? "chat.state_ask" : "chat.state_plan")}</span>
-                    <button type="button" data-testid="ask-only-chip" aria-pressed={askOnly}
-                      className="chat-ask-link" disabled={busy} onClick={() => setAskOnly(value => !value)}>
-                      {t(askOnly ? "chat.cancel" : "chat.ask_only")}
-                    </button>
-                  </div>
                 )}
                 {composerBox}
               </div>
