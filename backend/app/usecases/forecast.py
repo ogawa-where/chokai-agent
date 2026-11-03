@@ -5,6 +5,7 @@ import re
 from datetime import datetime
 
 from app.crud import jma_client
+from app.usecases.answer_cards import add_weather_cards, weather_card
 from app.usecases.planning.dates import JST
 from app.usecases.plan_day import resolve_date
 
@@ -21,6 +22,19 @@ def forecast_question(text: str) -> bool:
     # 「雨なら散策をやめた方がいい？」は予報の質問ではなく、行動・安全の相談。
     advice = re.search(r'(?:やめ|変え|中止).*(?:方|ほう)|\bshould (?:we|i) (?:skip|stop|change|cancel|avoid)\b', text, re.I)
     return bool(WEATHER_QUESTION.search(text) and not PLAN_REQUEST.search(text) and not advice)
+
+
+_PREF_OFFICE = {'050000': '秋田地方気象台', '060000': '山形地方気象台'}
+
+
+def _today_warnings(ctx, pref: str) -> list[str]:
+    """いま出ている警報・注意報の名前（その県の対象の市町村）。今日の天気カードにだけ添える。"""
+    munis = {m for m, office in jma_client.TARGET_MUNICIPALITIES.items() if office == _PREF_OFFICE.get(pref)}
+    names: list[str] = []
+    for w in getattr(ctx, 'warnings', None) or []:
+        if w.municipality in munis and w.name not in names:
+            names.append(w.name)
+    return names
 
 
 async def forecast_result(when, area, turn, settings):
@@ -45,7 +59,7 @@ async def forecast_result(when, area, turn, settings):
     if re.search(r'遊佐|酒田|吹浦|庄内|y[uū]za|sakata|fukura|shonai', requested, re.I):
         prefs.append(('060000', 'Shonai, Yamagata' if en else '山形県庄内'))
     prefs = prefs or [('050000', 'Akita coast' if en else '秋田県沿岸'), ('060000', 'Shonai, Yamagata' if en else '山形県庄内')]
-    results = []
+    results, cards = [], []
     for pref, label in prefs:
         forecasts = ctx.forecasts.get(pref, []) if ctx else []
         if not forecasts:
@@ -65,6 +79,9 @@ async def forecast_result(when, area, turn, settings):
             source += (f' (issued {issued:%Y-%m-%d %H:%M} JST)' if en else f'（{issued.month}月{issued.day}日{issued.hour}時発表）')
         results.append({'area': label, 'status': 'ok', **forecast.model_dump(mode='json'),
                         'issued_at': issued.isoformat() if issued else None, 'source': source})
+        cards.append(weather_card(day.isoformat(), label, forecast.model_dump(mode='json'), issued,
+                                  _today_warnings(ctx, pref) if day == today else []))
+    add_weather_cards(turn, cards)
     result = {'date': day.isoformat(), 'areas': results, 'answer_instruction':
               'Answer in 1–3 sentences in the question language, using only these forecast values; include issue time. Report pop_periods with JST time bands when present, otherwise daily pop. Never invent missing values.'}
     if re.search(r'山(?!形)|登山|summit|mountain|climb|hiking|(?:mt\.?|mount)\s*chokai', text, re.I):

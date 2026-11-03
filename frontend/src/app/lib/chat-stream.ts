@@ -72,9 +72,56 @@ export function parseHighlights(value: unknown): Highlight[] {
   }).slice(0, 3);
 }
 
+/** 計画83：答えの下のカード。天気は気象庁の予報の値、場所はナレッジの体験（サーバが写したもの）。 */
+export interface WeatherCard {
+  kind: "weather";
+  date: string;
+  area: string;
+  weather: string;
+  weather_code?: string | null;
+  pops?: { from: number; to: number; pop: number }[];
+  pop?: number | null;
+  temp_max?: number | null;
+  temp_min?: number | null;
+  warnings?: string[];
+  issued_at?: string | null;
+}
+
+export interface ActivityCard {
+  kind: "activity";
+  activity_id: string;
+  title: string;
+  line?: string | null;
+  season?: string | null;
+  area?: string | null;
+  duration_label?: string | null;
+  interest_label?: string | null;
+  point?: { lat: number; lon: number; label?: string | null } | null;
+  maps_url?: string | null;
+  links?: { label: string; url: string }[];
+  action?: { kind: "edit"; value: string } | null;
+}
+
+export type AnswerCard = WeatherCard | ActivityCard;
+
+/** 形の崩れたカードは捨てる（作れないときは文だけ）。天気3枚・場所2枚まで。 */
+export function parseCards(value: unknown): AnswerCard[] {
+  if (!Array.isArray(value)) return [];
+  const ok = (c: unknown): c is AnswerCard => {
+    if (!c || typeof c !== "object") return false;
+    const card = c as Record<string, unknown>;
+    if (card.kind === "weather") return typeof card.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(card.date) && typeof card.area === "string" && typeof card.weather === "string" && !!card.weather;
+    if (card.kind === "activity") return typeof card.activity_id === "string" && typeof card.title === "string" && !!card.title;
+    return false;
+  };
+  const cards = value.filter(ok);
+  return [...cards.filter(c => c.kind === "weather").slice(0, 3), ...cards.filter(c => c.kind === "activity").slice(0, 2)];
+}
+
 /** event: done。本文は持たない（本文は token の累積が正）。 */
 export interface DonePayload {
   highlights?: Highlight[];
+  cards?: AnswerCard[];
   thought?: string | null;
   elapsed_ms?: number | null;
   finish_reason: FinishReason;
@@ -272,7 +319,7 @@ export async function sendChatStream(
         });
     }
     else if (type === "done") {
-      donePayload = { ...payload, ...("highlights" in payload ? { highlights: parseHighlights(payload.highlights) } : {}) } as unknown as DonePayload;
+      donePayload = { ...payload, ...("highlights" in payload ? { highlights: parseHighlights(payload.highlights) } : {}), ...("cards" in payload ? { cards: parseCards(payload.cards) } : {}) } as unknown as DonePayload;
       handlers.onDone?.(donePayload);
     }
     else if (type === "error")
