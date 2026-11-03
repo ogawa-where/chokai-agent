@@ -171,6 +171,11 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
     """プランごとに名指しの除外説明を決め、次回との比較を履歴に残す（計画58）。"""
     # 計画59：確認待ちを含むすべての出口で、一時の保持指定を返却状態から外す。
+    if action and action.kind == 'chip' and (action.chip_id or '').startswith('direction:'):
+        from app.usecases.planning.directions import rebuild
+        data = data or get_planning_data()
+        shown = plan(state, now, weather, data=data, lang=lang)
+        return rebuild(shown, action.chip_id[len('direction:'):], now, weather, data, lang)
     stage("read")
     payload = _plan(state, now, weather, action, data, lang)
     if payload.status in ("need_question", "need_date", "need_time", "need_experience"):
