@@ -114,9 +114,9 @@ def test_undo_after_chip_restores_the_state_before_the_chip(client, repos, chat_
     assert body["plan"]["plan_state"] == {**s1.payload["plan_state"], "asked": asked}
     assert body["plan"]["question"] is None
     assert body["plan"]["slots"] == s1.payload["slots"]
-    assert body["plan"]["change_note"] == "1つ前のプランに戻しました"
+    assert body["plan"]["change_note"] == "案1に戻しました"
     notes = [m.content for m in run(repos.list_messages(conv_id)) if m.meta.get("kind") == "plan_note"]
-    assert notes[-1] == "（プランを更新しました：1つ前のプランに戻しました）"
+    assert notes[-1] == "（プランを更新しました：案1に戻しました）"
     undo = [e for e in repos._events if e.kind != "activity_count"][-1]  # 計画33: ok ごとに activity_count
     assert undo.kind == "undo"
     assert undo.data["undo_of"] == s2.id
@@ -227,7 +227,7 @@ def test_undo_notes_a_weather_update(client, repos, chat_plan, weather):
     _ok(client, conv_id, WATER)
     weather["w"] = rain(DAY)
     body = _ok(client, conv_id, UNDO)
-    assert body["plan"]["change_note"] == "1つ前のプランに戻しました。天気の情報が更新されました"
+    assert body["plan"]["change_note"] == "案1に戻しました。天気の情報が更新されました"
 
 
 def test_previous_state_skips_undo_rows(repos):

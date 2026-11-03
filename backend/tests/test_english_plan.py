@@ -104,6 +104,7 @@ def test_japanese_plan_is_byte_identical(key):
     # decisions（計画12で足した「どう組んだか」の文）は別のテストで見る。ここは既存の項目が不変であることを固定する
     # Lock the flexible-day payload while omitting conversation-only fields.
     assert _hash(p.model_dump_json(exclude={
+        "proposal_no": True, "proposal_note": True, "undo_proposal_no": True,
         "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_skip", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
         "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN[key]
@@ -113,11 +114,13 @@ def test_japanese_plan_is_byte_identical(key):
     for slot in old.slots:
         slot.experience = slot.value_tags = None
     assert _hash(old.model_dump_json(exclude={
+        "proposal_no": True, "proposal_note": True, "undo_proposal_no": True,
         "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_skip", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True, "slots": {"__all__": {"after_sunset"}},
         "question": {"lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip"}}},
     })) == GOLDEN_PLAN_TASK2[key]
     # Lock the projection that omits optional value fields too.
     assert _hash(p.model_dump_json(exclude={
+        "proposal_no": True, "proposal_note": True, "undo_proposal_no": True,
         "edit_result": True, "addon_offer": True, "question_candidates": True, "decisions": True, "sunset": True, "departure": True, "return_leg": True, "travel_note": True, "theme": True,
         "plan_state": {"edits": True, "intake": True, "pending_date_choices": True, "peak_first": True, "avoid_previous": True, "previous_activities": True, "learned": True, "origin": True, "destination": True, "values": True, "chosen_values": True, "day": {"edit_area", "edit_protected", "lunch_packed", "lunch_skip", "lunch_search_extra", "addon", "include", "evening_until", "want_tags"}}, "first_ok": True,
         "slots": {"__all__": {"experience", "value_tags", "after_sunset"}},

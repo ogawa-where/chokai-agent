@@ -57,3 +57,20 @@ class CancelByClientTurnRequest(BaseModel):
 class CancelResponse(BaseModel):
     deleted: bool
     pending: bool = False
+
+
+class ProposalActivity(BaseModel):
+    no: int
+    title: str
+
+
+class ProposalOut(BaseModel):
+    proposal_no: int = Field(ge=1)
+    snapshot_id: int
+    seq: int
+    note: str
+    activities: list[ProposalActivity]
+    created_at: datetime
+    saved: bool
+    # Stored itinerary for opening an earlier proposal without rebuilding it.
+    payload: dict
