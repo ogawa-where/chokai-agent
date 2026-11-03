@@ -1222,3 +1222,10 @@ body { font-variant-numeric: tabular-nums; }
   .proposal-desktop th:first-child { width: 64px; }
   .proposal-cell-changed { background: var(--accent-soft); }
 }
+
+/* スマホでは題名の横に注意札を並べず、折り返しの幅を確保する。 */
+@media (max-width: 767px) {
+  .slot-card .slot-content img { width: 56px; height: 42px; }
+  .slot-card .slot-title-row { flex-direction: column; gap: 4px; }
+  .slot-card .slot-title { width: 100%; word-break: normal; overflow-wrap: anywhere; text-wrap: wrap; }
+}

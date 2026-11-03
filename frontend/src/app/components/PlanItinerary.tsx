@@ -224,7 +224,7 @@ export function PlanItinerary({
                                     />
                                   )}
                                   <span className="block overflow-hidden">
-                                    <span className="flex items-start gap-2">
+                                    <span className="slot-title-row flex items-start gap-2">
                                       <span className="slot-title flex-1">{s.title}</span>
                                       {level && (
                                         <span
