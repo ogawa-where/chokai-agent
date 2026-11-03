@@ -1068,7 +1068,9 @@ async def plan_day(
         ctx.errors.append("plan_day")
         return _encode({"status": "error", "error": PLAN_ERROR_MESSAGE})
     # 表示中のプランへの質問（組み直していない。§5.3）は、今のプランの要約と検索して答える指示を返す
-    text = question_summary(payload, lang=turn.lang) if turn.question else summarize_payload(payload, lang=turn.lang)
+    if turn.plan_payload:
+        payload.other_proposals = turn.plan_payload.other_proposals
+    text = question_summary(payload, lang=turn.lang) if turn.question else summarize_payload(payload, lang=turn.lang, previous=next((p for p in reversed(turn.payloads) if p is not payload), turn.plan_payload))
     turn.summaries.append(text)
     return text
 
