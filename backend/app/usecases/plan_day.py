@@ -2456,9 +2456,13 @@ INSTRUCTION_QUESTION = ("プランは変えていない（画面のまま）。�
                         "search_knowledge か grep_knowledge で調べ、出典（編名 > 見出し）を添えて答える")
 
 
-def question_summary(p: PlanPayload, data=None, lang: str = "ja") -> str:
+def question_summary(p: PlanPayload, data=None, lang: str = "ja", user_text: str = "") -> str:
     """質問のターンで plan_day が返す結果（§5.3）：保存済みのプランの要約と、検索して答える指示。"""
     data = data if data is not None else get_planning_data()
+    from app.usecases.proposals import comparison_answer
+    comparison = comparison_answer(user_text, p.comparison_proposals, p.proposal_no, lang)
+    if comparison:
+        return json.dumps({"status": "unchanged", "answer": comparison}, ensure_ascii=False)
     out = {"status": "unchanged", "proposal_no": p.proposal_no, "other_proposals": p.other_proposals, "current_plan": plan_block_text(p, p.plan_state, data, lang),
            "instruction": INSTRUCTION_QUESTION}
     return json.dumps(out, ensure_ascii=False)
