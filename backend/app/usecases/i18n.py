@@ -647,6 +647,7 @@ T: dict[str, dict[str, str]] = {
         "change.end_capped": ("終了を{t}（日の入り）にしました", "End set to {t} (sunset)"),
         "change.end": ("終了を{t}にしました", "End set to {t}"),
         "change.restored": ("「{title}」を候補に戻しました", 'Put "{title}" back in the candidates'),
+        "change.undo_proposal": ("案{no}に戻しました", "Returned to proposal {no}"),
         "change.undo": ("1つ前のプランに戻しました", "Went back to the previous plan"),
         # --- 操作のエラー（ActionError。routers が 422 の文にする） ---
         "err.edit_here": ("この操作はここでは使えません", "This action is not available here"),

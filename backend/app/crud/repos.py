@@ -85,6 +85,7 @@ class SnapshotRow:
     action: dict | None
     trigger: str
     undo_of: int | None
+    proposal_no: int = 1
 
 
 @dataclass(frozen=True)

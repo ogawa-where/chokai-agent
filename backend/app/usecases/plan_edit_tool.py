@@ -71,7 +71,9 @@ async def execute_edit(ops):
         payload.__pydantic_private__ = dict(payload.__pydantic_private__ or {}, _edit_tool_log={'request': request, 'result': summary})
         logger.info('edit_plan delegated=plan_day ops=%s status=%s', json.dumps(request, ensure_ascii=False), payload.status)
         from app.usecases.plan_day import question_summary, summarize_payload
-        text = question_summary(payload, lang=turn.lang) if turn.question else summarize_payload(payload, lang=turn.lang)
+        if turn.plan_payload:
+            payload.other_proposals = turn.plan_payload.other_proposals
+        text = question_summary(payload, lang=turn.lang) if turn.question else summarize_payload(payload, lang=turn.lang, previous=next((p for p in reversed(turn.payloads) if p is not payload), turn.plan_payload))
         turn.summaries.append(text)
         return text
     read_ops = edit_ops.ops_from_text(turn.user_text, turn)
