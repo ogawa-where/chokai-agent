@@ -118,7 +118,8 @@ function ActivityDetails({
   }, [removing]);
 
   const meta = [
-    t("plan.range", { a: slot.start, b: slot.end }),
+    // 答えの場所カード（計画83）から開くときは時刻が無い
+    slot.start ? t("plan.range", { a: slot.start, b: slot.end }) : null,
     slot.duration_label,
     slot.interest_label,
   ].filter(Boolean);
@@ -286,12 +287,15 @@ export function ActivitySheet({
   slot,
   busy = false,
   readOnly = false,
+  lead,
   onAction,
   onClose,
 }: {
   slot: Slot;
   busy?: boolean;
   readOnly?: boolean;
+  /** 詳細の前に置く短い説明（答えの場所カードから開くとき。計画83）。 */
+  lead?: ReactNode;
   onAction: (action: PlanAction) => void;
   onClose: () => void;
 }) {
@@ -314,6 +318,7 @@ export function ActivitySheet({
             </figcaption>
           </figure>
         )}
+        {lead}
         <ActivityDetails
           slot={slot}
           disabled={busy}

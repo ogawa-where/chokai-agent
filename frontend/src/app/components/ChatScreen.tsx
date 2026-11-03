@@ -54,7 +54,8 @@ import {
   resolveScrollBehavior,
   takeTypewriterStep,
 } from "../lib/chat-layout";
-import { createClientTurnId, parseHighlights } from "../lib/chat-stream";
+import { createClientTurnId, parseCards, parseHighlights, type AnswerCard } from "../lib/chat-stream";
+import { AnswerCards } from "./AnswerCards";
 import type {
   ChatStreamHandlers,
   Citation,
@@ -99,6 +100,8 @@ export interface ChatMessage {
   revealId?: string;
   replayThought?: boolean;
   highlights?: Highlight[];
+  /** 答えの下のカード（天気・場所。計画83）。done と保存された meta の cards。 */
+  cards?: AnswerCard[];
   thought?: string | null;
   elapsed_ms?: number | null;
   /** done.citations（04編 §4.5-4）。データとして保持し、画面には表示しない。 */
@@ -166,7 +169,7 @@ function restoredMessages(detail: ConversationDetail): ChatMessage[] {
       ? typeof m.meta.answer === "string"
         ? { role: "user", text: m.meta.answer, hasPlan: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
         : { role: "user", text: m.content, note: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
-      : { role: m.role, text: m.content, proposalPlan: m.meta?.plan_payload as PlanPayload | undefined, toolTrace: planTraceEntries(m.meta?.trace), highlights: parseHighlights(m.meta?.highlights), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
+      : { role: m.role, text: m.content, proposalPlan: m.meta?.plan_payload as PlanPayload | undefined, toolTrace: planTraceEntries(m.meta?.trace), highlights: parseHighlights(m.meta?.highlights), cards: parseCards(m.meta?.cards), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
   );
 }
 
@@ -617,6 +620,7 @@ export function ChatScreen({
           toolTrace: toolTraceRef.current,
           replayThought: true,
           highlights: parseHighlights(done.highlights),
+          cards: parseCards(done.cards),
           thought: done.thought,
           elapsed_ms: done.elapsed_ms,
           citations: done.citations ?? [],
@@ -1449,6 +1453,15 @@ export function ChatScreen({
                         >
                           {t("chat.budget")}
                         </p>
+                      )}
+                      {/* 計画83：答えの下のカード。プランが表示中（ok・最新の案）なら、入っていない体験に「プランに入れる」 */}
+                      {m.role === "assistant" && i < messages.length && !!m.cards?.length && !(m.revealId ? !settledPlan.has(m.revealId) : m.replayThought && !settledRows.has(i)) && (
+                        <AnswerCards
+                          cards={m.cards}
+                          busy={busy}
+                          canAdd={(id) => !historical && plan?.status === "ok" && !plan.slots.some(s => s.activity_id === id)}
+                          onAdd={(action) => void handlePlanAction(action)}
+                        />
                       )}
                       {/* 案の札は当時の返答に残す。現在の条件・質問は最新のアンカーに置く。 */}
                       {m.proposalPlan?.status === "ok" && (m.proposalPlan.snapshot_id !== plan?.snapshot_id || (!revealing && !chatTraceWaiting)) && <PlanSummaryCard plan={m.proposalPlan} onOpen={() => openProposal(m.proposalPlan!)} />}
