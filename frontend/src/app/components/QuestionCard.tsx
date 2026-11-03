@@ -1,3 +1,4 @@
+import { PlaceSearch } from "./PlaceSearch";
 import { ValuesQuestion } from "./ValuesQuestion";
 import { useLang } from "../lib/i18n";
 import type { PlanAction, Question } from "../lib/plan";
@@ -13,7 +14,8 @@ export function QuestionCard({ question, disabled, onAction, onFreeAnswer }: {
     {question.text && <p className="bubble-assistant" aria-live="polite">{question.text}</p>}
     <div className="mt-2 flex flex-wrap gap-2">
       {question.options.map((option, index) => <button key={index} type="button" disabled={disabled} className="plan-chip question-option" onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>)}
-      {question.kind !== "edit" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
+      {question.key !== "origin" && question.kind !== "edit" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
     </div>
+    {question.key === "origin" && <PlaceSearch disabled={disabled} onSelect={p => onAction({ kind: "set_condition", key: "origin", value: p.id }, p.label)} />}
   </div>;
 }

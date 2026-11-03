@@ -8,7 +8,7 @@ GET  /route/origins  出発点の候補（道の駅・主な施設）[{id, label
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
@@ -36,3 +36,9 @@ async def post_route(req: RouteRequest, user: accounts.UserRow = Depends(current
 @router.get("/origins", response_model=list[RouteOriginItem])
 async def get_origins(user: accounts.UserRow = Depends(current_user)) -> list[RouteOriginItem]:
     return routes.origin_candidates(get_settings(), lang=user.lang)
+
+
+@router.get("/places")
+async def get_places(q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50), user: accounts.UserRow = Depends(current_user)):
+    from app.usecases.places import search_places
+    return search_places(q, limit, user.lang)

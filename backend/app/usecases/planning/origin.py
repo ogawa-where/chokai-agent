@@ -62,17 +62,22 @@ def resolve_place(text, data, lang='ja'):
         lon = sum(site.lon for site in matches)/len(matches)
         site = min(matches,key=lambda site:((site.lat-lat)**2+(site.lon-lon)**2,site.id))
         return Origin(kind='place',ref=site.id,label=(f"{text} ({site.display_name(lang)})" if lang == "en" else f"{text}（{site.display_name(lang)}）") if n not in {normalize(site.name), normalize(site.name_en)} else site.display_name(lang),lat=site.lat,lon=site.lon)
+    from app.usecases.places import search_places
+    matches = search_places(text, 1, lang, data)
+    if matches:
+        place = matches[0]
+        return Origin(kind='place', ref=place['id'], label=place['label'], lat=place['lat'], lon=place['lon'])
     return None
 
 
 def origin_question(st, data, lang='ja', unavailable=False, unknown=None, ctx=None):
     text = 'Where will you set off from?' if lang=='en' else 'どこから出発しますか？'
     if unavailable:
-        text = ("I couldn't get your location. Choose a nearby departure point or type a place name." if lang=='en' else
-                '現在地が分かりませんでした。近くの出発点を選ぶか、地名を書いてください。')
+        text = ("I couldn't get your location. Choose a nearby departure point or search for a place." if lang=='en' else
+                '現在地が分かりませんでした。近くの出発点を選ぶか、場所を検索してください。')
     if unknown is not None:
-        text = ("I couldn't find that place. Choose a nearby departure point or type a place name." if lang=='en' else
-                f'「{unknown}」の場所が分かりませんでした。近くの出発点を選ぶか、地名を書いてください。')
+        text = ("I couldn't find that place. Choose a nearby departure point or search for a place." if lang=='en' else
+                f'「{unknown}」の場所が分かりませんでした。近くの出発点を選ぶか、場所を検索してください。')
     opts = [] if unavailable else [QuestionOption(label='Current location' if lang=='en' else '現在地',action=PlanAction(kind='chip',chip_id='origin:here'))]
     by_id = {o.id: o for o in data.origins}
     # 登山口：その日に冬期閉鎖で出発地にできないもの（鉾立など）は出さない
@@ -108,8 +113,8 @@ def winter_closed_origin(origin, ctx, data):
 def closed_origin_question(st, closed, data, lang='ja'):
     q = origin_question(st, data, lang)
     st.asked = [k for k in st.asked if k != 'origin']
-    q.text = (f"{closed.label} is closed for the winter, so it can't be your starting point that day. Choose another starting point or type a place name." if lang == 'en' else
-              f'{closed.label}は冬期閉鎖のため、この日は出発地にできません。ほかの出発地を選ぶか、地名を書いてください。')
+    q.text = (f"{closed.label} is closed for the winter, so it can't be your starting point that day. Choose another starting point or search for a place." if lang == 'en' else
+              f'{closed.label}は冬期閉鎖のため、この日は出発地にできません。ほかの出発地を選ぶか、場所を検索してください。')
     return q
 
 
