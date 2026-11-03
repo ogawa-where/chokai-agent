@@ -63,6 +63,7 @@ const PlanMap = lazy(() => import("./PlanMap"));
 export interface PlanControls {
   plan: PlanPayload;
   proposalNavigation?: ReactNode;
+  comparison?: ReactNode;
   historical?: boolean;
   busy: boolean;
   error: string | null;
@@ -356,6 +357,7 @@ function Itinerary({
   registerCard: (no: number, el: HTMLElement | null) => void;
 }) {
   const { plan, busy, onAction } = controls;
+  if (controls.comparison) return <>{controls.comparison}</>;
   return (
     <div className="flex flex-col gap-5 px-4 pt-3 pb-8">
       {controls.proposalNavigation}

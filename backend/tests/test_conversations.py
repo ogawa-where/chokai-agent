@@ -274,8 +274,9 @@ def test_chat_plan_turn_saves_snapshot_prefs_and_final_answer(client, repos, scr
     # 表示中のプラン＝保存した snapshot の payload（§4.3）。1ターン目は snapshot が無いので None
     assert calls[0]["plan_payload"] is None
     # snapshot_id は保存した行には無く、読み込むときに今の snapshot の id を入れる（計画4 リベース R1）
-    assert second["plan_payload"] == PlanPayload.model_validate(
-        {**payload.model_dump(mode="json"), "snapshot_id": snap.id})
+    # 計画80・81：読み込み時に付く案の比較用の材料（exclude=True）は比べない
+    assert second["plan_payload"].model_dump() == PlanPayload.model_validate(
+        {**payload.model_dump(mode="json"), "snapshot_id": snap.id}).model_dump()
 
 
 def test_chat_streams_sse_with_required_headers_and_tokens_are_saved(client, repos, scripted):
