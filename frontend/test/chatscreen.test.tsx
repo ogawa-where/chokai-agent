@@ -1472,9 +1472,9 @@ it("queue イベントで待機人数を更新し、停止で AbortSignal を中
   fireEvent.click(screen.getByTestId("chat-send"));
   await waitFor(() => expect(d.handlers).toBeDefined());
   act(() => d.handlers!.onQueue?.(2));
-  expect(screen.getByTestId("chat-queue")).toHaveTextContent("前に2人");
+  expect(screen.getByTestId("chat-queue")).toHaveTextContent("順番待ち：あと 2 人");
   act(() => d.handlers!.onQueue?.(1));
-  expect(screen.getByTestId("chat-queue")).toHaveTextContent("前に1人");
+  expect(screen.getByTestId("chat-queue")).toHaveTextContent("順番待ち：あと 1 人");
   fireEvent.click(screen.getByTestId("chat-stop"));
   expect(d.handlers!.signal!.aborted).toBe(true);
   await act(async () => d.reject(new DOMException("Aborted", "AbortError")));

@@ -26,3 +26,5 @@ mark.answer-mark {
 .chat-thinking-status { line-height: 28px; }
 .chat-thinking-summary { white-space: normal; line-height: 1.6; }
 .chat-thought ul { margin: 8px 0; padding-left: 20px; }
+
+.chat-progress { margin: 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.6; }

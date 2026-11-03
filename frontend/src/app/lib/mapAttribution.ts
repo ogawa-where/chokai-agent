@@ -1,4 +1,3 @@
-import { t } from "./i18n";
 import type { Map } from "leaflet";
 let attributionId = 0;
 
@@ -19,11 +18,6 @@ export function installMapAttribution(map: Map, label: () => string) {
     span.className = "plan-map-attribution-text";
     span.append(...text.childNodes);
     text.append(span);
-    const note = document.createElement("small");
-    note.className = "plan-map-travel-estimate";
-    note.dataset.testid = "map-travel-note";
-    note.textContent = t("map.travel_estimate");
-    text.append(note);
   };
   wrapText();
   const observer = new MutationObserver(wrapText);
@@ -34,8 +28,7 @@ export function installMapAttribution(map: Map, label: () => string) {
   button.textContent = "ⓘ";
   button.setAttribute("aria-controls", text.id);
   wrapper.append(button);
-  let expanded = true;
-  let automatic = true;
+  let expanded = false;
   const update = () => {
     text.hidden = !expanded;
     wrapper.classList.toggle("is-expanded", expanded);
@@ -44,14 +37,10 @@ export function installMapAttribution(map: Map, label: () => string) {
   };
   const collapse = () => {
     if (!expanded) return;
-    automatic = false;
-    clearTimeout(timer);
     expanded = false;
     update();
   };
   const toggle = () => {
-    automatic = false;
-    clearTimeout(timer);
     expanded = !expanded;
     update();
   };
@@ -61,9 +50,6 @@ export function installMapAttribution(map: Map, label: () => string) {
   for (const name of ["click", "dblclick", "pointerdown", "mousedown", "touchstart", "keydown", "wheel"]) {
     wrapper.addEventListener(name, stop);
   }
-  const timer = setTimeout(() => {
-    if (automatic && !wrapper.contains(document.activeElement)) collapse();
-  }, 5000);
   // zoomstart also fires for fitBounds/flyTo. Listen to user input instead.
   const mapEvents = ["dragstart", "click"];
   const inputEvents = ["pointerdown", "wheel", "click", "keydown"];
@@ -82,7 +68,6 @@ export function installMapAttribution(map: Map, label: () => string) {
     document.removeEventListener("pointerdown", onInput, true);
     document.removeEventListener("click", onInput, true);
     observer.disconnect();
-    clearTimeout(timer);
     for (const name of inputEvents) container.removeEventListener(name, onInput, true);
     for (const name of mapEvents) map.off(name, collapse);
     wrapper.remove();

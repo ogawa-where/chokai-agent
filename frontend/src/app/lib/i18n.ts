@@ -432,7 +432,7 @@ const DICT = {
     ja: "「{from}」は別称なので「{to}」で確かめました",
     en: "\"{from}\" is an alias, so I checked \"{to}\"",
   },
-  "trace.queue": { ja: "混み合っています。順番にお答えします（前に{n}人）", en: "The service is busy. We’ll answer in order ({n} ahead)." },
+  "trace.queue": { ja: "順番待ち：あと {n} 人", en: "In queue: {n} people ahead" },
   "trace.read.running": { ja: "ご要望を読んでいます…", en: "Reading your request…" },
   "trace.read.done": { ja: "ご要望を読みました", en: "Read your request" },
   "trace.compose.running": { ja: "調べた内容をまとめています", en: "Putting together what I found" },
