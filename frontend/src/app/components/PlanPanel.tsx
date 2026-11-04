@@ -53,6 +53,7 @@ import { PlanTheme } from "./PlanTheme";
 import { NoPlanDetails, PlanItinerary } from "./PlanItinerary";
 import type { MapPoint } from "./PlanMap";
 import { RouteControls } from "./RouteControls";
+import { ConditionSummary } from "./ConditionList";
 import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
 
 import { logEvent } from "../lib/events";
@@ -876,6 +877,8 @@ export function PlanOverlay({
 export function PlanSummaryCard({
   plan,
   onOpen,
+  onAction,
+  busy = false,
   animateRows = false,
 }: {
   plan: PlanPayload;
@@ -940,6 +943,8 @@ export function PlanSummaryCard({
           />
         )}
       </div>
+      {/* 計画89：条件は見出しの下の 1 行（押すと一覧）。過去の案のカードには出さない */}
+      {onAction && <ConditionSummary plan={plan} disabled={busy} onAction={onAction} />}
       <ul className="mt-2 flex flex-col gap-1 list-disc pl-5">
         {experiences.map(s => {
           const sentence = (s.experience || s.lunch?.experience || "").match(/^[^。.!?]+[。.!?]?/)?.[0]?.trim();
