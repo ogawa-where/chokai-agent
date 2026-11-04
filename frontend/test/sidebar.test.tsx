@@ -209,3 +209,13 @@ it("4・12・30秒で再取得し、refresh と unmount で旧タイマーを破
   await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
   expect(p.listConversations).toHaveBeenCalledTimes(6);
 });
+
+it("読込失敗から両一覧を再取得できる", async () => {
+  const p = props();
+  p.listSaved.mockRejectedValueOnce(new Error("offline"));
+  render(<Sidebar {...p} />);
+  fireEvent.click(await screen.findByRole("button", { name: "もう一度読み込む" }));
+  await waitFor(() => expect(p.listSaved).toHaveBeenCalledTimes(2));
+  expect(await screen.findByText("題")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
+});

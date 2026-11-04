@@ -113,6 +113,7 @@ describe("RegisterScreen", () => {
     fireEvent.click(button);
     fireEvent.click(button);
     expect(button).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("登録中…");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
       display_name: "はるか",
@@ -403,4 +404,12 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     expect(screen.getByTestId("chat-user-menu")).toBeInTheDocument();
     expect(window.location.pathname).not.toBe("/login");
   });
+});
+
+it("ログイン中の状態を通知する", () => {
+  vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
+  render(<LoginScreen onLoggedIn={vi.fn()} onRegister={vi.fn()} />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "はるか" } });
+  fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
+  expect(screen.getByRole("status")).toHaveTextContent("ログイン中…");
 });

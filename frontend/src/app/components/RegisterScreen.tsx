@@ -90,7 +90,7 @@ export function RegisterScreen({
           className="min-h-11 rounded-full bg-primary text-primary-foreground px-4 py-3 disabled:bg-[var(--primary-disabled)] disabled:text-[var(--primary-disabled-foreground)] disabled:border disabled:border-[var(--primary-disabled-border)] disabled:opacity-100"
           style={{ fontSize: "16px" }}
         >
-          {t("register.submit")}
+          <span role={pending ? "status" : undefined}>{t(pending ? "register.pending" : "register.submit")}</span>
         </button>
         <a
           href="/login"
