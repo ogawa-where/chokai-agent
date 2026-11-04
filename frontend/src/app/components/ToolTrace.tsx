@@ -148,7 +148,8 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
   const lines = (props.thought?.match(/[^。.!?]+[。.!?]*/gu) ?? []).map(s => s.trim()).filter(Boolean).slice(0, 2);
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const complete = props.answerStarted || collapsed || props.status === "generating" || props.status === "done";
-  const playback = useRef({ visible: 1, summaryCount: 0 });
+  const playback = useRef({ visible: 1, summaryCount: 0, from: 0 });
+  const [from, setFrom] = useState(0);
   useEffect(() => {
     if (finished || historical.current) props.onSettled?.();
   }, [finished, props.onSettled]);
@@ -162,12 +163,13 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
         // 研究者 2026-11-05：段が 400ms ごとに切り替わると急かされて見える。
         // 1段ずつゆっくり見せ（処理中 1.2 秒・終わった後 0.8 秒）、終わった後に段が多く残っていれば
         // 最後の3段だけを見せて全体が長引かないようにする。
-        if (complete && entries.length - current.visible > STEPS_AFTER_DONE) {
-          current.visible = entries.length - STEPS_AFTER_DONE;
-          setVisible(current.visible);
-          beat.current = now;
-        } else if (now - beat.current >= (complete ? STEP_MS_SETTLE : STEP_MS_LIVE)) {
-          current.visible++;
+        if (now - beat.current >= (complete ? STEP_MS_SETTLE : STEP_MS_LIVE)) {
+          if (complete && entries.length - current.visible > STEPS_AFTER_DONE) {
+            // 途中の段は飛ばし、最後の3段を1段ずつ（飛んだ先は1行から積み上げる）
+            current.visible = entries.length - STEPS_AFTER_DONE + 1;
+            current.from = current.visible - 1;
+            setFrom(current.from);
+          } else current.visible++;
           setVisible(current.visible);
           beat.current = now;
         }
@@ -185,7 +187,7 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
     settledElapsed.current = props.elapsed_ms ?? Date.now() - started.current;
   if (props.queuePosition != null) return <p role="status" aria-live="polite" className="chat-progress" data-testid="chat-queue">{t("trace.queue", { n: props.queuePosition })}</p>;
   if (finished || historical.current) return <ThoughtSummary {...props} elapsed_ms={settledElapsed.current ?? props.elapsed_ms} />;
-  const shown = summaryCount >= 3 ? [] : entries.slice(0, visible).slice(-(3 - summaryCount));
+  const shown = summaryCount >= 3 ? [] : entries.slice(from, visible).slice(-(3 - summaryCount));
   if (!shown.length && !lines.length) return null;
   return <div className="chat-thinking" data-testid="chat-thinking">
     <BeechThinking size="xs" status={props.status ?? statusFromTool(shown.at(-1)?.tool ?? "_read")} />

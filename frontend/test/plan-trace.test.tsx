@@ -21,12 +21,12 @@ it.each([false, true])('plays actual /plan rows before folding (reduced=%s)', re
     return;
   }
   expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(1);
-  act(() => vi.advanceTimersByTime(400));
+  act(() => vi.advanceTimersByTime(800));
   expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(2);
   expect(screen.getByText('次に伺うことを決めています…')).toBeInTheDocument();
-  act(() => vi.advanceTimersByTime(400));
+  act(() => vi.advanceTimersByTime(800));
   expect(screen.getAllByTestId('chat-thinking-line')).toHaveLength(3);
-  act(() => vi.advanceTimersByTime(700));
+  act(() => vi.advanceTimersByTime(900));
   expect(screen.getByTestId('chat-thought').querySelectorAll('li')).toHaveLength(3);
 });
 it.each(['ja', 'en'] as const)('restores meta.trace above its assistant message immediately (%s)', async lang => {
