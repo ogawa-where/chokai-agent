@@ -1442,10 +1442,10 @@ it.each(["settle", "stop", "reduce"] as const)("計画72: tokenを畳み終わ�
     expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
     if (mode === "stop") await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
     else {
-      act(() => vi.advanceTimersByTime(400));
+      act(() => vi.advanceTimersByTime(800));
       expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
       expect(screen.queryByTestId("chat-streaming")).toBeNull();
-      act(() => vi.advanceTimersByTime(1100));
+      act(() => vi.advanceTimersByTime(1700));
     }
   }
   expect(screen.queryByTestId("chat-thinking")).toBeNull();
@@ -1472,7 +1472,7 @@ it("計画72: /planの返事とプランの札を畳み終わるまで保留す�
   expect(screen.queryByText("組み直した返事。")).toBeNull();
   expect(screen.queryByTestId("plan-summary")).toBeNull();
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
-  act(() => vi.advanceTimersByTime(1500));
+  act(() => vi.advanceTimersByTime(3400));
   expect(screen.queryByTestId("chat-thinking")).toBeNull();
   expect(screen.getByText("組み直した返事。")).toBeInTheDocument();
   expect(screen.getByTestId("plan-summary")).toBeInTheDocument();

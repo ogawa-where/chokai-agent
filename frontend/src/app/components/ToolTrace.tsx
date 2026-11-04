@@ -123,6 +123,13 @@ export function ThoughtSummary({ entries = [], thought, elapsed_ms }: Omit<ToolT
   </details>;
 }
 
+/** 段の見せ方の間（ミリ秒）。急がせず、しかし待たせすぎない。 */
+const STEP_MS_LIVE = 1200;     // 処理中：次の段が来ていても 1 段を 1.2 秒は見せる
+const STEP_MS_SETTLE = 800;    // 処理が終わった後：残りの段を 0.8 秒ずつ
+const SUMMARY_MS = 900;        // 考えの要約の 1 文ずつ
+const MIN_TOTAL_MS = 1500;     // 全体の最短
+const STEPS_AFTER_DONE = 3;    // 終わった後に見せる段は最後の 3 つまで
+
 /** Historical messages open immediately; only the current turn plays its queue. */
 export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolTraceProps) {
   useLang();
@@ -138,7 +145,7 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
   // 本文を出したあとで done の経過時間が届いても、畳んだ見出しは動かさない。
   const settledElapsed = useRef<number | undefined>(undefined);
   const beat = useRef(Date.now());
-  const lines = (props.thought?.match(/[^。.!?]+[。.!?]*/gu) ?? []).map(s => s.trim()).filter(Boolean).slice(0, 3);
+  const lines = (props.thought?.match(/[^。.!?]+[。.!?]*/gu) ?? []).map(s => s.trim()).filter(Boolean).slice(0, 2);
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const complete = props.answerStarted || collapsed || props.status === "generating" || props.status === "done";
   const playback = useRef({ visible: 1, summaryCount: 0 });
@@ -152,17 +159,24 @@ export function ToolTrace({ collapsed = false, replay = false, ...props }: ToolT
       const now = Date.now();
       const current = playback.current;
       if (current.visible < entries.length) {
-        if (now - beat.current >= (complete ? 400 : 1200)) {
+        // 研究者 2026-11-05：段が 400ms ごとに切り替わると急かされて見える。
+        // 1段ずつゆっくり見せ（処理中 1.2 秒・終わった後 0.8 秒）、終わった後に段が多く残っていれば
+        // 最後の3段だけを見せて全体が長引かないようにする。
+        if (complete && entries.length - current.visible > STEPS_AFTER_DONE) {
+          current.visible = entries.length - STEPS_AFTER_DONE;
+          setVisible(current.visible);
+          beat.current = now;
+        } else if (now - beat.current >= (complete ? STEP_MS_SETTLE : STEP_MS_LIVE)) {
           current.visible++;
           setVisible(current.visible);
           beat.current = now;
         }
-      } else if (complete && now - beat.current >= 400) {
+      } else if (complete && now - beat.current >= SUMMARY_MS) {
         if (current.summaryCount < lines.length) {
           current.summaryCount++;
           setSummaryCount(current.summaryCount);
           beat.current = now;
-        } else if (now - started.current >= 1500) setFinished(true);
+        } else if (now - started.current >= MIN_TOTAL_MS) setFinished(true);
       }
     }, 50);
     return () => clearInterval(timer);
