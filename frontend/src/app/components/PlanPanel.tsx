@@ -439,7 +439,7 @@ function MapBlock({
     <div className={`map-block flex flex-col ${fill ? "flex-[1_0_auto]" : ""}`}>
       <Suspense
         fallback={
-          <div className={`${className} map-placeholder`} aria-hidden>
+          <div className={`${className} map-placeholder`} role="status">
             {t("plan.map_loading")}
           </div>
         }
