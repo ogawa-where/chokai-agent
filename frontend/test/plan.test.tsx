@@ -908,3 +908,16 @@ it("/plan の待機期限超過は chat_capacity の文を出す", async () => {
   })));
   await expect(postPlan(1, { kind: "recompute" }, undefined, undefined, vi.fn())).rejects.toThrow("混み合っています");
 });
+
+describe("スマホのシートは地図・行程を 1 つのスクロール領域に入れる（計画88）", () => {
+  it("地図と行程が同じ plan-scroll の中にあり、ヘッダーは外に固定される", async () => {
+    setDesktop(false);
+    await startPlan(OK);
+    fireEvent.click(screen.getByTestId("plan-summary-open"));
+    const overlay = await screen.findByTestId("plan-overlay");
+    const scroll = within(overlay).getByTestId("plan-scroll");
+    expect(scroll.querySelector(".overlay-map")).not.toBeNull();
+    expect(scroll.querySelector('[data-testid="plan-slot-card"]')).not.toBeNull();
+    expect(within(overlay).getByTestId("plan-sheet-header").contains(scroll)).toBe(false);
+  });
+});
