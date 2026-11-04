@@ -1085,7 +1085,8 @@ export function ChatScreen({
           style={{ fontSize: "16px", lineHeight: 1.6 }}
         />
         <div className="composer-actions">
-          <ModelBadge isAdmin={user?.is_admin} refreshKey={modelRefresh} />
+          {/* 実験では参加者のモデルを固定するので、選択肢は管理者にだけ見せる */}
+          {user?.is_admin && <ModelBadge isAdmin refreshKey={modelRefresh} />}
           <VoiceInputButton disabled={inputLocked || pending} inputRef={inputRef} setInput={setInput} />
           <button
             onClick={() => (pending || planner.busy) ? stop() : void submit(input)}
