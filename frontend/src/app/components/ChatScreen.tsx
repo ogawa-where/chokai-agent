@@ -11,7 +11,7 @@ import { ExperienceOptions } from "./ExperienceOptions";
 import { InlineAnswer } from "./InlineAnswer";
 import { questionBody, intakeBubble } from "../lib/intakeDisplay";
 import { QuestionCard } from "./QuestionCard";
-import { ConditionChips } from "./ConditionChips";
+import { ConditionSummary } from "./ConditionList";
 // チャット画面（oc2026 frontend/src/app/components/ChatScreen.tsx の移植・06編 §5 Step 6）。
 //
 // 残したもの: メッセージ列・composer（日本語 IME 対策込み）・タイプライター・
@@ -999,13 +999,14 @@ export function ChatScreen({
     if (!overlayOpen) openOverlay();
   };
   const proposalIndex = proposals.findIndex(p => p.proposal_no === displayedPlan?.proposal_no);
+  // 計画89：見出しの右に小さく「案2 ‹ › 比べる」。過去の案を見ているときだけ「最新へ」
   const proposalNavigation = displayedPlan?.proposal_no ? (
-    <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" data-testid="proposal-navigation">
-      <button type="button" className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full disabled:opacity-30" aria-label={lang === "ja" ? "前の案" : "Previous proposal"} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1].payload)}><ChevronLeft size={20} /></button>
-      <span>{lang === "ja" ? "案" : "Proposal "}{displayedPlan.proposal_no}</span>
-      <button type="button" className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full disabled:opacity-30" aria-label={lang === "ja" ? "次の案" : "Next proposal"} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1].payload)}><ChevronRight size={20} /></button>
-      {proposals.length >= 2 && <button type="button" className="plan-chip ml-2" onClick={() => setComparing(true)}>{t("compare.title")}</button>}
-      {historical && <button type="button" className="plan-chip ml-2" onClick={() => setSelectedProposal(null)}>{lang === "ja" ? "最新の案に戻る" : "Back to latest"}</button>}
+    <div className="proposal-nav" data-testid="proposal-navigation">
+      <span>{t("proposal.label", { n: displayedPlan.proposal_no })}</span>
+      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.previous")} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1].payload)}><ChevronLeft size={20} aria-hidden /></button>
+      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.next")} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1].payload)}><ChevronRight size={20} aria-hidden /></button>
+      {proposals.length >= 2 && <button type="button" className="plan-text-button" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>{t("compare.title")}</button>}
+      {historical && <button type="button" className="plan-text-button" onClick={() => setSelectedProposal(null)}>{t("proposal.latest")}</button>}
     </div>
   ) : null;
 
@@ -1278,8 +1279,6 @@ export function ChatScreen({
         {revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && m.revealId === revealRequest.id) && <ToolTrace key={revealRequest.id} entries={planTrace} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed replay onSettled={() => setSettledPlan(ids => ids.has(revealRequest.id) ? ids : new Set([...ids, revealRequest.id]))} />}
         {!revealing && !chatTraceWaiting && <div className="contents">
         {!revealRequest && !messages.some(m => m.role === "assistant" && (m.toolTrace?.length || m.thought) && (m.text === plan.question?.text || m.text === plan.reply_message || m.text === plan.notes[0])) && <ToolTrace entries={planTraceEntries(plan.trace)} thought={plan.thought} elapsed_ms={plan.elapsed_ms} collapsed />}
-        {/* 設計書 2026-10-20 計画11：条件は画面幅を問わず最新の返答の下。 */}
-        {!historical && (plan.status === "ok" || plan.status === "no_plan") && <ConditionChips collapsed={plan.status === "ok" && !plan.first_ok} resetKey={`${conversationId}`} plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
         {/* 待たせるときは、チップが薄くなるだけでは分からない（実機の確認 2026-10-20）。 */}
         {planner.queuePosition != null && !pending && <ToolTrace entries={[]} queuePosition={planner.queuePosition} />}
         {showRebuilding && !pending && planner.queuePosition == null && (
@@ -1294,7 +1293,7 @@ export function ChatScreen({
         {plan.status === "ok" ? (
           <>
             {(!wide || plan.proposal_no) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
-              <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={handlePlanAction} busy={busy} />
+              <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : handlePlanAction} busy={planControls.busy} />
             )}
             {wide && !panelOpen && (
               <button
@@ -1320,6 +1319,7 @@ export function ChatScreen({
         {plan.status === "no_plan" && <>
           {!pending && plan.reply_message && !messages.some(m => m.role === "assistant" && m.text === plan.reply_message) && <p className="bubble-assistant">{plan.reply_message}</p>}
           <NoPlanDetails plan={plan} />
+          {!historical && <ConditionSummary plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
           {!historical && <PlanChips plan={plan} disabled={busy} onAction={handlePlanAction} />}
         </>}
         {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{plan.question.text}</p>}
@@ -1508,7 +1508,7 @@ export function ChatScreen({
                         />
                       )}
                       {/* 案の札は当時の返答に残す。現在の条件・質問は最新のアンカーに置く。 */}
-                      {m.proposalPlan?.status === "ok" && (m.proposalPlan.snapshot_id !== plan?.snapshot_id || (!revealing && !chatTraceWaiting)) && <PlanSummaryCard plan={m.proposalPlan} onOpen={() => openProposal(m.proposalPlan!)} />}
+                      {m.proposalPlan?.status === "ok" && (m.proposalPlan.snapshot_id !== plan?.snapshot_id || (!revealing && !chatTraceWaiting)) && <PlanSummaryCard plan={m.proposalPlan} onOpen={() => openProposal(m.proposalPlan!)} {...(!historical && m.proposalPlan.snapshot_id === plan?.snapshot_id && planControls ? { onAction: handlePlanAction, busy: planControls.busy } : {})} />}
                       {i === planAnchor && !(pending && planThisTurn) && planBlock}
                     </div>
                   ))}

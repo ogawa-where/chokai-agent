@@ -53,6 +53,7 @@ import { PlanTheme } from "./PlanTheme";
 import { NoPlanDetails, PlanItinerary } from "./PlanItinerary";
 import type { MapPoint } from "./PlanMap";
 import { RouteControls } from "./RouteControls";
+import { ConditionSummary } from "./ConditionList";
 import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
 
 import { logEvent } from "../lib/events";
@@ -360,7 +361,6 @@ function Itinerary({
   if (controls.comparison) return <>{controls.comparison}</>;
   return (
     <div className="flex flex-col gap-5 px-4 pt-3 pb-8">
-      {controls.proposalNavigation}
       {!readOnly && !controls.historical && <NewConversationSuggest controls={controls} />}
       <PlanItinerary
         showHeading={false}
@@ -421,7 +421,9 @@ function MapBlock({
   onClear,
   route,
   onRouteAction,
+  routeOpen,
 }: {
+  routeOpen?: number;
   selectedLeg?: TimelineLeg | null;
   onClear?: () => void;
   plan: PlanPayload;
@@ -470,25 +472,55 @@ function MapBlock({
           onPickOrigin={route?.pick}
         />
       </Suspense>
-      {route && <RouteControls key={plan.snapshot_id} route={route} plan={plan} onAction={onRouteAction} />}
+      {route && <RouteControls key={plan.snapshot_id} route={route} plan={plan} onAction={onRouteAction} openRequest={routeOpen} />}
     </div>
   );
 }
 
-function PlanTitle({ plan, as = "h2" }: { plan: PlanPayload; as?: "h2" | "p" }) {
+// 計画89：見出し（日付）／エリアと案の切り替え／条件の 1 行の要約（右端に「変える」）。
+// 経路の出発・到着と移動手段は条件の一覧の行で直す（地図の下の操作の行は置かない）。
+function PlanHeading({
+  controls,
+  as = "h2",
+  trailing,
+  editable,
+  route,
+  onOpenRoute,
+}: {
+  controls: PlanControls;
+  as?: "h2" | "p";
+  trailing?: ReactNode;
+  editable: boolean;
+  route?: RouteSearch;
+  onOpenRoute?: () => void;
+}) {
+  const { plan, busy } = controls;
   const date = dateLabel(plan);
   const Tag = as;
   return (
-    <div className="min-w-0">
-      <Tag className="plan-title whitespace-normal">{date ? t("plan.dated_title", { date }) : t("plan.title")}</Tag>
-      {plan.area?.name && (
-        <p
-          className="text-muted-foreground whitespace-normal"
-          style={{ fontSize: "14px" }}
-        >
-          {t("plan.area_label", { area: plan.area.name })}
-        </p>
+    <div className="min-w-0 flex flex-col">
+      <div className="flex items-center gap-2 min-h-11">
+        <Tag className="plan-title whitespace-normal min-w-0 flex-1">{date ? t("plan.dated_title", { date }) : t("plan.title")}</Tag>
+        {trailing}
+      </div>
+      {(plan.area?.name || controls.proposalNavigation) && (
+        <div className="plan-heading-sub">
+          {plan.area?.name && (
+            <p className="text-muted-foreground whitespace-normal min-w-0" style={{ fontSize: "14px" }}>
+              {t("plan.area_label", { area: plan.area.name })}
+            </p>
+          )}
+          {controls.proposalNavigation}
+        </div>
       )}
+      <ConditionSummary
+        variant="header"
+        plan={plan}
+        disabled={busy}
+        onAction={editable ? controls.onAction : undefined}
+        route={route?.enabled ? route : undefined}
+        onOpenRoute={editable && route?.enabled ? onOpenRoute : undefined}
+      />
     </div>
   );
 }
@@ -588,35 +620,42 @@ export function PlanPanel({
     plan.plan_state.conditions.has_car.value !== false,
     plan.plan_state.origin ?? null,
   );
+  const [routeOpen, setRouteOpen] = useState(0);
   return (
     <aside
       aria-label={t("plan.title")}
       data-testid="plan-panel"
       className="plan-panel h-full flex flex-col min-h-0 bg-background border-l border-border"
     >
-      <header className="flex items-center gap-3 px-4 py-3 min-h-14 shrink-0 border-b border-border">
-        <PlanTitle plan={plan} />
-        <span className="flex-1" />
-        {busy && (
-          <span
-            className="flex items-center gap-1 text-muted-foreground"
-            style={{ fontSize: "14px" }}
-            role="status"
-          >
-            <Loader2 size={14} className="animate-spin" aria-hidden />
-            {t("plan.updating")}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("plan.close")}
-          className="icon-button"
-          data-testid="plan-close"
-          hidden={readOnly}
-        >
-          <X size={18} />
-        </button>
+      <header className="px-4 pt-2 pb-1 shrink-0 border-b border-border">
+        <PlanHeading
+          controls={controls}
+          editable={!readOnly && !controls.historical}
+          route={route}
+          onOpenRoute={() => setRouteOpen((n) => n + 1)}
+          trailing={<>
+            {busy && (
+              <span
+                className="flex items-center gap-1 text-muted-foreground shrink-0"
+                style={{ fontSize: "14px" }}
+                role="status"
+              >
+                <Loader2 size={14} className="animate-spin" aria-hidden />
+                {t("plan.updating")}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t("plan.close")}
+              className="icon-button shrink-0"
+              data-testid="plan-close"
+              hidden={readOnly}
+            >
+              <X size={18} />
+            </button>
+          </>}
+        />
       </header>
       {controls.error && <p role="alert">{controls.error}</p>}
       <div className="plan-workspace">
@@ -630,6 +669,7 @@ export function PlanPanel({
             onSelect={link.openDetail}
             className="h-[28vh] min-h-[180px] max-h-[300px]"
             route={route}
+            routeOpen={routeOpen}
             onRouteAction={readOnly || controls.historical ? undefined : controls.onAction}
           />
         </div>
@@ -685,6 +725,7 @@ export function PlanOverlay({
     plan.plan_state.conditions.has_car.value !== false,
     plan.plan_state.origin ?? null,
   );
+  const [routeOpen, setRouteOpen] = useState(0);
   const backRef = useRef<HTMLButtonElement>(null);
 
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -805,26 +846,33 @@ export function PlanOverlay({
           }}
         >
           <div aria-hidden className="mx-auto my-3 h-1 w-9 rounded-full bg-border" />
-          <div className="flex items-center gap-2 px-4 pb-3">
-            <PlanTitle plan={plan} as="p" />
-            {busy && (
-              <Loader2
-                size={16}
-                className="animate-spin shrink-0 text-muted-foreground"
-                aria-label={t("plan.updating")}
-              />
-            )}
-            <span className="flex-1" />
-            <button
-              ref={backRef}
-              type="button"
-              onClick={onClose}
-              className="back-button shrink-0 inline-flex items-center gap-1 min-h-[44px] min-w-[44px] border border-input-border"
-              data-testid="plan-overlay-back"
-            >
-              <X size={18} aria-hidden />
-              {t("plan.back_to_chat")}
-            </button>
+          <div className="px-4 pb-1">
+            <PlanHeading
+              controls={controls}
+              as="p"
+              editable={!controls.historical}
+              route={route}
+              onOpenRoute={() => setRouteOpen((n) => n + 1)}
+              trailing={<>
+                {busy && (
+                  <Loader2
+                    size={16}
+                    className="animate-spin shrink-0 text-muted-foreground"
+                    aria-label={t("plan.updating")}
+                  />
+                )}
+                <button
+                  ref={backRef}
+                  type="button"
+                  onClick={onClose}
+                  className="back-button shrink-0 inline-flex items-center gap-1 min-h-[44px] min-w-[44px] border border-input-border"
+                  data-testid="plan-overlay-back"
+                >
+                  <X size={18} aria-hidden />
+                  {t("plan.back_to_chat")}
+                </button>
+              </>}
+            />
           </div>
         </header>
         {/* 地図・経路の操作・行程を 1 つのスクロール領域に入れる（地図は読み進めると
@@ -843,6 +891,7 @@ export function PlanOverlay({
               onSelect={link.openDetail}
               className="overlay-map-canvas"
               route={route}
+              routeOpen={routeOpen}
               onRouteAction={controls.historical ? undefined : controls.onAction}
             />
           </div>
@@ -876,6 +925,8 @@ export function PlanOverlay({
 export function PlanSummaryCard({
   plan,
   onOpen,
+  onAction,
+  busy = false,
   animateRows = false,
 }: {
   plan: PlanPayload;
@@ -940,6 +991,8 @@ export function PlanSummaryCard({
           />
         )}
       </div>
+      {/* 計画89：条件は見出しの下の 1 行（押すと一覧）。過去の案のカードには出さない */}
+      {onAction && <ConditionSummary plan={plan} disabled={busy} onAction={onAction} />}
       <ul className="mt-2 flex flex-col gap-1 list-disc pl-5">
         {experiences.map(s => {
           const sentence = (s.experience || s.lunch?.experience || "").match(/^[^。.!?]+[。.!?]?/)?.[0]?.trim();

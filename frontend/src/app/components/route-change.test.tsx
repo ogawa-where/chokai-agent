@@ -6,6 +6,7 @@ import fixture from "../../../test/fixtures/plan_ok.json";
 import type { Origin, PlanPayload } from "../lib/plan";
 import { getOrigins, getCurrentPosition, postRoute, searchPlaces } from "../lib/route";
 import { setCurrentLang } from "../lib/i18n";
+import { conditionRow, openConditionList, openConditionRow } from "../../../test/helpers/conditions";
 vi.mock("../lib/route", () => ({
   getOrigins: vi.fn(),
   searchPlaces: vi.fn(),
@@ -80,8 +81,9 @@ function show(readOnly = false, destination?: Origin, missing = false) {
   );
   return { onAction, ...view };
 }
+// 計画89：経路のシートは条件の一覧の「出発・到着」の行から開く
 function open() {
-  fireEvent.click(screen.getByRole("button", { name: "ルートを変更" }));
+  openConditionRow("origin");
 }
 function start() {
   fireEvent.click(screen.getByRole("button", { name: /出発地: / }));
@@ -98,7 +100,7 @@ it("押さずに snapshot の出発地から経路を要求する", async () => 
       "auto",
     ),
   );
-  expect(screen.getByText("道の駅おおうち発着")).toBeInTheDocument();
+  expect(screen.getByTestId("condition-summary")).toHaveTextContent(/^道の駅おおうち発・/);
   expect(screen.queryByRole("button", { name: "現在地から" })).toBeNull();
   expect(screen.queryByTestId("plan-change-bar")).toBeNull();
   expect(screen.queryByTestId("plan-undo")).toBeNull();
@@ -196,7 +198,7 @@ it("現在地と検索候補はそれぞれ here と候補IDを送る", async ()
     value: "trail",
   });
 });
-it("dialog は Esc・外側・閉じるで閉じ、フォーカスを戻す", () => {
+it("dialog は Esc・外側・閉じるで閉じ、フォーカスを要約の行へ戻す", () => {
   show();
   open();
   expect(screen.getByRole("dialog", { name: "ルートを変更" })).toHaveAttribute(
@@ -205,7 +207,7 @@ it("dialog は Esc・外側・閉じるで閉じ、フォーカスを戻す", ()
   );
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByRole("button", { name: "ルートを変更" })).toHaveFocus();
+  expect(screen.getByTestId("condition-summary")).toHaveFocus();
   open();
   fireEvent.click(screen.getByRole("dialog").parentElement!);
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -217,13 +219,14 @@ it("dialog は Esc・外側・閉じるで閉じ、フォーカスを戻す", ()
 });
 it("読み取り専用では変更できず、自動経路だけ表示する", async () => {
   show(true);
-  expect(screen.queryByRole("button", { name: "ルートを変更" })).toBeNull();
+  expect(screen.getByTestId("condition-summary").tagName).toBe("P");
+  expect(screen.queryByRole("button", { name: /変える/ })).toBeNull();
   await waitFor(() => expect(postRoute).toHaveBeenCalledTimes(1));
 });
 it("英語の候補は英語名を表示する", async () => {
   setCurrentLang("en");
   show();
-  fireEvent.click(screen.getByRole("button", { name: "Change route" }));
+  open();
   fireEvent.click(screen.getByRole("button", { name: /^Start:/ }));
   expect(
     await screen.findByRole("button", { name: /Haraigawa Trailhead/ }),
@@ -234,22 +237,26 @@ it("英語の候補は英語名を表示する", async () => {
 it.each(["ja", "en"] as const)("%s: missing start prompts for a required selection without fetching routes", async (lang) => {
   setCurrentLang(lang);
   const { onAction } = show(false, undefined, true);
-  expect(screen.queryByRole("button", { name: lang === "ja" ? "ルートを変更" : "Change route" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "出発地を選んでください" : "Choose where you start" }));
+  openConditionList();
+  expect(conditionRow("origin")).toHaveTextContent(lang === "ja" ? "未選択" : "Not selected");
+  open();
   expect(screen.getByRole("combobox")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: lang === "ja" ? "現在地" : "current location" })).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: /Haraigawa Trailhead|祓川登山口/ }));
   expect(onAction).toHaveBeenCalledWith({ kind: "set_condition", key: "origin", value: "trail" });
   expect(postRoute).not.toHaveBeenCalled();
 });
-it("travel modes have their own left-aligned row and support arrow keys", async () => {
+it("移動手段は条件の一覧の行にあり、矢印キーで切り替えられる（地図の下に操作の行を置かない）", async () => {
   setCurrentLang("ja");
   show();
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.queryByRole("button", { name: "ルートを変更" })).toBeNull();
+  openConditionList();
+  expect(screen.getByRole("radiogroup", { name: "移動手段" })).toBeInTheDocument();
   const car = screen.getByRole("radio", { name: "車" });
   const walk = screen.getByRole("radio", { name: "徒歩" });
-  expect(car.closest(".route-summary")).toBeNull();
-  expect(car.closest(".route-mode-row")).toBeInTheDocument();
-  expect(screen.getByText("道の駅おおうち発着")).toBeInTheDocument();
+  expect(car.closest(".condition-row")).toBeInTheDocument();
+  expect(conditionRow("origin")).toHaveTextContent("道の駅おおうち発着");
   expect(car).toHaveAttribute("aria-checked", "true");
   car.focus();
   fireEvent.keyDown(car, { key: "ArrowRight" });
@@ -264,16 +271,20 @@ it("travel modes have their own left-aligned row and support arrow keys", async 
 it("different terminals name the start and destination", () => {
   setCurrentLang("ja");
   show(false, { ...origin, lat: 39.2, ref: "trail", label: "祓川登山口" });
-  expect(screen.getByText("道の駅おおうち発・祓川登山口着")).toBeInTheDocument();
+  openConditionList();
+  expect(conditionRow("origin")).toHaveTextContent("道の駅おおうち発・祓川登山口着");
 });
 
 it("English route summaries use start and finish labels", async () => {
   setCurrentLang("en");
   const view = show();
-  expect(await screen.findByText("Start & finish: Roadside Station Ouchi")).toBeInTheDocument();
+  openConditionList();
+  await waitFor(() => expect(conditionRow("origin")).toHaveTextContent("Start & finish: Roadside Station Ouchi"));
+  expect(screen.getByTestId("condition-summary")).toHaveTextContent(/^From Roadside Station Ouchi · /);
   view.unmount();
   show(false, { ...origin, ref: "trail", lat: 39.2, lon: 140.1 });
-  expect(await screen.findByText("Start: Roadside Station Ouchi · Finish: Haraigawa Trailhead")).toBeInTheDocument();
+  openConditionList();
+  await waitFor(() => expect(conditionRow("origin")).toHaveTextContent("Start: Roadside Station Ouchi · Finish: Haraigawa Trailhead"));
   setCurrentLang("ja");
 });
 

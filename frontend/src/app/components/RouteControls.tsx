@@ -1,5 +1,5 @@
 import { PlaceSearch } from "./PlaceSearch";
-// 地図の手段切替と、出発地・到着地を保存する小さなシート。
+// 出発地・到着地を保存する小さなシート。条件の一覧の「出発・到着」の行から開く（計画89）。
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useLang } from "../lib/i18n";
@@ -18,10 +18,13 @@ export function RouteControls({
   route,
   plan,
   onAction,
+  openRequest = 0,
 }: {
   route: RouteSearch;
   plan?: PlanPayload;
   onAction?: (action: PlanAction) => void;
+  /** 増えるたびにシートを開く（一覧の行から）。 */
+  openRequest?: number;
 }) {
   const { t, lang } = useLang();
   const en = lang === "en";
@@ -32,7 +35,8 @@ export function RouteControls({
   const [error, setError] = useState("");
   const [locating, setLocating] = useState(false);
   const [picking, setPicking] = useState<"origin" | "destination" | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const button = useRef<HTMLElement | null>(null);
+  const handled = useRef(openRequest);
   const dialog = useRef<HTMLDivElement>(null);
   const locatingRequest = useRef(0);
   const alive = useRef(true);
@@ -48,6 +52,16 @@ export function RouteControls({
     setOpen(false);
     button.current?.focus();
   };
+  useEffect(() => {
+    if (openRequest === handled.current) return;
+    handled.current = openRequest;
+    if (!onAction) return;
+    // 閉じたら開く前の場所（「変える」）へ戻す
+    button.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSeparate(null);
+    setField(plan?.plan_state.origin ? null : "origin");
+    setOpen(true);
+  }, [openRequest, onAction, plan]);
   useEffect(() => {
     if (!open) return;
     dialog.current?.querySelector<HTMLElement>("button")?.focus();
@@ -122,51 +136,6 @@ export function RouteControls({
   const filtered = origins.filter(o => o.id !== "ORG-0017");
   return (
     <div className="route-controls" data-testid="route-controls">
-      <div className="route-summary">
-        {origin && <span>
-          {!plan?.plan_state.destination ||
-          (destination?.lat === origin.lat && destination?.lon === origin.lon)
-            ? en ? origin.kind === "here" ? "Round trip from your current location" : `Start & finish: ${name(origin)}` : `${name(origin)}発着`
-            : en ? `Start: ${name(origin)} · Finish: ${name(destination)}` : `${name(origin)}発・${name(destination)}着`}
-        </span>}
-        {onAction && (
-          <button
-            ref={button}
-            className={origin ? "route-button" : "route-button route-required"}
-            onClick={() => {
-              setSeparate(null);
-              setField(origin ? null : "origin");
-              setOpen(true);
-            }}
-          >
-            {origin ? title : en ? "Choose where you start" : "出発地を選んでください"}
-          </button>
-        )}
-      </div>
-      <div className="route-mode-row">
-        <div className="route-segments" role="radiogroup" aria-label={en ? "Travel mode" : "移動手段"}>
-          {(["driving", "foot"] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              role="radio"
-              aria-checked={route.profile === mode}
-              tabIndex={route.profile === mode ? 0 : -1}
-              onClick={() => route.setProfile(mode)}
-              onKeyDown={(event) => {
-                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-                event.preventDefault();
-                const next = event.key === "Home" ? "driving" : event.key === "End" ? "foot" : mode === "driving" ? "foot" : "driving";
-                route.setProfile(next);
-                const radios = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-                radios?.[next === "driving" ? 0 : 1].focus();
-              }}
-            >
-              {t(mode === "foot" ? "route.mode_walk" : "route.mode_car")}
-            </button>
-          ))}
-        </div>
-      </div>
       {picking && (
         <p className="route-pick-hint" role="status">
           {en

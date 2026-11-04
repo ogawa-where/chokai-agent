@@ -56,7 +56,7 @@ it("restores pending values without condition pills or duplicate assistant text"
   })} /></LangProvider>);
   expect(await screen.findByRole("button", { name: "景色" })).toBeEnabled();
   expect(screen.getAllByText(q.text)).toHaveLength(1);
-  expect(screen.queryByTestId("condition-chips")).toBeNull();
+  expect(screen.queryByTestId("condition-summary")).toBeNull();
 });
 it("shows theme and experience while preserving value reasons, fits and notices", () => {
   const plan = structuredClone(fixture) as PlanPayload;

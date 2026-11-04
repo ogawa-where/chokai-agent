@@ -1,3 +1,4 @@
+import { openConditionRow } from "./helpers/conditions";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ChatScreen } from "../src/app/components/ChatScreen";
@@ -20,8 +21,8 @@ function detail(payload = plan): ConversationDetail {
 it("条件の組み直しを利用者・アシスタントの順で表示する", async () => {
   const action = vi.fn().mockResolvedValue({ ...plan, request_message: request, reply_message: reply, change_note: "更新" });
   render(<LangProvider initial="ja"><ChatScreen onSend={vi.fn()} postPlan={action} loadLatest={async () => detail()} /></LangProvider>);
-  const chips = await screen.findByTestId("condition-chips");
-  fireEvent.click(chips.querySelector('button[data-kind="effort"]')!);
+  await screen.findByTestId("condition-summary");
+  openConditionRow("effort");
   fireEvent.click(screen.getByRole("button", { name: "しっかり" }));
   fireEvent.click(screen.getByRole("button", { name: "決定" }));
   fireEvent.click(screen.getByTestId("conditions-rebuild"));
