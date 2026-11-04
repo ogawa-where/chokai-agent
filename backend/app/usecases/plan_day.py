@@ -2225,6 +2225,10 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         if prev.origin and applied.state.origin and prev.origin.return_trip != applied.state.origin.return_trip:
             keys.append('return_trip')
         payload.change_note = logistics_note(shown, payload, keys, data, lang)
+    from app.usecases.planning.condition_phrases import read_conditions, condition_only
+    if shown and shown.status == 'ok' and condition_only(turn.user_text, now.date()) and not is_question(turn.user_text):
+        from app.usecases.planning.condition_request import natural_condition_note
+        payload.change_note = natural_condition_note(payload, shown, read_conditions(turn.user_text, now.date()), data, lang)
     if intake_active(prev) and payload.plan_state.intake:
         payload.change_note = None
     if applied.chips and payload.status != "need_question":
