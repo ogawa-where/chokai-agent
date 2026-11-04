@@ -36,19 +36,24 @@ it("復元した各返答の案を残し、切り替えと過去の案の登録�
   await waitFor(() => expect(screen.getAllByTestId("plan-summary")).toHaveLength(2));
   fireEvent.click(screen.getAllByTestId("plan-summary-open")[0]);
   const nav = await screen.findByTestId("proposal-navigation");
+  // 計画89：見出しの右に小さく「案1 ‹ › 比べる 最新へ」（丸いボタンは使わない）
+  expect(nav.closest('[data-testid="plan-sheet-header"]')).not.toBeNull();
   expect(within(nav).getByText("案1")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "最新の案に戻る" })).toBeInTheDocument();
+  expect(within(nav).getByRole("button", { name: "比べる" })).toHaveClass("plan-text-button");
+  expect(within(nav).getByRole("button", { name: "最新へ" })).toHaveClass("plan-text-button");
+  expect(nav.querySelector(".plan-chip")).toBeNull();
   // 過去の案には行程の編集メニューがないが登録はできる。
-  expect(screen.queryByTestId("condition-chips")).toBeNull();
+  const overlay = screen.getByTestId("plan-overlay");
+  expect(within(overlay).getByTestId("condition-summary").tagName).toBe("P");
   expect(screen.queryByRole("button", { name: "ルートを変更" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "このプランを登録" }));
   await waitFor(() => expect(save).toHaveBeenCalledWith(10, 101));
   fireEvent.click(screen.getByRole("button", { name: "次の案" }));
   expect(within(nav).getByText("案2")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "最新の案に戻る" })).toBeNull();
-  expect(screen.getByTestId("condition-chips")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "最新へ" })).toBeNull();
+  expect(within(overlay).getByTestId("condition-summary").tagName).toBe("BUTTON");
   fireEvent.click(screen.getByRole("button", { name: "前の案" }));
-  fireEvent.click(screen.getByRole("button", { name: "最新の案に戻る" }));
+  fireEvent.click(screen.getByRole("button", { name: "最新へ" }));
   expect(within(nav).getByText("案2")).toBeInTheDocument();
 });
 

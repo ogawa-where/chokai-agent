@@ -4,7 +4,8 @@ import { deviceHere, originHereAction } from "../src/app/lib/geo";
 import { PlanItinerary } from "../src/app/components/PlanItinerary";
 import { PlanSummaryCard } from "../src/app/components/PlanPanel";
 import { ConditionForm } from "../src/app/components/ConditionForm";
-import { ConditionChips } from "../src/app/components/ConditionChips";
+import { ConditionSummary } from "../src/app/components/ConditionList";
+import { conditionRow, openConditionList } from "./helpers/conditions";
 import { LangProvider } from "../src/app/lib/i18n";
 import type { PlanPayload } from "../src/app/lib/plan";
 import fixture from "./fixtures/plan_ok.json";
@@ -47,11 +48,13 @@ it.each(["ja", "en"] as const)("%s departure, return and one detail-only caveat"
   expect(container.textContent).not.toMatch(/含めていません|含んでいません|渋滞・規制は含みません/);
   expect(screen.queryByTestId("plan-map-caption")).toBeNull();
 });
-it("shows the origin chip and batches the return toggle with station selection", async () => {
+it("shows the origin row and batches the return toggle with station selection", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify([{ id: "ORG-test", label: "道の駅おおうち「はーとぽーと」", lat: 39, lon: 140, kind: "michinoeki" }]))));
   const action = vi.fn();
-  render(<LangProvider initial="ja"><ConditionChips plan={plan} disabled={false} onAction={action} /></LangProvider>);
-  expect(screen.getByRole("button", { name: "出発：現在地" })).toBeInTheDocument();
+  render(<LangProvider initial="ja"><ConditionSummary plan={plan} disabled={false} onAction={action} /></LangProvider>);
+  expect(screen.getByTestId("condition-summary")).toHaveTextContent(/^現在地発・/);
+  openConditionList();
+  expect(conditionRow("origin")).toHaveAttribute("aria-label", "出発・到着：現在地発着");
   cleanup();
   render(<LangProvider initial="ja"><ConditionForm kind="origin" plan={plan} disabled={false} onAction={action} /></LangProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "道の駅おおうち" }));

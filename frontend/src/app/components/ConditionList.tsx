@@ -27,14 +27,20 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
   const { t, lang } = useLang();
   const [originLabels, setOriginLabels] = useState<Record<string, string>>({});
   const draftOrigin = draft.find(item => item.key === "origin")?.value;
+  // 候補の名前（英語は name_en）。下書きの候補 ID と、英語で地点の名前を出すときだけ読む
+  const needNames = (typeof draftOrigin === "string" && draftOrigin.startsWith("ORG-")) ||
+    (lang === "en" && !!(plan.plan_state.origin?.ref || plan.plan_state.destination?.ref));
   useEffect(() => {
-    if (typeof draftOrigin !== "string" || !draftOrigin.startsWith("ORG-")) return;
+    if (!needNames) return;
     let active = true;
     void getOrigins().then(origins => {
-      if (active) setOriginLabels(Object.fromEntries(origins.map(origin => [origin.id, origin.label.replace(/「.*?」|『.*?』/g, "").trim()])));
+      if (active) setOriginLabels(Object.fromEntries(origins.map(origin => [origin.id,
+        (lang === "en" && origin.name_en) || origin.label.replace(/「.*?」|『.*?』/g, "").trim()])));
     }, () => {});
     return () => { active = false; };
-  }, [draftOrigin]);
+  }, [needNames, lang]);
+  const placeName = (point: NonNullable<PlanPayload["plan_state"]["origin"]>) =>
+    point.kind === "here" ? t("conditions.here") : lang === "en" && point.ref ? originLabels[point.ref] ?? point.label : point.label;
   const draftLabel = (item: Item): string => {
     const v = item.value;
     if (item.key === "origin") {
@@ -58,11 +64,11 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
     const pending = draft.find(i => i.key === "origin");
     const origin = plan.plan_state.origin;
     if (!pending && !origin) return "";
-    const start = pending ? draftLabel(pending) : origin!.kind === "here" ? t("conditions.here") : origin!.label;
+    const start = pending ? draftLabel(pending) : placeName(origin!);
     const destination = plan.plan_state.destination;
     const same = (draft.find(i => i.key === "return_trip")?.value ?? origin?.return_trip ?? true) !== false;
     if (!pending && destination && origin && (destination.lat !== origin.lat || destination.lon !== origin.lon))
-      return t("conditions.route_one_way", { a: start, b: destination.kind === "here" ? t("conditions.here") : destination.label });
+      return t("conditions.route_one_way", { a: start, b: placeName(destination) });
     return t(same ? "conditions.route_round" : "conditions.route_from", { v: start });
   };
   const valueOf = (kind: ConditionKind) => {
@@ -96,7 +102,7 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
     const effort = valueOf("effort").value;
     const origin = plan.plan_state.origin;
     return [
-      origin ? t("conditions.summary_origin", { v: origin.kind === "here" ? t("conditions.here") : origin.label }) : "",
+      origin ? t("conditions.summary_origin", { v: placeName(origin) }) : "",
       valueOf("time").value,
       valueOf("party").value.split(sep)[0],
       t(car ? "conditions.summary_car" : "conditions.summary_no_car"),
@@ -131,15 +137,15 @@ export function ConditionSummary({
   onAction?: (action: PlanAction) => void;
   variant?: "card" | "header";
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { summary } = useConditionValues(plan, []);
   const [open, setOpen] = useState(false);
   const text = summary();
   if (!onAction) return text ? <p className="condition-line condition-line-static" data-testid="condition-summary">{text}</p> : null;
   return <>
     <button type="button" className={`condition-line condition-line-${variant}`} data-testid="condition-summary"
-      aria-haspopup="dialog" aria-label={`${t("conditions.heading")}：${text}`}
-      disabled={disabled} onClick={() => setOpen(true)}>
+      aria-haspopup="dialog" aria-label={`${t("conditions.heading")}${lang === "en" ? ": " : "："}${text}`}
+      disabled={disabled} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>
       <span className="condition-line-text">{text}</span>
       {variant === "header" ? <span className="condition-line-change" aria-hidden="true">{t("conditions.change")}</span>
         : <ChevronRight size={16} aria-hidden="true" className="condition-line-icon" />}
@@ -203,10 +209,12 @@ export function ConditionList({
         <ul className="condition-rows" data-testid="condition-list">
           {rows.map(kind => {
             const { pending, value } = valueOf(kind);
-            const shown = value || (kind === "origin" ? t("conditions.not_selected") : "—");
+            // 値の頭が項目名と同じなら省く（「車」の行に「車あり」→「あり」）。読み上げは元の値
+            const rest = value.startsWith(label(kind)) ? value.slice(label(kind).length).trimStart() : "";
+            const shown = rest || value || (kind === "origin" ? t("conditions.not_selected") : "—");
             return <li key={kind}>
               <button type="button" className="condition-row" data-kind={kind} disabled={disabled}
-                aria-label={`${label(kind)}：${shown}${pending.length ? t("conditions.pending_suffix") : ""}`}
+                aria-label={`${label(kind)}：${value || shown}${pending.length ? t("conditions.pending_suffix") : ""}`}
                 onClick={() => {
                   if (kind === "origin" && onOpenRoute) { submitted.current = true; close(); onOpenRoute(); return; }
                   setView(kind);

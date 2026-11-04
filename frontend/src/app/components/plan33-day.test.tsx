@@ -82,7 +82,7 @@ it("restores no_plan in chat with corrections and no plan-open action", async ()
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   const plan = { ...day(), status: "no_plan" as const, slots: [], notes: ["この条件では組めませんでした"], excluded: [{ activity_id: "excluded", title: "登山", reason: { rule_id: "rain", level: "stop" as const, text: "雨のため" }, alternatives: [] }] };
   render(<LangProvider initial="ja"><ChatScreen onSend={vi.fn()} loadLatest={async () => ({ conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan, snapshot_id: 1, messages: [{ id: 1, role: "assistant", content: plan.notes[0], meta: { plan: true }, created_at: "" }] })} /></LangProvider>);
-  expect(await screen.findByText("登山")).toBeInTheDocument(); expect(screen.getByText("雨のため")).toBeInTheDocument(); expect(screen.getByTestId("condition-chips")).toBeInTheDocument(); expect(screen.queryByText("プランを見る")).toBeNull();
+  expect(await screen.findByText("登山")).toBeInTheDocument(); expect(screen.getByText("雨のため")).toBeInTheDocument(); expect(screen.getByTestId("condition-summary")).toBeInTheDocument(); expect(screen.queryByText("プランを見る")).toBeNull();
 });
 it("keeps all new English UI strings free of Japanese", () => {
   const { container } = show(day(true), vi.fn(), true);
