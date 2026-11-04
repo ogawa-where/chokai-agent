@@ -442,7 +442,7 @@ def _skip_lunch(ops, turn, shown, st, old, data, now, weather, lang, read_ops, p
     return _record(turn, shown, candidate, reply, True, ops, read_ops, ops)
 
 
-def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | None = None, *, user_text: str = '') -> PlanPayload:
+def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | None = None, *, user_text: str = '') -> PlanPayload:
     from app.crud.activity_store import get_planning_data
     from app.usecases.planning.engine import plan
     from app.usecases.planning.dates import JST, parse_time_text, sun_times
@@ -1351,3 +1351,23 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
             last = payload.edit_result.get('status', '') + ': ' + ', '.join(payload.edit_result.get('applied', []))
         lines.append(('Last edit: ' if en else '直前の直し：') + last)
     return '\n'.join(lines)[:1400 if en else 700]
+
+
+def run_plan_edit(ops, turn, settings=None, *, user_text=''):
+    """条件と直しが同時に言われた場合も、両方の結果を返す。"""
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.condition_phrases import read_conditions
+    from app.usecases.planning.condition_request import natural_condition_note
+    from app.usecases.planning.dates import JST
+    shown = turn.latest or turn.plan_payload
+    result = _run_plan_edit(ops, turn, settings, user_text=user_text)
+    values = read_conditions(user_text or turn.user_text, (turn.now or datetime.now(JST)).date())
+    if shown and values:
+        note = natural_condition_note(result, shown, values, get_planning_data(settings), turn.lang)
+        if note and note != result.change_note:
+            result.change_note = note + (' ' if turn.lang == 'en' else '') + (result.change_note or '')
+            if result.edit_result:
+                result.edit_result['reply'] = result.change_note
+            if turn.edit:
+                turn.edit.text = result.change_note
+    return result

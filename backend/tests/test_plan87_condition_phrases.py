@@ -71,6 +71,12 @@ def test_intake_reader():
     from app.crud.activity_store import get_planning_data
     assert fully_read('体力に自信がないです。', NOW.date(), get_planning_data(), 'ja')
 
+
+def test_change_note():
+    turn = shown_turn('体力に自信がないです。')
+    result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
+    assert '体力を「らく」にして組み直しました' in result.change_note
+
 @pytest.mark.parametrize('text,key,value', [
     *[(x, 'effort', 'easy') for x in ['体力がない', '疲れやすい', 'あまり歩けない', '歩くのは苦手', 'ゆるめ', '無理なく', '年配なので', '膝が悪い', 'easy', "can't walk much"]],
     *[(x, 'effort', 'hard') for x in ['体力に自信がある', 'もっと歩きたい', 'しっかり歩く', '登りたい', 'active']],
@@ -122,3 +128,9 @@ def test_combined_child_and_edit_through_plan_day():
     result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
     assert result.plan_state.conditions.youngest.value == 'preschool'
     assert slot.activity_id not in [s.activity_id for s in result.slots]
+
+@pytest.mark.parametrize('text,expected', [('車がないです', '車なしで組み直しました'), ('子ども連れです', '子ども連れで組み直しました')])
+def test_condition_change_note(text, expected):
+    turn = shown_turn(text)
+    result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
+    assert expected in result.change_note
