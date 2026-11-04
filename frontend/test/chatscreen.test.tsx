@@ -514,23 +514,24 @@ describe("チャットのスクロール制御", () => {
 
     // 500(領域) - 68(ヘッダー) - 128(composer 既定) - 120(最終ターン) = 184。
     expect(screen.getByTestId("chat-tail-spacer")).toHaveStyle({ height: "184px" });
-    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({
-      behavior: "smooth",
-      block: "start",
-    });
-    // アンカー先はいま送った発話そのもの（scroll-margin-top でヘッダー分ずらす）。
-    expect(scrollIntoView.mock.instances[0]).toBe(
-      screen.getByTestId("chat-message-user"),
-    );
+    // smooth は自前の rAF アニメーション（ネイティブ smooth は途中で止まるため）。
+    expect(scrollIntoView).not.toHaveBeenCalled();
     expect(screen.getByTestId("chat-message-user")).toHaveStyle({
       scrollMarginTop: "68px",
     });
+    const container = screen.getByTestId("chat-scroll-container");
+    Object.defineProperty(container, "scrollHeight", { configurable: true, value: 900 });
+    Object.defineProperty(container, "clientHeight", { configurable: true, value: 500 });
+    const rect = (top: number) => ({ top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON() {} }) as DOMRect;
+    vi.spyOn(container, "getBoundingClientRect").mockReturnValue(rect(0));
+    vi.spyOn(screen.getByTestId("chat-message-user"), "getBoundingClientRect").mockImplementation(() => rect(240 - container.scrollTop));
+    await waitFor(() => expect(container.scrollTop).toBe(172), { timeout: 3000 });
 
     // 応答が流れてもスクロールし直さない（発話は上端に留まり、応答が下へ伸びる）。
     act(() => d.handlers?.onToken?.("続きを案内します"));
     act(() => d.resolve());
     await screen.findByText("続きを案内します");
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(container.scrollTop).toBe(172);
     offsetTop.mockRestore();
     scrollIntoView.mockRestore();
   });
@@ -896,8 +897,9 @@ describe("invisible plan updates", () => {
     await waitFor(() => request ? expect(screen.getByText("条件を組み直してください")).toBeInTheDocument() : expect(screen.getAllByTestId("chat-plan-anchor")).toHaveLength(2));
     one();
     expect(follows(screen.getByText("その後の返答"), block())).toBe(true);
-    expect(scroll).toHaveBeenCalledTimes(1);
-    expect(scroll.mock.instances[0]).toBe(request ? screen.getByText("条件を組み直してください") : block());
+    // 視差を減らす設定（wide=true の stub）と、プランの追記（request=false）は scrollIntoView。発話のアンカーは rAF で滑らかに動かす。
+    expect(scroll).toHaveBeenCalledTimes(wide || !request ? 1 : 0);
+    if (wide || !request) expect(scroll.mock.instances[0]).toBe(request ? screen.getByText("条件を組み直してください") : block());
     expect(block()).toHaveStyle({ scrollMarginTop: "68px" });
     for (const marker of screen.getAllByTestId("chat-plan-anchor")) {
       expect(marker).toBeEmptyDOMElement();
