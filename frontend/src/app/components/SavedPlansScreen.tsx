@@ -183,9 +183,10 @@ export function SavedPlansScreen({
             <Retry message={list.message} onRetry={() => setAttempt((n) => n + 1)} />
           )}
           {list.state === "ready" && list.data.length === 0 && (
-            <p className="text-body" style={{ fontSize: "14px" }}>
-              {t("saved.empty")}
-            </p>
+            <div>
+              <p className="text-body" style={{ fontSize: "14px" }}>{t("saved.empty")}</p>
+              <button type="button" onClick={onBack} className="mt-3 min-h-11 rounded-lg border border-primary px-5 text-sm text-primary">{t("saved.start")}</button>
+            </div>
           )}
           {list.state === "ready" && list.data.length > 0 && (
             <ul className="flex flex-col gap-0">
