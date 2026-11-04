@@ -469,6 +469,8 @@ def run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | No
     ops = read_ops or ops
     ops = [PlanEditOp(op='set_lunch', target='packed' if o.op == 'remove' else o.with_) if o.target == 'L' and o.op in ('remove', 'replace') else o for o in ops]
     st = turn.current_state().model_copy(deep=True)
+    from app.usecases.planning.condition_phrases import apply_conditions
+    st = apply_conditions(st, text, now.date(), data, turn.lang, include_schedule=True)
     from app.usecases.planning.origin import explicit_origin
     found = explicit_origin(text, data, turn.lang)
     if found:

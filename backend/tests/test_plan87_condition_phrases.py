@@ -39,3 +39,86 @@ def test_route():
     assert condition_only('体力に自信がないです。')
     assert not condition_only('体力に自信がないので土田牧場は外して')
     assert not condition_only('土田牧場を外して')
+
+
+def shown_turn(text):
+    day = NOW.date()
+    weather = fair(day)
+    shown = plan(state(day, effort='normal', has_car=True), NOW, weather)
+    assert shown.status == 'ok'
+    return PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=weather)
+
+
+def test_real_phrase_rebuilds():
+    turn = shown_turn('体力に自信がないです。')
+    result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
+    assert result.plan_state.conditions.effort.value == 'easy'
+    assert not result.edit_result
+
+
+def test_combined_remove():
+    from app.usecases.planning.edit_ops import run_plan_edit, PlanEditOp
+    turn = shown_turn('')
+    slot = next(s for s in turn.plan_payload.slots if s.activity_id)
+    turn.user_text = f'体力に自信がないので{slot.title}は外して'
+    result = run_plan_edit([PlanEditOp(op='remove', target=slot.activity_id)], turn)
+    assert result.plan_state.conditions.effort.value == 'easy'
+    assert slot.activity_id not in [s.activity_id for s in result.slots]
+
+
+def test_intake_reader():
+    from app.usecases.planning.intake_read import fully_read
+    from app.crud.activity_store import get_planning_data
+    assert fully_read('体力に自信がないです。', NOW.date(), get_planning_data(), 'ja')
+
+@pytest.mark.parametrize('text,key,value', [
+    *[(x, 'effort', 'easy') for x in ['体力がない', '疲れやすい', 'あまり歩けない', '歩くのは苦手', 'ゆるめ', '無理なく', '年配なので', '膝が悪い', 'easy', "can't walk much"]],
+    *[(x, 'effort', 'hard') for x in ['体力に自信がある', 'もっと歩きたい', 'しっかり歩く', '登りたい', 'active']],
+    ('普通に', 'effort', 'normal'),
+    *[(x, 'has_car', False) for x in ['車がない', '車なし', '電車で', 'バスで', '免許がない', '公共交通', 'by train']],
+    *[(x, 'has_car', True) for x in ['車で行く', '車あり']],
+    ('赤ちゃん', 'youngest', 'preschool'), ('ひとり', 'party_size', 1), ('二人', 'party_size', 2),
+    ('高齢の親', 'has_75plus', True), ('75歳以上', 'has_75plus', True),
+    ('ペット', 'pets', True), ('雨でも', 'weather_mode', 'rain'), ('雨天', 'weather_mode', 'rain'),
+])
+def test_phrase_examples(text, key, value):
+    assert read_conditions(text)[key] == value
+
+
+@pytest.mark.asyncio
+async def test_model_remove_is_delegated():
+    from app.usecases.plan_edit_tool import execute_edit
+    from app.usecases.tools import ToolContext, use_tool_context
+    turn = shown_turn('体力に自信がないです。')
+    target = next(s.activity_id for s in turn.plan_payload.slots if s.activity_id)
+    with use_tool_context(ToolContext(plan_turn=turn)):
+        await execute_edit([{'op': 'remove', 'target': target}])
+    assert turn.latest.plan_state.conditions.effort.value == 'easy'
+    assert turn.latest.__pydantic_private__['_edit_tool_log']['request']['delegated'] == 'plan_day'
+
+
+def test_named_activity_keeps_edit():
+    from app.usecases.planning.edit_ops import run_plan_edit, PlanEditOp
+    turn = shown_turn('')
+    slot = next(s for s in turn.plan_payload.slots if s.activity_id)
+    turn.user_text = slot.title + 'は外して'
+    result = run_plan_edit([PlanEditOp(op='remove', target=slot.activity_id)], turn)
+    assert result.plan_state.conditions.effort.value == 'normal'
+    assert slot.activity_id not in [s.activity_id for s in result.slots]
+
+
+def test_existing_date_time_readers():
+    from datetime import timedelta
+    values = read_conditions('明日10時から15時まで', NOW.date())
+    assert values['visit_date'] == (NOW.date() + timedelta(days=1)).isoformat()
+    assert values['start_time'] == 600
+    assert values['end_time'] == 900
+
+
+def test_combined_child_and_edit_through_plan_day():
+    turn = shown_turn('')
+    slot = next(s for s in turn.plan_payload.slots if s.activity_id)
+    turn.user_text = f'幼児と一緒なので{slot.title}は外して'
+    result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
+    assert result.plan_state.conditions.youngest.value == 'preschool'
+    assert slot.activity_id not in [s.activity_id for s in result.slots]
