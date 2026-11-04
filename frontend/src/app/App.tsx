@@ -121,12 +121,15 @@ function AppBody() {
   // 401（セッション切れ）。ログイン画面へ戻し、もう一度ログインしてもらう（計画2 Review Focus 4）。
   const handleAuthError = () => setSessionAndGo(null, t("app.login_again"), "/login");
 
-  // ログアウト。サーバのセッションを消す（失敗しても画面はログインへ戻す）。
+  // ログアウト。サーバのセッションを消せたときだけログインへ戻す。失敗したらログインしたままにして知らせる。
+  const [logoutFailed, setLogoutFailed] = useState(false);
   const handleLogout = async () => {
+    setLogoutFailed(false);
     try {
       await logout();
     } catch {
-      // 通信断・5xx でも Cookie は期限で切れる。ここでは止めない。
+      setLogoutFailed(true);
+      return;
     }
     setSessionAndGo(null, null, "/login");
   };
@@ -206,7 +209,20 @@ function AppBody() {
     );
   }
 
-  return <div className="relative h-full overflow-hidden bg-background">{screen}</div>;
+  return (
+    <div className="relative h-full overflow-hidden bg-background">
+      {screen}
+      {logoutFailed && user && (
+        <p
+          role="alert"
+          className="absolute inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl border border-border bg-card px-4 py-3 text-destructive shadow-md"
+          style={{ fontSize: "14px" }}
+        >
+          {t("app.logout_failed")}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** /auth/me が通信断・5xx のときの画面。未ログインとは扱わず、もう一度確かめる。 */

@@ -122,6 +122,33 @@ describe("I1: 401・ログアウトの遷移の順序（act の外）", () => {
     expect(window.location.pathname).toBe("/login");
   });
 
+  it("ログアウトに失敗したらログインしたまま知らせ、移動しない", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        if (url === "/auth/me") return later(json(200, ME));
+        if (url === "/auth/logout") return later(json(500, { detail: "boom" }));
+        return later(json(404, { detail: "no conversation" }));
+      }),
+    );
+    root = createRoot(el!);
+    root.render(<App />);
+    await sleep(100);
+    recordHistory();
+    (document.querySelector('[data-testid="chat-user-menu"]') as HTMLButtonElement).click();
+    await sleep(20);
+    const button = Array.from(document.querySelectorAll("button")).find(
+      (b) => b.textContent === "ログアウト",
+    ) as HTMLButtonElement;
+    button.click();
+    await sleep(200);
+
+    expect(navs).toEqual([]);
+    expect(window.location.pathname).toBe("/");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("ログアウトできませんでした");
+    expect(document.querySelector('[data-testid="chat-user-menu"]')).not.toBeNull();
+  });
+
   // 計画2 Task 5 で直した登録の順序（もとの見張りは act の中で、入れ替わりを再現できなかった）。
   it("登録の応答が act の外で返っても /login・/ を経由せず /onboarding へ", async () => {
     window.history.replaceState(null, "", "/register");
