@@ -287,7 +287,8 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByRole("heading", { name: "Morning" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Afternoon" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Save this plan/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Change route" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Conditions for this plan: / })).toHaveTextContent(/Change$/);
+    expect(screen.queryByRole("button", { name: "Change route" })).toBeNull();
     expect(screen.queryByTestId("plan-map-caption")).toBeNull();
     expect(screen.getByTestId("plan-weather")).toHaveTextContent("Clear skies forecast · 10%");
     expect(screen.getByRole("button", { name: "Close plan" })).toBeInTheDocument();
@@ -493,7 +494,7 @@ describe("ルート（en）", () => {
     inLang("en", <PlanPanel controls={controls(OK)} onClose={() => {}} conversationId={5} snapshotId={42} />);
     await screen.findByTestId("plan-map");
     // パネルを開くだけで snapshot の経路を取得する。
-    expect(screen.getByRole("button", { name: "Change route" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Conditions for this plan: / })).toBeInTheDocument();
   }
 
   it("区間のラベル・出発のピン・一覧は英語", async () => {

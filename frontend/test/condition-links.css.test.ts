@@ -44,3 +44,16 @@ it("行程の行に上罫を残さず、注意とタブも丸くする", () => {
   expect(rule(".plan-chip")).toContain("padding: 8px 16px");
   expect(rule(".plan-chip:hover:not(:disabled)")).toContain("background: var(--surface-soft)");
 });
+
+it("計画89：条件の要約と一覧の行・案の切り替えは 14px 以上の文字と 44px 以上の当たり判定", () => {
+  for (const [selector, declarations] of [
+    [".condition-line", ["min-height: 44px", "font-size: 14px", "border: none", "background: transparent"]],
+    [".condition-row", ["min-height: 54px", "font-size: 16px"]],
+    [".condition-row-value", ["font-size: 15px"]],
+    [".proposal-nav", ["font-size: 14px"]],
+    [".proposal-nav-arrow", ["min-width: 44px", "min-height: 44px", "border: none"]],
+    [".plan-text-button", ["min-height: 44px", "font-size: 14px", "border: none", "background: transparent"]],
+  ] as const) for (const declaration of declarations) expect(rule(selector)).toContain(declaration);
+  expect(css).not.toContain(".route-mode-row");
+  expect(css).not.toContain(".conditions-heading");
+});
