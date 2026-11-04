@@ -227,6 +227,17 @@ describe("送信と応答", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
+  it("モデルの切り替え表示は管理者にだけ出す", async () => {
+    vi.mocked(getModel).mockResolvedValue({ active: "detailed", switching: false, models: [{ id: "detailed", display_name: "詳細", label_ja: "詳しく", label_en: "Detailed", description_ja: "", description_en: "" }] } as never);
+    const first = render(<ChatScreen onSend={vi.fn()} user={{ login_id: "ABCDEFGH", display_name: "参加者" }} />);
+    await new Promise(r => setTimeout(r, 30));
+    expect(document.querySelector(".model-badge")).toBeNull();
+    first.unmount();
+    render(<ChatScreen onSend={vi.fn()} user={{ login_id: "ADMIN001", display_name: "管理", is_admin: true }} />);
+    await waitFor(() => expect(document.querySelector(".model-badge")).not.toBeNull());
+    vi.mocked(getModel).mockResolvedValue({ active: "detailed", switching: false, models: [] } as never);
+  });
+
   it("IME 変換確定の Enter では送信しない（未変換のかなが飛ばない）", async () => {
     const onSend = vi.fn().mockResolvedValue(DONE);
     render(<ChatScreen onSend={onSend} />);
@@ -234,6 +245,9 @@ describe("送信と応答", () => {
     const input = screen.getByTestId("chat-input");
     fireEvent.change(input, { target: { value: "まるいけ" } });
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(onSend).not.toHaveBeenCalled();
+    // Safari は確定の Enter を isComposing なし・keyCode 229 で送る。
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
     expect(onSend).not.toHaveBeenCalled();
 
     // 変換が確定した後の Enter は送信する。
@@ -944,7 +958,7 @@ describe("chat admission errors", () => {
       status, headers: { "content-type": "application/json", "X-Error-Code": code },
     })));
     try {
-      render(<ChatScreen onSend={(text, handlers) => sendChatStream(text, null, handlers)} />);
+      render(<ChatScreen onSend={(text, handlers) => sendChatStream(text, null, handlers)} user={{ login_id: "ADMIN001", display_name: "管理", is_admin: true }} />);
       const initialModelCalls = vi.mocked(getModel).mock.calls.length;
       type("hello");
       fireEvent.click(screen.getByTestId("chat-send"));
