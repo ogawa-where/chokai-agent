@@ -1511,6 +1511,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     from app.usecases.planning.intake_read import observe as observe_intake
     if values_card:
         observe_intake(out.state, preference_text)
+    from app.usecases.planning.condition_phrases import apply_conditions
+    if not is_question(user_text):
+        out.state = apply_conditions(out.state, user_text, today, data, lang)
     out.changed = _without_area(out.state) != _without_area(state)
     return out
 
@@ -1643,6 +1646,9 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     text = turn.user_text
     today = (turn.now or datetime.now(JST)).date()
+    from app.usecases.planning.condition_phrases import condition_only
+    if condition_only(text, today) and not is_question(text):
+        return True
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_parse import is_plan_question
     from app.usecases.planning.origin import explicit_origin
@@ -1786,7 +1792,11 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     spec = None
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_ops import boundary_request, absent_kind_removal
-    direct_ops = ops_from_text(turn.user_text, turn)
+    from app.usecases.planning.condition_phrases import condition_only
+    condition_turn = condition_only(turn.user_text, now.date()) and not is_question(turn.user_text)
+    direct_ops = [] if condition_turn else ops_from_text(turn.user_text, turn)
+    from app.usecases.planning.condition_phrases import read_conditions
+    mixed_conditions = bool(direct_ops and read_conditions(turn.user_text))
     # 計画52：表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
     # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残った）。
     direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local', 'none', 'shorter') or o.op == 'set_lunch' and '景色' in turn.user_text
@@ -1801,9 +1811,10 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     other_date = bool(args.date_text and args.date_text in turn.user_text and shown is not None
                       and resolve_date(args.date_text, turn.user_text, now.date()) not in (None, shown.date))
     # 計画71 R6：行程が組めなかった（no_plan）ときの発話は、直す行程が無いので、条件の変更として読んで組み直す
-    if (shown is not None and shown.status == 'ok' and not other_date
+    if (shown is not None and shown.status == 'ok' and (not other_date or mixed_conditions)
             and not wants_another_plan(turn.user_text, date_changed=False)
-            and (direct_edit or not normal_plan_readers(turn))):
+            and not condition_turn
+            and (mixed_conditions or direct_edit or not normal_plan_readers(turn))):
         # 計画52：表示中の行程への操作は同じ検証・返答の入口を通す。
         from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
         edit_ops = ops_from_text(turn.user_text, turn)
@@ -2214,6 +2225,10 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
         if prev.origin and applied.state.origin and prev.origin.return_trip != applied.state.origin.return_trip:
             keys.append('return_trip')
         payload.change_note = logistics_note(shown, payload, keys, data, lang)
+    from app.usecases.planning.condition_phrases import read_conditions, condition_only
+    if shown and shown.status == 'ok' and condition_only(turn.user_text, now.date()) and not is_question(turn.user_text):
+        from app.usecases.planning.condition_request import natural_condition_note
+        payload.change_note = natural_condition_note(payload, shown, read_conditions(turn.user_text, now.date()), data, lang)
     if intake_active(prev) and payload.plan_state.intake:
         payload.change_note = None
     if applied.chips and payload.status != "need_question":

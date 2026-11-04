@@ -162,3 +162,33 @@ def kept_condition_reason(payload, keys=None, lang='ja'):
     if en:
         return ' '.join(x + '.' for x in said) + ' So I kept the plan.'
     return ''.join(x + '。' for x in said) + 'プランはそのままにしました。'
+
+
+def natural_condition_note(payload, previous, values, data, lang='ja'):
+    """自由文でも、実際に変えた条件を先頭の一文で伝える。"""
+    from types import SimpleNamespace
+    changed = {key: value for key, value in values.items()
+               if key != 'interest' and
+               (getattr(previous.plan_state, key) != getattr(payload.plan_state, key)
+                if key == 'weather_mode' else
+                getattr(previous.plan_state.conditions, key).value != getattr(payload.plan_state.conditions, key).value)}
+    if not changed:
+        return payload.change_note
+    from app.usecases.planning.change_notes import LOGISTICS_KEYS
+    if set(changed) <= LOGISTICS_KEYS and payload.change_note:
+        return payload.change_note
+    items = [SimpleNamespace(key=k, value=v) for k, v in changed.items()]
+    request = condition_request_text(items, previous.plan_state, data, lang, payload.plan_state)
+    if lang == 'ja':
+        request = request.replace('車を「なし」にして', '車なしで')
+        if changed.get('youngest') == 'elementary_low':
+            request = request.replace('同行者を「小学1〜3年」にして', '子ども連れで')
+        request = request.replace('weather_modeを「rain」にして', '雨でも楽しめる条件にして')
+    copy = payload.model_copy(update={'change_note': None})
+    note = condition_reply_text(copy, previous, lang, request_message=request, keys=list(changed))
+    # 同じ体験でも、変えた条件の一文と既存の理由を両方残す。
+    if [(s.activity_id, s.start) for s in previous.slots] == [(s.activity_id, s.start) for s in payload.slots]:
+        prefix = ('I rebuilt the plan ' + request.removeprefix('Rebuild ') if lang == 'en' else
+                  request.removesuffix('組み直して') + '組み直しました。')
+        note = prefix + (' ' if lang == 'en' else '') + note
+    return note
