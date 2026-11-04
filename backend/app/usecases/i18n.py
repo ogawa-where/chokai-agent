@@ -160,7 +160,7 @@ _RULES: dict[str, dict[str, str]] = {
              "Turn off the avoid-steep-paths setting, or choose another experience.")),
     **_rule("PLAN-L5",
             ("上級者向け（難易度L5）の行程です", "This is an advanced route (difficulty L5)."),
-            ("ガイド同行のL4コースに替えてください", "Switch to an L4 course with a guide."),
+            ("ガイド同行の登山コース（十分な体力と登山経験が必要）に替えられます", "You can switch to a guided mountain hiking course (requires strong fitness and hiking experience)."),
             ("このプランでは、L5の行程はどの体力の目安でも出さないためです",
              "This plan never includes L5 routes, at any fitness level.")),
     **_rule("PLAN-PETS",
@@ -655,7 +655,7 @@ T: dict[str, dict[str, str]] = {
         "err.activity_id": ("activity_id が不正です", "Invalid activity_id"),
         "err.slot_required": ("slot が必要です", "slot is required"),
         "err.nothing_to_pin": ("固定する体験がありません", "There is nothing to pin"),
-        "err.chip": ("チップが不正です: {cid}", "Invalid chip: {cid}"),
+        "err.chip": ("この選択肢は使えなくなりました。最新の選択肢から選び直せます", "This option is no longer available. You can choose from the latest options."),
         "err.interest_of": ("関心が不正です: {tag}", "Invalid interest: {tag}"),
         "err.interest": ("関心が不正です", "Invalid interest"),
         "err.action": ("操作が不正です: {kind}", "Invalid action: {kind}"),
@@ -679,8 +679,8 @@ T: dict[str, dict[str, str]] = {
             "このシステムは日帰りのプランだけを組みます。宿泊は含めず、1日分としてご案内します",
             "This assistant plans a single day trip. I'll plan one day and leave the overnight stay out."),
         "answer.unparsed_datetime": (
-            "日付や時刻の語句を読み取れませんでした。チップを押すか『明日』『14時から』のように書いてください",
-            "I couldn't read the date or time in your message. Please tap a chip or write it like 'tomorrow' or 'from 2 pm'."),
+            "日付や時刻の語句を読み取れませんでした。日付の候補を選ぶか『明日』『14時から』のように書いてください",
+            "I couldn't read the date or time in your message. Choose a suggested date or write it like 'tomorrow' or 'from 2 pm'."),
         "answer.need_date": ("いつ行きますか？ 下のカレンダーで選ぶか、「25日」のように教えてください。",
                              "When would you like to go? Choose from the calendar below, or tell me a date such as the 25th."),
         "answer.day_over_today": ("今日の行程の時間はもう過ぎています。ほかの日を教えていただくか、"
@@ -698,8 +698,8 @@ T: dict[str, dict[str, str]] = {
         "answer.kept_plan_shown": ("画面の表示中のプランはそのままにしています。{text}",
                                    "I kept the plan on screen as is. {text}"),
         "answer.plan_closing": ("注意はカードをご確認ください。", "See the cards for cautions."),
-        "answer.empty_closing": ("入れなかった理由と、条件を変えるチップはカードをご確認ください。",
-                                 "See the cards for why experiences were left out and for chips to change "
+        "answer.empty_closing": ("入れなかった理由と、このプランの条件はカードで確認できます。",
+                                 "See the cards for why experiences were left out and for "
                                  "the conditions."),
         "answer.made": ("{day}、{where} {n} 件のプランを組みました。", "For {day}, I planned {n} experiences{where}."),
         "answer.made_where": ("{area}で", " in {area}"),
@@ -739,10 +739,10 @@ T: dict[str, dict[str, str]] = {
                         "If you tell me the place name, I will look it up in detail."),
         "clarify.names_sep": ("・", " / "),
         # --- 会話の定型文（chat_turn。照合で本文が落ちた・エラー） ---
-        "answer.empty": ("申し訳ありません、うまくお答えを作れませんでした。お手数ですが、もう一度質問してください。"
+        "answer.empty": ("答えを作れませんでした。資料から回答をまとめられなかったため、もう一度質問してください。"
                          "安全に関わること（入山の可否・クマ・天候・火山）は、現地の掲示や管理者の指示、"
                          "最新の公式発表を優先してください。",
-                         "Sorry, I could not put together an answer. Please ask your question again. "
+                         "I could not put together an answer from the available materials. Please ask your question again. "
                          "For anything related to safety (whether you may enter, bears, weather, the volcano), "
                          "follow on-site signs, staff instructions and the latest official announcements."),
         "answer.no_grounded": ("手元の資料では確認できませんでした。",
@@ -752,7 +752,7 @@ T: dict[str, dict[str, str]] = {
                                      "park's materials."),
         "error.unreachable": ("AIサーバーに接続できませんでした。しばらくしてからお試しください。",
                               "Could not connect to the AI server. Please try again later."),
-        "error.generic": ("エラーが発生しました。もう一度お試しください。", "An error occurred. Please try again."),
+        "error.generic": ("答えを作れませんでした。原因を確認できていません。入力した内容は残っています。もう一度送ってください。", "Could not create an answer. The cause is unclear. Your input is still here. Please send again."),
         "conv.new_title": ("新しい相談", "New conversation"),
         "saved.title": ("{label} {name}", "{label} · {name}"),
         # --- 道順（routes。error_code ごと） ---
