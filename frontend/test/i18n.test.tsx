@@ -305,7 +305,7 @@ describe("en で各画面の固定の文が英語", () => {
     vi.stubGlobal("fetch", vi.fn(async () => json(200, [])));
     window.history.replaceState(null, "", "/my-plans");
     inLang("en", <SavedPlansScreen onBack={() => {}} onAuthError={() => {}} />);
-    expect(await screen.findByText("No saved plans yet")).toBeInTheDocument();
+    expect(await screen.findByText("No saved plans yet. Build a plan in a conversation and keep it with “Save this plan”.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Saved plans" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back to chat" })).toBeInTheDocument();
   });

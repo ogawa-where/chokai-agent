@@ -168,7 +168,7 @@ describe("sendChatStream", () => {
       "fetch",
       vi.fn().mockResolvedValue(eventStream(['event: token\ndata: {"text":"途中"}\n\n'])),
     );
-    await expect(sendChatStream(USER, null)).rejects.toThrow(/最後まで届きませんでした/);
+    await expect(sendChatStream(USER, null)).rejects.toThrow(/答えが途中で途切れました/);
   });
 
   it("SSE 開始前のエラー（413/422）は ApiError の detail を message にする", async () => {
