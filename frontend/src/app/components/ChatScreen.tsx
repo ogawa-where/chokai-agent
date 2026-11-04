@@ -1072,7 +1072,8 @@ export function ChatScreen({
             if (e.key !== "Enter" || e.shiftKey) return;
             // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
             // かな（「まるいけ」等）がそのまま飛ぶ。
-            if (e.nativeEvent.isComposing) return;
+            // Safari は確定の Enter を isComposing=false・keyCode 229 で送る。
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
             e.preventDefault();
             void submit(input);
           }}

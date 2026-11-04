@@ -235,6 +235,9 @@ describe("送信と応答", () => {
     fireEvent.change(input, { target: { value: "まるいけ" } });
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     expect(onSend).not.toHaveBeenCalled();
+    // Safari は確定の Enter を isComposing なし・keyCode 229 で送る。
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    expect(onSend).not.toHaveBeenCalled();
 
     // 変換が確定した後の Enter は送信する。
     fireEvent.change(input, { target: { value: "丸池様" } });
