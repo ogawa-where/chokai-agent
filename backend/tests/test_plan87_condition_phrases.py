@@ -134,3 +134,27 @@ def test_condition_change_note(text, expected):
     turn = shown_turn(text)
     result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
     assert expected in result.change_note
+
+
+@pytest.mark.parametrize('text', [
+    '帰りに温泉よりたい', 'もっと温泉に行きたい', 'やっぱり10時から',
+    "We'll be back by 4 pm", '帰りの電車は16時台がいいです',
+    'Return train at 4 pm', 'やっぱり10月25日にする',
+    'お昼は地元の料理がいい', "I'd like local food for lunch",
+    '体力に自信がないので土田牧場に行きたい',
+    '体力に自信がない海',
+])
+def test_existing_routes_take_priority(text):
+    assert not condition_only(text, NOW.date())
+
+
+@pytest.mark.parametrize('text', [
+    '車いすは使いません', '車いすは使っていない', '車いすは使ってはいない',
+])
+def test_safety_negation_keeps_existing_value(text):
+    assert read_conditions(text)['wheelchair'] is False
+
+
+@pytest.mark.parametrize('text', ['友達3人', '子ども 2人と', '子ども二人と'])
+def test_companions_do_not_override_party_size(text):
+    assert 'party_size' not in read_conditions(text)

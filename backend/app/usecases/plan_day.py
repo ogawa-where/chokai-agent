@@ -1796,7 +1796,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     condition_turn = condition_only(turn.user_text, now.date()) and not is_question(turn.user_text)
     direct_ops = [] if condition_turn else ops_from_text(turn.user_text, turn)
     from app.usecases.planning.condition_phrases import read_conditions
-    mixed_conditions = bool(direct_ops and read_conditions(turn.user_text, now.date()))
+    mixed_conditions = bool(direct_ops and read_conditions(turn.user_text))
     # 計画52：表示中の場所を名指しした入れ替え・移動（「温泉の代わりに滝や湧き水を」「温泉は最後にして」）は、
     # 関心の語を含んでも好みの経路にしない（好みとして組み直すと「多めにしました」の記録だけが残った）。
     direct_edit = any(o.kind in ('sea', 'other', 'indoor', 'scenic', 'short_walk', 'water_break', 'relaxed', 'one', 'longer', 'earlier', 'local', 'none', 'shorter') or o.op == 'set_lunch' and '景色' in turn.user_text
