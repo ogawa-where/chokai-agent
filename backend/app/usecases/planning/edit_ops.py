@@ -470,7 +470,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
     ops = [PlanEditOp(op='set_lunch', target='packed' if o.op == 'remove' else o.with_) if o.target == 'L' and o.op in ('remove', 'replace') else o for o in ops]
     st = turn.current_state().model_copy(deep=True)
     from app.usecases.planning.condition_phrases import apply_conditions
-    st = apply_conditions(st, text, now.date(), data, turn.lang, include_schedule=True)
+    st = apply_conditions(st, text, now.date(), data, turn.lang)
     from app.usecases.planning.origin import explicit_origin
     found = explicit_origin(text, data, turn.lang)
     if found:
@@ -1358,10 +1358,9 @@ def run_plan_edit(ops, turn, settings=None, *, user_text=''):
     from app.crud.activity_store import get_planning_data
     from app.usecases.planning.condition_phrases import read_conditions
     from app.usecases.planning.condition_request import natural_condition_note
-    from app.usecases.planning.dates import JST
     shown = turn.latest or turn.plan_payload
     result = _run_plan_edit(ops, turn, settings, user_text=user_text)
-    values = read_conditions(user_text or turn.user_text, (turn.now or datetime.now(JST)).date())
+    values = read_conditions(user_text or turn.user_text)
     if shown and values:
         note = natural_condition_note(result, shown, values, get_planning_data(settings), turn.lang)
         if note and note != result.change_note:

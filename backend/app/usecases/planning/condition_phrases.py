@@ -22,34 +22,36 @@ NEG_AFTER = re.compile(r'^(?:ではない|じゃない|ではなく|じゃなく
 
 
 def phrase_matches(text):
+    from app.usecases.plan_day import _NEG_AFTER
     text = unicodedata.normalize('NFKC', text).lower().replace('’', "'")
     return [(m, key, value) for key, value, pattern in PHRASES
             for m in re.finditer(pattern, text, re.I)
             if not NEG_AFTER.search(text[m.end():])
+            and not _NEG_AFTER.search(re.sub(r"\s+", "", text[m.end():])[:12])
             and not re.search(r'\b(?:not|no)\s*$', text[:m.start()])]
 
 
 def read_conditions(text, today=None):
     from app.usecases import plan_day as p
-    from app.usecases.planning.edit_parse import _tags, mentioned_activities
     text = unicodedata.normalize('NFKC', text).lower()
     out = {k: v for k, (v, _) in p.safety_mentions(text).items()}
     car = p.car_mention(text)
     if car:
         out['has_car'] = car[0]
+    existing = set(out)
     for m, key, value in sorted(phrase_matches(text), key=lambda x: x[0].start()):
-        out[key] = value
+        # 安全条件と車の否定は既存リーダーの結果を優先する。
+        if key not in existing:
+            out[key] = value
     named = p._named_effort(text)
     if named:
         out['effort'] = named
-    count = re.search(r'(?<!子ども)(?<!子供)(?<!大人)(?<!\d)(\d+)人', text)
+    # 子どもだけの人数、友達の人数から総人数を推測しない。
+    count = re.fullmatch(r'家族(\d+)人[です。!\s]*', text)
     if count and 1 <= int(count[1]) <= 50:
         out['party_size'] = int(count[1])
-    # 体験名のタグは条件として拾わず、従来の名指し操作へ渡す。
-    if not mentioned_activities(text, p.get_planning_data()):
-        tags = _tags(text)
-        if tags:
-            out['interest'] = tags[0]
+    if re.search(r'子ども|子供', text):
+        out.pop('party_size', None)
     if today:
         day = p.resolve_date(None, text, today)
         if day:
@@ -63,27 +65,31 @@ def read_conditions(text, today=None):
 
 
 def condition_only(text, today=None):
-    from app.usecases.planning.edit_parse import mentioned_activities, is_edit_request
+    from app.usecases.planning.edit_parse import mentioned_activities
     from app.crud.activity_store import get_planning_data
-    from app.usecases.plan_day import lunch_request
-    if lunch_request(text):
+    from app.usecases.plan_day import lunch_request, looks_like_datetime
+    if lunch_request(text) or looks_like_datetime(text):
         return False
-    remainder = unicodedata.normalize('NFKC', text).lower()
-    for m, _, _ in reversed(sorted(phrase_matches(remainder), key=lambda x: x[0].start())):
-        remainder = remainder[:m.start()] + remainder[m.end():]
-    # 「車なしで」の「なしで」は体験を外す動詞ではない。
-    remainder = re.sub(r'車なしで|without a car', '', remainder)
-    return bool(read_conditions(text, today)) and not (
-        mentioned_activities(text, get_planning_data()) or is_edit_request(remainder))
+    remainder = unicodedata.normalize('NFKC', text).lower().replace('’', "'")
+    if mentioned_activities(text, get_planning_data()):
+        return False
+    # 重なる表現（「体力に自信がない」と「自信がない」）を削っても、
+    # その後ろの場所名や動詞まで消さないよう元の位置でマスクする。
+    covered = set()
+    for m, _, _ in phrase_matches(remainder):
+        covered.update(range(m.start(), m.end()))
+    remainder = ''.join(ch for i, ch in enumerate(remainder) if i not in covered)
+    # 条件表以外の内容が残る文は、場所・体験・直し等の既存経路へ渡す。
+    remainder = re.sub(r'家族\d+人', '', remainder)
+    remainder = re.sub(r'です|ます|なので|ので|と一緒|で|と|が|は|に|も|ね|よ|[\s。、,.!！]', '', remainder)
+    return bool(read_conditions(text)) and not remainder
 
 
-def apply_conditions(state, text, today, data, lang='ja', *, include_schedule=False):
+def apply_conditions(state, text, today, data, lang='ja'):
     from app.schemas.plan import PlanAction
     from app.usecases.planning.preferences import apply_action
-    for key, value in read_conditions(text, today).items():
-        # 日付・時刻・関心は apply_args の既存の処理に任せる。
-        if key == 'interest' or not include_schedule and key in ('visit_date', 'start_time', 'end_time'):
-            continue
+    for key, value in read_conditions(text).items():
+        # 日付・時刻は today を渡さず、既存の経路に任せる。
         current = state.weather_mode if key == 'weather_mode' else getattr(state.conditions, key).value
         if current == value:
             continue
