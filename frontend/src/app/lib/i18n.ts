@@ -609,7 +609,7 @@ const DICT = {
   "saved.gone": { ja: "このプランは削除されています", en: "This plan has been deleted" },
   "saved.back_to_chat": { ja: "チャットへ戻る", en: "Back to chat" },
   "saved.title": { ja: "登録したプラン", en: "Saved plans" },
-  "saved.empty": { ja: "登録したプランはまだありません", en: "No saved plans yet" },
+  "saved.empty": { ja: "まだ登録したプランはありません。相談でプランを組み、「このプランを登録」で残せます", en: "No saved plans yet. Build a plan in a conversation and keep it with “Save this plan”." },
   "saved.at": { ja: "{at} に登録", en: "Saved {at}" },
   "saved.confirm": { ja: "このプランを削除しますか？", en: "Delete this plan?" },
   "saved.cancel": { ja: "やめる", en: "Cancel" },
@@ -620,6 +620,7 @@ const DICT = {
   // 計画86b
   "app.logout_failed": { ja: "ログアウトできませんでした。通信を確認して、もう一度お試しください", en: "Couldn't log out. Check your connection and try again." },
   // 計画86a
+  "saved.start": { ja: "相談を始める", en: "Start a conversation" },
   "login.pending": { ja: "ログイン中…", en: "Logging in…" },
   "register.pending": { ja: "登録中…", en: "Registering…" },
   "plan.saving": { ja: "登録中…", en: "Saving…" },

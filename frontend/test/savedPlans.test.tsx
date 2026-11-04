@@ -591,10 +591,13 @@ describe("SavedPlansScreen（/my-plans）", () => {
     expect(rows[0]).toHaveTextContent("登録");
   });
 
-  it("空なら「登録したプランはまだありません」", async () => {
+  it("空なら「まだ登録したプランはありません。相談でプランを組み、「このプランを登録」で残せます」", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(200, [])));
-    render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
-    expect(await screen.findByText("登録したプランはまだありません")).toBeInTheDocument();
+    const onBack = vi.fn();
+    render(<SavedPlansScreen onBack={onBack} onAuthError={vi.fn()} />);
+    expect(await screen.findByText("まだ登録したプランはありません。相談でプランを組み、「このプランを登録」で残せます")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "相談を始める" }));
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it("開くと登録時の payload を読み取り専用で描く（過去の日付でもカード。Review Focus 4）", async () => {
