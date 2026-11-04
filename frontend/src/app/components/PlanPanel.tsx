@@ -827,24 +827,26 @@ export function PlanOverlay({
             </button>
           </div>
         </header>
-        <div className="shrink-0 overlay-map">
-          <MapBlock
-            plan={plan}
-            focus={link.focus}
-            activeNo={link.activeNo}
-            selectedLeg={link.selectedLeg}
-            onClear={link.clear}
-            onSelect={link.openDetail}
-            className="overlay-map-canvas"
-            route={route}
-            onRouteAction={controls.historical ? undefined : controls.onAction}
-          />
-        </div>
-        {controls.error && <p role="alert">{controls.error}</p>}
+        {/* 地図・経路の操作・行程を 1 つのスクロール領域に入れる（地図は読み進めると
+            上へ流れ、行程が全高を使える）。ヘッダーは固定。 */}
         <div
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
           data-testid="plan-scroll"
         >
+          <div className="overlay-map">
+            <MapBlock
+              plan={plan}
+              focus={link.focus}
+              activeNo={link.activeNo}
+              selectedLeg={link.selectedLeg}
+              onClear={link.clear}
+              onSelect={link.openDetail}
+              className="overlay-map-canvas"
+              route={route}
+              onRouteAction={controls.historical ? undefined : controls.onAction}
+            />
+          </div>
+          {controls.error && <p role="alert">{controls.error}</p>}
           <Itinerary
             controls={controls}
             onSave={onSave}
