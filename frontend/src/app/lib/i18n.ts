@@ -619,6 +619,11 @@ const DICT = {
   "saved.detail": { ja: "登録したプラン", en: "Saved plan" },
   // 計画86b
   "app.logout_failed": { ja: "ログアウトできませんでした。通信を確認して、もう一度お試しください", en: "Couldn't log out. Check your connection and try again." },
+  // 計画86a
+  "login.pending": { ja: "ログイン中…", en: "Logging in…" },
+  "register.pending": { ja: "登録中…", en: "Registering…" },
+  "plan.saving": { ja: "登録中…", en: "Saving…" },
+  "side.retry": { ja: "もう一度読み込む", en: "Load again" },
 } as const satisfies Record<string, { ja: string; en: string }>;
 
 export type TKey = keyof typeof DICT;

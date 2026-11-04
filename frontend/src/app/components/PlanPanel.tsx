@@ -313,7 +313,7 @@ function SavePlan({
             disabled={disabled || saveState === "saving"}
             aria-busy={saveState === "saving"}
           >
-            {t("plan.save")}
+            <span role={saveState === "saving" ? "status" : undefined}>{t(saveState === "saving" ? "plan.saving" : "plan.save")}</span>
           </button>
           {saveState === "error" && (
             <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>

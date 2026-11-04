@@ -61,7 +61,10 @@ export function Sidebar({
       <p className="mb-5 text-sm font-bold font-sans">{t("app.name_short")}</p>
       <button type="button" data-testid="sidebar-new" disabled={busy} onClick={onNew} className={`${rowClass} sidebar-new`}>{t("side.new")}</button>
       {isAdmin && <a href="/admin" className={`${rowClass} block min-h-11`} onClick={(e) => { if (onAdmin) { e.preventDefault(); onAdmin(); } }}>{t("admin.title")}</a>}
-      {failed && <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>}
+      {failed && <div>
+        <p role="alert" className="p-3 text-sm">{t("side.load_failed")}</p>
+        <button type="button" onClick={changed} className={`${rowClass} min-h-11`}>{t("side.retry")}</button>
+      </div>}
       <h2 className="mt-[18px] px-3 text-[14px] tracking-[0] font-bold font-[family-name:var(--font-sans)]">{t("side.saved")}</h2>
       {loaded && !failed && saved.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("side.saved_empty")}</p>}
       {saved.map((item) => <SidebarItem key={item.id} title={item.title} busy={busy} saved
