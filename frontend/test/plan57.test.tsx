@@ -89,11 +89,14 @@ it("問いが変わると自由回答の placeholder を戻す", async () => {
   render(<LangProvider initial="ja"><ChatScreen onSend={vi.fn()} postPlan={action} loadLatest={async () => detail({ ...plan, status: "need_question", question: current })} /></LangProvider>);
   await screen.findByRole("button", { name: "自由に書く" });
   const input = screen.getByTestId("chat-input"), original = input.getAttribute("placeholder");
+  // 滑らかな動きは rAF で自前に行うため、回数の確認は「視差を減らす」設定（scrollIntoView の即時）で行う。
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)", media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) as unknown as MediaQueryList);
   const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
   fireEvent.click(screen.getByRole("button", { name: "自由に書く" }));
-  expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "start", behavior: "smooth" });
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "start", behavior: "auto" });
   fireEvent.click(screen.getByRole("button", { name: "車なし" }));
   await screen.findByText(next.text);
   expect(input).toHaveAttribute("placeholder", original);
   scroll.mockRestore();
+  vi.unstubAllGlobals();
 });
