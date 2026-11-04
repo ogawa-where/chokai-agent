@@ -17,7 +17,7 @@ export function voiceDecision(state: SilenceState, rms: number, elapsed: number)
       ? "send"
       : !next.heard && elapsed >= 8000
         ? "discard"
-        : next.heard && elapsed - next.lastSpeech >= 2000
+        : next.heard && elapsed - next.lastSpeech >= 3000
           ? "send"
           : "continue";
   return { ...next, action };
@@ -64,11 +64,6 @@ export function useVoiceInput(disabled: boolean, onText: (text: string) => void)
     },
     [],
   );
-  useEffect(() => {
-    if (!error) return;
-    const timer = setTimeout(() => setError(null), 6000);
-    return () => clearTimeout(timer);
-  }, [error]);
 
   async function tap() {
     if (disabledRef.current) return;
