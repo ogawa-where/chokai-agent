@@ -50,9 +50,11 @@
 .plan-map .leaflet-control-zoom.leaflet-bar a.leaflet-disabled {
   color: var(--muted-foreground);
 }
-/* 指で操作する端末ではピンチで拡大できるので、＋−のボタンは出さない（小さな地図の上で場所を取る。2026-11-04） */
+/* 指で操作する端末でもピンチの代わりに押せる＋−を残す（WCAG 2.5.1）。出典の ⓘ は右下なので、ズームは左下へ寄せる */
 @media (pointer: coarse) {
-  .plan-map .leaflet-control-zoom.leaflet-bar { display: none; }
+  .plan-map .leaflet-top.leaflet-left { top: auto; bottom: 0; }
+  .plan-map .leaflet-top.leaflet-left .leaflet-control-zoom.leaflet-bar { margin: 0 0 10px 10px; }
+}
 }
 
 @layer components {
