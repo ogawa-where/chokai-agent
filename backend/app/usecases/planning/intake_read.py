@@ -97,7 +97,9 @@ def fully_read(text, today, data, lang):
     if question(text) or len(text) > 120 or re.fullmatch(r'\s*\d+\s*', text):
         return False
     t = unicodedata.normalize('NFKC', text).lower()
-    if not (topic(t) or stated_origin(text, data, lang) or p.car_mention(t) or p.safety_mentions(t) or remarks(t) or p.resolve_date(None, t, today) or p.parse_time_text(t, p.sun_times(today)) or re.search(r'人|にん|ふたり|二人|さい|歳|小[1-6]|\b(?:people|adults?|kids?|children|of us|easy|normal|active)\b', t)):
+    from app.usecases.planning.condition_phrases import phrase_matches
+    matches = phrase_matches(t)
+    if not (matches or topic(t) or stated_origin(text, data, lang) or p.car_mention(t) or p.safety_mentions(t) or remarks(t) or p.resolve_date(None, t, today) or p.parse_time_text(t, p.sun_times(today)) or re.search(r'人|にん|ふたり|二人|さい|歳|小[1-6]|\b(?:people|adults?|kids?|children|of us|easy|normal|active)\b', t)):
         return False
     # Remove whole recognized clauses first; never accept an arbitrary suffix.
     for part in re.split(r'[、。,;！!]', t):
@@ -110,6 +112,8 @@ def fully_read(text, today, data, lang):
             # Date reader locates dates in prose: check the remainder as well.
             part = re.sub(r'(?:来週の?|今週の?)?[月火水木金土日]曜(?:日)?|明後日|あさって|明日|あした|あす|今日|きょう|tomorrow|today|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{4}-\d{2}-\d{2}|\d{1,2}月\d{1,2}日', '', part)
         part = re.sub(r'早朝|朝早く|朝イチ|朝いち|朝一|朝から|午前中から|午前から|午後から', '', mask_place_names(part))
+        for m, _, _ in reversed(sorted(phrase_matches(part), key=lambda x: x[0].start())):
+            part = part[:m.start()] + part[m.end():]
         part = re.sub(TOPICS, '', part, flags=re.I)
         part = re.sub(r'いや|やっぱり?|じゃなくて|のほう|がいいかも|\b(?:instead|places)\b', '', part, flags=re.I)
         part = re.sub(r'\d{1,2}(?::\d{2}|時(?:半|\d+分)?|さい|歳|才|人|にん)|小[1-6]|\d+', '', part)

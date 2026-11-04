@@ -384,6 +384,9 @@ _CLAIMS_CHANGE = re.compile(
 
 
 def edit_requested(turn):
+    from app.usecases.planning.condition_phrases import condition_only
+    if condition_only(turn.user_text) and not plan_day_module.is_question(turn.user_text):
+        return False
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
     if is_plan_question(turn.user_text) or is_plan_reflection(turn.user_text):

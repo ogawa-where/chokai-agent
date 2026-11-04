@@ -18,7 +18,7 @@ PHRASES = (
     ('party_size', 2, r'二人|夫婦'),
     ('weather_mode', 'rain', r'雨でも|雨天|屋内で'),
 )
-NEG_AFTER = re.compile(r'^(?:ではない|じゃない|ではなく|じゃなく|でなく|は不要|はなし|なし|抜き|は留守番|は連れていかない)')
+NEG_AFTER = re.compile(r'^(?:ではない|じゃない|ではなく|じゃなく|でなく|は不要|はなし|はいない|がいない|はいません|は連れない|なし|抜き|は留守番|は連れていかない)')
 
 
 def phrase_matches(text):
@@ -42,7 +42,7 @@ def read_conditions(text, today=None):
     named = p._named_effort(text)
     if named:
         out['effort'] = named
-    count = re.search(r'(?<!子ども)(?<!子供)(?<!大人)(\d+)人', text)
+    count = re.search(r'(?<!子ども)(?<!子供)(?<!大人)(?<!\d)(\d+)人', text)
     if count and 1 <= int(count[1]) <= 50:
         out['party_size'] = int(count[1])
     # 体験名のタグは条件として拾わず、従来の名指し操作へ渡す。
@@ -65,14 +65,28 @@ def read_conditions(text, today=None):
 def condition_only(text, today=None):
     from app.usecases.planning.edit_parse import mentioned_activities, is_edit_request
     from app.crud.activity_store import get_planning_data
+    from app.usecases.plan_day import lunch_request
+    if lunch_request(text):
+        return False
+    remainder = unicodedata.normalize('NFKC', text).lower()
+    for m, _, _ in reversed(sorted(phrase_matches(remainder), key=lambda x: x[0].start())):
+        remainder = remainder[:m.start()] + remainder[m.end():]
+    # 「車なしで」の「なしで」は体験を外す動詞ではない。
+    remainder = re.sub(r'車なしで|without a car', '', remainder)
     return bool(read_conditions(text, today)) and not (
-        mentioned_activities(text, get_planning_data()) or is_edit_request(text))
+        mentioned_activities(text, get_planning_data()) or is_edit_request(remainder))
 
 
-def apply_conditions(state, text, today, data, lang='ja'):
+def apply_conditions(state, text, today, data, lang='ja', *, include_schedule=False):
     from app.schemas.plan import PlanAction
     from app.usecases.planning.preferences import apply_action
     for key, value in read_conditions(text, today).items():
+        # 日付・時刻・関心は apply_args の既存の処理に任せる。
+        if key == 'interest' or not include_schedule and key in ('visit_date', 'start_time', 'end_time'):
+            continue
+        current = state.weather_mode if key == 'weather_mode' else getattr(state.conditions, key).value
+        if current == value:
+            continue
         state = apply_action(state, PlanAction(kind='set_condition', key=key, value=value),
                              today=today, data=data, current_area=None, current_slots={}, lang=lang).state
     return state
