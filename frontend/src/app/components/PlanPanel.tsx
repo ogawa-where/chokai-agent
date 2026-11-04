@@ -313,7 +313,7 @@ function SavePlan({
             disabled={disabled || saveState === "saving"}
             aria-busy={saveState === "saving"}
           >
-            {t("plan.save")}
+            <span role={saveState === "saving" ? "status" : undefined}>{t(saveState === "saving" ? "plan.saving" : "plan.save")}</span>
           </button>
           {saveState === "error" && (
             <p role="alert" className="text-destructive" style={{ fontSize: "14px" }}>
@@ -439,7 +439,7 @@ function MapBlock({
     <div className={`map-block flex flex-col ${fill ? "flex-[1_0_auto]" : ""}`}>
       <Suspense
         fallback={
-          <div className={`${className} map-placeholder`} aria-hidden>
+          <div className={`${className} map-placeholder`} role="status">
             {t("plan.map_loading")}
           </div>
         }

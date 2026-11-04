@@ -289,7 +289,7 @@ def test_text_empty_plan_with_pets_states_the_named_place_reason(data):
     assert "見つかりませんでした" in text
     pet = next(e for e in p.excluded if e.reason.rule_id == "GATE-MOBILITY-3")
     assert f"「{pet.title}」" in text and pet.reason.text in text  # 理由はそのまま
-    assert text.endswith("条件を変えるチップはカードをご確認ください。")
+    assert text.endswith("このプランの条件はカードで確認できます。")
 
 
 def test_text_uncombinable_preference_note(data):

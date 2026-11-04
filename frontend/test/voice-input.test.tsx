@@ -132,7 +132,10 @@ it("reports permission denial and clears on next tap", async () => {
   render(<Composer />);
   fireEvent.click(button());
   expect(await screen.findByText("マイクの使用を許可してください")).toBeInTheDocument();
-  await start();
+  vi.useFakeTimers();
+  act(() => vi.advanceTimersByTime(6100));
+  expect(screen.getByText("マイクの使用を許可してください")).toBeInTheDocument();
+  await act(async () => { fireEvent.click(button()); });
   expect(screen.queryByText("マイクの使用を許可してください")).toBeNull();
 });
 it.each([503, 500, 429, 422])("reports server %s", async (status) => {
@@ -183,8 +186,8 @@ it("decides silence only after speech and enforces limits", () => {
   const speech = voiceDecision(initial, 0.1, 1000);
   expect(speech.heard).toBe(true);
   const quiet = { smoothed: 0, heard: true, lastSpeech: 1000 };
-  expect(voiceDecision(quiet, 0, 2999).action).toBe("continue");
-  expect(voiceDecision(quiet, 0, 3000).action).toBe("send");
+  expect(voiceDecision(quiet, 0, 3999).action).toBe("continue");
+  expect(voiceDecision(quiet, 0, 4000).action).toBe("send");
   expect(voiceDecision(initial, 0, 30000).action).toBe("send");
 });
 it("discards when locked or unmounted", async () => {
