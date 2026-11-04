@@ -1230,3 +1230,29 @@ body { font-variant-numeric: tabular-nums; }
   .slot-card .slot-title-row { flex-direction: column; gap: 4px; }
   .slot-card .slot-title { width: 100%; word-break: normal; overflow-wrap: anywhere; text-wrap: wrap; }
 }
+
+/* 計画89：条件は 1 行の要約（押すと一覧）。枠なしの文字で、当たり判定は 44px。 */
+.condition-line { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0; font-size: 14px; line-height: 1.4; text-align: left; color: var(--muted-foreground); background: transparent; border: none; }
+.condition-line:disabled { opacity: 0.6; }
+.condition-line:focus-visible, .condition-row:focus-visible, .plan-text-button:focus-visible, .proposal-nav-arrow:focus-visible, .condition-back:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+.condition-line-static { min-height: 0; }
+.condition-line-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.condition-line-icon { flex: none; opacity: .7; }
+.condition-line-change { flex: none; font-weight: 700; color: var(--primary); padding-left: 8px; }
+.condition-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border-soft); }
+.condition-rows > li { border-bottom: 1px solid var(--border-soft); }
+.condition-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 6px 2px; font-size: 16px; text-align: left; color: var(--foreground); background: transparent; border: none; }
+.condition-row:disabled { opacity: 0.5; }
+.condition-row-label { flex: none; }
+.condition-row-value { flex: 1; min-width: 0; text-align: right; font-size: 15px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.condition-row-pending { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--primary); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.condition-row-icon { flex: none; color: var(--muted-foreground); }
+.condition-row-static { justify-content: space-between; }
+.condition-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: -8px 0 8px -6px; padding: 0 6px 0 0; font-size: 14px; color: var(--primary); background: transparent; border: none; }
+
+/* 計画89：プラン画面の見出し。案の切り替えと比べるは小さな文字の操作にする。 */
+.plan-heading-sub { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; min-width: 0; }
+.proposal-nav { display: inline-flex; align-items: center; flex-wrap: wrap; margin-left: auto; font-size: 14px; color: var(--muted-foreground); }
+.proposal-nav-arrow { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0 -8px; color: var(--muted-foreground); background: transparent; border: none; }
+.proposal-nav-arrow:disabled { opacity: 0.3; }
+.plan-text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; margin-left: 8px; font-size: 14px; font-weight: 700; color: var(--primary); background: transparent; border: none; }
