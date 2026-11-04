@@ -404,7 +404,7 @@ def test_b2_predicates():
             'options':[{},{}]}, 'plan_state':{'conditions':{'visit_date':{'value':DAY.isoformat()}}}}}
     assert check('answer.questions_max', 1, record)
     assert check('plan.date', DAY.isoformat(), record)
-    record = {'answer':'条件を変えるチップはカードをご確認ください。', 'plan':{'status':'no_plan'}}
+    record = {'answer':'このプランの条件はカードで確認できます。', 'plan':{'status':'no_plan'}}
     assert check('question.not_regex', '条件を', record)
 
 

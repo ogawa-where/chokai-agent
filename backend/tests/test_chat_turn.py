@@ -432,7 +432,7 @@ async def test_error_events_carry_a_stable_code(store):
                            llm=ScriptedChatModel(script=[SEARCH_STEP, SEARCH_STEP, {"content": ANSWER}]),
                            store=BoomStore())
     err = only(events, "error")[0]
-    assert err["code"] == "generic" and err["message"] == "エラーが発生しました。もう一度お試しください。"
+    assert err["code"] == "generic" and err["message"] == "答えを作れませんでした。原因を確認できていません。入力した内容は残っています。もう一度送ってください。"
 
 
 # --- citations（04編 §4.5-4）-------------------------------------------------
