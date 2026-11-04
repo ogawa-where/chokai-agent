@@ -188,7 +188,7 @@ export function ConditionChips({
         onClick={() => {
           const order = ["visit_date", "start_time", "end_time", "party_size", "youngest", "has_75plus", "wheelchair", "pets", "has_car", "effort", "interest"];
           onAction({ kind: "set_conditions", items: [...draft].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)) });
-          setDraft([]);
+          // 下書きはここで消さない。組み直しに成功して新しいプランが届いたとき（上の plan の効果）にだけ消え、失敗したときは残る
         }}>{t("conditions.rebuild")}</button>}
       </>}
       {open && (

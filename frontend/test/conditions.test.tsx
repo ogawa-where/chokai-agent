@@ -27,6 +27,13 @@ function setup(lang: "ja" | "en" = "ja") {
   );
   return action;
 }
+function setupWithRerender() {
+  const action = vi.fn();
+  const view = (p: PlanPayload) => <LangProvider initial="ja"><ConditionChips plan={p} disabled={false} onAction={action} /></LangProvider>;
+  const { rerender } = render(view(plan));
+  // 組み直しに成功すると、新しいプランが届く
+  return { action, succeed: () => rerender(view({ ...plan })) };
+}
 function chip(kind: string) {
   return screen.getByTestId("condition-chips").querySelector<HTMLButtonElement>(`button[data-kind="${kind}"]`)!;
 }
@@ -550,7 +557,7 @@ it.each([
 });
 
 it("drafts date and time, reopens with draft, and rebuilds once in order", () => {
-  const action = setup();
+  const { action, succeed } = setupWithRerender();
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   open("date");
   fireEvent.click(screen.getByRole("button", { name: "2026-10-25" }));
@@ -577,9 +584,27 @@ it("drafts date and time, reopens with draft, and rebuilds once in order", () =>
     { key: "visit_date", value: "2026-10-26" },
     { key: "start_time", value: 780 }, { key: "end_time", value: 960 },
   ] });
+  expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
+  succeed();
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   expect(chip("date")).not.toHaveClass("condition-pill-pending");
 });
+it("組み直しに失敗しても下書きと「この条件で組み直す」を残す", () => {
+  const { action, succeed } = setupWithRerender();
+  open("car");
+  fireEvent.click(screen.getByRole("button", { name: "なし" }));
+  done();
+  rebuild();
+  expect(action).toHaveBeenCalledTimes(1);
+  // 新しいプランが届かない（失敗）あいだは残り、押し直せる
+  expect(chip("car")).toHaveClass("condition-pill-pending");
+  expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
+  rebuild();
+  expect(action).toHaveBeenCalledTimes(2);
+  succeed();
+  expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
+});
+
 it("clears pending edits for a new payload, conversation, or undo reset", () => {
   const action = vi.fn();
   const view = (payload: PlanPayload, resetKey: string) => <LangProvider initial="ja"><ConditionChips plan={payload} resetKey={resetKey} disabled={false} onAction={action} /></LangProvider>;
@@ -598,7 +623,7 @@ it("clears pending edits for a new payload, conversation, or undo reset", () => 
 
 it("interest drafts preserve multiple item semantics and can be reverted", () => {
   plan.plan_state.interests = { water: { mean: 1, n: 1, status: "confirmed", avoid: false } };
-  const action = setup();
+  const { action, succeed } = setupWithRerender();
   open("interest");
   fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
   fireEvent.click(screen.getByRole("button", { name: "滝・湧水・海" }));
@@ -613,6 +638,7 @@ it("interest drafts preserve multiple item semantics and can be reverted", () =>
   expect(action).toHaveBeenCalledExactlyOnceWith({ kind: "set_conditions", items: [
     { key: "interest", value: "onsen" }, { key: "interest", value: "water:neutral" },
   ] });
+  succeed();
   open("interest");
   fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
   done();
