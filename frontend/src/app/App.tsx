@@ -215,7 +215,7 @@ function AppBody() {
       {logoutFailed && user && (
         <p
           role="alert"
-          className="absolute inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl border border-border bg-card px-4 py-3 text-destructive shadow-md"
+          className="absolute inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl border border-border bg-card px-4 py-3 text-destructive"
           style={{ fontSize: "14px" }}
         >
           {t("app.logout_failed")}

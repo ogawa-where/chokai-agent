@@ -387,7 +387,7 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     expect(screen.queryByText("もう一度ログインしてください")).not.toBeInTheDocument();
   });
 
-  it("ログアウトの通信が失敗しても /login へ進む", async () => {
+  it("ログアウトの通信が失敗したら /login へ進まず、ログインしたまま知らせる", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((url: string) =>
@@ -399,7 +399,8 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     render(<App />);
     fireEvent.click(await screen.findByTestId("chat-user-menu"));
     fireEvent.click(await screen.findByRole("button", { name: "ログアウト" }));
-    expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/login");
+    expect(await screen.findByRole("alert")).toHaveTextContent("ログアウトできませんでした");
+    expect(screen.getByTestId("chat-user-menu")).toBeInTheDocument();
+    expect(window.location.pathname).not.toBe("/login");
   });
 });
