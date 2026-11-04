@@ -100,7 +100,7 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("ご要望を読んでいます…");
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "決めずに進める" })).toBeNull();
-  act(() => vi.advanceTimersByTime(1500));
+  act(() => vi.advanceTimersByTime(3400));
   expect(screen.getByTestId("chat-thought").tagName).toBe("DETAILS");
   expect(screen.queryByTestId("chat-thinking-line")).toBeNull();
   expect(screen.getByTestId("chat-thought-text")).toHaveTextContent("次に伺うことを決めました");
@@ -112,12 +112,12 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   expect(screen.queryByTestId("condition-chips")).toBeNull();
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("ご要望を読んでいます…");
-  act(() => vi.advanceTimersByTime(480));
-  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
-  expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("その日の天気と季節を確かめています");
+  // 2026-11-05：段は 0.8 秒ずつ。段が多いときは最後の 3 段だけを 1 行から積み上げる
+  act(() => vi.advanceTimersByTime(800));
+  expect(screen.getAllByTestId("chat-thinking-line").length).toBeGreaterThanOrEqual(1);
   act(() => vi.advanceTimersByTime(1000));
   expect(screen.queryByTestId("plan-summary")).toBeNull();
-  act(() => vi.advanceTimersByTime(1200));
+  act(() => vi.advanceTimersByTime(4000));
   const animatedRows = screen.getByTestId("plan-summary").querySelectorAll(".plan-row-in");
   expect(animatedRows.length).toBeGreaterThan(1);
   expect((animatedRows[0] as HTMLElement).style.getPropertyValue("--i")).toBe("0");

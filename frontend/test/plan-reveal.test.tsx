@@ -71,6 +71,6 @@ it.each(["ja", "en"] as const)("移動とお昼の進みを %s で表示する",
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent(lang === "ja" ? "お昼の場所を選んでいます…" : "Choosing a lunch spot…");
   rerender(<LangProvider initial={lang}><ToolTrace entries={entries} collapsed /></LangProvider>);
-  act(() => vi.advanceTimersByTime(400));
+  act(() => vi.advanceTimersByTime(900));
   expect(screen.getByTestId("chat-thought-text")).toHaveTextContent(lang === "ja" ? "移動の時間を計算しました、お昼の場所を選びました。" : "Calculated travel times, Chose a lunch spot.");
 });
