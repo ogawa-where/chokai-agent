@@ -566,8 +566,8 @@ def test_english_proposes_date(msg, expected):
     assert _proposes_date(msg, TODAY) is expected
 
 
-UNPARSED_EN = "I couldn't read the date or time in your message. Please tap a chip or write it like 'tomorrow' or 'from 2 pm'."
-UNPARSED_JA = "日付や時刻の語句を読み取れませんでした。チップを押すか『明日』『14時から』のように書いてください"
+UNPARSED_EN = "I couldn't read the date or time in your message. Choose a suggested date or write it like 'tomorrow' or 'from 2 pm'."
+UNPARSED_JA = "日付や時刻の語句を読み取れませんでした。日付の候補を選ぶか『明日』『14時から』のように書いてください"
 
 
 @pytest.mark.parametrize(('text', 'lang', 'hint'), [

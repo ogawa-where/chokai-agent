@@ -233,30 +233,30 @@ const DICT = {
     en: "Can't reach the server. Please try again in a moment",
   },
   "err.network": {
-    ja: "サーバに接続できませんでした。通信環境を確認してください。",
-    en: "Couldn't connect to the server. Please check your connection.",
+    ja: "接続できませんでした。通信が不安定な可能性があります。接続を確かめて、もう一度送れます。",
+    en: "Couldn't connect. Your connection may be unstable. Check it and send again.",
   },
-  "err.http": { ja: "リクエストに失敗しました (HTTP {status})", en: "Request failed (HTTP {status})" },
+  "err.http": { ja: "答えを受け取れませんでした。処理を完了できなかったため、もう一度送ってください。", en: "Couldn't receive an answer because processing did not complete. Please send again." },
   "err.stream_failed": {
-    ja: "ストリーミング応答を受け取れませんでした。",
-    en: "Couldn't receive the response.",
+    ja: "答えを受け取れませんでした。通信が不安定な可能性があります。もう一度送れます。",
+    en: "Couldn't receive an answer. Your connection may be unstable. You can send again.",
   },
   "err.stream_unreadable": {
-    ja: "ストリーミング応答を読み取れませんでした",
-    en: "Couldn't read the response",
+    ja: "答えを表示できませんでした。届いた内容を読み取れなかったため、もう一度送ってください。",
+    en: "Couldn't display the answer because its contents could not be read. Please send again.",
   },
   "err.server": {
-    ja: "エラーが発生しました。もう一度お試しください。",
-    en: "Something went wrong. Please try again.",
+    ja: "答えを作れませんでした。原因を確認できていません。入力した内容は残っています。もう一度送ってください。",
+    en: "Couldn't create an answer. The cause is unclear. Your input is still here. Please send again.",
   },
   "err.stream_cut": {
-    ja: "応答が最後まで届きませんでした。もう一度お試しください。",
-    en: "The response was cut off. Please try again.",
+    ja: "答えが途中で途切れました。通信が不安定なときに起きます。もう一度送ってください。",
+    en: "The answer was cut off. This can happen when the connection is unstable. Please send again.",
   },
-  "err.plan_update": { ja: "プランを更新できませんでした。", en: "Couldn't update the plan." },
+  "err.plan_update": { ja: "プランを更新できませんでした。変更を反映できなかったため、このプランの条件を確かめて、もう一度試せます。", en: "Couldn't update the plan because the changes could not be applied. Check the plan conditions and try again." },
   "err.plan_update_detail": {
-    ja: "プランを更新できませんでした。{detail}",
-    en: "Couldn't update the plan. {detail}",
+    ja: "プランを更新できませんでした。変更を反映できなかったため、このプランの条件を確かめて、もう一度試せます。",
+    en: "Couldn't update the plan because the changes could not be applied. Check the plan conditions and try again.",
   },
   "err.no_conversation": {
     ja: "プランを更新できませんでした。会話が見つかりません。",
@@ -359,8 +359,8 @@ const DICT = {
     en: "The conversation wasn't found.",
   },
   "chat.empty_answer": {
-    ja: "回答を取得できませんでした。もう一度お試しください。",
-    en: "Couldn't get an answer. Please try again.",
+    ja: "答えを表示できませんでした。回答の内容が届かなかったため、もう一度送ってください。",
+    en: "Couldn't display an answer because no answer content arrived. Please send again.",
   },
   "chat.budget": {
     ja: "検索の上限に達したため、ここまでに確認できた範囲で回答しています。",
@@ -544,8 +544,8 @@ const DICT = {
     en: "Couldn't save. Please try again",
   },
   "plan.nothing": {
-    ja: "この条件で組める体験が見つかりませんでした。前提か直し方を変えてみてください。",
-    en: "No activities fit these conditions. Try changing the assumptions or adjusting the plan.",
+    ja: "この条件で組める体験が見つかりませんでした。このプランの条件を変えてみてください。",
+    en: "No activities fit these conditions. Try changing the conditions for this plan.",
   },
   "conditions.origin": { ja: "出発", en: "From" },
   "conditions.here": { ja: "現在地", en: "Your location" },
@@ -609,7 +609,7 @@ const DICT = {
   "saved.gone": { ja: "このプランは削除されています", en: "This plan has been deleted" },
   "saved.back_to_chat": { ja: "チャットへ戻る", en: "Back to chat" },
   "saved.title": { ja: "登録したプラン", en: "Saved plans" },
-  "saved.empty": { ja: "登録したプランはまだありません", en: "No saved plans yet" },
+  "saved.empty": { ja: "まだ登録したプランはありません。相談でプランを組み、「このプランを登録」で残せます", en: "No saved plans yet. Build a plan in a conversation and keep it with “Save this plan”." },
   "saved.at": { ja: "{at} に登録", en: "Saved {at}" },
   "saved.confirm": { ja: "このプランを削除しますか？", en: "Delete this plan?" },
   "saved.cancel": { ja: "やめる", en: "Cancel" },
@@ -619,6 +619,12 @@ const DICT = {
   "saved.detail": { ja: "登録したプラン", en: "Saved plan" },
   // 計画86b
   "app.logout_failed": { ja: "ログアウトできませんでした。通信を確認して、もう一度お試しください", en: "Couldn't log out. Check your connection and try again." },
+  // 計画86a
+  "saved.start": { ja: "相談を始める", en: "Start a conversation" },
+  "login.pending": { ja: "ログイン中…", en: "Logging in…" },
+  "register.pending": { ja: "登録中…", en: "Registering…" },
+  "plan.saving": { ja: "登録中…", en: "Saving…" },
+  "side.retry": { ja: "もう一度読み込む", en: "Load again" },
 } as const satisfies Record<string, { ja: string; en: string }>;
 
 export type TKey = keyof typeof DICT;
