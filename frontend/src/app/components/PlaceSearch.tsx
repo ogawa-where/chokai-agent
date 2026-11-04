@@ -78,7 +78,7 @@ export function PlaceSearch({
           setSelected("");
         }}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
+          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
           if (e.key === "Enter") {
             e.preventDefault();
             if (active >= 0 && results[active]) choose(results[active]);
