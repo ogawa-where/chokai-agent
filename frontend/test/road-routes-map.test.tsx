@@ -11,6 +11,7 @@ import { PlanPanel, type PlanControls } from "../src/app/components/PlanPanel";
 
 import type { PlanPayload, RoutePayload } from "../src/app/lib/plan";
 import { setCurrentLang } from "../src/app/lib/i18n";
+import { conditionRow, openConditionList } from "./helpers/conditions";
 import { timelineLegs } from "../src/app/lib/timeline";
 
 const basemap = vi.hoisted(() => ({ webglAvailable: vi.fn(() => false), loadVectorBasemap: vi.fn() }));
@@ -289,6 +290,7 @@ it.each(["ja", "en"] as const)("%s：車の既存ラベルを保つ", async (lan
   );
   await waitFor(() => expect(routeLines()).toHaveLength(1));
   expect(routeLines()[0].tooltip).toBeUndefined();
+  openConditionList();
   expect(
     screen.getByRole("radio", { name: lang === "ja" ? "車" : "Car" }),
   ).toHaveAttribute("aria-checked", "true");
@@ -436,7 +438,8 @@ it("without a start the panel shows pins without routes or fallback lines", asyn
   expect(leaflet.drawn.markers.length).toBeGreaterThan(0);
   expect(leaflet.drawn.lines).toHaveLength(0);
   expect(posts).toHaveLength(0);
-  expect(screen.getByRole("button", { name: "出発地を選んでください" })).toBeInTheDocument();
+  openConditionList();
+  expect(conditionRow("origin")).toHaveTextContent("未選択");
   expect(leaflet.map.attributionControl.setPrefix).toHaveBeenCalledWith(false);
 });
 

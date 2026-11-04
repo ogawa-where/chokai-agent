@@ -823,10 +823,6 @@ body { font-variant-numeric: tabular-nums; }
 .chat-thinking [data-testid="chat-tool-trace"] > ul { padding-left: 0; margin-left: 0; }
 
 /* 条件は値ごとに折り返し、長い値も画面内に収める。 */
-.conditions-heading { font-size: 14px; font-weight: 700; color: var(--muted-foreground); margin-bottom: 8px; }
-.conditions-heading-toggle { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin-bottom: 2px; background: none; border: 0; padding: 0; cursor: pointer; }
-.conditions-heading-toggle:disabled { cursor: default; }
-.conditions-heading-icon { flex: none; }
 .condition-pills, .plan-correction-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .condition-pill {
   display: inline-flex;
@@ -853,7 +849,6 @@ body { font-variant-numeric: tabular-nums; }
 .condition-pill-label { font-size: 14px; color: var(--muted-foreground); }
 .condition-pill-value { min-width: 0; font-size: 15px; font-weight: 500; color: var(--foreground); }
 .condition-pill-icon { flex: none; align-self: center; opacity: .55; }
-.conditions-rebuild { margin-top: 12px; }
 .forest-answer { background: transparent; border-radius: 12px; }
 
 /* 登録したプランを余白のあるカードにする。 */
@@ -1028,7 +1023,6 @@ body { font-variant-numeric: tabular-nums; }
   .top-footer { padding-top: 32px; }
 }
 
-.condition-pill-pending:not(:focus-visible) { outline: 1.5px solid var(--primary); outline-offset: 1px; }
 
 /* Dialogue options use the same surfaces and ink in light and dark mode. */
 .experience-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -1084,9 +1078,6 @@ body { font-variant-numeric: tabular-nums; }
   .plan-row-in { animation: none; }
 }
 
-/* 条件の要約は控えめな入口。押せる高さと既存の文字色を保つ。 */
-.condition-summary { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; max-width: 100%; font-size: 14px; text-align: left; color: var(--muted-foreground); background: transparent; border: none; padding: 0; text-decoration: none; }
-
 /* 背景を待つ間も、地図の地の色を見せる。操作は Leaflet が受ける。 */
 @media (prefers-color-scheme: light) {
   .plan-map.leaflet-container { background: #f8f4f0; }
@@ -1138,7 +1129,6 @@ body { font-variant-numeric: tabular-nums; }
 .timeline-leg[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-foreground); font-weight: 700; }
 
 /* 地点変更はパネル内の小さなシート。スマホでは地図の上に重ねる。 */
-.route-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; padding: 4px 16px; }
 .route-change-backdrop { position: fixed; inset: 0; z-index: 1200; background: #0003; display: flex; align-items: center; justify-content: flex-end; padding: 24px; }
 .route-change-sheet { width: min(420px, 100%); max-height: 75dvh; overflow: auto; padding: 16px; background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: 12px; }
 .route-change-heading { display: flex; align-items: center; justify-content: space-between; }
@@ -1168,13 +1158,10 @@ body { font-variant-numeric: tabular-nums; }
   .composer-input { padding-right: 18px; padding-bottom: 58px; }
 }
 
-.route-summary > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.route-summary > .route-button { flex-shrink: 0; margin-left: auto; }
-.route-mode-row { display: flex; justify-content: flex-start; padding: 4px 16px; margin-top: 4px; }
 .route-segments { display: inline-flex; flex-shrink: 0; border: 1px solid var(--input-border); border-radius: 9999px; padding: 2px; background: var(--card); }
 .route-segments [role="radio"] { min-height: 44px; min-width: 52px; padding: 0 10px; border-radius: 9999px; font-size: 14px; color: var(--foreground); }
-.route-segments [aria-checked="true"], .route-required { background: var(--primary); color: #fff; }
-.route-segments [role="radio"]:focus-visible, .route-required:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.route-segments [aria-checked="true"] { background: var(--primary); color: #fff; }
+.route-segments [role="radio"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 @media (max-width: 419px) {
   .composer-input { padding-right: 18px; padding-bottom: 66px; }
 }

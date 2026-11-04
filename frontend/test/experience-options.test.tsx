@@ -1,3 +1,4 @@
+import { openConditionRow } from "./helpers/conditions";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ExperienceOptions } from "../src/app/components/ExperienceOptions";
@@ -46,7 +47,7 @@ it("places options after assistant, hides conditions and posts an optimistic ans
   const assistant = screen.getByTestId("chat-message-assistant");
   expect(assistant).toHaveTextContent(question.text);
   expect(assistant.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  for (const id of ["condition-chips", "plan-chips", "chat-plan-notes"]) expect(screen.queryByTestId(id)).toBeNull();
+  for (const id of ["condition-summary", "plan-chips", "chat-plan-notes"]) expect(screen.queryByTestId(id)).toBeNull();
   expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
   fireEvent.click(within(options).getByRole("button", { name: /土田牧場/ }));
   expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("土田牧場");
@@ -79,8 +80,8 @@ it("question answers send labels while condition rebuilds omit answer", async ()
   fireEvent.click(await screen.findByRole("button", { name: "車あり" }));
   await waitFor(() => expect(postPlan).toHaveBeenCalledWith(12, payload.question!.options[0].action, "車あり"));
   expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("車あり");
-  await waitFor(() => expect(screen.getByTestId("condition-chips").querySelector('button[data-kind="car"]')).toBeEnabled());
-  fireEvent.click(screen.getByTestId("condition-chips").querySelector('button[data-kind="car"]')!);
+  await waitFor(() => expect(screen.getByTestId("condition-summary")).toBeEnabled());
+  openConditionRow("car");
   fireEvent.click(screen.getByRole("button", { name: "なし" }));
   fireEvent.click(screen.getByRole("button", { name: "決定" }));
   fireEvent.click(screen.getByTestId("conditions-rebuild"));
@@ -165,9 +166,9 @@ it.each(["need_date", "need_time", "need_experience", "day_over", "ok"] as const
   const payload = { ...plan(), status, question: status === "need_experience" ? question : null };
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(payload)} />);
   await screen.findByTestId("chat-plan-block");
-  if (status === "ok") expect(screen.getByTestId("condition-chips")).toBeInTheDocument();
+  if (status === "ok") expect(screen.getByTestId("condition-summary")).toBeInTheDocument();
   else {
-    expect(screen.queryByTestId("condition-chips")).toBeNull();
+    expect(screen.queryByTestId("condition-summary")).toBeNull();
     expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   }
 });

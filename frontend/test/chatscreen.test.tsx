@@ -1,3 +1,4 @@
+import { openConditionRow } from "./helpers/conditions";
 import { configure } from "@testing-library/react";
 configure({ asyncUtilTimeout: 5000 });
 // ChatScreen の単体テスト（oc2026 test/chatscreen.test.tsx の改修流用）。
@@ -5,7 +6,7 @@ configure({ asyncUtilTimeout: 5000 });
 // 削った describe: 履歴復元・スレッド切替・縮退帯・プランカード・嗜好パネル。
 // 新規: ツールトレース（FR-1.4）・履歴の全量送信・出典リスト。
 import { cloneElement, isValidElement, type ReactElement } from "react";
-import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatScreen } from "../src/app/components/ChatScreen";
@@ -62,10 +63,7 @@ function deferredSend() {
 
 // 条件変更で既存の /plan 操作を起こす。
 function rebuildTomorrow() {
-  const conditions = screen.getByTestId("condition-chips");
-  const expand = conditions.querySelector<HTMLButtonElement>(".condition-summary");
-  if (expand) fireEvent.click(expand);
-  fireEvent.click(conditions.querySelector<HTMLButtonElement>('button[data-kind="date"]')!);
+  openConditionRow("date");
   fireEvent.click(screen.getByRole("button", { name: "明日" }));
   fireEvent.click(screen.getByRole("button", { name: "決定" }));
   fireEvent.click(screen.getByTestId("conditions-rebuild"));
@@ -887,10 +885,7 @@ describe("invisible plan updates", () => {
     expect(screen.queryByTestId("plan-chips")).toBeNull();
     expect(screen.queryByText("次に送る言葉の候補")).toBeNull();
     expect(screen.queryByText("直し方")).toBeNull();
-    const conditions = screen.getByTestId("condition-chips");
-    const expand = conditions.querySelector<HTMLButtonElement>(".condition-summary");
-    if (expand) fireEvent.click(expand);
-    fireEvent.click(conditions.querySelector<HTMLButtonElement>('button[data-kind="date"]')!);
+    openConditionRow("date");
     fireEvent.click(screen.getByRole("button", { name: "明日" }));
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
     fireEvent.click(screen.getByTestId("conditions-rebuild"));
@@ -1379,14 +1374,14 @@ it.each([390, 1280])("%ipx: 思考中は印なしで小さい木を表示する"
   expect(screen.getByTestId("beech-thinking")).toHaveStyle({ width: "40px", height: "32px" });
 });
 
-it.each([true, false, undefined])("保存されたプランも first_ok=%s に従って条件を表示する", async (first_ok) => {
+it.each([true, false, undefined])("保存されたプラン（first_ok=%s）の条件は要約カードの1行だけで、一覧は開くまで出さない", async (first_ok) => {
   const plan = { ...okFixture, first_ok } as PlanPayload;
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail({ plan })} />);
-  const conditions = await screen.findByTestId("condition-chips");
-  expect(Boolean(conditions.querySelector(".conditions-heading"))).toBe(Boolean(first_ok));
-  expect(Boolean(conditions.querySelector(".condition-pills"))).toBe(Boolean(first_ok));
+  const card = await screen.findByTestId("plan-summary");
+  expect(within(card).getByTestId("condition-summary")).toHaveAttribute("aria-haspopup", "dialog");
+  expect(screen.getAllByTestId("condition-summary")).toHaveLength(1);
+  expect(screen.queryByTestId("condition-list")).toBeNull();
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
-  if (!first_ok) expect(conditions.querySelector("button")).toHaveAttribute("aria-expanded", "false");
 });
 
 it("保存された ok プランの直しの案も既存の QuestionCard の経路で表示する", async () => {
@@ -1467,7 +1462,7 @@ it("計画72: /planの返事とプランの札を畳み終わるまで保留す�
     conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, plan: okFixture as PlanPayload, snapshot_id: 1,
     messages: [{ id: 1, role: "assistant", content: "前の返事", created_at: "", meta: { plan: true } }],
   })} />);
-  await screen.findByTestId("condition-chips");
+  await screen.findByTestId("condition-summary");
   vi.useFakeTimers();
   rebuildTomorrow();
   await act(async () => {});

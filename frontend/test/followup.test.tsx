@@ -289,7 +289,7 @@ describe("プランの後の表示", () => {
       }),
       "1月中旬に家族で雪遊び",
     );
-    expect(screen.queryByTestId("condition-chips")).toBeNull();
+    expect(screen.queryByTestId("condition-summary")).toBeNull();
     expect(screen.getByTestId("inline-answer")).toHaveTextContent("1/16（土）");
   });
 });

@@ -1,7 +1,8 @@
-// 設計書 2026-10-20 計画11：シートの編集・確定・取消と API 操作を確認する。
+// 設計書 2026-10-20 計画11／計画89：1 行の要約 → 条件の一覧 → 選び方。編集・確定・取消と API 操作を確認する。
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ConditionChips } from "../src/app/components/ConditionChips";
+import { ConditionSummary } from "../src/app/components/ConditionList";
+import { conditionRow, openConditionList } from "./helpers/conditions";
 import { Calendar } from "../src/app/components/Calendar";
 import { LangProvider } from "../src/app/lib/i18n";
 import { postPlan, type PlanPayload } from "../src/app/lib/plan";
@@ -22,20 +23,21 @@ function setup(lang: "ja" | "en" = "ja") {
   const action = vi.fn();
   render(
     <LangProvider initial={lang}>
-      <ConditionChips plan={plan} disabled={false} onAction={action} />
+      <ConditionSummary plan={plan} disabled={false} onAction={action} />
     </LangProvider>,
   );
   return action;
 }
 function setupWithRerender() {
   const action = vi.fn();
-  const view = (p: PlanPayload) => <LangProvider initial="ja"><ConditionChips plan={p} disabled={false} onAction={action} /></LangProvider>;
+  const view = (p: PlanPayload) => <LangProvider initial="ja"><ConditionSummary plan={p} disabled={false} onAction={action} /></LangProvider>;
   const { rerender } = render(view(plan));
   // 組み直しに成功すると、新しいプランが届く
   return { action, succeed: () => rerender(view({ ...plan })) };
 }
 function chip(kind: string) {
-  return screen.getByTestId("condition-chips").querySelector<HTMLButtonElement>(`button[data-kind="${kind}"]`)!;
+  openConditionList();
+  return conditionRow(kind)!;
 }
 function open(kind: string) {
   fireEvent.click(chip(kind));
@@ -49,23 +51,18 @@ function rebuild() {
 }
 function apply() {
   done();
-  if (!screen.queryByRole("dialog") && screen.queryByTestId("conditions-rebuild")) rebuild();
+  if (screen.queryByTestId("conditions-rebuild")) rebuild();
 }
-it("6つの条件を同じ見た目で表示し、need_time は先頭にする", () => {
+it("一覧は日にち・時間・人数・車・体力・関心の行（出発地があれば出発・到着も）", () => {
   plan.status = "need_time";
   setup();
-  const chips = within(screen.getByRole("group")).getAllByRole("button");
-  expect(chips).toHaveLength(6);
-  expect(chips[0]).toHaveAttribute("data-kind", "time");
-  for (const button of chips) expect(button).not.toHaveAttribute("data-estimated");
-});
-it("need_date は日付を先頭で強調する", () => {
-  plan.status = "need_date";
+  const rows = () => Array.from(openConditionList().querySelectorAll<HTMLButtonElement>("button[data-kind]")).map(b => b.dataset.kind);
+  expect(rows()).toEqual(["date", "time", "party", "car", "effort", "interest"]);
+  cleanup();
+  plan.plan_state.origin = { kind: "station", ref: "ORG-0001", label: "本荘キャンパス", lat: 39.4, lon: 140.0, status: "confirmed", return_trip: true };
   setup();
-  expect(within(screen.getByRole("group")).getAllByRole("button")[0]).toHaveAttribute(
-    "data-kind", "date",
-  );
-  expect(chip("date")).toHaveClass("font-bold");
+  expect(rows()).toEqual(["date", "origin", "time", "party", "car", "effort", "interest"]);
+  expect(conditionRow("origin")).toHaveTextContent("本荘キャンパス発着");
 });
 it("近道とカレンダーから10/25を選び、単一の条件を送る", () => {
   const action = setup();
@@ -171,9 +168,9 @@ it("関心の追加と中立への解除、苦手の無効化", () => {
     ]),
   });
 });
-it("閉じる・背景・Escで取消し、フォーカスを戻す", () => {
+it("閉じる・背景・Esc：選び方の中なら一覧へ戻り、一覧なら閉じて要約へフォーカスを戻す", () => {
   const action = setup();
-  const trigger = chip("date");
+  const trigger = screen.getByTestId("condition-summary");
   trigger.focus();
   let dialog = open("date");
   expect(dialog).toHaveAttribute("aria-modal", "true");
@@ -183,18 +180,36 @@ it("閉じる・背景・Escで取消し、フォーカスを戻す", () => {
   fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
   expect(screen.getByRole("button", { name: "決定" })).toHaveFocus();
   fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.getByTestId("condition-list")).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(trigger).toHaveFocus();
   open("date");
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
   dialog = open("date");
   fireEvent.click(dialog.parentElement!);
+  fireEvent.click(screen.getByRole("dialog").parentElement!);
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(action).not.toHaveBeenCalled();
+});
+it("一覧で変えずに閉じれば何も送らず、変えて閉じれば下書きを捨てる", () => {
+  const action = setup();
+  open("car");
+  fireEvent.click(screen.getByRole("button", { name: "なし" }));
+  done();
+  expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  openConditionList();
+  expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   expect(action).not.toHaveBeenCalled();
 });
 it("英語のシート", () => {
   setup("en");
   open("party");
-  expect(screen.getByRole("dialog", { name: "Who is coming?" })).toBeInTheDocument();
+  expect(screen.getByRole("dialog", { name: "Party" })).toBeInTheDocument();
+  expect(screen.getByRole("group", { name: "Who is coming?" })).toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Done" }),
   ).toBeInTheDocument();
@@ -226,7 +241,7 @@ it("人数の上下限と、無効中のチップ", () => {
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
   expect(action).not.toHaveBeenCalled();
 });
-it("再構成後も条件チップは会話末尾に1つだけ置き、更新の行を隠す", async () => {
+it("再構成後も条件の要約は会話末尾に1つだけ置き、更新の行を隠す", async () => {
   vi.useRealTimers();
   const { ChatScreen } = await import("../src/app/components/ChatScreen");
   const action = vi.fn().mockResolvedValue({ ...plan, change_note: "車なしにしました" });
@@ -264,8 +279,8 @@ it("再構成後も条件チップは会話末尾に1つだけ置き、更新の
       />
     </LangProvider>,
   );
-  await screen.findByTestId("condition-chips");
-  expect(screen.getAllByTestId("condition-chips")).toHaveLength(1);
+  await screen.findByTestId("condition-summary");
+  expect(screen.getAllByTestId("condition-summary")).toHaveLength(1);
   const block = screen.getByTestId("chat-plan-block");
   expect(screen.getByText("新しいプラン").compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   open("car");
@@ -276,20 +291,19 @@ it("再構成後も条件チップは会話末尾に1つだけ置き、更新の
   rebuild();
   expect(await screen.findByTestId("chat-plan-anchor")).toBeEmptyDOMElement();
     expect(screen.queryByText(/プランを更新しました/)).not.toBeInTheDocument();
-  expect(screen.getAllByTestId("condition-chips")).toHaveLength(1);
+  expect(screen.getAllByTestId("condition-summary")).toHaveLength(1);
   const moved = screen.getByTestId("chat-plan-block");
   expect(screen.getByTestId("chat-plan-anchor").compareDocumentPosition(moved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getAllByTestId("chat-plan-block")).toHaveLength(1);
   expect(action).toHaveBeenCalledTimes(1);
 });
-it("処理中は全ての条件チップを無効にする", () => {
+it("処理中は条件の要約を押せない", () => {
   render(
     <LangProvider initial="ja">
-      <ConditionChips plan={plan} disabled onAction={vi.fn()} />
+      <ConditionSummary plan={plan} disabled onAction={vi.fn()} />
     </LangProvider>,
   );
-  for (const chip of within(screen.getByRole("group")).getAllByRole("button"))
-    expect(chip).toBeDisabled();
+  expect(screen.getByTestId("condition-summary")).toBeDisabled();
 });
 it("手入力の時刻と日の入りを送れる", () => {
   const action = setup();
@@ -319,7 +333,7 @@ it("今日の今からは、確定時の時刻の分に変換する", () => {
     ],
   });
 });
-it("英語のチップは人数に people、時間は – でつなぐ", () => {
+it("英語の行は人数に people、時間は – でつなぐ", () => {
   plan.assumptions = [
     ...plan.assumptions.filter((a) => a.key !== "party_size"),
     { key: "party_size", label: "Party", value_label: "2", inferred: false, options: [] },
@@ -334,7 +348,7 @@ it("英語のチップは人数に people、時間は – でつなぐ", () => {
   ];
   setup("en");
   expect(chip("party")).toHaveTextContent("2 people");
-  expect(chip("time")).toHaveTextContent(/^Time10:00 – 16:54$/);
+  expect(chip("time")).toHaveTextContent(/^Time10:00–16:54$/);
 });
 it.each(["ja", "en"] as const)("%s: 推定のままの関心も確定すれば送る", (lang) => {
   plan.plan_state.interests = {
@@ -375,7 +389,7 @@ it("組み直しのあいだは「組み直しています」を出し、終わ�
       />
     </LangProvider>,
   );
-  await screen.findByTestId("condition-chips");
+  await screen.findByTestId("condition-summary");
   expect(screen.queryByTestId("chat-plan-busy")).toBeNull();
   open("car");
   fireEvent.click(screen.getByRole("button", { name: "なし" }));
@@ -423,14 +437,14 @@ it("en: 組み直し中の文", async () => {
       />
     </LangProvider>,
   );
-  await screen.findByTestId("condition-chips");
+  await screen.findByTestId("condition-summary");
   open("car");
   fireEvent.click(screen.getByRole("button", { name: "No car" }));
   fireEvent.click(screen.getByRole("button", { name: "Done" }));
   rebuild();
   expect(await screen.findByTestId("chat-plan-busy")).toHaveTextContent("Rebuilding the plan…");
 });
-it("チップの値は短く（日の入りの但し書きと体力の説明を外す）、直し方は条件と重ならないものだけ", async () => {
+it("行の値は短く（日の入りの但し書きと体力の説明を外す）、直し方は条件と重ならないものだけ", async () => {
   setup();
   expect(chip("effort")).toHaveTextContent(/^体力ふつう$/);
   cleanup();
@@ -467,7 +481,7 @@ it.each(["sheet", "inline"])("%s: unset date has no selection and cannot be appl
   plan.plan_state.conditions.visit_date.value = null;
   const action = vi.fn();
   if (mode === "sheet") {
-    render(<LangProvider initial="ja"><ConditionChips plan={plan} disabled={false} onAction={action} /></LangProvider>);
+    render(<LangProvider initial="ja"><ConditionSummary plan={plan} disabled={false} onAction={action} /></LangProvider>);
     open("date");
   } else {
     const { InlineAnswer } = await import("../src/app/components/InlineAnswer");
@@ -496,7 +510,7 @@ it.each(["sheet", "inline"])("%s: now is offered only for today's plan date", as
     plan.date = planDate;
     plan.plan_state.conditions.visit_date.value = visitDate;
     render(<LangProvider initial="ja">{mode === "sheet"
-      ? <ConditionChips plan={plan} disabled={false} onAction={vi.fn()} />
+      ? <ConditionSummary plan={plan} disabled={false} onAction={vi.fn()} />
       : <InlineAnswer plan={plan} disabled={false} onAction={vi.fn()} />}</LangProvider>);
     if (mode === "sheet") open("time");
     expect(Boolean(screen.queryByRole("button", { name: "今から" }))).toBe(visible);
@@ -504,43 +518,39 @@ it.each(["sheet", "inline"])("%s: now is offered only for today's plan date", as
   }
 });
 
-it.each(["ja", "en"] as const)("条件チップの本文とラベルに絵文字を出さない (%s)", (lang) => {
+it.each(["ja", "en"] as const)("条件の要約と一覧の行に絵文字を出さない (%s)", (lang) => {
   setup(lang);
-  for (const button of within(screen.getByTestId("condition-chips")).getAllByRole("button")) {
+  expect(screen.getByTestId("condition-summary").textContent).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
+  for (const button of within(openConditionList()).getAllByRole("button")) {
     expect(button.textContent).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
     expect((button.getAttribute("aria-label") ?? button.textContent)).not.toMatch(/[\u2600-\u27bf\u{1f300}-\u{1faff}]/u);
   }
 });
 
-it.each(["ja", "en"] as const)("%s: 条件は見出しと6つの項目名・値のチップ", (lang) => {
+it.each(["ja", "en"] as const)("%s: 一覧は見出しと項目名・値の行", (lang) => {
   plan.assumptions.push({ key: "start_time", label: "開始", value_label: "10:00", inferred: true, options: [] });
   setup(lang);
-  const group = screen.getByRole("group");
-  expect(group.tagName).toBe("DIV");
-  expect(group).toHaveClass("condition-pills");
-  const buttons = within(group).getAllByRole("button");
+  const list = openConditionList();
+  expect(list.tagName).toBe("UL");
+  expect(screen.getByRole("dialog", { name: lang === "ja" ? "このプランの条件" : "Conditions for this plan" })).toBeInTheDocument();
+  const buttons = within(list).getAllByRole("button");
   expect(buttons.map(b => b.dataset.kind)).toEqual(["date", "time", "party", "car", "effort", "interest"]);
-  expect(buttons).toHaveLength(6);
   for (const button of buttons) {
-    expect(button).toHaveClass("condition-pill");
-    expect(button.querySelector(".condition-pill-label")?.textContent).toBeTruthy();
-    const value = button.querySelector(".condition-pill-value")?.textContent;
-    expect(value).toBeTruthy();
+    expect(button).toHaveClass("condition-row");
+    expect(button.querySelector(".condition-row-label")?.textContent).toBeTruthy();
+    expect(button.querySelector(".condition-row-value")?.textContent).toBeTruthy();
     expect(button.getAttribute("aria-label")).toBeTruthy();
-    expect(button).not.toHaveAttribute("data-estimated");
   }
-  expect(group.querySelector(".condition-separator")).toBeNull();
-  expect(group.querySelector(".condition-estimated")).toBeNull();
-  expect(screen.getByText(lang === "ja" ? "このプランの条件" : "Conditions for this plan")).toHaveClass("conditions-heading");
-  const labels = ["いつ行きますか？", "時間を選ぶ", "だれと行きますか？", "車", "体力", "関心"];
-  if (lang === "ja") buttons.forEach((button, i) => expect(button).toHaveAttribute("aria-label", `${labels[i]}：${i === 3 ? plan.assumptions.find(a => a.key === "has_car")!.value_label : button.querySelector(".condition-pill-value")!.textContent}`));
+  const labels = ["日にち", "時間", "人数", "車", "体力", "関心"];
+  if (lang === "ja") buttons.forEach((button, i) => expect(button).toHaveAttribute("aria-label", `${labels[i]}：${i === 3 ? plan.assumptions.find(a => a.key === "has_car")!.value_label : button.querySelector(".condition-row-value")!.textContent}`));
+  // 移動手段の行はプラン画面（経路あり）だけ
+  expect(screen.queryByRole("radiogroup")).toBeNull();
 });
-it("空の値は項目名だけを表示する", () => {
+it("空の値は —", () => {
   plan.assumptions = [];
   setup();
-  expect(chip("date")).toHaveTextContent(/^日にち$/);
-  expect(chip("date").querySelector(".condition-pill-value")).toBeNull();
-  expect(chip("date")).toHaveAttribute("aria-label", "いつ行きますか？");
+  expect(chip("date").querySelector(".condition-row-value")).toHaveTextContent(/^—$/);
+  expect(chip("date")).toHaveAttribute("aria-label", "日にち：—");
 });
 
 it.each([
@@ -549,10 +559,10 @@ it.each([
   ["ja", "車", "車"], ["en", "Car", "Car"],
   ["ja", "あり（車）", "あり（車）"], ["en", "No car", "No car"],
   ["ja", "車   ", "車   "],
-] as const)("%s: チップの先頭の項目名だけ省き、読み上げは元の値を保つ (%s)", (lang, original, visible) => {
+] as const)("%s: 行の値の先頭の項目名だけ省き、読み上げは元の値を保つ (%s)", (lang, original, visible) => {
   plan.assumptions = [{ key: "has_car", label: "車", value_label: original, inferred: false, options: [] }];
   setup(lang);
-  expect(chip("car").querySelector(".condition-pill-value")?.textContent).toBe(visible);
+  expect(chip("car").querySelector(".condition-row-value")?.textContent).toBe(visible);
   expect(chip("car")).toHaveAttribute("aria-label", `${lang === "ja" ? "車" : "Car"}：${original}`);
 });
 
@@ -565,7 +575,7 @@ it("drafts date and time, reopens with draft, and rebuilds once in order", () =>
   expect(action).not.toHaveBeenCalled();
   expect(chip("date")).toHaveTextContent("10月25日（日）");
   expect(chip("date")).toHaveAttribute("aria-label", expect.stringContaining("（未反映）"));
-  expect(chip("date")).toHaveClass("condition-pill-pending");
+  expect(chip("date").querySelector(".condition-row-pending")).not.toBeNull();
   expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
   open("date");
   expect(screen.getByRole("button", { name: "2026-10-25" })).toHaveAttribute("aria-pressed", "true");
@@ -584,10 +594,13 @@ it("drafts date and time, reopens with draft, and rebuilds once in order", () =>
     { key: "visit_date", value: "2026-10-26" },
     { key: "start_time", value: 780 }, { key: "end_time", value: 960 },
   ] });
+  // 組み直すとシートは閉じる。開き直すと、結果が届くまで下書きが残っている
+  expect(screen.queryByRole("dialog")).toBeNull();
+  openConditionList();
   expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
   succeed();
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
-  expect(chip("date")).not.toHaveClass("condition-pill-pending");
+  expect(chip("date").querySelector(".condition-row-pending")).toBeNull();
 });
 it("組み直しに失敗しても下書きと「この条件で組み直す」を残す", () => {
   const { action, succeed } = setupWithRerender();
@@ -596,8 +609,8 @@ it("組み直しに失敗しても下書きと「この条件で組み直す」�
   done();
   rebuild();
   expect(action).toHaveBeenCalledTimes(1);
-  // 新しいプランが届かない（失敗）あいだは残り、押し直せる
-  expect(chip("car")).toHaveClass("condition-pill-pending");
+  // 新しいプランが届かない（失敗）あいだは残り、開き直して押し直せる
+  expect(chip("car").querySelector(".condition-row-pending")).not.toBeNull();
   expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
   rebuild();
   expect(action).toHaveBeenCalledTimes(2);
@@ -605,18 +618,18 @@ it("組み直しに失敗しても下書きと「この条件で組み直す」�
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
 });
 
-it("clears pending edits for a new payload, conversation, or undo reset", () => {
+it("新しいプランが届くと下書きを消す", () => {
   const action = vi.fn();
-  const view = (payload: PlanPayload, resetKey: string) => <LangProvider initial="ja"><ConditionChips plan={payload} resetKey={resetKey} disabled={false} onAction={action} /></LangProvider>;
-  const { rerender } = render(view(plan, "12:0"));
-  for (const [payload, resetKey] of [[{ ...plan }, "12:0"], [plan, "13:0"], [plan, "13:1"]] as const) {
+  const view = (payload: PlanPayload) => <LangProvider initial="ja"><ConditionSummary plan={payload} disabled={false} onAction={action} /></LangProvider>;
+  const { rerender } = render(view(plan));
+  for (const payload of [{ ...plan }, { ...plan }]) {
     open("car");
     fireEvent.click(screen.getByRole("button", { name: "なし" }));
     done();
     expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
-    rerender(view(payload, resetKey));
+    rerender(view(payload));
     expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
-    expect(chip("car")).not.toHaveClass("condition-pill-pending");
+    expect(chip("car").querySelector(".condition-row-pending")).toBeNull();
   }
   expect(action).not.toHaveBeenCalled();
 });
@@ -648,55 +661,34 @@ it("interest drafts preserve multiple item semantics and can be reverted", () =>
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
 });
 
-it.each(["ja", "en"] as const)("%s: 畳んだ条件は要約から開き、見出しで畳む。組み直すボタンは変えたときだけ", (lang) => {
+it.each(["ja", "en"] as const)("%s: 1 行の要約は出発地・時間・人数・車・体力（日付は見出しにあるので省く）", (lang) => {
   plan.assumptions = [
     { key: "visit_date", label: "", value_label: lang === "ja" ? "10月29日（木）" : "Thu, Oct 29", inferred: false, options: [] },
-    { key: "start_time", label: "", value_label: "13:00", inferred: false, options: [] },
-    { key: "end_time", label: "", value_label: lang === "ja" ? "16:44（日の入り）まで" : "until 16:44 (sunset)", inferred: false, options: [] },
-    { key: "party_size", label: "", value_label: lang === "ja" ? "3人" : "3", inferred: false, options: [] },
+    { key: "start_time", label: "", value_label: "9:00", inferred: false, options: [] },
+    { key: "end_time", label: "", value_label: lang === "ja" ? "16:34（日の入り）まで" : "until 16:34 (sunset)", inferred: false, options: [] },
+    { key: "party_size", label: "", value_label: lang === "ja" ? "1人" : "1", inferred: false, options: [] },
+    { key: "youngest", label: "", value_label: lang === "ja" ? "大人だけ" : "Adults only", inferred: false, options: [] },
+    { key: "effort", label: "", value_label: lang === "ja" ? "ふつう（山道を3〜5時間）" : "Normal (3–5 h on trails)", inferred: false, options: [] },
   ];
+  plan.plan_state.origin = { kind: "station", ref: "ORG-0001", label: "本荘キャンパス", lat: 39.4, lon: 140.0, status: "confirmed", return_trip: true };
   plan.plan_state.conditions.has_car.value = true;
-  render(<LangProvider initial={lang}><ConditionChips collapsed plan={plan} disabled={false} onAction={vi.fn()} /></LangProvider>);
-  const summaryName = lang === "ja"
-    ? "条件：10月29日（木）・13:00〜16:44・3人・車"
-    : "Conditions: Thu, Oct 29 · 13:00–16:44 · 3 people · car";
-  const headingName = lang === "ja" ? "このプランの条件" : "Conditions for this plan";
-  const summary = screen.getByRole("button", { name: summaryName });
-  expect(summary).toHaveAttribute("aria-expanded", "false");
-  expect(screen.queryByRole("group")).toBeNull();
-  expect(screen.queryByRole("button", { name: headingName })).toBeNull();
+  setup(lang);
+  const summary = screen.getByTestId("condition-summary");
+  expect(summary).toHaveTextContent(lang === "ja"
+    ? /^本荘キャンパス発・9:00〜16:34・1人・車あり・体力ふつう$/
+    : /^From 本荘キャンパス · 9:00–16:34 · 1 person · car · effort: Normal$/);
+  expect(summary).toHaveClass("condition-line");
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   fireEvent.click(summary);
-  // 開いたら要約は消え、見出しの1行だけ（2つ同時には出さない）
-  expect(screen.queryByRole("button", { name: summaryName })).toBeNull();
-  const heading = screen.getByRole("button", { name: headingName });
-  expect(heading).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("group")).toBeVisible();
+  expect(screen.getByTestId("condition-list")).toBeVisible();
+  // 変えるまで組み直すボタンは出さない
   expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
-  open("car");
-  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "閉じる" : "Close" }));
-  fireEvent.click(heading);
-  expect(screen.getByRole("button", { name: summaryName })).toHaveAttribute("aria-expanded", "false");
-  expect(screen.queryByRole("group")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: summaryName }));
-  open("car");
-  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "なし" : "No car" }));
-  done();
-  // 変えたら組み直すボタンが出て、反映するまで畳めない
-  expect(screen.getByTestId("conditions-rebuild")).toBeEnabled();
-  expect(screen.getByRole("button", { name: headingName })).toBeDisabled();
-  expect(chip("car")).toHaveClass("condition-pill-pending");
 });
 
-it("このプランの条件：最初のプランで見出しを押すと畳まれ、要約の1行から開き直せる（研究者 2026-11-01）", () => {
-    setup();
-    const heading = screen.getByRole("button", { name: /このプランの条件/ });
-    expect(heading).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(heading);
-    expect(screen.queryByRole("button", { name: /このプランの条件/ })).toBeNull();
-    const summary = screen.getByRole("button", { expanded: false });
-    fireEvent.click(summary);
-    expect(screen.getByRole("button", { name: /このプランの条件/ })).toBeInTheDocument();
+it("onAction が無ければ（過去の案）要約は文だけで押せない", () => {
+  render(<LangProvider initial="ja"><ConditionSummary plan={plan} disabled={false} /></LangProvider>);
+  expect(screen.getByTestId("condition-summary").tagName).toBe("P");
 });
 
 it("出発地の候補は 登山口 → 道の駅 → その他 の順（中島台は登山口に入れない）（研究者 2026-11-01）", async () => {

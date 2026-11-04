@@ -1,6 +1,7 @@
 // 1日プランの画面（docs/21 §8・D4）のテスト。
 // 器: backend の計画エンジンで作った本物の応答（test/fixtures/plan_*.json）。
 // Leaflet は jsdom で動かないので、地図は呼び出しを記録するだけの偽物に差し替える。
+import { openConditionRow } from "./helpers/conditions";
 import { cloneElement, isValidElement, type ReactElement } from "react";
 import { act, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -114,10 +115,7 @@ vi.mock("leaflet", () => ({ ...leaflet.api, default: leaflet.api }));
 vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 function rebuildTomorrow() {
-  const conditions = screen.getByTestId("condition-chips");
-  const expand = conditions.querySelector<HTMLButtonElement>(".condition-summary");
-  if (expand) fireEvent.click(expand);
-  fireEvent.click(conditions.querySelector<HTMLButtonElement>('button[data-kind="date"]')!);
+  openConditionRow("date");
   fireEvent.click(screen.getByRole("button", { name: "明日" }));
   fireEvent.click(screen.getByRole("button", { name: "決定" }));
   fireEvent.click(screen.getByTestId("conditions-rebuild"));
@@ -521,7 +519,7 @@ describe("会話の画面とプラン", () => {
     const postPlanMock = vi.fn().mockResolvedValue({ ...initial, snapshot_id: 42, reply_message: "帰りの地点を変えました", change_note: "帰りの地点を変えました", plan_state: { ...initial.plan_state, destination: { ...candidate, kind: "place", ref: "trail", status: "confirmed", return_trip: true } }, return_leg: { time: "16:00", travel_minutes: 20, label: "祓川登山口" } });
     await startPlan({ ...initial, snapshot_id: 41 }, postPlanMock);
     const before = screen.getAllByTestId("chat-message-assistant").length;
-    fireEvent.click(screen.getByRole("button", { name: "ルートを変更" }));
+    openConditionRow("origin", screen.getByTestId("plan-panel"));
     fireEvent.click(screen.getByRole("switch", { name: "出発地と同じ" }));
     fireEvent.click(await screen.findByRole("button", { name: /祓川登山口/ }));
     await waitFor(() => expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, { kind: "set_condition", key: "destination", value: "trail" }));
@@ -607,7 +605,7 @@ describe("会話の画面とプラン", () => {
     await startPlan(NEED_TIME, postPlanMock);
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent("何時ごろ出発しますか？");
-    expect(screen.queryByTestId("condition-chips")).toBeNull();
+    expect(screen.queryByTestId("condition-summary")).toBeNull();
     expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
     fireEvent.click(within(screen.getByTestId("inline-answer")).getByRole("button", { name: "14:00" }));
     fireEvent.click(screen.getByRole("button", { name: "決定" }));
@@ -693,7 +691,7 @@ describe("会話の画面とプラン", () => {
     expect(DAY_OVER.status).toBe("day_over");
     expect(screen.queryByTestId("plan-panel")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(DAY_OVER.notes[0]);
-    expect(screen.queryByTestId("condition-chips")).toBeNull();
+    expect(screen.queryByTestId("condition-summary")).toBeNull();
     expect(screen.queryByTestId("conditions-rebuild")).toBeNull();
   });
 

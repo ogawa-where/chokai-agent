@@ -74,7 +74,7 @@ it("restores a condition question once, immediately, without plan controls or un
   })} />);
   expect(await screen.findByRole("button", { name: "大人2人" })).toBeEnabled();
   expect(screen.getAllByText(text)).toHaveLength(1);
-  for (const id of ["condition-chips", "plan-chips", "chat-plan-notes", "chat-thinking"]) expect(screen.queryByTestId(id)).toBeNull();
+  for (const id of ["condition-summary", "plan-chips", "chat-plan-notes", "chat-thinking"]) expect(screen.queryByTestId(id)).toBeNull();
   expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
 });
 it("keeps live questions, answers and the first plan reply in chronological order", async () => {
@@ -109,7 +109,7 @@ it("keeps live questions, answers and the first plan reply in chronological orde
   expect(screen.getAllByText(second.question!.text)).toHaveLength(1);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "決めずに進める" })); });
   expect(screen.queryByText(final.reply_message!)).toBeNull();
-  expect(screen.queryByTestId("condition-chips")).toBeNull();
+  expect(screen.queryByTestId("condition-summary")).toBeNull();
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent("ご要望を読んでいます…");
   // 2026-11-05：段は 0.8 秒ずつ。段が多いときは最後の 3 段だけを 1 行から積み上げる
@@ -176,7 +176,7 @@ it("restores the complete question and answer transcript before the plan immedia
       meta: i % 2 ? { kind: "plan_note", answer: content } : { kind: i === 4 ? "plan_reply" : "plan_question" }, created_at: "",
     })),
   })} />);
-  await screen.findByTestId("condition-chips");
+  await screen.findByTestId("condition-summary");
   const bubbles = screen.getAllByTestId(/chat-message-(user|assistant)/);
   expect(bubbles.map(b => b.textContent)).toEqual(texts);
   expect(bubbles.at(-1)!.compareDocumentPosition(screen.getByTestId("chat-plan-block")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
