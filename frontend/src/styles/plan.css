@@ -55,7 +55,6 @@
   .plan-map .leaflet-top.leaflet-left { top: auto; bottom: 0; }
   .plan-map .leaflet-top.leaflet-left .leaflet-control-zoom.leaflet-bar { margin: 0 0 10px 10px; }
 }
-}
 
 @layer components {
   .plan-panel {
