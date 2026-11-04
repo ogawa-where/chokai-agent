@@ -117,3 +117,8 @@ it("現在の相談行は選択面、登録プランはカードにする", () =
   expect(current).not.toMatch(/border-left|padding-left/);
   expect(rule(plan, '[data-testid="sidebar"] .sidebar-current .text-muted-foreground')).toContain("color: var(--accent-soft-foreground)");
 });
+
+it("指の端末でもズームのボタンを隠さず、出典の ⓘ と重ならない左下に置く", () => {
+  expect(plan).not.toMatch(/leaflet-control-zoom\.leaflet-bar\s*\{\s*display:\s*none/);
+  expect(plan).toContain(".plan-map .leaflet-top.leaflet-left { top: auto; bottom: 0; }");
+});

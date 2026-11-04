@@ -41,6 +41,19 @@ it("debounces search and selects a result by keyboard without submitting typed t
   fireEvent.keyDown(input, { key: "Enter" });
   expect(select).toHaveBeenCalledWith(place);
 });
+it.each([{ isComposing: true }, { keyCode: 229 }])("ignores composing Enter %j", async (composition) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify([place]))));
+  const select = vi.fn();
+  render(<LangProvider initial="ja"><PlaceSearch onSelect={select} /></LangProvider>);
+  const input = screen.getByRole("combobox");
+  fireEvent.change(input, { target: { value: "本荘" } });
+  await screen.findByRole("option");
+  fireEvent.keyDown(input, { key: "ArrowDown" });
+  fireEvent.keyDown(input, { key: "Enter", ...composition });
+  expect(select).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(select).toHaveBeenCalledWith(place);
+});
 it("origin question replaces free answer with search and sends selected id", async () => {
   vi.stubGlobal(
     "fetch",

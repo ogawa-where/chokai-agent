@@ -1072,7 +1072,8 @@ export function ChatScreen({
             if (e.key !== "Enter" || e.shiftKey) return;
             // 日本語 IME の変換確定も Enter を投げる。ここで送信すると未変換の
             // かな（「まるいけ」等）がそのまま飛ぶ。
-            if (e.nativeEvent.isComposing) return;
+            // Safari は確定の Enter を isComposing=false・keyCode 229 で送る。
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
             e.preventDefault();
             void submit(input);
           }}
@@ -1084,7 +1085,8 @@ export function ChatScreen({
           style={{ fontSize: "16px", lineHeight: 1.6 }}
         />
         <div className="composer-actions">
-          <ModelBadge isAdmin={user?.is_admin} refreshKey={modelRefresh} />
+          {/* 実験では参加者のモデルを固定するので、選択肢は管理者にだけ見せる */}
+          {user?.is_admin && <ModelBadge isAdmin refreshKey={modelRefresh} />}
           <VoiceInputButton disabled={inputLocked || pending} inputRef={inputRef} setInput={setInput} />
           <button
             onClick={() => (pending || planner.busy) ? stop() : void submit(input)}
