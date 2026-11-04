@@ -424,6 +424,8 @@ vi.mock("../src/app/lib/api", async (importOriginal) => ({
 
 it("チップ回答の最新の利用者要素を一度アンカーする", async () => {
   setCurrentLang("ja");
+  // 滑らかな動きは rAF で自前に行うため、回数の確認は「視差を減らす」設定（scrollIntoView の即時）で行う。
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)", media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) as unknown as MediaQueryList);
   const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
   const initial = { ...OK, status: "need_question", question } as PlanPayload;
   const next = { ...initial, question: { ...question, text: "次の質問", options: [] },
@@ -440,6 +442,6 @@ it("チップ回答の最新の利用者要素を一度アンカーする", asyn
   await waitFor(() => expect(screen.getByTestId("chat-question")).toHaveTextContent("次の質問"));
   expect(scroll).toHaveBeenCalledTimes(1);
   expect(scroll.mock.instances[0]).toBe(screen.getByTestId("chat-message-user"));
-  expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+  expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "auto" });
   scroll.mockRestore();
 });
