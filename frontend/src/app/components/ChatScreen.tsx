@@ -156,6 +156,7 @@ const STARTERS: TKey[] = ["chat.starter1", "chat.starter2", "chat.starter3", "ch
 
 /** 固定ヘッダー（56px）の下へ発話をアンカーするための上端余白。 */
 const TOP_OFFSET = CHAT_ANCHOR_TOP_OFFSET;
+const ANCHOR_DURATION_MS = 380;
 
 const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
 
@@ -259,6 +260,7 @@ export function ChatScreen({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const latestUserRef = useRef<HTMLDivElement>(null);
   const freeAnswerAnchorRef = useRef(false);
+  useEffect(() => () => anchorCancelRef.current?.(), []);
   const preservedScrollTopRef = useRef<number | null>(null);
   const anchorLatestUser = () => {
     hasSubmittedRef.current = true;
@@ -272,6 +274,7 @@ export function ChatScreen({
   const composerBarRef = useRef<HTMLDivElement>(null);
   const shouldAnchorUserRef = useRef(false);
   const anchorAnimatingUntilRef = useRef(0);
+  const anchorCancelRef = useRef<(() => void) | null>(null);
   const hasSubmittedRef = useRef(false);
   const turnRef = useRef<{ text: string; clientTurnId: string; user: ChatMessage; conversationId: number | null; messageId: number | null; serverDone: boolean } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -394,6 +397,8 @@ export function ChatScreen({
     ), shouldAnchorUserRef.current || container.scrollHeight === 0 ? 0 : tailSpacerHeight + container.scrollTop + container.clientHeight - container.scrollHeight);
     if (
       Math.abs(nextSpacerHeight - tailSpacerHeight) > 1 &&
+      // 動かしている最中はスペーサーを縮めない（終点が手前に引き戻される）。
+      !(nextSpacerHeight < tailSpacerHeight && Date.now() < anchorAnimatingUntilRef.current) &&
       spacerAdjustRunsRef.current < 3
     ) {
       // スペーサーを先に DOM へ反映させ、再実行された回でアンカーする
@@ -411,11 +416,16 @@ export function ChatScreen({
     // 潜り込まない。ブラウザ任せにすることで、スクロール可能な祖先の取り違えや
     // 端数の計算ずれを持ち込まない。
     latestUser.style.scrollMarginTop = `${TOP_OFFSET}px`;
-    anchorAnimatingUntilRef.current = prefersReducedMotion() ? 0 : Date.now() + 800;
-    latestUser.scrollIntoView({
-      behavior: resolveScrollBehavior(prefersReducedMotion()),
-      block: "start",
-    });
+    if (prefersReducedMotion()) {
+      anchorAnimatingUntilRef.current = 0;
+      latestUser.scrollIntoView({ behavior: resolveScrollBehavior(true), block: "start" });
+      return;
+    }
+    // ブラウザ任せの smooth はストリーミング中のレイアウト変化で途中で止まる
+    // ことがあるため、rAF で自前に動かす（約 380ms・ease-out）。利用者が
+    // 触れたら止める。
+    anchorAnimatingUntilRef.current = Date.now() + ANCHOR_DURATION_MS + 120;
+    animateAnchor(container, latestUser);
   }, [
     composerInset,
     freeAnswer,
@@ -426,6 +436,39 @@ export function ChatScreen({
     toolTrace,
     viewportEpoch,
   ]);
+
+  const animateAnchor = (container: HTMLElement, target: HTMLElement) => {
+    anchorCancelRef.current?.();
+    const start = container.scrollTop;
+    const startedAt = performance.now();
+    let frame = 0;
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      anchorAnimatingUntilRef.current = 0;
+      container.removeEventListener("wheel", cancel);
+      container.removeEventListener("touchstart", cancel);
+      anchorCancelRef.current = null;
+    };
+    anchorCancelRef.current = cancel;
+    container.addEventListener("wheel", cancel, { passive: true });
+    container.addEventListener("touchstart", cancel, { passive: true });
+    const step = (now: number) => {
+      if (cancelled) return;
+      // 終点は毎フレーム測り直す（スペーサーや応答の伸びに追随）。
+      const dest = Math.max(0, Math.min(
+        container.scrollHeight - container.clientHeight,
+        container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - TOP_OFFSET,
+      ));
+      const t = Math.min(1, (now - startedAt) / ANCHOR_DURATION_MS);
+      const eased = 1 - Math.pow(1 - t, 3);
+      container.scrollTop = start + (dest - start) * eased;
+      if (t < 1) frame = requestAnimationFrame(step);
+      else cancel();
+    };
+    frame = requestAnimationFrame(step);
+  };
 
   const submit = async (raw: string) => {
     const text = raw.trim();
