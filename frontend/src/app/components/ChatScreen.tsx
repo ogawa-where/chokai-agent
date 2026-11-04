@@ -999,13 +999,14 @@ export function ChatScreen({
     if (!overlayOpen) openOverlay();
   };
   const proposalIndex = proposals.findIndex(p => p.proposal_no === displayedPlan?.proposal_no);
+  // 計画89：見出しの右に小さく「案2 ‹ › 比べる」。過去の案を見ているときだけ「最新へ」
   const proposalNavigation = displayedPlan?.proposal_no ? (
-    <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" data-testid="proposal-navigation">
-      <button type="button" className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full disabled:opacity-30" aria-label={lang === "ja" ? "前の案" : "Previous proposal"} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1].payload)}><ChevronLeft size={20} /></button>
-      <span>{lang === "ja" ? "案" : "Proposal "}{displayedPlan.proposal_no}</span>
-      <button type="button" className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full disabled:opacity-30" aria-label={lang === "ja" ? "次の案" : "Next proposal"} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1].payload)}><ChevronRight size={20} /></button>
-      {proposals.length >= 2 && <button type="button" className="plan-chip ml-2" onClick={() => setComparing(true)}>{t("compare.title")}</button>}
-      {historical && <button type="button" className="plan-chip ml-2" onClick={() => setSelectedProposal(null)}>{lang === "ja" ? "最新の案に戻る" : "Back to latest"}</button>}
+    <div className="proposal-nav" data-testid="proposal-navigation">
+      <span>{t("proposal.label", { n: displayedPlan.proposal_no })}</span>
+      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.previous")} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1].payload)}><ChevronLeft size={20} aria-hidden /></button>
+      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.next")} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1].payload)}><ChevronRight size={20} aria-hidden /></button>
+      {proposals.length >= 2 && <button type="button" className="plan-text-button" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>{t("compare.title")}</button>}
+      {historical && <button type="button" className="plan-text-button" onClick={() => setSelectedProposal(null)}>{t("proposal.latest")}</button>}
     </div>
   ) : null;
 
