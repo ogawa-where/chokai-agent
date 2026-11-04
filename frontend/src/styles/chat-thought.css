@@ -1,8 +1,9 @@
 /* 計画40 会話：一行の進行表示と、開いて読める短い思考。 */
 .chat-thinking { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 14px; }
 .chat-thinking-status { min-width: 0; flex: 1; }
-.chat-thinking-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: chat-thought-fade 160ms ease-out; }
-@keyframes chat-thought-fade { from { opacity: 0; } to { opacity: 1; } }
+.chat-thinking-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: chat-thought-fade 420ms cubic-bezier(0.16, 1, 0.3, 1); }
+/* 段はふわっと下から現れる（2026-11-05：160ms の点滅では急かされて見えた） */
+@keyframes chat-thought-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .chat-thought { color: var(--muted-foreground); font-size: 14px; line-height: 1.6; }
 .chat-thought summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 12px; width: fit-content; }
 .chat-thought summary::-webkit-details-marker { display: none; }

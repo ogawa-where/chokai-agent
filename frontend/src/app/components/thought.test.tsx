@@ -23,19 +23,21 @@ it("実際の行を1200msずつ保ち、最大3行残す", () => {
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(3);
   expect(screen.getAllByTestId("chat-thinking-line")[0]).toHaveTextContent("天気と季節");
 });
-it("完了しても本文を待たせず残りと要約を400msずつ流し、1500ms保つ", () => {
+it("完了しても本文を待たせず、残りの段を800ms・要約を900msずつゆっくり流す（2026-11-05）", () => {
   vi.useFakeTimers();
   const entries = planTraceEntries([{ key: "read" }, { key: "travel" }]);
   const { rerender } = render(<ToolTrace entries={entries} />);
   rerender(<ToolTrace entries={entries} collapsed thought="移動を確かめました。昼食を選びました。" elapsed_ms={100} />);
-  act(() => vi.advanceTimersByTime(400));
+  act(() => vi.advanceTimersByTime(799));
+  expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
+  act(() => vi.advanceTimersByTime(1));
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
-  act(() => vi.advanceTimersByTime(400));
+  act(() => vi.advanceTimersByTime(900));
   expect(screen.getByRole("status")).toHaveTextContent("移動を確かめました。");
   expect(screen.getByRole("status")).not.toHaveTextContent("昼食を選びました。");
-  act(() => vi.advanceTimersByTime(400));
+  act(() => vi.advanceTimersByTime(900));
   expect(screen.getByRole("status")).toHaveTextContent("昼食を選びました。");
-  act(() => vi.advanceTimersByTime(399));
+  act(() => vi.advanceTimersByTime(899));
   expect(screen.queryByTestId("chat-thought")).toBeNull();
   act(() => vi.advanceTimersByTime(1));
   expect(screen.getByTestId("chat-thought-summary")).toHaveTextContent("1秒考えました");
@@ -77,10 +79,10 @@ it("elapsed が無ければ考えた内容、短い時間は1秒に丸める", (
   rerender(<ThoughtSummary thought="考えたこと。" entries={[]} elapsed_ms={10} />);
   expect(screen.getByTestId("chat-thought-summary")).toHaveTextContent("1秒考えました");
 });
-it("reduced-motion は不透明度の160msフェードを止める", () => {
+it("reduced-motion は段のフェード（420ms）を止める", () => {
   const css = readFileSync("src/styles/chat-thought.css", "utf8");
-  expect(css).toMatch(/animation: chat-thought-fade 160ms/);
-  expect(css).toMatch(/from \{ opacity: 0; \} to \{ opacity: 1; \}/);
+  expect(css).toMatch(/animation: chat-thought-fade 420ms/);
+  expect(css).toMatch(/from \{ opacity: 0; transform: translateY\(4px\); \} to \{ opacity: 1; transform: none; \}/);
   expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*animation: none/);
 });
 
