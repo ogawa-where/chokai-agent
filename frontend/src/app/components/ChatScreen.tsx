@@ -1295,7 +1295,8 @@ export function ChatScreen({
             {(!wide || plan.proposal_no) && !messages.some(m => m.proposalPlan && m.proposalPlan.snapshot_id === plan.snapshot_id) && (
               <PlanSummaryCard animateRows={revealRequest?.payload === plan && revealRequest.kind === "plan" && !revealing} plan={plan} onOpen={() => openProposal(plan)} onAction={historical ? undefined : handlePlanAction} busy={planControls.busy} />
             )}
-            {wide && !panelOpen && (
+            {/* 案のカード（「プランを見る」）が出るプランでは、同じ意味の「プランを開く」は出さない（研究者 2026-11-06） */}
+            {wide && !panelOpen && !plan.proposal_no && (
               <button
                 type="button"
                 className="plan-action self-start"
