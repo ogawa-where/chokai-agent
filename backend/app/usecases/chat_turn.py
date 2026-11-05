@@ -1093,6 +1093,9 @@ def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = Fa
 
 
 def _chat_plan_text(payload, turn, settings):
+    outside = next((d.text for d in payload.decisions if d.key == 'out_of_area_origin'), None)
+    if outside:
+        return outside
     from app.usecases.planning.peak import append_answer
     text = _base_chat_plan_text(payload, turn, settings)
     return append_answer(text, payload, turn.plan_payload, get_planning_data(settings), turn.lang)

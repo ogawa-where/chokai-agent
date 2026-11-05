@@ -2847,6 +2847,9 @@ def _edit_turn(p: PlanPayload) -> bool:
 
 def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True,
                      previous: PlanPayload | None = None) -> str:
+    outside = next((d.text for d in p.decisions if d.key == 'out_of_area_origin'), None)
+    if outside:
+        return outside
     from app.usecases.planning.peak import append_answer
     if previous is not None:
         old = {e.activity_id: e.reason for e in previous.excluded}
@@ -3332,6 +3335,20 @@ async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
     data = get_planning_data(settings)
+    from app.usecases.planning.out_of_area import outside_origin, refusal
+    pending_origin = bool(shown and shown.question and shown.question.key == 'origin')
+    outside = outside_origin(turn.user_text, data, bare=pending_origin or bool(shown and shown.status.startswith('need_') and intake_active(shown.plan_state)))
+    if outside:
+        if shown and shown.status == 'ok':
+            from app.usecases.planning.out_of_area import rejected_plan
+            payload = rejected_plan(shown, outside, turn.lang)
+        else:
+            from app.usecases.planning.origin import origin_question
+            state = turn.current_state().model_copy(deep=True)
+            payload = PlanPayload(status='need_question', plan_state=state,
+                                  question=origin_question(state, data, turn.lang, unknown=outside))
+        turn.payloads.append(payload)
+        return payload
     if shown and shown.question and shown.question.key == 'proposal_direction':
         return None
     if shown and shown.status == 'no_plan':
