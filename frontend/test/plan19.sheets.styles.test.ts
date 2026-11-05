@@ -46,7 +46,7 @@ it("新しい相談は44pxの枠ボタン、現在行は選択面", () => {
 });
 
 it("日付と関心は共通の選択ボタン、選択は面・罫・太字で示す", () => {
-  expect(component("Calendar")).toContain('className="plan-chip min-h-11 min-w-0 p-0');
+  expect(component("Calendar")).toContain('className="plan-chip min-h-11 min-w-11 p-0');
   expect(component("OnboardingScreen")).toContain('className="plan-chip px-4');
   const selected = block(plan, '.plan-chip[aria-pressed="true"]');
   for (const declaration of ["background: var(--accent-soft)", "border: 1.5px solid var(--primary)", "font-weight: 700"]) expect(selected).toContain(declaration);

@@ -6,7 +6,7 @@
 // 結ぶ（移動の経路ではない＝線は目安）。出典は右下に表示し、情報ボタンで開閉する。
 //
 // 選んだ区間だけに分数・距離の札を出す。取得できない区間は点線と目安で補う。
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as LeafletNS from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -167,16 +167,43 @@ const PIN_SIZE = 30;
 const PIN_OVERLAP = 12;
 const PIN_HEIGHT = 38;
 
-function pinIcon(nos: number[], activeNo: number | null | undefined, lunchNos: number[], pulse?: number) {
+const escapeAttr = (v: string) =>
+  v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function pinIcon(
+  nos: number[],
+  activeNo: number | null | undefined,
+  lunchNos: number[],
+  pulse?: number,
+  titleOf?: (no: number) => string,
+) {
   const active = activeNo != null && nos.includes(activeNo);
   // 丸い札を1つずつ。同じ場所の札は少し重ねて並べる（PIN_SIZE / PIN_OVERLAP は CSS と合わせる）。
   const width = PIN_SIZE + (nos.length - 1) * (PIN_SIZE - PIN_OVERLAP);
   return L.divIcon({
     className: `plan-pin${active ? " is-active" : ""}`,
-    html: `<span class="plan-pin-body${active && pulse != null ? ` plan-pin-pulse-${pulse % 2}` : ""}">${nos.map((no) => `<span class="plan-pin-number${lunchNos.includes(no) ? " is-lunch" : ""}${activeNo === no ? " is-selected" : ""}" data-no="${no}">${no}</span>`).join("")}</span>`,
+    html: `<span class="plan-pin-body${active && pulse != null ? ` plan-pin-pulse-${pulse % 2}` : ""}">${nos.map((no) => `<span class="plan-pin-number${lunchNos.includes(no) ? " is-lunch" : ""}${activeNo === no ? " is-selected" : ""}" data-no="${no}"${nos.length > 1 ? ` tabindex="0" role="button" aria-label="${escapeAttr(`${no} ${titleOf?.(no) ?? ""}`.trim())}"` : ""}>${no}</span>`).join("")}</span>`,
     iconSize: [width, PIN_HEIGHT],
     iconAnchor: [width / 2, PIN_HEIGHT],
   });
+}
+
+/** 地図の中でフォーカスが当たっている番号（札・まとめた札のどちらでも）。無ければ null。 */
+function focusedPinNo(container: HTMLElement | null): number | null {
+  const el = document.activeElement as HTMLElement | null;
+  if (!container || !el || !container.contains(el)) return null;
+  const number = el.closest?.(".plan-pin-number");
+  const holder = number ?? el.querySelector?.(".plan-pin-number");
+  const no = Number(holder?.getAttribute("data-no"));
+  return holder && Number.isFinite(no) ? no : null;
+}
+
+/** 作り直したあとの同じ番号の札へフォーカスを戻す（まとめが解けて単独になった札はピン本体へ）。 */
+function restorePinFocus(container: HTMLElement | null, no: number | null) {
+  if (no == null || !container) return;
+  const el = container.querySelector<HTMLElement>(`.plan-pin-number[data-no="${no}"]`);
+  const target = el?.hasAttribute("tabindex") ? el : el?.closest<HTMLElement>(".plan-pin");
+  target?.focus({ preventScroll: true });
 }
 
 export default function PlanMap({
@@ -221,6 +248,14 @@ export default function PlanMap({
   }, [pickingOrigin, onPickOrigin]);
 
   const basemapCleanupRef = useRef<(() => void) | null>(null);
+  // 作り直しの前にフォーカスのあった番号（後始末で控え、次の描き直しで戻す）。
+  const pendingFocusRef = useRef<number | null>(null);
+  // B3：遠い出発点が初期の表示範囲から外れているとき、全体を表示するための範囲。
+  const wholeBoundsRef = useRef<LeafletNS.LatLngBounds | null>(null);
+  const [originOutside, setOriginOutside] = useState(false);
+  // B4：背景地図（国土地理院の代替も）が読み込めないとき。
+  const tileLayerRef = useRef<LeafletNS.TileLayer | null>(null);
+  const [tilesFailed, setTilesFailed] = useState(false);
 
   // 地図は1回だけ作る。
   useEffect(() => {
@@ -243,6 +278,9 @@ export default function PlanMap({
     mapRef.current = map;
     // 出発点を選んでいる間だけ、タップした点を返す（§6.3「地図をタップして選ぶ」）。
     map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
+      // 地図の上の案内・ボタンの押下は、地図の押下（選択の解除・出発点の指定）として扱わない。
+      const target = e?.originalEvent?.target as HTMLElement | null | undefined;
+      if (target?.closest?.(".plan-map-overlay")) return;
       if (pickRef.current) pickRef.current({ lat: e.latlng.lat, lon: e.latlng.lng });
       else clearRef.current?.();
     });
@@ -276,15 +314,36 @@ export default function PlanMap({
     if (estimate) estimate.textContent = t("map.travel_estimate");
     const controller = new AbortController();
     let remove: (() => void) | undefined;
+    let errorTimer: ReturnType<typeof setTimeout> | undefined;
     const fallback = () => {
       if (controller.signal.aborted) return;
-      const layer = L.tileLayer(GSI_PALE, {
+      const tiles = L.tileLayer(GSI_PALE, {
         attribution: gsiAttribution(),
         minZoom: 5,
         maxZoom: 18,
         maxNativeZoom: 18,
-      }).addTo(map);
-      remove = () => layer?.remove();
+      });
+      // 代替の地図も読めないときだけ案内を出す。1枚でも読めたら出さない（短い待ちで判定）。
+      tiles.on?.("tileerror", () => {
+        if (errorTimer || controller.signal.aborted) return;
+        errorTimer = setTimeout(() => {
+          errorTimer = undefined;
+          if (!controller.signal.aborted) setTilesFailed(true);
+        }, 1500);
+      });
+      tiles.on?.("tileload", () => {
+        clearTimeout(errorTimer);
+        errorTimer = undefined;
+        setTilesFailed(false);
+      });
+      const layer = tiles.addTo(map);
+      tileLayerRef.current = tiles;
+      remove = () => {
+        clearTimeout(errorTimer);
+        errorTimer = undefined;
+        if (tileLayerRef.current === tiles) tileLayerRef.current = null;
+        layer?.remove();
+      };
     };
     if (webglAvailable()) {
       void loadVectorBasemap(map, lang, {
@@ -299,6 +358,7 @@ export default function PlanMap({
         else fallback();
       });
     } else fallback();
+    setTilesFailed(false);
     const cleanup = () => {
       if (controller.signal.aborted) return;
       controller.abort();
@@ -332,6 +392,8 @@ export default function PlanMap({
     markersRef.current.clear();
     terminalMarkersRef.current.clear();
     pinNosRef.current.clear();
+    wholeBoundsRef.current = null;
+    setOriginOutside(false);
     if (points.length === 0) {
       map.setView([39.099, 140.049], 10); // 鳥海山の山頂付近
       return;
@@ -446,6 +508,8 @@ export default function PlanMap({
       // → 合わせる前に getBoundsZoom で縮尺を求めて決める（実機の指摘 2026-10-23）。
       const all = L.latLngBounds(allBounds);
       const wide = map.getBoundsZoom(all, false, [36, 36] as unknown as L.Point) < 10; // Leaflet は配列も Point に読む
+      wholeBoundsRef.current = wide ? all : null;
+      setOriginOutside(wide && !!origin);
       map.fitBounds(wide ? L.latLngBounds(planBounds) : all, {
         paddingTopLeft: [36, 64], paddingBottomRight: [36, 36],
         maxZoom: 15,
@@ -472,22 +536,57 @@ export default function PlanMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
   }, [key]);
 
+  // B3：出発点が見えるところまで動かしたら、「全体を表示」は出さない。
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !originOutside || !origin) return;
+    const check = () => {
+      const bounds = map.getBounds?.();
+      if (bounds?.contains([origin.lat, origin.lon])) setOriginOutside(false);
+    };
+    map.on("moveend", check);
+    return () => {
+      map.off("moveend", check);
+    };
+  }, [originOutside, originKey]);
+
+  const showWhole = () => {
+    const bounds = wholeBoundsRef.current;
+    setOriginOutside(false);
+    if (!bounds) return;
+    mapRef.current?.fitBounds(bounds, {
+      paddingTopLeft: [36, 64], paddingBottomRight: [36, 36],
+      maxZoom: 15,
+      animate: !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    });
+  };
+
+  const retryTiles = () => {
+    setTilesFailed(false);
+    tileLayerRef.current?.redraw?.();
+  };
+
   // 縮尺の変更では番号の札だけを組み直し、経路と表示範囲は保つ。
   useEffect(() => {
     const map = mapRef.current;
     if (!map || points.length === 0) return;
     const pins = L.layerGroup().addTo(map);
+    const titleOf = (no: number) => points.find((p) => p.no === no)?.title ?? "";
     const redraw = () => {
+      // 作り直すとフォーカスのある札が消えるので、番号を控えて同じ札へ戻す（B9）。
+      const focusedNo = focusedPinNo(containerRef.current) ?? pendingFocusRef.current;
+      pendingFocusRef.current = null;
       pins.clearLayers();
       markersRef.current.clear();
       pinNosRef.current.clear();
       for (const g of groupPixelPoints(points, (p) => map.latLngToContainerPoint([p.lat, p.lon]))) {
         const name = pinName(g);
         const marker = L.marker([g.lat, g.lon], {
-          icon: pinIcon(g.nos, selectedNo, points.filter((p) => p.lunch).map((p) => p.no), focusRef.current?.seq),
+          icon: pinIcon(g.nos, selectedNo, points.filter((p) => p.lunch).map((p) => p.no), focusRef.current?.seq, titleOf),
           title: `${name}（${g.label}）`,
           alt: name,
-          keyboard: true,
+          // まとめた札は、番号ごとに Tab で選べる（札自身が tabindex を持つ）。ピン本体は Tab の止まりにしない。
+          keyboard: g.nos.length === 1,
           riseOnHover: true,
         });
         marker.on("click", (event) => {
@@ -499,6 +598,7 @@ export default function PlanMap({
         });
         marker.addTo(pins);
         marker.getElement()?.setAttribute("aria-label", name);
+        if (g.nos.length > 1) marker.getElement()?.setAttribute("role", "group");
         const active = selectedNo != null && g.nos.includes(selectedNo);
         marker.setZIndexOffset(active ? 1000 : 0);
         const endpoint = selectedLeg && g.nos.some((no) => no === selectedLeg.from_no || no === selectedLeg.to_no);
@@ -513,11 +613,14 @@ export default function PlanMap({
         for (const no of g.nos) markersRef.current.set(no, marker);
         pinNosRef.current.set(marker, g.nos);
       }
+      restorePinFocus(containerRef.current, focusedNo);
     };
     redraw();
     map.on("zoomend resize", redraw);
     return () => {
       map.off("zoomend resize", redraw);
+      // 選択の変化などで作り直すときも、フォーカスのある札を次の描き直しに引き継ぐ。
+      pendingFocusRef.current = focusedPinNo(containerRef.current) ?? pendingFocusRef.current;
       pins.remove();
       markersRef.current.clear();
       pinNosRef.current.clear();
@@ -534,6 +637,7 @@ export default function PlanMap({
           ? 0.55
           : 1,
       );
+    const focusedNo = focusedPinNo(containerRef.current);
     for (const [marker, nos] of pinNosRef.current) {
       const active =
         selectedNo != null && nos.includes(selectedNo);
@@ -543,6 +647,7 @@ export default function PlanMap({
           selectedNo,
           points.filter((p) => p.lunch).map((p) => p.no),
           focus?.seq,
+          (no) => points.find((p) => p.no === no)?.title ?? "",
         ),
       );
       marker.setZIndexOffset(active ? 1000 : 0);
@@ -553,6 +658,7 @@ export default function PlanMap({
         (selectedNo != null && !active) || (selectedLeg && !endpoint) ? 0.55 : 1,
       );
     }
+    restorePinFocus(containerRef.current, focusedNo);
   }, [selectedNo, focus?.seq, key]);
 
   // カードを押したら、そのピンを中央へ。
@@ -605,6 +711,24 @@ export default function PlanMap({
       role="region"
       aria-label={t("map.aria")}
       className={className}
-    />
+    >
+      {(originOutside || tilesFailed) && (
+        <div className="plan-map-overlay">
+          {tilesFailed && (
+            <div className="plan-map-note" role="status">
+              <span>{t("map.load_failed")}</span>
+              <button type="button" className="plan-map-button" onClick={retryTiles}>
+                {t("map.retry")}
+              </button>
+            </div>
+          )}
+          {originOutside && (
+            <button type="button" className="plan-map-button plan-map-note" onClick={showWhole}>
+              {t("map.show_whole")}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
