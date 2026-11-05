@@ -1659,7 +1659,6 @@ function UserMenu({
         type="button"
         className="min-h-[44px] min-w-11 max-w-[30vw] truncate whitespace-nowrap px-2 font-[family-name:var(--font-sans)] text-muted-foreground rounded-full hover:bg-surface-soft"
         style={{ fontSize: "14px" }}
-        aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={t("chat.account", { name: user.display_name })}
