@@ -2830,14 +2830,12 @@ def _kept_reason(text: str, p: PlanPayload, lang: str = "ja") -> str:
 
 
 def unchanged_preference_text(p: PlanPayload, data, lang: str = "ja") -> str:
-    """好みだけを覚えて行程が変わらなかったときの短い返事（変更の記録の言い回しを使わず、次の一手を示す）。"""
-    from app.usecases.planning.edits import activities, title
-    first = next(iter(activities(p).values()), None)
-    name = title(first, data, lang) if first is not None else None
+    """好みだけを覚えて行程が変わらなかったときの短い返事。
+    「好みとして覚えました」「〜と言っていただければ」のような機械的な言い回しは使わない（研究者 2026-11-06）。
+    覚えたことは次の案から効くので、そのことだけを人の言葉で一言。"""
     if lang == "en":
-        return "I noted your preference; the stops stay as they are." + (
-            f' Say "replace {name}" and I will swap it for a fitting place.' if name else "")
-    return "好みとして覚えました。行程はそのままです。" + (f"「{name}を替えて」と言っていただければ、合う場所に入れ替えます。" if name else "")
+        return "Got it. I'll keep that in mind for the next plans."
+    return "わかりました。この先の案に反映します。"
 
 
 def _edit_turn(p: PlanPayload) -> bool:
