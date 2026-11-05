@@ -41,4 +41,8 @@ async def get_origins(user: accounts.UserRow = Depends(current_user)) -> list[Ro
 @router.get("/places")
 async def get_places(q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50), user: accounts.UserRow = Depends(current_user)):
     from app.usecases.places import search_places
+    from app.usecases.planning.out_of_area import known_place
+    outside = known_place(q)
+    if outside:
+        return {'out_of_area': outside}
     return search_places(q, limit, user.lang)

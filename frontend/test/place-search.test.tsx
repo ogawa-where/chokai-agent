@@ -86,3 +86,15 @@ it("origin question replaces free answer with search and sends selected id", asy
     ),
   );
 });
+
+it.each(["ja", "en"] as const)("shows unsupported place in %s without selecting it", async (lang) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ out_of_area: "秋田駅" }))));
+  const select = vi.fn();
+  render(<LangProvider initial={lang}><PlaceSearch onSelect={select} /></LangProvider>);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "秋田駅" } });
+  const status = await screen.findByRole("status");
+  await waitFor(() => expect(status.textContent).toContain(lang === "ja" ? "秋田駅は対象の範囲外です（鳥海山周辺のみ）" : "outside the supported area"));
+  expect(status.style.fontSize).toBe("14px");
+  expect(screen.queryByRole("option")).toBeNull();
+  expect(select).not.toHaveBeenCalled();
+});

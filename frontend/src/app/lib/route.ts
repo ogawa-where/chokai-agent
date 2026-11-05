@@ -102,6 +102,7 @@ export function getCurrentPosition(): Promise<LatLon | null> {
 }
 
 export type Place = { id: string; label: string; kind: string; category: string; municipality: string; lat: number; lon: number; name_en: string };
-export function searchPlaces(q: string): Promise<Place[]> {
-  return call<Place[]>("GET", `/route/places?q=${encodeURIComponent(q)}&limit=10`);
+export type PlaceSearchResult = Place[] | { out_of_area: string };
+export function searchPlaces(q: string): Promise<PlaceSearchResult> {
+  return call<PlaceSearchResult>("GET", `/route/places?q=${encodeURIComponent(q)}&limit=10`);
 }
