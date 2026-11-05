@@ -248,7 +248,7 @@ export function ConditionForm({
           <div className="flex items-center gap-4">
             <button
               type="button"
-              aria-label="−"
+              aria-label={t("conditions.decrease_people")}
               disabled={Number(values.party_size) <= 1}
               className="h-11 w-11 rounded-[12px] border border-input-border disabled:opacity-30"
               onClick={() => set("party_size", Number(values.party_size) - 1)}
@@ -258,7 +258,7 @@ export function ConditionForm({
             <b>{t("conditions.people", { n: Number(values.party_size) })}</b>
             <button
               type="button"
-              aria-label="＋"
+              aria-label={t("conditions.increase_people")}
               disabled={Number(values.party_size) >= 6}
               className="h-11 w-11 rounded-[12px] border border-input-border disabled:opacity-30"
               onClick={() => set("party_size", Number(values.party_size) + 1)}

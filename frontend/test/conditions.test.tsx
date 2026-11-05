@@ -121,8 +121,8 @@ it("出発と終了をまとめる", () => {
 it("4人・未就学・ペットを3件で送る", () => {
   const action = setup();
   open("party");
-  fireEvent.click(screen.getByRole("button", { name: "＋" }));
-  fireEvent.click(screen.getByRole("button", { name: "＋" }));
+  fireEvent.click(screen.getByRole("button", { name: "人数を増やす" }));
+  fireEvent.click(screen.getByRole("button", { name: "人数を増やす" }));
   fireEvent.click(screen.getByRole("button", { name: "未就学" }));
   fireEvent.click(screen.getByRole("button", { name: "ペット" }));
   apply();
@@ -245,10 +245,10 @@ it("fetchはset_conditionsを一回の要求にする", async () => {
 it("人数の上下限と、無効中のチップ", () => {
   const action = setup();
   open("party");
-  for (let n = 0; n < 6; n++) fireEvent.click(screen.getByRole("button", { name: "＋" }));
-  expect(screen.getByRole("button", { name: "＋" })).toBeDisabled();
-  for (let n = 0; n < 6; n++) fireEvent.click(screen.getByRole("button", { name: "−" }));
-  expect(screen.getByRole("button", { name: "−" })).toBeDisabled();
+  for (let n = 0; n < 6; n++) fireEvent.click(screen.getByRole("button", { name: "人数を増やす" }));
+  expect(screen.getByRole("button", { name: "人数を増やす" })).toBeDisabled();
+  for (let n = 0; n < 6; n++) fireEvent.click(screen.getByRole("button", { name: "人数を減らす" }));
+  expect(screen.getByRole("button", { name: "人数を減らす" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
   expect(action).not.toHaveBeenCalled();
 });
@@ -710,4 +710,30 @@ it("出発地の候補は 登山口 → 道の駅 → その他 の順（中島�
     { id: "ORG-0018", kind: "station" }, { id: "ORG-0001", kind: "michinoeki" },
   ];
   expect(sortOrigins(list).map(o => o.id)).toEqual(["ORG-0013", "ORG-0014", "ORG-0006", "ORG-0001", "ORG-0003", "ORG-0017", "ORG-0009", "ORG-0018"]);
+});
+
+ it("英語でも人数の増減を操作名で選べる", () => {
+  setup("en");
+  open("party");
+  const increase = screen.getByRole("button", { name: "Increase party size" });
+  const decrease = screen.getByRole("button", { name: "Decrease party size" });
+  fireEvent.click(increase);
+  expect(screen.getByText("3 people")).toBeInTheDocument();
+  fireEvent.click(decrease);
+  expect(screen.getByText("2 people")).toBeInTheDocument();
+});
+
+it("選択可能な日がない月へは移動できない", () => {
+  render(<Calendar value="2026-10-21" min="2026-10-20" max="2027-01-03" onSelect={vi.fn()} />);
+  const previous = screen.getByRole("button", { name: "前の月" });
+  const next = screen.getByRole("button", { name: "次の月" });
+  expect(previous).toBeDisabled();
+  fireEvent.click(previous);
+  expect(screen.getByRole("button", { name: "2026-10-21" })).toBeEnabled();
+  for (let i = 0; i < 3; i++) fireEvent.click(next);
+  expect(screen.getByRole("button", { name: "2027-01-03" })).toBeEnabled();
+  expect(next).toBeDisabled();
+  fireEvent.click(next);
+  expect(screen.getByRole("button", { name: "2027-01-03" })).toBeEnabled();
+  expect(previous).toBeEnabled();
 });

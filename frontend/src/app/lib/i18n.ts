@@ -219,6 +219,8 @@ const DICT = {
   "intake.skip": { ja: "決めずに進める", en: "Skip for now" },
   "intake.any_time": { ja: "時間は決めずに進めてください", en: "Skip the time for now." },
   "conditions.sunset": { ja: "日の入りまで", en: "Until sunset" },
+  "conditions.decrease_people": { ja: "人数を減らす", en: "Decrease party size" },
+  "conditions.increase_people": { ja: "人数を増やす", en: "Increase party size" },
   "conditions.size": { ja: "人数", en: "Party size" },
   "conditions.youngest": { ja: "いちばん年下の人", en: "Youngest person" },
   "conditions.other": { ja: "ほかに", en: "Others" },
