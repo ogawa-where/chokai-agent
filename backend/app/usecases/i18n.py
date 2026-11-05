@@ -74,7 +74,7 @@ _RULES: dict[str, dict[str, str]] = {
     "intake.help.weather_mode": {"ja": "雨の日も外を歩くか、屋内中心にするかを選びます。", "en": "Choose whether to walk outside in rain or stay mostly indoors."},
     "intake.help.peak_first": {"ja": "季節の見ごろを優先するかを選びます。", "en": "Choose whether seasonal highlights should come first."},
     "intake.help.avoid_previous": {"ja": "前に行った場所も入れるかを選びます。", "en": "Choose whether to include places visited before."},
-    "intake.help.end_time": {"ja": "出発する時刻に合わせて、回れる体験を選びます。", "en": "The starting time determines which experiences fit."},
+    "intake.help.end_time": {"ja": "終了する時刻に合わせて、回れる体験を選びます。", "en": "The ending time determines which experiences fit."},
 
     "auth.password_required": {"ja": "管理者のアカウントです。パスワードを入力してください。", "en": "This is an administrator account. Please enter your password."},
     "auth.password_wrong": {"ja": "パスワードが違います。", "en": "The password is incorrect."},
