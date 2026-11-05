@@ -1151,6 +1151,15 @@ body { font-variant-numeric: tabular-nums; }
 .timeline-row .slot-layout { display: block; min-height: 44px; }
 .timeline-row .slot-clock { display: none; }
 .timeline-details { margin-top: 12px; font-size: 14px; }
+/* 2026-11-06 B8：狭い画面（スマホ）では時刻をカードの上に置き、カードの本文に幅を残す（時刻の列と間隔で約76px取られていた）。
+   出発・帰着の短い行は2列のまま。点は罫線の上に半分はみ出すので、罫線を12px内側に寄せる。 */
+@media (max-width: 419px) {
+  .timeline-row:not(.timeline-terminal) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .timeline-row:not(.timeline-terminal) > time { padding: 8px 0 0 12px; }
+  .timeline-row:not(.timeline-terminal) .timeline-card-wrap { margin-left: 12px; padding-left: 14px; }
+  .timeline-terminal { grid-template-columns: 3.5rem minmax(0, 1fr); gap: 12px; }
+  .timeline-leg { margin-left: 12px; width: calc(100% - 12px); }
+}
 .plan-workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .map-block { position: relative; min-height: 0; }
 
