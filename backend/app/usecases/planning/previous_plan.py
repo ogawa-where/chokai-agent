@@ -82,3 +82,22 @@ def apply_repeat_note(payload, lang, now, weather, data):
         payload.change_note = ('I’ll use the same experiences as last time. Which day would you like to go?' if lang == 'en'
                                else '前回と同じ体験で組みます。行く日はいつにしますか？')
 
+
+def recall_requested(text):
+    text = unicodedata.normalize('NFKC', text).lower().strip()
+    if reuse_requested(text):
+        return False
+    return bool(re.fullmatch(r'(?:前回|この前)のプラン(?:なんだっけ|は何|を教えて|を見せて)?[?？。!！\s]*|what was my last plan[?？.!\s]*', text))
+
+
+def recall_answer(text, previous, lang='ja'):
+    if not recall_requested(text):
+        return None
+    if not previous:
+        return 'I couldn’t find your last plan.' if lang == 'en' else '前回のプランは見つかりませんでした'
+    slots = sorted(previous.get('slots', []), key=lambda s: (s.get('start') or '', s.get('order_in_slot') or 1, s.get('no') or 0))
+    detail = ('; ' if lang == 'en' else '、').join(
+        f"{s.get('start') or ''} {s.get('title') or ''}".strip() for s in slots if s.get('kind') != 'free')
+    if lang == 'en':
+        return f'Your last plan ({label(previous, lang)}): {detail}. To use the same experiences, send “same plan as last time”.'
+    return f'前回（{label(previous)}）のプラン：{detail}。同じ体験で組むなら「前回と同じプランを立てて」と送ってください'

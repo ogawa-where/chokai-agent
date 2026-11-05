@@ -313,8 +313,8 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         plan_state.intake = True
     if plan_state:
         device_origin(plan_state,here,norm_lang(user.lang))
-    from app.usecases.planning.previous_plan import reuse_requested
-    previous = await previous_plan(repos, user.id, conv.id) if reuse_requested(text) else None
+    from app.usecases.planning.previous_plan import reuse_requested, recall_requested
+    previous = await previous_plan(repos, user.id, conv.id) if reuse_requested(text) or recall_requested(text) else None
     return TurnPrep(previous_plan=previous, conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
                     plan_payload=plan_payload, lang=norm_lang(user.lang), question_message=question_message)
 
