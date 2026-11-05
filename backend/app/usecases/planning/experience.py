@@ -162,7 +162,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
             area=area_name(data, act_area, lang), duration=render.duration_label(act, lang)))
     result.kind = 'options'
     result.option_ids = [c[1].act.id for c in picks]
-    result.question = Question(kind='experience', key='experience', text=text, options=[*options, omakase])
+    result.question = Question(kind='experience', key='experience', text=text, options=[*options, more_option(lang)], free_text=False)
     return result
 
 
@@ -349,13 +349,19 @@ def unavailable(state, ctx, act, ev, lang="ja"):
     options = [QuestionOption(label=a.name(lang), activity_id=a.id, action=PlanAction(kind="set_condition", key="focus", value=a.id),
                 detail=ctx.data.experience_lines.get(a.id, {}).get(lang) or render.duration_label(a, lang),
                 area=area_name(ctx.data, ctx.data.site_of(a).area, lang), duration=render.duration_label(a, lang)) for _, a in pool[:3]]
-    options.append(QuestionOption(label=t("option.omakase", lang), action=PlanAction(kind="chip", chip_id="omakase")))
+    options.append(more_option(lang))
     state.history = [*state.history, HistoryEntry(seq=state.history[-1].seq+1 if state.history else 1,
                                                 kind="experience", target="unavailable", reason=act.id)][-40:]
     state.focus = None
     return PlanPayload(status="need_experience", date=ctx.day, plan_state=state,
         question=Question(kind="experience", key="experience", text=t("experience.unavailable", lang, title=act.name(lang),
-                          reason=reason), options=options))
+                          reason=reason), options=options, free_text=False))
+
+
+def more_option(lang="ja"):
+    """計画91：札の下の小さな1つのチップ。「他にないですか」と同じく、ほかの札をめくる。"""
+    return QuestionOption(label=t('option.more_experiences', lang), answer=t('answer.more_experiences', lang),
+                          action=PlanAction(kind='chip', chip_id='experience_more'))
 
 
 def more_payload(shown, now, weather, data, lang="ja"):

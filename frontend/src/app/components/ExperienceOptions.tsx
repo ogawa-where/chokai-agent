@@ -16,7 +16,7 @@ export function ExperienceOptions({ question, disabled, onAction, onFreeAnswer }
   return <div className="forest-answer py-3" data-testid="experience-options">
     <div role="group" aria-label={question.text || t(experience ? "experience.options" : "interest.options")} className={experience ? "experience-list" : "flex flex-wrap gap-2"}>
       {question.options.map((option, index) => {
-        const omakase = option.action.kind === "chip" && option.action.chip_id === "omakase";
+        const omakase = option.action.kind === "chip" && (option.action.chip_id === "omakase" || option.action.chip_id === "experience_more");
         const image = experience && !omakase ? activityImage(option.activity_id) : null;
         return <button key={index} type="button" disabled={disabled}
           className={experience && !omakase ? "experience-card" : "plan-chip question-option experience-pill"}
@@ -33,7 +33,7 @@ export function ExperienceOptions({ question, disabled, onAction, onFreeAnswer }
           </span> : option.label}
         </button>;
       })}
-      {question.kind !== "edit" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
+      {question.kind !== "edit" && question.kind !== "experience" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
     </div>
   </div>;
 }

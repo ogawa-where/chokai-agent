@@ -973,6 +973,8 @@ T.update({
 
 T.update({'intake.skip': {'ja': '決めずに進める', 'en': 'Skip for now'},
  'answer.skip': {'ja': '決めずに進めてください', 'en': 'Skip this for now.'},
+ 'option.more_experiences': {'ja': 'ほかの候補を見る', 'en': 'Show other options'},
+ 'answer.more_experiences': {'ja': 'ほかの候補を見せてください', 'en': 'Show me other options'},
  'answer.omakase': {'ja': 'おまかせで組んでください', 'en': "I'll leave it to you"},
  'answer.party_solo': {'ja': 'ひとりで行きます', 'en': 'Just me'},
  'answer.party_two': {'ja': '大人2人で行きます', 'en': 'Two adults'},

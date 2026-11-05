@@ -8,7 +8,7 @@ import type { ConversationDetail } from "../src/app/lib/conversations";
 import fixture from "./fixtures/plan_ok.json";
 const question: Question = { kind: "experience", key: "experience", text: "どれが気になりますか？", free_text: true, options: [
   { label: "土田牧場", activity_id: "ACT-0001", detail: "食がお好きなので", area: "仁賀保", duration: "約2時間", action: { kind: "set_condition", key: "focus", value: "ACT-0001" } },
-  { label: "おまかせで組む", action: { kind: "chip", chip_id: "omakase" } },
+  { label: "ほかの候補を見る", answer: "ほかの候補を見せてください", action: { kind: "chip", chip_id: "experience_more" } },
 ] };
 function plan(): PlanPayload { return { ...structuredClone(fixture) as PlanPayload, status: "need_experience", slots: [], notes: [], question, can_undo: true }; }
 function detail(payload = plan()): ConversationDetail { return { conversation: { id: 12, title: "旅", started_at: "", last_at: "" }, snapshot_id: 1, plan: payload, messages: [
@@ -24,9 +24,14 @@ it("renders cards with image attribution and metadata and passes action and labe
   expect(document.querySelector("img")).toHaveAttribute("src", "/images/activities/ACT-0001.jpg");
   expect(screen.getByText("食がお好きなので")).toBeInTheDocument();
   expect(screen.getByText("仁賀保・約2時間")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "おまかせで組む" })).toHaveClass("experience-pill");
+  expect(screen.getByRole("button", { name: "ほかの候補を見る" })).toHaveClass("experience-pill");
   fireEvent.click(screen.getByRole("button", { name: /土田牧場/ }));
   expect(onAction).toHaveBeenCalledWith(question.options[0].action, "土田牧場");
+});
+it("shows no free-text button on experience cards even if free_text is set", () => {
+  render(<ExperienceOptions question={{ ...question, free_text: true }} disabled={false} onAction={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: "自由に書く" })).toBeNull();
+  expect(screen.getAllByRole("button")).toHaveLength(2);
 });
 it("renders interest pills without images or duplicate question", () => {
   const onAction = vi.fn();

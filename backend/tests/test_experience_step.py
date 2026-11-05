@@ -698,3 +698,42 @@ def test_chosen_exclusion_explained_again_after_being_in_plan(lang):
     assert aid in [s.activity_id for s in restored.slots]
     excluded_again = plan(restored.plan_state, now, rain(day), data=D, lang=lang)
     assert aid in [e.activity_id for e in named_excluded(excluded_again, '', D)]
+
+
+def test_experience_question_ends_with_single_more_chip_and_no_free_text():
+    """計画91：札の下は「ほかの候補を見る」の1つだけ。おまかせと自由に書くは出さない。"""
+    q = decision(liked('water')).question
+    assert q.kind == 'experience' and q.free_text is False
+    last = q.options[-1]
+    assert last.action.kind == 'chip' and last.action.chip_id == 'experience_more'
+    assert last.label == 'ほかの候補を見る' and last.answer == 'ほかの候補を見せてください'
+    assert not any(o.action.chip_id == 'omakase' for o in q.options)
+    en = decision(liked('water'), lang='en').question.options[-1]
+    assert (en.label, en.answer) == ('Show other options', 'Show me other options')
+
+
+@pytest.mark.asyncio
+async def test_experience_more_chip_flips_cards_and_records_answer(monkeypatch):
+    from app.crud.repos_memory import MemoryRepos
+    from app.schemas.plan import PlanAction, PlanPayload
+    from app.usecases import conversations
+    from app.crud import jma_client
+
+    async def no_weather(settings=None):
+        return None
+    monkeypatch.setattr(jma_client, 'fetch_weather_context', no_weather)
+    repos = MemoryRepos()
+    user = await repos.create_user('plan91', 'User', 'ja')
+    conv = await repos.create_conversation(user.id, 'Trip')
+    st = liked('water')
+    initial = decision(st)
+    shown = PlanPayload(status='need_experience', plan_state=st, question=initial.question)
+    await conversations._save_snapshot(repos, user.id, conv.id, shown, 'chat', None, None)
+    chip = initial.question.options[-1]
+    p, _ = await conversations.apply_plan_action(repos, user, conv.id, chip.action, NOW, lang='ja', answer=chip.answer)
+    old = {o.activity_id for o in initial.question.options if o.activity_id}
+    new = {o.activity_id for o in p.question.options if o.activity_id}
+    assert p.status == 'need_experience' and new and not new & old
+    assert p.question.options[-1].action.chip_id == 'experience_more' and p.question.free_text is False
+    assert any(m.role == 'user' and (m.meta or {}).get('answer') == 'ほかの候補を見せてください'
+               for m in await repos.list_messages(conv.id))
