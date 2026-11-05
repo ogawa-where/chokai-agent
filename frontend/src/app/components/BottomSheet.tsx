@@ -35,7 +35,7 @@ export function BottomSheet({
       if (event.key !== "Tab") return;
       const elements = Array.from(
         ref.current?.querySelectorAll<HTMLElement>(
-          'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]',
+          'a[href], summary, button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [contenteditable]:not([contenteditable="false"]), [tabindex="0"]',
         ) ?? [],
       ).filter(
         // 閉じた details の中身は見えない（summary は自分の details の外側だけを見る）。
