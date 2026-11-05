@@ -56,6 +56,48 @@
   .plan-map .leaflet-top.leaflet-left .leaflet-control-zoom.leaflet-bar { margin: 0 0 10px 10px; }
 }
 
+/* 地図の上の案内と小さな操作（出発地を含めた全体表示・地図が読めないとき）。右上に縦に並べる。 */
+.plan-map .plan-map-overlay {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  right: 10px;
+  max-width: calc(100% - 76px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.plan-map .plan-map-note {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.plan-map .plan-map-button {
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.plan-map button.plan-map-note { color: var(--primary); font-weight: 700; cursor: pointer; }
+.plan-map .plan-map-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+
 @layer components {
   .plan-panel {
     width: 45%;
@@ -463,6 +505,17 @@
     font-variant-numeric: tabular-nums;
     transition: transform .15s ease-out, box-shadow .15s ease-out;
   }
+  /* 見た目は30pxのまま、触れる範囲だけ44px四方に広げる（WCAG 2.5.8）。
+     重ねた札は、となり合う札の中心の真ん中で当たりを分け、押した番号が取り違えにならないようにする。 */
+  .plan-pin-number::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+  }
+  .plan-pin-number:not(:only-child)::before { left: 4px; right: 4px; }
+  .plan-pin-number:not(:only-child):first-child::before { left: -9px; }
+  .plan-pin-number:not(:only-child):last-child::before { right: -9px; }
+  .plan-pin-number[tabindex]:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
   .plan-pin-number + .plan-pin-number { margin-left: calc(-1 * var(--pin-overlap)); }
   .plan-pin-number.is-lunch { background: var(--pin-lunch); }
   .plan-pin > span:has(> .is-lunch:only-child)::after { background: var(--pin-lunch); }

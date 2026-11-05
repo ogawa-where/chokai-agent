@@ -323,6 +323,9 @@ const DICT = {
     ja: "鳥海山周辺の日帰りプランを組んだり、場所や天気の質問に答えます（宿泊・ほかの地域は対象外）",
     en: "Plans one-day trips around Mt. Chokai and answers questions about places and weather (no overnight stays or other regions).",
   },
+  "map.show_whole": { ja: "出発地を含めて全体を表示", en: "Show whole trip" },
+  "map.load_failed": { ja: "地図を読み込めません。行程の一覧は使えます", en: "The map can't load. The itinerary list still works." },
+  "map.retry": { ja: "もう一度", en: "Try again" },
   // 例は「プランの相談」2つと「質問」2つ（研究者 2026-11-01：質問と計画の両方のシステムだと分かるように）。
   // 季節で変わらない例にする（祓川ヒュッテなどは期間外になる）。
   "chat.starter1": {
