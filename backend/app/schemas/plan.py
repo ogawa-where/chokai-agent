@@ -168,6 +168,8 @@ class PlanState(BaseModel):
     chosen_values: list[ValueId] = Field(default_factory=list, max_length=2)
     weather_mode: Literal["auto", "rain", "fair"] = "auto"
     dismissed: list[Dismissed] = Field(default_factory=list)
+    repeat_plan_ids: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+    repeat_plan_label: str | None = Field(default=None, exclude_if=lambda v: v is None)
     pinned: dict[SlotName, str] = Field(default_factory=dict)
     focus: str | None = Field(default=None, max_length=200, description="日時が決まったら中心に置く体験ID（会話側の項目）")
     difficulty_cap: Literal["L1"] | None = Field(

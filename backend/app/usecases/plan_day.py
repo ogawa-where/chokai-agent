@@ -220,6 +220,7 @@ class PlanTurn:
     plan_state: PlanState | None = None  # 会話の状態（snapshot と嗜好の合成。嗜好があれば表示中のプランが無くても入る）
     # 表示中のプラン＝最新 snapshot の payload（§4.3）。「最初のプラン」と変化の1行の基準はこちら
     plan_payload: PlanPayload | None = None
+    previous_plan: dict | None = None
     prev_assistant: str = ""
     recent_assistant: list[str] = field(default_factory=list)
     prev_user: str = ""
@@ -1641,6 +1642,9 @@ def lunch_request(text: str) -> bool:
 
 def normal_plan_readers(turn: PlanTurn) -> bool:
     """操作の形では保持できない既存の読み取りは通常の計画経路へ渡す。"""
+    from app.usecases.planning.previous_plan import reuse_requested
+    if reuse_requested(turn.user_text):
+        return True
     from app.usecases.planning.directions import requested
     if requested(turn.user_text):
         return True
@@ -1688,6 +1692,9 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
 
 def recognized_plan_request(turn: PlanTurn) -> bool:
     """既存の判定か操作の読み取りが認識した依頼。"""
+    from app.usecases.planning.previous_plan import reuse_requested
+    if reuse_requested(turn.user_text):
+        return True
     from app.usecases.planning.directions import requested
     if requested(turn.user_text):
         return True

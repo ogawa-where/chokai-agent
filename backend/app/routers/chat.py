@@ -113,7 +113,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
     avoid = await conversations.last_thought(repos, prep.conversation.id)
     # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま（設計書 §7）
     plan_turn = PlanTurn(
-        lang=prep.lang, ask_only=ask_only, offer_options=settings.experience_options,
+        previous_plan=prep.previous_plan, lang=prep.lang, ask_only=ask_only, offer_options=settings.experience_options,
         intake_questions=settings.intake_questions,
         intake_voi=settings.intake_voi,
         intake_agent_questions=settings.intake_agent_questions,

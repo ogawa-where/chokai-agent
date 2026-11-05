@@ -1544,6 +1544,26 @@ async def stream_chat_turn(
                 messages[index] = HumanMessage(content=stripped)
                 break
         turn.user_text = stripped
+    from app.usecases.planning.previous_plan import reuse_requested, reuse_state
+    if reuse_requested(turn.user_text):
+        now = turn.now or plan_day_module.datetime.now(plan_day_module.JST)
+        state = turn.current_state().model_copy(deep=True)
+        if turn.previous_plan:
+            state = reuse_state(turn.previous_plan, state, turn.user_text, now.date(), turn.lang)
+        else:
+            state.intake = settings.intake_questions
+        from app.usecases.planning.engine import build_plan, plan
+        payload = (plan(state, now, turn.weather, data=get_planning_data(settings), lang=turn.lang)
+                   if turn.weather is not None else
+                   await build_plan(state, now=now, settings=settings, lang=turn.lang))
+        if not turn.previous_plan:
+            payload.change_note = ('I couldn’t find your last plan. Let’s make a plan as usual.' if turn.lang == 'en'
+                                   else '前回のプランが見つかりません。ふつうに組みますね')
+        turn.payloads.append(payload)
+        yield {"event": "plan", "data": plan_event_data(payload)}
+        yield _event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     if turn.plan_payload is not None:
         from app.usecases.proposals import comparison_answer
         comparison = comparison_answer(turn.user_text, turn.plan_payload.comparison_proposals,
