@@ -172,6 +172,9 @@ def is_plan_question(text: str, *, intake: bool = False) -> bool:
         return False
     if intake:
         from app.usecases.pending_reply import question
+        # 「どれでもよいですか？」「何でもいいです」は問いへの答え（こだわり無し）であって情報の質問ではない
+        if re.search(r'どれでも|何でも|なんでも|どっちでも|どちらでも|お任せ|おまかせ|\b(?:any(?:thing)? is fine|either is fine|whichever)\b', t):
+            return False
         if question(t) or re.search(
                 r'大丈夫|天気|降水|気温|時間|営業|料金|駐車|トイレ|行き方|'
                 r'\b(?:weather|forecast|temperature|rainfall|opening hours|fees|parking|toilets?|directions)\b', t):

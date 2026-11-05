@@ -3411,9 +3411,12 @@ async def answer_pending_intake(turn, settings):
         if payload is None and shown and intake_active(shown.plan_state):
             # 質問と条件が別の句なら、読めた答えを優先して反映する。
             from app.usecases.planning.intake_read import fully_read
+            from app.usecases.planning.edit_parse import is_plan_question
             clauses = re.split(r'[?？。!！]', turn.user_text)
+            # 句のどれかが質問のときだけ分ける（「写真を撮りたい。元滝伏流水へ」のような希望の文は従来どおり）
+            asked = any(c.strip() and is_plan_question(c.strip(), intake=True) for c in clauses)
             answers = [c.strip() for c in clauses if c.strip() and fully_read(c.strip(), now.date(), data, turn.lang)]
-            if len(clauses) > 1 and answers:
+            if asked and len(clauses) > 1 and answers:
                 original = turn.user_text
                 turn.user_text = '、'.join(answers)
                 try:
