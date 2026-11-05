@@ -298,7 +298,7 @@ describe("en で各画面の固定の文が英語", () => {
 
   it("スマホの要約カード", () => {
     inLang("en", <PlanSummaryCard plan={OK} onOpen={() => {}} />);
-    expect(screen.getByRole("button", { name: "View plan (with map)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View plan" })).toBeInTheDocument();
     expect(screen.getByLabelText("Plan summary")).toHaveTextContent("Sun, Oct 18");
   });
 
