@@ -1048,7 +1048,7 @@ T.update(_kv({
     "lunch.position.morning": ("午前の体験の近く", "near the morning stop"),
     "lunch.position.afternoon": ("午後の体験の近く", "near the afternoon stop"),
     "experience.more": ("こんなのはどうですか？気になるものを選んでください。", "How about these? Choose anything that interests you."),
-    "experience.exhausted": ("今の条件で合うのはここまでです。ほかに気になる場所があれば、「自由に書く」から名前で教えてください。", 'These are all the options matching your conditions. If you have another place in mind, use “Write my own” to tell me its name.'),
+    "experience.exhausted": ("今の条件で合うのはここまでです。ほかに気になる場所があれば、入力欄に名前を書いてください。", 'These are all the options matching your conditions. If you have another place in mind, type its name in the message box.'),
     "intake.named_add": ("{title}も入れますね。", "I’ll include {title} too."),
     "experience.unavailable": ("「{title}」は{reason}ため、この日は組めません。近い体験から選んでください。", "{title} cannot be planned on this day because {reason}. Please choose a similar experience."),
     "experience.reason.weather": ("気象の警報・風などの利用条件に合わない", "weather warnings or wind conditions prevent the activity"),
