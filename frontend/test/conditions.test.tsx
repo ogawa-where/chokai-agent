@@ -722,3 +722,18 @@ it("出発地の候補は 登山口 → 道の駅 → その他 の順（中島�
   fireEvent.click(decrease);
   expect(screen.getByText("2 people")).toBeInTheDocument();
 });
+
+it("選択可能な日がない月へは移動できない", () => {
+  render(<Calendar value="2026-10-21" min="2026-10-20" max="2027-01-03" onSelect={vi.fn()} />);
+  const previous = screen.getByRole("button", { name: "前の月" });
+  const next = screen.getByRole("button", { name: "次の月" });
+  expect(previous).toBeDisabled();
+  fireEvent.click(previous);
+  expect(screen.getByRole("button", { name: "2026-10-21" })).toBeEnabled();
+  for (let i = 0; i < 3; i++) fireEvent.click(next);
+  expect(screen.getByRole("button", { name: "2027-01-03" })).toBeEnabled();
+  expect(next).toBeDisabled();
+  fireEvent.click(next);
+  expect(screen.getByRole("button", { name: "2027-01-03" })).toBeEnabled();
+  expect(previous).toBeEnabled();
+});

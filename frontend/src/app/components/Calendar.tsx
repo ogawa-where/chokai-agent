@@ -38,6 +38,7 @@ export function Calendar({
           type="button"
           className="plan-chip h-11 w-11 p-0"
           aria-label={t("conditions.previous")}
+          disabled={calendarDate(new Date(year, m, 1)).slice(0, 7) <= min.slice(0, 7)}
           onClick={() => setMonth(new Date(year, m - 1, 1))}
         >
           ‹
@@ -52,6 +53,7 @@ export function Calendar({
           type="button"
           className="plan-chip h-11 w-11 p-0"
           aria-label={t("conditions.next")}
+          disabled={calendarDate(new Date(year, m + 1, 1)) > max}
           onClick={() => setMonth(new Date(year, m + 1, 1))}
         >
           ›
