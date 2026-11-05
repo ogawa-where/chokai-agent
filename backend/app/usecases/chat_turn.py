@@ -1678,7 +1678,7 @@ async def stream_chat_turn(
     # 感想・お礼は聞き取りの答えではない。「それで」「OK」「いつでも」などの進める返事だけは先に読む
     intake_payload = None if talk and not (proceed_reply(turn.user_text) or omakase_reply(turn.user_text)) \
         else await plan_day_module.answer_pending_intake(turn, settings)
-    clarified = None if intake_payload else clarification_payload(shown, turn.user_text, turn.lang)
+    clarified = None if intake_payload or turn.intake_question else clarification_payload(shown, turn.user_text, turn.lang)
     if clarified is not None:
         turn.payloads.append(clarified)
         # 計画60のカードを維持する。説明だけでは新しいプランを発行しない。
@@ -2163,6 +2163,15 @@ async def stream_chat_turn(
             plan_mode = True
             extra_calls += 1
             exclude_from = None
+    if turn.intake_question and shown:
+        from app.usecases.pending_reply import with_pending_card
+        pending = with_pending_card(shown)
+        if pending.question:
+            prompt = pending.question.text
+            prefix = 'Next, ' if turn.lang == 'en' else '続けて、'
+            body = final[0] if final is not None else "".join(answer)
+            final = (body.rstrip() + '\n' + prefix + prompt,
+                     final[1] if final is not None else [])
     if final is not None:
         answer = [final[0]]
         yield _event("answer_replace", AnswerReplaceEvent(text=final[0], reasons=final[1]))

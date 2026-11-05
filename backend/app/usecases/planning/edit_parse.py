@@ -166,10 +166,19 @@ def is_plan_reflection(text: str) -> bool:
     return bool(re.search(r'楽しそう|しちゃう|出かけちゃう|it.d be fun to|i.ll always', t))
 
 
-def is_plan_question(text: str) -> bool:
+def is_plan_question(text: str, *, intake: bool = False) -> bool:
     t = _norm(text)
     if explicit_operation(t):
         return False
+    if intake:
+        from app.usecases.pending_reply import question
+        # 「どれでもよいですか？」「何でもいいです」は問いへの答え（こだわり無し）であって情報の質問ではない
+        if re.search(r'どれでも|何でも|なんでも|どっちでも|どちらでも|お任せ|おまかせ|\b(?:any(?:thing)? is fine|either is fine|whichever)\b', t):
+            return False
+        if question(t) or re.search(
+                r'大丈夫|天気|降水|気温|時間|営業|料金|駐車|トイレ|行き方|'
+                r'\b(?:weather|forecast|temperature|rainfall|opening hours|fees|parking|toilets?|directions)\b', t):
+            return True
     return bool(re.search(
         r'由来|名前.*(?:何|なに|不思議)|何分|何時間|どのくらいかかる|'
         r'(?:雨|雷|暗|天気).*(?:方がいい|ほうがいい|どうする|どうしたら)|'

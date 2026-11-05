@@ -230,6 +230,7 @@ class PlanTurn:
     weather: WeatherContext | None = None  # テスト用。None なら気象庁（キャッシュつき）
     # コードが書く文（プラン・注記・本文）の言語（users.lang。設計書 2026-10-17 §7.1）。LLM の答えは発話の言語
     lang: str = "ja"
+    intake_question: bool = False  # 聞き取りを保ったまま情報の質問に答える
     intake_reading: bool = False
     intake_questions: bool = False
     intake_voi: bool = True
@@ -1754,6 +1755,9 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     shortcut = await answer_pending_intake(turn, s)
     if shortcut is not None:
         return shortcut
+    if turn.intake_question and turn.plan_payload is not None:
+        turn.question = True
+        return turn.plan_payload
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     data = get_planning_data(s)
     prev = turn.current_state()
@@ -3167,7 +3171,7 @@ def bare_recommendation(text: str) -> bool:
 
 
 _STOP_QUESTIONS = re.compile(
-    r'もう(?:組んで|作って|プランを)|早く(?:組|作)|とりあえず(?:組|作|プラン)|'
+    r'(?:聞き取りを|質問を)?やめて[、。\s]*進めて|もう(?:組んで|作って|プランを)|早く(?:組|作)|とりあえず(?:組|作|プラン)|'
     r'\bjust (?:make|build|plan)\b|\bplan it now\b|\bthat[\']?s enough questions\b|\bstop asking\b', re.I)
 
 
@@ -3403,7 +3407,28 @@ async def answer_pending_intake(turn, settings):
     action = omakase_action(shown) if delegated else pending_intake_action(turn.plan_payload,turn.user_text,turn.lang,now.date())
     if action is None:
         from app.usecases.planning.intake_read import read_pending
-        return await read_pending(turn, settings)
+        payload = await read_pending(turn, settings)
+        if payload is None and shown and intake_active(shown.plan_state):
+            # 質問と条件が別の句なら、読めた答えを優先して反映する。
+            from app.usecases.planning.intake_read import fully_read
+            from app.usecases.planning.edit_parse import is_plan_question
+            clauses = re.split(r'[?？。!！]', turn.user_text)
+            # 句のどれかが質問のときだけ分ける（「写真を撮りたい。元滝伏流水へ」のような希望の文は従来どおり）
+            asked = any(c.strip() and is_plan_question(c.strip(), intake=True) for c in clauses)
+            answers = [c.strip() for c in clauses if c.strip() and fully_read(c.strip(), now.date(), data, turn.lang)]
+            if asked and len(clauses) > 1 and answers:
+                original = turn.user_text
+                turn.user_text = '、'.join(answers)
+                try:
+                    payload = await read_pending(turn, settings)
+                finally:
+                    turn.user_text = original
+        if payload is None and shown and shown.status in ('need_question', 'need_date', 'need_time', 'need_experience') and intake_active(shown.plan_state):
+            from app.usecases.planning.edit_parse import is_plan_question
+            from app.usecases.pending_reply import pending_clarification
+            if pending_clarification(shown, turn.user_text) != 'explain' and is_plan_question(turn.user_text, intake=True):
+                turn.intake_question = True
+        return payload
     state = turn.current_state()
     before_names = max((h.seq for h in state.history), default=0)
     remember_intake_names(state, turn.user_text, data)
