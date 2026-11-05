@@ -102,6 +102,7 @@ class TurnPrep:
     # コードが書く文（プラン・説明文）の言語＝利用者の users.lang（§7。LLM の答えは発話の言語のまま）
     lang: str = "ja"
     question_message: str | None = None
+    previous_plan: dict | None = None
 
 
 async def get_own_conversation(repos: Repos, user: UserRow, conversation_id: int) -> ConversationRow:
@@ -214,6 +215,22 @@ async def previous_activities(repos, user_id, conversation_id):
     return []
 
 
+async def previous_plan(repos, user_id, conversation_id):
+    """直前の会話の最後の ok。無ければ本人の最新登録プラン。"""
+    rows = [c for c in await repos.list_conversations(user_id)
+            if c.id != conversation_id and c.deleted_at is None]
+    rows.sort(key=lambda c: (c.last_at, c.id), reverse=True)
+    if rows:
+        for snap in reversed(await repos.list_snapshots(rows[0].id)):
+            if snap.payload.get('status') == 'ok':
+                return snap.payload
+    for saved in await repos.list_saved(user_id):
+        snap = await repos.get_snapshot(saved.snapshot_id)
+        if snap and snap.payload.get('status') == 'ok':
+            return snap.payload
+    return None
+
+
 def history_message(row, lang: str) -> ChatMessage:
     """保存した本文は変えず、コードの行程だけを履歴で圧縮する。"""
     meta = row.meta or {}
@@ -296,7 +313,9 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         plan_state.intake = True
     if plan_state:
         device_origin(plan_state,here,norm_lang(user.lang))
-    return TurnPrep(conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
+    from app.usecases.planning.previous_plan import reuse_requested
+    previous = await previous_plan(repos, user.id, conv.id) if reuse_requested(text) else None
+    return TurnPrep(previous_plan=previous, conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
                     plan_payload=plan_payload, lang=norm_lang(user.lang), question_message=question_message)
 
 

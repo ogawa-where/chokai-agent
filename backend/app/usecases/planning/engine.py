@@ -177,7 +177,12 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         shown = plan(state, now, weather, data=data, lang=lang)
         return rebuild(shown, action.chip_id[len('direction:'):], now, weather, data, lang)
     stage("read")
+    if state.repeat_plan_ids:
+        state = state.model_copy(deep=True)
+        state.day.keep_only = list(state.repeat_plan_ids)
     payload = _plan(state, now, weather, action, data, lang)
+    from app.usecases.planning.previous_plan import apply_repeat_note
+    apply_repeat_note(payload, lang, now, weather, data)
     if payload.status in ("need_question", "need_date", "need_time", "need_experience"):
         stage("experience" if payload.status == "need_experience" else "next_question")
     elif payload.status == "ok":
