@@ -1553,15 +1553,16 @@ export function ChatScreen({
                 </button>
               )}
               <div className="w-full max-w-[680px] mx-auto">
+                {composerBox}
+                {/* 免責は ChatGPT / Claude と同じく入力欄の下に 1 行だけ（2026-11-05） */}
                 {started && (
                   <p
-                    className="chat-disclaimer text-muted-foreground text-left pb-1.5"
+                    className="chat-disclaimer text-muted-foreground pt-1.5"
                     style={{ fontSize: "14px" }}
                   >
                     {t("chat.disclaimer")}
                   </p>
                 )}
-                {composerBox}
               </div>
             </div>
           </>

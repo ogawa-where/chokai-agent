@@ -1155,16 +1155,20 @@ body { font-variant-numeric: tabular-nums; }
 .model-admin { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; font-size: 14px; }
 .model-option:focus-visible, .model-trigger:focus-visible, .model-admin:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 @media (max-width: 359px) {
-  .composer-input { padding-right: 18px; padding-bottom: 58px; }
+  .composer-input { padding-right: 100px; }
 }
 
 .route-segments { display: inline-flex; flex-shrink: 0; border: 1px solid var(--input-border); border-radius: 9999px; padding: 2px; background: var(--card); }
 .route-segments [role="radio"] { min-height: 44px; min-width: 52px; padding: 0 10px; border-radius: 9999px; font-size: 14px; color: var(--foreground); }
 .route-segments [aria-checked="true"] { background: var(--primary); color: #fff; }
 .route-segments [role="radio"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+/* スマホ：入力欄は 1 行の丸い枠で、マイクと送信は右端に並べる（ChatGPT / Claude と同じ型）。
+   操作の列を下に置く 66px の余白は無くす。モデルの札（管理者だけ）は狭い画面では出さない。2026-11-05 */
 @media (max-width: 419px) {
-  .composer-input { padding-right: 18px; padding-bottom: 66px; }
+  .composer-input { padding-right: 100px; }
+  .composer .model-badge { display: none; }
 }
+.chat-disclaimer { text-align: center; }
 
 .model-trigger { min-width: 0; max-width: 100%; }
 .model-trigger > span { overflow: hidden; text-overflow: ellipsis; }

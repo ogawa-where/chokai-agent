@@ -401,8 +401,8 @@ const DICT = {
   "chat.rebuilding": { ja: "プランを組み直しています…", en: "Rebuilding the plan…" },
   "chat.scroll_bottom": { ja: "最下部へ移動", en: "Scroll to bottom" },
   "chat.disclaimer": {
-    ja: "この回答は公園の資料にもとづく参考情報です。開催時期・料金・運行状況は一次情報でご確認ください。",
-    en: "Answers are for reference, based on the park's materials. Check official sources for dates, prices and services.",
+    ja: "参考情報です。料金・運行は公式でご確認ください",
+    en: "For reference only. Check official sources for prices and services.",
   },
   "chat.account": { ja: "{name} さんのアカウント", en: "Account: {name}" },
   "chat.logout": { ja: "ログアウト", en: "Log out" },
