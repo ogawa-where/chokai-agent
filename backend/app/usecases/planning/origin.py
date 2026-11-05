@@ -25,6 +25,9 @@ def origin_label(o, lang):
 
 def resolve_place(text, data, lang='ja'):
     text = str(text).strip()
+    from app.usecases.planning.out_of_area import known_place
+    if known_place(text):
+        return None
     if text.startswith(('here:', 'tap:')):
         try:
             lat, lon = map(float,text.split(':', 1)[1].split(','))
@@ -78,6 +81,11 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None, ctx=No
     if unknown is not None:
         text = ("I couldn't find that place. Choose a nearby departure point or search for a place." if lang=='en' else
                 f'「{unknown}」の場所が分かりませんでした。近くの出発点を選ぶか、場所を検索してください。')
+    if unknown is not None:
+        from app.usecases.planning.out_of_area import outside_origin, refusal
+        outside = outside_origin(str(unknown), data, bare=True)
+        if outside:
+            text = refusal(outside, lang)
     opts = [] if unavailable else [QuestionOption(label='Current location' if lang=='en' else '現在地',action=PlanAction(kind='chip',chip_id='origin:here'))]
     by_id = {o.id: o for o in data.origins}
     # 登山口：その日に冬期閉鎖で出発地にできないもの（鉾立など）は出さない
@@ -138,6 +146,9 @@ def stated_origin(text, data, lang='ja'):
 
 
 def _origin_phrase(phrase, english, data, lang):
+    from app.usecases.planning.out_of_area import outside_origin
+    if outside_origin(phrase, data, bare=True):
+        return None
     found = resolve_place(phrase, data, lang)
     if found:
         return found
