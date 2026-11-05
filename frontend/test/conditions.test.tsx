@@ -93,6 +93,17 @@ it("過去と61日目は選べず、月送りができる", () => {
   expect(screen.getByRole("button", { name: "2026-12-20" })).toBeDisabled();
   expect(select).not.toHaveBeenCalled();
 });
+// 2026-11-06 B6：390px でも日付ボタンは幅・高さとも44px以上（7列×44px＋隙間2px×6＝320px、390pxの画面の余白が35px以内なら収まる）。
+it("日付のボタンは各列44px以上・高さ44px以上で、隙間を詰める", () => {
+  render(<Calendar value="2026-10-21" min="2026-10-20" max="2026-12-19" onSelect={vi.fn()} />);
+  const grid = screen.getByTestId("calendar-grid");
+  expect(grid.className).toContain("grid-cols-[repeat(7,minmax(44px,1fr))]");
+  expect(grid.className).toContain("gap-0.5");
+  const day = screen.getByRole("button", { name: "2026-10-21" });
+  expect(day.className).toMatch(/min-h-11/);
+  expect(day.className).toMatch(/min-w-11/);
+  expect(7 * 44 + 6 * 2).toBeLessThanOrEqual(390 - 2 * 16);
+});
 it("出発と終了をまとめる", () => {
   const action = setup();
   open("time");
