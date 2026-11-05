@@ -957,7 +957,7 @@ body { font-variant-numeric: tabular-nums; }
   border-radius: 10px;
   background: var(--attribution-card-bg);
   color: var(--attribution-text);
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.4;
   text-align: left;
   white-space: normal;
