@@ -74,7 +74,7 @@ _RULES: dict[str, dict[str, str]] = {
     "intake.help.weather_mode": {"ja": "雨の日も外を歩くか、屋内中心にするかを選びます。", "en": "Choose whether to walk outside in rain or stay mostly indoors."},
     "intake.help.peak_first": {"ja": "季節の見ごろを優先するかを選びます。", "en": "Choose whether seasonal highlights should come first."},
     "intake.help.avoid_previous": {"ja": "前に行った場所も入れるかを選びます。", "en": "Choose whether to include places visited before."},
-    "intake.help.end_time": {"ja": "出発する時刻に合わせて、回れる体験を選びます。", "en": "The starting time determines which experiences fit."},
+    "intake.help.end_time": {"ja": "終了する時刻に合わせて、回れる体験を選びます。", "en": "The ending time determines which experiences fit."},
 
     "auth.password_required": {"ja": "管理者のアカウントです。パスワードを入力してください。", "en": "This is an administrator account. Please enter your password."},
     "auth.password_wrong": {"ja": "パスワードが違います。", "en": "The password is incorrect."},
@@ -731,9 +731,8 @@ T: dict[str, dict[str, str]] = {
         # --- 場所の書かれていない質問の聞き返し（placeless.clarification） ---
         "clarify.from_plan": ("ほかの場所のことでしたら、場所の名前を教えてください。",
                               "If you mean another place, please tell me its name."),
-        "clarify.ask": ("どちらの場所のことですか？（例: {names}）場所の名前を教えていただければ、詳しくお調べします。",
-                        "Which place do you mean? (e.g., {names}) "
-                        "If you tell me the place name, I will look it up in detail."),
+        "clarify.ask": ("どちらの場所のことですか？（例: {names}）",
+                        "Which place do you mean? (e.g., {names})"),
         "clarify.names_sep": ("・", " / "),
         # --- 会話の定型文（chat_turn。照合で本文が落ちた・エラー） ---
         "answer.empty": ("答えを作れませんでした。資料から回答をまとめられなかったため、もう一度質問してください。"
@@ -1048,7 +1047,7 @@ T.update(_kv({
     "lunch.position.morning": ("午前の体験の近く", "near the morning stop"),
     "lunch.position.afternoon": ("午後の体験の近く", "near the afternoon stop"),
     "experience.more": ("こんなのはどうですか？気になるものを選んでください。", "How about these? Choose anything that interests you."),
-    "experience.exhausted": ("今の条件で合うのはここまでです。ほかに気になる場所があれば、「自由に書く」から名前で教えてください。", 'These are all the options matching your conditions. If you have another place in mind, use “Write my own” to tell me its name.'),
+    "experience.exhausted": ("今の条件で合うのはここまでです。ほかに気になる場所があれば、入力欄に名前を書いてください。", 'These are all the options matching your conditions. If you have another place in mind, type its name in the message box.'),
     "intake.named_add": ("{title}も入れますね。", "I’ll include {title} too."),
     "experience.unavailable": ("「{title}」は{reason}ため、この日は組めません。近い体験から選んでください。", "{title} cannot be planned on this day because {reason}. Please choose a similar experience."),
     "experience.reason.weather": ("気象の警報・風などの利用条件に合わない", "weather warnings or wind conditions prevent the activity"),

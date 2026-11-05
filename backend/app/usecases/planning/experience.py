@@ -386,4 +386,6 @@ def more_payload(shown, now, weather, data, lang="ja"):
         _push_history(state, "experience", "options", None, ",".join(decision.option_ids))
     else:
         payload.question.text = t("experience.exhausted", lang)
+        payload.question.options = [o for o in payload.question.options
+                                    if not (o.action.kind == "chip" and o.action.chip_id == "experience_more")]
     return payload

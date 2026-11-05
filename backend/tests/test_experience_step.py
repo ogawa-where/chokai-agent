@@ -512,7 +512,13 @@ def test_more_cards_until_exhausted_and_single_remaining():
         p = more_payload(p, NOW, None, D)
         ids = {o.activity_id for o in p.question.options if o.activity_id}
         if p.question.text.startswith('今の条件で合うのはここまで'):
-            assert p.question.options == old.question.options
+            assert ids == {o.activity_id for o in old.question.options if o.activity_id}
+            assert not any(o.action.chip_id == "experience_more" for o in p.question.options)
+            for lang in ("ja", "en"):
+                from app.usecases.i18n import t
+                text = t("experience.exhausted", lang)
+                assert "自由に書く" not in text and "Write my own" not in text
+                assert ("入力欄" if lang == "ja" else "message box") in text
             break
         assert p.question.text.startswith('こんなのはどうですか？')
         assert not ids & seen

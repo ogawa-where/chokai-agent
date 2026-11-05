@@ -330,3 +330,11 @@ async def test_never_ends_with_the_empty_template_when_tool_results_exist(store_
     last = llm.seen_messages[-1]
     assert last[-1].content == BUDGET_INSTRUCTION and not llm.seen_tools[-1]
     assert any(getattr(m, "type", "") == "tool" for m in last)
+
+
+@pytest.mark.parametrize("lang", ["ja", "en"])
+def test_clarification_only_asks_for_the_missing_place(lang):
+    from app.usecases.i18n import t
+    text = t("clarify.ask", lang, names="鉾立")
+    assert text == ("どちらの場所のことですか？（例: 鉾立）" if lang == "ja"
+                    else "Which place do you mean? (e.g., 鉾立)")
