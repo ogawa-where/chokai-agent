@@ -49,3 +49,22 @@ describe("BottomSheet focus does not scroll the conversation behind it", () => {
     opener.remove();
   });
 });
+
+it("textarea も Tab の巡回に入る（末尾の textarea から Tab で先頭へ戻る）", () => {
+  render(
+    <LangProvider initial="ja">
+      <BottomSheet open title="入力" onClose={vi.fn()}>
+        <button type="button">最初</button>
+        <textarea aria-label="メモ" />
+      </BottomSheet>
+    </LangProvider>,
+  );
+  const first = screen.getByRole("button", { name: "閉じる" });
+  const area = screen.getByLabelText("メモ");
+  area.focus();
+  fireEvent.keyDown(document, { key: "Tab" });
+  expect(document.activeElement).toBe(first);
+  first.focus();
+  fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(area);
+});

@@ -855,11 +855,16 @@ export function PlanOverlay({
               onOpenRoute={() => setRouteOpen((n) => n + 1)}
               trailing={<>
                 {busy && (
-                  <Loader2
-                    size={16}
-                    className="animate-spin shrink-0 text-muted-foreground"
-                    aria-label={t("plan.updating")}
-                  />
+                  <>
+                    <Loader2
+                      size={16}
+                      className="animate-spin shrink-0 text-muted-foreground"
+                      aria-hidden
+                    />
+                    <span role="status" className="sr-only" data-testid="plan-updating-status">
+                      {t("plan.updating")}
+                    </span>
+                  </>
                 )}
                 <button
                   ref={backRef}
@@ -879,6 +884,7 @@ export function PlanOverlay({
             上へ流れ、行程が全高を使える）。ヘッダーは固定。 */}
         <div
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+          aria-busy={busy}
           data-testid="plan-scroll"
         >
           <div className="overlay-map">
