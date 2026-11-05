@@ -9,7 +9,6 @@ PAIRS = [
     ('intake.skip', 'answer.skip', '決めずに進める', '決めずに進めてください', 'Skip for now', 'Skip this for now.'),
     ('option.omakase', 'answer.omakase', 'おまかせで組む', 'おまかせで組んでください', 'Leave it to me', "I'll leave it to you"),
     ('values.omakase', 'values.omakase_answer', 'おまかせ', 'おまかせします', 'Leave it to you', "I'll leave it to you"),
-    ('values.same', 'values.same_answer', '同じで', '前回と同じでお願いします', 'Same as last time', 'Same as last time, please'),
     ('question.party_solo', 'answer.party_solo', 'ひとり', 'ひとりで行きます', 'Just me', 'Just me'),
     ('question.party_two', 'answer.party_two', '大人2人', '大人2人で行きます', '2 adults', 'Two adults'),
     ('question.party_group', 'answer.party_group', '大人3人以上', '大人3人以上で行きます', '3+ adults', 'Three or more adults'),

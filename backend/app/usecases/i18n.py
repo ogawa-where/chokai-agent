@@ -265,9 +265,6 @@ T: dict[str, dict[str, str]] = {
     # 計画32 Task 4
     "question.values": {"ja": "その日を、どんな時間にしたいですか？近いものを2つまで選んでください。", "en": "How would you like to spend the day? Choose up to two."},
     "values.answer": {"ja": "「{label}」がいいです", "en": '"{label}", please'},
-    "values.confirm": {"ja": "前回は{values}でしたね。今回も同じでよいですか？", "en": "Last time you chose {values}. Same again this time?"},
-    "values.same": {"ja": "同じで", "en": "Same as last time"},
-    "values.same_answer": {"ja": "前回と同じでお願いします", "en": "Same as last time, please"},
     "values.omakase": {"ja": "おまかせ", "en": "Leave it to you"},
     "values.omakase_answer": {"ja": "おまかせします", "en": "I'll leave it to you"},
     "values.ack": {"ja": "{values}を大事にしますね。", "en": "I'll keep {values} at the heart of the day."},
