@@ -67,7 +67,7 @@ def test_events_ownership_and_storage(api):
 
 
 @pytest.mark.parametrize('data', [
-    {'kind': 'pin', 'no': -1}, {'kind': 'pin', 'no': 51}, {'kind': 'leg', 'from_no': 51},
+    {'kind': 'pin', 'no': -1}, {'kind': 'pin', 'no': 101}, {'kind': 'leg', 'from_no': 101},
     {'kind': 'leg', 'to_no': -1}, {'kind': 'pin', 'no': True}, {'kind': 'other'},
     {'kind': 'pin', 'extra': 1}, {'kind': 'activity', 'no': 1.5},
 ])
