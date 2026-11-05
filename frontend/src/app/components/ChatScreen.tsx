@@ -41,6 +41,7 @@ import { statusFromTool, type BeechStatus } from "../lib/beech";
 
 import { useRoute } from "../lib/useRoute";
 import { Sidebar } from "./Sidebar";
+import { HomeForest } from "./HomeForest";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -1160,7 +1161,7 @@ export function ChatScreen({
 
   const greetingBlock = (
     <div className="empty-greeting w-full text-center">
-      <div className="empty-tree"><BeechThinking status="done" size="md" /></div>
+      <HomeForest showRidge={empty && plan === null}>
       <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "24px" }}>
         {t("app.name")}
       </h1>
@@ -1173,11 +1174,7 @@ export function ChatScreen({
       <p data-testid="empty-scope" className="empty-scope mt-2 text-muted-foreground leading-[1.7] balanced-text" style={{ fontSize: "14px" }}>
         {t("chat.scope")}
       </p>
-      {empty && plan === null && (
-        <svg data-testid="empty-ridge" aria-hidden="true" viewBox="0 0 300 34" className="empty-ridge" fill="none">
-          <path d="M1 31 L35 29 L60 26 L82 23 L103 18 L121 15 L138 8 L148 10 L158 3 L166 7 L175 6 L188 15 L207 19 L227 24 L251 27 L278 29 L299 31" stroke="var(--primary)" strokeWidth="1.2" />
-        </svg>
-      )}
+      </HomeForest>
 
     </div>
   );

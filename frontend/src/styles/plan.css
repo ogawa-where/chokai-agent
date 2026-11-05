@@ -715,7 +715,17 @@
   height: auto;
   margin: 12px auto 0;
   opacity: .35;
+  transition: width .6s ease-out, opacity .6s ease-out;
 }
+/* 隠し機能：木を植えると稜線が少し広がり、山が浮かぶ（HomeForest） */
+.empty-ridge.is-mountain { width: min(220px, 100%); opacity: .5; }
+.forest-plant { display: inline-flex; background: none; border: 0; padding: 0; border-radius: 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.forest-plant:active { transform: scale(.96); }
+.forest-plant:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.forest-tree { animation: forest-pop .45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.forest-mountain { transition: opacity 1.2s ease-out; }
+@keyframes forest-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .forest-tree { animation: none; } .empty-ridge { transition: none; } }
 .empty-column { display: flex; flex-direction: column; min-height: 100%; }
 .empty-mobile { margin-block: auto; padding-block: 24px; }
 .starters {
