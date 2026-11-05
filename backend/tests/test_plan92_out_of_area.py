@@ -8,8 +8,8 @@ def test_dictionary(text, label):
 
 
 def test_bbox_and_local_names():
-    assert len(PLACES) == 25
-    assert all(not (38.80 <= lat <= 39.55 and 139.70 <= lon <= 140.40) for label, lat, lon, *_ in PLACES if label != '庄内空港')
+    assert len(PLACES) == 24
+    assert all(not (38.80 <= lat <= 39.55 and 139.70 <= lon <= 140.40) for label, lat, lon, *_ in PLACES)
     assert known_place('秋田県立大学本荘キャンパス') is None
     assert outside_origin('未知試験駅', bare=True) == '未知試験駅'
     assert outside_origin('仙台に行きたい') is None
