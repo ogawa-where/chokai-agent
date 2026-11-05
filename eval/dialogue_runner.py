@@ -274,7 +274,9 @@ def values_option(options, turn, lang='ja'):
 def experience_option(options, requested=None):
     """希望する体験札を選び、未提示なら自由文回答へ戻す。"""
     if requested is None:
-        return next(o for o in options if o['action'].get('chip_id') == 'omakase')
+        # 計画91：札の下に「おまかせ」は無い。指定が無ければ先頭の札を選ぶ。
+        return (next((o for o in options if o['action'].get('chip_id') == 'omakase'), None)
+                or next(o for o in options if o.get('activity_id')))
     return next((o for o in options if o.get('activity_id') == requested
                  or o['action'].get('value') == requested), None)
 
