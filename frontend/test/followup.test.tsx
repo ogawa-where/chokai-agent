@@ -12,6 +12,7 @@ import needDateFixture from "./fixtures/plan_need_date.json";
 import { ChatScreen } from "../src/app/components/ChatScreen";
 import { AuthError } from "../src/app/lib/auth";
 import {
+  PlanOverlay,
   PlanPanel,
   PlanSummaryCard,
   type PlanControls,
@@ -196,6 +197,16 @@ describe("外した体験", () => {
       within(box).getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }),
     );
     expect(onAction).toHaveBeenCalledWith({ kind: "restore", activity_id: "ACT-0202" });
+  });
+
+  it("スマホの行程は更新中、読み上げ用の状態文と aria-busy を持つ", () => {
+    const { unmount } = render(<PlanOverlay controls={controls(OK, { busy: true })} onClose={vi.fn()} />);
+    expect(screen.getByTestId("plan-updating-status")).toHaveTextContent("更新中");
+    expect(screen.getByTestId("plan-scroll")).toHaveAttribute("aria-busy", "true");
+    unmount();
+    render(<PlanOverlay controls={controls(OK)} onClose={vi.fn()} />);
+    expect(screen.queryByTestId("plan-updating-status")).toBeNull();
+    expect(screen.getByTestId("plan-scroll")).toHaveAttribute("aria-busy", "false");
   });
 
   it("外した体験が無ければ出さない。更新中は「戻す」を押せない", () => {
