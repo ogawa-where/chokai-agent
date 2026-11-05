@@ -760,6 +760,15 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             base.plan_state = state
             payload = rebuild(base, action.chip_id[len('direction:'):], now.astimezone(JST), weather, data, lang)
             payload.first_ok = False
+        elif (action and action.kind == 'chip' and action.chip_id == 'experience_more'
+                and previous_payload and previous_payload.status == 'need_experience' and previous_payload.question):
+            from app.crud.jma_client import fetch_weather_context
+            from app.usecases.planning.experience import more_payload
+            weather = await fetch_weather_context(settings=settings or get_settings())
+            base = previous_payload.model_copy(deep=True)
+            base.plan_state = state
+            payload = more_payload(base, now.astimezone(JST), weather, data, lang)
+            payload.first_ok = False
         elif edit_action and previous_payload:
             from app.crud.activity_store import get_planning_data
             from app.crud.jma_client import fetch_weather_context

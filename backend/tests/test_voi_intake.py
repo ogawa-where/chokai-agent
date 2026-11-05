@@ -163,7 +163,7 @@ def test_complete_flow_from_values(lang):
     if lang == 'en':
         assert not JA.search(p.question.text)
         assert all(o.answer and not JA.search(o.answer) for o in p.question.options)
-    p = call(p.plan_state,p.question.options[-1].action,lang)
+    p = call(p.plan_state,p.question.options[0].action,lang)
     assert p.status == 'need_date'
     p = call(p.plan_state,PlanAction(kind='set_condition',key='visit_date',value=DAY.isoformat()),lang)
     assert p.status == 'need_question' and p.question.key == 'stay'
