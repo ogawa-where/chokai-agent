@@ -770,7 +770,13 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             action = pending_intake_action(previous_payload,answer,lang,now.astimezone(JST).date())
             text_shortcut = action is not None
         edit_action = action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit')
-        if (action and action.kind == 'chip' and (action.chip_id or '').startswith('direction:')
+        from app.usecases.planning.out_of_area import outside_origin, rejected_plan
+        origin_values = ([action.value] if action and action.kind == 'set_condition' and action.key == 'origin' else
+                         [i.value for i in action.items or [] if i.key == 'origin'] if action and action.kind == 'set_conditions' else [])
+        outside = next((place for value in origin_values if (place := outside_origin(str(value), data, bare=True))), None)
+        if outside and previous_payload and previous_payload.status == 'ok':
+            payload = rejected_plan(previous_payload, outside, lang)
+        elif (action and action.kind == 'chip' and (action.chip_id or '').startswith('direction:')
                 and previous_payload):
             from app.crud.jma_client import fetch_weather_context
             from app.usecases.planning.directions import rebuild
