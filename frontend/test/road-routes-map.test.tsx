@@ -519,7 +519,7 @@ it("重なるピンのクリックと Space は最初の番号を選ぶ", () => 
     { no: 1, lat: 39.2, lon: 140, title: "最初", label: "同じ場所" },
     { no: 3, lat: 39.2, lon: 140, title: "次", label: "同じ場所" },
   ]} onSelect={onSelect} />);
-  expect(leaflet.api.marker).toHaveBeenLastCalledWith([39.2, 140], expect.objectContaining({ keyboard: true }));
+  expect(leaflet.api.marker).toHaveBeenLastCalledWith([39.2, 140], expect.objectContaining({ keyboard: false }));
   const marker = leaflet.api.marker.mock.results.at(-1)!.value;
   // Enter は Leaflet が click に変換する。Space も同じ click に渡す。
   marker.fire("click");

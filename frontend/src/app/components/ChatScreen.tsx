@@ -979,17 +979,25 @@ export function ChatScreen({
   const plan = planner.plan;
   const [comparing, setComparing] = useState(false);
   const [proposals, setProposals] = useState<Proposal[]>([]);
+  // 案の一覧の取得：失敗を黙って隠さず、1行と「もう一度」を出す（2026-11-06 B7）。
+  const [proposalsState, setProposalsState] = useState<"loading" | "ready" | "error">("loading");
+  const [proposalsRetry, setProposalsRetry] = useState(0);
   const [selectedProposal, setSelectedProposal] = useState<PlanPayload | null>(null);
   useEffect(() => {
     let active = true;
     setSelectedProposal(null);
     setComparing(false);
     setProposals([]);
+    setProposalsState("loading");
     if (conversationId !== null && plan?.proposal_no) getProposals(conversationId).then(rows => {
-      if (active) setProposals(rows);
-    }).catch(e => { if (active && e instanceof AuthError) onAuthError?.(); });
+      if (active) { setProposals(rows); setProposalsState("ready"); }
+    }).catch(e => {
+      if (!active) return;
+      if (e instanceof AuthError) onAuthError?.();
+      else setProposalsState("error");
+    });
     return () => { active = false; };
-  }, [conversationId, plan?.snapshot_id, plan?.proposal_no]);
+  }, [conversationId, plan?.snapshot_id, plan?.proposal_no, proposalsRetry]);
   const displayedPlan = selectedProposal ?? plan;
   const historical = !!selectedProposal && selectedProposal.snapshot_id !== plan?.snapshot_id;
   const openProposal = (payload: PlanPayload) => {
@@ -1006,6 +1014,10 @@ export function ChatScreen({
       <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.previous")} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1].payload)}><ChevronLeft size={20} aria-hidden /></button>
       <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.next")} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1].payload)}><ChevronRight size={20} aria-hidden /></button>
       {proposals.length >= 2 && <button type="button" className="plan-text-button" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>{t("compare.title")}</button>}
+      {proposalsState === "error" && <>
+        <span role="status">{t("proposal.load_failed")}</span>
+        <button type="button" className="plan-text-button" onClick={() => setProposalsRetry(n => n + 1)}>{t("proposal.retry")}</button>
+      </>}
       {historical && <button type="button" className="plan-text-button" onClick={() => setSelectedProposal(null)}>{t("proposal.latest")}</button>}
     </div>
   ) : null;
@@ -1157,6 +1169,9 @@ export function ChatScreen({
         style={{ fontSize: "16px" }}
       >
         {t("chat.greeting")}
+      </p>
+      <p data-testid="empty-scope" className="empty-scope mt-2 text-muted-foreground leading-[1.7] balanced-text" style={{ fontSize: "14px" }}>
+        {t("chat.scope")}
       </p>
       {empty && plan === null && (
         <svg data-testid="empty-ridge" aria-hidden="true" viewBox="0 0 300 34" className="empty-ridge" fill="none">

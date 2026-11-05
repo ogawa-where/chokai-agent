@@ -57,7 +57,8 @@ export function Calendar({
           ›
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-sm">
+      <div data-testid="calendar-grid"
+        className="grid grid-cols-[repeat(7,minmax(44px,1fr))] gap-0.5 text-center text-sm">
         {(lang === "ja"
           ? ["日", "月", "火", "水", "木", "金", "土"]
           : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -81,7 +82,7 @@ export function Calendar({
               disabled={disabled}
               aria-pressed={date === value}
               onClick={() => onSelect(date)}
-              className="plan-chip min-h-11 min-w-0 p-0 disabled:opacity-30"
+              className="plan-chip min-h-11 min-w-11 p-0 disabled:opacity-30"
             >
               {i + 1}
             </button>

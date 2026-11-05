@@ -10,8 +10,12 @@ vi.mock("../src/app/components/PlanMap", () => ({ default: () => <div /> }));
 vi.mock("../src/app/components/BeechThinking", () => ({ BeechThinking: () => <div /> }));
 vi.mock("../src/app/lib/conversations", async importOriginal => ({
   ...await importOriginal<typeof import("../src/app/lib/conversations")>(),
-  getProposals: async () => [first, second].map((payload, i) => ({ proposal_no: i + 1, snapshot_id: payload.snapshot_id, payload })),
+  getProposals: async () => {
+    if (failProposals > 0) { failProposals--; throw new Error("network"); }
+    return [first, second].map((payload, i) => ({ proposal_no: i + 1, snapshot_id: payload.snapshot_id, payload }));
+  },
 }));
+let failProposals = 0;
 const first = { ...fixture, proposal_no: 1, proposal_note: "", snapshot_id: 101 } as PlanPayload;
 const second = { ...fixture, proposal_no: 2, proposal_note: "車なし", snapshot_id: 102 } as PlanPayload;
 afterEach(() => vi.unstubAllGlobals());
@@ -94,4 +98,22 @@ it("会話で次の案を受け取っても前のカードを上書きしない"
   expect(cards[0]).toHaveTextContent("案1");
   expect(cards[0]).not.toHaveTextContent("車なし");
   expect(cards[1]).toHaveTextContent("案2 — 車なし");
+});
+
+// 2026-11-06 B7：案の一覧の取得に失敗したら、黙って「比べる」を消さず、1行と「もう一度」を出す。
+it("案の一覧を取れなかったら失敗の1行と「もう一度」を出し、押すと取り直して「比べる」が出る", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200 })));
+  failProposals = 1;
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => ({
+    conversation: { id: 10, title: "案の相談", started_at: "2026-11-03", last_at: "2026-11-03" },
+    messages: [first, second].map((p, i) => ({ id: i + 1, role: "assistant" as const, content: `提案${i + 1}`, created_at: "2026-11-03", meta: { kind: "plan_reply", plan_payload: p } })),
+    plan: second, snapshot_id: 102,
+  })} />);
+  fireEvent.click((await screen.findAllByTestId("plan-summary-open"))[0]);
+  const nav = await screen.findByTestId("proposal-navigation");
+  expect(await within(nav).findByRole("status")).toHaveTextContent("案の一覧を読み込めませんでした");
+  expect(within(nav).queryByRole("button", { name: "比べる" })).toBeNull();
+  fireEvent.click(within(nav).getByRole("button", { name: "もう一度" }));
+  expect(await within(nav).findByRole("button", { name: "比べる" })).toBeInTheDocument();
+  expect(within(nav).queryByRole("status")).toBeNull();
 });

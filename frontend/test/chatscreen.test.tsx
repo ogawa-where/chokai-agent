@@ -87,6 +87,13 @@ afterEach(() => {
 });
 
 describe("挨拶と入力バー", () => {
+  it("挨拶の下に、できることと対象外を1行で出す（14px）", async () => {
+    render(<ChatScreen onSend={vi.fn()} />);
+    const scope = await screen.findByTestId("empty-scope");
+    expect(scope).toHaveTextContent("鳥海山周辺の日帰りプランを組んだり、場所や天気の質問に答えます（宿泊・ほかの地域は対象外）");
+    expect(scope.style.fontSize).toBe("14px");
+  });
+
   it("会話が無いときシステム名の挨拶とスターターと入力バーを出す", async () => {
     render(<ChatScreen onSend={vi.fn()} />);
 
@@ -113,7 +120,7 @@ describe("挨拶と入力バー", () => {
     const { container } = render(<ChatScreen onSend={d.onSend} />);
     const heading = screen.getByRole("heading", { level: 1 });
     const ridge = screen.getByTestId("empty-ridge");
-    expect(heading.nextElementSibling?.nextElementSibling).toBe(ridge);
+    expect(heading.nextElementSibling?.nextElementSibling?.nextElementSibling).toBe(ridge);
     expect(heading.nextElementSibling).toHaveTextContent(/鳥海国定公園での一日をいっしょに考えます。/);
     expect(heading.parentElement).toHaveClass("w-full", "text-center");
     expect(ridge.parentElement).not.toBe(container.querySelector(".composer")?.parentElement);

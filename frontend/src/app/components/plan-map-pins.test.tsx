@@ -1,4 +1,6 @@
-import { fireEvent, render } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import * as L from "leaflet";
 import PlanMap, { groupPixelPoints, pinName, type MapPoint } from "./PlanMap";
@@ -86,4 +88,100 @@ it("近接する別座標の2へ、分離する縮尺まで寄せる", () => {
   });
   render(<PlanMap points={near} showRoute={false} focus={{ no: 2, seq: 1 }} />);
   expect(setView).toHaveBeenLastCalledWith([near[1].lat, near[1].lon], 17, expect.anything());
+});
+
+
+// 2026-11-06 B5：見た目30pxのまま、触れる範囲を44pxにする。重ねた札は中心の真ん中で当たりを分ける。
+it("番号ピンの当たり判定を44px四方に広げ、重ねた札では隣との境で分ける", () => {
+  const css = readFileSync(path.resolve(__dirname, "../../styles/plan.css"), "utf8");
+  expect(css).toMatch(/\.plan-pin-number::before \{[^}]*inset: -9px/);
+  expect(css).toMatch(/:not\(:only-child\)::before \{ left: 4px; right: 4px; \}/);
+  expect(css).toMatch(/:first-child::before \{ left: -9px; \}/);
+  expect(css).toMatch(/:last-child::before \{ right: -9px; \}/);
+  // 見た目は30pxのまま。
+  expect(css).toMatch(/--pin-size: 30px/);
+});
+
+// 2026-11-06 B9：まとめた札は番号ごとに Tab で止まり、Enter/Space で選べる。作り直してもフォーカスが残る。
+it("まとめた札は番号ごとに操作でき、縮尺の変更でフォーカスが同じ番号に残る", () => {
+  let scale = 1;
+  let map: L.Map | undefined;
+  const original = L.Map.prototype.latLngToContainerPoint;
+  vi.spyOn(L.Map.prototype, "latLngToContainerPoint").mockImplementation(function (this: L.Map, value) {
+    map = this;
+    const coord = L.latLng(value);
+    if (coord.lat === 39) return L.point((coord.lng - 140) * 1000 * scale, 0);
+    return original.call(this, value);
+  });
+  const onSelect = vi.fn();
+  const { container } = render(<PlanMap points={points} onSelect={onSelect} showRoute={false} />);
+  const numbers = container.querySelectorAll<HTMLElement>(".plan-pin-number");
+  expect([...numbers].map((n) => n.getAttribute("aria-label"))).toEqual(["1 地点1", "2 地点2", "3 地点3"]);
+  for (const n of numbers) {
+    expect(n).toHaveAttribute("tabindex", "0");
+    expect(n).toHaveAttribute("role", "button");
+  }
+  expect(container.querySelector(".plan-pin")).not.toHaveAttribute("tabindex");
+  numbers[1].focus();
+  fireEvent.keyDown(numbers[1], { key: "Enter" });
+  fireEvent.keyDown(numbers[2], { key: " " });
+  expect(onSelect.mock.calls).toEqual([[2], [3]]);
+  // ズームで作り直しても、フォーカスは同じ番号の札に戻る（離れて単独になった札はピン本体）。
+  scale = 10;
+  numbers[1].focus();
+  act(() => { map!.fire("zoomend"); });
+  expect(document.activeElement).toHaveAttribute("aria-label", "2 地点2");
+  scale = 1;
+  act(() => { map!.fire("resize"); });
+  expect(document.activeElement).toHaveAttribute("aria-label", "2 地点2");
+  expect((document.activeElement as HTMLElement).dataset.no).toBe("2");
+});
+
+// 2026-11-06 B4：背景（国土地理院の代替も）が読めないとき、一覧は使えると伝えて再試行できる。
+it("代替の地図タイルも読めないとき、案内と「もう一度」を出す", () => {
+  vi.useFakeTimers();
+  try {
+    const layers: L.Layer[] = [];
+    const add = L.Map.prototype.addLayer;
+    vi.spyOn(L.Map.prototype, "addLayer").mockImplementation(function (this: L.Map, layer: L.Layer) {
+      layers.push(layer);
+      return add.call(this, layer);
+    });
+    const { container } = render(<PlanMap points={points} showRoute={false} />);
+    const tiles = layers.find((l) => l instanceof L.TileLayer) as L.TileLayer;
+    const redraw = vi.spyOn(tiles, "redraw");
+    act(() => { tiles.fire("tileerror"); tiles.fire("tileerror"); });
+    expect(screen.queryByRole("status")).toBeNull();
+    act(() => { vi.advanceTimersByTime(1600); });
+    const note = screen.getByRole("status");
+    expect(note).toHaveTextContent("地図を読み込めません。行程の一覧は使えます");
+    expect(container.querySelectorAll(".plan-pin").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "もう一度" }));
+    expect(redraw).toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
+    // 1枚でも読めれば出さない。
+    act(() => { tiles.fire("tileerror"); tiles.fire("tileload"); vi.advanceTimersByTime(1600); });
+    expect(screen.queryByRole("status")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// 2026-11-06 B3：遠い出発地が表示範囲から外れたら、全体を表示する操作を出す。
+it("出発地が範囲から外れているとき「出発地を含めて全体を表示」で全体に合わせ、押したら消す", () => {
+  vi.spyOn(L.Map.prototype, "getBoundsZoom").mockReturnValue(6);
+  const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+  render(<PlanMap points={points} origin={{ lat: 35, lon: 135 }} showRoute={false} />);
+  fit.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "出発地を含めて全体を表示" }));
+  const bounds = fit.mock.calls[0][0] as L.LatLngBounds;
+  expect(bounds.contains([35, 135])).toBe(true);
+  expect(bounds.contains([39, 140.02])).toBe(true);
+  expect(screen.queryByRole("button", { name: "出発地を含めて全体を表示" })).toBeNull();
+});
+
+it("出発地が範囲に入っているときは全体表示の操作を出さない", () => {
+  vi.spyOn(L.Map.prototype, "getBoundsZoom").mockReturnValue(12);
+  render(<PlanMap points={points} origin={{ lat: 39.01, lon: 140.0 }} showRoute={false} />);
+  expect(screen.queryByRole("button", { name: "出発地を含めて全体を表示" })).toBeNull();
 });
