@@ -51,6 +51,16 @@ async def test_reject_without_changing_plan(status, text):
         assert '対応していません' in result.question.text
 
 
+@pytest.mark.asyncio
+async def test_search_api():
+    from types import SimpleNamespace
+    from app.routers.route import get_places
+    user = SimpleNamespace(lang='ja')
+    assert await get_places(q='秋田駅', limit=10, user=user) == {'out_of_area': '秋田駅'}
+    assert isinstance(await get_places(q='象潟', limit=10, user=user), list)
+    assert await get_places(q='未知試験', limit=10, user=user) == []
+
+
 def test_condition_reply_keeps_refusal():
     from app.schemas.plan import PlanPayload, PlanState
     from app.usecases.planning.out_of_area import rejected_plan, refusal
