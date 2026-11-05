@@ -29,6 +29,13 @@ export function PlaceSearch({
       void searchPlaces(query).then(
         (list) => {
           if (!current) return;
+          if (!Array.isArray(list)) {
+            setResults([]);
+            setStatus(en
+              ? `${list.out_of_area} is outside the supported area (Mount Chokai area only).`
+              : `${list.out_of_area}は対象の範囲外です（鳥海山周辺のみ）`);
+            return;
+          }
           setResults(list);
           setStatus(
             list.length
@@ -116,7 +123,7 @@ export function PlaceSearch({
           </button>
         ))}
       </div>
-      {(status || selected) && <p role="status">{status || selected}</p>}
+      {(status || selected) && <p role="status" style={{ fontSize: "14px" }}>{status || selected}</p>}
     </div>
   );
 }
