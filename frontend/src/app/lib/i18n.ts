@@ -579,7 +579,7 @@ const DICT = {
   "plan.summary": { ja: "プランの要約", en: "Plan summary" },
   "plan.summary_cautions": { ja: "注意 {n}件", en: "Cautions: {n}" },
   "plan.summary_checks": { ja: "当日の確認 {n}件", en: "On-the-day checks: {n}" },
-  "plan.view_full": { ja: "プランを見る（地図つき）", en: "View plan (with map)" },
+  "plan.view_full": { ja: "プランを見る", en: "View plan" },
   "plan.updated_note": { ja: "（プランを更新しました：{note}）", en: "(Plan updated: {note})" },
   "plan.date": { ja: "{m}月{d}日{wd}", en: "{wd}{m} {d}" },
   "plan.date_wd": { ja: "（{wd}）", en: "{wd}, " },
