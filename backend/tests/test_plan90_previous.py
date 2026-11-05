@@ -131,3 +131,22 @@ def test_reuse_survives_date_and_time_answers_and_explains_season():
     assert '期間外' in winter.change_note
     assert '一ノ滝' in winter.change_note
 
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['前回のプランなんだっけ？', '前回のプラン', 'この前のプランを教えて', 'what was my last plan'])
+@pytest.mark.parametrize('exists', [False, True])
+async def test_recall_is_deterministic_without_plan_events(text, exists):
+    old = original().model_dump(mode='json') if exists else None
+    turn = PlanTurn(previous_plan=old)
+    events = [e async for e in stream_chat_turn([HumanMessage(content=text)],
+                                               plan_turn=turn, settings=Settings())]
+    assert [e['event'] for e in events] == ['token', 'done']
+    answer = events[0]['data']['text']
+    if exists:
+        assert '10月18日' in answer
+        assert '前回と同じプランを立てて' in answer
+        assert all(s['title'] in answer for s in old['slots'] if s['kind'] != 'free')
+    else:
+        assert answer == '前回のプランは見つかりませんでした'
+    assert turn.latest is None
+    assert events[-1]['data']['tool_calls'] == 0

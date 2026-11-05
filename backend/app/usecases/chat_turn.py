@@ -1544,7 +1544,12 @@ async def stream_chat_turn(
                 messages[index] = HumanMessage(content=stripped)
                 break
         turn.user_text = stripped
-    from app.usecases.planning.previous_plan import reuse_requested, reuse_state
+    from app.usecases.planning.previous_plan import reuse_requested, reuse_state, recall_answer
+    recalled = recall_answer(turn.user_text, turn.previous_plan, turn.lang)
+    if recalled:
+        yield _event("token", TokenEvent(text=recalled))
+        yield _event("done", DoneEvent(highlights=[], finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
+        return
     if reuse_requested(turn.user_text):
         now = turn.now or plan_day_module.datetime.now(plan_day_module.JST)
         state = turn.current_state().model_copy(deep=True)
