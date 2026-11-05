@@ -731,9 +731,8 @@ T: dict[str, dict[str, str]] = {
         # --- 場所の書かれていない質問の聞き返し（placeless.clarification） ---
         "clarify.from_plan": ("ほかの場所のことでしたら、場所の名前を教えてください。",
                               "If you mean another place, please tell me its name."),
-        "clarify.ask": ("どちらの場所のことですか？（例: {names}）場所の名前を教えていただければ、詳しくお調べします。",
-                        "Which place do you mean? (e.g., {names}) "
-                        "If you tell me the place name, I will look it up in detail."),
+        "clarify.ask": ("どちらの場所のことですか？（例: {names}）",
+                        "Which place do you mean? (e.g., {names})"),
         "clarify.names_sep": ("・", " / "),
         # --- 会話の定型文（chat_turn。照合で本文が落ちた・エラー） ---
         "answer.empty": ("答えを作れませんでした。資料から回答をまとめられなかったため、もう一度質問してください。"
