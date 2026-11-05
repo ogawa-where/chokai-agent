@@ -650,6 +650,8 @@ const DICT = {
   "register.pending": { ja: "登録中…", en: "Registering…" },
   "plan.saving": { ja: "登録中…", en: "Saving…" },
   "side.retry": { ja: "もう一度読み込む", en: "Load again" },
+  // 2026-11-06 隠し機能：ホームの木
+  "home.tree": { ja: "ブナの木", en: "Beech tree" },
 } as const satisfies Record<string, { ja: string; en: string }>;
 
 export type TKey = keyof typeof DICT;
