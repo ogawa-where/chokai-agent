@@ -54,8 +54,10 @@ it("考えた内容は小さい見出しと縦線の散文で開閉する", () =
 });
 
 it("木は固定サイズで挨拶の中央に置き、記録の最初の行に揃える", () => {
-  const chat = readFileSync(path.join(src, "app/components/ChatScreen.tsx"), "utf8");
-  expect(chat).toContain('<div className="empty-tree"><BeechThinking status="done" size="md" /></div>');
+  // 2026-11-06：ホームの木は隠し機能の HomeForest が描く（押すと稜線に木が植わる）
+  const forest = readFileSync(path.join(src, "app/components/HomeForest.tsx"), "utf8");
+  expect(forest).toContain('<div className="empty-tree">');
+  expect(forest).toContain('<BeechThinking status="done" size="md" />');
   expect(rule(plan, ".empty-tree")).toContain("justify-content: center");
   expect(rule(plan, ".empty-tree")).toContain("margin-bottom: 12px");
   expect(rule(plan, ".chat-thinking")).toContain("gap: 8px");
