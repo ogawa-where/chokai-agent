@@ -795,6 +795,20 @@ describe("読み込み中の入力バー（計画2 Task 4）", () => {
 describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
   const USER = { login_id: "K7M2P9QX", display_name: "はるか" };
 
+  it("アカウントのボタンは menu ではなく開閉（aria-expanded / aria-controls）で、Escape で閉じて戻る", () => {
+    render(<ChatScreen onSend={vi.fn()} user={USER} onLogout={vi.fn()} />);
+    const toggle = screen.getByTestId("chat-user-menu");
+    expect(toggle).not.toHaveAttribute("aria-haspopup");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle.getAttribute("aria-controls")).toBe(screen.getByTestId("chat-user-menu-panel").id);
+    screen.getByRole("button", { name: "ログアウト" }).focus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("chat-user-menu-panel")).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it("右上にユーザー名と ID を出し、「ログアウト」で onLogout", () => {
     const onLogout = vi.fn();
     render(<ChatScreen onSend={vi.fn()} user={USER} onLogout={onLogout} />);
