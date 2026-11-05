@@ -88,7 +88,7 @@ def condition_request_text(items, plan_state_before, data, lang="ja", plan_state
 
 
 def condition_reply_text(payload, previous, lang="ja", request_message=None, keys=None):
-    outside = next((d.text for d in payload.decisions if d.key == 'out_of_area_origin'), None)
+    outside = next((d.text for d in (getattr(payload, 'decisions', None) or []) if d.key == 'out_of_area_origin'), None)
     if outside:
         return outside
     note = (payload.change_note or '').strip()
