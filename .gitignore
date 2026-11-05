@@ -9,6 +9,7 @@ __pycache__/
 spike/cache/
 # インデックスキャッシュ（起動時に再生成可能: backend/app/core/startup.py）
 backend/.cache/
+backend/.cache
 .pytest_cache/
 
 # フロントエンド（Node）
