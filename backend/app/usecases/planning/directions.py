@@ -98,34 +98,3 @@ def rebuild(shown, key, now, weather, data, lang):
         result.change_note = note
         result.proposal_note = note[:24]
     return result
-
-
-def wish_direction(text, data):
-    """希望だけの文に限定する。質問・名指しの直し・条件変更は既存経路へ。"""
-    from app.usecases.plan_day import is_question
-    from app.usecases.planning.edit_parse import mentioned_activities
-    if is_question(text) or mentioned_activities(text, data):
-        return None
-    if re.search(r'替え|変え|変更|外し|外す|削除|追加|入れて|組んで|減ら|増や|時|明日|今日|車|体力|子供|子ども|\b(?:change|replace|remove|add)\b', text, re.I):
-        return None
-    if not re.search(r'たい|希望|\b(?:want|wish|would like)\b', text, re.I):
-        return None
-    return direction(text)
-
-
-def wish_question(key, data, lang):
-    en = lang == 'en'
-    labels = {
-        'relaxed': ('ゆったり楽しむ', 'a more relaxed pace'),
-        'active': ('体を動かす', 'more activity'),
-        'rain': ('雨でも楽しめる', 'rain-friendly activities'),
-        'surprise': ('おまかせの', 'a different combination'),
-    }
-    label = (tag_label(data, key[9:], lang) + ('' if en else 'を楽しむ')
-             if key.startswith('interest:') else labels[key][en])
-    return Question(key='proposal_wish', kind='condition', max_choices=1,
-        text=f'Shall I make another plan with {label}?' if en else f'{label}方向で別の案を組みましょうか？',
-        options=[
-            QuestionOption(label='Try it' if en else '組んでみる', action=PlanAction(kind='chip', chip_id='direction:' + key)),
-            QuestionOption(label='Keep this plan' if en else 'このままで', action=PlanAction(kind='chip', chip_id='keep_proposal')),
-        ], free_text=True)
