@@ -259,7 +259,7 @@ export function ConditionForm({
             <button
               type="button"
               aria-label={t("conditions.increase_people")}
-              disabled={Number(values.party_size) >= 6}
+              disabled={Number(values.party_size) >= 20}
               className="h-11 w-11 rounded-[12px] border border-input-border disabled:opacity-30"
               onClick={() => set("party_size", Number(values.party_size) + 1)}
             >

@@ -245,9 +245,9 @@ it("fetchはset_conditionsを一回の要求にする", async () => {
 it("人数の上下限と、無効中のチップ", () => {
   const action = setup();
   open("party");
-  for (let n = 0; n < 6; n++) fireEvent.click(screen.getByRole("button", { name: "人数を増やす" }));
+  for (let n = 0; n < 20; n++) fireEvent.click(screen.getByRole("button", { name: "人数を増やす" }));
   expect(screen.getByRole("button", { name: "人数を増やす" })).toBeDisabled();
-  for (let n = 0; n < 6; n++) fireEvent.click(screen.getByRole("button", { name: "人数を減らす" }));
+  for (let n = 0; n < 20; n++) fireEvent.click(screen.getByRole("button", { name: "人数を減らす" }));
   expect(screen.getByRole("button", { name: "人数を減らす" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
   expect(action).not.toHaveBeenCalled();
