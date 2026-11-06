@@ -93,6 +93,9 @@ export function ConditionForm({
     }
     return result;
   });
+  const [clearedAvoid, setClearedAvoid] = useState<string[]>(() => pending
+    .filter(i => i.key === "interest" && String(i.value).endsWith(":neutral"))
+    .map(i => String(i.value).split(":")[0]).filter(id => INTEREST_TAGS.some(tag => tag.id === id && plan.plan_state.interests[tag.id]?.avoid)));
   const set = (key: string, value: Value) =>
     setValues((old) => ({ ...old, [key]: value }));
   const option = (key: string, value: Value, label: string) => (
@@ -149,6 +152,8 @@ export function ConditionForm({
                       "confirmed",
                 )
                 .map((id) => ({ key: "interest", value: id })),
+              ...clearedAvoid.filter(id => !selected.includes(id))
+                .map(id => ({ key: "interest", value: `${id}:neutral` })),
               ...liked
                 .filter((id) => !selected.includes(id))
                 .map((id) => ({ key: "interest", value: `${id}:neutral` })),
@@ -318,21 +323,21 @@ export function ConditionForm({
       {kind === "interest" && (
         <div className="flex flex-wrap gap-2">
           {INTEREST_TAGS.map((tag) => {
-            const avoid = plan.plan_state.interests[tag.id]?.avoid;
+            const avoid = plan.plan_state.interests[tag.id]?.avoid && !clearedAvoid.includes(tag.id);
             return (
               <button
                 type="button"
                 key={tag.id}
-                disabled={avoid}
                 aria-pressed={selected.includes(tag.id)}
                 className="plan-chip min-h-11 px-3 py-2 text-base disabled:opacity-50"
-                onClick={() =>
+                onClick={() => {
+                  if (avoid) { setClearedAvoid(old => [...old, tag.id]); return; }
                   setSelected((old) =>
                     old.includes(tag.id)
                       ? old.filter((v) => v !== tag.id)
                       : [...old, tag.id],
-                  )
-                }
+                  );
+                }}
               >
                 {interestLabel(tag, lang)}
                 {avoid && ` · ${t("conditions.avoid")}`}

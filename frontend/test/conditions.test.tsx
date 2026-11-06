@@ -160,14 +160,15 @@ it.each([
   apply();
   expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key, value }] });
 });
-it("関心の追加と中立への解除、苦手の無効化", () => {
+it("関心の追加と中立への解除、苦手をふつうに戻す", () => {
   plan.plan_state.interests = {
     water: { mean: 1, n: 1, status: "confirmed", avoid: false },
     mountain: { mean: -1, n: 1, status: "confirmed", avoid: true },
   };
   const action = setup();
   open("interest");
-  expect(screen.getByRole("button", { name: /山歩き.*苦手/ })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: /山歩き.*苦手/ }));
+  expect(screen.getByRole("button", { name: "山歩き・登山" })).toHaveAttribute("aria-pressed", "false");
   fireEvent.click(screen.getByRole("button", { name: "温泉・ひと休み" }));
   fireEvent.click(screen.getByRole("button", { name: "滝・湧水・海" }));
   apply();
@@ -176,6 +177,7 @@ it("関心の追加と中立への解除、苦手の無効化", () => {
     items: expect.arrayContaining([
       { key: "interest", value: "onsen" },
       { key: "interest", value: "water:neutral" },
+      { key: "interest", value: "mountain:neutral" },
     ]),
   });
 });
