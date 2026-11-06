@@ -776,6 +776,11 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         outside = next((place for value in origin_values if (place := outside_origin(str(value), data, bare=True))), None)
         if outside and previous_payload and previous_payload.status == 'ok':
             payload = rejected_plan(previous_payload, outside, lang)
+        elif action and action.kind == 'chip' and action.chip_id == 'keep_proposal' and previous_payload:
+            payload = previous_payload.model_copy(deep=True)
+            payload.plan_state = state
+            payload.status, payload.question = 'ok', None
+            payload.change_note = 'このプランのままにします。' if lang != 'en' else "I'll keep this plan."
         elif (action and action.kind == 'chip' and (action.chip_id or '').startswith('direction:')
                 and previous_payload):
             from app.crud.jma_client import fetch_weather_context
