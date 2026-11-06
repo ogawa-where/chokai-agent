@@ -273,6 +273,21 @@ describe("送信と応答", () => {
     expect(screen.getByTestId("chat-input")).not.toBeDisabled();
   });
 
+  it("失敗した発話の再送は同じ文を送り、入力中の文を残す", async () => {
+    const onSend = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ...DONE, text: "答え" });
+    render(<ChatScreen onSend={onSend} />);
+    type("鳥海山の天気は？");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    const retry = await screen.findByRole("button", { name: "もう一度送る" });
+    expect(retry.closest('[data-testid="chat-message-user"]')).toHaveTextContent("鳥海山の天気は？");
+    type("次に聞くこと");
+    fireEvent.click(retry);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
+    expect(onSend.mock.calls[1][0]).toBe("鳥海山の天気は？");
+    expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
+    expect(screen.getByTestId("chat-input")).toHaveValue("次に聞くこと");
+  });
+
   it("前置きの本文のあとにまたツールを呼んだら、「まとめています」は末尾に移る（時間の順）", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);

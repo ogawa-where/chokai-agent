@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useId, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../lib/i18n";
 
@@ -8,21 +8,18 @@ export function SidebarItem({ title, busy, active, pinned, saved, testId, childr
   onPin?: () => Promise<void>; onDelete: () => Promise<void>;
 }) {
   const { t } = useLang();
-  const dialogId = useId();
   const [menu, setMenu] = useState<{ top: number; left: number } | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
-  const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const cancelled = useRef(false);
   const run = async (action: () => Promise<void>) => {
     setPending(true); setError(false);
-    try { await action(); setConfirm(false); } catch { setError(true); }
+    try { await action(); } catch { setError(true); }
     finally { setPending(false); }
   };
   useEffect(() => { if (editing) { input.current?.focus(); input.current?.select(); } }, [editing]);
@@ -34,7 +31,6 @@ export function SidebarItem({ title, busy, active, pinned, saved, testId, childr
     document.addEventListener("pointerdown", close); document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
   }, [menu]);
-  useEffect(() => { if (confirm) dialog.current?.showModal(); }, [confirm]);
   const save = () => {
     setEditing(false);
     const value = draft.trim();
@@ -60,14 +56,7 @@ export function SidebarItem({ title, busy, active, pinned, saved, testId, childr
       } if (e.key === "Tab") setMenu(null); }}>
       {onPin && <button role="menuitem" className="block min-h-11 w-full px-3 text-left" onClick={() => { setMenu(null); void run(onPin); }}>{t(pinned ? "side.unpin" : "side.pin")}</button>}
       <button role="menuitem" className="block min-h-11 w-full px-3 text-left" onClick={() => { setMenu(null); setDraft(title); cancelled.current = false; setEditing(true); }}>{t("side.rename")}</button>
-      <button role="menuitem" className="block min-h-11 w-full px-3 text-left text-delete-text" onClick={() => { setMenu(null); setConfirm(true); }}>{t("side.delete")}</button>
+      <button role="menuitem" className="block min-h-11 w-full px-3 text-left text-delete-text" onClick={() => { setMenu(null); void run(onDelete); }}>{t("side.delete")}</button>
     </div>, document.body)}
-    {confirm && createPortal(<dialog ref={dialog} aria-labelledby={dialogId} onCancel={() => setConfirm(false)} onClose={() => { setConfirm(false); trigger.current?.focus(); }} className="m-auto w-[min(400px,calc(100vw-32px))] rounded-xl bg-card p-6 text-foreground backdrop:bg-black/30">
-      <h2 id={dialogId} className="font-bold">{t(saved ? "side.delete_saved" : "side.delete_conv")}</h2>
-      {!saved && <p className="my-4">{t("side.delete_note")}</p>}
-      {error && <p role="alert">{t("side.load_failed")}</p>}
-      <div className="mt-4 flex justify-end gap-3"><button autoFocus disabled={pending} className="min-h-11 px-3" onClick={() => setConfirm(false)}>{t("side.cancel")}</button>
-      <button disabled={pending} className="min-h-11 px-3 text-delete-text" onClick={() => void run(onDelete)}>{t("side.delete")}</button></div>
-    </dialog>, document.body)}
   </div>;
 }

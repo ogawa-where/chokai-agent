@@ -93,6 +93,9 @@ export function ConditionForm({
     }
     return result;
   });
+  const [clearedAvoid, setClearedAvoid] = useState<string[]>(() => pending
+    .filter(i => i.key === "interest" && String(i.value).endsWith(":neutral"))
+    .map(i => String(i.value).split(":")[0]).filter(id => INTEREST_TAGS.some(tag => tag.id === id && plan.plan_state.interests[tag.id]?.avoid)));
   const set = (key: string, value: Value) =>
     setValues((old) => ({ ...old, [key]: value }));
   const option = (key: string, value: Value, label: string) => (
@@ -149,6 +152,8 @@ export function ConditionForm({
                       "confirmed",
                 )
                 .map((id) => ({ key: "interest", value: id })),
+              ...clearedAvoid.filter(id => !selected.includes(id))
+                .map(id => ({ key: "interest", value: `${id}:neutral` })),
               ...liked
                 .filter((id) => !selected.includes(id))
                 .map((id) => ({ key: "interest", value: `${id}:neutral` })),
@@ -259,7 +264,7 @@ export function ConditionForm({
             <button
               type="button"
               aria-label={t("conditions.increase_people")}
-              disabled={Number(values.party_size) >= 6}
+              disabled={Number(values.party_size) >= 20}
               className="h-11 w-11 rounded-[12px] border border-input-border disabled:opacity-30"
               onClick={() => set("party_size", Number(values.party_size) + 1)}
             >
@@ -309,30 +314,31 @@ export function ConditionForm({
         </div>
       )}
       {kind === "effort" && (
-        <div className="flex gap-2">
-          {(["easy", "normal", "hard"] as const).map((v) =>
-            option("effort", v, t(`conditions.${v}`)),
-          )}
+        <div className="space-y-3">
+          {(["easy", "normal", "hard"] as const).map((v) => <div key={v}>
+            {option("effort", v, t(`conditions.${v}`))}
+            <p className="mt-1 text-sm text-muted-foreground">{t(`conditions.effort_desc_${v}`)}</p>
+          </div>)}
         </div>
       )}
       {kind === "interest" && (
         <div className="flex flex-wrap gap-2">
           {INTEREST_TAGS.map((tag) => {
-            const avoid = plan.plan_state.interests[tag.id]?.avoid;
+            const avoid = plan.plan_state.interests[tag.id]?.avoid && !clearedAvoid.includes(tag.id);
             return (
               <button
                 type="button"
                 key={tag.id}
-                disabled={avoid}
                 aria-pressed={selected.includes(tag.id)}
                 className="plan-chip min-h-11 px-3 py-2 text-base disabled:opacity-50"
-                onClick={() =>
+                onClick={() => {
+                  if (avoid) { setClearedAvoid(old => [...old, tag.id]); return; }
                   setSelected((old) =>
                     old.includes(tag.id)
                       ? old.filter((v) => v !== tag.id)
                       : [...old, tag.id],
-                  )
-                }
+                  );
+                }}
               >
                 {interestLabel(tag, lang)}
                 {avoid && ` · ${t("conditions.avoid")}`}

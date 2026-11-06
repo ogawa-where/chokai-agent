@@ -53,7 +53,7 @@ import { PlanTheme } from "./PlanTheme";
 import { NoPlanDetails, PlanItinerary } from "./PlanItinerary";
 import type { MapPoint } from "./PlanMap";
 import { RouteControls } from "./RouteControls";
-import { ConditionSummary } from "./ConditionList";
+import { type Item, type RouteRowProps, ConditionSummary } from "./ConditionList";
 import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
 
 import { logEvent } from "../lib/events";
@@ -422,8 +422,10 @@ function MapBlock({
   route,
   onRouteAction,
   routeOpen,
+  routeDraft,
 }: {
   routeOpen?: number;
+  routeDraft?: Item[];
   selectedLeg?: TimelineLeg | null;
   onClear?: () => void;
   plan: PlanPayload;
@@ -472,7 +474,7 @@ function MapBlock({
           onPickOrigin={route?.pick}
         />
       </Suspense>
-      {route && <RouteControls key={plan.snapshot_id} route={route} plan={plan} onAction={onRouteAction} openRequest={routeOpen} />}
+      {route && <RouteControls key={plan.snapshot_id} route={route} plan={plan} onAction={onRouteAction} openRequest={routeOpen} pending={routeDraft} />}
     </div>
   );
 }
@@ -492,7 +494,7 @@ function PlanHeading({
   trailing?: ReactNode;
   editable: boolean;
   route?: RouteSearch;
-  onOpenRoute?: () => void;
+  onOpenRoute?: RouteRowProps["onOpenRoute"];
 }) {
   const { plan, busy } = controls;
   const date = dateLabel(plan);
@@ -621,6 +623,8 @@ export function PlanPanel({
     plan.plan_state.origin ?? null,
   );
   const [routeOpen, setRouteOpen] = useState(0);
+  const routeSave = useRef<((action: PlanAction) => void) | null>(null);
+  const [routeDraft, setRouteDraft] = useState<Item[]>([]);
   return (
     <aside
       aria-label={t("plan.title")}
@@ -632,7 +636,7 @@ export function PlanPanel({
           controls={controls}
           editable={!readOnly && !controls.historical}
           route={route}
-          onOpenRoute={() => setRouteOpen((n) => n + 1)}
+          onOpenRoute={(save, pending) => { routeSave.current = save; setRouteDraft(pending); setRouteOpen(n => n + 1); }}
           trailing={<>
             {busy && (
               <span
@@ -670,7 +674,8 @@ export function PlanPanel({
             className="h-[28vh] min-h-[180px] max-h-[300px]"
             route={route}
             routeOpen={routeOpen}
-            onRouteAction={readOnly || controls.historical ? undefined : controls.onAction}
+            routeDraft={routeDraft}
+            onRouteAction={readOnly || controls.historical ? undefined : action => routeSave.current?.(action)}
           />
         </div>
         <div
@@ -726,6 +731,8 @@ export function PlanOverlay({
     plan.plan_state.origin ?? null,
   );
   const [routeOpen, setRouteOpen] = useState(0);
+  const routeSave = useRef<((action: PlanAction) => void) | null>(null);
+  const [routeDraft, setRouteDraft] = useState<Item[]>([]);
   const backRef = useRef<HTMLButtonElement>(null);
 
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -852,7 +859,7 @@ export function PlanOverlay({
               as="p"
               editable={!controls.historical}
               route={route}
-              onOpenRoute={() => setRouteOpen((n) => n + 1)}
+              onOpenRoute={(save, pending) => { routeSave.current = save; setRouteDraft(pending); setRouteOpen(n => n + 1); }}
               trailing={<>
                 {busy && (
                   <>
@@ -898,7 +905,8 @@ export function PlanOverlay({
               className="overlay-map-canvas"
               route={route}
               routeOpen={routeOpen}
-              onRouteAction={controls.historical ? undefined : controls.onAction}
+              routeDraft={routeDraft}
+              onRouteAction={controls.historical ? undefined : action => routeSave.current?.(action)}
             />
           </div>
           {controls.error && <p role="alert">{controls.error}</p>}

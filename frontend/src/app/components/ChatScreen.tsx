@@ -471,9 +471,9 @@ export function ChatScreen({
     frame = requestAnimationFrame(step);
   };
 
-  const submit = async (raw: string) => {
+  const submit = async (raw: string, retry?: ChatMessage) => {
     const text = raw.trim();
-    if (!text || busy || loadState !== "ready") return;
+    if (!text || busy || abortRef.current || loadState !== "ready") return;
     setRevealRequest(null);
     const firstTurn = !messages.some((message) => message.role === "user");
     anchorLatestUser();
@@ -482,8 +482,9 @@ export function ChatScreen({
     const clientTurnId = createClientTurnId();
     setCancelNote(false);
     turnRef.current = { text: raw, clientTurnId, user: userMessage, conversationId, messageId: null, serverDone: false };
-    setMessages((m) => [...m, userMessage]);
-    setInput("");
+    setMessages((m) => retry ? m.filter((item, index) => !(item.role === "assistant" && item.failed && m[index - 1] === retry))
+      .map(item => item === retry ? userMessage : item) : [...m, userMessage]);
+    if (!retry) setInput("");
     setFreeAnswer(false);
     setQueuePosition(null);
     setThinkingStatus("thinking");
@@ -686,14 +687,14 @@ export function ChatScreen({
         onAuthError?.();
         return;
       }
-      // 通信失敗は会話の中に置く（トーストで流さない）。再送は入力バーから。
+      // 通信失敗は会話に残し、その利用者の発話から同じ文を再送できる。
       // 「まとめています」のまま残さない（途中で切れたターンでも進行中の行にしない）。
       toolTraceRef.current = toolTraceRef.current.map((entry) =>
         (entry.tool === "_compose" || entry.tool === "_read") ? { ...entry, status: "done" } : entry,
       );
       setStreamingText(null);
       setMessages((m) => [
-        ...m,
+        ...m.map(item => item === userMessage ? { ...item, failed: true } : item),
         {
           role: "assistant",
           text: e instanceof Error && e.message ? e.message : t("chat.error"),
@@ -1498,7 +1499,9 @@ export function ChatScreen({
                           {m.role === "assistant" ? (
                             <AssistantAnswer highlights={m.highlights?.map(h => h.text)}>{i === planAnchor || (i === messages.length && planThisTurn) ? withoutAsk(m.text) : m.text}</AssistantAnswer>
                           ) : (
-                            m.text
+                            <>{m.text}{m.failed && <button type="button" disabled={busy}
+                              className="mt-1 block min-h-11 min-w-11 text-sm underline disabled:opacity-50"
+                              onClick={() => void submit(m.text, m)}>{t("chat.resend")}</button>}</>
                           )}
                         </div>
                       )}

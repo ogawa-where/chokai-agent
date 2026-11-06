@@ -522,7 +522,11 @@ describe("会話の画面とプラン", () => {
     openConditionRow("origin", screen.getByTestId("plan-panel"));
     fireEvent.click(screen.getByRole("switch", { name: "出発地と同じ" }));
     fireEvent.click(await screen.findByRole("button", { name: /祓川登山口/ }));
-    await waitFor(() => expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, { kind: "set_condition", key: "destination", value: "trail" }));
+    expect(postPlanMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "決定" }));
+    expect(postPlanMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "この条件で組み直す" }));
+    await waitFor(() => expect(postPlanMock).toHaveBeenCalledWith(CONV_ID, { kind: "set_conditions", items: [{ key: "destination", value: "trail" }] }));
     await waitFor(() => expect(requests.some(request => request.snapshot_id === 42 && request.trigger === "auto")).toBe(true));
     expect(screen.getAllByTestId("chat-message-assistant")).toHaveLength(before);
     expect(screen.queryByText("帰りの地点を変えました")).toBeNull();
