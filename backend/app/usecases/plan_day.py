@@ -1646,8 +1646,8 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
     from app.usecases.planning.previous_plan import reuse_requested
     if reuse_requested(turn.user_text):
         return True
-    from app.usecases.planning.directions import requested, wish_direction
-    if wish_direction(turn.user_text, get_planning_data()) or requested(turn.user_text):
+    from app.usecases.planning.directions import requested
+    if requested(turn.user_text):
         return True
     text = turn.user_text
     today = (turn.now or datetime.now(JST)).date()
@@ -1696,8 +1696,8 @@ def recognized_plan_request(turn: PlanTurn) -> bool:
     from app.usecases.planning.previous_plan import reuse_requested
     if reuse_requested(turn.user_text):
         return True
-    from app.usecases.planning.directions import requested, wish_direction
-    if wish_direction(turn.user_text, get_planning_data()) or requested(turn.user_text):
+    from app.usecases.planning.directions import requested
+    if requested(turn.user_text):
         return True
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_parse import is_plan_question
@@ -1773,31 +1773,6 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
     from app.usecases.planning import directions
-    if shown is not None and shown.question and shown.question.key == 'proposal_wish':
-        normalized = turn.user_text.strip().rstrip('。.!！').casefold()
-        if normalized in ('組んでみる', 'お願いします', 'はい', 'try it', 'yes'):
-            key = shown.question.options[0].action.chip_id[len('direction:'):]
-            weather = turn.weather if turn.weather is not None else await fetch_weather_context(settings=s)
-            payload = directions.rebuild(shown, key, now, weather, data, lang)
-            turn.payloads.append(payload)
-            return payload
-        if normalized in ('このままで', 'いいえ', 'keep this plan', 'no'):
-            payload = shown.model_copy(deep=True)
-            payload.status, payload.question = 'ok', None
-            payload.change_note = 'このプランのままにします。' if lang != 'en' else "I'll keep this plan."
-            turn.payloads.append(payload)
-            return payload
-        # 別の質問や直しは通常の経路に渡す。
-        shown = shown.model_copy(update={'status': 'ok', 'question': None})
-    selected_wish = directions.wish_direction(turn.user_text, data)
-    if shown is not None and shown.status == 'ok' and selected_wish:
-        payload = shown.model_copy(deep=True)
-        payload.status = 'need_question'
-        payload.question = directions.wish_question(selected_wish, data, lang)
-        payload.change_note = None
-        payload.notes = []
-        turn.payloads.append(payload)
-        return payload
     if shown is not None and (shown.status == 'ok' and directions.requested(turn.user_text)
             or shown.question and shown.question.key == 'proposal_direction'):
         selected = directions.direction(turn.user_text)
@@ -3376,18 +3351,7 @@ async def answer_pending_intake(turn, settings):
                                   question=origin_question(state, data, turn.lang, unknown=outside))
         turn.payloads.append(payload)
         return payload
-    from app.usecases.planning.directions import wish_direction
-    pending_wish = bool(shown and shown.question and shown.question.key == 'proposal_wish')
-    wish_reply = turn.user_text.strip().rstrip('。.!！').casefold() in (
-        '組んでみる', 'お願いします', 'はい', 'try it', 'yes', 'このままで', 'いいえ', 'keep this plan', 'no')
-    if (shown and shown.status == 'ok' and wish_direction(turn.user_text, data)
-            or pending_wish and wish_reply):
-        turn.intake_reading = True
-        try:
-            return await run_plan_day(PlanDayArgs(), turn, settings)
-        finally:
-            turn.intake_reading = False
-    if shown and shown.question and shown.question.key in ('proposal_direction', 'proposal_wish'):
+    if shown and shown.question and shown.question.key == 'proposal_direction':
         return None
     if shown and shown.status == 'no_plan':
         from app.usecases.planning.intake_read import no_plan_change
