@@ -50,7 +50,7 @@ it.each(["ja", "en"] as const)("%s: 自由回答は送らずフォーカスし�
   const original = input.getAttribute("placeholder");
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "自由に書く" : "Write my own" }));
   expect(input).toHaveFocus();
-  expect(input).toHaveAttribute("placeholder", lang === "ja" ? "この問いへの答えを書いてください" : "Type your answer to this question");
+  expect(input).toHaveAttribute("placeholder", lang === "ja" ? "この問いへの答え" : "Type your answer to this question");
   expect(onSend).not.toHaveBeenCalled();
   fireEvent.change(input, { target: { value: "電車で行きます" } });
   fireEvent.click(screen.getByTestId("chat-send"));
@@ -75,7 +75,7 @@ it("すべての設問に自由回答チップがあり、edit には出ない",
   expect(onFreeAnswer).toHaveBeenCalledTimes(5);
   expect(onAction).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "決めずに進める" }));
-  expect(onAction).toHaveBeenCalledWith({ kind: "skip_question", key: "start_time" }, "時間は決めずに進めてください");
+  expect(onAction).toHaveBeenCalledWith({ kind: "skip_question", key: "start_time" }, "時間は決めずに進めます");
 });
 it("postPlan は request_message を受け取る", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ plan, request_message: request, reply_message: reply }))));

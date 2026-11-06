@@ -98,7 +98,7 @@ it.each(["recorder", "media"])("hides without %s support", (kind) => {
 it("records, posts raw audio, inserts and focuses without sending a chat", async () => {
   render(<Composer />);
   await start();
-  expect(screen.getByTestId("voice-status")).toHaveTextContent("話してください… 0:00");
+  expect(screen.getByTestId("voice-status")).toHaveTextContent("聴いています… 0:00");
   fireEvent.click(button());
   await waitFor(() => expect(screen.getByTestId("input")).toHaveValue("こんにちは"));
   await waitFor(() => expect(screen.getByTestId("input")).toHaveFocus());

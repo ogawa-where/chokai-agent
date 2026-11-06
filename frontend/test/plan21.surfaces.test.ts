@@ -35,7 +35,7 @@ it("保存カードは16px、地図の札は丸くする", () => {
 it("挨拶は改行を含まない日英の会話への誘い", () => {
   const text = read("app/lib/i18n.ts");
   const greeting = text.slice(text.indexOf('"chat.greeting":'), text.indexOf('"chat.starter1":'));
-  expect(greeting).toContain("行きたい場所や、やってみたいことを気軽に話しかけてください。鳥海国定公園での一日をいっしょに考えます。");
+  expect(greeting).toContain("行きたい場所や、やってみたいことから、鳥海国定公園での一日をいっしょに考えます。");
   expect(greeting).toContain("Tell me where you'd like to go or what you'd like to do. I'll help you plan a day in Chokai Quasi-National Park.");
   expect(greeting).not.toContain("\\n");
 });

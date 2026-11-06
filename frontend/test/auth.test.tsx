@@ -164,7 +164,7 @@ it("登録の409を既存のエラー行に表示する", async () => {
   render(<RegisterScreen onRegistered={onRegistered} onLogin={() => {}} />);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Taro" } });
   expect(screen.getByRole("textbox")).toHaveAttribute("autoComplete", "nickname");
-  expect(screen.getByText("ほかの人と重ならない名前にしてください。アンケートにもこの名前を書きます")).toBeInTheDocument();
+  expect(screen.getByText("ほかの人と重ならない名前にします。アンケートにもこの名前を書きます")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "登録する" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(detail);
   expect(onRegistered).not.toHaveBeenCalled();
