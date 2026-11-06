@@ -11,7 +11,8 @@ from pydantic import BaseModel, Field
 
 
 class SavedPlanPatch(BaseModel):
-    title: str = Field(min_length=1, max_length=40, pattern=r".*\S.*")
+    restore: bool = False
+    title: str | None = Field(default=None, min_length=1, max_length=40, pattern=r".*\S.*")
 
 
 class SaveRequest(BaseModel):

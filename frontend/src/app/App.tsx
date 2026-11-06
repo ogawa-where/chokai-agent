@@ -25,6 +25,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { DeleteToasts } from "./components/DeleteToasts";
 import { AdminScreen } from "./components/AdminScreen";
 import { ChatScreen } from "./components/ChatScreen";
 import { TopScreen } from "./components/TopScreen";
@@ -45,6 +46,7 @@ type AuthCheck = "checking" | "ok" | "failed";
 export default function App() {
   return (
     <LangProvider>
+      <DeleteToasts />
       <AppBody />
     </LangProvider>
   );

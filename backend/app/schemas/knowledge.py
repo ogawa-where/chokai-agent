@@ -64,3 +64,9 @@ class GrepResult(BaseModel):
         default=None,
         description='エイリアス展開が発火した場合 {"入力": "滝ノ小屋", "展開": "滝の小屋"}',
     )
+
+
+class KnowledgeSection(BaseModel):
+    path: str
+    heading: str
+    text: str
