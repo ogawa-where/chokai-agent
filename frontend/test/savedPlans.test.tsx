@@ -568,7 +568,6 @@ describe("SavedPlansScreen（/my-plans）", () => {
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
     const rows = await screen.findAllByTestId("saved-row");
     fireEvent.click(within(rows[1]).getByRole("button", { name: "削除" }));
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "削除する" }));
     await waitFor(() => expect(screen.getAllByTestId("saved-row")).toHaveLength(2));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -619,24 +618,14 @@ describe("SavedPlansScreen（/my-plans）", () => {
     expect(await screen.findAllByTestId("saved-row")).toHaveLength(3);
   });
 
-  it("削除は2段階（confirm() を使わない）。「やめる」で戻り、「削除する」で一覧から消える", async () => {
+  it("確認なしで削除し、一覧から消える", async () => {
     const confirmSpy = vi.spyOn(window, "confirm");
     const fetchMock = fakeServer();
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
     const rows = await screen.findAllByTestId("saved-row");
     fireEvent.click(within(rows[1]).getByRole("button", { name: "削除" }));
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "やめる" }));
-    expect(within(rows[1]).getByRole("button", { name: "削除" })).toBeInTheDocument();
-    expect(fetchMock.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(false);
-
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "削除" }));
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "削除する" }));
     await waitFor(() => expect(screen.getAllByTestId("saved-row")).toHaveLength(2));
-    expect(screen.queryByText("10月11日（日） 象潟")).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/plans/saved/2",
-      expect.objectContaining({ method: "DELETE" }),
-    );
+    expect(fetchMock).toHaveBeenCalledWith("/plans/saved/2", expect.objectContaining({ method: "DELETE" }));
     expect(confirmSpy).not.toHaveBeenCalled();
   });
 

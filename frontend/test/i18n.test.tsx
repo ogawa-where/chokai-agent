@@ -325,8 +325,8 @@ describe("en で各画面の固定の文が英語", () => {
     const row = await screen.findByTestId("saved-row");
     expect(row).toHaveTextContent(/Saved Oct 17/);
     fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
-    expect(within(row).getByText("Delete this plan?")).toBeInTheDocument();
-    expect(within(row).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(screen.queryByText("Delete this plan?")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("saved-row")).toBeNull());
   });
 });
 

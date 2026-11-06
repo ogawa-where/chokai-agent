@@ -59,6 +59,11 @@ export function Calendar({
           ›
         </button>
       </div>
+      {calendarDate(new Date(year, m, 1)).slice(0, 7) === max.slice(0, 7) && (
+        <p className="mb-2 text-sm text-muted-foreground">{t("conditions.last_date", {
+          date: new Date(`${max}T00:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US", { month: "long", day: "numeric" }),
+        })}</p>
+      )}
       <div data-testid="calendar-grid"
         className="grid grid-cols-[repeat(7,minmax(44px,1fr))] gap-0.5 text-center text-sm">
         {(lang === "ja"
