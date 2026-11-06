@@ -85,6 +85,10 @@ function show(readOnly = false, destination?: Origin, missing = false) {
 function open() {
   openConditionRow("origin");
 }
+function commitRoute(lang: "ja" | "en" = "ja") {
+  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "決定" : "Done" }));
+  fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "この条件で組み直す" : "Rebuild plan with these conditions" }));
+}
 function start() {
   fireEvent.click(screen.getByRole("button", { name: /出発地: / }));
 }
@@ -119,7 +123,9 @@ it.each(["祓川", "はらいがわ", "Haraigawa", "ﾊﾗｲｶﾞﾜ", "ＨＡ
     expect(searchPlaces).toHaveBeenCalledWith(query);
     expect(result).toHaveClass("min-h-11");
     fireEvent.click(result);
-    expect(onAction).toHaveBeenCalledWith({ kind: "set_condition", key: "origin", value: "trail" });
+    expect(onAction).not.toHaveBeenCalled();
+    commitRoute();
+    expect(onAction).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "origin", value: "trail" }] });
   },
 );
 it("到着地に登山口を保存し、次に出発地と同じに戻せる", async () => {
@@ -127,22 +133,19 @@ it("到着地に登山口を保存し、次に出発地と同じに戻せる", a
   open();
   fireEvent.click(screen.getByRole("switch", { name: "出発地と同じ" }));
   fireEvent.click(await screen.findByRole("button", { name: /祓川登山口/ }));
-  expect(onAction).toHaveBeenLastCalledWith({
-    kind: "set_condition",
-    key: "destination",
-    value: "trail",
-  });
+  expect(onAction).not.toHaveBeenCalled();
+  commitRoute();
+  expect(onAction).toHaveBeenLastCalledWith({ kind: "set_conditions", items: [{ key: "destination", value: "trail" }] });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 it("出発地と同じは destination_same を保存する", () => {
   const { onAction } = show(false, { ...origin, ref: "trail", label: "祓川登山口" });
   open();
   fireEvent.click(screen.getByRole("switch", { name: "出発地と同じ" }));
-  expect(onAction).toHaveBeenCalledWith({
-    kind: "set_condition",
-    key: "destination_same",
-    value: true,
-  });
+  expect(onAction).not.toHaveBeenCalled();
+  expect(screen.getByRole("switch")).toBeChecked();
+  commitRoute();
+  expect(onAction).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "destination_same", value: true }] });
   expect(screen.queryByRole("button", { name: /到着地: / })).toBeNull();
 });
 it.each(["origin", "destination"] as const)(
@@ -160,11 +163,9 @@ it.each(["origin", "destination"] as const)(
       ),
     ).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "地図" }));
-    expect(onAction).toHaveBeenCalledWith({
-      kind: "set_condition",
-      key,
-      value: "tap:39.2,140.1",
-    });
+    expect(onAction).not.toHaveBeenCalled();
+    commitRoute();
+    expect(onAction).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key, value: "tap:39.2,140.1" }] });
     expect(screen.queryByRole("button", { name: "取り消し" })).toBeNull();
   },
 );
@@ -182,21 +183,15 @@ it("現在地と検索候補はそれぞれ here と候補IDを送る", async ()
   open();
   start();
   fireEvent.click(screen.getByRole("button", { name: "現在地" }));
-  await waitFor(() =>
-    expect(onAction).toHaveBeenCalledWith({
-      kind: "set_condition",
-      key: "origin",
-      value: "here:39,140",
-    }),
-  );
+  await screen.findByRole("button", { name: "決定" });
+  expect(onAction).not.toHaveBeenCalled();
+  commitRoute();
+  expect(onAction).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "origin", value: "here:39,140" }] });
   open();
   start();
   fireEvent.click(await screen.findByRole("button", { name: /祓川登山口/ }));
-  expect(onAction).toHaveBeenLastCalledWith({
-    kind: "set_condition",
-    key: "origin",
-    value: "trail",
-  });
+  commitRoute();
+  expect(onAction).toHaveBeenLastCalledWith({ kind: "set_conditions", items: [{ key: "origin", value: "trail" }] });
 });
 it("dialog は Esc・外側・閉じるで閉じ、フォーカスを要約の行へ戻す", () => {
   show();
@@ -243,7 +238,9 @@ it.each(["ja", "en"] as const)("%s: missing start prompts for a required selecti
   expect(screen.getByRole("combobox")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: lang === "ja" ? "現在地" : "current location" })).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: /Haraigawa Trailhead|祓川登山口/ }));
-  expect(onAction).toHaveBeenCalledWith({ kind: "set_condition", key: "origin", value: "trail" });
+  expect(onAction).not.toHaveBeenCalled();
+  commitRoute(lang);
+  expect(onAction).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "origin", value: "trail" }] });
   expect(postRoute).not.toHaveBeenCalled();
 });
 it("移動手段は条件の一覧の行にあり、矢印キーで切り替えられる（地図の下に操作の行を置かない）", async () => {
@@ -293,4 +290,19 @@ it("aligns the long walking notice with the other route rows", async () => {
   show();
   const note = await screen.findByText("徒歩では遠い区間があります（車の利用を想定した行程です）");
   expect(note).toHaveClass("route-walk-note");
+});
+
+it("到着地の下書きはほかの条件とまとめて送り、閉じれば破棄する", () => {
+  const { onAction } = show(false, { ...origin, ref: "trail", lat: 39.2 });
+  openConditionRow("car");
+  fireEvent.click(screen.getByRole("button", { name: "なし" }));
+  fireEvent.click(screen.getByRole("button", { name: "決定" }));
+  open();
+  fireEvent.click(screen.getByRole("switch", { name: "出発地と同じ" }));
+  fireEvent.click(screen.getByRole("button", { name: "決定" }));
+  expect(onAction).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "この条件で組み直す" }));
+  expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: "set_conditions", items: [
+    { key: "destination_same", value: true }, { key: "has_car", value: false },
+  ] });
 });
