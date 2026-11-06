@@ -86,10 +86,12 @@ async def cancel_by_client_turn(payload: CancelByClientTurnRequest,
 async def update(payload: ConversationPatch, conversation_id: int = Path(ge=1, le=2**63-1),
                  user: accounts.UserRow = Depends(current_user)):
     repos = get_repos()
-    try:
-        await conversations.get_own_conversation(repos, user, conversation_id)
-    except conversations.ConversationNotFound as e:
-        raise HTTPException(404, _NOT_FOUND) from e
+    row = await repos.get_conversation(conversation_id)
+    if row is None or row.user_id != user.id or (row.deleted_at is not None and not payload.restore):
+        raise HTTPException(404, _NOT_FOUND)
+    if payload.restore:
+        await repos.restore_conversation(conversation_id)
+        await _event(repos, user.id, conversation_id, 'conversation_restored')
     values = {}
     if payload.title is not None:
         values.update(title=payload.title.strip(), title_source='manual')

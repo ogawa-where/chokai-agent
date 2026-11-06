@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { listConversations as defaultListConversations, type ConversationItem } from "../lib/conversations";
 import { listSaved as defaultListSaved, type SavedSummary } from "../lib/savedPlans";
 import { changeSidebarItem } from "../lib/conversations";
+import { showDeleted } from "./DeleteToasts";
 import { SidebarItem } from "./SidebarItem";
 import { useLang } from "../lib/i18n";
 
@@ -70,7 +71,7 @@ export function Sidebar({
       {saved.map((item) => <SidebarItem key={item.id} title={item.title} busy={busy} saved
         testId="sidebar-saved-row" onOpen={() => onOpenSaved(item.id)}
         onRename={async (title) => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { title }); changed(); }}
-        onDelete={async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE"); changed(); }}>
+        onDelete={async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "DELETE"); showDeleted(async () => { await changeSidebarItem(`/plans/saved/${item.id}`, "PATCH", { restore: true }); changed(); }); changed(); }}>
         {item.slots_summary.join(" → ")}
       </SidebarItem>)}
       {[true, false].map((pinned) => <div key={String(pinned)}>
@@ -81,7 +82,7 @@ export function Sidebar({
         onOpen={() => onOpenConversation(item.id)}
         onRename={async (title) => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { title }); changed(); }}
         onPin={async () => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { pinned: !item.pinned }); changed(); }}
-        onDelete={async () => { await changeSidebarItem(`/conversations/${item.id}`, "DELETE"); changed(); if (item.id === currentId) onNew(); }}>
+        onDelete={async () => { await changeSidebarItem(`/conversations/${item.id}`, "DELETE"); showDeleted(async () => { await changeSidebarItem(`/conversations/${item.id}`, "PATCH", { restore: true }); changed(); }); changed(); if (item.id === currentId) onNew(); }}>
         {relativeDate(item.last_at)}{item.has_plan && <span className="ml-2 rounded-full border border-border bg-card px-1">{t("side.has_plan")}</span>}
       </SidebarItem>)}
       </div>)}

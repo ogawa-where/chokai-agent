@@ -26,6 +26,8 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "delete.done": { ja: "削除しました", en: "Deleted" },
+  "delete.undo": { ja: "元に戻す", en: "Undo" },
   "compare.title": { ja: "比べる", en: "Compare" },
   "compare.differences": { ja: "何が違う", en: "What differs" },
   "compare.none": { ja: "なし", en: "None" },

@@ -198,6 +198,12 @@ class PgRepos:
         async with self._sm.begin() as session:
             await session.execute(stmt.values(**values))
 
+    async def restore_conversation(self, conversation_id: int) -> None:
+        await self._update_existing(update(_convs).where(_convs.c.id == conversation_id).values(deleted_at=None).returning(_convs.c.id), conversation_id)
+
+    async def restore_saved(self, saved_id: int) -> None:
+        await self._update_existing(update(_saved).where(_saved.c.id == saved_id).values(deleted_at=None).returning(_saved.c.id), saved_id)
+
     async def rename_saved(self, saved_id: int, title: str) -> None:
         await self._update_existing(update(_saved).where(_saved.c.id == saved_id).values(title=title).returning(_saved.c.id), saved_id)
 

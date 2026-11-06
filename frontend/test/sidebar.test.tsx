@@ -128,26 +128,16 @@ it("ピン留めを先頭に分け、登録プランにはピン項目を出さ�
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
 
-it("表示中の相談は確認後だけ削除して新規画面へ戻す", async () => {
-  if (!HTMLDialogElement.prototype.showModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, writable: true, value() { this.open = true; } });
-  const modal = vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) { this.open = true; });
+it("表示中の相談を確認なしで削除して新規画面へ戻す", async () => {
   const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
   const p = props();
   render(<Sidebar {...p} />);
   fireEvent.click(await screen.findByRole("button", { name: "今日の相談 のメニュー" }));
   fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
-  expect(screen.getByRole("dialog", { name: "相談を削除しますか？" })).toBeInTheDocument();
-  expect(screen.getByRole("dialog")).toHaveClass("m-auto", "w-[min(400px,calc(100vw-32px))]");
-  expect(screen.getByRole("button", { name: "削除" })).toHaveClass("text-delete-text");
-  expect(fetcher).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "今日の相談 のメニュー" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
-  fireEvent.click(screen.getByRole("button", { name: "削除" }));
   await waitFor(() => expect(p.onNew).toHaveBeenCalledTimes(1));
   expect(fetcher).toHaveBeenCalledWith(expect.stringContaining("/conversations/1"), expect.objectContaining({ method: "DELETE" }));
-  modal.mockRestore(); fetcher.mockRestore();
+  fetcher.mockRestore();
 });
 
 it("改名はEsc・空欄なら保存せず、外側へ移動すると保存する", async () => {

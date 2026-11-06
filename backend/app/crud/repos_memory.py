@@ -139,6 +139,12 @@ class MemoryRepos:
         if row.deleted_at is None and (expected is None or row.title_source in expected):
             self._convs[conversation_id] = dataclasses.replace(row, **values)
 
+    async def restore_conversation(self, conversation_id: int) -> None:
+        self._convs[conversation_id] = dataclasses.replace(self._convs[conversation_id], deleted_at=None)
+
+    async def restore_saved(self, saved_id: int) -> None:
+        self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], deleted_at=None)
+
     async def rename_saved(self, saved_id: int, title: str) -> None:
         self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], title=title)
 

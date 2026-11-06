@@ -74,7 +74,13 @@ async def delete(saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow 
 async def rename(payload: SavedPlanPatch, saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)):
     repos = get_repos()
     row = await repos.get_saved(saved_id)
-    if row is None or row.user_id != user.id or row.deleted_at is not None:
+    if row is None or row.user_id != user.id or (row.deleted_at is not None and not payload.restore):
         raise HTTPException(404, _NOT_FOUND)
-    await repos.rename_saved(saved_id, payload.title.strip())
+    if payload.restore:
+        existing = await repos.find_saved_by_hash(user.id, row.content_hash)
+        if existing is not None and existing.id != saved_id:
+            raise HTTPException(409, "同じ内容のプランが登録済みです")
+        await repos.restore_saved(saved_id)
+    if payload.title is not None:
+        await repos.rename_saved(saved_id, payload.title.strip())
     return Response(status_code=204)
