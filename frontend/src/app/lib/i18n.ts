@@ -26,6 +26,7 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "chat.resend": { ja: "もう一度送る", en: "Send again" },
   "delete.done": { ja: "削除しました", en: "Deleted" },
   "delete.undo": { ja: "元に戻す", en: "Undo" },
   "compare.title": { ja: "比べる", en: "Compare" },
