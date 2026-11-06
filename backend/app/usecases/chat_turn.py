@@ -1663,6 +1663,7 @@ async def stream_chat_turn(
                   and short in (*plan_day_module._YES, *plan_day_module._NO, 'ok', 'okay')
                   and (shown.question.key in plan_day_module._SITUATIONAL_WORDS
                        or shown.question.kind == 'edit'
+                       or shown.question.key == 'proposal_wish'
                        or any(plan_day_module._short_reply(o.label) == short for o in shown.question.options)))
     consent = bool(plan_day_module.edit_turn_requested(turn))
     if shown and shown.status == 'ok' and accepted_spec is None and pure_acceptance(turn.user_text):

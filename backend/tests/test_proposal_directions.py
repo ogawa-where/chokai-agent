@@ -125,3 +125,43 @@ def test_rain_and_protected_stops_hide_unavailable_choices():
     keys = [o.action.chip_id for o in question(old, DATA, 'en').options]
     assert 'direction:rain' not in keys
     assert 'direction:relaxed' not in keys
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('text', ['もっと自然を堪能したい', 'のんびりしたい'])
+async def test_wish_offers_confirmation_without_changing_plan(text):
+    old = shown()
+    turn = PlanTurn(plan_payload=old, user_text=text, now=NOW, weather=fair(DAY))
+    assert recognized_plan_request(turn)
+    pending = await run_plan_day(PlanDayArgs(), turn)
+    assert pending.question.key == 'proposal_wish'
+    assert [o.label for o in pending.question.options] == ['組んでみる', 'このままで']
+    assert pending.slots == old.slots
+    assert pending.plan_state == old.plan_state
+    turn = PlanTurn(plan_payload=pending, user_text='このままで', now=NOW, weather=fair(DAY))
+    kept = await run_plan_day(PlanDayArgs(), turn)
+    assert kept.status == 'ok' and kept.question is None
+    assert kept.slots == old.slots
+    turn = PlanTurn(plan_payload=pending, user_text='組んでみる', now=NOW, weather=fair(DAY))
+    rebuilt = await run_plan_day(PlanDayArgs(), turn)
+    assert rebuilt.status == 'ok' and rebuilt.change_note
+
+
+def test_wish_does_not_capture_questions_or_concrete_edits():
+    from app.usecases.planning.directions import wish_direction
+    for text in ['自然を堪能したい。でも天気が悪いからやめた方がいい？', '午後の体験を温泉に変えたい', '人数を変えたい', '楽しく過ごしたい']:
+        assert wish_direction(text, DATA) is None
+
+
+@pytest.mark.asyncio
+async def test_wish_and_confirmation_use_direct_chat_path():
+    from app.usecases.plan_day import answer_pending_intake
+    old = shown()
+    turn = PlanTurn(plan_payload=old, user_text='のんびりしたい', now=NOW, weather=fair(DAY))
+    pending = await answer_pending_intake(turn, None)
+    assert pending.question.key == 'proposal_wish'
+    for reply in ('組んでみる', 'はい', 'このままで'):
+        turn = PlanTurn(plan_payload=pending, user_text=reply, now=NOW, weather=fair(DAY))
+        result = await answer_pending_intake(turn, None)
+        assert result.status == 'ok'
+        assert result.question is None or result.question.key != 'proposal_wish'
