@@ -177,6 +177,7 @@ const DICT = {
   "conditions.effort_desc_easy": { ja: "木道や遊歩道を1〜2時間", en: "1–2 h on boardwalks and trails" },
   "conditions.effort_desc_normal": { ja: "山道を3〜5時間", en: "3–5 h on mountain paths" },
   "conditions.effort_desc_hard": { ja: "6時間以上の登山", en: "6+ h mountain climbing" },
+  "conditions.last_date": { ja: "{date}まで選べます", en: "Dates available through {date}" },
   "conditions.easy": { ja: "らく", en: "Easy" },
   "conditions.normal": { ja: "ふつう", en: "Normal" },
   "conditions.hard": { ja: "しっかり", en: "Active" },
