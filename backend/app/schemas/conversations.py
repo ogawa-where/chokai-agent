@@ -17,6 +17,7 @@ class ConversationOut(BaseModel):
 
 
 class ConversationPatch(BaseModel):
+    restore: bool = False
     title: str | None = Field(default=None, min_length=1, max_length=40, pattern=r".*\S.*")
     pinned: bool | None = None
 
