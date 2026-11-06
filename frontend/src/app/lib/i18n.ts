@@ -51,7 +51,7 @@ const DICT = {
   "side.delete_note": { ja: "この相談は一覧から消えます。元には戻せません。研究用の記録は、匿名のまま残ります。", en: "This conversation will disappear from the list and cannot be restored. The anonymous research record is kept." },
   "voice.input": { ja: "音声で入力", en: "Voice input" },
   "voice.stop": { ja: "録音を止める", en: "Stop recording" },
-  "voice.listening": { ja: "話してください…", en: "Listening…" },
+  "voice.listening": { ja: "聴いています…", en: "Listening…" },
   "voice.requesting": { ja: "マイクの許可を確認しています…", en: "Requesting microphone access…" },
   "voice.transcribing": { ja: "文字にしています…", en: "Transcribing…" },
   "voice.permission": { ja: "マイクの使用を許可してください", en: "Please allow microphone access." },
@@ -219,7 +219,7 @@ const DICT = {
   "conditions.now": { ja: "今から", en: "Now" },
   "trace.plan.need_question": { ja: "次に伺うことを決めました", en: "Decided what to ask next" },
   "intake.skip": { ja: "決めずに進める", en: "Skip for now" },
-  "intake.any_time": { ja: "時間は決めずに進めてください", en: "Skip the time for now." },
+  "intake.any_time": { ja: "時間は決めずに進めます", en: "Skip the time for now." },
   "conditions.sunset": { ja: "日の入りまで", en: "Until sunset" },
   "conditions.decrease_people": { ja: "人数を減らす", en: "Decrease party size" },
   "conditions.increase_people": { ja: "人数を増やす", en: "Increase party size" },
@@ -285,11 +285,11 @@ const DICT = {
   // --- 登録 ---
   "register.title": { ja: "はじめての方", en: "New here" },
   "register.lead": {
-    ja: "呼び名を決めて登録してください。",
+    ja: "呼び名を決めます（次回のログインに使います）",
     en: "Choose a name to register.",
   },
   "register.name": { ja: "呼び名（次回のログインに使います）", en: "Name (you'll use it to sign in next time)" },
-  "register.help": { ja: "ほかの人と重ならない名前にしてください。アンケートにもこの名前を書きます", en: "Pick a name others are unlikely to use. You'll also write it on the survey." },
+  "register.help": { ja: "ほかの人と重ならない名前にします。アンケートにもこの名前を書きます", en: "Pick a name others are unlikely to use. You'll also write it on the survey." },
   "register.research": {
     ja: "会話とプランは研究のために保存します",
     en: "Conversations and plans are stored for research",
@@ -310,7 +310,7 @@ const DICT = {
     en: "What are you interested in? (choose any)",
   },
   "onboarding.lead": {
-    ja: "好きなものを選んでください。どう過ごしたいかは、相談のときに伺います。選ばずに「あとで決める」でも始められます",
+    ja: "関心のあるものを選べます。「あとで決める」でも始められます",
     en: "Pick what you like. I'll ask how you'd like to spend the day when we plan. You can also start with \"Decide later\".",
   },
   "onboarding.count": { ja: "選んだ数：", en: "Selected: " },
@@ -319,7 +319,7 @@ const DICT = {
 
   // --- チャット ---
   "chat.greeting": {
-    ja: "行きたい場所や、やってみたいことを気軽に話しかけてください。鳥海国定公園での一日をいっしょに考えます。",
+    ja: "行きたい場所や、やってみたいことから、鳥海国定公園での一日をいっしょに考えます。",
     en: "Tell me where you'd like to go or what you'd like to do. I'll help you plan a day in Chokai Quasi-National Park.",
   },
   // 2026-11-06
@@ -510,7 +510,7 @@ const DICT = {
   "plan.level.check": { ja: "確認", en: "Check" },
   "chat.cancel_failed": { ja: "送信を取り消せませんでした。この発話は履歴に残ります", en: "Couldn't cancel; this message stays in the history" },
   "chat.stop": { ja: "止める", en: "Stop" },
-  "chat.free_answer_placeholder": { ja: "この問いへの答えを書いてください", en: "Type your answer to this question" },
+  "chat.free_answer_placeholder": { ja: "この問いへの答え", en: "Type your answer to this question" },
   "chat.free_answer": { ja: "自由に書く", en: "Write my own" },
   "chat.place_search_placeholder": { ja: "施設名・駅名・地名（例：象潟駅）", en: "Facility, station or area (e.g. Kisakata Station)" },
   "plan.forecast_rain": { ja: "雨の予報", en: "Rain forecast" },
@@ -541,7 +541,7 @@ const DICT = {
   "plan.remove": { ja: "外す", en: "Remove" },
   "plan.remove_reasons": { ja: "外す理由", en: "Reason for removing" },
   "plan.remove_lead": {
-    ja: "外す理由を選んでください（次の提案に使います）",
+    ja: "外す理由は次の提案に使います（理由なしでも外せます）",
     en: "Why remove it? (used for the next suggestion)",
   },
   "plan.reason.not_interested": { ja: "興味がない", en: "Not interested" },

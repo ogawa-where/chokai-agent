@@ -49,7 +49,7 @@ it.each(["ja", "en"] as const)("inline time skip sends a natural %s bubble", lan
   const onAction = vi.fn();
   render(<LangProvider initial={lang}><InlineAnswer plan={{ ...fixture, status: "need_time" } as PlanPayload} disabled={false} onAction={onAction} /></LangProvider>);
   fireEvent.click(screen.getByRole("button", { name: lang === "ja" ? "決めずに進める" : "Skip for now" }));
-  expect(onAction).toHaveBeenCalledWith({ kind: "skip_question", key: "start_time" }, lang === "ja" ? "時間は決めずに進めてください" : "Skip the time for now.");
+  expect(onAction).toHaveBeenCalledWith({ kind: "skip_question", key: "start_time" }, lang === "ja" ? "時間は決めずに進めます" : "Skip the time for now.");
 });
 it.each([QuestionCard, ExperienceOptions])("uses option answer with a legacy label fallback", Component => {
   const onAction = vi.fn();
