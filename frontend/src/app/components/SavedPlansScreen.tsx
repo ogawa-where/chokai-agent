@@ -4,7 +4,7 @@
 // 登録したプランの一覧（サーバの並び＝登録の新しい順）。1行は題（日付・地域）・登録日時・
 // 保存時の行程の名前。開くと登録時の snapshot の payload をそのまま PlanPanel（readOnly）で描く
 // （再計算しない。日付が過ぎていてもそのときのカードが出る。計画3 Review Focus 4）。
-// 削除はその行の中で2段階（「削除」→「削除する」／「やめる」。confirm() は使わない）。
+// 削除後は画面下の通知から8秒間取り消せる。
 // 401 は onAuthError（App がログインへ戻す）、5xx・通信断は共通の1行と「もう一度試す」。
 // 詳細は /my-plans/{id}（一覧から push。ブラウザの「戻る」で一覧へ戻る。計画3 最終レビュー M3）。
 // 「一覧へ戻る」は一覧から push で来たなら history.back()、URL を直接開いたなら /my-plans へ replace
@@ -12,6 +12,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
+import { showDeleted } from "./DeleteToasts";
+import { changeSidebarItem } from "../lib/conversations";
 import { ApiError } from "../lib/api";
 import { AuthError, unavailableMessage } from "../lib/auth";
 import { getLang, t, useLang } from "../lib/i18n";
@@ -196,6 +198,7 @@ export function SavedPlansScreen({
                   row={row}
                   onOpen={() => openDetail(row.id)}
                   onDeleted={() => removeRow(row.id)}
+                  onRestored={() => setAttempt(n => n + 1)}
                   fail={fail}
                 />
               ))}
@@ -226,27 +229,31 @@ function Retry({ message, onRetry }: { message: string; onRetry: () => void }) {
   );
 }
 
-/** 一覧の1行。押すと詳細、「削除」は行の中で2段階。 */
+/** 一覧の1行。押すと詳細、「削除」の後は通知から元に戻す。 */
 function SavedRow({
   row,
   onOpen,
   onDeleted,
+  onRestored,
   fail,
 }: {
   row: SavedSummary;
   onOpen: () => void;
   onDeleted: () => void;
+  onRestored: () => void;
   fail: (e: unknown) => string | null;
 }) {
   const { t } = useLang();
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const doDelete = () => {
     setBusy(true);
     setError(null);
-    deleteSaved(row.id).then(onDeleted, (e: unknown) => {
+    deleteSaved(row.id).then(() => {
+      showDeleted(async () => { await changeSidebarItem(`/plans/saved/${row.id}`, "PATCH", { restore: true }); onRestored(); });
+      onDeleted();
+    }, (e: unknown) => {
       // 404 は別の端末で削除済み。消えたものとして扱う（M5）。
       if (isNotFound(e)) {
         onDeleted();
@@ -287,41 +294,10 @@ function SavedRow({
         </p>
       </button>
       <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-        {confirming ? (
-          <>
-            <span className="basis-full text-right text-body" style={{ fontSize: "14px" }}>
-              {t("saved.confirm")}
-            </span>
-            <button
-              type="button"
-              className="rounded-[12px] px-4 text-primary"
-              style={{ fontSize: "14px", minHeight: "44px" }}
-              onClick={() => setConfirming(false)}
-              disabled={busy}
-            >
-              {t("saved.cancel")}
-            </button>
-            <button
-              type="button"
-              className="rounded-[12px] border border-destructive bg-card px-4 text-destructive hover:bg-destructive hover:text-destructive-foreground active:bg-destructive active:text-destructive-foreground"
-              style={{ fontSize: "14px", minHeight: "44px" }}
-              onClick={doDelete}
-              disabled={busy}
-              aria-busy={busy}
-            >
-              {t("saved.delete_confirm")}
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="rounded-[12px] px-4 text-muted-foreground underline"
-            style={{ fontSize: "14px", minHeight: "44px" }}
-            onClick={() => setConfirming(true)}
-          >
-            {t("saved.delete")}
-          </button>
-        )}
+        <button type="button" disabled={busy} aria-busy={busy}
+          className="min-h-11 px-4 text-sm text-muted-foreground underline" onClick={doDelete}>
+          {t("saved.delete")}
+        </button>
       </div>
       {error && (
         <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "14px" }}>

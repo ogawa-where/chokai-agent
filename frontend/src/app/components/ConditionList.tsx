@@ -8,25 +8,25 @@ import type { RouteSearch } from "../lib/useRouteSearch";
 import { BottomSheet } from "./BottomSheet";
 import { ConditionForm, type ConditionKind } from "./ConditionForm";
 
-type Item = { key: string; value: string | number | boolean };
+export type Item = { key: string; value: string | number | boolean };
 const PARTY_KEYS = ["party_size", "youngest", "has_75plus", "wheelchair", "pets"];
 const GROUPS: { kind: ConditionKind; keys: string[] }[] = [
   { kind: "date", keys: ["visit_date"] },
-  { kind: "origin", keys: ["origin", "return_trip"] },
+  { kind: "origin", keys: ["origin", "destination", "destination_same", "return_trip"] },
   { kind: "time", keys: ["start_time", "end_time"] },
   { kind: "party", keys: PARTY_KEYS },
   { kind: "car", keys: ["has_car"] },
   { kind: "effort", keys: ["effort"] },
   { kind: "interest", keys: ["interest", "interests"] },
 ];
-const ORDER = ["origin", "return_trip", "visit_date", "start_time", "end_time", ...PARTY_KEYS, "has_car", "effort", "interest"];
+const ORDER = ["origin", "destination", "destination_same", "return_trip", "visit_date", "start_time", "end_time", ...PARTY_KEYS, "has_car", "effort", "interest"];
 const FLAGS = { has_75plus: "conditions.senior", wheelchair: "conditions.wheelchair", pets: "conditions.pets" } as const;
 
 // 行の値と要約は同じ作り方にする（下書きがあればその値）。
 function useConditionValues(plan: PlanPayload, draft: Item[]) {
   const { t, lang } = useLang();
   const [originLabels, setOriginLabels] = useState<Record<string, string>>({});
-  const draftOrigin = draft.find(item => item.key === "origin")?.value;
+  const draftOrigin = draft.find(item => item.key === "origin" || item.key === "destination")?.value;
   // 候補の名前（英語は name_en）。下書きの候補 ID と、英語で地点の名前を出すときだけ読む
   const needNames = (typeof draftOrigin === "string" && draftOrigin.startsWith("ORG-")) ||
     (lang === "en" && !!(plan.plan_state.origin?.ref || plan.plan_state.destination?.ref));
@@ -43,7 +43,7 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
     point.kind === "here" ? t("conditions.here") : lang === "en" && point.ref ? originLabels[point.ref] ?? point.label : point.label;
   const draftLabel = (item: Item): string => {
     const v = item.value;
-    if (item.key === "origin") {
+    if (item.key === "origin" || item.key === "destination") {
       if (String(v).startsWith("here:")) return t("conditions.here");
       return originLabels[String(v)] ?? (plan.plan_state.origin?.ref === v ? plan.plan_state.origin.label : t("conditions.origin"));
     }
@@ -67,7 +67,9 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
     const start = pending ? draftLabel(pending) : placeName(origin!);
     const destination = plan.plan_state.destination;
     const same = (draft.find(i => i.key === "return_trip")?.value ?? origin?.return_trip ?? true) !== false;
-    if (!pending && destination && origin && (destination.lat !== origin.lat || destination.lon !== origin.lon))
+    const pendingDestination = draft.find(i => i.key === "destination");
+    if (pendingDestination) return t("conditions.route_one_way", { a: start, b: draftLabel(pendingDestination) });
+    if (!draft.some(i => i.key === "destination_same") && !pending && destination && origin && (destination.lat !== origin.lat || destination.lon !== origin.lon))
       return t("conditions.route_one_way", { a: start, b: placeName(destination) });
     return t(same ? "conditions.route_round" : "conditions.route_from", { v: start });
   };
@@ -114,7 +116,7 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
 
 export interface RouteRowProps {
   /** 出発・到着の行を押したとき、プラン画面の経路シートで直す（無ければ一覧の中で直す）。 */
-  onOpenRoute?: () => void;
+  onOpenRoute?: (save: (action: PlanAction) => void, pending: Item[]) => void;
   /** 移動手段（車・徒歩）の行。プラン画面だけ。 */
   route?: RouteSearch;
 }
@@ -150,7 +152,7 @@ export function ConditionSummary({
       {variant === "header" ? <span className="condition-line-change" aria-hidden="true">{t("conditions.change")}</span>
         : <ChevronRight size={16} aria-hidden="true" className="condition-line-icon" />}
     </button>
-    <ConditionList plan={plan} open={open} disabled={disabled} onAction={onAction} onClose={() => setOpen(false)} {...routeProps} />
+    <ConditionList plan={plan} open={open} disabled={disabled} onAction={onAction} onClose={() => setOpen(false)} onResume={() => setOpen(true)} {...routeProps} />
   </>;
 }
 
@@ -163,12 +165,14 @@ export function ConditionList({
   onClose,
   onOpenRoute,
   route,
+  onResume,
 }: RouteRowProps & {
   plan: PlanPayload;
   open: boolean;
   disabled: boolean;
   onAction: (action: PlanAction) => void;
   onClose: () => void;
+  onResume?: () => void;
 }) {
   const { t } = useLang();
   const [draft, setDraft] = useState<Item[]>([]);
@@ -193,7 +197,7 @@ export function ConditionList({
     const items = action.kind === "set_condition" ? [{ key: action.key, value: action.value }]
       : action.kind === "set_conditions" ? action.items : [];
     const identity = (item: Item) => item.key === "interest" ? `interest:${String(item.value).split(":")[0]}` : item.key;
-    const edited = view === "party" ? PARTY_KEYS : view === "interest" ? ["interest"] : [];
+    const edited = items.some(i => ["origin", "destination", "destination_same"].includes(i.key)) ? ["origin", "destination", "destination_same"] : view === "party" ? PARTY_KEYS : view === "interest" ? ["interest"] : [];
     setDraft(old => [...old.filter(i => !edited.includes(i.key) && !items.some(next => identity(next) === identity(i))), ...items]);
   };
   const rows = GROUPS.map(g => g.kind).filter(kind => kind !== "origin" || plan.plan_state.origin || onOpenRoute || draft.some(i => i.key === "origin"));
@@ -216,7 +220,7 @@ export function ConditionList({
               <button type="button" className="condition-row" data-kind={kind} disabled={disabled}
                 aria-label={`${label(kind)}：${value || shown}${pending.length ? t("conditions.pending_suffix") : ""}`}
                 onClick={() => {
-                  if (kind === "origin" && onOpenRoute) { submitted.current = true; close(); onOpenRoute(); return; }
+                  if (kind === "origin" && onOpenRoute) { submitted.current = true; close(); onOpenRoute(action => { saveDraft(action); onResume?.(); }, draft); return; }
                   setView(kind);
                 }}>
                 <span className="condition-row-label">{label(kind)}</span>

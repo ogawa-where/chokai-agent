@@ -1,3 +1,4 @@
+import type { Item } from "./ConditionList";
 import { PlaceSearch } from "./PlaceSearch";
 // 出発地・到着地を保存する小さなシート。条件の一覧の「出発・到着」の行から開く（計画89）。
 import { useEffect, useRef, useState } from "react";
@@ -19,16 +20,19 @@ export function RouteControls({
   plan,
   onAction,
   openRequest = 0,
+  pending = [],
 }: {
   route: RouteSearch;
   plan?: PlanPayload;
   onAction?: (action: PlanAction) => void;
   /** 増えるたびにシートを開く（一覧の行から）。 */
   openRequest?: number;
+  pending?: Item[];
 }) {
   const { t, lang } = useLang();
   const en = lang === "en";
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Item[]>([]);
   const [separate, setSeparate] = useState<boolean | null>(null);
   const [field, setField] = useState<"origin" | "destination" | null>(null);
   const [origins, setOrigins] = useState<RouteOrigin[]>([]);
@@ -58,10 +62,11 @@ export function RouteControls({
     if (!onAction) return;
     // 閉じたら開く前の場所（「変える」）へ戻す
     button.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setSeparate(null);
+    setDraft(pending.filter(i => ["origin", "destination", "destination_same"].includes(i.key)));
+    setSeparate(pending.some(i => i.key === "destination_same") ? false : pending.some(i => i.key === "destination") ? true : null);
     setField(plan?.plan_state.origin ? null : "origin");
     setOpen(true);
-  }, [openRequest, onAction, plan]);
+  }, [openRequest, onAction, plan, pending]);
   useEffect(() => {
     if (!open) return;
     dialog.current?.querySelector<HTMLElement>("button")?.focus();
@@ -112,7 +117,12 @@ export function RouteControls({
   const origin = plan?.plan_state.origin;
   const destination = plan?.plan_state.destination ?? origin;
   const same = separate === null ? !plan?.plan_state.destination : !separate;
-  const name = (point?: Origin | null) => {
+  const name = (key: "origin" | "destination", point?: Origin | null) => {
+    const pending = draft.find(i => i.key === key);
+    if (pending) {
+      const found = origins.find(o => o.id === pending.value);
+      return found ? (en ? found.name_en || found.label : found.label) : String(pending.value).startsWith("here:") ? t("conditions.here") : (en ? "Map location" : "地図で選んだ地点");
+    }
     if (!point) return en ? "Not selected" : "未選択";
     if (!en) return point.label;
     return (
@@ -128,9 +138,10 @@ export function RouteControls({
   const fieldName = (key: "origin" | "destination") =>
     key === "origin" ? (en ? "Start" : "出発地") : en ? "Destination" : "到着地";
   const save = (key: "origin" | "destination", value: string) => {
-    onAction?.({ kind: "set_condition", key, value });
+    setDraft(old => [...old.filter(i => i.key !== key && !(key === "destination" && i.key === "destination_same")), { key, value }]);
     setPicking(null);
-    close();
+    setField(null);
+    setOpen(true);
   };
   const groupName = (kind: string) => kind === "trailhead" ? (en ? "Trailheads" : "登山口") : (en ? "Roadside stations" : "道の駅");
   const filtered = origins.filter(o => o.id !== "ORG-0017");
@@ -183,7 +194,7 @@ export function RouteControls({
                 setField("origin");
               }}
             >
-              {fieldName("origin")}: {name(origin)}
+              {fieldName("origin")}: {name("origin", origin)}
             </button>
             <label className="route-choice">
               <input
@@ -193,14 +204,11 @@ export function RouteControls({
                 onChange={(e) => {
                   if (e.target.checked) {
                     setSeparate(false);
-                    onAction?.({
-                      kind: "set_condition",
-                      key: "destination_same",
-                      value: true,
-                    });
+                    setDraft(old => [...old.filter(i => i.key !== "destination" && i.key !== "destination_same"), { key: "destination_same", value: true }]);
                     setField(null);
                   } else {
                     setSeparate(true);
+                    setDraft(old => old.filter(i => i.key !== "destination_same"));
                     setField("destination");
                   }
                 }}
@@ -209,7 +217,7 @@ export function RouteControls({
             </label>
             {(!same || field === "destination") && (
               <button className="route-choice" onClick={() => setField("destination")}>
-                {fieldName("destination")}: {name(destination)}
+                {fieldName("destination")}: {name("destination", destination)}
               </button>
             )}
             {field && (
@@ -274,6 +282,12 @@ export function RouteControls({
                 </button>
               </section>
             )}
+            {draft.length > 0 && <button type="button"
+              className="mt-5 min-h-11 w-full rounded-full bg-primary p-3 font-bold text-primary-foreground"
+              disabled={!same && !draft.some(i => i.key === "destination") && !plan?.plan_state.destination}
+              onClick={() => { onAction?.({ kind: "set_conditions", items: draft }); close(); }}>
+              {t("conditions.apply")}
+            </button>}
             {error && <p role="alert">{error}</p>}
           </div>
         </div>
