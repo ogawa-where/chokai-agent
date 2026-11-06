@@ -314,10 +314,11 @@ export function ConditionForm({
         </div>
       )}
       {kind === "effort" && (
-        <div className="flex gap-2">
-          {(["easy", "normal", "hard"] as const).map((v) =>
-            option("effort", v, t(`conditions.${v}`)),
-          )}
+        <div className="space-y-3">
+          {(["easy", "normal", "hard"] as const).map((v) => <div key={v}>
+            {option("effort", v, t(`conditions.${v}`))}
+            <p className="mt-1 text-sm text-muted-foreground">{t(`conditions.effort_desc_${v}`)}</p>
+          </div>)}
         </div>
       )}
       {kind === "interest" && (
