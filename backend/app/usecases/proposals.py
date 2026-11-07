@@ -41,7 +41,7 @@ def comparison_answer(text: str, proposals: list[dict], current: int, lang='ja')
         return None
     en = lang == 'en'
     if len(proposals) < 2:
-        return 'There is only one proposal.' if en else '案は1つだけです。'
+        return 'There is only one proposal.' if en else '比べられる案はまだ 1 つです。「別の案」と言うと、もう 1 つ作れます。'
     by_no = {p['proposal_no']: p['payload'] for p in proposals}
     numbers = [int(n) for match in re.findall(r'(?:案\s*|proposal\s*)(\d+)|(\d+)\s*案目', text) for n in match if n]
     if len(numbers) < 2:
