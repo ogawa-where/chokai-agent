@@ -2,6 +2,7 @@
 import re
 
 from app.schemas.plan import PlanState
+from app.usecases.question_intent import topic
 
 
 def preference_answer(turn, data):
@@ -37,18 +38,26 @@ def preference_answer(turn, data):
     return '「' + '」「'.join(likes[:3]) + '」がお好みだと覚えています。次の案にも生かします。'
 
 
-def rain_plan_answer(text, shown, data):
+def rain_plan_answer(text, shown, data, lang='ja'):
     if not shown or shown.status != 'ok' or not shown.date:
         return None
-    if not re.search(r'雨|天気|予報', text):
+    if not (topic(text, 'rain') or re.search(r'天気|予報|forecast|weather', text, re.I)):
         return None
     # 「その日は雨？」のような予報だけの質問は予報の経路へ。ここは「雨でも大丈夫？」のような向き不向きの質問だけ
-    if not re.search(r'大丈夫|平気|問題な|楽しめ|でき(?:る|ます)|向いて', text):
+    if not re.search(r'大丈夫|平気|問題な|楽しめ|でき(?:る|ます)|向いて|降ったら|どうしよう|what if|okay|suitable', text):
         return None
     # 別の日や組み直しの依頼は、通常の経路で処理する。
     from app.usecases.planning.dates import find_date_phrases
     if find_date_phrases(text, shown.date) or re.search(r'替え|変え|組み|して|にして', text):
         return None
+    if lang == 'en':
+        lines = []
+        for slot in shown.slots:
+            act = data.activities.get(slot.activity_id)
+            if act:
+                impact = 'relatively little affected by rain' if act.weather <= 1 else 'may need a shorter visit or a different route in bad weather' if act.weather == 2 else 'sensitive to rain'
+                lines.append(f'{act.name("en")}: {act.indoor_outdoor}, {impact}.')
+        return '\n'.join(lines + ['Check the forecast and local conditions before leaving. I can suggest a rainy-day plan.'])
     wx = shown.weather
     day = f'{shown.date.month}月{shown.date.day}日'
     if wx.available and wx.text:

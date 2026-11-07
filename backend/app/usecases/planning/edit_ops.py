@@ -176,7 +176,15 @@ def _failure_text(failures, shown, data, now, weather, lang):
     if 'no_shorter' in reasons:
         return ('No experience shorter than the current one fits this time window.' if en else '今の体験より短く済む体験で、今の時間に入るものは見つかりませんでした。')
     if 'no_matching_place' in reasons:
-        return ('No place of that kind fits the current time window.' if en else 'その種類の場所で、今の時間に入るところが見つかりませんでした。')
+        target = next((f.get('target') for f in failures if f.get('reason') == 'no_matching_place'), None)
+        slot = next((s for s in shown.slots if s.activity_id == target), None)
+        if slot:
+            name = title(slot, data, lang)
+            state = shown.plan_state
+            if slot.pinned or target in state.pinned.values() or target in (state.day.edit_protected if state.day.edit_protected is not None else state.day.include):
+                return (f'{name} is an experience you chose. To replace it, say “Remove {name}”.' if en else f'{name}は選んでいただいた体験なので、替えるなら「{name}を外して」と言ってください。')
+            return (f'No replacement for {name} fits the current time window.' if en else f'{name}の代わりに入る体験が、今の時間には見つかりませんでした。')
+        return 'No replacement fits the current time window.' if en else '代わりに入る体験が、今の時間には見つかりませんでした。'
     ctx = PlanContext.build(data, shown.plan_state, now, weather)
     return (f'Including travel and opening hours, this change does not fit in {clock(ctx.start)}–{clock(ctx.end)}.' if en
             else f'移動と営業時間を含めると、今の時間（{clock(ctx.start)}〜{clock(ctx.end)}）にはこの直しが入りません。')
@@ -625,7 +633,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
                     tags = []
                     st.day.edit_area = data.site_of(activity).area
                 else:
-                    failures.append({'op': op.op, 'reason': 'no_shorter' if op.kind == 'shorter' else 'no_matching_place'})
+                    failures.append({'op': op.op, 'target': target, 'reason': 'no_shorter' if op.kind == 'shorter' else 'no_matching_place'})
                     continue
         if op.kind and op.kind != 'one' and not tags and op.op in ('add', 'more', 'replace'):
             failures.append({'op': op.op, 'reason': 'unresolved_kind'})
@@ -1262,6 +1270,8 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
         from app.usecases.i18n import t
         reply = t('err.start_early', lang)
         result.question = None
+    if not changed and any(f.get('reason') == 'no_matching_place' and f.get('target') for f in failures):
+        reply = _failure_text(failures, shown, data, now, weather, lang)
     failed = {f['op'] for f in failures}
     applied_ops = [o.op for o in valid if o.op not in failed] if changed else []
     if changed:

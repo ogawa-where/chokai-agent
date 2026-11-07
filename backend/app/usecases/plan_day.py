@@ -8,6 +8,7 @@ LLM は発話から条件・嗜好の差分を取り出して `plan_day` の引�
 カードの全体（PlanPayload）は `PlanTurn` に置き、chat_turn が SSE `plan` で直接クライアントへ送る。
 """
 from __future__ import annotations
+from app.usecases.question_intent import question_not_plan, explicit_plan_request, conditional_consultation
 
 import json
 import logging
@@ -1646,8 +1647,10 @@ def lunch_request(text: str) -> bool:
 
 def normal_plan_readers(turn: PlanTurn) -> bool:
     """操作の形では保持できない既存の読み取りは通常の計画経路へ渡す。"""
-    if safety_question(turn.user_text):
+    if safety_question(turn.user_text) or (question_not_plan(turn.user_text, turn.lang) and not (turn.plan_payload and turn.plan_payload.status == 'ok')):
         return False
+    if explicit_plan_request(turn.user_text) and not (turn.plan_payload and turn.plan_payload.status == 'ok'):
+        return True
     from app.usecases.planning.previous_plan import reuse_requested
     if reuse_requested(turn.user_text):
         return True
@@ -1698,8 +1701,10 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
 
 def recognized_plan_request(turn: PlanTurn) -> bool:
     """既存の判定か操作の読み取りが認識した依頼。"""
-    if safety_question(turn.user_text):
+    if safety_question(turn.user_text) or (question_not_plan(turn.user_text, turn.lang) and not (turn.plan_payload and turn.plan_payload.status == 'ok')):
         return False
+    if explicit_plan_request(turn.user_text) and not (turn.plan_payload and turn.plan_payload.status == 'ok'):
+        return True
     from app.usecases.planning.previous_plan import reuse_requested
     if reuse_requested(turn.user_text):
         return True
@@ -1756,6 +1761,11 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     start_text が無くても発話の日付・時刻の語句から読む。
     """
     s = settings or get_settings()
+    # Place information questions restrict tool selection, but an actual plan_day
+    # call keeps the existing planning contract. Topic questions must never start intake.
+    if question_not_plan(turn.user_text, turn.lang, include_place=False) and not conditional_consultation(turn.user_text) and not (turn.plan_payload and turn.plan_payload.status == 'ok'):
+        turn.question = True
+        return turn.latest or turn.plan_payload or PlanPayload(status='no_plan', plan_state=turn.current_state().model_copy(deep=True))
     if not args.avoid and _aversion_request(turn.user_text) and has_negative_cue(turn.user_text) and not is_question(turn.user_text):
         from app.usecases.planning.edit_parse import _tags
         args = args.model_copy(update={'avoid': [AvoidArg(tag=tag, evidence=turn.user_text) for tag in _tags(turn.user_text)]})
@@ -3360,7 +3370,7 @@ def _drop_intake_ack(text, lang):
 
 
 async def answer_pending_intake(turn, settings):
-    if turn.intake_reading or safety_question(turn.user_text):
+    if turn.intake_reading or safety_question(turn.user_text) or question_not_plan(turn.user_text, turn.lang):
         return None
     family = re.search(r'家族\s*([1-9]\d*)人', unicodedata.normalize('NFKC', turn.user_text))
     if (family and int(family[1]) <= 50 and not safety_mentions(turn.user_text).get("youngest")

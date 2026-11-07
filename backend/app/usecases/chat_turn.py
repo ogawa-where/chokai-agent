@@ -518,6 +518,9 @@ def build_graph(
                        if pending else (plan_intent(turn.user_text, today)
                                         or default_plan_request(turn.user_text, turn.lang, today)
                                         or resume_plan_request(turn.user_text, turn.prev_assistant, turn.lang)))
+            if (plan_day_module.question_not_plan(turn.user_text, turn.lang)
+                    and not plan_day_module.conditional_consultation(turn.user_text)):
+                allowed = False
             if not allowed:
                 ordinary = [tool for tool in tools if tool.name != 'plan_day']
                 if not ordinary:
@@ -1545,22 +1548,34 @@ async def stream_chat_turn(
     # prepare_turn has already saved the user bubble; emit the next question through
     # the normal plan/answer events so the router persists it after that bubble.
     turn.user_text = turn.user_text or _last_user_text(messages)
-    if re.search(r'(?:ChatGPT|(?:普通|他|ほか|一般)(?:の|的な)?AI).*(?:違|ちが|できる)|(?:違|ちが).*ChatGPT|how.*(?:different|compare).*ChatGPT', turn.user_text, re.I):
+    def pending_answer_text(text):
+        shown = turn.plan_payload
+        if shown and shown.status.startswith('need_') and shown.question:
+            from app.usecases.pending_reply import with_pending_card
+            pending = with_pending_card(shown)
+            if pending.question:
+                return text.rstrip() + '\n' + ('Next, ' if turn.lang == 'en' else '続けて、') + pending.question.text
+        return text
+
+    from app.usecases.question_intent import topic
+    if topic(turn.user_text, 'ai_names') and topic(turn.user_text, 'difference'):
         text = ('I build day trips using Chokai Quasi-National Park materials, Japan Meteorological Agency forecasts, road travel times, and facility opening seasons. I remember your preferences from our conversation and use them in the next suggestion.'
                 if answer_language(turn.user_text) == 'en' else
                 '鳥海国定公園の資料や気象庁の予報、道路の所要時間、施設の営業期間をもとに、日帰りの案を組みます。会話から好みを覚えて、次の案に生かします。')
-        yield _event('token', TokenEvent(text=text))
+        yield _event('token', TokenEvent(text=pending_answer_text(text)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     from app.usecases.consultation_answers import preference_answer, rain_plan_answer
     direct = None
-    if re.search(r'データ.*(?:どこ|出典|情報源)|資料.*(?:出典|情報源)|情報源.*(?:何|どこ)|(?:どういう|どんな|何の)情報.*(?:もと|元|基)|何を根拠|何に基づ', turn.user_text):
+    if topic(turn.user_text, 'sources') and (topic(turn.user_text, 'self') or re.search(r'出典|情報源|根拠|基づ|情報.*(?:もと|元)|データ.*どこ', turn.user_text)):
         direct = ('鳥海国定公園の自治体・観光協会などの公開情報をもとにまとめた資料を使っています。'
                   '天気は気象庁の予報、移動時間は道路地図（OpenStreetMap）の経路の距離から出した目安です。')
+    if direct and answer_language(turn.user_text) == 'en':
+        direct = ('I use public information from local authorities and tourism associations around Chokai Quasi-National Park, Japan Meteorological Agency forecasts, and road-distance estimates from OpenStreetMap.')
     direct = direct or preference_answer(turn, get_planning_data(settings))
-    direct = direct or rain_plan_answer(turn.user_text, turn.plan_payload, get_planning_data(settings))
+    direct = direct or rain_plan_answer(turn.user_text, turn.plan_payload, get_planning_data(settings), turn.lang)
     if direct:
-        yield _event('token', TokenEvent(text=direct))
+        yield _event('token', TokenEvent(text=pending_answer_text(direct)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     # 計画71 第2周：先頭の相づち（「ふーん。お昼はどこ？」）は前置きにせず、続く問いを読む
@@ -1580,7 +1595,7 @@ async def stream_chat_turn(
     from app.usecases.catalog_answers import catalog_answer
     catalog = catalog_answer(turn, get_planning_data(settings))
     if catalog:
-        yield _event('token', TokenEvent(text=catalog))
+        yield _event('token', TokenEvent(text=pending_answer_text(catalog)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     from app.usecases.planning.previous_plan import reuse_requested, reuse_state, recall_answer
@@ -1608,8 +1623,8 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
-    from app.usecases.travel_estimate import travel_estimate_answer, known_route_answer
-    travel_answer = travel_estimate_answer(turn.user_text, turn.lang) or known_route_answer(turn.user_text, get_planning_data(settings))
+    from app.usecases.travel_estimate import travel_estimate_answer, known_route_answer, live_route_answer
+    travel_answer = travel_estimate_answer(turn.user_text, turn.lang) or known_route_answer(turn.user_text, get_planning_data(settings)) or await live_route_answer(turn.user_text, get_planning_data(settings), settings)
     if travel_answer:
         yield _event('token', TokenEvent(text=travel_answer))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
