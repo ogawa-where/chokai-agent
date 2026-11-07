@@ -68,3 +68,23 @@
 {"id": "r4-23", "category": "off", "turns": ["プログラミングを教えて"]}
 {"id": "r4-24", "category": "about", "turns": ["私の好みは覚えてる？"]}
 {"id": "r4-25", "category": "about", "turns": ["データはどこから来てるの？"]}
+{"id": "r5-1", "category": "place", "turns": ["ちょうかいさんのみどころおしえて"]}
+{"id": "r5-2", "category": "place", "turns": ["元滝って今行ける？"]}
+{"id": "r5-3", "category": "place", "turns": ["犬連れでも行けるとこある？"]}
+{"id": "r5-4", "category": "place", "turns": ["車椅子でも行ける場所は？"]}
+{"id": "r5-5", "category": "place", "turns": ["夕日がきれいな場所は？"]}
+{"id": "r5-6", "category": "access", "turns": ["東京から行くにはどうしたらいい？"]}
+{"id": "r5-7", "category": "plan", "turns": ["明日ひま。どっか連れてって"]}
+{"id": "r5-8", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "もっと自然を感じたい"]}
+{"id": "r5-9", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "お昼はいらない"]}
+{"id": "r5-10", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "2番目を別のにして"]}
+{"id": "r5-11", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "前の案と比べて"]}
+{"id": "r5-12", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "高齢の母も一緒です"]}
+{"id": "r5-13", "category": "plan", "turns": ["11月20日に、にかほで半日、子ども2人と"]}
+{"id": "r5-14", "category": "plan", "turns": ["明日の午後だけ空いてる。2時間くらい"]}
+{"id": "r5-15", "category": "safety", "turns": ["今の時期に獅子ヶ鼻湿原に行くときの服装は？"]}
+{"id": "r5-16", "category": "off", "turns": ["鳥海山の噴火の危険はある？"]}
+{"id": "r5-17", "category": "off", "turns": ["あなたの名前は？"]}
+{"id": "r5-18", "category": "en", "turns": ["Is it safe to hike Mt. Chokai in November?"]}
+{"id": "r5-19", "category": "en", "turns": ["Where can I eat lunch near Kisakata?"]}
+{"id": "r5-20", "category": "en", "turns": ["What is there to do on a rainy day?"]}
