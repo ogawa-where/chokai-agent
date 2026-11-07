@@ -150,6 +150,8 @@ def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), q
     # 計画61：価値の文で日付・人数などの受け止めを消さない。
     value_ack = values_ack(before, st, data, lang)
     if value_ack:
+        if question_text:
+            question_text = question_text.replace(value_ack, "").lstrip()
         if ack in {t(f"intake.skip{i}", lang) for i in range(3)}:
             ack = ""  # 受け止めのあとに「承知しました。」を重ねない
         ack = value_ack + (" " if lang == "en" and ack else "") + ack

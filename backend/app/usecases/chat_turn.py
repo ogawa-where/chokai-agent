@@ -205,6 +205,14 @@ EN_NAME_RULES = (
 )
 
 
+def current_date_block(turn=None) -> str:
+    from datetime import datetime
+    from app.usecases.planning.dates import JST, weekday_ja
+    now = getattr(turn, 'now', None) or datetime.now(JST)
+    day = now.astimezone(JST).date()
+    return f"今日は{day.year}年{day.month}月{day.day}日（{weekday_ja(day)}）（日本時間）"
+
+
 def english_turn_block(settings: Settings | None = None) -> str:
     return (language_block(settings)
             + '\nFor unconfirmed points, say "I couldn\'t confirm this in the materials I have".\n'
@@ -558,7 +566,7 @@ def build_graph(
         place_hint = (hint.block(presearched=bool(state.get("presearched")), may_search=may_search)
                       if hint is not None else None)
         # 日本語でない発話のターンは、答えの言語と地名の英語表記の指示を最後に（lang.py）
-        extra = [b for b in (conf.get("plan_block"), place_hint, conf.get("lang_block")) if b]
+        extra = [b for b in (current_date_block(conf.get("plan_turn")), conf.get("plan_block"), place_hint, conf.get("lang_block")) if b]
         return "\n\n".join([system_prompt, *extra])
 
     async def agent(state: TurnState, config: RunnableConfig) -> dict:
@@ -1187,7 +1195,7 @@ def _raw_chat_plan_text(payload, turn, settings):
         from app.usecases.planning.intake import values_ack
         before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
         ack = values_ack(before, payload.plan_state, data, turn.lang)
-        if ack:
+        if ack and reply_key(ack) not in reply_key(text):
             text = ack + (" " if turn.lang == "en" else "") + text
     from app.usecases.planning.intake import first_premise
     before = turn.plan_payload.plan_state if turn.plan_payload else turn.plan_state or PlanState()
@@ -1547,6 +1555,12 @@ async def stream_chat_turn(
                 messages[index] = HumanMessage(content=stripped)
                 break
         turn.user_text = stripped
+    from app.usecases.catalog_answers import catalog_answer
+    catalog = catalog_answer(turn, get_planning_data(settings))
+    if catalog:
+        yield _event('token', TokenEvent(text=catalog))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     from app.usecases.planning.previous_plan import reuse_requested, reuse_state, recall_answer
     recalled = recall_answer(turn.user_text, turn.previous_plan, turn.lang)
     if recalled:
@@ -1711,7 +1725,7 @@ async def stream_chat_turn(
         if hasattr(model, 'bind'):
             model = model.bind(max_tokens=200)
         recent = [message_text(m) for m in previous_messages if message_role(m) == 'assistant']
-        system_text = SYSTEM_PROMPT + "\n\n" + small_talk_instruction(lang)
+        system_text = SYSTEM_PROMPT + "\n\n" + current_date_block(turn) + "\n\n" + small_talk_instruction(lang)
         text = ''
         for attempt in range(2):
             reply = await model.ainvoke([SystemMessage(content=system_text), *to_lc_messages(messages)])
