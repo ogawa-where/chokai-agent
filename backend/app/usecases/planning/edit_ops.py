@@ -238,6 +238,9 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
         return [PlanEditOp(op='remove', kind=','.join(gone))]
     if re.search(r'滝|\b(?:waterfalls?|falls)\b', text) and re.search(r'足|追加|入れ|\b(?:add|include)\b', text):
         return [PlanEditOp(op='add', kind='waterfall')]
+    from app.usecases.question_intent import topic
+    if topic(text, 'light_meal') and re.search(r'お昼|昼食|昼は|ランチ|軽食|lunch', text):
+        return [PlanEditOp(op='set_lunch', kind='light')]
     # 計画71 第2周：お昼の枠を外す・お弁当にする（「お昼いらない」を「お弁当の案」に読み替えない）
     if _NO_LUNCH.search(text):
         return [PlanEditOp(op='set_lunch', kind='none')]
@@ -641,7 +644,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
         if op.kind == 'missing_pair':
             failures.append({'op': op.op, 'reason': 'missing_pair'})
             continue
-        if op.op == 'set_lunch' and op.kind in ('longer', 'earlier', 'local'):
+        if op.op == 'set_lunch' and op.kind in ('longer', 'earlier', 'local', 'light'):
             failures.append({'op': op.op, 'reason': 'lunch_' + op.kind})
             continue
         if op.op == 'fewer' and op.when and not any(row.slot == op.when for row in old.values()):
@@ -1218,11 +1221,13 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
     lunch_failure = next((f['reason'] for f in failures if f['reason'].startswith('lunch_')), None)
     if lunch_failure:
         reason = {
+            'lunch_light': ('Lunch cannot be shortened by the current planner.', '昼食だけの時間短縮はできません。'),
             'lunch_longer': ('Lunch duration is fixed in the current planner.', '今のプランでは昼食の長さが固定のため、昼食だけは延ばせません。'),
             'lunch_earlier': ('Lunch time is set by the activity order in the current planner.', '今のプランでは体験の順序に合わせて昼食時刻を決めるため、昼食だけは早められません。'),
             'lunch_local': ('The lunch data does not confirm which local dishes are served.', '昼食のデータでは地元料理の提供を確かめられないため、料理を指定して替えられません。'),
         }[lunch_failure]
         alternative = {
+            'lunch_light': (' No verified light-meal alternative is available.', f'昼食は{lunch.name}のままです。軽食の候補は資料にありませんでした。' if lunch else '軽食の候補は資料にありませんでした。'),
             'lunch_longer': (' You could reduce an afternoon stop to leave more time for your meal.', '午後の立ち寄りを減らして食事に余裕を作る案があります。'),
             'lunch_earlier': (' You could reduce a morning stop to reach lunch sooner.', '午前の立ち寄りを減らして昼食に早めに向かう案があります。'),
             'lunch_local': (' You could ask the current lunch venue about its local dishes on the day.', '今のお昼の施設で、当日の地元料理を確認する案があります。'),

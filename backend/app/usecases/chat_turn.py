@@ -1565,6 +1565,25 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=pending_answer_text(text)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
+    from app.usecases.question_intent import rain_change_request
+    if turn.plan_payload and turn.plan_payload.status == 'ok' and rain_change_request(turn.user_text):
+        from app.usecases.planning.directions import rebuild
+        payload = rebuild(turn.plan_payload, 'rain', turn.now or plan_day_module.datetime.now(plan_day_module.JST), turn.weather, get_planning_data(settings), turn.lang)
+        turn.payloads.append(payload)
+        yield {'event': 'plan', 'data': plan_event_data(payload)}
+        yield _event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
+    if turn.plan_payload and turn.plan_payload.status == 'ok' and topic(turn.user_text, 'light_meal'):
+        from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
+        ops = ops_from_text(turn.user_text, turn)
+        if len(ops) == 1 and ops[0].op == 'set_lunch' and ops[0].kind == 'light':
+            payload = run_plan_edit(ops, turn, settings=settings)
+            turn.payloads.append(payload)
+            yield {'event': 'plan', 'data': plan_event_data(payload)}
+            yield _event('token', TokenEvent(text=payload.change_note))
+            yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+            return
     from app.usecases.consultation_answers import preference_answer, rain_plan_answer
     direct = None
     if topic(turn.user_text, 'sources') and (topic(turn.user_text, 'self') or re.search(r'出典|情報源|根拠|基づ|情報.*(?:もと|元)|データ.*どこ', turn.user_text)):
