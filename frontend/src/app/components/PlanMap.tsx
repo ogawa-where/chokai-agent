@@ -7,6 +7,8 @@
 //
 // 選んだ区間だけに分数・距離の札を出す。取得できない区間は点線と目安で補う。
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { LocateFixed, LocateOff } from "lucide-react";
 import * as LeafletNS from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -30,6 +32,7 @@ export interface MapPoint {
 }
 
 interface PlanMapProps {
+  autoLocate?: boolean;
   showRoute?: boolean;
   selectedLeg?: TimelineLeg | null;
   /** Schedule minutes shared with the itinerary, matched by endpoint numbers. */
@@ -208,6 +211,7 @@ function restorePinFocus(container: HTMLElement | null, no: number | null) {
 
 export default function PlanMap({
   points,
+  autoLocate = false,
   showRoute = true,
   selectedLeg,
   planLegs = [],
@@ -257,6 +261,23 @@ export default function PlanMap({
   const tileLayerRef = useRef<LeafletNS.TileLayer | null>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
 
+  const [locating, setLocating] = useState(autoLocate);
+  const manualLocateRef = useRef(false);
+  const [locationError, setLocationError] = useState(false);
+  const [zoomContainer, setZoomContainer] = useState<HTMLElement | null>(null);
+  const autoAttempted = useRef(autoLocate);
+  useEffect(() => {
+    if (autoLocate && !autoAttempted.current) {
+      autoAttempted.current = true;
+      setLocating(true);
+    }
+  }, [autoLocate]);
+  useEffect(() => {
+    if (!locationError) return;
+    const timer = setTimeout(() => setLocationError(false), 5000);
+    return () => clearTimeout(timer);
+  }, [locationError]);
+
   // 地図は1回だけ作る。
   useEffect(() => {
     const el = containerRef.current;
@@ -276,6 +297,7 @@ export default function PlanMap({
     );
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    setZoomContainer(map.zoomControl?.getContainer() ?? null);
     // 出発点を選んでいる間だけ、タップした点を返す（§6.3「地図をタップして選ぶ」）。
     map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
       // 地図の上の案内・ボタンの押下は、地図の押下（選択の解除・出発点の指定）として扱わない。
@@ -536,6 +558,60 @@ export default function PlanMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 点の中身は key が代表する
   }, [key]);
 
+  // 位置はこの地図の層だけに保持し、プランや通信には渡さない。
+  const locationBoundsRef = useRef({ points, origin, destination, legs });
+  locationBoundsRef.current = { points, origin, destination, legs };
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!locating || !map) return;
+    const geo = navigator.geolocation;
+    const layer = L.layerGroup().addTo(map);
+    let active = true;
+    let first = true;
+    let watch: number | undefined;
+    const fail = () => {
+      if (!active) return;
+      setLocationError(manualLocateRef.current);
+      setLocating(false);
+    };
+    try {
+      if (!geo) fail();
+      else watch = geo.watchPosition(({ coords }) => {
+        if (!active) return;
+        const point = L.latLng(coords.latitude, coords.longitude);
+        layer.clearLayers();
+        L.circle(point, {
+          radius: coords.accuracy, color: "#2563eb", weight: 1,
+          fillColor: "#3b82f6", fillOpacity: 0.12, interactive: false,
+        }).addTo(layer);
+        L.circleMarker(point, {
+          radius: 7, color: "#fff", weight: 3,
+          fillColor: "#2563eb", fillOpacity: 1, interactive: false,
+        }).addTo(layer);
+        if (first && (!Number.isFinite(map.getZoom()) || !map.getBounds().contains(point))) {
+          const current = locationBoundsRef.current;
+          const bounds = L.latLngBounds([point, ...[
+            ...current.points,
+            ...(current.origin ? [current.origin] : []),
+            ...(current.destination ? [current.destination] : []),
+          ].map((p) => L.latLng(p.lat, p.lon))]);
+          for (const leg of current.legs ?? [])
+            for (const [lon, lat] of leg.geometry.coordinates) bounds.extend([lat, lon]);
+          map.fitBounds(bounds, {
+            paddingTopLeft: [64, 64], paddingBottomRight: [36, 36], maxZoom: 15,
+            animate: !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+          });
+        }
+        first = false;
+      }, fail, { enableHighAccuracy: true, maximumAge: 10_000, timeout: 10_000 });
+    } catch { fail(); }
+    return () => {
+      active = false;
+      if (watch !== undefined) geo.clearWatch(watch);
+      layer.remove();
+    };
+  }, [locating]);
+
   // B3：出発点が見えるところまで動かしたら、「全体を表示」は出さない。
   useEffect(() => {
     const map = mapRef.current;
@@ -712,8 +788,23 @@ export default function PlanMap({
       aria-label={t("map.aria")}
       className={className}
     >
-      {(originOutside || tilesFailed) && (
+      {zoomContainer && createPortal(
+        <button type="button" className="plan-map-locate"
+          aria-label={locating ? "現在地を隠す" : "現在地を表示"}
+          aria-pressed={locating}
+          onClick={(event) => {
+            event.stopPropagation();
+            autoAttempted.current = true;
+            manualLocateRef.current = true;
+            setLocationError(false);
+            setLocating((value) => !value);
+          }}>
+          {locating ? <LocateFixed size={20} aria-hidden="true" /> : <LocateOff size={20} aria-hidden="true" />}
+        </button>, zoomContainer,
+      )}
+      {(originOutside || tilesFailed || locationError) && (
         <div className="plan-map-overlay">
+          {locationError && <div className="plan-map-note" role="status">現在地を取得できませんでした（位置情報の許可を確認）</div>}
           {tilesFailed && (
             <div className="plan-map-note" role="status">
               <span>{t("map.load_failed")}</span>

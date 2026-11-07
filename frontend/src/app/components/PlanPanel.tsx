@@ -449,6 +449,7 @@ function MapBlock({
         }
       >
         <PlanMap
+          autoLocate={plan.plan_state.origin?.kind === "here" || plan.plan_state.destination?.kind === "here"}
           planLegs={timelineLegs(plan).filter((leg) => {
             const planned = plan.plan_state.origin;
             const drawn = route ? route.origin : planned;

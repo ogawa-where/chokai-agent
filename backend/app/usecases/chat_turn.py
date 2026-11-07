@@ -1573,6 +1573,13 @@ async def stream_chat_turn(
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     if turn.plan_payload is not None:
+        from app.usecases.planning.why_plan import why_plan_answer
+        explanation = why_plan_answer(turn.user_text, turn.plan_payload, turn.lang)
+        if explanation:
+            yield _event('token', TokenEvent(text=explanation))
+            yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
+                                         tool_calls=0, context_chars_used=0))
+            return
         from app.usecases.proposals import comparison_answer
         comparison = comparison_answer(turn.user_text, turn.plan_payload.comparison_proposals,
                                        turn.plan_payload.proposal_no, turn.lang)
