@@ -181,9 +181,11 @@ it("hides lunch controls in read-only plans while retaining details", () => {
 it.each([false, true])("shows cloudy forecast independently of fair itinerary mode (English=%s)", (en) => {
   const plan = day(en);
   plan.mode = "fair";
-  plan.weather = { ...plan.weather, available: true, text: "くもり", pop: 40 };
+  plan.weather = { ...plan.weather, available: true, text: "くもり", pop: 30 };
   show(plan, vi.fn(), en);
-  expect(screen.getByTestId("plan-weather")).toHaveTextContent(en ? "Cloudy skies forecast" : "くもりの予報");
+  expect(screen.getByTestId("plan-weather")).toHaveAttribute("aria-label", en ? "Cloudy skies · 30%" : "くもり・降水確率30%");
+  expect(screen.getByTestId("plan-weather")).toHaveTextContent("30%");
+  expect(screen.getByTestId("plan-weather").querySelector(".lucide-cloud")).not.toBeNull();
   expect(screen.getByTestId("plan-weather")).not.toHaveTextContent(en ? "Fair" : "晴れ");
 });
 it.each([false, true])("shows one honest no-forecast assumption (English=%s)", (en) => {

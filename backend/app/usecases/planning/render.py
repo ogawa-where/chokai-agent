@@ -827,7 +827,7 @@ def weather_summary(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> 
             note=t("weather.no_forecast" if far or w.forecast_ok else "weather.failed", lang),
         )
     return WeatherSummary(
-        fetched_at=w.fetched_at, issued_at=w.forecast_issued.get(pref), text=fc.weather_text, pop=fc.pop,
+        fetched_at=w.fetched_at, issued_at=w.forecast_issued.get(pref), text=fc.weather_text, weather_code=fc.weather_code, pop=fc.pop,
         temp_max=fc.temp_max, rainy=ctx.rainy(pref), available=True,
     )
 

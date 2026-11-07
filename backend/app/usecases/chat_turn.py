@@ -1572,6 +1572,13 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
+    from app.usecases.travel_estimate import travel_estimate_answer
+    travel_answer = travel_estimate_answer(turn.user_text, turn.lang)
+    if travel_answer:
+        yield _event('token', TokenEvent(text=travel_answer))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
+                                     tool_calls=0, context_chars_used=0))
+        return
     if turn.plan_payload is not None:
         from app.usecases.proposals import comparison_answer
         comparison = comparison_answer(turn.user_text, turn.plan_payload.comparison_proposals,

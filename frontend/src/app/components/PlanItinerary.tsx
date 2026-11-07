@@ -16,10 +16,11 @@ import {
 } from "../lib/plan";
 import { logEvent } from "../lib/events";
 import { timelineLegs, type TimelineLeg } from "../lib/timeline";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Umbrella } from "lucide-react";
 import { LunchSheet } from "./LunchSheet";
 import { ActivitySheet } from "./ActivitySheet";
 import { PlanTheme } from "./PlanTheme";
+import { WeatherIcon } from "./WeatherIcon";
 import { NoticesSheet } from "./NoticesSheet";
 
 // 設計書 2026-10-20 計画11：行程には短い理由と注意の印だけ残し、全文はシートで読む。
@@ -111,29 +112,30 @@ export function PlanItinerary({
   const stop = plan.day_checks.some((n) => n.level === "stop");
   const dayChecks = sheetDayChecks(plan);
   const count = dayChecks.length;
-  const shortTheme = !!plan.theme && plan.theme.text.length <= (lang === "ja" ? 12 : 20);
   if (plan.status === "no_plan") return <NoPlanDetails plan={plan} />;
   return (
     <>
       <div className="flex flex-col gap-2">
-        {shortTheme && <div className="plan-theme-compact"><PlanTheme theme={plan.theme} /></div>}
+        <PlanTheme theme={plan.theme} />
         {showHeading && (
           <h3 className="itinerary-title font-bold font-sans">
             {dateLabel(plan) ?? t("plan.title")} {plan.area?.name}
           </h3>
         )}
-        {legs.length > 0 && <p className="text-sm text-muted-foreground" data-testid="plan-travel-note">{t("map.travel_estimate")}</p>}
       </div>
       <section
         aria-label={t("plan.itinerary")}
         data-testid="plan-slots"
         className="itinerary-timeline flex flex-col"
       >
-        <p className="text-muted-foreground text-sm" data-testid="plan-weather">
-          {plan.weather.available ? forecastLabel(plan.weather, lang) : t("plan.weather_none")}
-          {plan.weather.available &&
-            plan.weather.pop != null &&
-            `${lang === "ja" ? "・" : " · "}${t("plan.weather_pop", { pop: plan.weather.pop })}`}
+        <p className="text-muted-foreground text-sm flex items-center gap-1" data-testid="plan-weather"
+          role="img" aria-label={plan.weather.available
+            ? [forecastLabel(plan.weather, lang), plan.weather.pop != null ? t("plan.weather_pop", { pop: plan.weather.pop }) : null].filter(Boolean).join(lang === "ja" ? "・" : " · ")
+            : t("plan.weather_none")}>
+          {plan.weather.available ? <>
+            <WeatherIcon code={plan.weather.weather_code} text={plan.weather.text} size={18} />
+            {plan.weather.pop != null && <><Umbrella size={14} aria-hidden /><span aria-hidden>{plan.weather.pop}%</span></>}
+          </> : t("plan.weather_none")}
         </p>
         <div data-testid="plan-timeline">
           {plan.departure && (
@@ -377,7 +379,6 @@ export function PlanItinerary({
           </div>
         )}
       </section>
-      {!shortTheme && <PlanTheme theme={plan.theme} />}
       <PlanNotes notes={plan.notes} />
       {count > 0 && (
         <button
