@@ -252,6 +252,7 @@ class QuestionOption(BaseModel):
     action: PlanAction
     activity_id: str | None = None
     detail: str | None = None
+    reason: str | None = None
     area: str | None = None
     duration: str | None = None
 

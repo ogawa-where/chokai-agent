@@ -46,12 +46,13 @@ def test_first_values_question_and_tap_cards(lang):
     assert cards.question.text.startswith('景色と、のんびりを大事にしますね。' if lang == 'ja' else "I'll keep the scenery and taking it easy at the heart of the day.")
     # 確認の1文のあとで価値を繰り返さない（計画32 の実機）
     assert cards.question.text.count('のんびり' if lang == 'ja' else 'taking it easy') == 1
-    details = [o.detail for o in cards.question.options if o.activity_id]
-    assert ('景色を味わいたい方に' if lang == 'ja' else 'For taking in the scenery') in details
-    assert ('のんびりしたい方に' if lang == 'ja' else 'For taking it easy') in details
+    reasons = [o.reason for o in cards.question.options if o.activity_id]
+    for value in ('view', 'rest'):
+        assert any(D.value_labels[value]['short_en' if lang == 'en' else 'short_ja'] in r for r in reasons)
+    assert all(o.detail is None for o in cards.question.options if o.activity_id)
     if lang == 'en':
         assert not JA.search(cards.question.text)
-        assert all(not JA.search(o.answer or '') and not JA.search(o.detail or '') for o in cards.question.options)
+        assert all(not JA.search(o.answer or '') and not JA.search(o.reason or '') for o in cards.question.options)
 
 
 def test_omakase_cards_no_interest_ask():

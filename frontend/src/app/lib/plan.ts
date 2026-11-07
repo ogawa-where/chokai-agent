@@ -270,7 +270,7 @@ export interface Decision {
 
 export interface QuestionOption {
   value_id?: ValueId | null;
-  label: string; action: PlanAction; answer?: string | null; skip?: boolean; activity_id?: string; detail?: string; area?: string; duration?: string;
+  label: string; action: PlanAction; answer?: string | null; skip?: boolean; activity_id?: string; detail?: string; reason?: string | null; area?: string; duration?: string;
 }
 
 export interface Question {
