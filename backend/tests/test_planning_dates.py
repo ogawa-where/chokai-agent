@@ -24,7 +24,7 @@ WED = Date(2026, 10, 14)  # 水曜
     ("tonight", "2026-10-18", "2026-10-18"),
     ("this Saturday", "2026-10-20", "2026-10-24"), ("on Saturday", "2026-10-20", "2026-10-24"), ("Saturday", "2026-10-20", "2026-10-24"),
 
-    ("this weekend", "2026-10-20", "2026-10-24"), ("the weekend", "2026-10-20", "2026-10-24"),
+    ("this weekend", "2026-10-20", None), ("the weekend", "2026-10-20", None),  # 週末は土日どちらか聞く（2026-11-08）
     ("in 3 days", "2026-10-18", "2026-10-21"), ("Oct 25", "2026-10-18", "2026-10-25"),
     ("October 25", "2026-10-18", "2026-10-25"), ("Oct. 25th", "2026-10-18", "2026-10-25"),
     ("25 Oct", "2026-10-18", "2026-10-25"), ("10/25", "2026-10-18", "2026-10-25"),
@@ -45,7 +45,7 @@ WED = Date(2026, 10, 14)  # 水曜
     ("この土曜", WED, Date(2026, 10, 17)),
     ("今週の月曜", WED, Date(2026, 10, 19)),  # 過ぎていれば次の月曜
     ("再来週の水曜", WED, Date(2026, 10, 28)),
-    ("週末", WED, Date(2026, 10, 17)),
+    ("週末", WED, None),  # 週末は土日どちらか聞く（2026-11-08）
     ("10月18日", SUN, Date(2026, 10, 18)),
     ("１０月１８日", SUN, Date(2026, 10, 18)),
     ("10/18", SUN, Date(2026, 10, 18)),
@@ -57,7 +57,7 @@ WED = Date(2026, 10, 14)  # 水曜
 def test_parse_date_text(text, today, expected):
     if isinstance(today, str):
         today = Date.fromisoformat(today)
-        expected = Date.fromisoformat(expected)
+        expected = Date.fromisoformat(expected) if expected else None
     assert parse_date_text(text, today) == expected
 
 

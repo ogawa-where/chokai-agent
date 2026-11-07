@@ -57,10 +57,13 @@ def test_no_period_for_single_days_or_nothing(text):
 
 
 def test_next_weekend_is_not_this_weekend():
-    """「来週末」の中の「週末」を今週末として拾わない（その週の土曜）。"""
-    assert parse_date_text("来週末", TODAY) == Date(2026, 10, 24)
-    assert parse_date_text("今週末", TODAY) == Date(2026, 10, 17)
-    assert parse_date_text("週末", TODAY) == Date(2026, 10, 17)
+    """「来週末」の中の「週末」を今週末として拾わない。週末は土日のどちらか聞く（2026-11-08）。"""
+    from app.usecases.planning.dates import ambiguous_date_choices
+    assert parse_date_text("来週末", TODAY) is None
+    assert ambiguous_date_choices("来週末", TODAY) == [Date(2026, 10, 24), Date(2026, 10, 25)]
+    assert ambiguous_date_choices("今週末", TODAY) == [Date(2026, 10, 17), Date(2026, 10, 18)]
+    assert ambiguous_date_choices("週末", TODAY) == [Date(2026, 10, 17), Date(2026, 10, 18)]
+    assert ambiguous_date_choices("週末の日曜", TODAY) == []
 
 
 def test_period_chips_prefer_weekends_and_holidays():
