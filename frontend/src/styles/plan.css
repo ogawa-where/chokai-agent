@@ -1097,9 +1097,13 @@ body { font-variant-numeric: tabular-nums; }
 .experience-image { flex: 0 0 72px; width: 72px; }
 .experience-image img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
 .experience-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
-.experience-copy > strong { font-weight: 700; }
+.experience-copy { flex: 1; }
+.experience-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.experience-heading strong { font-size: 16px; font-weight: 700; }
+.experience-area { font-size: 14px; margin-left: auto; }
+.experience-copy > .experience-detail { font-size: 15px; line-height: 1.6; }
 .experience-copy > span { font-size: 14px; }
-.experience-copy > .experience-credit { font-size: 14px; line-height: 1.5; }
+.experience-credit { margin-top: 8px; font-size: 14px; line-height: 1.5; }
 .experience-pill { align-self: flex-start; max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: anywhere; background: transparent; }
 .experience-card:focus-visible, .experience-pill:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .experience-card:disabled { opacity: .6; }
