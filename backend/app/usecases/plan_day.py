@@ -1278,7 +1278,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             size = int(count.group(1) or count.group(2))
             if 1 <= size <= 50:
                 act("party_size", size)
-                if not _CHILD_JA.search(user_text) and not re.search(r"\b(?:kids?|children|son|daughter)\b", user_text, re.I):
+                if not re.search(r"家族|\bfamily\b", user_text, re.I) and not _CHILD_JA.search(user_text) and not re.search(r"\b(?:kids?|children|son|daughter)\b", user_text, re.I):
                     act("youngest", "none")
 
     if intake_active(state):
@@ -1302,7 +1302,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             size = int(word) if word.isdigit() else ('one','two','three','four','five','six').index(word) + 1
         if size and size <= 50:
             act("party_size", size)
-            if not re.search(r"子ども|子供|\b(?:children|kids?|youngest)\b", party_text):
+            if not re.search(r"家族|子ども|子供|\b(?:family|children|kids?|youngest)\b", party_text):
                 act("youngest", "none")
 
     car = car_mention(user_text)
@@ -1643,6 +1643,8 @@ def lunch_request(text: str) -> bool:
 
 def normal_plan_readers(turn: PlanTurn) -> bool:
     """操作の形では保持できない既存の読み取りは通常の計画経路へ渡す。"""
+    if safety_question(turn.user_text):
+        return False
     from app.usecases.planning.previous_plan import reuse_requested
     if reuse_requested(turn.user_text):
         return True
@@ -1693,6 +1695,8 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
 
 def recognized_plan_request(turn: PlanTurn) -> bool:
     """既存の判定か操作の読み取りが認識した依頼。"""
+    if safety_question(turn.user_text):
+        return False
     from app.usecases.planning.previous_plan import reuse_requested
     if reuse_requested(turn.user_text):
         return True
@@ -3118,6 +3122,11 @@ def wants_another_plan(user_text: str, date_changed: bool) -> bool:
                 and bool(_ADDITIVE_CUE.search(t) or _ADDITIVE_CUE.search(raw))))
 
 
+def safety_question(text: str) -> bool:
+    return bool(re.search(r'危な|危険|安全|クマ|熊|単独行', text) and
+                re.search(r'[？?]|ないか|大丈夫|教えて|注意|危なくない', text))
+
+
 def is_question(user_text: str) -> bool:
     """英語設計 §4.3 の既存の疑問表現を照合する。"""
     return bool(_QUESTION.search(user_text or ""))
@@ -3345,8 +3354,29 @@ def _drop_intake_ack(text, lang):
 
 
 async def answer_pending_intake(turn, settings):
-    if turn.intake_reading:
+    if turn.intake_reading or safety_question(turn.user_text):
         return None
+    family = re.fullmatch(r'家族\s*([1-9]\d*)人(?:で|です)?[。！!\s]*', unicodedata.normalize('NFKC', turn.user_text))
+    if family and int(family[1]) <= 50:
+        from app.schemas.plan import QuestionOption
+        state = turn.current_state().model_copy(deep=True)
+        state.conditions.party_size.value = int(family[1])
+        state.conditions.party_size.status = 'confirmed'
+        if state.conditions.youngest.status != 'confirmed':
+            from app.usecases.i18n import t
+            state.conditions.youngest.status = 'default'
+            state.intake = True
+            if 'party' not in state.asked:
+                state.asked.append('party')
+            question = Question(key='party', text=t('question.party', turn.lang), options=[
+                QuestionOption(label='大人のみ', answer='大人のみです', action=PlanAction(kind='set_condition', key='youngest', value='none')),
+                QuestionOption(label='子どもも一緒', answer='子どもも一緒です', action=PlanAction(kind='set_condition', key='party_children', value=True)),
+            ])
+            question.lead = f'ご家族{family[1]}人ですね。'
+            question.text = question.lead + question.text
+            payload = PlanPayload(status='need_question', plan_state=state, question=question)
+            turn.payloads.append(payload)
+            return payload
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
     data = get_planning_data(settings)
