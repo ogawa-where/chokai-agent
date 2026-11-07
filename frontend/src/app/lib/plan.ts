@@ -235,6 +235,7 @@ export interface DismissedItem {
 }
 
 export interface WeatherSummary {
+  weather_code?: string | null;
   source: string;
   fetched_at?: string | null;
   issued_at?: string | null;
@@ -606,5 +607,5 @@ export function forecastLabel(weather: WeatherSummary, lang: "ja" | "en"): strin
   if (!category) return raw || (lang === "ja" ? "天気の詳細は確認できません" : "Forecast details unavailable");
   const key = category.startsWith("晴") ? "晴れ" : category.startsWith("曇") ? "くもり" : category;
   const en: Record<string, string> = { "晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow" };
-  return lang === "ja" ? `${key}の予報` : `${en[key]} forecast`;
+  return lang === "ja" ? key : en[key];
 }
