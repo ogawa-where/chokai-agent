@@ -25,15 +25,17 @@ export function ExperienceOptions({ question, disabled, onAction, onFreeAnswer }
             <img src={image.url} alt="" loading="lazy" />
           </span>}
           {experience && !omakase ? <span className="experience-copy">
-            <strong>{option.label}</strong>
-            {option.detail && <span className="experience-detail text-muted-foreground">{option.detail}</span>}
-            {(option.area || option.duration) && <span className="text-muted-foreground">{[option.area, option.duration].filter(Boolean).join("・")}</span>}
-            {/* 画像の注記は文字の列の最後に1行で（72px の画像の下では3行に折れた。計画30 の実機） */}
-            {image && <span className="experience-credit text-muted-foreground">{t("image.ai_generated")}</span>}
+            <span className="experience-heading"><strong>{option.label}</strong>
+              {option.area && <span className="experience-area text-muted-foreground">{option.area}</span>}
+            </span>
+            {(option.reason || option.detail) && <span className="experience-detail">{option.reason || option.detail}</span>}
+            {option.duration && <span className="text-muted-foreground">{option.duration}</span>}
           </span> : option.label}
         </button>;
       })}
       {question.kind !== "edit" && question.kind !== "experience" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
     </div>
+    {experience && question.options.some(option => activityImage(option.activity_id)) &&
+      <p className="experience-credit text-muted-foreground">{t("experience.image_credit")}</p>}
   </div>;
 }

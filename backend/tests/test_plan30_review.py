@@ -103,7 +103,8 @@ def test_warm_header_and_card(lang):
         if option.activity_id:
             a = D.activities[option.activity_id]
             if a.primary_tag in ('food', 'onsen') or a.secondary_tag in ('food', 'onsen'):
-                assert ('がお好きな方に' if lang == 'ja' else ' lovers') in option.detail
+                # 理由の1文（reason）が作れた札は detail を出さない（2026-11-08）
+                assert option.reason or ('がお好きな方に' if lang == 'ja' else ' lovers') in option.detail
 
 
 def test_first_after_pending_drops_condition_changes():
