@@ -183,7 +183,7 @@ def _failure_text(failures, shown, data, now, weather, lang):
 
 
 def _from_spec(spec):
-    return PlanEditOp(proposal=spec if (spec.op == 'extend' and spec.until is not None or spec.op == 'shorten' and spec.target or bool(spec.counts)) else None, op={'add_one': 'more', 'extend': 'extend_evening', 'shorten': 'set_end', 'keep': 'keep_only', 'lunch': 'set_lunch'}.get(spec.op, spec.op), target=','.join(spec.keep) if spec.op in ('keep', 'extend') and spec.keep else spec.target, with_=spec.with_id, kind=','.join(spec.tags) or None, when=spec.when if spec.when != 'any' else None, time=clock(spec.until) if spec.until is not None else None)
+    return PlanEditOp(proposal=spec if (spec.op == 'extend' and spec.until is not None or spec.op == 'shorten' and spec.target or bool(spec.counts)) else None, op={'add_one': 'more', 'extend': 'extend_evening', 'shorten': 'set_end', 'keep': 'keep_only', 'lunch': 'set_lunch'}.get(spec.op, spec.op), target=','.join(spec.keep) if spec.op in ('keep', 'extend') and spec.keep else spec.target, with_=spec.with_id, kind=','.join(spec.tags) or ('other' if spec.op == 'replace' and not spec.with_id else None), when=spec.when if spec.when != 'any' else None, time=clock(spec.until) if spec.until is not None else None)
 
 
 _NO_LUNCH = re.compile(
