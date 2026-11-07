@@ -46,8 +46,10 @@ async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_
                            settings=Settings(answer_check_enabled=False),
                            plan_state=st, plan_payload=shown, plan_turn=t)
     from app.usecases.planning.why_plan import why_plan_answer
-    if why_plan_answer(text, shown, 'en' if case_id.startswith('L2-EN') else 'ja'):
-        # 「なぜこのプラン？」はコードが表示中のプランから答える（LLM は呼ばない。2026-11-08）。組み直さないことだけ確かめる
+    import re
+    lunch = case_id.startswith('L2-JA') and re.search(r'(?:お昼|昼食|ランチ).*?(?:どこ|場所|おすすめ|何)', text)
+    if why_plan_answer(text, shown, 'en' if case_id.startswith('L2-EN') else 'ja') or lunch:
+        # 「なぜこのプラン？」とお昼の候補はコードが表示中のプランと資料から答える（LLM は呼ばない。2026-11-08）。組み直さないことだけ確かめる
         assert not llm.seen_tool_choice
         assert not only(events, 'plan')
         assert shown.model_dump() == original

@@ -117,3 +117,20 @@ async def test_rain_plan_stays_plan_day(weather):
                         config={'configurable': {'plan_turn': t}})
     assert model.seen_tool_choice[0] == {'type': 'function', 'function': {'name': 'plan_day'}}
     assert t.payloads
+
+
+@pytest.mark.asyncio
+async def test_weekend_returns_both_days(weather):
+    from app.usecases.forecast import forecast_result
+    t = turn('週末は雨？')
+    t.now = datetime(2026, 11, 8, 12, tzinfo=JST)
+    result = await forecast_result('週末', '', t, Settings())
+    assert [r['date'] for r in result['days']] == ['2026-11-14', '2026-11-15']
+    assert all(a['status'] == 'unavailable' for d in result['days'] for a in d['areas'])
+
+    weather.forecasts = {pref: [rows[0].model_copy(update={'date': date(2026, 11, d), 'pop': pop})
+                              for d, pop in [(14, 80), (15, 20)]]
+                         for pref, rows in weather.forecasts.items()}
+    t.weather = weather
+    result = await forecast_result('週末', '', t, Settings())
+    assert [r['areas'][0]['pop'] for r in result['days']] == [80, 20]
