@@ -118,8 +118,8 @@ def winter_closed_origin(origin, ctx, data):
     return bool(near) and blueline_closed(ctx)
 
 
-def closed_origin_question(st, closed, data, lang='ja'):
-    q = origin_question(st, data, lang)
+def closed_origin_question(st, closed, data, lang='ja', ctx=None):
+    q = origin_question(st, data, lang, ctx=ctx)
     st.asked = [k for k in st.asked if k != 'origin']
     q.text = (f"{closed.label} is closed for the winter, so it can't be your starting point that day. Choose another starting point or search for a place." if lang == 'en' else
               f'{closed.label}は冬期閉鎖のため、この日は出発地にできません。ほかの出発地を選ぶか、場所を検索してください。')
