@@ -71,8 +71,9 @@ async def test_voluntary_edit_question_does_not_rebuild(text, lang):
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=wx, lang=lang)
     with use_tool_context(ToolContext(plan_turn=turn)):
         summary = json.loads(await execute_edit([{'op': 'set_lunch'}]))
-    assert summary['status'] == 'unchanged' and 'current_plan' in summary
-    if lang == 'en':
+    # 「なぜこのプラン？」は表示中のプランから決定的に答える（answer。2026-11-08）。ほかは要約と検索の指示
+    assert summary['status'] == 'unchanged' and ('current_plan' in summary or 'answer' in summary)
+    if lang == 'en' and 'current_plan' in summary:
         assert 'Current plan:' in summary['current_plan']
     assert not turn.payloads and turn.question
 
