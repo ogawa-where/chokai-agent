@@ -496,6 +496,10 @@ def build_graph(
             # POST_PLAN_SEARCH_MAX 回まで渡す（21編 §17・§5.3。事実を次のターンに回さない）
             return post_plan if _may_search_after_plan(state, config) else llm
         turn = (config.get("configurable") or {}).get("plan_turn") if config else None
+        if turn and plan_day_module.safety_question(turn.user_text):
+            if not state.get('tool_call_count', 0) and search_tools:
+                return llm.bind_tools(search_tools, tool_choice='required')
+            return post_plan
         from app.usecases.forecast import forecast_question
         if turn and forecast_question(turn.user_text) and 'get_forecast' in tools_by_name:
             if not state.get('tool_call_count', 0):
@@ -1548,6 +1552,17 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=text))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
+    from app.usecases.consultation_answers import preference_answer, rain_plan_answer
+    direct = None
+    if re.search(r'データ.*(?:どこ|出典|情報源)|資料.*(?:出典|情報源)|情報源.*(?:何|どこ)', turn.user_text):
+        direct = ('鳥海国定公園の自治体・観光協会などの公開情報をもとにまとめた資料を使っています。'
+                  '天気は気象庁の予報、移動時間は道路地図（OpenStreetMap）の経路の距離から出した目安です。')
+    direct = direct or preference_answer(turn, get_planning_data(settings))
+    direct = direct or rain_plan_answer(turn.user_text, turn.plan_payload, get_planning_data(settings))
+    if direct:
+        yield _event('token', TokenEvent(text=direct))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     # 計画71 第2周：先頭の相づち（「ふーん。お昼はどこ？」）は前置きにせず、続く問いを読む
     from app.usecases.planning.followup import strip_filler
     stripped = strip_filler(turn.user_text)
@@ -1593,8 +1608,8 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
-    from app.usecases.travel_estimate import travel_estimate_answer
-    travel_answer = travel_estimate_answer(turn.user_text, turn.lang)
+    from app.usecases.travel_estimate import travel_estimate_answer, known_route_answer
+    travel_answer = travel_estimate_answer(turn.user_text, turn.lang) or known_route_answer(turn.user_text, get_planning_data(settings))
     if travel_answer:
         yield _event('token', TokenEvent(text=travel_answer))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
