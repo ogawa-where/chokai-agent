@@ -105,8 +105,8 @@ describe("行程だけのプラン", () => {
         <PlanItinerary plan={{ ...plan, mode: "rain", weather: { ...plan.weather, text: "雨" } }} readOnly onAction={vi.fn()} />
       </LangProvider>,
     );
-    expect(screen.getByTestId("plan-weather")).toHaveTextContent(
-      lang === "ja" ? "雨の予報" : "Rain forecast",
+    expect(screen.getByTestId("plan-weather")).toHaveAttribute("aria-label", expect.stringContaining(
+      lang === "ja" ? "雨" : "Rain"),
     );
     fireEvent.click(
       within(screen.getAllByTestId("plan-slot-card")[2]).getByRole("button"),
@@ -241,12 +241,11 @@ it("長い題名も全文を残し、注意札とは別の行に置く", () => {
   expect(title.className).not.toMatch(/line-clamp|truncate/);
 });
 
-it("移動時間の注記は移動がある行程に一度だけ表示する", () => {
+it("移動がある行程でも移動時間の注記は常設しない", () => {
   const movingPlan = { ...plan, slots: plan.slots.map(s => ({ ...s, travel_minutes: 10 })) };
   const { rerender } = render(<LangProvider initial="ja"><PlanItinerary plan={movingPlan} onAction={vi.fn()} showHeading={false} /></LangProvider>);
   expect(screen.getAllByTestId("timeline-leg").length).toBeGreaterThan(1);
-  expect(screen.getAllByTestId("plan-travel-note")).toHaveLength(1);
-  expect(screen.getByTestId("plan-travel-note")).toHaveTextContent("移動時間は道路の距離からの目安です。");
+  expect(screen.queryByTestId("plan-travel-note")).toBeNull();
   rerender(<LangProvider initial="ja"><PlanItinerary plan={plan} onAction={vi.fn()} /></LangProvider>);
   expect(screen.queryByTestId("plan-travel-note")).toBeNull();
 });

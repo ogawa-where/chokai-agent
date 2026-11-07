@@ -98,6 +98,8 @@ def test_japanese_plan_is_byte_identical(key):
     day, cond, wname = key
     w = {"fair": fair, "rain": rain}[wname]
     p = plan(state(day, **_COND[cond]), NOW, w(day))
+    fresh = p.model_copy(deep=True)
+    p.weather.weather_code = None  # 天気アイコンの符号（2026-11-08 追加）は golden の外
     assert p.edit_result is None and p.plan_state.edits == []
     assert p.plan_state.day.edit_area is None and p.plan_state.day.edit_protected is None
     assert not p.plan_state.day.lunch_packed and p.plan_state.day.lunch_search_extra == 0
@@ -126,7 +128,7 @@ def test_japanese_plan_is_byte_identical(key):
         "slots": {"__all__": {"experience", "value_tags", "after_sunset"}},
         "question": {"max_choices": True, "lead": True, "candidate_id": True, "options": {"__all__": {"answer", "skip", "value_id"}}},
     })) == GOLDEN_PLAN_LEGACY[key]
-    assert plan(state(day, **_COND[cond]), NOW, w(day), lang="ja") == p
+    assert plan(state(day, **_COND[cond]), NOW, w(day), lang="ja") == fresh
     # 計画52より前の本文とバイト単位で照合する（8件には重複した昼食文がない）。
     import json
     narratives = json.loads((Path(__file__).parent / 'fixtures/plan52_first_narratives.json').read_text())

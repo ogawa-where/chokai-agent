@@ -435,6 +435,7 @@ class Excluded(BaseModel):
 
 
 class WeatherSummary(BaseModel):
+    weather_code: str | None = Field(default=None, exclude_if=lambda v: v is None)
     source: Literal["気象庁"] = "気象庁"
     fetched_at: datetime | None = None
     issued_at: datetime | None = None
