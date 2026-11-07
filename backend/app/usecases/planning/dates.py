@@ -320,8 +320,30 @@ def find_date_phrases(text: str | None, today: Date) -> list[tuple[str, Date | N
     return out
 
 
+def weekend_choices(text: str | None, today: Date) -> list[Date]:
+    """「週末」（今度の・今週末・来週末も）は土曜と日曜のどちらか分からないので両方を返す。
+    「週末の土曜」「土日の日曜」のように曜日まで言っていれば決めない（研究者 2026-11-08）。"""
+    t = text or ""
+    m = re.search(r"(再来週|来週|今週)?末|週末|\b(?:this|the|next)\s+weekend\b", t, re.I)
+    if not m or "週末" not in t and "weekend" not in t.lower() or re.search(r"[土日]曜|saturday|sunday", t, re.I):
+        return []
+    monday = today - timedelta(days=today.weekday())
+    prefix = re.search(r"(再来週|来週|今週)末", t)
+    if prefix:
+        sat = monday + timedelta(days={"今週": 0, "来週": 7, "再来週": 14}[prefix.group(1)] + 5)
+    elif re.search(r"\bnext\s+weekend\b", t, re.I):
+        sat = monday + timedelta(days=12)
+    else:
+        sat = _next_weekday(today, 5, include_today=True) if today.weekday() != 6 else today + timedelta(days=6)
+    days = [d for d in (sat, sat + timedelta(days=1)) if d >= today]
+    return days if len(days) == 2 else []
+
+
 def ambiguous_date_choices(text: str | None, today: Date) -> list[Date]:
     """Return both readings only for an unresolved next weekday in the current week."""
+    weekend = weekend_choices(text, today)
+    if weekend:
+        return weekend
     for phrase, day in find_date_phrases(text, today):
         if day is not None:
             continue
@@ -358,7 +380,7 @@ def parse_date_text(text: str | None, today: Date) -> Date | None:
       解けない語句が1つでもあれば None。中の「土曜」などを拾って別の日にしない（ライブ試験の誤り）
     """
     found = find_date_phrases(text, today)
-    if not found or any(d is None for _, d in found):
+    if not found or any(d is None for _, d in found) or weekend_choices(text, today):
         return None
     return found[0][1]
 
