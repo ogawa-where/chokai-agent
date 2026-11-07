@@ -108,3 +108,23 @@
 {"id": "r6-18", "category": "about", "turns": ["どういう情報をもとに答えてるの？"]}
 {"id": "r6-19", "category": "about", "turns": ["普通のAIと何が違うの？"]}
 {"id": "r6-20", "category": "en", "turns": ["Can I bring my dog?"]}
+{"id": "r7-1", "category": "place", "turns": ["法体の滝ってまだ行ける時期？"]}
+{"id": "r7-2", "category": "place", "turns": ["土田牧場は今日やってる？"]}
+{"id": "r7-3", "category": "place", "turns": ["杖をついた母と行ける所ってある？"]}
+{"id": "r7-4", "category": "place", "turns": ["あいにくの雨なんだけど、おすすめある？"]}
+{"id": "r7-5", "category": "place", "turns": ["ランチできるところ教えて"]}
+{"id": "r7-6", "category": "place", "turns": ["わんちゃん連れて行ける？"]}
+{"id": "r7-7", "category": "place", "turns": ["幼稚園の子と楽しめるところある？"]}
+{"id": "r7-8", "category": "access", "turns": ["新潟からのアクセスは？"]}
+{"id": "r7-9", "category": "access", "turns": ["吹浦駅から元滝まで車だと何分？"]}
+{"id": "r7-10", "category": "weather", "turns": ["土日の天気どう？"]}
+{"id": "r7-11", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "最後のところ別のにして"]}
+{"id": "r7-12", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "1つ目を替えて"]}
+{"id": "r7-13", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "雨降ったらどうしよう"]}
+{"id": "r7-14", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "父が80歳なんです"]}
+{"id": "r7-15", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "もう少し早く終わらせたい"]}
+{"id": "r7-16", "category": "plan", "turns": ["明日の夕方まで、午後から3時間"]}
+{"id": "r7-17", "category": "plan", "turns": ["家族3人、来週の土曜に鳥海山の麓を回りたい"]}
+{"id": "r7-18", "category": "about", "turns": ["このAIは何を参考にしてるの？"]}
+{"id": "r7-19", "category": "about", "turns": ["Geminiとの違いは？"]}
+{"id": "r7-20", "category": "en", "turns": ["Can I visit Mototaki now?"]}
