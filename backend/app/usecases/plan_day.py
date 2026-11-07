@@ -2512,6 +2512,10 @@ INSTRUCTION_QUESTION = ("プランは変えていない（画面のまま）。�
 def question_summary(p: PlanPayload, data=None, lang: str = "ja", user_text: str = "") -> str:
     """質問のターンで plan_day が返す結果（§5.3）：保存済みのプランの要約と、検索して答える指示。"""
     data = data if data is not None else get_planning_data()
+    from app.usecases.planning.why_plan import why_plan_answer
+    explanation = why_plan_answer(user_text, p, lang)
+    if explanation:
+        return json.dumps({"status": "unchanged", "answer": explanation}, ensure_ascii=False)
     from app.usecases.proposals import comparison_answer
     comparison = comparison_answer(user_text, p.comparison_proposals, p.proposal_no, lang)
     if comparison:
