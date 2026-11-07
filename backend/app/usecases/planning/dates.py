@@ -324,8 +324,8 @@ def weekend_choices(text: str | None, today: Date) -> list[Date]:
     """「週末」（今度の・今週末・来週末も）は土曜と日曜のどちらか分からないので両方を返す。
     「週末の土曜」「土日の日曜」のように曜日まで言っていれば決めない（研究者 2026-11-08）。"""
     t = text or ""
-    m = re.search(r"(再来週|来週|今週)?末|週末|\b(?:this|the|next)\s+weekend\b", t, re.I)
-    if not m or "週末" not in t and "weekend" not in t.lower() or re.search(r"[土日]曜|saturday|sunday", t, re.I):
+    m = re.search(r"(再来週|来週|今週)?末|週末|土日|\b(?:this|the|next)\s+weekend\b", t, re.I)
+    if not m or "週末" not in t and "土日" not in t and "weekend" not in t.lower() or re.search(r"[土日]曜|saturday|sunday", t, re.I):
         return []
     monday = today - timedelta(days=today.weekday())
     prefix = re.search(r"(再来週|来週|今週)末", t)

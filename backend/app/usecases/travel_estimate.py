@@ -19,7 +19,7 @@ def known_route_answer(text, data):
     """前計算済みの道路経路がある2地点に限り回答する。直線からは補わない。"""
     from app.usecases.planning.origin import resolve_place
     from app.usecases.planning.travel import round5
-    match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車で(?:約)?(?:何分|どのくらい|どれくらい)[？?。\s]*', text)
+    match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)[？?。\s]*', text)
     if not match:
         return None
     points = [resolve_place(name, data) for name in match.groups()]
@@ -30,3 +30,25 @@ def known_route_answer(text, data):
     if minutes is None:
         return None
     return f'{match[1]}から{match[2]}までは、車で約{round5(minutes)}分（道路の距離からの目安）です。渋滞・工事・季節の通行止めは含みません。'
+
+
+async def live_route_answer(text, data, settings):
+    """Use the existing road router only for a resolved, uncached pair."""
+    if not settings.osrm_enabled:
+        return None
+    from app.usecases.planning.origin import resolve_place
+    from app.crud.osrm_client import route
+    from app.usecases.planning.travel import round5
+    match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)[？?。\s]*', text)
+    if not match:
+        return None
+    points = [resolve_place(name, data) for name in match.groups()]
+    if any(p is None for p in points):
+        return None
+    body = await route([(p.lat, p.lon) for p in points], settings)
+    if not body:
+        return '道路の経路を取得できず、車の所要時間は確認できませんでした。'
+    duration = body['routes'][0].get('duration')
+    if not isinstance(duration, (int, float)) or duration <= 0:
+        return '道路の経路から所要時間を確認できませんでした。'
+    return f'{match[1]}から{match[2]}までは、車で約{round5(duration / 60)}分（道路の経路からの目安）です。渋滞・工事・季節の通行止めは反映していないため、出発前に道路情報をご確認ください。'

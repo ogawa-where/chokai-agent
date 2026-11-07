@@ -1,0 +1,48 @@
+"""Shared boundary between information questions and explicit itinerary requests."""
+import re
+import unicodedata
+
+TOPICS = {
+    'pets': {'犬', 'いぬ', 'わんちゃん', 'ワンちゃん', 'ワンコ', 'ペット', 'dog', 'pet'},
+    'accessibility': {'車椅子', '車いす', 'バリアフリー', '足が悪い', '杖', '歩くのが大変', 'ベビーカー', 'wheelchair'},
+    'rain': {'雨', '雨天', '天気が悪い', 'rain'},
+    'current': {'今', '今日', 'この時期', 'まだ', 'now'},
+    'visit': {'行ける', 'いける', '見られる', '見れる', 'やってる', 'やっています', '時期', '開いて', 'visit', 'open'},
+    'ai_names': {'chatgpt', 'gemini', 'copilot', 'claude', '普通のai', '他のai', 'ほかのai', '一般的なai', 'other ai'},
+    'difference': {'違', 'ちが', 'できる', 'different', 'compare'},
+    'self': {'このai', 'あなた', 'このシステム', 'this ai', 'this system'},
+    'sources': {'参考', 'もと', '元', '根拠', '情報', 'データ', '出典', '情報源', '基づ', 'source', 'based', 'data', 'information', 'reference'},
+}
+
+def topic(text, name):
+    normalized = unicodedata.normalize('NFKC', text).casefold()
+    return any(word.casefold() in normalized or (name == 'ai_names' and word.casefold() in re.sub(r'\s+', '', normalized)) for word in TOPICS[name])
+
+def explicit_plan_request(text):
+    return bool(re.search(r'プラン|組んで|計画|連れてって|(?:行き|過ごし|回り|周り|旅行し|観光し)たい|(?:make|plan|build|create)\b[^.?!]*\b(?:trip|itinerary|plan)|\b(?:want|would like) to (?:go|visit|travel)|\bitinerary\b', text, re.I))
+
+def conditional_consultation(text):
+    return bool(re.search(r'(?:雨|子ども|子供|車なし|午後だけ|一人).*(?:でも|で)(?:楽しめる|行ける|遊べる)|\b(?:can|could).*(?:enjoy|go|visit|have fun).*(?:rain|children|kids|without a car|afternoon|alone)', text, re.I))
+
+def question_not_plan(text, lang='ja', *, include_place=True):
+    text = unicodedata.normalize('NFKC', text or '').strip()
+    if explicit_plan_request(text):
+        return False
+    is_question = bool(re.search(r'[?？]|(?:か|ある|いける|行ける|どう|おすすめは)[。!！]*$|どこ|何|いつ|どう|どれくらい|どのくらい|\b(?:who|what|when|where|why|how)\b|^\s*(?:can|could|may|is|are|do|does|will|would|should)\b', text, re.I))
+
+    if not is_question:
+        return False
+    # A bare recommendation request starts experience intake, even with a question
+    # mark. Only questions about a concrete topic or place bypass that intake.
+    if any(topic(text, name) for name in ('pets', 'accessibility', 'rain', 'ai_names', 'self')):
+        return True
+    if topic(text, 'current') and topic(text, 'visit'):
+        return True
+    # These information questions can refer to a place from the preceding turn.
+    if re.search(r'何が見られる|いつ開|どう行く|(?:どれくらい|どのくらい)歩く|\bhow long\b.*\bwalk\b|\bis it open\b', text, re.I):
+        return True
+    if not include_place:
+        return False
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.edit_parse import mentioned_activities
+    return bool(mentioned_activities(text, get_planning_data()))
