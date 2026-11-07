@@ -128,3 +128,23 @@
 {"id": "r7-18", "category": "about", "turns": ["このAIは何を参考にしてるの？"]}
 {"id": "r7-19", "category": "about", "turns": ["Geminiとの違いは？"]}
 {"id": "r7-20", "category": "en", "turns": ["Can I visit Mototaki now?"]}
+{"id": "r8-1", "category": "place", "turns": ["中島台ってまだ紅葉してる？"]}
+{"id": "r8-2", "category": "place", "turns": ["九十九島って今の季節でも楽しめる？"]}
+{"id": "r8-3", "category": "place", "turns": ["うちの子犬も一緒に行けるところある？"]}
+{"id": "r8-4", "category": "place", "turns": ["膝が痛いんだけど、歩かなくていい場所ある？"]}
+{"id": "r8-5", "category": "place", "turns": ["雨の日に子どもと行けるところは？"]}
+{"id": "r8-6", "category": "place", "turns": ["象潟で昼ごはん食べるならどこ？"]}
+{"id": "r8-7", "category": "place", "turns": ["日帰り温泉はどこがいい？"]}
+{"id": "r8-8", "category": "access", "turns": ["大阪から行く方法は？"]}
+{"id": "r8-9", "category": "access", "turns": ["道の駅鳥海から丸池様まで車で何分くらい？"]}
+{"id": "r8-10", "category": "weather", "turns": ["明後日の天気は？"]}
+{"id": "r8-11", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "真ん中のを変えて"]}
+{"id": "r8-12", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "妻が妊娠中です"]}
+{"id": "r8-13", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "これ雨だったら困るなあ"]}
+{"id": "r8-14", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "お昼は軽めでいい"]}
+{"id": "r8-15", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "全部屋内にできる？"]}
+{"id": "r8-16", "category": "plan", "turns": ["土曜の昼から夕方まで、のんびり温泉"]}
+{"id": "r8-17", "category": "plan", "turns": ["何をしようか迷ってる"]}
+{"id": "r8-18", "category": "about", "turns": ["あなたは誰が作ったの？"]}
+{"id": "r8-19", "category": "about", "turns": ["個人情報は保存される？"]}
+{"id": "r8-20", "category": "en", "turns": ["Are there any wheelchair-friendly places?"]}
