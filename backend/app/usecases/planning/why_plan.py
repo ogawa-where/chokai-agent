@@ -2,6 +2,7 @@
 import re
 
 from app.schemas.plan import PlanPayload
+from app.usecases.planning.intake import date_label
 
 _LABELS = {
     'ja': dict(view='景色', learn='知ること', move='体を動かすこと', rest='のんびり', local='土地の暮らし', unique='ここだけの体験'),
@@ -34,7 +35,7 @@ def why_plan_answer(text: str, payload: PlanPayload, lang: str = 'ja') -> str | 
     en = lang == 'en'
     st, c = payload.plan_state, payload.plan_state.conditions
     values = (' / ' if en else '・').join(_LABELS['en' if en else 'ja'][v] for v in st.chosen_values)
-    parts = [f'{c.party_size.value} people' if en else f'{c.party_size.value}人',
+    parts = [f'{c.party_size.value} ' + ('person' if c.party_size.value == 1 else 'people') if en else f'{c.party_size.value}人',
              ('by car' if c.has_car.value else 'without a car') if en else ('車で' if c.has_car.value else '車なしで')]
     if st.child_count:
         parts.append(f'{st.child_count} children' if en else f'子ども{st.child_count}人を含む')
@@ -51,15 +52,21 @@ def why_plan_answer(text: str, payload: PlanPayload, lang: str = 'ja') -> str | 
         return f'{minutes // 60:02d}:{minutes % 60:02d}'
     start = payload.departure.time if payload.departure else (hm(c.start_time.value) if c.start_time.value is not None else None)
     end = payload.return_leg.time if payload.return_leg else (hm(c.end_time.value) if c.end_time.value is not None else None)
-    if start and end:
-        parts.append(f'{start}–{end}')
-    if st.origin:
-        parts.append(('from ' if en else '出発地：') + st.origin.label)
-    if payload.date:
-        parts.append(payload.date.isoformat())
-    conditions = ', '.join(parts) if en else '、'.join(parts)
-    lead = (f'This plan reflects your preference for {values}; {conditions}.' if values else f'This plan uses these conditions: {conditions}.') if en else (
-        f'「{values}」を大事にしたいとのことで、{conditions}の一日として組みました。' if values else f'このプランは、{conditions}の条件で組みました。')
+    group = ', '.join(parts) if en else '・'.join(parts)
+    day = date_label(payload.date, lang) if payload.date else ''
+    if en:
+        route = f' from {st.origin.label}' if st.origin else ''
+        times = f', from {start} to {end}' if start and end else ''
+        conditions = f'for {group}' + (f' on {day}' if day else '') + route + times
+        lead = f'I planned the day {conditions}.'
+        if values:
+            lead += f' Your preference for {values} guided the choices.'
+    else:
+        route = f'{st.origin.label}から' if st.origin else ''
+        times = f' {start}〜{end}' if start and end else ''
+        schedule = (route + times).strip()
+        conditions = (day + '、' if day else '') + group + ('、' + schedule if schedule else '')
+        lead = (f'「{values}」を大事にしたいとのことで、' if values else '') + conditions.strip() + 'の一日として組みました。'
     lines = [] if specific else [lead]
     rows = specific or activities
     for slot in rows:
