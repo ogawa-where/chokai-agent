@@ -43,3 +43,28 @@
 {"id": "off-4", "category": "off", "turns": ["こんにちは"]}
 {"id": "en-1", "category": "en", "turns": ["What can you do?"]}
 {"id": "en-2", "category": "en", "turns": ["Plan a day trip for tomorrow by car"]}
+{"id": "r4-1", "category": "place", "turns": ["鳥海山ってどんな山？"]}
+{"id": "r4-2", "category": "place", "turns": ["紅葉はまだ見られる？"]}
+{"id": "r4-3", "category": "place", "turns": ["写真映えするところは？"]}
+{"id": "r4-4", "category": "place", "turns": ["冬でも楽しめることは？"]}
+{"id": "r4-5", "category": "place", "turns": ["サケの遡上はいつまで見られる？"]}
+{"id": "r4-6", "category": "access", "turns": ["酒田駅から丸池様まで車で何分？"]}
+{"id": "r4-7", "category": "access", "turns": ["バスはある？"]}
+{"id": "r4-8", "category": "weather", "turns": ["今日の山の天気はどう？"]}
+{"id": "r4-9", "category": "weather", "turns": ["明日は傘いる？"]}
+{"id": "r4-10", "category": "safety", "turns": ["一人で行っても危なくない？"]}
+{"id": "r4-11", "category": "safety", "turns": ["雪道の運転は大丈夫？"]}
+{"id": "r4-12", "category": "plan", "turns": ["明後日、家族4人で、車で、のんびり過ごしたい"]}
+{"id": "r4-13", "category": "plan", "turns": ["明日、象潟駅から車なしで半日"]}
+{"id": "r4-14", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "サケは外して"]}
+{"id": "r4-15", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "これって雨でも大丈夫？"]}
+{"id": "r4-16", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "移動時間はどうやって出してるの？"]}
+{"id": "r4-17", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "最初の場所の見どころを教えて"]}
+{"id": "r4-18", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "10時出発にして"]}
+{"id": "r4-19", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "ありがとう、これで行きます"]}
+{"id": "r4-20", "category": "plan", "turns": ["来週の土曜、友達3人で歴史を感じる旅がしたい"]}
+{"id": "r4-21", "category": "off", "turns": ["おすすめのホテルは？"]}
+{"id": "r4-22", "category": "off", "turns": ["秋田の名物って何？"]}
+{"id": "r4-23", "category": "off", "turns": ["プログラミングを教えて"]}
+{"id": "r4-24", "category": "about", "turns": ["私の好みは覚えてる？"]}
+{"id": "r4-25", "category": "about", "turns": ["データはどこから来てるの？"]}
