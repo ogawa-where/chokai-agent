@@ -14,8 +14,13 @@ def available(activity, day):
 
 def catalog_answer(turn, data):
     text = turn.user_text
-    if turn.lang != 'ja':
+    en = turn.lang == 'en'
+    rain_en = en and bool(re.search(r'rainy day|when it rains|in the rain', text, re.I))
+    if en and not rain_en:
         return None
+    direct = access_answer(turn, data) if not en else None
+    if direct:
+        return direct
     from app.usecases.planning.origin import OUTSIDE_PLACES
     if any(name in text for names in OUTSIDE_PLACES for name in names if not name.isascii()):
         return None
@@ -26,7 +31,7 @@ def catalog_answer(turn, data):
     if lunch:
         return lunch
     rain = re.search(r'雨(?:の日|でも|のとき|の時).*?(?:場所|ところ|施設|体験|過ご|楽し)', text)
-    if not rain or re.search(r'プラン|組んで|計画', text):
+    if not (rain or rain_en) or re.search(r'プラン|組んで|計画', text):
         return None
     day = (turn.now or datetime.now(JST)).astimezone(JST).date()
     candidates = [a for a in data.activities.values()
@@ -36,8 +41,10 @@ def catalog_answer(turn, data):
     rows = []
     for a in candidates[:5]:
         booking = a.raw.get('booking') or {}
-        note = '（事前予約）' if booking.get('required') else ''
-        rows.append(f'・{a.title}{note}')
+        note = (' (advance booking required)' if en else '（事前予約）') if booking.get('required') else ''
+        rows.append(f'・{a.name("en") if en else a.title}{note}')
+    if en:
+        return ('Indoor options for a rainy day:\n' + '\n'.join(rows) + '\nPlease check opening and availability with each facility.' if rows else 'I could not confirm rainy-day options for the current season in the materials.')
     if not rows:
         return '今日の季節に合う雨の日の候補は、手元の資料では確認できませんでした。'
     return ('雨の日は屋内の候補があります。\n' + '\n'.join(rows)
@@ -103,3 +110,63 @@ def children_answer(turn, data):
     return ('展示や牧場見学なら、こんな候補があります。\n' + '\n'.join(rows)
             
             + '\nこの中から1日のプランも組めます。')
+
+
+def access_answer(turn, data):
+    """質問だけを受け、条件の更新や聞き取りには入らない。"""
+    text = turn.user_text
+    day = (turn.now or datetime.now(JST)).astimezone(JST).date()
+    if re.search(r'東京から.*(?:どう|行くには|行き方|アクセス)', text):
+        return ('東京からは、新幹線で新潟へ出て羽越本線方面へ向かう鉄道ルートや、羽田から庄内空港・秋田空港を使うルートがあります。'
+                '現地では酒田・遊佐・吹浦・象潟などの駅や空港から、レンタカーや公共交通を利用します。時刻・乗り継ぎは交通機関にご確認ください。'
+                '\n日帰りプランの出発地は、鳥海山周辺の対応範囲内から選べます。')
+    if re.search(r'元滝.*(?:今|今日).*行ける', text):
+        a = data.activities.get('ACT-0106')
+        if not a:
+            return '元滝の利用状況は、手元の資料では確認できません。'
+        from app.usecases.planning.context import PlanContext
+        from app.usecases.planning.gates import road1_applies, blueline_closed
+        from app.usecases.i18n import msg_text
+        state = turn.current_state().model_copy(deep=True)
+        state.conditions.visit_date.value = day
+        ctx = PlanContext.build(data, state, turn.now or datetime.now(JST), turn.weather)
+        season, note = season_check(a, day)
+        closed = closed_msg(a, day)
+        road = road1_applies(a, ctx) and blueline_closed(ctx)
+        if road:
+            answer = '資料の道路判定では冬期閉鎖に当たるため、車でのアクセスは候補にできません。'
+        elif closed:
+            answer = msg_text(*closed) + '。'
+        elif season != 'ok':
+            answer = (note or '資料では通常の散策シーズン外です') + '。'
+        else:
+            answer = '資料の季節・道路の判定では、元滝伏流水の散策は候補にできます。'
+        return answer + '当日の通行状況や積雪までは確認できないため、出発前に道路情報と現地の状況をご確認ください。'
+    if re.search(r'車椅子|車いす|バリアフリー', text) and re.search(r'場所|どこ|ある|おすすめ', text):
+        rows = []
+        for a in data.activities.values():
+            access = a.raw.get('accessibility') or {}
+            if access.get('wheelchair') not in ('accessible', 'partial') or not available(a, day):
+                continue
+            scope = '一部対応' if access['wheelchair'] == 'partial' else 'バリアフリー対応'
+            rows.append(f'・{a.title}：{scope}。' + access.get('note', ''))
+            if len(rows) == 4:
+                break
+        return ('資料で対応が確認できる候補です。\n' + '\n'.join(rows) + '\n利用できる区間や介助の要否は、各施設にご確認ください。' if rows else '今の季節に利用できる車椅子対応の候補は、資料では確認できませんでした。')
+    if re.search(r'犬連れ|犬と|ペット', text) and re.search(r'行ける|ある|場所|どこ', text):
+        allowed, prohibited = [], []
+        for a in data.activities.values():
+            if not available(a, day):
+                continue
+            policy = a.raw.get('pets')
+            if policy in ('allowed', 'leashed_only'):
+                allowed.append(a.title + ('（リード必須）' if policy == 'leashed_only' else ''))
+            elif policy == 'prohibited':
+                prohibited.append(a.title)
+        lines = []
+        if allowed:
+            lines.append('犬連れの候補は、' + '、'.join(allowed[:2]) + 'です。')
+        if prohibited:
+            lines.append('、'.join(prohibited[:3]) + 'はペット同伴不可です。')
+        return ''.join(lines) + '記載のない場所は同伴できると確認できていません。利用前に施設へご確認ください。'
+    return None

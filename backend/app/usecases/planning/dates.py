@@ -550,7 +550,7 @@ _START_WORDS: tuple[tuple[re.Pattern, int], ...] = (
     (re.compile(r"お?昼過ぎ|お?昼すぎ"), 13 * 60),
     (re.compile(r"お?昼(?=まで)"), 12 * 60),
     (re.compile(r"お?昼から|ひるから|お?昼(?:ごろ|頃|くらい|ぐらい)?に?(?=着|出発|スタート)"), 12 * 60),
-    (re.compile(r"午後から|午後に"), 13 * 60),
+    (re.compile(r"午後から|午後に|午後だけ"), 13 * 60),
 )
 _END_WORDS = re.compile(r"夕方まで|日没まで|日暮れまで|暗くなる(?:前|まで)|夜まで")
 # 「午後2時」「10時半」「10時15分」「10:30」。「3時間」は時刻ではない
@@ -692,6 +692,11 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
                 break
     if end is None and _END_WORDS.search(t):
         end = sun.sunset  # 「夜まで」も日の入りで切る（17:00 との早い方は条件の側）
+    duration = re.search(r"(?<![\d.])(\d+(?:\.\d+)?)時間(?:くらい|ぐらい|程度|だけ)", t)
+    if duration and start is not None and start >= 0 and end is None:
+        minutes = int(float(duration[1]) * 60)
+        if 0 < minutes <= 24 * 60:
+            end = start + minutes
     if start is None and end is None:
         return None
     return start, end

@@ -29,7 +29,7 @@ def test_number_reference_and_evaluation():
     assert comparison_answer('案1に戻して', plans(), 2) is None
     assert comparison_answer('天気は？', plans(), 2) is None
     assert comparison_answer('案9との違いは？', plans(), 2) == '案は1つだけです。'
-    assert comparison_answer('案の違いは？', plans()[:1], 1) == '案は1つだけです。'
+    assert comparison_answer('案の違いは？', plans()[:1], 1).startswith('比べられる案はまだ 1 つです')
     assert 'Afternoon' in comparison_answer('Compare proposal 1 and 2', plans(), 2, 'en')
 
 
