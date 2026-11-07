@@ -252,7 +252,7 @@ class QuestionOption(BaseModel):
     action: PlanAction
     activity_id: str | None = None
     detail: str | None = None
-    reason: str | None = None
+    reason: str | None = Field(default=None, exclude_if=lambda v: v is None)  # 札の「なぜこの提案か」の1文（2026-11-08）
     area: str | None = None
     duration: str | None = None
 
