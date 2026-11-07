@@ -79,22 +79,29 @@ def info_request(text):
 
 
 def new_plan_request(text):
-    """表示中のプランがあっても、新しいプランの相談（「Could we plan a day trip on Monday …?」）は plan_day へ。"""
+    """表示中でも、新しいプランの相談は plan_day へ。"""
+    from app.usecases.question_intent import question_not_plan
+    if question_not_plan(text):
+        return False
     t = _text(text)
     return bool(re.search(r"\bplan (?:a|an|another|our|the)? ?(?:day|trip|outing)|\b(?:a|another) day trip\b|\bnew plan\b"
                           r"|日帰り(?:の)?(?:プラン|旅行)?(?:を)?(?:相談|組|作)|新しい(?:プラン|相談)|別の日", t))
 
 
 def conditional_consultation(text):
-    return bool(re.search(r'(?:雨|子ども|子供|車なし|午後だけ|一人).*(?:でも|で)(?:楽しめる|行ける|遊べる)|\b(?:can|could).*(?:enjoy|go|visit|have fun).*(?:rain|children|kids|without a car|afternoon|alone)', _text(text)))
+    from app.usecases.question_intent import conditional_consultation as matches
+    return matches(_text(text))
 
 
 def plan_intent(text, today=date(2000, 1, 1)):
-    """プランが無いときに plan_day を渡してよい発話か（プラン・日帰り・行き先・過ごし方の相談）。"""
-    from app.usecases.plan_day import bare_recommendation, find_date_phrases, wants_plan_first
-    t = _text(text)
+    """プランが無いときの行き先・過ごし方の相談。"""
     if conditional_consultation(text):
         return True
+    from app.usecases.question_intent import question_not_plan
+    if question_not_plan(text):
+        return False
+    from app.usecases.plan_day import bare_recommendation, find_date_phrases, wants_plan_first
+    t = _text(text)
     if _TRIP_REFLECTION.fullmatch(t):
         return False
     if _NOT_GOING.search(t) and not (_STRONG_PLAN.search(t) or _PLAN_REQUEST.search(t)):
@@ -121,7 +128,10 @@ def resume_plan_request(text, previous, lang='ja'):
 
 
 def default_plan_request(text, lang='ja', today=date(2000, 1, 1)):
-    """プラン無しの短い相談は聞き取りへ。質問待ちの判定には使わない。"""
+    """プラン無しの短い相談は聞き取りへ。"""
+    from app.usecases.question_intent import question_not_plan
+    if question_not_plan(text):
+        return False
     from app.usecases.small_talk import small_talk_kind
     t = _text(text)
     if not t or small_talk_kind(t, lang) or _TRIP_REFLECTION.fullmatch(t):
