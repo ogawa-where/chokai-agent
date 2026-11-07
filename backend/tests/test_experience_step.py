@@ -54,7 +54,7 @@ def test_food_and_onsen_options():
     assert d.kind == 'options' and len(d.question.options) == 4
     assert any('土田牧場' in o.label for o in d.question.options)
     assert any(D.activities[i].primary_tag == 'onsen' for i in d.option_ids)
-    assert all(o.detail and o.duration and o.area for o in d.question.options if o.activity_id)
+    assert all(o.reason and not o.detail and o.duration and o.area for o in d.question.options if o.activity_id)
 
 
 @pytest.mark.parametrize('tag', ['wetland_forest', 'water'])
@@ -75,7 +75,7 @@ def test_english_question_text(tags, area):
     d = decision(liked(*tags), area=area, lang='en')
     assert d.question and not JA.search(d.question.text)
     for o in d.question.options:
-        assert not JA.search(o.detail or '')
+        assert not JA.search(o.reason or '')
         assert not JA.search(o.area or '')
         assert not JA.search(o.duration or '')
 

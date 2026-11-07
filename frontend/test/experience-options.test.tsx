@@ -7,7 +7,7 @@ import type { PlanPayload, Question } from "../src/app/lib/plan";
 import type { ConversationDetail } from "../src/app/lib/conversations";
 import fixture from "./fixtures/plan_ok.json";
 const question: Question = { kind: "experience", key: "experience", text: "どれが気になりますか？", free_text: true, options: [
-  { label: "土田牧場", activity_id: "ACT-0001", detail: "食がお好きなので", area: "仁賀保", duration: "約2時間", action: { kind: "set_condition", key: "focus", value: "ACT-0001" } },
+  { label: "土田牧場", activity_id: "ACT-0001", detail: "古い説明", reason: "食に関心のある方へ、牧場の乳製品を味わえます。", area: "仁賀保", duration: "約2時間", action: { kind: "set_condition", key: "focus", value: "ACT-0001" } },
   { label: "ほかの候補を見る", answer: "ほかの候補を見せてください", action: { kind: "chip", chip_id: "experience_more" } },
 ] };
 function plan(): PlanPayload { return { ...structuredClone(fixture) as PlanPayload, status: "need_experience", slots: [], notes: [], question, can_undo: true }; }
@@ -20,10 +20,14 @@ it("renders cards with image attribution and metadata and passes action and labe
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ "ACT-0001": { alt: "牧場" } }) }));
   const onAction = vi.fn();
   render(<ExperienceOptions question={question} disabled={false} onAction={onAction} />);
-  expect(await screen.findByText("イメージ（AI 生成）")).toBeInTheDocument();
+  expect(await screen.findByText("写真はイメージ（AI 生成）")).toBeInTheDocument();
   expect(document.querySelector("img")).toHaveAttribute("src", "/images/activities/ACT-0001.jpg");
-  expect(screen.getByText("食がお好きなので")).toBeInTheDocument();
-  expect(screen.getByText("仁賀保・約2時間")).toBeInTheDocument();
+  expect(screen.getByText("食に関心のある方へ、牧場の乳製品を味わえます。")).toBeInTheDocument();
+  expect(screen.queryByText("古い説明")).toBeNull();
+  expect(screen.getByText("仁賀保").closest(".experience-heading")).toHaveTextContent("土田牧場");
+  expect(screen.getByText("約2時間")).toBeInTheDocument();
+  expect(screen.getAllByText("写真はイメージ（AI 生成）")).toHaveLength(1);
+  expect(document.querySelector(".experience-card .experience-credit")).toBeNull();
   expect(screen.getByRole("button", { name: "ほかの候補を見る" })).toHaveClass("experience-pill");
   fireEvent.click(screen.getByRole("button", { name: /土田牧場/ }));
   expect(onAction).toHaveBeenCalledWith(question.options[0].action, "土田牧場");
@@ -196,4 +200,12 @@ it.each(["ja", "en"] as const)("%s origin question locates before dispatch and k
   await waitFor(() => expect(postPlan).toHaveBeenCalledWith(12, { kind: "set_condition", key: "origin", value: "here:39.13,140.12" }, lang === "ja" ? "現在地から" : "From my current location"));
   expect(await screen.findByTestId("chat-plan-notes", {}, { timeout: 5000 })).toHaveTextContent("Plan fact");
   expect(screen.getByTestId("chat-plan-notes")).not.toHaveTextContent("Hidden travel note");
+});
+
+it("shares a single photo credit across multiple cards", async () => {
+  const { setCurrentLang } = await import("../src/app/lib/i18n");
+  setCurrentLang("ja");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ "ACT-0001": {} }) }));
+  render(<ExperienceOptions question={{ ...question, options: [question.options[0], { ...question.options[0], label: "別の体験" }] }} disabled={false} onAction={vi.fn()} />);
+  expect(await screen.findAllByText("写真はイメージ（AI 生成）")).toHaveLength(1);
 });
