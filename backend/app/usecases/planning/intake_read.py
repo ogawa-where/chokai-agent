@@ -146,7 +146,9 @@ async def read_pending(turn, settings):
     text = turn.user_text
     unknown_time = bool(re.search(r'(?:(?:時|着く|時間).*(?:わからない|わかんない|未定)|(?:arrival|time).*(?:unknown|not sure)|don.t know.*(?:arrive|time))', text, re.I))
     lunch = bool(re.fullmatch(r'(?:お昼いらない|昼は弁当持ってく|お昼は持っていく|ok and lunch somewhere kids like)', text, re.I))
-    readable = fully_read(text, now.date(), data, turn.lang)
+    from app.usecases.planning.condition_phrases import earlier_end
+    end = earlier_end(text, turn.current_state().conditions.end_time.value)
+    readable = end is not None or fully_read(text, now.date(), data, turn.lang)
     edit = bool(re.search(r'戻して|ちがう|swap .*shorter|finish earlier', text, re.I))
     if not (readable or unknown_time or lunch):
         if edit:
@@ -160,6 +162,11 @@ async def read_pending(turn, settings):
     before = turn.current_state()
     state = before.model_copy(deep=True)
     auto = False
+    if end is not None:
+        from app.schemas.plan import PlanAction
+        from app.usecases.planning.preferences import apply_action
+        state = apply_action(state, PlanAction(kind='set_condition', key='end_time', value=end),
+                             today=now.date(), data=data, current_area=None, current_slots={}, lang=turn.lang).state
     if shown.question and shown.question.key == 'values' and not topic(text):
         if 'values_pass:1' in state.asked:
             state.asked.append('values')
@@ -193,11 +200,20 @@ async def read_pending(turn, settings):
         effort = re.fullmatch(r"(easy|normal|active)(?: walking)?(?:,? please)?[.!]*", text.strip(), re.I)
         if effort:
             args.effort = p.EffortArg(value={'active':'hard', 'normal':'normal', 'easy':'easy'}[effort[1].lower()], evidence=text)
-        payload = await p.run_plan_day(args, turn, settings)
+        if end is not None:
+            # 条件だけ更新し、まだ答えていない問いを保つ（B2 と同じカード）。
+            payload = with_pending_card(shown).model_copy(deep=True)
+            payload.plan_state = state
+            if payload.question:
+                payload.question.text = payload.question.text.removeprefix(payload.question.lead)
+                payload.question.lead = ''
+            turn.payloads.append(payload)
+        else:
+            payload = await p.run_plan_day(args, turn, settings)
     finally:
         turn.intake_reading = False
         turn.plan_payload = saved
-    ack = ''
+    ack = (f"I'll aim to finish by {end // 60}:{end % 60:02d}. " if turn.lang == 'en' else (f'{end // 60}時' + (f'{end % 60}分' if end % 60 else '') + 'までに帰れるようにしますね。')) if end is not None else ''
     if auto:
         ack = "I'll choose how to spend the day. " if turn.lang == 'en' else '過ごし方はおまかせで進めますね。'
     if unknown_time:

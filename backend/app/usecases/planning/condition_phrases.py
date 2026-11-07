@@ -96,3 +96,10 @@ def apply_conditions(state, text, today, data, lang='ja'):
         state = apply_action(state, PlanAction(kind='set_condition', key=key, value=value),
                              today=today, data=data, current_area=None, current_slots={}, lang=lang).state
     return state
+
+
+def earlier_end(text, current):
+    """時刻のない帰着の前倒しは、現在の終了条件から1時間早める。"""
+    if re.fullmatch(r'(?:もっと)?早(?:め|く)(?:に)?(?:帰りたい|終わりたい|切り上げたい)[。！!]*|(?:can we )?(?:finish|end|get back) (?:a bit )?earlier[?!.]*', text.strip(), re.I):
+        return max((current if current is not None else 17 * 60) - 60, 10 * 60)
+    return None
