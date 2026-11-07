@@ -76,7 +76,7 @@ describe("行程だけのプラン", () => {
     const line = screen.getByTestId("plan-notices-line");
     expect(line).not.toHaveAttribute("data-level");
     fireEvent.click(line);
-    expect(screen.getByTestId("plan-day-checks")).toHaveAttribute("open");
+    expect(screen.getByTestId("plan-day-checks")).toBeVisible();
     expect(screen.queryByTestId("plan-excluded")).toBeNull();
   });
   it("個別の注意が0件でも当日の確認を残し、昼食は時刻付きの行", () => {

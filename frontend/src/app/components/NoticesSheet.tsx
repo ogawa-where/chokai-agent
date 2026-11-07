@@ -9,9 +9,9 @@ const LevelTag = ({ level }: { level: Notice["level"] }) => (
 function DayChecks({ items }: { items: Notice[] }) {
   if (items.length === 0) return null;
   return (
-    <details className="plan-fold-section" data-testid="plan-day-checks" open>
-      <summary>{t("plan.day_checks", { n: items.length })}</summary>
-      <ul className="flex flex-col gap-1.5 mt-2">
+    // シートの見出しが「当日の注意」なので、中で畳む段は作らない（研究者 2026-11-08）
+    <div data-testid="plan-day-checks">
+      <ul className="flex flex-col gap-1.5">
         {items.map((n) => (
           <NoticeItem
             key={n.rule_id}
@@ -27,7 +27,7 @@ function DayChecks({ items }: { items: Notice[] }) {
           />
         ))}
       </ul>
-    </details>
+    </div>
   );
 }
 
