@@ -115,6 +115,14 @@ def condition_reply_text(payload, previous, lang="ja", request_message=None, key
             note = prefix + tail if unchanged else prefix + ('. ' if lang == 'en' else '。') + body + tail
     if note:
         note = note.rstrip('。. ') + ('.' if lang == 'en' else '。')
+    if unchanged and set(keys or []) == {'effort'}:
+        effort = payload.plan_state.conditions.effort.value
+        if effort in ('easy', 'normal'):
+            if lang == 'en':
+                return (f'I set the activity level to {t("req." + effort, "en")}. '
+                        'The current experiences all fit that level, so I kept the plan.')
+            return (f'体力を「{t("req." + effort, "ja")}」にしました。'
+                    '今の体験はどれも無理のない範囲なので、プランはそのままです。')
     if unchanged:
         return note + (' ' if note and lang == 'en' else '') + kept_condition_reason(payload, keys, lang)
     if not note and request_message:
@@ -189,8 +197,9 @@ def natural_condition_note(payload, previous, values, data, lang='ja'):
         request = request.replace('weather_modeを「rain」にして', '雨でも楽しめる条件にして')
     copy = payload.model_copy(update={'change_note': None})
     note = condition_reply_text(copy, previous, lang, request_message=request, keys=list(changed))
-    # 同じ体験でも、変えた条件の一文と既存の理由を両方残す。
-    if [(s.activity_id, s.start) for s in previous.slots] == [(s.activity_id, s.start) for s in payload.slots]:
+    # 同じ体験でも、変えた条件の一文と既存の理由を両方残す（体力だけの変更は condition_reply_text が 1 文で言い切る）。
+    if (set(changed) != {'effort'}
+            and [(s.activity_id, s.start) for s in previous.slots] == [(s.activity_id, s.start) for s in payload.slots]):
         prefix = ('I rebuilt the plan ' + request.removeprefix('Rebuild ') if lang == 'en' else
                   request.removesuffix('組み直して') + '組み直しました。')
         note = prefix + (' ' if lang == 'en' else '') + note

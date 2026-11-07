@@ -20,7 +20,7 @@ def shown(en=False):
 @pytest.mark.parametrize('q', ['なぜこのプラン？', 'なんでこのプランなんですか？', 'どうしてこの順番？', 'このプランの理由は？', 'why this plan', 'Why this order?'])
 def test_detect_and_ground(q):
     answer = why_plan_answer(q, shown())
-    assert '知ること' in answer and '3人' in answer and '09:00–17:00' in answer
+    assert '知ること' in answer and '3人' in answer and '09:00〜17:00' in answer
     assert '見ごろ' in answer and '昼食は12:00' in answer
     assert '選んだ「知ること」' in answer
     assert len(answer.splitlines()) <= 5
