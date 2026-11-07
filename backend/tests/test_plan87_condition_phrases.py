@@ -129,7 +129,7 @@ def test_combined_child_and_edit_through_plan_day():
     assert result.plan_state.conditions.youngest.value == 'preschool'
     assert slot.activity_id not in [s.activity_id for s in result.slots]
 
-@pytest.mark.parametrize('text,expected', [('車がないです', '車なしで組み直しました'), ('子ども連れです', '子ども連れで組み直しました')])
+@pytest.mark.parametrize('text,expected', [('車がないです', '移動の時間に収まります'), ('子ども連れです', '年齢の条件に収まります')])
 def test_condition_change_note(text, expected):
     turn = shown_turn(text)
     result = asyncio.run(run_plan_day(PlanDayArgs(), turn))

@@ -143,7 +143,7 @@ def resolve_reference(text: str, ctx: EditContext, data,
 _ADD = r'入れ(?:て|たい|られ|ません|ましょう)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
 # 計画52：「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）。
 _MOVE = r'移して|(?:夜|夕方|午後|午前|朝)にして|最後に(?:して|回して)|後回しに|(?:夜|夕方|午後|午前|朝)に(?:入れる|回して|回す|行ける|寄れる)'
-_OTHER = r'外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)'
+_OTHER = r'\d+番目を別のに|外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)'
 _EN = r'\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b|\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|switch|move|stay\s+until|extend|shorten|keep)\b'
 _MORE = r'もう\s*(?:1つ|一つ|ひとつ|いっこ|1こ|1個|一個|一か所|1か所|一箇所)|もっと入れて|\b(?:one more|another)\b'
 
@@ -232,6 +232,9 @@ def _slot_reference(t: str, ctx: EditContext) -> str | None:
 def _target(t: str, ctx: EditContext, data) -> str | None:
     if ctx.shown_ids and re.search(r'最後の(?:場所|体験|立ち寄り)|\blast stop\b', t):
         return ctx.shown_ids[-1]
+    ordinal = re.search(r'(\d+)番目', t)
+    if ordinal and 1 <= int(ordinal[1]) <= len(ctx.shown_ids):
+        return ctx.shown_ids[int(ordinal[1]) - 1]
     named = _mentions(t, data, ctx)
     if named:
         return named[0]
@@ -277,6 +280,8 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
         return EditSpec(op='extend', until=_until(t))
     if re.search(r'帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)|\bshorten\b|\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b', t):
         return EditSpec(op='shorten', until=_until(t))
+    if re.search(r'\d+番目.*(?:別のに|替えて|換えて|変えて)', t) and target in ctx.shown_ids:
+        return EditSpec(op='replace', target=target)
     replacement = re.search(r'(.+?)(?:を)(.+?)(?:に(?:替えて|換えて|変えて))', t)
     alternative = re.search(r'(.+?)(?:の代わりに)(.+)', t)
     english = re.search(r'\b(?:replace|swap)\s+(.+?)\s+(?:with|for)\s+(.+)', t)
