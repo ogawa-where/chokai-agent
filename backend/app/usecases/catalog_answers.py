@@ -30,7 +30,7 @@ def catalog_answer(turn, data):
     lunch = lunch_answer(turn, data)
     if lunch:
         return lunch
-    rain = re.search(r'雨(?:の日|でも|のとき|の時).*?(?:場所|ところ|施設|体験|過ご|楽し)', text)
+    rain = re.search(r'(?:雨の日|雨天時|天気が悪い日)(?:には|は)[？?]?$', text) or re.search(r'(?:雨(?:の日|でも|のとき|の時|が降ったら)|雨天時|天気が悪い日).*?(?:場所|ところ|施設|体験|過ご|楽し|どこ|おすすめ)', text)
     if not (rain or rain_en) or re.search(r'プラン|組んで|計画', text):
         return None
     day = (turn.now or datetime.now(JST)).astimezone(JST).date()
@@ -116,14 +116,23 @@ def access_answer(turn, data):
     """質問だけを受け、条件の更新や聞き取りには入らない。"""
     text = turn.user_text
     day = (turn.now or datetime.now(JST)).astimezone(JST).date()
-    if re.search(r'東京から.*(?:どう|行くには|行き方|アクセス)', text):
-        return ('東京からは、新幹線で新潟へ出て羽越本線方面へ向かう鉄道ルートや、羽田から庄内空港・秋田空港を使うルートがあります。'
+    from app.usecases.planning.origin import resolve_place, OUTSIDE_PLACES
+    departure = re.search(r'([^。？?]+?)から', text)
+    outside = departure and (any(name in departure[1] for names in OUTSIDE_PLACES for name in names)
+                             or resolve_place(departure[1], data) is None)
+    if outside and re.search(r'から.*(?:どうやって|行くには|行き方|アクセス|どう行く)', text):
+        route = ('東京からは、新幹線で新潟へ出て羽越本線方面へ向かう鉄道ルートや、羽田から庄内空港・秋田空港を使うルートがあります。'
+                 if '東京' in text else '鉄道なら羽越本線の酒田・遊佐・象潟、空港なら庄内・秋田が現地側の玄関口です。')
+        return (route +
                 '現地では酒田・遊佐・吹浦・象潟などの駅や空港から、レンタカーや公共交通を利用します。時刻・乗り継ぎは交通機関にご確認ください。'
-                '\n日帰りプランの出発地は、鳥海山周辺の対応範囲内から選べます。')
-    if re.search(r'元滝.*(?:今|今日).*行ける', text):
-        a = data.activities.get('ACT-0106')
-        if not a:
-            return '元滝の利用状況は、手元の資料では確認できません。'
+                '\n日帰りプランの出発地は鳥海山周辺から選べます。')
+    if (re.search(r'今|今日|この時期', text) and re.search(r'行ける|見られる|見れる|やってる|やっています|開いて', text)
+            and not re.search(r'プラン|組んで|計画|連れて', text)):
+        from app.usecases.planning.edit_parse import mentioned_activities
+        ids = mentioned_activities(text, data)
+        if not ids:
+            return None
+        a = data.activities[ids[0]]
         from app.usecases.planning.context import PlanContext
         from app.usecases.planning.gates import road1_applies, blueline_closed
         from app.usecases.i18n import msg_text
@@ -133,16 +142,18 @@ def access_answer(turn, data):
         season, note = season_check(a, day)
         closed = closed_msg(a, day)
         road = road1_applies(a, ctx) and blueline_closed(ctx)
-        if road:
+        if a.status != 'active' or a.confidence != 'confirmed' or (a.valid_until and a.valid_until < day.isoformat()):
+            answer = f'{a.title}の現在の利用可否は、資料では確認できません。'
+        elif road:
             answer = '資料の道路判定では冬期閉鎖に当たるため、車でのアクセスは候補にできません。'
         elif closed:
             answer = msg_text(*closed) + '。'
         elif season != 'ok':
             answer = (note or '資料では通常の散策シーズン外です') + '。'
         else:
-            answer = '資料の季節・道路の判定では、元滝伏流水の散策は候補にできます。'
+            answer = f'資料の季節・道路の判定では、{a.title}は候補にできます。'
         return answer + '当日の通行状況や積雪までは確認できないため、出発前に道路情報と現地の状況をご確認ください。'
-    if re.search(r'車椅子|車いす|バリアフリー', text) and re.search(r'場所|どこ|ある|おすすめ', text):
+    if re.search(r'車椅子|車いす|バリアフリー|足が悪い|歩くのが大変|ベビーカー', text) and re.search(r'場所|どこ|ある|おすすめ|行ける|使える', text):
         rows = []
         for a in data.activities.values():
             access = a.raw.get('accessibility') or {}
@@ -152,7 +163,7 @@ def access_answer(turn, data):
             rows.append(f'・{a.title}：{scope}。' + access.get('note', ''))
             if len(rows) == 4:
                 break
-        return ('資料で対応が確認できる候補です。\n' + '\n'.join(rows) + '\n利用できる区間や介助の要否は、各施設にご確認ください。' if rows else '今の季節に利用できる車椅子対応の候補は、資料では確認できませんでした。')
+        return (('ベビーカー対応は資料では確認できないため、車椅子対応の候補をご案内します。\n' if 'ベビーカー' in text else '') + '資料で対応が確認できる候補です。\n' + '\n'.join(rows) + '\n利用できる区間や介助の要否は、各施設にご確認ください。' if rows else '今の季節に利用できる車椅子対応の候補は、資料では確認できませんでした。')
     if re.search(r'犬連れ|犬と|ペット', text) and re.search(r'行ける|ある|場所|どこ', text):
         allowed, prohibited = [], []
         for a in data.activities.values():

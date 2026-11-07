@@ -335,6 +335,8 @@ def weekend_choices(text: str | None, today: Date) -> list[Date]:
         sat = monday + timedelta(days=12)
     else:
         sat = _next_weekday(today, 5, include_today=True) if today.weekday() != 6 else today + timedelta(days=6)
+    if prefix and prefix.group(1) == "今週" and today.weekday() == 6:
+        sat += timedelta(days=7)
     days = [d for d in (sat, sat + timedelta(days=1)) if d >= today]
     return days if len(days) == 2 else []
 
@@ -546,7 +548,7 @@ _START_WORDS: tuple[tuple[re.Pattern, int], ...] = (
     (re.compile(r"早朝"), 6 * 60),
     (re.compile(r"朝早(?:く|め|い)|早起き"), 7 * 60),
     (re.compile(r"朝イチ|朝いち|朝一"), 8 * 60),
-    (re.compile(r"朝から|午前(?:中)?から|午前中に(?!帰|戻|終|は)"), 9 * 60),
+    (re.compile(r"朝から|朝だけ|午前(?:中)?だけ|午前(?:中)?から|午前中に(?!帰|戻|終|は)"), 9 * 60),
     (re.compile(r"お?昼過ぎ|お?昼すぎ"), 13 * 60),
     (re.compile(r"お?昼(?=まで)"), 12 * 60),
     (re.compile(r"お?昼から|ひるから|お?昼(?:ごろ|頃|くらい|ぐらい)?に?(?=着|出発|スタート)"), 12 * 60),
