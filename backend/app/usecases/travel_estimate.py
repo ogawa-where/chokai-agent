@@ -13,3 +13,20 @@ def travel_estimate_answer(text: str, lang: str = 'ja') -> str | None:
         return ('Travel times are estimates based on route distances from OpenStreetMap. '
                 'They do not account for traffic, roadworks, or seasonal road closures, so please allow some extra time.')
     return '移動時間は、道路地図（OpenStreetMap）の経路の距離から出した目安です。渋滞・工事・季節の通行止めは入っていないので、少し余裕を見てください。'
+
+
+def known_route_answer(text, data):
+    """前計算済みの道路経路がある2地点に限り回答する。直線からは補わない。"""
+    from app.usecases.planning.origin import resolve_place
+    from app.usecases.planning.travel import round5
+    match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車で(?:約)?(?:何分|どのくらい|どれくらい)[？?。\s]*', text)
+    if not match:
+        return None
+    points = [resolve_place(name, data) for name in match.groups()]
+    if any(p is None for p in points):
+        return None
+    a, b = points
+    minutes = next((data.travel[key] for key in ((a.ref, b.ref), (b.ref, a.ref)) if key in data.travel), None)
+    if minutes is None:
+        return None
+    return f'{match[1]}から{match[2]}までは、車で約{round5(minutes)}分（道路の距離からの目安）です。渋滞・工事・季節の通行止めは含みません。'
