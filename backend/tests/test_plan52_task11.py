@@ -45,6 +45,14 @@ async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_
     events = await collect(messages=[{'role': 'user', 'content': text}], llm=llm, store=store,
                            settings=Settings(answer_check_enabled=False),
                            plan_state=st, plan_payload=shown, plan_turn=t)
+    from app.usecases.planning.why_plan import why_plan_answer
+    if why_plan_answer(text, shown, 'en' if case_id.startswith('L2-EN') else 'ja'):
+        # 「なぜこのプラン？」はコードが表示中のプランから答える（LLM は呼ばない。2026-11-08）。組み直さないことだけ確かめる
+        assert not llm.seen_tool_choice
+        assert not only(events, 'plan')
+        assert shown.model_dump() == original
+        assert not t.payloads
+        return
     choice = llm.seen_tool_choice[0]
     from app.usecases.forecast import forecast_question
     if forecast_question(text):
