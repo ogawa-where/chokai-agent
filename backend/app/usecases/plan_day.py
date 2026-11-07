@@ -1247,6 +1247,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
             if not re.search(r"大人\s*\d+人|(?<!子ども)(?<!子供)\b\d+ (?:adults?|people)\b|家族\d+人|family of", user_text, re.I):
                 out.dropped.append(f"party_size:children_only:{arg.evidence}")
                 continue
+        if key == "youngest" and arg.value == "none" and re.search(r"家族|\bfamily\b", user_text, re.I) and not re.search(r"大人のみ|大人だけ|adults? only", user_text, re.I):
+            out.dropped.append("youngest:family_unknown")
+            continue
         cond = getattr(out.state.conditions, key)
         if key in SAFETY_BOOLS and cond.value is True and arg.value is False and cond.status == "confirmed" \
                 and mentions.get(key, (None,))[0] is not False:
@@ -2839,6 +2842,9 @@ def _kept_reason(text: str, p: PlanPayload, lang: str = "ja") -> str:
         'wheelchair': r'車椅子|Wheelchair', 'pets': r'ペット|Pets',
         'has_75plus': r'75歳|75\+',
     }.items() if re.search(patterns, condition, re.I)]
+    if lang == 'ja' and 'effort' in keys and hasattr(p, 'plan_state') and p.plan_state.conditions.effort.value == 'easy':
+        prefix = 'ご高齢の方とご一緒ですね。' if p.plan_state.conditions.has_75plus.value else '体力の目安を「らく」にしました。'
+        return prefix + '今の体験はどれも無理のない範囲なので、プランはそのままです。'
     reason = kept_condition_reason(p, keys, lang) if hasattr(p, 'plan_state') else tr("req.kept", lang)
     if not condition or condition not in text or reason in text:
         return text
@@ -3356,10 +3362,14 @@ def _drop_intake_ack(text, lang):
 async def answer_pending_intake(turn, settings):
     if turn.intake_reading or safety_question(turn.user_text):
         return None
-    family = re.fullmatch(r'家族\s*([1-9]\d*)人(?:で|です)?[。！!\s]*', unicodedata.normalize('NFKC', turn.user_text))
-    if family and int(family[1]) <= 50:
+    family = re.search(r'家族\s*([1-9]\d*)人', unicodedata.normalize('NFKC', turn.user_text))
+    if (family and int(family[1]) <= 50 and not safety_mentions(turn.user_text).get("youngest")
+            and not re.search(r"大人のみ|大人だけ", turn.user_text)
+            and not (turn.plan_payload and turn.plan_payload.status == "ok")):
         from app.schemas.plan import QuestionOption
         state = turn.current_state().model_copy(deep=True)
+        now = turn.now or datetime.now(JST)
+        state = apply_args(PlanDayArgs(), state, turn.user_text, now.date(), get_planning_data(settings), time_from_text=True).state
         state.conditions.party_size.value = int(family[1])
         state.conditions.party_size.status = 'confirmed'
         if state.conditions.youngest.status != 'confirmed':
@@ -3368,7 +3378,7 @@ async def answer_pending_intake(turn, settings):
             state.intake = True
             if 'party' not in state.asked:
                 state.asked.append('party')
-            question = Question(key='party', text=t('question.party', turn.lang), options=[
+            question = Question(key='party', text='お子さんも一緒ですか？', options=[
                 QuestionOption(label='大人のみ', answer='大人のみです', action=PlanAction(kind='set_condition', key='youngest', value='none')),
                 QuestionOption(label='子どもも一緒', answer='子どもも一緒です', action=PlanAction(kind='set_condition', key='party_children', value=True)),
             ])
