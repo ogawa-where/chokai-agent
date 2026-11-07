@@ -30,6 +30,13 @@ def catalog_answer(turn, data):
     lunch = lunch_answer(turn, data)
     if lunch:
         return lunch
+    from app.usecases.question_intent import place_category
+    category = place_category(text)
+    if category:
+        day = (turn.now or datetime.now(JST)).astimezone(JST).date()
+        candidates = sorted((a for a in data.activities.values() if a.primary_tag == category and (available(a, day) or category == 'onsen' and a.status == 'active' and a.confidence == 'confirmed')), key=lambda a: a.id)
+        rows = ['・' + a.name(turn.lang) + ('（この日は休業・利用条件の確認が必要です）' if not available(a, day) else '') for a in candidates[:4]]
+        return ('資料にある候補です。\n' + '\n'.join(rows) + '\n営業・実施状況は各施設にご確認ください。') if rows else '該当する候補は資料では確認できませんでした。'
     rain = topic(text, 'rain') and bool(re.search(r'場所|ところ|施設|体験|過ご|楽し|どこ|おすすめ|天気が悪い日は|雨の日は|what|where|recommend|options', text, re.I))
     if not rain:
         return None

@@ -2,7 +2,7 @@
 import re
 
 from app.schemas.plan import PlanState
-from app.usecases.question_intent import topic
+from app.usecases.question_intent import topic, rain_change_request
 
 
 def preference_answer(turn, data):
@@ -44,7 +44,7 @@ def rain_plan_answer(text, shown, data, lang='ja'):
     if not (topic(text, 'rain') or re.search(r'天気|予報|forecast|weather', text, re.I)):
         return None
     # 「その日は雨？」のような予報だけの質問は予報の経路へ。ここは「雨でも大丈夫？」のような向き不向きの質問だけ
-    if not re.search(r'大丈夫|平気|問題な|楽しめ|でき(?:る|ます)|向いて|降ったら|どうしよう|what if|okay|suitable', text):
+    if rain_change_request(text) or not topic(text, 'concern'):
         return None
     # 別の日や組み直しの依頼は、通常の経路で処理する。
     from app.usecases.planning.dates import find_date_phrases

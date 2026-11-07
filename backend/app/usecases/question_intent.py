@@ -5,6 +5,11 @@ import unicodedata
 TOPICS = {
     'pets': {'犬', 'いぬ', 'わんちゃん', 'ワンちゃん', 'ワンコ', 'ペット', 'dog', 'pet'},
     'accessibility': {'車椅子', '車いす', 'バリアフリー', '足が悪い', '杖', '歩くのが大変', 'ベビーカー', 'wheelchair'},
+    'indoor': {'屋内', '室内', 'indoors', 'indoor'},
+    'outdoor': {'屋外', '外の', 'outdoor'},
+    'change': {'して', '変え', '替え', '減ら', '組み直', 'change', 'reduce', 'make'},
+    'concern': {'困る', '心配', '不安', 'どうしよう', '降ったら', '大丈夫', '平気', '問題な', '楽しめ', 'できる', 'できます', '向いて', 'what if', 'okay', 'suitable'},
+    'light_meal': {'軽食', '軽め', 'さっと', 'light lunch', 'quick lunch'},
     'rain': {'雨', '雨天', '天気が悪い', 'rain'},
     'current': {'今', '今日', 'この時期', 'まだ', 'now'},
     'visit': {'行ける', 'いける', '見られる', '見れる', 'やってる', 'やっています', '時期', '開いて', 'visit', 'open'},
@@ -26,8 +31,10 @@ def conditional_consultation(text):
 
 def question_not_plan(text, lang='ja', *, include_place=True):
     text = unicodedata.normalize('NFKC', text or '').strip()
-    if explicit_plan_request(text):
+    if explicit_plan_request(text) or rain_change_request(text):
         return False
+    if place_category(text):
+        return True
     is_question = bool(re.search(r'[?？]|(?:か|ある|いける|行ける|どう|おすすめは)[。!！]*$|どこ|何|いつ|どう|どれくらい|どのくらい|\b(?:who|what|when|where|why|how)\b|^\s*(?:can|could|may|is|are|do|does|will|would|should)\b', text, re.I))
 
     if not is_question:
@@ -46,3 +53,20 @@ def question_not_plan(text, lang='ja', *, include_place=True):
     from app.crud.activity_store import get_planning_data
     from app.usecases.planning.edit_parse import mentioned_activities
     return bool(mentioned_activities(text, get_planning_data()))
+
+
+def rain_change_request(text):
+    """A desired weather adaptation is an edit even when phrased as a question."""
+    target = topic(text, 'indoor') or topic(text, 'rain') or topic(text, 'outdoor') and '減ら' in text
+    request = topic(text, 'change') or topic(text, 'indoor') and any(w in text for w in ('できる', 'できます'))
+    return bool(target and request and not any(w in text for w in ('しない', '変えない', '減らさない')))
+
+
+def place_category(text):
+    if explicit_plan_request(text) or topic(text, 'change') or not re.search(r'どこ|どれ|何|\b(?:where|which|what)\b', text, re.I):
+        return None
+    from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.edit_parse import mentioned_activities
+    if mentioned_activities(text, get_planning_data()):
+        return None
+    return next((tag for word, tag in (('温泉', 'onsen'), ('滝', 'water'), ('湿原', 'wetland_forest'), ('食事', 'food')) if word in text), None)
