@@ -19,7 +19,7 @@ def known_route_answer(text, data):
     """前計算済みの道路経路がある2地点に限り回答する。直線からは補わない。"""
     from app.usecases.planning.origin import resolve_place
     from app.usecases.planning.travel import round5
-    match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)[？?。\s]*', text)
+    match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)(?:くらい|ぐらい)?[？?。\s]*', text)
     if not match:
         return None
     points = [resolve_place(name, data) for name in match.groups()]
@@ -39,7 +39,7 @@ async def live_route_answer(text, data, settings):
     from app.usecases.planning.origin import resolve_place
     from app.crud.osrm_client import route
     from app.usecases.planning.travel import round5
-    match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)[？?。\s]*', text)
+    match = re.fullmatch(r'\s*(.+?)から(.+?)まで(?:は)?車(?:で|だと)(?:約)?(?:何分|どのくらい|どれくらい)(?:くらい|ぐらい)?[？?。\s]*', text)
     if not match:
         return None
     points = [resolve_place(name, data) for name in match.groups()]

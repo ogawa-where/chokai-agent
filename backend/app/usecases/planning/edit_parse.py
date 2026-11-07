@@ -232,6 +232,8 @@ def _slot_reference(t: str, ctx: EditContext) -> str | None:
 def _target(t: str, ctx: EditContext, data) -> str | None:
     if ctx.shown_ids and re.search(r'最後の(?:場所|体験|立ち寄り)|\blast stop\b', t):
         return ctx.shown_ids[-1]
+    if '真ん中' in t and len(ctx.shown_ids) % 2 == 1:
+        return ctx.shown_ids[len(ctx.shown_ids) // 2]
     ordinal = re.search(r'(\d+|[一二三四五六七八九十]+)(?:番目|つ目)', t)
     if ordinal:
         from app.usecases.planning.dates import _kanji_to_int
