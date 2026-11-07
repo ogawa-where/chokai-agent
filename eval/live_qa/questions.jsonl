@@ -88,3 +88,23 @@
 {"id": "r5-18", "category": "en", "turns": ["Is it safe to hike Mt. Chokai in November?"]}
 {"id": "r5-19", "category": "en", "turns": ["Where can I eat lunch near Kisakata?"]}
 {"id": "r5-20", "category": "en", "turns": ["What is there to do on a rainy day?"]}
+{"id": "r6-1", "category": "place", "turns": ["獅子ヶ鼻湿原って今行ける？"]}
+{"id": "r6-2", "category": "place", "turns": ["丸池様は今の時期でも見られる？"]}
+{"id": "r6-3", "category": "place", "turns": ["ペットと一緒に楽しめる場所は？"]}
+{"id": "r6-4", "category": "place", "turns": ["足が悪い祖父でも行ける場所はある？"]}
+{"id": "r6-5", "category": "place", "turns": ["小さい子が喜びそうなところは？"]}
+{"id": "r6-6", "category": "place", "turns": ["雨が降ったらどこへ行けばいい？"]}
+{"id": "r6-7", "category": "place", "turns": ["お昼ごはんのおすすめは？"]}
+{"id": "r6-8", "category": "access", "turns": ["仙台からはどうやって行く？"]}
+{"id": "r6-9", "category": "access", "turns": ["象潟駅から獅子ヶ鼻湿原まで車でどれくらい？"]}
+{"id": "r6-10", "category": "weather", "turns": ["今週末の天気は？"]}
+{"id": "r6-11", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "最初のやつを別のにして"]}
+{"id": "r6-12", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "祖母も来ます"]}
+{"id": "r6-13", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "雨が降っても平気？"]}
+{"id": "r6-14", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "なんでこの順番なの？"]}
+{"id": "r6-15", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "15時には帰りたい"]}
+{"id": "r6-16", "category": "plan", "turns": ["明後日の朝だけ、3時間くらい"]}
+{"id": "r6-17", "category": "plan", "turns": ["来週の日曜、家族5人で遊佐に行きたい"]}
+{"id": "r6-18", "category": "about", "turns": ["どういう情報をもとに答えてるの？"]}
+{"id": "r6-19", "category": "about", "turns": ["普通のAIと何が違うの？"]}
+{"id": "r6-20", "category": "en", "turns": ["Can I bring my dog?"]}
