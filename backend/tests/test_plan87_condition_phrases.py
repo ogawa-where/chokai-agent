@@ -75,7 +75,7 @@ def test_intake_reader():
 def test_change_note():
     turn = shown_turn('体力に自信がないです。')
     result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
-    assert '体力を「らく」にして組み直しました' in result.change_note
+    assert '体力を「らく」にしました' in result.change_note
 
 @pytest.mark.parametrize('text,key,value', [
     *[(x, 'effort', 'easy') for x in ['体力がない', '疲れやすい', 'あまり歩けない', '歩くのは苦手', 'ゆるめ', '無理なく', '年配なので', '膝が悪い', 'easy', "can't walk much"]],

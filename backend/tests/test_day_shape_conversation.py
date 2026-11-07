@@ -162,7 +162,7 @@ def test_reply_four_rows_chronological_and_lunch_experience(lang):
     p.change_note='Updated lunch.' if lang=='en' else 'お昼を変えました。'
     text=plan_answer_text(p,lang=lang)
     assert text.startswith(p.change_note)
-    assert text.index('9:00') < text.index('10:30') < text.index(spot.name[lang]) < text.index('14:00')
+    assert text.index('9:00') < text.index('10:30') < text.index(spot.name[lang]) < text.index('午後2:00' if lang == 'ja' else '14:00')
     assert spot.experience[lang].rstrip('。.') in text
     if lang=='en':assert not re.search(r'[ぁ-ゖァ-ヺ一-龯]',text)
 

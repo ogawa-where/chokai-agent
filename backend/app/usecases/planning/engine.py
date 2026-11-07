@@ -252,7 +252,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     today = now.date()
     result = ActionResult(state=state.model_copy(deep=True))
     from app.usecases.planning.stay import parse_stay, apply_stay, stay_question
-    from app.usecases.planning.origin import origin_question, resolve_place
+    from app.usecases.planning.origin import origin_question, origin_context, resolve_place
     from app.schemas.plan import Question, QuestionOption, TimeCond
     stay_ack = ''
     parsed_stay = None
@@ -340,7 +340,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
                 return PlanPayload(status='need_question', plan_state=st,
                     question=origin_question(st,data,lang,unavailable=value in ('here','here_unavailable'),
                                              unknown=None if value in ('here','here_unavailable') else value,
-                                             ctx=(PlanContext.build(data, st, now, weather) if st.conditions.visit_date.value else None)))
+                                             ctx=origin_context(data, st, now, weather)))
     if active(st) and "voi" in st.asked and action and action.kind == "set_conditions" and "party" in state.asked:
         keys = {i.key for i in action.items or []}
         if (keys & {"has_75plus", "wheelchair"} and "party_size" not in keys
@@ -353,7 +353,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             # 計画71 R6：閉鎖中の山上は出発地にできない。受け止めたふりをせず、理由を言って別の出発地を聞く
             closed = st.origin
             st.origin = None
-            payload = PlanPayload(status='need_question', plan_state=st, question=closed_origin_question(st, closed, data, lang, ctx=(PlanContext.build(data, st, now, weather) if st.conditions.visit_date.value else None)))
+            payload = PlanPayload(status='need_question', plan_state=st, question=closed_origin_question(st, closed, data, lang, ctx=origin_context(data, st, now, weather)))
             if active(st):
                 from app.usecases.planning.intake import utterance
                 utterance(payload, state, now, weather, data, lang, action, question_text=payload.question.text)

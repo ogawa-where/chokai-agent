@@ -73,6 +73,16 @@ def resolve_place(text, data, lang='ja'):
     return None
 
 
+def origin_context(data, state, now, weather):
+    """日付未指定の候補は今日で判定し、旅行日は確定しない。"""
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.dates import JST
+    if state.conditions.visit_date.value is None:
+        state = state.model_copy(deep=True)
+        state.conditions.visit_date.value = now.astimezone(JST).date()
+    return PlanContext.build(data, state, now, weather)
+
+
 def origin_question(st, data, lang='ja', unavailable=False, unknown=None, ctx=None):
     text = 'Where will you set off from?' if lang=='en' else 'どこから出発しますか？'
     if unavailable:
