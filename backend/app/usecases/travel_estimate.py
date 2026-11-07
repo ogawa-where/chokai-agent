@@ -1,0 +1,15 @@
+"""Deterministic explanation of route-time estimates, only when asked about their basis."""
+import re
+
+
+def travel_estimate_answer(text: str, lang: str = 'ja') -> str | None:
+    ja = re.search(r'移動時間.{0,15}(どうやって|どう.{0,4}(出|計算)|計算方法|算出|正確|目安|根拠)', text)
+    traffic = re.fullmatch(r'\s*渋滞[はもを]?\s*(考慮|反映|含|入).{0,12}[？?。！!]?\s*', text)
+    en = re.search(r'\b(how (?:are|is|do you) .{0,25}(?:travel|driving|journey) times?.{0,20}(?:calculat|estimat)|(?:travel|driving|journey) times?.{0,20}(?:accurate|calculat|estimat)|(?:does|do|is|are).{0,20}traffic.{0,20}(?:account|consider|includ|factor))', text, re.I)
+    en_basis = re.search(r'\bhow do you (?:calculate|estimate) (?:the )?(?:travel|driving|journey) times?\b|\b(?:do you|does it) (?:consider|include|account for|factor in) traffic\b', text, re.I)
+    if not (ja or traffic or en or en_basis):
+        return None
+    if lang == 'en':
+        return ('Travel times are estimates based on route distances from OpenStreetMap. '
+                'They do not account for traffic, roadworks, or seasonal road closures, so please allow some extra time.')
+    return '移動時間は、道路地図（OpenStreetMap）の経路の距離から出した目安です。渋滞・工事・季節の通行止めは入っていないので、少し余裕を見てください。'

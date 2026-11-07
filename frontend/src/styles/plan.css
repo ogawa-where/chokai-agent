@@ -1250,8 +1250,6 @@ body { font-variant-numeric: tabular-nums; }
 .model-trigger > span { overflow: hidden; text-overflow: ellipsis; }
 .model-trigger > svg { flex-shrink: 0; }
 
-.plan-theme-compact [data-testid="plan-theme"] { display: flex; align-items: baseline; gap: 8px; margin-bottom: 0; }
-.plan-theme-compact [data-testid="plan-theme"] p { margin: 0; }
 
 .voice-button { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border: 1px solid transparent; border-radius: 50%; color: var(--foreground); background: transparent; }
 .voice-button:hover { border-color: var(--border); }

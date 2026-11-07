@@ -1,7 +1,7 @@
 // 計画83：質問の答えの下に置く、落ち着いたカード（天気予報・場所）。
 // 値はサーバが気象庁の予報とナレッジから写したもの。ここでは並べるだけで、文は足さない。
 import { useState } from "react";
-import { Cloud, CloudRain, CloudSnow, CloudSun, Sun } from "lucide-react";
+import { WeatherIcon } from "./WeatherIcon";
 import type { ActivityCard, AnswerCard, WeatherCard } from "../lib/chat-stream";
 import { activityImage, useImageManifest } from "../lib/images";
 import { t, useLang } from "../lib/i18n";
@@ -10,12 +10,6 @@ import { ActivitySheet } from "./ActivitySheet";
 
 const JA_WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
-function WeatherIcon({ code }: { code?: string | null }) {
-  // 気象庁の天気コードの先頭の桁（1 晴れ・2 くもり・3 雨・4 雪）。「晴れ時々くもり」は 101 など
-  const c = code ?? "";
-  const Icon = c.startsWith("1") ? (c === "100" ? Sun : CloudSun) : c.startsWith("2") ? Cloud : c.startsWith("3") ? CloudRain : c.startsWith("4") ? CloudSnow : Cloud;
-  return <Icon size={32} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted-foreground" />;
-}
 
 function issuedLabel(iso?: string | null): string | null {
   if (!iso) return null;

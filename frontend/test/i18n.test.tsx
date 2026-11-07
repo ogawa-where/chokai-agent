@@ -290,7 +290,7 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByRole("button", { name: /^Conditions for this plan: / })).toHaveTextContent(/Change$/);
     expect(screen.queryByRole("button", { name: "Change route" })).toBeNull();
     expect(screen.queryByTestId("plan-map-caption")).toBeNull();
-    expect(screen.getByTestId("plan-weather")).toHaveTextContent("Clear skies forecast · 10%");
+    expect(screen.getByTestId("plan-weather")).toHaveAttribute("aria-label", "Clear skies · 10%");
     expect(screen.getByRole("button", { name: "Close plan" })).toBeInTheDocument();
     // サーバの文（payload）はそのまま
     expect(screen.getByText("サケの遡上・採捕見学（月光川水系）")).toBeInTheDocument();

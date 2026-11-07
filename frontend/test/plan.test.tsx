@@ -308,7 +308,12 @@ describe("PlanPanel（パソコン）", () => {
     expect(within(panel).getByText("エリア：遊佐（吹浦・丸池様）")).toBeInTheDocument();
     // 設計書 2026-10-20 計画11：条件と詳細は行程から移す。
     expect(screen.queryByTestId("plan-assumptions")).toBeNull();
-    expect(screen.getByTestId("plan-weather")).toHaveTextContent("晴れの予報・降水確率10%");
+    expect(screen.getByTestId("plan-weather")).toHaveTextContent("10%");
+    expect(screen.getByTestId("plan-weather")).toHaveAttribute("aria-label", "晴れ・降水確率10%");
+    expect(screen.getByTestId("plan-weather").querySelector(".lucide-sun")).not.toBeNull();
+    expect(screen.getByTestId("plan-weather").querySelector(".lucide-umbrella")).not.toBeNull();
+    expect(screen.queryByTestId("plan-travel-note")).toBeNull();
+    expect(screen.queryByText("この日のテーマ")).toBeNull();
     const cards = screen.getAllByTestId("plan-slot-card");
     expect(cards.map((c) => c.getAttribute("data-no"))).toEqual(["1", "2", "3", "4"]);
     expect(cards[0]).toHaveTextContent(OK.slots[0].reason!.clauses![0]);
