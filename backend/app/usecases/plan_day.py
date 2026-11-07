@@ -2680,7 +2680,12 @@ def _slot_sentences(p: PlanPayload, lang: str = "ja") -> list[str]:
             title = row.title
             if lang == "en" and re.search(r"[ぁ-ゖァ-ヺ一-龯]", title):
                 title = row.experience or f"Experience {row.activity_id}"
-            out.append(f"{where} at {row.start}: {title.rstrip(chr(46))}." if lang == "en" else f"{where}{row.start}は「{row.title}」。")
+            shown_time = row.start
+            if lang == "ja" and row.start:
+                hour, minute = map(int, row.start.split(':'))
+                where = '午前' if hour < 12 else '午後'
+                shown_time = f'{hour % 12 or 12}:{minute:02d}'
+            out.append(f"{where} at {row.start}: {title.rstrip(chr(46))}." if lang == "en" else f"{where}{shown_time}は「{row.title}」。")
         elif row.lunch:
             info = row.lunch
             if info.packed:
@@ -3353,11 +3358,11 @@ async def answer_pending_intake(turn, settings):
             from app.usecases.planning.out_of_area import rejected_plan
             payload = rejected_plan(shown, outside, turn.lang)
         else:
-            from app.usecases.planning.origin import origin_question
+            from app.usecases.planning.origin import origin_question, origin_context
             state = turn.current_state().model_copy(deep=True)
             payload = PlanPayload(status='need_question', plan_state=state,
                                   question=origin_question(state, data, turn.lang, unknown=outside,
-                                                           ctx=(PlanContext.build(data, state, now, turn.weather) if state.conditions.visit_date.value else None)))
+                                                           ctx=origin_context(data, state, now, turn.weather)))
         turn.payloads.append(payload)
         return payload
     if shown and shown.question and shown.question.key == 'proposal_direction':
