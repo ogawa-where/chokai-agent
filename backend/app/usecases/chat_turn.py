@@ -1545,7 +1545,7 @@ async def stream_chat_turn(
     # prepare_turn has already saved the user bubble; emit the next question through
     # the normal plan/answer events so the router persists it after that bubble.
     turn.user_text = turn.user_text or _last_user_text(messages)
-    if re.search(r'ChatGPT.*(?:違|ちが|できる)|(?:違|ちが).*ChatGPT|how.*(?:different|compare).*ChatGPT', turn.user_text, re.I):
+    if re.search(r'(?:ChatGPT|(?:普通|他|ほか|一般)(?:の|的な)?AI).*(?:違|ちが|できる)|(?:違|ちが).*ChatGPT|how.*(?:different|compare).*ChatGPT', turn.user_text, re.I):
         text = ('I build day trips using Chokai Quasi-National Park materials, Japan Meteorological Agency forecasts, road travel times, and facility opening seasons. I remember your preferences from our conversation and use them in the next suggestion.'
                 if answer_language(turn.user_text) == 'en' else
                 '鳥海国定公園の資料や気象庁の予報、道路の所要時間、施設の営業期間をもとに、日帰りの案を組みます。会話から好みを覚えて、次の案に生かします。')
@@ -1554,7 +1554,7 @@ async def stream_chat_turn(
         return
     from app.usecases.consultation_answers import preference_answer, rain_plan_answer
     direct = None
-    if re.search(r'データ.*(?:どこ|出典|情報源)|資料.*(?:出典|情報源)|情報源.*(?:何|どこ)', turn.user_text):
+    if re.search(r'データ.*(?:どこ|出典|情報源)|資料.*(?:出典|情報源)|情報源.*(?:何|どこ)|(?:どういう|どんな|何の)情報.*(?:もと|元|基)|何を根拠|何に基づ', turn.user_text):
         direct = ('鳥海国定公園の自治体・観光協会などの公開情報をもとにまとめた資料を使っています。'
                   '天気は気象庁の予報、移動時間は道路地図（OpenStreetMap）の経路の距離から出した目安です。')
     direct = direct or preference_answer(turn, get_planning_data(settings))
@@ -1788,6 +1788,12 @@ async def stream_chat_turn(
             payload = await plan_day_module.apply_pending_values_answer(
                 turn, settings,
                 plan_day_module.PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
+    # 対象を解けた「別のにして」は LLM に操作を再解釈させず、同じ plan_day の検証を通す。
+    if payload is None and shown and shown.status == 'ok':
+        from app.usecases.planning.edit_ops import ops_from_text
+        edits = ops_from_text(turn.user_text, turn)
+        if edits and all(op.op == 'replace' and op.target and op.kind == 'other' for op in edits):
+            payload = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn, settings)
     if payload is not None:
         yield {"event": "plan", "data": plan_event_data(payload)}
         text = _chat_plan_text(payload, turn, settings)

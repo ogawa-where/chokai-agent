@@ -58,7 +58,7 @@ def test_afternoon_two_hours():
     ('元滝って今行ける？', ['資料', '当日']),
     ('車椅子でも行ける場所は？', ['一部対応', '確認']),
     ('犬連れでも行けるとこある？', ['リード必須', '同伴不可']),
-    ('東京から行くにはどうしたらいい？', ['新幹線', '空港', '羽越本線', '範囲内']),
+    ('東京から行くにはどうしたらいい？', ['新幹線', '空港', '羽越本線', '日帰りプランの出発地は鳥海山周辺から選べます']),
     ('What is there to do on a rainy day?', ['Indoor options', 'Please check']),
 ])
 async def test_catalog_without_intake(text, words):

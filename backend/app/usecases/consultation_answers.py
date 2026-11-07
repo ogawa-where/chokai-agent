@@ -40,13 +40,14 @@ def preference_answer(turn, data):
 def rain_plan_answer(text, shown, data):
     if not shown or shown.status != 'ok' or not shown.date:
         return None
-    if not re.search(r'これ|このプラン|その日', text) or not re.search(r'雨|天気|予報', text):
+    if not re.search(r'雨|天気|予報', text):
         return None
     # 「その日は雨？」のような予報だけの質問は予報の経路へ。ここは「雨でも大丈夫？」のような向き不向きの質問だけ
     if not re.search(r'大丈夫|平気|問題な|楽しめ|でき(?:る|ます)|向いて', text):
         return None
     # 別の日や組み直しの依頼は、通常の経路で処理する。
-    if re.search(r'明日|今日|明後日|\d+月|\d+日|替え|変え|組み|して|にして', text):
+    from app.usecases.planning.dates import find_date_phrases
+    if find_date_phrases(text, shown.date) or re.search(r'替え|変え|組み|して|にして', text):
         return None
     wx = shown.weather
     day = f'{shown.date.month}月{shown.date.day}日'
