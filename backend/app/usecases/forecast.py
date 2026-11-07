@@ -6,7 +6,7 @@ from datetime import datetime
 
 from app.crud import jma_client
 from app.usecases.answer_cards import add_weather_cards, weather_card
-from app.usecases.planning.dates import JST
+from app.usecases.planning.dates import JST, weekend_choices
 from app.usecases.plan_day import resolve_date
 
 WEATHER_QUESTION = re.compile(
@@ -37,10 +37,19 @@ def _today_warnings(ctx, pref: str) -> list[str]:
     return names
 
 
-async def forecast_result(when, area, turn, settings):
+async def forecast_result(when, area, turn, settings, *, _day=None):
     today = (turn.now or datetime.now(JST)).date()
     text = turn.user_text or when
-    day = resolve_date(when.lower(), text.lower(), today)
+    weekend = weekend_choices(text, today) if _day is None else []
+    if weekend:
+        if turn.weather is None:
+            try:
+                turn.weather = await jma_client.fetch_weather_context(settings=settings)
+            except Exception:
+                pass
+        days = [await forecast_result(d.isoformat(), area, turn, settings, _day=d) for d in weekend]
+        return {'days': days, 'answer_instruction': '土曜・日曜の両方について、取得できた予報だけを発表時刻付きで短く答える。未発表の日も明示する。'}
+    day = _day or resolve_date(when.lower(), text.lower(), today)
     if day is None and re.search(r'その日|当日|\b(?:that|same) day\b', text, re.I):
         shown = turn.plan_payload
         if shown is not None and shown.status == 'ok':

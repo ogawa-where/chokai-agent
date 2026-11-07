@@ -1,0 +1,45 @@
+{"id": "about-1", "category": "about", "turns": ["このシステムはなに？"]}
+{"id": "about-2", "category": "about", "turns": ["何ができるの？"]}
+{"id": "about-3", "category": "about", "turns": ["どうやって使えばいい？"]}
+{"id": "about-4", "category": "about", "turns": ["あなたはAIですか？"]}
+{"id": "about-5", "category": "about", "turns": ["ChatGPTとどう違うの？"]}
+{"id": "about-6", "category": "about", "turns": ["宿泊のプランも作れる？"]}
+{"id": "place-1", "category": "place", "turns": ["丸池様ってどんなところ？"]}
+{"id": "place-2", "category": "place", "turns": ["元滝伏流水までどれくらい歩く？"]}
+{"id": "place-3", "category": "place", "turns": ["獅子ヶ鼻湿原の見どころは？"]}
+{"id": "place-4", "category": "place", "turns": ["鳥海山の標高は？"]}
+{"id": "place-5", "category": "place", "turns": ["象潟の九十九島って何？"]}
+{"id": "place-6", "category": "place", "turns": ["子ども連れでも楽しめる場所はある？"]}
+{"id": "place-7", "category": "place", "turns": ["雨の日に行けるところは？"]}
+{"id": "place-8", "category": "place", "turns": ["おすすめの温泉は？"]}
+{"id": "place-9", "category": "place", "turns": ["ご当地グルメは何？"]}
+{"id": "place-10", "category": "place", "turns": ["今の時期の見どころは？"]}
+{"id": "access-1", "category": "access", "turns": ["象潟駅から元滝伏流水への行き方は？"]}
+{"id": "access-2", "category": "access", "turns": ["車がなくても回れる？"]}
+{"id": "access-3", "category": "access", "turns": ["鳥海ブルーラインは今通れる？"]}
+{"id": "access-4", "category": "access", "turns": ["駐車場はある？"]}
+{"id": "weather-1", "category": "weather", "turns": ["明日の天気は？"]}
+{"id": "weather-2", "category": "weather", "turns": ["週末は雨？"]}
+{"id": "safety-1", "category": "safety", "turns": ["クマは出る？"]}
+{"id": "safety-2", "category": "safety", "turns": ["初心者でも鳥海山に登れる？"]}
+{"id": "safety-3", "category": "safety", "turns": ["11月に登山しても大丈夫？"]}
+{"id": "plan-1", "category": "plan", "turns": ["今度の週末、車で日帰りのプランを組んで"]}
+{"id": "plan-2", "category": "plan", "turns": ["子どもと雨でも楽しめる半日のプランを考えて"]}
+{"id": "plan-3", "category": "plan", "turns": ["明日、ひとりでのんびりしたい"]}
+{"id": "plan-4", "category": "plan", "turns": ["企画を立てたい"]}
+{"id": "plan-5", "category": "plan", "turns": ["おすすめは？"]}
+{"id": "plan-6", "category": "plan", "turns": ["秋田駅から出発で明日のプランを作って"]}
+{"id": "plan-7", "category": "plan", "turns": ["2泊3日で回りたい"]}
+{"id": "plan-8", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って"]}
+{"id": "plan-9", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "なんでこのプランなんですか？"]}
+{"id": "plan-10", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "体力に自信がないです"]}
+{"id": "plan-11", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "別の案"]}
+{"id": "plan-12", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "お昼はどこで食べる？"]}
+{"id": "plan-13", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "もっと早く帰りたい"]}
+{"id": "plan-14", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "温泉も入れて"]}
+{"id": "off-1", "category": "off", "turns": ["東京のおすすめ観光地は？"]}
+{"id": "off-2", "category": "off", "turns": ["今日の株価は？"]}
+{"id": "off-3", "category": "off", "turns": ["ありがとう"]}
+{"id": "off-4", "category": "off", "turns": ["こんにちは"]}
+{"id": "en-1", "category": "en", "turns": ["What can you do?"]}
+{"id": "en-2", "category": "en", "turns": ["Plan a day trip for tomorrow by car"]}
