@@ -1323,3 +1323,18 @@ body { font-variant-numeric: tabular-nums; }
 .proposal-nav-arrow { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0 -8px; color: var(--muted-foreground); background: transparent; border: none; }
 .proposal-nav-arrow:disabled { opacity: 0.3; }
 .plan-text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; margin-left: 8px; font-size: 14px; font-weight: 700; color: var(--primary); background: transparent; border: none; }
+
+.plan-map .leaflet-control-zoom .plan-map-locate {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.plan-map .plan-map-locate[aria-pressed="true"] { color: var(--primary); }
+.plan-map .plan-map-locate:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
