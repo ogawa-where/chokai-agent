@@ -1541,6 +1541,13 @@ async def stream_chat_turn(
     # prepare_turn has already saved the user bubble; emit the next question through
     # the normal plan/answer events so the router persists it after that bubble.
     turn.user_text = turn.user_text or _last_user_text(messages)
+    if re.search(r'ChatGPT.*(?:違|ちが|できる)|(?:違|ちが).*ChatGPT|how.*(?:different|compare).*ChatGPT', turn.user_text, re.I):
+        text = ('I build day trips using Chokai Quasi-National Park materials, Japan Meteorological Agency forecasts, road travel times, and facility opening seasons. I remember your preferences from our conversation and use them in the next suggestion.'
+                if answer_language(turn.user_text) == 'en' else
+                '鳥海国定公園の資料や気象庁の予報、道路の所要時間、施設の営業期間をもとに、日帰りの案を組みます。会話から好みを覚えて、次の案に生かします。')
+        yield _event('token', TokenEvent(text=text))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     # 計画71 第2周：先頭の相づち（「ふーん。お昼はどこ？」）は前置きにせず、続く問いを読む
     from app.usecases.planning.followup import strip_filler
     stripped = strip_filler(turn.user_text)

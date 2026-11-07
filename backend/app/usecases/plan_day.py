@@ -3356,7 +3356,8 @@ async def answer_pending_intake(turn, settings):
             from app.usecases.planning.origin import origin_question
             state = turn.current_state().model_copy(deep=True)
             payload = PlanPayload(status='need_question', plan_state=state,
-                                  question=origin_question(state, data, turn.lang, unknown=outside))
+                                  question=origin_question(state, data, turn.lang, unknown=outside,
+                                                           ctx=(PlanContext.build(data, state, now, turn.weather) if state.conditions.visit_date.value else None)))
         turn.payloads.append(payload)
         return payload
     if shown and shown.question and shown.question.key == 'proposal_direction':

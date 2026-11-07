@@ -339,7 +339,8 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             else:
                 return PlanPayload(status='need_question', plan_state=st,
                     question=origin_question(st,data,lang,unavailable=value in ('here','here_unavailable'),
-                                             unknown=None if value in ('here','here_unavailable') else value))
+                                             unknown=None if value in ('here','here_unavailable') else value,
+                                             ctx=(PlanContext.build(data, st, now, weather) if st.conditions.visit_date.value else None)))
     if active(st) and "voi" in st.asked and action and action.kind == "set_conditions" and "party" in state.asked:
         keys = {i.key for i in action.items or []}
         if (keys & {"has_75plus", "wheelchair"} and "party_size" not in keys
@@ -352,7 +353,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             # 計画71 R6：閉鎖中の山上は出発地にできない。受け止めたふりをせず、理由を言って別の出発地を聞く
             closed = st.origin
             st.origin = None
-            payload = PlanPayload(status='need_question', plan_state=st, question=closed_origin_question(st, closed, data, lang))
+            payload = PlanPayload(status='need_question', plan_state=st, question=closed_origin_question(st, closed, data, lang, ctx=(PlanContext.build(data, st, now, weather) if st.conditions.visit_date.value else None)))
             if active(st):
                 from app.usecases.planning.intake import utterance
                 utterance(payload, state, now, weather, data, lang, action, question_text=payload.question.text)
