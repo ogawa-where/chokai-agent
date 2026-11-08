@@ -3370,7 +3370,12 @@ def _drop_intake_ack(text, lang):
 
 
 async def answer_pending_intake(turn, settings):
-    if turn.intake_reading or safety_question(turn.user_text) or question_not_plan(turn.user_text, turn.lang):
+    if safety_question(turn.user_text):
+        shown = turn.plan_payload
+        if shown and shown.status in ("need_question", "need_date", "need_time", "need_experience") and intake_active(shown.plan_state):
+            turn.intake_question = True
+        return None
+    if turn.intake_reading or question_not_plan(turn.user_text, turn.lang):
         return None
     family = re.search(r'家族\s*([1-9]\d*)人', unicodedata.normalize('NFKC', turn.user_text))
     if (family and int(family[1]) <= 50 and not safety_mentions(turn.user_text).get("youngest")

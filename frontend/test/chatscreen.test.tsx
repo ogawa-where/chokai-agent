@@ -90,7 +90,7 @@ describe("挨拶と入力バー", () => {
   it("挨拶の下に、できることと対象外を1行で出す（14px）", async () => {
     render(<ChatScreen onSend={vi.fn()} />);
     const scope = await screen.findByTestId("empty-scope");
-    expect(scope).toHaveTextContent("鳥海山周辺の日帰りプランを組んだり、場所や天気の質問に答えます（宿泊・ほかの地域は対象外）");
+    expect(scope).toHaveTextContent("宿泊・ほかの地域は対象外です");
     expect(scope.style.fontSize).toBe("14px");
   });
 
@@ -100,7 +100,7 @@ describe("挨拶と入力バー", () => {
     expect(
       await screen.findByText(/鳥海国定公園での一日をいっしょに考えます。/),
     ).toBeInTheDocument();
-    expect(screen.getByText("丸池様ってどんなところ？")).toBeInTheDocument();
+    expect(screen.getByText("鳥海国定公園について聞く")).toBeInTheDocument();
     expect(screen.getByTestId("chat-input")).toHaveAttribute(
       "placeholder",
       "質問や、行きたい日の相談をどうぞ",
@@ -113,7 +113,7 @@ describe("挨拶と入力バー", () => {
     expect(screen.getByTestId("chat-send").querySelector("svg")).not.toBeNull();
     expect(screen.getByRole("group", { name: "たとえば" })).toHaveClass("starters");
   });
-  it.each([390, 1280])("%ipx の空画面は見出し直下に稜線と案内文を置き、4行の質問から送信できる", async (width) => {
+  it.each([390, 1280])("%ipx の空画面は見出し直下に稜線と案内文を置き、2つの入口から質問を送信できる", async (width) => {
     if (width >= 1024) desktopLists();
     vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: width >= 1024 && ["(min-width: 1024px)", "(min-width: 1080px)"].includes(query), media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
     const d = deferredSend();
@@ -125,13 +125,18 @@ describe("挨拶と入力バー", () => {
     expect(heading.parentElement).toHaveClass("w-full", "text-center");
     expect(ridge.parentElement).not.toBe(container.querySelector(".composer")?.parentElement);
     const starters = container.querySelectorAll<HTMLButtonElement>(".starters > button");
-    expect(starters).toHaveLength(4);
+    expect(starters).toHaveLength(2);
     for (const button of starters) {
       expect(button.className).not.toMatch(/rounded|bg-card/);
       expect(button).toBeEnabled();
     }
-    const question = starters[0].textContent;
-    fireEvent.click(starters[0]);
+    fireEvent.click(starters[1]);
+    expect(screen.getByTestId("chat-input")).toHaveFocus();
+    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "例：元滝伏流水までどれくらい歩く？");
+    const examples = container.querySelectorAll<HTMLButtonElement>(".question-examples > button");
+    expect(examples).toHaveLength(3);
+    const question = examples[0].textContent;
+    fireEvent.click(examples[0]);
     expect(d.onSend).toHaveBeenCalledWith(question, expect.any(Object));
     await act(async () => d.resolve());
   });
@@ -771,14 +776,14 @@ describe("読み込み中の入力バー（計画2 Task 4）", () => {
     const onSend = vi.fn();
     render(<ChatScreen onSend={onSend} loadLatest={loadLatest} />);
     expect(screen.getByTestId("chat-input")).toBeDisabled();
-    const starter = screen.getByRole("button", { name: "丸池様ってどんなところ？" });
+    const starter = screen.getByRole("button", { name: /鳥海国定公園について聞く/ });
     expect(starter).toBeDisabled();
     fireEvent.click(starter);
     expect(onSend).not.toHaveBeenCalled();
 
     await act(async () => resolve?.(null));
     expect(screen.getByTestId("chat-input")).toBeEnabled();
-    expect(screen.getByRole("button", { name: "丸池様ってどんなところ？" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /鳥海国定公園について聞く/ })).toBeEnabled();
   });
 
   it("読み込みに失敗（500）したら空の会話ではなく1行と「再読み込み」を出し、押すと読み直す", async () => {
@@ -1525,4 +1530,31 @@ it("queue イベントで待機人数を更新し、停止で AbortSignal を中
   fireEvent.click(screen.getByTestId("chat-stop"));
   expect(d.handlers!.signal!.aborted).toBe(true);
   await act(async () => d.reject(new DOMException("Aborted", "AbortError")));
+});
+
+it.each([390, 1280])("%ipx: プランの入口は操作だけを送り、最初の問いを表示する", async (width) => {
+  if (width === 1280) desktopLists();
+  const fixture = (await import("./fixtures/plan_need_date.json")).default as unknown as PlanPayload;
+  const postPlan = vi.fn().mockResolvedValue({ ...fixture, reply_message: "いつお出かけですか？" });
+  const onSend = vi.fn();
+  const newConversation = vi.fn().mockResolvedValue({ conversation: { id: 42, title: "" }, messages: [], plan: null });
+  const { container } = render(<ChatScreen onSend={onSend} postPlan={postPlan} newConversation={newConversation} />);
+  fireEvent.click(screen.getByRole("button", { name: /日帰りプランを組む/ }));
+  expect(await screen.findByText("いつお出かけですか？")).toBeInTheDocument();
+  expect(postPlan).toHaveBeenCalledWith(42, { kind: "chip", key: "start_plan" });
+  expect(screen.queryByRole("button", { name: /日帰りプランを組む/ })).not.toBeInTheDocument();
+  expect(onSend).not.toHaveBeenCalled();
+  expect(container.querySelectorAll('[data-testid="chat-message-user"]')).toHaveLength(0);
+ });
+
+it("新しい相談に戻ると質問モードを終えて2つの入口を表示する", async () => {
+  desktopLists();
+  render(<ChatScreen onSend={vi.fn()} newConversation={async () => detail({ messages: [] })} />);
+  fireEvent.click(screen.getByRole("button", { name: /鳥海国定公園について聞く/ }));
+  expect(screen.getByText("今の時期の見どころは？")).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId("sidebar-new"));
+  await waitFor(() => expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "質問や、行きたい日の相談をどうぞ"));
+  expect(screen.queryByText("今の時期の見どころは？")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /日帰りプランを組む/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: /鳥海国定公園について聞く/ })).toBeEnabled();
 });

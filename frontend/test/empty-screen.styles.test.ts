@@ -8,7 +8,7 @@ it("稜線は中央の160pxで淡く表示する", () => {
 });
 it("質問は2列の丸いカードで64pxの高さを保つ", () => {
   expect(rule(".starters")).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
-  for (const declaration of ["min-height: 64px", "border: 1px solid var(--border)", "border-radius: 16px", "background: var(--card)", "font-size: 15px", "text-align: left"]) expect(rule(".starter")).toContain(declaration);
+  for (const declaration of ["min-height: 64px", "border: 1px solid var(--border)", "border-radius: 16px", "background: var(--card)", "font-size: 16px", "text-align: left"]) expect(rule(".starter")).toContain(declaration);
   expect(css).toContain(".starter:active { background: var(--surface-soft); }");
 });
 it("低い画面では木と稜線を隠して候補を詰める", () => {
@@ -33,4 +33,9 @@ it("出典カードは14px、地図の札と縮小表示以外に14px未満の�
   expect(rule(".plan-map.leaflet-container .plan-map-attribution .leaflet-control-attribution")).toContain("font-size: 14px");
   const small = [...css.matchAll(/([^{}]+)\{([^{}]*font-size:\s*(?:[0-9]|1[0-3])px[^{}]*)\}/g)].map((m) => m[1].trim());
   for (const selector of small) expect(selector).toMatch(/leaflet-control-attribution/);
+});
+
+it("390pxでは入口を縦に積み、説明は14pxにする", () => {
+  expect(css).toContain("@media (max-width: 639px) { .starters { grid-template-columns: minmax(0, 1fr); } }");
+  expect(rule(".entry-description")).toContain("font-size: 14px");
 });
