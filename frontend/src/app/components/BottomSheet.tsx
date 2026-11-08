@@ -8,10 +8,12 @@ export function BottomSheet({
   open,
   title,
   placeTitle = false,
+  tall = false,
   onClose,
   children,
 }: {
   open: boolean;
+  tall?: boolean;
   title: string;
   /** 題が地名（体験の名前）のときの表示クラス。 */
   placeTitle?: boolean;
@@ -27,7 +29,9 @@ export function BottomSheet({
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     ref.current?.focus({ preventScroll: true }); // 開いたときに後ろの会話を動かさない（実機：会話が先頭へ飛んだ）
+    const isTop = () => Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]')).at(-1) === ref.current;
     const key = (event: KeyboardEvent) => {
+      if (!isTop()) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onClose();
@@ -66,7 +70,7 @@ export function BottomSheet({
       }
     };
     const focus = (event: FocusEvent) => {
-      if (!ref.current?.contains(event.target as Node)) ref.current?.focus({ preventScroll: true });
+      if (isTop() && !ref.current?.contains(event.target as Node)) ref.current?.focus({ preventScroll: true });
     };
     document.addEventListener("keydown", key);
     document.addEventListener("focusin", focus);
@@ -91,7 +95,7 @@ export function BottomSheet({
         aria-modal="true"
         aria-labelledby={id}
         tabIndex={-1}
-        className="w-full max-w-[32rem] max-h-[85dvh] overflow-y-auto forest-sheet rounded-t-[24px] sm:rounded-[24px] bg-card p-5 pb-8"
+        className={`w-full max-w-[32rem] ${tall ? "h-[94dvh] max-h-[94dvh]" : "max-h-[85dvh]"} overflow-y-auto forest-sheet rounded-t-[24px] sm:rounded-[24px] bg-card p-5 pb-8`}
       >
         <div aria-hidden className="mx-auto mb-3 h-1 w-9 rounded-full bg-border" />
         <div className="mb-3 flex items-center justify-between">

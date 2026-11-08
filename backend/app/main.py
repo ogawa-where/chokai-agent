@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.settings import get_settings
 from app.core.startup import init_db, init_knowledge_store, init_planning_data
-from app.routers import knowledge, stt, model, admin, accounts, chat, conversations, events, health, plan, route, saved_plans
+from app.routers import areas, knowledge, stt, model, admin, accounts, chat, conversations, events, health, plan, route, saved_plans
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -89,6 +89,7 @@ def create_app() -> FastAPI:
     for exc_type in DB_ERRORS:  # ハンドラの引きは例外の型ごと（タプルは 1 つのキーにならない）
         app.add_exception_handler(exc_type, db_unavailable_handler)
 
+    app.include_router(areas.router)
     app.include_router(knowledge.router)
     app.include_router(stt.router)
     app.include_router(model.router)

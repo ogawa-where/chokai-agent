@@ -1540,6 +1540,8 @@ it.each([390, 1280])("%ipx: プランの入口は操作だけを送り、最初�
   const newConversation = vi.fn().mockResolvedValue({ conversation: { id: 42, title: "" }, messages: [], plan: null });
   const { container } = render(<ChatScreen onSend={onSend} postPlan={postPlan} newConversation={newConversation} />);
   fireEvent.click(screen.getByRole("button", { name: /日帰りプランを組む/ }));
+  expect(postPlan).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "おまかせで組む" }));
   expect(await screen.findByText("いつお出かけですか？")).toBeInTheDocument();
   expect(postPlan).toHaveBeenCalledWith(42, { kind: "chip", key: "start_plan" });
   expect(screen.queryByRole("button", { name: /日帰りプランを組む/ })).not.toBeInTheDocument();
@@ -1557,4 +1559,28 @@ it("新しい相談に戻ると質問モードを終えて2つの入口を表示
   expect(screen.queryByText("今の時期の見どころは？")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /日帰りプランを組む/ })).toBeEnabled();
   expect(screen.getByRole("button", { name: /鳥海国定公園について聞く/ })).toBeEnabled();
+});
+
+
+it("ホームの地図から選んだエリアを開始の1回の操作で送る", async () => {
+  const boundary = await import("../../chokai_knowledge/data/area_boundaries.geojson?raw");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundary.default) }));
+  const fixture = (await import("./fixtures/plan_need_date.json")).default as unknown as PlanPayload;
+  const postPlan = vi.fn().mockResolvedValue(fixture);
+  render(<ChatScreen onSend={vi.fn()} postPlan={postPlan} newConversation={async () => ({ conversation: { id: 42, title: "" }, messages: [], plan: null }) as never} />);
+  fireEvent.click(screen.getByRole("button", { name: /日帰りプランを組む/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^遊佐.*を選ぶ$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "この範囲で組む" }));
+  await waitFor(() => expect(postPlan).toHaveBeenCalledWith(42, { kind: "chip", key: "start_plan", areas: ["yuza"] }));
+});
+
+
+it("ホームのエリア地図を閉じてもプランを開始しない", () => {
+  const postPlan = vi.fn();
+  const newConversation = vi.fn();
+  render(<ChatScreen onSend={vi.fn()} postPlan={postPlan} newConversation={newConversation} />);
+  fireEvent.click(screen.getByRole("button", { name: /日帰りプランを組む/ }));
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+  expect(postPlan).not.toHaveBeenCalled();
+  expect(newConversation).not.toHaveBeenCalled();
 });
