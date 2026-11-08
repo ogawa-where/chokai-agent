@@ -112,7 +112,7 @@ export interface PlanState {
 export type PlanAction =
   | { kind: "edit"; value: string }
   | { kind: "chip"; chip_id: string }
-  | { kind: "chip"; key: "start_plan"; chip_id?: undefined }
+  | { kind: "chip"; key: "start_plan"; areas?: string[]; chip_id?: undefined }
   | { kind: "remove"; activity_id: string; reason: DismissReason }
   | { kind: "pin"; slot: SlotName; activity_id?: string }
   | { kind: "unpin"; slot: SlotName }

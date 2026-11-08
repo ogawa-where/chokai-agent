@@ -1,3 +1,4 @@
+import { AreaMapSheet } from "./AreaMapSheet";
 import { AREA_IDS } from "../lib/areas";
 import { PlaceSearch } from "./PlaceSearch";
 import { originHereAction } from "../lib/geo";
@@ -80,6 +81,7 @@ export function ConditionForm({
     has_car: c.has_car.value,
     effort: c.effort.value,
   };
+  const [areaMapOpen, setAreaMapOpen] = useState(false);
   const [values, setValues] = useState({ ...initial, ...Object.fromEntries(pending.filter(i => i.key !== "interest").map(i => [i.key, i.value])) });
   const liked = INTEREST_TAGS.filter((tag) => {
     const i = plan.plan_state.interests[tag.id];
@@ -196,6 +198,8 @@ export function ConditionForm({
   return (
     <fieldset disabled={disabled || locating} aria-label={t(`conditions.${kind}`)}>
       {kind === "areas" && <div className="flex flex-wrap gap-2">
+        <button type="button" className="plan-chip min-h-11 px-3 text-base" onClick={() => setAreaMapOpen(true)}>地図で選ぶ</button>
+        <AreaMapSheet open={areaMapOpen} initial={values.areas as string[]} onClose={() => setAreaMapOpen(false)} onApply={areas => { set("areas", areas); setAreaMapOpen(false); }} />
         {AREA_IDS.map(id => {
           const ids = values.areas as string[];
           const pressed = ids.includes(id);
