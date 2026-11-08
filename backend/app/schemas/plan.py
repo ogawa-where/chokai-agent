@@ -238,6 +238,8 @@ class PlanAction(BaseModel):
 
     def storage_fields(self) -> dict:
         """操作に必要な欄だけを保存する。"""
+        if self.kind == "chip" and self.key == "start_plan":
+            return {"kind": "chip", "key": "start_plan"}
         fields = {"edit": {"value"}, "skip_question": {"key"}, "chip": {"chip_id"}, "remove": {"activity_id", "reason"},
                   "pin": {"activity_id", "slot"}, "unpin": {"slot"},
                   "set_condition": {"key", "value"}, "set_conditions": {"items"}, "restore": {"activity_id"}}

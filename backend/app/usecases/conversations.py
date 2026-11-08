@@ -733,6 +733,9 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     それ以外で chip_id が「今から」（TIME_NOW_CHIP）なら、今の時刻（JST）の time:<分> に置き換えてから組み直す。
     """
     started = monotonic()
+    start_plan = bool(action and action.kind == "chip" and action.key == "start_plan")
+    if start_plan and answer:
+        raise ActionError("start_plan does not accept an answer")
     conv = await get_own_conversation(repos, user, conversation_id)
     previous_payload = await _snapshot_payload(repos, conv.id)
     avoid = await last_thought(repos, conv.id)
@@ -814,7 +817,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             payload.first_ok = False
             await repos.add_event(user.id, conv.id, 'option_chosen', {'label': answer, 'spec': action.value if action.kind == 'edit' else None})
         else:
-            payload = await build_plan(state, action, now=now.astimezone(JST), settings=settings,
+            payload = await build_plan(state, None if start_plan else action, now=now.astimezone(JST), settings=settings,
                                        lang=lang)
             from app.usecases.question_writer import write_question
             payload = await write_question(payload, settings or get_settings(), lang,
@@ -865,7 +868,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     if request_message:
         await repos.add_message(conv.id, "user", request_message,
                                 {"kind": PLAN_NOTE_KIND, "answer": request_message, "request": True})
-    elif note is not None or answer:
+    elif not start_plan and (note is not None or answer):
         meta = {"kind": PLAN_NOTE_KIND}
         if payload.status == "ok":
             meta["plan_payload"] = payload.model_dump(mode="json")
@@ -910,6 +913,9 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         reply_message = with_peak("")
         reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
         await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"), "kind": "plan_reply"})
+    if start_plan:
+        reply_message = await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
+        await repos.add_event(user.id, conv.id, "start_plan", action.storage_fields())
     if payload.status != "ok" and (answer or request_message):
         await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
     await repos.touch_conversation(conv.id, now)
