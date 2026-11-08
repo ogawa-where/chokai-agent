@@ -250,6 +250,158 @@
         "police": "110",
         "on_site_contact_id": "CNT-0002"
       }
+    },
+    {
+      "id": "SITE-0060",
+      "name": {
+        "ja": "鳥海山荘",
+        "en": "Chokai Sanso"
+      },
+      "address": {
+        "value": "酒田市草津字湯ノ台66-1",
+        "verified_at": "2026-11-09",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "reported",
+        "sources": [
+          "N10-13"
+        ],
+        "note": "chokai_knowledge/10_事業者ガイド受入体制.md / 酒田市（湯ノ台口方面）。文書の既存記載を転記。未確認の住所はnull。"
+      },
+      "designations": []
+    },
+    {
+      "id": "SITE-0061",
+      "name": {
+        "ja": "フォレスタ鳥海",
+        "en": "Foresta Chokai"
+      },
+      "address": {
+        "value": "由利本荘市鳥海町猿倉奥山前8-45",
+        "verified_at": "2026-11-09",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "reported",
+        "sources": [
+          "N10-100"
+        ],
+        "note": "chokai_knowledge/10_事業者ガイド受入体制.md / 由利本荘市（矢島口〈祓川〉・鳥海町方面）。文書の既存記載を転記。未確認の住所はnull。"
+      },
+      "designations": []
+    },
+    {
+      "id": "SITE-0062",
+      "name": {
+        "ja": "サンセット十六羅漢",
+        "en": "Sunset Juroku Rakan"
+      },
+      "address": {
+        "value": null,
+        "verified_at": "2026-11-09",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "unverified",
+        "sources": [
+          "N09-97"
+        ],
+        "note": "chokai_knowledge/13_既存素材の検証メモ.md / 9-1. アクティビティ一覧CSV（43行×8列）の原文。文書の既存記載を転記。未確認の住所はnull。"
+      },
+      "designations": []
+    },
+    {
+      "id": "SITE-0047",
+      "name": {
+        "ja": "道の駅象潟「ねむの丘」",
+        "en": "Roadside Station Kisakata Nemu-no-Oka"
+      },
+      "designations": [],
+      "address": {
+        "value": null,
+        "verified_at": "2026-11-09",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "unverified",
+        "sources": [
+          "N10-26"
+        ],
+        "note": "chokai_knowledge/10_事業者ガイド受入体制.md / 3. 拠点施設。文書の既存記載を転記。未確認の住所はnull。"
+      }
+    },
+    {
+      "id": "SITE-0032",
+      "name": {
+        "ja": "土田牧場",
+        "en": "Tsuchida Farm"
+      },
+      "designations": [],
+      "address": {
+        "value": null,
+        "verified_at": "2026-11-09",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "unverified",
+        "sources": [
+          "N08-136"
+        ],
+        "note": "chokai_knowledge/08_体験アクティビティ総覧.md / 5.1 牧場・動物。文書の既存記載を転記。未確認の住所はnull。"
+      }
+    },
+    {
+      "id": "SITE-0001",
+      "name": {
+        "ja": "鉾立（象潟口5合目）",
+        "en": "Hokodate (Kisakata Fifth Station)"
+      },
+      "designations": [],
+      "address": {
+        "value": null,
+        "verified_at": "2026-11-09",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "unverified",
+        "sources": [
+          "N04-17"
+        ],
+        "note": "chokai_knowledge/08_体験アクティビティ総覧.md / 7.3 拠点施設の展示・プログラム。文書の既存記載を転記。未確認の住所はnull。"
+      }
+    },
+    {
+      "id": "SITE-0035",
+      "name": {
+        "ja": "四季の森 しらい自然館",
+        "en": "Shiki no Mori Shirai Nature Center"
+      },
+      "designations": [],
+      "address": {
+        "value": null,
+        "verified_at": "2026-11-09",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "unverified",
+        "sources": [
+          "N08-138"
+        ],
+        "note": "chokai_knowledge/08_体験アクティビティ総覧.md / 5.3 郷土食・調理体験。文書の既存記載を転記。未確認の住所はnull。"
+      }
+    },
+    {
+      "id": "SITE-0055",
+      "name": {
+        "ja": "鳥海温泉 遊楽里",
+        "en": "Chokai Onsen Yurari"
+      },
+      "designations": [],
+      "address": {
+        "value": null,
+        "verified_at": "2026-11-09",
+        "valid_until": null,
+        "freshness": "固定",
+        "confidence": "unverified",
+        "sources": [
+          "N08-107"
+        ],
+        "note": "chokai_knowledge/13_既存素材の検証メモ.md / 2-6. その他（No.9、19、20、23）。文書の既存記載を転記。未確認の住所はnull。"
+      }
     }
   ]
 }

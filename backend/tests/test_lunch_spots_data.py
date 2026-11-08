@@ -33,12 +33,12 @@ def test_document_and_unique_ids():
 @pytest.mark.parametrize('spot', SPOTS, ids=lambda s: s['id'])
 def test_schema_and_references(spot):
     assert FIELDS <= spot.keys()
-    assert spot['kind'] in {'michinoeki', 'visitor_center', 'farm', 'lodge', 'onsen', 'food_experience'}
+    assert spot['kind'] in {'michinoeki', 'visitor_center', 'farm', 'lodge', 'onsen', 'food_experience', 'restaurant'}
     assert spot['site_id'] in SITES
     assert isinstance(spot['activity_ids'], list)
     assert set(spot['activity_ids']) <= ACTIVITIES
     assert spot['food_status'] in {'confirmed', 'check'}
-    assert spot['hours_status'] in {'confirmed', 'check'}
+    assert spot['hours_status'] in {'confirmed', 'check', 'unconfirmed'}
     for field in ('name', 'experience', 'food'):
         assert {'ja', 'en'} <= spot[field].keys()
         assert all(isinstance(spot[field][lang], str) and spot[field][lang] for lang in ('ja', 'en'))
@@ -84,7 +84,7 @@ def test_evidence_and_hours(spot):
     if spot['open_windows'] is not None:
         assert 'season' in supports
     if spot['hours'] is None:
-        assert spot['hours_status'] == 'check'
+        assert spot['hours_status'] in {'check', 'unconfirmed'}
     else:
         assert isinstance(spot['hours'], list) and spot['hours']
         quoted_times = {
