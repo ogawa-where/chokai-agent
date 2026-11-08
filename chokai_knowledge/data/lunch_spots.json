@@ -1,7 +1,7 @@
 {
  "schema_version": "1.0.0",
  "generated_at": "2026-10-26",
- "_comment": "公園体験と結びついた昼食候補。事実はリポジトリ知識の逐語引用（200字以内）で裏付ける。食事部門の時間が未確認ならhoursはnull・hours_statusはcheck。しらい自然館のhoursは施設営業時間、遊楽里は日帰りプランの利用時間で、体験・食事の開始時刻を保証しない。予約・最少人数はfoodに記載し、自由来店の食堂と区別する。休み・期間は不明ならnull。施設全体の時間を食堂の時間へ転用せず、展望温泉の休みをレストランに適用しない。SITEは現地または隣接点を参照し、地点未特定・休止中の施設は収録しない。 named_only=true は名指しされたときだけ選ぶ（申込の要る体験。計画33 の判断）。",
+ "_comment": "公園体験と結びついた昼食候補。事実はリポジトリ知識の逐語引用（200字以内）で裏付ける。食事部門の時間が未確認ならhoursはnull・hours_statusはcheck。しらい自然館のhoursは施設営業時間、遊楽里は日帰りプランの利用時間で、体験・食事の開始時刻を保証しない。予約・最少人数はfoodに記載し、自由来店の食堂と区別する。休み・期間は不明ならnull。施設全体の時間を食堂の時間へ転用せず、展望温泉の休みをレストランに適用しない。SITEは現地または隣接点を参照し、地点未特定・休止中の施設は収録しない。 named_only=true は名指しされたときだけ選ぶ（申込の要る体験。計画33 の判断）。 food拡充分の未確認の食事部門の時間はhours_status=unconfirmed。sourceは文書名と見出し、seasonは不明ならnull。",
  "spots": [
   {
    "id": "LUNCH-0001",
@@ -58,7 +58,12 @@
      "id": "N10-26",
      "url": "https://www.nemunooka.jp/"
     }
-   ]
+   ],
+   "source": {
+    "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+    "heading": "3. 拠点施設"
+   },
+   "season": null
   },
   {
    "id": "LUNCH-0002",
@@ -135,7 +140,12 @@
      "id": "N08-155",
      "url": "https://tsuchida-bokujou.com/新年の営業は1月2日から/"
     }
-   ]
+   ],
+   "source": {
+    "file": "chokai_knowledge/08_体験アクティビティ総覧.md",
+    "heading": "5.1 牧場・動物"
+   },
+   "season": null
   },
   {
    "id": "LUNCH-0003",
@@ -184,7 +194,12 @@
      "id": "N04-17",
      "url": "https://nikaho-kanko.jp/spot/chokaisan/"
     }
-   ]
+   ],
+   "source": {
+    "file": "chokai_knowledge/08_体験アクティビティ総覧.md",
+    "heading": "7.3 拠点施設の展示・プログラム"
+   },
+   "season": null
   },
   {
    "id": "LUNCH-0004",
@@ -281,7 +296,12 @@
      "url": "https://kanchokai.net/2025/07/29/post-13622/"
     }
    ],
-   "named_only": true
+   "named_only": true,
+   "source": {
+    "file": "chokai_knowledge/08_体験アクティビティ総覧.md",
+    "heading": "5.3 郷土食・調理体験"
+   },
+   "season": null
   },
   {
    "id": "LUNCH-0005",
@@ -336,7 +356,282 @@
      "id": "N08-107",
      "url": "https://yamagata-yurari.com/"
     }
-   ]
+   ],
+   "source": {
+    "file": "chokai_knowledge/08_体験アクティビティ総覧.md",
+    "heading": "8.1 温泉（日帰り入浴）"
+   },
+   "season": null
+  },
+  {
+   "id": "LUNCH-0006",
+   "name": {
+    "ja": "鳥海山荘 レストラン「ぶなの森」",
+    "en": "Chokai Sanso Buna no Mori Restaurant"
+   },
+   "kind": "lodge",
+   "site_id": "SITE-0060",
+   "activity_ids": [],
+   "experience": {
+    "ja": "鳥海山荘 レストラン「ぶなの森」で食事休憩。",
+    "en": "Take a meal break at Chokai Sanso Buna no Mori Restaurant."
+   },
+   "food": {
+    "ja": "鳥海高原ヨーグルトを使ったランチ",
+    "en": "Lunch using Chokai Highland yogurt"
+   },
+   "food_status": "confirmed",
+   "hours": [
+    {
+     "open": "11:00",
+     "close": "14:30",
+     "months": null
+    }
+   ],
+   "closed_rule": null,
+   "hours_status": "confirmed",
+   "open_windows": null,
+   "value_tags": {},
+   "evidence": [
+    {
+     "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+     "quote": "「ぶなの森」11:00〜14:30。鳥海高原ヨーグルトを使ったランチが人気",
+     "supports": "food"
+    },
+    {
+     "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+     "quote": "「ぶなの森」11:00〜14:30。鳥海高原ヨーグルトを使ったランチが人気",
+     "supports": "experience"
+    },
+    {
+     "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+     "quote": "「ぶなの森」11:00〜14:30。鳥海高原ヨーグルトを使ったランチが人気",
+     "supports": "hours"
+    }
+   ],
+   "sources": [
+    {
+     "id": "N10-13",
+     "url": "https://www.choukai.jp/choukaisansou/"
+    }
+   ],
+   "source": {
+    "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+    "heading": "酒田市（湯ノ台口方面）"
+   },
+   "season": null
+  },
+  {
+   "id": "LUNCH-0007",
+   "name": {
+    "ja": "フォレスタ鳥海 レストラン",
+    "en": "Foresta Chokai Restaurant"
+   },
+   "kind": "lodge",
+   "site_id": "SITE-0061",
+   "activity_ids": [],
+   "experience": {
+    "ja": "フォレスタ鳥海 レストランで食事休憩。",
+    "en": "Take a meal break at Foresta Chokai Restaurant."
+   },
+   "food": {
+    "ja": "レストラン（メニューは資料未確認）",
+    "en": "Restaurant (menu not confirmed in the materials)"
+   },
+   "food_status": "confirmed",
+   "hours": null,
+   "closed_rule": null,
+   "hours_status": "unconfirmed",
+   "open_windows": null,
+   "value_tags": {},
+   "evidence": [
+    {
+     "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+     "quote": "洋室3タイプ、露天風呂付き大浴場、レストラン、宴会場。",
+     "supports": "food"
+    },
+    {
+     "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+     "quote": "洋室3タイプ、露天風呂付き大浴場、レストラン、宴会場。",
+     "supports": "experience"
+    }
+   ],
+   "sources": [
+    {
+     "id": "N10-100",
+     "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002037/1006496.html"
+    }
+   ],
+   "source": {
+    "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+    "heading": "由利本荘市（矢島口〈祓川〉・鳥海町方面）"
+   },
+   "season": null
+  },
+  {
+   "id": "LUNCH-0008",
+   "name": {
+    "ja": "ねむの丘 1階「米乃家」",
+    "en": "Nemu-no-Oka Yonenoya (1F)"
+   },
+   "kind": "michinoeki",
+   "site_id": "SITE-0047",
+   "activity_ids": [],
+   "experience": {
+    "ja": "ねむの丘 1階「米乃家」で食事休憩。",
+    "en": "Take a meal break at Nemu-no-Oka Yonenoya (1F)."
+   },
+   "food": {
+    "ja": "1階 米乃家（メニューは資料未確認）",
+    "en": "Yonenoya on the first floor (menu not confirmed)"
+   },
+   "food_status": "confirmed",
+   "hours": [
+    {
+     "open": "10:00",
+     "close": "18:00",
+     "months": null
+    }
+   ],
+   "closed_rule": null,
+   "hours_status": "confirmed",
+   "open_windows": null,
+   "value_tags": {},
+   "evidence": [
+    {
+     "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+     "quote": "| 1F 米乃家 | 10:00〜18:00 | — |",
+     "supports": "food"
+    },
+    {
+     "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+     "quote": "| 1F 米乃家 | 10:00〜18:00 | — |",
+     "supports": "experience"
+    },
+    {
+     "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+     "quote": "| 1F 米乃家 | 10:00〜18:00 | — |",
+     "supports": "hours"
+    }
+   ],
+   "sources": [
+    {
+     "id": "N10-26",
+     "url": "https://www.nemunooka.jp/"
+    }
+   ],
+   "source": {
+    "file": "chokai_knowledge/10_事業者ガイド受入体制.md",
+    "heading": "3. 拠点施設"
+   },
+   "season": null
+  },
+  {
+   "id": "LUNCH-0009",
+   "name": {
+    "ja": "サンセット十六羅漢の食堂",
+    "en": "Sunset Juroku Rakan Dining Room"
+   },
+   "kind": "restaurant",
+   "site_id": "SITE-0062",
+   "activity_ids": [],
+   "experience": {
+    "ja": "サンセット十六羅漢の食堂で食事休憩。",
+    "en": "Take a meal break at Sunset Juroku Rakan Dining Room."
+   },
+   "food": {
+    "ja": "売店・食堂（メニューは資料未確認）",
+    "en": "Shop and dining room (menu not confirmed)"
+   },
+   "food_status": "confirmed",
+   "hours": null,
+   "closed_rule": null,
+   "hours_status": "unconfirmed",
+   "open_windows": null,
+   "value_tags": {},
+   "evidence": [
+    {
+     "file": "chokai_knowledge/13_既存素材の検証メモ.md",
+     "quote": "売店・食堂（サンセット十六羅漢）",
+     "supports": "food"
+    },
+    {
+     "file": "chokai_knowledge/13_既存素材の検証メモ.md",
+     "quote": "売店・食堂（サンセット十六羅漢）",
+     "supports": "experience"
+    }
+   ],
+   "sources": [
+    {
+     "id": "N09-97",
+     "url": "https://www.yuzachokai.jp/spot/event07-5/",
+     "title": "十六羅漢岩・出羽二見ライトアップ（施設周辺）"
+    }
+   ],
+   "source": {
+    "file": "chokai_knowledge/13_既存素材の検証メモ.md",
+    "heading": "9-1. アクティビティ一覧CSV（43行×8列）の原文"
+   },
+   "season": null
+  },
+  {
+   "id": "LUNCH-0010",
+   "name": {
+    "ja": "遊楽里 7階「ラ・メール」",
+    "en": "Yurari La Mer Restaurant (7F)"
+   },
+   "kind": "onsen",
+   "site_id": "SITE-0055",
+   "activity_ids": [],
+   "experience": {
+    "ja": "遊楽里 7階「ラ・メール」で食事休憩。",
+    "en": "Take a meal break at Yurari La Mer Restaurant (7F)."
+   },
+   "food": {
+    "ja": "展望レストラン（メニューは資料未確認、LO 13:15）",
+    "en": "Panoramic restaurant (menu not confirmed; last order 13:15)"
+   },
+   "food_status": "confirmed",
+   "hours": [
+    {
+     "open": "11:00",
+     "close": "14:00",
+     "months": null
+    }
+   ],
+   "closed_rule": null,
+   "hours_status": "confirmed",
+   "open_windows": null,
+   "value_tags": {},
+   "evidence": [
+    {
+     "file": "chokai_knowledge/13_既存素材の検証メモ.md",
+     "quote": "7階の展望レストラン「ラ・メール」（昼11:00〜14:00、LO 13:15）",
+     "supports": "food"
+    },
+    {
+     "file": "chokai_knowledge/13_既存素材の検証メモ.md",
+     "quote": "7階の展望レストラン「ラ・メール」（昼11:00〜14:00、LO 13:15）",
+     "supports": "experience"
+    },
+    {
+     "file": "chokai_knowledge/13_既存素材の検証メモ.md",
+     "quote": "7階の展望レストラン「ラ・メール」（昼11:00〜14:00、LO 13:15）",
+     "supports": "hours"
+    }
+   ],
+   "sources": [
+    {
+     "id": "N08-107",
+     "url": "https://yamagata-yurari.com/"
+    }
+   ],
+   "source": {
+    "file": "chokai_knowledge/13_既存素材の検証メモ.md",
+    "heading": "2-6. その他（No.9、19、20、23）"
+   },
+   "season": null
   }
- ]
+ ],
+ "updated_at": "2026-11-09"
 }

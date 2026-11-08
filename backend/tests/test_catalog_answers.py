@@ -27,12 +27,18 @@ def test_rain_catalog_is_grounded_seasonal_and_deterministic():
 
 def test_lunch_and_local_food_use_actual_spots():
     data = get_planning_data()
-    for text in ['お昼はどこで食べる？', 'ご当地グルメは何？']:
-        answer = catalog_answer(turn(text), data)
-        assert 3 <= sum(r.startswith('・') for r in answer.splitlines()) <= 4
-        assert 'ねむの丘' in answer
-        assert '稲倉山荘' not in answer
-        assert '8人分' in answer  # 申込が必要な体験の制約を落とさない
+    answer = catalog_answer(turn('お昼はどこで食べる？'), data)
+    assert 3 <= sum(r.startswith('・') for r in answer.splitlines()) <= 4
+    assert 'ねむの丘' in answer
+    assert '稲倉山荘' not in answer
+    assert '8人分' in answer  # 申込が必要な体験の制約を落とさない
+    answer = catalog_answer(turn('ご当地グルメは何？'), data)
+    rows = [r for r in answer.splitlines() if r.startswith('・')]
+    assert 3 <= len(rows) <= 4
+    seasonal = [f for f in data.seasonal_foods if 11 in f['months']]
+    assert all(any(f['name']['ja'] in row for f in seasonal) for row in rows)
+    assert '庄内柿' in answer and '旬カレンダー' in answer
+    assert '8人分' not in answer
     answer = catalog_answer(turn('遊佐でお昼はどこ？'), data)
     assert 'ねむの丘' not in answer
     from types import SimpleNamespace
