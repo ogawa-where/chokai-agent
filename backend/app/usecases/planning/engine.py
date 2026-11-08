@@ -25,7 +25,7 @@ from app.usecases.planning.intake import active
 from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
 from app.usecases.planning.context import DAY_START, EARLIEST_START, SLOT_NAMES, PlanContext, duration_data
 from app.usecases.planning.dates import JST, date_choice_question, md_label, weekday_ja
-from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note
+from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note, area_name
 from app.usecases.planning.restore import apply_restore, attach_dismissed
 from app.usecases.planning.verify import verify_plan
 
@@ -181,8 +181,16 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         state = state.model_copy(deep=True)
         state.day.keep_only = list(state.repeat_plan_ids)
     payload = _plan(state, now, weather, action, data, lang)
+    from app.schemas.plan import Area, Decision
+    if payload.plan_state.conditions.areas.value:
+        catalog = data or get_planning_data()
+        payload.areas = [Area(id=a, name=area_name(catalog, a, lang)) for a in catalog.areas]
     from app.usecases.planning.previous_plan import apply_repeat_note
     apply_repeat_note(payload, lang, now, weather, data)
+    selected = payload.plan_state.conditions.areas.value
+    if selected and payload.status == "ok" and not any(s.slot == "afternoon" and s.kind == "activity" for s in payload.slots):
+        names = ("・" if lang == "ja" else ", ").join(area_name(data or get_planning_data(), a, lang) for a in selected)
+        payload.decisions.append(Decision(key="areas", text=f"{names}だけで組みました（午後は空き）" if lang == "ja" else f"Planned within {names} only (afternoon left open)."))
     if payload.status in ("need_question", "need_date", "need_time", "need_experience"):
         stage("experience" if payload.status == "need_experience" else "next_question")
     elif payload.status == "ok":
