@@ -32,6 +32,7 @@ export interface MapPoint {
 }
 
 interface PlanMapProps {
+  onMapReady?: (map: LeafletNS.Map) => (() => void);
   autoLocate?: boolean;
   showRoute?: boolean;
   selectedLeg?: TimelineLeg | null;
@@ -210,6 +211,7 @@ function restorePinFocus(container: HTMLElement | null, no: number | null) {
 }
 
 export default function PlanMap({
+  onMapReady,
   points,
   autoLocate = false,
   showRoute = true,
@@ -297,6 +299,7 @@ export default function PlanMap({
     );
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    const removeOverlay = onMapReady?.(map);
     setZoomContainer(map.zoomControl?.getContainer() ?? null);
     // 出発点を選んでいる間だけ、タップした点を返す（§6.3「地図をタップして選ぶ」）。
     map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
@@ -320,6 +323,7 @@ export default function PlanMap({
       markers.clear();
       basemapCleanupRef.current?.();
       removeAttribution();
+      removeOverlay?.();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;

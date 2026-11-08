@@ -765,6 +765,11 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         from app.usecases.planning.origin import remember_origin
         from app.crud.activity_store import get_planning_data
         data = get_planning_data(settings)
+        if start_plan and action.areas:
+            if any(area not in data.areas for area in action.areas):
+                raise ActionError("invalid areas")
+            state.conditions.areas.value = list(dict.fromkeys(action.areas))
+            state.conditions.areas.status = "confirmed"
         if state.origin is None or state.origin.status == "device":
             remember_origin(state, [r.content for r in await repos.list_messages(conv.id) if r.role == 'user'], data, lang)
         remember_origin(state, [answer or ''], data, lang)
