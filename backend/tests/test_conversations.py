@@ -1323,3 +1323,22 @@ def test_short_plan_reply_kept_whole_in_history(lang):
     row = SimpleNamespace(role='assistant', content=content, meta={'plan': True})
     out = conversations.history_message(row, lang).content
     assert content in out and out.startswith('［前のプラン：' if lang == 'ja' else '[Previous plan:')
+
+@pytest.mark.parametrize("lang", ["ja", "en"])
+def test_home_start_plan_saves_only_assistant_and_operation(client, repos, monkeypatch, lang):
+    from app.core.settings import get_settings
+    monkeypatch.setattr(get_settings(), "question_writer", False)
+    _register(client)
+    if lang == "en":
+        client.put("/auth/lang", json={"lang": "en"})
+    conv_id = client.post("/conversations").json()["conversation"]["id"]
+    res = client.post("/plan", json={"conversation_id": conv_id, "action": {"kind": "chip", "key": "start_plan"}})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["request_message"] is None
+    assert body["reply_message"]
+    messages = asyncio.run(repos.list_messages(conv_id))
+    assert messages and all(m.role == "assistant" for m in messages)
+    assert messages[-1].content == body["reply_message"]
+    events = repos._events
+    assert any(e.kind == "start_plan" and e.conversation_id == conv_id and e.data == {"kind": "chip", "key": "start_plan"} for e in events)

@@ -265,7 +265,7 @@ describe("en で各画面の固定の文が英語", () => {
     expect(screen.getByPlaceholderText("Ask a question or plan your day")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
     expect(screen.getByTestId("sidebar-menu")).toHaveAccessibleName("Menu");
-    expect(screen.getByRole("button", { name: "What is Maruike-sama like?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ask about the park/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Account: Haruka" })).toBeInTheDocument();
   });
 

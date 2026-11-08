@@ -77,7 +77,7 @@ import {
   type ConversationDetail,
 } from "../lib/conversations";
 import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans";
-import { cancelTurn, planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
+import { postPlan as defaultPostPlan, cancelTurn, planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
 import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { AssistantAnswer } from "./AssistantAnswer";
@@ -150,10 +150,8 @@ interface ChatScreenProps {
   newConversation?: () => Promise<ConversationDetail>;
 }
 
-// 最初の一言のきっかけ。押すとそのまま送信する（自由文入力の代替であって、
-// 選択肢ではない ＝ 会話の主役は入力バー）。44問評価セットの型A/型B/型D から採り、
-// 手動確認の入口も兼ねる。
-const STARTERS: TKey[] = ["chat.starter1", "chat.starter2", "chat.starter3", "chat.starter4"];
+// 質問の入口を選んだ後の例文。押すとそのまま送信する。
+const QUESTION_EXAMPLES: TKey[] = ["chat.starter3", "chat.starter4", "chat.season_question"];
 
 /** 固定ヘッダー（56px）の下へ発話をアンカーするための上端余白。 */
 const TOP_OFFSET = CHAT_ANCHOR_TOP_OFFSET;
@@ -238,6 +236,7 @@ export function ChatScreen({
     setFreeAnswer(true);
     inputRef.current?.focus({ preventScroll: true });
   };
+  const [askMode, setAskMode] = useState(false);
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [thinkingStatus, setThinkingStatus] = useState<BeechStatus>("thinking");
@@ -959,6 +958,7 @@ export function ChatScreen({
     try {
       const detail = await newConversation();
       if (!mountedRef.current) return;
+      setAskMode(false);
       setMessages([]);
       hasSubmittedRef.current = false;
       selectedIdRef.current = detail.conversation.id;
@@ -1110,7 +1110,7 @@ export function ChatScreen({
     return cut < 0 ? "" : text.slice(cut + 2).trim();
   };
 
-  const started = messages.some((m) => m.role === "user");
+  const started = messages.some((m) => !m.note);
   const empty = !started && !pending;
   // 送信中か、最新の会話を読み終えていない間は入力できない。
   const inputLocked = busy || loadState !== "ready";
@@ -1136,7 +1136,7 @@ export function ChatScreen({
             void submit(input);
           }}
           disabled={inputLocked}
-          placeholder={t(freeAnswer ? "chat.free_answer_placeholder" : "chat.placeholder")}
+          placeholder={t(freeAnswer ? "chat.free_answer_placeholder" : askMode ? "chat.ask_placeholder" : "chat.placeholder")}
           aria-label={t("chat.placeholder")}
           data-testid="chat-input"
           className="composer-input disabled:opacity-60"
@@ -1180,18 +1180,49 @@ export function ChatScreen({
     </div>
   );
 
+  const startPlan = async () => {
+    if (inputLocked) return;
+    setPending(true);
+    try {
+      let id = conversationId;
+      if (id === null) {
+        const detail = await newConversation();
+        id = detail.conversation.id;
+        selectedIdRef.current = id;
+        setConversationTitle(detail.conversation.title);
+        setConversationId(id);
+        onConversation?.(id);
+      }
+      const action: PlanAction = { kind: "chip", key: "start_plan" };
+      const payload = await (postPlan ? postPlan(id, action) : defaultPostPlan(id, action));
+      planner.receive(payload);
+      setRefreshKey(k => k + 1);
+      hasSubmittedRef.current = true;
+      const text = payload.reply_message ?? payload.question?.text ?? payload.notes[0] ?? "";
+      setMessages([{ role: "assistant", text, hasPlan: true }]);
+    } catch (e) {
+      if (e instanceof AuthError) onAuthError?.();
+      else setMessages([{ role: "assistant", text: t("chat.error"), failed: true }]);
+    } finally {
+      setPending(false);
+    }
+  };
+
   const startersBlock = (
-    <div className="starters mt-8 w-full" role="group" aria-label={t("chat.examples")}>
-      {STARTERS.map((key) => t(key)).map((s) => (
-        <button
-          key={s}
-          onClick={() => void submit(s)}
-          disabled={inputLocked}
-          className="starter disabled:opacity-60"
-        >
-          {s}
+    <div className="mt-8 w-full">
+      <div className="starters" role="group" aria-label={t("chat.examples")}>
+        <button className="starter" disabled={inputLocked} onClick={() => void startPlan()}>
+          <span>{t("chat.plan_entry")}</span>
+          <span className="entry-description">{t("chat.plan_description")}</span>
         </button>
-      ))}
+        <button className="starter" disabled={inputLocked} onClick={() => { setAskMode(true); inputRef.current?.focus(); }}>
+          <span>{t("chat.ask_entry")}</span>
+          <span className="entry-description">{t("chat.ask_description")}</span>
+        </button>
+      </div>
+      {askMode && <div className="question-examples" role="group" aria-label={t("chat.ask_entry")}>
+        {QUESTION_EXAMPLES.map(key => <button key={key} className="starter" disabled={inputLocked} onClick={() => void submit(t(key))}>{t(key)}</button>)}
+      </div>}
     </div>
   );
 

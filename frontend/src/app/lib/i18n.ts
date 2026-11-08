@@ -330,8 +330,8 @@ const DICT = {
   },
   // 2026-11-06
   "chat.scope": {
-    ja: "鳥海山周辺の日帰りプランを組んだり、場所や天気の質問に答えます（宿泊・ほかの地域は対象外）",
-    en: "Plans one-day trips around Mt. Chokai and answers questions about places and weather (no overnight stays or other regions).",
+    ja: "宿泊・ほかの地域は対象外です",
+    en: "Overnight stays and other regions are outside the scope.",
   },
   "proposal.load_failed": { ja: "案の一覧を読み込めませんでした", en: "Couldn't load the list of proposals" },
   "proposal.retry": { ja: "もう一度", en: "Try again" },
@@ -340,6 +340,12 @@ const DICT = {
   "map.retry": { ja: "もう一度", en: "Try again" },
   // 例は「プランの相談」2つと「質問」2つ（研究者 2026-11-01：質問と計画の両方のシステムだと分かるように）。
   // 季節で変わらない例にする（祓川ヒュッテなどは期間外になる）。
+  "chat.plan_entry": { ja: "日帰りプランを組む", en: "Plan a day trip" },
+  "chat.plan_description": { ja: "日にちや出発地を聞きながら、1 日の行程を組みます", en: "I'll ask about the date and starting point, then build a one-day itinerary." },
+  "chat.ask_entry": { ja: "鳥海国定公園について聞く", en: "Ask about the park" },
+  "chat.ask_description": { ja: "場所・行き方・天気・季節の見どころなど", en: "Places, access, weather, what's in season." },
+  "chat.ask_placeholder": { ja: "例：元滝伏流水までどれくらい歩く？", en: "For example: How long is the walk to Mototaki Falls?" },
+  "chat.season_question": { ja: "今の時期の見どころは？", en: "What's in season now?" },
   "chat.starter1": {
     ja: "今度の週末、車で日帰りのプランを組んで",
     en: "Plan a day trip by car this weekend",
