@@ -11,7 +11,8 @@
          由利本荘市 : 町丁字コード（KIHON1）の区間が 2005 年合併の旧市町の順に並んでいるので区間で判定
                       （矢島町・鳥海町・西目町・岩城・東由利は名前の接頭辞でも一致することを検証）
          遊佐町     : 全部
-         酒田市     : 名前が「飛島」で始まる → 飛島、それ以外 → 酒田（本土）。--sakata hachiman で旧八幡町だけに絞れる
+         酒田市     : 名前が「飛島」で始まる → 飛島、旧八幡町（湯ノ台のある町丁字コード区間）→ 酒田・湯ノ台。
+                      --sakata mainland で酒田市本土全体に広げられる（旧酒田市・旧松山町・旧平田町は既定では 8 区分の外）
        地点の所属に合わせた例外（旧市町の境界と地点の所属が食い違う 2 か所）:
          大字西沢のうち基本単位区「西沢字南由利原」（旧由利町。南由利原青少年旅行村）→ 矢島・祓川・百宅
          大字馬場（旧仁賀保町）のうち北緯 39.20 度以南（中島台・獅子ヶ鼻湿原）→ 象潟・中島台（直線で切る近似）
@@ -95,7 +96,7 @@ YURIHONJO_BLOCKS = [
 YURIHONJO_AREA = {"本荘市": "honjo_yurihara", "西目町": "honjo_yurihara", "由利町": "honjo_yurihara",
                   "矢島町": "yashima_haraigawa", "鳥海町": "yashima_haraigawa",
                   "岩城町": None, "東由利町": None, "大内町": None}
-# 酒田市の町丁字コード区間（2005 年合併: 酒田市・八幡町・松山町・平田町の順）。--sakata hachiman のときに使う
+# 酒田市の町丁字コード区間（2005 年合併: 酒田市・八幡町・松山町・平田町の順）。既定（--sakata hachiman）はこの区間だけ
 SAKATA_HACHIMAN_BLOCK = (1480, 1770)  # 市条〜下黒川（湯ノ台・草津・升田を含む旧八幡町）
 # 地点の所属に合わせた例外（旧市町の規則から外す）
 NISHIZAWA_TO_YASHIMA = ("05210", "西沢", "西沢字南由利原")  # 旧由利町 大字西沢のうち基本単位区「南由利原」→ 矢島・祓川・百宅
@@ -123,7 +124,7 @@ AREA_METHOD = {
     "hokodate_blueline": "地理院 DEM の 1,600 m 以上の山頂部に、1,000〜1,600 m のうち にかほ市・遊佐町側（象潟口・吹浦口）を加えた。遊佐町の南斜面（山頂から方位 160〜230 度）は湯ノ台口として除く",
     "yashima_haraigawa": "由利本荘市の町丁字コード区間で旧矢島町・旧鳥海町に、旧由利町の基本単位区「西沢字南由利原」を加えて結合し、1,600 m 以上の山頂部を除いた（祓川・竜ヶ原の 1,000 m 以上は含む）",
     "yuza": "遊佐町の全町丁字を結合し、山上（1,600 m 以上と、1,000〜1,600 m の象潟口・吹浦口側）を除いた",
-    "sakata_yunodai": "酒田市の町丁字のうち飛島以外（本土。旧酒田市・旧八幡町・旧松山町・旧平田町）を結合し、1,600 m 以上の山頂部を除いた。遊佐町側の湯ノ台口中腹（1,000〜1,600 m、山頂から方位 160〜230 度）を加えた",
+    "sakata_yunodai": "酒田市の町丁字コード区間で旧八幡町（湯ノ台・草津・升田など）を選んで結合し、1,600 m 以上の山頂部を除いた。遊佐町側の湯ノ台口中腹（1,000〜1,600 m、山頂から方位 160〜230 度）を加えた（旧酒田市・旧松山町・旧平田町は 8 区分の外）",
     "tobishima": "酒田市の町丁字のうち名前が「飛島」で始まるものを結合した",
 }
 
@@ -162,7 +163,7 @@ def load_estat(code: str, cache: Path, session: requests.Session, blocks: bool =
 
 
 def former_town_areas(cache: Path, session: requests.Session, sakata: str, include_outer: bool) -> dict[str, list]:
-    """エリア id → 町丁字ポリゴンのリスト（行政界だけの段階）。"""
+    """エリア id → 町丁字ポリゴンのリスト（行政界だけの段階）。sakata は "hachiman"（既定）か "mainland"。"""
     parts: dict[str, list] = {k: [] for k in AREA_EN}
     found = {"nishizawa": 0, "baba": 0}
     for code, muni in MUNICIPALITIES.items():
@@ -376,8 +377,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE)
     ap.add_argument("--no-png", action="store_true")
-    ap.add_argument("--sakata", choices=["mainland", "hachiman"], default="mainland",
-                    help="酒田・湯ノ台の範囲: mainland=酒田市本土すべて（既定） / hachiman=旧八幡町だけ")
+    ap.add_argument("--sakata", choices=["mainland", "hachiman"], default="hachiman",
+                    help="酒田・湯ノ台の範囲: hachiman=旧八幡町だけ（既定） / mainland=酒田市本土すべて")
     ap.add_argument("--include-outer-yurihonjo", action="store_true",
                     help="旧岩城町・旧東由利町・旧大内町も本荘・西目・由利原に含める（既定は 8 区分の外）")
     args = ap.parse_args()
@@ -437,6 +438,9 @@ def main() -> int:
         print("  NG", p)
 
     counts = {k: sum(1 for s in sites if s["area"] == k) for k in areas}
+    if args.sakata == "mainland":
+        AREA_METHOD["sakata_yunodai"] = ("酒田市の町丁字のうち飛島以外（本土。旧酒田市・旧八幡町・旧松山町・旧平田町）を結合し、1,600 m 以上の山頂部を除いた。"
+                                         "遊佐町側の湯ノ台口中腹（1,000〜1,600 m、山頂から方位 160〜230 度）を加えた")
     features = []
     for a in geo["areas"]:
         k = a["id"]
