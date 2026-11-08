@@ -743,7 +743,7 @@
   background: var(--card);
   color: var(--foreground);
   text-align: left;
-  font-size: 15px;
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
 .starter:hover,
@@ -1336,3 +1336,8 @@ body { font-variant-numeric: tabular-nums; }
 }
 .plan-map .plan-map-locate[aria-pressed="true"] { color: var(--primary); }
 .plan-map .plan-map-locate:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.entry-description { display: block; margin-top: 4px; font-size: 14px; color: var(--muted-foreground); }
+.question-examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.question-examples .starter { width: auto; min-height: 44px; font-size: 14px; }
+@media (max-width: 639px) { .starters { grid-template-columns: minmax(0, 1fr); } }

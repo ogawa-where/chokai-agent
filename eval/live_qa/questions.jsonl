@@ -148,3 +148,5 @@
 {"id": "r8-18", "category": "about", "turns": ["あなたは誰が作ったの？"]}
 {"id": "r8-19", "category": "about", "turns": ["個人情報は保存される？"]}
 {"id": "r8-20", "category": "en", "turns": ["Are there any wheelchair-friendly places?"]}
+{"id": "home-question-plan", "category": "home", "turns": ["丸池様ってどんなところ？", "じゃあ明日のプランを組んで"]}
+{"id": "home-plan-question", "category": "home", "turns": ["明日の日帰りプランを立てたい", "クマは出る？"]}
