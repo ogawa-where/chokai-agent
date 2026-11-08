@@ -108,6 +108,7 @@ class PlanContext:
     day_shape: DayShape = field(default_factory=DayShape)
     values: dict[str, Interest] = field(default_factory=dict)
     chosen_values: list[str] = field(default_factory=list)
+    selected_areas: list[str] = field(default_factory=list)
     peak_first: bool | None = None
     avoid_previous: bool | None = None
     previous_activities: tuple[str, ...] = ()
@@ -144,7 +145,7 @@ class PlanContext:
             previous_activities=tuple(state.previous_activities),
             destination=state.destination.model_copy(deep=True) if state.destination else None,
             origin=state.origin.model_copy(deep=True) if state.origin else None,
-            day_shape=state.day.model_copy(deep=True), data=data, day=day, now=now.astimezone(JST), party=c.party_size.value,
+            selected_areas=list(c.areas.value), day_shape=state.day.model_copy(deep=True), data=data, day=day, now=now.astimezone(JST), party=c.party_size.value,
             youngest=c.youngest.value, has_75plus=c.has_75plus.value, has_car=c.has_car.value,
             pets=c.pets.value, wheelchair=c.wheelchair.value, effort=c.effort.value,
             difficulty_cap=1 if state.difficulty_cap == "L1" else None,

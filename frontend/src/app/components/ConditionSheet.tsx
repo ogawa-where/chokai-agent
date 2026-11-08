@@ -5,7 +5,7 @@ import { ConditionForm, type ConditionKind } from "./ConditionForm";
 export type { ConditionKind } from "./ConditionForm";
 
 export function ConditionSheet(props: {
-  pending?: { key: string; value: string | number | boolean }[];
+  pending?: { key: string; value: string | number | boolean | string[] }[];
   kind: ConditionKind;
   plan: PlanPayload;
   disabled: boolean;

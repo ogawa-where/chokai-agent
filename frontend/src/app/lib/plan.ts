@@ -58,6 +58,7 @@ export interface Cond<T> {
 }
 
 export interface Conditions {
+  areas?: Cond<string[]>;
   visit_date: Cond<string | null>;
   party_size: Cond<number>;
   youngest: Cond<Youngest>;
@@ -115,9 +116,9 @@ export type PlanAction =
   | { kind: "remove"; activity_id: string; reason: DismissReason }
   | { kind: "pin"; slot: SlotName; activity_id?: string }
   | { kind: "unpin"; slot: SlotName }
-  | { kind: "set_condition"; key: string; value: string | number | boolean }
+  | { kind: "set_condition"; key: string; value: string | number | boolean | string[] }
   // 設計書 2026-10-20 計画11：複数の条件を一度に更新する。
-  | { kind: "set_conditions"; items: { key: string; value: string | number | boolean }[] }
+  | { kind: "set_conditions"; items: { key: string; value: string | number | boolean | string[] }[] }
   | { kind: "skip_question"; key: "edit" | "start_time" | "party" | "youngest" | "has_car" | "effort" | "interest" | "values" }
   | { kind: "recompute" }
   /** 外した体験を候補に戻す（「外した体験」の一覧の「戻す」）。 */
@@ -286,6 +287,7 @@ export interface Question {
 }
 
 export interface PlanPayload {
+  areas?: { id: string; name: string }[];
   proposal_no?: number;
   proposal_note?: string;
   undo_proposal_no?: number | null;

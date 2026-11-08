@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ConditionSummary } from "../src/app/components/ConditionList";
 import { conditionRow, openConditionList } from "./helpers/conditions";
+import { ConditionSheet } from "../src/app/components/ConditionSheet";
+import { AREA_IDS } from "../src/app/lib/areas";
+import { t } from "../src/app/lib/i18n";
 import { Calendar } from "../src/app/components/Calendar";
 import { LangProvider } from "../src/app/lib/i18n";
 import { postPlan, type PlanPayload } from "../src/app/lib/plan";
@@ -57,11 +60,11 @@ it("一覧は日にち・時間・人数・車・体力・関心の行（出発�
   plan.status = "need_time";
   setup();
   const rows = () => Array.from(openConditionList().querySelectorAll<HTMLButtonElement>("button[data-kind]")).map(b => b.dataset.kind);
-  expect(rows()).toEqual(["date", "time", "party", "car", "effort", "interest"]);
+  expect(rows()).toEqual(["areas", "date", "time", "party", "car", "effort", "interest"]);
   cleanup();
   plan.plan_state.origin = { kind: "station", ref: "ORG-0001", label: "本荘キャンパス", lat: 39.4, lon: 140.0, status: "confirmed", return_trip: true };
   setup();
-  expect(rows()).toEqual(["date", "origin", "time", "party", "car", "effort", "interest"]);
+  expect(rows()).toEqual(["areas", "date", "origin", "time", "party", "car", "effort", "interest"]);
   expect(conditionRow("origin")).toHaveTextContent("本荘キャンパス発着");
 });
 it("近道とカレンダーから10/25を選び、単一の条件を送る", () => {
@@ -547,15 +550,15 @@ it.each(["ja", "en"] as const)("%s: 一覧は見出しと項目名・値の行",
   expect(list.tagName).toBe("UL");
   expect(screen.getByRole("dialog", { name: lang === "ja" ? "このプランの条件" : "Conditions for this plan" })).toBeInTheDocument();
   const buttons = within(list).getAllByRole("button");
-  expect(buttons.map(b => b.dataset.kind)).toEqual(["date", "time", "party", "car", "effort", "interest"]);
+  expect(buttons.map(b => b.dataset.kind)).toEqual(["areas", "date", "time", "party", "car", "effort", "interest"]);
   for (const button of buttons) {
     expect(button).toHaveClass("condition-row");
     expect(button.querySelector(".condition-row-label")?.textContent).toBeTruthy();
     expect(button.querySelector(".condition-row-value")?.textContent).toBeTruthy();
     expect(button.getAttribute("aria-label")).toBeTruthy();
   }
-  const labels = ["日にち", "時間", "人数", "車", "体力", "関心"];
-  if (lang === "ja") buttons.forEach((button, i) => expect(button).toHaveAttribute("aria-label", `${labels[i]}：${i === 3 ? plan.assumptions.find(a => a.key === "has_car")!.value_label : button.querySelector(".condition-row-value")!.textContent}`));
+  const labels = ["エリア", "日にち", "時間", "人数", "車", "体力", "関心"];
+  if (lang === "ja") buttons.forEach((button, i) => expect(button).toHaveAttribute("aria-label", `${labels[i]}：${i === 4 ? plan.assumptions.find(a => a.key === "has_car")!.value_label : button.querySelector(".condition-row-value")!.textContent}`));
   // 移動手段の行はプラン画面（経路あり）だけ
   expect(screen.queryByRole("radiogroup")).toBeNull();
 });
@@ -738,4 +741,61 @@ it("選択可能な日がない月へは移動できない", () => {
   fireEvent.click(next);
   expect(screen.getByRole("button", { name: "2027-01-03" })).toBeEnabled();
   expect(previous).toBeEnabled();
+});
+
+it("エリアは複数選択を下書きに保存し、組み直しで送る", () => {
+  plan.areas = [{ id: "yuza", name: "遊佐" }, { id: "nikaho_north", name: "仁賀保・金浦" }];
+  plan.plan_state.conditions.areas = { value: ["yuza"], status: "confirmed" };
+  const action = setup();
+  expect(screen.getByTestId("condition-summary")).toHaveTextContent("遊佐");
+  open("areas");
+  expect(screen.getByRole("button", { name: "遊佐（吹浦・丸池様）" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "仁賀保・金浦" }));
+  done();
+  expect(action).not.toHaveBeenCalled();
+  expect(conditionRow("areas")).toHaveTextContent("仁賀保・金浦");
+  rebuild();
+  expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "areas", value: ["yuza", "nikaho_north"] }] });
+});
+it("エリアをおまかせへ戻せる", () => {
+  plan.areas = [{ id: "yuza", name: "遊佐" }];
+  plan.plan_state.conditions.areas = { value: ["yuza"], status: "confirmed" };
+  const action = setup();
+  open("areas");
+  fireEvent.click(screen.getByRole("button", { name: "おまかせに戻す" }));
+  done();
+  expect(conditionRow("areas")).toHaveTextContent("おまかせ");
+  rebuild();
+  expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "areas", value: [] }] });
+});
+
+it("エリア未選択で payload.areas がなくても8チップを表示し、最初の2エリアを送れる", () => {
+  delete plan.areas;
+  plan.plan_state.conditions.areas = { value: [], status: "default" };
+  const action = vi.fn();
+  render(<LangProvider initial="ja"><ConditionSheet kind="areas" plan={plan} disabled={false} onClose={vi.fn()} onAction={action} /></LangProvider>);
+  const chips = screen.getAllByRole("button", { pressed: false });
+  expect(chips.map(chip => chip.textContent)).toEqual(AREA_IDS.map(id => t(`area.${id}`)));
+  expect(chips).toHaveLength(8);
+  fireEvent.click(chips[0]);
+  fireEvent.click(chips[1]);
+  expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(2);
+  done();
+  expect(action).toHaveBeenCalledWith({ kind: "set_condition", key: "areas", value: ["kisakata_nakajimadai", "nikaho_north"] });
+});
+
+it("payload.areas がない状態から2エリアを選んで組み直せる", () => {
+  delete plan.areas;
+  delete plan.plan_state.conditions.areas;
+  const action = setup();
+  open("areas");
+  expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(8);
+  fireEvent.click(screen.getByRole("button", { name: "象潟・中島台" }));
+  fireEvent.click(screen.getByRole("button", { name: "仁賀保・金浦" }));
+  done();
+  expect(conditionRow("areas")).toHaveTextContent("象潟・中島台");
+  expect(conditionRow("areas")).toHaveTextContent("仁賀保・金浦");
+  expect(action).not.toHaveBeenCalled();
+  rebuild();
+  expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "areas", value: ["kisakata_nakajimadai", "nikaho_north"] }] });
 });
