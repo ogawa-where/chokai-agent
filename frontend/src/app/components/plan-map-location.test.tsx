@@ -21,11 +21,11 @@ function mockGeo() {
     fail: () => act(() => error({ code: 1 } as GeolocationPositionError)),
   };
 }
-it("トグルで点と精度円を表示し、最初だけ全体表示、オフで監視を止める。位置を送信しない", () => {
+it("トグルで点と精度円を表示し、手で押したときは最初だけ現在地へ寄せ、オフで監視を止める。位置を送信しない", () => {
   const geo = mockGeo();
   vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
   const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
-  const fit = vi.spyOn(L.Map.prototype, "fitBounds");
+  const fit = vi.spyOn(L.Map.prototype, "setView");
   const circle = vi.spyOn(L.Circle.prototype, "onAdd");
   const dot = vi.spyOn(L.CircleMarker.prototype, "onAdd");
   const { container, unmount } = render(<PlanMap points={points} />);
@@ -40,8 +40,11 @@ it("トグルで点と精度円を表示し、最初だけ全体表示、オフ�
   expect(circle).toHaveBeenCalled();
   expect(circle.mock.instances[0].options.radius).toBe(30);
   expect(dot).toHaveBeenCalled();
+  // 見えている・いないに関わらず現在地へ寄せる（ズーム 15 以上）。2 回目の位置更新では動かさない
   expect(fit).toHaveBeenCalledTimes(1);
-  expect(fit.mock.calls[0][1]).toMatchObject({ animate: false });
+  expect(L.latLng(fit.mock.calls[0][0] as L.LatLngExpression).equals(L.latLng(35, 135))).toBe(true);
+  expect(fit.mock.calls[0][1]).toBeGreaterThanOrEqual(15);
+  expect(fit.mock.calls[0][2]).toMatchObject({ animate: false });
   geo.success(); expect(fit).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "現在地を隠す" }));
   expect(geo.clearWatch).toHaveBeenCalledWith(42);
