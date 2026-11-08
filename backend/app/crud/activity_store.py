@@ -185,6 +185,7 @@ class PlanningData:
 
     travel: dict[tuple[str, str], int] = field(default_factory=dict)
     lunch_spots: dict[str, LunchSpot] = field(default_factory=dict)
+    seasonal_foods: list[dict] = field(default_factory=list)
 
     def site_of(self, act: Activity) -> Site:
         return self.sites[act.first_site]
@@ -516,9 +517,9 @@ def load_planning_data(data_dir: Path) -> PlanningData:
             spot = LunchSpot(**{k: row[k] for k in LunchSpot.__dataclass_fields__ if k in row or k != "named_only"})
             if spot.id in lunch_spots or spot.site_id not in sites or any(a not in activity_ids for a in spot.activity_ids):
                 raise ValueError("duplicate id or unknown site/activity")
-            if spot.kind not in {"michinoeki", "visitor_center", "farm", "lodge", "onsen", "food_experience"}:
+            if spot.kind not in {"michinoeki", "visitor_center", "farm", "lodge", "onsen", "food_experience", "restaurant"}:
                 raise ValueError("invalid kind")
-            if spot.food_status not in {"confirmed", "check"} or spot.hours_status not in {"confirmed", "check"}:
+            if spot.food_status not in {"confirmed", "check"} or spot.hours_status not in {"confirmed", "check", "unconfirmed"}:
                 raise ValueError("invalid status")
             if any(not isinstance(x, dict) or not all(isinstance(x.get(l), str) and x[l] for l in ("ja", "en")) for x in (spot.name, spot.food, spot.experience)):
                 raise ValueError("missing bilingual text")
@@ -552,7 +553,7 @@ def load_planning_data(data_dir: Path) -> PlanningData:
     return PlanningData(
         activities=activities, sites=sites, areas=areas, tag_labels=tag_labels, rules=rules,
         links=links, services=services, notices=notices, facilities=facilities, skipped=tuple(skipped),
-        travel=travel, lunch_spots=lunch_spots, origins=tuple(origins), value_tags=value_tags, value_why=value_why,
+        travel=travel, lunch_spots=lunch_spots, seasonal_foods=_optional_read(data_dir / "seasonal_foods.json").get("foods", []), origins=tuple(origins), value_tags=value_tags, value_why=value_why,
         experience_lines=experience_lines, value_labels=experience.get("dimensions", {}), narratives=narratives,
     )
 

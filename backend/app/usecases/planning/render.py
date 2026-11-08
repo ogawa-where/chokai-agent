@@ -393,10 +393,12 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
                             if nearby.site_id in owner.site_ids:
                                 checks.append(f"{nearby.name['en']} has {nearby.food['en']} (check opening hours)." if lang == "en" else f"{nearby.name['ja']}に{nearby.food['ja']}があります（営業は要確認）")
                 pos = ctx.day_shape.lunch_position or "between"
+                from app.usecases.planning.lunch import food_line
+                # Keep the original five lunch cards compatible with saved payloads.
                 info = LunchInfo(links=_lunch_links(spot, lang) if spot else [],
                     kind_label=t("lunch.kind." + spot.kind, lang) if spot else None,
                     closed=_lunch_closed(spot.closed_rule, ctx.day, lang) if spot else None, spot_id=spot.id if spot else None, name=spot.name[lang] if spot else None,
-                    food=spot.food[lang] if spot else None, experience=spot.experience[lang] if spot else None,
+                    food=(food_line(spot, ctx.data, lang) if spot.id not in {"LUNCH-0001", "LUNCH-0002", "LUNCH-0003", "LUNCH-0004", "LUNCH-0005"} else spot.food[lang]) if spot else None, experience=spot.experience[lang] if spot else None,
                     hours=" / ".join(r["open"]+("–" if lang == "en" else "〜")+r["close"] for r in (spot.hours or []) if not r.get("months") or ctx.day.month in r["months"]) or None if spot else None,
                     checks=checks, packed=it.packed, position=pos,
                     near_label=ctx.data.sites[ctx.day_shape.lunch_near].display_name(lang) if ctx.day_shape.lunch_near else None,
@@ -965,6 +967,25 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
     out = [Decision(key="weather", text=weather_line),
            Decision(key="safety", text=tr("safety", parts=t("sep.list", lang).join(safety))),
            Decision(key="conditions", text=conditions), Decision(key="area", text=area_line)]
+    if res.plan:
+        from app.usecases.planning.lunch import lunch_areas
+        from app.usecases.planning.assemble import _leg
+        focus = lunch_areas(res.plan.items, ctx, res.search_areas)
+        meal = next((it for it in res.plan.items if it.spot), None)
+        if meal and ctx.data.sites[meal.spot.site_id].area not in focus:
+            site = ctx.data.sites[meal.spot.site_id]
+            previous = next((it for it in reversed(res.plan.items[:res.plan.items.index(meal)]) if it.act), None)
+            following = next((it for it in res.plan.items[res.plan.items.index(meal)+1:] if it.act), None)
+            anchor = previous or following
+            minutes, estimated = _leg(ctx, anchor.act.first_site if anchor else None, meal.spot.site_id)
+            explicit = bool(ctx.day_shape.lunch_spot or ctx.day_shape.lunch_near)
+            if lang == 'en':
+                reason = 'For your requested lunch location' if explicit else 'No documented lunch option fits this itinerary in this area'
+                text = f'{reason}, travel to {meal.spot.name[lang]} (about {minutes} minutes by car).'
+            else:
+                reason = 'ご希望の昼食の場所に合わせて' if explicit else 'この辺りには資料にある昼食の場所で行程に合う候補がないので'
+                text = f'{reason}、{meal.spot.name[lang]}まで出ます（車 約{minutes}分）。'
+            out.append(Decision(key='lunch_area', text=text))
     if ctx.peak_first is True:
         from app.usecases.planning.peak import result_text
         out.append(Decision(key="peak", text=result_text(res, ctx, slots, lang)))
