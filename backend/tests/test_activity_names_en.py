@@ -42,7 +42,7 @@ def test_all_names_and_review_sources():
     assert counts == [76, 59, 25]  # 計画40：経路の候補（道の駅・市役所・登山口・駅）を足した
     repo = root.parent.parent
     rows = list(csv.DictReader((repo / 'docs/research/activity_names_en.csv').open()))
-    assert len(rows) == 138 and len({(r['kind'], r['id']) for r in rows}) == 138
+    assert len(rows) == 141 and len({(r['kind'], r['id']) for r in rows}) == 141
     for row in rows:
         assert row['status'] in ('official', 'composed')
         source, line = row['source'].rsplit(':', 1)
