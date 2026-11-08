@@ -359,11 +359,21 @@ def apply_action(state: PlanState, action: PlanAction, *, today: Date, data, cur
                 st.origin = found
         return res
 
+    if k == "set_condition" and action.key == "areas":
+        if not isinstance(action.value, list) or any(a not in data.areas for a in action.value):
+            raise ActionError("invalid areas")
+        st.conditions.areas.value = list(dict.fromkeys(action.value))
+        st.conditions.areas.status = "confirmed" if action.value else "default"
+        st.day.edit_area = None
+        st.day.keep_only = None
+        st.excluded_areas = []
+        _push_history(st, "set_condition", "areas", None, str(action.value))
+        return res
     if k == "set_conditions":
         # 設計書 2026-10-20 計画11：コピーへ順に適用し、失敗時は全体を捨てる。組み直しは呼び出し側で1回。
         notes = []
         for item in action.items or []:
-            if item.key in {"origin", "return_trip", "destination", "destination_same", "addon", "pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
+            if item.key in {"areas", "origin", "return_trip", "destination", "destination_same", "addon", "pace", "count_morning", "count_afternoon", "count_total", "period_tag", "lunch_position", "lunch_spot", "lunch_near"}:
                 applied = apply_action(st, PlanAction(kind="set_condition", key=item.key, value=item.value),
                                        today=today, data=data, current_area=current_area, current_slots=current_slots, lang=lang)
                 st = res.state = applied.state

@@ -54,6 +54,8 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         if exclude is not None and act.id in exclude:
             continue
         act_area = data.site_of(act).area
+        if state.conditions.areas.value and act_area not in state.conditions.areas.value:
+            continue
         if area is not None and act_area != area:
             continue
         mode = assemble._mode_for(ctx, act_area)
@@ -86,7 +88,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         result.kind = 'clear'
         return result
     omakase = QuestionOption(answer=t('answer.omakase', lang), label=t('option.omakase', lang), action=PlanAction(kind='chip', chip_id='omakase'))
-    if exclude is None and not liked and area is None and not (state.intake and "values" in state.asked):
+    if exclude is None and not liked and area is None and not state.conditions.areas.value and not (state.intake and "values" in state.asked):
         tags = sorted(counts, key=lambda tag: (-counts[tag], tag))[:6]
         result.kind = 'ask'
         result.option_ids = tags
@@ -190,7 +192,7 @@ def payload(state, before, now, weather, data, lang="ja", *, area=None, place_la
     from app.usecases.planning.intake import values_ack
     from app.usecases.planning.dates import weekday_ja
     if area is None:
-        remaining = [a for a in data.areas if a not in state.excluded_areas]
+        remaining = [a for a in (state.conditions.areas.value or data.areas) if a not in state.excluded_areas]
         area = remaining[0] if len(remaining) == 1 else None
     decision = decide(state, now, weather, data, lang, area=area, place_label=place_label)
     if "experience" not in state.asked:
@@ -382,7 +384,7 @@ def more_payload(shown, now, weather, data, lang="ja"):
         # 代替の札や古い snapshot も、次にめくった後で戻ってこないよう記録する。計画58
         _push_history(state, "experience", "options", None, ",".join(shown_ids))
     seen.update(shown_ids)
-    remaining = [a for a in data.areas if a not in state.excluded_areas]
+    remaining = [a for a in (state.conditions.areas.value or data.areas) if a not in state.excluded_areas]
     decision = decide(state, now, weather, data, lang, area=remaining[0] if len(remaining) == 1 else None,
                       place_label=None, exclude=seen)
     payload = shown.model_copy(deep=True)
