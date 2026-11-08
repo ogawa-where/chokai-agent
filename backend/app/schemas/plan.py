@@ -61,9 +61,15 @@ class TimeCond(BaseModel):
     status: CondStatus = "default"
 
 
+class AreasCond(BaseModel):
+    value: list[str] = Field(default_factory=list)
+    status: CondStatus = "default"
+
+
 class Conditions(BaseModel):
     """条件（判定＝ふるい分けに使う）。既定値は §6.2。"""
 
+    areas: AreasCond = Field(default_factory=AreasCond, exclude_if=lambda v: not v.value)
     visit_date: DateCond = Field(default_factory=DateCond)
     party_size: PartySizeCond = Field(default_factory=PartySizeCond)
     youngest: YoungestCond = Field(default_factory=YoungestCond)
@@ -204,7 +210,13 @@ class PlanState(BaseModel):
 # 設計書 2026-10-20 計画11：シートの複数条件を1回の操作にまとめる。
 class ConditionItem(BaseModel):
     key: str = Field(max_length=40)
-    value: Annotated[str, Field(max_length=200)] | int | bool
+    value: Annotated[str, Field(max_length=200)] | int | bool | list[str]
+
+    @model_validator(mode="after")
+    def area_list_only(self):
+        if isinstance(self.value, list) and self.key != "areas":
+            raise ValueError("list values require areas")
+        return self
 
 
 class PlanAction(BaseModel):
@@ -216,12 +228,14 @@ class PlanAction(BaseModel):
     reason: DismissReason | None = None
     slot: SlotName | None = None
     key: str | None = Field(default=None, max_length=200, description="set_condition の項目（visit_date・effort・interest など）")
-    value: Annotated[str, Field(max_length=200)] | int | bool | None = None
+    value: Annotated[str, Field(max_length=200)] | int | bool | list[str] | None = None
 
     items: list[ConditionItem] | None = Field(default=None, min_length=1, max_length=8)
 
     @model_validator(mode="after")
     def require_condition_items(self):
+        if isinstance(self.value, list) and self.key != "areas":
+            raise ValueError("list values require areas")
         if self.kind == "set_conditions" and self.items is None:
             raise ValueError("set_conditions requires items")
         if self.kind == "skip_question" and self.key not in {"edit", "origin", "start_time", "party", "party_size", "youngest", "has_car", "effort", "interest", "values", "rain", "peak", "booking", "bear", "walk", "repeat"}:
@@ -528,6 +542,7 @@ def number_stays(slots: list[Slot]) -> list[Slot]:
 
 
 class PlanPayload(BaseModel):
+    areas: list[Area] = Field(default_factory=list, exclude_if=lambda v: not v)
     edit_result: dict | None = None
     # 直前の表示が ok でないところに組んだ最初の ok。画面は条件を開く。
     first_ok: bool = False

@@ -1,3 +1,4 @@
+import { AREA_IDS } from "../lib/areas";
 import { PlaceSearch } from "./PlaceSearch";
 import { originHereAction } from "../lib/geo";
 import { getOrigins } from "../lib/route";
@@ -26,8 +27,8 @@ import {
 } from "../lib/plan";
 import { Calendar } from "./Calendar";
 
-export type ConditionKind = "origin" | "date" | "time" | "party" | "car" | "effort" | "interest";
-type Value = string | number | boolean;
+export type ConditionKind = "areas" | "origin" | "date" | "time" | "party" | "car" | "effort" | "interest";
+type Value = string | number | boolean | string[];
 function calendarDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -65,6 +66,7 @@ export function ConditionForm({
   const max = calendarDate(last);
   const isToday = (pending.find(i => i.key === "visit_date")?.value ?? c.visit_date.value ?? plan.date) === min;
   const initial: Record<string, Value> = {
+    areas: c.areas?.value ?? [],
     origin: plan.plan_state.origin ? (plan.plan_state.origin.kind === "here" ? `here:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}` : plan.plan_state.origin.ref ?? `tap:${plan.plan_state.origin.lat},${plan.plan_state.origin.lon}`) : "",
     return_trip: plan.plan_state.origin?.return_trip ?? true,
     visit_date: c.visit_date.value ?? "",
@@ -132,7 +134,9 @@ export function ConditionForm({
   );
   const apply = () => {
     let action: PlanAction;
-    if (kind === "date" || kind === "car" || kind === "effort") {
+    if (kind === "areas") {
+      action = { kind: "set_condition", key: "areas", value: values.areas };
+    } else if (kind === "date" || kind === "car" || kind === "effort") {
       const key = kind === "date" ? "visit_date" : kind === "car" ? "has_car" : "effort";
       action = { kind: "set_condition", key, value: values[key] };
     } else {
@@ -183,7 +187,7 @@ export function ConditionForm({
     if (kind === "date") {
       answer = dateAnswer(String(values.visit_date), lang);
     } else if (kind === "time") {
-      answer = timeAnswer(values.start_time, values.end_time, plan.sunset, lang);
+      answer = timeAnswer(values.start_time as string | number, values.end_time as string | number, plan.sunset, lang);
     }
     if (answer === undefined) onAction(action);
     else onAction(action, answer);
@@ -191,6 +195,18 @@ export function ConditionForm({
   };
   return (
     <fieldset disabled={disabled || locating} aria-label={t(`conditions.${kind}`)}>
+      {kind === "areas" && <div className="flex flex-wrap gap-2">
+        {AREA_IDS.map(id => {
+          const ids = values.areas as string[];
+          const pressed = ids.includes(id);
+          return <button type="button" key={id} aria-pressed={pressed}
+            className="plan-chip min-h-11 px-3 py-2 text-base"
+            onClick={() => set("areas", pressed ? ids.filter(a => a !== id) : [...ids, id])}>
+            {t(`area.${id}`)}
+          </button>;
+        })}
+        <button type="button" className="plan-chip min-h-11 px-3 py-2 text-base" onClick={() => set("areas", [])}>{t("conditions.reset_areas")}</button>
+      </div>}
       {kind === "origin" && <>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="plan-chip min-h-11 px-3 py-2" aria-pressed={String(values.origin).startsWith("here:")} onClick={async () => {

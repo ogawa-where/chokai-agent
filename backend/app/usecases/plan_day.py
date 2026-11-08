@@ -690,6 +690,42 @@ def area_mention(user_text: str, data, *, allow_origin: bool = True) -> str | No
     return next(iter(hits)) if len(hits) == 1 else None
 
 
+def area_mentions(user_text: str, data, *, allow_origin: bool = False) -> list[str]:
+    text = _fold(user_text)
+    terms = dict(_area_terms(data))
+    aliases = {
+        "nikaho_north": ["konoura"],
+        "yuza": ["yuza"],
+        "kisakata_nakajimadai": ["kisakata", "nakajimadai"],
+        "honjo_yurihara": ["honjo", "yurihara"],
+        "hokodate_blueline": ["hokodate", "blue line"],
+        "yashima_haraigawa": ["yashima", "haraigawa"],
+        "sakata_yunodai": ["sakata", "yunodai"],
+        "tobishima": ["tobishima"],
+    }
+    for area, words in aliases.items():
+        for word in words:
+            terms[_fold(word)] = _AreaTerm(area, False)
+    # 出典: chokai_knowledge/data/site_geo.json の sites[].municipality と area。
+    # 山上の鉾立・ブルーラインと、名指し専用の飛島は市町村指定から除く。
+    municipalities = {
+        "nikaho": (["にかほ市", "にかほ", "nikaho"], ["kisakata_nakajimadai", "nikaho_north"]),
+        "yurihonjo": (["由利本荘市", "由利本荘", "ゆりほんじょう", "yurihonjo"], ["honjo_yurihara", "yashima_haraigawa"]),
+        "sakata": (["酒田市", "酒田", "さかた", "sakata"], ["sakata_yunodai"]),
+        "yuza": (["遊佐町", "遊佐", "ゆざまち", "ゆざ", "yuza"], ["yuza"]),
+    }
+    for key, (words, _) in municipalities.items():
+        for word in words:
+            terms[_fold(word)] = _AreaTerm("municipality:" + key, False)
+    hits, any_term = _area_hits(text, terms, allow_origin=allow_origin)
+    if not any_term:
+        hits, _ = _area_hits(_kana(text), _kana_terms(data), allow_origin=allow_origin)
+    for key, (_, areas) in municipalities.items():
+        if "municipality:" + key in hits:
+            hits.update(areas)
+    return [a for a in data.areas if a in hits]
+
+
 def _area_hits(t: str, terms: dict[str, _AreaTerm], *, allow_origin: bool = True) -> tuple[set[str], bool]:
     """(決まった地域の集合（強い語、無ければ弱い語）, 何かの語に当たったか)。"""
     found: list[tuple[int, int, _AreaTerm]] = []
@@ -1415,10 +1451,13 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if args.area_hint is not None:
         # 地域の指定は E1' の適合率 0.60（「象潟の方」を鉾立にした）。LLM の経路から外し、下の地名の照合で決める
         out.dropped.append(f"area_hint:{args.area_hint.value}:{args.area_hint.evidence}")
-    area = None if origin_answer else area_mention(preference_text, data, allow_origin=False)
-    if area is not None and out.state.excluded_areas != [a for a in data.areas if a != area]:
-        out.state.excluded_areas = [a for a in data.areas if a != area]
-        out.notes.append(tr("note.area", lang, area=area_name(data, area, lang)))
+    areas = [] if origin_answer else area_mentions(preference_text, data)
+    clear_areas = bool(re.search(r"エリア(?:は|を)?(?:外して|解除)|どこでもいい|anywhere|(?:clear|remove|reset).{0,15}areas?", preference_text, re.I))
+    if areas or clear_areas:
+        out.state.conditions.areas.value = [] if clear_areas else areas
+        out.state.conditions.areas.status = "default" if clear_areas else "confirmed"
+        out.state.excluded_areas = []
+        out.state.day.edit_area = None
 
     # 関心（嗜好）。1回に2つまで。嫌い・苦手の向きは、根拠の語句に否定・嫌いの言葉があるときだけ
     # （「車がない」から「ドライブ・自転車を控える」を作った実例。車が無いことは嫌いの表明ではない）
@@ -1527,6 +1566,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
 def _without_area(state: PlanState) -> dict:
     d = state.model_dump(mode="json")
     d.pop("excluded_areas", None)
+    # 地名の照合だけでは変更扱いにしない（例: 「元滝の駐車場は？」）。
+    # 地域を移動する処理は状態全体の差分を見る。従来の excluded_areas と同じ扱い。
+    d["conditions"].pop("areas", None)
     return d
 
 
