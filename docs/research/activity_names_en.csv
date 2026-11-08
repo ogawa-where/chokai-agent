@@ -106,7 +106,7 @@ site,SITE-0031,象潟新産業支援センター「しまのま」,Shimanoma Kis
 site,SITE-0032,土田牧場,Tsuchida Farm,official,chokai_knowledge/data/experience_tags.json:1577,Existing English name in knowledge data.
 site,SITE-0033,ゆり高原ホースパーク,Yuri Kogen Horse Park,official,chokai_knowledge/data/experience_tags.json:1641,Existing English name in knowledge data.
 site,SITE-0034,ハーブワールドAKITA,Herb World AKITA,composed,chokai_knowledge/data/experience_tags.json:1741,Proper noun evidence: World; remaining name composed from Japanese.
-site,SITE-0035,四季の森 しらい自然館,Shiki no Mori Shirai Nature Center,official,chokai_knowledge/data/lunch_spots.json:193,Existing English name in knowledge data.
+site,SITE-0035,四季の森 しらい自然館,Shiki no Mori Shirai Nature Center,official,chokai_knowledge/data/lunch_spots.json:208,Existing English name in knowledge data.
 site,SITE-0036,天寿酒造,Tenju Shuzo,composed,chokai_knowledge/08_体験アクティビティ総覧.md:1045,Proper noun evidence: Tenju; remaining name composed from Japanese. Shuzo retained as operator name; brewery is the descriptor.
 site,SITE-0037,鳥海山国際禅堂（高建寺）,Mount Chokai International Zendo (Kokenji),composed,chokai_knowledge/data/experience_tags.json:1843,Proper noun evidence: Kokenji; remaining name composed from Japanese.
 site,SITE-0038,杉沢熊野神社,Sugisawa Kumano Shrine,official,chokai_knowledge/data/experience_tags.json:1877,Existing English name in knowledge data.
@@ -126,11 +126,14 @@ site,SITE-0051,ボートプラザ アクアパル,Boat Plaza Aqua Pal,composed,c
 site,SITE-0052,森子大物忌神社,Moriko Omonoimi Shrine,official,chokai_knowledge/data/experience_tags.json:1810,Existing English name in knowledge data.
 site,SITE-0053,由利本荘市矢島町（矢島カップ会場）,"Yashima, Yurihonjo (Yashima Cup Venue)",composed,chokai_knowledge/03_動植物生態系.md:380,Proper noun evidence: Yurihonjo; remaining name composed from Japanese.
 site,SITE-0054,ゆざっとプラザ（JR遊佐駅）,Yuzatto Plaza (JR Yuza Station),composed,chokai_knowledge/05_歴史文化観光.md:154,Proper noun evidence: Yuza; remaining name composed from Japanese.
-site,SITE-0055,鳥海温泉 遊楽里,Chokai Onsen Yurari,official,chokai_knowledge/data/lunch_spots.json:290,Existing English name in knowledge data.
+site,SITE-0055,鳥海温泉 遊楽里,Chokai Onsen Yurari,official,chokai_knowledge/data/lunch_spots.json:310,Existing English name in knowledge data.
 site,SITE-0056,御室（山頂大物忌神社・御室参籠所）,Omuro (Summit Omonoimi Shrine and Omuro Lodge),composed,chokai_knowledge/data/experience_tags.json:124,Proper noun evidence: Omonoimi; remaining name composed from Japanese.
 site,SITE-0057,河原宿・あざみ坂（湯ノ台口中腹）,Kawarajuku and Azamizaka (Yunodai Trail),composed,chokai_knowledge/data/gate_rules.json:2580,Proper noun evidence: Kawarajuku; remaining name composed from Japanese.
 site,SITE-0058,大平（吹浦口）,Odaira (Fukura Trailhead),composed,chokai_knowledge/05_歴史文化観光.md:214,Proper noun evidence: Trailhead; remaining name composed from Japanese.
 site,SITE-0059,農林漁業体験実習館さんゆう（遊佐町吉出）,"Sanyu Farming, Forestry and Fishing Experience Center",composed,chokai_knowledge/data/experience_tags.json:1978,Proper noun evidence: Fishing; remaining name composed from Japanese.
+site,SITE-0060,鳥海山荘,Chokai Sanso,official,chokai_knowledge/data/lunch_spots.json:370,Existing English name in knowledge data.
+site,SITE-0061,フォレスタ鳥海,Foresta Chokai,official,chokai_knowledge/data/lunch_spots.json:428,Existing English name in knowledge data.
+site,SITE-0062,サンセット十六羅漢,Sunset Juroku Rakan,official,chokai_knowledge/data/lunch_spots.json:533,Existing English name in knowledge data.
 origin,ORG-0006,道の駅おおうち「ぽぽろっこ」,Roadside Station Ouchi Poporokko,composed,backend/app/crud/aliases.json:31,Proper noun evidence: Ouchi; remaining name composed from Japanese.
 origin,ORG-0001,道の駅象潟「ねむの丘」,Roadside Station Kisakata Nemu-no-Oka,official,chokai_knowledge/data/lunch_spots.json:10,Existing English name in knowledge data.
 origin,ORG-0002,道の駅鳥海「ふらっと」,Roadside Station Chokai Furatto,composed,chokai_knowledge/02_地形地質.md:65,Proper noun evidence: Chokai; remaining name composed from Japanese.
