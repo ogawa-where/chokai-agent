@@ -1341,3 +1341,8 @@ body { font-variant-numeric: tabular-nums; }
 .question-examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .question-examples .starter { width: auto; min-height: 44px; font-size: 14px; }
 @media (max-width: 639px) { .starters { grid-template-columns: minmax(0, 1fr); } }
+
+.area-map-label { min-height:64px; width:96px; padding:2px; font-size:14px; line-height:1.25; white-space:normal; color:var(--foreground); background:var(--card); border:1px solid var(--primary); border-radius:var(--radius-control); cursor:pointer; }
+.area-map-label[aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); border-width:2px; }
+.area-map-island { position:absolute; top:12px; right:8px; z-index:450; min-height:44px; padding:8px; background:var(--card); color:var(--foreground); border:1px solid var(--border); border-radius:var(--radius-control); font-size:14px; }
+.area-selection-map { height:52dvh; min-height:300px; }

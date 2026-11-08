@@ -18,6 +18,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      "/areas": { target: BACKEND, changeOrigin: true },
       "/stt": { target: BACKEND, changeOrigin: true },
       "/chat": { target: BACKEND, changeOrigin: true },
       "/model": { target: BACKEND, changeOrigin: true },

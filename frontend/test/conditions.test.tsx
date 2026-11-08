@@ -799,3 +799,19 @@ it("payload.areas がない状態から2エリアを選んで組み直せる", (
   rebuild();
   expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "areas", value: ["kisakata_nakajimadai", "nikaho_north"] }] });
 });
+
+
+it("エリアの地図で決めた範囲は下書きになり組み直すと送る", async () => {
+  vi.useRealTimers();
+  const boundary = await import("../../chokai_knowledge/data/area_boundaries.geojson?raw");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundary.default) }));
+  const action = setup();
+  open("areas");
+  fireEvent.click(screen.getByRole("button", { name: "地図で選ぶ" }));
+  fireEvent.click(await screen.findByRole("button", { name: "飛島を選ぶ" }));
+  fireEvent.click(screen.getByRole("button", { name: "この範囲で組む" }));
+  expect(action).not.toHaveBeenCalled();
+  done();
+  rebuild();
+  expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "areas", value: ["tobishima"] }] });
+});

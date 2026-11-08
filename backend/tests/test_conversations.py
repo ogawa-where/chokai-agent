@@ -1342,3 +1342,18 @@ def test_home_start_plan_saves_only_assistant_and_operation(client, repos, monke
     assert messages[-1].content == body["reply_message"]
     events = repos._events
     assert any(e.kind == "start_plan" and e.conversation_id == conv_id and e.data == {"kind": "chip", "key": "start_plan"} for e in events)
+
+
+def test_home_start_plan_with_areas(client, repos, monkeypatch):
+    from app.core.settings import get_settings
+    monkeypatch.setattr(get_settings(), "question_writer", False)
+    _register(client)
+    conv_id = client.post("/conversations").json()["conversation"]["id"]
+    action = {"kind": "chip", "key": "start_plan", "areas": ["yuza", "tobishima"]}
+    response = client.post("/plan", json={"conversation_id": conv_id, "action": action})
+    assert response.status_code == 200, response.text
+    assert response.json()["plan"]["plan_state"]["conditions"]["areas"] == {"value": action["areas"], "status": "confirmed"}
+    assert response.json()["plan"]["question"]
+    assert any(e.kind == "start_plan" and e.data == action for e in repos._events)
+    action["areas"] = ["unknown"]
+    assert client.post("/plan", json={"conversation_id": conv_id, "action": action}).status_code == 422

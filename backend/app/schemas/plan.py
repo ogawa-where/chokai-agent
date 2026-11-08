@@ -230,6 +230,8 @@ class PlanAction(BaseModel):
     key: str | None = Field(default=None, max_length=200, description="set_condition の項目（visit_date・effort・interest など）")
     value: Annotated[str, Field(max_length=200)] | int | bool | list[str] | None = None
 
+    areas: list[str] | None = Field(default=None, max_length=8, exclude_if=lambda v: v is None)
+
     items: list[ConditionItem] | None = Field(default=None, min_length=1, max_length=8)
 
     @model_validator(mode="after")
@@ -253,7 +255,7 @@ class PlanAction(BaseModel):
     def storage_fields(self) -> dict:
         """操作に必要な欄だけを保存する。"""
         if self.kind == "chip" and self.key == "start_plan":
-            return {"kind": "chip", "key": "start_plan"}
+            return {"kind": "chip", "key": "start_plan", **({"areas": self.areas} if self.areas else {})}
         fields = {"edit": {"value"}, "skip_question": {"key"}, "chip": {"chip_id"}, "remove": {"activity_id", "reason"},
                   "pin": {"activity_id", "slot"}, "unpin": {"slot"},
                   "set_condition": {"key", "value"}, "set_conditions": {"items"}, "restore": {"activity_id"}}

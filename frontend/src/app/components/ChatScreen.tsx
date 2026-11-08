@@ -1,3 +1,4 @@
+import { AreaMapSheet } from "./AreaMapSheet";
 import { ProposalComparison } from "./ProposalComparison";
 import { VoiceInputButton } from "./VoiceInputButton";
 import { ModelBadge } from "./ModelBadge";
@@ -1180,7 +1181,8 @@ export function ChatScreen({
     </div>
   );
 
-  const startPlan = async () => {
+  const [areaMapOpen, setAreaMapOpen] = useState(false);
+  const startPlan = async (areas: string[] = []) => {
     if (inputLocked) return;
     setPending(true);
     try {
@@ -1193,7 +1195,7 @@ export function ChatScreen({
         setConversationId(id);
         onConversation?.(id);
       }
-      const action: PlanAction = { kind: "chip", key: "start_plan" };
+      const action: PlanAction = { kind: "chip", key: "start_plan", ...(areas.length ? { areas } : {}) };
       const payload = await (postPlan ? postPlan(id, action) : defaultPostPlan(id, action));
       planner.receive(payload);
       setRefreshKey(k => k + 1);
@@ -1211,7 +1213,7 @@ export function ChatScreen({
   const startersBlock = (
     <div className="mt-8 w-full">
       <div className="starters" role="group" aria-label={t("chat.examples")}>
-        <button className="starter" disabled={inputLocked} onClick={() => void startPlan()}>
+        <button className="starter" disabled={inputLocked} onClick={() => setAreaMapOpen(true)}>
           <span>{t("chat.plan_entry")}</span>
           <span className="entry-description">{t("chat.plan_description")}</span>
         </button>
@@ -1419,6 +1421,7 @@ export function ChatScreen({
     // スクロール領域が内容高さのまま＝スクロールせず、はみ出しは親の
     // overflow-hidden に切られて下端が読めなくなる）。
     <div className="h-full flex overflow-hidden bg-background" data-testid="chat-layout">
+      <AreaMapSheet open={areaMapOpen} onClose={() => setAreaMapOpen(false)} onApply={areas => { setAreaMapOpen(false); void startPlan(areas); }} />
       {desktop && sidebar}
       {!desktop && drawerOpen && <div data-testid="sidebar-drawer" className="fixed inset-0 z-50 bg-black/30" onClick={() => setDrawerOpen(false)}>
         <div ref={drawerRef} role="dialog" aria-modal="true" aria-label={t("side.menu")} className="h-full w-[min(78%,320px)] overflow-hidden bg-card border-r border-border [&>nav]:w-full" onClick={(event) => event.stopPropagation()}>{sidebar}</div>
