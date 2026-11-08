@@ -318,7 +318,7 @@ def _lunch_choice(items, ctx, position, named=None):
         if ctx.day_shape.lunch_near and cost > (60 if named else 30 + ctx.day_shape.lunch_search_extra):
             continue
         value = sum(spot.value_tags.get(v, 0) for v in ctx.chosen_values)
-        choices.append(((cost, -value, spot.id), spot, begin, checks, suffix))
+        choices.append(((int(bool(ctx.selected_areas) and ctx.data.sites[spot.site_id].area not in ctx.selected_areas), cost, -value, spot.id), spot, begin, checks, suffix))
     return min(choices, key=lambda x: x[0]) if choices else None
 
 
@@ -430,6 +430,8 @@ def extensions(plan, ctx, evaluator, *, offer=False, only=None, excluded=()):
     out = []
     for a in ctx.data.activities.values():
         area = ctx.data.site_of(a).area
+        if ctx.selected_areas and area not in ctx.selected_areas:
+            continue
         if only and a.id != only:
             continue
         if a.id in used or a.first_site in sites or sum(it.act.primary_tag == a.primary_tag for it in acts) >= 2:
@@ -532,6 +534,8 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     if keep:
         cap = max(cap, len(keep))
         search_areas = [ctx.day_shape.edit_area or ctx.data.site_of(ctx.data.activities[keep[0]]).area]
+    if ctx.selected_areas:
+        search_areas = [a for a in ctx.selected_areas if a not in excluded_areas]
     ranked = []
     usable_areas = set()
     lunch_required = ctx.start < 720 and ctx.end >= 810 and not ctx.day_shape.lunch_skip

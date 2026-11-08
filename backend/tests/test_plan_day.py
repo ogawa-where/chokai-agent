@@ -125,7 +125,7 @@ def test_area_hint_ignored_and_weather_mode_rain_only(data):
     out = apply_args(a, state(DAY), "飛島に行きたい", TODAY, data)
     assert out.state.weather_mode == "auto"  # 根拠「雨でも」が発話に無い
     # 地域は LLM の area_hint でなく、発話の地名「飛島」から決まる
-    assert set(out.state.excluded_areas) == set(data.areas) - {"tobishima"}
+    assert out.state.conditions.areas.value == ["tobishima"]
     a2 = args(weather_mode={"value": "fair", "evidence": "晴れ"})
     assert apply_args(a2, state(DAY), "晴れの日に行きたい", TODAY, data).state.weather_mode == "auto"
     a3 = args(weather_mode={"value": "rain", "evidence": "雨でも"})
@@ -989,3 +989,16 @@ def test_unparsable_llm_time_text_falls_back_to_the_utterance(data, start_text):
     out = apply_args(args(start_text=start_text), state(DAY), "車なしで、明日の午前から", TODAY, data, time_from_text=True)
     assert out.state.conditions.start_time.value == 9 * 60
     assert f"start_text:{start_text}" in out.dropped
+
+@pytest.mark.parametrize('text', ['エリアは外して', 'どこでもいい', 'Remove the area restriction', 'Anywhere is fine'])
+def test_clear_selected_areas(data, text):
+    st = state(DAY)
+    st.conditions.areas.value = ['yuza']
+    result = apply_args(args(), st, text, TODAY, data)
+    assert result.state.conditions.areas.value == []
+    assert 'areas' not in result.state.model_dump()['conditions']
+
+@pytest.mark.parametrize('text', ['仁賀保と遊佐で', 'Konoura and Yuza'])
+def test_apply_multiple_selected_areas(data, text):
+    result = apply_args(args(), state(DAY), text, TODAY, data)
+    assert set(result.state.conditions.areas.value) == {'nikaho_north', 'yuza'}

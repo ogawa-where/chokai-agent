@@ -1,3 +1,4 @@
+import { AREA_IDS } from "../lib/areas";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 // 条件は 1 行の要約で示し、押すと設定の一覧（縦の行）で直す（計画89。検索条件の要約バー→一覧の型）。
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,9 +9,10 @@ import type { RouteSearch } from "../lib/useRouteSearch";
 import { BottomSheet } from "./BottomSheet";
 import { ConditionForm, type ConditionKind } from "./ConditionForm";
 
-export type Item = { key: string; value: string | number | boolean };
+export type Item = { key: string; value: string | number | boolean | string[] };
 const PARTY_KEYS = ["party_size", "youngest", "has_75plus", "wheelchair", "pets"];
 const GROUPS: { kind: ConditionKind; keys: string[] }[] = [
+  { kind: "areas", keys: ["areas"] },
   { kind: "date", keys: ["visit_date"] },
   { kind: "origin", keys: ["origin", "destination", "destination_same", "return_trip"] },
   { kind: "time", keys: ["start_time", "end_time"] },
@@ -19,7 +21,7 @@ const GROUPS: { kind: ConditionKind; keys: string[] }[] = [
   { kind: "effort", keys: ["effort"] },
   { kind: "interest", keys: ["interest", "interests"] },
 ];
-const ORDER = ["origin", "destination", "destination_same", "return_trip", "visit_date", "start_time", "end_time", ...PARTY_KEYS, "has_car", "effort", "interest"];
+const ORDER = ["areas", "origin", "destination", "destination_same", "return_trip", "visit_date", "start_time", "end_time", ...PARTY_KEYS, "has_car", "effort", "interest"];
 const FLAGS = { has_75plus: "conditions.senior", wheelchair: "conditions.wheelchair", pets: "conditions.pets" } as const;
 
 // 行の値と要約は同じ作り方にする（下書きがあればその値）。
@@ -76,6 +78,13 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
   const valueOf = (kind: ConditionKind) => {
     const group = GROUPS.find(g => g.kind === kind)!;
     const pending = draft.filter(i => group.keys.includes(i.key));
+    if (kind === "areas") {
+      const ids = (pending[0]?.value ?? plan.plan_state.conditions.areas?.value ?? []) as string[];
+      return { pending, value: ids.length ? ids.flatMap(id => {
+        const area = AREA_IDS.find(area => area === id);
+        return area ? [t(`area.${area}`)] : [];
+      }).join(sep) : t("conditions.areas_auto") };
+    }
     if (kind === "origin") return { pending, value: originValue() };
     if (kind === "interest") {
       const selected = INTEREST_TAGS.filter(tag => {
@@ -105,6 +114,7 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
     const origin = plan.plan_state.origin;
     return [
       origin ? t("conditions.summary_origin", { v: placeName(origin) }) : "",
+      ((draft.find(i => i.key === "areas")?.value as string[] | undefined) ?? plan.plan_state.conditions.areas?.value ?? []).length ? valueOf("areas").value : "",
       valueOf("time").value,
       valueOf("party").value.split(sep)[0],
       t(car ? "conditions.summary_car" : "conditions.summary_no_car"),
