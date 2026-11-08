@@ -27,6 +27,9 @@ def catalog_answer(turn, data):
     children = children_answer(turn, data)
     if children:
         return children
+    seasonal = seasonal_food_answer(turn, data)
+    if seasonal:
+        return seasonal
     lunch = lunch_answer(turn, data)
     if lunch:
         return lunch
@@ -60,11 +63,15 @@ def catalog_answer(turn, data):
 
 def lunch_answer(turn, data):
     text = turn.user_text
-    if not re.search(r'(?:お昼|昼食|ランチ).*?(?:どこ|場所|おすすめ|何)|ご当地グルメ|郷土料理', text):
+    if not re.search(r'(?:お昼|昼食|ランチ).*?(?:どこ|場所|おすすめ|何)|(?:lunch).*?(?:where|options|recommend)|(?:where|options|recommend).*?lunch', text, re.I):
         return None
-    if re.search(r'組んで|替えて|変えて|外して', text):
+    # Shown English plans keep the established search/edit routing.
+    # During intake, lunch wishes must reach the preference parser.
+    if re.search(r'\blunch\b', text, re.I) and (turn.plan_payload or not re.search(r'\b(?:where|options|recommend)\b', text, re.I)):
         return None
-    from app.usecases.planning.lunch import spot_open
+    if re.search(r'組んで|替えて|変えて|外して|\b(?:pick|choose|select)\b', text, re.I):
+        return None
+    from app.usecases.planning.lunch import spot_open, MUNICIPALITIES_EN
     day = (turn.plan_payload.date if turn.plan_payload and turn.plan_payload.date else
            (turn.now or datetime.now(JST)).astimezone(JST).date())
     # 道路の閉鎖判定も既存の昼食チェックに委ねる。
@@ -81,19 +88,22 @@ def lunch_answer(turn, data):
         near = 0 if anchor is None else (site.lat-data.sites[anchor.site_id].lat)**2 + (site.lon-data.sites[anchor.site_id].lon)**2
         return (spot.id != selected, near, spot.id)
     spots.sort(key=key)
-    regions = [('にかほ・象潟', ['にかほ']), ('遊佐・庄内', ['遊佐', '酒田'])]
-    requested = next((words for label, words in regions if any(w in text for w in words) or label in text), None)
+    regions = [('にかほ市', ['にかほ', '象潟', '金浦', '仁賀保', 'nikaho', 'kisakata']), ('遊佐町', ['遊佐', '吹浦', 'yuza', 'fukura']), ('酒田市', ['酒田', '湯ノ台', 'sakata', 'yunodai']), ('由利本荘市', ['由利本荘', '矢島', '法体', 'yurihonjo', 'yashima'])]
+    requested = next((label for label, words in regions if any(w in text.lower() for w in words)), None)
     if requested:
-        spots = [s for s in spots if any(w in data.sites[s.site_id].municipality for w in requested)]
+        spots = [s for s in spots if data.sites[s.site_id].municipality == requested]
     rows = []
     for spot in spots[:4]:
         site = data.sites[spot.site_id]
-        prefix = '今のプランのお昼：' if spot.id == selected else ''
-        rows.append(f'・{site.municipality}：{prefix}{spot.name["ja"]}（{spot.food["ja"]}）')
+        prefix = ('Current plan lunch: ' if turn.lang == 'en' else '今のプランのお昼：') if spot.id == selected else ''
+        lang = turn.lang
+        landmark = site.display_name(lang)
+        municipality = MUNICIPALITIES_EN.get(site.municipality, site.municipality) if lang == 'en' else site.municipality
+        rows.append(f'・{municipality}：{prefix}{spot.name[lang]}（{landmark}）— {spot.food[lang]}')
     if not rows:
-        return 'その地域の昼食候補は、手元の資料では確認できませんでした。'
-    return ('昼食の候補です。\n' + '\n'.join(rows)
-            + '\n営業時間・予約は各施設にご確認ください。')
+        return 'No lunch options for that area could be confirmed in the materials.' if turn.lang == 'en' else 'その地域の昼食候補は、手元の資料では確認できませんでした。'
+    return (('Lunch options:\n' if turn.lang == 'en' else '昼食の候補です。\n') + '\n'.join(rows)
+            + ('\nPlease check hours and reservations with each facility.' if turn.lang == 'en' else '\n営業時間・予約は各施設にご確認ください。'))
 
 
 # 展示・牧場見学を中心に、年齢制限のあるスポーツや酒蔵を混ぜない。
@@ -199,3 +209,23 @@ def access_answer(turn, data):
             lines.append('、'.join(prohibited[:3]) + 'はペット同伴不可です。')
         return ''.join(lines) + '記載のない場所は同伴できると確認できていません。利用前に施設へご確認ください。'
     return None
+
+
+def seasonal_food_answer(turn, data):
+    if not re.search(r'ご当地グルメ|名物|郷土料理|local (?:food|cuisine|specialt)|regional (?:food|cuisine|specialt)', turn.user_text, re.I):
+        return None
+    month = (turn.now or datetime.now(JST)).astimezone(JST).month
+    lang = turn.lang
+    rows = []
+    certainty = {'固定': 0, '要検証': 1, '未確認': 2, '未検証': 3}
+    for food in sorted(data.seasonal_foods, key=lambda food: certainty.get(food['status'], 0)):
+        if month not in food['months']:
+            continue
+        uncertain = food['status'] in {'未検証', '要検証', '未確認'}
+        note = (' (season/details unconfirmed)' if lang == 'en' else '（旬・詳細は未確認）') if uncertain else ''
+        rows.append('・' + food['name'][lang] + note + ' — ' + food['places'][lang])
+        if len(rows) == 4:
+            break
+    if lang == 'en':
+        return f'Local foods for month {month} in the food calendar:\n' + '\n'.join(rows) + '\nCheck availability locally. Seasonal foods do not imply permission to forage; park and forest restrictions apply.'
+    return f'{month}月の食の旬カレンダーから紹介します。\n' + '\n'.join(rows) + '\n提供状況は現地で確認してください。山菜・きのこは旬でも採取禁止の場所があります。'

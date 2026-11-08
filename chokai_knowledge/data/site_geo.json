@@ -1927,6 +1927,81 @@
       "confidence": "confirmed",
       "note": "スノーシュー等の集合場所。酒田遊佐線沿い",
       "name_en": "Sanyu Farming, Forestry and Fishing Experience Center"
+    },
+    {
+      "id": "SITE-0060",
+      "name_ja": "鳥海山荘",
+      "name_en": "Chokai Sanso",
+      "point": {
+        "lat": 39.030763,
+        "lon": 140.032907,
+        "kind": "facility"
+      },
+      "area": "sakata_yunodai",
+      "zone": "foothill",
+      "municipality": "酒田市",
+      "municipality_code": "06204",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "places_osm.json の同名地物",
+          "url": "https://www.openstreetmap.org/node/5862583451"
+        }
+      ],
+      "confidence": "confirmed",
+      "verified_at": "2026-11-09",
+      "note": "酒田市草津字湯ノ台66-1"
+    },
+    {
+      "id": "SITE-0061",
+      "name_ja": "フォレスタ鳥海",
+      "name_en": "Foresta Chokai",
+      "point": {
+        "lat": 39.173989,
+        "lon": 140.117498,
+        "kind": "facility"
+      },
+      "area": "yashima_haraigawa",
+      "zone": "foothill",
+      "municipality": "由利本荘市",
+      "municipality_code": "05210",
+      "prefecture": "秋田県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "places_osm.json の同名地物",
+          "url": "https://www.openstreetmap.org/node/683962544"
+        }
+      ],
+      "confidence": "confirmed",
+      "verified_at": "2026-11-09",
+      "note": "由利本荘市鳥海町猿倉奥山前8-45"
+    },
+    {
+      "id": "SITE-0062",
+      "name_ja": "サンセット十六羅漢",
+      "name_en": "Sunset Juroku Rakan",
+      "point": {
+        "lat": 39.073054,
+        "lon": 139.869772,
+        "kind": "facility"
+      },
+      "area": "yuza",
+      "zone": "foothill",
+      "municipality": "遊佐町",
+      "municipality_code": "06461",
+      "prefecture": "山形県",
+      "sources": [
+        {
+          "org": "OpenStreetMap contributors (ODbL)",
+          "how": "places_osm.json の同名地物",
+          "url": "https://www.openstreetmap.org/node/5021916130"
+        }
+      ],
+      "confidence": "confirmed",
+      "verified_at": "2026-11-09",
+      "note": "十六羅漢岩の売店・食堂"
     }
   ]
 }

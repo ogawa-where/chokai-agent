@@ -269,8 +269,9 @@ def _site(it):
     return it.act.first_site if it.act else it.spot.site_id if it.spot else None
 
 
-def _lunch_choice(items, ctx, position, named=None):
-    from app.usecases.planning.lunch import spot_open
+def _lunch_choice(items, ctx, position, named=None, search_areas=None):
+    from app.usecases.planning.lunch import spot_open, lunch_areas, area_rank
+    focus = lunch_areas(items, ctx, search_areas)
     lunch = next((it for it in items if it.kind == "lunch"), None)
     if lunch is None or lunch.packed:
         return None
@@ -281,6 +282,9 @@ def _lunch_choice(items, ctx, position, named=None):
     choices = []
     for spot in ctx.data.lunch_spots.values():
         if (named and spot.id != named) or (not named and spot.named_only):
+            continue
+        rank = area_rank(ctx.data.sites[spot.site_id].area, focus)
+        if not named and rank == 2:
             continue
         ab = _leg(ctx, a, b)[0]
         am = _leg(ctx, a, spot.site_id)[0]
@@ -318,11 +322,12 @@ def _lunch_choice(items, ctx, position, named=None):
         if ctx.day_shape.lunch_near and cost > (60 if named else 30 + ctx.day_shape.lunch_search_extra):
             continue
         value = sum(spot.value_tags.get(v, 0) for v in ctx.chosen_values)
-        choices.append(((int(bool(ctx.selected_areas) and ctx.data.sites[spot.site_id].area not in ctx.selected_areas), cost, -value, spot.id), spot, begin, checks, suffix))
+        outside_selected = int(bool(ctx.selected_areas) and ctx.data.sites[spot.site_id].area not in ctx.selected_areas)
+        choices.append(((outside_selected, rank, cost, -value, spot.id), spot, begin, checks, suffix))
     return min(choices, key=lambda x: x[0]) if choices else None
 
 
-def _finish(items, ctx):
+def _finish(items, ctx, search_areas=None):
     from dataclasses import replace
     items = [copy(it) for it in items]
     lunch = next((it for it in items if it.kind == "lunch"), None)
@@ -335,9 +340,9 @@ def _finish(items, ctx):
         has_next = any(it.act for it in items[i + 1:])
         # 前（午前）か次（午後）の体験が無い位置は選択肢にしない（午後が自由時間の日に「午後の近く」を出さない）
         want = [p for p, ok in (("between", has_prev and has_next), ("morning", has_prev), ("afternoon", has_next)) if ok]
-        choices = {p: _lunch_choice(items, ctx, p) for p in ("between", "morning", "afternoon") if p in want or p == pos}
+        choices = {p: _lunch_choice(items, ctx, p, search_areas=search_areas) for p in ("between", "morning", "afternoon") if p in want or p == pos}
         lunch.lunch_options = {p: c[1] if c else None for p, c in choices.items()}
-        choice = _lunch_choice(items, ctx, pos, ctx.day_shape.lunch_spot) if ctx.day_shape.lunch_spot else choices[pos]
+        choice = _lunch_choice(items, ctx, pos, ctx.day_shape.lunch_spot, search_areas) if ctx.day_shape.lunch_spot else choices[pos]
         if choice:
             _, lunch.spot, lunch.begin, lunch.lunch_checks, suffix = choice
             lunch.end = lunch.begin + 60
@@ -651,7 +656,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     d = ctx.day_shape
     lunch_wish = bool(d.lunch_spot or d.lunch_near or d.lunch_position)
     for key, candidate in rerank:
-        candidate.items = _finish(candidate.items, ctx)
+        candidate.items = _finish(candidate.items, ctx, search_areas)
         if ctx.end-ctx.start >= 360:
             key = (*key[:4], unused_minutes(candidate.items, ctx) >= 90, *key[5:])
         bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot for it in candidate.items) else 0.0
@@ -674,7 +679,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     chosen, chosen_key = None, None
     for key, candidate in ranked:
         if id(candidate) not in finished:
-            candidate.items = _finish(candidate.items, ctx)
+            candidate.items = _finish(candidate.items, ctx, search_areas)
         if _includes_fit(candidate.items, includes, ctx) and not verify_fn(candidate, ctx):
             chosen, chosen_key = candidate, key
             chosen.free_slots = sum(it.is_free for it in chosen.items)
