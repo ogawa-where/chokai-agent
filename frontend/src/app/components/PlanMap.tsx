@@ -588,7 +588,13 @@ export default function PlanMap({
           radius: 7, color: "#fff", weight: 3,
           fillColor: "#2563eb", fillOpacity: 1, interactive: false,
         }).addTo(layer);
-        if (first && (!Number.isFinite(map.getZoom()) || !map.getBounds().contains(point))) {
+        const animate = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        if (first && manualLocateRef.current) {
+          // 手で押したときは、見えていても必ず現在地へ寄せる（Google マップの現在地ボタンと同じ）。
+          // 自動オン（現在地発着）は下の「プラン全体＋現在地」を優先する。
+          const zoom = Number.isFinite(map.getZoom()) ? Math.max(map.getZoom(), 15) : 15;
+          map.setView(point, zoom, { animate });
+        } else if (first && (!Number.isFinite(map.getZoom()) || !map.getBounds().contains(point))) {
           const current = locationBoundsRef.current;
           const bounds = L.latLngBounds([point, ...[
             ...current.points,
@@ -598,8 +604,7 @@ export default function PlanMap({
           for (const leg of current.legs ?? [])
             for (const [lon, lat] of leg.geometry.coordinates) bounds.extend([lat, lon]);
           map.fitBounds(bounds, {
-            paddingTopLeft: [64, 64], paddingBottomRight: [36, 36], maxZoom: 15,
-            animate: !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+            paddingTopLeft: [64, 64], paddingBottomRight: [36, 36], maxZoom: 15, animate,
           });
         }
         first = false;
