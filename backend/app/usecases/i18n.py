@@ -1038,6 +1038,7 @@ T.update(_kv({
     "lunch.option.afternoon": ("午後の体験の近くで食べる", "Near the afternoon stop"),
     "lunch.kind.michinoeki": ("道の駅", "Roadside station"),
     "lunch.kind.farm": ("牧場", "Farm"),
+    "lunch.kind.restaurant": ("食堂", "Restaurant"),
     "lunch.kind.lodge": ("山荘", "Lodge"),
     "lunch.kind.food_experience": ("食の体験", "Food experience"),
     "lunch.kind.onsen": ("温泉施設", "Hot spring facility"),

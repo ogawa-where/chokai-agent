@@ -1,0 +1,325 @@
+{
+  "schema_version": "1.0.0",
+  "foods": [
+    {
+      "name": {
+        "ja": "天然岩ガキ",
+        "en": "Natural rock oysters"
+      },
+      "months": [
+        6,
+        7,
+        8
+      ],
+      "period": "**6月上旬〜8月下旬**",
+      "status": "漁期は年更新",
+      "places": {
+        "ja": "にかほっと内「土田水産」（小砂川産の店頭開始は2026年6月2日。ほかの産地は解禁日が異なる）",
+        "en": "Tsuchida Suisan in Nikahotto (Kosagawa sales began June 2 in 2026; other fisheries open later)"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| 天然岩ガキ | **6月上旬〜8月下旬** | にかほ市観光協会は「6月上旬から8月下旬まで期間限定」。**令和8年（2026年）の産地別解禁日は、小砂川6月1日（店頭6月2日・にかほっと内「土田水産」）、象潟漁港6月15日（店頭6月16日）、金浦漁港7月1日**（にかほ市観光協会「2026 天然岩牡蠣（象潟産）解禁！」に「6月1日より解禁となった小砂川産に続き」「金浦漁港の岩牡蠣漁解禁予定日は7月1日」と明記）。終漁は各地8月中旬とされるが漁協の公式発表は未確認。産地により約1か月ずれるため、「6月上旬に象潟で岩ガキ」は成立しない年がある | 漁期は年更新 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "岩ガキの殻むき体験",
+        "en": "Oyster shucking workshop"
+      },
+      "months": [
+        7,
+        8
+      ],
+      "period": "夏季（7〜8月）",
+      "status": "未検証",
+      "places": {
+        "ja": "象潟新産業支援センター等（未検証・1か月前までに予約）",
+        "en": "Kisakata New Industry Support Center and others (unverified; book one month ahead)"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| 岩ガキの殻むき体験 | 夏季（7〜8月） | 象潟新産業支援センター等。1か月前までに要予約（CSV素材・未検証） | 未検証 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "コシアブラ",
+        "en": "Koshiabura shoots"
+      },
+      "months": [
+        4
+      ],
+      "period": "4月中旬",
+      "status": "固定",
+      "places": {
+        "ja": "提供店・所在地は資料未確認",
+        "en": "Serving venues and locations are not confirmed in the materials"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| コシアブラ | 4月中旬 | あきた元気ムラ | 固定 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "ゼンマイ",
+        "en": "Zenmai fern shoots"
+      },
+      "months": [
+        4,
+        5
+      ],
+      "period": "4月下旬〜5月上旬",
+      "status": "要検証",
+      "places": {
+        "ja": "提供店・所在地は資料未確認",
+        "en": "Serving venues and locations are not confirmed in the materials"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| ゼンマイ | 4月下旬〜5月上旬 | 動画等の二次情報。一次資料未確認 | 要検証 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "ワラビ",
+        "en": "Bracken shoots"
+      },
+      "months": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "period": "5月上旬〜8月上旬",
+      "status": "固定",
+      "places": {
+        "ja": "提供店・所在地は資料未確認",
+        "en": "Serving venues and locations are not confirmed in the materials"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| ワラビ | 5月上旬〜8月上旬 | あきた元気ムラ | 固定 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "ミズ（ウワバミソウ）",
+        "en": "Mizu greens"
+      },
+      "months": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "period": "5月上旬〜10月中旬",
+      "status": "固定",
+      "places": {
+        "ja": "提供店・所在地は資料未確認",
+        "en": "Serving venues and locations are not confirmed in the materials"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| ミズ（ウワバミソウ） | 5月上旬〜10月中旬 | あきた元気ムラ | 固定 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "タケノコ（ネマガリタケ）",
+        "en": "Nemagaritake bamboo shoots"
+      },
+      "months": [
+        5,
+        6
+      ],
+      "period": "5月下旬〜6月中旬",
+      "status": "固定",
+      "places": {
+        "ja": "提供店・所在地は資料未確認",
+        "en": "Serving venues and locations are not confirmed in the materials"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| タケノコ（ネマガリタケ） | 5月下旬〜6月中旬 | 秋田のグリーンツーリズム | 固定 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "きのこ（ナメコ・マイタケ等）",
+        "en": "Mushrooms (nameko and maitake)"
+      },
+      "months": [
+        9,
+        10,
+        11
+      ],
+      "period": "秋（9〜11月）",
+      "status": "未確認",
+      "places": {
+        "ja": "提供店・所在地は資料未確認",
+        "en": "Serving venues and locations are not confirmed in the materials"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| きのこ（ナメコ・マイタケ等） | 秋（9〜11月） | **具体的な旬を示す一次資料は確認できませんでした** | 未確認 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "刈屋梨",
+        "en": "Kariya pears"
+      },
+      "months": [
+        8,
+        9,
+        10
+      ],
+      "period": "8月下旬〜10月上旬",
+      "status": "固定",
+      "places": {
+        "ja": "酒田市刈屋地区（提供店は資料未確認）",
+        "en": "Kariya district, Sakata (serving venues unconfirmed)"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| 刈屋梨 | 8月下旬〜10月上旬 | 酒田市刈屋地区 | 固定 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "庄内柿",
+        "en": "Shonai persimmons"
+      },
+      "months": [
+        10,
+        11
+      ],
+      "period": "10月中旬〜11月下旬",
+      "status": "固定",
+      "places": {
+        "ja": "提供店・所在地は資料未確認",
+        "en": "Serving venues and locations are not confirmed in the materials"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| 庄内柿 | 10月中旬〜11月下旬 | ― | 固定 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "平田赤ねぎ",
+        "en": "Hirata red leeks"
+      },
+      "months": [
+        10,
+        11,
+        12
+      ],
+      "period": "秋の収穫期（持ち込み素材は「10月〜12月収穫」とする）",
+      "status": "要検証",
+      "places": {
+        "ja": "酒田市（旧平田町）の伝統野菜。提供店は資料未確認",
+        "en": "Traditional vegetable of former Hirata, Sakata; serving venues unconfirmed"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| 平田赤ねぎ | 秋の収穫期（持ち込み素材は「10月〜12月収穫」とする） | 庄内の伝統野菜。火を通すと甘みが増す。10月〜12月という具体レンジは未検証 | 要検証 |"
+      },
+      "location_source": {
+        "file": "chokai_knowledge/13_既存素材の検証メモ.md",
+        "heading": "3-4. 観光インフラ・アクセス・食（第5章）",
+        "quote": "産地は酒田市（旧平田町）"
+      }
+    },
+    {
+      "name": {
+        "ja": "遊佐カレー",
+        "en": "Yuza curry"
+      },
+      "months": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "period": "通年",
+      "status": "未検証",
+      "places": {
+        "ja": "提供店・所在地は資料未確認",
+        "en": "Serving venues and locations are not confirmed in the materials"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| 遊佐カレー | 通年 | パプリカ・さつまいもベースの無添加カレー（CSV素材・未検証） | 未検証 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "ねむの丘の岩ガキ提供",
+        "en": "Rock oysters at Nemu-no-Oka"
+      },
+      "months": [
+        6,
+        7,
+        8
+      ],
+      "period": "夏季",
+      "status": "年更新",
+      "places": {
+        "ja": "道の駅象潟「ねむの丘」",
+        "en": "Roadside Station Kisakata Nemu-no-Oka"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| ねむの丘の岩ガキ提供 | 夏季 | 道の駅象潟ねむの丘 | 年更新 |"
+      }
+    },
+    {
+      "name": {
+        "ja": "日本酒の寒仕込み",
+        "en": "Winter sake brewing"
+      },
+      "months": [
+        12,
+        1,
+        2
+      ],
+      "period": "冬（12〜2月）",
+      "status": "未確認",
+      "places": {
+        "ja": "提供店・所在地は資料未確認",
+        "en": "Serving venues and locations are not confirmed in the materials"
+      },
+      "source": {
+        "file": "chokai_knowledge/09_年間カレンダーと運行営業期間.md",
+        "heading": "9. 食の旬カレンダー",
+        "quote": "| 日本酒の寒仕込み | 冬（12〜2月） | **庄内・由利地域の酒造の仕込み時期を示す一次資料は確認できませんでした。** 湧水と酒造の関係は `06_水環境と湧水.md` を参照 | 未確認 |"
+      }
+    }
+  ]
+}
