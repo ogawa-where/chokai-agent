@@ -24,10 +24,10 @@ def shown():
     ('疲れそう', '減らしてゆったり'),
     ('温泉いいね', 'ゆっくりできますね'),
     ('サケ見たかったんだよね', '10:45'),
-    ('最後の場所まで何分？', '合計約55分'),
+    ('最後の場所まで何分？', '同じ場所の続きで、車の移動はありません。出発から帰着までの車の移動は合計約105分'),
     ('移動はどれくらい？', '合計約105分'),
     ('雨だとどうなる？', '雨の影響'),
-    ('もし温泉を入れたら何時に帰れる？', '眺海の湯（90分）を足せます（帰着 17:35）'),
+    ('もし温泉を入れたら何時に帰れる？', '眺海の湯を足すと、帰着は 17:35 ごろです。'),
 ])
 async def test_shown_utterance(shown, text, expected):
     t = turn(shown, text)
@@ -58,7 +58,7 @@ def test_fixed_replace(shown):
     t = turn(shown, '丸池様を元滝に替えて')
     p = run_plan_edit(ops_from_text(t.user_text, t), t)
     assert p.slots == shown.slots
-    assert '選んでいただいた体験' in p.change_note
+    assert p.change_note == '移動時間・営業時間・帰着時刻の条件に収まらないため、差し替えられません。'
 
 
 @pytest.mark.asyncio
