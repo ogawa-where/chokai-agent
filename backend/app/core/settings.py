@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     intake_questions: bool = True
     intake_voi: bool = True
     intake_agent_questions: bool = True
+    intent_llm_enabled: bool = True
     question_writer: bool = True
     question_writer_timeout_s: float = 6.0
     question_writer_temperature: float = 0.7

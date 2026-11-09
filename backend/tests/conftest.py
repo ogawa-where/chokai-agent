@@ -154,6 +154,7 @@ async def pg_repos_committing(db_url):
 @pytest.fixture(autouse=True)
 def disable_question_writer(monkeypatch):
     monkeypatch.setenv("QUESTION_WRITER", "false")
+    monkeypatch.setenv("INTENT_LLM_ENABLED", "false")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -170,3 +171,16 @@ def title_llm_offline(monkeypatch):
     original = conversation_titles.build_title_llm
     monkeypatch.setattr(conversation_titles, "build_title_llm", lambda settings: OfflineTitle())
     return original
+
+
+@pytest.fixture(autouse=True)
+def intent_llm_offline(monkeypatch):
+    """収集時に作られた Settings が有効でも、意図判定は外部へ接続しない。"""
+    from types import SimpleNamespace
+    from app.usecases import intent_router
+
+    class OfflineIntent:
+        async def ainvoke(self, messages):
+            return SimpleNamespace(content='')
+
+    monkeypatch.setattr(intent_router, 'build_intent_llm', lambda settings: OfflineIntent())
