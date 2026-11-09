@@ -142,6 +142,8 @@ def describe_change(before, after, data, lang='ja', op=None):
         stems.append('、'.join(f'{p}に' + 'と'.join(names) for p, names in _by_period([new[a] for a in added], data, lang).items()) + 'を入れ')
     if removed:
         stems.append('と'.join(title(old[a], data) for a in removed) + 'を外し')
+    if not stems and after.return_leg:
+        return f'帰着を {after.return_leg.time} にしました。'
     text = ('、'.join(stems[:3]) + 'ました') if stems else f'終了を{clock(after.plan_state.conditions.end_time.value or 1020)}にしました'
     return text + (f'（帰着 {after.return_leg.time}）' if after.return_leg else '') + '。'
 

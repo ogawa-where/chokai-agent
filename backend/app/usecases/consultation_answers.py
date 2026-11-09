@@ -83,3 +83,34 @@ def rain_plan_answer(text, shown, data, lang='ja'):
     if weak:
         lines.append('雨でも楽しめる案に組み直せます。')
     return '\n'.join(lines)
+
+
+def area_help_answer(text):
+    if re.search(r'エリア.*(?:どう|選び方|選ぶ方法)', text):
+        return 'プランの条件の「エリア」から地図で選べます。「にかほと遊佐で」のように話しかけても絞れます。'
+    return None
+
+
+def rebuild_areas(turn, areas, data):
+    from datetime import datetime
+    from app.usecases.planning.dates import JST
+    from app.usecases.planning.engine import plan
+    shown = turn.plan_payload
+    state = shown.plan_state.model_copy(deep=True)
+    state.conditions.areas.value = areas
+    state.conditions.areas.status = 'confirmed' if areas else 'default'
+    state.excluded_areas = []
+    state.day.edit_area = None
+    result = plan(state, turn.now or datetime.now(JST), turn.weather, data=data, lang=turn.lang)
+    same = result.status == 'ok' and result.slots == shown.slots
+    if not areas:
+        reply = 'エリアの指定を外して組み直しました。'
+    else:
+        names = '・'.join(data.areas[a].split('（')[0] for a in areas)
+        reply = f'今の行程はもともと{names}の中です。' if same else f'{names}エリアだけで組み直しました。'
+    if result.status != 'ok':
+        reply += 'この条件に収まる行程は見つかりませんでした。'
+    result.change_note = reply
+    result.edit_result = {'status': 'unchanged' if same else 'applied', 'applied': ['areas'], 'not_applied': [], 'changed': not same, 'reply': reply}
+    turn.payloads.append(result)
+    return result
