@@ -29,7 +29,7 @@ export function ExperienceOptions({ question, disabled, onAction, onFreeAnswer }
               {option.area && <span className="experience-area text-muted-foreground">{option.area}</span>}
             </span>
             {(option.reason || option.detail) && <span className="experience-detail">{option.reason || option.detail}</span>}
-            {option.duration && <span className="text-muted-foreground">{option.duration}</span>}
+            {option.duration && <span className="text-muted-foreground">{t("experience.duration", { d: option.duration })}</span>}
           </span> : option.label}
         </button>;
       })}
