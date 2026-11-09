@@ -148,16 +148,7 @@ def shown_plan_answer(turn, data, settings=None):
             if text.startswith('サケ') and 'サケ' in slot.title:
                 return f'{slot.title}は {slot.no} 番目に入っています（{slot.start}〜）。', None
     if re.search(r'最後の場所まで何分|移動はどれくらい', text):
-        legs = [(s.title, s.travel_minutes) for s in shown.slots if s.travel_minutes is not None]
-        if shown.departure and shown.departure.travel_minutes is not None:
-            # 最初の区間は departure に記録される。
-            first = next((s for s in shown.slots if s.kind == 'activity'), None)
-            if first and first.travel_minutes is None:
-                legs.insert(0, (first.title, shown.departure.travel_minutes))
-        if '最後' not in text and shown.return_leg:
-            legs.append((shown.return_leg.label + 'への帰路', shown.return_leg.travel_minutes))
-        if legs:
-            return f'移動は合計約{sum(m for _, m in legs)}分です。' + '、'.join(f'{name}まで約{m}分' for name, m in legs) + 'です。', None
+        return shown_travel_answer(shown, text), None
     if re.search(r'もし温泉を入れたら.*何時.*帰', text):
         from copy import copy
         from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
@@ -165,5 +156,35 @@ def shown_plan_answer(turn, data, settings=None):
         trial.plan_payload = shown.model_copy(deep=True)
         trial.payloads = []
         p = run_plan_edit([PlanEditOp(op='more', kind='onsen')], trial, settings, user_text='温泉を足して')
-        return p.change_note, None
+        match = re.search(r'([^。]+?)を足せます（帰着 (\d{2}:\d{2})）', p.change_note or '')
+        if match:
+            name = re.sub(r'（[^）]*）', '', match[1]).strip()
+            return f'{name}を足すと、帰着は {match[2]} ごろです。', None
+        return 'この時間内に温泉を足せる行程は見つかりませんでした。', None
     return None, None
+
+
+def shown_travel_answer(shown, text):
+    """表示行程だけから区間と往復合計を求める。departure は最初の slot の代替。"""
+    slots = sorted(shown.slots, key=lambda s: tuple(map(int, s.start.split(':'))))
+    origin = shown.plan_state.origin
+    previous = origin.label if origin else '出発地'
+    legs = []
+    last = None
+    for i, slot in enumerate(slots):
+        minutes = slot.travel_minutes
+        if i == 0 and minutes is None and shown.departure:
+            minutes = shown.departure.travel_minutes
+        last = (previous, slot.title, minutes)
+        if minutes is not None and minutes > 0:
+            legs.append(last)
+        previous = slot.title
+    if shown.return_leg and shown.return_leg.travel_minutes > 0:
+        legs.append((previous, shown.return_leg.label, shown.return_leg.travel_minutes))
+    total = sum(m for _, _, m in legs)
+    summary = f'出発から帰着までの車の移動は合計約{total}分です。'
+    if '最後' in text and last:
+        source, destination, minutes = last
+        detail = (f'約{minutes}分です。' if minutes else '同じ場所の続きで、車の移動はありません。') if minutes is not None else '移動時間は記録されていません。'
+        return f'{source}から{destination}までは{detail}' + summary
+    return summary + '、'.join(f'{a}→{b}：約{m}分' for a, b, m in legs) + ('。' if legs else '')
