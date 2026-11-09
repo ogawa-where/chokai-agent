@@ -20,14 +20,14 @@ it("renders cards with image attribution and metadata and passes action and labe
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ "ACT-0001": { alt: "牧場" } }) }));
   const onAction = vi.fn();
   render(<ExperienceOptions question={question} disabled={false} onAction={onAction} />);
-  expect(await screen.findByText("写真はイメージ（AI 生成）")).toBeInTheDocument();
+  await vi.waitFor(() => expect(document.querySelector("img")).not.toBeNull());
   expect(document.querySelector("img")).toHaveAttribute("src", "/images/activities/ACT-0001.jpg");
   expect(screen.getByText("食に関心のある方へ、牧場の乳製品を味わえます。")).toBeInTheDocument();
   expect(screen.queryByText("古い説明")).toBeNull();
   expect(screen.getByText("仁賀保").closest(".experience-heading")).toHaveTextContent("土田牧場");
   expect(screen.getByText("約2時間")).toBeInTheDocument();
-  expect(screen.getAllByText("写真はイメージ（AI 生成）")).toHaveLength(1);
-  expect(document.querySelector(".experience-card .experience-credit")).toBeNull();
+  // 「写真はイメージ（AI 生成）」の注記は出さない（研究者の指示 2026-11-10）
+  expect(screen.queryByText("写真はイメージ（AI 生成）")).toBeNull();
   expect(screen.getByRole("button", { name: "ほかの候補を見る" })).toHaveClass("experience-pill");
   fireEvent.click(screen.getByRole("button", { name: /土田牧場/ }));
   expect(onAction).toHaveBeenCalledWith(question.options[0].action, "土田牧場");
@@ -202,10 +202,11 @@ it.each(["ja", "en"] as const)("%s origin question locates before dispatch and k
   expect(screen.getByTestId("chat-plan-notes")).not.toHaveTextContent("Hidden travel note");
 });
 
-it("shares a single photo credit across multiple cards", async () => {
+it("shows no photo credit even with multiple cards", async () => {
   const { setCurrentLang } = await import("../src/app/lib/i18n");
   setCurrentLang("ja");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ "ACT-0001": {} }) }));
   render(<ExperienceOptions question={{ ...question, options: [question.options[0], { ...question.options[0], label: "別の体験" }] }} disabled={false} onAction={vi.fn()} />);
-  expect(await screen.findAllByText("写真はイメージ（AI 生成）")).toHaveLength(1);
+  await vi.waitFor(() => expect(document.querySelectorAll("img")).toHaveLength(2));
+  expect(screen.queryByText("写真はイメージ（AI 生成）")).toBeNull();
 });
