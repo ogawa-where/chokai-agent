@@ -14,48 +14,75 @@ type Boundaries = FeatureCollection<Geometry, Properties> & {
 };
 const EMPTY_POINTS: [] = [];
 
-// Pick the widest interior scanline of the largest polygon. Its midpoint stays
-// inside the real boundary, including concave polygons and polygons with holes.
-function interiorCandidates(geometry: Geometry): [number, number][] {
+const SHORT_NAMES: Record<string, string> = {
+  kisakata_nakajimadai: "象潟・中島台",
+  nikaho_north: "仁賀保・金浦",
+  honjo_yurihara: "本荘・由利原",
+  hokodate_blueline: "鉾立（山上）",
+  yashima_haraigawa: "矢島・祓川",
+  yuza: "遊佐",
+  sakata_yunodai: "酒田・湯ノ台",
+  tobishima: "飛島",
+};
+
+// Search every polygon, subtract holes, and refine the grid around the point
+// furthest from any boundary. Longitude is scaled to local ground distance.
+export function interiorPoint(geometry: Geometry): [number, number] {
   if (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon")
     throw new Error("polygon required");
   const polygons =
     geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
-  const area = (ring: number[][]) =>
-    Math.abs(
-      ring.reduce((sum, p, i) => {
-        const q = ring[(i + 1) % ring.length];
-        return sum + p[0] * q[1] - q[0] * p[1];
-      }, 0),
-    );
-  const rings = [...polygons].sort((a, b) => area(b[0]) - area(a[0]))[0];
-  const ys = rings[0].map((p) => p[1]);
-  const min = Math.min(...ys),
-    max = Math.max(...ys);
-  const candidates: { point: [number, number]; width: number }[] = [];
-  for (let n = 1; n < 80; n++) {
-    const y = min + ((max - min) * n) / 80;
-    const xs: number[] = [];
-    for (const ring of rings)
-      ring.forEach((a, i) => {
-        const b = ring[(i + 1) % ring.length];
-        if (a[1] > y !== b[1] > y)
-          xs.push(a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
-      });
-    xs.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < xs.length; i += 2) {
-      for (const fraction of [0.5, 0.25, 0.75])
-        candidates.push({
-          point: [y, xs[i] + (xs[i + 1] - xs[i]) * fraction],
-          width: xs[i + 1] - xs[i],
-        });
+  let best = { x: 0, y: 0, distance: -Infinity };
+  for (const rings of polygons) {
+    const scale = Math.cos((rings[0][0][1] * Math.PI) / 180);
+    const projected = rings.map((ring) => ring.map((p) => [p[0] * scale, p[1]]));
+    const xs = projected[0].map((p) => p[0]),
+      ys = projected[0].map((p) => p[1]);
+    const distance = (x: number, y: number) => {
+      let inside = false,
+        nearest = Infinity;
+      for (const ring of projected)
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i],
+            b = ring[(i + 1) % ring.length];
+          if (
+            a[1] > y !== b[1] > y &&
+            x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])
+          )
+            inside = !inside;
+          const dx = b[0] - a[0],
+            dy = b[1] - a[1];
+          const t = Math.max(
+            0,
+            Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)),
+          );
+          nearest = Math.min(nearest, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
+        }
+      return inside ? nearest : -nearest;
+    };
+    let left = Math.min(...xs),
+      right = Math.max(...xs),
+      bottom = Math.min(...ys),
+      top = Math.max(...ys);
+    let local = { x: left, y: bottom, distance: -Infinity };
+    for (let pass = 0; pass < 4; pass++) {
+      const dx = (right - left) / 24,
+        dy = (top - bottom) / 24;
+      for (let i = 0; i <= 24; i++)
+        for (let j = 0; j <= 24; j++) {
+          const x = left + i * dx,
+            y = bottom + j * dy,
+            d = distance(x, y);
+          if (d > local.distance) local = { x, y, distance: d };
+        }
+      left = local.x - dx;
+      right = local.x + dx;
+      bottom = local.y - dy;
+      top = local.y + dy;
     }
+    if (local.distance > best.distance) best = { ...local, x: local.x / scale };
   }
-  return candidates.sort((a, b) => b.width - a.width).map((c) => c.point);
-}
-
-export function interiorPoint(geometry: Geometry): [number, number] {
-  return interiorCandidates(geometry)[0];
+  return [best.y, best.x];
 }
 
 export function AreaMapSheet({
@@ -106,106 +133,105 @@ export function AreaMapSheet({
     setSelected((old) => (old.includes(id) ? old.filter((a) => a !== id) : [...old, id]));
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
-  const labelsRef = useRef(new Map<string, HTMLButtonElement>());
+  const [islandView, setIslandView] = useState(false);
+  const mainlandRef = useRef<LeafletNS.FeatureGroup | null>(null);
   const layersRef = useRef(new Map<string, LeafletNS.GeoJSON>());
-  const style = (pressed: boolean) => ({
-    color:
-      getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() ||
-      "#2f6a4a",
-    weight: pressed ? 3 : 1,
-    fillOpacity: pressed ? 0.45 : 0.12,
-  });
+  const style = (pressed: boolean, hovered = false) => {
+    const tokens = getComputedStyle(document.documentElement);
+    return {
+      color: tokens.getPropertyValue("--primary-active").trim(),
+      fillColor: tokens.getPropertyValue("--primary").trim(),
+      opacity: 1,
+      weight: pressed ? 2.5 : 1.5,
+      fillOpacity: pressed ? 0.5 : hovered ? 0.32 : 0.22,
+    };
+  };
   useEffect(() => {
     if (!open || !map || mapRef.current !== map || !data) return;
     const group = L.layerGroup().addTo(map);
     const mainland = L.featureGroup();
+    mainlandRef.current = mainland;
+    setIslandView(false);
     const labels: {
       marker: LeafletNS.Marker;
-      candidates: [number, number][];
-      size: number;
+      point: [number, number];
+      polygon: LeafletNS.GeoJSON;
+      text: HTMLElement;
     }[] = [];
     for (const feature of data.features) {
       const { id } = feature.properties;
       const name =
         lang === "en" ? feature.properties.name_en : feature.properties.name_ja;
       const polygon = L.geoJSON(feature, {
+        interactive: true,
         style: style(selectedRef.current.includes(id)),
-        onEachFeature: (_, layer) => layer.on("click", () => toggle(id)),
+        onEachFeature: (_, layer) =>
+          layer.on({
+            click: () => toggle(id),
+            mouseover: () => {
+              if (window.matchMedia("(hover: hover)").matches)
+                polygon.setStyle(style(selectedRef.current.includes(id), true));
+            },
+            mouseout: () => polygon.setStyle(style(selectedRef.current.includes(id))),
+          }),
       }).addTo(group);
       layersRef.current.set(id, polygon);
       if (id !== "tobishima") mainland.addLayer(polygon);
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "area-map-label";
-      button.textContent = name;
-      button.onclick = (event) => {
-        event.stopPropagation();
-        toggle(id);
-      };
-      button.setAttribute("aria-pressed", String(selectedRef.current.includes(id)));
-      button.setAttribute(
-        "aria-label",
-        `${name}を${selectedRef.current.includes(id) ? "外す" : "選ぶ"}`,
-      );
-      labelsRef.current.set(id, button);
-      const candidates = interiorCandidates(feature.geometry);
-      const marker = L.marker(candidates[0], {
+      const text = document.createElement("span");
+      text.className = "area-map-label";
+      text.style.pointerEvents = "none";
+      text.textContent = lang === "en" ? name : (SHORT_NAMES[id] ?? name);
+      text.setAttribute("aria-label", name);
+      const point = interiorPoint(feature.geometry);
+      const marker = L.marker(point, {
         icon: L.divIcon({
-          html: button,
+          html: text,
           className: "area-map-marker",
-          iconSize: [96, 64],
-          iconAnchor: [48, 32],
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
         }),
         keyboard: false,
+        interactive: false,
       }).addTo(group);
-      const bounds = polygon.getBounds();
-      labels.push({
-        marker,
-        candidates,
-        size:
-          (bounds.getEast() - bounds.getWest()) * (bounds.getNorth() - bounds.getSouth()),
-      });
+      labels.push({ marker, point, polygon, text });
     }
-    map.fitBounds(mainland.getBounds(), { padding: [20, 30], animate: false });
+    map.fitBounds(mainland.getBounds(), { padding: [12, 12], animate: false });
     const arrange = () => {
-      const occupied: LeafletNS.Point[] = [];
-      for (const label of [...labels].sort((a, b) => a.size - b.size)) {
-        const candidate =
-          label.candidates.find((point) => {
-            const pixel = map.latLngToContainerPoint(point);
-            return occupied.every(
-              (p) => Math.abs(p.x - pixel.x) >= 100 || Math.abs(p.y - pixel.y) >= 68,
-            );
-          }) ?? label.candidates[0];
-        label.marker.setLatLng(candidate);
-        occupied.push(map.latLngToContainerPoint(candidate));
+      for (const label of labels) {
+        label.marker.setLatLng(label.point);
+        const bounds = label.polygon.getBounds();
+        const nw = map.latLngToContainerPoint(bounds.getNorthWest());
+        const se = map.latLngToContainerPoint(bounds.getSouthEast());
+        label.text.hidden = Math.abs(se.x - nw.x) < 70 || Math.abs(se.y - nw.y) < 28;
       }
     };
     arrange();
-    map.on("zoomend moveend", arrange);
+    map.on("zoom move zoomend moveend", arrange);
     const observer = new ResizeObserver(() => {
       map.invalidateSize();
       arrange();
     });
     observer.observe(map.getContainer());
+    const themeObserver = new MutationObserver(() => {
+      for (const [id, layer] of layersRef.current)
+        layer.setStyle(style(selectedRef.current.includes(id)));
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-theme"],
+    });
     return () => {
-      map.off("zoomend moveend", arrange);
+      map.off("zoom move zoomend moveend", arrange);
       observer.disconnect();
+      themeObserver.disconnect();
       group.remove();
-      labelsRef.current.clear();
+      mainlandRef.current = null;
       layersRef.current.clear();
     };
   }, [map, data, lang, open]);
   useEffect(() => {
-    for (const [id, button] of labelsRef.current) {
-      const pressed = selected.includes(id);
-      button.setAttribute("aria-pressed", String(pressed));
-      button.setAttribute(
-        "aria-label",
-        `${button.textContent}を${pressed ? "外す" : "選ぶ"}`,
-      );
-      layersRef.current.get(id)?.setStyle(style(pressed));
-    }
+    for (const [id, layer] of layersRef.current)
+      layer.setStyle(style(selected.includes(id)));
   }, [selected]);
   return (
     <BottomSheet open={open} title="地図でエリアを選ぶ" tall onClose={onClose}>
@@ -214,7 +240,7 @@ export function AreaMapSheet({
           <PlanMap
             points={EMPTY_POINTS}
             showRoute={false}
-            className="plan-map area-selection-map h-[52dvh] min-h-[300px] w-full"
+            className="plan-map area-selection-map w-full"
             onMapReady={(value) => {
               mapRef.current = value;
               setMap(value);
@@ -228,22 +254,16 @@ export function AreaMapSheet({
           type="button"
           className="area-map-island"
           onClick={() => {
-            const island = layersRef.current.get("tobishima");
-            if (island)
-              mapRef.current?.fitBounds(island.getBounds(), { padding: [40, 40] });
+            const target = islandView
+              ? mainlandRef.current
+              : layersRef.current.get("tobishima");
+            if (target && mapRef.current) {
+              mapRef.current.fitBounds(target.getBounds(), { padding: [12, 12] });
+              setIslandView(!islandView);
+            }
           }}
         >
-          飛島はこちら
-        </button>
-        <button
-          type="button"
-          className="min-h-11 px-3 text-sm"
-          onClick={() => {
-            if (data && map)
-              map.fitBounds(L.geoJSON(data).getBounds(), { padding: [30, 30] });
-          }}
-        >
-          全エリアを表示
+          {islandView ? "全体へ" : "飛島へ"}
         </button>
       </div>
       {error && (
@@ -261,17 +281,17 @@ export function AreaMapSheet({
           </span>
         ))}
       </p>
-      <div className="flex flex-wrap gap-2 my-3" aria-label="選んだエリア">
-        {selected.map((id) => (
+      <div className="area-map-toggles" role="group" aria-label="名前からエリアを選ぶ">
+        {data?.features.map(({ properties: { id, name_ja, name_en } }) => (
           <button
             type="button"
             key={id}
-            className="plan-chip min-h-11 px-3 text-sm"
-            aria-label={`${data?.features.find((f) => f.properties.id === id)?.properties.name_ja ?? id}を外す`}
+            className="area-map-toggle"
+            aria-label={`${lang === "en" ? name_en : name_ja}を${selected.includes(id) ? "外す" : "選ぶ"}`}
+            aria-pressed={selected.includes(id)}
             onClick={() => toggle(id)}
           >
-            {data?.features.find((f) => f.properties.id === id)?.properties.name_ja ?? id}{" "}
-            ×
+            {lang === "en" ? name_en : name_ja}
           </button>
         ))}
       </div>
