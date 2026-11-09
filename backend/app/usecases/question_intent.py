@@ -43,7 +43,7 @@ def question_not_plan(text, lang='ja', *, include_place=True):
     # mark. Only questions about a concrete topic or place bypass that intake.
     if any(topic(text, name) for name in ('pets', 'accessibility', 'rain', 'ai_names', 'self')):
         return True
-    if topic(text, 'current') and topic(text, 'visit'):
+    if current_visit_question(text):
         return True
     # These information questions can refer to a place from the preceding turn.
     if re.search(r'何が見られる|いつ開|どう行く|(?:どれくらい|どのくらい)歩く|\bhow long\b.*\bwalk\b|\bis it open\b', text, re.I):
@@ -70,3 +70,23 @@ def place_category(text):
     if mentioned_activities(text, get_planning_data()):
         return None
     return next((tag for word, tag in (('温泉', 'onsen'), ('滝', 'water'), ('湿原', 'wetland_forest'), ('食事', 'food')) if word in text), None)
+
+
+def current_visit_question(text):
+    """Seasonal access questions exclude advice about preparing for a visit."""
+    visit_text = re.sub(r'(?:今の|この)時期', '', text)
+    return (topic(text, 'current') and topic(visit_text, 'visit')
+            and not re.search(r'服装|持ち物|注意|装備|靴|着て|格好|準備|気を[つ付]け|wear|clothing|bring|equipment|precaution', text, re.I))
+
+
+def area_change_request(text, data):
+    from app.usecases.plan_day import area_mentions
+    if re.search(r'エリア(?:は|を)?(?:外して|解除)|どこでもいい|anywhere|(?:clear|remove|reset).{0,15}areas?', text, re.I):
+        return []
+    from app.usecases.planning.edit_parse import mentioned_activities
+    for clause in re.split(r'[。！？!?\n]', text):
+        areas = area_mentions(clause, data)
+        if (areas and re.search(r'だけ(?:に|で|$)|にして|絞|限定|only|restrict', clause, re.I)
+                and ('エリア' in clause or not mentioned_activities(clause, data))):
+            return areas
+    return None

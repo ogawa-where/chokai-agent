@@ -1831,6 +1831,11 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     asking = turn.plan_payload is not None and turn.plan_payload.status != "ok"
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
+    from app.usecases.question_intent import area_change_request
+    selected_areas = area_change_request(turn.user_text, data)
+    if shown is not None and shown.status == 'ok' and selected_areas is not None:
+        from app.usecases.consultation_answers import rebuild_areas
+        return rebuild_areas(turn, selected_areas, data)
     from app.usecases.planning import directions
     if shown is not None and (shown.status == 'ok' and directions.requested(turn.user_text)
             or shown.question and shown.question.key == 'proposal_direction'):

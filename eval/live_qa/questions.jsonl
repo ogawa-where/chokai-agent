@@ -150,3 +150,11 @@
 {"id": "r8-20", "category": "en", "turns": ["Are there any wheelchair-friendly places?"]}
 {"id": "home-question-plan", "category": "home", "turns": ["丸池様ってどんなところ？", "じゃあ明日のプランを組んで"]}
 {"id": "home-plan-question", "category": "home", "turns": ["明日の日帰りプランを立てたい", "クマは出る？"]}
+{"id": "r10-1", "category": "plan", "turns": ["にかほと遊佐で、明日、車で日帰りのプランを組んで"]}
+{"id": "r10-2", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "遊佐エリアだけにして"]}
+{"id": "r10-3", "category": "plan", "turns": ["明日、車で、大人2人、9時から夕方までのプランを作って", "エリアは外して、どこでもいい"]}
+{"id": "r10-4", "category": "place", "turns": ["ご当地グルメは何？"]}
+{"id": "r10-5", "category": "place", "turns": ["象潟で昼ごはん食べるならどこ？"]}
+{"id": "r10-6", "category": "place", "turns": ["遊佐でお昼はどこがいい？"]}
+{"id": "r10-7", "category": "plan", "turns": ["矢島のあたりで、明後日、のんびり半日"]}
+{"id": "r10-8", "category": "about", "turns": ["エリアってどう選ぶの？"]}

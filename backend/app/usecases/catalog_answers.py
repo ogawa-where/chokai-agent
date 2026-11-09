@@ -1,6 +1,6 @@
 """資料にある体験・食事の候補を、聞き取りを始めず短く紹介する。"""
 import re
-from app.usecases.question_intent import topic, explicit_plan_request, question_not_plan, conditional_consultation
+from app.usecases.question_intent import topic, explicit_plan_request, question_not_plan, conditional_consultation, current_visit_question
 from datetime import datetime
 from app.usecases.planning.dates import JST
 from app.usecases.planning.gates import season_check, closed_msg
@@ -139,13 +139,13 @@ def access_answer(turn, data):
     departure = re.search(r'([^。？?]+?)から', text)
     outside = departure and (any(name in departure[1] for names in OUTSIDE_PLACES for name in names)
                              or resolve_place(departure[1], data) is None)
-    if outside and re.search(r'から.*(?:どうやって|行くには|行き方|アクセス|どう行く)', text):
+    if outside and re.search(r'から.*(?:どうやって|行くには|行き方|行く方法|アクセス|どう行く)', text):
         route = ('東京からは、新幹線で新潟へ出て羽越本線方面へ向かう鉄道ルートや、羽田から庄内空港・秋田空港を使うルートがあります。'
                  if '東京' in text else '鉄道なら羽越本線の酒田・遊佐・象潟、空港なら庄内・秋田が現地側の玄関口です。')
         return (route +
                 '現地では酒田・遊佐・吹浦・象潟などの駅や空港から、レンタカーや公共交通を利用します。時刻・乗り継ぎは交通機関にご確認ください。'
                 '\n日帰りプランの出発地は鳥海山周辺から選べます。')
-    if topic(text, 'current') and topic(text, 'visit'):
+    if current_visit_question(text):
         from app.usecases.planning.edit_parse import mentioned_activities
         ids = mentioned_activities(text, data)
         if not ids:
@@ -169,12 +169,12 @@ def access_answer(turn, data):
         elif season != 'ok':
             answer = (note or '資料では通常の散策シーズン外です') + '。'
         else:
-            answer = f'資料の季節・道路の判定では、{a.title}は候補にできます。'
+            answer = f'資料によると、{a.title}は今の時期も行けます（冬期閉鎖の道路は通りません）。日帰りの候補にできますが、'
         if turn.lang == 'en':
             name = a.name('en')
             status = 'is a candidate under the seasonal and road checks' if available(a, day) and not road else 'may be unavailable under the seasonal, opening or road restrictions'
             return f'{name} {status}. Please check current road conditions and snow locally before leaving.'
-        return answer + '当日の通行状況や積雪までは確認できないため、出発前に道路情報と現地の状況をご確認ください。'
+        return answer + '当日の積雪や通行は出発前に確認してください。'
     if topic(text, 'accessibility') and question_not_plan(text):
         rows = []
         for a in data.activities.values():
@@ -217,15 +217,25 @@ def seasonal_food_answer(turn, data):
     month = (turn.now or datetime.now(JST)).astimezone(JST).month
     lang = turn.lang
     rows = []
+    prefectures = [p for p in ('秋田', '山形') if p in turn.user_text]
     certainty = {'固定': 0, '要検証': 1, '未確認': 2, '未検証': 3}
     for food in sorted(data.seasonal_foods, key=lambda food: certainty.get(food['status'], 0)):
         if month not in food['months']:
             continue
+        if prefectures:
+            # 所在地不明の食材を県の名物として推測しない。
+            place = food['places']['ja'] + food['name']['ja']
+            regions = {'秋田': ('秋田', 'にかほ', '象潟', '金浦', '由利本荘'),
+                       '山形': ('山形', '庄内', '遊佐', '酒田', '鶴岡')}
+            if not any(word in place for p in prefectures for word in regions[p]):
+                continue
         uncertain = food['status'] in {'未検証', '要検証', '未確認'}
         note = (' (season/details unconfirmed)' if lang == 'en' else '（旬・詳細は未確認）') if uncertain else ''
         rows.append('・' + food['name'][lang] + note + ' — ' + food['places'][lang])
         if len(rows) == 4:
             break
+    if not rows:
+        return '指定された県の今月の名物は、手元の資料では確認できませんでした。'
     if lang == 'en':
         return f'Local foods for month {month} in the food calendar:\n' + '\n'.join(rows) + '\nCheck availability locally. Seasonal foods do not imply permission to forage; park and forest restrictions apply.'
     return f'{month}月の食の旬カレンダーから紹介します。\n' + '\n'.join(rows) + '\n提供状況は現地で確認してください。山菜・きのこは旬でも採取禁止の場所があります。'

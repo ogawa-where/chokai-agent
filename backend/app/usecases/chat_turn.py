@@ -158,7 +158,7 @@ BUDGET_TOOL_MESSAGE = (
 BUDGET_INSTRUCTION = (
     "これ以上の検索はできません。ここまでのツール結果だけを根拠に、出典（編・見出し）を添えて"
     "回答してください。確認できなかった点は「手元の資料では確認できませんでした」と述べ、"
-    "推測で補わないでください。"
+    "推測で補わないでください。検索上限・予算などの内部事情は利用者に説明せず、質問への回答から始めてください。"
 )
 ERROR_UNREACHABLE = t("error.unreachable")
 ERROR_GENERIC = t("error.generic")
@@ -173,7 +173,7 @@ NO_GROUNDED_ANSWER_EN = t("answer.no_grounded", "en")
 BUDGET_INSTRUCTION_EN = (
     "No more searches are possible. Answer in the user's language using only the tool results so far, "
     "with citations (編名 > 見出し). For unconfirmed points, say \"I couldn't confirm this in the materials I have\"; "
-    "do not fill gaps with guesses."
+    "do not fill gaps with guesses. Do not mention internal search limits or budgets; start with the answer."
 )
 # 21編 §17: 照合に落ちた本文の書き直し（LLM 1回。温度0・短い出力枠）
 REWRITE_INSTRUCTION = (
@@ -1557,7 +1557,27 @@ async def stream_chat_turn(
                 return text.rstrip() + '\n' + ('Next, ' if turn.lang == 'en' else '続けて、') + pending.question.text
         return text
 
-    from app.usecases.question_intent import topic
+    from app.usecases.question_intent import topic, area_change_request, explicit_plan_request
+    from app.usecases.consultation_answers import area_help_answer, rebuild_areas
+    area_data = get_planning_data(settings)
+    selected_areas = area_change_request(turn.user_text, area_data)
+    if turn.plan_payload and turn.plan_payload.status == 'ok' and selected_areas is not None:
+        payload = rebuild_areas(turn, selected_areas, area_data)
+        yield {'event': 'plan', 'data': plan_event_data(payload)}
+        yield _event('token', TokenEvent(text=payload.change_note))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
+    if turn.plan_payload is None and explicit_plan_request(turn.user_text):
+        areas = plan_day_module.area_mentions(turn.user_text, area_data)
+        if areas:
+            turn.plan_state = turn.current_state()
+            turn.plan_state.conditions.areas.value = areas
+            turn.plan_state.conditions.areas.status = 'confirmed'
+    area_help = area_help_answer(turn.user_text)
+    if area_help:
+        yield _event('token', TokenEvent(text=pending_answer_text(area_help)))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     if topic(turn.user_text, 'ai_names') and topic(turn.user_text, 'difference'):
         text = ('I build day trips using Chokai Quasi-National Park materials, Japan Meteorological Agency forecasts, road travel times, and facility opening seasons. I remember your preferences from our conversation and use them in the next suggestion.'
                 if answer_language(turn.user_text) == 'en' else
