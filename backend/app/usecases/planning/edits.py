@@ -185,6 +185,10 @@ def _prepare(spec, state, shown, data):
     if spec.op == 'add' and spec.tags:
         d.want_tags = spec.tags
     if spec.op in ('remove', 'replace'):
+        if spec.op == 'replace' and spec.with_id:
+            # 名指しの交換は、利用者自身による固定解除も含む。
+            st.pinned = {k: v for k, v in st.pinned.items() if v != spec.target}
+            d.edit_protected = [a for a in (d.edit_protected if d.edit_protected is not None else state.day.include) if a != spec.target]
         dismiss(spec.target)
         if spec.op == 'replace':
             if spec.with_id:

@@ -1277,9 +1277,11 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
         result.question = None
     if not changed:
         protected = set(shown.plan_state.pinned.values()) | set(shown.plan_state.day.edit_protected if shown.plan_state.day.edit_protected is not None else shown.plan_state.day.include)
-        target = next((o.target for o in valid if o.op == 'replace' and o.target in old and (o.target in protected or old[o.target].pinned)), None)
+        target = next((o.target for o in valid if o.op == 'replace' and o.target in old and (resolve(o.with_) or o.target in protected or old[o.target].pinned)), None)
         if target:
-            reply = _failure_text([{'reason': 'no_matching_place', 'target': target}], shown, data, now, weather, lang)
+            explicit = next((o for o in valid if o.op == 'replace' and o.target == target and resolve(o.with_)), None)
+            reply = ((f'The replacement does not fit the current travel times, opening hours and return time.' if lang == 'en' else '移動時間・営業時間・帰着時刻の条件に収まらないため、差し替えられません。') if explicit
+                     else _failure_text([{'reason': 'no_matching_place', 'target': target}], shown, data, now, weather, lang))
             result.question = None
     if not changed and any(f.get('reason') == 'no_matching_place' and f.get('target') for f in failures):
         reply = _failure_text(failures, shown, data, now, weather, lang)
@@ -1338,6 +1340,19 @@ def plan_context_block(payload: PlanPayload, state: PlanState, data, *, now, wea
             lines.append(f'{n} {s.start}–{s.end} {a.name(lang) if en else s.title} [{",".join(flags)}]')
         elif s.lunch:
             lines.append(f'L {s.start}–{s.end} ' + ('Lunch ' if en else 'お昼 ') + (data.lunch_spots[s.lunch.spot_id].name.get(lang, '') if s.lunch.spot_id in data.lunch_spots else ('packed lunch' if en else 'お弁当')))
+    if not en:
+        lines.append('施設の状態は次の体験データを優先する。検索資料の別施設の状態と混同しない。駐車場・トイレの質問には、各施設について資料に明記された設備だけを短く答える。')
+        for slot in payload.slots:
+            a = data.activities.get(slot.activity_id)
+            if a:
+                hours = '・'.join(f"{h['open']}〜{h['close']}" for h in a.raw.get('operating_hours', []) if h.get('open') and h.get('close')) or '営業時間の指定なし'
+                status = '営業中' if a.status == 'active' else a.status
+            elif slot.lunch:
+                hours = slot.lunch.hours or '営業時間の指定なし'
+                status = '営業中'
+            else:
+                continue
+            lines.append(f'{slot.title}：{status}（資料の営業時間：{hours}）')
     candidates = []
     restored = set()
     # 外した施設は延長への同意があるときだけ、最大二回の試し組みで復帰可能か確かめる。
