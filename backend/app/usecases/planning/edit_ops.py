@@ -964,7 +964,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
             reply = (f'Extended your return to around {until}. ' if lang == 'en' else f'帰りを{until}ごろまで延ばしました。') + reply
         new_lunch = next((s.lunch for s in result.slots if s.lunch and s.lunch.spot_id), None)
         if lunch and new_lunch and lunch.spot_id == new_lunch.spot_id and any(o.op in ('fewer', 'remove', 'set_lunch') for o in valid):
-            reply += f' Lunch stays at {data.lunch_spots[lunch.spot_id].name.get(lang, lunch.name)}.' if lang == 'en' else f'お昼は{lunch.name}のままです。'
+            reply += f' Lunch stays at {data.lunch_spots[lunch.spot_id].name.get(lang, lunch.name)}.' if lang == 'en' else (f'お昼の{lunch.name}は食事だけなのでそのままです。' if '温泉' in text else f'お昼は{lunch.name}のままです。')
         elif lunch and new_lunch and lunch.spot_id != new_lunch.spot_id:
             reply += f' Lunch moved to {new_lunch.name} to fit the route and opening hours.' if lang == 'en' else f'お昼は移動と営業時間に合う{new_lunch.name}に替えました。'
         elif new_lunch and any(o.op == 'set_lunch' for o in valid):
@@ -1275,6 +1275,12 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
         from app.usecases.i18n import t
         reply = t('err.start_early', lang)
         result.question = None
+    if not changed:
+        protected = set(shown.plan_state.pinned.values()) | set(shown.plan_state.day.edit_protected if shown.plan_state.day.edit_protected is not None else shown.plan_state.day.include)
+        target = next((o.target for o in valid if o.op == 'replace' and o.target in old and (o.target in protected or old[o.target].pinned)), None)
+        if target:
+            reply = _failure_text([{'reason': 'no_matching_place', 'target': target}], shown, data, now, weather, lang)
+            result.question = None
     if not changed and any(f.get('reason') == 'no_matching_place' and f.get('target') for f in failures):
         reply = _failure_text(failures, shown, data, now, weather, lang)
     failed = {f['op'] for f in failures}
