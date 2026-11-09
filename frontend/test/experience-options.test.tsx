@@ -25,7 +25,7 @@ it("renders cards with image attribution and metadata and passes action and labe
   expect(screen.getByText("食に関心のある方へ、牧場の乳製品を味わえます。")).toBeInTheDocument();
   expect(screen.queryByText("古い説明")).toBeNull();
   expect(screen.getByText("仁賀保").closest(".experience-heading")).toHaveTextContent("土田牧場");
-  expect(screen.getByText("約2時間")).toBeInTheDocument();
+  expect(screen.getByText("所要時間 約2時間")).toBeInTheDocument();
   // 「写真はイメージ（AI 生成）」の注記は出さない（研究者の指示 2026-11-10）
   expect(screen.queryByText("写真はイメージ（AI 生成）")).toBeNull();
   expect(screen.getByRole("button", { name: "ほかの候補を見る" })).toHaveClass("experience-pill");
