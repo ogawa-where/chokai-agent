@@ -35,7 +35,5 @@ export function ExperienceOptions({ question, disabled, onAction, onFreeAnswer }
       })}
       {question.kind !== "edit" && question.kind !== "experience" && question.free_text && <button type="button" className="plan-chip question-option" disabled={disabled} onClick={onFreeAnswer}>{t("chat.free_answer")}</button>}
     </div>
-    {experience && question.options.some(option => activityImage(option.activity_id)) &&
-      <p className="experience-credit text-muted-foreground">{t("experience.image_credit")}</p>}
   </div>;
 }
