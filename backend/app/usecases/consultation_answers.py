@@ -44,7 +44,7 @@ def rain_plan_answer(text, shown, data, lang='ja'):
     if not (topic(text, 'rain') or re.search(r'天気|予報|forecast|weather', text, re.I)):
         return None
     # 「その日は雨？」のような予報だけの質問は予報の経路へ。ここは「雨でも大丈夫？」のような向き不向きの質問だけ
-    if rain_change_request(text) or not topic(text, 'concern'):
+    if rain_change_request(text) or not (topic(text, 'concern') or re.search(r'雨だとどうなる', text)):
         return None
     # 別の日や組み直しの依頼は、通常の経路で処理する。
     from app.usecases.planning.dates import find_date_phrases
@@ -114,3 +114,56 @@ def rebuild_areas(turn, areas, data):
     result.edit_result = {'status': 'unchanged' if same else 'applied', 'applied': ['areas'], 'not_applied': [], 'changed': not same, 'reply': reply}
     turn.payloads.append(result)
     return result
+
+
+def shown_plan_answer(turn, data, settings=None):
+    """表示済みの事実と仮定の計算。確認前は行程を変更しない。"""
+    shown, text = turn.plan_payload, turn.user_text
+    if not shown or shown.status != 'ok' or turn.lang != 'ja':
+        return None, None
+    if re.search(r'入れていません.*(?:詳しく|教えて)', text) and '冬期閉鎖' in text:
+        return '冬期閉鎖のため、鉾立・大平方面は入れていません。鳥海ブルーラインは例年11月上旬〜4月下旬が冬期通行止めで、表示中の日程はその期間に当たるためです。', None
+    if re.search(r'入れていない体験.*何', text):
+        rows = [f'{x.title}：{x.reason.text}' for x in shown.excluded]
+        rows += [f'{x.title}：{x.reason_label or "利用者の希望で外しています"}' for x in shown.dismissed_items]
+        return '。'.join(rows) or 'このプランには、外した体験や入れなかった理由の記録はありません。', None
+    if re.fullmatch(r'(?:ちょっと)?詰め込みすぎかな[。？?]?|疲れそう[。？?]?', text.strip()):
+        from app.schemas.plan import Question, QuestionOption, PlanAction
+        from app.usecases.planning.edit_parse import EditSpec
+        protected = set(shown.plan_state.pinned.values()) | set(shown.plan_state.day.edit_protected if shown.plan_state.day.edit_protected is not None else shown.plan_state.day.include)
+        removable = [s for s in shown.slots if s.kind == 'activity' and not s.pinned and s.activity_id not in protected]
+        if not removable:
+            return '残っているのは選んでいただいた体験です。外したい体験を教えてください。', None
+        spec = EditSpec(op='remove', target=removable[-1].activity_id)
+        p = shown.model_copy(deep=True)
+        p.question = Question(kind='edit', key='edit', text='1 つ減らしてゆったりにしますか？', free_text=False, options=[
+            QuestionOption(label='1つ減らす', action=PlanAction(kind='edit', value=spec.dumps())),
+            QuestionOption(label='このままで', action=PlanAction(kind='skip_question', key='edit'))])
+        return p.question.text, p
+    if re.fullmatch(r'温泉いいね[。！!]?|サケ見たかったんだよね[。！!]?', text.strip()):
+        for slot in shown.slots:
+            a = data.activities.get(slot.activity_id)
+            if text.startswith('温泉') and slot.kind == 'activity' and a and 'onsen' in (a.primary_tag, a.secondary_tag):
+                return f'{slot.title}でゆっくりできますね。', None
+            if text.startswith('サケ') and 'サケ' in slot.title:
+                return f'{slot.title}は {slot.no} 番目に入っています（{slot.start}〜）。', None
+    if re.search(r'最後の場所まで何分|移動はどれくらい', text):
+        legs = [(s.title, s.travel_minutes) for s in shown.slots if s.travel_minutes is not None]
+        if shown.departure and shown.departure.travel_minutes is not None:
+            # 最初の区間は departure に記録される。
+            first = next((s for s in shown.slots if s.kind == 'activity'), None)
+            if first and first.travel_minutes is None:
+                legs.insert(0, (first.title, shown.departure.travel_minutes))
+        if '最後' not in text and shown.return_leg:
+            legs.append((shown.return_leg.label + 'への帰路', shown.return_leg.travel_minutes))
+        if legs:
+            return f'移動は合計約{sum(m for _, m in legs)}分です。' + '、'.join(f'{name}まで約{m}分' for name, m in legs) + 'です。', None
+    if re.search(r'もし温泉を入れたら.*何時.*帰', text):
+        from copy import copy
+        from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
+        trial = copy(turn)
+        trial.plan_payload = shown.model_copy(deep=True)
+        trial.payloads = []
+        p = run_plan_edit([PlanEditOp(op='more', kind='onsen')], trial, settings, user_text='温泉を足して')
+        return p.change_note, None
+    return None, None

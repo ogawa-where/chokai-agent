@@ -140,10 +140,10 @@ def resolve_reference(text: str, ctx: EditContext, data,
     return None
 
 
-_ADD = r'入れ(?:て|たい|られ|ません|ましょう)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
+_ADD = r'入れ(?:て(?!いません|いない|ない)|たい|られ|ません(?=か)|ましょう)|組み込(?:んで|みたい|め)|追加(?:して|したい|でき)|加え(?:て|たい|られ)|足し(?:て|たい)|足せ(?:る|ます)|寄りたい|行きたい|増やして|増やしてください'
 # 計画52：「温泉は最後にして、午後に入れるようにしてね」は移す依頼（関心の表明ではない）。
 _MOVE = r'移して|(?:夜|夕方|午後|午前|朝)にして|最後に(?:して|回して)|後回しに|(?:夜|夕方|午後|午前|朝)に(?:入れる|回して|回す|行ける|寄れる)'
-_OTHER = r'別のに(?:して|変更|$)|外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)'
+_OTHER = r'入れなくて(?:いい|よい)|別のに(?:して|変更|$)|外して|なしで|やめて|替えて|換えて|変えて|入れ替え|代わりに|' + _MOVE + r'|残して|延ばして|伸ばして|遅くまで|帰りたい|早めに終わりたい|早(?:め|く)(?:に)?(?:終わ|帰|切り上げ)'
 _EN = r'\b(?:finish|end|wrap up|get back|be back|head back)\s+(?:a bit |a little |much )?(?:earlier|sooner)\b|\b(?:add|include|put|fit\s+in|one\s+more|another|remove|drop|skip|take\s+out|replace|swap|switch|move|stay\s+until|extend|shorten|keep)\b'
 _MORE = r'もう\s*(?:1つ|一つ|ひとつ|いっこ|1こ|1個|一個|一か所|1か所|一箇所)|もっと入れて|\b(?:one more|another)\b'
 
@@ -152,7 +152,23 @@ def edit_clauses(text):
     return [c.strip() for c in re.split(r'[。．!?！？;；]|(?<=\.)(?=\s)|\b(?:but|and)\b', _norm(text)) if c.strip()]
 
 
+def quoted_question(text: str) -> bool:
+    """注記ボタン由来の説明依頼は、引用内の動詞を操作として読まない。"""
+    t = _norm(text).strip()
+    return t.startswith('※') or bool(re.search(
+        r'(?:について詳しく教えて(?:ください)?|ってどういうこと|とは|って何)[?？。!！]*$', t))
+
+
+def _operation_text(text: str) -> str:
+    return re.sub(
+        r'入れて(?:いません|いない|ない)|入れ(?:ません(?!か)|ない)|入らない|'
+        r'組み込まれて(?:いない|いません)|組み込まない|追加しない', '', text)
+
+
 def explicit_operation(text):
+    if quoted_question(text):
+        return False
+    text = _operation_text(text)
     # An advice question in one clause must not mask an imperative in another.
     return any(re.search(_ADD + '|' + _OTHER + '|' + _EN + '|早めて|にして', re.sub(r'季節を変えて', '', c))
                and not re.search(r'何|どう|[?？]|\b(?:should|how|what|why)\b', c)
@@ -168,6 +184,8 @@ def is_plan_reflection(text: str) -> bool:
 
 def is_plan_question(text: str, *, intake: bool = False) -> bool:
     t = _norm(text)
+    if quoted_question(t):
+        return True
     if explicit_operation(t):
         return False
     if intake:
@@ -198,7 +216,7 @@ def is_edit_request(text: str, lang: str = 'ja') -> bool:
         return False
     if re.search(r'入れないで|追加しないで|組み込まないで|\b(?:do not|don.t)\s+(?:add|include|remove|move)', t):
         return False
-    return bool(re.search(_ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', t))
+    return bool(re.search(_ADD + '|' + _OTHER + '|' + _EN + '|' + _MORE + '|反映して|反映してください', _operation_text(t)))
 
 
 def _when(t: str) -> When | None:
@@ -301,7 +319,7 @@ def _text_edit(t: str, ctx: EditContext, data) -> EditSpec | None:
         names = _mentions(new, data, ctx)
         return EditSpec(op='replace', target=old_id, with_id=names[0] if names else None,
                         tags=[] if names else _tags(new))
-    if re.search(r'外して|なしで|やめて|\b(?:remove|drop|skip|take out)\b', t):
+    if re.search(r'外して|なしで|やめて|入れなくて(?:いい|よい)|\b(?:remove|drop|skip|take out)\b', t):
         return EditSpec(op='remove', target=target) if target in ctx.shown_ids else None
     if re.search(_MOVE + r'|\bmove\b', t):
         # 「最後に」だけで時間帯の語が無ければ午後（日の終わりの側）に移す。
@@ -334,7 +352,7 @@ def parse_edit(text: str, ctx: EditContext, data, lang: str = 'ja',
     t = _norm(text)
     if not is_edit_request(t, lang):
         return None
-    parsed = _text_edit(t, ctx, data)
+    parsed = _text_edit(_operation_text(t), ctx, data)
     # 「もっと温泉に行きたい」「滝を見に行きたい」は好みの表明（関心の経路で組み直し、変わらなければ
     # add_one の案になる）。名指しが無く、足す動詞・「も」「もう1つ」が無い願望は直しにしない
     if (parsed is not None and parsed.op == 'add_one' and not parsed.target

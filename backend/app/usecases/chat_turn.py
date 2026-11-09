@@ -396,7 +396,7 @@ def edit_requested(turn):
     if condition_only(turn.user_text) and not plan_day_module.is_question(turn.user_text):
         return False
     from app.usecases.planning.edit_ops import ops_from_text
-    from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
+    from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection, _operation_text
     if is_plan_question(turn.user_text) or is_plan_reflection(turn.user_text):
         return False
     # 計画62：体力の値の言い直し（「しっかりじゃなくて普通で」）は条件の変更。plan_day が読む（edit_plan の fewer にしない）
@@ -419,7 +419,7 @@ def edit_requested(turn):
         return False
     if re.search(r'について|どんな|詳しく|荷物|\b(?:more about|tell me|bags?|luggage)\b', turn.user_text, re.I):
         return False
-    return bool(plan_day_module.edit_turn_requested(turn) or day_shape_request(turn.user_text) or _EDIT_CUES.search(turn.user_text)
+    return bool(plan_day_module.edit_turn_requested(turn) or day_shape_request(turn.user_text) or _EDIT_CUES.search(_operation_text(turn.user_text))
                 or re.search(r'やっぱり.*(?:時|[:：]).*から', turn.user_text))
 
 
@@ -496,6 +496,10 @@ def build_graph(
             # POST_PLAN_SEARCH_MAX 回まで渡す（21編 §17・§5.3。事実を次のターンに回さない）
             return post_plan if _may_search_after_plan(state, config) else llm
         turn = (config.get("configurable") or {}).get("plan_turn") if config else None
+        if turn and turn.ask_only:
+            if not state.get('tool_call_count', 0) and search_tools and settings.force_first_tool_call:
+                return llm.bind_tools(search_tools, tool_choice='required')
+            return post_plan
         if turn and plan_day_module.safety_question(turn.user_text):
             if not state.get('tool_call_count', 0) and search_tools:
                 return llm.bind_tools(search_tools, tool_choice='required')
@@ -1557,17 +1561,48 @@ async def stream_chat_turn(
                 return text.rstrip() + '\n' + ('Next, ' if turn.lang == 'en' else '続けて、') + pending.question.text
         return text
 
+    from app.usecases.intent_router import classify_intent, rule_intent, resolve_intent
+    from app.usecases.planning.edit_parse import quoted_question
+    llm_question = False
+    if settings.intent_llm_enabled:
+        rule = rule_intent(turn)
+        shown_intent = turn.plan_payload
+        context = {
+            'state': ('shown_plan' if shown_intent.status == 'ok' else 'intake') if shown_intent else 'empty',
+            'question': shown_intent.question.text if shown_intent and shown_intent.question else None,
+        }
+        result = await classify_intent(turn.user_text, context, settings=settings)
+        selected, disagreement = resolve_intent(rule, result)
+        if disagreement:
+            yield {'event': 'intent_disagreement', 'data': disagreement}
+        llm_question = selected == 'question' and rule != selected
+    # UI の ask_only と注記引用は、LLM の失敗・無効時も質問経路を保つ。
+    force_question = turn.ask_only or quoted_question(turn.user_text) or llm_question
+    if force_question:
+        turn.ask_only = True
+        turn.intake_question = bool(turn.plan_payload and turn.plan_payload.status.startswith('need_'))
+
+    from app.usecases.consultation_answers import shown_plan_answer
+    reply, confirmation = shown_plan_answer(turn, get_planning_data(settings), settings)
+    if reply:
+        if confirmation:
+            turn.payloads.append(confirmation)
+            yield {'event': 'plan', 'data': plan_event_data(confirmation)}
+        yield _event('token', TokenEvent(text=reply))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
+
     from app.usecases.question_intent import topic, area_change_request, explicit_plan_request
     from app.usecases.consultation_answers import area_help_answer, rebuild_areas
     area_data = get_planning_data(settings)
     selected_areas = area_change_request(turn.user_text, area_data)
-    if turn.plan_payload and turn.plan_payload.status == 'ok' and selected_areas is not None:
+    if not force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and selected_areas is not None:
         payload = rebuild_areas(turn, selected_areas, area_data)
         yield {'event': 'plan', 'data': plan_event_data(payload)}
         yield _event('token', TokenEvent(text=payload.change_note))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
-    if turn.plan_payload is None and explicit_plan_request(turn.user_text):
+    if not force_question and turn.plan_payload is None and explicit_plan_request(turn.user_text):
         areas = plan_day_module.area_mentions(turn.user_text, area_data)
         if areas:
             turn.plan_state = turn.current_state()
@@ -1586,7 +1621,7 @@ async def stream_chat_turn(
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     from app.usecases.question_intent import rain_change_request
-    if turn.plan_payload and turn.plan_payload.status == 'ok' and rain_change_request(turn.user_text):
+    if not force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and rain_change_request(turn.user_text):
         from app.usecases.planning.directions import rebuild
         payload = rebuild(turn.plan_payload, 'rain', turn.now or plan_day_module.datetime.now(plan_day_module.JST), turn.weather, get_planning_data(settings), turn.lang)
         turn.payloads.append(payload)
@@ -1594,7 +1629,7 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
-    if turn.plan_payload and turn.plan_payload.status == 'ok' and topic(turn.user_text, 'light_meal'):
+    if not force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and topic(turn.user_text, 'light_meal'):
         from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
         ops = ops_from_text(turn.user_text, turn)
         if len(ops) == 1 and ops[0].op == 'set_lunch' and ops[0].kind == 'light':
@@ -1643,7 +1678,7 @@ async def stream_chat_turn(
         yield _event("token", TokenEvent(text=recalled))
         yield _event("done", DoneEvent(highlights=[], finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
         return
-    if reuse_requested(turn.user_text):
+    if not force_question and reuse_requested(turn.user_text):
         now = turn.now or plan_day_module.datetime.now(plan_day_module.JST)
         state = turn.current_state().model_copy(deep=True)
         if turn.previous_plan:
@@ -1705,7 +1740,7 @@ async def stream_chat_turn(
     shown = turn.plan_payload
     lang = answer_language(turn.user_text)
     from app.usecases.planning.followup import proposal_reply
-    proposal = proposal_reply(turn, settings)
+    proposal = None if force_question else proposal_reply(turn, settings)
     if proposal:
         turn.payloads.append(proposal)
         yield {"event": "plan", "data": plan_event_data(proposal)}
@@ -1713,7 +1748,7 @@ async def stream_chat_turn(
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     from app.usecases.planning.followup import sunset_reply
-    sunset = sunset_reply(turn, settings)
+    sunset = None if force_question else sunset_reply(turn, settings)
     if sunset:
         turn.payloads.append(sunset)
         yield {"event": "plan", "data": plan_event_data(sunset)}
@@ -1721,7 +1756,7 @@ async def stream_chat_turn(
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     from app.usecases.planning.followup import contextual_reply
-    contextual = contextual_reply(turn, settings)
+    contextual = None if force_question else contextual_reply(turn, settings)
     if contextual:
         turn.payloads.append(contextual)
         yield {"event": "plan", "data": plan_event_data(contextual)}
@@ -1735,7 +1770,7 @@ async def stream_chat_turn(
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     from app.usecases.planning.followup import acceptance_edit_spec, pure_acceptance
-    accepted_spec = acceptance_edit_spec(turn.latest or shown, turn.user_text)
+    accepted_spec = None if force_question else acceptance_edit_spec(turn.latest or shown, turn.user_text)
     if shown and shown.change_note and turn.prev_assistant and shown.change_note.strip() not in turn.prev_assistant:
         accepted_spec = None
     if accepted_spec is not None:
@@ -1757,8 +1792,8 @@ async def stream_chat_turn(
             logger.exception("highlights: computation failed")
         yield _event("done", DoneEvent(highlights=accepted_highlights, finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
         return
-    talk = small_talk_kind(turn.user_text, lang)
-    if not talk:
+    talk = None if force_question else small_talk_kind(turn.user_text, lang)
+    if not talk and not force_question:
         from app.usecases.planning.edit_parse import is_plan_reflection
         talk = 'feeling' if is_plan_reflection(turn.user_text) else None  # 感想（ツール無しの生成が空になることがあった）
     # Preserve meaningful yes/no choices and consent to an edit/evening offer.
@@ -1780,9 +1815,9 @@ async def stream_chat_turn(
     from app.usecases.pending_reply import clarification_payload, omakase_reply
     from app.usecases.pending_reply import proceed_reply
     # 感想・お礼は聞き取りの答えではない。「それで」「OK」「いつでも」などの進める返事だけは先に読む
-    intake_payload = None if talk and not (proceed_reply(turn.user_text) or omakase_reply(turn.user_text)) \
+    intake_payload = None if force_question or talk and not (proceed_reply(turn.user_text) or omakase_reply(turn.user_text)) \
         else await plan_day_module.answer_pending_intake(turn, settings)
-    clarified = None if intake_payload or turn.intake_question else clarification_payload(shown, turn.user_text, turn.lang)
+    clarified = None if force_question or intake_payload or turn.intake_question else clarification_payload(shown, turn.user_text, turn.lang)
     if clarified is not None:
         turn.payloads.append(clarified)
         # 計画60のカードを維持する。説明だけでは新しいプランを発行しない。
@@ -1831,8 +1866,8 @@ async def stream_chat_turn(
     pending_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
     if intake_payload is None and talk:
         intake_payload = await plan_day_module.answer_pending_intake(turn, settings)
-    payload = intake_payload or (await plan_day_module.answer_pending_values(turn, settings) if pending_values else None)
-    if payload is None and pending_values and plan_day_module.pending_values_answer_guard(turn):
+    payload = intake_payload or (await plan_day_module.answer_pending_values(turn, settings) if pending_values and not force_question else None)
+    if not force_question and payload is None and pending_values and plan_day_module.pending_values_answer_guard(turn):
         from app.usecases.value_answer import classify_values_answer
 
         model = llm if llm is not None else build_llm(settings)
@@ -1843,7 +1878,7 @@ async def stream_chat_turn(
                 turn, settings,
                 plan_day_module.PlanAction(kind="set_condition", key="values", value=",".join(likes)), dislikes)
     # 対象を解けた「別のにして」は LLM に操作を再解釈させず、同じ plan_day の検証を通す。
-    if payload is None and shown and shown.status == 'ok':
+    if not force_question and payload is None and shown and shown.status == 'ok':
         from app.usecases.planning.edit_ops import ops_from_text
         edits = ops_from_text(turn.user_text, turn)
         if edits and all(op.op == 'replace' and op.target and op.kind == 'other' for op in edits):
