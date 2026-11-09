@@ -1,13 +1,19 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, act } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import L from "leaflet";
 import { AreaMapSheet, interiorPoint } from "./AreaMapSheet";
 import { LangProvider } from "../lib/i18n";
 import boundaries from "../../../../chokai_knowledge/data/area_boundaries.geojson?raw";
 
 vi.mock("../lib/basemap", () => ({ webglAvailable: () => false }));
 vi.mock("../lib/mapAttribution", () => ({ installMapAttribution: () => () => {} }));
-afterEach(() => vi.unstubAllGlobals());
-it("実境界のラベルで複数選択し帰属を表示して確定する", async () => {
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+it("8区画を直接選択し、名前チップと塗りを同期して確定する", async () => {
+  const geoJSON = vi.spyOn(L, "geoJSON");
+  const fitBounds = vi.spyOn(L.Map.prototype, "fitBounds");
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundaries) }),
@@ -18,18 +24,69 @@ it("実境界のラベルで複数選択し帰属を表示して確定する", a
       <AreaMapSheet open onClose={() => {}} onApply={apply} />
     </LangProvider>,
   );
-  const label = await screen.findByRole("button", { name: "飛島を選ぶ" });
-  fireEvent.click(label);
-  expect(label).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByRole("button", { name: /^遊佐.*を選ぶ$/ }));
-  expect(screen.getByText(/©OpenStreetMap/)).toHaveTextContent("e-Stat");
-  expect(screen.getByText(/©OpenStreetMap/)).toHaveTextContent("国土地理院");
+  const island = await screen.findByRole("button", { name: /^飛島を/ });
+  await waitFor(() =>
+    expect(document.querySelectorAll(".area-map-label")).toHaveLength(8),
+  );
+  const areas = geoJSON.mock.results
+    .map((r) => r.value as L.GeoJSON)
+    .filter((layer) => layer.getLayers().length === 1);
+  expect(areas).toHaveLength(8);
+  const polygons = areas.map((layer) => layer.getLayers()[0] as L.Polygon);
+  expect(polygons[7].options).toMatchObject({
+    fillOpacity: 0.22,
+    weight: 1.5,
+    interactive: true,
+  });
+  act(() => {
+    polygons[7].fire("click");
+  });
+  expect(island).toHaveAttribute("aria-pressed", "true");
+  expect(polygons[7].options).toMatchObject({ fillOpacity: 0.5, weight: 2.5 });
+  fireEvent.click(island);
+  expect(polygons[7].options.fillOpacity).toBe(0.22);
+  fireEvent.click(island);
+  fireEvent.click(screen.getByRole("button", { name: /^遊佐（吹浦・丸池様）を/ }));
+  expect(polygons[5].options.fillOpacity).toBe(0.5);
   fireEvent.click(screen.getByRole("button", { name: "この範囲で組む" }));
   expect(apply).toHaveBeenCalledWith(["tobishima", "yuza"]);
-  fireEvent.click(label);
-  await waitFor(() => expect(label).toHaveAttribute("aria-pressed", "false"));
+  act(() => {
+    polygons[5].fire("click");
+  });
+  expect(screen.getByRole("button", { name: /^遊佐（吹浦・丸池様）を/ })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  for (const label of document.querySelectorAll<HTMLElement>(".area-map-label")) {
+    expect(label.style.pointerEvents).toBe("none");
+    expect(label.tagName).toBe("SPAN");
+  }
+  expect(screen.getByText(/©OpenStreetMap/)).toHaveTextContent("e-Stat");
+  expect(screen.getByText(/©OpenStreetMap/)).toHaveTextContent("国土地理院");
+  const mainlandBounds = fitBounds.mock.calls[0][0];
+  expect((mainlandBounds as L.LatLngBounds).contains(areas[7].getBounds())).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "飛島へ" }));
+  expect(fitBounds.mock.lastCall?.[0]).toEqual(areas[7].getBounds());
+  fireEvent.click(screen.getByRole("button", { name: "全体へ" }));
+  expect(fitBounds.mock.lastCall?.[0]).toEqual(mainlandBounds);
+  expect(screen.getByRole("button", { name: "飛島へ" })).toBeInTheDocument();
 });
-it("代表点は矩形の内部にある", () => {
+it("未選択ならおまかせで確定できる", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundaries) }),
+  );
+  const apply = vi.fn();
+  render(
+    <LangProvider initial="ja">
+      <AreaMapSheet open onClose={() => {}} onApply={apply} />
+    </LangProvider>,
+  );
+  await screen.findByRole("button", { name: /^飛島を/ });
+  fireEvent.click(screen.getByRole("button", { name: "おまかせで組む" }));
+  expect(apply).toHaveBeenCalledWith([]);
+});
+it("代表点は穴を避けて境界から離れた内部にある", () => {
   const [lat, lon] = interiorPoint({
     type: "Polygon",
     coordinates: [
@@ -40,9 +97,18 @@ it("代表点は矩形の内部にある", () => {
         [0, 4],
         [0, 0],
       ],
+      [
+        [1, 1],
+        [3, 1],
+        [3, 3],
+        [1, 3],
+        [1, 1],
+      ],
     ],
   });
   expect(lat).toBeGreaterThan(0);
   expect(lat).toBeLessThan(4);
-  expect(lon).toBe(2);
+  expect(lon).toBeGreaterThan(0);
+  expect(lon).toBeLessThan(4);
+  expect(lon < 1 || lon > 3 || lat < 1 || lat > 3).toBe(true);
 });
