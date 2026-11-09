@@ -31,6 +31,9 @@ def conditional_consultation(text):
 
 def question_not_plan(text, lang='ja', *, include_place=True):
     text = unicodedata.normalize('NFKC', text or '').strip()
+    from app.usecases.planning.edit_parse import quoted_question
+    if quoted_question(text):
+        return True
     if explicit_plan_request(text) or rain_change_request(text):
         return False
     if place_category(text):
