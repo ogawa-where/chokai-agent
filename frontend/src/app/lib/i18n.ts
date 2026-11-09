@@ -165,7 +165,8 @@ const DICT = {
   "plan.lunch_pin": { ja: "昼", en: "L" },
   "plan.excluded_heading": { ja: "入れなかった体験", en: "Excluded activities" },
   "trace.plan.need_experience": { ja: "あなたに合いそうな体験を探しました", en: "Looked for experiences that might suit you" },
-  "experience.image_credit": { ja: "写真はイメージ（AI 生成）", en: "Photos are illustrative (AI-generated)" },
+  // 札の時間が何の時間か分かるように（研究者の指摘 2026-11-10）
+  "experience.duration": { ja: "所要時間 {d}", en: "Takes {d}" },
   "image.ai_generated": { ja: "イメージ（AI 生成）", en: "Illustrative image (AI-generated)" },
   // 設計書 2026-10-20 計画11：条件シートの日本語・英語。
   "conditions.adults": { ja: "大人だけ", en: "Adults only" },
