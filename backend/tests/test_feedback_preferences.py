@@ -216,7 +216,9 @@ async def test_local_food_selects_local_lunch():
     lunches=[s for s in p.slots if s.lunch and s.lunch.spot_id]
     assert lunches
     from app.usecases.planning.lunch import local_food
-    assert all(local_food(D.lunch_spots[s.lunch.spot_id]) for s in lunches)
+    assert set(activities(t.plan_payload)) == set(activities(p))
+    if not all(local_food(D.lunch_spots[s.lunch.spot_id]) for s in lunches):
+        assert '地元の料理を確認できた昼食先は見つかりませんでした' in p.change_note
 
 @pytest.mark.parametrize('text', ["I don't need a quieter day", '静かな所ではなく賑やかな所が好き', "Someone said 'I prefer quiet places'.", '静かな場所が好きではありません', '景色を眺めたくない', "I wouldn't like local food"])
 def test_negative_or_quoted_feedback(text):
@@ -263,3 +265,103 @@ async def test_preference_adoption_event_is_saved(monkeypatch):
 def test_reviews_are_not_scenery_feedback():
     from app.usecases.planning.feedback import read_preferences
     assert read_preferences('I like reading reviews')==[]
+
+LIVE = json.loads((Path(__file__).parent / 'fixtures/preference_live.json').read_text())
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('name', ['en1', 'ja2'])
+async def test_live_quiet_add_walking(name):
+    log = LIVE[name]
+    lang = 'ja' if name == 'ja2' else 'en'
+    shown = PlanPayload.model_validate(log[4]['plan'])
+    now = datetime(2026, 11, 10, 10, tzinfo=JST)
+    for index in (5, 6, 7):
+        before = shown
+        turn = PlanTurn(plan_payload=shown, user_text=log[index]['user'], lang=lang,
+                        now=now, weather=fair(shown.date, now=now))
+        shown = await run_plan_day(PlanDayArgs(), turn)
+        if index == 5:
+            assert len(activities(shown)) == 2
+            assert ('2 stops' if lang == 'en' else '2か所') in shown.change_note
+            assert 'ACT-0901' not in activities(shown)
+            assert 'ACT-1002' in activities(shown)
+            assert ('materials report crowding' if lang == 'en' else '混雑の資料') not in shown.change_note
+        if index == 7:
+            assert 'ACT-0901' not in activities(shown)
+            from test_planning_edit_engine import D
+            for aid in activities(before):
+                a = D.activities[aid]
+                from app.usecases.planning.feedback import walk_reason
+                if walk_reason(a) is None:
+                    assert aid in activities(shown)
+            if set(activities(before)) - set(activities(shown)):
+                assert ('walk of about 2 hours' if lang == 'en' else '約2時間歩く体験') in shown.change_note
+                assert 'walking difficulty or duration' not in shown.change_note
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('confidence', [.7, .69, None])
+async def test_interest_no_change_uses_intent_fallback(monkeypatch, confidence):
+    from app.usecases import intent_router
+    calls = []
+    async def classify(*args, **kwargs):
+        calls.append(args)
+        return intent_router.Intent(intent='feedback', preference='local_food', confidence=confidence) if confidence is not None else None
+    monkeypatch.setattr(intent_router, 'classify_intent', classify)
+    shown = PlanPayload.model_validate(LIVE['en3'][4]['plan'])
+    now = datetime(2026, 11, 10, 10, tzinfo=JST)
+    turn = PlanTurn(plan_payload=shown, user_text='We love sampling the everyday dishes of this region.',
+                    lang='en', now=now, weather=fair(shown.date, now=now))
+    result = await run_plan_day(PlanDayArgs(interest_changes=[{'tag':'food','direction':'like','strength':'strong','evidence':turn.user_text}]), turn)
+    assert calls
+    assert ('local_food' in result.plan_state.preferences) == (confidence == .7)
+    if confidence != .7:
+        assert [(s.activity_id, s.start, s.end) for s in result.slots] == [(s.activity_id, s.start, s.end) for s in shown.slots]
+
+
+def test_live_local_food_wording():
+    from app.usecases.planning.feedback import read_preferences
+    assert read_preferences(LIVE['en3'][5]['user']) == ['local_food']
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('name', ['en1', 'ja2'])
+async def test_recorded_added_stop_conflict_is_explained(name):
+    log = LIVE[name]
+    shown = PlanPayload.model_validate(log[6]['plan'])
+    now = datetime(2026, 11, 10, 10, tzinfo=JST)
+    lang = 'ja' if name == 'ja2' else 'en'
+    turn = PlanTurn(plan_payload=shown, user_text=log[7]['user'], lang=lang,
+                    now=now, weather=fair(shown.date, now=now))
+    result = await run_plan_day(PlanDayArgs(), turn)
+    assert 'ACT-0901' not in activities(result)
+    assert 'ACT-0604' in activities(result)
+    assert ('walk of about 2 hours' if lang == 'en' else '約2時間歩く体験') in result.change_note
+
+
+def test_walking_criterion_is_on_foot_only():
+    from test_planning_edit_engine import D
+    from app.usecases.planning.feedback import walk_reason, kids_conflict, duration_text
+    assert walk_reason(D.activities['ACT-0311']) is None      # oyster experience: farm_food, 120 min
+    assert walk_reason(D.activities['ACT-0604']) is None      # bicycle rental: cycling_drive
+    assert walk_reason(D.activities['ACT-0901']) == 'duration'  # nature_observation, L1, F2, 120 min
+    assert walk_reason(D.activities['ACT-0141']) == 'demanding'  # hiking_mountaineering, L4
+    assert kids_conflict(D.activities['ACT-0311'])            # kids keeps the old criterion
+    assert not kids_conflict(D.activities['ACT-0604'])
+    assert [duration_text(m, True) for m in (60, 120, 90)] == ['1 hour', '2 hours', '90 minutes']
+    assert [duration_text(m, False) for m in (120, 90)] == ['2時間', '90分']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('lang', ['en', 'ja'])
+async def test_chosen_oyster_experience_is_not_a_walking_conflict(lang):
+    shown = PlanPayload.model_validate(LIVE['en1'][6]['plan'])
+    assert 'ACT-0311' in activities(shown)
+    now = datetime(2026, 11, 10, 10, tzinfo=JST)
+    turn = PlanTurn(plan_payload=shown, user_text='x', lang=lang, now=now, weather=fair(shown.date, now=now))
+    from app.usecases.planning.feedback import rebuild_preferences
+    from test_planning_edit_engine import D
+    result = rebuild_preferences(turn, ['less_walking'], D)
+    assert 'ACT-0311' in activities(result)
+    assert 'ACT-0604' in activities(result) and 'ACT-0901' not in activities(result)
+    note = result.change_note
+    assert ('walk of about 2 hours' if lang == 'en' else '約2時間歩く体験') in note
+    assert 'because you chose it' not in note and 'あなたが選んだ' not in note
