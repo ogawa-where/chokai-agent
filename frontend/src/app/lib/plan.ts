@@ -83,7 +83,10 @@ export interface Origin {
   status: "confirmed" | "device"; return_trip: boolean;
 }
 
+export type PreferenceKey = "quiet" | "less_walking" | "scenery" | "local_food" | "kids";
+
 export interface PlanState {
+  preferences?: PreferenceKey[];
   origin?: Origin | null;
   destination?: Origin | null;
   focus?: string | null;

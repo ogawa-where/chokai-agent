@@ -177,6 +177,8 @@ def _prepare(spec, state, shown, data):
         d.include[spec.target] = spec.when or 'any'
     if spec.op == 'add_one' or spec.op == 'add' and spec.target not in old:
         slots = {f'{s.slot}#{i}': s.activity_id for i, s in enumerate(old.values())}
+        if spec.when in ('morning', 'afternoon'):
+            d.counts = {p: sum(s.slot == p for s in old.values()) for p in ('morning', 'afternoon')}
         if len(old) < 4:
             key = f'count_{spec.when}' if spec.op == 'add_one' and spec.when in ('morning', 'afternoon') else 'count_total'
             st = apply_action(st, PlanAction(kind='set_condition', key=key, value='+1'), today=st.conditions.visit_date.value, data=data, current_area=shown.area.id if shown.area else None, current_slots=slots).state
@@ -256,20 +258,7 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
     result = build(st)
     options = []
     reason = 'already' if already else 'time_window'
-    relaxed_ok = False
-    if not already and not _satisfied(spec, shown, result, data) and spec.op == 'add_one' and spec.when in ('morning', 'afternoon') and not spec.keep:
-        # 「午前にもう1つ」：今の体験を全部残すと入らないときは、今までどおり件数だけで組み直す（午前が2つになり、
-        # 替わった行は返答で言う。L2-JA-DAY-002）
-        relaxed = _prepare(spec, state, shown, data)
-        relaxed.day.include = {}
-        candidate = build(relaxed)
-        def count(p):
-            return sum(period(x, 'en') == spec.when for x in activities(p).values())
-        relaxed_ok = candidate.status == 'ok' and count(candidate) > count(shown) and (not spec.tags or any(
-            set(spec.tags) & {data.activities[a].primary_tag, data.activities[a].secondary_tag} for a in activities(candidate)))
-        if relaxed_ok:
-            result = candidate
-    if not already and (relaxed_ok or _satisfied(spec, shown, result, data)):
+    if not already and _satisfied(spec, shown, result, data):
         status, payload, text = 'applied', result, describe_change(shown, result, data, lang, spec.op)
     else:
         start = clock(state.conditions.start_time.value or 540)

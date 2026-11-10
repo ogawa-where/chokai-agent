@@ -312,7 +312,8 @@ def verify_plan(plan, ctx) -> list[str]:
         if island and d.month in (10, 11, 12, 1, 2, 3):
             v.append(f"{tag}: 冬の飛島日帰り（島の体験）")
         fcap, lcap = _EFFORT[ctx.effort]
-        if a.fitness > fcap or a.difficulty > lcap:
+        chosen_preference = bool(ctx.preferences) and a.id in set(ctx.day_shape.edit_protected or [])
+        if (a.fitness > fcap or a.difficulty > lcap) and not chosen_preference:
             v.append(f"{tag}: 体力の上限を超える")
         if ctx.difficulty_cap is not None and a.difficulty > ctx.difficulty_cap:
             v.append(f"{tag}: 急な道を避ける設定に反する")

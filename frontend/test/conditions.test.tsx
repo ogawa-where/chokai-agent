@@ -815,3 +815,19 @@ it("エリアの地図で決めた範囲は下書きになり組み直すと送�
   rebuild();
   expect(action).toHaveBeenCalledWith({ kind: "set_conditions", items: [{ key: "areas", value: ["tobishima"] }] });
 });
+
+it.each(["ja", "en"] as const)("伝えた好みの行 (%s)", lang => {
+  plan.plan_state.preferences = ["quiet", "less_walking"];
+  setup(lang);
+  openConditionList();
+  const row = screen.getByTestId("condition-preferences");
+  expect(row.textContent).toContain(lang === "ja" ? "伝えた好み" : "Your preferences");
+  expect(row.textContent).toContain(lang === "ja" ? "静かに過ごしたい" : "A quieter day");
+  expect(row.textContent).toContain(lang === "ja" ? "歩きは少なめ" : "Less walking");
+});
+
+it("好みが空なら行を出さない", () => {
+  setup();
+  openConditionList();
+  expect(screen.queryByTestId("condition-preferences")).toBeNull();
+});

@@ -133,7 +133,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
             async for event in stream:
                 name, data = event["event"], event["data"]
                 try:
-                    if name == "intent_disagreement":
+                    if name in ("intent_disagreement", "preference_adopted"):
                         await repos.add_event(prep.conversation.user_id, prep.conversation.id, name, data)
                         continue
                     if name == "plan":
