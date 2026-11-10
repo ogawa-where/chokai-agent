@@ -211,7 +211,7 @@ def destination_phrase(text):
     """到着依頼の場所を取り出す。質問・出発の指定は除く。"""
     if re.search(r'から|出発|[?？]|ですか|ますか|でしょうか|\b(?:from|can|could|where|would|should)\b', text, re.I):
         return None
-    text = text.strip().rstrip('。！!.')
+    text = text.strip().rstrip('。！!.．')
     patterns = (
         r'(?:到着(?:地)?を|ゴールを)\s*(.+?)に(?:したい(?:です)?|して(?:ください)?)?$',
         r'(?:帰りは|最後は|終わりは|到着(?:地)?は)\s*(.+?)(?:まで(?:送って(?:ください)?)?|に戻りたい|で降ろして|で解散(?:したい)?|に(?:して|したい)?(?:です)?|です)?$',
