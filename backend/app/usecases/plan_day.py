@@ -214,6 +214,16 @@ PLAN_DAY_SCHEMA: dict = {
 # ---------------------------------------------------------------------------
 
 
+_FULLWIDTH_PUNCT = re.compile(r'(?<![0-9０-９])([．，])|([．，])(?![0-9０-９])')
+
+
+def normalize_punctuation(text):
+    """全角のピリオド・カンマ（．，）を句点・読点に揃える。数字の間（9．5km、1，000）は触らない。"""
+    if not isinstance(text, str):
+        return text
+    return _FULLWIDTH_PUNCT.sub(lambda m: '。' if (m[1] or m[2]) == '．' else '、', text)
+
+
 @dataclass
 class PlanTurn:
     """1ターン分の plan_day の入出力。chat_turn が作り、ツールが結果を置く。"""
@@ -246,6 +256,12 @@ class PlanTurn:
     summaries: list[str] = field(default_factory=list)  # LLM に返した要約（照合に使う）
     dropped: list[str] = field(default_factory=list)  # 照合で捨てた項目（記録用）
     cards: list[dict] = field(default_factory=list)  # 答えの下のカード（天気。計画83）
+
+    def __setattr__(self, name, value):
+        # 規則で読む発話はここで一度だけ整える。保存・表示する本文は別の経路で原文のまま
+        if name == 'user_text':
+            value = normalize_punctuation(value)
+        super().__setattr__(name, value)
 
     @property
     def latest(self) -> PlanPayload | None:
