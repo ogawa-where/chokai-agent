@@ -160,6 +160,13 @@ class Origin(BaseModel):
 
 
 class PlanState(BaseModel):
+    preferences: list[Literal["quiet", "less_walking", "scenery", "local_food", "kids"]] = Field(default_factory=list, max_length=5, exclude_if=lambda v: not v)
+
+    @field_validator("preferences")
+    @classmethod
+    def unique_preferences(cls, value):
+        return list(dict.fromkeys(value))
+
     origin: Origin | None = None
     destination: Origin | None = None
     pending_date_choices: list[Date] = Field(default_factory=list)

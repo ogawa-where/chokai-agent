@@ -293,7 +293,7 @@ def _lunch_choice(items, ctx, position, named=None, search_areas=None):
         if added > (60 if named else 30 + ctx.day_shape.lunch_search_extra):
             continue
         begin = max(lunch.begin, prev.end + am if prev else ctx.start + am)
-        if begin > 810 or begin + 60 + _leg(ctx, spot.site_id, None)[0] > ctx.end:
+        if begin > (750 if ctx.preferences else 810) or begin + 60 + _leg(ctx, spot.site_id, None)[0] > ctx.end:
             continue
         ok, checks = spot_open(spot, ctx, begin, begin + 60)
         if not ok:
@@ -323,7 +323,9 @@ def _lunch_choice(items, ctx, position, named=None, search_areas=None):
             continue
         value = sum(spot.value_tags.get(v, 0) for v in ctx.chosen_values)
         outside_selected = int(bool(ctx.selected_areas) and ctx.data.sites[spot.site_id].area not in ctx.selected_areas)
-        choices.append(((outside_selected, rank, cost, -value, spot.id), spot, begin, checks, suffix))
+        from app.usecases.planning.lunch import local_food
+        local_miss = int("local_food" in ctx.preferences and not local_food(spot))
+        choices.append(((outside_selected, local_miss, rank, cost, -value, spot.id), spot, begin, checks, suffix))
     return min(choices, key=lambda x: x[0]) if choices else None
 
 
@@ -654,12 +656,13 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
             rest.append((key, candidate))
     rerank, head = head, []
     d = ctx.day_shape
-    lunch_wish = bool(d.lunch_spot or d.lunch_near or d.lunch_position)
+    lunch_wish = bool(d.lunch_spot or d.lunch_near or d.lunch_position or "local_food" in ctx.preferences)
     for key, candidate in rerank:
         candidate.items = _finish(candidate.items, ctx, search_areas)
         if ctx.end-ctx.start >= 360:
             key = (*key[:4], unused_minutes(candidate.items, ctx) >= 90, *key[5:])
-        bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot for it in candidate.items) else 0.0
+        from app.usecases.planning.lunch import local_food
+        bonus = W_LUNCH_SPOT if any(it.kind == "lunch" and it.spot and ("local_food" not in ctx.preferences or local_food(it.spot)) for it in candidate.items) else 0.0
         candidate.total += bonus
         # 本人がお昼の場所・位置・近くを言ったら、お昼の場所が入る組を先に（行程の途中のお昼の組に「見つかりません」と
         # 答えていた。計画33 の対話の台本 L2-JA-DAY-003）。件数の指定・埋まった時間の段は先のまま

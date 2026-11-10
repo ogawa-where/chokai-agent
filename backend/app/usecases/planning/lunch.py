@@ -1,4 +1,5 @@
 """Lunch opening checks, with explicit uncertainty for missing evidence."""
+import re
 from types import SimpleNamespace
 from app.crud.activity_store import LunchSpot
 from app.usecases.planning.context import PlanContext
@@ -80,3 +81,9 @@ def food_line(spot, data, lang='ja'):
     site = data.sites[spot.site_id]
     municipality = MUNICIPALITIES_EN.get(site.municipality, site.municipality) if lang == 'en' else site.municipality
     return f'{municipality} · {site.display_name(lang)} — {spot.food[lang]}'
+
+
+def local_food(spot: LunchSpot) -> bool:
+    """Only use a local tag or a named regional ingredient in the meal evidence."""
+    return bool(spot.value_tags.get('local') or re.search(
+        r'地元|郷土|鳥海高原|\blocal\b|Chokai Highland', ' '.join(spot.food.values()), re.I))

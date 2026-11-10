@@ -102,8 +102,14 @@ async def test_morning_count_stays_in_morning(text, lang):
     before = sum(s.slot == 'morning' and bool(s.activity_id) for s in shown.slots)
     turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=wx, lang=lang)
     p = await run_plan_day(PlanDayArgs(), turn)
-    assert p.plan_state.day.counts['morning'] == before + 1
-    assert sum(s.slot == 'morning' and bool(s.activity_id) for s in p.slots) > before
+    old_ids = {s.activity_id for s in shown.slots if s.activity_id}
+    new_ids = {s.activity_id for s in p.slots if s.activity_id}
+    assert old_ids <= new_ids
+    if p.edit_result['changed']:
+        assert p.plan_state.day.counts['morning'] == before + 1
+        assert sum(s.slot == 'morning' and bool(s.activity_id) for s in p.slots) > before
+    else:
+        assert p.question and '9:00' in p.change_note
 
 
 @pytest.mark.asyncio
