@@ -224,7 +224,7 @@ export function ConditionList({
           {rows.map(kind => {
             const { pending, value } = valueOf(kind);
             // 値の頭が項目名と同じなら省く（「車」の行に「車あり」→「あり」）。読み上げは元の値
-            const rest = value.startsWith(label(kind)) ? value.slice(label(kind).length).trimStart() : "";
+            const rest = value.startsWith(label(kind)) ? value.slice(label(kind).length).replace(/^[\s:：]+/, "") : "";
             const shown = rest || value || (kind === "origin" ? t("conditions.not_selected") : "—");
             return <li key={kind}>
               <button type="button" className="condition-row" data-kind={kind} disabled={disabled}
