@@ -291,10 +291,12 @@ async def test_live_quiet_add_walking(name):
             from test_planning_edit_engine import D
             for aid in activities(before):
                 a = D.activities[aid]
-                if a.difficulty <= 1 and (a.dmax or 60) <= 90:
+                from app.usecases.planning.feedback import walk_reason
+                if walk_reason(a) is None:
                     assert aid in activities(shown)
             if set(activities(before)) - set(activities(shown)):
-                assert ('walking difficulty or duration' if lang == 'en' else '難度や所要時間') in shown.change_note
+                assert ('walk of about 2 hours' if lang == 'en' else '約2時間歩く体験') in shown.change_note
+                assert 'walking difficulty or duration' not in shown.change_note
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('confidence', [.7, .69, None])
@@ -332,4 +334,34 @@ async def test_recorded_added_stop_conflict_is_explained(name):
     result = await run_plan_day(PlanDayArgs(), turn)
     assert 'ACT-0901' not in activities(result)
     assert 'ACT-0604' in activities(result)
-    assert ('walking difficulty or duration' if lang == 'en' else '難度や所要時間') in result.change_note
+    assert ('walk of about 2 hours' if lang == 'en' else '約2時間歩く体験') in result.change_note
+
+
+def test_walking_criterion_is_on_foot_only():
+    from test_planning_edit_engine import D
+    from app.usecases.planning.feedback import walk_reason, kids_conflict, duration_text
+    assert walk_reason(D.activities['ACT-0311']) is None      # oyster experience: farm_food, 120 min
+    assert walk_reason(D.activities['ACT-0604']) is None      # bicycle rental: cycling_drive
+    assert walk_reason(D.activities['ACT-0901']) == 'duration'  # nature_observation, L1, F2, 120 min
+    assert walk_reason(D.activities['ACT-0141']) == 'demanding'  # hiking_mountaineering, L4
+    assert kids_conflict(D.activities['ACT-0311'])            # kids keeps the old criterion
+    assert not kids_conflict(D.activities['ACT-0604'])
+    assert [duration_text(m, True) for m in (60, 120, 90)] == ['1 hour', '2 hours', '90 minutes']
+    assert [duration_text(m, False) for m in (120, 90)] == ['2時間', '90分']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('lang', ['en', 'ja'])
+async def test_chosen_oyster_experience_is_not_a_walking_conflict(lang):
+    shown = PlanPayload.model_validate(LIVE['en1'][6]['plan'])
+    assert 'ACT-0311' in activities(shown)
+    now = datetime(2026, 11, 10, 10, tzinfo=JST)
+    turn = PlanTurn(plan_payload=shown, user_text='x', lang=lang, now=now, weather=fair(shown.date, now=now))
+    from app.usecases.planning.feedback import rebuild_preferences
+    from test_planning_edit_engine import D
+    result = rebuild_preferences(turn, ['less_walking'], D)
+    assert 'ACT-0311' in activities(result)
+    assert 'ACT-0604' in activities(result) and 'ACT-0901' not in activities(result)
+    note = result.change_note
+    assert ('walk of about 2 hours' if lang == 'en' else '約2時間歩く体験') in note
+    assert 'because you chose it' not in note and 'あなたが選んだ' not in note

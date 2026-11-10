@@ -54,6 +54,29 @@ LABELS = {
 }
 
 
+WALKING = {'lowland_walk', 'hiking_mountaineering', 'nature_observation'}
+
+
+def walk_reason(a):
+    """Why an on-foot activity conflicts with less walking: 'duration', 'demanding' or None."""
+    if a.category not in WALKING:
+        return None
+    if a.difficulty > 1 or a.fitness >= 3:
+        return 'demanding'
+    return 'duration' if (a.dmax or 60) > 90 else None
+
+
+def kids_conflict(a):
+    return a.difficulty > 1 or (a.dmax or 60) > 90
+
+
+def duration_text(minutes, en):
+    if minutes % 60 == 0:
+        h = minutes // 60
+        return (f'{h} hour' + ('s' if h != 1 else '')) if en else f'{h}時間'
+    return f'{minutes} minutes' if en else f'{minutes}分'
+
+
 def rebuild_preferences(turn, keys, data):
     from app.usecases.planning.engine import plan
     from app.usecases.planning.edits import activities, describe_change, title, push_edit
@@ -68,8 +91,12 @@ def rebuild_preferences(turn, keys, data):
     def conflict(aid):
         a = data.activities[aid]
         return ('quiet' in fresh and bool(a.raw.get('crowding')) or
-                bool(fresh & {'less_walking', 'kids'}) and (a.difficulty > 1 or (a.dmax or 60) > 90))
-    removed = {aid for aid in current if aid not in protected and fresh & {'less_walking', 'kids'} and conflict(aid)}
+                'less_walking' in fresh and walk_reason(a) is not None or
+                'kids' in fresh and kids_conflict(a))
+    def walk_conflict(aid, prefs):
+        a = data.activities[aid]
+        return 'less_walking' in prefs and walk_reason(a) is not None or 'kids' in prefs and kids_conflict(a)
+    removed = {aid for aid in current if aid not in protected and conflict(aid)}
     retained = set(current) - removed
     slowed = 'quiet' in fresh and len(retained) > max(2, len(protected))
     if slowed:
@@ -116,11 +143,17 @@ def rebuild_preferences(turn, keys, data):
             count = len(activities(candidate))
             detail = (f'I slowed the pace to {count} stops. ' if en else f'立ち寄りを{count}か所に絞ってゆっくりめにしました。') + detail
         actual_removed = set(current) - set(activities(candidate))
-        walking = [title(current[a], data, turn.lang) for a in sorted(actual_removed) if fresh & {'less_walking', 'kids'} and conflict(a)]
+        for aid in sorted(actual_removed):
+            a = data.activities[aid]
+            name = title(current[aid], data, turn.lang)
+            if 'less_walking' in fresh and walk_reason(a) == 'duration':
+                d = duration_text(a.dmax or 60, en)
+                detail += f' I removed {name} because it is a walk of about {d}.' if en else f'{name}は約{d}歩く体験なので外しました。'
+            elif 'less_walking' in fresh and walk_reason(a) == 'demanding':
+                detail += f' I removed {name} because it is a demanding walk.' if en else f'{name}は歩きの負担が大きいので外しました。'
+            elif 'kids' in fresh and kids_conflict(a):
+                detail += f' I removed {name} because it is long or demanding for children.' if en else f'{name}は子どもには長いか負担が大きいので外しました。'
         crowded = [title(current[a], data, turn.lang) for a in sorted(actual_removed) if 'quiet' in fresh and data.activities[a].raw.get('crowding')]
-        if walking:
-            names = (', ' if en else '・').join(walking)
-            detail += f' I removed {names} because of the walking difficulty or duration.' if en else f'{names}は歩く難度や所要時間が大きいため外しました。'
         if crowded:
             names = (', ' if en else '・').join(crowded)
             detail += f' I removed {names} because the materials report crowding.' if en else f'{names}は混雑の資料があるため外しました。'
@@ -140,8 +173,7 @@ def rebuild_preferences(turn, keys, data):
     conflicts = []
     for aid in sorted(protected):
         a = data.activities[aid]
-        if ('quiet' in st.preferences and a.raw.get('crowding') or
-            set(st.preferences) & {'less_walking', 'kids'} and (a.difficulty > 1 or (a.dmax or 60) > 90)):
+        if 'quiet' in st.preferences and a.raw.get('crowding') or walk_conflict(aid, st.preferences):
             conflicts.append(title(activities(shown)[aid], data, turn.lang))
     if conflicts:
         names = (', ' if en else '・').join(conflicts)
