@@ -47,5 +47,24 @@ it("日本語も受け答えを好みの名前に置き換える", () => {
   expect(card("ja", "静かに過ごしたいのですね", ["quiet"]).textContent).toBe("案2 — 静かに過ごしたい");
 });
 it("ほかの変更の一言はそのまま", () => {
-  expect(card("en", "Added Mototaki Spring Wa", ["quiet"]).textContent).toBe("Proposal 2 — Added Mototaki Spring Wa");
+  expect(card("en", "Added Mototaki Spring Wa", ["quiet"]).textContent).toBe("Proposal 2 — Added Mototaki Spring Wa…");
+});
+
+function cardWith(lang: "ja" | "en", note: string, changeNote?: string) {
+  cleanup();
+  const plan = structuredClone(fixture) as PlanPayload;
+  Object.assign(plan, { proposal_no: 3, proposal_note: note, change_note: changeNote });
+  plan.plan_state.preferences = [];
+  render(<LangProvider initial={lang}><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);
+  return screen.getByTestId("plan-proposal-label").textContent;
+}
+it("change_note があれば先頭文を使い、括弧書きと句点を落とす（英語）", () => {
+  expect(cardWith("en", "Added Mototaki Spring Wa", "Added Mototaki Spring Water Walk in the afternoon (back at 16:05). Lunch moved.")).toBe("Proposal 3 — Added Mototaki Spring Water Walk in the afternoon");
+});
+it("change_note があれば先頭文を使い、括弧書きと句点を落とす（日本語）", () => {
+  expect(cardWith("ja", "午後に元滝伏流水を入れました（帰着 16", "午後に元滝伏流水を入れました（帰着 16:05）。次の文。")).toBe("案3 — 午後に元滝伏流水を入れました");
+});
+it("change_note が無く24字で切れているときは「…」を足す", () => {
+  expect(cardWith("en", "Added Mototaki Spring Wa")).toBe("Proposal 3 — Added Mototaki Spring Wa…");
+  expect(cardWith("en", "Dropped the lunch stop")).toBe("Proposal 3 — Dropped the lunch stop");
 });
