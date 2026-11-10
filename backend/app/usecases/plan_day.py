@@ -1467,7 +1467,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if args.area_hint is not None:
         # 地域の指定は E1' の適合率 0.60（「象潟の方」を鉾立にした）。LLM の経路から外し、下の地名の照合で決める
         out.dropped.append(f"area_hint:{args.area_hint.value}:{args.area_hint.evidence}")
-    areas = [] if origin_answer else area_mentions(preference_text, data)
+    # 到着地の言い方（「到着を〜駅に」）の地名は一日の終わりの場所で、巡りたい地域ではない（出発地の答えと同じ）
+    from app.usecases.planning.origin import stated_destination
+    areas = [] if origin_answer or stated_destination(preference_text, data, lang) else area_mentions(preference_text, data)
     clear_areas = bool(re.search(r"エリア(?:は|を)?(?:外して|解除)|どこでもいい|anywhere|(?:clear|remove|reset).{0,15}areas?", preference_text, re.I))
     if areas or clear_areas:
         out.state.conditions.areas.value = [] if clear_areas else areas

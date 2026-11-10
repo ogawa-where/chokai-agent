@@ -22,18 +22,46 @@ def test_destination_with_fullwidth_period(text):
     assert stated_destination(PlanTurn(user_text=text).user_text, D).ref == 'ORG-0023'
 
 
-def test_arrival_changes_the_same_with_fullwidth_period():
+def _stops(payload):
+    return [(x.slot, x.activity_id, x.title, x.lunch.spot_id if x.lunch else None) for x in payload.slots]
+
+
+def _turn(shown, text):
+    turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(DAY))
+    return asyncio.run(run_plan_day(PlanDayArgs(), turn))
+
+
+@pytest.mark.parametrize('mark', ['。', '．'])
+def test_arrival_changes_only_the_arrival(mark):
     shown = plan(ready(), NOW, fair(DAY), data=D)
-    results = []
-    for text in ('到着を羽後本荘駅にしてください。', '到着を羽後本荘駅にしてください．'):
-        turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(DAY))
-        result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
-        assert result.plan_state.destination.ref == 'ORG-0023'
-        assert '羽後本荘駅にしました' in result.change_note
-        assert 'エリアだけ' not in result.change_note  # 地域だけで組み直す答えにならない
-        results.append(result)
-    assert results[0].change_note == results[1].change_note
-    assert results[0].plan_state.conditions == results[1].plan_state.conditions
+    result = _turn(shown, f'到着を羽後本荘駅にしてください{mark}')
+    assert result.plan_state.destination.ref == 'ORG-0023'
+    assert result.plan_state.conditions.areas.value == []
+    assert _stops(result) == _stops(shown)  # 立ち寄り・順番・お昼はそのまま
+    assert '地域内で' not in result.change_note and 'エリアだけ' not in result.change_note
+    assert result.change_note == '到着地を羽後本荘駅にしました。行程も時刻もそのままです。帰着は16:35です。'
+    assert shown.return_leg.time == '16:15' and result.return_leg.time == '16:35'  # 変わるのは帰りの時刻だけ
+
+
+@pytest.mark.parametrize('mark', ['。', '．'])
+@pytest.mark.parametrize('text', ['出発を羽後本荘駅にしてください', '象潟駅から出発します'])
+def test_departure_statement_sets_no_area(text, mark):
+    shown = plan(ready(), NOW, fair(DAY), data=D)
+    result = _turn(shown, text + mark)
+    assert result.plan_state.conditions.areas.value == []
+    assert _stops(result) == _stops(shown)
+
+
+@pytest.mark.parametrize('mark', ['。', '．'])
+@pytest.mark.parametrize('text', ['本荘のあたりで回りたい', '由利本荘で組んでください'])
+def test_area_sentences_still_set_area(text, mark):
+    from app.usecases.plan_day import area_mentions
+    assert area_mentions(PlanTurn(user_text=text + mark).user_text, D)
+    fresh = asyncio.run(run_plan_day(PlanDayArgs(), PlanTurn(user_text=text + mark, now=NOW, weather=fair(DAY))))
+    assert 'honjo_yurihara' in fresh.plan_state.conditions.areas.value
+    shown = plan(ready(), NOW, fair(DAY), data=D)
+    result = _turn(shown, text + mark)
+    assert result.plan_state.conditions.areas.value == _turn(shown, text + '。').plan_state.conditions.areas.value
 
 
 def test_edit_matches_ideographic_punctuation():
