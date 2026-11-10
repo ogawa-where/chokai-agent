@@ -937,6 +937,20 @@ export function PlanOverlay({
 // スマホ: 会話の中の要約カード
 // ---------------------------------------------------------------------------
 
+// 案カードの小見出し。サーバの違いの一言は先頭24字で切れ、好みの受け答え（「Got it — …」「…のですね」）が
+// 入ることがある。受け答えのときは取り込んだ好みの名前（例：A quieter day）に置き換え、他は一言のまま。長さは CSS の省略記号に任せる。
+export function proposalLabel(plan: Pick<PlanPayload, "proposal_no" | "proposal_note" | "plan_state">, lang: "ja" | "en"): string {
+  const head = `${lang === "en" ? "Proposal " : "案"}${plan.proposal_no}`;
+  const note = (plan.proposal_note ?? "").trim();
+  if (!note) return head;
+  const acknowledgement = lang === "en" ? /^(got it|understood|sure|okay|ok)\b/i.test(note) : /(のですね|ですね|承知しました|わかりました)/.test(note);
+  if (!acknowledgement) return `${head} — ${note}`;
+  const keys = plan.plan_state?.preferences ?? [];
+  if (!keys.length) return head;
+  const labels = keys.map(key => t(`preferences.${key}`));
+  return `${head} — ${labels.join(lang === "en" ? ", " : "・")}`;
+}
+
 export function PlanSummaryCard({
   plan,
   onOpen,
@@ -987,8 +1001,8 @@ export function PlanSummaryCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {/* 計画80：案の番号と違いの一言は日付の上に小さく。日付・エリアの見出しはそのまま */}
-          {plan.proposal_no && <p {...row("text-sm text-muted-foreground")} data-testid="plan-proposal-label">
-            {`${lang === "en" ? "Proposal " : "案"}${plan.proposal_no}${plan.proposal_note ? ` — ${plan.proposal_note}` : ""}`}
+          {plan.proposal_no && <p {...row("text-sm text-muted-foreground truncate")} data-testid="plan-proposal-label">
+            {proposalLabel(plan, lang)}
           </p>}
           <p {...row("text-foreground font-bold font-sans", { fontSize: "18px" })}>
             {dateLabel(plan) ?? t("plan.title")}
