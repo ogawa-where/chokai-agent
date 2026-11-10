@@ -273,7 +273,7 @@ def ops_from_text(user_text: str, turn: PlanTurn) -> list[PlanEditOp]:
             return [PlanEditOp(op='more', when='afternoon', kind='one')]
         return [PlanEditOp(op='fewer', when='afternoon', count=min(3, max(1, current - 1)), kind='one')]
     if re.search(r'もう少しゆっくり(?!したい)|もっとゆっくり(?:め|に)|のんびり(?:に|め)|余裕を持|\b(?:slower|more relaxed|less packed)\b|歩く.*(?:少なめ|軽め|減ら)|歩くところ.*減ら|写真.*ゆっくり|休憩多め|全体.*ゆったり|ゆったりした|予定を詰めず|のんびりしたい|休む時間を取りたい|'
-                 r'less walking|reduce the walking|more breaks|(?:whole day|it) more relaxed|nothing too strenuous|'
+                 r'less walking|rather not walk much|not too much walking|reduce the walking|more breaks|(?:whole day|it) more relaxed|nothing too strenuous|'
                  r'time for (?:photos|a break)|end of the day.*unhurried', text):
         return [PlanEditOp(op='fewer', kind='relaxed', when='afternoon' if re.search(r'午後|afternoon', text) else None)]
     if re.search(r'午後.*(?:替えて|換えて|変えて)|\bswap\b.*afternoon.*\b(?:for|with)\b', text):
@@ -579,6 +579,10 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
             from app.usecases.planning.travel import travel_minutes
             anchor = next((data.activities[a].first_site for a in old), None)
             candidates = sorted(data.activities.values(), key=lambda a: travel_minutes(data, anchor, a.first_site)[0] if anchor else 0)
+            if st.preferences:
+                from app.usecases.planning.scoring import base_score, weighted, penalty
+                pref_ctx = PlanContext.build(data, st, now, weather)
+                candidates.sort(key=lambda a: -weighted(base_score(a, pref_ctx), 0) * penalty(a, pref_ctx, [], shown.mode == 'rain'))
             matching = []
             for activity in candidates:
                 if activity.id in old or activity.id in {d.id for d in st.dismissed}:
@@ -1396,6 +1400,24 @@ def run_plan_edit(ops, turn, settings=None, *, user_text=''):
     from app.usecases.planning.condition_request import natural_condition_note
     shown = turn.latest or turn.plan_payload
     result = _run_plan_edit(ops, turn, settings, user_text=user_text)
+    if (any(o.op == 'more' and o.when in ('morning', 'afternoon') for o in ops)
+            and result.edit_result and not result.edit_result['changed']):
+        from app.usecases.planning.context import PlanContext
+        from app.usecases.planning.dates import JST
+        ctx = PlanContext.build(get_planning_data(settings), result.plan_state, turn.now or datetime.now(JST), turn.weather)
+        window = f'{clock(ctx.start)}–{clock(ctx.end)}'
+        from app.usecases.i18n import t
+        rain_note = t('edit.rain', turn.lang, target='Another experience' if turn.lang == 'en' else 'もう1つ')
+        needs_rain = shown.mode == 'rain' and not (result.change_note or '').startswith(rain_note)
+        if needs_rain or shown.mode != 'rain' and window not in (result.change_note or ''):
+            prefix = (rain_note + (' ' if turn.lang == 'en' else '') if needs_rain else
+                      f'Another stop does not fit within the current time window ({window}). ' if turn.lang == 'en'
+                      else f'今の時間（{window}）には、もう1か所は入りません。')
+            result.change_note = prefix + (result.change_note or '')
+            result.edit_result['reply'] = result.change_note
+            push_edit(result.plan_state, 'ops', result.edit_result['status'], result.edit_result, result.change_note)
+            if turn.edit:
+                turn.edit.text = result.change_note
     values = read_conditions(user_text or turn.user_text)
     if shown and values:
         note = natural_condition_note(result, shown, values, get_planning_data(settings), turn.lang)
