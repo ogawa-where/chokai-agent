@@ -1,0 +1,118 @@
+"""Conversational preferences: deterministic recognition, state mapping and reply."""
+import re
+from datetime import datetime
+
+
+PATTERNS = {
+    'quiet': r'人が多い.*苦手|混(?:んで|雑).*避けたい|人混み.*苦手|静かに過ごしたい|静かな.*(?:好き|いい)|quieter day|less touristy|avoid (?:the )?crowds|prefer quiet|(?:not (?:very )?comfortable|uncomfortable) in crowded places',
+    'less_walking': r'歩く.*少なめ|あまり歩きたくない|歩き.*(?:少なめ|控えめ)|長く歩く.*避けたい|rather not walk much|not too much walking|prefer less walking|keep walking to a minimum',
+    'scenery': r'景色を.*(?:眺め|楽し)|風景を.*眺め|\bviews?\b|take (?:my|our) time.*scenery',
+    'local_food': r'地元のもの.*味わいたい|地元の(?:料理|味|食べ物).*好き|郷土料理.*食べたい|(?:taste|try|enjoy|love|prefer).*(?:local food|local dishes|regional cuisine)',
+    'kids': r'子ども.*飽きないか心配|子供.*飽き.*心配|子ども.*楽しめる.*(?:いい|好き)|子供.*退屈.*心配|kids.*(?:get bored|enjoy)|children.*(?:bored|entertained)',
+}
+
+
+def eligible(text):
+    from app.usecases.planning.edit_parse import explicit_operation, is_plan_question
+    # Quotes, information questions and rejected preferences are not disclosures.
+    if re.search(r'景色.*(?:眺め|楽し).*(?:たくない|たくありません)|(?:静か|地元).*(?:たくない|たくありません)', text):
+        return False
+    if re.search(r"(?:^|\s)'[^']+'(?:\s|[.,]|$)", text):
+        return False
+    return not (explicit_operation(re.sub(r"keep (?:walking to a minimum|the children entertained)", "", text, flags=re.I)) or is_plan_question(text)
+        or re.search(r'[?？「」『』“”"]|(?:ありますか|ですか|でしょうか)|\b(?:what|where|why|how|can you|could you|are there|is there)\b', text, re.I)
+        or re.search(r'(?:静か|少なめ|景色|地元|子ども).*(?:ではない|ではなく|ではありません|じゃない|いらない|望んでいない)|\b(?:do not|don.t|would not|wouldn.t|never) (?:want|prefer|like|need)|not (?:interested|worried)|rather not (?:have|spend)|don.t mind (?:crowds|walking)', text, re.I))
+
+
+def read_preferences(text):
+    if not eligible(text):
+        return []
+    return [key for key, pattern in PATTERNS.items() if re.search(pattern, text, re.I)]
+
+
+def apply_preferences(state, keys):
+    from app.usecases.planning.preferences import apply_value_words, observe, _push_history
+    for key in keys:
+        if key not in state.preferences:
+            state.preferences.append(key)
+            _push_history(state, 'preference', key, 'text', None)
+    values = {'quiet': 'rest', 'scenery': 'view', 'local_food': 'local'}
+    apply_value_words(state, list(dict.fromkeys(values[k] for k in keys if k in values)), [])
+    if set(state.preferences) & {'quiet', 'less_walking', 'kids'}:
+        state.day.pace = 'slow'
+    if set(state.preferences) & {'less_walking', 'kids'}:
+        state.conditions.effort.value = 'easy'
+        state.conditions.effort.status = 'confirmed'
+    if 'local_food' in state.preferences:
+        observe(state, 'food', 2, 1)
+
+
+LABELS = {
+    'ja': {'quiet': '静かに過ごしたい', 'less_walking': '歩く量は少なめがよい', 'scenery': '景色をゆっくり眺めたい', 'local_food': '地元の味を楽しみたい', 'kids': '子どもが楽しめる一日にしたい'},
+    'en': {'quiet': 'a quieter day, away from the crowds', 'less_walking': 'less walking', 'scenery': 'time to enjoy the views', 'local_food': 'more local food', 'kids': 'a day your kids can enjoy'},
+}
+
+
+def rebuild_preferences(turn, keys, data):
+    from app.usecases.planning.engine import plan
+    from app.usecases.planning.edits import activities, describe_change, title, push_edit
+    from app.usecases.planning.dates import JST
+    shown = turn.latest or turn.plan_payload
+    st = turn.current_state().model_copy(deep=True)
+    apply_preferences(st, keys)
+    protected = set(st.pinned.values()) | set(st.day.edit_protected or []) | {a for a, s in activities(shown).items() if s.pinned}
+    protected &= set(activities(shown))
+    st.day.include = {a: 'any' for a in sorted(protected)}
+    st.day.edit_protected = sorted(protected)
+    st.day.keep_only = None
+    st.day.counts = {}
+    st.day.edit_area = shown.area.id if shown.area and (protected or 'local_food' not in st.preferences) else None
+    lunch = next((s for s in shown.slots if s.lunch), None)
+    if lunch and 'local_food' not in st.preferences:
+        st.day.lunch_spot = lunch.lunch.spot_id
+    if 'local_food' in st.preferences:
+        st.day.lunch_spot = None
+    candidate = plan(st, turn.now or datetime.now(JST), turn.weather, data=data, lang=turn.lang)
+    usable = candidate.status == 'ok' and protected <= set(activities(candidate))
+    if not usable:
+        candidate = shown.model_copy(deep=True)
+        candidate.plan_state = st
+    def signature(p):
+        return [(s.activity_id, s.start, s.end, s.lunch.spot_id if s.lunch else None) for s in p.slots]
+    same = signature(shown) == signature(candidate)
+    en = turn.lang == 'en'
+    labels = (', ' if en else '・').join(LABELS[turn.lang][k] for k in keys)
+    lead = f'Got it — you prefer {labels}.' if en else f'{labels}のですね。'
+    if same:
+        detail = (f'The current itinerary already reflects {labels}, so I kept it; I will remember your preferences.' if en else f'今の行程はすでに「{labels}」に沿っているので、そのままにしました。好みは覚えておきます。') if usable else ('I kept your chosen stops because no other changes fit; I will remember your preferences.' if en else '選んだ立ち寄り先を残すと、ほかに変えられる所がないため、そのままにしました。好みは覚えておきます。')
+    else:
+        detail = describe_change(shown, candidate, data, turn.lang)
+        if candidate.return_leg and candidate.return_leg.time not in detail:
+            detail += f' Back at {candidate.return_leg.time}.' if en else f'帰着は{candidate.return_leg.time}です。'
+    new_lunch = next((s for s in candidate.slots if s.lunch), None)
+    if (not same and new_lunch and new_lunch.lunch.spot_id
+            and (not lunch or lunch.lunch.spot_id != new_lunch.lunch.spot_id)):
+        detail += (f' Lunch is at {new_lunch.title} ({new_lunch.start}–{new_lunch.end}).' if en
+                   else f'昼食は{new_lunch.title}（{new_lunch.start}〜{new_lunch.end}）にしました。')
+    if 'local_food' in st.preferences:
+        from app.usecases.planning.lunch import local_food
+        spot = data.lunch_spots.get(new_lunch.lunch.spot_id) if new_lunch else None
+        if not spot or not local_food(spot):
+            detail += (' I could not find a confirmed local-food lunch that fits this route and opening hours.' if en
+                       else 'この経路と営業時間に合う、地元の料理を確認できた昼食先は見つかりませんでした。')
+    conflicts = []
+    for aid in sorted(protected):
+        a = data.activities[aid]
+        if ('quiet' in st.preferences and a.raw.get('crowding') or
+            set(st.preferences) & {'less_walking', 'kids'} and (a.difficulty > 1 or (a.dmax or 60) > 90)):
+            conflicts.append(title(activities(shown)[aid], data, turn.lang))
+    if conflicts:
+        names = (', ' if en else '・').join(conflicts)
+        detail += f' I kept {names} because you chose it.' if en else f'{names}はあなたが選んだので残しました。'
+    candidate.question = None
+    candidate.first_ok = False
+    candidate.addon_offer = None
+    candidate.change_note = lead + (' ' if en else '') + detail
+    push_edit(candidate.plan_state, 'preferences', 'applied', {'preferences': keys}, candidate.change_note)
+    turn.payloads.append(candidate)
+    return candidate

@@ -239,6 +239,12 @@ export function ConditionList({
               </button>
             </li>;
           })}
+          {!!plan.plan_state.preferences?.length && <li className="condition-row condition-row-static" data-testid="condition-preferences">
+            <span className="condition-row-label">{t("preferences.heading")}</span>
+            <span className="flex flex-wrap gap-2">{plan.plan_state.preferences.map(key =>
+              <span key={key} className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">{t(`preferences.${key}`)}</span>
+            )}</span>
+          </li>}
           {route?.enabled && <li className="condition-row condition-row-static">
             <span className="condition-row-label" id="condition-mode-label">{t("conditions.row_mode")}</span>
             <span className="route-segments" role="radiogroup" aria-labelledby="condition-mode-label">
