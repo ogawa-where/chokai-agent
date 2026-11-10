@@ -1563,8 +1563,12 @@ async def stream_chat_turn(
 
     from app.usecases.intent_router import classify_intent, rule_intent, resolve_intent
     from app.usecases.planning.edit_parse import quoted_question
+    from app.usecases.planning.feedback import read_preferences, eligible, rebuild_preferences
+    shown_feedback = turn.latest or turn.plan_payload
+    feedback_available = bool(shown_feedback and shown_feedback.status == 'ok' and not turn.ask_only and eligible(turn.user_text))
+    preference_keys = read_preferences(turn.user_text) if feedback_available else []
     llm_question = False
-    if settings.intent_llm_enabled:
+    if settings.intent_llm_enabled and not preference_keys:
         rule = rule_intent(turn)
         shown_intent = turn.plan_payload
         context = {
@@ -1576,6 +1580,16 @@ async def stream_chat_turn(
         if disagreement:
             yield {'event': 'intent_disagreement', 'data': disagreement}
         llm_question = selected == 'question' and rule != selected
+        if feedback_available and result and result.intent == 'feedback' and result.preference != 'none' and result.confidence >= .7:
+            preference_keys = [result.preference]
+            yield {'event': 'intent_disagreement', 'data': dict(rule='none', llm=result.preference, confidence=result.confidence, selected=result.preference, adopted='llm')}
+    if preference_keys:
+        payload = rebuild_preferences(turn, preference_keys, get_planning_data(settings))
+        yield {'event': 'preference_adopted', 'data': dict(keys=preference_keys, source='rule' if read_preferences(turn.user_text) else 'llm')}
+        yield {'event': 'plan', 'data': plan_event_data(payload)}
+        yield _event('token', TokenEvent(text=payload.change_note))
+        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        return
     # UI の ask_only と注記引用は、LLM の失敗・無効時も質問経路を保つ。
     force_question = turn.ask_only or quoted_question(turn.user_text) or llm_question
     if force_question:
@@ -1881,7 +1895,8 @@ async def stream_chat_turn(
     if not force_question and payload is None and shown and shown.status == 'ok':
         from app.usecases.planning.edit_ops import ops_from_text
         edits = ops_from_text(turn.user_text, turn)
-        if edits and all(op.op == 'replace' and op.target and op.kind == 'other' for op in edits):
+        if edits and (all(op.op == 'replace' and op.target and op.kind == 'other' for op in edits)
+                      or len(edits) == 1 and edits[0].op == 'more' and edits[0].when in ('morning', 'afternoon') and not edits[0].kind):
             payload = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn, settings)
     if payload is not None:
         yield {"event": "plan", "data": plan_event_data(payload)}
