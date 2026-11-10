@@ -55,7 +55,7 @@ it.each(["ja", "en"] as const)(
       await images.loadImageManifest();
     });
     const alt =
-      lang === "ja" ? "イメージ（AI 生成）" : "Illustrative image (AI-generated)";
+      plan.slots[2].title;
     expect(screen.getAllByRole("img", { name: alt })).toHaveLength(2);
     expect(within(screen.getByTestId("plan-summary")).getByRole("img")).toHaveAttribute(
       "src",
@@ -73,7 +73,7 @@ it.each(["ja", "en"] as const)(
       "loading",
       "lazy",
     );
-    expect(within(sheet).getByText(alt)).toBeInTheDocument();
+    expect(sheet.querySelector("figcaption")).toBeNull();
     await images.loadImageManifest();
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(fetcher).toHaveBeenCalledWith("/images/activities/manifest.json");
@@ -120,12 +120,12 @@ it.each(["ja", "en"] as const)("%s: lunch illustrations load on card and sheet",
   render(<LangProvider initial={lang}><PlanItinerary plan={lunchPlan} onAction={vi.fn()} /></LangProvider>);
   const images = await import("../src/app/lib/images");
   await act(() => images.loadLunchImageManifest());
-  expect(screen.getByRole("img", { name: /イメージ|Illustrative/ })).toHaveAttribute("src", "/images/lunch/LUNCH-0001.jpg");
-  expect(screen.getByRole("img", { name: /イメージ|Illustrative/ })).toHaveAttribute("width", "64");
+  expect(screen.getByRole("img", { name: "Farm" })).toHaveAttribute("src", "/images/lunch/LUNCH-0001.jpg");
+  expect(screen.getByRole("img", { name: "Farm" })).toHaveAttribute("width", "64");
   expect(images.lunchImage("LUNCH-bad")).toBeNull();
   expect(images.lunchImage("LUNCH-0002")).toBeNull();
   fireEvent.click(screen.getByRole("button", {name: /詳しく見る|View details/}));
   const sheet = screen.getByRole("dialog", {name: "Farm"});
   expect(within(sheet).getByRole("img")).toHaveAttribute("src", "/images/lunch/LUNCH-0001.jpg");
-  expect(within(sheet).getByText(lang === "ja" ? "イメージ（AI 生成）" : "Illustrative image (AI-generated)")).toBeInTheDocument();
+  expect(sheet.querySelector("figcaption")).toBeNull();
 });

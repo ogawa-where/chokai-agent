@@ -256,7 +256,7 @@
         {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「羽後本荘駅」の地物（way/1125405383、building=train_station、羽後本荘停車場線）の座標（lat 39.3867443、lon 140.0577092）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/1125405383"},
         {"org": "国土地理院", "how": "地名検索 API「羽後本荘駅」の結果（施設名「羽後本荘駅」[140.058069993889, 39.3871466219444]）と照合（OSM の点から約 54 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%BE%BD%E5%BE%8C%E6%9C%AC%E8%8D%98%E9%A7%85"}
       ],
-      "aliases": ["うごほんじょうえき", "うごほんじょう", "本荘駅", "ほんじょう", "本荘", "Ugo-Honjo Station", "Honjo Station", "Ugo Honjo"]
+      "aliases": ["由利本荘駅", "うごほんじょうえき", "うごほんじょう", "本荘駅", "ほんじょう", "本荘", "Ugo-Honjo Station", "Honjo Station", "Ugo Honjo"]
     },
     {
       "id": "ORG-0024",
@@ -268,7 +268,7 @@
         {"org": "OpenStreetMap contributors (ODbL)", "how": "Nominatim で「矢島駅」の地物（way/171760824、building=train_station、仁賀保矢島館合線、矢島町七日町）の座標（lat 39.2303585、lon 140.1387738）を採用（2026-10-27 取得）", "url": "https://www.openstreetmap.org/way/171760824"},
         {"org": "国土地理院", "how": "地名検索 API「秋田県由利本荘市矢島町七日町」の結果（町丁目までの解決「秋田県由利本荘市矢島町七日町」[140.140518, 39.229473]）と照合（OSM の点から約 180 m。整合）（2026-10-27 取得）", "url": "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E7%A7%8B%E7%94%B0%E7%9C%8C%E7%94%B1%E5%88%A9%E6%9C%AC%E8%8D%98%E5%B8%82%E7%9F%A2%E5%B3%B6%E7%94%BA%E4%B8%83%E6%97%A5%E7%94%BA"}
       ],
-      "aliases": ["やしまえき", "やしま", "矢島", "由利高原鉄道", "ゆりこうげんてつどう", "鳥海山ろく線", "Yashima Station", "Yashima", "Yuri Kogen Railway"]
+      "aliases": ["矢島駅", "やしまえき", "やしま", "矢島", "由利高原鉄道", "ゆりこうげんてつどう", "鳥海山ろく線", "Yashima Station", "Yashima", "Yuri Kogen Railway"]
     },
     {
       "id": "ORG-0025",

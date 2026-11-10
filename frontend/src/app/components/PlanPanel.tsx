@@ -972,7 +972,7 @@ export function PlanSummaryCard({
   useImageManifest();
   const image = plan.slots
     .filter((slot) => slot.kind === "activity")
-    .map((slot) => activityImage(slot.activity_id))
+    .map((slot) => activityImage(slot.activity_id, slot.title))
     .find((image) => image !== null);
   const experiences = groupSlots(plan.slots).flatMap(g => g.items)
     .filter(s => s.kind === "activity" || (s.kind === "lunch" && !s.lunch?.packed && !!s.lunch?.experience)).slice(0, 5);

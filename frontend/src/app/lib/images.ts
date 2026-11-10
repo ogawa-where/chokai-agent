@@ -1,5 +1,4 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { t } from "./i18n";
 
 let lunchIds: ReadonlySet<string> = new Set();
 let lunchRequest: Promise<void> | undefined;
@@ -38,9 +37,10 @@ export function loadImageManifest(): Promise<void> {
 
 export function activityImage(
   id: string | null | undefined,
+  name = "",
 ): { url: string; alt: string } | null {
   return id && ids.has(id)
-    ? { url: `/images/activities/${id}.jpg`, alt: t("image.ai_generated") }
+    ? { url: `/images/activities/${id}.jpg`, alt: name }
     : null;
 }
 
@@ -80,8 +80,8 @@ export function loadLunchImageManifest(): Promise<void> {
   return lunchRequest;
 }
 
-export function lunchImage(id: string | null | undefined): { url: string; alt: string } | null {
+export function lunchImage(id: string | null | undefined, name = ""): { url: string; alt: string } | null {
   return id && lunchIds.has(id)
-    ? { url: `/images/lunch/${id}.jpg`, alt: t("image.ai_generated") }
+    ? { url: `/images/lunch/${id}.jpg`, alt: name }
     : null;
 }
