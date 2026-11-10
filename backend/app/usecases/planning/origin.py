@@ -223,7 +223,12 @@ def destination_phrase(text):
     for pattern in patterns:
         match = re.search(pattern, text, re.I)
         if match:
-            return match[1].strip()
+            phrase = match[1].strip()
+            # These endings also describe a time or pace, rather than a place.
+            value = unicodedata.normalize('NFKC', phrase)
+            if re.search(r"のんびり|ゆっくり|詰めず|ゆったり|(?:^|\s)\d|[\d一二三四五六七八九十〇零]+\s*時|\b(?:[ap]\.?m\.?|o['’]clock)\b", value, re.I):
+                return None
+            return phrase
     return None
 
 

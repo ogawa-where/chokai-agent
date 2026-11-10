@@ -1706,8 +1706,8 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_parse import is_plan_question
-    from app.usecases.planning.origin import explicit_origin, destination_phrase
-    if destination_phrase(text):
+    from app.usecases.planning.origin import explicit_origin, stated_destination
+    if stated_destination(text, get_planning_data(), turn.lang):
         return True
     if explicit_origin(text, get_planning_data(), turn.lang):
         return True
@@ -1834,8 +1834,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
     from app.usecases.question_intent import area_change_request
-    from app.usecases.planning.origin import destination_phrase
-    selected_areas = None if destination_phrase(turn.user_text) else area_change_request(turn.user_text, data)
+    from app.usecases.planning.origin import stated_destination
+    selected_areas = None if stated_destination(turn.user_text, data, lang) else area_change_request(turn.user_text, data)
     if shown is not None and shown.status == 'ok' and selected_areas is not None:
         from app.usecases.consultation_answers import rebuild_areas
         return rebuild_areas(turn, selected_areas, data)
@@ -1871,8 +1871,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_ops import boundary_request, absent_kind_removal
     from app.usecases.planning.condition_phrases import condition_only
-    from app.usecases.planning.origin import destination_phrase
-    condition_turn = bool(destination_phrase(turn.user_text)) or (condition_only(turn.user_text, now.date()) and not is_question(turn.user_text))
+    from app.usecases.planning.origin import stated_destination
+    condition_turn = bool(stated_destination(turn.user_text, data, lang)) or (condition_only(turn.user_text, now.date()) and not is_question(turn.user_text))
     direct_ops = [] if condition_turn else ops_from_text(turn.user_text, turn)
     from app.usecases.planning.condition_phrases import read_conditions
     mixed_conditions = bool(direct_ops and read_conditions(turn.user_text))

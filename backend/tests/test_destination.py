@@ -241,3 +241,15 @@ def test_unknown_arrival_reply():
 @pytest.mark.parametrize('text', ['到着を象潟駅にしてもらえますか？', '象潟駅から到着したい', '帰りはどこですか'])
 def test_arrival_questions_and_departures_excluded(text):
     assert stated_destination(text, D) is None
+
+
+@pytest.mark.parametrize('text', [
+    '同じお願いだけど、最後は予定を詰めずにのんびりしたい',
+    '最後はゆっくりしたい', '最後はゆったり過ごしたい',
+    'actually make it end at 3', 'finish at 3 pm', 'end at 11am',
+    "end at three o'clock", '最後は１５時に', '最後は午後三時に',
+])
+def test_time_and_pace_are_not_destination_candidates(text):
+    from app.usecases.planning.origin import destination_phrase
+    assert destination_phrase(text) is None
+    assert stated_destination(text, D) is None
