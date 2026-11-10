@@ -561,6 +561,41 @@ describe("チャットのスクロール制御", () => {
     scrollIntoView.mockRestore();
   });
 
+  const anchorThenGrowAbove = async (userScrolls: boolean) => {
+    const d = deferredSend();
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    render(<ChatScreen onSend={d.onSend} />);
+    const offsetTop = stubLayout();
+    type("続きを相談したい");
+    fireEvent.click(screen.getByTestId("chat-send"));
+    const container = screen.getByTestId("chat-scroll-container");
+    Object.defineProperty(container, "scrollHeight", { configurable: true, value: 900 });
+    Object.defineProperty(container, "clientHeight", { configurable: true, value: 500 });
+    const rect = (top: number) => ({ top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON() {} }) as DOMRect;
+    let above = 0;
+    vi.spyOn(container, "getBoundingClientRect").mockReturnValue(rect(0));
+    vi.spyOn(screen.getByTestId("chat-message-user"), "getBoundingClientRect").mockImplementation(() => rect(240 + above - container.scrollTop));
+    await waitFor(() => expect(container.scrollTop).toBe(172), { timeout: 3000 });
+    // 発話の上に質問などが後から挿入され、発話が下へずれた。
+    above = 124;
+    if (userScrolls) fireEvent.wheel(container);
+    act(() => d.handlers?.onToken?.("続きを案内します"));
+    await screen.findByText("続きを案内します");
+    const result = container.scrollTop;
+    act(() => d.resolve());
+    offsetTop.mockRestore();
+    scrollIntoView.mockRestore();
+    return result;
+  };
+
+  it("アンカー後に発話の上の高さが変わっても、発話をヘッダー直下に保つ", async () => {
+    expect(await anchorThenGrowAbove(false)).toBe(172 + 124);
+  });
+
+  it("利用者が自分でスクロールしたあとは、発話を引き戻さない", async () => {
+    expect(await anchorThenGrowAbove(true)).toBe(172);
+  });
+
   it("prefers-reduced-motion ではアンカーを即時に飛ばす", async () => {
     const d = deferredSend();
     const scrollIntoView = vi
