@@ -860,6 +860,8 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     age = act.raw.get("age_policy") or {}
     if age.get("min_school_grade") in MIN_GRADE and GRADE_RANK[ctx.youngest] < MIN_GRADE[age["min_school_grade"]]:
         return block(Hit(R["GATE-AGE-1"], block=True))
+    if "kids" in ctx.preferences and ctx.youngest == "none" and age:
+        return block(Hit(R["GATE-AGE-3"], block=True))
     if age.get("min_age") and age["min_age"] >= 20 and ctx.youngest != "none":
         return block(Hit(R["GATE-AGE-3"], block=True))
     if age.get("max_age") and age["max_age"] <= 75 and ctx.has_75plus:
@@ -891,7 +893,8 @@ def evaluate(act: Activity, ctx: PlanContext, rain_mode: bool) -> Evaluated:
     if act.difficulty >= 5:
         return block(Hit(T["PLAN-L5"], block=True))
     fcap, lcap = EFFORT_CAPS[ctx.effort]
-    if act.fitness > fcap or act.difficulty > lcap:
+    chosen_preference = bool(ctx.preferences) and act.id in (set(ctx.day_shape.edit_protected or []))
+    if (act.fitness > fcap or act.difficulty > lcap) and not chosen_preference:
         return block(Hit(T["PLAN-EFFORT"], block=True, why=f"今の目安は「{EFFORT_LABELS[ctx.effort]}」です",
                          why_key="why.effort_now", why_args=(("label", ("t", f"effort.{ctx.effort}")),)))
     if ctx.difficulty_cap is not None and act.difficulty > ctx.difficulty_cap:

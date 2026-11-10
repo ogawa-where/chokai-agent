@@ -19,7 +19,7 @@ import { timelineLegs, type TimelineLeg } from "../lib/timeline";
 import { ChevronRight, Umbrella } from "lucide-react";
 import { LunchSheet } from "./LunchSheet";
 import { ActivitySheet } from "./ActivitySheet";
-import { PlanTheme } from "./PlanTheme";
+import { PlanTheme, PlanPreferences } from "./PlanTheme";
 import { WeatherIcon } from "./WeatherIcon";
 import { NoticesSheet } from "./NoticesSheet";
 
@@ -117,6 +117,7 @@ export function PlanItinerary({
     <>
       <div className="flex flex-col gap-2">
         <PlanTheme theme={plan.theme} />
+        <PlanPreferences preferences={plan.plan_state.preferences} />
         {showHeading && (
           <h3 className="itinerary-title font-bold font-sans">
             {dateLabel(plan) ?? t("plan.title")} {plan.area?.name}

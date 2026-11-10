@@ -3,7 +3,7 @@ import pytest
 from test_planning_edit_engine import setup, run, D, DAY, NOW, NATURE
 from planning_fakes import fair
 from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import run_edit
+from app.usecases.planning.edits import run_edit, activities
 
 
 def edit(spec, shown=None):
@@ -163,8 +163,8 @@ def test_short_title_comes_from_the_row_title():
 
 
 @pytest.mark.asyncio
-async def test_period_add_one_falls_back_to_counts():
-    """「午前にもう1つ」：全部残すと入らない日は件数だけで組み直し、替わった行を言う（L2-JA-DAY-002）。"""
+async def test_period_add_one_keeps_existing_stops():
+    """追加は既存の行を外さず、入らなければ検証済みの代案を提示する。"""
     import datetime
     from app.schemas.plan import Origin
     from app.usecases.planning.engine import plan
@@ -181,8 +181,11 @@ async def test_period_add_one_falls_back_to_counts():
     before = sum(s.slot == "morning" for s in shown.slots if s.activity_id)
     t = PlanTurn(plan_payload=shown, user_text="午前にもう1つ入れたい", now=NOW, weather=fair(day))
     p = await run_plan_day(PlanDayArgs(), t)
-    assert sum(s.slot == "morning" for s in p.slots if s.activity_id) == before + 1
-    assert t.edit.status == "applied" and "ました" in p.change_note
+    assert set(activities(shown)) <= set(activities(p))
+    if t.edit.status == "applied":
+        assert sum(s.slot == "morning" for s in p.slots if s.activity_id) == before + 1
+    else:
+        assert p.question and "9:00" in p.change_note
 
 
 @pytest.mark.asyncio

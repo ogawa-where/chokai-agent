@@ -857,7 +857,7 @@ _VALUE_STRONG_CUES = {
     "view": r"景色を(?:見[たにる]|眺め|ながめ|楽し)|風景を(?:見[たにる]|眺め|楽し)|眺[めむ]|ながめ|見渡|絶景|五感|自然を感じ|\b(?:scenery|views?|vistas?|soak in)\b(?!\s+hotel\b)",
     "learn": r"知りたい|学[ぶびべばん]|まな[ぶびべばん]|解説を聞|ガイドの話を聞|仕組み|成り立ちを知|由来を知|なるほど|\b(?:learn\w*|discover\w*|stories behind|understand\w*|how .{0,30}formed)\b",
     "move": r"運動したい|思い切り|汗をか|達成感|(?:体|からだ)を動か|アクティブ|思いっきり|歩きごたえ|やり[き切]|\b(?:get active|active day|challenge\w*|work ?out|work up a sweat|get(?:ting)? moving|keep moving|stay active|move (?:around|my body))\b",
-    "rest": r"^気分転換(?:したい)?$|まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静かに(?:過ご|自然を感じ)|リラックス|\b(?:peaceful day|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
+    "rest": r"^気分転換(?:したい)?$|まったり|ゆったり|のんびり|くつろ|寛[ぐぎげ]|癒|ほっと|疲れを[と取]|予定を詰めず|ひと息|ひといき|ひと(?:休|やす)み|ぼ[ーお]+っと|ぼんやり|ゆっくり(?!歩)|静かに(?:過ご|自然を感じ)|リラックス|\b(?:peaceful day|quieter day|rest(?:ing|ful)?|relax\w*|laid[- ]back|slow pace|chill\w*|take it easy|unwind\w*|slow down)\b",
     "local": r"地元の(?:暮らし|人|食|味|文化|生活|行事|お?祭)|地元ならでは|郷土|暮らしに[ふ触]れ|土地の|信仰に[ふ触]れ|人と[ふ触]れあ|\b(?:local (?:life|culture|way of life)|meet locals|way of life|people used to live)\b",
     "unique": r"ここだけ|ここでしか|ここならでは|(?:ほか|他)では.{0,12}ない|この(?:時期|季節)(?:にしか|だけ)|珍しい体験|\b(?:unique to|one[- ]of[- ]a[- ]kind|only here|(?:can|could) only (?:do|see|find|experience|have) (?:\w+ ){0,2}here|(?:can't|cannot|can not) do anywhere else|once[- ]in[- ]a[- ]lifetime)\b",
 }
@@ -1772,6 +1772,11 @@ def recognized_plan_request(turn: PlanTurn) -> bool:
 
 
 async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | None = None) -> PlanPayload:
+    from app.usecases.planning.feedback import read_preferences, rebuild_preferences
+    shown = turn.latest or turn.plan_payload
+    keys = read_preferences(turn.user_text) if shown and shown.status == "ok" and not turn.ask_only else []
+    if keys:
+        return rebuild_preferences(turn, keys, get_planning_data(settings))
     first = turn.plan_payload is None and not turn.payloads
     payload = await _run_plan_day(args, turn, settings)
     if first and not turn.question:
@@ -1882,6 +1887,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
                       or o.op in ('replace', 'move') and o.target
                       or o.op in ('add', 'remove') and o.kind and not o.target and (boundary_request(turn.user_text, data) or absent_kind_removal(turn.user_text, shown, data))
                       or o.op == 'set_lunch' and (o.target or lunch_request(turn.user_text))
+                      or o.op == 'more' and o.when in ('morning', 'afternoon') and not o.kind
                       or o.op == 'fewer' and re.search(r'ゆったり|詰まっている', turn.user_text) for o in direct_ops)
     # 別の日の語句（発話にあり、表示中と別の日に解ける）があるときだけ直しにしない。LLM が表示中の日付を
     # date_text に写しただけの回（実機の対話試験：「入浴の他に自然体験を…」）は直しのまま

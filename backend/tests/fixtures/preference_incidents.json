@@ -1,0 +1,3493 @@
+{
+  "v4": {
+    "departure": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "9:00",
+      "travel_minutes": 5,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "15:05",
+      "travel_minutes": 15,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-25",
+    "area": {
+      "id": "kisakata_nakajimadai",
+      "name": "Kisakata & Nakajimadai"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:05",
+        "end": "11:05",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0311",
+        "title": "Nikaho Rock Oyster Experience Program",
+        "pinned": true
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 2,
+        "span": 1,
+        "start": "11:30",
+        "end": "12:30",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "Official site",
+              "url": "https://www.nemunooka.jp/"
+            }
+          ],
+          "kind_label": "Roadside station",
+          "closed": null,
+          "spot_id": "LUNCH-0001",
+          "name": "Roadside Station Kisakata Nemu-no-Oka",
+          "food": "Second-floor Chokai restaurant (lunch 11:00–15:00)",
+          "hours": "11:00–15:00",
+          "checks": [],
+          "experience": "The sixth-floor observation tower offers views of the Sea of Japan, Mount Chokai and the Kujukushima landscape.",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "Roadside Station Kisakata Nemu-no-Oka",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 3,
+        "span": 1,
+        "start": "12:50",
+        "end": "14:50",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0901",
+        "title": "Geoguide Waterfall Walk (Mototaki and Naso no Shirataki)",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": "Removed Chokai no Yu Scenic Hot Spring (Nemu-no-Oka) (back at 15:05). Lunch stays at Roadside Station Kisakata Nemu-no-Oka.",
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0001",
+        "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": [
+          "ACT-0311"
+        ],
+        "include": {
+          "ACT-0311": "any",
+          "ACT-0901": "any"
+        },
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": null,
+        "counts": {
+          "morning": 1,
+          "afternoon": 1
+        },
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": "LUNCH-0001",
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "visit_date": {
+          "value": "2027-07-25",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": true,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "normal",
+          "status": "default"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "confirmed"
+        }
+      },
+      "interests": {
+        "food": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "values": {
+        "local": {
+          "mean": 2.0,
+          "n": 2.5,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "local"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [
+        {
+          "automatic": true,
+          "id": "ACT-1002",
+          "reason": "none"
+        }
+      ],
+      "pinned": {
+        "morning": "ACT-0311"
+      },
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "values",
+        "experience",
+        "focus_duration",
+        "start_time",
+        "stay",
+        "effort",
+        "premise:effort",
+        "skip:effort:same_plan",
+        "q:booking:ACT-0311",
+        "intake_done",
+        "premise_shown"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [
+        {
+          "status": "applied",
+          "applied": [
+            "fewer"
+          ],
+          "not_applied": [],
+          "reply": "Removed Chokai no Yu Scenic Hot Spring (Nemu-no-Oka) (back at 15:05). Lunch stays at Roadside Station Kisakata Nemu-no-Oka.",
+          "changed": true
+        }
+      ],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-25"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "True"
+        },
+        {
+          "seq": 5,
+          "kind": "value",
+          "target": "local",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 6,
+          "kind": "choose",
+          "target": "local",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 7,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "local"
+        },
+        {
+          "seq": 8,
+          "kind": "experience",
+          "target": "options",
+          "reason": null,
+          "change": "ACT-0311,ACT-0601,ACT-0803"
+        },
+        {
+          "seq": 9,
+          "kind": "value",
+          "target": "local",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 10,
+          "kind": "choose",
+          "target": "ACT-0311",
+          "reason": "tap",
+          "change": null
+        },
+        {
+          "seq": 11,
+          "kind": "stay",
+          "target": "full",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 12,
+          "kind": "question",
+          "target": "booking:ACT-0311",
+          "reason": "Nikaho Rock Oyster Experience Program needs a reservation",
+          "change": "whether you can book"
+        },
+        {
+          "seq": 13,
+          "kind": "set_condition",
+          "target": "booking",
+          "reason": null,
+          "change": "keep"
+        },
+        {
+          "seq": 14,
+          "kind": "named_exclusion",
+          "target": "ACT-0311",
+          "reason": "placed",
+          "change": null
+        },
+        {
+          "seq": 15,
+          "kind": "edit",
+          "target": "ops",
+          "reason": "applied",
+          "change": "{\"status\": \"applied\", \"applied\": [\"fewer\"], \"not_applied\": [], \"reply\": \"Removed Chokai no Yu Scenic Hot Spring (Nemu-no-Oka) (back at 15:05). Lunch stays at Roadside Station Kisakata Nemu-no-Oka.\", \"changed\": true, \"text\": \"Removed Chokai no Yu Scenic Hot Spring (Nemu-no-Oka) (back at 15:05). Lunch stays at Roadside Station Kisakata Nemu-no-Oka.\"}"
+        }
+      ]
+    },
+    "question": null
+  },
+  "v0": {
+    "departure": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "9:00",
+      "travel_minutes": 40,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "15:55",
+      "travel_minutes": 30,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-25",
+    "area": {
+      "id": "yashima_haraigawa",
+      "name": "Yashima, Haraigawa & Momoyake"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:40",
+        "end": "10:40",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0407",
+        "title": "Ryugahara Wetland Boardwalk Loop (Haraikawa)",
+        "pinned": true
+      },
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 2,
+        "span": 1,
+        "start": "11:30",
+        "end": "13:00",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0213",
+        "title": "Hottai Falls and Tamada Gorge Park Walk",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 3,
+        "span": 1,
+        "start": "13:25",
+        "end": "14:25",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "Official site",
+              "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002037/1006496.html"
+            }
+          ],
+          "kind_label": "Lodge",
+          "closed": null,
+          "spot_id": "LUNCH-0007",
+          "name": "Foresta Chokai Restaurant",
+          "food": "Yurihonjo · Foresta Chokai — Restaurant (menu not confirmed in the materials)",
+          "hours": null,
+          "checks": [
+            "Check opening hours"
+          ],
+          "experience": "Take a meal break at Foresta Chokai Restaurant.",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "Foresta Chokai Restaurant",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 4,
+        "span": 1,
+        "start": "14:55",
+        "end": "15:25",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0702",
+        "title": "Pony Riding (Ponyland Hanadate)",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": "The change would remove your chosen stop, Ryugahara Wetland Boardwalk Loop (Haraikawa). Your current plan stays; you can choose Replace Pony Riding (Ponyland Hanadate) with Mototaki Spring Water Walk or Keep as is.",
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0001",
+        "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": null,
+        "include": {},
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": null,
+        "counts": {},
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": null,
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "visit_date": {
+          "value": "2027-07-25",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": true,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "normal",
+          "status": "confirmed"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "confirmed"
+        }
+      },
+      "interests": {
+        "wetland_forest": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "values": {
+        "move": {
+          "mean": 2.0,
+          "n": 0.5,
+          "status": "inferred",
+          "avoid": false,
+          "evidence": null
+        },
+        "view": {
+          "mean": 2.0,
+          "n": 2.5,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "view"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [],
+      "pinned": {
+        "morning": "ACT-0407"
+      },
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "values",
+        "experience",
+        "start_time",
+        "stay",
+        "q:effort",
+        "effort",
+        "intake_done"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-25"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "True"
+        },
+        {
+          "seq": 5,
+          "kind": "value",
+          "target": "view",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 6,
+          "kind": "choose",
+          "target": "view",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 7,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "view"
+        },
+        {
+          "seq": 8,
+          "kind": "experience",
+          "target": "options",
+          "reason": null,
+          "change": "ACT-0907,ACT-0601,ACT-0407"
+        },
+        {
+          "seq": 9,
+          "kind": "value",
+          "target": "view",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 10,
+          "kind": "value",
+          "target": "move",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 11,
+          "kind": "choose",
+          "target": "ACT-0407",
+          "reason": "tap",
+          "change": null
+        },
+        {
+          "seq": 12,
+          "kind": "stay",
+          "target": "full",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 13,
+          "kind": "question",
+          "target": "effort",
+          "reason": "walking preferences change the experiences in your plan",
+          "change": "how much walking to include"
+        },
+        {
+          "seq": 14,
+          "kind": "set_condition",
+          "target": "effort",
+          "reason": null,
+          "change": "normal"
+        },
+        {
+          "seq": 15,
+          "kind": "named_exclusion",
+          "target": "ACT-0407",
+          "reason": "placed",
+          "change": null
+        },
+        {
+          "seq": 16,
+          "kind": "edit",
+          "target": "rebuild",
+          "reason": "offered",
+          "change": "{\"text\": \"The change would remove your chosen stop, Ryugahara Wetland Boardwalk Loop (Haraikawa). Your current plan stays; you can choose Replace Pony Riding (Ponyland Hanadate) with Mototaki Spring Water Walk or Keep as is.\"}"
+        }
+      ]
+    },
+    "question": {
+      "kind": "edit",
+      "key": "edit",
+      "text": "",
+      "options": [
+        {
+          "value_id": null,
+          "answer": null,
+          "skip": false,
+          "label": "Replace Pony Riding (Ponyland Hanadate) with Mototaki Spring Water Walk",
+          "action": {
+            "kind": "edit",
+            "chip_id": null,
+            "activity_id": null,
+            "reason": null,
+            "slot": null,
+            "key": null,
+            "value": "{\"o\":\"replace\",\"t\":\"ACT-0702\",\"x\":\"ACT-0106\"}",
+            "items": null
+          },
+          "activity_id": null,
+          "detail": null,
+          "area": null,
+          "duration": null
+        },
+        {
+          "value_id": null,
+          "answer": null,
+          "skip": false,
+          "label": "Keep as is",
+          "action": {
+            "kind": "skip_question",
+            "chip_id": null,
+            "activity_id": null,
+            "reason": null,
+            "slot": null,
+            "key": "edit",
+            "value": null,
+            "items": null
+          },
+          "activity_id": null,
+          "detail": null,
+          "area": null,
+          "duration": null
+        }
+      ],
+      "free_text": false,
+      "max_choices": null,
+      "candidate_id": null,
+      "lead": ""
+    }
+  },
+  "j4": {
+    "departure": {
+      "label": "道の駅象潟",
+      "time": "9:00",
+      "travel_minutes": 5,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "道の駅象潟",
+      "time": "14:00",
+      "travel_minutes": 0,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-25",
+    "area": {
+      "id": "kisakata_nakajimadai",
+      "name": "象潟・中島台"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:05",
+        "end": "11:05",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0311",
+        "title": "にかほの岩ガキ体験プログラム",
+        "pinned": true
+      },
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 2,
+        "span": 1,
+        "start": "11:30",
+        "end": "13:00",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-1002",
+        "title": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 3,
+        "span": 1,
+        "start": "13:00",
+        "end": "14:00",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "公式サイト",
+              "url": "https://www.nemunooka.jp/"
+            }
+          ],
+          "kind_label": "道の駅",
+          "closed": null,
+          "spot_id": "LUNCH-0001",
+          "name": "道の駅象潟「ねむの丘」",
+          "food": "2階レストラン「眺海」（昼11:00〜15:00）",
+          "hours": "11:00〜15:00",
+          "checks": [],
+          "experience": "6階の展望塔から日本海・鳥海山・九十九島を眺められます。",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "道の駅象潟「ねむの丘」",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": "「ジオガイドと歩く滝めぐり（元滝・奈曽の白滝ほか）」を外しました",
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0001",
+        "label": "道の駅象潟",
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": null,
+        "include": {},
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": null,
+        "counts": {},
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": null,
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "visit_date": {
+          "value": "2027-07-25",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": true,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "normal",
+          "status": "default"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "confirmed"
+        }
+      },
+      "interests": {
+        "food": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "values": {
+        "local": {
+          "mean": 2.0,
+          "n": 2.5,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        },
+        "rest": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "local",
+        "rest"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [],
+      "pinned": {
+        "morning": "ACT-0311"
+      },
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "values",
+        "experience",
+        "focus_duration",
+        "start_time",
+        "stay",
+        "effort",
+        "premise:effort",
+        "skip:effort:same_plan",
+        "q:booking:ACT-0311",
+        "intake_done",
+        "premise_shown"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-25"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "True"
+        },
+        {
+          "seq": 5,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 6,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 7,
+          "kind": "value",
+          "target": "local",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 8,
+          "kind": "choose",
+          "target": "local",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 9,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "local"
+        },
+        {
+          "seq": 10,
+          "kind": "experience",
+          "target": "options",
+          "reason": null,
+          "change": "ACT-0311,ACT-0601,ACT-0803"
+        },
+        {
+          "seq": 11,
+          "kind": "value",
+          "target": "local",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 12,
+          "kind": "choose",
+          "target": "ACT-0311",
+          "reason": "tap",
+          "change": null
+        },
+        {
+          "seq": 13,
+          "kind": "stay",
+          "target": "full",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 14,
+          "kind": "question",
+          "target": "booking:ACT-0311",
+          "reason": "にかほの岩ガキ体験プログラムは予約が必要です",
+          "change": "予約して行けるか"
+        },
+        {
+          "seq": 15,
+          "kind": "set_condition",
+          "target": "booking",
+          "reason": null,
+          "change": "keep"
+        },
+        {
+          "seq": 16,
+          "kind": "named_exclusion",
+          "target": "ACT-0311",
+          "reason": "placed",
+          "change": null
+        },
+        {
+          "seq": 17,
+          "kind": "value",
+          "target": "rest",
+          "reason": "refine",
+          "change": "v=+2 w=1 confirmed"
+        }
+      ]
+    },
+    "question": null
+  },
+  "j0": {
+    "departure": {
+      "label": "道の駅象潟",
+      "time": "9:00",
+      "travel_minutes": 40,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "道の駅象潟",
+      "time": "14:15",
+      "travel_minutes": 30,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-25",
+    "area": {
+      "id": "yashima_haraigawa",
+      "name": "矢島・祓川・百宅"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:40",
+        "end": "10:40",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0407",
+        "title": "竜ヶ原湿原 木道周回（祓川）",
+        "pinned": true
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 2,
+        "span": 1,
+        "start": "11:30",
+        "end": "12:30",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "公式サイト",
+              "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002037/1006496.html"
+            }
+          ],
+          "kind_label": "山荘",
+          "closed": null,
+          "spot_id": "LUNCH-0007",
+          "name": "フォレスタ鳥海 レストラン",
+          "food": "由利本荘市 · フォレスタ鳥海 — レストラン（メニューは資料未確認）",
+          "hours": null,
+          "checks": [
+            "営業時間は要確認"
+          ],
+          "experience": "フォレスタ鳥海 レストランで食事休憩。",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "フォレスタ鳥海 レストラン",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 3,
+        "span": 1,
+        "start": "13:15",
+        "end": "13:45",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0702",
+        "title": "ポニー乗馬（ポニーランド花立）",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": "法体の滝を外しました（帰着 14:15）。お昼はフォレスタ鳥海 レストランのままです。",
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0001",
+        "label": "道の駅象潟",
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": [
+          "ACT-0407"
+        ],
+        "include": {
+          "ACT-0407": "any",
+          "ACT-0702": "any"
+        },
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": "slow",
+        "counts": {
+          "morning": 1,
+          "afternoon": 1
+        },
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": "LUNCH-0007",
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "visit_date": {
+          "value": "2027-07-25",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": true,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "normal",
+          "status": "confirmed"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "confirmed"
+        }
+      },
+      "interests": {
+        "wetland_forest": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "values": {
+        "move": {
+          "mean": 2.0,
+          "n": 0.5,
+          "status": "inferred",
+          "avoid": false,
+          "evidence": null
+        },
+        "view": {
+          "mean": 2.0,
+          "n": 2.5,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "view"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [
+        {
+          "automatic": true,
+          "id": "ACT-0213",
+          "reason": "none"
+        }
+      ],
+      "pinned": {
+        "morning": "ACT-0407"
+      },
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "values",
+        "experience",
+        "start_time",
+        "stay",
+        "q:effort",
+        "effort",
+        "intake_done"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [
+        {
+          "status": "applied",
+          "applied": [
+            "fewer"
+          ],
+          "not_applied": [],
+          "reply": "法体の滝を外しました（帰着 14:15）。お昼はフォレスタ鳥海 レストランのままです。",
+          "changed": true
+        }
+      ],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-25"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "True"
+        },
+        {
+          "seq": 5,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 6,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 7,
+          "kind": "value",
+          "target": "view",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 8,
+          "kind": "choose",
+          "target": "view",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 9,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "view"
+        },
+        {
+          "seq": 10,
+          "kind": "experience",
+          "target": "options",
+          "reason": null,
+          "change": "ACT-0907,ACT-0601,ACT-0407"
+        },
+        {
+          "seq": 11,
+          "kind": "value",
+          "target": "view",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 12,
+          "kind": "value",
+          "target": "move",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 13,
+          "kind": "choose",
+          "target": "ACT-0407",
+          "reason": "tap",
+          "change": null
+        },
+        {
+          "seq": 14,
+          "kind": "stay",
+          "target": "full",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 15,
+          "kind": "question",
+          "target": "effort",
+          "reason": "歩く量によって入る体験が変わるため",
+          "change": "歩く量"
+        },
+        {
+          "seq": 16,
+          "kind": "set_condition",
+          "target": "effort",
+          "reason": null,
+          "change": "normal"
+        },
+        {
+          "seq": 17,
+          "kind": "named_exclusion",
+          "target": "ACT-0407",
+          "reason": "placed",
+          "change": null
+        },
+        {
+          "seq": 18,
+          "kind": "edit",
+          "target": "ops",
+          "reason": "applied",
+          "change": "{\"status\": \"applied\", \"applied\": [\"fewer\"], \"not_applied\": [], \"reply\": \"法体の滝を外しました（帰着 14:15）。お昼はフォレスタ鳥海 レストランのままです。\", \"changed\": true, \"text\": \"法体の滝を外しました（帰着 14:15）。お昼はフォレスタ鳥海 レストランのままです。\"}"
+        }
+      ]
+    },
+    "question": null
+  },
+  "s3": {
+    "departure": {
+      "label": "Kisakata Station",
+      "time": "9:00",
+      "travel_minutes": 10,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "Kisakata Station",
+      "time": "16:25",
+      "travel_minutes": 5,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-24",
+    "area": {
+      "id": "kisakata_nakajimadai",
+      "name": "Kisakata & Nakajimadai"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:10",
+        "end": "10:10",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0106",
+        "title": "Mototaki Spring Water Walk",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 2,
+        "span": 1,
+        "start": "10:35",
+        "end": "12:05",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-1002",
+        "title": "Chokai no Yu Scenic Hot Spring (Nemu-no-Oka)",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 3,
+        "span": 1,
+        "start": "12:05",
+        "end": "13:05",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "Official site",
+              "url": "https://www.nemunooka.jp/"
+            }
+          ],
+          "kind_label": "Roadside station",
+          "closed": null,
+          "spot_id": "LUNCH-0001",
+          "name": "Roadside Station Kisakata Nemu-no-Oka",
+          "food": "Second-floor Chokai restaurant (lunch 11:00–15:00)",
+          "hours": "11:00–15:00",
+          "checks": [],
+          "experience": "The sixth-floor observation tower offers views of the Sea of Japan, Mount Chokai and the Kujukushima landscape.",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "Roadside Station Kisakata Nemu-no-Oka",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 4,
+        "span": 1,
+        "start": "13:20",
+        "end": "16:20",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0216",
+        "title": "Kisakata and Kujukushima Tour",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": "I could not tell which place you meant; tell me its number or name in the plan. You can choose Remove Kisakata and Kujukushima Tour.",
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0018",
+        "label": "Kisakata Station",
+        "lat": 39.2071742,
+        "lon": 139.9021303,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": null,
+        "include": {},
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": null,
+        "counts": {},
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": null,
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "areas": {
+          "value": [
+            "kisakata_nakajimadai"
+          ],
+          "status": "confirmed"
+        },
+        "visit_date": {
+          "value": "2027-07-24",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 3,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "elementary_low",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": false,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "easy",
+          "status": "confirmed"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "default"
+        }
+      },
+      "interests": {},
+      "values": {
+        "view": {
+          "mean": 2.0,
+          "n": 2.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "view"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [],
+      "pinned": {},
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "party_children",
+        "experience",
+        "stay_custom",
+        "start_time",
+        "values",
+        "origin",
+        "q:effort",
+        "effort",
+        "intake_done"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [
+        {
+          "status": "offered",
+          "applied": [],
+          "not_applied": [
+            {
+              "op": "add",
+              "reason": "unresolved_target"
+            }
+          ],
+          "reply": "I could not tell which place you meant; tell me its number or name in the plan. You can choose Remove Kisakata and Kujukushima Tour.",
+          "changed": false
+        }
+      ],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-24"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "3"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "elementary_low"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "False"
+        },
+        {
+          "seq": 5,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "elementary_low"
+        },
+        {
+          "seq": 6,
+          "kind": "stay",
+          "target": "custom",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 7,
+          "kind": "set_condition",
+          "target": "start_time",
+          "reason": null,
+          "change": "540"
+        },
+        {
+          "seq": 8,
+          "kind": "value",
+          "target": "view",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 9,
+          "kind": "choose",
+          "target": "view",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 10,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "view"
+        },
+        {
+          "seq": 11,
+          "kind": "question",
+          "target": "effort",
+          "reason": "walking preferences change the experiences in your plan",
+          "change": "how much walking to include"
+        },
+        {
+          "seq": 12,
+          "kind": "set_condition",
+          "target": "effort",
+          "reason": null,
+          "change": "easy"
+        },
+        {
+          "seq": 13,
+          "kind": "edit",
+          "target": "ops",
+          "reason": "offered",
+          "change": "{\"status\": \"offered\", \"applied\": [], \"not_applied\": [{\"op\": \"add\", \"reason\": \"unresolved_target\"}], \"reply\": \"I could not tell which place you meant; tell me its number or name in the plan. You can choose Remove Kisakata and Kujukushima Tour.\", \"changed\": false, \"text\": \"I could not tell which place you meant; tell me its number or name in the plan. You can choose Remove Kisakata and Kujukushima Tour.\"}"
+        }
+      ]
+    },
+    "question": {
+      "kind": "edit",
+      "key": "edit",
+      "text": "",
+      "options": [
+        {
+          "value_id": null,
+          "answer": null,
+          "skip": false,
+          "label": "Remove Kisakata and Kujukushima Tour",
+          "action": {
+            "kind": "edit",
+            "chip_id": null,
+            "activity_id": null,
+            "reason": null,
+            "slot": null,
+            "key": null,
+            "value": "{\"o\":\"remove\",\"t\":\"ACT-0216\"}",
+            "items": null
+          },
+          "activity_id": null,
+          "detail": null,
+          "area": null,
+          "duration": null
+        },
+        {
+          "value_id": null,
+          "answer": null,
+          "skip": false,
+          "label": "Keep as is",
+          "action": {
+            "kind": "skip_question",
+            "chip_id": null,
+            "activity_id": null,
+            "reason": null,
+            "slot": null,
+            "key": "edit",
+            "value": null,
+            "items": null
+          },
+          "activity_id": null,
+          "detail": null,
+          "area": null,
+          "duration": null
+        }
+      ],
+      "free_text": false,
+      "max_choices": null,
+      "candidate_id": null,
+      "lead": ""
+    }
+  },
+  "v4_before_feedback": {
+    "departure": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "9:00",
+      "travel_minutes": 5,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "16:45",
+      "travel_minutes": 0,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-25",
+    "area": {
+      "id": "kisakata_nakajimadai",
+      "name": "Kisakata & Nakajimadai"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:05",
+        "end": "11:05",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0311",
+        "title": "Nikaho Rock Oyster Experience Program",
+        "pinned": true
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 2,
+        "span": 1,
+        "start": "11:30",
+        "end": "12:30",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "Official site",
+              "url": "https://www.nemunooka.jp/"
+            }
+          ],
+          "kind_label": "Roadside station",
+          "closed": null,
+          "spot_id": "LUNCH-0001",
+          "name": "Roadside Station Kisakata Nemu-no-Oka",
+          "food": "Second-floor Chokai restaurant (lunch 11:00–15:00)",
+          "hours": "11:00–15:00",
+          "checks": [],
+          "experience": "The sixth-floor observation tower offers views of the Sea of Japan, Mount Chokai and the Kujukushima landscape.",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "Roadside Station Kisakata Nemu-no-Oka",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 3,
+        "span": 1,
+        "start": "12:50",
+        "end": "14:50",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0901",
+        "title": "Geoguide Waterfall Walk (Mototaki and Naso no Shirataki)",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 4,
+        "span": 1,
+        "start": "15:15",
+        "end": "16:45",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-1002",
+        "title": "Chokai no Yu Scenic Hot Spring (Nemu-no-Oka)",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": null,
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0001",
+        "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": null,
+        "include": {},
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": null,
+        "counts": {},
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": null,
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "visit_date": {
+          "value": "2027-07-25",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": true,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "normal",
+          "status": "default"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "confirmed"
+        }
+      },
+      "interests": {
+        "food": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "values": {
+        "local": {
+          "mean": 2.0,
+          "n": 2.5,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "local"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [],
+      "pinned": {
+        "morning": "ACT-0311"
+      },
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "values",
+        "experience",
+        "focus_duration",
+        "start_time",
+        "stay",
+        "effort",
+        "premise:effort",
+        "skip:effort:same_plan",
+        "q:booking:ACT-0311",
+        "intake_done",
+        "premise_shown"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-25"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "True"
+        },
+        {
+          "seq": 5,
+          "kind": "value",
+          "target": "local",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 6,
+          "kind": "choose",
+          "target": "local",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 7,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "local"
+        },
+        {
+          "seq": 8,
+          "kind": "experience",
+          "target": "options",
+          "reason": null,
+          "change": "ACT-0311,ACT-0601,ACT-0803"
+        },
+        {
+          "seq": 9,
+          "kind": "value",
+          "target": "local",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 10,
+          "kind": "choose",
+          "target": "ACT-0311",
+          "reason": "tap",
+          "change": null
+        },
+        {
+          "seq": 11,
+          "kind": "stay",
+          "target": "full",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 12,
+          "kind": "question",
+          "target": "booking:ACT-0311",
+          "reason": "Nikaho Rock Oyster Experience Program needs a reservation",
+          "change": "whether you can book"
+        },
+        {
+          "seq": 13,
+          "kind": "set_condition",
+          "target": "booking",
+          "reason": null,
+          "change": "keep"
+        },
+        {
+          "seq": 14,
+          "kind": "named_exclusion",
+          "target": "ACT-0311",
+          "reason": "placed",
+          "change": null
+        }
+      ]
+    },
+    "question": null
+  },
+  "v0_before_feedback": {
+    "departure": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "9:00",
+      "travel_minutes": 40,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "15:55",
+      "travel_minutes": 30,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-25",
+    "area": {
+      "id": "yashima_haraigawa",
+      "name": "Yashima, Haraigawa & Momoyake"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:40",
+        "end": "10:40",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0407",
+        "title": "Ryugahara Wetland Boardwalk Loop (Haraikawa)",
+        "pinned": true
+      },
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 2,
+        "span": 1,
+        "start": "11:30",
+        "end": "13:00",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0213",
+        "title": "Hottai Falls and Tamada Gorge Park Walk",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 3,
+        "span": 1,
+        "start": "13:25",
+        "end": "14:25",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "Official site",
+              "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002037/1006496.html"
+            }
+          ],
+          "kind_label": "Lodge",
+          "closed": null,
+          "spot_id": "LUNCH-0007",
+          "name": "Foresta Chokai Restaurant",
+          "food": "Yurihonjo · Foresta Chokai — Restaurant (menu not confirmed in the materials)",
+          "hours": null,
+          "checks": [
+            "Check opening hours"
+          ],
+          "experience": "Take a meal break at Foresta Chokai Restaurant.",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "Foresta Chokai Restaurant",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 4,
+        "span": 1,
+        "start": "14:55",
+        "end": "15:25",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0702",
+        "title": "Pony Riding (Ponyland Hanadate)",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": "Activity level set to \"Normal\"",
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0001",
+        "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": null,
+        "include": {},
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": null,
+        "counts": {},
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": null,
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "visit_date": {
+          "value": "2027-07-25",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": true,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "normal",
+          "status": "confirmed"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "confirmed"
+        }
+      },
+      "interests": {
+        "wetland_forest": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "values": {
+        "move": {
+          "mean": 2.0,
+          "n": 0.5,
+          "status": "inferred",
+          "avoid": false,
+          "evidence": null
+        },
+        "view": {
+          "mean": 2.0,
+          "n": 2.5,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "view"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [],
+      "pinned": {
+        "morning": "ACT-0407"
+      },
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "values",
+        "experience",
+        "start_time",
+        "stay",
+        "q:effort",
+        "effort",
+        "intake_done"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-25"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "True"
+        },
+        {
+          "seq": 5,
+          "kind": "value",
+          "target": "view",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 6,
+          "kind": "choose",
+          "target": "view",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 7,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "view"
+        },
+        {
+          "seq": 8,
+          "kind": "experience",
+          "target": "options",
+          "reason": null,
+          "change": "ACT-0907,ACT-0601,ACT-0407"
+        },
+        {
+          "seq": 9,
+          "kind": "value",
+          "target": "view",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 10,
+          "kind": "value",
+          "target": "move",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 11,
+          "kind": "choose",
+          "target": "ACT-0407",
+          "reason": "tap",
+          "change": null
+        },
+        {
+          "seq": 12,
+          "kind": "stay",
+          "target": "full",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 13,
+          "kind": "question",
+          "target": "effort",
+          "reason": "walking preferences change the experiences in your plan",
+          "change": "how much walking to include"
+        },
+        {
+          "seq": 14,
+          "kind": "set_condition",
+          "target": "effort",
+          "reason": null,
+          "change": "normal"
+        },
+        {
+          "seq": 15,
+          "kind": "named_exclusion",
+          "target": "ACT-0407",
+          "reason": "placed",
+          "change": null
+        }
+      ]
+    },
+    "question": null
+  },
+  "x0_before_feedback": {
+    "departure": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "9:00",
+      "travel_minutes": 40,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+      "time": "15:55",
+      "travel_minutes": 30,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-25",
+    "area": {
+      "id": "yashima_haraigawa",
+      "name": "Yashima, Haraigawa & Momoyake"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:40",
+        "end": "10:40",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0407",
+        "title": "Ryugahara Wetland Boardwalk Loop (Haraikawa)",
+        "pinned": true
+      },
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 2,
+        "span": 1,
+        "start": "11:30",
+        "end": "13:00",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0213",
+        "title": "Hottai Falls and Tamada Gorge Park Walk",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 3,
+        "span": 1,
+        "start": "13:25",
+        "end": "14:25",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "Official site",
+              "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002037/1006496.html"
+            }
+          ],
+          "kind_label": "Lodge",
+          "closed": null,
+          "spot_id": "LUNCH-0007",
+          "name": "Foresta Chokai Restaurant",
+          "food": "Yurihonjo · Foresta Chokai — Restaurant (menu not confirmed in the materials)",
+          "hours": null,
+          "checks": [
+            "Check opening hours"
+          ],
+          "experience": "Take a meal break at Foresta Chokai Restaurant.",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "Foresta Chokai Restaurant",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 4,
+        "span": 1,
+        "start": "14:55",
+        "end": "15:25",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0702",
+        "title": "Pony Riding (Ponyland Hanadate)",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": "Activity level set to \"Normal\"",
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0001",
+        "label": "Kisakata (Roadside Station Kisakata Nemu-no-Oka)",
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": null,
+        "include": {},
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": null,
+        "counts": {},
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": null,
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "visit_date": {
+          "value": "2027-07-25",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": true,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "normal",
+          "status": "confirmed"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "confirmed"
+        }
+      },
+      "interests": {
+        "wetland_forest": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "values": {
+        "move": {
+          "mean": 2.0,
+          "n": 0.5,
+          "status": "inferred",
+          "avoid": false,
+          "evidence": null
+        },
+        "view": {
+          "mean": 2.0,
+          "n": 2.5,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "view"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [],
+      "pinned": {
+        "morning": "ACT-0407"
+      },
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "values",
+        "experience",
+        "start_time",
+        "stay",
+        "q:effort",
+        "effort",
+        "intake_done"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-25"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "True"
+        },
+        {
+          "seq": 5,
+          "kind": "value",
+          "target": "view",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 6,
+          "kind": "choose",
+          "target": "view",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 7,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "view"
+        },
+        {
+          "seq": 8,
+          "kind": "experience",
+          "target": "options",
+          "reason": null,
+          "change": "ACT-0907,ACT-0601,ACT-0407"
+        },
+        {
+          "seq": 9,
+          "kind": "value",
+          "target": "view",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 10,
+          "kind": "value",
+          "target": "move",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 11,
+          "kind": "choose",
+          "target": "ACT-0407",
+          "reason": "tap",
+          "change": null
+        },
+        {
+          "seq": 12,
+          "kind": "stay",
+          "target": "full",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 13,
+          "kind": "question",
+          "target": "effort",
+          "reason": "walking preferences change the experiences in your plan",
+          "change": "how much walking to include"
+        },
+        {
+          "seq": 14,
+          "kind": "set_condition",
+          "target": "effort",
+          "reason": null,
+          "change": "normal"
+        },
+        {
+          "seq": 15,
+          "kind": "named_exclusion",
+          "target": "ACT-0407",
+          "reason": "placed",
+          "change": null
+        }
+      ]
+    },
+    "question": null
+  },
+  "j4_before_feedback": {
+    "departure": {
+      "label": "道の駅象潟",
+      "time": "9:00",
+      "travel_minutes": 5,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "道の駅象潟",
+      "time": "16:45",
+      "travel_minutes": 0,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-25",
+    "area": {
+      "id": "kisakata_nakajimadai",
+      "name": "象潟・中島台"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:05",
+        "end": "11:05",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0311",
+        "title": "にかほの岩ガキ体験プログラム",
+        "pinned": true
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 2,
+        "span": 1,
+        "start": "11:30",
+        "end": "12:30",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "公式サイト",
+              "url": "https://www.nemunooka.jp/"
+            }
+          ],
+          "kind_label": "道の駅",
+          "closed": null,
+          "spot_id": "LUNCH-0001",
+          "name": "道の駅象潟「ねむの丘」",
+          "food": "2階レストラン「眺海」（昼11:00〜15:00）",
+          "hours": "11:00〜15:00",
+          "checks": [],
+          "experience": "6階の展望塔から日本海・鳥海山・九十九島を眺められます。",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "道の駅象潟「ねむの丘」",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 3,
+        "span": 1,
+        "start": "12:50",
+        "end": "14:50",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0901",
+        "title": "ジオガイドと歩く滝めぐり（元滝・奈曽の白滝ほか）",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 4,
+        "span": 1,
+        "start": "15:15",
+        "end": "16:45",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-1002",
+        "title": "道の駅象潟「ねむの丘」展望温泉「眺海の湯」",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": null,
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0001",
+        "label": "道の駅象潟",
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": null,
+        "include": {},
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": null,
+        "counts": {},
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": null,
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "visit_date": {
+          "value": "2027-07-25",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": true,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "normal",
+          "status": "default"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "confirmed"
+        }
+      },
+      "interests": {
+        "food": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "values": {
+        "local": {
+          "mean": 2.0,
+          "n": 2.5,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "local"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [],
+      "pinned": {
+        "morning": "ACT-0311"
+      },
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "values",
+        "experience",
+        "focus_duration",
+        "start_time",
+        "stay",
+        "effort",
+        "premise:effort",
+        "skip:effort:same_plan",
+        "q:booking:ACT-0311",
+        "intake_done",
+        "premise_shown"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-25"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "True"
+        },
+        {
+          "seq": 5,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 6,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 7,
+          "kind": "value",
+          "target": "local",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 8,
+          "kind": "choose",
+          "target": "local",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 9,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "local"
+        },
+        {
+          "seq": 10,
+          "kind": "experience",
+          "target": "options",
+          "reason": null,
+          "change": "ACT-0311,ACT-0601,ACT-0803"
+        },
+        {
+          "seq": 11,
+          "kind": "value",
+          "target": "local",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 12,
+          "kind": "choose",
+          "target": "ACT-0311",
+          "reason": "tap",
+          "change": null
+        },
+        {
+          "seq": 13,
+          "kind": "stay",
+          "target": "full",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 14,
+          "kind": "question",
+          "target": "booking:ACT-0311",
+          "reason": "にかほの岩ガキ体験プログラムは予約が必要です",
+          "change": "予約して行けるか"
+        },
+        {
+          "seq": 15,
+          "kind": "set_condition",
+          "target": "booking",
+          "reason": null,
+          "change": "keep"
+        },
+        {
+          "seq": 16,
+          "kind": "named_exclusion",
+          "target": "ACT-0311",
+          "reason": "placed",
+          "change": null
+        }
+      ]
+    },
+    "question": null
+  },
+  "j0_before_feedback": {
+    "departure": {
+      "label": "道の駅象潟",
+      "time": "9:00",
+      "travel_minutes": 40,
+      "travel_estimated": false
+    },
+    "return_leg": {
+      "label": "道の駅象潟",
+      "time": "15:55",
+      "travel_minutes": 30,
+      "travel_estimated": false
+    },
+    "status": "ok",
+    "date": "2027-07-25",
+    "area": {
+      "id": "yashima_haraigawa",
+      "name": "矢島・祓川・百宅"
+    },
+    "slots": [
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 1,
+        "span": 1,
+        "start": "9:40",
+        "end": "10:40",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0407",
+        "title": "竜ヶ原湿原 木道周回（祓川）",
+        "pinned": true
+      },
+      {
+        "after_sunset": false,
+        "slot": "morning",
+        "no": 2,
+        "span": 1,
+        "start": "11:30",
+        "end": "13:00",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0213",
+        "title": "法体の滝・玉田渓谷 園地散策",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "lunch",
+        "no": 3,
+        "span": 1,
+        "start": "13:25",
+        "end": "14:25",
+        "kind": "lunch",
+        "lunch": {
+          "links": [
+            {
+              "label": "公式サイト",
+              "url": "https://www.city.yurihonjo.lg.jp/shisetsu/1002012/1002037/1006496.html"
+            }
+          ],
+          "kind_label": "山荘",
+          "closed": null,
+          "spot_id": "LUNCH-0007",
+          "name": "フォレスタ鳥海 レストラン",
+          "food": "由利本荘市 · フォレスタ鳥海 — レストラン（メニューは資料未確認）",
+          "hours": null,
+          "checks": [
+            "営業時間は要確認"
+          ],
+          "experience": "フォレスタ鳥海 レストランで食事休憩。",
+          "position": "between",
+          "near_label": null,
+          "packed": false,
+          "options": []
+        },
+        "activity_id": null,
+        "title": "フォレスタ鳥海 レストラン",
+        "pinned": false
+      },
+      {
+        "after_sunset": false,
+        "slot": "afternoon",
+        "no": 4,
+        "span": 1,
+        "start": "14:55",
+        "end": "15:25",
+        "kind": "activity",
+        "lunch": null,
+        "activity_id": "ACT-0702",
+        "title": "ポニー乗馬（ポニーランド花立）",
+        "pinned": false
+      }
+    ],
+    "mode": "fair",
+    "change_note": "体力の目安を「ふつう」にしました",
+    "plan_state": {
+      "origin": {
+        "kind": "station",
+        "ref": "ORG-0001",
+        "label": "道の駅象潟",
+        "lat": 39.220182,
+        "lon": 139.900623,
+        "status": "confirmed",
+        "return_trip": true
+      },
+      "destination": null,
+      "pending_date_choices": [],
+      "day": {
+        "edit_area": null,
+        "edit_protected": null,
+        "include": {},
+        "evening_until": null,
+        "want_tags": [],
+        "addon": null,
+        "pace": null,
+        "counts": {},
+        "period_tags": {},
+        "lunch_position": null,
+        "lunch_near": null,
+        "lunch_spot": null,
+        "lunch_packed": false,
+        "lunch_skip": false,
+        "lunch_search_extra": 0
+      },
+      "intake": true,
+      "version": 1,
+      "child_count": null,
+      "conditions": {
+        "visit_date": {
+          "value": "2027-07-25",
+          "status": "confirmed"
+        },
+        "party_size": {
+          "value": 2,
+          "status": "confirmed"
+        },
+        "youngest": {
+          "value": "none",
+          "status": "confirmed"
+        },
+        "has_75plus": {
+          "value": false,
+          "status": "default"
+        },
+        "has_car": {
+          "value": true,
+          "status": "confirmed"
+        },
+        "pets": {
+          "value": false,
+          "status": "default"
+        },
+        "wheelchair": {
+          "value": false,
+          "status": "default"
+        },
+        "effort": {
+          "value": "normal",
+          "status": "confirmed"
+        },
+        "start_time": {
+          "value": 540,
+          "status": "confirmed"
+        },
+        "end_time": {
+          "value": null,
+          "status": "confirmed"
+        }
+      },
+      "interests": {
+        "wetland_forest": {
+          "mean": 2.0,
+          "n": 1.0,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "values": {
+        "move": {
+          "mean": 2.0,
+          "n": 0.5,
+          "status": "inferred",
+          "avoid": false,
+          "evidence": null
+        },
+        "view": {
+          "mean": 2.0,
+          "n": 2.5,
+          "status": "confirmed",
+          "avoid": false,
+          "evidence": null
+        }
+      },
+      "chosen_values": [
+        "view"
+      ],
+      "weather_mode": "auto",
+      "dismissed": [],
+      "pinned": {
+        "morning": "ACT-0407"
+      },
+      "focus": null,
+      "difficulty_cap": null,
+      "excluded_areas": [],
+      "prompted_avoid": [],
+      "prompted_time": true,
+      "asked": [
+        "agentq",
+        "voi",
+        "values",
+        "experience",
+        "start_time",
+        "stay",
+        "q:effort",
+        "effort",
+        "intake_done"
+      ],
+      "peak_first": null,
+      "avoid_previous": null,
+      "previous_activities": [],
+      "learned": {},
+      "weather_sig": "32351576ba9a",
+      "edits": [],
+      "history": [
+        {
+          "seq": 1,
+          "kind": "set_condition",
+          "target": "visit_date",
+          "reason": null,
+          "change": "2027-07-25"
+        },
+        {
+          "seq": 2,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 3,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 4,
+          "kind": "set_condition",
+          "target": "has_car",
+          "reason": null,
+          "change": "True"
+        },
+        {
+          "seq": 5,
+          "kind": "set_condition",
+          "target": "party_size",
+          "reason": null,
+          "change": "2"
+        },
+        {
+          "seq": 6,
+          "kind": "set_condition",
+          "target": "youngest",
+          "reason": null,
+          "change": "none"
+        },
+        {
+          "seq": 7,
+          "kind": "value",
+          "target": "view",
+          "reason": "question",
+          "change": "v=+2 w=2 confirmed"
+        },
+        {
+          "seq": 8,
+          "kind": "choose",
+          "target": "view",
+          "reason": "values",
+          "change": null
+        },
+        {
+          "seq": 9,
+          "kind": "set_condition",
+          "target": "values",
+          "reason": null,
+          "change": "view"
+        },
+        {
+          "seq": 10,
+          "kind": "experience",
+          "target": "options",
+          "reason": null,
+          "change": "ACT-0907,ACT-0601,ACT-0407"
+        },
+        {
+          "seq": 11,
+          "kind": "value",
+          "target": "view",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 12,
+          "kind": "value",
+          "target": "move",
+          "reason": "focus",
+          "change": "v=+2 w=0.5 inferred"
+        },
+        {
+          "seq": 13,
+          "kind": "choose",
+          "target": "ACT-0407",
+          "reason": "tap",
+          "change": null
+        },
+        {
+          "seq": 14,
+          "kind": "stay",
+          "target": "full",
+          "reason": null,
+          "change": null
+        },
+        {
+          "seq": 15,
+          "kind": "question",
+          "target": "effort",
+          "reason": "歩く量によって入る体験が変わるため",
+          "change": "歩く量"
+        },
+        {
+          "seq": 16,
+          "kind": "set_condition",
+          "target": "effort",
+          "reason": null,
+          "change": "normal"
+        },
+        {
+          "seq": 17,
+          "kind": "named_exclusion",
+          "target": "ACT-0407",
+          "reason": "placed",
+          "change": null
+        }
+      ]
+    },
+    "question": null
+  }
+}

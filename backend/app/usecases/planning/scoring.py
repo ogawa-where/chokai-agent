@@ -120,6 +120,10 @@ def penalty(act: Activity, ctx: PlanContext, notices: list[Hit], rain_mode: bool
             access: list[Hit] | None = None) -> float:
     """12編 4.4 のペナルティ乗数。"""
     p = 0.3 if ctx.avoid_previous and act.id in ctx.previous_activities else 1.0
+    if "quiet" in ctx.preferences and act.raw.get("crowding"):
+        p *= 0.5
+    if "kids" in ctx.preferences:
+        p *= 1.0 if act.difficulty == 1 and (act.dmax or 60) <= 60 else 0.5
     if act.confidence == "reported":
         p *= 0.7
     elif act.confidence == "conflicting":

@@ -107,6 +107,7 @@ class PlanContext:
     destination: Origin | None = None
     day_shape: DayShape = field(default_factory=DayShape)
     values: dict[str, Interest] = field(default_factory=dict)
+    preferences: tuple[str, ...] = ()
     chosen_values: list[str] = field(default_factory=list)
     selected_areas: list[str] = field(default_factory=list)
     peak_first: bool | None = None
@@ -151,7 +152,7 @@ class PlanContext:
             difficulty_cap=1 if state.difficulty_cap == "L1" else None,
             interests=dict(state.interests),
             values={k: v.model_copy(deep=True) for k, v in state.values.items()},
-            chosen_values=list(state.chosen_values),
+            chosen_values=list(state.chosen_values), preferences=tuple(state.preferences),
             youngest_status=c.youngest.status, has_75plus_status=c.has_75plus.status,
             wheelchair_status=c.wheelchair.status, effort_status=c.effort.status,
             avoid=frozenset(t for t, i in state.interests.items() if i.avoid),
