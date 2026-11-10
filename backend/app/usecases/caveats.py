@@ -216,13 +216,12 @@ class Caveat:
         return "".join(parts)
 
     def text(self, lang: str = "ja") -> str:
-        """規則の文。lang="en"（日本語でない発話のターン）は英語の文（規則の text_en の what＋do）のあとに規則の文を
-        括弧で添え、確認先も英語の書き方にする。英訳の無い規則は規則の文だけ。"""
+        """規則の文。lang="en"（日本語でない発話のターン）は英語の文（規則の text_en の what＋do）を使い、確認先も英語の書き方にする。英訳の無い規則は規則の文だけ。"""
         body = self.ja_text()
         if lang == "en":
             lead = self.lead_en
             if lead:
-                body = lead + (f" {self.note_en}" if self.note_en else "") + f" (Japanese: {body})"
+                body = lead + (f" {self.note_en}" if self.note_en else "")
         if self.link_url:
             label = (self.link_label or "").strip()
             if lang == "en":
