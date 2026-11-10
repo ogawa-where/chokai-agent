@@ -112,3 +112,38 @@ it("代表点は穴を避けて境界から離れた内部にある", () => {
   expect(lon).toBeLessThan(4);
   expect(lon < 1 || lon > 3 || lat < 1 || lat > 3).toBe(true);
 });
+
+import { ConditionForm } from "./ConditionForm";
+import fixture from "../../../test/fixtures/plan_ok.json";
+import type { PlanPayload } from "../lib/plan";
+
+function expectEnglishDisplay() {
+  expect(document.body.textContent).not.toMatch(/[ぁ-ゖァ-ヺ一-龯]/);
+  for (const element of document.querySelectorAll("[aria-label], [title]")) {
+    expect(element.getAttribute("aria-label") ?? "").not.toMatch(/[ぁ-ゖァ-ヺ一-龯]/);
+    expect(element.getAttribute("title") ?? "").not.toMatch(/[ぁ-ゖァ-ヺ一-龯]/);
+  }
+}
+it("English area map has English text, accessible labels and source titles", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => JSON.parse(boundaries) }));
+  render(<LangProvider initial="en"><AreaMapSheet open onClose={() => {}} onApply={() => {}} /></LangProvider>);
+  expectEnglishDisplay();
+  const island = await screen.findByRole("button", { name: "Select Tobishima" });
+  await waitFor(() => expect(document.querySelectorAll(".area-map-label")).toHaveLength(8));
+  expectEnglishDisplay();
+  fireEvent.click(island);
+  fireEvent.click(screen.getByRole("button", { name: "To Tobishima" }));
+  expect(screen.getByRole("button", { name: "Whole park" })).toBeInTheDocument();
+  expectEnglishDisplay();
+});
+it("English area map error contains no Japanese", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  render(<LangProvider initial="en"><AreaMapSheet open onClose={() => {}} onApply={() => {}} /></LangProvider>);
+  await screen.findByRole("alert");
+  expectEnglishDisplay();
+});
+it("English area conditions contain no Japanese", () => {
+  render(<LangProvider initial="en"><ConditionForm kind="areas" plan={fixture as unknown as PlanPayload} disabled={false} onAction={() => {}} /></LangProvider>);
+  expect(screen.getByRole("button", { name: "Choose on map" })).toBeInTheDocument();
+  expectEnglishDisplay();
+});

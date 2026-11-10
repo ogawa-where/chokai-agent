@@ -165,7 +165,7 @@ def test_rule_text_always_keeps_do_and_does_not_repeat_it():
         if not r.text_en:
             continue
         what, do, _ = render.rule_text(r, "en")
-        assert do == r.text_en["do"] and do.strip(), r.id
+        assert do == english_rule_text(r.text_en["do"]) and do.strip(), r.id
         assert do.rstrip(".") not in what, r.id
 
 
@@ -202,7 +202,7 @@ def test_english_plan_notices_and_links():
     for n in ns:
         r = D.rules.get(n.rule_id)
         if r is not None and r.text_en:
-            assert n.what in (r.text_en["what"],) or JA.search(n.what), n.rule_id  # 動的な文は日本語のまま
+            assert n.what in (render.rule_text(r, "en")[0],) or JA.search(n.what), n.rule_id  # 動的な文は日本語のまま
         if n.link:
             l = D.links[next(k for k, v in D.links.items() if v["url"] == n.link.url)]
             assert n.link.label == l.get("label_en", l["label"])
@@ -263,8 +263,10 @@ def test_english_caveat_uses_text_en_and_label_en():
     out = render_caveats(cs, lang="en").splitlines()
     for c, line in zip(cs, out):
         en = D.rules[c.rule_id].text_en
-        assert line.startswith(f"Caution: {en['what']} {en['do']}")
-        assert f"(Japanese: {c.ja_text()})" in line
+        what, do, _ = render.rule_text(D.rules[c.rule_id], "en")
+        assert line.startswith(f"Caution: {what} {do}")
+        assert "(Japanese:" not in line
+        assert not __import__("re").search(r"[ぁ-ゖァ-ヺ一-龯]", line)
     assert out[1].endswith(f"(Check: {D.links['kumadas']['label_en']} https://kumadas.net/)")
 
 
@@ -298,7 +300,7 @@ def test_english_plan_keeps_required_notices(day):
 from datetime import datetime  # noqa: E402
 
 from app.schemas.plan import Area, PlanAction, PlanPayload, PlanState  # noqa: E402
-from app.usecases.i18n import t as tr  # noqa: E402
+from app.usecases.i18n import english_rule_text, t as tr  # noqa: E402
 from app.usecases.plan_day import plan_answer_text  # noqa: E402
 from app.usecases.planning.dates import JST  # noqa: E402
 
@@ -698,19 +700,16 @@ def test_keyed_access_texts_in_english():
     svc = next(s for s in D.services if s["id"] == "SVC-0002")
     act = next(iter(D.activities.values()))
     h = G._svc_hit(svc, act, "")
-    assert render.what_text(h, "en").startswith('Reachable by "乗合登山バス')
-    assert render.do_text(h, "en") == "Book by 17:00, 1 day(s) before. Phone 0184-43-2033. Reception: \"年中無休 8:00〜18:00。同社サイトの「乗合登山バス予約」フォームも可\""
-    assert render.why_text(h, "en").startswith('Fare: "大人1名')
-    station = next(s for s in D.services if s["id"] == "SVC-0010")
-    h = G._svc_hit(station, act, "SITE-0054")
-    assert h.what == "JR羽越本線 遊佐駅のすぐそば（駅舎内）です"
-    assert render.what_text(h, "en") == 'Right next to "JR羽越本線 遊佐駅" (inside the station building)'
-    walk = next(s for s in D.services if s["id"] == "SVC-0009")
-    h = G._svc_hit(walk, act, "SITE-0055")
-    assert h.what == "JR羽越本線 吹浦駅から歩いて約15分です"
-    assert render.what_text(h, "en") == 'Walk about 15 min from "JR羽越本線 吹浦駅"'
-    h = G._svc_hit(walk, act, "SITE-0040")
-    assert render.what_text(h, "en") == 'Walkable from "JR羽越本線 吹浦駅" (minutes not given)'
+    published = "The published information is only available in Japanese. Please check the official page."
+    assert render.what_text(h, "en") == published
+    assert render.do_text(h, "en") == "Book by 17:00, 1 day(s) before. Phone 0184-43-2033. " + published
+    assert render.why_text(h, "en") == published
+    for service_id, site_id in [("SVC-0010", "SITE-0054"), ("SVC-0009", "SITE-0055"), ("SVC-0009", "SITE-0040")]:
+        service = next(s for s in D.services if s["id"] == service_id)
+        hit = G._svc_hit(service, act, site_id)
+        assert render.what_text(hit, "en") == published
+        assert JA.search(render.what_text(hit, "ja"))
+
 
 
 def test_taxi_hit_without_fares_uses_the_rule_why():
