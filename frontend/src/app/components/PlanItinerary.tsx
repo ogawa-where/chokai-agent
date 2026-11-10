@@ -167,7 +167,7 @@ export function PlanItinerary({
                         ? "check"
                         : null;
                   const image =
-                    s.kind === "activity" ? activityImage(s.activity_id) : hasLunchDetail(s) ? lunchImage(s.lunch?.spot_id) : null;
+                    s.kind === "activity" ? activityImage(s.activity_id, s.title) : hasLunchDetail(s) ? lunchImage(s.lunch?.spot_id, s.lunch?.name ?? s.title) : null;
                   const activity = s.kind === "activity" && !!s.activity_id;
                   return (
                     <Fragment key={`${s.start}-${s.kind}-${s.no}`}>

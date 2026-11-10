@@ -301,7 +301,7 @@ export function ActivitySheet({
 }) {
   useLang();
   useImageManifest();
-  const image = activityImage(slot.activity_id);
+  const image = activityImage(slot.activity_id, slot.title);
   return (
     <BottomSheet open placeTitle title={slot.title} onClose={onClose}>
       <div className="sheet-body">
@@ -313,9 +313,6 @@ export function ActivitySheet({
               loading="lazy"
               className="activity-hero w-full aspect-[4/3] rounded-[16px] object-cover"
             />
-            <figcaption className="mt-1 text-sm text-muted-foreground">
-              {t("image.ai_generated")}
-            </figcaption>
           </figure>
         )}
         {lead}

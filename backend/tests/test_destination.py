@@ -199,3 +199,57 @@ def test_engine_rebuild_action(key, value):
         assert p.return_leg.label == resolve_place(value, D).label
     else:
         assert p.plan_state.destination is None and p.return_leg.label == st.origin.label
+
+
+@pytest.mark.parametrize('text', [
+    '到着を由利本荘駅にしたいです。', '到着を由利本荘駅にして',
+    '到着は由利本荘駅', '由利本荘駅に到着したい', 'ゴールを由利本荘駅に',
+    '由利本荘駅で終わりたい', '由利本荘駅まで送って', '帰りは由利本荘駅で解散',
+])
+def test_natural_destination_rebuild(text):
+    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, normal_plan_readers
+    shown = plan(ready(), NOW, fair(DAY), data=D)
+    turn = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(DAY))
+    assert normal_plan_readers(turn)
+    result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
+    assert result.plan_state.destination.ref == 'ORG-0023'
+    assert '羽後本荘駅' in result.change_note
+    direct = plan(shown.plan_state, NOW, fair(DAY), PlanAction(kind='set_condition', key='destination', value='羽後本荘駅'), data=D)
+    assert result.return_leg == direct.return_leg
+    if shown.return_leg.time != result.return_leg.time:
+        assert result.return_leg.time in result.change_note
+
+
+@pytest.mark.parametrize('name', ['由利本荘駅', '本荘駅', '象潟駅', '吹浦駅', '遊佐駅', '酒田駅', '仁賀保駅', '金浦駅', '矢島駅'])
+def test_station_names(name):
+    found = resolve_place(name, D)
+    assert found and found.kind == 'station'
+    if name in ('由利本荘駅', '本荘駅'):
+        assert found.ref == 'ORG-0023' and found.label == '羽後本荘駅'
+
+
+def test_unknown_arrival_reply():
+    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+    shown = plan(ready(), NOW, fair(DAY), data=D)
+    turn = PlanTurn(plan_payload=shown, user_text='到着を未知の駅にしたいです。', now=NOW, weather=fair(DAY))
+    result = asyncio.run(run_plan_day(PlanDayArgs(), turn))
+    assert result.change_note == '到着地の「未知の駅」が見つかりませんでした。駅や道の駅の名前で教えてください。'
+    assert result.slots == shown.slots
+    assert result.plan_state.destination == shown.plan_state.destination
+
+
+@pytest.mark.parametrize('text', ['到着を象潟駅にしてもらえますか？', '象潟駅から到着したい', '帰りはどこですか'])
+def test_arrival_questions_and_departures_excluded(text):
+    assert stated_destination(text, D) is None
+
+
+@pytest.mark.parametrize('text', [
+    '同じお願いだけど、最後は予定を詰めずにのんびりしたい',
+    '最後はゆっくりしたい', '最後はゆったり過ごしたい',
+    'actually make it end at 3', 'finish at 3 pm', 'end at 11am',
+    "end at three o'clock", '最後は１５時に', '最後は午後三時に',
+])
+def test_time_and_pace_are_not_destination_candidates(text):
+    from app.usecases.planning.origin import destination_phrase
+    assert destination_phrase(text) is None
+    assert stated_destination(text, D) is None

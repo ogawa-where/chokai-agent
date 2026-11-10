@@ -207,14 +207,34 @@ def same_point(a, b):
     return bool(a and b and ((a.ref and a.ref == b.ref) or (a.lat == b.lat and a.lon == b.lon)))
 
 
-def stated_destination(text, data, lang='ja'):
-    """到着の依頼だけを読む。出発・質問の文は条件にしない。"""
+def destination_phrase(text):
+    """到着依頼の場所を取り出す。質問・出発の指定は除く。"""
     if re.search(r'から|出発|[?？]|ですか|ますか|でしょうか|\b(?:from|can|could|where|would|should)\b', text, re.I):
         return None
-    match = re.search(r'(?:帰りは|最後は|終わりは)\s*(.+?)(?:まで|に戻りたい|で降ろして|に(?:して|したい)?[。！!]*$|$)', text)
-    if not match:
-        match = re.search(r'\b(?:end at|finish at|drop us at)\s+(.+?)(?:\s+on the way back|[.!]|$)', text, re.I)
-    return resolve_place(match[1].strip(), data, lang) if match else None
+    text = text.strip().rstrip('。！!.')
+    patterns = (
+        r'(?:到着(?:地)?を|ゴールを)\s*(.+?)に(?:したい(?:です)?|して(?:ください)?)?$',
+        r'(?:帰りは|最後は|終わりは|到着(?:地)?は)\s*(.+?)(?:まで(?:送って(?:ください)?)?|に戻りたい|で降ろして|で解散(?:したい)?|に(?:して|したい)?(?:です)?|です)?$',
+        r'(.+?)に到着したい(?:です)?$',
+        r'(.+?)で終わりたい(?:です)?$',
+        r'(.+?)まで送って(?:ください)?$',
+        r'\b(?:end at|finish at|drop us at)\s+(.+?)(?:\s+on the way back)?$',
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.I)
+        if match:
+            phrase = match[1].strip()
+            # These endings also describe a time or pace, rather than a place.
+            value = unicodedata.normalize('NFKC', phrase)
+            if re.search(r"のんびり|ゆっくり|詰めず|ゆったり|(?:^|\s)\d|[\d一二三四五六七八九十〇零]+\s*時|\b(?:[ap]\.?m\.?|o['’]clock)\b", value, re.I):
+                return None
+            return phrase
+    return None
+
+
+def stated_destination(text, data, lang='ja'):
+    phrase = destination_phrase(text)
+    return resolve_place(phrase, data, lang) if phrase else None
 
 
 # 範囲外と分かっている地名だけ。未知の固有名詞から範囲外とは推測しない。
