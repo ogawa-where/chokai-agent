@@ -43,6 +43,7 @@ import { statusFromTool, type BeechStatus } from "../lib/beech";
 import { useRoute } from "../lib/useRoute";
 import { Sidebar } from "./Sidebar";
 import { HomeForest } from "./HomeForest";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -262,10 +263,16 @@ export function ChatScreen({
   const latestUserRef = useRef<HTMLDivElement>(null);
   const freeAnswerAnchorRef = useRef(false);
   useEffect(() => () => anchorCancelRef.current?.(), []);
+  // 利用者が自分でスクロールしたら、発話を固定する追従をやめる。
+  const releasePin = () => { pinnedRef.current = false; };
+  const releasePinByKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "].includes(e.key) && !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) releasePin();
+  };
   const preservedScrollTopRef = useRef<number | null>(null);
   const anchorLatestUser = () => {
     hasSubmittedRef.current = true;
     shouldAnchorUserRef.current = true;
+    pinnedRef.current = true;
     spacerAdjustRunsRef.current = 0;
     revealPlanRef.current = false;
   };
@@ -274,6 +281,8 @@ export function ChatScreen({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const composerBarRef = useRef<HTMLDivElement>(null);
   const shouldAnchorUserRef = useRef(false);
+  // 送信後は、利用者が自分でスクロールするまで最新の発話をヘッダー直下に保つ。
+  const pinnedRef = useRef(false);
   const anchorAnimatingUntilRef = useRef(0);
   const anchorCancelRef = useRef<(() => void) | null>(null);
   const hasSubmittedRef = useRef(false);
@@ -369,24 +378,47 @@ export function ChatScreen({
     el.style.height = `${el.scrollHeight}px`;
   }, [input]);
 
-  // 最終ターンの下にスクロール余地を作ってから、送信した発話をヘッダー下へ
-  // アンカーする（Claude / ChatGPT 型）。応答追加ではスペーサーだけ縮め、
-  // スクロール位置は動かさない ＝ 発話は上端に留まり、応答が下へ伸びていく。
-  useLayoutEffect(() => {
+  const resolveLatestUser = () => {
     const container = scrollContainerRef.current;
     const row = latestUserRef.current;
     const candidates = freeAnswerAnchorRef.current
       ? container?.querySelectorAll<HTMLElement>('[data-testid="chat-question"], [data-testid="inline-answer"], [data-testid="chat-message-assistant"]')
       : null;
-    const latestUser = candidates?.length ? candidates[candidates.length - 1]
+    return candidates?.length ? candidates[candidates.length - 1]
       : row?.querySelector<HTMLElement>('[data-testid="chat-message-user"]')
-        ?? (row && Array.from(container!.querySelectorAll<HTMLElement>('[data-testid="chat-message-assistant"], [data-testid="chat-plan-block"]')).find(el => Boolean(row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
+        ?? (row && Array.from(container!.querySelectorAll<HTMLElement>('[data-testid="chat-message-assistant"], [data-testid="chat-plan-block"]')).find(el => Boolean(row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)))
+        ?? null;
+  };
+  // アンカー済みの発話がヘッダー直下からずれていたら、スクロール位置だけ直す。
+  const pinLatestUser = () => {
+    const container = scrollContainerRef.current;
+    const latestUser = resolveLatestUser();
+    if (!pinnedRef.current || !container || !latestUser || shouldAnchorUserRef.current || Date.now() < anchorAnimatingUntilRef.current) return;
+    const delta = latestUser.getBoundingClientRect().top - container.getBoundingClientRect().top - TOP_OFFSET;
+    if (Math.abs(delta) > 1) container.scrollTop += delta;
+  };
+  // 上のブロックの高さが（質問の挿入・画像の読み込みなどで）後から変わっても、位置を保つ。
+  useEffect(() => {
+    const content = scrollContainerRef.current?.firstElementChild;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(pinLatestUser);
+    observer.observe(content);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pinLatestUser は ref だけを読む
+  }, [loadState]);
+
+  // 最終ターンの下にスクロール余地を作ってから、送信した発話をヘッダー下へ
+  // アンカーする（Claude / ChatGPT 型）。応答追加ではスペーサーだけ縮め、
+  // スクロール位置は動かさない ＝ 発話は上端に留まり、応答が下へ伸びていく。
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    const latestUser = resolveLatestUser();
     const tail = bottomRef.current;
     if (!hasSubmittedRef.current || !container || !latestUser || !tail) return;
 
     if (preservedScrollTopRef.current !== null) {
       // 滑らかに動かしている最中（約 0.8 秒）は位置を戻さない：戻すと動きが途中で止まる（実機 2026-10-31）。
-      if (Date.now() >= anchorAnimatingUntilRef.current && container.scrollTop !== preservedScrollTopRef.current) container.scrollTop = preservedScrollTopRef.current;
+      if (!pinnedRef.current && Date.now() >= anchorAnimatingUntilRef.current && container.scrollTop !== preservedScrollTopRef.current) container.scrollTop = preservedScrollTopRef.current;
       preservedScrollTopRef.current = null;
     }
     // 縮小で scrollTop が最大値に丸められないだけの余地も残す。
@@ -411,7 +443,10 @@ export function ChatScreen({
     }
     spacerAdjustRunsRef.current = 0;
 
-    if (!shouldAnchorUserRef.current) return;
+    if (!shouldAnchorUserRef.current) {
+      pinLatestUser();
+      return;
+    }
     shouldAnchorUserRef.current = false;
     // scroll-margin-top（= TOP_OFFSET）ぶん手前で止まるので、固定ヘッダーに
     // 潜り込まない。ブラウザ任せにすることで、スクロール可能な祖先の取り違えや
@@ -466,7 +501,10 @@ export function ChatScreen({
       const eased = 1 - Math.pow(1 - t, 3);
       container.scrollTop = start + (dest - start) * eased;
       if (t < 1) frame = requestAnimationFrame(step);
-      else cancel();
+      else {
+        cancel();
+        pinLatestUser();
+      }
     };
     frame = requestAnimationFrame(step);
   };
@@ -1477,6 +1515,10 @@ export function ChatScreen({
             <div
               ref={scrollContainerRef}
               data-testid="chat-scroll-container"
+              onPointerDown={releasePin}
+              onWheel={releasePin}
+              onTouchMove={releasePin}
+              onKeyDown={releasePinByKey}
               className="flex-1 min-h-0 overflow-y-auto px-5 pt-20"
               style={{ paddingBottom: `${composerInset}px`, overflowAnchor: "none" }}
             >
