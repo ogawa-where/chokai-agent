@@ -799,7 +799,7 @@ export default function PlanMap({
     >
       {zoomContainer && createPortal(
         <button type="button" className="plan-map-locate"
-          aria-label={locating ? "現在地を隠す" : "現在地を表示"}
+          aria-label={t(locating ? "map.hide_location" : "map.show_location")}
           aria-pressed={locating}
           onClick={(event) => {
             event.stopPropagation();
@@ -813,7 +813,7 @@ export default function PlanMap({
       )}
       {(originOutside || tilesFailed || locationError) && (
         <div className="plan-map-overlay">
-          {locationError && <div className="plan-map-note" role="status">現在地を取得できませんでした（位置情報の許可を確認）</div>}
+          {locationError && <div className="plan-map-note" role="status">{t("map.location_error")}</div>}
           {tilesFailed && (
             <div className="plan-map-note" role="status">
               <span>{t("map.load_failed")}</span>

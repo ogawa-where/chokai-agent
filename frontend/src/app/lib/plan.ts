@@ -610,7 +610,7 @@ export function forecastLabel(weather: WeatherSummary, lang: "ja" | "en"): strin
   const raw = weather.text?.trim() ?? "";
   const match = raw.match(/^(晴れ?|くもり|曇り?|雨|雪)/);
   const category = match?.[1];
-  if (!category) return raw || (lang === "ja" ? "天気の詳細は確認できません" : "Forecast details unavailable");
+  if (!category) return (lang === "en" && /[ぁ-ゖァ-ヺ一-龯]/.test(raw) ? "Forecast details unavailable" : raw) || (lang === "ja" ? "天気の詳細は確認できません" : "Forecast details unavailable");
   const key = category.startsWith("晴") ? "晴れ" : category.startsWith("曇") ? "くもり" : category;
   const en: Record<string, string> = { "晴れ": "Clear skies", "くもり": "Cloudy skies", "雨": "Rain", "雪": "Snow" };
   return lang === "ja" ? key : en[key];

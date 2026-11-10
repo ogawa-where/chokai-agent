@@ -221,7 +221,8 @@ def test_caveats_render_in_english(data):
     out = render_caveats(cav, lang=EN)
     assert out.splitlines()[0].startswith("Caution: ")
     assert "【注意】" not in out and "確認先" not in out
-    assert all(c.what in out for c in cav)  # 規則の文は日本語のまま
+    assert all(c.lead_en and c.lead_en in out for c in cav)
+    assert not __import__("re").search(r"[ぁ-ゖァ-ヺ一-龯]", out)
 
 
 # ===========================================================================

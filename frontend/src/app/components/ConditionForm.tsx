@@ -198,7 +198,7 @@ export function ConditionForm({
   return (
     <fieldset disabled={disabled || locating} aria-label={t(`conditions.${kind}`)}>
       {kind === "areas" && <div className="flex flex-wrap gap-2">
-        <button type="button" className="plan-chip min-h-11 px-3 text-base" onClick={() => setAreaMapOpen(true)}>地図で選ぶ</button>
+        <button type="button" className="plan-chip min-h-11 px-3 text-base" onClick={() => setAreaMapOpen(true)}>{t("area.choose_map")}</button>
         <AreaMapSheet open={areaMapOpen} initial={values.areas as string[]} onClose={() => setAreaMapOpen(false)} onApply={areas => { set("areas", areas); setAreaMapOpen(false); }} />
         {AREA_IDS.map(id => {
           const ids = values.areas as string[];
