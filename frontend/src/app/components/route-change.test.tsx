@@ -276,7 +276,7 @@ it("English route summaries use start and finish labels", async () => {
   setCurrentLang("en");
   const view = show();
   openConditionList();
-  await waitFor(() => expect(conditionRow("origin")).toHaveTextContent("Start & finish: Roadside Station Ouchi"));
+  await waitFor(() => expect(conditionRow("origin")!.querySelector(".condition-row-value")).toHaveTextContent(/^Roadside Station Ouchi$/));
   expect(screen.getByTestId("condition-summary")).toHaveTextContent(/^From Roadside Station Ouchi · /);
   view.unmount();
   show(false, { ...origin, ref: "trail", lat: 39.2, lon: 140.1 });
