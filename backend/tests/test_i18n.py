@@ -79,3 +79,17 @@ def test_template_rules_take_text_from_the_dictionary():
         assert r.text_en["do"] == T[f"rule.{rid}.do"]["en"]
         if r.why:
             assert r.text_en["why"] == T[f"rule.{rid}.why"]["en"]
+
+
+@pytest.mark.parametrize("key", ["why.unparsed", "what.closed", "do.reception", "text.plain", "why.fare"])
+def test_untranslated_published_text_is_not_quoted_in_english(key):
+    source = "7・8月は第3月曜も営業"
+    assert "Japanese" in t(key, "en", text=source)
+    assert source not in t(key, "en", text=source)
+    assert source in t(key, "ja", text=source)
+    assert "Open daily" in t(key, "en", text="Open daily")
+
+
+def test_untranslated_data_arguments_are_not_quoted():
+    assert "Japanese" in i18n.arg_text(("q", "公式情報を確認"), "en")
+    assert i18n.arg_text(("q", "公式情報を確認"), "ja") == "公式情報を確認"

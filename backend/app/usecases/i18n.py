@@ -806,6 +806,12 @@ T.update(_kv({
 }))
 
 
+def english_rule_text(text: str) -> str:
+    """Keep English rule wording, omitting parenthetical Japanese glosses."""
+    text = re.sub(r"\([^()]*[ぁ-ゖァ-ヺ一-龯][^()]*\)", "", text)
+    return re.sub(r"\s+([,.;:])", r"\1", re.sub(r" {2,}", " ", text)).strip()
+
+
 def t(key: str, lang: str = "ja", **kw) -> str:
     """key の文を lang で返す（kw があれば埋める）。知らない言語は日本語に落とす。
 
@@ -821,6 +827,11 @@ def t(key: str, lang: str = "ja", **kw) -> str:
     if text is None:
         logger.warning("i18n: 言語 %s が無い（%s）。日本語で出す", lang, key)
         text = entry["ja"]
+    if lang == "en" and key in {"why.unparsed", "what.closed", "do.reception", "text.plain", "why.fare"} and re.search(r"[ぁ-ゖァ-ヺ一-龯]", str(kw.get("text", ""))):
+        return ("The published hours are only available in Japanese. Please check the official page."
+                if key == "why.unparsed" else "The published information is only available in Japanese. Please check the official page.")
+    if lang == "en" and key in {"what.svc_station", "what.svc_walk_min", "what.svc_walk", "what.svc_by", "what.svc_days", "do.reception", "why.fare"} and any("The published information is only available in Japanese." in str(value) for value in kw.values()):
+        return "The published information is only available in Japanese. Please check the official page."
     rendered = text.format(**kw) if kw else text
     if lang == "en":
         rendered = re.sub(r"\b1 (experiences|stops|places|activities)\b", lambda m: "1 " + {"experiences": "experience", "stops": "stop", "places": "place", "activities": "activity"}[m[1]], rendered)
@@ -860,7 +871,7 @@ def arg_text(v, lang: str = "ja"):
 
     ("t", key) 辞書の語／("msg", key, args) 入れ子の文／("msgs", (msg, ...), sep_key) 文の並び／
     ("dt", datetime) 締切の日時／("hours", ((開, 閉), ...)) 営業時間／("days", (曜日, ...), 日曜始まりか)／
-    ("ord", n) 第n／("wd", i) 曜日（月曜=0）／("q", 文) データの文（英語では日本語なら引用符に入れる）／
+    ("ord", n) 第n／("wd", i) 曜日（月曜=0）／("q", 文) データの文（英語では日本語なら確認を促す固定文）／
     ("tel", 番号) 電話（英語では番号だけ）／("min", 分) 徒歩の分（英語は "about 15–25"）。それ以外はそのまま。
     """
     if not isinstance(v, tuple) or not v:
@@ -892,8 +903,8 @@ _PHONE = re.compile(r"0\d[\d-]{6,}\d")
 
 
 def _quote(s: str) -> str:
-    """英語の文の中のデータの文：日本語を含めば引用符に入れる（訳さない。体験名と同じくデータのまま）。"""
-    return f'"{s}"' if s and _JA.search(s) else s
+    """英訳のない公開情報は原文を引用せず公式ページへ案内する。"""
+    return "The published information is only available in Japanese. Please check the official page." if s and _JA.search(s) else s
 
 
 def _data_en(kind: str, s: str) -> str:
