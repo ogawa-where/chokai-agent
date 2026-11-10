@@ -1797,6 +1797,20 @@ async def run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | N
         return rebuild_preferences(turn, keys, get_planning_data(settings))
     first = turn.plan_payload is None and not turn.payloads
     payload = await _run_plan_day(args, turn, settings)
+    # Before acknowledging an unchanged interest-only turn, give the intent reader
+    # the opportunity to recognize a disclosure outside the small rule vocabulary.
+    from app.usecases.planning.feedback import eligible
+    if (shown and shown.status == payload.status == 'ok' and not turn.ask_only
+            and not turn.question and eligible(turn.user_text)
+            and (args.interest_changes or payload.change_note and ('More ' in payload.change_note or '多め' in payload.change_note))
+            and [(s.activity_id, s.start, s.end) for s in shown.slots] ==
+                [(s.activity_id, s.start, s.end) for s in payload.slots]
+            and 'preference' not in [e.kind for e in payload.plan_state.history[len(shown.plan_state.history):]]):
+        from app.usecases.intent_router import classify_intent
+        result = await classify_intent(turn.user_text, {'state': 'shown_plan', 'question': None}, settings=settings)
+        if result and result.preference != 'none' and result.confidence >= .7 and result.intent == 'feedback':
+            turn.payloads.pop()
+            return rebuild_preferences(turn, [result.preference], get_planning_data(settings))
     if first and not turn.question:
         from app.usecases.planning.intake import safety_prefix
         prefix = safety_prefix(turn.user_text, turn.now or datetime.now(JST), get_planning_data(settings),
