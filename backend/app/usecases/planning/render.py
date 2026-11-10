@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+import re
 from collections import Counter
 from datetime import date as Date, timedelta
 
@@ -39,7 +41,7 @@ from app.schemas.plan import (
     Tozan,
     WeatherSummary,
 )
-from app.usecases.i18n import arg_text, msg_text, t, weather_text
+from app.usecases.i18n import english_rule_text, arg_text, msg_text, t, weather_text
 from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref, in_peak
 from app.usecases.planning.context import (
     DAY_END_MAX,
@@ -81,6 +83,8 @@ def rule_text(rule: Rule, lang: str = "ja") -> tuple[str, str, str]:
     what = en.get("what") or rule.what
     do = en.get("do") or rule.do
     why = en.get("why") or rule.why
+    if lang == "en":
+        what, do, why = (english_rule_text(text) for text in (what, do, why))
     return what, do, why
 
 
@@ -88,7 +92,7 @@ def _link(ctx: PlanContext, link_id: str | None, lang: str = "ja") -> Link | Non
     l = ctx.data.links.get(link_id or "")
     if not l:
         return None
-    label = l.get("label_en") if lang == "en" and l.get("label_en") else l["label"]
+    label = (l.get("label_en") or f"{urlsplit(l['url']).hostname} (Japanese page)") if lang == "en" else l["label"]
     return Link(label=label, url=l["url"])
 
 
@@ -183,7 +187,7 @@ def clip_words(text: str, limit: int) -> str:
 
 
 def _quotable(evidence: str, lang: str) -> bool:
-    return len(evidence.split()) >= 2 if lang == "en" else len(evidence) >= 4
+    return (len(evidence.split()) >= 2 and not re.search(r"[ぁ-ゖァ-ヺ一-龯]", evidence)) if lang == "en" else len(evidence) >= 4
 
 
 def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True, lang: str = "ja",
@@ -329,8 +333,8 @@ def _tozan(a: Activity, ctx: PlanContext, lang: str = "ja") -> Tozan | None:
     return Tozan(required=True, links=[l for i in ids if (l := _link(ctx, i, lang))], note=t("note.tozan", lang))
 
 
-def _source_links(a: Activity) -> list[Link]:
-    return _links_from_sources(a.raw.get("sources") or [])
+def _source_links(a: Activity, lang: str = "ja") -> list[Link]:
+    return _links_from_sources(a.raw.get("sources") or [], lang)
 
 
 def _links_from_sources(sources: list[dict], lang: str = "ja") -> list[Link]:
@@ -339,6 +343,8 @@ def _links_from_sources(sources: list[dict], lang: str = "ja") -> list[Link]:
         url = s.get("url")
         if url and url.startswith(("http://", "https://")) and all(l.url != url for l in out):
             label = f"{s.get('organization', '')}「{s['title']}」" if s.get("title") else t("lunch.official", lang)
+            if lang == "en":
+                label = s.get("label_en") or f"{urlsplit(url).hostname} (Japanese page)"
             out.append(Link(label=label, url=url))
         if len(out) >= 2:
             break
@@ -432,7 +438,7 @@ def build_slots(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list
             value_tags=dict(ctx.data.value_tags[a.id]) if a.id in ctx.data.value_tags else None,
             reason=reason, verdict=verdict, pinned=it.pinned, notices=notices,
             access_notes=access, point=Point(lat=site.lat, lon=site.lon, label=site.display_name(lang)),
-            maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=_source_links(a), tozan=_tozan(a, ctx, lang),
+            maps_url=MAPS_URL.format(lat=site.lat, lon=site.lon), links=_source_links(a, lang), tozan=_tozan(a, ctx, lang),
         ))
     return number_stays(slots)
 
@@ -569,7 +575,7 @@ def build_excluded(res: AssembleResult, ctx: PlanContext, placed: set[str], lang
             alt_id = alt.get("activity_id")
             alt_ev = evals.get(alt_id)
             if alt_id in placed or (alt_ev is not None and alt_ev.block is None and alt_id not in ctx.dismissed):
-                # 代わりの案の注記はデータの原文。英語では引用符に入れる（最終レビュー I1・§7.1）
+                # 代わりの案の注記は英訳が無ければ公式ページの確認を促す
                 note = alt.get("note")
                 alts.append(Alternative(activity_id=alt_id, title=ctx.data.activities[alt_id].name(lang),
                                         note=arg_text(("q", note), lang) if note else note))

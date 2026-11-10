@@ -26,6 +26,21 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "area.map_title": { ja: "地図でエリアを選ぶ", en: "Choose areas on the map" },
+  "area.loading": { ja: "地図を読み込み中", en: "Loading map" },
+  "area.whole": { ja: "全体へ", en: "Whole park" },
+  "area.island": { ja: "飛島へ", en: "To Tobishima" },
+  "area.error": { ja: "境界を読み込めませんでした。閉じてもう一度お試しください。", en: "Could not load boundaries. Close and try again." },
+  "area.names": { ja: "名前からエリアを選ぶ", en: "Choose areas by name" },
+  "area.select": { ja: "{name}を選ぶ", en: "Select {name}" },
+  "area.remove": { ja: "{name}を外す", en: "Deselect {name}" },
+  "area.apply": { ja: "この範囲で組む", en: "Plan in these areas" },
+  "area.any": { ja: "おまかせで組む", en: "Leave it to you" },
+  "area.choose_map": { ja: "地図で選ぶ", en: "Choose on map" },
+  "map.show_location": { ja: "現在地を表示", en: "Show current location" },
+  "map.hide_location": { ja: "現在地を隠す", en: "Hide current location" },
+  "map.location_error": { ja: "現在地を取得できませんでした（位置情報の許可を確認）", en: "Could not get your location (check location permissions)" },
+
   "chat.resend": { ja: "もう一度送る", en: "Send again" },
   "delete.done": { ja: "削除しました", en: "Deleted" },
   "delete.undo": { ja: "元に戻す", en: "Undo" },
