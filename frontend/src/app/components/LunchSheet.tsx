@@ -8,13 +8,12 @@ export function LunchSheet({ slot, onClose }: { slot: Slot; onClose: () => void 
   const { t } = useLang();
   useImageManifest();
   const lunch = slot.lunch!;
-  const image = lunchImage(lunch.spot_id);
+  const image = lunchImage(lunch.spot_id, lunch.name ?? slot.title);
   return (
     <BottomSheet open placeTitle title={lunch.name ?? slot.title} onClose={onClose}>
       <div className="sheet-body sheet-details">
         {image && <figure className="mb-3">
           <img src={image.url} alt={image.alt} loading="lazy" className="activity-hero w-full aspect-[4/3] rounded-[16px] object-cover" />
-          <figcaption className="mt-1 text-sm text-muted-foreground">{t("image.ai_generated")}</figcaption>
         </figure>}
         {lunch.kind_label && <p className="text-sm text-muted-foreground">{lunch.kind_label}</p>}
         <p className="text-sm text-muted-foreground">{t("plan.range", { a: slot.start, b: slot.end })}</p>

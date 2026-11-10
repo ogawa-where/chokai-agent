@@ -1706,7 +1706,9 @@ def normal_plan_readers(turn: PlanTurn) -> bool:
         return True
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_parse import is_plan_question
-    from app.usecases.planning.origin import explicit_origin
+    from app.usecases.planning.origin import explicit_origin, stated_destination
+    if stated_destination(text, get_planning_data(), turn.lang):
+        return True
     if explicit_origin(text, get_planning_data(), turn.lang):
         return True
     if turn.ask_only or is_plan_question(text):
@@ -1832,7 +1834,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     lang = turn.lang
     shown = turn.latest if turn.latest is not None else turn.plan_payload
     from app.usecases.question_intent import area_change_request
-    selected_areas = area_change_request(turn.user_text, data)
+    from app.usecases.planning.origin import stated_destination
+    selected_areas = None if stated_destination(turn.user_text, data, lang) else area_change_request(turn.user_text, data)
     if shown is not None and shown.status == 'ok' and selected_areas is not None:
         from app.usecases.consultation_answers import rebuild_areas
         return rebuild_areas(turn, selected_areas, data)
@@ -1868,7 +1871,8 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edit_ops import boundary_request, absent_kind_removal
     from app.usecases.planning.condition_phrases import condition_only
-    condition_turn = condition_only(turn.user_text, now.date()) and not is_question(turn.user_text)
+    from app.usecases.planning.origin import stated_destination
+    condition_turn = bool(stated_destination(turn.user_text, data, lang)) or (condition_only(turn.user_text, now.date()) and not is_question(turn.user_text))
     direct_ops = [] if condition_turn else ops_from_text(turn.user_text, turn)
     from app.usecases.planning.condition_phrases import read_conditions
     mixed_conditions = bool(direct_ops and read_conditions(turn.user_text))
@@ -1991,13 +1995,26 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
             applied.state.day.include.update(dict.fromkeys(requested, 'any'))
             for aid in requested:
                 _push_history(applied.state, 'named', aid, 'text', None)
-    from app.usecases.planning.origin import stated_origin, stated_destination, same_point
+    from app.usecases.planning.origin import stated_origin, stated_destination, destination_phrase, same_point
     origin = stated_origin(turn.user_text, data, lang)
     if origin:
         applied.state.origin = origin
     destination = stated_destination(turn.user_text, data, lang)
+    phrase = destination_phrase(turn.user_text)
+    if phrase and destination is None and shown:
+        from app.usecases.planning.edits import EditOutcome
+        payload = shown.model_copy(deep=True)
+        text = (f"I couldn't find the destination '{phrase}'. Please give a station or roadside station name." if lang == 'en' else
+                f'到着地の「{phrase}」が見つかりませんでした。駅や道の駅の名前で教えてください。')
+        payload.change_note = text
+        turn.edit = EditOutcome('applied', payload, text, 'destination', [])
+        turn.question = False
+        turn.payloads.append(payload)
+        return payload
     if destination:
         applied.state.destination = None if same_point(destination, applied.state.origin) else destination
+        if applied.state.origin:
+            applied.state.origin.return_trip = True
         _push_history(applied.state, 'destination', destination.ref, 'chat', None)
         if shown and shown.status in ('ok', 'no_plan'):
             # 表示中の行程への到着地変更は、直しと同じ短い返答にする。
@@ -2007,7 +2024,7 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
             stable = shown.status == 'ok' and shown.date == applied.state.conditions.visit_date.value
             if stable:
                 applied.state.day.keep_only = [s.activity_id for s in shown.slots if s.activity_id]
-            payload = plan(applied.state, now, weather, data=data, lang=lang)
+            payload = plan(applied.state, now, weather, PlanAction(kind='set_condition', key='destination', value=destination.ref or destination.label), data=data, lang=lang)
             arrival = payload.return_leg.time if payload.return_leg else None
             text = (f'Set the return destination to {destination.label}' if lang == 'en' else f'帰りは{destination.label}までにしました')
             text += (f' (arrival {arrival}).' if lang == 'en' else f'（帰着 {arrival}）。') if arrival else ('.' if lang == 'en' else '。')

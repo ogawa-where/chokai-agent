@@ -83,7 +83,7 @@ export function ActivityCardView({ card, canAdd, busy, onAdd }: {
   useLang();
   useImageManifest();
   const [open, setOpen] = useState(false);
-  const image = activityImage(card.activity_id);
+  const image = activityImage(card.activity_id, card.title);
   const place = [card.area, card.season ? t("card.season", { x: card.season }) : null].filter(Boolean).join(` ${t("sep")} `);
   const add = canAdd && card.action ? card.action : null;
   return (
