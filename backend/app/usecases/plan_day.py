@@ -214,6 +214,16 @@ PLAN_DAY_SCHEMA: dict = {
 # ---------------------------------------------------------------------------
 
 
+_FULLWIDTH_PUNCT = re.compile(r'(?<![0-9０-９])([．，])|([．，])(?![0-9０-９])')
+
+
+def normalize_punctuation(text):
+    """全角のピリオド・カンマ（．，）を句点・読点に揃える。数字の間（9．5km、1，000）は触らない。"""
+    if not isinstance(text, str):
+        return text
+    return _FULLWIDTH_PUNCT.sub(lambda m: '。' if (m[1] or m[2]) == '．' else '、', text)
+
+
 @dataclass
 class PlanTurn:
     """1ターン分の plan_day の入出力。chat_turn が作り、ツールが結果を置く。"""
@@ -246,6 +256,12 @@ class PlanTurn:
     summaries: list[str] = field(default_factory=list)  # LLM に返した要約（照合に使う）
     dropped: list[str] = field(default_factory=list)  # 照合で捨てた項目（記録用）
     cards: list[dict] = field(default_factory=list)  # 答えの下のカード（天気。計画83）
+
+    def __setattr__(self, name, value):
+        # 規則で読む発話はここで一度だけ整える。保存・表示する本文は別の経路で原文のまま
+        if name == 'user_text':
+            value = normalize_punctuation(value)
+        super().__setattr__(name, value)
 
     @property
     def latest(self) -> PlanPayload | None:
@@ -1451,7 +1467,9 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
     if args.area_hint is not None:
         # 地域の指定は E1' の適合率 0.60（「象潟の方」を鉾立にした）。LLM の経路から外し、下の地名の照合で決める
         out.dropped.append(f"area_hint:{args.area_hint.value}:{args.area_hint.evidence}")
-    areas = [] if origin_answer else area_mentions(preference_text, data)
+    # 到着地の言い方（「到着を〜駅に」）の地名は一日の終わりの場所で、巡りたい地域ではない（出発地の答えと同じ）
+    from app.usecases.planning.origin import stated_destination
+    areas = [] if origin_answer or stated_destination(preference_text, data, lang) else area_mentions(preference_text, data)
     clear_areas = bool(re.search(r"エリア(?:は|を)?(?:外して|解除)|どこでもいい|anywhere|(?:clear|remove|reset).{0,15}areas?", preference_text, re.I))
     if areas or clear_areas:
         out.state.conditions.areas.value = [] if clear_areas else areas
