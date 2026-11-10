@@ -5,14 +5,15 @@ from datetime import datetime
 
 PATTERNS = {
     'quiet': r'人が多い.*苦手|混(?:んで|雑).*避けたい|人混み.*苦手|静かに過ごしたい|静かな.*(?:好き|いい)|quieter day|less touristy|avoid (?:the )?crowds|prefer quiet|(?:not (?:very )?comfortable|uncomfortable) in crowded places',
-    'less_walking': r'歩く.*少なめ|あまり歩きたくない|歩き.*(?:少なめ|控えめ)|長く歩く.*避けたい|rather not walk much|not too much walking|prefer less walking|keep walking to a minimum',
+    'less_walking': r'歩く.*少なめ|あまり歩きたくない|歩き.*(?:少なめ|控えめ)|長く歩く.*避けたい|rather not walk (?:too )?much|not too much walking|prefer less walking|keep walking to a minimum',
     'scenery': r'景色を.*(?:眺め|楽し)|風景を.*眺め|\bviews?\b|take (?:my|our) time.*scenery',
-    'local_food': r'地元のもの.*味わいたい|地元の(?:料理|味|食べ物).*好き|郷土料理.*食べたい|(?:taste|try|enjoy|love|prefer).*(?:local food|local dishes|regional cuisine)',
+    'local_food': r'地元のもの.*味わいたい|地元の(?:料理|味|食べ物).*好き|郷土料理.*食べたい|(?:taste|try|enjoy|love|prefer).*(?:local food|local dishes|regional cuisine|local specialties|local cuisine|what locals (?:actually )?eat)',
     'kids': r'子ども.*飽きないか心配|子供.*飽き.*心配|子ども.*楽しめる.*(?:いい|好き)|子供.*退屈.*心配|kids.*(?:get bored|enjoy)|children.*(?:bored|entertained)',
 }
 
 
 def eligible(text):
+    text = re.sub(r"what locals (?:actually )?eat", "local food", text, flags=re.I)
     from app.usecases.planning.edit_parse import explicit_operation, is_plan_question
     # Quotes, information questions and rejected preferences are not disclosures.
     if re.search(r'景色.*(?:眺め|楽し).*(?:たくない|たくありません)|(?:静か|地元).*(?:たくない|たくありません)', text):
@@ -59,27 +60,51 @@ def rebuild_preferences(turn, keys, data):
     from app.usecases.planning.dates import JST
     shown = turn.latest or turn.plan_payload
     st = turn.current_state().model_copy(deep=True)
+    fresh = set(keys) - set(st.preferences)
     apply_preferences(st, keys)
     protected = set(st.pinned.values()) | set(st.day.edit_protected or []) | {a for a, s in activities(shown).items() if s.pinned}
     protected &= set(activities(shown))
-    st.day.include = {a: 'any' for a in sorted(protected)}
+    current = activities(shown)
+    def conflict(aid):
+        a = data.activities[aid]
+        return ('quiet' in fresh and bool(a.raw.get('crowding')) or
+                bool(fresh & {'less_walking', 'kids'}) and (a.difficulty > 1 or (a.dmax or 60) > 90))
+    removed = {aid for aid in current if aid not in protected and fresh & {'less_walking', 'kids'} and conflict(aid)}
+    retained = set(current) - removed
+    slowed = 'quiet' in fresh and len(retained) > max(2, len(protected))
+    if slowed:
+        optional = sorted(retained - protected, key=lambda aid: (
+            not bool(data.activities[aid].raw.get('crowding')),
+            data.value_tags.get(aid, {}).get('rest', 0), aid))
+        removed.update(optional[:len(retained) - max(2, len(protected))])
+        retained = set(current) - removed
+    st.day.include = {a: 'any' for a in sorted(retained)}
     st.day.edit_protected = sorted(protected)
-    st.day.keep_only = None
-    st.day.counts = {}
-    st.day.edit_area = shown.area.id if shown.area and (protected or 'local_food' not in st.preferences) else None
+    st.day.keep_only = sorted(retained)
+    st.day.counts = {period: sum(slot.slot.split('#')[0] == period for aid, slot in current.items() if aid in retained)
+                     for period in ('morning', 'afternoon')}
+    st.day.edit_area = shown.area.id if shown.area else None
     lunch = next((s for s in shown.slots if s.lunch), None)
-    if lunch and 'local_food' not in st.preferences:
+    if lunch and 'local_food' not in fresh:
         st.day.lunch_spot = lunch.lunch.spot_id
-    if 'local_food' in st.preferences:
+    if 'local_food' in fresh:
         st.day.lunch_spot = None
     candidate = plan(st, turn.now or datetime.now(JST), turn.weather, data=data, lang=turn.lang)
-    usable = candidate.status == 'ok' and protected <= set(activities(candidate))
+    usable = candidate.status == 'ok' and retained <= set(activities(candidate))
+    if not removed and 'local_food' not in fresh:
+        candidate = shown.model_copy(deep=True)
+        candidate.plan_state = st
+        usable = True
     if not usable:
         candidate = shown.model_copy(deep=True)
         candidate.plan_state = st
     def signature(p):
         return [(s.activity_id, s.start, s.end, s.lunch.spot_id if s.lunch else None) for s in p.slots]
     same = signature(shown) == signature(candidate)
+    if same and 'local_food' in fresh:
+        from app.usecases.planning.lunch import local_food
+        spot = data.lunch_spots.get(lunch.lunch.spot_id) if lunch else None
+        usable = usable and bool(spot and local_food(spot))
     en = turn.lang == 'en'
     labels = (', ' if en else '・').join(LABELS[turn.lang][k] for k in keys)
     lead = f'Got it — you prefer {labels}.' if en else f'{labels}のですね。'
@@ -87,6 +112,18 @@ def rebuild_preferences(turn, keys, data):
         detail = (f'The current itinerary already reflects {labels}, so I kept it; I will remember your preferences.' if en else f'今の行程はすでに「{labels}」に沿っているので、そのままにしました。好みは覚えておきます。') if usable else ('I kept your chosen stops because no other changes fit; I will remember your preferences.' if en else '選んだ立ち寄り先を残すと、ほかに変えられる所がないため、そのままにしました。好みは覚えておきます。')
     else:
         detail = describe_change(shown, candidate, data, turn.lang)
+        if slowed:
+            count = len(activities(candidate))
+            detail = (f'I slowed the pace to {count} stops. ' if en else f'立ち寄りを{count}か所に絞ってゆっくりめにしました。') + detail
+        actual_removed = set(current) - set(activities(candidate))
+        walking = [title(current[a], data, turn.lang) for a in sorted(actual_removed) if fresh & {'less_walking', 'kids'} and conflict(a)]
+        crowded = [title(current[a], data, turn.lang) for a in sorted(actual_removed) if 'quiet' in fresh and data.activities[a].raw.get('crowding')]
+        if walking:
+            names = (', ' if en else '・').join(walking)
+            detail += f' I removed {names} because of the walking difficulty or duration.' if en else f'{names}は歩く難度や所要時間が大きいため外しました。'
+        if crowded:
+            names = (', ' if en else '・').join(crowded)
+            detail += f' I removed {names} because the materials report crowding.' if en else f'{names}は混雑の資料があるため外しました。'
         if candidate.return_leg and candidate.return_leg.time not in detail:
             detail += f' Back at {candidate.return_leg.time}.' if en else f'帰着は{candidate.return_leg.time}です。'
     new_lunch = next((s for s in candidate.slots if s.lunch), None)
@@ -109,6 +146,7 @@ def rebuild_preferences(turn, keys, data):
     if conflicts:
         names = (', ' if en else '・').join(conflicts)
         detail += f' I kept {names} because you chose it.' if en else f'{names}はあなたが選んだので残しました。'
+    candidate.edit_result = None
     candidate.question = None
     candidate.first_ok = False
     candidate.addon_offer = None

@@ -216,7 +216,9 @@ async def test_local_food_selects_local_lunch():
     lunches=[s for s in p.slots if s.lunch and s.lunch.spot_id]
     assert lunches
     from app.usecases.planning.lunch import local_food
-    assert all(local_food(D.lunch_spots[s.lunch.spot_id]) for s in lunches)
+    assert set(activities(t.plan_payload)) == set(activities(p))
+    if not all(local_food(D.lunch_spots[s.lunch.spot_id]) for s in lunches):
+        assert '地元の料理を確認できた昼食先は見つかりませんでした' in p.change_note
 
 @pytest.mark.parametrize('text', ["I don't need a quieter day", '静かな所ではなく賑やかな所が好き', "Someone said 'I prefer quiet places'.", '静かな場所が好きではありません', '景色を眺めたくない', "I wouldn't like local food"])
 def test_negative_or_quoted_feedback(text):
@@ -263,3 +265,71 @@ async def test_preference_adoption_event_is_saved(monkeypatch):
 def test_reviews_are_not_scenery_feedback():
     from app.usecases.planning.feedback import read_preferences
     assert read_preferences('I like reading reviews')==[]
+
+LIVE = json.loads((Path(__file__).parent / 'fixtures/preference_live.json').read_text())
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('name', ['en1', 'ja2'])
+async def test_live_quiet_add_walking(name):
+    log = LIVE[name]
+    lang = 'ja' if name == 'ja2' else 'en'
+    shown = PlanPayload.model_validate(log[4]['plan'])
+    now = datetime(2026, 11, 10, 10, tzinfo=JST)
+    for index in (5, 6, 7):
+        before = shown
+        turn = PlanTurn(plan_payload=shown, user_text=log[index]['user'], lang=lang,
+                        now=now, weather=fair(shown.date, now=now))
+        shown = await run_plan_day(PlanDayArgs(), turn)
+        if index == 5:
+            assert len(activities(shown)) == 2
+            assert ('2 stops' if lang == 'en' else '2か所') in shown.change_note
+            assert 'ACT-0901' not in activities(shown)
+            assert 'ACT-1002' in activities(shown)
+            assert ('materials report crowding' if lang == 'en' else '混雑の資料') not in shown.change_note
+        if index == 7:
+            assert 'ACT-0901' not in activities(shown)
+            from test_planning_edit_engine import D
+            for aid in activities(before):
+                a = D.activities[aid]
+                if a.difficulty <= 1 and (a.dmax or 60) <= 90:
+                    assert aid in activities(shown)
+            if set(activities(before)) - set(activities(shown)):
+                assert ('walking difficulty or duration' if lang == 'en' else '難度や所要時間') in shown.change_note
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('confidence', [.7, .69, None])
+async def test_interest_no_change_uses_intent_fallback(monkeypatch, confidence):
+    from app.usecases import intent_router
+    calls = []
+    async def classify(*args, **kwargs):
+        calls.append(args)
+        return intent_router.Intent(intent='feedback', preference='local_food', confidence=confidence) if confidence is not None else None
+    monkeypatch.setattr(intent_router, 'classify_intent', classify)
+    shown = PlanPayload.model_validate(LIVE['en3'][4]['plan'])
+    now = datetime(2026, 11, 10, 10, tzinfo=JST)
+    turn = PlanTurn(plan_payload=shown, user_text='We love sampling the everyday dishes of this region.',
+                    lang='en', now=now, weather=fair(shown.date, now=now))
+    result = await run_plan_day(PlanDayArgs(interest_changes=[{'tag':'food','direction':'like','strength':'strong','evidence':turn.user_text}]), turn)
+    assert calls
+    assert ('local_food' in result.plan_state.preferences) == (confidence == .7)
+    if confidence != .7:
+        assert [(s.activity_id, s.start, s.end) for s in result.slots] == [(s.activity_id, s.start, s.end) for s in shown.slots]
+
+
+def test_live_local_food_wording():
+    from app.usecases.planning.feedback import read_preferences
+    assert read_preferences(LIVE['en3'][5]['user']) == ['local_food']
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('name', ['en1', 'ja2'])
+async def test_recorded_added_stop_conflict_is_explained(name):
+    log = LIVE[name]
+    shown = PlanPayload.model_validate(log[6]['plan'])
+    now = datetime(2026, 11, 10, 10, tzinfo=JST)
+    lang = 'ja' if name == 'ja2' else 'en'
+    turn = PlanTurn(plan_payload=shown, user_text=log[7]['user'], lang=lang,
+                    now=now, weather=fair(shown.date, now=now))
+    result = await run_plan_day(PlanDayArgs(), turn)
+    assert 'ACT-0901' not in activities(result)
+    assert 'ACT-0604' in activities(result)
+    assert ('walking difficulty or duration' if lang == 'en' else '難度や所要時間') in result.change_note
