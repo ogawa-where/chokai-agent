@@ -12,6 +12,11 @@ type Properties = { id: string; name_ja: string; name_en: string };
 type Boundaries = FeatureCollection<Geometry, Properties> & {
   sources: { name: string; url: string }[];
 };
+const SOURCE_NAMES_EN: Record<string, string> = {
+  "国土地理院": "GSI (Geospatial Information Authority of Japan)",
+  "e-Stat 国勢調査（2020年）小地域境界データ": "e-Stat 2020 Census small-area boundaries",
+  "国土地理院 標高タイル（dem, z=13）": "GSI elevation tiles",
+};
 const EMPTY_POINTS: [] = [];
 
 const SHORT_NAMES: Record<string, string> = {
@@ -96,7 +101,7 @@ export function AreaMapSheet({
   onClose: () => void;
   onApply: (areas: string[]) => void;
 }) {
-  const { lang } = useLang();
+  const { lang, t } = useLang();
   const [data, setData] = useState<Boundaries | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string[]>(initial);
@@ -234,9 +239,9 @@ export function AreaMapSheet({
       layer.setStyle(style(selected.includes(id)));
   }, [selected]);
   return (
-    <BottomSheet open={open} title="地図でエリアを選ぶ" tall onClose={onClose}>
+    <BottomSheet open={open} title={t("area.map_title")} tall onClose={onClose}>
       <div className="relative">
-        <Suspense fallback={<p role="status">地図を読み込み中</p>}>
+        <Suspense fallback={<p role="status">{t("area.loading")}</p>}>
           <PlanMap
             points={EMPTY_POINTS}
             showRoute={false}
@@ -263,31 +268,31 @@ export function AreaMapSheet({
             }
           }}
         >
-          {islandView ? "全体へ" : "飛島へ"}
+          {t(islandView ? "area.whole" : "area.island")}
         </button>
       </div>
       {error && (
-        <p role="alert">境界を読み込めませんでした。閉じてもう一度お試しください。</p>
+        <p role="alert">{t("area.error")}</p>
       )}
-      {!data && !error && <p role="status">地図を読み込み中</p>}
+      {!data && !error && <p role="status">{t("area.loading")}</p>}
       <p className="text-sm">
         ©OpenStreetMap ·{" "}
         {data?.sources.map((source, i) => (
           <span key={source.url}>
             {i > 0 && " · "}
-            <a href={source.url} target="_blank" rel="noreferrer" title={source.name}>
-              {source.name.split(" ")[0]}
+            <a href={source.url} target="_blank" rel="noreferrer" title={lang === "en" ? SOURCE_NAMES_EN[source.name] ?? source.name : source.name}>
+              {lang === "en" ? SOURCE_NAMES_EN[source.name] ?? source.name : source.name.split(" ")[0]}
             </a>
           </span>
         ))}
       </p>
-      <div className="area-map-toggles" role="group" aria-label="名前からエリアを選ぶ">
+      <div className="area-map-toggles" role="group" aria-label={t("area.names")}>
         {data?.features.map(({ properties: { id, name_ja, name_en } }) => (
           <button
             type="button"
             key={id}
             className="area-map-toggle"
-            aria-label={`${lang === "en" ? name_en : name_ja}を${selected.includes(id) ? "外す" : "選ぶ"}`}
+            aria-label={t(selected.includes(id) ? "area.remove" : "area.select", { name: lang === "en" ? name_en : name_ja })}
             aria-pressed={selected.includes(id)}
             onClick={() => toggle(id)}
           >
@@ -300,7 +305,7 @@ export function AreaMapSheet({
         className="min-h-11 w-full rounded-full bg-primary text-primary-foreground p-3"
         onClick={() => onApply(selected)}
       >
-        {selected.length ? "この範囲で組む" : "おまかせで組む"}
+        {t(selected.length ? "area.apply" : "area.any")}
       </button>
     </BottomSheet>
   );

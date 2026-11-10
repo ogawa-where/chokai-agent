@@ -19,6 +19,7 @@ from datetime import date as Date
 from datetime import datetime, timedelta, timezone
 
 from app.schemas.plan import PlanPayload
+from app.usecases.i18n import english_rule_text
 
 JST = timezone(timedelta(hours=9))
 _DEFAULT_MIN = {1: 60, 2: 180, 3: 360, 4: 360}
@@ -405,7 +406,7 @@ def verify_payload(payload: PlanPayload, ctx) -> list[str]:
                 v.append(f"{act.id}: カードに {rid} が無い")
             r = ctx.data.rules[rid]
             texts = [n for n in [*s.notices, *payload.day_checks] if rid in (n.rule_id, *n.merged_rule_ids)]
-            if texts and texts[0].what not in (r.what, (r.text_en or {}).get("what")):  # 英語のプランは英訳
+            if texts and texts[0].what not in (r.what, english_rule_text((r.text_en or {}).get("what", ""))):  # 英語のプランは英訳
                 v.append(f"{act.id}: {rid} の文が定型文と違う")
         if not ctx.has_car and not s.access_notes:
             v.append(f"{act.id}: 車なしの手段がカードに無い")

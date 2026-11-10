@@ -371,7 +371,8 @@ def test_plan69_lunch_details_and_option_labels(lang):
     lunch = next(s.lunch for s in render.build_slots(res, ctx, lang) if s.lunch)
     assert lunch.links
     assert lunch.links[0].url in [s['url'] for s in row.spot.sources]
-    assert lunch.links[0].label == ('公式サイト' if lang == 'ja' else 'Official site')
+    from urllib.parse import urlsplit
+    assert lunch.links[0].label == ('公式サイト' if lang == 'ja' else f'{urlsplit(lunch.links[0].url).hostname} (Japanese page)')
     assert lunch.kind_label == t('lunch.kind.' + row.spot.kind, lang)
     assert [o.label for o in lunch.options] == [t('lunch.option.' + p, lang) for p in row.lunch_options]
     assert t('lunch.position.between', lang) == ('行程の途中' if lang == 'ja' else 'on the way')
