@@ -10,25 +10,29 @@ const highlight = { start: 99, end: 105, kind: "answer" as const, text: "予約�
 const done: DonePayload = { finish_reason: "stop", citations: [], tool_calls: 0, context_chars_used: 0, highlights: [highlight] };
 const marks = (container: HTMLElement) => [...container.querySelectorAll("mark.answer-mark")];
 
-it("marks the exact plain sentence, leaving edge punctuation outside", () => {
+it("marks the exact plain sentence, taking in the sentence-final stop", () => {
   const { container } = render(<Md highlights={["予約は不要です。"]}>予約は不要です。</Md>);
-  expect(marks(container).map(m => m.textContent)).toEqual(["予約は不要です"]);
+  expect(marks(container).map(m => m.textContent)).toEqual(["予約は不要です。"]);
+});
+it("includes a trailing English full stop in the mark", () => {
+  const { container } = render(<Md highlights={["Added Mototaki Spring Water Walk (back at 16:05)"]}>{"Added Mototaki Spring Water Walk (back at 16:05). Next."}</Md>);
+  expect(marks(container).map(m => m.textContent)).toEqual(["Added Mototaki Spring Water Walk (back at 16:05)."]);
 });
 it("splits a span across strong and em without replacing their elements", () => {
   const { container } = render(<Md highlights={["予約は不要です"]}>{"予約は**不要**で*す*。"}</Md>);
-  expect(marks(container).map(m => m.textContent)).toEqual(["予約は", "不要", "で", "す"]);
+  expect(marks(container).map(m => m.textContent)).toEqual(["予約は", "不要", "で", "す", "\u200b。"]);
   expect(container.querySelector("strong > mark")).toHaveTextContent("不要");
   expect(container.querySelector("em > mark")).toHaveTextContent("す");
 });
 it("marks displayed link text in a list item", () => {
   const { container } = render(<Md highlights={["受付で予約は不要です"]}>{"- [受付](https://example.com)で予約は不要です。\n- 次の項目"}</Md>);
-  expect(marks(container).map(m => m.textContent).join("")).toBe("受付で予約は不要です");
+  expect(marks(container).map(m => m.textContent).join("")).toBe("受付で予約は不要です。");
   expect(container.querySelector("li mark")).not.toBeNull();
   expect(container.querySelector("a")).toBeNull();
 });
 it("matches a saved Markdown slice across strong and plain text", () => {
   const { container } = render(<Md highlights={["祓川ヒュッテ**は予約不要で利用できます"]}>{"**祓川ヒュッテ**は予約不要で利用できます。"}</Md>);
-  expect(marks(container).map(m => m.textContent)).toEqual(["祓川ヒュッテ", "は予約不要で利用できます"]);
+  expect(marks(container).map(m => m.textContent)).toEqual(["祓川ヒュッテ", "は予約不要で利用できます。"]);
   expect(container.querySelector("strong > mark")).toHaveTextContent("祓川ヒュッテ");
 });
 it.each([
@@ -41,7 +45,7 @@ it.each([
 it.each([
   ["Hours (last entry 21:00)).", "Hours (last entry 21:00)"],
   ["Hours 21:00）", "Hours 21:00"],
-  ["Hours （(last entry 21:00)）。", "Hours （(last entry 21:00)）"],
+  ["Hours （(last entry 21:00)）。", "Hours （(last entry 21:00)）。"],
 ])("trims trailing punctuation while retaining balanced brackets: %s", (span, expected) => {
   const { container } = render(<Md highlights={[span]}>{span}</Md>);
   expect(marks(container).map(m => m.textContent).join("")).toBe(expected);
@@ -70,7 +74,7 @@ it("does not allow literal raw mark tags, even with the plugin class", () => {
 });
 it("ignores U+200B inserted by cjkSafeEmphasis", () => {
   const { container } = render(<Md highlights={["指定（無料）です"]}>{"**指定（無料）**です。"}</Md>);
-  expect(marks(container).map(m => m.textContent).join("").replace(/\u200b/g, "")).toBe("指定（無料）です");
+  expect(marks(container).map(m => m.textContent).join("").replace(/\u200b/g, "")).toBe("指定（無料）です。");
   expect(container.querySelector("strong > mark")).not.toBeNull();
 });
 it("falls back to collapsed whitespace", () => {

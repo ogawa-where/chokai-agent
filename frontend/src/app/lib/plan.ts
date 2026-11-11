@@ -605,6 +605,11 @@ export function hasLunchDetail(slot: Slot): boolean {
   return slot.kind === "lunch" && !!slot.lunch?.spot_id && !slot.lunch.packed;
 }
 
+/** 食事の営業時間は、上の「食事」の行に同じ時間帯が入っているときは出さない（二重になる）。 */
+export function showLunchHours(lunch: { hours?: string | null; food?: string | null }): boolean {
+  return !!lunch.hours && !(lunch.food ?? "").includes(lunch.hours);
+}
+
 /** Forecast wording comes from the forecast, never from the itinerary's rain mode. */
 export function forecastLabel(weather: WeatherSummary, lang: "ja" | "en"): string {
   const raw = weather.text?.trim() ?? "";

@@ -231,5 +231,5 @@ def test_explicit_answer_matching_default_is_still_acknowledged(lang):
     p.plan_state.conditions.has_car.status = 'confirmed'
     p.plan_state.conditions.party_size.status = 'confirmed'
     text = plan_thought(p, previous, [PlanTraceRow(key='next_question')], DATA, lang)
-    assert ('travelling by car' if lang == 'en' else '車あり') in text
+    assert ('traveling by car' if lang == 'en' else '車あり') in text
     assert '2' in text

@@ -282,7 +282,9 @@ async def test_live_quiet_add_walking(name):
         shown = await run_plan_day(PlanDayArgs(), turn)
         if index == 5:
             assert len(activities(shown)) == 2
-            assert ('2 stops' if lang == 'en' else '2か所') in shown.change_note
+            assert ('slowed the pace' if lang == 'en' else '立ち寄りを絞って') in shown.change_note
+            assert ('Back at 14:25.' if lang == 'en' else '帰着は14:25です。') in shown.change_note
+            assert '(back at' not in shown.change_note and '（帰着' not in shown.change_note
             assert 'ACT-0901' not in activities(shown)
             assert 'ACT-1002' in activities(shown)
             assert ('materials report crowding' if lang == 'en' else '混雑の資料') not in shown.change_note

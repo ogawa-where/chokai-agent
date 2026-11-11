@@ -590,7 +590,7 @@ describe("会話の画面とプラン", () => {
       kind: "set_condition", key: "visit_date", value: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     }, "10月12日（月）に行きます");
     expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]).toHaveTextContent("10月12日（月）に行きます");
-    const reply = await screen.findByText("鳥海山の自然を楽しむ一日です", { selector: "mark" }, { timeout: 10000 });
+    const reply = await screen.findByText("鳥海山の自然を楽しむ一日です。", { selector: "mark" }, { timeout: 10000 });
     expect(reply).toBeVisible();
   });
 

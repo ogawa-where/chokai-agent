@@ -20,7 +20,7 @@ export function ValuesQuestion({ question, disabled, onAction, onFreeAnswer }: {
         <button type="button" className="plan-chip values-done" disabled={disabled}
           onClick={() => onAction(option.action, option.answer ?? option.label)}>{option.label}</button>
       </div>)}
-    <div role="group" aria-label={question.text} aria-describedby={hintId} className="mt-2 flex flex-wrap gap-2">
+    <div role="group" aria-label={question.text} aria-describedby={max === 2 ? undefined : hintId} className="mt-2 flex flex-wrap gap-2">
       {values.map(option => {
         const id = option.value_id!;
         const pressed = selected.includes(id);
@@ -31,7 +31,8 @@ export function ValuesQuestion({ question, disabled, onAction, onFreeAnswer }: {
         </button>;
       })}
     </div>
-    <p id={hintId} className="mt-2 text-sm text-muted-foreground">{max === 2 ? t("values.limit_two") : t("values.limit", { n: max })}</p>
+    {/* 2 つまでは質問文に書いてある（Choose up to two. / 2つまで）。二重に出さない */}
+    {max !== 2 && <p id={hintId} className="mt-2 text-sm text-muted-foreground">{t("values.limit", { n: max })}</p>}
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" className="plan-chip values-done" disabled={disabled || chosen.length === 0}
         onClick={() => onAction({ kind: "set_condition", key: "values", value: chosen.map(option => option.value_id).join(",") },

@@ -203,7 +203,7 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
         why = {"has_car": ("whether you drive changes which places you can reach on this day", "車の有無でこの日に行ける場所が変わるため"), "effort": ("walking preferences change the experiences in your plan", "歩く量によって入る体験が変わるため"), "interest": ("your interests change the experiences in your plan", "関心によって入る体験が変わるため")}[key][0 if en else 1]
         if key == "has_car":
             if en:
-                text = "Will you be driving a car in Japan, or travelling without one?"
+                text = "Will you be driving a car in Japan, or traveling without one?"
             pairs = [(t("question.car_yes", lang), True), (t("question.car_no", lang), False)]
         elif key == "effort":
             pairs = [(t("effort." + v, lang), v) for v in ("easy", "normal", "hard")]

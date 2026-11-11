@@ -258,7 +258,7 @@ T: dict[str, dict[str, str]] = {
     "addon.offer": {"ja": "{time}ごろに戻れます。時間に余裕があるので、帰り道の「{title}」（{travel}、{duration}）に寄りますか？", "en": "You'll be back around {time}. You have time to spare — would you like to stop at {title} on the way back ({travel}, {duration} there)?"},
     "addon.offer_open": {"ja": "{time}ごろに終わります。時間に余裕があるので、「{title}」（{travel}、{duration}）に寄りますか？", "en": "You'll finish around {time}. You have time to spare — would you like to stop at {title} ({travel}, {duration} there)?"},
     "addon.travel": {"ja": "移動約{n}分", "en": "about {n} min away"},
-    "addon.added": {"ja": "帰りに「{title}」を足しました（帰着 {time}）", "en": "Added {title} on the way back (back at {time})"},
+    "addon.added": {"ja": "帰りに「{title}」を足しました。帰着は{time}です。", "en": "Added {title} on the way back. Back at {time}."},
     "addon.nearby": {"ja": "すぐそば", "en": "right nearby"},
     "addon.car": {"ja": "車で約{n}分", "en": "about {n} min by car"},
     "addon.unavailable": {"ja": "寄り道はこの日の時間と条件に合わないため、元のプランにしました。", "en": "That stop no longer fits this day's time and conditions, so I've kept your plan."},
@@ -458,6 +458,8 @@ T: dict[str, dict[str, str]] = {
         "dur.hour": ("{h}時間", "{h} h"),
         "dur.hour_min": ("{h}時間{m}分", "{h} h {m} min"),
         "dur.range": ("{lo}〜{hi}", "{lo}–{hi}"),
+        "dur.range_h": ("{lo}〜{hi}時間", "{lo}–{hi} h"),
+        "dur.range_min": ("{lo}〜{hi}分", "{lo}–{hi} min"),
         "dur.about": ("約{d}", "about {d}"),
         "band.1": ("1時間未満", "under 1 h"),
         "band.2": ("1〜3時間", "1–3 h"),
@@ -977,7 +979,7 @@ T.update({
     "intake.car_yes2": {"ja": "車ありですね。", "en": "Driving sounds good."},
     "intake.car_no0": {"ja": "車なしですね。", "en": "No car — got it."},
     "intake.car_no1": {"ja": "車は使わないんですね。", "en": "Without a car, then."},
-    "intake.car_no2": {"ja": "車なしで考えますね。", "en": "I'll plan around travelling without a car."},
+    "intake.car_no2": {"ja": "車なしで考えますね。", "en": "I'll plan around traveling without a car."},
 })
 
 T.update({'intake.skip': {'ja': '決めずに進める', 'en': 'Skip for now'},

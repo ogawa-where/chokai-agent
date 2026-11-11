@@ -74,6 +74,13 @@ export function rehypeAnswerHighlights(spans: readonly string[] = []) {
                 }
               }
               while (end > start && /[\s\p{P}\u200b]/u.test(plain[end - 1]) && !balancedClosings.has(end - 1)) end--;
+              // A sentence-final stop right after the span goes inside the mark,
+              // so it is not left alone outside the highlight.
+              if (end > start) {
+                let at = end;
+                while (plain[at] === "\u200b") at++;
+                if (/[。！？]/u.test(plain[at] ?? "") || (/[.!?]/.test(plain[at] ?? "") && (at + 1 >= plain.length || /\s/u.test(plain[at + 1])))) end = at + 1;
+              }
               if (end > start) ranges.push({ start, end });
             }
             break;

@@ -418,7 +418,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
             payload.proposal_note = prior.payload.get("proposal_note", "")
         else:
             payload.proposal_no = max((r.proposal_no for r in plans), default=0) + 1
-            payload.proposal_note = re.split(r"[。\n]", payload.change_note or "")[0][:24] if prior else ""
+            payload.proposal_note = re.split(r"[。\n]|\.\s", payload.change_note or "")[0][:24] if prior else ""
     pending = [*rows, _Pending(-1, trigger, undo_of, {"status": payload.status})]
     k = _previous_index(pending, len(pending) - 1)
     payload.undo_proposal_no = rows[k].proposal_no if k is not None else None
