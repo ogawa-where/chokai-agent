@@ -1,0 +1,119 @@
+"""利用者ごとの重複防止と、プロセス共通の FIFO 生成待ち行列。"""
+from __future__ import annotations
+
+import asyncio
+from functools import lru_cache
+from contextvars import ContextVar
+from contextlib import asynccontextmanager
+from time import monotonic
+
+
+class ChatBusy(Exception):
+    """同じ利用者の生成・待機が進行中。"""
+
+
+class ChatCapacity(Exception):
+    """生成枠の待機期限を超えた。"""
+
+
+class ChatLease:
+    def __init__(self, limiter, user_id):
+        self.limiter = limiter
+        self.user_id = user_id
+        self.released = False
+        self.active = False
+        self.changed = asyncio.Event()
+        self.deadline = monotonic() + limiter.timeout
+
+    @property
+    def position(self):
+        return self.limiter.running + self.limiter.waiters.index(self) if not self.active else 0
+
+    async def wait(self):
+        while not self.active:
+            self.changed.clear()
+            try:
+                await asyncio.wait_for(self.changed.wait(), max(0, self.deadline - monotonic()))
+            except TimeoutError:
+                self.release()
+                raise ChatCapacity() from None
+
+    def release(self):
+        if self.released:
+            return
+        self.released = True
+        self.limiter.users.remove(self.user_id)
+        if self.active:
+            self.limiter.running -= 1
+        else:
+            self.limiter.waiters.remove(self)
+        self.limiter.wake()
+
+
+class ChatLimiter:
+    def __init__(self, capacity: int, timeout: float = 180):
+        if capacity < 1:
+            raise ValueError("capacity must be positive")
+        self.capacity = capacity
+        self.timeout = timeout
+        self.running = 0
+        self.users: set[int] = set()
+        self.waiters: list[ChatLease] = []
+
+    def wake(self):
+        while self.waiters and self.running < self.capacity:
+            lease = self.waiters.pop(0)
+            lease.active = True
+            self.running += 1
+            lease.changed.set()
+        for lease in self.waiters:
+            lease.changed.set()
+
+    def reserve(self, user_id):
+        if user_id in self.users:
+            raise ChatBusy()
+        self.users.add(user_id)
+        lease = ChatLease(self, user_id)
+        self.waiters.append(lease)
+        self.wake()
+        return lease
+
+    async def acquire(self, user_id):
+        lease = self.reserve(user_id)
+        try:
+            await lease.wait()
+            return lease
+        except BaseException:
+            lease.release()
+            raise
+
+
+def chat_capacity(settings):
+    from app.usecases.llm_pool import pool
+    if settings.chat_max_concurrent is not None:
+        return settings.chat_max_concurrent
+    return 4 * max(1, sum(pool.healthy.get(u.rstrip('/'), True) for u in pool.urls(settings)))
+
+
+@lru_cache(maxsize=1)
+def get_chat_limiter(_capacity: int) -> ChatLimiter:
+    return ChatLimiter(max(1, _capacity))
+
+
+def configured_limiter(settings):
+    limiter = get_chat_limiter(0)
+    limiter.capacity = chat_capacity(settings)
+    limiter.wake()
+    return limiter
+
+
+# /plan は実際に質問文を生成するときだけ枠を確保する。
+plan_admission = ContextVar("plan_admission", default=None)
+
+
+@asynccontextmanager
+async def llm_slot():
+    admission = plan_admission.get()
+    if admission is not None:
+        await admission()
+    yield

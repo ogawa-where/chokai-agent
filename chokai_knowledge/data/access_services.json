@@ -1,0 +1,784 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-10-11",
+  "description": "車なしで使える二次交通。docs/21 §4.6。乗合・シャトル・ブルーライナーは season・operating_days・booking を見て可否を決める。status が suspended／season が空のものは使わない。operating_days_confirmed=false は運行日（曜日）が公式に未記載で daily と仮置きしたもの。year_round=true は season を見ない。excluded_dates は運休日。verified_at はナレッジでの確認日",
+  "mode_values": [
+    "shared_taxi",
+    "route_bus",
+    "shuttle_bus",
+    "ferry",
+    "train",
+    "taxi",
+    "rental_bicycle"
+  ],
+  "services": [
+    {
+      "id": "SVC-0001",
+      "name": "鳥海山乗合タクシー（山形県側：JR酒田駅・JR遊佐駅・遊楽里⇔大平・鉾立／JR酒田駅⇔滝の小屋）",
+      "mode": "shared_taxi",
+      "status": "operating",
+      "operator": "NPO法人遊佐鳥海観光協会（受付）／酒田第一タクシー（運行・受付）",
+      "serves_site_ids": [
+        "SITE-0058",
+        "SITE-0001",
+        "SITE-0030",
+        "SITE-0055"
+      ],
+      "stops": [
+        "JR酒田駅 正面口",
+        "JR遊佐駅",
+        "鳥海温泉 遊楽里",
+        "大平山荘",
+        "大平登山口",
+        "鉾立登山口",
+        "鳥海山荘",
+        "滝の小屋登山口"
+      ],
+      "year_round": false,
+      "season": [
+        {
+          "year": 2026,
+          "start": "2026-07-10",
+          "end": "2026-08-24"
+        }
+      ],
+      "operating_days": "daily",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": true,
+        "days_before": 1,
+        "deadline_time": "16:00",
+        "min_passengers": 1
+      },
+      "phone": "0234-72-5666（遊佐鳥海観光協会）／0234-22-9444（酒田第一タクシー）",
+      "reception": "遊佐鳥海観光協会 月〜土 8:30〜17:30（日曜休）。酒田第一タクシーの受付時間は記載なし",
+      "fare_note": "大平・鉾立コース 片道1人：JR酒田駅発着5,500円／JR遊佐駅発着4,000円／遊楽里発着3,600円。滝の小屋コース（JR酒田駅⇔滝の小屋）5,500円。当日キャンセルは運賃の50％。キャッシュレス可（予約時に問合せ）",
+      "note": "完全予約制。期間中毎日。大平・鉾立コース上り4便（酒田駅7:30・10:50・15:10ほか）／下り4便、滝の小屋コース上り2便（酒田駅11:00・15:30）／下り2便（滝の小屋12:00・16:30）。天候により運休あり。2026年は大平山荘が営業中止でトイレも使用不可（停留所としては機能）。大平・鉾立コースと滝の小屋コースを組み合わせて縦走可。日曜は観光協会が休みのため月曜利用の予約は酒田第一タクシーへ。2026年の運行は終了（遊佐鳥海観光協会 https://www.yuzachokai.jp/news/noriaitaxi/ 2026-10-12 確認）。2027年の運行期間は未公表（2026-10-12 確認）",
+      "source": "10編 5.1・5.2／09編 5.1［N09-50・N09-47］",
+      "source_urls": [
+        "https://www.yuzachokai.jp/spot/taxy/",
+        "https://www.yuzachokai.jp/news/noriaitaxi/"
+      ],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0002",
+      "name": "乗合登山バス「鳥海ブルーライナー」（秋田県側：ねむの丘・象潟駅・奈曽の白滝⇔大平山荘）",
+      "mode": "route_bus",
+      "status": "operating",
+      "operator": "株式会社象潟合同交通",
+      "serves_site_ids": [
+        "SITE-0058"
+      ],
+      "stops": [
+        "道の駅象潟 ねむの丘",
+        "象潟駅",
+        "奈曽の白滝前",
+        "鉾立口（途中乗降不可）",
+        "大平登山口（途中乗降不可）",
+        "大平山荘"
+      ],
+      "year_round": false,
+      "season": [
+        {
+          "year": 2026,
+          "start": "2026-06-01",
+          "end": "2026-10-10"
+        }
+      ],
+      "operating_days": "weekends_holidays",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [
+        "2026-09-26",
+        "2026-09-27"
+      ],
+      "booking": {
+        "required": true,
+        "days_before": 1,
+        "deadline_time": "17:00",
+        "min_passengers": null
+      },
+      "phone": "0184-43-2033（乗合登山バス「鳥海ブルーライナー」の予約受付。象潟合同交通 本社代表。CNT-0009。2026-10-12 同社公式で確認。0184-74-3071 は乗合タクシーの予約番号）",
+      "reception": "年中無休 8:00〜18:00。同社サイトの「乗合登山バス予約」フォームも可",
+      "fare_note": "大人1名：奈曽の白滝前⇔大平山荘2,000円／ねむの丘前⇔大平山荘3,000円。6歳以上13歳未満は半額。当日、乗務員に現金",
+      "note": "土・日・祝日のみ。公式は「6月〜10月第2週まで」。終了日は保守的に2026-10-10（日曜始まりの第2週の末日）とした（10/11日・10/12祝を含むかは要確認）。2026-09-26・27はイベントで終日運休。運行期間中は途中乗車・途中下車不可で運賃表も大平山荘までの2区間のみのため、実質の発着点は大平山荘（09編）。鉾立口は時刻表上の経由地だが serves に含めない。ダイヤは6月（2往復）／7〜9月（3往復）／10月（朝便が約2時間遅い）で異なる。時刻表の年次は未明示（09編 未確認事項）。2027年の運行期間は未公表（象潟合同交通 https://www.kisakata-goudo.com/kanko/blue-liner/ 2026-10-12 確認。掲載は「6月〜10月第2週までの土・日・祝日」のまま年の明示なし）",
+      "source": "10編 5.1・5.3／09編 5.1［N09-51］",
+      "source_urls": [
+        "https://www.kisakata-goudo.com/kanko/blue-liner/"
+      ],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0003",
+      "name": "乗合タクシー 象潟発着コース（象潟駅→中島台・獅子ヶ鼻湿原→元滝伏流水→象潟駅・道の駅象潟）",
+      "mode": "shared_taxi",
+      "status": "operating",
+      "operator": "株式会社象潟合同交通",
+      "transport_ref": "TRN-0001",
+      "serves_site_ids": [
+        "SITE-0004",
+        "SITE-0006",
+        "SITE-0047"
+      ],
+      "stops": [
+        "象潟駅",
+        "中島台（獅子ヶ鼻湿原）",
+        "元滝伏流水",
+        "象潟駅",
+        "道の駅象潟 ねむの丘"
+      ],
+      "year_round": false,
+      "season": [
+        {
+          "year": 2026,
+          "start": "2026-06-01",
+          "end": "2026-11-30"
+        }
+      ],
+      "operating_days": "daily",
+      "operating_days_confirmed": false,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": true,
+        "days_before": 1,
+        "deadline_time": "17:00",
+        "min_passengers": 2
+      },
+      "phone": "0184-74-3071（乗合タクシー予約受付。CNT-0007。乗合登山バスは 0184-43-2033）",
+      "reception": "年中無休 8:00〜18:00",
+      "fare_note": "2026年8月1日改定後の大人：象潟駅→中島台2,200円／中島台→元滝→象潟駅・道の駅象潟2,800円／2区間同時申込5,000円。6歳未満無料。当日、乗務員に現金",
+      "note": "開始日はにかほ市観光協会が5月24日、事業者公式が6月1日で食い違うため、保守的に6月1日とした。運行日（曜日）の記載なし（要問合せ）。時刻表は曜日の区別なしのため daily としたが未確認。便：象潟駅発8:45／11:30／13:30（第3便は6〜9月のみ）、中島台発12:05／14:55／16:20。中島台の滞在約3時間・元滝30分が組み込み。第3便は入山締切14:00の直前着のためフルコースには第1・第2便。にかほ市観光協会掲載の0184-43-2030は予約窓口としては事業者公式に載っていない（CNT-0008、予備）。2027年の運行期間は未公表（象潟合同交通 https://www.kisakata-goudo.com/kanko/ 2026-10-12 確認。「運行期間は6月1日〜11月30日」の掲載に年の明示なし）",
+      "source": "10編 5.1・5.4／09編 5.1／15編 2.2［N15-17・N15-18・N09-52・N09-53・N09-55］",
+      "source_urls": [
+        "https://www.kisakata-goudo.com/kanko/",
+        "https://nikaho-kanko.jp/nakajimadai/"
+      ],
+      "verified_at": "2026-09-23"
+    },
+    {
+      "id": "SVC-0004",
+      "name": "乗合タクシー 仁賀保発着コース（仁賀保駅⇔仁賀保高原）",
+      "mode": "shared_taxi",
+      "status": "operating",
+      "operator": "株式会社象潟合同交通",
+      "serves_site_ids": [
+        "SITE-0020"
+      ],
+      "stops": [
+        "仁賀保駅",
+        "仁賀保高原"
+      ],
+      "year_round": false,
+      "season": [
+        {
+          "year": 2026,
+          "start": "2026-06-01",
+          "end": "2026-11-30"
+        }
+      ],
+      "operating_days": "daily",
+      "operating_days_confirmed": false,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": true,
+        "days_before": 1,
+        "deadline_time": "17:00",
+        "min_passengers": 2
+      },
+      "phone": "0184-74-3071（乗合タクシー予約受付）",
+      "reception": "年中無休 8:00〜18:00",
+      "fare_note": "2026年8月1日改定後 片道2,000円（往復額は未告知）。当日、乗務員に現金",
+      "note": "運行日（曜日）の記載なし（要問合せ）。便：仁賀保駅発10:30／11:40（高原着11:00／12:10）、高原発12:10／14:40（仁賀保駅着12:40／15:10）。2027年の運行期間は未公表（象潟合同交通 https://www.kisakata-goudo.com/kanko/ 2026-10-12 確認）",
+      "source": "10編 5.1・5.4／09編 5.1［N10-105・N09-52・N09-53］",
+      "source_urls": [
+        "https://www.kisakata-goudo.com/kanko/"
+      ],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0005",
+      "name": "乗合タクシー 仁賀保発着 中島台コース（仁賀保駅→中島台→元滝伏流水→仁賀保駅）",
+      "mode": "shared_taxi",
+      "status": "suspended",
+      "operator": "株式会社象潟合同交通",
+      "transport_ref": "TRN-0002",
+      "serves_site_ids": [
+        "SITE-0004",
+        "SITE-0006"
+      ],
+      "stops": [
+        "仁賀保駅",
+        "中島台（獅子ヶ鼻湿原）",
+        "元滝伏流水",
+        "仁賀保駅"
+      ],
+      "year_round": false,
+      "season": [],
+      "operating_days": "specific",
+      "operating_days_confirmed": false,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": true,
+        "days_before": 1,
+        "deadline_time": "17:00",
+        "min_passengers": 2
+      },
+      "phone": "0184-74-3071",
+      "reception": "年中無休 8:00〜18:00",
+      "fare_note": "運休中（運休前は仁賀保駅→中島台2,200円ほか）",
+      "note": "運休中（象潟合同交通 2026年7月9日告知）。season を空にしているため車なしの手段として使わない。仁賀保方面からは象潟駅発着コース（SVC-0003）へ案内。2026-10-12 時点も「運休中」の掲載（象潟合同交通 https://www.kisakata-goudo.com/kanko/）",
+      "source": "10編 5.1・5.4／15編 2.2［N09-53・N15-17］",
+      "source_urls": [
+        "https://www.kisakata-goudo.com/news/"
+      ],
+      "verified_at": "2026-09-23"
+    },
+    {
+      "id": "SVC-0006",
+      "name": "桑ノ木台湿原シャトルバス（由利高原鉄道 矢島駅⇔花立クリーンハイツ⇔森の休憩所⇔桑ノ木台湿原）",
+      "mode": "shuttle_bus",
+      "status": "operating",
+      "operator": "株式会社鳥海観光",
+      "serves_site_ids": [
+        "SITE-0009"
+      ],
+      "stops": [
+        "矢島駅",
+        "花立クリーンハイツ",
+        "森の休憩所",
+        "桑ノ木台湿原"
+      ],
+      "year_round": false,
+      "season": [
+        {
+          "year": 2026,
+          "start": "2026-05-22",
+          "end": "2026-06-14"
+        }
+      ],
+      "operating_days": "daily",
+      "operating_days_confirmed": false,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": true,
+        "days_before": 1,
+        "deadline_time": "10:00",
+        "min_passengers": null
+      },
+      "phone": "0184-56-2020（株式会社鳥海観光）",
+      "reception": "電話予約のみ。受付時間の記載なし（2026年の受付開始は5月7日）",
+      "fare_note": "片道：矢島駅発着500円／花立クリーンハイツ発着・森の休憩所発着250円",
+      "note": "2026年分は終了。運行日は「期間中」とのみ記載（毎日かは要確認）。往路 矢島駅8:40／10:00発→湿原9:50／11:10着、復路 湿原11:50／13:10発→矢島駅13:00／14:10着。悪天候で運休。林道は一般車両進入禁止のため、期間外はマイカーでも到達不可（鳥海観光の貸切シャトルを相談するか林道3.3kmを徒歩往復）。2027年の運行期間は未公表（由利本荘市観光協会 https://yurihonjo-kanko.jp/special/kuwanokidai/ 2026-10-12 確認。掲載は令和8年5月22日〜6月14日のまま）",
+      "source": "10編 5.1・5.4／09編 5.1［N09-54・N10-49］",
+      "source_urls": [
+        "https://yurihonjo-kanko.jp/special/kuwanokidai/"
+      ],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0007",
+      "name": "酒田市定期航路（酒田港⇔飛島。定期船「とびしま」）",
+      "mode": "ferry",
+      "status": "operating",
+      "operator": "酒田市 定期航路事業所",
+      "serves_site_ids": [
+        "SITE-0028"
+      ],
+      "stops": [
+        "酒田港",
+        "飛島（勝浦港）"
+      ],
+      "year_round": false,
+      "season": [
+        {
+          "year": 2026,
+          "start": "2026-05-18",
+          "end": "2026-08-31",
+          "trips_per_day": "1〜2",
+          "vessel": "代船（アイランドブリーズ号 5/18〜7/21〈当初の予定は7/31まで〉、シープリンセス 7/22〜8/31）",
+          "basis": "actual",
+          "source_url": "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/teikisenoshirase/teiki20260326-019.html",
+          "retrieved_at": "2026-10-12"
+        },
+        {
+          "year": 2026,
+          "start": "2026-09-30",
+          "end": "2027-03-31",
+          "trips_per_day": 1,
+          "vessel": "定期船「とびしま」",
+          "basis": "planned",
+          "note": "9月30日（水）に定期船「とびしま」で運航再開（東北運輸局の認可済み）。令和8年度の運航日程表は「10月～3月は、毎日1航海」（酒田発9:30→飛島着10:45／飛島発13:45→酒田着15:00）。天候による欠航は当日情報で確認",
+          "source_url": "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/teikisenoshirase/teiki20260326-026.html",
+          "source_urls": [
+            "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/teikisenoshirase/teiki20260326-026.html",
+            "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/index.files/R8_1_Schedule.pdf"
+          ],
+          "retrieved_at": "2026-10-12"
+        }
+      ],
+      "operating_days": "daily",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": true,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": 1
+      },
+      "phone": "0234-22-3911（酒田市定期航路事業所）",
+      "reception": "10:00〜17:00。インターネット乗船予約も可（一般はネット予約推奨）",
+      "fare_note": "通常運賃 大人片道2,140円・往復4,280円、子ども片道1,070円（令和8年度 運航日程表）。窓口で乗船券を購入。2026年度の子ども無料キャンペーンは中止",
+      "note": "通常は通年運航（令和8年度 運航日程表：4〜9月は日により1日1〜2航海、10〜3月は毎日1航海。1航海の日＝酒田発9:30→飛島着10:45／飛島発13:45→酒田着15:00）。2026年は定期船「とびしま」が機関故障で3月26日から運休し、代船（アイランドブリーズ号 5/18〜7/21〈当初の予定は7/31まで〉、シープリンセス 7/22〜8/31）で運航。9月1日〜29日の運航は公式のお知らせで確認できない（シープリンセスは8/31まで、9月以降は「調整中」とされたまま）ため season に入れていない。9月30日（水）から定期船「とびしま」で運航再開（酒田市 2026-09-29。手荷物・貨物の制限は解除、自動車輸送は当面島民車両優先）。令和8年度の日程表にあった「代船運航 9月から10月間に3週間程度を予定」（例年の検査期間）は、再開のお知らせで修理整備と中間検査の完了が告知されたが、10月以降に代船期間があるかは明記なし。令和9年度（2027年4月以降）の運航日程は未公表（2026-10-12 確認）。大型荷物は貨物船扱い",
+      "source": "10編 5.1・5.5／09編［N09-56・N09-57］／酒田市 定期船とびしまのお知らせ（2026-07-21・09-03・09-14・09-29）・令和8年度 運航時刻・日程・運賃（PDF）",
+      "source_urls": [
+        "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/index.html",
+        "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/teikisenoshirase/teiki20260326-026.html",
+        "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/index.files/R8_1_Schedule.pdf",
+        "https://www.city.sakata.lg.jp/sangyo/kotsu/teikisen/teikisenoshirase/teiki20260326-019.html"
+      ],
+      "verified_at": "2026-10-12",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0008",
+      "name": "JR羽越本線 象潟駅",
+      "mode": "train",
+      "status": "operating",
+      "operator": "JR東日本",
+      "serves_site_ids": [
+        "SITE-0047",
+        "SITE-0050",
+        "SITE-0008"
+      ],
+      "walk_access": [
+        {
+          "site_id": "SITE-0047",
+          "minutes": "約15〜25",
+          "source": "13編 9-1 No.15（持ち込みCSV原文）"
+        },
+        {
+          "site_id": "SITE-0050",
+          "minutes": "約15〜25",
+          "source": "13編 9-1 No.15（道の駅象潟に隣接）"
+        },
+        {
+          "site_id": "SITE-0008",
+          "minutes": "約30",
+          "source": "13編 9-1 No.23（持ち込みCSV原文）"
+        }
+      ],
+      "stops": [
+        "象潟駅"
+      ],
+      "year_round": true,
+      "season": [],
+      "operating_days": "daily",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "050-2016-1600（JR東日本お問い合わせセンター）",
+      "reception": "",
+      "fare_note": "",
+      "note": "SVC-0002・SVC-0003 の乗り場。鉾立へはタクシー約35分（05編）。徒歩分数は13編の持ち込み素材の記述で、一次確認は未了",
+      "source": "05編・10編 5.6・13編",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0009",
+      "name": "JR羽越本線 吹浦駅",
+      "mode": "train",
+      "status": "operating",
+      "operator": "JR東日本",
+      "serves_site_ids": [
+        "SITE-0026",
+        "SITE-0055",
+        "SITE-0040",
+        "SITE-0013",
+        "SITE-0014"
+      ],
+      "walk_access": [
+        {
+          "site_id": "SITE-0026",
+          "minutes": "約10〜15",
+          "source": "08編（西浜コテージ村・キャンプ場 徒歩10分）／13編 No.3（西浜海岸 徒歩15分）"
+        },
+        {
+          "site_id": "SITE-0055",
+          "minutes": "約15",
+          "source": "10編 4.2"
+        },
+        {
+          "site_id": "SITE-0040",
+          "minutes": "徒歩圏内（分数なし）",
+          "source": "13編 9-1 No.20（持ち込みCSV原文）"
+        },
+        {
+          "site_id": "SITE-0013",
+          "minutes": "約20",
+          "source": "13編 9-1 No.7（持ち込みCSV原文）"
+        },
+        {
+          "site_id": "SITE-0014",
+          "minutes": "約20",
+          "source": "13編 9-1 No.7（丸池様・牛渡川）"
+        }
+      ],
+      "stops": [
+        "吹浦駅"
+      ],
+      "year_round": true,
+      "season": [],
+      "operating_days": "daily",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "050-2016-1600（JR東日本お問い合わせセンター）",
+      "reception": "",
+      "fare_note": "",
+      "note": "十六羅漢岩・丸池様の徒歩情報は13編の持ち込み素材の記述で、一次確認は未了（丸池様は片道約20分）",
+      "source": "08編・10編 4.2・13編",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0010",
+      "name": "JR羽越本線 遊佐駅",
+      "mode": "train",
+      "status": "operating",
+      "operator": "JR東日本",
+      "serves_site_ids": [
+        "SITE-0054"
+      ],
+      "walk_access": [
+        {
+          "site_id": "SITE-0054",
+          "minutes": "0（駅舎内）",
+          "source": "10編 3章（ゆざっとプラザ＝JR遊佐駅）"
+        }
+      ],
+      "stops": [
+        "遊佐駅"
+      ],
+      "year_round": true,
+      "season": [],
+      "operating_days": "daily",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "050-2016-1600（JR東日本お問い合わせセンター）",
+      "reception": "",
+      "fare_note": "",
+      "note": "ゆざっとプラザに無料レンタサイクル（SVC-0014）。SVC-0001 の乗り場",
+      "source": "10編 3章・5.6",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0011",
+      "name": "JR羽越本線 酒田駅",
+      "mode": "train",
+      "status": "operating",
+      "operator": "JR東日本",
+      "serves_site_ids": [],
+      "walk_access": [],
+      "stops": [
+        "酒田駅"
+      ],
+      "year_round": true,
+      "season": [],
+      "operating_days": "daily",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "050-2016-1600（JR東日本お問い合わせセンター）",
+      "reception": "",
+      "fare_note": "",
+      "note": "SVC-0001 の乗り場。徒歩圏の体験場所はナレッジに無い（酒田港へは別手段）。湯ノ台口方面へ車で約40分",
+      "source": "05編・10編 5.6",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0012",
+      "name": "JR羽越本線 仁賀保駅",
+      "mode": "train",
+      "status": "operating",
+      "operator": "JR東日本",
+      "serves_site_ids": [],
+      "walk_access": [],
+      "stops": [
+        "仁賀保駅"
+      ],
+      "year_round": true,
+      "season": [],
+      "operating_days": "daily",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "050-2016-1600（JR東日本お問い合わせセンター）",
+      "reception": "",
+      "fare_note": "",
+      "note": "SVC-0004 の乗り場。徒歩圏の体験場所はナレッジに無い",
+      "source": "10編 5.4・5.6",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0013",
+      "name": "由利高原鉄道 鳥海山ろく線 矢島駅",
+      "mode": "train",
+      "status": "operating",
+      "operator": "由利高原鉄道",
+      "serves_site_ids": [],
+      "walk_access": [],
+      "stops": [
+        "矢島駅"
+      ],
+      "year_round": true,
+      "season": [],
+      "operating_days": "daily",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "0184-56-2736（本社・平日9:00〜17:00）／矢島駅 0184-56-2036（5:30〜22:00）",
+      "reception": "",
+      "fare_note": "",
+      "note": "SVC-0006 の乗り場。祓川方面へタクシー約30分（05編）。秋田矢島鳥海観光案内所が駅内。徒歩圏の体験場所はナレッジで確認できない",
+      "source": "05編・10編 5.6",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0014",
+      "name": "遊佐町の無料レンタサイクル（ゆざっとプラザ〈JR遊佐駅〉／鳥海温泉 遊楽里）",
+      "mode": "rental_bicycle",
+      "status": "operating",
+      "operator": "遊佐鳥海観光協会",
+      "serves_site_ids": [
+        "SITE-0054",
+        "SITE-0055",
+        "SITE-0013",
+        "SITE-0014",
+        "SITE-0026",
+        "SITE-0046"
+      ],
+      "stops": [
+        "ゆざっとプラザ（JR遊佐駅）",
+        "鳥海温泉 遊楽里"
+      ],
+      "year_round": false,
+      "season": [
+        {
+          "year": 2026,
+          "start": "2026-04-01",
+          "end": "2026-11-30"
+        }
+      ],
+      "operating_days": "daily",
+      "operating_days_confirmed": false,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "0234-72-5666（遊佐鳥海観光協会）",
+      "reception": "遊佐駅 9:00〜17:00（日曜はJRきっぷうりばで受付）。遊楽里 4〜10月 8:00〜19:00、11月 8:00〜16:00",
+      "fare_note": "無料。遊佐駅は氏名・住所・電話番号の記入、遊楽里は身分証明書の提示",
+      "note": "普通タイプ5台×2拠点、先着順。遊佐駅はヘルメットあり。季節は遊楽里の掲載期間（4〜11月）に合わせた（遊佐駅は通年だが冬季は降雪で使えない場合あり）。貸出拠点以外の serves（丸池様・牛渡川・西浜・あぽん西浜）は activities_seed の access_modes に bicycle がある遊佐町内の場所で、距離・所要は未確認。E-Bike（有料ツアー）とは別物。2027年の期間は未確認（データに公式 URL が無い。2026-10-12）",
+      "source": "08編 4.1／10編 3章・6章",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0015",
+      "name": "酒田市の観光レンタサイクル（飛島 旧西村食堂ほか市内9か所）",
+      "mode": "rental_bicycle",
+      "status": "operating",
+      "operator": "酒田市",
+      "serves_site_ids": [
+        "SITE-0028"
+      ],
+      "stops": [
+        "飛島 旧西村食堂"
+      ],
+      "year_round": false,
+      "season": [
+        {
+          "year": 2026,
+          "start": "2026-04-01",
+          "end": "2026-11-30"
+        }
+      ],
+      "operating_days": "daily",
+      "operating_days_confirmed": false,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "",
+      "reception": "記載なし",
+      "fare_note": "無料。予約不可・先着順",
+      "note": "公式は「3月下旬〜11月」。開始日が特定できないため保守的に4月1日とした。飛島への到達は SVC-0007（航路）が前提。2027年の期間は未確認（データに公式 URL が無い。2026-10-12）",
+      "source": "08編 4.1・4.2",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0016",
+      "name": "タクシー 株式会社象潟合同交通（にかほ）",
+      "mode": "taxi",
+      "status": "operating",
+      "operator": "株式会社象潟合同交通",
+      "serves_site_ids": [],
+      "stops": [
+        "にかほ市内（象潟駅・仁賀保駅ほか）"
+      ],
+      "year_round": true,
+      "season": [],
+      "operating_days": "daily",
+      "operating_days_confirmed": true,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "0184-74-3071（タクシー予約）",
+      "reception": "年中無休 8:00〜20:30",
+      "fare_note": "参考：象潟駅→中島台 約5,600円、中島台→元滝→象潟駅 約7,300円（出典未特定）。象潟駅→鉾立 約35分",
+      "note": "福祉タクシーあり。docs/21 §4.6 ではタクシーは常に可。serves_site_ids は空（全域）。冬期閉鎖・夜間通行止めの道路には入れない",
+      "source": "10編 5.4・5.6／05編",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0017",
+      "name": "タクシー 酒田第一タクシー（酒田・遊佐）",
+      "mode": "taxi",
+      "status": "operating",
+      "operator": "酒田第一タクシー",
+      "serves_site_ids": [],
+      "stops": [
+        "酒田市・遊佐町内"
+      ],
+      "year_round": true,
+      "season": [],
+      "operating_days": "daily",
+      "operating_days_confirmed": false,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "0234-22-9444",
+      "reception": "記載なし",
+      "fare_note": "参考：JR酒田駅→各登山口 約17,000円前後",
+      "note": "鳥海山乗合タクシー（SVC-0001）の運行事業者。serves_site_ids は空（全域）",
+      "source": "10編 5.1・5.6・5.8",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    },
+    {
+      "id": "SVC-0018",
+      "name": "タクシー （株）鳥海観光／鳥海観光タクシー（矢島）",
+      "mode": "taxi",
+      "status": "operating",
+      "operator": "株式会社鳥海観光",
+      "serves_site_ids": [],
+      "stops": [
+        "由利本荘市矢島町（矢島駅）"
+      ],
+      "year_round": true,
+      "season": [],
+      "operating_days": "daily",
+      "operating_days_confirmed": false,
+      "specific_dates": [],
+      "excluded_dates": [],
+      "booking": {
+        "required": false,
+        "days_before": null,
+        "deadline_time": null,
+        "min_passengers": null
+      },
+      "phone": "0184-56-2020",
+      "reception": "記載なし",
+      "fare_note": "矢島駅→祓川 タクシー約30分（料金の記載なし）",
+      "note": "祓川方面。桑ノ木台湿原の貸切シャトル（花立クリーンハイツ発）も相談可。serves_site_ids は空（全域）",
+      "source": "10編 5.4・5.6／05編",
+      "source_urls": [],
+      "verified_at": "2026-07-27",
+      "transport_ref": null
+    }
+  ]
+}

@@ -1,0 +1,2680 @@
+{
+ "schema_version": "1.0.0",
+ "generated_at": "2026-10-11",
+ "description": "判定規則の表。docs/21 §4.2",
+ "levels": {
+  "stop": "中止",
+  "caution": "注意",
+  "check": "確認"
+ },
+ "notes": [
+  "evaluator が null の規則は、体験の gating_rule_ids に含まれ months が合えば text を必ず添える",
+  "体験そのものではなく行為の禁止・条件の判定でコード評価しない BLOCK は level=caution または check とした（applies_when に記載）",
+  "クマスプレーは推奨しない（12編 3.5）。携行する場合の注意（航空機輸送不可・有効期限・風向きでの自傷・使用訓練）に限る"
+ ],
+ "rules": [
+  {
+   "id": "GATE-VOL-1",
+   "family": "GATE-VOL",
+   "stage": 3,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "噴火警戒レベル1のとき、山頂・新山周辺のプログラム",
+   "text": {
+    "what": "鳥海山は活火山です。山頂・新山周辺ではヘルメットの持参・着用が条件です",
+    "do": "ヘルメットを持参・着用し、火山ガスについての説明を受けてください",
+    "why": "噴火警戒レベル1の間も、山頂・新山周辺は火山の影響を受ける場所のためです"
+   },
+   "text_en": {
+    "what": "Mt. Chokai is an active volcano. Around the summit and Shinzan, bringing and wearing a helmet is required.",
+    "do": "Bring and wear a helmet, and get a briefing about volcanic gases.",
+    "why": "Even while the volcanic alert level is 1, the area around the summit and Shinzan (新山) is affected by the volcano."
+   },
+   "check_link_id": "jma_volcano_chokai",
+   "source": "12編 3.2／11編 4.1"
+  },
+  {
+   "id": "GATE-VOL-2",
+   "family": "GATE-VOL",
+   "stage": 3,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "volcano_level",
+   "params": {
+    "min_level": 2,
+    "zones": [
+     "summit",
+     "mountain"
+    ],
+    "also_categories": [
+     "hiking_mountaineering"
+    ]
+   },
+   "months": null,
+   "applies_when": "噴火警戒レベル≥2。全登山道と山上を除外（山麓は個別判断で注意）。独立のテストを持つ",
+   "text": {
+    "what": "鳥海山に噴火警戒レベル2以上が発表されています",
+    "do": "登山と山上のプログラムは中止してください",
+    "why": "避難計画は、レベル2の段階で全登山道の閉鎖を想定しているためです"
+   },
+   "text_en": {
+    "what": "Volcanic alert level 2 or higher has been issued for Mt. Chokai (鳥海山).",
+    "do": "Please cancel climbing and all programs on the mountain.",
+    "why": "The evacuation plan assumes that all climbing trails are closed at level 2."
+   },
+   "check_link_id": "jma_volcano_chokai",
+   "source": "12編 3.2／11編 SAFE-01"
+  },
+  {
+   "id": "GATE-VOL-3",
+   "family": "GATE-VOL",
+   "stage": 3,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "volcano_level",
+   "params": {
+    "min_level": 3,
+    "zones": [
+     "summit",
+     "mountain"
+    ],
+    "also_categories": [
+     "hiking_mountaineering"
+    ]
+   },
+   "months": null,
+   "applies_when": "噴火警戒レベル≥3。5合目以上の全プログラム",
+   "text": {
+    "what": "鳥海山に噴火警戒レベル3以上が発表されています",
+    "do": "5合目以上のプログラムはすべて中止してください",
+    "why": "登山道に加え、道路・施設も閉鎖されるためです"
+   },
+   "text_en": {
+    "what": "Volcanic alert level 3 or higher has been issued for Mt. Chokai (鳥海山).",
+    "do": "Please cancel all programs at the 5th station (5合目) and above.",
+    "why": "In addition to the climbing trails, roads and facilities are also closed."
+   },
+   "check_link_id": "jma_volcano_chokai",
+   "source": "12編 3.2／11編 SAFE-02"
+  },
+  {
+   "id": "GATE-VOL-4",
+   "family": "GATE-VOL",
+   "stage": 3,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "volcano_level",
+   "params": {
+    "min_level": 4,
+    "zones": "all"
+   },
+   "months": null,
+   "applies_when": "噴火警戒レベル≥4。山麓を含む全プログラム",
+   "text": {
+    "what": "鳥海山に噴火警戒レベル4以上が発表されています",
+    "do": "山麓を含め、すべてのプログラムを中止してください",
+    "why": "山麓を含め全面中止となるためです（にかほ市観音森地区、遊佐町升川・三ノ俣地区が特定地域）"
+   },
+   "text_en": {
+    "what": "Volcanic alert level 4 or higher has been issued for Mt. Chokai (鳥海山).",
+    "do": "Please cancel all programs, including those at the foot of the mountain.",
+    "why": "All programs are cancelled, including at the foot of the mountain (the specified areas are the Kannonmori (観音森) district of Nikaho City (にかほ市) and the Masukawa (升川) and Sannomata (三ノ俣) districts of Yuza Town (遊佐町))."
+   },
+   "check_link_id": "jma_volcano_chokai",
+   "source": "12編 3.2／11編 SAFE-03"
+  },
+  {
+   "id": "GATE-VOL-5",
+   "family": "GATE-VOL",
+   "stage": 3,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "山頂・新山を含む行程（レベル1）",
+   "text": {
+    "what": "山頂・新山を含む行程では、噴火時の避難経路を事前に決めておく必要があります",
+    "do": "新山なら百宅口、鳥海湖なら象潟口へ避難する経路を確認してください",
+    "why": "噴火口から一番離れる登山道を使うのが原則のためです"
+   },
+   "text_en": {
+    "what": "On routes that include the summit and Shinzan (新山), you need to decide your evacuation route in case of an eruption in advance.",
+    "do": "Please check the evacuation route: from Shinzan, toward the Momoyake trailhead (百宅口); from Lake Chokai (鳥海湖), toward the Kisakata trailhead (象潟口).",
+    "why": "The basic rule is to take the climbing trail that leads farthest away from the crater."
+   },
+   "check_link_id": "jma_volcano_chokai",
+   "source": "12編 3.2／11編 4.1⑤"
+  },
+  {
+   "id": "GATE-VOL-6",
+   "family": "GATE-VOL",
+   "stage": 3,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "企画旅行として催行する場合（事業者向け）",
+   "text": {
+    "what": "標準旅行業約款の特別補償は、国内旅行では噴火起因の傷害を免責としています",
+    "do": "企画旅行では、約款外の保険の手当てと説明があるか確認してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "Under the Standard Travel Agency Terms and Conditions (標準旅行業約款), the special compensation for domestic travel does not cover injuries caused by volcanic eruptions.",
+    "do": "For organized tours (企画旅行), please check that insurance outside these terms has been arranged and explained.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.2／11編 SAFE-17"
+  },
+  {
+   "id": "GATE-WX-1",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "warning",
+   "params": {
+    "kind": "special"
+   },
+   "months": null,
+   "applies_when": "特別警報が発表中（すべての体験）",
+   "text": {
+    "what": "体験の地域に特別警報が発表されています",
+    "do": "すべての予定を中止し、身の安全を確保してください",
+    "why": "重大な災害が起こるおそれが著しく大きいときに発表されるためです"
+   },
+   "text_en": {
+    "what": "An emergency warning (特別警報) has been issued for the area of the activity.",
+    "do": "Please cancel all plans and keep yourself safe.",
+    "why": "Emergency warnings are issued when the risk of a serious disaster is extremely high."
+   },
+   "check_link_id": "jma_warning",
+   "source": "12編 3.3"
+  },
+  {
+   "id": "GATE-WX-2",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "warning",
+   "params": {
+    "kind": "warning",
+    "types": [
+     "大雨",
+     "暴風",
+     "大雪",
+     "暴風雪",
+     "波浪"
+    ],
+    "min_difficulty": "L2",
+    "min_weather_dependency": "W3",
+    "water_outdoor": true,
+    "outdoor_only": true
+   },
+   "months": null,
+   "applies_when": "大雨・暴風・大雪・暴風雪・波浪の警報が体験の市町村に発表中 AND（L2以上 OR W3以上 OR 屋外の水上）",
+   "text": {
+    "what": "体験の市町村に大雨・暴風・大雪・暴風雪・波浪のいずれかの警報が出ています",
+    "do": "屋外の山歩きと水上の活動は中止してください",
+    "why": "撤退に時間がかかる行程や水上には、逃げ場がないためです"
+   },
+   "text_en": {
+    "what": "A warning for heavy rain, storm, heavy snow, snowstorm or high waves has been issued for the municipality of the activity.",
+    "do": "Please cancel outdoor mountain walks and water activities.",
+    "why": "On routes that take a long time to retreat from, and on the water, there is nowhere to escape."
+   },
+   "check_link_id": "jma_warning",
+   "source": "12編 3.3"
+  },
+  {
+   "id": "GATE-WX-3",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "warning",
+   "params": {
+    "kind": "advisory",
+    "types": [
+     "大雨",
+     "暴風",
+     "大雪",
+     "暴風雪",
+     "波浪"
+    ],
+    "min_difficulty": "L4"
+   },
+   "months": null,
+   "applies_when": "同上の注意報 AND L4以上（高山帯・稜線）",
+   "text": {
+    "what": "体験の市町村に大雨・暴風・大雪・暴風雪・波浪のいずれかの注意報が出ています",
+    "do": "高山帯・稜線の行程は中止してください",
+    "why": "撤退に4時間以上かかり、逃げ場が御浜・滝の小屋しかないためです"
+   },
+   "text_en": {
+    "what": "An advisory for heavy rain, storm, heavy snow, snowstorm or high waves has been issued for the municipality of the activity.",
+    "do": "Please cancel routes in the alpine zone and on the ridges.",
+    "why": "Retreating takes 4 hours or more, and the only places to shelter are Ohama hut (御浜) and Takinokoya hut (滝の小屋)."
+   },
+   "check_link_id": "jma_warning",
+   "source": "12編 3.3"
+  },
+  {
+   "id": "GATE-WX-4",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": "warning",
+   "params": {
+    "kind": "advisory",
+    "types": [
+     "大雨",
+     "暴風",
+     "大雪",
+     "暴風雪",
+     "波浪"
+    ],
+    "min_difficulty": "L2",
+    "max_difficulty": "L3"
+   },
+   "months": null,
+   "applies_when": "同上の注意報 AND L2〜L3。低標高・屋内の代替を併記（SUBSTITUTE）",
+   "text": {
+    "what": "体験の市町村に大雨・暴風・大雪・暴風雪・波浪のいずれかの注意報が出ています",
+    "do": "低標高や屋内の代わりの予定も用意してください",
+    "why": "天候が悪化したときに、すぐ切り替えられるようにするためです"
+   },
+   "text_en": {
+    "what": "An advisory for heavy rain, storm, heavy snow, snowstorm or high waves has been issued for the municipality of the activity.",
+    "do": "Please also prepare an alternative plan at low elevation or indoors.",
+    "why": "This is so that you can switch right away if the weather gets worse."
+   },
+   "check_link_id": "jma_warning",
+   "source": "12編 3.3"
+  },
+  {
+   "id": "GATE-WX-5",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "SUBSTITUTE",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "雷注意報 AND 稜線滞在を含む L4以上の行程",
+   "text": {
+    "what": "雷注意報が出ている日に、稜線にいる時間帯があります",
+    "do": "稜線の行動を午前中に収めるか、御浜までに短縮してください",
+    "why": "稜線で雷に遭うのを避けるためです"
+   },
+   "text_en": {
+    "what": "A thunderstorm advisory is in effect on a day when you will spend time on a ridge.",
+    "do": "Please finish your time on the ridge in the morning, or shorten the route to end at Ohama (御浜).",
+    "why": "This is to avoid being caught by lightning on the ridge."
+   },
+   "check_link_id": "jma_warning",
+   "source": "12編 3.3"
+  },
+  {
+   "id": "GATE-WX-6",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "前日〜当日の降水 AND 渡渉・沢沿い（二ノ滝渓谷・高瀬峡・猿倉口）。降水はコードで判定しないため添える規則とし、表示は注意",
+   "text": {
+    "what": "二ノ滝渓谷・高瀬峡・猿倉口（鶯川）には渡渉や沢沿いの区間があります",
+    "do": "前日〜当日に雨が降ったら、渡渉・沢沿いの行程は中止してください",
+    "why": "上流域で降った雨でも増水するためです"
+   },
+   "text_en": {
+    "what": "Ninotaki Gorge (二ノ滝渓谷), Takase Gorge (高瀬峡) and the Sarukura trailhead (猿倉口) along the Uguisu River (鶯川) have stream crossings and sections along streams.",
+    "do": "If it rains on the day before or on the day itself, please cancel routes with stream crossings or sections along streams.",
+    "why": "Streams can rise even from rain that fell upstream."
+   },
+   "check_link_id": "jma_warning",
+   "source": "12編 3.3"
+  },
+  {
+   "id": "GATE-WX-7",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": "heat",
+   "params": {
+    "tmax_c": 31,
+    "tmax_c_danger": 35,
+    "tmax_c_basis": "環境省 熱中症予防情報サイト「暑さ指数（WBGT）について」の運動に関する指針（日本スポーツ協会「スポーツ活動中の熱中症予防ガイドブック」2019）の気温（参考）: 31℃以上35℃未満＝WBGT 28以上31未満＝厳重警戒（激しい運動は中止）、35℃以上＝WBGT 31以上＝運動は原則中止。https://www.wbgt.env.go.jp/wbgt.php（2026-10-12 取得）。予報は日最高気温しか無いので気温の参考値で判定する",
+    "afternoon_only": true,
+    "zones": [
+     "foothill",
+     "coast"
+    ],
+    "fallback_months": [
+     7,
+     8
+    ],
+    "danger_text": {
+     "what": "予想最高気温が35℃以上の日です。低標高の里山・海辺の午後は熱中症の危険が大きい時間です",
+     "do": "午後の屋外の体験は取りやめ、屋内の体験に替えてください",
+     "why": "気温35℃以上は暑さ指数（WBGT）31以上の「運動は原則中止」に当たる目安です（日本スポーツ協会の熱中症予防運動指針）"
+    }
+   },
+   "months": null,
+   "applies_when": "予想最高気温が31℃以上（暑さ指数28以上の「厳重警戒」の気温の目安）AND 午後 AND 低標高の里山・海辺。35℃以上（暑さ指数31以上の「運動は原則中止」の目安）は強い文。予報が無ければ7〜8月に添える",
+   "text": {
+    "what": "低標高の里山・海辺は、暑い日の午後に熱中症のおそれがある場所です",
+    "do": "暑い日は午前に回すか、時間を短くしてください。10〜20分おきに休み、水分・塩分をとってください",
+    "why": "予想最高気温31℃以上は暑さ指数（WBGT）28以上の「厳重警戒」に当たり、激しい運動は避ける目安です（日本スポーツ協会の熱中症予防運動指針）"
+   },
+   "text_en": {
+    "what": "Low-lying satoyama (里山, village woodlands) and seaside areas carry a risk of heatstroke on hot afternoons.",
+    "do": "On hot days, please move the activity to the morning or make it shorter. Rest every 10-20 minutes and take water and salt.",
+    "why": "A forecast high of 31°C or above corresponds to a heat index (WBGT) of 28 or above, the \"Severe Warning\" level, at which strenuous exercise should be avoided (Japan Sport Association guidelines for preventing heatstroke during exercise)."
+   },
+   "check_link_id": null,
+   "source": "12編 3.3／11編 SAFE-14／環境省 熱中症予防情報サイト（運動に関する指針の気温の参考値）"
+  },
+  {
+   "id": "GATE-WX-8",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    11,
+    12
+   ],
+   "applies_when": "11〜12月 AND 海岸部の屋外（十六羅漢岩・三崎公園・象潟海岸）",
+   "text": {
+    "what": "11〜12月の海岸部は冬季雷「鰤起こし」の時期です（雷日数は11月7.2日・12月5.9日）",
+    "do": "雷注意報が出ている日は、海岸の屋外の予定を控えてください",
+    "why": "降水も年間で最大級の時期のためです（酒田222.0mm・矢島287.0mm）"
+   },
+   "text_en": {
+    "what": "From November to December, the coast is in the season of winter thunder called \"buri-okoshi\" (鰤起こし) (thunder days: 7.2 in November, 5.9 in December).",
+    "do": "On days with a thunderstorm advisory, please avoid outdoor plans on the coast.",
+    "why": "This is also one of the wettest times of the year (Sakata (酒田) 222.0 mm, Yashima (矢島) 287.0 mm)."
+   },
+   "check_link_id": "jma_warning",
+   "source": "12編 3.3"
+  },
+  {
+   "id": "GATE-WX-9",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    12,
+    1,
+    2
+   ],
+   "applies_when": "飛島航路を含む AND 12〜2月",
+   "text": {
+    "what": "12〜2月の飛島航路は欠航が続くことがあります（2025-26シーズンは22日連続欠航）",
+    "do": "代わりの日程を前提に組み、島で足止めになる可能性を見込んでください",
+    "why": "代船は風速12m/s以上または波高1.5m以上で発航を中止するためです"
+   },
+   "text_en": {
+    "what": "From December to February, the Tobishima (飛島) ferry can be cancelled for days in a row (in the 2025-26 season, it was cancelled for 22 days in a row).",
+    "do": "Please plan with a backup date, and allow for the possibility of being stranded on the island.",
+    "why": "The replacement vessel does not sail when the wind speed is 12 m/s or more or the wave height is 1.5 m or more."
+   },
+   "check_link_id": "tobishima_ferry",
+   "source": "12編 3.3"
+  },
+  {
+   "id": "GATE-WX-10",
+   "family": "GATE-WX",
+   "stage": 4,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "山頂・稜線に滞在する行程（通年）。気温は推定値",
+   "text": {
+    "what": "盛夏でも山頂の平均気温は10〜12℃、明け方は10℃未満（推定値）。5月・10月は氷点下になり得ます",
+    "do": "季節を問わず、防寒着を持って行ってください",
+    "why": "風速1m/sあたり体感温度が約1℃下がるためです"
+   },
+   "text_en": {
+    "what": "Even in midsummer, the average temperature at the summit is 10-12°C, and below 10°C around dawn (estimates). In May and October it can drop below freezing.",
+    "do": "Please bring warm clothing in every season.",
+    "why": "The perceived temperature drops by about 1°C for every 1 m/s of wind."
+   },
+   "check_link_id": null,
+   "source": "12編 3.3"
+  },
+  {
+   "id": "GATE-SNOW-1",
+   "family": "GATE-SNOW",
+   "stage": 4,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "積雪期のバックカントリー・雪原ハイク・氷柱巡り",
+   "text": {
+    "what": "積雪期の雪原やバックカントリーには、ホワイトアウト・雪崩・沢の踏み抜きの危険があります",
+    "do": "経験者ガイドと行き、ビーコン・プローブ・ショベルを持ってください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "In the snow season, snowfields and the backcountry carry the risks of whiteouts, avalanches, and breaking through snow into streams.",
+    "do": "Please go with an experienced guide and carry an avalanche beacon, probe and shovel.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.4／11編 SAFE-07"
+  },
+  {
+   "id": "GATE-SNOW-2",
+   "family": "GATE-SNOW",
+   "stage": 4,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "降雪直後または気温急上昇時 AND 積雪斜面。当日の状況はコードで判定しないため添える規則とし、表示は注意",
+   "text": {
+    "what": "降雪の直後や、気温が急に上がった時の積雪斜面は雪崩のおそれがあります",
+    "do": "降雪直後・気温の急上昇時は、積雪斜面での行動を中止してください",
+    "why": "雪崩に巻き込まれるのを避けるためです"
+   },
+   "text_en": {
+    "what": "Right after snowfall, or when the temperature rises sharply, snow-covered slopes are at risk of avalanches.",
+    "do": "At those times, stop any activity on snow-covered slopes.",
+    "why": "This is to avoid being caught in an avalanche."
+   },
+   "check_link_id": null,
+   "source": "12編 3.4／11編 4.2"
+  },
+  {
+   "id": "GATE-SNOW-3",
+   "family": "GATE-SNOW",
+   "stage": 4,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    6,
+    7
+   ],
+   "applies_when": "6月〜7月中旬 AND 湯ノ台口・各コースの雪渓通過",
+   "text": {
+    "what": "6月〜7月中旬は、湯ノ台口ほか各コースで雪渓を通過します",
+    "do": "アイゼンを持ち、ツアーでは旅行日程にも明記してください",
+    "why": "日程に明記がないと、標準旅行業約款の特別補償が及ばない可能性があるためです"
+   },
+   "text_en": {
+    "what": "From June to mid-July, the Yunodai trailhead (湯ノ台口) route and the other courses cross snowfields.",
+    "do": "Please carry crampons, and for tours, also state this in the travel itinerary.",
+    "why": "If it is not stated in the itinerary, the special compensation under the Standard Travel Agency Terms and Conditions (標準旅行業約款) may not apply."
+   },
+   "check_link_id": null,
+   "source": "12編 3.4／11編 SAFE-05"
+  },
+  {
+   "id": "GATE-SNOW-4",
+   "family": "GATE-SNOW",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "applies_when": "7月中旬まで AND 矢島口",
+   "text": {
+    "what": "7月中旬までの矢島口は、行程の半分以上が雪渓です",
+    "do": "難易度が1段階上がると考え、雪渓の装備と経験を確認してください",
+    "why": "雪渓の通過で、実質的に難易度が1段階上がるためです"
+   },
+   "text_en": {
+    "what": "Until mid-July, more than half of the route from the Yashima trailhead (矢島口) is on snowfields.",
+    "do": "Treat the difficulty as one level higher, and check your snowfield gear and experience.",
+    "why": "Crossing the snowfields effectively raises the difficulty by one level."
+   },
+   "check_link_id": null,
+   "source": "12編 3.4／08編 1.1"
+  },
+  {
+   "id": "GATE-SNOW-5",
+   "family": "GATE-SNOW",
+   "stage": 4,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "snow_period",
+   "params": {
+    "months": [
+     6,
+     7
+    ],
+    "until": "7月下旬"
+   },
+   "months": null,
+   "applies_when": "残雪期（6月〜7月下旬）AND 鳥海湖周回",
+   "text": {
+    "what": "6月〜7月下旬の鳥海湖周回には、残雪のトラバースがあります",
+    "do": "残雪が消えるまで、鳥海湖の周回は行程に入れないでください",
+    "why": "残雪のトラバースは大変危険なためです"
+   },
+   "text_en": {
+    "what": "From June to late July, the loop around Lake Chokai (鳥海湖) includes traverses across lingering snow.",
+    "do": "Do not include the Lake Chokai loop in your route until the lingering snow has melted.",
+    "why": "Traversing lingering snow is very dangerous."
+   },
+   "check_link_id": null,
+   "source": "12編 3.4／08編 1.1"
+  },
+  {
+   "id": "GATE-SNOW-6",
+   "family": "GATE-SNOW",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "積雪期 AND 鳥海山登山ガイド協会のガイドを前提",
+   "text": {
+    "what": "鳥海山登山ガイド協会の積雪期ガイドは「森林限界まで」です",
+    "do": "森林限界より上のバックカントリーは、別にガイドを手配してください",
+    "why": "森林限界より上は、同協会の積雪期ガイドの範囲外のためです"
+   },
+   "text_en": {
+    "what": "The snow-season guiding of the Chokaisan Mountain Guide Association (鳥海山登山ガイド協会) goes only \"up to the tree line\".",
+    "do": "For the backcountry above the tree line, please arrange a separate guide.",
+    "why": "Above the tree line is outside the scope of the association's snow-season guiding."
+   },
+   "check_link_id": null,
+   "source": "12編 3.4／11編 SAFE-10b"
+  },
+  {
+   "id": "GATE-SNOW-7",
+   "family": "GATE-SNOW",
+   "stage": 4,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "snow_period",
+   "params": {
+    "months": [
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "self_guided_only": true,
+    "sites": [
+     "獅子ヶ鼻湿原",
+     "中島台"
+    ]
+   },
+   "months": null,
+   "applies_when": "冬期 AND 獅子ヶ鼻湿原・中島台 AND 自力（self_guided）。冬期の月は ACT-0205 の期間（5〜11月）の外として置いた",
+   "text": {
+    "what": "冬期の獅子ヶ鼻湿原・中島台には、自力では入れません",
+    "do": "冬期はガイド付きの回を選んでください",
+    "why": "冬期は通常アクセス不可で、ガイド付きの回のみ入域できるためです"
+   },
+   "text_en": {
+    "what": "In winter, you cannot enter Shishigahana Wetland (獅子ヶ鼻湿原) or Nakajimadai (中島台) on your own.",
+    "do": "In winter, please choose a guided session.",
+    "why": "In winter, the area is normally closed to access, and entry is possible only on guided sessions."
+   },
+   "check_link_id": null,
+   "source": "12編 3.4／08編 2.5"
+  },
+  {
+   "id": "GATE-SNOW-8",
+   "family": "GATE-SNOW",
+   "stage": 4,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    10,
+    11,
+    12
+   ],
+   "applies_when": "10月中旬以降の登山",
+   "text": {
+    "what": "鳥海山の初冠雪は例年10月上〜中旬です",
+    "do": "10月中旬以降の登山は、積雪期の装備で計画してください",
+    "why": "単独行の遭難が多いとされる時期でもあるためです"
+   },
+   "text_en": {
+    "what": "The first snow on the peak of Mt. Chokai (鳥海山) usually comes in early to mid-October.",
+    "do": "For climbs from mid-October onward, please plan with snow-season gear.",
+    "why": "It is also a period said to have frequent accidents involving solo climbers."
+   },
+   "check_link_id": null,
+   "source": "12編 3.4"
+  },
+  {
+   "id": "GATE-BEAR-1",
+   "family": "GATE-BEAR",
+   "stage": 4,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "bear_area_ban",
+   "params": {
+    "source": "notices.json",
+    "pref": "akita"
+   },
+   "months": null,
+   "applies_when": "実施地が秋田県の入山禁止地域に含まれる（§4.5 極めて危険）",
+   "text": {
+    "what": "実施地が、秋田県の設定するクマの入山禁止地域に含まれています",
+    "do": "この体験は取りやめてください。代わりのコースへの変更でも入らないでください",
+    "why": "県が「鈴やラジオ等の一般的な対策では事故を防ぐことが困難」としているためです"
+   },
+   "text_en": {
+    "what": "This place is inside a bear no-entry area set by Akita Prefecture.",
+    "do": "Cancel this activity, and do not enter even by switching to another course.",
+    "why": "The prefecture states that \"it is difficult to prevent accidents with general measures such as bells or radios.\""
+   },
+   "check_link_id": "kumadas",
+   "source": "12編 3.5／11編 SAFE-11b"
+  },
+  {
+   "id": "GATE-BEAR-2",
+   "family": "GATE-BEAR",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": "bear_level",
+   "params": {
+    "stage": "caution",
+    "stale_days": 30
+   },
+   "months": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "applies_when": "4〜11月の山域・里山プログラム（§4.5 注意）",
+   "text": {
+    "what": "4月〜11月の山・里山は、ツキノワグマが出没する時期です",
+    "do": "クマダスで直近の出没を確認し、鈴を持ち、複数で行動してください",
+    "why": "クマとの遭遇を避けるためです。ゴミは持ち帰ってください"
+   },
+   "text_en": {
+    "what": "April to November is the season when Asian black bears appear in the mountains and satoyama (village woodlands).",
+    "do": "Check recent sightings on Kumadas, carry a bear bell, and move in a group.",
+    "why": "This is to avoid encounters with bears. Please take your garbage home."
+   },
+   "check_link_id": "kumadas",
+   "source": "12編 3.5／11編 SAFE-11"
+  },
+  {
+   "id": "GATE-BEAR-3",
+   "family": "GATE-BEAR",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": "bear_level",
+   "params": {
+    "stage": "alert",
+    "notice_kind": "akita_bear_warning",
+    "stale_days": 30
+   },
+   "months": null,
+   "applies_when": "秋田県のクマ出没警報が発令中（§4.5 警戒。期間・出典は notices から添える）",
+   "text": {
+    "what": "秋田県のクマ出没警報が発令されています",
+    "do": "クマダスで最新の出没情報を確認してから出かけてください",
+    "why": "県が、出没への警戒を呼びかけている期間のためです"
+   },
+   "text_en": {
+    "what": "Akita Prefecture (秋田県) has issued a bear sighting warning (クマ出没警報).",
+    "do": "Please check the latest sighting information on Kumadas (クマダス) before you set out.",
+    "why": "The prefecture is calling for vigilance against bears during this period."
+   },
+   "check_link_id": "kumadas",
+   "source": "12編 3.5／11編 4.3"
+  },
+  {
+   "id": "GATE-BEAR-4",
+   "family": "GATE-BEAR",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    4,
+    5,
+    9,
+    10,
+    11
+   ],
+   "applies_when": "早朝・夕方 AND 春・秋。春・秋の月は12編に無く、4〜5月・9〜11月と置いた",
+   "text": {
+    "what": "春・秋の早朝と夕方はクマの出没が集中し、山菜・きのこの時期とも重なります",
+    "do": "早朝・夕方の山歩きは避けるか、複数で行動してください",
+    "why": "出没の多い時間帯と、山に入る人が増える時期が重なるためです"
+   },
+   "text_en": {
+    "what": "In spring and autumn, bear sightings concentrate in the early morning and evening, which also overlaps with the wild-vegetable and mushroom seasons.",
+    "do": "Avoid mountain walks in the early morning and evening, or move in a group.",
+    "why": "The hours with the most sightings coincide with the season when more people go into the mountains."
+   },
+   "check_link_id": "kumadas",
+   "source": "12編 3.5／11編 4.3"
+  },
+  {
+   "id": "GATE-BEAR-5",
+   "family": "GATE-BEAR",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": "bear_level",
+   "params": {
+    "stage": "alert",
+    "areas": [
+     "矢島口（祓川）方面",
+     "猿倉温泉地区"
+    ]
+   },
+   "months": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "applies_when": "実施地が矢島口（祓川）方面・猿倉温泉地区（§4.5 警戒）",
+   "text": {
+    "what": "2026年7月5日、由利本荘市鳥海町猿倉でフキ採り中の人身被害がありました",
+    "do": "クマダスで直近の出没を確認し、複数で行動してください",
+    "why": "鳥海国定公園の利用動線と重なる地区のためです"
+   },
+   "text_en": {
+    "what": "On July 5, 2026, a person was injured by a bear while picking butterbur (フキ) in Sarukura, Chokai-machi, Yurihonjo City (由利本荘市鳥海町猿倉).",
+    "do": "Please check recent sightings on Kumadas (クマダス) and move in a group.",
+    "why": "This district overlaps with the routes visitors use in Chokai Quasi-National Park (鳥海国定公園)."
+   },
+   "check_link_id": "kumadas",
+   "source": "12編 3.5／11編 4.3"
+  },
+  {
+   "id": "GATE-BEAR-6",
+   "family": "GATE-BEAR",
+   "stage": 4,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "山小屋周辺を通過する行程",
+   "text": {
+    "what": "山小屋の周辺では熊鈴を鳴らさないのが地元のマナーです",
+    "do": "鈴は常に鳴らさず、区間に応じて切り替えてください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "Around mountain huts, the local etiquette is not to ring bear bells.",
+    "do": "Do not keep your bell ringing all the time; switch it on and off depending on the section.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.5"
+  },
+  {
+   "id": "GATE-DAY-1",
+   "family": "GATE-DAY",
+   "stage": 6,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": "daylight_end",
+   "params": {
+    "ref": "sunset",
+    "offset_min": -60,
+    "outdoor_only": true,
+    "table": "09編 10.3"
+   },
+   "months": null,
+   "applies_when": "推定終了時刻 > 日の入り − 60分 AND 屋外。ヘッドランプを条件にする",
+   "text": {
+    "what": "この行程は、日の入りの60分前より後に終わる見込みです",
+    "do": "ヘッドランプを持ち、早めに行動を終えてください",
+    "why": "暗くなると足もとが見えにくくなるためです"
+   },
+   "text_en": {
+    "what": "This route is expected to finish later than 60 minutes before sunset.",
+    "do": "Please carry a headlamp and finish your activity early.",
+    "why": "When it gets dark, it becomes hard to see your footing."
+   },
+   "check_link_id": null,
+   "source": "12編 3.6"
+  },
+  {
+   "id": "GATE-DAY-2",
+   "family": "GATE-DAY",
+   "stage": 6,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "daylight_end",
+   "params": {
+    "ref": "civil_twilight_end",
+    "offset_min": 0,
+    "min_difficulty": "L2",
+    "table": "09編 10.3"
+   },
+   "months": null,
+   "applies_when": "推定終了時刻 > 市民薄明終了 AND L2以上。短縮コースへ（SUBSTITUTE）",
+   "text": {
+    "what": "この行程は、日没後の薄明るい時間が終わった後に終わる見込みです",
+    "do": "短いコースに替えるか、出発を早めてください",
+    "why": "暗くなってからの山道は、道迷いや転倒のおそれがあるためです"
+   },
+   "text_en": {
+    "what": "This route is expected to finish after the twilight following sunset has ended.",
+    "do": "Please switch to a shorter course or start earlier.",
+    "why": "On mountain trails after dark, there is a risk of getting lost or falling."
+   },
+   "check_link_id": null,
+   "source": "12編 3.6"
+  },
+  {
+   "id": "GATE-DAY-3",
+   "family": "GATE-DAY",
+   "stage": 6,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "summit_daytrip_start",
+   "params": {
+    "ref": "civil_twilight_start",
+    "table": "09編 10.3"
+   },
+   "months": null,
+   "applies_when": "山頂日帰り（往復11〜12時間）AND 出発 > 市民薄明開始。前泊＋未明出発、または御浜までの短縮へ。文の数値は 12編 3.6 の8月15日の計算（市民薄明開始4:25）",
+   "text": {
+    "what": "山頂日帰りは往復11〜12時間かかります",
+    "do": "前泊して未明に出発するか、御浜までに短縮してください",
+    "why": "日の長い8月中旬でも、市民薄明の始まり（4時25分ごろ）と同時に出発して、ようやく日没前に下山できる計算のためです"
+   },
+   "text_en": {
+    "what": "A day trip to the summit takes 11-12 hours round trip.",
+    "do": "Please stay overnight nearby the night before and start before dawn, or shorten the route to end at Ohama (御浜).",
+    "why": "Even in mid-August, when the days are long, the calculation shows that if you start at the beginning of civil twilight (around 4:25 am), you only just get down before sunset."
+   },
+   "check_link_id": null,
+   "source": "12編 3.6"
+  },
+  {
+   "id": "GATE-DAY-4",
+   "family": "GATE-DAY",
+   "stage": 6,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "applies_when": "山頂日帰り AND 7月下旬以降。7月は月単位で添える",
+   "text": {
+    "what": "7月下旬以降の山頂日帰りは、前泊が条件です",
+    "do": "前泊し、ヘッドランプを必ず持ってください",
+    "why": "日没が早まる時期のためです（遊佐鳥海観光協会は、8月の時点でヘッドランプ必携としています）"
+   },
+   "text_en": {
+    "what": "From late July onward, a day trip to the summit requires staying overnight nearby the night before.",
+    "do": "Please stay overnight the night before, and be sure to carry a headlamp.",
+    "why": "This is the time of year when sunset comes earlier (the Yuza Chokai Tourism Association (遊佐鳥海観光協会) says a headlamp is essential as of August)."
+   },
+   "check_link_id": null,
+   "source": "12編 3.6"
+  },
+  {
+   "id": "GATE-DAY-5",
+   "family": "GATE-DAY",
+   "stage": 6,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "entry_deadline",
+   "params": {
+    "deadline": "14:00",
+    "descend_by": "16:00"
+   },
+   "months": null,
+   "applies_when": "中島台・獅子ヶ鼻湿原 AND 到着予定 > 14:00",
+   "text": {
+    "what": "獅子ヶ鼻湿原（中島台レクリエーションの森）は入山14時まで、16時までに下山です",
+    "do": "午後に入る行程は組まないでください",
+    "why": "往復に概ね2〜3時間かかり、下山の時刻に間に合わないためです"
+   },
+   "text_en": {
+    "what": "Entry to the Shishigahana Wetland (Nakajimadai Recreation Forest) trail is until 14:00 and you must be out by 16:00.",
+    "do": "Do not plan to enter in the afternoon.",
+    "why": "The round trip takes roughly 2-3 hours, so you would not be out by the closing time."
+   },
+   "check_link_id": null,
+   "source": "12編 3.6"
+  },
+  {
+   "id": "GATE-DAY-6",
+   "family": "GATE-DAY",
+   "stage": 6,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "夕日の名所（十六羅漢岩・三崎公園・飛島）を含む",
+   "text": {
+    "what": "夕日の名所（十六羅漢岩・三崎公園・飛島）を含む行程です",
+    "do": "日の入り時刻の30分前に現地に着くように組んでください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "This route includes a famous sunset spot (Juroku Rakan Rocks (十六羅漢岩), Misaki Park (三崎公園) or Tobishima (飛島)).",
+    "do": "Please plan to arrive 30 minutes before sunset.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.6"
+  },
+  {
+   "id": "GATE-DAY-7",
+   "family": "GATE-DAY",
+   "stage": 6,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "下山を含む行程",
+   "text": {
+    "what": "にかほ市観光協会は「登山事故の8割が下山中に発生」と注意しています",
+    "do": "下山の時間に余裕を持たせてください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "The Nikaho City Tourism Association (にかほ市観光協会) warns that \"80% of mountain accidents happen during the descent.\"",
+    "do": "Please allow plenty of time for the descent.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.6"
+  },
+  {
+   "id": "GATE-SOLO-1",
+   "family": "GATE-SOLO",
+   "stage": 8,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "party_size = 1 AND 登山系。人数での判定は12編に評価器の指定が無いため添える規則とし、文は1人の場合の形にした",
+   "text": {
+    "what": "1人での登山は、遭難時の死者・行方不明率が15.3％で、複数行動（5.5％）の約2.8倍です",
+    "do": "1人の場合は、同行者を見つけるか、ガイドを手配してください",
+    "why": "1人では、遭難したときに助けを求めにくいためです"
+   },
+   "text_en": {
+    "what": "In mountain accidents, the rate of death or going missing is 15.3% for solo climbers, about 2.8 times that of groups (5.5%).",
+    "do": "If you are alone, find a companion or arrange a guide.",
+    "why": "When you are alone, it is hard to get help if you have an accident."
+   },
+   "check_link_id": null,
+   "source": "12編 3.7／11編 SAFE-08"
+  },
+  {
+   "id": "GATE-SOLO-2",
+   "family": "GATE-SOLO",
+   "stage": 8,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "solo_hard",
+   "params": {
+    "party_size": 1,
+    "difficulty": "L5"
+   },
+   "months": null,
+   "applies_when": "party_size = 1 AND L5。ガイド同行のL4コースへ（SUBSTITUTE）",
+   "text": {
+    "what": "長坂道など難易度L5の行程は、年間登山者が極めて少ない上級者向けです",
+    "do": "1人では行かず、ガイド同行のL4コースに替えてください",
+    "why": "人の少ない上級コースで1人になると、事故の発見が遅れるおそれがあるためです"
+   },
+   "text_en": {
+    "what": "Routes with difficulty L5, such as the Nagasaka trail (長坂道), are for advanced climbers and see very few climbers a year.",
+    "do": "Do not go alone; please switch to an L4 course with a guide.",
+    "why": "If you are alone on an advanced course with few people, an accident may not be noticed for a long time."
+   },
+   "check_link_id": null,
+   "source": "12編 3.7／08編 1.1"
+  },
+  {
+   "id": "GATE-SOLO-3",
+   "family": "GATE-SOLO",
+   "stage": 8,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "solo_hard",
+   "params": {
+    "party_size": 1,
+    "snow_season_outdoor": true
+   },
+   "months": null,
+   "applies_when": "party_size = 1 AND 積雪期の屋外",
+   "text": {
+    "what": "積雪期の屋外の行程に、1人で参加する予定になっています",
+    "do": "1人では行かず、複数人で行動してください",
+    "why": "遊佐鳥海観光協会と県が、単独行動を避け複数で行動するよう呼びかけているためです"
+   },
+   "text_en": {
+    "what": "You are planning to join an outdoor route in the snow season alone.",
+    "do": "Do not go alone; please go with other people.",
+    "why": "The Yuza Chokai Tourism Association (遊佐鳥海観光協会) and the prefecture ask people not to act alone and to move in groups."
+   },
+   "check_link_id": null,
+   "source": "12編 3.7／08編 2.2／11編 4.3"
+  },
+  {
+   "id": "GATE-SOLO-4",
+   "family": "GATE-SOLO",
+   "stage": 7,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "min_participants",
+   "params": {},
+   "months": null,
+   "applies_when": "party_size < 最少催行人数（定員と同じ⑦段で評価。§4.3）",
+   "text": {
+    "what": "人数が、この体験の最少催行人数に届いていません",
+    "do": "人数をそろえるか、別の体験を選んでください",
+    "why": "最少催行人数に満たない回は実施されないためです"
+   },
+   "text_en": {
+    "what": "Your group is smaller than the minimum number of participants for this activity.",
+    "do": "Please gather enough people, or choose another activity.",
+    "why": "Sessions that do not reach the minimum number of participants do not run."
+   },
+   "check_link_id": null,
+   "source": "12編 3.7／08編 11.3"
+  },
+  {
+   "id": "GATE-SOLO-5",
+   "family": "GATE-SOLO",
+   "stage": 8,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "party_size = 1 AND 獅子ヶ鼻湿原（早朝深夜も含めて添える）",
+   "text": {
+    "what": "にかほ市観光協会は、獅子ヶ鼻湿原への早朝深夜・単独入山の自粛を求めています",
+    "do": "1人での入山や、早朝・深夜の入山はしないでください",
+    "why": "地元の観光協会が、自粛を求めているためです"
+   },
+   "text_en": {
+    "what": "The Nikaho City Tourism Association asks visitors to refrain from entering Shishigahana Wetland alone or in the early morning or late at night.",
+    "do": "Do not enter alone, or in the early morning or late at night.",
+    "why": "The local tourism association asks visitors to refrain from this."
+   },
+   "check_link_id": null,
+   "source": "12編 3.7／13編 6章"
+  },
+  {
+   "id": "GATE-AGE-1",
+   "family": "GATE-AGE",
+   "stage": 8,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "age_grade",
+   "params": {
+    "field": "age_policy.min_school_grade"
+   },
+   "months": null,
+   "applies_when": "参加者に min_school_grade 未満が含まれる。代替へ（SUBSTITUTE）",
+   "text": {
+    "what": "参加者の中に、この体験の対象学年に届かない方がいます",
+    "do": "対象学年に合う別の体験を選んでください",
+    "why": "事業者が定めた参加条件のためです"
+   },
+   "text_en": {
+    "what": "Someone in your group is below the school grade required for this activity.",
+    "do": "Please choose another activity that suits their school grade.",
+    "why": "This is a participation condition set by the operator."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-AGE-2",
+   "family": "GATE-AGE",
+   "stage": 8,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "小学3年生以下 AND パドルスポーツ",
+   "text": {
+    "what": "小学3年生以下がパドルスポーツに参加するには、保護者の同伴が必要です",
+    "do": "小学3年生以下が参加する場合は、保護者が同伴してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "Children in 3rd grade of elementary school or younger need a guardian with them to take part in paddle sports.",
+    "do": "If a child in 3rd grade or younger takes part, a guardian must accompany them.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-AGE-3",
+   "family": "GATE-AGE",
+   "stage": 8,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "age_min",
+   "params": {
+    "min_age": 20
+   },
+   "months": null,
+   "applies_when": "20歳未満 AND 酒蔵見学（天寿酒造）",
+   "text": {
+    "what": "天寿酒造の蔵見学は、原則20歳以上が対象です",
+    "do": "20歳未満の方がいる場合は、別の予定を選んでください",
+    "why": "事業者が定めた参加条件のためです"
+   },
+   "text_en": {
+    "what": "The brewery tour at Tenju Sake Brewery (天寿酒造) is, in principle, only for people aged 20 and over.",
+    "do": "If anyone in your group is under 20, please choose another plan.",
+    "why": "This is a participation condition set by the operator."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-AGE-4",
+   "family": "GATE-AGE",
+   "stage": 8,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": "driver_tasting",
+   "params": {},
+   "months": null,
+   "applies_when": "車あり AND 試飲を含む。運転者の試飲だけを不可とする条件（体験そのものは残す）ため表示は注意",
+   "text": {
+    "what": "当日運転する方は、試飲できません",
+    "do": "運転する方は仕込み水・土産のみにするか、二次交通を使ってください",
+    "why": "飲酒運転になるためです"
+   },
+   "text_en": {
+    "what": "Anyone who will be driving that day cannot take part in the tasting.",
+    "do": "Drivers: please limit yourself to the brewing water (仕込み水) and souvenirs, or use local transport such as buses or taxis.",
+    "why": "It would be drink-driving."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-AGE-5",
+   "family": "GATE-AGE",
+   "stage": 8,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "15歳未満 AND 遊佐鳥海観光協会の募集型企画旅行",
+   "text": {
+    "what": "遊佐鳥海観光協会の募集型企画旅行では、15歳未満の参加に保護者の同行が必要です",
+    "do": "15歳未満が参加する場合は、保護者が同行してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "On organized tours run by the Yuza Chokai Tourism Association (遊佐鳥海観光協会), participants under 15 must be accompanied by a guardian.",
+    "do": "If anyone under 15 takes part, please have a guardian accompany them.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-AGE-6",
+   "family": "GATE-AGE",
+   "stage": 8,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "15〜18歳未満が単独 AND 同上",
+   "text": {
+    "what": "同ツアーに15〜18歳未満が単独で参加するには、保護者同意書が必要です",
+    "do": "保護者同意書を用意してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "For participants aged 15 to under 18 joining the same tour on their own, a parental consent form is required.",
+    "do": "Please prepare a parental consent form.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-AGE-7",
+   "family": "GATE-AGE",
+   "stage": 8,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "age_max",
+   "params": {
+    "max_age": 75
+   },
+   "months": null,
+   "applies_when": "75歳超 AND モンベル 中島台スノーシューハイク",
+   "text": {
+    "what": "モンベルの中島台スノーシューハイクは、中学生以上75歳以下が対象です",
+    "do": "75歳を超える方がいる場合は、別の体験を選んでください",
+    "why": "事業者が定めた参加条件のためです"
+   },
+   "text_en": {
+    "what": "The mont-bell (モンベル) Nakajimadai (中島台) snowshoe hike is for junior high school students and older, up to age 75.",
+    "do": "If anyone in your group is over 75, please choose another activity.",
+    "why": "This is a participation condition set by the operator."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-HEALTH-1",
+   "family": "GATE-HEALTH",
+   "stage": 8,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "利用者が持病・妊娠・障がい等を申告。医学的な可否判断はしない",
+   "text": {
+    "what": "持病・妊娠・障がい等がある場合、参加できるかは事業者が判断します",
+    "do": "申し込みの前に事業者へ申告し、参加できるか確認してください",
+    "why": "このシステムは医学的な判断を行わないためです"
+   },
+   "text_en": {
+    "what": "If you have a chronic illness, are pregnant, or have a disability, the operator decides whether you can take part.",
+    "do": "Please tell the operator before applying and confirm whether you can take part.",
+    "why": "This system does not make medical judgements."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-HEALTH-2",
+   "family": "GATE-HEALTH",
+   "stage": 8,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "登山系プログラム全般",
+   "text": {
+    "what": "登山系プログラムは本人の山岳保険加入が条件です（遊佐町鳥海山ガイドは未加入者を受け付けません）",
+    "do": "出発前に山岳保険に加入してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "For mountain programs, each participant must have mountain-accident insurance (the Yuza Town Chokaisan Guide (遊佐町鳥海山ガイド) does not accept people without it).",
+    "do": "Please take out mountain-accident insurance before you set out.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.8／11編 SAFE-10"
+  },
+  {
+   "id": "GATE-HEALTH-3",
+   "family": "GATE-HEALTH",
+   "stage": 8,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": {
+    "check_link_ids_by_pref": {
+     "akita": "tozan_akita",
+     "yamagata": "tozan_yamagata"
+    }
+   },
+   "months": null,
+   "applies_when": "登山系プログラム全般。確認先は体験の県で選ぶ（params）",
+   "text": {
+    "what": "登山届の提出が求められます（秋田は出発1週間前程度、山形は1週間前まで）",
+    "do": "期限までに登山届を提出してください",
+    "why": "条例上の義務ではありませんが、避難計画上の努力義務のためです"
+   },
+   "text_en": {
+    "what": "You are asked to submit a climbing plan (登山届) (in Akita (秋田), about 1 week before departure; in Yamagata (山形), by 1 week before).",
+    "do": "Please submit your climbing plan by the deadline.",
+    "why": "It is not required by ordinance, but the evacuation plan makes it an obligation to make best efforts (努力義務)."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8／11編 SAFE-09"
+  },
+  {
+   "id": "GATE-MOBILITY-1",
+   "family": "GATE-MOBILITY",
+   "stage": 8,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "wheelchair",
+   "params": {
+    "value": "not_accessible"
+   },
+   "months": null,
+   "applies_when": "車椅子利用者を含む AND accessibility.wheelchair = not_accessible",
+   "text": {
+    "what": "この体験は、車椅子での利用に対応していません",
+    "do": "車椅子の方がいる場合は、別の体験を選んでください",
+    "why": "通路や設備が車椅子での利用に対応していないためです"
+   },
+   "text_en": {
+    "what": "This activity is not wheelchair accessible.",
+    "do": "If anyone in your group uses a wheelchair, please choose another activity.",
+    "why": "The paths and facilities are not suitable for wheelchairs."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-MOBILITY-2",
+   "family": "GATE-MOBILITY",
+   "stage": 8,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": "wheelchair",
+   "params": {
+    "value": "unknown"
+   },
+   "months": null,
+   "applies_when": "車椅子利用者を含む AND accessibility.wheelchair = unknown。対応を断定しない",
+   "text": {
+    "what": "車椅子で利用できるかは確認できていません",
+    "do": "出かける前に、現地に問い合わせてください",
+    "why": "未舗装区間や階段を含む場所があるためです"
+   },
+   "text_en": {
+    "what": "We could not confirm whether this place can be used with a wheelchair.",
+    "do": "Please contact the site before you go.",
+    "why": "Some places include unpaved sections or stairs."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-MOBILITY-3",
+   "family": "GATE-MOBILITY",
+   "stage": 8,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "pets",
+   "params": {
+    "value": "prohibited",
+    "sites": [
+     "獅子ヶ鼻湿原"
+    ],
+    "site_details": {
+     "獅子ヶ鼻湿原": "中島台レクリエーションの森（獅子ヶ鼻湿原）はペット同伴禁止（12編 3.8・15編。ACT-0203／ACT-0205 の sources）"
+    }
+   },
+   "months": null,
+   "applies_when": "ペット同伴 AND 体験の pets=prohibited（管理者・施設がペット同伴を禁止）。params.sites は文の出し分けに使う場所名（12編 3.8 の獅子ヶ鼻湿原）。場所ごとの根拠は params.site_details",
+   "text": {
+    "what": "この場所は、ペットを連れて入ることが禁止されています",
+    "do": "ペットは連れて行かないでください。連れて行く場合は、別の体験を選んでください",
+    "why": "管理者が、ペットの同伴を禁止しているためです"
+   },
+   "text_en": {
+    "what": "Bringing pets into this place is prohibited.",
+    "do": "Do not bring pets. If you are bringing one, please choose another activity.",
+    "why": "The manager prohibits bringing pets."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8"
+  },
+  {
+   "id": "GATE-MOBILITY-4",
+   "family": "GATE-MOBILITY",
+   "stage": 8,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "pets",
+   "params": {
+    "value": "unknown"
+   },
+   "months": null,
+   "applies_when": "ペット同伴 AND pets = unknown。同伴可と断定しない（11編 CONS-08）",
+   "text": {
+    "what": "ペットを同伴できるかは確認できていません",
+    "do": "ペットを連れて行く場合は、事前に事業者・施設に確認してください",
+    "why": "同伴できると確認できない場所は、候補から外しているためです"
+   },
+   "text_en": {
+    "what": "We could not confirm whether pets are allowed.",
+    "do": "If you are bringing a pet, please check with the operator or facility in advance.",
+    "why": "Places where we could not confirm that pets are allowed have been removed from the candidates."
+   },
+   "check_link_id": null,
+   "source": "12編 3.8／11編 CONS-08"
+  },
+  {
+   "id": "GATE-ROAD-1",
+   "family": "GATE-ROAD",
+   "stage": 5,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "road_winter_closure",
+   "params": {
+    "typical": "例年11月上旬〜4月下旬",
+    "typical_start_month": 11,
+    "typical_end_month": 4,
+    "boundary": "early",
+    "sites": [
+     "鉾立",
+     "大平"
+    ]
+   },
+   "months": null,
+   "applies_when": "鳥海ブルーラインの冬期閉鎖期間中 AND 5合目（鉾立・大平）発着。年度の値が無ければ例年の早い方の境目",
+   "text": {
+    "what": "鳥海ブルーラインは冬期閉鎖の期間です（例年11月上旬〜4月下旬）",
+    "do": "5合目（鉾立・大平）発着の予定は組まないでください",
+    "why": "閉鎖の間は、5合目まで車で上がれないためです"
+   },
+   "text_en": {
+    "what": "The Chokai Blue Line (鳥海ブルーライン) is in its winter closure period (usually from early November to late April).",
+    "do": "Do not plan anything that starts or ends at the 5th station (5合目) (Hokodate (鉾立) or Odaira (大平)).",
+    "why": "While the road is closed, you cannot drive up to the 5th station."
+   },
+   "check_link_id": "blueline",
+   "source": "12編 3.9／11編 SAFE-15"
+  },
+  {
+   "id": "GATE-ROAD-2",
+   "family": "GATE-ROAD",
+   "stage": 5,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "ブルーラインの開通で全登山口が使えると判定しない（判定の誤りを防ぐ規則）。添える規則とし、表示は注意",
+   "text": {
+    "what": "登山口ごとに車道の開通時期が違います。湯ノ台口は約1か月半遅い6月上旬です",
+    "do": "登山口までの道が開通しているか、登山口ごとに確認してください",
+    "why": "ブルーラインの開通だけでは、すべての登山口が使えるとは限らないためです"
+   },
+   "text_en": {
+    "what": "The roads to the trailheads open at different times. The road to the Yunodai trailhead (湯ノ台口) opens about one and a half months later than the Blue Line, in early June.",
+    "do": "Please check, for each trailhead, whether the road to it is open.",
+    "why": "The opening of the Blue Line (ブルーライン) does not mean that every trailhead can be used."
+   },
+   "check_link_id": "yamagata_road",
+   "source": "12編 3.9／11編 SAFE-15b"
+  },
+  {
+   "id": "GATE-ROAD-3",
+   "family": "GATE-ROAD",
+   "stage": 5,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    4,
+    5
+   ],
+   "applies_when": "開通直後 AND 17:00〜翌8:00の通行。時刻はコードで判定しないため4〜5月に添える",
+   "text": {
+    "what": "開通直後のブルーラインは、17:00〜翌8:00が夜間通行止めです",
+    "do": "この時間帯にブルーラインを通る行程は組まないでください",
+    "why": "開通直後の夜間通行止めの期間は、年ごとに道路管理者が公表するためです（2026年は秋田県側4月17日〜5月15日、山形県側は開通〜5月17日）"
+   },
+   "text_en": {
+    "what": "Just after it reopens, the Blue Line (ブルーライン) is closed at night from 17:00 to 8:00 the next morning.",
+    "do": "Do not plan routes that use the Blue Line during these hours.",
+    "why": "The road administrators announce the night-closure period after the reopening each year (in 2026: April 17 to May 15 on the Akita Prefecture (秋田県) side, and from the reopening to May 17 on the Yamagata Prefecture (山形県) side)."
+   },
+   "check_link_id": "blueline",
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-ROAD-4",
+   "family": "GATE-ROAD",
+   "stage": 5,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "百宅口・法体の滝方面を含む",
+   "text": {
+    "what": "手代林道は大清水園地まで開通し、山形県側へは抜けられません。全線未舗装の砂利道です",
+    "do": "大型車両や夜間の通行止めを見込み、時間に余裕を持ってください",
+    "why": "鳥海ダム関連の大型車両が通り、市道百宅線は夜間の全面通行止めが断続するためです"
+   },
+   "text_en": {
+    "what": "The Tedai Forest Road (手代林道) is open only as far as Oshimizu Park (大清水園地), and you cannot get through to the Yamagata side. The whole road is unpaved gravel.",
+    "do": "Please allow extra time, expecting large vehicles and night-time road closures.",
+    "why": "Large vehicles for the Chokai Dam (鳥海ダム) project use the road, and the city road Momoyake Line (市道百宅線) is fully closed at night from time to time."
+   },
+   "check_link_id": "akita_road",
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-ROAD-5",
+   "family": "GATE-ROAD",
+   "stage": 5,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "桑ノ木台湿原 AND 車。交通手段の判定は §4.6 に任せ、ここは添える規則（表示は注意）",
+   "text": {
+    "what": "桑ノ木台湿原へは、自家用車で入れません",
+    "do": "シャトルバスの期間内はシャトルバスを使ってください",
+    "why": "期間外は貸切バスの手配か、林道の徒歩往復（4時間）になるためです"
+   },
+   "text_en": {
+    "what": "You cannot drive your own car to Kuwanokidai Wetland (桑ノ木台湿原).",
+    "do": "During the shuttle bus season, please use the shuttle bus.",
+    "why": "Outside that season, you would need to charter a bus or walk the forest road there and back (4 hours)."
+   },
+   "check_link_id": null,
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-ROAD-6",
+   "family": "GATE-ROAD",
+   "stage": 5,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    7,
+    8
+   ],
+   "applies_when": "7月下旬〜8月上旬 AND 祓川方面",
+   "text": {
+    "what": "7月下旬〜8月上旬は、矢島カップのため矢島市街地〜祓川で交通規制があります",
+    "do": "大会日程を確認し、規制の時間を避けてください",
+    "why": "大会日程は年により動くためです"
+   },
+   "text_en": {
+    "what": "From late July to early August, traffic is restricted between central Yashima (矢島) and Haraigawa (祓川) for the Yashima Cup (矢島カップ) race.",
+    "do": "Please check the race schedule and avoid the restricted hours.",
+    "why": "The race dates change from year to year."
+   },
+   "check_link_id": null,
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-ROAD-7",
+   "family": "GATE-ROAD",
+   "stage": 5,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "玉簾の滝を含む",
+   "text": {
+    "what": "玉簾の滝は、災害復旧工事中です",
+    "do": "県道366号を経由して行ってください",
+    "why": "国道344号が工事中のためです"
+   },
+   "text_en": {
+    "what": "Disaster-recovery work is underway at Tamasudare Falls (玉簾の滝).",
+    "do": "Please go via Prefectural Road 366 (県道366号).",
+    "why": "National Route 344 (国道344号) is under construction."
+   },
+   "check_link_id": null,
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-FERRY-1",
+   "family": "GATE-FERRY",
+   "stage": 5,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "飛島を含む",
+   "text": {
+    "what": "飛島航路は天候で欠航することがあり、便数も時期で変わります（10〜3月は1日1航海）",
+    "do": "出かける前に、酒田市定期航路事業所の当日情報を確認してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "The Tobishima ferry may be cancelled due to weather, and the number of sailings changes by season (one sailing per day from October to March).",
+    "do": "Before you go, check the day's information from the Sakata City ferry office.",
+    "why": ""
+   },
+   "check_link_id": "tobishima_ferry",
+   "source": "12編 3.9／酒田市「定期船「とびしま」の運航再開について」2026-09-29（9月30日から定期船「とびしま」で運航再開）・「令和8年度 運航時刻・日程・運賃」（10月〜3月は毎日1航海）。2026-10-12 確認"
+  },
+  {
+   "id": "GATE-FERRY-2",
+   "family": "GATE-FERRY",
+   "stage": 5,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "ferry_daytrip_winter",
+   "params": {
+    "months": [
+     10,
+     11,
+     12,
+     1,
+     2,
+     3
+    ]
+   },
+   "months": null,
+   "applies_when": "飛島に日帰り AND 10月〜3月。宿泊前提へ（SUBSTITUTE）",
+   "text": {
+    "what": "10月〜3月の飛島航路は1日1航海で、島の滞在は約3時間です",
+    "do": "日帰りではなく、島に泊まる計画にしてください",
+    "why": "1日1航海のため、日帰りでは島でほとんど時間が取れないためです"
+   },
+   "text_en": {
+    "what": "From October to March the Tobishima ferry runs one sailing per day, and your time on the island is about 3 hours.",
+    "do": "Plan to stay overnight on the island instead of a day trip.",
+    "why": "With only one sailing per day, a day trip leaves almost no time on the island."
+   },
+   "check_link_id": "tobishima_ferry",
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-FERRY-3",
+   "family": "GATE-FERRY",
+   "stage": 5,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "飛島で海水浴",
+   "text": {
+    "what": "飛島で海水浴をする場合、2航海の日でも島の滞在は実質4時間程度です",
+    "do": "島に泊まる計画にしてください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "If you go swimming in the sea on Tobishima (飛島), your actual time on the island is only about 4 hours, even on days with 2 sailings.",
+    "do": "Please plan to stay overnight on the island.",
+    "why": ""
+   },
+   "check_link_id": "tobishima_ferry",
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-FERRY-4",
+   "family": "GATE-FERRY",
+   "stage": 5,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "飛島 AND 大型荷物（30L超のクーラーボックス、ロッドケース等）",
+   "text": {
+    "what": "30L超のクーラーボックスやロッドケース等の大型荷物は、客室に持ち込めません",
+    "do": "貨物船「第五平成」扱いとし、午前便を利用してください",
+    "why": "旅客2便（午後便）に対応する貨物船はないためです"
+   },
+   "text_en": {
+    "what": "Large luggage over 30 L, such as cooler boxes or rod cases, cannot be taken into the passenger cabin.",
+    "do": "Please send it by the cargo ship \"Daigo Heisei\" (第五平成) and use the morning sailing.",
+    "why": "There is no cargo ship for passenger sailing No. 2 (the afternoon sailing)."
+   },
+   "check_link_id": "tobishima_ferry",
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-FERRY-5",
+   "family": "GATE-FERRY",
+   "stage": 5,
+   "action": "BLOCK",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "飛島の運賃計算（子ども無料キャンペーンを適用しない）。運賃の注記のため表示は確認",
+   "text": {
+    "what": "飛島航路の子ども無料キャンペーンは、令和8年度は実施中止です",
+    "do": "子どもの運賃を無料として計算しないでください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "The free-fare campaign for children on the Tobishima (飛島) ferry is cancelled for fiscal year Reiwa 8 (令和8年度, FY2026).",
+    "do": "Do not calculate children's fares as free.",
+    "why": ""
+   },
+   "check_link_id": "tobishima_ferry",
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-FAC-1",
+   "family": "GATE-FAC",
+   "stage": 5,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "facility_closed",
+   "params": {
+    "status": [
+     "suspended",
+     "closed"
+    ],
+    "source": "facilities.json",
+    "status_field": "status.value",
+    "match_field": "affects_activity_ids"
+   },
+   "months": null,
+   "applies_when": "休止・閉鎖中の施設（facilities.json の status.value が suspended／closed）を行程に含む。行程に含むかは施設の affects_activity_ids（その施設を使う体験）で判定し、場所（site_id）だけで判定しない（同じ場所の別の体験まで消さないため）。2026年度：大平山荘、仁賀保高原キャンプ場、南由利原スターハウス「コスモワールド」、花立クリーンハイツのレストラン、河原宿小屋（倒壊）",
+   "text": {
+    "what": "行程に休止中の施設が含まれています",
+    "do": "休止中の施設は、トイレ休憩の地点としても行程に入れないでください",
+    "why": "休止中の施設は利用できないためです"
+   },
+   "text_en": {
+    "what": "Your route includes a facility that is currently closed.",
+    "do": "Do not include closed facilities in the route, not even as a toilet stop.",
+    "why": "Closed facilities cannot be used."
+   },
+   "check_link_id": null,
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-FAC-2",
+   "family": "GATE-FAC",
+   "stage": 5,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "facility_closed",
+   "params": {
+    "facility": "猛禽類保護センター",
+    "closed": [
+     {
+      "months": [
+       1,
+       2
+      ],
+      "days": [
+       "sat",
+       "sun",
+       "holiday"
+      ]
+     },
+     {
+      "from": "12-01",
+      "to": "03-31",
+      "weekday": "tue"
+     }
+    ]
+   },
+   "months": null,
+   "applies_when": "猛禽類保護センター AND（1・2月の土日祝 OR 12月1日〜3月31日の火曜）",
+   "text": {
+    "what": "猛禽類保護センターは、1月・2月の土日祝と、12月1日〜3月31日の火曜が休館です",
+    "do": "休館日を避けて計画してください",
+    "why": "休館日は見学できないためです"
+   },
+   "text_en": {
+    "what": "The Raptor Conservation Center (猛禽類保護センター) is closed on Saturdays, Sundays and holidays in January and February, and on Tuesdays from December 1 to March 31.",
+    "do": "Please plan around the closing days.",
+    "why": "You cannot visit on closing days."
+   },
+   "check_link_id": null,
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-FAC-3",
+   "family": "GATE-FAC",
+   "stage": 5,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "山中に滞在する行程",
+   "text": {
+    "what": "営業期間外の山内の公衆トイレは、汲み取り式のみです",
+    "do": "携帯トイレを持って行ってください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "Outside the operating season, the public toilets in the mountains are pit toilets only.",
+    "do": "Please bring a portable toilet.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.9／11編 SAFE-12"
+  },
+  {
+   "id": "GATE-FAC-4",
+   "family": "GATE-FAC",
+   "stage": 5,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "山中に滞在する行程",
+   "text": {
+    "what": "山中は、携帯電話が圏外になる前提で計画する必要があります",
+    "do": "下山連絡の期限と、過ぎた場合の通報手順を事前に共有してください",
+    "why": "携帯電話の実効通信エリアを示す公的資料がないためです"
+   },
+   "text_en": {
+    "what": "In the mountains, plan on the assumption that your cell phone will have no signal.",
+    "do": "Before you go, share with someone the time by which you will report that you are back down, and the steps for calling for help if that time passes.",
+    "why": "There is no official data showing where mobile phones actually have coverage."
+   },
+   "check_link_id": null,
+   "source": "12編 3.9／11編 SAFE-13"
+  },
+  {
+   "id": "GATE-FAC-5",
+   "family": "GATE-FAC",
+   "stage": 5,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "祓川ヒュッテに宿泊",
+   "text": {
+    "what": "祓川ヒュッテは宿直日の確認が必要です。宿直（管理人）のいない期間は、開設期間内でも宿泊できません（令和8年度は10月4日〜31日）",
+    "do": "市公式の「R8宿直カレンダー」で、泊まる日を確認してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "At Haraigawa Hut (祓川ヒュッテ), you need to check the days when a caretaker is on duty. When no caretaker (管理人) is on duty, you cannot stay there, even within the open season (in fiscal year Reiwa 8 (令和8年度), there is no caretaker from October 4 to 31).",
+    "do": "Please check the day you will stay on the city's official \"R8 duty calendar\" (R8宿直カレンダー).",
+    "why": ""
+   },
+   "check_link_id": "haraigawa_hut_calendar",
+   "source": "12編 3.9"
+  },
+  {
+   "id": "GATE-LEAD-1",
+   "family": "GATE-LEAD",
+   "stage": 7,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "lead_time",
+   "params": {},
+   "months": null,
+   "applies_when": "現在日時 > 訪問日 − lead_time_days（cutoff_time を含む）。予約不要の代替か日程変更へ",
+   "text": {
+    "what": "この体験の予約締切を過ぎています",
+    "do": "予約不要の体験に替えるか、日程を変えてください",
+    "why": "締切を過ぎると申し込めないためです"
+   },
+   "text_en": {
+    "what": "The booking deadline for this activity has passed.",
+    "do": "Please switch to an activity that needs no booking, or change the date.",
+    "why": "You cannot apply after the deadline."
+   },
+   "check_link_id": null,
+   "source": "12編 3.10"
+  },
+  {
+   "id": "GATE-LEAD-2",
+   "family": "GATE-LEAD",
+   "stage": 7,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": "booking_opens",
+   "params": {},
+   "months": null,
+   "applies_when": "訪問日の予約受付が opens_at より前で、まだ始まっていない",
+   "text": {
+    "what": "まだ予約の受付が始まっていません（例：御室・御浜は5月8日10時から電話のみ）",
+    "do": "受付開始の日時に申し込んでください",
+    "why": "受付開始の前は予約できないためです"
+   },
+   "text_en": {
+    "what": "Bookings have not opened yet (for example, Omuro hut (御室) and Ohama hut (御浜) open on May 8 at 10:00, by phone only).",
+    "do": "Please apply when bookings open.",
+    "why": "You cannot book before bookings open."
+   },
+   "check_link_id": null,
+   "source": "12編 3.10"
+  },
+  {
+   "id": "GATE-LEAD-3",
+   "family": "GATE-LEAD",
+   "stage": 7,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": {
+    "months_basis": "now",
+    "visit_months": [
+     7,
+     8
+    ]
+   },
+   "months": [
+    3,
+    4,
+    5
+   ],
+   "applies_when": "7〜8月の山中泊の相談 AND 現在が3月〜5月上旬。months は訪問日ではなく現在の月（params.months_basis）",
+   "text": {
+    "what": "鉾立山荘は、受付開始から3週間でGW全日が満室になった実績があります",
+    "do": "7〜8月に山中に泊まる予定なら、今すぐ予約してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "At Hokodate Sanso (鉾立山荘), every day of Golden Week has been fully booked within 3 weeks of bookings opening.",
+    "do": "If you plan to stay in the mountains in July or August, please book now.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.10"
+  },
+  {
+   "id": "GATE-LEAD-4",
+   "family": "GATE-LEAD",
+   "stage": 7,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "遊佐町鳥海山ガイドを含む",
+   "text": {
+    "what": "遊佐町鳥海山ガイドは、申し込んだだけでは確約になりません",
+    "do": "ガイドの受託が決まるまで、予定を確定しないでください",
+    "why": "体調不良や装備不十分の場合は、受託を断ることがあるためです"
+   },
+   "text_en": {
+    "what": "Applying for the Yuza Town Chokaisan Guide (遊佐町鳥海山ガイド) does not by itself confirm the booking.",
+    "do": "Do not finalize your plans until the guide has accepted.",
+    "why": "The guide may decline if you are unwell or not properly equipped."
+   },
+   "check_link_id": null,
+   "source": "12編 3.10／11編 6.5"
+  },
+  {
+   "id": "GATE-CAP-1",
+   "family": "GATE-CAP",
+   "stage": 7,
+   "action": "BLOCK",
+   "level": "stop",
+   "evaluator": "capacity_max",
+   "params": {},
+   "months": null,
+   "applies_when": "party_size > max_participants。分割催行の可否を照会（SUBSTITUTE）",
+   "text": {
+    "what": "人数が、この体験の定員を超えています",
+    "do": "分けて参加できるか、事業者に問い合わせてください",
+    "why": "定員を超える人数では申し込めないためです"
+   },
+   "text_en": {
+    "what": "Your group is larger than the capacity of this activity.",
+    "do": "Please ask the operator whether your group can take part in separate sessions.",
+    "why": "You cannot apply with more people than the capacity."
+   },
+   "check_link_id": null,
+   "source": "12編 3.10"
+  },
+  {
+   "id": "GATE-CAP-2",
+   "family": "GATE-CAP",
+   "stage": 7,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "party_size > guide_ratio",
+   "text": {
+    "what": "人数がガイド1人あたりの上限を超えると、ガイドが複数名になり料金が段階的に上がります",
+    "do": "人数を確定してから申し込んでください",
+    "why": "ジオパークは、受付票の連絡後にガイド派遣人数を変更できないためです"
+   },
+   "text_en": {
+    "what": "If your group exceeds the maximum number of people for one guide, more than one guide is needed and the price goes up in steps.",
+    "do": "Please fix the number of people before you apply.",
+    "why": "After the booking form (受付票) has been sent, the geopark (ジオパーク) cannot change the number of guides it sends."
+   },
+   "check_link_id": null,
+   "source": "12編 3.10"
+  },
+  {
+   "id": "GATE-CAP-3",
+   "family": "GATE-CAP",
+   "stage": 7,
+   "action": "BLOCK",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "status = sold_out。売り切れの値はデータで更新するため、ここは確認の文として添える",
+   "text": {
+    "what": "この体験は、満員で受付を終えている場合があります",
+    "do": "空きを確認し、満員なら別の回か別の体験を選んでください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "This activity may have closed bookings because it is full.",
+    "do": "Please check for availability, and if it is full, choose another session or another activity.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "12編 3.10"
+  },
+  {
+   "id": "GATE-CAP-4",
+   "family": "GATE-CAP",
+   "stage": 7,
+   "action": "BLOCK",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "ジオパーク ガイドの会 AND 5合目より上の登山。依頼先の振り分けのため表示は確認",
+   "text": {
+    "what": "ジオパークのガイドは、5合目より上の登山を扱っていません",
+    "do": "5合目より上の登山は、遊佐町鳥海山ガイドなどの登山ガイドに依頼してください",
+    "why": "提携団体や認定登山ガイドへの委託となるためです"
+   },
+   "text_en": {
+    "what": "Guides of the geopark (ジオパーク) do not cover climbs above the 5th station (5合目).",
+    "do": "For climbs above the 5th station, please ask a mountain guide such as the Yuza Town Chokaisan Guide (遊佐町鳥海山ガイド).",
+    "why": "Such climbs are subcontracted to partner organizations or certified mountain guides."
+   },
+   "check_link_id": null,
+   "source": "12編 3.10／11編 6.5"
+  },
+  {
+   "id": "BIZ-08",
+   "family": "BIZ",
+   "stage": 1,
+   "action": "WARN",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "事業者が調理して飲食物を提供し、飲食店営業許可がない（事業者向け。利用者には確認として添える）",
+   "text": {
+    "what": "事業者が調理して飲食物を提供するには、飲食店営業許可が必要です",
+    "do": "提供の形について、事業者に確認してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "For an operator to cook and serve food and drink, a restaurant business license is required.",
+    "do": "Please check with the operator how the food will be provided.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.1"
+  },
+  {
+   "id": "PARK-02",
+   "family": "PARK",
+   "stage": 2,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "特別保護地区内でのたき火・火入れ。体験そのものではなく行為の禁止のため、表示は注意",
+   "text": {
+    "what": "特別保護地区内では、許可なくたき火・火入れはできません",
+    "do": "特別保護地区では、たき火・火入れをしないでください",
+    "why": "自然公園法で禁じられているためです"
+   },
+   "text_en": {
+    "what": "In Special Protection Zones (特別保護地区), campfires and burning are not allowed without a permit.",
+    "do": "Do not make campfires or burn anything in Special Protection Zones.",
+    "why": "It is prohibited under the Natural Parks Act (自然公園法)."
+   },
+   "check_link_id": null,
+   "source": "11編 6.2"
+  },
+  {
+   "id": "PARK-13",
+   "family": "PARK",
+   "stage": 2,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "海面で漁業権対象物を採る要素（漁協との協定がある場合を除く）。行為の禁止のため表示は注意",
+   "text": {
+    "what": "海面で岩ガキ・アワビ・サザエ・ワカメ等を採ると、漁業権の侵害になります",
+    "do": "プログラムで認められた範囲の外で、海産物を採らないでください",
+    "why": "漁業権の侵害は、100万円以下の罰金の対象となるためです"
+   },
+   "text_en": {
+    "what": "Taking rock oysters, abalone, turban shells, wakame seaweed and the like from the sea infringes fishing rights.",
+    "do": "Do not take seafood beyond what the program allows.",
+    "why": "Infringing fishing rights is punishable by a fine of up to 1 million yen."
+   },
+   "check_link_id": null,
+   "source": "11編 6.2"
+  },
+  {
+   "id": "PARK-14",
+   "family": "PARK",
+   "stage": 2,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "共同漁業権が設定された河川で魚類等を採る",
+   "text": {
+    "what": "共同漁業権が設定された河川で魚類等を採るには、遊漁券が必要です",
+    "do": "魚を採る場合は、漁協に遊漁券を問い合わせてください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "To catch fish and similar species in rivers covered by common fishing rights, you need a fishing permit (遊漁券).",
+    "do": "If you want to catch fish, please ask the fishing cooperative about a fishing permit.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.2"
+  },
+  {
+   "id": "PARK-17",
+   "family": "PARK",
+   "stage": 2,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "山中でのテント泊・ビバークを前提とする。行為の禁止のため表示は注意",
+   "text": {
+    "what": "山中でのテント泊・ビバークを前提とした計画はできません",
+    "do": "テント泊・ビバークを前提にした計画にしないでください",
+    "why": "鳥海山の山内に、テント場はないためです"
+   },
+   "text_en": {
+    "what": "Plans that assume tent camping or bivouacking in the mountains are not possible.",
+    "do": "Do not make plans that assume tent camping or bivouacking.",
+    "why": "There are no campsites anywhere on Mt. Chokai (鳥海山)."
+   },
+   "check_link_id": null,
+   "source": "11編 6.2"
+  },
+  {
+   "id": "SAFE-04",
+   "family": "SAFE",
+   "stage": 4,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "山頂・新山を目指すプログラム（段は危険要因の④とした）",
+   "text": {
+    "what": "山頂・新山を目指す行程は、浮石・ガレ場が多い区間を通ります",
+    "do": "ヘルメットを持参し、着用してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "Routes to the summit and Shinzan (新山) pass through sections with a lot of loose rock and scree.",
+    "do": "Please bring a helmet and wear it.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-05",
+   "family": "SAFE",
+   "stage": 4,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    6,
+    7
+   ],
+   "applies_when": "6月〜7月中旬に湯ノ台口・各コースの雪渓を通過（GATE-SNOW-3 と同じ。段は④）",
+   "text": {
+    "what": "6月〜7月中旬は、湯ノ台口ほか各コースで雪渓を通過します",
+    "do": "アイゼンを持ち、ツアーでは旅行日程にも明記してください",
+    "why": "日程に明記がないと、標準旅行業約款の特別補償が及ばない可能性があるためです"
+   },
+   "text_en": {
+    "what": "From June to mid-July, the Yunodai trailhead (湯ノ台口) route and the other courses cross snowfields.",
+    "do": "Please carry crampons, and for tours, also state this in the travel itinerary.",
+    "why": "If it is not stated in the itinerary, the special compensation under the Standard Travel Agency Terms and Conditions (標準旅行業約款) may not apply."
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-06",
+   "family": "SAFE",
+   "stage": 4,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "鉾立・大平コースで七五三掛旧道を通る計画（段は④）。旧道の利用の禁止のため表示は注意",
+   "text": {
+    "what": "鉾立・大平コースの七五三掛には、旧道と新道（木道）があります",
+    "do": "旧道は通らず、新道（木道）を使ってください",
+    "why": "旧道には落石の危険があるためです"
+   },
+   "text_en": {
+    "what": "On the Hokodate (鉾立) and Odaira (大平) courses, Shimekake (七五三掛) has an old trail and a new trail (boardwalk).",
+    "do": "Do not use the old trail; please use the new trail (boardwalk).",
+    "why": "The old trail has a risk of falling rocks."
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-07",
+   "family": "SAFE",
+   "stage": 4,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "積雪期のバックカントリー・雪原ハイク・氷柱巡り（GATE-SNOW-1 と同じ。段は④）",
+   "text": {
+    "what": "積雪期の雪原やバックカントリーには、ホワイトアウト・雪崩・沢の踏み抜きの危険があります",
+    "do": "経験者ガイドと行き、ビーコン・プローブ・ショベルを持ってください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "In the snow season, snowfields and the backcountry carry the risks of whiteouts, avalanches, and breaking through snow into streams.",
+    "do": "Please go with an experienced guide and carry an avalanche beacon, probe and shovel.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-09",
+   "family": "SAFE",
+   "stage": 8,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": {
+    "check_link_ids_by_pref": {
+     "akita": "tozan_akita",
+     "yamagata": "tozan_yamagata"
+    }
+   },
+   "months": null,
+   "applies_when": "登山系プログラム全般（GATE-HEALTH-3 と同じ手続のため段は⑧）。確認先は体験の県で選ぶ",
+   "text": {
+    "what": "登山届の提出が求められます（秋田は出発1週間前程度、山形は1週間前まで）",
+    "do": "期限までに登山届を提出してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "You are asked to submit a climbing plan (登山届) (in Akita (秋田), about 1 week before departure; in Yamagata (山形), by 1 week before).",
+    "do": "Please submit your climbing plan by the deadline.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-10",
+   "family": "SAFE",
+   "stage": 8,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "登山系プログラム全般（GATE-HEALTH-2 と同じ。段は⑧）",
+   "text": {
+    "what": "登山系プログラムは本人の山岳保険加入が条件です（遊佐町鳥海山ガイドは未加入者を受け付けません）",
+    "do": "出発前に山岳保険に加入してください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "For mountain programs, each participant must have mountain-accident insurance (the Yuza Town Chokaisan Guide (遊佐町鳥海山ガイド) does not accept people without it).",
+    "do": "Please take out mountain-accident insurance before you set out.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-11",
+   "family": "SAFE",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "applies_when": "4〜11月の山域・里山（GATE-BEAR-2 の根拠。段は④）",
+   "text": {
+    "what": "4月〜11月の山・里山はクマの出没期で、早朝・夕方と山菜・きのこの時期は特に注意が必要です",
+    "do": "クマダスで直近の出没を確認し、鈴を持ち、複数で行動してください",
+    "why": "2026年7月5日に由利本荘市鳥海町猿倉で人身事故が起きているためです"
+   },
+   "text_en": {
+    "what": "From April to November, bears appear in the mountains and satoyama (里山, village woodlands); take particular care in the early morning and evening, and during the wild-vegetable and mushroom seasons.",
+    "do": "Please check recent sightings on Kumadas (クマダス), carry a bear bell, and move in a group.",
+    "why": "On July 5, 2026, a person was injured by a bear in Sarukura, Chokai-machi, Yurihonjo City (由利本荘市鳥海町猿倉)."
+   },
+   "check_link_id": "kumadas",
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-12",
+   "family": "SAFE",
+   "stage": 5,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "山中に滞在する行程（GATE-FAC-3 と同じ。段は⑤）",
+   "text": {
+    "what": "山中に水洗トイレはなく、トイレの開設期間も限られます",
+    "do": "携帯トイレを持って行ってください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "There are no flush toilets in the mountains, and the toilets are open only for a limited season.",
+    "do": "Please bring a portable toilet.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-13",
+   "family": "SAFE",
+   "stage": 5,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "山中に滞在する行程（GATE-FAC-4 と同じ。段は⑤）",
+   "text": {
+    "what": "山中は、携帯電話が圏外になる前提で計画する必要があります",
+    "do": "下山連絡の期限と、過ぎた場合の通報手順を事前に共有してください",
+    "why": "携帯電話の実効通信エリアを示す公的資料がないためです"
+   },
+   "text_en": {
+    "what": "In the mountains, plan on the assumption that your cell phone will have no signal.",
+    "do": "Before you go, share with someone the time by which you will report that you are back down, and the steps for calling for help if that time passes.",
+    "why": "There is no official data showing where mobile phones actually have coverage."
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-16",
+   "family": "SAFE",
+   "stage": 1,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "ツアー名に「山頂」「ご来光」等の到達点を明示（旅行契約の論点のため段は①）",
+   "text": {
+    "what": "このツアーは、名前に「山頂」「ご来光」等の到達点が入っています",
+    "do": "到達できなかった場合の扱いを、申し込む前に確認してください",
+    "why": "未達成の時、旅程保証の変更補償金（旅行代金の2.5％／開始後5.0％）の議論が生じ得るためです"
+   },
+   "text_en": {
+    "what": "The name of this tour includes a goal such as \"summit\" (山頂) or \"sunrise\" (ご来光).",
+    "do": "Before applying, please check what happens if the goal is not reached.",
+    "why": "If the goal is not reached, there may be a dispute over change compensation under the itinerary guarantee (2.5% of the tour price, or 5.0% after the tour has started)."
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-19",
+   "family": "SAFE",
+   "stage": 4,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    7,
+    8,
+    9
+   ],
+   "applies_when": "盛夏（7〜9月）の山頂・外輪山を含む（段は④）",
+   "text": {
+    "what": "盛夏の鳥海山のヘリ救助は、疲労・脱水・熱中症・低体温が転倒・滑落と同数程度あります",
+    "do": "水分量・行動食・引き返す時刻を決めてから出発してください",
+    "why": "熱中症から心筋梗塞・横紋筋融解症に至るなど、重篤化した例があるためです"
+   },
+   "text_en": {
+    "what": "On Mt. Chokai (鳥海山) in midsummer, helicopter rescues for fatigue, dehydration, heatstroke and hypothermia are about as frequent as those for falls and slips.",
+    "do": "Before you set out, please decide how much water and trail food to bring and the time at which you will turn back.",
+    "why": "There have been cases that became serious, such as heatstroke leading to a heart attack or rhabdomyolysis."
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "SAFE-20",
+   "family": "SAFE",
+   "stage": 4,
+   "action": "WARN",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": [
+    3,
+    4
+   ],
+   "applies_when": "積雪期・残雪期（3〜4月）のバックカントリー（段は④）",
+   "text": {
+    "what": "3月末〜4月末のバックカントリーで、立木衝突や足首の負傷の事案が実際に起きています",
+    "do": "雪崩対策の装備を持ち、救助に時間がかかる前提で計画してください",
+    "why": "この時期は、ヘリが他の事案の対応で飛べない例があるためです"
+   },
+   "text_en": {
+    "what": "From late March to late April, there have been actual incidents in the backcountry of people hitting trees and injuring their ankles.",
+    "do": "Please bring avalanche safety gear and plan on the assumption that rescue will take time.",
+    "why": "In this season, there have been cases where the rescue helicopter could not fly because it was handling other incidents."
+   },
+   "check_link_id": null,
+   "source": "11編 6.3"
+  },
+  {
+   "id": "CONS-01",
+   "family": "CONS",
+   "stage": 2,
+   "action": "BLOCK",
+   "level": "caution",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "木道・登山道を外れる行程（公園内での行為のため段は②）。行為の禁止のため表示は注意",
+   "text": {
+    "what": "木道・登山道を外れる撮影やショートカットは禁止です（大平の河原宿〜笙ヶ岳三峰は残雪期のみ可）",
+    "do": "木道・登山道から外れないでください",
+    "why": "植生を踏み荒らさないためです"
+   },
+   "text_en": {
+    "what": "Leaving the boardwalks and trails to take photos or shortcuts is prohibited (the section on the Odaira (大平) route from Kawarajuku (河原宿) to the three peaks of Mt. Shogagatake (笙ヶ岳) is allowed only in the lingering-snow season).",
+    "do": "Do not leave the boardwalks and trails.",
+    "why": "This is to avoid trampling the vegetation."
+   },
+   "check_link_id": null,
+   "source": "11編 6.4"
+  },
+  {
+   "id": "CONS-02",
+   "family": "CONS",
+   "stage": 2,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "トレッキングポールを使うプログラム（段は②）",
+   "text": {
+    "what": "トレッキングポールを使う場合は、石突きカバーが必要です",
+    "do": "ポールの先に石突きカバーを付けてください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "If you use trekking poles, tip protectors are required.",
+    "do": "Please put tip protectors on the ends of your poles.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.4"
+  },
+  {
+   "id": "CONS-03",
+   "family": "CONS",
+   "stage": 2,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "獅子ヶ鼻湿原（鳥海マリモ・奇形ブナ）を含む（段は②）",
+   "text": {
+    "what": "獅子ヶ鼻湿原には、鳥海マリモや奇形ブナがあります",
+    "do": "遊歩道・木道から外れず、苔の上に乗らず、何も採らないでください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "Shishigahana Wetland (獅子ヶ鼻湿原) has Chokai marimo (鳥海マリモ) and deformed beech trees (奇形ブナ).",
+    "do": "Do not leave the paths and boardwalks, do not step on the moss, and do not take anything.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.4"
+  },
+  {
+   "id": "CONS-05",
+   "family": "CONS",
+   "stage": 2,
+   "action": "REQUIRE",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "すべての屋外プログラム（段は②）",
+   "text": {
+    "what": "屋外のプログラムでは、ゴミの全量持ち帰りが原則です",
+    "do": "食べかす・ティッシュも含め、ゴミはすべて持ち帰ってください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "In outdoor programs, the rule is to take all your garbage home.",
+    "do": "Please take all your garbage home, including food scraps and tissues.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.4"
+  },
+  {
+   "id": "CONS-07",
+   "family": "CONS",
+   "stage": 2,
+   "action": "BLOCK",
+   "level": "check",
+   "evaluator": null,
+   "params": null,
+   "months": null,
+   "applies_when": "入山料・協力金を必要経費として案内しない（案内の誤りを防ぐ規則。段は②、表示は確認）",
+   "text": {
+    "what": "鳥海山に、入山料・協力金の制度は確認されていません",
+    "do": "山中トイレのチップボックスは任意です。入山料は見込まないでください",
+    "why": ""
+   },
+   "text_en": {
+    "what": "No entrance fee or contribution system has been confirmed for Mt. Chokai (鳥海山).",
+    "do": "Tip boxes at the mountain toilets are voluntary. Do not budget for an entrance fee.",
+    "why": ""
+   },
+   "check_link_id": null,
+   "source": "11編 6.4"
+  }
+ ]
+}

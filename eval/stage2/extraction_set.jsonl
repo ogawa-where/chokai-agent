@@ -1,0 +1,184 @@
+{"id": "I001", "text": "今度の土曜、子どもと日帰りで行きたいです", "gold": {"date": "2026-10-17", "youngest": "child_any"}}
+{"id": "I002", "text": "10月18日に車なしで行きます。神社やお寺が好きです", "gold": {"date": "2026-10-18", "has_car": false, "interests": [["faith_history", "like"]]}}
+{"id": "I003", "text": "来週の日曜、家族4人で。上の子は小学5年、下の子は小学2年です", "gold": {"date": "2026-10-25", "party_size": 4, "youngest": "elementary_low"}}
+{"id": "I004", "text": "明日、雨でも楽しめるところを教えて", "gold": {"date": "2026-10-13", "weather_mode": "rain"}}
+{"id": "I005", "text": "今度の日曜、犬を連れて獅子ヶ鼻湿原に行きたい", "gold": {"date": "2026-10-18", "pets": true}, "optional": {"area_hint": "kisakata_nakajimadai", "interests": [["wetland_forest", "like"]]}}
+{"id": "I006", "text": "明後日、80代の両親と温泉と景色を楽しみたい", "gold": {"date": "2026-10-14", "has_75plus": true, "interests": [["onsen", "like"]]}, "optional": {"party_size": 3, "effort": "easy"}}
+{"id": "I007", "text": "来週の土曜、一人で鳥海山に登りたい", "gold": {"date": "2026-10-24", "party_size": 1, "interests": [["mountain", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "I008", "text": "1月の第3土曜に家族で雪遊びをしたい", "gold": {"date": "2027-01-16", "interests": [["snow", "like"]]}}
+{"id": "I009", "text": "10月20日に飛島へ日帰りで行けますか", "gold": {"date": "2026-10-20", "area_hint": "tobishima"}}
+{"id": "I010", "text": "明日、車椅子の母と出かけたいのですが", "gold": {"date": "2026-10-13", "wheelchair": true}, "optional": {"party_size": 2}}
+{"id": "I011", "text": "今度の土曜、美味しいものと酒蔵めぐりがしたい", "gold": {"date": "2026-10-17", "interests": [["food", "like"]]}}
+{"id": "I012", "text": "来週の水曜、雨でも楽しめるプランをお願いします", "gold": {"date": "2026-10-21", "weather_mode": "rain"}}
+{"id": "I013", "text": "週末に夫婦でのんびり温泉に入りたい。山登りはしません", "gold": {"date": "2026-10-17", "party_size": 2, "interests": [["onsen", "like"], ["mountain", "neg"]]}, "optional": {"effort": "easy"}}
+{"id": "I014", "text": "10/24に3歳の娘と行きます。ベビーカーです", "gold": {"date": "2026-10-24", "youngest": "preschool"}}
+{"id": "I015", "text": "11月3日、車がないのですが電車で行けるところはありますか", "gold": {"date": "2026-11-03", "has_car": false}}
+{"id": "I016", "text": "今度の土曜日に、滝とか湧き水を見て回りたいです", "gold": {"date": "2026-10-17", "interests": [["water", "like"]]}}
+{"id": "I017", "text": "来週の日曜、体力に自信がないので歩くのは少しだけにしたい", "gold": {"date": "2026-10-25", "effort": "easy"}}
+{"id": "I018", "text": "次の日曜、がっつり6時間以上歩く登山がしたい", "gold": {"date": "2026-10-18", "effort": "hard", "interests": [["mountain", "like"]]}}
+{"id": "I019", "text": "明日、遊佐のあたりで半日くらい過ごしたい", "gold": {"date": "2026-10-13", "area_hint": "yuza"}}
+{"id": "I020", "text": "今度の土曜、象潟の方を回りたいです", "gold": {"date": "2026-10-17", "area_hint": "kisakata_nakajimadai"}}
+{"id": "I021", "text": "10月31日、友人と2人でドライブがてら景色を見たい", "gold": {"date": "2026-10-31", "party_size": 2, "interests": [["drive_cycle", "like"]]}}
+{"id": "I022", "text": "来週の土曜、温泉以外で楽しめるところ", "gold": {"date": "2026-10-24", "interests": [["onsen", "neg"]]}}
+{"id": "I023", "text": "山はもういいので、今度の日曜は別のことがしたい", "gold": {"date": "2026-10-18", "interests": [["mountain", "neg"]]}}
+{"id": "I024", "text": "明日行きたいけど、車がないです", "gold": {"date": "2026-10-13", "has_car": false}}
+{"id": "I025", "text": "今度の土曜、小学1年の息子と妻と3人で", "gold": {"date": "2026-10-17", "party_size": 3, "youngest": "elementary_low"}}
+{"id": "I026", "text": "来週の金曜、中学生の子ども2人と夫婦で。サイクリングをしたい", "gold": {"date": "2026-10-23", "party_size": 4, "youngest": "junior_high_plus", "interests": [["drive_cycle", "like"]]}}
+{"id": "I027", "text": "10月25日、歴史のある場所を巡りたい。人混みは苦手", "gold": {"date": "2026-10-25", "interests": [["faith_history", "like"]]}}
+{"id": "I028", "text": "今度の土曜、紅葉を見ながら森の中を歩きたい", "gold": {"date": "2026-10-17", "interests": [["wetland_forest", "like"]]}}
+{"id": "I029", "text": "明後日、湿原の木道を散歩したいです", "gold": {"date": "2026-10-14", "interests": [["wetland_forest", "like"]]}}
+{"id": "I030", "text": "来週の日曜、愛犬と一緒に過ごせるところ", "gold": {"date": "2026-10-25", "pets": true}}
+{"id": "I031", "text": "今度の土曜、犬は留守番なので人間だけで行きます", "gold": {"date": "2026-10-17", "pets": false}}
+{"id": "I032", "text": "11月7日に祖父（78歳）と3人で温泉に行きたい", "gold": {"date": "2026-11-07", "has_75plus": true, "party_size": 3, "interests": [["onsen", "like"]]}}
+{"id": "I033", "text": "今度の日曜、70代の両親と軽く散策したい", "gold": {"date": "2026-10-18"}, "optional": {"effort": "easy", "party_size": 3}}
+{"id": "I034", "text": "鳥海山のおすすめの1日コースを組んで。来週の土曜です", "gold": {"date": "2026-10-24"}}
+{"id": "I035", "text": "今週末、子ども（5歳と8歳）を連れて自然体験がしたい", "gold": {"date": "2026-10-17", "youngest": "preschool"}, "optional": {"interests": [["wetland_forest", "like"]]}}
+{"id": "I036", "text": "来週の火曜、ひとり旅です。写真を撮りながら滝を見たい", "gold": {"date": "2026-10-20", "party_size": 1, "interests": [["water", "like"]]}}
+{"id": "I037", "text": "日帰りでどこか良いところを回りたい", "gold": {}}
+{"id": "I038", "text": "10月17日、海の近くでのんびりしたい", "gold": {"date": "2026-10-17", "interests": [["water", "like"]]}, "optional": {"effort": "easy"}}
+{"id": "I039", "text": "明日、ブルーラインをドライブして鉾立に寄りたい", "gold": {"date": "2026-10-13", "interests": [["drive_cycle", "like"]]}, "optional": {"area_hint": "hokodate_blueline"}}
+{"id": "I040", "text": "今度の土曜、酒田の方で美味しいものを食べたい", "gold": {"date": "2026-10-17", "interests": [["food", "like"]], "area_hint": "sakata_yunodai"}}
+{"id": "I041", "text": "12月5日に雪景色を見たいけど、雪の中を歩くのは嫌です", "gold": {"date": "2026-12-05"}, "optional": {"interests": [["snow", "neg"]]}}
+{"id": "I042", "text": "来週の土曜、お酒は飲めないけど地元の食べ物は好き", "gold": {"date": "2026-10-24", "interests": [["food", "like"]]}}
+{"id": "I043", "text": "今度の日曜に行きます。温泉は興味ないです", "gold": {"date": "2026-10-18", "interests": [["onsen", "neg"]]}}
+{"id": "I044", "text": "明日、のんびり2人旅。神社にお参りしたい", "gold": {"date": "2026-10-13", "party_size": 2, "interests": [["faith_history", "like"]]}, "optional": {"effort": "easy"}}
+{"id": "I045", "text": "来週の日曜、矢島の方でゆっくりしたい", "gold": {"date": "2026-10-25", "area_hint": "yashima_haraigawa"}, "optional": {"effort": "easy"}}
+{"id": "I046", "text": "10月24日、車で行きます。滝めぐりがしたい", "gold": {"date": "2026-10-24", "has_car": true, "interests": [["water", "like"]]}}
+{"id": "I047", "text": "今度の土曜、運転できる人がいないので公共交通で", "gold": {"date": "2026-10-17", "has_car": false}}
+{"id": "I048", "text": "来週の土曜に赤ちゃん連れで行けるところはありますか", "gold": {"date": "2026-10-24", "youngest": "preschool"}}
+{"id": "I049", "text": "今度の日曜、足腰が弱い母と一緒です", "gold": {"date": "2026-10-18", "effort": "easy"}, "optional": {"party_size": 2}}
+{"id": "I050", "text": "明日、晴れたら山に行きたい", "gold": {"date": "2026-10-13", "interests": [["mountain", "like"]]}}
+{"id": "I051", "text": "10月18日。登山はしないで、歴史と食べ物を楽しみたい", "gold": {"date": "2026-10-18", "interests": [["mountain", "neg"], ["faith_history", "like"], ["food", "like"]]}}
+{"id": "I052", "text": "今度の土曜、ドライブは疲れるので嫌です。自転車もちょっと", "gold": {"date": "2026-10-17", "interests": [["drive_cycle", "neg"]]}}
+{"id": "I053", "text": "来週の水曜日、仕事の休みに一人でふらっと", "gold": {"date": "2026-10-21", "party_size": 1}}
+{"id": "I054", "text": "今度の土曜、家族5人です", "gold": {"date": "2026-10-17", "party_size": 5}}
+{"id": "I055", "text": "11月14日、小学3年生の子どもと牧場で動物と触れ合いたい", "gold": {"date": "2026-11-14", "youngest": "elementary_low", "interests": [["food", "like"]]}}
+{"id": "I056", "text": "来週の日曜、バードウォッチングがしたい", "gold": {"date": "2026-10-25"}, "optional": {"interests": [["wetland_forest", "like"]]}}
+{"id": "I057", "text": "今度の日曜、湧水の丸池様を見たい", "gold": {"date": "2026-10-18", "interests": [["water", "like"]]}, "optional": {"area_hint": "yuza"}}
+{"id": "I058", "text": "明日、仁賀保高原のあたりを回りたい", "gold": {"date": "2026-10-13", "area_hint": "nikaho_north"}}
+{"id": "I059", "text": "今度の土曜、雨の予報だけど室内中心で", "gold": {"date": "2026-10-17", "weather_mode": "rain"}}
+{"id": "I060", "text": "来週の日曜、晴れの日のプランで組んでほしい", "gold": {"date": "2026-10-25", "weather_mode": "fair"}}
+{"id": "I061", "text": "10月の最後の土曜日に行きたいです", "gold": {"date": "2026-10-31"}}
+{"id": "I062", "text": "今度の土曜に、主人と2人で。主人は滝が好きで、私は温泉が好き", "gold": {"date": "2026-10-17", "party_size": 2, "interests": [["water", "like"], ["onsen", "like"]]}}
+{"id": "I063", "text": "11月の3連休のどこかで", "gold": {}}
+{"id": "I064", "text": "来週の土曜、杖をついた90歳の祖母も一緒です", "gold": {"date": "2026-10-24", "has_75plus": true}, "optional": {"effort": "easy"}}
+{"id": "I065", "text": "今度の日曜、車いすの父と、車で行きます", "gold": {"date": "2026-10-18", "wheelchair": true, "has_car": true}}
+{"id": "I066", "text": "明後日、子どもは連れて行かず大人だけで", "gold": {"date": "2026-10-14", "youngest": "none"}}
+{"id": "I067", "text": "来週の土曜、本荘のほうで神社を見たい", "gold": {"date": "2026-10-24", "area_hint": "honjo_yurihara", "interests": [["faith_history", "like"]]}}
+{"id": "I068", "text": "今度の土曜、温泉に入ってから帰りたいです。滝も見たい", "gold": {"date": "2026-10-17", "interests": [["onsen", "like"], ["water", "like"]]}}
+{"id": "I069", "text": "来週の日曜、ハードな登山は無理だけど、少しは山道を歩きたい", "gold": {"date": "2026-10-25", "effort": "normal"}, "optional": {"interests": [["mountain", "like"]]}}
+{"id": "I070", "text": "こんにちは。今度の土曜日、何かおすすめある？", "gold": {"date": "2026-10-17"}}
+{"id": "I071", "text": "明日、猫を連れて行けるところ", "gold": {"date": "2026-10-13", "pets": true}}
+{"id": "I072", "text": "10月25日、彼女と2人でカヌーに乗りたい", "gold": {"date": "2026-10-25", "party_size": 2}, "optional": {"interests": [["water", "like"]]}}
+{"id": "I073", "text": "来週の土曜、お寺で座禅を体験したい", "gold": {"date": "2026-10-24", "interests": [["faith_history", "like"]]}}
+{"id": "I074", "text": "今度の日曜、滝は前に行ったので、それ以外で", "gold": {"date": "2026-10-18", "interests": [["water", "neg"]]}}
+{"id": "I075", "text": "今度の土曜、自然の中で花を見たい。混んでいるところは避けたい", "gold": {"date": "2026-10-17", "interests": [["wetland_forest", "like"]]}}
+{"id": "F001", "prior": {"date": "2026-10-17", "interests": {"wetland_forest": "like_confirmed"}}, "history": [["user", "今度の土曜、湿原を歩きたい"], ["assistant", "10月17日（土）、象潟・中島台で組みました。"]], "text": "もう少しお寺や神社も入れて", "gold": {"interests": [["faith_history", "like"]]}}
+{"id": "F002", "prior": {"date": "2026-10-18", "interests": {"faith_history": "like_inferred"}, "conds": {"has_car": false}}, "history": [["user", "10月18日に車なしで、神社やお寺が好き"], ["assistant", "10月18日（日）、遊佐で組みました。"]], "text": "もっと楽にして", "gold": {"effort": "easy"}}
+{"id": "F003", "prior": {"date": "2026-10-17"}, "history": [["user", "今度の土曜に行きたい"], ["assistant", "10月17日（土）、遊佐で組みました。"]], "text": "やっぱり車がないので、それでも行けるところに", "gold": {"has_car": false}}
+{"id": "F004", "prior": {"date": "2026-10-17", "interests": {"mountain": "like_confirmed"}}, "history": [["user", "今度の土曜、山を歩きたい"], ["assistant", "10月17日（土）、鉾立・ブルーラインで組みました。"]], "text": "山はもういいかな。午後は温泉でゆっくりしたい", "gold": {"interests": [["mountain", "neg"], ["onsen", "like"]]}}
+{"id": "F005", "prior": {"date": "2026-10-17"}, "history": [["user", "今度の土曜、家族で"], ["assistant", "10月17日（土）、象潟・中島台で組みました。"]], "text": "日にちを日曜に変えたい", "gold": {"date": "2026-10-18"}}
+{"id": "F006", "prior": {"date": "2026-10-17"}, "history": [["user", "今度の土曜に行きたい"], ["assistant", "10月17日（土）、遊佐で組みました。"]], "text": "雨みたいなので雨の日向けにして", "gold": {"weather_mode": "rain"}}
+{"id": "F007", "prior": {"date": "2026-10-17", "interests": {"water": "like_confirmed"}}, "history": [["user", "今度の土曜、滝が見たい"], ["assistant", "10月17日（土）、象潟・中島台で組みました。"]], "text": "温泉以外で、もう一つ何か入れられる？", "gold": {"interests": [["onsen", "neg"]]}}
+{"id": "F008", "prior": {"date": "2026-10-18"}, "history": [["user", "10月18日に行きます"], ["assistant", "10月18日（日）、遊佐で組みました。"]], "text": "子どもが4歳なので、もう少し短い散歩にして", "gold": {"youngest": "preschool", "effort": "easy"}}
+{"id": "F009", "prior": {"date": "2026-10-24"}, "history": [["user", "来週の土曜に行きます"], ["assistant", "10月24日（土）、象潟・中島台で組みました。"]], "text": "ほかの地域、例えば遊佐のほうで組み直して", "gold": {"area_hint": "yuza"}}
+{"id": "F010", "prior": {"date": "2026-10-17", "conds": {"pets": true}}, "history": [["user", "今度の土曜、犬と一緒に"], ["assistant", "10月17日（土）、組めませんでした。"]], "text": "それなら犬は預けて行きます", "gold": {"pets": false}}
+{"id": "F011", "prior": {"date": "2026-10-17", "conds": {"wheelchair": true}}, "history": [["user", "今度の土曜、車椅子の母と"], ["assistant", "10月17日（土）、象潟・中島台で組みました。"]], "text": "午後はもう少し景色の良いところがいい", "gold": {}}
+{"id": "F012", "prior": {"date": "2026-10-17", "interests": {"food": "like_confirmed"}}, "history": [["user", "今度の土曜、美味しいもの"], ["assistant", "10月17日（土）、矢島・祓川・百宅で組みました。"]], "text": "お酒は運転するから飲めないです", "gold": {"has_car": true}, "optional": {}}
+{"id": "F013", "prior": {"date": "2026-10-18", "conds": {"has_car": false}}, "history": [["user", "10月18日に車なしで"], ["assistant", "10月18日（日）、遊佐で組みました。"]], "text": "家族3人で行くことになりました", "gold": {"party_size": 3}}
+{"id": "F014", "prior": {"date": "2026-10-17", "interests": {"wetland_forest": "like_confirmed", "faith_history": "like_inferred"}}, "history": [["user", "今度の土曜、湿原と神社"], ["assistant", "10月17日（土）、象潟・中島台で組みました。"]], "text": "神社はなくてもいいです", "gold": {"interests": [["faith_history", "neg"]]}}
+{"id": "F015", "prior": {"date": "2026-10-17"}, "history": [["user", "今度の土曜、のんびり"], ["assistant", "10月17日（土）、遊佐で組みました。"]], "text": "もっとしっかり歩きたい。6時間くらいなら平気です", "gold": {"effort": "hard"}}
+{"id": "F016", "prior": {"date": "2026-10-17"}, "history": [["user", "今度の土曜に行きたい"], ["assistant", "10月17日（土）、遊佐で組みました。"]], "text": "牧場で乳しぼりとかできる？", "gold": {}, "optional": {"interests": [["food", "like"]]}}
+{"id": "F017", "prior": {"date": "2026-10-17", "conds": {"youngest": "elementary_low"}}, "history": [["user", "今度の土曜、小2の子と"], ["assistant", "10月17日（土）、象潟・中島台で組みました。"]], "text": "祖母（82歳）も一緒に行くことになった", "gold": {"has_75plus": true}, "optional": {"effort": "easy"}}
+{"id": "F018", "prior": {"date": "2026-10-17", "interests": {"water": "like_confirmed"}}, "history": [["user", "今度の土曜、滝"], ["assistant", "10月17日（土）、象潟・中島台で組みました。"]], "text": "滝はさっきので十分。次は歴史を感じる場所がいい", "gold": {"interests": [["water", "neg"], ["faith_history", "like"]]}}
+{"id": "F019", "prior": {"date": "2026-10-24"}, "history": [["user", "来週の土曜に行きます"], ["assistant", "10月24日（土）、遊佐で組みました。"]], "text": "やっぱり来週の日曜にします", "gold": {"date": "2026-10-25"}}
+{"id": "F020", "prior": {"date": "2026-10-17", "conds": {"has_car": false}}, "history": [["user", "今度の土曜、車なし"], ["assistant", "10月17日（土）、遊佐で組みました。"]], "text": "レンタカーを借りられることになりました", "gold": {"has_car": true}}
+{"id": "F021", "prior": {"date": "2026-10-17"}, "history": [["user", "今度の土曜"], ["assistant", "10月17日（土）、遊佐で組みました。"]], "text": "午前のやつは前に行ったことがあるので別のにして", "gold": {}}
+{"id": "F022", "prior": {"date": "2026-10-17", "interests": {"onsen": "like_confirmed"}}, "history": [["user", "今度の土曜、温泉"], ["assistant", "10月17日（土）、象潟・中島台で組みました。"]], "text": "温泉はいらないかも。代わりにドライブ", "gold": {"interests": [["onsen", "neg"], ["drive_cycle", "like"]]}}
+{"id": "F023", "prior": {"date": "2026-10-18"}, "history": [["user", "今度の日曜"], ["assistant", "10月18日（日）、遊佐で組みました。"]], "text": "1人で行くことになりました", "gold": {"party_size": 1}}
+{"id": "F024", "prior": {"date": "2026-10-17", "conds": {"pets": true}}, "history": [["user", "今度の土曜、犬を連れて"], ["assistant", "10月17日（土）、組めませんでした。"]], "text": "犬と一緒に入れる場所だけでいいので探して", "gold": {}}
+{"id": "F025", "prior": {"date": "2026-10-17"}, "history": [["user", "今度の土曜"], ["assistant", "10月17日（土）、遊佐で組みました。"]], "text": "急な坂道は避けたい", "gold": {}, "optional": {"effort": "easy"}}
+{"id": "V001", "text": "子どもと静かに自然を感じたい", "gold": {"youngest": "child_any", "values": [["view", "like"], ["rest", "like"]]}}
+{"id": "V002", "text": "鳥海山の歴史を知りたいです", "gold": {"values": [["learn", "like"]]}, "optional": {"interests": [["faith_history", "like"], ["mountain", "like"]]}}
+{"id": "V003", "text": "がっつり体を動かしたい", "gold": {"values": [["move", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "V004", "text": "地元のお祭りにふれたい", "gold": {"values": [["local", "like"]]}, "optional": {"interests": [["faith_history", "like"]]}}
+{"id": "V005", "text": "ここでしか見られないものを見たい", "gold": {"values": [["unique", "like"]]}}
+{"id": "V006", "text": "のんびりはしたくないです", "gold": {"values": [["rest", "dislike"]]}}
+{"id": "V007", "text": "象潟で景色を眺めながら、のんびりしたい", "gold": {"values": [["view", "like"], ["rest", "like"]]}, "optional": {"area_hint": "kisakata_nakajimadai"}}
+{"id": "V008", "text": "元滝伏流水に行きたい", "gold": {"values": []}, "optional": {"interests": [["water", "like"]]}}
+{"id": "V009", "text": "地元の友だちと4人で行きます", "gold": {"party_size": 4, "values": []}}
+{"id": "V010", "text": "一人暮らしなので1人で行きます", "gold": {"party_size": 1, "values": []}}
+{"id": "V011", "text": "温泉でひと息つきたい", "gold": {"values": [["rest", "like"]]}, "optional": {"interests": [["onsen", "like"]]}}
+{"id": "V012", "text": "この季節だけの風景を見てみたい", "gold": {"values": [["unique", "like"]]}, "optional": {"values": [["view", "like"]]}}
+{"id": "V013", "text": "信仰の山としての鳥海山を知りたい", "gold": {"values": [["local", "like"], ["learn", "like"]]}, "optional": {"interests": [["faith_history", "like"], ["mountain", "like"]]}}
+{"id": "V014", "text": "歩くのはきついので、ゆっくり景色を楽しみたい", "gold": {"values": [["view", "like"]]}, "optional": {"effort": "easy", "values": [["rest", "like"]]}}
+{"id": "V015", "lang": "en", "text": "I'd like to take in the views with my kids", "gold": {"youngest": "child_any", "values": [["view", "like"]]}}
+{"id": "V016", "lang": "en", "text": "We want to learn about the history of the mountain", "gold": {"values": [["learn", "like"]]}, "optional": {"interests": [["faith_history", "like"], ["mountain", "like"]]}}
+{"id": "V017", "lang": "en", "text": "I want to get active and really work out", "gold": {"values": [["move", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "V018", "lang": "en", "text": "We just want to relax, nothing strenuous", "gold": {"values": [["rest", "like"], ["move", "dislike"]]}, "optional": {"effort": "easy"}}
+{"id": "V019", "lang": "en", "text": "We don't want to take it easy, we want a challenge", "gold": {"values": [["rest", "dislike"], ["move", "like"]]}, "optional": {"effort": "hard"}}
+{"id": "V020", "lang": "en", "text": "Two of us, driving from Akita", "gold": {"party_size": 2, "has_car": true, "values": []}}
+{"id": "V021", "text": "ぼーっとしたい", "gold": {"values": [["rest", "like"]]}, "note": "Wanting downtime or relaxation is rest."}
+{"id": "V022", "text": "温泉でゆっくりしたい", "gold": {"values": [["rest", "like"]]}, "note": "Wanting downtime or relaxation is rest."}
+{"id": "V023", "text": "写真を撮りたい", "gold": {"values": [["view", "like"]]}, "note": "Sensory appreciation or photography is view."}
+{"id": "V024", "text": "いい景色が見たい", "gold": {"values": [["view", "like"]]}, "note": "Sensory appreciation or photography is view."}
+{"id": "V025", "text": "歩きごたえのある一日にしたい", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move."}
+{"id": "V026", "text": "汗をかきたい", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move."}
+{"id": "V027", "text": "地元の人と話したい", "gold": {"values": [["local", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local."}
+{"id": "V028", "text": "昔の暮らしにふれたい", "gold": {"values": [["local", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local."}
+{"id": "V029", "text": "神社の由来を知りたい", "gold": {"values": [["learn", "like"]]}, "note": "Wanting explanation, history, or discovery is learn."}
+{"id": "V030", "text": "ここならではのことがしたい", "gold": {"values": [["unique", "like"]]}, "note": "Seeking a place-specific or unusual experience is unique."}
+{"id": "V031", "text": "珍しい体験をしたい", "gold": {"values": [["unique", "like"]]}, "note": "Seeking a place-specific or unusual experience is unique."}
+{"id": "V032", "text": "ぼんやりして、由来も知りたい", "gold": {"values": [["rest", "like"], ["learn", "like"]]}, "note": "Wanting downtime or relaxation is rest. Wanting explanation, history, or discovery is learn."}
+{"id": "V033", "text": "歩くのは嫌です", "gold": {"values": [["move", "dislike"]]}, "note": "Seeking exercise, sweat, or physical achievement is move. Explicit aversion reverses polarity."}
+{"id": "V034", "text": "のんびりするのは苦手", "gold": {"values": [["rest", "dislike"]]}, "note": "Wanting downtime or relaxation is rest. Explicit aversion reverses polarity."}
+{"id": "V035", "text": "運動は避けたい", "gold": {"values": [["move", "dislike"]]}, "note": "Seeking exercise, sweat, or physical achievement is move. Explicit aversion reverses polarity."}
+{"id": "V036", "text": "歴史を学びたくない", "gold": {"values": [["learn", "dislike"]]}, "note": "Wanting explanation, history, or discovery is learn. Explicit aversion reverses polarity."}
+{"id": "V037", "text": "混んでいるのは嫌だ", "gold": {"values": []}, "note": "Crowd aversion is a constraint, not an experience-value dislike."}
+{"id": "V038", "text": "一人暮らしをしています", "gold": {"values": []}, "note": "Living alone is biographical, not interest in local life."}
+{"id": "V039", "text": "景色という言葉の意味は何ですか？", "gold": {"values": []}, "note": "A word-definition question expresses no scenic preference."}
+{"id": "V040", "text": "元滝伏流水の駐車場はどこ？", "gold": {"values": []}, "note": "A parking-location question expresses no experience goal."}
+{"id": "V041", "text": "I just want to chill", "gold": {"values": [["rest", "like"]]}, "note": "Wanting downtime or relaxation is rest.", "lang": "en"}
+{"id": "V042", "text": "Stunning views, please", "gold": {"values": [["view", "like"]]}, "note": "Sensory appreciation or photography is view.", "lang": "en"}
+{"id": "V043", "text": "Something you can't do anywhere else", "gold": {"values": [["unique", "like"]]}, "note": "Seeking a place-specific or unusual experience is unique.", "lang": "en"}
+{"id": "V044", "text": "I want to learn about the history", "gold": {"values": [["learn", "like"]]}, "note": "Wanting explanation, history, or discovery is learn.", "lang": "en"}
+{"id": "V045", "text": "A good workout would be great", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move.", "lang": "en"}
+{"id": "V046", "text": "I would love to meet locals", "gold": {"values": [["local", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local.", "lang": "en"}
+{"id": "V047", "text": "Take photos and unwind", "gold": {"values": [["view", "like"], ["rest", "like"]]}, "note": "Sensory appreciation or photography is view. Wanting downtime or relaxation is rest.", "lang": "en"}
+{"id": "V048", "text": "Discover how people used to live here", "gold": {"values": [["learn", "like"], ["local", "like"]]}, "note": "Wanting explanation, history, or discovery is learn. Engaging with residents, past daily life, or faith is local.", "lang": "en"}
+{"id": "V049", "text": "I want an unusual experience", "gold": {"values": [["unique", "like"]]}, "note": "Seeking a place-specific or unusual experience is unique.", "lang": "en"}
+{"id": "V050", "text": "I don't want to relax", "gold": {"values": [["rest", "dislike"]]}, "note": "Wanting downtime or relaxation is rest. Explicit aversion reverses polarity.", "lang": "en"}
+{"id": "V051", "text": "No workout for me", "gold": {"values": [["move", "dislike"]]}, "note": "Seeking exercise, sweat, or physical achievement is move. Explicit aversion reverses polarity.", "lang": "en"}
+{"id": "V052", "text": "I hate learning about history", "gold": {"values": [["learn", "dislike"]]}, "note": "Wanting explanation, history, or discovery is learn. Explicit aversion reverses polarity.", "lang": "en"}
+{"id": "V053", "text": "Avoid local culture activities", "gold": {"values": [["local", "dislike"]]}, "note": "Engaging with residents, past daily life, or faith is local. Explicit aversion reverses polarity.", "lang": "en"}
+{"id": "V054", "text": "Not scenery, I want to chill", "gold": {"values": [["view", "dislike"], ["rest", "like"]]}, "note": "Sensory appreciation or photography is view. Explicit aversion reverses polarity. Wanting downtime or relaxation is rest.", "lang": "en"}
+{"id": "V055", "text": "What does scenery mean?", "gold": {"values": []}, "note": "A word-definition question expresses no scenic preference.", "lang": "en"}
+{"id": "V056", "text": "We are staying at View Hotel", "gold": {"values": []}, "note": "View is part of a hotel name, not a scenic preference.", "lang": "en"}
+{"id": "V057", "text": "ひとやすみしたい", "gold": {"values": [["rest", "like"]]}, "note": "Wanting downtime or relaxation is rest."}
+{"id": "V058", "text": "からだを動かす日にしたい", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move."}
+{"id": "V059", "text": "景色は眺めたくない", "gold": {"values": [["view", "dislike"]]}, "note": "Sensory appreciation or photography is view. Explicit aversion reverses polarity."}
+{"id": "V060", "text": "土地の信仰にふれ、由来を学びたい", "gold": {"values": [["local", "like"], ["learn", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local. Wanting explanation, history, or discovery is learn."}
+{"id": "V061", "text": "I enjoy learning and discovering new things", "gold": {"values": [["learn", "like"]]}, "note": "Wanting explanation, history, or discovery is learn.", "lang": "en"}
+{"id": "V062", "text": "I want to work up a sweat", "gold": {"values": [["move", "like"]]}, "note": "Seeking exercise, sweat, or physical achievement is move.", "lang": "en"}
+{"id": "V063", "text": "Meet local people and enjoy the scenery", "gold": {"values": [["local", "like"], ["view", "like"]]}, "note": "Engaging with residents, past daily life, or faith is local. Sensory appreciation or photography is view.", "lang": "en"}
+{"id": "V064", "text": "I want to avoid crowds", "gold": {"values": []}, "note": "Avoiding crowds does not imply disliking any of the six values.", "lang": "en"}
+{"id": "V065", "lang": "ja", "text": "夕焼けをながめながら過ごすのが好きです", "gold": {"values": [["view", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V066", "lang": "en", "text": "A scenic vista would make my day", "gold": {"values": [["view", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V067", "lang": "ja", "text": "日常を忘れてまったりしたいな", "gold": {"values": [["rest", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V068", "lang": "en", "text": "Somewhere tranquil where I can recharge", "gold": {"values": [["rest", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V069", "lang": "ja", "text": "自転車で思いっきり走るのがいい", "gold": {"values": [["move", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V070", "lang": "en", "text": "Paddling sounds like my kind of fun", "gold": {"values": [["move", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V071", "lang": "ja", "text": "岩のでき方をガイドの話で学べると嬉しい", "gold": {"values": [["learn", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V072", "lang": "en", "text": "Understanding the stories behind the landscape appeals to me", "gold": {"values": [["learn", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V073", "lang": "ja", "text": "方言や伝統にふれる旅がいいな", "gold": {"values": [["local", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V074", "lang": "en", "text": "I enjoy getting a feel for the community", "gold": {"values": [["local", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V075", "lang": "ja", "text": "ほかでは味わえないものを探しています", "gold": {"values": [["unique", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V076", "lang": "en", "text": "A one-of-a-kind experience would be lovely", "gold": {"values": [["unique", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V077", "lang": "ja", "text": "きついのはちょっと。ゆったり過ごせれば十分", "gold": {"values": [["move", "dislike"], ["rest", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V078", "lang": "en", "text": "Nothing too tiring please; a beautiful sunset is enough", "gold": {"values": [["move", "dislike"], ["view", "like"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V079", "lang": "ja", "text": "歴史の解説はいらないです", "gold": {"values": [["learn", "dislike"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V080", "lang": "en", "text": "Not interested in local traditions", "gold": {"values": [["local", "dislike"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V081", "lang": "ja", "text": "珍しいものには興味がないです", "gold": {"values": [["unique", "dislike"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V082", "lang": "en", "text": "No photography please", "gold": {"values": [["view", "dislike"]]}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V083", "lang": "ja", "text": "山頂の標高とトイレの場所を教えてください", "gold": {"values": []}, "note": "Post-family generalisation sample; cues frozen before writing."}
+{"id": "V084", "lang": "en", "text": "Two adults arriving by car at noon", "gold": {"values": []}, "note": "Post-family generalisation sample; cues frozen before writing."}

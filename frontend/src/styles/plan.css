@@ -1,0 +1,1357 @@
+/**
+ * プランのパネル・カード・地図（docs/21 §8、18編 §4）。
+ * 行程の共通表示。丸い角と注意の三段階を揃える。
+ * （中止＝赤／注意＝琥珀／確認＝灰。文字色は AA を満たす濃さにする）。
+ */
+
+/* Leaflet の非レイヤースタイルより優先し、地図もアプリの配色と書体に揃える。 */
+.plan-map .route-label {
+  padding: 1px 5px;
+  background: var(--route-label-overlay);
+  border: 1px solid var(--primary);
+  border-radius: 9999px;
+  color: var(--foreground);
+  font: 700 14px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.plan-map .route-label::before {
+  display: none;
+}
+.plan-map .leaflet-touch .leaflet-bar,
+.plan-map .leaflet-control-zoom.leaflet-bar {
+  border: none;
+  background: none;
+  padding: 0;
+  overflow: visible;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* 先頭・末尾も四隅を揃える。 */
+.plan-map .leaflet-touch .leaflet-bar a,
+.plan-map .leaflet-touch .leaflet-bar a:first-child,
+.plan-map .leaflet-touch .leaflet-bar a:last-child,
+.plan-map .leaflet-control-zoom.leaflet-bar a,
+.plan-map .leaflet-control-zoom.leaflet-bar a:first-child,
+.plan-map .leaflet-control-zoom.leaflet-bar a:last-child {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  font-size: 20px;
+}
+.plan-map .leaflet-touch .leaflet-bar a.leaflet-disabled,
+.plan-map .leaflet-control-zoom.leaflet-bar a.leaflet-disabled {
+  color: var(--muted-foreground);
+}
+/* 指で操作する端末でもピンチの代わりに押せる＋−を残す（WCAG 2.5.1）。出典の ⓘ は右下なので、ズームは左下へ寄せる */
+@media (pointer: coarse) {
+  .plan-map .leaflet-top.leaflet-left { top: auto; bottom: 0; }
+  .plan-map .leaflet-top.leaflet-left .leaflet-control-zoom.leaflet-bar { margin: 0 0 10px 10px; }
+}
+
+/* 地図の上の案内と小さな操作（出発地を含めた全体表示・地図が読めないとき）。右上に縦に並べる。 */
+.plan-map .plan-map-overlay {
+  position: absolute;
+  z-index: 1000;
+  top: 10px;
+  right: 10px;
+  max-width: calc(100% - 76px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.plan-map .plan-map-note {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.plan-map .plan-map-button {
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.plan-map button.plan-map-note { color: var(--primary); font-weight: 700; cursor: pointer; }
+.plan-map .plan-map-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+
+@layer components {
+  .plan-panel {
+    width: 45%;
+    min-width: 420px;
+    max-width: 640px;
+  }
+  /* マイプランの詳細（spec §5.1）。画面いっぱいに使う（スマホ幅で 420px の下限があふれないように）。 */
+  .saved-detail .plan-panel {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .plan-title {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0;
+    color: var(--foreground);
+    line-height: 1.4;
+  }
+
+  .plan-section-label {
+    font-size: 14px;
+    color: var(--muted-foreground);
+    margin-bottom: 6px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  /* 体験はカード、移動は素の行で示す。 */
+  .itinerary-timeline { min-width: 0; overflow-wrap: anywhere; }
+  .itinerary-title { font-size: 20px; font-weight: 700; }
+  .slot-heading {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0;
+    color: var(--muted-foreground);
+    margin-top: 20px;
+    margin-bottom: 6px;
+  }
+
+  /* 日付・時刻・回答の選択肢。 */
+  .plan-chip {
+    min-height: 44px;
+    border: 1px solid var(--input-border);
+    background: var(--input-background);
+    color: var(--foreground);
+    border-radius: 9999px;
+    padding: 8px 16px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .plan-chip:hover:not(:disabled) {
+    background: var(--surface-soft);
+  }
+  .plan-chip:disabled {
+    opacity: 0.5;
+  }
+  .plan-chip.is-small {
+    padding: 4px 12px;
+    font-size: 16px;
+  }
+  .plan-chip.is-ghost {
+    background: var(--input-background);
+    border-color: var(--input-border);
+    color: var(--foreground);
+  }
+
+  /* 体験の行全体を押せるようにする。 */
+  .itinerary-row {
+    scroll-margin: 12px;
+    line-height: 1.5;
+  }
+  .slot-layout, .summary-row {
+    display: grid;
+    grid-template-columns: 3.5em minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 0;
+    min-height: 44px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .slot-content { min-width: 0; }
+  .slot-content img, .summary-card img { width: 64px; height: 48px; }
+  .slot-time {
+    display: block;
+    width: 3.5em;
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .itinerary-row.is-active .slot-time { color: var(--primary); }
+  .itinerary-row.is-active .slot-title { font-weight: 700; }
+  .slot-card button:hover .slot-title { text-decoration: underline; }
+  .itinerary-row:not(.slot-card) .slot-layout > :last-child { font-size: 14px; }
+  .slot-title {
+    word-break: auto-phrase;
+    text-wrap: pretty;
+    text-wrap: balance;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.5;
+    color: var(--foreground);
+  }
+  /* 要約と行程の番号を丸い札に揃える。 */
+  .summary-no, .slot-no {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--accent-soft);
+    color: var(--accent-soft-foreground);
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .summary-no { margin-right: 4px; }
+  .slot-no { margin-top: 6px; }
+
+  /* 注意（3段階） */
+  .notice {
+    background: var(--level-check-bg);
+    border-radius: 16px;
+    padding: 6px 10px;
+    list-style: none;
+  }
+  .notice-stop {
+    background: var(--level-stop-bg);
+  }
+  .notice-caution {
+    background: var(--level-caution-bg);
+  }
+  .slot-card .notice-check {
+    background: var(--surface-cream-strong);
+    color: var(--foreground);
+    border-radius: 16px;
+  }
+  .level-tag {
+    display: inline-block;
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.6;
+    border-radius: 9999px;
+    padding: 0 6px;
+    margin-top: 1px;
+    background: var(--level-check-tag-bg);
+    color: var(--level-check-ink);
+  }
+  /* 確認の札は控えめな輪郭で示す。 */
+  .level-check {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted-foreground);
+    border-radius: 9999px;
+  }
+  .level-stop {
+    background: var(--level-stop-tag-bg);
+    color: var(--level-stop-ink);
+  }
+  .level-caution {
+    background: var(--level-caution-tag-bg);
+    color: var(--level-caution-ink);
+  }
+
+  .plan-why summary,
+  .plan-fold summary {
+    cursor: pointer;
+    min-height: 44px;
+    border-radius: 12px;
+    font-size: 14px;
+    color: var(--muted-foreground);
+    width: fit-content;
+  }
+  .plan-why p {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--body);
+    margin-top: 2px;
+  }
+
+  .plan-fold-section {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .plan-fold-section > summary {
+    cursor: pointer;
+    min-height: 44px;
+    border-radius: 12px;
+    font-size: 14px;
+    color: var(--foreground);
+    padding: 2px 0;
+  }
+
+  .plan-link {
+    display: inline-block;
+    min-height: 44px;
+    padding-block: 8px;
+    font-size: 16px;
+    color: var(--primary);
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-underline-offset: 2px;
+    word-break: break-word;
+  }
+  .plan-link:hover {
+    text-decoration-color: var(--foreground);
+  }
+
+  .plan-action {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid var(--input-border);
+    background: var(--input-background);
+    color: var(--foreground);
+    border-radius: 9999px;
+    padding: 4px 12px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .plan-action:hover:not(:disabled) {
+    background: var(--surface-soft);
+  }
+  .plan-action.is-on {
+    background: var(--surface-cream-strong);
+    border-color: var(--foreground);
+    color: var(--foreground);
+  }
+  .plan-action:disabled {
+    opacity: 0.5;
+  }
+
+  .remove-box {
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 8px 10px;
+  }
+
+  .tozan-box {
+    border: 1px solid var(--level-caution-line);
+    background: var(--level-caution-bg);
+    border-radius: 16px;
+    padding: 8px 10px;
+  }
+
+
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    color: var(--body-strong);
+  }
+  .icon-button:hover {
+    background: var(--surface-soft);
+  }
+  .back-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    min-height: 44px; /* 押しやすさ（「チャットへ戻る」「一覧へ戻る」「会話に戻る」。M4） */
+    border-radius: 9999px;
+    font-size: 14px;
+    color: var(--foreground);
+  }
+  .back-button:hover {
+    background: var(--surface-soft);
+  }
+
+  .plan-tab {
+    border: 1px solid transparent;
+    min-height: 44px;
+    flex: 1;
+    padding: 6px 0;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 9999px;
+    color: var(--muted-foreground);
+  }
+  .plan-tab[aria-selected="true"] {
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+    border-color: var(--input-border);
+    color: var(--foreground);
+    font-weight: 700;
+  }
+
+  .summary-card {
+    background: var(--card);
+    border: 1px solid var(--border-soft);
+    border-radius: 20px;
+    box-shadow: var(--shadow-card);
+    line-height: 1.5;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  /* 計画83：答えの下のカード（天気・場所）。要約カードと同じ面で、幅は読みやすい長さまで */
+  .answer-cards { width: 100%; max-width: 480px; }
+  .answer-card { padding: 14px 16px; }
+  .answer-pops { display: grid; gap: 4px; margin: 0; }
+  .answer-pops dd { margin: 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .summary-heading { font-size: 14px; color: var(--muted-foreground); margin-top: 12px; }
+  .summary-row .slot-time { font-size: 15px; }
+  .summary-free-note { margin-left: calc(3.5 * 16px + 12px); }
+  .summary-open {
+    min-height: 44px;
+    padding: 8px 16px;
+    font-size: 16px;
+    color: var(--primary-foreground);
+    background: var(--primary);
+    border: 1px solid var(--primary);
+    border-radius: 9999px;
+  }
+
+  /* 地図 */
+  .plan-map {
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    z-index: 0;
+  }
+  .map-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+    background: var(--surface-soft);
+    color: var(--muted-foreground);
+    font-size: 14px;
+  }
+  .map-caption {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted-foreground);
+  }
+  /* 地図の番号ピン: 丸い札（30px）。同じ場所の札は 12px ずつ重ねて並べ、選んだ札だけ少し浮く。
+     地図のタイルは暗い画面でも明るいので、色は画面のテーマに関係なく固定する。 */
+  .plan-pin {
+    --pin-size: 30px;
+    --pin-overlap: 6px;
+    --pin-border: #fff;
+    --pin-fill: #3E7656;
+    --pin-fill-active: #2F5D43;
+    --pin-lunch: #8B5E34;
+    --pin-lunch-active: #6F4826;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .plan-pin > span {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    height: var(--pin-size);
+    transform-origin: 50% 38px;
+  }
+  /* 場所を指す小さな先端（札の列の中央の下） */
+  .plan-pin > span::after {
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    bottom: -4px;
+    left: calc(50% - 4px);
+    transform: rotate(45deg);
+    background: var(--pin-fill);
+    border-right: 2px solid var(--pin-border);
+    border-bottom: 2px solid var(--pin-border);
+    box-sizing: border-box;
+  }
+  .plan-pin-number {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: var(--pin-size);
+    height: var(--pin-size);
+    box-sizing: border-box;
+    border-radius: 9999px;
+    background: var(--pin-fill);
+    color: #fff;
+    border: 2px solid var(--pin-border);
+    box-shadow: 0 1px 3px rgba(0,0,0,.3);
+    font: 700 14px/1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    transition: transform .15s ease-out, box-shadow .15s ease-out;
+  }
+  /* 見た目は30pxのまま、触れる範囲だけ44px四方に広げる（WCAG 2.5.8）。
+     重ねた札は、となり合う札の中心の真ん中で当たりを分け、押した番号が取り違えにならないようにする。 */
+  .plan-pin-number::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+  }
+  .plan-pin-number:not(:only-child)::before { left: 4px; right: 4px; }
+  .plan-pin-number:not(:only-child):first-child::before { left: -9px; }
+  .plan-pin-number:not(:only-child):last-child::before { right: -9px; }
+  .plan-pin-number[tabindex]:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  .plan-pin-number + .plan-pin-number { margin-left: calc(-1 * var(--pin-overlap)); }
+  .plan-pin-number.is-lunch { background: var(--pin-lunch); }
+  .plan-pin > span:has(> .is-lunch:only-child)::after { background: var(--pin-lunch); }
+  .plan-pin-number.is-selected {
+    z-index: 2;
+    background: var(--pin-fill-active);
+    transform: translateY(-3px) scale(1.12);
+    box-shadow: 0 3px 8px rgba(0,0,0,.3), 0 0 0 4px rgba(62,118,86,.28);
+  }
+  .plan-pin-number.is-lunch.is-selected {
+    background: var(--pin-lunch-active);
+    box-shadow: 0 3px 8px rgba(0,0,0,.3), 0 0 0 4px rgba(139,94,52,.28);
+  }
+  .plan-pin-origin > span::after { background: #B07A2E; }
+  .plan-pin.is-active > span::after { background: var(--pin-fill-active); }
+  .plan-pin.is-active > span:has(> .is-lunch:only-child)::after { background: var(--pin-lunch-active); }
+  @keyframes plan-pin-bounce {
+    0%, 100% { translate: 0 0; }
+    45% { translate: 0 -7px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .plan-pin-pulse-0, .plan-pin-pulse-1 { animation: plan-pin-bounce .3s ease-out; }
+  }
+  .plan-map .leaflet-control-attribution {
+    font-size: 10px;
+  }
+
+  /* ルート検索（spec 2026-10-17 §6.3）: 地図の上のボタン群・道なりの線のラベル・出発点のピン */
+  .route-controls {
+    margin-bottom: 8px;
+  }
+  .route-controls-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  /* スマホの幅（390px）で3つが1行に収まるように（補助文字14px）。狭ければ折り返す */
+  .route-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .route-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    border: 1px solid var(--input-border);
+    background: var(--input-background);
+    color: var(--foreground);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .route-button[aria-pressed="true"] {
+    background: var(--surface-cream-strong);
+    border-color: var(--primary);
+    font-weight: 700;
+  }
+  .route-button:disabled {
+    opacity: 0.6;
+  }
+  .route-station select {
+    min-height: 44px;
+    max-width: 100%;
+    flex: 1;
+    min-width: 0;
+    padding: 0 8px;
+    border-radius: 12px;
+    border: 1px solid var(--input-border);
+    background: var(--input-background);
+    color: var(--foreground);
+    font-size: 14px;
+  }
+  .route-line {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .route-hint {
+    color: var(--foreground);
+    font-weight: 700;
+  }
+  .route-notes {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted-foreground);
+  }
+  .plan-map.is-picking,
+  .plan-map.is-picking .leaflet-grab,
+  .plan-map.is-picking .leaflet-interactive {
+    cursor: crosshair;
+  }
+  .plan-map.is-picking {
+    outline: 2px solid var(--ring);
+    outline-offset: -3px;
+  }
+  .plan-pin-origin > span {
+    width: 100%;
+    height: 26px;
+    justify-content: center;
+    align-items: center;
+    border-radius: 7px;
+    border: 2px solid var(--pin-border);
+    box-shadow: 0 1px 3px rgba(0,0,0,.3);
+    font: 700 12px/1 var(--font-sans);
+    /* 地図は暗い画面でも明るいので、番号ピンと同じく色は固定 */
+    background: #B07A2E;
+    color: #fff;
+  }
+
+}
+
+@layer components {
+  /* 短い枠の注記（「この枠は短めです（自由時間 約2時間）」）。目立たせない */
+  .free-note {
+    display: block;
+    width: fit-content;
+    line-height: 1.6;
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+}
+
+@layer components {
+  /* 会話の本文と入力欄のフォーカスを揃える。 */
+  .bubble-assistant {
+    font-size: 16px;
+    line-height: 1.75;
+    color: var(--body);
+    background: transparent;
+    border: 0;
+  }
+  /* 入力中は丸い外周の線で示す。 */
+  .composer:focus-within {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .plan-chip:active:not(:disabled) { background: var(--surface-cream-strong); }
+  /* 選択中は面に加えて文字と罫でも示す。 */
+  .plan-chip[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border: 1.5px solid var(--primary);
+    color: var(--accent-soft-foreground);
+    font-weight: 700;
+  }
+  /* 移動や昼食も同じ行送りにする。 */
+  .itinerary-row[data-slot] {
+    line-height: 1.5;
+  }
+
+
+}
+
+/* 共有フォームの面と角丸を揃える。 */
+[data-testid="sidebar"] .sidebar-new,
+[data-testid="sidebar"] .sidebar-new:hover {
+  background: var(--input-background);
+  color: var(--foreground);
+  border: 1px solid var(--input-border);
+  border-radius: 9999px;
+  min-height: 44px;
+}
+[data-testid="sidebar"] .sidebar-current,
+[data-testid="sidebar"] .sidebar-current:hover {
+  background: var(--accent-soft);
+  color: var(--accent-soft-foreground);
+  border-radius: 12px;
+}
+/* 現在行の日付も濃い面の上で読みやすくする。 */
+[data-testid="sidebar"] .sidebar-current .text-muted-foreground {
+  color: var(--accent-soft-foreground);
+}
+.forest-sheet,
+.forest-answer { line-height: 1.5; }
+:is(.forest-sheet, .forest-answer) :is(input, select, textarea) {
+  border-radius: 12px;
+  border: 1px solid var(--input-border);
+  background: var(--input-background);
+}
+.icon-button { border-radius: 9999px; }
+[data-testid="saved-row"] .plan-title { font-family: var(--font-sans); }
+/* 挨拶と稜線を中央に揃える。 */
+.empty-tree { display: flex; justify-content: center; margin-bottom: 12px; }
+.empty-ridge {
+  display: block;
+  width: min(160px, 100%);
+  height: auto;
+  margin: 12px auto 0;
+  opacity: .35;
+  transition: width .6s ease-out, opacity .6s ease-out;
+}
+/* 隠し機能：木を植えると稜線が少し広がり、山が浮かぶ（HomeForest） */
+.empty-ridge.is-mountain { width: min(220px, 100%); opacity: .5; }
+.forest-plant { display: inline-flex; background: none; border: 0; padding: 0; border-radius: 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.forest-plant:active { transform: scale(.96); }
+.forest-plant:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.forest-tree { animation: forest-pop .45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.forest-mountain { transition: opacity 1.2s ease-out; }
+@keyframes forest-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .forest-tree { animation: none; } .empty-ridge { transition: none; } }
+.empty-column { display: flex; flex-direction: column; min-height: 100%; }
+.empty-mobile { margin-block: auto; padding-block: 24px; }
+.starters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.starter {
+  width: 100%;
+  min-width: 0;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--foreground);
+  text-align: left;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.starter:hover,
+.starter:active { background: var(--surface-soft); }
+.tool-trace-summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  font-size: 14px;
+}
+.tool-trace-summary:hover { background: var(--surface-soft); }
+.tool-trace-content {
+  background: var(--surface-soft);
+  border-radius: 16px;
+  padding: 12px 16px;
+}
+/* 入力自身やシート本体も含め、キーボードの位置を常に見せる。 */
+:focus-visible,
+.composer:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* 入力欄のフォーカスは外側の composer が一つの枠で示す。 */
+.composer-input:focus-visible { outline: none; }
+
+/* 引き出しの新規相談は押しやすい高さを保ち、見出しより重くしない。 */
+@media (width < 1024px) {
+  [data-testid="sidebar"] .sidebar-new {
+    height: 44px;
+    padding-block: 0;
+    font-size: 16px;
+  }
+}
+
+/* 見出しと案内文の改行を均し、短い行だけが残るのを避ける。 */
+.balanced-text {
+  text-wrap: pretty;
+  text-wrap: balance;
+}
+
+.itinerary-reason {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* 詳細画面ではユーティリティの左罫線も外す。 */
+.saved-detail .plan-panel {
+  border-left-width: 0;
+}
+
+/* Leaflet のリンク色より優先して出典を補助文字色に揃える。 */
+.plan-map.leaflet-container .leaflet-control-attribution a,
+.plan-map .leaflet-container .leaflet-control-attribution a {
+  color: var(--muted-foreground);
+}
+
+/* 最下部へ戻る丸い操作に薄い影を添える。 */
+[data-testid="chat-scroll-bottom"] {
+  box-shadow: var(--shadow-card);
+}
+
+/* 詳細の写真は短い画面でも操作領域を残す。旧ブラウザには vh を使う。 */
+.activity-hero {
+  max-height: 40vh;
+  max-height: 40dvh;
+  object-fit: cover;
+}
+
+/* 横向きの携帯では装飾と余白を縮め、候補と入力を同時に見せる。 */
+@media (max-height: 480px) {
+  .sheet-body { display: flex; flex-direction: column; }
+  .sheet-details,
+  .sheet-details-content { display: contents; }
+  .sheet-body > *,
+  .sheet-details > *,
+  .sheet-details-content > * { flex-shrink: 0; }
+  .sheet-actions { order: -1; margin-bottom: 10px; } /* 低い画面：操作を写真の上に、写真との間に余白 */
+  [data-testid="empty-ridge"],
+  .empty-tree,
+  .chat-disclaimer { display: none; }
+  [data-testid="chat-screen"] > header { height: 48px; }
+  /* 状態行だけを隠し、会話内の質問チップは引き続き操作できる。 */
+  [data-testid="chat-state"] { display: none; }
+  .activity-hero {
+    max-height: 30vh;
+    max-height: 30dvh;
+  }
+  /* 入力バーの8px上に置き、末尾の文章との重なりを抑える。 */
+  [data-testid="chat-scroll-bottom"] { bottom: calc(100% + 8px); }
+  .empty-greeting .empty-guidance {
+    font-size: 16px;
+    margin-top: 4px;
+  }
+  [data-testid="chat-scroll-container"] { padding-top: 56px; }
+  [data-testid="chat-scroll-container"] .mt-16 { margin-top: 0; }
+  .starters {
+    margin-top: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 段落はゆったり、行程や記録の詰めた行は保つ。base 層に置き、leading-* のユーティリティが勝つようにする。 */
+@layer base {
+  p { line-height: 1.75; }
+  .slot-card p,
+  .itinerary-row p,
+  .summary-card p,
+  [data-testid="chat-tool-trace"] p { line-height: inherit; }
+}
+
+/* 節の見出しは本文と同じゴシックにする。 */
+.plan-section-label,
+.plan-fold-section > summary,
+.forest-sheet h2,
+.forest-sheet h3,
+.forest-sheet h4 { font-family: var(--font-sans); }
+/* 体験名の題もゴシックに揃える。 */
+.forest-sheet h2.sheet-title-place { font-family: var(--font-sans); }
+
+/* 時刻の桁を揃える。 */
+.itinerary-timeline,
+.summary-card,
+.plan-chip,
+.route-label,
+.route-line,
+[data-testid="chat-tool-trace"],
+input[type="time"] { font-variant-numeric: tabular-nums; }
+
+/* 数字の桁と狭い画面の折り返し。 */
+body { font-variant-numeric: tabular-nums; }
+.chat-state { flex-wrap: wrap; }
+.plan-title, .summary-card, .chat-state { overflow-wrap: anywhere; }
+
+/* 木と記録の最初の行を中央で揃える。 */
+.chat-thinking { border: 0; gap: 8px; }
+.chat-thinking > [role="status"] { padding-top: 2.8px; }
+.chat-thinking [data-testid="chat-tool-trace"] { border: 0; padding-left: 0; margin-left: 0; }
+.chat-thinking [data-testid="chat-tool-trace"] > ul { padding-left: 0; margin-left: 0; }
+
+/* 条件は値ごとに折り返し、長い値も画面内に収める。 */
+.condition-pills, .plan-correction-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.condition-pill {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--accent-soft);
+  color: var(--accent-soft-foreground);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.condition-pill:hover:not(:disabled) { background: var(--condition-hover); }
+.condition-pill:disabled { opacity: 0.5; }
+.condition-pill.font-bold { border: 1.5px solid var(--primary); }
+/* 項目名は小さく薄く、値だけを読ませる。右端の小さな鉛筆が「押すと変えられる」の印（文で説明しない。2026-11-03） */
+.condition-pill-label { font-size: 14px; color: var(--muted-foreground); }
+.condition-pill-value { min-width: 0; font-size: 15px; font-weight: 500; color: var(--foreground); }
+.condition-pill-icon { flex: none; align-self: center; opacity: .55; }
+.forest-answer { background: transparent; border-radius: 12px; }
+
+/* 登録したプランを余白のあるカードにする。 */
+[data-testid="saved-row"] {
+  border: 1px solid var(--border-soft);
+  background: var(--card);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 10px;
+}
+.forest-sheet h2 { font-size: 20px; font-weight: 700; }
+/* Keep live credits and the travel note inside one card above the toggle. */
+.plan-map .plan-map-attribution {
+  --attribution-bg: rgba(255, 255, 255, .75);
+  --attribution-card-bg: rgba(255, 255, 255, .92);
+  --attribution-text: #52605a;
+  position: relative;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: max-content;
+  max-width: min(280px, calc(100% - 24px));
+  margin: 0 10px 10px 0;
+  background: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  .plan-map .plan-map-attribution {
+    --attribution-bg: rgba(0, 0, 0, .45);
+    --attribution-card-bg: rgba(28, 28, 26, .92);
+    --attribution-text: #eee;
+  }
+}
+.dark .plan-map .plan-map-attribution {
+  --attribution-bg: rgba(0, 0, 0, .45);
+  --attribution-card-bg: rgba(28, 28, 26, .92);
+  --attribution-text: #eee;
+}
+.light .plan-map .plan-map-attribution {
+  --attribution-bg: rgba(255, 255, 255, .75);
+  --attribution-card-bg: rgba(255, 255, 255, .92);
+  --attribution-text: #52605a;
+}
+.plan-map.leaflet-container .plan-map-attribution .leaflet-control-attribution {
+  float: none;
+  clear: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--attribution-card-bg);
+  color: var(--attribution-text);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.plan-map.leaflet-container .plan-map-attribution .leaflet-control-attribution[hidden] { display: none; }
+.plan-map.leaflet-container .plan-map-attribution .leaflet-control-attribution a { color: inherit; }
+.plan-map .plan-map-attribution-text {
+  display: block;
+}
+.plan-map .plan-map-attribution-toggle {
+  position: relative;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--attribution-bg);
+  color: var(--attribution-text);
+  font: 18px/24px sans-serif;
+  cursor: pointer;
+  transition: none;
+  animation: none;
+}
+.plan-map .plan-map-attribution-toggle::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.plan-map .plan-map-attribution-toggle:focus-visible { outline: 2px solid var(--primary); }
+.plan-map .leaflet-bottom.leaflet-right { max-width: 100%; }
+
+/* 行程の補助情報は通常の太さで揃える。 */
+.itinerary-range, .itinerary-reason, .free-note { font-size: 14px; font-weight: 500; }
+.itinerary-range { color: var(--muted-foreground); }
+.itinerary-reason { color: var(--body); }
+.chat-disclaimer, .chat-state { text-align: left; }
+
+/* カードの余白と写真を共通化する。 */
+.slot-card {
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-block: 5px;
+  box-shadow: none;
+}
+.slot-card.is-active { border: 2px solid var(--primary); }
+.slot-card .slot-layout { padding: 0; border-radius: 12px; }
+.slot-title { font-weight: 700; }
+.slot-content img, .summary-card img { border-radius: 12px; }
+.itinerary-row:not(.slot-card) .slot-time { font-size: 14px; font-weight: 500; color: var(--muted-foreground); }
+.plan-tabs { background: var(--surface-soft); border-radius: 9999px; padding: 4px; }
+.dark .plan-tab[aria-selected="true"] { background: var(--accent-soft); }
+@media (prefers-color-scheme: dark) {
+  .plan-tab[aria-selected="true"] { background: var(--accent-soft); }
+}
+.plan-link { border-radius: 9999px; }
+
+/* シートとヘッダーの面を暖かく揃える。 */
+.forest-sheet {
+  border-radius: 24px 24px 0 0;
+  background: var(--card);
+  box-shadow: 0 -1px 3px rgb(46 44 41 / .06);
+}
+@media (min-width: 640px) { .forest-sheet { border-radius: 24px; } }
+:is(.forest-sheet, .forest-answer) :is(input, select, textarea) { min-height: 44px; min-width: 0; max-width: 100%; }
+.activity-hero { border-radius: 16px; }
+.chat-header-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-testid="chat-user-menu-panel"] { box-shadow: var(--shadow-card); }
+.dark .forest-sheet { box-shadow: none; }
+@media (prefers-color-scheme: dark) { .forest-sheet { box-shadow: none; } }
+
+/* Compact app start screen. Short viewports may scroll rather than clip content. */
+.top-screen { height: 100%; overflow: auto; background: var(--background); color: var(--foreground); font-size: 16px; line-height: 1.5; }
+.top-app { display: flex; flex-direction: column; min-height: 100%; }
+.top-screen button { min-height: 44px; min-width: 44px; cursor: pointer; border-radius: 9999px; }
+.top-screen :is(button, a):focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+.top-hero { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; flex: 1 0 auto; min-height: 240px; height: 57svh; color: #fff; background: #101411; overflow: hidden; }
+.top-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; z-index: -2; }
+.top-header { position: absolute; top: 16px; right: 20px; }
+.top-languages { display: flex; gap: 4px; padding: 4px; border-radius: 9999px; background: #faf9f6; }
+.top-languages button { padding: 6px 14px; color: #2e2c29; }
+.top-languages button[aria-pressed="true"] { background: #3e7656; color: #fff; font-weight: 700; }
+.top-hero :is(button, a):focus-visible { outline-color: #fff; box-shadow: 0 0 0 5px #101411; }
+.top-hero-content { position: relative; padding: 24px 24px 84px; }
+/* Local scrim reaches full strength before the title and covers the caption.
+   Even white image pixels under the .82 scrim give white text > 10.7:1 contrast. */
+.top-hero-content::before { content: ""; position: absolute; z-index: -1; inset: -32px 0 -48px; background: linear-gradient(transparent, rgba(16,20,17,.82) 100px); pointer-events: none; }
+.top-tree { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; background: #faf9f6; border-radius: 50%; margin-bottom: 8px; }
+.top-hero h1 { color: #fff; font-size: 28px; font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.top-controls { position: relative; display: flex; flex-direction: column; flex: 0 0 auto; margin-top: -24px; padding: 24px 24px 12px; border-radius: 24px 24px 0 0; background: #faf9f6; color: #2e2c29; }
+.top-lead { font-size: 16px; }
+.top-actions { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; }
+.top-start { background: #3e7656; color: #fff; padding: 12px 24px; font-weight: 700; }
+.top-login { color: #315e44; padding: 10px 8px; text-decoration: underline; text-underline-offset: 4px; }
+.top-footer { margin-top: auto; padding-top: 16px; color: #5c5a55; font-size: 14px; line-height: 1.5; }
+.dark .top-controls { background: #222824; color: #f4f3ef; }
+.dark .top-footer { color: #c1c6bf; }
+.dark .top-login { color: #a8d5b6; }
+@media (max-width: 759px) and (max-height: 740px) {
+  .top-hero { height: calc(100svh - 300px); min-height: 220px; }
+  .top-controls { padding-top: 16px; }
+  .top-actions { margin-top: 12px; }
+  .top-footer { padding-top: 8px; }
+}
+@media (min-width: 760px) {
+  .top-screen { display: grid; place-items: center; padding: 32px; }
+  .top-app { flex-direction: row; width: min(100%, 1000px); min-height: 560px; height: min(680px, calc(100svh - 64px)); border-radius: 24px; overflow: hidden; }
+  .top-hero { flex: 1 1 55%; height: auto; min-width: 0; }
+  .top-hero h1 { font-size: 32px; }
+  .top-controls { flex: 1 1 45%; min-width: 0; margin: 0; border-radius: 0 0 0 0; padding: 40px 32px 16px; justify-content: center; }
+  .top-lead { margin-top: auto; }
+  .top-actions { margin-top: 24px; }
+  .top-footer { padding-top: 32px; }
+}
+
+
+/* Dialogue options use the same surfaces and ink in light and dark mode. */
+.experience-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.experience-card {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; min-width: 0;
+  min-height: 44px; padding: 12px; border: 1px solid var(--border);
+  border-radius: 16px; background: var(--card); color: var(--foreground); text-align: left;
+}
+.experience-image { flex: 0 0 72px; width: 72px; }
+.experience-image img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
+.experience-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.experience-copy { flex: 1; }
+.experience-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.experience-heading strong { font-size: 16px; font-weight: 700; }
+.experience-area { font-size: 14px; margin-left: auto; }
+.experience-copy > .experience-detail { font-size: 15px; line-height: 1.6; }
+.experience-copy > span { font-size: 14px; }
+.experience-pill { align-self: flex-start; max-width: 100%; min-height: 44px; white-space: normal; overflow-wrap: anywhere; background: transparent; }
+.experience-card:focus-visible, .experience-pill:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.experience-card:disabled { opacity: .6; }
+
+.values-question .plan-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.values-question .values-done {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.values-question .values-done:hover:not(:disabled) { background: var(--primary-active); }
+.values-question button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.slot-experience { margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* 計画38：会話を後ろに残し、プランを下から開く。 */
+@keyframes plan-sheet-open {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.plan-sheet { animation: plan-sheet-open 240ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .plan-sheet { animation: none; transition: none !important; }
+}
+
+/* 最初のプランの文が終わった後、行程を順に見せる。 */
+.plan-row-in {
+  animation: plan-row-in var(--fade) ease-out both;
+  animation-delay: min(calc(var(--i) * var(--stagger)), var(--rows-max));
+}
+@keyframes plan-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-row-in { animation: none; }
+}
+
+/* 背景を待つ間も、地図の地の色を見せる。操作は Leaflet が受ける。 */
+@media (prefers-color-scheme: light) {
+  .plan-map.leaflet-container { background: #f8f4f0; }
+}
+/* 暗い画面は dark.css の地の色（primary-disabled）のまま。 */
+.plan-map .leaflet-gl-layer { pointer-events: none; }
+
+/* 計画40：時刻・流れ・体験を一つの縦軸で読む。 */
+.timeline-row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 20px; position: relative; }
+.timeline-row > time { padding-top: 20px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.timeline-card-wrap { position: relative; border-left: 1px solid var(--border); padding-left: 16px; min-width: 0; }
+.timeline-dot { position: absolute; left: -12px; top: 20px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--primary-foreground); font-size: 14px; }
+.timeline-leg { display: block; margin-left: calc(3.5rem + 20px); padding: 10px 16px; border-left: 1px dashed var(--primary); text-align: left; color: var(--muted-foreground); font-size: 14px; min-height: 44px; width: calc(100% - 3.5rem - 20px); }
+.timeline-leg:hover { background: var(--surface-soft); }
+.timeline-heading { font-size: 14px; margin-block: 12px 4px; }
+/* 時刻｜ラベル｜地名の3列。地名は自分の列の中で折り返す。 */
+.timeline-terminal { grid-template-columns: 3.5rem max-content minmax(0, 1fr); gap: 12px; align-items: start; font-size: 14px; padding-block: 10px; }
+.timeline-terminal > time { padding-top: 0; }
+.timeline-row .slot-layout { display: block; min-height: 44px; }
+.timeline-row .slot-clock { display: none; }
+.timeline-details { margin-top: 12px; font-size: 14px; }
+/* 2026-11-06 B8：狭い画面（スマホ）では時刻をカードの上に置き、カードの本文に幅を残す（時刻の列と間隔で約76px取られていた）。
+   出発・帰着の短い行は2列のまま。点は罫線の上に半分はみ出すので、罫線を12px内側に寄せる。 */
+@media (max-width: 419px) {
+  .timeline-row:not(.timeline-terminal) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .timeline-row:not(.timeline-terminal) > time { padding: 8px 0 0 12px; }
+  .timeline-row:not(.timeline-terminal) .timeline-card-wrap { margin-left: 12px; padding-left: 14px; }
+  .timeline-leg { margin-left: 12px; width: calc(100% - 12px); }
+}
+.plan-workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.map-block { position: relative; min-height: 0; }
+
+.route-controls-label { display: none; }
+.route-controls { padding: 4px 0; }
+.overlay-map-canvas { height: 30dvh; min-height: 200px; flex-shrink: 0; }
+@media (min-width: 1200px) {
+  /* 会話の列に 420px 以上を残す（1280 で左の一覧があると会話が 272px になり、入力欄の上の行が縦に1字ずつ折れた。計画40 の実機） */
+  .plan-panel { flex: 0 1 920px; width: auto; min-width: 600px; max-width: 920px; }
+  .chat-column { min-width: 420px; } /* 会話の列を 420px 以上（1280 で左の一覧があっても）。パネルは 600〜920px で縮む */
+}
+/* 時間軸と地図の2列は、パネルが 760px 以上取れる幅（1440px 以上）だけ。1280 では地図の列が 200px になり、地図と「ルートを変更」が詰まった（計画40 の実機）ので、上に地図・下に時間軸 */
+@media (min-width: 1440px) {
+  .plan-workspace { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); }
+  .plan-map-column { grid-column: 2; grid-row: 1; padding: 8px; min-width: 0; }
+  .plan-workspace > [data-testid="plan-scroll"] { grid-column: 1; grid-row: 1; }
+  .plan-map-column .map-block { height: 100%; }
+  .plan-map-column .plan-map { flex: 1; height: auto; max-height: none; min-height: 220px; }
+}
+@media (min-width: 900px) {
+  .saved-detail .plan-panel { width: 100%; min-width: 0; max-width: none; }
+  .saved-detail .plan-workspace { display: grid; grid-template-columns: minmax(380px, 420px) minmax(0, 1fr); }
+  .saved-detail .plan-map-column { grid-column: 2; grid-row: 1; min-width: 0; }
+  .saved-detail [data-testid="plan-scroll"] { grid-column: 1; grid-row: 1; }
+  .saved-detail .map-block { height: 100%; }
+  .saved-detail .plan-map { flex: 1; height: auto; max-height: none; }
+}
+
+.timeline-leg[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-foreground); font-weight: 700; }
+
+/* 地点変更はパネル内の小さなシート。スマホでは地図の上に重ねる。 */
+.route-change-backdrop { position: fixed; inset: 0; z-index: 1200; background: #0003; display: flex; align-items: center; justify-content: flex-end; padding: 24px; }
+.route-change-sheet { width: min(420px, 100%); max-height: 75dvh; overflow: auto; padding: 16px; background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: 12px; }
+.route-change-heading { display: flex; align-items: center; justify-content: space-between; }
+.route-choice { min-height: 44px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+.route-choice small { font-size: 14px; color: var(--muted-foreground); }
+.route-search-input { display: block; width: 100%; min-height: 44px; border: 1px solid var(--border); padding: 8px; }
+.route-candidates h3 { font-size: 14px; padding-top: 12px; }
+@media (max-width: 767px) { .route-change-backdrop { padding: 0; align-items: flex-end; } .route-change-sheet { width: 100%; max-height: 88dvh; border-radius: 16px 16px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); } }
+@media (min-width: 768px) {
+  .plan-panel { position: relative; }
+  .plan-panel .route-change-backdrop { position: absolute; align-items: flex-start; padding: 64px 16px 16px; }
+}
+
+.route-pick-hint { position: absolute; top: 56px; left: 12px; right: 12px; z-index: 450; background: var(--card); padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+
+/* Read-only model information, beside the composer send control. */
+.composer-input { padding-right: 232px; }
+.composer-actions { align-items: center; gap: 4px; }
+.model-badge { position: relative; }
+.model-trigger { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; font-size: 14px; color: var(--muted-foreground); white-space: nowrap; }
+.model-menu { position: absolute; bottom: calc(100% + 12px); right: -48px; width: min(320px, calc(100vw - 48px)); padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--foreground); box-shadow: var(--shadow-composer); z-index: 50; }
+.model-option { min-height: 60px; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+.model-inactive { opacity: .65; cursor: default; }
+.model-admin { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; font-size: 14px; }
+.model-option:focus-visible, .model-trigger:focus-visible, .model-admin:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+@media (max-width: 359px) {
+  .composer-input { padding-right: 100px; }
+}
+
+.route-segments { display: inline-flex; flex-shrink: 0; border: 1px solid var(--input-border); border-radius: 9999px; padding: 2px; background: var(--card); }
+.route-segments [role="radio"] { min-height: 44px; min-width: 52px; padding: 0 10px; border-radius: 9999px; font-size: 14px; color: var(--foreground); }
+.route-segments [aria-checked="true"] { background: var(--primary); color: #fff; }
+.route-segments [role="radio"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+/* スマホ：入力欄は 1 行の丸い枠で、マイクと送信は右端に並べる（ChatGPT / Claude と同じ型）。
+   操作の列を下に置く 66px の余白は無くす。モデルの札（管理者だけ）は狭い画面では出さない。2026-11-05 */
+@media (max-width: 419px) {
+  .composer-input { padding-right: 100px; }
+  .composer .model-badge { display: none; }
+}
+.chat-disclaimer { text-align: center; }
+
+.model-trigger { min-width: 0; max-width: 100%; }
+.model-trigger > span { overflow: hidden; text-overflow: ellipsis; }
+.model-trigger > svg { flex-shrink: 0; }
+
+
+.voice-button { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border: 1px solid transparent; border-radius: 50%; color: var(--foreground); background: transparent; }
+.voice-button:hover { border-color: var(--border); }
+.voice-button:disabled { color: var(--muted-foreground); opacity: .6; }
+.voice-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.voice-button.is-recording { box-shadow: 0 0 0 2px var(--primary); animation: voice-pulse 1.4s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 5px var(--primary); } }
+@media (prefers-reduced-motion: reduce) { .voice-button.is-recording { animation: none; } }
+.voice-status { position: absolute; top: calc(100% + 8px); right: 0; width: min(420px, calc(100vw - 56px)); font-size: 14px; line-height: 1.5; color: var(--muted-foreground); }
+.voice-status:empty { display: none; }
+.voice-meter { position: absolute; bottom: 4px; width: 20px; height: 3px; background: var(--border); border-radius: 9999px; overflow: hidden; }
+.voice-meter > span { display: block; height: 100%; background: var(--primary); transform-origin: left; }
+
+.composer:has(.voice-status:not(:empty)) { margin-bottom: 52px; }
+
+.lunch-option { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; background: var(--surface-soft); border-radius: 16px; }
+.lunch-option-status { display: flex; align-items: center; flex-shrink: 0; font-size: 14px; }
+
+.lunch-option.is-on { background: var(--surface-cream-strong); }
+
+/* Keep the walking notice aligned with the route controls on narrow screens. */
+.route-walk-note { padding: 4px 16px; }
+
+.proposal-comparison { font-size: 14px; }
+.proposal-comparison .plan-chip { min-height: 44px; }
+.proposal-comparison h3 { margin: 12px 0; font-weight: 600; }
+.proposal-comparison ul { padding-left: 20px; list-style: disc; }
+.proposal-comparison .proposal-line { padding: 8px; border-left: 3px solid transparent; }
+.proposal-comparison .proposal-changed { border-left: 3px solid var(--primary); padding-left: 8px; }
+.proposal-selected { background: var(--primary); color: var(--primary-foreground); }
+.proposal-desktop { display: none; }
+@media (min-width: 768px) {
+  .proposal-mobile { display: none; }
+  .proposal-desktop { display: table; width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .proposal-desktop th, .proposal-desktop td { padding: 10px 6px; vertical-align: top; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; text-align: left; }
+  .proposal-desktop th:first-child { width: 64px; }
+  .proposal-cell-changed { background: var(--accent-soft); }
+}
+
+/* スマホでは題名の横に注意札を並べず、折り返しの幅を確保する。 */
+@media (max-width: 767px) {
+  .slot-card .slot-content img { width: 56px; height: 42px; }
+  .slot-card .slot-title-row { flex-direction: column; gap: 4px; }
+  .slot-card .slot-title { width: 100%; word-break: normal; overflow-wrap: anywhere; text-wrap: wrap; }
+}
+
+/* 計画89：条件は 1 行の要約（押すと一覧）。枠なしの文字で、当たり判定は 44px。 */
+.condition-line { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0; font-size: 14px; line-height: 1.4; text-align: left; color: var(--muted-foreground); background: transparent; border: none; }
+.condition-line:disabled { opacity: 0.6; }
+.condition-line:focus-visible, .condition-row:focus-visible, .plan-text-button:focus-visible, .proposal-nav-arrow:focus-visible, .condition-back:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+.condition-line-static { min-height: 0; }
+.condition-line-text { flex: 1; min-width: 0; overflow-wrap: anywhere; overflow: hidden; }
+/* 項目ごとに折り返し、区切りは各項目の左（行頭の分は左の余白ごと隠す）。 */
+.condition-items { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; margin-left: -14px; }
+.condition-item { position: relative; padding-left: 14px; min-width: 0; }
+.condition-sep { position: absolute; left: 0; width: 14px; overflow: hidden; text-align: center; white-space: pre; }
+.condition-line-static { overflow: hidden; }
+.itinerary-reason { text-wrap: balance; } /* 「& farms」だけが次の行に残らないよう、行の長さをそろえる */
+.condition-line-icon { flex: none; opacity: .7; }
+.condition-line-change { flex: none; font-weight: 700; color: var(--primary); padding-left: 8px; }
+.condition-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border-soft); }
+.condition-rows > li { border-bottom: 1px solid var(--border-soft); }
+.condition-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 6px 2px; font-size: 16px; text-align: left; color: var(--foreground); background: transparent; border: none; }
+.condition-row:disabled { opacity: 0.5; }
+.condition-row-label { flex: none; }
+.condition-row-value { flex: 1; min-width: 0; text-align: right; font-size: 15px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.condition-row-pending { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--primary); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.condition-row-icon { flex: none; color: var(--muted-foreground); }
+.condition-row-static { justify-content: space-between; }
+.condition-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: -8px 0 8px -6px; padding: 0 6px 0 0; font-size: 14px; color: var(--primary); background: transparent; border: none; }
+
+/* 計画89：プラン画面の見出し。案の切り替えと比べるは小さな文字の操作にする。 */
+.plan-heading-sub { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; min-width: 0; }
+.proposal-nav { display: inline-flex; align-items: center; flex-wrap: wrap; margin-left: auto; font-size: 14px; color: var(--muted-foreground); }
+.proposal-nav-arrow { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0 -8px; color: var(--muted-foreground); background: transparent; border: none; }
+.proposal-nav-arrow:disabled { opacity: 0.3; }
+.plan-text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; margin-left: 8px; font-size: 14px; font-weight: 700; color: var(--primary); background: transparent; border: none; }
+
+.plan-map .leaflet-control-zoom .plan-map-locate {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.plan-map .plan-map-locate[aria-pressed="true"] { color: var(--primary); }
+.plan-map .plan-map-locate:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.entry-description { display: block; margin-top: 4px; font-size: 14px; color: var(--muted-foreground); }
+.question-examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.question-examples .starter { width: auto; min-height: 44px; font-size: 14px; }
+@media (max-width: 639px) { .starters { grid-template-columns: minmax(0, 1fr); } }
+
+.area-map-marker, .area-map-label { pointer-events:none !important; }
+.area-map-label { position:absolute; transform:translate(-50%, -50%); width:max-content; font-size:14px; line-height:1.4; color:var(--foreground); text-shadow:0 0 2px var(--background), 1px 0 var(--background), -1px 0 var(--background), 0 1px var(--background), 0 -1px var(--background); }
+.area-map-island { position:absolute; top:12px; right:8px; z-index:450; min-height:44px; padding:8px; background:color-mix(in srgb, var(--card) 70%, transparent); color:var(--foreground); border:0; border-radius:var(--radius-control); font-size:14px; }
+.area-selection-map { height:58vh; min-height:300px; }
+.area-map-toggles { display:flex; gap:8px; overflow-x:auto; padding:12px 0; }
+.area-map-toggle { flex:none; min-height:44px; padding:8px 12px; font-size:14px; border:1px solid var(--border); border-radius:var(--radius-chip); background:var(--card); color:var(--foreground); }
+.area-map-toggle[aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); border-color:var(--primary); }
+@media (min-width:768px) { .area-selection-map { height:480px; } }

@@ -1,0 +1,318 @@
+# 鳥海国定公園 観光AIエージェント（Stage 1）— ローカル一括起動
+#
+#   make up     で 8サービス（vLLM / model-switcher / postgres / stt / backend / osrm / osrm-foot / frontend）が立ち上がる。
+#   手動起動（venv 直叩き）は docs/08_eval_report.md §7 に残してある。
+#
+# 「はやい」は初回だけ docker compose --profile fast create vllm-fast でコンテナを作る。
+# 「はやい」の稼働中は全体の docker compose up -d をしない（vllm と GPU を取り合う）。
+# 更新・起動は docker compose up -d backend model-switcher などサービス名を指定する。
+#
+# 前提: NVIDIA Container Toolkit 済み・GPU 24GB・HF キャッシュにモデル取得済み
+#       （cyankiwi/Qwen3.8-27B-AWQ-INT4 / cl-nagoya/ruri-v3-310m / BAAI/bge-m3）
+name: chokai-agent
+
+services:
+  # --- LLM（GPU 専有。docs/08 §7 の vllm serve と同じ引数） -------------------
+  vllm: &vllm-common
+    image: vllm/vllm-openai:v0.26.0
+    container_name: chokai-vllm
+    restart: unless-stopped
+    # モデル再ダウンロードを避けるためホストの HF キャッシュをそのまま使う
+    volumes:
+      - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/root/.cache/huggingface
+    environment:
+      HF_HOME: /root/.cache/huggingface
+      # 05編: FlashInfer サンプラは使わない（起動時 JIT と精度差の回避）
+      VLLM_USE_FLASHINFER_SAMPLER: "0"
+    # ENTRYPOINT は ["vllm","serve"] なので、ここは serve の引数だけを書く。
+    # --host は既定の 0.0.0.0 のまま（コンテナ外からの到達に必要）。
+    #
+    # Qwen3.8-27B（AWQ INT4・重み約21GB）を 24GB に載せる構成（docs/05_llm.md §8）。
+    # - --kv-cache-dtype fp8 / --max-num-seqs 4: 重み21GBの残りで 16k context を確保する（KV 23,405 tokens）
+    # - --enforce-eager は外した（2026-10-12。CUDA グラフ 0.48GiB で 16k を保ったまま、46問の平均 29.8→23.7秒・
+    #   全指標合格・メモリ不足0件。docs/21 §18）
+    # - --language-model-only: 視覚エンコーダを載せない（本システムは文字だけ）
+    # - --reasoning-parser qwen3: テンプレートが <think> を開くため必須。thinking 自体は backend が
+    #   リクエストごとに chat_template_kwargs.enable_thinking=false で切る（LLM_ENABLE_THINKING）
+    # - --tool-call-parser qwen3_coder: Qwen3.5 以降の tool_call 形式（hermes ではない）
+    command:
+      - cyankiwi/Qwen3.8-27B-AWQ-INT4
+      - --max-model-len
+      - "16384"
+      - --gpu-memory-utilization
+      - "0.95"
+      - --kv-cache-dtype
+      - fp8
+      - --max-num-seqs
+      - "4"
+      - --language-model-only
+      # 同じターンの2回目以降の呼び出しで、共通の前置き（ツール・指示文・履歴）を読み直さない（2026-11-01、6人同時で
+      # 質問の返事が 48〜72 秒かかったため）。v0.26 はこのモデルの種類で既定が無効なので明示する
+      - --enable-prefix-caching
+      - --reasoning-parser
+      - qwen3
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - qwen3_coder
+      - --port
+      - "8000"
+    ports:
+      # ホスト側からの eval（make eval）が http://localhost:8000/v1 で叩く
+      - "127.0.0.1:8000:8000"
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck: &vllm-healthcheck
+      # curl も python3 も v0.26.0 のイメージ履歴で確認済み（両方試して保険をかける）
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS http://localhost:8000/v1/models
+          || python3 -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/v1/models')"
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      # 27B AWQ のロードに数分かかる。この間の失敗は unhealthy 扱いにしない
+      start_period: 600s
+
+
+  vllm-fast:
+    <<: *vllm-common
+    container_name: chokai-vllm-fast
+    profiles: ["fast"]
+    # 同じホストポートを共有する。GPU と同様、同時に動くのは片方だけ。
+    ports:
+      - "127.0.0.1:8000:8000"
+    command:
+      - cyankiwi/Qwen3.5-9B-AWQ-4bit
+      - --max-model-len
+      - "16384"
+      - --gpu-memory-utilization
+      - "0.90"
+      - --kv-cache-dtype
+      - fp8
+      - --max-num-seqs
+      - "4"
+      - --language-model-only
+      - --reasoning-parser
+      - qwen3
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - qwen3_coder
+      - --port
+      - "8000"
+    healthcheck:
+      <<: *vllm-healthcheck
+      start_period: 300s
+
+  model-switcher:
+    build: ./model-switcher
+    image: chokai-model-switcher:local
+    container_name: chokai-model-switcher
+    restart: unless-stopped
+    # Docker ソケットは内部の切り替え専用。ホストへのポート公開はしない。
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/status', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+
+  # --- DB（実地実験の登録・保存・マイプラン。ホストからは 127.0.0.1:5433） ---
+  postgres:
+    image: postgres:16
+    container_name: chokai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chokai
+      POSTGRES_PASSWORD: chokai
+      POSTGRES_DB: chokai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chokai -d chokai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # --- 音声入力（GPU は LLM で埋まっているため CPU のみ） ------------------
+  # 音声はメモリで処理して破棄し、保存しない。ポートは公開せず内部通信だけ。
+  stt:
+    build:
+      context: ./stt
+      args:
+        APP_UID: ${DOCKER_UID:-1001}
+        APP_GID: ${DOCKER_GID:-1001}
+    image: chokai-stt:local
+    container_name: chokai-stt
+    restart: unless-stopped
+    volumes:
+      - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/hf-cache:ro
+    environment:
+      HF_HOME: /hf-cache
+      HF_HUB_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      # 計画50 の比較（21編 §21.45）：medium＋固有名詞の初期プロンプトが日本語の地名と速さの釣り合いが最もよい
+      STT_MODEL: ${STT_MODEL:-Systran/faster-whisper-medium}
+      STT_CPU_THREADS: "12"
+      OMP_NUM_THREADS: "12"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+  # --- API（FastAPI + LangGraph。埋め込みは CPU） ----------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        APP_UID: ${DOCKER_UID:-1001}
+        APP_GID: ${DOCKER_GID:-1001}
+    image: chokai-backend:local
+    container_name: chokai-backend
+    restart: unless-stopped
+    depends_on:
+      stt:
+        # 任意機能なのでモデルの準備完了は待たない。
+        condition: service_started
+      model-switcher:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      # ルートは表示だけの任意機能（計画5）。OSRM が落ちていても backend は起動する
+      osrm:
+        condition: service_started
+    volumes:
+      - ./chokai_knowledge:/knowledge:ro
+      # ホストで構築済みのインデックスキャッシュを再利用する（初回も約10秒で起動）。
+      # フィンガープリントは「コーパス本文＋チャンク/モデル設定」から作るので
+      # （backend/app/crud/knowledge_store.py _fingerprint）、パスが変わっても効く
+      - ./backend/.cache:/app/.cache
+      # ruri-v3-310m / bge-m3 の重み。読み取り専用＋オフラインで参照する
+      - ${HF_CACHE_DIR:-/home/haruka/.cache/huggingface}:/hf-cache:ro
+    environment:
+      VLLM_EXTRA_BASE_URLS: ${VLLM_EXTRA_BASE_URLS:-}
+      VLLM_BASE_URL: http://vllm:8000/v1
+      STT_URL: http://stt:9100
+      MODEL_SWITCHER_URL: http://model-switcher:9000
+      VLLM_FAST_BASE_URL: http://vllm-fast:8000/v1
+      VLLM_FAST_MODEL: cyankiwi/Qwen3.5-9B-AWQ-4bit
+      ADMIN_NAMES: ${ADMIN_NAMES:-haruka}
+      ADMIN_PASSPHRASE: ${ADMIN_PASSPHRASE:-}
+      DATABASE_URL: postgresql+asyncpg://chokai:chokai@postgres:5432/chokai
+      OSRM_BASE_URL: http://osrm:5000
+      OSRM_FOOT_BASE_URL: http://osrm-foot:5000
+      # COOKIE_SECURE=true  # 実験(HTTPS)では有効にする
+      EMBED_DEVICE: cpu
+      KNOWLEDGE_DIR: /knowledge
+      # 計画エンジンのデータ（21編 §7.5。既定はリポジトリ直下の chokai_knowledge/data でコンテナに無い）
+      KNOWLEDGE_DATA_DIR: /knowledge/data
+      CACHE_DIR: /app/.cache
+      HF_HOME: /hf-cache
+      # :ro マウントに書きに行かせない（キャッシュ済みなのでダウンロードも不要）
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      # CPU 埋め込みのスレッド暴走を抑える（vLLM と同居するため）
+      OMP_NUM_THREADS: "8"
+      TOKENIZERS_PARALLELISM: "false"
+    ports:
+      - "127.0.0.1:8100:8100"
+    healthcheck:
+      # /health は vLLM 不達・インデックス未構築なら 503（04編 §5）。
+      # urlopen は 503 で例外になるので、そのまま unhealthy 判定に使える
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=10)
+      interval: 15s
+      timeout: 15s
+      retries: 20
+      # キャッシュがあれば約10秒、無ければインデックス構築で最大18分かかる
+      start_period: 180s
+
+  # --- ルート検索（OSRM。東北の道路網・車。表示だけに使う） -------------------
+  # 先に make osrm-build で data/osrm/ に前処理済みのグラフを作っておく（README「ルート検索（OSRM）」）
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    container_name: chokai-osrm
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld /data/tohoku-latest.osrm --max-table-size 100
+    volumes:
+      - ./data/osrm:/data
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      # イメージに curl/wget は無いが bash はある（v5.27.1 = Debian bullseye）。/dev/tcp で /nearest を叩く。
+      # Connection: close が無いと keep-alive で接続が残り、改行の無い本文を grep が待ち続けて 5s で落ちる
+      test:
+        - CMD-SHELL
+        - >-
+          bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000
+          && printf "GET /nearest/v1/driving/139.9,39.1 HTTP/1.0\r\nConnection: close\r\n\r\n" >&3
+          && grep -q "\"code\":\"Ok\"" <&3'
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # 徒歩（同じ東北の pbf を foot.lua で前処理したもの。make osrm-build PROFILE=foot）
+  osrm-foot:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    container_name: chokai-osrm-foot
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld /data/foot/tohoku-latest.osrm --max-table-size 100
+    volumes:
+      - ./data/osrm:/data
+    ports:
+      - "127.0.0.1:5001:5000"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000
+          && printf "GET /nearest/v1/foot/139.9,39.1 HTTP/1.0\r\nConnection: close\r\n\r\n" >&3
+          && grep -q "\"code\":\"Ok\"" <&3'
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # --- UI（Vite ビルド → nginx。/chat・/health を backend へ中継） ------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: chokai-frontend:local
+    container_name: chokai-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "5173:80"
+      - "5443:443"
+    volumes:
+      - ./data/certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  pgdata:

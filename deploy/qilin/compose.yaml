@@ -1,0 +1,53 @@
+# qilin（172.28.208.117）で動かす2台目の vLLM。mafu の compose の vllm と同じモデル・同じ引数。
+# 起動：docker compose -f compose.yaml up -d    （このディレクトリで）
+# 画面・backend・DB は mafu に1つだけ。qilin は AI の計算だけを受け持つ。
+services:
+  vllm:
+    image: vllm/vllm-openai:v0.26.0
+    container_name: chokai-vllm-qilin
+    restart: unless-stopped
+    volumes:
+      - ${HF_CACHE_DIR:-${HOME}/.cache/huggingface}:/root/.cache/huggingface
+    environment:
+      HF_HOME: /root/.cache/huggingface
+      VLLM_USE_FLASHINFER_SAMPLER: "0"
+    command:
+      - cyankiwi/Qwen3.8-27B-AWQ-INT4
+      - --max-model-len
+      - "16384"
+      - --gpu-memory-utilization
+      - "0.95"
+      - --kv-cache-dtype
+      - fp8
+      - --max-num-seqs
+      - "4"
+      - --language-model-only
+      # 同じターンの2回目以降の呼び出しで、共通の前置き（ツール・指示文・履歴）を読み直さない（2026-11-01、6人同時で
+      # 質問の返事が 48〜72 秒かかったため）。v0.26 はこのモデルの種類で既定が無効なので明示する
+      - --enable-prefix-caching
+      - --reasoning-parser
+      - qwen3
+      - --enable-auto-tool-choice
+      - --tool-call-parser
+      - qwen3_coder
+      - --port
+      - "8000"
+    # ホストのネットワークで待ち受ける（docker の ports で公開すると iptables の INPUT を通らず、
+    # 誰からでも届いてしまう）。受ける相手は INPUT の規則で mafu（172.28.208.113）だけに絞る（README の手順 4）
+    network_mode: host
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS http://localhost:8000/v1/models || python3 -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/v1/models')"
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 300s

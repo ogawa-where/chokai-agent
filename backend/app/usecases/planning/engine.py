@@ -1,0 +1,695 @@
+"""計画エンジン（docs/21 §3.2）。LLM を使わない。同じ入力には同じプランを返す（決定的）。
+
+plan(state, now, weather_ctx, action) は純粋な関数（入出力以外の状態を持たない）。
+build_plan は気象庁の取得（10分キャッシュ）を挟む非同期の入口（POST /plan・plan_day が使う）。
+"""
+from __future__ import annotations
+
+from app.usecases.planning.progress import stage
+
+import hashlib
+import json
+from datetime import datetime, timedelta
+
+from app.usecases.planning.origin import return_point
+from app.usecases.planning.origin import state_origin_label
+from app.core.settings import Settings, get_settings
+from app.crud.activity_store import PlanningData, get_planning_data
+from app.crud.jma_client import fetch_weather_context
+from app.schemas.plan import DateChip, PlanAction, PlanPayload, PlanState
+from app.schemas.weather import WeatherContext
+from app.usecases.i18n import t
+from app.usecases.planning import render
+from app.usecases.planning.change_notes import join_notes, outcome_notes
+from app.usecases.planning.intake import active
+from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
+from app.usecases.planning.context import DAY_START, EARLIEST_START, SLOT_NAMES, PlanContext, duration_data
+from app.usecases.planning.dates import JST, date_choice_question, md_label, weekday_ja
+from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note, area_name
+from app.usecases.planning.restore import apply_restore, attach_dismissed
+from app.usecases.planning.verify import verify_plan
+
+
+def weather_signature(w: WeatherContext | None, day) -> str:
+    """変化の1行のための気象の要約（訪問日の予報・警報・火山）。"""
+    if w is None:
+        return "none"
+    parts = [
+        [(p, f.weather_code, f.pop) for p, fs in sorted(w.forecasts.items()) for f in fs if f.date == day],
+        sorted((x.municipality, x.kind, x.level) for x in w.warnings),
+        (w.volcano.level, w.volcano.has_warning), w.forecast_ok, w.warnings_ok, w.volcano_ok,
+    ]
+    return hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()[:12]
+
+
+def _assemble(state: PlanState, now: datetime, weather: WeatherContext | None,
+              data: PlanningData) -> tuple[PlanContext, AssembleResult]:
+    ctx = PlanContext.build(data, state, now, weather)
+    pins = dict(state.pinned)
+    # 聞き取りの試し組みでも、札で選んだ中心の体験を本番と同じように固定する。
+    if state.focus and state.focus in data.activities:
+        act = data.activities[state.focus]
+        ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[act.id]
+        slot = next((s for s in (0, 2, 1) if any(k[0] == s for k in ev.placements)), None)
+        if _usable(ev, ctx) and slot is not None:
+            pins[SLOT_NAMES[slot]] = act.id
+    res = assemble(ctx, pins, list(state.excluded_areas), verify_plan)
+    return ctx, res
+
+
+def slot_map(items) -> dict[str, str]:
+    """枠 → 体験 ID。1枠に2件なら2件目は「morning#2」のキー（固定には1件目の「morning」を使う）。"""
+    out, counts = {}, {}
+    for it in sorted(items,key=lambda it: (it.begin if it.begin is not None else it.start*720,it.order)):
+        if it.act:
+            period=SLOT_NAMES[it.start]
+            counts[period]=counts.get(period,0)+1
+            key=period+(f"#{counts[period]}" if counts[period]>1 else "")
+            out[key]=it.act.id
+    return out
+
+
+def slot_diff_note(before: dict[str, str], res: AssembleResult, data: PlanningData, lang: str = "ja", *, before_times=None) -> str:
+    """計画59：変化の1行の後半（どの枠が何に替わったか）。変わらなければそう書く。"""
+    from app.usecases.planning.change_notes import classified_diff
+    def titles(mapping):
+        out = {}
+        for key, aid in mapping.items():
+            out.setdefault(key.split('#')[0], []).append(data.activities[aid].name(lang))
+        return out
+    after = slot_map(res.plan.items)
+    if list(before.values()) == list(after.values()) and before_times is not None:
+        times = {it.act.id: render.hm(it.begin) for it in res.plan.items if it.act}
+        if before_times != times:
+            return '(Updated the times)' if lang == 'en' else '（時刻を調整しました）'
+        return t('diff.unchanged_area', lang)
+    note = classified_diff(titles(before), titles(after), lang)
+    return t('diff.unchanged_area', lang) if note == t('diff.unchanged', lang) else note
+
+
+def join_diff(note: str | None, diff: str, lang: str = "ja") -> str | None:
+    """変化の1行に、枠の差分（「（午前を「A」に替えました）」）を続ける。差分だけなら括弧を外す。"""
+    if not diff:
+        return note
+    if note:
+        return f"{note}{diff}" if lang != "en" else f"{note} {diff}"
+    return diff.strip("（）") if lang != "en" else diff.strip("()")
+
+
+def _needs_date(state: PlanState, today) -> bool:
+    d = state.conditions.visit_date.value
+    return bool(state.pending_date_choices) or d is None or d < today
+
+
+ASK_TIME_NOTE = t("note.ask_time")
+
+
+def _needs_time(state: PlanState, now: datetime) -> bool:
+    """出発時刻を聞くか（設計書 2026-10-17 §5.2：今日・明日で出発が未定なら、聞いてからプランを出す）。
+
+    会話で1回だけ（prompted_time）。今日で 9:00 を過ぎていれば「今から」で組み、聞かない。
+    """
+    c = state.conditions
+    d = c.visit_date.value
+    if d is None or state.prompted_time or "stay" in state.asked or c.start_time.status not in ("default", "unknown"):
+        return False
+    today = now.date()
+    if active(state):
+        return True
+    if d == today:
+        return now.hour * 60 + now.minute < DAY_START
+    return d == today + timedelta(days=1)
+
+
+def _is_time_chip(action: PlanAction) -> bool:
+    return action.kind == "chip" and (action.chip_id or "").startswith("time:")
+
+
+DAY_OVER_NOTE_TODAY = t("note.day_over_today")
+DAY_OVER_NOTE_LATE = t("note.day_over_late")
+
+
+def _day_over(state: PlanState, now: datetime, data: PlanningData) -> bool:
+    """組める時間が無い（今日の行程の時間が過ぎた、または出発が遅すぎる。設計書 2026-10-17 §5.2）。"""
+    d = state.conditions.visit_date.value
+    if d is None or d < now.date():
+        return False
+    return PlanContext.build(data, state, now, None).day_over
+
+
+def _today_over(now: datetime, data: PlanningData) -> bool:
+    """今日の行程の時間が過ぎているか（日付の候補に「今日」を出さないため）。"""
+    probe = PlanState()
+    probe.conditions.visit_date.value = now.date()
+    return _day_over(probe, now, data)
+
+
+def has_weak_member(st: PlanState) -> bool:
+    """75歳以上の方か、未就学の子どもがいる（要件 §7.4「一番弱い人に合わせる」）。"""
+    c = st.conditions
+    return bool(c.has_75plus.value) or c.youngest.value == "preschool"
+
+
+def apply_weakest_member(st: PlanState, before: PlanState | None = None) -> None:
+    """体力が既定値（default）のままなら、一番弱い人に合わせて「らく」を推定（inferred）にする。
+
+    利用者が選んだ体力（confirmed）・LLM が推定した体力は上書きしない。同行者の条件を外して弱い人が
+    いなくなったら、この規則で付けた「らく（推定）」を既定の「ふつう」に戻す（前の状態で弱い人がいて、
+    体力が「らく（推定）」のままのときだけ）。
+    """
+    e = st.conditions.effort
+    if has_weak_member(st):
+        if e.status == "default":
+            e.value, e.status = "easy", "inferred"
+    elif before is not None and has_weak_member(before) and e.status == "inferred" and e.value == "easy" \
+            and before.conditions.effort.status in ("default", "inferred") \
+            and before.conditions.effort.value in ("easy", "normal"):
+        e.value, e.status = "normal", "default"
+
+
+def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
+         action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
+    """プランごとに名指しの除外説明を決め、次回との比較を履歴に残す（計画58）。"""
+    # 計画59：確認待ちを含むすべての出口で、一時の保持指定を返却状態から外す。
+    if action and action.kind == 'chip' and (action.chip_id or '').startswith('direction:'):
+        from app.usecases.planning.directions import rebuild
+        data = data or get_planning_data()
+        shown = plan(state, now, weather, data=data, lang=lang)
+        return rebuild(shown, action.chip_id[len('direction:'):], now, weather, data, lang)
+    stage("read")
+    if state.repeat_plan_ids:
+        state = state.model_copy(deep=True)
+        state.day.keep_only = list(state.repeat_plan_ids)
+    payload = _plan(state, now, weather, action, data, lang)
+    from app.schemas.plan import Area, Decision
+    if payload.plan_state.conditions.areas.value:
+        catalog = data or get_planning_data()
+        payload.areas = [Area(id=a, name=area_name(catalog, a, lang)) for a in catalog.areas]
+    from app.usecases.planning.previous_plan import apply_repeat_note
+    apply_repeat_note(payload, lang, now, weather, data)
+    selected = payload.plan_state.conditions.areas.value
+    if selected and payload.status == "ok" and not any(s.slot == "afternoon" and s.kind == "activity" for s in payload.slots):
+        names = ("・" if lang == "ja" else ", ").join(area_name(data or get_planning_data(), a, lang) for a in selected)
+        payload.decisions.append(Decision(key="areas", text=f"{names}だけで組みました（午後は空き）" if lang == "ja" else f"Planned within {names} only (afternoon left open)."))
+    if payload.status in ("need_question", "need_date", "need_time", "need_experience"):
+        stage("experience" if payload.status == "need_experience" else "next_question")
+    elif payload.status == "ok":
+        stage("plan")
+    payload.plan_state.day.keep_only = None
+    if payload.status not in ("ok", "no_plan"):
+        return payload
+    from app.usecases.planning.preferences import _push_history
+    st = payload.plan_state
+    names = {h.target: h.seq for h in st.history if h.kind in ("named", "choose")}
+    old = {h.target: h for h in st.history if h.kind == "named_exclusion"}
+    excluded = {e.activity_id: e for e in payload.excluded}
+    placed = {s.activity_id for s in payload.slots if s.activity_id}
+    for aid, seq in names.items():
+        e = excluded.get(aid)
+        if e is None and aid not in placed:
+            continue  # 除外欄は最大5件。欄に無いことを「入った」とは扱わない。
+        signature = json.dumps(e.reason.model_dump(), ensure_ascii=False, sort_keys=True) if e else "placed"
+        prior = old.get(aid)
+        if e and (prior is None or prior.reason != signature or prior.seq < seq):
+            payload.named_exclusion_mentions.append(aid)
+        if prior is None or prior.reason != signature or prior.seq < seq:
+            _push_history(st, "named_exclusion", aid, signature, None)
+    return payload
+
+
+def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, weather, data, lang: str) -> None:
+    """組めなかった（no_plan）ときは、何を変えると組めるかを1文で言い、変え方のチップを出す（計画71 R6）。
+    実際に組み直して組めると確かめた変え方だけを言う。"""
+    from app.schemas.plan import Chip
+    from app.usecases.planning.intake import clock
+    start = st.conditions.start_time
+    sentence = ""
+    if start.value is not None and start.value < 540 and start.status in ("confirmed", "inferred"):
+        alt = st.model_copy(deep=True)
+        alt.conditions.start_time.value = 540
+        _, retry = _assemble(alt, now, weather, data)
+        if retry.plan is not None and any(it.act for it in retry.plan.items):
+            if lang == "en":
+                sentence = f"No experience fits a {clock(start.value, lang)} departure with these conditions, but starting at 9:00 works."
+                label = "Start at 9:00"
+            else:
+                sentence = f"{clock(start.value, lang)}出発と今の条件では体験を組めません。9時からにすると組めます。"
+                label = "9時から出発にする"
+            payload.chips = [Chip(id="time:540", label=label), *[c for c in payload.chips if c.id != "time:540"]][:4]
+    if not sentence and res.other_area_ok:
+        alt = st.model_copy(deep=True)
+        alt.excluded_areas = []
+        _, retry = _assemble(alt, now, weather, data)
+        if retry.plan is not None and any(it.act for it in retry.plan.items):
+            area = render.area_of(retry, PlanContext.build(data, alt, now, weather), lang).name
+            reason = ("The selected mountain area is closed for winter." if lang == 'en' else '指定された山上の地域は冬期閉鎖で体験を組めません。') if res.winter_road_closed and set(res.search_areas) == {'hokodate_blueline'} else ("No experience fits the selected area and time." if lang == 'en' else '指定された地域と時間では体験が組めません。')
+            sentence = reason + (f" A different area works: {area}." if lang == 'en' else f'ほかの地域なら組めます（{area}）。')
+            payload.chips = [Chip(id='other_area', label=t('chip.other_area', lang)), *[c for c in payload.chips if c.id != 'other_area']][:4]
+    if sentence and sentence not in payload.notes:
+        from app.schemas.plan import Decision
+        payload.notes.append(sentence)
+        payload.decisions.append(Decision(key='no_plan_recovery', text=sentence))
+
+
+def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
+          action: PlanAction | None = None, data: PlanningData | None = None, lang: str = "ja") -> PlanPayload:
+    """状態（と操作）からプランを組む。lang は出力の文（規則の文・確認先）の言語だけを選ぶ（判定には使わない）。"""
+    data = data or get_planning_data()
+    data = duration_data(data, state)
+    now = now.astimezone(JST)
+    today = now.date()
+    result = ActionResult(state=state.model_copy(deep=True))
+    from app.usecases.planning.stay import parse_stay, apply_stay, stay_question
+    from app.usecases.planning.origin import origin_question, origin_context, resolve_place
+    from app.schemas.plan import Question, QuestionOption, TimeCond
+    stay_ack = ''
+    parsed_stay = None
+    special = action and ((action.kind == 'chip' and (action.chip_id or '').startswith(('stay:', 'origin:')))
+                         or action.kind == 'set_condition' and action.key in ('stay', 'origin', 'return_trip', 'destination', 'destination_same'))
+    original_action = action
+    if special:
+        action = None  # Pure answer-time resolution needs now, unlike preference actions.
+    repick = action and action.kind == 'chip' and action.chip_id == 'time:repick'
+    if repick:
+        action = None
+    if action and action.kind == 'chip' and action.chip_id == 'time:now':
+        action = action.model_copy(update={'chip_id':f'time:{now.hour*60+now.minute}'})
+    from app.usecases.planning.change_notes import LOGISTICS_KEYS, logistics_note
+    requests = ([(original_action.key, original_action.value)] if original_action and original_action.kind == 'set_condition' else
+                [(i.key, i.value) for i in original_action.items or []] if original_action and original_action.kind == 'set_conditions' else [])
+    stable = bool(requests) and all(k in LOGISTICS_KEYS for k, _ in requests)
+    previous_payload = None
+    if stable and not _needs_date(state, today):
+        previous_payload = plan(state, now, weather, data=data, lang=lang)
+    cur_slots: dict[str, str] = {}
+    if action is not None and action.kind != "undo":
+        cur_area = None
+        # 時刻のチップは need_time の問いへの答え（表示中のプランは無いので、比べない）
+        if not _needs_date(state, today) and not _day_over(state, now, data) and not _is_time_chip(action) and (not state.intake or state.weather_sig is not None):
+            # 固定・「ほかの地域で」・変化の1行は、操作の前のプランの枠・地域を見る
+            prev = state.model_copy(deep=True)
+            apply_weakest_member(prev)  # 前の応答と同じ条件で組む（前の応答で推定した体力）
+            _, before = _assemble(prev, now, weather, data)
+            if before.plan:
+                cur_area = before.plan.area
+                cur_slots = slot_map(before.plan.items)
+        handler = apply_restore if action.kind == "restore" else apply_action
+        result = handler(state, action, today=today, data=data, current_area=cur_area,
+                         current_slots=cur_slots, lang=lang)
+    st = result.state
+    if st.origin and lang == "en":
+        # 条件の札もこの表示名を使う。入力の状態は変えない。
+        st.origin.label = state_origin_label(st.origin, data, lang)
+    if st.origin and st.origin.status == "device" and "premise:origin" not in st.asked:
+        st.asked.append("premise:origin")
+    if repick:
+        st.conditions.start_time, st.conditions.end_time = TimeCond(), TimeCond()
+        st.asked = [k for k in st.asked if k not in ('start_time', 'stay')]
+        st.asked = list(dict.fromkeys([*st.asked, 'stay_custom']))
+        st.prompted_time = False
+    if special:
+        action = original_action
+        cid = action.chip_id or ''
+        if cid.startswith('stay:') or action.key == 'stay':
+            parsed_stay = parse_stay(str(action.value), lang, today=st.conditions.visit_date.value == now.date()) if action.key == 'stay' else None
+            choice = parsed_stay.chip_id[5:] if parsed_stay else cid[5:]
+            if choice and st.conditions.visit_date.value:
+                stay_ack = apply_stay(st, choice, now, data, weather, lang, parsed_stay)
+        elif action.key in ('destination', 'destination_same'):
+            from app.usecases.planning.origin import same_point
+            if action.key == 'destination_same':
+                from app.usecases.planning.preferences import _coerce_bool
+                if _coerce_bool(action.value, lang):
+                    st.destination = None
+                    if st.origin:
+                        st.origin.return_trip = True
+            else:
+                found = resolve_place(str(action.value), data, lang)
+                if found is None:
+                    from app.usecases.planning.preferences import ActionError
+                    raise ActionError('到着地が分かりません' if lang != 'en' else 'Unknown destination')
+                st.destination = None if same_point(found, st.origin) else found
+                if st.origin:
+                    st.origin.return_trip = True
+        elif action.key == 'return_trip':
+            from app.usecases.planning.preferences import _coerce_bool
+            if st.origin:
+                st.origin.return_trip = _coerce_bool(action.value, lang)
+            # 計画59：「戻る／決めずに」は以前の別の到着地を引き継がない。
+            st.destination = None
+        else:
+            value = str(action.value) if action.key == 'origin' else cid[7:]
+            from app.usecases.planning.origin import stated_origin
+            found = resolve_place(value, data, lang) or stated_origin(value, data, lang)
+            if found:
+                st.origin = found
+                st.asked = list(dict.fromkeys([*st.asked,'origin']))
+            else:
+                return PlanPayload(status='need_question', plan_state=st,
+                    question=origin_question(st,data,lang,unavailable=value in ('here','here_unavailable'),
+                                             unknown=None if value in ('here','here_unavailable') else value,
+                                             ctx=origin_context(data, st, now, weather)))
+    if active(st) and "voi" in st.asked and action and action.kind == "set_conditions" and "party" in state.asked:
+        keys = {i.key for i in action.items or []}
+        if (keys & {"has_75plus", "wheelchair"} and "party_size" not in keys
+                and st.conditions.party_size.status == "default"):
+            if "premise:party_count" not in st.asked:
+                st.asked.append("premise:party_count")
+    if st.origin is not None and st.conditions.visit_date.value is not None:
+        from app.usecases.planning.origin import winter_closed_origin, closed_origin_question
+        if winter_closed_origin(st.origin, PlanContext.build(data, st, now, weather), data):
+            # 計画71 R6：閉鎖中の山上は出発地にできない。受け止めたふりをせず、理由を言って別の出発地を聞く
+            closed = st.origin
+            st.origin = None
+            payload = PlanPayload(status='need_question', plan_state=st, question=closed_origin_question(st, closed, data, lang, ctx=origin_context(data, st, now, weather)))
+            if active(st):
+                from app.usecases.planning.intake import utterance
+                utterance(payload, state, now, weather, data, lang, action, question_text=payload.question.text)
+            return payload
+    apply_weakest_member(st, state)
+    if (action is not None and action.kind == "set_condition" and action.key == "interest"
+            and "interest" in state.asked and result.change_note is None):
+        result.change_note = t("change.interest_selected", lang, tag=render.tag_label(data, str(action.value), lang))
+
+    warm = ""
+    choice = next((h for h in reversed(st.history) if h.kind in ("choose", "experience")), None)
+    if st.focus in data.activities:
+        warm = t("note.choice", lang, what=data.activities[st.focus].name(lang))
+    elif choice and choice.kind == "choose" and choice.target == "omakase":
+        warm = t("note.omakase", lang)
+    elif choice and choice.kind == "choose" and choice.target in data.tag_labels:
+        warm = t("note.choice", lang, what=render.tag_label(data, choice.target, lang))
+
+    if active(st):
+        from app.usecases.planning.intake import utterance
+
+    if active(st) and "voi" in st.asked and "values" not in st.asked and "experience" not in st.asked:
+        from app.usecases.planning.intake import values_question
+        return PlanPayload(status="need_question", plan_state=st,
+                           question=values_question(st, data, lang))
+
+    if (active(st) and action and action.key == "values"
+            and action.kind in ("set_condition", "skip_question") and "experience" not in st.asked):
+        from app.usecases.planning.experience import payload as experience_payload
+        cards = experience_payload(st, state, now, weather, data, lang)
+        if cards is not None:
+            return cards
+
+    if _needs_date(st, today):
+        past = st.conditions.visit_date.value is not None
+        payload = PlanPayload(
+            status="need_date", plan_state=st,
+            assumptions=render.assumptions(st, today, data, lang),
+            date_chips=render.date_chips(today, from_tomorrow=_today_over(now, data), lang=lang),
+            notes=[warm + t("note.past_date" if past else "note.need_date", lang)],
+            change_note=result.change_note,
+        )
+
+        if active(st):
+            st.asked = list(dict.fromkeys([*st.asked, "visit_date"]))
+            payload.assumptions = []
+            utterance(payload, state, now, weather, data, lang, action)
+        if st.pending_date_choices:
+            payload.date_chips = [
+                DateChip(id=f"date:{d.isoformat()}", label=md_label(d, lang), date=d)
+                for d in st.pending_date_choices
+            ]
+            payload.notes = [date_choice_question(st.pending_date_choices, lang)]
+            if payload.question:
+                payload.question.text = payload.notes[0]
+        return payload
+
+    # A stated departure must be confirmed before the safety clamp can move it.
+    stated = st.conditions.start_time
+    earliest = PlanContext.earliest_for(st.conditions.visit_date.value, now) or EARLIEST_START
+    marker = f'start_past:{stated.value}'
+    if (st.conditions.visit_date.value == today and stated.value is not None
+            and stated.status in ('confirmed','inferred') and earliest-stated.value >= 30
+            and marker not in st.asked):
+        from app.usecases.planning.intake import clock
+        st.asked.append(marker)
+        from app.usecases.planning.preferences import _push_history
+        _push_history(st,"start_past",str(stated.value),None,str(earliest))
+        text = (f'{clock(stated.value,lang)} has already passed. Shall I plan it from now (around {clock(earliest,lang)})?' if lang=='en' else
+                f'{clock(stated.value,lang)}はもう過ぎています。今（{clock(earliest,lang)}ごろ）から出発しますか？')
+        return PlanPayload(status='need_question',plan_state=st,question=Question(key='start_past',text=text,options=[
+            QuestionOption(label='From now' if lang=='en' else '今から',action=PlanAction(kind='chip',chip_id='time:now')),
+            QuestionOption(label='Choose times again' if lang=='en' else '時間を選び直す',action=PlanAction(kind='chip',chip_id='time:repick'))]))
+
+    if (_needs_time(st, now) and active(st) and 'voi' in st.asked
+            and 'stay_custom' not in st.asked and 'stay' not in st.asked and not _day_over(st,now,data)
+            # 終わりを言った人（「15時までに帰りたい」）には滞在の札を出さない。札は終わりを置き換えるので、
+            # 出発だけを今までの選び方で聞く（言った時刻を黙って置き換えない）
+            and st.conditions.end_time.status not in ('confirmed', 'inferred')):
+        ctx = PlanContext.build(data,st,now,weather)
+        payload = PlanPayload(status='need_question',plan_state=st,question=stay_question(st,ctx,lang))
+        utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text)
+        return payload
+
+    force_picker = repick or bool(special and original_action.chip_id == "stay:custom")
+    if (force_picker or _needs_time(st, now)) and not (active(st) and _day_over(st, now, data)):
+        st.prompted_time = True  # 会話で1回だけ聞く（state は snapshot と一緒に保存される）
+        day = st.conditions.visit_date.value
+        payload = PlanPayload(
+            status="need_time", date=day, weekday_ja=weekday_ja(day), plan_state=st,
+            assumptions=render.assumptions(st, today, data, lang), time_chips=render.time_chips(day == today, lang),
+            notes=[warm + t("note.ask_time", lang)], change_note=result.change_note,
+            sunset=render.hm(PlanContext.build(data, st, now, weather).sun.sunset),
+        )
+
+        if active(st):
+            st.asked = list(dict.fromkeys([*st.asked, "start_time"]))
+            payload.assumptions = []
+            utterance(payload, state, now, weather, data, lang, action)
+        return payload
+
+    if _day_over(st, now, data):
+        day = st.conditions.visit_date.value
+        is_today = day == today
+        return PlanPayload(
+            status="day_over", date=day, weekday_ja=weekday_ja(day), plan_state=st,
+            assumptions=render.assumptions(st, today, data, lang),
+            date_chips=render.date_chips(today, from_tomorrow=is_today or _today_over(now, data), lang=lang),
+            notes=[t("note.day_over_today" if is_today else "note.day_over_late", lang)],
+            change_note=stay_ack or result.change_note,
+        )
+
+    if active(st):
+        ctx = PlanContext.build(data, st, now, weather)
+        # Origin always changes arrival/return times, so it is never omitted by VOI.
+        if 'voi' in st.asked and 'values' in st.asked and st.origin is None and 'origin' not in st.asked:
+            payload = PlanPayload(status='need_question',plan_state=st,question=origin_question(st,data,lang,ctx=ctx))
+            utterance(payload,state,now,weather,data,lang,action,question_text=payload.question.text,
+                      hints=(stay_ack,) if stay_ack else ())
+            return payload
+        # 計画41：同行者・年齢の後は、状況と試し組みで任意の問いを選ぶ。
+        q = render.intake_question(st, ctx, lang)
+        offered = []
+        if q is None and "voi" in st.asked and "agentq" in st.asked:
+            from app.usecases.planning.situational import next_question
+            selected = next_question(st, ctx, lang)
+            if selected:
+                q, offered = selected
+        if q:
+            payload = PlanPayload(status="need_question", date=ctx.day, weekday_ja=weekday_ja(ctx.day),
+                                  plan_state=st, question=q, question_candidates=offered)
+            utterance(payload, state, now, weather, data, lang, action,
+                      question_text=q.text if q.key == "values" or q.candidate_id else None, hints=(stay_ack,) if stay_ack else ())
+            return payload
+
+    from app.usecases.planning.experience import unavailable_reason
+    focus_notes = []
+    if st.focus:
+        aid = st.focus
+        act = data.activities.get(aid)
+        ctx = PlanContext.build(data, st, now, weather)
+        if act is not None:
+            ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[aid]
+            slot = next((s for s in (0, 2, 1) if any(k[0] == s for k in ev.placements)), None)
+            if _usable(ev, ctx) and slot is not None:
+                st.pinned = {**{s: a for s, a in st.pinned.items() if a != aid}, SLOT_NAMES[slot]: aid}
+            else:
+                from app.usecases.planning.experience import unavailable
+                alternative = unavailable(st, ctx, act, ev, lang)
+                if alternative:
+                    if active(st):
+                        utterance(alternative, state, now, weather, data, lang, action,
+                                  question_text=alternative.question.text)
+                    return alternative
+                focus_notes.append(t("note.focus_unavailable", lang, title=act.name(lang), reason=unavailable_reason(ctx, act, ev, lang)))
+        st.focus = None
+    if stable and previous_payload and previous_payload.status == 'ok' and previous_payload.date == st.conditions.visit_date.value:
+        st.day.keep_only = [s.activity_id for s in previous_payload.slots if s.activity_id]
+    keeping = st.day.keep_only is not None
+    ctx, res = _assemble(st, now, weather, data)
+    if keeping and (res.plan is None or not any(it.act for it in res.plan.items)):
+        st.day.keep_only = None
+        ctx, res = _assemble(st, now, weather, data)
+    if res.plan is None and st.pinned:
+        dropped = list(st.pinned.values())
+        st.pinned = {}
+        ctx, res = _assemble(st, now, weather, data)
+        res.dropped_pins = list(dict.fromkeys([*res.dropped_pins, *dropped]))
+    if (res.plan is None or not any(it.act for it in res.plan.items)) and res.winter_road_closed and set(res.search_areas) == {'hokodate_blueline'}:
+        alternative = st.model_copy(deep=True)
+        alternative.excluded_areas = []
+        alt_ctx, alt_res = _assemble(alternative, now, weather, data)
+        if alt_res.plan and any(it.act for it in alt_res.plan.items):
+            st, ctx, res = alternative, alt_ctx, alt_res
+            area = render.area_of(res, ctx, lang).name
+            focus_notes.append(f"The mountain area is closed for winter, so I planned your day in {area}." if lang == 'en' else f"山上は冬期閉鎖なので、{area}で組みました。")
+    if res.dropped_pins:
+        st.pinned = {s: a for s, a in st.pinned.items() if a not in res.dropped_pins}
+    # 計画58：代替の札を一度出した後も、元の名指しを外したことは返事に残す。
+    for h in st.history:
+        if h.kind == "experience" and h.target == "unavailable" and h.reason in data.activities:
+            act = data.activities[h.reason]
+            ev = Evaluator(ctx).all(_mode_for(ctx, data.site_of(act).area))[act.id]
+            if not _usable(ev, ctx) or not ev.placements:
+                note_unavailable = t("note.focus_unavailable", lang, title=act.name(lang), reason=unavailable_reason(ctx, act, ev, lang))
+                if note_unavailable not in focus_notes:
+                    focus_notes.append(note_unavailable)
+    sig = weather_signature(weather, ctx.day)
+    note = result.change_note
+    wnote = weather_changed_note(state.weather_sig, sig, lang)
+    if wnote and state.conditions.visit_date.value == st.conditions.visit_date.value:
+        note = join_notes([note, wnote], lang, t("sep.sentence", lang))
+    st.weather_sig = sig
+
+    adding = action is not None and action.kind == "set_condition" and action.key == "addon"
+    if action is not None and action.kind not in ("pin", "unpin") and not adding and not keeping and cur_slots and res.plan is not None \
+            and state.conditions.visit_date.value == st.conditions.visit_date.value:
+        diff = slot_diff_note(cur_slots, res, data, lang, before_times={s.activity_id: s.start for s in render.build_slots(before, PlanContext.build(data, state, now, weather), lang) if s.activity_id})
+        note = join_diff(note, diff, lang)
+
+    slots, checks, excluded = [], [], []
+    if res.plan is not None:
+        slots = render.build_slots(res, ctx, lang)
+        lifted = render.lift_common(slots)
+        checks = render.day_checks(res, ctx, slots, lifted, lang)
+        placed = {s.activity_id for s in slots if s.activity_id}
+        excluded = render.build_excluded(res, ctx, placed, lang)
+    else:
+        excluded = render.build_excluded(res, ctx, set(), lang)
+    weather_sum = render.weather_summary(res, ctx, lang)
+    mode = res.plan.mode if res.plan else "fair"
+    if active(st):
+        st.asked.append("intake_done")
+    payload = PlanPayload(
+        status="ok" if res.plan and any(it.act for it in res.plan.items) else "no_plan", theme=render.theme(res, ctx, lang), date=ctx.day, weekday_ja=weekday_ja(ctx.day), area=render.area_of(res, ctx, lang),
+        assumptions=[*render.assumptions(st, today, data, lang), render.weather_assumption(weather_sum, mode, lang)],
+        slots=slots, excluded=excluded, day_checks=checks, weather=weather_sum, mode=mode,
+        date_chips=render.date_chips(today, lang=lang) if res.plan is None else [],
+        chips=render.chips(res, ctx, result.extra_chips, lang), change_note=note, notes=[*focus_notes, *render.notes(res, ctx, lang)],
+        decisions=render.decisions(res, ctx, st, weather_sum, excluded, slots, lang),
+        question=(None if st.intake or (action is not None and action.kind in ("undo", "restore"))
+                  else render.question(st, res, ctx, lang)), plan_state=st,
+    )
+
+    if payload.status == "no_plan":
+        _no_plan_advice(payload, st, res, now, weather, data, lang)
+
+    from app.usecases.planning.assemble import extensions, spare_minutes
+    if res.plan and st.day.addon and st.day.addon not in {it.act.id for it in res.plan.items if it.act}:
+        payload.change_note = t("addon.unavailable", lang)
+        st.day.addon = None
+    if res.plan and ctx.end-ctx.start >= 360 and spare_minutes(res.plan, ctx) >= 90:
+        from app.schemas.plan import AddonOffer
+        from app.usecases.planning.intake import clock
+        from app.usecases.planning.travel import round5
+        options = []
+        for candidate, extra, travel in extensions(res.plan, ctx, Evaluator(ctx), offer=True):
+            if verify_plan(candidate, ctx):
+                continue
+            a = candidate.items[-1].act
+            tags = data.value_tags.get(a.id, {})
+            match = max((tags.get(v, 0) for v in ctx.chosen_values), default=0)
+            if ctx.chosen_values and match < 1:
+                continue  # 選んだ価値に合わない寄り道は勧めない（のんびりの人に乗馬など）
+            options.append(((-int(match >= 1), -int(match >= 2), extra, candidate.items[-1].end-candidate.items[-1].begin, a.id), a, travel))
+        if options:
+            _, a, travel = min(options, key=lambda x: x[0])
+            returning = bool(return_point(ctx))
+            sentence = t("addon.offer" if returning else "addon.offer_open", lang,
+                time=clock(round5(ctx.end-spare_minutes(res.plan, ctx)), lang), title=a.name(lang),
+                travel=(t("addon.nearby", lang) if round5(travel) < 5 else t("addon.car" if ctx.has_car else "addon.travel", lang, n=round5(travel))),
+                duration=render.duration_label(a, lang))
+            payload.addon_offer = AddonOffer(activity_id=a.id, sentence=sentence,
+                action=PlanAction(kind="set_condition", key="addon", value=a.id), spare_minutes=spare_minutes(res.plan, ctx))
+
+    if (res.plan and sum(bool(it.act) for it in res.plan.items) <= 1
+            and ctx.end - ctx.start >= 180
+            and (spare_minutes(res.plan, ctx) >= 60 or payload.mode == 'rain')):
+        if payload.mode == 'rain':
+            reason = ('Rain limits the available experiences and travel time.' if lang == 'en'
+                      else '雨の日に入れられる体験と移動時間が限られるため、体験は1件です。')
+        elif not ctx.has_car:
+            reason = ('The plan has one experience after allowing for travel without a car.' if lang == 'en'
+                      else '車なしの移動時間を考慮したため、体験は1件です。')
+        else:
+            reason = ('The plan has one experience after considering opening hours, travel time and your conditions.' if lang == 'en'
+                      else 'この地域の営業時間・移動時間と今回の条件を考慮したため、体験は1件です。')
+        payload.notes.append(reason)
+        if not payload.addon_offer:
+            from app.usecases.planning.assemble import _leg, _site
+            from app.usecases.planning.intake import clock
+            last = max(res.plan.items, key=lambda it: it.end)
+            travel = _leg(ctx, _site(last), None)[0] if return_point(st) else 0
+            free = clock(last.end + travel, lang)
+            payload.notes.append(f'The time after {free} is free.' if lang == 'en' else f'{free}以降は空いています。')
+
+    payload.notes = list(dict.fromkeys(payload.notes))
+    if payload.status == 'ok':
+        payload.travel_note = render.travel_note(ctx,lang)
+    if st.origin:
+        from app.schemas.plan import Departure, ReturnLeg
+        from app.usecases.planning.assemble import _site, _leg
+        located = [it for it in res.plan.items if _site(it)] if res.plan else []
+        first = located[0] if located else None
+        payload.departure = Departure(label=state_origin_label(st.origin, data, lang),time=render.hm(ctx.start),
+            travel_minutes=first.travel if first else None,travel_estimated=first.travel_est if first else False)
+        if located and return_point(st):
+            last = located[-1]
+            m, estimated = _leg(ctx,_site(last),None)
+            payload.return_leg = ReturnLeg(label=state_origin_label(return_point(st), data, lang),time=render.hm(last.end+m),travel_minutes=m,travel_estimated=estimated)
+    if stay_ack and not active(st) and stay_ack not in (payload.change_note or ''):
+        payload.change_note = stay_ack
+
+    if action and cur_slots:
+        from types import SimpleNamespace
+        requests = [(action.key, action.value)] if action.kind == 'set_condition' else [(i.key, i.value) for i in action.items or []] if action.kind == 'set_conditions' else []
+        previous = SimpleNamespace(slots=render.build_slots(before, PlanContext.build(data, state, now, weather), lang))
+        targets = dict(st.day.counts)
+        outcome = outcome_notes(previous, payload, requests, targets, data, lang, count_unavailable=res.count_unavailable)
+        if outcome:
+            generic = {t('change.day.' + key, lang) for key, _ in requests if key}
+            generic.update(t('change.day.count', lang, period=t('slot.' + p, lang), count=targets.get(p, 0)) for p in ('morning', 'afternoon'))
+            generic.update(t('change.day.lunch_position_to', lang, position=t('lunch.position.' + p, lang)) for p in ('morning', 'afternoon', 'between'))
+            remaining = [n for n in (result.change_note or '').split('・') if n not in generic]
+            payload.change_note = join_notes([outcome, *remaining, wnote], lang)
+            if any(k.startswith('count_') for k, _ in requests):
+                # 変化の1行が「入らなかった」を言うので、同じ意味の注記（note.count_unavailable）を重ねない
+                payload.notes = [n for n in payload.notes if n != t('note.count_unavailable', lang)]
+    if adding and res.plan and st.day.addon:
+        added = data.activities[st.day.addon]
+        end = payload.return_leg.time if payload.return_leg else render.hm(max(it.end for it in res.plan.items if it.act))
+        payload.change_note = join_notes([t("addon.added", lang, title=added.name(lang), time=end), wnote], lang)
+    # An unachievable stored target must not keep driving later edits.
+    if st.day.counts:
+        for period, target in list(st.day.counts.items()):
+            actual = sum(s.slot == period and bool(s.activity_id) for s in slots)
+            if actual < target:
+                st.day.counts[period] = actual
+    if stable and previous_payload and previous_payload.status == 'ok' and payload.status == 'ok':
+        payload.change_note = logistics_note(previous_payload, payload, [k for k, _ in requests], data, lang)
+    return payload
+
+
+async def build_plan(state: PlanState, action: PlanAction | None = None, *, now: datetime | None = None,
+                     settings: Settings | None = None, lang: str = "ja") -> PlanPayload:
+    """気象庁の取得（キャッシュつき・例外を投げない）を挟んでプランを組む。"""
+    s = settings or get_settings()
+    now = now or datetime.now(JST)
+    weather = await fetch_weather_context(settings=s)
+    data = get_planning_data(s)
+    return attach_dismissed(plan(state, now, weather, action, data=data, lang=lang), data, lang)

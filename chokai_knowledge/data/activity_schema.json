@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/chokai/schema/activity.schema.json",
+  "title": "Activity",
+  "description": "鳥海国定公園および環鳥海地域（秋田県にかほ市・由利本荘市、山形県酒田市・遊佐町、飛島）の体験アクティビティ1件を表すレコード。08〜11編の実データから帰納した属性のみを定義する。$id のホスト名 example.org は実装時に自組織のドメインへ置き換えること。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "category",
+    "status",
+    "freshness",
+    "as_of",
+    "confidence",
+    "sources"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^ACT-[0-9]{4}$",
+      "description": "アクティビティID。例: ACT-0101",
+      "examples": ["ACT-0101"]
+    },
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "name": { "$ref": "#/$defs/I18nText" },
+    "aliases": {
+      "type": "array",
+      "description": "別称・表記ゆれ。検索の再現率のために保持する（例: 滝ノ小屋／滝の小屋、大平山荘／太平山荘）。",
+      "items": { "type": "string" }
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "hiking_mountaineering",
+        "lowland_walk",
+        "snow",
+        "water",
+        "cycling_drive",
+        "farm_food",
+        "culture_faith",
+        "nature_observation",
+        "stay_relax",
+        "event"
+      ]
+    },
+    "subcategory": { "type": "string" },
+    "summary": { "$ref": "#/$defs/I18nText" },
+    "site_ids": {
+      "type": "array",
+      "description": "実施地。複数地点を巡る場合は訪問順に並べる。",
+      "items": { "type": "string", "pattern": "^SITE-[0-9]{4}$" }
+    },
+    "route_id": { "type": ["string", "null"], "pattern": "^RTE-[0-9]{4}$" },
+    "operators": {
+      "type": "array",
+      "description": "提供者。役割ごとに複数持てる（例: ガイド＝鳥海山案内人の会、輸送＝株式会社鳥海観光）。",
+      "items": { "$ref": "#/$defs/OperatorRef" }
+    },
+    "self_guided": {
+      "type": "boolean",
+      "description": "事業者を介さず自力で成立するか。true なら operators が空でもよい。"
+    },
+    "guide_requirement": {
+      "type": "string",
+      "enum": ["none", "recommended", "required"],
+      "description": "required の例: 冬期の中島台（ガイド付きの回のみ入域可）、二ノ滝氷柱巡り。"
+    },
+    "open_windows": {
+      "type": "array",
+      "description": "開催・営業が成立する期間。年度限定のものは year を必ず入れる。",
+      "items": { "$ref": "#/$defs/OpenWindow" }
+    },
+    "operating_hours": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/OperatingHours" }
+    },
+    "duration_minutes_min": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "確認できない場合は null。0 や推定値で埋めないこと（0.4「未確認をデータ型として扱う」）。"
+    },
+    "duration_minutes_max": { "type": ["integer", "null"], "minimum": 0 },
+    "duration_band": {
+      "type": "string",
+      "enum": ["D1_under1h", "D2_1to3h", "D3_3to6h", "D4_6to12h", "D5_overnight", "D6_multiday"]
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["L1", "L2", "L3", "L4", "L5"],
+      "description": "08編 0.4 の5段階。L1=舗装・木道1時間以内、L2=未舗装2〜3時間、L3=標高差300m程度の山道、L4=本格登山（標高差500〜1,100m・6〜12時間）、L5=上級（ルートファインディング・渡渉・残雪処理・冬期技術）。"
+    },
+    "fitness": {
+      "type": "string",
+      "enum": ["F1", "F2", "F3", "F4", "F5"],
+      "description": "体力度。F1=連続歩行30分未満、F2=1〜2時間、F3=3〜5時間、F4=6〜9時間、F5=10時間以上または連日行動。"
+    },
+    "distance_km": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "公表値のみ。片道距離を公表しているのは矢島口（4.4km）だけであるため、多くの登山ルートで null になる。"
+    },
+    "elevation_gain_m": { "type": ["integer", "null"], "minimum": 0 },
+    "max_elevation_m": { "type": ["integer", "null"] },
+    "price": { "$ref": "#/$defs/Price" },
+    "additional_costs": {
+      "type": "array",
+      "description": "本体料金に含まれない実費（ガイドの交通費・宿泊費、車回送料、入館料、乗船料など）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label"],
+        "properties": {
+          "label": { "type": "string" },
+          "amount_jpy": { "type": ["integer", "null"] },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "capacity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_participants": { "type": ["integer", "null"], "minimum": 1 },
+        "min_participants_to_run": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "最少催行人数。満たさない場合はハードフィルタで不成立にする。"
+        },
+        "guide_ratio_participants_per_guide": {
+          "type": ["integer", "null"],
+          "description": "ガイド1名あたりの参加者上限。ジオパーク10名、遊佐町鳥海山ガイド8名（目安）、鳥海山案内人の会10名。"
+        }
+      }
+    },
+    "booking": { "$ref": "#/$defs/Booking" },
+    "age_policy": { "$ref": "#/$defs/AgePolicy" },
+    "weather_dependency": {
+      "type": "string",
+      "enum": ["W0_indoor", "W1_low", "W2_medium", "W3_high", "W4_critical"],
+      "description": "W0=屋内で天候非依存。W1=小雨でも実施。W2=荒天時は短縮・代替。W3=高山帯・海上で中止率が高い。W4=特定気象条件が成立要件（雪の回廊、氷瀑、御来光）。"
+    },
+    "weather_cancellation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "policy": {
+          "type": "string",
+          "enum": ["rain_or_shine", "cancel_on_bad_weather", "operator_discretion", "unknown"]
+        },
+        "refund_note": { "type": "string" },
+        "notification_channel": { "type": "string" }
+      }
+    },
+    "gear_level": {
+      "type": "string",
+      "enum": ["G0_casual", "G1_sneakers", "G2_trekking", "G3_alpine", "G4_technical"],
+      "description": "G0=普段着。G1=歩きやすい靴。G2=トレッキングシューズ＋雨具。G3=登山靴・ヘルメット・防寒・ヘッドランプ・軽アイゼン。G4=ビーコン／プローブ／ショベル、アイゼン・ピッケル等の冬期技術装備。"
+    },
+    "required_gear": { "type": "array", "items": { "type": "string" } },
+    "rental_available": { "type": "array", "items": { "type": "string" } },
+    "access_modes": {
+      "type": "array",
+      "description": "到達手段。桑ノ木台湿原のように car を持たないものがある（林道が一般車進入不可）。",
+      "items": {
+        "type": "string",
+        "enum": ["car", "rental_car", "taxi", "shared_taxi", "shuttle_bus", "route_bus", "train", "ferry", "bicycle", "walk", "guide_transport"]
+      }
+    },
+    "season_tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["snow", "thaw", "fresh_green", "alpine_flower", "midsummer", "autumn_leaves", "salmon_run", "starry_sky", "sunrise", "sunset", "sea_of_clouds"]
+      }
+    },
+    "indoor_outdoor": {
+      "type": "string",
+      "enum": ["indoor", "outdoor", "mixed"]
+    },
+    "crowding": {
+      "type": "array",
+      "description": "混雑度は公表統計がなく、施設営業期間・学校休業・連休配置からの推定値。断定表現を出力しないこと。",
+      "items": { "$ref": "#/$defs/CrowdingProfile" }
+    },
+    "constraint_ids": { "type": "array", "items": { "type": "string", "pattern": "^CON-[0-9]{4}$" } },
+    "hazard_ids": { "type": "array", "items": { "type": "string", "pattern": "^HAZ-[0-9]{4}$" } },
+    "gating_rule_ids": {
+      "type": "array",
+      "description": "11編 6章のルールID（BIZ-/PARK-/SAFE-/CONS-）および本編 3章のGATE-ID。",
+      "items": { "type": "string" }
+    },
+    "alternatives": {
+      "type": "array",
+      "description": "代替案。理由コード別に別レコードを持つ。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reason", "activity_id"],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["bad_weather", "closed_season", "road_closed", "sold_out", "lead_time_missed", "hazard_gate", "party_too_small", "age_restricted", "no_car", "accessibility"]
+          },
+          "activity_id": { "type": "string", "pattern": "^ACT-[0-9]{4}$" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "narrative_ids": { "type": "array", "items": { "type": "string", "pattern": "^NAR-[0-9]{4}$" } },
+    "accessibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wheelchair": { "type": "string", "enum": ["accessible", "partial", "not_accessible", "unknown"] },
+        "accessible_toilet": { "type": "string", "enum": ["yes", "no", "unknown"] },
+        "assistance_dog": { "type": "string", "enum": ["allowed", "not_allowed", "unknown"] },
+        "note": { "type": "string" }
+      }
+    },
+    "languages": {
+      "type": "array",
+      "description": "案内可能言語。空配列は「日本語のみ」ではなく「未確認」を意味しないよう、確認済みなら ['ja'] を明示する。",
+      "items": { "type": "string", "enum": ["ja", "en", "zh-Hant", "zh-Hans", "ko", "th"] }
+    },
+    "language_status": { "type": "string", "enum": ["confirmed", "unknown"] },
+    "pets": { "type": "string", "enum": ["allowed", "leashed_only", "prohibited", "unknown"] },
+    "payment": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["cash_only", "credit_card", "ic_card", "qr_code", "bank_transfer", "unknown"] }
+    },
+    "mobile_coverage": { "type": "string", "enum": ["covered", "partial", "no_signal", "unknown"] },
+    "insurance_requirement": {
+      "type": "string",
+      "enum": ["mandatory", "requested", "not_specified"],
+      "description": "mandatory の例: 遊佐町鳥海山ガイド（保険未加入者は受付不可）。requested の例: 鳥海山登山ガイド協会、ジオパーク ガイドの会。"
+    },
+    "climbing_notification_required": {
+      "type": "boolean",
+      "description": "登山届の提出を提案に添えるべきか。秋田県・山形県とも条例上の義務はないが、避難計画上の努力義務。"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["active", "suspended", "seasonal_closed", "year_limited", "discontinued", "unverified"],
+      "description": "suspended の例: 仁賀保高原キャンプ場（給水管破損）、大平山荘（受電設備）。year_limited は当該年度のみ実施の単発プログラム。"
+    },
+    "status_note": { "type": "string" },
+    "freshness": {
+      "type": "string",
+      "enum": ["fixed", "few_years", "annual", "realtime"],
+      "description": "08編0.1・09編1章の鮮度区分。fixed=固定、few_years=数年、annual=毎年、realtime=随時。"
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date",
+      "description": "この レコードの値をどの時点の一次情報で確認したか。"
+    },
+    "valid_until": {
+      "type": ["string", "null"],
+      "format": "date",
+      "description": "この値が確実に有効な最終日。年度限定情報は年度末を入れ、超過したら提案から除外する。"
+    },
+    "confidence": {
+      "type": "string",
+      "enum": ["confirmed", "reported", "conflicting", "unverified", "not_applicable"],
+      "description": "12編 0.4 の5状態。confirmed=一次情報で確認。reported=報道・二次資料のみ。conflicting=一次情報間で値が割れる（例: 滝の小屋の定員20名／40人）。unverified=src素材のみで裏が取れていない（候補集合に入れない）。not_applicable=概念的に存在しない（例: 無料施設の料金）。"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/SourceRef" }
+    },
+    "notes": { "type": "string" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "confidence": { "const": "unverified" } }, "required": ["confidence"] },
+      "then": {
+        "properties": { "status": { "const": "unverified" } },
+        "description": "裏の取れていない情報を active として提案候補に入れてはならない。"
+      }
+    },
+    {
+      "if": { "properties": { "self_guided": { "const": false } }, "required": ["self_guided"] },
+      "then": { "required": ["operators"] }
+    },
+    {
+      "if": { "properties": { "status": { "const": "year_limited" } }, "required": ["status"] },
+      "then": { "required": ["valid_until"] }
+    }
+  ],
+  "$defs": {
+    "I18nText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ja"],
+      "properties": {
+        "ja": { "type": "string" },
+        "en": { "type": "string" },
+        "zh-Hant": { "type": "string" },
+        "zh-Hans": { "type": "string" },
+        "ko": { "type": "string" },
+        "th": { "type": "string" }
+      }
+    },
+    "OperatorRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operator_id", "role"],
+      "properties": {
+        "operator_id": { "type": "string", "pattern": "^OPR-[0-9]{4}$" },
+        "role": {
+          "type": "string",
+          "enum": ["organizer", "guide", "transport", "lodging", "venue", "booking_desk", "landowner_or_manager"]
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "OpenWindow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "basis"],
+      "properties": {
+        "year": {
+          "type": ["integer", "null"],
+          "description": "その年に限る実績・予定であれば西暦を入れる。null は「例年の目安」を意味する。"
+        },
+        "start": { "type": "string", "description": "MM-DD または YYYY-MM-DD。" },
+        "end": { "type": "string" },
+        "basis": {
+          "type": "string",
+          "enum": ["actual", "planned", "typical"],
+          "description": "actual=当年の実績、planned=当年の予定、typical=例年の目安。typical 以外を翌年に流用してはならない。"
+        },
+        "weekdays_only": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 6 } },
+        "exceptions": {
+          "type": "array",
+          "description": "期間内でも成立しない日（例: 象潟海水浴場キャンプ場の8月22日・23日＝花火大会）。",
+          "items": { "type": "string" }
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "OperatingHours": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "open": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "close": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "last_admission": { "type": "string" },
+        "last_entry_deadline": {
+          "type": "string",
+          "description": "入域の締切。獅子ヶ鼻湿原は入山14:00・下山16:00。"
+        },
+        "closed_days": { "type": "array", "items": { "type": "string" } },
+        "season": { "type": "string" },
+        "months": {
+          "type": ["array", "null"],
+          "items": { "type": "integer", "minimum": 1, "maximum": 12 },
+          "description": "この行が当てはまる月。null は通年（docs/21 §2.1 P7）。"
+        },
+        "closed_rule": {
+          "type": ["object", "null"],
+          "description": "closed_days の機械可読形。曜日は月曜=0〜日曜=6（open_windows.weekdays_only の日曜=0 とは異なる）。構造にできない部分は unparsed に残す（docs/21 §2.1 P7）。"
+        }
+      }
+    },
+    "Price": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "as_of"],
+      "properties": {
+        "model": {
+          "type": "string",
+          "enum": ["free", "per_person", "per_guide", "per_group", "per_unit", "by_weight", "on_request", "unknown"],
+          "description": "per_guide はガイド1名あたり定額。party_size で割った1人単価を必ず併記すること。"
+        },
+        "amount_jpy": { "type": ["integer", "null"] },
+        "child_amount_jpy": { "type": ["integer", "null"] },
+        "group_amount_jpy": { "type": ["integer", "null"] },
+        "group_min_size": { "type": ["integer", "null"] },
+        "unit": { "type": "string", "description": "例: 1時間30分まで、30分ごと、1泊、1艇1時間" },
+        "increment_jpy": { "type": ["integer", "null"], "description": "延長単価（例: ジオガイドの30分ごと1,000円）" },
+        "increment_unit": { "type": "string" },
+        "tax_included": { "type": ["boolean", "null"] },
+        "as_of": { "type": "string", "format": "date" },
+        "price_band": {
+          "type": "string",
+          "enum": ["P0_free", "P1_under1000", "P2_1000to3000", "P3_3000to10000", "P4_10000to30000", "P5_over30000"],
+          "description": "1人あたり換算後の帯。per_guide の場合は party_size 依存のため実行時に算出する。"
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "Booking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required"],
+      "properties": {
+        "required": { "type": "boolean" },
+        "lead_time_days": {
+          "type": ["integer", "null"],
+          "description": "実施日の何日前までに申し込む必要があるか。前日締切は1。"
+        },
+        "cutoff_time": {
+          "type": ["string", "null"],
+          "description": "締切当日の時刻。例: 鳥海山乗合タクシー 16:00、鳥海ブルーライナー 17:00、桑ノ木台シャトルバス 10:00。"
+        },
+        "opens_days_before": { "type": ["integer", "null"], "description": "受付開始（例: 遊佐町鳥海山ガイドは2か月前＝60）" },
+        "opens_at": { "type": ["string", "null"], "description": "受付開始日時が固定告示の場合。例: 2026-05-08T10:00（御室・御浜参籠所）" },
+        "channels": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["phone", "web_form", "email", "fax", "postal", "walk_in", "first_come"] }
+        },
+        "phone_only": { "type": "boolean" },
+        "confirmation_is_not_guaranteed": {
+          "type": "boolean",
+          "description": "申込＝確約ではない旨を明示すべき場合（遊佐町鳥海山ガイド）。"
+        },
+        "cancellation_policy": { "type": "string" },
+        "roster_required": { "type": "boolean", "description": "参加者名簿の事前・当日提出が必要（ジオパーク ガイドの会）。" },
+        "note": { "type": "string" }
+      }
+    },
+    "AgePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_age": { "type": ["integer", "null"] },
+        "max_age": { "type": ["integer", "null"], "description": "例: モンベルのスノーシューハイク75歳以下" },
+        "min_school_grade": {
+          "type": ["string", "null"],
+          "enum": ["elementary_1", "elementary_3", "elementary_4", "junior_high_1", "high_school_1", null],
+          "description": "例: 小学3年生以下は保護者同伴（パドルスポーツ）、小学3年生以上（ほでわらミニハイク）、中学生以上（早春スノーシュー）。"
+        },
+        "guardian_required_under": { "type": ["string", "null"] },
+        "consent_form_required_under_18": { "type": "boolean" },
+        "note": { "type": "string" }
+      }
+    },
+    "CrowdingProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["period", "level", "basis"],
+      "properties": {
+        "period": { "type": "string" },
+        "level": { "type": "string", "enum": ["C1_low", "C2_medium", "C3_high", "C4_peak"] },
+        "basis": { "type": "string", "enum": ["estimated", "observed", "official_statistic"] },
+        "note": { "type": "string" }
+      }
+    },
+    "SourceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["organization", "title", "tier", "retrieved_at"],
+      "properties": {
+        "organization": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "tier": {
+          "type": "string",
+          "enum": ["T1_government", "T2_official_body", "T3_operator", "T4_media_academic", "T5_secondary"],
+          "description": "T1=行政、T2=公式団体（観光協会・ジオパーク・神社等）、T3=事業者公式、T4=報道・学術、T5=二次資料。T5単独を根拠に断定文を生成しないこと。"
+        },
+        "retrieved_at": { "type": "string", "format": "date" },
+        "quote": { "type": "string", "description": "提案文に根拠を添えるための短い引用。" },
+        "applies_to_fields": {
+          "type": "array",
+          "description": "この出典が支える属性名。フィールド単位で出典を追跡できるようにする。",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

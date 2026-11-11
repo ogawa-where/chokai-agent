@@ -1,0 +1,463 @@
+@custom-variant dark (&:is(.dark *));
+
+/* 暖かい地と読みやすい文字色。 */
+:root {
+  /* --foreground #2E2C29 on highlight background — WCAG contrast 10.98:1 (AA). */
+  --answer-mark: #F6E3B4;
+  --notice-check-overlay: var(--card);
+  --route-label-overlay: var(--card);
+  /* 行程の注意表示に使う三段階の色。 */
+  --level-stop-bg: #FBEDEA;
+  --level-stop-line: #c64545;
+  --level-stop-tag-bg: #F6DCD7;
+  --level-stop-ink: #8f2a2a;
+  --level-caution-bg: #FBF1E2;
+  --level-caution-line: #B07A2E;
+  --level-caution-tag-bg: #F3E0C0;
+  --level-caution-ink: #6f4310;
+  --level-check-bg: #F2F0EB;
+  --level-check-line: #D6D1C7;
+  --level-check-tag-bg: #E9E6DF;
+  --level-check-ink: #3A3834;
+  --font-size: 16px;
+
+  /* 暖かい白と淡い緑の面。 */
+  --background: #FAF9F6; /* canvas: 既定の地 */
+  --surface-soft: #F2F0EB; /* surface-soft: 帯・区切り */
+  --card: #FFFFFF; /* surface-card: コンテンツカード */
+  --surface-cream-strong: #E9EEE6; /* surface-cream-strong: 選択タブ等 */
+  --surface-dark: #2E2C29; /* surface-dark: 濃色面 */
+  --surface-dark-elevated: #3A3834; /* surface-dark-elevated */
+  --surface-dark-soft: #363430; /* surface-dark-soft */
+  --popover: #FFFFFF;
+  --user-bubble: #EDF2EA; /* ユーザー発話の淡色バブル（1.3） */
+
+  /* 暖かい墨色の文字。 */
+  --foreground: #2E2C29; /* ink */
+  --body-strong: #3A3834; /* body-strong */
+  --body: #3A3834; /* body */
+  --card-foreground: #2E2C29;
+  --popover-foreground: #2E2C29;
+  --muted-foreground: #66625B; /* muted */
+  --muted-soft: #66625B; /* canvas / card 上の補助色。帯上の文字には muted-foreground を使う */
+  --on-dark: #ECE8E1; /* on-dark */
+  --on-dark-soft: #B2ACA2; /* on-dark-soft */
+
+  /* --- Brand / Accent（緑と山吹） --- */
+  --primary: #3E7656; /* primary: 緑 */
+  --primary-active: #33664A; /* primary-active */
+  --primary-disabled: #ECEAE5; /* primary-disabled */
+  /* 無効時も文字のコントラストを保ち、明色では面と罫を揃える。 */
+  --primary-disabled-foreground: var(--muted-foreground);
+  --primary-disabled-border: var(--primary-disabled);
+  --primary-foreground: #FFFFFF; /* on-primary */
+  --accent-teal: #4F8F8C;
+  --accent-amber-text: #8E5A1C; /* 文字用の山吹 */
+  --accent-amber: #B07A2E;
+
+  /* 補助の面。 */
+  --secondary: #F2F0EB; /* surface-soft */
+  --secondary-foreground: #2E2C29;
+  --muted: #F2F0EB;
+  --accent: #E9EEE6; /* surface-cream-strong */
+  --accent-foreground: #2E2C29;
+
+  /* --- Semantic --- */
+  --delete-text: #B91C1C; /* 削除の文字: card 上で AA */
+  --destructive: #A4482A; /* error */
+  --destructive-foreground: #FFFFFF;
+  --success: #3E7656;
+  --warning: #B07A2E;
+
+  /* --- Line / Input --- */
+  --border: #E3DFD7; /* hairline */
+  --border-soft: #ECE9E3; /* hairline-soft */
+  --input: transparent;
+  --input-background: #FFFFFF;
+  --input-border: #8C877D; /* 操作の輪郭 */
+  --switch-background: #E3DFD7;
+  --ring: #3E7656;
+
+  --font-weight-medium: 700;
+  --font-weight-normal: 500;
+
+  /* --- 丸いゴシックの字組 --- */
+  --font-serif: var(--font-sans);
+  --font-sans: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius: 16px; /* カードの既定 */
+  --accent-soft: #E9EEE6;
+  --condition-hover: #DCE6D8;
+  --accent-soft-foreground: #2F5D43;
+  --radius-chip: 9999px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --radius-sheet: 24px;
+  --radius-composer: 26px;
+  --shadow-composer: 0 1px 2px rgb(46 44 41 / .04), 0 4px 16px rgb(46 44 41 / .06);
+  --shadow-card: 0 1px 3px rgb(46 44 41 / .06);
+}
+
+/**
+ * 濃色面（surface-dark ファミリ）。
+ * NOTE: ダークトグルは未配線で、現状このブロックは適用されない（Stage 1 の任意項目）。
+ */
+.dark {
+  /* --foreground #ECE8E1 on highlight background — WCAG contrast 7.30:1 (AA). */
+  --answer-mark: #5A4720;
+  color-scheme: dark;
+
+  /* --- Surface --- */
+  --background: #22211F;
+  --surface-soft: #292826;
+  --card: #2C2B28;
+  --surface-cream-strong: #343A33;
+  --popover: #2C2B28;
+  --user-bubble: #343A33;
+  /* 濃色のボタンは反転（明るい面＋濃い字） */
+  --surface-dark: #ECE8E1;
+  --surface-dark-elevated: #E9E6DF;
+  --surface-dark-soft: #F2F0EB;
+
+  /* --- Text --- */
+  --foreground: #ECE8E1;
+  --body-strong: #E0DBD3;
+  --body: #E0DBD3;
+  --card-foreground: #ECE8E1;
+  --popover-foreground: #ECE8E1;
+  --muted-foreground: #B2ACA2;
+  --muted-soft: #A8A298;
+  --on-dark: #22211F;
+  --on-dark-soft: #3A3834;
+
+  /* --- Brand（暗い地のリンク色） --- */
+  --accent-amber: #D9A85A;
+  --accent-amber-text: #D9A85A;
+  --accent-teal: #4F8F8C;
+  --success: #9CCBA8;
+  --warning: #D9A85A;
+  --primary: #9CCBA8;
+  --primary-active: #B2D8BC;
+  --primary-disabled: #343330;
+  --primary-disabled-foreground: var(--muted-foreground);
+  --primary-disabled-border: var(--border);
+  --primary-foreground: #1D2620;
+
+  /* --- 補助面 --- */
+  --secondary: #292826;
+  --secondary-foreground: #ECE8E1;
+  --muted: #292826;
+  --accent: #343A33;
+  --accent-foreground: #ECE8E1;
+
+  /* --- Semantic --- */
+  --delete-text: #F08A84; /* 削除の文字: dark card 上で AA */
+  --destructive: #F08A84;
+  --destructive-foreground: #22211F;
+
+  /* --- Line / Input --- */
+  --border: #3A3936;
+  --border-soft: #3A3936;
+  --input: #2C2B28;
+  --input-background: #2C2B28;
+  --input-border: #8A857C;
+  --switch-background: #3A3936;
+  --ring: #9CCBA8;
+
+  /* --- 注意の3段階（plan.css） --- */
+  --level-stop-bg: #292826;
+  --level-stop-line: #d46a6a;
+  --level-stop-tag-bg: #343330;
+  --level-stop-ink: #f7cdc9;
+  --level-caution-bg: #292826;
+  --level-caution-line: #D9A85A;
+  --level-caution-tag-bg: #343330;
+  --level-caution-ink: #f6dcb0;
+  --level-check-bg: #292826;
+  --level-check-line: #3A3936;
+  --level-check-tag-bg: #343330;
+  --level-check-ink: #E0DBD3;
+
+  /* 地図の所要時間と確認欄を暗い面に揃える。 */
+  --route-label-overlay: var(--card);
+  --notice-check-overlay: var(--card);
+  --accent-soft: #2F3A31;
+  --condition-hover: #3A493D;
+  --accent-soft-foreground: #C9E2CF;
+  --shadow-composer: none;
+  --shadow-card: none;
+}
+
+.dark .free-note {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+
+.dark .level-check {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-body: var(--body);
+  --color-body-strong: var(--body-strong);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-active: var(--primary-active);
+  --color-primary-disabled: var(--primary-disabled);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted-soft: var(--muted-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-foreground: var(--accent-soft-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-teal: var(--accent-teal);
+  --color-accent-amber: var(--accent-amber);
+  --color-delete-text: var(--delete-text);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-border-soft: var(--border-soft);
+  --color-input: var(--input);
+  --color-input-border: var(--input-border);
+  --color-input-background: var(--input-background);
+  --color-switch-background: var(--switch-background);
+  --color-ring: var(--ring);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-cream-strong: var(--surface-cream-strong);
+  --color-surface-dark: var(--surface-dark);
+  --color-surface-dark-elevated: var(--surface-dark-elevated);
+  --color-surface-dark-soft: var(--surface-dark-soft);
+  --color-on-dark: var(--on-dark);
+  --color-on-dark-soft: var(--on-dark-soft);
+  --color-user-bubble: var(--user-bubble);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  /* やわらかい角丸の共通スケール。 */
+  --radius-xs: 8px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+
+  /* DESIGN.md spacing スケール（基底 4px）。数値系ユーティリティとは併存する */
+  --spacing-xxs: 4px;
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
+  --spacing-section: 96px;
+}
+
+/**
+ * 共通表示規約。丸い入力バーと会話の表示規約（ユーザー=淡色角丸バブル、
+ * アシスタント=地の文）。ChatScreen / ToolTrace / Citations はここを使う。
+ */
+@layer components {
+  .input-pill {
+    width: 100%;
+    border-radius: 12px;
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    padding: 12px 20px;
+    color: var(--foreground);
+    outline: none;
+  }
+  .input-pill::placeholder {
+    color: var(--muted-foreground);
+  }
+
+  /* 利用者は丸い吹き出し、返答は地の文で示す。 */
+  .bubble-user {
+    align-self: flex-end;
+    margin-left: auto;
+    margin-top: 24px;
+    max-width: 85%;
+    background: var(--user-bubble);
+    border: 0;
+    border-radius: 20px;
+    padding: 10px 16px;
+    color: var(--foreground);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .bubble-assistant {
+    color: var(--foreground);
+    background: transparent;
+    border: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* 一段の入力の右下に操作を重ねる。 */
+  .composer {
+    background: var(--input-background);
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-composer);
+    box-shadow: var(--shadow-composer);
+    position: relative;
+  }
+  .composer-input {
+    display: block;
+    min-width: 0;
+    min-height: 54px;
+    font-size: 16px;
+    line-height: 26px;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    outline: none;
+    resize: none;
+    color: var(--foreground);
+    padding: 14px 60px 14px 18px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+  .composer-actions {
+    display: flex;
+    position: absolute;
+    right: 7px;
+    bottom: 7px;
+  }
+  /* 停止記号は12pxの内側の印なので3pxを保つ。 */
+  .composer-stop {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: currentColor;
+  }
+  .composer-input::placeholder {
+    color: var(--muted-foreground);
+  }
+  /* 40pxの円の外に透明な2pxの枠を足し、当たりを44pxにする。 */
+  .composer-button {
+    width: 44px;
+    height: 44px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 9999px;
+    flex-shrink: 0;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    font-weight: var(--font-weight-normal);
+    letter-spacing: 0.04em;
+    font-feature-settings: "palt";
+    font-size: 16px;
+    line-height: 1.75;
+  }
+
+  button, input, textarea {
+    font-feature-settings: "palt";
+    letter-spacing: 0.04em;
+  }
+
+  /* 字間は仮名のためのもの。英語の画面では欧文が間延びするので付けない。 */
+  html:lang(en) body,
+  html:lang(en) button,
+  html:lang(en) input,
+  html:lang(en) textarea {
+    letter-spacing: 0;
+  }
+
+  /**
+  * 見出しはゴシック。約物を詰め、字間は重ねて詰めない。
+  */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: 0;
+    font-feature-settings: "palt";
+  }
+
+
+  /**
+  * Default typography styles for HTML elements (h1-h4, p, label, button, input).
+  * These are in @layer base, so Tailwind utility classes (like text-sm, text-lg) automatically override them.
+  */
+
+  html {
+    font-size: var(--font-size);
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+    line-height: 1.4;
+  }
+
+  h2 {
+    font-size: var(--text-xl);
+    line-height: 1.4;
+  }
+
+  h3 {
+    font-size: var(--text-lg);
+    line-height: 1.4;
+  }
+
+  h4 {
+    font-size: var(--text-base);
+    line-height: 1.4;
+  }
+
+  label {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-medium);
+    line-height: 1.5;
+  }
+
+  button {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-normal);
+    line-height: 1.5;
+  }
+
+  input {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-normal);
+    line-height: 1.5;
+  }
+}

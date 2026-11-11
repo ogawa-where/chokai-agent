@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鳥海国定公園 体験ガイドAI｜研究参加パンフレット</title>
+<style>
+@page { size: A4; margin: 0; }
+:root { --green: #2F5D45; --shadow: #24473A; --blue: #2E6E9E; --ink: #1E2A24; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { color: var(--ink); background: #FFFFFF; font-family: "Noto Sans CJK JP", "Yu Gothic", sans-serif; font-size: 12pt; line-height: 1.65; }
+.page { position: relative; width: 210mm; height: 297mm; break-after: page; page-break-after: always; }
+.page:last-child { break-after: auto; page-break-after: auto; }
+h1, h2, p { margin: 0; }
+a { color: inherit; text-decoration: none; }
+h2 { font-size: 15pt; line-height: 1.4; font-weight: 700; margin-bottom: 3mm; }
+h2::after, .back h1::after { content: ""; display: block; width: 24mm; height: .8mm; background: var(--blue); margin-top: 2mm; }
+.front { background: #FAF9F6; }
+.hero { position: relative; height: 184mm; border-bottom: .8mm solid var(--blue); box-sizing: content-box; }
+.hero-image { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
+.hero h1 { position: absolute; top: 14mm; left: 16mm; display: flex; flex-direction: row-reverse; gap: 4mm; color: #24473A; font-size: 10mm; line-height: 1.15; font-weight: 900; }
+.title-line { writing-mode: vertical-rl; text-orientation: upright; }
+.tcy { text-combine-upright: all; }
+.illustration-credit { position: absolute; bottom: 2mm; right: 3mm; color: rgb(255 255 255 / 80%); font-size: 7pt; line-height: 1.3; }
+.mountain-copy { padding: 4mm 10mm 0; display: grid; grid-template-columns: 56fr 44fr; column-gap: 5mm; }
+.lead { grid-column: 1 / -1; margin-bottom: 3mm; color: #3E7656; font-size: 14pt; line-height: 1.4; font-weight: 700; white-space: nowrap; letter-spacing: -.04em; }
+.front h2 { color: #3E7656; font-size: 13pt; margin-bottom: 2mm; }
+.front h2::after { margin-top: 1.5mm; }
+.features, .steps { list-style: none; margin: 0; padding: 0; font-size: 11.5pt; line-height: 1.5; }
+.features li { letter-spacing: -.025em; }
+.flow { margin-top: 3mm; }
+.steps li { display: flex; gap: 1.5mm; }
+.step-number { flex: 0 0 auto; }
+.research p { font-size: 11.5pt; line-height: 1.5; letter-spacing: -.025em; }
+.research p + p { margin-top: 1.5mm; }
+footer { position: absolute; bottom: 0; left: 0; width: 100%; height: 24mm; padding: 5mm 16mm; border-top: .6mm solid #3E7656; color: var(--ink); display: grid; grid-template-columns: 70mm 1fr; column-gap: 6mm; align-content: center; }
+.logos { grid-column: 1; grid-row: 1 / span 2; display: flex; align-items: center; gap: 10mm; height: 13mm; }
+.logos img { object-fit: contain; display: block; height: 13mm; width: auto; mix-blend-mode: multiply; }
+.lab-url, .contact { grid-column: 2; font-size: 10pt; line-height: 1.7; white-space: nowrap; }
+.back { background: #FFFFFF; padding: 0 16mm; }
+.back-hero { display: block; width: 210mm; height: 60mm; margin-left: -16mm; object-fit: cover; object-position: 50% 20%; }
+.back header { padding-top: 10mm; text-align: center; }
+.back h1 { font-size: 30pt; line-height: 1.45; font-weight: 900; }
+.back h1::after { margin: 4mm auto 0; }
+.qr-area { text-align: center; margin-top: 8mm; }
+.qr-frame { width: 70mm; height: 70mm; margin: 0 auto; display: flex; align-items: center; justify-content: center; }
+.qr-frame svg { display: block; width: 100%; height: 100%; }
+.answer-url { margin: 6mm auto 0; max-width: 172mm; font-size: 13pt; line-height: 1.6; overflow-wrap: anywhere; }
+.qr-pair { display: flex; justify-content: center; gap: 12mm; margin-top: 10mm; }
+.qr-item { width: 70mm; text-align: center; }
+.qr-caption { font-size: 14pt; font-weight: 700; margin-bottom: 3mm; }
+.qr-frame-small { width: 56mm; height: 56mm; }
+.qr-frame-small svg { width: 56mm; height: 56mm; }
+.qr-item .answer-url { font-size: 10.5pt; margin-top: 3mm; }
+.device-note { margin-top: 12mm; font-size: 13pt; line-height: 2; }
+.back footer { grid-template-columns: 70mm 1fr; }
+.form-label { position: absolute; right: 16mm; bottom: 1mm; font-size: 8pt; }
+@media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+  <section class="page front" aria-label="宣伝チラシ">
+    <header class="hero">
+      <img class="hero-image" src="hero.webp" alt="雪渓の鳥海山と裾野の森、象潟の水田に映る空の水彩画">
+      <h1 aria-label="鳥海国定公園 体験ガイドAI"><span class="title-line">鳥海国定公園</span><span class="title-line">体験ガイド<span class="tcy">AI</span></span></h1>
+      <p class="illustration-credit">イラスト（AI生成）</p>
+    </header>
+    <div class="mountain-copy">
+      <p class="lead">AI に相談すると、あなたの希望に合わせて日帰りプランを組みます</p>
+      <div class="main-column">
+        <div>
+          <h2>できること</h2>
+          <ul class="features">
+            <li>希望に合わせた1日のプラン</li>
+            <li>滝・湧水・湿原・温泉など公園の体験から提案</li>
+            <li>地図とルートつき</li>
+          </ul>
+        </div>
+        <div class="flow">
+          <h2>参加の流れ</h2>
+          <ol class="steps">
+            <li><span class="step-number">①</span><span>裏面の QR でアンケートを開く</span></li>
+            <li><span class="step-number">②</span><span>システムでプランを作る（約8分）</span></li>
+            <li><span class="step-number">③</span><span>使った後の質問に答える</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="research">
+        <h2>研究へのご協力のお願い</h2>
+        <p>秋田県立大学 CPS研究室の研究です。<br>使う前後に短いアンケートに<br>お答えいただきます（約12分）。</p>
+        <p>18歳以上の方が対象です。<br>お名前や連絡先はうかがいません。</p>
+        <p>粗品（クリアファイル）を<br>お渡しします。</p>
+        <p>協力は任意で、途中でやめても<br>構いません。</p>
+      </div>
+    </div>
+    <footer>
+      <div class="logos">
+        <img class="logo-apu" src="../logos/apu.jpg" alt="秋田県立大学">
+        <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
+      </div>
+      <p class="lab-url">研究室HP：<a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="contact">問い合わせ：haruka.ogawa@cps.akita-pu.ac.jp</p>
+    </footer>
+  </section>
+  <section class="page back" aria-label="アンケート フォーム A">
+    <img class="back-hero" src="hero.webp" alt="鳥海山と象潟の水田の水彩画">
+    <header><h1>アンケートと体験ガイドAI</h1></header>
+    <div class="qr-area">
+      <!-- 70mm角の枠内に、余白（クワイエットゾーン）を含むインラインSVGを差し込む -->
+      <div class="qr-pair">
+        <div class="qr-item">
+          <p class="qr-caption">アンケート</p>
+          <div class="qr-frame qr-frame-small"><svg style="width:70mm;height:70mm" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#111" d="M2 2.5h7m1 0h1m1 0h2m1 0h1m1 0h1m4 0h1m1 0h7m-29 1h1m5 0h1m1 0h1m1 0h1m1 0h2m4 0h1m3 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m4 0h1m4 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h2m1 0h2m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h2m2 0h1m2 0h2m3 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m4 0h1m1 0h1m3 0h1m1 0h2m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m2 0h2m2 0h3m1 0h1m-20 1h1m1 0h2m1 0h3m1 0h1m2 0h2m3 0h2m3 0h1m2 0h1m1 0h2m-28 1h5m1 0h1m1 0h6m2 0h4m1 0h3m3 0h1m-26 1h6m2 0h1m1 0h1m6 0h1m5 0h2m-28 1h1m6 0h2m2 0h2m3 0h1m1 0h2m1 0h1m1 0h2m3 0h1m-28 1h6m3 0h2m2 0h1m1 0h1m2 0h1m1 0h1m3 0h2m-27 1h1m1 0h1m2 0h1m2 0h2m4 0h2m1 0h2m3 0h1m3 0h3m-28 1h1m1 0h1m1 0h2m1 0h1m1 0h2m1 0h1m2 0h4m1 0h1m2 0h1m1 0h3m-29 1h4m1 0h1m1 0h2m1 0h3m1 0h1m3 0h1m1 0h3m1 0h1m2 0h1m-28 1h1m1 0h1m1 0h3m2 0h2m3 0h3m1 0h1m2 0h1m2 0h2m1 0h1m-26 1h1m4 0h1m2 0h1m3 0h1m5 0h1m2 0h1m1 0h3m-28 1h1m5 0h2m4 0h6m2 0h1m2 0h1m2 0h1m-23 1h2m1 0h4m2 0h5m1 0h1m1 0h2m1 0h1m1 0h1m-26 1h1m1 0h2m1 0h3m1 0h7m1 0h1m1 0h7m-19 1h1m7 0h3m1 0h1m3 0h5m-29 1h7m1 0h2m2 0h1m1 0h1m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1m-28 1h1m5 0h1m1 0h1m2 0h6m2 0h2m3 0h2m1 0h1m-28 1h1m1 0h3m1 0h1m4 0h2m7 0h5m1 0h2m-28 1h1m1 0h3m1 0h1m1 0h2m1 0h1m4 0h1m2 0h3m1 0h3m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m6 0h2m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m-28 1h7m1 0h2m1 0h4m3 0h3m6 0h1"/></svg></div>
+          <p class="answer-url">https://forms.gle/tHoKWrkVfHLfKoZ87</p>
+        </div>
+        <div class="qr-item">
+          <p class="qr-caption">体験ガイドAI を開く</p>
+          <div class="qr-frame qr-frame-small"><svg style="width:70mm;height:70mm" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#111" d="M2 2.5h7m1 0h3m2 0h2m3 0h3m1 0h7m-29 1h1m5 0h1m3 0h1m1 0h1m1 0h1m2 0h1m2 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m1 0h3m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m2 0h1m1 0h3m4 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h3m1 0h1m4 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h2m1 0h3m1 0h4m1 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-19 1h4m2 0h1m-16 1h7m4 0h1m1 0h2m1 0h2m4 0h2m3 0h1m-29 1h1m1 0h1m1 0h2m1 0h2m1 0h3m2 0h1m2 0h5m1 0h1m3 0h1m-29 1h2m2 0h3m1 0h2m5 0h2m4 0h5m-26 1h1m1 0h4m1 0h1m2 0h2m7 0h4m1 0h2m1 0h1m-28 1h1m1 0h5m1 0h1m2 0h2m1 0h6m1 0h1m1 0h1m2 0h3m-28 1h5m6 0h3m2 0h6m1 0h2m1 0h2m-29 1h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h2m-24 1h2m1 0h1m3 0h1m3 0h2m5 0h1m1 0h1m3 0h2m1 0h2m-27 1h2m2 0h7m1 0h2m1 0h1m1 0h1m5 0h2m1 0h1m-29 1h1m1 0h2m3 0h1m4 0h2m1 0h1m1 0h3m2 0h3m1 0h3m-29 1h1m2 0h2m1 0h5m1 0h1m2 0h3m2 0h1m1 0h1m1 0h3m-27 1h1m3 0h2m1 0h1m5 0h2m1 0h1m1 0h1m1 0h1m1 0h4m1 0h1m-28 1h1m5 0h2m1 0h3m4 0h2m2 0h5m1 0h2m-20 1h1m2 0h1m2 0h1m1 0h3m1 0h1m3 0h2m1 0h2m-29 1h7m1 0h1m3 0h4m1 0h4m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h2m3 0h1m1 0h1m2 0h3m3 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h1m2 0h1m1 0h1m2 0h8m-28 1h1m1 0h3m1 0h1m1 0h4m7 0h3m1 0h1m2 0h3m-29 1h1m1 0h3m1 0h1m1 0h3m2 0h3m1 0h9m1 0h1m-28 1h1m5 0h1m1 0h1m1 0h1m1 0h1m2 0h1m3 0h3m2 0h2m1 0h1m-28 1h7m2 0h2m1 0h2m1 0h3m1 0h1m1 0h1m2 0h3"/></svg></div>
+          <p class="answer-url">https://mafu.cps.akita-pu.ac.jp/</p>
+        </div>
+      </div>
+      <p class="device-note">その場でご協力いただける方には、実験者が端末をお渡しします。<br>お時間のない方は、このチラシをお持ち帰りいただき、<br>ご都合のよいときに QR からアンケートを開いてお答えください。</p>
+    </div>
+    <footer>
+      <div class="logos">
+        <img class="logo-apu" src="../logos/apu.jpg" alt="秋田県立大学">
+        <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
+      </div>
+      <p class="lab-url">研究室HP：<a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="contact">問い合わせ：haruka.ogawa@cps.akita-pu.ac.jp</p>
+      <p class="form-label">フォーム A</p>
+    </footer>
+  </section>
+  <section class="page front" aria-label="宣伝チラシ">
+    <header class="hero">
+      <img class="hero-image" src="hero.webp" alt="雪渓の鳥海山と裾野の森、象潟の水田に映る空の水彩画">
+      <h1 aria-label="鳥海国定公園 AIと考える一日"><span class="title-line">鳥海国定公園</span><span class="title-line"><span class="tcy">AI</span>と考える一日</span></h1>
+      <p class="illustration-credit">イラスト（AI生成）</p>
+    </header>
+    <div class="mountain-copy">
+      <p class="lead">AI に相談して、鳥海国定公園の日帰りプランを作る研究にご協力ください</p>
+      <div class="main-column">
+        <div>
+          <h2>お願いしたいこと</h2>
+          <ul class="features">
+            <li>AI のチャットに、行きたい場所ややってみたいことを伝えて、日帰りプランを作ってください（約8分）</li>
+            <li>使う前と後に、短いアンケートにお答えください</li>
+          </ul>
+        </div>
+        <div class="flow">
+          <h2>参加の流れ</h2>
+          <ol class="steps">
+            <li><span class="step-number">①</span><span>裏面の QR でアンケートを開く</span></li>
+            <li><span class="step-number">②</span><span>AI のチャットでプランを作る（約8分）</span></li>
+            <li><span class="step-number">③</span><span>使った後の質問に答える</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="research">
+        <h2>研究へのご協力のお願い</h2>
+        <p>秋田県立大学 CPS研究室の研究です。<br>使う前後に短いアンケートに<br>お答えいただきます（約12分）。</p>
+        <p>18歳以上の方が対象です。<br>お名前や連絡先はうかがいません。</p>
+        <p>粗品（クリアファイル）を<br>お渡しします。</p>
+        <p>協力は任意で、途中でやめても<br>構いません。</p>
+      </div>
+    </div>
+    <footer>
+      <div class="logos">
+        <img class="logo-apu" src="../logos/apu.jpg" alt="秋田県立大学">
+        <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
+      </div>
+      <p class="lab-url">研究室HP：<a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="contact">問い合わせ：haruka.ogawa@cps.akita-pu.ac.jp</p>
+    </footer>
+  </section>
+  <section class="page back" aria-label="アンケート フォーム B">
+    <img class="back-hero" src="hero.webp" alt="鳥海山と象潟の水田の水彩画">
+    <header><h1>アンケートと ChatGPT</h1></header>
+    <div class="qr-area">
+      <!-- 70mm角の枠内に、余白（クワイエットゾーン）を含むインラインSVGを差し込む -->
+      <div class="qr-pair">
+        <div class="qr-item">
+          <p class="qr-caption">アンケート</p>
+          <div class="qr-frame qr-frame-small"><svg style="width:70mm;height:70mm" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#111" d="M2 2.5h7m1 0h2m1 0h3m1 0h1m3 0h2m1 0h7m-29 1h1m5 0h1m1 0h2m1 0h1m1 0h1m3 0h1m2 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m9 0h1m1 0h1m1 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h2m3 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m4 0h1m2 0h1m4 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m3 0h1m2 0h1m3 0h3m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m1 0h3m4 0h4m-21 1h1m1 0h2m1 0h3m2 0h2m1 0h1m1 0h1m1 0h2m3 0h1m2 0h1m1 0h2m-26 1h2m4 0h3m1 0h2m5 0h1m1 0h3m3 0h1m-28 1h4m1 0h2m3 0h1m1 0h1m2 0h2m8 0h2m-27 1h3m1 0h1m3 0h1m1 0h2m2 0h2m1 0h1m1 0h2m1 0h2m3 0h1m-29 1h1m2 0h4m3 0h1m3 0h3m3 0h2m3 0h2m-26 1h1m6 0h2m2 0h1m1 0h3m2 0h2m1 0h1m3 0h3m-28 1h3m1 0h3m1 0h2m2 0h1m2 0h1m1 0h2m1 0h1m2 0h1m1 0h3m-29 1h1m3 0h2m2 0h2m2 0h1m1 0h3m2 0h4m1 0h1m2 0h1m-25 1h6m1 0h3m1 0h1m2 0h2m2 0h1m2 0h2m1 0h1m-26 1h3m4 0h1m2 0h1m1 0h1m4 0h2m2 0h1m1 0h3m-28 1h1m3 0h3m1 0h1m2 0h1m1 0h3m1 0h1m2 0h1m2 0h1m2 0h1m-23 1h1m2 0h1m2 0h2m1 0h3m1 0h3m1 0h2m1 0h1m1 0h1m-26 1h1m1 0h4m1 0h2m2 0h3m1 0h3m1 0h7m-19 1h2m1 0h1m3 0h2m1 0h1m1 0h1m3 0h5m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1m-28 1h1m5 0h1m1 0h1m1 0h6m2 0h3m3 0h2m1 0h1m-28 1h1m1 0h3m1 0h1m4 0h1m3 0h1m4 0h5m1 0h2m-28 1h1m1 0h3m1 0h1m1 0h4m1 0h1m1 0h3m1 0h3m1 0h3m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m2 0h3m1 0h2m5 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m5 0h1m1 0h2m4 0h1m1 0h1m2 0h1m1 0h1m-28 1h7m1 0h1m1 0h2m2 0h7m6 0h1"/></svg></div>
+          <p class="answer-url">https://forms.gle/V7JNqGqMGaCXgBDs9</p>
+        </div>
+        <div class="qr-item">
+          <p class="qr-caption">ChatGPT を開く</p>
+          <div class="qr-frame qr-frame-small"><svg style="width:70mm;height:70mm" viewBox="0 0 29 29" class="segno"><path class="qrline" stroke="#111" d="M2 2.5h7m4 0h1m2 0h1m3 0h7m-25 1h1m5 0h1m1 0h2m1 0h1m4 0h1m1 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m3 0h5m1 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m4 0h2m1 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m3 0h1m1 0h1m1 0h1m1 0h1m1 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-17 1h3m1 0h2m1 0h2m-16 1h1m1 0h4m1 0h4m4 0h3m1 0h2m1 0h1m-23 1h2m1 0h2m2 0h9m2 0h5m-24 1h2m4 0h1m3 0h4m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m-25 1h1m3 0h1m2 0h1m1 0h1m1 0h1m2 0h1m2 0h2m2 0h4m-22 1h2m1 0h3m2 0h1m1 0h3m2 0h2m4 0h1m-25 1h1m4 0h1m4 0h1m3 0h3m3 0h1m2 0h1m-24 1h3m3 0h1m1 0h1m3 0h2m1 0h2m1 0h1m1 0h5m-25 1h1m2 0h3m1 0h1m2 0h1m3 0h1m1 0h4m1 0h2m1 0h1m-25 1h1m3 0h4m1 0h1m1 0h2m1 0h7m1 0h2m-16 1h1m2 0h3m1 0h2m3 0h1m1 0h2m-24 1h7m6 0h2m1 0h1m1 0h1m1 0h1m3 0h1m-25 1h1m5 0h1m1 0h2m1 0h2m2 0h2m3 0h1m3 0h1m-25 1h1m1 0h3m1 0h1m1 0h3m1 0h1m2 0h6m2 0h2m-25 1h1m1 0h3m1 0h1m1 0h1m1 0h1m4 0h1m1 0h2m4 0h2m-25 1h1m1 0h3m1 0h1m6 0h2m5 0h5m-25 1h1m5 0h1m1 0h2m1 0h4m3 0h3m1 0h3m-25 1h7m2 0h4m1 0h1m1 0h3m2 0h1m2 0h1"/></svg></div>
+          <p class="answer-url">https://chatgpt.com/</p>
+        </div>
+      </div>
+      <p class="device-note">その場でご協力いただける方には、実験者が端末をお渡しします。<br>お時間のない方は、このチラシをお持ち帰りいただき、<br>ご都合のよいときに QR からアンケートを開いてお答えください。</p>
+    </div>
+    <footer>
+      <div class="logos">
+        <img class="logo-apu" src="../logos/apu.jpg" alt="秋田県立大学">
+        <img class="logo-cps" src="../logos/cps.png" alt="CPS研究室">
+      </div>
+      <p class="lab-url">研究室HP：<a href="https://www.cps.akita-pu.ac.jp/">https://www.cps.akita-pu.ac.jp/</a></p>
+      <p class="contact">問い合わせ：haruka.ogawa@cps.akita-pu.ac.jp</p>
+      <p class="form-label">フォーム B</p>
+    </footer>
+  </section>
+</body>
+</html>
