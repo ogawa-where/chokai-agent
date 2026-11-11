@@ -25,7 +25,8 @@ it("行程は既定で時刻の列つき、419px以下では1列で時刻がカ�
   const block = narrow.slice(0, narrow.indexOf("\n}\n"));
   expect(block).toContain(".timeline-row:not(.timeline-terminal) { grid-template-columns: minmax(0, 1fr); gap: 0; }");
   expect(block).toContain("> time { padding: 8px 0 0 12px; }");
-  expect(block).toContain(".timeline-terminal { grid-template-columns: 3.5rem minmax(0, 1fr)");
+  expect(block).not.toContain(".timeline-terminal { grid-template-columns");
+  expect(rule(".timeline-terminal")).toContain("grid-template-columns: 3.5rem max-content minmax(0, 1fr)");
 });
 
 // 2026-11-06 B10：地図の出典カード（開いたときの文字）も14px。ほかのCSSに14px未満は残っていない（地図の札・縮んだ表示を除く）。

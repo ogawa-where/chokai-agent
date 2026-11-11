@@ -1,4 +1,5 @@
 // 行程の文字はゴシックで揃え、時刻の桁を揃える。
+import { keepHyphenated } from "../lib/nowrap";
 import { activityImage, lunchImage, useImageManifest } from "../lib/images";
 import { Fragment, useState } from "react";
 import { useLang } from "../lib/i18n";
@@ -13,6 +14,7 @@ import {
   levelLabel,
   type PlanAction,
   type PlanPayload,
+  showLunchHours,
 } from "../lib/plan";
 import { logEvent } from "../lib/events";
 import { timelineLegs, type TimelineLeg } from "../lib/timeline";
@@ -147,9 +149,8 @@ export function PlanItinerary({
               data-no={0}
             >
               <time>{plan.departure.time}</time>
-              <span>
-                {t("timeline.departure")}　{plan.departure.label}
-              </span>
+              <span>{t("timeline.departure")}</span>
+              <span>{keepHyphenated(plan.departure.label)}</span>
             </div>
           )}
           {periods.map((g) => (
@@ -228,7 +229,7 @@ export function PlanItinerary({
                                   )}
                                   <span className="block overflow-hidden">
                                     <span className="slot-title-row flex items-start gap-2">
-                                      <span className="slot-title flex-1">{s.title}</span>
+                                      <span className="slot-title flex-1">{keepHyphenated(s.title)}</span>
                                       {level && (
                                         <span
                                           className={`level-tag level-${level}`}
@@ -284,13 +285,13 @@ export function PlanItinerary({
                                       }}
                                     >
                                       {image && <img src={image.url} alt={image.alt} width={64} height={48} loading="lazy" className="float-right ml-2 rounded-[12px] object-cover" />}
-                                      <span className="slot-title block">{s.title}</span>
+                                      <span className="slot-title block">{keepHyphenated(s.title)}</span>
                                       <span className="block text-sm text-muted-foreground">{t("plan.lunch_tag")}</span>
                                       {s.lunch && !s.lunch.packed && (
                                         <span className="block text-sm text-body">
                                           {s.lunch.experience && <span className="block">{s.lunch.experience}</span>}
                                           {s.lunch.food && <span className="block">{t("plan.lunch_food", { food: s.lunch.food })}</span>}
-                                          {s.lunch.hours && <span className="block">{t("plan.lunch_hours", { hours: s.lunch.hours })}</span>}
+                                          {showLunchHours(s.lunch) && <span className="block">{t("plan.lunch_hours", { hours: s.lunch.hours! })}</span>}
                                         </span>
                                       )}
                                     </button>
@@ -305,7 +306,7 @@ export function PlanItinerary({
                                           title: s.title,
                                           duration: freeDuration(s.free_minutes),
                                         })
-                                      : s.title}
+                                      : keepHyphenated(s.title)}
                                   </p>
                                   )}
                                   <LunchDetails
@@ -358,9 +359,8 @@ export function PlanItinerary({
               data-no={100}
             >
               <time>{plan.return_leg.time}</time>
-              <span>
-                {t("timeline.return")}　{plan.return_leg.label}
-              </span>
+              <span>{t("timeline.return")}</span>
+              <span>{keepHyphenated(plan.return_leg.label)}</span>
             </div>
           )}
         </div>
@@ -476,7 +476,7 @@ function LunchDetails({
         <>
           {lunch.experience && <p>{lunch.experience}</p>}
           {lunch.food && <p>{t("plan.lunch_food", { food: lunch.food })}</p>}
-          {lunch.hours && <p>{t("plan.lunch_hours", { hours: lunch.hours })}</p>}
+          {showLunchHours(lunch) && <p>{t("plan.lunch_hours", { hours: lunch.hours! })}</p>}
         </>
       )}
       {lunch.checks.map((check, i) => (

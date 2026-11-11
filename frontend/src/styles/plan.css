@@ -457,7 +457,7 @@
      地図のタイルは暗い画面でも明るいので、色は画面のテーマに関係なく固定する。 */
   .plan-pin {
     --pin-size: 30px;
-    --pin-overlap: 12px;
+    --pin-overlap: 6px;
     --pin-border: #fff;
     --pin-fill: #3E7656;
     --pin-fill-active: #2F5D43;
@@ -1159,7 +1159,8 @@ body { font-variant-numeric: tabular-nums; }
 .timeline-leg { display: block; margin-left: calc(3.5rem + 20px); padding: 10px 16px; border-left: 1px dashed var(--primary); text-align: left; color: var(--muted-foreground); font-size: 14px; min-height: 44px; width: calc(100% - 3.5rem - 20px); }
 .timeline-leg:hover { background: var(--surface-soft); }
 .timeline-heading { font-size: 14px; margin-block: 12px 4px; }
-.timeline-terminal { align-items: center; font-size: 14px; padding-block: 10px; }
+/* 時刻｜ラベル｜地名の3列。地名は自分の列の中で折り返す。 */
+.timeline-terminal { grid-template-columns: 3.5rem max-content minmax(0, 1fr); gap: 12px; align-items: start; font-size: 14px; padding-block: 10px; }
 .timeline-terminal > time { padding-top: 0; }
 .timeline-row .slot-layout { display: block; min-height: 44px; }
 .timeline-row .slot-clock { display: none; }
@@ -1170,7 +1171,6 @@ body { font-variant-numeric: tabular-nums; }
   .timeline-row:not(.timeline-terminal) { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .timeline-row:not(.timeline-terminal) > time { padding: 8px 0 0 12px; }
   .timeline-row:not(.timeline-terminal) .timeline-card-wrap { margin-left: 12px; padding-left: 14px; }
-  .timeline-terminal { grid-template-columns: 3.5rem minmax(0, 1fr); gap: 12px; }
   .timeline-leg { margin-left: 12px; width: calc(100% - 12px); }
 }
 .plan-workspace { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -1300,7 +1300,13 @@ body { font-variant-numeric: tabular-nums; }
 .condition-line:disabled { opacity: 0.6; }
 .condition-line:focus-visible, .condition-row:focus-visible, .plan-text-button:focus-visible, .proposal-nav-arrow:focus-visible, .condition-back:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
 .condition-line-static { min-height: 0; }
-.condition-line-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.condition-line-text { flex: 1; min-width: 0; overflow-wrap: anywhere; overflow: hidden; }
+/* 項目ごとに折り返し、区切りは各項目の左（行頭の分は左の余白ごと隠す）。 */
+.condition-items { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; margin-left: -14px; }
+.condition-item { position: relative; padding-left: 14px; min-width: 0; }
+.condition-sep { position: absolute; left: 0; width: 14px; overflow: hidden; text-align: center; white-space: pre; }
+.condition-line-static { overflow: hidden; }
+.itinerary-reason { text-wrap: balance; } /* 「& farms」だけが次の行に残らないよう、行の長さをそろえる */
 .condition-line-icon { flex: none; opacity: .7; }
 .condition-line-change { flex: none; font-weight: 700; color: var(--primary); padding-left: 8px; }
 .condition-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border-soft); }

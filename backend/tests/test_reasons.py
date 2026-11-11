@@ -74,7 +74,7 @@ def test_secondary_table(lang, conditions, changes, start, mode, code):
     assert r.codes == [code]
     expected = {
         'rain': ('雨の予報でも楽しめます', 'Enjoyable even with rain forecast'),
-        'child': ('お子さん連れでも30分〜45分で回れます', 'Manageable with children in 30 min–45 min'),
+        'child': ('お子さん連れでも30〜45分で回れます', 'Manageable with children in 30–45 min'),
         'effort': ('体力『らく』に合わせて平らな道です', 'A flat route for your easy effort setting') if conditions.get('effort') == 'easy' else
                   ('体力『しっかり』に合わせて歩きごたえのある道です', 'A substantial walk for your hard effort setting'),
         'transit': ('車なしでも公共交通で行けます', 'Reachable by public transport without a car'),
@@ -82,7 +82,7 @@ def test_secondary_table(lang, conditions, changes, start, mode, code):
         'afternoon': ('歩いたあとの午後の締めに', 'An afternoon finish after walking'),
         'morning': ('午前の明るいうちに', 'In the morning daylight'),
         'accessibility': ('段差が少ない道です', 'A route with few steps'),
-        'duration': ('所要30分〜45分で、行程に収まるので', 'Fits the itinerary in 30 min–45 min'),
+        'duration': ('所要30〜45分で、行程に収まるので', 'Fits the itinerary in 30–45 min'),
     }
     if code == 'rain' and changes.get('weather') == 2:
         expected['rain'] = ('雨でも短い散策で済みます', 'Only a short walk in the rain')

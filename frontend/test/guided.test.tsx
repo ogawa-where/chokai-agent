@@ -294,9 +294,11 @@ it("hides the scroll button after stopping the first message, including later em
   });
   fireEvent.scroll(container);
   expect(screen.getByTestId("chat-scroll-bottom")).toBeInTheDocument();
+  expect(screen.getByTestId("chat-scroll-fade")).toBeInTheDocument(); // 矢印の下地の帯は矢印と一緒に出る
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
   expect(screen.queryByTestId("chat-message-user")).toBeNull();
   expect(screen.queryByTestId("chat-scroll-bottom")).toBeNull();
+  expect(screen.queryByTestId("chat-scroll-fade")).toBeNull();
   fireEvent.scroll(screen.getByTestId("chat-scroll-container"));
   expect(screen.queryByTestId("chat-scroll-bottom")).toBeNull();
   await act(async () => resolve(done));

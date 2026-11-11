@@ -105,3 +105,8 @@ it.each(["ja", "en"] as const)("confirms last time in one tap above the pills (%
   expect(onAction).toHaveBeenCalledTimes(1);
   expect(screen.getAllByRole("button")).toHaveLength(10);
 });
+
+it("2つまでは質問文に書いてあるので、チップの下に同じ補足を出さない", () => {
+  const { container } = render(<LangProvider initial="en"><QuestionCard question={question("en")} disabled={false} onAction={vi.fn()} /></LangProvider>);
+  expect(container.textContent).not.toContain("up to two");
+});

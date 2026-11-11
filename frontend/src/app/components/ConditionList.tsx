@@ -1,4 +1,5 @@
 import { AREA_IDS } from "../lib/areas";
+import { keepHyphenated } from "../lib/nowrap";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 // 条件は 1 行の要約で示し、押すと設定の一覧（縦の行）で直す（計画89。検索条件の要約バー→一覧の型）。
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -108,7 +109,7 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
     return { pending, value: labels.filter(Boolean).join(kind === "time" ? (lang === "en" ? "–" : "〜") : sep) };
   };
   // 日付は見出しにあるので要約からは省く。
-  const summary = () => {
+  const summaryParts = () => {
     const car = draft.find(i => i.key === "has_car")?.value ?? plan.plan_state.conditions.has_car.value;
     const effort = valueOf("effort").value;
     const origin = plan.plan_state.origin;
@@ -119,9 +120,10 @@ function useConditionValues(plan: PlanPayload, draft: Item[]) {
       valueOf("party").value.split(sep)[0],
       t(car ? "conditions.summary_car" : "conditions.summary_no_car"),
       effort ? t("conditions.summary_effort", { v: effort }) : "",
-    ].filter(Boolean).join(lang === "en" ? " · " : "・");
+    ].filter(Boolean);
   };
-  return { valueOf, summary };
+  const summary = () => summaryParts().join(lang === "en" ? " · " : "・");
+  return { valueOf, summary, summaryParts };
 }
 
 export interface RouteRowProps {
@@ -137,6 +139,13 @@ export interface RouteRowProps {
  * - header：プラン画面の見出しの下（右端に「変える」）
  * onAction が無ければ（過去の案・マイプラン）文だけを出す。
  */
+/** 条件の要約は項目ごとのまとまりで折り返す。区切りの「・」は各項目の左に置き、行頭に来た分は枠の外へ隠す（行頭・行末に区切りが残らない）。 */
+function ConditionItems({ parts }: { parts: string[] }) {
+  const { lang } = useLang();
+  return <span className="condition-items">{parts.map((part, i) => <span key={i} className="condition-item">
+    {i > 0 && <span className="condition-sep" aria-hidden="true">{lang === "en" ? " · " : "・"}</span>}{keepHyphenated(part)}</span>)}</span>;
+}
+
 export function ConditionSummary({
   plan,
   disabled,
@@ -150,15 +159,15 @@ export function ConditionSummary({
   variant?: "card" | "header";
 }) {
   const { t, lang } = useLang();
-  const { summary } = useConditionValues(plan, []);
+  const { summary, summaryParts } = useConditionValues(plan, []);
   const [open, setOpen] = useState(false);
   const text = summary();
-  if (!onAction) return text ? <p className="condition-line condition-line-static" data-testid="condition-summary">{text}</p> : null;
+  if (!onAction) return text ? <p className="condition-line condition-line-static" data-testid="condition-summary"><ConditionItems parts={summaryParts()} /></p> : null;
   return <>
     <button type="button" className={`condition-line condition-line-${variant}`} data-testid="condition-summary"
       aria-haspopup="dialog" aria-label={`${t("conditions.heading")}${lang === "en" ? ": " : "："}${text}`}
       disabled={disabled} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); setOpen(true); }}>
-      <span className="condition-line-text">{text}</span>
+      <span className="condition-line-text"><ConditionItems parts={summaryParts()} /></span>
       {variant === "header" ? <span className="condition-line-change" aria-hidden="true">{t("conditions.change")}</span>
         : <ChevronRight size={16} aria-hidden="true" className="condition-line-icon" />}
     </button>

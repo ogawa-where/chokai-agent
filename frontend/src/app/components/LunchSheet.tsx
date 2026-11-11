@@ -1,6 +1,6 @@
 import { useLang } from "../lib/i18n";
 import { lunchImage, useImageManifest } from "../lib/images";
-import type { Slot } from "../lib/plan";
+import { showLunchHours, type Slot } from "../lib/plan";
 import { ExtLink } from "./ActivitySheet";
 import { BottomSheet } from "./BottomSheet";
 
@@ -20,7 +20,7 @@ export function LunchSheet({ slot, onClose }: { slot: Slot; onClose: () => void 
         <div className="sheet-details-content text-sm text-body">
           {lunch.experience && <section className="mt-3"><h3 className="plan-section-label">{t("plan.lunch_experience")}</h3><p>{lunch.experience}</p></section>}
           {lunch.food && <p className="mt-3">{t("plan.lunch_food", { food: lunch.food })}</p>}
-          {lunch.hours && <p className="mt-3">{t("plan.lunch_hours", { hours: lunch.hours })}</p>}
+          {showLunchHours(lunch) && <p className="mt-3">{t("plan.lunch_hours", { hours: lunch.hours! })}</p>}
           {lunch.closed && <section className="mt-3"><h3 className="plan-section-label">{t("plan.lunch_closed")}</h3><p>{lunch.closed}</p></section>}
           {lunch.checks.length > 0 && <section className="mt-3"><h3 className="plan-section-label">{t("plan.lunch_checks")}</h3><ul>{lunch.checks.map((check, i) => <li key={i}>{check}</li>)}</ul></section>}
           <ul className="mt-3">{lunch.links?.map(link => <li key={link.url}><ExtLink link={link} /></li>)}</ul>
