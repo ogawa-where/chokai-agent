@@ -1,4 +1,5 @@
 import { AreaMapSheet } from "./AreaMapSheet";
+import { keepHyphenated } from "../lib/nowrap";
 import { ProposalComparison } from "./ProposalComparison";
 import { VoiceInputButton } from "./VoiceInputButton";
 import { ModelBadge } from "./ModelBadge";
@@ -1403,17 +1404,17 @@ export function ChatScreen({
               aria-live={revealRequest?.payload === plan ? "polite" : undefined}
               data-testid="chat-plan-notes"
             >
-              {plan.notes.join(lang === "en" ? " " : "　")}
+              {keepHyphenated(plan.notes.join(lang === "en" ? " " : "　"))}
             </p>
           )
         )}
         {plan.status === "no_plan" && <>
-          {!pending && plan.reply_message && !messages.some(m => m.role === "assistant" && m.text === plan.reply_message) && <p className="bubble-assistant">{plan.reply_message}</p>}
+          {!pending && plan.reply_message && !messages.some(m => m.role === "assistant" && m.text === plan.reply_message) && <p className="bubble-assistant">{keepHyphenated(plan.reply_message)}</p>}
           <NoPlanDetails plan={plan} />
           {!historical && <ConditionSummary plan={plan} disabled={planControls.busy} onAction={handlePlanAction} />}
           {!historical && <PlanChips plan={plan} disabled={busy} onAction={handlePlanAction} />}
         </>}
-        {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{plan.question.text}</p>}
+        {plan.status === "need_experience" && plan.question && !messages.some(m => m.role === "assistant" && m.text === plan.question?.text) && <p className="bubble-assistant" aria-live="polite">{keepHyphenated(plan.question.text)}</p>}
         {guidedVisible && plan.status === "need_experience" && plan.question && <ExperienceOptions question={plan.question} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
         {locatingOrigin && <p role="status" className="text-sm text-muted-foreground">{t("route.locating")}</p>}
         {guidedVisible && <InlineAnswer plan={plan} disabled={busy} onAction={handlePlanAction} onFreeAnswer={handleFreeAnswer} />}
@@ -1581,7 +1582,7 @@ export function ChatScreen({
                           {m.role === "assistant" ? (
                             <AssistantAnswer highlights={m.highlights?.map(h => h.text)}>{i === planAnchor || (i === messages.length && planThisTurn) ? withoutAsk(m.text) : m.text}</AssistantAnswer>
                           ) : (
-                            <>{m.text}{m.failed && <button type="button" disabled={busy}
+                            <>{keepHyphenated(m.text)}{m.failed && <button type="button" disabled={busy}
                               className="mt-1 block min-h-11 min-w-11 text-sm underline disabled:opacity-50"
                               onClick={() => void submit(m.text, m)}>{t("chat.resend")}</button>}</>
                           )}
