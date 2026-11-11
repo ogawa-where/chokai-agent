@@ -1588,7 +1588,8 @@ async def stream_chat_turn(
         yield {'event': 'preference_adopted', 'data': dict(keys=preference_keys, source='rule' if read_preferences(turn.user_text) else 'llm')}
         yield {'event': 'plan', 'data': plan_event_data(payload)}
         yield _event('token', TokenEvent(text=payload.change_note))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        # 好みへの返答も、変えた内容の文に黄色の強調を付ける（ほかの返答と同じ規則）
+        yield _event('done', DoneEvent(highlights=compute_highlights(payload.change_note or '', turn.user_text, lang=turn.lang, plan_mode=True, plan_payload=payload), finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
     # UI の ask_only と注記引用は、LLM の失敗・無効時も質問経路を保つ。
     force_question = turn.ask_only or quoted_question(turn.user_text) or llm_question

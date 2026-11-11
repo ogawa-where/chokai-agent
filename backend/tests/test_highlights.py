@@ -278,3 +278,21 @@ def test_uncertain_sentence_never_provides_fact_tokens(sentence):
     text = '料金は500円です。' + sentence
     spans = highlights(text, '料金と予約について教えて', [text])
     assert [s['text'] for s in spans] == ['料金は500円です']
+
+
+def test_plan_reply_marks_the_change_sentence_not_the_acknowledgement():
+    from app.usecases.highlights import compute_highlights
+    text = 'Got it — you prefer a quieter day. I slowed the pace by trimming stops. Removed Falls Walk (Mototaki). Back at 14:25.'
+    for payload in ({'status': 'ok', 'change_note': text}, None):
+        found = compute_highlights(text, '', lang='en', plan_mode=True, plan_payload=payload)
+        assert [h['text'] for h in found] == ['I slowed the pace by trimming stops']
+    added = 'Added Mototaki Spring Water Walk in the afternoon. Back at 16:05.'
+    found = compute_highlights(added, '', lang='en', plan_mode=True, plan_payload={'status': 'ok', 'change_note': added})
+    assert [h['text'] for h in found] == ['Added Mototaki Spring Water Walk in the afternoon']
+
+
+def test_duration_range_uses_one_unit():
+    from app.usecases.i18n import t
+    assert t('dur.range_h', 'en', lo=1, hi=3) == '1–3 h'
+    assert t('dur.range_h', 'ja', lo=1, hi=3) == '1〜3時間'
+    assert t('dur.range_min', 'en', lo=30, hi=45) == '30–45 min'

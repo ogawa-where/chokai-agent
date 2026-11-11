@@ -53,6 +53,7 @@ import { PlanTheme } from "./PlanTheme";
 import { NoPlanDetails, PlanItinerary } from "./PlanItinerary";
 import type { MapPoint } from "./PlanMap";
 import { RouteControls } from "./RouteControls";
+import { keepHyphenated } from "../lib/nowrap";
 import { type Item, type RouteRowProps, ConditionSummary } from "./ConditionList";
 import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
 
@@ -1040,12 +1041,12 @@ export function PlanSummaryCard({
         {experiences.map(s => {
           const sentence = (s.experience || s.lunch?.experience || "").match(/^[^。.!?]+[。.!?]?/)?.[0]?.trim();
           return <li key={`${s.kind}-${s.no}`} {...row("text-body")}>
-            {s.title}{sentence && <span data-testid="slot-experience"> — {sentence}</span>}
+            {keepHyphenated(s.title)}{sentence && <span data-testid="slot-experience"> — {sentence}</span>}
           </li>;
         })}
       </ul>
       {(plan.departure || plan.return_leg) && <p {...row("mt-2 text-sm text-muted-foreground")}>
-        {plan.departure && (lang === "ja" ? `${plan.departure.time} ${plan.departure.label}発` : `${plan.departure.time} Depart ${plan.departure.label}`)}
+        {plan.departure && (lang === "ja" ? `${plan.departure.time} ${plan.departure.label}発` : <>{plan.departure.time} Depart {keepHyphenated(plan.departure.label)}</>)}
         {plan.departure && plan.return_leg && " → "}
         {plan.return_leg && (lang === "ja" ? `${plan.return_leg.time} 帰着` : `${plan.return_leg.time} Return`)}
       </p>}

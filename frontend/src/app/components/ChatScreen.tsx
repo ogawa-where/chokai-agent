@@ -1635,6 +1635,14 @@ export function ChatScreen({
               className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background group/composer"
             >
               {messages.length > 0 && showScrollBottom && (
+                <>
+                {/* 矢印の下地：本文の文字に矢印が重ならないよう、入力欄の上に背景色へ溶ける帯を重ねる */}
+                <div
+                  aria-hidden="true"
+                  data-testid="chat-scroll-fade"
+                  className="pointer-events-none absolute bottom-full left-0 right-0 h-[80px] max-lg:group-focus-within/composer:hidden"
+                  style={{ background: "linear-gradient(to top, var(--background) 72%, transparent)" }}
+                />
                 <button
                   type="button"
                   onClick={() =>
@@ -1649,6 +1657,7 @@ export function ChatScreen({
                 >
                   <ArrowDown size={18} />
                 </button>
+                </>
               )}
               <div className="w-full max-w-[680px] mx-auto">
                 {composerBox}

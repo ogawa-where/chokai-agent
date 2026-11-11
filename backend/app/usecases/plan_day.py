@@ -3157,7 +3157,7 @@ def _plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str 
         if first_ok and p.plan_state.conditions.has_car.value is False:
             # 計画71 第2周：車なしの移動は、タクシーなどを見込んでいることを1回だけ言う（待ち時間は含まない）
             station = bool(p.plan_state.origin and p.plan_state.origin.kind == "station")
-            out.append("Since you are travelling without a car, I have assumed a taxi or similar for getting around." if lang == "en"
+            out.append("Since you are traveling without a car, I have assumed a taxi or similar for getting around." if lang == "en"
                        else ("車なしなので、駅からはタクシーなどの利用を見込んでいます。" if station else "車なしなので、移動はタクシーなどの利用を見込んでいます。"))
     if any(s.lunch and not s.lunch.spot_id and not s.lunch.packed for s in p.slots):
         # 計画52：昼の仮置き行で説明するので、同じ理由の注記は重ねない。

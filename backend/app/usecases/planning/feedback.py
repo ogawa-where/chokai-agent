@@ -140,8 +140,8 @@ def rebuild_preferences(turn, keys, data):
     else:
         detail = describe_change(shown, candidate, data, turn.lang)
         if slowed:
-            count = len(activities(candidate))
-            detail = (f'I slowed the pace to {count} stops. ' if en else f'立ち寄りを{count}か所に絞ってゆっくりめにしました。') + detail
+            # 件数は書かない（昼食の立ち寄りがカードの箇条書きに並ぶため、数え方で食い違う）
+            detail = ('I slowed the pace by trimming stops. ' if en else '立ち寄りを絞ってゆっくりめにしました。') + detail
         actual_removed = set(current) - set(activities(candidate))
         for aid in sorted(actual_removed):
             a = data.activities[aid]
