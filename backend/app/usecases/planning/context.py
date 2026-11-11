@@ -106,6 +106,8 @@ class PlanContext:
     origin: Origin | None = None
     destination: Origin | None = None
     day_shape: DayShape = field(default_factory=DayShape)
+    # 利用者が「固定」で明示的にピン留めした体験。体験カードで選んだだけのものは含めない。
+    explicit_pins: frozenset[str] = frozenset()
     values: dict[str, Interest] = field(default_factory=dict)
     preferences: tuple[str, ...] = ()
     chosen_values: list[str] = field(default_factory=list)
@@ -157,6 +159,7 @@ class PlanContext:
             wheelchair_status=c.wheelchair.status, effort_status=c.effort.status,
             avoid=frozenset(t for t, i in state.interests.items() if i.avoid),
             dismissed=frozenset(d.id for d in state.dismissed),
+            explicit_pins=frozenset(h.target for h in state.history if h.kind == 'pin' and h.target),
             weather=weather, weather_mode=state.weather_mode, sun=sun_times(day), holiday=is_holiday(day),
             earliest=cls.earliest_for(day, now),
             start_time=c.start_time.value, end_time=c.end_time.value,

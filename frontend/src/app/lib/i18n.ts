@@ -148,6 +148,7 @@ const DICT = {
   "card.add": { ja: "プランに入れる", en: "Add to plan" },
   "card.add_aria": { ja: "{title}をプランに入れる", en: "Add {title} to the plan" },
   "card.details_aria": { ja: "{title}を詳しく見る", en: "View details of {title}" },
+  "timeline.same_place": { ja: "前の場所と同じ建物・敷地です", en: "Same place as the previous stop" },
   "timeline.travel": { ja: "タクシー・バスなどで約{n}分", en: "About {n} min by taxi or bus" },
   "timeline.estimate": { ja: "{label}（目安）", en: "{label} (estimate)" },
   "timeline.leg_aria": { ja: "{from}から{to}まで、{travel}。地図に経路を出す", en: "From {from} to {to}, {travel}. Show route on map" },

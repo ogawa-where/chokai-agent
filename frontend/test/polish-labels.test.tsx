@@ -38,10 +38,10 @@ function card(lang: "ja" | "en", note: string, preferences: string[]) {
   render(<LangProvider initial={lang}><PlanSummaryCard plan={plan} onOpen={vi.fn()} /></LangProvider>);
   return screen.getByTestId("plan-proposal-label");
 }
-it("好みの受け答えは取り込んだ好みの名前にし、一行で省略記号にする", () => {
+it("好みの受け答えは取り込んだ好みの名前にし、二行まで折り返す", () => {
   const el = card("en", "Got it — you prefer a qu", ["quiet"]);
   expect(el.textContent).toBe("Proposal 2 — A quieter day");
-  expect(el.className).toContain("truncate");
+  expect(el.className).toContain("line-clamp-2");
 });
 it("日本語も受け答えを好みの名前に置き換える", () => {
   expect(card("ja", "静かに過ごしたいのですね", ["quiet"]).textContent).toBe("案2 — 静かに過ごしたい");

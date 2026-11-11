@@ -175,6 +175,12 @@ function restoredMessages(detail: ConversationDetail): ChatMessage[] {
   );
 }
 
+/** 末尾の余白（chat-tail-spacer）を除いた高さ。余白だけが下に残っているときは「下に内容がある」と見なさない。 */
+function contentScrollHeight(container: HTMLElement): number {
+  const spacer = container.querySelector<HTMLElement>('[data-testid="chat-tail-spacer"]');
+  return container.scrollHeight - (spacer?.offsetHeight ?? 0);
+}
+
 export function ChatScreen({
   onSend,
   postPlan,
@@ -1325,7 +1331,7 @@ export function ChatScreen({
     const update = () => {
       setShowScrollBottom(
         messages.length > 0 && isFarFromChatBottom(
-          container.scrollHeight,
+          contentScrollHeight(container),
           container.clientHeight,
           container.scrollTop,
         ),
@@ -1343,7 +1349,7 @@ export function ChatScreen({
     if (!container) return;
     setShowScrollBottom(
       messages.length > 0 && isFarFromChatBottom(
-        container.scrollHeight,
+        contentScrollHeight(container),
         container.clientHeight,
         container.scrollTop,
       ),

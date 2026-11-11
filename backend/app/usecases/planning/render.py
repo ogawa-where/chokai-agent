@@ -209,7 +209,9 @@ def reason_for(it: Item, ctx: PlanContext, mode: str, allow_variety: bool = True
                    t("fit.peak", lang, season=season), season=season)
 
     if it.pinned:
-        text = add("pinned", "reason.pinned", t("fit.pinned", lang))
+        # 体験カードで選んだ体験は、利用者がピン留めしたのではないので「あなたが選んだ体験」と書く。
+        chose = a.id not in ctx.explicit_pins
+        text = add("pinned", "reason.chosen" if chose else "reason.pinned", t("fit.chosen" if chose else "fit.pinned", lang))
         clauses = [text]
         # 選んだ価値が中心の体験を固定したときは、その価値にも触れる（計画32 の実機：札で選んだ体験が「固定した予定です」だけだった）
         pinned_value = next((v for v in ctx.chosen_values if ctx.data.value_tags.get(a.id, {}).get(v) == 2), None)

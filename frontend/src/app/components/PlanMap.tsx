@@ -13,7 +13,7 @@ import * as LeafletNS from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { installMapAttribution } from "../lib/mapAttribution";
-import { loadVectorBasemap, webglAvailable } from "../lib/basemap";
+import { loadVectorBasemap, webglAvailable, type ObstaclePoint, type VectorBasemap } from "../lib/basemap";
 import { t, useLang } from "../lib/i18n";
 import type { TimelineLeg } from "../lib/timeline";
 import type { LatLon, RouteLeg } from "../lib/plan";
@@ -254,6 +254,8 @@ export default function PlanMap({
   }, [pickingOrigin, onPickOrigin]);
 
   const basemapCleanupRef = useRef<(() => void) | null>(null);
+  const basemapRef = useRef<VectorBasemap | null>(null);
+  const obstaclesRef = useRef<ObstaclePoint[]>([]);
   // 作り直しの前にフォーカスのあった番号（後始末で控え、次の描き直しで戻す）。
   const pendingFocusRef = useRef<number | null>(null);
   // B3：遠い出発点が初期の表示範囲から外れているとき、全体を表示するための範囲。
@@ -380,8 +382,12 @@ export default function PlanMap({
           result?.remove();
           return;
         }
-        if (result) remove = result.remove;
-        else fallback();
+        if (result) {
+          basemapRef.current = result;
+          result.setObstacles?.(obstaclesRef.current);
+          const base = result.remove;
+          remove = () => { if (basemapRef.current === result) basemapRef.current = null; base(); };
+        } else fallback();
       });
     } else fallback();
     setTilesFailed(false);
@@ -410,6 +416,13 @@ export default function PlanMap({
   const key =
     points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}:${p.title}:${p.label}`).join("|") +
     `#${planLegs.map((l) => `${l.from_no}>${l.to_no}:${l.minutes}`).join("|")}#${showRoute}#${legsKey}#${originKey}#${lang}#${selectedLeg?.from_no}:${selectedLeg?.to_no}#${destination?.lat},${destination?.lon}`;
+  // ピンの下の地名が半分隠れないよう、ピンの位置を地図の地名の衝突判定に伝える。
+  useEffect(() => {
+    obstaclesRef.current = [...points, ...(origin ? [origin] : []), ...(destination ? [destination] : [])]
+      .map((p) => ({ lat: p.lat, lon: p.lon }));
+    basemapRef.current?.setObstacles?.(obstaclesRef.current);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;

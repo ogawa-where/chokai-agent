@@ -3,7 +3,7 @@ import type { PlanPayload } from "../lib/plan";
 
 export function PlanTheme({ theme }: { theme: PlanPayload["theme"] }) {
   if (!theme?.text?.trim()) return null;
-  return <p className="text-sm text-muted-foreground truncate" data-testid="plan-theme">{theme.text}</p>;
+  return <p className="text-sm text-muted-foreground line-clamp-2" data-testid="plan-theme">{theme.text}</p>;
 }
 
 export function PlanPreferences({ preferences }: { preferences: PlanPayload["plan_state"]["preferences"] }) {
