@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { keepHyphenated } from "../lib/nowrap";
 import { useLang } from "../lib/i18n";
 import type { PlanAction, Question } from "../lib/plan";
 
@@ -14,7 +15,7 @@ export function ValuesQuestion({ question, disabled, onAction, onFreeAnswer }: {
   const values = question.options.filter(option => option.value_id);
   const chosen = values.filter(option => selected.includes(option.value_id!));
   return <div className="forest-answer py-3 values-question" data-testid="chat-question">
-    <p className="bubble-assistant" aria-live="polite">{question.text}</p>
+    <p className="bubble-assistant" aria-live="polite">{keepHyphenated(question.text)}</p>
     {question.options.filter(option => !option.value_id && !("value" in option.action && option.action.value === "omakase")).map((option, index) =>
       <div key={index} className="mt-2">
         <button type="button" className="plan-chip values-done" disabled={disabled}
@@ -27,7 +28,7 @@ export function ValuesQuestion({ question, disabled, onAction, onFreeAnswer }: {
         return <button key={id} type="button" className="plan-chip question-option"
           aria-pressed={pressed} disabled={disabled || (!pressed && selected.length >= max)}
           onClick={() => setSelected(current => pressed ? current.filter(value => value !== id) : [...current, id])}>
-          {option.label}
+          {keepHyphenated(option.label)}
         </button>;
       })}
     </div>
