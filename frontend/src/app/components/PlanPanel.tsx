@@ -1015,7 +1015,7 @@ export function PlanSummaryCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {/* 計画80：案の番号と違いの一言は日付の上に小さく。日付・エリアの見出しはそのまま */}
-          {plan.proposal_no && <p {...row("text-sm text-muted-foreground truncate")} data-testid="plan-proposal-label">
+          {plan.proposal_no && <p {...row("text-sm text-muted-foreground line-clamp-2")} data-testid="plan-proposal-label">
             {proposalLabel(plan, lang)}
           </p>}
           <p {...row("text-foreground font-bold font-sans", { fontSize: "18px" })}>
