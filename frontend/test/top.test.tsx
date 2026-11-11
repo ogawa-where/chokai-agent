@@ -56,10 +56,10 @@ describe("TopScreen", () => {
         "鳥海での一日を、話しながら決めましょう",
         "Just talk, and get a plan for the day",
         "Example plan (times are approximate)",
-        "Areas around Chōkai",
-        "Chōkai through the seasons",
+        "Areas around Chokai",
+        "Chokai through the seasons",
         "What you can do",
-        "Let's plan your day in Chōkai together",
+        "Let's plan your day in Chokai together",
       ])
         expect(screen.queryByText(heading)).not.toBeInTheDocument();
       if (lang === "en") {

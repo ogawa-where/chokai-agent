@@ -1,5 +1,6 @@
 // 計画83：質問の答えの下に置く、落ち着いたカード（天気予報・場所）。
 // 値はサーバが気象庁の予報とナレッジから写したもの。ここでは並べるだけで、文は足さない。
+import { keepHyphenated } from "../lib/nowrap";
 import { useState } from "react";
 import { WeatherIcon } from "./WeatherIcon";
 import type { ActivityCard, AnswerCard, WeatherCard } from "../lib/chat-stream";
@@ -94,7 +95,7 @@ export function ActivityCardView({ card, canAdd, busy, onAdd }: {
             className="shrink-0 rounded-[12px] object-cover" />
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-foreground font-bold">{card.title}</p>
+          <p className="text-foreground font-bold">{keepHyphenated(card.title)}</p>
           {card.line && <p className="text-body">{card.line}</p>}
           {place && <p className="text-sm text-muted-foreground">{place}</p>}
         </div>

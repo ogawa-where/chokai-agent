@@ -158,17 +158,22 @@ export function pinName(g: PinGroup) {
   return g.nos.map((no, i) => `${no} ${g.titles[i]}`).join("、");
 }
 
-function originIcon() {
+/** 出発地と同じ敷地（約 300m 以内。区間の「同じ場所」と同じ距離）の札は、Start の後ろに隠れないよう横に並べる。 */
+const BESIDE_ORIGIN_METERS = 300;
+const BESIDE_GAP = 4;
+
+function originIcon(beside = false) {
   return L.divIcon({
     className: "plan-pin plan-pin-origin",
     html: `<span>${t("route.start")}</span>`,
     iconSize: [48, 28],
-    iconAnchor: [24, 34],
+    // 同じ敷地に札があるときは、Start を地点の左へ寄せる（札は右へ）。
+    iconAnchor: [beside ? 48 + BESIDE_GAP : 24, 34],
   });
 }
 
 const PIN_SIZE = 30;
-const PIN_OVERLAP = 12;
+const PIN_OVERLAP = 6;
 const PIN_HEIGHT = 38;
 
 const escapeAttr = (v: string) =>
@@ -180,6 +185,7 @@ function pinIcon(
   lunchNos: number[],
   pulse?: number,
   titleOf?: (no: number) => string,
+  beside = false,
 ) {
   const active = activeNo != null && nos.includes(activeNo);
   // 丸い札を1つずつ。同じ場所の札は少し重ねて並べる（PIN_SIZE / PIN_OVERLAP は CSS と合わせる）。
@@ -188,7 +194,7 @@ function pinIcon(
     className: `plan-pin${active ? " is-active" : ""}`,
     html: `<span class="plan-pin-body${active && pulse != null ? ` plan-pin-pulse-${pulse % 2}` : ""}">${nos.map((no) => `<span class="plan-pin-number${lunchNos.includes(no) ? " is-lunch" : ""}${activeNo === no ? " is-selected" : ""}" data-no="${no}"${nos.length > 1 ? ` tabindex="0" role="button" aria-label="${escapeAttr(`${no} ${titleOf?.(no) ?? ""}`.trim())}"` : ""}>${no}</span>`).join("")}</span>`,
     iconSize: [width, PIN_HEIGHT],
-    iconAnchor: [width / 2, PIN_HEIGHT],
+    iconAnchor: [beside ? -BESIDE_GAP : width / 2, PIN_HEIGHT],
   });
 }
 
@@ -473,7 +479,7 @@ export default function PlanMap({
     }
     if (origin) {
       const marker = L.marker([origin.lat, origin.lon], {
-        icon: originIcon(),
+        icon: originIcon(points.some((p) => distanceMeters(p, origin) <= BESIDE_ORIGIN_METERS)),
         title: t("route.start"),
         alt: t("route.start"),
         keyboard: false,
@@ -578,6 +584,7 @@ export default function PlanMap({
   // 位置はこの地図の層だけに保持し、プランや通信には渡さない。
   const locationBoundsRef = useRef({ points, origin, destination, legs });
   locationBoundsRef.current = { points, origin, destination, legs };
+  const besideOrigin = (p?: { lat: number; lon: number }) => !!(p && origin && distanceMeters(p, origin) <= BESIDE_ORIGIN_METERS);
   useEffect(() => {
     const map = mapRef.current;
     if (!locating || !map) return;
@@ -680,7 +687,7 @@ export default function PlanMap({
       for (const g of groupPixelPoints(points, (p) => map.latLngToContainerPoint([p.lat, p.lon]))) {
         const name = pinName(g);
         const marker = L.marker([g.lat, g.lon], {
-          icon: pinIcon(g.nos, selectedNo, points.filter((p) => p.lunch).map((p) => p.no), focusRef.current?.seq, titleOf),
+          icon: pinIcon(g.nos, selectedNo, points.filter((p) => p.lunch).map((p) => p.no), focusRef.current?.seq, titleOf, besideOrigin(g)),
           title: `${name}（${g.label}）`,
           alt: name,
           // まとめた札は、番号ごとに Tab で選べる（札自身が tabindex を持つ）。ピン本体は Tab の止まりにしない。
@@ -746,6 +753,7 @@ export default function PlanMap({
           points.filter((p) => p.lunch).map((p) => p.no),
           focus?.seq,
           (no) => points.find((p) => p.no === no)?.title ?? "",
+          besideOrigin(points.find((p) => p.no === nos[0])),
         ),
       );
       marker.setZIndexOffset(active ? 1000 : 0);

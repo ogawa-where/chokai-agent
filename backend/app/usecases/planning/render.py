@@ -313,6 +313,11 @@ def duration_label(a: Activity, lang: str = "ja") -> str:
         return t("dur.hour", lang, h=m // 60) if m % 60 == 0 else t("dur.hour_min", lang, h=m // 60, m=m % 60)
 
     if lo and hi and lo != hi:
+        # 単位が同じ範囲は「1–3 h」の形にそろえる
+        if lo % 60 == 0 and hi % 60 == 0:
+            return t("dur.range_h", lang, lo=lo // 60, hi=hi // 60)
+        if hi < 60:
+            return t("dur.range_min", lang, lo=lo, hi=hi)
         return t("dur.range", lang, lo=f(lo), hi=f(hi))
     if hi or lo:
         return t("dur.about", lang, d=f(hi or lo))

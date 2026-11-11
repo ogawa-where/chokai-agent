@@ -82,7 +82,7 @@ def test_short_flow_premises_and_purity(lang):
     assert 'premise:party_count' not in p.plan_state.asked
     assert {'premise:has_car','premise:effort','intake_done'} <= set(p.plan_state.asked)
     expected = ('車あり・歩くのはふつう、で組みました。違っていれば下の条件から直せます。' if lang == 'ja' else
-                'I planned this for travelling by car and moderate walking. If any of that is wrong, you can change it in the conditions below.')
+                'I planned this for traveling by car and moderate walking. If any of that is wrong, you can change it in the conditions below.')
     assert premise_line(p.plan_state,D,lang) == expected
     assert first_premise(p,st,D,lang) == expected
     assert first_premise(p,st,D,lang) == ''
@@ -118,7 +118,7 @@ def test_chat_premise_before_snapshot_and_events():
         p,_ = finish(before)
         turn = PlanTurn(plan_state=before,now=NOW,lang='en')
         text = _chat_plan_text(p,turn,Settings())
-        assert text.startswith('I planned this for travelling by car')
+        assert text.startswith('I planned this for traveling by car')
         assert 'premise_shown' in p.plan_state.asked
         repos = MemoryRepos()
         user = await repos.create_user('voi','User','en')

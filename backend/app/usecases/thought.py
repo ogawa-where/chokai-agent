@@ -209,7 +209,7 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
                 facts_en.append(f'a party of {value.value}')
             elif name == 'has_car':
                 facts_ja.append('車あり' if value.value else '車なし')
-                facts_en.append('travelling by car' if value.value else 'travelling without a car')
+                facts_en.append('traveling by car' if value.value else 'traveling without a car')
             elif name == 'visit_date':
                 facts_ja.append(f'{value.value.month}月{value.value.day}日')
                 facts_en.append(f'{_MONTHS[value.value.month-1]} {value.value.day}')
@@ -261,7 +261,7 @@ def chat_thought(tools: list[dict], payload: PlanPayload | None, previous: PlanP
     first = searches[0]
     queries = first.get('queries') or []
     terms = '」「'.join(queries)
-    add([f'「{terms}」で鳥海の資料を探しました。' if terms else '鳥海の資料を探しました。', f'鳥海の資料を「{terms}」で調べました。' if terms else '鳥海の資料を調べました。'], ["I searched Chōkai's information.", "I looked through Chōkai's information."])
+    add([f'「{terms}」で鳥海の資料を探しました。' if terms else '鳥海の資料を探しました。', f'鳥海の資料を「{terms}」で調べました。' if terms else '鳥海の資料を調べました。'], ["I searched Chokai's information.", "I looked through Chokai's information."])
     retry = next((x for x in searches[1:] if x.get('tool') == 'search_knowledge' and x.get('queries') and x.get('queries') != queries), None)
     if first.get('hit_count', 0) == 0 and retry:
         terms = '」「'.join(retry['queries'])

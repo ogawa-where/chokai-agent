@@ -119,17 +119,23 @@ def _compute(text, user_text, lang, tool_texts, exclude_from, payload, plan_mode
     if plan_mode:
         def get(obj, key, default=None):
             return obj.get(key, default) if isinstance(obj, dict) else getattr(obj, key, default)
-        if get(payload, 'status') != 'ok' or get(payload, 'suggest_new_conversation', False):
+        # 表示中のプランが取れない返答（好みの感想など）でも、本文の「変えた内容の文」には付ける
+        if payload is not None and (get(payload, 'status') != 'ok' or get(payload, 'suggest_new_conversation', False)):
             return []
         note = get(payload, 'change_note')
         theme = get(get(payload, 'theme'), 'text')
         target = note if note and note in body else theme if theme and theme in body else None
+        ack = re.compile(r"Got it|Understood|Sure|OK\b|のですね。?$|ですね。?$")
         if target:
-            target = re.split(r'[。！？!?\n]|\.(?=\s|$)', target)[0]
+            # 「Got it —」などの相づちの文ではなく、変えた内容を述べる文に付ける（3 種の返答で同じ規則）
+            parts = [x for x in re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|\n', target) if x.strip()]
+            target = next((x.strip() for x in parts if not ack.match(x.strip())), parts[0].strip() if parts else None)
+            target = re.split(r'[。！？!?\n]|\.(?=\s|$)', target)[0] if target else None
+        change = r'件組みました|I planned|^\s*(?:Added|Removed|Replaced|Moved|Shortened|I (?:slowed|shortened|removed|added))\b|を(?:外し|入れ|足し|替え|移し)ました|絞って'
         for s in sentences:
             if _BAD.search(s.group()):
                 continue
-            if (target and target in s.group()) or (not target and re.search(r'件組みました|I planned', s.group(), re.I)):
+            if (target and target in s.group()) or (not target and re.search(change, s.group(), re.I)):
                 start, end = s.start(), s.end()
                 if target and target in s.group():
                     start = s.start() + s.group().index(target)

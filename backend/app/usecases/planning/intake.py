@@ -348,7 +348,7 @@ def premise_line(state, data, lang="ja"):
         label = youngest_label(c.youngest.value, lang)
         items.append(f"the youngest being {label}" if lang == "en" else f"いちばん下は{label}")
     if "premise:has_car" in state.asked:
-        items.append(("travelling by car" if c.has_car.value else "without a car") if lang == "en"
+        items.append(("traveling by car" if c.has_car.value else "without a car") if lang == "en"
                      else "車あり" if c.has_car.value else "車なし")
     if "premise:effort" in state.asked:
         effort = ({"easy": "easy walking", "normal": "moderate walking", "hard": "plenty of walking"}[c.effort.value]

@@ -94,6 +94,13 @@ def _by_period(slots, data, lang):
     return out
 
 
+def _back_at(after, lang):
+    """帰着の時刻は括弧にせず、独立した短い文にする（括弧が続いて読みにくくなる）。"""
+    if not after.return_leg:
+        return ''
+    return f' Back at {after.return_leg.time}.' if lang == 'en' else f'帰着は{after.return_leg.time}です。'
+
+
 def describe_change(before, after, data, lang='ja', op=None):
     old, new = activities(before), activities(after)
     shared_old = [a for a in old if a in new]
@@ -125,17 +132,17 @@ def describe_change(before, after, data, lang='ja', op=None):
         if added:
             names = ', '.join(title(new[a], data, lang) for a in added) if lang == 'en' else '、'.join(title(new[a], data, lang) for a in added)
             text += f' and added {names} instead' if lang == 'en' else f'。代わりに{names}を入れました'
-        return text + ((f' (back at {after.return_leg.time})' if lang == 'en' else f'（帰着 {after.return_leg.time}）') if after.return_leg else '') + ('.' if lang == 'en' else '。')
+        return text + ('.' if lang == 'en' else '。') + _back_at(after, lang)
     if len(added) == len(removed) == 1 and not moved:
         x, y = title(old[removed[0]], data, lang), title(new[added[0]], data, lang)
         text = f'Replaced {x} with {y}' if lang == 'en' else f'{x}を{y}に替えました'
-        return text + ((f' (back at {after.return_leg.time})' if lang == 'en' else f'（帰着 {after.return_leg.time}）') if after.return_leg else '') + ('.' if lang == 'en' else '。')
+        return text + ('.' if lang == 'en' else '。') + _back_at(after, lang)
     if lang == 'en':
         parts = [f'Moved {title(new[a], data, lang)} to the {period(new[a], lang)}' for a in moved]
         parts += [f'Added {title(new[a], data, lang)} in the {period(new[a], lang)}' for a in added]
         parts += [f'Removed {title(old[a], data, lang)}' for a in removed]
         parts = [p if i == 0 else p[:1].lower() + p[1:] for i, p in enumerate(parts[:3])] or ['Updated the plan']
-        return (', '.join(parts[:-1]) + ' and ' + parts[-1] if len(parts) > 1 else parts[0]) + (f' (back at {after.return_leg.time})' if after.return_leg else '') + '.'
+        return (', '.join(parts[:-1]) + ' and ' + parts[-1] if len(parts) > 1 else parts[0]) + '.' + _back_at(after, lang)
     # 動詞の連用形でつなぎ、最後だけ「ました」（「AとBを午前に移して、午後にCを入れて、Dを外しました」）
     stems = [f'{"と".join(names)}を{p}に移し' for p, names in _by_period([new[a] for a in moved], data, lang).items()]
     if added:
@@ -145,7 +152,7 @@ def describe_change(before, after, data, lang='ja', op=None):
     if not stems and after.return_leg:
         return f'帰着を {after.return_leg.time} にしました。'
     text = ('、'.join(stems[:3]) + 'ました') if stems else f'終了を{clock(after.plan_state.conditions.end_time.value or 1020)}にしました'
-    return text + (f'（帰着 {after.return_leg.time}）' if after.return_leg else '') + '。'
+    return text + '。' + _back_at(after, lang)
 
 
 def _prepare(spec, state, shown, data):
