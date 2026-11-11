@@ -247,3 +247,16 @@ def test_pinned_chosen_card_also_names_the_value(lang):
     assert r.code == "pinned" and len(r.clauses) == 2
     assert r.clauses[1] == ("のんびりしたい、に合わせて選びました" if lang == "ja" else "Chosen for your wish to slow down and catch your breath")
     assert len(render.reason_for(it, context(), "fair", lang=lang).clauses) == 1
+
+
+@pytest.mark.parametrize("lang,chosen,pinned", [("ja", "あなたが選んだ体験です", "固定した予定です"), ("en", "You chose this", "Pinned by you")])
+def test_card_choice_is_not_described_as_a_pin(lang, chosen, pinned):
+    import dataclasses
+    aid = next(aid for aid, tags in D.value_tags.items() if tags["view"] == 2 and aid in D.activities)
+    it = Item(0, 1, D.activities[aid])
+    it.pinned = True
+    ctx = context(["view"])
+    assert render.reason_for(it, ctx, "fair", lang=lang).text.startswith(chosen)
+    explicit = dataclasses.replace(ctx, explicit_pins=frozenset({aid}))
+    got = render.reason_for(it, explicit, "fair", lang=lang)
+    assert got.text.startswith(pinned) and got.code == "pinned"

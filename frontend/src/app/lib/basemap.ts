@@ -46,7 +46,14 @@ export function webglAvailable(): boolean {
   } catch { return false; }
 }
 
-export interface VectorBasemap { layer: L.Layer; remove: () => void }
+export interface ObstaclePoint { lat: number; lon: number }
+export interface VectorBasemap { layer: L.Layer; remove: () => void; setObstacles: (points: ObstaclePoint[]) => void }
+
+const OBSTACLE_SOURCE = "pin-obstacles";
+const OBSTACLE_IMAGE = "pin-obstacle";
+// ピン（番号の札・出発の札）が覆う範囲。ここに重なる地名は描かない（透明な記号で衝突判定に参加する）。
+const OBSTACLE_W = 64;
+const OBSTACLE_H = 56;
 
 export async function loadVectorBasemap(
   map: L.Map, lang: Lang,
@@ -68,6 +75,16 @@ export async function loadVectorBasemap(
     const layer = plugin.maplibreGL({ style, interactive: false, attributionControl: false });
     let removed = false;
     let loaded = false;
+    let obstacles: ObstaclePoint[] = [];
+    const sendObstacles = () => {
+      const source = libre.getSource?.(OBSTACLE_SOURCE) as { setData?: (d: unknown) => void } | undefined;
+      source?.setData?.({
+        type: "FeatureCollection",
+        features: obstacles.map(p => ({
+          type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+        })),
+      });
+    };
     let settle: (value: VectorBasemap | null) => void = () => {};
     let timer: ReturnType<typeof setTimeout> | undefined;
     const fail = () => {
@@ -95,9 +112,27 @@ export async function loadVectorBasemap(
       if (removed) return;
       loaded = true;
       clearTimeout(timer);
+      try {
+        libre.addImage(OBSTACLE_IMAGE, {
+          width: OBSTACLE_W, height: OBSTACLE_H, data: new Uint8Array(OBSTACLE_W * OBSTACLE_H * 4),
+        });
+        libre.addSource(OBSTACLE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        // 最後に足した層は最初に配置される＝地名より優先される。自分は必ず置き、ほかを避けさせる。
+        libre.addLayer({
+          id: OBSTACLE_SOURCE, type: "symbol", source: OBSTACLE_SOURCE,
+          layout: {
+            "icon-image": OBSTACLE_IMAGE, "icon-allow-overlap": true, "icon-ignore-placement": false,
+            "icon-anchor": "center", "icon-offset": [0, -14],
+          },
+        });
+        sendObstacles();
+      } catch { /* 地名の重なり回避だけが効かなくなる。地図は出す */ }
       layer.getContainer().style.opacity = "1";
       map.attributionControl.addAttribution(OFM_ATTRIBUTION);
-      settle({ layer, remove: remove! });
+      settle({
+        layer, remove: remove!,
+        setObstacles: (points) => { obstacles = points; if (loaded && !removed) sendObstacles(); },
+      });
     });
     timer = setTimeout(fail, FIRST_RENDER_TIMEOUT_MS);
     options.signal?.addEventListener("abort", fail, { once: true });
