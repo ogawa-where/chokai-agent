@@ -162,7 +162,7 @@ export function PlanChips({
             disabled={disabled}
             onClick={() => onAction({ kind: "chip", chip_id: c.id })}
           >
-            {c.label}
+            {keepHyphenated(c.label)}
           </button>
         ))}
         {dates.map((c) => (

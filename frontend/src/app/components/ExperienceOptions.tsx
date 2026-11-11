@@ -1,4 +1,5 @@
 import { ValuesQuestion } from "./ValuesQuestion";
+import { keepHyphenated } from "../lib/nowrap";
 import { useLang } from "../lib/i18n";
 import { activityImage, useImageManifest } from "../lib/images";
 import type { PlanAction, Question } from "../lib/plan";
@@ -25,7 +26,7 @@ export function ExperienceOptions({ question, disabled, onAction, onFreeAnswer }
             <img src={image.url} alt="" loading="lazy" />
           </span>}
           {experience && !omakase ? <span className="experience-copy">
-            <span className="experience-heading"><strong>{option.label}</strong>
+            <span className="experience-heading"><strong>{keepHyphenated(option.label)}</strong>
               {option.area && <span className="experience-area text-muted-foreground">{option.area}</span>}
             </span>
             {(option.reason || option.detail) && <span className="experience-detail">{option.reason || option.detail}</span>}
