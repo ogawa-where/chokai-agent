@@ -440,6 +440,8 @@ T: dict[str, dict[str, str]] = {
         "fit.accessibility": ("段差が少ない", "Few steps"),
         "fit.accessibility_inferred": ("段差への配慮", "Step access needs"),
         "fit.pinned": ("固定", "Pinned"),
+        "fit.chosen": ("選択", "Chosen"),
+        "reason.chosen": ("あなたが選んだ体験です", "You chose this"),
         "reason.pinned": ("固定した予定です", "Pinned by you"),
         "reason.rain": ("雨の予報でも楽しめます", "Enjoyable even with rain forecast"),
         "reason.variety": ("{tag}のほかに、この地域ならではの体験を1つ", "For variety alongside {tag}"),
