@@ -1,0 +1,610 @@
+{
+ "ACT-0101": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0101.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 象潟口（鉾立）から鳥海山・新山 日帰り登山\nSummary: 5合目・鉾立（約1,150m）から賽の河原・御浜・七五三掛を経て新山（2,236m）を往復します。往復11〜12時間の行程で、早朝出発が前提です。\nPlaces: 鉾立（象潟口5合目）、御浜、新山（鳥海山山頂）\nCategory: hiking_mountaineering / outdoor\nSeason window: 07-01–10-10\nSeason tags: alpine_flower, sunrise, autumn_leaves\n",
+  "bytes": 245416,
+  "quality": 76
+ },
+ "ACT-0102": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0102.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 御室参籠所に泊まる鳥海山 山頂登拝・御来光（1泊2日）\nSummary: 1日目に象潟口または吹浦口から御室（約2,150m）まで約5〜6時間登り、2日目未明に新山を往復して下山します。御室は鳥海山大物忌神社の社務所を兼ねる参籠所です。\nPlaces: 鉾立（象潟口5合目）、御浜、御室（山頂大物忌神社・御室参籠所）、新山（鳥海山山頂）\nCategory: hiking_mountaineering / outdoor\nSeason window: 2026-07-03–2026-08-30\nSeason tags: sunrise, alpine_flower, starry_sky\n",
+  "bytes": 166579,
+  "quality": 82
+ },
+ "ACT-0104": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0104.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 象潟口（鉾立）から御浜・鳥海湖 往復\nSummary: 鉾立（約1,150m）から賽の河原を経て御浜（1,700m）まで登り、鳥海湖を望んで折り返します。山頂を目指さない短縮行程で、悪天時の代替として機能します。\nPlaces: 鉾立（象潟口5合目）、御浜\nCategory: hiking_mountaineering / outdoor\nSeason window: 07-01–10-10\nSeason tags: alpine_flower, autumn_leaves\n",
+  "bytes": 238332,
+  "quality": 82
+ },
+ "ACT-0106": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0106.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 元滝伏流水 散策\nSummary: 鳥海山の伏流水が幅30mの苔むした岩肌から染み出す元滝伏流水まで、駐車場から片道約750m（徒歩10〜15分）の遊歩道を歩きます。\nPlaces: 元滝伏流水\nCategory: lowland_walk / outdoor\nSeason window: 01-01–12-31\nSeason tags: fresh_green, autumn_leaves, snow\n",
+  "bytes": 227994,
+  "quality": 76
+ },
+ "ACT-0111": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0111.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 矢島口（祓川）から鳥海山・七高山 日帰り登山\nSummary: 5合目・祓川（約1,200m）から賽の河原・御田・七ツ釜・氷の薬師を経て七高山（2,229m）を往復します。片道4.4kmは鳥海山で唯一距離が公表されているコースです。\nPlaces: 祓川（矢島口5合目）、七高山\nCategory: hiking_mountaineering / outdoor\nSeason window: 07-15–10-10\nSeason tags: alpine_flower, autumn_leaves, thaw\n",
+  "bytes": 218398,
+  "quality": 76
+ },
+ "ACT-0121": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0121.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 湯ノ台口から鳥海山・外輪山 日帰り登山\nSummary: 湯ノ台の車道終点（1,200m）から滝の小屋・河原宿・あざみ坂を経て伏拝岳・外輪山分岐（2,196m）へ登ります。心字雪渓の通過が特徴です。\nPlaces: 湯ノ台口・滝の小屋、河原宿・あざみ坂（湯ノ台口中腹）\nCategory: hiking_mountaineering / outdoor\nSeason window: 06-01–11-04\nSeason tags: alpine_flower, autumn_leaves\n",
+  "bytes": 213848,
+  "quality": 82
+ },
+ "ACT-0131": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0131.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 遊佐町鳥海山ガイド 登山【山頂】日帰り\nSummary: 遊佐鳥海観光協会が窓口となる「遊佐町鳥海山ガイド」の山頂日帰りコースです。料金はガイド1名あたりの定額で、参加人数により1人あたり単価が大きく変わります。\nPlaces: 鉾立（象潟口5合目）、御浜、新山（鳥海山山頂）\nCategory: hiking_mountaineering / outdoor\nSeason window: 07-01–10-10\nSeason tags: alpine_flower, autumn_leaves\n",
+  "bytes": 214383,
+  "quality": 76
+ },
+ "ACT-0132": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0132.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 遊佐町鳥海山ガイド 登山【御浜／7合目】大平〜鉾立\nSummary: 吹浦口（大平）から御浜を経て象潟口（鉾立）へ抜ける、7合目までの日帰りガイド商品です。\nPlaces: 大平（吹浦口）、御浜、鉾立（象潟口5合目）\nCategory: hiking_mountaineering / outdoor\nSeason window: 07-01–10-10\nSeason tags: alpine_flower, autumn_leaves\n",
+  "bytes": 236616,
+  "quality": 76
+ },
+ "ACT-0141": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0141.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海登山プログラム（株式会社ロンド）\nSummary: にかほ市の株式会社ロンドが提供する、6時間の鳥海山登山プログラムです。料金はグループ単位（大人子供合計4名）で設定されています。\nPlaces: 象潟新産業支援センター「しまのま」、鉾立（象潟口5合目）\nCategory: hiking_mountaineering / outdoor\nSeason window: 04-21–10-31\nSeason tags: alpine_flower, autumn_leaves, thaw\n",
+  "bytes": 228871,
+  "quality": 76
+ },
+ "ACT-0151": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0151.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海山チャレンジ登山（にかほ市Reトレッキング）\nSummary: にかほ登山ガイド協会が2026年8月1日に開催する単発の山頂登山プログラムです。鉾立ビジターセンター5:00集合、所要10時間。\nPlaces: 鉾立ビジターセンター、鉾立（象潟口5合目）、新山（鳥海山山頂）\nCategory: hiking_mountaineering / outdoor\nSeason window: 2026-08-01–2026-08-01\nSeason tags: alpine_flower, sunrise\n",
+  "bytes": 239851,
+  "quality": 76
+ },
+ "ACT-0203": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0203.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 中島台・獅子ヶ鼻湿原 ジオガイド散策\nSummary: 国指定天然記念物の奇形ブナ巨木群（あがりこ大王）と、酸性湧水に育つ鳥海マリモを、ジオパーク認定ガイドの解説付きで歩きます。\nPlaces: 中島台レクリエーションの森・獅子ヶ鼻湿原\nCategory: lowland_walk / outdoor\nSeason window: 05-01–11-30\nSeason tags: fresh_green, autumn_leaves\n",
+  "bytes": 246385,
+  "quality": 70
+ },
+ "ACT-0204": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0204.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 中島台スノーハイク（にかほ市観光協会）\nSummary: 冬期は通常アクセスできない中島台（獅子ヶ鼻湿原）を、にかほ市観光協会のガイド付きプログラムで歩きます。この回に参加する以外に冬の中島台へ入る手段はありません。\nPlaces: 中島台レクリエーションの森・獅子ヶ鼻湿原\nCategory: snow / outdoor\nSeason window: 2026-03-08–2026-03-08, 2026-03-29–2026-03-29, 2026-04-12–2026-04-12\nSeason tags: snow\n",
+  "bytes": 230059,
+  "quality": 82
+ },
+ "ACT-0205": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0205.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 獅子ヶ鼻湿原・中島台レクリエーションの森 自力散策\nSummary: 1周5.08km・約2時間20分の木道と遊歩道で、あがりこ大王と鳥海マリモを巡ります。入山14時まで、16時までに下山という時間制限があります。\nPlaces: 中島台レクリエーションの森・獅子ヶ鼻湿原\nCategory: lowland_walk / outdoor\nSeason window: 05-01–11-30\nSeason tags: fresh_green, autumn_leaves\n",
+  "bytes": 246846,
+  "quality": 70
+ },
+ "ACT-0211": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0211.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 一ノ滝・二ノ滝（二ノ滝渓谷）往復\nSummary: 遊佐町吉出の駐車場から二ノ滝まで往復約1時間30分。展望台から先は本格的な山道になります。\nPlaces: 一ノ滝・二ノ滝（二ノ滝渓谷）\nCategory: lowland_walk / outdoor\nSeason window: 05-10–10-31\nSeason tags: fresh_green, autumn_leaves\n",
+  "bytes": 236586,
+  "quality": 64
+ },
+ "ACT-0213": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0213.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 法体の滝・玉田渓谷 園地散策\nSummary: 由利本荘市鳥海町百宅の法体園地で、滝と玉田渓谷を園地内散策と展望台から楽しみます。駐車場約200台、トイレ2か所（障がい者用あり）、炊事場、フリーWi-Fiを備えます。\nPlaces: 法体の滝・玉田渓谷、法体園地\nCategory: lowland_walk / outdoor\nSeason window: 05-01–11-20\nSeason tags: fresh_green, autumn_leaves\n",
+  "bytes": 244687,
+  "quality": 70
+ },
+ "ACT-0214": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0214.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 丸池様・牛渡川 周辺散策\nSummary: 遊佐町吹浦（直世）の丸池様と、梅花藻が揺れる牛渡川のほとりを30分程度で歩きます。丸池様は神域で、立入・遊泳は前提とされていません。\nPlaces: 丸池様、牛渡川\nCategory: lowland_walk / outdoor\nSeason window: 01-01–12-31\nSeason tags: fresh_green, salmon_run\n",
+  "bytes": 226761,
+  "quality": 64
+ },
+ "ACT-0216": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0216.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 象潟・九十九島 周遊\nSummary: 紀元前466年の山体崩壊がつくった流れ山が水田に浮かぶ、国指定天然記念物「象潟」の田園を徒歩または自転車で巡ります。5月の田植え期の水鏡が最も訴求力の高い季節です。\nPlaces: 象潟・九十九島\nCategory: lowland_walk / outdoor\nSeason window: 01-01–12-31\nSeason tags: fresh_green, sunset\n",
+  "bytes": 169141,
+  "quality": 82
+ },
+ "ACT-0301": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0301.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 竹嶋潟カヌーパーク（金浦B&G海洋センター）\nSummary: にかほ市が金浦海洋センターを建て替えて2026年3月28日にオープンした新しい水面利用施設です。1回＝1艇につき1時間以内で、カヌー・ペアカヌー・SUPが利用できます。\nPlaces: 竹嶋潟カヌーパーク（金浦B&G海洋センター）\nCategory: water / outdoor\nSeason window: 01-01–12-31\nSeason tags: midsummer\n",
+  "bytes": 188092,
+  "quality": 82
+ },
+ "ACT-0302": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0302.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): カヤック体験（ニカホアウトドアベース）\nSummary: mont-bellにかほ店を集合場所とする1時間30分のカヤック体験です。6月中旬〜9月中旬の日曜および祝日に実施されます。\nPlaces: ニカホアウトドアベース／mont-bellにかほ店\nCategory: water / outdoor\nSeason window: 06-11–09-20\nSeason tags: midsummer\n",
+  "bytes": 168510,
+  "quality": 82
+ },
+ "ACT-0303": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0303.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 小砂川 DE カヌー＆サップ\nSummary: 旧小砂川海水浴場で開催される無料のカヌー・SUP体験です。10:00〜15:10を7クールに分割し、1回30分以内で実施されます。\nPlaces: 小砂川海岸（旧小砂川海水浴場）\nCategory: water / outdoor\nSeason window: 2026-08-01–2026-08-01, 2026-08-08–2026-08-08\nSeason tags: midsummer\n",
+  "bytes": 150246,
+  "quality": 82
+ },
+ "ACT-0304": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0304.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): アクアパル カヌー体験教室\nSummary: 子吉川沿いのボートプラザ アクアパルで、指定管理者の由利本荘市スポーツ協会が夏期に単発開催するカヌー体験教室です。\nPlaces: ボートプラザ アクアパル\nCategory: water / outdoor\nSeason window: 2026-07-26–2026-07-26, 2026-08-23–2026-08-23, 2025-09-14–2025-09-14\nSeason tags: midsummer\n",
+  "bytes": 161870,
+  "quality": 82
+ },
+ "ACT-0306": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0306.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 西浜海水浴場（遊佐町）\nSummary: 遊佐町の西浜海水浴場。西浜コテージ村・キャンプ場、あぽん西浜、十六羅漢岩が隣接し、SEA TO SUMMITのスタート地点でもあります。\nPlaces: 西浜海水浴場・西浜コテージ村\nCategory: water / outdoor\nSeason window: 2026-07-17–2026-08-16\nSeason tags: midsummer, sunset\n",
+  "bytes": 152628,
+  "quality": 82
+ },
+ "ACT-0307": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0307.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 象潟海水浴場（にかほ市）\nSummary: にかほ市の象潟海水浴場。遊泳時間は9:00〜16:00で、隣接してキャンプ場があります。\nPlaces: 象潟海水浴場\nCategory: water / outdoor\nSeason window: 2026-07-18–2026-08-16\nSeason tags: midsummer, sunset\n",
+  "bytes": 111933,
+  "quality": 82
+ },
+ "ACT-0308": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0308.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 飛島海水浴場（酒田市）\nSummary: 透明度が高く泳ぐ魚が見える飛島の海水浴場です。公衆トイレ、更衣室（兼救護所）、シャワー、監視員がありますが、海の家はありません。\nPlaces: 飛島\nCategory: water / outdoor\nSeason window: 2026-07-18–2026-08-16\nSeason tags: midsummer, sunset\n",
+  "bytes": 238979,
+  "quality": 82
+ },
+ "ACT-0311": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0311.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): にかほの岩ガキ体験プログラム\nSummary: 漁師と一緒に、天然岩ガキを金づちで叩いて外殻の余分な部分を取り除く作業を体験します。\nPlaces: 象潟新産業支援センター「しまのま」\nCategory: farm_food / mixed\nSeason window: 07-01–08-31\nSeason tags: midsummer\n",
+  "bytes": 197965,
+  "quality": 82
+ },
+ "ACT-0405": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0405.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 桑ノ木台トレッキング（鳥海山案内人の会）\nSummary: 標高約690m・約8haの桑ノ木台湿原を、シャトルバスと案内人同行で歩きます。林道は一般車両が進入できないため、シャトルバスの運行期間が事実上の成立条件です。\nPlaces: 桑ノ木台湿原\nCategory: lowland_walk / outdoor\nSeason window: 2026-05-22–2026-06-14, 05-20–10-31\nSeason tags: alpine_flower, fresh_green\n",
+  "bytes": 227984,
+  "quality": 76
+ },
+ "ACT-0406": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0406.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 桑ノ木台湿原 林道徒歩往復（シャトルバス期間外）\nSummary: シャトルバスの運行期間外に桑ノ木台湿原へ向かう場合の唯一の自力手段です。ゲートから片道3.3km・徒歩50分程度の林道歩きを含め、往復で約4時間かかります。\nPlaces: 桑ノ木台湿原\nCategory: lowland_walk / outdoor\nSeason window: 05-20–10-31\nSeason tags: alpine_flower, fresh_green\n",
+  "bytes": 231913,
+  "quality": 70
+ },
+ "ACT-0407": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0407.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 竜ヶ原湿原 木道周回（祓川）\nSummary: 矢島口5合目・祓川に隣接する竜ヶ原湿原の木道を周回します。「逆さ鳥海」の撮影地として知られ、祓川ヒュッテ・キャンプ場・展望台が併設されています。\nPlaces: 竜ヶ原湿原、祓川（矢島口5合目）\nCategory: lowland_walk / outdoor\nSeason window: 05-01–10-31\nSeason tags: alpine_flower, autumn_leaves, fresh_green\n",
+  "bytes": 232301,
+  "quality": 82
+ },
+ "ACT-0411": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0411.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 天寿酒造 蔵見学\nSummary: 由利本荘市矢島町の天寿酒造で、平日の10:00と14:00に約1時間の蔵見学を受け付けています。酒蔵訪問記念のお猪口と仕込み水が土産になります。\nPlaces: 天寿酒造\nCategory: farm_food / indoor\nSeason window: 01-01–12-31\nSeason tags: \n",
+  "bytes": 167316,
+  "quality": 82
+ },
+ "ACT-0501": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0501.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海高原矢島スキー場\nSummary: 環鳥海地域で現存が確認できる唯一のリフト稼働ゲレンデです。フード付き高速クワッドリフト1本（乗車約4分）、最上部700m・最下部480m・標高差220m。\nPlaces: 鳥海高原矢島スキー場\nCategory: snow / outdoor\nSeason window: 2025-12-19–2026-03-22, 2026-12-18–2027-03-22\nSeason tags: snow\n",
+  "bytes": 180624,
+  "quality": 82
+ },
+ "ACT-0502": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0502.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 元滝伏流水スノートレック\nSummary: 積雪期の元滝伏流水をガイド同行で歩く、にかほ市観光協会の無料プログラムです。\nPlaces: 元滝伏流水\nCategory: snow / outdoor\nSeason window: 2026-02-01–2026-02-01, 2026-02-08–2026-02-08\nSeason tags: snow\n",
+  "bytes": 246741,
+  "quality": 82
+ },
+ "ACT-0503": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0503.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): にかほ DE スノートレッキング\nSummary: にかほ市観光協会が冬期に開催する無料のスノートレッキング。元滝伏流水スノートレックとは別枠のプログラムです。\nPlaces: \nCategory: snow / outdoor\nSeason window: 2026-01-25–2026-01-25, 2026-02-15–2026-02-15, 2026-02-22–2026-02-22\nSeason tags: snow\n",
+  "bytes": 210221,
+  "quality": 82
+ },
+ "ACT-0505": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0505.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 深雪を楽しむ ほでわらミニハイク\nSummary: NPO法人遊佐鳥海観光協会が主催する、昼食付きのスノーシューミニハイクです。集合・解散は農林漁業体験実習館さんゆう。\nPlaces: 農林漁業体験実習館さんゆう（遊佐町吉出）\nCategory: snow / outdoor\nSeason window: 2026-01-31–2026-01-31\nSeason tags: snow\n",
+  "bytes": 230435,
+  "quality": 82
+ },
+ "ACT-0506": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0506.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 早春の鳥海山 スノーシュートレッキング\nSummary: 遊佐鳥海観光協会が主催する早春のスノーシュートレッキング。2025年度は標高約900mの「がっつり班」と約600mの「ゆったり班」に分かれて実施されました。\nPlaces: 農林漁業体験実習館さんゆう（遊佐町吉出）\nCategory: snow / outdoor\nSeason window: 2026-03-07–2026-03-07\nSeason tags: snow, thaw\n",
+  "bytes": 184548,
+  "quality": 82
+ },
+ "ACT-0507": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0507.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海山麓 中島台 スノーシューハイク（モンベル）\nSummary: モンベル・アウトドア・チャレンジが主催する中島台のスノーシューハイク。中学生以上75歳以下という明確な年齢条件があります。\nPlaces: 中島台レクリエーションの森・獅子ヶ鼻湿原\nCategory: snow / outdoor\nSeason window: 2026-04-04–2026-04-04, 2026-04-11–2026-04-11\nSeason tags: snow, thaw\n",
+  "bytes": 202616,
+  "quality": 82
+ },
+ "ACT-0508": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0508.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): スノートレッキング体験（法体の滝・百宅／ホテルまさか）\nSummary: 由利本荘市鳥海町のホテルまさかが提供する冬季のスノートレッキング。法体の滝の氷瀑を見に行きます。料金は応相談で、宿泊または昼食利用者に限られます。\nPlaces: 法体の滝・玉田渓谷\nCategory: snow / outdoor\nSeason window: 01-01–03-31\nSeason tags: snow\n",
+  "bytes": 243895,
+  "quality": 82
+ },
+ "ACT-0509": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0509.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): ふれあいロッジ「スノーモビルランド」\nSummary: 南由利原青少年旅行村内でスノーモビルに乗れる由利本荘市の施設です。標準所要20分、歩くスキー・ソリ・チューブの貸出もあります。\nPlaces: 南由利原青少年旅行村\nCategory: snow / outdoor\nSeason window: 2026-12-02–2027-03-31\nSeason tags: snow\n",
+  "bytes": 160532,
+  "quality": 82
+ },
+ "ACT-0510": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0510.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海山のバックカントリースキー・スノーボード（春スキー）\nSummary: 鳥海ブルーラインが開通する4月下旬にシーズンインし、車で入れる鉾立・大平・祓川を拠点に滑走します。5月下旬以降は湯ノ台・祓川コースで続きます。地域として推奨するガイド手配窓口が示されていないアクティビティです。\nPlaces: 鉾立（象潟口5合目）、大平（吹浦口）、祓川（矢島口5合目）\nCategory: snow / outdoor\nSeason window: 04-21–06-30\nSeason tags: thaw, snow\n",
+  "bytes": 149024,
+  "quality": 82
+ },
+ "ACT-0601": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0601.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 遊佐町の無料レンタサイクル\nSummary: 遊佐鳥海観光協会が2拠点（JR遊佐駅＝ゆざっとプラザ／鳥海温泉遊楽里）で普通タイプ5台ずつを無料貸出しています。遊佐駅はヘルメット完備。\nPlaces: ゆざっとプラザ（JR遊佐駅）、鳥海温泉 遊楽里\nCategory: cycling_drive / outdoor\nSeason window: 01-01–12-31\nSeason tags: fresh_green, midsummer, autumn_leaves\n",
+  "bytes": 167415,
+  "quality": 82
+ },
+ "ACT-0602": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0602.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 酒田市の観光レンタサイクル（飛島を含む）\nSummary: 酒田市が市内9か所で無料貸出している観光用自転車です。飛島の旧西村食堂も貸出拠点で、島は小さく短時間で回れます。\nPlaces: 飛島\nCategory: cycling_drive / outdoor\nSeason window: 03-21–11-30\nSeason tags: fresh_green, midsummer, autumn_leaves, sunset\n",
+  "bytes": 192107,
+  "quality": 82
+ },
+ "ACT-0603": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0603.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): E-Bikeレンタル（ニカホアウトドアベース）\nSummary: mont-bell社製E-バイクをヘルメット・傷害保険込みで借りられます。市内散策向けに20分（約5.4km）〜3時間30分（約48.2km）の5コースが設定されています。\nPlaces: ニカホアウトドアベース／mont-bellにかほ店\nCategory: cycling_drive / outdoor\nSeason window: 04-01–11-30\nSeason tags: fresh_green, midsummer, autumn_leaves\n",
+  "bytes": 185969,
+  "quality": 82
+ },
+ "ACT-0604": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0604.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 仁賀保高原のレンタサイクル（ひばり荘）\nSummary: 仁賀保高原ひばり荘でマウンテンバイク・電動自転車・2人乗り自転車を借り、風車と鳥海山を眺めながら大小の湖沼を周遊する5kmの自転車専用コースを走ります。\nPlaces: 仁賀保高原\nCategory: cycling_drive / outdoor\nSeason window: 04-21–11-10\nSeason tags: fresh_green, midsummer, autumn_leaves, starry_sky\n",
+  "bytes": 212350,
+  "quality": 82
+ },
+ "ACT-0605": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0605.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海ブルーライン ドライブ\nSummary: 海抜0mから5合目・鉾立（約1,150m）へ一気に登る観光山岳道路です。総延長34.9km、通行無料。日本海・飛島・奈曽渓谷の展望があります。\nPlaces: 鳥海ブルーライン、鉾立（象潟口5合目）\nCategory: cycling_drive / outdoor\nSeason window: 2026-04-24–2026-11-03, 04-21–11-05\nSeason tags: fresh_green, autumn_leaves, sunset\n",
+  "bytes": 217128,
+  "quality": 76
+ },
+ "ACT-0606": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0606.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海ブルーラインの雪の回廊\nSummary: 4月下旬の開通直後、除雪でできた雪壁の間を走行できます。存在するのは開通直後の数週間だけで、高さも年により大きく変わります。\nPlaces: 鳥海ブルーライン\nCategory: cycling_drive / outdoor\nSeason window: 2026-04-17–2026-05-17, 04-21–05-20\nSeason tags: thaw, snow\n",
+  "bytes": 167008,
+  "quality": 82
+ },
+ "ACT-0701": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0701.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 土田牧場\nSummary: 仁賀保高原のジャージー牛の放牧牧場です。乳製品の飲食・購入ができ、フードショップ「ミルクハウス」、レストラン「ヨーデル」、全天候型の「サンバレーファミリーランド」があります。\nPlaces: 土田牧場、仁賀保高原\nCategory: farm_food / mixed\nSeason window: 01-02–12-31\nSeason tags: fresh_green, midsummer, autumn_leaves\n",
+  "bytes": 239544,
+  "quality": 82
+ },
+ "ACT-0702": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0702.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): ポニー乗馬（ポニーランド花立）\nSummary: 鳥海高原花立牧場公園内にあるポニーランド花立のポニー乗馬です。由利本荘市の「子供の国」とは別主体・別所在地の施設です。\nPlaces: 鳥海高原花立牧場公園・花立堤\nCategory: farm_food / outdoor\nSeason window: 01-01–12-31\nSeason tags: fresh_green, midsummer, autumn_leaves\n",
+  "bytes": 224643,
+  "quality": 76
+ },
+ "ACT-0703": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0703.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 乗馬体験（ゆり高原ホースパーク）\nSummary: 由利本荘市黒沢のゆり高原ホースパークで、引き馬・体験乗馬レッスン・一般騎乗・ホーストレッキング・えさやりができます。完全予約制です。\nPlaces: ゆり高原ホースパーク\nCategory: farm_food / outdoor\nSeason window: 01-01–12-31\nSeason tags: fresh_green, autumn_leaves\n",
+  "bytes": 248027,
+  "quality": 82
+ },
+ "ACT-0704": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0704.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 経産牛畜産プログラム（株式会社ロンド）\nSummary: 和牛繁殖農家の仕事を理解し、年に一度の「牛の放牧」や出荷前の牛とのふれあいを体験するプログラムです。\nPlaces: 象潟新産業支援センター「しまのま」\nCategory: farm_food / mixed\nSeason window: 01-01–12-31\nSeason tags: \n",
+  "bytes": 201400,
+  "quality": 82
+ },
+ "ACT-0705": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0705.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): にかほの農業プログラム（株式会社ロンド）\nSummary: にかほ市で3時間の農業体験を行うプログラムです。定員は1名と少なく、1か月前までの予約が必要です。\nPlaces: 象潟新産業支援センター「しまのま」\nCategory: farm_food / outdoor\nSeason window: 04-01–11-30\nSeason tags: fresh_green, midsummer, autumn_leaves\n",
+  "bytes": 229936,
+  "quality": 76
+ },
+ "ACT-0706": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0706.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): ぶどう狩り（ハーブワールドAKITA）\nSummary: 由利本荘市西目町のハーブワールドAKITAで約60分のぶどう狩りができます。料金は摘み取った分の量売です。\nPlaces: ハーブワールドAKITA\nCategory: farm_food / outdoor\nSeason window: 08-11–09-20\nSeason tags: midsummer, autumn_leaves\n",
+  "bytes": 219327,
+  "quality": 76
+ },
+ "ACT-0707": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0707.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): そば打ち体験（四季の森 しらい自然館）\nSummary: 遊佐町白井新田の交流体験型宿泊施設「四季の森 しらい自然館」で、そば粉500g・4人分を1セットとして打ちます。2セット（8人分）以上から受け付けます。\nPlaces: 四季の森 しらい自然館\nCategory: farm_food / indoor\nSeason window: 01-01–12-31\nSeason tags: \n",
+  "bytes": 159551,
+  "quality": 82
+ },
+ "ACT-0802": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0802.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 森子大物忌神社・滝沢口登拝道のフットパス\nSummary: 国史跡「鳥海山」に含まれる滝沢修験の拠点で、江戸時代の古道の姿を残す300段の参道と展望所を歩きます。\nPlaces: 森子大物忌神社\nCategory: culture_faith / outdoor\nSeason window: 04-01–11-30\nSeason tags: fresh_green, autumn_leaves\n",
+  "bytes": 244011,
+  "quality": 64
+ },
+ "ACT-0803": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0803.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海山国際禅堂（高建寺）の座禅体験\nSummary: 由利本荘市矢島町の鳥海山国際禅堂（高建寺）で、座禅・写経・法話を体験します。1泊体験も可能です。\nPlaces: 鳥海山国際禅堂（高建寺）\nCategory: culture_faith / indoor\nSeason window: 04-11–11-30\nSeason tags: \n",
+  "bytes": 98036,
+  "quality": 82
+ },
+ "ACT-0804": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0804.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 杉沢比山の鑑賞\nSummary: 国指定重要無形民俗文化財「杉沢比山」を杉沢熊野神社（遊佐町蕨岡地区杉沢）で鑑賞します。8月6日「仕組」、15日「本舞」、20日「神送り」の3日に上演されます。\nPlaces: 杉沢熊野神社\nCategory: culture_faith / outdoor\nSeason window: 08-06–08-06, 08-15–08-15, 08-20–08-20\nSeason tags: midsummer\n",
+  "bytes": 175486,
+  "quality": 82
+ },
+ "ACT-0805": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0805.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 小滝のチョウクライロ舞の観覧\nSummary: 国指定重要無形民俗文化財「小滝のチョウクライロ舞」を、にかほ市象潟町小滝の金峰神社境内 土舞台で観覧します。5月最終土曜開催、観覧無料。\nPlaces: 金峰神社 土舞台（小滝）、奈曽の白滝・金峰神社\nCategory: culture_faith / outdoor\nSeason window: 2026-05-30–2026-05-30, 05-25–05-31\nSeason tags: fresh_green\n",
+  "bytes": 249155,
+  "quality": 76
+ },
+ "ACT-0808": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0808.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 十六羅漢まつり\nSummary: 遊佐町吹浦の十六羅漢岩で行われる海上安全祈願式典です。見学無料。2026年は7月25日18:00からの開催でした。\nPlaces: 十六羅漢岩\nCategory: culture_faith / outdoor\nSeason window: 2026-07-25–2026-07-25\nSeason tags: midsummer, sunset\n",
+  "bytes": 181015,
+  "quality": 82
+ },
+ "ACT-0809": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0809.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 旧青山本邸の見学\nSummary: ニシン漁で成功した青山留吉の生涯を伝える遊佐町の歴史施設です。季節ごとに展示替えがあり、2月下旬〜4月上旬は雛祭りの展示が行われます。\nPlaces: 旧青山本邸\nCategory: culture_faith / indoor\nSeason window: 01-01–12-31\nSeason tags: \n",
+  "bytes": 160824,
+  "quality": 82
+ },
+ "ACT-0811": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0811.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 遊佐町歴史民俗学習館の見学と体験（豆払き・米粉ひき・脱穀）\nSummary: 旧中学校校舎を活用した資料館で、明治〜昭和の生活用具・農機具約4,000点を展示します。豆払き・米粉ひき・脱穀の体験ができます。入館無料。\nPlaces: 遊佐町歴史民俗学習館\nCategory: culture_faith / indoor\nSeason window: 01-04–12-28\nSeason tags: \n",
+  "bytes": 201762,
+  "quality": 82
+ },
+ "ACT-0901": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0901.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): ジオガイドと歩く滝めぐり（元滝・奈曽の白滝ほか）\nSummary: 鳥海山・飛島ジオパーク ガイドの会による約2時間の滝めぐりガイドです。元滝伏流水・奈曽の白滝などを、地形と湧水のしくみの解説付きで巡ります。\nPlaces: 元滝伏流水、奈曽の白滝・金峰神社\nCategory: nature_observation / outdoor\nSeason window: 04-01–11-30\nSeason tags: fresh_green, autumn_leaves\n",
+  "bytes": 248969,
+  "quality": 70
+ },
+ "ACT-0902": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0902.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 飛島のバードウォッチング\nSummary: 渡り鳥の重要中継地である飛島で、春と秋の渡りの時期に野鳥を観察します。酒田市がバードウォッチャー向けの「鳥屋版とびしま地図」を提供しています。\nPlaces: 飛島\nCategory: nature_observation / outdoor\nSeason window: 04-01–05-31, 09-01–11-15\nSeason tags: fresh_green, autumn_leaves, sunset\n",
+  "bytes": 220856,
+  "quality": 82
+ },
+ "ACT-0903": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0903.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 猛禽類保護センター（鳥海イヌワシみらい館）の見学\nSummary: 環境省の野生生物保護センターで、イヌワシの保護・調査拠点と展示室があります。入館無料ですが、冬期の休館日が多い点に注意が必要です。\nPlaces: 猛禽類保護センター（鳥海イヌワシみらい館）\nCategory: nature_observation / indoor\nSeason window: 01-01–12-31\nSeason tags: \n",
+  "bytes": 176856,
+  "quality": 82
+ },
+ "ACT-0904": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0904.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 秋田県営 鉾立ビジターセンターの見学\nSummary: 鳥海ブルーライン5合目・鉾立にあるジオパーク学習の拠点です。展示室とワークスペースがあり、入館無料。営業期間は道路の開通期間に連動します。\nPlaces: 鉾立ビジターセンター、鉾立（象潟口5合目）\nCategory: nature_observation / indoor\nSeason window: 2026-04-17–2026-10-31, 2025-04-28–2025-10-31\nSeason tags: fresh_green, autumn_leaves, sunset\n",
+  "bytes": 166986,
+  "quality": 82
+ },
+ "ACT-0905": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0905.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): サケの遡上・採捕見学（月光川水系）\nSummary: 月光川水系4か所の採捕場で、親鮭から採卵し稚魚を育成・放流する人工孵化事業の作業を見学できます。見学無料で、鮭の購入も可能です。\nPlaces: 月光川水系のサケ採捕場、牛渡川\nCategory: nature_observation / outdoor\nSeason window: 10-01–12-31\nSeason tags: salmon_run, autumn_leaves\n",
+  "bytes": 237348,
+  "quality": 82
+ },
+ "ACT-0907": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-0907.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海山麓の湧水めぐり\nSummary: 元滝伏流水・丸池様・牛渡川・胴腹滝・出つぼ・釜磯を巡り、鳥海山に降った雪や雨が地下を通って湧き出す仕組みを体感します。いずれも無料。\nPlaces: 元滝伏流水、丸池様、牛渡川、胴腹滝、釜磯海岸\nCategory: nature_observation / outdoor\nSeason window: 01-01–12-31\nSeason tags: fresh_green, midsummer, autumn_leaves\n",
+  "bytes": 230059,
+  "quality": 76
+ },
+ "ACT-1001": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1001.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海温泉保養センター あぽん西浜 日帰り入浴\nSummary: 遊佐町吹浦の西浜にある公共の温泉保養センターです。朝6時から入れるため、登山後や早朝行動後の立ち寄りに使えます。施設前に無料の足湯「湯っ足」があります。\nPlaces: 鳥海温泉保養センター あぽん西浜、西浜海水浴場・西浜コテージ村\nCategory: stay_relax / indoor\nSeason window: 01-01–12-31\nSeason tags: sunset\n",
+  "bytes": 158884,
+  "quality": 82
+ },
+ "ACT-1002": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1002.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 道の駅象潟「ねむの丘」展望温泉「眺海の湯」\nSummary: 道の駅象潟ねむの丘4階の展望温泉です。90分券と1日券（休憩室利用）の2種類があり、日本海と鳥海山を望めます。\nPlaces: 道の駅象潟「ねむの丘」\nCategory: stay_relax / indoor\nSeason window: 01-01–12-31\nSeason tags: sunset\n",
+  "bytes": 154779,
+  "quality": 82
+ },
+ "ACT-1004": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1004.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 滝の小屋に泊まる（湯ノ台口）\nSummary: 湯ノ台口の車道終点から徒歩約20分、標高約1,280mにある遊佐町営の山小屋です。管理人不在時は避難小屋として機能します。\nPlaces: 湯ノ台口・滝の小屋\nCategory: stay_relax / indoor\nSeason window: 2026-06-22–2026-10-12\nSeason tags: alpine_flower, autumn_leaves, starry_sky\n",
+  "bytes": 167307,
+  "quality": 82
+ },
+ "ACT-1005": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1005.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 祓川ヒュッテに泊まる（矢島口5合目）\nSummary: 矢島口5合目・約1,200mの簡易宿泊施設兼避難小屋です。温水シャワー（1回500円）と水道があります。宿泊料が発生するのは管理人（宿直）がいる日だけです。\nPlaces: 祓川（矢島口5合目）、竜ヶ原湿原\nCategory: stay_relax / indoor\nSeason window: 2026-04-24–2026-10-31\nSeason tags: alpine_flower, autumn_leaves, thaw, starry_sky\n",
+  "bytes": 149055,
+  "quality": 82
+ },
+ "ACT-1006": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1006.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鉾立山荘に泊まる（象潟口5合目）\nSummary: 象潟口5合目・約1,150mの前泊拠点です。1泊2,200円で、毛布・布団・ガス栓・シャワーが有料オプションになります。予約は電話のみで、受付開始日が固定告示されます。\nPlaces: 鉾立（象潟口5合目）\nCategory: stay_relax / indoor\nSeason window: 2026-04-24–2026-10-31\nSeason tags: sunrise, sunset, alpine_flower, autumn_leaves\n",
+  "bytes": 138182,
+  "quality": 82
+ },
+ "ACT-1008": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1008.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 祓川キャンプ場\nSummary: 矢島口5合目・祓川にある無料のキャンプ場です。竜ヶ原湿原と祓川ヒュッテに隣接し、鳥海山登山の前泊拠点になります。\nPlaces: 祓川（矢島口5合目）\nCategory: stay_relax / outdoor\nSeason window: 2026-04-24–2026-10-31, 04-21–10-31\nSeason tags: alpine_flower, autumn_leaves, starry_sky\n",
+  "bytes": 214079,
+  "quality": 76
+ },
+ "ACT-1009": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1009.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 法体園地キャンプ場\nSummary: 由利本荘市鳥海町百宅の法体の滝に隣接する無料のフリーサイトです。申込不要・管理人不在で、炊事場・東屋・フリーWi-Fiがあります。\nPlaces: 法体園地、法体の滝・玉田渓谷\nCategory: stay_relax / outdoor\nSeason window: 05-01–11-20\nSeason tags: fresh_green, midsummer, autumn_leaves, starry_sky\n",
+  "bytes": 233326,
+  "quality": 70
+ },
+ "ACT-1013": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1013.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 仁賀保高原キャンプ場\nSummary: 標高約500mの仁賀保高原にあるキャンプ場ですが、給水管破損により当面の間一時閉鎖されています。高原そのものは訪問可能です。\nPlaces: 仁賀保高原\nCategory: stay_relax / outdoor\nSeason window: 05-01–11-10\nSeason tags: fresh_green, midsummer, autumn_leaves, starry_sky\n",
+  "bytes": 216727,
+  "quality": 82
+ },
+ "ACT-1101": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1101.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海山 SEA TO SUMMIT\nSummary: 海（カヤック約4km）・里（自転車約21km）・山（登山約7km）をつなぐモンベルの環境スポーツイベントです。遊佐町西浜海岸をスタートし、第1ゴールが御浜神社、第2ゴールが鳥海山大物忌神社（山頂本社）です。\nPlaces: 西浜海水浴場・西浜コテージ村、鉾立（象潟口5合目）、御浜、新山（鳥海山山頂）\nCategory: event / outdoor\nSeason window: 2026-08-22–2026-08-23\nSeason tags: midsummer, alpine_flower\n",
+  "bytes": 149142,
+  "quality": 82
+ },
+ "ACT-1102": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1102.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 秋田トライアスロン芭蕉レース象潟大会\nSummary: にかほ市象潟で開催されるトライアスロン大会です。開催日は象潟海水浴場が終日遊泳不可になるなど、周辺の海岸利用に制限がかかります。\nPlaces: 象潟海水浴場、象潟・九十九島\nCategory: event / outdoor\nSeason window: 2026-07-26–2026-07-26\nSeason tags: midsummer\n",
+  "bytes": 151331,
+  "quality": 82
+ },
+ "ACT-1103": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1103.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 矢島カップ Mt.鳥海バイシクルクラシック\nSummary: 由利本荘市矢島で開催される自転車レースです。2026年は第39回で、1stステージが個人タイムトライアル、2ndステージが祓川までのマスドスタートレースです。\nPlaces: 由利本荘市矢島町（矢島カップ会場）、祓川（矢島口5合目）\nCategory: event / outdoor\nSeason window: 2026-08-01–2026-08-01, 2026-08-02–2026-08-02\nSeason tags: midsummer\n",
+  "bytes": 230244,
+  "quality": 76
+ },
+ "ACT-1104": {
+  "alt": "イメージ（AI 生成）",
+  "generated_at": "2026-10-21",
+  "model": "gpt-image-2 (Codex image_gen)",
+  "prompt": "Generate ONE photorealistic travel photo (landscape, 4:3, ~1024x768) that gives a visitor a feel for this activity in Chokai Quasi-National Park (Akita/Yamagata, northern Japan). Save it as ACT-1104.png in the current directory. No text, no signage, no logos, no readable faces (people may appear small and from behind if the activity involves people). Natural light, typical weather for the season. Keep the scenery plausible for the real place; do not invent buildings or landmarks. If you have no image-generation tool, reply NO_IMAGE_TOOL and create nothing. \nActivity (Japanese): 鳥海山7合目横断トレッキング（遊佐鳥海観光協会）\nSummary: 遊佐鳥海観光協会が2026年8月29日に開催する単発の7合目横断トレッキングです。2026年6月時点で満員となっています。\nPlaces: 大平（吹浦口）、御浜、鉾立（象潟口5合目）\nCategory: event / outdoor\nSeason window: 2026-08-29–2026-08-29\nSeason tags: alpine_flower\n",
+  "bytes": 229856,
+  "quality": 76
+ }
+}

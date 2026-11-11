@@ -1,0 +1,185 @@
+"""横断設定（core層）。環境変数 or .env で上書きする。
+
+既定値の根拠は docs/03_tools_and_eval.md（§1.2 VRAM予算・§2 ツール仕様・§3 ループ契約）
+および docs/02R_retrieval_results.md §1（採用構成）。
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# .../backend/app/core/settings.py → parents[2] = backend, parents[3] = リポジトリルート
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_REPO_ROOT = _BACKEND_DIR.parent
+
+
+class Settings(BaseSettings):
+    stt_url: str | None = None
+    admin_names: str = "haruka"
+    admin_passphrase: str | None = None
+    model_display_names: dict[str, str] = Field(default_factory=lambda: {
+        "cyankiwi/Qwen3.8-27B-AWQ-INT4": "Qwen3.8 27B",
+        "cyankiwi/Qwen3.5-9B-AWQ-4bit": "Qwen3.5 9B",
+    })
+    model_switcher_url: str = ""
+    vllm_fast_base_url: str = "http://localhost:8000/v1"
+    vllm_fast_model: str = "cyankiwi/Qwen3.5-9B-AWQ-4bit"
+    model_config = SettingsConfigDict(
+        env_file=(_BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    intake_questions: bool = True
+    intake_voi: bool = True
+    intake_agent_questions: bool = True
+    intent_llm_enabled: bool = True
+    question_writer: bool = True
+    question_writer_timeout_s: float = 6.0
+    question_writer_temperature: float = 0.7
+    experience_options: bool = Field(default=True, description="体験を選ぶ段（計画30）。研究の比較で切れる")
+
+    # --- パス ---
+    knowledge_dir: Path = _REPO_ROOT / "chokai_knowledge"
+    cache_dir: Path = _BACKEND_DIR / ".cache"
+    # RAG対象は01〜12編と15編（要件D3。13・14編とREADMEは対象外）。15編（獅子ヶ鼻湿原フィールドガイド）は
+    # 2026-10-12 に追加: 64問 46→52・46問は退行なし（eval/results/2026-10-12-k-*）
+    corpus_file_pattern: str = r"^(0[1-9]|1[0-2]|15)_.*\.md$"
+
+    # --- モデル（02R §1 の採用構成。アダプタ層の背後で差し替え可能に保つ） ---
+    dense_model: str = "cl-nagoya/ruri-v3-310m"
+    dense_query_prefix: str = "検索クエリ: "
+    dense_doc_prefix: str = "検索文書: "
+    sparse_model: str = "BAAI/bge-m3"
+    # R12: bge-reranker-v2-m3 から差し替え。JQaRA 1,667問で nDCG@10 0.673→0.869、568M→315M
+    reranker_model: str = "cl-nagoya/ruri-v3-reranker-310m"
+    # 単機構成では cpu（GPUは LLM が使う。03編 §1.2）。検索専用サーバー時は cuda
+    embed_device: str = "cpu"
+    embed_batch_size: int = 32
+    sparse_max_length: int = 2048
+    reranker_max_length: int = 1024
+
+    # --- チャンク（02R §1: C4 = ###単位 → 800字再分割・行境界・表保護・パンくず前置） ---
+    chunk_target_chars: int = 800
+    chunk_hard_chars: int = 1600
+    chunk_overlap_lines: int = 2
+
+    # --- 検索（03編 §2.1） ---
+    rrf_k: int = 60
+    rerank_enabled: bool = False  # R2: 単機構成の既定は off
+    rerank_pool: int = 20
+    no_hit_threshold: float = 0.85  # R3
+    top_k_default: int = 5  # R1
+    top_k_retry: int = 3  # 03編 §3: 同一ターン2回目以降の既定
+    top_k_max: int = 10
+    # 21編 §17: 上位 k 件にクエリの語のそろう行が無いとき、この件数までの中から1件だけ繰り上げる（0で無効）
+    search_promote_pool: int = 10
+    # fail64_analysis 3章 a: 問い・クエリの語のうち、ナレッジのこの編数以下にしか出ない語は、その語を含む節を
+    # 検索結果に1件入れる（0で無効。「喫煙」＝1編、「ニホンカモシカ」＝3編）
+    search_rare_term_max_docs: int = 3
+    max_queries: int = 3  # 03編 §2.1: queries は1〜3本
+    section_context_max_chars: int = 3000
+
+    # --- grep（03編 §2.2） ---
+    grep_max_matches_default: int = 8
+    grep_max_matches_limit: int = 20
+    grep_context_max_chars: int = 800
+
+    # --- エージェントループの予算（03編 §3。usecases 層が参照する） ---
+    loop_max_tool_calls: int = 6
+    # 05編 §7.1-1: 未検索のまま事前知識で答え、それらしい出典を書く失敗への構造的対策。
+    # ターン最初の LLM 呼び出しだけ tool_choice="required" にし、ツールを1回も呼ばずに
+    # 本文を書き始められなくする。挨拶・範囲外の逃げ道として scope_note を用意する
+    force_first_tool_call: bool = True
+    tool_result_max_chars: int = 6000
+    # 03編 §3 は 12000 字だが、それは system プロンプト約2,000トークン想定の値だった。
+    # 実測ではプロンプト3.4k＋ツール定義2.1k＝5.5kトークンを常に積むため、
+    # 12000字（≈8.9kトークン）＋出力枠1536 で 16384 をわずかに超える組み合わせがある
+    # （v4 の46問ランで E04・H02 が HTTP 400 = 16385/16384 で落ちた）。11000字で約500トークンの余裕を残す。
+    # 21編 D3（§14）: plan_day の定義（約990トークン）とプロンプトの「プラン」節（約230）、
+    # plan_state があるときの「現在のプラン」（約210）で固定分が 5.0k→6.3〜6.5k トークンに増えた。
+    # 46問の再生で最大 13.9k（11000字・要約なし）になったため 9500字に下げ、履歴に約1.7kトークンを残す
+    turn_context_budget_chars: int = 9500
+    # 04編 §4 の別名。CONTEXT_CHAR_BUDGET でも上書きできるようにする
+    context_char_budget: int | None = None
+
+    # --- LLM（04編 §4。usecases 層のみが使う。crud 層は LLM を知らない） ---
+    vllm_extra_base_urls: str = ""
+    vllm_base_url: str = "http://localhost:8000/v1"
+    # 2026-09-23 利用者決定で Qwen3.8-27B（dense 27B・AWQ INT4・21GB）へ切替（05編 §8）。
+    # 旧既定 cpatonn/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit は VLLM_MODEL で戻せる。
+    vllm_model: str = "cyankiwi/Qwen3.8-27B-AWQ-INT4"
+    vllm_api_key: str = "EMPTY"  # vLLM は認証なし。OpenAI クライアントが必須にするためのダミー
+    # 温度は接地優先の低温（05編 §2 の反復で決めた値）。top_p/top_k は Qwen3.8 モデルカードの
+    # 非thinkingモード推奨値。presence_penalty（カード推奨1.5）は言語混在の副作用が記載されているため既定0
+    llm_temperature: float = 0.2
+    llm_top_p: float = 0.8
+    llm_top_k: int = 20
+    llm_presence_penalty: float = 0.0
+    # Qwen3.8 は thinking が既定で ON。chat_template_kwargs.enable_thinking=False で切る。
+    # thinking を ON にすると推論トークンが llm_max_tokens を食い潰し、本文が空になる
+    # （2026-09-23 の評価で安全の質問が空応答になった原因）。ON にするなら llm_max_tokens も上げる
+    llm_enable_thinking: bool = False
+    llm_reasoning_effort: str | None = None  # thinking ON 時のみ: xhigh / medium / low
+    llm_max_tokens: int = 1536
+    llm_timeout_s: float = 120.0
+    # 応答トークンの猶予窓（04編 §2.2: ツール引数生成中のトークンは流さない）。
+    # モデル1回の生成の先頭がこの字数に達するまでは送出を保留し、
+    # その間に tool_call が現れた場合は本文を1文字も流さずに破棄する。
+    stream_token_grace_chars: int = 48
+    # 21編 §17: 通常のターンの本文を流し終えてから照合し、違反があれば SSE answer_replace で差し替える
+    answer_check_enabled: bool = True
+    # 照合に落ちた本文の LLM による書き直し（1回だけ・温度0）。出力枠は回答（2〜5文・出典つき）が入る程度
+    answer_rewrite_max_tokens: int = 700
+    answer_rewrite_timeout_s: float = 30.0
+    # 21編 §17: プランと一緒に個別の事実を聞かれたとき、plan_day のあとに検索を1回だけ許す
+    allow_search_after_plan: bool = True
+    # fact_audit S005・E02: 通常のターンの本文が「ナレッジでは確認できませんでした」等を含むとき、
+    # 話題の語（言い換えの組）でコードが1回だけ裏取りし、新しい根拠があれば回答を1回だけ書き直す
+    absence_recheck_enabled: bool = True
+    # fact_audit 3章: 通常の答えの末尾に、問いの場所・行為に合う安全上の注意（gate_rules の文。最大2件）を足す
+    caveats_enabled: bool = True
+
+    # --- 気象庁（21編 §5.3。crud/jma_client.py が使う） ---
+    # False にすると取得せず「不明」として計画する（オフライン開発・評価用）
+    jma_enabled: bool = True
+    jma_timeout_s: float = 5.0
+
+    # --- ルート検索（OSRM。計画5・設計書 §6 (E)。crud 層が使う。ルートは表示だけで計画には使わない） ---
+    # ホストから使う既定は compose の公開ポート 5000。compose 内の backend は OSRM_BASE_URL で osrm:5000 に向ける
+    osrm_base_url: str = "http://localhost:5000"
+    # 設計書 2026-10-20 §3：徒歩は別の OSRM サービスを使う。
+    osrm_foot_base_url: str = "http://localhost:5001"
+    osrm_timeout_s: float = 5.0
+    # False にすると問い合わせず「ルートは出せない」として扱う（OSRM を立てない開発・評価用）
+    osrm_enabled: bool = True
+
+    # --- 計画エンジン（21編 §3〜§6。crud/activity_store.py・usecases/planning が使う） ---
+    # 体験・場所・判定規則・二次交通・確認先の JSON の置き場所
+    knowledge_data_dir: Path = _REPO_ROOT / "chokai_knowledge" / "data"
+
+    # --- 永続化（実地実験の設計書: docs/superpowers/specs/ の登録・保存の章。PostgreSQL） ---
+    # ホストから使う既定は compose の公開ポート 5433。compose 内の backend は DATABASE_URL で postgres:5432 に向ける
+    database_url: str = "postgresql+asyncpg://chokai:chokai@localhost:5433/chokai"
+    db_echo: bool = False
+    # セッション Cookie の Secure 属性（§3.1）。HTTPS で公開するときに True（COOKIE_SECURE=true）
+    cookie_secure: bool = False
+
+    # --- API（04編 §1・06編） ---
+    chat_max_concurrent: int | None = Field(default=None, ge=1)
+    max_request_chars: int = 2000
+    cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
+
+    @property
+    def turn_budget_chars(self) -> int:
+        """同一ターンのツール結果の累積上限（03編 §3 / 04編 §4 CONTEXT_CHAR_BUDGET）。"""
+        return self.context_char_budget or self.turn_context_budget_chars
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

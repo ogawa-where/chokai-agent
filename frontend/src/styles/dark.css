@@ -1,0 +1,129 @@
+/* 暖かい炭色の地と読みやすい文字色。 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --answer-mark: #5A4720;
+    color-scheme: dark;
+
+    /* --- Surface --- */
+    --background: #22211F;
+    --surface-soft: #292826;
+    --card: #2C2B28;
+    --surface-cream-strong: #343A33;
+    --popover: #2C2B28;
+    --user-bubble: #343A33;
+    /* 濃色のボタンは反転（明るい面＋濃い字） */
+    --surface-dark: #ECE8E1;
+    --surface-dark-elevated: #E9E6DF;
+    --surface-dark-soft: #F2F0EB;
+
+    /* --- Text --- */
+    --foreground: #ECE8E1;
+    --body-strong: #E0DBD3;
+    --body: #E0DBD3;
+    --card-foreground: #ECE8E1;
+    --popover-foreground: #ECE8E1;
+    --muted-foreground: #B2ACA2;
+    --muted-soft: #A8A298;
+    --on-dark: #22211F;
+    --on-dark-soft: #3A3834;
+
+    /* --- Brand（暗い地のリンク色） --- */
+    --accent-amber: #D9A85A;
+    --accent-amber-text: #D9A85A;
+    --accent-teal: #4F8F8C;
+    --success: #9CCBA8;
+    --warning: #D9A85A;
+    --primary: #9CCBA8;
+    --primary-active: #B2D8BC;
+    --primary-disabled: #343330;
+    --primary-disabled-foreground: var(--muted-foreground);
+    --primary-disabled-border: var(--border);
+    --primary-foreground: #1D2620;
+
+    /* --- 補助面 --- */
+    --secondary: #292826;
+    --secondary-foreground: #ECE8E1;
+    --muted: #292826;
+    --accent: #343A33;
+    --accent-foreground: #ECE8E1;
+
+    /* --- Semantic --- */
+    --delete-text: #F08A84;
+    --destructive: #F08A84;
+    --destructive-foreground: #22211F;
+
+    /* --- Line / Input --- */
+    --border: #3A3936;
+    --border-soft: #3A3936;
+    --input: #2C2B28;
+    --input-background: #2C2B28;
+    --input-border: #8A857C;
+    --switch-background: #3A3936;
+    --ring: #9CCBA8;
+
+    /* --- 注意の3段階（plan.css） --- */
+    --level-stop-bg: #292826;
+    --level-stop-line: #d46a6a;
+    --level-stop-tag-bg: #343330;
+    --level-stop-ink: #f7cdc9;
+    --level-caution-bg: #292826;
+    --level-caution-line: #D9A85A;
+    --level-caution-tag-bg: #343330;
+    --level-caution-ink: #f6dcb0;
+    --level-check-bg: #292826;
+    --level-check-line: #3A3936;
+    --level-check-tag-bg: #343330;
+    --level-check-ink: #E0DBD3;
+
+    /* 地図の所要時間と確認欄を暗い面に揃える。 */
+    --route-label-overlay: var(--card);
+    --notice-check-overlay: var(--card);
+    --accent-soft: #2F3A31;
+    --condition-hover: #3A493D;
+    --accent-soft-foreground: #C9E2CF;
+    --shadow-composer: none;
+    --shadow-card: none;
+  }
+
+  .free-note {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+
+  .level-check {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    color: var(--muted-foreground);
+  }
+
+  /* カードの中の「確認」の地（明るいテーマは白っぽく抜いている） */
+  .slot-card .notice-check {
+    background: var(--card);
+  }
+
+  /* 地図（タイルは明るいまま）: ピンの色は plan.css で固定。出典表示だけ暗い面に揃える */
+  /* 地図の地は明るいまま（落とすだけ）なので、経路の線は明るい画面と同じ濃い緑に（淡い緑は沈む）。 */
+  .plan-map path.route-line {
+    stroke: #3E7656;
+  }
+  .plan-map.leaflet-container {
+    background: var(--primary-disabled);
+  }
+  /* ベクトル地図も tilePane 内なので、canvas を含めて同じ明るさにする。 */
+  .plan-map .leaflet-tile-pane {
+    filter: brightness(0.78) contrast(1.05);
+  }
+  .plan-map.leaflet-container .leaflet-control-attribution,
+  .plan-map .leaflet-container .leaflet-control-attribution {
+    background: var(--card);
+    color: var(--muted-foreground);
+  }
+  .plan-map.leaflet-container .leaflet-control-attribution a,
+  .plan-map .leaflet-container .leaflet-control-attribution a {
+    color: inherit;
+  }
+}

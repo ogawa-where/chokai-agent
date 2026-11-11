@@ -1,0 +1,140 @@
+"""永続化の表（crud層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
+
+列は設計書 §4.2 の表に、repos.py の行が持つ列（plan_snapshots.seq・undo_of・trigger、
+saved_plans.content_hash）を足したもの。JSON は JSONB。時刻はすべて timestamptz。
+移行は alembic/versions/ に手書きで固定する（ここを変えたら移行も足す）。
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+TZ = DateTime(timezone=True)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("login_id", name="uq_users_login_id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    login_id: Mapped[str] = mapped_column(String(64))
+    display_name: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(String(16), server_default="member")
+    lang: Mapped[str] = mapped_column(String(8), server_default="ja")
+    created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+
+
+class Session(Base):
+    __tablename__ = "sessions"
+    is_admin: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    token: Mapped[str] = mapped_column(String(128), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(TZ)
+    revoked_at: Mapped[datetime | None] = mapped_column(TZ)
+
+
+class Preference(Base):
+    __tablename__ = "preferences"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    state: Mapped[dict] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    started_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    last_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    title: Mapped[str] = mapped_column(Text)
+
+    pinned: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    title_source: Mapped[str] = mapped_column(String(16), server_default="temporary")
+    deleted_at: Mapped[datetime | None] = mapped_column(TZ)
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), index=True)
+    role: Mapped[str] = mapped_column(String(16))
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    meta: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+
+
+class PlanSnapshot(Base):
+    __tablename__ = "plan_snapshots"
+    __table_args__ = (
+        # add_snapshot の seq はこの制約が最後の砦（同時に書いたら片方がやり直す）
+        UniqueConstraint("conversation_id", "seq", name="uq_plan_snapshots_conversation_seq"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"))
+    seq: Mapped[int] = mapped_column(Integer)
+    proposal_no: Mapped[int] = mapped_column(Integer, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    payload: Mapped[dict] = mapped_column(JSONB)
+    state: Mapped[dict] = mapped_column(JSONB)
+    # None は JSON の null ではなく SQL の NULL で持つ
+    action: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    trigger: Mapped[str] = mapped_column(String(16))
+    undo_of: Mapped[int | None] = mapped_column(ForeignKey("plan_snapshots.id"))
+
+
+class SavedPlan(Base):
+    __tablename__ = "saved_plans"
+    __table_args__ = (
+        # 削除していない登録の中で、同じ内容（ハッシュ）は1つだけ（設計書 §5.1）
+        Index(
+            "uq_saved_plans_user_hash_active",
+            "user_id",
+            "content_hash",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"))
+    snapshot_id: Mapped[int] = mapped_column(ForeignKey("plan_snapshots.id"))
+    saved_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+    title: Mapped[str] = mapped_column(Text)
+    deleted_at: Mapped[datetime | None] = mapped_column(TZ)
+    content_hash: Mapped[str] = mapped_column(String(128))
+
+
+class Event(Base):
+    __tablename__ = "events"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    conversation_id: Mapped[int | None] = mapped_column(ForeignKey("conversations.id"))
+    kind: Mapped[str] = mapped_column(String(64))
+    data: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())

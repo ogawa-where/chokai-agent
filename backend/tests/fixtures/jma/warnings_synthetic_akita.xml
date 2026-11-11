@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 合成の見本（実データではない）。VPWW54_050000 の構造に新しい防災気象情報の名前を入れて、
+     対象市町村での分類を確かめる。構造は vpww54_050000_fog.xml（実データ）と同じ -->
+<Report xmlns="http://xml.kishou.go.jp/jmaxml1/" xmlns:jmx="http://xml.kishou.go.jp/jmaxml1/">
+<Control>
+<Title>気象警報・注意報（Ｈ２７）</Title>
+<DateTime>2026-10-11T00:00:00Z</DateTime>
+<Status>通常</Status>
+<EditorialOffice>秋田地方気象台</EditorialOffice>
+<PublishingOffice>秋田地方気象台</PublishingOffice>
+</Control>
+<Head xmlns="http://xml.kishou.go.jp/jmaxml1/informationBasis1/">
+<Title>秋田県気象警報・注意報</Title>
+<ReportDateTime>2026-10-11T09:00:00+09:00</ReportDateTime>
+<InfoType>発表</InfoType>
+<InfoKind>気象警報・注意報</InfoKind>
+</Head>
+<Body xmlns="http://xml.kishou.go.jp/jmaxml1/body/meteorology1/">
+<Warning type="気象警報・注意報（府県予報区等）">
+<Item>
+<Kind><Name>大雨警報</Name><Code>03</Code><Status>発表</Status></Kind>
+<Area><Name>秋田県</Name><Code>050000</Code></Area>
+</Item>
+</Warning>
+<Warning type="気象警報・注意報（市町村等）">
+<Item>
+<Kind><Name>レベル４土砂災害危険警報</Name><Code>99</Code><Status>発表</Status></Kind>
+<Kind><Name>レベル３大雨警報</Name><Code>03</Code><Status>継続</Status></Kind>
+<Kind><Name>雷注意報</Name><Code>14</Code><Status>継続</Status></Kind>
+<Kind><Name>濃霧注意報</Name><Code>20</Code><Status>解除</Status></Kind>
+<Area><Name>にかほ市</Name><Code>0521400</Code></Area>
+</Item>
+<Item>
+<Kind><Name>暴風雪特別警報</Name><Code>32</Code><Status>発表</Status></Kind>
+<Kind><Name>波浪注意報</Name><Code>16</Code><Status>警報から注意報</Status></Kind>
+<Area><Name>由利本荘市</Name><Code>0521000</Code></Area>
+</Item>
+<Item>
+<Kind><Name>大雨注意報</Name><Code>10</Code><Status>発表</Status></Kind>
+<Area><Name>秋田市</Name><Code>0520100</Code></Area>
+</Item>
+</Warning>
+</Body>
+</Report>

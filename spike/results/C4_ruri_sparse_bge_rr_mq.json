@@ -1,0 +1,535 @@
+{
+ "run": "C4_ruri_sparse_bge_rr_mq",
+ "chunk": "C4",
+ "model": "ruri",
+ "alias": false,
+ "sparse": true,
+ "rerank": "bge_rr",
+ "n_chunks": 1419,
+ "n_questions": 44,
+ "sec_per_query": 0.748,
+ "metrics": {
+  "recall@1": 0.55,
+  "recall@3": 0.85,
+  "recall@5": 0.925,
+  "recall@10": 0.925,
+  "mrr@10": 0.701,
+  "recall@2k字": 0.725,
+  "recall@4k字": 0.925,
+  "recall@8k字": 0.925,
+  "median_hit_chars": 1150,
+  "g_separation_auroc": 0.905,
+  "mean_top1_nonG": 0.897,
+  "mean_top1_G": 0.853
+ },
+ "by_type": {
+  "A": {
+   "n": 10,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "recall@4k字": 1.0
+  },
+  "B": {
+   "n": 8,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "recall@4k字": 1.0
+  },
+  "C": {
+   "n": 6,
+   "recall@5": 0.833,
+   "recall@10": 0.833,
+   "recall@4k字": 0.833
+  },
+  "D": {
+   "n": 6,
+   "recall@5": 0.833,
+   "recall@10": 0.833,
+   "recall@4k字": 0.833
+  },
+  "E": {
+   "n": 6,
+   "recall@5": 1.0,
+   "recall@10": 1.0,
+   "recall@4k字": 1.0,
+   "full_cover@10": 0.333
+  },
+  "F": {
+   "n": 4,
+   "recall@5": 0.75,
+   "recall@10": 0.75,
+   "recall@4k字": 0.75
+  },
+  "G": {
+   "n": 4,
+   "mean_top1": 0.853
+  }
+ },
+ "failures": [
+  {
+   "id": "C01",
+   "type": "C",
+   "first_rank": null,
+   "top5": [
+    {
+     "doc": "01_公園概要.md",
+     "crumb": "【01_公園概要】",
+     "score": 0.9505355954170227,
+     "snippet": "# 鳥海国定公園 公園概要・指定・区域・管理体制 最終確認日: 2026年7月27日 鳥海国定公園は、日本海に接して屹立する火山孤峰である鳥海山を中心に、海岸部"
+    },
+    {
+     "doc": "05_歴史文化観光.md",
+     "crumb": "【05_歴史文化観光 > 鳥海国定公園とジオパーク】",
+     "score": 0.9325507879257202,
+     "snippet": "## 鳥海国定公園とジオパーク 公園指定は1963年（昭和38年）7月24日です。当初告示は厚生省告示第325号（公園区域の指定）・第326号（公園計画の決定）"
+    },
+    {
+     "doc": "02_地形地質.md",
+     "crumb": "【02_地形地質 > 鳥海国定公園の指定情報】",
+     "score": 0.9353480339050293,
+     "snippet": "## 鳥海国定公園の指定情報 鳥海国定公園は**1963年（昭和38年）7月24日**に指定されました（環境省『国定公園の概要』の指定年月日 S38.7.24）"
+    },
+    {
+     "doc": "02_地形地質.md",
+     "crumb": "【02_地形地質 > 鳥海国定公園の指定情報】",
+     "score": 0.9318722486495972,
+     "snippet": "**地種区分別面積（ha）**：総面積28,955／特別保護地区826（2.9%）／第1種特別地域3,375／第2種特別地域7,077／第3種特別地域17,49"
+    },
+    {
+     "doc": "01_公園概要.md",
+     "crumb": "【01_公園概要 > 面積と地種区分】",
+     "score": 0.9383554458618164,
+     "snippet": "海域公園地区の設定はありませんが、「陸域のみの公園」ではありません。公園計画書の普通地域表および表13によれば、地先海岸・地先島しょ・地先岩礁ならびに陸域公園区"
+    }
+   ]
+  },
+  {
+   "id": "D02",
+   "type": "D",
+   "first_rank": null,
+   "top5": [
+    {
+     "doc": "08_体験アクティビティ総覧.md",
+     "crumb": "【08_体験アクティビティ総覧 > 1. 登山・トレッキング > 1.2 山小屋・避難小屋（体験としての泊まり方）】",
+     "score": 0.8313300609588623,
+     "snippet": "| 小屋 | 標高 | 収容 | 性格 | 予約 | 鮮度 | | --- | --- | --- | --- | --- | --- | | 御室参籠所（御室"
+    },
+    {
+     "doc": "09_年間カレンダーと運行営業期間.md",
+     "crumb": "【09_年間カレンダーと運行営業期間 > 4. 山小屋・避難小屋の開設期間と予約】",
+     "score": 0.808334231376648,
+     "snippet": "| 施設 | 標高 | 定員 | 令和8年（2026年）度の開設期間 | 予約開始 | 予約先 | | --- | --- | --- | --- | --- "
+    },
+    {
+     "doc": "08_体験アクティビティ総覧.md",
+     "crumb": "【08_体験アクティビティ総覧 > 10. 持ち込みCSV43行の収容先】",
+     "score": 0.8145028948783875,
+     "snippet": "| 29 | 千畳ヶ原 | 1.4。河原宿小屋倒壊の反映が必要 | | 30 | 万助小屋 | 1.2 | | 31 | 南由利原青少年旅行村 | 8.2。バン"
+    },
+    {
+     "doc": "10_事業者ガイド受入体制.md",
+     "crumb": "【10_事業者ガイド受入体制 > 4. 宿泊 — 登山の前泊／後泊拠点という観点 > 4.1 山小屋（要点のみ）】",
+     "score": 0.8327667713165283,
+     "snippet": "### 4.1 山小屋（要点のみ） 御室参籠所・御浜参籠所（鳥海山大物忌神社、完全予約制・寝具なし・テント場なし）、滝の小屋（遊佐町営）、鉾立山荘（にかほ市）、"
+    },
+    {
+     "doc": "08_体験アクティビティ総覧.md",
+     "crumb": "【08_体験アクティビティ総覧 > 10. 持ち込みCSV43行の収容先】",
+     "score": 0.812445878982544,
+     "snippet": "| 12 | 鉾立展望台・鉾立ビジターセンター | 7.3。営業4月28日〜10月31日 | | 13 | 花立牧場公園・ポニーランド花立 | 5.1。**コス"
+    }
+   ]
+  },
+  {
+   "id": "F02",
+   "type": "F",
+   "first_rank": null,
+   "top5": [
+    {
+     "doc": "01_公園概要.md",
+     "crumb": "【01_公園概要】",
+     "score": 0.934152364730835,
+     "snippet": "# 鳥海国定公園 公園概要・指定・区域・管理体制 最終確認日: 2026年7月27日 鳥海国定公園は、日本海に接して屹立する火山孤峰である鳥海山を中心に、海岸部"
+    },
+    {
+     "doc": "05_歴史文化観光.md",
+     "crumb": "【05_歴史文化観光 > 鳥海国定公園とジオパーク】",
+     "score": 0.9248079657554626,
+     "snippet": "## 鳥海国定公園とジオパーク 公園指定は1963年（昭和38年）7月24日です。当初告示は厚生省告示第325号（公園区域の指定）・第326号（公園計画の決定）"
+    },
+    {
+     "doc": "02_地形地質.md",
+     "crumb": "【02_地形地質 > 鳥海国定公園の指定情報】",
+     "score": 0.9227420091629028,
+     "snippet": "## 鳥海国定公園の指定情報 鳥海国定公園は**1963年（昭和38年）7月24日**に指定されました（環境省『国定公園の概要』の指定年月日 S38.7.24）"
+    },
+    {
+     "doc": "01_公園概要.md",
+     "crumb": "【01_公園概要 > 面積と地種区分】",
+     "score": 0.9204959869384766,
+     "snippet": "海域公園地区の設定はありませんが、「陸域のみの公園」ではありません。公園計画書の普通地域表および表13によれば、地先海岸・地先島しょ・地先岩礁ならびに陸域公園区"
+    },
+    {
+     "doc": "01_公園概要.md",
+     "crumb": "【01_公園概要 > 区域を構成する市町村と地形】",
+     "score": 0.9089239239692688,
+     "snippet": "## 区域を構成する市町村と地形 - **秋田県**：由利本荘市（旧矢島町・旧鳥海町）、にかほ市（旧象潟町・旧仁賀保町） - **山形県**：飽海郡遊佐町、酒田"
+    }
+   ]
+  }
+ ],
+ "per_q": [
+  {
+   "id": "A01",
+   "type": "A",
+   "first_rank": 2,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.855199933052063
+  },
+  {
+   "id": "A02",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8876591920852661
+  },
+  {
+   "id": "A03",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8884051442146301
+  },
+  {
+   "id": "A04",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.927744448184967
+  },
+  {
+   "id": "A05",
+   "type": "A",
+   "first_rank": 2,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8527026176452637
+  },
+  {
+   "id": "A06",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9097610712051392
+  },
+  {
+   "id": "A07",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9284544587135315
+  },
+  {
+   "id": "A08",
+   "type": "A",
+   "first_rank": 2,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9169772267341614
+  },
+  {
+   "id": "A09",
+   "type": "A",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8763580322265625
+  },
+  {
+   "id": "A10",
+   "type": "A",
+   "first_rank": 3,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9090025424957275
+  },
+  {
+   "id": "B01",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8907990455627441
+  },
+  {
+   "id": "B02",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8975880146026611
+  },
+  {
+   "id": "B03",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9121429920196533
+  },
+  {
+   "id": "B04",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8911404609680176
+  },
+  {
+   "id": "B05",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9234589338302612
+  },
+  {
+   "id": "B06",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.884138822555542
+  },
+  {
+   "id": "B07",
+   "type": "B",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.8678784370422363
+  },
+  {
+   "id": "B08",
+   "type": "B",
+   "first_rank": 3,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.902696967124939
+  },
+  {
+   "id": "C01",
+   "type": "C",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.9505355954170227
+  },
+  {
+   "id": "C02",
+   "type": "C",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9419126510620117
+  },
+  {
+   "id": "C03",
+   "type": "C",
+   "first_rank": 3,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9148870706558228
+  },
+  {
+   "id": "C04",
+   "type": "C",
+   "first_rank": 3,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8684067726135254
+  },
+  {
+   "id": "C05",
+   "type": "C",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8196845054626465
+  },
+  {
+   "id": "C06",
+   "type": "C",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9516972899436951
+  },
+  {
+   "id": "D01",
+   "type": "D",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8313935995101929
+  },
+  {
+   "id": "D02",
+   "type": "D",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.8313300609588623
+  },
+  {
+   "id": "D03",
+   "type": "D",
+   "first_rank": 2,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8663325309753418
+  },
+  {
+   "id": "D04",
+   "type": "D",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9156554341316223
+  },
+  {
+   "id": "D05",
+   "type": "D",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8894014358520508
+  },
+  {
+   "id": "D06",
+   "type": "D",
+   "first_rank": 2,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9150323867797852
+  },
+  {
+   "id": "F01",
+   "type": "F",
+   "first_rank": 5,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9342913627624512
+  },
+  {
+   "id": "F02",
+   "type": "F",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.934152364730835
+  },
+  {
+   "id": "F03",
+   "type": "F",
+   "first_rank": 4,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.872959315776825
+  },
+  {
+   "id": "F04",
+   "type": "F",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.940692663192749
+  },
+  {
+   "id": "E01",
+   "type": "E",
+   "first_rank": 1,
+   "covered_at5": 2,
+   "covered_at10": 2,
+   "top1_score": 0.9001119136810303
+  },
+  {
+   "id": "E02",
+   "type": "E",
+   "first_rank": 2,
+   "covered_at5": 1,
+   "covered_at10": 2,
+   "top1_score": 0.9372559189796448
+  },
+  {
+   "id": "E03",
+   "type": "E",
+   "first_rank": 2,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8994660377502441
+  },
+  {
+   "id": "E04",
+   "type": "E",
+   "first_rank": 4,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.8642094731330872
+  },
+  {
+   "id": "E05",
+   "type": "E",
+   "first_rank": 2,
+   "covered_at5": 3,
+   "covered_at10": 3,
+   "top1_score": 0.8865881562232971
+  },
+  {
+   "id": "E06",
+   "type": "E",
+   "first_rank": 1,
+   "covered_at5": 1,
+   "covered_at10": 1,
+   "top1_score": 0.9065458178520203
+  },
+  {
+   "id": "G01",
+   "type": "G",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.8320481777191162
+  },
+  {
+   "id": "G02",
+   "type": "G",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.8633635640144348
+  },
+  {
+   "id": "G03",
+   "type": "G",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.8642553091049194
+  },
+  {
+   "id": "G04",
+   "type": "G",
+   "first_rank": null,
+   "covered_at5": 0,
+   "covered_at10": 0,
+   "top1_score": 0.8541426658630371
+  }
+ ]
+}

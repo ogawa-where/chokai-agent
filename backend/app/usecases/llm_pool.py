@@ -1,0 +1,206 @@
+"""ターン内で共有する vLLM 接続先とプロセス内の負荷・死活。"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+from functools import wraps
+from urllib.parse import urlsplit
+
+import httpx
+from langchain_openai import ChatOpenAI
+from openai import APIConnectionError, APIStatusError, AsyncOpenAI
+
+from app.core.settings import Settings, get_settings
+from app.usecases.llm_profile import active_profile
+
+logger = logging.getLogger(__name__)
+
+
+class EndpointPool:
+    def __init__(self):
+        self.running: dict[str, int] = {}
+        self.healthy: dict[str, bool] = {}
+
+    def urls(self, settings):
+        profile, primary, _ = active_profile(settings)
+        extras = settings.vllm_extra_base_urls.split(',') if profile == 'detailed' else []
+        if not any(u.strip() for u in extras):
+            return [primary]
+        return list(dict.fromkeys([primary.rstrip('/'), *(u.strip().rstrip('/') for u in extras if u.strip())]))
+
+    def pick(self, settings, exclude=None):
+        urls = self.urls(settings)
+        available = [u for u in urls if u != exclude and self.healthy.get(u.rstrip('/'), True)]
+        if not available:
+            if exclude is not None:
+                return None
+            return urls[0]  # 全滅時も従来のエラー処理へ渡す
+        return min(available, key=lambda u: self.running.get(u, 0))
+
+    async def probe(self, settings):
+        urls = list(dict.fromkeys([settings.vllm_base_url, settings.vllm_fast_base_url,
+                                  *settings.vllm_extra_base_urls.split(',')]))
+        async def check(url):
+            url = url.strip().rstrip('/')
+            if not url:
+                return
+            try:
+                async with httpx.AsyncClient(timeout=3) as client:
+                    response = await client.get(url + '/models', headers={'Authorization': f'Bearer {settings.vllm_api_key}'})
+                    response.raise_for_status()
+                self.healthy[url] = True
+            except Exception:
+                self.healthy[url] = False
+        await asyncio.gather(*(check(u) for u in urls))
+
+    async def monitor(self, settings):
+        while True:
+            await self.probe(settings)
+            await asyncio.sleep(15)
+
+
+pool = EndpointPool()
+
+
+@dataclass
+class TurnEndpoint:
+    settings: Settings
+    url: str
+    conversation_id: object = None
+    calls: int = 0
+    profile: tuple | None = None
+    urls: tuple[str, ...] = ()
+
+    def log(self):
+        logger.info('LLM conversation_id=%s host=%s', self.conversation_id, urlsplit(self.url).hostname)
+
+    def retry(self, exc):
+        eligible = isinstance(exc, (APIConnectionError, httpx.TransportError)) or (
+            isinstance(exc, APIStatusError) and exc.status_code >= 500)
+        if not eligible:
+            return False
+        pool.healthy[self.url] = False
+        available = [u for u in self.urls if u != self.url and pool.healthy.get(u.rstrip('/'), True)]
+        if not available:
+            return False
+        other = min(available, key=lambda u: pool.running.get(u, 0))
+        pool.running[self.url] -= 1
+        self.url = other
+        pool.running[other] = pool.running.get(other, 0) + 1
+        self.log()
+        return True
+
+
+current: ContextVar[TurnEndpoint | None] = ContextVar('llm_endpoint', default=None)
+
+
+@contextmanager
+def pick_llm_endpoint(settings=None, conversation_id=None):
+    if current.get() is not None:
+        yield current.get()
+        return
+    settings = settings or get_settings()
+    turn = TurnEndpoint(settings, pool.pick(settings), conversation_id)
+    turn.profile = active_profile(settings)
+    turn.urls = tuple(pool.urls(settings))
+    pool.running[turn.url] = pool.running.get(turn.url, 0) + 1
+    token = current.set(turn)
+    turn.log()
+    try:
+        yield turn
+    finally:
+        pool.running[turn.url] -= 1
+        current.reset(token)
+
+
+def endpoint_profile(settings):
+    key, url, model = active_profile(settings)
+    turn = current.get()
+    return (turn.profile[0], turn.url, turn.profile[2]) if turn else (key, url, model)
+
+
+def endpoint_turn(*, stream=False, settings_arg=None, conversation_arg=None):
+    def decorate(fn):
+        def context(args, kwargs):
+            settings = kwargs.get('settings') or (args[settings_arg] if settings_arg is not None else None)
+            cid = kwargs.get('conversation_id') or (args[conversation_arg] if conversation_arg is not None else None)
+            if fn.__name__ == '_sse_stream':
+                cid = args[1].conversation.id
+            return pick_llm_endpoint(settings, cid)
+        if stream:
+            @wraps(fn)
+            async def wrapped(*args, **kwargs):
+                with context(args, kwargs):
+                    iterator = fn(*args, **kwargs)
+                    try:
+                        async for item in iterator:
+                            yield item
+                    finally:
+                        await iterator.aclose()
+        else:
+            @wraps(fn)
+            async def wrapped(*args, **kwargs):
+                with context(args, kwargs):
+                    return await fn(*args, **kwargs)
+        return wrapped
+    return decorate
+
+
+def build_chat_model(settings, **kwargs):
+    if not settings.vllm_extra_base_urls.strip():
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(**kwargs)
+    return PooledChatOpenAI(**kwargs)
+
+
+class PooledChatOpenAI(ChatOpenAI):
+    def target(self, turn):
+        client = AsyncOpenAI(base_url=turn.url, api_key=self.openai_api_key.get_secret_value(),
+                             timeout=self.request_timeout, max_retries=0)
+        return self.model_copy(update={'async_client': client.chat.completions, 'root_async_client': client})
+
+    async def _agenerate(self, *args, **kwargs):
+        if current.get() is None or not current.get().settings.vllm_extra_base_urls.strip():
+            return await super()._agenerate(*args, **kwargs)
+        turn = current.get()
+        first = turn.calls == 0
+        turn.calls += 1
+        for attempt in range(2):
+            target = self.target(turn)
+            try:
+                return await super(PooledChatOpenAI, target)._agenerate(*args, **kwargs)
+            except Exception as exc:
+                if attempt or not first or not turn.retry(exc):
+                    raise
+            finally:
+                await target.root_async_client.close()
+
+    async def _astream(self, *args, **kwargs):
+        if current.get() is None or not current.get().settings.vllm_extra_base_urls.strip():
+            async for chunk in super()._astream(*args, **kwargs):
+                yield chunk
+            return
+        turn = current.get()
+        first = turn.calls == 0
+        turn.calls += 1
+        emitted = False
+        for attempt in range(2):
+            target = self.target(turn)
+            try:
+                async for chunk in super(PooledChatOpenAI, target)._astream(*args, **kwargs):
+                    message = getattr(chunk, 'message', None)
+                    emitted = emitted or bool(
+                        getattr(chunk, 'text', chunk if isinstance(chunk, str) else '')
+                        or getattr(message, 'tool_call_chunks', None)
+                        or (getattr(message, 'additional_kwargs', {}) or {}).get('reasoning_content')
+                    )
+                    yield chunk
+                return
+            except Exception as exc:
+                if attempt or emitted or not first or not turn.retry(exc):
+                    raise
+            finally:
+                await target.root_async_client.close()

@@ -1,0 +1,114 @@
+{"id": "V001", "text": "子どもと静かに自然を感じたい", "group": "V001–V020", "source": "guard_fallthrough", "gold": [["view", "like"], ["rest", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V002", "text": "鳥海山の歴史を知りたいです", "group": "V001–V020", "source": "guard_fallthrough", "gold": [["learn", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V003", "text": "がっつり体を動かしたい", "group": "V001–V020", "source": "miss", "gold": [["move", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V004", "text": "地元のお祭りにふれたい", "group": "V001–V020", "source": "keyword", "gold": [["local", "like"]], "optional": [], "predicted": [["local", "like"]], "keyword": [["local", "like"]]}
+{"id": "V005", "text": "ここでしか見られないものを見たい", "group": "V001–V020", "source": "keyword", "gold": [["unique", "like"]], "optional": [], "predicted": [["unique", "like"]], "keyword": [["unique", "like"]]}
+{"id": "V006", "text": "のんびりはしたくないです", "group": "V001–V020", "source": "miss", "gold": [["rest", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V007", "text": "象潟で景色を眺めながら、のんびりしたい", "group": "V001–V020", "source": "guard_fallthrough", "gold": [["view", "like"], ["rest", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V008", "text": "元滝伏流水に行きたい", "group": "V001–V020", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V009", "text": "地元の友だちと4人で行きます", "group": "V001–V020", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V010", "text": "一人暮らしなので1人で行きます", "group": "V001–V020", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V011", "text": "温泉でひと息つきたい", "group": "V001–V020", "source": "keyword", "gold": [["rest", "like"]], "optional": [], "predicted": [["rest", "like"]], "keyword": [["rest", "like"]]}
+{"id": "V012", "text": "この季節だけの風景を見てみたい", "group": "V001–V020", "source": "keyword", "gold": [["unique", "like"]], "optional": [["view", "like"]], "predicted": [["unique", "like"], ["view", "like"]], "keyword": [["unique", "like"], ["view", "like"]]}
+{"id": "V013", "text": "信仰の山としての鳥海山を知りたい", "group": "V001–V020", "source": "guard_fallthrough", "gold": [["local", "like"], ["learn", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V014", "text": "歩くのはきついので、ゆっくり景色を楽しみたい", "group": "V001–V020", "source": "keyword", "gold": [["view", "like"]], "optional": [["rest", "like"]], "predicted": [["rest", "like"], ["view", "like"]], "keyword": [["rest", "like"], ["view", "like"]]}
+{"id": "V015", "text": "I'd like to take in the views with my kids", "group": "V001–V020", "source": "guard_fallthrough", "gold": [["view", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V016", "text": "We want to learn about the history of the mountain", "group": "V001–V020", "source": "keyword", "gold": [["learn", "like"]], "optional": [], "predicted": [["learn", "like"]], "keyword": [["learn", "like"]]}
+{"id": "V017", "text": "I want to get active and really work out", "group": "V001–V020", "source": "keyword", "gold": [["move", "like"]], "optional": [], "predicted": [["move", "like"]], "keyword": [["move", "like"]]}
+{"id": "V018", "text": "We just want to relax, nothing strenuous", "group": "V001–V020", "source": "keyword", "gold": [["rest", "like"], ["move", "dislike"]], "optional": [], "predicted": [["rest", "like"], ["move", "dislike"]], "keyword": [["rest", "like"], ["move", "dislike"]]}
+{"id": "V019", "text": "We don't want to take it easy, we want a challenge", "group": "V001–V020", "source": "keyword", "gold": [["rest", "dislike"], ["move", "like"]], "optional": [], "predicted": [["move", "like"], ["rest", "dislike"]], "keyword": [["move", "like"], ["rest", "dislike"]]}
+{"id": "V020", "text": "Two of us, driving from Akita", "group": "V001–V020", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V021", "text": "ぼーっとしたい", "group": "V021–V084", "source": "keyword", "gold": [["rest", "like"]], "optional": [], "predicted": [["rest", "like"]], "keyword": [["rest", "like"]]}
+{"id": "V022", "text": "温泉でゆっくりしたい", "group": "V021–V084", "source": "keyword", "gold": [["rest", "like"]], "optional": [], "predicted": [["rest", "like"]], "keyword": [["rest", "like"]]}
+{"id": "V023", "text": "写真を撮りたい", "group": "V021–V084", "source": "keyword", "gold": [["view", "like"]], "optional": [], "predicted": [["view", "like"]], "keyword": [["view", "like"]]}
+{"id": "V024", "text": "いい景色が見たい", "group": "V021–V084", "source": "keyword", "gold": [["view", "like"]], "optional": [], "predicted": [["view", "like"]], "keyword": [["view", "like"]]}
+{"id": "V025", "text": "歩きごたえのある一日にしたい", "group": "V021–V084", "source": "keyword", "gold": [["move", "like"]], "optional": [], "predicted": [["move", "like"]], "keyword": [["move", "like"]]}
+{"id": "V026", "text": "汗をかきたい", "group": "V021–V084", "source": "keyword", "gold": [["move", "like"]], "optional": [], "predicted": [["move", "like"]], "keyword": [["move", "like"]]}
+{"id": "V027", "text": "地元の人と話したい", "group": "V021–V084", "source": "keyword", "gold": [["local", "like"]], "optional": [], "predicted": [["local", "like"]], "keyword": [["local", "like"]]}
+{"id": "V028", "text": "昔の暮らしにふれたい", "group": "V021–V084", "source": "keyword", "gold": [["local", "like"]], "optional": [], "predicted": [["local", "like"]], "keyword": [["local", "like"]]}
+{"id": "V029", "text": "神社の由来を知りたい", "group": "V021–V084", "source": "guard_fallthrough", "gold": [["learn", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V030", "text": "ここならではのことがしたい", "group": "V021–V084", "source": "keyword", "gold": [["unique", "like"]], "optional": [], "predicted": [["unique", "like"]], "keyword": [["unique", "like"]]}
+{"id": "V031", "text": "珍しい体験をしたい", "group": "V021–V084", "source": "keyword", "gold": [["unique", "like"]], "optional": [], "predicted": [["unique", "like"]], "keyword": [["unique", "like"]]}
+{"id": "V032", "text": "ぼんやりして、由来も知りたい", "group": "V021–V084", "source": "guard_fallthrough", "gold": [["rest", "like"], ["learn", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V033", "text": "歩くのは嫌です", "group": "V021–V084", "source": "miss", "gold": [["move", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V034", "text": "のんびりするのは苦手", "group": "V021–V084", "source": "miss", "gold": [["rest", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V035", "text": "運動は避けたい", "group": "V021–V084", "source": "miss", "gold": [["move", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V036", "text": "歴史を学びたくない", "group": "V021–V084", "source": "miss", "gold": [["learn", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V037", "text": "混んでいるのは嫌だ", "group": "V021–V084", "source": "miss", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V038", "text": "一人暮らしをしています", "group": "V021–V084", "source": "miss", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V039", "text": "景色という言葉の意味は何ですか？", "group": "V021–V084", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V040", "text": "元滝伏流水の駐車場はどこ？", "group": "V021–V084", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V041", "text": "I just want to chill", "group": "V021–V084", "source": "keyword", "gold": [["rest", "like"]], "optional": [], "predicted": [["rest", "like"]], "keyword": [["rest", "like"]]}
+{"id": "V042", "text": "Stunning views, please", "group": "V021–V084", "source": "keyword", "gold": [["view", "like"]], "optional": [], "predicted": [["view", "like"]], "keyword": [["view", "like"]]}
+{"id": "V043", "text": "Something you can't do anywhere else", "group": "V021–V084", "source": "keyword", "gold": [["unique", "like"]], "optional": [], "predicted": [["unique", "like"]], "keyword": [["unique", "like"]]}
+{"id": "V044", "text": "I want to learn about the history", "group": "V021–V084", "source": "keyword", "gold": [["learn", "like"]], "optional": [], "predicted": [["learn", "like"]], "keyword": [["learn", "like"]]}
+{"id": "V045", "text": "A good workout would be great", "group": "V021–V084", "source": "keyword", "gold": [["move", "like"]], "optional": [], "predicted": [["move", "like"]], "keyword": [["move", "like"]]}
+{"id": "V046", "text": "I would love to meet locals", "group": "V021–V084", "source": "keyword", "gold": [["local", "like"]], "optional": [], "predicted": [["local", "like"]], "keyword": [["local", "like"]]}
+{"id": "V047", "text": "Take photos and unwind", "group": "V021–V084", "source": "keyword", "gold": [["view", "like"], ["rest", "like"]], "optional": [], "predicted": [["view", "like"], ["rest", "like"]], "keyword": [["view", "like"], ["rest", "like"]]}
+{"id": "V048", "text": "Discover how people used to live here", "group": "V021–V084", "source": "keyword", "gold": [["learn", "like"], ["local", "like"]], "optional": [], "predicted": [["learn", "like"], ["local", "like"]], "keyword": [["learn", "like"], ["local", "like"]]}
+{"id": "V049", "text": "I want an unusual experience", "group": "V021–V084", "source": "keyword", "gold": [["unique", "like"]], "optional": [], "predicted": [["unique", "like"]], "keyword": [["unique", "like"]]}
+{"id": "V050", "text": "I don't want to relax", "group": "V021–V084", "source": "miss", "gold": [["rest", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V051", "text": "No workout for me", "group": "V021–V084", "source": "miss", "gold": [["move", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V052", "text": "I hate learning about history", "group": "V021–V084", "source": "miss", "gold": [["learn", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V053", "text": "Avoid local culture activities", "group": "V021–V084", "source": "miss", "gold": [["local", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V054", "text": "Not scenery, I want to chill", "group": "V021–V084", "source": "keyword", "gold": [["view", "dislike"], ["rest", "like"]], "optional": [], "predicted": [["rest", "like"], ["view", "dislike"]], "keyword": [["rest", "like"], ["view", "dislike"]]}
+{"id": "V055", "text": "What does scenery mean?", "group": "V021–V084", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V056", "text": "We are staying at View Hotel", "group": "V021–V084", "source": "miss", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V057", "text": "ひとやすみしたい", "group": "V021–V084", "source": "keyword", "gold": [["rest", "like"]], "optional": [], "predicted": [["rest", "like"]], "keyword": [["rest", "like"]]}
+{"id": "V058", "text": "からだを動かす日にしたい", "group": "V021–V084", "source": "keyword", "gold": [["move", "like"]], "optional": [], "predicted": [["move", "like"]], "keyword": [["move", "like"]]}
+{"id": "V059", "text": "景色は眺めたくない", "group": "V021–V084", "source": "miss", "gold": [["view", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V060", "text": "土地の信仰にふれ、由来を学びたい", "group": "V021–V084", "source": "keyword", "gold": [["local", "like"], ["learn", "like"]], "optional": [], "predicted": [["local", "like"], ["learn", "like"]], "keyword": [["local", "like"], ["learn", "like"]]}
+{"id": "V061", "text": "I enjoy learning and discovering new things", "group": "V021–V084", "source": "keyword", "gold": [["learn", "like"]], "optional": [], "predicted": [["learn", "like"]], "keyword": [["learn", "like"]]}
+{"id": "V062", "text": "I want to work up a sweat", "group": "V021–V084", "source": "keyword", "gold": [["move", "like"]], "optional": [], "predicted": [["move", "like"]], "keyword": [["move", "like"]]}
+{"id": "V063", "text": "Meet local people and enjoy the scenery", "group": "V021–V084", "source": "keyword", "gold": [["local", "like"], ["view", "like"]], "optional": [], "predicted": [["local", "like"], ["view", "like"]], "keyword": [["local", "like"], ["view", "like"]]}
+{"id": "V064", "text": "I want to avoid crowds", "group": "V021–V084", "source": "miss", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V065", "text": "夕焼けをながめながら過ごすのが好きです", "group": "V021–V084", "source": "keyword", "gold": [["view", "like"]], "optional": [], "predicted": [["view", "like"]], "keyword": [["view", "like"]]}
+{"id": "V066", "text": "A scenic vista would make my day", "group": "V021–V084", "source": "keyword", "gold": [["view", "like"]], "optional": [], "predicted": [["view", "like"]], "keyword": [["view", "like"]]}
+{"id": "V067", "text": "日常を忘れてまったりしたいな", "group": "V021–V084", "source": "keyword", "gold": [["rest", "like"]], "optional": [], "predicted": [["rest", "like"]], "keyword": [["rest", "like"]]}
+{"id": "V068", "text": "Somewhere tranquil where I can recharge", "group": "V021–V084", "source": "miss", "gold": [["rest", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V069", "text": "自転車で思いっきり走るのがいい", "group": "V021–V084", "source": "guard_fallthrough", "gold": [["move", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V070", "text": "Paddling sounds like my kind of fun", "group": "V021–V084", "source": "keyword", "gold": [["move", "like"]], "optional": [], "predicted": [["move", "like"]], "keyword": [["move", "like"]]}
+{"id": "V071", "text": "岩のでき方をガイドの話で学べると嬉しい", "group": "V021–V084", "source": "keyword", "gold": [["learn", "like"]], "optional": [], "predicted": [["learn", "like"]], "keyword": [["learn", "like"]]}
+{"id": "V072", "text": "Understanding the stories behind the landscape appeals to me", "group": "V021–V084", "source": "keyword", "gold": [["learn", "like"]], "optional": [], "predicted": [["learn", "like"]], "keyword": [["learn", "like"]]}
+{"id": "V073", "text": "方言や伝統にふれる旅がいいな", "group": "V021–V084", "source": "keyword", "gold": [["local", "like"]], "optional": [], "predicted": [["local", "like"]], "keyword": [["local", "like"]]}
+{"id": "V074", "text": "I enjoy getting a feel for the community", "group": "V021–V084", "source": "keyword", "gold": [["local", "like"]], "optional": [], "predicted": [["local", "like"]], "keyword": [["local", "like"]]}
+{"id": "V075", "text": "ほかでは味わえないものを探しています", "group": "V021–V084", "source": "keyword", "gold": [["unique", "like"]], "optional": [], "predicted": [["unique", "like"]], "keyword": [["unique", "like"]]}
+{"id": "V076", "text": "A one-of-a-kind experience would be lovely", "group": "V021–V084", "source": "keyword", "gold": [["unique", "like"]], "optional": [], "predicted": [["unique", "like"]], "keyword": [["unique", "like"]]}
+{"id": "V077", "text": "きついのはちょっと。ゆったり過ごせれば十分", "group": "V021–V084", "source": "keyword", "gold": [["move", "dislike"], ["rest", "like"]], "optional": [], "predicted": [["rest", "like"], ["move", "dislike"]], "keyword": [["rest", "like"], ["move", "dislike"]]}
+{"id": "V078", "text": "Nothing too tiring please; a beautiful sunset is enough", "group": "V021–V084", "source": "keyword", "gold": [["move", "dislike"], ["view", "like"]], "optional": [], "predicted": [["view", "like"], ["move", "dislike"]], "keyword": [["view", "like"], ["move", "dislike"]]}
+{"id": "V079", "text": "歴史の解説はいらないです", "group": "V021–V084", "source": "miss", "gold": [["learn", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V080", "text": "Not interested in local traditions", "group": "V021–V084", "source": "miss", "gold": [["local", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V081", "text": "珍しいものには興味がないです", "group": "V021–V084", "source": "miss", "gold": [["unique", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V082", "text": "No photography please", "group": "V021–V084", "source": "miss", "gold": [["view", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "V083", "text": "山頂の標高とトイレの場所を教えてください", "group": "V021–V084", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "V084", "text": "Two adults arriving by car at noon", "group": "V021–V084", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "G001", "text": "山と海がいっぺんに見渡せる場所に行きたい", "group": "G", "source": "keyword", "gold": [["view", "like"]], "optional": [], "predicted": [["view", "like"]], "keyword": [["view", "like"]]}
+{"id": "G002", "text": "高山植物を見ながら歩きたい", "group": "G", "source": "miss", "gold": [["view", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G003", "text": "水の音を聞いてぼーっと過ごしたい", "group": "G", "source": "keyword", "gold": [["rest", "like"], ["view", "like"]], "optional": [], "predicted": [["rest", "like"]], "keyword": [["rest", "like"]]}
+{"id": "G004", "text": "とにかく休みたい", "group": "G", "source": "miss", "gold": [["rest", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G005", "text": "のどかな時間を過ごしたいです", "group": "G", "source": "guard_fallthrough", "gold": [["rest", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G006", "text": "体力には自信があるので、きつめのコースでもいい", "group": "G", "source": "miss", "gold": [["move", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G007", "text": "スポーツっぽいことがしたい", "group": "G", "source": "miss", "gold": [["move", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G008", "text": "子どもに自然の勉強をさせたい", "group": "G", "source": "guard_fallthrough", "gold": [["learn", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G009", "text": "地形や地質のことを詳しく教わりたい", "group": "G", "source": "miss", "gold": [["learn", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G010", "text": "昔からの言い伝えや民話に興味がある", "group": "G", "source": "miss", "gold": [["local", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G011", "text": "地域の人たちの手仕事を見てみたい", "group": "G", "source": "miss", "gold": [["local", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G012", "text": "鳥海山でしかできないことをやりたい", "group": "G", "source": "guard_fallthrough", "gold": [["unique", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G013", "text": "めったにできない体験がしたい", "group": "G", "source": "miss", "gold": [["unique", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G014", "text": "長く歩くのは無理です", "group": "G", "source": "miss", "gold": [["move", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G015", "text": "説明を聞くより、ただ眺めていたい", "group": "G", "source": "keyword", "gold": [["view", "like"], ["learn", "dislike"]], "optional": [], "predicted": [["view", "like"]], "keyword": [["view", "like"]]}
+{"id": "G016", "text": "来週の日曜に家族4人で", "group": "G", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "G017", "text": "駐車場は混みますか", "group": "G", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "G018", "text": "雨でも大丈夫なところ", "group": "G", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "G019", "text": "お昼はどこで食べられますか", "group": "G", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "G020", "text": "We want gorgeous panoramas", "group": "G", "source": "miss", "gold": [["view", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G021", "text": "Just a lazy, easygoing day", "group": "G", "source": "miss", "gold": [["rest", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G022", "text": "Something physical, we like to sweat", "group": "G", "source": "keyword", "gold": [["move", "like"]], "optional": [], "predicted": [["move", "like"]], "keyword": [["move", "like"]]}
+{"id": "G023", "text": "We're curious about the geology", "group": "G", "source": "miss", "gold": [["learn", "like"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G024", "text": "Shrines and old customs interest us", "group": "G", "source": "keyword", "gold": [["local", "like"]], "optional": [], "predicted": [["local", "like"]], "keyword": [["local", "like"]]}
+{"id": "G025", "text": "A once-in-a-lifetime kind of experience", "group": "G", "source": "keyword", "gold": [["unique", "like"]], "optional": [], "predicted": [["unique", "like"]], "keyword": [["unique", "like"]]}
+{"id": "G026", "text": "We can't walk far", "group": "G", "source": "miss", "gold": [["move", "dislike"]], "optional": [], "predicted": [], "keyword": []}
+{"id": "G027", "text": "Breathtaking scenery and good food", "group": "G", "source": "keyword", "gold": [["view", "like"]], "optional": [], "predicted": [["view", "like"]], "keyword": [["view", "like"]]}
+{"id": "G028", "text": "Is there parking near the trailhead?", "group": "G", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "G029", "text": "Next Sunday, family of four", "group": "G", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}
+{"id": "G030", "text": "Is it okay if it rains?", "group": "G", "source": "guard_fallthrough", "gold": [], "optional": [], "predicted": [], "keyword": []}

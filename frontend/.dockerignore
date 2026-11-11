@@ -1,0 +1,10 @@
+# ビルドコンテキストから外す（node_modules はイメージ内で npm ci する）
+node_modules/
+dist/
+test-results/
+playwright-report/
+coverage/
+.env
+.env.*
+Dockerfile
+.dockerignore

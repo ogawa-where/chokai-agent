@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv
+.venv-*/
+
+# 埋め込みキャッシュ（数十MB・再生成可能: spike/run_eval.py が自動生成）
+spike/cache/
+# インデックスキャッシュ（起動時に再生成可能: backend/app/core/startup.py）
+backend/.cache/
+backend/.cache
+.pytest_cache/
+
+# フロントエンド（Node）
+node_modules/
+frontend/dist/
+frontend/node_modules/
+frontend/test-results/
+frontend/playwright-report/
+
+# 環境変数
+.env
+
+# E2E評価の生成物（レポートに要約を残す）
+eval/e2e_results/
+
+# vLLM実行環境とログ
+llm/.venv-vllm/
+llm/*.log
+spike/cache_gpu/
+
+# ルート検索（OSRM）の前処理済みグラフ（make osrm-build で再生成。数GB）
+data/osrm/
+
+# 実験参加者の書き出し記録
+export/
+
+# DB のバックアップ
+backups/
+
+node_modules
+
+# 開発用 HTTPS の秘密鍵と証明書
+data/certs/*
+!data/certs/.gitkeep
