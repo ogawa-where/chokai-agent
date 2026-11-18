@@ -37,7 +37,7 @@ export async function deviceHere(): Promise<{ here?: LatLon }> {
         const point = cached && Date.now() - cached.at < 300_000 ? cached.point : await locateOrigin(3_000);
         return point ? { here: point } : {};
       })(),
-      new Promise<{}>(resolve => { timer = setTimeout(() => resolve({}), 3_000); }),
+      new Promise<{ here?: LatLon }>(resolve => { timer = setTimeout(() => resolve({}), 3_000); }),
     ]);
   } catch { return {}; }
   finally { clearTimeout(timer); }

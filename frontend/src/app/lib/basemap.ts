@@ -86,7 +86,6 @@ export async function loadVectorBasemap(
       });
     };
     let settle: (value: VectorBasemap | null) => void = () => {};
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const fail = () => {
       if (removed) return;
       remove?.();
@@ -134,7 +133,7 @@ export async function loadVectorBasemap(
         setObstacles: (points) => { obstacles = points; if (loaded && !removed) sendObstacles(); },
       });
     });
-    timer = setTimeout(fail, FIRST_RENDER_TIMEOUT_MS);
+    const timer = setTimeout(fail, FIRST_RENDER_TIMEOUT_MS);
     options.signal?.addEventListener("abort", fail, { once: true });
     return await ready;
   } catch {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "../lib/i18n";
 
-export function SidebarItem({ title, busy, active, pinned, saved, testId, children, onOpen, onRename, onPin, onDelete }: {
+export function SidebarItem({ title, busy, active, pinned, testId, children, onOpen, onRename, onPin, onDelete }: {
   title: string; busy: boolean; active?: boolean; pinned?: boolean; saved?: boolean; testId: string;
   children: ReactNode; onOpen: () => void; onRename: (title: string) => Promise<void>;
   onPin?: () => Promise<void>; onDelete: () => Promise<void>;

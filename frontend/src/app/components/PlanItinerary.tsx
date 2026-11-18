@@ -519,8 +519,7 @@ function LunchDetails({
                       ? lunch.options.length - 1
                       : (index + direction + lunch.options.length) % lunch.options.length;
                 event.currentTarget.parentElement
-                  ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-                  [next]?.focus();
+                  ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
                 choose(next);
               }}
             >

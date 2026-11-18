@@ -3,7 +3,7 @@
 // - PlanPanel の「ルートを出す」: 現在地が使えなければタップに切り替える／道なりの線と区間ラベル／
 //   取れなければ直線のまま注記／道の駅の既定は先頭
 // Leaflet は jsdom で動かないので、描いた線・ラベル・地図のクリックを記録する偽物に差し替える。
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
@@ -92,7 +92,6 @@ vi.mock("leaflet/dist/leaflet.css", () => ({}));
 
 const OK = okFixture as unknown as PlanPayload;
 OK.plan_state = { ...OK.plan_state, origin: { kind: "station" as const, ref: "ORG-0001", label: "道の駅象潟", lat: 39.2, lon: 139.9, status: "confirmed" as const, return_trip: true } };
-const TAP_MESSAGE = "位置情報が使えないので、地図をタップして出発点を選んでください";
 const ORIGINS = [
   { id: "ORG-0001", label: "道の駅象潟「ねむの丘」", lat: 39.220182, lon: 139.900623, kind: "michinoeki" },
   { id: "ORG-0002", label: "道の駅鳥海「ふらっと」", lat: 39.0, lon: 139.86, kind: "michinoeki" },
@@ -153,7 +152,6 @@ function setGeolocation(geo: unknown, secure = true) {
   Object.defineProperty(navigator, "geolocation", { value: geo, configurable: true });
 }
 
-const straightLines = () => leaflet.drawn.lines.filter((l) => l.opts.dashArray);
 const routeLines = () => leaflet.drawn.lines.filter((l) => !l.opts.dashArray);
 
 beforeEach(() => {
