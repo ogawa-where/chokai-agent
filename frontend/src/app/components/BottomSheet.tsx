@@ -21,6 +21,8 @@ export function BottomSheet({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const id = useId();
   const { t } = useLang();
   useEffect(() => {
@@ -34,7 +36,7 @@ export function BottomSheet({
       if (!isTop()) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        closeRef.current();
       }
       if (event.key !== "Tab") return;
       const elements = Array.from(
@@ -80,7 +82,7 @@ export function BottomSheet({
       document.removeEventListener("focusin", focus);
       previous?.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <div
