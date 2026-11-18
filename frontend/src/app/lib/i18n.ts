@@ -26,6 +26,7 @@ export type Lang = "ja" | "en";
 
 /** 辞書（key → {ja, en}）。 */
 const DICT = {
+  "map.chunk_load_failed": { ja: "地図を読み込めませんでした。", en: "Could not load the map." },
   "area.map_title": { ja: "地図でエリアを選ぶ", en: "Choose areas on the map" },
   "area.loading": { ja: "地図を読み込み中", en: "Loading map" },
   "area.whole": { ja: "全体へ", en: "Whole park" },
