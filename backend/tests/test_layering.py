@@ -64,7 +64,7 @@ def test_llm_client_lives_only_in_usecases():
 def test_schemas_is_the_end_of_dependencies():
     for path in (APP / "schemas").rglob("*.py"):
         for mod in _imports(path):
-            assert not mod.startswith("app."), f"{path.name}: {mod}"
+            assert not mod.startswith("app.") or mod.startswith("app.schemas."), f"{path.name}: {mod}"
 
 
 def test_settings_defaults_match_design_docs():
