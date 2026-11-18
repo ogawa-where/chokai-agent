@@ -812,6 +812,7 @@ def write_outputs(run_dir: Path, transcripts: Sequence[dict], metrics: dict) -> 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Stage 1 エージェントの E2E 評価（03編 §4）")
+    p.add_argument("--strict", action="store_true", help="実行エラー・評価未達が1件でもあれば終了コード1")
     p.add_argument("--limit", type=int, default=None, help="先頭N問だけ実行する")
     p.add_argument("--ids", type=str, default=None, help="実行する質問ID（カンマ区切り）")
     p.add_argument("--run-name", type=str, default=None,
@@ -831,6 +832,17 @@ def _print_metrics(metrics: dict) -> None:
     ))
 
 
+def evaluation_exit_code(metrics: dict, strict: bool) -> int:
+    """既存の未達・違反・実行エラー集計で終了コードを決める。"""
+    failed = any(
+        value.get("failed_ids") or value.get("violation_count") or value.get("pass") is False
+        for key, value in metrics.items() if key.startswith("E") and isinstance(value, dict)
+    )
+    aux = metrics.get("aux", {})
+    failed = failed or any(aux.get(key) for key in ("error_events", "timeouts", "runner_errors"))
+    return int(strict and bool(failed))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -841,9 +853,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not (run_dir / "transcripts.jsonl").exists():
             print(f"transcripts.jsonl がありません: {run_dir}", file=sys.stderr)
             return 2
-        _print_metrics(rescore(run_dir))
+        metrics = rescore(run_dir)
+        _print_metrics(metrics)
         print(f"\n再採点: {run_dir}")
-        return 0
+        return evaluation_exit_code(metrics, args.strict)
 
     run_name = args.run_name or time.strftime("%Y%m%d-%H%M%S")
     run_dir = Path(args.out_dir) / run_name
@@ -912,7 +925,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     write_outputs(run_dir, transcripts, metrics)
     _print_metrics(metrics)
     print(f"\n出力: {run_dir}")
-    return 0
+    return evaluation_exit_code(metrics, args.strict)
 
 
 if __name__ == "__main__":  # pragma: no cover
