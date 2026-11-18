@@ -99,6 +99,8 @@ cd backend && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/pytest -q   # ba
 cd frontend && npm run typecheck && npm test                # frontend だけ
 ```
 
+`REQUIRE_DB=1` を指定すると、DB テストの `DATABASE_URL_TEST` 未設定・接続失敗を skip ではなく失敗にします。
+
 backend の `slow` はモデルのロードを伴うテスト、`db` は PostgreSQL を使うテスト（`DATABASE_URL_TEST` が無ければ skip）です（`backend/pyproject.toml`）。
 
 ナレッジ（`chokai_knowledge/`）を変えたとき：
@@ -134,7 +136,7 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | 変数 | 内容 |
 |---|---|
 | `ADMIN_NAMES` | 管理者にする呼び名（カンマ区切り。既定 `haruka`） |
-| `ADMIN_PASSPHRASE` | 管理者のパスワード。空なら管理画面は無効 |
+| `ADMIN_PASSPHRASE` | 管理者のパスワード。空または旧例示値なら管理画面は無効。使うなら自分で長い値を入れる |
 | `HF_CACHE_DIR` | HF キャッシュの場所（既定 `~/.cache/huggingface`） |
 | `VLLM_EXTRA_BASE_URLS` | 2台目以降の vLLM（カンマ区切り。空なら1台） |
 | `STT_MODEL` | 音声入力のモデル（既定 `Systran/faster-whisper-medium`） |
