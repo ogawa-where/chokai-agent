@@ -5,10 +5,11 @@
 """
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # .../backend/app/core/settings.py → parents[2] = backend, parents[3] = リポジトリルート
@@ -16,10 +17,23 @@ _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _REPO_ROOT = _BACKEND_DIR.parent
 
 
+KNOWN_EXAMPLE_ADMIN_PASSPHRASE = "change-me-to-a-long-random-string"
+logger = logging.getLogger(__name__)
+
+
 class Settings(BaseSettings):
     stt_url: str | None = None
     admin_names: str = "haruka"
     admin_passphrase: str | None = None
+
+    @field_validator("admin_passphrase")
+    @classmethod
+    def disable_example_passphrase(cls, value: str | None) -> str | None:
+        if value == KNOWN_EXAMPLE_ADMIN_PASSPHRASE:
+            logger.warning("既知の例示用合言葉のため管理者ログインを無効にしました")
+            return None
+        return value
+
     model_display_names: dict[str, str] = Field(default_factory=lambda: {
         "cyankiwi/Qwen3.8-27B-AWQ-INT4": "Qwen3.8 27B",
         "cyankiwi/Qwen3.5-9B-AWQ-4bit": "Qwen3.5 9B",
