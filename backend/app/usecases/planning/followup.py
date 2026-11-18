@@ -167,9 +167,8 @@ def sunset_reply(turn, settings=None):
     from app.usecases.planning.dates import JST, sun_times
     from app.usecases.planning.edit_parse import EditSpec
     from app.usecases.planning.edit_ops import run_plan_edit, _from_spec
-    from app.usecases.planning.edits import _prepare, _satisfied, activities, clock, minutes, period, push_edit, title
+    from app.usecases.planning.edits import _prepare, activities, clock, minutes, push_edit, title
     from app.usecases.planning.engine import plan
-    from app.usecases.planning.context import PlanContext
     from app.schemas.plan import PlanAction, Question, QuestionOption
     from app.schemas.weather import WeatherContext
     from datetime import datetime

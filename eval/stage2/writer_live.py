@@ -2,7 +2,11 @@
 日英で choose_and_phrase を呼び、採用率・落ちた理由・言い方の種類・選び直しを数える。
 Run (docker, vLLM): python eval/stage2/writer_live.py --run-name plan41 --n 240"""
 from __future__ import annotations
-import argparse, asyncio, json, sys, time
+import argparse
+import asyncio
+import json
+import sys
+import time
 from collections import Counter
 from datetime import date
 from pathlib import Path

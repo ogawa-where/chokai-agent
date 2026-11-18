@@ -1,4 +1,6 @@
-import json, sys, osmium
+import json
+import sys
+import osmium
 BBOX = (139.70, 38.80, 140.40, 39.55)  # 鳥海国定公園と周辺の市町（由利本荘・にかほ・遊佐・酒田・象潟・矢島）
 KEEP = {
  'amenity': {'townhall','university','college','school','hospital','library','community_centre','arts_centre','police','fire_station','post_office','parking','fuel','restaurant','cafe','bus_station','theatre','cinema','clinic','kindergarten'},

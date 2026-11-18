@@ -7,7 +7,7 @@ from app.usecases.planning.origin import return_point
 from app.schemas.plan import PlanPayload
 from app.usecases.i18n import t
 
-from app.schemas.plan import Dismissed, HistoryEntry, PlanAction, Question, QuestionOption
+from app.schemas.plan import Dismissed, PlanAction, Question, QuestionOption
 from app.usecases.planning.edit_parse import EditSpec
 from app.usecases.planning.engine import plan
 from app.usecases.planning.preferences import apply_action

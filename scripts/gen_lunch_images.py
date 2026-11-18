@@ -1,6 +1,9 @@
 """お昼の場所ごとに1枚、Codex の image_gen で生成する（計画69。計画14 の gen_activity_images.py と同じ方針）。
 出力: .superpowers/images/lunch/out/LUNCH-xxxx.png と manifest.json。jpg への変換は frontend/public/images/lunch/ へ別に行う。"""
-import json, subprocess, sys, time
+import json
+import subprocess
+import sys
+import time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "chokai_knowledge" / "data"
 D = Path("/home/haruka/apps/chokai-agent/.superpowers/images/lunch")

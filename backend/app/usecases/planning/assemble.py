@@ -330,7 +330,6 @@ def _lunch_choice(items, ctx, position, named=None, search_areas=None):
 
 
 def _finish(items, ctx, search_areas=None):
-    from dataclasses import replace
     items = [copy(it) for it in items]
     lunch = next((it for it in items if it.kind == "lunch"), None)
     if lunch and ctx.day_shape.lunch_packed:
@@ -502,7 +501,6 @@ def fill_afternoon(plan, ctx, evaluator, verify_fn, cap, excluded):
 
 
 def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[str], verify_fn) -> AssembleResult:
-    from dataclasses import replace
     from app.usecases.planning.gates import blueline_closed
     evaluator = Evaluator(ctx)
     areas = list(ctx.data.areas)

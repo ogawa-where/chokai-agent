@@ -1,7 +1,10 @@
 """使い捨て backend（up.sh）に想定質問を投げ、答えを JSONL に残す。1 問 1 会話（続きの質問は turns に並べる）。
 使い方: python3 eval/live_qa/run.py eval/live_qa/questions.jsonl out.jsonl
 """
-import json, sys, time, uuid
+import json
+import sys
+import time
+import uuid
 import httpx
 
 import os
