@@ -32,7 +32,6 @@ import {
   type ReactNode,
   type CSSProperties,
   Suspense,
-  lazy,
   useEffect,
   useRef,
   useState,
@@ -60,7 +59,7 @@ import { useRouteSearch, type RouteSearch } from "../lib/useRouteSearch";
 import { logEvent } from "../lib/events";
 import { timelineLegs, type TimelineLeg } from "../lib/timeline";
 
-const PlanMap = lazy(() => import("./PlanMap"));
+import PlanMap from "./LazyPlanMap";
 
 export interface PlanControls {
   plan: PlanPayload;

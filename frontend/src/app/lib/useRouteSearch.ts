@@ -106,9 +106,11 @@ export function useRouteSearch(
     }
     pending.then(
       (route) => {
+        if ((route.error || route.error_code) && cached.entries.get(profile) === pending) cached.entries.delete(profile);
         if (active) setResult({ key, profile, route });
       },
       (e: unknown) => {
+        if (cached.entries.get(profile) === pending) cached.entries.delete(profile);
         if (!active) return;
         if (e instanceof AuthError) onAuthError?.();
         setResult({ key, profile, route: { legs: [], origin: null, error: failed() } });

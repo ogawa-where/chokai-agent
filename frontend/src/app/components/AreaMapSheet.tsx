@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import * as LeafletNS from "leaflet";
 import type { FeatureCollection, Geometry } from "geojson";
-const PlanMap = lazy(() => import("./PlanMap"));
+import PlanMap from "./LazyPlanMap";
 import { BottomSheet } from "./BottomSheet";
 import { API_BASE } from "../lib/api";
 import { useLang } from "../lib/i18n";
