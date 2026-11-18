@@ -86,6 +86,9 @@ export async function loadVectorBasemap(
       });
     };
     let settle: (value: VectorBasemap | null) => void = () => {};
+    // addTo などが同期で失敗すると、タイマーを張る前に remove() が走る。const にすると未初期化の参照で落ちる。
+    // eslint-disable-next-line prefer-const
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const fail = () => {
       if (removed) return;
       remove?.();
@@ -133,7 +136,7 @@ export async function loadVectorBasemap(
         setObstacles: (points) => { obstacles = points; if (loaded && !removed) sendObstacles(); },
       });
     });
-    const timer = setTimeout(fail, FIRST_RENDER_TIMEOUT_MS);
+    timer = setTimeout(fail, FIRST_RENDER_TIMEOUT_MS);
     options.signal?.addEventListener("abort", fail, { once: true });
     return await ready;
   } catch {
