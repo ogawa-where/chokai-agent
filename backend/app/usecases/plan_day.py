@@ -40,7 +40,6 @@ from app.schemas.plan import (
     Youngest, ValueId, VALUE_IDS,
 )
 from app.schemas.weather import WeatherContext
-from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t as tr
 from app.usecases.planning.intake import active as intake_active
 from app.usecases.planning import render
@@ -57,13 +56,12 @@ from app.usecases.planning.dates import (
     parse_date_text,
     parse_time_text,
     sun_times,
-    weekday_ja,
 )
 from app.usecases.planning.change_notes import join_notes, outcome_notes
 from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, join_diff, plan
 from app.usecases.planning.preferences import (
     observe_value, choose_values, apply_value_words,
-    W_CHIP, ActionError, _push_history, apply_action, area_name, day_end_of, observe, tag_label,
+    W_CHIP, ActionError, _push_history, apply_action, day_end_of, observe, tag_label,
 )
 from app.usecases.planning.restore import attach_dismissed
 
@@ -1947,7 +1945,6 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
             return run_plan_edit(edit_ops, turn, s, user_text=turn.user_text)
         if shown.question and shown.question.kind == 'edit' and _short_reply(turn.user_text) in _NO:
             from app.usecases.planning.edits import EditOutcome
-            from app.schemas.plan import HistoryEntry
             payload = shown.model_copy(deep=True)
             payload.question = None
             payload.first_ok = False
@@ -2384,7 +2381,6 @@ async def _run_plan_day(args: PlanDayArgs, turn: PlanTurn, settings: Settings | 
             label = tag_label(data, focus_tag, lang)
             text = f'{label[:1].upper() + label[1:]} is already in your plan ({names}).' if lang == 'en' else f'{label}の体験はもうプランに入っています（{names}）。'
         payload.change_note = text
-        from app.schemas.plan import HistoryEntry
         from app.usecases.planning.edits import push_edit
         push_edit(payload.plan_state, 'add_one:' + ','.join(added_tags), 'applied', {}, text)
     if shown and shown.status == 'ok' and payload.status == 'ok' and shown.date == payload.date and requests:
@@ -3490,7 +3486,6 @@ async def answer_pending_intake(turn, settings):
         state.conditions.party_size.value = int(family[1])
         state.conditions.party_size.status = 'confirmed'
         if state.conditions.youngest.status != 'confirmed':
-            from app.usecases.i18n import t
             state.conditions.youngest.status = 'default'
             state.intake = True
             if 'party' not in state.asked:
@@ -3507,7 +3502,7 @@ async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
     data = get_planning_data(settings)
-    from app.usecases.planning.out_of_area import outside_origin, refusal
+    from app.usecases.planning.out_of_area import outside_origin
     pending_origin = bool(shown and shown.question and shown.question.key == 'origin')
     outside = outside_origin(turn.user_text, data, bare=pending_origin or bool(shown and shown.status.startswith('need_') and intake_active(shown.plan_state)))
     if outside:
