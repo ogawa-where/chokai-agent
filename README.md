@@ -173,6 +173,7 @@ make index          # 検索インデックスを GPU で作り直す（vLLM を
 | `docs/00_design_overview.md` 〜 `docs/08_eval_report.md` | 質問応答の設計・要件・API（`04_api.md`）・LLM 選定（`05_llm.md`） |
 | `docs/09_…` 〜 `docs/20b_…` | 調査（検索、旅行 AI、嗜好学習、地図、自然公園） |
 | `docs/12_stage2_requirements.md`、`docs/21_stage2_design.md` | プラン提案の要件と設計 |
+| `docs/24_tech_audit.md` | 技術監査（2026-11-19）。課題の一覧、技術選定の見直し、判断待ちの変更 |
 | `docs/superpowers/specs/`、`docs/superpowers/plans/` | 機能ごとの設計書と実装計画 |
 | `chokai_knowledge/README.md` | ナレッジの構成と整備の経緯 |
 | `CHANGELOG.md` | 変更の記録 |
