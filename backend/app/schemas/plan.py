@@ -11,6 +11,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.schemas.coordinates import LatLon, Latitude, Longitude
+
 ValueId = Literal["view", "learn", "move", "rest", "local", "unique"]
 VALUE_IDS: tuple[ValueId, ...] = ("view", "learn", "move", "rest", "local", "unique")
 
@@ -137,17 +139,12 @@ class DayShape(BaseModel):
     lunch_search_extra: int = Field(default=0, ge=0, le=30)
 
 
-class LatLon(BaseModel):
-    lat: float
-    lon: float
-
-
 class Origin(BaseModel):
     kind: Literal["here", "station", "place"]
     ref: str | None = Field(default=None, max_length=40, pattern=r"^(?:(?:ORG|SITE)-[A-Za-z0-9-]+|osm:(?:node|way|relation)/[0-9]+)$")
     label: str = Field(max_length=80)
-    lat: float = Field(ge=-90, le=90)
-    lon: float = Field(ge=-180, le=180)
+    lat: Latitude
+    lon: Longitude
     status: Literal["confirmed", "device"] = "confirmed"
     return_trip: bool = True
 
