@@ -36,6 +36,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
+def safe_csv_cell(value: object) -> object:
+    """表計算で数式になる文字列だけを無害化する。"""
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\n", "\r")):
+        return "'" + value
+    return value
+
+
 def write_csv(path: Path, columns: Sequence[str], rows: Iterable[Mapping[str, object]]) -> None:
     """BOM・改行を保ち、真偽値と空値を整える（設計書 2026-10-18 §3.1/§3.3）。"""
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
@@ -44,7 +51,7 @@ def write_csv(path: Path, columns: Sequence[str], rows: Iterable[Mapping[str, ob
         for row in rows:
             writer.writerow({
                 key: ("true" if value else "false") if isinstance(value, bool)
-                else "" if value is None else value
+                else "" if value is None else safe_csv_cell(value)
                 for key, value in row.items()
             })
 
