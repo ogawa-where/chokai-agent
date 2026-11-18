@@ -45,3 +45,30 @@ markers = [
     "slow: 埋め込みモデルのロード・インデックス構築を伴うテスト（-m slow で実行）",
     "db: PostgreSQL を使う統合テスト（DATABASE_URL_TEST が無いか接続できなければ skip。-m db で実行）",
 ]
+
+# 静的検査。実行は backend/ から: uvx ruff check app tests ../eval ../scripts（make check）。
+# いま違反 0 の規則だけを選んでいる。件数の多い規則（E501・I・B・UP・SIM・PT など）は入れていない
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+# E401 複数 import の 1 行書き / E7 のうち E701・E702・E731・E741 以外 / E9 構文 / F401 未使用 import
+# F541 プレースホルダの無い f 文字列 / F63・F7 比較・構文の誤り / F82 未定義名
+select = ["E401", "E7", "E9", "F401", "F541", "F63", "F7", "F82"]
+ignore = ["E701", "E702", "E731", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+# テストは他テストの fixture（store・repos・seeded など）を import で持ち込むため F401 は対象外
+"tests/**" = ["F401"]
+# 実験スクリプトの既知の未束縛名（初回ループで last が未定義になりうる）。挙動を変えないため残す
+"../eval/stage2/writer_live.py" = ["F821"]
+
+# 型検査（basedpyright）。依存に足さず uvx で使う: uvx basedpyright --pythonpath .venv/bin/python
+# いまの違反は baseline（.basedpyright/baseline.json）に記録し、新しい違反だけを検出する
+[tool.basedpyright]
+include = ["app"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "standard"
