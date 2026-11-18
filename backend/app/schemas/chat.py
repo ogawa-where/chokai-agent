@@ -124,6 +124,7 @@ class DoneEvent(BaseModel):
     highlights: list[Highlight] = Field(default_factory=list)
     thought: str | None = None
     elapsed_ms: int | None = None
+    answer_check_failed: bool | None = None
     finish_reason: FinishReason = "stop"
     citations: list[Citation] = Field(default_factory=list)
     tool_calls: int = 0

@@ -577,3 +577,40 @@ def test_filter_tool_args(schema_kind, caplog):
     else:
         assert result['args'] == {'date': '2026-10-28'}
         assert 'focus' in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('with_caveat', [False, True])
+async def test_answer_check_failure_marks_done_and_preserves_body(store, monkeypatch, caplog, with_caveat):
+    from app.usecases import chat_turn
+
+    async def repair(*args, **kwargs):
+        raise RuntimeError('本文や内部情報を含むかもしれない例外')
+
+    monkeypatch.setattr(chat_turn, 'repair_turn_answer', repair)
+    monkeypatch.setattr(chat_turn, '_caveats_apply', lambda *args: with_caveat)
+    monkeypatch.setattr(chat_turn, 'caveat_block', lambda *args, **kwargs: '既存の安全注意。')
+    body = '資料に記載された案内です。'
+    class Graph:
+        async def astream_events(self, *args, **kwargs):
+            yield {'event': 'on_chat_model_stream', 'run_id': 'answer',
+                   'data': {'chunk': AIMessageChunk(content=body)}}
+            yield {'event': 'on_chat_model_end', 'run_id': 'answer',
+                   'data': {'output': AIMessage(content=body)}}
+
+    llm = ScriptedChatModel(script=[{'content': body}])
+    with caplog.at_level('WARNING'):
+        events = await collect(messages=[{'role': 'user', 'content': '鳥海山の火山情報を教えて'}],
+                               llm=llm, store=store, graph=Graph(),
+                               settings=Settings(answer_check_enabled=True, caveats_enabled=True, intent_llm_enabled=False))
+    done = only(events, 'done')[-1]
+    assert done['answer_check_failed'] is True
+    from app.routers.chat import _TurnRecord
+    assert _TurnRecord().meta(done)['answer_check_failed'] is True
+    replacements = only(events, 'answer_replace')
+    text = replacements[-1]['text'] if replacements else ''.join(e['text'] for e in only(events, 'token'))
+    assert text == body + ('\n\n既存の安全注意。' if with_caveat else '')
+    records = [r for r in caplog.records if 'answer_check(turn)' in r.message]
+    assert len(records) == 1 and records[0].levelname == 'WARNING'
+    assert records[0].exc_info is None
+    assert body not in caplog.text and '本文や内部情報' not in caplog.text
