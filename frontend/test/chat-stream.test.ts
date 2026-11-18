@@ -252,3 +252,16 @@ it("queue の人数更新と待機終了を通知する", async () => {
   await sendChatStream(USER, 1, { onQueue });
   expect(onQueue.mock.calls).toEqual([[2], [1], [null]]);
 });
+
+it("ハンドラの例外でも未読のストリームをキャンセルして解放する", async () => {
+  const cancel = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(new TextEncoder().encode('event: token\ndata: {"text":"a"}\n\n')); },
+    cancel,
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, { headers: { "content-type": "text/event-stream" } })));
+  const error = new Error("handler");
+  await expect(sendChatStream("q", 3, { onToken: () => { throw error; } })).rejects.toBe(error);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(stream.locked).toBe(false);
+});
