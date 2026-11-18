@@ -532,3 +532,17 @@ it("重なるピンのクリックと Space は最初の番号を選ぶ", () => 
   marker.getElement().dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: true }));
   expect(onSelect).toHaveBeenCalledTimes(1);
 });
+
+it("座標の数が同じでも経路の内容が変われば線を描き直す", async () => {
+  const props = { points: [{ no: 1, lat: 39.07, lon: 139.88, title: "a", label: "A" }, { no: 2, lat: 39.16, lon: 139.95, title: "b", label: "B" }], legs: LEGS.legs, origin: LEGS.origin, className: "map" };
+  const view = render(<PlanMap {...props} />);
+  await waitFor(() => expect(routeLines()).toHaveLength(2));
+  const legs = LEGS.legs.map(leg => ({
+    ...leg,
+    geometry: { ...leg.geometry, coordinates: leg.geometry.coordinates.map(([lon, lat]) => [lon + 0.01, lat] as [number, number]) },
+  }));
+  view.rerender(<PlanMap {...props} legs={legs} />);
+  await waitFor(() => expect(routeLines().at(-1)!.latlngs).toEqual(
+    legs[1].geometry.coordinates.map(([lon, lat]) => [lat, lon]),
+  ));
+});

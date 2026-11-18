@@ -6,7 +6,7 @@
 // 結ぶ（移動の経路ではない＝線は目安）。出典は右下に表示し、情報ボタンで開閉する。
 //
 // 選んだ区間だけに分数・距離の札を出す。取得できない区間は点線と目安で補う。
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LocateFixed, LocateOff } from "lucide-react";
 import * as LeafletNS from "leaflet";
@@ -413,11 +413,15 @@ export default function PlanMap({
   }, [pickingOrigin]);
 
   // ピンと線（点が変わったときだけ作り直す）。
-  const legsKey = (legs ?? [])
-    .map(
-      (l) => `${l.from_no}>${l.to_no}:${l.profile}:${l.duration_s}:${l.distance_m}:${l.geometry.coordinates.length}`,
-    )
-    .join("|");
+  // 座標は数千点になりうるので、legs が変わったときだけ計算する。
+  const legsKey = useMemo(
+    () => (legs ?? [])
+      .map(
+        (l) => `${l.from_no}>${l.to_no}:${l.profile}:${l.duration_s}:${l.distance_m}:${JSON.stringify(l.geometry.coordinates)}`,
+      )
+      .join("|"),
+    [legs],
+  );
   const originKey = origin ? `${origin.lat},${origin.lon}` : "";
   const key =
     points.map((p) => `${p.no}:${p.lunch}:${p.lat},${p.lon}:${p.title}:${p.label}`).join("|") +
