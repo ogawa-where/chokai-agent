@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.coordinates import LatLon
+
 # --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
 SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error"]
 # answer_replace の理由（照合で見つかった違反の種類。duplicate＝同じ本文の繰り返しを1回に、
@@ -26,11 +28,6 @@ class ChatMessage(BaseModel):
 
     role: Literal["user", "assistant"]
     content: str
-
-
-class LatLon(BaseModel):
-    lat: float
-    lon: float
 
 
 class ChatRequest(BaseModel):

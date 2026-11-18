@@ -7,16 +7,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
-
-class LatLon(BaseModel):
-    """出発点の座標（現在地・地図のタップ・地名から選んだ点。§6.3）。範囲外・NaN・無限大は 422。"""
-
-    model_config = ConfigDict(allow_inf_nan=False)
-
-    lat: float = Field(ge=-90, le=90)
-    lon: float = Field(ge=-180, le=180)
+from app.schemas.coordinates import LatLon
 
 
 class RouteLeg(BaseModel):

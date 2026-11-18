@@ -83,6 +83,8 @@ def pytest_collection_modifyitems(config, items):
         return
     reason = _db_skip_reason()
     if reason:
+        if os.environ.get("REQUIRE_DB") == "1":
+            raise pytest.UsageError(reason)
         for it in db_items:
             it.add_marker(pytest.mark.skip(reason=reason))
 
