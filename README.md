@@ -97,7 +97,10 @@ make dev-frontend                          # http://localhost:5173（API は 810
 make test                                                   # backend と frontend の両方
 cd backend && HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/pytest -q   # backend だけ（既定で slow を除く）
 cd frontend && npm run typecheck && npm test                # frontend だけ
+make check                                                  # 静的検査（ruff・typecheck・lint。テストは回さない）
 ```
+
+型検査は `cd backend && uvx basedpyright --pythonpath .venv/bin/python`（既存の違反は `backend/.basedpyright/baseline.json` に記録済みで、新しい違反だけが出ます）。
 
 backend の `slow` はモデルのロードを伴うテスト、`db` は PostgreSQL を使うテスト（`DATABASE_URL_TEST` が無ければ skip）です（`backend/pyproject.toml`）。
 
