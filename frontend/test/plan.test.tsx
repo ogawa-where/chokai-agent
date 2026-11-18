@@ -928,3 +928,27 @@ describe("スマホのシートは地図・行程を 1 つのスクロール領�
     expect(within(overlay).getByTestId("plan-sheet-header").contains(scroll)).toBe(false);
   });
 });
+
+it("plan の SSE ハンドラ例外でも未読のストリームをキャンセルして解放する", async () => {
+  const cancel = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(new TextEncoder().encode('event: queue\ndata: {"position":1}\n\n')); },
+    cancel,
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, { headers: { "content-type": "text/event-stream" } })));
+  const error = new Error("handler");
+  await expect(postPlan(1, { kind: "recompute" }, undefined, undefined, () => { throw error; })).rejects.toBe(error);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(stream.locked).toBe(false);
+});
+
+it("plan の SSE でも複数の data 行を一つの JSON として読む", async () => {
+  const onQueue = vi.fn();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+    'event: queue\r\ndata: {\r\ndata: "position":2}\r\n\r\nevent: result\ndata: ' + JSON.stringify({ plan: OK }) + '\n\n',
+    { headers: { "content-type": "text/event-stream" } },
+  )));
+  const result = await postPlan(1, { kind: "recompute" }, undefined, undefined, onQueue);
+  expect(onQueue).toHaveBeenCalledWith(2);
+  expect(result.status).toBe(OK.status);
+});
