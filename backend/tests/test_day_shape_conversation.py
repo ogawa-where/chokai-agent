@@ -182,7 +182,8 @@ def test_latest_lunch_request_replaces_previous_override():
 
 
 def test_english_summary_is_bounded_json_without_japanese():
-    import json,re
+    import json
+    import re
     from app.usecases.plan_day import summarize_payload,plan_block_text
     st=state(DAY,effort='normal',has_car=True);st.day.pace='full'
     p=plan(st,NOW,fair(DAY),lang='en')

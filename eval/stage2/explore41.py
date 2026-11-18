@@ -1,7 +1,9 @@
 """計画41 実機の前に：今の実際の予報で、どの相談のときにどの状況の問いが出るかを sim の利用者で探す（LLM なし）。"""
-import asyncio, sys, json
+import asyncio
+import sys
+import json
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sim_intake as si

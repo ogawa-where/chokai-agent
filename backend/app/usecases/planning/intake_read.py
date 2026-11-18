@@ -136,7 +136,7 @@ def no_plan_change(text, today, data, lang):
 
 async def read_pending(turn, settings):
     from app.usecases import plan_day as p
-    from app.usecases.planning.intake import active, utterance
+    from app.usecases.planning.intake import active
     from app.usecases.pending_reply import clarification_payload, with_pending_card
     shown = turn.plan_payload
     if not shown or not shown.status.startswith('need_') or not active(shown.plan_state):
