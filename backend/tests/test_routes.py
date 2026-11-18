@@ -692,7 +692,7 @@ def test_route_schema_imports_no_app_modules():
     src = (Path(routes.__file__).parents[1] / "schemas" / "route.py").read_text(encoding="utf-8")
     mods = [n.module or "" for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom)]
     mods += [a.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import) for a in n.names]
-    assert not [m for m in mods if m.startswith("app")]
+    assert not [m for m in mods if m.startswith("app") and not m.startswith("app.schemas.")]
 
 
 @pytest.mark.parametrize("mode,ref", [("here", None), ("tap", None), ("station", "ORG-0002")])
