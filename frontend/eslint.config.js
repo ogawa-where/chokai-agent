@@ -38,6 +38,18 @@ export default tseslint.config(
     },
   },
   {
+    // 型情報つきの規則（Promise の取りこぼし・誤用）。いまは warn で、件数を見ながら error に上げる
+    files: ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "warn",
+      "@typescript-eslint/no-misused-promises": "warn",
+      "@typescript-eslint/await-thenable": "warn",
+    },
+  },
+  {
     // 設定ファイル・vitest セットアップは Node 実行。
     files: ["*.config.{ts,js}", "test/**/*.{ts,tsx}"],
     languageOptions: {
