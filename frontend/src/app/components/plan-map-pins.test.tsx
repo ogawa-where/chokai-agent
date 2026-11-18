@@ -37,10 +37,8 @@ it("同一座標のまとめを保ち、横長の札の幅も判定する", () =
 
 it("実際のLeafletで全番号のtitle/aria、先頭の選択、強調とzoomend後の分離", () => {
   let scale = 1;
-  let map: L.Map | undefined;
   const original = L.Map.prototype.latLngToContainerPoint;
-  vi.spyOn(L.Map.prototype, "latLngToContainerPoint").mockImplementation(function (this: L.Map, value) {
-    map = this;
+  const spy = vi.spyOn(L.Map.prototype, "latLngToContainerPoint").mockImplementation(function (this: L.Map, value) {
     const coord = L.latLng(value);
     if (coord.lat === 39) return L.point((coord.lng - 140) * 1000 * scale, 0);
     return original.call(this, value);
@@ -58,11 +56,11 @@ it("実際のLeafletで全番号のtitle/aria、先頭の選択、強調とzoome
   fireEvent.keyDown(pin, { key: " " });
   expect(onSelect.mock.calls).toEqual([[1], [1], [1]]);
   scale = 10;
-  map!.fire("zoomend");
+  (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("zoomend");
   expect(container.querySelectorAll(".plan-pin")).toHaveLength(3);
   expect(container.querySelector(".is-active")).toHaveAttribute("aria-label", "2 地点2");
   scale = 1;
-  map!.fire("resize");
+  (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("resize");
   expect(container.querySelectorAll(".plan-pin")).toHaveLength(1);
 });
 
@@ -105,10 +103,8 @@ it("番号ピンの当たり判定を44px四方に広げ、重ねた札では隣
 // 2026-11-06 B9：まとめた札は番号ごとに Tab で止まり、Enter/Space で選べる。作り直してもフォーカスが残る。
 it("まとめた札は番号ごとに操作でき、縮尺の変更でフォーカスが同じ番号に残る", () => {
   let scale = 1;
-  let map: L.Map | undefined;
   const original = L.Map.prototype.latLngToContainerPoint;
-  vi.spyOn(L.Map.prototype, "latLngToContainerPoint").mockImplementation(function (this: L.Map, value) {
-    map = this;
+  const spy = vi.spyOn(L.Map.prototype, "latLngToContainerPoint").mockImplementation(function (this: L.Map, value) {
     const coord = L.latLng(value);
     if (coord.lat === 39) return L.point((coord.lng - 140) * 1000 * scale, 0);
     return original.call(this, value);
@@ -129,10 +125,10 @@ it("まとめた札は番号ごとに操作でき、縮尺の変更でフォー�
   // ズームで作り直しても、フォーカスは同じ番号の札に戻る（離れて単独になった札はピン本体）。
   scale = 10;
   numbers[1].focus();
-  act(() => { map!.fire("zoomend"); });
+  act(() => { (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("zoomend"); });
   expect(document.activeElement).toHaveAttribute("aria-label", "2 地点2");
   scale = 1;
-  act(() => { map!.fire("resize"); });
+  act(() => { (spy.mock.contexts[spy.mock.contexts.length - 1] as L.Map).fire("resize"); });
   expect(document.activeElement).toHaveAttribute("aria-label", "2 地点2");
   expect((document.activeElement as HTMLElement).dataset.no).toBe("2");
 });

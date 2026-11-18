@@ -48,7 +48,6 @@ import {
   type PlanAction,
   type PlanPayload,
 } from "../lib/plan";
-import { PlanTheme } from "./PlanTheme";
 import { NoPlanDetails, PlanItinerary } from "./PlanItinerary";
 import type { MapPoint } from "./PlanMap";
 import { RouteControls } from "./RouteControls";

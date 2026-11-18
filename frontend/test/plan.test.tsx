@@ -21,7 +21,6 @@ import {
 } from "../src/app/components/PlanPanel";
 import type { ChatStreamHandlers, DonePayload } from "../src/app/lib/chat-stream";
 import { sendChatStream } from "../src/app/lib/chat-stream";
-import { AuthError } from "../src/app/lib/auth";
 import type { ConversationDetail } from "../src/app/lib/conversations";
 import {
   groupSlots,

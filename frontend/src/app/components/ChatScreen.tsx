@@ -39,7 +39,6 @@ import { ConditionSummary } from "./ConditionList";
 // 英語（spec §7・計画6 Task 5）: 固定の文は lib/i18n の t。UserMenu の中に JA | EN（44px）を置き、
 // 押したら PUT /auth/lang → 画面の言語を替える（切り替えの案内文は出さない。研究者 2026-10-29）。
 // 表示中のプラン・会話の文（payload）は組んだときの言語のまま（Review Focus 5）。
-import { BeechThinking } from "./BeechThinking";
 import { statusFromTool, type BeechStatus } from "../lib/beech";
 
 import { useRoute } from "../lib/useRoute";

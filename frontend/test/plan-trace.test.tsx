@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ToolTrace, planTraceEntries } from '../src/app/components/ToolTrace';
-import { LangProvider, t } from '../src/app/lib/i18n';
+import { LangProvider } from '../src/app/lib/i18n';
 import { ChatScreen } from '../src/app/components/ChatScreen';
 import fixture from './fixtures/plan_ok.json';
 import type { PlanPayload } from '../src/app/lib/plan';

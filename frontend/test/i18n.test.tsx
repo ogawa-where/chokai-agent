@@ -5,7 +5,7 @@
 // - UserMenu の JA | EN：PUT /auth/lang（切り替えの案内文は出さない。研究者 2026-10-29）。表示中のプラン（payload）の
 //   文は切り替えても変わらない（Review Focus 5）
 // - ルートの error_code は辞書で引き、無ければサーバの文のまま
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import okFixture from "./fixtures/plan_ok.json";
