@@ -2198,6 +2198,7 @@ async def stream_chat_turn(
     exclude_from: int | None = None
     final: tuple[str, list[str]] | None = None  # answer_replace で送る（本文, 理由）
     fallback = False
+    answer_check_failed = None
     if not "".join(answer).strip():
         logger.warning("LLM の本文が空のままターンが終わったため定型文を返した")
         empty = EMPTY_ANSWER_EN if lang == EN else EMPTY_ANSWER
@@ -2220,7 +2221,8 @@ async def stream_chat_turn(
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - 照合の失敗で会話を止めない
-            logger.exception("answer_check(turn): 照合に失敗した（流した本文のまま）")
+            logger.warning("answer_check(turn): 照合に失敗した")
+            answer_check_failed = True
             replaced = None
         if replaced is not None and replaced[0] == no_grounded:
             fallback = True
@@ -2351,6 +2353,7 @@ async def stream_chat_turn(
         "done",
         DoneEvent(
             highlights=highlights,
+            answer_check_failed=answer_check_failed,
             finish_reason="budget" if state.get("forced") else "stop",
             citations=extract_citations("".join(answer), trace),
             tool_calls=int(state.get("tool_call_count", tool_calls_seen)) + extra_calls,
