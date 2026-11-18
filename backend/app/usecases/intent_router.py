@@ -1,12 +1,15 @@
 """短い意図判定。失敗時は既存規則を保ち、質問から編集へは昇格しない。"""
 from __future__ import annotations
 
+import logging
 import asyncio
 import json
 from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
+
+logger = logging.getLogger(__name__)
 
 IntentName = Literal['question', 'edit', 'new_plan', 'answer', 'feedback', 'chat']
 
@@ -77,7 +80,8 @@ async def classify_intent(text: str, context: dict, *, llm=None, settings=None) 
         return Intent.model_validate_json(reply.content)
     try:
         return await asyncio.wait_for(invoke(), timeout=3)
-    except Exception:
+    except Exception as exc:
+        logger.warning("意図判定を省略: %s", type(exc).__name__)
         return None
 
 
