@@ -1,3 +1,4 @@
+import { messageIndices } from "../lib/messageIndices";
 import { AreaMapSheet } from "./AreaMapSheet";
 import { keepHyphenated } from "../lib/nowrap";
 import { ProposalComparison } from "./ProposalComparison";
@@ -45,7 +46,7 @@ import { useRoute } from "../lib/useRoute";
 import { Sidebar } from "./Sidebar";
 import { HomeForest } from "./HomeForest";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 
 import {
@@ -1138,8 +1139,9 @@ export function ChatScreen({
   }} /> : undefined } : null;
   const panelReady = displayedPlan?.status === "ok" && !revealing && !chatTraceWaiting;
   const showPanel = wide && panelOpen && panelReady && planControls !== null;
-  const latestReply = messages.reduce((last, m, i) => m.role === "assistant" || m.note || m.hasPlan ? i : last, -1);
-  const lastPlanReply = messages.reduce((last, m, i) => m.hasPlan || m.note ? i : last, -1);
+  const { latestUser, latestReply, lastPlanReply } = useMemo(
+    () => messageIndices(messages), [messages],
+  );
   // 聞き取り中は文だけの返事の後にも回答できるようにする。送信中と完成したプランの位置は維持する。
   const intake = plan !== null && (plan.status.startsWith("need_") || plan.status === "day_over");
   const planAnchor = !pending && intake ? latestReply : lastPlanReply;
@@ -1546,7 +1548,7 @@ export function ChatScreen({
 
                 <div className="flex flex-col gap-4">
                   {(pending ? [...messages, { role: "assistant" as const, text: streamingText ?? "" }] : messages).map((m, i) => (
-                    <div key={i} className="contents" ref={i === messages.reduce((last, message, index) => message.role === "user" ? index : last, -1) ? latestUserRef : undefined}>
+                    <div key={i} className="contents" ref={i === latestUser ? latestUserRef : undefined}>
                       {/* 過去ターンのトレースも畳んだまま残す（事後に辿れて価値がある）。 */}
                       {m.role === "assistant" && (i === messages.length || (m.toolTrace?.length ?? 0) > 0 || !!m.thought || m.replayThought) && (
                         <ToolTrace key={m.revealId} entries={i === messages.length ? toolTrace : m.toolTrace ?? []} queuePosition={i === messages.length ? queuePosition : null} answerStarted={i === messages.length && streamingText !== null} status={i === messages.length ? thinkingStatus : undefined} thought={i === messages.length ? liveThought.thought : m.thought} elapsed_ms={i === messages.length ? liveThought.elapsed_ms : m.elapsed_ms} collapsed={i !== messages.length} replay={m.replayThought} immediate={forceTrace && (i === messages.length || (!pending && i === messages.length - 1 && !m.revealId))} onSettled={() => {

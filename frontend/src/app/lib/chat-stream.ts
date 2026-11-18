@@ -1,3 +1,4 @@
+import { parseFrame, readSSEFrames } from "./sse";
 import { deviceHere } from "./geo";
 // POST /chat（SSE）のクライアント。04編 §2.2 のイベント形式が正。
 //
@@ -217,15 +218,7 @@ export class ChatStreamError extends Error {
 }
 
 /** SSE フレーム1つを {イベント名, データ} に分解する。data 行は複数行を改行で結合する。 */
-export function parseFrame(frame: string): { name: string; data: string } {
-  let name = "";
-  const data: string[] = [];
-  for (const line of frame.split(/\r?\n/)) {
-    if (line.startsWith("event:")) name = line.slice(6).trim();
-    else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
-  }
-  return { name, data: data.join("\n") };
-}
+export { parseFrame } from "./sse";
 
 /**
  * 1ターンを送信し、SSE を読みながらハンドラへ配る。戻り値は done のペイロード。
@@ -291,9 +284,6 @@ export async function sendChatStream(
     if (Number.isInteger(created) && created > 0) handlers.onConversation?.(created);
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
   let donePayload: DonePayload | undefined;
 
   const consume = (frame: string) => {
@@ -332,17 +322,7 @@ export async function sendChatStream(
       );
   };
 
-  // --- oc2026 から無改造で流用（未完成フレームは次チャンクへ持ち越す） ---
-  while (true) {
-    const { done, value } = await reader.read();
-    buffer += decoder.decode(value, { stream: !done });
-    const frames = buffer.split(/\r?\n\r?\n/);
-    buffer = frames.pop() ?? "";
-    for (const frame of frames) consume(frame);
-    if (done) break;
-  }
-  if (buffer.trim()) consume(buffer);
-  // ------------------------------------------------------------------
+  await readSSEFrames(response.body, consume);
 
   if (!donePayload) {
     throw new ChatStreamError(
