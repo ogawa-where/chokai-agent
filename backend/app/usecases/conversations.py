@@ -1,7 +1,7 @@
 """会話・プランの保存（usecases層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.3）。
 
 /chat は {conversation_id, message, client_turn_id?} を受ける。ここで会話の履歴を messages から読み、履歴の切り詰め
-（20往復／30,000字）と同じロールの結合をサーバ側で行う（今までフロントの trimHistory・mergeSameRole が
+（20往復／6,000字。HISTORY_MAX_TURNS・HISTORY_MAX_CHARS）と同じロールの結合をサーバ側で行う（今までフロントの trimHistory・mergeSameRole が
 していたこと）。状態は「最新 snapshot の state を土台に preferences を上書き」して作り、プランが組まれる
 たびに嗜好側は preferences へ、残りは新しい snapshot へ書く（state_merge.split_state）。
 stream_chat_turn・build_plan の既存の引数は変えない（保存は外側で行う。表示中のプランは既定値つきの
@@ -57,12 +57,8 @@ HISTORY_MAX_TURNS = 20
 # 6,393 + max(6,000 + 3,500, 9,500) = 15,893、返信込みで極端な場合のみ約16kとなる。
 HISTORY_MAX_CHARS = 6_000
 TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
-NEW_CONVERSATION_TITLE = t("conv.new_title")
 PLAN_NOTE_KIND = "plan_note"
 UNDO_TRIGGER = "undo"
-UNDO_NOTE = t("change.undo")
-UNDO_WEATHER_NOTE = t("note.weather_updated")
-NOTHING_TO_UNDO = t("err.nothing_to_undo")
 
 logger = logging.getLogger(__name__)
 

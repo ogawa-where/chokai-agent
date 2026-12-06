@@ -38,16 +38,8 @@ logger = logging.getLogger(__name__)
 SAME_PLACE_M = 100
 # 設計書 2026-10-20 §4：直線で 8 km を超える徒歩の区間に注記する。
 WALK_LONG_M = 8000
-# error の文は error_code ごとに辞書（route.<code>。ja/en）。下の定数は日本語（既存の呼び出し・テスト用）
-PARTIAL_ERROR = t("route.partial")
-FAILED_ERROR = t("route.failed")  # 1区間も取れなかった（最終レビュー Minor #1）
-ORIGIN_FAR_ERROR = t("route.origin_far")
-STOP_FAR_ERROR = t("route.stop_far")
 ORIGIN_SNAP_MAX_M = 1_000  # 出発点から寄せた道路までの上限（海・東京などの誤った出発点を拒む）
 STOP_SNAP_MAX_M = 300  # 体験の地点から寄せた道路までの上限
-DISABLED_ERROR = t("route.disabled")  # osrm_enabled=False（計画5 の裁定）
-NO_ROUTE_ERROR = t("route.unroutable")  # 壊れた snapshot・status が ok でないプラン（計画5 Task 4）
-_SLOT_ORDER = {"morning": 0, "lunch": 1, "afternoon": 2}
 _EARTH_R_M = 6_371_000.0
 
 
