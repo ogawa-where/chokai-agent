@@ -175,7 +175,7 @@ def test_same_japanese_merges_in_english_too():
     ctx = PlanContext.build(D, state(OCT18), NOW, fair(OCT18))
     ns = [render.notice_of(Hit(D.rules[i]), ctx, None, "en") for i in ("SAFE-13", "GATE-FAC-4")]
     merged = render.merge_notices(ns)
-    assert len(merged) == 1 and set([merged[0].rule_id, *merged[0].merged_rule_ids]) == {"SAFE-13", "GATE-FAC-4"}
+    assert len(merged) == 1 and {merged[0].rule_id, *merged[0].merged_rule_ids} == {"SAFE-13", "GATE-FAC-4"}
 
 
 def test_day5_notice_is_english():

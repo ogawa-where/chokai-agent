@@ -104,7 +104,7 @@ def rebuild_preferences(turn, keys, data):
             data.value_tags.get(aid, {}).get('rest', 0), aid))
         removed.update(optional[:len(retained) - max(2, len(protected))])
         retained = set(current) - removed
-    st.day.include = {a: 'any' for a in sorted(retained)}
+    st.day.include = dict.fromkeys(sorted(retained), 'any')
     st.day.edit_protected = sorted(protected)
     st.day.keep_only = sorted(retained)
     st.day.counts = {period: sum(slot.slot.split('#')[0] == period for aid, slot in current.items() if aid in retained)

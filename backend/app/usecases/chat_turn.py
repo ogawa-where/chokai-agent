@@ -2457,7 +2457,7 @@ def dedupe_repeated_answer(text: str) -> str:
     for cut in range(n // 2 - 2, n // 2 + 3):
         if n >= 40 and not t.lstrip().startswith(("-", "*", "出典", "Source")) and 0 < cut < n and _norm_para(t[:cut]) and _norm_para(t[:cut]) == _norm_para(t[cut:]):
             return t[:cut].strip()
-    paras = [p for p in re.split(r"\n\s*\n", t)]
+    paras = list(re.split(r"\n\s*\n", t))
     out: list[str] = []
     seen: set[str] = set()
     for p in paras:

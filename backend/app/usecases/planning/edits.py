@@ -173,7 +173,7 @@ def _prepare(spec, state, shown, data):
     d.want_tags = []
     if spec.op == 'extend' and spec.keep:
         d.edit_area = shown.area.id if shown.area else None
-        d.include = {a: 'any' for a in spec.keep}
+        d.include = dict.fromkeys(spec.keep, 'any')
         if spec.target and spec.when:
             d.include[spec.target] = spec.when
     def dismiss(a):
@@ -204,7 +204,7 @@ def _prepare(spec, state, shown, data):
             else:
                 d.want_tags = spec.tags
     if spec.op == 'keep':
-        d.include = {a: 'any' for a in spec.keep}
+        d.include = dict.fromkeys(spec.keep, 'any')
         for a in old:
             if a not in spec.keep:
                 dismiss(a)
