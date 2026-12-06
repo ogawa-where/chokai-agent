@@ -66,6 +66,30 @@
             {
                 "code": "reportArgumentType",
                 "range": {
+                    "startColumn": 43,
+                    "endColumn": 49,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportArgumentType",
+                "range": {
+                    "startColumn": 35,
+                    "endColumn": 41,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportReturnType",
+                "range": {
+                    "startColumn": 19,
+                    "endColumn": 107,
+                    "lineCount": 1
+                }
+            },
+            {
+                "code": "reportArgumentType",
+                "range": {
                     "startColumn": 19,
                     "endColumn": 28,
                     "lineCount": 1
@@ -124,22 +148,6 @@
                 "range": {
                     "startColumn": 22,
                     "endColumn": 28,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 43,
-                    "endColumn": 49,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 43,
-                    "endColumn": 49,
                     "lineCount": 1
                 }
             },
@@ -226,8 +234,8 @@
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 23,
-                    "endColumn": 30,
+                    "startColumn": 43,
+                    "endColumn": 49,
                     "lineCount": 1
                 }
             },
@@ -242,16 +250,16 @@
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 35,
-                    "endColumn": 41,
+                    "startColumn": 23,
+                    "endColumn": 30,
                     "lineCount": 1
                 }
             },
             {
-                "code": "reportReturnType",
+                "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 19,
-                    "endColumn": 107,
+                    "startColumn": 25,
+                    "endColumn": 38,
                     "lineCount": 1
                 }
             }
@@ -340,8 +348,8 @@
             {
                 "code": "reportArgumentType",
                 "range": {
-                    "startColumn": 144,
-                    "endColumn": 148,
+                    "startColumn": 115,
+                    "endColumn": 119,
                     "lineCount": 1
                 }
             },
