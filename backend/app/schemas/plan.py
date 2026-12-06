@@ -12,6 +12,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.coordinates import Latitude, LatLon, Longitude
+from app.schemas.limits import INT64_MAX
 
 ValueId = Literal["view", "learn", "move", "rest", "local", "unique"]
 VALUE_IDS: tuple[ValueId, ...] = ("view", "learn", "move", "rest", "local", "unique")
@@ -313,7 +314,7 @@ class QuestionCandidate(BaseModel):
 class PlanRequest(BaseModel):
     """POST /plan（設計書 2026-10-17 §4.3）。状態はサーバが会話の最新 snapshot と嗜好から合成する。"""
 
-    conversation_id: int = Field(ge=1, le=2**63-1)
+    conversation_id: int = Field(ge=1, le=INT64_MAX)
     here: LatLon | None = None
     answer: str | None = Field(default=None, max_length=160)
     action: PlanAction | None = None

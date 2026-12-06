@@ -8,6 +8,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.limits import UUID_PATTERN
+
 
 class ConversationOut(BaseModel):
     id: int
@@ -51,7 +53,7 @@ class CancelRequest(BaseModel):
 class CancelByClientTurnRequest(BaseModel):
     client_turn_id: str = Field(
         max_length=64,
-        pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        pattern=UUID_PATTERN,
     )
 
 
