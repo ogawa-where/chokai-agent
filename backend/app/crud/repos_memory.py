@@ -61,6 +61,7 @@ class MemoryRepos:
 
     # --- users（利用者） ---
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
+        """利用者を作って返す。login_id が重複していれば ValueError。"""
         if await self.get_user_by_login(login_id) is not None:
             raise ValueError(f"login_id が重複: {login_id}")
         row = UserRow(self._id("user"), login_id, display_name, lang, _now())
@@ -68,26 +69,33 @@ class MemoryRepos:
         return row
 
     async def get_user_by_login(self, login_id: str) -> UserRow | None:
+        """login_id の利用者を返す。無ければ None。"""
         return next((u for u in self._users.values() if u.login_id == login_id), None)
 
     async def get_user(self, user_id: int) -> UserRow | None:
+        """id の利用者を返す。無ければ None。"""
         return self._users.get(user_id)
 
     async def set_user_lang(self, user_id: int, lang: str) -> None:
+        """利用者の表示言語を変える。id が無ければ KeyError。"""
         self._users[user_id] = dataclasses.replace(self._users[user_id], lang=lang)
 
     async def set_user_role(self, user_id: int, role: str) -> None:
+        """利用者の role を変える。id が無ければ KeyError。"""
         self._users[user_id] = dataclasses.replace(self._users[user_id], role=role)
 
     async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+        """login_ids に当たる利用者すべての role を変える。当たらない login_id は無視する。"""
         for user in list(self._users.values()):
             if user.login_id in login_ids:
                 await self.set_user_role(user.id, role)
 
     async def count_admins(self) -> int:
+        """role が admin の利用者の数を返す。"""
         return sum(u.role == "admin" for u in self._users.values())
 
     async def list_admin_users(self) -> list[AdminUserRow]:
+        """管理画面用の利用者一覧を、登録の新しい順（同時刻は id 降順）で返す。最終アクティブと、発話のある会話の数つき。"""
         rows = []
         for u in sorted(self._users.values(), key=lambda u: (u.created_at, u.id), reverse=True):
             convs = [c for c in self._convs.values() if c.user_id == u.id]
@@ -98,45 +106,55 @@ class MemoryRepos:
 
     # --- sessions（ログインのセッション） ---
     async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
+        """セッションを作って返す（expires_at は呼び出し側が決める）。"""
         row = SessionRow(token, user_id, _now(), expires_at, None, is_admin)
         self._sessions[token] = row
         return row
 
     async def get_session(self, token: str) -> SessionRow | None:
+        """token のセッションを返す。無ければ None（期限・失効の判定はしない）。"""
         return self._sessions.get(token)
 
     async def revoke_session(self, token: str, at: datetime) -> None:
+        """セッションの revoked_at を at にする。token が無ければ何もしない。"""
         if token in self._sessions:
             self._sessions[token] = dataclasses.replace(self._sessions[token], revoked_at=at)
 
     # --- preferences（嗜好） ---
     async def get_preferences(self, user_id: int) -> dict | None:
+        """利用者の嗜好の状態を返す。未保存なら None。"""
         state = self._prefs.get(user_id)
         return None if state is None else copy.deepcopy(state)
 
     async def set_preferences(self, user_id: int, state: dict) -> None:
+        """利用者の嗜好の状態を上書きする（未保存なら作る）。"""
         self._prefs[user_id] = copy.deepcopy(state)
 
     # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
+        """空の会話を作って返す（started_at と last_at は作成時刻）。"""
         now = _now()
         row = ConversationRow(self._id("conv"), user_id, now, now, title)
         self._convs[row.id] = row
         return row
 
     async def get_conversation(self, conversation_id: int) -> ConversationRow | None:
+        """id の会話を返す（削除済みも含む）。無ければ None。"""
         return self._convs.get(conversation_id)
 
     async def latest_conversation(self, user_id: int) -> ConversationRow | None:
+        """利用者の削除していない会話のうち last_at が最も新しいもの（同時刻は id が大きいもの）。無ければ None。"""
         mine = [c for c in await self.list_conversations(user_id) if c.deleted_at is None]
         return max(mine, key=lambda c: (c.last_at, c.id), default=None)
 
     async def list_conversations(self, user_id: int) -> list[ConversationRow]:
+        """利用者の会話を、削除済みも含めて id 昇順で返す。"""
         return sorted(
             (c for c in self._convs.values() if c.user_id == user_id), key=lambda c: c.id
         )
 
     async def list_conversation_items(self, user_id: int, limit: int = 50) -> list[ConversationItemRow]:
+        """一覧用。発話のある削除していない会話を、固定・last_at・id の新しい順に limit 件返す。has_plan は payload.status が ok のスナップショットがあるか。"""
         with_messages = {m.conversation_id for m in self._messages.values()}
         with_plans = {
             s.conversation_id for s in self._snapshots.values()
@@ -152,20 +170,24 @@ class MemoryRepos:
         ]
 
     async def set_conversation_title(self, conversation_id: int, title: str) -> None:
+        """会話の題を変える（title_source は変えない）。id が無ければ KeyError。"""
         self._convs[conversation_id] = dataclasses.replace(
             self._convs[conversation_id], title=title
         )
 
     async def update_conversation(self, conversation_id: int, **values: Any) -> None:
+        """削除していない会話の列を values で更新する。expected_source（title_source の候補の並び）を渡したときは、現在の title_source がその中のときだけ更新する。条件に合わなければ何もしない。id が無いときは KeyError（PgRepos は何もしない）。"""
         expected = values.pop("expected_source", None)
         row = self._convs[conversation_id]
         if row.deleted_at is None and (expected is None or row.title_source in expected):
             self._convs[conversation_id] = dataclasses.replace(row, **values)
 
     async def restore_conversation(self, conversation_id: int) -> None:
+        """会話の削除を取り消す（deleted_at を None に）。id が無ければ KeyError。"""
         self._convs[conversation_id] = dataclasses.replace(self._convs[conversation_id], deleted_at=None)
 
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
+        """会話の last_at を at にする。id が無ければ KeyError。"""
         self._convs[conversation_id] = dataclasses.replace(
             self._convs[conversation_id], last_at=at
         )
@@ -174,6 +196,7 @@ class MemoryRepos:
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
+        """発話を追加して返す（meta は複製して保存する）。"""
         row = MessageRow(
             self._id("msg"), conversation_id, role, content, _now(), copy.deepcopy(meta)
         )
@@ -181,6 +204,7 @@ class MemoryRepos:
         return _msg_out(row)
 
     async def find_message_by_client_turn_id(self, user_id: int, client_turn_id: str) -> MessageRow | None:
+        """利用者の会話の発話のうち meta.client_turn_id が一致する最も古いものを返す。無ければ None。"""
         for msg in sorted(self._messages.values(), key=lambda m: m.id):
             conv = self._convs.get(msg.conversation_id)
             if conv is not None and conv.user_id == user_id and msg.meta.get("client_turn_id") == client_turn_id:
@@ -202,6 +226,7 @@ class MemoryRepos:
         return True
 
     async def list_messages(self, conversation_id: int) -> list[MessageRow]:
+        """会話の発話を id 昇順で返す。"""
         return [
             _msg_out(m)
             for m in sorted(
@@ -220,6 +245,7 @@ class MemoryRepos:
         trigger: str,
         undo_of: int | None,
     ) -> SnapshotRow:
+        """スナップショットを追加して返す。seq は同じ会話の前の最大+1、proposal_no は payload の proposal_no（無ければ 1）。"""
         last = await self.latest_snapshot(conversation_id)
         row = SnapshotRow(
             self._id("snap"),
@@ -237,10 +263,12 @@ class MemoryRepos:
         return _snap_out(row)
 
     async def latest_snapshot(self, conversation_id: int) -> SnapshotRow | None:
+        """会話の seq が最大のスナップショットを返す。無ければ None。"""
         rows = await self.list_snapshots(conversation_id)
         return rows[-1] if rows else None
 
     async def list_snapshots(self, conversation_id: int) -> list[SnapshotRow]:
+        """会話のスナップショットを seq 昇順で返す。"""
         return [
             _snap_out(s)
             for s in sorted(
@@ -250,6 +278,7 @@ class MemoryRepos:
         ]
 
     async def get_snapshot(self, snapshot_id: int) -> SnapshotRow | None:
+        """id のスナップショットを返す。無ければ None。"""
         row = self._snapshots.get(snapshot_id)
         return None if row is None else _snap_out(row)
 
@@ -257,6 +286,7 @@ class MemoryRepos:
     async def save_plan(
         self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
     ) -> SavedPlanRow:
+        """プランを登録して返す。同じ利用者・同じ content_hash の削除していない登録があれば ValueError。"""
         if await self.find_saved_by_hash(user_id, content_hash) is not None:
             raise ValueError(f"同じ内容のプランが登録済み: {content_hash}")
         row = SavedPlanRow(
@@ -267,6 +297,7 @@ class MemoryRepos:
         return row
 
     async def find_saved_by_hash(self, user_id: int, content_hash: str) -> SavedPlanRow | None:
+        """利用者の削除していない登録のうち content_hash が一致するものを返す。無ければ None。"""
         return next(
             (
                 p
@@ -279,6 +310,7 @@ class MemoryRepos:
         )
 
     async def list_saved(self, user_id: int) -> list[SavedPlanRow]:
+        """利用者の削除していない登録を、saved_at 降順（同時刻は id 降順）で返す。"""
         return sorted(
             (p for p in self._saved.values() if p.user_id == user_id and p.deleted_at is None),
             key=lambda p: (p.saved_at, p.id),
@@ -286,22 +318,27 @@ class MemoryRepos:
         )
 
     async def get_saved(self, saved_id: int) -> SavedPlanRow | None:
+        """id の登録を返す（削除済みも含む）。無ければ None。"""
         return self._saved.get(saved_id)
 
     async def delete_saved(self, saved_id: int, at: datetime) -> None:
+        """登録を論理削除する（deleted_at を at に）。id が無ければ何もしない。"""
         if saved_id in self._saved:
             self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], deleted_at=at)
 
     async def restore_saved(self, saved_id: int) -> None:
+        """登録の削除を取り消す（deleted_at を None に）。id が無ければ KeyError。"""
         self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], deleted_at=None)
 
     async def rename_saved(self, saved_id: int, title: str) -> None:
+        """登録の題を変える。id が無ければ KeyError。"""
         self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], title=title)
 
     # --- events（実験のイベント） ---
     async def add_event(
         self, user_id: int, conversation_id: int | None, kind: str, data: dict
     ) -> None:
+        """実験のイベントを 1 行足す（時刻は書き込み時）。"""
         self._events.append(
             EventRow(
                 self._id("event"), user_id, conversation_id, kind, copy.deepcopy(data), _now()
@@ -310,9 +347,11 @@ class MemoryRepos:
 
     # --- settings（アプリ設定） ---
     async def get_setting(self, key: str) -> dict | None:
+        """key のアプリ設定（dict）を返す。未設定なら None。"""
         return copy.deepcopy(self._settings.get(key))
 
     async def set_setting(self, key: str, value: dict) -> None:
+        """key のアプリ設定を上書きする（未設定なら作る）。"""
         self._settings[key] = copy.deepcopy(value)
 
     # --- 実験データの書き出し ---
