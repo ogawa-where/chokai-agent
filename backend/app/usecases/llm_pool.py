@@ -186,6 +186,7 @@ class PooledChatOpenAI(ChatOpenAI):
                     raise
             finally:
                 await target.root_async_client.close()
+        return None
 
     async def _astream(self, *args, **kwargs):
         if current.get() is None or not current.get().settings.vllm_extra_base_urls.strip():

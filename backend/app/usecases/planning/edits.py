@@ -283,25 +283,24 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
             payload.change_note = text
             push_edit(payload.plan_state, f'{spec.op}:{spec.target}', 'offered', {'reason': 'already', 'options': []}, text)
             return EditOutcome('offered', payload, text, 'already', [])
-        else:
-            subject = title(old[spec.target], data, lang) if spec.target in old else title(_Named(spec.target, data.activities[spec.target].name(lang)), data, lang) if spec.target in data.activities else ('another experience' if lang == 'en' else 'もう1つ')
-            # 雨の日版は屋根のある体験に絞っている。時間の窓ではなく雨を理由に言う（正直な1節）
-            text = t('edit.rain' if shown.mode == 'rain' else 'edit.time_window', lang, start=start, end=end, target=subject)
-            reason = 'rain' if shown.mode == 'rain' else reason
-            if spec.op == 'move' and spec.target in old and shown.mode != 'rain':
-                # 移す：今あるものは「入りません」ではない。夕方は日の終わりを延ばす要る、ほかは時間帯に合わない
-                key = 'edit.move_evening' if spec.when == 'evening' else 'edit.move_period'
-                label = (spec.when if lang == 'en' else t(f'slot.{spec.when}', lang)) if spec.when in ('morning', 'afternoon') else ''
-                text = t(key, lang, target=subject, end=end, period=label)
-                if spec.when == 'morning' and (state.conditions.start_time.value or 540) >= 720:
-                    text = t('edit.no_morning', lang, start=start)
-            text = text[:1].upper() + text[1:] if lang == 'en' else text
-            excluded = next((x for x in [*result.excluded, *shown.excluded] if x.activity_id == spec.target), None)
-            if excluded:
-                rule = excluded.reason.rule_id
-                reason = 'rain' if 'WX' in rule else 'season' if 'SEASON' in rule else 'closed' if any(k in rule for k in ('HOUR', 'CLOSE', 'FAC')) else 'time_window'
-                if reason != 'time_window':
-                    text = excluded.reason.text.rstrip('。.') + ('。' if lang != 'en' else '.')
+        subject = title(old[spec.target], data, lang) if spec.target in old else title(_Named(spec.target, data.activities[spec.target].name(lang)), data, lang) if spec.target in data.activities else ('another experience' if lang == 'en' else 'もう1つ')
+        # 雨の日版は屋根のある体験に絞っている。時間の窓ではなく雨を理由に言う（正直な1節）
+        text = t('edit.rain' if shown.mode == 'rain' else 'edit.time_window', lang, start=start, end=end, target=subject)
+        reason = 'rain' if shown.mode == 'rain' else reason
+        if spec.op == 'move' and spec.target in old and shown.mode != 'rain':
+            # 移す：今あるものは「入りません」ではない。夕方は日の終わりを延ばす要る、ほかは時間帯に合わない
+            key = 'edit.move_evening' if spec.when == 'evening' else 'edit.move_period'
+            label = (spec.when if lang == 'en' else t(f'slot.{spec.when}', lang)) if spec.when in ('morning', 'afternoon') else ''
+            text = t(key, lang, target=subject, end=end, period=label)
+            if spec.when == 'morning' and (state.conditions.start_time.value or 540) >= 720:
+                text = t('edit.no_morning', lang, start=start)
+        text = text[:1].upper() + text[1:] if lang == 'en' else text
+        excluded = next((x for x in [*result.excluded, *shown.excluded] if x.activity_id == spec.target), None)
+        if excluded:
+            rule = excluded.reason.rule_id
+            reason = 'rain' if 'WX' in rule else 'season' if 'SEASON' in rule else 'closed' if any(k in rule for k in ('HOUR', 'CLOSE', 'FAC')) else 'time_window'
+            if reason != 'time_window':
+                text = excluded.reason.text.rstrip('。.') + ('。' if lang != 'en' else '.')
         if spec.target and spec.target not in data.activities:
             reason = 'not_found'
             text = t('edit.not_found', lang)

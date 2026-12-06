@@ -360,9 +360,9 @@ def name_variants(title: str, *, parts: bool = True) -> list[str]:
     """名前の照合用の形。NFKC・括弧書きを外した形・周遊などの語尾を外した形、その各部分（3字以上）。"""
     base = _nfkc(title)
     forms = {base}
-    for f in list(forms):
+    for f in list(forms):  # noqa: PERF101 - 反復中に forms へ足すので複製が要る
         forms.add(_NAME_PAREN.sub("", f).strip())
-    for f in list(forms):
+    for f in list(forms):  # noqa: PERF101 - 同上
         forms.add(_NAME_TAIL.sub("", f).strip())
     out = set(forms)
     if parts:
