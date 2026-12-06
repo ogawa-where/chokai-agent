@@ -47,6 +47,7 @@ from app.usecases.planning.out_of_area import outside_origin, rejected_plan
 from app.usecases.planning.peak import append_answer
 from app.usecases.planning.preferences import ActionError
 from app.usecases.planning.previous_plan import recall_requested, reuse_requested
+from app.usecases.planning.progress import capture_actions, recorded_keys, stage
 from app.usecases.planning.render import TIME_NOW_CHIP
 from app.usecases.question_writer import write_question
 from app.usecases.state_merge import merge_state, split_state
@@ -78,6 +79,7 @@ class TurnCancelled(ChokaiError):
     """A client cancelled before turn preparation completed."""
 
 
+# ── 取消の予約表（/chat の取消。単一プロセス） ──
 # Single-process backend only: multiple workers need a shared cancellation store.
 # Pending IDs and completed-deletion tombstones both expire after ten minutes.
 _CANCEL_TTL = 600
@@ -102,6 +104,9 @@ def _complete_cancellation(user_id: int, turn_id: str) -> None:
     if not entries:
         _cancelled_turns.pop(user_id, None)
     _completed_cancellations.setdefault(user_id, {})[turn_id] = monotonic()
+
+
+# ── /chat のターン準備（会話の取得・履歴・状態） ──
 
 
 @dataclass
@@ -341,6 +346,9 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
                     plan_payload=plan_payload, lang=norm_lang(user.lang), question_message=question_message)
 
 
+# ── undo の行き先の計算 ──
+
+
 class _HistoryRow(Protocol):
     id: int
     trigger: str
@@ -413,6 +421,9 @@ async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo
     rows: list[_HistoryRow] = list(await repos.list_snapshots(conversation_id))
     rows.append(_Pending(id=-1, trigger=trigger, undo_of=undo_of, payload={"status": payload.status}))
     return _previous_index(rows, len(rows) - 1) is not None
+
+
+# ── snapshot の保存（保存と、前後の payload の差から作る events） ──
 
 
 def _question_key(raw: dict) -> str | None:
@@ -665,6 +676,9 @@ async def _record_event(repos: Repos, user_id: int, conversation_id: int, snap: 
     await add_event_quietly(repos, logger, "events の書き込みに失敗: %s", user_id, conversation_id, kind, data)
 
 
+# ── /chat のプラン・答えの保存 ──
+
+
 async def record_plan(repos: Repos, prep: TurnPrep, payload: PlanPayload, trigger: str,
                       undo_of: int | None = None, action: PlanAction | None = None) -> SnapshotRow:
     """組まれたプランを保存する：嗜好側は preferences へ、残りは新しい snapshot へ（§4.3）。events にも1件。"""
@@ -696,6 +710,9 @@ async def record_answer(repos: Repos, prep: TurnPrep, final_text: str, meta: dic
         if snap and snap.payload.get("status") == "ok":
             meta = {**meta, "plan_payload": {**snap.payload, "snapshot_id": snap.id}}
     return await repos.add_message(prep.conversation.id, "assistant", final_text, {**meta, **message_meta()})
+
+
+# ── /plan（apply_plan_action）と元に戻す ──
 
 
 def plan_note_text(change_note: str | None, lang: str = "ja") -> str | None:
@@ -869,9 +886,6 @@ async def _edited_plan(repos: Repos, user_id: int, conv_id: int, state: PlanStat
     return payload
 
 
-from app.usecases.planning.progress import capture_actions, recorded_keys, stage
-
-
 @capture_actions
 async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, action: PlanAction | None,
                             now: datetime, settings: Settings | None = None,
@@ -1041,6 +1055,9 @@ async def _undo(repos: Repos, user: UserRow, conversation_id: int, action: PlanA
     payload.change_note = note
     snap = await _save_snapshot(repos, user.id, conversation_id, payload, UNDO_TRIGGER, action, latest.id)
     return payload, snap
+
+
+# ── 会話の詳細・一覧・取消・更新・削除 ──
 
 
 async def conversation_detail(repos: Repos, user: UserRow, conversation_id: int
