@@ -11,9 +11,9 @@ import asyncio
 import logging
 import random
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
-from sqlalchemy import delete, func, insert, literal, select, update
+from sqlalchemy import Table, delete, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
@@ -49,15 +49,21 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_users = User.__table__
-_sessions = Session.__table__
-_prefs = Preference.__table__
-_convs = Conversation.__table__
-_messages = Message.__table__
-_snapshots = PlanSnapshot.__table__
-_saved = SavedPlan.__table__
-_events = Event.__table__
-_app_settings = AppSetting.__table__
+
+def _table(model: Any) -> Table:
+    """ORM モデルの Table。__table__ は FromClause と型付けされ、insert/update/delete の引数に通らないため。"""
+    return cast(Table, model.__table__)
+
+
+_users = _table(User)
+_sessions = _table(Session)
+_prefs = _table(Preference)
+_convs = _table(Conversation)
+_messages = _table(Message)
+_snapshots = _table(PlanSnapshot)
+_saved = _table(SavedPlan)
+_events = _table(Event)
+_app_settings = _table(AppSetting)
 
 _SEQ_CONSTRAINT = "uq_plan_snapshots_conversation_seq"
 _LOGIN_CONSTRAINT = "uq_users_login_id"
