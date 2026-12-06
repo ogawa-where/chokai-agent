@@ -80,6 +80,7 @@ import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans"
 import { postPlan as defaultPostPlan, cancelTurn, planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
 import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
+import { useMobileDrawer } from "../lib/useMobileDrawer";
 import { AssistantAnswer } from "./AssistantAnswer";
 import {
   NewConversationSuggest,
@@ -167,16 +168,7 @@ export function ChatScreen({
   const selectedIdRef = useRef(initialConversationId);
   const [conversationTitle, setConversationTitle] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const menuRef = useRef<HTMLButtonElement>(null);
-  const drawerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!drawerOpen) return;
-    drawerRef.current?.querySelector<HTMLButtonElement>('[data-testid="sidebar-new"]')?.focus();
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) setDrawerOpen(false); };
-    document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("keydown", close); menuRef.current?.focus(); };
-  }, [drawerOpen]);
+  const { drawerOpen, setDrawerOpen, menuRef, drawerRef } = useMobileDrawer();
   const [cancelNote, setCancelNote] = useState(false);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
