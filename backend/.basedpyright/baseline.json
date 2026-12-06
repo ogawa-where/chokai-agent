@@ -106,16 +106,6 @@
                 }
             }
         ],
-        "./app/routers/accounts.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 89,
-                    "endColumn": 98,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./app/routers/chat.py": [
             {
                 "code": "reportArgumentType",
