@@ -1,11 +1,11 @@
 """表示中の行程についての条件・代案。資料にない設備は断言しない。"""
 import re
-import unicodedata
 
 from app.schemas.plan import PlanAction, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST, hm, sun_times
+from app.usecases.text import nfkc
 
 
 def information_reply(text, shown, data, lang):
@@ -104,7 +104,7 @@ _FILLERS = re.compile(
 
 def pure_acceptance(text):
     """発話が受け入れの一言だけ（＋句読点・つなぎ）のとき真。後ろに依頼・質問が続くなら偽。"""
-    t = unicodedata.normalize('NFKC', text or '').strip().casefold()
+    t = nfkc(text).strip().casefold()
     t = _FILLER_HEAD.sub('', t)
     pieces = [p for p in re.split(r'[\s、,。.!！?？~〜…]+', t) if p]
     if not pieces:
@@ -147,7 +147,7 @@ _SUNSET_VIEW = re.compile(r'夕日|夕陽|夕焼け|日本海|水平線|海を�
 
 
 def sunset_request(text):
-    t = unicodedata.normalize('NFKC', text or '')
+    t = nfkc(text)
     return bool(_SUNSET_WORD.search(t) and _SUNSET_WISH.search(t) and not _SUNSET_TIME_Q.search(t))
 
 
@@ -244,7 +244,7 @@ def sun_note(turn, lang='ja'):
     from datetime import date as Date
     from datetime import datetime
 
-    text = unicodedata.normalize('NFKC', turn.user_text or '')
+    text = nfkc(turn.user_text)
     if not _DARK_QUESTION.search(text):
         return None
     now = (turn.now or datetime.now(JST)).astimezone(JST)

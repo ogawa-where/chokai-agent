@@ -34,17 +34,17 @@ PLACES = (
 )
 
 
-def normalize(text):
+def fold_kana_squeeze_space(text):
     text = unicodedata.normalize('NFKC', text).lower()
     text = ''.join(chr(ord(c)-0x60) if 'ァ' <= c <= 'ヶ' else c for c in text)
     return re.sub(r'\s+', ' ', text).strip()
 
 
 def known_place(text):
-    text = normalize(text)
+    text = fold_kana_squeeze_space(text)
     for label, _lat, _lon, *aliases in PLACES:
         for alias in sorted((label, *aliases), key=len, reverse=True):
-            name = normalize(alias)
+            name = fold_kana_squeeze_space(alias)
             # 英語は語境界、日本語は文節境界。地元の施設名中の文字列には当てない。
             pattern = (r'(?<![a-z])' + re.escape(name) + r'(?![a-z])' if name.isascii() else
                        r'(?:^|[\s、。「]|出発地[はを]|から)' + re.escape(name) + r'(?=$|市内|市|駅|空港|から|です|に|へ|の|発|[\s、。！」])')

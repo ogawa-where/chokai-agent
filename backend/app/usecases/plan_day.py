@@ -89,6 +89,7 @@ from app.usecases.prompts.plan import (
 )
 from app.usecases.proposals import comparison_answer
 from app.usecases.question_intent import conditional_consultation, explicit_plan_request, question_not_plan
+from app.usecases.text import clip_words, nfkc
 
 logger = logging.getLogger(__name__)
 
@@ -305,27 +306,27 @@ class PlanTurn:
 _PUNCT = re.compile(r"[\s「」『』（）()、。，．,.!！?？・…〜~\"'“”‘’ー-]")
 
 
-def normalize(text: str) -> str:
+def strip_punct_lower(text: str) -> str:
     """幅（NFKC）・空白・句読点・長音をならして小文字にする。"""
-    return _PUNCT.sub("", unicodedata.normalize("NFKC", text or "")).lower()
+    return _PUNCT.sub("", nfkc(text)).lower()
 
 
 _AGE_WORDS = re.compile(r"年生|歳|才|園|幼|未就学|赤ちゃん|乳児|小学|小[1-6一二三四五六]|中学|中[1-3一二三]|高校|低学年|高学年|grade|years? old|year-old|age[ds]?\s+\d")
 
 
 def evidence_ok(evidence: str | None, user_text: str) -> bool:
-    ev = normalize(evidence or "")
-    return bool(ev) and ev in normalize(user_text)
+    ev = strip_punct_lower(evidence or "")
+    return bool(ev) and ev in strip_punct_lower(user_text)
 
 
 def interest_evidence(evidence: str, user_text: str) -> str | None:
     """Recover the actual spoken substring even when evidence_ok normalizes width/case."""
-    target = normalize(evidence)
+    target = strip_punct_lower(evidence)
     if not target:
         return None
     chars, indices = [], []
     for index, char in enumerate(user_text):
-        normalized = normalize(char)
+        normalized = strip_punct_lower(char)
         chars.extend(normalized)
         indices.extend([index] * len(normalized))
     start = "".join(chars).find(target)
@@ -333,17 +334,6 @@ def interest_evidence(evidence: str, user_text: str) -> str | None:
         return None
     spoken = user_text[indices[start]:indices[start + len(target) - 1] + 1]
     return clip_words("".join(c for c in spoken if not unicodedata.category(c).startswith("P")).strip(), 40) or None
-
-
-def clip_words(text: str, limit: int) -> str:
-    """limit 字で切る。空白で分かち書きする言語（英語）は語の途中で切らない（"with th" にしない）。"""
-    if len(text) <= limit:
-        return text
-    cut = text[:limit]
-    if " " in text.strip():
-        head = cut.rsplit(" ", 1)[0]
-        cut = head if head.strip() else cut
-    return cut.rstrip(" ,;:")
 
 
 # ---------------------------------------------------------------------------
@@ -465,8 +455,8 @@ _CAR_YES_EN = re.compile(
 
 def car_mention(user_text: str) -> tuple[bool, str] | None:
     """発話から車の有無を拾う。(値, 根拠の語句)。無ければ None。否定が勝つ。"""
-    t = re.sub(r"\s+", "", unicodedata.normalize("NFKC", user_text or ""))
-    english = unicodedata.normalize("NFKC", user_text or "").lower().replace("’", "'")
+    t = re.sub(r"\s+", "", nfkc(user_text))
+    english = nfkc(user_text).lower().replace("’", "'")
     for pat, value in ((_CAR_NO_JA, False), (_CAR_YES_JA, True)):
         m = pat.search(t)
         if m:
@@ -484,7 +474,7 @@ def safety_mentions(user_text: str) -> dict[str, tuple[object, str]]:
     否定（「犬は連れていかない」「車椅子は不要」）は真偽の項目なら False として返し、
     ほかの項目は拾わない。「一人で」は同行者の語（家族・母…）があれば拾わない。
     """
-    t = unicodedata.normalize("NFKC", user_text or "")
+    t = nfkc(user_text)
     english = t.lower().replace("’", "'")
     t = re.sub(r"\s+", "", t)
     out: dict[str, tuple[object, str]] = {}
@@ -595,7 +585,7 @@ _AREA_LIST = ("か", "と", "や", "または", "あるいは")
 
 def _mention_fold(s: str) -> str:
     """計画58：名指しの表記ゆれ。英語の単語境界と語の長さの下限は保つ。"""
-    s = unicodedata.normalize("NFKC", s or "").casefold().translate(str.maketrans("龍瀧澤嶋濱邊邉齋齊", "竜滝沢島浜辺辺斎斎"))
+    s = nfkc(s).casefold().translate(str.maketrans("龍瀧澤嶋濱邊邉齋齊", "竜滝沢島浜辺辺斎斎"))
     # カタカナ語の中の「ケ」（「マルイケサマ」）は外さない。漢字のあとの「ケ」（「獅子ケ鼻」）だけ「が」にする。計画61
     s = re.sub(r"[ヶヵ]|(?<=[\u3400-\u9fff々])ケ", "が", s)
     return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
@@ -852,7 +842,7 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[s
 
     日本語は体験名を除いた文の部分一致、英語は空白を保ち語境界で照合する。
     """
-    text = mask_place_names(unicodedata.normalize("NFKC", user_text or "").lower()).strip()
+    text = mask_place_names(nfkc(user_text).lower()).strip()
     if _QUESTION.search(text) or _DAY_TRIP_ONLY.search(text) or "日帰り" in text:
         return []
     negative, positive = _NEGATIVE_CUE[lang == "en"], _POSITIVE_CUE[lang == "en"]
@@ -865,7 +855,7 @@ def explicit_interest_mentions(user_text: str, lang: str = "ja") -> list[tuple[s
 
 def wish_interest_mentions(user_text: str, lang: str = "ja") -> list[str]:
     """「〜を見たい・行きたい」の願望だけの関心（明示の好みの合図が無いもの）。推定の重みで観測する。"""
-    text = mask_place_names(unicodedata.normalize("NFKC", user_text or "").lower()).strip()
+    text = mask_place_names(nfkc(user_text).lower()).strip()
     if _QUESTION.search(text) or _DAY_TRIP_ONLY.search(text) or "日帰り" in text:
         return []
     if has_negative_cue(text) or re.search(_NEGATIVE_CUE[lang == "en"], text) or not re.search(_WISH_CUE[lang == "en"], text):
@@ -912,7 +902,7 @@ _OMAKASE_VALUES = re.compile(r"おまかせ|お任せ|任せ|なんでも|何で
 
 
 def _mask_value_names(text, data=None):
-    text = mask_place_names(unicodedata.normalize("NFKC", text or "").lower())
+    text = mask_place_names(nfkc(text).lower())
     data = data or get_planning_data()
     names = {a.title for a in data.activities.values()} | {s.name for s in data.sites.values()}
     names.update(a.name("en") for a in data.activities.values())
@@ -975,7 +965,7 @@ def pending_values_answer_guard(turn: PlanTurn) -> bool:
     from app.usecases.planning.origin import stated_origin
     if stated_origin(turn.user_text, get_planning_data(), turn.lang):
         return False
-    text = unicodedata.normalize("NFKC", turn.user_text or "").lower()
+    text = nfkc(turn.user_text).lower()
     today = (turn.now or datetime.now(JST)).date()
     # A shortcut must not swallow other requests or intake facts.
     # 価値の問いへの答えでは「〜を知りたい」は問いではない（learn の答え）。疑問の形・疑問詞だけを問いとみる
@@ -1333,7 +1323,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if cond.value == arg.value and cond.status == "confirmed":
             continue
         act(key, arg.value)
-        if key == "youngest" and arg.value != "none" and not _AGE_WORDS.search(normalize(arg.evidence)):
+        if key == "youngest" and arg.value != "none" and not _AGE_WORDS.search(strip_punct_lower(arg.evidence)):
             # 「子ども」だけでは年齢の区分が決まらない。値は使うが推定（前提の1行で(仮)）にする
             out.state.conditions.youngest.status = "inferred"
 
@@ -1396,7 +1386,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         child_guess = "elementary_low"
     # 日本語の子どもの語（実機 2026-10-21：「子どもと」で LLM が年齢を渡さない回に「大人のみ」になった）。
     # 否定（「子ども抜きで」「子どもは留守番」「大人だけ」）は推定しない。年齢の区分は語から（小学生→小1〜3、中学生→中学生以上、幼児→未就学）
-    t_ja = re.sub(r"\s+", "", unicodedata.normalize("NFKC", user_text or ""))
+    t_ja = re.sub(r"\s+", "", nfkc(user_text))
     m_ja = _CHILD_JA.search(t_ja)
     if (m_ja and child_guess is None
             and not _CHILD_NEG_JA.search(t_ja[m_ja.end():m_ja.end() + 8])
@@ -2454,7 +2444,7 @@ def _looks_like_time_proposal(user_text: str, sun) -> bool:
     「from 2 pm」が無視された（対話試験 2026-10-21）。質問でなく、時刻が解け、時刻と決まり文句を除いた
     残りがほぼ無い発話だけを提案と見る（「14時のバスは何時ですか？」「14時に着く電車で行きたい」は違う）。
     """
-    t = unicodedata.normalize("NFKC", user_text or "")
+    t = nfkc(user_text)
     if not t or is_question(t) or parse_time_text(t, sun) is None:
         return False
     rest = _TIME_PROPOSAL_FILLER.sub("", t.lower())
@@ -2465,18 +2455,18 @@ def _proposes_date(user_text: str, today: Date) -> bool:
     """発話が日付の提案か（「明日はどう？」「明日に変更できますか？」「日曜日は？」）。事実の問いは False。
 
     英語（設計書 2026-10-18 §4.4）は日付の語句があり、提案の合図（"How about tomorrow?"）があるか、
-    日付の語句だけの発話（"Sunday?"）のとき。英語は語の境界（空白）が要るので normalize 前の文に当てる。
+    日付の語句だけの発話（"Sunday?"）のとき。英語は語の境界（空白）が要るので strip_punct_lower 前の文に当てる。
     """
-    t = normalize(user_text)
+    t = strip_punct_lower(user_text)
     if _DATE_PROPOSAL.search(t):
         return True
     phrases = find_date_phrases(user_text, today)
     rest = t
     for phrase, _ in phrases:
-        rest = rest.replace(normalize(phrase), "", 1)
+        rest = rest.replace(strip_punct_lower(phrase), "", 1)
     if bool(t) and rest != t and _BARE_DATE_TAIL.fullmatch(rest) is not None:
         return True
-    raw = unicodedata.normalize("NFKC", user_text or "").lower()  # 英語の語句は小文字で返る
+    raw = nfkc(user_text).lower()  # 英語の語句は小文字で返る
     if not phrases or not raw.strip():
         return False
     if _DATE_PROPOSAL.search(raw):
@@ -2553,7 +2543,7 @@ NEGATIVE_CUES = ("嫌", "苦手", "いらな", "要らな", "外し", "はず", 
 
 def has_negative_cue(evidence: str) -> bool:
     """嫌い・控えるの根拠になる言葉があるか。「車がない」「時間がない」のような事実だけでは嫌いとみなさない。"""
-    t = normalize(evidence)
+    t = strip_punct_lower(evidence)
     return any(c in t for c in NEGATIVE_CUES)
 
 
@@ -2781,21 +2771,6 @@ def _sentence(text: str, lang: str = "ja") -> str:
     if lang == "en":
         return t if not t or t.endswith((".", "!", "?")) else t + "."
     return t if not t or t.endswith(("。", "！", "？")) else t + "。"
-
-
-def _reason_clause(reason, lang: str = "ja") -> str:
-    """理由の文（render.reason_for の定型）を「〜選びました」に続く形にする。語は変えない。"""
-    text = reason.text.strip()
-    if reason.code == "variety":
-        return tr("answer.variety", lang)
-    if lang == "en":  # "In season now (autumn leaves)" → "in season now (autumn leaves)"
-        return text[:1].lower() + text[1:].rstrip(".")
-    m = re.match(r"^(.*?)(なので|ので)（(.+)）$", text)
-    if m:  # 「今が見ごろなので（紅葉）」→「今が見ごろ（紅葉）なので選びました」
-        return f"{m.group(1)}（{m.group(3)}）{m.group(2)}選びました"
-    if text.endswith(("ので", "かねて")):
-        return f"{text}選びました"
-    return text.rstrip("。")  # 「固定した予定です」
 
 
 def _slot_sentences(p: PlanPayload, lang: str = "ja") -> list[str]:
@@ -3217,7 +3192,7 @@ _QUESTION = re.compile(
 # - _OTHER_DAY_CUE：それだけで別の日の追加の相談（「別の日のプラン」「他の日も」「ほかの日の分」「もう1日」）
 # - _ADDITIVE_CUE：date_text が別の日のときだけ追加の相談（「10月25日のプランも作って」「明日のもお願い」
 #   「明日の分も組んで」「もう一つ」）。「〜も」の前が日・曜・週・末・の・分・プランのときに限る（「温泉も見たい」は要望）
-# 英語（設計書 2026-10-18 §4.4）は語の境界で当てるため、空白を消す normalize 前の文にも当てる
+# 英語（設計書 2026-10-18 §4.4）は語の境界で当てるため、空白を消す strip_punct_lower 前の文にも当てる
 _OTHER_DAY_CUE = re.compile(
     r"(?:別|他|ほか)の日(?:のプラン|の分|も)|もう(?:一|1)日"
     r"|(?i:\b(?:another|other|a\s+different|one\s+more|an\s+extra|a\s+second)\s+day\b)"
@@ -3235,8 +3210,8 @@ def wants_another_plan(user_text: str, date_changed: bool) -> bool:
     date_changed は date_text が表示中のプランと別の日に解けたか。合図の無い日付の変更（「やっぱり明日に
     する」「10月25日はどう？」）は False（条件の変更として組み直す）。
     """
-    t = normalize(user_text)
-    raw = unicodedata.normalize("NFKC", user_text or "")  # 英語の語の境界（空白）を残した文
+    t = strip_punct_lower(user_text)
+    raw = nfkc(user_text)  # 英語の語の境界（空白）を残した文
     # 21編 §21.4：日本語の追加の合図より質問を優先する。
     if re.search(r"[日曜週末]も", t) and is_question(raw):
         return False

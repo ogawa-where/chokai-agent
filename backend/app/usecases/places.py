@@ -9,7 +9,7 @@ from app.crud.activity_store import get_planning_data
 from app.usecases.planning.travel import _km
 
 
-def normalize(value):
+def fold_kana_drop_symbols(value):
     value = unicodedata.normalize('NFKC', value).lower()
     value = ''.join(chr(ord(c) - 0x60) if 'ァ' <= c <= 'ヶ' else c for c in value)
     return re.sub(r'[\s・･()（）「」『』\[\]【】]', '', value)
@@ -43,7 +43,7 @@ def _osm(directory):
 
 
 def search_places(q, limit=10, lang='ja', data=None):
-    query = normalize(q)
+    query = fold_kana_drop_symbols(q)
     if len(query) < 2:
         return []
     data = data or get_planning_data()
@@ -63,9 +63,9 @@ def search_places(q, limit=10, lang='ja', data=None):
             if alias['target'] in (row['id'], row['label']):
                 names += alias['alias']
                 row['label'] = alias['label']
-        normalized = [normalize(s) for s in [row['label'], *names] if s]
+        normalized = [fold_kana_drop_symbols(s) for s in [row['label'], *names] if s]
         if q == row['id'] or any(query in s for s in normalized):
-            label = normalize(row['label'])
+            label = fold_kana_drop_symbols(row['label'])
             # 別名・読みの先頭一致（「カダ」→ 別名カダーレ）も表示名の先頭一致と同格に扱い、
             # 施設の種類（weight）で駐車場より本体を上にする
             quality = (0 if q == row['id'] or query == label else
@@ -80,12 +80,12 @@ def search_places(q, limit=10, lang='ja', data=None):
     result = []
     for _, row in sorted(matches, key=lambda item: item[0]):
         if row['priority'] == 1:
-            label = normalize(row['label'])
-            if any((label in normalize(o['label']) or normalize(o['label']) in label)
+            label = fold_kana_drop_symbols(row['label'])
+            if any((label in fold_kana_drop_symbols(o['label']) or fold_kana_drop_symbols(o['label']) in label)
                    and _km(row['lat'], row['lon'], o['lat'], o['lon']) <= 1
                    for o in origins):
                 continue
-            if any(r['id'].startswith('osm:') and label == normalize(r['label'])
+            if any(r['id'].startswith('osm:') and label == fold_kana_drop_symbols(r['label'])
                    and _km(row['lat'], row['lon'], r['lat'], r['lon']) <= .5
                    for r in result):
                 continue

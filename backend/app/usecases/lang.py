@@ -14,9 +14,9 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 
 from app.crud.knowledge_store import corpus_files, parse_sections
+from app.usecases.text import nfkc
 
 JA = "ja"
 EN = "en"  # 日本語以外（英語ほか）。コードが書く文は英語にする
@@ -26,7 +26,7 @@ _JA_CHAR = re.compile(r"[ぁ-ゖァ-ヺー一-龯々〆ヶヵ]")
 
 def answer_language(text: str) -> str:
     """最新の発話の言語（JA か EN）。"""
-    t = unicodedata.normalize("NFKC", text or "")
+    t = nfkc(text)
     ja = len(_JA_CHAR.findall(t))
     other = sum(1 for c in t if c.isalpha() and not _JA_CHAR.match(c))
     if other == 0:
@@ -44,10 +44,6 @@ _QUOTE = re.compile(r"「[^」]*」|『[^』]*』")
 def text_language(text: str) -> str:
     """答えの本文の言語（出典の編名・見出しと「…」の引用を除いて数える）。"""
     return answer_language(_QUOTE.sub(" ", _CITATION.sub(" ", text or "")))
-
-
-def is_japanese(text: str) -> bool:
-    return answer_language(text) == JA
 
 
 # ---------------------------------------------------------------------------
