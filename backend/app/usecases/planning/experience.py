@@ -8,12 +8,12 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from app.crud.activity_store import PlanningData
-from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
+from app.schemas.plan import HistoryEntry, PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import assemble, render, scoring
 from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
+from app.usecases.planning.dates import JST, weekday_ja
 from app.usecases.planning.preferences import area_name
 
 
@@ -187,7 +187,6 @@ def allowed(state, *, offer_options, first, added_tags, named, fact, warnings, h
 
 def payload(state, before, now, weather, data, lang="ja", *, area=None, place_label=None):
     """Pure card selection shared by chat and /plan; no weather fetch here."""
-    from app.usecases.planning.dates import weekday_ja
     from app.usecases.planning.intake import values_ack
     from app.usecases.planning.preferences import _push_history
     if area is None:
@@ -335,7 +334,6 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
 
 def unavailable(state, ctx, act, ev, lang="ja"):
     """Offer nearby usable experiences once for a blocked focus."""
-    from app.schemas.plan import HistoryEntry
     if any(h.kind == "experience" and h.target == "unavailable" and h.reason == act.id for h in state.history):
         return None
     evaluator = assemble.Evaluator(ctx)

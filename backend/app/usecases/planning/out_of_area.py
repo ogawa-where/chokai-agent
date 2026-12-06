@@ -2,6 +2,9 @@
 import re
 import unicodedata
 
+from app.schemas.plan import Decision
+from app.usecases.places import search_places
+
 # 表示名、緯度、経度、読み・英語。県名だけの秋田・山形は範囲内も含むため登録しない。
 PLACES = (
     ('秋田駅',39.717,140.130,'あきたえき','Akita Station'),
@@ -60,7 +63,6 @@ def outside_origin(text, data=None, *, bare=False):
     match = re.search(r'([^\s、。「」]{2,40}?(?:駅|市|空港))(?:内)?(?:から|です|に|$)', text)
     if match:
         place = re.sub(r'^.*?出発地[はを]', '', match[1])
-        from app.usecases.places import search_places
         if not search_places(place, data=data):
             return place
     return None
@@ -74,7 +76,6 @@ def refusal(place, lang='ja'):
 
 def rejected_plan(shown, place, lang='ja'):
     """行程・条件を保った条件返答。変更の記録は作らない。"""
-    from app.schemas.plan import Decision
     payload = shown.model_copy(deep=True)
     payload.change_note = None
     payload.decisions = [d for d in payload.decisions if d.key != 'out_of_area_origin']

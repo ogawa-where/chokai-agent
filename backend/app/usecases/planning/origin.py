@@ -3,6 +3,11 @@ import re
 import unicodedata
 
 from app.schemas.plan import Origin, PlanAction, Question, QuestionOption
+from app.usecases.places import search_places
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.dates import JST
+from app.usecases.planning.gates import blueline_closed
+from app.usecases.planning.out_of_area import known_place, outside_origin, refusal
 
 EN_ORIGINS = {'ORG-0006':'Michi-no-Eki Ouchi', 'ORG-0001':'Michi-no-Eki Kisakata', 'ORG-0002':'Michi-no-Eki Chokai',
               'ORG-0003':'Hokodate Visitor Center', 'ORG-0004':'Apon Nishihama', 'ORG-0005':'Chokai Raptor Center'}
@@ -26,7 +31,6 @@ def origin_label(o, lang):
 
 def resolve_place(text, data, lang='ja'):
     text = str(text).strip()
-    from app.usecases.planning.out_of_area import known_place
     if known_place(text):
         return None
     if text.startswith(('here:', 'tap:')):
@@ -66,7 +70,6 @@ def resolve_place(text, data, lang='ja'):
         lon = sum(site.lon for site in matches)/len(matches)
         site = min(matches,key=lambda site:((site.lat-lat)**2+(site.lon-lon)**2,site.id))
         return Origin(kind='place',ref=site.id,label=(f"{text} ({site.display_name(lang)})" if lang == "en" else f"{text}（{site.display_name(lang)}）") if n not in {normalize(site.name), normalize(site.name_en)} else site.display_name(lang),lat=site.lat,lon=site.lon)
-    from app.usecases.places import search_places
     matches = search_places(text, 1, lang, data)
     if matches:
         place = matches[0]
@@ -76,8 +79,6 @@ def resolve_place(text, data, lang='ja'):
 
 def origin_context(data, state, now, weather):
     """日付未指定の候補は今日で判定し、旅行日は確定しない。"""
-    from app.usecases.planning.context import PlanContext
-    from app.usecases.planning.dates import JST
     if state.conditions.visit_date.value is None:
         state = state.model_copy(deep=True)
         state.conditions.visit_date.value = now.astimezone(JST).date()
@@ -93,7 +94,6 @@ def origin_question(st, data, lang='ja', unavailable=False, unknown=None, ctx=No
         text = ("I couldn't find that place. Choose a nearby departure point or search for a place." if lang=='en' else
                 f'「{unknown}」の場所が分かりませんでした。近くの出発点を選ぶか、場所を検索してください。')
     if unknown is not None:
-        from app.usecases.planning.out_of_area import outside_origin, refusal
         outside = outside_origin(str(unknown), data, bare=True)
         if outside:
             text = refusal(outside, lang)
@@ -123,7 +123,6 @@ def winter_closed_origin(origin, ctx, data):
     """冬期閉鎖中のブルーライン沿い（鉾立・山上の地域）にある出発地か。この日は出発地にできない（計画71 R6）。"""
     if origin is None or origin.lat is None or origin.lon is None or ctx.day is None:
         return False
-    from app.usecases.planning.gates import blueline_closed
     near = [site for site in data.sites.values() if site.area == 'hokodate_blueline'
             and abs(site.lat - origin.lat) < 0.02 and abs(site.lon - origin.lon) < 0.02]
     return bool(near) and blueline_closed(ctx)
@@ -157,7 +156,6 @@ def stated_origin(text, data, lang='ja'):
 
 
 def _origin_phrase(phrase, english, data, lang):
-    from app.usecases.planning.out_of_area import outside_origin
     if outside_origin(phrase, data, bare=True):
         return None
     found = resolve_place(phrase, data, lang)

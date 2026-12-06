@@ -1,7 +1,16 @@
 """計画41：状況の事実と試し組みから、聞く価値のある問いを作る。I/O は行わない。"""
 from collections import Counter
 
-from app.schemas.plan import Interest, PlanAction, PlanPayload, PlanState, Question, QuestionCandidate, QuestionOption
+from app.schemas.plan import (
+    Dismissed,
+    Interest,
+    PlanAction,
+    PlanPayload,
+    PlanState,
+    Question,
+    QuestionCandidate,
+    QuestionOption,
+)
 from app.usecases.i18n import t
 from app.usecases.planning import engine, render, voi
 from app.usecases.planning.assemble import PEAK_TAGS, Evaluator, _mode_for, _usable, in_peak
@@ -131,7 +140,6 @@ def build_candidates(state: PlanState, ctx: PlanContext, lang: str = "ja") -> li
         alt = state.model_copy(deep=True)
         alt.focus = None
         alt.pinned = {s: a for s, a in alt.pinned.items() if a != aid}
-        from app.schemas.plan import Dismissed
         alt.dismissed.append(Dismissed(id=aid))
         if not block and notices and changes([alt], preference=True, minimum=BEAR_MIN_CHANGED):
             reason = f"There are bear notices around {name}" if en else f"{name}の周辺ではクマの出没情報があります"

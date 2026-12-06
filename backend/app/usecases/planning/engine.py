@@ -12,7 +12,21 @@ from datetime import datetime, timedelta
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import PlanningData, get_planning_data
 from app.crud.jma_client import fetch_weather_context
-from app.schemas.plan import DateChip, PlanAction, PlanPayload, PlanState
+from app.schemas.plan import (
+    AddonOffer,
+    Area,
+    Chip,
+    DateChip,
+    Decision,
+    Departure,
+    PlanAction,
+    PlanPayload,
+    PlanState,
+    Question,
+    QuestionOption,
+    ReturnLeg,
+    TimeCond,
+)
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import render
@@ -25,6 +39,7 @@ from app.usecases.planning.origin import return_point, state_origin_label
 from app.usecases.planning.preferences import ActionResult, apply_action, area_name, weather_changed_note
 from app.usecases.planning.progress import stage
 from app.usecases.planning.restore import apply_restore, attach_dismissed
+from app.usecases.planning.travel import round5
 from app.usecases.planning.verify import verify_plan
 
 
@@ -179,7 +194,6 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         state = state.model_copy(deep=True)
         state.day.keep_only = list(state.repeat_plan_ids)
     payload = _plan(state, now, weather, action, data, lang)
-    from app.schemas.plan import Area, Decision
     if payload.plan_state.conditions.areas.value:
         catalog = data or get_planning_data()
         payload.areas = [Area(id=a, name=area_name(catalog, a, lang)) for a in catalog.areas]
@@ -218,7 +232,6 @@ def plan(state: PlanState, now: datetime, weather: WeatherContext | None,
 def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, weather, data, lang: str) -> None:
     """組めなかった（no_plan）ときは、何を変えると組めるかを1文で言い、変え方のチップを出す（計画71 R6）。
     実際に組み直して組めると確かめた変え方だけを言う。"""
-    from app.schemas.plan import Chip
     from app.usecases.planning.intake import clock
     start = st.conditions.start_time
     sentence = ""
@@ -244,7 +257,6 @@ def _no_plan_advice(payload: PlanPayload, st: PlanState, res, now: datetime, wea
             sentence = reason + (f" A different area works: {area}." if lang == 'en' else f'ほかの地域なら組めます（{area}）。')
             payload.chips = [Chip(id='other_area', label=t('chip.other_area', lang)), *[c for c in payload.chips if c.id != 'other_area']][:4]
     if sentence and sentence not in payload.notes:
-        from app.schemas.plan import Decision
         payload.notes.append(sentence)
         payload.decisions.append(Decision(key='no_plan_recovery', text=sentence))
 
@@ -257,7 +269,6 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     now = now.astimezone(JST)
     today = now.date()
     result = ActionResult(state=state.model_copy(deep=True))
-    from app.schemas.plan import Question, QuestionOption, TimeCond
     from app.usecases.planning.origin import origin_context, origin_question, resolve_place
     from app.usecases.planning.stay import apply_stay, parse_stay, stay_question
     stay_ack = ''
@@ -592,9 +603,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         payload.change_note = t("addon.unavailable", lang)
         st.day.addon = None
     if res.plan and ctx.end-ctx.start >= 360 and spare_minutes(res.plan, ctx) >= 90:
-        from app.schemas.plan import AddonOffer
         from app.usecases.planning.intake import clock
-        from app.usecases.planning.travel import round5
         options = []
         for candidate, extra, travel in extensions(res.plan, ctx, Evaluator(ctx), offer=True):
             if verify_plan(candidate, ctx):
@@ -640,7 +649,6 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     if payload.status == 'ok':
         payload.travel_note = render.travel_note(ctx,lang)
     if st.origin:
-        from app.schemas.plan import Departure, ReturnLeg
         from app.usecases.planning.assemble import _leg, _site
         located = [it for it in res.plan.items if _site(it)] if res.plan else []
         first = located[0] if located else None
