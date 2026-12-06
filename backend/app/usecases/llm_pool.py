@@ -17,6 +17,8 @@ from app.core.settings import Settings, get_settings
 from app.usecases.llm_profile import active_profile
 
 logger = logging.getLogger(__name__)
+# probe_vllm は元 routers/health.py にあった。「vLLM 疎通失敗」のログは元の logger 名のまま出す（運用側のログ絞り込みを変えない）
+health_logger = logging.getLogger("app.routers.health")
 
 
 class EndpointPool:
@@ -124,7 +126,7 @@ async def probe_vllm(base_url: str, model: str, timeout: float = 3.0) -> dict:
             res.raise_for_status()
             served = [m.get("id") for m in res.json().get("data", [])]
     except Exception as exc:  # noqa: BLE001 - 死活確認なので理由は要約だけ返す
-        logger.warning("vLLM 疎通失敗: %s", exc)
+        health_logger.warning("vLLM 疎通失敗: %s", exc)
         return {"reachable": False, "model": model, "served_models": [], "error": type(exc).__name__}
     return {
         "reachable": True,
