@@ -98,8 +98,6 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 "app/usecases/planning/context.py" = ["UP037"]
 # asyncio 側の例外参照を維持し、置換による実行時の参照先の変更を避ける
 "app/usecases/question_writer.py" = ["UP041"]
-# 候補探索の再帰関数は、ループ内で定義してそのループの反復の中だけで呼ぶ（束縛済みの値を参照している）
-"app/usecases/planning/assemble.py" = ["B023"]
 # 実験スクリプトの既知の未束縛名（初回ループで last が未定義になりうる）。挙動を変えないため残す
 "../eval/stage2/writer_live.py" = ["F821"]
 
