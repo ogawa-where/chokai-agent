@@ -7,25 +7,21 @@
 """
 from __future__ import annotations
 
-from urllib.parse import urlsplit
 import re
 from collections import Counter
-from datetime import date as Date, timedelta
+from datetime import date as Date
+from datetime import timedelta
+from urllib.parse import urlsplit
 
 from app.crud.activity_store import PREF_KEY, Activity, Rule
 from app.crud.jma_client import warnings_for
 from app.schemas.plan import (
-    number_stays,
     Alternative,
     Area,
     Assumption,
     Chip,
     DateChip,
     Decision,
-    PlanAction,
-    PlanState,
-    Question,
-    QuestionOption,
     Excluded,
     ExcludedReason,
     Link,
@@ -33,15 +29,20 @@ from app.schemas.plan import (
     LunchOption,
     Notice,
     OptionItem,
+    PlanAction,
+    PlanState,
     Point,
+    Question,
+    QuestionOption,
     Reason,
     Slot,
-    TimeChip,
     Theme,
+    TimeChip,
     Tozan,
     WeatherSummary,
+    number_stays,
 )
-from app.usecases.i18n import english_rule_text, arg_text, msg_text, t, weather_text
+from app.usecases.i18n import arg_text, english_rule_text, msg_text, t, weather_text
 from app.usecases.planning.assemble import LIKED_MIN, AssembleResult, Item, area_pref, in_peak
 from app.usecases.planning.context import (
     DAY_END_MAX,
@@ -51,11 +52,11 @@ from app.usecases.planning.context import (
     Hit,
     PlanContext,
 )
-from app.usecases.planning.gates import rain_ok, _closed_rule_msg
 from app.usecases.planning.dates import Period, date_chip_candidates, hm, md_label, parse_hm, period_chip_candidates
+from app.usecases.planning.gates import _closed_rule_msg, rain_ok
 from app.usecases.planning.preferences import END_SUNSET, YOUNGEST_LABELS, area_name, day_end_of, tag_label
 from app.usecases.planning.scoring import interest_fit, season_fit
-from app.usecases.planning.templates import NOTE_WINTER_ROAD, T, TOZAN_NOTE  # noqa: F401
+from app.usecases.planning.templates import NOTE_WINTER_ROAD, TOZAN_NOTE, T  # noqa: F401
 
 LEVEL_ORDER = {"stop": 0, "caution": 1, "check": 2}
 
@@ -863,8 +864,8 @@ def notes(res: AssembleResult, ctx: PlanContext, lang: str = "ja") -> list[str]:
         out.append(t("note.winter_road", lang))
     for aid in res.dropped_pins:
         a = ctx.data.activities.get(aid)
-        from app.usecases.planning.experience import unavailable_reason
         from app.usecases.planning.assemble import Evaluator, _mode_for
+        from app.usecases.planning.experience import unavailable_reason
         ev = Evaluator(ctx).all(_mode_for(ctx, ctx.data.site_of(a).area))[aid] if a else None
         reason = unavailable_reason(ctx, a, ev, lang) if ev else t("experience.reason.conditions", lang)
         out.append(t("note.pin_dropped", lang, title=a.name(lang) if a else aid, reason=reason))
@@ -981,8 +982,8 @@ def decisions(res: AssembleResult, ctx: PlanContext, state: PlanState,
            Decision(key="safety", text=tr("safety", parts=t("sep.list", lang).join(safety))),
            Decision(key="conditions", text=conditions), Decision(key="area", text=area_line)]
     if res.plan:
-        from app.usecases.planning.lunch import lunch_areas
         from app.usecases.planning.assemble import _leg
+        from app.usecases.planning.lunch import lunch_areas
         focus = lunch_areas(res.plan.items, ctx, res.search_areas)
         meal = next((it for it in res.plan.items if it.spot), None)
         if meal and ctx.data.sites[meal.spot.site_id].area not in focus:

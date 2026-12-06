@@ -1,9 +1,10 @@
 """Lunch opening checks, with explicit uncertainty for missing evidence."""
 import re
 from types import SimpleNamespace
+
 from app.crud.activity_store import LunchSpot
-from app.usecases.planning.context import PlanContext
 from app.usecases.planning import gates
+from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import parse_hm
 
 

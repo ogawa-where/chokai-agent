@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Sequence
+from collections.abc import Sequence
 
 _INTENTS = {
     'reservation': r'予約|booking|reserv|need a reservation',

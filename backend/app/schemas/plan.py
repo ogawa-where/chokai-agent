@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.schemas.coordinates import LatLon, Latitude, Longitude
+from app.schemas.coordinates import Latitude, LatLon, Longitude
 
 ValueId = Literal["view", "learn", "move", "rest", "local", "unique"]
 VALUE_IDS: tuple[ValueId, ...] = ("view", "learn", "move", "rest", "local", "unique")

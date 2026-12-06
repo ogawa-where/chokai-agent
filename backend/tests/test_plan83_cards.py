@@ -1,6 +1,6 @@
 """計画83：答えの下のカード（天気・場所）。値は予報とナレッジから写すだけ。"""
 import json
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime, timezone
 
 import pytest
 
@@ -104,7 +104,7 @@ async def test_cards_in_done_and_saved_meta(monkeypatch):
                                          'context_chars_used': 0}}
     monkeypatch.setattr(chat_router, 'stream_chat_turn', stream)
     repos = MemoryRepos()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     user, _ = await accounts.register(repos, 'Researcher', 'ja', now)
     prep = await conversations.prepare_turn(repos, user, None, '今日の天気は？', now)
     chunks = [c async for c in chat_router._sse_stream(repos, prep, Settings())]
@@ -122,7 +122,7 @@ async def test_activity_card_saved_for_question_turn(monkeypatch):
                                          'context_chars_used': 0}}
     monkeypatch.setattr(chat_router, 'stream_chat_turn', stream)
     repos = MemoryRepos()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     user, _ = await accounts.register(repos, 'Researcher', 'ja', now)
     prep = await conversations.prepare_turn(repos, user, None, '元滝ってどんなところ？', now)
     [c async for c in chat_router._sse_stream(repos, prep, Settings())]

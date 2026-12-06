@@ -1,13 +1,13 @@
 """計画54：自然な言い方を、表示中の行程への操作として検証する。"""
 import pytest
-
-from app.core.settings import Settings
-from app.usecases.chat_turn import build_graph, initial_state, edit_requested
-from app.usecases.plan_day import PlanDayArgs, run_plan_day, normal_plan_readers, recognized_plan_request
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit, PlanEditOp
-from app.usecases.planning.edits import activities
 from test_plan52_edit_ops import turn as base_turn
 from test_planning_edit_engine import D
+
+from app.core.settings import Settings
+from app.usecases.chat_turn import build_graph, edit_requested, initial_state
+from app.usecases.plan_day import PlanDayArgs, normal_plan_readers, recognized_plan_request, run_plan_day
+from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, run_plan_edit
+from app.usecases.planning.edits import activities
 from tests.test_chat_turn import ScriptedChatModel
 
 
@@ -200,7 +200,7 @@ def test_lunch_rephrase_keeps_the_reason_and_meal_alternative():
 
 @pytest.mark.asyncio
 async def test_switch_applies_when_both_periods_are_feasible():
-    from test_planning_edit_engine import setup, run
+    from test_planning_edit_engine import run, setup
     st = setup(540)
     st.day.include = {'ACT-0106': 'morning', 'ACT-0214': 'afternoon'}
     st.day.edit_area = 'kisakata_nakajimadai'
@@ -266,9 +266,10 @@ async def test_relaxed_afternoon_without_afternoon_keeps_morning_duration():
 @pytest.mark.parametrize('route', ['plan_day', 'edit_plan'])
 @pytest.mark.asyncio
 async def test_unchanged_time_acknowledges_the_condition(lang, op, route):
+    from test_planning_edit_engine import run, setup
+
     from app.usecases.chat_turn import _chat_plan_text
     from app.usecases.planning.edits import clock
-    from test_planning_edit_engine import setup, run
     t = base_turn(shown=run(setup(540), lang=lang), lang=lang)
     before = t.plan_payload
     value = getattr(before.plan_state.conditions, 'start_time' if op == 'set_start' else 'end_time').value
@@ -330,8 +331,9 @@ def test_name_origin_eval_allows_factual_uncertainty_but_rejects_edit_refusal():
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_already_timely_edit_keeps_slots_without_replanning(monkeypatch, lang):
+    from test_planning_edit_engine import run, setup
+
     from app.usecases.chat_turn import _chat_plan_text
-    from test_planning_edit_engine import setup, run
     shown = run(setup(540), lang=lang)
     assert shown.return_leg and shown.return_leg.time < '16:00'
     t = base_turn(shown=shown, lang=lang, text='Back by 16:00' if lang == 'en' else '帰りは16時までにしたい')
@@ -351,7 +353,7 @@ def test_already_timely_edit_keeps_slots_without_replanning(monkeypatch, lang):
 
 @pytest.mark.parametrize('text', ['でも写真を撮りに出かけちゃう。午後の温泉は外して', "But I'll always go out for a photo. Remove the last stop.", '何分かかる？午後の温泉は外して', 'Should we leave? Remove the last stop.'])
 def test_reflection_or_question_does_not_mask_edit(text):
-    from app.usecases.planning.edit_parse import is_plan_reflection, is_plan_question
+    from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
     assert not is_plan_reflection(text)
     assert not is_plan_question(text)
     assert any(o.op == 'remove' for o in ops_from_text(text, turn(text=text)))
@@ -373,6 +375,6 @@ def test_compound_ops_and_return_deadline(text, required):
 
 @pytest.mark.parametrize('text', ['日帰り温泉の料金は？', 'プランにある滝は何という名前？', 'Can you explain the plan?', 'Tell me about the plan'])
 def test_pending_information_questions_are_not_plan_requests(text):
-    from app.usecases.pending_reply import pending_plan_allowed
     from app.schemas.plan import PlanPayload, PlanState
+    from app.usecases.pending_reply import pending_plan_allowed
     assert not pending_plan_allowed(PlanPayload(status='need_date', plan_state=PlanState()), text)

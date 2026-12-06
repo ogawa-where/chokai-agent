@@ -1,9 +1,16 @@
 """資料にある体験・食事の候補を、聞き取りを始めず短く紹介する。"""
 import re
-from app.usecases.question_intent import topic, explicit_plan_request, question_not_plan, conditional_consultation, current_visit_question
 from datetime import datetime
+
 from app.usecases.planning.dates import JST
-from app.usecases.planning.gates import season_check, closed_msg
+from app.usecases.planning.gates import closed_msg, season_check
+from app.usecases.question_intent import (
+    conditional_consultation,
+    current_visit_question,
+    explicit_plan_request,
+    question_not_plan,
+    topic,
+)
 
 
 def available(activity, day):
@@ -37,7 +44,7 @@ def catalog_answer(turn, data):
     category = place_category(text)
     if category:
         day = (turn.now or datetime.now(JST)).astimezone(JST).date()
-        candidates = sorted((a for a in data.activities.values() if a.primary_tag == category and (available(a, day) or category == 'onsen' and a.status == 'active' and a.confidence == 'confirmed')), key=lambda a: a.id)
+        candidates = sorted((a for a in data.activities.values() if a.primary_tag == category and (available(a, day) or (category == 'onsen' and a.status == 'active' and a.confidence == 'confirmed'))), key=lambda a: a.id)
         rows = ['・' + a.name(turn.lang) + ('（この日は休業・利用条件の確認が必要です）' if not available(a, day) else '') for a in candidates[:4]]
         return ('資料にある候補です。\n' + '\n'.join(rows) + '\n営業・実施状況は各施設にご確認ください。') if rows else '該当する候補は資料では確認できませんでした。'
     rain = topic(text, 'rain') and bool(re.search(r'場所|ところ|施設|体験|過ご|楽し|どこ|おすすめ|天気が悪い日は|雨の日は|what|where|recommend|options', text, re.I))
@@ -71,7 +78,7 @@ def lunch_answer(turn, data):
         return None
     if re.search(r'組んで|替えて|変えて|外して|\b(?:pick|choose|select)\b', text, re.I):
         return None
-    from app.usecases.planning.lunch import spot_open, MUNICIPALITIES_EN
+    from app.usecases.planning.lunch import MUNICIPALITIES_EN, spot_open
     day = (turn.plan_payload.date if turn.plan_payload and turn.plan_payload.date else
            (turn.now or datetime.now(JST)).astimezone(JST).date())
     # 道路の閉鎖判定も既存の昼食チェックに委ねる。
@@ -135,7 +142,7 @@ def access_answer(turn, data):
     if explicit_plan_request(text) or (conditional_consultation(text) and not re.search(r'場所|ところ|どこ|\b(?:where|options|places)\b', text, re.I)):
         return None
     day = (turn.now or datetime.now(JST)).astimezone(JST).date()
-    from app.usecases.planning.origin import resolve_place, OUTSIDE_PLACES
+    from app.usecases.planning.origin import OUTSIDE_PLACES, resolve_place
     departure = re.search(r'([^。？?]+?)から', text)
     outside = departure and (any(name in departure[1] for names in OUTSIDE_PLACES for name in names)
                              or resolve_place(departure[1], data) is None)
@@ -151,9 +158,9 @@ def access_answer(turn, data):
         if not ids:
             return None
         a = data.activities[ids[0]]
-        from app.usecases.planning.context import PlanContext
-        from app.usecases.planning.gates import road1_applies, blueline_closed
         from app.usecases.i18n import msg_text
+        from app.usecases.planning.context import PlanContext
+        from app.usecases.planning.gates import blueline_closed, road1_applies
         state = turn.current_state().model_copy(deep=True)
         state.conditions.visit_date.value = day
         ctx = PlanContext.build(data, state, turn.now or datetime.now(JST), turn.weather)

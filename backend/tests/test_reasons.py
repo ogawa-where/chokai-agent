@@ -3,15 +3,15 @@ from dataclasses import replace
 from datetime import date
 
 import pytest
+from planning_fakes import NOW, fair, rain, state
 
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
-from app.usecases.plan_day import PlanDayArgs, InterestChange, apply_args
+from app.usecases.plan_day import InterestChange, PlanDayArgs, apply_args
 from app.usecases.planning.assemble import Item
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.engine import plan
 from app.usecases.planning.render import reason_for
-from planning_fakes import NOW, fair, rain, state
 
 D = get_planning_data()
 DAY = date(2026, 10, 18)

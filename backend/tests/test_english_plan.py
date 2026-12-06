@@ -19,13 +19,14 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+from planning_fakes import NOW, fair, rain, state  # noqa: E402
+
 from app.crud.activity_store import get_planning_data  # noqa: E402
 from app.usecases import caveats  # noqa: E402
 from app.usecases.caveats import render_caveats, required_caveats  # noqa: E402
 from app.usecases.planning import render  # noqa: E402
 from app.usecases.planning.context import Hit, PlanContext  # noqa: E402
 from app.usecases.planning.engine import build_plan, plan  # noqa: E402
-from planning_fakes import NOW, fair, rain, state  # noqa: E402
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -300,7 +301,8 @@ def test_english_plan_keeps_required_notices(day):
 from datetime import datetime  # noqa: E402
 
 from app.schemas.plan import Area, PlanAction, PlanPayload, PlanState  # noqa: E402
-from app.usecases.i18n import english_rule_text, t as tr  # noqa: E402
+from app.usecases.i18n import english_rule_text  # noqa: E402
+from app.usecases.i18n import t as tr
 from app.usecases.plan_day import plan_answer_text  # noqa: E402
 from app.usecases.planning.dates import JST  # noqa: E402
 

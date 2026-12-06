@@ -6,7 +6,7 @@ routers は crud を直接 import しないので、行の型は usecases.accoun
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Request
 
@@ -26,7 +26,7 @@ def db_unavailable() -> HTTPException:
 
 def utcnow() -> datetime:
     """現在時刻（UTC）。テストは期限切れを確かめるためにこれを差し替える。"""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 async def current_user(request: Request) -> accounts.UserRow:

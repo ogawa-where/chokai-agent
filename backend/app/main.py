@@ -1,9 +1,10 @@
 """FastAPI アプリ本体（04編 §1）。起動時にインデックスをロードし、/health・/chat・/plan・/auth・/conversations・/plans/saved を公開する。"""
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -13,8 +14,25 @@ from fastapi.responses import JSONResponse
 
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.settings import get_settings
-from app.core.startup import init_db, init_knowledge_store, init_planning_data
-from app.routers import areas, knowledge, stt, model, admin, accounts, chat, conversations, events, health, plan, route, saved_plans
+from app.core.startup import get_repos, init_db, init_knowledge_store, init_planning_data
+from app.routers import (
+    accounts,
+    admin,
+    areas,
+    chat,
+    conversations,
+    events,
+    health,
+    knowledge,
+    model,
+    plan,
+    route,
+    saved_plans,
+    stt,
+)
+from app.usecases.accounts import initialize_admins
+from app.usecases.llm_pool import pool
+from app.usecases.llm_profile import state
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -27,17 +45,12 @@ async def lifespan(app: FastAPI):
         logger.warning("COOKIE_SECURE が false（開発用）。本番・実験では COOKIE_SECURE=true と HTTPS にすること")
     # DB の移行（alembic upgrade head）と Repos の用意。失敗したら起動しない（設計書 §4.4）
     await init_db(settings)
-    from app.core.startup import get_repos
-    from app.usecases.accounts import initialize_admins
-    from app.usecases.llm_profile import state
     await initialize_admins(get_repos())
     await state.initialize(get_repos())
     init_knowledge_store()
     # 計画データの読み込みと検査（定型文・座標の欠けがあれば起動しない：21編 §4.1）
     init_planning_data()
-    import asyncio
-    from contextlib import suppress
-    from app.usecases.llm_pool import pool
+
     if settings.vllm_extra_base_urls.strip():
         await pool.probe(settings)
         monitor = asyncio.create_task(pool.monitor(settings))

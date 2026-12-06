@@ -1,11 +1,12 @@
 """計画62-C：列挙・否定・維持理由。"""
 import pytest
-from app.usecases.planning.change_notes import join_en, logistics_note
-from app.usecases.planning.condition_request import condition_reply_text, SHEET_KEYS
-from app.usecases.plan_day import PlanDayArgs, apply_args
-from app.schemas.plan import PlanPayload
+
 from app.crud.activity_store import get_planning_data
-from tests.planning_fakes import state, NOW
+from app.schemas.plan import PlanPayload
+from app.usecases.plan_day import PlanDayArgs, apply_args
+from app.usecases.planning.change_notes import join_en, logistics_note
+from app.usecases.planning.condition_request import SHEET_KEYS, condition_reply_text
+from tests.planning_fakes import NOW, state
 
 
 @pytest.mark.parametrize('items,expected', [([], ''), (['A'], 'A'), (['A','B'], 'A and B'), (['A','B','C'], 'A, B and C')])
@@ -113,6 +114,7 @@ def test_typed_kept_reason_uses_updated_effort(lang):
 @pytest.mark.parametrize('count', [2, 3])
 def test_diff_callers_share_list_join(lang, count):
     from types import SimpleNamespace
+
     from app.usecases.plan_day import _diff_note
     from app.usecases.planning.engine import plan, slot_diff_note
     from tests.planning_fakes import fair

@@ -12,14 +12,14 @@ gates.py とは別に書いた検査器。gates の関数は使わず、デー�
   - 必ず付く注意: 体験の添える規則（月・参加者の条件が合うもの）と、条件で必ず出る注意
 """
 from __future__ import annotations
-from app.usecases.planning.origin import return_point
-from app.usecases.planning import gates
 
 from datetime import date as Date
 from datetime import datetime, timedelta, timezone
 
 from app.schemas.plan import PlanPayload
 from app.usecases.i18n import english_rule_text
+from app.usecases.planning import gates
+from app.usecases.planning.origin import return_point
 
 JST = timezone(timedelta(hours=9))
 _DEFAULT_MIN = {1: 60, 2: 180, 3: 360, 4: 360}
@@ -136,6 +136,7 @@ def _hours_fit(act, d: Date, start: int, end_limit: int, need: int) -> bool:
 def _spot_ok(spot, ctx, begin, end):
     """Independent evidence checks, sharing only the published edge-day constant."""
     from types import SimpleNamespace
+
     from app.usecases.planning.dates import is_holiday
     if spot.open_windows and not _window_ok(SimpleNamespace(raw={"open_windows": spot.open_windows}),ctx.day):
         return False

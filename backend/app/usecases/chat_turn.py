@@ -31,19 +31,15 @@ LLM にはプランの説明を書かせない（入れなかった理由の言�
 """
 from __future__ import annotations
 
-from app.usecases.llm_pool import endpoint_turn
-
-from app.usecases.llm_pool import endpoint_profile as active_profile
-
 import asyncio
 import json
 import logging
 import re
 import time
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Annotated, Any, AsyncIterator, Iterable, Sequence, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import (
     AIMessage,
@@ -57,7 +53,6 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
-from app.usecases.question_writer import plan_event_data
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import get_planning_data
 from app.crud.knowledge_store import load_aliases
@@ -71,39 +66,41 @@ from app.schemas.chat import (
     ToolStartEvent,
 )
 from app.schemas.plan import PlanPayload, PlanState
+from app.usecases import plan_day as plan_day_module
 from app.usecases.answer_check import (
     PREF_TOWNS,
     RegionScope,
     TurnCheck,
     TurnSources,
-    plain_tool_strings,
     absence_sentences,
     check_turn_answer,
-    out_of_scope_terms,
     describe_violations,
-    english_place_vocabulary,
-    fix_english_place_names,
-    internal_id_table,
-    repair_absence,
-    replace_internal_ids,
     drop_ungrounded_sentences,
+    english_place_vocabulary,
     fact_name_groups,
     fix_citations,
+    fix_english_place_names,
+    internal_id_table,
+    out_of_scope_terms,
+    plain_tool_strings,
+    repair_absence,
     repair_deterministic,
+    replace_internal_ids,
     rewrite_keeps_grounded,
     split_sentences,
     tidy,
 )
-from app.usecases import plan_day as plan_day_module
-from app.usecases.highlights import compute_highlights
 from app.usecases.answer_display import clean_english_answer, clean_user_wording
 from app.usecases.caveats import render_caveats, required_caveats
 from app.usecases.contact_check import fix_contacts
+from app.usecases.highlights import compute_highlights
 from app.usecases.i18n import t
 from app.usecases.lang import EN, JA, answer_language, language_block
+from app.usecases.llm_pool import endpoint_profile as active_profile
+from app.usecases.llm_pool import endpoint_turn
 from app.usecases.placeless import (
-    PRESEARCH_TOP_K,
     _PLAN_REQUEST,
+    PRESEARCH_TOP_K,
     PlacelessHint,
     _site_terms,
     asks_back,
@@ -112,23 +109,24 @@ from app.usecases.placeless import (
     topic_of,
 )
 from app.usecases.plan_day import (
-    strip_change_log,
-    unchanged_preference_text,
     FACT_WORDS,
     PlanTurn,
     asks_fact_beyond_plan,
     bare_recommendation,
-    has_question_clause_after_request,
     current_plan_block,
-    plan_answer_text,
-    wants_plan_first,
     day_shape_request,
+    has_question_clause_after_request,
+    plan_answer_text,
+    strip_change_log,
+    unchanged_preference_text,
+    wants_plan_first,
 )
 from app.usecases.prompts import SYSTEM_PROMPT
+from app.usecases.question_writer import plan_event_data
 from app.usecases.tools import (
+    SEARCH_TOOL_NAMES,
     TOOL_ERROR_MESSAGE,
     TOOLS,
-    SEARCH_TOOL_NAMES,
     TOOLS_BY_NAME,
     ToolContext,
     recheck_lines,
@@ -207,6 +205,7 @@ EN_NAME_RULES = (
 
 def current_date_block(turn=None) -> str:
     from datetime import datetime
+
     from app.usecases.planning.dates import JST, weekday_ja
     now = getattr(turn, 'now', None) or datetime.now(JST)
     day = now.astimezone(JST).date()
@@ -375,12 +374,23 @@ def llm_extra_body(settings: Settings) -> dict:
 # ---------------------------------------------------------------------------
 
 
-from app.usecases.small_talk import small_talk_kind, small_talk_instruction, grounded_ack
+from app.usecases.conversation_memory import (
+    activity_hint_known,
+    already_said,
+    dedupe_confirmation,
+    distinct_plan_reply,
+    drop_consecutive_repeats,
+    drop_recent_sentences,
+    drop_repeated_confirmation,
+    minimal_ack,
+    novel_caveats,
+    repeats_recent,
+    reply_key,
+    small_talk_retry_instruction,
+    strip_history_markers,
+)
 from app.usecases.one_question import keep_first_question
-from app.usecases.conversation_memory import (drop_consecutive_repeats, already_said, drop_repeated_confirmation, repeats_recent, drop_recent_sentences, small_talk_retry_instruction, minimal_ack, reply_key)
-from app.usecases.conversation_memory import (distinct_plan_reply, strip_history_markers,
-    activity_hint_known, novel_caveats, dedupe_confirmation)
-
+from app.usecases.small_talk import grounded_ack, small_talk_instruction, small_talk_kind
 
 PLAN_TOOL_NAMES = frozenset({'plan_day', 'edit_plan'})
 _EDIT_CUES = re.compile(r'増や|減ら|少なく|多く|もっと|いっぱい|たくさん|遅く|早く|出発|帰り|帰着|お昼|昼食|ランチ|外し|入れ|替え|変え|移し|延ば|縮め|\b(?:more|fewer|less|later|earlier|leave|start|back|lunch|add|remove|drop|swap|replace|move|extend)\b', re.I)
@@ -396,13 +406,13 @@ def edit_requested(turn):
     if condition_only(turn.user_text) and not plan_day_module.is_question(turn.user_text):
         return False
     from app.usecases.planning.edit_ops import ops_from_text
-    from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection, _operation_text
+    from app.usecases.planning.edit_parse import _operation_text, is_plan_question, is_plan_reflection
     if is_plan_question(turn.user_text) or is_plan_reflection(turn.user_text):
         return False
     # 計画62：体力の値の言い直し（「しっかりじゃなくて普通で」）は条件の変更。plan_day が読む（edit_plan の fewer にしない）
     if plan_day_module._named_effort(turn.user_text):
         return False
-    from app.usecases.planning.edit_ops import boundary_request, absent_kind_removal
+    from app.usecases.planning.edit_ops import absent_kind_removal, boundary_request
     data = get_planning_data()
     if not turn.ask_only and ((boundary_request(turn.user_text, data) and any(o.op == 'move' for o in ops_from_text(turn.user_text, turn)))
                               or absent_kind_removal(turn.user_text, turn.latest or turn.plan_payload, data)):
@@ -412,7 +422,7 @@ def edit_requested(turn):
             for o in ops_from_text(turn.user_text, turn)):
         return True
     if not turn.ask_only and not asks_fact_beyond_plan(turn.user_text) and any(
-            o.op in ('fewer', 'more', 'set_start', 'set_end') or o.op == 'set_lunch' and plan_day_module.lunch_request(turn.user_text)
+            o.op in ('fewer', 'more', 'set_start', 'set_end') or (o.op == 'set_lunch' and plan_day_module.lunch_request(turn.user_text))
             for o in ops_from_text(turn.user_text, turn)):
         return True
     if turn.ask_only or plan_day_module.is_question(turn.user_text) or asks_fact_beyond_plan(turn.user_text) or has_question_clause_after_request(turn.user_text):
@@ -511,8 +521,14 @@ def build_graph(
             return llm
         shown = bool(turn and turn.plan_payload and turn.plan_payload.status == 'ok')
         active_tools = [*tools, edit_plan] if shown and 'edit_plan' in tools_by_name and not any(t.name == 'edit_plan' for t in tools) else tools
+        from app.usecases.pending_reply import (
+            default_plan_request,
+            new_plan_request,
+            pending_plan_allowed,
+            plan_intent,
+            resume_plan_request,
+        )
         from app.usecases.planning.edit_parse import is_plan_question, is_plan_reflection
-        from app.usecases.pending_reply import pending_plan_allowed, plan_intent, new_plan_request, default_plan_request, resume_plan_request
         # 計画60：プラン無しの曖昧な相談・肯定は聞き取りへ。質問待ちは計画54どおり、
         # 問いへの答え・条件の変更だけを通し、雑談・検索の間もカードを残す
         pending = bool(turn and turn.plan_payload and turn.plan_payload.status.startswith('need_'))
@@ -1561,9 +1577,9 @@ async def stream_chat_turn(
                 return text.rstrip() + '\n' + ('Next, ' if turn.lang == 'en' else '続けて、') + pending.question.text
         return text
 
-    from app.usecases.intent_router import classify_intent, rule_intent, resolve_intent
+    from app.usecases.intent_router import classify_intent, resolve_intent, rule_intent
     from app.usecases.planning.edit_parse import quoted_question
-    from app.usecases.planning.feedback import read_preferences, eligible, rebuild_preferences
+    from app.usecases.planning.feedback import eligible, read_preferences, rebuild_preferences
     shown_feedback = turn.latest or turn.plan_payload
     feedback_available = bool(shown_feedback and shown_feedback.status == 'ok' and not turn.ask_only and eligible(turn.user_text))
     preference_keys = read_preferences(turn.user_text) if feedback_available else []
@@ -1607,8 +1623,8 @@ async def stream_chat_turn(
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
 
-    from app.usecases.question_intent import topic, area_change_request, explicit_plan_request
     from app.usecases.consultation_answers import area_help_answer, rebuild_areas
+    from app.usecases.question_intent import area_change_request, explicit_plan_request, topic
     area_data = get_planning_data(settings)
     selected_areas = area_change_request(turn.user_text, area_data)
     if not force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and selected_areas is not None:
@@ -1687,7 +1703,7 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=pending_answer_text(catalog)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
-    from app.usecases.planning.previous_plan import reuse_requested, reuse_state, recall_answer
+    from app.usecases.planning.previous_plan import recall_answer, reuse_requested, reuse_state
     recalled = recall_answer(turn.user_text, turn.previous_plan, turn.lang)
     if recalled:
         yield _event("token", TokenEvent(text=recalled))
@@ -1712,7 +1728,7 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
         yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
         return
-    from app.usecases.travel_estimate import travel_estimate_answer, known_route_answer, live_route_answer
+    from app.usecases.travel_estimate import known_route_answer, live_route_answer, travel_estimate_answer
     travel_answer = travel_estimate_answer(turn.user_text, turn.lang) or known_route_answer(turn.user_text, get_planning_data(settings)) or await live_route_answer(turn.user_text, get_planning_data(settings), settings)
     if travel_answer:
         yield _event('token', TokenEvent(text=travel_answer))
@@ -1791,7 +1807,7 @@ async def stream_chat_turn(
     if accepted_spec is not None:
         # 計画71 第2周：案（替える・延ばす・足す）が出ているときの「それで」は、最初の案を選んだのと同じ
         from app.crud.jma_client import fetch_weather_context
-        from app.usecases.planning.edit_ops import run_plan_edit, _from_spec
+        from app.usecases.planning.edit_ops import _from_spec, run_plan_edit
         if turn.weather is None:
             turn.weather = await fetch_weather_context(settings=settings)
         accepted = run_plan_edit([_from_spec(accepted_spec)], turn, settings, user_text=turn.user_text)
@@ -1827,10 +1843,9 @@ async def stream_chat_turn(
         return
     from app.usecases.pending_reply import resume_plan_request
     resume = not shown and resume_plan_request(turn.user_text, turn.prev_assistant, lang)
-    from app.usecases.pending_reply import clarification_payload, omakase_reply
-    from app.usecases.pending_reply import proceed_reply
+    from app.usecases.pending_reply import clarification_payload, omakase_reply, proceed_reply
     # 感想・お礼は聞き取りの答えではない。「それで」「OK」「いつでも」などの進める返事だけは先に読む
-    intake_payload = None if force_question or talk and not (proceed_reply(turn.user_text) or omakase_reply(turn.user_text)) \
+    intake_payload = None if force_question or (talk and not (proceed_reply(turn.user_text) or omakase_reply(turn.user_text))) \
         else await plan_day_module.answer_pending_intake(turn, settings)
     clarified = None if force_question or intake_payload or turn.intake_question else clarification_payload(shown, turn.user_text, turn.lang)
     if clarified is not None:
@@ -1897,7 +1912,7 @@ async def stream_chat_turn(
         from app.usecases.planning.edit_ops import ops_from_text
         edits = ops_from_text(turn.user_text, turn)
         if edits and (all(op.op == 'replace' and op.target and op.kind == 'other' for op in edits)
-                      or len(edits) == 1 and edits[0].op == 'more' and edits[0].when in ('morning', 'afternoon') and not edits[0].kind):
+                      or (len(edits) == 1 and edits[0].op == 'more' and edits[0].when in ('morning', 'afternoon') and not edits[0].kind)):
             payload = await plan_day_module.run_plan_day(plan_day_module.PlanDayArgs(), turn, settings)
     if payload is not None:
         yield {"event": "plan", "data": plan_event_data(payload)}
@@ -2284,7 +2299,7 @@ async def stream_chat_turn(
     # Grounding/repairs above must see the original Japanese names. This final
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
-    from app.usecases.answer_display import preserve_answer_body, has_answer_body
+    from app.usecases.answer_display import has_answer_body, preserve_answer_body
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_user_wording(clean_english_answer(current)), lang)))
     cleaned = preserve_answer_body(current, cleaned)
     if shown and shown.status.startswith('need_') and not plan_mode:
@@ -2309,8 +2324,8 @@ async def stream_chat_turn(
             (final[1] if final is not None else []) + ["language_cleanup"])))
     # 計画60追補：最終本文で行き止まりを救済。検索・雑談・安全応答と予算枯渇は除く。
     state = final_state or {}
-    from app.usecases.planning.origin import stated_origin
     from app.usecases.pending_reply import default_plan_request
+    from app.usecases.planning.origin import stated_origin
     origin_without_plan = bool(stated_origin(turn.user_text, get_planning_data(settings), turn.lang)
         and default_plan_request(turn.user_text, turn.lang, (turn.now or plan_day_module.datetime.now(plan_day_module.JST)).date()))
     if (not shown and not turn.latest and 'plan_day' not in tools_used and not talk
@@ -2569,6 +2584,7 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
     settings = settings or get_settings()
     groups = fact_name_groups(data)
     from dataclasses import replace
+
     from app.usecases.answer_check import known_place_names
     sources = replace(sources, name_text=sources.name_text + "\n" + known_place_names(data))
     deduped = dedupe_repeated_answer(text)

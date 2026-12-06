@@ -28,6 +28,7 @@ from app.crud.models import (
     User,
 )
 from app.crud.repos import (
+    AdminUserRow,
     ConversationItemRow,
     ConversationRow,
     EventRow,
@@ -36,7 +37,6 @@ from app.crud.repos import (
     SessionRow,
     SnapshotRow,
     UserRow,
-    AdminUserRow,
 )
 
 logger = logging.getLogger(__name__)

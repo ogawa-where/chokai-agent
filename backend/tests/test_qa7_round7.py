@@ -1,12 +1,14 @@
-from datetime import datetime, date
+from datetime import date, datetime
 from unittest.mock import AsyncMock
+
 import pytest
-from app.usecases.question_intent import question_not_plan
-from app.usecases.plan_day import PlanTurn, normal_plan_readers, recognized_plan_request, answer_pending_intake
-from app.usecases.planning.dates import JST, weekend_choices
-from app.usecases.catalog_answers import catalog_answer
-from app.crud.activity_store import get_planning_data
+
 from app.core.settings import Settings
+from app.crud.activity_store import get_planning_data
+from app.usecases.catalog_answers import catalog_answer
+from app.usecases.plan_day import PlanTurn, answer_pending_intake, normal_plan_readers, recognized_plan_request
+from app.usecases.planning.dates import JST, weekend_choices
+from app.usecases.question_intent import question_not_plan
 
 QUESTIONS = [
     '法体の滝ってまだ行ける時期？', '杖をついた母と行ける所ってある？', 'あいにくの雨なんだけど、おすすめある？',
@@ -54,8 +56,8 @@ def test_saturday_sunday():
 
 @pytest.mark.asyncio
 async def test_live_route(monkeypatch):
-    from app.usecases.travel_estimate import live_route_answer
     from app.crud import osrm_client
+    from app.usecases.travel_estimate import live_route_answer
     call = AsyncMock(return_value={'routes':[{'duration':1800}]})
     monkeypatch.setattr(osrm_client, 'route', call)
     answer = await live_route_answer('吹浦駅から元滝まで車だと何分？', get_planning_data(), Settings())
@@ -64,7 +66,7 @@ async def test_live_route(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_defensive_plan_tool_does_not_start_intake():
-    from app.usecases.plan_day import run_plan_day, PlanDayArgs
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
     turn = PlanTurn(user_text='元滝ってまだ行ける？')
     result = await run_plan_day(PlanDayArgs(), turn, Settings())
     assert turn.question and not turn.payloads and result.question is None
@@ -82,6 +84,7 @@ async def test_self_answers(text):
 
 def test_shown_rain_question_and_pinned_failure():
     from test_plan52_edit_ops import turn as edit_turn
+
     from app.usecases.consultation_answers import rain_plan_answer
     from app.usecases.planning.edit_ops import _failure_text
     turn = edit_turn(text='雨降ったらどうしよう')
@@ -114,8 +117,8 @@ async def test_pending_catalog_answer_then_original_question():
 
 @pytest.mark.asyncio
 async def test_disabled_live_route_never_calls_router(monkeypatch):
-    from app.usecases.travel_estimate import live_route_answer
     from app.crud import osrm_client
+    from app.usecases.travel_estimate import live_route_answer
     call = AsyncMock(side_effect=AssertionError('disabled router must not be called'))
     monkeypatch.setattr(osrm_client, 'route', call)
     result = await live_route_answer('吹浦駅から元滝まで車だと何分？', get_planning_data(), Settings(osrm_enabled=False))
@@ -126,8 +129,9 @@ async def test_disabled_live_route_never_calls_router(monkeypatch):
 @pytest.mark.parametrize('text', QUESTIONS[:5])
 @pytest.mark.asyncio
 async def test_round7_answers_do_not_call_external_services(monkeypatch, text):
-    from app.usecases import chat_turn
     import httpx
+
+    from app.usecases import chat_turn
     def forbidden(*args, **kwargs):
         raise AssertionError('Round 7 information answer must stay offline')
     monkeypatch.setattr(chat_turn, 'build_llm', forbidden)

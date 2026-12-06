@@ -1,7 +1,7 @@
 """Request-local observations of executed planning work; no synthetic stages."""
-from contextvars import ContextVar
 import asyncio
 from contextlib import aclosing, suppress
+from contextvars import ContextVar
 
 _observer = ContextVar('planning_progress', default=None)
 

@@ -3,6 +3,7 @@ from datetime import datetime
 
 import pytest
 from langchain_core.messages import AIMessageChunk
+from planning_fakes import fair
 
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState
@@ -10,7 +11,6 @@ from app.usecases import plan_day as p
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.dates import JST
 from app.usecases.planning.origin import origin_question
-from planning_fakes import fair
 
 NOW = datetime(2026, 11, 6, 8, tzinfo=JST)
 SETTINGS = Settings(question_writer=False, answer_check_enabled=False)

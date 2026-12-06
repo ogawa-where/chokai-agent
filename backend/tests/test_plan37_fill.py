@@ -1,16 +1,26 @@
 """長い日の補充と、選んで足す寄り道（ネットワークなし）。"""
-from datetime import date, datetime
 from dataclasses import replace
+from datetime import date, datetime
+
 import pytest
 from planning_fakes import state
+
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
-from app.usecases.planning.dates import JST
-from app.usecases.planning.origin import resolve_place
-from app.usecases.planning.engine import plan, _assemble
-from app.usecases.planning.assemble import PACE_TABLE, FILL_TRAVEL_CAP, _leg, spare_minutes, extensions, Evaluator, preference_key
-from app.usecases.planning.verify import verify_plan, verify_payload
 from app.usecases.plan_day import plan_answer_text
+from app.usecases.planning.assemble import (
+    FILL_TRAVEL_CAP,
+    PACE_TABLE,
+    Evaluator,
+    _leg,
+    extensions,
+    preference_key,
+    spare_minutes,
+)
+from app.usecases.planning.dates import JST
+from app.usecases.planning.engine import _assemble, plan
+from app.usecases.planning.origin import resolve_place
+from app.usecases.planning.verify import verify_payload, verify_plan
 
 D = get_planning_data()
 NOW = datetime(2026, 10, 26, 20, tzinfo=JST)
@@ -120,6 +130,7 @@ def test_extension_constraints_and_preference_acceptance():
 
 def test_addon_snapshot_events_once_and_roundtrip():
     import asyncio
+
     from app.crud.repos_memory import MemoryRepos
     from app.usecases.conversations import _save_snapshot
     async def run():

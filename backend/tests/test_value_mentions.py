@@ -11,8 +11,8 @@ from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, pending_values_action, run_plan_day, value_mentions
 from app.usecases.planning.engine import plan
 from app.usecases.planning.preferences import apply_value_words
-from tests.test_values_flow import chat, D, NOW, DAY
 from tests.planning_fakes import fair
+from tests.test_values_flow import DAY, NOW, D, chat
 
 ITEMS = [json.loads(line) for line in
          (Path(__file__).resolve().parents[2] / 'eval/stage2/extraction_set.jsonl').read_text().splitlines()

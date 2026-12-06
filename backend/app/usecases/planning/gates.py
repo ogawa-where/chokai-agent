@@ -16,6 +16,7 @@ from datetime import datetime, time, timedelta
 
 from app.crud.activity_store import PREF_CODE, PREF_KEY, Activity, Rule
 from app.crud.jma_client import warnings_for
+from app.usecases.i18n import arg_text, msg_text
 from app.usecases.planning.context import (
     BAND_DEFAULT_MINUTES,
     EFFORT_CAPS,
@@ -25,7 +26,6 @@ from app.usecases.planning.context import (
     PlanContext,
 )
 from app.usecases.planning.dates import JST, hm, is_holiday, parse_hm
-from app.usecases.i18n import arg_text, msg_text
 from app.usecases.planning.templates import T
 
 # 体験の gating_rule_ids に無くても全体に当てる判定（§4.3 の表で対象が条件で決まるもの）

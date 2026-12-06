@@ -2,7 +2,6 @@
 import re
 from datetime import datetime
 
-
 PATTERNS = {
     'quiet': r'人が多い.*苦手|混(?:んで|雑).*避けたい|人混み.*苦手|静かに過ごしたい|静かな.*(?:好き|いい)|quieter day|less touristy|avoid (?:the )?crowds|prefer quiet|(?:not (?:very )?comfortable|uncomfortable) in crowded places',
     'less_walking': r'歩く.*少なめ|あまり歩きたくない|歩き.*(?:少なめ|控えめ)|長く歩く.*避けたい|rather not walk (?:too )?much|not too much walking|prefer less walking|keep walking to a minimum',
@@ -32,7 +31,7 @@ def read_preferences(text):
 
 
 def apply_preferences(state, keys):
-    from app.usecases.planning.preferences import apply_value_words, observe, _push_history
+    from app.usecases.planning.preferences import _push_history, apply_value_words, observe
     for key in keys:
         if key not in state.preferences:
             state.preferences.append(key)
@@ -78,9 +77,9 @@ def duration_text(minutes, en):
 
 
 def rebuild_preferences(turn, keys, data):
-    from app.usecases.planning.engine import plan
-    from app.usecases.planning.edits import activities, describe_change, title, push_edit
     from app.usecases.planning.dates import JST
+    from app.usecases.planning.edits import activities, describe_change, push_edit, title
+    from app.usecases.planning.engine import plan
     shown = turn.latest or turn.plan_payload
     st = turn.current_state().model_copy(deep=True)
     fresh = set(keys) - set(st.preferences)
@@ -90,12 +89,12 @@ def rebuild_preferences(turn, keys, data):
     current = activities(shown)
     def conflict(aid):
         a = data.activities[aid]
-        return ('quiet' in fresh and bool(a.raw.get('crowding')) or
-                'less_walking' in fresh and walk_reason(a) is not None or
-                'kids' in fresh and kids_conflict(a))
+        return (('quiet' in fresh and bool(a.raw.get('crowding'))) or
+                ('less_walking' in fresh and walk_reason(a) is not None) or
+                ('kids' in fresh and kids_conflict(a)))
     def walk_conflict(aid, prefs):
         a = data.activities[aid]
-        return 'less_walking' in prefs and walk_reason(a) is not None or 'kids' in prefs and kids_conflict(a)
+        return ('less_walking' in prefs and walk_reason(a) is not None) or ('kids' in prefs and kids_conflict(a))
     removed = {aid for aid in current if aid not in protected and conflict(aid)}
     retained = set(current) - removed
     slowed = 'quiet' in fresh and len(retained) > max(2, len(protected))
@@ -173,7 +172,7 @@ def rebuild_preferences(turn, keys, data):
     conflicts = []
     for aid in sorted(protected):
         a = data.activities[aid]
-        if 'quiet' in st.preferences and a.raw.get('crowding') or walk_conflict(aid, st.preferences):
+        if ('quiet' in st.preferences and a.raw.get('crowding')) or walk_conflict(aid, st.preferences):
             conflicts.append(title(activities(shown)[aid], data, turn.lang))
     if conflicts:
         names = (', ' if en else '・').join(conflicts)

@@ -1,5 +1,5 @@
 """Public model endpoint authenticates members and exposes only presentation data."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 
 import httpx
 import pytest
@@ -18,7 +18,7 @@ async def test_public_model(monkeypatch):
     state.last_error = "private host and repository"
     monkeypatch.setattr(llm_profile, "state", state)
     try:
-        _, token = await accounts.register(repos, "reader", "ja", datetime.now(timezone.utc))
+        _, token = await accounts.register(repos, "reader", "ja", datetime.now(UTC))
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://test") as client:
             assert (await client.get("/model")).status_code == 401
             client.cookies.set("session", token)

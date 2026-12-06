@@ -1,16 +1,17 @@
 """Plan 71-A: reproduced mobile utterances, through offline readers and chat SSE."""
-from datetime import date, datetime
 import time
+from datetime import date, datetime
 
 import pytest
+from planning_fakes import fair
+
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
-from app.schemas.plan import PlanState, PlanPayload, Question, PlanAction, QuestionOption, DateChip
+from app.schemas.plan import DateChip, PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases import plan_day as p
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.intake_read import fully_read
 from app.usecases.planning.origin import stated_origin
-from planning_fakes import fair
 
 DAY = date(2026, 10, 31)
 NOW = datetime(2026, 10, 30, 8, tzinfo=JST)

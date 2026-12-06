@@ -2,16 +2,17 @@
 from datetime import datetime
 
 import pytest
+from planning_fakes import fair, state
 
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
-from app.usecases import accounts, conversations, plan_day as p
+from app.usecases import accounts, conversations
+from app.usecases import plan_day as p
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
 from app.usecases.planning.origin import resolve_place
-from planning_fakes import fair, state
 
 NOW = datetime(2026, 10, 30, 8, tzinfo=JST)
 DATA = get_planning_data()
@@ -114,8 +115,9 @@ async def test_edit_origin(lang, origin, label, entry):
 @pytest.mark.parametrize('lang,origin,label', CASES)
 @pytest.mark.parametrize('snapshot', [False, True])
 async def test_chat_without_previous_tool(lang, origin, label, snapshot):
-    from app.usecases.chat_turn import stream_chat_turn
     from types import SimpleNamespace
+
+    from app.usecases.chat_turn import stream_chat_turn
     from tests.test_tools import FakeStore
 
     turn = p.PlanTurn(now=NOW, weather=fair(NOW.date()), lang=lang, intake_questions=True)
@@ -145,6 +147,7 @@ async def test_chat_without_previous_tool(lang, origin, label, snapshot):
 @pytest.mark.parametrize('lang,origin,label', CASES)
 async def test_first_chat_text_only_origin(lang, origin, label):
     from langchain_core.messages import AIMessageChunk
+
     from app.usecases.chat_turn import stream_chat_turn
 
     text = ('明日、大人2人、車で、' if lang == 'ja' else 'Tomorrow, 2 adults, by car, ') + origin

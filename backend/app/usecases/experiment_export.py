@@ -4,11 +4,17 @@ from __future__ import annotations
 import json
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from app.crud.repos import (
-    ConversationRow, EventRow, MessageRow, Repos, SavedPlanRow, SnapshotRow, UserRow,
+    ConversationRow,
+    EventRow,
+    MessageRow,
+    Repos,
+    SavedPlanRow,
+    SnapshotRow,
+    UserRow,
 )
 from app.usecases.conversations import PLAN_NOTE_KIND
 
@@ -48,7 +54,7 @@ def fmt_jst(d: datetime | None) -> str:
     if d is None:
         return ''
     if d.tzinfo is None:
-        d = d.replace(tzinfo=timezone.utc)
+        d = d.replace(tzinfo=UTC)
     return d.astimezone(JST).strftime('%Y-%m-%d %H:%M:%S')
 
 

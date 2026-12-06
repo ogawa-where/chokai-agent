@@ -8,10 +8,10 @@ from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanPayload, Question
 from app.usecases import conversations
 from app.usecases.llm_profile import message_meta
-from app.usecases.plan_day import pending_question_text, plan_answer_text, PlanDayArgs, PlanTurn, run_plan_day
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, pending_question_text, plan_answer_text, run_plan_day
 from app.usecases.planning.engine import plan
-from tests.test_experience_step import D, NOW, DAY, liked, decision
-from tests.planning_fakes import state, fair
+from tests.planning_fakes import fair, state
+from tests.test_experience_step import DAY, NOW, D, decision, liked
 
 
 @pytest.mark.parametrize('status', ['need_date', 'need_time', 'day_over', 'need_experience', 'ok'])

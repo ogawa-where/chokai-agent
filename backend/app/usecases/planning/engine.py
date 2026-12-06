@@ -5,14 +5,10 @@ build_plan は気象庁の取得（10分キャッシュ）を挟む非同期の�
 """
 from __future__ import annotations
 
-from app.usecases.planning.progress import stage
-
 import hashlib
 import json
 from datetime import datetime, timedelta
 
-from app.usecases.planning.origin import return_point
-from app.usecases.planning.origin import state_origin_label
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import PlanningData, get_planning_data
 from app.crud.jma_client import fetch_weather_context
@@ -20,12 +16,14 @@ from app.schemas.plan import DateChip, PlanAction, PlanPayload, PlanState
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import render
-from app.usecases.planning.change_notes import join_notes, outcome_notes
-from app.usecases.planning.intake import active
 from app.usecases.planning.assemble import AssembleResult, Evaluator, _mode_for, _usable, assemble
+from app.usecases.planning.change_notes import join_notes, outcome_notes
 from app.usecases.planning.context import DAY_START, EARLIEST_START, SLOT_NAMES, PlanContext, duration_data
 from app.usecases.planning.dates import JST, date_choice_question, md_label, weekday_ja
-from app.usecases.planning.preferences import ActionResult, apply_action, weather_changed_note, area_name
+from app.usecases.planning.intake import active
+from app.usecases.planning.origin import return_point, state_origin_label
+from app.usecases.planning.preferences import ActionResult, apply_action, area_name, weather_changed_note
+from app.usecases.planning.progress import stage
 from app.usecases.planning.restore import apply_restore, attach_dismissed
 from app.usecases.planning.verify import verify_plan
 
@@ -259,13 +257,13 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
     now = now.astimezone(JST)
     today = now.date()
     result = ActionResult(state=state.model_copy(deep=True))
-    from app.usecases.planning.stay import parse_stay, apply_stay, stay_question
-    from app.usecases.planning.origin import origin_question, origin_context, resolve_place
     from app.schemas.plan import Question, QuestionOption, TimeCond
+    from app.usecases.planning.origin import origin_context, origin_question, resolve_place
+    from app.usecases.planning.stay import apply_stay, parse_stay, stay_question
     stay_ack = ''
     parsed_stay = None
     special = action and ((action.kind == 'chip' and (action.chip_id or '').startswith(('stay:', 'origin:')))
-                         or action.kind == 'set_condition' and action.key in ('stay', 'origin', 'return_trip', 'destination', 'destination_same'))
+                         or (action.kind == 'set_condition' and action.key in ('stay', 'origin', 'return_trip', 'destination', 'destination_same')))
     original_action = action
     if special:
         action = None  # Pure answer-time resolution needs now, unlike preference actions.
@@ -356,7 +354,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
             if "premise:party_count" not in st.asked:
                 st.asked.append("premise:party_count")
     if st.origin is not None and st.conditions.visit_date.value is not None:
-        from app.usecases.planning.origin import winter_closed_origin, closed_origin_question
+        from app.usecases.planning.origin import closed_origin_question, winter_closed_origin
         if winter_closed_origin(st.origin, PlanContext.build(data, st, now, weather), data):
             # 計画71 R6：閉鎖中の山上は出発地にできない。受け止めたふりをせず、理由を言って別の出発地を聞く
             closed = st.origin
@@ -643,7 +641,7 @@ def _plan(state: PlanState, now: datetime, weather: WeatherContext | None,
         payload.travel_note = render.travel_note(ctx,lang)
     if st.origin:
         from app.schemas.plan import Departure, ReturnLeg
-        from app.usecases.planning.assemble import _site, _leg
+        from app.usecases.planning.assemble import _leg, _site
         located = [it for it in res.plan.items if _site(it)] if res.plan else []
         first = located[0] if located else None
         payload.departure = Departure(label=state_origin_label(st.origin, data, lang),time=render.hm(ctx.start),

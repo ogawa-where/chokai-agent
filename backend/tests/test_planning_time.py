@@ -9,6 +9,8 @@ from datetime import date as Date
 from datetime import datetime
 
 import pytest
+from planning_fakes import NOW, fair, state
+from test_planning_invariants import _Plan
 
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction
@@ -20,8 +22,6 @@ from app.usecases.planning.engine import plan
 from app.usecases.planning.preferences import ActionError, ActionResult, _set_condition
 from app.usecases.planning.render import assumptions
 from app.usecases.planning.verify import verify_payload, verify_plan
-from planning_fakes import NOW, fair, state
-from test_planning_invariants import _Plan
 
 DAY = Date(2026, 10, 18)  # 日の入り 16:58（10月中旬。17:00 より早いので終了の上限は日の入り）
 SUNSET = sun_times(DAY).sunset

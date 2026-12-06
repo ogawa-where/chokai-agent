@@ -46,8 +46,9 @@ def test_split_forecast_makes_the_spring_tour_fill_the_day():
 def test_fair_on_both_sides_the_same_day_has_three_or_more_slots():
     p = plan(_state(), NOW, fair(DAY, now=NOW), data=get_planning_data())
     assert p.status == "ok" and any(s.activity_id for s in p.slots)
+    from test_planning_invariants import _Plan
+
     from app.usecases.planning.context import PlanContext
     from app.usecases.planning.verify import verify_plan
-    from test_planning_invariants import _Plan
     ctx=PlanContext.build(get_planning_data(),p.plan_state,NOW,fair(DAY,now=NOW))
     assert not verify_plan(_Plan(p,ctx),ctx)

@@ -8,8 +8,9 @@ import pytest
 
 from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
-from app.schemas.plan import PlanAction, PlanPayload, PlanState, VALUE_IDS
-from app.usecases import conversations, experiment_export as export
+from app.schemas.plan import VALUE_IDS, PlanAction, PlanPayload, PlanState
+from app.usecases import conversations
+from app.usecases import experiment_export as export
 from app.usecases.plan_day import PlanDayArgs, PlanTurn, apply_args, run_plan_day, value_mentions
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
@@ -167,8 +168,8 @@ def test_snapshot_events_export_and_csv(tmp_path):
 
 
 def test_values_argument_reaches_tool():
-    from app.usecases.tools import ToolContext, plan_day, use_tool_context
     from app.core.settings import get_settings
+    from app.usecases.tools import ToolContext, plan_day, use_tool_context
     async def scenario():
         turn = PlanTurn(user_text="ひとやすみしたい", now=NOW, weather=fair(DAY), intake_questions=True, offer_options=True)
         ctx = ToolContext(settings=get_settings(), plan_turn=turn)

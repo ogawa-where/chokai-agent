@@ -169,10 +169,11 @@ def test_gate_fac_1_blocks_only_listed_activities():
     """休止中の施設は、その施設を使う体験（affects_activity_ids）だけを外す。同じ場所の他の体験は残す。"""
     from datetime import date
 
+    from planning_fakes import NOW, fair, state
+
     from app.crud.activity_store import get_planning_data
     from app.usecases.planning.context import PlanContext
     from app.usecases.planning.gates import _facility_closed, evaluate
-    from planning_fakes import NOW, fair, state
 
     data = get_planning_data()
     closed = {a for f in data.facilities if _facility_closed(f) for a in (f.get("affects_activity_ids") or [])}
@@ -236,8 +237,9 @@ def test_pets_plan_uses_only_confirmed_activities():
     """ペット同伴のプランには allowed／leashed_only の体験だけが入る。"""
     from datetime import date
 
-    from app.usecases.planning import engine
     from planning_fakes import NOW, fair, state
+
+    from app.usecases.planning import engine
 
     data = get_planning_data()
     for d in (date(2026, 10, 17), date(2027, 1, 16), date(2027, 7, 17)):

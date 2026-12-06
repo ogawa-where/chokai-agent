@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from planning_fakes import rain, state, unknown
+from test_planning_edit_engine import NOW, D
+
 from app.core.settings import Settings
 from app.schemas.plan import Interest, Origin
 from app.usecases.chat_turn import _chat_plan_text
@@ -21,8 +24,6 @@ from app.usecases.planning.edit_parse import EditSpec
 from app.usecases.planning.edits import activities, minutes, run_edit
 from app.usecases.planning.engine import plan
 from app.usecases.planning.preferences import observe
-from planning_fakes import rain, state, unknown
-from test_planning_edit_engine import D, NOW
 
 CASE_DAY = date(2027, 10, 28)  # 台本の日付（予報の無い日。晴れの前提で組む）
 GENERIC = '今の時間と条件では、この直しを入れられません'
@@ -236,8 +237,8 @@ async def test_en_edit008_pick_lunch_is_set_lunch_and_repeat_differs():
 
 @pytest.mark.asyncio
 async def test_en_edit008_chat_turn_routes_pick_lunch_to_code_reply():
-    from tests.test_chat_turn import ScriptedChatModel, collect, only, store as _store  # noqa: F401
-    from tests.test_chat_turn import FakeStore, SearchResult, hit, GrepResult
+    from tests.test_chat_turn import FakeStore, GrepResult, ScriptedChatModel, SearchResult, collect, hit, only  # noqa: F401
+    from tests.test_chat_turn import store as _store
     day = date(2026, 10, 28)
     st = state(day, party_size=2, start_time=540, end_time=960, has_car=True)
     _origin(st, 'ORG-0011')

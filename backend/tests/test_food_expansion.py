@@ -1,10 +1,11 @@
 """Document-only food additions, seasonal answers and local lunch selection."""
 import json
 from dataclasses import replace
-from datetime import datetime, date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
+from planning_fakes import NOW, fair, state
 
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import WeatherSummary
@@ -14,7 +15,6 @@ from app.usecases.planning import assemble, render
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST
 from app.usecases.planning.lunch import area_rank, food_line, spot_open
-from planning_fakes import NOW, fair, state
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / 'chokai_knowledge/data'

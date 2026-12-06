@@ -1,10 +1,10 @@
 """計画55：条件なしの企画依頼も日帰りの聞き取りへ。"""
 import pytest
 
-from app.usecases.pending_reply import plan_intent, pending_plan_allowed
+from app.usecases.conversation_memory import drop_scope_intake
+from app.usecases.pending_reply import pending_plan_allowed, plan_intent
 from app.usecases.plan_day import wants_plan_first
 from app.usecases.small_talk import small_talk_kind
-from app.usecases.conversation_memory import drop_scope_intake
 from tests.test_plan54_pending import _graph_tools, card
 
 REQUESTS = [
@@ -81,8 +81,8 @@ async def test_scope_guard_replaces_saved_answer(lang, text):
 @pytest.mark.parametrize('text,lang', [('明日、宿泊、一人、自然観察', 'ja'),
                                       ('Tomorrow, overnight, alone, nature observation.', 'en')])
 async def test_conversation532_overnight_uses_existing_hint(text, lang):
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
     from app.usecases.i18n import t as tr
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
     from tests.planning_fakes import NOW, fair
     turn = PlanTurn(user_text=text, now=NOW, weather=fair(NOW.date()), lang=lang)
     payload = await run_plan_day(PlanDayArgs(), turn)

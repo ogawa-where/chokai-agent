@@ -1,15 +1,15 @@
 """Truthful /plan action traces and durable assistant metadata."""
 import asyncio
-
-import pytest
 from datetime import date, datetime
 
+import pytest
+from planning_fakes import fair, state
+
 from app.crud.repos_memory import MemoryRepos
-from app.schemas.plan import PlanAction, PlanResponse, Interest
+from app.schemas.plan import Interest, PlanAction, PlanResponse
 from app.usecases import conversations
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
-from planning_fakes import fair, state
 
 NOW = datetime(2026, 10, 25, 8, tzinfo=JST)
 DAY = date(2026, 10, 26)
@@ -175,7 +175,7 @@ def test_natural_tapped_answers_are_saved_verbatim(monkeypatch, lang, step):
     ("need_question", ["activity", "lunch"], [None, 10], True, []),
 ])
 def test_travel_and_lunch_follow_actual_itinerary(status, kinds, minutes, departure, expected):
-    from app.schemas.plan import PlanPayload, Slot, Departure
+    from app.schemas.plan import Departure, PlanPayload, Slot
     payload = PlanPayload(status=status, plan_state=state(DAY),
         slots=[Slot(slot="morning", span=1, no=i + 1, start="09:00", end="10:00",
                     title="試験", kind=kind, travel_minutes=minute)

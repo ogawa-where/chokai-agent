@@ -11,7 +11,7 @@ if str(ROOT) not in sys.path:
 from app.core.settings import Settings
 from app.usecases.plan_day import PlanTurn
 from tests.test_chat_plan import _shown_turn, turn
-from tests.test_chat_turn import ScriptedChatModel, collect, only, store, SEARCH_STEP  # noqa: F401
+from tests.test_chat_turn import SEARCH_STEP, ScriptedChatModel, collect, only, store  # noqa: F401
 
 QUESTIONS = [('L2-EN-FIRST-001:4', 'What time does Apon Nishihama close?'),
  ('L2-EN-FIRST-003:2', 'Why did you choose this plan?'),
@@ -45,8 +45,9 @@ async def test_shown_question_never_forces_or_rebuilds(store, monkeypatch, case_
     events = await collect(messages=[{'role': 'user', 'content': text}], llm=llm, store=store,
                            settings=Settings(answer_check_enabled=False),
                            plan_state=st, plan_payload=shown, plan_turn=t)
-    from app.usecases.planning.why_plan import why_plan_answer
     import re
+
+    from app.usecases.planning.why_plan import why_plan_answer
     lunch = case_id.startswith('L2-JA') and re.search(r'(?:お昼|昼食|ランチ).*?(?:どこ|場所|おすすめ|何)', text)
     if why_plan_answer(text, shown, 'en' if case_id.startswith('L2-EN') else 'ja') or lunch:
         # 「なぜこのプラン？」とお昼の候補はコードが表示中のプランと資料から答える（LLM は呼ばない。2026-11-08）。組み直さないことだけ確かめる
@@ -81,8 +82,8 @@ def test_evening_consent_phrasings(text):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('tool', ['plan_day', 'edit_plan'])
 async def test_edit_reply_is_code_owned_even_with_model_preamble(store, tool):
-    from tests.test_planning_edit_engine import setup, run, NOW
     from tests.planning_fakes import fair
+    from tests.test_planning_edit_engine import NOW, run, setup
     shown = run(setup(540), 'en')
     text = 'More hot springs please' if tool == 'plan_day' else 'Remove the first stop, please.'
     args = {} if tool == 'plan_day' else {'ops': [{'op': 'remove', 'target': '1'}]}
@@ -110,9 +111,9 @@ def test_origin_answer_outside_chips_is_preserved():
 
 @pytest.mark.asyncio
 async def test_first_named_main_activities_survive_origin_question():
-    from app.usecases.plan_day import run_plan_day, PlanDayArgs
-    from tests.test_planning_edit_engine import NOW, DAY
-    from tests.planning_fakes import state, fair
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
+    from tests.planning_fakes import fair, state
+    from tests.test_planning_edit_engine import DAY, NOW
     st = state(DAY, start_time=540, end_time=990)
     st.intake = True
     st.asked = ['values', 'experience', 'voi']
@@ -137,12 +138,12 @@ async def test_first_named_main_activities_survive_origin_question():
     ('せっかくだから海の近くも寄りたいな', 'add'),
 ])
 async def test_modification_phrasings_use_short_verified_reply(text, op):
-    from app.usecases.plan_day import run_plan_day, PlanDayArgs
     from app.usecases.chat_turn import _chat_plan_text
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
     from app.usecases.planning.edit_ops import ops_from_text
     from app.usecases.planning.edits import activities
-    from tests.test_planning_edit_engine import setup, run, NOW, D
     from tests.planning_fakes import fair
+    from tests.test_planning_edit_engine import NOW, D, run, setup
     shown = run(setup(540))
     t = PlanTurn(plan_payload=shown, user_text=text, now=NOW, weather=fair(shown.date), lang='en' if text.isascii() else 'ja')
     assert op in [o.op for o in ops_from_text(text, t)]
@@ -182,8 +183,8 @@ async def test_modification_phrasings_use_short_verified_reply(text, op):
 async def test_skip_horse_replaces_the_horse():
     from app.usecases.plan_day import PlanDayArgs, run_plan_day
     from app.usecases.planning.edits import activities
-    from tests.test_planning_edit_engine import setup, run, NOW
     from tests.planning_fakes import fair
+    from tests.test_planning_edit_engine import NOW, run, setup
     st = setup(540)
     st.origin = None
     st.day.include = {'ACT-0703': 'any'}
@@ -199,12 +200,13 @@ async def test_skip_horse_replaces_the_horse():
 
 def test_stay_out_late_extends_rain_plan_without_another_consent():
     from datetime import date
+
     from app.schemas.plan import Interest
     from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
     from app.usecases.planning.edits import activities
     from app.usecases.planning.engine import plan
-    from tests.test_planning_edit_engine import setup, NOW, D
     from tests.planning_fakes import rain
+    from tests.test_planning_edit_engine import NOW, D, setup
     st = setup(540)
     st.conditions.visit_date.value = date(2026, 10, 28)
     st.conditions.end_time.value = 990

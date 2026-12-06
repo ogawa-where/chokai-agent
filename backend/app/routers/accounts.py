@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Re
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
-from app.routers._deps import SESSION_COOKIE, current_user, current_session, utcnow
+from app.routers._deps import SESSION_COOKIE, current_session, current_user, utcnow
 from app.schemas.accounts import LangRequest, LoginRequest, MeResponse, RegisterRequest, RegisterResponse
 from app.schemas.plan import InterestTag
 from app.usecases import accounts

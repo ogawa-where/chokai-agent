@@ -1,6 +1,7 @@
 from datetime import datetime
+
 from app.crud.activity_store import get_planning_data
-from app.usecases.catalog_answers import catalog_answer, available
+from app.usecases.catalog_answers import available, catalog_answer
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.dates import JST
 
@@ -51,8 +52,8 @@ def test_lunch_and_local_food_use_actual_spots():
 
 
 def test_values_ack_is_not_added_twice(monkeypatch):
-    from app.usecases import chat_turn
     from app.schemas.plan import PlanPayload, PlanState
+    from app.usecases import chat_turn
     st = PlanState(intake=True)
     st.chosen_values = ['rest']
     payload = PlanPayload(status='ok', plan_state=st)
@@ -79,8 +80,8 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_catalog_question_bypasses_intake_and_llm():
-    from app.usecases.chat_turn import stream_chat_turn
     from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
     for text in ['雨の日に行けるところは？', '子ども連れでも楽しめる場所はある？']:
         events = [e async for e in stream_chat_turn(messages=[{'role': 'user', 'content': text}],
                     plan_turn=turn(text), settings=Settings())]

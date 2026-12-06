@@ -179,6 +179,7 @@ def title_llm_offline(monkeypatch):
 def intent_llm_offline(monkeypatch):
     """収集時に作られた Settings が有効でも、意図判定は外部へ接続しない。"""
     from types import SimpleNamespace
+
     from app.usecases import intent_router
 
     class OfflineIntent:

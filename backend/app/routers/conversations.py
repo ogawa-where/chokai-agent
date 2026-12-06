@@ -7,13 +7,20 @@ GET  /conversations/{id}     会話・messages・最新 snapshot の payload と
 """
 from __future__ import annotations
 
-from fastapi import Path, APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
 
 from app.core.startup import get_repos
 from app.routers._deps import current_user, utcnow
 from app.schemas.conversations import (
-    ConversationPatch, CancelByClientTurnRequest, CancelRequest, CancelResponse,
-    ConversationDetail, ConversationItem, ConversationOut, MessageOut, ProposalOut,
+    CancelByClientTurnRequest,
+    CancelRequest,
+    CancelResponse,
+    ConversationDetail,
+    ConversationItem,
+    ConversationOut,
+    ConversationPatch,
+    MessageOut,
+    ProposalOut,
 )
 from app.usecases import accounts, conversations
 

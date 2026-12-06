@@ -8,11 +8,11 @@ DELETE /plans/saved/{id}   204（他人・無い id は 404）
 """
 from __future__ import annotations
 
-from fastapi import Path, APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
 
 from app.core.startup import get_repos
 from app.routers._deps import current_user, utcnow
-from app.schemas.saved_plans import SavedPlanPatch, SavedArea, SavedPlanDetail, SavedPlanItem, SaveRequest, SaveResponse
+from app.schemas.saved_plans import SavedArea, SavedPlanDetail, SavedPlanItem, SavedPlanPatch, SaveRequest, SaveResponse
 from app.usecases import accounts, saved_plans
 
 router = APIRouter(prefix="/plans/saved", tags=["saved_plans"])

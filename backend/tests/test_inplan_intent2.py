@@ -3,14 +3,16 @@ import json
 from pathlib import Path
 
 import pytest
-from app.schemas.plan import PlanPayload
-from app.crud.activity_store import get_planning_data
-from app.core.settings import Settings
-from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.consultation_answers import shown_plan_answer, rain_plan_answer
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
 from test_plan54_edits import turn
+
+from app.core.settings import Settings
+from app.crud.activity_store import get_planning_data
+from app.schemas.plan import PlanPayload
+from app.usecases.chat_turn import stream_chat_turn
+from app.usecases.consultation_answers import rain_plan_answer, shown_plan_answer
+from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
 from tests.test_chat_turn import ScriptedChatModel, store  # noqa: F401
+
 
 @pytest.fixture
 def shown():

@@ -1,14 +1,14 @@
-from datetime import datetime, timezone
 import json
+from datetime import UTC, datetime, timezone
 
 import pytest
+from langchain_core.messages import AIMessageChunk
 
 from app.core.settings import Settings
 from app.crud.repos_memory import MemoryRepos
 from app.routers import chat as chat_router
 from app.usecases import accounts, chat_turn, conversations
 from app.usecases.answer_display import clean_english_answer
-from langchain_core.messages import AIMessageChunk
 
 
 @pytest.mark.parametrize(('text', 'expected'), [
@@ -55,7 +55,7 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
 
     monkeypatch.setattr(chat_router, 'stream_chat_turn', stream)
     repos = MemoryRepos()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     user, _ = await accounts.register(repos, 'Researcher', user_lang, now)
     prep = await conversations.prepare_turn(repos, user, None, 'What is Maruike-sama like?', now)
     chunks = [chunk async for chunk in chat_router._sse_stream(
@@ -75,8 +75,8 @@ async def test_final_display_and_saved_answer_cleaned_after_checks(monkeypatch, 
 
 
 def test_plan_narration_cleaned_without_changing_japanese(monkeypatch):
-    from app.usecases import plan_day
     from app.schemas.plan import PlanPayload
+    from app.usecases import plan_day
 
     text = 'Visit Maruike Shrine (丸池神社).'
     monkeypatch.setattr(plan_day, '_plan_answer_text', lambda *args, **kwargs: text)
@@ -103,8 +103,9 @@ def test_leading_japanese_gloss_inside_mixed_parentheses_is_dropped():
     # Japanese on both sides of the comma is Japanese only: the whole gloss goes
     assert clean_english_answer("Yuza (遊佐、吹浦) is here.") == "Yuza is here."
 
-from app.usecases.answer_display import clean_user_wording
 from app.usecases.answer_check import hedge_english
+from app.usecases.answer_display import clean_user_wording
+
 
 @pytest.mark.parametrize(('text', 'expected'), [
     ('ナレッジには「水温10度」と記載されています。', '公園の資料には「水温10度」と記載されています。'),
@@ -128,7 +129,7 @@ def test_uncertain_drinkability_does_not_become_double_negative(prefix):
     ('Toilets at Ushiwatari River are not confirmed.', 'Sources: Water > Springs', 'Please check locally.'),
 ])
 def test_preserve_body_when_only_sources_or_cautions_remain(body, source, caution):
-    from app.usecases.answer_display import preserve_answer_body, has_answer_body
+    from app.usecases.answer_display import has_answer_body, preserve_answer_body
     original = body + '\n' + source
     for remaining in ('', source, caution + '\n' + source):
         assert preserve_answer_body(original, remaining) == original

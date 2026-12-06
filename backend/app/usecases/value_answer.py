@@ -5,8 +5,8 @@ import unicodedata
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.schemas.plan import VALUE_IDS, ValueId
 from app.crud.activity_store import get_planning_data
+from app.schemas.plan import VALUE_IDS, ValueId
 
 GLOSSES = {
     'ja': ('風景・音', '自然・歴史の理解', '歩く・漕ぐ達成感',

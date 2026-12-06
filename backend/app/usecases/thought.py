@@ -160,6 +160,7 @@ def plan_thought(payload: PlanPayload, previous: PlanPayload | None, trace: list
                 [f'The theme I chose is "{theme_text}".', f'I shaped the itinerary around the theme "{theme_text}".'])
         if p.date:
             from datetime import datetime
+
             from app.usecases.planning.context import PlanContext
             from app.usecases.planning.dates import JST
             from app.usecases.planning.gates import evening_ok

@@ -1,8 +1,10 @@
 """Live QA round 2: closed origins, pending changes and self-description."""
 import asyncio
 from datetime import date
+
 import pytest
 from langchain_core.messages import HumanMessage
+
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction

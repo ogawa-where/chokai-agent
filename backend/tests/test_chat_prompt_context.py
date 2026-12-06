@@ -5,7 +5,7 @@ prepare_turn → 本物の stream_chat_turn（LLM はフェイク）を通して
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime, timezone
 
 import pytest
 
@@ -25,7 +25,7 @@ from tests.test_chat_turn import ANSWER, SEARCH_STEP, ScriptedChatModel, only, s
 DAY = date(2026, 10, 18)
 SHOWN_DAY = date(2026, 10, 24)  # 保存した payload の日付（state から組み直すと 10月18日 になる）
 SHOWN_TITLE = "保存済みカードだけにある体験"
-T0 = datetime(2026, 10, 17, 1, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 10, 17, 1, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -162,7 +162,7 @@ async def test_change_line_compares_with_the_saved_payload():
 def test_current_date_uses_jst_and_keeps_fixed_prompt():
     from app.usecases.chat_turn import current_date_block
     from app.usecases.prompts.system import SYSTEM_PROMPT, build_system_prompt
-    turn = PlanTurn(now=datetime(2026, 11, 7, 15, tzinfo=timezone.utc))
+    turn = PlanTurn(now=datetime(2026, 11, 7, 15, tzinfo=UTC))
     assert current_date_block(turn) == '今日は2026年11月8日（日）（日本時間）'
     assert SYSTEM_PROMPT == build_system_prompt()
     assert '今日は2026年' not in SYSTEM_PROMPT
