@@ -22,7 +22,7 @@
   - 年の日付つきの期間しか持たない（例年の期間＝year:null が無い）体験の、最後の期間の終わりが
     今日より前（expired。翌年の日程が未登録で、どの日にも組めない）か、60日以内（expiring_soon）
 
-依存規則: この層は LLM・上位層を一切知らない。参照するのは core.settings のみ。
+依存規則: この層は LLM・上位層を一切知らない。参照するのは core（settings・errors）と schemas.plan（VALUE_IDS・ValueId）のみ。
 """
 from __future__ import annotations
 

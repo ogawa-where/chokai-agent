@@ -1,7 +1,9 @@
 """永続化の表（crud層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
 
-列は設計書 §4.2 の表に、repos.py の行が持つ列（plan_snapshots.seq・undo_of・trigger、
-saved_plans.content_hash）を足したもの。JSON は JSONB。時刻はすべて timestamptz。
+表: users・sessions・preferences・conversations・messages・plan_snapshots・saved_plans・events・app_settings。
+列は設計書 §4.2 の表に、repos.py の行が持つ列（users.role・sessions.is_admin・conversations の pinned・
+title_source・deleted_at、plan_snapshots の seq・undo_of・trigger・proposal_no、saved_plans の content_hash・
+deleted_at）を足したもの。JSON は JSONB。時刻はすべて timestamptz。
 移行は alembic/versions/ に手書きで固定する（ここを変えたら移行も足す）。
 """
 from __future__ import annotations
