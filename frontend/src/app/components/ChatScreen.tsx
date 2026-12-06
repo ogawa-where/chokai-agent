@@ -80,6 +80,7 @@ import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { useMobileDrawer } from "../lib/useMobileDrawer";
 import { useProposalList } from "../lib/useProposalList";
+import { useSavePlan } from "../lib/useSavePlan";
 import { useRebuildingNotice } from "../lib/useRebuildingNotice";
 import { AssistantAnswer } from "./AssistantAnswer";
 import {
@@ -88,7 +89,6 @@ import {
   PlanPanel,
   PlanSummaryCard,
   type PlanControls,
-  type SaveState,
 } from "./PlanPanel";
 import { ToolTrace, planTraceEntries, type ToolTraceEntry } from "./ToolTrace";
 import { UserMenu } from "./UserMenu";
@@ -981,38 +981,7 @@ export function ChatScreen({
   // --- 「このプランを登録」（§5.1。POST /plans/saved） ---------------------------
   // 今のプランの snapshot の id（サーバが送る plan はどれも snapshot_id を持つ。M1）。
   const currentSnapshotId = displayedPlan?.snapshot_id ?? null;
-  // 登録の状態はどの snapshot のものかと組で持ち、今の snapshot のものだけ出す。応答が届く前に
-  // プランが変わったら、古い結果（「登録しました」）は新しいプランに出さない（計画3 最終レビュー M2）。
-  const [save, setSave] = useState<{ snapshotId: number | null; state: SaveState }>({
-    snapshotId: null,
-    state: "idle",
-  });
-  const saveState: SaveState = save.snapshotId === currentSnapshotId ? save.state : "idle";
-  // 送信中の snapshot の id。同じフレームの2回押しで2回 POST しない（M2）。
-  const savingRef = useRef<number | null>(null);
-  const handleSave = useCallback(() => {
-    // 押した時点の id を掴む（応答はこの id の結果として扱う）。
-    const snapshotId = currentSnapshotId;
-    if (conversationId === null || snapshotId === null) return;
-    if (savingRef.current === snapshotId) return;
-    savingRef.current = snapshotId;
-    setSave({ snapshotId, state: "saving" });
-    const settle = (state: SaveState) => {
-      if (savingRef.current === snapshotId) savingRef.current = null;
-      if (!mountedRef.current) return;
-      // 別の snapshot の表示になっていたら何もしない（saveState がその snapshot の分だけ出す）。
-      setSave((cur) => (cur.snapshotId === snapshotId ? { snapshotId, state } : cur));
-    };
-    savePlan(conversationId, snapshotId).then(
-      (r) => { settle(r.duplicate ? "duplicate" : "saved"); if (mountedRef.current) setRefreshKey((k) => k + 1); },
-      (e: unknown) => {
-        if (e instanceof AuthError) {
-          if (savingRef.current === snapshotId) savingRef.current = null;
-          if (mountedRef.current) onAuthError?.();
-        } else settle("error");
-      },
-    );
-  }, [conversationId, currentSnapshotId, savePlan, onAuthError]);
+  const { saveState, handleSave } = useSavePlan(conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey);
 
   const traceWaiting = revealRequest?.payload === plan && !settledPlan.has(revealRequest.id);
   const chatTraceWaiting = pending ? planThisTurn && !settledRows.has(messages.length) : messages.at(-1)?.hasPlan && messages.at(-1)?.replayThought && !settledRows.has(messages.length - 1);
