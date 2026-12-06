@@ -1059,8 +1059,8 @@ export function ChatScreen({
   const proposalNavigation = displayedPlan?.proposal_no ? (
     <div className="proposal-nav" data-testid="proposal-navigation">
       <span>{t("proposal.label", { n: displayedPlan.proposal_no })}</span>
-      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.previous")} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1].payload)}><ChevronLeft size={20} aria-hidden /></button>
-      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.next")} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1].payload)}><ChevronRight size={20} aria-hidden /></button>
+      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.previous")} disabled={proposalIndex <= 0} onClick={() => openProposal(proposals[proposalIndex - 1]!.payload)}><ChevronLeft size={20} aria-hidden /></button>
+      <button type="button" className="proposal-nav-arrow" aria-label={t("proposal.next")} disabled={proposalIndex < 0 || proposalIndex >= proposals.length - 1} onClick={() => openProposal(proposals[proposalIndex + 1]!.payload)}><ChevronRight size={20} aria-hidden /></button>
       {proposals.length >= 2 && <button type="button" className="plan-text-button" aria-pressed={comparing} onClick={() => setComparing(c => !c)}>{t("compare.title")}</button>}
       {proposalsState === "error" && <>
         <span role="status">{t("proposal.load_failed")}</span>

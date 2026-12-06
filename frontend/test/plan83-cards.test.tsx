@@ -66,11 +66,11 @@ it("プランが表示中なら「プランに入れる」で add の操作を�
   vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200 })));
   const plan = { ...fixture, snapshot_id: 5 } as PlanPayload;
   const postPlan = vi.fn(async () => plan);
-  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(plan, [place, { ...place, activity_id: plan.slots[0].activity_id!, title: "入っている体験" }])} postPlan={postPlan} />);
+  render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail(plan, [place, { ...place, activity_id: plan.slots[0]!.activity_id!, title: "入っている体験" }])} postPlan={postPlan} />);
   const cards = await screen.findAllByTestId("answer-activity-card");
   // プランに入っている体験には「プランに入れる」を出さない
-  expect(within(cards[1]).queryByRole("button", { name: /プランに入れる/ })).toBeNull();
-  fireEvent.click(within(cards[0]).getByRole("button", { name: "元滝伏流水 散策をプランに入れる" }));
+  expect(within(cards[1]!).queryByRole("button", { name: /プランに入れる/ })).toBeNull();
+  fireEvent.click(within(cards[0]!).getByRole("button", { name: "元滝伏流水 散策をプランに入れる" }));
   await waitFor(() => expect(postPlan).toHaveBeenCalledWith(10, place.action));
 }, 15000);
 

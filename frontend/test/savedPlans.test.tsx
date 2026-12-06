@@ -178,7 +178,7 @@ describe("lib/savedPlans", () => {
     const fetchMock = vi.fn().mockResolvedValue(json(201, { id: 3 }));
     vi.stubGlobal("fetch", fetchMock);
     expect(await savePlan(5, 42)).toEqual({ id: 3, duplicate: false });
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/plans/saved");
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("include");
@@ -361,7 +361,7 @@ describe("ChatScreen: 「このプランを登録」", () => {
     fireEvent.click(within(overlay).getByRole("button", { name: "このプランを登録" }));
     await within(overlay).findByText("登録しました");
     // 設計書 2026-10-20 計画11：組み直す操作はカードの詳細から。
-    fireEvent.click(within(within(overlay).getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(within(within(overlay).getAllByTestId("plan-slot-card")[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     fireEvent.click(screen.getByRole("button", { name: /を固定する$/ }));
     const again = await within(overlay).findByRole("button", { name: "このプランを登録" });
@@ -434,7 +434,7 @@ describe("ChatScreen: 「このプランを登録」", () => {
     fireEvent.click(within(overlay).getByRole("button", { name: "このプランを登録" }));
     expect(save).toHaveBeenCalledWith(CONV_ID, 42);
     // 設計書 2026-10-20 計画11：組み直す操作はカードの詳細から。
-    fireEvent.click(within(within(overlay).getAllByTestId("plan-slot-card")[0]).getByRole("button"));
+    fireEvent.click(within(within(overlay).getAllByTestId("plan-slot-card")[0]!).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "詳しく見る" }));
     fireEvent.click(screen.getByRole("button", { name: /を固定する$/ }));
     await waitFor(() => expect(post).toHaveBeenCalled());
@@ -554,7 +554,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
   it("詳細が 404（別の端末で削除）なら一覧へ戻り、その行を消して「このプランは削除されています」（M5）", async () => {
     fakeServer({ detail: () => json(404, { detail: "見つかりません" }) });
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
-    fireEvent.click((await screen.findAllByTestId("saved-open"))[1]);
+    fireEvent.click((await screen.findAllByTestId("saved-open"))[1]!);
     expect(await screen.findByText("このプランは削除されています")).toBeInTheDocument();
     expect(screen.queryByTestId("saved-detail")).not.toBeInTheDocument();
     expect(screen.getAllByTestId("saved-row")).toHaveLength(2);
@@ -567,7 +567,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
     fakeServer({ del: () => json(404, { detail: "見つかりません" }) });
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
     const rows = await screen.findAllByTestId("saved-row");
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "削除" }));
+    fireEvent.click(within(rows[1]!).getByRole("button", { name: "削除" }));
     await waitFor(() => expect(screen.getAllByTestId("saved-row")).toHaveLength(2));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -585,7 +585,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
     expect(rows.map((r) => r.querySelector("h2")?.textContent)).toEqual(
       LIST.map((x) => x.title),
     );
-    expect(within(rows[0]).getAllByTestId("saved-slot-line")).toHaveLength(3);
+    expect(within(rows[0]!).getAllByTestId("saved-slot-line")).toHaveLength(3);
     expect(rows[0]).toHaveTextContent("丸池様・牛渡川 周辺散策");
     expect(rows[0]).toHaveTextContent("登録");
   });
@@ -602,12 +602,12 @@ describe("SavedPlansScreen（/my-plans）", () => {
   it("開くと登録時の payload を読み取り専用で描く（過去の日付でもカード。Review Focus 4）", async () => {
     const fetchMock = fakeServer();
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
-    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]);
+    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]!);
     const panel = await screen.findByTestId("plan-panel");
     expect(fetchMock).toHaveBeenCalledWith("/plans/saved/1", expect.anything());
     expect(within(panel).getByText("8月10日（日）のプラン")).toBeInTheDocument();
     expect(within(panel).getAllByTestId("plan-slot-card")[0]).toHaveTextContent(
-      PAST.slots[0].title,
+      PAST.slots[0]!.title,
     );
     expect(within(panel).queryByTestId("plan-chips")).not.toBeInTheDocument();
     expect(within(panel).queryByTestId("plan-undo")).not.toBeInTheDocument();
@@ -623,7 +623,7 @@ describe("SavedPlansScreen（/my-plans）", () => {
     const fetchMock = fakeServer();
     render(<SavedPlansScreen onBack={vi.fn()} onAuthError={vi.fn()} />);
     const rows = await screen.findAllByTestId("saved-row");
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "削除" }));
+    fireEvent.click(within(rows[1]!).getByRole("button", { name: "削除" }));
     await waitFor(() => expect(screen.getAllByTestId("saved-row")).toHaveLength(2));
     expect(fetchMock).toHaveBeenCalledWith("/plans/saved/2", expect.objectContaining({ method: "DELETE" }));
     expect(confirmSpy).not.toHaveBeenCalled();
@@ -698,9 +698,9 @@ describe("App: /my-plans", () => {
     render(<App />);
     const push = vi.spyOn(window.history, "pushState");
     fireEvent.click(await screen.findByTestId("sidebar-menu"));
-    fireEvent.click((await screen.findAllByTestId("sidebar-saved-row"))[0]);
+    fireEvent.click((await screen.findAllByTestId("sidebar-saved-row"))[0]!);
     await screen.findByTestId("plan-panel");
-    expect(window.location.pathname).toBe(`/my-plans/${LIST[0].id}`);
+    expect(window.location.pathname).toBe(`/my-plans/${LIST[0]!.id}`);
     expect(push).toHaveBeenCalledTimes(1);
     const replace = vi.spyOn(window.history, "replaceState");
     const back = vi.spyOn(window.history, "back").mockImplementation(() => browserBack("/"));
@@ -732,7 +732,7 @@ describe("App: /my-plans", () => {
     appServer();
     render(<App />);
     const push = vi.spyOn(window.history, "pushState");
-    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]);
+    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]!);
     expect(await screen.findByTestId("saved-detail")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/my-plans/1");
     expect(push).toHaveBeenCalledWith(null, "", "/my-plans/1");
@@ -745,7 +745,7 @@ describe("App: /my-plans", () => {
     window.history.replaceState(null, "", "/my-plans");
     appServer();
     const { unmount } = render(<App />);
-    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]);
+    fireEvent.click((await screen.findAllByTestId("saved-open"))[2]!);
     await screen.findByTestId("saved-detail");
     const back = vi.spyOn(window.history, "back").mockImplementation(() => browserBack("/my-plans"));
     fireEvent.click(screen.getByRole("button", { name: "一覧へ戻る" }));

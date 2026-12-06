@@ -20,7 +20,7 @@ it("選択肢と操作は44pxの中立の枠ボタンにする", () => {
       expect(button).toContain(declaration);
   }
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (match[1].includes(".plan-chip")) expect(match[2]).not.toMatch(/border-style:\s*dashed/);
+    if (match[1]!.includes(".plan-chip")) expect(match[2]).not.toMatch(/border-style:\s*dashed/);
   }
   expect(rule('.plan-chip[aria-pressed="true"]')).toContain("font-weight: 700");
 });
@@ -33,7 +33,7 @@ it("UIの翻訳に推定の語を残さない", () => {
 
 it("行程の行に上罫を残さず、注意とタブも丸くする", () => {
   for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (match[1].includes(".itinerary-row")) expect(match[2]).not.toContain("border-top");
+    if (match[1]!.includes(".itinerary-row")) expect(match[2]).not.toContain("border-top");
   }
   expect(rule(".notice")).toContain("border-radius: 16px");
   expect(rule(".notice")).not.toContain("border-left");

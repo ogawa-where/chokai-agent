@@ -12,12 +12,12 @@ it("表示中と前の案を選び、別の組も比べ、各案を開いて登�
   const chips = screen.getAllByRole("button", { name: /^案[123]$/ });
   expect(chips[0]).toHaveAttribute("aria-pressed", "true");
   expect(chips[1]).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(chips[2]);
+  fireEvent.click(chips[2]!);
   expect(chips[0]).toHaveAttribute("aria-pressed", "false");
   const table = screen.getByRole("table");
-  fireEvent.click(within(table).getAllByRole("button", { name: "この案を開く" })[0]);
-  expect(open).toHaveBeenCalledWith(proposals[1].payload);
-  fireEvent.click(within(table).getAllByRole("button", { name: "この案を登録" })[1]);
+  fireEvent.click(within(table).getAllByRole("button", { name: "この案を開く" })[0]!);
+  expect(open).toHaveBeenCalledWith(proposals[1]!.payload);
+  fireEvent.click(within(table).getAllByRole("button", { name: "この案を登録" })[1]!);
   await waitFor(() => expect(save).toHaveBeenCalledWith(proposals[2]));
   await waitFor(() => expect(within(table).getByText("登録済み")).toBeInTheDocument());
   fireEvent.click(screen.getByRole("button", { name: "行程に戻る" }));

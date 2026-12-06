@@ -64,9 +64,9 @@ it.each([false, true])("復元・reduced-motion はカードを動かさない�
 it.each(["ja", "en"] as const)("移動とお昼の進みを %s で表示する", lang => {
   vi.useFakeTimers();
   const entries = planTraceEntries([{ key: "travel" }, { key: "lunch" }]);
-  const { rerender } = render(<LangProvider initial={lang}><ToolTrace entries={[{ ...entries[0], status: "running" }]} /></LangProvider>);
+  const { rerender } = render(<LangProvider initial={lang}><ToolTrace entries={[{ ...entries[0]!, status: "running" }]} /></LangProvider>);
   expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent(lang === "ja" ? "移動の時間を計算しています…" : "Calculating travel times…");
-  rerender(<LangProvider initial={lang}><ToolTrace entries={[entries[0], { ...entries[1], status: "running" }]} /></LangProvider>);
+  rerender(<LangProvider initial={lang}><ToolTrace entries={[entries[0]!, { ...entries[1]!, status: "running" }]} /></LangProvider>);
   void act(() => vi.advanceTimersByTime(1200));
   expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
   expect(screen.getAllByTestId("chat-thinking-line").at(-1)).toHaveTextContent(lang === "ja" ? "お昼の場所を選んでいます…" : "Choosing a lunch spot…");

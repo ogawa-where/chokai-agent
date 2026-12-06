@@ -13,7 +13,7 @@ function channel(v: number): number {
 }
 
 function luminance(hex: string): number {
-  const n = parseInt(/^#([0-9a-f]{6})$/i.exec(hex.trim())![1], 16);
+  const n = parseInt(/^#([0-9a-f]{6})$/i.exec(hex.trim())![1]!, 16);
   return (
     0.2126 * channel((n >> 16) & 0xff) +
     0.7152 * channel((n >> 8) & 0xff) +
@@ -35,12 +35,12 @@ function darkTokens(source = DARK_CSS): Record<string, string> {
       : /\.dark\s*\{([\s\S]*?)\n\}/.exec(css);
   if (!block) throw new Error("dark.css に :root が見つからない");
   const out: Record<string, string> = {};
-  for (const m of block[1].matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6}|var\(--[\w-]+\))\s*;/gi))
-    out[m[1]] = m[2];
+  for (const m of block[1]!.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6}|var\(--[\w-]+\))\s*;/gi))
+    out[m[1]!] = m[2]!;
   // 参照先の色も解決し、部品用トークンのコントラストを検証する。
   for (const key of Object.keys(out)) {
-    const ref = /^var\((--[\w-]+)\)$/.exec(out[key]);
-    if (ref) out[key] = out[ref[1]];
+    const ref = /^var\((--[\w-]+)\)$/.exec(out[key]!);
+    if (ref) out[key] = out[ref[1]!]!;
   }
   return out;
 }
@@ -54,9 +54,9 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("暗い配色 %s",
   });
 
   it("現在行の文字は濃い面上で4.5:1、時間軸は地に対して3:1以上", () => {
-    expect(contrast(t["--foreground"], t["--surface-cream-strong"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["--foreground"]!, t["--surface-cream-strong"]!)).toBeGreaterThanOrEqual(4.5);
     for (const surface of ["--background", "--card"])
-      expect(contrast(t["--muted-soft"], t[surface])).toBeGreaterThanOrEqual(3);
+      expect(contrast(t["--muted-soft"]!, t[surface]!)).toBeGreaterThanOrEqual(3);
     expect(t["--surface-cream-strong"]).not.toBe(t["--surface-soft"]);
   });
 
@@ -95,11 +95,11 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("暗い配色 %s",
   it.each(pairs)("%s × %s が 4.5:1 以上", (fg, bg) => {
     expect(t[fg]).toBeDefined();
     expect(t[bg]).toBeDefined();
-    expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t[fg]!, t[bg]!)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("無効な主ボタンの文字が 4.5:1 以上", () => {
-    expect(contrast(t["--primary-disabled-foreground"], t["--primary-disabled"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["--primary-disabled-foreground"]!, t["--primary-disabled"]!)).toBeGreaterThanOrEqual(4.5);
   });
 
   it("主色は補助文字と区別でき、輪郭は背景に対して 3:1 以上", () => {
@@ -111,24 +111,24 @@ describe.each([DARK_CSS, path.join(SRC, "styles/theme.css")])("暗い配色 %s",
     expect(t["--success"]).toBe(t["--primary"]);
     expect(t["--border"]).toBe("#3A3936");
     // 飾りの罫と操作の輪郭を分け、フォーカスは ring で検証。
-    expect(contrast(t["--ring"], t["--background"])).toBeGreaterThanOrEqual(3);
+    expect(contrast(t["--ring"]!, t["--background"]!)).toBeGreaterThanOrEqual(3);
   });
 
   it("入力と枠ボタンの輪郭は各面に対して3:1以上", () => {
     for (const surface of ["--background", "--surface-soft", "--card", "--input-background"])
-      expect(contrast(t["--input-border"], t[surface])).toBeGreaterThanOrEqual(3);
+      expect(contrast(t["--input-border"]!, t[surface]!)).toBeGreaterThanOrEqual(3);
   });
 
   it("濃色のボタン（surface-dark）は暗い地の上で地と区別できる", () => {
-    expect(contrast(t["--surface-dark"], t["--background"])).toBeGreaterThanOrEqual(3);
+    expect(contrast(t["--surface-dark"]!, t["--background"]!)).toBeGreaterThanOrEqual(3);
   });
 });
 
 // 地図の面のトークンも含め、手動テーマと OS テーマの値を揃える。
 it("ダークテーマのトークンが両ファイルで一致する", () => {
   const tokens = (source: string, pattern: RegExp) => {
-    const block = pattern.exec(readFileSync(source, "utf8"))![1];
-    return Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
+    const block = pattern.exec(readFileSync(source, "utf8"))![1]!;
+    return Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2]!.trim()]));
   };
   const os = tokens(DARK_CSS, /:root\s*\{([\s\S]*?)\n {2}\}/);
   const manual = tokens(path.join(SRC, "styles/theme.css"), /\.dark\s*\{([\s\S]*?)\n\}/);

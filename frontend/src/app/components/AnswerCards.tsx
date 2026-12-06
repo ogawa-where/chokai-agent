@@ -22,7 +22,7 @@ function issuedLabel(iso?: string | null): string | null {
 export function WeatherCardView({ card }: { card: WeatherCard }) {
   useLang();
   const [y, mo, d] = card.date.split("-").map(Number);
-  const weekday = JA_WEEKDAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
+  const weekday = JA_WEEKDAYS[new Date(Date.UTC(y!, mo! - 1, d)).getUTCDay()];
   const temps = [
     card.temp_max != null ? t("card.temp_max", { n: Math.round(card.temp_max) }) : null,
     card.temp_min != null ? t("card.temp_min", { n: Math.round(card.temp_min) }) : null,

@@ -33,7 +33,7 @@ it("同じ画面でパスワードを求め、正しい本文を送り、呼び�
   await screen.findByText("パスワードが違います。");
   fireEvent.change(password, { target: { value: "secret" } }); fireEvent.click(screen.getByRole("button", { name: "ログイン" }));
   await waitFor(() => expect(logged).toHaveBeenCalled());
-  expect(JSON.parse(mock.mock.calls[2][1].body)).toEqual({ name: "haruka", password: "secret" });
+  expect(JSON.parse(mock.mock.calls[2]![1].body)).toEqual({ name: "haruka", password: "secret" });
   fireEvent.change(screen.getByLabelText(/呼び名/), { target: { value: "member" } }); expect(screen.queryByLabelText("パスワード")).not.toBeInTheDocument();
 });
 it("429 の文を表示する", async () => {

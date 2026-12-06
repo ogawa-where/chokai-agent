@@ -18,7 +18,7 @@ it("三つのCSSに旧い暗色を残さない", () => {
 });
 
 it("シートとプランの題に明朝を使わない", () => {
-  const rules = [...plan.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => /sheet-title-place|\.plan-title/.test(m[1]));
+  const rules = [...plan.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => /sheet-title-place|\.plan-title/.test(m[1]!));
   expect(rules.length).toBeGreaterThan(0);
   for (const rule of rules) expect(rule[2]).not.toMatch(/font-family:[^;]*(?:font-serif|\bserif\b|Mincho)/i);
 });

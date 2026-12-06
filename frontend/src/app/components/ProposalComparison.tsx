@@ -36,7 +36,7 @@ export function ProposalComparison({ proposals, current, onOpen, onSave, onBack 
   return <section className="proposal-comparison p-4" data-testid="proposal-comparison">
     <button className="plan-chip" onClick={onBack}>{t("compare.back")}</button>
     {selectable && <div className="flex flex-wrap gap-2 my-3" aria-label={t("compare.title")}>
-      {proposals.map((p, i) => <button key={p.proposal_no} className={`plan-chip ${pair.includes(i) ? "proposal-selected" : ""}`} aria-pressed={pair.includes(i)} onClick={() => { if (!pair.includes(i)) setPair([pair[1], i]); }}>{t("compare.proposal", { n: p.proposal_no })}</button>)}
+      {proposals.map((p, i) => <button key={p.proposal_no} className={`plan-chip ${pair.includes(i) ? "proposal-selected" : ""}`} aria-pressed={pair.includes(i)} onClick={() => { if (!pair.includes(i)) setPair([pair[1]!, i]); }}>{t("compare.proposal", { n: p.proposal_no })}</button>)}
     </div>}
     <div className="proposal-mobile">
       <h3>{t("compare.differences")}</h3>
