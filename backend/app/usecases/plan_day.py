@@ -73,6 +73,15 @@ from app.usecases.planning.preferences import (
     tag_label,
 )
 from app.usecases.planning.restore import attach_dismissed
+from app.usecases.prompts.plan import (
+    INSTRUCTION_DAY_OVER,
+    INSTRUCTION_DAY_OVER_LATE,
+    INSTRUCTION_NEED_DATE,
+    INSTRUCTION_NEED_EXPERIENCE,
+    INSTRUCTION_NEED_TIME,
+    INSTRUCTION_OK,
+    INSTRUCTION_QUESTION,
+)
 from app.usecases.question_intent import conditional_consultation, explicit_plan_request, question_not_plan
 
 logger = logging.getLogger(__name__)
@@ -2515,13 +2524,6 @@ def apply_period_chips(payload: PlanPayload, user_text: str, date_text: str | No
 # LLM に返す要約（§7.3。1,500字以内）
 # ---------------------------------------------------------------------------
 
-# 本文（プランの説明）はコードが書く（plan_answer_text）。LLM がこの要約を読むのは、プランと一緒に
-# 個別の事実を聞かれたターン（検索1回）だけ。そのときもプランについては書かせない
-INSTRUCTION_OK = "プランの説明文はシステムが書いて表示済み。あなたはプラン・理由・注意・天気について書かない。ただし案の違いを聞かれたときは、案の番号と体験一覧を使って答えてよい"
-INSTRUCTION_NEED_DATE = "行く日が未定。日付を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
-INSTRUCTION_NEED_TIME = "出発時刻が未定。出発時刻を聞く1つの問いと候補のチップはシステムが表示済み。あなたはプランを作らず、書かない"
-INSTRUCTION_DAY_OVER = "今日の行程の時間は過ぎた。別の日を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
-INSTRUCTION_DAY_OVER_LATE = "その日は出発が遅く組めない。出発か日を聞く文と候補のチップはシステムが表示済み。あなたは書かない"
 
 
 def carry_period(prev: PlanPayload, payload: PlanPayload, lang: str = "ja") -> None:
@@ -2551,7 +2553,6 @@ def has_negative_cue(evidence: str) -> bool:
     return any(c in t for c in NEGATIVE_CUES)
 
 
-INSTRUCTION_NEED_EXPERIENCE = "体験の候補の札はシステムが表示済み。あなたは書かない"
 
 
 def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str = "ja",
@@ -2629,8 +2630,6 @@ def summarize_payload(p: PlanPayload, limit: int = SUMMARY_MAX_CHARS, lang: str 
 # ---------------------------------------------------------------------------
 
 
-INSTRUCTION_QUESTION = ("プランは変えていない（画面のまま）。案の違いは案の番号と体験一覧から答えてよい。それ以外のプランについては書かない。聞かれた事実を "
-                        "search_knowledge か grep_knowledge で調べ、出典（編名 > 見出し）を添えて答える")
 
 
 def question_summary(p: PlanPayload, data=None, lang: str = "ja", user_text: str = "") -> str:

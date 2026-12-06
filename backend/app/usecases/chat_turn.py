@@ -122,6 +122,14 @@ from app.usecases.plan_day import (
     wants_plan_first,
 )
 from app.usecases.prompts import SYSTEM_PROMPT
+from app.usecases.prompts.answer import (
+    BUDGET_INSTRUCTION,
+    BUDGET_INSTRUCTION_EN,
+    BUDGET_TOOL_MESSAGE,
+    POST_PLAN_INSTRUCTION,
+    RECHECK_INSTRUCTION,
+    REWRITE_INSTRUCTION,
+)
 from app.usecases.question_writer import plan_event_data
 from app.usecases.tools import (
     SEARCH_TOOL_NAMES,
@@ -150,14 +158,6 @@ def _filter_tool_args(tool, call):
         return {**call, "args": {k: v for k, v in call["args"].items() if k in fields}}
     return call
 
-BUDGET_TOOL_MESSAGE = (
-    "検索の上限に達したため、この呼び出しは実行されませんでした。追加の検索はできません。"
-)
-BUDGET_INSTRUCTION = (
-    "これ以上の検索はできません。ここまでのツール結果だけを根拠に、出典（編・見出し）を添えて"
-    "回答してください。確認できなかった点は「手元の資料では確認できませんでした」と述べ、"
-    "推測で補わないでください。検索上限・予算などの内部事情は利用者に説明せず、質問への回答から始めてください。"
-)
 ERROR_UNREACHABLE = t("error.unreachable")
 ERROR_GENERIC = t("error.generic")
 # LLM が本文を1文字も返さずに終わったときの定型文（思考モデルが出力枠を推論で使い切る等）。
@@ -168,23 +168,6 @@ NO_GROUNDED_ANSWER = t("answer.no_grounded")
 # 日本語でない発話のターン（lang.py）で使う英語版
 EMPTY_ANSWER_EN = t("answer.empty", "en")
 NO_GROUNDED_ANSWER_EN = t("answer.no_grounded", "en")
-BUDGET_INSTRUCTION_EN = (
-    "No more searches are possible. Answer in the user's language using only the tool results so far, "
-    "with citations (編名 > 見出し). For unconfirmed points, say \"I couldn't confirm this in the materials I have\"; "
-    "do not fill gaps with guesses. Do not mention internal search limits or budgets; start with the answer."
-)
-# 21編 §17: 照合に落ちた本文の書き直し（LLM 1回。温度0・短い出力枠）
-REWRITE_INSTRUCTION = (
-    "あなたは観光案内の回答の校正係です。下の「回答文」を、「指摘」の箇所だけ直して書き直してください。"
-    "指摘の無い文と出典の表記はそのまま残す。新しい事実・数値・電話番号・施設名を足さない。"
-    "言い切りは「〜と記載されています」の形にし、一次情報での確認を促す。削るよう指摘された記述は削る。"
-    "回答文と同じ言語で書く。書き直した回答文だけを出力する（前置きや説明は書かない）。"
-)
-POST_PLAN_INSTRUCTION = (
-    "これ以上の検索はできません。プランの説明は画面に表示済みなので書かないでください。"
-    "聞かれた事実だけを、ここまでの検索結果を根拠に出典（編名 > 見出し）を添えて1〜2文で答えてください。"
-    "見つからなければ「手元の資料では確認できませんでした」と書いてください。"
-)
 # plan_day と同時・以後に実行できる検索（search・grep）の回数（設計書 2026-10-17 §5.3）。3回目は実行せず
 # POST_PLAN_INSTRUCTION を返す
 POST_PLAN_SEARCH_MAX = 2
@@ -1339,15 +1322,6 @@ def _turn_sources(tool_texts: list[str], user_text: str, messages: Sequence[Any]
 # ---------------------------------------------------------------------------
 # 「ナレッジに無い」と答えた点の裏取り（fact_audit S005・E02）
 # ---------------------------------------------------------------------------
-RECHECK_INSTRUCTION = (
-    "直前の回答の次の文では「手元の資料で確認できない」としていましたが、追加の検索結果（直前のツール結果）があります。\n"
-    "{numbered}\n"
-    "これまでのツール結果と追加の結果にその点の答えがあれば、その文の代わりに入れる文を、出典（編名 > 見出し）を"
-    "添えて元の文と同じ言語で書いてください。答えが無い文は書かない。ほかの文は書かない（回答全体を書き直さない）。"
-    "回答のほかの文にすでにある事実は繰り返さない。追加の結果でも答えが無かった点は、"
-    "代わりの文の中でも「手元の資料では確認できませんでした」と残す（確認できなかった点を消さない）。"
-    "形式は1つにつき1行「[番号] 代わりの文」。前置きや説明は書かない。これ以上の検索はできません。"
-)
 # 裏取りの結果（行＋意味検索）の上限と、文字数の予算を超えていても裏取りをする幅
 RECHECK_MAX_CHARS = 2400
 RECHECK_CHAR_SLACK = 2000
