@@ -72,15 +72,10 @@ async def delete(saved_id: SavedPlanId, user: CurrentUser) -> Response:
 @alias_router.patch("/{saved_id}", status_code=204)
 @router.patch("/{saved_id}", status_code=204)
 async def rename(payload: SavedPlanPatch, saved_id: SavedPlanId, user: CurrentUser):
-    repos = get_repos()
-    row = await repos.get_saved(saved_id)
-    if row is None or row.user_id != user.id or (row.deleted_at is not None and not payload.restore):
-        raise HTTPException(404, _NOT_FOUND)
-    if payload.restore:
-        existing = await repos.find_saved_by_hash(user.id, row.content_hash)
-        if existing is not None and existing.id != saved_id:
-            raise HTTPException(409, "同じ内容のプランが登録済みです")
-        await repos.restore_saved(saved_id)
-    if payload.title is not None:
-        await repos.rename_saved(saved_id, payload.title.strip())
+    try:
+        await saved_plans.rename(get_repos(), user, saved_id, title=payload.title, restore=payload.restore)
+    except saved_plans.SavedNotFound as e:
+        raise HTTPException(404, _NOT_FOUND) from e
+    except saved_plans.DuplicateSaved as e:
+        raise HTTPException(409, "同じ内容のプランが登録済みです") from e
     return Response(status_code=204)

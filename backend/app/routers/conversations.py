@@ -92,41 +92,20 @@ async def cancel_by_client_turn(payload: CancelByClientTurnRequest,
 @router.patch('/{conversation_id}', status_code=204)
 async def update(payload: ConversationPatch, conversation_id: ConversationId,
                  user: CurrentUser):
-    repos = get_repos()
-    row = await repos.get_conversation(conversation_id)
-    if row is None or row.user_id != user.id or (row.deleted_at is not None and not payload.restore):
-        raise HTTPException(404, _NOT_FOUND)
-    if payload.restore:
-        await repos.restore_conversation(conversation_id)
-        await _event(repos, user.id, conversation_id, 'conversation_restored')
-    values = {}
-    if payload.title is not None:
-        values.update(title=payload.title.strip(), title_source='manual')
-    if payload.pinned is not None:
-        values['pinned'] = payload.pinned
-    if values:
-        await repos.update_conversation(conversation_id, **values)
-    if payload.title is not None:
-        await _event(repos, user.id, conversation_id, 'conversation_renamed')
-    return Response(status_code=204)
-
-
-async def _event(repos, user_id, conversation_id, kind):
     try:
-        await repos.add_event(user_id, conversation_id, kind, {})
-    except Exception:
-        conversations.logger.exception('conversation event write failed')
+        await conversations.update_conversation(get_repos(), user, conversation_id, title=payload.title,
+                                                pinned=payload.pinned, restore=payload.restore)
+    except conversations.ConversationNotFound as e:
+        raise HTTPException(404, _NOT_FOUND) from e
+    return Response(status_code=204)
 
 
 @router.delete('/{conversation_id}', status_code=204)
 async def delete(conversation_id: ConversationId, user: CurrentUser):
-    repos = get_repos()
     try:
-        await conversations.get_own_conversation(repos, user, conversation_id)
+        await conversations.delete_conversation(get_repos(), user, conversation_id, utcnow())
     except conversations.ConversationNotFound as e:
         raise HTTPException(404, _NOT_FOUND) from e
-    await repos.update_conversation(conversation_id, deleted_at=utcnow())
-    await _event(repos, user.id, conversation_id, 'conversation_deleted')
     return Response(status_code=204)
 
 

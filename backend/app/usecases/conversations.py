@@ -987,6 +987,41 @@ async def cancel_client_turn(repos: Repos, user: UserRow, client_turn_id: str) -
     return deleted, False
 
 
+async def _log_event(repos: Repos, user_id: int, conversation_id: int, kind: str) -> None:
+    """events に1件。書けなくても更新・削除は止めない。"""
+    try:
+        await repos.add_event(user_id, conversation_id, kind, {})
+    except Exception:
+        logger.exception('conversation event write failed')
+
+
+async def update_conversation(repos: Repos, user: UserRow, conversation_id: int, *, title: str | None,
+                              pinned: bool | None, restore: bool) -> None:
+    """題・ピン・復元。他人・無い会話は ConversationNotFound（削除済みは復元のときだけ通す）。"""
+    row = await repos.get_conversation(conversation_id)
+    if row is None or row.user_id != user.id or (row.deleted_at is not None and not restore):
+        raise ConversationNotFound(conversation_id)
+    if restore:
+        await repos.restore_conversation(conversation_id)
+        await _log_event(repos, user.id, conversation_id, 'conversation_restored')
+    values = {}
+    if title is not None:
+        values.update(title=title.strip(), title_source='manual')
+    if pinned is not None:
+        values['pinned'] = pinned
+    if values:
+        await repos.update_conversation(conversation_id, **values)
+    if title is not None:
+        await _log_event(repos, user.id, conversation_id, 'conversation_renamed')
+
+
+async def delete_conversation(repos: Repos, user: UserRow, conversation_id: int, now: datetime) -> None:
+    """会話を論理削除する。他人・無い・削除済みなら ConversationNotFound。"""
+    await get_own_conversation(repos, user, conversation_id)
+    await repos.update_conversation(conversation_id, deleted_at=now)
+    await _log_event(repos, user.id, conversation_id, 'conversation_deleted')
+
+
 async def list_conversation_items(repos: Repos, user: UserRow) -> list[ConversationItemRow]:
     return await repos.list_conversation_items(user.id)
 
