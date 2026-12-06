@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import json
-from typing import Any, AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator
+from typing import Any
 
 import pytest
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
@@ -560,7 +561,9 @@ async def test_done_highlights_final_answer(store):
 @pytest.mark.parametrize('schema_kind', ['json', 'pydantic', 'missing'])
 def test_filter_tool_args(schema_kind, caplog):
     from types import SimpleNamespace
+
     from pydantic import BaseModel
+
     from app.usecases.chat_turn import _filter_tool_args
 
     class Args(BaseModel):

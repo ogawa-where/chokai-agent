@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from planning_fakes import NOW, fair, rain, state, unknown
 
 from app.crud.activity_store import get_planning_data
 from app.main import create_app
@@ -15,7 +16,6 @@ from app.usecases.planning.assemble import Assembled, Item
 from app.usecases.planning.context import Hit, PlanContext
 from app.usecases.planning.engine import plan
 from app.usecases.planning.verify import verify_plan
-from planning_fakes import NOW, fair, rain, state, unknown
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -343,6 +343,7 @@ def test_post_plan_returns_plan_json(client, monkeypatch):
 
 def test_post_plan_reply_highlights_match_saved_message(client, monkeypatch):
     import asyncio
+
     from app.core.settings import get_settings
     from app.schemas.plan import Theme
 

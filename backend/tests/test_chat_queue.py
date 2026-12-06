@@ -70,8 +70,8 @@ async def test_queue_events_update_and_close(monkeypatch):
 
 
 def test_pool_capacity(monkeypatch):
-    from app.usecases.llm_pool import pool
     from app.usecases import llm_profile
+    from app.usecases.llm_pool import pool
     monkeypatch.setattr(llm_profile.state, 'active', 'detailed', raising=False)
     monkeypatch.setattr('app.usecases.llm_pool.active_profile', lambda s: ('detailed', s.vllm_base_url, s.vllm_model))
     monkeypatch.setattr(pool, 'healthy', {})
@@ -87,10 +87,11 @@ def test_pool_capacity(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_plan_admits_only_at_llm_boundary(monkeypatch):
-    from app.routers import plan
-    from app.usecases.chat_limit import llm_slot
-    from app.schemas.plan import PlanRequest
     from types import SimpleNamespace
+
+    from app.routers import plan
+    from app.schemas.plan import PlanRequest
+    from app.usecases.chat_limit import llm_slot
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
     monkeypatch.setattr(plan, 'configured_limiter', lambda s: limiter)
@@ -114,9 +115,10 @@ async def test_plan_admits_only_at_llm_boundary(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_plan_sse_queue_and_disconnect(monkeypatch):
+    from types import SimpleNamespace
+
     from app.routers import plan
     from app.usecases.chat_limit import llm_slot
-    from types import SimpleNamespace
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
     monkeypatch.setattr(plan, 'configured_limiter', lambda s: limiter)
@@ -139,8 +141,9 @@ async def test_plan_sse_queue_and_disconnect(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_chat_queue_handoff(monkeypatch):
-    from app.routers import chat
     from types import SimpleNamespace
+
+    from app.routers import chat
     limiter = ChatLimiter(1)
     first = await limiter.acquire(1)
     waiting = limiter.reserve(2)

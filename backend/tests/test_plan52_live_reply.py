@@ -1,18 +1,18 @@
 """計画52 task6：実機で見えた返答の形を純粋な計画で再現する。"""
+import re
 from datetime import date
 from time import perf_counter
-import re
 
 import pytest
+from planning_fakes import rain, state
+from test_planning_edit_engine import NOW, D
 
 from app.schemas.plan import Origin
 from app.usecases.plan_day import PlanTurn
-from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit, plan_context_block
-from app.usecases.planning.edits import activities, run_edit
+from app.usecases.planning.edit_ops import PlanEditOp, plan_context_block, run_plan_edit
 from app.usecases.planning.edit_parse import EditSpec
+from app.usecases.planning.edits import activities, run_edit
 from app.usecases.planning.engine import plan
-from planning_fakes import state, rain
-from test_planning_edit_engine import D, NOW
 
 
 @pytest.fixture
@@ -182,6 +182,7 @@ def test_add_existing_stop_preserves_already_explanation(researcher):
 @pytest.mark.parametrize('wet', [False, True])
 def test_english_second_stop_case_setup_is_reachable(wet):
     from planning_fakes import fair
+
     from app.schemas.plan import PlanAction
     from app.usecases.planning.preferences import apply_action
     st = state(date(2027, 10, 28), start_time=540, end_time=990)

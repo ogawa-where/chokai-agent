@@ -1,5 +1,6 @@
 """Deterministic value-of-information probes; memoization never changes state."""
 from collections import Counter, OrderedDict
+
 from app.schemas.plan import Interest
 from app.usecases.planning import engine
 from app.usecases.planning.assemble import Evaluator, _mode_for, _usable

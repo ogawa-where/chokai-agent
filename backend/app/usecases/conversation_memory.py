@@ -214,6 +214,6 @@ def drop_pending_prompt(text, payload, lang='ja'):
     ask = r'教え|選ん|決め|知らせ|[？?]|\b(?:tell me|let me know|choose|pick|give me|could you|would you)\b'
     parts = re.split(r'(?<=[。！？!?])|(?<=\.)(?=\s)|(?<=\n\n)', text)
     kept = [s for s in parts if not (
-        tail and reply_key(s) == reply_key(tail)
-        or subjects and re.search(subjects, s, re.I) and re.search(ask, s, re.I))]
+        (tail and reply_key(s) == reply_key(tail))
+        or (subjects and re.search(subjects, s, re.I) and re.search(ask, s, re.I)))]
     return ''.join(kept).strip() or text

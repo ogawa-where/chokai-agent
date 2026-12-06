@@ -187,7 +187,7 @@ def pending_answer(shown, text, lang='ja', today=date(2000, 1, 1), data=None):
         return dated and not (asks and (_SMALL_TALK_DATE.search(t) or p.FACT_WORDS.search(text)))
     if asks:
         return False
-    if q and any(o.label.casefold() in t or o.answer and o.answer.casefold() in t for o in q.options if o.label):
+    if q and any(o.label.casefold() in t or (o.answer and o.answer.casefold() in t) for o in q.options if o.label):
         return True
     if q and re.fullmatch(r'(?:第)?\d+(?:番|つ目)?(?:目)?(?:で|です|がいいです)?[。.!]*|(?:the )?(?:first|second|third|1st|2nd|3rd)(?: one)?[.!]*', t):
         return True
@@ -239,8 +239,8 @@ def pending_plan_allowed(shown, text, lang='ja', today=date(2000, 1, 1), data=No
         return True
     t = _text(text)
     if question(text):
-        return bool(_PLAN_REQUEST.search(t) or re.search(r"組んで|作って|にして|変えて|して(?:ください|ほしい|もらえ)|お願い|\b(?:can|could|would) (?:you|we) (?:plan|make|change|switch to)\b|^(?:please )?(?:plan|make|change|switch to)\b|\blet's\b", t)
-                    and (_STRONG_PLAN.search(t) or condition_change(text, today) or p.find_date_phrases(t, today) or p.wants_plan_first(text)))
+        return bool(_PLAN_REQUEST.search(t) or (re.search(r"組んで|作って|にして|変えて|して(?:ください|ほしい|もらえ)|お願い|\b(?:can|could|would) (?:you|we) (?:plan|make|change|switch to)\b|^(?:please )?(?:plan|make|change|switch to)\b|\blet's\b", t)
+                    and (_STRONG_PLAN.search(t) or condition_change(text, today) or p.find_date_phrases(t, today) or p.wants_plan_first(text))))
     return condition_change(text, today)
 
 
@@ -288,7 +288,7 @@ def pending_clarification(shown, text):
     if not shown or not shown.status.startswith('need_') or not shown.question:
         return None
     t = _text(text).strip('。.!！?？ ')
-    if re.fullmatch(r"どういう意味(?:ですか)?|何が変わる(?:の|んですか)?|(?:なぜ|なんで)(?:聞くの|必要なの|ですか)?|希望|価値|軸|what do you mean|why(?: do you (?:ask|need (?:this|that)))?|what does that change|preferences?", t) or not t and '?' in _text(text):
+    if re.fullmatch(r"どういう意味(?:ですか)?|何が変わる(?:の|んですか)?|(?:なぜ|なんで)(?:聞くの|必要なの|ですか)?|希望|価値|軸|what do you mean|why(?: do you (?:ask|need (?:this|that)))?|what does that change|preferences?", t) or (not t and '?' in _text(text)):
         return 'explain'
     from app.usecases.plan_day import _SITUATIONAL_WORDS
     key = shown.question.key
@@ -361,7 +361,7 @@ def with_pending_card(shown):
     """旧snapshotの時刻・日付チップも同じカードとして説明する。"""
     if not shown or shown.question or shown.status not in ('need_date', 'need_time'):
         return shown
-    from app.schemas.plan import Question, QuestionOption, PlanAction
+    from app.schemas.plan import PlanAction, Question, QuestionOption
     payload = shown.model_copy(deep=True)
     dated = shown.status == 'need_date'
     key = 'visit_date' if dated else 'start_time'

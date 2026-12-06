@@ -1,9 +1,9 @@
 """計画60：曖昧な相談はアプリの文脈で日帰りの聞き取りへ。"""
 import pytest
 
-from app.usecases.pending_reply import plan_intent, bare_affirmative, default_plan_request
-from app.usecases.small_talk import small_talk_kind
 from app.usecases.conversation_memory import drop_scope_intake
+from app.usecases.pending_reply import bare_affirmative, default_plan_request, plan_intent
+from app.usecases.small_talk import small_talk_kind
 from tests.test_plan54_pending import _graph_tools
 
 REQUESTS = ['企画を立てたい', '計画を立てたい', 'プランがほしい', '企画', 'プラン', '旅行', '観光',
@@ -146,7 +146,7 @@ async def test_dead_end_small_talk_and_safety(user, reply):
 async def test_dead_end_after_search_does_not_plan():
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel, FakeStore
+    from tests.test_chat_turn import FakeStore, ScriptedChatModel
     model = ScriptedChatModel(script=[
         {'tool_calls': [{'name': 'search_knowledge', 'args': {'queries': ['鳥海山の高さ']}}]},
         {'content': '他の希望を教えてください。'}])

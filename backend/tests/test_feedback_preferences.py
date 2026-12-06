@@ -1,12 +1,14 @@
 import json
+from datetime import UTC, datetime
 from pathlib import Path
-from datetime import datetime
+
 import pytest
+from planning_fakes import fair
+
 from app.schemas.plan import PlanPayload
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
 from app.usecases.planning.dates import JST
 from app.usecases.planning.edits import activities
-from planning_fakes import fair
 
 INCIDENTS = json.loads((Path(__file__).parent / 'fixtures/preference_incidents.json').read_text())
 
@@ -69,9 +71,11 @@ async def test_add_never_replaces_morning_or_lunch(name):
     ('en',"I'm worried my kids might get bored.",['kids']),
 ])
 async def test_feedback_then_add(lang,text,keys):
-    from app.usecases.planning.feedback import LABELS
-    from test_plan52_edit_ops import turn
     import re
+
+    from test_plan52_edit_ops import turn
+
+    from app.usecases.planning.feedback import LABELS
     t=turn(text=text,lang=lang)
     chosen=next(iter(activities(t.plan_payload)))
     t.plan_payload.plan_state.day.edit_protected=[chosen]
@@ -102,10 +106,11 @@ def test_empty_and_duplicate_preferences():
 
 @pytest.mark.asyncio
 async def test_feedback_never_calls_llm(monkeypatch):
-    from app.usecases.chat_turn import stream_chat_turn
-    from app.core.settings import Settings
     from test_plan52_edit_ops import turn
+
+    from app.core.settings import Settings
     from app.usecases import intent_router
+    from app.usecases.chat_turn import stream_chat_turn
     async def forbidden(*args,**kwargs): pytest.fail('rules must precede LLM')
     monkeypatch.setattr(intent_router,'classify_intent',forbidden)
     t=turn(text="I'd rather not walk much. I want to take my time enjoying the views.",lang='en')
@@ -140,11 +145,12 @@ async def test_actual_feedback_rebuild_and_add(name,text):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('confidence,expected', [(.7,['quiet']),(.69,[])])
 async def test_llm_preference_threshold(monkeypatch,confidence,expected):
-    from app.usecases import intent_router
-    from app.usecases.intent_router import Intent
-    from app.usecases.chat_turn import stream_chat_turn
-    from app.core.settings import Settings
     from test_plan52_edit_ops import turn
+
+    from app.core.settings import Settings
+    from app.usecases import intent_router
+    from app.usecases.chat_turn import stream_chat_turn
+    from app.usecases.intent_router import Intent
     from tests.test_chat_turn import ScriptedChatModel
     async def classify(*args,**kwargs): return Intent(intent='feedback',preference='quiet',confidence=confidence)
     monkeypatch.setattr(intent_router,'classify_intent',classify)
@@ -160,7 +166,7 @@ async def test_llm_preference_threshold(monkeypatch,confidence,expected):
 
 def test_snapshot_split_merge_keeps_preferences():
     from app.schemas.plan import PlanState
-    from app.usecases.state_merge import split_state, merge_state
+    from app.usecases.state_merge import merge_state, split_state
     state=PlanState(preferences=['quiet','less_walking'])
     prefs,conv=split_state(state)
     assert merge_state(conv,prefs).preferences==state.preferences
@@ -178,8 +184,8 @@ async def test_same_itinerary_is_honest(lang):
 
 @pytest.mark.asyncio
 async def test_stream_add_after_rejected_rebuild_has_fresh_reply():
-    from app.usecases.chat_turn import stream_chat_turn
     from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
     from tests.test_chat_turn import ScriptedChatModel
     shown=PlanPayload.model_validate(INCIDENTS['v4']);now=datetime(2026,11,10,10,tzinfo=JST)
     t=PlanTurn(plan_payload=shown,user_text='Please add one more stop in the afternoon.',lang='en',now=now,weather=fair(shown.date,now=now))
@@ -192,10 +198,12 @@ async def test_stream_add_after_rejected_rebuild_has_fresh_reply():
 
 def test_preference_factors_use_existing_penalties():
     from dataclasses import replace
-    from app.usecases.planning.scoring import penalty
-    from app.usecases.planning.context import PlanContext
+
+    from test_planning_edit_engine import DAY, NOW, D
+
     from app.schemas.plan import PlanState
-    from test_planning_edit_engine import D, NOW, DAY
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.scoring import penalty
     st=PlanState();st.conditions.visit_date.value=DAY
     act=next(iter(D.activities.values()))
     crowd=replace(act, raw={**act.raw,'crowding':[{'level':'C4_peak','period':'お盆'}]})
@@ -227,11 +235,13 @@ def test_negative_or_quoted_feedback(text):
 
 @pytest.mark.asyncio
 async def test_preferences_survive_repository_save_and_reload():
+    from datetime import timezone
+
+    from test_plan52_edit_ops import turn
+
     from app.crud.repos_memory import MemoryRepos
     from app.usecases import accounts, conversations
-    from test_plan52_edit_ops import turn
-    from datetime import timezone
-    repos=MemoryRepos();now=datetime.now(timezone.utc)
+    repos=MemoryRepos();now=datetime.now(UTC)
     user,_=await accounts.register(repos,'Preference regression','en',now)
     conv=await conversations.create_conversation(repos,user)
     t=turn(text="I'd rather not walk much. I want to take my time enjoying the views.",lang='en')
@@ -243,18 +253,19 @@ async def test_preferences_survive_repository_save_and_reload():
 
 @pytest.mark.asyncio
 async def test_preference_adoption_event_is_saved(monkeypatch):
+    from datetime import timezone
+
+    from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
     from app.routers import chat
     from app.usecases import accounts, conversations
-    from app.core.settings import Settings
-    from datetime import timezone
     detail={'keys':['quiet'],'source':'rule'}
     async def stream(*args,**kwargs):
         yield {'event':'preference_adopted','data':detail}
         yield {'event':'token','data':{'text':'Got it.'}}
         yield {'event':'done','data':dict(finish_reason='stop',citations=[],tool_calls=0,context_chars_used=0)}
     monkeypatch.setattr(chat,'stream_chat_turn',stream)
-    repos=MemoryRepos();now=datetime.now(timezone.utc)
+    repos=MemoryRepos();now=datetime.now(UTC)
     user,_=await accounts.register(repos,'Event regression','en',now)
     prep=await conversations.prepare_turn(repos,user,None,'somewhere less touristy',now)
     chunks=[c async for c in chat._sse_stream(repos,prep,Settings())]
@@ -341,7 +352,8 @@ async def test_recorded_added_stop_conflict_is_explained(name):
 
 def test_walking_criterion_is_on_foot_only():
     from test_planning_edit_engine import D
-    from app.usecases.planning.feedback import walk_reason, kids_conflict, duration_text
+
+    from app.usecases.planning.feedback import duration_text, kids_conflict, walk_reason
     assert walk_reason(D.activities['ACT-0311']) is None      # oyster experience: farm_food, 120 min
     assert walk_reason(D.activities['ACT-0604']) is None      # bicycle rental: cycling_drive
     assert walk_reason(D.activities['ACT-0901']) == 'duration'  # nature_observation, L1, F2, 120 min
@@ -359,8 +371,9 @@ async def test_chosen_oyster_experience_is_not_a_walking_conflict(lang):
     assert 'ACT-0311' in activities(shown)
     now = datetime(2026, 11, 10, 10, tzinfo=JST)
     turn = PlanTurn(plan_payload=shown, user_text='x', lang=lang, now=now, weather=fair(shown.date, now=now))
-    from app.usecases.planning.feedback import rebuild_preferences
     from test_planning_edit_engine import D
+
+    from app.usecases.planning.feedback import rebuild_preferences
     result = rebuild_preferences(turn, ['less_walking'], D)
     assert 'ACT-0311' in activities(result)
     assert 'ACT-0604' in activities(result) and 'ACT-0901' not in activities(result)

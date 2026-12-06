@@ -1,6 +1,7 @@
 """Pure offline travel estimates. Scheduling and display share five-minute rounding."""
-from app.crud.activity_store import PlanningData
 from math import asin, ceil, cos, radians, sin, sqrt
+
+from app.crud.activity_store import PlanningData
 
 
 def round5(minutes: float) -> int:

@@ -1,13 +1,15 @@
 """第5周の実発話の回帰（LLM・ネットワークなし）。"""
 from datetime import date, datetime
+
 import pytest
+
+from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanState
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, apply_args, answer_pending_intake, _kept_reason
-from app.core.settings import Settings
-from app.usecases.planning.dates import JST, parse_time_text, sun_times
-from app.usecases.planning.edit_parse import EditContext, parse_edit, explicit_operation
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, _kept_reason, answer_pending_intake, apply_args
 from app.usecases.planning.condition_request import condition_reply_text, natural_condition_note
+from app.usecases.planning.dates import JST, parse_time_text, sun_times
+from app.usecases.planning.edit_parse import EditContext, explicit_operation, parse_edit
 from tests.test_round4_fixes import answer, shown_plan
 
 NOW = datetime(2026, 11, 8, 12, tzinfo=JST)

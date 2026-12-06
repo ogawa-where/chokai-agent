@@ -35,10 +35,10 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import datetime
-from typing import Callable
 
 from app.usecases.planning.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
 
@@ -339,7 +339,7 @@ def _t_bear2(ctx, data):
 
 def _t_fac4(ctx, data):
     site_rule = bool({"GATE-FAC-4", "SAFE-13"} & ctx.site_rules)
-    mountain = bool(ctx.zones & MOUNTAIN_ZONES) and (ctx.climb or ctx.nature) or (not ctx.zones and ctx.climb)
+    mountain = (bool(ctx.zones & MOUNTAIN_ZONES) and (ctx.climb or ctx.nature)) or (not ctx.zones and ctx.climb)
     hit = site_rule or mountain or (ctx.signal and ctx.outdoor)
     return hit, ctx.signal
 

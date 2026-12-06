@@ -3,18 +3,18 @@ import asyncio
 from datetime import date, datetime
 
 import pytest
+from test_forecast import weather  # noqa: F401
+from test_plan52_edit_ops import turn as edit_turn
 
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.usecases.catalog_answers import catalog_answer
 from app.usecases.chat_turn import stream_chat_turn
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
-from app.usecases.planning.dates import JST, weekend_choices, parse_time_text, sun_times
 from app.usecases.consultation_answers import rain_plan_answer
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+from app.usecases.planning.dates import JST, parse_time_text, sun_times, weekend_choices
 from app.usecases.planning.edit_ops import ops_from_text
 from app.usecases.planning.edits import activities
-from test_plan52_edit_ops import turn as edit_turn
-from test_forecast import weather  # noqa: F401
 
 D = get_planning_data()
 NOW = datetime(2026, 11, 8, 12, tzinfo=JST)
@@ -143,8 +143,9 @@ async def test_about(text):
 
 def test_open_now_does_not_swallow_plan_requests():
     from types import SimpleNamespace
-    from app.usecases.catalog_answers import access_answer
+
     from app.crud.activity_store import get_planning_data
     from app.schemas.plan import PlanState
+    from app.usecases.catalog_answers import access_answer
     turn = SimpleNamespace(user_text='今日元滝に行けるプランを組んで', now=None, weather=None, current_state=lambda: PlanState())
     assert access_answer(turn, get_planning_data()) is None

@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload, PlanState, Question
 from app.usecases.planning.dates import JST

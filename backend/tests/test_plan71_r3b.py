@@ -1,10 +1,12 @@
 """計画71 第3周-B：聞き取り・組めない日の継続。"""
 from datetime import date, datetime
+
 import pytest
-from test_plan71_r2a import Talk, DATA
+from planning_fakes import fair
+from test_plan71_r2a import DATA, Talk
+
 from app.usecases import plan_day as p
 from app.usecases.planning.dates import JST
-from planning_fakes import fair
 
 NOW = datetime(2026, 10, 31, 8, tzinfo=JST)
 
@@ -50,22 +52,25 @@ async def test_unsure_does_not_invent_mountain_season(lang,text):
     await t.say(text)
     assert '季節外' not in t.bubble and 'out of season' not in t.bubble
 
-from tests.test_chat_turn import ScriptedChatModel, store  # noqa: E402,F401
 from tests.test_chat_plan import _sse
+from tests.test_chat_turn import ScriptedChatModel, store  # noqa: E402,F401
+
 
 @pytest.mark.parametrize('lang', ['ja','en'])
 @pytest.mark.parametrize('model_calls_plan', [False, True])
 def test_chat_no_plan_dialogue(monkeypatch, store, lang, model_calls_plan):
     """/chat + MemoryRepos: real sequence, including a factual detour and both model routes."""
     import asyncio
+
     from fastapi.testclient import TestClient
+
     from app.core.settings import Settings, get_settings
     from app.core.startup import set_repos
     from app.crud.repos_memory import MemoryRepos
     from app.main import create_app
     from app.routers import chat as router
+    from app.schemas.plan import PlanAction, PlanPayload
     from app.usecases.chat_turn import stream_chat_turn
-    from app.schemas.plan import PlanPayload, PlanAction
     from app.usecases.planning.engine import plan
     repos=MemoryRepos()
     set_repos(repos)
@@ -150,7 +155,8 @@ def test_chat_no_plan_dialogue(monkeypatch, store, lang, model_calls_plan):
 @pytest.mark.parametrize('lang',['ja','en'])
 @pytest.mark.parametrize('weather_kind,car,youngest', [('fair',True,'preschool'),('fair',False,'none'),('rain',True,'none')])
 def test_sparse_plan_explains_and_offers_free_time(lang,weather_kind,car,youngest):
-    from planning_fakes import state, rain
+    from planning_fakes import rain, state
+
     from app.usecases.planning.engine import plan
     from app.usecases.planning.origin import stated_origin
     st=state(date(2026,11,1),start_time=540,end_time=1000,has_car=car,youngest=youngest,effort='easy')
@@ -165,7 +171,7 @@ def test_sparse_plan_explains_and_offers_free_time(lang,weather_kind,car,younges
     assert sum(bool(s.activity_id) for s in out.slots)==1
     text=p.plan_answer_text(out,lang=lang)
     assert ('1件です' in text if lang=='ja' else 'one experience' in text or 'Rain limits' in text)
-    assert out.addon_offer and out.addon_offer.sentence in text or ('空いています' in text if lang=='ja' else 'is free' in text)
+    assert (out.addon_offer and out.addon_offer.sentence in text) or ('空いています' in text if lang=='ja' else 'is free' in text)
 
 @pytest.mark.asyncio
 async def test_english_date_omakase_uses_prose():
@@ -189,7 +195,8 @@ def test_vague_interest_evidence_is_not_quoted(lang,text):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_e3_rain_three_hours_explains_single_experience(lang):
-    from planning_fakes import state, rain
+    from planning_fakes import rain, state
+
     from app.usecases.planning.engine import plan
     from app.usecases.planning.origin import stated_origin
     st = state(NOW.date(), start_time=540, end_time=720, has_car=True)
@@ -210,7 +217,7 @@ def test_e3_rain_three_hours_explains_single_experience(lang):
 async def test_condition_lead_survives_question_writer(lang, enabled):
     from app.core.settings import Settings
     from app.usecases.question_writer import finalize_question
-    from tests.test_question_writer import candidate, payload, Fake
+    from tests.test_question_writer import Fake, candidate, payload
     c = candidate(lang)
     c.text = ('11月1日は雨の予報です。屋内を優先しますか？' if lang == 'ja'
               else 'Rain is forecast for Nov 1. Shall I prioritize indoors?')
@@ -240,9 +247,10 @@ async def test_correction_keeps_independent_conditions(lang, text):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.parametrize('evidence', [None, 'any good day trip here', '鳥海山あたりで', 'Mt. Chokai'])
 def test_inferred_mountain_without_climbing_words_has_no_season_warning(lang, evidence):
+    from planning_fakes import state
+
     from app.schemas.plan import Interest
     from app.usecases.planning.experience import decide
-    from planning_fakes import state
     st = state(date(2026, 11, 1))
     st.interests['mountain'] = Interest(mean=2, n=1, status='inferred', evidence=evidence)
     out = decide(st, NOW, None, DATA, lang, area=None, place_label=None)
@@ -252,9 +260,10 @@ def test_inferred_mountain_without_climbing_words_has_no_season_warning(lang, ev
 
 @pytest.mark.parametrize('evidence', ['鳥海山に行きたい', '鳥海山へ', '鳥海山に登りたい', 'go to Mt. Chokai', 'I want to climb Chokai'])
 def test_going_to_chokai_reads_as_mountain_intent_for_season_warning(evidence):
+    from planning_fakes import state
+
     from app.schemas.plan import Interest
     from app.usecases.planning.experience import decide
-    from planning_fakes import state
     NOW24 = datetime(2026, 10, 24, 20, tzinfo=JST)
     st = state(date(2026, 10, 25))
     st.interests['mountain'] = Interest(mean=2, n=1, status='inferred', evidence=evidence)

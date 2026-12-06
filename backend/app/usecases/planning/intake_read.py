@@ -34,8 +34,8 @@ def correction(text):
 
 def observe(state, text):
     """A stated interest answers the purpose question without inventing a value."""
-    from app.usecases.planning.intake import active
     from app.usecases.plan_day import mask_place_names
+    from app.usecases.planning.intake import active
     if active(state) and '日帰り' not in text and topic(mask_place_names(text)) and 'values' not in state.asked:
         state.asked.append('values')
     if active(state) and topic(text):
@@ -92,8 +92,8 @@ def remark_ack(text, lang):
 def fully_read(text, today, data, lang):
     from app.usecases import plan_day as p
     from app.usecases.pending_reply import question
-    from app.usecases.planning.origin import stated_origin, resolve_place
     from app.usecases.plan_day import mask_place_names
+    from app.usecases.planning.origin import resolve_place, stated_origin
     if question(text) or len(text) > 120 or re.fullmatch(r'\s*\d+\s*', text):
         return False
     t = unicodedata.normalize('NFKC', text).lower()
@@ -136,8 +136,8 @@ def no_plan_change(text, today, data, lang):
 
 async def read_pending(turn, settings):
     from app.usecases import plan_day as p
-    from app.usecases.planning.intake import active
     from app.usecases.pending_reply import clarification_payload, with_pending_card
+    from app.usecases.planning.intake import active
     shown = turn.plan_payload
     if not shown or not shown.status.startswith('need_') or not active(shown.plan_state):
         return None

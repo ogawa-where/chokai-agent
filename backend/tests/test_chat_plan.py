@@ -1274,8 +1274,8 @@ async def test_time_proposal_without_start_text_sets_the_start(store):
     ("夫婦で温泉に行きたい", "none"),
 ])
 def test_japanese_child_words_infer_the_youngest(text, expected):
-    from app.usecases.plan_day import PlanDayArgs, apply_args
     from app.schemas.plan import PlanState
+    from app.usecases.plan_day import PlanDayArgs, apply_args
     a = apply_args(PlanDayArgs(), PlanState(), text, DAY, get_planning_data(), now_minutes=600,
                    date_from_text=True, time_from_text=True, lang="ja")
     c = a.state.conditions

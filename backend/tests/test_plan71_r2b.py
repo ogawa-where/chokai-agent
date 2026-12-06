@@ -1,13 +1,22 @@
 """計画71 第2周-B：案のあとの「それで」・受け入れの読みすぎ・お昼なし・入っている場所・夕日・枠の指し方・山・案の文・考えの表示（ja/en）。"""
 import re
-import pytest
 from datetime import date
+
+import pytest
 from test_plan52_edit_ops import turn
-from test_planning_edit_engine import setup, run
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit, _short_name
+from test_planning_edit_engine import run, setup
+
+from app.usecases.planning.edit_ops import _short_name, ops_from_text, run_plan_edit
 from app.usecases.planning.edits import activities
 from app.usecases.planning.followup import (
-    proposal_reply, pure_acceptance, strip_filler, sunset_reply, sunset_request, sun_note, acceptance_edit_spec)
+    acceptance_edit_spec,
+    proposal_reply,
+    pure_acceptance,
+    strip_filler,
+    sun_note,
+    sunset_reply,
+    sunset_request,
+)
 
 
 def _offered(lang='ja'):
@@ -22,9 +31,10 @@ def _offered(lang='ja'):
                                        ('en', 'yes'), ('en', 'sure'), ('en', 'do it'), ('en', 'OK!')])
 @pytest.mark.asyncio
 async def test_s1_acceptance_picks_first_offer(lang, text):
-    from app.usecases.chat_turn import stream_chat_turn
-    from app.core.settings import Settings
     from langchain_core.messages import HumanMessage
+
+    from app.core.settings import Settings
+    from app.usecases.chat_turn import stream_chat_turn
     offered = _offered(lang)
     assert offered.question and acceptance_edit_spec(offered, text) is not None
     t = turn(shown=offered, text=text, lang=lang, previous=offered.change_note)
@@ -161,8 +171,8 @@ def test_s8_short_name():
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_s10_no_car_first_reply_says_taxi_once(lang):
-    from app.usecases.plan_day import plan_answer_text
     from app.crud.activity_store import get_planning_data
+    from app.usecases.plan_day import plan_answer_text
     t = turn(lang=lang)
     p = t.plan_payload.model_copy(deep=True)
     p.plan_state.conditions.has_car.value = False
@@ -189,6 +199,7 @@ def test_s11_summary_uses_forecast_word(lang, forecast, word):
 
 def test_s13_recheck_skips_a_second_search_on_a_covered_topic():
     import json
+
     from app.usecases.chat_turn import _topic_covered
     first = json.dumps({'queries': ['元滝伏流水 トイレ 駐車場'], 'hits': [{'doc': 'x'}]})
     assert _topic_covered([first], ['元滝伏流水'], ['トイレ', '便所'])

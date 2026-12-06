@@ -99,8 +99,9 @@ _repos: Repos | None = None
 
 def upgrade_head(database_url: str) -> None:
     """alembic upgrade head を流す（同期。失敗は例外のまま）。"""
-    from alembic import command
     from alembic.config import Config
+
+    from alembic import command
 
     cfg = Config(str(_ALEMBIC_INI))
     cfg.attributes["database_url"] = database_url

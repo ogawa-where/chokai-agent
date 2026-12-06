@@ -127,8 +127,8 @@ def test_vague_month_expressions_never_fall_back_to_another_date(text):
 
 
 def test_find_date_phrases_english():
-    from app.usecases.planning.dates import find_date_phrases
     from app.usecases.plan_day import resolve_date
+    from app.usecases.planning.dates import find_date_phrases
 
     today = Date(2026, 10, 18)
     assert find_date_phrases("tomorrow or Saturday", today) == [

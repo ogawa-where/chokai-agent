@@ -1,15 +1,25 @@
 """書き出し集計の検証（設計書 2026-10-18 §3.2）。"""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from tests.export_fixture import repos, seeded
 from app.usecases.experiment_export import (
-    PARTICIPANT_COLUMNS, TURN_COLUMNS, PLAN_COLUMNS, EVENT_COLUMNS,
-    participant_columns, participant_row, turn_rows, plan_rows, event_rows,
-    load_participant, load_participants, fmt_jst, summary_markdown,
+    EVENT_COLUMNS,
+    PARTICIPANT_COLUMNS,
+    PLAN_COLUMNS,
+    TURN_COLUMNS,
+    event_rows,
+    fmt_jst,
+    load_participant,
+    load_participants,
+    participant_columns,
+    participant_row,
+    plan_rows,
+    summary_markdown,
+    turn_rows,
 )
+from tests.export_fixture import repos, seeded
 
 
 @pytest.mark.asyncio
@@ -94,7 +104,7 @@ async def test_undo_and_restore_count_as_operations(repos, seeded):
 
 @pytest.mark.parametrize(('value', 'expected'), [
     pytest.param(datetime(2026, 11, 3, 1, 0), '2026-11-03 10:00:00', id='naive-utc'),
-    pytest.param(datetime(2026, 11, 3, 1, 0, tzinfo=timezone.utc), '2026-11-03 10:00:00', id='aware-utc'),
+    pytest.param(datetime(2026, 11, 3, 1, 0, tzinfo=UTC), '2026-11-03 10:00:00', id='aware-utc'),
     pytest.param(datetime(2026, 11, 3, 10, 0, tzinfo=ZoneInfo('Asia/Tokyo')), '2026-11-03 10:00:00', id='aware-jst'),
     pytest.param(None, '', id='none'),
 ])
@@ -161,7 +171,7 @@ async def test_missing_action_unknown_event_and_other_slots(repos, seeded):
 
 
 def test_summary_empty():
-    md = summary_markdown([], generated_at=datetime(2026, 11, 3, tzinfo=timezone.utc), filters={})
+    md = summary_markdown([], generated_at=datetime(2026, 11, 3, tzinfo=UTC), filters={})
     assert '参加者: 0・会話: 0・発話: 0・snapshot: 0・登録: 0' in md
     assert '絞り込み: なし' in md
 

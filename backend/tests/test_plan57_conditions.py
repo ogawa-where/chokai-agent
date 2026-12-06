@@ -1,8 +1,9 @@
 """計画57：シートの組み直しを会話にも残す。"""
 import asyncio
 import json
-from pathlib import Path
 import re
+from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +15,6 @@ from app.main import create_app
 from app.usecases.i18n import t
 from app.usecases.state_merge import split_state
 from tests.planning_fakes import NOW, fair, state
-from datetime import date
 
 DAY = date(2026, 10, 18)
 
@@ -141,11 +141,11 @@ def test_intake_then_rebuild(api, monkeypatch):
 
 @pytest.mark.parametrize('text,lang', [('決めずに進めてください','ja'),('決めずに進める','ja'),('Skip this for now.','en')])
 def test_skip_reading_and_tap(api, text, lang):
-    from app.schemas.plan import PlanPayload, Question, QuestionOption, PlanAction
-    from app.usecases.pending_reply import pending_answer
-    from app.usecases.plan_day import pending_intake_action, answer_pending_intake, PlanTurn
-    from app.usecases.planning.intake import skip_requested
+    from app.schemas.plan import PlanAction, PlanPayload, Question, QuestionOption
     from app.usecases import conversations
+    from app.usecases.pending_reply import pending_answer
+    from app.usecases.plan_day import PlanTurn, answer_pending_intake, pending_intake_action
+    from app.usecases.planning.intake import skip_requested
     client, repos, cid = api
     initial(api, lang)
     shown = PlanPayload(status='need_question', plan_state=state(DAY), question=Question(key='effort',text='歩くのはどのくらい？',options=[
@@ -171,8 +171,8 @@ def test_skip_reading_and_tap(api, text, lang):
 
 @pytest.mark.parametrize('status', ['need_question','need_date','need_time','no_plan'])
 def test_rebuild_non_ok(api, monkeypatch, status):
-    from app.usecases import conversations
     from app.schemas.plan import PlanPayload, Question
+    from app.usecases import conversations
     client, repos, cid = api
     before = PlanPayload.model_validate(initial(api)['plan'])
     payload = before.model_copy(deep=True)
@@ -255,8 +255,8 @@ def test_effort_hard_then_easy(api):
 
 
 def test_three_conditions_and_mixed_interest():
-    from app.schemas.plan import ConditionItem
     from app.crud.activity_store import get_planning_data
+    from app.schemas.plan import ConditionItem
     from app.usecases.planning.condition_request import condition_request_text
     items = [ConditionItem(key=k,value=v) for k,v in [('effort','hard'),('party_size',3),('interest','onsen:neutral')]]
     assert condition_request_text(items,state(DAY),get_planning_data()) == '体力を「しっかり」、人数を3人にして、関心から「温泉・ひと休み」を外して組み直して'
@@ -273,8 +273,8 @@ def test_three_conditions_and_mixed_interest():
 ])
 def test_named_effort_in_text_sets_effort(text, expected):
     """計画57：画面の体力の値を名指しした文は、LLM が体力を渡さなくても当てる。"""
-    from app.usecases.plan_day import PlanDayArgs, apply_args
     from app.crud.activity_store import get_planning_data
+    from app.usecases.plan_day import PlanDayArgs, apply_args
     st = state(DAY, effort='normal' if expected != 'normal' else 'hard')
     out = apply_args(PlanDayArgs(), st, text, NOW.date(), get_planning_data())
     assert out.state.conditions.effort.value == expected and out.changed
@@ -282,8 +282,8 @@ def test_named_effort_in_text_sets_effort(text, expected):
 
 @pytest.mark.parametrize('text', ['体力に自信がありません', 'How active is the hike?', '体力はどのくらい要りますか？'])
 def test_no_named_effort(text):
-    from app.usecases.plan_day import PlanDayArgs, apply_args
     from app.crud.activity_store import get_planning_data
+    from app.usecases.plan_day import PlanDayArgs, apply_args
     st = state(DAY, effort='normal')
     out = apply_args(PlanDayArgs(), st, text, NOW.date(), get_planning_data())
     assert out.state.conditions.effort.value == 'normal'
@@ -301,8 +301,9 @@ def test_no_named_effort(text):
 ])
 def test_typed_condition_change_says_why_kept(lang, note, text, expected):
     """計画57：文で条件を変えて体験が同じだったときも、そのままにした理由を言う。"""
-    from app.usecases.plan_day import _kept_reason
-    from app.schemas.plan import PlanPayload
     from types import SimpleNamespace
+
+    from app.schemas.plan import PlanPayload
+    from app.usecases.plan_day import _kept_reason
     p = SimpleNamespace(change_note=note)
     assert _kept_reason(text, p, lang) == expected

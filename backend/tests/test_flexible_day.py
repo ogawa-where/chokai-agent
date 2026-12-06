@@ -1,10 +1,11 @@
 """Flexible days use injected lunch data; no dependence on the parallel data task."""
+import ast
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
-import ast
 
 import pytest
+from planning_fakes import NOW, fair, rain, state
 
 from app.crud.activity_store import LunchSpot, get_planning_data, load_planning_data
 from app.schemas.plan import DayShape, PlanAction, PlanPayload, PlanState
@@ -15,7 +16,6 @@ from app.usecases.planning.lunch import spot_open
 from app.usecases.planning.preferences import ActionError, apply_action
 from app.usecases.planning.travel import round5, travel_minutes
 from app.usecases.planning.verify import verify_plan
-from planning_fakes import NOW, state, fair, rain
 
 D = get_planning_data()
 DAY = date(2027, 5, 15)
@@ -66,6 +66,7 @@ def test_spot_open_unknown_closed_hours_season_food():
 
 def test_real_data_if_present_loads():
     from app.core.settings import get_settings
+
     # Use the loader's configured data directory, without creating the optional file.
     from app.crud.activity_store import get_planning_data
     data=load_planning_data(get_settings().knowledge_data_dir)
@@ -251,8 +252,9 @@ def test_old_payload_still_validates():
 
 def test_optional_loaders_use_injected_rows_and_reject_bad_ids(monkeypatch):
     from dataclasses import asdict
-    from app.crud import activity_store as store
+
     from app.core.settings import get_settings
+    from app.crud import activity_store as store
     original=store._optional_read
     a,b=list(D.sites)[:2]
     row=asdict(spot(a))
@@ -269,9 +271,9 @@ def test_optional_loaders_use_injected_rows_and_reject_bad_ids(monkeypatch):
 
 
 def test_day_survives_snapshot_split_merge_and_restore(small_data):
-    from app.usecases.state_merge import split_state,merge_state
-    from app.usecases.planning.restore import apply_restore
     from app.schemas.plan import Dismissed
+    from app.usecases.planning.restore import apply_restore
+    from app.usecases.state_merge import merge_state, split_state
     st=state(DAY);st.day=DayShape(pace='slow',counts={'morning':1},lunch_position='afternoon')
     aid=next(iter(small_data.activities));st.dismissed=[Dismissed(id=aid,reason='visited')]
     prefs,snapshot=split_state(st)
@@ -347,6 +349,7 @@ def test_lunch_wish_prefers_a_plan_with_a_lunch_spot_over_a_packed_lunch():
     import sys
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2] / "eval" / "stage2"))
     import value_coverage as vc
+
     from app.schemas.plan import PlanAction as A
     day = date(2027, 5, 15)
     st = vc.base_state(day, "car")

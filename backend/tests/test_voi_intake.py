@@ -4,18 +4,19 @@ import re
 from datetime import date, datetime
 
 import pytest
+from planning_fakes import fair, rain, state
+
+from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.crud.repos_memory import MemoryRepos
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases import conversations
-from app.usecases.planning import voi
-from app.usecases.planning.engine import plan
-from app.usecases.planning.intake import premise_line, first_premise
-from app.usecases.planning.dates import JST
 from app.usecases.chat_turn import _chat_plan_text
 from app.usecases.plan_day import PlanTurn
-from app.core.settings import Settings
-from planning_fakes import fair, rain, state
+from app.usecases.planning import voi
+from app.usecases.planning.dates import JST
+from app.usecases.planning.engine import plan
+from app.usecases.planning.intake import first_premise, premise_line
 
 D = get_planning_data()
 NOW = datetime(2026, 1, 1, 8, tzinfo=JST)
@@ -231,7 +232,7 @@ def test_production_switch_and_first_reply(monkeypatch,enabled):
 
 
 def test_chat_switch_off():
-    from app.usecases.plan_day import run_plan_day, PlanDayArgs
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
     turn = PlanTurn(user_text='おまかせで',now=NOW,weather=rain(DAY),intake_questions=True,intake_voi=False)
     p = asyncio.run(run_plan_day(PlanDayArgs(),turn,Settings(intake_voi=False)))
     assert p.plan_state.intake and 'voi' not in p.plan_state.asked

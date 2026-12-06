@@ -1,10 +1,13 @@
 """計画87：同じ表で条件の表明を読む。"""
 import asyncio
+
 import pytest
-from app.usecases.planning.condition_phrases import read_conditions, condition_only, PHRASES
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+from app.usecases.planning.condition_phrases import PHRASES, condition_only, read_conditions
 from app.usecases.planning.engine import plan
 from tests.planning_fakes import NOW, fair, state
+
 
 @pytest.mark.parametrize('text,key,value', [
     ('体力に自信がないです。', 'effort', 'easy'),
@@ -57,7 +60,7 @@ def test_real_phrase_rebuilds():
 
 
 def test_combined_remove():
-    from app.usecases.planning.edit_ops import run_plan_edit, PlanEditOp
+    from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
     turn = shown_turn('')
     slot = next(s for s in turn.plan_payload.slots if s.activity_id)
     turn.user_text = f'体力に自信がないので{slot.title}は外して'
@@ -67,8 +70,8 @@ def test_combined_remove():
 
 
 def test_intake_reader():
-    from app.usecases.planning.intake_read import fully_read
     from app.crud.activity_store import get_planning_data
+    from app.usecases.planning.intake_read import fully_read
     assert fully_read('体力に自信がないです。', NOW.date(), get_planning_data(), 'ja')
 
 
@@ -104,7 +107,7 @@ async def test_model_remove_is_delegated():
 
 
 def test_named_activity_keeps_edit():
-    from app.usecases.planning.edit_ops import run_plan_edit, PlanEditOp
+    from app.usecases.planning.edit_ops import PlanEditOp, run_plan_edit
     turn = shown_turn('')
     slot = next(s for s in turn.plan_payload.slots if s.activity_id)
     turn.user_text = slot.title + 'は外して'

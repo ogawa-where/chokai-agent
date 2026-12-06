@@ -9,18 +9,14 @@ plan_payload で渡す：§4.3「今のプラン」の要約は保存済み snap
 """
 from __future__ import annotations
 
-from app.usecases.highlights import compute_highlights
-
-from app.usecases.llm_profile import message_meta
-
 import json
-import re
 import logging
-from time import monotonic
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cache
+from time import monotonic
 from typing import Protocol
 
 from pydantic import ValidationError
@@ -30,7 +26,9 @@ from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Rep
 from app.schemas.chat import ChatMessage
 from app.schemas.plan import Highlight, PlanAction, PlanPayload, PlanState, PlanTraceRow
 from app.usecases.accounts import get_preferences
+from app.usecases.highlights import compute_highlights
 from app.usecases.i18n import norm_lang, t
+from app.usecases.llm_profile import message_meta
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import build_plan
 from app.usecases.planning.preferences import ActionError
@@ -313,7 +311,7 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
         plan_state.intake = True
     if plan_state:
         device_origin(plan_state,here,norm_lang(user.lang))
-    from app.usecases.planning.previous_plan import reuse_requested, recall_requested
+    from app.usecases.planning.previous_plan import recall_requested, reuse_requested
     previous = await previous_plan(repos, user.id, conv.id) if reuse_requested(text) or recall_requested(text) else None
     return TurnPrep(previous_plan=previous, conversation=conv, messages=history, plan_state=plan_state, user_message_id=msg.id,
                     plan_payload=plan_payload, lang=norm_lang(user.lang), question_message=question_message)
@@ -493,7 +491,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
 
         destination = payload.plan_state.destination
         old_destination = (previous.payload.get('plan_state') or {}).get('destination') if previous else None
-        if (destination.model_dump(mode='json') if destination else None) != old_destination or (action and action.key in ('destination', 'destination_same')) or any(h.seq > previous_seq and (h.kind == 'destination' or h.kind == 'edit' and h.target == 'destination') for h in payload.plan_state.history):
+        if (destination.model_dump(mode='json') if destination else None) != old_destination or (action and action.key in ('destination', 'destination_same')) or any(h.seq > previous_seq and (h.kind == 'destination' or (h.kind == 'edit' and h.target == 'destination')) for h in payload.plan_state.history):
             detail = {'mode': point_mode('destination', destination), 'same': destination is None}
             if destination:
                 detail.update(ref=destination.ref, lat=round(destination.lat, 2), lon=round(destination.lon, 2))
@@ -504,7 +502,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
             await repos.add_event(user_id,conversation_id,'origin_set',{
                 'kind':origin.kind,'ref':origin.ref,'lat':round(origin.lat,2),'lon':round(origin.lon,2),
                 'mode': point_mode('origin', origin),
-                'via':'device' if origin.status=='device' else 'text' if trigger=='chat' or action and action.key=='origin' and not str(action.value).startswith(('here:', 'tap:', 'ORG-', 'SITE-')) else 'tap'})
+                'via':'device' if origin.status=='device' else 'text' if trigger=='chat' or (action and action.key=='origin' and not str(action.value).startswith(('here:', 'tap:', 'ORG-', 'SITE-'))) else 'tap'})
         for h in payload.plan_state.history:
             if h.seq > previous_seq and h.kind == 'stay':
                 await repos.add_event(user_id,conversation_id,'stay_length_set',{
@@ -576,8 +574,9 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
         except Exception as e:
             logger.warning("experience event write failed: %s", e)
     if payload.status == "ok":
-        from app.usecases.planning.assemble import pace_for
         from types import SimpleNamespace
+
+        from app.usecases.planning.assemble import pace_for
         st = payload.plan_state
         activities = [x for x in payload.slots if x.activity_id]
         lunch = next((x.lunch for x in payload.slots if x.lunch), None)
@@ -762,8 +761,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
                 state.asked.append("voi")  # Flow marker, like intake_done.
         from app.usecases.planning.origin import device_origin
         device_origin(state,here,lang)
-        from app.usecases.planning.origin import remember_origin
         from app.crud.activity_store import get_planning_data
+        from app.usecases.planning.origin import remember_origin
         data = get_planning_data(settings)
         if start_plan and action.areas:
             if any(area not in data.areas for area in action.areas):
@@ -777,7 +776,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             from app.usecases.plan_day import pending_intake_action
             action = pending_intake_action(previous_payload,answer,lang,now.astimezone(JST).date())
             text_shortcut = action is not None
-        edit_action = action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit')
+        edit_action = action and (action.kind == 'edit' or (action.kind == 'skip_question' and action.key == 'edit'))
         from app.usecases.planning.out_of_area import outside_origin, rejected_plan
         origin_values = ([action.value] if action and action.kind == 'set_condition' and action.key == 'origin' else
                          [i.value for i in action.items or [] if i.key == 'origin'] if action and action.kind == 'set_conditions' else [])
@@ -805,8 +804,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         elif edit_action and previous_payload:
             from app.crud.activity_store import get_planning_data
             from app.crud.jma_client import fetch_weather_context
-            from app.usecases.planning.edits import run_edit
             from app.usecases.planning.edit_parse import EditSpec
+            from app.usecases.planning.edits import run_edit
             if action.kind == 'edit':
                 try:
                     spec = EditSpec.loads(action.value)
@@ -836,16 +835,16 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
                 payload.notes, payload.date_chips = list(prior.notes), list(prior.date_chips)
             else:
                 carry_period(prior, payload, lang)
-        from app.usecases.planning.intake import first_premise
         from app.crud.activity_store import get_planning_data
+        from app.usecases.planning.intake import first_premise
         premise = first_premise(payload, previous_payload.plan_state if previous_payload else PlanState(),
                                 get_planning_data(settings), lang)
         snap = await _save_snapshot(repos, user.id, conv.id, payload, "plan", action, None, answer_via="text" if text_shortcut else "tap" if answer else None)
-    from app.usecases.planning.condition_request import condition_request_text, condition_reply_text, SHEET_KEYS
+    from app.usecases.planning.condition_request import SHEET_KEYS, condition_reply_text, condition_request_text
     request_message = None
     if not answer and previous_payload is not None and action and (
-            action.kind == "set_conditions" or action.kind == "set_condition" and action.key in SHEET_KEYS
-            and (action.key not in {"origin", "destination", "destination_same", "return_trip"} or previous_payload.status == "ok")):
+            action.kind == "set_conditions" or (action.kind == "set_condition" and action.key in SHEET_KEYS
+            and (action.key not in {"origin", "destination", "destination_same", "return_trip"} or previous_payload.status == "ok"))):
         # 計画59：地図・現在地の変更も依頼と結果を会話に残す。
         items = action.items if action.kind == "set_conditions" else [action]
         request_message = condition_request_text(items, previous_payload.plan_state, get_planning_data(settings), lang, payload.plan_state)
@@ -881,7 +880,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
             meta["answer"] = answer
         natural_answer = bool(answer and previous_payload and (
             previous_payload.status in ("need_date", "need_time")
-            or previous_payload.question and any(o.answer == answer for o in previous_payload.question.options)))
+            or (previous_payload.question and any(o.answer == answer for o in previous_payload.question.options))))
         if answer and (answer.endswith(("です", "ます", "ください", "。", ".", "?", "？"))):
             natural_answer = True
         content = (t("note.answer_text", lang, answer=answer) if natural_answer else
@@ -890,8 +889,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
     if not request_message and (answer or premise) and (payload.status == "ok" or premise) and (previous_payload is None or previous_payload.status != "ok"):
         from app.usecases.plan_day import plan_answer_text
         reply_message = plan_answer_text(payload, lang=lang, first_ok=True, previous=previous_payload)
-        from app.usecases.planning.intake import values_ack
         from app.crud.activity_store import get_planning_data
+        from app.usecases.planning.intake import values_ack
         ack = values_ack(previous_payload.plan_state if previous_payload else PlanState(), payload.plan_state,
                          get_planning_data(settings), lang)
         if ack:
@@ -901,7 +900,7 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         reply_message = with_peak(reply_message)
         reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
         await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"), "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
-    if action and (action.kind == 'edit' or action.kind == 'skip_question' and action.key == 'edit'):
+    if action and (action.kind == 'edit' or (action.kind == 'skip_question' and action.key == 'edit')):
         reply_message = payload.change_note
         if reply_message:
             reply_message = with_peak(reply_message)

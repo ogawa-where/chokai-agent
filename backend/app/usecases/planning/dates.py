@@ -325,7 +325,7 @@ def weekend_choices(text: str | None, today: Date) -> list[Date]:
     「週末の土曜」「土日の日曜」のように曜日まで言っていれば決めない（研究者 2026-11-08）。"""
     t = text or ""
     m = re.search(r"(再来週|来週|今週)?末|週末|土日|\b(?:this|the|next)\s+weekend\b", t, re.I)
-    if not m or "週末" not in t and "土日" not in t and "weekend" not in t.lower() or re.search(r"[土日]曜|saturday|sunday", t, re.I):
+    if not m or ("週末" not in t and "土日" not in t and "weekend" not in t.lower()) or re.search(r"[土日]曜|saturday|sunday", t, re.I):
         return []
     monday = today - timedelta(days=today.weekday())
     prefix = re.search(r"(再来週|来週|今週)末", t)
@@ -601,7 +601,7 @@ def _english_time_pass(text: str, sun: SunTimes) -> tuple[int | None, int | None
             h %= 12
         elif marker == "pm":
             h = h % 12 + 12
-        elif (1 <= h <= 4 or (is_end or inherit_pm) and 1 <= h <= 6) and marker in ("", "o'clock"):
+        elif (1 <= h <= 4 or ((is_end or inherit_pm) and 1 <= h <= 6)) and marker in ("", "o'clock"):
             h += 12
         return h * 60 + minute
 
@@ -672,8 +672,8 @@ def parse_time_text(text: str | None, sun: SunTimes) -> tuple[int | None, int | 
         prefix, h = m.group(1), int(m.group(2))
         mins = 30 if m.group(3) == "半" else int(m.group(4) or m.group(5) or 0)
         is_end = bool(_END_AFTER.match(t[m.end():]) or (m.start() > 0 and t[m.start() - 1] in _RANGE_DASH)
-                      or range_end and m.start() == range_end.start("end"))
-        if prefix in ("午後", "昼", "夕方") and h < 12 or prefix is None and (1 <= h <= 4 or is_end and 1 <= h <= 6):
+                      or (range_end and m.start() == range_end.start("end")))
+        if (prefix in ("午後", "昼", "夕方") and h < 12) or (prefix is None and (1 <= h <= 4 or (is_end and 1 <= h <= 6))):
             h += 12
         if h > 24 or mins >= 60:
             continue

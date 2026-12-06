@@ -3,15 +3,21 @@ import asyncio
 from datetime import date, datetime
 
 import pytest
+from planning_fakes import fair
+
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.usecases import plan_day as p
-from app.usecases.pending_reply import (clarification_payload, omakase_reply, omakase_action,
-                                       pending_plan_allowed, plan_intent)
+from app.usecases.pending_reply import (
+    clarification_payload,
+    omakase_action,
+    omakase_reply,
+    pending_plan_allowed,
+    plan_intent,
+)
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.origin import OUTSIDE_PLACES, resolve_place, stated_origin
-from planning_fakes import fair
 
 DATA = get_planning_data()
 DAY = date(2026, 10, 31)
@@ -430,7 +436,7 @@ def test_b2_no_plan_single_card_direction(lang, has_cards):
     note = p.tr('note.none_in_areas', lang, names='X')
     payload = PlanPayload(status='no_plan', plan_state=PlanState(), date=DAY, notes=[note])
     if has_cards:
-        from app.schemas.plan import Excluded, ExcludedReason, Chip
+        from app.schemas.plan import Chip, Excluded, ExcludedReason
         payload.excluded = [Excluded(activity_id='ACT-0101', title='登山', reason=ExcludedReason(rule_id='winter', level='stop', text='冬期閉鎖'))]
         payload.chips = [Chip(id='other_area', label='ほかの地域')]
     text = p.plan_answer_text(payload, lang=lang)
@@ -651,7 +657,8 @@ def test_b3_rain_keeps_date_time_question(key, lang, text, body, with_question):
 def test_clarification_on_date_card_drops_previous_ack():
     """日付のカード（notes 由来）への「はい」で、前の受け止め（おまかせで組みますね）を繰り返さない。"""
     from datetime import date
-    from app.schemas.plan import PlanPayload, DateChip, PlanState
+
+    from app.schemas.plan import DateChip, PlanPayload, PlanState
     from app.usecases.pending_reply import clarification_payload
     shown = PlanPayload(status='need_date', plan_state=PlanState(intake=True), notes=['おまかせで組みますね。行く日を教えてください。'],
                         date_chips=[DateChip(id='d1', label='明日', date=date(2026, 10, 31))])
@@ -709,10 +716,10 @@ def test_b4_unparsed_datetime_hint_once(lang, text):
 
 @pytest.mark.asyncio
 async def test_b4_pending_fact_stream_does_not_resume_date_intake():
-    from tests.test_chat_turn import ScriptedChatModel
-    from tests.test_tools import FakeStore, hit
     from app.schemas.knowledge import SearchResult
     from app.usecases.chat_turn import stream_chat_turn
+    from tests.test_chat_turn import ScriptedChatModel
+    from tests.test_tools import FakeStore, hit
     text = 'Are the Kujukushima in Kisakata islands out at sea?'
     fact = 'The Kujukushima are now islands on land.'
     llm = ScriptedChatModel(script=[
@@ -791,11 +798,11 @@ def test_b4_more_experience_boundaries(text):
 
 @pytest.mark.asyncio
 async def test_b4_more_phrasings_turn_cards_without_llm():
-    from tests.test_chat_turn import ScriptedChatModel, collect, only
-    from tests.test_tools import FakeStore, hit
     from app.schemas.knowledge import SearchResult
-    from tests.test_experience_step import liked, decision
     from app.usecases.planning.preferences import _push_history
+    from tests.test_chat_turn import ScriptedChatModel, collect, only
+    from tests.test_experience_step import decision, liked
+    from tests.test_tools import FakeStore, hit
     st = liked('water')
     st.intake = True
     st.asked = ['values', 'experience']
@@ -883,8 +890,8 @@ def test_b5_proceed_during_card(text, key):
 
 
 def test_b5_selected_experience_ack_once():
-    from app.usecases.planning.intake import utterance
     from app.schemas.plan import HistoryEntry
+    from app.usecases.planning.intake import utterance
     before = PlanState(intake=True)
     state = before.model_copy(deep=True)
     state.focus = 'ACT-0802'
@@ -898,10 +905,11 @@ def test_b5_selected_experience_ack_once():
 
 
 def test_b5_rain_question_keeps_selected_shrine():
-    from app.usecases.planning.situational import build_candidates
-    from app.usecases.planning.context import PlanContext
-    from app.schemas.plan import HistoryEntry, Interest
     from planning_fakes import rain
+
+    from app.schemas.plan import HistoryEntry, Interest
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.situational import build_candidates
     state = PlanState(intake=True, focus='ACT-0802', chosen_values=['view', 'local'],
         asked=['agentq', 'voi', 'values', 'experience', 'visit_date', 'start_time', 'stay', 'origin', 'party', 'has_car'])
     state.history.append(HistoryEntry(seq=1, kind='choose', target='ACT-0802', reason='tap'))

@@ -1,16 +1,17 @@
 """計画62：順番の優先と早い出発。"""
 import json
-from pathlib import Path
 from datetime import date
+from pathlib import Path
 
 import pytest
-from app.schemas.plan import PlanAction, PlanState
+from planning_fakes import NOW, fair, rain, state
+
 from app.crud.activity_store import get_planning_data
+from app.schemas.plan import PlanAction, PlanState
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.engine import plan
-from app.usecases.planning.preferences import apply_action, ActionError
+from app.usecases.planning.preferences import ActionError, apply_action
 from app.usecases.planning.render import notes
-from planning_fakes import NOW, rain, state, fair
 
 
 def fixture_state():
@@ -38,7 +39,7 @@ def test_default_nine():
 
 @pytest.mark.parametrize('lang,expected', [('ja', '最初の体験は9:00からなので、それまでは移動と休憩です。'), ('en', "The first experience starts at 9:00, so until then it's travel and a break.")])
 def test_wait_note(monkeypatch, lang, expected):
-    from app.usecases.planning.assemble import AssembleResult, Assembled, Item
+    from app.usecases.planning.assemble import Assembled, AssembleResult, Item
     st = fixture_state()
     st.conditions.start_time.value = 390
     ctx = PlanContext.build(get_planning_data(), st, NOW, rain(st.conditions.visit_date.value))
@@ -134,6 +135,7 @@ def test_early_opening_and_sunrise_are_respected():
 
 def test_order_falls_back_for_opening_window(monkeypatch):
     from copy import deepcopy
+
     from app.usecases.planning import assemble
     from app.usecases.planning.verify import verify_plan
     data = deepcopy(get_planning_data())
@@ -160,8 +162,8 @@ def test_order_falls_back_for_opening_window(monkeypatch):
 
 
 def test_outdoor_waits_for_sunrise():
-    from app.usecases.planning.gates import time_check
     from app.usecases.planning.context import Hit
+    from app.usecases.planning.gates import time_check
     st = fixture_state()
     st.conditions.start_time.value = 360
     ctx = PlanContext.build(get_planning_data(), st, NOW, fair(st.conditions.visit_date.value))

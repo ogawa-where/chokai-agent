@@ -1,16 +1,18 @@
 """計画41：候補の根拠、状態遷移、成立条件を純粋なエンジンで確かめる。"""
-from datetime import date, datetime
 import re
+from datetime import date, datetime
 
 import pytest
+from planning_fakes import fair, rain, state
+
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanPayload
-from app.usecases.planning import engine, situational as sq, voi
+from app.usecases.planning import engine, voi
+from app.usecases.planning import situational as sq
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST
 from app.usecases.planning.intake import premise_line
 from app.usecases.state_merge import merge_state, split_state
-from planning_fakes import state, fair, rain
 
 D = get_planning_data()
 NOW = datetime(2026, 1, 1, 8, tzinfo=JST)
@@ -248,7 +250,8 @@ def test_scoring_preferences_are_soft():
 
 
 def test_rain_fair_keeps_weather_and_volcano_gates():
-    from planning_fakes import warning_all, volcano
+    from planning_fakes import volcano, warning_all
+
     from app.usecases.planning.assemble import Evaluator, _mode_for
     st = initial(date(2026, 7, 1))
     st.weather_mode = 'fair'

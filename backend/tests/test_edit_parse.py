@@ -3,8 +3,13 @@ import pytest
 
 from app.crud.activity_store import get_planning_data
 from app.usecases.planning.edit_parse import (
-    EditContext, EditSpec, NATURE_TAGS, is_edit_request, mentioned_activities,
-    parse_edit, resolve_reference,
+    NATURE_TAGS,
+    EditContext,
+    EditSpec,
+    is_edit_request,
+    mentioned_activities,
+    parse_edit,
+    resolve_reference,
 )
 
 

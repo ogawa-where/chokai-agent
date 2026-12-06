@@ -1,5 +1,6 @@
 """Selected places share coordinates with the existing origin/travel flow."""
 import pytest
+
 from app.crud.activity_store import get_planning_data
 from app.usecases.places import search_places
 from app.usecases.planning.origin import resolve_place, stated_origin
@@ -49,6 +50,7 @@ def test_alias_label_survives_id_selection():
 
 def test_nearby_names_are_deduplicated(monkeypatch):
     from types import SimpleNamespace
+
     from app.usecases import places
     rows = [dict(name='試験施設', name_kana='', name_en='', kind='amenity=community_centre', lat=39.0, lon=140.0, osm='way/1'),
             dict(name='試験施設', name_kana='', name_en='', kind='amenity=community_centre', lat=39.001, lon=140.0, osm='node/2'),
@@ -60,11 +62,13 @@ def test_nearby_names_are_deduplicated(monkeypatch):
 @pytest.mark.asyncio
 async def test_chat_origin_is_saved_in_plan_state():
     from datetime import datetime
+
+    from planning_fakes import fair, state
+
     from app.core.settings import Settings
     from app.schemas.plan import PlanPayload, Question
     from app.usecases import plan_day
     from app.usecases.planning.dates import JST
-    from planning_fakes import fair, state
     now = datetime(2026, 11, 3, 8, tzinfo=JST)
     st = state(now.date(), party_size=2, has_car=True, start_time=600, end_time=960, effort='normal')
     st.intake = True
@@ -105,6 +109,7 @@ def test_chokaisan_label_precedes_station_alias():
 
 def test_label_quality_precedes_source_priority(monkeypatch):
     from types import SimpleNamespace
+
     from app.usecases import places
     origin = SimpleNamespace(id='ORG-test', label='別の施設', name_en='',
                              kind='station', lat=39, lon=140, aliases=['試験'])
@@ -119,6 +124,7 @@ def test_label_quality_precedes_source_priority(monkeypatch):
 
 def test_deduplication_distance_and_normalization(monkeypatch):
     from types import SimpleNamespace
+
     from app.usecases import places
     origin = SimpleNamespace(id='ORG-test', label='試験 駅', name_en='',
                              kind='station', lat=39, lon=140, aliases=[])
@@ -139,6 +145,7 @@ def test_city_hall_query_returns_only_curated_origin():
 
 def test_curated_origin_wins_equal_label_quality(monkeypatch):
     from types import SimpleNamespace
+
     from app.usecases import places
     origin = SimpleNamespace(id='ORG-test', label='試験場', name_en='',
                              kind='station', lat=39, lon=140, aliases=[])

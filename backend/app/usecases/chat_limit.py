@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import asyncio
-from functools import lru_cache
-from contextvars import ContextVar
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
+from functools import lru_cache
 from time import monotonic
 
 

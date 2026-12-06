@@ -506,6 +506,7 @@ def test_previous_state_skips_need_date_between_ok_rows(repos):
 async def test_saved_view_repairs_legacy_lunch_numbers():
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
+
     from app.usecases.saved_plans import _view
     payload = plan(state(DAY), NOW, fair(DAY), data=get_planning_data()).model_dump(mode="json")
     activity = next(s for s in payload["slots"] if s["kind"] == "activity")

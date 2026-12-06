@@ -1,18 +1,20 @@
 """Round 10 offline regressions."""
 from datetime import datetime
 from types import SimpleNamespace
+
 import pytest
+from planning_fakes import fair
+from test_planning_edit_engine import run, setup
+
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanState
 from app.usecases.catalog_answers import access_answer, seasonal_food_answer
-from app.usecases.chat_turn import stream_chat_turn, budget_instruction
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, apply_args, run_plan_day
+from app.usecases.chat_turn import budget_instruction, stream_chat_turn
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, apply_args, run_plan_day
+from app.usecases.planning import experience
 from app.usecases.planning.dates import JST
 from app.usecases.planning.engine import plan
-from app.usecases.planning import experience
-from planning_fakes import fair
-from test_planning_edit_engine import setup, run
 
 D = get_planning_data()
 NOW = datetime(2026, 11, 9, 10, tzinfo=JST)
