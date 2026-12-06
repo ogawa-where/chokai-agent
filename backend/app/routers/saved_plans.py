@@ -71,7 +71,7 @@ async def delete(saved_id: SavedPlanId, user: CurrentUser) -> Response:
 
 @alias_router.patch("/{saved_id}", status_code=204)
 @router.patch("/{saved_id}", status_code=204)
-async def rename(payload: SavedPlanPatch, saved_id: SavedPlanId, user: CurrentUser):
+async def rename(payload: SavedPlanPatch, saved_id: SavedPlanId, user: CurrentUser) -> Response:
     try:
         await saved_plans.rename(get_repos(), user, saved_id, title=payload.title, restore=payload.restore)
     except saved_plans.SavedNotFound as e:
