@@ -26,10 +26,10 @@ class EndpointPool:
 
     def urls(self, settings):
         profile, primary, _ = active_profile(settings)
-        extras = settings.vllm_extra_base_urls.split(',') if profile == 'detailed' else []
-        if not any(u.strip() for u in extras):
+        extras = settings.extra_base_urls if profile == 'detailed' else []
+        if not extras:
             return [primary]
-        return list(dict.fromkeys([primary.rstrip('/'), *(u.strip().rstrip('/') for u in extras if u.strip())]))
+        return list(dict.fromkeys([primary.rstrip('/'), *extras]))
 
     def pick(self, settings, exclude=None):
         urls = self.urls(settings)
