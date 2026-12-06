@@ -12,11 +12,12 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cache
 from time import monotonic
+from types import SimpleNamespace
 from typing import Protocol
 
 from pydantic import ValidationError
@@ -413,6 +414,169 @@ async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo
     return _previous_index(rows, len(rows) - 1) is not None
 
 
+def _question_key(raw: dict) -> str | None:
+    """payload（dict）が今出している問いのキー。日付・開始時刻の問いはその名前、問いが無ければ None。"""
+    status = raw.get("status")
+    return ("visit_date" if status == "need_date" else "start_time" if status == "need_time"
+            else (raw.get("question") or {}).get("key") if status == "need_question" or (raw.get("question") or {}).get("kind") == "lunch" else None)
+
+
+EventSpec = tuple[str, dict]  # (events の kind, data)
+
+
+def _edit_events(payload: PlanPayload, previous_seq: int) -> Iterator[EventSpec]:
+    """編集の依頼と結果のイベント。編集ツールの記録があればそれを、無ければ履歴の edit 行から作る。"""
+    edit_log = (payload.__pydantic_private__ or {}).get('_edit_tool_log')
+    if edit_log:
+        yield 'edit_requested', edit_log['request']
+        yield 'edit_result', edit_log['result']
+    for entry in payload.plan_state.history:
+        if not edit_log and entry.kind == 'edit' and entry.seq > previous_seq:
+            intent, _, target = (entry.target or '').partition(':')
+            detail = json.loads(entry.change or '{}')
+            yield 'edit_requested', {'source': 'text', 'ops': detail.get('ops', []), 'intent': intent, 'target': target}
+            yield 'edit_result', {'status': entry.reason, 'applied': detail.get('applied', []), 'not_applied': detail.get('not_applied', []), 'reason': detail.get('reason', 'already'), 'options': detail.get('options', [])}
+
+
+def _intake_events(payload: PlanPayload, previous: SnapshotRow | None, trigger: str, action: PlanAction | None,
+                   previous_seq: int, old_key: str | None) -> Iterator[EventSpec]:
+    """前の snapshot との差から作る問いまわりのイベント（質問文の候補・見送り・目的地・出発点・滞在・開始時刻）。
+
+    書く側が途中で失敗したときに、それまでの分は書けているよう、遅延評価の generator にしてある。
+    """
+    writer_log = (payload.__pydantic_private__ or {}).get('_question_writer_log')
+    if writer_log:
+        yield 'question_candidates', {
+            'ids': [c['id'] for c in writer_log['candidates']], 'kinds': [c['kind'] for c in writer_log['candidates']]}
+        yield 'question_chosen', writer_log['chosen']
+        yield 'question_text', {'text': writer_log['text'], 'reason': writer_log['reason']}
+    old_asked = ((previous.payload.get('plan_state') or {}).get('asked') or []) if previous else []
+    if 'agentq_stop_requested' in payload.plan_state.asked and 'agentq_stop_requested' not in old_asked:
+        yield 'question_stop', {}
+    old_asked = set((previous.payload.get("plan_state") or {}).get("asked", [])) if previous else set()
+    for marker in payload.plan_state.asked:
+        if marker in old_asked:
+            continue
+        if marker.startswith("skip:"):
+            _, skipped_key, reason = marker.split(":", 2)
+            if reason != "known":
+                yield "question_skipped", {"key": skipped_key, "reason": reason}
+        elif marker == "premise_shown":
+            yield "premise_shown", {
+                "keys": [k for k in ("party_count", "has_car", "effort", "origin") if "premise:" + k in payload.plan_state.asked]}
+
+    def point_mode(key, point):
+        value = str(action.value) if action and action.key == key else ''
+        if value.startswith(('here:', 'tap:')):
+            return value.split(':', 1)[0]
+        if old_key == key:
+            return 'question'
+        if trigger == 'chat':
+            return 'chat'
+        return 'here' if point and point.status == 'device' else 'search'
+
+    destination = payload.plan_state.destination
+    old_destination = (previous.payload.get('plan_state') or {}).get('destination') if previous else None
+    if (destination.model_dump(mode='json') if destination else None) != old_destination or (action and action.key in ('destination', 'destination_same')) or any(h.seq > previous_seq and (h.kind == 'destination' or (h.kind == 'edit' and h.target == 'destination')) for h in payload.plan_state.history):
+        detail = {'mode': point_mode('destination', destination), 'same': destination is None}
+        if destination:
+            detail.update(ref=destination.ref, lat=round(destination.lat, 2), lon=round(destination.lon, 2))
+        yield 'destination_set', detail
+    origin = payload.plan_state.origin
+    old_origin = (previous.payload.get('plan_state') or {}).get('origin') if previous else None
+    if origin and origin.model_dump(mode='json') != old_origin:
+        yield 'origin_set', {
+            'kind': origin.kind, 'ref': origin.ref, 'lat': round(origin.lat, 2), 'lon': round(origin.lon, 2),
+            'mode': point_mode('origin', origin),
+            'via': 'device' if origin.status == 'device' else 'text' if trigger == 'chat' or (action and action.key == 'origin' and not str(action.value).startswith(('here:', 'tap:', 'ORG-', 'SITE-'))) else 'tap'}
+    for h in payload.plan_state.history:
+        if h.seq > previous_seq and h.kind == 'stay':
+            yield 'stay_length_set', {
+                'choice': h.target, 'start': payload.plan_state.conditions.start_time.value,
+                'end': payload.plan_state.conditions.end_time.value, 'capped': h.reason == 'capped'}
+    for marker in set(payload.plan_state.asked) - old_asked:
+        if marker.startswith('start_past:'):
+            stated = int(marker.split(':')[1])
+            # Capture the engine's answer-time clock, without consulting a clock here.
+            now_value = next((int(h.change) for h in reversed(payload.plan_state.history) if h.kind == 'start_past' and h.target == str(stated)), stated)
+            yield 'start_time_past_asked', {'stated': stated, 'now': now_value}
+
+
+def _question_events(payload: PlanPayload, snapshot_id: int, trigger: str, action: PlanAction | None,
+                     answer_via: str | None, key: str | None, old_key: str | None,
+                     logged: set[str | None]) -> Iterator[EventSpec]:
+    """問いを出した・答えられたイベント。logged は、これまでの snapshot で記録済みの問いのキー。"""
+    if key and key not in logged:
+        yield "question_asked", {"key": key, "index": len(logged - {None})}
+    if old_key and (trigger == "chat" or answer_via or (action and (action.kind == "skip_question" or action.key == "values"))):
+        via = "skip" if action and action.kind == "skip_question" else "text" if trigger == "chat" else answer_via or "tap"
+        yield "question_answered", {"key": old_key, "via": via, **({"snapshot_id": snapshot_id, "chosen_values": payload.plan_state.chosen_values} if old_key == "values" else {})}
+
+
+def _experience_events(payload: PlanPayload, previous: SnapshotRow | None, snapshot_id: int, previous_seq: int,
+                       answer_via: str | None) -> Iterator[EventSpec]:
+    """今回の履歴（plan_state.history の新しい行）のうち、体験・選択・価値・昼食の行から作るイベント。"""
+    liked = sorted(tag for tag, i in payload.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid)
+    for h in payload.plan_state.history:
+        if h.seq <= previous_seq or h.kind not in ("experience", "choose", "value", "lunch"):
+            continue
+        if h.kind == "choose" and h.reason == "values":
+            continue  # 価値の問いへの答えは question_answered と value_observed に残る（体験の札の選択と混ぜない）
+        event = {"snapshot_id": snapshot_id}
+        if h.kind == "lunch":
+            kind = "lunch_chosen"
+            event.update(json.loads(h.change or "{}"))
+            selected_lunch = next((x.lunch for x in payload.slots if x.lunch), None)
+            if event.get("spot_id") is None and selected_lunch:
+                event["spot_id"] = selected_lunch.spot_id
+            old_question = (previous.payload.get("question") or {}) if previous else {}
+            source = "question" if answer_via and old_question.get("key") == "lunch" else h.reason
+            event["source"] = source
+        elif h.kind == "value":
+            parts = (h.change or "").split()
+            if len(parts) != 3:
+                continue
+            kind = "value_observed"
+            event.update(value=h.target, v=float(parts[0].removeprefix("v=")),
+                         w=float(parts[1].removeprefix("w=")), status=parts[2], source=h.reason)
+        elif h.kind == "experience":
+            event["liked"] = liked
+            if h.target in ("options", "ask"):
+                kind = "options_shown"
+                event.update(decision=h.target, options=h.change.split(",") if h.change else [])
+            elif h.target == "clear":
+                kind = "experience_clear"
+            else:
+                continue
+        elif h.target in ("omakase", "skip"):
+            kind = "option_omakase" if h.target == "omakase" else "option_skipped"
+            event["via"] = h.reason
+        else:
+            kind = "option_chosen"
+            event.update(choice=h.target, via=h.reason)
+        yield kind, event
+
+
+def _plan_count_events(payload: PlanPayload, previous: SnapshotRow | None, snapshot_id: int) -> list[EventSpec]:
+    """成立したプランの件数（activity_count）と、追加の提案・追加（addon_offered・addon_added）のイベント。"""
+    st = payload.plan_state
+    activities = [x for x in payload.slots if x.activity_id]
+    lunch = next((x.lunch for x in payload.slots if x.lunch), None)
+    events: list[EventSpec] = [("activity_count", {
+        "snapshot_id": snapshot_id, "total": len(activities),
+        "morning": sum(x.slot == "morning" for x in activities),
+        "afternoon": sum(x.slot == "afternoon" for x in activities),
+        "pace": pace_for(SimpleNamespace(day_shape=st.day, chosen_values=st.chosen_values, effort=st.conditions.effort.value)),
+        "lunch_spot_id": lunch.spot_id if lunch else None, "packed": bool(lunch and lunch.packed)})]
+    if payload.addon_offer:
+        events.append(("addon_offered", {
+            "activity_id": payload.addon_offer.activity_id, "spare_minutes": payload.addon_offer.spare_minutes}))
+    if (st.day.addon and st.day.addon in {x.activity_id for x in activities}
+            and (not previous or st.day.addon not in {x.get("activity_id") for x in previous.payload.get("slots", [])})):
+        events.append(("addon_added", {"activity_id": st.day.addon}))
+    return events
+
+
 async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
                          action: PlanAction | None, undo_of: int | None, *, answer_via: str | None = None) -> SnapshotRow:
     """snapshot を先に書き、通ってから嗜好を書く（snapshot が書けなければ嗜好も変えない）。
@@ -462,156 +626,27 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     payload.snapshot_id = snap.id  # 応答（/plan・/chat の plan）に載せる。登録はこの id を送る（§5.1 C）
     await repos.set_preferences(user_id, prefs)
     await _record_event(repos, user_id, conversation_id, snap, trigger, action, undo_of)
-    edit_log = (payload.__pydantic_private__ or {}).get('_edit_tool_log')
-    if edit_log:
-        await repos.add_event(user_id, conversation_id, 'edit_requested', edit_log['request'])
-        await repos.add_event(user_id, conversation_id, 'edit_result', edit_log['result'])
-    for entry in payload.plan_state.history:
-        if not edit_log and entry.kind == 'edit' and entry.seq > previous_seq:
-            intent, _, target = (entry.target or '').partition(':')
-            detail = json.loads(entry.change or '{}')
-            await repos.add_event(user_id, conversation_id, 'edit_requested', {'source': 'text', 'ops': detail.get('ops', []), 'intent': intent, 'target': target})
-            await repos.add_event(user_id, conversation_id, 'edit_result', {'status': entry.reason, 'applied': detail.get('applied', []), 'not_applied': detail.get('not_applied', []), 'reason': detail.get('reason', 'already'), 'options': detail.get('options', [])})
-    def question_key(raw):
-        status = raw.get("status")
-        return ("visit_date" if status == "need_date" else "start_time" if status == "need_time"
-                else (raw.get("question") or {}).get("key") if status == "need_question" or (raw.get("question") or {}).get("kind") == "lunch" else None)
-
-    key = question_key(payload.model_dump(mode="json"))
-    old_key = question_key(previous.payload) if previous else None
+    for kind, data in _edit_events(payload, previous_seq):
+        await repos.add_event(user_id, conversation_id, kind, data)
+    key = _question_key(payload.model_dump(mode="json"))
+    old_key = _question_key(previous.payload) if previous else None
     try:
-        writer_log = (payload.__pydantic_private__ or {}).get('_question_writer_log')
-        if writer_log:
-            await repos.add_event(user_id, conversation_id, 'question_candidates', {
-                'ids': [c['id'] for c in writer_log['candidates']], 'kinds': [c['kind'] for c in writer_log['candidates']]})
-            await repos.add_event(user_id, conversation_id, 'question_chosen', writer_log['chosen'])
-            await repos.add_event(user_id, conversation_id, 'question_text', {
-                'text': writer_log['text'], 'reason': writer_log['reason']})
-        old_asked = ((previous.payload.get('plan_state') or {}).get('asked') or []) if previous else []
-        if 'agentq_stop_requested' in payload.plan_state.asked and 'agentq_stop_requested' not in old_asked:
-            await repos.add_event(user_id, conversation_id, 'question_stop', {})
-        old_asked = set((previous.payload.get("plan_state") or {}).get("asked", [])) if previous else set()
-        for marker in payload.plan_state.asked:
-            if marker in old_asked:
-                continue
-            if marker.startswith("skip:"):
-                _, skipped_key, reason = marker.split(":", 2)
-                if reason != "known":
-                    await repos.add_event(user_id, conversation_id, "question_skipped", {"key": skipped_key, "reason": reason})
-            elif marker == "premise_shown":
-                await repos.add_event(user_id, conversation_id, "premise_shown", {
-                    "keys": [k for k in ("party_count", "has_car", "effort", "origin") if "premise:" + k in payload.plan_state.asked]})
-        def point_mode(key, point):
-            value = str(action.value) if action and action.key == key else ''
-            if value.startswith(('here:', 'tap:')):
-                return value.split(':', 1)[0]
-            if old_key == key:
-                return 'question'
-            if trigger == 'chat':
-                return 'chat'
-            return 'here' if point and point.status == 'device' else 'search'
-
-        destination = payload.plan_state.destination
-        old_destination = (previous.payload.get('plan_state') or {}).get('destination') if previous else None
-        if (destination.model_dump(mode='json') if destination else None) != old_destination or (action and action.key in ('destination', 'destination_same')) or any(h.seq > previous_seq and (h.kind == 'destination' or (h.kind == 'edit' and h.target == 'destination')) for h in payload.plan_state.history):
-            detail = {'mode': point_mode('destination', destination), 'same': destination is None}
-            if destination:
-                detail.update(ref=destination.ref, lat=round(destination.lat, 2), lon=round(destination.lon, 2))
-            await repos.add_event(user_id, conversation_id, 'destination_set', detail)
-        origin = payload.plan_state.origin
-        old_origin = (previous.payload.get('plan_state') or {}).get('origin') if previous else None
-        if origin and origin.model_dump(mode='json') != old_origin:
-            await repos.add_event(user_id,conversation_id,'origin_set',{
-                'kind':origin.kind,'ref':origin.ref,'lat':round(origin.lat,2),'lon':round(origin.lon,2),
-                'mode': point_mode('origin', origin),
-                'via':'device' if origin.status=='device' else 'text' if trigger=='chat' or (action and action.key=='origin' and not str(action.value).startswith(('here:', 'tap:', 'ORG-', 'SITE-'))) else 'tap'})
-        for h in payload.plan_state.history:
-            if h.seq > previous_seq and h.kind == 'stay':
-                await repos.add_event(user_id,conversation_id,'stay_length_set',{
-                    'choice':h.target,'start':payload.plan_state.conditions.start_time.value,
-                    'end':payload.plan_state.conditions.end_time.value,'capped':h.reason=='capped'})
-        for marker in set(payload.plan_state.asked)-old_asked:
-            if marker.startswith('start_past:'):
-                stated = int(marker.split(':')[1])
-                # Capture the engine's answer-time clock, without consulting a clock here.
-                now_value = next((int(h.change) for h in reversed(payload.plan_state.history) if h.kind=='start_past' and h.target==str(stated)), stated)
-                await repos.add_event(user_id,conversation_id,'start_time_past_asked',{'stated':stated,'now':now_value})
+        for kind, data in _intake_events(payload, previous, trigger, action, previous_seq, old_key):
+            await repos.add_event(user_id, conversation_id, kind, data)
         # Each earlier snapshot is durable evidence that its question was logged.
         rows = await repos.list_snapshots(conversation_id)
-        logged = {question_key(r.payload) for r in rows if r.id != snap.id}
-        if key and key not in logged:
-            await repos.add_event(user_id, conversation_id, "question_asked",
-                                  {"key": key, "index": len(logged - {None})})
-        if old_key and (trigger == "chat" or answer_via or (action and (action.kind == "skip_question" or action.key == "values"))):
-            via = "skip" if action and action.kind == "skip_question" else "text" if trigger == "chat" else answer_via or "tap"
-            await repos.add_event(user_id, conversation_id, "question_answered", {"key": old_key, "via": via, **({"snapshot_id": snap.id, "chosen_values": payload.plan_state.chosen_values} if old_key == "values" else {})})
+        logged = {_question_key(r.payload) for r in rows if r.id != snap.id}
+        for kind, data in _question_events(payload, snap.id, trigger, action, answer_via, key, old_key, logged):
+            await repos.add_event(user_id, conversation_id, kind, data)
     except Exception as e:  # noqa: BLE001 - 意図イベントの保存失敗は記録して続ける
         logger.warning("intake event write failed: %s", e)
-    liked = sorted(tag for tag, i in payload.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid)
-    for h in payload.plan_state.history:
-        if h.seq <= previous_seq or h.kind not in ("experience", "choose", "value", "lunch"):
-            continue
-        if h.kind == "choose" and h.reason == "values":
-            continue  # 価値の問いへの答えは question_answered と value_observed に残る（体験の札の選択と混ぜない）
-        event = {"snapshot_id": snap.id}
-        if h.kind == "lunch":
-            kind = "lunch_chosen"
-            event.update(json.loads(h.change or "{}"))
-            selected_lunch = next((x.lunch for x in payload.slots if x.lunch), None)
-            if event.get("spot_id") is None and selected_lunch:
-                event["spot_id"] = selected_lunch.spot_id
-            old_question = (previous.payload.get("question") or {}) if previous else {}
-            source = "question" if answer_via and old_question.get("key") == "lunch" else h.reason
-            event["source"] = source
-        elif h.kind == "value":
-            parts = (h.change or "").split()
-            if len(parts) != 3:
-                continue
-            kind = "value_observed"
-            event.update(value=h.target, v=float(parts[0].removeprefix("v=")),
-                         w=float(parts[1].removeprefix("w=")), status=parts[2], source=h.reason)
-        elif h.kind == "choose" and h.reason == "values":
-            if not previous and trigger == "chat":
-                await repos.add_event(user_id, conversation_id, "question_answered", {
-                    "key": "values", "via": "words", "snapshot_id": snap.id,
-                    "chosen_values": payload.plan_state.chosen_values})
-            continue
-        elif h.kind == "experience":
-            event["liked"] = liked
-            if h.target in ("options", "ask"):
-                kind = "options_shown"
-                event.update(decision=h.target, options=h.change.split(",") if h.change else [])
-            elif h.target == "clear":
-                kind = "experience_clear"
-            else:
-                continue
-        elif h.target in ("omakase", "skip"):
-            kind = "option_omakase" if h.target == "omakase" else "option_skipped"
-            event["via"] = h.reason
-        else:
-            kind = "option_chosen"
-            event.update(choice=h.target, via=h.reason)
-        await add_event_quietly(repos, logger, "experience event write failed: %s", user_id, conversation_id, kind, event)
+    for kind, data in _experience_events(payload, previous, snap.id, previous_seq, answer_via):
+        await add_event_quietly(repos, logger, "experience event write failed: %s", user_id, conversation_id, kind, data)
     if payload.status == "ok":
-        from types import SimpleNamespace
-
-        st = payload.plan_state
-        activities = [x for x in payload.slots if x.activity_id]
-        lunch = next((x.lunch for x in payload.slots if x.lunch), None)
-        event = {
-            "snapshot_id": snap.id, "total": len(activities),
-            "morning": sum(x.slot == "morning" for x in activities),
-            "afternoon": sum(x.slot == "afternoon" for x in activities),
-            "pace": pace_for(SimpleNamespace(day_shape=st.day, chosen_values=st.chosen_values, effort=st.conditions.effort.value)),
-            "lunch_spot_id": lunch.spot_id if lunch else None, "packed": bool(lunch and lunch.packed)}
+        count_events = _plan_count_events(payload, previous, snap.id)
         try:
-            await repos.add_event(user_id, conversation_id, "activity_count", event)
-            if payload.addon_offer:
-                await repos.add_event(user_id, conversation_id, "addon_offered", {
-                    "activity_id": payload.addon_offer.activity_id, "spare_minutes": payload.addon_offer.spare_minutes})
-            if (st.day.addon and st.day.addon in {x.activity_id for x in activities}
-                    and (not previous or st.day.addon not in {x.get("activity_id") for x in previous.payload.get("slots", [])})):
-                await repos.add_event(user_id, conversation_id, "addon_added", {"activity_id": st.day.addon})
+            for kind, data in count_events:
+                await repos.add_event(user_id, conversation_id, kind, data)
         except Exception as e:  # noqa: BLE001 - 回数イベントの保存失敗は記録して続ける
             logger.warning("activity count event write failed: %s", e)
     return snap
