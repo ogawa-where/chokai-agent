@@ -368,6 +368,11 @@ class KnowledgeStore:
         self._lock = threading.Lock()
         self._model_lock = threading.Lock()
 
+    @property
+    def is_indexed(self) -> bool:
+        """密ベクトルのインデックスを構築済みか（/health の表示用）。"""
+        return self._dense_docs is not None
+
     # --- インデックス構築 -------------------------------------------------
 
     def _fingerprint(self) -> str:
@@ -647,6 +652,21 @@ class KnowledgeStore:
 # ---------------------------------------------------------------------------
 # CLI（動作確認用）: python -m app.crud.knowledge_store "丸池様はなぜ青い"
 # ---------------------------------------------------------------------------
+
+
+def find_section_indices(store: KnowledgeStore, path: str, heading: str) -> set[int]:
+    """資料名（拡張子なし・「NN編 名前」の形も可）と見出し（末尾だけも可）に合う節の番号を返す。chunks だけを見る。"""
+    found: set[int] = set()
+    for chunk in store.chunks:
+        title = chunk.doc.removesuffix(".md")
+        label = re.sub(r"^(\d+)_(.*)$", r"\1編 \2", title)
+        if path not in (chunk.doc, title, label):
+            continue
+        headings = chunk.heading_path
+        if heading not in (" > ".join(headings), headings[-1] if headings else ""):
+            continue
+        found.add(chunk.section_idx)
+    return found
 
 
 def _main() -> None:
