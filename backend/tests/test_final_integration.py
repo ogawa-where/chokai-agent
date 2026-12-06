@@ -42,8 +42,8 @@ from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.dates import JST
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.tools import ToolContext, rare_terms
+from tests.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.planning_fakes import NOW, fair
-from tests.test_chat_turn import ScriptedChatModel, collect, kinds, only
 from tests.test_tools import FakeStore, hit, run_search
 
 OCT = datetime(2026, 10, 12, 10, 0, tzinfo=JST)

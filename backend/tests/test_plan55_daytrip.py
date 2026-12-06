@@ -68,7 +68,7 @@ def test_scope_intake_keeps_other_sentences():
 async def test_scope_guard_replaces_saved_answer(lang, text):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     model = ScriptedChatModel(script=[{'tool_calls': [{'name': 'scope_note', 'args': {}}]}, {'content': text}])
     events = [e async for e in stream_chat_turn(
         [{'role': 'user', 'content': '相談があります' if lang == 'ja' else 'I need some advice'}],

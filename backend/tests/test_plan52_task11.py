@@ -10,8 +10,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from app.core.settings import Settings
 from app.usecases.plan_day import PlanTurn
+from tests.chat_fakes import SEARCH_STEP, ScriptedChatModel, collect, only, store  # noqa: F401
 from tests.test_chat_plan import _shown_turn, turn
-from tests.test_chat_turn import SEARCH_STEP, ScriptedChatModel, collect, only, store  # noqa: F401
 
 QUESTIONS = [('L2-EN-FIRST-001:4', 'What time does Apon Nishihama close?'),
  ('L2-EN-FIRST-003:2', 'Why did you choose this plan?'),

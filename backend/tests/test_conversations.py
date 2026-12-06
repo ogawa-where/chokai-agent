@@ -632,8 +632,8 @@ import re  # noqa: E402
 
 from app.core.settings import Settings  # noqa: E402
 from app.routers import route as route_router  # noqa: E402
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, store  # noqa: E402,F401
 from tests.test_chat_plan import MSG, PLAN_STEP  # noqa: E402
-from tests.test_chat_turn import ANSWER, SEARCH_STEP, ScriptedChatModel, store  # noqa: E402,F401
 
 JA_CHARS = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 EN_HEADERS = {"Accept-Language": "en-US,en;q=0.9"}

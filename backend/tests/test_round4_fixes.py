@@ -12,7 +12,7 @@ from app.usecases.consultation_answers import rain_plan_answer
 from app.usecases.plan_day import PlanTurn, recognized_plan_request
 from app.usecases.planning.dates import JST
 from app.usecases.travel_estimate import known_route_answer
-from tests.test_chat_turn import ANSWER, SEARCH_STEP, ScriptedChatModel
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel
 
 
 async def answer(text, turn=None, **kwargs):

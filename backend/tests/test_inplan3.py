@@ -8,7 +8,7 @@ from app.core.settings import Settings
 from app.schemas.plan import PlanPayload
 from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
-from tests.test_chat_turn import ScriptedChatModel, store  # noqa: F401
+from tests.chat_fakes import ScriptedChatModel, store  # noqa: F401
 
 
 @pytest.fixture

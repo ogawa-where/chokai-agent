@@ -718,7 +718,7 @@ def test_b4_unparsed_datetime_hint_once(lang, text):
 async def test_b4_pending_fact_stream_does_not_resume_date_intake():
     from app.schemas.knowledge import SearchResult
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     from tests.test_tools import FakeStore, hit
     text = 'Are the Kujukushima in Kisakata islands out at sea?'
     fact = 'The Kujukushima are now islands on land.'
@@ -800,7 +800,7 @@ def test_b4_more_experience_boundaries(text):
 async def test_b4_more_phrasings_turn_cards_without_llm():
     from app.schemas.knowledge import SearchResult
     from app.usecases.planning.preferences import _push_history
-    from tests.test_chat_turn import ScriptedChatModel, collect, only
+    from tests.chat_fakes import ScriptedChatModel, collect, only
     from tests.test_experience_step import decision, liked
     from tests.test_tools import FakeStore, hit
     st = liked('water')

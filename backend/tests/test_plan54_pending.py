@@ -177,7 +177,7 @@ async def _graph_tools(text, shown):
     from app.core.settings import Settings
     from app.usecases.chat_turn import TOOLS, build_graph
     from app.usecases.plan_day import PlanTurn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     model = ScriptedChatModel(script=[{'content': 'A response.'}])
     turn = PlanTurn(plan_payload=shown, user_text=text, lang=lang(text))
     graph = build_graph(model, settings=Settings(), tools=[t for t in TOOLS if t.name in ('scope_note', 'search_knowledge', 'plan_day')])

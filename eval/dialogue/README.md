@@ -91,10 +91,10 @@ L1 が落ちたら、設計書 §5.3 の分類（(a) システム／(b) ケー�
 
 ### kind = `chat_turn`（14件）
 
-`stream_chat_turn(messages=[{"role": "user", "content": user_text}], llm=ScriptedChatModel(script=script), store=FakeStore（tests/test_chat_turn.py の store fixture）,
+`stream_chat_turn(messages=[{"role": "user", "content": user_text}], llm=ScriptedChatModel(script=script), store=FakeStore（tests/chat_fakes.py の store fixture）,
 plan_turn=PlanTurn(now=now, weather=fair(日付), lang=lang), plan_state=…, plan_payload=…)`。`shown`・`state` は apply_args と同じ。
 
-- `script`：`tests/test_chat_turn.ScriptedChatModel` の台本をそのまま書いた。1手は
+- `script`：`tests/chat_fakes.ScriptedChatModel` の台本をそのまま書いた。1手は
   `{"tool_calls": [{"name": "plan_day"|"search_knowledge"|"grep_knowledge", "id": "...", "args": {...}}], "preamble": "（任意。ツール呼び出しと同じ生成の本文）"}`
   か `{"content": "本文"}`。依頼文の `{"tool": …}`／`{"text": …}` の形は使っていない（既存の fake にそのまま渡せるため）。
   検索の結果は store fixture のもの（丸池様の1件）。本文は既存テストの `ANSWER`・`FACT` と同じ文。

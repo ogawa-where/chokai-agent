@@ -237,8 +237,10 @@ async def test_en_edit008_pick_lunch_is_set_lunch_and_repeat_differs():
 
 @pytest.mark.asyncio
 async def test_en_edit008_chat_turn_routes_pick_lunch_to_code_reply():
-    from tests.test_chat_turn import FakeStore, GrepResult, ScriptedChatModel, SearchResult, collect, hit, only  # noqa: F401
-    from tests.test_chat_turn import store as _store
+    from app.schemas.knowledge import GrepResult, SearchResult  # noqa: F401
+    from tests.chat_fakes import ScriptedChatModel, collect, only  # noqa: F401
+    from tests.test_tools import FakeStore, hit  # noqa: F401
+
     day = date(2026, 10, 28)
     st = state(day, party_size=2, start_time=540, end_time=960, has_car=True)
     _origin(st, 'ORG-0011')

@@ -26,7 +26,7 @@ from app.usecases.plan_day import (
 )
 from app.usecases.planning.engine import plan
 from tests import planning_fakes as fake
-from tests.test_chat_turn import ScriptedChatModel, collect, store  # noqa: F401
+from tests.chat_fakes import ScriptedChatModel, collect, store  # noqa: F401
 
 
 def load_cases():
