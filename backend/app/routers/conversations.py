@@ -91,7 +91,7 @@ async def cancel_by_client_turn(payload: CancelByClientTurnRequest,
 
 @router.patch('/{conversation_id}', status_code=204)
 async def update(payload: ConversationPatch, conversation_id: ConversationId,
-                 user: CurrentUser):
+                 user: CurrentUser) -> Response:
     try:
         await conversations.update_conversation(get_repos(), user, conversation_id, title=payload.title,
                                                 pinned=payload.pinned, restore=payload.restore)
@@ -101,7 +101,7 @@ async def update(payload: ConversationPatch, conversation_id: ConversationId,
 
 
 @router.delete('/{conversation_id}', status_code=204)
-async def delete(conversation_id: ConversationId, user: CurrentUser):
+async def delete(conversation_id: ConversationId, user: CurrentUser) -> Response:
     try:
         await conversations.delete_conversation(get_repos(), user, conversation_id, utcnow())
     except conversations.ConversationNotFound as e:
