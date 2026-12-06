@@ -70,8 +70,6 @@ import {
   createConversation,
   getLatestConversation,
   getConversation,
-  getProposals,
-  type Proposal,
   getConversationOrNull,
   isPlanNote,
   type ConversationDetail,
@@ -81,6 +79,7 @@ import { postPlan as defaultPostPlan, cancelTurn, planUpdateNote, type PlanActio
 import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
 import { useMobileDrawer } from "../lib/useMobileDrawer";
+import { useProposalList } from "../lib/useProposalList";
 import { useRebuildingNotice } from "../lib/useRebuildingNotice";
 import { AssistantAnswer } from "./AssistantAnswer";
 import {
@@ -951,27 +950,10 @@ export function ChatScreen({
     } finally { if (mountedRef.current) setLoadState("ready"); }
   };
   const plan = planner.plan;
-  const [comparing, setComparing] = useState(false);
-  const [proposals, setProposals] = useState<Proposal[]>([]);
   // 案の一覧の取得：失敗を黙って隠さず、1行と「もう一度」を出す（2026-11-06 B7）。
-  const [proposalsState, setProposalsState] = useState<"loading" | "ready" | "error">("loading");
-  const [proposalsRetry, setProposalsRetry] = useState(0);
-  const [selectedProposal, setSelectedProposal] = useState<PlanPayload | null>(null);
-  useEffect(() => {
-    let active = true;
-    setSelectedProposal(null);
-    setComparing(false);
-    setProposals([]);
-    setProposalsState("loading");
-    if (conversationId !== null && plan?.proposal_no) getProposals(conversationId).then(rows => {
-      if (active) { setProposals(rows); setProposalsState("ready"); }
-    }).catch(e => {
-      if (!active) return;
-      if (e instanceof AuthError) onAuthError?.();
-      else setProposalsState("error");
-    });
-    return () => { active = false; };
-  }, [conversationId, plan?.snapshot_id, plan?.proposal_no, proposalsRetry]);
+  const {
+    comparing, setComparing, proposals, setProposals, proposalsState, setProposalsRetry, selectedProposal, setSelectedProposal,
+  } = useProposalList(conversationId, plan?.snapshot_id, plan?.proposal_no, onAuthError);
   const displayedPlan = selectedProposal ?? plan;
   const historical = !!selectedProposal && selectedProposal.snapshot_id !== plan?.snapshot_id;
   const openProposal = (payload: PlanPayload) => {
