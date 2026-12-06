@@ -11,7 +11,7 @@ router = APIRouter(tags=["knowledge"])
 
 
 @router.get("/knowledge/section", response_model=KnowledgeSection)
-async def section(user: CurrentUser, path: str = Query(max_length=300), heading: str = Query(max_length=500)):
+async def section(user: CurrentUser, path: str = Query(max_length=300), heading: str = Query(max_length=500)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     store = get_knowledge_store()
     matches = []
     for chunk in store.chunks:

@@ -6,7 +6,7 @@ router = APIRouter()
 
 
 @router.get("/areas/boundaries")
-def get_boundaries(request: Request):
+def get_boundaries(request: Request) -> Response:
     content, etag = boundaries()
     headers = {"ETag": etag, "Cache-Control": "public, max-age=86400"}
     matches = request.headers.get("if-none-match", "").split(",")

@@ -44,7 +44,7 @@ async def current_user(request: Request) -> accounts.UserRow:
     return user
 
 
-async def current_session(request: Request):
+async def current_session(request: Request) -> tuple[accounts.UserRow, accounts.SessionRow]:
     try:
         result = await accounts.resolve_current_session(get_repos(), request.cookies.get(SESSION_COOKIE), utcnow())
     except DB_ERRORS as e:
@@ -54,7 +54,7 @@ async def current_session(request: Request):
     return result
 
 
-async def require_admin(pair=Depends(current_session)) -> accounts.UserRow:
+async def require_admin(pair: tuple[accounts.UserRow, accounts.SessionRow] = Depends(current_session)) -> accounts.UserRow:
     user, session = pair
     if not accounts.session_is_admin(user, session):
         raise HTTPException(status_code=403, detail="管理者のみ使えます")
