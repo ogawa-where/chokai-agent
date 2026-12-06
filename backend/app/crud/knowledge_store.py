@@ -208,7 +208,7 @@ def _l2_normalize(x: np.ndarray) -> np.ndarray:
 class DenseEmbedder:
     """sentence-transformers（既定: ruri-v3-310m）。L2正規化済み ndarray を返す。"""
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings) -> None:
         from sentence_transformers import SentenceTransformer
 
         self.settings = settings
@@ -232,7 +232,7 @@ class DenseEmbedder:
 class SparseEmbedder:
     """bge-m3 の lexical weights（疎ベクトル）。"""
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings) -> None:
         from FlagEmbedding import BGEM3FlagModel
 
         self.settings = settings
@@ -263,7 +263,7 @@ class SparseEmbedder:
 class Reranker:
     """ruri-v3-reranker-310m（CrossEncoder）。既定 off（03編 §1.2、R12で bge から差し替え）。"""
 
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings) -> None:
         from sentence_transformers import CrossEncoder
 
         self.model = CrossEncoder(
@@ -353,7 +353,7 @@ class _LineEntry:
 class KnowledgeStore:
     """01〜12編のインメモリ・インデックス（起動時に1回だけ構築）。"""
 
-    def __init__(self, settings: Settings | None = None):
+    def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
         self.chunks, self.sections = build_corpus(self.settings)
         self.aliases = load_aliases()
