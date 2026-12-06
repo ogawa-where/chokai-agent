@@ -65,7 +65,7 @@ it("places options after assistant, hides conditions and posts an optimistic ans
   expect(JSON.parse(call[1]!.body as string)).toEqual({ conversation_id: 12, action: question.options[0].action, answer: "土田牧場" });
   resolve(new Response(JSON.stringify({ plan: { ...plan(), status: "need_date", question: null, notes: ["いつ行きますか？"] } })));
   const next = await screen.findByTestId("inline-answer", {}, { timeout: 3000 });
-  expect(screen.getAllByTestId("chat-message-user").slice(-1)[0]!.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getAllByTestId("chat-message-user").slice(-1)[0].compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 it("removes a failed optimistic answer", async () => {
   render(<ChatScreen onSend={vi.fn()} loadLatest={async () => detail()} postPlan={vi.fn().mockRejectedValue(new Error("offline"))} />);

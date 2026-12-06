@@ -64,9 +64,9 @@ export function useRouteSearch(
 ): RouteSearch {
   const enabled = conversationId != null && snapshotId != null;
   const key = `${conversationId ?? ""}:${snapshotId ?? ""}`;
-  const [selection, setSelection] = useState({
+  const [selection, setSelection] = useState<{ key: string; profile: RouteProfile }>({
     key,
-    profile: hasCar ? ("driving" as RouteProfile) : ("foot" as RouteProfile),
+    profile: hasCar ? "driving" : "foot",
   });
   const profile = selection.key === key ? selection.profile : hasCar ? "driving" : "foot";
   const [result, setResult] = useState<{
@@ -81,10 +81,10 @@ export function useRouteSearch(
   useEffect(() => {
     if (!enabled || planOrigin === null) return;
     let active = true;
-    let cached = automaticRoutes.get(conversationId!);
+    let cached = automaticRoutes.get(conversationId);
     if (!cached || cached.snapshotId !== snapshotId) {
-      cached = { snapshotId: snapshotId!, entries: new Map() };
-      automaticRoutes.set(conversationId!, cached);
+      cached = { snapshotId: snapshotId, entries: new Map() };
+      automaticRoutes.set(conversationId, cached);
     }
     let pending = cached.entries.get(profile);
     if (!pending) {
@@ -101,7 +101,7 @@ export function useRouteSearch(
           }
         : undefined;
       // 座標は backend が snapshot の origin と destination から読む。
-      pending = postRoute(conversationId!, snapshotId!, null, how, profile, "auto");
+      pending = postRoute(conversationId, snapshotId, null, how, profile, "auto");
       cached.entries.set(profile, pending);
     }
     pending.then(

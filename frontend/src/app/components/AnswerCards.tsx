@@ -75,7 +75,7 @@ function cardSlot(card: ActivityCard): Slot {
     experience: card.line ?? null, pinned: false, notices: [], access_notes: [],
     point: card.point ? { lat: card.point.lat, lon: card.point.lon, label: card.point.label ?? "" } : null,
     maps_url: card.maps_url ?? null, links: card.links ?? [],
-  } as Slot;
+  };
 }
 
 export function ActivityCardView({ card, canAdd, busy, onAdd }: {

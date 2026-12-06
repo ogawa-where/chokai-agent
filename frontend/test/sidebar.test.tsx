@@ -101,7 +101,7 @@ it("メニューの矢印・Escと名前の変更・取消", async () => {
   const rename = screen.getByRole("menuitem", { name: "名前を変更" });
   expect(rename).toHaveFocus();
   fireEvent.click(rename);
-  const input = screen.getByRole("textbox", { name: "名前を変更" }) as HTMLInputElement;
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "名前を変更" });
   expect(input.selectionStart).toBe(0);
   expect(input.selectionEnd).toBe(input.value.length);
   fireEvent.change(input, { target: { value: "新しい題" } });

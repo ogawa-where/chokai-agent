@@ -128,7 +128,7 @@ it("切り替え中の経過秒を毎秒更新し、切り替えのボタンだ�
   expect(screen.getByRole("status")).toHaveTextContent("経過 23秒");
   expect(screen.getAllByRole("button", { name: "切り替える" }).every(b => (b as HTMLButtonElement).disabled)).toBe(true);
   // 役割の絞り込みは切り替え中も使える
-  expect((screen.getByRole("button", { name: "Admin" }) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Admin" }).disabled).toBe(false);
 });
 it("英語でも概要とモデルの説明を表示する", async () => {
   setCurrentLang("en"); mockAdmin(); render(<AdminScreen {...props()} />);
