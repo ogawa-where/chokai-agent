@@ -23,6 +23,7 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
+from app.core.errors import ChokaiError
 from app.crud import osrm_client
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, UserRow
@@ -173,7 +174,7 @@ def _leg(from_no: int, to_no: int, body: dict, *, profile: Literal["driving", "f
     )
 
 
-class SnapshotNotFound(LookupError):
+class SnapshotNotFound(ChokaiError, LookupError):
     """snapshot が無い・その会話のものでない（routers は 404）。会話が他人のものなら ConversationNotFound。"""
 
 
