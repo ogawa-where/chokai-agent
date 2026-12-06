@@ -2,8 +2,10 @@
 import re
 from datetime import datetime
 
+from app.usecases.i18n import msg_text
+from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST
-from app.usecases.planning.gates import closed_msg, season_check
+from app.usecases.planning.gates import blueline_closed, closed_msg, road1_applies, season_check
 from app.usecases.question_intent import (
     conditional_consultation,
     current_visit_question,
@@ -158,9 +160,6 @@ def access_answer(turn, data):
         if not ids:
             return None
         a = data.activities[ids[0]]
-        from app.usecases.i18n import msg_text
-        from app.usecases.planning.context import PlanContext
-        from app.usecases.planning.gates import blueline_closed, road1_applies
         state = turn.current_state().model_copy(deep=True)
         state.conditions.visit_date.value = day
         ctx = PlanContext.build(data, state, turn.now or datetime.now(JST), turn.weather)

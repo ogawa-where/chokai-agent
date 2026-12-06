@@ -5,6 +5,8 @@ import re
 import unicodedata
 from collections.abc import Sequence
 
+from app.usecases.i18n import t
+
 _INTENTS = {
     'reservation': r'予約|booking|reserv|need a reservation',
     'price': r'料金|値段|いくら|円|入場料|price|fee|cost|how much|yen',
@@ -156,7 +158,6 @@ def _compute(text, user_text, lang, tool_texts, exclude_from, payload, plan_mode
         return []
     if not intents:
         return []
-    from app.usecases.i18n import t
     if any(t(key, language) in text for key in ('answer.empty', 'answer.no_grounded') for language in ('ja', 'en')):
         return []
     grounded = _normal('\n'.join(tool_texts))

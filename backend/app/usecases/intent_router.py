@@ -9,6 +9,7 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.usecases.llm_pool import build_endpoint_model
 from app.usecases.prompts.intent import SYSTEM
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,6 @@ class Intent(BaseModel):
 
 
 def build_intent_llm(settings):
-    from app.usecases.llm_pool import build_endpoint_model
     schema = Intent.model_json_schema()
     schema["required"] = list(schema["properties"])
     return build_endpoint_model(

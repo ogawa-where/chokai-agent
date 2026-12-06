@@ -11,6 +11,8 @@ from typing import Literal
 from langchain_core.tools import StructuredTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
+from app.usecases.planning.dates import JST
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -43,7 +45,6 @@ async def shown_plan_block(turn, settings):
 
     from app.crud.activity_store import get_planning_data
     from app.usecases.plan_day import fetch_weather_context
-    from app.usecases.planning.dates import JST
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     if turn.weather is None:
         turn.weather = await fetch_weather_context(settings=settings)

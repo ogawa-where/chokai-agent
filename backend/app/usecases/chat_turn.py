@@ -91,13 +91,13 @@ from app.usecases.answer_check import (
     split_sentences,
     tidy,
 )
-from app.usecases.answer_display import clean_english_answer, clean_user_wording
+from app.usecases.answer_display import clean_english_answer, clean_user_wording, has_answer_body, preserve_answer_body
 from app.usecases.caveats import render_caveats, required_caveats
 from app.usecases.contact_check import fix_contacts
 from app.usecases.highlights import compute_highlights
 from app.usecases.i18n import t
 from app.usecases.lang import EN, JA, answer_language, language_block
-from app.usecases.llm_pool import endpoint_turn
+from app.usecases.llm_pool import build_endpoint_model, endpoint_turn
 from app.usecases.placeless import (
     _PLAN_REQUEST,
     PRESEARCH_TOP_K,
@@ -121,6 +121,7 @@ from app.usecases.plan_day import (
     unchanged_preference_text,
     wants_plan_first,
 )
+from app.usecases.planning.dates import JST, weekday_ja
 from app.usecases.prompts import SYSTEM_PROMPT
 from app.usecases.prompts.answer import (
     BUDGET_INSTRUCTION,
@@ -130,6 +131,7 @@ from app.usecases.prompts.answer import (
     RECHECK_INSTRUCTION,
     REWRITE_INSTRUCTION,
 )
+from app.usecases.proposals import comparison_answer
 from app.usecases.question_writer import plan_event_data
 from app.usecases.tools import (
     SEARCH_TOOL_NAMES,
@@ -189,7 +191,6 @@ EN_NAME_RULES = (
 def current_date_block(turn=None) -> str:
     from datetime import datetime
 
-    from app.usecases.planning.dates import JST, weekday_ja
     now = getattr(turn, 'now', None) or datetime.now(JST)
     day = now.astimezone(JST).date()
     return f"今日は{day.year}年{day.month}月{day.day}日（{weekday_ja(day)}）（日本時間）"
@@ -294,7 +295,6 @@ def to_lc_messages(messages: Iterable[Any]) -> list[BaseMessage]:
 
 def build_llm(settings: Settings):
     """vLLM（OpenAI互換）へ接続する ChatModel。LLM を知るのは usecases 層だけ（R11）。"""
-    from app.usecases.llm_pool import build_endpoint_model
 
     return build_endpoint_model(settings,
         temperature=settings.llm_temperature,
@@ -309,7 +309,6 @@ def build_llm(settings: Settings):
 
 def build_rewrite_llm(settings: Settings):
     """照合に落ちた本文の書き直し用（21編 §17。温度0・短い出力枠・流さない）。"""
-    from app.usecases.llm_pool import build_endpoint_model
 
     return build_endpoint_model(settings,
         temperature=0.0,
@@ -322,7 +321,6 @@ def build_rewrite_llm(settings: Settings):
 
 def build_writer_llm(settings: Settings):
     """問いを選び言う短い呼び出し。思考とストリーミングは使わない。"""
-    from app.usecases.llm_pool import build_endpoint_model
     return build_endpoint_model(settings,
         temperature=settings.question_writer_temperature,
         max_tokens=200, timeout=settings.question_writer_timeout_s, streaming=False,
@@ -1710,7 +1708,6 @@ async def stream_chat_turn(
             yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
                                          tool_calls=0, context_chars_used=0))
             return
-        from app.usecases.proposals import comparison_answer
         comparison = comparison_answer(turn.user_text, turn.plan_payload.comparison_proposals,
                                        turn.plan_payload.proposal_no, turn.lang)
         if comparison:
@@ -2266,7 +2263,6 @@ async def stream_chat_turn(
     # Grounding/repairs above must see the original Japanese names. This final
     # replacement also reaches the router's saved message and plan narration.
     current = final[0] if final is not None else "".join(answer)
-    from app.usecases.answer_display import has_answer_body, preserve_answer_body
     cleaned = dedupe_confirmation(dedupe_repeated_answer(strip_history_markers(clean_user_wording(clean_english_answer(current)), lang)))
     cleaned = preserve_answer_body(current, cleaned)
     if shown and shown.status.startswith('need_') and not plan_mode:
@@ -2564,7 +2560,6 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
     check = check_turn_answer(cited, sources, name_groups=groups)
     pre = (["duplicate"] if deduped != text else []) + (["citation"] if cited != deduped else [])
     if check.ok:
-        from app.usecases.answer_display import has_answer_body
         if cited.strip() and not has_answer_body(cited):
             return empty_text, sorted(set(pre + ["empty_body"]))
         if pre:
@@ -2588,7 +2583,6 @@ async def _repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_
             method = "drop"
             base = fixed if fixed.strip() else text
             fixed = drop_ungrounded_sentences(base, check_turn_answer(base, sources, name_groups=groups))
-    from app.usecases.answer_display import has_answer_body
     if not has_answer_body(fixed):
         fixed = text if set(check.kinds) <= {"name", "citation"} and has_answer_body(text) else empty_text
     logger.info("answer_check(turn): 差し替え method=%s kinds=%s violations=%s",
