@@ -708,7 +708,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
                     st = apply_action(st, PlanAction(kind='set_condition', key=k, value=value), today=now.date(), data=data, current_area=shown.area.id if shown.area else None, current_slots={}).state
                     if k == 'end_time' and consent:
                         st.conditions.end_time.value = min(value, 1290)
-                    applied.state = st
+                    applied.state = st  # noqa: B023 - act はこの分岐の中だけで呼ぶ
                     return True
                 except ValueError:
                     return False

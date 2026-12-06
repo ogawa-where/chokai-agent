@@ -350,8 +350,8 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                 barrier = threading.Barrier(2)
                 chat_payload = {'message': turn['say'], 'conversation_id': conversation_id}
                 def send():
-                    barrier.wait(timeout=timeout)
-                    future = asyncio.run_coroutine_threadsafe(stream_chat(client, chat_payload), loop)
+                    barrier.wait(timeout=timeout)  # noqa: B023 - 各ターンで作ってその場で使い切る
+                    future = asyncio.run_coroutine_threadsafe(stream_chat(client, chat_payload), loop)  # noqa: B023
                     try:
                         return future.result(timeout=timeout)
                     except BaseException:

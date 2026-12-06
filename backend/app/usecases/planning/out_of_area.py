@@ -39,7 +39,7 @@ def normalize(text):
 
 def known_place(text):
     text = normalize(text)
-    for label, lat, lon, *aliases in PLACES:
+    for label, _lat, _lon, *aliases in PLACES:
         for alias in sorted((label, *aliases), key=len, reverse=True):
             name = normalize(alias)
             # 英語は語境界、日本語は文節境界。地元の施設名中の文字列には当てない。
