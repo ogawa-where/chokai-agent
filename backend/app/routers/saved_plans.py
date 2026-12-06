@@ -8,12 +8,12 @@ DELETE /plans/saved/{id}   204（他人・無い id は 404）
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from fastapi import APIRouter, HTTPException, Response
 
 from app.core.startup import get_repos
-from app.routers._deps import current_user, utcnow
+from app.routers._deps import CurrentUser, SavedPlanId, utcnow
 from app.schemas.saved_plans import SavedArea, SavedPlanDetail, SavedPlanItem, SavedPlanPatch, SaveRequest, SaveResponse
-from app.usecases import accounts, saved_plans
+from app.usecases import saved_plans
 
 router = APIRouter(prefix="/plans/saved", tags=["saved_plans"])
 alias_router = APIRouter(prefix="/saved-plans", tags=["saved_plans"])
@@ -33,7 +33,7 @@ def _item(view: saved_plans.SavedView, lang: str = "ja") -> SavedPlanItem:
 
 @router.post("", response_model=SaveResponse, response_model_exclude_none=True, status_code=201)
 async def save(req: SaveRequest, response: Response,
-               user: accounts.UserRow = Depends(current_user)) -> SaveResponse:
+               user: CurrentUser) -> SaveResponse:
     try:
         result = await saved_plans.save(get_repos(), user, req.conversation_id, req.snapshot_id, utcnow(),
                                         lang=user.lang)
@@ -48,12 +48,12 @@ async def save(req: SaveRequest, response: Response,
 
 
 @router.get("", response_model=list[SavedPlanItem])
-async def list_saved(user: accounts.UserRow = Depends(current_user)) -> list[SavedPlanItem]:
+async def list_saved(user: CurrentUser) -> list[SavedPlanItem]:
     return [_item(v, user.lang) for v in await saved_plans.list_saved(get_repos(), user)]
 
 
 @router.get("/{saved_id}", response_model=SavedPlanDetail)
-async def get_one(saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)) -> SavedPlanDetail:
+async def get_one(saved_id: SavedPlanId, user: CurrentUser) -> SavedPlanDetail:
     view = await saved_plans.get_saved(get_repos(), user, saved_id)
     if view is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
@@ -63,7 +63,7 @@ async def get_one(saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow
 
 
 @router.delete("/{saved_id}", status_code=204)
-async def delete(saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)) -> Response:
+async def delete(saved_id: SavedPlanId, user: CurrentUser) -> Response:
     if await saved_plans.delete(get_repos(), user, saved_id, utcnow()) is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
     return Response(status_code=204)
@@ -71,7 +71,7 @@ async def delete(saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow 
 
 @alias_router.patch("/{saved_id}", status_code=204)
 @router.patch("/{saved_id}", status_code=204)
-async def rename(payload: SavedPlanPatch, saved_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)):
+async def rename(payload: SavedPlanPatch, saved_id: SavedPlanId, user: CurrentUser):
     repos = get_repos()
     row = await repos.get_saved(saved_id)
     if row is None or row.user_id != user.id or (row.deleted_at is not None and not payload.restore):

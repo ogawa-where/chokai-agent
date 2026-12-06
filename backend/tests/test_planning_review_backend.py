@@ -225,7 +225,7 @@ def test_int64_id_boundaries_are_accepted(cls, kw):
 
 
 def test_path_ids_have_int64_bounds():
-    import inspect
+    import typing
     from typing import Annotated
 
     from pydantic import TypeAdapter
@@ -233,7 +233,10 @@ def test_path_ids_have_int64_bounds():
     from app.routers import conversations as cr
     from app.routers import saved_plans as sr
     for fn, name in [(cr.get_one,'conversation_id'), (sr.get_one,'saved_id'), (sr.delete,'saved_id')]:
-        bound = inspect.signature(fn).parameters[name].default
+        # 引数は `Annotated[int, Path(ge=1, le=…)]` の別名。Annotated のメタデータから Path を取り出す。
+        hint = typing.get_type_hints(fn, include_extras=True)[name]
+        assert typing.get_origin(hint) is Annotated
+        bound = hint.__metadata__[0]
         adapter = TypeAdapter(Annotated[int, bound])
         assert adapter.validate_python(2**63-1) == 2**63-1
         for value in (0, -1, 2**63):

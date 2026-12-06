@@ -2,11 +2,11 @@
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
-from app.routers._deps import current_user
+from app.routers._deps import CurrentUser
 from app.usecases import voice
 from app.usecases.i18n import t
 
@@ -23,8 +23,8 @@ def get_limiter(request):
 
 
 @router.post('/stt')
-async def post_stt(request: Request, response: Response,
-                   lang: Literal['ja', 'en', 'auto'] = 'ja', user=Depends(current_user)):
+async def post_stt(request: Request, response: Response, user: CurrentUser,
+                   lang: Literal['ja', 'en', 'auto'] = 'ja'):
     started = time.monotonic()
     content_type = request.headers.get('content-type', '')
     if content_type.split(';', 1)[0].strip().lower() not in TYPES:

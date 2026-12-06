@@ -1,18 +1,17 @@
 """既知の資料だけから出典の本文を返す。パスをファイル操作に使わない。"""
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from app.core.startup import get_knowledge_store
-from app.routers._deps import current_user
+from app.routers._deps import CurrentUser
 from app.schemas.knowledge import KnowledgeSection
 
 router = APIRouter(tags=["knowledge"])
 
 
 @router.get("/knowledge/section", response_model=KnowledgeSection)
-async def section(path: str = Query(max_length=300), heading: str = Query(max_length=500),
-            user=Depends(current_user)):
+async def section(user: CurrentUser, path: str = Query(max_length=300), heading: str = Query(max_length=500)):
     store = get_knowledge_store()
     matches = []
     for chunk in store.chunks:
