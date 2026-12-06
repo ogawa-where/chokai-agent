@@ -70,7 +70,7 @@ async def logout(request: Request, response: Response) -> dict:
 
 
 @router.get("/me", response_model=MeResponse)
-async def me(pair=Depends(current_session)) -> MeResponse:
+async def me(pair=Depends(current_session)) -> MeResponse:  # noqa: ANN001  # UserRow.role は str・MeResponse.role は Literal で、型を付けると basedpyright が不整合を出す
     user, session = pair
     return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang, role=user.role, is_admin=accounts.session_is_admin(user, session))
 

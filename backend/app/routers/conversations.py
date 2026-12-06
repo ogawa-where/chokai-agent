@@ -7,6 +7,8 @@ GET  /conversations/{id}     会話・messages・最新 snapshot の payload と
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from fastapi import APIRouter, HTTPException, Response
 
 from app.core.startup import get_repos
@@ -29,7 +31,8 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 _NOT_FOUND = "会話が見つかりません"
 
 
-def _detail(conv, messages=(), snap=None) -> ConversationDetail:
+def _detail(conv: conversations.ConversationRow, messages: Sequence[conversations.MessageRow] = (),
+            snap: conversations.SnapshotRow | None = None) -> ConversationDetail:
     return ConversationDetail(
         conversation=ConversationOut(id=conv.id, title=conv.title, started_at=conv.started_at,
                                      last_at=conv.last_at),
@@ -110,7 +113,7 @@ async def delete(conversation_id: ConversationId, user: CurrentUser) -> Response
 
 
 @router.get("/{conversation_id}/proposals", response_model=list[ProposalOut])
-async def proposals(conversation_id: ConversationId,
+async def proposals(conversation_id: ConversationId,  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
                     user: CurrentUser):
     try:
         return await conversations.list_proposals(get_repos(), user, conversation_id)

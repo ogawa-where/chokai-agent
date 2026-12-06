@@ -15,7 +15,7 @@ TYPES = {'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac', 'audio/x-m4a',
          'audio/wav', 'audio/x-wav', 'audio/wave', 'video/webm', 'video/mp4'}
 
 
-def get_limiter(request):
+def get_limiter(request: Request) -> voice.VoiceLimiter:
     # アプリ単位で保持する（複数ワーカーにはしない）。
     if not hasattr(request.app.state, 'voice_limiter'):
         request.app.state.voice_limiter = voice.VoiceLimiter()
@@ -23,7 +23,7 @@ def get_limiter(request):
 
 
 @router.post('/stt')
-async def post_stt(request: Request, response: Response, user: CurrentUser,
+async def post_stt(request: Request, response: Response, user: CurrentUser,  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
                    lang: Literal['ja', 'en', 'auto'] = 'ja'):
     started = time.monotonic()
     content_type = request.headers.get('content-type', '')

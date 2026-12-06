@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -71,7 +72,7 @@ def reset_knowledge_store() -> None:
 
 
 @asynccontextmanager
-async def lifespan(app=None):  # pragma: no cover - routers 層から使う
+async def lifespan(app=None) -> AsyncIterator[None]:  # noqa: ANN001  # pragma: no cover - routers 層から使う。app は使わず、core 層は fastapi を知らない
     """FastAPI の lifespan。起動時にインデックスをロードする。"""
     init_knowledge_store()
     yield

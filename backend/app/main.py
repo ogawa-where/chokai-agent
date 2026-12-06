@@ -4,7 +4,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -39,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     if not settings.cookie_secure:
         logger.warning("COOKIE_SECURE が false（開発用）。本番・実験では COOKIE_SECURE=true と HTTPS にすること")
@@ -67,7 +69,7 @@ async def lifespan(app: FastAPI):
 
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     """拒否した非有限値をエラー本文へ再掲するときも、JSON の 422 を保つ。"""
-    def safe(value):
+    def safe(value: Any) -> Any:
         if isinstance(value, float) and not math.isfinite(value):
             return str(value)
         if isinstance(value, dict):

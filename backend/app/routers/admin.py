@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import require_admin
-from app.usecases import admin, llm_profile
+from app.usecases import accounts, admin, llm_profile
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -21,12 +21,12 @@ class ModelRequest(BaseModel):
 
 
 @router.get("/users")
-async def users(user=Depends(require_admin)):
+async def users(user: accounts.UserRow = Depends(require_admin)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     return await admin.users(get_repos(), user.id)
 
 
 @router.put("/users/{user_id}/role")
-async def role(user_id: int, payload: RoleRequest, user=Depends(require_admin)):
+async def role(user_id: int, payload: RoleRequest, user: accounts.UserRow = Depends(require_admin)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     try:
         return await admin.change_role(get_repos(), user.id, user_id, payload.role)
     except admin.RoleError as exc:
@@ -34,12 +34,12 @@ async def role(user_id: int, payload: RoleRequest, user=Depends(require_admin)):
 
 
 @router.get("/model")
-async def model(user=Depends(require_admin)):
+async def model(user: accounts.UserRow = Depends(require_admin)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     return await llm_profile.state.status(get_settings())
 
 
 @router.post("/model")
-async def switch_model(payload: ModelRequest, response: Response, user=Depends(require_admin)):
+async def switch_model(payload: ModelRequest, response: Response, user: accounts.UserRow = Depends(require_admin)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     try:
         started = await llm_profile.state.start(get_repos(), get_settings(), user.id, payload.target)
     except llm_profile.ProfileConflict as exc:

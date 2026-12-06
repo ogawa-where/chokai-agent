@@ -12,11 +12,13 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import aclosing
 from time import monotonic
+from typing import Any
 
 import anyio
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
+from starlette.types import Receive, Scope, Send
 
 from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
@@ -25,9 +27,10 @@ from app.routers._deps import CurrentUser, db_unavailable, utcnow
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
 from app.usecases import answer_cards, conversations, llm_profile, plan_day
-from app.usecases.chat_limit import ChatBusy, ChatCapacity, chat_capacity, get_chat_limiter
+from app.usecases.chat_limit import ChatBusy, ChatCapacity, ChatLease, chat_capacity, get_chat_limiter
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.conversation_titles import retitle
+from app.usecases.conversations import Repos
 from app.usecases.i18n import t
 from app.usecases.llm_pool import endpoint_turn
 from app.usecases.plan_day import PlanTurn
@@ -112,7 +115,7 @@ class _TurnRecord:
 
 
 @endpoint_turn(stream=True, settings_arg=2)
-async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
+async def _sse_stream(repos: Repos, prep: conversations.TurnPrep, settings: Settings,
                       ask_only: bool = False, user_text: str = "") -> AsyncIterator[str]:
     started = monotonic()
     record = _TurnRecord()
@@ -190,7 +193,8 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
         raise
 
 
-async def _queued_stream(lease, repos, prep, settings, payload):
+async def _queued_stream(lease: ChatLease, repos: Repos, prep: conversations.TurnPrep, settings: Settings,
+                         payload: ChatRequest) -> AsyncIterator[str]:
     queued = not lease.active
     try:
         while not lease.active:
@@ -217,11 +221,11 @@ async def _queued_stream(lease, repos, prep, settings, payload):
 class _ChatResponse(StreamingResponse):
     """送信処理全体を囲み、ストリーム開始前の切断でも枠を返す。"""
 
-    def __init__(self, *args, lease, **kwargs):
+    def __init__(self, *args: Any, lease: ChatLease, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.lease = lease
 
-    async def __call__(self, scope, receive, send):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         background = self.background
         self.background = None
         try:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
 from time import monotonic
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
@@ -19,7 +20,7 @@ from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, utcnow
 from app.routers.chat import SSE_HEADERS, admission_error, format_sse
 from app.schemas.plan import PlanRequest, PlanResponse
-from app.usecases import conversations, llm_profile
+from app.usecases import accounts, conversations, llm_profile
 from app.usecases.chat_limit import ChatBusy, ChatCapacity, configured_limiter, plan_admission
 from app.usecases.i18n import t
 from app.usecases.llm_pool import pick_llm_endpoint
@@ -34,7 +35,7 @@ async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, use
     if request is not None and "text/event-stream" in request.headers.get("accept", ""):
         return StreamingResponse(_plan_stream(payload, background_tasks, user), media_type="text/event-stream", headers=SSE_HEADERS)
     lease = None
-    async def admit():
+    async def admit() -> None:
         nonlocal lease
         if lease is None:
             lease = await configured_limiter(get_settings()).acquire(user.id)
@@ -49,10 +50,10 @@ async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, use
             lease.release()
 
 
-async def _plan_stream(payload, background_tasks, user):
+async def _plan_stream(payload: PlanRequest, background_tasks: BackgroundTasks, user: accounts.UserRow) -> AsyncIterator[str]:
     events = asyncio.Queue()
     lease = None
-    async def admit():
+    async def admit() -> None:
         nonlocal lease
         if lease is not None:
             return
@@ -65,7 +66,7 @@ async def _plan_stream(payload, background_tasks, user):
             except TimeoutError:
                 raise ChatCapacity() from None
         events.put_nowait({"event": "queue", "data": {"position": None}})
-    async def run():
+    async def run() -> None:
         token = plan_admission.set(admit)
         try:
             result = await _post_plan(payload, background_tasks, user)
@@ -92,7 +93,7 @@ async def _plan_stream(payload, background_tasks, user):
         await asyncio.gather(task, return_exceptions=True)
 
 
-async def _post_plan(payload, background_tasks, user):
+async def _post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: accounts.UserRow) -> PlanResponse:
     if get_settings().question_writer and llm_profile.state.switching:
         raise HTTPException(status_code=503, detail=t("model.switching", user.lang))
     try:

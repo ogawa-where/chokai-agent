@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 from datetime import UTC, datetime
+from typing import Any
 
 from app.crud.repos import (
     AdminUserRow,
@@ -133,7 +134,7 @@ class MemoryRepos:
             self._convs[conversation_id], title=title
         )
 
-    async def update_conversation(self, conversation_id: int, **values) -> None:
+    async def update_conversation(self, conversation_id: int, **values: Any) -> None:
         expected = values.pop("expected_source", None)
         row = self._convs[conversation_id]
         if row.deleted_at is None and (expected is None or row.title_source in expected):
