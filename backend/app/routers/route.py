@@ -41,7 +41,7 @@ async def get_origins(user: CurrentUser) -> list[RouteOriginItem]:
 
 
 @router.get("/places")
-async def get_places(user: CurrentUser, q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50)):
+async def get_places(user: CurrentUser, q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
     outside = known_place(q)
     if outside:
         return {'out_of_area': outside}
