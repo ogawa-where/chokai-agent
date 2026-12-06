@@ -24,7 +24,7 @@ from pydantic import ValidationError
 
 from app.core.errors import ChokaiError
 from app.core.settings import Settings, get_settings
-from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
+from app.crud.repos import PLAN_NOTE_KIND, ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
 from app.schemas.chat import ChatMessage
 from app.schemas.plan import Highlight, PlanAction, PlanPayload, PlanState, PlanTraceRow
 from app.usecases.accounts import get_preferences
@@ -61,7 +61,6 @@ HISTORY_MAX_TURNS = 20
 HISTORY_MAX_CHARS = 6_000
 TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
 TITLE_SOURCE_MANUAL = "manual"  # 利用者が付けた題（自動の題で上書きしない）
-PLAN_NOTE_KIND = "plan_note"
 UNDO_TRIGGER = "undo"
 
 logger = logging.getLogger(__name__)
