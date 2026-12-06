@@ -350,9 +350,12 @@ async def prepare_turn(repos: Repos, user: UserRow, conversation_id: int | None,
 
 
 class _HistoryRow(Protocol):
-    id: int
-    trigger: str
-    undo_of: int | None
+    @property
+    def id(self) -> int: ...
+    @property
+    def trigger(self) -> str: ...
+    @property
+    def undo_of(self) -> int | None: ...
 
 
 @dataclass(frozen=True)
@@ -510,7 +513,8 @@ def _intake_events(payload: PlanPayload, previous: SnapshotRow | None, trigger: 
         if marker.startswith('start_past:'):
             stated = int(marker.split(':')[1])
             # Capture the engine's answer-time clock, without consulting a clock here.
-            now_value = next((int(h.change) for h in reversed(payload.plan_state.history) if h.kind == 'start_past' and h.target == str(stated)), stated)
+            now_value = next((int(h.change) for h in reversed(payload.plan_state.history)  # pyright: ignore[reportArgumentType] - start_past 行の change は必ずある
+                          if h.kind == 'start_past' and h.target == str(stated)), stated)
             yield 'start_time_past_asked', {'stated': stated, 'now': now_value}
 
 
@@ -824,12 +828,12 @@ async def _plan_for_action(repos: Repos, user_id: int, conv_id: int, state: Plan
     outside = next((place for value in _origin_values(action) if (place := outside_origin(str(value), data, bare=True))), None)
     if outside and previous_payload and previous_payload.status == 'ok':
         return rejected_plan(previous_payload, outside, lang)
-    if _chip_id_starts(action, 'direction:') and previous_payload:
+    if action is not None and _chip_id_starts(action, 'direction:') and previous_payload:
         return await _rebuild_direction(state, action, previous_payload, now, settings, lang, data)
     if (action and action.kind == 'chip' and action.chip_id == 'experience_more'
             and previous_payload and previous_payload.status == 'need_experience' and previous_payload.question):
         return await _more_experience(state, previous_payload, now, settings, lang, data)
-    if _is_edit_action(action) and previous_payload:
+    if action is not None and _is_edit_action(action) and previous_payload:
         return await _edited_plan(repos, user_id, conv_id, state, action, answer, previous_payload, now, settings, lang)
     payload = await build_plan(state, None if start_plan else action, now=now.astimezone(JST), settings=settings,
                                lang=lang)
@@ -846,7 +850,7 @@ async def _rebuild_direction(state: PlanState, action: PlanAction, previous_payl
     weather = await fetch_weather_context(settings=settings or get_settings())
     base = previous_payload.model_copy(deep=True)
     base.plan_state = state
-    payload = rebuild(base, action.chip_id[len('direction:'):], now.astimezone(JST), weather, data, lang)
+    payload = rebuild(base, (action.chip_id or '')[len('direction:'):], now.astimezone(JST), weather, data, lang)
     payload.first_ok = False
     return payload
 
@@ -871,7 +875,7 @@ async def _edited_plan(repos: Repos, user_id: int, conv_id: int, state: PlanStat
     from app.crud.jma_client import fetch_weather_context
     if action.kind == 'edit':
         try:
-            spec = EditSpec.loads(action.value)
+            spec = EditSpec.loads(action.value)  # pyright: ignore[reportArgumentType] - str 以外は下の TypeError で ActionError にする
         except (ValueError, KeyError, TypeError) as exc:
             raise ActionError('invalid edit') from exc
         weather = await fetch_weather_context(settings=settings or get_settings())
