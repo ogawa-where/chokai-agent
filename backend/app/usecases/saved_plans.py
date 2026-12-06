@@ -38,6 +38,14 @@ class NotSavable(ChokaiError, ValueError):
     """status が ok でない（need_date・day_over）プランは登録できない（routers は 422）。"""
 
 
+class SavedNotFound(LookupError):
+    """登録が無い・他人のもの（routers は 404。削除済みは復元のときだけ通す）。"""
+
+
+class DuplicateSaved(Exception):
+    """復元しようとした登録と同じ内容が、すでに登録されている（routers は 409）。"""
+
+
 @dataclass(frozen=True)
 class SaveResult:
     row: SavedPlanRow
@@ -199,3 +207,17 @@ async def delete(repos: Repos, user: UserRow, saved_id: int, now: datetime) -> S
         await repos.delete_saved(row.id, now)
         await _record_event(repos, user.id, row.conversation_id, "unsave", row)
     return row
+
+
+async def rename(repos: Repos, user: UserRow, saved_id: int, *, title: str | None, restore: bool) -> None:
+    """題の変更・復元。他人・無い id は SavedNotFound（削除済みは復元のときだけ通す）。同じ内容の登録があれば復元は DuplicateSaved。"""
+    row = await repos.get_saved(saved_id)
+    if row is None or row.user_id != user.id or (row.deleted_at is not None and not restore):
+        raise SavedNotFound(saved_id)
+    if restore:
+        existing = await repos.find_saved_by_hash(user.id, row.content_hash)
+        if existing is not None and existing.id != saved_id:
+            raise DuplicateSaved(saved_id)
+        await repos.restore_saved(saved_id)
+    if title is not None:
+        await repos.rename_saved(saved_id, title.strip())
