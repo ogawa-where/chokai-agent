@@ -57,8 +57,8 @@ line-length = 120
 # F541 プレースホルダの無い f 文字列 / F63・F7 比較・構文の誤り / F82 未定義名
 # I import 順 / UP 古い書き方 / RUF021 論理式の括弧 / RUF022 __all__ 順
 # B バグになりやすい書き方 / BLE001 広すぎる except / C4 内包表記 / PERF 無駄な処理 / RET return の書き方
-# SIM 簡潔に書ける箇所 / RUF100 不要な noqa
-select = ["B", "BLE001", "C4", "PERF", "RET", "SIM", "RUF100", "E401", "E7", "E9", "F401", "F541", "F63", "F7", "F82", "I", "UP", "RUF021", "RUF022"]
+# SIM 簡潔に書ける箇所 / RUF100 不要な noqa / ANN 型注釈の欠け（routers・schemas・crud・core と app 直下だけ。下の per-file-ignores 参照）
+select = ["B", "BLE001", "C4", "PERF", "RET", "SIM", "RUF100", "E401", "E7", "E9", "F401", "F541", "F63", "F7", "F82", "I", "UP", "RUF021", "RUF022", "ANN"]
 ignore = [
     "E701", "E702", "E731", "E741",
     # zip に strict= を足すと長さ違いで例外になり挙動が変わるため足さない
@@ -75,6 +75,8 @@ ignore = [
     "C408",
     # RET504 return 直前の代入は、名前で意味を示したり途中経過を見るために置いている
     "RET504",
+    # ANN401 Any の禁止は入れない（JSON や外部ライブラリの値など、Any が実態の箇所がある）
+    "ANN401",
 ]
 
 [tool.ruff.lint.flake8-bugbear]
@@ -83,7 +85,13 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "f
 
 [tool.ruff.lint.per-file-ignores]
 # テストは他テストの fixture（store・repos・seeded など）を import で持ち込むため F401 は対象外
-"tests/**" = ["F401"]
+"tests/**" = ["F401", "ANN"]
+# ANN（型注釈の必須）は境界の routers・schemas・crud・core と app 直下だけ。usecases・tests・eval・scripts は対象外
+"app/usecases/**" = ["ANN"]
+# POST /plan の戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）。basedpyright の baseline が行に紐づくため noqa を行に足さない
+"app/routers/plan.py" = ["ANN201"]
+"../eval/**" = ["ANN"]
+"../scripts/**" = ["ANN"]
 # future annotations による文字列化と、実行時に評価する型注釈の表現を維持する
 "app/crud/contact_book.py" = ["UP037"]
 "app/schemas/plan.py" = ["UP037"]
