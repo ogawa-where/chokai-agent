@@ -374,7 +374,9 @@ def _err(part: str, e: BaseException) -> str:
     return f"{part}: {type(e).__name__}: {e}"[:300]
 
 
-async def _load_forecasts(client: httpx.AsyncClient, timeout: float):
+async def _load_forecasts(
+    client: httpx.AsyncClient, timeout: float
+) -> tuple[bool, tuple[dict[str, list[DayForecast]], dict[str, datetime], list[str], bool]]:
     forecasts: dict[str, list[DayForecast]] = {}
     issued: dict[str, datetime] = {}
     errors: list[str] = []
@@ -390,7 +392,9 @@ async def _load_forecasts(client: httpx.AsyncClient, timeout: float):
     return ok, (forecasts, issued, errors, ok)
 
 
-async def _load_warnings(client: httpx.AsyncClient, timeout: float):
+async def _load_warnings(
+    client: httpx.AsyncClient, timeout: float
+) -> tuple[bool, tuple[list[WarningItem], list[str], bool]]:
     try:
         offices = sorted(set(TARGET_MUNICIPALITIES.values()))
         entries = parse_feed(await _get(client, EXTRA_FEED_URL, timeout))
@@ -414,7 +418,9 @@ async def _load_warnings(client: httpx.AsyncClient, timeout: float):
         return False, ([], [_err("warnings", e)], False)
 
 
-async def _load_volcano(client: httpx.AsyncClient, timeout: float):
+async def _load_volcano(
+    client: httpx.AsyncClient, timeout: float
+) -> tuple[bool, tuple[VolcanoStatus, list[str], bool]]:
     try:
         entries = parse_feed(await _get(client, EQVOL_FEED_URL, timeout))
         return True, (parse_volcano(entries), [], True)

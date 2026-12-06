@@ -10,11 +10,14 @@ import asyncio
 import logging
 import random
 from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.sql.base import Executable
 
 from app.crud.models import (
     AppSetting,
@@ -39,6 +42,9 @@ from app.crud.repos import (
     UserRow,
 )
 
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
+
 logger = logging.getLogger(__name__)
 
 _users = User.__table__
@@ -57,7 +63,7 @@ _SAVED_HASH_CONSTRAINT = "uq_saved_plans_user_hash_active"
 _SEQ_MAX_ATTEMPTS = 50
 
 
-def _row(cls, m):
+def _row[T: DataclassInstance](cls: type[T], m: RowMapping) -> T:
     return cls(**{k: m[k] for k in cls.__dataclass_fields__})
 
 
@@ -69,17 +75,17 @@ class PgRepos:
     def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
         self._sm = sessionmaker
 
-    async def _one(self, stmt, cls):
+    async def _one[T: DataclassInstance](self, stmt: Executable, cls: type[T]) -> T | None:
         """1文を流して、1行（無ければ None）を cls で返す。"""
         async with self._sm.begin() as s:
             m = (await s.execute(stmt)).mappings().first()
         return None if m is None else _row(cls, m)
 
-    async def _all(self, stmt, cls) -> list:
+    async def _all[T: DataclassInstance](self, stmt: Executable, cls: type[T]) -> list[T]:
         async with self._sm.begin() as s:
             return [_row(cls, m) for m in (await s.execute(stmt)).mappings().all()]
 
-    async def _update_existing(self, stmt, key) -> None:
+    async def _update_existing(self, stmt: Executable, key: int | str) -> None:
         """UPDATE ... RETURNING で1行も当たらなければ KeyError（MemoryRepos と同じ）。"""
         async with self._sm.begin() as s:
             if (await s.execute(stmt)).first() is None:
@@ -190,7 +196,7 @@ class PgRepos:
             conversation_id,
         )
 
-    async def update_conversation(self, conversation_id: int, **values) -> None:
+    async def update_conversation(self, conversation_id: int, **values: Any) -> None:
         expected = values.pop("expected_source", None)
         stmt = update(_convs).where(_convs.c.id == conversation_id, _convs.c.deleted_at.is_(None))
         if expected is not None:
