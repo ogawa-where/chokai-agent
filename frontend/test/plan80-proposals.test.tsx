@@ -1,3 +1,4 @@
+import { getChatSend } from "./helpers/chat";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ChatScreen } from "../src/app/components/ChatScreen";
@@ -90,7 +91,7 @@ it("会話で次の案を受け取っても前のカードを上書きしない"
   await waitFor(() => expect(input).toBeEnabled());
   for (const text of ["プランを作って", "別の案も見たい"]) {
     fireEvent.change(input, { target: { value: text } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     await waitFor(() => expect(input).toBeEnabled());
   }
   await waitFor(() => expect(screen.getAllByTestId("plan-summary")).toHaveLength(2));

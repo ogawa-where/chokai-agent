@@ -1,3 +1,4 @@
+import { getChatInput, getChatSend } from "./helpers/chat";
 import { openConditionRow } from "./helpers/conditions";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
@@ -53,7 +54,7 @@ it.each(["ja", "en"] as const)("%s: 自由回答は送らずフォーカスし�
   expect(input).toHaveAttribute("placeholder", lang === "ja" ? "この問いへの答え" : "Type your answer to this question");
   expect(onSend).not.toHaveBeenCalled();
   fireEvent.change(input, { target: { value: "電車で行きます" } });
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(getChatSend());
   await waitFor(() => expect(onSend).toHaveBeenCalled());
   expect(input).toHaveAttribute("placeholder", original);
 });
@@ -89,7 +90,7 @@ it("問いが変わると自由回答の placeholder を戻す", async () => {
   const current = { ...question, options: [{ label: "車なし", action: { kind: "set_condition" as const, key: "has_car", value: false } }] };
   render(<LangProvider initial="ja"><ChatScreen onSend={vi.fn()} postPlan={action} loadLatest={async () => detail({ ...plan, status: "need_question", question: current })} /></LangProvider>);
   await screen.findByRole("button", { name: "自由に書く" });
-  const input = screen.getByTestId("chat-input"), original = input.getAttribute("placeholder");
+  const input = getChatInput(), original = input.getAttribute("placeholder");
   // 滑らかな動きは rAF で自前に行うため、回数の確認は「視差を減らす」設定（scrollIntoView の即時）で行う。
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)", media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) as unknown as MediaQueryList);
   const scroll = vi.spyOn(Element.prototype, "scrollIntoView");

@@ -1,3 +1,4 @@
+import { getChatInput, getChatSend } from "./helpers/chat";
 import { openConditionRow } from "./helpers/conditions";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -112,7 +113,7 @@ it.each(["ja", "en"] as const)("%s: inline date posts the displayed date label a
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => url.endsWith("/plan"))).toBe(true));
   const call = fetch.mock.calls.find(([url]) => url.endsWith("/plan"))!;
   expect(JSON.parse(call[1]!.body as string)).toMatchObject({ answer, action: { kind: "set_condition", key: "visit_date", value: "2026-10-25" } });
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+  await waitFor(() => expect(getChatInput()).toBeEnabled());
 });
 it.each(["ja", "en"] as const)("%s: inline now uses the localized answer label", async (lang) => {
   const { InlineAnswer } = await import("../src/app/components/InlineAnswer");
@@ -151,8 +152,8 @@ it("inserts a turn question before the typed user bubble", async () => {
   });
   render(<ChatScreen onSend={onSend} loadLatest={async () => detail()} />);
   await screen.findByTestId("experience-options");
-  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日10時" } });
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.change(getChatInput(), { target: { value: "明日10時" } });
+  fireEvent.click(getChatSend());
   await screen.findByText("組みました。");
   const bubbles = screen.getAllByTestId(/chat-message-(user|assistant)/);
   expect(bubbles.slice(-3).map(b => b.textContent)).toEqual(["行く日を教えてください。", "明日10時", "組みました。"]);

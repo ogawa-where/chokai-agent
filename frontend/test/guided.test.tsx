@@ -1,3 +1,4 @@
+import { getChatInput, getChatSend } from "./helpers/chat";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ChatScreen } from "../src/app/components/ChatScreen";
@@ -38,9 +39,9 @@ async function setup(receiveTurn = true, receiveConversation = true) {
   let resolve!: (d: DonePayload) => void;
   const onSend = vi.fn((_text: string, h: ChatStreamHandlers) => { handlers = h; return new Promise<DonePayload>((r) => { resolve = r; }); });
   render(<ChatScreen onSend={onSend} loadLatest={async () => null} />);
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
-  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日、滝へ" } });
-  fireEvent.click(screen.getByTestId("chat-send"));
+  await waitFor(() => expect(getChatInput()).toBeEnabled());
+  fireEvent.change(getChatInput(), { target: { value: "明日、滝へ" } });
+  fireEvent.click(getChatSend());
   act(() => { if (receiveConversation) handlers.onConversation?.(8); if (receiveTurn) handlers.onTurn?.({ user_message_id: 42 }); });
   return { handlers, resolve };
 }
@@ -58,7 +59,7 @@ it.each([false, true])("stop keeps plan iff received (%s), ignores late events a
   expect(handlers.signal?.aborted).toBe(true);
   expect(screen.queryByTestId("chat-streaming")).toBeNull();
   expect(screen.getByTestId("chat-thought")).toBeInTheDocument();
-  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(getChatInput()).toHaveValue("");
   expect(screen.getByTestId("chat-message-user")).toBeInTheDocument();
   expect(Boolean(screen.queryByTestId("chat-plan-block"))).toBe(received);
   // Optional image-manifest GET is independent of cancelling a conversation.
@@ -80,11 +81,11 @@ it("keeps inline answers after the latest text-only reply during intake", async 
     return done;
   });
   render(<ChatScreen onSend={onSend} postPlan={postPlan} loadLatest={async () => null} />);
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
-  const send = () => { fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "相談" } }); fireEvent.click(screen.getByTestId("chat-send")); };
+  await waitFor(() => expect(getChatInput()).toBeEnabled());
+  const send = () => { fireEvent.change(getChatInput(), { target: { value: "相談" } }); fireEvent.click(getChatSend()); };
   send();
   await screen.findByTestId("inline-answer");
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+  await waitFor(() => expect(getChatInput()).toBeEnabled());
   send();
   await waitFor(() => expect(screen.getAllByTestId("chat-message-assistant")).toHaveLength(2));
   const cards = screen.getAllByTestId("inline-answer");
@@ -112,9 +113,9 @@ it("question selections post the exact supplied action and show the next questio
   const postPlan = vi.fn().mockResolvedValue({ ...OK, question: next, change_note: "車なしにしました" });
   const onSend = async (_text: string, h: ChatStreamHandlers) => { h.onConversation?.(8); h.onPlan?.({ ...OK, question }); h.onToken?.("プランです"); return done; };
   render(<ChatScreen onSend={onSend} postPlan={postPlan} loadLatest={async () => null} />);
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
-  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日" } });
-  fireEvent.click(screen.getByTestId("chat-send"));
+  await waitFor(() => expect(getChatInput()).toBeEnabled());
+  fireEvent.change(getChatInput(), { target: { value: "明日" } });
+  fireEvent.click(getChatSend());
   await waitFor(() => expect(within(screen.getByTestId("chat-question")).getByRole("button", { name: "車なし" })).toBeEnabled());
   fireEvent.click(within(screen.getByTestId("chat-question")).getByRole("button", { name: "車なし" }));
   await screen.findByText("山歩きは？");
@@ -142,13 +143,13 @@ it.each([false, true])("reconciles server history after unsuccessful cancellatio
   vi.stubGlobal("fetch", fetchMock);
   const { handlers, resolve } = await setup();
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
-  expect(screen.getByTestId("chat-input")).toBeDisabled();
+  expect(getChatInput()).toBeDisabled();
   await act(async () => reload());
   expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("サーバに保存された回答");
   expect(screen.getByTestId("chat-message-user")).toHaveTextContent("明日、滝へ");
   expect(screen.getByTestId("chat-plan-block")).toBeInTheDocument();
-  expect(screen.getByTestId("chat-input")).toHaveValue("");
-  expect(screen.getByTestId("chat-input")).toBeEnabled();
+  expect(getChatInput()).toHaveValue("");
+  expect(getChatInput()).toBeEnabled();
   expect(screen.getByRole("status")).toHaveTextContent("送信を取り消せませんでした。この発話は履歴に残ります");
   await act(async () => { handlers.onToken?.("古い本文"); resolve(done); });
   expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("サーバに保存された回答");
@@ -165,8 +166,8 @@ it("reloads latest without a conversation id and restores text only when absent"
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/conversations/latest"), expect.objectContaining({ method: "GET", credentials: "include" }));
   expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("以前の回答");
-  expect(screen.getByTestId("chat-input")).toHaveValue("明日、滝へ");
-  expect(screen.getByTestId("chat-input")).toBeEnabled();
+  expect(getChatInput()).toHaveValue("明日、滝へ");
+  expect(getChatInput()).toBeEnabled();
   expect(screen.queryByRole("status")).toBeNull();
 });
 
@@ -181,12 +182,12 @@ it("keeps send locked if reconciliation fails, then retries the server restore",
   }));
   await setup();
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
-  expect(screen.getByTestId("chat-input")).toBeDisabled();
-  expect(screen.getByTestId("chat-input")).toHaveValue("");
-  expect(screen.getByTestId("chat-send")).toBeDisabled();
+  expect(getChatInput()).toBeDisabled();
+  expect(getChatInput()).toHaveValue("");
+  expect(getChatSend()).toBeDisabled();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "再読み込み" })));
-  expect(screen.getByTestId("chat-input")).toBeEnabled();
-  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(getChatInput()).toBeEnabled();
+  expect(getChatInput()).toHaveValue("");
   expect(screen.getByTestId("chat-message-user")).toHaveTextContent("明日、滝へ");
   expect(screen.getByRole("status")).toHaveTextContent("送信を取り消せませんでした。");
 });
@@ -203,7 +204,7 @@ it("stop during typewriter drain immediately finalizes the completed exchange", 
   expect(screen.queryByTestId("chat-streaming")).toBeNull();
   expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("長い返答です。".repeat(100));
   expect(screen.getByTestId("chat-message-user")).toHaveTextContent("明日、滝へ");
-  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(getChatInput()).toHaveValue("");
   expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/cancel"))).toHaveLength(0);
 });
 
@@ -217,11 +218,11 @@ it("awaits successful cancellation before allowing resend", async () => {
   const { resolve } = await setup();
   fireEvent.click(screen.getByTestId("chat-stop"));
   await act(async () => resolve(done)); // Aborted stream settling must not unlock input.
-  expect(screen.getByTestId("chat-input")).toBeDisabled();
+  expect(getChatInput()).toBeDisabled();
   expect(screen.queryByTestId("chat-send")).toBeNull();
   await act(async () => settle());
-  expect(screen.getByTestId("chat-input")).toBeEnabled();
-  expect(screen.getByTestId("chat-input")).toHaveValue("明日、滝へ");
+  expect(getChatInput()).toBeEnabled();
+  expect(getChatInput()).toHaveValue("明日、滝へ");
 });
 
 it("cancels by client id before turn identity or conversation header arrives", async () => {
@@ -233,8 +234,8 @@ it("cancels by client id before turn identity or conversation header arrives", a
   expect(handlers.clientTurnId).toEqual(expect.any(String));
   act(() => handlers.onTurn?.({ user_message_id: 99 }));
   await act(async () => resolve(done));
-  expect(screen.getByTestId("chat-input")).toBeEnabled();
-  expect(screen.getByTestId("chat-input")).toHaveValue("明日、滝へ");
+  expect(getChatInput()).toBeEnabled();
+  expect(getChatInput()).toHaveValue("明日、滝へ");
   expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/cancel"))).toHaveLength(1);
 });
 
@@ -279,7 +280,7 @@ it("stop after the done event but before transport close keeps the answered turn
   await act(async () => resolve(done));
   expect(screen.getByTestId("chat-message-assistant")).toHaveTextContent("確定した返答");
   expect(screen.getByTestId("chat-message-user")).toHaveTextContent("明日、滝へ");
-  expect(screen.getByTestId("chat-input")).toHaveValue("");
+  expect(getChatInput()).toHaveValue("");
   expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/cancel"))).toHaveLength(0);
 });
 
@@ -334,9 +335,9 @@ it.each(["sse", "http", "done"])("pending cancellation restores input without re
   });
   vi.stubGlobal("fetch", fetchMock);
   render(<ChatScreen onSend={(text, handlers) => sendChatStream(text, null, handlers)} loadLatest={async () => null} />);
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
-  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日、滝へ" } });
-  fireEvent.click(screen.getByTestId("chat-send"));
+  await waitFor(() => expect(getChatInput()).toBeEnabled());
+  fireEvent.change(getChatInput(), { target: { value: "明日、滝へ" } });
+  fireEvent.click(getChatSend());
   await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
   const chatCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/chat"))!;
   const cancelCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/cancel"))!;
@@ -351,8 +352,8 @@ it.each(["sse", "http", "done"])("pending cancellation restores input without re
       : `event: done\ndata: ${JSON.stringify(done)}\n\n`, { headers: { "Content-Type": "text/event-stream" } })));
   expect(screen.queryByTestId("chat-message-user")).toBeNull();
   expect(screen.queryByTestId("chat-message-assistant")).toBeNull();
-  expect(screen.getByTestId("chat-input")).toHaveValue("明日、滝へ");
-  expect(screen.getByTestId("chat-input")).toBeEnabled();
+  expect(getChatInput()).toHaveValue("明日、滝へ");
+  expect(getChatInput()).toBeEnabled();
   expect(screen.queryByRole("status")).toBeNull();
   expect(fetchMock.mock.calls.some(([url]) => /\/conversations(?:\/latest|\/\d+)$/.test(String(url)))).toBe(false);
 });
