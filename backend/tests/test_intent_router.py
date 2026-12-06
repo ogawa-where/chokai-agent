@@ -9,7 +9,7 @@ import pytest
 from app.core.settings import Settings
 from app.usecases.intent_router import Intent, build_intent_llm, classify_intent, resolve_intent
 from app.usecases.planning.edit_parse import explicit_operation, is_edit_request
-from tests.test_chat_turn import ScriptedChatModel
+from tests.chat_fakes import ScriptedChatModel
 
 INCIDENT = '※ 冬期閉鎖のため、鉾立・大平（5合目）方面の体験は入れていませんについて詳しく教えて'
 
