@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
 from app.schemas.limits import INT64_MAX
-from app.usecases import conversations, events
+from app.usecases import conversations, ui_events
 
 router = APIRouter(tags=['events'])
 
@@ -31,7 +31,7 @@ class EventRequest(BaseModel):
 @router.post('/events', status_code=204)
 async def post_event(payload: EventRequest, user: CurrentUser) -> Response:
     try:
-        await events.record_ui_event(get_repos(), user, payload.conversation_id, payload.kind,
+        await ui_events.record_ui_event(get_repos(), user, payload.conversation_id, payload.kind,
                                      payload.data.model_dump(mode='json'))
     except conversations.ConversationNotFound as exc:
         raise HTTPException(status_code=404, detail='会話が見つかりません') from exc
