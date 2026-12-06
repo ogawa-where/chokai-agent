@@ -501,8 +501,8 @@ async def test_answer_check_failure_marks_done_and_preserves_body(store, monkeyp
                                settings=Settings(answer_check_enabled=True, caveats_enabled=True, intent_llm_enabled=False))
     done = only(events, 'done')[-1]
     assert done['answer_check_failed'] is True
-    from app.routers.chat import _TurnRecord
-    assert _TurnRecord().meta(done)['answer_check_failed'] is True
+    from app.usecases.turn_record import TurnRecord
+    assert TurnRecord().meta(done)['answer_check_failed'] is True
     replacements = only(events, 'answer_replace')
     text = replacements[-1]['text'] if replacements else ''.join(e['text'] for e in only(events, 'token'))
     assert text == body + ('\n\n既存の安全注意。' if with_caveat else '')

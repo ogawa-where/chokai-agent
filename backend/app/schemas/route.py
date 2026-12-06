@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.coordinates import LatLon
+from app.schemas.limits import INT64_MAX
 
 
 class RouteLeg(BaseModel):
@@ -50,8 +51,8 @@ class RoutePayload(BaseModel):
 class RouteRequest(BaseModel):
     """`POST /route` の要求。点は snapshot のプランからだけ取る（任意の点は受けない。§6.3）。"""
 
-    conversation_id: int = Field(ge=1, le=2**63-1)
-    snapshot_id: int = Field(ge=1, le=2**63-1)
+    conversation_id: int = Field(ge=1, le=INT64_MAX)
+    snapshot_id: int = Field(ge=1, le=INT64_MAX)
     # 設計書 2026-10-20 §4：省略した既存の要求は車・利用者の操作。
     profile: Literal["driving", "foot"] = "driving"
     trigger: Literal["auto", "user"] = "user"

@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
+from app.core.clock import utcnow as _now  # テストが app.crud.repos_memory._now を差し替える
 from app.crud.repos import (
     PLAN_NOTE_KIND,
     AdminUserRow,
@@ -23,10 +24,6 @@ from app.crud.repos import (
     SnapshotRow,
     UserRow,
 )
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _msg_out(row: MessageRow) -> MessageRow:

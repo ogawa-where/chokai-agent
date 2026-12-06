@@ -48,7 +48,7 @@ class ProfileState:
         return {"active": self.active, "switching": self.switching, "target": self.target,
                 "last_switched_at": self.last_switched_at, "last_error": self.last_error,
                 "switch_enabled": bool(settings.model_switcher_url),
-                "profiles": [{"key": "detailed", "model": settings.vllm_model, "display_name": settings.model_display_names.get(settings.vllm_model, settings.vllm_model)}, {"key": "fast", "model": settings.vllm_fast_model, "display_name": settings.model_display_names.get(settings.vllm_fast_model, settings.vllm_fast_model)}],
+                "profiles": [{"key": "detailed", "model": settings.vllm_model, "display_name": settings.model_display_name(settings.vllm_model)}, {"key": "fast", "model": settings.vllm_fast_model, "display_name": settings.model_display_name(settings.vllm_fast_model)}],
                 "switcher": await self.switcher_status(settings)}
 
     async def start(self, repos, settings, user_id: int, target: str) -> bool:
@@ -121,12 +121,11 @@ def message_meta() -> dict:
 def model_options(settings=None) -> list[dict]:
     """composer に出すモデルの選択肢（くわしい・はやい）。表示名は設定のモデル名から引く。"""
     settings = settings or get_settings()
-    names = settings.model_display_names
     return [
-        {"id": "detailed", "display_name": names.get(settings.vllm_model, settings.vllm_model), "label_ja": "くわしい", "label_en": "Detailed",
+        {"id": "detailed", "display_name": settings.model_display_name(settings.vllm_model), "label_ja": "くわしい", "label_en": "Detailed",
          "description_ja": "説明がていねいで正確。返事は少しゆっくり",
          "description_en": "thorough and accurate, slower replies"},
-        {"id": "fast", "display_name": names.get(settings.vllm_fast_model, settings.vllm_fast_model), "label_ja": "はやい", "label_en": "Fast",
+        {"id": "fast", "display_name": settings.model_display_name(settings.vllm_fast_model), "label_ja": "はやい", "label_en": "Fast",
          "description_ja": "返事が速い軽いモデル",
          "description_en": "lightweight, quick replies"},
     ]

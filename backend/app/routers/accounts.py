@@ -19,9 +19,9 @@ from app.usecases.i18n import t
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _me_response(user, is_admin: bool) -> MeResponse:  # noqa: ANN001  # UserRow.role は str・MeResponse.role は Literal で、型を付けると basedpyright が不整合を出す
+def _me_response(user: accounts.UserRow, is_admin: bool) -> MeResponse:
     return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang,
-                      role=user.role, is_admin=is_admin)
+                      role=user.role, is_admin=is_admin)  # pyright: ignore[reportArgumentType] - UserRow.role は str、MeResponse.role は Literal['admin','member']（食い違いは判断待ち）
 
 
 def _set_session_cookie(response: Response, token: str) -> None:
@@ -46,7 +46,7 @@ async def register(payload: RegisterRequest, response: Response,
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=t("auth.name_taken", lang)) from exc
     _set_session_cookie(response, token)
-    return RegisterResponse(login_id=user.login_id, display_name=user.display_name, role=user.role)
+    return RegisterResponse(login_id=user.login_id, display_name=user.display_name, role=user.role)  # pyright: ignore[reportArgumentType] - UserRow.role は str、RegisterResponse.role は Literal（同上）
 
 
 @router.post("/login", response_model=MeResponse)
@@ -76,7 +76,7 @@ async def logout(request: Request, response: Response) -> dict:
 
 
 @router.get("/me", response_model=MeResponse)
-async def me(pair=Depends(current_session)) -> MeResponse:  # noqa: ANN001  # UserRow.role は str・MeResponse.role は Literal で、型を付けると basedpyright が不整合を出す
+async def me(pair: tuple[accounts.UserRow, accounts.SessionRow] = Depends(current_session)) -> MeResponse:
     user, session = pair
     return _me_response(user, accounts.session_is_admin(user, session))
 

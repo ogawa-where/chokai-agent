@@ -9,6 +9,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.limits import INT64_MAX
+
 
 class SavedPlanPatch(BaseModel):
     restore: bool = False
@@ -16,8 +18,8 @@ class SavedPlanPatch(BaseModel):
 
 
 class SaveRequest(BaseModel):
-    conversation_id: int = Field(ge=1, le=2**63-1)
-    snapshot_id: int = Field(ge=1, le=2**63-1)
+    conversation_id: int = Field(ge=1, le=INT64_MAX)
+    snapshot_id: int = Field(ge=1, le=INT64_MAX)
 
 
 class SaveResponse(BaseModel):
