@@ -19,7 +19,7 @@ it("戻るで閉じたときは history.back を重ねない", () => {
   const close = vi.fn();
   const back = vi.spyOn(history, "back").mockImplementation(() => {});
   const hook = renderHook(() => useBackToClose(close));
-  act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+  void act(() => window.dispatchEvent(new PopStateEvent("popstate")));
   expect(close).toHaveBeenCalledTimes(1);
   hook.unmount();
   expect(back).not.toHaveBeenCalled();

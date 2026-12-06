@@ -1,3 +1,4 @@
+import { getChatInput, getChatSend } from "./helpers/chat";
 import { openConditionRow } from "./helpers/conditions";
 import { configure } from "@testing-library/react";
 configure({ asyncUtilTimeout: 5000 });
@@ -70,7 +71,7 @@ function rebuildTomorrow() {
 }
 
 function type(text: string) {
-  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: text } });
+  fireEvent.change(getChatInput(), { target: { value: text } });
 }
 
 beforeEach(() => {
@@ -101,16 +102,16 @@ describe("挨拶と入力バー", () => {
       await screen.findByText(/鳥海国定公園での一日をいっしょに考えます。/),
     ).toBeInTheDocument();
     expect(screen.getByText("鳥海国定公園について聞く")).toBeInTheDocument();
-    expect(screen.getByTestId("chat-input")).toHaveAttribute(
+    expect(getChatInput()).toHaveAttribute(
       "placeholder",
       "質問や、行きたい日の相談をどうぞ",
     );
     expect(screen.getByTestId("empty-ridge")).toHaveAttribute("aria-hidden", "true");
     // 送信ボタンは未入力では押せない。
-    expect(screen.getByTestId("chat-send")).toBeDisabled();
-    expect(screen.getByTestId("chat-send")).toHaveAccessibleName("送信");
-    expect(screen.getByTestId("chat-send").textContent).toBe("");
-    expect(screen.getByTestId("chat-send").querySelector("svg")).not.toBeNull();
+    expect(getChatSend()).toBeDisabled();
+    expect(getChatSend()).toHaveAccessibleName("送信");
+    expect(getChatSend().textContent).toBe("");
+    expect(getChatSend().querySelector("svg")).not.toBeNull();
     expect(screen.getByRole("group", { name: "たとえば" })).toHaveClass("starters");
   });
   it.each([390, 1280])("%ipx の空画面は見出し直下に稜線と案内文を置き、2つの入口から質問を送信できる", async (width) => {
@@ -131,8 +132,8 @@ describe("挨拶と入力バー", () => {
       expect(button).toBeEnabled();
     }
     fireEvent.click(starters[1]);
-    expect(screen.getByTestId("chat-input")).toHaveFocus();
-    expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "例：元滝伏流水までどれくらい歩く？");
+    expect(getChatInput()).toHaveFocus();
+    expect(getChatInput()).toHaveAttribute("placeholder", "例：元滝伏流水までどれくらい歩く？");
     const examples = container.querySelectorAll<HTMLButtonElement>(".question-examples > button");
     expect(examples).toHaveLength(3);
     const question = examples[0].textContent;
@@ -149,7 +150,7 @@ describe("送信と応答", () => {
     render(<ChatScreen onSend={d.onSend} />);
 
     type("丸池様ってどんなところ？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     expect(screen.getByTestId("chat-message-user")).toHaveTextContent(
       "丸池様ってどんなところ？",
@@ -159,7 +160,7 @@ describe("送信と応答", () => {
     // 履歴・プランの状態は送らない（サーバが会話から組み立てる。spec §4）。
     expect(d.onSend).toHaveBeenCalledWith("丸池様ってどんなところ？", expect.any(Object));
     // 送信済みの入力は消える。挨拶も消える（会話が始まった）。
-    expect(screen.getByTestId("chat-input")).toHaveValue("");
+    expect(getChatInput()).toHaveValue("");
     expect(screen.queryByText(/鳥海国定公園での一日をいっしょに考えます。/)).not.toBeInTheDocument();
 
     act(() => d.handlers?.onToken?.("神秘的な湧水池です。"));
@@ -178,7 +179,7 @@ describe("送信と応答", () => {
     render(<ChatScreen onSend={d.onSend} />);
 
     type("詳しく教えて");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     act(() => d.handlers?.onToken?.("丸池様は"));
     await waitFor(() =>
@@ -201,13 +202,13 @@ describe("送信と応答", () => {
     render(<ChatScreen onSend={d.onSend} />);
 
     type("丸池様ってどんなところ？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() => d.handlers?.onToken?.("神秘的な湧水池です。"));
     act(() => d.resolve());
     await screen.findByTestId("chat-message-assistant");
 
     type("そこの水はなんで青いの？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     await waitFor(() => expect(d.onSend).toHaveBeenCalledTimes(2));
     expect(d.onSend.mock.calls[1]).toEqual(["そこの水はなんで青いの？", expect.any(Object)]);
@@ -218,7 +219,7 @@ describe("送信と応答", () => {
     render(<ChatScreen onSend={d.onSend} />);
 
     type("おすすめは?");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() => d.handlers?.onToken?.("**丸池様**がおすすめです"));
     act(() => d.resolve());
 
@@ -232,7 +233,7 @@ describe("送信と応答", () => {
     render(<ChatScreen onSend={onSend} />);
 
     type("   ");
-    fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter" });
+    fireEvent.keyDown(getChatInput(), { key: "Enter" });
 
     expect(onSend).not.toHaveBeenCalled();
   });
@@ -252,7 +253,7 @@ describe("送信と応答", () => {
     const onSend = vi.fn().mockResolvedValue(DONE);
     render(<ChatScreen onSend={onSend} />);
 
-    const input = screen.getByTestId("chat-input");
+    const input = getChatInput();
     fireEvent.change(input, { target: { value: "まるいけ" } });
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
     expect(onSend).not.toHaveBeenCalled();
@@ -271,18 +272,18 @@ describe("送信と応答", () => {
     render(<ChatScreen onSend={d.onSend} />);
 
     type("こんにちは");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() => d.reject(new Error("サーバに接続できませんでした。")));
 
     expect(await screen.findByText("サーバに接続できませんでした。")).toBeInTheDocument();
-    expect(screen.getByTestId("chat-input")).not.toBeDisabled();
+    expect(getChatInput()).not.toBeDisabled();
   });
 
   it("失敗した発話の再送は同じ文を送り、入力中の文を残す", async () => {
     const onSend = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ ...DONE, text: "答え" });
     render(<ChatScreen onSend={onSend} />);
     type("鳥海山の天気は？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     const retry = await screen.findByRole("button", { name: "もう一度送る" });
     expect(retry.closest('[data-testid="chat-message-user"]')).toHaveTextContent("鳥海山の天気は？");
     type("次に聞くこと");
@@ -290,14 +291,14 @@ describe("送信と応答", () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
     expect(onSend.mock.calls[1][0]).toBe("鳥海山の天気は？");
     expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
-    expect(screen.getByTestId("chat-input")).toHaveValue("次に聞くこと");
+    expect(getChatInput()).toHaveValue("次に聞くこと");
   });
 
   it("前置きの本文のあとにまたツールを呼んだら、「まとめています」は末尾に移る（時間の順）", async () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("祓川ヒュッテは予約が要りますか？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     const tool = (id: string, tool: string) => {
       act(() => d.handlers?.onToolStart?.({ id, tool, label: "", queries: ["q"] }));
       act(() => d.handlers?.onToolEnd?.({ id, tool, hit_count: 1, no_hit: false, docs: [], elapsed_ms: 1 }));
@@ -319,7 +320,7 @@ describe("送信と応答", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("祓川ヒュッテは予約が要りますか？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     const tool = (id: string, tool: string) => {
       act(() => d.handlers?.onToolStart?.({ id, tool, label: "", queries: ["q"] }));
       act(() => d.handlers?.onToolEnd?.({ id, tool, hit_count: 1, no_hit: false, docs: [], elapsed_ms: 1 }));
@@ -341,7 +342,7 @@ describe("送信と応答", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("滝を見に行きたい");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() =>
       d.handlers?.onPlan?.({
         ...(okFixture as unknown as PlanPayload),
@@ -367,7 +368,7 @@ describe("送信と応答", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("丸池様ってどんなところ？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() =>
       d.handlers?.onToolStart?.({ id: "run-1", tool: "search_knowledge", label: "", queries: ["丸池様"] }),
     );
@@ -389,7 +390,7 @@ describe("ツール実行トレース (FR-1.4)", () => {
     render(<ChatScreen onSend={d.onSend} />);
 
     type("丸池様の水はなぜ青いの？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     act(() =>
       d.handlers?.onToolStart?.({
@@ -437,7 +438,7 @@ describe("ツール実行トレース (FR-1.4)", () => {
     render(<ChatScreen onSend={d.onSend} />);
 
     type("祓川ヒュッテは予約が要りますか？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     act(() =>
       d.handlers?.onToolStart?.({
@@ -478,7 +479,7 @@ describe("出典と予算の注記", () => {
     render(<ChatScreen onSend={d.onSend} />);
 
     type("丸池様ってどんなところ？");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() => d.handlers?.onToken?.("（出典: 06編 4.3 丸池様）"));
     act(() =>
       d.resolve({
@@ -499,7 +500,7 @@ describe("出典と予算の注記", () => {
     render(<ChatScreen onSend={d.onSend} />);
 
     type("鳥海山の全部を教えて");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() => d.handlers?.onToken?.("ここまでで分かった範囲では"));
     act(() => d.resolve({ ...DONE, finish_reason: "budget" }));
 
@@ -535,7 +536,7 @@ describe("チャットのスクロール制御", () => {
     const offsetTop = stubLayout();
 
     type("続きを相談したい");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     // 500(領域) - 68(ヘッダー) - 128(composer 既定) - 120(最終ターン) = 184。
     expect(screen.getByTestId("chat-tail-spacer")).toHaveStyle({ height: "184px" });
@@ -567,7 +568,7 @@ describe("チャットのスクロール制御", () => {
     render(<ChatScreen onSend={d.onSend} />);
     const offsetTop = stubLayout();
     type("続きを相談したい");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     const container = screen.getByTestId("chat-scroll-container");
     Object.defineProperty(container, "scrollHeight", { configurable: true, value: 900 });
     Object.defineProperty(container, "clientHeight", { configurable: true, value: 500 });
@@ -615,7 +616,7 @@ describe("チャットのスクロール制御", () => {
     const offsetTop = stubLayout();
 
     type("視差を減らしたい");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({
       behavior: "auto",
@@ -641,7 +642,7 @@ describe("チャットのスクロール制御", () => {
     });
 
     type("入力欄が伸びても隠れない");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     // 500 - 68 - 176 - 120 = 136。
     expect(screen.getByTestId("chat-tail-spacer")).toHaveStyle({ height: "136px" });
     offsetTop.mockRestore();
@@ -665,7 +666,7 @@ describe("チャットのスクロール制御", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("丸池様");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     const container = screen.getByTestId("chat-scroll-container");
     Object.defineProperties(container, {
@@ -791,9 +792,9 @@ describe("会話の復元", () => {
         onConversation={onConversation}
       />,
     );
-    await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+    await waitFor(() => expect(getChatInput()).toBeEnabled());
     type("こんにちは");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() => d.handlers?.onConversation?.(99));
     expect(onConversation).toHaveBeenCalledWith(99);
   });
@@ -810,14 +811,14 @@ describe("読み込み中の入力バー（計画2 Task 4）", () => {
     );
     const onSend = vi.fn();
     render(<ChatScreen onSend={onSend} loadLatest={loadLatest} />);
-    expect(screen.getByTestId("chat-input")).toBeDisabled();
+    expect(getChatInput()).toBeDisabled();
     const starter = screen.getByRole("button", { name: /鳥海国定公園について聞く/ });
     expect(starter).toBeDisabled();
     fireEvent.click(starter);
     expect(onSend).not.toHaveBeenCalled();
 
     await act(async () => resolve?.(null));
-    expect(screen.getByTestId("chat-input")).toBeEnabled();
+    expect(getChatInput()).toBeEnabled();
     expect(screen.getByRole("button", { name: /鳥海国定公園について聞く/ })).toBeEnabled();
   });
 
@@ -834,7 +835,7 @@ describe("読み込み中の入力バー（計画2 Task 4）", () => {
     // 空の会話（挨拶・スターター）は出さず、入力欄も押せない（新しい会話を作らせない）。
     expect(screen.queryByText(/鳥海国定公園での一日をいっしょに考えます。/)).not.toBeInTheDocument();
     expect(screen.queryByText("丸池様ってどんなところ？")).not.toBeInTheDocument();
-    expect(screen.getByTestId("chat-input")).toBeDisabled();
+    expect(getChatInput()).toBeDisabled();
     expect(onAuthError).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
@@ -843,7 +844,7 @@ describe("読み込み中の入力バー（計画2 Task 4）", () => {
     );
     expect(loadLatest).toHaveBeenCalledTimes(2);
     expect(screen.queryByText("前回の会話を読み込めませんでした")).not.toBeInTheDocument();
-    expect(screen.getByTestId("chat-input")).toBeEnabled();
+    expect(getChatInput()).toBeEnabled();
   });
 });
 
@@ -884,7 +885,7 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
     const onAuthError = vi.fn();
     render(<ChatScreen onSend={d.onSend} onAuthError={onAuthError} />);
     type("こんにちは");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     await act(async () => d.reject(new AuthError()));
     expect(onAuthError).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("chat-message-assistant")).not.toBeInTheDocument();
@@ -895,7 +896,7 @@ describe("ログイン連携（計画2 Task 4・spec §3.3）", () => {
     const onAuthError = vi.fn();
     render(<ChatScreen onSend={d.onSend} onAuthError={onAuthError} />);
     type("こんにちは");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     await act(async () => d.reject(new ApiError(500, undefined, "サーバでエラーが発生しました")));
     expect(await screen.findByTestId("chat-message-assistant")).toHaveTextContent(
       "サーバでエラーが発生しました",
@@ -979,7 +980,7 @@ describe("invisible plan updates", () => {
     }
     // 文で話しかける：プランはその場に残り、発話と返答は下に続く
     type("さらに条件を追加");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     const user = screen.getAllByTestId("chat-message-user").at(-1)!;
     one();
     expect(follows(block(), user)).toBe(true);
@@ -1003,16 +1004,16 @@ describe("chat and plan serialization", () => {
     )} />);
     await screen.findByTestId("chat-plan-block");
     type("次の質問");
-    expect(screen.getByTestId("chat-send")).toBeEnabled();
+    expect(getChatSend()).toBeEnabled();
     rebuildTomorrow();
     expect(postPlan).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("chat-stop")).toBeEnabled();
-    fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Enter" });
+    fireEvent.keyDown(getChatInput(), { key: "Enter" });
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getAllByTestId("chat-message-user")).toHaveLength(1);
-    expect(screen.getByTestId("chat-input")).toHaveValue("次の質問");
+    expect(getChatInput()).toHaveValue("次の質問");
     await act(async () => resolvePlan(okFixture as unknown as PlanPayload));
-    expect(screen.getByTestId("chat-send")).toBeEnabled();
+    expect(getChatSend()).toBeEnabled();
   });
 });
 
@@ -1034,12 +1035,12 @@ describe("chat admission errors", () => {
       render(<ChatScreen onSend={(text, handlers) => sendChatStream(text, null, handlers)} user={{ login_id: "ADMIN001", display_name: "管理", is_admin: true }} />);
       const initialModelCalls = vi.mocked(getModel).mock.calls.length;
       type("hello");
-      fireEvent.click(screen.getByTestId("chat-send"));
+      fireEvent.click(getChatSend());
       const messages = await screen.findAllByTestId("chat-message-assistant");
       expect(messages).toHaveLength(1);
       expect(messages[0]).toHaveTextContent(message);
       await waitFor(() => expect(vi.mocked(getModel).mock.calls.length).toBe(initialModelCalls + (code === "switching" ? 1 : 0)));
-      expect(screen.getByTestId("chat-input")).toBeEnabled();
+      expect(getChatInput()).toBeEnabled();
     } finally {
       setCurrentLang("ja");
     }
@@ -1068,7 +1069,7 @@ it("hides streaming source tails and completed inline sources", async () => {
   const d = deferredSend();
   render(<ChatScreen onSend={d.onSend} />);
   type("丸池様");
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(getChatSend());
   act(() => d.handlers?.onToken?.("本文（出典: 06_"));
   await waitFor(() => expect(screen.getByTestId("chat-streaming")).toHaveTextContent("本文"));
   expect(screen.getByTestId("chat-streaming")).not.toHaveTextContent("出典");
@@ -1084,7 +1085,7 @@ describe("plan decision event ordering", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("プランを組んで");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     const plan = () => d.handlers?.onPlan?.(okFixture as PlanPayload);
     const start = () => d.handlers?.onToolStart?.({ id: "p", tool: "plan_day", label: "" });
     const end = () => d.handlers?.onToolEnd?.({ id: "p", tool: "plan_day", hit_count: 4, no_hit: false, docs: [], elapsed_ms: 1 });
@@ -1109,7 +1110,7 @@ describe("plan decision compatibility", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("プランを組んで");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() => {
       d.handlers?.onToolStart?.({ id: "p", tool: "plan_day", label: "" });
       d.handlers?.onPlan?.({
@@ -1194,7 +1195,7 @@ it("送信中はサイドバーから切り替えず、完了後の新しい相�
   ))));
   render(<ChatScreen onSend={d.onSend} newConversation={newConversation} loadConversation={loadConversation} />);
   type("最初の相談");
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(getChatSend());
   fireEvent.click(screen.getByTestId("sidebar-menu"));
   const row = await screen.findByTestId("sidebar-conv-row");
   fireEvent.click(row);
@@ -1222,7 +1223,7 @@ it.each(["success", "error", "cancel"])("最初の発話の %s 後に両一覧�
   render(<ChatScreen onSend={d.onSend} />);
   await waitFor(() => expect(lists.listSaved).toHaveBeenCalledTimes(1));
   type("クライアントの発話");
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(getChatSend());
   act(() => d.handlers?.onConversation?.(12));
   if (outcome === "cancel") {
     act(() => d.handlers?.onPlan?.(okFixture as PlanPayload));
@@ -1250,8 +1251,8 @@ it("新しい相談でも入力中の下書きを保持する", async () => {
   await waitFor(() => expect(lists.listSaved).toHaveBeenCalledTimes(1));
   type("書きかけ");
   fireEvent.click(screen.getByTestId("sidebar-new"));
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
-  expect(screen.getByTestId("chat-input")).toHaveValue("書きかけ");
+  await waitFor(() => expect(getChatInput()).toBeEnabled());
+  expect(getChatInput()).toHaveValue("書きかけ");
 });
 it.each(["new", "row"])("読み込み失敗後も %s から相談を開ける", async (action) => {
   desktopLists();
@@ -1263,7 +1264,7 @@ it.each(["new", "row"])("読み込み失敗後も %s から相談を開ける", 
   expect(button).toBeEnabled();
   fireEvent.click(button);
   await waitFor(() => expect(action === "new" ? newConversation : loadConversation).toHaveBeenCalled());
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+  await waitFor(() => expect(getChatInput()).toBeEnabled());
 });
 it("再照合に失敗した後の会話切替で前の再照合を再実行しない", async () => {
   desktopLists();
@@ -1279,7 +1280,7 @@ it("再照合に失敗した後の会話切替で前の再照合を再実行し�
   const next = detail({ conversation: { ...detail().conversation, id: 99, title: "切替先" }, messages: [{ ...detail().messages[0], content: "新しい履歴" }] });
   render(<ChatScreen onSend={d.onSend} loadConversation={async () => next} />);
   type("古い発話");
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(getChatSend());
   act(() => d.handlers?.onConversation?.(12));
   fireEvent.click(screen.getByTestId("chat-stop"));
   await screen.findByTestId("chat-load-failed");
@@ -1294,7 +1295,7 @@ it.each([390, 1280])("%ipx のヘッダーはタイトルの幅を左右の操�
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: (width >= 1024 && query === "(min-width: 1024px)") || (width >= 1080 && query === "(min-width: 1080px)"), media: query, onchange: null, addListener() {}, removeListener() {}, dispatchEvent() { return true; }, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
   const view = render(<ChatScreen onSend={vi.fn()} user={{ login_id: "ABCDEFGH", display_name: "利用者" }} loadLatest={async () => detail({ conversation: { ...detail().conversation, title: "あ".repeat(30) } })} />);
   view.container.style.width = `${width}px`;
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toBeEnabled());
+  await waitFor(() => expect(getChatInput()).toBeEnabled());
   const actions = screen.getByTestId("chat-header-actions");
   const header = actions.parentElement!;
   const title = actions.previousElementSibling!;
@@ -1323,7 +1324,7 @@ describe("思考中のブナ", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("相談");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     const status = screen.getByTestId("chat-thinking").querySelector('[role="status"]');
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveTextContent(lang === "ja" ? "ご要望を読んでいます…" : "Reading your request…");
@@ -1347,7 +1348,7 @@ describe("思考中のブナ", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("相談");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     expect(screen.getByTestId("chat-thinking-line")).toHaveTextContent("ご要望を読んでいます");
     act(() => d.handlers?.onToken?.("こんにちは。"));
     expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(1);
@@ -1358,7 +1359,7 @@ describe("思考中のブナ", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("相談");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     expect(screen.getByTestId("chat-thinking")).toHaveTextContent("ご要望を読んでいます…");
     expect(screen.getByTestId("beech-thinking")).toHaveAttribute("data-status", "thinking");
     for (const [tool, status] of [["search_knowledge", "searching", "鳥海の情報を探しています…"], ["grep_knowledge", "searching", "鳥海の情報を探しています…"], ["plan_day", "organizing", "プランを組み立てています…"], ["other", "thinking", "ご要望を読んでいます…"]]) {
@@ -1377,13 +1378,13 @@ describe("思考中のブナ", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("相談");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     act(() => d.handlers?.onToolStart?.({ id: "p", tool: "plan_day", label: "" }));
     await act(async () => { d.handlers?.onDone?.(DONE); d.resolve(); });
     await waitFor(() => expect(screen.queryByTestId("beech-thinking")).not.toBeInTheDocument());
     const old = d.handlers!;
     type("次の相談");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     expect(d.handlers?.clientTurnId).not.toBe(old.clientTurnId);
     act(() => {
       old.onToolStart?.({ id: "old", tool: "search_knowledge", label: "" });
@@ -1398,7 +1399,7 @@ describe("思考中のブナ", () => {
     const d = deferredSend();
     render(<ChatScreen onSend={d.onSend} />);
     type("相談");
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     expect(screen.getByTestId("beech-thinking")).toBeInTheDocument();
     if (action === "stop") {
       fireEvent.click(screen.getByRole("button", { name: "止める" }));
@@ -1430,7 +1431,7 @@ it.each([ ["ja", "", "送信", "たとえば"], ["en", "", "Send", "For example"
   "%s: 送信は矢印で示し、読み上げ名と最初の質問を保つ", (lang, label, aria, examples) => {
     setCurrentLang(lang);
     const { container } = render(<ChatScreen onSend={deferredSend().onSend} />);
-    const button = screen.getByTestId("chat-send");
+    const button = getChatSend();
     expect(button.textContent).toBe(label);
     expect(button).toHaveAttribute("aria-label", aria);
     expect(button.querySelector("svg")).not.toBeNull();
@@ -1445,7 +1446,7 @@ it.each([390, 1280])("%ipx: 思考中は印なしで小さい木を表示する"
   const d = deferredSend();
   render(<ChatScreen onSend={d.onSend} />);
   type("相談");
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(getChatSend());
   expect(screen.getByTestId("chat-thinking")).not.toHaveClass("bubble-assistant");
   expect(screen.getByTestId("beech-thinking")).toHaveStyle({ width: "40px", height: "32px" });
 });
@@ -1485,7 +1486,7 @@ it.each(["ja", "en"] as const)("keeps the streamed no_plan reply instead of the 
   const send = deferredSend();
   render(<ChatScreen onSend={send.onSend} />);
   type(lang === "ja" ? "もっとがっつり歩きたい" : "I want a longer walk");
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(getChatSend());
   const reply = lang === "ja" ? "山上は冬期閉鎖で組めません。遊佐なら組めます。" : "The mountain area is closed for winter. Yuza is available.";
   const plan = { ...structuredClone(okFixture), status: "no_plan", slots: [], notes: ["Winter closure note"], reply_message: reply, chips: [{ id: "other_area", label: "Try Yuza" }] } as PlanPayload;
   await act(async () => {
@@ -1505,7 +1506,7 @@ it.each(["settle", "stop", "reduce"] as const)("計画72: tokenを畳み終わ�
   vi.useFakeTimers();
   if (mode === "reduce") vi.stubGlobal("matchMedia", () => ({ matches: true }));
   type("相談");
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(getChatSend());
   act(() => {
     d.handlers?.onToolStart?.({ id: "weather", tool: "weather", label: "" });
     d.handlers?.onToken?.("受信済みの返事全文。");
@@ -1515,17 +1516,17 @@ it.each(["settle", "stop", "reduce"] as const)("計画72: tokenを畳み終わ�
     expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
     if (mode === "stop") await act(async () => fireEvent.click(screen.getByTestId("chat-stop")));
     else {
-      act(() => vi.advanceTimersByTime(800));
+      void act(() => vi.advanceTimersByTime(800));
       expect(screen.getAllByTestId("chat-thinking-line")).toHaveLength(2);
       expect(screen.queryByTestId("chat-streaming")).toBeNull();
-      act(() => vi.advanceTimersByTime(1700));
+      void act(() => vi.advanceTimersByTime(1700));
     }
   }
   expect(screen.queryByTestId("chat-thinking")).toBeNull();
   expect(screen.getByTestId(mode === "stop" ? "chat-message-assistant" : "chat-streaming")).toHaveTextContent("受信済みの返事全文。");
   if (mode !== "stop") {
     act(() => d.handlers?.onToken?.("続き。"));
-    act(() => vi.advanceTimersByTime(300));
+    void act(() => vi.advanceTimersByTime(300));
     expect(screen.getByTestId("chat-streaming")).toHaveTextContent("受信済みの返事全文。続き。");
     await act(async () => d.resolve());
   }
@@ -1545,7 +1546,7 @@ it("計画72: /planの返事とプランの札を畳み終わるまで保留す�
   expect(screen.queryByText("組み直した返事。")).toBeNull();
   expect(screen.queryByTestId("plan-summary")).toBeNull();
   expect(screen.getByTestId("chat-thinking")).toBeInTheDocument();
-  act(() => vi.advanceTimersByTime(3400));
+  void act(() => vi.advanceTimersByTime(3400));
   expect(screen.queryByTestId("chat-thinking")).toBeNull();
   expect(screen.getByText("組み直した返事。")).toBeInTheDocument();
   expect(screen.getByTestId("plan-summary")).toBeInTheDocument();
@@ -1555,8 +1556,8 @@ it("計画72: /planの返事とプランの札を畳み終わるまで保留す�
 it("queue イベントで待機人数を更新し、停止で AbortSignal を中断する", async () => {
   const d = deferredSend();
   render(<ChatScreen onSend={d.onSend} />);
-  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "丸池様について" } });
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.change(getChatInput(), { target: { value: "丸池様について" } });
+  fireEvent.click(getChatSend());
   await waitFor(() => expect(d.handlers).toBeDefined());
   act(() => d.handlers!.onQueue?.(2));
   expect(screen.getByTestId("chat-queue")).toHaveTextContent("順番待ち：あと 2 人");
@@ -1590,7 +1591,7 @@ it("新しい相談に戻ると質問モードを終えて2つの入口を表示
   fireEvent.click(screen.getByRole("button", { name: /鳥海国定公園について聞く/ }));
   expect(screen.getByText("今の時期の見どころは？")).toBeInTheDocument();
   fireEvent.click(screen.getByTestId("sidebar-new"));
-  await waitFor(() => expect(screen.getByTestId("chat-input")).toHaveAttribute("placeholder", "質問や、行きたい日の相談をどうぞ"));
+  await waitFor(() => expect(getChatInput()).toHaveAttribute("placeholder", "質問や、行きたい日の相談をどうぞ"));
   expect(screen.queryByText("今の時期の見どころは？")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /日帰りプランを組む/ })).toBeEnabled();
   expect(screen.getByRole("button", { name: /鳥海国定公園について聞く/ })).toBeEnabled();

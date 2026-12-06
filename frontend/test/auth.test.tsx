@@ -1,3 +1,4 @@
+import { getChatSend } from "./helpers/chat";
 // 認証クライアントと登録・ログイン画面のテスト（spec 2026-10-17-field-experiment-design.md §3.1）。
 // fetch は chat-stream.test.ts と同じく vi.stubGlobal で差し替え、呼んだ回数・送った中身・
 // 画面に出た文言を確かめる。
@@ -330,7 +331,7 @@ describe("App: チャットのログイン連携とログアウト（計画2 Tas
     const input = await screen.findByTestId("chat-input");
     await waitFor(() => expect(input).toBeEnabled());
     fireEvent.change(input, { target: { value: "こんにちは" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
 
     expect(await screen.findByLabelText("登録した呼び名")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");

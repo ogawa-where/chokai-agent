@@ -1,3 +1,4 @@
+import { getChatInput, getChatSend } from "./helpers/chat";
 import { configure } from "@testing-library/react";
 configure({ asyncUtilTimeout: 5000 });
 // 画面の改善のテスト: 短い枠の注記・外した体験と「戻す」・パソコンでのチップの重複・
@@ -155,8 +156,8 @@ function sendWith(
 
 async function send(onSend: ReturnType<typeof sendWith>, text = "今度の日曜、子どもと") {
   render(<ChatScreen onSend={onSend} postPlan={vi.fn()} />);
-  fireEvent.change(screen.getByTestId("chat-input"), { target: { value: text } });
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.change(getChatInput(), { target: { value: text } });
+  fireEvent.click(getChatSend());
   await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
 }
 
@@ -232,8 +233,8 @@ describe("外した体験", () => {
       h.onToken?.("どうでしょう。");
     });
     render(<ChatScreen onSend={onSend} postPlan={postPlanMock} />);
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "日曜に" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.change(getChatInput(), { target: { value: "日曜に" } });
+    fireEvent.click(getChatSend());
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
     fireEvent.click(
       screen.getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }),
@@ -254,8 +255,8 @@ describe("外した体験", () => {
       h.onToken?.("どうでしょう。");
     });
     render(<ChatScreen onSend={onSend} postPlan={postPlanMock} />);
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "日曜に" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.change(getChatInput(), { target: { value: "日曜に" } });
+    fireEvent.click(getChatSend());
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
     fireEvent.click(
       screen.getByRole("button", { name: "「元滝伏流水 散策」を候補に戻す" }),
@@ -411,8 +412,8 @@ describe("会話の画面と answer_replace", () => {
       });
     });
     render(<ChatScreen onSend={onSend} />);
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "質問" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.change(getChatInput(), { target: { value: "質問" } });
+    fireEvent.click(getChatSend());
     act(() => handlers!.onToken?.("とても長い元の本文です。".repeat(10)));
     const bubble = await screen.findByTestId("chat-streaming");
     act(() => handlers!.onAnswerReplace?.({ text: "直した本文です。", reasons: [] }));
@@ -470,8 +471,8 @@ describe("新しい相談の勧め（別の日。設計書 2026-10-17 §5.3）",
         onConversation={onConversation}
       />,
     );
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "10月25日はどう？" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.change(getChatInput(), { target: { value: "10月25日はどう？" } });
+    fireEvent.click(getChatSend());
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
     const block = await screen.findByTestId("plan-new-conversation");
     const button = within(block).getByRole("button", { name: "新しい相談を始める" });
@@ -503,8 +504,8 @@ describe("新しい相談の勧め（別の日。設計書 2026-10-17 §5.3）",
         onConversation={onConversation}
       />,
     );
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "別の日のプランも作って" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.change(getChatInput(), { target: { value: "別の日のプランも作って" } });
+    fireEvent.click(getChatSend());
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
     const chatBlock = await screen.findByTestId("chat-plan-block");
     // ストリームが終わるまでボタンは無効（busy）。終わってから押す
@@ -535,8 +536,8 @@ describe("新しい相談の勧め（別の日。設計書 2026-10-17 §5.3）",
         onAuthError={onAuthError}
       />,
     );
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "別の日のプランも作って" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.change(getChatInput(), { target: { value: "別の日のプランも作って" } });
+    fireEvent.click(getChatSend());
     await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
     const chatBlock = await screen.findByTestId("chat-plan-block");
     // ストリームが終わるまでボタンは無効（busy）。終わってから押す
