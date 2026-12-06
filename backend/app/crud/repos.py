@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
 
-# プランの案内として会話に入れる発話の meta["kind"]。usecases/conversations.py の PLAN_NOTE_KIND と同じ値
-# （crud は上位層を import できないので、ここに持つ）。利用者の質問ではないため、取り下げの対象にしない
+# プランの案内として会話に入れる発話の meta["kind"]。usecases/conversations.py はここから import する
+# （層の向きは usecases → crud）。利用者の質問ではないため、取り下げの対象にしない
 PLAN_NOTE_KIND = "plan_note"
 
 
