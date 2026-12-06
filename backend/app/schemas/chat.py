@@ -11,7 +11,8 @@ from pydantic import BaseModel, Field, field_validator
 from app.schemas.coordinates import LatLon
 
 # --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
-SSEEventType = Literal["tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error"]
+# `turn`（最初に1回）・`queue`（生成枠の順番待ち）は /chat と /plan の SSE、`result` は /plan の SSE だけ（routers/chat.py・plan.py）
+SSEEventType = Literal["turn", "queue", "tool_start", "plan", "tool_end", "token", "answer_replace", "done", "error", "result"]
 # answer_replace の理由（照合で見つかった違反の種類。duplicate＝同じ本文の繰り返しを1回に、
 # period＝根拠に無い時期の言い方、relation＝根拠に無い位置の関係（「管理棟付近の」）、
 # plan_updated＝同じターンでプランを組み直した・前置きが流れた、phone_owner＝電話番号に付けた組織名の
@@ -60,6 +61,19 @@ class Citation(BaseModel):
 
     doc: str
     heading_path: list[str] = Field(default_factory=list)
+
+
+class TurnEvent(BaseModel):
+    """event: turn（このターンの最初に1回。routers/chat.py）。question_message は保留中の問いを会話に残したときだけ付く。"""
+
+    user_message_id: int
+    question_message: str | None = None
+
+
+class QueueEvent(BaseModel):
+    """event: queue（生成枠の順番待ち。position が None なら待ち終わり。routers/chat.py・plan.py）。"""
+
+    position: int | None = None
 
 
 class ToolStartEvent(BaseModel):
@@ -137,4 +151,5 @@ class ErrorEvent(BaseModel):
 
     message: str
     recoverable: bool = False
-    code: Literal["llm_unreachable", "llm_timeout", "generic"] = "generic"
+    # chat_capacity・chat_busy は生成枠まわり（待ち時間切れ。/plan の SSE は chat_busy も流す。routers/chat.py・plan.py）
+    code: Literal["llm_unreachable", "llm_timeout", "generic", "chat_capacity", "chat_busy"] = "generic"
