@@ -54,7 +54,7 @@ _PLAIN_PHONE = re.compile(r"(?<![\d-])0\d{9,10}(?![\d-])")
 _PHONE_LABEL = re.compile(r"電話|\bTEL\b|☎", re.IGNORECASE)
 
 
-def phone_matches(text: str, separated=PHONE_RE):
+def phone_matches(text: str, separated: re.Pattern[str] = PHONE_RE) -> list[re.Match[str]]:
     """日付・ID を電話扱いせず、従来の区切り番号と明示された数字列を返す。"""
     matches = list(separated.finditer(text))
     for match in _PLAIN_PHONE.finditer(text):

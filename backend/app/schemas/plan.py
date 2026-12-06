@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import date as Date
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -149,7 +149,7 @@ class Origin(BaseModel):
     return_trip: bool = True
 
     @model_validator(mode="after")
-    def private_coordinates(self):
+    def private_coordinates(self) -> Self:
         # OSM landmarks are public points; retain their exact coordinates for routing.
         if self.kind != "station" and not (self.ref or "").startswith("osm:"):
             self.lat, self.lon = round(self.lat, 2), round(self.lon, 2)
@@ -161,7 +161,7 @@ class PlanState(BaseModel):
 
     @field_validator("preferences")
     @classmethod
-    def unique_preferences(cls, value):
+    def unique_preferences(cls, value: list[str]) -> list[str]:
         return list(dict.fromkeys(value))
 
     origin: Origin | None = None
@@ -217,7 +217,7 @@ class ConditionItem(BaseModel):
     value: Annotated[str, Field(max_length=200)] | int | bool | list[str]
 
     @model_validator(mode="after")
-    def area_list_only(self):
+    def area_list_only(self) -> Self:
         if isinstance(self.value, list) and self.key != "areas":
             raise ValueError("list values require areas")
         return self
@@ -239,7 +239,7 @@ class PlanAction(BaseModel):
     items: list[ConditionItem] | None = Field(default=None, min_length=1, max_length=8)
 
     @model_validator(mode="after")
-    def require_condition_items(self):
+    def require_condition_items(self) -> Self:
         if isinstance(self.value, list) and self.key != "areas":
             raise ValueError("list values require areas")
         if self.kind == "set_conditions" and self.items is None:
@@ -250,7 +250,7 @@ class PlanAction(BaseModel):
 
     @field_validator("value", mode="before")
     @classmethod
-    def finite_value(cls, value):
+    def finite_value(cls, value: object) -> object:
         """非有限値は JSON 保存やエラー応答へ流さない。"""
         if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
             raise ValueError("value must be finite")

@@ -9,7 +9,7 @@ router = APIRouter(tags=["model"])
 
 
 @router.get("/model")
-async def model(user: CurrentUser):
+async def model(user: CurrentUser):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     settings = get_settings()
     return {
         "active": llm_profile.state.active,
