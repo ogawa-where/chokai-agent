@@ -4,8 +4,8 @@
 （20往復／6,000字。HISTORY_MAX_TURNS・HISTORY_MAX_CHARS）と同じロールの結合をサーバ側で行う（今までフロントの trimHistory・mergeSameRole が
 していたこと）。状態は「最新 snapshot の state を土台に preferences を上書き」して作り、プランが組まれる
 たびに嗜好側は preferences へ、残りは新しい snapshot へ書く（state_merge.split_state）。
-stream_chat_turn・build_plan の既存の引数は変えない（保存は外側で行う。表示中のプランは既定値つきの
-plan_payload で渡す：§4.3「今のプラン」の要約は保存済み snapshot の payload から）。Web フレームワークは知らない。
+保存は stream_chat_turn・build_plan の外側で行い、表示中のプランは plan_payload として渡す
+（§4.3「今のプラン」の要約は保存済み snapshot の payload から作る）。Web フレームワークは知らない。
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cache
+from itertools import chain
 from time import monotonic
 from types import SimpleNamespace
 from typing import Protocol
@@ -24,7 +25,7 @@ from pydantic import ValidationError
 
 from app.core.errors import ChokaiError
 from app.core.settings import Settings, get_settings
-from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
+from app.crud.repos import PLAN_NOTE_KIND, ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
 from app.schemas.chat import ChatMessage
 from app.schemas.plan import Highlight, PlanAction, PlanPayload, PlanState, PlanTraceRow
 from app.usecases.accounts import get_preferences
@@ -61,7 +62,6 @@ HISTORY_MAX_TURNS = 20
 HISTORY_MAX_CHARS = 6_000
 TITLE_MAX_CHARS = 30  # 会話の title は最初の発話の先頭30字（§4.3）
 TITLE_SOURCE_MANUAL = "manual"  # 利用者が付けた題（自動の題で上書きしない）
-PLAN_NOTE_KIND = "plan_note"
 UNDO_TRIGGER = "undo"
 
 logger = logging.getLogger(__name__)
@@ -430,7 +430,7 @@ async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo
 
 
 def _question_key(raw: dict) -> str | None:
-    """payload（dict）が今出している問いのキー。日付・開始時刻の問いはその名前、問いが無ければ None。"""
+    """payload（dict）が今出している問いのキー。日付・開始時刻の問いはその名前、need_question の問いと昼食の問い（kind が lunch）はその question.key、どれでもなければ None。"""
     status = raw.get("status")
     return ("visit_date" if status == "need_date" else "start_time" if status == "need_time"
             else (raw.get("question") or {}).get("key") if status == "need_question" or (raw.get("question") or {}).get("kind") == "lunch" else None)
@@ -455,7 +455,7 @@ def _edit_events(payload: PlanPayload, previous_seq: int) -> Iterator[EventSpec]
 
 def _intake_events(payload: PlanPayload, previous: SnapshotRow | None, trigger: str, action: PlanAction | None,
                    previous_seq: int, old_key: str | None) -> Iterator[EventSpec]:
-    """前の snapshot との差から作る問いまわりのイベント（質問文の候補・見送り・目的地・出発点・滞在・開始時刻）。
+    """前の snapshot との差から作る問いまわりのイベント（質問文の候補・質問の打ち切り要求（question_stop）・見送り・前提の提示（premise_shown）・目的地・出発点・滞在・開始時刻）。
 
     書く側が途中で失敗したときに、それまでの分は書けているよう、遅延評価の generator にしてある。
     """
@@ -573,24 +573,28 @@ def _experience_events(payload: PlanPayload, previous: SnapshotRow | None, snaps
         yield kind, event
 
 
-def _plan_count_events(payload: PlanPayload, previous: SnapshotRow | None, snapshot_id: int) -> list[EventSpec]:
-    """成立したプランの件数（activity_count）と、追加の提案・追加（addon_offered・addon_added）のイベント。"""
+def _activity_count_event(payload: PlanPayload, snapshot_id: int) -> EventSpec:
+    """成立したプランの件数（activity_count）のイベント。"""
     st = payload.plan_state
     activities = [x for x in payload.slots if x.activity_id]
     lunch = next((x.lunch for x in payload.slots if x.lunch), None)
-    events: list[EventSpec] = [("activity_count", {
+    return "activity_count", {
         "snapshot_id": snapshot_id, "total": len(activities),
         "morning": sum(x.slot == "morning" for x in activities),
         "afternoon": sum(x.slot == "afternoon" for x in activities),
         "pace": pace_for(SimpleNamespace(day_shape=st.day, chosen_values=st.chosen_values, effort=st.conditions.effort.value)),
-        "lunch_spot_id": lunch.spot_id if lunch else None, "packed": bool(lunch and lunch.packed)})]
+        "lunch_spot_id": lunch.spot_id if lunch else None, "packed": bool(lunch and lunch.packed)}
+
+
+def _addon_events(payload: PlanPayload, previous: SnapshotRow | None) -> Iterator[EventSpec]:
+    """追加の提案・追加（addon_offered・addon_added）のイベント。組み立てる途中の例外は呼び出し側の try で捕まえる。"""
+    st = payload.plan_state
     if payload.addon_offer:
-        events.append(("addon_offered", {
-            "activity_id": payload.addon_offer.activity_id, "spare_minutes": payload.addon_offer.spare_minutes}))
-    if (st.day.addon and st.day.addon in {x.activity_id for x in activities}
+        yield "addon_offered", {
+            "activity_id": payload.addon_offer.activity_id, "spare_minutes": payload.addon_offer.spare_minutes}
+    if (st.day.addon and st.day.addon in {x.activity_id for x in payload.slots if x.activity_id}
             and (not previous or st.day.addon not in {x.get("activity_id") for x in previous.payload.get("slots", [])})):
-        events.append(("addon_added", {"activity_id": st.day.addon}))
-    return events
+        yield "addon_added", {"activity_id": st.day.addon}
 
 
 async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, payload: PlanPayload, trigger: str,
@@ -659,9 +663,9 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
     for kind, data in _experience_events(payload, previous, snap.id, previous_seq, answer_via):
         await add_event_quietly(repos, logger, "experience event write failed: %s", user_id, conversation_id, kind, data)
     if payload.status == "ok":
-        count_events = _plan_count_events(payload, previous, snap.id)
+        count_event = _activity_count_event(payload, snap.id)
         try:
-            for kind, data in count_events:
+            for kind, data in chain([count_event], _addon_events(payload, previous)):
                 await repos.add_event(user_id, conversation_id, kind, data)
         except Exception as e:  # noqa: BLE001 - 回数イベントの保存失敗は記録して続ける
             logger.warning("activity count event write failed: %s", e)
@@ -741,7 +745,8 @@ class PlanActionResult:
 
     request_message: str | None = None
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[PlanPayload | SnapshotRow]:
+        """テストが (payload, snapshot) に展開するための並び。アプリ側は項目で参照する。"""
         yield self.payload
         yield self.snapshot
 

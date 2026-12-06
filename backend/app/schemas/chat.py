@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.coordinates import LatLon
+from app.schemas.limits import INT64_MAX, UUID_PATTERN
 
 # --- SSE イベント種別（04編 §2.2。`plan` は 21編 §7.1、`answer_replace` は 21編 §17 で追加） ---
 # `turn`（最初に1回）・`queue`（生成枠の順番待ち）は /chat と /plan の SSE、`result` は /plan の SSE だけ（routers/chat.py・plan.py）
@@ -38,13 +39,13 @@ class ChatRequest(BaseModel):
     応答ヘッダ `X-Conversation-Id` で返す。
     """
 
-    conversation_id: int | None = Field(default=None, ge=1, le=2**63-1)
+    conversation_id: int | None = Field(default=None, ge=1, le=INT64_MAX)
     message: str = Field(min_length=1)
     ask_only: bool = False
     here: LatLon | None = None
     client_turn_id: str | None = Field(
         default=None, max_length=64,
-        pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        pattern=UUID_PATTERN,
     )
 
     @field_validator("message")

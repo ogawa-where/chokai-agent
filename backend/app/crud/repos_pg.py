@@ -11,9 +11,9 @@ import asyncio
 import logging
 import random
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
-from sqlalchemy import delete, func, insert, literal, select, update
+from sqlalchemy import Table, delete, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
@@ -49,15 +49,21 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_users = User.__table__
-_sessions = Session.__table__
-_prefs = Preference.__table__
-_convs = Conversation.__table__
-_messages = Message.__table__
-_snapshots = PlanSnapshot.__table__
-_saved = SavedPlan.__table__
-_events = Event.__table__
-_app_settings = AppSetting.__table__
+
+def _table(model: Any) -> Table:
+    """ORM モデルの Table。__table__ は FromClause と型付けされ、insert/update/delete の引数に通らないため。"""
+    return cast(Table, model.__table__)
+
+
+_users = _table(User)
+_sessions = _table(Session)
+_prefs = _table(Preference)
+_convs = _table(Conversation)
+_messages = _table(Message)
+_snapshots = _table(PlanSnapshot)
+_saved = _table(SavedPlan)
+_events = _table(Event)
+_app_settings = _table(AppSetting)
 
 _SEQ_CONSTRAINT = "uq_plan_snapshots_conversation_seq"
 _LOGIN_CONSTRAINT = "uq_users_login_id"
@@ -214,8 +220,8 @@ class PgRepos:
 
     # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
-        # started_at と last_at は同じ時刻（どちらもトランザクションの now()）
         """空の会話を作って返す（started_at と last_at は作成時刻）。"""
+        # started_at と last_at は同じ時刻（どちらもトランザクションの now()）
         stmt = insert(_convs).values(user_id=user_id, title=title).returning(*_convs.c)
         return await self._one(stmt, ConversationRow)
 
@@ -346,9 +352,9 @@ class PgRepos:
         trigger: str,
         undo_of: int | None,
     ) -> SnapshotRow:
+        """スナップショットを追加して返す。seq は同じ会話の前の最大+1、proposal_no は payload の proposal_no（無ければ 1）。"""
         # INSERT ... SELECT coalesce(max(seq),0)+1 を1文で。同時に書いて seq がぶつかったら
         # UNIQUE(conversation_id, seq) で片方が落ちるので、その側がやり直す（相手の commit 後の max を読む）
-        """スナップショットを追加して返す。seq は同じ会話の前の最大+1、proposal_no は payload の proposal_no（無ければ 1）。"""
         next_seq = (
             select(
                 literal(conversation_id).label("conversation_id"),

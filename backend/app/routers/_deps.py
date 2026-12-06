@@ -6,30 +6,24 @@ routers は crud を直接 import しないので、行の型は usecases.accoun
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Path, Request
 
+from app.core.clock import utcnow
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.startup import get_repos
+from app.schemas.limits import INT64_MAX  # id の入力は 1〜この値（超えると 422）
 from app.usecases import accounts
 
 logger = logging.getLogger(__name__)
 
 SESSION_COOKIE = "session"
-# int64 の上限（id の入力は 1〜この値。超えると 422）。
-INT64_MAX = 2**63 - 1
 
 
 def db_unavailable() -> HTTPException:
     """保存先（Repos）が例外を投げたときの 503（§4.4。SSE を開く前に JSON で返す）。"""
     return HTTPException(status_code=503, detail=DB_UNAVAILABLE)
-
-
-def utcnow() -> datetime:
-    """現在時刻（UTC）。テストは期限切れを確かめるためにこれを差し替える。"""
-    return datetime.now(UTC)
 
 
 async def current_user(request: Request) -> accounts.UserRow:
