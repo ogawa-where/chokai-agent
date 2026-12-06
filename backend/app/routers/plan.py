@@ -11,15 +11,15 @@ import asyncio
 import logging
 from time import monotonic
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
-from app.routers._deps import current_user, utcnow
+from app.routers._deps import CurrentUser, utcnow
 from app.routers.chat import SSE_HEADERS, format_sse
 from app.schemas.plan import PlanRequest, PlanResponse
-from app.usecases import accounts, conversations, llm_profile
+from app.usecases import conversations, llm_profile
 from app.usecases.chat_limit import ChatBusy, ChatCapacity, configured_limiter, plan_admission
 from app.usecases.i18n import t
 from app.usecases.planning.preferences import ActionError
@@ -29,7 +29,7 @@ router = APIRouter(tags=["plan"])
 
 
 @router.post("/plan", response_model=PlanResponse)
-async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: accounts.UserRow = Depends(current_user), request: Request = None):
+async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, user: CurrentUser, request: Request = None):
     if request is not None and "text/event-stream" in request.headers.get("accept", ""):
         return StreamingResponse(_plan_stream(payload, background_tasks, user), media_type="text/event-stream", headers=SSE_HEADERS)
     lease = None

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Re
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
-from app.routers._deps import SESSION_COOKIE, current_session, current_user, utcnow
+from app.routers._deps import SESSION_COOKIE, CurrentUser, current_session, utcnow
 from app.schemas.accounts import LangRequest, LoginRequest, MeResponse, RegisterRequest, RegisterResponse
 from app.schemas.plan import InterestTag
 from app.usecases import accounts
@@ -76,8 +76,8 @@ async def me(pair=Depends(current_session)) -> MeResponse:
 
 
 @router.put("/interests", status_code=204)
-async def put_interests(tags: list[InterestTag] = Body(embed=True),
-                        user: accounts.UserRow = Depends(current_user)) -> Response:
+async def put_interests(user: CurrentUser,
+                        tags: list[InterestTag] = Body(embed=True)) -> Response:
     """オンボーディングで選んだ関心を嗜好に保存する（§3.2・§4.3）。ログイン必須。
 
     本文は {tags: list[InterestTag]}。知らないタグは 422。
@@ -87,7 +87,7 @@ async def put_interests(tags: list[InterestTag] = Body(embed=True),
 
 
 @router.put("/lang", status_code=204)
-async def put_lang(payload: LangRequest, user: accounts.UserRow = Depends(current_user)) -> Response:
+async def put_lang(payload: LangRequest, user: CurrentUser) -> Response:
     """利用者の言語を変える（設計書 2026-10-17 §7）。本文は {lang: "ja"|"en"}。それ以外は 422。ログイン必須。"""
     await accounts.set_lang(get_repos(), user.id, payload.lang)
     return Response(status_code=204)

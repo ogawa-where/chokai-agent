@@ -14,17 +14,17 @@ from contextlib import aclosing
 from time import monotonic
 
 import anyio
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
 from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
 from app.core.startup import get_repos
-from app.routers._deps import current_user, db_unavailable, utcnow
+from app.routers._deps import CurrentUser, db_unavailable, utcnow
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
-from app.usecases import accounts, answer_cards, conversations, llm_profile, plan_day
+from app.usecases import answer_cards, conversations, llm_profile, plan_day
 from app.usecases.chat_limit import ChatBusy, ChatCapacity, chat_capacity, get_chat_limiter
 from app.usecases.chat_turn import ERROR_GENERIC, stream_chat_turn
 from app.usecases.conversation_titles import retitle
@@ -228,7 +228,7 @@ class _ChatResponse(StreamingResponse):
 
 @router.post("/chat")
 async def chat(payload: ChatRequest,
-               user: accounts.UserRow = Depends(current_user)) -> StreamingResponse:
+               user: CurrentUser) -> StreamingResponse:
     """チャット1ターン。未ログイン・バリデーション失敗・他人の会話・保存先の停止は SSE を開く前に返す（04編 §5）。"""
     settings = get_settings()
     if llm_profile.state.switching:

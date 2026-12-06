@@ -1,12 +1,12 @@
 """画面上の操作を、本人の会話に結び付けて記録する。"""
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.startup import get_repos
-from app.routers._deps import current_user
-from app.usecases import accounts, conversations
+from app.routers._deps import CurrentUser
+from app.usecases import conversations
 
 router = APIRouter(tags=['events'])
 
@@ -28,7 +28,7 @@ class EventRequest(BaseModel):
 
 
 @router.post('/events', status_code=204)
-async def post_event(payload: EventRequest, user: accounts.UserRow = Depends(current_user)) -> Response:
+async def post_event(payload: EventRequest, user: CurrentUser) -> Response:
     repos = get_repos()
     if payload.conversation_id is not None:
         try:

@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Path, Request
 
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.startup import get_repos
@@ -58,3 +59,10 @@ async def require_admin(pair=Depends(current_session)) -> accounts.UserRow:
     if not accounts.session_is_admin(user, session):
         raise HTTPException(status_code=403, detail="管理者のみ使えます")
     return user
+
+
+# 引数の型に使う別名（`user: CurrentUser`、`conversation_id: ConversationId`）。
+CurrentUser = Annotated[accounts.UserRow, Depends(current_user)]
+# パスの id は int64 の正の範囲（0 以下・上限超えは 422）。
+ConversationId = Annotated[int, Path(ge=1, le=2**63 - 1)]
+SavedPlanId = Annotated[int, Path(ge=1, le=2**63 - 1)]

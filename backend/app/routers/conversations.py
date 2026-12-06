@@ -7,10 +7,10 @@ GET  /conversations/{id}     会話・messages・最新 snapshot の payload と
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from fastapi import APIRouter, HTTPException, Response
 
 from app.core.startup import get_repos
-from app.routers._deps import current_user, utcnow
+from app.routers._deps import ConversationId, CurrentUser, utcnow
 from app.schemas.conversations import (
     CancelByClientTurnRequest,
     CancelRequest,
@@ -51,17 +51,17 @@ async def _load(user: accounts.UserRow, conversation_id: int) -> ConversationDet
 
 
 @router.post("", response_model=ConversationDetail)
-async def create(user: accounts.UserRow = Depends(current_user)) -> ConversationDetail:
+async def create(user: CurrentUser) -> ConversationDetail:
     return _detail(await conversations.create_conversation(get_repos(), user))
 
 
 @router.get("", response_model=list[ConversationItem])
-async def list_items(user: accounts.UserRow = Depends(current_user)) -> list[conversations.ConversationItemRow]:
+async def list_items(user: CurrentUser) -> list[conversations.ConversationItemRow]:
     return await conversations.list_conversation_items(get_repos(), user)
 
 
 @router.get("/latest", response_model=ConversationDetail)
-async def latest(user: accounts.UserRow = Depends(current_user)) -> ConversationDetail:
+async def latest(user: CurrentUser) -> ConversationDetail:
     conv = await conversations.latest_conversation(get_repos(), user)
     if conv is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
@@ -69,13 +69,13 @@ async def latest(user: accounts.UserRow = Depends(current_user)) -> Conversation
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetail)
-async def get_one(conversation_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)) -> ConversationDetail:
+async def get_one(conversation_id: ConversationId, user: CurrentUser) -> ConversationDetail:
     return await _load(user, conversation_id)
 
 
 @router.post("/{conversation_id}/cancel", response_model=CancelResponse)
-async def cancel(payload: CancelRequest, conversation_id: int = Path(ge=1, le=2**63-1),
-                 user: accounts.UserRow = Depends(current_user)) -> CancelResponse:
+async def cancel(payload: CancelRequest, conversation_id: ConversationId,
+                 user: CurrentUser) -> CancelResponse:
     try:
         return CancelResponse(deleted=await conversations.cancel_turn(get_repos(), user, conversation_id, payload.message_id))
     except conversations.ConversationNotFound as e:
@@ -84,14 +84,14 @@ async def cancel(payload: CancelRequest, conversation_id: int = Path(ge=1, le=2*
 
 @router.post("/cancel", response_model=CancelResponse)
 async def cancel_by_client_turn(payload: CancelByClientTurnRequest,
-                                user: accounts.UserRow = Depends(current_user)) -> CancelResponse:
+                                user: CurrentUser) -> CancelResponse:
     deleted, pending = await conversations.cancel_client_turn(get_repos(), user, payload.client_turn_id)
     return CancelResponse(deleted=deleted, pending=pending)
 
 
 @router.patch('/{conversation_id}', status_code=204)
-async def update(payload: ConversationPatch, conversation_id: int = Path(ge=1, le=2**63-1),
-                 user: accounts.UserRow = Depends(current_user)):
+async def update(payload: ConversationPatch, conversation_id: ConversationId,
+                 user: CurrentUser):
     repos = get_repos()
     row = await repos.get_conversation(conversation_id)
     if row is None or row.user_id != user.id or (row.deleted_at is not None and not payload.restore):
@@ -119,7 +119,7 @@ async def _event(repos, user_id, conversation_id, kind):
 
 
 @router.delete('/{conversation_id}', status_code=204)
-async def delete(conversation_id: int = Path(ge=1, le=2**63-1), user: accounts.UserRow = Depends(current_user)):
+async def delete(conversation_id: ConversationId, user: CurrentUser):
     repos = get_repos()
     try:
         await conversations.get_own_conversation(repos, user, conversation_id)
@@ -131,8 +131,8 @@ async def delete(conversation_id: int = Path(ge=1, le=2**63-1), user: accounts.U
 
 
 @router.get("/{conversation_id}/proposals", response_model=list[ProposalOut])
-async def proposals(conversation_id: int = Path(ge=1, le=2**63-1),
-                    user: accounts.UserRow = Depends(current_user)):
+async def proposals(conversation_id: ConversationId,
+                    user: CurrentUser):
     try:
         return await conversations.list_proposals(get_repos(), user, conversation_id)
     except conversations.ConversationNotFound as e:
