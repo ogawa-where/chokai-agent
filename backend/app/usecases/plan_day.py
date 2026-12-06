@@ -306,7 +306,7 @@ class PlanTurn:
 _PUNCT = re.compile(r"[\s「」『』（）()、。，．,.!！?？・…〜~\"'“”‘’ー-]")
 
 
-def normalize(text: str) -> str:
+def strip_punct_lower(text: str) -> str:
     """幅（NFKC）・空白・句読点・長音をならして小文字にする。"""
     return _PUNCT.sub("", nfkc(text)).lower()
 
@@ -315,18 +315,18 @@ _AGE_WORDS = re.compile(r"年生|歳|才|園|幼|未就学|赤ちゃん|乳児|�
 
 
 def evidence_ok(evidence: str | None, user_text: str) -> bool:
-    ev = normalize(evidence or "")
-    return bool(ev) and ev in normalize(user_text)
+    ev = strip_punct_lower(evidence or "")
+    return bool(ev) and ev in strip_punct_lower(user_text)
 
 
 def interest_evidence(evidence: str, user_text: str) -> str | None:
     """Recover the actual spoken substring even when evidence_ok normalizes width/case."""
-    target = normalize(evidence)
+    target = strip_punct_lower(evidence)
     if not target:
         return None
     chars, indices = [], []
     for index, char in enumerate(user_text):
-        normalized = normalize(char)
+        normalized = strip_punct_lower(char)
         chars.extend(normalized)
         indices.extend([index] * len(normalized))
     start = "".join(chars).find(target)
@@ -1323,7 +1323,7 @@ def apply_args(args: PlanDayArgs, state: PlanState, user_text: str, today: Date,
         if cond.value == arg.value and cond.status == "confirmed":
             continue
         act(key, arg.value)
-        if key == "youngest" and arg.value != "none" and not _AGE_WORDS.search(normalize(arg.evidence)):
+        if key == "youngest" and arg.value != "none" and not _AGE_WORDS.search(strip_punct_lower(arg.evidence)):
             # 「子ども」だけでは年齢の区分が決まらない。値は使うが推定（前提の1行で(仮)）にする
             out.state.conditions.youngest.status = "inferred"
 
@@ -2455,15 +2455,15 @@ def _proposes_date(user_text: str, today: Date) -> bool:
     """発話が日付の提案か（「明日はどう？」「明日に変更できますか？」「日曜日は？」）。事実の問いは False。
 
     英語（設計書 2026-10-18 §4.4）は日付の語句があり、提案の合図（"How about tomorrow?"）があるか、
-    日付の語句だけの発話（"Sunday?"）のとき。英語は語の境界（空白）が要るので normalize 前の文に当てる。
+    日付の語句だけの発話（"Sunday?"）のとき。英語は語の境界（空白）が要るので strip_punct_lower 前の文に当てる。
     """
-    t = normalize(user_text)
+    t = strip_punct_lower(user_text)
     if _DATE_PROPOSAL.search(t):
         return True
     phrases = find_date_phrases(user_text, today)
     rest = t
     for phrase, _ in phrases:
-        rest = rest.replace(normalize(phrase), "", 1)
+        rest = rest.replace(strip_punct_lower(phrase), "", 1)
     if bool(t) and rest != t and _BARE_DATE_TAIL.fullmatch(rest) is not None:
         return True
     raw = nfkc(user_text).lower()  # 英語の語句は小文字で返る
@@ -2543,7 +2543,7 @@ NEGATIVE_CUES = ("嫌", "苦手", "いらな", "要らな", "外し", "はず", 
 
 def has_negative_cue(evidence: str) -> bool:
     """嫌い・控えるの根拠になる言葉があるか。「車がない」「時間がない」のような事実だけでは嫌いとみなさない。"""
-    t = normalize(evidence)
+    t = strip_punct_lower(evidence)
     return any(c in t for c in NEGATIVE_CUES)
 
 
@@ -3207,7 +3207,7 @@ _QUESTION = re.compile(
 # - _OTHER_DAY_CUE：それだけで別の日の追加の相談（「別の日のプラン」「他の日も」「ほかの日の分」「もう1日」）
 # - _ADDITIVE_CUE：date_text が別の日のときだけ追加の相談（「10月25日のプランも作って」「明日のもお願い」
 #   「明日の分も組んで」「もう一つ」）。「〜も」の前が日・曜・週・末・の・分・プランのときに限る（「温泉も見たい」は要望）
-# 英語（設計書 2026-10-18 §4.4）は語の境界で当てるため、空白を消す normalize 前の文にも当てる
+# 英語（設計書 2026-10-18 §4.4）は語の境界で当てるため、空白を消す strip_punct_lower 前の文にも当てる
 _OTHER_DAY_CUE = re.compile(
     r"(?:別|他|ほか)の日(?:のプラン|の分|も)|もう(?:一|1)日"
     r"|(?i:\b(?:another|other|a\s+different|one\s+more|an\s+extra|a\s+second)\s+day\b)"
@@ -3225,7 +3225,7 @@ def wants_another_plan(user_text: str, date_changed: bool) -> bool:
     date_changed は date_text が表示中のプランと別の日に解けたか。合図の無い日付の変更（「やっぱり明日に
     する」「10月25日はどう？」）は False（条件の変更として組み直す）。
     """
-    t = normalize(user_text)
+    t = strip_punct_lower(user_text)
     raw = nfkc(user_text)  # 英語の語の境界（空白）を残した文
     # 21編 §21.4：日本語の追加の合図より質問を優先する。
     if re.search(r"[日曜週末]も", t) and is_question(raw):
