@@ -29,7 +29,7 @@ from app.usecases.answer_check import (
 )
 from app.usecases.chat_turn import foothill_stop_level, region_scope, subject_sites
 from app.usecases.tools import recheck_lines, recheck_topic_terms
-from tests.test_chat_turn import ScriptedChatModel, collect, kinds, only
+from tests.chat_fakes import ScriptedChatModel, collect, kinds, only
 from tests.test_tools import FakeStore, hit
 
 

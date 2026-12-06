@@ -21,8 +21,8 @@ from app.usecases.placeless import (
 )
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.engine import plan
+from tests.chat_fakes import ScriptedChatModel, collect, only
 from tests.planning_fakes import NOW, fair, state
-from tests.test_chat_turn import ScriptedChatModel, collect, only
 from tests.test_tools import FakeStore, hit
 
 DAY = date(2026, 10, 18)

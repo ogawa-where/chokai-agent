@@ -53,7 +53,7 @@ def test_not_bare_affirmative(text):
 async def test_affirmative_after_scope_or_search_enters_intake(text):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     model = ScriptedChatModel(script=[{'tool_calls': [{'name': 'plan_day', 'args': {}}]}])
     events = [e async for e in stream_chat_turn(
         [{'role': 'user', 'content': '企画を立てたい'},
@@ -81,7 +81,7 @@ def test_scope_guard(text, lang):
 async def test_first_request_emits_question(text):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     model = ScriptedChatModel(script=[{'tool_calls': [{'name': 'plan_day', 'args': {}}]}])
     events = [e async for e in stream_chat_turn(
         [{'role': 'user', 'content': text}], llm=model,
@@ -109,7 +109,7 @@ def test_addendum_recommendations(text, suffix):
 async def test_dead_end_emits_question(reply):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     events = [e async for e in stream_chat_turn(
         [{'role': 'user', 'content': '希望？？'}],
         llm=ScriptedChatModel(script=[{'content': reply}]),
@@ -135,7 +135,7 @@ def test_dead_end_boundaries(reply):
 async def test_dead_end_small_talk_and_safety(user, reply):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     events = [e async for e in stream_chat_turn(
         [{'role': 'user', 'content': user}], llm=ScriptedChatModel(script=[{'content': reply}]),
         settings=Settings(answer_check_enabled=False, caveats_enabled=False))]
@@ -146,7 +146,8 @@ async def test_dead_end_small_talk_and_safety(user, reply):
 async def test_dead_end_after_search_does_not_plan():
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import FakeStore, ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
+    from tests.test_tools import FakeStore
     model = ScriptedChatModel(script=[
         {'tool_calls': [{'name': 'search_knowledge', 'args': {'queries': ['鳥海山の高さ']}}]},
         {'content': '他の希望を教えてください。'}])
@@ -162,7 +163,7 @@ async def test_dead_end_after_search_does_not_plan():
 async def test_dead_end_with_existing_card_keeps_it(key):
     from app.core.settings import Settings
     from app.usecases.chat_turn import stream_chat_turn
-    from tests.test_chat_turn import ScriptedChatModel
+    from tests.chat_fakes import ScriptedChatModel
     from tests.test_plan54_pending import card
     shown = card(key)
     events = [e async for e in stream_chat_turn(

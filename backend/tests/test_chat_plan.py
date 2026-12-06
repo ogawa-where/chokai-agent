@@ -11,8 +11,8 @@ from app.schemas.knowledge import SearchResult
 from app.schemas.plan import PlanPayload
 from app.usecases.plan_day import PlanTurn, plan_answer_text
 from app.usecases.planning.engine import plan
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store  # noqa: F401
 from tests.planning_fakes import NOW, fair, state
-from tests.test_chat_turn import ANSWER, SEARCH_STEP, ScriptedChatModel, collect, kinds, only, store  # noqa: F401
 from tests.test_tools import FakeStore, hit
 
 DAY = date(2026, 10, 18)

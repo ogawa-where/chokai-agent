@@ -10,8 +10,8 @@ from app.usecases import plan_edit_tool as edits
 from app.usecases.chat_turn import build_graph, edit_requested, initial_state, stream_chat_turn
 from app.usecases.plan_day import PlanTurn
 from app.usecases.tools import TOOLS, ToolContext, use_tool_context
+from tests.chat_fakes import ScriptedChatModel
 from tests.planning_fakes import NOW, fair
-from tests.test_chat_turn import ScriptedChatModel
 
 
 def shown(text='行く場所をちょっと減らして'):
