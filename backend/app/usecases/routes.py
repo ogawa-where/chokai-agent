@@ -28,7 +28,7 @@ from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, UserRow
 from app.schemas.plan import PlanPayload
 from app.schemas.route import LatLon, RouteLeg, RouteOriginItem, RoutePayload
-from app.usecases.conversations import SnapshotNotFound, get_own_snapshot  # noqa: F401 - routers が routes.SnapshotNotFound で捕まえる
+from app.usecases.conversations import get_own_snapshot
 from app.usecases.i18n import t
 from app.usecases.planning.origin import return_point
 

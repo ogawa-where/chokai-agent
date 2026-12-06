@@ -30,7 +30,7 @@ async def post_route(req: RouteRequest, user: CurrentUser) -> RoutePayload:
             # 設計書 2026-10-20 §4：手段と要求のきっかけを usecases に渡す。
             destination=req.destination, destination_mode=req.destination_mode, destination_ref=req.destination_ref,
             profile=req.profile, trigger=req.trigger, origin_mode=req.origin_mode, origin_ref=req.origin_ref, lang=user.lang)
-    except (conversations.ConversationNotFound, routes.SnapshotNotFound) as e:
+    except (conversations.ConversationNotFound, conversations.SnapshotNotFound) as e:
         raise HTTPException(status_code=404, detail=_NOT_FOUND) from e
 
 
