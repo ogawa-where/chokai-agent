@@ -1340,7 +1340,7 @@ describe("思考中のブナ", () => {
     expect(trace?.tagName).toBe("DETAILS");
     expect(trace).not.toHaveAttribute("open");
     expect(trace).toHaveTextContent(lang === "ja" ? "ご要望を読みました" : "Read your request");
-    expect(trace!.querySelectorAll("p")).toHaveLength(1);
+    expect(trace.querySelectorAll("p")).toHaveLength(1);
     expect(trace).not.toHaveTextContent("✓");
   });
   it("ツールなしでも最初の本文で読み取りを完了する", async () => {
