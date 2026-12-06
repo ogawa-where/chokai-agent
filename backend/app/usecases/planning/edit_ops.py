@@ -441,7 +441,7 @@ def _skip_lunch(ops, turn, shown, st, old, data, now, weather, lang, read_ops, p
     trial.day.lunch_spot = None
     trial.day.lunch_packed = packed
     trial.day.lunch_near = None
-    trial.day.include = {a: 'any' for a in old}
+    trial.day.include = dict.fromkeys(old, 'any')
     candidate = plan(trial, now, weather, data=data, lang=lang)
     got = next((s for s in candidate.slots if s.lunch), None)
     if packed and (candidate.status == 'ok' and set(old) <= set(activities(candidate)) and got is not None and got.lunch.packed):
@@ -769,7 +769,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
             keep = [resolve(v.strip(), allow_kind=True) for v in (op.target or '').split(',')]
             keep = [a for a in keep if a]
             if keep:
-                included = {a: 'any' for a in keep}
+                included = dict.fromkeys(keep, 'any')
                 spec = EditSpec(op='keep', keep=keep)
         elif op.op == 'more' or (op.op == 'add' and not target and tags):
             spec = EditSpec(op='add_one', tags=tags, when=op.when)

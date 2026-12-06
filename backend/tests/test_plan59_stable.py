@@ -182,7 +182,7 @@ def test_shorter_window_keeps_fitting_part_of_previous_include():
     w = rain(st.conditions.visit_date.value)
     before = plan(st, NOW, w)
     old = {s.activity_id for s in before.slots if s.activity_id}
-    before.plan_state.day.include = {a:'any' for a in old}
+    before.plan_state.day.include = dict.fromkeys(old, 'any')
     after = plan(before.plan_state, NOW, w, PlanAction(kind='set_condition', key='end_time', value=720))
     assert after.status == 'ok'
     new = {s.activity_id for s in after.slots if s.activity_id}

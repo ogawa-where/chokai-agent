@@ -112,7 +112,7 @@ def fully_read(text, today, data, lang):
             # Date reader locates dates in prose: check the remainder as well.
             part = re.sub(r'(?:来週の?|今週の?)?[月火水木金土日]曜(?:日)?|明後日|あさって|明日|あした|あす|今日|きょう|tomorrow|today|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{4}-\d{2}-\d{2}|\d{1,2}月\d{1,2}日', '', part)
         part = re.sub(r'早朝|朝早く|朝イチ|朝いち|朝一|朝から|午前中から|午前から|午後から', '', mask_place_names(part))
-        for m, _, _ in reversed(sorted(phrase_matches(part), key=lambda x: x[0].start())):
+        for m, _, _ in reversed(sorted(phrase_matches(part), key=lambda x: x[0].start())):  # noqa: C413 - reverse=True だと同位置の並びが変わるため reversed のまま
             part = part[:m.start()] + part[m.end():]
         part = re.sub(TOPICS, '', part, flags=re.I)
         part = re.sub(r'いや|やっぱり?|じゃなくて|のほう|がいいかも|\b(?:instead|places)\b', '', part, flags=re.I)
