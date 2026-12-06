@@ -2,6 +2,7 @@
 日英で choose_and_phrase を呼び、採用率・落ちた理由・言い方の種類・選び直しを数える。
 Run (docker, vLLM): python eval/stage2/writer_live.py --run-name plan41 --n 240"""
 from __future__ import annotations
+
 import argparse
 import asyncio
 import json
@@ -10,13 +11,15 @@ import time
 from collections import Counter
 from datetime import date
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sim_intake as si
+
+from app.core.settings import get_settings
 from app.schemas.plan import PlanState
-from app.usecases.planning.engine import plan
 from app.usecases import question_writer as qw
 from app.usecases.chat_turn import build_writer_llm
-from app.core.settings import get_settings
+from app.usecases.planning.engine import plan
 
 
 def scenes(people):

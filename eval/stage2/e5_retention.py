@@ -23,13 +23,14 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "backend"))
 sys.path.insert(0, str(REPO / "backend" / "tests"))
 
+from planning_fakes import NOW, fair, rain  # noqa: E402
+
 from app.crud.activity_store import get_planning_data  # noqa: E402
 from app.schemas.plan import Interest, PlanAction, PlanState  # noqa: E402
 from app.usecases.plan_day import PlanDayArgs, apply_args  # noqa: E402
 from app.usecases.planning.context import PlanContext  # noqa: E402
 from app.usecases.planning.engine import plan  # noqa: E402
 from app.usecases.planning.gates import evaluate  # noqa: E402
-from planning_fakes import NOW, fair, rain  # noqa: E402
 
 D = get_planning_data()
 TAGS = ("mountain", "wetland_forest", "water", "faith_history", "food", "onsen", "snow", "drive_cycle")

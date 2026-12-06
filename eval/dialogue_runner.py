@@ -16,19 +16,19 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import re
 import json
 import os
+import re
 import sys
 import threading
 import time
-from datetime import datetime, timedelta, date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'backend'))
-from eval.dialogue.predicates import JST, evaluate, resolve_refs, question_key
+from eval.dialogue.predicates import JST, evaluate, question_key, resolve_refs
 
 
 def intake_option(question, answers, plan, expect=None):
@@ -69,10 +69,10 @@ def intake_option(question, answers, plan, expect=None):
     if start is None and end is None:
         return chip('stay:full')
     # Use the same pure implementation as the engine, including today's start.
-    from app.schemas.plan import PlanState
-    from app.usecases.planning.stay import apply_stay
-    from app.usecases.planning.context import PlanContext
     from app.crud.activity_store import get_planning_data
+    from app.schemas.plan import PlanState
+    from app.usecases.planning.context import PlanContext
+    from app.usecases.planning.stay import apply_stay
     state = PlanState.model_validate(plan['plan_state'])
     data = get_planning_data()
     now = datetime.now(JST)
@@ -626,11 +626,12 @@ async def main_async(argv=None):
         parser.error('run-name はファイル名のみ')
     directory = ROOT / 'eval/e2e_results' / ('dialogue-' + name)
     directory.mkdir(parents=True, exist_ok=False)
+    import httpx
+
     from app.core.settings import get_settings
     from app.core.startup import init_knowledge_store, init_planning_data, set_repos
     from app.crud.repos_memory import MemoryRepos
     from app.main import create_app
-    import httpx
     settings = get_settings()
     init_knowledge_store(settings)
     init_planning_data(settings)

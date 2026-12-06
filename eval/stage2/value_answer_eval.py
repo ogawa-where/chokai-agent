@@ -1,19 +1,20 @@
 """Evaluate the production pending-values guard → keywords → classifier pipeline."""
 import argparse
 import asyncio
-from datetime import datetime
 import json
-from pathlib import Path
 import sys
+from datetime import datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 for path in (ROOT / 'backend', ROOT / 'backend/tests'):
     sys.path.insert(0, str(path))
 
+from value_keyword_eval import metrics
+
 from app.core.settings import get_settings
 from app.usecases.plan_day import PlanTurn, pending_values_action, pending_values_answer_guard, value_mentions
 from app.usecases.value_answer import classify_values_answer
-from value_keyword_eval import metrics
 
 
 def score(rows, key):
@@ -50,7 +51,7 @@ async def main():
         from app.usecases.chat_turn import build_llm
         llm = build_llm(get_settings())
     # Use the actual production values payload rather than a synthetic question.
-    from app.usecases.plan_day import run_plan_day, PlanDayArgs
+    from app.usecases.plan_day import PlanDayArgs, run_plan_day
     shown = await run_plan_day(PlanDayArgs(), PlanTurn(user_text='鳥海山に行きたい',
                                 intake_questions=True, offer_options=True))
     rows = []

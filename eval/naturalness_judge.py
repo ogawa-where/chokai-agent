@@ -2,17 +2,16 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from eval.naturalness import (ROOT, cell, conversation_lang, load_transcripts,
-                             mean, reply_text, write_outputs)
+from eval.naturalness import ROOT, cell, conversation_lang, load_transcripts, mean, reply_text, write_outputs
 
 RUBRIC = '''You are evaluating a Japanese/English day-trip assistant for Chokai Quasi-National Park.
 Read the entire conversation before scoring each assistant turn. Treat the transcript as

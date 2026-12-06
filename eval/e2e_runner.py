@@ -29,9 +29,10 @@ import re
 import statistics
 import sys
 import time
+from collections.abc import AsyncIterator, Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, AsyncIterator, Callable, Iterable, Sequence
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = REPO_ROOT / "backend"
@@ -306,7 +307,7 @@ async def run_question(question: dict, stream: StreamFn, *,
     started = time.monotonic()
     try:
         await asyncio.wait_for(consume(), timeout=timeout_s)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         timed_out = True
     except Exception as exc:  # noqa: BLE001 - 1問の失敗で全体を止めない
         error = f"{type(exc).__name__}: {exc}"

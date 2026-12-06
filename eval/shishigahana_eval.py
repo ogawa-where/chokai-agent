@@ -29,8 +29,8 @@ import re
 import sys
 import time
 from collections import defaultdict
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "eval"))
@@ -162,6 +162,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         qa = qa[: args.limit]
 
     import e2e_runner  # noqa: E402  backend の app を import 可能にする副作用あり
+
     from app.core.settings import get_settings
     from app.core.startup import init_knowledge_store
     from app.usecases.chat_turn import stream_chat_turn
