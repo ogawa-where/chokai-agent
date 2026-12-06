@@ -26,8 +26,6 @@ from app.usecases.state_merge import merge_state, split_state
 logger = logging.getLogger(__name__)
 
 SLOT_ORDER = {"morning": 0, "lunch": 1, "afternoon": 2}
-SLOT_LABELS = {k: t(f"slot.{k}") for k in SLOT_ORDER}  # 午前・昼・午後（英語は t(f"slot.{k}", "en")）
-NOT_SAVABLE = t("err.not_savable")
 
 
 class SnapshotNotFound(ChokaiError, LookupError):

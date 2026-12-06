@@ -45,7 +45,10 @@ async def _start_session(repos: Repos, user: UserRow, now: datetime, is_admin: b
 
 
 async def register(repos: Repos, display_name: str, lang: str, now: datetime) -> tuple[UserRow, str]:
-    """利用者とセッションを作る。名前の重複は Repos の ValueError を返す。"""
+    """利用者とセッションを作る。名前の重複は Repos の ValueError をそのまま上げる（routers が 409 にする）。
+
+    呼び名の照合キーが ADMIN_NAMES に入っていれば、作った利用者を管理者（role="admin"）にする。
+    """
     user = await repos.create_user(name_key(display_name), display_name.strip(), lang)
     if user.login_id in admin_keys():
         await repos.set_user_role(user.id, "admin")
@@ -54,7 +57,11 @@ async def register(repos: Repos, display_name: str, lang: str, now: datetime) ->
 
 
 async def login(repos: Repos, name: str, now: datetime, password: str | None = None, ip: str = "", lang: str = "ja") -> tuple[UserRow, str] | None:
-    """名前を優先し、見つからなければ旧 ID でも照合する。"""
+    """名前を優先し、見つからなければ旧 ID でも照合して、(利用者, セッションのトークン) を返す。無ければ None。
+
+    管理者（ADMIN_PASSPHRASE が設定済みのとき）は合言葉が要る。無ければ 401（password_required）、
+    失敗が続けば 429（too_many_attempts）、違えば 401（password_wrong）の LoginFailure を上げる。
+    """
     user = await repos.get_user_by_login(name_key(name))
     if user is None:
         legacy_id = "".join(unicodedata.normalize("NFKC", name).split()).upper()
