@@ -2,12 +2,12 @@
 
 ログイン必須（Cookie が無ければ SSE を開く前に 401）。conversations.prepare_turn で会話を用意して
 user message を保存し、既存の stream_chat_turn（シグネチャは変えない）のイベントをそのまま流しながら、
+生成枠を予約し、順番待ちの間は `queue` イベントを流す（枠が無ければ 409/503）。
 `plan` で snapshot を、`done` の直前に assistant の最終の文（answer_replace 後）を保存する。
 """
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import aclosing
@@ -24,6 +24,7 @@ from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, db_unavailable, utcnow
+from app.routers._sse import ERROR_CODE_HEADER, SSE_HEADERS, admission_error, format_sse
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
 from app.usecases import answer_cards, conversations, llm_profile, plan_day
@@ -36,22 +37,15 @@ from app.usecases.llm_pool import endpoint_turn
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.progress import with_progress
 from app.usecases.thought import chat_turn_thought
+from app.usecases.turn_record import TurnRecord
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["chat"])
+_TurnRecord = TurnRecord  # tests/test_chat_turn.py が旧名で import するため残す
 
-# 04編 §4.5-5: この3つは必須
-SSE_HEADERS = {
-    "Cache-Control": "no-cache",
-    "X-Accel-Buffering": "no",
-    "Connection": "keep-alive",
-}
 # サーバが作った（または続けた）会話の id を返すヘッダ。発話の id は最初の turn イベントで返す。
 CONVERSATION_HEADER = "X-Conversation-Id"
-# SSE を開く前のエラーの識別子（too_long・conversation_not_found）。detail の文は日本語のまま、画面は
-# この code から利用者の言語の文を選ぶ（最終レビュー I3・設計書 2026-10-17 §7.1）
-ERROR_CODE_HEADER = "X-Error-Code"
 
 
 def validate_request(payload: ChatRequest, settings: Settings) -> None:
@@ -64,61 +58,11 @@ def validate_request(payload: ChatRequest, settings: Settings) -> None:
         )
 
 
-def admission_error(exc: ChatBusy | ChatCapacity) -> HTTPException:
-    """生成枠に入れなかった（同じ利用者が生成中なら 409、待機期限超過なら 503）ときの HTTP 応答。SSE を開く前に返す。"""
-    code = "chat_busy" if isinstance(exc, ChatBusy) else "chat_capacity"
-    return HTTPException(status_code=409 if code == "chat_busy" else 503, detail=code,
-                         headers={ERROR_CODE_HEADER: code})
-
-
-def format_sse(event: dict) -> str:
-    return f"event: {event['event']}\ndata: {json.dumps(event['data'], ensure_ascii=False)}\n\n"
-
-
-class _TurnRecord:
-    """ストリームから、保存する assistant の文と meta を積む（§4.3 の messages.meta）。"""
-
-    def __init__(self) -> None:
-        self.parts: list[str] = []
-        self.replace_reasons: list[str] = []
-        self.snapshot_id: int | None = None
-        self.payload: PlanPayload | None = None
-        self.answer_saved = False
-        self.queries: dict[str, list[str]] = {}
-        self.tools: list[dict] = []
-        self.trace: list[dict] = []
-
-    def observe(self, name: str, data: dict) -> None:
-        if name == "token":
-            self.parts.append(data.get("text", ""))
-        elif name == "answer_replace":
-            self.parts = [data.get("text", "")]
-            self.replace_reasons = list(data.get("reasons", []))
-        elif name == "tool_start" and data.get("planKey"):
-            self.trace.append({"key": data["planKey"]})
-            self.tools.append({"tool": "_plan_action", "planKey": data["planKey"]})
-        elif name == "tool_start":
-            self.trace.append({"id": data.get("id", ""), "tool": data.get("tool", ""), "label": data.get("label", ""), "queries": data.get("queries", []), "pattern": data.get("pattern", ""), "presearch": data.get("presearch", False)})
-            if data.get("queries"):
-                self.queries[data.get("id", "")] = list(data["queries"])
-        elif name == "tool_end":
-            summary = {"tool": data.get("tool"), "hit_count": data.get("hit_count", 0)}
-            if data.get("id") in self.queries:
-                summary["queries"] = self.queries[data["id"]]
-            self.tools.append(summary)
-
-    def meta(self, done: dict) -> dict:
-        return {**done, "highlights": done.get("highlights", []),
-                "highlight_count": len(done.get("highlights", [])), "plan": self.snapshot_id is not None, "snapshot_id": self.snapshot_id,
-                "replace_reasons": self.replace_reasons, "tools": self.tools, "trace": self.trace,
-                **({"change_note": self.payload.change_note} if self.payload and self.payload.change_note else {})}
-
-
 @endpoint_turn(stream=True, settings_arg=2)
 async def _sse_stream(repos: Repos, prep: conversations.TurnPrep, settings: Settings,
                       ask_only: bool = False, user_text: str = "") -> AsyncIterator[str]:
     started = monotonic()
-    record = _TurnRecord()
+    record = TurnRecord()
     avoid = await conversations.last_thought(repos, prep.conversation.id)
     # コードが書く文（プラン・説明文）は利用者の言語（users.lang）。LLM の答えは発話の言語のまま（設計書 §7）
     plan_turn = PlanTurn(

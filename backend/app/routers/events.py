@@ -1,12 +1,12 @@
-"""画面上の操作を、本人の会話に結び付けて記録する。"""
+"""POST /events — 画面上の操作（タイムラインのタップ）を、本人の会話に結び付けて記録する（204）。"""
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.startup import get_repos
-from app.routers._deps import CurrentUser
-from app.usecases import conversations
+from app.routers._deps import INT64_MAX, CurrentUser
+from app.usecases import conversations, events
 
 router = APIRouter(tags=['events'])
 
@@ -22,18 +22,16 @@ class TimelineTap(BaseModel):
 
 class EventRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    conversation_id: int | None = Field(default=None, ge=1, le=2**63-1, strict=True)
+    conversation_id: int | None = Field(default=None, ge=1, le=INT64_MAX, strict=True)
     kind: Literal['timeline_tap']
     data: TimelineTap
 
 
 @router.post('/events', status_code=204)
 async def post_event(payload: EventRequest, user: CurrentUser) -> Response:
-    repos = get_repos()
-    if payload.conversation_id is not None:
-        try:
-            await conversations.get_own_conversation(repos, user, payload.conversation_id)
-        except conversations.ConversationNotFound as exc:
-            raise HTTPException(status_code=404, detail='会話が見つかりません') from exc
-    await repos.add_event(user.id, payload.conversation_id, payload.kind, payload.data.model_dump(mode='json'))
+    try:
+        await events.record_ui_event(get_repos(), user, payload.conversation_id, payload.kind,
+                                     payload.data.model_dump(mode='json'))
+    except conversations.ConversationNotFound as exc:
+        raise HTTPException(status_code=404, detail='会話が見つかりません') from exc
     return Response(status_code=204)

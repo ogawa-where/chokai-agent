@@ -7,30 +7,15 @@ from fastapi import APIRouter, Response, status
 
 from app.core import startup
 from app.core.settings import get_settings
+from app.usecases.llm_pool import (  # probe_vllm はテストがこのモジュール上で差し替える
+    endpoint_profile,
+    pool,
+    probe_vllm,
+)
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["health"])
-
-
-async def probe_vllm(base_url: str, model: str, timeout: float = 3.0) -> dict:
-    """vLLM（OpenAI互換）に疎通確認する。モデル名の一致もあわせて見る。"""
-    import httpx
-
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            res = await client.get(f"{base_url.rstrip('/')}/models")
-            res.raise_for_status()
-            served = [m.get("id") for m in res.json().get("data", [])]
-    except Exception as exc:  # noqa: BLE001 - 死活確認なので理由は要約だけ返す
-        logger.warning("vLLM 疎通失敗: %s", exc)
-        return {"reachable": False, "model": model, "served_models": [], "error": type(exc).__name__}
-    return {
-        "reachable": True,
-        "model": model,
-        "served_models": served,
-        "model_available": model in served,
-    }
 
 
 @router.get("/health")
@@ -43,11 +28,10 @@ async def health(response: Response) -> dict:
         index.update(
             chunks=len(store.chunks),
             sections=len(store.sections),
-            indexed=store._dense_docs is not None,
+            indexed=store.is_indexed,
             device=settings.embed_device,
             rerank=settings.rerank_enabled,
         )
-    from app.usecases.llm_pool import endpoint_profile, pool
     llm = await probe_vllm(pool.pick(settings), endpoint_profile(settings)[2])
     ok = ready and llm["reachable"]
     if not ok:  # 04編 §5: vLLM 不達ならヘルスは 503

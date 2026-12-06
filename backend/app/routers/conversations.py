@@ -4,6 +4,11 @@ GET  /conversations          発話のある会話の一覧（最大50件）
 POST /conversations          新しい会話（「新しい相談」）
 GET  /conversations/latest   最新の会話（無ければ 404）。ログインしたときはこれを続ける
 GET  /conversations/{id}     会話・messages・最新 snapshot の payload と id
+PATCH  /conversations/{id}   題・ピン・復元の変更（204）
+DELETE /conversations/{id}   論理削除（204）
+POST /conversations/{id}/cancel  生成中の発話を取り消す（message_id 指定）
+POST /conversations/cancel   client_turn_id で取り消す（届く前の取消も受ける）
+GET  /conversations/{id}/proposals  提案の一覧
 """
 from __future__ import annotations
 
