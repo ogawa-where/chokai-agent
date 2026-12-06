@@ -156,6 +156,15 @@ def build_chat_model(settings, **kwargs):
     return PooledChatOpenAI(**kwargs)
 
 
+def build_endpoint_model(settings, **kwargs):
+    """今のターンの接続先（base_url・api_key・model）を足して build_chat_model を呼ぶ。
+
+    max_retries のように呼び出しごとに違う引数は kwargs で渡す（渡さなければライブラリの既定）。
+    """
+    _, url, model = endpoint_profile(settings)
+    return build_chat_model(settings, base_url=url, api_key=settings.vllm_api_key, model=model, **kwargs)
+
+
 class PooledChatOpenAI(ChatOpenAI):
     def target(self, turn):
         client = AsyncOpenAI(base_url=turn.url, api_key=self.openai_api_key.get_secret_value(),

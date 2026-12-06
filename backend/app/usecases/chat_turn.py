@@ -97,7 +97,6 @@ from app.usecases.contact_check import fix_contacts
 from app.usecases.highlights import compute_highlights
 from app.usecases.i18n import t
 from app.usecases.lang import EN, JA, answer_language, language_block
-from app.usecases.llm_pool import endpoint_profile as active_profile
 from app.usecases.llm_pool import endpoint_turn
 from app.usecases.placeless import (
     _PLAN_REQUEST,
@@ -312,12 +311,9 @@ def to_lc_messages(messages: Iterable[Any]) -> list[BaseMessage]:
 
 def build_llm(settings: Settings):
     """vLLM（OpenAI互換）へ接続する ChatModel。LLM を知るのは usecases 層だけ（R11）。"""
-    from app.usecases.llm_pool import build_chat_model
+    from app.usecases.llm_pool import build_endpoint_model
 
-    return build_chat_model(settings,
-        base_url=active_profile(settings)[1],
-        api_key=settings.vllm_api_key,
-        model=active_profile(settings)[2],
+    return build_endpoint_model(settings,
         temperature=settings.llm_temperature,
         top_p=settings.llm_top_p,
         presence_penalty=settings.llm_presence_penalty,
@@ -330,12 +326,9 @@ def build_llm(settings: Settings):
 
 def build_rewrite_llm(settings: Settings):
     """照合に落ちた本文の書き直し用（21編 §17。温度0・短い出力枠・流さない）。"""
-    from app.usecases.llm_pool import build_chat_model
+    from app.usecases.llm_pool import build_endpoint_model
 
-    return build_chat_model(settings,
-        base_url=active_profile(settings)[1],
-        api_key=settings.vllm_api_key,
-        model=active_profile(settings)[2],
+    return build_endpoint_model(settings,
         temperature=0.0,
         max_tokens=settings.answer_rewrite_max_tokens,
         timeout=settings.answer_rewrite_timeout_s,
@@ -346,10 +339,9 @@ def build_rewrite_llm(settings: Settings):
 
 def build_writer_llm(settings: Settings):
     """問いを選び言う短い呼び出し。思考とストリーミングは使わない。"""
-    from app.usecases.llm_pool import build_chat_model
-    return build_chat_model(settings,
-        base_url=active_profile(settings)[1], api_key=settings.vllm_api_key,
-        model=active_profile(settings)[2], temperature=settings.question_writer_temperature,
+    from app.usecases.llm_pool import build_endpoint_model
+    return build_endpoint_model(settings,
+        temperature=settings.question_writer_temperature,
         max_tokens=200, timeout=settings.question_writer_timeout_s, streaming=False,
         extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )

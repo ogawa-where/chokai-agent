@@ -143,12 +143,10 @@ async def retitle(repos, user, conversation_id: int, settings, *, force=False, d
 
 
 def build_title_llm(settings):
-    from app.usecases.llm_pool import build_chat_model
-    from app.usecases.llm_pool import endpoint_profile as active_profile
+    from app.usecases.llm_pool import build_endpoint_model
 
-    return build_chat_model(settings,
-        base_url=active_profile(settings)[1], api_key=settings.vllm_api_key,
-        model=active_profile(settings)[2], temperature=0.1, max_tokens=80,
+    return build_endpoint_model(settings,
+        temperature=0.1, max_tokens=80,
         timeout=20.0, max_retries=0, streaming=False,
         extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     )
