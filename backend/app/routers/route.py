@@ -4,7 +4,8 @@ POST /route          {conversation_id, snapshot_id, origin?, origin_mode?, origi
                      点は本人の会話の snapshot のプランからだけ取る（任意の点は受けない）。会話が他人のもの・
                      snapshot がその会話のものでなければ 404。OSRM が取れなくても 200（legs から落とし error に書く）。
                      error の文は利用者の言語（users.lang。設計書 2026-10-17 §7）。
-GET  /route/origins  出発点の候補（道の駅・主な施設）[{id, label, lat, lon, kind}]。先頭が既定（道の駅象潟）
+GET  /route/origins  出発点の候補（道の駅・主な施設）[{id, label, lat, lon, kind}]。先頭が既定（道の駅おおうち「ぽぽろっこ」）
+GET  /route/places   場所の検索 ?q=&limit=。圏外の地名なら {out_of_area}、それ以外は候補の一覧
 """
 from __future__ import annotations
 
@@ -14,9 +15,7 @@ from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
 from app.schemas.route import RouteOriginItem, RoutePayload, RouteRequest
-from app.usecases import conversations, routes
-from app.usecases.places import search_places
-from app.usecases.planning.out_of_area import known_place
+from app.usecases import conversations, place_lookup, routes
 
 router = APIRouter(prefix="/route", tags=["route"])
 
@@ -42,7 +41,4 @@ async def get_origins(user: CurrentUser) -> list[RouteOriginItem]:
 
 @router.get("/places")
 async def get_places(user: CurrentUser, q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱う）
-    outside = known_place(q)
-    if outside:
-        return {'out_of_area': outside}
-    return search_places(q, limit, user.lang)
+    return place_lookup.lookup_places(q, limit, user.lang)
