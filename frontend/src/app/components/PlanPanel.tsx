@@ -599,6 +599,32 @@ function useCardMapLink(plan: PlanPayload, conversationId?: number | null) {
 // パソコン: 右側のパネル
 // ---------------------------------------------------------------------------
 
+// パネルとシートの準備は同じ順序で実行する。
+function usePlanWorkspace(
+  plan: PlanPayload,
+  snapshotId: PlanSaveProps["snapshotId"],
+  conversationId: PlanSaveProps["conversationId"],
+  onAuthError: PlanSaveProps["onAuthError"],
+) {
+  const link = useCardMapLink(plan, conversationId);
+  const route = useRouteSearch(
+    conversationId,
+    snapshotId ?? plan.snapshot_id,
+    onAuthError,
+    plan.plan_state.conditions.has_car.value !== false,
+    plan.plan_state.origin ?? null,
+  );
+  const [routeOpen, setRouteOpen] = useState(0);
+  const routeSave = useRef<((action: PlanAction) => void) | null>(null);
+  const [routeDraft, setRouteDraft] = useState<Item[]>([]);
+  const onOpenRoute = (save: (action: PlanAction) => void, pending: Item[]) => {
+    routeSave.current = save;
+    setRouteDraft(pending);
+    setRouteOpen(n => n + 1);
+  };
+  return { link, route, routeOpen, routeSave, routeDraft, onOpenRoute };
+}
+
 export function PlanPanel({
   controls,
   onClose,
@@ -614,17 +640,7 @@ export function PlanPanel({
 }) {
   useLang();
   const { plan, busy } = controls;
-  const link = useCardMapLink(plan, conversationId);
-  const route = useRouteSearch(
-    conversationId,
-    snapshotId ?? plan.snapshot_id,
-    onAuthError,
-    plan.plan_state.conditions.has_car.value !== false,
-    plan.plan_state.origin ?? null,
-  );
-  const [routeOpen, setRouteOpen] = useState(0);
-  const routeSave = useRef<((action: PlanAction) => void) | null>(null);
-  const [routeDraft, setRouteDraft] = useState<Item[]>([]);
+  const { link, route, routeOpen, routeSave, routeDraft, onOpenRoute } = usePlanWorkspace(plan, snapshotId, conversationId, onAuthError);
   return (
     <aside
       aria-label={t("plan.title")}
@@ -636,7 +652,7 @@ export function PlanPanel({
           controls={controls}
           editable={!readOnly && !controls.historical}
           route={route}
-          onOpenRoute={(save, pending) => { routeSave.current = save; setRouteDraft(pending); setRouteOpen(n => n + 1); }}
+          onOpenRoute={onOpenRoute}
           trailing={<>
             {busy && (
               <span
@@ -722,17 +738,7 @@ export function PlanOverlay({
 }) {
   useLang();
   const { plan, busy } = controls;
-  const link = useCardMapLink(plan, conversationId);
-  const route = useRouteSearch(
-    conversationId,
-    snapshotId ?? plan.snapshot_id,
-    onAuthError,
-    plan.plan_state.conditions.has_car.value !== false,
-    plan.plan_state.origin ?? null,
-  );
-  const [routeOpen, setRouteOpen] = useState(0);
-  const routeSave = useRef<((action: PlanAction) => void) | null>(null);
-  const [routeDraft, setRouteDraft] = useState<Item[]>([]);
+  const { link, route, routeOpen, routeSave, routeDraft, onOpenRoute } = usePlanWorkspace(plan, snapshotId, conversationId, onAuthError);
   const backRef = useRef<HTMLButtonElement>(null);
 
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -859,7 +865,7 @@ export function PlanOverlay({
               as="p"
               editable={!controls.historical}
               route={route}
-              onOpenRoute={(save, pending) => { routeSave.current = save; setRouteDraft(pending); setRouteOpen(n => n + 1); }}
+              onOpenRoute={onOpenRoute}
               trailing={<>
                 {busy && (
                   <>

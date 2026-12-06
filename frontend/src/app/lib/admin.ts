@@ -1,5 +1,5 @@
 // 管理 API。セッションは HttpOnly Cookie のまま扱う。
-import { ApiError, API_BASE, detailMessage } from "./api";
+import { request } from "./api";
 import { AuthError } from "./auth";
 import { getLang } from "./i18n";
 
@@ -14,13 +14,13 @@ export interface ModelStatus {
   switcher: unknown;
 }
 export async function adminCall<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  const response = await fetch(`${API_BASE}/admin${path}`, {
-    method, credentials: "include", signal: AbortSignal.timeout(15_000),
+  return request<T>(method, `/admin${path}`, body ? body : undefined, {
+    credentials: "include",
+    timeoutMs: 15_000,
     headers: { "Accept-Language": getLang(), ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    unauthorized: () => { throw new AuthError(); },
+    wrapNetworkError: false,
+    skip204: false,
+    response: "json",
   });
-  if (response.status === 401) throw new AuthError();
-  const payload: unknown = await response.json();
-  if (!response.ok) throw new ApiError(response.status, payload, detailMessage(response.status, payload));
-  return payload as T;
 }

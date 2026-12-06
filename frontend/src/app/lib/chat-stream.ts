@@ -18,7 +18,7 @@ import { deviceHere } from "./geo";
 import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
 import { AuthError } from "./auth";
 import { DICTIONARY, getLang, t, type TKey } from "./i18n";
-import type { PlanPayload } from "./plan";
+import type { PlanPayload, PlanResponse } from "./plan";
 
 /** /chat の応答ヘッダ。conversation_id: null で送ったとき、サーバが作った会話の id が載る。 */
 export const CONVERSATION_HEADER = "X-Conversation-Id";
@@ -144,8 +144,8 @@ export interface AnswerReplacePayload {
 export interface ErrorPayload {
   message: string;
   recoverable: boolean;
-  /** 変わらない識別子（llm_unreachable・llm_timeout・generic）。古いサーバには無い。 */
-  code?: string;
+  /** 変わらない識別子（llm_unreachable・llm_timeout・generic・chat_capacity）。古いサーバには無い。 */
+  code?: "llm_unreachable" | "llm_timeout" | "generic" | "chat_capacity";
 }
 
 /** SSE を開く前のエラーの code（too_long・conversation_not_found・chat_busy・chat_capacity）を載せる応答ヘッダ。 */
@@ -166,7 +166,10 @@ export function chatErrorText(code: string | null | undefined, serverText: strin
 
 export interface TurnPayload { user_message_id: number; question_message?: string | null }
 
+export interface QueuePayload { position: number | null }
+
 export type ChatStreamEvent =
+  | ({ type: "queue" } & QueuePayload)
   | ({ type: "turn" } & TurnPayload)
   | ({ type: "token" } & { text: string })
   | ({ type: "tool_start" } & ToolStartPayload)
@@ -175,6 +178,23 @@ export type ChatStreamEvent =
   | ({ type: "answer_replace" } & AnswerReplacePayload)
   | ({ type: "done" } & DonePayload)
   | ({ type: "error" } & ErrorPayload);
+
+/** /plan は queue・result・error を送る。 */
+export type PlanStreamEvent =
+  | ({ type: "queue" } & QueuePayload)
+  | ({ type: "result" } & PlanResponse)
+  | ({ type: "error" } & { message: string; code?: "chat_busy" | "chat_capacity" | "generic" });
+
+export type SSEEventType = ChatStreamEvent["type"] | PlanStreamEvent["type"];
+
+/** event 行を正として絞り込む。追加の検証で従来の受信処理を変えない。 */
+function isChatEvent<K extends ChatStreamEvent["type"]>(
+  type: string,
+  _payload: Record<string, unknown>,
+  expected: K,
+): _payload is Record<string, unknown> & Omit<Extract<ChatStreamEvent, { type: K }>, "type"> {
+  return type === expected;
+}
 
 export function createClientTurnId(): string {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -293,13 +313,13 @@ export async function sendChatStream(
     // event: 行があればそれが正。無ければ data 側の type を見る（06編 §3.2 互換）。
     const type = name || (typeof payload.type === "string" ? payload.type : "");
     if (type === "queue") handlers.onQueue?.(typeof payload.position === "number" ? payload.position : null);
-    else if (type === "turn") handlers.onTurn?.(payload as unknown as TurnPayload);
+    else if (isChatEvent(type, payload, "turn")) handlers.onTurn?.(payload);
     else if (type === "token") handlers.onToken?.(String(payload.text ?? ""));
-    else if (type === "tool_start")
-      handlers.onToolStart?.(payload as unknown as ToolStartPayload);
-    else if (type === "tool_end")
-      handlers.onToolEnd?.(payload as unknown as ToolEndPayload);
-    else if (type === "plan") handlers.onPlan?.(payload as unknown as PlanPayload);
+    else if (isChatEvent(type, payload, "tool_start"))
+      handlers.onToolStart?.(payload);
+    else if (isChatEvent(type, payload, "tool_end"))
+      handlers.onToolEnd?.(payload);
+    else if (isChatEvent(type, payload, "plan")) handlers.onPlan?.(payload);
     else if (type === "answer_replace") {
       // 本文が文字列でなければ無視する（置き換えは任意の後段。壊れた値で本文を消さない）。
       if (typeof payload.text === "string" && payload.text.trim())
@@ -308,8 +328,8 @@ export async function sendChatStream(
           reasons: Array.isArray(payload.reasons) ? payload.reasons.map(String) : [],
         });
     }
-    else if (type === "done") {
-      donePayload = { ...payload, ...("highlights" in payload ? { highlights: parseHighlights(payload.highlights) } : {}), ...("cards" in payload ? { cards: parseCards(payload.cards) } : {}) } as unknown as DonePayload;
+    else if (isChatEvent(type, payload, "done")) {
+      donePayload = { ...payload, ...("highlights" in payload ? { highlights: parseHighlights(payload.highlights) } : {}), ...("cards" in payload ? { cards: parseCards(payload.cards) } : {}) };
       handlers.onDone?.(donePayload);
     }
     else if (type === "error")
