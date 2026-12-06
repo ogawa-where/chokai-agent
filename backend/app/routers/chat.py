@@ -42,7 +42,6 @@ from app.usecases.turn_record import TurnRecord
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["chat"])
-_TurnRecord = TurnRecord  # tests/test_chat_turn.py が旧名で import するため残す
 
 # サーバが作った（または続けた）会話の id を返すヘッダ。発話の id は最初の turn イベントで返す。
 CONVERSATION_HEADER = "X-Conversation-Id"
