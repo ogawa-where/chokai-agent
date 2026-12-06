@@ -5,7 +5,8 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.startup import get_repos
-from app.routers._deps import INT64_MAX, CurrentUser
+from app.routers._deps import CurrentUser
+from app.schemas.limits import INT64_MAX
 from app.usecases import conversations, events
 
 router = APIRouter(tags=['events'])

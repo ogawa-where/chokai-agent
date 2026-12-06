@@ -13,13 +13,12 @@ from fastapi import Depends, HTTPException, Path, Request
 from app.core.clock import utcnow
 from app.core.errors import DB_ERRORS, DB_UNAVAILABLE
 from app.core.startup import get_repos
+from app.schemas.limits import INT64_MAX  # id の入力は 1〜この値（超えると 422）
 from app.usecases import accounts
 
 logger = logging.getLogger(__name__)
 
 SESSION_COOKIE = "session"
-# int64 の上限（id の入力は 1〜この値。超えると 422）。
-INT64_MAX = 2**63 - 1
 
 
 def db_unavailable() -> HTTPException:
