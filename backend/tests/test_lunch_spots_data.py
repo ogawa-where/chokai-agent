@@ -32,7 +32,7 @@ def test_document_and_unique_ids():
 
 @pytest.mark.parametrize('spot', SPOTS, ids=lambda s: s['id'])
 def test_schema_and_references(spot):
-    assert FIELDS <= spot.keys()
+    assert spot.keys() >= FIELDS
     assert spot['kind'] in {'michinoeki', 'visitor_center', 'farm', 'lodge', 'onsen', 'food_experience', 'restaurant'}
     assert spot['site_id'] in SITES
     assert isinstance(spot['activity_ids'], list)

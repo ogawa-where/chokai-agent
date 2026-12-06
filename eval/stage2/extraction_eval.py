@@ -337,9 +337,7 @@ async def main() -> None:
         bad = {k.split(":", 1)[-1] if ":" in k else k for k, _ in r["no_evidence_before"]}
         aft = r["after"]
         for k in bad:
-            if k in aft:
-                fab_after += 1
-            elif any(k == p[0] for p in aft.get("interests", [])):
+            if k in aft or any(k == p[0] for p in aft.get("interests", [])):
                 fab_after += 1
     v_no_ev = sum(len(r.get("no_evidence_values_before", [])) for r in rows)
     v_fab_after = sum(1 for r in rows for k, _ in r.get("no_evidence_values_before", [])

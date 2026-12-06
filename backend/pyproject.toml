@@ -57,11 +57,17 @@ line-length = 120
 # F541 プレースホルダの無い f 文字列 / F63・F7 比較・構文の誤り / F82 未定義名
 # I import 順 / UP 古い書き方 / RUF021 論理式の括弧 / RUF022 __all__ 順
 # B bugbear
-select = ["B", "E401", "E7", "E9", "F401", "F541", "F63", "F7", "F82", "I", "UP", "RUF021", "RUF022"]
+select = ["B", "SIM", "E401", "E7", "E9", "F401", "F541", "F63", "F7", "F82", "I", "UP", "RUF021", "RUF022"]
 ignore = [
     "E701", "E702", "E731", "E741",
     # zip に strict= を足すと長さ違いで例外になり挙動が変わるため足さない
     "B905",
+    # SIM は評価順・短絡・戻り値の型（bool 以外を返す場合）が変わりうる書き換えを含むため、同じ意味と確かめにくい次を除く
+    # SIM102 入れ子 if の合成（間のコメントや段ごとの意図が消える）/ SIM103 条件の直接 return（bool 以外が来る）
+    # SIM105 suppress への置換 / SIM108 三項化 / SIM110 any への置換 / SIM115 with open（開いたまま渡す箇所がある）/ SIM117 with の合成
+    "SIM102", "SIM103", "SIM105", "SIM108", "SIM110", "SIM115", "SIM117",
+    # SIM905 split() の文字列を並べ直すと長い定数が読みにくくなる
+    "SIM905",
 ]
 
 [tool.ruff.lint.flake8-bugbear]

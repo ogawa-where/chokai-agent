@@ -437,7 +437,7 @@ def _skip_lunch(ops, turn, shown, st, old, data, now, weather, lang, read_ops, p
         reply = 'There is already no lunch slot in the plan.' if en else 'お昼の枠はもう入っていません。'
         return _record(turn, shown, shown.model_copy(deep=True), reply, False, ops, read_ops, [])
     trial = st.model_copy(deep=True)
-    trial.day.lunch_skip = False if packed else True
+    trial.day.lunch_skip = not packed
     trial.day.lunch_spot = None
     trial.day.lunch_packed = packed
     trial.day.lunch_near = None
