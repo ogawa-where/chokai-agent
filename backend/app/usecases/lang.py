@@ -46,10 +46,6 @@ def text_language(text: str) -> str:
     return answer_language(_QUOTE.sub(" ", _CITATION.sub(" ", text or "")))
 
 
-def is_japanese(text: str) -> bool:
-    return answer_language(text) == JA
-
-
 # ---------------------------------------------------------------------------
 # 日本語でない発話のターンにシステムプロンプトへ足す指示（固定のプロンプトには入れない）
 # ---------------------------------------------------------------------------

@@ -2773,21 +2773,6 @@ def _sentence(text: str, lang: str = "ja") -> str:
     return t if not t or t.endswith(("。", "！", "？")) else t + "。"
 
 
-def _reason_clause(reason, lang: str = "ja") -> str:
-    """理由の文（render.reason_for の定型）を「〜選びました」に続く形にする。語は変えない。"""
-    text = reason.text.strip()
-    if reason.code == "variety":
-        return tr("answer.variety", lang)
-    if lang == "en":  # "In season now (autumn leaves)" → "in season now (autumn leaves)"
-        return text[:1].lower() + text[1:].rstrip(".")
-    m = re.match(r"^(.*?)(なので|ので)（(.+)）$", text)
-    if m:  # 「今が見ごろなので（紅葉）」→「今が見ごろ（紅葉）なので選びました」
-        return f"{m.group(1)}（{m.group(3)}）{m.group(2)}選びました"
-    if text.endswith(("ので", "かねて")):
-        return f"{text}選びました"
-    return text.rstrip("。")  # 「固定した予定です」
-
-
 def _slot_sentences(p: PlanPayload, lang: str = "ja") -> list[str]:
     out = []
     for row in sorted(p.slots, key=lambda x: tuple(map(int, x.start.split(":"))) if x.start else (99,99)):

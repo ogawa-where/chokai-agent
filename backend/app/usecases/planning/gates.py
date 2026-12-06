@@ -198,11 +198,6 @@ def season_check_msg(act: Activity, d: Date) -> tuple[str, tuple | None]:
 
 
 
-def season_out_text(act: Activity, d: Date) -> str | None:
-    msg = season_out_msg(act, d)
-    return msg_text(*msg) if msg else None
-
-
 def season_out_msg(act: Activity, d: Date) -> tuple | None:
     """期間の外の理由が曜日（weekdays_only）だけのとき、その文。期間そのものの外なら None。
 
@@ -372,25 +367,6 @@ def lunch_ok(act: Activity) -> bool:
     関心タグ food は農・牧場の屋外体験（乗馬など）も含むので、食は屋内・半屋内のものだけにする。
     """
     return act.band == 1 and (act.primary_tag == "onsen" or act.indoor_outdoor in ("indoor", "mixed"))
-
-
-def candidate_placements(act: Activity, bounds: tuple[int, int, int, int]) -> list[tuple[int, int]]:
-    """区分と長さで置ける (開始枠, 枠数)。D1・D2 は1枠（昼は D1 の食・温泉・屋内だけ）、
-    D3 は2枠（収まらなければ3枠）、D4 は3枠すべて（§5.2）。"""
-    need = required_minutes(act)
-    out = []
-    if act.band in (1, 2):
-        opts = [(0, 1), (2, 1)] + ([(1, 1)] if lunch_ok(act) else [])
-    elif act.band == 3:
-        opts = [(0, 2), (1, 2), (0, 3)]
-    elif act.band == 4:
-        opts = [(0, 3)]
-    else:
-        opts = []
-    for s, n in opts:
-        if bounds[s + n] - bounds[s] >= need:
-            out.append((s, n))
-    return out
 
 
 # ---------------------------------------------------------------------------
@@ -576,10 +552,6 @@ def _months_ok(rule: Rule, ctx: PlanContext) -> bool:
         return (rule.months is None or ctx.now.month in rule.months) and (
             not visit or ctx.day.month in visit)
     return rule.months is None or ctx.day.month in rule.months
-
-
-def _applies(rule_id: str, act: Activity) -> bool:
-    return rule_id in GLOBAL_RULES or rule_id in act.rule_ids
 
 
 def _sites(act: Activity, ctx: PlanContext):
