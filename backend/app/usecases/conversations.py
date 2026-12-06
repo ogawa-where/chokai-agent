@@ -27,6 +27,7 @@ from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Rep
 from app.schemas.chat import ChatMessage
 from app.schemas.plan import Highlight, PlanAction, PlanPayload, PlanState, PlanTraceRow
 from app.usecases.accounts import get_preferences
+from app.usecases.event_log import add_event_quietly
 from app.usecases.highlights import compute_highlights
 from app.usecases.i18n import norm_lang, t
 from app.usecases.llm_profile import message_meta
@@ -577,10 +578,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
         else:
             kind = "option_chosen"
             event.update(choice=h.target, via=h.reason)
-        try:
-            await repos.add_event(user_id, conversation_id, kind, event)
-        except Exception as e:  # noqa: BLE001 - 体験イベントの保存失敗は記録して続ける
-            logger.warning("experience event write failed: %s", e)
+        await add_event_quietly(repos, logger, "experience event write failed: %s", user_id, conversation_id, kind, event)
     if payload.status == "ok":
         from types import SimpleNamespace
 
@@ -615,10 +613,7 @@ async def _record_event(repos: Repos, user_id: int, conversation_id: int, snap: 
     kind = action.kind if action else ("plan" if trigger == "chat" else trigger)
     data = {"snapshot_id": snap.id, "trigger": trigger, "action_kind": action.kind if action else None,
             "undo_of": undo_of}
-    try:
-        await repos.add_event(user_id, conversation_id, kind, data)
-    except Exception as e:  # noqa: BLE001 - 記録の失敗で計画を止めない
-        logger.warning("events の書き込みに失敗: %s", e)
+    await add_event_quietly(repos, logger, "events の書き込みに失敗: %s", user_id, conversation_id, kind, data)
 
 
 async def record_plan(repos: Repos, prep: TurnPrep, payload: PlanPayload, trigger: str,

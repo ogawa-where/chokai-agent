@@ -17,6 +17,7 @@ from app.core.settings import get_settings
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, SessionRow, UserRow
 from app.schemas.plan import VALUE_IDS
+from app.usecases.event_log import add_event_quietly
 from app.usecases.i18n import t
 from app.usecases.planning.preferences import W_CHIP, W_VALUE_IMPLICIT, observe, observe_value
 from app.usecases.state_merge import merge_state, split_state
@@ -137,11 +138,8 @@ async def set_onboarding_interests(repos: Repos, user_id: int, tags: list[str]) 
                 observations.append(value)
     await repos.set_preferences(user_id, split_state(state)[0])
     for value in observations:
-        try:
-            await repos.add_event(user_id, None, "value_observed", {
-                "value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"})
-        except Exception as e:  # noqa: BLE001 - 値イベントの保存失敗は記録して続ける
-            logger.warning("value event write failed: %s", e)
+        await add_event_quietly(repos, logger, "value event write failed: %s", user_id, None, "value_observed", {
+            "value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"})
 
 
 def admin_keys() -> list[str]:
