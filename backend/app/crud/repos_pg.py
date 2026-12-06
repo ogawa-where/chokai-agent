@@ -220,8 +220,8 @@ class PgRepos:
 
     # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
-        # started_at と last_at は同じ時刻（どちらもトランザクションの now()）
         """空の会話を作って返す（started_at と last_at は作成時刻）。"""
+        # started_at と last_at は同じ時刻（どちらもトランザクションの now()）
         stmt = insert(_convs).values(user_id=user_id, title=title).returning(*_convs.c)
         return await self._one(stmt, ConversationRow)
 
@@ -352,9 +352,9 @@ class PgRepos:
         trigger: str,
         undo_of: int | None,
     ) -> SnapshotRow:
+        """スナップショットを追加して返す。seq は同じ会話の前の最大+1、proposal_no は payload の proposal_no（無ければ 1）。"""
         # INSERT ... SELECT coalesce(max(seq),0)+1 を1文で。同時に書いて seq がぶつかったら
         # UNIQUE(conversation_id, seq) で片方が落ちるので、その側がやり直す（相手の commit 後の max を読む）
-        """スナップショットを追加して返す。seq は同じ会話の前の最大+1、proposal_no は payload の proposal_no（無ければ 1）。"""
         next_seq = (
             select(
                 literal(conversation_id).label("conversation_id"),
