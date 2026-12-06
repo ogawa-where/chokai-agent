@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 
-def nfkc(s: str) -> str:
+def nfkc(s: str | None) -> str:
     """NFKC に正規化する。None・空は空文字にする。"""
     return unicodedata.normalize("NFKC", s or "")
 
