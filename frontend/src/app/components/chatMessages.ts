@@ -1,0 +1,47 @@
+import { parseCards, parseHighlights, type AnswerCard } from "../lib/chat-stream";
+import type { Citation, FinishReason, Highlight } from "../lib/chat-stream";
+import { isPlanNote, type ConversationDetail } from "../lib/conversations";
+import type { PlanPayload } from "../lib/plan";
+import { planTraceEntries, type ToolTraceEntry } from "./ToolTrace";
+
+export interface ChatMessage {
+  proposalPlan?: PlanPayload;
+  role: "user" | "assistant";
+  text: string;
+  /** そのターンのツール実行トレース（表示専用。LLM へは送らない）。 */
+  toolTrace?: ToolTraceEntry[];
+  revealId?: string;
+  replayThought?: boolean;
+  highlights?: Highlight[];
+  /** 答えの下のカード（天気・場所。計画83）。done と保存された meta の cards。 */
+  cards?: AnswerCard[];
+  thought?: string | null;
+  elapsed_ms?: number | null;
+  /** done.citations（04編 §4.5-4）。データとして保持し、画面には表示しない。 */
+  citations?: Citation[];
+  finishReason?: FinishReason;
+  /** 通信・サーバ側の失敗を会話の中に置いたバブル（表示専用。サーバには残らない）。 */
+  failed?: boolean;
+  /**
+   * /plan の操作の「（プランを更新しました：…）」の1行（role は user・meta.kind plan_note）。
+   * 画面には表示せず、プランを移動するアンカーとして保持する。会話への保存はサーバが行う（§7.2）。
+   */
+  note?: boolean;
+  /** このターンで plan イベントを受け取った（聞き返しの表示判定に使う）。 */
+  hasPlan?: boolean;
+  /** サーバが answer_replace で本文を直した（トレースに記録）。 */
+}
+
+/** 保存された会話を画面のメッセージ列に戻す。
+ * cancelled assistant messages are normal replies, including their durable plan anchor. */
+export function restoredMessages(detail: ConversationDetail): ChatMessage[] {
+  const replied = new Set(detail.messages.filter(m => m.role === "assistant")
+    .map(m => (m.meta?.plan_payload as PlanPayload | undefined)?.snapshot_id).filter(Boolean));
+  return detail.messages.map((m) =>
+    isPlanNote(m)
+      ? typeof m.meta.answer === "string"
+        ? { role: "user", text: m.meta.answer, hasPlan: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
+        : { role: "user", text: m.content, note: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
+      : { role: m.role, text: m.content, proposalPlan: m.meta?.plan_payload as PlanPayload | undefined, toolTrace: planTraceEntries(m.meta?.trace), highlights: parseHighlights(m.meta?.highlights), cards: parseCards(m.meta?.cards), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
+  );
+}
