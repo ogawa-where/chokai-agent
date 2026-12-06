@@ -17,6 +17,7 @@ from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, SavedPlanRow, SnapshotRow, UserRow
 from app.schemas.plan import PlanPayload
 from app.usecases.conversations import ConversationNotFound, get_own_conversation
+from app.usecases.event_log import add_event_quietly
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 from app.usecases.planning.dates import md_label
@@ -118,10 +119,8 @@ def slots_summary(payload: dict, lang: str = "ja") -> list[str]:
 
 async def _record_event(repos: Repos, user_id: int, conversation_id: int, kind: str, row: SavedPlanRow) -> None:
     """events に1件（save / unsave）。書けなくても登録・削除は止めない。"""
-    try:
-        await repos.add_event(user_id, conversation_id, kind, {"saved_id": row.id, "snapshot_id": row.snapshot_id})
-    except Exception as e:  # noqa: BLE001
-        logger.warning("events の書き込みに失敗: %s", e)
+    await add_event_quietly(repos, logger, "events の書き込みに失敗: %s", user_id, conversation_id, kind,
+                            {"saved_id": row.id, "snapshot_id": row.snapshot_id})
 
 
 async def _own_snapshot(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int) -> SnapshotRow:
@@ -165,12 +164,9 @@ async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: i
             observations.append(value)
     await repos.set_preferences(user.id, split_state(state)[0])
     for value in observations:
-        try:
-            await repos.add_event(user.id, row.conversation_id, "value_observed", {
-                "value": value, "v": 2, "w": W_VALUE_SAVE, "status": "inferred",
-                "source": "save", "snapshot_id": snap.id})
-        except Exception as e:  # noqa: BLE001 - Events are best effort, as for save/unsave.
-            logger.warning("value event write failed: %s", e)
+        await add_event_quietly(repos, logger, "value event write failed: %s", user.id, row.conversation_id, "value_observed", {
+            "value": value, "v": 2, "w": W_VALUE_SAVE, "status": "inferred",
+            "source": "save", "snapshot_id": snap.id})
     await _record_event(repos, user.id, row.conversation_id, "save", row)
     return SaveResult(row, False)
 
