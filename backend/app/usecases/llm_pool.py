@@ -116,6 +116,24 @@ def pick_llm_endpoint(settings=None, conversation_id=None):
         current.reset(token)
 
 
+async def probe_vllm(base_url: str, model: str, timeout: float = 3.0) -> dict:
+    """vLLM（OpenAI互換）に疎通確認する。モデル名の一致もあわせて見る。"""
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            res = await client.get(f"{base_url.rstrip('/')}/models")
+            res.raise_for_status()
+            served = [m.get("id") for m in res.json().get("data", [])]
+    except Exception as exc:  # noqa: BLE001 - 死活確認なので理由は要約だけ返す
+        logger.warning("vLLM 疎通失敗: %s", exc)
+        return {"reachable": False, "model": model, "served_models": [], "error": type(exc).__name__}
+    return {
+        "reachable": True,
+        "model": model,
+        "served_models": served,
+        "model_available": model in served,
+    }
+
+
 def endpoint_profile(settings):
     key, url, model = active_profile(settings)
     turn = current.get()
