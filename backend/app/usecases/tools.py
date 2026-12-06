@@ -32,7 +32,9 @@ from langchain_core.tools import tool
 from pydantic import BaseModel, Field, ValidationError
 
 from app.core.settings import Settings, get_settings
+from app.crud.knowledge_store import block_ranges, corpus_files, parse_sections
 from app.schemas.knowledge import SearchHit
+from app.usecases.lang import EN, answer_language
 from app.usecases.plan_day import (
     PLAN_DAY_SCHEMA,
     PlanDayArgs,
@@ -185,7 +187,6 @@ def _fit(payload: dict, items_key: str, limit: int) -> str:
 def _finalize(payload: dict, items_key: str, ctx: ToolContext) -> str:
     """上限に収めたうえで budget_remaining を実値に差し替える（03編 §3）。"""
     limit = max(600, min(ctx.settings.tool_result_max_chars, ctx.budget_remaining))
-    from app.usecases.lang import EN, answer_language
     if ctx.plan_turn and (ctx.plan_turn.lang == "en" or (ctx.plan_turn.user_text and answer_language(ctx.plan_turn.user_text) == EN)):
         from app.crud.activity_store import get_planning_data
         data = get_planning_data(ctx.settings)
@@ -366,7 +367,6 @@ class CorpusSection:
 def _corpus_sections_cached(key: tuple[tuple[str, float], ...]) -> tuple[CorpusSection, ...]:
     from pathlib import Path
 
-    from app.crud.knowledge_store import parse_sections
 
     out: list[CorpusSection] = []
     for path, _mtime in key:
@@ -388,7 +388,6 @@ _corpus_cache: dict[tuple, tuple[CorpusSection, ...]] = {}
 
 def corpus_sections(settings: Settings) -> tuple[CorpusSection, ...]:
     """ナレッジの節（###・## 単位。検索と同じ編の範囲）。ファイルの更新時刻が変われば読み直す。"""
-    from app.crud.knowledge_store import corpus_files
 
     key = tuple((str(p), p.stat().st_mtime) for p in corpus_files(settings))
     if key not in _corpus_cache:
@@ -676,7 +675,6 @@ def _place_terms_of(texts: list[str]) -> list[str]:
 
 def rare_term_hit(term: str, settings: Settings, place_terms: list[str]) -> SearchHit | None:
     """term を含む節の、その語のまわり（表なら見出し行＋その行）を1件。問いの場所に触れた節を優先する。"""
-    from app.crud.knowledge_store import block_ranges
 
     best: tuple[tuple[int, int, int], SearchHit] | None = None
     for n, sec in enumerate(corpus_sections(settings)):

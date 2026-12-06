@@ -16,6 +16,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from app.crud.knowledge_store import corpus_files, parse_sections
+
 JA = "ja"
 EN = "en"  # 日本語以外（英語ほか）。コードが書く文は英語にする
 
@@ -58,7 +60,6 @@ _names_cache: dict[tuple, tuple[str, list[tuple[str, str]]]] = {}
 def english_names(settings=None) -> tuple[str, list[tuple[str, str]]]:
     """ナレッジの「外国語での表記」の表（15編 12章）。戻り値は（出典の「編 > 見出し」, [(日本語, 英語)]）。"""
     from app.core.settings import get_settings
-    from app.crud.knowledge_store import corpus_files, parse_sections
 
     s = settings or get_settings()
     files = corpus_files(s)

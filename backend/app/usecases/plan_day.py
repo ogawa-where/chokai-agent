@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import get_planning_data
 from app.crud.jma_client import fetch_weather_context
+from app.crud.knowledge_store import load_aliases
 from app.schemas.plan import (
     VALUE_IDS,
     Chip,
@@ -40,6 +41,7 @@ from app.schemas.plan import (
     Youngest,
 )
 from app.schemas.weather import WeatherContext
+from app.usecases.answer_display import clean_english_answer
 from app.usecases.i18n import t as tr
 from app.usecases.planning import render
 from app.usecases.planning.change_notes import join_notes, outcome_notes
@@ -59,7 +61,9 @@ from app.usecases.planning.dates import (
 )
 from app.usecases.planning.edits import EditOutcome
 from app.usecases.planning.engine import DAY_OVER_NOTE_LATE, build_plan, join_diff, plan
+from app.usecases.planning.gates import evening_ok
 from app.usecases.planning.intake import active as intake_active
+from app.usecases.planning.out_of_area import outside_origin, rejected_plan
 from app.usecases.planning.preferences import (
     W_CHIP,
     ActionError,
@@ -73,6 +77,7 @@ from app.usecases.planning.preferences import (
     tag_label,
 )
 from app.usecases.planning.restore import attach_dismissed
+from app.usecases.planning.travel import travel_minutes
 from app.usecases.prompts.plan import (
     INSTRUCTION_DAY_OVER,
     INSTRUCTION_DAY_OVER_LATE,
@@ -82,6 +87,7 @@ from app.usecases.prompts.plan import (
     INSTRUCTION_OK,
     INSTRUCTION_QUESTION,
 )
+from app.usecases.proposals import comparison_answer
 from app.usecases.question_intent import conditional_consultation, explicit_plan_request, question_not_plan
 
 logger = logging.getLogger(__name__)
@@ -625,7 +631,6 @@ def _build_area_terms(data) -> dict[str, _AreaTerm]:
     場所名・地域名は区切って語にし、2つ以上の地域に出る語は捨てる。aliases.json は、見出しが表の語か
     場所名の一部に当たり地域が1つに決まるときだけ、その別称を同じ地域の語にする。
     """
-    from app.crud.knowledge_store import load_aliases
 
     seen: dict[str, set[str]] = {}
 
@@ -1111,7 +1116,6 @@ def _day_shape_actions(text: str, data=None, state=None, current_slots=None) -> 
         kinds = {"farm": r"牧場|farm", "michinoeki": r"道の駅|roadside station", "visitor_center": r"ビジターセンター|visitor cent(?:er|re)", "lodge": r"山荘|小屋|lodge|hut", "onsen": r"温泉|onsen|hot spring", "food_experience": r"そば|soba"}
         spots = [x for x in data.lunch_spots.values() if any(n.lower() in text for n in x.name.values()) or re.search(kinds.get(x.kind, r"(?!)"), text)]
         if spots:
-            from app.usecases.planning.travel import travel_minutes
             rows = current_slots or {}
             before = [a for k, a in rows.items() if k.split("#")[0] == "morning" and a in data.activities]
             after = [a for k, a in rows.items() if k.split("#")[0] == "afternoon" and a in data.activities]
@@ -2643,7 +2647,6 @@ def question_summary(p: PlanPayload, data=None, lang: str = "ja", user_text: str
     explanation = why_plan_answer(user_text, p, lang)
     if explanation:
         return json.dumps({"status": "unchanged", "answer": explanation}, ensure_ascii=False)
-    from app.usecases.proposals import comparison_answer
     comparison = comparison_answer(user_text, p.comparison_proposals, p.proposal_no, lang)
     if comparison:
         return json.dumps({"status": "unchanged", "answer": comparison}, ensure_ascii=False)
@@ -2823,7 +2826,6 @@ def _slot_sentences(p: PlanPayload, lang: str = "ja") -> list[str]:
 
 @lru_cache(maxsize=1)
 def _place_aliases():
-    from app.crud.knowledge_store import load_aliases
     return load_aliases()
 
 
@@ -3007,7 +3009,6 @@ def plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str =
 
 def _base_plan_answer_text(p: PlanPayload, user_text: str = "", data=None, lang: str = "ja", *, first_ok: bool = True) -> str:
     """既存の本文に未解決の案内を一行足す（設計書 2026-10-18 §4.6）。"""
-    from app.usecases.answer_display import clean_english_answer
 
     if p.status == "ok" and _edit_turn(p):
         # 計画52：直しの文にも変更の記録（「…を多めにしました（プランは変わりませんでした）」）を出さない
@@ -3510,12 +3511,10 @@ async def answer_pending_intake(turn, settings):
     now = turn.now or datetime.now(JST)
     shown = turn.plan_payload
     data = get_planning_data(settings)
-    from app.usecases.planning.out_of_area import outside_origin
     pending_origin = bool(shown and shown.question and shown.question.key == 'origin')
     outside = outside_origin(turn.user_text, data, bare=pending_origin or bool(shown and shown.status.startswith('need_') and intake_active(shown.plan_state)))
     if outside:
         if shown and shown.status == 'ok':
-            from app.usecases.planning.out_of_area import rejected_plan
             payload = rejected_plan(shown, outside, turn.lang)
         else:
             from app.usecases.planning.origin import origin_context, origin_question
@@ -3683,7 +3682,6 @@ def shown_activity_hint(answer, user_text, shown, data, now=None, lang='ja'):
     from app.usecases.planning.context import PlanContext
     from app.usecases.planning.edit_parse import mentioned_activities
     from app.usecases.planning.edits import activities, title
-    from app.usecases.planning.gates import evening_ok
     if 'プランに入っています' in answer or 'already in your plan' in answer:
         return ''
     named = set(mentioned_activities(user_text, data))
