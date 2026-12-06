@@ -2,6 +2,9 @@
 import re
 import unicodedata
 
+from app.schemas.plan import PlanAction
+from app.usecases.i18n import t
+
 TOPICS = r"紅葉|滝|海|温泉|景色|写真|夕日|山|登山|登りたい|のぼりたい|歩きたい|のんびり|動物|子どもが楽しめる|autumn leaves|foliage|waterfalls?|sea|ocean|hot springs?|scenery|photos?|photography|sunset|mountains?|walking|relax|animals?|kids like|nature|quiet places|自然|静かな場所"
 
 
@@ -112,7 +115,7 @@ def fully_read(text, today, data, lang):
             # Date reader locates dates in prose: check the remainder as well.
             part = re.sub(r'(?:来週の?|今週の?)?[月火水木金土日]曜(?:日)?|明後日|あさって|明日|あした|あす|今日|きょう|tomorrow|today|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\d{4}-\d{2}-\d{2}|\d{1,2}月\d{1,2}日', '', part)
         part = re.sub(r'早朝|朝早く|朝イチ|朝いち|朝一|朝から|午前中から|午前から|午後から', '', mask_place_names(part))
-        for m, _, _ in reversed(sorted(phrase_matches(part), key=lambda x: x[0].start())):
+        for m, _, _ in reversed(sorted(phrase_matches(part), key=lambda x: x[0].start())):  # noqa: C413 - reverse=True だと同位置の並びが変わるため reversed のまま
             part = part[:m.start()] + part[m.end():]
         part = re.sub(TOPICS, '', part, flags=re.I)
         part = re.sub(r'いや|やっぱり?|じゃなくて|のほう|がいいかも|\b(?:instead|places)\b', '', part, flags=re.I)
@@ -163,7 +166,6 @@ async def read_pending(turn, settings):
     state = before.model_copy(deep=True)
     auto = False
     if end is not None:
-        from app.schemas.plan import PlanAction
         from app.usecases.planning.preferences import apply_action
         state = apply_action(state, PlanAction(kind='set_condition', key='end_time', value=end),
                              today=now.date(), data=data, current_area=None, current_slots={}, lang=turn.lang).state
@@ -221,7 +223,6 @@ async def read_pending(turn, settings):
     if lunch:
         ack += ('Lunch suitable for children — got it. ' if turn.lang == 'en' else 'お昼は持っていく、ですね。' if '持' in text else 'お昼は不要ですね。')
     if ack and payload.question:
-        from app.usecases.i18n import t
         for stale in {t('intake.help.omakase', turn.lang), t('intake.help.choose', turn.lang)}:
             payload.question.lead = payload.question.lead.replace(stale, '')
             payload.question.text = payload.question.text.replace(stale, '', 1)

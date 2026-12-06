@@ -40,6 +40,8 @@ from dataclasses import dataclass, field
 from datetime import date as Date
 from datetime import datetime
 
+from app.crud.knowledge_store import load_aliases
+from app.usecases.lang import english_names
 from app.usecases.planning.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
 
 logger = logging.getLogger(__name__)
@@ -439,7 +441,6 @@ def _site_terms(data) -> dict[str, str]:
     hit = _TERMS_CACHE.get(id(data))
     if hit is not None and hit[0] is data:
         return hit[1]
-    from app.crud.knowledge_store import load_aliases
     from app.usecases import plan_day as pd
 
     generic = {pd._fold(w) for w in pd._AREA_GENERIC} | {pd._fold(w) for w in (
@@ -516,10 +517,9 @@ _EN_PLACE_CACHE: dict[str, object] = {}
 def _en_place_terms() -> dict[str, str]:
     """英語の地名（_en_text 済み）→ 日本語の語。15編 12章の表 + EN_PLACE_ALIASES（表が読めなければ別称だけ）。"""
     try:
-        from app.usecases.lang import english_names
 
         _src, pairs = english_names()
-    except Exception:  # noqa: BLE001 - ナレッジが読めなくても別称で引く
+    except Exception:  # ナレッジが読めなくても別称で引く
         logger.debug("caveats: 外国語での表記の表を読めなかった", exc_info=True)
         pairs = []
     key = tuple(pairs)
@@ -601,7 +601,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
             from app.usecases.placeless import associated_place
 
             name = associated_place(question, data)
-        except Exception:  # noqa: BLE001 - ナレッジが読めなければ見ない
+        except Exception:  # ナレッジが読めなければ見ない
             logger.debug("caveats: associated_place を使えなかった", exc_info=True)
             name = None
         if name:

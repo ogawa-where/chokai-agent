@@ -3,7 +3,7 @@ import asyncio
 from datetime import date, datetime
 
 import pytest
-from test_forecast import weather  # noqa: F401
+from test_forecast import weather
 from test_plan52_edit_ops import turn as edit_turn
 
 from app.core.settings import Settings

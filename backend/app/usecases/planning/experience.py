@@ -8,12 +8,12 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from app.crud.activity_store import PlanningData
-from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
+from app.schemas.plan import HistoryEntry, PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import assemble, render, scoring
 from app.usecases.planning.context import PlanContext
-from app.usecases.planning.dates import JST
+from app.usecases.planning.dates import JST, weekday_ja
 from app.usecases.planning.preferences import area_name
 
 
@@ -144,7 +144,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
         shorts = (" and " if lang == "en" else "と").join(data.value_labels[v]["short_en" if lang == "en" else "short_ja"] for v in state.chosen_values)
         text = t('experience.season', lang, tags=tags) + (' ' if lang == 'en' else '') + t('values.cards', lang, values=shorts)
     options = []
-    for _, ev, act_area, mode in picks:
+    for _, ev, act_area, _mode in picks:
         act = ev.act
         reason = card_reason(act, state, ctx, lang)
         options.append(QuestionOption(answer=t("answer.experience", lang, title=act.name(lang)), label=act.name(lang), action=PlanAction(kind='set_condition', key='focus', value=act.id),
@@ -187,7 +187,6 @@ def allowed(state, *, offer_options, first, added_tags, named, fact, warnings, h
 
 def payload(state, before, now, weather, data, lang="ja", *, area=None, place_label=None):
     """Pure card selection shared by chat and /plan; no weather fetch here."""
-    from app.usecases.planning.dates import weekday_ja
     from app.usecases.planning.intake import values_ack
     from app.usecases.planning.preferences import _push_history
     if area is None:
@@ -335,7 +334,6 @@ def unavailable_reason(ctx, act, ev, lang="ja"):
 
 def unavailable(state, ctx, act, ev, lang="ja"):
     """Offer nearby usable experiences once for a blocked focus."""
-    from app.schemas.plan import HistoryEntry
     if any(h.kind == "experience" and h.target == "unavailable" and h.reason == act.id for h in state.history):
         return None
     evaluator = assemble.Evaluator(ctx)

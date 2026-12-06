@@ -193,7 +193,7 @@ def test_researcher_rainy_saturday_keeps_shrine_horse_and_farm_lunch():
     st = state(day, start_time=540)
     st.weather_mode = 'fair'
     st.pinned = {'morning': 'ACT-0802'}
-    st.day.include = {a: 'any' for a in ('ACT-0802', 'ACT-0703', 'ACT-1002')}
+    st.day.include = dict.fromkeys(('ACT-0802', 'ACT-0703', 'ACT-1002'), 'any')
     st.day.edit_area = D.site_of(D.activities['ACT-0802']).area
     st.day.lunch_spot = 'LUNCH-0002'
     st.day.pace = 'full'

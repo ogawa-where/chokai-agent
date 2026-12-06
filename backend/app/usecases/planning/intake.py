@@ -1,8 +1,10 @@
 """Pure, localized intake utterances and natural option answers."""
 import re
 
+from app.schemas.plan import VALUE_IDS, PlanAction, Question, QuestionOption
 from app.usecases.i18n import t
-from app.usecases.planning.dates import weekday_ja
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.dates import hm, weekday_ja
 from app.usecases.planning.origin import state_origin_label
 
 KEYS = {"visit_date", "start_time", "party", "party_size", "youngest", "has_car", "effort", "interest", "values"}
@@ -45,7 +47,6 @@ def date_label(d, lang):
 
 def clock(n, lang):
     if lang == "en":
-        from app.usecases.planning.dates import hm
         return hm(n)
     return f"{n//60}時" + ("半" if n%60 == 30 else f"{n%60}分" if n%60 else "")
 
@@ -74,7 +75,6 @@ def safety_prefix(user_text, now, data, lang="ja", *, solo_time=False, answer=""
 def utterance(p, before, now, weather, data, lang="ja", action=None, hints=(), question_text=None, user_text=""):
     """Compose a single question; never include a change note. Mutate only result state."""
     from app.usecases.planning import render
-    from app.usecases.planning.context import PlanContext
     st, c, old = p.plan_state, p.plan_state.conditions, before.conditions
     index = len(KEYS.intersection(before.asked)) % 3
     values = []
@@ -316,7 +316,6 @@ def values_ack(before, state, data, lang="ja"):
 
 
 def values_question(state, data, lang="ja"):
-    from app.schemas.plan import VALUE_IDS, PlanAction, Question, QuestionOption
     state.asked.append("values")
     opts = []
     text = t("question.values", lang)

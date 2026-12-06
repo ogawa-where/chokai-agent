@@ -11,6 +11,7 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.schemas.plan import PlanPayload, QuestionCandidate
+from app.usecases.chat_limit import llm_slot
 from app.usecases.i18n import t
 from app.usecases.one_question import keep_first_question
 
@@ -158,7 +159,7 @@ async def choose_and_phrase(payload: PlanPayload, llm, lang: str, *, timeout: fl
         return fallback('timeout')
     except (ValueError, TypeError):
         return fallback('json')
-    except Exception:
+    except Exception:  # noqa: BLE001 - 質問文の生成に失敗したら定型文へ落とす
         return fallback('error')
 
 
@@ -171,7 +172,6 @@ async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm
     current = next(c for c in candidates if c.id == payload.question.candidate_id)
     result = WriterResult(current.id, 'fallback', current.text, 'disabled')
     if settings.question_writer and llm is not None:
-        from app.usecases.chat_limit import llm_slot
         async with llm_slot():
             result = await choose_and_phrase(payload, llm, lang, timeout=settings.question_writer_timeout_s,
                                              temperature=settings.question_writer_temperature, data=get_planning_data(settings))

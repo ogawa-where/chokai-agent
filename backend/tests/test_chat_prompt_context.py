@@ -18,7 +18,7 @@ from app.usecases.chat_turn import stream_chat_turn
 from app.usecases.plan_day import PlanTurn
 from app.usecases.planning.dates import md_label
 from app.usecases.planning.engine import attach_dismissed, plan
-from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, only, store  # noqa: F401
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, only, store
 from tests.planning_fakes import NOW, fair, state
 from tests.test_chat_plan import MSG, PLAN_STEP
 
@@ -164,5 +164,5 @@ def test_current_date_uses_jst_and_keeps_fixed_prompt():
     from app.usecases.prompts.system import SYSTEM_PROMPT, build_system_prompt
     turn = PlanTurn(now=datetime(2026, 11, 7, 15, tzinfo=UTC))
     assert current_date_block(turn) == '今日は2026年11月8日（日）（日本時間）'
-    assert SYSTEM_PROMPT == build_system_prompt()
+    assert build_system_prompt() == SYSTEM_PROMPT
     assert '今日は2026年' not in SYSTEM_PROMPT

@@ -25,7 +25,10 @@ from functools import lru_cache
 
 from app.crud.contact_book import phone_digits, phone_matches
 from app.schemas.plan import PlanPayload
+from app.usecases.contact_check import short_label
+from app.usecases.lang import EN, JA, english_names, text_language
 from app.usecases.planning.dates import md_label, weekday_ja
+from app.usecases.prompts.system import KNOWLEDGE_INDEX
 
 # 12編 10.5 の禁止表現（system.py の絶対規則6と同じ趣旨）＋プラン固有の断定
 FORBIDDEN_PHRASES = (
@@ -261,7 +264,7 @@ def period_violations(text: str, sources: str) -> list[str]:
     days: dict[int, set[int]] = {}
     for mo, d in [*_MD.findall(src), *_SLASH_MD.findall(src)]:
         days.setdefault(int(mo), set()).add(int(d))
-    for y, mo, d in _ISO.findall(src):
+    for _y, mo, d in _ISO.findall(src):
         days.setdefault(int(mo), set()).add(int(d))
     def has(pattern: str) -> bool:
         return re.search(r"(?<!\d)" + pattern, src) is not None
@@ -360,9 +363,9 @@ def name_variants(title: str, *, parts: bool = True) -> list[str]:
     """名前の照合用の形。NFKC・括弧書きを外した形・周遊などの語尾を外した形、その各部分（3字以上）。"""
     base = _nfkc(title)
     forms = {base}
-    for f in list(forms):
+    for f in list(forms):  # noqa: PERF101 - 反復中に forms へ足すので複製が要る
         forms.add(_NAME_PAREN.sub("", f).strip())
-    for f in list(forms):
+    for f in list(forms):  # noqa: PERF101 - 同上
         forms.add(_NAME_TAIL.sub("", f).strip())
     out = set(forms)
     if parts:
@@ -461,7 +464,6 @@ def split_sentences(text: str) -> list[str]:
 
     日本語でない本文（英語の答え）は「. 」「? 」でも切る（落とす単位を1文にする）。
     """
-    from app.usecases.lang import EN, text_language
 
     splitter = _EN_SENTENCE_SPLIT if text_language(text) == EN else _SENTENCE_SPLIT
     return [s for s in splitter.split(text) if s]
@@ -1048,7 +1050,7 @@ def repair_deterministic(text: str, check: TurnCheck, sources: TurnSources, *,
         if "volcano" in kinds and sources.foothill_stop_level:
             level = sources.foothill_stop_level
             new = re.sub(r"レベル(\s*)([1-5１-５])",
-                          lambda m: f"レベル{m.group(1)}{level}" if int(_nfkc(m.group(2))) < level else m.group(0),
+                          lambda m: f"レベル{m.group(1)}{level}" if int(_nfkc(m.group(2))) < level else m.group(0),  # noqa: B023 - re.sub がその場で呼ぶので level は束縛済み
                           new)
             if "獅子ヶ鼻" in new and "即時退避" not in text and "即時退避" in _nfkc(sources.tools):
                 body = new.rstrip("\n")
@@ -1232,7 +1234,6 @@ def describe_violations(check: TurnCheck, text: str) -> list[str]:
 
 def _knowledge_docs() -> tuple[str, ...]:
     """出典になりうる編（目次の 01〜12・15編。13・14編は台帳で「存在だけ案内してよい」ので除く）。"""
-    from app.usecases.prompts.system import KNOWLEDGE_INDEX
 
     docs = re.findall(r"(\d{2}_[^\s、。,，]+?\.md)", KNOWLEDGE_INDEX)
     return tuple(dict.fromkeys(d for d in docs if not d.startswith(("13_", "14_"))))
@@ -1429,7 +1430,6 @@ def _remove_doc_mention(text: str, s: int, e: int, retrieved) -> str:
         return text[:line_start] + text[min(len(text), line_end + 1):]
     if re.match(rf"\s*(?:[-・*]\s*)?(?:\*\*)?{_SOURCE_WORD}", text[line_start:s]):
         return text[:s] + text[item_end:]  # 出典の行の1項目
-    from app.usecases.lang import EN, text_language
 
     word = "the park's materials" if text_language(text) == EN else "公園の資料"
     return text[:s] + word + text[item_end:]
@@ -1479,7 +1479,6 @@ _ID_LABEL = re.compile(r"連絡先|電話|TEL|Tel|tel|ID|番号|窓口|[:：、�
 
 
 def _record_name(rec: dict) -> str | None:
-    from app.usecases.contact_check import short_label
 
     for key in ("name_ja", "name", "label", "title"):
         v = rec.get(key)
@@ -1495,7 +1494,6 @@ def _internal_id_table(data_dir: str) -> dict[str, tuple[str | None, str | None]
     """ID → （表示名, 電話番号）。data/*.json から作る（電話番号は operators.json の窓口だけ）。"""
     from pathlib import Path
 
-    from app.usecases.contact_check import short_label
 
     table: dict[str, tuple[str | None, str | None]] = {}
 
@@ -1676,7 +1674,6 @@ def splice_absence_repairs(text: str, indices: list[int], repairs: dict[int, str
 
 
 def text_lang_ja(text: str) -> bool:
-    from app.usecases.lang import JA, text_language
 
     return text_language(text) == JA
 
@@ -1827,7 +1824,7 @@ BASE_ROMAJI = {
     "shishigahana", "mototaki", "kotaki", "hottai", "tamasudare", "ninotaki", "dewa", "tohoku", "shonai",
     "japan", "tokyo", "sendai", "niigata", "agariko", "detsubo", "marimo", "ottomo", "fujisato", "nishihama",
     "takinokoya", "ohira", "oomonoimi", "omonoimi", "jinja", "taki", "yama", "onsen", "hama", "ike",
-    "kumadas", "nikaho", "yurihonjo", "kuwanokidai", "chokaisan", "ugo", "yuzamachi", "fukiura", "warabioka",
+    "kumadas", "kuwanokidai", "chokaisan", "ugo", "yuzamachi", "fukiura", "warabioka",
 }
 _JA_FRAGMENT = re.compile(r"[ぁ-ゖ]")
 
@@ -1841,7 +1838,6 @@ def english_place_vocabulary(sources: TurnSources | None = None, settings=None) 
     """英語の答えで使ってよいローマ字の語（英語の地名表・公園の地名・発話とツール結果のラテン文字の語）。"""
     words = set(BASE_ROMAJI)
     try:
-        from app.usecases.lang import english_names
 
         _, pairs = english_names(settings)
         for _, en in pairs:
@@ -1869,7 +1865,6 @@ _ANY_PAREN = re.compile(r"\s?[（(]([^（）()\n]*)[）)]")
 
 def fix_english_place_names(text: str, vocabulary: frozenset[str]) -> str:
     """英語の答えの括弧書きのうち、作った地名・日本語の文の断片を含むものを外す（日本語の答えはそのまま）。"""
-    from app.usecases.lang import EN, text_language
 
     if text_language(text) != EN:
         return text

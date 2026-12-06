@@ -48,7 +48,7 @@ async def forecast_result(when, area, turn, settings, *, _day=None):
         if turn.weather is None:
             try:
                 turn.weather = await jma_client.fetch_weather_context(settings=settings)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - 週末予報が取れなければ記録して続ける
                 logger.warning("週末予報の取得に失敗: %s", type(exc).__name__)
         days = [await forecast_result(d.isoformat(), area, turn, settings, _day=d) for d in weekend]
         return {'days': days, 'answer_instruction': '土曜・日曜の両方について、取得できた予報だけを発表時刻付きで短く答える。未発表の日も明示する。'}
@@ -62,7 +62,7 @@ async def forecast_result(when, area, turn, settings, *, _day=None):
         return {'status': 'need_date', 'message': 'Which date?' if en else 'いつの天気を知りたいですか？'}
     try:
         ctx = turn.weather if turn.weather is not None else await jma_client.fetch_weather_context(settings=settings)
-    except Exception as exc:  # 取得不能時に予報値を補わない
+    except Exception as exc:  # noqa: BLE001 - 取得不能時に予報値を補わない
         logger.warning("予報の取得に失敗: %s", type(exc).__name__)
         ctx = None
     requested = area or text

@@ -350,8 +350,8 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
                 barrier = threading.Barrier(2)
                 chat_payload = {'message': turn['say'], 'conversation_id': conversation_id}
                 def send():
-                    barrier.wait(timeout=timeout)
-                    future = asyncio.run_coroutine_threadsafe(stream_chat(client, chat_payload), loop)
+                    barrier.wait(timeout=timeout)  # noqa: B023 - 各ターンで作ってその場で使い切る
+                    future = asyncio.run_coroutine_threadsafe(stream_chat(client, chat_payload), loop)  # noqa: B023
                     try:
                         return future.result(timeout=timeout)
                     except BaseException:
@@ -498,7 +498,7 @@ async def run_case(client, repos, case, run, timeout=120, *, turn_observer=None)
             if seek:
                 record['seek_answers'] = seek
             record['logged_kinds'] = [e.kind for e in repos._events[offset:]]
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 失敗はそのターンの記録に残して続ける
             record = normalize(0, [], previous)
             record['error'] = f'{type(exc).__name__}: {exc}'
         record.update(question_key=question_key(record.get('plan')),
@@ -651,7 +651,7 @@ async def main_async(argv=None):
                             transport=httpx.ASGITransport(app=create_app()), base_url='https://testserver'
                         ) as client:
                             row = await run_case(client, repos, case, run, args.timeout)
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001 - 失敗はそのケースの記録に残して続ける
                         reason = f'{type(exc).__name__}: {exc}'
                         row = dict(id=case['id'], run=run, tags=case.get('tags', []), safety=case.get('safety', False),
                                    today=datetime.now(JST).date().isoformat(), passed=False, turns=[dict(

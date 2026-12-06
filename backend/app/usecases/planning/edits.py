@@ -5,11 +5,14 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.schemas.plan import Dismissed, PlanAction, PlanPayload, Question, QuestionOption
-from app.usecases.i18n import t
+from app.usecases.i18n import msg_text, t
+from app.usecases.planning.context import PlanContext
 from app.usecases.planning.edit_parse import EditSpec
 from app.usecases.planning.engine import plan
+from app.usecases.planning.gates import evaluate
 from app.usecases.planning.origin import return_point
 from app.usecases.planning.preferences import apply_action
+from app.usecases.planning.travel import origin_minutes, round5
 
 
 @dataclass
@@ -173,7 +176,7 @@ def _prepare(spec, state, shown, data):
     d.want_tags = []
     if spec.op == 'extend' and spec.keep:
         d.edit_area = shown.area.id if shown.area else None
-        d.include = {a: 'any' for a in spec.keep}
+        d.include = dict.fromkeys(spec.keep, 'any')
         if spec.target and spec.when:
             d.include[spec.target] = spec.when
     def dismiss(a):
@@ -204,7 +207,7 @@ def _prepare(spec, state, shown, data):
             else:
                 d.want_tags = spec.tags
     if spec.op == 'keep':
-        d.include = {a: 'any' for a in spec.keep}
+        d.include = dict.fromkeys(spec.keep, 'any')
         for a in old:
             if a not in spec.keep:
                 dismiss(a)
@@ -268,7 +271,6 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
         status, payload, text = 'applied', result, describe_change(shown, result, data, lang, spec.op)
     else:
         start = clock(state.conditions.start_time.value or 540)
-        from app.usecases.planning.context import PlanContext
         end = clock(PlanContext.build(data, state, now, weather).end)
         if already:
             s = old[spec.target]
@@ -283,32 +285,28 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
             payload.change_note = text
             push_edit(payload.plan_state, f'{spec.op}:{spec.target}', 'offered', {'reason': 'already', 'options': []}, text)
             return EditOutcome('offered', payload, text, 'already', [])
-        else:
-            subject = title(old[spec.target], data, lang) if spec.target in old else title(_Named(spec.target, data.activities[spec.target].name(lang)), data, lang) if spec.target in data.activities else ('another experience' if lang == 'en' else 'もう1つ')
-            # 雨の日版は屋根のある体験に絞っている。時間の窓ではなく雨を理由に言う（正直な1節）
-            text = t('edit.rain' if shown.mode == 'rain' else 'edit.time_window', lang, start=start, end=end, target=subject)
-            reason = 'rain' if shown.mode == 'rain' else reason
-            if spec.op == 'move' and spec.target in old and shown.mode != 'rain':
-                # 移す：今あるものは「入りません」ではない。夕方は日の終わりを延ばす要る、ほかは時間帯に合わない
-                key = 'edit.move_evening' if spec.when == 'evening' else 'edit.move_period'
-                label = (spec.when if lang == 'en' else t(f'slot.{spec.when}', lang)) if spec.when in ('morning', 'afternoon') else ''
-                text = t(key, lang, target=subject, end=end, period=label)
-                if spec.when == 'morning' and (state.conditions.start_time.value or 540) >= 720:
-                    text = t('edit.no_morning', lang, start=start)
-            text = text[:1].upper() + text[1:] if lang == 'en' else text
-            excluded = next((x for x in [*result.excluded, *shown.excluded] if x.activity_id == spec.target), None)
-            if excluded:
-                rule = excluded.reason.rule_id
-                reason = 'rain' if 'WX' in rule else 'season' if 'SEASON' in rule else 'closed' if any(k in rule for k in ('HOUR', 'CLOSE', 'FAC')) else 'time_window'
-                if reason != 'time_window':
-                    text = excluded.reason.text.rstrip('。.') + ('。' if lang != 'en' else '.')
+        subject = title(old[spec.target], data, lang) if spec.target in old else title(_Named(spec.target, data.activities[spec.target].name(lang)), data, lang) if spec.target in data.activities else ('another experience' if lang == 'en' else 'もう1つ')
+        # 雨の日版は屋根のある体験に絞っている。時間の窓ではなく雨を理由に言う（正直な1節）
+        text = t('edit.rain' if shown.mode == 'rain' else 'edit.time_window', lang, start=start, end=end, target=subject)
+        reason = 'rain' if shown.mode == 'rain' else reason
+        if spec.op == 'move' and spec.target in old and shown.mode != 'rain':
+            # 移す：今あるものは「入りません」ではない。夕方は日の終わりを延ばす要る、ほかは時間帯に合わない
+            key = 'edit.move_evening' if spec.when == 'evening' else 'edit.move_period'
+            label = (spec.when if lang == 'en' else t(f'slot.{spec.when}', lang)) if spec.when in ('morning', 'afternoon') else ''
+            text = t(key, lang, target=subject, end=end, period=label)
+            if spec.when == 'morning' and (state.conditions.start_time.value or 540) >= 720:
+                text = t('edit.no_morning', lang, start=start)
+        text = text[:1].upper() + text[1:] if lang == 'en' else text
+        excluded = next((x for x in [*result.excluded, *shown.excluded] if x.activity_id == spec.target), None)
+        if excluded:
+            rule = excluded.reason.rule_id
+            reason = 'rain' if 'WX' in rule else 'season' if 'SEASON' in rule else 'closed' if any(k in rule for k in ('HOUR', 'CLOSE', 'FAC')) else 'time_window'
+            if reason != 'time_window':
+                text = excluded.reason.text.rstrip('。.') + ('。' if lang != 'en' else '.')
         if spec.target and spec.target not in data.activities:
             reason = 'not_found'
             text = t('edit.not_found', lang)
         elif spec.target and not already:
-            from app.usecases.i18n import msg_text
-            from app.usecases.planning.context import PlanContext
-            from app.usecases.planning.gates import evaluate
             ctx = PlanContext.build(data, st, now, weather)
             evaluated = evaluate(data.activities[spec.target], ctx, rain_mode=shown.mode == 'rain')
             if evaluated.block:
@@ -318,7 +316,6 @@ def run_edit(spec, state, shown, now, weather, data, lang='ja'):
                 from app.usecases.planning.render import rule_text
                 text = (msg_text(hit.what_key, hit.what_args, lang) if hit.what_key else hit.what if hit.what is not None else rule_text(hit.rule, lang)[0]).rstrip('。.') + ('.' if lang == 'en' else '。')
             elif state.origin:
-                from app.usecases.planning.travel import origin_minutes, round5
                 act = data.activities[spec.target]
                 travel = round5(origin_minutes(data, state.origin, act.first_site)[0])
                 window = ctx.end - (state.conditions.start_time.value or 540)

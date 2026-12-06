@@ -19,7 +19,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import fact_audit as fa  # noqa: E402
+import fact_audit as fa
 
 ROOT = fa.ROOT
 SETS = {

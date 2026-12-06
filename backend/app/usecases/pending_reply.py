@@ -12,6 +12,9 @@ import re
 import unicodedata
 from datetime import date
 
+from app.schemas.plan import PlanAction, Question, QuestionOption
+from app.usecases.i18n import _RULES, t
+
 
 def _text(text):
     return unicodedata.normalize('NFKC', text or '').casefold().replace('’', "'").strip()
@@ -304,15 +307,14 @@ def p_fact(text):
 
 
 # 事実は委任で確定しない。選好・日程は既存の委任先を使う。
-DELEGATION = {key: 'skip' for key in ('party', 'party_size', 'youngest', 'has_car', 'origin')}
-DELEGATION.update({key: 'choose' for key in (
+DELEGATION = {key: 'skip' for key in ('party', 'party_size', 'youngest', 'has_car', 'origin')}  # noqa: C420 - dict.fromkeys だと型が合わない
+DELEGATION.update({key: 'choose' for key in (  # noqa: C420
     'values', 'experience', 'focus', 'stay', 'visit_date', 'start_time', 'end_time',
     'effort', 'interest', 'peak', 'peak_first', 'rain', 'weather_mode', 'booking',
     'bear', 'avoid_previous', 'repeat', 'walk', 'lunch', 'start_past')})
 
 
 def omakase_action(shown):
-    from app.schemas.plan import PlanAction
     if not shown or not shown.status.startswith('need_'):
         return None
     q = shown.question
@@ -337,10 +339,8 @@ def clarification_payload(shown, text, lang, *, kind=None):
     kind = kind or pending_clarification(shown, text)
     if not kind:
         return None
-    from app.usecases.i18n import t
     payload = with_pending_card(shown).model_copy(deep=True)
     q = payload.question
-    from app.usecases.i18n import _RULES
     help_key = q.key if kind == 'explain' and 'intake.help.' + q.key in _RULES else 'default' if kind == 'explain' else 'choose'
     lead = t('intake.help.' + help_key, lang)
     # 聞き直しの返事は1文。おまかせがあるカードは「決めにくければ「おまかせ」で進めます。」だけ（計画62）
@@ -361,7 +361,6 @@ def with_pending_card(shown):
     """旧snapshotの時刻・日付チップも同じカードとして説明する。"""
     if not shown or shown.question or shown.status not in ('need_date', 'need_time'):
         return shown
-    from app.schemas.plan import PlanAction, Question, QuestionOption
     payload = shown.model_copy(deep=True)
     dated = shown.status == 'need_date'
     key = 'visit_date' if dated else 'start_time'

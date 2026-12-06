@@ -628,12 +628,12 @@ async def test_prepare_turn_ignores_a_snapshot_payload_it_cannot_read(repos):
 # --- 利用者の言語（計画6 Task 4。設計書 2026-10-17 §7） -------------------------------------
 # users.lang はプラン・注記・見出し・道順の誤り・登録名などコードが書く文の言語。LLM の答えは発話の言語のまま。
 
-import re  # noqa: E402
+import re
 
-from app.core.settings import Settings  # noqa: E402
-from app.routers import route as route_router  # noqa: E402
-from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, store  # noqa: E402,F401
-from tests.test_chat_plan import MSG, PLAN_STEP  # noqa: E402
+from app.core.settings import Settings
+from app.routers import route as route_router
+from tests.chat_fakes import ANSWER, SEARCH_STEP, ScriptedChatModel, store
+from tests.test_chat_plan import MSG, PLAN_STEP
 
 JA_CHARS = re.compile(r"[ぁ-ゖァ-ヺ一-龯]")
 EN_HEADERS = {"Accept-Language": "en-US,en;q=0.9"}
@@ -719,7 +719,7 @@ def test_plan_stays_japanese_for_a_japanese_user(client, repos, scripted):
 
 
 @pytest.fixture
-def real_chat(monkeypatch, store):  # noqa: F811
+def real_chat(monkeypatch, store):
     """router から本物の stream_chat_turn を通す（LLM はフェイク、時刻・天気は固定）。router が渡す PlanTurn を見る。"""
     from app.usecases import chat_turn
 
