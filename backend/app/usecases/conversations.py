@@ -430,7 +430,7 @@ async def _can_undo_after(repos: Repos, conversation_id: int, trigger: str, undo
 
 
 def _question_key(raw: dict) -> str | None:
-    """payload（dict）が今出している問いのキー。日付・開始時刻の問いはその名前、問いが無ければ None。"""
+    """payload（dict）が今出している問いのキー。日付・開始時刻の問いはその名前、need_question の問いと昼食の問い（kind が lunch）はその question.key、どれでもなければ None。"""
     status = raw.get("status")
     return ("visit_date" if status == "need_date" else "start_time" if status == "need_time"
             else (raw.get("question") or {}).get("key") if status == "need_question" or (raw.get("question") or {}).get("kind") == "lunch" else None)
@@ -455,7 +455,7 @@ def _edit_events(payload: PlanPayload, previous_seq: int) -> Iterator[EventSpec]
 
 def _intake_events(payload: PlanPayload, previous: SnapshotRow | None, trigger: str, action: PlanAction | None,
                    previous_seq: int, old_key: str | None) -> Iterator[EventSpec]:
-    """前の snapshot との差から作る問いまわりのイベント（質問文の候補・見送り・目的地・出発点・滞在・開始時刻）。
+    """前の snapshot との差から作る問いまわりのイベント（質問文の候補・質問の打ち切り要求（question_stop）・見送り・前提の提示（premise_shown）・目的地・出発点・滞在・開始時刻）。
 
     書く側が途中で失敗したときに、それまでの分は書けているよう、遅延評価の generator にしてある。
     """

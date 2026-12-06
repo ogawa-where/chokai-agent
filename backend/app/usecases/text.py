@@ -1,6 +1,6 @@
 """文字列まわりの小さな共通関数（NFKC 正規化・語単位の切り詰め・返答の同一判定キー）。
 
-import を持たない下位モジュール。plan_day と planning/* の間の循環を避けるため、ここに置く。
+app 内の他のモジュールを import しない（標準ライブラリだけの）下位モジュール。plan_day と planning/* の間の循環を避けるため、ここに置く。
 """
 import re
 import unicodedata
