@@ -766,6 +766,108 @@ def plan_action_trace(payload: PlanPayload, previous: PlanPayload | None,
     return [PlanTraceRow(key=key) for key in keys]
 
 
+async def _add_plan_reply(repos: Repos, conv_id: int, text: str, payload: PlanPayload, lang: str, *,
+                          trace: list[PlanTraceRow] | None = None, thought: str | None = None,
+                          elapsed_ms: int | None = None) -> dict:
+    """assistant の plan_reply 行を書き、その highlights のメタ（highlights・highlight_count）を返す。
+
+    trace を渡したときだけ trace と考えの要約・時間を meta に付ける（渡さない行は今までと同じ形）。
+    """
+    highlight_meta = _plan_highlight_meta(text, payload, lang)
+    meta = {**message_meta(), **highlight_meta, "plan_payload": payload.model_dump(mode="json"), "kind": "plan_reply"}
+    if trace is not None:
+        meta.update({"trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+    await repos.add_message(conv_id, "assistant", text, meta)
+    return highlight_meta
+
+
+def _is_edit_action(action: PlanAction | None) -> bool:
+    """編集の操作か（edit、または「編集」の質問を見送る skip_question）。"""
+    return bool(action and (action.kind == "edit" or (action.kind == "skip_question" and action.key == "edit")))
+
+
+def _origin_values(action: PlanAction | None) -> list:
+    """操作が出発点として渡した値（set_condition の origin、または set_conditions の origin 項目）。"""
+    if action and action.kind == "set_condition" and action.key == "origin":
+        return [action.value]
+    if action and action.kind == "set_conditions":
+        return [i.value for i in action.items or [] if i.key == "origin"]
+    return []
+
+
+def _chip_id_starts(action: PlanAction | None, prefix: str) -> bool:
+    return bool(action and action.kind == "chip" and (action.chip_id or "").startswith(prefix))
+
+
+async def _plan_for_action(repos: Repos, user_id: int, conv_id: int, state: PlanState, action: PlanAction | None,
+                           answer: str | None, previous_payload: PlanPayload | None, start_plan: bool,
+                           now: datetime, settings: Settings | None, lang: str, data) -> PlanPayload:
+    """操作に応じて payload を作る。範囲外の出発点・道順の組み直し・体験の追加候補・編集・通常の組み立ての順に判定する。"""
+    outside = next((place for value in _origin_values(action) if (place := outside_origin(str(value), data, bare=True))), None)
+    if outside and previous_payload and previous_payload.status == 'ok':
+        return rejected_plan(previous_payload, outside, lang)
+    if _chip_id_starts(action, 'direction:') and previous_payload:
+        return await _rebuild_direction(state, action, previous_payload, now, settings, lang, data)
+    if (action and action.kind == 'chip' and action.chip_id == 'experience_more'
+            and previous_payload and previous_payload.status == 'need_experience' and previous_payload.question):
+        return await _more_experience(state, previous_payload, now, settings, lang, data)
+    if _is_edit_action(action) and previous_payload:
+        return await _edited_plan(repos, user_id, conv_id, state, action, answer, previous_payload, now, settings, lang)
+    payload = await build_plan(state, None if start_plan else action, now=now.astimezone(JST), settings=settings,
+                               lang=lang)
+    payload = await write_question(payload, settings or get_settings(), lang,
+        lambda st: build_plan(st, None, now=now.astimezone(JST), settings=settings, lang=lang))
+    payload.first_ok = payload.status == 'ok' and (previous_payload is None or previous_payload.status != 'ok')
+    return payload
+
+
+async def _rebuild_direction(state: PlanState, action: PlanAction, previous_payload: PlanPayload, now: datetime,
+                             settings: Settings | None, lang: str, data) -> PlanPayload:
+    """道順の向き（direction:…）を変えて、前のプランを組み直す。"""
+    from app.crud.jma_client import fetch_weather_context
+    weather = await fetch_weather_context(settings=settings or get_settings())
+    base = previous_payload.model_copy(deep=True)
+    base.plan_state = state
+    payload = rebuild(base, action.chip_id[len('direction:'):], now.astimezone(JST), weather, data, lang)
+    payload.first_ok = False
+    return payload
+
+
+async def _more_experience(state: PlanState, previous_payload: PlanPayload, now: datetime,
+                           settings: Settings | None, lang: str, data) -> PlanPayload:
+    """体験の問いで「もっと見る」（experience_more）：候補を足した問いを返す。"""
+    from app.crud.jma_client import fetch_weather_context
+    weather = await fetch_weather_context(settings=settings or get_settings())
+    base = previous_payload.model_copy(deep=True)
+    base.plan_state = state
+    payload = more_payload(base, now.astimezone(JST), weather, data, lang)
+    payload.first_ok = False
+    return payload
+
+
+async def _edited_plan(repos: Repos, user_id: int, conv_id: int, state: PlanState, action: PlanAction,
+                       answer: str | None, previous_payload: PlanPayload, now: datetime,
+                       settings: Settings | None, lang: str) -> PlanPayload:
+    """編集の操作：edit は run_edit で前のプランを直し、「編集」の質問の見送りは前のプランのまま。option_chosen を1件書く。"""
+    from app.crud.activity_store import get_planning_data
+    from app.crud.jma_client import fetch_weather_context
+    if action.kind == 'edit':
+        try:
+            spec = EditSpec.loads(action.value)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ActionError('invalid edit') from exc
+        weather = await fetch_weather_context(settings=settings or get_settings())
+        payload = run_edit(spec, state, previous_payload, now.astimezone(JST), weather,
+                           get_planning_data(settings), lang).payload
+    else:
+        payload = previous_payload.model_copy(deep=True)
+        payload.question = None
+        payload.change_note = 'OK, keeping the plan as it is.' if lang == 'en' else 'では、このままにします。'
+    payload.first_ok = False
+    await repos.add_event(user_id, conv_id, 'option_chosen', {'label': answer, 'spec': action.value if action.kind == 'edit' else None})
+    return payload
+
+
 from app.usecases.planning.progress import capture_actions, recorded_keys, stage
 
 
@@ -822,51 +924,8 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         if action is None and answer and previous_payload:
             action = pending_intake_action(previous_payload,answer,lang,now.astimezone(JST).date())
             text_shortcut = action is not None
-        edit_action = action and (action.kind == 'edit' or (action.kind == 'skip_question' and action.key == 'edit'))
-        origin_values = ([action.value] if action and action.kind == 'set_condition' and action.key == 'origin' else
-                         [i.value for i in action.items or [] if i.key == 'origin'] if action and action.kind == 'set_conditions' else [])
-        outside = next((place for value in origin_values if (place := outside_origin(str(value), data, bare=True))), None)
-        if outside and previous_payload and previous_payload.status == 'ok':
-            payload = rejected_plan(previous_payload, outside, lang)
-        elif (action and action.kind == 'chip' and (action.chip_id or '').startswith('direction:')
-                and previous_payload):
-            from app.crud.jma_client import fetch_weather_context
-            weather = await fetch_weather_context(settings=settings or get_settings())
-            base = previous_payload.model_copy(deep=True)
-            base.plan_state = state
-            payload = rebuild(base, action.chip_id[len('direction:'):], now.astimezone(JST), weather, data, lang)
-            payload.first_ok = False
-        elif (action and action.kind == 'chip' and action.chip_id == 'experience_more'
-                and previous_payload and previous_payload.status == 'need_experience' and previous_payload.question):
-            from app.crud.jma_client import fetch_weather_context
-            weather = await fetch_weather_context(settings=settings or get_settings())
-            base = previous_payload.model_copy(deep=True)
-            base.plan_state = state
-            payload = more_payload(base, now.astimezone(JST), weather, data, lang)
-            payload.first_ok = False
-        elif edit_action and previous_payload:
-            from app.crud.activity_store import get_planning_data
-            from app.crud.jma_client import fetch_weather_context
-            if action.kind == 'edit':
-                try:
-                    spec = EditSpec.loads(action.value)
-                except (ValueError, KeyError, TypeError) as exc:
-                    raise ActionError('invalid edit') from exc
-                weather = await fetch_weather_context(settings=settings or get_settings())
-                payload = run_edit(spec, state, previous_payload, now.astimezone(JST), weather,
-                                   get_planning_data(settings), lang).payload
-            else:
-                payload = previous_payload.model_copy(deep=True)
-                payload.question = None
-                payload.change_note = 'OK, keeping the plan as it is.' if lang == 'en' else 'では、このままにします。'
-            payload.first_ok = False
-            await repos.add_event(user.id, conv.id, 'option_chosen', {'label': answer, 'spec': action.value if action.kind == 'edit' else None})
-        else:
-            payload = await build_plan(state, None if start_plan else action, now=now.astimezone(JST), settings=settings,
-                                       lang=lang)
-            payload = await write_question(payload, settings or get_settings(), lang,
-                lambda st: build_plan(st, None, now=now.astimezone(JST), settings=settings, lang=lang))
-            payload.first_ok = payload.status == 'ok' and (previous_payload is None or previous_payload.status != 'ok')
+        payload = await _plan_for_action(repos, user.id, conv.id, state, action, answer, previous_payload,
+                                         start_plan, now, settings, lang, data)
         prev = await repos.latest_snapshot(conv.id)
         if prev is not None and prev.payload.get("status") in ("need_experience", "need_question"):
             prior = PlanPayload.model_validate(prev.payload)
@@ -932,25 +991,23 @@ async def apply_plan_action(repos: Repos, user: UserRow, conversation_id: int, a
         if premise:
             reply_message = premise + (" " if lang == "en" else "") + reply_message
         reply_message = with_peak(reply_message)
-        reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
-        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"), "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
-    if action and (action.kind == 'edit' or (action.kind == 'skip_question' and action.key == 'edit')):
+        reply_highlight_meta = await _add_plan_reply(repos, conv.id, reply_message, payload, lang,
+                                                     trace=trace, thought=thought, elapsed_ms=elapsed_ms)
+    if _is_edit_action(action):
         reply_message = payload.change_note
         if reply_message:
             reply_message = with_peak(reply_message)
-            reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
-            await repos.add_message(conv.id, 'assistant', reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"), 'kind': 'plan_reply', 'trace': [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+            reply_highlight_meta = await _add_plan_reply(repos, conv.id, reply_message, payload, lang,
+                                                         trace=trace, thought=thought, elapsed_ms=elapsed_ms)
     if request_message and payload.status in ("ok", "no_plan"):
         reply_message = (condition_reply_text(payload, previous_payload, lang, request_message, [i.key for i in items]) if payload.status == "ok"
                          else payload.notes[0] if payload.notes else t("req.updated", lang))
         reply_message = with_peak(reply_message)
-        reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
-        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"),
-            "kind": "plan_reply", "trace": [r.model_dump() for r in trace], **_thought_meta(thought, elapsed_ms)})
+        reply_highlight_meta = await _add_plan_reply(repos, conv.id, reply_message, payload, lang,
+                                                     trace=trace, thought=thought, elapsed_ms=elapsed_ms)
     if reply_message is None and with_peak(""):
         reply_message = with_peak("")
-        reply_highlight_meta = _plan_highlight_meta(reply_message, payload, lang)
-        await repos.add_message(conv.id, "assistant", reply_message, {**message_meta(), **reply_highlight_meta, "plan_payload": payload.model_dump(mode="json"), "kind": "plan_reply"})
+        reply_highlight_meta = await _add_plan_reply(repos, conv.id, reply_message, payload, lang)
     if start_plan:
         reply_message = await persist_pending_question(repos, conv.id, payload, lang, trace, thought=thought, elapsed_ms=elapsed_ms)
         await repos.add_event(user.id, conv.id, "start_plan", action.storage_fields())
