@@ -17,7 +17,7 @@ from fastapi.responses import StreamingResponse
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, utcnow
-from app.routers.chat import SSE_HEADERS, format_sse
+from app.routers.chat import SSE_HEADERS, admission_error, format_sse
 from app.schemas.plan import PlanRequest, PlanResponse
 from app.usecases import conversations, llm_profile
 from app.usecases.chat_limit import ChatBusy, ChatCapacity, configured_limiter, plan_admission
@@ -41,8 +41,7 @@ async def post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, use
     try:
         return await _post_plan(payload, background_tasks, user)
     except (ChatBusy, ChatCapacity) as exc:
-        code = "chat_busy" if isinstance(exc, ChatBusy) else "chat_capacity"
-        raise HTTPException(status_code=409 if code == "chat_busy" else 503, detail=code, headers={"X-Error-Code": code}) from exc
+        raise admission_error(exc) from exc
     finally:
         plan_admission.reset(token)
         if lease is not None:

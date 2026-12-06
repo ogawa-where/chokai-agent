@@ -59,6 +59,13 @@ def validate_request(payload: ChatRequest, settings: Settings) -> None:
         )
 
 
+def admission_error(exc: ChatBusy | ChatCapacity) -> HTTPException:
+    """生成枠に入れなかった（同じ利用者が生成中なら 409、待機期限超過なら 503）ときの HTTP 応答。SSE を開く前に返す。"""
+    code = "chat_busy" if isinstance(exc, ChatBusy) else "chat_capacity"
+    return HTTPException(status_code=409 if code == "chat_busy" else 503, detail=code,
+                         headers={ERROR_CODE_HEADER: code})
+
+
 def format_sse(event: dict) -> str:
     return f"event: {event['event']}\ndata: {json.dumps(event['data'], ensure_ascii=False)}\n\n"
 
@@ -238,12 +245,8 @@ async def chat(payload: ChatRequest,
         limiter = get_chat_limiter(0)
         limiter.capacity = chat_capacity(settings)
         lease = limiter.reserve(user.id)
-    except ChatBusy as e:
-        raise HTTPException(status_code=409, detail="chat_busy",
-                            headers={ERROR_CODE_HEADER: "chat_busy"}) from e
-    except ChatCapacity as e:
-        raise HTTPException(status_code=503, detail="chat_capacity",
-                            headers={ERROR_CODE_HEADER: "chat_capacity"}) from e
+    except (ChatBusy, ChatCapacity) as e:
+        raise admission_error(e) from e
     response_ready = False
     try:
         repos = get_repos()
