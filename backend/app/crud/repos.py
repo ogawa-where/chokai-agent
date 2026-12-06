@@ -1,7 +1,11 @@
 """永続化の口（crud層。docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2）。
 
-行の dataclass と、PostgreSQL 実装・in-memory 実装が共に満たす Repos の Protocol を定める。
-全メソッドは async。この層は LLM・上位層を一切知らない（標準ライブラリのみ）。
+行の dataclass（UserRow・AdminUserRow・SessionRow・ConversationRow・ConversationItemRow・MessageRow・SnapshotRow・
+SavedPlanRow・EventRow）と、PostgreSQL 実装（repos_pg.py）・in-memory 実装（repos_memory.py）が共に満たす
+Repos の Protocol を定める。全メソッドは async。この層は LLM・上位層を一切知らない（標準ライブラリのみ）。
+
+Protocol・2 実装のメソッドは、users・sessions・preferences・conversations・messages・snapshots・saved plans・
+events・settings・実験データの書き出しの順に同じ節で並べる（新しいメソッドも該当の節へ足す）。
 """
 from __future__ import annotations
 

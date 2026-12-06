@@ -2,6 +2,7 @@
 
 dict と連番で持つ。プロセスを閉じると消える。期限切れの判定はここではしない（セッションは持つだけ）。
 PgRepos と同じく、login_id の重複と削除していない登録の内容（ハッシュ）の重複は ValueError、返す dict（meta・payload・state・action）は毎回の複製。
+外部キー（会話・利用者・スナップショットの存在）は検査しない。メソッドの並びは repos.py の Protocol と同じ。
 """
 from __future__ import annotations
 
