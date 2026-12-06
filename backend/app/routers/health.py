@@ -7,7 +7,11 @@ from fastapi import APIRouter, Response, status
 
 from app.core import startup
 from app.core.settings import get_settings
-from app.usecases.llm_pool import endpoint_profile, pool, probe_vllm  # probe_vllm はテストがこのモジュール上で差し替える
+from app.usecases.llm_pool import (  # probe_vllm はテストがこのモジュール上で差し替える
+    endpoint_profile,
+    pool,
+    probe_vllm,
+)
 
 logger = logging.getLogger(__name__)
 
