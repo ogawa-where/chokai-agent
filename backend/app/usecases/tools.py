@@ -41,6 +41,7 @@ from app.usecases.plan_day import (
     run_plan_day,
     summarize_payload,
 )
+from app.usecases.prompts.answer import SCOPE_NOTE_INSTRUCTION
 
 logger = logging.getLogger(__name__)
 
@@ -973,12 +974,6 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
     return _finalize(payload, "matches", ctx)
 
 
-SCOPE_NOTE_INSTRUCTION = (
-    "検索は実行していません。ナレッジを参照していない以上、鳥海国定公園に関する事実"
-    "（数値・日付・料金・電話番号・施設名・出典）を書いてはいけません。"
-    "挨拶・雑談・お礼には短く自然に応じ、同じ締め・申し出を繰り返さない。案内の範囲は公園と無関係な質問にだけ1文で伝える。"
-    "鳥海国定公園に関わる可能性のある質問だった場合は、ここで答えず search_knowledge を呼び直してください。"
-)
 
 
 @tool("scope_note", args_schema=ScopeNoteArgs)
