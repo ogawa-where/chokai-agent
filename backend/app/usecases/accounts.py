@@ -12,6 +12,7 @@ import time
 import unicodedata
 from datetime import datetime, timedelta
 
+from app.core.errors import ChokaiError
 from app.core.settings import get_settings
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, SessionRow, UserRow
@@ -154,7 +155,7 @@ async def initialize_admins(repos: Repos) -> None:
         logger.warning("ADMIN_PASSPHRASE が未設定のため管理機能は無効")
 
 
-class LoginFailure(Exception):
+class LoginFailure(ChokaiError):
     def __init__(self, status: int, code: str, lang: str):
         self.status = status
         self.detail = {"code": code, "message": t("auth." + code, lang)}

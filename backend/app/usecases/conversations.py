@@ -21,6 +21,7 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
+from app.core.errors import ChokaiError
 from app.core.settings import Settings, get_settings
 from app.crud.repos import ConversationItemRow, ConversationRow, MessageRow, Repos, SnapshotRow, UserRow
 from app.schemas.chat import ChatMessage
@@ -52,11 +53,11 @@ NOTHING_TO_UNDO = t("err.nothing_to_undo")
 logger = logging.getLogger(__name__)
 
 
-class ConversationNotFound(LookupError):
+class ConversationNotFound(ChokaiError, LookupError):
     """会話が無い、または別の利用者の会話（routers は 404 にする）。"""
 
 
-class TurnCancelled(Exception):
+class TurnCancelled(ChokaiError):
     """A client cancelled before turn preparation completed."""
 
 
@@ -208,7 +209,7 @@ async def previous_activities(repos, user_id, conversation_id):
             snap = await repos.latest_snapshot(row.id)
             if snap and snap.payload.get('status') == 'ok':
                 return list(dict.fromkeys(s['activity_id'] for s in snap.payload.get('slots', []) if s.get('activity_id')))[:12]
-    except Exception:
+    except Exception:  # 前の会話の体験を引けなくても、空のまま進める
         pass
     return []
 

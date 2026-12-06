@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from app.core.errors import ChokaiError
 from app.core.settings import Settings, get_settings
 from app.schemas.plan import VALUE_IDS, ValueId
 
@@ -53,7 +54,7 @@ TOHOKU_LON = (138.5, 142.5)
 ORIGIN_KINDS = ("michinoeki", "facility", "office", "trailhead", "station")
 
 
-class DataIntegrityError(RuntimeError):
+class DataIntegrityError(ChokaiError, RuntimeError):
     """データの欠け（定型文・座標）。計画の失敗として扱い、起動しない（21編 §4.1）。"""
 
 

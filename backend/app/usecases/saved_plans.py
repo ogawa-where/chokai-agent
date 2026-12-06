@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.core.errors import ChokaiError
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, SavedPlanRow, SnapshotRow, UserRow
 from app.schemas.plan import PlanPayload
@@ -29,11 +30,11 @@ SLOT_LABELS = {k: t(f"slot.{k}") for k in SLOT_ORDER}  # 午前・昼・午後�
 NOT_SAVABLE = t("err.not_savable")
 
 
-class SnapshotNotFound(LookupError):
+class SnapshotNotFound(ChokaiError, LookupError):
     """snapshot が無い・その会話のものでない・他人の会話（routers は 404）。"""
 
 
-class NotSavable(ValueError):
+class NotSavable(ChokaiError, ValueError):
     """status が ok でない（need_date・day_over）プランは登録できない（routers は 422）。"""
 
 

@@ -7,11 +7,13 @@ from threading import Lock
 
 import httpx
 
+from app.core.errors import ChokaiError
+
 logger = logging.getLogger(__name__)
 MAX_BYTES = 2 * 1024 * 1024
 
 
-class VoiceError(Exception):
+class VoiceError(ChokaiError):
     def __init__(self, status, key):
         self.status = status
         self.key = key

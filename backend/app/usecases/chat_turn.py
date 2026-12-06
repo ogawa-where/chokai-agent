@@ -53,6 +53,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
+from app.core.errors import ChokaiError
 from app.core.settings import Settings, get_settings
 from app.crud.activity_store import get_planning_data
 from app.crud.knowledge_store import load_aliases
@@ -282,7 +283,7 @@ class TurnState(TypedDict, total=False):
     presearched: bool  # 先の検索で結果があった → LLM はツール無しで書くだけ
 
 
-class ToolFailure(RuntimeError):
+class ToolFailure(ChokaiError, RuntimeError):
     """同一ツールが2回連続で例外（04編 §5: error で打ち切り）。"""
 
 

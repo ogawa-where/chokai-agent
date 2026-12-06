@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import httpx
 
+from app.core.errors import ChokaiError
 from app.core.settings import get_settings
 
 
@@ -98,7 +99,7 @@ class ProfileState:
                 logging.getLogger(__name__).exception("モデル切り替えの完了イベントを保存できませんでした")
 
 
-class ProfileConflict(Exception):
+class ProfileConflict(ChokaiError):
     pass
 
 
