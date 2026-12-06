@@ -62,6 +62,7 @@ from app.schemas.chat import (
     Citation,
     DoneEvent,
     ErrorEvent,
+    Highlight,
     TokenEvent,
     ToolEndEvent,
     ToolStartEvent,
@@ -1075,6 +1076,12 @@ def _event(name: str, model: Any) -> dict:
     return {"event": name, "data": model.model_dump(exclude_none=True)}
 
 
+def _done_event(*, highlights: list[Highlight] | None = None, tool_calls: int = 0) -> dict:
+    """途中で返す経路の done。finish_reason=stop・citations 空・context_chars_used=0 は全経路で同じ。"""
+    return _event('done', DoneEvent(highlights=[] if highlights is None else highlights, finish_reason='stop',
+                                    citations=[], tool_calls=tool_calls, context_chars_used=0))
+
+
 def _tool_start_event(run_id: str, tool: str, args: Any, *, presearch: bool = False) -> ToolStartEvent:
     args = args if isinstance(args, dict) else {}
     queries = args.get("queries")
@@ -1570,7 +1577,7 @@ async def stream_chat_turn(
         yield {'event': 'plan', 'data': plan_event_data(payload)}
         yield _event('token', TokenEvent(text=payload.change_note))
         # 好みへの返答も、変えた内容の文に黄色の強調を付ける（ほかの返答と同じ規則）
-        yield _event('done', DoneEvent(highlights=compute_highlights(payload.change_note or '', turn.user_text, lang=turn.lang, plan_mode=True, plan_payload=payload), finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event(highlights=compute_highlights(payload.change_note or '', turn.user_text, lang=turn.lang, plan_mode=True, plan_payload=payload))
         return
     # UI の ask_only と注記引用は、LLM の失敗・無効時も質問経路を保つ。
     force_question = turn.ask_only or quoted_question(turn.user_text) or llm_question
@@ -1585,7 +1592,7 @@ async def stream_chat_turn(
             turn.payloads.append(confirmation)
             yield {'event': 'plan', 'data': plan_event_data(confirmation)}
         yield _event('token', TokenEvent(text=reply))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
 
     from app.usecases.consultation_answers import area_help_answer, rebuild_areas
@@ -1596,7 +1603,7 @@ async def stream_chat_turn(
         payload = rebuild_areas(turn, selected_areas, area_data)
         yield {'event': 'plan', 'data': plan_event_data(payload)}
         yield _event('token', TokenEvent(text=payload.change_note))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     if not force_question and turn.plan_payload is None and explicit_plan_request(turn.user_text):
         areas = plan_day_module.area_mentions(turn.user_text, area_data)
@@ -1607,14 +1614,14 @@ async def stream_chat_turn(
     area_help = area_help_answer(turn.user_text)
     if area_help:
         yield _event('token', TokenEvent(text=pending_answer_text(area_help)))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     if topic(turn.user_text, 'ai_names') and topic(turn.user_text, 'difference'):
         text = ('I build day trips using Chokai Quasi-National Park materials, Japan Meteorological Agency forecasts, road travel times, and facility opening seasons. I remember your preferences from our conversation and use them in the next suggestion.'
                 if answer_language(turn.user_text) == 'en' else
                 '鳥海国定公園の資料や気象庁の予報、道路の所要時間、施設の営業期間をもとに、日帰りの案を組みます。会話から好みを覚えて、次の案に生かします。')
         yield _event('token', TokenEvent(text=pending_answer_text(text)))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     from app.usecases.question_intent import rain_change_request
     if not force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and rain_change_request(turn.user_text):
@@ -1623,7 +1630,7 @@ async def stream_chat_turn(
         turn.payloads.append(payload)
         yield {'event': 'plan', 'data': plan_event_data(payload)}
         yield _event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     if not force_question and turn.plan_payload and turn.plan_payload.status == 'ok' and topic(turn.user_text, 'light_meal'):
         from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
@@ -1633,7 +1640,7 @@ async def stream_chat_turn(
             turn.payloads.append(payload)
             yield {'event': 'plan', 'data': plan_event_data(payload)}
             yield _event('token', TokenEvent(text=payload.change_note))
-            yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+            yield _done_event()
             return
     from app.usecases.consultation_answers import preference_answer, rain_plan_answer
     direct = None
@@ -1646,7 +1653,7 @@ async def stream_chat_turn(
     direct = direct or rain_plan_answer(turn.user_text, turn.plan_payload, get_planning_data(settings), turn.lang)
     if direct:
         yield _event('token', TokenEvent(text=pending_answer_text(direct)))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     # 計画71 第2周：先頭の相づち（「ふーん。お昼はどこ？」）は前置きにせず、続く問いを読む
     from app.usecases.planning.followup import strip_filler
@@ -1666,13 +1673,13 @@ async def stream_chat_turn(
     catalog = catalog_answer(turn, get_planning_data(settings))
     if catalog:
         yield _event('token', TokenEvent(text=pending_answer_text(catalog)))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     from app.usecases.planning.previous_plan import recall_answer, reuse_requested, reuse_state
     recalled = recall_answer(turn.user_text, turn.previous_plan, turn.lang)
     if recalled:
         yield _event("token", TokenEvent(text=recalled))
-        yield _event("done", DoneEvent(highlights=[], finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     if not force_question and reuse_requested(turn.user_text):
         now = turn.now or plan_day_module.datetime.now(plan_day_module.JST)
@@ -1691,29 +1698,26 @@ async def stream_chat_turn(
         turn.payloads.append(payload)
         yield {"event": "plan", "data": plan_event_data(payload)}
         yield _event('token', TokenEvent(text=payload.change_note or plan_day_module.plan_answer_text(payload, lang=turn.lang)))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     from app.usecases.travel_estimate import known_route_answer, live_route_answer, travel_estimate_answer
     travel_answer = travel_estimate_answer(turn.user_text, turn.lang) or known_route_answer(turn.user_text, get_planning_data(settings)) or await live_route_answer(turn.user_text, get_planning_data(settings), settings)
     if travel_answer:
         yield _event('token', TokenEvent(text=travel_answer))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
-                                     tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     if turn.plan_payload is not None:
         from app.usecases.planning.why_plan import why_plan_answer
         explanation = why_plan_answer(turn.user_text, turn.plan_payload, turn.lang)
         if explanation:
             yield _event('token', TokenEvent(text=explanation))
-            yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
-                                         tool_calls=0, context_chars_used=0))
+            yield _done_event()
             return
         comparison = comparison_answer(turn.user_text, turn.plan_payload.comparison_proposals,
                                        turn.plan_payload.proposal_no, turn.lang)
         if comparison:
             yield _event('token', TokenEvent(text=comparison))
-            yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
-                                         tool_calls=0, context_chars_used=0))
+            yield _done_event()
             return
     previous_messages = list(messages)
     def message_role(m):
@@ -1740,7 +1744,7 @@ async def stream_chat_turn(
         turn.payloads.append(proposal)
         yield {"event": "plan", "data": plan_event_data(proposal)}
         yield _event('token', TokenEvent(text=proposal.change_note))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     from app.usecases.planning.followup import sunset_reply
     sunset = None if force_question else sunset_reply(turn, settings)
@@ -1748,7 +1752,7 @@ async def stream_chat_turn(
         turn.payloads.append(sunset)
         yield {"event": "plan", "data": plan_event_data(sunset)}
         yield _event('token', TokenEvent(text=sunset.change_note))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     from app.usecases.planning.followup import contextual_reply
     contextual = None if force_question else contextual_reply(turn, settings)
@@ -1756,13 +1760,13 @@ async def stream_chat_turn(
         turn.payloads.append(contextual)
         yield {"event": "plan", "data": plan_event_data(contextual)}
         yield _event('token', TokenEvent(text=contextual.change_note))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     from app.usecases.planning.followup import information_reply
     followup = information_reply(turn.user_text, shown, get_planning_data(settings), turn.lang)
     if followup:
         yield _event('token', TokenEvent(text=followup))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     from app.usecases.planning.followup import acceptance_edit_spec, pure_acceptance
     accepted_spec = None if force_question else acceptance_edit_spec(turn.latest or shown, turn.user_text)
@@ -1785,7 +1789,7 @@ async def stream_chat_turn(
                                                      plan_mode=True, plan_payload=accepted)
         except Exception:
             logger.exception("highlights: computation failed")
-        yield _event("done", DoneEvent(highlights=accepted_highlights, finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event(highlights=accepted_highlights)
         return
     talk = None if force_question else small_talk_kind(turn.user_text, lang)
     if not talk and not force_question:
@@ -1803,7 +1807,7 @@ async def stream_chat_turn(
         yield _event('token', TokenEvent(text=(
             'Then this is your plan. You can save it with “Save this plan” in the sheet.' if turn.lang == 'en'
             else 'では、このプランで。シートの「このプランを登録」で残せます。')))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     from app.usecases.pending_reply import resume_plan_request
     resume = not shown and resume_plan_request(turn.user_text, turn.prev_assistant, lang)
@@ -1819,7 +1823,7 @@ async def stream_chat_turn(
         from app.usecases.conversation_memory import omit_repeated_pending_question
         said = omit_repeated_pending_question(clarified.question.text, clarified, turn.prev_assistant, turn.lang)
         yield _event('token', TokenEvent(text=said or clarified.question.text))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     delegated = bool(shown and shown.status.startswith('need_') and omakase_reply(turn.user_text))
     if talk and not intake_payload and not choice and not consent and not resume and not delegated:
@@ -1855,7 +1859,7 @@ async def stream_chat_turn(
         text = grounded_ack(text, turn.user_text, recent, get_planning_data(settings))
         text = dedupe_confirmation(dedupe_repeated_answer(text)).strip() or minimal_ack(recent, lang, talk)
         yield _event('token', TokenEvent(text=text))
-        yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event()
         return
     pending_values = bool(shown and shown.status == "need_question" and shown.question and shown.question.key == "values")
     if intake_payload is None and talk:
@@ -1890,7 +1894,7 @@ async def stream_chat_turn(
         except Exception:
             logger.exception("highlights: computation failed")
         logger.info("highlights: %d", len(highlights))
-        yield _event("done", DoneEvent(highlights=highlights, finish_reason="stop", citations=[], tool_calls=0, context_chars_used=0))
+        yield _done_event(highlights=highlights)
         return
     graph = graph if graph is not None else build_graph(llm, settings=settings, store=store)
     turn.user_text = turn.user_text or _last_user_text(messages)
@@ -2029,8 +2033,7 @@ async def stream_chat_turn(
                             text = 'The plan remains unchanged.' if lang == EN else 'プランは変えていません。'
                             yield _event("tool_end", _plan_tool_end(run_id, turn.plan_payload, elapsed).model_copy(update={"tool": event["name"]}))
                             yield _event('token', TokenEvent(text=text))
-                            yield _event('done', DoneEvent(highlights=[], finish_reason='stop', citations=[],
-                                tool_calls=tool_calls_seen, context_chars_used=0))
+                            yield _done_event(tool_calls=tool_calls_seen)
                             return
                         plan_mode = False
                         held.clear()
