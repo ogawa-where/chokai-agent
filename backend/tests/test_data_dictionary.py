@@ -1,7 +1,7 @@
 """データ辞書と書き出しの集計対象を照合する（DBは使わない）。"""
 import ast
-from pathlib import Path
 import re
+from pathlib import Path
 
 
 def test_export_event_kinds_match_data_dictionary():
