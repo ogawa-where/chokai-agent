@@ -2,10 +2,12 @@
 import asyncio
 from dataclasses import asdict
 
+from app.core.errors import ChokaiError
+
 _role_lock = asyncio.Lock()
 
 
-class RoleError(Exception):
+class RoleError(ChokaiError):
     def __init__(self, status: int, message: str):
         self.status, self.message = status, message
 

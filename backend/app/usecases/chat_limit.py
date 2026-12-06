@@ -7,12 +7,14 @@ from contextvars import ContextVar
 from functools import lru_cache
 from time import monotonic
 
+from app.core.errors import ChokaiError
 
-class ChatBusy(Exception):
+
+class ChatBusy(ChokaiError):
     """同じ利用者の生成・待機が進行中。"""
 
 
-class ChatCapacity(Exception):
+class ChatCapacity(ChokaiError):
     """生成枠の待機期限を超えた。"""
 
 
