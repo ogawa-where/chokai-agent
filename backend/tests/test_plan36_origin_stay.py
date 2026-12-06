@@ -2,17 +2,19 @@
 import asyncio
 import re
 from datetime import date, datetime, timedelta
+
 import pytest
+from planning_fakes import fair, state
+
 from app.crud.activity_store import get_planning_data
-from app.schemas.plan import PlanState, PlanAction, Origin, LatLon
+from app.schemas.plan import LatLon, Origin, PlanAction, PlanState
 from app.usecases.planning.dates import JST
-from app.usecases.planning.engine import plan, _assemble
+from app.usecases.planning.engine import _assemble, plan
+from app.usecases.planning.intake import first_premise, premise_line
+from app.usecases.planning.origin import device_origin, resolve_place
 from app.usecases.planning.stay import parse_stay
-from app.usecases.planning.origin import resolve_place, device_origin
-from app.usecases.planning.intake import premise_line, first_premise
 from app.usecases.planning.travel import origin_minutes, round5
 from app.usecases.planning.verify import verify_plan
-from planning_fakes import state, fair
 
 D = get_planning_data()
 NOW = datetime(2026,10,26,12,1,tzinfo=JST)
@@ -118,7 +120,7 @@ def test_origin_schedule_and_travel_note(return_trip):
     st.origin.return_trip=return_trip
     p=call(st)
     assert p.status=='ok' and p.departure.time=='9:00'  # 計画36：行程の時刻と同じ書き方（9:45 と並ぶ）
-    located=[s for s in p.slots if s.activity_id or s.lunch and s.lunch.spot_id]
+    located=[s for s in p.slots if s.activity_id or (s.lunch and s.lunch.spot_id)]
     first=located[0]
     site=D.activities[first.activity_id].first_site if first.activity_id else D.lunch_spots[first.lunch.spot_id].site_id
     m=round5(origin_minutes(D,st.origin,site)[0])
@@ -143,8 +145,8 @@ def test_pure_and_privacy():
 
 @pytest.mark.parametrize('lang',['ja','en'])
 def test_shortcuts_and_reply_language(lang):
-    from app.usecases.plan_day import PlanTurn, answer_pending_intake, pending_intake_action, plan_answer_text
     from app.core.settings import Settings
+    from app.usecases.plan_day import PlanTurn, answer_pending_intake, pending_intake_action, plan_answer_text
     async def run():
         p=call(initial(),lang=lang)
         turn=PlanTurn(plan_payload=p,user_text='3 hours' if lang=='en' else '3時間くらい',now=NOW,weather=fair(DAY),lang=lang)
@@ -165,9 +167,9 @@ def test_shortcuts_and_reply_language(lang):
 
 
 def test_snapshot_events_and_post_answer(monkeypatch):
-    from app.usecases import conversations
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations
     async def build(st,action=None,**kwargs):
         return call(st,action,now=kwargs.get('now',NOW),lang=kwargs.get('lang','ja'))
     monkeypatch.setattr(conversations,'build_plan',build)
@@ -208,6 +210,7 @@ def test_uncombined_decision_and_no_car_note():
 
 def test_explicit_origin_in_a_longer_utterance_and_precomputed_leg():
     from dataclasses import replace
+
     from app.usecases.planning.origin import stated_origin
     assert stated_origin('明日、道の駅象潟から出発して滝へ行く',D).ref=='ORG-0001'
     assert stated_origin('Start from Michi-no-Eki Kisakata tomorrow',D,'en').ref=='ORG-0001'
@@ -234,9 +237,9 @@ def test_final_reply_ack_and_custom_after_a_stay_answer():
 
 
 def test_device_event_and_premise_are_durable(monkeypatch):
-    from app.usecases import conversations
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations
     async def build(st,action=None,**kwargs):
         return call(st,action)
     monkeypatch.setattr(conversations,'build_plan',build)
@@ -357,8 +360,8 @@ def test_generic_from(minutes):
 
 @pytest.mark.parametrize('choice',['from480','from901','fromx'])
 def test_invalid_from(choice):
-    from app.usecases.planning.stay import apply_stay
     from app.usecases.planning.preferences import ActionError
+    from app.usecases.planning.stay import apply_stay
     with pytest.raises(ActionError):
         apply_stay(initial(),choice,NOW,D,None,'ja')
 
@@ -372,10 +375,11 @@ def test_from600_variants(text):
 def test_from600_event_and_export(monkeypatch,typed):
     import json
     from types import SimpleNamespace
-    from app.usecases import conversations
-    from app.usecases.experiment_export import event_rows
+
     from app.core.settings import Settings
     from app.crud.repos_memory import MemoryRepos
+    from app.usecases import conversations
+    from app.usecases.experiment_export import event_rows
     async def build(st,action=None,**kwargs):
         return call(st,action)
     monkeypatch.setattr(conversations,'build_plan',build)

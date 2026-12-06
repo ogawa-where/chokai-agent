@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from datetime import date as Date
 from functools import lru_cache
 
-from app.crud.contact_book import phone_matches, phone_digits
+from app.crud.contact_book import phone_digits, phone_matches
 from app.schemas.plan import PlanPayload
 from app.usecases.planning.dates import md_label, weekday_ja
 
@@ -479,8 +479,8 @@ EN_ASSERTIONS: tuple[tuple[re.Pattern, str], ...] = (
 def english_assertion_in(sentence: str) -> re.Match | None:
     """英語の言い切り（問いの文・否定の文は除く）。"""
     if (sentence.rstrip().endswith("?") or re.search(r"\bnot necessarily\b", sentence, re.I)
-            or re.search(r"\b(?:whether|if)\b", sentence, re.I)
-            and re.search(r"\b(?:couldn.t|could not|cannot|can.t|unable to)\s+(?:confirm|verify|determine|establish)\b", sentence, re.I)):
+            or (re.search(r"\b(?:whether|if)\b", sentence, re.I)
+            and re.search(r"\b(?:couldn.t|could not|cannot|can.t|unable to)\s+(?:confirm|verify|determine|establish)\b", sentence, re.I))):
         return None
     for pat, _ in EN_ASSERTIONS:
         m = pat.search(sentence)

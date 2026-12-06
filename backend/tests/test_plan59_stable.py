@@ -1,12 +1,15 @@
 """計画59：移動・時刻の変更では体験を増やさない。"""
 import json
 from pathlib import Path
+
 import pytest
-from app.schemas.plan import PlanAction, PlanState
-from app.crud.activity_store import get_planning_data
-from app.usecases.planning.engine import plan
-from app.usecases.planning.condition_request import condition_request_text
 from planning_fakes import NOW, fair, rain
+
+from app.crud.activity_store import get_planning_data
+from app.schemas.plan import PlanAction, PlanState
+from app.usecases.planning.condition_request import condition_request_text
+from app.usecases.planning.engine import plan
+
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_545_stable(lang):
@@ -29,9 +32,12 @@ def test_request(lang, expected):
     assert text.startswith(expected)
     assert ('到着地は決めずに' if lang == 'ja' else 'with no set finish point') in text
 
-from app.usecases.planning.change_notes import logistics_only, classified_diff
-from planning_fakes import state
 from datetime import date
+
+from planning_fakes import state
+
+from app.usecases.planning.change_notes import classified_diff, logistics_only
+
 
 @pytest.mark.parametrize('key', ['origin', 'destination', 'start_time', 'end_time'])
 def test_logistics_only(key):
@@ -123,9 +129,10 @@ def test_return_permission_does_not_add():
 @pytest.mark.parametrize('mode,word', [('add','入れました'), ('remove','外しました'), ('replace','替えました'), ('time','時刻')])
 def test_diff_entry_points(lang, mode, word):
     from types import SimpleNamespace
+
     from app.usecases.plan_day import _diff_note
-    from app.usecases.planning.engine import slot_diff_note, _assemble
     from app.usecases.planning.assemble import Item
+    from app.usecases.planning.engine import _assemble, slot_diff_note
     st = state(date(2026,10,30))
     before = plan(st, NOW, fair(st.conditions.visit_date.value), lang=lang)
     after = before.model_copy(deep=True)
@@ -224,8 +231,9 @@ def _shown_545():
 
 @pytest.mark.asyncio
 async def test_start_past_clears_keep_only():
-    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
     from datetime import datetime
+
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
     from app.usecases.planning.dates import JST
     before, w = _shown_545()
     now = datetime.combine(before.date, datetime.min.time(), JST).replace(hour=10, minute=30)

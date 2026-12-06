@@ -7,19 +7,20 @@
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request
-from fastapi.responses import StreamingResponse
 import asyncio
 import logging
-from app.usecases.chat_limit import ChatBusy, ChatCapacity, configured_limiter, plan_admission
-from app.routers.chat import format_sse, SSE_HEADERS
 from time import monotonic
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from app.core.settings import get_settings
 from app.core.startup import get_repos
 from app.routers._deps import current_user, utcnow
+from app.routers.chat import SSE_HEADERS, format_sse
 from app.schemas.plan import PlanRequest, PlanResponse
 from app.usecases import accounts, conversations, llm_profile
+from app.usecases.chat_limit import ChatBusy, ChatCapacity, configured_limiter, plan_admission
 from app.usecases.i18n import t
 from app.usecases.planning.preferences import ActionError
 

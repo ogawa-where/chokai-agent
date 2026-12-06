@@ -11,7 +11,7 @@ SHEET_KEYS = {"visit_date", "start_time", "end_time", "party_size", "youngest", 
 
 
 def condition_request_text(items, plan_state_before, data, lang="ja", plan_state_after=None):
-    from app.usecases.planning.preferences import _parse_minutes, _coerce_bool
+    from app.usecases.planning.preferences import _coerce_bool, _parse_minutes
     phrases = []
     for item in items:
         key, value = item.key, item.value

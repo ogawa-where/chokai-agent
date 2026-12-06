@@ -1,18 +1,16 @@
 """Offline time-ordered day search; feasibility precedes preferences."""
 from __future__ import annotations
 
-from app.usecases.planning.progress import stage
-
-from dataclasses import dataclass, field
 from copy import copy
+from dataclasses import dataclass, field
 from typing import Literal
 
-from app.usecases.planning.origin import return_point
 from app.crud.activity_store import PREF_CODE, Activity, LunchSpot
 from app.usecases.planning.context import DAY_START, Evaluated, Hit, PlanContext
-from app.usecases.planning.gates import evaluate, required_minutes, time_check, evening_ok
-from app.usecases.planning.scoring import base_score, penalty, weighted, season_fit
-
+from app.usecases.planning.gates import evaluate, evening_ok, required_minutes, time_check
+from app.usecases.planning.origin import return_point
+from app.usecases.planning.progress import stage
+from app.usecases.planning.scoring import base_score, penalty, season_fit, weighted
 
 PEAK_TAGS = {"autumn_leaves", "fresh_green", "alpine_flower", "salmon_run", "snow"}
 
@@ -123,9 +121,9 @@ def _includes_fit(items, includes, ctx):
         includes = {aid: when for aid, when in includes.items() if aid not in ctx.day_shape.keep_only}
     placed = {it.act.id: it for it in items if it.act}
     return all(aid in placed and (
-        when == "any" or when == "evening" and placed[aid].end > ctx.base_end or
-        when == "morning" and placed[aid].start == 0 or
-        when == "afternoon" and placed[aid].start == 2
+        when == "any" or (when == "evening" and placed[aid].end > ctx.base_end) or
+        (when == "morning" and placed[aid].start == 0) or
+        (when == "afternoon" and placed[aid].start == 2)
     ) for aid, when in includes.items())
 
 
@@ -270,7 +268,7 @@ def _site(it):
 
 
 def _lunch_choice(items, ctx, position, named=None, search_areas=None):
-    from app.usecases.planning.lunch import spot_open, lunch_areas, area_rank
+    from app.usecases.planning.lunch import area_rank, lunch_areas, spot_open
     focus = lunch_areas(items, ctx, search_areas)
     lunch = next((it for it in items if it.kind == "lunch"), None)
     if lunch is None or lunch.packed:
@@ -546,7 +544,7 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
     lunch_required = ctx.start < 720 and ctx.end >= 810 and not ctx.day_shape.lunch_skip
     for area in areas:
         mode = _mode_for(ctx, area)
-        cands = [ev for ev in evaluator.all(mode).values() if _usable(ev, ctx) and (ctx.data.site_of(ev.act).area == area or ctx.day_shape.edit_area == area and ev.act.id in required_ids)]
+        cands = [ev for ev in evaluator.all(mode).values() if _usable(ev, ctx) and (ctx.data.site_of(ev.act).area == area or (ctx.day_shape.edit_area == area and ev.act.id in required_ids))]
         if keep:
             cands = [ev for ev in evaluator.all(mode).values() if ev.act.id in keep and _usable(ev, ctx)]
         if cands:
@@ -557,8 +555,8 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         cands.sort(key=lambda ev: (-weighted(factors[ev.act.id], 0), ev.act.id))
         cands = cands[:CANDIDATE_LIMIT] + [ev for ev in cands[CANDIDATE_LIMIT:]
                   if ev.act.id in required_ids or (ctx.peak_first is True and in_peak(ev.act, ctx))]
-        from app.usecases.planning.gates import hours_rows
         from app.usecases.planning.dates import parse_hm
+        from app.usecases.planning.gates import hours_rows
         opens_by_id = {ev.act.id: [parse_hm(r.get("open")) for r in hours_rows(ev.act, ctx.day)] for ev in cands}
         duration = {ev.act.id: required_minutes(ev.act) for ev in cands}
         leg_cache, penalty_cache = {}, {}

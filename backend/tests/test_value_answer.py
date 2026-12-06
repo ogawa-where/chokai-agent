@@ -41,9 +41,9 @@ async def test_parse_error_and_normalized_evidence():
 @pytest.mark.parametrize('mode', ['hit', 'none', 'date'])
 async def test_chat_fallback(monkeypatch, mode):
     from app.usecases import chat_turn, value_answer
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
-    from tests.test_values_flow import NOW, DAY
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
     from tests.planning_fakes import fair
+    from tests.test_values_flow import DAY, NOW
     class ReachedGraph(Exception):
         pass
     def graph(*args, **kwargs):

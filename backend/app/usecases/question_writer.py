@@ -9,9 +9,10 @@ from dataclasses import dataclass
 from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
+
 from app.schemas.plan import PlanPayload, QuestionCandidate
-from app.usecases.one_question import keep_first_question
 from app.usecases.i18n import t
+from app.usecases.one_question import keep_first_question
 
 _JA = re.compile(r'[\u3040-\u30ff\u3400-\u9fff]')
 _FORBIDDEN = re.compile(r'推定|推測|おそらく|多分|たぶん|と思われ|probably|I guess|I assume|presumably', re.I)
@@ -164,8 +165,8 @@ async def choose_and_phrase(payload: PlanPayload, llm, lang: str, *, timeout: fl
 async def finalize_question(payload: PlanPayload, *, settings, lang, replan, llm=None):
     if not (payload.status == 'need_question' and payload.question_candidates and payload.question and payload.question.candidate_id):
         return payload, None
-    from app.usecases.planning import situational
     from app.crud.activity_store import get_planning_data
+    from app.usecases.planning import situational
     candidates = payload.question_candidates
     current = next(c for c in candidates if c.id == payload.question.candidate_id)
     result = WriterResult(current.id, 'fallback', current.text, 'disabled')

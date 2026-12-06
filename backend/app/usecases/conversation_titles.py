@@ -3,10 +3,9 @@ import json
 import logging
 import re
 
-from app.usecases.llm_pool import endpoint_turn
-
 from app.crud.activity_store import get_planning_data
 from app.usecases.i18n import T, t
+from app.usecases.llm_pool import endpoint_turn
 
 logger = logging.getLogger(__name__)
 

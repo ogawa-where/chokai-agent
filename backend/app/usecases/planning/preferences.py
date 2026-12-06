@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date as Date
 
-from app.schemas.plan import Dismissed, HistoryEntry, Interest, PlanAction, PlanState, ValueId, VALUE_IDS
+from app.schemas.plan import VALUE_IDS, Dismissed, HistoryEntry, Interest, PlanAction, PlanState, ValueId
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
 from app.usecases.planning.assemble import LIKED_MIN

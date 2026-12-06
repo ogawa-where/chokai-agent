@@ -1,6 +1,6 @@
 """管理認証・権限・モデル状態の非 HTTP テスト。外部接続は行わない。"""
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from types import SimpleNamespace
 
 import httpx
@@ -11,7 +11,7 @@ from app.crud.repos_memory import MemoryRepos
 from app.usecases import accounts, admin, conversations, llm_profile
 from app.usecases.experiment_export import TURN_COLUMNS, load_participant, turn_rows
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 
 
 @pytest.fixture

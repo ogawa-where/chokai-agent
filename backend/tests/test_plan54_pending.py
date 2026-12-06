@@ -3,11 +3,12 @@
 基準の実測 L3-EN-NAT-003（dialogue-p54-base-long-en）：日付待ちのあと質問・相づち・雑談がすべて plan_day に
 回り、「Let's carry on. Please tell me the date you want to go.」が13ターン続いた。
 """
-from datetime import date
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
+
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanPayload, PlanState, Question, QuestionOption
 from app.usecases.pending_reply import pending_answer, pending_plan_allowed, plan_intent, question
@@ -172,6 +173,7 @@ def test_weather_small_talk(text, want):
 
 async def _graph_tools(text, shown):
     from langchain_core.messages import HumanMessage
+
     from app.core.settings import Settings
     from app.usecases.chat_turn import TOOLS, build_graph
     from app.usecases.plan_day import PlanTurn

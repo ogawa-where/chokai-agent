@@ -1,15 +1,18 @@
 """第4周-B：出発地・受け入れ・種類・発話に基づく説明（ja/en）。"""
 import re
 from datetime import date
+
 import pytest
+from planning_fakes import fair
+from test_plan52_edit_ops import turn
+from test_planning_edit_engine import NOW, D, run, setup
+
 from app.usecases import plan_day as p
 from app.usecases.i18n import t
-from app.usecases.planning.engine import plan
 from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit
+from app.usecases.planning.engine import plan
 from app.usecases.planning.followup import acceptance_edit_spec
-from test_plan52_edit_ops import turn
-from test_planning_edit_engine import D, NOW, setup, run
-from planning_fakes import fair
+
 
 @pytest.mark.parametrize('text', ['6時に鉾立から', 'from Hokodate', '酒田から飛島へ'])
 def test_origin_is_not_area(text):
@@ -67,10 +70,11 @@ def test_english_singular(key,kw):
 @pytest.mark.parametrize('lang,text', [('ja','それでいい'),('en','sounds good')])
 @pytest.mark.parametrize('detour',[False,True])
 async def test_keep_only_offer_acceptance(lang,text,detour):
-    from app.schemas.plan import Question, QuestionOption, PlanAction
-    from app.usecases.chat_turn import stream_chat_turn
+    from langchain_core.messages import AIMessage, HumanMessage
+
     from app.core.settings import Settings
-    from langchain_core.messages import HumanMessage, AIMessage
+    from app.schemas.plan import PlanAction, Question, QuestionOption
+    from app.usecases.chat_turn import stream_chat_turn
     shown=run(setup(),lang)
     shown.change_note='No change fits.' if lang=='en' else 'この直しは入りません。'
     shown.question=Question(kind='edit',key='edit',text=shown.change_note,options=[QuestionOption(label='このままで',action=PlanAction(kind='skip_question',key='edit'))])

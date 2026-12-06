@@ -3,13 +3,17 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
+from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases.plan_day import PlanDayArgs, apply_args, resolve_date
 from app.usecases.planning.dates import (
-    JST, ambiguous_date_choices, date_choice_question, md_label, parse_date_text,
+    JST,
+    ambiguous_date_choices,
+    date_choice_question,
+    md_label,
+    parse_date_text,
 )
 from app.usecases.planning.engine import plan
-from app.crud.activity_store import get_planning_data
 
 EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 JA = ("月", "火", "水", "木", "金", "土", "日")
@@ -75,6 +79,7 @@ def test_existing_plan_change_and_confirmation(lang, text, question):
 @pytest.mark.parametrize("with_args", [False, True])
 def test_chat_path_keeps_two_choices_and_one_line(intake, with_args):
     import asyncio
+
     from app.usecases.plan_day import PlanTurn, run_plan_day
     from tests.planning_fakes import fair
 

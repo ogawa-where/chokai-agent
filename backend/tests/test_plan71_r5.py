@@ -1,10 +1,11 @@
 """第5周：種類を最後へ（K1・K2）、プランに無い種類を外す（K1）、おまかせの返事（K3）。ja/en。"""
 import pytest
 from test_plan52_edit_ops import turn
-from test_planning_edit_engine import D, NOW, setup, run
+from test_planning_edit_engine import NOW, D, run, setup
+
 from app.usecases import plan_day as p
-from app.usecases.planning.edit_ops import ops_from_text, run_plan_edit, boundary_request, absent_kind_removal
 from app.usecases.i18n import t
+from app.usecases.planning.edit_ops import absent_kind_removal, boundary_request, ops_from_text, run_plan_edit
 
 
 def with_second_bath(lang):
@@ -125,6 +126,7 @@ async def test_absent_removal_through_plan_day(lang, text):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_omakase_card_without_place_has_no_mountain_name(lang):
     from planning_fakes import fair
+
     from app.usecases.planning.experience import decide
     st = setup(540)
     d = decide(st, NOW, fair(st.conditions.visit_date.value, now=NOW), D, lang, area=None, place_label=None)
@@ -156,10 +158,12 @@ async def test_omakase_bubble_has_no_unspoken_place(lang, first, text):
 # --- 登録の関心は引用してよい（L2-JA-EXP-001・003）。言っていない関心は引用しない（E3） ---------------
 
 def _registered_state(tags, lang_day=None):
-    from app.usecases.planning.preferences import observe
-    from app.schemas.plan import PlanState
     from datetime import date
+
     from test_plan71_r2a import DAY
+
+    from app.schemas.plan import PlanState
+    from app.usecases.planning.preferences import observe
     st = PlanState(intake=True)
     st.conditions.visit_date.value = DAY
     st.conditions.visit_date.status = 'confirmed'
@@ -172,8 +176,10 @@ def _registered_state(tags, lang_day=None):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_registered_interests_are_quoted(lang):
     from planning_fakes import fair
+    from test_plan71_r2a import DAY
+    from test_plan71_r2a import NOW as N
+
     from app.usecases.planning.experience import decide
-    from test_plan71_r2a import NOW as N, DAY
     st = _registered_state(['food', 'onsen'])
     d = decide(st, N, fair(DAY, now=N), D, lang, area=None, place_label=None)
     assert d.question is not None
@@ -184,8 +190,10 @@ def test_registered_interests_are_quoted(lang):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_registered_mountain_out_of_season_is_said(lang):
     from planning_fakes import fair
+    from test_plan71_r2a import DAY
+    from test_plan71_r2a import NOW as N
+
     from app.usecases.planning.experience import decide
-    from test_plan71_r2a import NOW as N, DAY
     st = _registered_state(['mountain'])
     d = decide(st, N, fair(DAY, now=N), D, lang, area=None, place_label=None)
     assert d.question is not None
@@ -196,8 +204,10 @@ def test_registered_mountain_out_of_season_is_said(lang):
 def test_unregistered_unspoken_interest_is_not_quoted(lang):
     """登録は滝・湧水・海だけ。言っていない山（推測・既定値）は引用しない（E3）。"""
     from planning_fakes import fair
+    from test_plan71_r2a import DAY
+    from test_plan71_r2a import NOW as N
+
     from app.usecases.planning.experience import decide
-    from test_plan71_r2a import NOW as N, DAY
     st = _registered_state(['water'])
     from app.usecases.planning.preferences import observe
     observe(st, 'mountain', 2.0, 1.0, status='inferred')   # 推測：evidence も registered も無い
@@ -205,11 +215,11 @@ def test_unregistered_unspoken_interest_is_not_quoted(lang):
     if d.question is not None:
         text = d.question.text
         assert '登山' not in text and 'climbing' not in text and 'hiking' not in text.lower()
-        assert 'out of season' not in text and '季節外' not in text or 'mountain' not in (d.season_out or [])
+        assert ('out of season' not in text and '季節外' not in text) or 'mountain' not in (d.season_out or [])
 
 
 def test_registered_flag_round_trips():
-    from app.usecases.state_merge import split_state, merge_state
+    from app.usecases.state_merge import merge_state, split_state
     st = _registered_state(['onsen'])
     prefs, _ = split_state(st)
     assert merge_state(None, prefs).interests['onsen'].registered is True

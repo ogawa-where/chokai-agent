@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 import re
-
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
 from app.crud.activity_store import PlanningData
-from app.schemas.plan import PlanAction, PlanState, PlanPayload, Question, QuestionOption
+from app.schemas.plan import PlanAction, PlanPayload, PlanState, Question, QuestionOption
 from app.schemas.weather import WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning import assemble, render, scoring
@@ -76,7 +75,7 @@ def decide(state: PlanState, now: datetime, weather: WeatherContext | None,
     from app.usecases.plan_day import mask_place_names
     season = [tag for tag in liked if blocked[tag] >= 2 and usable[tag] <= 1
               and (tag != 'mountain'
-                   or state.interests[tag].status == 'confirmed' and not state.interests[tag].evidence
+                   or (state.interests[tag].status == 'confirmed' and not state.interests[tag].evidence)
                    or state.interests[tag].registered
                    or re.search(r'山|登|のぼ|hiking|hike|mountain|climbing', mask_place_names(state.interests[tag].evidence or ''), re.I)
                    or re.search(_GO_TO_CHOKAI, state.interests[tag].evidence or '', re.I))]
@@ -188,9 +187,9 @@ def allowed(state, *, offer_options, first, added_tags, named, fact, warnings, h
 
 def payload(state, before, now, weather, data, lang="ja", *, area=None, place_label=None):
     """Pure card selection shared by chat and /plan; no weather fetch here."""
-    from app.usecases.planning.preferences import _push_history
-    from app.usecases.planning.intake import values_ack
     from app.usecases.planning.dates import weekday_ja
+    from app.usecases.planning.intake import values_ack
+    from app.usecases.planning.preferences import _push_history
     if area is None:
         remaining = [a for a in (state.conditions.areas.value or data.areas) if a not in state.excluded_areas]
         area = remaining[0] if len(remaining) == 1 else None

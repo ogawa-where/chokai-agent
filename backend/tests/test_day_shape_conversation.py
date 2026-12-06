@@ -1,9 +1,11 @@
 from datetime import date
+
 import pytest
+
 from app.crud.activity_store import get_planning_data
-from app.usecases.plan_day import PlanDayArgs, apply_args, day_shape_request, _day_shape_actions, _slot_sentences
-from tests.planning_fakes import state, NOW, fair
+from app.usecases.plan_day import PlanDayArgs, _day_shape_actions, _slot_sentences, apply_args, day_shape_request
 from app.usecases.planning.engine import plan
+from tests.planning_fakes import NOW, fair, state
 
 D = get_planning_data()
 DAY = date(2027, 5, 15)
@@ -42,8 +44,8 @@ def test_no_shown_plan(status):
 
 
 def lunch_context():
-    from app.usecases.planning.context import PlanContext
     from app.usecases.planning.assemble import assemble
+    from app.usecases.planning.context import PlanContext
     from app.usecases.planning.verify import verify_plan
     st=state(DAY,has_car=True,party_size=2,youngest='none')
     st.asked=['party','youngest','has_car','effort','interest']
@@ -91,8 +93,8 @@ def test_lunch_options_require_different_results():
 @pytest.mark.asyncio
 async def test_day_snapshot_events_and_sources():
     from app.crud.repos_memory import MemoryRepos
-    from app.usecases.conversations import _save_snapshot
     from app.schemas.plan import PlanAction, Question, QuestionOption
+    from app.usecases.conversations import _save_snapshot
     repos=MemoryRepos();user=await repos.create_user('DAYTEST1','Day','ja');conv=await repos.create_conversation(user.id,'Day')
     st=state(DAY)
     first=plan(st,NOW,fair(DAY))
@@ -134,8 +136,8 @@ def test_packed_food_checks_come_from_matching_spot_data(lang):
 
 @pytest.mark.asyncio
 async def test_lunch_question_typed_answer():
-    from app.usecases.plan_day import PlanTurn,run_plan_day
-    from app.schemas.plan import Question,QuestionOption,PlanAction
+    from app.schemas.plan import PlanAction, Question, QuestionOption
+    from app.usecases.plan_day import PlanTurn, run_plan_day
     shown=plan(state(DAY),NOW,fair(DAY))
     shown.question=Question(kind='lunch',key='lunch',text='お昼はどのあたりがいいですか？',options=[QuestionOption(label='午前の近く',action=PlanAction(kind='set_condition',key='lunch_position',value='morning'))])
     turn=PlanTurn(plan_state=shown.plan_state,plan_payload=shown,user_text='午前の近くで',now=NOW,weather=fair(DAY))
@@ -149,8 +151,8 @@ async def test_lunch_question_typed_answer():
 def test_reply_four_rows_chronological_and_lunch_experience(lang):
     import re
     st,ctx,res,row=lunch_context()
-    from app.usecases.planning import render
     from app.usecases.plan_day import plan_answer_text
+    from app.usecases.planning import render
     p=plan(st,NOW,fair(DAY),lang=lang)
     rows=render.build_slots(res,ctx,lang)
     activity=next(s for s in rows if s.activity_id)
@@ -168,8 +170,8 @@ def test_reply_four_rows_chronological_and_lunch_experience(lang):
 
 
 def test_latest_lunch_request_replaces_previous_override():
-    from app.usecases.planning.preferences import apply_action
     from app.schemas.plan import PlanAction
+    from app.usecases.planning.preferences import apply_action
     st=state(DAY)
     def change(key,value):
         nonlocal st
@@ -184,7 +186,8 @@ def test_latest_lunch_request_replaces_previous_override():
 def test_english_summary_is_bounded_json_without_japanese():
     import json
     import re
-    from app.usecases.plan_day import summarize_payload,plan_block_text
+
+    from app.usecases.plan_day import plan_block_text, summarize_payload
     st=state(DAY,effort='normal',has_car=True);st.day.pace='full'
     p=plan(st,NOW,fair(DAY),lang='en')
     summary=summarize_payload(p,limit=600,lang='en')
@@ -261,7 +264,7 @@ def test_result_notes_titles_and_lunch(lang, mode, scope):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_lunch_evidence_does_not_reaim_plan(lang):
-    from app.usecases.plan_day import InterestChange, ValueArg, AreaArg
+    from app.usecases.plan_day import AreaArg, InterestChange, ValueArg
     text = 'お昼は九十九島の近くで' if lang == 'ja' else 'lunch near Kujukushima'
     args = PlanDayArgs(area_hint=AreaArg(value='kisakata_nakajimadai', evidence=text), interest_changes=[InterestChange(tag='drive_cycle',direction='like',strength='strong',evidence=text)], values=[ValueArg(value='move',direction='like',evidence=text)])
     st = state(DAY)
@@ -313,9 +316,9 @@ def test_lunch_phrase_preserves_separate_interest_request(lang, separator):
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 @pytest.mark.asyncio
 async def test_live_rain_morning_unavailable_is_one_honest_sentence(lang):
-    from tests.planning_fakes import rain
     from app.schemas.plan import PlanAction
     from app.usecases.plan_day import PlanTurn, run_plan_day
+    from tests.planning_fakes import rain
     day = date(2026, 10, 27)
     st = state(day, has_car=True)
     st.excluded_areas = [area for area in D.areas if area != 'kisakata_nakajimadai']
@@ -340,6 +343,7 @@ async def test_live_rain_morning_unavailable_is_one_honest_sentence(lang):
 def test_count_request_ignores_llm_interest_without_interest_words():
     """実機（計画33）: "Add one more stop in the morning" で LLM が wetland を付け「More wetlands…」が出た。"""
     from datetime import date
+
     from app.crud.activity_store import get_planning_data
     from app.schemas.plan import PlanState
     from app.usecases.plan_day import InterestChange, PlanDayArgs, apply_args
@@ -366,8 +370,8 @@ def test_plan69_lunch_phrases(text, position):
 
 @pytest.mark.parametrize('lang', ['ja', 'en'])
 def test_plan69_lunch_details_and_option_labels(lang):
-    from app.usecases.planning import render
     from app.usecases.i18n import t
+    from app.usecases.planning import render
     st, ctx, res, row = lunch_context()
     lunch = next(s.lunch for s in render.build_slots(res, ctx, lang) if s.lunch)
     assert lunch.links

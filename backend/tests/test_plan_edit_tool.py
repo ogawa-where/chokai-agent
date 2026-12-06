@@ -7,11 +7,11 @@ import pytest
 from app.core.settings import Settings
 from app.schemas.plan import PlanPayload, PlanState
 from app.usecases import plan_edit_tool as edits
-from app.usecases.chat_turn import build_graph, edit_requested, stream_chat_turn, initial_state
+from app.usecases.chat_turn import build_graph, edit_requested, initial_state, stream_chat_turn
 from app.usecases.plan_day import PlanTurn
 from app.usecases.tools import TOOLS, ToolContext, use_tool_context
-from tests.test_chat_turn import ScriptedChatModel
 from tests.planning_fakes import NOW, fair
+from tests.test_chat_turn import ScriptedChatModel
 
 
 def shown(text='行く場所をちょっと減らして'):
@@ -131,8 +131,8 @@ async def test_named_tool_choice(text, forced):
 @pytest.mark.asyncio
 async def test_shown_block_acquires_missing_weather(monkeypatch):
     from app.usecases import plan_day
-    from tests.planning_fakes import state
     from app.usecases.planning.engine import plan
+    from tests.planning_fakes import state
     turn = PlanTurn(now=NOW, plan_payload=plan(state(NOW.date()), NOW, fair(NOW.date())))
     weather = fair(NOW.date())
     calls = []
@@ -153,9 +153,9 @@ async def test_shown_block_acquires_missing_weather(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_shown_block_failure_logs_exception_and_uses_saved_block(monkeypatch, caplog):
-    from tests.planning_fakes import state
-    from app.usecases.planning.engine import plan
     from app.usecases.plan_day import current_plan_block
+    from app.usecases.planning.engine import plan
+    from tests.planning_fakes import state
     payload = plan(state(NOW.date()), NOW, fair(NOW.date()))
     turn = PlanTurn(now=NOW, weather=fair(NOW.date()), plan_payload=payload, user_text='こんにちは')
     def fail(*args, **kwargs):

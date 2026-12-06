@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 from app.crud.activity_store import Activity, PlanningData, Rule
 from app.crud.jma_client import forecast_for, is_rainy
-from app.schemas.plan import DayShape, Interest, PlanState, Origin
+from app.schemas.plan import DayShape, Interest, Origin, PlanState
 from app.schemas.weather import DayForecast, WeatherContext
 from app.usecases.i18n import t
 from app.usecases.planning.dates import JST, SunTimes, is_holiday, sun_times

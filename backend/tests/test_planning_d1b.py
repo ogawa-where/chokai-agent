@@ -5,11 +5,15 @@ from datetime import date as Date
 from datetime import datetime, time, timedelta
 
 import pytest
+from planning_fakes import NOW, fair, rain, state
+from test_planning_invariants import _Plan
 
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanAction, PlanState
 from app.usecases.planning.assemble import (
-    Assembled, Item, assemble,
+    Assembled,
+    Item,
+    assemble,
 )
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.dates import JST, parse_hm
@@ -17,8 +21,6 @@ from app.usecases.planning.engine import plan
 from app.usecases.planning.gates import required_minutes
 from app.usecases.planning.scoring import penalty, weighted
 from app.usecases.planning.verify import verify_payload, verify_plan
-from planning_fakes import NOW, fair, rain, state
-from test_planning_invariants import _Plan
 
 D = get_planning_data()
 OCT18 = Date(2026, 10, 18)
@@ -185,9 +187,10 @@ def test_need_date_chips_skip_today_after_day_end():
     """夜に日付を聞くとき、日付の候補に「今日」を出さない（選ぶと「過ぎています」になるため）。"""
     from datetime import datetime
 
+    from planning_fakes import unknown
+
     from app.usecases.planning.dates import JST
     from app.usecases.planning.engine import plan as plan_fn
-    from planning_fakes import unknown
 
     night = datetime(2026, 10, 11, 21, 0, tzinfo=JST)
     p = plan_fn(PlanState(), night, unknown(now=night))

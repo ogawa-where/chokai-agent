@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date as Date
 
 import pytest
+from planning_fakes import NOW, fair, state
 
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import Interest, PlanAction
@@ -16,7 +17,6 @@ from app.usecases.planning.assemble import Item, pref_coverage
 from app.usecases.planning.context import PlanContext
 from app.usecases.planning.engine import plan
 from app.usecases.planning.gates import evaluate
-from planning_fakes import NOW, fair, state
 
 D = get_planning_data()
 WET, FAITH = "wetland_forest", "faith_history"
@@ -87,9 +87,12 @@ def test_note_when_liked_tags_cannot_be_combined():
     """好みが2つ以上で、この日の地域に全部入らないときは、その旨を注記する。"""
     from datetime import date as _D
 
+    from planning_fakes import NOW as _NOW
+    from planning_fakes import fair as _fair
+    from planning_fakes import state as _state
+
     from app.schemas.plan import Interest
     from app.usecases.planning.engine import plan as _plan
-    from planning_fakes import NOW as _NOW, fair as _fair, state as _state
 
     d = _D(2026, 10, 17)
     st = _state(d)
@@ -107,9 +110,12 @@ def test_note_when_liked_tags_cannot_be_combined():
 def _uncombinable(tags, d=None):
     from datetime import date as _D
 
+    from planning_fakes import NOW as _NOW
+    from planning_fakes import fair as _fair
+    from planning_fakes import state as _state
+
     from app.usecases.planning.engine import plan as _plan
     from app.usecases.planning.preferences import observe
-    from planning_fakes import NOW as _NOW, fair as _fair, state as _state
 
     d = d or _D(2026, 10, 17)
     st = _state(d)
@@ -153,10 +159,12 @@ def test_no_focus_chips_when_liked_tags_combine():
 
 
 def test_focus_chip_makes_the_tag_dominant_and_lowers_the_other():
+    from planning_fakes import NOW as _NOW
+    from planning_fakes import fair as _fair
+
     from app.schemas.plan import PlanAction
     from app.usecases.planning.assemble import LIKED_MIN
     from app.usecases.planning.engine import plan as _plan
-    from planning_fakes import NOW as _NOW, fair as _fair
 
     d, p = _uncombinable(("wetland_forest", "faith_history"))
     p2 = _plan(p.plan_state, _NOW, _fair(d), PlanAction(kind="chip", chip_id="focus:faith_history"))
@@ -174,10 +182,11 @@ def test_focus_chip_makes_the_tag_dominant_and_lowers_the_other():
 def test_focus_chip_rejects_unknown_tag_and_clears_avoid():
     from datetime import date as _D
 
+    from planning_fakes import state as _state
+
     from app.crud.activity_store import get_planning_data
     from app.schemas.plan import Interest, PlanAction
     from app.usecases.planning.preferences import ActionError, apply_action
-    from planning_fakes import state as _state
 
     data = get_planning_data()
     st = _state(_D(2026, 10, 17))

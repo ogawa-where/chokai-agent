@@ -1,5 +1,6 @@
 """Logged-in, read-only model information for the composer."""
 from fastapi import APIRouter, Depends
+
 from app.core.settings import get_settings
 from app.routers._deps import current_user
 from app.usecases import llm_profile

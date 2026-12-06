@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.crud.repos import (
+    AdminUserRow,
     ConversationItemRow,
     ConversationRow,
     EventRow,
@@ -18,12 +19,11 @@ from app.crud.repos import (
     SessionRow,
     SnapshotRow,
     UserRow,
-    AdminUserRow,
 )
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _msg_out(row: MessageRow) -> MessageRow:

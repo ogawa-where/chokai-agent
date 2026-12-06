@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
+from planning_fakes import NOW, fair, rain, state
 
 from app.core.settings import get_settings
 from app.crud.activity_store import DataIntegrityError, get_planning_data, load_planning_data
@@ -19,10 +20,9 @@ from app.usecases.planning.experience import decide
 from app.usecases.planning.intake import utterance
 from app.usecases.planning.origin import resolve_place
 from app.usecases.planning.preferences import apply_action
-from app.usecases.planning.restore import dismissed_items, apply_restore
+from app.usecases.planning.restore import apply_restore, dismissed_items
 from app.usecases.routes import origin_candidates
 from app.usecases.tools import ToolContext, _finalize
-from planning_fakes import NOW, fair, rain, state
 
 D = get_planning_data()
 DAY = date(2026, 10, 18)

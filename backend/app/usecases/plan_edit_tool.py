@@ -8,7 +8,7 @@ import logging
 import time
 from typing import Literal
 
-from langchain_core.tools import tool, StructuredTool
+from langchain_core.tools import StructuredTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
 logger = logging.getLogger(__name__)
@@ -40,9 +40,10 @@ def engine():
 async def shown_plan_block(turn, settings):
     """表示済み payload を渡し、再計画せずに構造化する。"""
     from datetime import datetime
+
     from app.crud.activity_store import get_planning_data
-    from app.usecases.planning.dates import JST
     from app.usecases.plan_day import fetch_weather_context
+    from app.usecases.planning.dates import JST
     now = (turn.now or datetime.now(JST)).astimezone(JST)
     if turn.weather is None:
         turn.weather = await fetch_weather_context(settings=settings)
@@ -52,8 +53,8 @@ async def shown_plan_block(turn, settings):
 
 
 async def execute_edit(ops):
-    from app.usecases.tools import current_context, ensure_plan_turn, _plain
     from app.usecases.plan_day import INSTRUCTION_OK
+    from app.usecases.tools import _plain, current_context, ensure_plan_turn
     ctx = current_context()
     turn = ensure_plan_turn(ctx)
     started = time.monotonic()
@@ -63,7 +64,7 @@ async def execute_edit(ops):
         parsed = [edit_ops.PlanEditOp.model_validate(_plain(op)) for op in parsed]
     except (ValidationError, TypeError, ValueError):
         parsed = []
-    from app.usecases.plan_day import normal_plan_readers, run_plan_day, PlanDayArgs
+    from app.usecases.plan_day import PlanDayArgs, normal_plan_readers, run_plan_day
     if normal_plan_readers(turn):
         payload = await run_plan_day(PlanDayArgs(), turn, ctx.settings)
         request = {'source': 'llm', 'ops': [op.model_dump(mode='json', by_alias=True, exclude_none=True) for op in parsed], 'delegated': 'plan_day'}

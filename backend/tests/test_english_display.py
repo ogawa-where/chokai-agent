@@ -1,10 +1,12 @@
 """Real planner, fixture weather, no LLM or network."""
 import re
 from datetime import date, datetime
+
+from planning_fakes import fair, rain, state
+
 from app.crud.activity_store import get_planning_data
-from app.usecases.planning.engine import plan
 from app.usecases.planning.dates import JST
-from planning_fakes import state, fair, rain
+from app.usecases.planning.engine import plan
 
 JA = re.compile(r'[ぁ-ゖァ-ヺ一-龯]')
 # Metadata/actions are not prose. Origin/destination labels are checked separately.

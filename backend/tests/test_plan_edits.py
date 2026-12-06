@@ -1,9 +1,10 @@
 """直しは試し組みで確かめ、案を選ぶまで行程を変えない。"""
 import pytest
-from test_planning_edit_engine import setup, run, D, DAY, NOW, NATURE
 from planning_fakes import fair
+from test_planning_edit_engine import DAY, NATURE, NOW, D, run, setup
+
 from app.usecases.planning.edit_parse import EditSpec
-from app.usecases.planning.edits import run_edit, activities
+from app.usecases.planning.edits import activities, run_edit
 
 
 def edit(spec, shown=None):
@@ -90,6 +91,7 @@ def test_offer_keeps_updated_conditions_and_unmodified_input():
 def test_plan_day_tool_accepts_every_schema_property():
     """計画39 の実機：schema に edit を足したのにツールの関数が受けず、plan_day が毎回失敗した。"""
     import inspect
+
     from app.usecases.plan_day import PLAN_DAY_SCHEMA
     from app.usecases.tools import plan_day
     params = set(inspect.signature(plan_day.coroutine).parameters)
@@ -101,7 +103,7 @@ def test_plan_day_tool_accepts_every_schema_property():
 # --- 計画39 の対話試験で見つかった3点 ----------------------------------------------------------
 
 def test_short_replies_accept_and_decline():
-    from app.usecases.plan_day import _short_reply, _YES, _NO
+    from app.usecases.plan_day import _NO, _YES, _short_reply
     for text in ("延ばしてください", "はい、お願いします", "お願いします。", "Yes, please", "そうしてください"):
         assert _short_reply(text) in _YES, text
     for text in ("このままでいいです", "いいえ", "No thanks"):
@@ -125,7 +127,7 @@ def test_another_day_is_not_an_edit():
 @pytest.mark.asyncio
 async def test_llm_echoing_shown_date_still_edits():
     """実機：LLM が表示中の日付を date_text に写しても、「自然体験も」は直しのまま。"""
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
     shown = run(setup())
     t = PlanTurn(plan_payload=shown, user_text="10月29日、入浴の他に自然体験を組み込めないですか？", now=NOW,
                  weather=fair(DAY, now=NOW))
@@ -135,7 +137,7 @@ async def test_llm_echoing_shown_date_still_edits():
 
 @pytest.mark.asyncio
 async def test_typed_polite_extend_accepts_offer():
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
     shown = run(setup())
     w = fair(DAY, now=NOW)
     offer = await run_plan_day(PlanDayArgs(), PlanTurn(plan_payload=shown, user_text="入浴の他に自然体験を組み込めないですか？", now=NOW, weather=w))
@@ -166,11 +168,13 @@ def test_short_title_comes_from_the_row_title():
 async def test_period_add_one_keeps_existing_stops():
     """追加は既存の行を外さず、入らなければ検証済みの代案を提示する。"""
     import datetime
+
+    from planning_fakes import state
+
     from app.schemas.plan import Origin
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
     from app.usecases.planning.engine import plan
     from app.usecases.planning.preferences import observe
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
-    from planning_fakes import state
     day = datetime.date(2027, 5, 15)
     st = state(day, start_time=540, end_time=1020)
     observe(st, "onsen", 2.0, 1.0)
@@ -191,9 +195,10 @@ async def test_period_add_one_keeps_existing_stops():
 @pytest.mark.asyncio
 async def test_start_change_read_from_text_when_llm_omits_it():
     """「Let's start early afternoon」で LLM が start_text を入れなかった（L2-EN-TIME-003）。"""
-    from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day
-    from app.usecases.planning.engine import plan
     from planning_fakes import state
+
+    from app.usecases.plan_day import PlanDayArgs, PlanTurn, run_plan_day
+    from app.usecases.planning.engine import plan
     st = state(DAY)
     shown = plan(st, NOW, fair(DAY))
     for text, start in (("Let's start early afternoon", 780), ("やっぱり10時から", 600)):

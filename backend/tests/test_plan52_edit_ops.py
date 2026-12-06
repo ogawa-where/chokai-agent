@@ -3,12 +3,12 @@ import re
 from time import perf_counter
 
 import pytest
-
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, plan_answer_text, strip_change_log
-from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, run_plan_edit, plan_context_block
-from app.usecases.planning.edits import activities
 from planning_fakes import fair
-from test_planning_edit_engine import D, DAY, NOW, setup, run
+from test_planning_edit_engine import DAY, NOW, D, run, setup
+
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, plan_answer_text, run_plan_day, strip_change_log
+from app.usecases.planning.edit_ops import PlanEditOp, ops_from_text, plan_context_block, run_plan_edit
+from app.usecases.planning.edits import activities
 
 
 def turn(shown=None, text='', lang='ja', previous=''):
@@ -137,8 +137,8 @@ def test_combined_fallback_and_pinned_reduction():
 
 
 def test_lunch_search_and_alternative_replay():
-    from app.usecases.planning.edits import run_edit
     from app.usecases.planning.edit_parse import EditSpec
+    from app.usecases.planning.edits import run_edit
     t = turn()
     for s in t.plan_payload.slots:
         if s.lunch:
@@ -156,6 +156,7 @@ def test_lunch_search_and_alternative_replay():
 
 def test_no_lunch_and_repeat(monkeypatch):
     from dataclasses import replace
+
     import app.crud.activity_store as store
     data = replace(D, lunch_spots={})
     monkeypatch.setattr(store, 'get_planning_data', lambda *args: data)
@@ -183,9 +184,11 @@ def test_lunch_sentence_deduplication():
 
 def test_researcher_rainy_saturday_keeps_shrine_horse_and_farm_lunch():
     from datetime import date
+
+    from planning_fakes import rain, state
+
     from app.schemas.plan import Origin
     from app.usecases.planning.engine import plan
-    from planning_fakes import state, rain
     day = date(2026, 10, 31)
     st = state(day, start_time=540)
     st.weather_mode = 'fair'
@@ -339,6 +342,7 @@ def test_failed_rebuild_guard_keeps_shown_and_verified_options(monkeypatch, lang
 def replay_shown(lang):
     """英語t9と同じ、地域をまたぐ必須3件・11時出発・夕方延長。"""
     from datetime import date
+
     from app.schemas.plan import Origin
     st = setup(660)
     st.conditions.visit_date.value = date(2026, 10, 31)

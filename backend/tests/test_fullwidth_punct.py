@@ -1,18 +1,18 @@
 """全角のピリオド・カンマ（．，）で書かれた発話も、句点・読点と同じに読む。"""
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 
 import pytest
+import test_plan52_edit_ops as edit_tests
+from planning_fakes import fair
+from test_destination import DAY, NOW, D, plan, ready
+from test_planning_edit_engine import run, setup
 
 from app.crud.repos_memory import MemoryRepos
 from app.usecases import conversations
-from app.usecases.plan_day import PlanTurn, PlanDayArgs, run_plan_day, normalize_punctuation, is_question
+from app.usecases.plan_day import PlanDayArgs, PlanTurn, is_question, normalize_punctuation, run_plan_day
 from app.usecases.planning.edit_ops import ops_from_text
 from app.usecases.planning.origin import destination_phrase, stated_destination, stated_origin
-from planning_fakes import fair
-from test_destination import D, DAY, NOW, ready, plan
-from test_planning_edit_engine import setup, run
-import test_plan52_edit_ops as edit_tests
 
 
 @pytest.mark.parametrize('text', ['到着を羽後本荘駅にしてください．', '到着を由利本荘駅にしたいです．'])
@@ -104,7 +104,7 @@ def test_stored_message_stays_raw():
         repos = MemoryRepos()
         user = await repos.create_user('punct', '試験', 'ja')
         raw = '到着を羽後本荘駅にしてください．'
-        prep = await conversations.prepare_turn(repos, user, None, raw, datetime.now(timezone.utc))
+        prep = await conversations.prepare_turn(repos, user, None, raw, datetime.now(UTC))
         saved = await repos.list_messages(prep.conversation.id)
         assert saved[-1].content == raw
     asyncio.run(go())

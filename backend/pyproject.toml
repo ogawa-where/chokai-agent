@@ -47,7 +47,7 @@ markers = [
 ]
 
 # 静的検査。実行は backend/ から: uvx ruff check app tests ../eval ../scripts（make check）。
-# いま違反 0 の規則だけを選んでいる。件数の多い規則（E501・I・B・UP・SIM・PT など）は入れていない
+# いま違反 0 の規則だけを選んでいる。件数の多い規則（E501・B・SIM・PT など）は入れていない
 [tool.ruff]
 target-version = "py312"
 line-length = 120
@@ -55,12 +55,19 @@ line-length = 120
 [tool.ruff.lint]
 # E401 複数 import の 1 行書き / E7 のうち E701・E702・E731・E741 以外 / E9 構文 / F401 未使用 import
 # F541 プレースホルダの無い f 文字列 / F63・F7 比較・構文の誤り / F82 未定義名
-select = ["E401", "E7", "E9", "F401", "F541", "F63", "F7", "F82"]
+# I import 順 / UP 古い書き方 / RUF021 論理式の括弧 / RUF022 __all__ 順
+select = ["E401", "E7", "E9", "F401", "F541", "F63", "F7", "F82", "I", "UP", "RUF021", "RUF022"]
 ignore = ["E701", "E702", "E731", "E741"]
 
 [tool.ruff.lint.per-file-ignores]
 # テストは他テストの fixture（store・repos・seeded など）を import で持ち込むため F401 は対象外
 "tests/**" = ["F401"]
+# future annotations による文字列化と、実行時に評価する型注釈の表現を維持する
+"app/crud/contact_book.py" = ["UP037"]
+"app/schemas/plan.py" = ["UP037"]
+"app/usecases/planning/context.py" = ["UP037"]
+# asyncio 側の例外参照を維持し、置換による実行時の参照先の変更を避ける
+"app/usecases/question_writer.py" = ["UP041"]
 # 実験スクリプトの既知の未束縛名（初回ループで last が未定義になりうる）。挙動を変えないため残す
 "../eval/stage2/writer_live.py" = ["F821"]
 

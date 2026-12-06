@@ -2,6 +2,8 @@
 from datetime import date, datetime
 
 import pytest
+from planning_fakes import fair, rain
+
 from app.core.settings import Settings
 from app.crud.activity_store import get_planning_data
 from app.schemas.plan import PlanState
@@ -10,7 +12,6 @@ from app.usecases.chat_turn import _chat_plan_text
 from app.usecases.planning.dates import JST, parse_time_text, sun_times
 from app.usecases.planning.intake_read import fully_read, remarks, topic
 from app.usecases.planning.origin import stated_origin
-from planning_fakes import fair, rain
 
 DATA = get_planning_data()
 SETTINGS = Settings(question_writer=False)

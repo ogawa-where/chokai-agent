@@ -23,9 +23,10 @@ import logging
 import re
 import time
 import unicodedata
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Iterator
+from typing import Any
 
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field, ValidationError

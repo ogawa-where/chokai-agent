@@ -40,7 +40,7 @@ def small_talk_kind(text, lang='ja'):
         if match is None:
             # 語尾・つなぎ（「なるほどね」「いいね、それ」「oh cool」）は読み飛ばす。これだけでは相づちにしない
             filler = next((f for f in _FILLERS if rest.startswith(f)), None)
-            if filler is None or not kinds and rest == filler:
+            if filler is None or (not kinds and rest == filler):
                 return None
             rest = rest[len(filler):]
             continue
