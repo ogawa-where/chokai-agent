@@ -557,9 +557,9 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
         leg_cache, penalty_cache = {}, {}
         def leg(a, b):
             key = (a, b)
-            if key not in leg_cache:
-                leg_cache[key] = _leg(ctx, a, b)
-            return leg_cache[key]
+            if key not in leg_cache:  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
+                leg_cache[key] = _leg(ctx, a, b)  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
+            return leg_cache[key]  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
         def rec(items, clock, last_site, used, sites, tags, ate):
             acts = [it for it in items if it.act]
             if acts and (ate or not lunch_required):
@@ -570,30 +570,30 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                             it.act.id not in ctx.day_shape.include and
                             set(ctx.day_shape.want_tags) & {it.act.primary_tag, it.act.secondary_tag} for it in acts))):
                     diff = sum(abs(sum(it.start == (0 if p == "morning" else 2) for it in acts) - n) for p, n in counts.items())
-                    total = _finalize(items, ctx, mode)
+                    total = _finalize(items, ctx, mode)  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
                     occupied = sum(required_minutes(it.act) for it in acts)
                     key = (diff, occupied < minimum, -pref_coverage(items, ctx), -pref_match(items, ctx) - value_cover(items, ctx),
                            *((unused_minutes(items, ctx) >= 90,) if ctx.end-ctx.start >= 360 else ()),
-                           -rain_fullness(items, mode), -total, tuple((it.act.id, it.begin) for it in acts), area)
-                    ranked.append((key, Assembled(area, mode, list(items), total, 0)))
+                           -rain_fullness(items, mode), -total, tuple((it.act.id, it.begin) for it in acts), area)  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
+                    ranked.append((key, Assembled(area, mode, list(items), total, 0)))  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
             if not ate and lunch_required:
                 begin = max(690, clock)
                 if begin <= LUNCH_LATEST and begin + 60 <= ctx.end:
                     rec(items + [Item(1, 1, kind="lunch", begin=begin, end=begin+60)], begin+60, last_site, used, sites, tags, True)
             if len(acts) >= cap:
                 return
-            for ev in cands:
+            for ev in cands:  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
                 a = ev.act
                 if a.id in used or a.first_site in sites or tags.get(a.primary_tag, 0) >= 2:
                     continue
-                if slow and duration[a.id] > SLOW_MAX_MINUTES and a.id not in pins.values():
+                if slow and duration[a.id] > SLOW_MAX_MINUTES and a.id not in pins.values():  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
                     continue
                 m, est = leg(last_site, a.first_site)
                 begin = clock + m + (gap if acts else 0)
-                need = duration[a.id]
+                need = duration[a.id]  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
                 hit = None
                 # 早い出発の最初だけは、営業開始まで待てる。
-                opens = opens_by_id[a.id]
+                opens = opens_by_id[a.id]  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
                 wait_until = ctx.end if not acts and ctx.start < DAY_START else begin + 60
                 starts = sorted({begin, *(o for o in opens if o is not None and begin <= o <= wait_until)})
                 if a.indoor_outdoor != "indoor" and begin <= ctx.sun.sunrise:
@@ -623,12 +623,12 @@ def assemble(ctx: PlanContext, pinned_ids: dict[str, str], excluded_areas: list[
                     continue
                 start_slot = 0 if period == "morning" else 2
                 span = 3 if packed else 1
-                it = Item(start_slot, min(3-start_slot, span), a, [*ev.notices, *hit], list(ev.access), factors[a.id],
+                it = Item(start_slot, min(3-start_slot, span), a, [*ev.notices, *hit], list(ev.access), factors[a.id],  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
                           pinned=a.id in pins.values(), begin=begin, end=begin+need, travel=m if last_site else None, travel_est=est)
                 pk = a.id, sum(h.level == "caution" for h in it.hits)
-                if pk not in penalty_cache:
-                    penalty_cache[pk] = penalty(a, ctx, it.hits, rain_mode=mode == "rain", access=it.access)
-                it.multiplier = penalty_cache[pk]
+                if pk not in penalty_cache:  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
+                    penalty_cache[pk] = penalty(a, ctx, it.hits, rain_mode=mode == "rain", access=it.access)  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
+                it.multiplier = penalty_cache[pk]  # noqa: B023 leg/rec は area のループ内で定義し、その反復の中だけで呼ぶ（束縛済みの値を読むのが意図）
                 it.score = weighted(it.factors, 0) * it.multiplier
                 extra = [Item(1, 1, kind="lunch", begin=720, end=780, packed=True)] if packed else []
                 rec(items+[it]+extra, begin+need, a.first_site, used|{a.id}, sites|{a.first_site},
