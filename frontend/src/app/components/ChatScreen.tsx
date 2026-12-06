@@ -43,10 +43,9 @@ import { statusFromTool, type BeechStatus } from "../lib/beech";
 
 import { useRoute } from "../lib/useRoute";
 import { Sidebar } from "./Sidebar";
-import { HomeForest } from "./HomeForest";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 
 import {
   CHAT_ANCHOR_TOP_OFFSET,
@@ -58,23 +57,18 @@ import {
   resolveScrollBehavior,
   takeTypewriterStep,
 } from "../lib/chat-layout";
-import { createClientTurnId, parseCards, parseHighlights, type AnswerCard } from "../lib/chat-stream";
+import { createClientTurnId, parseCards, parseHighlights } from "../lib/chat-stream";
 import { AnswerCards } from "./AnswerCards";
 import type {
   ChatStreamHandlers,
-  Citation,
   DonePayload,
-  FinishReason,
-  Highlight,
 } from "../lib/chat-stream";
 import { AuthError, setLangApi, type User } from "../lib/auth";
-import { t, useLang, type Lang, type TKey } from "../lib/i18n";
+import { useLang, type Lang } from "../lib/i18n";
 import {
   createConversation,
   getLatestConversation,
   getConversation,
-  getProposals,
-  type Proposal,
   getConversationOrNull,
   isPlanNote,
   type ConversationDetail,
@@ -83,6 +77,10 @@ import { savePlan as defaultSavePlan, type SaveResult } from "../lib/savedPlans"
 import { postPlan as defaultPostPlan, cancelTurn, planUpdateNote, type PlanAction, type PlanPayload } from "../lib/plan";
 import { useIsDesktop, useIsWide } from "../lib/useIsDesktop";
 import { usePlan, type PostPlanFn } from "../lib/usePlan";
+import { useMobileDrawer } from "../lib/useMobileDrawer";
+import { useProposalList } from "../lib/useProposalList";
+import { useSavePlan } from "../lib/useSavePlan";
+import { useRebuildingNotice } from "../lib/useRebuildingNotice";
 import { AssistantAnswer } from "./AssistantAnswer";
 import {
   NewConversationSuggest,
@@ -90,38 +88,13 @@ import {
   PlanPanel,
   PlanSummaryCard,
   type PlanControls,
-  type SaveState,
 } from "./PlanPanel";
 import { ToolTrace, planTraceEntries, type ToolTraceEntry } from "./ToolTrace";
+import { UserMenu } from "./UserMenu";
+import { GreetingBlock, LoadFailedBlock, ScrollBottomButton, StartersBlock } from "./ChatBlocks";
+import { restoredMessages, type ChatMessage } from "./chatMessages";
 
-
-export interface ChatMessage {
-  proposalPlan?: PlanPayload;
-  role: "user" | "assistant";
-  text: string;
-  /** そのターンのツール実行トレース（表示専用。LLM へは送らない）。 */
-  toolTrace?: ToolTraceEntry[];
-  revealId?: string;
-  replayThought?: boolean;
-  highlights?: Highlight[];
-  /** 答えの下のカード（天気・場所。計画83）。done と保存された meta の cards。 */
-  cards?: AnswerCard[];
-  thought?: string | null;
-  elapsed_ms?: number | null;
-  /** done.citations（04編 §4.5-4）。データとして保持し、画面には表示しない。 */
-  citations?: Citation[];
-  finishReason?: FinishReason;
-  /** 通信・サーバ側の失敗を会話の中に置いたバブル（表示専用。サーバには残らない）。 */
-  failed?: boolean;
-  /**
-   * /plan の操作の「（プランを更新しました：…）」の1行（role は user・meta.kind plan_note）。
-   * 画面には表示せず、プランを移動するアンカーとして保持する。会話への保存はサーバが行う（§7.2）。
-   */
-  note?: boolean;
-  /** このターンで plan イベントを受け取った（聞き返しの表示判定に使う）。 */
-  hasPlan?: boolean;
-  /** サーバが answer_replace で本文を直した（トレースに記録）。 */
-}
+export type { ChatMessage } from "./chatMessages";
 
 interface ChatScreenProps {
   /**
@@ -153,28 +126,12 @@ interface ChatScreenProps {
   newConversation?: () => Promise<ConversationDetail>;
 }
 
-// 質問の入口を選んだ後の例文。押すとそのまま送信する。
-const QUESTION_EXAMPLES: TKey[] = ["chat.starter3", "chat.starter4", "chat.season_question"];
-
 /** 固定ヘッダー（56px）の下へ発話をアンカーするための上端余白。 */
 const TOP_OFFSET = CHAT_ANCHOR_TOP_OFFSET;
 const ANCHOR_DURATION_MS = 380;
 
 const NOTE_SILENT_REASONS = new Set(["caveat", "duplicate", "plan_updated"]);
 
-/** 保存された会話を画面のメッセージ列に戻す。
- * cancelled assistant messages are normal replies, including their durable plan anchor. */
-function restoredMessages(detail: ConversationDetail): ChatMessage[] {
-  const replied = new Set(detail.messages.filter(m => m.role === "assistant")
-    .map(m => (m.meta?.plan_payload as PlanPayload | undefined)?.snapshot_id).filter(Boolean));
-  return detail.messages.map((m) =>
-    isPlanNote(m)
-      ? typeof m.meta.answer === "string"
-        ? { role: "user", text: m.meta.answer, hasPlan: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
-        : { role: "user", text: m.content, note: true, proposalPlan: replied.has((m.meta.plan_payload as PlanPayload | undefined)?.snapshot_id) ? undefined : m.meta.plan_payload as PlanPayload | undefined }
-      : { role: m.role, text: m.content, proposalPlan: m.meta?.plan_payload as PlanPayload | undefined, toolTrace: planTraceEntries(m.meta?.trace), highlights: parseHighlights(m.meta?.highlights), cards: parseCards(m.meta?.cards), thought: typeof m.meta?.thought === "string" ? m.meta.thought : undefined, elapsed_ms: typeof m.meta?.elapsed_ms === "number" ? m.meta.elapsed_ms : undefined, hasPlan: m.meta?.plan === true || m.meta?.kind === "plan_reply" || m.meta?.kind === "plan_question" },
-  );
-}
 
 /** 末尾の余白（chat-tail-spacer）を除いた高さ。余白だけが下に残っているときは「下に内容がある」と見なさない。 */
 function contentScrollHeight(container: HTMLElement): number {
@@ -208,16 +165,7 @@ export function ChatScreen({
   const selectedIdRef = useRef(initialConversationId);
   const [conversationTitle, setConversationTitle] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const menuRef = useRef<HTMLButtonElement>(null);
-  const drawerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!drawerOpen) return;
-    drawerRef.current?.querySelector<HTMLButtonElement>('[data-testid="sidebar-new"]')?.focus();
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) setDrawerOpen(false); };
-    document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("keydown", close); menuRef.current?.focus(); };
-  }, [drawerOpen]);
+  const { drawerOpen, setDrawerOpen, menuRef, drawerRef } = useMobileDrawer();
   const [cancelNote, setCancelNote] = useState(false);
   const reconcileRef = useRef<(() => Promise<void>) | null>(null);
   const planner = usePlan(conversationId, postPlan);
@@ -865,33 +813,7 @@ export function ChatScreen({
     revealPlanRef.current = true;
     setMessages((m) => [...m, { role: "user", text, note: true }]);
   };
-  // 組み直しは普段 0.2 秒ほどで終わる（実機 2026-10-20）。すぐ出すと一瞬のちらつきになるので、
-  // 0.3 秒を超えて待つときだけ「組み直しています…」を出す。
-  // 出したあとは最短 0.5 秒は残す（0.3〜0.5 秒の組み直しで 0.1 秒だけ出るのもちらつき）。
-  const [showRebuilding, setShowRebuilding] = useState(false);
-  const rebuildShownAtRef = useRef(0);
-  useEffect(() => {
-    if (planner.busy) {
-      const id = window.setTimeout(() => {
-        rebuildShownAtRef.current = Date.now();
-        setShowRebuilding(true);
-      }, 300);
-      return () => window.clearTimeout(id);
-    }
-    const hide = () => {
-      rebuildShownAtRef.current = 0;
-      setShowRebuilding(false);
-    };
-    const remaining = rebuildShownAtRef.current
-      ? 500 - (Date.now() - rebuildShownAtRef.current)
-      : 0;
-    if (remaining <= 0) {
-      hide();
-      return;
-    }
-    const id = window.setTimeout(hide, remaining);
-    return () => window.clearTimeout(id);
-  }, [planner.busy]);
+  const showRebuilding = useRebuildingNotice(planner.busy);
   // 最新メッセージの後ろへ移動したプランの先頭をヘッダー下へ表示する。
   const revealPlanRef = useRef(false);
   useEffect(() => {
@@ -1025,27 +947,10 @@ export function ChatScreen({
     } finally { if (mountedRef.current) setLoadState("ready"); }
   };
   const plan = planner.plan;
-  const [comparing, setComparing] = useState(false);
-  const [proposals, setProposals] = useState<Proposal[]>([]);
   // 案の一覧の取得：失敗を黙って隠さず、1行と「もう一度」を出す（2026-11-06 B7）。
-  const [proposalsState, setProposalsState] = useState<"loading" | "ready" | "error">("loading");
-  const [proposalsRetry, setProposalsRetry] = useState(0);
-  const [selectedProposal, setSelectedProposal] = useState<PlanPayload | null>(null);
-  useEffect(() => {
-    let active = true;
-    setSelectedProposal(null);
-    setComparing(false);
-    setProposals([]);
-    setProposalsState("loading");
-    if (conversationId !== null && plan?.proposal_no) getProposals(conversationId).then(rows => {
-      if (active) { setProposals(rows); setProposalsState("ready"); }
-    }).catch(e => {
-      if (!active) return;
-      if (e instanceof AuthError) onAuthError?.();
-      else setProposalsState("error");
-    });
-    return () => { active = false; };
-  }, [conversationId, plan?.snapshot_id, plan?.proposal_no, proposalsRetry]);
+  const {
+    comparing, setComparing, proposals, setProposals, proposalsState, setProposalsRetry, selectedProposal, setSelectedProposal,
+  } = useProposalList(conversationId, plan?.snapshot_id, plan?.proposal_no, onAuthError);
   const displayedPlan = selectedProposal ?? plan;
   const historical = !!selectedProposal && selectedProposal.snapshot_id !== plan?.snapshot_id;
   const openProposal = (payload: PlanPayload) => {
@@ -1073,38 +978,7 @@ export function ChatScreen({
   // --- 「このプランを登録」（§5.1。POST /plans/saved） ---------------------------
   // 今のプランの snapshot の id（サーバが送る plan はどれも snapshot_id を持つ。M1）。
   const currentSnapshotId = displayedPlan?.snapshot_id ?? null;
-  // 登録の状態はどの snapshot のものかと組で持ち、今の snapshot のものだけ出す。応答が届く前に
-  // プランが変わったら、古い結果（「登録しました」）は新しいプランに出さない（計画3 最終レビュー M2）。
-  const [save, setSave] = useState<{ snapshotId: number | null; state: SaveState }>({
-    snapshotId: null,
-    state: "idle",
-  });
-  const saveState: SaveState = save.snapshotId === currentSnapshotId ? save.state : "idle";
-  // 送信中の snapshot の id。同じフレームの2回押しで2回 POST しない（M2）。
-  const savingRef = useRef<number | null>(null);
-  const handleSave = useCallback(() => {
-    // 押した時点の id を掴む（応答はこの id の結果として扱う）。
-    const snapshotId = currentSnapshotId;
-    if (conversationId === null || snapshotId === null) return;
-    if (savingRef.current === snapshotId) return;
-    savingRef.current = snapshotId;
-    setSave({ snapshotId, state: "saving" });
-    const settle = (state: SaveState) => {
-      if (savingRef.current === snapshotId) savingRef.current = null;
-      if (!mountedRef.current) return;
-      // 別の snapshot の表示になっていたら何もしない（saveState がその snapshot の分だけ出す）。
-      setSave((cur) => (cur.snapshotId === snapshotId ? { snapshotId, state } : cur));
-    };
-    savePlan(conversationId, snapshotId).then(
-      (r) => { settle(r.duplicate ? "duplicate" : "saved"); if (mountedRef.current) setRefreshKey((k) => k + 1); },
-      (e: unknown) => {
-        if (e instanceof AuthError) {
-          if (savingRef.current === snapshotId) savingRef.current = null;
-          if (mountedRef.current) onAuthError?.();
-        } else settle("error");
-      },
-    );
-  }, [conversationId, currentSnapshotId, savePlan, onAuthError]);
+  const { saveState, handleSave } = useSavePlan(conversationId, currentSnapshotId, savePlan, onAuthError, mountedRef, setRefreshKey);
 
   const traceWaiting = revealRequest?.payload === plan && !settledPlan.has(revealRequest.id);
   const chatTraceWaiting = pending ? planThisTurn && !settledRows.has(messages.length) : messages.at(-1)?.hasPlan && messages.at(-1)?.replayThought && !settledRows.has(messages.length - 1);
@@ -1207,25 +1081,7 @@ export function ChatScreen({
     </>
   );
 
-  const greetingBlock = (
-    <div className="empty-greeting w-full text-center">
-      <HomeForest showRidge={empty && plan === null}>
-      <h1 className="text-foreground balanced-text font-bold" style={{ fontSize: "24px" }}>
-        {t("app.name")}
-      </h1>
-      <p
-        className="empty-guidance mt-3 text-muted-foreground leading-[1.8] whitespace-pre-line balanced-text"
-        style={{ fontSize: "16px" }}
-      >
-        {t("chat.greeting")}
-      </p>
-      <p data-testid="empty-scope" className="empty-scope mt-2 text-muted-foreground leading-[1.7] balanced-text" style={{ fontSize: "14px" }}>
-        {t("chat.scope")}
-      </p>
-      </HomeForest>
-
-    </div>
-  );
+  const greetingBlock = <GreetingBlock t={t} showRidge={empty && plan === null} />;
 
   const [areaMapOpen, setAreaMapOpen] = useState(false);
   const startPlan = async (areas: string[] = []) => {
@@ -1257,41 +1113,25 @@ export function ChatScreen({
   };
 
   const startersBlock = (
-    <div className="mt-8 w-full">
-      <div className="starters" role="group" aria-label={t("chat.examples")}>
-        <button className="starter" disabled={inputLocked} onClick={() => setAreaMapOpen(true)}>
-          <span>{t("chat.plan_entry")}</span>
-          <span className="entry-description">{t("chat.plan_description")}</span>
-        </button>
-        <button className="starter" disabled={inputLocked} onClick={() => { setAskMode(true); inputRef.current?.focus(); }}>
-          <span>{t("chat.ask_entry")}</span>
-          <span className="entry-description">{t("chat.ask_description")}</span>
-        </button>
-      </div>
-      {askMode && <div className="question-examples" role="group" aria-label={t("chat.ask_entry")}>
-        {QUESTION_EXAMPLES.map(key => <button key={key} className="starter" disabled={inputLocked} onClick={() => void submit(t(key))}>{t(key)}</button>)}
-      </div>}
-    </div>
+    <StartersBlock
+      t={t}
+      inputLocked={inputLocked}
+      askMode={askMode}
+      onPlanEntry={() => setAreaMapOpen(true)}
+      onAskEntry={() => { setAskMode(true); inputRef.current?.focus(); }}
+      onExample={(text) => void submit(text)}
+    />
   );
 
   // 最新の会話を読めなかった（401 以外）。空の会話に見せず、読み直しを促す。
   const loadFailedBlock = (
-    <div className="flex flex-col items-center gap-3" data-testid="chat-load-failed">
-      <p role="alert" className="text-muted-foreground" style={{ fontSize: "14px" }}>
-        {t("chat.load_failed")}
-      </p>
-      <button
-        type="button"
-        onClick={() => {
-          setLoadState("loading");
-          setLoadEpoch((n) => n + 1);
-        }}
-        className="rounded-lg border border-border bg-card text-foreground px-4 py-2"
-        style={{ fontSize: "14px" }}
-      >
-        {t("chat.reload")}
-      </button>
-    </div>
+    <LoadFailedBlock
+      t={t}
+      onReload={() => {
+        setLoadState("loading");
+        setLoadEpoch((n) => n + 1);
+      }}
+    />
   );
 
   // デスクトップの空状態は挨拶＋composer を画面の縦中央に in-flow で置く。
@@ -1636,31 +1476,7 @@ export function ChatScreen({
               data-testid="chat-composer-bar"
               className="absolute bottom-0 left-0 right-0 z-30 px-4 pt-2 pb-3 bg-background group/composer"
             >
-              {messages.length > 0 && showScrollBottom && (
-                <>
-                {/* 矢印の下地：本文の文字に矢印が重ならないよう、入力欄の上に背景色へ溶ける帯を重ねる */}
-                <div
-                  aria-hidden="true"
-                  data-testid="chat-scroll-fade"
-                  className="pointer-events-none absolute bottom-full left-0 right-0 h-[80px] max-lg:group-focus-within/composer:hidden"
-                  style={{ background: "linear-gradient(to top, var(--background) 72%, transparent)" }}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    scrollContainerRef.current?.scrollTo({
-                      top: scrollContainerRef.current.scrollHeight,
-                      behavior: "smooth",
-                    })
-                  }
-                  aria-label={t("chat.scroll_bottom")}
-                  data-testid="chat-scroll-bottom"
-                  className="absolute bottom-[calc(100%+16px)] left-1/2 -translate-x-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--input-background)] text-foreground max-lg:group-focus-within/composer:hidden"
-                >
-                  <ArrowDown size={18} />
-                </button>
-                </>
-              )}
+              {messages.length > 0 && showScrollBottom && <ScrollBottomButton t={t} scrollContainerRef={scrollContainerRef} />}
               <div className="w-full max-w-[680px] mx-auto">
                 {composerBox}
                 {/* 免責は ChatGPT / Claude と同じく入力欄の下に 1 行だけ（2026-11-05） */}
@@ -1698,140 +1514,6 @@ export function ChatScreen({
           conversationId={conversationId}
           onAuthError={onAuthError}
         />
-      )}
-    </div>
-  );
-}
-
-/**
- * 右上の ID のボタンと小さなメニュー（名前・ID・JA | EN・「ログアウト」）。390px 幅では「マイプラン」と
- * 名前・ID・ログアウトを横に並べきれないので、ID だけを見せてメニューに畳む（計画3 Task 3）。
- * 言語の切り替えもここ（ヘッダーを 390px に収めたまま。計画6 Task 5）。
- */
-function UserMenu({
-  user,
-  onLogout,
-  lang,
-  onChangeLang,
-}: {
-  user: User;
-  onLogout?: () => void;
-  lang: Lang;
-  onChangeLang: (lang: Lang) => Promise<void>;
-}) {
-  const [open, setOpen] = useState(false);
-  const [langBusy, setLangBusy] = useState(false);
-  const [langFailed, setLangFailed] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        toggleRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={wrapRef} className="relative">
-      <button
-        ref={toggleRef}
-        type="button"
-        className="min-h-[44px] min-w-11 max-w-[30vw] truncate whitespace-nowrap px-2 font-[family-name:var(--font-sans)] text-muted-foreground rounded-full hover:bg-surface-soft"
-        style={{ fontSize: "14px" }}
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-label={t("chat.account", { name: user.display_name })}
-        data-testid="chat-user-menu"
-        onClick={() => setOpen((v) => !v)}
-      >
-        {user.display_name}
-      </button>
-      {open && (
-        <div
-          id={menuId}
-          className="absolute right-0 top-full mt-1 w-56 max-w-[calc(100vw-16px)] rounded-[16px] border border-border-soft bg-card p-3"
-          data-testid="chat-user-menu-panel"
-        >
-          <div className="flex flex-col gap-0.5 text-muted-foreground" data-testid="chat-user">
-            <span className="whitespace-normal text-foreground" style={{ fontSize: "14px" }}>
-              {user.display_name}
-            </span>
-          </div>
-          <div
-            role="group"
-            aria-label={t("chat.language")}
-            className="mt-2 flex items-center gap-1"
-            data-testid="chat-lang-switch"
-          >
-            {(["ja", "en"] as const).map((l, i) => (
-              <span key={l} className="contents">
-                {i > 0 && (
-                  <span aria-hidden className="text-muted-foreground">
-                    |
-                  </span>
-                )}
-                <button
-                  type="button"
-                  aria-pressed={lang === l}
-                  disabled={langBusy}
-                  onClick={() => {
-                    if (lang === l) return;
-                    setLangBusy(true);
-                    setLangFailed(false);
-                    onChangeLang(l).then(
-                      () => setLangBusy(false),
-                      () => {
-                        setLangBusy(false);
-                        setLangFailed(true);
-                      },
-                    );
-                  }}
-                  className={
-                    "flex-1 rounded-[12px] border disabled:opacity-60 " +
-                    (lang === l
-                      ? "border-primary bg-[var(--surface-cream-strong)] text-[var(--primary-active)]"
-                      : "border-input-border bg-card text-foreground")
-                  }
-                  style={{ fontSize: "14px", minHeight: "44px" }}
-                >
-                  {l.toUpperCase()}
-                </button>
-              </span>
-            ))}
-          </div>
-          {langFailed && (
-            <p role="alert" className="mt-1 text-destructive" style={{ fontSize: "14px" }}>
-              {t("chat.lang_failed")}
-            </p>
-          )}
-          {onLogout && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onLogout();
-              }}
-              className="mt-2 min-h-[44px] w-full rounded-lg border border-input-border text-foreground"
-              style={{ fontSize: "14px" }}
-            >
-              {t("chat.logout")}
-            </button>
-          )}
-        </div>
       )}
     </div>
   );
