@@ -91,7 +91,7 @@ class PgRepos:
             if (await s.execute(stmt)).first() is None:
                 raise KeyError(key)
 
-    # users / sessions
+    # --- users（利用者） ---
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
         stmt = (
             insert(_users)
@@ -117,6 +117,25 @@ class PgRepos:
             user_id,
         )
 
+    async def set_user_role(self, user_id: int, role: str) -> None:
+        await self._update_existing(update(_users).where(_users.c.id == user_id).values(role=role).returning(_users.c.id), user_id)
+
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+        async with self._sm.begin() as s:
+            await s.execute(update(_users).where(_users.c.login_id.in_(login_ids)).values(role=role))
+
+    async def count_admins(self) -> int:
+        async with self._sm.begin() as s:
+            return await s.scalar(select(func.count()).select_from(_users).where(_users.c.role == "admin"))
+
+    async def list_admin_users(self) -> list[AdminUserRow]:
+        sessions = select(func.max(_sessions.c.created_at)).where(_sessions.c.user_id == _users.c.id).correlate(_users).scalar_subquery()
+        last = select(func.max(_convs.c.last_at)).where(_convs.c.user_id == _users.c.id).correlate(_users).scalar_subquery()
+        has_messages = select(_messages.c.id).where(_messages.c.conversation_id == _convs.c.id).exists()
+        count = select(func.count()).select_from(_convs).where(_convs.c.user_id == _users.c.id, has_messages).correlate(_users).scalar_subquery()
+        return await self._all(select(_users.c.id, _users.c.login_id, _users.c.display_name, _users.c.role, _users.c.created_at, func.greatest(sessions, last).label("last_active_at"), count.label("conversation_count")).order_by(_users.c.created_at.desc(), _users.c.id.desc()), AdminUserRow)
+
+    # --- sessions（ログインのセッション） ---
     async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
         stmt = (
             insert(_sessions)
@@ -134,7 +153,7 @@ class PgRepos:
                 update(_sessions).where(_sessions.c.token == token).values(revoked_at=at)
             )
 
-    # preferences
+    # --- preferences（嗜好） ---
     async def get_preferences(self, user_id: int) -> dict | None:
         async with self._sm.begin() as s:
             return await s.scalar(select(_prefs.c.state).where(_prefs.c.user_id == user_id))
@@ -148,7 +167,7 @@ class PgRepos:
         async with self._sm.begin() as s:
             await s.execute(stmt)
 
-    # conversations / messages
+    # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
         # started_at と last_at は同じ時刻（どちらもトランザクションの now()）
         stmt = insert(_convs).values(user_id=user_id, title=title).returning(*_convs.c)
@@ -207,12 +226,6 @@ class PgRepos:
     async def restore_conversation(self, conversation_id: int) -> None:
         await self._update_existing(update(_convs).where(_convs.c.id == conversation_id).values(deleted_at=None).returning(_convs.c.id), conversation_id)
 
-    async def restore_saved(self, saved_id: int) -> None:
-        await self._update_existing(update(_saved).where(_saved.c.id == saved_id).values(deleted_at=None).returning(_saved.c.id), saved_id)
-
-    async def rename_saved(self, saved_id: int, title: str) -> None:
-        await self._update_existing(update(_saved).where(_saved.c.id == saved_id).values(title=title).returning(_saved.c.id), saved_id)
-
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
         await self._update_existing(
             update(_convs)
@@ -222,6 +235,7 @@ class PgRepos:
             conversation_id,
         )
 
+    # --- messages（発話） ---
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
@@ -259,7 +273,7 @@ class PgRepos:
         )
         return await self._all(stmt, MessageRow)
 
-    # snapshots
+    # --- snapshots（プランの履歴） ---
     async def add_snapshot(
         self,
         conversation_id: int,
@@ -322,7 +336,7 @@ class PgRepos:
     async def get_snapshot(self, snapshot_id: int) -> SnapshotRow | None:
         return await self._one(select(_snapshots).where(_snapshots.c.id == snapshot_id), SnapshotRow)
 
-    # saved plans
+    # --- saved plans（登録したプラン） ---
     async def save_plan(
         self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
     ) -> SavedPlanRow:
@@ -367,7 +381,13 @@ class PgRepos:
         async with self._sm.begin() as s:
             await s.execute(update(_saved).where(_saved.c.id == saved_id).values(deleted_at=at))
 
-    # events
+    async def restore_saved(self, saved_id: int) -> None:
+        await self._update_existing(update(_saved).where(_saved.c.id == saved_id).values(deleted_at=None).returning(_saved.c.id), saved_id)
+
+    async def rename_saved(self, saved_id: int, title: str) -> None:
+        await self._update_existing(update(_saved).where(_saved.c.id == saved_id).values(title=title).returning(_saved.c.id), saved_id)
+
+    # --- events（実験のイベント） ---
     async def add_event(
         self, user_id: int, conversation_id: int | None, kind: str, data: dict
     ) -> None:
@@ -378,6 +398,17 @@ class PgRepos:
                 )
             )
 
+    # --- settings（アプリ設定） ---
+    async def get_setting(self, key: str) -> dict | None:
+        async with self._sm.begin() as s:
+            return await s.scalar(select(AppSetting.value).where(AppSetting.key == key))
+
+    async def set_setting(self, key: str, value: dict) -> None:
+        stmt = pg_insert(AppSetting).values(key=key, value=value)
+        async with self._sm.begin() as s:
+            await s.execute(stmt.on_conflict_do_update(index_elements=[AppSetting.key], set_={"value": value, "updated_at": func.now()}))
+
+    # --- 実験データの書き出し ---
     async def list_users(
         self, since: datetime | None, until: datetime | None, login_ids: list[str] | None
     ) -> list[UserRow]:
@@ -410,30 +441,3 @@ class PgRepos:
         """利用者の登録を削除済みも含め id 昇順で返す（設計書 2026-10-18 §3.3）。"""
         stmt = select(_saved).where(_saved.c.user_id == user_id).order_by(_saved.c.id)
         return await self._all(stmt, SavedPlanRow)
-
-    async def set_user_role(self, user_id: int, role: str) -> None:
-        await self._update_existing(update(_users).where(_users.c.id == user_id).values(role=role).returning(_users.c.id), user_id)
-
-    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
-        async with self._sm.begin() as s:
-            await s.execute(update(_users).where(_users.c.login_id.in_(login_ids)).values(role=role))
-
-    async def count_admins(self) -> int:
-        async with self._sm.begin() as s:
-            return await s.scalar(select(func.count()).select_from(_users).where(_users.c.role == "admin"))
-
-    async def get_setting(self, key: str) -> dict | None:
-        async with self._sm.begin() as s:
-            return await s.scalar(select(AppSetting.value).where(AppSetting.key == key))
-
-    async def set_setting(self, key: str, value: dict) -> None:
-        stmt = pg_insert(AppSetting).values(key=key, value=value)
-        async with self._sm.begin() as s:
-            await s.execute(stmt.on_conflict_do_update(index_elements=[AppSetting.key], set_={"value": value, "updated_at": func.now()}))
-
-    async def list_admin_users(self) -> list[AdminUserRow]:
-        sessions = select(func.max(_sessions.c.created_at)).where(_sessions.c.user_id == _users.c.id).correlate(_users).scalar_subquery()
-        last = select(func.max(_convs.c.last_at)).where(_convs.c.user_id == _users.c.id).correlate(_users).scalar_subquery()
-        has_messages = select(_messages.c.id).where(_messages.c.conversation_id == _convs.c.id).exists()
-        count = select(func.count()).select_from(_convs).where(_convs.c.user_id == _users.c.id, has_messages).correlate(_users).scalar_subquery()
-        return await self._all(select(_users.c.id, _users.c.login_id, _users.c.display_name, _users.c.role, _users.c.created_at, func.greatest(sessions, last).label("last_active_at"), count.label("conversation_count")).order_by(_users.c.created_at.desc(), _users.c.id.desc()), AdminUserRow)

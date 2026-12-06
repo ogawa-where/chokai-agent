@@ -58,7 +58,7 @@ class MemoryRepos:
         self._next[kind] = self._next.get(kind, 0) + 1
         return self._next[kind]
 
-    # users / sessions
+    # --- users（利用者） ---
     async def create_user(self, login_id: str, display_name: str, lang: str) -> UserRow:
         if await self.get_user_by_login(login_id) is not None:
             raise ValueError(f"login_id が重複: {login_id}")
@@ -75,6 +75,27 @@ class MemoryRepos:
     async def set_user_lang(self, user_id: int, lang: str) -> None:
         self._users[user_id] = dataclasses.replace(self._users[user_id], lang=lang)
 
+    async def set_user_role(self, user_id: int, role: str) -> None:
+        self._users[user_id] = dataclasses.replace(self._users[user_id], role=role)
+
+    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
+        for user in list(self._users.values()):
+            if user.login_id in login_ids:
+                await self.set_user_role(user.id, role)
+
+    async def count_admins(self) -> int:
+        return sum(u.role == "admin" for u in self._users.values())
+
+    async def list_admin_users(self) -> list[AdminUserRow]:
+        rows = []
+        for u in sorted(self._users.values(), key=lambda u: (u.created_at, u.id), reverse=True):
+            convs = [c for c in self._convs.values() if c.user_id == u.id]
+            times = [c.last_at for c in convs] + [s.created_at for s in self._sessions.values() if s.user_id == u.id]
+            count = sum(any(m.conversation_id == c.id for m in self._messages.values()) for c in convs)
+            rows.append(AdminUserRow(u.id, u.login_id, u.display_name, u.role, u.created_at, max(times, default=None), count))
+        return rows
+
+    # --- sessions（ログインのセッション） ---
     async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
         row = SessionRow(token, user_id, _now(), expires_at, None, is_admin)
         self._sessions[token] = row
@@ -87,7 +108,7 @@ class MemoryRepos:
         if token in self._sessions:
             self._sessions[token] = dataclasses.replace(self._sessions[token], revoked_at=at)
 
-    # preferences
+    # --- preferences（嗜好） ---
     async def get_preferences(self, user_id: int) -> dict | None:
         state = self._prefs.get(user_id)
         return None if state is None else copy.deepcopy(state)
@@ -95,7 +116,7 @@ class MemoryRepos:
     async def set_preferences(self, user_id: int, state: dict) -> None:
         self._prefs[user_id] = copy.deepcopy(state)
 
-    # conversations / messages
+    # --- conversations（会話） ---
     async def create_conversation(self, user_id: int, title: str) -> ConversationRow:
         now = _now()
         row = ConversationRow(self._id("conv"), user_id, now, now, title)
@@ -105,14 +126,14 @@ class MemoryRepos:
     async def get_conversation(self, conversation_id: int) -> ConversationRow | None:
         return self._convs.get(conversation_id)
 
+    async def latest_conversation(self, user_id: int) -> ConversationRow | None:
+        mine = [c for c in await self.list_conversations(user_id) if c.deleted_at is None]
+        return max(mine, key=lambda c: (c.last_at, c.id), default=None)
+
     async def list_conversations(self, user_id: int) -> list[ConversationRow]:
         return sorted(
             (c for c in self._convs.values() if c.user_id == user_id), key=lambda c: c.id
         )
-
-    async def latest_conversation(self, user_id: int) -> ConversationRow | None:
-        mine = [c for c in await self.list_conversations(user_id) if c.deleted_at is None]
-        return max(mine, key=lambda c: (c.last_at, c.id), default=None)
 
     async def list_conversation_items(self, user_id: int, limit: int = 50) -> list[ConversationItemRow]:
         with_messages = {m.conversation_id for m in self._messages.values()}
@@ -143,17 +164,12 @@ class MemoryRepos:
     async def restore_conversation(self, conversation_id: int) -> None:
         self._convs[conversation_id] = dataclasses.replace(self._convs[conversation_id], deleted_at=None)
 
-    async def restore_saved(self, saved_id: int) -> None:
-        self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], deleted_at=None)
-
-    async def rename_saved(self, saved_id: int, title: str) -> None:
-        self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], title=title)
-
     async def touch_conversation(self, conversation_id: int, at: datetime) -> None:
         self._convs[conversation_id] = dataclasses.replace(
             self._convs[conversation_id], last_at=at
         )
 
+    # --- messages（発話） ---
     async def add_message(
         self, conversation_id: int, role: str, content: str, meta: dict
     ) -> MessageRow:
@@ -188,7 +204,7 @@ class MemoryRepos:
             )
         ]
 
-    # snapshots
+    # --- snapshots（プランの履歴） ---
     async def add_snapshot(
         self,
         conversation_id: int,
@@ -214,6 +230,10 @@ class MemoryRepos:
         self._snapshots[row.id] = row
         return _snap_out(row)
 
+    async def latest_snapshot(self, conversation_id: int) -> SnapshotRow | None:
+        rows = await self.list_snapshots(conversation_id)
+        return rows[-1] if rows else None
+
     async def list_snapshots(self, conversation_id: int) -> list[SnapshotRow]:
         return [
             _snap_out(s)
@@ -223,15 +243,11 @@ class MemoryRepos:
             )
         ]
 
-    async def latest_snapshot(self, conversation_id: int) -> SnapshotRow | None:
-        rows = await self.list_snapshots(conversation_id)
-        return rows[-1] if rows else None
-
     async def get_snapshot(self, snapshot_id: int) -> SnapshotRow | None:
         row = self._snapshots.get(snapshot_id)
         return None if row is None else _snap_out(row)
 
-    # saved plans
+    # --- saved plans（登録したプラン） ---
     async def save_plan(
         self, user_id: int, conversation_id: int, snapshot_id: int, title: str, content_hash: str
     ) -> SavedPlanRow:
@@ -270,7 +286,13 @@ class MemoryRepos:
         if saved_id in self._saved:
             self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], deleted_at=at)
 
-    # events
+    async def restore_saved(self, saved_id: int) -> None:
+        self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], deleted_at=None)
+
+    async def rename_saved(self, saved_id: int, title: str) -> None:
+        self._saved[saved_id] = dataclasses.replace(self._saved[saved_id], title=title)
+
+    # --- events（実験のイベント） ---
     async def add_event(
         self, user_id: int, conversation_id: int | None, kind: str, data: dict
     ) -> None:
@@ -280,6 +302,14 @@ class MemoryRepos:
             )
         )
 
+    # --- settings（アプリ設定） ---
+    async def get_setting(self, key: str) -> dict | None:
+        return copy.deepcopy(self._settings.get(key))
+
+    async def set_setting(self, key: str, value: dict) -> None:
+        self._settings[key] = copy.deepcopy(value)
+
+    # --- 実験データの書き出し ---
     async def list_users(
         self, since: datetime | None, until: datetime | None, login_ids: list[str] | None
     ) -> list[UserRow]:
@@ -317,29 +347,3 @@ class MemoryRepos:
             (p for p in self._saved.values() if p.user_id == user_id),
             key=lambda p: p.id,
         )
-
-    async def set_user_role(self, user_id: int, role: str) -> None:
-        self._users[user_id] = dataclasses.replace(self._users[user_id], role=role)
-
-    async def set_roles_for_login_ids(self, login_ids: list[str], role: str) -> None:
-        for user in list(self._users.values()):
-            if user.login_id in login_ids:
-                await self.set_user_role(user.id, role)
-
-    async def count_admins(self) -> int:
-        return sum(u.role == "admin" for u in self._users.values())
-
-    async def get_setting(self, key: str) -> dict | None:
-        return copy.deepcopy(self._settings.get(key))
-
-    async def set_setting(self, key: str, value: dict) -> None:
-        self._settings[key] = copy.deepcopy(value)
-
-    async def list_admin_users(self) -> list[AdminUserRow]:
-        rows = []
-        for u in sorted(self._users.values(), key=lambda u: (u.created_at, u.id), reverse=True):
-            convs = [c for c in self._convs.values() if c.user_id == u.id]
-            times = [c.last_at for c in convs] + [s.created_at for s in self._sessions.values() if s.user_id == u.id]
-            count = sum(any(m.conversation_id == c.id for m in self._messages.values()) for c in convs)
-            rows.append(AdminUserRow(u.id, u.login_id, u.display_name, u.role, u.created_at, max(times, default=None), count))
-        return rows
