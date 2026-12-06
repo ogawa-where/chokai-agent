@@ -15,7 +15,7 @@ class RegisterRequest(BaseModel):
 
     @field_validator("display_name", mode="before")
     @classmethod
-    def clean_name(cls, value):
+    def clean_name(cls, value: object) -> object:
         """空白を除き、保存できない文字は入口で拒否する。"""
         if isinstance(value, str):
             if "\x00" in value:
