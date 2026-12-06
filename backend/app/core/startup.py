@@ -1,16 +1,20 @@
-"""起動時初期化（core層）。インデックス構築・モデルロードを1プロセス1回に固定する。
+"""起動時初期化（core層）。インデックス構築・モデルロード・DB 移行を1プロセス1回に固定し、共有物を配る。
 
-routers 層（FastAPI）からは lifespan を、usecases 層（ツール実装）からは
-get_knowledge_store() を使う。永続化（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2・§4.4）は
-init_db で移行してから Repos を1つ作り、get_repos() で配る。
+core 層は名目上は crud・usecases の下だが、この module は実質「組み立て役」で、crud の
+KnowledgeStore・activity_store・Repos（と db.get_repos）を import して、プロセスで1つの
+インスタンスを持つ（core→crud の向きはここと build_index.py に集まる）。移動はしていない。
+
+- 検索ナレッジ: init_knowledge_store / get_knowledge_store（usecases 層のツールが使う）
+- 計画データ: init_planning_data / data_freshness
+- 永続化（docs/superpowers/specs/2026-10-17-field-experiment-design.md §4.2・§4.4）:
+  init_db で alembic 移行してから Repos を1つ作り、get_repos() で配る（テストは set_repos で差し替え）。
+FastAPI の lifespan は app/main.py にある（core 層は fastapi を知らない）。
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from pathlib import Path
 
 from app.core.settings import Settings, get_settings
@@ -69,13 +73,6 @@ def reset_knowledge_store() -> None:
     """テスト用。プロセス内シングルトンを破棄する。"""
     global _store
     _store = None
-
-
-@asynccontextmanager
-async def lifespan(app=None) -> AsyncIterator[None]:  # noqa: ANN001  # pragma: no cover - routers 層から使う。app は使わず、core 層は fastapi を知らない
-    """FastAPI の lifespan。起動時にインデックスをロードする。"""
-    init_knowledge_store()
-    yield
 
 
 def init_planning_data(settings: Settings | None = None) -> PlanningData:
