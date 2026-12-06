@@ -50,12 +50,11 @@ JSON 1行 {"intent":"...","confidence":0〜1,"preference":"none または key"} 
 
 
 def build_intent_llm(settings):
-    from app.usecases.llm_pool import build_chat_model, endpoint_profile
-    _, url, model = endpoint_profile(settings)
+    from app.usecases.llm_pool import build_endpoint_model
     schema = Intent.model_json_schema()
     schema["required"] = list(schema["properties"])
-    return build_chat_model(
-        settings, base_url=url, api_key=settings.vllm_api_key, model=model,
+    return build_endpoint_model(
+        settings,
         temperature=0, max_tokens=64, timeout=3, max_retries=0, streaming=False,
         extra_body={'chat_template_kwargs': {'enable_thinking': False}},
         response_format={'type': 'json_schema', 'json_schema': {

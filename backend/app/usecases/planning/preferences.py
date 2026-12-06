@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date as Date
 
+from app.core.errors import ChokaiError
 from app.schemas.plan import VALUE_IDS, Dismissed, HistoryEntry, Interest, PlanAction, PlanState, ValueId
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
@@ -58,7 +59,7 @@ def area_name(data, area: str, lang: str = "ja") -> str:
 END_SUNSET = "sunset"
 
 
-class ActionError(ValueError):
+class ActionError(ChokaiError, ValueError):
     """操作の値が不正（routers が 422 にする）。"""
 
 

@@ -172,12 +172,14 @@ data: {"message": "AIサーバーに接続できませんでした。しばら�
 ```
 
 `error` の `code`（2026-10-18 追加）：`llm_unreachable`（vLLM 不達）・`llm_timeout`（vLLM の時間切れ）・`generic`（そのほか）。
+順番待ちで枠が取れなかったときは `chat_capacity`（`/chat` の SSE。`/plan` の SSE は利用者の重複なら `chat_busy`）。
 `message` は日本語の文のまま。画面は `code` から利用者の言語の文を選び、知らない `code` なら `message` を出す（設計書
 2026-10-17 §7.1）
 
 | イベント | 発生元（LangGraph astream_events との対応） | UI表示（FR-1.4） |
 |---|---|---|
 | `turn` | router（`prepare_turn` で user message を保存した後、他の全イベントより先に1回） | `user_message_id` を保持し、既存の代替手段である message_id 指定の cancel に使える。停止時は通常 client_turn_id の経路を使う |
+| `queue` | 生成枠が埋まっているときの順番待ち（`/chat` と、`Accept: text/event-stream` の `/plan`）。`turn` より前に流れる | `data: {"position": 2}` で待ち順を出し、`{"position": null}` で待ち終わり（このあと本編が始まる） |
 | `tool_start` | `on_tool_start` | 「🔍 ナレッジを探しています：…」の行（文言は frontend。`presearch` なら「場所が書かれていないので…」） |
 | `plan` | `on_tool_end`（`plan_day` のみ。`tool_end` の直前） | プランのカード・地図をクライアントが描く。状態（`plan_state`）はサーバが会話ごとに保存する（§2.1。クライアントは保存しない） |
 | `tool_end` | `on_tool_end` | バッジを完了状態に（`plan_day` は `hit_count`＝体験を置いた枠の数） |
@@ -185,6 +187,7 @@ data: {"message": "AIサーバーに接続できませんでした。しばら�
 | `answer_replace` | 本文を流し終えたあとの照合（通常のターン。プランのターンは下の例外だけ。21編 §17） | そのターンの吹き出しの本文を `text` で**置き換える**（下の契約） |
 | `done` | グラフ END 到達 | 出典リスト描画 |
 | `error` | 例外ハンドラ | エラー表示。`recoverable: true` なら再送ボタン |
+| `result` | `/plan` の SSE だけ。`done` の代わりに結果を1回流す | `data` は JSON 応答と同じ（`plan`・`snapshot_id`・`conversation_id`） |
 
 `finish_reason`: `stop`（通常）/ `budget`（二重予算による強制回答）/ `error`。
 

@@ -10,3 +10,7 @@ DB_UNAVAILABLE = "保存先に接続できません。しばらくしてから�
 
 # 保存先の停止とみなす例外。プログラムの誤り（RuntimeError など）は含めず 500 のまま見せる
 DB_ERRORS: tuple[type[Exception], ...] = (DBAPIError, OSError, ConnectionError)
+
+
+class ChokaiError(Exception):
+    """app 内の独自例外の共通の基底。組み込みの例外として捕まえている所は、多重継承で元の型も残す。"""
