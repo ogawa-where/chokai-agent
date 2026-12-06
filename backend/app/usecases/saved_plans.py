@@ -16,7 +16,7 @@ from app.core.errors import ChokaiError
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, SavedPlanRow, SnapshotRow, UserRow
 from app.schemas.plan import PlanPayload
-from app.usecases.conversations import ConversationNotFound, get_own_conversation
+from app.usecases.conversations import ConversationNotFound, SnapshotNotFound, get_own_snapshot
 from app.usecases.event_log import add_event_quietly
 from app.usecases.i18n import T as I18N
 from app.usecases.i18n import t
@@ -27,10 +27,6 @@ from app.usecases.state_merge import merge_state, split_state
 logger = logging.getLogger(__name__)
 
 SLOT_ORDER = {"morning": 0, "lunch": 1, "afternoon": 2}
-
-
-class SnapshotNotFound(ChokaiError, LookupError):
-    """snapshot が無い・その会話のものでない・他人の会話（routers は 404）。"""
 
 
 class NotSavable(ChokaiError, ValueError):
@@ -124,14 +120,11 @@ async def _record_event(repos: Repos, user_id: int, conversation_id: int, kind: 
 
 
 async def _own_snapshot(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int) -> SnapshotRow:
+    """get_own_snapshot と同じ。ただし他人の会話も SnapshotNotFound にする（routers は 404）。"""
     try:
-        conv = await get_own_conversation(repos, user, conversation_id)
+        return await get_own_snapshot(repos, user, conversation_id, snapshot_id)
     except ConversationNotFound as e:
         raise SnapshotNotFound(snapshot_id) from e
-    snap = await repos.get_snapshot(snapshot_id)
-    if snap is None or snap.conversation_id != conv.id:
-        raise SnapshotNotFound(snapshot_id)
-    return snap
 
 
 async def save(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int, now: datetime,

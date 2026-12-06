@@ -68,6 +68,10 @@ class ConversationNotFound(ChokaiError, LookupError):
     """会話が無い、または別の利用者の会話（routers は 404 にする）。"""
 
 
+class SnapshotNotFound(ChokaiError, LookupError):
+    """snapshot が無い、またはその会話のものでない（routers は 404 にする。saved_plans・routes と共通）。"""
+
+
 class TurnCancelled(ChokaiError):
     """A client cancelled before turn preparation completed."""
 
@@ -121,6 +125,15 @@ async def get_own_conversation(repos: Repos, user: UserRow, conversation_id: int
     if conv is None or conv.user_id != user.id or conv.deleted_at is not None:
         raise ConversationNotFound(conversation_id)
     return conv
+
+
+async def get_own_snapshot(repos: Repos, user: UserRow, conversation_id: int, snapshot_id: int) -> SnapshotRow:
+    """利用者自身の会話の snapshot を引く。会話が他人のものなら ConversationNotFound、snapshot が違えば SnapshotNotFound。"""
+    conv = await get_own_conversation(repos, user, conversation_id)
+    snap = await repos.get_snapshot(snapshot_id)
+    if snap is None or snap.conversation_id != conv.id:
+        raise SnapshotNotFound(snapshot_id)
+    return snap
 
 
 async def create_conversation(repos: Repos, user: UserRow, title: str | None = None) -> ConversationRow:

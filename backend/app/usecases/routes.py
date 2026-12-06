@@ -23,13 +23,12 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
-from app.core.errors import ChokaiError
 from app.crud import osrm_client
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, UserRow
 from app.schemas.plan import PlanPayload
 from app.schemas.route import LatLon, RouteLeg, RouteOriginItem, RoutePayload
-from app.usecases.conversations import get_own_conversation
+from app.usecases.conversations import SnapshotNotFound, get_own_snapshot  # noqa: F401 - routers が routes.SnapshotNotFound で捕まえる
 from app.usecases.i18n import t
 from app.usecases.planning.origin import return_point
 
@@ -166,10 +165,6 @@ def _leg(from_no: int, to_no: int, body: dict, *, profile: Literal["driving", "f
     )
 
 
-class SnapshotNotFound(ChokaiError, LookupError):
-    """snapshot が無い・その会話のものでない（routers は 404）。会話が他人のものなら ConversationNotFound。"""
-
-
 async def route_for_snapshot(
     repos: Repos,
     user: UserRow,
@@ -196,10 +191,7 @@ async def route_for_snapshot(
     - events に kind="route" を1件（出発点の座標・選び方 origin_mode（here|tap|station）・候補の id
       origin_ref・error_code を残す。§4.2・§6.3）。書けなくても道順は返す
     """
-    conv = await get_own_conversation(repos, user, conversation_id)
-    snap = await repos.get_snapshot(snapshot_id)
-    if snap is None or snap.conversation_id != conv.id:
-        raise SnapshotNotFound(snapshot_id)
+    snap = await get_own_snapshot(repos, user, conversation_id, snapshot_id)
     try:
         payload: PlanPayload | None = PlanPayload.model_validate(snap.payload)
     except ValidationError as e:
@@ -241,7 +233,7 @@ async def route_for_snapshot(
     try:
         # 設計書 2026-10-20 §4：同じ会話の events で自動要求の重複を抑える。
         duplicate = trigger == "auto" and origin is None and any(
-            e.conversation_id == conv.id and e.kind == "route"
+            e.conversation_id == snap.conversation_id and e.kind == "route"
             and e.data.get("snapshot_id") == snap.id
             and e.data.get("profile") == profile
             and e.data.get("trigger") == "auto" and e.data.get("origin") is None
@@ -249,7 +241,7 @@ async def route_for_snapshot(
             for e in await repos.list_events(user.id)
         )
         if not duplicate:
-            await repos.add_event(user.id, conv.id, "route", data)
+            await repos.add_event(user.id, snap.conversation_id, "route", data)
     except Exception as e:  # noqa: BLE001 - 記録の失敗で道順を止めない
         logger.warning("events（route）の書き込みに失敗: %s", e)
     return result
