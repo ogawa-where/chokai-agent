@@ -7,7 +7,6 @@ user message を保存し、既存の stream_chat_turn（シグネチャは変�
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import aclosing
@@ -24,6 +23,7 @@ from app.core.errors import DB_ERRORS
 from app.core.settings import Settings, get_settings
 from app.core.startup import get_repos
 from app.routers._deps import CurrentUser, db_unavailable, utcnow
+from app.routers._sse import ERROR_CODE_HEADER, SSE_HEADERS, admission_error, format_sse
 from app.schemas.chat import ChatRequest, ErrorEvent
 from app.schemas.plan import PlanPayload
 from app.usecases import answer_cards, conversations, llm_profile, plan_day
@@ -43,17 +43,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])
 _TurnRecord = TurnRecord  # tests/test_chat_turn.py が旧名で import するため残す
 
-# 04編 §4.5-5: この3つは必須
-SSE_HEADERS = {
-    "Cache-Control": "no-cache",
-    "X-Accel-Buffering": "no",
-    "Connection": "keep-alive",
-}
 # サーバが作った（または続けた）会話の id を返すヘッダ。発話の id は最初の turn イベントで返す。
 CONVERSATION_HEADER = "X-Conversation-Id"
-# SSE を開く前のエラーの識別子（too_long・conversation_not_found）。detail の文は日本語のまま、画面は
-# この code から利用者の言語の文を選ぶ（最終レビュー I3・設計書 2026-10-17 §7.1）
-ERROR_CODE_HEADER = "X-Error-Code"
 
 
 def validate_request(payload: ChatRequest, settings: Settings) -> None:
@@ -64,17 +55,6 @@ def validate_request(payload: ChatRequest, settings: Settings) -> None:
             detail=f"文字数の上限（{settings.max_request_chars}字）を超えています",
             headers={ERROR_CODE_HEADER: "too_long"},
         )
-
-
-def admission_error(exc: ChatBusy | ChatCapacity) -> HTTPException:
-    """生成枠に入れなかった（同じ利用者が生成中なら 409、待機期限超過なら 503）ときの HTTP 応答。SSE を開く前に返す。"""
-    code = "chat_busy" if isinstance(exc, ChatBusy) else "chat_capacity"
-    return HTTPException(status_code=409 if code == "chat_busy" else 503, detail=code,
-                         headers={ERROR_CODE_HEADER: code})
-
-
-def format_sse(event: dict) -> str:
-    return f"event: {event['event']}\ndata: {json.dumps(event['data'], ensure_ascii=False)}\n\n"
 
 
 @endpoint_turn(stream=True, settings_arg=2)
