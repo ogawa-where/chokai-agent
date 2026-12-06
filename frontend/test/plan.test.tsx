@@ -1,3 +1,4 @@
+import { getChatInput, getChatSend } from "./helpers/chat";
 // 1日プランの画面（docs/21 §8・D4）のテスト。
 // 器: backend の計画エンジンで作った本物の応答（test/fixtures/plan_*.json）。
 // Leaflet は jsdom で動かないので、地図は呼び出しを記録するだけの偽物に差し替える。
@@ -175,10 +176,10 @@ function sendWithPlan(plan: PlanPayload, text = "10月18日の日曜はどうで
 async function startPlan(plan: PlanPayload, postPlanMock = vi.fn()) {
   const onSend = sendWithPlan(plan);
   render(<ChatScreen onSend={onSend} postPlan={postPlanMock} />);
-  fireEvent.change(screen.getByTestId("chat-input"), {
+  fireEvent.change(getChatInput(), {
     target: { value: "今度の日曜、子どもと" },
   });
-  fireEvent.click(screen.getByTestId("chat-send"));
+  fireEvent.click(getChatSend());
   await screen.findByTestId("chat-plan-block");
   // タイプライターが吐き切って応答が確定するまで（それまでは操作できない）。
   await screen.findByTestId("chat-message-assistant", {}, { timeout: 3000 });
@@ -459,10 +460,10 @@ describe("会話の画面とプラン", () => {
   it("次の /chat には今回の発話だけを送る（plan_state は添えない）", async () => {
     setDesktop(true);
     const { onSend } = await startPlan(OK);
-    fireEvent.change(screen.getByTestId("chat-input"), {
+    fireEvent.change(getChatInput(), {
       target: { value: "もっと静かなところ" },
     });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
     // プランの状態は送らない（サーバが会話の最新のスナップショットから組み立てる）。
     expect(onSend.mock.calls[1]).toEqual(["もっと静かなところ", expect.any(Object)]);
@@ -502,10 +503,10 @@ describe("会話の画面とプラン", () => {
     ).toHaveTextContent(REMOVED.slots[0].title);
 
     // 会話の1行はサーバが保存する。次の /chat には今回の発話だけを送る。
-    fireEvent.change(screen.getByTestId("chat-input"), {
+    fireEvent.change(getChatInput(), {
       target: { value: "ありがとう" },
     });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.click(getChatSend());
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
     expect(onSend.mock.calls[1]).toEqual(["ありがとう", expect.any(Object)]);
   });
@@ -636,10 +637,10 @@ describe("会話の画面とプラン", () => {
     } as unknown as PlanPayload;
     const onSend = sendWithPlan(NEED_TIME, `${ask}（午後から）`);
     render(<ChatScreen onSend={onSend} />);
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.change(getChatInput(), { target: { value: "明日" } });
+    fireEvent.click(getChatSend());
     await screen.findByTestId("chat-plan-block");
-    await waitFor(() => expect(screen.getByTestId("chat-input")).not.toBeDisabled(), { timeout: 3000 });
+    await waitFor(() => expect(getChatInput()).not.toBeDisabled(), { timeout: 3000 });
     expect(screen.queryByTestId("chat-streaming")).toBeNull();
     expect(screen.getByTestId("chat-plan-notes")).toHaveTextContent(ask);
     expect(screen.getAllByText(ask, { exact: false })).toHaveLength(1);
@@ -659,10 +660,10 @@ describe("会話の画面とプラン", () => {
     } as unknown as PlanPayload;
     render(<LangProvider initial={lang}><ChatScreen loadLatest={noConversationNow}
       onSend={sendWithPlan(payload, `${ask}\n${hint}`)} /></LangProvider>);
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "2" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.change(getChatInput(), { target: { value: "2" } });
+    fireEvent.click(getChatSend());
     await screen.findByTestId("chat-plan-block");
-    await waitFor(() => expect(screen.getByTestId("chat-input")).not.toBeDisabled(), { timeout: 3000 });
+    await waitFor(() => expect(getChatInput()).not.toBeDisabled(), { timeout: 3000 });
     expect(screen.getByTestId("chat-plan-notes").textContent).toBe(`${ask}${lang === "en" ? " " : "　"}${hint}`);
     expect(screen.getAllByText(ask, { exact: false })).toHaveLength(1);
     expect(screen.getAllByText(hint, { exact: false })).toHaveLength(1);
@@ -683,10 +684,10 @@ describe("会話の画面とプラン", () => {
     const fact = "あぽん西浜の営業時間は6:00〜21:30です。";
     const onSend = sendWithPlan(NEED_TIME, `${ask}（午後から）\n\n${fact}`);
     render(<ChatScreen onSend={onSend} />);
-    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "明日、あぽん西浜は何時まで？" } });
-    fireEvent.click(screen.getByTestId("chat-send"));
+    fireEvent.change(getChatInput(), { target: { value: "明日、あぽん西浜は何時まで？" } });
+    fireEvent.click(getChatSend());
     await screen.findByTestId("chat-plan-block");
-    await waitFor(() => expect(screen.getByTestId("chat-input")).not.toBeDisabled(), { timeout: 3000 });
+    await waitFor(() => expect(getChatInput()).not.toBeDisabled(), { timeout: 3000 });
     const bubble = screen.getByTestId("chat-message-assistant");
     expect(bubble).toHaveTextContent(fact);
     expect(bubble).not.toHaveTextContent(ask);
@@ -840,7 +841,7 @@ describe("プランシートの閉じ方", () => {
     expect(screen.queryByTestId("plan-overlay")).toBeNull();
     expect(back).toHaveBeenCalledTimes(2);
     open();
-    act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+    void act(() => window.dispatchEvent(new PopStateEvent("popstate")));
     expect(screen.queryByTestId("plan-overlay")).toBeNull();
     expect(back).toHaveBeenCalledTimes(2);
     back.mockRestore();
