@@ -18,6 +18,8 @@ from app.usecases import accounts
 logger = logging.getLogger(__name__)
 
 SESSION_COOKIE = "session"
+# int64 の上限（id の入力は 1〜この値。超えると 422）。
+INT64_MAX = 2**63 - 1
 
 
 def db_unavailable() -> HTTPException:
@@ -64,5 +66,5 @@ async def require_admin(pair: tuple[accounts.UserRow, accounts.SessionRow] = Dep
 # 引数の型に使う別名（`user: CurrentUser`、`conversation_id: ConversationId`）。
 CurrentUser = Annotated[accounts.UserRow, Depends(current_user)]
 # パスの id は int64 の正の範囲（0 以下・上限超えは 422）。
-ConversationId = Annotated[int, Path(ge=1, le=2**63 - 1)]
-SavedPlanId = Annotated[int, Path(ge=1, le=2**63 - 1)]
+ConversationId = Annotated[int, Path(ge=1, le=INT64_MAX)]
+SavedPlanId = Annotated[int, Path(ge=1, le=INT64_MAX)]
