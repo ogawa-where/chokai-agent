@@ -42,28 +42,57 @@ export function detailMessage(status: number, payload: unknown): string {
   return t("err.http", { status });
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** 呼び出し元ごとの既存の通信・応答処理を指定する。省略時は health/model の扱い。 */
+interface RequestOptions {
+  credentials?: RequestCredentials;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+  unauthorized?: () => never;
+  networkMessage?: () => string;
+  wrapNetworkError?: boolean;
+  wrapBodyError?: boolean;
+  skip204?: boolean;
+  notFoundAsNull?: boolean;
+  response?: "text" | "json" | "none";
+  errorMessage?: (status: number, payload: unknown) => string;
+}
+
+export async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
+  const networkError = (cause: unknown): never => {
+    throw new ApiError(0, cause, (options.networkMessage ?? (() => t("err.network")))());
+  };
   let resp: Response;
   try {
     resp = await fetch(`${API_BASE}${path}`, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      ...(options.credentials === undefined ? {} : { credentials: options.credentials }),
+      headers: options.headers ?? (body === undefined ? undefined : { "content-type": "application/json" }),
       body: body === undefined ? undefined : JSON.stringify(body),
+      ...(options.timeoutMs === undefined ? {} : { signal: AbortSignal.timeout(options.timeoutMs) }),
     });
   } catch (cause) {
-    // ネットワーク到達不能（サーバ停止・CORS 等）。モックへは決してフォールバックしない。
-    throw new ApiError(
-      0,
-      cause,
-      t("err.network"),
-    );
+    if (options.wrapNetworkError === false) throw cause;
+    return networkError(cause);
   }
-  if (resp.status === 204) return undefined as T;
+  if (resp.status === 401) options.unauthorized?.();
+  if (resp.status === 404 && options.notFoundAsNull) return null as T;
+  if (resp.status === 204 && options.skip204 !== false) return undefined as T;
 
-  const text = await resp.text();
-  const payload: unknown = text ? safeJson(text) : undefined;
+  let payload: unknown;
+  if (options.response !== "none") {
+    try {
+      if (options.response === "json") payload = await resp.json();
+      else {
+        const text = await resp.text();
+        payload = text ? safeJson(text) : undefined;
+      }
+    } catch (cause) {
+      if (!options.wrapBodyError) throw cause;
+      return networkError(cause);
+    }
+  }
   if (!resp.ok) {
-    throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
+    throw new ApiError(resp.status, payload, (options.errorMessage ?? detailMessage)(resp.status, payload));
   }
   return payload as T;
 }
