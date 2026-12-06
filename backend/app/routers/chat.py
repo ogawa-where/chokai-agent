@@ -2,6 +2,7 @@
 
 ログイン必須（Cookie が無ければ SSE を開く前に 401）。conversations.prepare_turn で会話を用意して
 user message を保存し、既存の stream_chat_turn（シグネチャは変えない）のイベントをそのまま流しながら、
+生成枠を予約し、順番待ちの間は `queue` イベントを流す（枠が無ければ 409/503）。
 `plan` で snapshot を、`done` の直前に assistant の最終の文（answer_replace 後）を保存する。
 """
 from __future__ import annotations

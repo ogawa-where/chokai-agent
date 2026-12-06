@@ -1,4 +1,4 @@
-"""画面上の操作を、本人の会話に結び付けて記録する。"""
+"""POST /events — 画面上の操作（タイムラインのタップ）を、本人の会話に結び付けて記録する（204）。"""
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response
