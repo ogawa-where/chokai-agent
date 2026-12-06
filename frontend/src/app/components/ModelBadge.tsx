@@ -38,7 +38,7 @@ export function ModelBadge({ isAdmin, refreshKey = 0 }: { isAdmin?: boolean; ref
   const active = state.models.find(m => m.id === state.active);
   const label = (m: PublicModelState["models"][number]) => lang === "ja" ? m.label_ja : m.label_en;
   return <div ref={root} className="model-badge" onBlur={e => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
+    if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
   }} onKeyDown={e => {
     if (e.key === "Escape") { e.preventDefault(); setOpen(false); trigger.current?.focus(); }
     if (open && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {

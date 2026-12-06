@@ -117,7 +117,7 @@ it("records, posts raw audio, inserts and focuses without sending a chat", async
 });
 it("replaces the selection at the cursor with a leading space", async () => {
   render(<Composer />);
-  const input = screen.getByTestId("input") as HTMLTextAreaElement;
+  const input = screen.getByTestId<HTMLTextAreaElement>("input");
   fireEvent.change(input, { target: { value: "前置換後" } });
   input.setSelectionRange(1, 3);
   await start();

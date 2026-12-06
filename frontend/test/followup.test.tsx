@@ -111,7 +111,7 @@ const DONE: DonePayload = {
 };
 
 function setDesktop(desktop: boolean) {
-  window.matchMedia = ((query: string) => ({
+  window.matchMedia = (query: string) => ({
     matches: desktop && query.includes("min-width"),
     media: query,
     onchange: null,
@@ -120,7 +120,7 @@ function setDesktop(desktop: boolean) {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  });
 }
 
 const originalMatchMedia = window.matchMedia;
