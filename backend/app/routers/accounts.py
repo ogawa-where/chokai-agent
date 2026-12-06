@@ -1,6 +1,7 @@
 """登録・ログイン・ログアウト・ログイン中の利用者（routers層）。
 
 docs/superpowers/specs/2026-10-17-field-experiment-design.md §3.1。管理者はパスワードで確認する。
+POST /auth/register・/login・/logout、GET /auth/me、PUT /auth/interests・/auth/lang。
 セッションのトークンは HttpOnly Cookie `session`（SameSite=Lax・Path=/・7日。公開時は Secure）。
 """
 from __future__ import annotations
@@ -16,6 +17,12 @@ from app.usecases import accounts
 from app.usecases.i18n import t
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _me_response(user, is_admin: bool) -> MeResponse:  # noqa: ANN001  # UserRow.role は str・MeResponse.role は Literal で、型を付けると basedpyright が不整合を出す
+    return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang,
+                      role=user.role, is_admin=is_admin)
+
 
 def _set_session_cookie(response: Response, token: str) -> None:
     response.set_cookie(
@@ -55,8 +62,7 @@ async def login(payload: LoginRequest, response: Response, request: Request,
         raise HTTPException(status_code=404, detail=t("auth.name_not_found", lang))
     user, token = result
     _set_session_cookie(response, token)
-    return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang,
-                      role=user.role, is_admin=await accounts.token_is_admin(get_repos(), user, token))
+    return _me_response(user, await accounts.token_is_admin(get_repos(), user, token))
 
 
 @router.post("/logout")
@@ -72,7 +78,7 @@ async def logout(request: Request, response: Response) -> dict:
 @router.get("/me", response_model=MeResponse)
 async def me(pair=Depends(current_session)) -> MeResponse:  # noqa: ANN001  # UserRow.role は str・MeResponse.role は Literal で、型を付けると basedpyright が不整合を出す
     user, session = pair
-    return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang, role=user.role, is_admin=accounts.session_is_admin(user, session))
+    return _me_response(user, accounts.session_is_admin(user, session))
 
 
 @router.put("/interests", status_code=204)

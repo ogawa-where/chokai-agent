@@ -116,3 +116,17 @@ def active_profile(settings=None) -> tuple[str, str, str]:
 def message_meta() -> dict:
     key, _, model = active_profile()
     return {"llm_profile": key, "llm_model": model}
+
+
+def model_options(settings=None) -> list[dict]:
+    """composer に出すモデルの選択肢（くわしい・はやい）。表示名は設定のモデル名から引く。"""
+    settings = settings or get_settings()
+    names = settings.model_display_names
+    return [
+        {"id": "detailed", "display_name": names.get(settings.vllm_model, settings.vllm_model), "label_ja": "くわしい", "label_en": "Detailed",
+         "description_ja": "説明がていねいで正確。返事は少しゆっくり",
+         "description_en": "thorough and accurate, slower replies"},
+        {"id": "fast", "display_name": names.get(settings.vllm_fast_model, settings.vllm_fast_model), "label_ja": "はやい", "label_en": "Fast",
+         "description_ja": "返事が速い軽いモデル",
+         "description_en": "lightweight, quick replies"},
+    ]
