@@ -43,6 +43,7 @@ from datetime import datetime
 from app.crud.knowledge_store import load_aliases
 from app.usecases.lang import english_names
 from app.usecases.planning.render import rule_text  # 規則の文の選び方は計画と同じ（1か所）
+from app.usecases.text import nfkc
 
 logger = logging.getLogger(__name__)
 
@@ -50,10 +51,6 @@ MAX_CAVEATS = 2
 LEVEL_RANK = {"stop": 0, "caution": 1, "check": 2}
 OUTDOOR_ZONES = frozenset({"foothill", "mountain", "summit"})
 MOUNTAIN_ZONES = frozenset({"mountain", "summit"})
-
-
-def _nfkc(s: str) -> str:
-    return unicodedata.normalize("NFKC", s or "")
 
 
 # ---------------------------------------------------------------------------
@@ -111,7 +108,7 @@ _MONTH_EN_RE = re.compile(r"\b(?:(?:in|during|early|mid|late|end of|beginning of
 
 def question_months(question: str) -> tuple[int, ...]:
     """問いに出る月（「12月」「冬」「in December」）。出なければ空。"""
-    t = _nfkc(question)
+    t = nfkc(question)
     months: list[int] = [int(m) for m in re.findall(r"(?<![0-9])(1[0-2]|[1-9])月", t)]
     e = _en_text(question)
     for m in _MONTH_EN_RE.finditer(e):
@@ -181,7 +178,7 @@ STRONG_DOING_EN = re.compile(r"\b(?:want to|wanna|would like to|i'?d like to|pla
 
 def _en_text(s: str) -> str:
     """英語の語の照合用: NFKC・長音記号を外す（ō→o）・小文字・記号を空白に（' と : は残す）。"""
-    t = unicodedata.normalize("NFKD", _nfkc(s))
+    t = unicodedata.normalize("NFKD", nfkc(s))
     t = "".join(c for c in t if not unicodedata.combining(c)).lower()
     t = t.replace("’", "'")
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9':]+", " ", t)).strip()
@@ -420,7 +417,7 @@ PRESENT_EN: dict[str, tuple[tuple[str, ...], ...]] = {
 
 
 def is_present(rule_id: str, answer: str) -> bool:
-    a = _nfkc(answer)
+    a = nfkc(answer)
     if any(all(re.search(p, a) for p in group) for group in PRESENT.get(rule_id, ())):
         return True
     e = a.lower().replace("’", "'")
@@ -453,7 +450,7 @@ def _site_terms(data) -> dict[str, str]:
             seen.setdefault(w, set()).add(sid)
 
     for s in data.sites.values():
-        for w in _SITE_SPLIT.split(_nfkc(s.name)):
+        for w in _SITE_SPLIT.split(nfkc(s.name)):
             w = re.sub(r"[0-9]+合目$", "", w)
             add(w, s.id)
             short = _SHORT_SUFFIX.sub("", w)
@@ -538,7 +535,7 @@ def _en_place_terms() -> dict[str, str]:
 
 def english_place_words(question: str) -> list[str]:
     """英語の問いに出る地名を日本語の語にして返す（長い語から当て、重なる短い語は数えない）。"""
-    if not re.search(r"[A-Za-z]", _nfkc(question)):
+    if not re.search(r"[A-Za-z]", nfkc(question)):
         return []
     e = f" {_en_text(question)} "
     found: list[tuple[int, int, str]] = []
@@ -605,7 +602,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
             logger.debug("caveats: associated_place を使えなかった", exc_info=True)
             name = None
         if name:
-            ids = [sid for sid, s in data.sites.items() if name in _nfkc(s.name)][:1]
+            ids = [sid for sid, s in data.sites.items() if name in nfkc(s.name)][:1]
     return [data.sites[i] for i in ids], named
 
 
@@ -616,7 +613,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
 
 def is_doing_question(question: str) -> bool:
     """行く・する話か（歴史・由来・名前だけの問いには注意を足さない）。"""
-    t = _nfkc(question)
+    t = nfkc(question)
     e = _en_text(question)
     safety = _has(BEAR, BEAR_EN, t, e) or _has(SIGNAL, SIGNAL_EN, t, e)
     if _has(HISTORY, HISTORY_EN, t, e) and not _has(STRONG_DOING, STRONG_DOING_EN, t, e):
@@ -628,7 +625,7 @@ def is_doing_question(question: str) -> bool:
 
 
 def _context(question: str, now: datetime, data) -> _Ctx:
-    t = _nfkc(question)
+    t = nfkc(question)
     sites, named = _subject_sites(question, data)
     sids = {s.id for s in sites} if named else set()
     site_rules = frozenset(r for a in data.activities.values() if sids & set(a.site_ids) for r in a.rule_ids)

@@ -40,6 +40,7 @@ from app.usecases.planning.edits import (
 from app.usecases.planning.gates import evaluate, evening_ok, required_minutes
 from app.usecases.planning.scoring import base_score, penalty, weighted
 from app.usecases.planning.travel import _km
+from app.usecases.text import reply_key
 
 if TYPE_CHECKING:
     from app.core.settings import Settings
@@ -153,13 +154,9 @@ def _starts(row):
     return int(row.start.replace(':', ''))
 
 
-def _reply_key(text):
-    return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', text).casefold())
-
-
 def distinct_edit_reply(text, previous, lang='ja'):
     """最終表示文で比較する。句読点や空白だけが違う返答も反復とみなす。"""
-    if previous and _reply_key(text) == _reply_key(previous):
+    if previous and reply_key(text) == reply_key(previous):
         return ('Changing the departure time or choosing another area may help; the current plan stays while you choose.' if lang == 'en' else '出発時刻や地域を変える方法があります。選び直す間は今のプランを残します。')
     return text
 
@@ -1144,7 +1141,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
     recent = [e.get('reply', '') for e in shown.plan_state.edits[-3:]]
     recent += turn.recent_assistant[-3:] + [turn.prev_assistant, shown.change_note or '']
     single_fewer = len(old) == 1 and any(o.op == 'fewer' for o in ops) and not changed
-    repeated = any(_reply_key(reply) == _reply_key(p) for p in recent if p)
+    repeated = any(reply_key(reply) == reply_key(p) for p in recent if p)
     concrete = result.question and any(o.action.kind == 'edit' for o in result.question.options)
     if single_fewer or (wants_more and not changed and (not concrete or repeated) and not any(o.kind == 'sea' for o in ops)):
         candidates = sorted(data.activities.values(), key=lambda a: (
@@ -1269,7 +1266,7 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
     elif not stable:
         reply = compact_edit_reply(reply, lang)
     previous = recent
-    if lunch_requested and not changed and lunch and any(_reply_key(reply) == _reply_key(p) for p in previous if p):
+    if lunch_requested and not changed and lunch and any(reply_key(reply) == reply_key(p) for p in previous if p):
         # 計画52：同じお昼の依頼の繰り返しは、出発時刻の一般の案ではなく、お昼の事情と選べる案で言い直す。
         name = data.lunch_spots[lunch.spot_id].name.get(lang, lunch.name) if lunch.spot_id in data.lunch_spots else lunch.name
         others = [label for label, spec in options if spec and spec.target != 'packed']
@@ -1281,11 +1278,11 @@ def _run_plan_edit(ops: list[PlanEditOp], turn: PlanTurn, settings: Settings | N
             variants = [f'お昼は{name}にしています。行程の途中で、移動と営業時間に合う体験つきのお昼の場所です。'
                         + (f"「{'」か「'.join(others)}」にも替えられます。" if others else 'お弁当にするなら下から選べます。'),
                         f'お昼の場所は{name}のままです。' + (f"確かめたほかの案は「{'」か「'.join(others)}」です。" if others else '確かめたほかの案はお弁当だけです。')]
-        reply = next((v for v in variants if not any(_reply_key(v) == _reply_key(p) for p in previous if p)), reply)
-    if lunch_failure and any(_reply_key(reply) == _reply_key(p) for p in previous if p):
+        reply = next((v for v in variants if not any(reply_key(v) == reply_key(p) for p in previous if p)), reply)
+    if lunch_failure and any(reply_key(reply) == reply_key(p) for p in previous if p):
         reply = alternative.strip() + (' ' if lang == 'en' else '') + explanation
-    if not time_ack and not lunch_failure and not already_notes and any(_reply_key(reply) == _reply_key(p) for p in previous if p):
-        reply = distinct_edit_reply(reply, next(p for p in previous if p and _reply_key(reply) == _reply_key(p)), lang)
+    if not time_ack and not lunch_failure and not already_notes and any(reply_key(reply) == reply_key(p) for p in previous if p):
+        reply = distinct_edit_reply(reply, next(p for p in previous if p and reply_key(reply) == reply_key(p)), lang)
     # 帰路だけが日の入りを越える場合も同じ注意を一度だけ表示する。
     context = PlanContext.build(data, result.plan_state, now, weather)
     if result.return_leg and int(result.return_leg.time.split(':')[0]) * 60 + int(result.return_leg.time.split(':')[1]) > context.sun.sunset and not any(n.rule_id == 'PLAN-EVENING' for n in result.day_checks):

@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+from app.usecases.text import nfkc
+
 TOPICS = {
     'pets': {'犬', 'いぬ', 'わんちゃん', 'ワンちゃん', 'ワンコ', 'ペット', 'dog', 'pet'},
     'accessibility': {'車椅子', '車いす', 'バリアフリー', '足が悪い', '杖', '歩くのが大変', 'ベビーカー', 'wheelchair'},
@@ -30,7 +32,7 @@ def conditional_consultation(text):
     return bool(re.search(r'(?:雨|子ども|子供|車なし|午後だけ|一人).*(?:でも|で)(?:楽しめる|行ける|遊べる)|\b(?:can|could).*(?:enjoy|go|visit|have fun).*(?:rain|children|kids|without a car|afternoon|alone)', text, re.I))
 
 def question_not_plan(text, lang='ja', *, include_place=True):
-    text = unicodedata.normalize('NFKC', text or '').strip()
+    text = nfkc(text).strip()
     from app.usecases.planning.edit_parse import quoted_question
     if quoted_question(text):
         return True
