@@ -15,6 +15,8 @@ from app.core.startup import get_repos
 from app.routers._deps import CurrentUser
 from app.schemas.route import RouteOriginItem, RoutePayload, RouteRequest
 from app.usecases import conversations, routes
+from app.usecases.places import search_places
+from app.usecases.planning.out_of_area import known_place
 
 router = APIRouter(prefix="/route", tags=["route"])
 
@@ -40,8 +42,6 @@ async def get_origins(user: CurrentUser) -> list[RouteOriginItem]:
 
 @router.get("/places")
 async def get_places(user: CurrentUser, q: str = Query(default="", max_length=200), limit: int = Query(default=10, ge=1, le=50)):
-    from app.usecases.places import search_places
-    from app.usecases.planning.out_of_area import known_place
     outside = known_place(q)
     if outside:
         return {'out_of_area': outside}

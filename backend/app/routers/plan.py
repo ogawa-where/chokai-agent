@@ -22,6 +22,7 @@ from app.schemas.plan import PlanRequest, PlanResponse
 from app.usecases import conversations, llm_profile
 from app.usecases.chat_limit import ChatBusy, ChatCapacity, configured_limiter, plan_admission
 from app.usecases.i18n import t
+from app.usecases.llm_pool import pick_llm_endpoint
 from app.usecases.planning.preferences import ActionError
 
 logger = logging.getLogger(__name__)
@@ -94,7 +95,6 @@ async def _plan_stream(payload, background_tasks, user):
 async def _post_plan(payload, background_tasks, user):
     if get_settings().question_writer and llm_profile.state.switching:
         raise HTTPException(status_code=503, detail=t("model.switching", user.lang))
-    from app.usecases.llm_pool import pick_llm_endpoint
     try:
         with pick_llm_endpoint(get_settings(), payload.conversation_id):
             result = await conversations.apply_plan_action(
