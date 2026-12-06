@@ -133,7 +133,7 @@ async def set_onboarding_interests(repos: Repos, user_id: int, tags: list[str]) 
         try:
             await repos.add_event(user_id, None, "value_observed", {
                 "value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"})
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - 値イベントの保存失敗は記録して続ける
             logger.warning("value event write failed: %s", e)
 
 

@@ -81,7 +81,7 @@ async def transcribe(repos, user, url, body, content_type, lang, started):
             'duration_s': round(duration / 1000, 1), 'chars': len(text), 'lang': language,
             'latency_ms': int((time.monotonic() - started) * 1000),
         })
-    except Exception:
+    except Exception:  # noqa: BLE001 - 統計イベントの保存失敗は記録して続ける
         # 例外本文にも機密情報が入り得るので出さない。
         logger.warning('音声入力の統計イベントを保存できませんでした')
     return dict(text=text, language=language, duration_ms=duration)

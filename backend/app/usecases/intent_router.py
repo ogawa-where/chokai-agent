@@ -55,7 +55,7 @@ async def classify_intent(text: str, context: dict, *, llm=None, settings=None) 
         return Intent.model_validate_json(reply.content)
     try:
         return await asyncio.wait_for(invoke(), timeout=3)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - 意図判定の失敗・時間切れは記録して None で続ける
         logger.warning("意図判定を省略: %s", type(exc).__name__)
         return None
 

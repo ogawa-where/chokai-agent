@@ -659,7 +659,7 @@ def data_freshness(data: PlanningData, today: dt.date | None = None,
                 soon.append(item)
     gone = {i.id for i in expired}
     soon = [i for i in soon if i.id not in gone]  # 切れたものは「間もなく」に重ねない
-    key = lambda i: (i.date, i.id)  # noqa: E731
+    key = lambda i: (i.date, i.id)
     return DataFreshness(checked_at=today_s, expired=tuple(sorted(expired, key=key)),
                          expiring_soon=tuple(sorted(soon, key=key)))
 

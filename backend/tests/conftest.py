@@ -72,7 +72,7 @@ def _db_skip_reason() -> str:
     try:
         asyncio.run(probe())
         _db_unreachable = ""
-    except Exception as e:  # 接続できない理由は問わず skip
+    except Exception as e:  # noqa: BLE001 - 接続できない理由は問わず skip
         _db_unreachable = f"{DB_URL_ENV} に接続できない: {e!r}"
     return _db_unreachable
 

@@ -172,7 +172,7 @@ async def _sse_stream(repos, prep: conversations.TurnPrep, settings: Settings,
                         event = {**event, "data": data}
                         await conversations.record_answer(repos, prep, "".join(record.parts), record.meta(data))
                         record.answer_saved = True
-                except Exception:  # noqa: BLE001 - 保存の失敗は既存の error イベントで返す
+                except Exception:  # 保存の失敗は既存の error イベントで返す
                     logger.exception("会話の保存に失敗したためターンを打ち切った")
                     yield format_sse({"event": "error",
                                       "data": ErrorEvent(message=ERROR_GENERIC, recoverable=True,

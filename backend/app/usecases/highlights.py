@@ -56,7 +56,7 @@ def compute_highlights(text: str, user_text: str, *, lang: str,
     """Return at most three nonoverlapping spans; malformed input fails closed."""
     try:
         return _compute(text, user_text, lang, tool_texts, exclude_from, plan_payload, plan_mode)
-    except Exception:
+    except Exception:  # noqa: BLE001 - 強調の計算に失敗したら空で返す
         return []
 
 

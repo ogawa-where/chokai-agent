@@ -26,7 +26,7 @@ from app.usecases.plan_day import (
 )
 from app.usecases.planning.engine import plan
 from tests import planning_fakes as fake
-from tests.chat_fakes import ScriptedChatModel, collect, store  # noqa: F401
+from tests.chat_fakes import ScriptedChatModel, collect, store
 
 
 def load_cases():
@@ -96,7 +96,7 @@ def test_dialogue_l1(case, store):
     """全失敗に id と仕様上の why を添える（§5.2）。"""
     try:
         _run_case(case, store)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - 失敗に case の id と why を添えて pytest.fail にする
         pytest.fail(f"{case['id']} — {case.get('why', '(why 未指定)')}\n{type(exc).__name__}: {exc}", pytrace=True)
 
 

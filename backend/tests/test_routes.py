@@ -306,17 +306,17 @@ def test_haversine_same_place_threshold():
 # ---------------------------------------------------------------------------
 # POST /route・GET /route/origins（計画5 Task 3。設計書 §6.3・§4.2）
 # ---------------------------------------------------------------------------
-import asyncio  # noqa: E402
-import shutil  # noqa: E402
+import asyncio
+import shutil
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from app.core.settings import get_settings  # noqa: E402
-from app.core.startup import set_repos  # noqa: E402
-from app.crud.activity_store import DataIntegrityError, load_planning_data  # noqa: E402
-from app.crud.repos_memory import MemoryRepos  # noqa: E402
-from app.main import create_app  # noqa: E402
-from app.routers import route as route_router  # noqa: E402
+from app.core.settings import get_settings
+from app.core.startup import set_repos
+from app.crud.activity_store import DataIntegrityError, load_planning_data
+from app.crud.repos_memory import MemoryRepos
+from app.main import create_app
+from app.routers import route as route_router
 
 DISABLED = "ルート検索は使えません"
 TOHOKU = {"lat": (37.5, 41.5), "lon": (138.5, 142.5)}

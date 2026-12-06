@@ -26,15 +26,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sim  # noqa: E402  （backend・tests を sys.path に入れる）
+import sim  # （backend・tests を sys.path に入れる）
 
-from app.schemas.plan import VALUE_IDS, PlanAction, PlanState  # noqa: E402
-from app.usecases.planning import assemble  # noqa: E402
-from app.usecases.planning import preferences as prefs  # noqa: E402
-from app.usecases.planning.context import PlanContext  # noqa: E402
-from app.usecases.planning.dates import JST  # noqa: E402
-from app.usecases.planning.engine import plan  # noqa: E402
-from app.usecases.planning.experience import decide  # noqa: E402
+from app.schemas.plan import VALUE_IDS, PlanAction, PlanState
+from app.usecases.planning import assemble
+from app.usecases.planning import preferences as prefs
+from app.usecases.planning.context import PlanContext
+from app.usecases.planning.dates import JST
+from app.usecases.planning.engine import plan
+from app.usecases.planning.experience import decide
 
 OUT = Path(__file__).resolve().parent / "results" / "value_coverage"
 
@@ -249,7 +249,7 @@ def report(m: dict) -> str:
             L.append(f"| {v} | {_f(r['A_any'])} | {_f(r['B_any'])} | {_f(r['C_any'])} | {_f(r['ceiling_any'])} | "
                      f"{_f(r['A_all'])} | {_f(r['B_all'])} | {_f(r['C_all'])} | {_f(r['ceiling_all'])} | "
                      f"{_f(r['changed_AB'])} | {r['n']} |")
-        avg = lambda k: sum(r[k] or 0 for r in m["pairs"].values()) / len(m["pairs"])  # noqa: E731
+        avg = lambda k: sum(r[k] or 0 for r in m["pairs"].values()) / len(m["pairs"])
         L += ["", f"組の平均: any A {_f(avg('A_any'))} → B {_f(avg('B_any'))} → C {_f(avg('C_any'))}（天井 "
                   f"{_f(avg('ceiling_any'))}）、all A {_f(avg('A_all'))} → B {_f(avg('B_all'))} → C "
                   f"{_f(avg('C_all'))}（天井 {_f(avg('ceiling_all'))}）"]
@@ -260,7 +260,7 @@ def report(m: dict) -> str:
               "| 価値 | B 体験の数（件数: プラン数） | C 体験の数 |", "| --- | --- | --- |"]
         for v in [x for x in m["count_hist"] if "," not in x]:
             h = m["count_hist"][v]
-            fmt = lambda d: " ".join(f"{k}:{d[k]}" for k in sorted(d))  # noqa: E731
+            fmt = lambda d: " ".join(f"{k}:{d[k]}" for k in sorted(d))
             L.append(f"| {v} | {fmt(h.get('B', {}))} | {fmt(h.get('C', {}))} |")
     return "\n".join(L) + "\n"
 

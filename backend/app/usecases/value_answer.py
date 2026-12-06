@@ -59,5 +59,5 @@ async def classify_values_answer(llm, text: str, lang: str) -> tuple[list[ValueI
         return [v for v in likes if v not in overlap][:2], [v for v in dislikes if v not in overlap]
     except asyncio.CancelledError:
         raise
-    except Exception:
+    except Exception:  # noqa: BLE001 - 解釈できなければ None で続ける
         return None

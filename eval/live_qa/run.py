@@ -83,12 +83,12 @@ def main(src, dst):
             for text in case["turns"]:
                 try:
                     conv, out = chat(client, conv, text)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - 失敗はそのターンの記録に残して続ける
                     out = {"error": repr(e)}
                 turns.append({"user": text, **out})
                 try:
                     advance_plan(client, conv, out.get('plan'), turns)
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - 失敗はそのターンの記録に残して続ける
                     turns.append({'auto_choice': True, 'error': repr(e)})
                 if any(t.get('stuck') for t in turns):
                     break

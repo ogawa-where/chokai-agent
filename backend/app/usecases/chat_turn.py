@@ -636,7 +636,7 @@ def build_graph(
                 message = await tool.ainvoke(call, config)
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 先の検索に失敗しても従来の流れで続ける
+        except Exception:  # 先の検索に失敗しても従来の流れで続ける
             logger.exception("placeless: 先の検索に失敗した")
             return {}
         content = str(getattr(message, "content", message))
@@ -757,7 +757,7 @@ def build_graph(
                     message = await tool.ainvoke(_filter_tool_args(tool, call), config)
                 except asyncio.CancelledError:
                     raise
-                except Exception:  # noqa: BLE001 - ツール側で拾えなかった異常（04編 §5）
+                except Exception:  # ツール側で拾えなかった異常（04編 §5）
                     logger.exception("ツール実行に失敗: %s", call["name"])
                     ctx.errors.append(call["name"])
                     message = ToolMessage(
@@ -1229,7 +1229,7 @@ async def _placeless_hint(turn: PlanTurn, messages: Sequence[Any], settings: Set
         return placeless_hint(turn.user_text, texts[:-1], payload=payload, settings=settings)
     except asyncio.CancelledError:
         raise
-    except Exception:  # noqa: BLE001 - 指示が作れなくても会話は続ける
+    except Exception:  # 指示が作れなくても会話は続ける
         logger.exception("placeless: 指示を作れなかった")
         return None
 
@@ -1268,7 +1268,7 @@ def subject_sites(user_text: str, data, settings: Settings | None = None) -> lis
         return found
     try:
         short = associated_place(user_text, data, settings=settings)
-    except Exception:  # noqa: BLE001 - 見つからなければ場所なし
+    except Exception:  # 見つからなければ場所なし
         logger.exception("subject_sites: associated_place に失敗した")
         short = None
     if not short:
@@ -1312,7 +1312,7 @@ def _turn_sources(tool_texts: list[str], user_text: str, messages: Sequence[Any]
     data = get_planning_data(settings)
     try:
         region = region_scope(user_text, data, settings)
-    except Exception:  # noqa: BLE001 - 県が決められなくても照合は続ける
+    except Exception:  # 県が決められなくても照合は続ける
         logger.exception("region_scope に失敗した")
         region = None
     return TurnSources(tool_texts=tool_texts, user_text=user_text, history_text=_history_text(messages),
@@ -1360,7 +1360,7 @@ def recheck_needed(answer_text: str, user_text: str, sources_texts: list[str], s
         groups = fact_name_groups(get_planning_data(settings))
         if out_of_scope_terms(user_text, TurnSources(tool_texts=sources_texts, user_text=user_text), groups):
             return []
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("recheck: 範囲外の判定に失敗した")
     return absence
 
@@ -1419,7 +1419,7 @@ def run_recheck(user_text: str, absence: list[str], tool_texts: list[str], setti
             search_outputs if search_outputs is not None else tool_texts, place_terms, terms)
         searched = searched or covered
         hits = [] if searched else recheck_search_hits(ctx, user_text, terms, place_terms, already=already)
-    except Exception:  # noqa: BLE001 - 意味検索に失敗しても行の結果で続ける
+    except Exception:  # 意味検索に失敗しても行の結果で続ける
         logger.exception("recheck: 意味検索に失敗した")
         hits = []
     if covered and not lines:
@@ -1479,7 +1479,7 @@ async def regenerate_with(state_messages: Sequence[Any], rc: _Recheck, llm, sett
         reply = await model.ainvoke([SystemMessage(content=system), *msgs])
     except asyncio.CancelledError:
         raise
-    except Exception:  # noqa: BLE001 - 書き直せなければ元の本文のまま
+    except Exception:  # 書き直せなければ元の本文のまま
         logger.warning("recheck: 書き直しに失敗した", exc_info=True)
         return ""
     if _unanswered(reply, settings.stream_token_grace_chars):
@@ -1904,7 +1904,7 @@ async def stream_chat_turn(
     if lang == EN:
         try:
             lang_block = english_turn_block(settings)
-        except Exception:  # noqa: BLE001 - 指示が作れなくても会話は続ける
+        except Exception:  # 指示が作れなくても会話は続ける
             logger.exception("言語の指示を作れなかった")
     plan_block = None
     if turn.plan_payload is not None:  # 表示中のプランがあるときだけ（§4.3。保存済み payload の要約）
@@ -1915,7 +1915,7 @@ async def stream_chat_turn(
             else:
                 plan_block = await current_plan_block(turn.plan_payload.plan_state, payload=turn.plan_payload,
                                                       now=turn.now, weather=turn.weather, settings=settings, lang=turn.lang)
-        except Exception:  # noqa: BLE001 - 要約が作れなくても会話は続ける
+        except Exception:  # 要約が作れなくても会話は続ける
             logger.exception("今のプランの要約を作れなかった")
             plan_block = await current_plan_block(turn.plan_payload.plan_state, payload=turn.plan_payload,
                                                   now=turn.now, weather=turn.weather, settings=settings, lang=turn.lang)
@@ -2073,7 +2073,7 @@ async def stream_chat_turn(
         logger.warning("同一ツールが連続で失敗したためターンを打ち切った")
         yield _event("error", ErrorEvent(message=ERROR_GENERIC, recoverable=True, code="generic"))
         return
-    except Exception as exc:  # noqa: BLE001 - 内部例外文字列は流さない（06編 §5）
+    except Exception as exc:  # 内部例外文字列は流さない（06編 §5）
         logger.exception("チャットターンが失敗した")
         unreachable = _looks_unreachable(exc)
         yield _event(
@@ -2153,7 +2153,7 @@ async def stream_chat_turn(
             rc = run_recheck(turn.user_text, absence, tool_texts, settings, store, search_outputs=search_outputs)
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - 裏取りに失敗しても流した本文のまま
+        except Exception:  # 裏取りに失敗しても流した本文のまま
             logger.exception("recheck: 裏取りに失敗した")
             rc = None
         if rc is not None:
@@ -2369,7 +2369,7 @@ def _caveats_apply(user_text: str, tools_used: Sequence[str], hint: PlacelessHin
         groups = fact_name_groups(get_planning_data(settings))
         if out_of_scope_terms(user_text, TurnSources(tool_texts=tool_texts, user_text=user_text), groups):
             return False
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("caveats: 範囲外の判定に失敗した")
         return False
     return True
@@ -2383,7 +2383,7 @@ def caveat_block(user_text: str, answer_text: str, now, settings: Settings, lang
         when = (now or datetime.now(plan_day_module.JST)).astimezone(plan_day_module.JST)
         cav = required_caveats(user_text, answer_text, when, get_planning_data(settings))
         return render_caveats(novel_caveats(cav, history, user_text, lang, render_caveats), lang=lang)
-    except Exception:  # noqa: BLE001 - 注意が作れなくても答えは返す
+    except Exception:  # 注意が作れなくても答えは返す
         logger.exception("caveats: 注意を選べなかった")
         return ""
 
@@ -2405,7 +2405,7 @@ async def _salvage_answer(state_messages: Sequence[Any], hint: PlacelessHint | N
                                      HumanMessage(content=budget_instruction(lang))])
     except asyncio.CancelledError:
         raise
-    except Exception:  # noqa: BLE001 - 書けなければ定型文
+    except Exception:  # 書けなければ定型文
         logger.warning("本文の取り直しに失敗した", exc_info=True)
         return ""
     if _unanswered(reply, settings.stream_token_grace_chars):
@@ -2512,7 +2512,7 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
         if kinds:
             logger.info("answer_check(turn): 連絡先・固有名を直した kinds=%s", kinds)
             base, extra = fixed, extra + kinds
-    except Exception:  # noqa: BLE001 - 台帳が読めなくても照合の結果は返す
+    except Exception:  # 台帳が読めなくても照合の結果は返す
         logger.exception("answer_check(turn): 連絡先の照合に失敗した")
     try:
         # 内部の ID（「CNT-0002」）を名前・電話番号に（fact_audit_r2 §2 S023）
@@ -2520,7 +2520,7 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
         if fixed != base:
             logger.info("answer_check(turn): 内部の ID を名前に置き換えた")
             base, extra = fixed, extra + ["internal_id"]
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("answer_check(turn): 内部の ID の置き換えに失敗した")
     try:
         # 英語の答え: 英語の地名表にも根拠にも無いローマ字の地名の括弧書きを外す（fact_audit_r2 §5 S063）
@@ -2528,7 +2528,7 @@ async def repair_turn_answer(text: str, sources: TurnSources, *, data, rewrite_l
         if fixed != base:
             logger.info("answer_check(turn): 英語の答えの作った地名を外した")
             base, extra = fixed, extra + ["place_name"]
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("answer_check(turn): 英語の地名の照合に失敗した")
     if not extra:
         return result
@@ -2601,7 +2601,7 @@ async def _llm_rewrite(text: str, check: TurnCheck, llm, settings: Settings) -> 
     if llm is None:
         try:
             llm = build_rewrite_llm(settings)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("書き直し用の LLM を作れなかった")
             return None
     prompt = "## 回答文\n" + text + "\n\n## 指摘\n" + "\n".join(describe_violations(check, text))
@@ -2612,7 +2612,7 @@ async def _llm_rewrite(text: str, check: TurnCheck, llm, settings: Settings) -> 
         )
     except asyncio.CancelledError:
         raise
-    except Exception:  # noqa: BLE001 - 書き直せなければ文を落とす
+    except Exception:  # 書き直せなければ文を落とす
         logger.warning("answer_check(turn): 書き直しに失敗した", exc_info=True)
         return None
     meta = getattr(reply, "response_metadata", None) or {}
@@ -2662,7 +2662,7 @@ async def _fact_paragraph(text: str, tool_texts: list[str], user_text: str, mess
                                             empty_text=t("answer.fact_not_grounded", lang))
     except asyncio.CancelledError:
         raise
-    except Exception:  # noqa: BLE001 - 照合の失敗で会話を止めない
+    except Exception:  # 照合の失敗で会話を止めない
         logger.exception("answer_check(plan fact): 照合に失敗した")
         return fact
     result = replaced[0] if replaced is not None else fact

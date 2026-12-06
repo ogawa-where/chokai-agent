@@ -246,7 +246,7 @@ def _known_names() -> frozenset[str]:
             from app.usecases.answer_check import fact_name_groups
 
             _NAMES = frozenset(n for g in fact_name_groups(get_planning_data()) for n in g)
-        except Exception:  # noqa: BLE001 - 名前が読めなければ繰り上げをしない
+        except Exception:  # 名前が読めなければ繰り上げをしない
             logger.exception("場所・施設の名前を読めなかった（検索の繰り上げをしない）")
             _NAMES = frozenset()
     return _NAMES
@@ -722,7 +722,7 @@ def add_rare_term_hits(hits: list[SearchHit], k: int, queries: list[str], questi
     texts = [q for q in [question, *queries] if q]
     try:
         terms = rare_terms(texts, settings)
-    except Exception:  # noqa: BLE001 - ナレッジが読めなければ補わない
+    except Exception:  # ナレッジが読めなければ補わない
         logger.exception("search_knowledge: 珍しい語を調べられなかった")
         return hits, []
     if not terms:
@@ -789,7 +789,7 @@ def _search_each(ctx: ToolContext, queries: list[str], k: int) -> str:
     for q in queries:
         try:
             ranked.append(list(_retrieve(ctx, [q], k).hits)[:k])
-        except Exception:  # noqa: BLE001 - 1本の失敗で全体を止めない
+        except Exception:  # 1本の失敗で全体を止めない
             logger.exception("search_knowledge(per query) が失敗した: %s", q)
             failed += 1
             ranked.append([])
@@ -866,7 +866,7 @@ def search_knowledge(queries: list[str], top_k: int | None = None) -> str:
         return _search_each(ctx, list(queries), ctx.per_query_top_k)
     try:
         result = _retrieve(ctx, list(queries), top_k)
-    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("search_knowledge が失敗した")
         ctx.errors.append("search_knowledge")
         return _finalize(
@@ -947,7 +947,7 @@ def grep_knowledge(pattern: str, max_matches: int | None = None) -> str:
                 "matches": rank_grep_matches(list(result.matches), pattern, question)[:max_matches]})
         else:
             result = ctx.get_store().grep(pattern, max_matches=max_matches)
-    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("grep_knowledge が失敗した")
         ctx.errors.append("grep_knowledge")
         return _finalize(
@@ -1059,7 +1059,7 @@ async def plan_day(
         if payload.edit_result:
             from app.usecases.plan_edit_tool import record_edit
             record_edit(payload, text_ops, source='text', started=started)
-    except Exception:  # noqa: BLE001 - 04編 §5: LLM には失敗として返し、ループは継続する
+    except Exception:  # 04編 §5: LLM には失敗として返し、ループは継続する
         logger.exception("plan_day が失敗した")
         ctx.errors.append("plan_day")
         return _encode({"status": "error", "error": PLAN_ERROR_MESSAGE})

@@ -304,8 +304,11 @@ def p_fact(text):
 
 
 # 事実は委任で確定しない。選好・日程は既存の委任先を使う。
-DELEGATION = dict.fromkeys(('party', 'party_size', 'youngest', 'has_car', 'origin'), 'skip')
-DELEGATION.update(dict.fromkeys(('values', 'experience', 'focus', 'stay', 'visit_date', 'start_time', 'end_time', 'effort', 'interest', 'peak', 'peak_first', 'rain', 'weather_mode', 'booking', 'bear', 'avoid_previous', 'repeat', 'walk', 'lunch', 'start_past'), 'choose'))
+DELEGATION = {key: 'skip' for key in ('party', 'party_size', 'youngest', 'has_car', 'origin')}  # noqa: C420 - dict.fromkeys だと型が合わない
+DELEGATION.update({key: 'choose' for key in (  # noqa: C420
+    'values', 'experience', 'focus', 'stay', 'visit_date', 'start_time', 'end_time',
+    'effort', 'interest', 'peak', 'peak_first', 'rain', 'weather_mode', 'booking',
+    'bear', 'avoid_previous', 'repeat', 'walk', 'lunch', 'start_past')})
 
 
 def omakase_action(shown):

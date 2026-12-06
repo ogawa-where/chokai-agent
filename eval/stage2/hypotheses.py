@@ -17,12 +17,12 @@ from datetime import timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sim  # noqa: E402  （backend・tests を sys.path に入れる）
-from planning_fakes import NOW, fair  # noqa: E402
+import sim  # （backend・tests を sys.path に入れる）
+from planning_fakes import NOW, fair
 
-from app.schemas.plan import Interest, PlanState  # noqa: E402
-from app.usecases.planning import gates, scoring  # noqa: E402
-from app.usecases.planning.engine import plan  # noqa: E402
+from app.schemas.plan import Interest, PlanState
+from app.usecases.planning import gates, scoring
+from app.usecases.planning.engine import plan
 
 OUT = Path(__file__).resolve().parent / "results" / "hypotheses.json"
 

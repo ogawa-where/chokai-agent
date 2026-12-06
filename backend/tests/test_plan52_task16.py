@@ -237,9 +237,9 @@ async def test_en_edit008_pick_lunch_is_set_lunch_and_repeat_differs():
 
 @pytest.mark.asyncio
 async def test_en_edit008_chat_turn_routes_pick_lunch_to_code_reply():
-    from app.schemas.knowledge import GrepResult, SearchResult  # noqa: F401
-    from tests.chat_fakes import ScriptedChatModel, collect, only  # noqa: F401
-    from tests.test_tools import FakeStore, hit  # noqa: F401
+    from app.schemas.knowledge import GrepResult, SearchResult
+    from tests.chat_fakes import ScriptedChatModel, collect, only
+    from tests.test_tools import FakeStore, hit
 
     day = date(2026, 10, 28)
     st = state(day, party_size=2, start_time=540, end_time=960, has_car=True)
@@ -334,7 +334,7 @@ def test_japanese_strings_never_use_en_dash(module):
 
 def test_consent_extension_updates_condition_end():
     from test_plan52_task15 import LATER, MORE, edit
-    from test_plan52_task15 import live as _live  # noqa: F401
+    from test_plan52_task15 import live as _live
     day = date(2026, 10, 31)
     st = state(day, start_time=540, party_size=2, has_car=True)
     st.origin = Origin(kind='here', label='現在地', lat=39.386, lon=140.049)
