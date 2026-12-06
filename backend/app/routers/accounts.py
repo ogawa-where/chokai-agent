@@ -19,7 +19,7 @@ from app.usecases.i18n import t
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _me_response(user: accounts.UserRow, is_admin: bool) -> MeResponse:
+def _me_response(user, is_admin: bool) -> MeResponse:  # noqa: ANN001  # UserRow.role は str・MeResponse.role は Literal で、型を付けると basedpyright が不整合を出す
     return MeResponse(login_id=user.login_id, display_name=user.display_name, lang=user.lang,
                       role=user.role, is_admin=is_admin)
 

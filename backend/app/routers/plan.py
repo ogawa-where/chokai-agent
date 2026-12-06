@@ -107,8 +107,9 @@ async def _post_plan(payload: PlanRequest, background_tasks: BackgroundTasks, us
         # 設計書 2026-10-20 計画11：複数条件の意味的な不正は400。既存操作の422は維持。
         status = 400 if payload.action is not None and payload.action.kind == "set_conditions" else 422
         raise HTTPException(status_code=status, detail=str(e)) from e
-    plan, snap = result
-    background_tasks.add_task(conversation_titles.retitle, get_repos(), user, snap.conversation_id, get_settings())
-    return PlanResponse(plan=plan, snapshot_id=snap.id, conversation_id=snap.conversation_id,
+    plan, snap = result.payload, result.snapshot  # PlanActionResult の __iter__ は型が付かないので、項目で受ける
+    conversation_id = snap.conversation_id
+    background_tasks.add_task(conversation_titles.retitle, get_repos(), user, conversation_id, get_settings())
+    return PlanResponse(plan=plan, snapshot_id=snap.id, conversation_id=conversation_id,
                         request_message=result.request_message, question_message=result.question_message, reply_message=result.reply_message, reply_highlights=result.reply_highlights, trace=result.trace,
                         thought=result.thought, elapsed_ms=result.elapsed_ms)

@@ -2,9 +2,9 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from app.core.startup import get_knowledge_store
-from app.crud.knowledge_store import find_section_indices
 from app.routers._deps import CurrentUser
 from app.schemas.knowledge import KnowledgeSection
+from app.usecases.knowledge_section import find_section
 
 router = APIRouter(tags=["knowledge"])
 
@@ -12,8 +12,7 @@ router = APIRouter(tags=["knowledge"])
 @router.get("/knowledge/section", response_model=KnowledgeSection)
 async def section(user: CurrentUser, path: str = Query(max_length=300), heading: str = Query(max_length=500)):  # noqa: ANN201  # ルートの戻り値は注釈にしない（FastAPI が応答モデルとして扱い、OpenAPI と応答が変わる）
     store = get_knowledge_store()
-    sections = find_section_indices(store, path, heading)
-    if len(sections) != 1:
+    source = find_section(store, path, heading)
+    if source is None:
         raise HTTPException(status_code=404, detail="出典が見つかりません")
-    source = store.sections[next(iter(sections))]
     return KnowledgeSection(path=source.doc, heading=" > ".join(source.heading_path), text=source.text)
