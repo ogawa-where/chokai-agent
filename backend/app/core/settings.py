@@ -193,6 +193,15 @@ class Settings(BaseSettings):
         """同一ターンのツール結果の累積上限（03編 §3 / 04編 §4 CONTEXT_CHAR_BUDGET）。"""
         return self.context_char_budget or self.turn_context_budget_chars
 
+    @property
+    def extra_base_urls(self) -> list[str]:
+        """vllm_extra_base_urls（カンマ区切り）を、空白と末尾の / を除いた空でない URL の並びにする。"""
+        return [u for u in (x.strip().rstrip("/") for x in self.vllm_extra_base_urls.split(",")) if u]
+
+    def model_display_name(self, model: str) -> str:
+        """モデル名の表示名。model_display_names に無ければモデル名のまま返す。"""
+        return self.model_display_names.get(model, model)
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
