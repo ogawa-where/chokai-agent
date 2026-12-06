@@ -6,7 +6,7 @@
 // - getCurrentPosition: 現在地。使えない（非対応・HTTP・拒否・10秒で返事なし）ときは null で、
 //   画面は「地図をタップして選ぶ」に切り替える（Review Focus 4）。
 // 401 は AuthError、ほかの失敗（タイムアウトを含む）は ApiError（savedPlans.ts と同じ考え）。
-import { ApiError, API_BASE, detailMessage, safeJson } from "./api";
+import { request } from "./api";
 import { AuthError, unavailableMessage } from "./auth";
 import type {
   LatLon,
@@ -22,29 +22,14 @@ const ROUTE_TIMEOUT_MS = 10_000;
 const GEO_TIMEOUT_MS = 10_000;
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
-  let resp: Response;
-  try {
-    resp = await fetch(`${API_BASE}${path}`, {
-      method,
-      credentials: "include",
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS),
-    });
-  } catch (cause) {
-    throw new ApiError(0, cause, unavailableMessage());
-  }
-  if (resp.status === 401) throw new AuthError();
-  let text: string;
-  try {
-    text = await resp.text();
-  } catch (cause) {
-    throw new ApiError(0, cause, unavailableMessage());
-  }
-  const payload: unknown = text ? safeJson(text) : undefined;
-  if (!resp.ok)
-    throw new ApiError(resp.status, payload, detailMessage(resp.status, payload));
-  return payload as T;
+  return request<T>(method, path, body, {
+    credentials: "include",
+    timeoutMs: ROUTE_TIMEOUT_MS,
+    unauthorized: () => { throw new AuthError(); },
+    networkMessage: unavailableMessage,
+    wrapBodyError: true,
+    skip204: false,
+  });
 }
 
 /** POST /route。origin を省くと snapshot の出発地・到着地を使う。出発地が無ければ体験の間だけ。 */
