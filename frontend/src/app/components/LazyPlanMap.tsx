@@ -13,9 +13,9 @@ function MapFailure({ retry }: { retry: () => void }) {
 }
 
 class MapErrorBoundary extends Component<{ children: ReactNode; retry: () => void }, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  render() {
+  override render() {
     return this.state.failed ? <MapFailure retry={this.props.retry} /> : this.props.children;
   }
 }

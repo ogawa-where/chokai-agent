@@ -9,7 +9,6 @@ import {
   ChatStreamError,
   CONVERSATION_HEADER,
   sendChatStream,
-  type DonePayload,
   type ToolEndPayload,
   type ToolStartPayload,
 } from "../src/app/lib/chat-stream";
@@ -79,7 +78,7 @@ describe("sendChatStream", () => {
     // start/end の対応付けは id（= astream_events の run_id。04編 §4.5-2）で行う。
     expect(end.id).toBe(start.id);
     expect(end).toMatchObject({ hit_count: 5, no_hit: false });
-    expect(done as DonePayload).toMatchObject({ finish_reason: "stop", tool_calls: 1 });
+    expect(done).toMatchObject({ finish_reason: "stop", tool_calls: 1 });
     expect(done.citations[0].heading_path).toEqual(["4. 主要湧水地", "4.3 丸池様"]);
   });
 
