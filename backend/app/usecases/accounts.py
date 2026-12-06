@@ -17,6 +17,7 @@ from app.core.settings import get_settings
 from app.crud.activity_store import get_planning_data
 from app.crud.repos import Repos, SessionRow, UserRow
 from app.schemas.plan import VALUE_IDS
+from app.usecases.event_log import add_event_quietly
 from app.usecases.i18n import t
 from app.usecases.planning.preferences import W_CHIP, W_VALUE_IMPLICIT, observe, observe_value
 from app.usecases.state_merge import merge_state, split_state
@@ -44,8 +45,60 @@ async def _start_session(repos: Repos, user: UserRow, now: datetime, is_admin: b
     return token
 
 
+def admin_keys() -> list[str]:
+    return [name_key(n) for n in get_settings().admin_names.split(",") if name_key(n)]
+
+
+def admin_enabled() -> bool:
+    return bool(get_settings().admin_passphrase)
+
+
+def session_is_admin(user: UserRow, session: SessionRow) -> bool:
+    return session.is_admin and user.role == "admin" and admin_enabled()
+
+
+async def initialize_admins(repos: Repos) -> None:
+    await repos.set_roles_for_login_ids(admin_keys(), "admin")
+    if not admin_enabled():
+        logger.warning("ADMIN_PASSPHRASE が未設定のため管理機能は無効")
+
+
+class LoginFailure(ChokaiError):
+    """ログインの拒否（status は HTTP の状態、detail は {code, message}。routers がそのまま返す）。"""
+
+    def __init__(self, status: int, code: str, lang: str):
+        self.status = status
+        self.detail = {"code": code, "message": t("auth." + code, lang)}
+        super().__init__(self.detail["message"])
+
+
+class LoginAttempts:
+    """IP と呼び名それぞれの直近15分の失敗を数える。時計はテストで差し替える。"""
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.failures: dict[tuple[str, str], list[float]] = {}
+
+    def blocked(self, ip: str, name: str) -> bool:
+        cutoff = self.clock() - 900
+        self.failures = {k: [v for v in values if v > cutoff] for k, values in self.failures.items() if any(v > cutoff for v in values)}
+        return any(len(self.failures.get(k, [])) >= 5 for k in [("ip", ip), ("name", name)])
+
+    def fail(self, ip: str, name: str) -> None:
+        for key in [("ip", ip), ("name", name)]:
+            self.failures.setdefault(key, []).append(self.clock())
+
+    def success(self, name: str) -> None:
+        self.failures.pop(("name", name), None)
+
+
+attempts = LoginAttempts()
+
+
 async def register(repos: Repos, display_name: str, lang: str, now: datetime) -> tuple[UserRow, str]:
-    """利用者とセッションを作る。名前の重複は Repos の ValueError を返す。"""
+    """利用者とセッションを作る。名前の重複は Repos の ValueError をそのまま上げる（routers が 409 にする）。
+
+    呼び名の照合キーが ADMIN_NAMES に入っていれば、作った利用者を管理者（role="admin"）にする。
+    """
     user = await repos.create_user(name_key(display_name), display_name.strip(), lang)
     if user.login_id in admin_keys():
         await repos.set_user_role(user.id, "admin")
@@ -54,7 +107,11 @@ async def register(repos: Repos, display_name: str, lang: str, now: datetime) ->
 
 
 async def login(repos: Repos, name: str, now: datetime, password: str | None = None, ip: str = "", lang: str = "ja") -> tuple[UserRow, str] | None:
-    """名前を優先し、見つからなければ旧 ID でも照合する。"""
+    """名前を優先し、見つからなければ旧 ID でも照合して、(利用者, セッションのトークン) を返す。無ければ None。
+
+    管理者（ADMIN_PASSPHRASE が設定済みのとき）は合言葉が要る。無ければ 401（password_required）、
+    失敗が続けば 429（too_many_attempts）、違えば 401（password_wrong）の LoginFailure を上げる。
+    """
     user = await repos.get_user_by_login(name_key(name))
     if user is None:
         legacy_id = "".join(unicodedata.normalize("NFKC", name).split()).upper()
@@ -85,6 +142,21 @@ async def resolve_session(repos: Repos, token: str | None, now: datetime) -> Use
     """トークンから利用者を引く。無い・ログアウト済み・期限切れ（now >= expires_at）なら None。"""
     pair = await resolve_current_session(repos, token, now)
     return pair[0] if pair else None
+
+
+async def resolve_current_session(repos: Repos, token: str | None, now: datetime) -> tuple[UserRow, SessionRow] | None:
+    if not token:
+        return None
+    session = await repos.get_session(token)
+    if session is None or session.revoked_at is not None or now >= session.expires_at:
+        return None
+    user = await repos.get_user(session.user_id)
+    return (user, session) if user else None
+
+
+async def token_is_admin(repos: Repos, user: UserRow, token: str) -> bool:
+    session = await repos.get_session(token)
+    return session is not None and session_is_admin(user, session)
 
 
 async def set_lang(repos: Repos, user_id: int, lang: str) -> None:
@@ -130,70 +202,5 @@ async def set_onboarding_interests(repos: Repos, user_id: int, tags: list[str]) 
                 observations.append(value)
     await repos.set_preferences(user_id, split_state(state)[0])
     for value in observations:
-        try:
-            await repos.add_event(user_id, None, "value_observed", {
-                "value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"})
-        except Exception as e:  # noqa: BLE001 - 値イベントの保存失敗は記録して続ける
-            logger.warning("value event write failed: %s", e)
-
-
-def admin_keys() -> list[str]:
-    return [name_key(n) for n in get_settings().admin_names.split(",") if name_key(n)]
-
-
-def admin_enabled() -> bool:
-    return bool(get_settings().admin_passphrase)
-
-
-def session_is_admin(user: UserRow, session: SessionRow) -> bool:
-    return session.is_admin and user.role == "admin" and admin_enabled()
-
-
-async def initialize_admins(repos: Repos) -> None:
-    await repos.set_roles_for_login_ids(admin_keys(), "admin")
-    if not admin_enabled():
-        logger.warning("ADMIN_PASSPHRASE が未設定のため管理機能は無効")
-
-
-class LoginFailure(ChokaiError):
-    def __init__(self, status: int, code: str, lang: str):
-        self.status = status
-        self.detail = {"code": code, "message": t("auth." + code, lang)}
-        super().__init__(self.detail["message"])
-
-
-class LoginAttempts:
-    """IP と呼び名それぞれの直近15分の失敗を数える。時計はテストで差し替える。"""
-    def __init__(self, clock=time.monotonic):
-        self.clock = clock
-        self.failures: dict[tuple[str, str], list[float]] = {}
-
-    def blocked(self, ip: str, name: str) -> bool:
-        cutoff = self.clock() - 900
-        self.failures = {k: [v for v in values if v > cutoff] for k, values in self.failures.items() if any(v > cutoff for v in values)}
-        return any(len(self.failures.get(k, [])) >= 5 for k in [("ip", ip), ("name", name)])
-
-    def fail(self, ip: str, name: str) -> None:
-        for key in [("ip", ip), ("name", name)]:
-            self.failures.setdefault(key, []).append(self.clock())
-
-    def success(self, name: str) -> None:
-        self.failures.pop(("name", name), None)
-
-
-attempts = LoginAttempts()
-
-
-async def resolve_current_session(repos: Repos, token: str | None, now: datetime) -> tuple[UserRow, SessionRow] | None:
-    if not token:
-        return None
-    session = await repos.get_session(token)
-    if session is None or session.revoked_at is not None or now >= session.expires_at:
-        return None
-    user = await repos.get_user(session.user_id)
-    return (user, session) if user else None
-
-
-async def token_is_admin(repos: Repos, user: UserRow, token: str) -> bool:
-    session = await repos.get_session(token)
-    return session is not None and session_is_admin(user, session)
+        await add_event_quietly(repos, logger, "value event write failed: %s", user_id, None, "value_observed", {
+            "value": value, "v": 2, "w": W_VALUE_IMPLICIT, "status": "inferred", "source": "onboarding"})
