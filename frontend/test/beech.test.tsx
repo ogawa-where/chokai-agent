@@ -169,10 +169,10 @@ describe("BeechThinking", () => {
     const tree = draw.mock.contexts[0];
     const change = theme.addEventListener.mock.calls[0][1];
     theme.matches = false;
-    act(() => change());
+    void act(() => change());
     expect(setPalette).toHaveBeenLastCalledWith(DEFAULT_BEECH_PALETTE);
     theme.matches = true;
-    act(() => change());
+    void act(() => change());
     expect(setPalette).toHaveBeenLastCalledWith(DARK_BEECH_PALETTE);
     expect(draw.mock.contexts.every(scene => scene === tree)).toBe(true);
     expect(initialize).toHaveBeenCalledTimes(1);
