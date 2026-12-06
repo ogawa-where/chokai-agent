@@ -2,7 +2,8 @@
 
 1メソッド1トランザクション（async_sessionmaker.begin()）。行は repos.py の dataclass で返す
 （ORM の物はこの層の外に出さない）。時刻の既定はサーバの now()。振る舞いは MemoryRepos と同じで、
-tests/repo_contract.py が両方を同じ assert で確かめる。
+tests/repo_contract.py が両方を同じ assert で確かめる（食い違いは各メソッドの docstring に書く）。
+SQL は models.py の表を Core（`Model.__table__`）で組む。メソッドの並びは repos.py の Protocol と同じ。
 """
 from __future__ import annotations
 
