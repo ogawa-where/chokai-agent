@@ -31,6 +31,7 @@ from app.crud.models import (
     User,
 )
 from app.crud.repos import (
+    PLAN_NOTE_KIND,
     AdminUserRow,
     ConversationItemRow,
     ConversationRow,
@@ -55,6 +56,7 @@ _messages = Message.__table__
 _snapshots = PlanSnapshot.__table__
 _saved = SavedPlan.__table__
 _events = Event.__table__
+_app_settings = AppSetting.__table__
 
 _SEQ_CONSTRAINT = "uq_plan_snapshots_conversation_seq"
 _LOGIN_CONSTRAINT = "uq_users_login_id"
@@ -129,11 +131,41 @@ class PgRepos:
             return await s.scalar(select(func.count()).select_from(_users).where(_users.c.role == "admin"))
 
     async def list_admin_users(self) -> list[AdminUserRow]:
-        sessions = select(func.max(_sessions.c.created_at)).where(_sessions.c.user_id == _users.c.id).correlate(_users).scalar_subquery()
-        last = select(func.max(_convs.c.last_at)).where(_convs.c.user_id == _users.c.id).correlate(_users).scalar_subquery()
+        """管理画面の利用者一覧（登録の新しい順）。
+
+        最終アクティブ = セッション作成と会話の last_at の遅いほう、会話数 = 発話のある会話の数
+        （MemoryRepos と同じ定義）。
+        """
+        last_login = (
+            select(func.max(_sessions.c.created_at))
+            .where(_sessions.c.user_id == _users.c.id)
+            .correlate(_users)
+            .scalar_subquery()
+        )
+        last_talk = (
+            select(func.max(_convs.c.last_at))
+            .where(_convs.c.user_id == _users.c.id)
+            .correlate(_users)
+            .scalar_subquery()
+        )
         has_messages = select(_messages.c.id).where(_messages.c.conversation_id == _convs.c.id).exists()
-        count = select(func.count()).select_from(_convs).where(_convs.c.user_id == _users.c.id, has_messages).correlate(_users).scalar_subquery()
-        return await self._all(select(_users.c.id, _users.c.login_id, _users.c.display_name, _users.c.role, _users.c.created_at, func.greatest(sessions, last).label("last_active_at"), count.label("conversation_count")).order_by(_users.c.created_at.desc(), _users.c.id.desc()), AdminUserRow)
+        conversation_count = (
+            select(func.count())
+            .select_from(_convs)
+            .where(_convs.c.user_id == _users.c.id, has_messages)
+            .correlate(_users)
+            .scalar_subquery()
+        )
+        stmt = select(
+            _users.c.id,
+            _users.c.login_id,
+            _users.c.display_name,
+            _users.c.role,
+            _users.c.created_at,
+            func.greatest(last_login, last_talk).label("last_active_at"),
+            conversation_count.label("conversation_count"),
+        ).order_by(_users.c.created_at.desc(), _users.c.id.desc())
+        return await self._all(stmt, AdminUserRow)
 
     # --- sessions（ログインのセッション） ---
     async def create_session(self, token: str, user_id: int, expires_at: datetime, is_admin: bool = False) -> SessionRow:
@@ -254,6 +286,12 @@ class PgRepos:
         return await self._one(stmt, MessageRow)
 
     async def delete_unanswered_user_message(self, conversation_id: int, message_id: int) -> bool:
+        """会話の最後の 1 件が message_id の利用者の発話で、プランの案内（plan_note）でなければ消して True、それ以外は False。
+
+        回答が付かなかったターンの質問だけを取り下げられるようにするため。回答の付いた発話や途中の発話を消すと
+        やりとりの前後がずれ、plan_note は利用者の質問ではなくシステムが差し込んだ行なので対象にしない。
+        MemoryRepos と同じ条件。最後の 1 件かどうかの判定と削除を 1 文で行い、並行する書き込みと競合しない。
+        """
         async with self._sm.begin() as session:
             last_id = (select(_messages.c.id)
                        .where(_messages.c.conversation_id == conversation_id)
@@ -261,7 +299,7 @@ class PgRepos:
             deleted = await session.execute(delete(_messages).where(
                 _messages.c.id == last_id, _messages.c.id == message_id,
                 _messages.c.conversation_id == conversation_id, _messages.c.role == "user",
-                _messages.c.meta["kind"].astext.is_distinct_from("plan_note")
+                _messages.c.meta["kind"].astext.is_distinct_from(PLAN_NOTE_KIND)
             ).returning(_messages.c.id))
             return deleted.first() is not None
 
@@ -401,12 +439,15 @@ class PgRepos:
     # --- settings（アプリ設定） ---
     async def get_setting(self, key: str) -> dict | None:
         async with self._sm.begin() as s:
-            return await s.scalar(select(AppSetting.value).where(AppSetting.key == key))
+            return await s.scalar(select(_app_settings.c.value).where(_app_settings.c.key == key))
 
     async def set_setting(self, key: str, value: dict) -> None:
-        stmt = pg_insert(AppSetting).values(key=key, value=value)
+        stmt = pg_insert(_app_settings).values(key=key, value=value)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[_app_settings.c.key], set_={"value": value, "updated_at": func.now()}
+        )
         async with self._sm.begin() as s:
-            await s.execute(stmt.on_conflict_do_update(index_elements=[AppSetting.key], set_={"value": value, "updated_at": func.now()}))
+            await s.execute(stmt)
 
     # --- 実験データの書き出し ---
     async def list_users(

@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.crud.repos import (
+    PLAN_NOTE_KIND,
     AdminUserRow,
     ConversationItemRow,
     ConversationRow,
@@ -187,10 +188,15 @@ class MemoryRepos:
         return None
 
     async def delete_unanswered_user_message(self, conversation_id: int, message_id: int) -> bool:
+        """会話の最後の 1 件が message_id の利用者の発話で、プランの案内（plan_note）でなければ消して True、それ以外は False。
+
+        回答が付かなかったターンの質問だけを取り下げられるようにするため。PgRepos と同じ条件
+        （理由は repos_pg.py の同名メソッド）。
+        """
         last = max((m for m in self._messages.values() if m.conversation_id == conversation_id),
                    key=lambda m: m.id, default=None)
         if (last is None or last.id != message_id or last.role != "user"
-                or last.meta.get("kind") == "plan_note"):
+                or last.meta.get("kind") == PLAN_NOTE_KIND):
             return False
         del self._messages[last.id]
         return True
