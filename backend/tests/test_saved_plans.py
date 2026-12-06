@@ -252,7 +252,7 @@ def test_previous_state_skips_undo_rows(repos):
 
 # === 登録 API（§5.1 C、§4.3 二重登録） =================================================
 
-from app.usecases import saved_plans  # noqa: E402
+from app.usecases import saved_plans
 
 
 def _save(client, conv_id, snapshot_id):

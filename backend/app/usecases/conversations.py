@@ -209,7 +209,7 @@ async def previous_activities(repos, user_id, conversation_id):
             snap = await repos.latest_snapshot(row.id)
             if snap and snap.payload.get('status') == 'ok':
                 return list(dict.fromkeys(s['activity_id'] for s in snap.payload.get('slots', []) if s.get('activity_id')))[:12]
-    except Exception:  # 前の会話の体験を引けなくても、空のまま進める
+    except Exception:  # noqa: BLE001 - 前の会話の体験を引けなくても、空のまま進める
         pass
     return []
 
@@ -524,7 +524,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
         if old_key and (trigger == "chat" or answer_via or (action and (action.kind == "skip_question" or action.key == "values"))):
             via = "skip" if action and action.kind == "skip_question" else "text" if trigger == "chat" else answer_via or "tap"
             await repos.add_event(user_id, conversation_id, "question_answered", {"key": old_key, "via": via, **({"snapshot_id": snap.id, "chosen_values": payload.plan_state.chosen_values} if old_key == "values" else {})})
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - 意図イベントの保存失敗は記録して続ける
         logger.warning("intake event write failed: %s", e)
     liked = sorted(tag for tag, i in payload.plan_state.interests.items() if i.mean >= 1.0 and not i.avoid)
     for h in payload.plan_state.history:
@@ -572,7 +572,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
             event.update(choice=h.target, via=h.reason)
         try:
             await repos.add_event(user_id, conversation_id, kind, event)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - 体験イベントの保存失敗は記録して続ける
             logger.warning("experience event write failed: %s", e)
     if payload.status == "ok":
         from types import SimpleNamespace
@@ -595,7 +595,7 @@ async def _save_snapshot(repos: Repos, user_id: int, conversation_id: int, paylo
             if (st.day.addon and st.day.addon in {x.activity_id for x in activities}
                     and (not previous or st.day.addon not in {x.get("activity_id") for x in previous.payload.get("slots", [])})):
                 await repos.add_event(user_id, conversation_id, "addon_added", {"activity_id": st.day.addon})
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - 回数イベントの保存失敗は記録して続ける
             logger.warning("activity count event write failed: %s", e)
     return snap
 

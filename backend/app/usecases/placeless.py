@@ -364,7 +364,7 @@ def associated_place(user_text: str, data, *, topic_label: str | None = None,
                 blocked[k] = True
     try:
         index, _sites = _index_for(data, settings)
-    except Exception:  # noqa: BLE001 - ナレッジが読めなければ見ない
+    except Exception:  # ナレッジが読めなければ見ない
         logger.exception("placeless: ナレッジの行を読めなかった")
         return None
     blob = index.blob
@@ -421,7 +421,7 @@ def placeless_hint(user_text: str, history: list[str], *, payload: PlanPayload |
     s = settings or get_settings()
     try:
         data = get_planning_data(s)
-    except Exception:  # noqa: BLE001 - データが読めなければ従来どおり
+    except Exception:  # データが読めなければ従来どおり
         logger.exception("placeless: 場所のデータを読めなかった")
         return None
     topic = is_placeless_question(user_text, history, data)
@@ -433,7 +433,7 @@ def placeless_hint(user_text: str, history: list[str], *, payload: PlanPayload |
         return PlacelessHint(topic=label, places=places, from_plan=True)
     try:
         places = candidate_places(keyword, data, s)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("placeless: 候補の場所を選べなかった")
         return None
     if not places:

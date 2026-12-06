@@ -52,7 +52,7 @@ class EndpointPool:
                     response = await client.get(url + '/models', headers={'Authorization': f'Bearer {settings.vllm_api_key}'})
                     response.raise_for_status()
                 self.healthy[url] = True
-            except Exception:
+            except Exception:  # noqa: BLE001 - ヘルスチェックの失敗は非健全として記録する
                 self.healthy[url] = False
         await asyncio.gather(*(check(u) for u in urls))
 

@@ -127,6 +127,6 @@ def turn_cards(turn, text: str, shown, lang: str, *, planned: bool, settings=Non
     try:
         from app.crud.activity_store import get_planning_data
         return activity_cards(text, shown, lang, get_planning_data(settings))
-    except Exception:  # noqa: BLE001 - カードが作れなければ文だけ
+    except Exception:  # カードが作れなければ文だけ
         logger.exception("answer cards: activity cards failed")
         return []

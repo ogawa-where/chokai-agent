@@ -57,7 +57,7 @@ line-length = 120
 # F541 プレースホルダの無い f 文字列 / F63・F7 比較・構文の誤り / F82 未定義名
 # I import 順 / UP 古い書き方 / RUF021 論理式の括弧 / RUF022 __all__ 順
 # B bugbear
-select = ["B", "C4", "PERF", "RET", "SIM", "E401", "E7", "E9", "F401", "F541", "F63", "F7", "F82", "I", "UP", "RUF021", "RUF022"]
+select = ["B", "BLE001", "C4", "PERF", "RET", "SIM", "RUF100", "E401", "E7", "E9", "F401", "F541", "F63", "F7", "F82", "I", "UP", "RUF021", "RUF022"]
 ignore = [
     "E701", "E702", "E731", "E741",
     # zip に strict= を足すと長さ違いで例外になり挙動が変わるため足さない

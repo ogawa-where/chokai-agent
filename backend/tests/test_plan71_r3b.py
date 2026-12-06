@@ -52,7 +52,7 @@ async def test_unsure_does_not_invent_mountain_season(lang,text):
     await t.say(text)
     assert '季節外' not in t.bubble and 'out of season' not in t.bubble
 
-from tests.chat_fakes import ScriptedChatModel, store  # noqa: E402,F401
+from tests.chat_fakes import ScriptedChatModel, store
 from tests.test_chat_plan import _sse
 
 

@@ -519,7 +519,7 @@ def _en_place_terms() -> dict[str, str]:
         from app.usecases.lang import english_names
 
         _src, pairs = english_names()
-    except Exception:  # noqa: BLE001 - ナレッジが読めなくても別称で引く
+    except Exception:  # ナレッジが読めなくても別称で引く
         logger.debug("caveats: 外国語での表記の表を読めなかった", exc_info=True)
         pairs = []
     key = tuple(pairs)
@@ -601,7 +601,7 @@ def _subject_sites(question: str, data) -> tuple[list, bool]:
             from app.usecases.placeless import associated_place
 
             name = associated_place(question, data)
-        except Exception:  # noqa: BLE001 - ナレッジが読めなければ見ない
+        except Exception:  # ナレッジが読めなければ見ない
             logger.debug("caveats: associated_place を使えなかった", exc_info=True)
             name = None
         if name:

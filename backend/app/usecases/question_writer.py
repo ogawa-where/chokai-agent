@@ -158,7 +158,7 @@ async def choose_and_phrase(payload: PlanPayload, llm, lang: str, *, timeout: fl
         return fallback('timeout')
     except (ValueError, TypeError):
         return fallback('json')
-    except Exception:
+    except Exception:  # noqa: BLE001 - 質問文の生成に失敗したら定型文へ落とす
         return fallback('error')
 
 
