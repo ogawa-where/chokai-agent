@@ -690,7 +690,7 @@ def build_graph(
         # 同じ生成で併用済み・プランありの場合も案内は不要。履歴の過去ターンは数えない。
         batch_names = {c["name"] for c in last.tool_calls}
         combo_hint = None
-        if not planning and not ctx.tool_call_count and not SEARCH_TOOL_NAMES <= batch_names:
+        if not planning and not ctx.tool_call_count and not batch_names >= SEARCH_TOOL_NAMES:
             combo_hint = tool_combo_hint(
                 text, [last.tool_calls[0]["name"]], conf.get("lang", answer_language(text)))
         fact = asks_fact_beyond_plan(text) or has_question_clause_after_request(text)

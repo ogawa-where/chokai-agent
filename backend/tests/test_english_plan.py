@@ -528,9 +528,9 @@ def test_placeless_clarification_from_dictionary():
 def test_chat_fallbacks_from_dictionary():
     from app.usecases import chat_turn
 
-    assert chat_turn.NO_GROUNDED_ANSWER == tr("answer.no_grounded")
-    assert chat_turn.NO_GROUNDED_ANSWER_EN == tr("answer.no_grounded", "en")
-    assert chat_turn.EMPTY_ANSWER_EN == tr("answer.empty", "en")
+    assert tr("answer.no_grounded") == chat_turn.NO_GROUNDED_ANSWER
+    assert tr("answer.no_grounded", "en") == chat_turn.NO_GROUNDED_ANSWER_EN
+    assert tr("answer.empty", "en") == chat_turn.EMPTY_ANSWER_EN
 
 
 
